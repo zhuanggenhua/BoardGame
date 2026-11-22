@@ -243,7 +243,8 @@
         "favoriteBody": "On desktop, hover over a game card and select its star to add or remove a favorite. On mobile, use Favorite in the game details. Your library shows saved games and their updates.",
         "settingsTitle": "The bottom-right gear opens quick settings",
         "settingsBody": "Open the floating settings for display, fullscreen, app download and feedback. Drag the floating control or window title to move it. On mobile, guides, support and language are in the top menu.",
-        "gameImages": "Inspecting cards and in-game controls"
+        "gameImages": "Inspecting cards and in-game controls",
+        "zoomHint": "On mobile, press and hold to enlarge; on PC, click the magnifier or press Alt to enlarge."
       }
     },
     "chat": {
