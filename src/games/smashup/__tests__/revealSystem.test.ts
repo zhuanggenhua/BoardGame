@@ -16,6 +16,7 @@ import { SmashUpDomain } from '../domain';
 import type { SmashUpCore, SmashUpCommand, SmashUpEvent } from '../domain/types';
 import { SU_COMMANDS, SU_EVENTS } from '../domain/types';
 import { createFlowSystem, createBaseSystems } from '../../../engine';
+import { INTERACTION_COMMANDS } from '../../../engine/systems';
 import { smashUpFlowHooks } from '../domain/index';
 import { initAllAbilities, resetAbilityInit } from '../abilities';
 import { clearRegistry } from '../domain/abilityRegistry';
@@ -87,7 +88,7 @@ it('只有新产生揭示牌事件的出牌等待服务器确认', () => {
     } });
     expect(animation(previous, reveal)).toBe('wait-confirm');
     expect(animation(reveal, reveal)).toBe('optimistic');
-    for (const command of ['SYS_INTERACTION_RESPOND', 'ADVANCE_PHASE']) {
+    for (const command of [INTERACTION_COMMANDS.RESPOND, 'ADVANCE_PHASE']) {
         const mode = smashUpLatencyConfig.optimistic?.animationMode?.[command];
         expect(typeof mode).toBe('function');
         if (typeof mode !== 'function') throw new Error(`缺少 ${command} 的动态动画策略`);

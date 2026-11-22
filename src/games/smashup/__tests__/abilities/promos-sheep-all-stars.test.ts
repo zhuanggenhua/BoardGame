@@ -13,6 +13,7 @@ import {
     applyEvents,
     expectRegisteredAbilityContract,
     getOptionalSimpleChoicePrompt,
+    getPromptOption,
     getPromptOptions,
     getPromptSourceId,
     getSimpleChoicePrompt,
@@ -26,6 +27,7 @@ import {
     resolveAffectedMinions,
     resolveDestroyedMinions,
     resolveMovedMinions,
+    respondToPrompt,
     respondToPromptOption,
     triggerBaseAbilityWithMS,
 } from '../helpers';
@@ -707,11 +709,9 @@ describe('Promo 绵羊与全明星代表性玩法行为', () => {
         });
         const played = runCommand(makeMatchState(core), { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'astounding' }, timestamp: 1 } as any);
         expect(played.success).toBe(true);
-        const current = played.finalState.sys.interaction?.current as any;
-        expect(current).toBeTruthy();
-        const option = current.data.options.find((item: any) => item.value?.cardUid === 'conflict');
-        expect(option).toBeTruthy();
-        const resolved = runCommand(played.finalState, { type: 'SYS_INTERACTION_RESPOND', playerId: '0', payload: { interactionId: current.id, optionId: option.id }, timestamp: 2 } as any);
+        const prompt = getSimpleChoicePrompt(played.finalState);
+        const option = getPromptOption(prompt, item => item.value?.cardUid === 'conflict', '怪兽冲击弃牌选项');
+        const resolved = respondToPrompt(played.finalState, option.id, '0', FIXED_RANDOM);
         expect(resolved.success).toBe(true);
         expect(resolved.finalState.core.players['0'].actionLimit - resolved.finalState.core.players['0'].actionsPlayed).toBe(2);
     });
@@ -725,14 +725,13 @@ describe('Promo 绵羊与全明星代表性玩法行为', () => {
             bases: [makeBase('base_the_vats', [makeMinion('host', 'time_travelers_jumper', '0', 2)])],
         });
         const played = runCommand(makeMatchState(core), { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'astounding' }, timestamp: 1 } as any);
-        const chooseCard = played.finalState.sys.interaction?.current as any;
-        const cardOption = chooseCard.data.options.find((item: any) => item.value?.cardUid === 'evo');
-        const selected = runCommand(played.finalState, { type: 'SYS_INTERACTION_RESPOND', playerId: '0', payload: { optionId: cardOption.id }, timestamp: 2 } as any);
-        const chooseTarget = selected.finalState.sys.interaction?.current as any;
-        expect(chooseTarget?.data?.sourceId).toBe('time_travelers_its_astounding_target');
-        const targetOption = chooseTarget.data.options.find((item: any) => item.value?.targetMinionUid === 'host');
-        expect(targetOption).toBeTruthy();
-        const resolved = runCommand(selected.finalState, { type: 'SYS_INTERACTION_RESPOND', playerId: '0', payload: { optionId: targetOption.id }, timestamp: 3 } as any);
+        const chooseCard = getSimpleChoicePrompt(played.finalState);
+        const cardOption = getPromptOption(chooseCard, item => item.value?.cardUid === 'evo', '进化行动牌选项');
+        const selected = respondToPrompt(played.finalState, cardOption.id, '0', FIXED_RANDOM);
+        const chooseTarget = getSimpleChoicePrompt(selected.finalState);
+        expect(getPromptSourceId(chooseTarget)).toBe('time_travelers_its_astounding_target');
+        const targetOption = getPromptOption(chooseTarget, item => item.value?.targetMinionUid === 'host', '宿主随从选项');
+        const resolved = respondToPrompt(selected.finalState, targetOption.id, '0', FIXED_RANDOM);
         expect(resolved.success).toBe(true);
         expect(resolved.finalState.core.bases[0].minions[0].attachedActions.map(action => action.uid)).toContain('evo');
     });
@@ -745,10 +744,9 @@ describe('Promo 绵羊与全明星代表性玩法行为', () => {
             },
         });
         const played = runCommand(makeMatchState(core), { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'astounding' }, timestamp: 1 } as any);
-        const prompt = played.finalState.sys.interaction?.current as any;
-        const option = prompt?.data?.options?.find((item: any) => item.value?.cardUid === 'fusion');
-        expect(option).toBeTruthy();
-        const resolved = runCommand(played.finalState, { type: 'SYS_INTERACTION_RESPOND', playerId: '0', payload: { optionId: option.id }, timestamp: 2 } as any);
+        const prompt = getSimpleChoicePrompt(played.finalState);
+        const option = getPromptOption(prompt, item => item.value?.cardUid === 'fusion', '融合行动牌选项');
+        const resolved = respondToPrompt(played.finalState, option.id, '0', FIXED_RANDOM);
         expect(resolved.success).toBe(true);
         expect(resolved.finalState.core.players['0'].minionLimit).toBe(2);
     });

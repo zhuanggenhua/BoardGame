@@ -9,7 +9,7 @@ import {GameTransportClient} from '../../../engine/transport/client';
 import {InMemoryStorage} from '../../../engine/transport/__tests__/helpers/serverTestHarness';
 import {createTrackedRandom} from '../../../engine/transport/trackedRandom';
 import {executePipeline} from '../../../engine';
-import {getCurrentInteractionSummary} from '../../../engine/testing/interactionTestFacade';
+import {createRespondToPromptCommand,getCurrentInteractionSummary} from '../../../engine/testing/interactionTestFacade';
 import type {Command,MatchState,RandomFn} from '../../../engine/types';
 import {FateDominationDomain,createFateAttackDeck,type FateDominationCore} from '../domain';
 import {engineConfig} from '../game';
@@ -77,7 +77,7 @@ it('正式游戏服 AI 响应海魔放置选择并交还行动权', async () => 
         const result = executePipeline({ domain: FateDominationDomain, systems: engineConfig.systems }, state,
             { type: 'CONFIRM_ATTACK', playerId: '1', payload: { cardIds: ['sc_gilles_np:1', 'field-ai-basic'], faceDownIds: [], round: 3 } }, random, ids);
         expect(result.success, result.error).toBe(true);
-        expect(result.state.sys.interaction.current?.playerId).toBe('1');
+        expect(getCurrentInteractionSummary(result.state).playerId).toBe('1');
         return result.state;
     }, async ({ read, client }) => {
         await expect.poll(async () => (await read()).core.battlefieldAttacks, { timeout: 15_000 })
@@ -578,11 +578,11 @@ it('真实联网E12先等待真人，再由AI选择自己选项，全部完成�
   for(const locationId of ['miyama','shinto','recon'])apply({type:'RESOLVE_LOCATION',playerId:state.core.currentPlayerId,payload:{locationId}});
   return state;
  },async({read,send})=>{
-  const before=await read();expect(before.sys.interaction.current?.playerId).toBe('0');
+  const before=await read();const beforePrompt=getCurrentInteractionSummary(before);expect(beforePrompt.playerId).toBe('0');
   await new Promise(resolve=>setTimeout(resolve,150));
-  expect((await read()).sys.interaction.current?.id).toBe(before.sys.interaction.current?.id);
-  await send('SYS_INTERACTION_RESPOND',{interactionId:before.sys.interaction.current!.id,optionId:'restore'});
+  expect(getCurrentInteractionSummary(await read()).id).toBe(beforePrompt.id);
+  const response=createRespondToPromptCommand(before,{playerId:'0',optionId:'restore'});await send(response.type,response.payload);
   await expect.poll(async()=>(await read()).core.round,{timeout:10000}).toBe(2);
-  const after=await read();expect(after.core.players['0'].commandSpells).toBe(3);expect(after.core.players['1'].commandSpells).toBe(3);expect(after.sys.interaction.current).toBeUndefined();
+  const after=await read();expect(after.core.players['0'].commandSpells).toBe(3);expect(after.core.players['1'].commandSpells).toBe(3);expect(getCurrentInteractionSummary(after).id).toBeUndefined();
  });
 },30000);

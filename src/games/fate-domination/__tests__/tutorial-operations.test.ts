@@ -2,6 +2,7 @@ import {expect,it} from 'vitest';
 import {buildFateTutorialPlan} from '../tutorial';
 import {presentFateTutorial} from '../ui/tutorialPresentation';
 import {DEFAULT_TUTORIAL_STATE} from '../../../engine/types';
+import {INTERACTION_COMMANDS} from '../../../engine/systems';
 
 it('收牌后查看弃牌堆时明确实际入口，不让学员从清理规则猜点击动作',()=>{
  const step=buildFateTutorialPlan().steps.find(s=>s.id.startsWith('ui-pile'))!;
@@ -48,7 +49,7 @@ it('恢复令咒后学员实际发动神威车轮并选择新事件',()=>{
  const {steps}=buildFateTutorialPlan();
  const reward=steps.findIndex(s=>s.fateCopy?.lessonId==='postBattle' && s.fateCommand?.payload.optionId==='restore');
  const target=steps.findIndex(s=>s.fateCopy?.lessonId==='chariotTarget' && s.fateCommand?.type==='PLAY_SKILL');
- const choice=steps.findIndex(s=>s.fateCopy?.lessonId==='chariotChoice' && s.fateCommand?.type==='SYS_INTERACTION_RESPOND');
+ const choice=steps.findIndex(s=>s.fateCopy?.lessonId==='chariotChoice' && s.fateCommand?.type===INTERACTION_COMMANDS.RESPOND);
  expect(reward).toBeGreaterThanOrEqual(0);
  expect(target).toBeGreaterThan(reward);
  expect(choice).toBeGreaterThan(target);
