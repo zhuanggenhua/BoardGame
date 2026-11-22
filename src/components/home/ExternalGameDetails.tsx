@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { getExternalGame } from '../../api/external-games';
 import { useAuth } from '../../contexts/AuthContext';
 import { ExternalGameText } from '../external/ExternalGameText';
-import { GameRulesDocumentLink } from '../external/GameRulesDocumentLink';
+import { GameRulesButton } from './GameRulesButton';
 import { isSandboxedWebGame, playerOptionsFromRange, resolveExternalEmbed } from '../../shared/externalGames';
 import { HomeGameDetailsPresentation } from './HomeGameDetailsPresentation';
 import { PlatformGameDetails } from './PlatformGameDetails';
@@ -68,6 +68,7 @@ export function ExternalGameDetails({ gameId, onClose, closeOnBackdrop = true, p
                     {supportsRooms && <button type="button" data-testid="external-game-play"
                         onClick={startPlay}>{t('platform.externalGamePage.start')}</button>}
                     <PlatformFavoriteButton gameId={item.gameId} title={item.name} />
+                    <GameRulesButton title={item.name} document={item.rulesDocument} documents={item.rulesDocuments} text={item.rules} />
                 </>}
                 author={<ExternalGameAuthor author={item.author} authorProfileUrl={item.authorProfileUrl} gameId={item.gameId} gameName={item.name}
                     uploaderName={item.uploaderName} isOwner={Boolean(user && item.ownerUserId === user.id)}
@@ -75,10 +76,7 @@ export function ExternalGameDetails({ gameId, onClose, closeOnBackdrop = true, p
                 {embed?.restricted && !nativeBrowser && <p className="platform-details-notice" role="status">{item.embedReason || t('platform.externalGamePage.embedRestricted')}</p>}
                 {embed && !embed.safeHttps && <p className="platform-details-notice">{t('platform.externalGamePage.insecureHttp')}</p>}
                 {embed?.sameOrigin && <p className="platform-details-notice">{t('platform.externalGamePage.sameOrigin')}</p>}
-                {supportsRooms && tab === 'lobby' ? <ExternalRoomList gameId={item.gameId} /> : <>
-                    <GameRulesDocumentLink document={item.rulesDocument} />
-                    {item.rules && <p><ExternalGameText text={item.rules} /></p>}
-                </>}
+                {supportsRooms && tab === 'lobby' ? <ExternalRoomList gameId={item.gameId} /> : null}
             </PlatformGameDetails>}
         {item && supportsRooms && showRoomDialog && <CreateExternalRoomDialog key={item.url} game={item} onClose={() => setShowRoomDialog(false)} />}
     </HomeGameDetailsPresentation>;

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createInitialSystemState, createSeededRandom, executePipeline } from '../pipeline';
 import { createFlowSystem } from '../systems/FlowSystem';
+import { createEventStreamSystem } from '../systems/EventStreamSystem';
 import type { EngineSystem } from '../systems/types';
 import type { Command, DomainCore, GameEvent, MatchState, ValidationResult } from '../types';
 
@@ -26,6 +27,31 @@ const testDomain: DomainCore<TestCore, TestCommand, TestEvent> = {
 };
 
 describe('pipeline afterEvents pending context', () => {
+  it('最后一轮只剩事件流写入时，再确认一轮后正常收敛', () => {
+    let produced = 0;
+    const domain: DomainCore<TestCore, TestCommand, TestEvent> = {
+      ...testDomain,
+      getAfterEventsProgressKeys: () => [],
+    };
+    const stream = createEventStreamSystem<TestCore>();
+    const producer: EngineSystem<TestCore> = {
+      id: 'finite-producer', name: 'finite producer',
+      afterEvents: () => produced++ < 9
+        ? { events: [{ type: 'AFTER_EVENTS_INCREMENTED', payload: {}, timestamp: 1 }] }
+        : undefined,
+    };
+    const systems = [stream, producer];
+    const state: MatchState<TestCore> = {
+      core: { value: 0 }, sys: createInitialSystemState(['0'], systems, 'event-stream-drain'),
+    };
+    const result = executePipeline({ domain, systems }, state,
+      { type: 'NOOP', playerId: '0', payload: {}, timestamp: 1 },
+      createSeededRandom('event-stream-drain'), ['0']);
+    expect(result.success).toBe(true);
+    expect(result.state.core.value).toBe(9);
+    expect(result.state.sys.eventStream?.entries).toHaveLength(9);
+  });
+
   it('有限进度标识只延长一次预算，重复标识不能无限延长', () => {
     const domain: DomainCore<TestCore, TestCommand, TestEvent> = {
       ...testDomain,
@@ -41,7 +67,9 @@ describe('pipeline afterEvents pending context', () => {
     };
     expect(() => executePipeline({ domain, systems: [producer] }, state,
       { type: 'NOOP', playerId: '0', payload: {}, timestamp: 1 },
-      createSeededRandom('bounded-progress'), ['0'])).toThrow('afterEvents 未能在 20 轮内收敛');
+      createSeededRandom('bounded-progress'), ['0'])).toThrow(
+        'afterEvents 未能在 20 轮内收敛; systems=bounded-progress-test; events=AFTER_EVENTS_INCREMENTED; input=AFTER_EVENTS_INCREMENTED',
+      );
   });
 
   it('前置系统产出未归约事件时，FlowSystem 应等到下一轮读取已落地状态', () => {

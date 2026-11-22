@@ -9,19 +9,20 @@ import { getMatchState, injectMatchState } from '../helpers/state-injection';
 export type FateState = MatchState<FateDominationCore>;
 
 /** 正式联网房间只在入场前设定代表态，入场后的操作和读数走真实页面、游戏服。 */
-export async function openFateRepresentativeBoard(page: Page, context: BrowserContext, prepare: (state: FateState) => void) {
+export async function openFateRepresentativeBoard(page: Page, context: BrowserContext, prepare: (state: FateState) => void, numPlayers = 3) {
     const gameId = 'fate-domination';
     const server = getGameServerBaseURL();
     const guestId = `fate-e2e-${randomUUID()}`;
     const response = await page.request.post(`${server}/games/${gameId}/create`, {
-        data: { numPlayers: 3, setupData: { guestId, ownerKey: `guest:${guestId}`, ownerType: 'guest' } },
+        data: { numPlayers, setupData: { guestId, ownerKey: `guest:${guestId}`, ownerType: 'guest' } },
     });
     expect(response.ok()).toBe(true);
     const created = await response.json();
     const matchId = created.matchID as string;
     const credentials = created.ownerCredentials ?? await joinMatchViaAPI(page, gameId, matchId, '0', '测试员', guestId);
     const peers = new Map<string, string>();
-    for (const playerID of ['1', '2']) {
+    for (let seat = 1; seat < numPlayers; seat++) {
+        const playerID = String(seat);
         peers.set(playerID, await joinMatchViaAPI(page, gameId, matchId, playerID, `对手 ${playerID}`, `${guestId}-${playerID}`));
     }
     const access = { playerId: '0', credentials };

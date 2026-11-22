@@ -147,6 +147,7 @@ type DeckActionSearchContext = AnansiPromptContext & {
 
 type PendingActionContinuationContext = AnansiPromptContext & {
     random: RandomFn;
+    actionPlayOrdinal: number;
     cardUid: string;
     defId: string;
     ownerId: PlayerId;
@@ -428,11 +429,20 @@ function appendActionOnPlayResolution(params: {
     events: SmashUpEvent[];
     matchState?: MatchState<SmashUpCore>;
 } {
+    let actionPlayOrdinal = params.state.core.players[params.playerId]?.actionCardsPlayedThisTurn ?? 0;
+    const leadingEvents = params.events.map(event => {
+        if (event.type !== SU_EVENTS.ACTION_PLAYED || event.payload.playerId !== params.playerId) return event;
+        actionPlayOrdinal += 1;
+        return event.payload.cardUid === params.card.uid
+            ? { ...event, payload: { ...event.payload, actionPlayOrdinal } }
+            : event;
+    });
     return executeAbilityProgram(pendingActionAfterEventsProgram, {
         matchState: params.state,
         playerId: params.playerId,
         now: params.timestamp,
         random: params.random,
+        actionPlayOrdinal,
         cardUid: params.card.uid,
         defId: params.card.defId,
         ownerId: params.card.owner,
@@ -441,7 +451,7 @@ function appendActionOnPlayResolution(params: {
         ...(params.openCounterWindow ? { openCounterWindow: true } : {}),
         ...(params.postGiftSelf ? { postGiftSelf: params.postGiftSelf } : {}),
         ...(params.lockActionDefAfter ? { lockActionDefAfter: true } : {}),
-        leadingEvents: params.events,
+        leadingEvents,
     });
 }
 
@@ -452,6 +462,7 @@ const pendingActionResolutionProgram = createEffectProgram<PendingActionContinua
             cardUid: context.cardUid,
             defId: context.defId,
             ownerId: context.ownerId,
+            actionPlayOrdinal: context.actionPlayOrdinal,
             ...(context.targetBaseIndex !== undefined ? { targetBaseIndex: context.targetBaseIndex } : {}),
             ...(context.targetMinionUid ? { targetMinionUid: context.targetMinionUid } : {}),
             now: context.now,

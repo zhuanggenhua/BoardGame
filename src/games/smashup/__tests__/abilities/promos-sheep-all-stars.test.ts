@@ -7,7 +7,8 @@ import { SHEEP_CARDS } from '../../data/factions/sheep';
 import { collectTriggers, fireTriggers } from '../../domain/ongoingEffects';
 import { getEffectivePower } from '../../domain/ongoingModifiers';
 import { maybeResolveReactionQueue } from '../../domain/reactionQueue';
-import { SU_EVENTS } from '../../domain/types';
+import { SU_COMMANDS, SU_EVENTS } from '../../domain/types';
+import { runCommand } from '../testRunner';
 import {
     applyEvents,
     expectRegisteredAbilityContract,
@@ -678,7 +679,7 @@ describe('Promo 绵羊与全明星代表性玩法行为', () => {
             now: 56,
         });
 
-        const prompt = getSimpleChoicePrompt(result.matchState!, 'all_stars_its_astounding');
+        const prompt = getSimpleChoicePrompt(result.matchState!, 'time_travelers_its_astounding_choose');
         expect(prompt.autoResolveIfSingle).toBe(false);
         expect(getPromptOptions(prompt).map(option => option.value?.cardUid)).toEqual(['first-action', 'chosen-action']);
         expect(result.events).toEqual([]);
@@ -695,6 +696,61 @@ describe('Promo 绵羊与全明星代表性玩法行为', () => {
             type: SU_EVENTS.ACTION_PLAYED,
             payload: expect.objectContaining({ cardUid: 'chosen-action', isExtraAction: true, fromDiscard: true }),
         }));
+    });
+
+    it('令人惊叹从弃牌堆打出怪兽冲击时，实际获得两个额外行动', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { hand: [makeCard('astounding', 'all_stars_its_astounding', 'action', '0')], discard: [makeCard('conflict', 'world_champs_kaiju_conflict', 'action', '0')] }),
+                '1': makePlayer('1'),
+            },
+        });
+        const played = runCommand(makeMatchState(core), { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'astounding' }, timestamp: 1 } as any);
+        expect(played.success).toBe(true);
+        const current = played.finalState.sys.interaction?.current as any;
+        expect(current).toBeTruthy();
+        const option = current.data.options.find((item: any) => item.value?.cardUid === 'conflict');
+        expect(option).toBeTruthy();
+        const resolved = runCommand(played.finalState, { type: 'SYS_INTERACTION_RESPOND', playerId: '0', payload: { interactionId: current.id, optionId: option.id }, timestamp: 2 } as any);
+        expect(resolved.success).toBe(true);
+        expect(resolved.finalState.core.players['0'].actionLimit - resolved.finalState.core.players['0'].actionsPlayed).toBe(2);
+    });
+
+    it('令人惊叹打出需指定随从的持续行动时选择宿主并实际附着', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { hand: [makeCard('astounding', 'all_stars_its_astounding', 'action', '0')], discard: [makeCard('evo', 'cyborg_apes_cyberevolution', 'action', '0')] }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_the_vats', [makeMinion('host', 'time_travelers_jumper', '0', 2)])],
+        });
+        const played = runCommand(makeMatchState(core), { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'astounding' }, timestamp: 1 } as any);
+        const chooseCard = played.finalState.sys.interaction?.current as any;
+        const cardOption = chooseCard.data.options.find((item: any) => item.value?.cardUid === 'evo');
+        const selected = runCommand(played.finalState, { type: 'SYS_INTERACTION_RESPOND', playerId: '0', payload: { optionId: cardOption.id }, timestamp: 2 } as any);
+        const chooseTarget = selected.finalState.sys.interaction?.current as any;
+        expect(chooseTarget?.data?.sourceId).toBe('time_travelers_its_astounding_target');
+        const targetOption = chooseTarget.data.options.find((item: any) => item.value?.targetMinionUid === 'host');
+        expect(targetOption).toBeTruthy();
+        const resolved = runCommand(selected.finalState, { type: 'SYS_INTERACTION_RESPOND', playerId: '0', payload: { optionId: targetOption.id }, timestamp: 3 } as any);
+        expect(resolved.success).toBe(true);
+        expect(resolved.finalState.core.bases[0].minions[0].attachedActions.map(action => action.uid)).toContain('evo');
+    });
+
+    it('令人惊叹可从弃牌堆将融合牌作为行动打出并执行行动效果', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { hand: [makeCard('astounding', 'all_stars_its_astounding', 'action', '0')], discard: [{ uid: 'fusion', defId: 'geckos_kc_smith', type: 'fusion', owner: '0' }] }),
+                '1': makePlayer('1'),
+            },
+        });
+        const played = runCommand(makeMatchState(core), { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'astounding' }, timestamp: 1 } as any);
+        const prompt = played.finalState.sys.interaction?.current as any;
+        const option = prompt?.data?.options?.find((item: any) => item.value?.cardUid === 'fusion');
+        expect(option).toBeTruthy();
+        const resolved = runCommand(played.finalState, { type: 'SYS_INTERACTION_RESPOND', playerId: '0', payload: { optionId: option.id }, timestamp: 2 } as any);
+        expect(resolved.success).toBe(true);
+        expect(resolved.finalState.core.players['0'].minionLimit).toBe(2);
     });
 
     it('克苏鲁仆从消灭自身后由玩家选择弃牌堆行动置顶，不自动拿第一张', () => {

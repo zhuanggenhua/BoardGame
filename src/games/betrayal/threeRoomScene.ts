@@ -27,6 +27,16 @@ export interface SceneMarker {
     highlight?: SceneHighlight;
 }
 
+export interface SceneCombatMotion {
+    id: string;
+    kind: 'attack' | 'steal';
+    itemId?: string;
+    projectile?: 'bullet' | 'bolt';
+    sourceId: string;
+    targetId: string;
+    durationMs: number;
+}
+
 export interface GirlMarkerTransfer {
     id: string;
     targetFigureId: string;
@@ -36,7 +46,7 @@ export interface GirlMarkerTransfer {
 
 export function resolveCarriedGirlMarker(figureId: string) {
     return figureId.startsWith('monster:')
-        ? { size: 42, x: -20, z: 26, elevation: 24, tilt: Math.PI / 5 }
+        ? { size: 48, x: -34, z: 30, elevation: 0, tilt: 0 }
         : { size: 42, x: 34, z: 24, elevation: 0, tilt: 0 };
 }
 
@@ -47,6 +57,7 @@ interface ScenePresentation {
     paths: readonly ScenePath[];
     markers: readonly SceneMarker[];
     girlTransfer?: GirlMarkerTransfer;
+    combatMotion?: SceneCombatMotion;
     hauntFocusRoomId?: string;
     interactionBlocked: boolean;
     onMotionComplete?: (spriteId: string, motionId: string) => void;
@@ -189,6 +200,37 @@ export function createBetrayalThreeScene(
     );
     progressRing.visible = false;
     scene.add(progressRing);
+    const stolenGlow = new THREE.Mesh(
+        new THREE.SphereGeometry(7, 20, 16),
+        new THREE.MeshBasicMaterial({ color: 0xffd672, transparent: true, opacity: .9 }),
+    );
+    stolenGlow.visible = false;
+    scene.add(stolenGlow);
+    const projectile = new THREE.Mesh(
+        new THREE.SphereGeometry(4, 12, 8),
+        new THREE.MeshBasicMaterial({ color: 0xffdf83 }),
+    );
+    projectile.visible = false;
+    scene.add(projectile);
+    const projectileTrail = new THREE.Mesh(
+        new THREE.CylinderGeometry(2, 2, 1, 8),
+        new THREE.MeshBasicMaterial({ color: 0xffb54b, transparent: true, opacity: .7, depthWrite: false }),
+    );
+    projectileTrail.visible = false;
+    scene.add(projectileTrail);
+    // 弩箭具有立体箭杆和箭头，方向始终朝向实际目标。
+    const bolt = new THREE.Group();
+    const boltShaft = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 30, 8), new THREE.MeshBasicMaterial({ color: 0xc8a168 }));
+    const boltTip = new THREE.Mesh(new THREE.ConeGeometry(4, 10, 8), new THREE.MeshBasicMaterial({ color: 0xe8e2ce }));
+    boltTip.position.y = 20;
+    const boltFletching = new THREE.Mesh(new THREE.BoxGeometry(9, 6, 3), new THREE.MeshBasicMaterial({ color: 0xc5d2b7 }));
+    boltFletching.position.y = -14;
+    bolt.add(boltShaft, boltTip, boltFletching);
+    bolt.visible = false;
+    scene.add(bolt);
+    const stolenMap = new THREE.Group();
+    stolenMap.visible = false;
+    scene.add(stolenMap);
     const revealGlow = createRevealGlow();
     scene.add(revealGlow);
     scene.add(new THREE.HemisphereLight(DAYLIGHT, 0x647666, 2.3));
@@ -206,6 +248,7 @@ export function createBetrayalThreeScene(
     let ready = false;
     let generation = 0;
     let animation = 0;
+    let combatAnimation: { id: string; startedAt: number } | undefined;
 
     function loadTexture(urls: readonly string[]) {
         const key = urls.join('\n');
@@ -237,9 +280,57 @@ export function createBetrayalThreeScene(
         return promise;
     }
 
+    // 地图来自 Grab3D，其他物件来自 Quaternius Ultimate RPG Pack，均为 CC0-1.0。
+    // https://grab3d.com/models/props/map/
+    // https://quaternius.com/packs/ultimaterpg.html
+    // 圣符改色自 Polyfork 的 Talisman（CC BY 4.0），署名见 item-holy-symbol.CREDITS.txt。
+    // 面具来自 Innerscene，CC0，已从 15028 减至 4267 三角面。
+    // https://www.innerscene.com/tools/library/3d-parts/full-face-volto-mask-28fc9de0
+    const stolenItemModels: Record<string, string> = {
+        map: 'item-map-actual',
+        'omen-book': 'item-omen-book',
+        book: 'item-omen-book',
+        ring: 'item-ring',
+        skull: 'item-skull',
+        mask: 'item-mask',
+        'holy-symbol': 'item-holy-symbol',
+    };
+    for (const id of new Set(Object.values(stolenItemModels))) {
+        void loadFigure(id).then(({ detail }) => {
+            if (disposed) return;
+            const item = detail.clone(true);
+            if (id === 'item-holy-symbol') {
+                // 展示符文坠饰本体，避免环扣占据大部分画幅。
+                item.getObjectByName('mount')?.removeFromParent();
+                item.traverse(part => {
+                    if (!(part instanceof THREE.Mesh)) return;
+                    part.geometry = part.geometry.clone();
+                    const colors = part.geometry.getAttribute('color');
+                    if (!colors) return;
+                    for (let i = 0; i < colors.count; i++) {
+                        const r = colors.getX(i), g = colors.getY(i), b = colors.getZ(i);
+                        if (b > r * 1.1 && b > g * 1.02) colors.setXYZ(i, r * .45, Math.max(g, b), g * .45);
+                    }
+                    colors.needsUpdate = true;
+                });
+            }
+            const bounds = new THREE.Box3().setFromObject(item);
+            const size = bounds.getSize(new THREE.Vector3());
+            const center = bounds.getCenter(new THREE.Vector3());
+            item.position.sub(center);
+            item.scale.setScalar((id === 'item-holy-symbol' ? 56 : 36) / Math.max(size.x, size.y, size.z));
+            item.position.multiplyScalar(item.scale.x);
+            item.name = id;
+            item.visible = false;
+            stolenMap.add(item);
+            renderSoon();
+        }).catch(error => console.warn('Betrayal stolen item model unavailable', id, error));
+    }
+
     function addNode(sprite: MapSceneSprite, asset: SceneFigureAsset | undefined, key: string) {
         const root = new THREE.Group();
         const ownedMeshes: Mesh[] = [];
+        if (sprite.id.startsWith('marker:')) root.visible = false;
         const modelMaterials = new Map<THREE.Material, THREE.Material>();
         const monster = sprite.id.startsWith('monster:');
         const marker = sprite.id.startsWith('marker:');
@@ -295,6 +386,7 @@ export function createBetrayalThreeScene(
             materials: ownedMeshes.map(mesh => materialState(mesh.material)),
             artwork: loadTexture(sprite.textureUrls).then(texture => {
                 if (!alive) return;
+                if (marker && asset) return;
                 node.artworkReady = true;
                 if (node.figure) return;
                 if (frame) {
@@ -350,6 +442,11 @@ export function createBetrayalThreeScene(
                     let material = modelMaterials.get(mesh.material);
                     if (!material) {
                         material = mesh.material.clone();
+                        if (sprite.id === 'marker:mummy-girl' && material instanceof THREE.MeshStandardMaterial && material.map) {
+                            material.emissive.set(0xffffff);
+                            material.emissiveMap = material.map;
+                            material.emissiveIntensity = 0.65;
+                        }
                         modelMaterials.set(mesh.material, material);
                         node.materials.push(materialState(material));
                     }
@@ -371,7 +468,11 @@ export function createBetrayalThreeScene(
             }
             node.figure = { detail, table };
             root.add(figure);
-            if (modelBase) modelBase.visible = true;
+            if (marker) {
+                node.artworkReady = true;
+                root.visible = true;
+            }
+            if (modelBase) modelBase.visible = sprite.id !== 'marker:mummy-sarcophagus';
             if (monsterBaseTop) monsterBaseTop.visible = true;
             if (tokenBase) tokenBase.visible = false;
             face.visible = false;
@@ -388,7 +489,8 @@ export function createBetrayalThreeScene(
         const counts: FigureCounts = { explorers: 0, monsters: 0, detail: 0, triangles: 0 };
         for (const [id, node] of nodes) {
             if (!node.figure) continue;
-            counts[id.startsWith('monster:') ? 'monsters' : 'explorers']++;
+            if (id.startsWith('monster:')) counts.monsters++;
+            if (id.startsWith('player:')) counts.explorers++;
             const level = activeFigureLevel(node.figure);
             if (level === node.figure.detail) counts.detail++;
             counts.triangles += level.triangles;
@@ -411,6 +513,66 @@ export function createBetrayalThreeScene(
         if (disposed || !presentation) return;
         const { sprites, discoveredRoomIds, girlTransfer, hauntFocusRoomId, interactionBlocked, onMotionComplete, onMotionPhase } = presentation;
         let moving = false;
+        const combat = presentation.combatMotion;
+        if (combat && combatAnimation?.id !== combat.id) combatAnimation = { id: combat.id, startedAt: now };
+        const combatProgress = combat && combatAnimation?.id === combat.id && combat.durationMs
+            ? Math.min(1, (now - combatAnimation.startedAt) / combat.durationMs) : 1;
+        const combatSource = combat && sprites.find(sprite => sprite.id === combat.sourceId);
+        const combatTarget = combat && sprites.find(sprite => sprite.id === combat.targetId);
+        stolenGlow.visible = false;
+        stolenMap.visible = false;
+        projectile.visible = false;
+        projectileTrail.visible = false;
+        bolt.visible = false;
+        if (combat?.kind === 'attack' && combat.projectile && combatSource && combatTarget && combatProgress < .8) {
+            const t = Math.max(0, (combatProgress - .1) / .7);
+            projectile.position.set(
+                THREE.MathUtils.lerp(combatSource.x + combatSource.width / 2, combatTarget.x + combatTarget.width / 2, t),
+                35,
+                THREE.MathUtils.lerp(combatSource.y + combatSource.height / 2, combatTarget.y + combatTarget.height / 2, t),
+            );
+            projectile.visible = combat.projectile === 'bullet' && combatProgress >= .1;
+            const sx = combatSource.x + combatSource.width / 2;
+            const sz = combatSource.y + combatSource.height / 2;
+            const dx = projectile.position.x - sx;
+            const dz = projectile.position.z - sz;
+            const distance = Math.hypot(dx, dz);
+            const length = Math.min(75, distance);
+            if (length > 1) {
+                const direction = new THREE.Vector3(dx / distance, 0, dz / distance);
+                projectileTrail.position.copy(projectile.position).addScaledVector(direction, -length / 2);
+                projectileTrail.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
+                projectileTrail.scale.set(1, length, 1);
+                projectileTrail.visible = combat.projectile === 'bullet';
+                if (combat.projectile === 'bolt') {
+                    bolt.position.copy(projectile.position);
+                    bolt.quaternion.copy(projectileTrail.quaternion);
+                    bolt.visible = true;
+                }
+            }
+            moving = true;
+        }
+        if (combat?.kind === 'steal' && combat.itemId !== 'mummy-girl-token' && combatSource && combatTarget && combatProgress < 1) {
+            const t = combatProgress * combatProgress * (3 - 2 * combatProgress);
+            stolenGlow.position.set(
+                THREE.MathUtils.lerp(combatSource.x + combatSource.width / 2, combatTarget.x + combatTarget.width / 2, t),
+                135 + 12 * Math.sin(Math.PI * t),
+                THREE.MathUtils.lerp(combatSource.y + combatSource.height / 2, combatTarget.y + combatTarget.height / 2, t),
+            );
+            const itemId = (combat.itemId ?? '').replace(/-\d+$/, '');
+            const modelId = stolenItemModels[itemId];
+            const item = stolenMap.children.find(child => child.name === modelId);
+            if (item) {
+                for (const child of stolenMap.children) child.visible = child === item;
+                stolenMap.position.copy(stolenGlow.position);
+                stolenMap.scale.setScalar(1 - Math.max(0, (t - .72) / .28));
+                stolenMap.rotation.y = t * Math.PI;
+                stolenMap.visible = true;
+            } else {
+                stolenGlow.visible = true;
+            }
+            moving = true;
+        }
         let detailChanged = false;
         const afterDraw: (() => void)[] = [];
         const figureHighlights = new Map<THREE.Object3D, SceneHighlight>();
@@ -463,6 +625,23 @@ export function createBetrayalThreeScene(
                 }
                 if (frame.complete) afterDraw.push(() => onMotionComplete?.(sprite.id, motion.id));
                 moving ||= !frame.complete;
+            }
+            if (combat?.kind === 'attack' && combatProgress < 1 && combatSource && combatTarget) {
+                const dx = combatTarget.x + combatTarget.width / 2 - (combatSource.x + combatSource.width / 2);
+                const dy = combatTarget.y + combatTarget.height / 2 - (combatSource.y + combatSource.height / 2);
+                const distance = Math.hypot(dx, dy) || 1;
+                const impulse = Math.sin(Math.PI * combatProgress);
+                if (sprite.id === combat.sourceId && !combat.projectile) {
+                    x += dx / distance * Math.min(distance * .6, 42) * impulse;
+                    y += dy / distance * Math.min(distance * .6, 42) * impulse;
+                    elevation += 12 * impulse;
+                } else if (sprite.id === combat.targetId && combatProgress > (combat.projectile ? .7 : .35)) {
+                    const hitAt = combat.projectile ? .7 : .35;
+                    const recoil = Math.sin(Math.PI * (combatProgress - hitAt) / (1 - hitAt));
+                    x += dx / distance * 12 * recoil;
+                    y += dy / distance * 12 * recoil;
+                }
+                moving = true;
             }
             node.root.position.set(x + sprite.width / 2, elevation, y + sprite.height / 2);
             node.root.rotation.y = -(sprite.rotation ?? 0);
@@ -519,7 +698,11 @@ export function createBetrayalThreeScene(
             }
             const state = !interactionBlocked && (hovered === marker.sprite.id ? 'selected' : marker.highlight);
             if (node.artworkReady && state) {
-                for (const object of node.root.children) figureHighlights.set(object, state);
+                if (node.figure) {
+                    for (const mesh of activeFigureLevel(node.figure).meshes) figureHighlights.set(mesh, state);
+                } else {
+                    for (const object of node.root.children) figureHighlights.set(object, state);
+                }
             }
         }
         renderer.render(scene, camera);
@@ -554,8 +737,12 @@ export function createBetrayalThreeScene(
             const key = JSON.stringify([sprite.textureUrls, sprite.frame, sprite.width, sprite.height, sprite.border, model]);
             const existing = nodes.get(sprite.id);
             if (existing?.key === key) continue;
+            const previousGirlPosition = sprite.id === 'marker:mummy-girl' && existing
+                ? existing.root.position.clone() : undefined;
             existing?.dispose();
-            nodes.set(sprite.id, addNode(sprite, model, key));
+            const nextNode = addNode(sprite, model, key);
+            if (previousGirlPosition) nextNode.root.position.copy(previousGirlPosition);
+            nodes.set(sprite.id, nextNode);
         }
         void Promise.all([...nodes.values()].map(node => node.artwork)).then(() => {
             if (disposed || currentGeneration !== generation) return;
@@ -672,6 +859,19 @@ export function createBetrayalThreeScene(
             models.forEach(promise => void promise.then(disposeFigures).catch(() => {}));
             progressRing.geometry.dispose();
             progressRing.material.dispose();
+            stolenMap.getObjectByName('item-holy-symbol')?.traverse(part => {
+                if (part instanceof THREE.Mesh) part.geometry.dispose();
+            });
+            stolenGlow.geometry.dispose();
+            stolenGlow.material.dispose();
+            projectile.geometry.dispose();
+            projectile.material.dispose();
+            projectileTrail.geometry.dispose();
+            projectileTrail.material.dispose();
+            for (const part of [boltShaft, boltTip, boltFletching]) {
+                part.geometry.dispose();
+                part.material.dispose();
+            }
             revealGlow.geometry.dispose();
             revealGlow.material.map?.dispose();
             revealGlow.material.dispose();

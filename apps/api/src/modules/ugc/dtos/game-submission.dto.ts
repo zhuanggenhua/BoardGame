@@ -1,8 +1,9 @@
-import { IsIn, IsInt, IsOptional, IsString, IsUrl, Max, MaxLength, Min } from 'class-validator';
+import { IsInt, IsIn, IsOptional, IsString, IsUrl, Matches, Max, MaxLength, Min } from 'class-validator';
 
 export class GameSubmissionDetailsDto {
     @IsOptional() @IsString() @MaxLength(100) name?: string;
-    @IsOptional() @IsIn(['card', 'dice', 'abstract', 'wargame', 'casual', 'tools', 'uncategorized']) category?: string;
+    @IsOptional() @IsString() @MaxLength(40) @Matches(/^[^\p{Cc}]*$/u) category?: string;
+    @IsOptional() @IsIn(['competitive', 'cooperative', 'mixed']) gameMode?: 'competitive' | 'cooperative' | 'mixed';
     @IsOptional() @IsInt() @Min(1) @Max(100) minPlayers?: number;
     @IsOptional() @IsInt() @Min(1) @Max(100) maxPlayers?: number;
     @IsOptional() @IsInt() @Min(1) @Max(1440) durationMinutes?: number;

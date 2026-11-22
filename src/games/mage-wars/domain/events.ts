@@ -441,6 +441,7 @@ export interface MageWarsSpellCastResolvedEvent extends GameEvent<typeof MAGE_WA
         targetObjectId?: string;
         targetZoneId?: ArenaZoneId;
         targetWallEdgeId?: MageWarsWallEdgeId;
+        extensionWallEdgeId?: MageWarsWallEdgeId;
         statusTokenIds?: StatusTokenId[];
         statusTokenAmounts?: Partial<Record<StatusTokenId, number>>;
         selectedEnchantmentObjectIds?: string[];
@@ -1055,7 +1056,7 @@ export interface MageWarsArenaObjectDefenseRolledEvent extends GameEvent<typeof 
         defenderObjectId: string;
         defenseProfileId: string;
         defenseMinRoll: number;
-        usesPerRound: number;
+        usesPerRound: number | null;
         rawEffectDieResult: number;
         defenseDieModifier: number;
         modifiedEffectDieResult: number;
@@ -1069,7 +1070,7 @@ export interface MageWarsMageDefenseRolledEvent extends GameEvent<typeof MAGE_WA
         defenderId: PlayerId;
         defenseProfileId: string;
         defenseMinRoll: number;
-        usesPerRound: number;
+        usesPerRound: number | null;
         rawEffectDieResult: number;
         defenseDieModifier: number;
         modifiedEffectDieResult: number;

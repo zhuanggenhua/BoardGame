@@ -177,6 +177,7 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
                     : t('ui.hand.actions.select');
         const ridingCardCost = fateAttackManaCost(player, card.id) ?? Infinity;
         const faceDown = isStaged ? Boolean(player.selectedFaceDownIds?.includes(card.id)) : faceDownMode && !ridingChoice;
+        const adjustment = !committed ? costAdjustment(card.id, faceDown) : null;
         const canToggleRiding = Boolean(ridingChoice && ridingCandidateIds.has(card.id) && (ridingSelected
             || (ridingSelection.length < 3 && ridingCost + ridingCardCost <= player.mana)));
         const selectable = ridingChoice ? canToggleRiding : canSelect && (canSelectCard?.(card.id, faceDownMode) ?? true);
@@ -223,7 +224,7 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
                 aria-disabled={ridingChoice ? !selectable : !isStaged && !committed && !selectable}
             >
                 <CardPreview previewRef={fateCardPreview(definition.assetPath)} title={definition.name} className="fd-runtime-card-art" style={{width: '100%'}}/>
-                {!committed && costAdjustment(card.id, faceDown)}
+                {adjustment}
                 {((player.faceDownAttackIds ?? []).includes(card.id) || (player.selectedFaceDownIds ?? []).includes(card.id)) && <span className="fd-face-down-label">{t('ui.hand.faceDown')}</span>}
             </motion.button>
             <CardInspectButton ariaLabel={t('ui.hand.enlargeCard',{name:definition.name})} sourceCardId={card.id} onInspect={()=>onInspect(definition.assetPath,definition.name,true)} buttonSize={inspectSize} variant="filled" className="fd-card-inspect"/>

@@ -67,7 +67,7 @@ export type AnimationMode = 'optimistic' | 'wait-confirm';
  * key 为命令类型，value 为该命令的动画播放策略。
  * 未声明的命令默认使用 'wait-confirm'。
  */
-export type CommandAnimationMap = Record<string, AnimationMode>;
+export type CommandAnimationMap = Record<string, AnimationMode | ((previous: MatchState<unknown>, predicted: MatchState<unknown>) => AnimationMode)>;
 
 /**
  * EventStream 水位线

@@ -10,6 +10,7 @@ import { requiresMageWarsStandardWallPassage } from './wallPassage';
 import type { MageWarsArenaObjectState, MageWarsCommand, MageWarsCore, MageWarsPhase, MageWarsPlayerState } from './types';
 import {
     areAdjacentZones,
+    areMageWarsWallEdgesConnected,
     doesMageWarsWallBlockLineOfSight,
     getArenaObject,
     getArenaZone,
@@ -23,7 +24,9 @@ import {
     isMageWarsConfiguredSpellcastingSource,
     isMageWarsSpellcastingObject,
     resolveMageWarsMageSpellCastMode,
+    resolveMageWarsObjectManaContribution,
 } from './spellCasting';
+import { getMageWarsSpellbookCardCost } from './spellbookBuilder';
 import {
     getMageWarsAvailableSpellbookCopyCount,
     hasMageWarsPlayerSpellbookCard,
@@ -370,10 +373,17 @@ interface MageWarsSpellCastValidationContext {
     rangePlayer: MageWarsPlayerState;
 }
 
+function canPayMageWarsEnchantmentCost(ctx: MageWarsSpellCastValidationContext, total: number): boolean {
+    const contribution = ctx.casterObject
+        ? resolveMageWarsObjectManaContribution(ctx.casterObject, ctx.costResolution.spell, total)
+        : 0;
+    return ctx.player.mana + contribution >= total;
+}
+
 type MageWarsSpellCastFamilyValidator = (ctx: MageWarsSpellCastValidationContext) => ValidationResult;
 
 function validateMageWarsWallSpellCast(ctx: MageWarsSpellCastValidationContext): ValidationResult {
-    const { state, command, costResolution, rangePlayer } = ctx;
+    const { state, player, command, costResolution, rangePlayer } = ctx;
 
     if (!command.payload.targetWallEdgeId) return invalid('missingWallEdgeTarget');
     if (
@@ -396,6 +406,18 @@ function validateMageWarsWallSpellCast(ctx: MageWarsSpellCastValidationContext):
     }
     if (!isMageWarsWallEdgeTargetInRange(state.core, rangePlayer, costResolution.spell, command.payload.targetWallEdgeId)) {
         return invalid('targetOutOfRange');
+    }
+    const canSeeEdge = (edgeId: string) => resolveMageWarsWallEdgeZones(state.core, edgeId)?.some((zoneId) => (
+        !doesMageWarsWallBlockLineOfSight(state.core, rangePlayer.mageZoneId, zoneId)
+    )) === true;
+    if (!canSeeEdge(command.payload.targetWallEdgeId)) return invalid('targetOutOfSight');
+    const extension = command.payload.extensionWallEdgeId;
+    if (extension) {
+        if (!costResolution.spell.wallExtendable) return invalid('wallNotExtendable');
+        if (getMageWarsAvailableSpellbookCopyCount(state.core, player.id, command.payload.spellCardId) < 1) return invalid('wallExtensionNeedsCopy');
+        if (!resolveMageWarsWallEdgeZones(state.core, extension) || !areMageWarsWallEdgesConnected(state.core, command.payload.targetWallEdgeId, extension)) return invalid('invalidWallExtension');
+        if (getMageWarsWallForEdge(state.core, extension)) return invalid('wallEdgeOccupied');
+        if (!canSeeEdge(extension)) return invalid('targetOutOfSight');
     }
     return { valid: true };
 }
@@ -972,7 +994,7 @@ function validateMageWarsVisibleAreaEnchantmentSpellCast(ctx: MageWarsSpellCastV
     const enchantmentManaCost = resolveMageWarsSpellRawCostTotal(costResolution.spell);
     if (enchantmentManaCost === undefined) return invalid('missingEnchantmentManaCost');
     if (command.payload.manaCost !== enchantmentManaCost) return invalid('manaCostMismatch');
-    if (player.mana < enchantmentManaCost) return invalid('insufficientMana');
+    if (!canPayMageWarsEnchantmentCost(ctx, enchantmentManaCost)) return invalid('insufficientMana');
     return { valid: true };
 }
 
@@ -1038,7 +1060,7 @@ function validateMageWarsVisibleObjectEnchantmentSpellCast(ctx: MageWarsSpellCas
     const enchantmentManaCost = resolveMageWarsSpellRawCostTotal(costResolution.spell);
     if (enchantmentManaCost === undefined) return invalid('missingEnchantmentManaCost');
     if (command.payload.manaCost !== enchantmentManaCost) return invalid('manaCostMismatch');
-    if (player.mana < enchantmentManaCost) return invalid('insufficientMana');
+    if (!canPayMageWarsEnchantmentCost(ctx, enchantmentManaCost)) return invalid('insufficientMana');
     return { valid: true };
 }
 
@@ -1069,7 +1091,7 @@ function validateMageWarsHiddenResponseEnchantmentSpellCast(ctx: MageWarsSpellCa
         : resolveMageWarsSpellRawCostTotal(costResolution.spell);
     if (enchantmentManaCost === undefined) return invalid('missingEnchantmentManaCost');
     if (command.payload.manaCost !== enchantmentManaCost) return invalid('manaCostMismatch');
-    if (player.mana < enchantmentManaCost) return invalid('insufficientMana');
+    if (!canPayMageWarsEnchantmentCost(ctx, enchantmentManaCost)) return invalid('insufficientMana');
     return { valid: true };
 }
 
@@ -1099,7 +1121,7 @@ function validateMageWarsHiddenEnchantmentSpellCast(ctx: MageWarsSpellCastValida
     const enchantmentManaCost = resolveMageWarsSpellRawCostTotal(costResolution.spell);
     if (enchantmentManaCost === undefined) return invalid('missingEnchantmentManaCost');
     if (command.payload.manaCost !== enchantmentManaCost) return invalid('manaCostMismatch');
-    if (player.mana < enchantmentManaCost) return invalid('insufficientMana');
+    if (!canPayMageWarsEnchantmentCost(ctx, enchantmentManaCost)) return invalid('insufficientMana');
     return { valid: true };
 }
 
@@ -1470,8 +1492,15 @@ export function validateCommand(
                 },
             );
             if (!costResolution) return invalid('unknownSpellCard');
+            if (getMageWarsSpellbookCardCost(player.mageId, command.payload.spellCardId)?.restrictionReason) {
+                return invalid('invalidMageRestriction');
+            }
             const spellCastChoiceFamily = resolveMageWarsSpellCastChoiceFamily(costResolution.spell);
             if (!spellCastChoiceFamily) return invalid('spellRequiresCodeSupport');
+            if (command.payload.extensionWallEdgeId && spellCastChoiceFamily !== 'wall') return invalid('invalidTargetMode');
+            const expectedManaCost = costResolution.manaCost + (command.payload.extensionWallEdgeId
+                ? (costResolution.spell.manaCost ?? 0) + (costResolution.spell.level ?? 0)
+                : 0);
             const rangePlayer = casterObject
                 ? { ...player, mageZoneId: casterObject.zoneId }
                 : player;
@@ -1498,12 +1527,12 @@ export function validateCommand(
                 costResolution.fixedCost
                 && spellCastChoiceFamily !== 'status-healing'
                 && spellCastChoiceFamily !== 'force-push'
-                && command.payload.manaCost !== costResolution.manaCost
+                && command.payload.manaCost !== expectedManaCost
             ) {
                 return invalid('manaCostMismatch');
             }
             const manaValidatedByTargetFamily = MAGE_WARS_TARGET_DEPENDENT_MANA_FAMILIES.has(spellCastChoiceFamily);
-            if (!manaValidatedByTargetFamily && !casterObject && player.mana < costResolution.manaCost) {
+            if (!manaValidatedByTargetFamily && !casterObject && player.mana < expectedManaCost) {
                 return invalid('insufficientMana');
             }
             const stunnedMage = !casterObject && hasMageWarsStunStatus(player);

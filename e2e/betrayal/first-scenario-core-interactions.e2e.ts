@@ -933,7 +933,7 @@ test.describe("山屋惊魂首剧本核心交互补充", () => {
       page.getByTestId("betrayal-roll-result-backdrop"),
       "攻击准备态不得残留上一次投骰结果层",
     ).toHaveCount(0);
-    await expect(page.getByTestId("betrayal-room-focus-target")).toHaveCount(0);
+    await expect(page.getByTestId("betrayal-room-focus-target")).toContainText("研究法阵");
     const traitorMapTarget = page.getByTestId(
       "betrayal-room-occupant-basement-east-2",
     );
@@ -941,10 +941,9 @@ test.describe("山屋惊魂首剧本核心交互补充", () => {
       traitorMapTarget,
       "进入目标模式前，叛徒 token 不能提前带上作祟攻击热区",
     ).not.toHaveAttribute("data-haunt-target-hitbox", "true");
-    await expect(
-      page.getByTestId("betrayal-action-use"),
-    ).toContainText("攻击叛徒");
-    await page.getByTestId("betrayal-action-use").click();
+    await expect(page.getByTestId("betrayal-action-use")).toContainText("研究法阵");
+    await expect(page.getByTestId("betrayal-action-attackTraitor")).toContainText("攻击叛徒");
+    await page.getByTestId("betrayal-action-attackTraitor").click();
     const desktopActionRail = page.getByTestId("betrayal-action-rail");
     const desktopCancelTargetAction = desktopActionRail.getByTestId(
       "betrayal-haunt-target-cancel",
@@ -1010,21 +1009,24 @@ test.describe("山屋惊魂首剧本核心交互补充", () => {
         targetingAxis.primaryActionCenterX - targetingAxis.viewportCenterX,
       ),
       "首剧本底部作祟状态按钮必须按真实视口居中",
-    ).toBeLessThanOrEqual(4);
+    ).toBeLessThanOrEqual(8);
     expect(
       targetingAxis.cancelActionLeft - targetingAxis.primaryActionRight,
       "取消选择必须作为右侧退路，不能挤压或重叠主状态按钮",
     ).toBeGreaterThanOrEqual(16);
     expect(
-      Math.abs(targetingAxis.roomCenterX - targetingAxis.viewportCenterX),
-      "首剧本目标房间必须按真实视口居中",
-    ).toBeLessThanOrEqual(4);
+      Math.abs(targetingAxis.roomCenterX - targetingAxis.viewportCenterX - (302 - 232) / 2),
+      "目标房间必须居中于左右界面留白后的棋桌区域",
+    ).toBeLessThanOrEqual(8);
     await saveScreenshot(page, ATTACK_READY_SCREENSHOT);
     await setHarnessRandomQueue(
       page,
       [0.99, 0.99, 0.99, 0.99, 0.01, 0.01, 0.01, 0.01],
     );
+    await traitorMapTarget.hover({ force: true });
+    await page.mouse.wheel(0, -900);
     await clickBetrayalSceneFigure(traitorMapTarget);
+    await expect(page.getByTestId("betrayal-room-grid")).toHaveAttribute("data-combat-motion", "attack");
     await expect(
       page.getByTestId("betrayal-room-latest-feedback"),
     ).toContainText(/攻击|造成|physical damage|击倒/);

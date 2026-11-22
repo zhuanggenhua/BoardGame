@@ -3,6 +3,7 @@ import { Menu, X } from 'lucide-react';
 import { useDocumentScrollLock } from '../../hooks/ui/useDocumentScrollLock';
 import { useMobileViewport } from '../../hooks/ui/useMobileViewport';
 import './platform-navigation.css';
+import { showModalDialog } from '../../lib/showModalDialog';
 
 interface PlatformNavigationProps {
     items: readonly { id: string; label: string }[];
@@ -25,13 +26,17 @@ export function PlatformNavigation({ items, selected, onSelect, menuLabel, close
     const [instantMotion, setInstantMotion] = useState(false);
     useDocumentScrollLock(open && mobile);
     useLayoutEffect(() => {
+        const menu = dialog.current;
+        return () => { if (menu?.open) menu.close(); };
+    }, [mobile]);
+    useLayoutEffect(() => {
         if (!mobile) {
             if (open) setOpen(false);
             return;
         }
         const menu = dialog.current;
         if (!menu) return;
-        if (open && !menu.open) menu.showModal();
+        if (open && !menu.open) showModalDialog(menu);
         else if (!open && menu.open) {
             menu.close();
             trigger.current?.focus();

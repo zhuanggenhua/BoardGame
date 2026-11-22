@@ -13,6 +13,8 @@ import { buildMageWarsTutorialSetupData, MAGE_WARS_TUTORIAL_WOLF as wolf, MAGE_W
 import { getPromptInteractionId, getPromptOptions, runCommand } from './helpers/domainFlowHarness';
 import { MAGE_WARS_COMMANDS as mw, MAGE_WARS_EVENTS, type MageWarsCommand, type MageWarsCore } from '../domain';
 import { MAGE_WARS_OBJECT_ABILITY_IDS } from '../domain/ids';
+import { MAGE_IDS } from '../domain/ids';
+import { calculateMageWarsSpellbookBuildSummary } from '../domain/spellbookBuilder';
 
 const secondWolf = 'mwobj-0-2819-2';
 const wand = 'mwobj-0-3725-1';
@@ -23,6 +25,10 @@ const cast = (spellCardId: number, manaCost: number, target: Record<string, unkn
 const move = (toZoneId: string) => [mw.MOVE_MAGE, { toZoneId }] as const;
 const moveObject = (objectId: string, toZoneId: string) => [mw.MOVE_ARENA_OBJECT, { objectId, toZoneId }] as const;
 const playerActions: Record<string, readonly [string, Record<string, unknown>]> = {
+    'opening-summon-wolf': cast(2819, 9, { targetZoneId: 'a3' }),
+    'opening-wolf-moves': moveObject(wolf, 'a2'),
+    'opening-wolf-retreats': moveObject(wolf, 'a3'),
+    'opening-wolf-attacks': [mw.DECLARE_OBJECT_ATTACK, { attackerObjectId: wolf, attackProfileId: 'attack-0', targetObjectId: unicorn }],
     'guard-wolf': [mw.GUARD, { objectId: wolf }],
     'heal-wolf': cast(3402, 5, { targetObjectId: wolf }),
     'pursue-unicorn': moveObject(wolf, 'a2'),
@@ -31,7 +37,7 @@ const playerActions: Record<string, readonly [string, Record<string, unknown>]> 
     'rouse-second-wolf': cast(3403, 2, { targetObjectId: secondWolf }),
     'move-new-wolf': moveObject(secondWolf, 'b3'),
     'move-for-wall': move('a2'),
-    'place-wall': cast(25700, 5, { targetWallEdgeId: 'b1-b2' }),
+    'place-wall': cast(25700, 11, { targetWallEdgeId: 'b1-b2', extensionWallEdgeId: 'b2-c2' }),
     'skip-wolf-action': [mw.CREATURE_NO_ACTION, { objectId: wolf }],
     'move-for-push': move('a1'),
     'push-through-wall': cast(3425, 6, { targetPlayerId: '1', pushToZoneId: 'b2' }),
@@ -50,6 +56,20 @@ const playerActions: Record<string, readonly [string, Record<string, unknown>]> 
     'cast-bound-heal': cast(3402, 5, { targetObjectId: wolf }),
     'grant-wolf-defense': cast(1809, 7, { targetObjectId: wolf }),
     'approach-priestess': move('b2'),
+    'equip-arcane-staff': cast(3704, 8, { targetPlayerId: '0' }),
+    'arcane-staff-attack': [mw.DECLARE_EQUIPMENT_ATTACK, {
+        equipmentObjectId: 'mwobj-0-3704-1', attackProfileId: 'attack-0', targetPlayerId: '1',
+    }],
+    'bind-unicorn': cast(2224, 5, { targetObjectId: unicorn }),
+    'summon-falcon': cast(2820, 6, { targetZoneId: 'b2' }),
+    'burn-priestess': cast(1702, 5, { targetPlayerId: '1' }),
+    'summon-hydra': cast(2901, 16, { targetZoneId: 'b2' }),
+    'teleport-hydra': cast(3410, 3, { targetObjectId: 'mwobj-0-2901-1', targetZoneId: 'a2' }),
+    'summon-familiar': cast(2905, 12, { targetZoneId: 'b2' }),
+    'hydra-triple-strike': [mw.DECLARE_OBJECT_ATTACK, { attackerObjectId: 'mwobj-0-2901-1', attackProfileId: 'attack-1', targetObjectId: unicorn }],
+    'plan-familiar-spell': [mw.PLAN_OBJECT_SPELL, { objectId: 'mwobj-0-2905-1', spellCardId: 1914 }],
+    'stunned-fox-pass': [mw.CREATURE_NO_ACTION, { objectId: 'mwobj-0-2812-1' }],
+    'cast-familiar-spell': cast(1914, 5, { casterObjectId: 'mwobj-0-2905-1', targetObjectId: wolf }),
 };
 
 function loadMatch() {
@@ -74,11 +94,45 @@ function loadMatch() {
     return { get state() { return state; }, submit };
 }
 
+function playOpening(match: ReturnType<typeof loadMatch>) {
+    for (let i = 0; i < 100 && match.state.sys.tutorial.step?.id !== 'guard-wolf'; i += 1) {
+        const { step, pendingAnimationAdvance } = match.state.sys.tutorial;
+        if (!step) throw new Error('Tutorial ended before the guard lesson');
+        if (pendingAnimationAdvance) {
+            match.submit(tutorial.ANIMATION_COMPLETE);
+        } else if (step.id === 'opening-inspect-wolf') {
+            match.submit(tutorial.NEXT, { reason: 'auto' });
+        } else if (step.aiActions?.length) {
+            for (const ai of step.aiActions) match.submit(ai.commandType, ai.payload, ai.playerId);
+            if (match.state.sys.tutorial.step?.id === step.id && !match.state.sys.tutorial.pendingAnimationAdvance) {
+                match.submit(tutorial.AI_CONSUMED, { stepId: step.id, batchId: step.aiBatchId });
+            }
+        } else if (playerActions[step.id]) {
+            match.submit(...playerActions[step.id]);
+        } else if (getMageWarsTutorialPlan(step.id)) {
+            match.submit(mw.PLAN_SPELLS, { spellCardIds: getMageWarsTutorialPlan(step.id) });
+        } else if (step.allowedCommands?.includes(FLOW_COMMANDS.ADVANCE_PHASE)) {
+            match.submit(FLOW_COMMANDS.ADVANCE_PHASE);
+        } else if (step.infoStep) {
+            match.submit(tutorial.NEXT, { reason: 'manual' });
+        } else {
+            throw new Error(`Missing opening action for ${step.id}`);
+        }
+    }
+    expect(match.state.sys.tutorial.step?.id).toBe('guard-wolf');
+}
+
 describe('Mage Wars single-match tutorial', () => {
     it('exposes one localized tutorial with distinct step ids', () => {
         expect(MageWarsTutorialCatalog.defaultTutorialId).toBe('mage-wars-basic');
         expect(Object.keys(MageWarsTutorialCatalog.tutorials)).toEqual(['mage-wars-basic']);
         expect(MageWarsTutorial.playerId).toBe('0');
+        const book = buildMageWarsTutorialSetupData().mageWarsSeat0SpellbookEntries;
+        expect(calculateMageWarsSpellbookBuildSummary(MAGE_IDS.BEASTMASTER_APPRENTICE, book).pointsUsed).toBeLessThanOrEqual(120);
+        expect(book.some(({ spellCardId }) => spellCardId === 3704)).toBe(true);
+        for (const id of ['opening-inspect-wolf', 'check-discard', 'opponent-public-view', 'back-to-self-view']) {
+            expect(MageWarsTutorial.steps.find((step) => step.id === id)).toMatchObject({ requireAction: true, allowManualSkip: false });
+        }
         const ids = MageWarsTutorial.steps.map(({ id }) => id);
         expect(new Set(ids).size).toBe(ids.length);
         for (const locale of ['zh-CN', 'en']) {
@@ -92,6 +146,7 @@ describe('Mage Wars single-match tutorial', () => {
 
     it('waits on the healing effect and restores the fifth-round guard state on previous', () => {
         const match = loadMatch();
+        playOpening(match);
         const original = match.state.core;
         match.submit(mw.GUARD, { objectId: wolf });
         const events = match.submit(mw.CAST_SPELL, { spellCardId: 3402, manaCost: 5, targetObjectId: wolf });
@@ -120,15 +175,22 @@ describe('Mage Wars single-match tutorial', () => {
             'guard-response': guard, 'pay-counter': counter, 'first-upkeep': upkeep,
             'second-upkeep': 'destroy', 'bow-defense': defense,
         };
-        for (let i = 0; match.state.sys.tutorial.active && i < 250; i += 1) {
+        for (let i = 0; match.state.sys.tutorial.active && i < 350; i += 1) {
             const { step, pendingAnimationAdvance } = match.state.sys.tutorial;
             if (!step) throw new Error('Expected an active course step');
             visited.add(step.id);
             if (step.id === 'plan-wand') {
                 expect(match.state.core.objects[wolf].damage).toBeGreaterThanOrEqual(5);
             }
+            if (step.id === 'stunned-fox') {
+                expect(match.state.core.objects['mwobj-0-2812-1'].statusTokens.stun).toBe(1);
+            }
             if (pendingAnimationAdvance) {
                 match.submit(tutorial.ANIMATION_COMPLETE);
+                continue;
+            }
+            if (['opening-inspect-wolf', 'check-discard', 'opponent-public-view', 'back-to-self-view'].includes(step.id)) {
+                match.submit(tutorial.NEXT, { reason: 'auto' });
                 continue;
             }
             if (step.aiActions?.length) {
@@ -154,7 +216,22 @@ describe('Mage Wars single-match tutorial', () => {
                 expect(getPromptOptions(match.state).some(({ id }) => id === optionId)).toBe(true);
                 match.submit(INTERACTION_COMMANDS.RESPOND, { interactionId: getPromptInteractionId(match.state), optionId });
             } else if (playerActions[step.id]) {
-                match.submit(...playerActions[step.id]);
+                const resultEvents = match.submit(...playerActions[step.id]);
+                if (step.id === 'bind-unicorn') {
+                    expect(match.state.core.objects[unicorn].restrainedByObjectId).toBeTruthy();
+                }
+                if (step.id === 'burn-priestess') {
+                    expect(match.state.core.players['1'].statusTokens.burn).toBeGreaterThan(0);
+                }
+                if (step.id === 'teleport-hydra') {
+                    expect(match.state.core.objects['mwobj-0-2901-1'].zoneId).toBe('a2');
+                }
+                if (step.id === 'hydra-triple-strike') {
+                    expect(resultEvents.filter((event) => event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_DECLARED)).toHaveLength(3);
+                }
+                if (step.id === 'cast-familiar-spell') {
+                    expect(resultEvents.some((event) => event.type === MAGE_WARS_EVENTS.SPELL_CAST_RESOLVED)).toBe(true);
+                }
             } else if (/^duel-\d+$/.test(step.id)) {
                 match.submit(mw.DECLARE_ATTACK, { targetPlayerId: '1' });
             } else if (getMageWarsTutorialPlan(step.id)) {
@@ -171,15 +248,25 @@ describe('Mage Wars single-match tutorial', () => {
                 throw new Error(`Missing test action for ${step.id}`);
             }
         }
-        for (const id of ['guard-wolf', 'bite-unicorn', 'push-through-wall', 'pay-counter', 'first-upkeep', 'deploy-fox', 'bow-defense', 'duel-17']) {
-            expect(visited.has(id), id).toBe(true);
+        for (const id of ['guard-wolf', 'bite-unicorn', 'push-through-wall', 'pay-counter', 'first-upkeep', 'deploy-fox', 'bow-defense', 'arcane-staff-attack', 'duel-18', 'bind-unicorn', 'summon-falcon', 'burn-priestess', 'teleport-hydra', 'hydra-triple-strike', 'stunned-fox-pass', 'cast-familiar-spell']) {
+            expect(visited.has(id), `${id}; visited=${[...visited].join(',')}; state=${JSON.stringify({ round: match.state.core.turnNumber, result: match.state.core.gameResult, step: match.state.sys.tutorial.step?.id })}`).toBe(true);
         }
         expect(visited.has('second-upkeep')).toBe(repeatUpkeep);
         expect(compressed.size).toBeGreaterThan(0);
         expect(visited.has('duel-finished')).toBe(true);
         expect(match.state.core.gameResult).toBeUndefined();
         expect(isTutorialFreePlay(match.state.sys.tutorial)).toBe(true);
-        match.submit(FLOW_COMMANDS.ADVANCE_PHASE);
+        const actor = match.state.core.phaseActorId ?? match.state.core.currentPlayerId;
+        const readyCreature = Object.values(match.state.core.objects).find((object) => (
+            object.ownerId === actor && object.kind === 'creature' && object.actionReady
+        ));
+        if (match.state.core.players[actor].actionReady) {
+            match.submit(mw.CREATURE_NO_ACTION, {}, actor);
+        } else if (readyCreature) {
+            match.submit(mw.CREATURE_NO_ACTION, { objectId: readyCreature.id }, actor);
+        } else {
+            match.submit(FLOW_COMMANDS.ADVANCE_PHASE, {}, actor);
+        }
         expect(isTutorialFreePlay(match.state.sys.tutorial)).toBe(true);
     });
 });

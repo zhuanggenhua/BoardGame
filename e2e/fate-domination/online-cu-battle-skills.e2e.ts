@@ -11,6 +11,8 @@ import { openFateRepresentativeBoard, type FateState } from './onlineRepresentat
 
 test.use({ viewport: { width: 1366, height: 768 } });
 
+const tiedFinalSetupScores: Record<string, number> = { '0': 7, '1': 13, '2': 12 };
+
 function prepareCuBattle({ core }: FateState, againstTwo: boolean, protectedTarget = false, verifyTrack = false) {
     core.phase = 'action';
     core.round = againstTwo && !verifyTrack ? 11 : 4;
@@ -34,7 +36,8 @@ function prepareCuBattle({ core }: FateState, againstTwo: boolean, protectedTarg
         const hand = ['cardB1', secondCard].map(definitionId => deck.find(card => card.definitionId === definitionId)!);
         Object.assign(core.players[id], {
             masterId, servantId, locationId, deploymentSlot, hand, deck: deck.filter(card => !hand.includes(card)),
-            victoryPoints: 12, mana: id === '0' ? 10 : master.initMana ?? 4,
+            victoryPoints: core.round === 11 ? tiedFinalSetupScores[id] : 12,
+            mana: id === '0' ? 10 : master.initMana ?? 4,
             isRevealed: id === '0' && !againstTwo, piercingSpearPlays: id === '0' && !againstTwo ? 1 : 0,
             hasPassedAction: id !== '0', normalAttackPlayed: id !== '0',
             activeAttackIds: id === '0' ? [] : hand.map(card => card.id),
@@ -115,14 +118,12 @@ for (const { name, skill, cost, againstTwo, protectedTarget, source, verifyTrack
                 const afterActivation = await read();
                 let result;
                 if (againstTwo) {
-                    expect(Object.values(afterActivation.core.players).map(player => player.victoryPoints)).toEqual([12, 12, 12]);
+                    expect(afterActivation.core.playerIds.map(id => afterActivation.core.players[id].victoryPoints))
+                        .toEqual(verifyTrack ? [12, 12, 12] : [7, 13, 12]);
                     const marks = page.locator('[data-fate-victory-seat]');
                     if (verifyTrack) {
                         await expect(marks).toHaveCount(3);
                         await expect(page.locator('[data-fate-victory-points="12"]')).toHaveCount(3);
-                        await page.mouse.move(642, 54);
-                        await page.mouse.wheel(0, 290);
-                        await expect(page.locator('.fd-runtime-camera-controls > span')).toHaveText('46%');
                         await screenshot('01-发动后等待战果结算，三人仍同分');
                     }
                     await primary.click();
@@ -155,8 +156,12 @@ for (const { name, skill, cost, againstTwo, protectedTarget, source, verifyTrack
                         }
                         result = { adjustment, scores };
                     } else {
-                        await expect(page.getByRole('region', { name: '圣杯战争结果' })).toBeVisible();
-                        result = { adjustment, scores: core.gameResult?.scores };
+                        const endgame = page.getByRole('region', { name: '圣杯战争结果' });
+                        await expect(endgame.getByText('战果并列第一，最后一轮深山町的战斗胜者夺得圣杯。', { exact: true })).toBeVisible();
+                        await expect(endgame.getByRole('listitem').locator('strong')).toHaveText(['11', '11', '10']);
+                        await expect(endgame.locator('[data-winner="true"]')).toHaveText(/测试员/);
+                        expect(core.gameResult).toMatchObject({ winner: '0', victoryCondition: 'miyama-tiebreak', scores: { '0': 11, '1': 11, '2': 10 } });
+                        result = { adjustment, gameResult: core.gameResult };
                     }
                 } else if (protectedTarget) {
                     expect(afterActivation.core.players['1'].defeatMarkers).toEqual([]);

@@ -781,7 +781,10 @@
     "world_champs_high_speed_chase_minion_title": "High Speed Chase: choose one of your minions on this base",
     "world_champs_mouse_bird_and_sausage_targets_title": "Mouse, Bird, and Sausage: choose up to 2 minions of the same faction",
     "world_champs_mouse_bird_and_sausage_anchor_title": "Mouse, Bird, and Sausage: first choose a minion whose faction matches others on its base",
-    "world_champs_eh_title": "Eh?: choose one of your minions to gain +1 power this turn and return this card to your hand",
+    "world_champs_eh_title": "Eh?: choose one of your minions to gain +1 power this turn",
+    "world_champs_eh_return_title": "Eh?: return this card to your hand?",
+    "world_champs_eh_return_yes": "Return to hand",
+    "world_champs_eh_return_no": "Leave in discard pile",
     "world_champs_eh_skip_option": "Skip (do not use it)",
     "world_champs_sheriff_before_scoring_title": "Sheriff: this minion may duel another player's minion here",
     "world_champs_sheriff_before_scoring_skip_option": "Skip (do not duel)",
@@ -1772,6 +1775,8 @@
     "extramorphs_close_encounters_hand_skip_option": "Skip (do not place a card on top of your deck)",
     "backtimers_minion_counter_skip_option": "Skip (do not place a power counter)",
     "backtimers_store_title": "Backtimers: choose a card from your hand to place in stasis",
+    "backtimers_girlfriend_store_title": "Sidelined Girlfriend: place this card in stasis?",
+    "backtimers_girlfriend_store_option": "Place in stasis",
     "backtimers_store_skip_option": "Skip (do not place a card in stasis)",
     "backtimers_zany_prof_title": "Zany Prof: adjust stasis counters on one stasis card",
     "backtimers_zany_prof_skip_option": "Skip (do not adjust stasis counters)",
@@ -7862,7 +7867,7 @@
     },
     "paladins_durandal": {
       "name": "Durandal",
-      "effectText": "Play on one of your minions.\nOngoing: This minion has “Talent: If you have used fewer than 3 other talent abilities here this turn and Seraphim is not in play, play Seraphim here.”"
+      "effectText": "Play on one of your minions.\nOngoing: This minion has “Talent: If your minions here have used at least 3 other talents this turn and Seraphim is not in play, play Seraphim here.”"
     },
     "paladins_knights_duel": {
       "name": "Knight's Duel",
@@ -7886,7 +7891,7 @@
     },
     "paladins_climb_the_holy_stairs": {
       "name": "Climb the Holy Stairs",
-      "effectText": "Play on one of your minions.\nOngoing: After this minion uses a talent ability, place a +1 power counter on this minion. Talent: If this minion has power 4 or more and Seraphim is not in play, play Seraphim here and return this action to your hand."
+      "effectText": "Play on one of your minions.\nOngoing: After this minion uses a talent ability, place a +1 power counter on this minion. Talent: If this minion has more than 4 +1 power counters and Seraphim is not in play, play Seraphim here and return this action to your hand."
     },
     "paladins_heavenly_soldiers_descend": {
       "name": "Heavenly Soldiers Descend",

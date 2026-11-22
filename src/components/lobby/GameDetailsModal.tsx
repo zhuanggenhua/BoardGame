@@ -29,6 +29,7 @@ import { normalizeGameName, shouldPromptExitActiveMatch, resolveActiveMatchExitP
 import { RoomList } from './RoomList';
 import { RoomPrimaryActions } from './RoomPrimaryActions';
 import { PlatformGameDetails } from '../home/PlatformGameDetails';
+import { GameRulesButton } from '../home/GameRulesButton';
 import { ExternalGameAuthor, GameAuthorInfo } from '../home/GameAuthorInfo';
 import { LeaderboardTab } from './LeaderboardTab';
 import type { LeaderboardEntry } from './leaderboardTypes';
@@ -2277,6 +2278,7 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
                     secondaryActions={<>
                         {favoriteControl}
                         <GameDetailsDesktopAssets gameId={gameId} />
+                        <GameRulesButton gameId={normalizedGameId} title={gameDisplayName} />
                         {hasTutorialEntry && <button type="button" className="platform-details-tutorial" onClick={handleTutorial}>{t('actions.tutorial')}</button>}
                         {hasConfigReview && <button type="button" className="platform-details-config" data-testid="game-details-config-review-button" onClick={handleConfigReview}>{t('actions.configReview')}</button>}
                     </>}

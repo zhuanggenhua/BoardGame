@@ -726,6 +726,7 @@ test.describe('SmashUp longzu 三派系 L3-L4 真实入口', () => {
         await game.screenshot('geeks-mulligan-01-ready', testInfo);
         await dispatchSmashUpCommand(page, 'su:play_action', { cardUid: 'mulligan' });
         await game.waitForInteraction('geeks_mulligan', 10000);
+        await expect(page.getByTestId('reveal-overlay').getByTestId('reveal-card')).toHaveCount(5);
         await game.screenshot('geeks-mulligan-02-choice', testInfo);
         await chooseOption(page, option => option.id === 'draw' || option.value?.action === 'draw', '妙力一击选择全部拿到手牌');
         await game.waitForNoInteraction(10000);

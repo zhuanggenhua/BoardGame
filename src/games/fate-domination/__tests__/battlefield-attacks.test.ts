@@ -66,7 +66,41 @@ it('海魔使用真实交互付款，拒绝他席和重放，放置后随地点�
     expect(closed.state.core.players['0'].activeSkills).not.toContain(skillId);
 });
 
-it.each(['workshop', 'recon'] as const)('螺湮城教本在非战场 %s 打出后立即关闭', (locationId) => {
+it('风王结界压制同战场作为攻击加入的海魔，不影响异地留场牌', () => {
+    const { run, confirm } = fixture();
+    const started = confirm('sc_gilles_np:0');
+    const response = createRespondToPromptCommand(started.state, { playerId: '0', optionId: 'place' });
+    const placed = run(started.state, '0', response.type, response.payload);
+    expect(placed.success, placed.error).toBe(true);
+    const { core } = placed.state;
+    const saber = core.players['1'];
+    saber.servantId = 'servant-saber';
+    saber.skills = FATE_SERVANT_BY_ID[saber.servantId].skillCards!.map(skill => ({ ...skill, id: `${skill.id}:1` }));
+    saber.activeSkills = ['sc_saber_2:1'];
+    saber.locationId = 'miyama';
+    core.battlefield.miyama.playerIds = ['0', '1'];
+    core.phase = 'battle';
+    core.currentPlayerId = '1';
+    const withoutField = structuredClone(core);
+    withoutField.battlefieldAttacks = [];
+    expect(calculateFatePower(core, '0', []) - calculateFatePower(withoutField, '0', [])).toBe(8);
+
+    const suppressed = run(placed.state, '1', 'PLAY_SKILL', { skillId: 'sc_saber_2:1' });
+    expect(suppressed.success, suppressed.error).toBe(true);
+    const suppressedWithoutField = structuredClone(suppressed.state.core);
+    suppressedWithoutField.battlefieldAttacks = [];
+    expect(calculateFatePower(suppressed.state.core, '0', []) - calculateFatePower(suppressedWithoutField, '0', [])).toBe(0);
+    expect(suppressed.state.core.battlefieldAttacks).toEqual([{ playerId: '0', skillId: 'sc_gilles_np:0', locationId: 'miyama' }]);
+    const elsewhere = structuredClone(suppressed.state.core);
+    elsewhere.players['1'].locationId = 'shinto';
+    elsewhere.battlefield.miyama.playerIds = ['0'];
+    elsewhere.battlefield.shinto.playerIds = ['1'];
+    const elsewhereWithoutField = structuredClone(elsewhere);
+    elsewhereWithoutField.battlefieldAttacks = [];
+    expect(calculateFatePower(elsewhere, '0', []) - calculateFatePower(elsewhereWithoutField, '0', [])).toBe(8);
+});
+
+it.each(['workshop', 'recon'] as const)('螺湮城教本在非战场 %s 打出后关闭，常规出牌后不能再常规移动', (locationId) => {
     const { state, run, confirm } = fixture();
     const player = state.core.players['0'];
     const skillId = 'sc_gilles_np:0';
@@ -84,13 +118,15 @@ it.each(['workshop', 'recon'] as const)('螺湮城教本在非战场 %s 打出�
 
     if (locationId === 'workshop') {
         const moved = run(played.state, '0', 'MOVE_PLAYER', { locationId: 'miyama' });
-        expect(moved.success, moved.error).toBe(true);
+        expect(moved.success).toBe(false);
+        expect(moved.error).toBe('cannotLeaveLocation');
+        expect(moved.state.core.players['0'].locationId).toBe('workshop');
         expect(moved.state.core.players['0'].activeSkills).not.toContain(skillId);
         expect(moved.state.core.battlefieldAttacks ?? []).toEqual([]);
     }
 });
 
-it.each(['workshop', 'recon'] as const)('螺湮城教本在非战场 %s 打出后立即关闭', (locationId) => {
+it.each(['workshop', 'recon'] as const)('螺湮城教本在非战场 %s 打出后关闭，急行可在工房发动', (locationId) => {
     const { state, run, confirm } = fixture();
     const skillId = 'sc_gilles_np:0';
     state.core.players['0'].locationId = locationId;

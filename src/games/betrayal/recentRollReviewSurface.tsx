@@ -89,7 +89,7 @@ export function BetrayalRecentRollReviewSurface({
         <RecentRollPanel
           roll={roll}
           className="h-[360px] min-h-[300px] w-[560px] rounded-[18px] border border-[rgba(211,179,109,0.40)] bg-[rgba(15,24,19,0.54)] p-3 shadow-[0_16px_34px_rgba(0,0,0,0.30)]"
-          diceClassName="min-h-[190px]"
+          diceClassName="min-h-[210px]"
           effectiveLocale={effectiveLocale}
           actorLabel={actorLabel}
           openTable

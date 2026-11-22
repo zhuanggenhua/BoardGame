@@ -1,0 +1,12 @@
+/* 只作用于需要兼容的对话框，避免改变原生 dialog 的布局。 */
+dialog.bg-dialog-polyfilled:not([open]) { display: none; }
+dialog.bg-dialog-polyfilled[open] { position: fixed; }
+dialog.bg-dialog-polyfilled.platform-menu-dialog[open] { top: 0; right: 0; left: auto; }
+dialog.bg-dialog-polyfilled.platform-news-dialog[open],
+dialog.bg-dialog-polyfilled.classic-room-dialog[open] { inset: 0; margin: auto; }
+dialog.bg-dialog-polyfilled + .backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, .1);
+}
+._dialog_overlay { position: fixed; inset: 0; }

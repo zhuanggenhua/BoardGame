@@ -140,6 +140,8 @@ export interface PlayerState {
     normalMoveCompleted: boolean;
     /** 本轮曾明置打出或加入特殊属性攻击，牌离场后仍保留该事实。 */
     playedSpecialAttackThisRound?: boolean;
+    /** 本轮是否曾明置打出攻击；旧快照缺失时不能推断已经关闭的牌。 */
+    playedFaceUpAttackThisRound?: boolean;
     piercingSpearPlays?: number;
     /** 调查选择放回牌库后，下一回合不能再使用调查。 */
     investigationBlockedRound?: number;

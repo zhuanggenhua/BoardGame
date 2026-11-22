@@ -207,18 +207,11 @@ const OperationGuideModal = ({
                     <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4" data-testid="operation-guide-scroll-body">
                         {visualStyle === 'platform' && <section className="platform-guide-intro" aria-label={String(t('hud.operationGuide.platform.title'))}>
                             <div>
-                                <h3>{t('hud.operationGuide.platform.browseTitle')}</h3>
-                                <p>{t('hud.operationGuide.platform.browseBody')}</p>
-                            </div>
-                            <div>
-                                <h3>{t('hud.operationGuide.platform.favoriteTitle')}</h3>
-                                <p>{t('hud.operationGuide.platform.favoriteBody')}</p>
-                            </div>
-                            <div>
                                 <h3>{t('hud.operationGuide.platform.settingsTitle')}</h3>
                                 <p>{t('hud.operationGuide.platform.settingsBody')}</p>
                             </div>
                             <h3>{t('hud.operationGuide.platform.gameImages')}</h3>
+                            <p>{t('hud.operationGuide.platform.zoomHint')}</p>
                         </section>}
                         <OperationGuideScreenshotFigure t={t} surface={surface} onZoom={openZoomScreenshot} showHomeScreenshot={visualStyle !== 'platform'} />
                     </div>

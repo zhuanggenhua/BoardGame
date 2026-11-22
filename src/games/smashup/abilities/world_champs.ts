@@ -5,7 +5,7 @@ import type { AbilityContext, AbilityResult } from '../domain/abilityRegistry';
 import { registerTrigger } from '../domain/ongoingEffects';
 import type { TriggerContext } from '../domain/ongoingEffects';
 import { canStartDuel, startDuelWithEvents } from '../domain/duel';
-import { registerDiscardSpecialProvider } from '../domain/discardSpecialAbilities';
+import { buildActionPlayedEvent } from '../domain/actionPlayEvent';
 import { buildBuryCardEvents } from '../domain/bury';
 import {
     addPowerCounter,
@@ -96,6 +96,7 @@ type MouseBirdAndSausageContinuation = {
 
 type EhContinuation = {
     sourceCardUid: string;
+    sourceCardDefId?: string;
 };
 
 type BewitchedTransferContinuation = {
@@ -795,13 +796,12 @@ const worldChampsEhPromptProgram = createPromptProgram<WorldChampsEhPromptContex
         return createAbilityRuntimeSimpleChoice(
             `world_champs_eh_${context.now}`,
             context.playerId,
-            '嗯？：选择你的一个随从，本回合力量 +1（并将此卡返回手牌）',
+            '嗯？：选择你的一个随从，本回合力量 +1',
             [
-                createSkipOption('跳过（不发动）', 'ui.world_champs_eh_skip_option'),
                 ...buildMinionTargetOptions(ownMinions, {
                     state: context.matchState.core,
                     sourcePlayerId: context.playerId,
-                    sourceDefId: 'world_champs_eh',
+                    sourceDefId: context.sourceCardDefId ?? 'world_champs_eh',
                     effectType: 'affect',
                 }),
             ],
@@ -812,21 +812,49 @@ const worldChampsEhPromptProgram = createPromptProgram<WorldChampsEhPromptContex
         const selected = value as MinionChoice;
         if (selected.skip || !selected.minionUid || selected.baseIndex === undefined) return { events: [] };
         return {
-            events: [
-                {
-                    type: SU_EVENTS.DISCARD_ABILITY_USED,
-                    payload: {
-                        playerId: context.playerId,
-                        sourceId: 'world_champs_eh',
-                    },
-                    timestamp,
-                },
-                addTempPower(selected.minionUid, selected.baseIndex, 1, 'world_champs_eh', timestamp),
-                recoverCardsFromDiscard(context.playerId, [context.sourceCardUid], 'world_champs_eh', timestamp),
-            ],
+            events: [addTempPower(selected.minionUid, selected.baseIndex, 1, context.sourceCardDefId ?? 'world_champs_eh', timestamp)],
+            continuation: createAbilityRuntimeContinuation(context, worldChampsEhReturnPromptProgram),
         };
     },
 });
+
+const worldChampsEhReturnPromptProgram = createPromptProgram<WorldChampsEhPromptContext>({
+    sourceId: 'world_champs_eh_return',
+    buildInteraction: context => createAbilityRuntimeSimpleChoice(
+        `world_champs_eh_return_${context.now}`, context.playerId, '嗯？：是否将此牌放回手牌？',
+        [
+            { id: 'return', label: '放回手牌', labelKey: 'ui.world_champs_eh_return_yes', value: { returnCard: true } },
+            { id: 'discard', label: '留在弃牌堆', labelKey: 'ui.world_champs_eh_return_no', value: { returnCard: false } },
+        ],
+        { sourceId: 'world_champs_eh_return', targetType: 'button', titleKey: 'ui.world_champs_eh_return_title' },
+    ),
+    onResolve: ({ context, value, timestamp }) => ({
+        events: (value as { returnCard?: boolean }).returnCard
+            ? [recoverCardsFromDiscard(context.playerId, [context.sourceCardUid], context.sourceCardDefId ?? 'world_champs_eh', timestamp)]
+            : [],
+    }),
+});
+
+export function worldChampsEhTrigger(ctx: TriggerContext): AbilityResult {
+    const playerId = ctx.sourceControllerId;
+    const cardUid = ctx.sourceCardUid;
+    if (!ctx.matchState || !playerId || !cardUid) return { events: [] };
+    const card = ctx.state.players[playerId]?.hand.find(candidate => candidate.uid === cardUid && ['world_champs_eh', 'mounties_eh'].includes(candidate.defId));
+    if (!card) return { events: [] };
+    const result = executeAbilityProgram(worldChampsEhPromptProgram, createWorldChampsPromptContext(ctx.matchState, playerId, ctx.now, { sourceCardUid: cardUid, sourceCardDefId: card.defId }));
+    return {
+        events: [buildActionPlayedEvent({ playerId, cardUid, defId: card.defId, ownerId: card.owner, isExtraAction: true, timestamp: ctx.now }) as SmashUpEvent, ...result.events],
+        matchState: result.matchState,
+    };
+}
+
+export function canTriggerEh(ctx: TriggerContext): boolean {
+    return !!ctx.sourceControllerId
+        && ctx.sourceControllerId === ctx.playerId
+        && ctx.state.turnOrder[ctx.state.currentPlayerIndex] === ctx.playerId
+        && ctx.actionPlayOrdinal === 1
+        && collectOwnMinions(ctx.state, ctx.playerId).length > 0;
+}
 
 const worldChampsSheriffBeforeScoringPromptProgram = createPromptProgram<WorldChampsSheriffPromptContext>({
     sourceId: 'world_champs_sheriff_before_scoring',
@@ -1180,10 +1208,7 @@ function worldChampsEhSpecial(ctx: AbilityContext): AbilityResult {
             events: [
                 {
                     type: SU_EVENTS.DISCARD_ABILITY_USED,
-                    payload: {
-                        playerId: ctx.playerId,
-                        sourceId: 'world_champs_eh',
-                    },
+                    payload: { playerId: ctx.playerId, sourceId: 'world_champs_eh' },
                     timestamp: ctx.now,
                 },
                 addTempPower(target.uid, ctx.baseIndex, 1, 'world_champs_eh', ctx.now),
@@ -1199,6 +1224,7 @@ function worldChampsEhSpecial(ctx: AbilityContext): AbilityResult {
         worldChampsEhPromptProgram,
         createWorldChampsPromptContext(ctx.matchState, ctx.playerId, ctx.now, {
             sourceCardUid: ctx.cardUid,
+            sourceCardDefId: ctx.defId,
         } satisfies EhContinuation),
     );
     return { events: result.events, matchState: result.matchState };
@@ -1655,28 +1681,13 @@ export function registerWorldChampsAbilities(): void {
     registerAbility('world_champs_shark_tattoo', 'onPlay', worldChampsSharkTattooOnPlay);
     registerAbility('world_champs_smart_set_up', 'onPlay', worldChampsSmartSetUpOnPlay);
     registerAbilityProgram('world_champs_eh', 'special', { program: createEffectProgram<AbilityContext, SmashUpCore, SmashUpEvent>(worldChampsEhSpecial) });
-    registerDiscardSpecialProvider({
-        id: 'world_champs_eh',
-        getActivatableCards(core, playerId) {
-            const currentTurnPlayerId = core.turnOrder[core.currentPlayerIndex];
-            if (!currentTurnPlayerId || currentTurnPlayerId !== playerId) return [];
-            const player = core.players[playerId];
-            if (!player) return [];
-            if (player.actionsPlayed < 1) return [];
-            if (player.usedDiscardPlayAbilities?.includes('world_champs_eh')) return [];
-            const ownMinions = collectOwnMinions(core, playerId);
-            if (ownMinions.length === 0) return [];
-            return player.discard
-                .filter(card => card.defId === 'world_champs_eh')
-                .map(card => ({
-                    card,
-                    allowedBaseIndices: [...new Set(ownMinions.map(minion => minion.baseIndex))],
-                    allowedMinionUids: ownMinions.map(minion => minion.uid),
-                    sourceId: 'world_champs_eh',
-                    defId: card.defId,
-                    name: getCardDef(card.defId)?.name ?? card.defId,
-                }));
-        },
+    registerTrigger('world_champs_eh', 'onActionPlayed', worldChampsEhTrigger, {
+        global: true,
+        globalZones: ['hand'],
+        optional: true,
+        playerContext: 'sourceController',
+        baseScoped: false,
+        canTrigger: canTriggerEh,
     });
     registerTrigger('world_champs_aramis', 'onMinionAffected', worldChampsAramisOnMinionAffected, {
         optional: true,

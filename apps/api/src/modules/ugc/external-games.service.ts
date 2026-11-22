@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException, type OnModuleInit } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, type OnModuleInit } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
 import { createHash, randomUUID } from 'node:crypto';
@@ -8,12 +8,13 @@ import { GameSubmission, type GameSubmissionDocument } from './schemas/game-subm
 import { User, type UserDocument } from '../auth/schemas/user.schema';
 import { EXTERNAL_GAME_SEEDS } from './external-game-seeds';
 import type { ExternalGame, ExternalGameFields, GameRulesDocument } from '../../../../../src/shared/externalGames';
-import type { CheckEmbedDto, ExternalGameEditDto } from './dtos/external-game.dto';
+import type { ExternalGameEditDto } from './dtos/external-game.dto';
 import { editableGameFields, gameFieldsUpdate } from './external-game-fields';
 import { encodeGameImage } from './game-image';
 import { createUGCStorageService } from '../../../../../src/server/storage/UGCStorageService';
 import { validateGameRulesFile, type GameRulesUpload } from './game-rules-file';
 import { detectExternalRoomProtocol } from './external-room-capability';
+import { checkExternalEmbed } from './external-embed-check';
 
 @Injectable()
 export class ExternalGamesService implements OnModuleInit {
@@ -40,25 +41,42 @@ export class ExternalGamesService implements OnModuleInit {
         const names = new Map(users.map(user => [String(user._id), user.username]));
         const uploaders = new Map(submissions.map(submission => [submission.submissionId, names.get(submission.ownerId) ?? null]));
         return records.map(record => ({
-            gameId: record.gameId, name: record.name, url: record.url, category: record.category, webZipName: record.webZipName,
+            gameId: record.gameId, name: record.name, url: record.url, category: record.category, gameMode: record.gameMode, webZipName: record.webZipName,
             minPlayers: record.minPlayers, maxPlayers: record.maxPlayers, durationMinutes: record.durationMinutes,
             author: record.author, authorProfileUrl: record.authorProfileUrl, description: record.description,
-            rules: record.rules, rulesDocument: record.rulesDocument, coverUrl: record.coverUrl, published: record.published,
+            rules: record.rules, rulesDocument: record.rulesDocuments?.[0] ?? record.rulesDocument, rulesDocuments: record.rulesDocuments, coverUrl: record.coverUrl, published: record.published,
             embedStatus: record.embedStatus, embedReason: record.embedReason,
             embedCheckedUrl: record.embedCheckedUrl, embedCheckedAt: record.embedCheckedAt?.toISOString(),
             ownerUserId: owners.get(record.gameId) ?? null,
             uploaderName: record.submissionId ? uploaders.get(record.submissionId) ?? null : null,
-            updatedAt: record.updatedAt.toISOString(),
+            updatedAt: record.updatedAt.toISOString(), createdAt: record.createdAt.toISOString(), discoveryViews: record.discoveryViews ?? 0,
         }));
     }
     async list() { return this.project(await this.games.find({ published: true }).sort({ createdAt: -1 })); }
-    async listForReview() { return this.project(await this.games.find({}).sort({ updatedAt: -1 })); }
+    async recordDiscoveryView(gameId: string) {
+        await this.games.updateOne({ gameId, published: true }, { $inc: { discoveryViews: 1 } }, { timestamps: false });
+    }
+    async listForReview() {
+        const records = await this.games.find({}).sort({ updatedAt: -1 });
+        const games = await this.project(records);
+        return games.map((game, index) => ({ ...game, submissionId: records[index].submissionId }));
+    }
     async canListNativeRooms(gameId: string) {
         return Boolean(await this.games.exists({ gameId, published: true }));
     }
-    async get(gameId: string) {
+    async get(gameId: string): Promise<ExternalGame> {
         const record = await this.games.findOne({ gameId, published: true });
         if (!record) throw new NotFoundException('游戏不存在或尚未公开');
+        if (!record.webZipName && (record.embedCheckedUrl !== record.url || !record.embedCheckedAt || Date.now() - record.embedCheckedAt.getTime() > 24 * 60 * 60 * 1000)) {
+            const checkedUrl = record.url;
+            const result = await checkExternalEmbed(checkedUrl);
+            const keepBlocked = result.status === 'unknown' && record.embedStatus === 'blocked' && record.embedCheckedUrl === checkedUrl;
+            const updated = await this.games.findOneAndUpdate({ gameId, url: checkedUrl, published: true }, {
+                $set: { embedStatus: keepBlocked ? record.embedStatus : result.status, embedReason: keepBlocked ? record.embedReason : result.reason, embedCheckedUrl: checkedUrl, embedCheckedAt: new Date() },
+            }, { new: true, timestamps: false });
+            if (updated) Object.assign(record, updated.toObject());
+            else return this.get(gameId);
+        }
         const [game] = await this.project([record]);
         const blocked = game.embedStatus === 'blocked' && game.embedCheckedUrl === game.url;
         return { ...game, ...(blocked ? undefined : await detectExternalRoomProtocol(game)) };
@@ -106,40 +124,39 @@ export class ExternalGamesService implements OnModuleInit {
         const validated = validateGameRulesFile(file);
         const url = await this.storage.upload({ userId, packageId: `external-${gameId}`, fileName: validated.fileName, fileBuffer: file.buffer, contentType: validated.contentType });
         const rulesDocument = { url, name: validated.name, size: validated.size };
-        const updated = await this.games.updateOne({ gameId }, { $set: { rulesDocument } });
-        if (!updated.matchedCount) throw new NotFoundException('游戏不存在');
+        const record = await this.games.findOne({ gameId });
+        if (!record) throw new NotFoundException('游戏不存在');
+        const previous = record.rulesDocuments ?? (record.rulesDocument ? [record.rulesDocument] : []);
+        const rulesDocuments = [...previous.filter(item => item.url !== url), rulesDocument];
+        const updated = await this.games.updateOne({ gameId, updatedAt: record.updatedAt }, { $set: { rulesDocuments, rules: '' }, $unset: { rulesDocument: 1 } });
+        if (!updated.matchedCount) throw new ConflictException('规则文件已发生变化，请刷新后重试上传');
         return { rulesDocument };
     }
-    async removeRules(userId: string, gameId: string) {
+    async removeRules(userId: string, gameId: string, url?: string) {
         await this.assertOwner(userId, gameId);
-        const updated = await this.games.updateOne({ gameId }, { $unset: { rulesDocument: 1 } });
-        if (!updated.matchedCount) throw new NotFoundException('游戏不存在');
+        const record = await this.games.findOne({ gameId });
+        if (!record) throw new NotFoundException('游戏不存在');
+        const remaining = url ? (record.rulesDocuments ?? (record.rulesDocument ? [record.rulesDocument] : [])).filter(item => item.url !== url) : [];
+        const updated = await this.games.updateOne({ gameId, updatedAt: record.updatedAt }, remaining.length ? { $set: { rulesDocuments: remaining }, $unset: { rulesDocument: 1 } } : { $unset: { rulesDocument: 1, rulesDocuments: 1 } });
+        if (!updated.matchedCount) throw new ConflictException('规则文件已发生变化，请刷新后重试');
         return { removed: true };
     }
     async unpublishSubmission(submissionId: string, gameId: string) {
         await this.games.updateOne({ submissionId, gameId }, { $set: { published: false } });
     }
-    async publishSubmission(submissionId: string, submitterId: string, fields: ExternalGameFields, coverUrl: string, rulesDocument?: GameRulesDocument, webZipName?: string) {
+    async publishSubmission(submissionId: string, submitterId: string, fields: ExternalGameFields, coverUrl: string, rulesDocument?: GameRulesDocument, webZipName?: string, rulesDocuments?: GameRulesDocument[]) {
         const existing = await this.games.findOne({ submissionId });
         await this.assertSubmissionEditable(submitterId, existing?.gameId);
         const values = editableGameFields(fields);
         const fieldUpdate = gameFieldsUpdate(fields);
+        const documents = rulesDocuments ?? (rulesDocument ? [rulesDocument] : []);
         const update = {
-            ...fieldUpdate.$set, ...(coverUrl?.trim() ? { coverUrl } : {}), published: true, ...(rulesDocument ? { rulesDocument } : {}), ...(webZipName ? { webZipName } : {}),
+            ...fieldUpdate.$set, ...(coverUrl?.trim() ? { coverUrl } : {}), published: true, ...(documents.length ? { rulesDocuments: documents } : {}), ...(webZipName ? { webZipName } : {}),
             ...(existing && existing.url !== values.url ? { embedStatus: 'unknown', embedReason: '', embedCheckedUrl: null, embedCheckedAt: null } : {}),
         };
         const record = await this.games.findOneAndUpdate({ submissionId }, {
-            $set: update, $unset: { ...fieldUpdate.$unset, ...(!rulesDocument ? { rulesDocument: 1 } : {}), ...(!webZipName ? { webZipName: 1 } : {}) }, $setOnInsert: { gameId: `external-${randomUUID()}` },
+            $set: update, $unset: { ...fieldUpdate.$unset, rulesDocument: 1, ...(!documents.length ? { rulesDocuments: 1 } : {}), ...(!webZipName ? { webZipName: 1 } : {}) }, $setOnInsert: { gameId: `external-${randomUUID()}` },
         }, { upsert: true, new: true });
         return record!.gameId;
-    }
-    async setEmbedCheck(gameId: string, data: CheckEmbedDto) {
-        const record = await this.games.findOne({ gameId });
-        if (!record) throw new NotFoundException('游戏不存在');
-        if (data.url !== record.url) throw new BadRequestException('游戏网址已变化，请重新核对当前网址');
-        if (data.status !== 'unknown' && !data.reason.trim()) throw new BadRequestException('请说明实际检查结果');
-        Object.assign(record, { embedStatus: data.status, embedReason: data.reason, embedCheckedUrl: record.url, embedCheckedAt: new Date() });
-        await record.save();
-        return (await this.project([record]))[0];
     }
 }

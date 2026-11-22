@@ -68,6 +68,7 @@ const createPlayer = (
         normalAttackPlayed: false,
         normalMoveCompleted: false,
         playedSpecialAttackThisRound: false,
+        playedFaceUpAttackThisRound: false,
         skills: [
             ...(master.skills ?? []),
             ...(servant.skillCards ?? []),

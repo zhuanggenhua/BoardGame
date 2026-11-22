@@ -13,6 +13,7 @@ import {
     createSkipOption,
     findMinionOnBases,
     getMinionPower,
+    getMinionEffectiveNames,
     grantContextualExtraAction,
     grantContextualExtraMinion,
     inspectDeck,
@@ -21,6 +22,8 @@ import { registerBaseAbility, type BaseAbilityContext } from '../domain/baseAbil
 import { registerTrigger, type TriggerContext } from '../domain/ongoingEffects';
 import { registerPowerModifier } from '../domain/ongoingModifiers';
 import { buildValidatedOngoingDetachEvents } from '../domain/ongoingDetach';
+import { isSameNameDefId } from '../domain/utils';
+import { blessingHasMinionName } from '../domain/cardNameTraits';
 import type {
     BaseMetadataUpdatedEvent,
     CardInstance,
@@ -395,7 +398,8 @@ function collectBaseOngoingActionTargets(core: SmashUpCore): WoodsmanChoice[] {
 function collectBigBadWolfTargets(core: SmashUpCore): WoodsmanChoice[] {
     return core.bases.flatMap((base, baseIndex) => (
         base.minions
-            .filter(minion => minion.defId === 'grimms_fairy_tales_big_bad_wolf')
+            .filter(minion => getMinionEffectiveNames(core, minion)
+                .some(name => isSameNameDefId(name, 'grimms_fairy_tales_big_bad_wolf')))
             .map(minion => ({
                 mode: 'destroyWolf' as const,
                 minionUid: minion.uid,
@@ -441,35 +445,17 @@ function theWoodsmansAxe(ctx: AbilityContext): AbilityResult {
     return { events: [], matchState: queueInteraction(ctx.matchState, interaction) };
 }
 
-function playerHasOwnedMinionDef(core: SmashUpCore, playerId: PlayerId, defId: string): boolean {
-    const player = core.players[playerId];
-    return Boolean(
-        player?.hand.some(card => card.owner === playerId && card.defId === defId)
-        || player?.deck.some(card => card.owner === playerId && card.defId === defId)
-        || player?.discard.some(card => card.owner === playerId && card.defId === defId)
-        || core.bases.some(base => base.minions.some(minion => minion.owner === playerId && minion.defId === defId)),
-    );
-}
-
-function getBaseOngoingActionControllerId(action: { ownerId: PlayerId; metadata?: Record<string, unknown> }): PlayerId {
-    return (action.metadata?.sourceControllerId as PlayerId | undefined) ?? action.ownerId;
-}
-
-function activeGrimmsBlessingHasName(core: SmashUpCore, baseIndex: number, playerId: PlayerId, defId: string): boolean {
+function activeGrimmsBlessingHasName(core: SmashUpCore, baseIndex: number, defId: string): boolean {
     const base = core.bases[baseIndex];
-    if (!base || !playerHasOwnedMinionDef(core, playerId, defId)) return false;
-    const ownMinionsHere = base.minions.filter(minion => minion.controller === playerId).length;
-    if (ownMinionsHere < 2) return false;
-    return base.ongoingActions.some(action =>
-        action.defId === 'grimms_fairy_tales_grimms_blessing'
-        && getBaseOngoingActionControllerId(action) === playerId);
+    if (!base) return false;
+    return base.ongoingActions.some(action => blessingHasMinionName(core, base, action, defId));
 }
 
-function hasNamedMinionAtBase(core: SmashUpCore, baseIndex: number, controller: PlayerId, namedDefId: string): boolean {
+function hasNamedMinionAtBase(core: SmashUpCore, baseIndex: number, namedDefId: string): boolean {
     return Boolean(
         core.bases[baseIndex]?.minions.some(minion =>
-            minion.controller === controller && minion.defId === namedDefId)
-        || activeGrimmsBlessingHasName(core, baseIndex, controller, namedDefId),
+            getMinionEffectiveNames(core, minion).some(name => isSameNameDefId(name, namedDefId)))
+        || activeGrimmsBlessingHasName(core, baseIndex, namedDefId),
     );
 }
 
@@ -568,7 +554,7 @@ function teamwork(ctx: AbilityContext): AbilityResult {
 function princeCharming(ctx: AbilityContext): AbilityResult {
     const live = findMinionOnBases(ctx.state, ctx.cardUid);
     if (!live || live.minion.controller !== ctx.playerId) return { events: [] };
-    const hasPrincess = hasNamedMinionAtBase(ctx.state, live.baseIndex, ctx.playerId, 'grimms_fairy_tales_charming_princess');
+    const hasPrincess = hasNamedMinionAtBase(ctx.state, live.baseIndex, 'grimms_fairy_tales_charming_princess');
     return hasPrincess
         ? { events: [grantContextualExtraAction(ctx, 'grimms_fairy_tales_prince_charming')] }
         : { events: [] };
@@ -577,7 +563,7 @@ function princeCharming(ctx: AbilityContext): AbilityResult {
 function charmingPrincess(ctx: AbilityContext): AbilityResult {
     const live = findMinionOnBases(ctx.state, ctx.cardUid);
     if (!live || live.minion.controller !== ctx.playerId) return { events: [] };
-    const hasPrince = hasNamedMinionAtBase(ctx.state, live.baseIndex, ctx.playerId, 'grimms_fairy_tales_prince_charming');
+    const hasPrince = hasNamedMinionAtBase(ctx.state, live.baseIndex, 'grimms_fairy_tales_prince_charming');
     return hasPrince
         ? { events: [grantContextualExtraMinion(ctx, 'grimms_fairy_tales_charming_princess', live.baseIndex)] }
         : { events: [] };
@@ -586,8 +572,8 @@ function charmingPrincess(ctx: AbilityContext): AbilityResult {
 function bigBadWolf(ctx: AbilityContext): AbilityResult {
     const live = findMinionOnBases(ctx.state, ctx.cardUid);
     const baseIndex = live?.baseIndex ?? ctx.baseIndex;
-    const redRidingHoodInPlay = ctx.state.bases.some(base =>
-        base.minions.some(minion => minion.defId === 'grimms_fairy_tales_red_riding_hood'));
+    const redRidingHoodInPlay = ctx.state.bases.some(base => base.minions.some(minion =>
+        getMinionEffectiveNames(ctx.state, minion).some(name => isSameNameDefId(name, 'grimms_fairy_tales_red_riding_hood'))));
     if (redRidingHoodInPlay) return { events: [] };
     const base = ctx.state.bases[baseIndex];
     if (!base) return { events: [] };
@@ -709,13 +695,13 @@ function findSelectedMinions(core: SmashUpCore, choices: MinionChoice[]): Array<
     return result;
 }
 
-function hasCounterpartAtBase(core: SmashUpCore, baseIndex: number, controller: PlayerId, counterpartDefId: string): boolean {
-    return hasNamedMinionAtBase(core, baseIndex, controller, counterpartDefId);
+function hasCounterpartAtBase(core: SmashUpCore, baseIndex: number, counterpartDefId: string): boolean {
+    return hasNamedMinionAtBase(core, baseIndex, counterpartDefId);
 }
 
 function redRidingHoodModifier(ctx: { state: SmashUpCore; base: { minions: MinionOnBase[] }; minion: MinionOnBase }): number {
-    const wolfInPlay = ctx.state.bases.some(base =>
-        base.minions.some(minion => minion.defId === 'grimms_fairy_tales_big_bad_wolf'));
+    const wolfInPlay = ctx.state.bases.some(base => base.minions.some(minion =>
+        getMinionEffectiveNames(ctx.state, minion).some(name => isSameNameDefId(name, 'grimms_fairy_tales_big_bad_wolf'))));
     if (wolfInPlay) return 0;
     const hoodHere = ctx.base.minions.some(minion =>
         minion.defId === 'grimms_fairy_tales_red_riding_hood'
@@ -824,25 +810,25 @@ export function registerGrimmsFairyTalesAbilities(): void {
 
     registerPowerModifier('grimms_fairy_tales_hansel', (ctx) => (
         ctx.minion.defId === 'grimms_fairy_tales_hansel'
-        && hasCounterpartAtBase(ctx.state, ctx.baseIndex, ctx.minion.controller, 'grimms_fairy_tales_gretel')
+        && hasCounterpartAtBase(ctx.state, ctx.baseIndex, 'grimms_fairy_tales_gretel')
             ? 2
             : 0
     ), { variantPolicy: 'baseOnly' });
     registerPowerModifier('grimms_fairy_tales_gretel', (ctx) => (
         ctx.minion.defId === 'grimms_fairy_tales_gretel'
-        && hasCounterpartAtBase(ctx.state, ctx.baseIndex, ctx.minion.controller, 'grimms_fairy_tales_hansel')
+        && hasCounterpartAtBase(ctx.state, ctx.baseIndex, 'grimms_fairy_tales_hansel')
             ? 2
             : 0
     ), { variantPolicy: 'baseOnly' });
     registerPowerModifier('grimms_fairy_tales_the_other_snow_white', (ctx) => (
         ctx.minion.defId === 'grimms_fairy_tales_the_other_snow_white'
-        && hasCounterpartAtBase(ctx.state, ctx.baseIndex, ctx.minion.controller, 'grimms_fairy_tales_rose_red')
+        && hasCounterpartAtBase(ctx.state, ctx.baseIndex, 'grimms_fairy_tales_rose_red')
             ? 2
             : 0
     ), { variantPolicy: 'baseOnly' });
     registerPowerModifier('grimms_fairy_tales_rose_red', (ctx) => (
         ctx.minion.defId === 'grimms_fairy_tales_rose_red'
-        && hasCounterpartAtBase(ctx.state, ctx.baseIndex, ctx.minion.controller, 'grimms_fairy_tales_the_other_snow_white')
+        && hasCounterpartAtBase(ctx.state, ctx.baseIndex, 'grimms_fairy_tales_the_other_snow_white')
             ? 2
             : 0
     ), { variantPolicy: 'baseOnly' });
@@ -952,10 +938,12 @@ export function registerGrimmsFairyTalesInteractionHandlers(): void {
             };
         }
 
-        if (!selected.minionUid || selected.minionDefId !== 'grimms_fairy_tales_big_bad_wolf') return { state, events: [] };
+        const selectedMinion = state.core.bases[selected.baseIndex]?.minions.find(minion => minion.uid === selected.minionUid);
+        if (!selectedMinion || !getMinionEffectiveNames(state.core, selectedMinion)
+            .some(name => isSameNameDefId(name, 'grimms_fairy_tales_big_bad_wolf'))) return { state, events: [] };
         const destroyEvents = buildValidatedDestroyEvents(state, {
-            minionUid: selected.minionUid,
-            minionDefId: selected.minionDefId,
+            minionUid: selectedMinion.uid,
+            minionDefId: selectedMinion.defId,
             fromBaseIndex: selected.baseIndex,
             destroyerId: playerId,
             reason: 'grimms_fairy_tales_the_woodsmans_axe',

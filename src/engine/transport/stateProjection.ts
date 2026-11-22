@@ -86,13 +86,11 @@ export function stripStateForTransport(
 }
 
 export function stripStateForTraining(viewState: unknown): unknown {
-    const stripped = stripStateForTransport(viewState, { stripEventStream: true }) as {
+    const state = viewState as {
         sys?: Record<string, unknown>;
     };
-
-    if (!stripped?.sys) return stripped;
-
-    const sys = stripped.sys;
+    if (!state?.sys) return stripStateForTransport(viewState, { stripEventStream: true });
+    const sys = state.sys;
     const patches: Record<string, unknown> = {};
 
     const actionLog = sys.actionLog as { entries?: unknown[] } | undefined;
@@ -113,12 +111,11 @@ export function stripStateForTraining(viewState: unknown): unknown {
         };
     }
 
-    if (Object.keys(patches).length === 0) return stripped;
-
-    return {
-        ...stripped,
-        sys: { ...sys, ...patches },
-    };
+    // 日志不会进入训练样本；先裁剪再序列化，避免每次命令复制整段日志。
+    const trainingView = Object.keys(patches).length === 0
+        ? viewState
+        : { ...state, sys: { ...sys, ...patches } };
+    return stripStateForTransport(trainingView, { stripEventStream: true });
 }
 
 export function applyMatchPlayerView(

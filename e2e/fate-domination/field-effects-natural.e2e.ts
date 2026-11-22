@@ -8,6 +8,7 @@ import { createEvidenceScreenshotRun, promoteEvidenceScreenshotRun, type Evidenc
 import { captureEvidenceSourceIdentity, startSourceSession } from '../framework/sourceIdentity';
 import type { MatchState } from '../../src/engine/types';
 import type { FateDominationCore } from '../../src/games/fate-domination/domain';
+import type { LocationResolvedEvent } from '../../src/games/fate-domination/domain/types';
 import { buildFateAiLegalActions } from '../../src/games/fate-domination/ai';
 import { fateAttackManaCost } from '../../src/games/fate-domination/domain/attackSelection';
 import { validate } from '../../src/games/fate-domination/domain/commands';
@@ -20,13 +21,16 @@ const water = 'sc_gilles_np:';
 const territory = 'sc_gilles_2:';
 const waterText = '吉尔·德·雷《螺湮城教本》：打出时：将此牌放置于你所在的战场或关闭此牌。古神的呼唤—此牌失去宝具属性。当你位于被放置的此牌所在的战场时，将此牌加入攻击。当你于此战场战败、该战场关闭或其不（再）为战场时，关闭此牌。出处：中文 CHM 吉尔·德·雷卡图。';
 const territoryText = '吉尔·德·雷《阵地建造》：X为16-（当前回合数×2）。残留：当你部署于魔术工房时，获得1点魔力和2点战果。出处：中文 CHM 吉尔·德·雷卡图。';
+const sealText = '规则原文：通常每名玩家在游戏开始时拥有3枚令咒；每枚令咒在每局游戏中都可以使用一次，以在深山町或新都进行移动、或是获得4点法力值、或是获得2点合计威力以及获胜后获得2点战果点数。来源：中文电子规则书《前情提要与内容物介绍》令咒一节。';
 const captureStates = {
-    'unusable-inspection': '不可打出的技能置灰且仍可放大',
+    'unusable-inspection': '前哨阶段检视阵地建造',
     'field-choice': '打出海魔后选择放置或关闭',
     'field-placed': '海魔在地图上成为可检视对象',
     'field-inspection': '检视战场上的海魔原卡',
+    'seal-recon-target': '令咒移动选择侦察',
+    'seal-recon-result': '令咒移动至侦察后的场地牌',
     'field-retained': '换日后海魔仍留在原战场',
-    'field-closed': '战败后战场牌退场',
+    'field-closed': '海魔离开战场后不再显示',
     'residual-active': '阵地建造在攻击区标记残留',
     'residual-workshop': '阵地建造跨回合保留并触发部署收益',
 };
@@ -51,7 +55,7 @@ test('由正式在线房选择吉尔，实付打出场地牌和残留攻击', as
     let matchId = '';
     const snapshot = async ({ core, sys }: State) => {
         const actor = core.players['0'];
-        return { authoritative: { matchId, phase: core.phase, round: core.round, gameOver: Boolean(sys.gameover), activeSkills: actor.activeSkills, mana: actor.mana,
+        return { authoritative: { matchId, phase: core.phase, round: core.round, gameOver: Boolean(sys.gameover), activeSkills: actor.activeSkills, mana: actor.mana, seals: actor.commandSpells,
             battlefieldAttacks: core.battlefieldAttacks ?? [], locationId: actor.locationId, victoryPoints: actor.victoryPoints },
             visible: { url: page.url(), gameOver: await victory.isVisible(), fieldCards: await board.locator('[data-fate-field-attack]').count(),
                 inspection: await page.getByTestId('fate-runtime-inspection').isVisible(), residual: await board.locator('.fd-card-residual').count() } };
@@ -76,7 +80,7 @@ test('由正式在线房选择吉尔，实付打出场地牌和残留攻击', as
             stage: '独特界面态', role: 'main-flow', transition: action, viewport: 'desktop', viewportSize: '1600x900', description: `图片表达：${action}`,
             uiStateId: id, uiChange, uiChangeReason: name, behaviorStepId: id, requirements: [name], effectReference });
     }
-    const contract = JSON.stringify({ version: 1, gameId: 'fate-domination', evidenceCategory: 'golden', reviewFile: 'visual-review.json', reviewerKind: 'primary-agent',
+    const contract = JSON.stringify({ version: 1, gameId: 'fate-domination', evidenceCategory: 'independent', reviewFile: 'visual-review.json', reviewerKind: 'primary-agent',
         requiredStates: Object.entries(captureStates).map(([uiStateId, reason]) => ({ chainId, uiStateId, reason, viewport: 'desktop' })) }, null, 2);
     await writeFile(path.join(run.stagingDir, 'capture-contract.json'), contract);
 
@@ -106,6 +110,10 @@ test('由正式在线房选择吉尔，实付打出场地牌和残留攻击', as
         let residualPaid = false;
         let inspectedUnusable = false;
         let inspectedField = false;
+        let sealMovedToRecon = false;
+        let fieldLocation: string | undefined;
+        let fieldPlacementEventId = 0;
+        let fieldRemovalEvidence: { reason: 'battle-loss' | 'unverified'; event?: LocationResolvedEvent } | undefined;
         const placement = board.locator('[data-fate-field-attack]');
         const residual = board.locator('[data-card-zone="active-skill"] .fd-card-residual');
         const hasWater = (state: State) => state.core.battlefieldAttacks?.some(card => card.playerId === '0' && card.skillId.startsWith(water)) ?? false;
@@ -128,7 +136,13 @@ test('由正式在线房选择吉尔，实付打出场地牌和残留攻击', as
             }
             if (placedRound && !hasWater(state) && !fieldRemoved) {
                 await expect(placement).toHaveCount(0);
-                await capture('field-closed', '战斗结算后海魔退场，战场不再显示该牌', state, [check('海魔已离开战场', hasWater(state), false), check('地图没有海魔命中区域', await placement.count(), 0)], 'layout');
+                const loss = [...sys.eventStream.entries].reverse().find(entry => {
+                    if (entry.id <= fieldPlacementEventId || entry.event.type !== 'LOCATION_RESOLVED') return false;
+                    const event = entry.event as LocationResolvedEvent;
+                    return event.payload.locationId === fieldLocation && event.payload.results.some(result => result.playerId === '0' && result.status === 'deferred');
+                });
+                fieldRemovalEvidence = loss ? { reason: 'battle-loss', event: loss.event as LocationResolvedEvent } : { reason: 'unverified' };
+                await capture('field-closed', loss ? '游戏服记录战场失利，海魔关闭后不再显示' : '海魔关闭后，战场不再显示该牌；本次未确认退场原因', state, [check('海魔已离开战场', hasWater(state), false), check('地图没有海魔命中区域', await placement.count(), 0)], 'layout');
                 fieldRemoved = true;
             }
             if (sys.interaction.current) {
@@ -144,6 +158,8 @@ test('由正式在线房选择吉尔，实付打出场地牌和残留攻击', as
                         return node.contains(document.elementFromPoint(x + width / 2, y + height / 2));
                     }), { message: '场地牌图面不能被战场事件或手牌挡住' }).toBe(true);
                     const placed = await read();
+                    fieldLocation = placed.core.battlefieldAttacks!.find(card => card.playerId === '0' && card.skillId.startsWith(water))!.locationId;
+                    fieldPlacementEventId = placed.sys.eventStream.entries.at(-1)?.id ?? 0;
                     if (!placedRound) await capture('field-placed', '海魔离开攻击区，进入战场并显示所属席位', placed, [check('地图已登记海魔', hasWater(placed)), check('未在攻击区重复', placed.core.players['0'].activeSkills.some(id => id.startsWith(water)), false)], 'layout');
                     placedRound = core.round;
                     if (!inspectedField) {
@@ -234,26 +250,34 @@ test('由正式在线房选择吉尔，实付打出场地牌和残留攻击', as
                 && validate(state, { type: 'USE_COMMAND_SPELL', playerId: '0', payload: { effect: 'move', targetLocationId: 'recon' } }).valid) {
                 await page.getByRole('button', { name: '使用令咒', exact: true }).click();
                 await page.getByRole('button', { name: /^令咒移动/ }).click();
-                await page.getByTestId('fate-domination-location-recon').click();
+                const reconTarget = page.getByTestId('fate-domination-location-recon').getByText('侦察', { exact: true });
+                await expect(reconTarget).toBeVisible();
+                await capture('seal-recon-target', '选择令咒移动后，点击可见的侦察目标', state, [check('目标可见', await reconTarget.isVisible())], 'target-highlight', sealText);
+                await reconTarget.click();
                 await expect.poll(async () => (await read()).core.players['0'].locationId).toBe('recon');
+                const moved = await read();
+                await capture('seal-recon-result', '支付一枚令咒移动到侦察，海魔仍留在原战场', moved,
+                    [check('到达侦察', moved.core.players['0'].locationId, 'recon'), check('支付一枚令咒', moved.core.players['0'].commandSpells, actor.commandSpells - 1), check('海魔留场', hasWater(moved))], 'layout');
+                sealMovedToRecon = true;
                 continue;
             }
             await primary.click();
         }
         expect(inspectedField).toBe(true);
+        expect(sealMovedToRecon, '需要自然经过令咒移动到侦察').toBe(true);
         expect(fieldSurvived, '需要自然见到海魔跨回合保留').toBe(true);
-        expect(fieldRemoved, '需要自然见到海魔因结算退场').toBe(true);
+        expect(fieldRemoved, '需要自然见到海魔退场').toBe(true);
         expect(residualPaid, '需要自然见到阵地建造跨回合触发').toBe(true);
         await expect(victory).toBeVisible();
         const last = await read();
         await mark('terminal', '在同一线上房间推进至正式终局', last, [check('terminal-gameover', Boolean(last.sys.gameover) && await victory.isVisible())]);
         await assertNoFatalFrontendErrors([{ label: 'Fate 在线场地效果', diagnostics }]);
         const identity = await captureEvidenceSourceIdentity(page, 'fate-domination');
-        await writeFile(path.join(run.stagingDir, 'behavior-trace.json'), JSON.stringify({ gameId: 'fate-domination', evidenceCategory: 'golden', chainId, sourceRun: run.runId, ...identity,
+        await writeFile(path.join(run.stagingDir, 'behavior-trace.json'), JSON.stringify({ gameId: 'fate-domination', evidenceCategory: 'independent', chainId, sourceRun: run.runId, ...identity,
             browserContextId, matchId, status: 'PASS', visualStatus: 'pending', fixtureBoundary: { kind: 'natural-flow', injections: [] },
-            outcome: '实际完成海魔的放置、跨回合保留和战败退场，触发阵地建造跨回合的工房收益，并推进同一房间到终局。',
-            captureContract: { sha256: createHash('sha256').update(contract).digest('hex') }, steps, uiStates, terminalStepId: 'terminal' }, null, 2));
-        await promoteEvidenceScreenshotRun(run, { version: 2, gameId: 'fate-domination', evidenceCategory: 'golden', capturePolicy: 'distinct-ui-state',
+            outcome: '实际完成海魔的放置、跨回合保留和退场，触发阵地建造跨回合的工房收益，并推进同一房间到终局。',
+            captureContract: { sha256: createHash('sha256').update(contract).digest('hex') }, fieldRemovalEvidence, steps, uiStates, terminalStepId: 'terminal' }, null, 2));
+        await promoteEvidenceScreenshotRun(run, { version: 2, gameId: 'fate-domination', evidenceCategory: 'independent', capturePolicy: 'distinct-ui-state',
             media: media.map(shot => ({ ...shot, sourceRevision: identity.sourceRevision })) });
         console.log('[Fate field effects]', run.stableDir);
     } finally {

@@ -15,6 +15,7 @@ import type { GameBoardProps } from '../../engine/transport/protocol';
 import { toast } from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { isUiHintOnlyError } from '../../engine/transport/errorI18n';
+import { hasDistinctSelectionValues } from '../../engine/selectionConstraints';
 import type { GameEvent, MatchState } from '../../engine/types';
 import type { SmashUpCore, CardInstance, ActionCardDef, FusionCardDef, CardOrTitanChoiceValue, StoredCardInstance } from './domain/types';
 import { SU_COMMANDS, SU_EVENTS, HAND_LIMIT, getCurrentPlayerId } from './domain/types';
@@ -1308,6 +1309,10 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
         const multi = currentPrompt.multi as { min?: number; max?: number };
         return { min: multi.min ?? 0, max: multi.max ?? Infinity };
     }, [currentPrompt]);
+    const hasValidMultiSelection = hasDistinctSelectionValues(
+        (currentPrompt?.options ?? []).filter(option => multiSelectedOptionIds.has(option.id)),
+        currentPrompt?.multi?.distinctValueKeys,
+    );
     const isMultiDirectHandSelect = isDirectHandSelectPrompt
         && !!currentPrompt?.multi
         && multiMinionConstraints.max !== 1;
@@ -2007,9 +2012,10 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
 
         const player = core.players[playerID];
         if (!player) return { deployableBaseIndices: indices, deployBlockReason: null };
+        const isStored = player.storedCards?.some(entry => entry.uid === card.uid) === true;
 
         // 同名额度检查：全局额度用完且只剩同名额度时，defId 必须匹配
-        if (cardMode === 'minion') {
+        if (cardMode === 'minion' && !isStored) {
             const globalRemaining = player.minionLimit - player.minionsPlayed;
             const sameNameRemaining = player.sameNameMinionRemaining ?? 0;
             const baseQuotaTotal = Object.values(player.baseLimitedMinionQuota ?? {}).reduce((s, v) => s + v, 0);
@@ -2029,6 +2035,13 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
 
         for (let i = 0; i < core.bases.length; i++) {
             if (cardMode === 'minion' || cardMode === 'minion-replacement') {
+                if (isStored) {
+                    const validation = validate(G, { type: SU_COMMANDS.PLAY_MINION, playerId: playerID,
+                        payload: { cardUid: card.uid, baseIndex: i, fromStored: true } });
+                    if (validation.valid) indices.add(i);
+                    else if (!firstValidationError && validation.error) firstValidationError = validation.error;
+                    continue;
+                }
                 const playPlan = resolveMinionUiPlayPlan(matchState, playerID, card, i, {
                     intent: cardMode === 'minion-replacement' ? 'replacement' : 'auto',
                 });
@@ -2170,7 +2183,7 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
     // deployBlockReason: 当所有基地都不可选时的原因（用于 toast 提示）
     const { deployableBaseIndices, deployBlockReason } = useMemo<{ deployableBaseIndices: Set<number>; deployBlockReason: string | null }>(() => {
         if (!selectedCardUid || !myPlayer) return { deployableBaseIndices: new Set(), deployBlockReason: null };
-        const card = myPlayer.hand.find(c => c.uid === selectedCardUid);
+        const card = myPlayer.hand.find(c => c.uid === selectedCardUid) ?? myPlayer.storedCards?.find(c => c.uid === selectedCardUid);
         if (!card) return { deployableBaseIndices: new Set(), deployBlockReason: null };
         if (selectedCardMode === 'hand-special') {
             return {
@@ -2187,9 +2200,9 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
         if (isReactionChoicePrompt && isCurrentPromptForPlayer && selectedCardUid) {
             return new Set(reactionChoiceTargetStateByCardUid.get(selectedCardUid)?.minionUids ?? []);
         }
-        const card = myPlayer?.hand.find(entry => entry.uid === selectedCardUid);
+        const card = myPlayer?.hand.find(entry => entry.uid === selectedCardUid) ?? myPlayer?.storedCards?.find(entry => entry.uid === selectedCardUid);
         return collectMinionTargetUids(deployableBaseIndices, card);
-    }, [collectMinionTargetUids, deployableBaseIndices, isCurrentPromptForPlayer, isReactionChoicePrompt, myPlayer?.hand, playerID, reactionChoiceTargetStateByCardUid, selectedCardMode, selectedCardUid]);
+    }, [collectMinionTargetUids, deployableBaseIndices, isCurrentPromptForPlayer, isReactionChoicePrompt, myPlayer?.hand, myPlayer?.storedCards, playerID, reactionChoiceTargetStateByCardUid, selectedCardMode, selectedCardUid]);
 
     const usableActiveBaseAbilityIndices = useMemo(() => {
         if (!playerID || !isMyTurn || phase !== 'playCards') return new Set<number>();
@@ -2531,6 +2544,7 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
             playDeniedSound();
             return;
         }
+        const stored = myPlayer?.storedCards?.some(entry => entry.uid === cardUid) === true;
         const card = myPlayer?.hand.find(entry => entry.uid === cardUid);
         const playPlan = card ? resolveMinionUiPlayPlan(G, rootPid, card, baseIndex, { intent }) : null;
         const playAsAction = playPlan?.playAsAction === true;
@@ -2549,12 +2563,13 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
         dispatch(SU_COMMANDS.PLAY_MINION, {
             cardUid,
             baseIndex,
+            ...(stored ? { fromStored: true } : {}),
             ...(playAsAction ? { playAsAction: true } : {}),
             ...(playPlan?.replacementHandCardUid ? { replacementHandCardUid: playPlan.replacementHandCardUid } : {}),
         });
         setSelectedCardUid(null);
         setSelectedCardMode(null);
-    }, [G, dispatch, isCurrentPromptForPlayer, isReactionChoicePrompt, isTutorialCommandAllowed, myPlayer?.hand, respondReactionPlayOption, rootPid, t]);
+    }, [G, dispatch, isCurrentPromptForPlayer, isReactionChoicePrompt, isTutorialCommandAllowed, myPlayer?.hand, myPlayer?.storedCards, respondReactionPlayOption, rootPid, t]);
 
     const handlePlayOngoingAction = useCallback((cardUid: string, baseIndex: number) => {
         if (!isTutorialCommandAllowed(SU_COMMANDS.PLAY_ACTION)) {
@@ -2567,7 +2582,8 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
             return;
         }
         // 二次防御：行动额度检查（正常流程在 handleCardClick 已拦截）
-        if (myPlayer && myPlayer.actionsPlayed >= myPlayer.actionLimit) {
+        const stored = myPlayer?.storedCards?.some(entry => entry.uid === cardUid) === true;
+        if (!stored && myPlayer && myPlayer.actionsPlayed >= myPlayer.actionLimit) {
             playDeniedSound();
             toast(t('ui.action_limit_reached'));
             setSelectedCardUid(null);
@@ -2581,7 +2597,7 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
             setSelectedCardMode(null);
             return;
         }
-        dispatch(SU_COMMANDS.PLAY_ACTION, { cardUid, targetBaseIndex: baseIndex });
+        dispatch(SU_COMMANDS.PLAY_ACTION, { cardUid, targetBaseIndex: baseIndex, ...(stored ? { fromStored: true } : {}) });
         setSelectedCardUid(null);
         setSelectedCardMode(null);
     }, [dispatch, isCurrentPromptForPlayer, isReactionChoicePrompt, isTutorialCommandAllowed, myPlayer, respondReactionPlayOption, t]);
@@ -2598,7 +2614,8 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
             return;
         }
         // 二次防御：行动额度检查
-        if (myPlayer && myPlayer.actionsPlayed >= myPlayer.actionLimit) {
+        const stored = myPlayer?.storedCards?.some(entry => entry.uid === cardUid) === true;
+        if (!stored && myPlayer && myPlayer.actionsPlayed >= myPlayer.actionLimit) {
             playDeniedSound();
             toast(t('ui.action_limit_reached'));
             setSelectedCardUid(null);
@@ -2612,7 +2629,7 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
             setSelectedCardMode(null);
             return;
         }
-        dispatch(SU_COMMANDS.PLAY_ACTION, { cardUid, targetBaseIndex: baseIndex, targetMinionUid: minionUid });
+        dispatch(SU_COMMANDS.PLAY_ACTION, { cardUid, targetBaseIndex: baseIndex, targetMinionUid: minionUid, ...(stored ? { fromStored: true } : {}) });
         setSelectedCardUid(null);
         setSelectedCardMode(null);
     }, [dispatch, isCurrentPromptForPlayer, isReactionChoicePrompt, isTutorialCommandAllowed, myPlayer, respondReactionPlayOption, t]);
@@ -2621,9 +2638,9 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
         return validate(G, {
             type: SU_COMMANDS.PLAY_ACTION,
             playerId: rootPid,
-            payload: { cardUid: card.uid },
+            payload: { cardUid: card.uid, ...(myPlayer?.storedCards?.some(entry => entry.uid === card.uid) ? { fromStored: true } : {}) },
         });
-    }, [G, rootPid]);
+    }, [G, rootPid, myPlayer?.storedCards]);
 
     const toastCommandFeedback = useCallback((message?: string | null) => {
         if (!message) return;
@@ -2653,7 +2670,8 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
         const isResponseWindowAction = !!reactionWindow
             && !!cardDef
             && isActionLikeRespondableInWindow(cardDef, reactionWindow.windowType);
-        if (!isSpecialAction && !isResponseWindowAction && myPlayer && myPlayer.actionsPlayed >= myPlayer.actionLimit) {
+        const stored = myPlayer?.storedCards?.some(entry => entry.uid === card.uid) === true;
+        if (!stored && !isSpecialAction && !isResponseWindowAction && myPlayer && myPlayer.actionsPlayed >= myPlayer.actionLimit) {
             playDeniedSound();
             toast(t('ui.action_limit_reached'));
             setSelectedCardUid(null);
@@ -2673,7 +2691,7 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
             setSelectedCardMode(null);
             return false;
         }
-        dispatch(SU_COMMANDS.PLAY_ACTION, { cardUid: card.uid });
+        dispatch(SU_COMMANDS.PLAY_ACTION, { cardUid: card.uid, ...(stored ? { fromStored: true } : {}) });
         setSelectedCardUid(null);
         setSelectedCardMode(null);
         return true;
@@ -2923,6 +2941,27 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
                                         title={`${playerName} · ${cardName} · ${statusLabel}`}
                                         onClick={(event) => {
                                             event.stopPropagation();
+                                            if (ownerPlayerId === playerID && counters === 0 && isMyTurn && phase === 'playCards'
+                                                && !shouldLockNormalHandInteraction) {
+                                                if (card.type === 'fusion') {
+                                                    setSelectedCardUid(card.uid);
+                                                    setSelectedCardMode(null);
+                                                    setPendingFusionChoiceUid(card.uid);
+                                                    setBacktimersStasisOpen(false);
+                                                    return;
+                                                }
+                                                const mode = resolvePlayableCardMode(card);
+                                                if (mode === 'action') {
+                                                    if (handlePlayActionWithoutTarget(card)) setBacktimersStasisOpen(false);
+                                                    return;
+                                                }
+                                                if (mode === 'minion' || mode === 'ongoing' || mode === 'ongoing-minion' || mode === 'action-minion') {
+                                                    setSelectedCardUid(card.uid);
+                                                    setSelectedCardMode(mode);
+                                                    setBacktimersStasisOpen(false);
+                                                    return;
+                                                }
+                                            }
                                             setViewingCard({ defId: card.defId, type: magnifyType });
                                         }}
                                     >
@@ -3524,8 +3563,9 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
 
     const confirmFusionPlayAs = useCallback((playAs: 'minion' | 'action') => {
         if (!pendingFusionChoiceUid || !myPlayer) return;
-        const card = myPlayer.hand.find(c => c.uid === pendingFusionChoiceUid);
+        const card = myPlayer.hand.find(c => c.uid === pendingFusionChoiceUid) ?? myPlayer.storedCards?.find(c => c.uid === pendingFusionChoiceUid);
         if (!card || card.type !== 'fusion') return;
+        const isStored = myPlayer.storedCards?.some(entry => entry.uid === card.uid) === true;
         const def = getCardDef(card.defId) as FusionCardDef | undefined;
         if (!def) return;
 
@@ -3537,7 +3577,7 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
             return;
         }
 
-        if (phase === 'playCards' && def.actionSubtype !== 'special' && myPlayer.actionsPlayed >= myPlayer.actionLimit) {
+        if (!isStored && phase === 'playCards' && def.actionSubtype !== 'special' && myPlayer.actionsPlayed >= myPlayer.actionLimit) {
             playDeniedSound();
             toast(t('ui.action_limit_reached'));
             setSelectedCardUid(null);
@@ -3556,9 +3596,13 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
             return;
         }
 
-        setSelectedCardUid(card.uid);
-        setSelectedCardMode('action');
-    }, [enterActionTargetSelection, myPlayer, pendingFusionChoiceUid, phase, t]);
+        if (isStored) {
+            handlePlayActionWithoutTarget(card);
+        } else {
+            setSelectedCardUid(card.uid);
+            setSelectedCardMode('action');
+        }
+    }, [enterActionTargetSelection, handlePlayActionWithoutTarget, myPlayer, pendingFusionChoiceUid, phase, t]);
 
     const closeHandActionChoice = useCallback(() => {
         setPendingHandActionChoiceUid(null);
@@ -4743,7 +4787,7 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
                                         <SmashUpGameButton
                                             variant="primary"
                                             size="md"
-                                            disabled={multiSelectedOptionIds.size < multiMinionConstraints.min}
+                                            disabled={multiSelectedOptionIds.size < multiMinionConstraints.min || !hasValidMultiSelection}
                                             onClick={() => respondCurrentPrompt({ optionIds: Array.from(multiSelectedOptionIds) })}
                                         >
                                             {t('ui.confirm_selection')}
@@ -4797,7 +4841,7 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
                                         <SmashUpGameButton
                                             variant="primary"
                                             size="md"
-                                            disabled={multiSelectedOptionIds.size < multiMinionConstraints.min}
+                                            disabled={multiSelectedOptionIds.size < multiMinionConstraints.min || !hasValidMultiSelection}
                                             onClick={() => respondCurrentPrompt({ optionIds: Array.from(multiSelectedOptionIds) })}
                                         >
                                             {t('ui.confirm_selection')}
@@ -4851,7 +4895,7 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
                                         <SmashUpGameButton
                                             variant="primary"
                                             size="md"
-                                            disabled={multiSelectedOptionIds.size < multiMinionConstraints.min}
+                                            disabled={multiSelectedOptionIds.size < multiMinionConstraints.min || !hasValidMultiSelection}
                                             onClick={() => respondCurrentPrompt({ optionIds: Array.from(multiSelectedOptionIds) })}
                                         >
                                             {t('ui.confirm_selection')}
@@ -5023,7 +5067,7 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
                                         <SmashUpGameButton
                                             variant="primary"
                                             size="md"
-                                            disabled={multiSelectedOptionIds.size < multiMinionConstraints.min}
+                                            disabled={multiSelectedOptionIds.size < multiMinionConstraints.min || !hasValidMultiSelection}
                                             onClick={() => respondCurrentPrompt({ optionIds: Array.from(multiSelectedOptionIds) })}
                                         >
                                             {t('ui.confirm_selection')}
@@ -5077,7 +5121,7 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
                                         <SmashUpGameButton
                                             variant="primary"
                                             size="md"
-                                            disabled={multiSelectedOptionIds.size < multiMinionConstraints.min}
+                                            disabled={multiSelectedOptionIds.size < multiMinionConstraints.min || !hasValidMultiSelection}
                                             onClick={() => respondCurrentPrompt({ optionIds: Array.from(multiSelectedOptionIds) })}
                                         >
                                             {t('ui.confirm_selection')}
@@ -5431,7 +5475,7 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
                             selectedUids={isMultiDiscardCardSelect ? multiSelectedDiscardCardUids : undefined}
                             onSelectCard={isDiscardCardPrompt ? handleDiscardCardPromptSelect : handleDiscardStripSelectCard}
                             onConfirmSelection={isMultiDiscardCardSelect ? confirmDiscardCardPromptSelection : undefined}
-                            confirmDisabled={isMultiDiscardCardSelect ? multiSelectedOptionIds.size < multiMinionConstraints.min : undefined}
+                            confirmDisabled={isMultiDiscardCardSelect ? multiSelectedOptionIds.size < multiMinionConstraints.min || !hasValidMultiSelection : undefined}
                             minSelections={isMultiDiscardCardSelect ? multiMinionConstraints.min : undefined}
                             maxSelections={isMultiDiscardCardSelect && multiMinionConstraints.max !== Infinity ? multiMinionConstraints.max : undefined}
                             selectHint={isDiscardCardPrompt
@@ -5527,6 +5571,7 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
 
                 {/* 卡牌展示浮层（非阻塞，明确关闭按钮关闭） */}
                 <RevealOverlay
+                    key={G.sys.undo?.rollbackRevision ?? 0}
                     entries={eventStreamEntries}
                     currentPlayerId={revealViewerId}
                     playerNames={playerNames}

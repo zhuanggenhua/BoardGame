@@ -101,6 +101,7 @@ export function registerBaseAbilityAsQueuedTrigger(
       triggerCardDefId: ctx.triggerCardDefId,
       triggerCardOwnerId: ctx.triggerCardOwnerId,
       actionDestinationOverride: ctx.actionDestinationOverride,
+      actionPlayOrdinal: ctx.actionPlayOrdinal,
       frameId: ctx.frameId,
       sourceEventId: ctx.sourceEventId,
       now: ctx.now } as BaseAbilityContext;
@@ -255,6 +256,7 @@ export function collectBaseAbilityTriggers(params: {
       triggerCardDefId,
       triggerCardOwnerId,
       actionDestinationOverride,
+      actionPlayOrdinal,
       ...(explicitDerivedFootprint
         ? {
             derivedFootprint: explicitDerivedFootprint,

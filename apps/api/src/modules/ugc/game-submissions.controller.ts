@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Inject, Param, Post, Put, UploadedFile, UseGuards, UseInterceptors, UsePipes, ValidationPipe, BadRequestException } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Inject, Param, Post, Put, Query, UploadedFile, UseGuards, UseInterceptors, UsePipes, ValidationPipe, BadRequestException } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { CurrentUser } from '../../shared/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../shared/guards/jwt-auth.guard';
@@ -50,7 +50,7 @@ export class GameSubmissionsController {
         return this.submissions.uploadRules(user.userId, id, file);
     }
     @Delete(':id/rules')
-    removeRules(@CurrentUser() user: { userId: string }, @Param('id') id: string) { return this.submissions.removeRules(user.userId, id); }
+    removeRules(@CurrentUser() user: { userId: string }, @Param('id') id: string, @Query('url') url?: string) { return this.submissions.removeRules(user.userId, id, url); }
     @Post(':id/submit')
     submit(@CurrentUser() user: { userId: string }, @Param('id') id: string) { return this.submissions.submit(user.userId, id); }
     @Post(':id/withdraw')

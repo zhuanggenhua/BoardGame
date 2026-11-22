@@ -2403,6 +2403,10 @@ function baseNoMoonBeforeScoring(ctx: BaseAbilityContext) {
     const newBaseDefId = ctx.state.baseDeck[0];
     return {
         events: [{
+            type: SU_EVENTS.BASE_CLEARED,
+            payload: { baseIndex: selected.baseIndex, baseDefId: selected.base.defId, baseInstanceId: selected.base.instanceId },
+            timestamp: ctx.now,
+        } as SmashUpEvent, {
             type: SU_EVENTS.BASE_REPLACED,
             payload: {
                 baseIndex: selected.baseIndex,

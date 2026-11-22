@@ -19,6 +19,7 @@ export interface ExternalGameFields {
     name: string;
     url: string;
     category: string;
+    gameMode?: import('./gameCategories').GameMode;
     minPlayers?: number;
     maxPlayers?: number;
     durationMinutes?: number;
@@ -34,6 +35,7 @@ export interface ExternalGame extends ExternalGameFields {
     roomSetup?: ExternalRoomSetup;
     roomAdapter?: 'vale-webrtc';
     rulesDocument?: GameRulesDocument;
+    rulesDocuments?: GameRulesDocument[];
     gameId: string;
     coverUrl: string;
     published: boolean;
@@ -45,6 +47,8 @@ export interface ExternalGame extends ExternalGameFields {
     /** 投稿账号的当前昵称；后台直接收录没有投稿账号。 */
     uploaderName?: string | null;
     updatedAt: string;
+    createdAt?: string;
+    discoveryViews?: number;
 }
 export type ClaimStatus = 'draft' | 'pending' | 'approved' | 'rejected';
 export interface CreatorClaim {

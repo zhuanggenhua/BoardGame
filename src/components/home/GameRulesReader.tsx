@@ -1,0 +1,31 @@
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import Markdown from 'react-markdown';
+import { PdfRulesViewer } from './PdfRulesViewer';
+import './game-rules-reader.css';
+
+type RulesSource = { text: string } | { url: string; name: string };
+export function GameRulesReader({ title, sources, onClose }: { title: string; sources: RulesSource[]; onClose: () => void }) {
+    const [selected, setSelected] = useState(0);
+    const source = sources[selected];
+    const [text, setText] = useState('text' in source ? source.text : '');
+    const [error, setError] = useState(false);
+    const isPdf = 'url' in source && /\.pdf$/i.test(source.name);
+    useEffect(() => {
+        if ('text' in source) { setText(source.text); return; }
+        if (!('url' in source) || isPdf) return;
+        const controller = new AbortController();
+        void fetch(source.url, { signal: controller.signal }).then(response => {
+            if (!response.ok) throw new Error('rules fetch failed');
+            return response.text();
+        }).then(setText).catch(() => { if (!controller.signal.aborted) setError(true); });
+        return () => controller.abort();
+    }, [source, isPdf]);
+    return createPortal(<div className="rules-reader-backdrop" onClick={onClose}>
+        <section className="rules-reader" role="dialog" aria-modal="true" aria-label={`${title}游戏规则`} onClick={event => event.stopPropagation()}>
+            <header><strong>{title} · 游戏规则</strong>{sources.length > 1 && <select aria-label="选择规则文件" value={selected} onChange={event => { setSelected(Number(event.target.value)); setError(false); }}>{sources.map((item, index) => <option key={index} value={index}>{'name' in item ? item.name : '规则'}</option>)}</select>}<button type="button" onClick={onClose} aria-label="关闭规则">×</button></header>
+            {isPdf && 'url' in source ? <PdfRulesViewer key={source.url} url={source.url} />
+                : <article key={selected} className="rules-reader-text">{error ? '规则加载失败，请稍后重试。' : <Markdown skipHtml>{text}</Markdown>}</article>}
+        </section>
+    </div>, document.body);
+}

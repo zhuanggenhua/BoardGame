@@ -1,5 +1,5 @@
 import { canViewFateHiddenShinto, projectFateSkillCards } from '../domain/playerView';
-import { constrainFateTableCamera, fitFateTableCamera, fitFateTargetCamera, projectFateMapBounds, resizeFateTableCamera } from './tableCameraLayout';
+import { constrainFateTableCamera, fitFateDesktopScoreTrack, fitFateTableCamera, fitFateTargetsCamera, projectFateMapBounds, resizeFateTableCamera } from './tableCameraLayout';
 import React from 'react';
 import { OptimizedImage } from '../../../components/common/media/OptimizedImage';
 import { CardInspectButton } from '../../../components/common/overlays/CardInspectButton';
@@ -12,15 +12,15 @@ import { fateTokenAsset } from './identityArtwork';
 import { projectFatePlayer } from './playerPresentation';
 import {legalFateDeploymentSlots,nextFateDeploymentSlot} from '../domain/deployment';
 import {useTranslation} from 'react-i18next';
-import { FateVictoryTrack } from './FateVictoryTrack';
-import { FATE_DEPLOYMENT_SLOTS as DEPLOYMENT_SLOTS, FATE_MAP_ROOMS as ROOMS, fateFieldAttackFallbackBounds, fateFieldAttackSlotBounds, fateFieldAttackSlots, fatePawnPosition } from './fateMapGeometry';
-const WIDTH = 1927, HEIGHT = 1179;
+import { FateVictoryTrack, FateVictoryTrackDock } from './FateVictoryTrack';
+import { FATE_BOARD_SIZE, FATE_VICTORY_TRACK_LEFT, FATE_DEPLOYMENT_SLOTS as DEPLOYMENT_SLOTS, FATE_MAP_ROOMS as ROOMS, fateFieldAttackFallbackBounds, fateFieldAttackSlotBounds, fateFieldAttackSlots, fatePawnPosition } from './fateMapGeometry';
+const { width: WIDTH, height: HEIGHT } = FATE_BOARD_SIZE;
 const BATTLEFIELD_IDS = ['miyama', 'shinto'] as const;
 const MAP_FOREGROUND = [
     '.fd-runtime-hand-grid .fd-runtime-card-shell', '.fd-play-summary', '.fd-phase-control',
     '.fd-self-piles > button', '.fd-self-pile-info', '.fd-self-seal-card', '.fd-self-identity',
     '.fd-master-ability > button', '.fd-runtime-seat-row', '.fd-runtime-camera-controls',
-    '.fd-chariot-choice',
+    '.fd-chariot-choice', '.fd-victory-dock',
 ].join(',');
 
 function measureInMap(host: HTMLElement, elements: Iterable<Element>) {
@@ -31,12 +31,18 @@ function measureInMap(host: HTMLElement, elements: Iterable<Element>) {
         .map(rect => ({ left: rect.left - origin.left, top: rect.top - origin.top, right: rect.right - origin.left, bottom: rect.bottom - origin.top }));
 }
 
-function fitVisibleMapBounds(host: HTMLElement, camera: MapViewportState, target: { x: number; y: number; width: number; height: number }) {
-    const blockers = measureInMap(host, host.closest('.fd-runtime-table')?.querySelectorAll(MAP_FOREGROUND) ?? []);
-    return fitFateTargetCamera(camera, { width: host.clientWidth, height: host.clientHeight }, { width: WIDTH, height: HEIGHT }, target, blockers);
+function fitVisibleMapBounds(host: HTMLElement, camera: MapViewportState, mapWidth: number, target: { x: number; y: number; width: number; height: number }) {
+    return fitVisibleMapTargets(host, camera, mapWidth, [target]);
 }
 
-function fitVisibleMapCards(host: HTMLElement, camera: MapViewportState, targets: readonly HTMLElement[], extraBounds: readonly { x: number; y: number; w: number; h: number }[] = []): MapViewportState {
+function fitVisibleMapTargets(host: HTMLElement, camera: MapViewportState, mapWidth: number, targets: readonly { x: number; y: number; width: number; height: number }[]) {
+    const blockers = measureInMap(host, host.closest('.fd-runtime-table')?.querySelectorAll(MAP_FOREGROUND) ?? []);
+    const scoreDock = host.querySelector('.fd-victory-dock');
+    const mapViewWidth = scoreDock ? scoreDock.getBoundingClientRect().left - host.getBoundingClientRect().left : host.clientWidth;
+    return fitFateTargetsCamera(camera, { width: mapViewWidth, height: host.clientHeight }, { width: mapWidth, height: HEIGHT }, targets, blockers, Boolean(scoreDock));
+}
+
+function fitVisibleMapCards(host: HTMLElement, camera: MapViewportState, mapWidth: number, targets: readonly HTMLElement[], extraBounds: readonly { x: number; y: number; w: number; h: number }[] = []): MapViewportState {
     if (!targets.length || !host.clientWidth || !host.clientHeight) return camera;
     const bounds = [...extraBounds, ...targets.map(node => ({ x: node.offsetLeft, y: node.offsetTop, w: node.offsetWidth, h: node.offsetHeight }))];
     const left = Math.min(...bounds.map(rect => rect.x));
@@ -44,7 +50,7 @@ function fitVisibleMapCards(host: HTMLElement, camera: MapViewportState, targets
     const right = Math.max(...bounds.map(rect => rect.x + rect.w));
     const bottom = Math.max(...bounds.map(rect => rect.y + rect.h));
     // 只避让真实控件。席位列表和本人区的透明留白仍可承载地图。
-    return fitVisibleMapBounds(host, camera, { x: left, y: top, width: right - left, height: bottom - top });
+    return fitVisibleMapBounds(host, camera, mapWidth, { x: left, y: top, width: right - left, height: bottom - top });
 }
 
 function cameraChanged(before: MapViewportState, after: MapViewportState): boolean {
@@ -63,7 +69,7 @@ const TUTORIAL_MAP_LANDMARKS = [
     { id: 'miyama-values', left: 1075, top: 408, width: 360, height: 345 },
     { id: 'shinto-values', left: 1075, top: 788, width: 360, height: 345 },
     { id: 'recon-values', left: 26, top: 784, width: 360, height: 360 },
-    { id: 'battle-track', left: 1438, top: 0, width: 489, height: 1179 },
+    { id: 'battle-track', left: FATE_VICTORY_TRACK_LEFT, top: 0, width: WIDTH - FATE_VICTORY_TRACK_LEFT, height: HEIGHT },
 ] as const;
 interface Props {
     core: FateDominationCore;
@@ -92,6 +98,10 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
     const miyamaAnchor = React.useCallback((element: HTMLDivElement | null) => onBattleAnchorChange?.('miyama', element), [onBattleAnchorChange]);
     const shintoAnchor = React.useCallback((element: HTMLDivElement | null) => onBattleAnchorChange?.('shinto', element), [onBattleAnchorChange]);
     const [size, setSize] = React.useState({ w: 0, h: 0 });
+    const scoreDock = fitFateDesktopScoreTrack(size.w, size.h);
+    const mapWidth = scoreDock ? FATE_VICTORY_TRACK_LEFT : WIDTH;
+    const defaultViewWidth = scoreDock ? scoreDock.left - 16 : size.w;
+    const defaultPose = React.useMemo(() => fitFateTableCamera(defaultViewWidth, size.h, mapWidth, HEIGHT), [defaultViewWidth, size.h, mapWidth]);
     const [{pose, revision}, setCameraRequest] = React.useState({
         pose: { zoom: .65, panX: 0, panY: 0 }, revision: 0,
     });
@@ -108,7 +118,7 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
         observeCamera(next);
         setCameraRequest(current => ({ pose: next, revision: current.revision + 1 }));
     }, [observeCamera]);
-    const constrainViewport = React.useCallback((next: MapViewportState) => constrainFateTableCamera(next, size.w, size.h, WIDTH, HEIGHT), [size.w, size.h]);
+    const constrainViewport = React.useCallback((next: MapViewportState) => constrainFateTableCamera(next, defaultViewWidth, size.h, mapWidth, HEIGHT), [defaultViewWidth, size.h, mapWidth]);
     const manualCamera = React.useRef(false);
     const manualRevision = React.useRef(0);
     const onManualCameraInteraction = React.useCallback(() => { manualCamera.current = true; manualRevision.current++; }, []);
@@ -119,8 +129,8 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
             return;
         manualRevision.current++;
         manualCamera.current = false;
-        requestCamera(fitDeployment.current(fitFateTableCamera(size.w,size.h,WIDTH,HEIGHT)));
-    }, [size, requestCamera]);
+        requestCamera(fitDeployment.current(defaultPose));
+    }, [size, requestCamera, defaultPose]);
     React.useLayoutEffect(() => {
         if (!host)
             return;
@@ -134,13 +144,13 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
     }, [host]);
     React.useLayoutEffect(() => {
         if (size.w && size.h) {
-            const nextFit = fitFateTableCamera(size.w,size.h,WIDTH,HEIGHT);
+            const nextFit = defaultPose;
             const before = previousFit.current;
             previousFit.current = nextFit;
             const next = constrainViewport(resizeFateTableCamera(livePose.current,before,nextFit));
             requestCamera(manualCamera.current ? next : fitDeployment.current(next));
         }
-    }, [size, constrainViewport, requestCamera]);
+    }, [size, defaultPose, constrainViewport, requestCamera]);
     const needsDeploymentTargets = core.phase === 'outpost' && viewerId === core.currentPlayerId && legalLocations.includes('shinto');
     React.useLayoutEffect(() => {
         if (!host || !needsDeploymentTargets) return;
@@ -159,7 +169,7 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
             if (!blockers.length) return camera;
             const availableHeight = Math.min(...blockers.map(card => card.top)) - hostBounds.top - 12;
             const zoom = Math.max(.25, Math.min(camera.zoom, availableHeight / (target.offsetTop + target.offsetHeight)));
-            return { zoom, panX: (host.clientWidth - WIDTH * zoom) / 2, panY: 0 };
+            return { zoom, panX: (defaultViewWidth - mapWidth * zoom) / 2, panY: 0 };
         };
         fitDeployment.current = fit;
         const frame = requestAnimationFrame(() => {
@@ -168,7 +178,7 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
             if (fitted !== livePose.current) requestCamera(fitted);
         });
         return () => { cancelAnimationFrame(frame); fitDeployment.current = camera => camera; };
-    }, [host, needsDeploymentTargets, requestCamera]);
+    }, [host, needsDeploymentTargets, requestCamera, defaultViewWidth, mapWidth]);
     const project = React.useCallback((display: MapViewportState) => {
         if (overlay.current)
             overlay.current.style.transform = `translate(${display.panX}px, ${display.panY}px) scale(${display.zoom})`;
@@ -181,18 +191,50 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
     const claimSlots = viewer?.locationId ? DEPLOYMENT_SLOTS[viewer.locationId] : undefined;
     const claimPrimary = viewer?.deploymentSlot != null ? claimSlots?.[viewer.deploymentSlot] : undefined;
     const claimSecondary = viewer?.secondaryDeploymentSlot !== undefined ? claimSlots?.[viewer.secondaryDeploymentSlot] : undefined;
-    const shintoMovementTarget = Boolean(moving && legalLocations.includes('shinto'));
+    const shintoMovementTarget = Boolean(moving && legalLocations.includes('shinto') && canUseLocation('shinto', undefined));
+    const reconMovementTarget = Boolean(moving && legalLocations.includes('recon') && canUseLocation('recon', undefined));
+    const workshopMovementTarget = Boolean(moving && legalLocations.includes('workshop') && canUseLocation('workshop', undefined));
+    const reconTargetY = ROOMS.recon.y + 80;
+    const workshopTargetY = ROOMS.workshop.y + ROOMS.workshop.h - 50;
     React.useLayoutEffect(() => {
-        if (!host || !size.w || !size.h || !shintoMovementTarget || manualCamera.current) return;
-        const { x, y, w, h } = ROOMS.shinto;
+        if (!host || !size.w || !size.h || !reconMovementTarget || manualCamera.current) return;
+        const { pawnX } = ROOMS.recon;
         const before = livePose.current;
-        // 新都的事件牌仍可检视，选择地点的中心热区要避开右侧技能牌。
-        const fitted = fitVisibleMapBounds(host, before, { x: x + w / 2 - 32, y: y + h / 2 - 36, width: 64, height: 72 });
+        const targets = [{ x: pawnX - 65, y: reconTargetY - 31, width: 130, height: 62 }];
+        for (const id of ['workshop', 'shinto'] as const) {
+            if (!(id === 'workshop' ? workshopMovementTarget : shintoMovementTarget)) continue;
+            const room = ROOMS[id];
+            targets.push(id === 'workshop'
+                ? { x: room.x + room.w / 2 - 70, y: workshopTargetY - 31, width: 140, height: 62 }
+                : { x: room.x + room.w / 2 - 32, y: room.y + room.h / 2 - 36, width: 64, height: 72 });
+        }
+        const fitted = fitVisibleMapTargets(host, before, mapWidth, targets);
         if (!cameraChanged(before, fitted)) return;
         const cameraRevision = manualRevision.current;
         requestCamera(fitted);
         return () => { if (manualRevision.current === cameraRevision) requestCamera(before); };
-    }, [host, size.w, size.h, shintoMovementTarget, requestCamera]);
+    }, [host, size.w, size.h, reconMovementTarget, shintoMovementTarget, workshopMovementTarget, reconTargetY, workshopTargetY, requestCamera, mapWidth]);
+    React.useLayoutEffect(() => {
+        if (!host || !size.w || !size.h || !shintoMovementTarget || reconMovementTarget || manualCamera.current) return;
+        const { x, y, w, h } = ROOMS.shinto;
+        const before = livePose.current;
+        // 新都的事件牌仍可检视，选择地点的中心热区要避开右侧技能牌。
+        const fitted = fitVisibleMapBounds(host, before, mapWidth, { x: x + w / 2 - 32, y: y + h / 2 - 36, width: 64, height: 72 });
+        if (!cameraChanged(before, fitted)) return;
+        const cameraRevision = manualRevision.current;
+        requestCamera(fitted);
+        return () => { if (manualRevision.current === cameraRevision) requestCamera(before); };
+    }, [host, size.w, size.h, shintoMovementTarget, reconMovementTarget, requestCamera, mapWidth]);
+    React.useLayoutEffect(() => {
+        if (!host || !size.w || !size.h || moving || viewer?.locationId !== 'recon' || manualCamera.current) return;
+        const { pawnX, pawnY } = ROOMS.recon;
+        const before = livePose.current;
+        const fitted = fitVisibleMapBounds(host, before, mapWidth, { x: pawnX - 42, y: pawnY - 42, width: 84, height: 84 });
+        if (!cameraChanged(before, fitted)) return;
+        const cameraRevision = manualRevision.current;
+        requestCamera(fitted);
+        return () => { if (manualRevision.current === cameraRevision) requestCamera(before); };
+    }, [host, size.w, size.h, moving, viewer?.locationId, requestCamera, mapWidth]);
     React.useLayoutEffect(() => {
         if (!host || !size.w || !size.h || !claimPrimary || !claimSecondary || manualCamera.current) return;
         const before = livePose.current;
@@ -200,12 +242,12 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
         const right = Math.max(claimPrimary.pawnX, claimSecondary.pawnX) + 86;
         const top = Math.min(claimPrimary.pawnY, claimSecondary.pawnY) - 42;
         const bottom = Math.max(claimPrimary.pawnY, claimSecondary.pawnY) + 42;
-        const fitted = fitVisibleMapBounds(host, before, { x: left, y: top, width: right - left, height: bottom - top });
+        const fitted = fitVisibleMapBounds(host, before, mapWidth, { x: left, y: top, width: right - left, height: bottom - top });
         if (!cameraChanged(before, fitted)) return;
         const cameraRevision = manualRevision.current;
         requestCamera(fitted);
         return () => { if (manualRevision.current === cameraRevision) requestCamera(before); };
-    }, [host, size.w, size.h, claimPrimary, claimSecondary, requestCamera]);
+    }, [host, size.w, size.h, claimPrimary, claimSecondary, requestCamera, mapWidth]);
     React.useLayoutEffect(() => {
         if (!host || !core.battlefieldAttacks?.length) {
             setObstructedFieldSlots('');
@@ -234,7 +276,7 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
         chariotTargetSubmitted.current=false;
         const targets=Array.from(host.querySelectorAll<HTMLElement>('.fd-map-target-shell'));
         const before=livePose.current,revision=manualRevision.current;
-        const fitted = fitVisibleMapCards(host, before, targets);
+        const fitted = fitVisibleMapCards(host, before, mapWidth, targets);
         const changed = cameraChanged(before, fitted);
         if(changed)requestCamera(fitted);
         return ()=>{
@@ -242,7 +284,7 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
             if(chariotTargetSubmitted.current)postChariotCamera.current={before,revision,playerId:core.currentPlayerId,choiceSeen:false};
             else requestCamera(before);
         };
-    },[host,chariotTargetKey,requestCamera,size.w,size.h]);
+    },[host,chariotTargetKey,requestCamera,size.w,size.h,mapWidth]);
     React.useLayoutEffect(()=>{
         const pending=postChariotCamera.current;
         if(!pending)return;
@@ -269,12 +311,12 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
         if (core.phase === 'preparation' && narrowEventCameraApplied.current) {
             narrowEventCameraApplied.current = false;
             if (host && size.w && size.h && !manualCamera.current) {
-                const fitted = fitFateTableCamera(size.w, size.h, WIDTH, HEIGHT);
+                const fitted = defaultPose;
                 if (cameraChanged(livePose.current, fitted)) requestCamera(fitted);
             }
             return;
         }
-        if (!host || size.w <= 1023 || size.w >= 1366 || !shintoEventCount || manualCamera.current || shintoMovementTarget
+        if (!host || size.w <= 1023 || size.w >= 1440 || !shintoEventCount || manualCamera.current || shintoMovementTarget
             || (core.phase !== 'action' && core.phase !== 'battle') || chariotTargetKey || chariotChoiceOpen) return;
         const targets = Array.from(host.querySelectorAll<HTMLButtonElement>('button[data-fate-shinto-event]'));
         const before = livePose.current;
@@ -282,24 +324,26 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
         const pawnBounds = shintoPawnX === undefined || shintoPawnY === undefined ? []
             : [{ x: shintoPawnX - 108, y: shintoPawnY - 41, w: 216, h: 82 }];
         if (pawnBounds.length && claimSecondary) pawnBounds.push({ x: claimSecondary.pawnX - 26, y: claimSecondary.pawnY - 26, w: 52, h: 52 });
-        const fitted = fitVisibleMapCards(host, before, targets, pawnBounds);
+        const fitted = fitVisibleMapCards(host, before, mapWidth, targets, pawnBounds);
         if (cameraChanged(before, fitted)) {
             narrowEventCameraApplied.current = true;
             requestCamera(fitted);
         }
-    }, [host, size.w, size.h, core.phase, shintoEventCount, visibleAttackCount, shintoPawnX, shintoPawnY, claimSecondary, shintoMovementTarget, chariotTargetKey, chariotChoiceOpen, requestCamera]);
+    }, [host, size.w, size.h, core.phase, shintoEventCount, visibleAttackCount, shintoPawnX, shintoPawnY, claimSecondary, shintoMovementTarget, chariotTargetKey, chariotChoiceOpen, requestCamera, defaultPose, mapWidth]);
     const sprites = React.useMemo<MapSceneSprite[]>(() => [
-        { id: 'board', textureUrls: getRuntimeImageCandidateUrls('fate-domination/board/fuyuki-city', locale), x: 0, y: 0, width: WIDTH, height: HEIGHT },
+        { id: 'board', textureUrls: getRuntimeImageCandidateUrls('fate-domination/board/fuyuki-city', locale), x: 0, y: 0, width: mapWidth, height: HEIGHT,
+            ...(mapWidth < WIDTH && { frame: { x: 0, y: 0, width: mapWidth / WIDTH, height: 1 } }) },
         ...cards.map(card => ({ id: card.id, textureUrls: getRuntimeImageCandidateUrls(card.assetPath, locale), x: card.x, y: card.y, width: card.w, height: card.h, imageFit: 'contain' as const })),
-    ], [cards, locale]);
+    ], [cards, locale, mapWidth]);
     return <div className="fd-runtime-map" data-tutorial-id="fate-map" ref={setHost}>
-        <PixiMapSceneHost inputElement={host} sprites={sprites} mapWidth={WIDTH} mapHeight={HEIGHT} viewport={pose} viewportRevision={revision} onViewportChange={observeCamera} constrainViewport={constrainViewport} onDisplayViewportChange={project} onManualCameraInteraction={onManualCameraInteraction} minimumZoom={.25} maximumZoom={2.5} inertiaEnabled={false} interactive regionSelectionEnabled={false} canvasTestId="fate-pixi-map-canvas" ariaLabel="冬木市地图，可拖动和缩放"/>
-        <div ref={overlay} className="fd-runtime-map-overlay" data-moving={moving ? 'true' : undefined} style={{ width: WIDTH, height: HEIGHT }}>
+        <PixiMapSceneHost inputElement={host} sprites={sprites} mapWidth={mapWidth} mapHeight={HEIGHT} viewport={pose} viewportRevision={revision} onViewportChange={observeCamera} constrainViewport={constrainViewport} onDisplayViewportChange={project} onManualCameraInteraction={onManualCameraInteraction} minimumZoom={.25} maximumZoom={2.5} inertiaEnabled={false} interactive regionSelectionEnabled={false} canvasTestId="fate-pixi-map-canvas" ariaLabel="冬木市地图，可拖动和缩放"/>
+        {scoreDock && <FateVictoryTrackDock playerIds={core.playerIds} players={core.players} layout={scoreDock}/>}
+        <div ref={overlay} className="fd-runtime-map-overlay" data-moving={moving ? 'true' : undefined} style={{ width: mapWidth, height: HEIGHT }}>
             {(['miyama', 'shinto'] as const).map(id => <div key={`battle-${id}`} ref={id === 'miyama' ? miyamaAnchor : shintoAnchor}
                 className="fd-fgo-battle-anchor" data-testid={`fate-fgo-anchor-${id}`}
                 style={{ left: ROOMS[id].x, top: ROOMS[id].y, width: ROOMS[id].w, height: ROOMS[id].h }} />)}
-            {TUTORIAL_MAP_LANDMARKS.map(({id,...bounds}) => <span key={id} aria-hidden="true" data-tutorial-map-landmark={id} className="fd-runtime-map-landmark" style={bounds}/>) }
-            <FateVictoryTrack playerIds={core.playerIds} players={core.players}/>
+            {TUTORIAL_MAP_LANDMARKS.filter(({ id }) => !scoreDock || id !== 'battle-track').map(({id,...bounds}) => <span key={id} aria-hidden="true" data-tutorial-map-landmark={id} className="fd-runtime-map-landmark" style={bounds}/>) }
+            {!scoreDock && <FateVictoryTrack playerIds={core.playerIds} players={core.players}/>}
             {movementOrigin && !moving && MOVEMENT_EXITS[movementOrigin] && <button type="button" className="fd-runtime-movement-exit" aria-label={`从${core.battlefield[movementOrigin].label}开始常规移动`} onClick={onPawn} style={{left:MOVEMENT_EXITS[movementOrigin]!.x,top:MOVEMENT_EXITS[movementOrigin]!.y,width:MOVEMENT_EXITS[movementOrigin]!.w,height:MOVEMENT_EXITS[movementOrigin]!.h}}/>}
             {Object.entries(ROOMS).map(([key, rect]) => {
             const id = key as LocationId;
@@ -308,6 +352,7 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
             const deployment = core.phase === 'outpost';
             const slots = deployment ? DEPLOYMENT_SLOTS[id] : undefined;
             const reconDestination = id === 'recon' && moving;
+            const workshopDestination = id === 'workshop' && moving;
             const fieldAttacks = core.battlefieldAttacks?.filter(card => card.locationId === id) ?? [];
             const freeFieldSlots = fieldAttacks.length ? fateFieldAttackSlots(core, id, legalLocations.includes(id) ? legalSlots : [])
                 .filter(slot => !obstructedFieldSlots.split(',').includes(`${id}:${slot.index}`)) : [];
@@ -323,9 +368,13 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
                             data-tutorial-id={deployment ? `fate-deployment-${id}` : `fate-location-${id}`}
                             data-testid={`fate-domination-location-${id}`} aria-label={`选择${core.battlefield[id].label}`}
                             onClick={() => deployment ? onLocation(id, null) : onLocation(id)}>
-                            {reconDestination && <span
+                            {reconDestination && canUseLocation(id, undefined) && <span
                                 className="fd-recon-target-label"
-                                style={{ left: rect.pawnX - rect.x, top: rect.pawnY - rect.y }}
+                                style={{ left: rect.pawnX - rect.x, top: reconTargetY - rect.y }}
+                            >{core.battlefield[id].label}</span>}
+                            {workshopDestination && canUseLocation(id, undefined) && <span
+                                className="fd-recon-target-label"
+                                style={{ left: rect.w / 2, top: workshopTargetY - rect.y }}
                             >{core.battlefield[id].label}</span>}
                         </button>) }
                     {core.battlefield[id].playerIds.map(playerId => {

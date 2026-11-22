@@ -88,7 +88,7 @@ it.each([
     } else {
         expect(state.core.phase).toBe('complete');
         expect(state.core.gameResult?.scores).toEqual(scores);
-        if (expectedScores) expect(state.core.gameResult?.winner).toBe('0');
+        if (expectedScores) expect(state.core.gameResult).toMatchObject({ winner: '0', victoryCondition: 'miyama-tiebreak' });
     }
     expect(state.sys.actionLog.entries.filter(entry => entry.kind === 'FATE_BATTLE_SCORE_ADJUSTED').map(entry => entry.actorId))
         .toEqual(won ? playerIds : ['0']);

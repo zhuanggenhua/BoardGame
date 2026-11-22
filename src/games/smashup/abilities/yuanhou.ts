@@ -44,6 +44,7 @@ import { createCardObjectRef, createCardTransferEvent } from '../domain/objectPr
 import {
     actionLikeNeedsPlayBase,
     actionLikeNeedsPlayMinion,
+    isCardActionLike,
     isSameNameDefId,
     matchesDefId,
 } from '../domain/utils';
@@ -1510,19 +1511,20 @@ function timeTravelersDoctorWhen(ctx: AbilityContext): AbilityResult {
 }
 
 function timeTravelersItsAstounding(ctx: AbilityContext): AbilityResult {
-    const actions = (ctx.state.players[ctx.playerId]?.discard.filter(isActionCard) ?? [])
+    const actions = (ctx.state.players[ctx.playerId]?.discard.filter(card => isActionCard(card) || isCardActionLike(card)) ?? [])
         .filter(card => buildDiscardActionTargetOptions(ctx.state, ctx.playerId, card).length > 0);
     if (ctx.matchState && actions.length > 0) {
+        const allStars = ctx.defId === 'all_stars_its_astounding';
         const interaction = createSimpleChoice(
             `time_travelers_its_astounding_choose_${ctx.now}`,
             ctx.playerId,
-            '令人震惊：选择从弃牌堆打出的行动',
+            allStars ? '令人惊叹：选择从弃牌堆打出的行动' : '令人震惊：选择从弃牌堆打出的行动',
             actions.map(card => buildCardPromptOption(card, { cardUid: card.uid })),
             {
                 sourceId: 'time_travelers_its_astounding_choose',
                 targetType: 'generic',
                 autoResolveIfSingle: false,
-                titleKey: 'ui.time_travelers_its_astounding_choose_title',
+                titleKey: allStars ? 'ui.all_stars_its_astounding_title' : 'ui.time_travelers_its_astounding_choose_title',
             },
         );
         interaction.data.allowedCardUids = actions.map(card => card.uid);
@@ -2596,14 +2598,14 @@ function buildDiscardActionPlayEvents(params: {
     });
 }
 
-function resolveItsAstoundingAction(
+export function resolveItsAstoundingAction(
     state: MatchState<SmashUpCore>,
     playerId: PlayerId,
     cardUid: string | undefined,
     random: RandomFn,
     timestamp: number,
 ): { state: MatchState<SmashUpCore>; events: SmashUpEvent[] } {
-    const card = state.core.players[playerId]?.discard.find(candidate => candidate.uid === cardUid && isActionCard(candidate));
+    const card = state.core.players[playerId]?.discard.find(candidate => candidate.uid === cardUid && (isActionCard(candidate) || isCardActionLike(candidate)));
     if (!card) return { state, events: [] };
 
     const targetOptions = buildDiscardActionTargetOptions(state.core, playerId, card);
@@ -3473,7 +3475,7 @@ export function registerYuanhouAbilities(): void {
     registerInteractionHandler('time_travelers_its_astounding_target', (state, playerId, value, iData, random, timestamp) => {
         const selected = value as DiscardActionPlayChoice | undefined;
         const cardUid = typeof iData?.cardUid === 'string' ? iData.cardUid : selected?.cardUid;
-        const card = state.core.players[playerId]?.discard.find(candidate => candidate.uid === cardUid && isActionCard(candidate));
+        const card = state.core.players[playerId]?.discard.find(candidate => candidate.uid === cardUid && (isActionCard(candidate) || isCardActionLike(candidate)));
         if (!card || selected?.cardUid !== card.uid) return { state, events: [] };
         const allowedTargets = Array.isArray(iData?.allowedDiscardActionTargets)
             ? iData.allowedDiscardActionTargets

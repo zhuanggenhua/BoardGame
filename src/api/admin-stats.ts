@@ -4,6 +4,8 @@ export type GamePlayTimeStat = {
     gameName?: string;
     totalDuration?: number;
     count?: number;
+    recentCount?: number;
+    recentDuration?: number;
 };
 
 export type AdminStatsResponse = {
@@ -25,6 +27,8 @@ function normalizeGamePlayTimeStat(value: unknown): GamePlayTimeStat {
         gameName: typeof value.gameName === 'string' ? value.gameName : undefined,
         totalDuration: typeof value.totalDuration === 'number' ? value.totalDuration : Number(value.totalDuration),
         count: typeof value.count === 'number' ? value.count : Number(value.count),
+        recentCount: value.recentCount == null ? undefined : Number(value.recentCount),
+        recentDuration: value.recentDuration == null ? undefined : Number(value.recentDuration),
     };
 }
 

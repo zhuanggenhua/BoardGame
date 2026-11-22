@@ -395,7 +395,10 @@ export const Home = ({ homeStyle = 'modern' }: HomeProps) => {
                                 favoriteControl={<PlatformFavoriteButton gameId={game.id} title={game.titleKey} />}
                                 closeOnBackdrop={closeOnBackdrop}
                                 disableEnterAnimation={homeStyle !== 'modern'}
-                                onNavigate={() => gameModalNavigateAwayBridgeRef.current()}
+                                onNavigate={() => {
+                                    gameModalNavigateAwayBridgeRef.current();
+                                    close();
+                                }}
                                 />
                             </Suspense>
                         </HomeModalErrorBoundary>

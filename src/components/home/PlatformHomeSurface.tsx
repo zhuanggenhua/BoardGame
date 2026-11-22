@@ -1,12 +1,14 @@
-import { useEffect, useLayoutEffect, useMemo, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { PlatformGameFilter } from './PlatformGameFilter';
 import type { GameConfig } from '../../config/games.config';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { UserMenu } from '../social/UserMenu';
 import { CategoryPills, type Category } from '../layout/CategoryPills';
+import { type GameMode } from '../../shared/gameCategories';
 import { PlatformNavigation } from './PlatformNavigation';
 import { PlatformGameCatalog, type PlatformCatalogGame } from './PlatformGameCatalog';
 import { PlatformUploadWorkspace } from './PlatformUploadWorkspace';
@@ -16,7 +18,7 @@ import { PlatformExternalCover } from './PlatformExternalCover';
 import { useMobileViewport } from '../../hooks/ui/useMobileViewport';
 import { useGameLibrary } from './useGameLibrary';
 import { resolveGameDisplayName } from '../lobby/gameDetailsContent';
-import { listExternalGames } from '../../api/external-games';
+import { listExternalGames, recordExternalDiscoveryView } from '../../api/external-games';
 import { getSessionStorage, readSessionStorageItem, writeSessionStorageItem } from '../../lib/browserStorage';
 import type { LobbyGamePlayerCounts } from '../../hooks/useLobbyStats';
 import './platform-home.css';
@@ -48,7 +50,9 @@ interface PlatformHomeSurfaceProps {
 /** The platform's view composition; game rules and room operations stay outside this owner. */
 export function PlatformHomeSurface({ brand, utility, mobileUtility, games, allGames, category, onCategory, onOpenGame, onOpenLibraryGame, onLibraryHome, libraryDetails, onGameIntent, onLogin, onRegister, onLogout, activeMatch, playerCountsByGame, hasPlayerCounts = false }: PlatformHomeSurfaceProps) {
     const { t } = useTranslation(['lobby', 'auth']);
-    const { user } = useAuth();
+    const [gameMode, setGameMode] = useState<GameMode | ''>('');
+    const [playerFilter, setPlayerFilter] = useState<number | null>(null);
+    const { user, token } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
     const toast = useToast();
@@ -78,14 +82,29 @@ export function PlatformHomeSurface({ brand, utility, mobileUtility, games, allG
     const favoriteIds = useMemo(() => new Set(library.gameIds), [library.gameIds]);
     const externalGames = external.data?.items ?? [];
     const externalCards: PlatformCatalogGame[] = externalGames.map(game => ({
-        id: game.gameId, titleKey: game.name, descriptionKey: game.description,
+        id: game.gameId, titleKey: game.name, descriptionKey: game.description, category: game.category, gameMode: game.gameMode, minPlayers: game.minPlayers, maxPlayers: game.maxPlayers,
         thumbnail: <PlatformExternalCover name={game.name} coverUrl={game.coverUrl} />,
     }));
     const favorites = allGames.filter(game => favoriteIds.has(game.id));
     const allCards = [...allGames, ...externalCards];
     const filteredFavorites = allCards.filter(game => favoriteIds.has(game.id) && resolveGameDisplayName(game, t).toLocaleLowerCase().includes(libraryQuery.trim().toLocaleLowerCase()));
-    const visibleExternalCards = externalCards.filter(card => category === 'All' || externalGames.find(game => game.gameId === card.id)?.category === category);
+    const visibleExternalCards = externalCards.filter(card => category === 'All' || card.category === category);
+    // 新作有独立的基础曝光位；更新不会重置发布日期和浏览数。
+    const newGames = externalGames.filter(game => game.createdAt && external.dataUpdatedAt - Date.parse(game.createdAt) < 30 * 86400_000)
+        .sort((a, b) => (a.discoveryViews ?? 0) - (b.discoveryViews ?? 0) || Date.parse(b.createdAt!) - Date.parse(a.createdAt!))
+        .map(game => visibleExternalCards.find(card => card.id === game.gameId)).filter((card): card is PlatformCatalogGame => Boolean(card)).slice(0, 3);
+    const featuredIds = new Set(newGames.map(game => game.id));
+    const discoveryCards: PlatformCatalogGame[] = [...games];
+    newGames.forEach((game, index) => discoveryCards.splice(Math.min(index * 4, discoveryCards.length), 0, game));
+    discoveryCards.push(...visibleExternalCards.filter(game => !featuredIds.has(game.id)));
+    const modeCards = discoveryCards.filter(game => (!gameMode || game.gameMode === gameMode || game.tags?.includes(`mode-${gameMode}`))
+        && (!playerFilter || (game.playerOptions ? game.playerOptions.includes(playerFilter) : game.minPlayers != null && game.maxPlayers != null && game.minPlayers <= playerFilter && playerFilter <= game.maxPlayers)));
     const openGame = (id: string, fromLibrary = false) => {
+        const seenKey = `bg-discovery-view:${user?.id}:${id}`;
+        if (!fromLibrary && token && externalGames.some(game => game.gameId === id) && !readSessionStorageItem(seenKey)) {
+            writeSessionStorageItem(seenKey, '1');
+            void recordExternalDiscoveryView(token, id).catch(() => getSessionStorage()?.removeItem(seenKey));
+        }
         if (fromLibrary) onOpenLibraryGame(id); else onOpenGame(id);
     };
     useEffect(() => {
@@ -140,8 +159,8 @@ export function PlatformHomeSurface({ brand, utility, mobileUtility, games, allG
                         onQueryChange={section === 'library' ? setLibraryQuery : value => setQuery('search', value)}
                         showSearch={section !== 'library' || mobile}
                         beforeGames={section === 'library' ? <PlatformLibraryNews games={favorites} /> : undefined}
-                        filters={section === 'discover' ? <CategoryPills variant="platform" activeCategory={category} onSelect={onCategory} /> : undefined}
-                        games={section === 'library' ? allCards : [...games, ...visibleExternalCards]} mode={section} favoriteIds={favoriteIds} favoritePending={library.isSaving}
+                        filters={section === 'discover' ? <><CategoryPills variant="platform" activeCategory={category} onSelect={onCategory} /><PlatformGameFilter category={category} mode={gameMode} count={playerFilter} onApply={(nextCategory, mode, count) => { onCategory(nextCategory); setGameMode(mode); setPlayerFilter(count); }} /></> : undefined}
+                        games={section === 'library' ? allCards : modeCards} mode={section} favoriteIds={favoriteIds} favoritePending={library.isSaving}
                         playerCountsByGame={playerCountsByGame} hasPlayerCounts={hasPlayerCounts}
                         onOpen={id => openGame(id, section === 'library')} onIntent={id => { if (!externalGames.some(game => game.gameId === id)) onGameIntent(id); }} onFavorite={(gameId, favorite) => {
                             void library.setFavorite({ gameId, favorite }).catch(error => toast.error(error instanceof Error ? error.message : t('platform.favoriteError')));

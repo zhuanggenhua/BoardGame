@@ -2,9 +2,11 @@ import { expect, it } from 'vitest';
 import { createInitialSystemState, createSeededRandom, executePipeline } from '../../../engine';
 import { createRespondToPromptCommand, getCurrentInteractionSummary } from '../../../engine/testing/interactionTestFacade';
 import type { Command } from '../../../engine/types';
-import { FATE_SERVANT_BY_ID } from '../data';
+import { FATE_ATTACK_BY_ID, FATE_SERVANT_BY_ID, FATE_SITUATIONS } from '../data';
 import { createFateAttackDeck, FateDominationDomain } from '../domain';
+import { calculateFatePower } from '../domain/power';
 import { projectFatePlayerView } from '../domain/playerView';
+import { FATE_BATTLE_LOCATION_ORDER } from '../domain/types';
 import { engineConfig } from '../game';
 import { buildFateAiLegalActions } from '../ai';
 import { FATE_RIDING_CHOICE_SOURCE } from '../domain/ridingChoice';
@@ -91,4 +93,73 @@ it.each([false, true])('最后一人结束行动时才结算石化，明置特�
     expect(state.sys.actionLog.entries.filter(entry => entry.kind === 'FATE_DEFEAT_DECLARED')).toEqual([
         expect.objectContaining({ actorId: '2', segments: [expect.objectContaining({ key: 'log.battleDefeat' })] }),
     ]);
+});
+
+it('石化败北后仍可发动已打出的战斗能力，但败北者不参与胜负判定', () => {
+    const playerIds = ['0', '1', '2'];
+    const random = createSeededRandom('petrified-player-battle-ability');
+    const core = FateDominationDomain.setup(playerIds, random);
+    let state = { core, sys: createInitialSystemState(playerIds, engineConfig.systems, 'petrified-player-battle-ability') };
+    Object.assign(core, {
+        phase: 'action', currentPlayerId: '0', turnOrder: playerIds, currentTurnIndex: 0,
+        situation: FATE_SITUATIONS.find(situation => situation.id === 'sit1')!,
+    });
+    core.battlefield.miyama.playerIds = ['0', '1'];
+    core.battlefield.miyama.eventCards = [];
+    core.battlefield.workshop.playerIds = ['2'];
+    core.currentEvents = { miyama: [], shinto: [] };
+    for (const player of Object.values(core.players)) {
+        player.mana = 12;
+        player.locationId = player.id === '2' ? 'workshop' : 'miyama';
+        player.hand = [{ id: `${player.id}-strength`, definitionId: 'cardB1' }, { id: `${player.id}-extra`, definitionId: 'cardB2' }];
+    }
+    const medusa = core.players['0'];
+    medusa.servantId = 'servant-medusa';
+    medusa.skills = FATE_SERVANT_BY_ID[medusa.servantId].skillCards!.map(skill => ({ ...skill, id: `${skill.id}:0` }));
+    const saber = core.players['1'];
+    saber.servantId = 'servant-saber';
+    saber.skills = FATE_SERVANT_BY_ID[saber.servantId].skillCards!.map(skill => ({ ...skill, id: `${skill.id}:1` }));
+    const eyes = 'sc_medusa_2:0';
+    const wind = 'sc_saber_2:1';
+    const submit = (command: Command) => {
+        const result = executePipeline({ domain: FateDominationDomain, systems: engineConfig.systems }, state, command, random, playerIds);
+        expect(result.success, `${command.type}: ${result.error ?? ''}`).toBe(true);
+        state = result.state;
+        return result.events;
+    };
+    const confirm = (playerId: string, cardIds: string[], faceDownIds: string[] = []) => submit({
+        type: 'CONFIRM_ATTACK', playerId, payload: { cardIds, faceDownIds, round: state.core.round },
+    });
+    const pass = (playerId: string) => submit({ type: 'PASS_ACTION', playerId, payload: {} });
+
+    confirm('0', [eyes, '0-strength']);
+    submit({ type: 'PLAY_SKILL', playerId: '0', payload: { skillId: eyes } });
+    pass('0');
+    confirm('1', [wind, '1-strength']);
+    pass('1');
+    confirm('2', ['2-strength', '2-extra'], ['2-strength', '2-extra']);
+    expect(state.core.players['1'].defeatMarkers).toEqual([]);
+    pass('2');
+    expect(state.core.phase).toBe('battle');
+    expect(state.core.players['1'].defeatMarkers).toEqual([expect.objectContaining({ sourceId: eyes })]);
+
+    const powerBefore = calculateFatePower(state.core, '0', state.core.players['0'].activeAttackIds);
+    expect(buildFateAiLegalActions({ state, playerId: '1' }).flatMap(action => action.commands))
+        .toContainEqual(expect.objectContaining({ type: 'PLAY_SKILL', payload: { skillId: wind } }));
+    submit({ type: 'PLAY_SKILL', playerId: '1', payload: { skillId: wind } });
+    expect(calculateFatePower(state.core, '0', state.core.players['0'].activeAttackIds))
+        .toBe(powerBefore - FATE_ATTACK_BY_ID.cardB1.basePower);
+    expect(state.core.players['1'].defeatMarkers).toHaveLength(1);
+    for (let i = 0; i < playerIds.length && !state.core.battleResolution; i++) {
+        submit({ type: 'ADVANCE_PHASE', playerId: state.core.currentPlayerId, payload: {} });
+    }
+    expect(state.core.battleResolution).toBeDefined();
+    const initialScore = state.core.players['0'].victoryPoints;
+    submit({ type: 'RESOLVE_LOCATION', playerId: state.core.currentPlayerId, payload: { locationId: 'miyama' } });
+    const miyama = state.core.resolvedResults.filter(result => result.locationId === 'miyama');
+    expect(miyama).toContainEqual(expect.objectContaining({ playerId: '0', status: 'representative-win' }));
+    expect(miyama.some(result => result.playerId === '1')).toBe(false);
+    for (const locationId of FATE_BATTLE_LOCATION_ORDER.slice(1)) submit({ type: 'RESOLVE_LOCATION', playerId: state.core.currentPlayerId, payload: { locationId } });
+    expect(state.core.players['0'].victoryPoints).toBe(initialScore + miyama[0].totalVictoryPoints);
+    expect(state.core.players['1'].defeatMarkers).toEqual([]);
 });

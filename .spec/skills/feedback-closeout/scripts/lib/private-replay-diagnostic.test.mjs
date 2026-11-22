@@ -229,6 +229,20 @@ test('旧版本地状态摘要也只公开关联标识是否存在', () => {
     });
 });
 
+test('选族反馈诊断包显示匿名进度且不输出隐私字段', () => {
+    const snapshot = { sys: { phase: 'factionSelect' }, core: { factionSelection: {
+        mode: 'snakeDraft', phase: 'selecting', factionsPerPlayer: 2, currentPlayerIndex: 1,
+        selectionCounts: [1, 0], completedCount: 0, playerSelections: { 'private-player': ['hidden-faction'] },
+    } } };
+    const summary = summarizeLegacyFeedbackDiagnostics({ stateSnapshot: JSON.stringify(snapshot) });
+    assert.deepEqual(summary.stateSnapshot.factionSelection, {
+        mode: 'snakeDraft', phase: 'selecting', factionsPerPlayer: 2,
+        currentPlayerIndex: 1, completedCount: 0, selectionCounts: [1, 0],
+    });
+    assert.equal(JSON.stringify(summary).includes('private-player'), false);
+    assert.equal(JSON.stringify(summary).includes('hidden-faction'), false);
+});
+
 test('历史诊断摘要拒绝未知来源状态和缺失路径，并限制缺失字段数量', () => {
     const summary = summarizeFeedbackDiagnosticPacket({
         source: 'legacy-source-canary',

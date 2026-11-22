@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Inject, Param, Post, Put, Res, UseGuards, ValidationPipe } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Inject, Param, Post, Res, UseGuards, ValidationPipe } from '@nestjs/common';
 import type { Response } from 'express';
 import { CurrentUser } from '../../shared/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../shared/guards/jwt-auth.guard';
@@ -7,7 +7,7 @@ import { Roles } from '../admin/guards/roles.decorator';
 import { CreatorClaimsService } from './creator-claims.service';
 import { GameSubmissionsService } from './game-submissions.service';
 import { ExternalGamesService } from './external-games.service';
-import { CheckEmbedDto, ReviewCreatorClaimDto, ReviewSubmissionDto } from './dtos/external-game.dto';
+import { ReviewCreatorClaimDto, ReviewSubmissionDto } from './dtos/external-game.dto';
 import { claimResponse } from './creator-claims.controller';
 
 @Controller('ugc/creator-review')
@@ -35,9 +35,6 @@ export class CreatorReviewController {
         @Body(new ValidationPipe({ whitelist: true, transform: true, expectedType: ReviewSubmissionDto })) data: ReviewSubmissionDto) {
         return this.submissions.review(user.userId, id, data);
     }
-    @Put('games/:id/embed')
-    checkEmbed(@Param('id') id: string,
-        @Body(new ValidationPipe({ whitelist: true, transform: true, expectedType: CheckEmbedDto })) data: CheckEmbedDto) {
-        return this.games.setEmbedCheck(id, data);
-    }
+    @Delete('games/:id')
+    removeGame(@Param('id') id: string) { return this.submissions.removeByAdmin(id); }
 }

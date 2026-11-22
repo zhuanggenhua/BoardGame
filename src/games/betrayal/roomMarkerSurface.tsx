@@ -105,7 +105,7 @@ export function BetrayalRoomMarkerLayerSurface({
                 data-token-status={token.status ?? undefined}
                 data-token-owner-player-id={token.ownerPlayerId ?? undefined}
                 title={token.label}
-                className={`grid h-7 min-w-7 place-items-center rounded-full border px-1 text-[10px] font-black leading-none ${
+                className={isMummySarcophagusToken ? "sr-only" : `grid h-7 min-w-7 place-items-center rounded-full border px-1 text-[10px] font-black leading-none ${
                   isMummySarcophagusToken
                     ? "border-[#c3b293] bg-[radial-gradient(circle_at_35%_28%,rgba(232,221,196,0.94),rgba(139,119,82,0.90)_52%,rgba(44,34,22,0.94))] text-[#1f1710] shadow-[0_0_0_1px_rgba(20,12,5,0.88),0_0_14px_rgba(195,178,147,0.44)]"
                     : "border-[#d8c477] bg-[radial-gradient(circle_at_35%_28%,rgba(255,249,190,0.95),rgba(177,142,68,0.92)_52%,rgba(53,37,18,0.94))] text-[#211407] shadow-[0_0_0_1px_rgba(20,12,5,0.88),0_0_14px_rgba(238,220,126,0.48)]"

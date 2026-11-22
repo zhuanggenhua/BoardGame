@@ -73,6 +73,7 @@ import {
     startSmashUpReactionSession,
 } from './reactionSession';
 import { discoverSmashUpTimingOpportunities } from './timingOpportunities';
+import { projectPublicCardNames } from './cardNameTraits';
 import { getSmashUpReactionWindowContext } from './reactionWindowState';
 import {
     readSmashUpPregameDraftSetupConfig,
@@ -105,7 +106,6 @@ import {
     countMadnessCardsForPlayer,
     grantExtraAction,
     grantExtraMinion,
-    grantImmediateExtraPlayForStoredCard,
     madnessVpPenalty,
     fireMinionPlayedTriggers,
     getTitanByUid,
@@ -1056,8 +1056,11 @@ function scoreCurrentBaseInSession(
 
     if (scoringSessionAtEntry?.currentStep === 'awaiting-score-award-reduce') {
         const scoringBase = core.bases[baseIndex] ?? base;
-        const finalPlayerPowers = collectQualifiedPlayerPowers(core, scoringBase, baseIndex);
-        const rankings = buildBaseRankings(core, baseIndex, baseDef, finalPlayerPowers);
+        const result = scoringSessionAtEntry.currentResult;
+        if (!result || !isSameScoringBaseRef(result.baseRef, currentBaseRef)) {
+            throw new Error('SmashUp scoring executor missing locked scoring result');
+        }
+        const rankings = result.rankings;
         const resumedState = currentBaseRef
             ? updateScoringSession(ms!, (session) => session
                 ? {
@@ -1091,8 +1094,11 @@ function scoreCurrentBaseInSession(
         || scoringSessionAtEntry?.currentStep === 'awaiting-after-reaction-reduce'
     ) {
         const scoringBase = core.bases[baseIndex] ?? base;
-        const finalPlayerPowers = collectQualifiedPlayerPowers(core, scoringBase, baseIndex);
-        const rankings = buildBaseRankings(core, baseIndex, baseDef, finalPlayerPowers);
+        const result = scoringSessionAtEntry.currentResult;
+        if (!result || !isSameScoringBaseRef(result.baseRef, currentBaseRef)) {
+            throw new Error('SmashUp scoring executor missing locked scoring result');
+        }
+        const rankings = result.rankings;
         return continueScoringAfterAwardCommitted({
             events,
             updatedCore: core,
@@ -1473,6 +1479,7 @@ function scoreCurrentBaseInSession(
         ? {
             ...session,
             currentBaseRef,
+            currentResult: { baseRef: currentBaseRef, rankings: structuredClone(rankings) },
             currentStep: 'awaiting-score-award-reduce',
         }
         : session,
@@ -1931,6 +1938,24 @@ function isBacktimersStasisCard(card: StoredCardInstance): boolean {
     return card.reason === BACKTIMERS_STASIS_REASON;
 }
 
+function buildExpiredStasisDiscardEvents(core: SmashUpCore, now: number): SmashUpEvent[] {
+    return Object.entries(core.players).flatMap(([playerId, player]) => {
+        const stored = player.storedCards ?? [];
+        const expired = new Set(stored.filter(card => isBacktimersStasisCard(card) && (card.counters ?? 0) <= 0).map(card => card.uid));
+        return stored.filter(card => expired.has(card.uid) || (card.storedUnderUid && expired.has(card.storedUnderUid)))
+            .map(card => ({ type: SU_EVENTS.STORED_CARD_RELEASED,
+                payload: { playerId, cardUid: card.uid, reason: 'backtimers_end_turn_stasis', destination: 'discard' as const }, timestamp: now } as SmashUpEvent));
+    });
+}
+
+function buildTurnEndCardCleanupEvents(core: SmashUpCore, playerId: PlayerId, now: number): SmashUpEvent[] {
+    const expired = buildExpiredStasisDiscardEvents(core, now);
+    const expiredUids = new Set(expired.map(event => (event.payload as { cardUid: string }).cardUid));
+    const borrowed = buildBorrowedActionReturnEvents(core, playerId, now)
+        .filter(event => !expiredUids.has((event.payload as { cardUid?: string }).cardUid ?? ''));
+    return [...expired, ...borrowed];
+}
+
 function buildBacktimersStartTurnStasisEvents(
     core: SmashUpCore,
     playerId: PlayerId,
@@ -1950,12 +1975,7 @@ function buildBacktimersStartTurnStasisEvents(
             },
             timestamp: now,
         } as SmashUpEvent;
-        return counters === 1
-            ? [
-                counterEvent,
-                grantImmediateExtraPlayForStoredCard(playerId, card, 'backtimers_start_turn_stasis', now),
-            ]
-            : [counterEvent];
+        return [counterEvent];
     });
 }
 
@@ -2174,6 +2194,7 @@ function setup(playerIds: PlayerId[], random: RandomFn, setupData?: Record<strin
             minionsPlayed: 0,
             minionLimit: 1,
             actionsPlayed: 0,
+            actionCardPlayCountsThisTurn: {},
             actionLimit: 1,
             factions: ['', ''],
         };
@@ -2500,7 +2521,7 @@ export const smashUpFlowHooks: FlowHooks<SmashUpCore> = {
                 }
 
                 const advance = buildTurnEndAdvancePayload(core);
-                return [...buildBorrowedActionReturnEvents(core, pid, now), {
+                return [...buildTurnEndCardCleanupEvents(core, pid, now), {
                     type: SU_EVENTS.TURN_ENDED,
                     payload: { playerId: pid, ...advance },
                     timestamp: now,
@@ -2599,7 +2620,7 @@ export const smashUpFlowHooks: FlowHooks<SmashUpCore> = {
                 payload: { playerId: pid, ...advance },
                 timestamp: now,
             };
-            events.push(...buildBorrowedActionReturnEvents(core, pid, now), evt);
+            events.push(...buildTurnEndCardCleanupEvents(core, pid, now), evt);
             return events;
         }
 
@@ -3196,7 +3217,7 @@ function playerView(state: SmashUpCore, playerId: PlayerId): Partial<SmashUpCore
             maskPlayerPrivateZones(player, playerId),
         ]),
     ) as SmashUpCore['players'];
-    return { bases: maskedBases, players: maskedPlayers };
+    return { bases: projectPublicCardNames(state, maskedBases), players: maskedPlayers };
 }
 
 // ============================================================================
@@ -3903,6 +3924,7 @@ function postProcessSystemEvents(
 
             const queuedActionTriggers = collectTriggers(tempCore, 'onActionPlayed', {
                 state: tempCore,
+                actionPlayOrdinal,
                 matchState: getPlayCardsContextForBuriedPlay(tempMatchState, playedEvt.payload.fromBuried),
                 playerId: playedEvt.payload.playerId,
                 baseIndex: playedEvt.payload.targetBaseIndex,

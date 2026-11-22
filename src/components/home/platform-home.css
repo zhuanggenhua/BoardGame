@@ -88,6 +88,7 @@
 .platform-library-news button:focus-visible { outline:3px solid #ff008a; outline-offset:-3px; }
 .platform-news-dialog { margin:auto; padding:0; border:3px solid #000; width:min(720px,calc(100vw - 32px)); max-height:calc(100dvh - 40px); background:var(--platform-night-surface,#fff); color:var(--platform-night-text,#111); box-shadow:8px 8px #d5ff00; }
 .platform-news-dialog::backdrop { background:rgba(0,0,0,.68); }
+.platform-news-dialog + .backdrop { background:rgba(0,0,0,.68); }
 .platform-news-dialog-panel { display:flex; flex-direction:column; max-height:calc(100dvh - 48px); }
 .platform-news-dialog header { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; padding:20px; border-bottom:3px solid #000; }
 .platform-news-dialog header > div { min-width:0; overflow-wrap:anywhere; }

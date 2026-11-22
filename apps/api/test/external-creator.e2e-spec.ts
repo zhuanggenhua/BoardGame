@@ -86,18 +86,9 @@ describe('外链收录、作者认领与停留时间 HTTP 合同', () => {
         const created = await api().post('/ugc/submissions').auth(submitter.token, { type: 'bearer' }).send(data).expect(201);
         const submissionId = created.body.submissionId as string;
         await api().post(`/ugc/submissions/${submissionId}/cover`).auth(submitter.token, { type: 'bearer' }).attach('file', picture, 'cover.png').expect(201);
-        const pending = await api().post(`/ugc/submissions/${submissionId}/submit`).auth(submitter.token, { type: 'bearer' }).expect(201);
-        await api().put(`/ugc/submissions/${submissionId}`).auth(submitter.token, { type: 'bearer' }).send({ ...data, name: '审阅中篡改' }).expect(409);
-        await api().post(`/ugc/submissions/${submissionId}/cover`).auth(submitter.token, { type: 'bearer' }).attach('file', picture, 'cover.png').expect(409);
+        const approved = await api().post(`/ugc/submissions/${submissionId}/submit`).auth(submitter.token, { type: 'bearer' }).expect(201);
         await api().post(`/ugc/creator-review/submissions/${submissionId}`).auth(admin.token, { type: 'bearer' })
             .send({ decision: 'approved', comment: '审核通过', revision: '2000-01-01T00:00:00.000Z' }).expect(409);
-        await api().post(`/ugc/creator-review/submissions/${submissionId}`).auth(admin.token, { type: 'bearer' })
-            .send({ decision: 'rejected', comment: '请补充作品介绍', revision: pending.body.updatedAt }).expect(201);
-        await api().put(`/ugc/submissions/${submissionId}`).auth(submitter.token, { type: 'bearer' }).send(data).expect(200);
-        const resubmitted = await api().post(`/ugc/submissions/${submissionId}/submit`).auth(submitter.token, { type: 'bearer' }).expect(201);
-        expect(resubmitted.body.reviewRevision).toBeUndefined();
-        const approved = await api().post(`/ugc/creator-review/submissions/${submissionId}`).auth(admin.token, { type: 'bearer' })
-            .send({ decision: 'approved', comment: '审核通过', revision: resubmitted.body.updatedAt }).expect(201);
         const gameId = approved.body.gameId as string;
         expect((await api().get(`/ugc/external-games/${gameId}`).expect(200)).body).toMatchObject({ name: data.name, ownerUserId: null, uploaderName: 'creator-submitter' });
 
@@ -106,9 +97,7 @@ describe('外链收录、作者认领与停留时间 HTTP 合同', () => {
         const publishedCover = (await games.findOne({ submissionId }).lean())!.coverUrl;
         await submissions.updateOne({ submissionId }, { $set: { coverUrl: '' } });
         await api().put(`/ugc/submissions/${submissionId}`).auth(submitter.token, { type: 'bearer' }).send(data).expect(200);
-        const nextReview = await api().post(`/ugc/submissions/${submissionId}/submit`).auth(submitter.token, { type: 'bearer' }).expect(201);
-        await api().post(`/ugc/creator-review/submissions/${submissionId}`).auth(admin.token, { type: 'bearer' })
-            .send({ decision: 'approved', revision: nextReview.body.updatedAt }).expect(201);
+        await api().post(`/ugc/submissions/${submissionId}/submit`).auth(submitter.token, { type: 'bearer' }).expect(201);
         expect((await games.findOne({ submissionId }).lean())!.coverUrl).toBe(publishedCover);
 
         const claim = await submitClaim(author.token, gameId, 'creator-author');

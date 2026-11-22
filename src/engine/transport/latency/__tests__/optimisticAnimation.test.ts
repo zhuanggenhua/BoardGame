@@ -146,6 +146,23 @@ const arbEventEntries = fc.array(
 // ============================================================================
 
 describe('Property A: optimistic 命令保留 EventStream 事件', () => {
+    it('动态模式按预测事件决定即时播放或等待确认', () => {
+        const engine = createAnimEngine({
+            INCREMENT: (previous, predicted) => (predicted.core as CounterCore).value > (previous.core as CounterCore).value ? 'wait-confirm' : 'optimistic',
+        });
+        engine.reconcile(createTestState(2));
+        const increment = engine.processCommand('INCREMENT', {}, '0');
+        expect(increment.animationMode).toBe('wait-confirm');
+        expect(increment.stateToRender?.sys.eventStream.entries).toHaveLength(0);
+
+        const otherEngine = createAnimEngine({ DECREMENT: (previous, predicted) => (
+            (predicted.core as CounterCore).value > (previous.core as CounterCore).value ? 'wait-confirm' : 'optimistic'
+        ) });
+        otherEngine.reconcile(createTestState(2));
+        const decrement = otherEngine.processCommand('DECREMENT', {}, '0');
+        expect(decrement.animationMode).toBe('optimistic');
+        expect(decrement.stateToRender?.sys.eventStream.entries).toHaveLength(1);
+    });
     // Feature: optimistic-animation, Property A: optimistic 命令保留 EventStream 事件
     it('applyAnimationMode optimistic 模式返回原始乐观状态（含新事件）', () => {
         fc.assert(

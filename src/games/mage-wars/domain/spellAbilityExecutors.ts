@@ -564,31 +564,31 @@ function executeTanglevineSpell(ctx: MageWarsSpellAbilityContext): AbilityResult
 }
 
 function executeSummonWallSpell(ctx: MageWarsSpellAbilityContext): AbilityResult<MageWarsEvent> {
-    const edgeId = ctx.command.payload.targetWallEdgeId;
-    const zoneIds = resolveMageWarsWallEdgeZones(ctx.state.core, edgeId);
-    if (!edgeId || !zoneIds) return { events: [] };
-
+    const edges = [ctx.command.payload.targetWallEdgeId, ctx.command.payload.extensionWallEdgeId];
     const passageDamage = resolveMageWarsWallPassageDamage(ctx.spell);
-    const wall: MageWarsWallState = {
-        id: createWallInstanceId(ctx, edgeId),
-        ownerId: ctx.ownerId,
-        sourceSpellCardId: ctx.spell.spellCardId,
-        sourceObjectId: ctx.spell.objectId,
-        name: ctx.spell.name,
-        edgeId,
-        zoneIds,
-        blocksLineOfSight: true,
-        ...(passageDamage ? { passageDamage } : {}),
-    };
-
-    return {
-        events: [{
+    const events: MageWarsEvent[] = [];
+    for (const edgeId of edges) {
+        const zoneIds = resolveMageWarsWallEdgeZones(ctx.state.core, edgeId);
+        if (!edgeId || !zoneIds) continue;
+        const wall: MageWarsWallState = {
+            id: createWallInstanceId(ctx, edgeId),
+            ownerId: ctx.ownerId,
+            sourceSpellCardId: ctx.spell.spellCardId,
+            sourceObjectId: ctx.spell.objectId,
+            name: ctx.spell.name,
+            edgeId,
+            zoneIds,
+            blocksLineOfSight: true,
+            ...(passageDamage ? { passageDamage } : {}),
+        };
+        events.push({
             type: MAGE_WARS_EVENTS.WALL_SUMMONED,
             payload: { wall },
             sourceCommandType: ctx.command.type,
             timestamp: ctx.timestamp,
-        }],
-    };
+        });
+    }
+    return { events };
 }
 
 function executeEquipmentSpell(ctx: MageWarsSpellAbilityContext): AbilityResult<MageWarsEvent> {

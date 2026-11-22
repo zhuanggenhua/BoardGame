@@ -16,6 +16,7 @@ import type { FateAbilityPhase, FateRuleModifier } from './mechanics';
 import { createFateCopyRecord } from './mechanics';
 import { resolveFateMovement } from './movement';
 import { fateBattleOpponents } from './battleAwards';
+import { FATE_SMALL_GRAIL_SOURCE } from './rules';
 import { FATE_MASTERS, FATE_SERVANTS, FATE_ATTACK_BY_ID } from '../data';
 
 export type FateAbilityTrigger = 'preparation' | 'outpost' | 'action' | 'battle' | 'round-start' | 'round-end';
@@ -26,6 +27,7 @@ export type FateAbilityEffect =
   | { type: 'direct-defeat-sole-opponent' }
   | { type: 'pre-battle-defeat-without-special' }
   | { type: 'post-battle-score-per-opponent' }
+  | { type: 'round-end-mana-if-all-face-down'; amount: number }
   | { type: 'replace-event' }
   | { type: 'investigate-hand' }
   | { type: 'battle-win-reward'; victoryPoints: number }
@@ -66,7 +68,7 @@ export interface FateAbilityDefinition extends AbilityDef<FateAbilityEffect, Fat
   climaxOnly?: boolean;
   masterForm?: 'supervisor' | 'executor';
   sourceStatus: 'locked' | 'authority-summary';
-  mechanicFamily: 'movement' | 'restriction' | 'power' | 'protection' | 'copy' | 'draw';
+  mechanicFamily: 'movement' | 'restriction' | 'power' | 'protection' | 'copy' | 'draw' | 'resource';
 }
 
 export interface FateAbilityContext extends AbilityContext {
@@ -140,6 +142,7 @@ const knownDefinitions: Array<FateAbilityDefinition | undefined> = [
   buildDefinition('cardPreparation:battle','battle','power',[{type:'battle-win-reward',victoryPoints:2}]),
   buildDefinition('cardSurveil','action','movement',[{type:'movement',mode:'effect',ignoreEngagement:true,nextOnly:true}]),
   buildDefinition('cardluck','battle','protection',[{type:'direct-defeat-protection',scope:'round'}]),
+  buildDefinition(FATE_SMALL_GRAIL_SOURCE, 'round-end', 'resource', [{ type: 'round-end-mana-if-all-face-down', amount: 1 }]),
   buildDefinition('sc_emiya_2:action','action','power',[{type:'power-transform',selector:'terrain',target:'self',operation:'multiply',value:3}]),
   buildDefinition('sc_emiya_2:battle','battle','power',[{type:'battle-win-reward',victoryPoints:4}]),
   buildDefinition('sc_sasaki_2', 'action', 'restriction', [{
@@ -441,6 +444,18 @@ export function resolveFateAbilityDefinition(skillId: string, phase?: string): F
 export function resolveFatePlayerAbility(core:FateDominationCore,playerId:string,sourceId:string):FateAbilityDefinition|undefined {
   const source=resolveFateAbilitySource(core.players[playerId],sourceId);
   return source?resolveFateAbilityDefinition(source.definitionId,core.phase):undefined;
+}
+
+/** 仅消费能证明本轮全部暗置的正式能力和出牌事实。 */
+export function fateRoundEndManaRewards(core: FateDominationCore, playerId: string): Array<{ sourceId: string; amount: number }> {
+  const player = core.players[playerId];
+  if (player.eliminated || !player.normalAttackPlayed || player.playedFaceUpAttackThisRound !== false) return [];
+  return player.skills.filter(skill => skill.isMasterSkill).flatMap(skill => {
+    const definition = resolveFatePlayerAbility(core, playerId, skill.id);
+    if (definition?.trigger !== 'round-end') return [];
+    return definition.effects.flatMap(effect => effect.type === 'round-end-mana-if-all-face-down'
+      ? [{ sourceId: definition.id, amount: effect.amount }] : []);
+  });
 }
 
 export function executeFateAbility(context: FateAbilityContext): AbilityResult<FateDominationEvent> {

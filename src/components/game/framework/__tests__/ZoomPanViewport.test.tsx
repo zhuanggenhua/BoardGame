@@ -695,6 +695,21 @@ describe('ZoomPanViewport', () => {
         else Reflect.deleteProperty(document, 'elementsFromPoint');
     });
 
+    it('resolves a tutorial object target when its primary tutorial id is unavailable', async () => {
+        render(
+            <ZoomPanViewport initialScale={1} panBoundsMode="free" panToTarget="wolf" containerTestId="viewport" contentTestId="content">
+                <div data-tutorial-object-id="wolf">wolf</div>
+            </ZoomPanViewport>,
+        );
+        const viewport = screen.getByTestId('viewport');
+        const content = screen.getByTestId('content');
+        mockElementBox(viewport, { width: 400, height: 300 });
+        mockElementBox(content, { width: 800, height: 600 });
+        mockElementBox(screen.getByText('wolf'), { width: 40, height: 40, left: 180, top: 50 });
+        await refreshMeasuredSizes();
+        await waitFor(() => expect(viewport).toHaveAttribute('data-zoom-pan-target-state', 'settled'));
+    });
+
     it('centers a focused target from its current rendered screen position', async () => {
         render(
             <ZoomPanViewport

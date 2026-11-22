@@ -4,6 +4,7 @@ import { SourceMaterials, sourceTransparentSort } from './fgoSceneMaterials';
 import { clipValues } from './fgoSceneMath';
 import { cloneFgoTextures, type LoadedCharacter } from './fgoPreload';
 import { groundedFgoAttacks } from './fgoAttackSelection';
+import { FGO_WEAPON_CONTACT_SECONDS, FGO_WEAPON_TRACE_TIMING, fgoWeaponRig, sampleFgoWeapon, type BattleScreenPoint, type BattleWeapon, type WeaponRig, type WeaponTrace } from './fgoBattleWeapon';
 
 export type FgoBattleActorInput = {
   playerId: string;
@@ -17,9 +18,8 @@ export type FgoBattleActorInput = {
 
 export type FgoBattleRuntimeHandle = { destroy: () => void };
 
-type BattleScreenPoint = { x: number; y: number };
 export type FgoBattleEffect =
-  | { kind: 'strike'; shape: 'slash' | 'thrust'; turnId: number; from: BattleScreenPoint; to: BattleScreenPoint; at: BattleScreenPoint; untilImpact: number }
+  | { kind: 'strike'; weapon: BattleWeapon; shape: 'thrust' | 'slash'; from: BattleScreenPoint; to: BattleScreenPoint; at: BattleScreenPoint; trace: WeaponTrace; turnId: number }
   | { kind: 'impact'; turnId: number; at: BattleScreenPoint; flip: boolean };
 
 type Actor = FgoBattleActorInput & {
@@ -33,15 +33,15 @@ type Actor = FgoBattleActorInput & {
   homeY: number;
   laneX: number;
   travel: number;
+  weapon?: WeaponRig;
 };
-type BattleTurn = { attacker: Actor; target: Actor; animation: string; start: number; duration: number; impactAt: number; returnAt: number; travel: number; lanes: Map<Actor, number>; shape: 'slash' | 'thrust'; thrustHeight?: number };
+type BattleTurn = { attacker: Actor; target: Actor; animation: string; start: number; duration: number; impactAt: number; returnAt: number; travel: number; lanes: Map<Actor, number>; thrustHeight?: number; trace: WeaponTrace };
 
 const MODEL_HEIGHT = 2.4;
 const VIEW_HEIGHT = 3.6;
 const FADE_IN_SECONDS = 0.2;
 const FADE_OUT_SECONDS = 0.35;
 const RETURN_SECONDS = 0.3;
-const STRIKE_LEAD_SECONDS = 0.16;
 const BODY_CONTACT_NODES = ['en_body', 'en_body 1', 'en_body 2'];
 const ATTACK_IMPACT: Record<string, number> = {
   'servant-saber': 0.65,
@@ -149,7 +149,7 @@ export function createFgoBattleRuntime(
         actor = new SourceActor(input.loaded.data.skin, input.loaded.data.materials, materials, 90);
         actor.root.rotation.y = input.facing === 'left' ? Math.PI : 0;
         scene.add(actor.root);
-        const item: Actor = { ...input, actor, materials, textures, animation, duration: clip.duration, impact: ATTACK_IMPACT[input.servantId] ?? 0.65, homeX: 0, homeY: 0, laneX: 0, travel: 0 };
+        const item: Actor = { ...input, actor, materials, textures, animation, duration: clip.duration, impact: ATTACK_IMPACT[input.servantId] ?? 0.65, homeX: 0, homeY: 0, laneX: 0, travel: 0, weapon: fgoWeaponRig(input.servantId, actor) };
         actors.push(item);
         pose(item, 0, 'wait');
         const original = actor.bounds(true);
@@ -193,11 +193,10 @@ export function createFgoBattleRuntime(
       const clip = choices[Math.floor(Math.random() * choices.length)];
       if (!clip) continue;
       lastAnimation.set(attacker.playerId, clip.name);
-      const impactAt = clip.duration * attacker.impact;
+      const impactAt = FGO_WEAPON_CONTACT_SECONDS[attacker.servantId]?.[clip.name] ?? clip.duration * attacker.impact;
       pose(attacker, impactAt, clip.name);
-      const shape = attacker.servantId === 'servant-cu-chulainn' && clip.name === 'attack_q' ? 'thrust' : 'slash';
       // 直刺高度取命中帧的枪身，同一次攻击的轨迹和火花使用同一高度。
-      const thrustHeight = shape === 'thrust'
+      const thrustHeight = attacker.weapon?.weapon === 'spear' && ['attack_q', 'attack_q03'].includes(clip.name)
         ? attacker.actor.node('en_weapon_R')?.getWorldPosition(new THREE.Vector3()).y
         : undefined;
       const attackBounds = attacker.actor.bounds(true, true);
@@ -214,7 +213,7 @@ export function createFgoBattleRuntime(
         : Math.min(0, Math.max(-distance, gap));
       const returnAt = Math.max(clip.duration, impactAt + target.duration);
       const turnDuration = returnAt + RETURN_SECONDS;
-      turns.push({ attacker, target, animation: clip.name, start: duration, duration: turnDuration, impactAt, returnAt, travel, lanes, shape, thrustHeight });
+      turns.push({ attacker, target, animation: clip.name, start: duration, duration: turnDuration, impactAt, returnAt, travel, lanes, thrustHeight, trace: { now: 0, frames: [] } });
       duration += turnDuration;
       pose(attacker, 0, 'wait');
       }
@@ -288,13 +287,24 @@ export function createFgoBattleRuntime(
         if (!turn && elapsed >= duration && !host.dataset.fgoFadeFormation) host.dataset.fgoFadeFormation = JSON.stringify(targetPositions);
         if (turn && onEffect) {
           const untilImpact = turn.start + turn.impactAt - playTime;
-          if (turn !== lastStrike && untilImpact <= STRIKE_LEAD_SECONDS && untilImpact > 0) {
-            lastStrike = turn;
-            const attackerCenter = bodyCenter(turn.attacker);
-            const targetCenter = bodyCenter(turn.target);
-            if (attackerCenter && targetCenter) {
-              const at = projectContact(turn, targetCenter);
-              onEffect({ kind: 'strike', shape: turn.shape, turnId: turn.start, from: projectPoint(attackerCenter), to: projectPoint(targetCenter), at, untilImpact });
+          const rig = turn.attacker.weapon;
+          if (rig && untilImpact <= FGO_WEAPON_TRACE_TIMING.lead) {
+            const { trace } = turn;
+            trace.now = -untilImpact;
+            if (trace.now <= FGO_WEAPON_TRACE_TIMING.fadeEnd) {
+              const actor = turn.attacker.actor;
+              actor.root.updateMatrixWorld(true);
+              trace.frames.push({ time: trace.now, blades: sampleFgoWeapon(rig, actor.root.scale.x, projectPoint) });
+              while (trace.frames.length > 1 && trace.frames[1].time < trace.now - FGO_WEAPON_TRACE_TIMING.history) trace.frames.shift();
+            }
+            if (turn !== lastStrike) {
+              lastStrike = turn;
+              const attackerCenter = bodyCenter(turn.attacker);
+              const targetCenter = bodyCenter(turn.target);
+              if (attackerCenter && targetCenter) {
+                const shape = rig.weapon === 'spear' && ['attack_q', 'attack_q03'].includes(turn.animation) ? 'thrust' : 'slash';
+                onEffect({ kind: 'strike', weapon: rig.weapon, shape, from: projectPoint(attackerCenter), to: projectPoint(targetCenter), at: projectContact(turn, targetCenter), trace, turnId: turn.start });
+              }
             }
           }
           if (turn !== lastImpact && untilImpact <= 0) {

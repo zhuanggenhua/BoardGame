@@ -5,7 +5,8 @@ import { collectBaseAbilityTriggers } from '../../domain/baseAbilityQueue';
 import { getEffectiveBaseAbilitySourceIds } from '../../domain/effectiveBaseAbilities';
 import { getEffectiveBreakpoint, getPlayerEffectivePowerOnBase } from '../../domain/ongoingModifiers';
 import { maybeResolveReactionQueue } from '../../domain/reactionQueue';
-import { SU_EVENTS } from '../../domain/types';
+import { SU_COMMANDS, SU_EVENTS } from '../../domain/types';
+import { runCommand } from '../testRunner';
 import {
     applyEvents,
     expectRegisteredAbilityContract,
@@ -375,7 +376,7 @@ describe('古代印加人代表性玩法行为', () => {
         expect(finalCore.players['0'].deck.map(card => card.uid)).toEqual(['top-minion', 'tail-minion']);
     });
 
-    it('太阳神庙在己方打出另一个行动到同基地后可抽一张牌', () => {
+    it('太阳神庙在己方打出另一个行动到同基地后必须抽一张牌', () => {
         const core = makeState({
             players: {
                 '0': makePlayer('0', {
@@ -404,21 +405,15 @@ describe('古代印加人代表性玩法行为', () => {
             now: 30,
         });
         expect(queued?.payload.triggers.map(trigger => trigger.sourceDefId)).toContain('ancient_incas_temple_of_the_sun');
+        expect(queued?.payload.triggers.find(trigger => trigger.sourceDefId === 'ancient_incas_temple_of_the_sun')?.mandatory).toBe(true);
 
         const prompted = maybeResolveReactionQueue(
             makeMatchState({ ...core, triggerQueue: queued!.payload.triggers } as any),
             FIXED_RANDOM,
             31,
         );
-        const selectedTrigger = respondToPromptOption(
-            prompted!.state,
-            option => option.value?.triggerId === queued!.payload.triggers[0].id,
-            'choose 太阳神庙 trigger',
-            '0',
-            FIXED_RANDOM,
-        );
-
-        expect(selectedTrigger.finalState.core.players['0'].hand.map(card => card.uid)).toEqual(['draw-card']);
+        expectNoPrompt(prompted!.state);
+        expect(applyEvents(prompted!.state.core, prompted!.events).players['0'].hand.map(card => card.uid)).toEqual(['draw-card']);
     });
 
     it('太阳之子响应提交后授予额外行动，并在同回合写入已触发标记', () => {
@@ -487,6 +482,31 @@ describe('古代印加人代表性玩法行为', () => {
             now: 37,
         });
         expect(duplicate?.payload.triggers.some(trigger => trigger.sourceDefId === 'ancient_incas_child_of_the_sun')).not.toBe(true);
+    });
+
+    it('太阳之子让过本回合首个行动后，第二个行动不能再次触发', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { hand: [
+                    makeCard('armory-a', 'ancient_incas_armory', 'action', '0'),
+                    makeCard('armory-b', 'ancient_incas_armory', 'action', '0'),
+                ], actionsPlayed: 0, actionLimit: 2 }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_gingerbread_house', [makeMinion('child', 'ancient_incas_child_of_the_sun', '0', 4)])],
+        });
+        const first = runCommand(makeMatchState(core), {
+            type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'armory-a', targetBaseIndex: 0 },
+        }, FIXED_RANDOM);
+        expect(first.success, first.error).toBe(true);
+        const passed = respondToPromptOption(first.finalState, option => option.value?.kind === 'pass', '让过首次触发', '0', FIXED_RANDOM);
+        expect(passed.success, passed.error).toBe(true);
+        const second = runCommand(passed.finalState, {
+            type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'armory-b', targetBaseIndex: 0 },
+        }, FIXED_RANDOM);
+        expect(second.success, second.error).toBe(true);
+        expectNoPrompt(second.finalState);
+        expect(second.finalState.core.players['0'].actionLimit).toBe(2);
     });
 
     it('萨帕·印加在己方行动打到基地后给该基地己方随从放置指示物', () => {

@@ -330,6 +330,29 @@ describe('Vikings abilities', () => {
         );
     });
 
+    it('突袭队不会把只能在特定时机打出的特殊行动列为普通额外行动', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { hand: [makeCard('raid', 'vikings_raiding_party', 'action', '0')] }),
+                '1': makePlayer('1', { deck: [
+                    makeCard('cosplay', 'geeks_cosplay', 'action', '1'),
+                    makeCard('normal', 'wizard_mystic_studies', 'action', '1'),
+                ] }),
+            },
+            bases: [{ defId: 'base_a', minions: [], ongoingActions: [] }],
+        });
+        const played = runCommand(makeMatchState(core), {
+            type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'raid' },
+        } as any, defaultTestRandom);
+        const playerPrompt = getSimpleChoicePrompt(played.finalState, 'vikings_raiding_party_player');
+        const afterPlayerChoice = respondToPrompt(played.finalState,
+            getPromptOption(playerPrompt, option => option.value?.targetPlayerId === '1', 'target player').id,
+            '0', defaultTestRandom);
+        const prompt = getSimpleChoicePrompt(afterPlayerChoice.finalState, 'vikings_raiding_party_choice');
+        expect(prompt.options.some(option => option.value?.cardUid === 'cosplay')).toBe(false);
+        expect(prompt.options.some(option => option.value?.cardUid === 'normal')).toBe(true);
+    });
+
     it('vikings_raiding_party 打出揭示随从时，应先正式转移再由 MINION_PLAYED 落地', () => {
         const core = makeState({
             players: {

@@ -644,6 +644,7 @@ describe('scoreBases 延迟清场 / 最终化', () => {
             fromBaseIndex: 2,
             toBaseIndex: 1,
             targetBaseDefId: 'base_secret_garden',
+            sourcePlayerId: '0',
             reason: '托尔图加：亚军移动随从到替换基地',
         }]);
 
@@ -945,6 +946,11 @@ describe('scoreBases 延迟清场 / 最终化', () => {
         expect(getScoringSession(firstCommit.updatedState!)?.currentStep).toBe('awaiting-score-award-reduce');
         expect(getScoringSession(firstCommit.updatedState!)?.currentBaseRef?.slotIndex).toBe(0);
         expect(getScoringSession(firstCommit.updatedState!)?.completedBaseRefs.map((ref) => ref.slotIndex)).toEqual([]);
+        const scoreEvent = emittedEvents.find(event => event.type === SU_EVENTS.BASE_SCORED) as any;
+        expect((getScoringSession(firstCommit.updatedState!) as any)?.currentResult).toEqual({
+            baseRef: getScoringSession(firstCommit.updatedState!)?.currentBaseRef,
+            rankings: scoreEvent.payload.rankings,
+        });
 
         const committedState = {
             ...firstCommit.updatedState!,

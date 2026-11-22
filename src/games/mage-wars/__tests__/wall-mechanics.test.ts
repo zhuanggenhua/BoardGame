@@ -19,6 +19,31 @@ import {
 } from './helpers/domainFlowHarness';
 
 describe('mage-wars wall mechanics', () => {
+    it('extends one wall in one cast with a second available copy and the printed level cost', () => {
+        const base = setupState('creatureAction');
+        const state: MatchState<MageWarsCore> = {
+            ...base,
+            core: withPreparedPlayerMage(base.core, '0', MAGE_IDS.BEASTMASTER_APPRENTICE, [25700], 20),
+        };
+        const command: MageWarsCommand = {
+            type: MAGE_WARS_COMMANDS.CAST_SPELL,
+            playerId: '0',
+            payload: { spellCardId: 25700, manaCost: 11, targetWallEdgeId: 'a3-b3', extensionWallEdgeId: 'b2-b3' },
+        };
+        expect(validateCommand(state, command)).toBeUndefined();
+        expect(validateCommand(state, { ...command, payload: { ...command.payload, manaCost: 10 } })).toBe('manaCostMismatch');
+        expect(validateCommand(state, { ...command, payload: { ...command.payload, extensionWallEdgeId: 'a1-b1' } })).toBe('invalidWallExtension');
+        const result = runCommand(state, command);
+        expect(result.success).toBe(true);
+        expect(result.state.core.players['0'].mana).toBe(9);
+        expect(result.events.filter((event) => event.type === MAGE_WARS_EVENTS.SPELL_CAST_RESOLVED)).toHaveLength(1);
+        expect(result.events.filter((event) => event.type === MAGE_WARS_EVENTS.WALL_SUMMONED)).toHaveLength(2);
+        expect(Object.keys(result.state.core.walls).sort()).toEqual(['a3-b3', 'b2-b3']);
+        expect(validateCommand({ ...state, core: { ...state.core, players: { ...state.core.players, '0': {
+            ...state.core.players['0'], spellbookEntries: [{ spellCardId: 25700, count: 1 }],
+        } } } }, command)).toBe('wallExtensionNeedsCopy');
+    });
+
     it.each([
         { spellCardId: 2811, rolls: 0, damage: 0, canGuard: true, die: 3 },
         { spellCardId: 2819, rolls: 1, damage: 1, canGuard: false, die: 3 },

@@ -288,6 +288,38 @@ export function summarizeFeedbackEventStreamEntry(value: unknown): Record<string
     };
 }
 
+const summarizeFactionSelectionProgress = (core: Record<string, unknown>): Record<string, unknown> | undefined => {
+    const selection = asRecord(core.factionSelection);
+    if (Object.keys(selection).length === 0) return undefined;
+    const modes = ['snakeDraft', 'straightDraft', 'openDraft', 'freePick', 'individualPools'];
+    const phases = ['banPreDraft', 'selecting', 'banAfterFirstRound', 'ready'];
+    const mode = typeof selection.mode === 'string' && modes.includes(selection.mode) ? selection.mode : undefined;
+    const phase = typeof selection.phase === 'string' && phases.includes(selection.phase) ? selection.phase : undefined;
+    const count = (value: unknown) => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 100 ? value : undefined;
+    const projectedCounts = Array.isArray(selection.selectionCounts) && selection.selectionCounts.length <= 16
+        ? selection.selectionCounts.map(count) : undefined;
+    const turnOrder = Array.isArray(selection.draftTurnOrder) && selection.draftTurnOrder.length > 0
+        ? selection.draftTurnOrder : core.turnOrder;
+    const order = Array.isArray(turnOrder) && turnOrder.length <= 16 ? turnOrder : undefined;
+    const selections = asRecord(selection.playerSelections);
+    const rawCounts = order?.every(id => typeof id === 'string' && Array.isArray(selections[id]))
+        ? order.map(id => count((selections[id as string] as unknown[]).length)) : undefined;
+    const selectionCounts = projectedCounts?.every(value => value !== undefined)
+        ? projectedCounts : rawCounts?.every(value => value !== undefined) ? rawCounts : undefined;
+    const currentPlayerIndex = count(selection.currentPlayerIndex ?? core.currentPlayerIndex);
+    const factionsPerPlayer = count(selection.factionsPerPlayer);
+    const completedCount = count(selection.completedCount)
+        ?? (Array.isArray(selection.completedPlayers) ? count(selection.completedPlayers.length) : undefined);
+    return {
+        ...(mode ? { mode } : {}),
+        ...(phase ? { phase } : {}),
+        ...(factionsPerPlayer !== undefined ? { factionsPerPlayer } : {}),
+        ...(currentPlayerIndex !== undefined ? { currentPlayerIndex } : {}),
+        ...(selectionCounts ? { selectionCounts } : {}),
+        ...(completedCount !== undefined ? { completedCount } : {}),
+    };
+};
+
 const summarizeMatchState = (value: unknown): Record<string, unknown> | undefined => {
     const state = asRecord(value);
     const sys = asRecord(state.sys);
@@ -304,8 +336,10 @@ const summarizeMatchState = (value: unknown): Record<string, unknown> | undefine
         ?? (Array.isArray(undoState.snapshots) ? undoState.snapshots.length : undefined);
     const core = asRecord(state.core);
     const pendingDamage = asRecord(core.pendingDamageAllocation);
+    const factionSelection = sys.phase === 'factionSelect' ? summarizeFactionSelectionProgress(core) : undefined;
     const coreSummary = {
         ...(typeof core.currentPlayer === 'string' ? { currentPlayer: safeText(core.currentPlayer) } : {}),
+        ...(factionSelection && Object.keys(factionSelection).length > 0 ? { factionSelection } : {}),
         ...(Object.keys(pendingDamage).length > 0 ? { pendingDamageAllocation: {
             ...(safePlayerId(pendingDamage.playerId) !== undefined ? { playerId: safePlayerId(pendingDamage.playerId) } : {}),
             ...(safeNumber(pendingDamage.amount) !== undefined ? { amount: safeNumber(pendingDamage.amount) } : {}),

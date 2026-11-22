@@ -84,6 +84,7 @@ export type BetrayalHauntActionContextInput = {
   selectedDustSearchTrait: BetrayalTraitKey | null;
   selectedDustCureTrait: BetrayalTraitKey | null;
   selectedAttackWeaponEffectId: string | null;
+  preferTraitorAttack?: boolean;
   traitorAttackTargetPlayerId: string | null;
   heroAttackTargets: readonly BetrayalExplorerSummary[];
   hasDynamiteAttackWeaponCard: boolean;
@@ -105,6 +106,7 @@ export function resolveBetrayalHauntActionContext({
   selectedDustSearchTrait,
   selectedDustCureTrait,
   selectedAttackWeaponEffectId,
+  preferTraitorAttack = false,
   traitorAttackTargetPlayerId,
   heroAttackTargets,
   hasDynamiteAttackWeaponCard,
@@ -389,6 +391,14 @@ export function resolveBetrayalHauntActionContext({
       actionKind: "attack-dust",
       label: t("board.status.focusAttackDust"),
       cue: t("board.status.actionCueAttackDust"),
+    };
+  }
+
+  if (preferTraitorAttack && canAttackTraitor) {
+    return {
+      actionKind: "attack-traitor",
+      label: t("board.status.focusAttackTraitor"),
+      cue: t("board.status.actionCueAttackTraitor"),
     };
   }
 

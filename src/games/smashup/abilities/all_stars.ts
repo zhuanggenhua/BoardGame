@@ -46,6 +46,7 @@ import type {
     SmashUpEvent,
 } from '../domain/types';
 import { SU_EVENTS } from '../domain/types';
+import { resolveItsAstoundingAction } from './yuanhou';
 
 type MinionChoice = { minionUid?: string; defId?: string; baseIndex?: number; skip?: boolean };
 type ActionChoice = { cardUid?: string; defId?: string; ownerId?: PlayerId; targetBaseIndex?: number; targetMinionUid?: string; skip?: boolean };
@@ -676,24 +677,8 @@ function nonInfiniteLoop(ctx: AbilityContext): AbilityResult {
 }
 
 function itsAstounding(ctx: AbilityContext): AbilityResult {
-    const actions = ctx.state.players[ctx.playerId]?.discard.filter(card => getCardDef(card.defId)?.type === 'action') ?? [];
-    if (ctx.matchState && actions.length > 0) {
-        const interaction = createSimpleChoice(
-            `all_stars_its_astounding_${ctx.now}`,
-            ctx.playerId,
-            '令人惊叹：选择从弃牌堆打出的行动',
-            buildDiscardCardOptions(actions),
-            {
-                sourceId: 'all_stars_its_astounding',
-                titleKey: 'ui.all_stars_its_astounding_title',
-                targetType: 'discard',
-                autoResolveIfSingle: false,
-                responseValidationMode: 'live',
-            },
-        );
-        return { events: [], matchState: queueInteraction(ctx.matchState, interaction) };
-    }
-    return { events: [] };
+    const baseAbility = requireAbility('time_travelers_its_astounding', 'onPlay', 'All-Stars reprint');
+    return baseAbility(ctx);
 }
 
 function puck(ctx: AbilityContext): AbilityResult {
@@ -1282,7 +1267,7 @@ export function registerAllStarsInteractionHandlers(): void {
         return { state: resolved.state, events: resolved.events };
     });
 
-    registerInteractionHandler('all_stars_its_astounding', (state, playerId, value, _data, _random, timestamp) => {
+    registerInteractionHandler('all_stars_its_astounding', (state, playerId, value, _data, random, timestamp) => {
         const selected = value as CardChoice | undefined;
         if (!selected?.cardUid || !selected.defId) return { state, events: [] };
         const action = state.core.players[playerId]?.discard.find(card =>
@@ -1290,18 +1275,7 @@ export function registerAllStarsInteractionHandlers(): void {
             && card.defId === selected.defId
             && getCardDef(card.defId)?.type === 'action');
         if (!action) return { state, events: [] };
-        return {
-            state,
-            events: [buildActionPlayedEvent({
-                playerId,
-                cardUid: action.uid,
-                defId: action.defId,
-                ownerId: action.owner,
-                isExtraAction: true,
-                fromDiscard: true,
-                timestamp,
-            }) as SmashUpEvent],
-        };
+        return resolveItsAstoundingAction(state, playerId, action.uid, random, timestamp);
     });
 
     registerInteractionHandler('all_stars_servitor_of_cthulhu', (state, playerId, value, _data, _random, timestamp) => {

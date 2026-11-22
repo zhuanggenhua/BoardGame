@@ -79,6 +79,33 @@ describe('外部游戏投稿 HTTP 与本地持久化', () => {
         expect(await submissions.countDocuments()).toBe(0);
     });
 
+    it('发布和更新直接上架，管理员可删除已上传作品', async () => {
+        const owner = await register('direct-owner'), other = await register('direct-other'), admin = await register('direct-admin');
+        await users.updateOne({ _id: admin.id }, { $set: { role: 'admin' } });
+        const created = await api().post('/ugc/submissions').auth(owner.token, { type: 'bearer' }).send({ ...draft, category: '合作冒险' }).expect(201);
+        const endpoint = `/ugc/submissions/${created.body.submissionId}`;
+        const firstRules = await api().post(`${endpoint}/rules`).auth(owner.token, { type: 'bearer' }).attach('file', Buffer.from('第一本规则'), { filename: 'first.txt', contentType: 'text/plain' }).expect(201);
+        await api().post(`${endpoint}/rules`).auth(owner.token, { type: 'bearer' }).attach('file', Buffer.from('# 第二本规则'), { filename: 'second.md', contentType: 'text/markdown' }).expect(201);
+        const published = await api().post(`${endpoint}/submit`).auth(owner.token, { type: 'bearer' }).expect(201);
+        expect(published.body.status).toBe('approved');
+        const gameId = published.body.gameId as string;
+        const original = (await api().get(`/ugc/external-games/${gameId}`).expect(200)).body;
+        expect(original).toMatchObject({ name: draft.name, category: '合作冒险', discoveryViews: 0 });
+        expect(original.rulesDocuments).toHaveLength(2);
+        await api().post(`/ugc/external-games/${gameId}/discovery-view`).expect(401);
+        await api().post(`/ugc/external-games/${gameId}/discovery-view`).auth(other.token, { type: 'bearer' }).expect(201);
+        await api().put(endpoint).auth(owner.token, { type: 'bearer' }).send({ ...draft, category: '合作冒险', name: '更新后的游戏' }).expect(200);
+        await api().delete(`${endpoint}/rules`).query({ url: firstRules.body.rulesDocument.url }).auth(owner.token, { type: 'bearer' }).expect(200);
+        const updated = await api().post(`${endpoint}/submit`).auth(owner.token, { type: 'bearer' }).expect(201);
+        expect(updated.body.gameId).toBe(gameId);
+        expect((await api().get(`/ugc/external-games/${gameId}`).expect(200)).body).toMatchObject({ name: '更新后的游戏', category: '合作冒险', discoveryViews: 1, createdAt: original.createdAt });
+        expect((await api().get(`/ugc/external-games/${gameId}`).expect(200)).body.rulesDocuments).toHaveLength(1);
+        await api().delete(`/ugc/creator-review/games/${gameId}`).auth(other.token, { type: 'bearer' }).expect(403);
+        await api().delete(`/ugc/creator-review/games/${gameId}`).auth(admin.token, { type: 'bearer' }).expect(200);
+        await api().get(`/ugc/external-games/${gameId}`).expect(404);
+        await api().post(`${endpoint}/submit`).auth(owner.token, { type: 'bearer' }).expect(404);
+    });
+
     it('草稿、真实封面、送审及读回闭环保持账户隔离', async () => {
         const alice = await register('submission-alice'), bob = await register('submission-bob');
         const created = await api().post('/ugc/submissions').auth(alice.token, { type: 'bearer' }).send(draft).expect(201);
@@ -89,7 +116,6 @@ describe('外部游戏投稿 HTTP 与本地持久化', () => {
         expect(updated.status, JSON.stringify(updated.body)).toBe(200);
         expect(updated.body).toMatchObject({ name: updatedDraft.name, description: updatedDraft.description });
         await api().post(`${endpoint}/submit`).auth(alice.token, { type: 'bearer' }).expect(201);
-        await api().post(`${endpoint}/withdraw`).auth(alice.token, { type: 'bearer' }).expect(201);
         const uploaded = await api().post(`${endpoint}/cover`).auth(alice.token, { type: 'bearer' })
             .attach('file', cover, { filename: 'cover.png', contentType: 'image/png' }).expect(201);
         const file = join(storageRoot, 'ugc', alice.id, `submission-${id}`, uploaded.body.coverUrl.split('/').at(-1));
@@ -99,7 +125,7 @@ describe('外部游戏投稿 HTTP 与本地持久化', () => {
         await api().post(`${endpoint}/submit`).auth(alice.token, { type: 'bearer' }).expect(201);
         const list = await api().get('/ugc/submissions').auth(alice.token, { type: 'bearer' }).expect(200);
         expect(list.body.items).toHaveLength(1);
-        expect(list.body.items[0]).toMatchObject({ submissionId: id, name: updatedDraft.name, description: updatedDraft.description, status: 'pending', coverUrl: uploaded.body.coverUrl });
+        expect(list.body.items[0]).toMatchObject({ submissionId: id, name: updatedDraft.name, description: updatedDraft.description, status: 'approved', coverUrl: uploaded.body.coverUrl });
         expect((await api().get('/ugc/submissions').auth(bob.token, { type: 'bearer' }).expect(200)).body.items).toEqual([]);
         await api().put(endpoint).auth(bob.token, { type: 'bearer' }).send({ ...draft, name: '越权修改' }).expect(404);
         const differentCover = await sharp({ create: { width: 16, height: 16, channels: 3, background: '#ff3344' } }).png().toBuffer();
@@ -107,7 +133,7 @@ describe('外部游戏投稿 HTTP 与本地持久化', () => {
             .attach('file', differentCover, { filename: 'other.png', contentType: 'image/png' }).expect(404);
         await api().post(`${endpoint}/submit`).auth(bob.token, { type: 'bearer' }).expect(404);
         expect((await submissions.findOne({ submissionId: id }).lean())).toMatchObject({
-            ownerId: alice.id, name: updatedDraft.name, description: updatedDraft.description, status: 'pending', coverUrl: uploaded.body.coverUrl,
+            ownerId: alice.id, name: updatedDraft.name, description: updatedDraft.description, status: 'approved', coverUrl: uploaded.body.coverUrl,
         });
         expect(await readFile(file)).toEqual(bytes);
     });

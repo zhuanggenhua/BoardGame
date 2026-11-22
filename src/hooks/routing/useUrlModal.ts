@@ -223,6 +223,8 @@ export function useUrlModal({ paramKey, enabled = true, reopenNonce, getModalCon
     // 提供给调用方的导航辅助函数（稳定引用，可安全用于 render 闭包）
     const navigateAwayRef = useRef(() => {
         isNavigatingRef.current = true;
+        // closeModal 的 onClose 可能在下一次 React 提交后才执行。
+        if (modalIdRef.current) suppressedCloseIdsRef.current.add(modalIdRef.current);
         queueMicrotask(() => {
             isNavigatingRef.current = false;
         });

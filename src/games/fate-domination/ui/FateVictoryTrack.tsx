@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { OptimizedImage } from '../../../components/common/media/OptimizedImage';
 import type { FateDominationCore } from '../domain/types';
-import { fateVictoryTrackPosition } from './fateMapGeometry';
+import { FATE_BOARD_SIZE, FATE_VICTORY_TRACK_LEFT, fateVictoryTrackPosition } from './fateMapGeometry';
 import { fateTokenAsset } from './identityArtwork';
 
 type ScoreSeat = { playerId: string; seat: number; masterId: string; points: number; eliminated: boolean };
@@ -53,5 +53,22 @@ export function FateVictoryTrack({ players, playerIds }: Pick<FateDominationCore
         })}
         {below.map((seat, index) => marker(seat, 1484 + 59 * index, 1151, 29, true))}
         {above.map((seat, index) => marker(seat, 1484 + 59 * index, 20, 29, true))}
+    </div>;
+}
+
+interface DockLayout { left: number; top: number; width: number; height: number; scale: number }
+
+/** Desktop uses the same printed board and score markers in an unobstructed region. */
+export function FateVictoryTrackDock({ players, playerIds, layout }: Pick<FateDominationCore, 'players' | 'playerIds'> & { layout: DockLayout }) {
+    const { left, top, width, height, scale } = layout;
+    const boardStyle = {
+        width: FATE_BOARD_SIZE.width, height: FATE_BOARD_SIZE.height,
+        transform: `scale(${scale}) translateX(${-FATE_VICTORY_TRACK_LEFT}px)`,
+    };
+    return <div className="fd-victory-dock" data-tutorial-map-landmark="battle-track" style={{ left, top, width, height }}>
+        <div className="fd-victory-dock-board" style={boardStyle}>
+            <OptimizedImage src="fate-domination/board/fuyuki-city" alt="" draggable={false}/>
+            <FateVictoryTrack players={players} playerIds={playerIds}/>
+        </div>
     </div>;
 }

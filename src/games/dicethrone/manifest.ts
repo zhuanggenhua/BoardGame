@@ -13,7 +13,7 @@ const entry: GameManifestEntry = {
     thumbnailPath: 'dicethrone/thumbnails/fengm',
     allowLocalMode: false,
     playerOptions: [2, 3, 4],
-    tags: ['dice_driven', 'combat'],
+    tags: ['dice_driven', 'combat', 'fighting'],
     bestPlayers: [2, 3, 4],
     cursorTheme: 'dicethrone-critical',
     fontFamily: { display: 'Cinzel' },

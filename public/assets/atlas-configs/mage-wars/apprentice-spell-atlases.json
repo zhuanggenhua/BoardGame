@@ -49,6 +49,16 @@
       "cols": 7,
       "rows": 4
     },
+    "spell-conjuration-core-b-atlas": {
+      "deck": 23,
+      "label": "魔物 B",
+      "source": "mage-wars/cards/spells/spell-conjuration-core-b-atlas.png",
+      "compressed": "mage-wars/cards/spells/compressed/spell-conjuration-core-b-atlas.webp",
+      "width": 4096,
+      "height": 3282,
+      "cols": 7,
+      "rows": 4
+    },
     "spell-creature-core-a-atlas": {
       "deck": 28,
       "label": "生物 A",
@@ -104,6 +114,16 @@
       "label": "装备",
       "source": "mage-wars/cards/spells/spell-equipment-core-atlas.png",
       "compressed": "mage-wars/cards/spells/compressed/spell-equipment-core-atlas.webp",
+      "width": 4096,
+      "height": 3292,
+      "cols": 7,
+      "rows": 4
+    },
+    "spell-equipment-core-b-atlas": {
+      "deck": 38,
+      "label": "装备 B",
+      "source": "mage-wars/cards/spells/spell-equipment-core-b-atlas.png",
+      "compressed": "mage-wars/cards/spells/compressed/spell-equipment-core-b-atlas.webp",
       "width": 4096,
       "height": 3292,
       "cols": 7,
@@ -1001,6 +1021,16 @@
         "height": 0.25
       }
     },
+    "2905": {
+      "atlas": "spell-creature-core-b-atlas",
+      "cardId": 2905,
+      "name": "花仙魔宠菲蕾拉",
+      "deck": 29,
+      "slot": 5,
+      "col": 6,
+      "row": 1,
+      "normalized": { "left": 0.714286, "top": 0, "width": 0.142857, "height": 0.25 }
+    },
     "2906": {
       "atlas": "spell-creature-core-b-atlas",
       "cardId": 2906,
@@ -1510,6 +1540,56 @@
         "width": 0.142857,
         "height": 0.25
       }
+    },
+    "2303": {
+      "atlas": "spell-conjuration-core-b-atlas",
+      "cardId": 2303,
+      "name": "生命巨树默克塔利",
+      "deck": 23,
+      "slot": 3,
+      "col": 4,
+      "row": 1,
+      "normalized": { "left": 0.428571, "top": 0, "width": 0.142857, "height": 0.25 }
+    },
+    "3800": {
+      "atlas": "spell-equipment-core-b-atlas",
+      "cardId": 3800,
+      "name": "月光项链",
+      "deck": 38,
+      "slot": 0,
+      "col": 1,
+      "row": 1,
+      "normalized": { "left": 0, "top": 0, "width": 0.142857, "height": 0.25 }
+    },
+    "3801": {
+      "atlas": "spell-equipment-core-b-atlas",
+      "cardId": 3801,
+      "name": "阿希拉之戒",
+      "deck": 38,
+      "slot": 1,
+      "col": 2,
+      "row": 1,
+      "normalized": { "left": 0.142857, "top": 0, "width": 0.142857, "height": 0.25 }
+    },
+    "3802": {
+      "atlas": "spell-equipment-core-b-atlas",
+      "cardId": 3802,
+      "name": "群兽之戒",
+      "deck": 38,
+      "slot": 2,
+      "col": 3,
+      "row": 1,
+      "normalized": { "left": 0.285714, "top": 0, "width": 0.142857, "height": 0.25 }
+    },
+    "3803": {
+      "atlas": "spell-equipment-core-b-atlas",
+      "cardId": 3803,
+      "name": "诅咒之戒",
+      "deck": 38,
+      "slot": 3,
+      "col": 4,
+      "row": 1,
+      "normalized": { "left": 0.428571, "top": 0, "width": 0.142857, "height": 0.25 }
     },
     "3721": {
       "atlas": "spell-equipment-core-atlas",

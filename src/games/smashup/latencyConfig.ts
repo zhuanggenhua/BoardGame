@@ -9,7 +9,18 @@
  */
 
 import type { LatencyOptimizationConfig } from '../../engine/transport/latency/types';
+import type { MatchState } from '../../engine/types';
 import { SU_COMMANDS } from './domain/types';
+import { SU_EVENT_TYPES } from './domain/events';
+
+function revealAnimationMode(previous: MatchState<unknown>, predicted: MatchState<unknown>) {
+    const previousId = previous.sys.eventStream?.nextId ?? 1;
+    const revealsCards = predicted.sys.eventStream?.entries.some(entry => (
+        entry.id >= previousId
+        && (entry.event.type === SU_EVENT_TYPES.REVEAL_HAND || entry.event.type === SU_EVENT_TYPES.REVEAL_DECK_TOP)
+    ));
+    return revealsCards ? 'wait-confirm' as const : 'optimistic' as const;
+}
 
 // ============================================================================
 // 命令确定性声明
@@ -70,14 +81,14 @@ export const smashUpLatencyConfig: LatencyOptimizationConfig = {
             [SU_COMMANDS.DISCARD_TO_LIMIT]: 'optimistic',
             [SU_COMMANDS.REACTION_PASS]: 'optimistic',
             // 种子同步后，随机命令也可以乐观预测并立即播放动画
-            [SU_COMMANDS.PLAY_MINION]: 'optimistic',
-            [SU_COMMANDS.PLAY_ACTION]: 'optimistic',
+            [SU_COMMANDS.PLAY_MINION]: revealAnimationMode,
+            [SU_COMMANDS.PLAY_ACTION]: revealAnimationMode,
             [SU_COMMANDS.SELECT_FACTION]: 'optimistic',
             [SU_COMMANDS.SELECT_RANDOM_FACTION]: 'optimistic',
-            [SU_COMMANDS.USE_TALENT]: 'optimistic',
-            // ADVANCE_PHASE 也使用 optimistic：立即应用状态，不等待服务器确认
-            // 这样可以确保 afterScoring 效果（如自助餐）立即生效
-            'ADVANCE_PHASE': 'optimistic',
+            [SU_COMMANDS.USE_TALENT]: revealAnimationMode,
+            // 交互响应及阶段推进也可能产生展示牌事件。
+            'SYS_INTERACTION_RESPOND': revealAnimationMode,
+            'ADVANCE_PHASE': revealAnimationMode,
         },
     },
     batching: {

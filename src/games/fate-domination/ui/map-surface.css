@@ -3,12 +3,16 @@
 /* 移动选点覆盖手牌停靠区时，只抬高透明地图命中层；地图画布与卡牌仍保持原绘制层级。 */
 .fd-runtime-map-overlay[data-moving="true"] { z-index: 1; }
 .fd-runtime-map-landmark { position:absolute; display:block; pointer-events:none; }
+.fd-victory-dock { position:absolute; z-index:11; overflow:hidden; pointer-events:none; }
+.fd-victory-dock-board { position:absolute; top:0; left:0; transform-origin:0 0; }
+.fd-victory-dock-board > img { display:block; width:100%; height:100%; }
 .fd-victory-track { position:absolute; inset:0; pointer-events:none; }
 .fd-victory-marker { position:absolute; display:flex; align-items:center; transform:translate(-50%,-50%); }
 .fd-victory-portrait { position:relative; display:block; width:auto; height:100%; aspect-ratio:1; }
 .fd-victory-portrait > img { display:block; width:100%; height:100%; object-fit:contain; filter:drop-shadow(0 1px 3px #000a); }
 .fd-victory-marker[data-eliminated="true"] .fd-victory-portrait::after { content:''; position:absolute; inset:calc(50% - 2px) 0 auto; height:4px; background:#ed4d59; transform:rotate(-39deg); }
 .fd-victory-marker-outside { gap:3px; padding-right:3px; border-radius:4px; background:#101717; color:#fff0c0; font:700 18px/1 Arial,sans-serif; white-space:nowrap; }
+.fd-victory-dock .fd-victory-marker-outside { font-size:32px; }
 .fd-runtime-location { position: absolute; z-index:1; padding: 0; border: 2px solid #ead28f; background: transparent; box-shadow:0 0 12px rgb(235 196 100 / .24); pointer-events: auto; cursor: pointer; }
 .fd-runtime-location:hover { background: rgb(255 255 255 / .32); }
 .fd-runtime-location-recon, .fd-runtime-location-recon:hover { border-color:transparent; background:transparent; box-shadow:none; }

@@ -6,6 +6,10 @@
 @import "./fonts.css";
 @source ".";
 
+html {
+    scrollbar-gutter: stable;
+}
+
 /*
  * Possession magnifiers stay out of the card face on real hover devices until
  * the card is hovered or focused. Touch layouts keep them available.

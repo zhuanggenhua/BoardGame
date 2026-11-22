@@ -459,8 +459,10 @@ export function createOptimisticEngine(config: OptimisticEngineConfig): Optimist
      *   回滚时 filterPlayedEvents 可能过滤掉 onPhaseExit 产生的业务事件（如 BASE_SCORED）
      * - 游戏层可通过显式声明 'wait-confirm' 覆盖此默认值（优先级最高）
      */
-    function getAnimationMode(type: string): AnimationMode {
-        if (type in commandAnimationMode) return commandAnimationMode[type];
+    function getAnimationMode(type: string, previous: MatchState<unknown>, predicted: MatchState<unknown>): AnimationMode {
+        const configured = commandAnimationMode[type];
+        if (typeof configured === 'function') return configured(previous, predicted);
+        if (configured) return configured;
         // 引擎系统命令内置 optimistic 默认值
         if (type === 'ADVANCE_PHASE' || type === 'RESPONSE_PASS') return 'optimistic';
         return 'wait-confirm';
@@ -546,7 +548,7 @@ export function createOptimisticEngine(config: OptimisticEngineConfig): Optimist
                 }
 
                 // 重放时保持原有动画模式
-                const mode = getAnimationMode(cmd.type);
+                const mode = getAnimationMode(cmd.type, currentState, result.state);
                 const predictedState = applyAnimationMode(result.state, currentState, mode);
                 replayed.push({
                     ...cmd,
@@ -634,7 +636,7 @@ export function createOptimisticEngine(config: OptimisticEngineConfig): Optimist
                 }
 
                 // 根据动画模式决定是否保留 EventStream
-                const mode = getAnimationMode(type);
+                const mode = getAnimationMode(type, currentState, result.state);
                 const predictedState = applyAnimationMode(result.state, currentState, mode);
 
                 // 乐观动画模式：更新水位线（取最大值）

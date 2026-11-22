@@ -150,14 +150,15 @@ test('Fate 正式教程：真实开局、所有学员命令、自动他席、恢
   mixedAttack:'第一次选牌：点牌选择、再点撤回，选齐后确认攻击',
   movement:'先移动再出牌及移动目的',engagement:'抵达交战战场后无法常规移动的原因',cardReading:'攻击牌费用、威力与时机',sealMana:'技能出牌门槛与令咒恢复魔力',
   riding:'已打出的骑乘可以发动',ridingChoice:'选择骑乘追加的普通攻击',actionAbility:'发动已打出的急行前往新都',
+  chariotTarget:'发动神威车轮前阅读能力与操作',
   investigationChoice:'查看所选玩家手牌，决定是否将其中一张放回牌库顶',
-  battle:'结束当前玩家的战斗阶段',settlement:'战力结算',
+  sealMove:'对手使用令咒移动及交战限制',battle:'结束当前玩家的战斗阶段',settlement:'战力结算',
   discard:'回合结束后，技能返回技能区，普通攻击进入弃牌堆',
   battleDeployment:'后续回合部署到深山町的最高空位，读取地利',
   battlefieldDarkAttack:'在战场准备一明一暗两张攻击',
   postBattle:'战后恢复令咒选择',revelation:'真实从者揭示与技能公开',sealBattle:'对手使用令咒强化战斗',elimination:'第十日淘汰状态',
  };
- const expectedLessonIds=new Set(['opening','overview','ending','preparation','deploymentChoice','masterAbility','phaseOrder','movement','engagement','cardReading','sealMana','mixedAttack','riding','ridingChoice','investigationChoice','chariotTarget','chariotChoice','actionAbility','publicPower','battle','settlement','discard','battleDeployment','battlefieldDarkAttack','postBattle','revelation','sealBattle','elimination']);
+ const expectedLessonIds=new Set(['opening','overview','ending','preparation','deploymentChoice','masterAbility','phaseOrder','movement','engagement','cardReading','sealMana','sealMove','mixedAttack','riding','ridingChoice','investigationChoice','chariotTarget','chariotChoice','actionAbility','publicPower','battle','settlement','discard','battleDeployment','battlefieldDarkAttack','postBattle','revelation','sealBattle','elimination']);
  const capturedLessonIds=new Set<string>();
  const capturedAbilityIds=new Set<string>();
  const observedLessons=new Set<string>();
@@ -166,6 +167,7 @@ test('Fate 正式教程：真实开局、所有学员命令、自动他席、恢
  screenshotStates.add('deployment-map-pan');
  screenshotStates.add('movement-choosing');screenshotStates.add('hand-inspection');screenshotStates.add('hand-magnifier');
  screenshotStates.add('battle-deployment-choice');
+ screenshotStates.add('battle-other-location');
  screenshotStates.add('investigation-target');
  screenshotStates.add('chariot-target');screenshotStates.add('chariot-offered');screenshotStates.add('chariot-result');
 
@@ -230,7 +232,7 @@ test('Fate 正式教程：真实开局、所有学员命令、自动他席、恢
  await expect(page.locator('.fd-runtime-pawn')).toHaveCount(0);
  await capture('intro','固定身份进入规则课程，未部署且不出现选角');
  await readyImages(page,'.fd-skill-hand-zone .fd-runtime-card img');
- let refreshed=false,branched=false,retracted=false,backtracked=false,lateRefreshed=false,deploymentMapPanned=false,laterDeploymentBranched=false;
+ let refreshed=false,branched=false,retracted=false,backtracked=false,lateRefreshed=false,deploymentMapPanned=false,laterDeploymentBranched=false,animationWaits=0;
  const optionalDetail=async(playerId:string,key:string,name:string)=>{
   await page.getByRole('button',{name:new RegExp('查看玩家\\s*'+(Number(playerId)+1)+'详情')}).click();
   await expect(page.locator('.fd-player-detail')).toBeVisible();
@@ -238,6 +240,12 @@ test('Fate 正式教程：真实开局、所有学员命令、自动他席、恢
   await capture(key,name);
  };
  for(let iteration=0;iteration<700;iteration++){
+  const motion=page.getByTestId('fate-fgo-noble').or(page.getByTestId('fate-fgo-battle'));
+  if(await motion.count()){
+   animationWaits++;
+   await expect(page.getByTestId('tutorial-overlay-card'),'演出播放时教程不应压在画面下方').toHaveCount(0);
+   await expect(motion).toHaveCount(0,{timeout:90000});
+  }
   const before=await state(page),step=before.sys.tutorial.step,beforeSnapshot=await snapshot(page,before);
   if(before.sys.gameover){
    if(before.sys.tutorial.active)await expect.poll(async()=>(await state(page)).sys.tutorial.active,{message:`终局后教程未退场：${JSON.stringify({tutorial:before.sys.tutorial,tutorialContext:before.tutorialContext})}`,timeout:10000}).toBe(false);
@@ -453,7 +461,14 @@ test('Fate 正式教程：真实开局、所有学员命令、自动他席、恢
       expect(alternative).toBeTruthy();
       await page.getByRole('button',{name:`部署到魔术工房第${alternative.payload.deploymentSlot+1}点位`}).click();
       await expect.poll(async()=>(await state(page)).core.players['0'].locationId).toBe('workshop');
-      await waitStep(page,step.id);await page.getByTestId('tutorial-previous-button').click();
+      await waitStep(page,step.id);
+      const alternativeStep=(await state(page)).sys.tutorial.step;
+      if(alternativeStep.fateCommand?.type==='RESOLVE_LOCATION' && alternativeStep.fateCommand.payload.locationId!=='workshop'){
+       await expect(page.getByTestId('tutorial-overlay-card')).toContainText('你不在');
+       await expect(page.getByTestId('tutorial-overlay-card')).toContainText('仍需结算这个战场');
+       await capture('battle-other-location','选择工房后仍需结算其他战场，说明与返回入口可见');
+      }
+      await page.getByTestId('tutorial-previous-button').click();
       await expect.poll(async()=>(await state(page)).sys.tutorial.step.id).toBe(step.id);
       expect((await state(page)).core).toEqual(before.core);
       expect((await state(page)).sys.tutorial.step.fateCommandOptions).toEqual(step.fateCommandOptions);
@@ -515,7 +530,8 @@ test('Fate 正式教程：真实开局、所有学员命令、自动他席、恢
      const location=before.core.players['0'].locationId;
      const event=before.core.currentEvents[location].find((card:{id:string;name:string})=>card.id===payload.targetCardId);
      expect(event).toBeDefined();
-     await expect(page.getByTestId('tutorial-overlay-card')).toContainText('再选地图上亮起的事件牌');
+     await expect(page.getByTestId('tutorial-overlay-card')).toContainText('点击亮起的事件牌');
+     await expect(page.getByTestId('tutorial-overlay-card')).not.toContainText('点击已打出的');
      const target=page.locator('.is-chariot-target');
      await expect(target).toHaveCount(1);
      await expect(target).toHaveAccessibleName(`选择事件 ${event.name}`);
@@ -617,6 +633,7 @@ test('Fate 正式教程：真实开局、所有学员命令、自动他席、恢
   trace.push({id:step.id,action:step.fateCommand?.type??step.id,before:beforeSnapshot,after:await snapshot(page,after),assertions:[{name:'current-rule-step-completed',actual:after.sys.tutorial.step?.id!==step.id,expected:true}]});
  }
  const terminal=await state(page);
+ expect(animationWaits,'需实际观察演出期间教学隐藏，不能只靠无演出的对局通过').toBeGreaterThan(0);
  for(const id of expectedLessonIds)expect(observedLessons.has(id),`未走到中文规则课程：${id}`).toBe(true);
  expect(terminal.sys.tutorial.active,`终局权威状态仍显示教程活动：${JSON.stringify({tutorial:terminal.sys.tutorial,tutorialContext:terminal.tutorialContext})}`).toBe(false);expect(terminal.sys.gameover).toBeTruthy();
  await expect(page.getByRole('region',{name:'圣杯战争结果'})).toBeVisible();

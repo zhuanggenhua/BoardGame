@@ -108,7 +108,7 @@ export interface MageWarsConfigAttackProfile {
 export interface MageWarsConfigDefenseProfile {
     id: string;
     minRoll: number;
-    usesPerRound: number;
+    usesPerRound: number | null;
     ignoresStatus?: boolean;
     resolution?: MageWarsConfigDefenseResolution;
     consumesSource?: boolean;
@@ -263,6 +263,7 @@ export interface MageWarsConfigSpellCard {
     level?: number;
     range?: string;
     targetRule?: string;
+    wallExtendable?: boolean;
     attackOrTraitLine?: string;
     rulesText?: string;
     semantics?: MageWarsConfigSpellSemantics;
@@ -878,7 +879,7 @@ function readOptionalCombatProfiles(
         return {
             id,
             minRoll: assertPositiveInteger(defense.minRoll, `${entryContext}.minRoll`),
-            usesPerRound: assertPositiveInteger(defense.usesPerRound, `${entryContext}.usesPerRound`),
+            usesPerRound: defense.usesPerRound === null ? null : assertPositiveInteger(defense.usesPerRound, `${entryContext}.usesPerRound`),
             ...(ignoresStatus === undefined ? {} : { ignoresStatus }),
             ...(resolution === undefined ? {} : { resolution }),
             ...(consumesSource === undefined ? {} : { consumesSource }),
@@ -1291,6 +1292,7 @@ function buildSpellCardFromObject(object: GameConfigObject): MageWarsConfigSpell
         level: readOptionalNumber(data.level, `${object.id}.data.level`),
         range: readOptionalString(data.range),
         targetRule: readOptionalString(data.targetRule),
+        wallExtendable: typeof data.wallExtendable === 'boolean' ? data.wallExtendable : undefined,
         attackOrTraitLine,
         rulesText: readOptionalString(object.text),
         semantics: readOptionalSpellSemantics(data.semantics, `${object.id}.data.semantics`),

@@ -1,7 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import type { GameEngineConfig } from '../engineConfig';
 import { TransportStateSynchronizer } from '../transportStateSynchronizer';
-import type { TransportStateProjectionMatch } from '../stateProjection';
+import { stripStateForTraining, type TransportStateProjectionMatch } from '../stateProjection';
+
+describe('training state projection', () => {
+    it('removes logs before serialization while preserving counts and source state', () => {
+        const logEntry = { toJSON: () => { throw new Error('discarded log must not be serialized'); } };
+        const state = { core: { value: 1 }, sys: {
+            actionLog: { entries: [logEntry], label: 'actions' },
+            log: { entries: [logEntry, logEntry] },
+            eventStream: { entries: [{ id: 4 }], nextId: 5 },
+            undo: { snapshots: [{ core: {} }] },
+        } };
+        const projected = stripStateForTraining(state) as typeof state;
+        expect(projected.sys.actionLog).toEqual({ entries: [], entryCount: 1, label: 'actions' });
+        expect(projected.sys.log).toEqual({ entries: [], entryCount: 2 });
+        expect(projected.sys.eventStream.entries).toEqual([]);
+        expect(projected.sys.undo.snapshots).toEqual([]);
+        expect(state.sys.actionLog.entries).toHaveLength(1);
+    });
+});
 
 type EmittedEvent = {
     socketId: string;

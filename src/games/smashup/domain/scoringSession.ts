@@ -8,6 +8,7 @@ import {
     upsertResolutionFrame,
 } from '../../../engine/systems/resolutionStack';
 import type {
+    BaseScoredEvent,
     MinionPlayedEvent,
     PendingPostScoringAction,
     SmashUpCore,
@@ -51,6 +52,7 @@ export interface SmashUpScoringSession {
     lockedBaseRefs: SmashUpScoringBaseRef[];
     completedBaseRefs: SmashUpScoringBaseRef[];
     currentBaseRef?: SmashUpScoringBaseRef;
+    currentResult?: { baseRef: SmashUpScoringBaseRef; rankings: BaseScoredEvent['payload']['rankings'] };
     currentStep: SmashUpScoringStep;
 }
 
@@ -68,6 +70,7 @@ function buildScoringSessionFromFrame(state: MatchState<SmashUpCore>): SmashUpSc
         lockedBaseRefs?: SmashUpScoringBaseRef[];
         completedBaseRefs?: SmashUpScoringBaseRef[];
         currentBaseRef?: SmashUpScoringBaseRef;
+        currentResult?: SmashUpScoringSession['currentResult'];
     };
 
     return {
@@ -75,6 +78,7 @@ function buildScoringSessionFromFrame(state: MatchState<SmashUpCore>): SmashUpSc
         lockedBaseRefs: metadata.lockedBaseRefs ?? [],
         completedBaseRefs: metadata.completedBaseRefs ?? [],
         currentBaseRef: metadata.currentBaseRef,
+        currentResult: metadata.currentResult,
         currentStep: (frame.step as SmashUpScoringStep | undefined) ?? 'idle',
     };
 }
@@ -95,6 +99,7 @@ function buildScoringResolutionFrame(session: SmashUpScoringSession) {
             lockedBaseRefs: session.lockedBaseRefs,
             completedBaseRefs: session.completedBaseRefs,
             currentBaseRef: session.currentBaseRef,
+            currentResult: session.currentResult,
         },
     };
 }
@@ -410,6 +415,7 @@ export function markScoringBaseCompleted(
                 ? session.completedBaseRefs
                 : [...session.completedBaseRefs, baseRef],
             currentBaseRef: undefined,
+            currentResult: undefined,
         };
     });
 }

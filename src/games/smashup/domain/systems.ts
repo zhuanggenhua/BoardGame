@@ -270,7 +270,8 @@ export function createSmashUpEventSystem(): EngineSystem<SmashUpCore> {
                     if (payload.playerId === playerId) return entry;
                     return { ...entry, event: { ...entry.event, payload: { playerId: payload.playerId } } };
                 }
-                if (entry.event.type !== SU_EVENT_TYPES.REVEAL_HAND) return entry;
+                if (entry.event.type !== SU_EVENT_TYPES.REVEAL_HAND
+                    && entry.event.type !== SU_EVENT_TYPES.REVEAL_DECK_TOP) return entry;
                 const payload = entry.event.payload as { viewerPlayerId?: string; cards?: unknown[] };
                 if (payload.viewerPlayerId === 'all' || payload.viewerPlayerId === playerId) return entry;
                 return { ...entry, event: { ...entry.event, payload: { ...payload, cards: [] } } };

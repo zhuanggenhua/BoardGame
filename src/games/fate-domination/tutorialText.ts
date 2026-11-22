@@ -80,5 +80,8 @@ export function fateTutorialText(copy: FateTutorialCopy): string {
     const observer = copy.observer ? `玩家 ${Number(copy.observer.playerId)+1}${observedMaster?`（${observedMaster.name}）`:''}` : '';
     const observedEvent = copy.lessonId === 'revelation' ? `${observer}已公开从者与技能牌。`
         : copy.observer?.abilityName ? `${observer}发动「${copy.observer.abilityName}」。${ability?.includes('你')?'以下能力中的“你”指该玩家。':''}` : observer;
-    return [...(observedEvent?[observedEvent]:[]),...copy.passages.map(id => FATE_TUTORIAL_PASSAGES[id].quote), ...(ability ? [ability] : []), ...(copy.input ? [copy.input.text] : [])].join('\n\n');
+    const passages = copy.passages.map(id => FATE_TUTORIAL_PASSAGES[id].quote);
+    // 先读急行卡面，再读“这些效果”的通则，避免摘句失去指代。
+    const ruleAndAbility = source?.attackId === 'cardSurveil' && ability ? [ability, ...passages] : [...passages, ...(ability ? [ability] : [])];
+    return [...(observedEvent?[observedEvent]:[]), ...ruleAndAbility, ...(copy.input ? [copy.input.text] : [])].join('\n\n');
 }

@@ -93,15 +93,10 @@ export const ModalStackRoot = () => {
 
         if (!isLocked) {
             document.body.style.overflow = '';
-            document.body.style.paddingRight = '';
             return;
         };
 
-        const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
         document.body.style.overflow = 'hidden';
-        if (scrollbarWidth > 0) {
-            document.body.style.paddingRight = `${scrollbarWidth}px`;
-        }
 
         // 不需要清理函数，因为我们依靠锁定状态转换来恢复
     }, [isLocked]);

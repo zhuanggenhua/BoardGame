@@ -16,7 +16,8 @@ import { sampleFateMapMotion } from './mapContinuityEvidence';
 import type { FateDominationCore } from '../../src/games/fate-domination/domain';
 
 type State = MatchState<FateDominationCore>;
-const chainId = 'fate-natural-online-golden';
+// 当前单局未覆盖场地留存等复杂交互，只能作为独立自然对局证据。
+const chainId = 'fate-natural-online-core';
 const requiredScreens = {
     initial: '开局御主候选',
     master: '御主关联攻击和道具',
@@ -32,7 +33,8 @@ const requiredScreens = {
     seal: '令咒效果确认',
     'inspection-closed-control-hidden': '鼠标离开放大对象，关闭叉号隐藏',
     'inspection-close-hover': '鼠标悬浮放大对象，关闭叉号可见',
-    draft: '常规混选与正费用魔力预览',
+    'workshop-draft': '工房常规选牌与预计魔力',
+    'battle-draft': '战场暂存牌和预计合计威力',
     'confirmed-attack': '确认后已出牌与游戏服扣费',
     'riding-choice': '骑乘选择多张手牌',
     'riding-resolved': '骑乘确认后的追加出牌',
@@ -65,7 +67,7 @@ test('真实在线房自选御主从者与正式电脑对局至圣杯战争结�
     const diagnostics = attachPageDiagnostics(page);
     const run = await createEvidenceScreenshotRun(testInfo, { requireChineseName: true });
     const captureContract = JSON.stringify({
-        version: 1, gameId: 'fate-domination', evidenceCategory: 'golden', reviewFile: 'visual-review.json',
+        version: 1, gameId: 'fate-domination', evidenceCategory: 'independent', reviewFile: 'visual-review.json',
         reviewerKind: 'primary-agent',
         requiredStates: Object.entries(requiredScreens).map(([uiStateId, reason]) => ({ chainId, uiStateId, reason, viewport: 'desktop' })),
     }, null, 2);
@@ -127,6 +129,7 @@ test('真实在线房自选御主从者与正式电脑对局至圣杯战争结�
         const file = String(shots.length + 1).padStart(2, '0') + '-' + shot[0] + '.png';
         await page.screenshot({ path: path.join(run.stagingDir, file), animations: 'disabled' });
         const sha256 = createHash('sha256').update(await readFile(path.join(run.stagingDir, file))).digest('hex');
+        expect(shots.some(item => item.sha256 === sha256), `重复的 UI 状态截图：${id}`).toBe(false);
         const viewport = page.viewportSize()!;
         const note = screenshotNotes[id];
         shots.push({
@@ -226,9 +229,11 @@ test('真实在线房自选御主从者与正式电脑对局至圣杯战争结�
                         await expect.poll(() => projection.evaluate(node => getComputedStyle(node).transform)).not.toBe(beforeDrag);
                         await expect.poll(() => projection.evaluate((node) => {
                             const map = node.getBoundingClientRect();
-                            const width = Math.min(map.right, innerWidth) - Math.max(map.left, 0);
+                            const dock = document.querySelector('.fd-victory-dock')?.getBoundingClientRect();
+                            const right = Math.min(innerWidth, dock?.left ?? innerWidth);
+                            const width = Math.min(map.right, right) - Math.max(map.left, 0);
                             const height = Math.min(map.bottom, innerHeight) - Math.max(map.top, 0);
-                            return Math.min(width / Math.min(map.width, innerWidth), height / Math.min(map.height, innerHeight));
+                            return Math.min(width / Math.min(map.width, right), height / Math.min(map.height, innerHeight));
                         })).toBeGreaterThanOrEqual(.84);
                         await page.getByRole('button', { name: '复位', exact: true }).click();
                         await expect(board.locator('.fd-runtime-camera-controls span')).not.toHaveText('25%');
@@ -367,17 +372,40 @@ test('真实在线房自选御主从者与正式电脑对局至圣杯战争结�
                         await expect(mana.locator('b')).toHaveText(String(actor.mana - cost));
                         await expect(primary).toHaveText('确认攻击');
                         await expect(primary).toHaveCSS('border-top-left-radius', '3px');
-                        await mark('draft', '真人选出两张攻击牌并检查合计威力', [
+                        await mark('draft', '真人选出两张攻击牌并检查预计魔力', [
                             check('暂存两张', (await snapshot()).visible.draftCount, 2),
                             check('权威暂存为空', (await read()).core.players['0'].selectedAttackIds, []),
                             check('确认前魔力未扣', (await read()).core.players['0'].mana, actor.mana),
                             check('预计剩余魔力已显示', await mana.locator('b').textContent(), String(actor.mana - cost)),
-                        ], ['两张攻击草稿与合计威力', 'interaction-mode']);
+                        ]);
                         const withdrawn = pair.cardIds.find(id => !pair.faceDownIds.includes(id)) ?? pair.cardIds[0];
                         await card(withdrawn, true).click();
                         await expect.poll(async () => (await snapshot()).visible.draftCount).toBe(1);
                         await expect(mana.locator('b')).toHaveText(String(actor.mana - cost + (fateAttackManaCost(actor, withdrawn, pair.faceDownIds.includes(withdrawn)) ?? 0)));
                         await select(withdrawn);
+                    }
+                    if (!seen.has('workshop-draft') && actor.locationId === 'workshop') {
+                        const mana = board.getByTestId('fate-self-mana').locator('b');
+                        await expect(mana).toHaveText(String(actor.mana - cost));
+                        await expect(board.getByTestId('fate-play-summary').locator('.fd-play-power')).toHaveCount(0);
+                        await mark('workshop-draft', '在魔术工房选出两张攻击，查看预计魔力', [
+                            check('地点是魔术工房', (await read()).core.players['0'].locationId, 'workshop'),
+                            check('暂存两张', (await snapshot()).visible.draftCount, 2),
+                            check('预计剩余魔力', await mana.textContent(), String(actor.mana - cost)),
+                            check('工房不显示战场威力', await board.getByTestId('fate-play-summary').locator('.fd-play-power').count(), 0),
+                        ], ['工房两张攻击草稿与预计魔力', 'interaction-mode']);
+                        seen.add('workshop-draft');
+                    }
+                    if (!seen.has('battle-draft') && (actor.locationId === 'miyama' || actor.locationId === 'shinto')) {
+                        const power = board.getByTestId('fate-play-summary').locator('.fd-play-power');
+                        await expect(power).toBeVisible();
+                        await expect(power).toContainText('预计合计威力');
+                        await mark('battle-draft', '在战场选出两张攻击，查看暂存牌和预计合计威力', [
+                            check('暂存两张', (await snapshot()).visible.draftCount, 2),
+                            check('确认前权威暂存为空', (await read()).core.players['0'].selectedAttackIds, []),
+                            check('预计合计威力可见', await power.isVisible()),
+                        ], ['战场两张攻击草稿与预计合计威力', 'interaction-mode']);
+                        seen.add('battle-draft');
                     }
                     await clickPrimary();
                     await expect.poll(async () => (await read()).core.players['0'].normalAttackPlayed).toBe(true);
@@ -475,7 +503,8 @@ test('真实在线房自选御主从者与正式电脑对局至圣杯战争结�
                     }
                     await expect(page.getByTestId(`fate-domination-location-${destination}`)).toBeVisible();
                     if(!seen.has('effect-move'))await mark('effect-move-target', '点击已打出的急行，选择亮起的下一地点', [check('选地点前位置不变',(await read()).core.players['0'].locationId,actor.locationId)], ['急行发动后选择移动地点','target-highlight']);
-                    await page.getByTestId(`fate-domination-location-${destination}`).click();
+                    const moveTarget = page.getByTestId(`fate-domination-location-${destination}`);
+                    await (destination === 'recon' ? moveTarget.getByText('侦察', { exact: true }) : moveTarget).click();
                     await expect.poll(async () => (await read()).core.players['0'].locationId).toBe(destination);
                     const movedPawn = board.getByRole('button', {name:`玩家1位于${core.battlefield[destination].label}`,exact:true});
                     await expect.poll(() => movedPawn.evaluate(node => {
@@ -535,7 +564,7 @@ test('真实在线房自选御主从者与正式电脑对局至圣杯战争结�
         const { core, sys } = await read();
         await expect(result).toBeVisible();
         expect(core.round).toBeGreaterThan(1);
-        const requiredInteractions = ['deploy', 'investigation', 'move', 'seal', 'inspection', 'attack', 'riding', 'effect-move', 'chariot', 'chariot-handoff', 'battle'];
+        const requiredInteractions = ['deploy', 'investigation', 'move', 'seal', 'inspection', 'attack', 'workshop-draft', 'battle-draft', 'riding', 'effect-move', 'chariot', 'chariot-handoff', 'battle'];
         expect(requiredInteractions.filter(id => !seen.has(id)), '此局自然流程未触发的交互').toEqual([]);
         expect(motionFrameCounts.handoff).toBeGreaterThanOrEqual(6);
         await mark('terminal', '同一局自然推进到正式胜负结算', [
@@ -547,17 +576,17 @@ test('真实在线房自选御主从者与正式电脑对局至圣杯战争结�
         expect(new Set(steps.map(step => step.id)).size, '行为证据的动作编号必须唯一').toBe(steps.length);
         const identity = await captureEvidenceSourceIdentity(page, 'fate-domination');
         await writeFile(path.join(run.stagingDir, 'behavior-trace.json'), JSON.stringify({
-            gameId: 'fate-domination', evidenceCategory: 'golden', chainId, sourceRun: run.runId, ...identity, browserContextId, matchId,
+            gameId: 'fate-domination', evidenceCategory: 'independent', chainId, sourceRun: run.runId, ...identity, browserContextId, matchId,
             status: 'PASS', visualStatus: 'pending', fixtureBoundary: { kind: 'natural-flow', injections: [] },
             captureContract: { sha256: createHash('sha256').update(captureContract).digest('hex') },
             motionFrameCounts,
             outcome: '一名真人通过正式在线房间 UI 自选角色，与两名正式 AI 自然对局至服务器终局',
-            coverage: { actions: [...seen], rounds: [...rounds], deferred: ['真人多端', '骑乘第四张拒绝', '所有角色与效果分支'] },
+            coverage: { actions: [...seen], rounds: [...rounds], deferred: ['场地牌放置与留存', '真人多端', '骑乘第四张拒绝', '所有角色与效果分支'] },
             steps, terminalStepId: 'terminal',
             uiStates: shots.map(shot => ({ id: shot.uiStateId, stepId: shot.behaviorStepId, change: shot.uiChange, viewport: shot.viewport, viewportSize: shot.viewportSize, sha256: shot.sha256 })),
         }, null, 2));
         await promoteEvidenceScreenshotRun(run, {
-            version: 2, gameId: 'fate-domination', evidenceCategory: 'golden', capturePolicy: 'distinct-ui-state',
+            version: 2, gameId: 'fate-domination', evidenceCategory: 'independent', capturePolicy: 'distinct-ui-state',
             media: shots.map(({ sha256: _sha256, ...shot }) => ({ ...shot, sourceRevision: identity.sourceRevision })),
         });
         console.log('[Fate golden] 证据目录', run.stableDir);

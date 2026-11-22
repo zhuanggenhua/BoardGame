@@ -97,6 +97,7 @@ export const FateDominationBoard: React.FC<Props> = ({ G, dispatch, playerID, ma
     const [masterAbilityTip,setMasterAbilityTip]=useState(false);
     const [inspection, setInspection] = useState<Inspection | null>(null);
     const [fgoBattleAnchors, setFgoBattleAnchors] = useState<Partial<Record<LocationId, HTMLDivElement>>>({});
+    const [fgoAnimationPlaying, setFgoAnimationPlaying] = useState(false);
     const registerFgoBattleAnchor = React.useCallback((locationId: LocationId, element: HTMLDivElement | null) => {
         setFgoBattleAnchors(current => current[locationId] === element ? current : { ...current, [locationId]: element ?? undefined });
     }, []);
@@ -120,9 +121,9 @@ export const FateDominationBoard: React.FC<Props> = ({ G, dispatch, playerID, ma
     }, [allowHoverInspection]);
     const tutorialDisplay = React.useMemo(() => presentFateTutorial(G.sys.tutorial, {
         inspection: inspection?.pinned ? inspection : null, detail, masterAbilityTip, viewerId:actorId, detailEliminated: Boolean(detail && core.players[detail]?.eliminated), seal: usingSeal, discard: pile === 'discard' && Boolean(actor?.discard.length), deck: pile === 'deck',
-        movement: Boolean(movement.intent), postBattle:Boolean(postBattleChoice), chariotChoice: Boolean(chariotChoice && chariotChoice.playerId === actorId), attackStaged:Boolean(actor?.selectedAttackIds.length), ridingSelectionCount, publicCards:publicCardsOpen,
+        movement: Boolean(movement.intent), postBattle:Boolean(postBattleChoice), chariotChoice: Boolean(chariotChoice && chariotChoice.playerId === actorId), chariotSelecting:Boolean(chariotIntent), attackStaged:Boolean(actor?.selectedAttackIds.length), ridingSelectionCount, publicCards:publicCardsOpen, animationPlaying:fgoAnimationPlaying,
         identity: core.phase === 'preparation' && core.round === 1 && Boolean(actorId && !(core.phaseCompletedPlayerIds ?? []).includes(actorId)),
-    }), [G.sys.tutorial, inspection, detail, masterAbilityTip, core.players, usingSeal, pile, actor?.discard.length, actor?.selectedAttackIds.length, movement.intent, postBattleChoice, chariotChoice?.playerId, ridingSelectionCount, publicCardsOpen, core.phase, core.round, actorId, core.phaseCompletedPlayerIds]);
+    }), [G.sys.tutorial, inspection, detail, masterAbilityTip, core.players, usingSeal, pile, actor?.discard.length, actor?.selectedAttackIds.length, movement.intent, postBattleChoice, chariotChoice?.playerId, chariotIntent, ridingSelectionCount, publicCardsOpen, fgoAnimationPlaying, core.phase, core.round, actorId, core.phaseCompletedPlayerIds]);
     useTutorialBridge(tutorialDisplay, dispatch as (type: string, payload?: unknown) => void, `${G.sys.eventStream.nextId}:${G.sys.undo.rollbackRevision ?? 0}:${tutorialDisplay.step?.highlightTarget}:${tutorialDisplay.step?.content}`, undefined, G);
     React.useEffect(() => { setUsingSeal(false); setInspection(null); setDetail(null); setPile(null); if (G.sys.tutorial.active) setSelectedSeat(null); }, [actorId, core.currentPlayerId, core.phase, G.sys.interaction.current?.id, G.sys.tutorial.active ? `${G.sys.tutorial.step?.id}:${G.sys.undo.rollbackRevision}` : undefined]);
     React.useEffect(()=>setChariotIntent(null),[actorId,core.currentPlayerId,core.phase,G.sys.interaction.current?.id,G.sys.undo.rollbackRevision]);
@@ -168,7 +169,7 @@ export const FateDominationBoard: React.FC<Props> = ({ G, dispatch, playerID, ma
         if (!inspection || inspection.pinned) return;
         const position = () => setInspectionPosition(placeFateInspection(
             {width:window.innerWidth,height:window.innerHeight},
-            Array.from(document.querySelectorAll('.fd-runtime-hand-grid .fd-runtime-card, .fd-runtime-opponent-cards, .fd-runtime-player-rail'))
+            Array.from(document.querySelectorAll('.fd-runtime-hand-grid .fd-runtime-card, .fd-play-summary, .fd-self-identity, .fd-self-objects, .fd-master-abilities, .fd-phase-control, .fd-runtime-opponent-cards, .fd-runtime-player-rail'))
                 .map(element => element.getBoundingClientRect())
         ));
         position(); window.addEventListener('resize', position);
@@ -306,7 +307,7 @@ export const FateDominationBoard: React.FC<Props> = ({ G, dispatch, playerID, ma
     );
     return <UndoProvider value={{ G: G as MatchState<unknown>, dispatch: send, playerID, isGameOver: core.phase === 'complete', isLocalMode: !isMultiplayer }}>
   <div className="fd-runtime-table" data-testid="fate-domination-board" data-played-count={playedCardCount} data-dragging-pawn={mapDrag.point?'true':undefined} onPointerDownCapture={mapDrag.onPointerDownCapture} onClickCapture={mapDrag.onClickCapture}>
-   <FateFgoEffects state={G} viewerId={actorId} battleAnchors={fgoBattleAnchors}/>
+   <FateFgoEffects state={G} viewerId={actorId} battleAnchors={fgoBattleAnchors} onPlaybackChange={setFgoAnimationPlaying}/>
    {selectingIdentity && actor ? <FateIdentitySetup key={actor.id} masterId={actor.masterId} servantId={actor.servantId}
     available={(kind,id) => kind === 'master'
       ? !fateIdentityTaken(core,actor.id,'masterId',id) && validate(attackDraft.state,{type:'SELECT_MASTER',playerId:actor.id,payload:{masterId:id}}).valid

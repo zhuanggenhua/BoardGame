@@ -48,7 +48,7 @@ export const MUSKETEERS_MINIONS: MinionCardDef[] = [
 ];
 
 export const MOUNTIES_ACTIONS: ActionCardDef[] = [
-    { id: 'mounties_eh', type: 'action', subtype: 'special', name: '嗯？', nameEn: 'Eh?', faction: MOUNTIES, abilityTags: ['special'], count: 1, specialTiming: 'triggered', playNeedsMinion: true, playTargetMinionController: 'self', activatableAbilities: [{ kind: 'special', zone: 'discard', window: 'playCards' }], previewRef: { type: 'atlas', atlasId: CARD_ATLAS, index: 26 } },
+    { id: 'mounties_eh', type: 'action', subtype: 'special', name: '嗯？', nameEn: 'Eh?', faction: MOUNTIES, abilityTags: ['special'], count: 1, specialTiming: 'triggered', playNeedsMinion: true, playTargetMinionController: 'self', previewRef: { type: 'atlas', atlasId: CARD_ATLAS, index: 26 } },
     { id: 'mounties_bring_em_in', type: 'action', subtype: 'ongoing', name: '带进来', nameEn: "Bring 'Em In", faction: MOUNTIES, abilityTags: ['ongoing'], count: 1, ongoingTarget: 'minion', playNeedsMinion: true, playTargetMinionController: 'any', previewRef: { type: 'atlas', atlasId: CARD_ATLAS, index: 27 } },
     { id: 'mounties_when_calls_the_badge', type: 'action', subtype: 'standard', name: '呼叫警徽', nameEn: 'When Calls the Badge', faction: MOUNTIES, abilityTags: ['onPlay', 'special'], count: 1, responseWindowTiming: 'beforeScoring', responseWindowNeedsBase: true, previewRef: { type: 'atlas', atlasId: CARD_ATLAS, index: 31 } },
     { id: 'mounties_always_get_our_man', type: 'action', subtype: 'standard', name: '总是抓住我们的人', nameEn: 'Always Get Our Man', faction: MOUNTIES, abilityTags: ['onPlay'], count: 1, previewRef: { type: 'atlas', atlasId: CARD_ATLAS, index: 33 } },

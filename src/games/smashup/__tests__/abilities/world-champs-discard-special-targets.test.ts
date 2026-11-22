@@ -11,7 +11,7 @@ describe('世界冠军弃牌堆 special 目标族', () => {
         initAllAbilities();
     });
 
-    it('Eh 在弃牌堆中应暴露为点随从的 special，而不是 base-first special', () => {
+    it('Eh 在弃牌堆中不能通过自身特殊能力发动', () => {
         const core = makeState({
             players: {
                 '0': makePlayer('0', {
@@ -30,12 +30,10 @@ describe('世界冠军弃牌堆 special 目标族', () => {
         });
 
         const options = getDiscardSpecialOptions(core, '0');
-        expect(options).toHaveLength(1);
-        expect(options[0]?.allowedBaseIndices).toEqual([0]);
-        expect(options[0]?.allowedMinionUids).toEqual(['ally-a', 'ally-b']);
+        expect(options).toHaveLength(0);
     });
 
-    it('Eh 从弃牌堆发动时应直接吃掉所点随从，不再进入二段随从 prompt', () => {
+    it('Eh 在弃牌堆中不能作为自身特殊能力发动', () => {
         const initial = makeMatchState(makeState({
             players: {
                 '0': makePlayer('0', {
@@ -69,11 +67,7 @@ describe('世界冠军弃牌堆 special 目标族', () => {
             },
         } as any);
 
-        expect(result.success).toBe(true);
-        expect(result.finalState.sys.interaction?.current).toBeUndefined();
-        expect(result.finalState.core.players['0'].hand.some(card => card.uid === 'eh-discard')).toBe(true);
-        expect(result.finalState.core.players['0'].discard.some(card => card.uid === 'eh-discard')).toBe(false);
-        const allyB = result.finalState.core.bases[1].minions.find(minion => minion.uid === 'ally-b');
-        expect(allyB?.tempPowerModifier).toBe(1);
+        expect(result.success).toBe(false);
+        expect(result.finalState.core.players['0'].discard.some(card => card.uid === 'eh-discard')).toBe(true);
     });
 });

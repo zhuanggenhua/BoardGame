@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
+import { GAME_CATEGORIES } from '../../shared/gameCategories';
 
-export type Category = 'All' | 'card' | 'dice' | 'abstract' | 'wargame' | 'casual' | 'tools';
+export type Category = 'All' | (typeof GAME_CATEGORIES)[number][0];
 
 interface CategoryPillsProps {
     activeCategory: Category;
@@ -8,29 +9,20 @@ interface CategoryPillsProps {
     variant?: 'classic' | 'platform';
 }
 
-const categories: Category[] = ['All', 'card', 'dice', 'abstract', 'wargame', 'casual', 'tools'];
-
-const categoryLabelKeys: Record<Category, string> = {
-    All: 'category.all',
-    card: 'category.card',
-    dice: 'category.dice',
-    abstract: 'category.abstract',
-    wargame: 'category.wargame',
-    casual: 'category.casual',
-    tools: 'category.tools',
-};
-
 export const CategoryPills = ({ activeCategory, onSelect, variant = 'classic' }: CategoryPillsProps) => {
     const { t } = useTranslation('common');
+    const catalog: Array<{ id: Category; label: string }> = [{ id: 'All', label: t('category.all') }, ...GAME_CATEGORIES.map(([id, label]) => ({ id, label: t(`category.${id}`, { defaultValue: label }) }))];
+    const shown = catalog;
 
     return (
         <div className="w-full">
             <div className={variant === 'platform' ? 'platform-category-list' : 'flex w-full flex-wrap items-center justify-center gap-2 px-1 py-1 font-serif sm:gap-3 sm:px-2 md:gap-6 md:px-6 md:py-2'}>
-                {categories.map((category) => {
+                {shown.map(({ id: category, label }) => {
                     const isActive = activeCategory === category;
                     return (
                         <button
                             key={category}
+                            data-category={category}
                             aria-pressed={isActive}
                             onClick={() => onSelect(category)}
                             className={variant === 'platform' ? 'platform-category-button' : `
@@ -38,7 +30,7 @@ export const CategoryPills = ({ activeCategory, onSelect, variant = 'classic' }:
                                 ${isActive ? 'text-parchment-base-text font-bold' : 'text-parchment-light-text hover:text-parchment-base-text'}
                             `}
                         >
-                            {t(categoryLabelKeys[category])}
+                            {label}
                             {variant === 'classic' && <span className={`underline-center ${isActive ? '!left-0 !w-full' : ''}`} />}
                         </button>
                     );

@@ -30,6 +30,7 @@ import { RevealOverlay, resolveRevealSuppressionRules } from '../ui/RevealOverla
 import { applyPlayerViewToState } from '../../../engine/ai/playerView';
 import { createEventStreamSystem } from '../../../engine/systems/EventStreamSystem';
 import { makeMatchState, makeState } from './helpers';
+import { smashUpLatencyConfig } from '../latencyConfig';
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({
@@ -70,6 +71,31 @@ afterEach(() => {
 
 const PLAYER_IDS = ['0', '1'];
 
+it('只有新产生揭示牌事件的出牌等待服务器确认', () => {
+    const animation = smashUpLatencyConfig.optimistic?.animationMode?.[SU_COMMANDS.PLAY_ACTION];
+    expect(typeof animation).toBe('function');
+    if (typeof animation !== 'function') throw new Error('缺少动态动画策略');
+    const previous = makeMatchState(makeState());
+    const ordinary = structuredClone(previous);
+    ordinary.sys.eventStream.entries.push({ id: ordinary.sys.eventStream.nextId++, event: {
+        type: 'su:action_played', payload: {}, timestamp: 1,
+    } });
+    expect(animation(previous, ordinary)).toBe('optimistic');
+    const reveal = structuredClone(ordinary);
+    reveal.sys.eventStream.entries.push({ id: reveal.sys.eventStream.nextId++, event: {
+        type: SU_EVENTS.REVEAL_DECK_TOP, payload: {}, timestamp: 1,
+    } });
+    expect(animation(previous, reveal)).toBe('wait-confirm');
+    expect(animation(reveal, reveal)).toBe('optimistic');
+    for (const command of ['SYS_INTERACTION_RESPOND', 'ADVANCE_PHASE']) {
+        const mode = smashUpLatencyConfig.optimistic?.animationMode?.[command];
+        expect(typeof mode).toBe('function');
+        if (typeof mode !== 'function') throw new Error(`缺少 ${command} 的动态动画策略`);
+        expect(mode(previous, reveal)).toBe('wait-confirm');
+        expect(mode(previous, ordinary)).toBe('optimistic');
+    }
+});
+
 it('私下查看手牌的事件只能进入指定玩家的传输视图', () => {
     const state = makeMatchState(makeState());
     state.sys.eventStream = {
@@ -84,8 +110,11 @@ it('私下查看手牌的事件只能进入指定玩家的传输视图', () => {
             { id: 3, event: { type: SU_EVENTS.REVEAL_HAND, payload: {
                 targetPlayerId: '1', viewerPlayerId: 'all', cards: [{ uid: 'public-card', defId: 'wizard_neophyte' }], reason: 'test',
             }, timestamp: 3 } },
+            { id: 4, event: { type: SU_EVENTS.REVEAL_DECK_TOP, payload: {
+                targetPlayerId: '0', viewerPlayerId: '0', cards: [{ uid: 'private-deck-card', defId: 'wizard_neophyte' }], reason: 'test',
+            }, timestamp: 4 } },
         ],
-        nextId: 4, maxEntries: 200,
+        nextId: 5, maxEntries: 200,
     };
     const config = { domain: SmashUpDomain, systems: [createEventStreamSystem(), createSmashUpEventSystem()] } as any;
     const ownerView = applyPlayerViewToState(config, state, '0');
@@ -96,6 +125,9 @@ it('私下查看手牌的事件只能进入指定玩家的传输视图', () => {
     expect(JSON.stringify(spectatorView.sys.eventStream)).not.toContain('private-card');
     expect(JSON.stringify(otherView.sys.eventStream)).toContain('public-card');
     expect(JSON.stringify(spectatorView.sys.eventStream)).toContain('public-card');
+    expect(JSON.stringify(ownerView.sys.eventStream)).toContain('private-deck-card');
+    expect(JSON.stringify(otherView.sys.eventStream)).not.toContain('private-deck-card');
+    expect(JSON.stringify(spectatorView.sys.eventStream)).not.toContain('private-deck-card');
 });
 
 function createRunner() {

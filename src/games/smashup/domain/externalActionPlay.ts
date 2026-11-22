@@ -13,7 +13,7 @@ import {
     type AbilityProgram,
 } from './abilityRuntime';
 import { getCardDef } from '../data/cards';
-import type { ActionCardDef, ActiveDuel, FusionCardDef, SmashUpCore, SmashUpEvent } from './types';
+import { SU_EVENTS, type ActionCardDef, type ActiveDuel, type FusionCardDef, type SmashUpCore, type SmashUpEvent } from './types';
 
 function getPlayedActionDefinition(
     defId: string,
@@ -44,6 +44,7 @@ export interface ExternalActionAbilityContinuationContext {
     playerId: PlayerId;
     cardUid: string;
     defId: string;
+    actionPlayOrdinal?: number;
     timestamp: number;
     baseIndex?: number;
     targetBaseIndex?: number;
@@ -83,6 +84,7 @@ const resolveExternalActionAbilityAfterEventsProgram = createEffectProgram<
         playerId: context.playerId,
         cardUid: context.cardUid,
         defId: context.defId,
+        actionPlayOrdinal: context.actionPlayOrdinal,
         baseIndex,
         targetBaseIndex: context.targetBaseIndex,
         targetMinionUid: context.targetMinionUid,
@@ -113,6 +115,7 @@ const emitExternalActionEventsThenContinueProgram = createEffectProgram<
         playerId: context.playerId,
         cardUid: context.cardUid,
         defId: context.defId,
+        actionPlayOrdinal: context.actionPlayOrdinal,
         timestamp: context.timestamp,
         baseIndex: context.baseIndex,
         targetBaseIndex: context.targetBaseIndex,
@@ -175,14 +178,24 @@ export function appendResolvedActionAbility(params: {
         };
     }
 
+    let actionPlayOrdinal = params.state.core.players[params.playerId]?.actionCardsPlayedThisTurn ?? 0;
+    let matchedOrdinal: number | undefined;
+    const actionEvents = params.events.map(event => {
+        if (event.type !== SU_EVENTS.ACTION_PLAYED || event.payload.playerId !== params.playerId) return event;
+        actionPlayOrdinal += 1;
+        if (event.payload.cardUid !== params.cardUid) return event;
+        matchedOrdinal = event.payload.actionPlayOrdinal ?? actionPlayOrdinal;
+        return { ...event, payload: { ...event.payload, actionPlayOrdinal: matchedOrdinal } };
+    });
     const result = executeAbilityProgram(emitExternalActionEventsThenContinueProgram, {
         matchState: params.state,
         random: params.random,
-        actionEvents: params.events,
+        actionEvents,
         nextProgram,
         playerId: params.playerId,
         cardUid: params.cardUid,
         defId: params.defId,
+        actionPlayOrdinal: matchedOrdinal,
         timestamp: params.timestamp,
         baseIndex: params.baseIndex,
         targetBaseIndex: params.targetBaseIndex,

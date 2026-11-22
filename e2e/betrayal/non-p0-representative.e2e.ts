@@ -997,7 +997,7 @@ const resolveAttackDamageAllocation = async (
     await expect(page.getByTestId('betrayal-damage-allocation-confirm')).toBeDisabled();
     const traitDamage = page.getByTestId(`betrayal-damage-allocation-trait-${options.trait}`);
     for (let index = 0; index < amount; index += 1) {
-        await traitDamage.click();
+        await page.getByTestId(`betrayal-damage-allocation-trait-${options.trait}-increase`).click();
     }
     await expect(traitDamage).toHaveAttribute('data-damage-selected-count', String(amount));
     await expect(page.getByTestId('betrayal-damage-allocation-confirm')).toBeEnabled();
@@ -1236,9 +1236,18 @@ test.describe('山屋惊魂非 P0 发布级代表链', () => {
         await saveScreenshot(page, CROSSBOW_ADJACENT_ATTACK_SELECTED_SCREENSHOT);
         await enterAttackTargeting(page);
 
-        await expectTraitorTargetHighlighted(page, 'hallway', traitorPlayerId);
+        const traitorToken = await expectTraitorTargetHighlighted(page, 'hallway', traitorPlayerId);
         await expect(page.getByTestId('betrayal-line-of-sight-overlay')).toHaveCount(0);
         await saveScreenshot(page, CROSSBOW_ADJACENT_ATTACK_TARGET_SCREENSHOT);
+        const targetBounds = await traitorToken.boundingBox();
+        if (!targetBounds) throw new Error('十字弓目标缺少场景位置');
+        await page.mouse.move(targetBounds.x + targetBounds.width / 2, targetBounds.y + targetBounds.height / 2);
+        await page.mouse.wheel(0, -450);
+        await setHarnessRandomQueue(page, [0.5, 0.5, 0, 0, 0, 0]);
+        await clickBetrayalSceneFigure(traitorToken);
+        await expect(page.getByTestId('betrayal-room-grid')).toHaveAttribute('data-combat-motion', 'attack');
+        await expect(page.getByTestId('betrayal-recent-roll-panel')).toBeVisible();
+        expect((await readWeaponAttackState(page)).recentRoll?.attack?.weaponCardId).toBe('crossbow');
 
         assertNoFatalFrontendErrors([{ label: 'betrayal-non-p0-crossbow-adjacent-attack', diagnostics }]);
     });
@@ -1282,10 +1291,15 @@ test.describe('山屋惊魂非 P0 发布级代表链', () => {
         await saveScreenshot(page, GUN_ATTACK_SELECTED_SCREENSHOT);
 
         const traitorToken = await expectTraitorTargetHighlighted(page, 'entrance-hall', traitorPlayerId);
+        const targetBounds = await traitorToken.boundingBox();
+        if (!targetBounds) throw new Error('枪的目标缺少场景位置');
+        await page.mouse.move(targetBounds.x + targetBounds.width / 2, targetBounds.y + targetBounds.height / 2);
+        await page.mouse.wheel(0, -450);
         await saveScreenshot(page, GUN_ATTACK_TARGET_SCREENSHOT);
 
         await setHarnessRandomQueue(page, [0.5, 0.5, 0, 0, 0, 0]);
         await clickBetrayalSceneFigure(traitorToken);
+        await expect(page.getByTestId('betrayal-room-grid')).toHaveAttribute('data-combat-motion', 'attack');
 
         await expect(page.getByTestId('betrayal-room-latest-feedback')).toContainText('使用枪');
         await expect(page.getByTestId('betrayal-room-latest-feedback')).toContainText('physical damage');
@@ -1304,6 +1318,7 @@ test.describe('山屋惊魂非 P0 发布级代表链', () => {
         expect(afterAttackRoll.recentRoll?.attack?.previousDamageToDefender).toBeGreaterThan(0);
         expect(afterAttackRoll.recentRoll?.attack?.previousDamageToAttacker).toBe(0);
         expect(afterAttackRoll.usedCardIdsThisTurn).toContain('gun');
+        await page.getByTestId('betrayal-roll-continue').click();
         await resolveAttackDamageAllocation(page, {
             playerId: traitorPlayerId,
             damageKind: 'physical',
@@ -1321,11 +1336,6 @@ test.describe('山屋惊魂非 P0 发布级代表链', () => {
         );
         expect(afterAllocation.attackerTraits).toEqual(beforeAttack.attackerTraits);
         await expect(page.getByTestId('betrayal-attack-weapon-gun')).toHaveCount(0);
-        const gunAttackRollBackdrop = page.getByTestId('betrayal-roll-review-backdrop');
-        await expect(gunAttackRollBackdrop).toHaveAttribute('data-backdrop-dismiss', 'disabled');
-        await gunAttackRollBackdrop.click({ position: { x: 16, y: 16 } });
-        await expect(page.getByTestId('betrayal-recent-roll-panel')).toBeVisible();
-        await page.getByTestId('betrayal-roll-continue').click();
         await expect(page.getByTestId('betrayal-recent-roll-panel')).toHaveCount(0);
         await expect(page.getByTestId('betrayal-action-rail')).toBeVisible();
         await expect(page.getByTestId('betrayal-board')).toBeVisible();

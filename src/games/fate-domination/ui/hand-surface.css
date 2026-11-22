@@ -78,15 +78,18 @@
 .fd-skill-cards { justify-content: flex-start; }
 .fd-skill-slot > .fd-runtime-card-shell { width: 100%; }
 .fd-skill-slot > .fd-runtime-card-shell:has(:focus-visible) { z-index: 30; }
+:is(.fd-attack-cards, .fd-played-cards) > .fd-runtime-card-shell:has(> .fd-runtime-card:focus-visible, > .fd-card-inspect:focus-visible) { z-index: 30; }
 @media (hover: hover) and (pointer: fine) {
-    .fd-skill-slot:has(> .fd-runtime-card-shell:is(:hover, :focus-within)) { z-index: 31; }
+    .fd-skill-slot:has(> .fd-runtime-card-shell:hover) { z-index: 31; }
+    :is(.fd-attack-cards, .fd-played-cards) > .fd-runtime-card-shell:has(> .fd-runtime-card:hover) { z-index: 31; }
     .fd-attack-cards .fd-runtime-card:hover:not(.is-riding-selected) { outline: 1px solid #dcc68c; outline-offset: -1px; }
 }
 .fd-card-inspect { pointer-events: none; }
+.fd-runtime-card-shell:has(> :is(.fd-runtime-card, .fd-card-inspect):focus-visible) > .fd-card-inspect { pointer-events:auto; opacity:1; }
 @media (hover: hover) and (pointer: fine) {
     .fd-runtime-card-shell:hover > .fd-card-inspect,
     .fd-card-inspect:focus-visible { pointer-events: auto; opacity: 1; }
-    .fd-runtime-card-shell:is(:hover, :focus-within) .fd-face-down-label { right: 40px; }
+    .fd-runtime-card-shell:is(:hover, :has(> :is(.fd-runtime-card, .fd-card-inspect):focus-visible)) .fd-face-down-label { right: 40px; }
 }
 @media (hover: none), (pointer: coarse) {
     .fd-card-inspect { display: none; }
@@ -161,9 +164,18 @@
 .fd-attack-cards, .fd-skill-cards { justify-content: flex-start; }
 .fd-hand-parallel > .fd-runtime-card-shell + .fd-runtime-card-shell,
 .fd-hand-parallel > .fd-skill-slot + .fd-skill-slot { margin-left: var(--fd-card-gap); }
-/* 悬浮不改牌的叠放顺序，放大镜仍留在可见牌面内。 */
+/* 满载时整牌可以置前，但其余牌仍按原本露出的部分接收指针。 */
 :is(.fd-attack-cards, .fd-played-cards) > .fd-runtime-card-shell:not(:last-child) { --fd-card-overlap: max(0px, calc(-1 * var(--fd-card-gap))); }
-:is(.fd-attack-cards, .fd-played-cards) .fd-card-inspect { right: calc(.25rem + var(--fd-card-overlap, 0px)); }
+@media (hover: hover) and (pointer: fine) {
+    :is(.fd-attack-cards, .fd-played-cards) > .fd-runtime-card-shell:not(:last-child) > .fd-runtime-card { pointer-events:none; }
+    :is(.fd-attack-cards, .fd-played-cards) > .fd-runtime-card-shell:not(:last-child) > .fd-runtime-card::before,
+    :is(.fd-attack-cards, .fd-played-cards) > .fd-runtime-card-shell:not(:last-child) > .fd-runtime-card::after { content:''; position:absolute; pointer-events:auto; }
+    :is(.fd-attack-cards, .fd-played-cards) > .fd-runtime-card-shell:not(:last-child) > .fd-runtime-card::before { inset:0 auto 0 0; width:calc(100% - var(--fd-card-overlap)); }
+    /* 顶部通道让鼠标从本牌进入右上角放大镜。 */
+    :is(.fd-attack-cards, .fd-played-cards) > .fd-runtime-card-shell:not(:last-child) > .fd-runtime-card::after { inset:0 0 auto; height:44px; }
+}
+/* 整张悬浮牌置前后，放大镜贴在该牌右上角。 */
+:is(.fd-attack-cards, .fd-played-cards) .fd-card-inspect { right: .25rem; }
 .fd-hand-parallel > .fd-runtime-card-shell,
 .fd-skill-slot > .fd-runtime-card-shell { transition: translate .18s ease, filter .18s ease; }
 /* 教程点名的出牌须露出完整牌面和点击区，同时保持原来位置。 */

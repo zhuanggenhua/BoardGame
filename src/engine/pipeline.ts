@@ -466,6 +466,7 @@ function runAfterEventsRounds<TCore, TCommand extends Command, TEvent extends Ga
     const initialState = currentState;
     const progressKeys = new Set<string>();
     let roundBudget = maxRounds;
+    let eventStreamDrainRoundUsed = false;
 
 
 
@@ -475,6 +476,8 @@ function runAfterEventsRounds<TCore, TCommand extends Command, TEvent extends Ga
         let hasNewEvents = false;
         let hasStateChange = false;
         const roundEvents: GameEvent[] = [];
+        const finalRoundProducers: string[] | undefined = round + 1 === roundBudget ? [] : undefined;
+        const finalRoundInputTypes = finalRoundProducers ? [...new Set(ctx.events.map(event => event.type))].slice(0, 12) : [];
 
 
 
@@ -485,6 +488,9 @@ function runAfterEventsRounds<TCore, TCommand extends Command, TEvent extends Ga
             
             const result = system.afterEvents(ctx);
             if (!result) continue;
+            if (finalRoundProducers && (result.state && result.state !== currentState || result.events?.length)) {
+                finalRoundProducers.push(system.id);
+            }
             if (result.state) {
                 if (result.state !== currentState) {
                     hasStateChange = true;
@@ -575,7 +581,15 @@ function runAfterEventsRounds<TCore, TCommand extends Command, TEvent extends Ga
         if (!hasNewEvents && !hasStateChange) break;
 
         if (domain.getAfterEventsProgressKeys && round + 1 === roundBudget) {
-            throw new Error(`afterEvents 未能在 ${roundBudget} 轮内收敛`);
+            // 最后一轮可能只是将上一轮事件写入事件流；多执行一轮确认已静止，仍保留不收敛保护。
+            if (!eventStreamDrainRoundUsed && !hasNewEvents
+                && finalRoundProducers?.length === 1 && finalRoundProducers[0] === 'eventStream') {
+                eventStreamDrainRoundUsed = true;
+                roundBudget += 1;
+                continue;
+            }
+            const eventTypes = [...new Set(roundEvents.map(event => event.type))].slice(0, 12);
+            throw new Error(`afterEvents 未能在 ${roundBudget} 轮内收敛; systems=${finalRoundProducers?.join(',') || 'none'}; events=${eventTypes.join(',') || 'none'}; input=${finalRoundInputTypes.join(',') || 'none'}`);
         }
 
         // 下一轮只看本轮产生的新事件（已应用拦截/替换）

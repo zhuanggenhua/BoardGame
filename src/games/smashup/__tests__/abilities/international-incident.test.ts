@@ -3637,7 +3637,7 @@ describe('国际事件四派系代表性玩法行为', () => {
             && event.payload.reason === 'base_bastion_saint_gervais')).toBe(false);
     });
 
-    it('骑警嗯？暴露弃牌堆 special，命令结算后 +1、回手且每回合只用一次', () => {
+    it('骑警嗯？在弃牌堆中不能通过自身特殊能力打出', () => {
         const core = makeState({
             players: {
                 '0': makePlayer('0', {
@@ -3661,10 +3661,7 @@ describe('国际事件四派系代表性玩法行为', () => {
         });
 
         const options = getDiscardSpecialOptions(core, '0');
-        expect(options).toHaveLength(1);
-        expect(options[0]?.sourceId).toBe('mounties_eh');
-        expect(options[0]?.allowedBaseIndices).toEqual([0, 1]);
-        expect(options[0]?.allowedMinionUids).toEqual(['ally-a', 'ally-b']);
+        expect(options).toHaveLength(0);
 
         const resolved = runCommand(makeMatchState(core), {
             type: SU_COMMANDS.ACTIVATE_SPECIAL,
@@ -3672,12 +3669,8 @@ describe('国际事件四派系代表性玩法行为', () => {
             payload: { discardCardUid: 'eh-discard', baseIndex: 1, targetMinionUid: 'ally-b' },
         } as never, FIXED_RANDOM);
 
-        expect(resolved.success).toBe(true);
-        expect(resolved.finalState.sys.interaction?.current).toBeUndefined();
-        expect(resolved.finalState.core.bases[1].minions[0].tempPowerModifier).toBe(1);
-        expect(resolved.finalState.core.players['0'].hand.map(card => card.uid)).toContain('eh-discard');
-        expect(resolved.finalState.core.players['0'].discard.map(card => card.uid)).not.toContain('eh-discard');
-        expect(resolved.finalState.core.players['0'].usedDiscardPlayAbilities).toContain('mounties_eh');
+        expect(resolved.success).toBe(false);
+        expect(resolved.finalState.core.players['0'].discard.map(card => card.uid)).toContain('eh-discard');
         expect(getDiscardSpecialOptions(resolved.finalState.core, '0')).toHaveLength(0);
     });
 
@@ -3703,7 +3696,7 @@ describe('国际事件四派系代表性玩法行为', () => {
         expect(getDiscardSpecialOptions(core, '0')).toHaveLength(0);
     });
 
-    it('骑警嗯？在下一回合重新打出第一张行动后恢复可用', () => {
+    it('骑警嗯？不会因为换回合而从弃牌堆获得发动入口', () => {
         const core = makeState({
             players: {
                 '0': makePlayer('0', {
@@ -3739,7 +3732,7 @@ describe('国际事件四派系代表性玩法行为', () => {
         };
 
         expect(afterFirstAction.players['0'].usedDiscardPlayAbilities).toBeUndefined();
-        expect(getDiscardSpecialOptions(afterFirstAction, '0')).toHaveLength(1);
+        expect(getDiscardSpecialOptions(afterFirstAction, '0')).toHaveLength(0);
     });
 
     it('骑警带进来、Dudlee、挪过去和北方搬运者补齐移动触发与目标限制', () => {

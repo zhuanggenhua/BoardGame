@@ -1443,6 +1443,7 @@ export class AdminService implements OnModuleInit {
             {
                 $project: {
                     gameName: 1,
+                    endedAt: 1,
                     duration: { $subtract: ["$endedAt", "$createdAt"] }
                 }
             },
@@ -1457,7 +1458,9 @@ export class AdminService implements OnModuleInit {
                     _id: "$gameName",
                     totalDuration: { $sum: "$duration" },
                     avgDuration: { $avg: "$duration" },
-                    count: { $sum: 1 }
+                    count: { $sum: 1 },
+                    recentCount: { $sum: { $cond: [{ $gte: ['$endedAt', new Date(Date.now() - 30 * 86400_000)] }, 1, 0] } },
+                    recentDuration: { $sum: { $cond: [{ $gte: ['$endedAt', new Date(Date.now() - 30 * 86400_000)] }, '$duration', 0] } }
                 }
             },
             { $sort: { totalDuration: -1 } }
@@ -1467,7 +1470,9 @@ export class AdminService implements OnModuleInit {
             gameName: s._id || 'Unknown',
             totalDuration: Math.round(s.totalDuration || 0),
             avgDuration: Math.round(s.avgDuration || 0),
-            count: s.count || 0
+            count: s.count || 0,
+            recentCount: s.recentCount || 0,
+            recentDuration: Math.round(s.recentDuration || 0)
         }));
     }
 

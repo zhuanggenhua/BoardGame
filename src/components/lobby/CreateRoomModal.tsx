@@ -18,6 +18,7 @@ import clsx from 'clsx';
 import type { GameManifestEntry, GameSetupField, GameSetupSelectOption } from '../../shared/gameManifest.types';
 import { UI_Z_INDEX } from '../../core';
 import { useHomeV2CompactLandscape } from '../../hooks/ui/useHomeV2CompactLandscape';
+import { showModalDialog } from '../../lib/showModalDialog';
 import type { AiDifficultyLevel, AiSeatController } from '../../engine/ai';
 import {
     DEFAULT_AI_MINIMUM_ACTION_DELAY_MS,
@@ -417,7 +418,7 @@ export const CreateRoomModal = ({
         if (!isOpen || isHomeV2Style) return;
         const dialog = platformDialogRef.current;
         if (!dialog) return;
-        dialog.showModal();
+        showModalDialog(dialog);
         return () => { if (dialog.open) dialog.close(); };
     }, [isOpen, isHomeV2Style]);
     const isCompactHomeV2Layout = isHomeV2Style && isCompactLandscape;

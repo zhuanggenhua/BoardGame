@@ -406,6 +406,7 @@ export interface BoardDamageImpactPresetProps {
   numberFontScale?: number;
   numberColorClass?: string;
   numberDurationSeconds?: number;
+  numberDelayMs?: number;
   pulseColor?: string;
   shakeDuration?: number;
   impactEffects?: ImpactEffects;
@@ -434,6 +435,7 @@ export const BoardDamageImpactPreset: React.FC<BoardDamageImpactPresetProps> = (
   numberFontScale = 1.45,
   numberColorClass = 'text-amber-50',
   numberDurationSeconds = 1.2,
+  numberDelayMs = 0,
   pulseColor,
   shakeDuration = 620,
   impactEffects = { shake: true, hitStop: true },
@@ -488,6 +490,7 @@ export const BoardDamageImpactPreset: React.FC<BoardDamageImpactPresetProps> = (
           numberFontScale={numberFontScale}
           numberColorClass={numberColorClass}
           numberDurationSeconds={numberDurationSeconds}
+          numberDelayMs={numberDelayMs}
           quality={quality}
           slashDurationMs={slashDurationMs}
           slashActiveMs={slashActiveMs}
@@ -768,6 +771,7 @@ export interface BoardProjectileAttackPresetProps {
   damageNumberFontScale?: number;
   damageNumberColorClass?: string;
   damageNumberDurationSeconds?: number;
+  damageNumberDelayMs?: number;
   pulseColor?: string;
   impactBurstPreset?: BoardBurstPresetName;
   impactBurstColors?: string[];
@@ -813,6 +817,7 @@ export const BoardProjectileAttackPreset: React.FC<BoardProjectileAttackPresetPr
   damageNumberFontScale = 1.45,
   damageNumberColorClass = 'text-amber-50',
   damageNumberDurationSeconds = 1.2,
+  damageNumberDelayMs = 0,
   pulseColor,
   impactBurstPreset = 'explosionStrong',
   impactBurstColors,
@@ -896,6 +901,7 @@ export const BoardProjectileAttackPreset: React.FC<BoardProjectileAttackPresetPr
           numberFontScale={damageNumberFontScale}
           numberColorClass={damageNumberColorClass}
           numberDurationSeconds={damageNumberDurationSeconds}
+          numberDelayMs={damageNumberDelayMs}
           pulseColor={pulseColor}
           shakeDuration={shakeDuration}
           impactEffects={impactEffects}

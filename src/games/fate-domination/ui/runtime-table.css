@@ -1,5 +1,8 @@
 .fd-runtime-table { position: relative; width: 100%; height: 100%; min-height: 600px; overflow: clip; background: #121916; color: #f0e7d0; font-family: 'Microsoft YaHei', sans-serif; }
 .fd-runtime-top { position: absolute; top: 0; left: 0; right: 0; z-index: 10; height: 72px; display: flex; align-items: center; justify-content: space-between; padding: 12px 24px; background: linear-gradient(#101612f5,#101612a8,transparent); pointer-events: none; }
+.fd-runtime-table:has(.fd-runtime-map-overlay[data-moving="true"]) .fd-runtime-top { background:transparent; text-shadow:0 1px 4px #000; }
+.fd-runtime-table:has(.fd-runtime-map-overlay[data-moving="true"]) .fd-runtime-top > div:first-child { position:relative; isolation:isolate; }
+.fd-runtime-table:has(.fd-runtime-map-overlay[data-moving="true"]) .fd-runtime-top > div:first-child::before { content:''; position:absolute; inset:-12px -24px; z-index:-1; background:radial-gradient(ellipse, #101612ed 35%, transparent 80%); }
 .fd-runtime-top h1 { margin: 0; font-size: 24px; letter-spacing: .16em; }
 .fd-runtime-top small { font-size: 9px; letter-spacing: .2em; color: #b5a67c; }
 .fd-runtime-top > span { font-size: 13px; color: #d6c18d; }
@@ -28,6 +31,20 @@
 .fd-runtime-seat-summary > span { display:block; font-size:11px; white-space:nowrap; color:#ded4b9; }
 /* 对方出牌直接平铺；离开后的宽限时间由席位交互负责。 */
 .fd-runtime-opponent-cards { position:fixed; pointer-events:auto; max-height:180px; overflow:auto; scrollbar-width:thin; }
+
+@media (min-width:1180px) and (min-height:660px) {
+ .fd-runtime-player-rail:has(.fd-runtime-seat:nth-child(5)) {
+  top:76px;
+  height:calc(100% - 154px - var(--fd-hand-floor) - var(--fd-hand-card-width) * 214 / 148);
+ }
+ .fd-runtime-seat-list:has(.fd-runtime-seat:nth-child(5)) { gap:4px; }
+ .fd-runtime-seat-list:has(.fd-runtime-seat:nth-child(5)) .fd-runtime-seat-row { padding:2px 3px; }
+ .fd-runtime-seat-list:has(.fd-runtime-seat:nth-child(5)) .fd-runtime-avatar { flex-basis:56px; width:56px; height:44px; }
+ .fd-runtime-seat-list:has(.fd-runtime-seat:nth-child(5)) .fd-runtime-master-avatar { width:42px; height:42px; }
+ .fd-runtime-seat-list:has(.fd-runtime-seat:nth-child(5)) .fd-runtime-servant-avatar { width:28px; height:28px; }
+ .fd-runtime-seat-list:has(.fd-runtime-seat:nth-child(5)) .fd-runtime-seat-summary { min-height:44px; padding-block:4px; }
+ .fd-runtime-seat-list:has(.fd-runtime-seat:nth-child(5)) .fd-avatar-elimination { top:21px; width:60px; }
+}
 .fd-runtime-public-cards { display:flex; flex-wrap:nowrap; width:100%; padding:4px; box-sizing:border-box; container-type:inline-size; }
 .fd-runtime-public-cards button, .fd-runtime-public-cards .fd-hidden-played-card { flex:0 0 112px; width:112px; aspect-ratio:148/214; padding:0; border:0; background:transparent; }
 .fd-runtime-public-cards > * + * { margin-left:min(8px, calc((100cqw - var(--fd-public-count, 1) * 112px) / max(1, var(--fd-public-count, 1) - 1))); }
@@ -118,7 +135,7 @@
 .fd-discard-cards { display:flex; gap:16px; overflow-x:auto; padding:4px 4px 16px; }
 .fd-discard-cards > button { flex:0 0 180px; border:0; padding:0; background:transparent; cursor:zoom-in; }
 
-/* HUD anchors are independent overlays; the map camera always uses the full viewport. */
+/* HUD anchors stay fixed independently of the board camera. */
 .fd-runtime-table { --fd-hud-inline:96px; --fd-hud-bottom:96px; }
 @media(max-width:1900px) {
  .fd-runtime-table { --fd-hud-inline:40px; --fd-hud-bottom:72px; }

@@ -77,8 +77,10 @@ export class GameSubmissionsService {
         const validated = validateGameRulesFile(file);
         const url = await this.storage.upload({ userId: ownerId, packageId: `submission-${id}`, fileName: validated.fileName, fileBuffer: file.buffer, contentType: validated.contentType });
         const rulesDocument = { url, name: validated.name, size: validated.size };
+        const previous = record.rulesDocuments ?? (record.rulesDocument ? [record.rulesDocument] : []);
+        const rulesDocuments = [...previous.filter(item => item.url !== url), rulesDocument];
         const updated = await this.records.findOneAndUpdate({ ownerId, submissionId: id, status: { $ne: 'pending' }, updatedAt: record.updatedAt },
-            { $set: { rulesDocument, status: 'draft' }, $unset: { reviewRevision: 1, reviewerId: 1 } }, { new: true });
+            { $set: { rulesDocuments, rules: '', status: 'draft' }, $unset: { rulesDocument: 1, reviewRevision: 1, reviewerId: 1 } }, { new: true });
         if (!updated) throw new ConflictException('投稿已发生变化，请刷新后重试上传');
         return { rulesDocument };
     }
@@ -89,20 +91,29 @@ export class GameSubmissionsService {
         if (record.status === 'approved' && !record.gameId) throw new ConflictException('投稿正在收录，请稍后再修改规则文件');
         return record;
     }
-    async removeRules(ownerId: string, id: string) {
+    async removeRules(ownerId: string, id: string, url?: string) {
         const record = await this.rulesEditable(ownerId, id);
+        const remaining = url ? (record.rulesDocuments ?? (record.rulesDocument ? [record.rulesDocument] : [])).filter(item => item.url !== url) : [];
         const updated = await this.records.findOneAndUpdate({ ownerId, submissionId: id, status: { $ne: 'pending' }, updatedAt: record.updatedAt },
-            { $set: { status: 'draft' }, $unset: { rulesDocument: 1, reviewRevision: 1, reviewerId: 1 } }, { new: true });
+            { $set: { status: 'draft', ...(remaining.length ? { rulesDocuments: remaining } : {}) }, $unset: { rulesDocument: 1, ...(!remaining.length ? { rulesDocuments: 1 } : {}), reviewRevision: 1, reviewerId: 1 } }, { new: true });
         if (!updated) throw new ConflictException('投稿已发生变化，请刷新后重试');
         return { removed: true };
     }
     async submit(ownerId: string, id: string) {
+        const current = await this.owned(ownerId, id);
+        if (current.status === 'pending') {
+            await this.games.assertSubmissionEditable(ownerId, current.gameId);
+            return this.review(undefined, id, { decision: 'approved', revision: current.updatedAt.toISOString() });
+        }
+        if (current.status === 'approved' && !current.gameId && current.reviewRevision) {
+            return this.review(undefined, id, { decision: 'approved', revision: current.reviewRevision });
+        }
         const record = await this.editable(ownerId, id);
         validateExternalFields(record);
         const updated = await this.records.findOneAndUpdate({ ownerId, submissionId: id, status: { $ne: 'pending' }, updatedAt: record.updatedAt },
             { $set: { status: 'pending', reviewComment: '' }, $unset: { reviewRevision: 1, reviewerId: 1 } }, { new: true });
         if (!updated) throw new ConflictException('投稿已送审或已发生变化，请刷新');
-        return updated;
+        return this.review(undefined, id, { decision: 'approved', revision: updated.updatedAt.toISOString() });
     }
     async withdraw(ownerId: string, id: string) {
         const record = await this.owned(ownerId, id);
@@ -128,8 +139,21 @@ export class GameSubmissionsService {
         }
         return { deleted: true };
     }
+    async removeByAdmin(gameId: string) {
+        const record = await this.records.findOne({ gameId, deletedAt: { $exists: false } });
+        if (!record) throw new NotFoundException('没有找到已上传的作品');
+        const deletedAt = new Date();
+        const result = await this.records.updateOne({ _id: record._id, updatedAt: record.updatedAt, deletedAt: { $exists: false } }, { $set: { deletedAt } });
+        if (!result.modifiedCount) throw new ConflictException('作品已发生变化，请刷新后重试');
+        try { await this.games.unpublishSubmission(record.submissionId, gameId); }
+        catch (error) {
+            await this.records.updateOne({ _id: record._id, deletedAt }, { $unset: { deletedAt: 1 } });
+            throw error;
+        }
+        return { deleted: true };
+    }
     pending() { return this.records.find({ deletedAt: { $exists: false }, $or: [{ status: 'pending' }, { status: 'approved', gameId: { $exists: false } }] }).sort({ updatedAt: 1 }); }
-    async review(reviewerId: string, id: string, data: ReviewSubmissionDto) {
+    async review(reviewerId: string | undefined, id: string, data: ReviewSubmissionDto) {
         let record = await this.records.findOne({ submissionId: id, status: 'pending', updatedAt: new Date(data.revision), deletedAt: { $exists: false } });
         const retry = !record && data.decision === 'approved'
             ? await this.records.findOne({ submissionId: id, status: 'approved', gameId: { $exists: false }, reviewRevision: data.revision }) : null;
@@ -146,7 +170,7 @@ export class GameSubmissionsService {
             }, { new: true });
         if (!reviewed) throw new ConflictException('投稿审核时发生变化，请刷新');
         if (data.decision === 'approved') {
-            const gameId = await this.games.publishSubmission(reviewed.submissionId, reviewed.ownerId, reviewed, reviewed.coverUrl, reviewed.rulesDocument, reviewed.webZipName);
+            const gameId = await this.games.publishSubmission(reviewed.submissionId, reviewed.ownerId, reviewed, reviewed.coverUrl, reviewed.rulesDocument, reviewed.webZipName, reviewed.rulesDocuments);
             await this.records.updateOne({ submissionId: id, status: 'approved', updatedAt: reviewed.updatedAt }, { $set: { gameId } });
             reviewed.gameId = gameId;
         }

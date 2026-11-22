@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -67,6 +67,13 @@ type ViewportBox = { left: number; top: number; width: number; height: number };
 
 type AttackDiceGroup = { results: number[]; critical?: boolean[] };
 
+const diceRevealCompleteMs = (count: number) => count > 0
+    ? ATTACK_DIE_REVEAL_MS + (count - 1) * ATTACK_DIE_REVEAL_STAGGER_MS + MAGE_WARS_FX_TIMING.diceResultSettleMs
+    : 0;
+const diceVisibleDurationMs = (count: number) => Math.max(
+    MAGE_WARS_FX_TIMING.meleeResultVisibleMs, diceRevealCompleteMs(count) + 1_200,
+);
+
 function AttackDiceFeedback({
     diceResults,
     diceCritical,
@@ -75,6 +82,8 @@ function AttackDiceFeedback({
     visibleDurationMs,
     kind,
     wallRolls,
+    sourceAnchorId,
+    targetAnchorId,
 }: {
     diceResults: number[];
     diceCritical?: boolean[];
@@ -83,8 +92,46 @@ function AttackDiceFeedback({
     visibleDurationMs: number;
     kind: 'melee' | 'ranged' | 'heal';
     wallRolls?: AttackDiceGroup[];
+    sourceAnchorId?: string;
+    targetAnchorId?: string;
 }) {
     const { t } = useTranslation('game-mage-wars');
+    const reducedMotion = useReducedMotion() === true;
+    const contentRef = useRef<HTMLDivElement>(null);
+    const [offsetX, setOffsetX] = React.useState(0);
+    useLayoutEffect(() => {
+        let frame = 0;
+        let currentOffset = 0;
+        const update = () => {
+            const content = contentRef.current;
+            if (!content) {
+                frame = requestAnimationFrame(update);
+                return;
+            }
+            const bounds = content.getBoundingClientRect();
+            const anchorIds = [sourceAnchorId, targetAnchorId].filter((id): id is string => Boolean(id));
+            const protectedRects = anchorIds.flatMap((id) => {
+                const escaped = id.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+                const element = document.querySelector(`[data-object-id="${escaped}"], [data-testid="mage-wars-zone-mage-entity"][data-player-id="${escaped}"]`);
+                return element ? [element.getBoundingClientRect()] : [];
+            });
+            const overlaps = (dx: number) => protectedRects.some((rect) => bounds.left + dx < rect.right
+                && bounds.right + dx > rect.left && bounds.top < rect.bottom && bounds.bottom > rect.top);
+            if (protectedRects.length && overlaps(0)) {
+                const left = Math.min(...protectedRects.map((rect) => rect.left)) - bounds.right - 32;
+                const right = Math.max(...protectedRects.map((rect) => rect.right)) - bounds.left + 32;
+                const candidates = [left, right].filter((dx) => bounds.left + dx >= 12
+                    && bounds.right + dx <= window.innerWidth - 12 && !overlaps(dx));
+                if (candidates.length) {
+                    currentOffset += candidates.sort((a, b) => Math.abs(a) - Math.abs(b))[0];
+                    setOffsetX(currentOffset);
+                }
+            }
+            frame = requestAnimationFrame(update);
+        };
+        frame = requestAnimationFrame(update);
+        return () => cancelAnimationFrame(frame);
+    }, [sourceAnchorId, targetAnchorId, diceResults.length]);
     if (diceResults.length === 0 && effectDieResult === undefined) return null;
 
     const titleKey = wallRolls ? 'diceResult.wallPassage' : kind === 'heal'
@@ -118,7 +165,7 @@ function AttackDiceFeedback({
             exit={{ opacity: 0, scale: 0.8, y: -20 }}
             transition={{ duration: 0.3, ease: 'easeOut' }}
         >
-            <div className="flex flex-col items-center gap-[0.8vw]">
+            <div ref={contentRef} className="flex flex-col items-center gap-[0.8vw]" style={{ transform: `translateX(${offsetX}px)` }}>
                 {wallRolls ? (
                     <div className="flex max-w-[90vw] flex-wrap justify-center gap-3" data-testid="mage-wars-wall-attack-rolls">
                         {wallRolls.map((roll, index) => (
@@ -132,9 +179,11 @@ function AttackDiceFeedback({
                                         <AttackDie key={dieIndex} result={result} index={dieIndex} critical={roll.critical?.[dieIndex]} />
                                     ))}
                                 </div>
-                                <div className="text-lg font-black" data-testid="mage-wars-wall-attack-roll-total">
+                                <motion.div initial={{ opacity: reducedMotion ? 1 : 0 }} animate={{ opacity: 1 }}
+                                    transition={{ delay: reducedMotion ? 0 : diceRevealCompleteMs(roll.results.length) / 1000, duration: 0 }}
+                                    className="text-lg font-black" data-testid="mage-wars-wall-attack-roll-total">
                                     {roll.results.reduce((sum, result) => sum + result, 0)}
-                                </div>
+                                </motion.div>
                             </div>
                         ))}
                     </div>
@@ -147,10 +196,10 @@ function AttackDiceFeedback({
                     {t(titleKey)}
                 </div>
                 <div
-                    className="flex max-w-[34rem] items-center justify-center gap-[1.2vw]"
+                    className="flex max-w-[min(90vw,42rem)] flex-wrap items-center justify-center gap-[1.2vw]"
                     data-testid="mage-wars-fx-attack-dice-content"
                 >
-                    {diceResults.slice(0, 6).map((result, index) => (
+                    {diceResults.map((result, index) => (
                         <AttackDie key={`${index}-${result}`} result={result} index={index} critical={diceCritical?.[index]} />
                     ))}
                     {effectDieResult !== undefined ? (
@@ -158,13 +207,12 @@ function AttackDiceFeedback({
                     ) : null}
                 </div>
                 <motion.div
-                    initial={{ opacity: 1, y: 0 }}
+                    initial={{ opacity: reducedMotion ? 1 : 0, y: 0 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0 }}
+                    transition={{ delay: reducedMotion ? 0 : diceRevealCompleteMs(diceResults.length) / 1000, duration: 0 }}
                     className="text-center text-[1.6vw] font-black tracking-wide"
                     style={{
                         color: resultColor,
-                        opacity: 1,
                         WebkitTextStroke: '0.06vw #111111',
                         paintOrder: 'stroke fill',
                         textShadow: '0 0.06vw 0 #111, 0 -0.06vw 0 #111, 0.06vw 0 0 #111, -0.06vw 0 0 #111, 0 0.18vw 0.24vw rgba(0,0,0,0.9)',
@@ -971,14 +1019,6 @@ export const AttackImpactRenderer: React.FC<FxRendererProps> = ({
     const wallRolls = event.params?.wallRolls as AttackDiceGroup[] | undefined;
     const rangeKind = event.params?.rangeKind === 'melee' || wallRolls ? 'melee' : 'ranged';
 
-    useTimedImpactAndComplete(
-        rangeKind === 'melee' ? cell : undefined,
-        rangeKind === 'melee' ? onImpact : undefined,
-        rangeKind === 'melee' ? onComplete : undefined,
-        MAGE_WARS_FX_TIMING.meleeStrikeMs,
-        MAGE_WARS_FX_TIMING.meleeResultVisibleMs,
-    );
-
     const damage = (event.params?.damageAmount as number | undefined) ?? 1;
     const attackIntensity = event.ctx.intensity === 'strong' ? 'strong' : 'normal';
     const attackColors = mageWarsFxColors('attack', attackIntensity === 'strong');
@@ -998,6 +1038,16 @@ export const AttackImpactRenderer: React.FC<FxRendererProps> = ({
         ? event.params.rawEffectDieResult
         : undefined;
     const quality = resolveEventQuality(event);
+    const reducedMotion = useReducedMotion() === true;
+    const resultDelayMs = reducedMotion ? 0 : diceRevealCompleteMs(diceResults.length);
+    const visibleDurationMs = diceVisibleDurationMs(diceResults.length);
+    useTimedImpactAndComplete(
+        rangeKind === 'melee' ? cell : undefined,
+        rangeKind === 'melee' ? onImpact : undefined,
+        rangeKind === 'melee' ? onComplete : undefined,
+        MAGE_WARS_FX_TIMING.meleeStrikeMs,
+        visibleDurationMs,
+    );
 
     useEffect(() => {
         if (!(globalThis as typeof globalThis & { __E2E_TEST_MODE__?: boolean }).__E2E_TEST_MODE__) return;
@@ -1064,6 +1114,7 @@ export const AttackImpactRenderer: React.FC<FxRendererProps> = ({
                         numberFontScale={MAGE_WARS_ATTACK_FX_TUNING.damageNumberFontScale}
                         numberColorClass={MAGE_WARS_ATTACK_FX_TUNING.damageNumberColorClass}
                         numberDurationSeconds={MAGE_WARS_ATTACK_FX_TUNING.damageNumberDurationSeconds}
+                        numberDelayMs={Math.max(0, resultDelayMs - MAGE_WARS_FX_TIMING.meleeStrikeMs)}
                         pulseColor={MAGE_WARS_ATTACK_FX_TUNING.pulseColor}
                         shakeDuration={MAGE_WARS_ATTACK_FX_TUNING.shakeDuration}
                         impactEffects={MAGE_WARS_ATTACK_FX_TUNING.impactEffects}
@@ -1078,9 +1129,11 @@ export const AttackImpactRenderer: React.FC<FxRendererProps> = ({
                     diceCritical={diceCritical}
                     effectDieResult={effectDieResult}
                     rawEffectDieResult={rawEffectDieResult}
-                    visibleDurationMs={MAGE_WARS_FX_TIMING.meleeResultVisibleMs}
+                    visibleDurationMs={visibleDurationMs}
                     kind="melee"
                     wallRolls={wallRolls}
+                    sourceAnchorId={sourceAnchorId ?? undefined}
+                    targetAnchorId={targetAnchorId ?? undefined}
                 />
             </>
         );
@@ -1103,7 +1156,7 @@ export const AttackImpactRenderer: React.FC<FxRendererProps> = ({
                 travelDurationMs={MAGE_WARS_FX_TIMING.rangedAttackTravelMs}
                 travelMotionEasing={MAGE_WARS_ATTACK_FX_TUNING.projectileMotionEasing}
                 completeMs={Math.max(
-                    MAGE_WARS_FX_TIMING.meleeResultVisibleMs,
+                    visibleDurationMs,
                     source && !sameCell(source, cell)
                         ? MAGE_WARS_FX_TIMING.projectileRangedCompleteMs
                         : MAGE_WARS_FX_TIMING.projectileSameCellCompleteMs
@@ -1116,6 +1169,7 @@ export const AttackImpactRenderer: React.FC<FxRendererProps> = ({
                 damageNumberFontScale={MAGE_WARS_ATTACK_FX_TUNING.damageNumberFontScale}
                 damageNumberColorClass={MAGE_WARS_ATTACK_FX_TUNING.damageNumberColorClass}
                 damageNumberDurationSeconds={MAGE_WARS_ATTACK_FX_TUNING.damageNumberDurationSeconds}
+                damageNumberDelayMs={Math.max(0, resultDelayMs - (source && !sameCell(source, cell) ? MAGE_WARS_FX_TIMING.rangedAttackTravelMs : 0))}
                 pulseColor={MAGE_WARS_ATTACK_FX_TUNING.pulseColor}
                 showImpactBurst={MAGE_WARS_ATTACK_FX_TUNING.showImpactBurst}
                 showRedPulse={MAGE_WARS_ATTACK_FX_TUNING.showRedPulse}
@@ -1135,8 +1189,10 @@ export const AttackImpactRenderer: React.FC<FxRendererProps> = ({
                 diceCritical={diceCritical}
                 effectDieResult={effectDieResult}
                 rawEffectDieResult={rawEffectDieResult}
-                visibleDurationMs={MAGE_WARS_FX_TIMING.meleeResultVisibleMs}
+                visibleDurationMs={visibleDurationMs}
                 kind="ranged"
+                sourceAnchorId={sourceAnchorId ?? undefined}
+                targetAnchorId={targetAnchorId ?? undefined}
             />
         </>
     );
@@ -1156,16 +1212,16 @@ export const HealingImpactRenderer: React.FC<FxRendererProps> = ({
         [event.params],
     );
     const hasDice = diceResults.length > 0;
-    const lastShownDie = Math.min(diceResults.length, 6) - 1;
     const numberDelayMs = hasDice
-        ? ATTACK_DIE_REVEAL_MS + lastShownDie * ATTACK_DIE_REVEAL_STAGGER_MS + MAGE_WARS_FX_TIMING.diceResultSettleMs
+        ? diceRevealCompleteMs(diceResults.length)
         : 0;
+    const visibleDurationMs = diceVisibleDurationMs(diceResults.length);
     useTimedImpactAndComplete(
         cell,
         onImpact,
         onComplete,
         0,
-        hasDice ? MAGE_WARS_FX_TIMING.meleeResultVisibleMs : 1_100,
+        hasDice ? visibleDurationMs : 1_100,
     );
 
     if (!cell) return null;
@@ -1200,8 +1256,9 @@ export const HealingImpactRenderer: React.FC<FxRendererProps> = ({
             {hasDice ? (
                 <AttackDiceFeedback
                     diceResults={diceResults}
-                    visibleDurationMs={MAGE_WARS_FX_TIMING.meleeResultVisibleMs}
+                    visibleDurationMs={visibleDurationMs}
                     kind="heal"
+                    targetAnchorId={targetAnchorId ?? undefined}
                 />
             ) : null}
         </>

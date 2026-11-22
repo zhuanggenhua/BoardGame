@@ -1,0 +1,3 @@
+Talisman by Polyfork, https://polyfork.dev/asset/talisman-10123f
+Licensed under Creative Commons Attribution 4.0 International: https://creativecommons.org/licenses/by/4.0/
+Modified in the game renderer by removing its mount and applying a green tint to match the holy symbol card.

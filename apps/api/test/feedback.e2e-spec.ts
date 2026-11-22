@@ -3511,6 +3511,7 @@ describe('Feedback Module (e2e)', () => {
                 gameName: 'smashup',
                 actionLog: JSON.stringify([{ timestamp: 1, actorId: '1', kind: 'PLAY_CARD', event: { type: 'CARD_PLAYED' } }]),
                 clientContext: {
+                    failedAsset: { path: '/assets/GameRulesDocumentLink-AbCd1234.css', observedAt: '2026-11-22T01:02:03.000Z', responseStatus: 404, probeResult: 'response', probeStatus: 200, probeRedirected: false, privateField: 'private-canary' },
                     route: '/play/smashup/match/abc',
                     mode: 'online',
                     matchId: 'abc',
@@ -3580,7 +3581,7 @@ describe('Feedback Module (e2e)', () => {
                     name: 'TypeError',
                     stack: 'TypeError: ...',
                     source: 'react.error_boundary',
-                    jsStack: 'TypeError: ...\n    at CardPanel',
+                    jsStack: 'TypeError: ...\n    at CardPanel (https://easyboardgame.top/assets/index-AbCd1234.js:12:345)',
                     componentStack: '\n    at CardPanel\n    at MatchRoomWithAudio',
                 },
             })
@@ -3593,6 +3594,9 @@ describe('Feedback Module (e2e)', () => {
         expect(accepted.body.clientContext?.appCommitSha).toBe('abc123def456');
         expect(accepted.body.clientContext?.appBuildTime).toBe('2026-06-19T10:00:00.000Z');
         expect(accepted.body.clientContext?.appReleaseChannel).toBe('production');
+        const savedContext = (await feedbackModel.findById(accepted.body._id).lean())?.clientContext;
+        expect(savedContext?.failedAsset).toEqual({ path: '/assets/GameRulesDocumentLink-AbCd1234.css', observedAt: '2026-11-22T01:02:03.000Z', responseStatus: 404, probeResult: 'response', probeStatus: 200, probeRedirected: false });
+        expect(accepted.body.clientContext?.failedAsset).toEqual(savedContext?.failedAsset);
         expect(accepted.body.clientContext?.activeElement?.testId).toBeUndefined();
         expect(accepted.body.clientContext?.activeElement?.tagName).toBe('button');
         expect(accepted.body.clientContext?.lastUserAction?.type).toBe('click');
@@ -3601,6 +3605,7 @@ describe('Feedback Module (e2e)', () => {
         expect(accepted.body.clientContext?.recentRouteChanges).toHaveLength(2);
         expect(accepted.body.clientContext?.pageFlags?.isGamePage).toBe(true);
         expect(accepted.body.errorContext?.name).toBe('TypeError');
+        expect(accepted.body.errorContext?.location).toEqual({ bundle: 'AbCd1234', line: 12, column: 345 });
         expect(accepted.body.errorContext?.jsStack).toBeUndefined();
         expect(accepted.body.errorContext?.componentStack).toBeUndefined();
     });

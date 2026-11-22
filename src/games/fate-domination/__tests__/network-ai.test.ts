@@ -58,6 +58,38 @@ async function networkAi(seed:string,controllers:Record<string,AiSeatController>
 }
 const controllers:Record<string,AiSeatController>={'0':{type:'human'},'1':{type:'local-ai',minimumActionDelayMs:0},'2':{type:'local-ai',minimumActionDelayMs:0}};
 
+it('正式游戏服 AI 响应海魔放置选择并交还行动权', async () => {
+    await networkAi('field-attack-ai-response', { '0': { type: 'human' }, '1': controllers['1'], '2': { type: 'human' } }, (state, random) => {
+        const { core } = state;
+        const player = core.players['1'];
+        const gilles = FATE_SERVANTS.find(servant => servant.id === 'servant-gilles')!;
+        core.phase = 'action';
+        core.round = 3;
+        core.currentPlayerId = '1';
+        core.situation = FATE_SITUATIONS.find(situation => situation.id === 'sit1')!;
+        core.battlefield.miyama.playerIds = ['1'];
+        core.battlefield.miyama.eventCards = [];
+        player.servantId = gilles.id;
+        player.skills = gilles.skillCards!.map(skill => ({ ...skill, id: `${skill.id}:1` }));
+        player.locationId = 'miyama';
+        player.mana = 12;
+        player.hand = [{ id: 'field-ai-basic', definitionId: 'cardB1' }];
+        const result = executePipeline({ domain: FateDominationDomain, systems: engineConfig.systems }, state,
+            { type: 'CONFIRM_ATTACK', playerId: '1', payload: { cardIds: ['sc_gilles_np:1', 'field-ai-basic'], faceDownIds: [], round: 3 } }, random, ids);
+        expect(result.success, result.error).toBe(true);
+        expect(result.state.sys.interaction.current?.playerId).toBe('1');
+        return result.state;
+    }, async ({ read, client }) => {
+        await expect.poll(async () => (await read()).core.battlefieldAttacks, { timeout: 15_000 })
+            .toEqual([{ playerId: '1', skillId: 'sc_gilles_np:1', locationId: 'miyama' }]);
+        await expect.poll(async () => (await read()).core.currentPlayerId, { timeout: 15_000 }).toBe('0');
+        const state = await read();
+        expect(state.core.players['1'].mana).toBe(4);
+        expect(state.core.players['1'].activeSkills).not.toContain('sc_gilles_np:1');
+        await expect.poll(() => (client.latestState as State | undefined)?.core.battlefieldAttacks).toEqual(state.core.battlefieldAttacks);
+    });
+}, 30_000);
+
 it.each([
     { card: undefined, result: '独胜', scores: { '0': 0, '1': 4, '2': 0 } },
     { card: 'cardB1', result: '并列获胜', scores: { '0': 1, '1': 3, '2': 0 } },
@@ -230,6 +262,57 @@ it('库·丘林从正式在线开局付费打出战斗续行，在同一行动�
         expect(committed[movement]).toMatchObject({ payload: { manaSpent: 0, mode: 'effect' } });
         expect(terminal.core.round).toBe(11);
         expect(terminal.core.gameResult?.winner).toBe(lancer.id);
+    }, { useLobbySetup: true });
+}, 60_000);
+
+it.each([
+    {
+        seed: 'fate-ai-full-roster-25', saberId: '2', masterId: 'm_sakura', round: 10,
+        windPayments: [{ round: 10, mana: 7, other: 'sc_saber_1' }],
+        abilities: ['sc_saber_2', 'sc_saber_1'], powers: [['0', 3], ['1', 5], ['2', 9]], reward: 11,
+    },
+    {
+        seed: 'fate-ai-full-roster-355', saberId: '1', masterId: 'm_iliya', round: 11,
+        windPayments: [{ round: 1, mana: 8, other: 'sc_saber_np' }, { round: 11, mana: 10, other: 'sc_saber_np' }],
+        abilities: ['sc_saber_2', 'sc_saber_np'], powers: [['1', 28], ['0', 1]], reward: 9,
+    },
+])('阿尔托莉雅从正式在线开局实付风王结界费用，发动后按更新的威力结算（$seed）', async ({
+    seed, saberId, masterId, round, windPayments, abilities, powers, reward,
+}) => {
+    await networkAi(seed, controllers, undefined, async match => {
+        const { core } = await match.read();
+        expect(core.players[saberId]).toMatchObject({ masterId, servantId: 'servant-saber', hand: [], isRevealed: false });
+        expect((match.client.latestState as State).core.players[saberId].servantId).toBe('');
+        await match.send('ADVANCE_PHASE', { identities: { masterId: core.players['0'].masterId, servantId: 'servant-rider' } });
+
+        const committed = new Map<number, { round: number; event: FateDominationEvent }>();
+        let eventRound = 1;
+        const terminal = await finishNetworkFateMatch(match, '0', state => {
+            for (const { id, event } of state.sys.eventStream.entries) {
+                if (committed.has(id)) continue;
+                committed.set(id, { round: eventRound, event: event as FateDominationEvent });
+                if (event.type === 'BATTLE_RESOLVED') eventRound = (event as BattleResolvedEvent).payload.nextRound;
+            }
+        });
+        const history = [...committed.values()];
+        const payments = history.flatMap(({ round, event }) => {
+            if (event.type !== 'ATTACKS_CONFIRMED' || event.payload.playerId !== saberId
+                || !event.payload.cardIds.some(id => id.startsWith('sc_saber_2:'))) return [];
+            return [{ round, mana: event.payload.manaSpent, other: event.payload.cardIds.find(id => !id.startsWith('sc_saber_2:'))?.split(':')[0] }];
+        });
+        expect(payments).toEqual(windPayments);
+        const battleEvents = history.filter(entry => entry.round === round).map(entry => entry.event);
+        const uses = battleEvents.filter((event): event is FateAbilityUsedEvent => event.type === 'FATE_ABILITY_USED'
+            && event.payload.playerId === saberId && event.payload.skillId.startsWith('sc_saber_'));
+        expect(uses.map(({ payload }) => [payload.skillId.split(':')[0], payload.manaSpent]))
+            .toEqual(abilities.map(id => [id, 0]));
+        const resolved = battleEvents.find(event => event.type === 'LOCATION_RESOLVED' && event.payload.locationId === 'miyama');
+        const results = resolved?.type === 'LOCATION_RESOLVED' ? resolved.payload.results : undefined;
+        expect(results?.map(item => [item.playerId, item.power])).toEqual(powers);
+        expect(results).toContainEqual(expect.objectContaining({ playerId: saberId, status: 'representative-win', totalVictoryPoints: reward }));
+        expect(terminal.core.round).toBe(11);
+        expect(terminal.core.gameResult).toMatchObject({ winner: saberId, victoryCondition: 'excalibur' });
+        expect((match.client.latestState as State).core.players[saberId].servantId).toBe('servant-saber');
     }, { useLobbySetup: true });
 }, 60_000);
 

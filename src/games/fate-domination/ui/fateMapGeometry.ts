@@ -3,6 +3,9 @@ import { fateOccupiedDeploymentSlots } from '../domain/deployment';
 
 const SHINTO_FIRST_FREE_ROW = 124;
 
+export const FATE_BOARD_SIZE = { width: 1927, height: 1179 } as const;
+export const FATE_VICTORY_TRACK_LEFT = 1438;
+
 // H 区是从下向上计数的四列十行。中心取自 1927×1179 正式运行棋盘。
 const VICTORY_COLUMNS = [1512, 1624, 1735, 1846];
 const VICTORY_ROWS = [1091, 979, 868, 757, 645, 533, 421, 309, 198, 86];
@@ -41,10 +44,11 @@ export function fateFieldAttackSlots(core: FateDominationCore, locationId: Locat
   return fateFieldAttackSlotBounds(locationId).flatMap((bounds, index) => reserved.has(index) ? [] : [{ ...bounds, index }]);
 }
 
-/** 地利都被占用时，牌留在战场内，并为新都第一排普通棋子留出空间。 */
+/** 地利都被占用时，避开普通部署点、普通棋子与两张事件牌。 */
 export function fateFieldAttackFallbackBounds(locationId: LocationId, index: number) {
     const room = FATE_MAP_ROOMS[locationId];
     const offset = locationId === 'shinto' ? SHINTO_FIRST_FREE_ROW + 56 : 74;
+    if (locationId === 'miyama') return { left: room.x + 503 - index * 75, top: room.y + offset, width: 70 };
     return { left: room.x + 700 - index * 95, top: room.y + offset, width: 88 };
 }
 

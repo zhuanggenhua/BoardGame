@@ -8,11 +8,12 @@ import { resolveGameDescription, resolveGameDisplayName } from '../lobby/gameDet
 import { ImplementationStatusRibbon } from '../game/framework/ImplementationStatusRibbon';
 import type { LobbyGamePlayerCounts } from '../../hooks/useLobbyStats';
 import { isExternalGameId } from '../../shared/externalGames';
+import { GAME_CATEGORY_LABELS } from '../../shared/gameCategories';
 
 const EMPTY_PLAYER_COUNTS: LobbyGamePlayerCounts = { online: 0, waiting: 0 };
 
 export type PlatformCatalogGame = Pick<GameConfig, 'id' | 'titleKey' | 'descriptionKey' | 'thumbnail' | 'statusTag'>
-    & Partial<Pick<GameConfig, 'playersKey' | 'category'>>;
+    & Partial<Pick<GameConfig, 'playersKey' | 'tags' | 'playerOptions'>> & { category?: string; gameMode?: import('../../shared/gameCategories').GameMode; minPlayers?: number; maxPlayers?: number };
 
 interface PlatformGameCardProps {
     game: PlatformCatalogGame;
@@ -37,7 +38,7 @@ export function PlatformGameCard({ game, mode, favorite, favoritePending, onOpen
     const external = isExternalGameId(game.id);
     const visiblePlayerCounts = hasPlayerCounts && !external ? playerCounts ?? EMPTY_PLAYER_COUNTS : undefined;
     const players = game.playersKey ? t(game.playersKey, { defaultValue: game.playersKey }) : '';
-    const category = game.category ? t(`common:category.${game.category}`, { defaultValue: game.category }) : '';
+    const category = game.category ? t(`common:category.${game.category}`, { defaultValue: GAME_CATEGORY_LABELS[game.category] ?? game.category }) : '';
     const meta = [players, category].filter(Boolean).join(' · ');
     return <article className={`platform-game-card${mode === 'discover' && (visiblePlayerCounts || external) ? ' has-presence' : ''}`} data-game-id={game.id} data-pressed={mobile && pressed || undefined}>
         <div className="platform-game-surface">

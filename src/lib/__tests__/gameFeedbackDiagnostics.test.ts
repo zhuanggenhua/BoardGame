@@ -64,6 +64,25 @@ describe('gameFeedbackDiagnostics', () => {
         expect(JSON.stringify(snapshot)).not.toContain('hand');
     });
 
+    it('选族反馈保留匿名进度并可重复投影，不泄露派系和玩家标识', () => {
+        const state = {
+            core: {
+                turnOrder: ['private-player-a', 'private-player-b'], currentPlayerIndex: 1,
+                factionSelection: { mode: 'snakeDraft', phase: 'selecting', factionsPerPlayer: 2,
+                    draftTurnOrder: ['private-player-b', 'private-player-a'],
+                    playerSelections: { 'private-player-a': ['hidden-faction-a'], 'private-player-b': [] },
+                    completedPlayers: [], takenFactions: ['hidden-faction-a'] },
+            },
+            sys: { phase: 'factionSelect', revision: 1 },
+        } as any;
+        const once = JSON.parse(buildGameFeedbackStateSnapshot(state)!);
+        expect(once.core.factionSelection).toEqual({ mode: 'snakeDraft', phase: 'selecting', factionsPerPlayer: 2,
+            currentPlayerIndex: 1, selectionCounts: [0, 1], completedCount: 0 });
+        expect(buildGameFeedbackStateSnapshot(once)).toBe(JSON.stringify(once, null, 2));
+        expect(JSON.stringify(once)).not.toContain('private-player');
+        expect(JSON.stringify(once)).not.toContain('hidden-faction');
+    });
+
     it('派系摘要保留公开事件类别，但不公开派系选择或操作日志正文', () => {
         const actionLog = buildGameFeedbackActionLog({
             core: {

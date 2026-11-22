@@ -23,6 +23,7 @@ const ACTION_ICON_BY_ID: Partial<Record<ActionBarAction["id"], LucideIcon>> = {
   move: Footprints,
   monsterMove: Footprints,
   monsterAttack: Swords,
+  attackTraitor: Swords,
   bloodFromStoneSetupPlacement: House,
   bloodFromStoneConfirmSetupPlacement: House,
   monsterMovementRoll: RotateCcw,

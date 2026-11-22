@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameModeProvider, type GameMode } from '../../../contexts/GameModeContext';
 import { ToastProvider, useToast } from '../../../contexts/ToastContext';
 import { TutorialProvider } from '../../../contexts/TutorialContext';
@@ -126,6 +126,14 @@ vi.mock('../../../components/common/animations/ConeBlast', () => ({
     ),
 }));
 
+beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+    });
+});
+
 afterEach(() => {
     cleanup();
     window.localStorage.clear();
@@ -135,6 +143,7 @@ afterEach(() => {
         '__BG_FORCE_COARSE_POINTER__',
     );
     vi.useRealTimers();
+    vi.unstubAllGlobals();
 });
 
 vi.mock('../../../components/common/animations/SummonHybridEffect', () => ({
@@ -420,6 +429,25 @@ function createRecordingFxBus(ids: string[]): FxBus {
 }
 
 describe('MageWarsBoard FX wiring', () => {
+    it.each([
+        { type: MAGE_WARS_EVENTS.ATTACK_DECLARED, payload: { attackerId: '0', defenderId: '1', diceResults: [2, 2], baseDamage: 4 } },
+        { type: MAGE_WARS_EVENTS.SPELL_ATTACK_ROLLED, payload: { playerId: '0', targetPlayerId: '1', spellCardId: 1710, diceResults: [2, 2], baseDamage: 4 } },
+    ])('uses the actual damage for $type instead of the raw dice total', async (attack) => {
+        const core = MageWarsDomain.setup(['0', '1'], fixedRandom);
+        const fxBus = createRecordingFxBus(['fx-test-attack']);
+        const { rerender } = renderHook(({ currentG }) => useMageWarsGameEvents({ G: currentG, fxBus }), {
+            initialProps: { currentG: boardProps(core).G },
+        });
+        const next = boardProps(core, '0', { eventStream: {
+            entries: [
+                { id: 1, event: { ...attack, timestamp: 1 } },
+                { id: 2, event: { type: 'DAMAGE_DEALT', payload: { targetId: '1', amount: 2, actualDamage: 2 }, timestamp: 1 } },
+            ], maxEntries: 200, nextId: 3,
+        } }).G;
+        act(() => rerender({ currentG: next }));
+        await act(async () => {});
+        expect(fxBus.activeEffects[0]?.params?.damageAmount).toBe(2);
+    });
     it('mounts the board with the event-driven FX layer attached', () => {
         renderBoardWithProviders(<MageWarsBoard {...boardProps()} />);
 
@@ -979,7 +1007,7 @@ describe('MageWarsBoard FX wiring', () => {
                                 targetObjectId: targetAfter.id,
                                 targetZoneId: ARENA_ZONE_IDS.B2,
                                 diceResults: [3],
-                                baseDamage: 3,
+                                baseDamage: 5,
                             },
                             timestamp: 1,
                         },
@@ -1015,6 +1043,7 @@ describe('MageWarsBoard FX wiring', () => {
             expect(screen.queryByTestId('mage-wars-fx-attack-melee-strike')).not.toBeNull();
             expect(screen.getByTestId('mage-wars-fx-attack-melee-strike').getAttribute('data-visual-role')).toBe('melee-unified-impact');
             expect(screen.queryByTestId('mage-wars-fx-attack-melee-impact')).not.toBeNull();
+            expect(screen.getByTestId('mock-damage-flash')).toHaveTextContent('3');
 
             act(() => {
                 advanceSharedFxClockDelay(420);
@@ -1379,7 +1408,7 @@ describe('MageWarsBoard FX wiring', () => {
             expect(screen.getByTestId('mock-damage-flash').getAttribute('data-show-number')).toBe('true');
             expect(screen.getByTestId('mock-damage-flash').getAttribute('data-intensity')).toBe('strong');
             expect(screen.getByTestId('mock-damage-flash').getAttribute('data-start-delay-ms')).toBe('0');
-            expect(screen.getByTestId('mock-damage-flash').getAttribute('data-number-delay-ms')).toBe('0');
+            expect(screen.getByTestId('mock-damage-flash').getAttribute('data-number-delay-ms')).toBe('250');
             expect(screen.getByTestId('mock-damage-flash').getAttribute('data-number-testid')).toBe('mage-wars-fx-attack-damage-float');
             expect(screen.getByTestId('mock-damage-flash').getAttribute('data-number-font-scale')).toBe('2.55');
             expect(screen.getByTestId('mock-damage-flash').getAttribute('data-number-color-class')).toBe('text-red-100');
@@ -1596,7 +1625,7 @@ describe('MageWarsBoard FX wiring', () => {
             expect(summary).toHaveAttribute('data-contrast', 'opaque');
             expect(summary.textContent).toBe('3');
             expect(summary.className).not.toMatch(/text-red-400|text-emerald-300|text-slate-500/);
-            expect((summary as HTMLElement).style.opacity).toBe('1');
+            expect((summary as HTMLElement).style.opacity).toBe('0');
             expect((summary as HTMLElement).style.color).toBe('rgb(255, 45, 45)');
             expect(attackDice.getAttribute('data-visible-duration-ms')).toBe(String(MAGE_WARS_FX_TIMING.meleeResultVisibleMs));
             const effectDie = screen.getByTestId('mage-wars-fx-effect-die-face');
@@ -1736,7 +1765,7 @@ describe('MageWarsBoard FX wiring', () => {
         expect(summary).toHaveAttribute('data-contrast', 'opaque');
         expect(summary.textContent).toBe('4');
         expect(summary.className).not.toMatch(/text-red-400|text-emerald-300|text-slate-500/);
-        expect((summary as HTMLElement).style.opacity).toBe('1');
+        expect((summary as HTMLElement).style.opacity).toBe('0');
         expect((summary as HTMLElement).style.color).toBe('rgb(255, 45, 45)');
     });
 
@@ -1807,7 +1836,7 @@ describe('MageWarsBoard FX wiring', () => {
             expect(healSummary).toHaveAttribute('data-contrast', 'opaque');
             expect(healSummary.textContent).toBe('4');
             expect(healSummary.className).not.toMatch(/text-emerald-300|text-red-400/);
-            expect((healSummary as HTMLElement).style.opacity).toBe('1');
+            expect((healSummary as HTMLElement).style.opacity).toBe('0');
             expect((healSummary as HTMLElement).style.color).toBe('rgb(74, 222, 128)');
             expect(attackDice.getAttribute('data-visible-duration-ms')).toBe(String(MAGE_WARS_FX_TIMING.meleeResultVisibleMs));
             const attackDieFaces = attackDice.querySelectorAll('[data-testid="mage-wars-fx-attack-die-face"]');
@@ -1834,6 +1863,18 @@ describe('MageWarsBoard FX wiring', () => {
             resetFxFrameClockForTests();
             vi.useRealTimers();
         }
+    });
+
+    it('shows every healing die when a spell rolls more than six dice', () => {
+        const event: FxEvent = {
+            id: 'fx-healing-eight-dice', cue: 'mage-wars.healing.impact',
+            ctx: { cell: { row: 1, col: 1 }, intensity: 'normal' },
+            params: { targetObjectId: 'wolf', healingAmount: 8, actualHealing: 3, diceResults: Array(8).fill(1) },
+        };
+        renderFxRenderer(<HealingImpactRenderer event={event} getCellPosition={getCellPosition} onImpact={vi.fn()} onComplete={vi.fn()} />);
+        expect(screen.getAllByTestId('mage-wars-fx-attack-die-face')).toHaveLength(8);
+        expect(screen.getByTestId('mage-wars-fx-attack-dice-summary')).toHaveTextContent('8');
+        expect(Number(screen.getByTestId('mage-wars-fx-attack-dice').getAttribute('data-visible-duration-ms'))).toBeGreaterThan(3_000);
     });
 
     it('skips attack dice when a heal event has no dice results', () => {
@@ -2856,6 +2897,32 @@ describe('MageWarsBoard spell cast choices', () => {
         });
         expect(container.querySelector('[data-legal-target-zone="true"][data-zone-target-scope="object"]')).toBeNull();
         expect(dispatch).not.toHaveBeenCalled();
+    });
+
+    it.each(['mage', 'equipment'])('summons into the selected zone when clicking its %s', async (clicked) => {
+        const core = createSummonZoneChoiceCore();
+        const staff: MageWarsArenaObjectState = {
+            ...creatureObject('summon-zone-staff', '0', 3725, '法师魔杖', ARENA_ZONE_IDS.A3),
+            kind: 'equipment', anchoredToPlayerId: '0', actionReady: false,
+        };
+        const dispatch = vi.fn();
+        const { container } = renderBoardWithProviders(<MageWarsBoard {...boardProps({
+            ...core, objects: { ...core.objects, [staff.id]: staff },
+            arena: core.arena.map((zone) => zone.id === ARENA_ZONE_IDS.A3
+                ? { ...zone, objectIds: [...zone.objectIds, staff.id] } : zone),
+        })} dispatch={dispatch} />);
+        fireEvent.click(container.querySelector<HTMLElement>('[data-testid="mage-wars-desktop-prepared-card"][data-source-card-id="2906"]')!);
+        const zone = screen.getByTestId('mage-wars-arena-zone-a3');
+        await waitFor(() => expect(zone.getAttribute('data-zone-target-scope')).toBe('zone'));
+        const target = clicked === 'mage'
+            ? zone.querySelector('[data-testid="mage-wars-zone-mage-entity"][data-player-id="0"]')
+            : zone.querySelector('[data-testid="mage-wars-attached-card"][data-object-id="summon-zone-staff"]');
+        expect(target).not.toBeNull();
+        fireEvent.click(target!);
+        expect(dispatch).toHaveBeenCalledWith(MAGE_WARS_COMMANDS.CAST_SPELL, expect.objectContaining({
+            spellCardId: 2906, targetZoneId: 'a3',
+        }));
+        expect(screen.queryByTestId('mage-wars-card-magnify-content')).toBeNull();
     });
 
     it('casts 尖齿与利爪 with 18 mana using its fixed cost of 7', async () => {
@@ -4587,6 +4654,36 @@ describe('MageWarsBoard token placement', () => {
         };
     }
 
+    it('lets a multi-attack creature choose its attack before selecting the target', () => {
+        const base = MageWarsDomain.setup(['0', '1'], fixedRandom);
+        const hydra: MageWarsArenaObjectState = {
+            ...creatureObject('hydra-test', '0', 2901, 'Hydra', ARENA_ZONE_IDS.A3),
+            combatProfilesSource: 'config',
+        };
+        const enemy = creatureObject('target-test', '1', 2814, 'Enemy', ARENA_ZONE_IDS.A3);
+        const core: MageWarsCore = {
+            ...base,
+            objects: { ...base.objects, [hydra.id]: hydra, [enemy.id]: enemy },
+            arena: base.arena.map((zone) => zone.id === ARENA_ZONE_IDS.A3
+                ? { ...zone, objectIds: [...zone.objectIds, hydra.id, enemy.id] }
+                : zone),
+        };
+        const props = boardProps(core);
+        renderBoardWithProviders(<MageWarsBoard {...props} />);
+        fireEvent.click(screen.getByText('Hydra').closest('[data-testid="mage-wars-zone-field-card"]')!);
+        const choices = screen.getAllByTestId('mage-wars-selected-attack-profile');
+        expect(choices).toHaveLength(2);
+        expect(choices[0].textContent).toContain('猛力噬咬');
+        expect(choices[1].textContent).toContain('三重噬咬');
+        expect(choices[0].getAttribute('aria-pressed')).toBe('true');
+        fireEvent.click(choices[1]);
+        expect(choices[1].getAttribute('aria-pressed')).toBe('true');
+        fireEvent.click(screen.getByText('Enemy').closest('[data-testid="mage-wars-zone-field-card"]')!);
+        expect(props.dispatch).toHaveBeenCalledWith(MAGE_WARS_COMMANDS.DECLARE_OBJECT_ATTACK, {
+            attackerObjectId: hydra.id, attackProfileId: 'attack-1', targetObjectId: enemy.id,
+        });
+    });
+
     it('keeps creature and mage tokens in a left-inside vertical rail', () => {
         const { container } = renderBoardWithProviders(<MageWarsBoard {...boardProps(createGuardTokenPlacementCore())} />);
 
@@ -4756,10 +4853,25 @@ describe('MageWarsBoard wall targeting', () => {
         });
 
         fireEvent.click(screen.getByTestId('mage-wars-wall-edge-a3-b3'));
+        fireEvent.click(screen.getByTestId('mage-wars-object-ability-choice-option'));
 
         expect(dispatch).toHaveBeenCalledWith(MAGE_WARS_COMMANDS.CAST_SPELL, expect.objectContaining({
             spellCardId: 25700,
             targetWallEdgeId: 'a3-b3',
+        }));
+    });
+
+    it('lets the player extend the selected wall onto a connected boundary', async () => {
+        const dispatch = vi.fn();
+        const { container } = renderBoardWithProviders(<MageWarsBoard {...boardProps(createWallReadyCore())} dispatch={dispatch} />);
+        fireEvent.click(container.querySelector<HTMLElement>('[data-testid="mage-wars-desktop-prepared-card"][data-source-card-id="25700"]')!);
+        await waitFor(() => expect(screen.getByTestId('mage-wars-wall-edge-a3-b3').getAttribute('data-legal-target-wall-edge')).toBe('true'));
+        fireEvent.click(screen.getByTestId('mage-wars-wall-edge-a3-b3'));
+        expect(dispatch).not.toHaveBeenCalled();
+        expect(screen.getByTestId('mage-wars-wall-edge-b2-b3').getAttribute('data-legal-target-wall-edge')).toBe('true');
+        fireEvent.click(screen.getByTestId('mage-wars-wall-edge-b2-b3'));
+        expect(dispatch).toHaveBeenCalledWith(MAGE_WARS_COMMANDS.CAST_SPELL, expect.objectContaining({
+            spellCardId: 25700, manaCost: 11, targetWallEdgeId: 'a3-b3', extensionWallEdgeId: 'b2-b3',
         }));
     });
 

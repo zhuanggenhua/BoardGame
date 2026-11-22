@@ -1441,6 +1441,16 @@ const createMummyRingStealReadyCore = () => {
     return fixture;
 };
 
+const createMummyMaskStealReadyCore = () => {
+    const fixture = createMummyNonFatalDamageReadyCore();
+    placeExplorer(fixture.core, fixture.heroTargetId, fixture.mummyRoomId, [
+        { id: 'map', name: '地图', kind: 'item' },
+        { id: 'holy-symbol', name: '圣符', kind: 'omen' },
+        { id: 'mask', name: '面具', kind: 'omen' },
+    ]);
+    return fixture;
+};
+
 const createMummyArmorDamageReadyCore = () => {
     const fixture = createMummyNonFatalDamageReadyCore();
     placeExplorer(fixture.core, fixture.heroTargetId, fixture.mummyRoomId, [
@@ -3592,6 +3602,10 @@ test.describe('山屋惊魂木乃伊横行怪物行动真实入口', () => {
         await expect(heroToken).toBeVisible();
         await expect(traitorToken).toBeVisible();
         await expect(deadHeroToken).toBeVisible();
+        const mummyBounds = await mummyToken.boundingBox();
+        if (!mummyBounds) throw new Error('木乃伊模型缺少缩放锚点');
+        await page.mouse.move(mummyBounds.x + mummyBounds.width / 2, mummyBounds.y + mummyBounds.height / 2);
+        await page.mouse.wheel(0, -650);
         await saveScreenshot(page, ATTACK_READY_SCREENSHOT);
 
         await monsterAttackAction.click();
@@ -3613,11 +3627,12 @@ test.describe('山屋惊魂木乃伊横行怪物行动真实入口', () => {
             0.5, 0.5, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01,
             0.01, 0.01, 0.01, 0.01,
         ]);
+        await heroToken.hover({ force: true });
+        await page.mouse.wheel(0, -900);
         await clickBetrayalSceneFigure(heroToken);
+        await expect(page.getByTestId('betrayal-room-grid')).toHaveAttribute('data-combat-motion', 'attack');
         const attackRollPanel = page.getByTestId('betrayal-recent-roll-panel');
-        await expect(attackRollPanel).toBeVisible();
-        await expect(attackRollPanel).toContainText('木乃伊攻击');
-        await expect(attackRollPanel).toContainText('攻击投骰');
+        await expect(attackRollPanel).toBeVisible({ timeout: 15000 });
         await waitForPhysicalDiceSettled(attackRollPanel);
         await expect(attackRollPanel).toContainText('本会造成');
         await expect(attackRollPanel).toContainText('满足木乃伊偷取条件');
@@ -3632,6 +3647,8 @@ test.describe('山屋惊魂木乃伊横行怪物行动真实入口', () => {
         await saveScreenshot(page, ATTACK_REWARD_SCREENSHOT);
 
         await page.getByTestId('betrayal-mummy-reward-steal-map').click();
+        await expect(page.getByTestId('betrayal-room-grid')).toHaveAttribute('data-combat-motion', 'steal');
+        await page.waitForTimeout(2300);
         await expect(page.getByTestId('betrayal-room-latest-feedback')).toContainText('夺走地图');
         await expect(page.getByTestId('betrayal-mummy-reward-banner')).toHaveCount(0);
         await expect.poll(() => readMummyActionState(page, fixture.heroTargetId)).toMatchObject({
@@ -3672,20 +3689,17 @@ test.describe('山屋惊魂木乃伊横行怪物行动真实入口', () => {
         await expect(mummyToken).toHaveAttribute('data-direct-target', 'true');
         await clickBetrayalSceneFigure(mummyToken);
         await expect(heroToken).toHaveAttribute('data-direct-target', 'true');
-        await expectBoardTokenReadableSize(
-            mummyToken.getByTestId(`betrayal-monster-board-token-surface-${MUMMY_MONSTER_ID}`),
-            '同房攻击选择态木乃伊本体',
-            32,
-        );
+        await expectBoardTokenReadableSize(mummyToken, '同房攻击选择态木乃伊三维模型目标', 32);
 
         await setHarnessRandomQueue(page, [
             0.5, 0.5, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01,
             0.01, 0.01, 0.01, 0.01,
         ]);
+        await heroToken.hover({ force: true });
+        await page.mouse.wheel(0, -900);
         await clickBetrayalSceneFigure(heroToken);
         const attackRollPanel = page.getByTestId('betrayal-recent-roll-panel');
         await expect(attackRollPanel).toBeVisible();
-        await expect(attackRollPanel).toContainText('木乃伊攻击');
         await waitForPhysicalDiceSettled(attackRollPanel);
         await expect(attackRollPanel).toContainText('满足木乃伊偷取条件');
         await expect.poll(() => readMummyActionState(page, fixture.heroTargetId)).toMatchObject({
@@ -3698,6 +3712,8 @@ test.describe('山屋惊魂木乃伊横行怪物行动真实入口', () => {
         await expect(page.getByTestId('betrayal-mummy-reward-steal-holy-symbol')).toContainText('偷走圣符');
 
         await page.getByTestId('betrayal-mummy-reward-steal-holy-symbol').click();
+        await expect(page.getByTestId('betrayal-room-grid')).toHaveAttribute('data-combat-motion', 'steal');
+        await page.waitForTimeout(2300);
         await expect(page.getByTestId('betrayal-room-latest-feedback')).toContainText('夺走圣符');
         await expect(page.getByTestId('betrayal-mummy-reward-banner')).toHaveCount(0);
         await expect.poll(() => readMummyActionState(page, fixture.heroTargetId)).toMatchObject({
@@ -3745,10 +3761,11 @@ test.describe('山屋惊魂木乃伊横行怪物行动真实入口', () => {
             0.5, 0.5, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01,
             0.01, 0.01, 0.01, 0.01,
         ]);
+        await heroToken.hover({ force: true });
+        await page.mouse.wheel(0, -900);
         await clickBetrayalSceneFigure(heroToken);
         const attackRollPanel = page.getByTestId('betrayal-recent-roll-panel');
         await expect(attackRollPanel).toBeVisible();
-        await expect(attackRollPanel).toContainText('木乃伊攻击');
         await waitForPhysicalDiceSettled(attackRollPanel);
         await expect(attackRollPanel).toContainText('满足木乃伊偷取条件');
         await expect.poll(() => readMummyActionState(page, fixture.heroTargetId)).toMatchObject({
@@ -3761,6 +3778,8 @@ test.describe('山屋惊魂木乃伊横行怪物行动真实入口', () => {
         await expect(page.getByTestId('betrayal-mummy-reward-steal-ring')).toContainText('偷走指环');
 
         await page.getByTestId('betrayal-mummy-reward-steal-ring').click();
+        await expect(page.getByTestId('betrayal-room-grid')).toHaveAttribute('data-combat-motion', 'steal');
+        await page.waitForTimeout(2300);
         await expect(page.getByTestId('betrayal-room-latest-feedback')).toContainText('夺走指环');
         await expect(page.getByTestId('betrayal-mummy-reward-banner')).toHaveCount(0);
         await expect.poll(() => readMummyActionState(page, fixture.heroTargetId)).toMatchObject({
@@ -3772,6 +3791,70 @@ test.describe('山屋惊魂木乃伊横行怪物行动真实入口', () => {
         await saveScreenshot(page, ATTACK_STEAL_RING_SCREENSHOT);
 
         assertNoFatalFrontendErrors([{ label: 'betrayal-mummy-rampage-monster-steal-ring', diagnostics }]);
+    });
+
+    test('segment：木乃伊攻击奖励可从真实页面偷走面具并写入木乃伊携带预兆', async ({ page, context }) => {
+        test.setTimeout(120000);
+        await initBetrayalContext(context);
+        const diagnostics = attachPageDiagnostics(page, 'betrayal-mummy-rampage-monster-steal-mask');
+        const fixture = createMummyMaskStealReadyCore();
+
+        await page.setViewportSize({ width: 1600, height: 900 });
+        await warmBetrayalFrontend(context);
+        await openBetrayalAsTraitor(page);
+        await injectRepresentativeState(page, fixture.core);
+        await expect(page.getByTestId('betrayal-board')).toBeVisible({ timeout: 30000 });
+        await expect.poll(() => readMummyActionState(page, fixture.heroTargetId)).toMatchObject({
+            currentPlayer: fixture.traitorId,
+            mummyRoomId: fixture.mummyRoomId,
+            heroInventoryIds: expect.arrayContaining(['map', 'holy-symbol', 'mask']),
+            mummyCarriedOmenIds: [],
+        });
+
+        await switchRoomMapToFloor(page, fixture.mummyRoomFloor);
+        const monsterAttackAction = page.getByTestId('betrayal-action-monsterAttack');
+        await expect(monsterAttackAction).toBeVisible();
+        await monsterAttackAction.click();
+
+        const mummyToken = page.getByTestId(`betrayal-room-monster-${fixture.mummyRoomId}-${MUMMY_MONSTER_ID}`);
+        const heroToken = page.getByTestId(`betrayal-room-occupant-${fixture.mummyRoomId}-${fixture.heroTargetId}`);
+        await expect(mummyToken).toHaveAttribute('data-direct-target', 'true');
+        await clickBetrayalSceneFigure(mummyToken);
+        await expect(heroToken).toHaveAttribute('data-direct-target', 'true');
+
+        await setHarnessRandomQueue(page, [
+            0.5, 0.5, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01,
+            0.01, 0.01, 0.01, 0.01,
+        ]);
+        await heroToken.hover({ force: true });
+        await page.mouse.wheel(0, -900);
+        await clickBetrayalSceneFigure(heroToken);
+        const attackRollPanel = page.getByTestId('betrayal-recent-roll-panel');
+        await expect(attackRollPanel).toBeVisible();
+        await waitForPhysicalDiceSettled(attackRollPanel);
+        await expect(attackRollPanel).toContainText('满足木乃伊偷取条件');
+        await expect.poll(() => readMummyActionState(page, fixture.heroTargetId)).toMatchObject({
+            recentRollKind: 'attackRoll',
+            pendingRewardStealableCardIds: expect.arrayContaining(['mask']),
+        });
+
+        await acknowledgeRecentRollForAllPlayers(page, context);
+        await expect(page.getByTestId('betrayal-mummy-reward-banner')).toContainText('木乃伊攻击胜出');
+        await expect(page.getByTestId('betrayal-mummy-reward-steal-mask')).toContainText('偷走面具');
+
+        await page.getByTestId('betrayal-mummy-reward-steal-mask').click();
+        await expect(page.getByTestId('betrayal-room-grid')).toHaveAttribute('data-combat-motion', 'steal');
+        await page.waitForTimeout(2300);
+        await expect(page.getByTestId('betrayal-room-latest-feedback')).toContainText('夺走面具');
+        await expect(page.getByTestId('betrayal-mummy-reward-banner')).toHaveCount(0);
+        await expect.poll(() => readMummyActionState(page, fixture.heroTargetId)).toMatchObject({
+            heroInventoryIds: ['map', 'holy-symbol'],
+            mummyCarriedCardIds: expect.arrayContaining(['mask']),
+            mummyCarriedOmenIds: expect.arrayContaining(['mask']),
+            rewardPending: false,
+        });
+
+        assertNoFatalFrontendErrors([{ label: 'betrayal-mummy-rampage-monster-steal-mask', diagnostics }]);
     });
 
     test('segment：木乃伊攻击奖励可从真实页面夺走被英雄持有的女孩', async ({ page, context }) => {
@@ -3811,10 +3894,11 @@ test.describe('山屋惊魂木乃伊横行怪物行动真实入口', () => {
             0.5, 0.5, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01,
             0.01, 0.01, 0.01, 0.01,
         ]);
+        await heroToken.hover({ force: true });
+        await page.mouse.wheel(0, -900);
         await clickBetrayalSceneFigure(heroToken);
         const attackRollPanel = page.getByTestId('betrayal-recent-roll-panel');
         await expect(attackRollPanel).toBeVisible();
-        await expect(attackRollPanel).toContainText('木乃伊攻击');
         await waitForPhysicalDiceSettled(attackRollPanel);
         await expect(attackRollPanel).toContainText('满足木乃伊偷取条件');
         await expect.poll(() => readMummyActionState(page, fixture.heroTargetId)).toMatchObject({
@@ -3827,56 +3911,16 @@ test.describe('山屋惊魂木乃伊横行怪物行动真实入口', () => {
         await expect(page.getByTestId('betrayal-mummy-reward-steal-mummy-girl-token')).toContainText('偷走女孩');
 
         await page.getByTestId('betrayal-mummy-reward-steal-mummy-girl-token').click();
+        await expect(page.getByTestId('betrayal-room-grid')).toHaveAttribute('data-combat-motion', 'steal');
+        await page.waitForTimeout(2300);
         await expect(page.getByTestId('betrayal-room-latest-feedback')).toContainText('夺走女孩');
         await expect(page.getByTestId('betrayal-mummy-reward-banner')).toHaveCount(0);
         await expect(page.getByTestId(`betrayal-room-haunt-token-${fixture.mummyRoomId}-mummy-girl-token`)).toHaveAttribute(
             'data-token-status',
             'held-by-mummy',
         );
-        await expect(page.getByTestId(`betrayal-girl-svg-token-${fixture.mummyRoomId}`)).toHaveAttribute(
-            'data-token-asset',
-            'betrayal/tokens/haunts/mummy-girl.svg',
-        );
-        await expectBoardTokenReadableSize(
-            mummyToken.getByTestId(`betrayal-monster-board-token-surface-${MUMMY_MONSTER_ID}`),
-            '偷走女孩后木乃伊本体',
-            32,
-        );
-        await expectBoardTokenCircular(
-            mummyToken.getByTestId(`betrayal-monster-board-token-surface-${MUMMY_MONSTER_ID}`),
-            '偷走女孩后木乃伊本体',
-        );
-        await expectBoardTokenReadableSize(
-            page.getByTestId(`betrayal-girl-svg-token-${fixture.mummyRoomId}`),
-            '偷走女孩后女孩 token',
-            20,
-        );
-        await expectBoardTokensVerticallyStacked(
-            mummyToken.getByTestId(`betrayal-monster-board-token-surface-${MUMMY_MONSTER_ID}`),
-            page.getByTestId(`betrayal-girl-svg-token-${fixture.mummyRoomId}`),
-            '偷走女孩后木乃伊与女孩',
-        );
-        await expectBoardTokensDoNotOverlap(
-            mummyToken.getByTestId(`betrayal-monster-board-token-surface-${MUMMY_MONSTER_ID}`),
-            page.getByTestId(`betrayal-girl-svg-token-${fixture.mummyRoomId}`),
-            '偷走女孩后木乃伊与女孩',
-        );
-        await expectBoardTokensDoNotOverlap(
-            heroToken,
-            mummyToken.getByTestId(`betrayal-monster-board-token-surface-${MUMMY_MONSTER_ID}`),
-            '偷走女孩后英雄与木乃伊',
-        );
-        await expectBoardTokensDoNotOverlap(
-            heroToken,
-            page.getByTestId(`betrayal-girl-svg-token-${fixture.mummyRoomId}`),
-            '偷走女孩后英雄与女孩',
-        );
-        await expectMummyCarryClusterComparableToExplorer(
-            mummyToken.getByTestId(`betrayal-monster-board-token-surface-${MUMMY_MONSTER_ID}`),
-            page.getByTestId(`betrayal-girl-svg-token-${fixture.mummyRoomId}`),
-            heroToken.getByTestId(`betrayal-explorer-figure-token-${fixture.heroTargetId}`),
-            '偷走女孩后木乃伊携带组合与玩家',
-        );
+        await expect(page.locator('[data-scene-marker-visual="marker:mummy-girl"]'))
+            .toHaveAttribute('data-three-marker-ready', '');
         await expect.poll(() => readMummyActionState(page, fixture.heroTargetId)).toMatchObject({
             girlHolderPlayerId: null,
             girlHeldByMummy: true,

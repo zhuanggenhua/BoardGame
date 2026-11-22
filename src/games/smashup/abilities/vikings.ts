@@ -1288,7 +1288,11 @@ function prepareTopDeckCards(
 }
 
 function isRaidingPartyPlayable(card: CardInstance): boolean {
-    if (card.type === 'action') return true;
+    if (card.type === 'action') {
+        const def = getCardDef(card.defId);
+        return (def?.type === 'action' && def.subtype !== 'special')
+            || (def?.type === 'fusion' && def.actionSubtype !== 'special');
+    }
     if (card.type !== 'minion') return false;
     return ((getCardDef(card.defId) as any)?.power ?? 99) <= 4;
 }

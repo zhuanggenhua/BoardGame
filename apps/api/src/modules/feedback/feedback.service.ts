@@ -22,7 +22,7 @@ import {
     FeedbackStatus,
 } from './feedback.schema';
 import { AttachPrivateReplayDto, CreateFeedbackDto, CreateSystemFeedbackDto, FeedbackFilterDto, QueryFeedbackDto, UpdateFeedbackStatusDto } from './dto';
-import { projectSafeErrorLocation } from './errorLocation';
+import { projectSafeErrorLocation, projectSafeStackLocation } from './errorLocation';
 
 type FeedbackManagerScope = {
     actorUserId: string;
@@ -142,7 +142,9 @@ const projectFeedbackErrorContext = (value: unknown): Feedback['errorContext'] |
         ? rawName
         : reasonName;
     const message = projectFeedbackReasonCode(raw.message);
-    const location = projectSafeErrorLocation(raw.source, raw.location);
+    const location = projectSafeErrorLocation(raw.source, raw.location)
+        ?? projectSafeStackLocation(raw.jsStack)
+        ?? projectSafeStackLocation(raw.stack);
     const causeLocation = projectSafeErrorLocation(raw.causeSource, raw.causeLocation);
     const result = {
         ...(source ? { source } : {}),

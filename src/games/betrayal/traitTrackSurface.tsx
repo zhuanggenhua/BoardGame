@@ -333,7 +333,9 @@ export function ExplorerTraitOutcomePreview({
     isLockedForDamage
       ? "border-[rgba(115,54,47,0.56)] bg-[rgba(48,19,18,0.48)]"
       : selected
-        ? `${TRAIT_CHOICE_TONE_CLASS[trait].selected} shadow-[0_0_18px_rgba(214,181,109,0.20)]`
+        ? hasAdjustControls
+          ? "border-[#d6b56d] bg-[rgba(45,38,24,0.94)] shadow-[0_0_12px_rgba(214,181,109,0.16)]"
+          : `${TRAIT_CHOICE_TONE_CLASS[trait].selected} shadow-[0_0_18px_rgba(214,181,109,0.20)]`
         : "border-[rgba(211,179,109,0.28)] bg-[rgba(13,16,13,0.46)]"
   } ${
     isCardInteractive
@@ -355,7 +357,7 @@ export function ExplorerTraitOutcomePreview({
   const previewContent = (
     <>
       <div className={hasAdjustControls
-        ? "grid min-w-0 gap-1.5"
+        ? "flex min-w-0 items-center justify-between gap-2"
         : "flex min-w-0 items-center justify-between gap-2"}>
         <span className={`inline-flex min-w-0 items-center gap-1.5 text-[11px] font-bold ${TRAIT_TONE_CLASS[trait].text}`}>
           <OptimizedImage
@@ -386,14 +388,14 @@ export function ExplorerTraitOutcomePreview({
                 event.stopPropagation();
                 onDecrement?.();
               }}
-              className="grid h-[76px] w-[168px] min-h-[76px] min-w-[168px] place-items-center text-[24px] text-[#f1d58d] transition hover:bg-[rgba(214,181,109,0.14)] disabled:cursor-not-allowed disabled:text-[rgba(214,181,109,0.28)]"
+              className="grid h-11 w-11 place-items-center text-[#f1d58d] transition hover:bg-[rgba(214,181,109,0.14)] disabled:cursor-not-allowed disabled:text-[rgba(214,181,109,0.28)]"
             >
               <Minus size={14} strokeWidth={2.4} aria-hidden="true" />
             </button>
             <span
               data-testid={`${testIdPrefix}-${trait}-selected-count`}
               data-damage-selected-count={safeSelectedCount}
-              className="grid h-[76px] min-h-[76px] min-w-[2.75rem] place-items-center border-x border-[rgba(214,181,109,0.22)] px-1 text-[18px] font-black tabular-nums text-[#fff4c7]"
+              className="grid h-11 min-w-[2.75rem] place-items-center border-x border-[rgba(214,181,109,0.22)] px-1 text-[18px] font-black tabular-nums text-[#fff4c7]"
               aria-label={`${TRAIT_LABEL_LOCAL[trait]}已分配${safeSelectedCount}`}
             >
               {safeSelectedCount}
@@ -407,7 +409,7 @@ export function ExplorerTraitOutcomePreview({
                 event.stopPropagation();
                 onIncrement?.();
               }}
-              className="grid h-[76px] w-[168px] min-h-[76px] min-w-[168px] place-items-center text-[24px] text-[#f1d58d] transition hover:bg-[rgba(214,181,109,0.14)] disabled:cursor-not-allowed disabled:text-[rgba(214,181,109,0.28)]"
+              className="grid h-11 w-11 place-items-center text-[#f1d58d] transition hover:bg-[rgba(214,181,109,0.14)] disabled:cursor-not-allowed disabled:text-[rgba(214,181,109,0.28)]"
             >
               <Plus size={14} strokeWidth={2.4} aria-hidden="true" />
             </button>

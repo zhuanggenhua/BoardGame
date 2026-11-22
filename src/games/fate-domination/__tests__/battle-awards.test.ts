@@ -39,12 +39,13 @@ describe('CHM 战果和圣杯终局', () => {
         state.core.players['0'].victoryPoints = 5;
         state.core.resolvedLocations = ['shinto', 'recon'];
         const result = resolve(state).find(e => e.type === 'BATTLE_RESOLVED')!;
-        expect(result.payload.gameResult?.winner).toBe('1');
+        expect(result.payload.gameResult).toMatchObject({ winner: '1', victoryCondition: 'miyama-tiebreak' });
         state.core.players['0'].victoryPoints = 0;
         state.core.battlefield.miyama.playerIds = ['0', '1'];
         state.core.players['0'].locationId = 'miyama';
         const tied = resolve(state).find(e => e.type === 'BATTLE_RESOLVED')!;
         expect(tied.payload.gameResult).toMatchObject({ winners: [], draw: false });
+        expect(tied.payload.gameResult?.victoryCondition).toBeUndefined();
         expect(tied.payload.gameResult?.winner).toBeUndefined();
     });
 });

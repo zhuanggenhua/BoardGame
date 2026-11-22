@@ -36,9 +36,7 @@ describe('SmashUp 弃牌堆入口目标族合同', () => {
             'huluwawa_purple_gold_gourd',
         ]);
         expect(__getDiscardSpecialProviderIdsForTest().sort()).toEqual([
-            'mounties_eh',
             'skeletons_revenant',
-            'world_champs_eh',
         ]);
     });
 
@@ -177,14 +175,9 @@ describe('SmashUp 弃牌堆入口目标族合同', () => {
             ])],
         });
         const ehOptions = getDiscardSpecialOptions(ehCore, '0');
-        expect(ehOptions).toHaveLength(1);
-        expect(ehOptions[0]?.sourceId).toBe('world_champs_eh');
-        expect(ehOptions[0]?.allowedMinionUids).toEqual(['ally-a', 'ally-b']);
+        expect(ehOptions).toHaveLength(0);
         expect(canActivateSpecialFromDiscard(ehCore, '0', 'eh-a', 0)).toBeNull();
-        expect(canActivateSpecialFromDiscard(ehCore, '0', 'eh-a', 0, 'ally-b')).toEqual({
-            allowed: true,
-            sourceId: 'world_champs_eh',
-        });
+        expect(canActivateSpecialFromDiscard(ehCore, '0', 'eh-a', 0, 'ally-b')).toBeNull();
 
         const mountiesCore = makeState({
             players: {
@@ -203,13 +196,8 @@ describe('SmashUp 弃牌堆入口目标族合同', () => {
             ])],
         });
         const mountiesOptions = getDiscardSpecialOptions(mountiesCore, '0');
-        expect(mountiesOptions).toHaveLength(1);
-        expect(mountiesOptions[0]?.sourceId).toBe('mounties_eh');
-        expect(mountiesOptions[0]?.allowedMinionUids).toEqual(['mountie-ally']);
+        expect(mountiesOptions).toHaveLength(0);
         expect(canActivateSpecialFromDiscard(mountiesCore, '0', 'mounties-eh-a', 0)).toBeNull();
-        expect(canActivateSpecialFromDiscard(mountiesCore, '0', 'mounties-eh-a', 0, 'mountie-ally')).toEqual({
-            allowed: true,
-            sourceId: 'mounties_eh',
-        });
+        expect(canActivateSpecialFromDiscard(mountiesCore, '0', 'mounties-eh-a', 0, 'mountie-ally')).toBeNull();
     });
 });

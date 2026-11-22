@@ -115,8 +115,8 @@
     "mage-wars/apprentice-spell-atlases": {
       "variants": {
         "json": {
-          "sha256": "73f9c2e8a05791eb899c7a8b7bb64f6eb4d18258684e45db84def19e7c9a7091",
-          "bytes": 34944,
+          "sha256": "3501a48d9900e905549c895f90aa1887d88ea0b922b4fe499fa9a21d808cd759",
+          "bytes": 37350,
           "mime": "application/json"
         }
       }

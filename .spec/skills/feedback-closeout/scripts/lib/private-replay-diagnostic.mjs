@@ -181,6 +181,21 @@ export function summarizePrivateReplayState(gameId, stateValue) {
         hasCurrentPlayer: shortString(core.currentPlayer) !== undefined,
         interaction: summarizeInteraction(sys),
     };
+    const factionSelection = asRecord(core.factionSelection);
+    if (sys.phase === 'factionSelect' && factionSelection) {
+        const progress = {};
+        if (['snakeDraft', 'straightDraft', 'openDraft', 'freePick', 'individualPools'].includes(factionSelection.mode)) progress.mode = factionSelection.mode;
+        if (['banPreDraft', 'selecting', 'banAfterFirstRound', 'ready'].includes(factionSelection.phase)) progress.phase = factionSelection.phase;
+        for (const key of ['factionsPerPlayer', 'currentPlayerIndex', 'completedCount']) {
+            const value = factionSelection[key];
+            if (Number.isInteger(value) && value >= 0 && value <= 100) progress[key] = value;
+        }
+        if (Array.isArray(factionSelection.selectionCounts) && factionSelection.selectionCounts.length <= 16
+            && factionSelection.selectionCounts.every(value => Number.isInteger(value) && value >= 0 && value <= 100)) {
+            progress.selectionCounts = factionSelection.selectionCounts;
+        }
+        if (Object.keys(progress).length) summary.factionSelection = progress;
+    }
     if (gameId === 'qidahen') Object.assign(summary, summarizeQidahenState(core));
     return summary;
 }

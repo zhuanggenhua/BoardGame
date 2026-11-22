@@ -34,6 +34,7 @@ export type BetrayalBoardActionItemsInput = {
   hasSelectedInventoryCard: boolean;
   selectedCardUseDisabled: boolean;
   selectedCardUseDisabledReason: string | null;
+  additionalTraitorAttack?: boolean;
   hauntAction: HauntActionSummary;
   shouldShowRoomEffectAction: boolean;
   canUseRoomEffect: boolean;
@@ -88,6 +89,7 @@ export function resolveBetrayalBoardActionItems({
   selectedCardUseDisabled,
   selectedCardUseDisabledReason,
   hauntAction,
+  additionalTraitorAttack = false,
   shouldShowRoomEffectAction,
   canUseRoomEffect,
   roomEffectDisabledReason,
@@ -210,6 +212,15 @@ export function resolveBetrayalBoardActionItems({
       variant: "ghost",
     },
   ];
+  if (additionalTraitorAttack) {
+    const useIndex = actionItems.findIndex(action => action.id === "use");
+    actionItems.splice(useIndex + 1, 0, {
+      id: "attackTraitor",
+      label: t("board.status.focusAttackTraitor"),
+      disabled: hasPendingPlayerAgreement || !isViewerTurn,
+      variant: "secondary",
+    });
+  }
   const helpingHandsMonsterTurnActionItems: ActionBarAction[] =
     isHelpingHandsMonsterTurnController
       ? [

@@ -1,3 +1,5 @@
+import { useSceneCombatMotion } from "./useSceneCombatMotion";
+import { useReducedMotionPreference } from "../../hooks/ui/useReducedMotionPreference";
 import { useBetrayalAmbience } from './useBetrayalAmbience';
 import React from "react";
 import {
@@ -638,6 +640,8 @@ export default function BetrayalBoard({
     }),
     [G, isGameOver, isMultiplayer, playerID, runtimeDispatch],
   );
+  const reducedCombatMotion = useReducedMotionPreference();
+  const combatMotion = useSceneCombatMotion(getEventStreamEntries(G), reducedCombatMotion);
   useBetrayalAmbience(!isGameOver && (baseCore.phase === 'preHaunt' || baseCore.phase === 'haunt'));
   useGameAudio({
     config: BETRAYAL_AUDIO_CONFIG,
@@ -2927,6 +2931,7 @@ export default function BetrayalBoard({
         selectedDustSearchTrait: previewState.selectedDustSearchTrait,
         selectedDustCureTrait: previewState.selectedDustCureTrait,
         selectedAttackWeaponEffectId,
+        preferTraitorAttack: previewState.hauntTargetingActionKind === "attack-traitor",
         traitorAttackTargetPlayerId:
           attackDeclarationTargetPlayerIds.traitorPlayerId,
         heroAttackTargets,
@@ -2956,6 +2961,7 @@ export default function BetrayalBoard({
       matchData,
       previewState.selectedDustCureTrait,
       previewState.selectedDustSearchTrait,
+      previewState.hauntTargetingActionKind,
       selectedAttackWeaponEffectId,
       shouldPauseHauntBoardActions,
       t,
@@ -6214,6 +6220,12 @@ export default function BetrayalBoard({
       hasSelectedInventoryCard: Boolean(selectedInventoryCard),
       selectedCardUseDisabled,
       selectedCardUseDisabledReason,
+      additionalTraitorAttack: core.phase === "haunt"
+        && hauntActionContext?.actionKind === "use"
+        && Boolean(attackDeclarationTargetPlayerIds.traitorPlayerId)
+        && core.scenarioRuntime.traitorPlayerId !== core.currentExplorer.playerId
+        && !core.scenarioRuntime.deadExplorerPlayerIds.includes(core.currentExplorer.playerId)
+        && !selectedInventoryCard,
       hauntAction: hauntActionContext
         ? {
             label: hauntActionContext.label,
@@ -6318,6 +6330,17 @@ export default function BetrayalBoard({
       core.phase === "haunt" && hauntActionContext && !selectedInventoryCard
         ? handleHauntPrimaryAction
         : handleUseAction,
+    attackTraitor: () => {
+      const traitor = allExplorers.find(explorer => explorer.playerId === attackDeclarationTargetPlayerIds.traitorPlayerId);
+      if (traitor) {
+        focusRoomOnMap(traitor.roomId, { mode: "explicit" });
+      }
+      setPreviewState(previousState => ({
+        ...previousState,
+        interactionMode: "default",
+        hauntTargetingActionKind: "attack-traitor",
+      }));
+    },
     roomEffect: handleRoomEffectAction,
     monsterTurnStart: handleResolveMonsterTurnStart,
     monsterMovementRoll: handleRollMonsterMovementGroup,
@@ -6767,7 +6790,7 @@ export default function BetrayalBoard({
 
                 <BetrayalRecentRollReviewSurface
                   roll={core.recentRoll}
-                  visible={shouldShowRecentRollReview && !continuousTraitRoll}
+                  visible={shouldShowRecentRollReview && !continuousTraitRoll && combatMotion?.kind !== "attack"}
                   isExorciseRollReview={isExorciseRollReview}
                   isEndgameExorciseRollReview={isEndgameExorciseRollReview}
                   canDismissByBackdrop={canDismissRecentRollByBackdrop}
@@ -6973,6 +6996,7 @@ export default function BetrayalBoard({
                   sceneTutorialTargets={isTutorialActive ? tutorialStep?.allowedTargets : undefined}
                   selectedSceneMonsterMoveId={previewState.selectedMonsterMoveMonsterId}
                   eventEntries={getEventStreamEntries(G)}
+                  combatMotion={combatMotion}
                   rollbackRevision={rollbackRevision}
                   onSceneMovementStart={beginVisualSequence}
                   onSceneMovementEnd={endVisualSequence}

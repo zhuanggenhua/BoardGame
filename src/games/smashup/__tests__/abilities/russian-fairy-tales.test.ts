@@ -1,4 +1,5 @@
 import { initAllAbilities, resetAbilityInit } from '../../abilities';
+import { buildSmashUpAiLegalActions } from '../../ai';
 import { RUSSIAN_FAIRY_TALES_BASES, RUSSIAN_FAIRY_TALES_CARDS } from '../../data/factions/russian_fairy_tales';
 import {
     isAbilityRuntimeContinuationEvent,
@@ -136,6 +137,28 @@ describe('俄罗斯童话代表性玩法行为', () => {
 
         expect(resolved.finalState.core.bases[0].minions.map(minion => minion.uid)).toEqual(['deck-minion']);
         expect(resolved.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['target', 'deck-action']);
+    });
+
+    it('变化翻出的行动在新随从能力结算完成前不可被抽到', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { deck: [
+                    makeCard('revealed-action', 'russian_fairy_tales_the_water_of_life', 'action', '0'),
+                    makeCard('new-minion', 'wizard_enchantress', 'minion', '0'),
+                    makeCard('unrevealed-card', 'wizard_neophyte', 'minion', '0'),
+                ] }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_transformation_spring', [makeMinion('target', 'pirate_first_mate', '0', 2)])],
+        });
+        const result = invokeRegisteredAbilityContract('russian_fairy_tales_transformation', 'onPlay', {
+            state: core, matchState: makeMatchState(core), playerId: '0', cardUid: 'transformation',
+            defId: 'russian_fairy_tales_transformation', baseIndex: 0, random: FIXED_RANDOM, now: 10,
+        });
+        const resolved = respondToPromptOption(result.matchState!, option => option.value?.minionUid === 'target', '选择变化目标', '0', FIXED_RANDOM);
+        expect(resolved.success, resolved.error).toBe(true);
+        expect(resolved.finalState.core.players['0'].hand.map(card => card.uid)).toContain('unrevealed-card');
+        expect(resolved.finalState.core.players['0'].hand.map(card => card.uid)).not.toContain('revealed-action');
     });
 
     it('芭芭雅嘎替换后会洗牌目标拥有者的牌库', () => {
@@ -318,7 +341,7 @@ describe('俄罗斯童话代表性玩法行为', () => {
         expect(resolved.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['minion-1', 'minion-2', 'action-2', 'tail']);
     });
 
-    it('愚蠢的魔术师只整理本次抽出的三张牌，不会把原有手牌混入选择', () => {
+    it('愚蠢的魔术师抽三张后可从全部手牌中选择三张整理', () => {
         const core = makeState({
             players: {
                 '0': makePlayer('0', {
@@ -362,21 +385,42 @@ describe('俄罗斯童话代表性玩法行为', () => {
         );
         const prompt = getSimpleChoicePrompt(resumed!.state, 'russian_fairy_tales_foolish_magician');
         const promptCardUids = new Set(prompt.options.map((option: any) => option.value?.cardUid));
-        expect(promptCardUids).toEqual(new Set(['draw-a', 'draw-b', 'draw-c']));
+        expect(promptCardUids).toEqual(new Set(['hand-a', 'draw-a', 'draw-b', 'draw-c']));
+
+        const duplicateSelection = [
+            prompt.options.find((option: any) => option.value?.cardUid === 'hand-a' && option.value?.placement === 'top')!.id,
+            prompt.options.find((option: any) => option.value?.cardUid === 'hand-a' && option.value?.placement === 'bottom')!.id,
+            prompt.options.find((option: any) => option.value?.cardUid === 'draw-b' && option.value?.placement === 'bottom')!.id,
+        ];
+        const rejected = respondToPromptOptions(resumed!.state, duplicateSelection, '0', FIXED_RANDOM);
+        expect(rejected.success).toBe(false);
+        expect(rejected.finalState.sys.interaction?.current).toBeTruthy();
+
+        const aiActions = buildSmashUpAiLegalActions({ playerId: '0', state: resumed!.state });
+        expect(aiActions.length).toBeGreaterThan(0);
+        for (const action of aiActions) {
+            const payload = action.commands[0].payload as { optionIds?: string[] };
+            const selected = (payload.optionIds ?? []).map(id => prompt.options.find((option: any) => option.id === id));
+            expect(selected).toHaveLength(3);
+            expect(new Set(selected.map((option: any) => option?.value?.cardUid)).size).toBe(3);
+        }
+        const aiResolved = runCommand(resumed!.state, { ...aiActions[0].commands[0], playerId: '0' } as any, FIXED_RANDOM);
+        expect(aiResolved.success, aiResolved.error).toBe(true);
+        expect(aiResolved.finalState.sys.interaction?.current).toBeFalsy();
 
         const selectedOptionIds = [
-            prompt.options.find((option: any) => option.value?.cardUid === 'draw-a' && option.value?.placement === 'bottom')!.id,
+            prompt.options.find((option: any) => option.value?.cardUid === 'hand-a' && option.value?.placement === 'bottom')!.id,
             prompt.options.find((option: any) => option.value?.cardUid === 'draw-b' && option.value?.placement === 'bottom')!.id,
             prompt.options.find((option: any) => option.value?.cardUid === 'draw-c' && option.value?.placement === 'top')!.id,
         ];
         const resolved = respondToPromptOptions(resumed!.state, selectedOptionIds, '0', FIXED_RANDOM);
 
         expect(resolved.events).toEqual(expect.arrayContaining([
-            expect.objectContaining({ type: SU_EVENTS.CARD_TO_DECK_BOTTOM, payload: expect.objectContaining({ cardUid: 'draw-a' }) }),
+            expect.objectContaining({ type: SU_EVENTS.CARD_TO_DECK_BOTTOM, payload: expect.objectContaining({ cardUid: 'hand-a' }) }),
             expect.objectContaining({ type: SU_EVENTS.CARD_TO_DECK_BOTTOM, payload: expect.objectContaining({ cardUid: 'draw-b' }) }),
             expect.objectContaining({ type: SU_EVENTS.CARD_TO_DECK_TOP, payload: expect.objectContaining({ cardUid: 'draw-c' }) }),
         ]));
-        expect(resolved.finalState.core.players['0'].hand.map(card => card.uid)).toEqual(['hand-a']);
+        expect(resolved.finalState.core.players['0'].hand.map(card => card.uid)).toEqual(['draw-a']);
     });
 
     it('愚蠢的魔术师整理借来的抽牌时，按卡面放回当前玩家牌库', () => {
@@ -420,6 +464,31 @@ describe('俄罗斯童话代表性玩法行为', () => {
 
         expect(resolved.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['borrowed-draw', 'draw-b', 'draw-c']);
         expect(resolved.finalState.core.players['1'].deck).toEqual([]);
+    });
+
+    it('愚蠢的魔术师无法抽牌时仍整理现有手牌，少于三张时全部放回', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { hand: [
+                    makeCard('old-a', 'russian_fairy_tales_toad', 'minion', '0'),
+                    makeCard('old-b', 'russian_fairy_tales_the_water_of_life', 'action', '0'),
+                ], deck: [], discard: [] }),
+                '1': makePlayer('1'),
+            },
+        });
+        const result = invokeRegisteredAbilityContract('russian_fairy_tales_foolish_magician', 'onPlay', {
+            state: core, matchState: makeMatchState(core), playerId: '0', cardUid: 'foolish',
+            defId: 'russian_fairy_tales_foolish_magician', baseIndex: 0, random: FIXED_RANDOM, now: 37,
+        });
+        const prompt = getSimpleChoicePrompt(result.matchState!, 'russian_fairy_tales_foolish_magician');
+        const options = [
+            prompt.options.find((option: any) => option.value?.cardUid === 'old-a' && option.value?.placement === 'top')!.id,
+            prompt.options.find((option: any) => option.value?.cardUid === 'old-b' && option.value?.placement === 'bottom')!.id,
+        ];
+        const resolved = respondToPromptOptions(result.matchState!, options, '0', FIXED_RANDOM);
+        expect(resolved.success, resolved.error).toBe(true);
+        expect(resolved.finalState.core.players['0'].hand).toEqual([]);
+        expect(resolved.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['old-a', 'old-b']);
     });
 
     it('去看看我妹妹在己方随从打出到附着基地后可抽一张牌', () => {

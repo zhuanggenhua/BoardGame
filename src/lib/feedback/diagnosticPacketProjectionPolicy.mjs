@@ -59,7 +59,7 @@ export function projectStoredFeedbackErrorLocation(value) {
 
 export function projectFailedFeedbackAsset(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
-    const { path, observedAt, responseStatus, timingResponseStartPresent, online } = value;
+    const { path, observedAt, responseStatus, timingResponseStartPresent, online, probeResult, probeStatus, probeRedirected } = value;
     if (typeof path !== 'string' || path.length > 256 || !/^\/assets\/[A-Za-z0-9_.-]+\.css$/.test(path)
         || typeof observedAt !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(observedAt)
         || !Number.isFinite(Date.parse(observedAt))) return undefined;
@@ -73,5 +73,8 @@ export function projectFailedFeedbackAsset(value) {
         ...(Number.isInteger(responseStatus) && responseStatus >= 100 && responseStatus <= 599 ? { responseStatus } : {}),
         ...(typeof timingResponseStartPresent === 'boolean' ? { timingResponseStartPresent } : {}),
         ...(typeof online === 'boolean' ? { online } : {}),
+        ...(['response', 'timeout', 'network_error'].includes(probeResult) ? { probeResult } : {}),
+        ...(Number.isInteger(probeStatus) && probeStatus >= 100 && probeStatus <= 599 ? { probeStatus } : {}),
+        ...(typeof probeRedirected === 'boolean' ? { probeRedirected } : {}),
     };
 }

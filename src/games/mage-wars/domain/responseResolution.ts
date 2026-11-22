@@ -36,6 +36,7 @@ export type MageWarsSpellResponseContext = {
     targetObjectId?: string;
     targetZoneId?: ArenaZoneId;
     targetWallEdgeId?: MageWarsWallEdgeId;
+    extensionWallEdgeId?: MageWarsWallEdgeId;
     statusTokenIds?: StatusTokenId[];
     statusTokenAmounts?: Partial<Record<StatusTokenId, number>>;
     selectedEnchantmentObjectIds?: string[];

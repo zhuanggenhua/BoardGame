@@ -238,6 +238,7 @@ export interface TriggerContext {
     actionTargetMinionUid?: string;
     /** onActionPlayed 时：行动牌已声明的替代去向。 */
     actionDestinationOverride?: 'hand';
+    actionPlayOrdinal?: number;
     /** REVEAL_HAND / REVEAL_DECK_TOP / onDeckInspected 时：暴露卡牌 */
     inspectionCards?: Array<{ uid: string; defId: string }>;
     /** REVEAL_HAND / REVEAL_DECK_TOP / onDeckInspected 时：暴露区域 */
@@ -743,6 +744,7 @@ function createTriggerInstance(
         actionTargetType: ctx.actionTargetType,
         actionTargetMinionUid: ctx.actionTargetMinionUid,
         actionDestinationOverride: ctx.actionDestinationOverride,
+        actionPlayOrdinal: ctx.actionPlayOrdinal,
         inspectionCards: ctx.inspectionCards ? structuredClone(ctx.inspectionCards) : undefined,
         inspectionZone: ctx.inspectionZone,
         inspectionTargetPlayerIds: ctx.inspectionTargetPlayerIds ? structuredClone(ctx.inspectionTargetPlayerIds) : undefined,

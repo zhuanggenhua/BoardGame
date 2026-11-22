@@ -10,6 +10,7 @@ import {
 import { MageWarsDomain, MAGE_WARS_COMMANDS, MAGE_WARS_EVENTS } from '../domain';
 import { reduceEvent } from '../domain/reducer';
 import { ARENA_ZONE_IDS, MAGE_IDS } from '../domain/ids';
+import { getMageWarsObjectDefenseProfiles, isMageWarsObjectDefenseProfileReady } from '../domain/spellRules';
 import type { MageWarsArenaObjectState, MageWarsCore } from '../domain/types';
 import { engineConfig } from '../game';
 
@@ -43,7 +44,7 @@ function addObject(core: MageWarsCore, object: MageWarsArenaObjectState): MageWa
 
 function sourceObject(
     id: string,
-    sourceSpellCardId: 2908 | 2218 | 2212,
+    sourceSpellCardId: 2905 | 2908 | 2218 | 2212,
     kind: 'creature' | 'conjuration',
     zoneId: typeof ARENA_ZONE_IDS[keyof typeof ARENA_ZONE_IDS],
     mana: number,
@@ -58,7 +59,7 @@ function sourceObject(
         sourceObjectId: `spell-${sourceSpellCardId}`,
         spellcastingSource: source,
         mana,
-        name: sourceSpellCardId === 2908 ? '乌鸦魔宠胡金' : sourceSpellCardId === 2218 ? '巢穴' : '战斗锻炉',
+        name: sourceSpellCardId === 2905 ? '花仙魔宠菲蕾拉' : sourceSpellCardId === 2908 ? '乌鸦魔宠胡金' : sourceSpellCardId === 2218 ? '巢穴' : '战斗锻炉',
         zoneId,
         life: sourceSpellCardId === 2908 ? 5 : sourceSpellCardId === 2218 ? 13 : 6,
         damage: 0,
@@ -138,7 +139,10 @@ describe('mage-wars familiar and spawn-point spellcasting', () => {
             phase: 'creatureAction',
             allowedSpellTypes: ['咒语'],
             maxSpellLevel: 2,
-            channeling: 3,
+            channeling: 1,
+        });
+        expect(getMageWarsSpellCardFromConfig(2905)?.spellcastingSource).toMatchObject({
+            kind: 'familiar', phase: 'creatureAction', allowedSpellTypes: ['结界'], channeling: 1,
         });
         expect(getMageWarsSpellCardFromConfig(2218)?.spellcastingSource).toEqual({
             abilityId: 'mw.source.2218.spawn-point',
@@ -206,6 +210,60 @@ describe('mage-wars familiar and spawn-point spellcasting', () => {
             sourceSpellCardId: spellCardId,
             anchoredToPlayerId: '0',
         });
+    });
+
+    it('lets the nature familiar plan an enchantment and limits her mana to its casting cost', () => {
+        let core = withMage(MageWarsDomain.setup(playerIds, fixedRandom), MAGE_IDS.BEASTMASTER_APPRENTICE, 3);
+        const familiar = { ...sourceObject('familiar-2905', 2905, 'creature', ARENA_ZONE_IDS.A2, 3), combatProfilesSource: 'config' as const };
+        core = addObject(addObject(core, familiar), ordinaryCreature('enchantment-target', ARENA_ZONE_IDS.A2));
+        const forbidden = MageWarsDomain.validate(stateFor(core, 'planning'), {
+            type: MAGE_WARS_COMMANDS.PLAN_OBJECT_SPELL, playerId: '0', payload: { objectId: familiar.id, spellCardId: 3402 },
+        });
+        expect(forbidden.valid).toBe(false);
+        const planned = executePipeline(
+            { domain: engineConfig.domain, systems: engineConfig.systems, systemsConfig: engineConfig.systemsConfig },
+            stateFor(core, 'planning'),
+            { type: MAGE_WARS_COMMANDS.PLAN_OBJECT_SPELL, playerId: '0', payload: { objectId: familiar.id, spellCardId: 1914 } },
+            fixedRandom, playerIds,
+        );
+        expect(planned.success, planned.error).toBe(true);
+        const command = { type: MAGE_WARS_COMMANDS.CAST_SPELL, playerId: '0', payload: {
+            casterObjectId: familiar.id, spellCardId: 1914, manaCost: 5, targetObjectId: 'enchantment-target',
+        } } as const;
+        const insufficient = { ...planned.state.core, players: { ...planned.state.core.players, '0': { ...planned.state.core.players['0'], mana: 2 } } };
+        expect(MageWarsDomain.validate(stateFor(insufficient, 'creatureAction'), command).error).toBe('insufficientMana');
+        const cast = executePipeline(
+            { domain: engineConfig.domain, systems: engineConfig.systems, systemsConfig: engineConfig.systemsConfig },
+            stateFor(planned.state.core, 'creatureAction'), command, fixedRandom, playerIds,
+        );
+        expect(cast.success, cast.error).toBe(true);
+        expect(cast.state.core.objects[familiar.id].mana).toBe(1);
+        expect(cast.state.core.players['0'].mana).toBe(0);
+        const defense = getMageWarsObjectDefenseProfiles(familiar)[0];
+        expect(defense).toMatchObject({ minRoll: 6, usesPerRound: null });
+        expect(isMageWarsObjectDefenseProfileReady({ defenseUsesThisRound: { 'defense-0': 100 } }, defense)).toBe(true);
+    });
+
+    it('allows only a nature mage to summon the nature familiar', () => {
+        const makeState = (mageId: typeof MAGE_IDS[keyof typeof MAGE_IDS]) => {
+            const base = withMage(MageWarsDomain.setup(playerIds, fixedRandom), mageId, 20);
+            const player = base.players['0'];
+            return stateFor({ ...base, players: { ...base.players, '0': { ...player,
+                spellbookEntries: [...player.spellbookEntries, { spellCardId: 2905, count: 1 }],
+                preparedSpellCardIds: [2905], preparedSpellSlots: 1,
+            } } }, 'creatureAction');
+        };
+        const command = { type: MAGE_WARS_COMMANDS.CAST_SPELL, playerId: '0', payload: {
+            spellCardId: 2905, manaCost: 12, targetZoneId: ARENA_ZONE_IDS.A3,
+        } } as const;
+        expect(MageWarsDomain.validate(makeState(MAGE_IDS.WIZARD_APPRENTICE), command).error).toBe('invalidMageRestriction');
+        const summoned = executePipeline(
+            { domain: engineConfig.domain, systems: engineConfig.systems, systemsConfig: engineConfig.systemsConfig },
+            makeState(MAGE_IDS.BEASTMASTER_APPRENTICE), command, fixedRandom, playerIds,
+        );
+        expect(summoned.success, summoned.error).toBe(true);
+        expect(Object.values(summoned.state.core.objects).find((object) => object.sourceSpellCardId === 2905))
+            .toMatchObject({ life: 6, armor: 0, spellcastingSource: { channeling: 1 } });
     });
 
     it('plans and casts a familiar incantation from the familiar location with familiar-first payment', () => {

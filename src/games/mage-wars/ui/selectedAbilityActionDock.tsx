@@ -42,12 +42,16 @@ export type MageWarsAbilityModeChoice = {
     id: string;
     label: string;
     mode?: string;
+    tutorialId?: string;
     onSelect: () => void;
 };
 
 export function MageWarsSelectedAbilityActionDock({
     objectId,
     objectAbilities,
+    attackProfileChoices,
+    selectedAttackProfileId,
+    onAttackProfileSelect,
     magePlayerId,
     mageAbility,
     canGuard,
@@ -59,6 +63,9 @@ export function MageWarsSelectedAbilityActionDock({
 }: {
     objectId?: string;
     objectAbilities?: readonly { id: MageWarsObjectAbilityId; name: string }[];
+    attackProfileChoices?: readonly { id: string; name: string }[];
+    selectedAttackProfileId?: string;
+    onAttackProfileSelect?: (id: string) => void;
     magePlayerId?: PlayerId;
     mageAbility?: { abilityId: MageWarsMageAbilityId; name: string };
     canGuard: boolean;
@@ -80,7 +87,7 @@ export function MageWarsSelectedAbilityActionDock({
             ? `mage:${magePlayerId}`
             : null;
     const hasModeChoices = Boolean(modeChoices && modeChoices.length > 0);
-    const hasPrimaryActions = availableObjectAbilities.length > 0 || Boolean(mageAbility) || canGuard || Boolean(boundSpellCast);
+    const hasPrimaryActions = availableObjectAbilities.length > 0 || Boolean(attackProfileChoices?.length) || Boolean(mageAbility) || canGuard || Boolean(boundSpellCast);
     if (!hasModeChoices && !hasPrimaryActions) return null;
     if (typeof document === 'undefined') return null;
 
@@ -102,6 +109,7 @@ export function MageWarsSelectedAbilityActionDock({
                         data-testid="mage-wars-object-ability-choice-option"
                         data-mode={choice.mode}
                         data-choice-id={choice.id}
+                        data-tutorial-id={choice.tutorialId}
                         data-ability-action-placement="middle-lower-action-dock"
                         onClick={choice.onSelect}
                     >
@@ -109,6 +117,20 @@ export function MageWarsSelectedAbilityActionDock({
                     </button>
                 )) : (
                     <>
+                        {attackProfileChoices?.map((profile) => (
+                            <button
+                                key={profile.id}
+                                type="button"
+                                className={`${ACTION_BUTTON_CLASS} aria-pressed:ring-4 aria-pressed:ring-amber-700`}
+                                aria-pressed={profile.id === selectedAttackProfileId}
+                                data-testid="mage-wars-selected-attack-profile"
+                                data-tutorial-id={`mw-attack-profile-${profile.id}`}
+                                data-attack-profile-id={profile.id}
+                                onClick={() => onAttackProfileSelect?.(profile.id)}
+                            >
+                                {profile.name}
+                            </button>
+                        ))}
                         {canGuard ? (
                             <button
                                 type="button"

@@ -731,7 +731,10 @@
     "world_champs_high_speed_chase_minion_title": "高速追逐：选择你在此基地的一个随从",
     "world_champs_mouse_bird_and_sausage_targets_title": "老鼠、鸟和香肠：选择至多两张同派系随从",
     "world_champs_mouse_bird_and_sausage_anchor_title": "老鼠、鸟和香肠：先选择同一基地同派系的一张随从",
-    "world_champs_eh_title": "嗯？：选择你的一个随从，本回合力量 +1（并将此卡返回手牌）",
+    "world_champs_eh_title": "嗯？：选择你的一个随从，本回合力量 +1",
+    "world_champs_eh_return_title": "嗯？：是否将此牌放回手牌？",
+    "world_champs_eh_return_yes": "放回手牌",
+    "world_champs_eh_return_no": "留在弃牌堆",
     "world_champs_eh_skip_option": "跳过（不发动）",
     "world_champs_sheriff_before_scoring_title": "警长：你可以令此随从与这里另一位玩家的一个随从决斗",
     "world_champs_sheriff_before_scoring_skip_option": "跳过（不决斗）",
@@ -1729,6 +1732,8 @@
     "extramorphs_close_encounters_hand_skip_option": "跳过（不放回牌库顶）",
     "backtimers_minion_counter_skip_option": "跳过（不放置力量指示物）",
     "backtimers_store_title": "返时者：选择一张手牌置入停滞",
+    "backtimers_girlfriend_store_title": "被冷落的女友：是否将这张牌置入停滞？",
+    "backtimers_girlfriend_store_option": "置入停滞",
     "backtimers_store_skip_option": "跳过（不置入停滞）",
     "backtimers_zany_prof_title": "疯狂博士：调整一张停滞牌的停滞指示物",
     "backtimers_zany_prof_skip_option": "跳过（不调整停滞指示物）",
@@ -7819,7 +7824,7 @@
     },
     "paladins_durandal": {
       "name": "杜尔南圣剑",
-      "effectText": "打出在一个你的随从上。\n持续能力：这个随从具有能力“天赋能力：如果本回合中你在这里使用了少于 3 个其他天赋能力且场上没有神圣炽天使，则打出神圣炽天使到这里。”"
+      "effectText": "打出在一个你的随从上。\n持续能力：这个随从具有能力“天赋能力：如果本回合中你在这里的随从使用了至少 3 个其他天赋能力且场上没有神圣炽天使，则打出神圣炽天使到这里。”"
     },
     "paladins_knights_duel": {
       "name": "骑士决斗",
@@ -7843,7 +7848,7 @@
     },
     "paladins_climb_the_holy_stairs": {
       "name": "登圣长阶",
-      "effectText": "打出在一个你的随从上。\n持续能力：每当这个随从使用天赋能力后，在此随从上放置一个 +1 力量指示物。天赋能力：如果本随从力量至少为 4 且场上没有神圣炽天使，则打出神圣炽天使到这里并将本战术返回手牌。"
+      "effectText": "打出在一个你的随从上。\n持续能力：每当这个随从使用天赋能力后，在此随从上放置一个 +1 力量指示物。天赋能力：如果本随从上有大于 4 个 +1 力量指示物且场上没有神圣炽天使，则打出神圣炽天使到这里并将本战术返回手牌。"
     },
     "paladins_heavenly_soldiers_descend": {
       "name": "神兵天降",

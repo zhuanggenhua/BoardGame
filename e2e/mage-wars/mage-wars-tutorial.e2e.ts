@@ -4,6 +4,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { captureEvidenceSourceIdentity, startSourceSession } from '../framework/sourceIdentity';
 import { assertNoFatalFrontendErrors, attachPageDiagnostics, initContext, waitForFrontendAssets, waitForTestHarness } from '../helpers/common';
 import { expectReadableMageWarsPreview } from './helpers/cardPreview';
+import { playTutorialOpening } from './helpers/tutorialOpening';
 
 const wolf = 'mwobj-0-2819-1';
 const secondWolf = 'mwobj-0-2819-2';
@@ -11,6 +12,10 @@ const unicorn = 'mwobj-1-2814-1';
 const lair = 'mwobj-0-2218-1';
 const wand = 'mwobj-0-3725-1';
 const bow = 'mwobj-1-3722-1';
+const arcaneStaff = 'mwobj-0-3704-1';
+const hydra = 'mwobj-0-2901-1';
+const familiar = 'mwobj-0-2905-1';
+const fox = 'mwobj-0-2812-1';
 
 const field = (page: Page, id: string) => page.locator(`[data-testid="mage-wars-zone-field-card"][data-object-id="${id}"]`);
 const attached = (page: Page, id: string) => page.locator(`[data-testid="mage-wars-attached-card"][data-object-id="${id}"]`);
@@ -40,6 +45,7 @@ async function bookCard(page: Page, cardId: number, category = 'all') {
     while (!await card.isVisible() && !await next.isDisabled()) {
         await click(next);
     }
+    await expect(card.locator('[data-card-atlas-img]')).toBeVisible({ timeout: 30_000 });
     await click(card);
 }
 
@@ -85,7 +91,7 @@ async function snapshot(page: Page) {
 
 for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 768 }, { width: 1054, height: 652 }]) {
     test(`教程首屏可读与守卫操作 ${viewport.width}×${viewport.height}`, async ({ context, page, baseURL }, info) => {
-        test.setTimeout(120_000);
+        test.setTimeout(300_000);
         if (!baseURL) throw new Error('教程验收需要正式页面基址');
         await page.setViewportSize(viewport);
         await initContext(context, { storageKey: 'mage-wars-tutorial-opening', skipTutorial: false, locale: 'zh-CN', skipImageGate: false, blockCdnAssets: false });
@@ -97,6 +103,9 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 76
             const entry = page.getByTestId('tutorial-catalog-entry-mage-wars-basic');
             await expect(board.or(entry).first()).toBeVisible({ timeout: 60_000 });
             if (await entry.isVisible()) await click(entry);
+            await playTutorialOpening(page, async (name) => {
+                await page.screenshot({ path: info.outputPath(`opening-${name}.png`) });
+            });
             const guardStep = page.locator('[data-tutorial-step="guard-wolf"]');
             const guard = page.getByTestId('mage-wars-selected-unit-guard');
             await expect(guardStep).toBeVisible();
@@ -158,7 +167,7 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 76
 
 test('单局教程从守卫到同局自由对战的真实点击链', async ({ context, page, baseURL }, testInfo) => {
     const followToEnd = process.env.PW_MW_TUTORIAL_FOLLOW_TO_END === 'true';
-    test.setTimeout(followToEnd ? 720_000 : 420_000);
+    test.setTimeout(followToEnd ? 1_200_000 : 900_000);
     const compact = process.env.PW_MW_TUTORIAL_COMPACT === 'true';
     const chainId = compact ? 'tutorial-compact' : 'tutorial-desktop';
     const captureContract = await readFile('e2e/mage-wars/tutorial-capture-contract.json');
@@ -185,6 +194,15 @@ test('单局教程从守卫到同局自由对战的真实点击链', async ({ co
         expect(uiStates.some((entry) => entry.id === name)).toBe(false);
         imageNumber += 1;
         if (change !== 'animation-phase') {
+            await expect.poll(() => page.evaluate(() => {
+                const cards = [...document.querySelectorAll<HTMLElement>('[data-testid="mage-wars-desktop-spellbook-card"][data-source-card-id]')];
+                return cards.every((card) => {
+                    const rect = card.getBoundingClientRect();
+                    if (!rect.width || !rect.height || rect.bottom <= 0 || rect.top >= innerHeight) return true;
+                    const img = card.querySelector<HTMLImageElement>('[data-card-atlas-img]');
+                    return Boolean(img?.complete && img.naturalWidth > 0);
+                });
+            }), { message: `等待「${name}」中可见的法术书卡面加载`, timeout: 30_000 }).toBe(true);
             await expect.poll(() => page.evaluate(() => {
                 const panels = document.querySelectorAll('[data-testid="tutorial-overlay-card"],[data-testid="mage-wars-card-magnify-overlay"]');
                 return [...panels].flatMap((panel) => panel.getAnimations({ subtree: true })).some((animation) => (
@@ -226,7 +244,26 @@ test('单局教程从守卫到同局自由对战的真实点击链', async ({ co
     };
     const step = async (id: string, image?: string) => {
         await expect(page.locator(`[data-tutorial-step="${id}"]`)).toBeVisible({ timeout: 35_000 });
+        if (['bow-defense', 'approach-priestess', 'arcane-staff-attack', 'duel-18'].includes(id)) {
+            await expect(page.getByTestId('mage-wars-arena-viewport')).toHaveAttribute('data-zoom-pan-target-state', 'settled');
+            await expect.poll(async () => {
+                const subject = id === 'bow-defense' ? field(page, wolf) : mage(page, '0');
+                const [first, second, viewport, shelf] = await Promise.all([
+                    subject.boundingBox(), mage(page, '1').boundingBox(),
+                    page.getByTestId('mage-wars-arena-viewport').boundingBox(),
+                    page.getByTestId('mage-wars-desktop-spellbook-shelf').boundingBox(),
+                ]);
+                if (!first || !second || !viewport || !shelf) return false;
+                return [first, second].every((box) => box.x >= viewport.x && box.y >= viewport.y
+                    && box.x + box.width <= viewport.x + viewport.width
+                    && box.y + box.height <= Math.min(viewport.y + viewport.height, shelf.y));
+            }, { message: `${id} 的双方对象必须完整可见` }).toBe(true);
+        }
         if (image) await shot(image);
+        else if (!uiStates.some((entry) => entry.id.startsWith(`课程步骤-${id}-`))) {
+            const prompt = await page.getByTestId('tutorial-overlay-card').innerText();
+            await shot(`课程步骤-${id}-${prompt.replace(/[\\/:*?"<>|\r\n]/g, ' ').trim().slice(0, 28)}`);
+        }
     };
     const plan = async (id: string, cards: number[], image: string) => {
         await step(id);
@@ -298,8 +335,16 @@ test('单局教程从守卫到同局自由对战的真实点击链', async ({ co
             ));
         }).toBe(true);
     };
+    const expectNoOverlap = async (first: Locator, second: Locator, label: string) => {
+        await expect.poll(async () => {
+            const [a, b] = await Promise.all([first.boundingBox(), second.boundingBox()]);
+            return Boolean(a && b && (a.x + a.width <= b.x || b.x + b.width <= a.x
+                || a.y + a.height <= b.y || b.y + b.height <= a.y));
+        }, { message: label }).toBe(true);
+    };
 
-    await step('guard-wolf', '第五回合单局开场');
+    await playTutorialOpening(page, shot);
+    await step('guard-wolf', '第五回合守卫');
     await expect.poll(async () => (await readMatch(page))?.core?.turnNumber).toBe(5);
     await expect.poll(async () => (await readMatch(page))?.core?.objects[wolf]?.damage).toBe(3);
     const phase = page.locator('[data-testid="mage-wars-phase-progress-item"][data-phase-id="creatureAction"]');
@@ -366,7 +411,6 @@ test('单局教程从守卫到同局自由对战的真实点击链', async ({ co
     await shot('弃牌堆可打开用过的次级治疗');
     await preview.hover();
     await click(closePreview);
-    await next();
     await readLegend('spell-card-reading', /法术牌图例/, '读牌步骤包含法术牌图例');
     await step('plan-summon');
     await expect.poll(async () => Number(await page.getByTestId('mage-wars-desktop-spellbook-shelf').getAttribute('data-visible-card-count')))
@@ -397,7 +441,6 @@ test('单局教程从守卫到同局自由对战的真实点击链', async ({ co
     await click(field(page, wolf));
     await shot('灰狼追向相邻区域');
     await click(zone(page, 'a2'));
-    await readLegend('attack-bar-reading', /攻击条图例/, '近战步骤包含攻击条图例');
     await step('bite-unicorn');
     await click(field(page, wolf));
     await shot('玩家主动攻击独角兽');
@@ -406,14 +449,16 @@ test('单局教程从守卫到同局自由对战的真实点击链', async ({ co
         await step('end-wolf-action');
         await click(page.getByTestId('mage-wars-turn-end'));
     }, { timeout: 55_000 });
+    await step('board-navigation', '学习缩放和拖动战场');
+    const viewportContent = page.getByTestId('mage-wars-arena-viewport-content');
+    const cameraTransform = () => viewportContent.evaluate((element) => getComputedStyle(element).transform, undefined, { timeout: 5_000 });
+    const originalCamera = await cameraTransform();
+    await mage(page, '1').hover({ timeout: 10_000 });
+    await page.mouse.wheel(0, -80);
+    await expect.poll(cameraTransform).not.toBe(originalCamera);
+    await next();
     await test.step('当前缩放下召唤，保持玩家视角', async () => {
         await step('summon-second-wolf');
-        const viewportContent = page.getByTestId('mage-wars-arena-viewport-content');
-        const cameraTransform = () => viewportContent.evaluate((element) => getComputedStyle(element).transform, undefined, { timeout: 5_000 });
-        const originalCamera = await cameraTransform();
-        await mage(page, '1').hover({ timeout: 10_000 });
-        await page.mouse.wheel(0, -80);
-        await expect.poll(cameraTransform).not.toBe(originalCamera);
         const summonZone = zone(page, 'a3');
         const zoomedCamera = await cameraTransform();
         const wasHittable = await findZoneClickPoint(summonZone);
@@ -441,6 +486,8 @@ test('单局教程从守卫到同局自由对战的真实点击链', async ({ co
     await plan('plan-wall-and-push', [25700, 3425], '准备荆棘墙与推斥');
     await moveMage('move-for-wall', 'a2', '兽王移动至墙边施法范围');
     await cast('place-wall', 25700, page.getByTestId('mage-wars-wall-edge-b1-b2'), '荆棘墙选择真实边界');
+    await shot('选择荆棘墙延伸的相接边界');
+    await click(page.getByTestId('mage-wars-wall-edge-b2-c2'));
     await step('skip-wolf-action');
     await click(field(page, wolf));
     const noAction = page.getByTestId('mage-wars-turn-end');
@@ -510,6 +557,21 @@ test('单局教程从守卫到同局自由对战的真实点击链', async ({ co
     await click(page.getByTestId('mage-wars-selected-bound-spell-cast'));
     await shot('从法师魔杖施放初次绑定的单体治疗');
     await click(field(page, wolf));
+    await page.waitForFunction(() => {
+        const summary = document.querySelector<HTMLElement>('[data-testid="mage-wars-fx-attack-dice-summary"]');
+        const healing = document.querySelector<HTMLElement>('[data-testid="mage-wars-fx-healing-number"]');
+        const dice = [...document.querySelectorAll<HTMLElement>('[data-testid="mage-wars-fx-attack-die-css-body"]')];
+        const total = dice.reduce((sum, die) => sum + Number(die.dataset.settledFaceValue), 0);
+        const content = document.querySelector<HTMLElement>('[data-testid="mage-wars-fx-attack-dice-content"]')?.getBoundingClientRect();
+        const target = document.querySelector<HTMLElement>('[data-testid="mage-wars-zone-field-card"][data-object-id="mwobj-0-2819-1"]')?.getBoundingClientRect();
+        return summary?.textContent === String(total) && Number(getComputedStyle(summary).opacity) > 0.9
+            && healing && Number(getComputedStyle(healing).opacity) > 0.7
+            && content && target && (content.right <= target.left || target.right <= content.left
+                || content.bottom <= target.top || target.bottom <= content.top)
+            && dice.length === 8 && dice.every((die) => die.dataset.rollAnimation === 'settled'
+                && !die.getAnimations().some((animation) => animation.playState === 'running'));
+    }, undefined, { polling: 'raf', timeout: 15_000 });
+    await shot('八颗治疗骰与实际恢复量', 'animation-phase');
     await step('rebind-wand');
     await click(attached(page, wand));
     await click(page.locator('[data-testid^="mage-wars-selected-object-ability-"]').filter({ hasText: '重新绑定' }));
@@ -579,19 +641,82 @@ test('单局教程从守卫到同局自由对战的真实点击链', async ({ co
     await cast('grant-wolf-defense', 1809, field(page, wolf), '为灰狼施放灵蛇反射');
     await step('bow-defense');
     await checkResponseLayout();
+    await expectNoOverlap(mage(page, '1'), page.locator('[data-tutorial-id="mw-interaction-options"]'), '防御选项不得遮住射箭的女祭司');
+    await expectNoOverlap(mage(page, '1'), page.getByTestId('tutorial-overlay-card'), '防御说明不得遮住射箭的女祭司');
+    await expectNoOverlap(field(page, wolf), page.getByTestId('tutorial-overlay-card'), '防御说明不得遮住受攻击的灰狼');
     await shot('远程攻击的防御选择');
     await click(page.locator('[data-testid="mage-wars-interaction-option"][data-option-id^="defend-"]').first());
     await moveMage('approach-priestess', 'b2', '兽王走入同一格');
-    await step('duel-17');
+    await plan('plan-arcane-staff', [3704], '准备奥秘法杖');
+    await cast('equip-arcane-staff', 3704, mage(page, '0'), '给兽王装备奥秘法杖');
+    await step('arcane-staff-attack');
+    await expectNoOverlap(attached(page, arcaneStaff), page.getByTestId('tutorial-overlay-card'), '选武器前提示不得遮住法杖');
+    await expectNoOverlap(mage(page, '1'), page.getByTestId('tutorial-overlay-card'), '武器攻击提示不得遮住女祭司');
+    await click(attached(page, arcaneStaff));
+    await expectNoOverlap(mage(page, '1'), page.getByTestId('tutorial-overlay-card'), '选择目标时提示不得遮住女祭司');
+    await shot('选择奥秘法杖近战攻击');
+    await click(mage(page, '1'));
+    await step('end-arcane-staff-attack');
+    await click(page.getByTestId('mage-wars-turn-end'));
+    await step('duel-18');
     await click(mage(page, '0'));
     await shot('法师亲自近战');
     await click(mage(page, '1'));
-    await step('duel-finished', compact ? '较矮窗口在近战后仍可完成引导' : '首次近战后可从原地继续对打');
+    await step('end-duel-18');
+    await click(page.getByTestId('mage-wars-turn-end'));
+    await step('advanced-intro', '进阶机制引导');
+    await next();
+    await plan('plan-vine-and-falcon', [2224, 2820], '准备藤蔓和猎鹰');
+    await cast('bind-unicorn', 2224, field(page, unicorn), '藤蔓束缚独角兽');
+    await cast('summon-falcon', 2820, zone(page, 'b2'), '召唤飞行猎鹰');
+    await step('end-falcon-summon');
+    await click(page.getByTestId('mage-wars-turn-end'));
+    await plan('plan-flame-and-hydra', [1702, 2901], '准备烈焰爆弹和九头蛇');
+    await cast('burn-priestess', 1702, mage(page, '1'), '烈焰爆弹攻击女祭司');
+    await cast('summon-hydra', 2901, zone(page, 'b2'), '召唤九头蛇');
+    await step('end-hydra-summon');
+    await click(page.getByTestId('mage-wars-turn-end'));
+    await step('observe-burn', '维持阶段的燃烧');
+    await next();
+    await plan('plan-teleport-and-familiar', [3410, 2905], '准备传送和花仙魔宠');
+    await step('teleport-hydra');
+    await click(prepared(page, 3410));
+    await click(field(page, hydra));
+    await shot('传送九头蛇选择目的区域');
+    await click(zone(page, 'a2'));
+    await cast('summon-familiar', 2905, zone(page, 'b2'), '召唤花仙魔宠');
+    await step('end-familiar-summon');
+    await click(page.getByTestId('mage-wars-turn-end'));
+    await step('hydra-triple-strike');
+    await click(field(page, hydra));
+    await click(page.locator('[data-testid="mage-wars-selected-attack-profile"][data-attack-profile-id="attack-1"]'));
+    await shot('九头蛇选择三重噬咬');
+    await click(field(page, unicorn));
+    await step('end-hydra-attack');
+    await click(page.getByTestId('mage-wars-turn-end'));
+    await step('plan-familiar-spell');
+    await click(field(page, familiar));
+    await bookCard(page, 1914);
+    await step('stunned-fox', '圣光之柱让狐狸昏迷');
+    await next();
+    await step('stunned-fox-pass');
+    await click(field(page, fox));
+    await shot('昏迷的狐狸选择不行动');
+    await click(page.getByTestId('mage-wars-turn-end'));
+    await step('end-stunned-fox');
+    await click(page.getByTestId('mage-wars-turn-end'));
+    await step('cast-familiar-spell');
+    await click(field(page, familiar));
+    await shot('花仙施放独立准备的结界');
+    await click(field(page, wolf));
+    await step('end-familiar-action');
+    await click(page.getByTestId('mage-wars-turn-end'));
+    await step('duel-finished', compact ? '较矮窗口完成同局教程' : '完成全部引导并继续同一局');
     const beforeFreePlay = (await readMatch(page))?.core;
     await next();
     await expect(page.getByTestId('tutorial-overlay-card')).toHaveCount(0);
     expect((await readMatch(page))?.core).toEqual(beforeFreePlay);
-    await shot(compact ? '较矮窗口退场后仍可操作原棋盘' : '引导退场保留第十七回合原棋盘');
+    await shot(compact ? '较矮窗口退场后仍可操作原棋盘' : '引导退场保留第二十二回合原棋盘');
     await page.reload({ waitUntil: 'domcontentloaded' });
     await waitForFrontendAssets(page, 45_000);
     await expect(page.getByText('继续上次的对局？')).toBeVisible({ timeout: 30_000 });
@@ -648,12 +773,9 @@ test('单局教程从守卫到同局自由对战的真实点击链', async ({ co
         await shot(compact ? '较矮窗口真实自由对战的结局' : '真实自由对战的结局');
         await click(page.getByTestId('rematch-play-again'));
         await expect(endgame).toHaveCount(0);
-        await expect(board).toHaveAttribute('data-mage-wars-turn-number', '5');
-        await step('guard-wolf', compact ? '较矮窗口再来一局从守卫重新开始' : '再来一局从守卫重新开始');
-        await click(field(page, wolf));
-        await click(page.getByTestId('mage-wars-selected-unit-guard'));
-        await step('heal-wolf');
+        await expect(board).toHaveAttribute('data-mage-wars-turn-number', '1');
+        await step('opening-goal', compact ? '较矮窗口再来一局从开局重新开始' : '再来一局从开局重新开始');
     }
     await assertNoFatalFrontendErrors([{ label: 'mage-wars-single-match-tutorial', diagnostics }]);
-    await finishEvidence('从第五回合守卫到第十七回合法师近战，完成引导后继续原对局，并验证刷新后对手仍会行动。');
+    await finishEvidence('从第一回合开局到第十八回合法师近战，完成引导后继续原对局，并验证刷新后对手仍会行动。');
 });

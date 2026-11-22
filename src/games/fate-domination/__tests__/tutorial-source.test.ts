@@ -53,9 +53,13 @@ it('追加的普通攻击能力在移动选择前呈现实际卡文与目的地�
     expect(step?.fateCopy?.passages).toContain('effectMovementCost');
     expect(step?.fateCopy?.passages).not.toContain('effectMovementEngagement');
     expect(step?.content).toContain(FATE_ATTACK_BY_ID.cardSurveil.desc);
+    expect(step!.content.indexOf(FATE_ATTACK_BY_ID.cardSurveil.desc)).toBeLessThan(step!.content.indexOf(FATE_TUTORIAL_PASSAGES.effectMovementCost.quote));
     expect(step?.fateCopy?.input?.text).toContain('新都');
     expect(step?.fateCopy?.input?.text).toContain('点击已打出');
     expect(step?.hideOverlay).toBe(false);
+    for (const other of plan.steps.filter(item => item.fateCopy?.lessonId === 'actionAbility' && item !== step)) {
+        expect(other.fateCopy?.passages, other.id).not.toContain('effectMovementCost');
+    }
 });
 
 it('首次骑乘教学说明如何发动已打出的牌',()=>{

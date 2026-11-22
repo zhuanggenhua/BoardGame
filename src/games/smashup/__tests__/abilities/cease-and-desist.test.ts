@@ -1273,6 +1273,13 @@ describe('Cease and Desist 四派系代表性玩法行为', () => {
             event.type === SU_EVENTS.BASE_REPLACED
             && (event as any).payload.oldBaseDefId === 'base_neutral_space',
         )).toBe(true);
+        const replacementEvents = noMoonResolved!.events.filter(event =>
+            event.type === SU_EVENTS.BASE_CLEARED || event.type === SU_EVENTS.BASE_REPLACED);
+        expect(replacementEvents.map(event => event.type)).toEqual([SU_EVENTS.BASE_CLEARED, SU_EVENTS.BASE_REPLACED]);
+        const afterNoMoon = applyEvents(scoringCore, replacementEvents);
+        expect(afterNoMoon.bases.map(base => base.defId)).toEqual(['base_no_moon', 'base_uss_undertaking', 'base_unicrave']);
+        expect(afterNoMoon.players['1'].discard.some(card => card.uid === 'neutral-target')).toBe(true);
+        expect(afterNoMoon.baseDiscard).toContain('base_neutral_space');
 
         const unicraveQueued = collectBaseAbilityTriggers({
             core: scoringCore,

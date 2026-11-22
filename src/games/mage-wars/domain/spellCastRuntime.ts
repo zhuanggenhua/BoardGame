@@ -62,7 +62,7 @@ import type {
     MageWarsPhase,
     MageWarsPlayerState,
 } from './types';
-import { areAdjacentZones } from './utils';
+import { areAdjacentZones, areMageWarsWallEdgesConnected } from './utils';
 import { validateCommand } from './validate';
 import { getMageWarsPlayerSpellbookCardIds } from './spellbook';
 
@@ -109,6 +109,7 @@ export interface MageWarsSpellCastChoiceValue {
     targetObjectId?: string;
     targetZoneId?: ArenaZoneId;
     targetWallEdgeId?: MageWarsWallEdgeId;
+    extensionWallEdgeId?: MageWarsWallEdgeId;
     newTargetPlayerId?: string;
     newTargetObjectId?: string;
     newTargetZoneId?: ArenaZoneId;
@@ -215,6 +216,7 @@ function createMageWarsSpellCastCommand(args: {
     targetObjectId?: string;
     targetZoneId?: ArenaZoneId;
     targetWallEdgeId?: MageWarsWallEdgeId;
+    extensionWallEdgeId?: MageWarsWallEdgeId;
     newTargetPlayerId?: string;
     newTargetObjectId?: string;
     newTargetZoneId?: ArenaZoneId;
@@ -238,6 +240,7 @@ function createMageWarsSpellCastCommand(args: {
             ...(args.targetObjectId ? { targetObjectId: args.targetObjectId } : {}),
             ...(args.targetZoneId ? { targetZoneId: args.targetZoneId } : {}),
             ...(args.targetWallEdgeId ? { targetWallEdgeId: args.targetWallEdgeId } : {}),
+            ...(args.extensionWallEdgeId ? { extensionWallEdgeId: args.extensionWallEdgeId } : {}),
             ...(args.newTargetPlayerId ? { newTargetPlayerId: args.newTargetPlayerId } : {}),
             ...(args.newTargetObjectId ? { newTargetObjectId: args.newTargetObjectId } : {}),
             ...(args.newTargetZoneId ? { newTargetZoneId: args.newTargetZoneId } : {}),
@@ -360,6 +363,7 @@ function buildMageWarsSpellCastCandidates(args: {
         id?: string;
         targetZoneId?: ArenaZoneId;
         targetWallEdgeId?: MageWarsWallEdgeId;
+        extensionWallEdgeId?: MageWarsWallEdgeId;
         pushToZoneId?: ArenaZoneId;
         boundSpellCardId?: number;
         statusTokenIds?: StatusTokenId[];
@@ -405,6 +409,7 @@ function buildMageWarsSpellCastCandidates(args: {
             targetObjectId: candidateArgs.targetObject?.id,
             targetZoneId: candidateArgs.targetZoneId,
             targetWallEdgeId: candidateArgs.targetWallEdgeId,
+            extensionWallEdgeId: candidateArgs.extensionWallEdgeId,
             newTargetObjectId: candidateArgs.newTargetObject?.id,
             newTargetPlayerId: candidateArgs.newTargetPlayer?.id,
             newTargetZoneId: candidateArgs.newTargetZoneId,
@@ -474,6 +479,7 @@ function buildMageWarsSpellCastCandidates(args: {
                 ...(targetObjectId ? { targetObjectId } : {}),
                 ...(candidateArgs.targetZoneId ? { targetZoneId: candidateArgs.targetZoneId } : {}),
                 ...(candidateArgs.targetWallEdgeId ? { targetWallEdgeId: candidateArgs.targetWallEdgeId } : {}),
+                ...(candidateArgs.extensionWallEdgeId ? { extensionWallEdgeId: candidateArgs.extensionWallEdgeId } : {}),
                 ...(candidateArgs.newTargetObject ? { newTargetObjectId: candidateArgs.newTargetObject.id } : {}),
                 ...(candidateArgs.newTargetPlayer ? { newTargetPlayerId: candidateArgs.newTargetPlayer.id } : {}),
                 ...(candidateArgs.newTargetZoneId ? { newTargetZoneId: candidateArgs.newTargetZoneId } : {}),
@@ -504,6 +510,7 @@ function buildMageWarsSpellCastCandidates(args: {
                 ...(targetZoneId ? { targetZoneId } : {}),
                 ...(candidateArgs.targetZoneId ? { destinationZoneId: candidateArgs.targetZoneId } : {}),
                 ...(candidateArgs.targetWallEdgeId ? { targetWallEdgeId: candidateArgs.targetWallEdgeId } : {}),
+                ...(candidateArgs.extensionWallEdgeId ? { extensionWallEdgeId: candidateArgs.extensionWallEdgeId } : {}),
                 ...(candidateArgs.newTargetObject ? { newTargetObjectId: candidateArgs.newTargetObject.id } : {}),
                 ...(candidateArgs.newTargetObject ? { newTargetOwnerId: candidateArgs.newTargetObject.ownerId } : {}),
                 ...(candidateArgs.newTargetPlayer ? { newTargetPlayerId: candidateArgs.newTargetPlayer.id } : {}),
@@ -536,6 +543,7 @@ function buildMageWarsSpellCastCandidates(args: {
                                 ? 'zone'
                                 : 'confirm',
                 targetObjectId ?? targetPlayerId ?? candidateArgs.targetWallEdgeId ?? candidateArgs.targetZoneId ?? candidateArgs.id,
+                ...(candidateArgs.extensionWallEdgeId ? ['extension', candidateArgs.extensionWallEdgeId] : []),
                 ...(candidateArgs.chainLightningTargets
                     ? ['chain', ...candidateArgs.chainLightningTargets.map((target) => target.targetObjectId)]
                     : []),
@@ -582,11 +590,17 @@ function buildMageWarsSpellCastCandidates(args: {
                 : args.player;
             return wallEdgeIds
                 .filter((edgeId) => isMageWarsWallEdgeTargetInRange(args.state.core, origin, args.spell, edgeId))
-                .map((edgeId) => buildCandidate({
-                    manaCost,
-                    id: `target-wall-edge:${edgeId}`,
-                    targetWallEdgeId: edgeId,
-                }));
+                .flatMap((edgeId) => [
+                    buildCandidate({ manaCost, id: `target-wall-edge:${edgeId}`, targetWallEdgeId: edgeId }),
+                    ...(args.spell.wallExtendable ? wallEdgeIds
+                        .filter((extension) => areMageWarsWallEdgesConnected(args.state.core, edgeId, extension))
+                        .map((extension) => buildCandidate({
+                            manaCost: manaCost + (args.spell.manaCost ?? 0) + (args.spell.level ?? 0),
+                            id: `target-wall-edge:${edgeId}:extension:${extension}`,
+                            targetWallEdgeId: edgeId,
+                            extensionWallEdgeId: extension,
+                        })) : []),
+                ]);
         }
         if (args.family === 'self-equipment') {
             const manaCost = args.spell.manaCost ?? resolveMageWarsSpellRawCostTotal(args.spell) ?? 0;

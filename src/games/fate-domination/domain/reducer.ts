@@ -374,6 +374,7 @@ export function reduce(state: FateDominationCore, event: FateDominationEvent): F
                         mana: player.mana - event.payload.manaSpent,
                         activeAttackIds: [...player.activeAttackIds, ...event.payload.cardIds],
                         ...(hasFateSpecialAttack(player, event.payload.cardIds) && { playedSpecialAttackThisRound: true }),
+                        ...(event.payload.cardIds.length > 0 && { playedFaceUpAttackThisRound: true }),
                     },
                 },
                 actionNotice: `坐骑召唤：明置打出${event.payload.cardIds.length}张手牌。`,
@@ -390,6 +391,7 @@ export function reduce(state: FateDominationCore, event: FateDominationEvent): F
                     mana: player.mana - event.payload.manaSpent,
                     activeSkills: [...player.activeSkills, event.payload.skillId],
                     ...(hasFateSpecialAttack(player, [event.payload.skillId]) && { playedSpecialAttackThisRound: true }),
+                    ...(resolveFateAttack(player, event.payload.skillId) && { playedFaceUpAttackThisRound: true }),
                     usedAbilityIds: [...player.usedAbilityIds, event.payload.skillId],
                 },
             };
@@ -557,6 +559,10 @@ export function reduce(state: FateDominationCore, event: FateDominationEvent): F
             const playedPiercingSpear = skills.some(id => id.split(':')[0] === 'sc_cu_1');
             const updatedPlayer = { ...player, mana: player.mana - event.payload.manaSpent, selectedAttackIds: [], selectedFaceDownIds: [],
                 ...(hasFateSpecialAttack(player, event.payload.cardIds, event.payload.faceDownIds) && { playedSpecialAttackThisRound: true }),
+                ...(event.payload.cardIds.some(id => !(event.payload.faceDownIds ?? []).includes(id))
+                    ? { playedFaceUpAttackThisRound: true }
+                    : player.playedFaceUpAttackThisRound === undefined && !player.normalAttackPlayed
+                        ? { playedFaceUpAttackThisRound: false } : {}),
                 ...(playedPiercingSpear && { piercingSpearPlays: (player.piercingSpearPlays ?? 0) + 1 }),
                 faceDownAttackIds: [...(player.faceDownAttackIds ?? []), ...(event.payload.faceDownIds ?? [])],
                 forcedRevealedHand: event.payload.revealHand ? handForForcedReveal(player) : player.forcedRevealedHand,

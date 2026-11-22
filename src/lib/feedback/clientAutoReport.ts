@@ -418,6 +418,21 @@ export async function reportClientAutoFeedbackOnce(signature: string, payload: C
     inFlightReports.add(reportKey);
 
     try {
+        // 仅在失败现场缺少资源响应状态时补一次同源 HEAD 探测；探测结果不代表原请求的状态。
+        if (assetPath && clientContext.failedAsset && !clientContext.failedAsset.responseStatus) {
+            const controller = new AbortController();
+            const timeout = window.setTimeout(() => controller.abort(), 2000);
+            try {
+                const probe = await fetch(assetPath, { method: 'HEAD', cache: 'no-store', credentials: 'same-origin', signal: controller.signal });
+                clientContext.failedAsset.probeResult = 'response';
+                if (probe.status >= 100 && probe.status <= 599) clientContext.failedAsset.probeStatus = probe.status;
+                clientContext.failedAsset.probeRedirected = probe.redirected;
+            } catch {
+                clientContext.failedAsset.probeResult = controller.signal.aborted ? 'timeout' : 'network_error';
+            } finally {
+                window.clearTimeout(timeout);
+            }
+        }
         const replayCapture = privateReplayRequired && matchId && playerId
             ? await prepareFeedbackReplayCapture(matchId, playerId, replayTrigger) : undefined;
         const diagnostic = buildFeedbackDiagnosticPacket({

@@ -1566,10 +1566,16 @@ function backtimersStoreHandCard(
 
 function backtimersSidelinedGirlfriend(ctx: AbilityContext): AbilityResult {
     const minion = ctx.state.bases[ctx.baseIndex]?.minions.find(candidate => candidate.uid === ctx.cardUid);
-    if (minion?.metadata?.playedFrom !== 'stored') return { events: [] };
-    return {
-        events: [addPowerCounter(ctx.cardUid, ctx.baseIndex, 1, ctx.defId, ctx.now, sourceFor(ctx))],
-    };
+    if (!minion) return { events: [] };
+    if (minion.metadata?.playedFrom === 'stored') {
+        return { events: [addPowerCounter(ctx.cardUid, ctx.baseIndex, 1, ctx.defId, ctx.now, sourceFor(ctx))] };
+    }
+    return { events: [], matchState: queuePrompt(ctx.matchState, ctx.playerId,
+        'backtimers_sidelined_girlfriend_store', '被冷落的女友：是否将这张牌置入停滞？', [
+            { id: 'store', label: '置入停滞', labelKey: 'ui.backtimers_girlfriend_store_option', value: { store: true }, displayMode: 'button' },
+            createSkipOption('跳过（不置入停滞）', 'ui.backtimers_store_skip_option'),
+        ], ctx.now, 'button', 'ui.backtimers_girlfriend_store_title',
+        { cardUid: ctx.cardUid, baseIndex: ctx.baseIndex }) };
 }
 
 function backtimersZanyProfTurnStart(ctx: TriggerContext): TriggerResult {
@@ -1613,6 +1619,27 @@ function canTriggerBacktimersZanyProfTurnStart(ctx: TriggerContext): boolean {
 }
 
 function registerBacktimersInteractionHandlers(): void {
+    registerInteractionHandler('backtimers_sidelined_girlfriend_store', (state, playerId, value, data, _random, timestamp) => {
+        if (!(value as { store?: boolean } | undefined)?.store) return { state, events: [] };
+        const context = data?.continuationContext as { cardUid?: string; baseIndex?: number } | undefined;
+        const baseIndex = context?.baseIndex;
+        if (baseIndex === undefined) return { state, events: [] };
+        const minion = state.core.bases[baseIndex]?.minions.find(candidate => candidate.uid === context?.cardUid && candidate.controller === playerId);
+        if (!minion) return { state, events: [] };
+        const detachEvents = minion.attachedActions.map(action => buildOngoingDetachedEvent({
+            cardUid: action.uid, defId: action.defId, ownerId: action.ownerId,
+            reason: 'backtimers_sidelined_girlfriend_stasis', now: timestamp,
+            sourcePlayerId: playerId, sourceCardUid: minion.uid, sourceDefId: minion.defId,
+            sourceControllerId: playerId, sourceBaseIndex: baseIndex,
+        }));
+        return { state, events: [...detachEvents, {
+            type: SU_EVENTS.CARD_STORED,
+            payload: { playerId, cardUid: minion.uid, defId: minion.defId, ownerId: minion.owner,
+                from: 'play', sourceBaseIndex: baseIndex, sourceCardKind: 'minion',
+                counters: 1, storedUnderDefId: minion.defId, reason: BACKTIMERS_STASIS_REASON },
+            timestamp,
+        } as SmashUpEvent] };
+    });
     const registerStoreHandler = (sourceId: string) => {
         registerInteractionHandler(sourceId, (state, playerId, value, _data, _random, timestamp) => {
             const selected = value as { cardUid?: string; stasisCounters?: number; skip?: boolean };
@@ -1716,9 +1743,6 @@ function registerBacktimersInteractionHandlers(): void {
             if (!card || (card.counters ?? 0) <= alreadyUsed) continue;
             usedByCardUid.set(choice.cardUid, alreadyUsed + 1);
             events.push(stasisCounterChanged(playerId, card.uid, -1, 'backtimers_will_have_to_do', timestamp));
-            if ((card.counters ?? 0) - alreadyUsed === 1) {
-                events.push(...playStoredCardAsExtra(playerId, card, 'backtimers_will_have_to_do', timestamp));
-            }
         }
         return { state, events };
     });
@@ -1818,9 +1842,6 @@ function registerBacktimersInteractionHandlers(): void {
         const stasisCard = getBacktimersStasisCards(state.core, playerId).find(card => card.uid === selected.cardUid);
         if (!stasisCard) return { state, events: [] };
         if (selected.mode === 'remove' && (stasisCard.counters ?? 0) <= 0) return { state, events: [] };
-        const releaseEvents = selected.mode === 'remove' && (stasisCard.counters ?? 0) === 1
-            ? playStoredCardAsExtra(playerId, stasisCard, 'backtimers_zany_prof', timestamp)
-            : [];
         return {
             state,
             events: [stasisCounterChanged(
@@ -1829,7 +1850,7 @@ function registerBacktimersInteractionHandlers(): void {
                 selected.mode === 'add' ? 1 : -1,
                 'backtimers_zany_prof',
                 timestamp,
-            ), ...releaseEvents],
+            )],
         };
     });
 
@@ -1990,7 +2011,7 @@ function registerBacktimers(): void {
     });
     registerSimpleAbility('backtimers_future_almanac', 'onPlay', ctx => {
         if (ctx.fromStored) {
-            return { events: buildStandardDrawEvents(ctx.state, ctx.playerId, 1, ctx.random, ctx.now) };
+            return { events: [] };
         }
         const card = ctx.state.players[ctx.playerId]?.hand.find(candidate => candidate.uid === ctx.cardUid);
         return {

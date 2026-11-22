@@ -776,7 +776,7 @@ export function registerAncientIncasAbilities(): void {
     registerSimpleAbility('ancient_incas_royal_highway', 'onPlay', royalHighway);
 
     registerTrigger('ancient_incas_temple_of_the_sun', 'onActionPlayed', templeOfTheSunTrigger, {
-        optional: true,
+        mandatory: true,
         perInstance: true,
         sourceScope: 'triggerBase',
         canTrigger: canSamePlayerOtherActionOnSourceBase,

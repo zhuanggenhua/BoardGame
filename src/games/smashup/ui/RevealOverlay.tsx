@@ -161,6 +161,7 @@ export function RevealOverlay({ entries, currentPlayerId, playerNames, suppressi
     const { consumeNew } = useVisualEventStream({
         entries,
         strategy: 'transientNotification',
+        consumeOnReconcile: true,
     });
 
     const TRIGGER_EVENTS = useMemo(() => new Set([

@@ -595,7 +595,7 @@ export function useMageWarsGameEvents({ G, fxBus, resolveFxAnchorSnapshot }: Use
             return fxId;
         };
 
-        for (const entry of newEntries) {
+        for (const [entryIndex, entry] of newEntries.entries()) {
             const event = entry.event as MageWarsEvent;
             if (event.type === 'DAMAGE_DEALT' && drivenDamageTargetIds.has(event.payload.targetId)) {
                 continue;
@@ -609,6 +609,26 @@ export function useMageWarsGameEvents({ G, fxBus, resolveFxAnchorSnapshot }: Use
             );
             if (!instruction) {
                 continue;
+            }
+            if (event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_DECLARED
+                || event.type === MAGE_WARS_EVENTS.ATTACK_DECLARED
+                || event.type === MAGE_WARS_EVENTS.SPELL_ATTACK_ROLLED) {
+                const targetId = event.type === MAGE_WARS_EVENTS.ATTACK_DECLARED
+                    ? event.payload.defenderId
+                    : event.payload.targetPlayerId ?? event.payload.targetObjectId;
+                for (const nextEntry of newEntries.slice(entryIndex + 1)) {
+                    const nextEvent = nextEntry.event as MageWarsEvent;
+                    if (nextEvent.type === MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_DECLARED
+                        || nextEvent.type === MAGE_WARS_EVENTS.ATTACK_DECLARED
+                        || nextEvent.type === MAGE_WARS_EVENTS.SPELL_ATTACK_ROLLED) break;
+                    if (nextEvent.type === 'DAMAGE_DEALT' && nextEvent.payload.targetId === targetId) {
+                        instruction.params = {
+                            ...instruction.params,
+                            damageAmount: nextEvent.payload.actualDamage ?? nextEvent.payload.amount,
+                        };
+                        break;
+                    }
+                }
             }
             if (wallKey && event.type === MAGE_WARS_EVENTS.SPELL_ATTACK_ROLLED) {
                 presentedWallPassages.add(wallKey);

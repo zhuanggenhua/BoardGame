@@ -774,6 +774,20 @@ describe('漫威反派四派系代表性玩法行为', () => {
         ]));
     });
 
+    it('电王普通版和 POD 版分别降低所在基地的临界点', () => {
+        const core = makeState({
+            players: { '0': makePlayer('0'), '1': makePlayer('1') },
+            bases: [makeBase({ defId: 'base_juice_bar', minions: [] })],
+        });
+        const initial = getEffectiveBreakpoint(core, 0);
+        core.bases[0].minions.push(makeMinion('pod-1', 'sinister_six_electro_pod', '0', 2));
+        expect(getEffectiveBreakpoint(core, 0)).toBe(initial - 2);
+        core.bases[0].minions.push(makeMinion('pod-2', 'sinister_six_electro_pod', '0', 2));
+        expect(getEffectiveBreakpoint(core, 0)).toBe(initial - 4);
+        core.bases[0].minions.push(makeMinion('base-1', 'sinister_six_electro', '1', 2));
+        expect(getEffectiveBreakpoint(core, 0)).toBe(initial - 6);
+    });
+
     it('邪恶六人组降低临界点、低临界点分支、基地能力取消和基地神器移动生效', () => {
         const base = makeBase({
             defId: 'base_juice_bar',

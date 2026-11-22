@@ -11,11 +11,12 @@ interface Props {
     regionId: string;
     name: string;
     testId?: string;
+    visuallyHidden?: boolean;
     objects: readonly { x: number; y: number }[];
 }
 
 /** 教程注释跟随真实地区的屏幕位置，阅读尺寸独立于地图与正式HUD的等比缩放。 */
-export const QidahenTutorialRegionLabel: React.FC<Props> = ({ anchorRef, viewport, regionId, name, objects, testId = 'qidahen-map-region-focus-name' }) => {
+export const QidahenTutorialRegionLabel: React.FC<Props> = ({ anchorRef, viewport, regionId, name, objects, visuallyHidden = false, testId = 'qidahen-map-region-focus-name' }) => {
     const labelRef = React.useRef<HTMLSpanElement>(null);
     const [position, setPosition] = React.useState<{ left: number; top: number } | null>(null);
     React.useEffect(() => {
@@ -97,6 +98,7 @@ export const QidahenTutorialRegionLabel: React.FC<Props> = ({ anchorRef, viewpor
             className="pointer-events-none fixed whitespace-nowrap font-bold"
             style={{
                 ...position, transform: 'translateY(-100%)', zIndex: UI_Z_INDEX.tutorial - 1,
+                opacity: visuallyHidden ? 0 : 1,
                 fontSize: 14, lineHeight: '20px', paddingInline: 4,
                 color: '#fff2d0', background: 'rgba(35,25,16,0.94)',
             }}

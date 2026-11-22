@@ -129,6 +129,7 @@
 
 .platform-upload-drawer { position:fixed; margin:0; padding:0; top:0; left:0; height:100dvh; max-height:100dvh; width:min(86vw,320px); max-width:100vw; border:0; border-right:3px solid #000; background:var(--platform-night-surface,#fff); color:var(--platform-night-text,#111); }
 .platform-upload-drawer::backdrop { background:rgba(0,0,0,.55); }
+.platform-upload-drawer + .backdrop { background:rgba(0,0,0,.55); }
 .platform-upload-drawer-panel { min-height:100%; padding:16px; }
 .platform-upload-drawer header { display:flex; align-items:center; justify-content:space-between; gap:12px; border-bottom:3px solid #000; margin-bottom:12px; }
 .platform-upload-drawer h2 { font-size:22px; font-weight:800; }

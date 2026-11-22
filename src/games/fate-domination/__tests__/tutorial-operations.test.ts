@@ -43,3 +43,15 @@ it('本人实操急行后，对手再次使用同一卡面不重复停下来讲�
  expect(lessons).toHaveLength(1);
  expect(lessons[0].fateCommand?.type).toBe('PLAY_SKILL');
 });
+
+it('恢复令咒后学员实际发动神威车轮并选择新事件',()=>{
+ const {steps}=buildFateTutorialPlan();
+ const reward=steps.findIndex(s=>s.fateCopy?.lessonId==='postBattle' && s.fateCommand?.payload.optionId==='restore');
+ const target=steps.findIndex(s=>s.fateCopy?.lessonId==='chariotTarget' && s.fateCommand?.type==='PLAY_SKILL');
+ const choice=steps.findIndex(s=>s.fateCopy?.lessonId==='chariotChoice' && s.fateCommand?.type==='SYS_INTERACTION_RESPOND');
+ expect(reward).toBeGreaterThanOrEqual(0);
+ expect(target).toBeGreaterThan(reward);
+ expect(choice).toBeGreaterThan(target);
+ expect(steps[target].fateCommand?.payload.targetCardId).toBeTruthy();
+ expect(steps[choice].fateCommand?.payload.optionId).toBeTruthy();
+});

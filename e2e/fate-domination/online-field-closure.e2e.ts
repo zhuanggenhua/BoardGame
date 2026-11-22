@@ -133,6 +133,9 @@ for (const { terrainEventId, eventName, terrainPower, width, height } of scenari
             }).toEqual([]);
             await expect.poll(() => overlappingObjects(fieldCard, `${foregroundCards}, .fd-runtime-pawn`)).toEqual([]);
             await capture(`02-${eventName}时双地利和场地攻击`);
+            await page.getByRole('button', { name: `检视${eventName}`, exact: true }).click({ timeout: 8000 });
+            await expect(page.getByTestId('fate-inspection-card-face')).toBeVisible();
+            await page.keyboard.press('Escape');
             await fieldCard.click({ timeout: 8000 });
             await expect(page.getByTestId('fate-inspection-card-face')).toBeVisible();
             await page.keyboard.press('Escape');
@@ -171,9 +174,15 @@ for (const { terrainEventId, eventName, terrainPower, width, height } of scenari
             await expect(fieldCard).toHaveCount(0);
             await expect(page.getByRole('button', { name: '检视身处地狱之门', exact: true })).toBeVisible();
             if (width === 1280) {
-                await expect(page.locator('.fd-runtime-camera-controls > span')).toHaveText('61%', {
-                    timeout: 5000,
-                });
+                const camera = page.getByTestId('fate-pixi-map-canvas-host');
+                await expect(camera).toHaveAttribute('data-map-resource-status', 'ready');
+                const zoomReadout = page.locator('.fd-runtime-camera-controls > span');
+                const restoredZoom = await zoomReadout.innerText();
+                const situation = page.getByRole('button', { name: '检视身处地狱之门', exact: true });
+                const restoredPosition = await situation.boundingBox();
+                await page.getByRole('button', { name: '复位', exact: true }).click();
+                await expect(zoomReadout).toHaveText(restoredZoom);
+                expect(await situation.boundingBox()).toEqual(restoredPosition);
             }
             await capture('03-新都关闭后教本退场');
             await writeFile(join(run.stagingDir, '场地交互结果.json'), JSON.stringify({

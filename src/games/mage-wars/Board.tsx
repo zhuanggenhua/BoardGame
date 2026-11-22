@@ -146,7 +146,7 @@ import {
     startsWithObjectPath,
 } from './ui/targetSelectionReadModel';
 import { buildMageWarsTutorialRuntimeSyncKey } from './ui/tutorialRuntimeSyncKey';
-import { MAGE_WARS_TUTORIAL_PLAYER, MAGE_WARS_TUTORIAL_UNICORN } from './tutorialStart';
+import { MAGE_WARS_TUTORIAL_PLAYER, MAGE_WARS_TUTORIAL_UNICORN, MAGE_WARS_TUTORIAL_WOLF } from './tutorialStart';
 import {
     getMageDisplayLabel,
     isMageWarsAttachmentObject,
@@ -2702,12 +2702,16 @@ function ArenaStage({
     activeOpponent,
     selectedSpellCardId,
     selectedSpellCasterObjectId,
+    pendingWallEdgeId,
     pendingSpellCastSelection,
     selectedObjectId,
     selectedMageId,
     objectActionSourceIds,
     selectedEquipmentAttackTargets,
     selectedObjectAvailableAbilities,
+    selectedAttackProfileId,
+    attackProfileChoices,
+    onAttackProfileSelect,
     selectedMageRestoreAbility,
     canGuardSelectedActor,
     shouldShowSelectedAbilityActionDock,
@@ -2759,6 +2763,7 @@ function ArenaStage({
     activeOpponent?: MageWarsPlayerState | null;
     selectedSpellCardId?: number | null;
     selectedSpellCasterObjectId?: string;
+    pendingWallEdgeId?: MageWarsWallEdgeId | null;
     pendingSpellCastSelection?: PendingSpellCastSelection | null;
     selectedObjectId?: string | null;
     selectedMageId?: PlayerId | null;
@@ -2768,6 +2773,9 @@ function ArenaStage({
         players: ReadonlyMap<PlayerId, unknown>;
     };
     selectedObjectAvailableAbilities?: readonly { id: MageWarsObjectAbilityId; name: string }[];
+    selectedAttackProfileId?: string;
+    attackProfileChoices?: readonly { id: string; name: string }[];
+    onAttackProfileSelect?: (id: string) => void;
     selectedMageRestoreAbility?: { abilityId: MageWarsMageAbilityId; name: string };
     canGuardSelectedActor?: boolean;
     shouldShowSelectedAbilityActionDock?: boolean;
@@ -2799,7 +2807,7 @@ function ArenaStage({
     onInspectCard?: (cardId: number, label?: string, inspectContext?: MageWarsInspectContext) => void;
     onInspectMage?: (player: MageWarsPlayerState) => void;
     boundSpellCast?: { spellCardId: number; name: string; onSelect: () => void };
-    objectAbilityModeChoices?: readonly { id: string; label: string; mode?: string; onSelect: () => void }[];
+    objectAbilityModeChoices?: readonly { id: string; label: string; mode?: string; tutorialId?: string; onSelect: () => void }[];
     fxBus: FxBus;
     onFxImpact?: (id: string, cue: string) => void;
     onFxComplete?: (id: string, cue: string) => void;
@@ -2869,7 +2877,8 @@ function ArenaStage({
     };
     const selectedObjectAttackProfile = selectedObject
         ? getMageWarsObjectAttackProfiles(selectedObject).find((profile) => (
-            selectedObject.actionReady || canMageWarsObjectUsePostMoveQuickAction(selectedObject, profile)
+            (!selectedAttackProfileId || profile.id === selectedAttackProfileId)
+            && (selectedObject.actionReady || canMageWarsObjectUsePostMoveQuickAction(selectedObject, profile))
         ))
         : undefined;
     const selectedMageCanAct = Boolean(
@@ -3458,6 +3467,17 @@ function ArenaStage({
                         aria-label={zoneAriaLabel}
                         role={canSelectZoneTarget ? 'button' : undefined}
                         tabIndex={canSelectZoneTarget ? 0 : -1}
+                        onClickCapture={(event) => {
+                            const target = event.target as HTMLElement;
+                            const hasObjectChoices = Boolean(selectedSpellCastTargetIds?.size || selectedSpellCastTargetPlayerIds?.size
+                                || selectedSpellCastNewTargetObjectIds?.size || selectedSpellCastNewTargetPlayerIds?.size);
+                            if (isLegalExplicitZoneTarget && (!hasObjectChoices || hasPendingSpellDestination)
+                                && target !== event.currentTarget
+                                && !target.closest('[data-testid="mage-wars-card-inspect-button"]')) {
+                                event.stopPropagation();
+                                onZoneSelect?.(zone.id);
+                            }
+                        }}
                         onClick={() => {
                             if (canSelectZoneTarget) onZoneSelect?.(zone.id);
                         }}
@@ -3547,7 +3567,8 @@ function ArenaStage({
             {wallEdgeDescriptors.map((edge) => {
                 const wall = core.walls?.[edge.edgeId];
                 const isLegalWallTarget = legalWallEdgeIds.has(edge.edgeId);
-                if (!wall && !isLegalWallTarget) return null;
+                const isPendingWallTarget = pendingWallEdgeId === edge.edgeId;
+                if (!wall && !isLegalWallTarget && !isPendingWallTarget) return null;
 
                 const [fromZoneId, toZoneId] = edge.zoneIds;
                 const label = wall
@@ -3572,6 +3593,8 @@ function ArenaStage({
                                 : 'shadow-[0_0_16px_rgba(251,146,60,0.3)]',
                             wall
                                 ? 'border-amber-100/70 bg-amber-950/18'
+                                : isPendingWallTarget
+                                    ? 'border-cyan-100 bg-cyan-300/40'
                                 : 'border-amber-100/82 bg-amber-300/18 hover:bg-amber-300/30',
                         )}
                         style={edge.style}
@@ -3582,6 +3605,7 @@ function ArenaStage({
                         data-tutorial-id={`mw-wall-edge-${edge.edgeId}`}
                         data-wall-edge-id={edge.edgeId}
                         data-legal-target-wall-edge={isLegalWallTarget ? 'true' : undefined}
+                        data-pending-wall-edge={isPendingWallTarget ? 'true' : undefined}
                         data-wall-object={wall ? 'true' : undefined}
                         data-wall-spell-card-id={wall?.sourceSpellCardId}
                         data-browse-inspectable={wall ? 'true' : undefined}
@@ -3617,6 +3641,9 @@ function ArenaStage({
                 <MageWarsSelectedAbilityActionDock
                     objectId={selectedObjectId}
                     objectAbilities={selectedObjectAvailableAbilities ?? []}
+                    attackProfileChoices={attackProfileChoices}
+                    selectedAttackProfileId={selectedAttackProfileId}
+                    onAttackProfileSelect={onAttackProfileSelect}
                     canGuard={canGuardSelectedActor === true}
                     boundSpellCast={boundSpellCast}
                     modeChoices={objectAbilityModeChoices}
@@ -4017,6 +4044,8 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
     const selectedSpellCardId = spellSelection?.cardId ?? null;
     const [pendingSpellCastSelection, setPendingSpellCastSelection] = useState<PendingSpellCastSelection | null>(null);
     const [selectedObjectId, setSelectedObjectId] = useState<string | null>(null);
+    const [pendingWallEdgeId, setPendingWallEdgeId] = useState<MageWarsWallEdgeId | null>(null);
+    const [attackProfileSelection, setAttackProfileSelection] = useState<{ objectId: string; profileId: string } | null>(null);
     const [selectedMageId, setSelectedMageId] = useState<PlayerId | null>(null);
     const [pendingObjectAbility, setPendingObjectAbility] = useState<PendingObjectAbilitySelection | null>(null);
     const [pendingObjectAbilityTargetObjectId, setPendingObjectAbilityTargetObjectId] = useState<string | null>(null);
@@ -4029,6 +4058,19 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
     const spellbookRef = useRef<HTMLElement>(null);
     const tutorialOpeningRevealGroup = useMemo(() => ({
         targetIds: [`mw-mage-entity-${MAGE_WARS_TUTORIAL_PLAYER}`, `mw-arena-object-${MAGE_WARS_TUTORIAL_UNICORN}`],
+        bottomOverlayRef: spellbookRef,
+    }), []);
+    const tutorialOpeningAttackRevealGroup = useMemo(() => ({
+        targetIds: [`mw-arena-object-${MAGE_WARS_TUTORIAL_WOLF}`, `mw-arena-object-${MAGE_WARS_TUTORIAL_UNICORN}`],
+        bottomOverlayRef: spellbookRef,
+    }), []);
+    const tutorialBowDefenseRevealGroup = useMemo(() => ({
+        targetIds: [`mw-arena-object-${MAGE_WARS_TUTORIAL_WOLF}`, 'mw-mage-entity-1'],
+        bottomOverlayRef: spellbookRef,
+        obstacleSelector: '[data-tutorial-id="mw-interaction-options"]',
+    }), []);
+    const tutorialDuelRevealGroup = useMemo(() => ({
+        targetIds: ['mw-mage-entity-0', 'mw-mage-entity-1'],
         bottomOverlayRef: spellbookRef,
     }), []);
     const phase: MageWarsPhase = MAGE_WARS_PHASE_ORDER.find((candidate) => candidate === G.sys.phase) ?? 'reset';
@@ -4084,6 +4126,7 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
             selectedObjectId,
             selectedMageId,
             selectedSpellCardId,
+            pendingWallEdgeId,
             plannedSpells: selectedPlanningSpellCardIds,
             pendingAnimation: G.sys.tutorial.pendingAnimationAdvance === true,
         },
@@ -4175,14 +4218,14 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
         if (!targetPlayerId || targetPlayerId === viewingPlayerId) {
             setPublicViewTargetPlayerId(null);
             if (isTutorialActive && tutorialStep?.id === 'back-to-self-view') {
-                nextStep('manual');
+                nextStep('auto');
             }
             return;
         }
         const willObserveTarget = publicViewPlayerId !== targetPlayerId;
         setPublicViewTargetPlayerId((current) => (current === targetPlayerId ? null : targetPlayerId));
         if (willObserveTarget && isTutorialActive && tutorialStep?.id === 'opponent-public-view') {
-            nextStep('manual');
+            nextStep('auto');
         }
     };
 
@@ -4433,8 +4476,11 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
     const selectedSpellCastTargetsByWallEdgeId = selectedSpellCastTargetSurface
         ? buildSpellCastTargetsByWallEdgeId(selectedSpellCastTargetSurface.targets)
         : undefined;
+    const pendingWallSelections = pendingWallEdgeId ? selectedSpellCastTargetsByWallEdgeId?.get(pendingWallEdgeId) ?? [] : [];
     const selectedSpellCastTargetWallEdgeIds = selectedSpellCastTargetsByWallEdgeId && selectedSpellCastTargetsByWallEdgeId.size > 0
-        ? new Set([...selectedSpellCastTargetsByWallEdgeId.keys()].filter((id) => isTutorialTargetAllowed(`mw-wall-edge-${id}`)))
+        ? new Set((pendingWallEdgeId
+            ? pendingWallSelections.map((selection) => readMageWarsCastSpellPayload(selection)?.extensionWallEdgeId).filter((id): id is string => Boolean(id))
+            : [...selectedSpellCastTargetsByWallEdgeId.keys()]).filter((id) => isTutorialTargetAllowed(`mw-wall-edge-${id}`)))
         : undefined;
     const selectedSpellCastEnabledPayloads = (selectedSpellCastTargetSurface?.targets ?? [])
         .filter((targetSelection) => targetSelection.disabled !== true && targetSelection.stale !== true)
@@ -4520,6 +4566,17 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
             || (selectedMage?.id === activePlayer?.id && selectedMage.actionReady)
         ),
     );
+    const attackProfiles = canAct && isCommandAllowed(MAGE_WARS_COMMANDS.DECLARE_OBJECT_ATTACK) && selectedObject?.ownerId === activePlayer?.id
+        ? getMageWarsObjectAttackProfiles(selectedObject).filter((profile) => (
+            selectedObject.actionReady || canMageWarsObjectUsePostMoveQuickAction(selectedObject, profile)
+        ))
+        : [];
+    const selectedAttackProfileId = attackProfiles.find((profile) => (
+        attackProfileSelection?.objectId === selectedObjectId && profile.id === attackProfileSelection.profileId
+    ))?.id ?? attackProfiles[0]?.id;
+    const attackProfileChoices = attackProfiles.length > 1
+        ? attackProfiles.map((profile) => ({ id: profile.id, name: profile.attackName || profile.line }))
+        : [];
     const selectedBoundSpellCardId = selectedObject?.boundSpellCardId;
     const canCastSelectedBoundSpell = selectedBoundSpellCardId != null && isCommandAllowed(MAGE_WARS_COMMANDS.CAST_SPELL)
         && canMageWarsObjectCastBoundSpell(selectedObject, { canAct, activePlayerId: activePlayer?.id, phase });
@@ -4529,7 +4586,7 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
         && !pendingObjectAbility
         && !pendingMageAbility
         && !G.sys.interaction?.current
-        && (selectedObjectAvailableAbilities.length > 0 || selectedMageRestoreAbility || canGuardSelectedActor || canCastSelectedBoundSpell),
+        && (selectedObjectAvailableAbilities.length > 0 || selectedMageRestoreAbility || canGuardSelectedActor || canCastSelectedBoundSpell || attackProfileChoices.length > 0),
     );
     const spellNeedsWallEdgeTarget = selectedSpellCastTargetWallEdgeIds !== undefined;
     const selectedSpellUsesConfirmChoice = selectedSpellCastRequest?.kind === 'confirm';
@@ -4600,9 +4657,13 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
     })();
     const tutorialArenaPanTarget = useMemo(() => (
         boardTutorialActive
-            ? resolveMageWarsTutorialArenaPanTarget(boardTutorialHighlightTarget)
+            ? resolveMageWarsTutorialArenaPanTarget(
+                boardTutorialStep?.id === 'bow-defense'
+                    ? `mw-arena-object-${MAGE_WARS_TUTORIAL_WOLF}`
+                    : boardTutorialHighlightTarget,
+            )
             : null
-    ), [boardTutorialActive, boardTutorialHighlightTarget]);
+    ), [boardTutorialActive, boardTutorialHighlightTarget, boardTutorialStep?.id]);
     useLayoutEffect(() => {
         if (!tutorialLaneScrollTargetKey || typeof document === 'undefined' || typeof window === 'undefined') {
             return undefined;
@@ -4650,6 +4711,7 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
         }
         dispatch(MAGE_WARS_COMMANDS.CAST_SPELL, command.payload);
         setSpellSelection(null);
+        setPendingWallEdgeId(null);
         setPendingSpellCastSelection(null);
         setSelectedObjectId(null);
         setSelectedMageId(null);
@@ -4791,10 +4853,7 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
         edgeId: MageWarsWallEdgeId,
     ): ChoiceRequestDirectSelectionTarget<MageWarsSpellCastChoiceValue> | undefined => {
         const edgeSelections = selectedSpellCastTargetsByWallEdgeId?.get(edgeId) ?? [];
-        if (edgeSelections.length > 1) {
-            throw new Error(`Mage Wars spell cast wall edge ${edgeId} has multiple direct selections`);
-        }
-        return edgeSelections[0];
+        return edgeSelections.find((selection) => !readMageWarsCastSpellPayload(selection)?.extensionWallEdgeId);
     };
     const handleZoneSelect = (zoneId: ArenaZoneId) => {
         if (!allowTutorialClick(`mw-zone-${zoneId}`)) return;
@@ -4881,8 +4940,22 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
             return;
         }
         if (selectedSpellCardId == null || !selectedSpell || !spellNeedsWallEdgeTarget) return;
+        if (pendingWallEdgeId) {
+            const extension = pendingWallSelections.find((selection) => readMageWarsCastSpellPayload(selection)?.extensionWallEdgeId === edgeId);
+            if (extension) {
+                submitSpellCastTargetSelection(extension);
+                return;
+            }
+            showInvalidSpellTargetToast();
+            return;
+        }
         const wallEdgeSelection = findSpellCastWallEdgeSelection(edgeId);
         if (wallEdgeSelection) {
+            if ((selectedSpellCastTargetsByWallEdgeId?.get(edgeId) ?? []).some((selection) => readMageWarsCastSpellPayload(selection)?.extensionWallEdgeId)) {
+                setPendingWallEdgeId(edgeId);
+                if (!G.sys.tutorial.active) toast.info(t('actions.wallChooseExtension'), undefined, { dedupeKey: 'mage-wars.wallChooseExtension' });
+                return;
+            }
             submitSpellCastTargetSelection(wallEdgeSelection);
             return;
         }
@@ -4926,7 +4999,8 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
         const attacker = selectedObjectId ? core.objects[selectedObjectId] : undefined;
         const profile = attacker
             ? getMageWarsObjectAttackProfiles(attacker).find((candidate) => (
-                attacker.actionReady || canMageWarsObjectUsePostMoveQuickAction(attacker, candidate)
+                candidate.id === selectedAttackProfileId
+                && (attacker.actionReady || canMageWarsObjectUsePostMoveQuickAction(attacker, candidate))
             ))
             : undefined;
         if (
@@ -5082,7 +5156,8 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
         const selectedMage = selectedMageId ? core.players[selectedMageId] : undefined;
         const profile = attacker
             ? getMageWarsObjectAttackProfiles(attacker).find((candidate) => (
-                attacker.actionReady || canMageWarsObjectUsePostMoveQuickAction(attacker, candidate)
+                candidate.id === selectedAttackProfileId
+                && (attacker.actionReady || canMageWarsObjectUsePostMoveQuickAction(attacker, candidate))
             ))
             : undefined;
         if (target && target.id === activeOpponent?.id && attacker && profile) {
@@ -5251,6 +5326,7 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
             return;
         }
         if (!allowTutorialClick(casterObjectId ? `mw-arena-object-${casterObjectId}` : `mw-prepared-card-${cardId}`)) return;
+        setPendingWallEdgeId(null);
         const willSelectPreparedSpell = selectedSpellCardId !== cardId || spellSelection?.casterObjectId !== casterObjectId;
         if (canAct && activePlayer) {
             const opportunity = buildMageWarsSpellCastOpportunity({
@@ -5491,7 +5567,20 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
                     panBoundsMode="free"
                     fitInsets={boardTutorialActive ? { bottom: Math.min(144, window.innerHeight * 0.14) } : undefined}
                     panToTarget={tutorialArenaPanTarget}
-                    panToRevealGroup={boardTutorialActive && boardTutorialStep?.id === 'guard-wolf' ? tutorialOpeningRevealGroup : undefined}
+                    panToTargetKey={boardTutorialActive && (boardTutorialStep?.id === 'bow-defense'
+                        || boardTutorialStep?.id === 'opening-wolf-attacks')
+                        ? `${boardTutorialStep.id}-${tutorialArenaPanTarget}`
+                        : undefined}
+                    panToRevealGroup={boardTutorialActive && boardTutorialStep?.id === 'guard-wolf'
+                        ? tutorialOpeningRevealGroup
+                        : boardTutorialActive && boardTutorialStep?.id === 'opening-wolf-attacks'
+                            ? tutorialOpeningAttackRevealGroup
+                            : boardTutorialActive && boardTutorialStep?.id === 'bow-defense'
+                                ? tutorialBowDefenseRevealGroup
+                                : boardTutorialActive && (boardTutorialStep?.id === 'duel-18'
+                                    || (boardTutorialStep?.id === 'approach-priestess' && selectedMageId === null))
+                                    ? tutorialDuelRevealGroup
+                                    : undefined}
                     skipPanWhenTargetVisible
                     containerTestId="mage-wars-arena-viewport"
                     contentTestId="mage-wars-arena-viewport-content"
@@ -5517,12 +5606,16 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
                         activeOpponent={activeOpponent}
                         selectedSpellCardId={selectedSpellCardId}
                         selectedSpellCasterObjectId={spellSelection?.casterObjectId}
+                        pendingWallEdgeId={pendingWallEdgeId}
                         pendingSpellCastSelection={pendingSpellCastSelection}
                         selectedObjectId={selectedObjectId}
                         selectedMageId={selectedMageId}
                         objectActionSourceIds={objectActionSourceIds}
                         selectedEquipmentAttackTargets={selectedEquipmentAttackTargets}
                         selectedObjectAvailableAbilities={selectedObjectAvailableAbilities}
+                        selectedAttackProfileId={selectedAttackProfileId}
+                        attackProfileChoices={attackProfileChoices}
+                        onAttackProfileSelect={(profileId) => selectedObjectId && setAttackProfileSelection({ objectId: selectedObjectId, profileId })}
                         selectedMageRestoreAbility={selectedMageRestoreAbility}
                         canGuardSelectedActor={canGuardSelectedActor}
                         shouldShowSelectedAbilityActionDock={shouldShowSelectedAbilityActionDock}
@@ -5554,7 +5647,14 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
                         onInspectCard={handleInspectSpellCard}
                         onInspectMage={handleInspectMageEntity}
                         boundSpellCast={selectedBoundSpellCast}
-                        objectAbilityModeChoices={objectAbilityModeChoices}
+                        objectAbilityModeChoices={pendingWallEdgeId && isTutorialTargetAllowed('mw-wall-single') ? [{
+                            id: 'wall-single', tutorialId: 'mw-wall-single', label: t('actions.placeSingleWall'),
+                            onSelect: () => {
+                                if (!allowTutorialClick('mw-wall-single')) return;
+                                const selection = pendingWallSelections.find((entry) => !readMageWarsCastSpellPayload(entry)?.extensionWallEdgeId);
+                                if (selection) submitSpellCastTargetSelection(selection);
+                            },
+                        }] : objectAbilityModeChoices}
                         fxBus={fxBus}
                         onFxImpact={mageWarsEvents.onEffectImpact}
                         onFxComplete={mageWarsEvents.onEffectComplete}
@@ -5790,7 +5890,16 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
             </div>
             <MagnifyOverlay
                 isOpen={magnifiedPreview != null}
-                onClose={() => setMagnifiedPreview(null)}
+                onClose={() => {
+                    const completesInspection = isTutorialActive
+                        && tutorialStep?.id === 'opening-inspect-wolf'
+                        && magnifiedPreview?.sourceCardId === 2819;
+                    const completesDiscardInspection = isTutorialActive
+                        && tutorialStep?.id === 'check-discard'
+                        && magnifiedPreview?.sourceCardId === 3402;
+                    setMagnifiedPreview(null);
+                    if (completesInspection || completesDiscardInspection) nextStep('auto');
+                }}
                 overlayTestId="mage-wars-card-magnify-overlay"
                 closeLabel={t('actions.close')}
                 containerClassName="max-h-[calc(100vh-2rem)] max-w-[calc(100vw-7rem)] overflow-visible rounded-none"

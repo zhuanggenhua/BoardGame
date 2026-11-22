@@ -558,6 +558,7 @@ function executeCommand(
                 cardUid: card.uid,
                 defId: card.defId,
                 ownerId: card.owner,
+                actionPlayOrdinal: (player.actionCardsPlayedThisTurn ?? 0) + 1,
                 targetBaseIndex: command.payload.targetBaseIndex,
                 targetMinionUid: command.payload.targetMinionUid,
                 isExtraAction: fromStored
@@ -579,6 +580,7 @@ function executeCommand(
                 cardUid: card.uid,
                 defId: card.defId,
                 ownerId: card.owner,
+                actionPlayOrdinal: event.payload.actionPlayOrdinal!,
                 targetBaseIndex: command.payload.targetBaseIndex,
                 targetMinionUid: command.payload.targetMinionUid,
                 fromDiscard,

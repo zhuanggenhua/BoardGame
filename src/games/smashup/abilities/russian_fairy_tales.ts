@@ -1,5 +1,6 @@
 import type { MatchState, PlayerId, RandomFn } from '../../../engine/types';
 import { createSimpleChoice, queueInteraction } from '../../../engine/systems/InteractionSystem';
+import { createSimpleChoiceFromChoiceRequest } from '../../../engine/systems/ChoiceRequestSimpleChoiceAdapter';
 import { getBaseDef, getCardDef, getMinionLikePower } from '../data/cards';
 import { registerInteractionHandler } from '../domain/abilityInteractionHandlers';
 import { registerSimpleAbility } from '../domain/abilityRegistry';
@@ -103,7 +104,6 @@ type RussianPromptContext = {
 
 type FoolishMagicianContext = RussianPromptContext & {
     random: RandomFn;
-    drawnUids: string[];
 };
 
 type SearchPromptRuntimeContext = RussianPromptContext & {
@@ -559,15 +559,14 @@ const russianSearchPromptAfterEventsProgram = createEffectProgram<SearchPromptAf
 const foolishMagicianPromptProgram = createPromptProgram<FoolishMagicianContext>({
     sourceId: 'russian_fairy_tales_foolish_magician',
     buildInteraction: (context) => {
-        const drawnUidSet = new Set(context.drawnUids);
-        const hand = (context.matchState.core.players[context.playerId]?.hand ?? [])
-            .filter(card => drawnUidSet.has(card.uid));
-        const count = hand.length;
-        return createSimpleChoice<CardChoice>(
-            `russian_fairy_tales_foolish_magician_${context.now}`,
-            context.playerId,
-            '愚蠢的魔术师：选择本次抽到的牌放到牌库顶和/或底',
-            hand.flatMap((card, index) => [
+        const hand = context.matchState.core.players[context.playerId]?.hand ?? [];
+        const count = Math.min(3, hand.length);
+        const requestId = `russian_fairy_tales_foolish_magician_${context.now}`;
+        return createSimpleChoiceFromChoiceRequest<CardChoice>({
+            requestId, gameId: 'smashup', playerId: context.playerId,
+            ownerFrameId: context.matchState.sys.resolution?.activeFrameId,
+            sourceId: 'russian_fairy_tales_foolish_magician', kind: 'choose-option',
+            candidates: hand.flatMap((card, index) => [
                 {
                     id: `top-${index}`,
                     label: `${cardLabel(card.defId)}：放到牌库顶`,
@@ -581,24 +580,17 @@ const foolishMagicianPromptProgram = createPromptProgram<FoolishMagicianContext>
                     displayMode: 'card' as const,
                 },
             ]),
-            {
-                sourceId: 'russian_fairy_tales_foolish_magician',
-                // Each drawn card exposes two distinct choices (deck top / bottom).
-                // The hand-direct surface collapses options by cardUid, so use the
-                // generic card panel to preserve both legal choices in the UI.
-                targetType: 'generic',
-                multi: { min: count, max: count },
-                autoResolveIfSingle: false,
-                responseValidationMode: 'live',
-            },
-        );
+            selection: { min: count, max: count, distinctValueKeys: ['cardUid'] },
+            skipPolicy: 'forbidden', resolution: { type: 'interaction-response' }, ai: { status: 'shared-policy' },
+        }, {
+            title: '愚蠢的魔术师：选择手牌放到牌库顶和/或底',
+            targetType: 'generic', genericIntent: 'composite-context', autoResolveIfSingle: false, responseValidationMode: 'live',
+        });
     },
-    onResolve: ({ context, state, playerId, value, timestamp }) => {
+    onResolve: ({ state, playerId, value, timestamp }) => {
         const choices = (Array.isArray(value) ? value : [value]) as CardChoice[];
-        const drawnUidSet = new Set(context.drawnUids);
-        const hand = (state.core.players[playerId]?.hand ?? [])
-            .filter(card => drawnUidSet.has(card.uid));
-        const requiredCount = hand.length;
+        const hand = state.core.players[playerId]?.hand ?? [];
+        const requiredCount = Math.min(3, hand.length);
         const seen = new Set<string>();
         const top: CardInstance[] = [];
         const bottom: CardInstance[] = [];
@@ -646,7 +638,6 @@ const foolishMagicianPromptAfterCommittedDrawProgram = createEffectProgram<Fooli
                 playerId: context.playerId,
                 now: context.now,
                 random: context.random,
-                drawnUids: context.drawnUids,
             }, foolishMagicianPromptProgram),
         };
     },
@@ -661,12 +652,9 @@ const foolishMagicianProgram = createEffectProgram<FoolishMagicianContext, Smash
             context.random,
             context.now,
         );
-        const drawnUids = events
-            .filter((event): event is CardsDrawnEvent => event.type === SU_EVENTS.CARDS_DRAWN)
-            .flatMap(event => event.payload.cardUids);
         return {
             events,
-            continuation: createAbilityRuntimeContinuation({ ...context, drawnUids }, foolishMagicianPromptAfterCommittedDrawProgram),
+            continuation: createAbilityRuntimeContinuation(context, foolishMagicianPromptAfterCommittedDrawProgram),
         };
     },
 );
@@ -1002,7 +990,6 @@ function foolishMagician(ctx: AbilityContext): AbilityResult {
         playerId: ctx.playerId,
         random: ctx.random,
         now: ctx.now,
-        drawnUids: [],
     }));
 }
 

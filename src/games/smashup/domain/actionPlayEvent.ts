@@ -6,6 +6,7 @@ type BuildActionPlayedEventParams = {
     playerId: PlayerId;
     cardUid: string;
     defId: string;
+    actionPlayOrdinal?: number;
     ownerId?: PlayerId;
     fromHandOfPlayerId?: PlayerId;
     timestamp: number;
@@ -26,6 +27,7 @@ export function buildActionPlayedEvent(params: BuildActionPlayedEventParams): Ac
         playerId,
         cardUid,
         defId,
+        actionPlayOrdinal,
         ownerId,
         fromHandOfPlayerId,
         timestamp,
@@ -47,6 +49,7 @@ export function buildActionPlayedEvent(params: BuildActionPlayedEventParams): Ac
             playerId,
             cardUid,
             defId,
+            ...(actionPlayOrdinal !== undefined ? { actionPlayOrdinal } : {}),
             ...(ownerId !== undefined ? { ownerId } : {}),
             ...(fromHandOfPlayerId !== undefined ? { fromHandOfPlayerId } : {}),
             ...(isExtraAction ? { isExtraAction: true } : {}),

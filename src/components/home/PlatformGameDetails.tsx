@@ -45,18 +45,18 @@ export function PlatformGameDetails<T extends string>({ presentation = 'modal', 
             <div className="platform-details-heading">
             <h2 id={`${contentId}-title`} className="platform-details-title" data-testid="game-details-title" data-installed-version={installedVersion}>{title}
                     {installedVersion && <small>{installedVersion}</small>}</h2>
-            {author ? <div id={`${contentId}-author`} className="platform-details-author">{author}</div> : null}
+            <div data-testid="game-details-player-recommendation" className="platform-details-players">
+                {playerOptions.map(count => <span key={count} className={bestPlayers.includes(count) ? 'is-best' : undefined}
+                    title={bestPlayers.includes(count) ? t('common:game_details.best_recommendation') : undefined}>{count}</span>)}
+            </div>
+            {counts.length > 0 && <p className="platform-details-mobile-players">{t('common:game_details.player_count')} {countLabel}</p>}
             </div>
             <div id={`${contentId}-description`} data-testid="game-details-description" className="platform-details-description"
                 role="region" aria-label={t('common:game_details.description', { defaultValue: '游戏介绍' })} tabIndex={0}>{description}</div>
             </div>
-                <div data-testid="game-details-player-recommendation" className="platform-details-players">
-                    {playerOptions.map(count => <span key={count} className={bestPlayers.includes(count) ? 'is-best' : undefined}
-                        title={bestPlayers.includes(count) ? t('common:game_details.best_recommendation') : undefined}>{count}</span>)}
-                </div>
-            {counts.length > 0 && <p className="platform-details-mobile-players">{t('common:game_details.player_count')} {countLabel}</p>}
             <div className="platform-details-actions"><div className="platform-details-primary">{primaryActions}</div>
-            <div id={`${contentId}-secondary`} className="platform-details-secondary">{secondaryActions}</div></div>
+            <div id={`${contentId}-secondary`} className="platform-details-secondary">{secondaryActions}</div>
+            {author ? <div id={`${contentId}-author`} className="platform-details-author">{author}</div> : null}</div>
         </header>
         <div className="platform-details-main">
             <nav data-testid="game-details-tab-row" className="platform-details-tabs">

@@ -52,6 +52,8 @@ export function describeFateTutorialAction(state: MatchState<FateDominationCore>
                 : skill?.isMasterSkill ? masterInput : goal === 'riding' ? '点击已打出的“骑乘”，发动坐骑召唤。'
                     : attack && location ? `点击已打出的“${resolveFateAttack(player,attack.id)?.definition.name}”，前往${location}。` : undefined;
             const described=lesson(goal, input, skill?.isMasterSkill ? `fate-master-ability-${String(payload.skillId)}` : 'fate-hand');
+            // 行动能力不一定涉及移动，移动成本只属于急行这张卡的课程。
+            if (goal === 'actionAbility' && attack?.definitionId !== 'cardSurveil') described.fateCopy.passages = [];
             described.fateCopy.ability={...(skill?.isMasterSkill?{masterId:player.masterId}:attack?{attackId:attack.definitionId}:{servantId:player.servantId}),skillId:attack?.definitionId??String(payload.skillId).split(':')[0],...(goal==='riding'?{clause:'action' as const}:{})};
             described.content=fateTutorialText(described.fateCopy);
             return { ...described,

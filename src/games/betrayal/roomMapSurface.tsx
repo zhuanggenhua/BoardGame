@@ -8,7 +8,7 @@ import { Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { BetrayalRoomViewport } from "./threeRoomViewportSurface";
-import { resolveCarriedGirlMarker, type GirlMarkerTransfer, type SceneFigureAsset, type SceneMarker, type ScenePath } from "./threeRoomScene";
+import { resolveCarriedGirlMarker, type GirlMarkerTransfer, type SceneCombatMotion, type SceneFigureAsset, type SceneMarker, type ScenePath } from "./threeRoomScene";
 import { BETRAYAL_VISUAL_TRANSITION_DURATION_MS } from "./visualTiming";
 import { BETRAYAL_COMMANDS } from "./commands";
 import { GIRL_ROOM_SLOT, resolveRoomEntitySlots } from "./roomEntitySceneModel";
@@ -92,6 +92,7 @@ export interface BetrayalRoomMapSurfaceProps {
   sceneTutorialTargets?: readonly string[];
   selectedSceneMonsterMoveId?: string | null;
   eventEntries: EventStreamEntry[];
+  combatMotion?: SceneCombatMotion;
   rollbackRevision: number;
   onSceneMovementStart: () => void;
   onSceneMovementEnd: () => void;
@@ -257,6 +258,7 @@ export function BetrayalRoomMapSurface({
   sceneTutorialTargets,
   selectedSceneMonsterMoveId,
   eventEntries,
+  combatMotion,
   rollbackRevision,
   onSceneMovementStart,
   onSceneMovementEnd,
@@ -437,6 +439,9 @@ export function BetrayalRoomMapSurface({
     const figures = new Map<string, SceneFigureAsset>(
       getAllExplorers(core).map(explorer => [`player:${explorer.playerId}`, { id: explorer.explorerId }]),
     );
+    figures.set("marker:mummy-girl", { id: "girl-vintage" });
+    // CC0, https://3dassets.dev/assets/hollowwick-halloween-gothic-sarcophagus-a4cfb950
+    figures.set("marker:mummy-sarcophagus", { id: "marker-sarcophagus" });
     for (const monster of core.monsters) {
       const definition = inferMonsterDefinitionId(monster);
       if (definition) {
@@ -506,16 +511,39 @@ export function BetrayalRoomMapSurface({
     ...attackLineOfSightSegments.map(segment => ({ ...segment, kind: "attack" as const })),
   ], [moveReachSegments, attackLineOfSightSegments, sceneTutorialTargets]);
   const mummyMonsterId = core.scenarioRuntime.mummy?.mummyMonsterId;
-  const girlTransfer = React.useMemo<GirlMarkerTransfer | undefined>(() => girlTransferId && girlTransferTarget ? {
-    id: girlTransferId,
-    targetFigureId: girlTransferTarget,
-    durationMs: reducedSceneMotion ? 0 : BETRAYAL_VISUAL_TRANSITION_DURATION_MS,
-    onComplete: onGirlTransferComplete,
-  } : undefined, [girlTransferId, girlTransferTarget, onGirlTransferComplete, reducedSceneMotion]);
+  const girlTransfer = React.useMemo<GirlMarkerTransfer | undefined>(() => {
+    if (girlTransferId && girlTransferTarget) {
+      return {
+        id: girlTransferId,
+        targetFigureId: girlTransferTarget,
+        durationMs: reducedSceneMotion ? 0 : BETRAYAL_VISUAL_TRANSITION_DURATION_MS,
+        onComplete: onGirlTransferComplete,
+      };
+    }
+    if (combatMotion?.kind === "steal" && combatMotion.itemId === "mummy-girl-token") {
+      return {
+        id: `steal-girl:${combatMotion.id}`,
+        targetFigureId: combatMotion.targetId,
+        durationMs: combatMotion.durationMs,
+        onComplete: () => {},
+      };
+    }
+    return undefined;
+  }, [girlTransferId, girlTransferTarget, onGirlTransferComplete, reducedSceneMotion, combatMotion]);
   const sceneMarkers = React.useMemo<SceneMarker[]>(() => {
+    const coffinRoom = visibleRooms.find(item =>
+      visibleHauntTokensByRoomId.get(item.id)?.some(token => token.id === "mummy-sarcophagus"));
+    const coffinRect = coffinRoom ? resolveRoomTileStyle(coffinRoom, roomCanvasLayout) : null;
+    const coffin: SceneMarker[] = coffinRect ? [{
+      sprite: {
+        id: "marker:mummy-sarcophagus", textureUrls: [mummyGirlGlyph],
+        x: coffinRect.left + coffinRect.width - 70, y: coffinRect.top + coffinRect.height - 70,
+        width: 62, height: 62, border: { color: 0xc3b293, width: 1 },
+      }, selectable: false,
+    }] : [];
     const room = visibleRooms.find(item => item.id === girlRoomId);
     const girl = room && visibleHauntTokensByRoomId.get(room.id)?.find(token => token.id === "mummy-girl-token");
-    if (!room || !girl || girl.id === movingGirlTokenId) return [];
+    if (!room || !girl || girl.id === movingGirlTokenId) return coffin;
     const ownerFigureId = girl.ownerPlayerId ? `player:${girl.ownerPlayerId}`
       : girl.status === "held-by-mummy" && mummyMonsterId ? `monster:${mummyMonsterId}` : undefined;
     const roomRect = resolveRoomTileStyle(room, roomCanvasLayout);
@@ -527,7 +555,7 @@ export function BetrayalRoomMapSurface({
     const size = attachment?.size ?? 56;
     const selectable = !girlTransfer && girl.status === "placed" && canPickUpMummyGirlRoomId === room.id &&
       (!sceneTutorialCommands || sceneTutorialCommands.includes(BETRAYAL_COMMANDS.PICK_UP_MUMMY_GIRL));
-    return [{
+    return [...coffin, {
       sprite: {
         id: "marker:mummy-girl",
         textureUrls: [mummyGirlGlyph],
@@ -555,6 +583,7 @@ export function BetrayalRoomMapSurface({
         paths={scenePaths}
         markers={sceneMarkers}
         girlTransfer={girlTransfer}
+        combatMotion={combatMotion}
         hauntFocusRoomId={activeHauntTargetGuide?.roomId ?? undefined}
         interactionBlocked={hiddenTableChrome}
         lightingRooms={lightingRooms}

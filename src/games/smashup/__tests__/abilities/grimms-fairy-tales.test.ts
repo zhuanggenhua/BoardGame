@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { SmashUpDomain } from '../../domain';
 import { initAllAbilities, resetAbilityInit } from '../../abilities';
 import { GRIMMS_FAIRY_TALES_BASES, GRIMMS_FAIRY_TALES_CARDS } from '../../data/factions/grimms_fairy_tales';
 import { getMinionPower } from '../../domain/abilityHelpers';
@@ -132,7 +133,8 @@ describe('格林童话代表性玩法行为', () => {
             ],
         });
         opponentControlledPartnerCore.bases[0].minions[1].controller = '1';
-        expect(getMinionPower(opponentControlledPartnerCore, opponentControlledPartnerCore.bases[0].minions[0], 0)).toBe(2);
+        // 牌面只要求搭档在此基地，不要求由同一玩家控制。
+        expect(getMinionPower(opponentControlledPartnerCore, opponentControlledPartnerCore.bases[0].minions[0], 0)).toBe(4);
 
         const hoodWithWolfCore = makeState({
             bases: [
@@ -414,6 +416,106 @@ describe('格林童话代表性玩法行为', () => {
         }));
     });
 
+    it('白马王子可因其他玩家控制的迷人公主在此使用天赋', () => {
+        const core = makeState({ bases: [makeBase('base_gingerbread_house', [
+            makeMinion('prince', 'grimms_fairy_tales_prince_charming', '0', 4),
+            makeMinion('princess', 'grimms_fairy_tales_charming_princess', '1', 4),
+        ])] });
+        const result = invokeRegisteredAbilityContract('grimms_fairy_tales_prince_charming', 'talent', {
+            state: core, matchState: makeMatchState(core), playerId: '0', cardUid: 'prince',
+            defId: 'grimms_fairy_tales_prince_charming', baseIndex: 0, random: FIXED_RANDOM, now: 51,
+        });
+        expect(result.events).toContainEqual(expect.objectContaining({
+            type: SU_EVENTS.LIMIT_MODIFIED,
+            payload: expect.objectContaining({ playerId: '0', limitType: 'action', delta: 1 }),
+        }));
+    });
+
+    it('临时具有格雷特之名的随从在同基地时也可满足汉瑟的搭档条件', () => {
+        const core = makeState({ bases: [
+            makeBase('base_gingerbread_house', [
+                makeMinion('hansel', 'grimms_fairy_tales_hansel', '0', 2),
+                makeMinion('renamed-minion', 'pirate_first_mate', '0', 2),
+            ]),
+            makeBase('base_woodland_cottage', [makeMinion('gretel-away', 'grimms_fairy_tales_gretel', '0', 2)]),
+        ] });
+        core.bases[0].minions[1].attachedActions = [{ uid: 'abe', defId: 'teens_abe_frohman', ownerId: '1', metadata: { sourceControllerId: '0' } }];
+        core.bases[0].minions[1].metadata = {
+            teensAbeFrohmanTurn: core.turnNumber,
+            teensAbeFrohmanNames: ['grimms_fairy_tales_gretel'],
+        };
+        expect(getMinionPower(core, core.bases[0].minions[0], 0)).toBe(4);
+    });
+
+    it('Abe Frohman 应让随从获得牌库中拥有的格雷特名字并满足汉瑟条件', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { deck: [makeCard('gretel-deck', 'grimms_fairy_tales_gretel', 'minion', '0')] }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_gingerbread_house', [
+                makeMinion('hansel', 'grimms_fairy_tales_hansel', '0', 2),
+                makeMinion('host', 'pirate_first_mate', '0', 2),
+            ])],
+        });
+        core.bases[0].minions[1].attachedActions = [{ uid: 'abe', defId: 'teens_abe_frohman', ownerId: '1', metadata: { sourceControllerId: '0' } }];
+        const result = invokeRegisteredAbilityContract('teens_abe_frohman', 'talent', {
+            state: core, matchState: makeMatchState(core), playerId: '0', cardUid: 'abe',
+            defId: 'teens_abe_frohman', baseIndex: 0, random: FIXED_RANDOM, now: 51,
+        });
+        const updated = applyEvents(core, result.events);
+        expect(getMinionPower(updated, updated.bases[0].minions[0], 0)).toBe(4);
+    });
+
+    it('具有大灰狼之名的随从可抑制小红帽并作为樵夫斧子的目标', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { deck: [makeCard('deck-minion', 'pirate_first_mate', 'minion', '0')],
+                    discard: [makeCard('original-wolf', 'grimms_fairy_tales_big_bad_wolf', 'minion', '0')] }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_gingerbread_house', [
+                makeMinion('hood', 'grimms_fairy_tales_red_riding_hood', '0', 3),
+                makeMinion('renamed-wolf', 'pirate_first_mate', '0', 2),
+            ])],
+        });
+        core.bases[0].minions[1].attachedActions = [{ uid: 'abe', defId: 'teens_abe_frohman', ownerId: '1', metadata: { sourceControllerId: '0' } }];
+        core.bases[0].minions[1].metadata = {
+            teensAbeFrohmanTurn: core.turnNumber,
+            teensAbeFrohmanNames: ['grimms_fairy_tales_big_bad_wolf'],
+        };
+        expect(getMinionPower(core, core.bases[0].minions[0], 0)).toBe(3);
+        const result = invokeRegisteredAbilityContract('grimms_fairy_tales_the_woodsmans_axe', 'onPlay', {
+            state: core, matchState: makeMatchState(core), playerId: '0', cardUid: 'axe',
+            defId: 'grimms_fairy_tales_the_woodsmans_axe', baseIndex: 0, random: FIXED_RANDOM, now: 52,
+        });
+        const destroyed = respondToPromptOption(result.matchState!, option => option.value?.minionUid === 'renamed-wolf', '选择具有大灰狼名字的随从', '0', FIXED_RANDOM);
+        expect(destroyed.success, destroyed.error).toBe(true);
+        expect(destroyed.finalState.core.bases[0].minions.some(minion => minion.uid === 'renamed-wolf')).toBe(false);
+        expect(getSimpleChoicePrompt(destroyed.finalState, 'grimms_fairy_tales_the_woodsmans_axe_deck')).toBeTruthy();
+    });
+
+    it('具有大灰狼名字的祝福仍是行动，不触发只针对大灰狼随从的条件', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { deck: [makeCard('owned-wolf', 'grimms_fairy_tales_big_bad_wolf', 'minion', '0')] }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase({ defId: 'base_gingerbread_house', minions: [
+                makeMinion('hood', 'grimms_fairy_tales_red_riding_hood', '0', 3),
+                makeMinion('ally', 'pirate_first_mate', '0', 2),
+            ], ongoingActions: [{ uid: 'blessing', defId: 'grimms_fairy_tales_grimms_blessing', ownerId: '0' }] })],
+        });
+        expect(getMinionPower(core, core.bases[0].minions[0], 0)).toBe(4);
+        const result = invokeRegisteredAbilityContract('grimms_fairy_tales_the_woodsmans_axe', 'onPlay', {
+            state: core, matchState: makeMatchState(core), playerId: '0', cardUid: 'axe',
+            defId: 'grimms_fairy_tales_the_woodsmans_axe', baseIndex: 0, random: FIXED_RANDOM, now: 53,
+        });
+        const options = getPromptOptions(getSimpleChoicePrompt(result.matchState!, 'grimms_fairy_tales_the_woodsmans_axe'));
+        expect(options.some(option => option.value?.actionUid === 'blessing' && option.value?.mode === 'destroyAction')).toBe(true);
+        expect(options.some(option => option.value?.mode === 'destroyWolf')).toBe(false);
+    });
+
     it('大灰狼在小红帽不在场时可消灭这里力量 4 或以下的随从', () => {
         const core = makeState({
             bases: [
@@ -676,6 +778,88 @@ describe('格林童话代表性玩法行为', () => {
         });
 
         expect(getMinionPower(core, core.bases[0].minions[0], 0)).toBe(4);
+    });
+
+    it('对手激活的格林兄弟的祝福也可作为这里的搭档名字', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0'),
+                '1': makePlayer('1', { deck: [makeCard('owned-gretel', 'grimms_fairy_tales_gretel', 'minion', '1')] }),
+            },
+            bases: [makeBase({
+                defId: 'base_gingerbread_house',
+                minions: [
+                    makeMinion('hansel', 'grimms_fairy_tales_hansel', '0', 2),
+                    makeMinion('enemy-a', 'pirate_first_mate', '1', 2),
+                    makeMinion('enemy-b', 'ninja_acolyte', '1', 2),
+                ],
+                ongoingActions: [{ uid: 'blessing', defId: 'grimms_fairy_tales_grimms_blessing', ownerId: '1' }],
+            })],
+        });
+        expect(getMinionPower(core, core.bases[0].minions[0], 0)).toBe(4);
+    });
+
+    it('对手祝福所提供的公开力量在玩家视图中与权威状态一致', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0'),
+                '1': makePlayer('1', { deck: [makeCard('owned-gretel', 'grimms_fairy_tales_gretel', 'minion', '1')] }),
+            },
+            bases: [makeBase({
+                defId: 'base_gingerbread_house',
+                minions: [
+                    makeMinion('hansel', 'grimms_fairy_tales_hansel', '0', 2),
+                    makeMinion('enemy-a', 'pirate_first_mate', '1', 2),
+                    makeMinion('enemy-b', 'ninja_acolyte', '1', 2),
+                ],
+                ongoingActions: [{ uid: 'blessing', defId: 'grimms_fairy_tales_grimms_blessing', ownerId: '1' }],
+            })],
+        });
+        const projected = { ...core, ...SmashUpDomain.playerView(core, '0') };
+        expect(projected.players['1'].deck[0].defId).not.toBe('grimms_fairy_tales_gretel');
+        expect(projected.bases[0].ongoingActions[0].metadata?.publicEffectiveMinionNames).toContain('grimms_fairy_tales_gretel');
+        expect(getMinionPower(core, core.bases[0].minions[0], 0)).toBe(4);
+        expect(getMinionPower(projected, projected.bases[0].minions[0], 0)).toBe(4);
+
+        const inactive = { ...core, bases: [{ ...core.bases[0], minions: core.bases[0].minions.slice(0, 2) }] };
+        const inactiveView = { ...inactive, ...SmashUpDomain.playerView(inactive, '0') };
+        expect(inactiveView.bases[0].ongoingActions[0].metadata?.publicEffectiveMinionNames).toBeUndefined();
+        expect(inactiveView.players['1'].deck[0].defId).not.toBe('grimms_fairy_tales_gretel');
+
+        const suppressed = { ...core, suppressedCardUidsUntilTurnEnd: ['blessing'] };
+        const suppressedView = { ...suppressed, ...SmashUpDomain.playerView(suppressed, '0') };
+        expect(getMinionPower(suppressed, suppressed.bases[0].minions[0], 0)).toBe(2);
+        expect(suppressedView.bases[0].ongoingActions[0].metadata?.publicEffectiveMinionNames).toBeUndefined();
+    });
+
+    it('生效的格林兄弟的祝福按战斗猛禽的名字增加己方战斗猛禽力量', () => {
+        const core = makeState({
+            bases: [makeBase({
+                defId: 'base_gingerbread_house',
+                minions: [
+                    makeMinion('raptor', 'dino_war_raptor', '0', 2),
+                    makeMinion('ally', 'pirate_first_mate', '0', 2),
+                ],
+                ongoingActions: [{ uid: 'blessing', defId: 'grimms_fairy_tales_grimms_blessing', ownerId: '0' }],
+            })],
+        });
+        expect(getMinionPower(core, core.bases[0].minions[0], 0)).toBe(4);
+        const suppressed = { ...core, suppressedCardUidsUntilTurnEnd: ['blessing'] };
+        expect(getMinionPower(suppressed, suppressed.bases[0].minions[0], 0)).toBe(3);
+        const opponentBlessing = makeState({
+            players: {
+                '0': makePlayer('0'),
+                '1': makePlayer('1', { deck: [makeCard('owned-raptor', 'dino_war_raptor', 'minion', '1')] }),
+            },
+            bases: [makeBase({
+                defId: 'base_gingerbread_house',
+                minions: [makeMinion('raptor', 'dino_war_raptor', '0', 2),
+                    makeMinion('opponent-a', 'pirate_first_mate', '1', 2),
+                    makeMinion('opponent-b', 'ninja_acolyte', '1', 2)],
+                ongoingActions: [{ uid: 'opponent-blessing', defId: 'grimms_fairy_tales_grimms_blessing', ownerId: '1' }],
+            })],
+        });
+        expect(getMinionPower(opponentBlessing, opponentBlessing.bases[0].minions[0], 0)).toBe(3);
     });
 
     it('樵夫的斧子可销毁打在基地上的行动并给予额外行动', () => {

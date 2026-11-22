@@ -942,18 +942,10 @@ describe('返时者代表性停滞玩法行为', () => {
         expect(getPromptOptions(prompt).some((option: any) => option.value?.mode === 'add')).toBe(true);
         expect(stored?.counters).toBe(0);
         expect(stored?.lastStasisCounterRemovedTurn).toBe(7);
-        const extraPrompt = getSimpleChoicePrompt(resolved.finalState, 'smashup_immediate_extra_action');
-        expect(getPromptOptions(extraPrompt)).toEqual(expect.arrayContaining([
-            expect.objectContaining({
-                value: expect.objectContaining({
-                    cardUid: 'stasis-card',
-                    source: 'stored',
-                }),
-            }),
-        ]));
+        expect(getPromptsBySourceId(resolved.finalState, 'smashup_immediate_extra_action')).toHaveLength(0);
     });
 
-    it('返时者回合开始会从自己的停滞牌移除指示物，归零后提示额外打出', () => {
+    it('返时者回合开始移除停滞指示物，归零牌留待出牌阶段使用', () => {
         const storedCard = {
             ...makeCard('stasis-minion', 'backtimers_sidelined_girlfriend', 'minion', '0'),
             storedByPlayerId: '0',
@@ -990,18 +982,46 @@ describe('返时者代表性停滞玩法行为', () => {
             }),
         }));
         expect(startTurn.finalState.core.players['0'].storedCards?.find(card => card.uid === 'stasis-minion')?.counters).toBe(0);
-        const extraPrompt = getSimpleChoicePrompt(startTurn.finalState, 'smashup_immediate_extra_minion');
-        expect(getPromptOptions(extraPrompt)).toEqual(expect.arrayContaining([
-            expect.objectContaining({
-                value: expect.objectContaining({
-                    cardUid: 'stasis-minion',
-                    source: 'stored',
-                }),
-            }),
-        ]));
+        expect(getPromptsBySourceId(startTurn.finalState, 'smashup_immediate_extra_minion')).toHaveLength(0);
     });
 
-    it('四人局回合开始只处理当前玩家的多张停滞牌，并为每张归零牌保留独立额外打出机会', () => {
+    it('回合结束时弃置零指示物停滞牌，保留有指示物的牌', () => {
+        const makeStasis = (uid: string, counters: number) => ({
+            ...makeCard(uid, 'backtimers_sidelined_girlfriend', 'minion', '0'),
+            storedByPlayerId: '0', counters, reason: 'backtimers_stasis',
+        });
+        const core = makeState({
+            currentPlayerIndex: 1, turnNumber: 3,
+            players: { '0': makePlayer('0', { storedCards: [makeStasis('ready', 0), makeStasis('waiting', 1)] }), '1': makePlayer('1') },
+            bases: [makeBase('base_the_jungle')],
+        });
+        const ended = runCommand(makeMatchState(core), {
+            type: 'ADVANCE_PHASE', playerId: '1', payload: undefined,
+        } as any, FIXED_RANDOM);
+        expect(ended.success, ended.error).toBe(true);
+        expect(ended.finalState.core.players['0'].storedCards?.map(card => card.uid)).toEqual(['waiting']);
+        expect(ended.finalState.core.players['0'].discard.map(card => card.uid)).toContain('ready');
+    });
+
+    it('未来年鉴从停滞打出时弃置，不额外抽牌', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { storedCards: [{
+                    ...makeCard('almanac', 'backtimers_future_almanac', 'action', '0'),
+                    storedByPlayerId: '0', counters: 0, reason: 'backtimers_stasis',
+                }], deck: [makeCard('top', 'wizard_neophyte', 'minion', '0')] }),
+                '1': makePlayer('1'),
+            },
+        });
+        const played = runCommand(makeMatchState(core), {
+            type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'almanac', fromStored: true },
+        } as any, FIXED_RANDOM);
+        expect(played.success, played.error).toBe(true);
+        expect(played.finalState.core.players['0'].discard.map(card => card.uid)).toContain('almanac');
+        expect(played.finalState.core.players['0'].deck.map(card => card.uid)).toContain('top');
+    });
+
+    it('四人局回合开始只处理当前玩家的多张停滞牌，归零牌留待出牌阶段', () => {
         const makeStasisCard = (
             uid: string,
             defId: string,
@@ -1067,17 +1087,8 @@ describe('返时者代表性停滞玩法行为', () => {
 
         const minionPrompts = getPromptsBySourceId(startTurn.finalState, 'smashup_immediate_extra_minion');
         const actionPrompts = getPromptsBySourceId(startTurn.finalState, 'smashup_immediate_extra_action');
-        expect(minionPrompts).toHaveLength(2);
-        expect(actionPrompts).toHaveLength(1);
-        const prompts = [...minionPrompts, ...actionPrompts];
-        const optionCardUidsByPrompt = prompts.map(prompt =>
-            getPromptOptions(prompt).map((option: any) => option.value?.cardUid).filter(Boolean),
-        );
-        expect(optionCardUidsByPrompt).toEqual([
-            ['p0-release-a'],
-            ['p0-release-b'],
-            ['p0-release-action'],
-        ]);
+        expect(minionPrompts).toHaveLength(0);
+        expect(actionPrompts).toHaveLength(0);
     });
 
     it('亚历克斯仅在本回合移除过最后一个停滞指示物后，天赋可给己方随从 +1 指示物', () => {
@@ -1118,6 +1129,28 @@ describe('返时者代表性停滞玩法行为', () => {
 
         expect(getPromptOptions(prompt).map((option: any) => option.id)).toContain('skip');
         expect(resolved.finalState.core.bases[0].minions.find(minion => minion.uid === 'target')?.powerCounters).toBe(1);
+    });
+
+    it('被冷落的女友从手牌打出时可选择把自己放入停滞，也可留在基地', () => {
+        const core = makeState({
+            players: { '0': makePlayer('0', { hand: [makeCard('sidelined', 'backtimers_sidelined_girlfriend', 'minion', '0')] }), '1': makePlayer('1') },
+            bases: [makeBase('base_the_jungle')],
+        });
+        const played = runCommand(makeMatchState(core), {
+            type: SU_COMMANDS.PLAY_MINION, playerId: '0', payload: { cardUid: 'sidelined', baseIndex: 0 },
+        } as any, FIXED_RANDOM);
+        expect(played.success).toBe(true);
+        getSimpleChoicePrompt(played.finalState, 'backtimers_sidelined_girlfriend_store');
+        const withAttachment = structuredClone(played.finalState);
+        withAttachment.core.bases[0].minions[0].attachedActions.push({ uid: 'attachment', defId: 'wizard_mystic_studies', ownerId: '0' });
+        const stored = respondToPromptOption(withAttachment, option => option.value?.store === true, 'store', '0', FIXED_RANDOM);
+        expect(stored.finalState.core.players['0'].storedCards).toEqual(expect.arrayContaining([
+            expect.objectContaining({ uid: 'sidelined', counters: 1, reason: 'backtimers_stasis' }),
+        ]));
+        expect(stored.finalState.core.bases[0].minions.some(minion => minion.uid === 'sidelined')).toBe(false);
+        expect(stored.finalState.core.players['0'].discard.some(card => card.uid === 'attachment')).toBe(true);
+        const skipped = respondToPromptOption(played.finalState, option => option.value?.skip === true, 'skip', '0', FIXED_RANDOM);
+        expect(skipped.finalState.core.bases[0].minions.some(minion => minion.uid === 'sidelined')).toBe(true);
     });
 
     it('被冷落的女友从停滞区作为额外随从打出，并在自己身上放置 +1 指示物', () => {
@@ -1373,7 +1406,7 @@ describe('返时者代表性停滞玩法行为', () => {
         expect(result.events).toEqual([]);
     });
 
-    it('将就一下移除最后一个停滞指示物后开放该牌额外打出窗口', () => {
+    it('将就一下移除最后一个停滞指示物后保留该牌供出牌阶段使用', () => {
         const stasisCard = {
             ...makeCard('stasis-card', 'backtimers_future_almanac', 'action', '0'),
             storedByPlayerId: '0',
@@ -1406,15 +1439,7 @@ describe('返时者代表性停滞玩法行为', () => {
         );
 
         expect(stasisResolved.finalState.core.players['0'].storedCards?.find(card => card.uid === 'stasis-card')?.counters).toBe(0);
-        const extraPrompt = getSimpleChoicePrompt(stasisResolved.finalState, 'smashup_immediate_extra_action');
-        expect(getPromptOptions(extraPrompt)).toEqual(expect.arrayContaining([
-            expect.objectContaining({
-                value: expect.objectContaining({
-                    cardUid: 'stasis-card',
-                    source: 'stored',
-                }),
-            }),
-        ]));
+        expect(getPromptsBySourceId(stasisResolved.finalState, 'smashup_immediate_extra_action')).toHaveLength(0);
     });
 
     it('扰乱时空连续体把最多两张其他手牌置入停滞，并按数量放置指示物', () => {

@@ -29,12 +29,14 @@ describe('外部游戏投稿持久化', () => {
         await expect(service.update('other', 'id', draft)).rejects.toThrow('没有找到');
         expect(model.findOne).toHaveBeenCalledWith({ ownerId: 'other', submissionId: 'id', deletedAt: { $exists: false } });
     });
-    it('草稿可以不上传封面，送审后只进入待审核', async () => {
+    it('草稿可以不上传封面，发布时直接进入收录流程', async () => {
         const { service, model } = createService();
-        const record = { ...draft, coverUrl: '', status: 'draft', reviewComment: '', save: vi.fn() };
+        const record = { ...draft, coverUrl: '', status: 'draft', reviewComment: '', updatedAt: new Date(), save: vi.fn() };
         model.findOne.mockResolvedValue(record);
         model.findOneAndUpdate.mockResolvedValue({ ...record, status: 'pending' });
-        expect((await service.submit('owner', 'id')).status).toBe('pending');
+        const publish = vi.spyOn(service, 'review').mockResolvedValue({ status: 'approved' } as GameSubmissionDocument);
+        expect((await service.submit('owner', 'id')).status).toBe('approved');
+        expect(publish).toHaveBeenCalledWith(undefined, 'id', { decision: 'approved', revision: record.updatedAt.toISOString() });
         expect(record.save).not.toHaveBeenCalled();
     });
     it('删除自己的投稿才允许下架关联游戏', async () => {
@@ -59,7 +61,7 @@ describe('投稿规则文件合同', () => {
         const result = await service.uploadRules('owner', 'draft-id', pdf());
         expect(result.rulesDocument).toEqual(expect.objectContaining({ name: '规则.pdf', size: pdf().buffer.length, url: expect.stringContaining('/assets/ugc/') }));
         expect(storage.upload).toHaveBeenCalledWith(expect.objectContaining({ userId: 'owner', packageId: 'submission-draft-id', fileName: expect.stringMatching(/^rules-[a-f0-9]+\.pdf$/), contentType: 'application/pdf' }));
-        expect(model.findOneAndUpdate).toHaveBeenCalledWith(expect.objectContaining({ ownerId: 'owner', status: { $ne: 'pending' } }), expect.objectContaining({ $set: expect.objectContaining({ rulesDocument: result.rulesDocument, status: 'draft' }) }), { new: true });
+        expect(model.findOneAndUpdate).toHaveBeenCalledWith(expect.objectContaining({ ownerId: 'owner', status: { $ne: 'pending' } }), expect.objectContaining({ $set: expect.objectContaining({ rulesDocuments: [result.rulesDocument], status: 'draft' }) }), { new: true });
     });
     it('普通字段不能伪造规则文件地址', async () => {
         const { service, model } = createService();
@@ -93,6 +95,6 @@ describe('投稿规则文件合同', () => {
         const pending = { ...record(), status: 'pending', rulesDocument };
         model.findOne.mockResolvedValue(pending); model.findOneAndUpdate.mockResolvedValue({ ...pending, status: 'approved' });
         await service.review('admin', 'draft-id', { decision: 'approved', comment: '规则文件可查看', revision: pending.updatedAt.toISOString() });
-        expect(games.publishSubmission).toHaveBeenCalledWith('draft-id', 'owner', expect.anything(), '/cover.webp', rulesDocument, undefined);
+        expect(games.publishSubmission).toHaveBeenCalledWith('draft-id', 'owner', expect.anything(), '/cover.webp', rulesDocument, undefined, undefined);
     });
 });

@@ -223,6 +223,20 @@ describe('SmashUp MeFirstOverlay regressions', () => {
         expect(screen.queryByTestId('me-first-progress')).not.toBeInTheDocument();
     });
 
+    it('其他响应者轮次里本玩家仍有结算选择时，不显示等待对方响应', () => {
+        const base = createState();
+        const state = createState({ sys: {
+            ...base.sys,
+            interaction: { current: { id: 'own-choice', kind: 'simple-choice', playerId: '0', data: { sourceId: 'test-own-choice', title: '选择', options: [] } }, queue: [] },
+            responseWindow: { current: { ...base.sys.responseWindow!.current!, responderQueue: ['0', '1'], currentResponderIndex: 1, passedPlayers: [] } },
+            resolution: { activeFrameId: 'frame-1', frames: [{ ...(base.sys.resolution!.frames![0] as any), metadata: {
+                smashupReactionSession: { frameId: 'frame-1', frameKind: 'score-after', phase: 'optional', activePlayerId: '1', currentPlayerId: '1', consecutivePasses: 0, responseWindowType: 'afterScoring' },
+            } }] },
+        } as any });
+        render(<MeFirstOverlay G={state} dispatch={vi.fn()} playerID="0" pendingCard={null} onSelectCard={vi.fn()} />);
+        expect(screen.queryByTestId('me-first-waiting-shell')).not.toBeInTheDocument();
+    });
+
     it('non-owner 等待提示应放在顶部横幅槽位，不能再居中遮住主操作按钮', () => {
         const base = createState();
         const state = createState({

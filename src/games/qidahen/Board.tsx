@@ -1332,7 +1332,7 @@ const MapToken: React.FC<{
         ? `0 0 0 ${1.5 * tokenScale}px ${UI_STYLE.mapIvory}, 0 0 0 ${3 * tokenScale}px ${UI_STYLE.mapInk}, 0 2px 6px ${UI_STYLE.shadow}`
         : MAP_TOKEN_IDLE_OUTLINE;
     const stackOutline = `0 0 0 ${tokenScale}px ${UI_STYLE.mapInk}`;
-    const tokenOutline = resolvedBoxShadow ?? (stackCount > 1 ? stackOutline : idleOutline);
+    const tokenOutline = resolvedBoxShadow ?? (isArmyToken ? stackOutline : idleOutline);
     const stackDescription = stackCount > 1 ? t('board.map.armyStack', { amount: stackCount }) : undefined;
     const tokenDescription = [regionTitle ?? regionChoice?.label, stackDescription,
         isArmyToken && revealFront && unitLevel != null ? t('board.map.unitLevel', { level: unitLevel }) : undefined].filter(Boolean).join(' · ') || undefined;
@@ -1468,12 +1468,11 @@ const MapToken: React.FC<{
                 </>
             ) : isArmyToken ? (
                 <span
-                    className={`grid h-full w-full place-items-center border-2 ${tokenShapeClass}`}
+                    className={`grid h-full w-full place-items-center ${tokenShapeClass}`}
                     data-qidahen-army-face="hidden-back"
                     style={{
                         borderColor: UI_STYLE.mapInk,
                         background: armyHiddenBackColorByFaction[token.faction],
-                        boxShadow: `inset 0 0 0 1px rgba(255,241,205,0.22), 0 2px 8px ${UI_STYLE.shadowSoft}`,
                     }}
                     aria-label={t('board.map.armyBackAlt', { defaultValue: '部队背面' })}
                 >
@@ -3188,6 +3187,7 @@ const MapSceneLayer: React.FC<{
                             objects={mapTokens}
                             viewport={viewport}
                             regionId={tutorialRegionFocus.regionId}
+                            visuallyHidden={turnDispatchSourceRegionId === tutorialRegionFocus.regionId}
                             name={(() => {
                                 const region = core.regions.find(item => item.id === tutorialRegionFocus.regionId);
                                 return region && diplomacyRegionIds.includes(region.id) && region.diplomacyMarkerSide

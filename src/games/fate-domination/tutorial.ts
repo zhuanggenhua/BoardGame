@@ -16,7 +16,7 @@ import {resolveFateAttack} from './domain/attackSelection';
 import {resolveFateMovement} from './domain/movement';
 
 export const FATE_TUTORIAL_ID = 'fate-domination-foundation';
-export const FATE_TUTORIAL_REVISION = 33;
+export const FATE_TUTORIAL_REVISION = 34;
 // 教学牌序固定于已复演的场景种子；进度存储键由 revision 独立生成，二者不必相同。
 export const FATE_TUTORIAL_SEED = `tutorial-progress:v1:fate-domination:${FATE_TUTORIAL_ID}:r30`;
 // 学员排第二顺位：前一席正常占用工房 +2 后，学员能实际选择三个同值 +1 点位。
@@ -45,6 +45,7 @@ export function buildFateTutorialPlan(seed=FATE_TUTORIAL_SEED, openingDeployment
         const result = executePipeline({ domain: FateDominationDomain, systems: engineConfig.systems }, state, command, random, ids);
         if (!result.success) throw new Error(`Fate教程前因失败：${command.type} ${result.error ?? ''}`);
         const phaseBefore = state.core.phase;
+        const locationBefore = state.core.players[command.playerId].locationId;
         const text = describeFateTutorialAction(state, command);
         state = result.state;
         commands.push(command);
@@ -76,6 +77,14 @@ export function buildFateTutorialPlan(seed=FATE_TUTORIAL_SEED, openingDeployment
             }
         }
         const manual = command.playerId === '0' && (!equivalent || forceManual);
+        if (manual && !text.content && command.type === 'RESOLVE_LOCATION') {
+            const locationId = (command.payload as { locationId: keyof FateDominationCore['battlefield'] }).locationId;
+            if (locationBefore !== locationId) {
+                const location = state.core.battlefield[locationId].label;
+                text.fateCopy.input = { text: `你不在${location}，仍需结算这个战场。`, owner: command.type };
+                text.content = fateTutorialText(text.fateCopy);
+            }
+        }
         const { interactionId: _interactionId, ...response } = command.payload as Record<string, unknown>;
         const authoredPayload = command.type === 'SYS_INTERACTION_RESPOND' || command.type === 'SYS_INTERACTION_CANCEL' ? response : command.payload;
         const step: FateTutorialStep = { id, content: text.content, fateCopy:text.fateCopy, hideActionHint:true, hideOverlay:!text.content, highlightTarget: text.target, position: 'left', showMask: false,
@@ -169,6 +178,10 @@ export function buildFateTutorialPlan(seed=FATE_TUTORIAL_SEED, openingDeployment
             ?? (playerId==='0' && !planned.has('riding') && !['miyama','shinto'].includes(player.locationId??'') ? legalActions.find(action=>action.commands[0].type==='MOVE_PLAYER' && ['miyama','shinto'].includes(String((action.commands[0].payload as {locationId:string}).locationId))) : undefined)
             ?? first('skill-attack', (type, payload) => ['miyama','shinto'].includes(player.locationId??'') && type === 'CONFIRM_ATTACK' && (payload.cardIds as string[]).some(id => id.startsWith('sc_iskandar_1')))
             ?? first('riding', (type, payload) => ['miyama','shinto'].includes(player.locationId??'') && type === 'PLAY_SKILL' && String(payload.skillId).startsWith('sc_iskandar_1'))
+            // 骑乘追加急行后趁该牌仍处于攻击区，让学员实际练习卡牌效果移动。
+            ?? (!awaitingReward ? first('rush-movement', (type, payload) => type === 'PLAY_SKILL' && resolveFateAttack(player, String(payload.skillId))?.definition.id === 'cardSurveil') : undefined)
+            // 战后令咒课程完成后，再保留一次神威车轮的事件更换操作供学员实操。
+            ?? (planned.has('E12-restore') ? first('chariot-event', (type, payload) => type === 'PLAY_SKILL' && String(payload.skillId).startsWith('sc_iskandar_2') && Boolean(payload.targetCardId)) : undefined)
             ?? (!awaitingReward && planned.has('riding') && ['miyama','shinto'].includes(player.locationId??'') ? first('preserve-mana-dark',(type,payload)=>type==='CONFIRM_ATTACK' && (payload.faceDownIds as string[]).length===1 && (payload.faceDownIds as string[]).some(id=>(resolveFateAttack(player,id)?.definition.manaCost??0)>0)) : undefined)
             ?? (awaitingReward ? legalActions.filter(action => action.commands[0].type === 'CONFIRM_ATTACK' && (action.commands[0].payload as {cardIds:string[]}).cardIds.some(id=>id.startsWith('sc_iskandar_1')))
                 .sort((left,right)=>{

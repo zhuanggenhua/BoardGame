@@ -8,6 +8,7 @@
 }
 .platform-room-dialog[open] { display: flex; flex-direction: column; }
 .platform-room-dialog::backdrop { background: rgb(0 0 0 / .55); }
+.platform-room-dialog + .backdrop { background: rgb(0 0 0 / .55); }
 .platform-room-heading { flex-shrink: 0; padding: 28px 76px 18px 24px; }
 .platform-room-title { margin: 0; color: #000; font-size: 28px; line-height: 1.25; font-weight: 900; }
 .platform-room-close {

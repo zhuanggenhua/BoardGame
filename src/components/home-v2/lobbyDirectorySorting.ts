@@ -1,5 +1,4 @@
 import type { GameConfig } from '../../config/games.config';
-import type { LobbyCategory } from './LobbyDirectory';
 
 export const FEATURED_GAME_ORDER = [
     'dicethrone',
@@ -25,7 +24,7 @@ export type RankedLobbyDirectoryGame = {
 
 function matchesActiveCategory(
     game: Pick<GameConfig, 'category' | 'tags' | 'type'>,
-    activeCategory: LobbyCategory,
+    activeCategory: string,
 ) {
     if (activeCategory === 'all') {
         return game.type === 'game';
@@ -68,7 +67,7 @@ function compareRankedLobbyDirectoryGames(left: RankedLobbyDirectoryGame, right:
 
 export function rankGamesForLobbyDirectory(
     games: GameConfig[],
-    activeCategory: LobbyCategory,
+    activeCategory: string,
     popularityByGameId: Record<string, number> = {},
     featuredGameOrder: string[] = FEATURED_GAME_ORDER,
 ) {
@@ -93,7 +92,7 @@ export function rankGamesForLobbyDirectory(
 
 export function sortGamesForLobbyDirectory(
     games: GameConfig[],
-    activeCategory: LobbyCategory,
+    activeCategory: string,
     popularityByGameId: Record<string, number> = {},
     featuredGameOrder: string[] = FEATURED_GAME_ORDER,
 ) {

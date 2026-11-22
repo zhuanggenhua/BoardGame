@@ -1,7 +1,29 @@
 .platform-catalog { min-width: 0; }
 .platform-catalog-header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "title filters tools"; gap: 16px; margin-bottom: 16px; align-items: center; }
 .platform-catalog-title { grid-area: title; font-size: 24px; font-weight: 800; margin: 0; }
-.platform-catalog-filters { grid-area: filters; justify-self: end; min-width: 0; }
+.platform-catalog-filters { grid-area: filters; justify-self: end; min-width: 0; display: flex; align-items: flex-start; gap: 8px; }
+.platform-catalog-filters > div { min-width: 0; }
+.platform-filter-trigger { display: grid; place-items: center; width: 44px; height: 44px; flex: none; padding: 0 !important; background: var(--platform-night-surface, #fff); }
+.platform-filter-trigger[data-active="true"] { background: #d5ff00; }
+.platform-filter-drawer { position: fixed; inset: 0 0 0 auto; margin: 0; width: min(420px, 100vw); height: 100dvh; max-width: none; max-height: none; border: 0; border-left: 3px solid #000; padding: 0; background: var(--platform-night-surface, #fff); color: var(--platform-night-text, #000); }
+.platform-filter-drawer::backdrop, .platform-filter-drawer + .backdrop { background: rgba(0,0,0,.55); }
+.platform-filter-drawer[open] { display: flex; flex-direction: column; }
+.platform-filter-drawer header { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px; border-bottom: 3px solid #000; }
+.platform-filter-drawer h2 { margin: 0; font-size: 22px; font-weight: 800; }
+.platform-filter-drawer header button { display: grid; place-items: center; width: 44px; height: 44px; border: 2px solid #000; }
+.platform-filter-body { overflow-y: auto; flex: 1; padding: 20px; }
+.platform-filter-body section + section { margin-top: 24px; }
+.platform-filter-body h3 { font-size: 16px; font-weight: 800; margin: 0 0 12px; }
+.platform-filter-modes, .platform-filter-counts { display: flex; flex-wrap: wrap; gap: 8px; }
+.platform-filter-modes button, .platform-filter-counts button { min-height: 44px; border: 2px solid #aaa; background: var(--platform-night-page, #f3f3f3); color: var(--platform-night-text, #111); font-weight: 800; }
+.platform-filter-modes button { padding: 0 16px; }
+.platform-catalog-filters .platform-filter-counts button { display: grid; place-items: center; box-sizing: border-box; width: 44px; height: 44px; padding: 0; line-height: 1; }
+.platform-catalog-filters .platform-filter-modes button { text-align: center; }
+.platform-filter-modes button[aria-pressed="true"], .platform-filter-counts button[aria-pressed="true"] { background: #d5ff00; color: #243000; border-color: #6c8200; }
+.platform-filter-drawer footer { display: flex; gap: 12px; padding: 16px 20px calc(16px + env(safe-area-inset-bottom)); border-top: 2px solid #000; }
+.platform-filter-drawer footer button { flex: 1; min-height: 48px; border: 3px solid #000; background: #fff; color: #000; font-weight: 800; }
+.platform-filter-drawer footer button:last-child { background: #ff008a; color: #fff; }
+@media (max-width: 1023px) { .platform-filter-drawer { inset: auto 0 0; width: 100%; height: min(75dvh, 620px); border: 0; border-top: 3px solid #000; } }
 .platform-category-list { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; }
 .platform-catalog-filters button { min-height: 44px; border: 3px solid #000; color:var(--platform-night-text,#000); font: inherit; font-weight: 800; padding: 8px 16px; }
 .platform-catalog-filters button[aria-pressed="true"] { background: #d5ff00; }
@@ -29,9 +51,7 @@
 .platform-game-art img { width: 100%; height: 100%; object-fit: cover; }
 /* 横版原图在竖卡中聚焦建筑，游戏名由卡片标题保留。 */
 body .platform-game-art .betrayal-game-thumbnail img { object-fit: cover; object-position: 8% center; }
-.platform-external-art { position: relative; display: block; padding: 12px; background: #d5ff00; color: #111; }
-.platform-external-monogram { display: grid; place-items: center; width: 100%; height: 100%; font-size: clamp(48px, 8vw, 112px); font-weight: 900; line-height: 1; }
-.platform-external-art small { position: absolute; top: 8px; left: 8px; z-index: 2; width: fit-content; padding: 2px 6px; background:#000; color: #d5ff00; font-weight: 800; letter-spacing: .08em; }
+.platform-external-art { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px; background: #30343a; color: #b7bbc0; font-size: 13px; font-weight: 600; }
 .platform-game-copy { position: absolute; inset: auto 0 0; z-index: 2; display: block; padding: 32px 8px 8px; background: linear-gradient(transparent, rgb(0 0 0 / .92)); pointer-events:none; transition: opacity 180ms ease; }
 .platform-game-copy strong { display: block; overflow-wrap: anywhere; }
 .platform-game-veil { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding: 14px; background: linear-gradient(180deg, transparent 0%, rgb(0 0 0 / .12) 35%, rgb(0 0 0 / .88) 100%); color:var(--platform-night-text,#fff); opacity: 0; pointer-events: none; transition: opacity 180ms ease; }
@@ -95,3 +115,4 @@ body .platform-game-art .betrayal-game-thumbnail img { object-fit: cover; object
 }
 @media (min-width:560px) and (max-width:839px) { .platform-game-grid, .platform-catalog--library .platform-game-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media (min-width:840px) and (max-width:1023px) { .platform-game-grid, .platform-catalog--library .platform-game-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+

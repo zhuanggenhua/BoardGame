@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, Inject, Param, Post, Put, UploadedFile, UseGuards, UseInterceptors, ValidationPipe } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Inject, Param, Post, Put, Query, UploadedFile, UseGuards, UseInterceptors, ValidationPipe } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { CurrentUser } from '../../shared/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../shared/guards/jwt-auth.guard';
@@ -21,6 +21,8 @@ export class ExternalGamesController {
     @Get('mine/:id') @UseGuards(JwtAuthGuard)
     getOwned(@CurrentUser() user: { userId: string }, @Param('id') id: string) { return this.games.getOwned(user.userId, id); }
     @Get(':id') get(@Param('id') id: string) { return this.games.get(id); }
+    @Post(':id/discovery-view') @UseGuards(JwtAuthGuard)
+    async discoveryView(@Param('id') id: string) { await this.games.recordDiscoveryView(id); return { recorded: true }; }
     @Put(':id') @UseGuards(JwtAuthGuard)
     edit(@CurrentUser() user: { userId: string }, @Param('id') id: string,
         @Body(validated(ExternalGameEditDto)) data: ExternalGameEditDto) { return this.games.edit(user.userId, id, data); }
@@ -37,7 +39,7 @@ export class ExternalGamesController {
         return this.games.uploadRules(user.userId, id, file);
     }
     @Delete(':id/rules') @UseGuards(JwtAuthGuard)
-    removeRules(@CurrentUser() user: { userId: string }, @Param('id') id: string) { return this.games.removeRules(user.userId, id); }
+    removeRules(@CurrentUser() user: { userId: string }, @Param('id') id: string, @Query('url') url?: string) { return this.games.removeRules(user.userId, id, url); }
     @Post(':id/sessions') @UseGuards(JwtAuthGuard)
     start(@CurrentUser() user: { userId: string }, @Param('id') id: string) { return this.plays.start(user.userId, id); }
     @Put('sessions/:sessionId') @UseGuards(JwtAuthGuard)

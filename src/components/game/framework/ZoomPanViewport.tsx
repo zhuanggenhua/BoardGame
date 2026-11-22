@@ -123,6 +123,8 @@ export interface ZoomPanViewportProps {
     panToRevealGroup?: {
         targetIds: readonly string[];
         bottomOverlayRef: RefObject<HTMLElement | null>;
+        /** 只在遮挡教学对象时避开当前响应控件，不移动已可见且无遮挡的目标。 */
+        obstacleSelector?: string;
     };
     controlledViewport?: ZoomPanViewportState;
     onControlledViewportChange?: (viewport: ZoomPanViewportState) => void;
@@ -986,7 +988,7 @@ export const ZoomPanViewport = forwardRef<HTMLDivElement, ZoomPanViewportProps>(
             const contentEl = contentRef.current;
             const containerEl = containerRef.current;
             const targetEl = contentEl?.querySelector<HTMLElement>(
-                `[data-zoom-pan-target="${panToTarget}"], [data-tutorial-id="${panToTarget}"]`,
+                `[data-zoom-pan-target="${panToTarget}"], [data-tutorial-id="${panToTarget}"], [data-tutorial-object-id="${panToTarget}"]`,
             );
             if (!contentEl || !containerEl || !targetEl) {
                 if (retryCount < 60) {
@@ -1095,6 +1097,21 @@ export const ZoomPanViewport = forwardRef<HTMLDivElement, ZoomPanViewportProps>(
                         containerRect.top + margin - Math.min(...rects.map(({ top }) => top)),
                         Math.min(0, safeBottom - margin - Math.max(...rects.map(({ bottom }) => bottom))),
                     );
+                    const obstacle = panToRevealGroup.obstacleSelector
+                        ? document.querySelector(panToRevealGroup.obstacleSelector)?.getBoundingClientRect()
+                        : undefined;
+                    if (obstacle) {
+                        const blocked = rects.filter((rect) => rect.left + deltaX < obstacle.right
+                            && rect.right + deltaX > obstacle.left
+                            && rect.top + deltaY < obstacle.bottom
+                            && rect.bottom + deltaY > obstacle.top);
+                        if (blocked.length) {
+                            const belowObstacle = Math.max(deltaY, ...blocked.map((rect) => obstacle.bottom + margin - rect.top));
+                            if (Math.max(...rects.map(({ bottom }) => bottom)) + belowObstacle <= safeBottom - margin) {
+                                deltaY = belowObstacle;
+                            }
+                        }
+                    }
                     if (deltaX === 0 && deltaY === 0) {
                         handledPanInstructionRef.current = panInstructionKey;
                         setSettledPanInstructionKey(panInstructionKey);

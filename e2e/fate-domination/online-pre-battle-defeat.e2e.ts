@@ -213,3 +213,112 @@ test('石化发动后，伊斯坎达尔在线实付骑乘，战斗开始时仅�
         await releaseSourceSession(context);
     }
 });
+
+test('在线代表态：石化败北后仍能发动已打出的风王结界', async ({ page, context, baseURL }, testInfo) => {
+    test.setTimeout(150_000);
+    await initContext(context, { skipImageGate: false });
+    await startSourceSession(context, baseURL!);
+    try {
+        const { read, connectPeer } = await openFateRepresentativeBoard(page, context, state => {
+            preparePetrification(state, true);
+            const { core } = state;
+            core.turnOrder = ['1', '0', '2'];
+            core.currentPlayerId = '1';
+            core.currentTurnIndex = 0;
+            for (const [id, masterId, servantId] of [
+                ['0', 'm_shirou_emiya', 'servant-saber'],
+                ['1', 'm_shinji', 'servant-medusa'],
+                ['2', 'm_waver', 'servant-cu-chulainn'],
+            ] as const) {
+                const player = core.players[id];
+                const master = FATE_MASTER_BY_ID[masterId];
+                const servant = FATE_SERVANT_BY_ID[servantId];
+                const deck = createFateAttackDeck(id, servantId);
+                const hand = ['cardB1', 'cardB2'].map(definitionId => deck.find(card => card.definitionId === definitionId)!);
+                Object.assign(player, {
+                    masterId, servantId, locationId: id === '2' ? 'workshop' : 'miyama',
+                    deploymentSlot: null, hand, deck: deck.filter(card => !hand.includes(card)), mana: 12,
+                    skills: [...(master.skills ?? []), ...(servant.skillCards ?? [])]
+                        .map((skill, index) => ({ ...skill, id: `${skill.id ?? skill.name}:${index}` })),
+                    activeAttackIds: [], activeSkills: [], faceDownAttackIds: [],
+                    playedSpecialAttackThisRound: false, normalAttackPlayed: false, hasPassedAction: false,
+                });
+            }
+            core.battlefield.miyama.playerIds = ['0', '1'];
+            core.battlefield.workshop.playerIds = ['2'];
+        });
+        const medusa = connectPeer('1');
+        const other = connectPeer('2');
+        try {
+            const send = async (client: GameTransportClient, type: string, payload: unknown = {}) => {
+                const version = client.lastReceivedStateID!;
+                expect(client.sendCommand(type, payload)).toBe(true);
+                await expect.poll(() => client.lastReceivedStateID, { message: type }).toBeGreaterThan(version);
+            };
+            await expect.poll(() => (medusa.latestState as FateState | undefined)?.core.currentPlayerId).toBe('1');
+            const initial = (await read()).core;
+            const eyes = initial.players['1'].skills.find(skill => skill.id.startsWith('sc_medusa_2:'))!;
+            const wind = initial.players['0'].skills.find(skill => skill.id.startsWith('sc_saber_2:'))!;
+            await send(medusa, 'CONFIRM_ATTACK', { cardIds: [eyes.id, initial.players['1'].hand[0].id], faceDownIds: [], round: initial.round });
+            await send(medusa, 'PLAY_SKILL', { skillId: eyes.id });
+            await send(medusa, 'PASS_ACTION');
+            await expect.poll(async () => (await read()).core.currentPlayerId).toBe('0');
+            const primary = page.getByTestId('fate-domination-primary-action');
+            await page.getByRole('button', { name: '选择 风王结界', exact: true }).click();
+            await page.locator('button[data-card-zone="hand"]').first().click();
+            await expect(primary).toHaveAccessibleName('确认攻击');
+            await primary.click();
+            await expect(primary).toHaveAccessibleName('结束行动');
+            await primary.click();
+            await expect.poll(() => (other.latestState as FateState | undefined)?.core.currentPlayerId).toBe('2');
+            await send(other, 'CONFIRM_ATTACK', { cardIds: initial.players['2'].hand.map(card => card.id), faceDownIds: initial.players['2'].hand.map(card => card.id), round: initial.round });
+            await send(other, 'PASS_ACTION');
+            await expect.poll(async () => (await read()).core.phase).toBe('battle');
+            expect((await read()).core.players['0'].defeatMarkers).toEqual([expect.objectContaining({ sourceId: eyes.id })]);
+            await expect(page.getByRole('button', { name: '玩家1位于深山町', exact: true }).getByText('败北', { exact: true })).toBeVisible();
+            const power = page.locator('[data-tutorial-id="fate-player-1"] [aria-label$="合计威力"]');
+            const before = Number((await power.textContent())!.match(/\d+$/)?.[0]);
+            const useWind = page.getByRole('button', { name: '发动 风王结界', exact: true });
+            await expect(useWind).toBeEnabled();
+            const run = await createEvidenceScreenshotRun(testInfo, { requireChineseName: true, subdir: '石化败北后使用能力代表态' });
+            const screenshot = (name: string) => page.screenshot({ path: getEvidenceScreenshotPathInDirectory(run.stagingDir, name, { requireChineseName: true }) });
+            await screenshot('01-败北后风王结界仍可发动');
+            await useWind.click();
+            await expect.poll(async () => (await read()).core.players['0'].usedAbilityIds).toContain(fateAbilityUsageKey(wind.id, 'battle'));
+            await expect.poll(async () => Number((await power.textContent())!.match(/\d+$/)?.[0])).toBe(before - 2);
+            expect((await read()).core.players['0'].defeatMarkers).toHaveLength(1);
+            await screenshot('02-风王结界生效对手威力降低');
+            await expect.poll(() => (medusa.latestState as FateState | undefined)?.core.currentPlayerId).toBe('1');
+            await send(medusa, 'ADVANCE_PHASE');
+            await expect(primary).toHaveAccessibleName('完成战斗操作');
+            await primary.click();
+            await expect.poll(() => (other.latestState as FateState | undefined)?.core.currentPlayerId).toBe('2');
+            await send(other, 'ADVANCE_PHASE');
+            const resolver = (await read()).core.currentPlayerId;
+            if (resolver === '0') await primary.click();
+            else await send(resolver === '1' ? medusa : other, 'RESOLVE_LOCATION', { locationId: 'miyama' });
+            const results = (await read()).core.resolvedResults.filter(result => result.locationId === 'miyama');
+            expect(results).toEqual([expect.objectContaining({ playerId: '1', status: 'representative-win' })]);
+            for (const locationId of ['shinto', 'recon']) {
+                if (resolver === '0') await primary.click();
+                else await send(resolver === '1' ? medusa : other, 'RESOLVE_LOCATION', { locationId });
+            }
+            await expect.poll(async () => (await read()).core.round).toBe(initial.round + 1);
+            const nextRound = (await read()).core;
+            expect(nextRound.players['1'].victoryPoints).toBe(initial.players['1'].victoryPoints + results[0].totalVictoryPoints);
+            expect(nextRound.players['0'].defeatMarkers).toEqual([]);
+            await writeFile(join(run.stagingDir, '效果和权威结果.json'), JSON.stringify({
+                source: eyesSource,
+                sourceIdentity: await captureEvidenceSourceIdentity(page, 'fate-domination'),
+                setup: '在线房入场前设置同战场代表态；本轮打牌、石化、败北与风王结界经正式命令产生。',
+                defeated: true, opposingPower: { before, after: before - 2 }, results,
+                nextRound: { round: nextRound.round, winnerScore: nextRound.players['1'].victoryPoints, defeatMarkers: nextRound.players['0'].defeatMarkers },
+            }, null, 2), 'utf8');
+        } finally {
+            medusa.disconnect();
+            other.disconnect();
+        }
+    } finally {
+        await releaseSourceSession(context);
+    }
+});

@@ -32,6 +32,7 @@ export interface MageWarsCastSpellCommand extends Command<typeof MAGE_WARS_COMMA
         targetObjectId?: string;
         targetZoneId?: ArenaZoneId;
         targetWallEdgeId?: MageWarsWallEdgeId;
+        extensionWallEdgeId?: MageWarsWallEdgeId;
         newTargetPlayerId?: PlayerId;
         newTargetObjectId?: string;
         newTargetZoneId?: ArenaZoneId;

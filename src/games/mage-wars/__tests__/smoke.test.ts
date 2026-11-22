@@ -182,7 +182,7 @@ describe('mage-wars foundation', () => {
         expect(previewGetter).toBeDefined();
 
         const registeredSpellCardIds = getMageWarsRegisteredSpellCardIds();
-        expect(registeredSpellCardIds).toHaveLength(157);
+        expect(registeredSpellCardIds).toHaveLength(158);
         expect(getMageWarsSpellCardName(1700)).toBe('火球术');
         expect(getMageWarsSpellCardPreviewRef(1700)).toEqual({
             type: 'atlas',
@@ -246,7 +246,11 @@ describe('mage-wars foundation', () => {
             .filter((cardId) => getMageWarsSpellCardPreviewRef(Number(cardId)) === null)
             .sort((left, right) => Number(left) - Number(right))).toEqual([]);
         for (const cardId of previewableSpellbookCardIds) {
-            expect(previewGetter?.(cardId)).toMatchObject({ type: 'atlas' });
+            const preview = previewGetter?.(cardId);
+            expect(preview).toMatchObject({ type: 'atlas' });
+            if (preview?.type === 'atlas') {
+                expect(getLazyRegistration(preview.atlasId), `图集未注册: ${cardId}`).toBeDefined();
+            }
         }
 
         // 同名多候选的旧版/对照 frame 保留在 atlas 合同中，但不是当前预设法术书选用实例。

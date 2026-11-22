@@ -6,8 +6,10 @@ import { listGameSubmissions, saveGameSubmission, saveWebZipSubmission, submitGa
 import { updateOwnedGame, uploadOwnedCover, uploadOwnedRules, removeOwnedRules } from '../../api/external-games';
 import { MAX_RULES_FILE_BYTES, MAX_WEB_ZIP_BYTES, type ExternalGame } from '../../shared/externalGames';
 import { useDocumentScrollLock } from '../../hooks/ui/useDocumentScrollLock';
+import { showModalDialog } from '../../lib/showModalDialog';
 import { SubmissionCoverField } from './SubmissionCoverField';
 import { RulesDocumentField } from './RulesDocumentField';
+import { GAME_CATEGORIES, GAME_MODES, type GameMode } from '../../shared/gameCategories';
 import { SubmissionDeleteAction } from './SubmissionDeleteAction';
 import './platform-upload.css';
 
@@ -30,14 +32,15 @@ export function GameSubmissionForm({ record, ownedGame, onSaved, onDraftSaved, h
     const { t } = useTranslation(['lobby', 'common']);
     const [draftId, setDraftId] = useState(record?.submissionId);
     const source = ownedGame ?? record;
+    const [category, setCategory] = useState(source?.category ?? 'uncategorized');
     const [url, setUrl] = useState(source?.webZipName ? '' : source?.url ?? '');
     const [gameSource, setGameSource] = useState<'' | 'url' | 'zip'>(source?.webZipName ? 'zip' : source ? 'url' : '');
     const [savedZip, setSavedZip] = useState(() => source?.webZipName ? { name: source.webZipName, url: source.url } : undefined);
     const [zipFile, setZipFile] = useState<File>();
     const [zipError, setZipError] = useState('');
     const [file, setFile] = useState<File>();
-    const [rulesFile, setRulesFile] = useState<File>();
-    const [rulesRemoved, setRulesRemoved] = useState(false);
+    const [rulesFiles, setRulesFiles] = useState<File[]>([]);
+    const [removedRules, setRemovedRules] = useState<string[]>([]);
     const [rulesError, setRulesError] = useState('');
     const [preview, setPreview] = useState(source?.coverUrl ?? '');
     const [busy, setBusy] = useState(false);
@@ -58,9 +61,10 @@ export function GameSubmissionForm({ record, ownedGame, onSaved, onDraftSaved, h
         const maxPlayers = form.get('maxPlayers') ? Number(form.get('maxPlayers')) : undefined;
         const authorProfileUrl = String(form.get('authorProfileUrl') ?? '').trim();
         const data: GameSubmissionDraft = {
-            name: String(form.get('name') ?? '').trim(), url: gameSource === 'zip' ? savedZip?.url ?? '' : url.trim(), category: String(form.get('category')),
+            gameMode: (form.get('gameMode') as GameMode) || undefined,
+            name: String(form.get('name') ?? '').trim(), url: gameSource === 'zip' ? savedZip?.url ?? '' : url.trim(), category,
             minPlayers, maxPlayers, ...(authorProfileUrl ? { authorProfileUrl } : {}),
-            author: String(form.get('author') ?? '').trim(), description: String(form.get('description') ?? '').trim(), rules: String(form.get('rules') ?? '').trim(),
+            author: String(form.get('author') ?? '').trim(), description: String(form.get('description') ?? '').trim(), rules: source?.rules ?? '',
             ...(source?.durationMinutes != null ? { durationMinutes: source.durationMinutes } : {}),
         };
         if ((gameSource === 'url' && !validUrl) || ((minPlayers == null) !== (maxPlayers == null)) || (minPlayers != null && maxPlayers != null && minPlayers > maxPlayers)) { setError(t('platform.uploadWorkspace.invalidSubmission')); return; }
@@ -70,8 +74,8 @@ export function GameSubmissionForm({ record, ownedGame, onSaved, onDraftSaved, h
             if (ownedGame) {
                 await updateOwnedGame(token, ownedGame.gameId, { ...data, published: form.get('published') === 'on' });
                 if (file) await uploadOwnedCover(token, ownedGame.gameId, file);
-                if (rulesFile) await uploadOwnedRules(token, ownedGame.gameId, rulesFile);
-                else if (rulesRemoved && source?.rulesDocument) await removeOwnedRules(token, ownedGame.gameId);
+                for (const url of removedRules) await removeOwnedRules(token, ownedGame.gameId, url);
+                if (rulesFiles.length) { for (const file of rulesFiles) await uploadOwnedRules(token, ownedGame.gameId, file); }
                 await onSaved(ownedGame.gameId);
             } else {
                 const saved = gameSource === 'zip' && zipFile
@@ -82,19 +86,25 @@ export function GameSubmissionForm({ record, ownedGame, onSaved, onDraftSaved, h
                 setZipFile(undefined);
                 if (!draftId) await onDraftSaved?.(saved);
                 if (file) await uploadSubmissionCover(token, saved.submissionId, file);
-                if (rulesFile && !rulesError) await uploadSubmissionRules(token, saved.submissionId, rulesFile);
-                else if (rulesRemoved && source?.rulesDocument) await removeSubmissionRules(token, saved.submissionId);
+                for (const url of removedRules) await removeSubmissionRules(token, saved.submissionId, url);
+                if (rulesFiles.length && !rulesError) { for (const file of rulesFiles) await uploadSubmissionRules(token, saved.submissionId, file); }
                 if (action === 'submit') await submitGameSubmission(token, saved.submissionId);
                 await onSaved(saved.submissionId);
             }
-            setRulesFile(undefined); setRulesRemoved(false);
+            setRulesFiles([]); setRemovedRules([]);
         } catch (cause) { setError(cause instanceof Error ? cause.message : t('platform.uploadWorkspace.submitFailed')); }
         finally { setBusy(false); }
     }}>
         <header className="platform-upload-form-heading"><div className="platform-upload-title"><h2>{source ? source.name : t('platform.uploadWorkspace.title')}</h2>{!ownedGame && <RoomSdkGuideLink />}</div>{headerAction}</header>
         <p>{ownedGame ? t('platform.uploadWorkspace.editDescription') : t('platform.uploadWorkspace.description')}</p>
         {record && <p role="status">{t(statusLabelKeys[record.status])}{record.reviewComment ? ` · ${record.reviewComment}` : ''}</p>}
-        {record?.status === 'pending' && <p>{t('platform.uploadWorkspace.pendingLocked')}</p>}
+        {record?.status === 'pending' && <button type="button" disabled={busy} onClick={async () => {
+            if (!token) return;
+            setBusy(true); setError('');
+            try { await submitGameSubmission(token, record.submissionId); await onSaved(record.submissionId); }
+            catch (cause) { setError(cause instanceof Error ? cause.message : t('platform.uploadWorkspace.submitFailed')); }
+            finally { setBusy(false); }
+        }}>{t('platform.uploadWorkspace.submit')}</button>}
         <fieldset disabled={record?.status === 'pending' || busy} className="platform-upload-fields">
             <section className="platform-upload-section platform-upload-basic">
             <h3>{t('platform.uploadWorkspace.basicInformation')}</h3>
@@ -128,9 +138,13 @@ export function GameSubmissionForm({ record, ownedGame, onSaved, onDraftSaved, h
                 <small id="submission-url-check">{!url ? t('platform.uploadWorkspace.urlEmptyHint') : validUrl ? t('platform.uploadWorkspace.urlValid') : t('platform.uploadWorkspace.urlInvalid')}</small>
             </label>}
             <div className="platform-upload-game-meta">
-            <label>{t('platform.uploadWorkspace.category')}<select name="category" defaultValue={source?.category ?? 'uncategorized'}>
+            <label>{t('platform.uploadWorkspace.category')}<select name="category" value={category} onChange={event => setCategory(event.target.value)}>
                 <option value="uncategorized">{t('platform.uploadWorkspace.uncategorized')}</option>
-                <option value="card">{t('common:category.card')}</option><option value="dice">{t('common:category.dice')}</option><option value="abstract">{t('common:category.abstract')}</option><option value="wargame">{t('common:category.wargame')}</option><option value="casual">{t('common:category.casual')}</option><option value="tools">{t('common:category.tools')}</option>
+                {source?.category && source.category !== 'uncategorized' && !GAME_CATEGORIES.some(([id]) => id === source.category) && <option value={source.category}>{source.category}</option>}
+                {GAME_CATEGORIES.map(([id, label]) => <option key={id} value={id}>{t(`common:category.${id}`, { defaultValue: label })}</option>)}
+            </select></label>
+            <label>游戏模式<select name="gameMode" defaultValue={source?.gameMode ?? ''}>
+                <option value="">未填写</option>{GAME_MODES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             </select></label>
             <fieldset className="platform-upload-players"><legend>{t('platform.uploadWorkspace.players')}</legend><div className="platform-player-range">
                 <select name="minPlayers" aria-label={t('platform.uploadWorkspace.minPlayers')} defaultValue={source?.minPlayers ?? ''}><option value="">{t('platform.uploadWorkspace.notProvided')}</option>{Array.from({ length: 16 }, (_, i) => <option key={i + 1}>{i + 1}</option>)}</select>
@@ -152,13 +166,14 @@ export function GameSubmissionForm({ record, ownedGame, onSaved, onDraftSaved, h
             <div className="platform-upload-input-grid">
             <label>{t('platform.uploadWorkspace.introduction')}<textarea name="description" aria-label={t('platform.uploadWorkspace.introduction')} maxLength={10000} defaultValue={source?.description} /></label>
             <div className="platform-upload-rules">
-                <RulesDocumentField document={rulesRemoved ? undefined : source?.rulesDocument} file={rulesFile} error={rulesError}
+                <RulesDocumentField documents={(source?.rulesDocuments ?? (source?.rulesDocument ? [source.rulesDocument] : [])).filter(item => !removedRules.includes(item.url))} files={rulesFiles} error={rulesError}
                     disabled={record?.status === 'pending' || busy} onSelect={next => {
-                        if (next.size > MAX_RULES_FILE_BYTES) { setRulesFile(undefined); setRulesError(t('platform.uploadWorkspace.rulesFileTooLarge')); return; }
-                        if (!/\.pdf$/i.test(next.name) || (next.type && !['application/pdf', 'application/octet-stream'].includes(next.type))) { setRulesFile(undefined); setRulesError(t('platform.uploadWorkspace.rulesFileInvalid')); return; }
-                        setRulesError(''); setRulesFile(next); setRulesRemoved(false);
-                    }} onRemove={() => { setRulesFile(undefined); setRulesRemoved(true); setRulesError(''); }} />
-                <label>{t('platform.uploadWorkspace.rulesNotes')}<textarea name="rules" aria-label={t('platform.uploadWorkspace.rulesNotes')} maxLength={50000} defaultValue={source?.rules} /></label>
+                        if (next.size > MAX_RULES_FILE_BYTES) { setRulesError(t('platform.uploadWorkspace.rulesFileTooLarge')); return; }
+                        if (!/\.(pdf|txt|md)$/i.test(next.name)) { setRulesError('请选择 PDF、TXT 或 Markdown 规则文件'); return; }
+                        setRulesError(''); setRulesFiles(previous => [...previous.filter(file => file.name !== next.name), next]);
+                    }} onRemove={() => { setRulesFiles([]); setRulesError(''); }}
+                    onRemoveDocument={url => setRemovedRules(previous => [...previous, url])}
+                    onRemoveFile={name => setRulesFiles(previous => previous.filter(file => file.name !== name))} />
             </div>
             </div>
             </section>
@@ -185,9 +200,13 @@ export function PlatformUploadWorkspace({ onLogin, submissionId: selectedId, onS
     const [showList, setShowList] = useState(false);
     const listDialog = useRef<HTMLDialogElement>(null);
     useDocumentScrollLock(Boolean(user) && showList);
+    useEffect(() => {
+        const node = listDialog.current;
+        return () => { if (node?.open) node.close(); };
+    }, [user]);
     useEffect(() => { if (!user) setShowList(false); }, [user]);
     useEffect(() => {
-        if (showList && listDialog.current && !listDialog.current.open) listDialog.current.showModal();
+        if (showList && listDialog.current && !listDialog.current.open) showModalDialog(listDialog.current);
         if (!showList && listDialog.current?.open) listDialog.current.close();
     }, [showList]);
     const queryKey = ['game-submissions', user?.id] as const;
@@ -223,7 +242,7 @@ export function PlatformUploadWorkspace({ onLogin, submissionId: selectedId, onS
                 client.setQueryData<{ items: GameSubmissionRecord[] }>(queryKey, previous => ({ items: [saved, ...(previous?.items ?? []).filter(item => item.submissionId !== saved.submissionId)] }));
                 onSelectSubmission(saved.submissionId);
             }} onSaved={async id => {
-            await client.invalidateQueries({ queryKey }); onSelectSubmission(id);
+            await Promise.all([client.invalidateQueries({ queryKey }), client.invalidateQueries({ queryKey: ['external-games'] })]); onSelectSubmission(id);
         }} headerAction={<div className="platform-upload-header-actions">
             {selected && token && <SubmissionDeleteAction record={selected} token={token} userId={user.id}
                 className="platform-upload-delete" onDeleted={() => select(undefined)} />}

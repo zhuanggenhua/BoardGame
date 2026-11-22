@@ -189,7 +189,7 @@ describe('mage-wars config package', () => {
         const byType = (objectType: string) => objects.filter((object) => object.objectType === objectType);
 
         expect(byType('mage')).toHaveLength(4);
-        expect(byType('card')).toHaveLength(157);
+        expect(byType('card')).toHaveLength(158);
         expect(byType('card').filter((object) => object.tags?.includes('standard-starting-spell'))).toHaveLength(153);
         expect(byType('card').filter((object) => object.tags?.includes('apprentice-spell'))).toHaveLength(93);
         expect(byType('board-zone')).toHaveLength(18);
@@ -507,7 +507,7 @@ describe('mage-wars config package', () => {
     test('maps first-batch spellcasting source cards to existing official atlas frames', () => {
         const materialized = materializeMageWarsConfigPackage();
 
-        for (const [cardId, name] of [[2218, '巢穴'], [2908, '乌鸦魔宠胡金']] as const) {
+        for (const [cardId, name] of [[2218, '巢穴'], [2905, '花仙魔宠菲蕾拉'], [2908, '乌鸦魔宠胡金']] as const) {
             const object = materialized.objectsById.get(`spell-${cardId}`);
             expect(object?.name).toBe(name);
             expect(object?.assetRefs).toContain(`spell-card-${cardId}-frame`);
@@ -517,7 +517,6 @@ describe('mage-wars config package', () => {
             });
         }
 
-        expect(materialized.objectsById.get('spell-2905')?.assetRefs).toBeUndefined();
         expect(materialized.objectsById.get('spell-3017')?.assetRefs).toBeUndefined();
     });
 

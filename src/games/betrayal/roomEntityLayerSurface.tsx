@@ -410,7 +410,7 @@ export function BetrayalRoomEntityLayerSurface({
                     </span>
                   ) : null}
                 </span>
-                {isHauntGuideExplorerTarget ? (
+                {isHauntGuideExplorerTarget && !hauntActionKind?.startsWith("attack-") ? (
                   <span
                     data-testid={`betrayal-room-occupant-target-cue-${roomId}-${occupant.playerId}`}
                     className="pointer-events-none absolute bottom-[calc(100%+6px)] left-1/2 z-30 max-w-[180px] -translate-x-1/2 whitespace-nowrap rounded-[5px] border border-[rgba(217,255,151,0.72)] bg-[rgba(7,14,10,0.92)] px-2 py-1 text-[11px] font-black leading-none tracking-[0.04em] text-[#f2ffd2] shadow-[0_0_0_1px_rgba(7,14,10,0.92),0_8px_18px_rgba(0,0,0,0.34),0_0_20px_rgba(217,255,151,0.24)]"

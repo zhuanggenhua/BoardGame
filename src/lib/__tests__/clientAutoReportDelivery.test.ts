@@ -61,6 +61,34 @@ describe('自动反馈投递', () => {
         vi.restoreAllMocks();
     });
 
+    it('原始 CSS 状态不可用时记录单独的同源 HEAD 探测结果', async () => {
+        const fetchMock = vi.fn(async (url: unknown) => url === '/feedback'
+            ? { ok: true }
+            : { ok: false, status: 404, redirected: false });
+        vi.stubGlobal('fetch', fetchMock);
+        vi.spyOn(performance, 'getEntriesByName').mockReturnValue([]);
+        const { reportClientAutoFeedbackOnce } = await import('../feedback/clientAutoReport');
+        await reportClientAutoFeedbackOnce('css-head-probe', { ...payload, errorMessage: 'Unable to preload CSS for /assets/HomeEntry-abc.css' });
+        const body = JSON.parse(feedbackCalls(fetchMock)[0][1].body);
+        expect(body.clientContext.failedAsset).toMatchObject({ probeResult: 'response', probeStatus: 404, probeRedirected: false });
+        expect(body.clientContext.failedAsset.responseStatus).toBeUndefined();
+        expect(fetchMock).toHaveBeenCalledWith('/assets/HomeEntry-abc.css', expect.objectContaining({ method: 'HEAD', cache: 'no-store' }));
+        vi.restoreAllMocks();
+    });
+
+    it('HEAD 探测网络失败时仍提交原始反馈', async () => {
+        const fetchMock = vi.fn(async (url: unknown) => {
+            if (url === '/feedback') return { ok: true };
+            throw new TypeError('network unavailable');
+        });
+        vi.stubGlobal('fetch', fetchMock);
+        vi.spyOn(performance, 'getEntriesByName').mockReturnValue([]);
+        const { reportClientAutoFeedbackOnce } = await import('../feedback/clientAutoReport');
+        await reportClientAutoFeedbackOnce('css-head-failure', { ...payload, errorMessage: 'Unable to preload CSS for /assets/HomeEntry-abc.css' });
+        expect(JSON.parse(feedbackCalls(fetchMock)[0][1].body).clientContext.failedAsset.probeResult).toBe('network_error');
+        vi.restoreAllMocks();
+    });
+
     it('首次请求返回 HTTP 失败时自动重发同一份现场，成功后才去重', async () => {
         let attempts = 0;
         const fetchMock = vi.fn(async (url: unknown) => url === '/feedback' && attempts++ === 0

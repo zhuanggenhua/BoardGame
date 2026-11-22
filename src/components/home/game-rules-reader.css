@@ -1,0 +1,17 @@
+.rules-reader-backdrop { position: fixed; inset: 0; z-index: 10000; background: #000a; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-items: center; padding: 20px; }
+.rules-reader { width: min(960px, 100%); max-width: 100%; min-width: 0; height: min(850px, 92dvh); display: flex; flex-direction: column; background: #fff; color: #171717; border: 3px solid #000; box-shadow: 8px 8px #d5ff00; }
+.rules-reader header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 20px; border-bottom: 2px solid #111; }
+.rules-reader header strong { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rules-reader header select { flex: 1 1 0; min-width: 0; max-width: 48%; text-overflow: ellipsis; }
+.rules-reader header button { flex: none; border: 2px solid #111; width: 42px; height: 42px; font-size: 27px; line-height: 1; }
+.rules-pdf-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 16px; background: #eee; }
+.rules-pdf-tools button { border: 2px solid #111; background: #fff; padding: 6px 12px; }.rules-pdf-tools button:disabled { opacity: .45; }
+.rules-pdf-page { flex: 1; overflow: auto; min-height: 0; background: #ddd; text-align: center; padding: 12px; }
+.rules-pdf-page canvas { display: block; margin: auto; max-width: none; }
+.rules-reader-text { min-height: 0; overflow: auto; padding: 18px clamp(18px, 5vw, 64px) 40px; line-height: 1.75; overflow-wrap: anywhere; }
+.rules-reader-text h1, .rules-reader-text h2, .rules-reader-text h3 { font-weight: 700; margin: 1em 0 .4em; }
+.rules-reader-text h1 { font-size: 1.6em; }.rules-reader-text h2 { font-size: 1.3em; }
+.rules-reader-text p, .rules-reader-text ul, .rules-reader-text ol { margin: .7em 0; }
+.rules-reader-text ul { list-style: disc; padding-left: 1.5em; }.rules-reader-text ol { list-style: decimal; padding-left: 1.5em; }
+.rules-reader-text a { text-decoration: underline; }
+@media (max-width: 700px) { .rules-reader-backdrop { padding: 0; }.rules-reader { width: 100%; height: 100dvh; border: 0; box-shadow: none; } }

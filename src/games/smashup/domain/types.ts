@@ -530,6 +530,8 @@ export interface PlayerState {
     actionsPlayed: number;
     /** 本回合已打出的行动牌张数（包含额外行动；不包含作为行动额度打出的随从） */
     actionCardsPlayedThisTurn?: number;
+    /** 本回合按实体卡 uid 记录的行动打出次数；与行动事件在同一归约中更新。 */
+    actionCardPlayCountsThisTurn?: Record<string, number>;
     /** 当前回合该玩家首次打出的标准行动及其事件身份。 */
     firstStandardActionThisTurn?: { turnNumber: number; cardUid: string; timestamp: number; actionOrdinal: number };
     /** 本回合可打出行动额度（默认 1） */
@@ -826,6 +828,7 @@ export interface TriggerInstance {
     actionTargetType?: 'base' | 'minion';
     actionTargetMinionUid?: string;
     actionDestinationOverride?: 'hand';
+    actionPlayOrdinal?: number;
     buriedCardUid?: string;
     buriedCardDefId?: string;
     buriedCardControllerId?: PlayerId;
@@ -1492,6 +1495,8 @@ export interface ActionPlayedEvent extends GameEvent<'su:action_played'> {
         playerId: PlayerId;
         cardUid: string;
         defId: string;
+        /** 在打出时锁定的本回合行动序号。 */
+        actionPlayOrdinal?: number;
         ownerId?: PlayerId;
         /** 直接从另一玩家手牌打出时，记录该手牌所属玩家。 */
         fromHandOfPlayerId?: PlayerId;
@@ -2412,6 +2417,7 @@ export interface StoredCardReleasedEvent extends GameEvent<typeof SU_EVENTS.STOR
         playerId: PlayerId;
         cardUid: string;
         reason: string;
+        destination?: 'discard';
     };
 }
 

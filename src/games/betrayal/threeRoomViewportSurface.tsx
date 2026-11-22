@@ -2,7 +2,7 @@ import React from 'react';
 import { SRGBColorSpace, Vector2, WebGLRenderer } from 'three';
 import { BetrayalPixiRoomViewport } from './pixiRoomViewportSurface';
 import { createBetrayalRoomCamera } from './threeRoomCamera';
-import { createBetrayalThreeScene, type GirlMarkerTransfer, type SceneFigureAsset, type SceneMarker, type ScenePath } from './threeRoomScene';
+import { createBetrayalThreeScene, type GirlMarkerTransfer, type SceneCombatMotion, type SceneFigureAsset, type SceneMarker, type ScenePath } from './threeRoomScene';
 import type { SceneHighlight } from './threeRoomOutline';
 import './threeRoomInteraction.css';
 
@@ -11,12 +11,13 @@ type Props = React.ComponentPropsWithoutRef<typeof BetrayalPixiRoomViewport> & {
     paths: readonly ScenePath[];
     markers: readonly SceneMarker[];
     girlTransfer?: GirlMarkerTransfer;
+    combatMotion?: SceneCombatMotion;
     hauntFocusRoomId?: string;
     interactionBlocked: boolean;
 };
 
 export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((props, forwardedRef) => {
-    const { figures, paths, markers, girlTransfer, hauntFocusRoomId, interactionBlocked, ...shared } = props;
+    const { figures, paths, markers, girlTransfer, combatMotion, hauntFocusRoomId, interactionBlocked, ...shared } = props;
     const {
         sprites, lightingRooms, width, height, initialZoom, fitInsets, focusPoint, focusKey,
         focusTarget, focusMode, manualCameraOwned, onZoomChange, onManualCameraInteraction,
@@ -274,11 +275,11 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
 
     React.useLayoutEffect(() => {
         rendererOwner.current?.scene.update({
-            sprites, figures, paths, markers, girlTransfer, hauntFocusRoomId, interactionBlocked,
+            sprites, figures, paths, markers, girlTransfer, combatMotion, hauntFocusRoomId, interactionBlocked,
             discoveredRoomIds: new Set(lightingRooms?.map(room => room.id)),
             onMotionComplete, onMotionPhase,
         });
-    }, [sprites, figures, paths, markers, girlTransfer, hauntFocusRoomId, interactionBlocked, lightingRooms, onMotionComplete, onMotionPhase, fallback]);
+    }, [sprites, figures, paths, markers, girlTransfer, combatMotion, hauntFocusRoomId, interactionBlocked, lightingRooms, onMotionComplete, onMotionPhase, fallback]);
 
     React.useLayoutEffect(() => {
         const camera = rendererOwner.current?.camera;
@@ -292,6 +293,7 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
 
     return <div ref={setHost}
         data-testid="betrayal-room-grid"
+        data-combat-motion={combatMotion?.kind}
         data-map-renderer="three"
         data-map-outline-renderer="mesh-depth-shader"
         data-map-resource-status="loading"

@@ -13,6 +13,7 @@ export class GameSubmission {
     @Prop({ type: String, required: true }) url!: string;
     @Prop({ type: String }) webZipName?: string;
     @Prop({ type: String, required: true }) category!: string;
+    @Prop({ type: String, enum: ['competitive', 'cooperative', 'mixed'] }) gameMode?: 'competitive' | 'cooperative' | 'mixed';
     @Prop({ type: Number }) minPlayers?: number;
     @Prop({ type: Number }) maxPlayers?: number;
     @Prop({ type: Number }) durationMinutes?: number;
@@ -24,6 +25,7 @@ export class GameSubmission {
     @Prop({ type: String, default: '' }) description!: string;
     @Prop({ type: String, default: '' }) rules!: string;
     @Prop({ type: GameRulesDocumentSchema }) rulesDocument?: GameRulesDocument;
+    @Prop({ type: [GameRulesDocumentSchema], default: undefined }) rulesDocuments?: GameRulesDocument[];
     @Prop({ type: String, default: '' }) coverUrl!: string;
     @Prop({ type: String, enum: ['draft', 'pending', 'approved', 'rejected'], default: 'draft' }) status!: 'draft' | 'pending' | 'approved' | 'rejected';
     @Prop({ type: String, default: '' }) reviewComment!: string;

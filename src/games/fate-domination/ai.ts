@@ -7,9 +7,10 @@ import { FateDominationDomain } from './domain';
 import type { FateDominationCommand, FateDominationCore } from './domain';
 import { FATE_LOCATION_ORDER } from './domain';
 import { legalFateDeploymentSlots } from './domain/deployment';
-import { resolveFatePlayerAbility } from './domain/abilityRegistry';
+import { fateRoundEndManaRewards, resolveFatePlayerAbility } from './domain/abilityRegistry';
 import { applyFateBattleScoreAdjustment, fateBattleOpponents, fateLocationResults, fatePostBattleScoreEvents } from './domain/battleAwards';
 import { canSufferFateDefeat, hasFateDefeat } from './domain/mechanics';
+import { capFateMana } from './domain/rules';
 import { fatePreBattleDefeatEvents } from './domain/preBattleEffects';
 import { visibleFatePower } from './domain/playerView';
 import { calculateFateRidingSelectionCost, fateRidingCandidates, isFateRidingChoice, validateFateRidingChoiceCommand } from './domain/ridingChoice';
@@ -19,7 +20,7 @@ import { isFateFieldAttackChoice, validFateFieldAttackResponse } from './domain/
 import { fateChariotTargets } from './domain/chariotEvents';
 import { FATE_INVESTIGATION_KEEP, isFateInvestigationChoice, validFateInvestigationResponse } from './domain/investigationChoice';
 import { FATE_SERVANTS } from './data';
-import type { FateDefeatDeclaredEvent, FateDominationEvent, PlayerState } from './domain/types';
+import type { FateDefeatDeclaredEvent, FateDominationEvent } from './domain/types';
 import { canPlanFateFinalBattle, fatePenultimateBattleUtility } from './aiEndgame';
 
 type State = MatchState<FateDominationCore>;
@@ -137,8 +138,11 @@ function forecastFateBattleResults(core: FateDominationCore, playerId: string) {
         (id === playerId ? undefined : core.players[id].publicView?.power) ?? visibleFatePower(core, id, playerId));
 }
 
-function fateAiResourceUtility(player: PlayerState) {
-    return player.mana * .8 + player.commandSpells * 6 + (player.hand.length - player.activeAttackIds.length) * 1.2;
+function fateAiResourceUtility(core: FateDominationCore, playerId: string) {
+    const player = core.players[playerId];
+    const pending = core.round < 11 ? fateRoundEndManaRewards(core, playerId).reduce((sum, reward) => sum + reward.amount, 0) : 0;
+    const pendingMana = capFateMana(player.masterId, player.mana + pending) - player.mana;
+    return (player.mana + pendingMana) * .8 + player.commandSpells * 6 + (player.hand.length - player.activeAttackIds.length) * 1.2;
 }
 
 /** 基础策略只读取当前席可见状态。 */
@@ -147,7 +151,7 @@ function utility(core: FateDominationCore, playerId: string): number {
     const competing = player.locationId === 'miyama' || player.locationId === 'shinto';
     const power = competing ? visibleFatePower(core, playerId, playerId) : 0;
     const opposition = competing ? visibleOppositionPower(core, playerId) : 0;
-    return player.victoryPoints * 100 + fateAiResourceUtility(player) + power * 2
+    return player.victoryPoints * 100 + fateAiResourceUtility(core, playerId) + power * 2
         + (competing ? Math.max(-8, Math.min(8, power - opposition)) * 2 + 8 : 0);
 }
 
@@ -322,7 +326,7 @@ export function projectFateAiActionOutcome({ context, action: candidate }: { con
         && canPlanFateFinalBattle(state.core, context.playerId);
     if (planFinalBattle) {
         const value = (core: FateDominationCore) => fatePenultimateBattleUtility(previewFateBattleBuffs(state, core, context.playerId), context.playerId)
-            + fateAiResourceUtility(core.players[context.playerId]);
+            + fateAiResourceUtility(core, context.playerId);
         utilityDelta = value(next) - value(state.core);
     }
     if (command.type === 'CONFIRM_ATTACK') {

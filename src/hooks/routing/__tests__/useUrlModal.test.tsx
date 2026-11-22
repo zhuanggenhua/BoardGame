@@ -3,7 +3,7 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { afterEach, describe, expect, it } from 'vitest';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { ModalStackProvider, useModalStack } from '../../../contexts/ModalStackContext';
 import { useUrlModal } from '../useUrlModal';
 import { StrictMode, useEffect, useState } from 'react';
@@ -132,5 +132,32 @@ describe('useUrlModal', () => {
             expect(screen.getByTestId('location-search')).toHaveTextContent('homeStyle=classic');
             expect(screen.getByTestId('location-search')).not.toHaveTextContent('game=dicethrone');
         });
+    });
+
+    it('建房后关闭详情并进入对局时，延迟关闭回调不会退回首页', async () => {
+        const NavigateFromDetails = () => {
+            const navigate = useNavigate();
+            const location = useLocation();
+            const { closeTop, stack } = useModalStack();
+            const modal = useUrlModal({
+                paramKey: 'game',
+                getModalConfig: () => ({ render: () => <div>游戏详情</div> }),
+            });
+            return <>
+                <span data-testid="pathname">{location.pathname}</span>
+                <span data-testid="modal-count">{stack.length}</span>
+                <button onClick={() => {
+                    modal.navigateAwayRef.current();
+                    closeTop();
+                    navigate('/play/fate-domination/match/test-room?playerID=0');
+                }}>进入对局</button>
+            </>;
+        };
+        render(<MemoryRouter initialEntries={['/?game=fate-domination']}><ModalStackProvider>
+            <NavigateFromDetails />
+        </ModalStackProvider></MemoryRouter>);
+        await waitFor(() => expect(screen.getByTestId('modal-count')).toHaveTextContent('1'));
+        await act(async () => { screen.getByRole('button', { name: '进入对局' }).click(); });
+        await waitFor(() => expect(screen.getByTestId('pathname')).toHaveTextContent('/play/fate-domination/match/test-room'));
     });
 });

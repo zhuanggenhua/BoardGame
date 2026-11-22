@@ -24,7 +24,8 @@ export function editableGameFields(data: GameFieldInput, webZipName?: string): E
     validateExternalFields(data);
     const fallbackName = webZipName?.replace(/\.zip$/i, '').trim() || new URL(data.url).hostname;
     return {
-        name: data.name?.trim() || Array.from(fallbackName).slice(0, 100).join(''), url: data.url.trim(), category: data.category ?? 'uncategorized',
+        name: data.name?.trim() || Array.from(fallbackName).slice(0, 100).join(''), url: data.url.trim(), category: data.category?.trim() || 'uncategorized',
+        gameMode: data.gameMode,
         minPlayers: data.minPlayers ?? undefined, maxPlayers: data.maxPlayers ?? undefined, durationMinutes: data.durationMinutes ?? undefined,
         author: data.author?.trim() ?? '', authorProfileUrl: data.authorProfileUrl?.trim() ?? '',
         description: data.description?.trim() ?? '', rules: data.rules ?? '',
@@ -34,11 +35,11 @@ export function editableGameFields(data: GameFieldInput, webZipName?: string): E
 /** 清空可选字段时必须真的移除旧值，避免重新编辑后保留过期人数或时长。 */
 export function gameFieldsUpdate(data: GameFieldInput, webZipName?: string) {
     const fields = editableGameFields(data, webZipName);
-    const { minPlayers, maxPlayers, durationMinutes, ...required } = fields;
+    const { minPlayers, maxPlayers, durationMinutes, gameMode, ...required } = fields;
     return {
-        $set: { ...required, ...(minPlayers == null ? {} : { minPlayers }), ...(maxPlayers == null ? {} : { maxPlayers }),
+        $set: { ...required, ...(gameMode == null ? {} : { gameMode }), ...(minPlayers == null ? {} : { minPlayers }), ...(maxPlayers == null ? {} : { maxPlayers }),
             ...(durationMinutes == null ? {} : { durationMinutes }) },
-        $unset: { ...(minPlayers == null ? { minPlayers: 1 } : {}), ...(maxPlayers == null ? { maxPlayers: 1 } : {}),
+        $unset: { ...(gameMode == null ? { gameMode: 1 } : {}), ...(minPlayers == null ? { minPlayers: 1 } : {}), ...(maxPlayers == null ? { maxPlayers: 1 } : {}),
             ...(durationMinutes == null ? { durationMinutes: 1 } : {}) },
     };
 }

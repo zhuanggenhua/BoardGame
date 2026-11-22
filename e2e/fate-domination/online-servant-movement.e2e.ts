@@ -72,17 +72,18 @@ const cases = [
 ] as const;
 const scenarios = [
     ...cases.flatMap(({ destinations, ...ability }) =>
-        destinations.map(([target, label]) => ({ ...ability, target, label, climax: undefined }))),
-    { ...cases[0], target: 'workshop', label: '魔术工房', climax: 11 },
-    { ...cases[1], target: null, label: '无可移动地点', climax: 10 },
+        destinations.map(([target, label]) => ({ ...ability, target, label, climax: undefined, viewportWidth: undefined }))),
+    { ...cases[0], target: 'recon', label: '侦察', climax: undefined, viewportWidth: 1280 },
+    { ...cases[0], target: 'workshop', label: '魔术工房', climax: 11, viewportWidth: undefined },
+    { ...cases[1], target: null, label: '无可移动地点', climax: 10, viewportWidth: undefined },
 ] as const;
 
-for (const { name, servant, cost, target, label, source, climax } of scenarios) {
-    const scenario = climax ? `第${climax}回合高潮禁入：${name}／${label}` : `使用${name}到${label}，核对地图和地利`;
+for (const { name, servant, cost, target, label, source, climax, viewportWidth } of scenarios) {
+    const scenario = (climax ? `第${climax}回合高潮禁入：${name}／${label}` : `使用${name}到${label}，核对地图和地利`) + (viewportWidth ? `（${viewportWidth}宽）` : '');
     test(`在线代表态${scenario}`, async ({ page, context, baseURL }, testInfo) => {
         test.setTimeout(150_000);
         const medusa = servant === 'servant-medusa';
-        if (!medusa && target === 'recon') await page.setViewportSize({ width: 1280, height: 720 });
+        if (viewportWidth || (!medusa && target === 'recon')) await page.setViewportSize({ width: viewportWidth ?? 1280, height: 720 });
         const checkAudio = target === 'shinto' && !climax;
         if (checkAudio) await initFateAudioContext(context);
         else await initContext(context, { skipImageGate: false });
@@ -161,7 +162,20 @@ for (const { name, servant, cost, target, label, source, climax } of scenarios) 
             expect((await actor()).locationId).toBe('miyama');
             if (playedSounds) expect(await playedSounds()).toEqual([]);
             await screenshot('02-选择移动目标');
-            const targetControl = target === 'recon' ? destination.getByText(label, { exact: true }) : destination;
+            if (medusa && target === 'recon') {
+                const workshop = page.getByTestId('fate-domination-location-workshop').getByText('魔术工房', { exact: true });
+                await expect(workshop).toBeVisible();
+                await expect.poll(() => workshop.evaluate(element => {
+                    const rect = element.getBoundingClientRect();
+                    return element.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+                }), { message: '移动取景时，其他合法地点也要保持可直接点击' }).toBe(true);
+                const shinto = page.getByTestId('fate-domination-location-shinto');
+                await expect.poll(() => shinto.evaluate(element => {
+                    const rect = element.getBoundingClientRect();
+                    return element.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+                }), { message: '新都目标不得被已出牌遮挡' }).toBe(true);
+            }
+            const targetControl = target === 'recon' || target === 'workshop' ? destination.getByText(label, { exact: true }) : destination;
             await targetControl.click({ timeout: 8000 });
 
             await expect.poll(async () => (await actor()).locationId).toBe(target);

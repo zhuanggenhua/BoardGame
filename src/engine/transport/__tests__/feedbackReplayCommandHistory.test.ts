@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { gunzipSync } from 'node:zlib';
 import { FeedbackReplayCommandHistory } from '../feedbackReplayCommandHistory';
 import { capturePrivateFeedbackReplay } from '../feedbackPrivateReplay';
@@ -16,6 +16,27 @@ describe('权威反馈触发命令历史', () => {
         });
         expect(recorded).toBe(true);
         expect(history.find('m', '0', { commandType: 'ADVANCE_PHASE', playerId: '0', stateIdBefore: 1 })?.stateSnapshotPartial).toBe(true);
+    });
+
+    it('待处理交互有选项生成器时跳过必然失败的整份原生克隆并保留独立快照', () => {
+        const nativeClone = globalThis.structuredClone;
+        const spy = vi.spyOn(globalThis, 'structuredClone');
+        try {
+            const shared = { hp: 50 };
+            const generator = () => [];
+            const state = { core: { shared }, sys: { interaction: { current: null, queue: [{ data: { optionsGenerator: generator } }] } } };
+            const history = new FeedbackReplayCommandHistory();
+            expect(history.record({ matchId: 'm', gameId: 'smashup', playerId: '0', commandType: 'USE', commandPayload: {}, stateIdBefore: 1, stateIdAfter: 2, stateBefore: state as any, stateAfter: state as any })).toBe(true);
+            expect(spy).toHaveBeenCalledTimes(1); // 只克隆命令参数，状态使用支持函数的快照克隆。
+            shared.hp = 1;
+            const saved = history.find('m', '0', { commandType: 'USE', playerId: '0', stateIdBefore: 1 })!;
+            expect(saved.stateSnapshotPartial).toBe(true);
+            expect((saved.stateBefore.core as any).shared.hp).toBe(50);
+            expect((saved.stateBefore.sys.interaction!.queue[0].data as any).optionsGenerator).toBe(generator);
+        } finally {
+            spy.mockRestore();
+            expect(globalThis.structuredClone).toBe(nativeClone);
+        }
     });
 
     it('前后状态共享的子树只保留一个冻结副本，原状态变化不影响回放', () => {

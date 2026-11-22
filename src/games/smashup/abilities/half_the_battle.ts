@@ -1,4 +1,5 @@
 import { isRulesStandardAction } from '../domain/standardAction';
+import { createSimpleChoiceFromChoiceRequest } from '../../../engine/systems/ChoiceRequestSimpleChoiceAdapter';
 import type {
  PlayerId } from '../../../engine/types';
 import { registerSimpleAbility, resolveAbility } from '../domain/abilityRegistry';
@@ -18,6 +19,7 @@ import {
     buildValidatedMoveEvents,
     buildValidatedReturnEvents,
     createSkipOption,
+    getMinionEffectiveNames,
     getMinionPower,
     grantContextualExtraAction,
     grantContextualExtraMinion,
@@ -35,6 +37,7 @@ import {
     executeAbilityProgram,
 } from '../domain/abilityRuntime';
 import { buildActionPlayedEvent } from '../domain/actionPlayEvent';
+import { getScoringSession, isSameScoringBaseRef } from '../domain/scoringSession';
 import {
     registerActiveBaseAbility,
     registerBaseAbility,
@@ -90,6 +93,7 @@ type PowerPromptContext = PromptContext & {
     optional?: boolean;
     maxSelections?: number;
     uniqueBase?: boolean;
+    firstAction?: boolean;
 };
 
 type MovePromptContext = PromptContext & {
@@ -264,6 +268,7 @@ type MinionSwapSourceContext = PromptContext & {
     zones: SmashUpSwapZone[];
     addCounterToIncoming?: boolean;
     grantExtraActionSourceId?: string;
+    required?: boolean;
 };
 
 type MinionSwapCandidateContext = PromptContext & {
@@ -273,6 +278,7 @@ type MinionSwapCandidateContext = PromptContext & {
     candidates: MinionSwapCandidateChoice[];
     addCounterToIncoming?: boolean;
     grantExtraActionSourceId?: string;
+    required?: boolean;
 };
 
 type ButtonPromptContext = PromptContext & {
@@ -280,6 +286,7 @@ type ButtonPromptContext = PromptContext & {
     title: string;
     kind:
         | 'kandinsky-talent'
+        | 'june-optional-draw'
         | 'gecko-power-talent'
         | 'masters-teachings-temp'
         | 'ruby-apply'
@@ -410,11 +417,18 @@ function minionMetadata(
 }
 
 function isFirstActionPlayedThisTurn(ctx: AbilityContext): boolean {
-    return (ctx.state.players[ctx.playerId]?.actionsPlayed ?? 0) <= 1;
+    if (ctx.actionPlayOrdinal === undefined) {
+        throw new Error(`行动能力缺少本次出牌序号: ${ctx.defId}`);
+    }
+    return ctx.actionPlayOrdinal === 1;
 }
 
 function hasPlayedAtLeastTwoActions(ctx: AbilityContext): boolean {
-    return (ctx.state.players[ctx.playerId]?.actionsPlayed ?? 0) >= 2;
+    return (ctx.state.players[ctx.playerId]?.actionCardsPlayedThisTurn ?? 0) >= 2;
+}
+
+function validateGeckoTwoActionTalent(ctx: AbilityContext): string | null {
+    return hasPlayedAtLeastTwoActions(ctx) ? null : '本回合须先打出至少两张行动';
 }
 
 function cardLabel(defId: string): string {
@@ -695,11 +709,12 @@ function collectMinionSwapCandidates(
     const sourcePower = liveSource
         ? getMinionPower(state, liveSource, source.baseIndex)
         : getPrintedPower(source.defId);
+    const sourceNames = liveSource ? getMinionEffectiveNames(state, liveSource) : [source.defId];
     const include = (card: CardInstance): boolean => {
         if (!isMinionLikeCard(card.defId)) return false;
-        if (card.uid === source.uid || sameCardName(card.defId, source.defId)) return false;
+        if (card.uid === source.uid || sourceNames.some(name => sameCardName(card.defId, name))) return false;
         const printedPower = getPrintedPower(card.defId);
-        if (mode === 'printed-four-different') return printedPower > 0;
+        if (mode === 'printed-four-different') return true;
         if (mode === 'equal-or-less-different') return printedPower <= sourcePower;
         return printedPower >= 5;
     };
@@ -833,7 +848,20 @@ const powerPromptProgram = createPromptProgram<PowerPromptContext>({
         'pearl_images_truly_outstanding_own',
         'base_sewer_hideout',
     ],
-    buildInteraction: (context) => createAbilityRuntimeSimpleChoice(
+    buildInteraction: (context) => context.uniqueBase && context.maxSelections !== undefined
+        ? createSimpleChoiceFromChoiceRequest({
+            requestId: `${context.sourceId}_${context.now}`,
+            gameId: 'smashup', playerId: context.playerId,
+            ownerFrameId: context.matchState.sys.resolution?.activeFrameId,
+            sourceId: context.sourceId, kind: 'choose-option',
+            candidates: buildMinionTargetOptions(context.targets, {
+                state: context.matchState.core, sourcePlayerId: context.playerId,
+                sourceKind: 'nonAction', effectType: 'buff',
+            }),
+            selection: { min: 0, max: context.maxSelections, distinctValueKeys: ['baseIndex'] },
+            skipPolicy: 'forbidden', resolution: { type: 'interaction-response' }, ai: { status: 'shared-policy' },
+        }, { title: context.title, targetType: 'minion', autoResolveIfSingle: false, responseValidationMode: 'live' })
+        : createAbilityRuntimeSimpleChoice(
         `${context.sourceId}_${context.now}`,
         context.playerId,
         context.title,
@@ -1360,6 +1388,29 @@ function runActionTransferPrompt(
     }));
 }
 
+const breakingNewsOrderProgram = createPromptProgram<PromptContext & { cards: CardPromptContext['cards'] }>({
+    sourceId: 'geckos_breaking_news_order',
+    buildInteraction: context => createSimpleChoiceFromChoiceRequest({
+        requestId: `geckos_breaking_news_order_${context.now}`,
+        gameId: 'smashup', playerId: context.playerId,
+        ownerFrameId: context.matchState.sys.resolution?.activeFrameId,
+        sourceId: 'geckos_breaking_news_order', kind: 'choose-option',
+        candidates: context.cards.map((card, index) => ({ id: `card-${index}`, label: card.label, value: card, displayMode: 'card' as const })),
+        selection: { min: context.cards.length, max: context.cards.length, ordered: true },
+        skipPolicy: 'forbidden', resolution: { type: 'interaction-response' }, ai: { status: 'shared-policy' },
+    }, { title: '爆炸新闻：按从牌库顶开始的顺序选择其余牌', targetType: 'generic', autoResolveIfSingle: false, responseValidationMode: 'live' }),
+    onResolve: ({ context, state, value, timestamp }) => {
+        const ordered = (Array.isArray(value) ? value : []) as CardPromptContext['cards'];
+        const selected = ordered.map(card => card.cardUid);
+        const deck = state.core.players[context.playerId]?.deck ?? [];
+        if (selected.length !== context.cards.length || selected.some(uid => !deck.some(card => card.uid === uid))) {
+            throw new Error('爆炸新闻待排序牌与当前牌库不一致');
+        }
+        const selectedSet = new Set(selected);
+        return { events: [deckReordered(context.playerId, [...selected, ...deck.filter(card => !selectedSet.has(card.uid)).map(card => card.uid)], timestamp)] };
+    },
+});
+
 const cardPromptProgram = createPromptProgram<CardPromptContext>({
     sourceId: 'half_the_battle_card_prompt',
     interactionSourceIds: [
@@ -1393,6 +1444,17 @@ const cardPromptProgram = createPromptProgram<CardPromptContext>({
         const choice = value as CardChoice & { zone?: string };
         if (choice.skip || !choice.cardUid || !choice.defId || !choice.ownerId) return { events: [] };
         if (context.kind === 'draw-from-deck') {
+            if (context.sourceId === 'geckos_breaking_news_pick') {
+                const remaining = context.cards.filter(card => card.cardUid !== choice.cardUid);
+                if (remaining.length > 1) {
+                    return {
+                        events: [cardsDrawn(context.playerId, [choice.cardUid], timestamp)],
+                        continuation: createAbilityRuntimeContinuation({
+                            matchState: state, playerId: context.playerId, now: timestamp, cards: remaining,
+                        }, breakingNewsOrderProgram),
+                    };
+                }
+            }
             return { events: [cardsDrawn(context.playerId, [choice.cardUid], timestamp)] };
         }
         if (context.kind === 'hand-to-bottom') {
@@ -1581,7 +1643,7 @@ const minionSwapCandidatePromptProgram = createPromptProgram<MinionSwapCandidate
         context.playerId,
         context.title,
         [
-            createSkipOption(),
+            ...(context.required ? [] : [createSkipOption()]),
             ...context.candidates.map((card, index) => ({
                 id: `swap-card-${index}`,
                 label: card.label,
@@ -1619,7 +1681,7 @@ const minionSwapSourcePromptProgram = createPromptProgram<MinionSwapSourceContex
         context.playerId,
         context.title,
         [
-            createSkipOption(),
+            ...(context.required ? [] : [createSkipOption()]),
             ...buildMinionTargetOptions(context.sources, {
                 state: context.matchState.core,
                 sourcePlayerId: context.playerId,
@@ -1646,6 +1708,7 @@ const minionSwapSourcePromptProgram = createPromptProgram<MinionSwapSourceContex
                 candidates,
                 ...(context.addCounterToIncoming ? { addCounterToIncoming: true } : {}),
                 ...(context.grantExtraActionSourceId ? { grantExtraActionSourceId: context.grantExtraActionSourceId } : {}),
+                ...(context.required ? { required: true } : {}),
             } satisfies MinionSwapCandidateContext, minionSwapCandidatePromptProgram),
         };
     },
@@ -1677,6 +1740,7 @@ function runMinionSwapPrompt(
             candidates,
             ...(context.addCounterToIncoming ? { addCounterToIncoming: true } : {}),
             ...(context.grantExtraActionSourceId ? { grantExtraActionSourceId: context.grantExtraActionSourceId } : {}),
+            ...(context.required ? { required: true } : {}),
         }));
     }
     return runtimeToAbilityResult(executeAbilityProgram(minionSwapSourcePromptProgram, {
@@ -1893,6 +1957,7 @@ const buttonPromptProgram = createPromptProgram<ButtonPromptContext>({
     sourceId: 'half_the_battle_button_prompt',
     interactionSourceIds: [
         'geckos_kandinsky_talent',
+        'geckos_june_draw',
         'geckos_gecko_power',
         'geckos_masters_teachings_temp',
         'pearl_images_ruby',
@@ -1910,6 +1975,11 @@ const buttonPromptProgram = createPromptProgram<ButtonPromptContext>({
     buildInteraction: (context) => {
         const options = (() => {
             switch (context.kind) {
+                case 'june-optional-draw':
+                    return [
+                        createSkipOption(),
+                        { id: 'draw', label: '抓 1 张牌', labelKey: 'ui.base_arena_draw_card_option', value: { choice: 'draw' }, displayMode: 'button' as const },
+                    ];
                 case 'kandinsky-talent':
                     return [
                         createSkipOption(),
@@ -1918,7 +1988,6 @@ const buttonPromptProgram = createPromptProgram<ButtonPromptContext>({
                     ];
                 case 'gecko-power-talent':
                     return [
-                        createSkipOption(),
                         { id: 'move', label: '移动此随从', labelKey: 'ui.geckos_gecko_power_move_option', value: { choice: 'move' }, displayMode: 'button' as const },
                         { id: 'counter', label: '放置 +1 标记', labelKey: 'ui.geckos_gecko_power_counter_option', value: { choice: 'counter' }, displayMode: 'button' as const },
                         { id: 'temp', label: '本随从 +2 到回合结束', labelKey: 'ui.geckos_gecko_power_temp_option', value: { choice: 'temp' }, displayMode: 'button' as const },
@@ -1973,13 +2042,18 @@ const buttonPromptProgram = createPromptProgram<ButtonPromptContext>({
             context.playerId,
             context.title,
             options,
-            { sourceId: context.sourceId, targetType: 'button', autoResolveIfSingle: false },
+            { sourceId: context.sourceId, targetType: 'button',
+                ...(context.kind === 'june-optional-draw' || context.kind === 'gecko-power-talent' ? { buttonIntent: 'mode' as const } : {}),
+                autoResolveIfSingle: false },
         );
     },
     onResolve: (args) => {
         const { context, state, value, timestamp } = args;
         const choice = value as ButtonChoice;
         if (choice.skip || !choice.choice) return { events: [] };
+        if (context.kind === 'june-optional-draw' && choice.choice === 'draw') {
+            return { events: buildStandardDrawEvents(state.core, context.playerId, 1, args.random, timestamp) };
+        }
         const sourceTarget = context.sourceMinionUid && context.sourceBaseIndex !== undefined
             ? {
                 uid: context.sourceMinionUid,
@@ -2237,7 +2311,13 @@ function geckosJune(ctx: AbilityContext): AbilityResult {
             zones: ['hand', 'deck'],
         });
     }
-    return { events: buildStandardDrawEvents(ctx.state, ctx.playerId, 1, ctx.random, ctx.now) };
+    const player = ctx.state.players[ctx.playerId];
+    if (player.deck.length === 0 && player.discard.length === 0) return { events: [] };
+    return runButtonPrompt(ctx, {
+        sourceId: 'geckos_june_draw',
+        title: '爱普莉尔·奥尼尔：是否抓一张牌？',
+        kind: 'june-optional-draw',
+    });
 }
 
 function geckosBreakingNews(ctx: AbilityContext): AbilityResult {
@@ -2291,9 +2371,19 @@ function geckosGeckoBlimp(ctx: AbilityContext): AbilityResult {
     };
 }
 
+function validateGeckosGeckoPowerTalent(ctx: AbilityContext): string | null {
+    if (!findAttachedHost(ctx.state, ctx.cardUid)) return '壁虎力量的附着随从不在场';
+    const player = ctx.state.players[ctx.playerId];
+    const total = player?.actionCardsPlayedThisTurn ?? 0;
+    if (total < 2) return '本回合须先打出至少两张其他行动';
+    if (!player.actionCardPlayCountsThisTurn) return '缺少本回合各行动牌的打出记录';
+    return total - (player.actionCardPlayCountsThisTurn[ctx.cardUid] ?? 0) >= 2
+        ? null : '本回合须先打出至少两张其他行动';
+}
+
 function geckosGeckoPowerTalent(ctx: AbilityContext): AbilityResult {
     const host = findAttachedHost(ctx.state, ctx.cardUid);
-    if (!host || (ctx.state.players[ctx.playerId]?.actionsPlayed ?? 0) < 2) return { events: [] };
+    if (!host || validateGeckosGeckoPowerTalent(ctx)) return { events: [] };
     return runButtonPrompt(ctx, {
         sourceId: 'geckos_gecko_power',
         title: '壁虎力量：选择天赋效果',
@@ -2306,7 +2396,9 @@ function geckosGeckoPowerTalent(ctx: AbilityContext): AbilityResult {
 
 function geckosGeckoRap(ctx: AbilityContext): AbilityResult {
     const first = isFirstActionPlayedThisTurn(ctx);
-    const sources = ownMinionTargets(ctx.state, ctx.playerId);
+    const zones: SmashUpSwapZone[] = ['hand', 'deck', 'discard'];
+    const sources = ownMinionTargets(ctx.state, ctx.playerId).filter(source =>
+        collectMinionSwapCandidates(ctx.state, ctx.playerId, source, 'equal-or-less-different', zones).length > 0);
     if (sources.length === 0) {
         return { events: first ? [grantContextualExtraAction(ctx, 'geckos_gecko_rap')] : [] };
     }
@@ -2315,7 +2407,8 @@ function geckosGeckoRap(ctx: AbilityContext): AbilityResult {
         title: '壁虎说唱：选择要交换的己方随从',
         sources,
         mode: 'equal-or-less-different',
-        zones: ['hand', 'deck', 'discard'],
+        zones,
+        required: true,
         ...(first ? { grantExtraActionSourceId: 'geckos_gecko_rap' } : { addCounterToIncoming: true }),
     });
 }
@@ -2336,15 +2429,30 @@ function geckosLasagnaParty(ctx: AbilityContext): AbilityResult {
 }
 
 function geckosNowYouKnowBullying(ctx: AbilityContext): AbilityResult {
-    if (ctx.targetBaseIndex !== undefined) {
-        const targets = collectMinionTargets(ctx.state, (minion, baseIndex) => minion.controller === ctx.playerId && baseIndex === ctx.targetBaseIndex);
-        return runMinionEffectPrompt(ctx, 'geckos_now_you_know_bullying_special', '现在你知道：校园暴力：选择计分基地你的一个随从返回手牌', targets, 'return-to-hand', {
-            sourceKind: 'action',
-        });
-    }
     return runMovePrompt(ctx, 'geckos_now_you_know_bullying', '现在你知道：校园暴力：移动你的一个随从', ownMinionTargets(ctx.state, ctx.playerId), {
         sourceKind: 'action',
     });
+}
+
+function geckosNowYouKnowBullyingSpecial(ctx: AbilityContext): AbilityResult {
+    const scoringBaseIndex = ctx.targetBaseIndex ?? ctx.baseIndex;
+    const targets = collectMinionTargets(ctx.state, (minion, baseIndex) => minion.controller === ctx.playerId && baseIndex === scoringBaseIndex);
+    return runMinionEffectPrompt(ctx, 'geckos_now_you_know_bullying_special', '现在你知道：校园暴力：选择计分基地你的一个随从返回手牌', targets, 'return-to-hand', {
+        sourceKind: 'action',
+    });
+}
+
+function validateGeckosBullyingSpecial(ctx: AbilityContext): string | null {
+    const session = getScoringSession(ctx.matchState);
+    const result = session?.currentResult;
+    if (!result || !isSameScoringBaseRef(result.baseRef, session?.currentBaseRef) || result.baseRef.slotIndex !== ctx.baseIndex) {
+        return '缺少当前基地的计分结果';
+    }
+    const highestPower = result.rankings[0]?.power;
+    if (highestPower !== undefined && result.rankings.some(ranking => ranking.playerId === ctx.playerId && ranking.power === highestPower)) {
+        return '该基地的胜者不能使用此特殊效果';
+    }
+    return null;
 }
 
 const mastersPromptProgram = createPromptProgram<PowerPromptContext>({
@@ -2361,7 +2469,7 @@ const mastersPromptProgram = createPromptProgram<PowerPromptContext>({
         const target = targetFromChoice(choice);
         if (!target) return { events: [] };
         const events: SmashUpEvent[] = [addPowerCounter(target.uid, target.baseIndex, 2, 'geckos_masters_teachings', timestamp)];
-        if ((state.core.players[context.playerId]?.actionsPlayed ?? 0) <= 1) {
+        if (context.firstAction) {
             events.push(grantContextualExtraAction({ playerId: context.playerId, now: timestamp, matchState: state }, 'geckos_masters_teachings'));
             return { events };
         }
@@ -2384,7 +2492,11 @@ const mastersPromptProgram = createPromptProgram<PowerPromptContext>({
 
 function geckosMastersTeachings(ctx: AbilityContext): AbilityResult {
     const targets = ownMinionTargets(ctx.state, ctx.playerId);
-    if (targets.length === 0) return { events: [buildAbilityFeedback(ctx.playerId, 'feedback.no_valid_targets', ctx.now)] };
+    if (targets.length === 0) {
+        return { events: isFirstActionPlayedThisTurn(ctx)
+            ? [grantContextualExtraAction(ctx, 'geckos_masters_teachings')]
+            : [] };
+    }
     return runtimeToAbilityResult(executeAbilityProgram(mastersPromptProgram, {
         matchState: ctx.matchState,
         playerId: ctx.playerId,
@@ -2394,6 +2506,7 @@ function geckosMastersTeachings(ctx: AbilityContext): AbilityResult {
         targets,
         amount: 2,
         mode: 'counter',
+        firstAction: isFirstActionPlayedThisTurn(ctx),
     }));
 }
 
@@ -3331,7 +3444,7 @@ function recordingStudio(ctx: BaseAbilityContext): BaseAbilityResult {
 
 function sewerHideout(ctx: BaseAbilityContext): BaseAbilityResult {
     if (!ctx.matchState) return { events: [] };
-    if ((ctx.state.players[ctx.playerId]?.actionsPlayed ?? 0) !== 2) return { events: [] };
+    if (ctx.actionPlayOrdinal !== 2) return { events: [] };
     const targets = minionsAtBase(ctx.state, ctx.baseIndex);
     if (targets.length === 0) return { events: [] };
     return runtimeToAbilityResult(executeAbilityProgram(powerPromptProgram, {
@@ -3427,20 +3540,26 @@ function powerSwordProtection(ctx: ProtectionCheckContext): boolean {
 
 export function registerHalfTheBattleAbilities(): void {
     registerSimpleAbility('geckos_hokusai', 'onPlay', geckosHokusai);
-    registerSimpleAbility('geckos_hokusai', 'talent', geckosHokusaiTalent);
+    registerSimpleAbility('geckos_hokusai', 'talent', { execute: geckosHokusaiTalent, validateUse: validateGeckoTwoActionTalent });
     registerSimpleAbility('geckos_kandinsky', 'onPlay', geckosKandinsky);
-    registerSimpleAbility('geckos_kandinsky', 'talent', geckosKandinskyTalent);
+    registerSimpleAbility('geckos_kandinsky', 'talent', { execute: geckosKandinskyTalent, validateUse: validateGeckoTwoActionTalent });
     registerSimpleAbility('geckos_monet', 'onPlay', geckosMonet);
     registerSimpleAbility('geckos_van_gogh', 'onPlay', geckosVanGogh);
     registerSimpleAbility('geckos_june', 'onPlay', geckosJune);
     registerSimpleAbility('geckos_breaking_news', 'onPlay', geckosBreakingNews);
     registerSimpleAbility('geckos_flip_kick', 'onPlay', geckosFlipKick);
     registerSimpleAbility('geckos_gecko_blimp', 'onPlay', geckosGeckoBlimp);
-    registerSimpleAbility('geckos_gecko_power', 'talent', geckosGeckoPowerTalent);
+    registerSimpleAbility('geckos_gecko_power', 'talent', {
+        execute: geckosGeckoPowerTalent,
+        validateUse: validateGeckosGeckoPowerTalent,
+    });
     registerSimpleAbility('geckos_gecko_rap', 'onPlay', geckosGeckoRap);
     registerSimpleAbility('geckos_lasagna_party', 'onPlay', geckosLasagnaParty);
     registerSimpleAbility('geckos_now_you_know_bullying', 'onPlay', geckosNowYouKnowBullying);
-    registerSimpleAbility('geckos_now_you_know_bullying', 'special', geckosNowYouKnowBullying);
+    registerSimpleAbility('geckos_now_you_know_bullying', 'special', {
+        execute: geckosNowYouKnowBullyingSpecial,
+        validateUse: validateGeckosBullyingSpecial,
+    });
     registerSimpleAbility('geckos_masters_teachings', 'onPlay', geckosMastersTeachings);
     registerSimpleAbility('geckos_kc_smith', 'onPlay', geckosKcSmith);
 
@@ -3491,7 +3610,11 @@ export function registerHalfTheBattleAbilities(): void {
     registerTrigger('pearl_images_topaz', 'onMinionAffected', topazTrigger, { perInstance: true, playerContext: 'sourceController', canTrigger: canTriggerTopaz, effectContract: SHAYU_TRIGGER_CONTRACT });
     registerTrigger('pearl_images_shes_got_the_power', 'onMinionAffected', shesGotThePowerTrigger, { perInstance: true, playerContext: 'sourceHostController', effectContract: SHAYU_TRIGGER_CONTRACT });
 
-    registerBaseAbility('base_sewer_hideout', 'onActionPlayed', sewerHideout, { effectContract: SHAYU_TRIGGER_CONTRACT });
+    registerBaseAbility('base_sewer_hideout', 'onActionPlayed', sewerHideout, {
+        onActionPlayedScope: 'allBases',
+        canTrigger: ctx => ctx.actionPlayOrdinal === 2,
+        effectContract: SHAYU_TRIGGER_CONTRACT,
+    });
     registerBaseAbility('base_technoball', 'onMinionPlayed', technoball, { effectContract: SHAYU_TRIGGER_CONTRACT });
     registerBaseAbility('base_concert_venue', 'onMinionPlayed', concertVenue, { effectContract: SHAYU_TRIGGER_CONTRACT });
     registerBaseAbility('base_recording_studio', 'onTurnStart', recordingStudio, { effectContract: SHAYU_TRIGGER_CONTRACT });

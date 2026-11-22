@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { getCreatorReviewQueue, reviewClaim, reviewSubmission, updateEmbedCheck } from '../../api/external-games';
+import { deleteReviewedGame, getCreatorReviewQueue, reviewClaim, reviewSubmission } from '../../api/external-games';
 import type { GameSubmissionRecord } from '../../api/game-submissions';
 import type { CreatorClaim, ExternalGame } from '../../shared/externalGames';
 import { useAuth } from '../../contexts/AuthContext';
@@ -60,22 +60,19 @@ function ClaimReview({ token, claim, game, refresh }: { token: string; claim: Cr
     </article>;
 }
 
-function EmbedReview({ token, game, refresh }: { token: string; game: ExternalGame; refresh: () => void }) {
+function GameManagement({ token, game, refresh }: { token: string; game: ExternalGame & { submissionId?: string }; refresh: () => void }) {
     const { t } = useTranslation('lobby');
-    const [status, setStatus] = useState(game.embedStatus);
-    const [reason, setReason] = useState(game.embedReason);
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
-    return <form className="review-card" onSubmit={async event => {
-        event.preventDefault(); setBusy(true); setError('');
-        try { await updateEmbedCheck(token, game.gameId, { status, reason, url: game.url }); refresh(); }
-        catch (cause) { setError(cause instanceof Error ? cause.message : t('platform.creatorReview.saveFailed')); } finally { setBusy(false); }
-    }}><div className="review-card-head"><h2>{game.name}</h2><span>{game.published ? t('platform.creatorReview.public') : t('platform.creatorReview.hidden')}</span></div>
+    return <article className="review-card"><div className="review-card-head"><h2>{game.name}</h2><span>{game.published ? t('platform.creatorReview.public') : t('platform.creatorReview.hidden')}</span></div>
         <p><a href={game.url} target="_blank" rel="noopener noreferrer">{game.url} ↗</a></p>
-        <label>{t('platform.creatorReview.embedCheckResult')}<select value={status} onChange={event => setStatus(event.target.value as typeof status)}><option value="unknown">{t('platform.creatorReview.notChecked')}</option><option value="allowed">{t('platform.creatorReview.embeddingAllowed')}</option><option value="blocked">{t('platform.creatorReview.embeddingBlocked')}</option></select></label>
-        <label>{t('platform.creatorReview.checkNotes')}<textarea value={reason} onChange={event => setReason(event.target.value)} maxLength={2000} /></label>
-        {error && <p role="alert">{error}</p>}<div className="review-actions"><button type="submit" disabled={busy}>{t('platform.creatorReview.saveCheckResult')}</button></div>
-    </form>;
+        {error && <p role="alert">{error}</p>}<div className="review-actions">{game.submissionId && <button type="button" disabled={busy} onClick={async () => {
+            if (!window.confirm(t('platform.creatorReview.deleteGameConfirm', { name: game.name }))) return;
+            setBusy(true); setError('');
+            try { await deleteReviewedGame(token, game.gameId); refresh(); }
+            catch (cause) { setError(cause instanceof Error ? cause.message : t('platform.creatorReview.saveFailed')); } finally { setBusy(false); }
+        }}>{t('platform.creatorReview.deleteGame')}</button>}</div>
+    </article>;
 }
 
 export default function CreatorReview() {
@@ -93,7 +90,7 @@ export default function CreatorReview() {
         {queue.data && !queue.isFetching && !queue.isError && <div className="review-list">
             {tab === 'submissions' && (queue.data.submissions.length ? queue.data.submissions.map(record => <SubmissionReview key={record.submissionId} token={token!} record={record} refresh={refresh} />) : <p className="review-empty">{t('platform.creatorReview.emptySubmissions')}</p>)}
             {tab === 'claims' && (queue.data.claims.length ? queue.data.claims.map(claim => <ClaimReview key={claim.claimId} token={token!} claim={claim} game={queue.data.games.find(game => game.gameId === claim.gameId)} refresh={refresh} />) : <p className="review-empty">{t('platform.creatorReview.emptyClaims')}</p>)}
-            {tab === 'games' && (queue.data.games.length ? queue.data.games.map(game => <EmbedReview key={`${game.gameId}-${game.updatedAt}`} token={token!} game={game} refresh={refresh} />) : <p className="review-empty">{t('platform.creatorReview.emptyGames')}</p>)}
+            {tab === 'games' && (queue.data.games.length ? queue.data.games.map(game => <GameManagement key={`${game.gameId}-${game.updatedAt}`} token={token!} game={game} refresh={refresh} />) : <p className="review-empty">{t('platform.creatorReview.emptyGames')}</p>)}
         </div>}
     </div>;
 }

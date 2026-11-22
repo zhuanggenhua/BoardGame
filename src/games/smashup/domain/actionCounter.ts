@@ -38,6 +38,7 @@ export type PendingActionResolution = {
     cardUid: string;
     defId: string;
     ownerId: PlayerId;
+    actionPlayOrdinal: number;
     targetBaseIndex?: number;
     targetMinionUid?: string;
     fromDiscard?: boolean;
@@ -87,6 +88,7 @@ export function createPendingActionResolution(params: {
     cardUid: string;
     defId: string;
     ownerId: PlayerId;
+    actionPlayOrdinal: number;
     targetBaseIndex?: number;
     targetMinionUid?: string;
     fromDiscard?: boolean;
@@ -103,6 +105,7 @@ export function createPendingActionResolution(params: {
         cardUid: params.cardUid,
         defId: params.defId,
         ownerId: params.ownerId,
+        actionPlayOrdinal: params.actionPlayOrdinal,
         ...(params.targetBaseIndex !== undefined ? { targetBaseIndex: params.targetBaseIndex } : {}),
         ...(params.targetMinionUid ? { targetMinionUid: params.targetMinionUid } : {}),
         ...(params.fromDiscard ? { fromDiscard: true } : {}),
@@ -365,7 +368,7 @@ function queueWilBasePrompt(
 }
 
 function buildActionCounteredEvent(
-    pending: PendingActionResolution,
+    pending: Pick<PendingActionResolution, 'playerId' | 'cardUid' | 'defId' | 'ownerId'>,
     counteredByPlayerId: PlayerId,
     counteredByDefId: string,
     now: number,
@@ -424,8 +427,8 @@ export function resolvePendingActionExecution(
 
     const events: SmashUpEvent[] = [];
     let updatedState = state;
-    const targetBaseIndex = pending.targetBaseIndex ?? 0;
     const reactionWindow = getSmashUpReactionWindowContext(state);
+    const targetBaseIndex = pending.targetBaseIndex ?? reactionWindow?.sourceBaseIndex ?? 0;
     const appendAfterResolutionEvents = () => {
         if (pending.afterResolutionEvents?.length) {
             events.push(...pending.afterResolutionEvents);
@@ -443,6 +446,7 @@ export function resolvePendingActionExecution(
             playerId: pending.playerId,
             cardUid: pending.cardUid,
             defId: pending.defId,
+            actionPlayOrdinal: pending.actionPlayOrdinal,
             baseIndex,
             targetBaseIndex: pending.targetBaseIndex,
             targetMinionUid: pending.targetMinionUid,
@@ -561,13 +565,10 @@ function resolveCounterStackWithLatestState(
     if (top.resolutionKind === 'counter_target_action') {
         const counterEvent = buildActionCounteredEvent(
             {
-                actionInstanceId: top.cancelTargetActionInstanceId ?? '',
                 playerId: top.playerId,
                 cardUid: top.cancelTargetCardUid ?? '',
                 defId: top.cancelTargetDefId ?? '',
                 ownerId: top.cancelTargetOwnerId ?? top.ownerId,
-                nextResponderOffset: 0,
-                resolutionKind: 'normal',
             },
             top.playerId,
             top.defId,
@@ -654,6 +655,7 @@ export function registerActionCounterInteractionHandlers(): void {
             cardUid: selected.cardUid,
             defId: selected.defId,
             ownerId,
+            actionPlayOrdinal: (state.core.players[playerId]?.actionCardsPlayedThisTurn ?? 0) + 1,
             now: timestamp,
             resolutionKind: 'counter_target_action',
             cancelTarget: top,
@@ -665,6 +667,7 @@ export function registerActionCounterInteractionHandlers(): void {
                 cardUid: selected.cardUid,
                 defId: selected.defId,
                 ownerId,
+                actionPlayOrdinal: childPending.actionPlayOrdinal,
                 isExtraAction: true,
                 timestamp,
             })],

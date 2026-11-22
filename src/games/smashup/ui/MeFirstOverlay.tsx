@@ -52,7 +52,7 @@ export const MeFirstOverlay: React.FC<{
     const currentResponderName = playerNames?.[currentResponderId] ?? `P${Number(currentResponderId) + 1}`;
 
     // 只要当前玩家已经有真实交互承接层，中央 Me First 壳层就必须退场，避免出现两个并列主入口。
-    if ((isMyResponse || isSpectator) && currentInteraction) return null;
+    if (currentInteraction && (isMyResponse || isSpectator || currentInteraction.playerId === playerID)) return null;
 
     const hasRespondableCards = reactionWindow.showsPassWindow;
     

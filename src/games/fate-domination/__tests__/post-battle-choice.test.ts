@@ -1,13 +1,14 @@
 import { buildFateAiLegalActions } from '../ai';
 import { expect, it } from 'vitest';
 import { createInitialSystemState, createSeededRandom, executePipeline } from '../../../engine';
-import { FateDominationDomain } from '../domain';
+import { createRespondToPromptCommand, getCurrentInteractionSummary } from '../../../engine/testing/interactionTestFacade';
+import { createFateAttackDeck, FateDominationDomain } from '../domain';
 import { engineConfig } from '../game';
-import { FATE_EVENTS } from '../data';
+import { FATE_EVENTS, FATE_MASTER_BY_ID } from '../data';
 import type { Command, MatchState } from '../../../engine/types';
 import type { FateDominationCore } from '../domain';
 
-function battleFixture(round = 1, seals = 2, withLeylines = false) {
+function battleFixture(round = 1, seals = 2, withLeylines = false, smallGrail = false) {
     const ids = ['0', '1', '2'];
     const random = createSeededRandom('post-battle-choice');
     let state: MatchState<FateDominationCore> = { core: FateDominationDomain.setup(ids, random), sys: createInitialSystemState(ids, engineConfig.systems, 'post-battle-choice') };
@@ -22,6 +23,16 @@ function battleFixture(round = 1, seals = 2, withLeylines = false) {
     state.core.battlefield.miyama = { ...state.core.battlefield.miyama, playerIds: ['0', '1'], eventCards: objectives };
     state.core.battlefield.shinto = { ...state.core.battlefield.shinto, playerIds: [], eventCards: [] };
     state.core.battlefield.recon.playerIds = ['2'];
+    if (smallGrail) {
+        const deck = createFateAttackDeck('0', 'servant-saber');
+        const hand = deck.splice(0, 2);
+        Object.assign(state.core.players['0'], { masterId: 'm_iliya', servantId: 'servant-saber', locationId: 'workshop', normalAttackPlayed: true,
+            playedFaceUpAttackThisRound: false, hand, deck,
+            skills: FATE_MASTER_BY_ID.m_iliya.skills!.map((skill, index) => ({ ...skill, id: `${skill.id}:${index}` })),
+            activeAttackIds: hand.map(card => card.id), faceDownAttackIds: hand.map(card => card.id) });
+        state.core.battlefield.workshop.playerIds = ['0'];
+        state.core.battlefield.miyama.playerIds = ['1'];
+    }
     const run = (command: Command) => executePipeline({ domain: FateDominationDomain, systems: engineConfig.systems }, state, command, random, ids);
     const apply = (command: Command) => { const result = run(command); expect(result.success, command.type).toBe(true); state = result.state; return result; };
     for (const playerId of ids) apply({ type: 'ADVANCE_PHASE', playerId, payload: {} });
@@ -94,6 +105,15 @@ it('双地脉与两次令咒选择并存，魔力奖励只结算一次',()=>{
  for(const playerId of ['0','1'])game.apply({type:'SYS_INTERACTION_RESPOND',playerId,payload:{interactionId:game.state.sys.interaction.current!.id,optionId:'restore'}});
  expect(game.state.core.players['0'].mana).toBe(4+game.state.core.situation.printedMana);
  expect(game.state.sys.eventStream.entries.filter(entry=>entry.event.type==='FATE_MANA_GAINED')).toHaveLength(4);
+});
+it('战后令咒选择完成后才结算小圣杯，且只获得一次魔力', () => {
+ const game = battleFixture(1, 2, false, true);
+ expect(game.state.core.players['0'].mana).toBe(0);
+ expect(getCurrentInteractionSummary(game.state).playerId).toBe('1');
+ game.apply(createRespondToPromptCommand(game.state, { playerId: '1', optionId: 'decline' }));
+ expect(game.state.core.players['0'].mana).toBe(1 + (game.state.core.situation.printedMana ?? 0));
+ expect(game.state.sys.eventStream.entries.filter(({ event }) => event.type === 'FATE_MANA_GAINED'
+  && (event.payload as { sourceId?: string }).sourceId === 'm_iliya_s3')).toHaveLength(1);
 });
 it('诊断快照不是规则真相，删除诊断不影响权威选择',()=>{
  const game=battleFixture();const choice=game.state.sys.interaction.current!;

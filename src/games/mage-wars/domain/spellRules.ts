@@ -152,7 +152,7 @@ export interface MageWarsObjectDefenseProfile {
     id: string;
     index: number;
     minRoll: number;
-    usesPerRound: number;
+    usesPerRound: number | null;
     ignoresStatus?: boolean;
     resolution?: MageWarsConfigDefenseResolution;
     consumesSource?: boolean;
@@ -2542,7 +2542,7 @@ export function isMageWarsObjectDefenseProfileReady(
     defender: Pick<MageWarsArenaObjectState, 'defenseUsesThisRound'>,
     defenseProfile: MageWarsObjectDefenseProfile,
 ): boolean {
-    return resolveMageWarsDefenseUsesThisRound(defender, defenseProfile.id) < defenseProfile.usesPerRound;
+    return defenseProfile.usesPerRound === null || resolveMageWarsDefenseUsesThisRound(defender, defenseProfile.id) < defenseProfile.usesPerRound;
 }
 
 export function isMageWarsDazeAttackMiss(effectDieResult: number): boolean {
@@ -3083,14 +3083,14 @@ export function parseMageWarsObjectDefenseProfiles(
     const profiles: MageWarsObjectDefenseProfile[] = [];
     for (const rawSegment of attackOrTraitLine.split('；')) {
         const segment = rawSegment.trim();
-        const match = /防御图标\s*`?(\d+)\+\s*\/\s*(\d+)x/i.exec(segment);
+        const match = /防御图标\s*`?(\d+)\+\s*\/\s*(?:(\d+)x|(∞))/i.exec(segment);
         if (!match) continue;
 
         profiles.push({
             id: `defense-${profiles.length}`,
             index: profiles.length,
             minRoll: Number(match[1]),
-            usesPerRound: Number(match[2]),
+            usesPerRound: match[3] ? null : Number(match[2]),
             line: segment,
         });
     }
@@ -3171,7 +3171,7 @@ export function isMageWarsPlayerDefenseProfileReady(
     player: Pick<MageWarsPlayerState, 'defenseUsesThisRound'>,
     defenseProfile: MageWarsObjectDefenseProfile,
 ): boolean {
-    return resolveMageWarsPlayerDefenseUsesThisRound(player, defenseProfile.id) < defenseProfile.usesPerRound;
+    return defenseProfile.usesPerRound === null || resolveMageWarsPlayerDefenseUsesThisRound(player, defenseProfile.id) < defenseProfile.usesPerRound;
 }
 
 export function isMageWarsObjectDefenseProfileAutomatic(

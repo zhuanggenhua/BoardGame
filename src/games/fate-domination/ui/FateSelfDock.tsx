@@ -48,7 +48,8 @@ export function FateSelfDock({core, playerId, name, sealEnabled, pileInfo, draft
             </span></span>
         </button><FateMasterAbilities abilities={(view.master?.skills??[]).map(ability=>{
             const source=view.player.skills.find(skill=>skill.isMasterSkill&&skill.id.split(':')[0]===ability.id);
-            return {id:source?.id??ability.id,name:ability.name,description:ability.desc,actionable:Boolean(source&&resolveFatePlayerAbility(core,playerId,source.id)),enabled:Boolean(source&&canActivateAbility(source.id))};
+            const definition=source&&resolveFatePlayerAbility(core,playerId,source.id);
+            return {id:source?.id??ability.id,name:ability.name,description:ability.desc,actionable:Boolean(definition&&['outpost','action','battle'].includes(definition.trigger ?? '')),enabled:Boolean(source&&canActivateAbility(source.id))};
         })} onActivate={onActivateAbility} onReadingChange={onAbilityTipChange}/></div>
     </aside>;
 }

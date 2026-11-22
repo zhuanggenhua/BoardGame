@@ -90,7 +90,7 @@ import {
 import { MAGE_WARS_OBJECT_ABILITY_IDS, STATUS_TOKEN_IDS } from './ids';
 import { getArenaObject, getOpponentId, isSpellPrepared } from './utils';
 import { createMageWarsWallPassageDamageAvailableEvents, requiresMageWarsStandardWallPassage } from './wallPassage';
-import { resolveMageWarsSpellCasterRef, resolveMageWarsSpellCastMode } from './spellCasting';
+import { resolveMageWarsObjectManaContribution, resolveMageWarsSpellCasterRef, resolveMageWarsSpellCastMode } from './spellCasting';
 import { getStatusTokenAmount } from './statusTokens';
 import {
     hasTemporaryNextMeleeUnavoidable,
@@ -1687,6 +1687,7 @@ export function executeCommand(
                 || isMageWarsToxinPurificationSpell(costResolution.spell)
                 || isMageWarsEnchantmentRelocationSpell(costResolution.spell)
                 || isMageWarsForcePushSpell(costResolution.spell)
+                || command.payload.extensionWallEdgeId !== undefined
             )
                 ? command.payload.manaCost
                 : costResolution.manaCost;
@@ -1700,7 +1701,7 @@ export function executeCommand(
             );
             if (!castMode) return [];
             const objectManaCost = caster.kind === 'arena-object'
-                ? Math.min(state.core.objects[caster.objectId]?.mana ?? 0, actualCastManaCost)
+                ? resolveMageWarsObjectManaContribution(state.core.objects[caster.objectId], costResolution.spell, actualCastManaCost)
                 : undefined;
             const playerManaCost = caster.kind === 'arena-object'
                 ? actualCastManaCost - (objectManaCost ?? 0)
@@ -1842,6 +1843,7 @@ export function executeCommand(
                             ...(command.payload.targetPlayerId === undefined ? {} : { targetPlayerId: command.payload.targetPlayerId }),
                             ...(command.payload.targetZoneId === undefined ? {} : { targetZoneId: command.payload.targetZoneId }),
                             ...(command.payload.targetWallEdgeId === undefined ? {} : { targetWallEdgeId: command.payload.targetWallEdgeId }),
+                            ...(command.payload.extensionWallEdgeId === undefined ? {} : { extensionWallEdgeId: command.payload.extensionWallEdgeId }),
                             ...(command.payload.statusTokenIds === undefined ? {} : { statusTokenIds: [...command.payload.statusTokenIds] }),
                             ...(command.payload.statusTokenAmounts === undefined ? {} : { statusTokenAmounts: { ...command.payload.statusTokenAmounts } }),
                             ...(command.payload.selectedEnchantmentObjectIds === undefined ? {} : { selectedEnchantmentObjectIds: [...command.payload.selectedEnchantmentObjectIds] }),
@@ -1869,6 +1871,7 @@ export function executeCommand(
                     targetObjectId: command.payload.targetObjectId,
                     targetZoneId: command.payload.targetZoneId,
                     targetWallEdgeId: command.payload.targetWallEdgeId,
+                    extensionWallEdgeId: command.payload.extensionWallEdgeId,
                     ...(command.payload.statusTokenIds === undefined
                         ? {}
                         : { statusTokenIds: [...command.payload.statusTokenIds] }),

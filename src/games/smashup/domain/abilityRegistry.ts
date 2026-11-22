@@ -28,6 +28,8 @@ export interface AbilityContext {
     playerId: PlayerId;
     cardUid: string;
     defId: string;
+    /** 此次行动在当前回合中由该玩家实际打出的序号。 */
+    actionPlayOrdinal?: number;
     /** 随从所在基地 / 行动卡目标基地 */
     baseIndex: number;
     /** 行动卡在命令层显式选择的目标基地；未选择时保持 undefined。 */

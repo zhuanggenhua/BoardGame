@@ -7,6 +7,7 @@ import type { RandomFn } from '../../../engine/types';
 import type { BattleResolvedEvent, FateDominationCore, CardInstance } from './types';
 import { FATE_SITUATIONS } from '../data';
 import { FATE_DEFAULT_HAND_LIMIT, capFateMana } from './rules';
+import { fateRoundEndManaRewards } from './abilityRegistry';
 import { FATE_LOCATION_ORDER } from './movement';
 import { expireFateRuleModifiers, normalizeFateRuleState } from './mechanics';
 
@@ -60,6 +61,7 @@ export function reduceFateRound(state: FateDominationCore, event: BattleResolved
             activeAttackIds: [], selectedAttackIds: [], selectedFaceDownIds: [], faceDownAttackIds: [], forcedRevealedHand: [], activeSkills: current.eliminated ? [] : current.activeSkills.filter(isFateResidualSkill), usedAbilityIds: [],
             normalAttackPlayed: false, normalMoveCompleted: false, defeatMarkers: [], hasPassedAction: false,
             playedSpecialAttackThisRound: false,
+            playedFaceUpAttackThisRound: false,
             mana: capFateMana(current.masterId, current.mana + (isComplete || current.eliminated ? 0 : nextSituation.printedMana ?? 0)),
             hand, deck, discard,
         }];
@@ -112,9 +114,12 @@ export function finishFateRoundEvents(core:FateDominationCore,results:BattleResu
     const nextRound=core.round+1;
     const scoreEvents = fatePostBattleScoreEvents(core, results, meta);
     const withScoreEffects = scoreEvents.reduce(applyFateBattleScoreAdjustment, core);
+    const roundEndManaGains = core.turnOrder.flatMap(playerId => fateRoundEndManaRewards(core, playerId)
+        .map(reward => ({ type: 'FATE_MANA_GAINED' as const, payload: { playerId, ...reward }, ...meta })));
     return [
         ...scoreEvents,
         ...fateEliminationCandidatesForRound(withScoreEffects,awards).map(playerId=>({type:'FATE_ELIMINATION_REQUESTED' as const,payload:{playerId,reason:'round-cut' as const},...meta})),
+        ...roundEndManaGains,
         {type:'BATTLE_RESOLVED',payload:{result:awards[0]??emptyFateBattleResult(core.currentPlayerId),nextRound,...prepareFateDeckRecycling(core,random),gameResult:nextRound>11?fateFinalResult(withScoreEffects,awards):undefined},...meta},
     ];
 }

@@ -6,6 +6,9 @@ import { clearInteractionHandlers } from '../../domain/abilityInteractionHandler
 import { clearBaseAbilityRegistry } from '../../domain/baseAbilities';
 import { clearOngoingEffectRegistry, fireTriggers, isMinionProtected } from '../../domain/ongoingEffects';
 import { getPlayerEffectivePowerOnBase } from '../../domain/ongoingModifiers';
+import { buildSmashUpAiLegalActions } from '../../ai';
+import { createScoringBaseRef, createScoringSession, setScoringSession } from '../../domain/scoringSession';
+import { startSmashUpReactionSession } from '../../domain/reactionSession';
 import { SU_COMMANDS, SU_EVENTS } from '../../domain/types';
 import { reduce } from '../../domain/reduce';
 import {
@@ -79,6 +82,60 @@ describe('半场战争扩 prompt 型能力', () => {
                 payload: expect.objectContaining({ cardUid: 'weak-1', ownerId: '1' }),
             }),
         ]));
+    });
+
+    it('校园暴力从计分后响应窗口打出时，选择计分基地的己方随从返回手牌', () => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', { hand: [makeCard('bullying', 'geckos_now_you_know_bullying', 'action', '0')] }),
+            '1': makePlayer('1'),
+        }, bases: [
+            makeBase('base_the_homeworld', [makeMinion('decoy', 'geckos_june', '0', 2)]),
+            makeBase('base_gingerbread_house', [makeMinion('own', 'geckos_june', '0', 2), makeMinion('opponent', 'geckos_hokusai', '1', 4)]),
+        ] });
+        const initial = makeMatchState(core);
+        const ref = createScoringBaseRef(core, 1)!;
+        const scoring = setScoringSession(initial, { ...createScoringSession(core, [1]), currentBaseRef: ref,
+            currentResult: { baseRef: ref, rankings: [{ playerId: '1', power: 4, vp: 2 }, { playerId: '0', power: 2, vp: 0 }] },
+            currentStep: 'awaiting-response-window' });
+        const window = startSmashUpReactionSession(scoring, {
+            frameId: 'score-after:1:bullying-test', frameKind: 'score-after', phase: 'optional', activePlayerId: '0',
+            currentPlayerId: '0', consecutivePasses: 0, responseWindowType: 'afterScoring',
+        });
+        const played = runCommand(window, { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'bullying' } }, defaultTestRandom);
+        expect(played.success, played.error).toBe(true);
+        const prompt = getSimpleChoicePrompt(played.finalState, 'geckos_now_you_know_bullying_special');
+        expect(prompt.options.some((option: any) => option.value?.minionUid === 'decoy')).toBe(false);
+        const returned = respondToPromptOption(played.finalState, option => option.value?.minionUid === 'own', '返回计分基地随从', '0', defaultTestRandom);
+        expect(returned.success, returned.error).toBe(true);
+        expect(returned.finalState.core.players['0'].hand.some(card => card.uid === 'own')).toBe(true);
+    });
+
+    it('校园暴力根据锁定的计分结果判断胜者，即使并列或计分后力量变化', () => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', { hand: [makeCard('bullying', 'geckos_now_you_know_bullying', 'action', '0')] }),
+            '1': makePlayer('1'),
+        }, bases: [makeBase('base_gingerbread_house', [
+            makeMinion('own', 'geckos_june', '0', 20),
+            makeMinion('opponent', 'geckos_hokusai', '1', 1),
+        ])] });
+        const ref = createScoringBaseRef(core, 0)!;
+        const openWindow = (rankings: { playerId: string; power: number; vp: number }[]) => {
+            const scoring = setScoringSession(makeMatchState(core), {
+                ...createScoringSession(core, [0]), currentBaseRef: ref,
+                currentResult: { baseRef: ref, rankings }, currentStep: 'awaiting-response-window',
+            });
+            return startSmashUpReactionSession(scoring, {
+                frameId: 'score-after:0:bullying-test', frameKind: 'score-after', phase: 'optional', activePlayerId: '0',
+                currentPlayerId: '0', consecutivePasses: 0, responseWindowType: 'afterScoring',
+            });
+        };
+        const play = (state: ReturnType<typeof openWindow>) => runCommand(state,
+            { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'bullying' } }, defaultTestRandom);
+
+        const tie = play(openWindow([{ playerId: '1', power: 4, vp: 2 }, { playerId: '0', power: 4, vp: 2 }]));
+        expect(tie.success).toBe(false);
+        const lostDespiteLivePower = play(openWindow([{ playerId: '1', power: 4, vp: 2 }, { playerId: '0', power: 2, vp: 0 }]));
+        expect(lostDespiteLivePower.success, lostDespiteLivePower.error).toBe(true);
     });
 
     it('现在你知道：校园暴力 special 会选择计分基地己方随从返回手牌', () => {
@@ -440,7 +497,7 @@ describe('半场战争扩 prompt 型能力', () => {
     it('希曼可复制另一个己方随从的天赋并以自己作为来源结算', () => {
         const core = makeState({
             players: {
-                '0': makePlayer('0', { actionsPlayed: 2 }),
+                '0': makePlayer('0', { actionsPlayed: 2, actionCardsPlayedThisTurn: 2 }),
                 '1': makePlayer('1'),
             },
             bases: [makeBase('base_a', [
@@ -588,6 +645,63 @@ describe('半场战争扩 prompt 型能力', () => {
         expectNoPrompt(skipped.finalState);
     });
 
+    it('爱普莉尔没有印刷战力4随从时，可以选择不抽牌或抽一张牌', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { deck: [makeCard('top', 'geckos_monet', 'minion', '0')] }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_a', [makeMinion('june', 'geckos_june', '0', 2)])],
+        });
+        const result = invokeRegisteredAbilityContract('geckos_june', 'onPlay', {
+            state: core, matchState: makeMatchState(core), playerId: '0', cardUid: 'june',
+            defId: 'geckos_june', baseIndex: 0, random: defaultTestRandom, now: 110,
+        });
+        expect(result.events.some(event => event.type === SU_EVENTS.CARDS_DRAWN)).toBe(false);
+        const skip = respondToPromptOption(result.matchState!, option => option.value?.skip, '不抽牌', '0', defaultTestRandom);
+        expect(skip.success, skip.error).toBe(true);
+        expect(skip.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['top']);
+        const draw = respondToPromptOption(result.matchState!, option => option.value?.choice === 'draw', '抽一张牌', '0', defaultTestRandom);
+        expect(draw.success, draw.error).toBe(true);
+        expect(draw.finalState.core.players['0'].hand.map(card => card.uid)).toContain('top');
+    });
+
+    it('爱普莉尔交换目标须排除与来源随从有效名称相同的牌', () => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', { hand: [
+                makeCard('same-name', 'geckos_june', 'minion', '0'),
+                makeCard('different-name', 'geckos_monet', 'minion', '1'),
+            ] }), '1': makePlayer('1'),
+        }, bases: [makeBase('base_a', [makeMinion('four', 'geckos_hokusai', '0', 4, {
+            metadata: { teensAbeFrohmanTurn: 1, teensAbeFrohmanNames: ['geckos_june'] },
+        })])], turnNumber: 1 });
+        const result = invokeRegisteredAbilityContract('geckos_june', 'onPlay', {
+            state: core, matchState: makeMatchState(core), playerId: '0', cardUid: 'june',
+            defId: 'geckos_june', baseIndex: 0, random: defaultTestRandom, now: 111,
+        });
+        const source = respondToPromptOption(result.matchState!, option => option.value?.minionUid === 'four', '选择四力随从', '0', defaultTestRandom);
+        expect(source.success, source.error).toBe(true);
+        const prompt = getSimpleChoicePrompt(source.finalState, 'geckos_june_swap_candidate');
+        expect(prompt.options.some((option: any) => option.value?.cardUid === 'same-name')).toBe(false);
+        expect(prompt.options.some((option: any) => option.value?.cardUid === 'different-name')).toBe(true);
+    });
+
+    it('爱普莉尔可交换到印刷战力为零的不同名随从', () => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', { hand: [makeCard('zero', 'astroknights_ghost_knight', 'minion', '0')] }),
+            '1': makePlayer('1'),
+        }, bases: [makeBase('base_a', [makeMinion('four', 'geckos_hokusai', '0', 4)])] });
+        const result = invokeRegisteredAbilityContract('geckos_june', 'onPlay', {
+            state: core, matchState: makeMatchState(core), playerId: '0', cardUid: 'june',
+            defId: 'geckos_june', baseIndex: 0, random: defaultTestRandom, now: 111,
+        });
+        const source = respondToPromptOption(result.matchState!, option => option.value?.minionUid === 'four', '选择四力随从', '0', defaultTestRandom);
+        expect(source.success, source.error).toBe(true);
+        const swapped = respondToPromptOption(source.finalState, option => option.value?.cardUid === 'zero', '交换零力随从', '0', defaultTestRandom);
+        expect(swapped.success, swapped.error).toBe(true);
+        expect(swapped.finalState.core.bases[0].minions.some(minion => minion.uid === 'zero')).toBe(true);
+    });
+
     it('爱普莉尔·奥尼尔会用印刷战力4随从与手牌/牌库随从交换', () => {
         const core = makeState({
             players: {
@@ -638,6 +752,30 @@ describe('半场战争扩 prompt 型能力', () => {
         expect(swapped.finalState.core.players['0'].hand.some(card => card.uid === 'source')).toBe(true);
     });
 
+    it('壁虎说唱首张没有可交换随从时仍给额外行动；有候选时不能跳过', () => {
+        const withoutCandidate = makeState({ players: { '0': makePlayer('0'), '1': makePlayer('1') },
+            bases: [makeBase('base_a', [makeMinion('source', 'geckos_june', '0', 2)])] });
+        const noSwap = invokeRegisteredAbilityContract('geckos_gecko_rap', 'onPlay', {
+            state: withoutCandidate, matchState: makeMatchState(withoutCandidate), playerId: '0',
+            cardUid: 'rap', defId: 'geckos_gecko_rap', actionPlayOrdinal: 1, baseIndex: 0, random: defaultTestRandom, now: 1,
+        });
+        expect(noSwap.events.some((event: any) => event.type === SU_EVENTS.LIMIT_MODIFIED && event.payload.limitType === 'action')).toBe(true);
+
+        const withCandidate = makeState({ players: {
+            '0': makePlayer('0', { hand: [makeCard('incoming', 'geckos_june', 'minion', '0')] }), '1': makePlayer('1'),
+        }, bases: [makeBase('base_a', [makeMinion('source', 'geckos_hokusai', '0', 4)])] });
+        const swap = invokeRegisteredAbilityContract('geckos_gecko_rap', 'onPlay', {
+            state: withCandidate, matchState: makeMatchState(withCandidate), playerId: '0',
+            cardUid: 'rap', defId: 'geckos_gecko_rap', actionPlayOrdinal: 1, baseIndex: 0, random: defaultTestRandom, now: 2,
+        });
+        const sourcePrompt = getSimpleChoicePrompt(swap.matchState!, 'geckos_gecko_rap_swap_source');
+        expect(sourcePrompt.options.some((option: any) => option.value?.skip)).toBe(false);
+        const selected = respondToPromptOption(swap.matchState!, option => option.value?.minionUid === 'source', '选择交换源', '0', defaultTestRandom);
+        expect(selected.success, selected.error).toBe(true);
+        const candidatePrompt = getSimpleChoicePrompt(selected.finalState, 'geckos_gecko_rap_swap_candidate');
+        expect(candidatePrompt.options.some((option: any) => option.value?.skip)).toBe(false);
+    });
+
     it('壁虎说唱非首张行动会交换随从并给新随从 +1 标记', () => {
         const core = makeState({
             players: {
@@ -658,6 +796,7 @@ describe('半场战争扩 prompt 型能力', () => {
             playerId: '0',
             cardUid: 'rap',
             defId: 'geckos_gecko_rap',
+            actionPlayOrdinal: 2,
             baseIndex: 0,
             random: defaultTestRandom,
             now: 112,
@@ -1063,6 +1202,7 @@ describe('半场战争扩 prompt 型能力', () => {
             players: {
                 '0': makePlayer('0', {
                     actionsPlayed: 2,
+                    actionCardsPlayedThisTurn: 2,
                     deck: [makeCard('draw-1', 'geckos_june', 'minion', '0')],
                     discard: [
                         makeCard('discard-action', 'geckos_flip_kick', 'action', '0'),
@@ -1216,6 +1356,292 @@ describe('半场战争扩 prompt 型能力', () => {
         ]));
     });
 
+    it('新回合开始时所有玩家的本回合行动张数清零', () => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', { actionCardsPlayedThisTurn: 2, actionCardPlayCountsThisTurn: { x: 2 } }),
+            '1': makePlayer('1', { actionCardsPlayedThisTurn: 3, actionCardPlayCountsThisTurn: { y: 3 }, actionsPlayed: 1, hand: [makeCard('off-turn', 'geckos_now_you_know_bullying', 'action', '1')] }),
+        }, bases: [makeBase('base_sewer_hideout', [])] });
+        const started = reduce(core, { type: SU_EVENTS.TURN_STARTED, payload: { playerId: '0', turnNumber: 2 }, timestamp: 1 } as any);
+        expect(started.players['0'].actionCardsPlayedThisTurn).toBe(0);
+        expect(started.players['1'].actionCardsPlayedThisTurn).toBe(0);
+        expect(started.players['0'].actionCardPlayCountsThisTurn).toEqual({});
+        expect(started.players['1'].actionCardPlayCountsThisTurn).toEqual({});
+        expect(started.players['1'].actionsPlayed).toBe(1);
+        const offTurn = reduce(started, { type: SU_EVENTS.ACTION_PLAYED, payload: {
+            playerId: '1', cardUid: 'off-turn', defId: 'geckos_now_you_know_bullying', isExtraAction: true,
+        }, timestamp: 2 } as any);
+        expect(offTurn.players['1'].actionCardsPlayedThisTurn).toBe(1);
+        expect(offTurn.players['1'].actionCardPlayCountsThisTurn).toEqual({ 'off-turn': 1 });
+    });
+
+    it('北斋天赋按实际打出的行动数计算，包含不消耗常规额度的额外行动', () => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', { actionsPlayed: 1, actionCardsPlayedThisTurn: 2 }), '1': makePlayer('1'),
+        }, bases: [makeBase('base_a', [makeMinion('hokusai', 'geckos_hokusai', '0', 4)])] });
+        const result = invokeRegisteredAbilityContract('geckos_hokusai', 'talent', {
+            state: core, matchState: makeMatchState(core), playerId: '0', cardUid: 'hokusai',
+            defId: 'geckos_hokusai', baseIndex: 0, random: defaultTestRandom, now: 125,
+        });
+        expect(result.matchState?.sys.interaction?.current).toBeDefined();
+    });
+
+    it('北斋和康定斯基未满足行动数时不能消耗天赋', () => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', { actionCardsPlayedThisTurn: 1 }), '1': makePlayer('1'),
+        }, bases: [makeBase('base_a', [makeMinion('hokusai', 'geckos_hokusai', '0', 4), makeMinion('kandinsky', 'geckos_kandinsky', '0', 4)])] });
+        for (const minionUid of ['hokusai', 'kandinsky']) {
+            const result = runCommand(makeMatchState(core), { type: SU_COMMANDS.USE_TALENT, playerId: '0', payload: { baseIndex: 0, minionUid } }, defaultTestRandom);
+            expect(result.success).toBe(false);
+        }
+    });
+
+    it('北斋天赋不能同时选择同一基地的两个随从', () => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', { actionsPlayed: 2, actionCardsPlayedThisTurn: 2 }), '1': makePlayer('1'),
+        }, bases: [
+            makeBase('base_a', [makeMinion('first', 'geckos_hokusai', '0', 4), makeMinion('second', 'geckos_june', '0', 2)]),
+            makeBase('base_b', [makeMinion('third', 'geckos_june', '1', 2)]),
+        ] });
+        const result = invokeRegisteredAbilityContract('geckos_hokusai', 'talent', {
+            state: core, matchState: makeMatchState(core), playerId: '0', cardUid: 'first',
+            defId: 'geckos_hokusai', baseIndex: 0, random: defaultTestRandom, now: 125,
+        });
+        const prompt = getSimpleChoicePrompt(result.matchState!, 'geckos_hokusai_talent');
+        const aiActions = buildSmashUpAiLegalActions({ playerId: '0', state: result.matchState! });
+        const optionsById = new Map(prompt.options.map((option: any) => [option.id, option]));
+        const aiSelections = aiActions.map(action => ((action.commands[0] as any)?.payload?.optionIds ?? []) as string[]);
+        expect(aiSelections.some(selection => selection.length === 2)).toBe(true);
+        for (const selection of aiSelections) {
+            const bases = selection.map(id => (optionsById.get(id) as any)?.value?.baseIndex);
+            expect(new Set(bases).size).toBe(bases.length);
+        }
+        const ids = ['first', 'second'].map(uid => getPromptOption(prompt, option => option.value?.minionUid === uid, uid).id);
+        const resolved = respondToPromptOptions(result.matchState!, ids, '0', defaultTestRandom);
+        expect(resolved.success).toBe(false);
+    });
+
+    it('下水道藏身处在本回合第二张无目标标准行动后触发', () => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', {
+                actionLimit: 3, hand: [makeCard('kick-a', 'geckos_flip_kick', 'action', '0'), makeCard('kick-b', 'geckos_flip_kick', 'action', '0'), makeCard('kick-c', 'geckos_flip_kick', 'action', '0')],
+                deck: ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(uid => makeCard(uid, 'geckos_june', 'minion', '0')),
+            }), '1': makePlayer('1'),
+        }, bases: [makeBase('base_sewer_hideout', [makeMinion('target', 'geckos_june', '0', 2)])] });
+        const first = runCommand(makeMatchState(core), { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'kick-a' } }, defaultTestRandom);
+        expect(first.success, first.error).toBe(true);
+        expectNoPrompt(first.finalState);
+        const second = runCommand(first.finalState, { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'kick-b' } }, defaultTestRandom);
+        expect(second.success, second.error).toBe(true);
+        const resolved = respondToPromptOption(second.finalState, option => option.value?.minionUid === 'target', '下水道标记目标', '0', defaultTestRandom);
+        expect(resolved.success, resolved.error).toBe(true);
+        expect(resolved.finalState.core.bases[0].minions[0].powerCounters).toBe(1);
+        const third = runCommand(resolved.finalState, { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'kick-c' } }, defaultTestRandom);
+        expect(third.success, third.error).toBe(true);
+        expectNoPrompt(third.finalState);
+    });
+
+    it('连续打出两张回旋踢时，第二张按非首张行动抽三张', () => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', {
+                hand: [makeCard('kick-a', 'geckos_flip_kick', 'action', '0'), makeCard('kick-b', 'geckos_flip_kick', 'action', '0')],
+                deck: ['a', 'b', 'c', 'd'].map(uid => makeCard(uid, 'geckos_june', 'minion', '0')),
+            }), '1': makePlayer('1'),
+        }, bases: [makeBase('base_a', [])] });
+        const first = runCommand(makeMatchState(core), { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'kick-a' } }, defaultTestRandom);
+        expect(first.success, first.error).toBe(true);
+        const second = runCommand(first.finalState, { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'kick-b' } }, defaultTestRandom);
+        expect(second.success, second.error).toBe(true);
+        expect(second.finalState.core.players['0'].hand.map(card => card.uid)).toEqual(['a', 'b', 'c', 'd']);
+        expect(second.finalState.core.players['0'].actionLimit).toBe(2);
+    });
+
+    it('大师的教学此前已打过额外行动时按非首张结算', () => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', { actionsPlayed: 0, actionCardsPlayedThisTurn: 1,
+                hand: [makeCard('teachings', 'geckos_masters_teachings', 'action', '0')] }),
+            '1': makePlayer('1'),
+        }, bases: [makeBase('base_a', [makeMinion('target', 'geckos_june', '0', 2)])] });
+        const played = runCommand(makeMatchState(core), {
+            type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'teachings' },
+        }, defaultTestRandom);
+        expect(played.success, played.error).toBe(true);
+        const selected = respondToPromptOption(played.finalState, option => option.value?.minionUid === 'target', '选择标记目标', '0', defaultTestRandom);
+        expect(selected.success, selected.error).toBe(true);
+        expect(getSimpleChoicePrompt(selected.finalState, 'geckos_masters_teachings_temp')).toBeDefined();
+    });
+
+    it('回旋踢经过对手反制窗口让过后仍保留打出时序号', () => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', { actionCardsPlayedThisTurn: 1, actionsPlayed: 0,
+                hand: [makeCard('kick', 'geckos_flip_kick', 'action', '0')],
+                deck: ['a', 'b', 'c'].map(uid => makeCard(uid, 'geckos_june', 'minion', '0')) }),
+            '1': makePlayer('1', { hand: [makeCard('force', 'geeks_force_of_wil', 'action', '1')] }),
+        }, bases: [makeBase('base_a', [])] });
+        const played = runCommand(makeMatchState(core), {
+            type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'kick' },
+        }, defaultTestRandom);
+        expect(played.success, played.error).toBe(true);
+        const passed = respondToPromptOption(played.finalState, option => option.value?.pass === true, '对手让过反制', '1', defaultTestRandom);
+        expect(passed.success, passed.error).toBe(true);
+        expect(passed.finalState.core.players['0'].hand.map(card => card.uid)).toEqual(['a', 'b', 'c']);
+    });
+
+    it('收集故事额外打出回旋踢时使用实际出牌序号', () => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', { actionCardsPlayedThisTurn: 1,
+                deck: ['a', 'b', 'c'].map(uid => makeCard(uid, 'geckos_june', 'minion', '0')) }),
+            '1': makePlayer('1', { hand: [makeCard('borrowed', 'geckos_flip_kick', 'action', '0')] }),
+        }, bases: [makeBase('base_a', [])] });
+        const collecting = invokeRegisteredAbilityContract('anansi_tales_collecting_stories', 'onPlay', {
+            state: core, matchState: makeMatchState(core), playerId: '0', cardUid: 'collecting',
+            defId: 'anansi_tales_collecting_stories', baseIndex: 0, random: defaultTestRandom, now: 30,
+        });
+        const viewed = respondToPromptOption(collecting.matchState!, option => option.value?.targetPlayerId === '1', '查看对手手牌', '0', defaultTestRandom);
+        const played = respondToPromptOption(viewed.finalState, option => option.value?.cardUid === 'borrowed', '额外打出回旋踢', '0', defaultTestRandom);
+        expect(played.success, played.error).toBe(true);
+        expect(played.finalState.core.players['0'].hand.map(card => card.uid)).toEqual(['a', 'b', 'c']);
+    });
+
+    it('无限循环额外打出的回旋踢按第二张行动抽三张', () => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', { hand: [makeCard('loop', 'geeks_non_infinite_loop', 'action', '0'), makeCard('kick', 'geckos_flip_kick', 'action', '0')],
+                deck: ['a', 'b', 'c'].map(uid => makeCard(uid, 'geckos_june', 'minion', '0')) }),
+            '1': makePlayer('1'),
+        }, bases: [makeBase('base_a', [])] });
+        const played = runCommand(makeMatchState(core), {
+            type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'loop' },
+        }, defaultTestRandom);
+        expect(played.success, played.error).toBe(true);
+        const extra = respondToPromptOption(played.finalState, option => option.value?.cardUid === 'kick', '额外打出回旋踢', '0', defaultTestRandom);
+        expect(extra.success, extra.error).toBe(true);
+        expect(extra.finalState.core.players['0'].hand.map(card => card.uid)).toEqual(['a', 'b', 'c']);
+    });
+
+    it('千层饼派对非首张时先打额外随从，再选择该随从所在基地的标记目标', () => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', { actionsPlayed: 2, actionCardsPlayedThisTurn: 2, actionLimit: 3, hand: [
+                makeCard('party', 'geckos_lasagna_party', 'action', '0'),
+                makeCard('extra', 'geckos_june', 'minion', '0'),
+            ] }), '1': makePlayer('1'),
+        }, bases: [
+            makeBase('base_a', [makeMinion('old-target', 'geckos_june', '0', 2)]),
+            makeBase('base_b', []),
+        ] });
+        const played = runCommand(makeMatchState(core), {
+            type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'party' },
+        }, defaultTestRandom);
+        expect(played.success, played.error).toBe(true);
+        const prompt = getSimpleChoicePrompt(played.finalState);
+        expect(prompt.options.some((option: any) => option.value?.cardUid === 'extra')).toBe(true);
+        expect(prompt.options.some((option: any) => option.value?.minionUid === 'old-target')).toBe(false);
+    });
+
+    it('壁虎力量按本回合其他行动数判断，前回合附着的本牌不占名额', () => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', { actionsPlayed: 1, actionCardsPlayedThisTurn: 2, actionCardPlayCountsThisTurn: { other: 2 } }), '1': makePlayer('1'),
+        }, bases: [makeBase('base_a', [makeMinion('host', 'geckos_june', '0', 2, {
+            attachedActions: [{ uid: 'power', defId: 'geckos_gecko_power', ownerId: '0' }],
+        })])] });
+        const result = invokeRegisteredAbilityContract('geckos_gecko_power', 'talent', {
+            state: core, matchState: makeMatchState(core), playerId: '0', cardUid: 'power',
+            defId: 'geckos_gecko_power', baseIndex: 0, random: defaultTestRandom, now: 125,
+        });
+        expect(result.matchState?.sys.interaction?.current).toBeDefined();
+    });
+
+    it('壁虎力量不把本牌本回合的打出计入其他行动，未达条件时不得消耗天赋', () => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', { actionCardsPlayedThisTurn: 2, actionCardPlayCountsThisTurn: { power: 1, other: 1 } }),
+            '1': makePlayer('1'),
+        }, bases: [makeBase('base_a', [makeMinion('host', 'geckos_june', '0', 2, {
+            attachedActions: [{ uid: 'power', defId: 'geckos_gecko_power', ownerId: '0' }],
+        })])] });
+        const state = makeMatchState(core);
+        const premature = runCommand(state, { type: SU_COMMANDS.USE_TALENT, playerId: '0', payload: { baseIndex: 0, ongoingCardUid: 'power' } }, defaultTestRandom);
+        expect(premature.success).toBe(false);
+        const readyCore = { ...core, players: { ...core.players, '0': { ...core.players['0'], actionCardsPlayedThisTurn: 3,
+            actionCardPlayCountsThisTurn: { power: 1, other: 2 } } } };
+        const ready = runCommand(makeMatchState(readyCore), { type: SU_COMMANDS.USE_TALENT, playerId: '0', payload: { baseIndex: 0, ongoingCardUid: 'power' } }, defaultTestRandom);
+        expect(ready.success, ready.error).toBe(true);
+        const prompt = getSimpleChoicePrompt(ready.finalState, 'geckos_gecko_power');
+        expect(prompt.options.some((option: any) => option.value?.skip)).toBe(false);
+    });
+
+    it('壁虎力量从实际出牌记录排除自身，并在另外两张行动后开放天赋', () => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', { actionLimit: 3, hand: [
+                makeCard('power', 'geckos_gecko_power', 'action', '0'),
+                makeCard('kick-a', 'geckos_flip_kick', 'action', '0'),
+                makeCard('kick-b', 'geckos_flip_kick', 'action', '0'),
+            ] }), '1': makePlayer('1'),
+        }, bases: [makeBase('base_a', [makeMinion('host', 'geckos_june', '0', 2)])] });
+        const attached = runCommand(makeMatchState(core), { type: SU_COMMANDS.PLAY_ACTION, playerId: '0',
+            payload: { cardUid: 'power', targetBaseIndex: 0, targetMinionUid: 'host' } }, defaultTestRandom);
+        expect(attached.success, attached.error).toBe(true);
+        const oneOther = runCommand(attached.finalState, { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'kick-a' } }, defaultTestRandom);
+        expect(oneOther.success, oneOther.error).toBe(true);
+        expect(oneOther.finalState.core.players['0'].actionCardPlayCountsThisTurn).toMatchObject({ power: 1, 'kick-a': 1 });
+        const premature = runCommand(oneOther.finalState, { type: SU_COMMANDS.USE_TALENT, playerId: '0', payload: { baseIndex: 0, ongoingCardUid: 'power' } }, defaultTestRandom);
+        expect(premature.success).toBe(false);
+        const twoOthers = runCommand(oneOther.finalState, { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'kick-b' } }, defaultTestRandom);
+        expect(twoOthers.success, twoOthers.error).toBe(true);
+        const ready = runCommand(twoOthers.finalState, { type: SU_COMMANDS.USE_TALENT, playerId: '0', payload: { baseIndex: 0, ongoingCardUid: 'power' } }, defaultTestRandom);
+        expect(ready.success, ready.error).toBe(true);
+        expect(getSimpleChoicePrompt(ready.finalState, 'geckos_gecko_power')).toBeDefined();
+    });
+
+    it('大师的教学为首张行动时，即使没有己方随从也能获得额外行动', () => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', { actionsPlayed: 1 }), '1': makePlayer('1'),
+        }, bases: [makeBase('base_a', [])] });
+        const result = invokeRegisteredAbilityContract('geckos_masters_teachings', 'onPlay', {
+            state: core, matchState: makeMatchState(core), playerId: '0', cardUid: 'teachings',
+            defId: 'geckos_masters_teachings', actionPlayOrdinal: 1, baseIndex: 0, random: defaultTestRandom, now: 125,
+        });
+        expect(result.events).toEqual(expect.arrayContaining([expect.objectContaining({
+            type: SU_EVENTS.LIMIT_MODIFIED, payload: expect.objectContaining({ reason: 'geckos_masters_teachings' }),
+        })]));
+    });
+
+    it('梵高在打出标准行动后提供存放该行动的机会', () => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', { hand: [makeCard('kick', 'geckos_flip_kick', 'action', '0')], deck: [], discard: [] }),
+            '1': makePlayer('1'),
+        }, bases: [makeBase('base_a', [makeMinion('vangogh', 'geckos_van_gogh', '0', 4)])] });
+        const played = runCommand(makeMatchState(core), {
+            type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'kick' },
+        }, defaultTestRandom);
+        expect(played.success, played.error).toBe(true);
+        expect(played.finalState.sys.interaction?.current).toBeDefined();
+    });
+
+    it('爆炸新闻抓一张后可以按选择顺序重排其余三张，未查看的牌保持其后', () => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', { actionsPlayed: 1, deck: [
+                makeCard('one', 'geckos_june', 'minion', '0'),
+                makeCard('two', 'geckos_monet', 'minion', '0'),
+                makeCard('three', 'geckos_hokusai', 'minion', '0'),
+                makeCard('four', 'geckos_van_gogh', 'minion', '0'),
+                makeCard('unseen', 'geckos_kandinsky', 'minion', '0'),
+            ] }), '1': makePlayer('1'),
+        } });
+        const result = invokeRegisteredAbilityContract('geckos_breaking_news', 'onPlay', {
+            state: core, matchState: makeMatchState(core), playerId: '0', cardUid: 'news',
+            defId: 'geckos_breaking_news', actionPlayOrdinal: 1, baseIndex: 0, random: defaultTestRandom, now: 126,
+        });
+        const drawn = respondToPromptOption(result.matchState!, option => option.value?.cardUid === 'two', '抓第二张', '0', defaultTestRandom);
+        expect(drawn.success, drawn.error).toBe(true);
+        const prompt = getSimpleChoicePrompt(drawn.finalState, 'geckos_breaking_news_order');
+        const aiActions = buildSmashUpAiLegalActions({ playerId: '0', state: drawn.finalState });
+        const aiOrders = aiActions.map(action => ((action.commands[0] as any)?.payload?.optionIds ?? []) as string[]);
+        expect(aiOrders.some(order => order.length === 3 && new Set(order).size === 3)).toBe(true);
+        const ids = ['four', 'one', 'three'].map(uid => getPromptOption(prompt, option => option.value?.cardUid === uid, uid).id);
+        const ordered = respondToPromptOptions(drawn.finalState, ids, '0', defaultTestRandom);
+        expect(ordered.success, ordered.error).toBe(true);
+        expect(ordered.finalState.core.players['0'].hand.map(card => card.uid)).toContain('two');
+        expect(ordered.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['four', 'one', 'three', 'unseen']);
+    });
+
     it('忍者神龟标准战术、持续战术和基地能力覆盖额外战术族', () => {
         const newsCore = makeState({
             players: {
@@ -1235,6 +1661,7 @@ describe('半场战争扩 prompt 型能力', () => {
             playerId: '0',
             cardUid: 'breaking-news',
             defId: 'geckos_breaking_news',
+            actionPlayOrdinal: 1,
             baseIndex: 0,
             random: defaultTestRandom,
             now: 125,
@@ -1268,6 +1695,7 @@ describe('半场战争扩 prompt 型能力', () => {
             playerId: '0',
             cardUid: 'flip-kick',
             defId: 'geckos_flip_kick',
+            actionPlayOrdinal: 1,
             baseIndex: 0,
             random: defaultTestRandom,
             now: 126,
@@ -1296,6 +1724,7 @@ describe('半场战争扩 prompt 型能力', () => {
             playerId: '0',
             cardUid: 'late-flip',
             defId: 'geckos_flip_kick',
+            actionPlayOrdinal: 2,
             baseIndex: 0,
             random: defaultTestRandom,
             now: 127,
@@ -1321,6 +1750,7 @@ describe('半场战争扩 prompt 型能力', () => {
             playerId: '0',
             cardUid: 'blimp',
             defId: 'geckos_gecko_blimp',
+            actionPlayOrdinal: 1,
             baseIndex: 0,
             random: defaultTestRandom,
             now: 128,
@@ -1395,6 +1825,7 @@ describe('半场战争扩 prompt 型能力', () => {
             playerId: '0',
             cardUid: 'lasagna',
             defId: 'geckos_lasagna_party',
+            actionPlayOrdinal: 2,
             baseIndex: 0,
             targetBaseIndex: 0,
             random: defaultTestRandom,
@@ -1439,6 +1870,7 @@ describe('半场战争扩 prompt 型能力', () => {
             baseIndex: 0,
             baseDefId: 'base_sewer_hideout',
             playerId: '0',
+            actionPlayOrdinal: 2,
             now: 132,
             random: defaultTestRandom,
         });
@@ -1499,10 +1931,12 @@ describe('半场战争扩 prompt 型能力', () => {
             random: defaultTestRandom,
             now: 170,
         });
-        expect(juneFallback.events).toEqual([expect.objectContaining({
+        const juneDraw = respondToPromptOption(juneFallback.matchState!, option => option.value?.choice === 'draw', '爱普莉尔选择抽牌', '0', defaultTestRandom);
+        expect(juneDraw.success, juneDraw.error).toBe(true);
+        expect(juneDraw.events).toEqual(expect.arrayContaining([expect.objectContaining({
             type: SU_EVENTS.CARDS_DRAWN,
             payload: expect.objectContaining({ cardUids: ['fallback-draw'] }),
-        })]);
+        })]));
 
         const firstRap = invokeRegisteredAbilityContract('geckos_gecko_rap', 'onPlay', {
             state: makeState({ players: { '0': makePlayer('0', { actionsPlayed: 1 }), '1': makePlayer('1') }, bases: [makeBase('base_a', [])] }),
@@ -1510,6 +1944,7 @@ describe('半场战争扩 prompt 型能力', () => {
             playerId: '0',
             cardUid: 'rap-first',
             defId: 'geckos_gecko_rap',
+            actionPlayOrdinal: 1,
             baseIndex: 0,
             random: defaultTestRandom,
             now: 171,
@@ -1566,6 +2001,7 @@ describe('半场战争扩 prompt 型能力', () => {
             playerId: '0',
             cardUid: 'masters',
             defId: 'geckos_masters_teachings',
+            actionPlayOrdinal: 2,
             baseIndex: 0,
             random: defaultTestRandom,
             now: 173,

@@ -163,6 +163,7 @@ interface PlayerSceneConfig {
     minionsPlayed?: number;
     minionLimit?: number;
     actionsPlayed?: number;
+    actionCardsPlayedThisTurn?: number;
     actionLimit?: number;
     vp?: number;
 }
@@ -1080,7 +1081,7 @@ export class GameTestContext {
                         nextPlayerState.factions = [...playerConfig.factions];
                     }
 
-                    const numericKeys = ['minionsPlayed', 'minionLimit', 'actionsPlayed', 'actionLimit', 'vp'];
+                    const numericKeys = ['minionsPlayed', 'minionLimit', 'actionsPlayed', 'actionCardsPlayedThisTurn', 'actionLimit', 'vp'];
                     for (const key of numericKeys) {
                         if (playerConfig?.[key] !== undefined) {
                             nextPlayerState[key] = playerConfig[key];

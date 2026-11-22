@@ -112,8 +112,8 @@ function NobleMotion({ onComplete }: { onComplete: () => void }) {
   </div>;
 }
 
-export function FateFgoEffects({ state, viewerId, battleAnchors }: {
-  state: MatchState<FateDominationCore>; viewerId: string | null; battleAnchors?: Partial<Record<LocationId, HTMLDivElement>>;
+export function FateFgoEffects({ state, viewerId, battleAnchors, onPlaybackChange }: {
+  state: MatchState<FateDominationCore>; viewerId: string | null; battleAnchors?: Partial<Record<LocationId, HTMLDivElement>>; onPlaybackChange?: (playing: boolean) => void;
 }) {
   const selectedPlayer = viewerId ? state.core.players[viewerId] : undefined;
   const selected = selectedPlayer?.servantId;
@@ -154,6 +154,7 @@ export function FateFgoEffects({ state, viewerId, battleAnchors }: {
   const finish = useCallback(() => setQueue(current => current.slice(1)), []);
   const active = queue[0];
   const battleAnchor = active?.kind === 'battle' ? battleAnchors?.[active.locationId] : undefined;
+  React.useLayoutEffect(() => { onPlaybackChange?.(Boolean(active)); }, [active, onPlaybackChange]);
   useEffect(() => {
     if (active?.kind === 'battle' && !battleAnchor) finish();
   }, [active, battleAnchor, finish]);

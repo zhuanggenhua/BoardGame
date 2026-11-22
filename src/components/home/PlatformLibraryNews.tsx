@@ -8,6 +8,7 @@ import { resolveGameDisplayName } from '../lobby/gameDetailsContent';
 import { useMobileViewport } from '../../hooks/ui/useMobileViewport';
 import { useDocumentScrollLock } from '../../hooks/ui/useDocumentScrollLock';
 import { GameChangelogContent } from '../lobby/GameChangelogContent';
+import { showModalDialog } from '../../lib/showModalDialog';
 
 /** Published collection updates use cover cards; full patch notes open on demand. */
 export function PlatformLibraryNews({ games }: { games: readonly GameConfig[] }) {
@@ -39,7 +40,11 @@ export function PlatformLibraryNews({ games }: { games: readonly GameConfig[] })
     const selected = allItems.find(item => `${item.game.id}:${item.id}` === selectedId);
     useDocumentScrollLock(Boolean(selected));
     useEffect(() => {
-        if (selected && dialog.current && !dialog.current.open) dialog.current.showModal();
+        const node = dialog.current;
+        return () => { if (node?.open) node.close(); };
+    }, []);
+    useEffect(() => {
+        if (selected && dialog.current && !dialog.current.open) showModalDialog(dialog.current);
         if (!selected && dialog.current?.open) dialog.current.close();
     }, [selected]);
     const shift = (direction: number) => {

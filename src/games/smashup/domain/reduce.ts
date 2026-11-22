@@ -1209,6 +1209,7 @@ export function reduceTurnStartedEvent(
                 minionLimit: 1,
                 actionsPlayed: 0,
                 actionCardsPlayedThisTurn: 0,
+                actionCardPlayCountsThisTurn: {},
                 actionLimit: newActionLimit,
                 minionsPlayedPerBase: undefined,
                 usedDiscardPlayAbilities: undefined,
@@ -1232,6 +1233,8 @@ export function reduceTurnStartedEvent(
         newPlayers[pid] = {
             ...current,
             minionsPlayedPerBase: undefined,
+            actionCardsPlayedThisTurn: 0,
+            actionCardPlayCountsThisTurn: {},
         };
     }
 
@@ -2149,6 +2152,9 @@ export function reduceActionPlayedEvent(
             actionsPlayed: (isSpecial || isExtraAction || consumesNormalLimit === false) ? player.actionsPlayed : player.actionsPlayed + 1,
             usedDiscardPlayAbilities: newUsedAbilities,
             actionCardsPlayedThisTurn: (player.actionCardsPlayedThisTurn ?? 0) + 1,
+            actionCardPlayCountsThisTurn: player.actionCardPlayCountsThisTurn || (player.actionCardsPlayedThisTurn ?? 0) === 0
+                ? { ...player.actionCardPlayCountsThisTurn, [cardUid]: (player.actionCardPlayCountsThisTurn?.[cardUid] ?? 0) + 1 }
+                : undefined,
             firstStandardActionThisTurn: isRulesStandardAction(def) && player.firstStandardActionThisTurn?.turnNumber !== state.turnNumber
                 ? { turnNumber: state.turnNumber, cardUid, timestamp: event.timestamp, actionOrdinal: (player.actionCardsPlayedThisTurn ?? 0) + 1 }
                 : player.firstStandardActionThisTurn,
@@ -5150,19 +5156,25 @@ export function reduce(state: SmashUpCore, event: SmashUpEvent): SmashUpCore {
         }
 
         case SU_EVENTS.STORED_CARD_RELEASED: {
-            const { playerId, cardUid } = (event as StoredCardReleasedEvent).payload;
+            const { playerId, cardUid, destination } = (event as StoredCardReleasedEvent).payload;
             const player = state.players[playerId];
             if (!player) return state;
+            const released = player.storedCards?.find(card => card.uid === cardUid);
+            if (!released) return state;
             const nextStored = (player.storedCards ?? []).filter(card => card.uid !== cardUid);
+            const players = {
+                ...state.players,
+                [playerId]: { ...player, storedCards: nextStored.length > 0 ? nextStored : undefined },
+            };
+            if (destination === 'discard' && players[released.owner]) {
+                const owner = players[released.owner];
+                players[released.owner] = { ...owner, discard: [...owner.discard, {
+                    uid: released.uid, defId: released.defId, type: released.type, owner: released.owner,
+                }] };
+            }
             return {
                 ...state,
-                players: {
-                    ...state.players,
-                    [playerId]: {
-                        ...player,
-                        storedCards: nextStored.length > 0 ? nextStored : undefined,
-                    },
-                },
+                players,
             };
         }
 

@@ -11,7 +11,7 @@ import {
     executeAbilityProgram,
 } from '../domain/abilityRuntime';
 import { registerAbilityProgram, type AbilityContext, type AbilityResult } from '../domain/abilityRegistry';
-import { registerDiscardSpecialProvider } from '../domain/discardSpecialAbilities';
+import { canTriggerEh, worldChampsEhTrigger } from './world_champs';
 import {
     addPermanentPower,
     addPowerCounter,
@@ -3728,27 +3728,13 @@ export function registerInternationalIncidentAbilities(): void {
     registerAbilityProgram('mounties_eh', 'special', {
         program: createEffectProgram<AbilityContext, SmashUpCore, SmashUpEvent>(mountiesEhSpecial),
     });
-    registerDiscardSpecialProvider({
-        id: 'mounties_eh',
-        getActivatableCards(core, playerId) {
-            const currentTurnPlayerId = core.turnOrder[core.currentPlayerIndex];
-            if (!currentTurnPlayerId || currentTurnPlayerId !== playerId) return [];
-            const player = core.players[playerId];
-            if (!player || player.actionsPlayed !== 1) return [];
-            if (player.usedDiscardPlayAbilities?.includes('mounties_eh')) return [];
-            const ownMinions = collectOwnMinions(core, playerId);
-            if (ownMinions.length === 0) return [];
-            return player.discard
-                .filter(card => card.defId === 'mounties_eh')
-                .map(card => ({
-                    card,
-                    allowedBaseIndices: [...new Set(ownMinions.map(minion => minion.baseIndex))],
-                    allowedMinionUids: ownMinions.map(minion => minion.uid),
-                    sourceId: 'mounties_eh',
-                    defId: card.defId,
-                    name: getCardDef(card.defId)?.name ?? card.defId,
-                }));
-        },
+    registerTrigger('mounties_eh', 'onActionPlayed', worldChampsEhTrigger, {
+        global: true,
+        globalZones: ['hand'],
+        optional: true,
+        playerContext: 'sourceController',
+        baseScoped: false,
+        canTrigger: canTriggerEh,
     });
     registerAbilityProgram('mounties_when_calls_the_badge', 'onPlay', {
         program: createEffectProgram<AbilityContext, SmashUpCore, SmashUpEvent>(mountiesWhenCallsTheBadge),

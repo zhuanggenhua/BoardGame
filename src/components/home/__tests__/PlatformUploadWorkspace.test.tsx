@@ -116,11 +116,11 @@ describe('投稿字段与规则文件', () => {
         const saved = vi.fn(); render(<GameSubmissionForm onSaved={saved} />); fillRequired();
         fireEvent.change(screen.getByLabelText('封面', { selector: 'input' }), { target: { files: [new File(['image'], 'cover.png', { type: 'image/png' })] } });
         fireEvent.change(screen.getByLabelText('规则文件', { selector: 'input' }), { target: { files: [rules()] } });
-        fireEvent.click(screen.getByRole('button', { name: '提交审核' }));
+        fireEvent.click(screen.getByRole('button', { name: '发布游戏' }));
         await screen.findByText('规则上传失败，请重试');
         expect(api.submitGameSubmission).not.toHaveBeenCalled(); expect(saved).not.toHaveBeenCalled();
         expect(screen.getByRole('textbox', { name: '游戏名称' })).toHaveValue('林间探险');
-        fireEvent.click(screen.getByRole('button', { name: '提交审核' }));
+        fireEvent.click(screen.getByRole('button', { name: '发布游戏' }));
         await waitFor(() => expect(api.submitGameSubmission).toHaveBeenCalledWith('test', 'retry-draft'));
         expect(api.saveGameSubmission.mock.calls.at(-1)![2]).toBe('retry-draft');
     });
@@ -129,14 +129,14 @@ describe('投稿字段与规则文件', () => {
         api.saveGameSubmission.mockResolvedValue(record); api.removeSubmissionRules.mockResolvedValue({ removed: true });
         const saved = vi.fn(); render(<GameSubmissionForm record={record} onSaved={saved} />);
         expect(screen.getByRole('link', { name: '规则.pdf' })).toHaveAttribute('href', '/rules.pdf');
-        fireEvent.click(screen.getByRole('button', { name: '移除规则文件' }));
+        fireEvent.click(screen.getByRole('button', { name: /移除规则文件.*规则.pdf/ }));
         fireEvent.click(screen.getByRole('button', { name: '保存草稿' }));
         await waitFor(() => expect(saved).toHaveBeenCalledWith('old-draft'));
-        expect(api.removeSubmissionRules).toHaveBeenCalledWith('test', 'old-draft');
+        expect(api.removeSubmissionRules).toHaveBeenCalledWith('test', 'old-draft', '/rules.pdf');
     });
-    it('非 PDF 文件就地报错且阻止提交，移除错误后可不带附件保存草稿', async () => {
+    it('不支持的文件就地报错且阻止提交，移除错误后可不带附件保存草稿', async () => {
         render(<GameSubmissionForm onSaved={() => {}} />); fillRequired();
-        fireEvent.change(screen.getByLabelText('规则文件', { selector: 'input' }), { target: { files: [new File(['text'], '规则.txt', { type: 'text/plain' })] } });
+        fireEvent.change(screen.getByLabelText('规则文件', { selector: 'input' }), { target: { files: [new File(['text'], '规则.exe', { type: 'application/octet-stream' })] } });
         expect(screen.getByRole('alert')).toHaveTextContent('请选择 PDF');
         fireEvent.click(screen.getByRole('button', { name: '保存草稿' }));
         expect(api.saveGameSubmission).not.toHaveBeenCalled();
@@ -201,7 +201,7 @@ describe('投稿封面选择', () => {
         await waitFor(() => expect(saved).toHaveBeenCalledWith('draft-one'));
         expect(api.uploadSubmissionCover).toHaveBeenCalledWith('test', 'draft-one', image);
         expect(api.submitGameSubmission).not.toHaveBeenCalled();
-        fireEvent.click(screen.getByRole('button', { name: '提交审核' }));
+        fireEvent.click(screen.getByRole('button', { name: '发布游戏' }));
         await waitFor(() => expect(api.submitGameSubmission).toHaveBeenCalledWith('test', 'draft-one'));
         expect(api.saveGameSubmission).toHaveBeenLastCalledWith('test', expect.objectContaining({ name: '林间探险', url: 'https://example.com/game', description: '与朋友一起探索森林。' }), 'draft-one');
     });

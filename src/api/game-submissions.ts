@@ -5,6 +5,7 @@ export interface GameSubmissionDraft {
     name: string;
     url: string;
     category: string;
+    gameMode?: import('../shared/gameCategories').GameMode;
     minPlayers?: number;
     maxPlayers?: number;
     durationMinutes?: number;
@@ -16,6 +17,7 @@ export interface GameSubmissionDraft {
 export interface GameSubmissionRecord extends GameSubmissionDraft {
     webZipName?: string;
     rulesDocument?: GameRulesDocument;
+    rulesDocuments?: GameRulesDocument[];
     submissionId: string;
     coverUrl: string;
     status: 'draft' | 'pending' | 'approved' | 'rejected';
@@ -59,4 +61,4 @@ export const uploadSubmissionRules = (token: string, id: string, file: File) => 
     const form = new FormData(); form.append('file', file);
     return request<{ rulesDocument: GameRulesDocument }>(token, `/${encodeURIComponent(id)}/rules`, 'POST', form);
 };
-export const removeSubmissionRules = (token: string, id: string) => request<{ removed: boolean }>(token, `/${encodeURIComponent(id)}/rules`, 'DELETE');
+export const removeSubmissionRules = (token: string, id: string, url?: string) => request<{ removed: boolean }>(token, `/${encodeURIComponent(id)}/rules${url ? `?url=${encodeURIComponent(url)}` : ''}`, 'DELETE');

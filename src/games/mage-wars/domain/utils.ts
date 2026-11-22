@@ -60,6 +60,23 @@ export function resolveMageWarsWallEdgeZones(
     return [left, right];
 }
 
+/** 两条墙边界只有在几何端点相接时才能延伸。 */
+export function areMageWarsWallEdgesConnected(core: MageWarsCore, first: MageWarsWallEdgeId, second: MageWarsWallEdgeId): boolean {
+    const endpoints = (edge: MageWarsWallEdgeId): string[] => {
+        const zones = resolveMageWarsWallEdgeZones(core, edge);
+        if (!zones) return [];
+        const left = getArenaZone(core, zones[0])!;
+        const right = getArenaZone(core, zones[1])!;
+        if (left.row === right.row) {
+            const column = Math.max(left.col, right.col);
+            return [`${left.row}:${column}`, `${left.row + 1}:${column}`];
+        }
+        const row = Math.max(left.row, right.row);
+        return [`${row}:${left.col}`, `${row}:${left.col + 1}`];
+    };
+    return first !== second && endpoints(first).some((point) => endpoints(second).includes(point));
+}
+
 export function getMageWarsWallForEdge(
     core: MageWarsCore,
     edgeId: MageWarsWallEdgeId,

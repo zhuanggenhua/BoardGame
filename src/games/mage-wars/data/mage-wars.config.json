@@ -736,6 +736,12 @@
       "description": "月光妖精"
     },
     {
+      "id": "spell-card-2905-frame",
+      "path": "atlas://public/assets/atlas-configs/mage-wars/apprentice-spell-atlases.json#2905",
+      "kind": "atlas-frame",
+      "description": "花仙魔宠菲蕾拉"
+    },
+    {
       "id": "spell-card-2906-frame",
       "path": "atlas://public/assets/atlas-configs/mage-wars/apprentice-spell-atlases.json#2906",
       "kind": "atlas-frame",
@@ -5781,7 +5787,9 @@
         "cardId": 2500,
         "spellType": "魔物",
         "spellActionSpeed": "quick",
-        "typeLine": "魔物",
+        "typeLine": "魔物 / 墙体",
+        "schoolLine": "火焰",
+        "wallExtendable": true,
         "level": 2,
         "range": "0-1",
         "targetRule": "墙体边界",
@@ -5829,8 +5837,10 @@
         "cardId": 25700,
         "spellType": "魔物",
         "spellActionSpeed": "quick",
-        "typeLine": "魔物",
-        "level": 2,
+        "typeLine": "魔物 / 墙体",
+        "schoolLine": "自然",
+        "wallExtendable": true,
+        "level": 1,
         "range": "0-1",
         "targetRule": "墙体边界",
         "sourceContract": "docs/games/mage-wars/rule/standard-starting-spellbooks.md",
@@ -8060,6 +8070,39 @@
       }
     },
     {
+      "id": "spell-2905",
+      "objectType": "card",
+      "name": "花仙魔宠菲蕾拉",
+      "cost": { "mana": 12, "raw": "12" },
+      "stats": { "life": 6, "armor": 0 },
+      "tags": ["source-card", "deck-29", "生物"],
+      "text": "魔宠。飞行。小型。传奇。限定自然法师。花仙魔宠菲蕾拉仅能施放结界类法术。",
+      "assetRefs": ["spell-card-2905-frame", "spell-card-back"],
+      "data": {
+        "cardId": 2905,
+        "spellType": "生物",
+        "spellActionSpeed": "standard",
+        "typeLine": "生物 / 妖精",
+        "schoolLine": "自然",
+        "level": 3,
+        "targetRule": "0-0` / 区域",
+        "attackOrTraitLine": "以太之触：快速近战 2 骰，以太；防御图标 6+ / ∞；魔宠；飞行；小型；传奇",
+        "combatProfiles": {
+          "attacks": [{ "id": "attack-0", "name": "以太之触", "action": "quick", "rangeKind": "melee", "diceCount": 2, "pierce": 0, "strikeCount": 1, "damageTypes": ["aether"] }],
+          "defenses": [{ "id": "defense-0", "minRoll": 6, "usesPerRound": null }]
+        },
+        "sourceContract": "docs/games/mage-wars/rule/familiar-spellcasting-card-contract.md",
+        "contractStatus": "locked",
+        "requiresCodeSupport": false,
+        "atlasId": "spell-creature-core-b-atlas",
+        "atlasCardId": 2905,
+        "deck": 29,
+        "slot": 5,
+        "frame": { "left": 0.714286, "top": 0, "width": 0.142857, "height": 0.25 },
+        "spellcastingSource": { "abilityId": "mw.source.2905.familiar", "kind": "familiar", "phase": "creatureAction", "allowedSpellTypes": ["结界"], "channeling": 1 }
+      }
+    },
+    {
       "id": "spell-2906",
       "objectType": "card",
       "name": "野性山猫",
@@ -8250,7 +8293,7 @@
               "damageTypes": []
             }
           ],
-          "defenses": []
+          "defenses": [{ "id": "defense-0", "minRoll": 6, "usesPerRound": null }]
         },
         "sourceContract": "docs/games/mage-wars/rule/familiar-spellcasting-card-contract.md",
         "contractStatus": "locked",
@@ -8273,7 +8316,7 @@
             "咒语"
           ],
           "maxSpellLevel": 2,
-          "channeling": 3
+          "channeling": 1
         },
         "standardStartingRulesName": "乌鸦魔宠胡金",
         "standardStartingMageIds": [

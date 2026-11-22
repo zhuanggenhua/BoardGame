@@ -13,7 +13,7 @@ const entry: GameManifestEntry = {
     playerOptions: [2, 3, 4],
     /** 最佳游玩人数：3 人 */
     bestPlayers: [3],
-    tags: ['card_driven', 'casual'],
+    tags: ['card_driven', 'casual', 'fantasy', 'science-fiction'],
     allowLocalMode: false,
     setupOptions: {
         expansions: {

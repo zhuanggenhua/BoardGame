@@ -33,6 +33,8 @@ async function request<T>(path: string, options: { token?: string | null; guestK
     return body as T;
 }
 const id = (value: string) => encodeURIComponent(value);
+export const deleteReviewedGame = (token: string, gameId: string) =>
+    request<{ deleted: boolean }>(`/creator-review/games/${id(gameId)}`, { token, method: 'DELETE' });
 export type ExternalRoomIdentity = { token?: string | null; guestKey?: string };
 export const createExternalRoom = (identity: ExternalRoomIdentity, data: { gameId: string; capacity?: number; expectedEntry: string; settings: ExternalRoomSettings; roomName?: string; password?: string }) =>
     request<ExternalRoomView>('/external-rooms', { ...identity, method: 'POST', data });
@@ -48,6 +50,8 @@ export const leaveExternalRoom = (identity: ExternalRoomIdentity, roomId: string
     request<{ left: true }>(`/external-rooms/${id(roomId)}`, { ...identity, method: 'DELETE', keepalive: true });
 const upload = (file: File) => { const data = new FormData(); data.append('file', file); return data; };
 export const listExternalGames = () => request<{ items: ExternalGame[] }>('/external-games');
+export const recordExternalDiscoveryView = (token: string, gameId: string) =>
+    request<{ recorded: boolean }>(`/external-games/${id(gameId)}/discovery-view`, { token, method: 'POST' });
 type NativeRoomIdentity = ExternalRoomIdentity;
 export const listExternalRooms = (gameId: string) =>
     request<{ rooms: ExternalRoomListing[] }>(`/external-rooms?gameId=${id(gameId)}`);
@@ -70,7 +74,7 @@ export const uploadOwnedCover = (token: string, gameId: string, file: File) =>
     request<{ coverUrl: string }>(`/external-games/${id(gameId)}/cover`, { token, method: 'POST', data: upload(file) });
 export const uploadOwnedRules = (token: string, gameId: string, file: File) =>
     request<{ rulesDocument: GameRulesDocument }>(`/external-games/${id(gameId)}/rules`, { token, method: 'POST', data: upload(file) });
-export const removeOwnedRules = (token: string, gameId: string) => request<{ removed: boolean }>(`/external-games/${id(gameId)}/rules`, { token, method: 'DELETE' });
+export const removeOwnedRules = (token: string, gameId: string, url?: string) => request<{ removed: boolean }>(`/external-games/${id(gameId)}/rules${url ? `?url=${encodeURIComponent(url)}` : ''}`, { token, method: 'DELETE' });
 export const listCreatorClaims = (token: string) => request<{ items: CreatorClaim[] }>('/creator-claims', { token });
 export const createCreatorClaim = (token: string, data: { gameId: string; profileUrl: string; explanation: string }) =>
     request<CreatorClaim>('/creator-claims', { token, method: 'POST', data });
@@ -82,14 +86,12 @@ export const startExternalSession = (token: string, gameId: string) => request<{
 export const updateExternalSession = (token: string, sessionId: string, data: { sequence: number; active: boolean; elapsedMs: number; offsetMs: number; ended?: boolean }) =>
     request<{ accepted: boolean; duplicate?: boolean }>(`/external-games/sessions/${id(sessionId)}`, { token, method: 'PUT', data, keepalive: true });
 export const getExternalHistory = (token: string) => request<ExternalPlayHistory>('/external-games/history', { token });
-export interface CreatorReviewQueue { submissions: GameSubmissionRecord[]; claims: CreatorClaim[]; games: ExternalGame[]; }
+export interface CreatorReviewQueue { submissions: GameSubmissionRecord[]; claims: CreatorClaim[]; games: (ExternalGame & { submissionId?: string })[]; }
 export const getCreatorReviewQueue = (token: string) => request<CreatorReviewQueue>('/creator-review', { token });
 export const reviewSubmission = (token: string, submissionId: string, data: { decision: 'approved' | 'rejected'; comment?: string; revision: string }) =>
     request<GameSubmissionRecord>(`/creator-review/submissions/${id(submissionId)}`, { token, method: 'POST', data });
 export const reviewClaim = (token: string, claimId: string, data: { decision: 'approved' | 'rejected'; comment: string; evidenceDigest: string; profileControlVerified: boolean; gameRelationshipVerified: boolean }) =>
     request<CreatorClaim>(`/creator-review/claims/${id(claimId)}`, { token, method: 'POST', data });
-export const updateEmbedCheck = (token: string, gameId: string, data: { status: 'unknown' | 'allowed' | 'blocked'; reason: string; url: string }) =>
-    request<ExternalGame>(`/creator-review/games/${id(gameId)}/embed`, { token, method: 'PUT', data });
 export async function getClaimEvidence(token: string, claimId: string, admin = false) {
     const path = admin ? `/creator-review/claims/${id(claimId)}/evidence` : `/creator-claims/${id(claimId)}/evidence`;
     const response = await fetch(`${UGC_API_URL}${path}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });

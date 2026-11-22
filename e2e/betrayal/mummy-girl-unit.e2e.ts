@@ -177,6 +177,11 @@ test.describe("山屋惊魂女孩单位重构", () => {
     await saveScreenshot(page, ROOM_STATE_SCREENSHOT);
 
     await expect(girlSvg).toHaveAttribute("data-three-marker-ready", "");
+    const [left, top, right, bottom] = (await girlSvg.getAttribute("data-tutorial-screen-bounds"))!.split(",").map(Number);
+    await page.mouse.move((left + right) / 2, (top + bottom) / 2);
+    await page.mouse.wheel(0, -650);
+    await page.waitForTimeout(600);
+    await saveScreenshot(page, `${EVIDENCE_DIR}/01b-女孩单位-放大视角.jpg`);
     const groundBounds = (await girlSvg.getAttribute("data-tutorial-screen-bounds"))!;
     await clickBetrayalSceneGirl(girlToken);
     const pickupTransitionBlocker = page.getByTestId("betrayal-visual-transition-blocker");

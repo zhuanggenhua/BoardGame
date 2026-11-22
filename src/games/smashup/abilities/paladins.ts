@@ -18,6 +18,7 @@ import {
     buildValidatedDestroyEvents,
     buildMinionTargetOptions,
     buildStandardDrawEvents,
+    canControllerPlayTitan,
     findMinionByAttachedCard,
     findMinionOnBases,
     getMinionPower,
@@ -54,10 +55,9 @@ function withContinuation<TData extends object>(
     Object.assign(data, { continuationContext });
 }
 
-function getOwnSeraphimInPlay(state: SmashUpCore, playerId: PlayerId): TitanState | undefined {
+function getSeraphimInPlay(state: SmashUpCore): TitanState | undefined {
     return (state.titans ?? []).find(titan =>
         titan.defId === SERAPHIM_DEF_ID
-        && titan.controllerId === playerId
         && titan.location.zone === 'base',
     );
 }
@@ -75,10 +75,10 @@ function playSeraphimHere(
     reason: string,
     options?: { currentTalentMinionUid?: string },
 ): AbilityResult {
-    if (getOwnSeraphimInPlay(ctx.state, ctx.playerId)) return { events: [] };
+    if (getSeraphimInPlay(ctx.state)) return { events: [] };
     const titan = getSetAsideSeraphim(ctx.state, ctx.playerId);
     const base = ctx.state.bases[ctx.baseIndex];
-    if (!titan || !base) return { events: [] };
+    if (!titan || !base || !canControllerPlayTitan(ctx.state, ctx.playerId, titan.uid)) return { events: [] };
     const playEvent = playTitan(titan, ctx.playerId, ctx.baseIndex, reason, ctx.now, base.defId);
     const sourceMinion = ctx.cardUid ? findMinionOnBases(ctx.state, ctx.cardUid)?.minion : undefined;
     const currentTalentMinionUid = options?.currentTalentMinionUid
@@ -94,7 +94,7 @@ function playSeraphimHere(
     const interaction = createSimpleChoice(
         `paladins_seraphim_destroy_${titan.uid}_${ctx.now}`,
         ctx.playerId,
-        'paladins_seraphim.choose_minion',
+        '神圣炽天使：选择这里一个力量不大于 4 的随从消灭',
         buildMinionTargetOptions(destroyTargets, { state: ctx.state, sourcePlayerId: ctx.playerId }),
         { sourceId: 'paladins_seraphim', targetType: 'minion', autoResolveIfSingle: false },
     );
@@ -123,20 +123,7 @@ function countOtherTalentsUsedHereThisTurn(state: SmashUpCore, baseIndex: number
     for (const minion of base.minions) {
         if (minion.controller === playerId && minion.talentUsed) count += 1;
         for (const action of minion.attachedActions) {
-            if (action.ownerId === playerId && action.uid !== currentOngoingUid && action.talentUsed) count += 1;
-        }
-    }
-    for (const action of base.ongoingActions) {
-        if (action.ownerId === playerId && action.uid !== currentOngoingUid && action.talentUsed) count += 1;
-    }
-    for (const titan of state.titans ?? []) {
-        if (
-            titan.controllerId === playerId
-            && titan.location.zone === 'base'
-            && titan.location.baseIndex === baseIndex
-            && titan.talentUsed
-        ) {
-            count += 1;
+            if (minion.controller === playerId && action.ownerId === playerId && action.uid !== currentOngoingUid && action.talentUsed) count += 1;
         }
     }
     return count;
@@ -275,7 +262,7 @@ function paladinsSeniorMentor(ctx: AbilityContext): AbilityResult {
 function paladinsDurandal(ctx: AbilityContext): AbilityResult {
     const host = getHostForAttachedTalent(ctx);
     if (!host) return { events: [] };
-    if (countOtherTalentsUsedHereThisTurn(ctx.state, ctx.baseIndex, ctx.playerId, ctx.cardUid) >= 3) {
+    if (countOtherTalentsUsedHereThisTurn(ctx.state, ctx.baseIndex, ctx.playerId, ctx.cardUid) < 3) {
         return { events: [] };
     }
     return playSeraphimHere(ctx, 'paladins_durandal', { currentTalentMinionUid: host.minion.uid });
@@ -373,7 +360,7 @@ function paladinsSpreadTheOracle(ctx: AbilityContext): AbilityResult {
 function paladinsClimbTheHolyStairs(ctx: AbilityContext): AbilityResult {
     const host = getHostForAttachedTalent(ctx);
     if (!host) return { events: [] };
-    if (getMinionPower(ctx.state, host.minion, host.baseIndex) < 4) return { events: [] };
+    if (host.minion.powerCounters <= 4) return { events: [] };
     const result = playSeraphimHere(ctx, 'paladins_climb_the_holy_stairs', { currentTalentMinionUid: host.minion.uid });
     const events = result.events;
     if (events.length === 0) return { events: [] };

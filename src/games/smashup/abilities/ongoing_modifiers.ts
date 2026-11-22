@@ -22,6 +22,7 @@ import { getBaseDef, getCardDef } from '../data/cards';
 import { isMicrobot } from '../domain/utils';
 import { registerKillerPlantModifiers as registerKillerPlantAbilitiesModifiers } from './killer_plants';
 import { isBaseAbilitySuppressed, isCardSuppressed } from '../domain/ongoingEffects';
+import { countNamedBaseActions } from '../domain/cardNameTraits';
 
 export const COPYCAT_EXPLICIT_COPIED_POWER_DEF_IDS = [
     'shapeshifters_mimic',
@@ -99,7 +100,7 @@ function registerDinosaurModifiers(): void {
                 if (!helpers.matchesRuntimeDefId(ctx.minion.defId, 'dino_war_raptor')) return 0;
                 return helpers.countMinionsOnBaseMatchingRuntimeDefId(ctx, 'dino_war_raptor', {
                     controllerId: ctx.minion.controller,
-                });
+                }) + countNamedBaseActions(ctx.state, ctx.baseIndex, 'dino_war_raptor', ctx.minion.controller);
             },
         },
     ]);

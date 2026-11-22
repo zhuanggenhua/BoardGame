@@ -56,6 +56,18 @@ it('本人棋子直接选择移动，合法地点按钮直接提交目的地', (
  expect(screen.getByRole('button',{name:/玩家2位于/}).hasAttribute('disabled')).toBe(true);
  fireEvent.click(screen.getByTestId('fate-domination-location-shinto'));expect(onLocation).toHaveBeenCalledExactlyOnceWith('shinto');
 });
+it('教程限制移动地点时，未允许的工房和侦察不显示目标标签', () => {
+ const core=createReplayAdapter(FateDominationDomain,'tutorial-move-targets').setup(['0','1','2']).core;
+ core.phase='action';
+ const props={core,locale:'zh-CN',moving:true,legalLocations:['workshop','recon','shinto'] as const,onLocation:vi.fn(),onInspect:vi.fn()};
+ const view=render(<FateMapSurface {...props} canUseLocation={id=>id==='recon'}/>);
+ expect(screen.getByTestId('fate-domination-location-workshop').querySelector('.fd-recon-target-label')).toBeNull();
+ expect(screen.getByTestId('fate-domination-location-workshop')).toHaveClass('is-tutorial-unavailable');
+ expect(screen.getByTestId('fate-domination-location-recon').querySelector('.fd-recon-target-label')).toHaveTextContent('侦察');
+ view.rerender(<FateMapSurface {...props} canUseLocation={id=>id==='workshop'}/>);
+ expect(screen.getByTestId('fate-domination-location-recon').querySelector('.fd-recon-target-label')).toBeNull();
+ expect(screen.getByTestId('fate-domination-location-workshop').querySelector('.fd-recon-target-label')).toHaveTextContent('魔术工房');
+});
 it('神威车轮只高亮指定的事件卡并直接点击目标',()=>{
  const core=createReplayAdapter(FateDominationDomain,'chariot-map-target').setup(['0','1','2']).core;
  const event=core.currentEvents.miyama[0],choose=vi.fn(),inspect=vi.fn();
@@ -95,8 +107,13 @@ it('场地牌使用空点位，给本席可部署点和已部署棋子让位', (
  core.battlefield.miyama.playerIds = ['1', '2'];
  core.players['1'] = { ...core.players['1'], locationId: 'miyama', deploymentSlot: 0 };
  core.players['2'] = { ...core.players['2'], locationId: 'miyama', deploymentSlot: 1 };
- view.rerender(<FateMapSurface {...props}/>);
+ view.rerender(<FateMapSurface {...props} legalLocations={['miyama']}/>);
  expect(fieldCard().hasAttribute('data-fate-field-slot')).toBe(false);
+ const freeDeployment = screen.getByTestId('fate-domination-location-miyama');
+ expect(freeDeployment.dataset.fateSlot).toBe('none');
+ expect(parseFloat(fieldCard().style.left) + parseFloat(fieldCard().style.width)).toBeLessThan(parseFloat(freeDeployment.style.left));
+ fireEvent.click(freeDeployment);
+ expect(onLocation).toHaveBeenLastCalledWith('miyama', null);
  fireEvent.click(fieldCard());
  expect(onInspect).toHaveBeenCalledExactlyOnceWith(servant.skillAssetPaths[servant.skillCards!.indexOf(skill)], skill.name);
 });

@@ -4,6 +4,18 @@ import type { MageWarsArenaObjectState, MageWarsCore, MageWarsPhase, MageWarsSpe
 export type MageWarsSpellcastingSourceKind = 'familiar' | 'spawn-point';
 export type MageWarsSpellCastMode = 'quickcast' | 'action' | 'deployment';
 
+/** 魔宠支付结界施放费；立即展示的展示费由法师支付。 */
+export function resolveMageWarsObjectManaContribution(
+    object: Pick<MageWarsArenaObjectState, 'mana'>,
+    spell: Pick<MageWarsConfigSpellCard, 'spellType' | 'rawCost'>,
+    totalCost: number,
+): number {
+    const castCost = spell.spellType === '结界'
+        ? Number(/^(\d+)/.exec(spell.rawCost ?? '')?.[1] ?? 0)
+        : totalCost;
+    return Math.min(object.mana ?? 0, totalCost, castCost);
+}
+
 export function getMageWarsSpellcastingSourceKind(
     source: MageWarsSpellcastingSource | undefined,
 ): MageWarsSpellcastingSourceKind | undefined {

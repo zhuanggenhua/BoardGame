@@ -8,7 +8,7 @@ import type { FateDominationCore } from '../domain';
 import { engineConfig } from '../game';
 import { buildFateAiLegalActions, chooseFateAiAction, projectFateAiActionOutcome } from '../ai';
 import { fateAbilityUsageKey } from '../domain/abilitySource';
-import { FATE_EVENTS, FATE_SERVANT_BY_ID, FATE_SITUATIONS } from '../data';
+import { FATE_EVENTS, FATE_MASTER_BY_ID, FATE_SERVANT_BY_ID, FATE_SITUATIONS } from '../data';
 import { visibleFatePower } from '../domain/playerView';
 import { FATE_CHARIOT_CHOICE } from '../domain/chariotChoice';
 import { FATE_RIDING_CHOICE_SOURCE } from '../domain/ridingChoice';
@@ -34,6 +34,50 @@ function context(state: MatchState<FateDominationCore>, playerId: string): AiDec
         legalActions: buildFateAiLegalActions({ state: visibleState, playerId }), rulesVersion: null, decisionBudgetMs: 5000, source: 'local',
         difficulty: { level: 'normal', searchDepth: 1, shortlistSize: 8, simulationBudgetMs: 50, randomness: 0, beliefSampleCount: 1, evaluatorProfile: 'basic' } };
 }
+
+it('小圣杯的可用回魔计入 AI 出牌收益，满魔和末回合不虚增收益', () => {
+    const game = match('fate-ai-small-grail');
+    const { core } = game.state;
+    Object.assign(core, { phase: 'action', round: 4, currentPlayerId: '0', situation: FATE_SITUATIONS.find(item => item.id === 'sit1')! });
+    Object.assign(core.players['0'], { masterId: 'm_iliya', locationId: 'workshop', mana: 0,
+        skills: FATE_MASTER_BY_ID.m_iliya.skills!.map((skill, index) => ({ ...skill, id: `${skill.id}:${index}` })),
+        hand: [{ id: 'first', definitionId: 'cardB1' }, { id: 'second', definitionId: 'cardB2' }] });
+    core.battlefield.workshop.playerIds = ['0'];
+    const compare = () => {
+        const ctx = context(game.state, '0');
+        const pair = ctx.legalActions.filter(candidate => candidate.commands[0].type === 'CONFIRM_ATTACK');
+        const up = pair.find(candidate => (candidate.commands[0].payload as { faceDownIds: string[] }).faceDownIds.length === 0)!;
+        const down = pair.find(candidate => (candidate.commands[0].payload as { faceDownIds: string[] }).faceDownIds.length === 2)!;
+        return (projectFateAiActionOutcome({ context: ctx, action: down })!.utilityDelta ?? 0)
+            - (projectFateAiActionOutcome({ context: ctx, action: up })!.utilityDelta ?? 0);
+    };
+    expect(compare()).toBeGreaterThan(0);
+    const ctx = context(game.state, '0');
+    const chosen = ctx.legalActions.find(candidate => candidate.actionId === chooseFateAiAction(ctx)?.actionId)!.commands[0];
+    expect(chosen).toMatchObject({ type: 'CONFIRM_ATTACK', payload: { faceDownIds: expect.arrayContaining(['first', 'second']) } });
+    core.players['0'].mana = 12;
+    expect(compare()).toBe(0);
+    core.players['0'].mana = 0;
+    core.round = 11;
+    expect(compare()).toBe(0);
+});
+
+it('AI 不为小圣杯的一点回魔放弃能进入战场的急行', () => {
+    const game = match('fate-ai-small-grail-move');
+    const { core } = game.state;
+    Object.assign(core, { phase: 'action', round: 4, currentPlayerId: '0', situation: FATE_SITUATIONS.find(item => item.id === 'sit1')!,
+        currentEvents: { miyama: [], shinto: [] } });
+    Object.assign(core.players['0'], { masterId: 'm_iliya', locationId: 'workshop', mana: 5,
+        skills: FATE_MASTER_BY_ID.m_iliya.skills!.map((skill, index) => ({ ...skill, id: `${skill.id}:${index}` })),
+        hand: [{ id: 'rush', definitionId: 'cardSurveil' }, { id: 'basic', definitionId: 'cardB1' }] });
+    core.battlefield.workshop.playerIds = ['0'];
+    core.battlefield.miyama.playerIds = [];
+    core.battlefield.miyama.eventCards = [];
+    const ctx = context(game.state, '0');
+    const chosen = ctx.legalActions.find(candidate => candidate.actionId === chooseFateAiAction(ctx)?.actionId)?.commands[0];
+    expect(chosen).toMatchObject({ type: 'CONFIRM_ATTACK' });
+    expect((chosen!.payload as { faceDownIds: string[] }).faceDownIds).not.toContain('rush');
+});
 
 it('电脑等待当前玩家完成准备，轮到自己时按开局分配的身份完成准备', () => {
     const game = match('fate-ai-setup');

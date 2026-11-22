@@ -1,6 +1,7 @@
 import type { ActionLogEntry, ActionLogSegment, Command, GameEvent, MatchState } from '../../engine/types';
 import { FATE_ATTACK_BY_ID, FATE_MASTERS } from './data';
 import { resolveFatePlayerAbility } from './domain/abilityRegistry';
+import { FATE_SMALL_GRAIL_SOURCE } from './domain/rules';
 import type { FateBattleScoreAdjustedEvent, FateDefeatDeclaredEvent, FateDefeatPreventedEvent, FateDominationCore, LocationId } from './domain/types';
 
 export const FATE_LOG_COMMANDS = [
@@ -88,6 +89,10 @@ export function formatFateActionLog(args: Parameters<typeof formatFateCommandLog
         entries.push({ id, timestamp, actorId, kind, segments: [label] });
     };
     for (const event of args.events) {
+        if (event.type === 'FATE_MANA_GAINED' && (event.payload as { sourceId?: string }).sourceId === FATE_SMALL_GRAIL_SOURCE) {
+            const { playerId } = event.payload as { playerId: string };
+            append(`fate-small-grail-${playerId}-${sequence}`, playerId, event.type, segment('smallGrailMana'));
+        }
         if (event.type === 'FATE_DEFEAT_DECLARED') {
             const { playerId, markerId } = (event as FateDefeatDeclaredEvent).payload;
             append(`fate-defeat-${markerId}-${sequence}`, playerId, event.type, segment('battleDefeat'));

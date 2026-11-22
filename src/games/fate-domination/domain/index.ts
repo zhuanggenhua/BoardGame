@@ -12,6 +12,7 @@ import type { FateDominationCommand, FateDominationCore, FateDominationEvent } f
 import { resolveFateMovement } from './movement';
 import { resolveFateAbilityDefinition } from './abilityRegistry';
 import { canSufferFateDefeat, fateEliminationOutcome, normalizeFateRuleState } from './mechanics';
+import { capFateMana, FATE_SMALL_GRAIL_SOURCE } from './rules';
 
 export const FateDominationDomain: DomainCore<FateDominationCore, FateDominationCommand, FateDominationEvent> = {
     gameId: 'fate-domination',
@@ -61,6 +62,10 @@ export const FateDominationDomain: DomainCore<FateDominationCore, FateDomination
     execute,
     reduce,
     commitEvent: ({ state, event }) => {
+        if (event.type === 'FATE_MANA_GAINED' && event.payload.sourceId === FATE_SMALL_GRAIL_SOURCE) {
+            const player = state.core.players[event.payload.playerId];
+            if (player.eliminated || capFateMana(player.masterId, player.mana + event.payload.amount) === player.mana) return null;
+        }
         if (event.type === 'FATE_DEFEAT_DECLARED') {
             const verdict = canSufferFateDefeat(
                 state.core,

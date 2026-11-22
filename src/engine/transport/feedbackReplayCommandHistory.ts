@@ -16,6 +16,20 @@ export type FeedbackReplayCommandRecord = FeedbackReplayTriggerReference & {
     stateSnapshotPartial?: boolean;
 };
 
+/** 已知实时选项生成器无法被 structuredClone 克隆；避免先复制整份状态再失败重试。 */
+function hasLiveOptionsGenerator(state: MatchState<unknown>): boolean {
+    const hasGenerator = (candidate: MatchState<unknown>) => {
+        const interaction = candidate.sys?.interaction;
+        if (!interaction) return false;
+        return [interaction.current, ...(interaction.queue ?? [])].some(
+            (entry) => typeof (entry?.data as { optionsGenerator?: unknown } | undefined)?.optionsGenerator === 'function',
+        );
+    };
+    return hasGenerator(state) || (state.sys?.undo?.snapshots ?? []).some(
+        (snapshot) => snapshot != null && typeof snapshot === 'object' && hasGenerator(snapshot as MatchState<unknown>),
+    );
+}
+
 /** Recent authoritative command boundaries let a first-trigger report replay the exact action. */
 export class FeedbackReplayCommandHistory {
     private readonly matches = new Map<string, FeedbackReplayCommandRecord[]>();
@@ -40,7 +54,10 @@ export class FeedbackReplayCommandHistory {
             const commandPayload = structuredClone(record.commandPayload);
             let stateSnapshotPartial = false;
             let states: { stateBefore: MatchState<unknown>; stateAfter: MatchState<unknown> };
-            try {
+            if (hasLiveOptionsGenerator(record.stateBefore) || hasLiveOptionsGenerator(record.stateAfter)) {
+                states = cloneSnapshotState({ stateBefore: record.stateBefore, stateAfter: record.stateAfter });
+                stateSnapshotPartial = true;
+            } else try {
                 states = structuredClone({ stateBefore: record.stateBefore, stateAfter: record.stateAfter });
             } catch {
                 // 交互选项生成器可以是函数；保留内存快照，同时显式标记持久回放不完整。

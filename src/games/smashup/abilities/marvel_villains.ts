@@ -1748,6 +1748,11 @@ export function registerMarvelVillainsAbilities(): void {
             variantPolicy: 'baseOnly',
             modifier: ctx => -2 * ctx.base.minions.filter(minion => minion.defId === 'sinister_six_electro').length,
         },
+        {
+            sourceDefId: 'sinister_six_electro_pod',
+            variantPolicy: 'baseOnly',
+            modifier: ctx => -2 * ctx.base.minions.filter(minion => minion.defId === 'sinister_six_electro_pod').length,
+        },
     ]);
 
     registerProtection('masters_of_evil_ball_and_chain', 'destroy', ctx => (

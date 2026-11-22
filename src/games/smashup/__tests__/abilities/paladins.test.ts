@@ -57,6 +57,39 @@ describe('Paladins DIY faction playable behavior', () => {
         expect(seraphim?.location).toMatchObject({ zone: 'base', baseIndex: 0 });
     });
 
+    it('Roland cannot summon another Seraphim while one is already in play', () => {
+        const core = makeState({
+            titans: [makeSeraphim('0'), makeSeraphim('1', 'base')],
+            bases: [makeBase('test_base', [makeMinion('roland', 'paladins_roland', '0', 5, { powerCounters: 4 })])],
+        });
+        const result = runCommand(makeMatchState(core), {
+            type: SU_COMMANDS.USE_TALENT, playerId: '0', payload: { minionUid: 'roland', baseIndex: 0 },
+        } as any);
+        expect(result.finalState.core.titans?.find(titan => titan.uid === 'seraphim-0')?.location.zone).toBe('setaside');
+    });
+
+    it('Roland does not trigger Seraphim entry effects when another own titan prevents the summon', () => {
+        const otherTitan = { ...makeSeraphim('0', 'base', 1), uid: 'other-titan', defId: 'frankenstein_the_bride' };
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { deck: [makeCard('drawn', 'paladins_novice_knight', 'minion', '0')] }),
+                '1': makePlayer('1'),
+            },
+            titans: [makeSeraphim('0'), otherTitan],
+            bases: [
+                makeBase('test_base', [makeMinion('roland', 'paladins_roland', '0', 5, { powerCounters: 4 }), makeMinion('enemy', 'alien_invader', '1', 3)]),
+                makeBase('other_base', []),
+            ],
+        });
+        const result = runCommand(makeMatchState(core), {
+            type: SU_COMMANDS.USE_TALENT, playerId: '0', payload: { minionUid: 'roland', baseIndex: 0 },
+        } as any);
+        expect(result.finalState.core.titans?.find(titan => titan.uid === 'seraphim-0')?.location.zone).toBe('setaside');
+        expect(result.finalState.core.players['0'].deck.map(card => card.uid)).toContain('drawn');
+        expect(result.events.some(event => event.type === SU_EVENTS.TITAN_PLAYED)).toBe(false);
+        expectNoPrompt(result.finalState);
+    });
+
     it('Devout Pastor draws then lets the player choose one hand card to discard when no own titan is here', () => {
         const core = makeState({
             players: {
@@ -146,6 +179,9 @@ describe('Paladins DIY faction playable behavior', () => {
                 makeMinion('host', 'paladins_novice_knight', '0', 2, {
                     attachedActions: [{ uid: 'durandal', defId: 'paladins_durandal', ownerId: '0' }],
                 }),
+                makeMinion('used-1', 'paladins_devout_pastor', '0', 4, { talentUsed: true }),
+                makeMinion('used-2', 'paladins_senior_mentor', '0', 2, { talentUsed: true }),
+                makeMinion('used-3', 'paladins_roland', '0', 5, { talentUsed: true }),
             ])],
         });
 
@@ -155,14 +191,14 @@ describe('Paladins DIY faction playable behavior', () => {
             payload: { ongoingCardUid: 'durandal', baseIndex: 0 },
         } as any);
         expect(durandal.finalState.core.titans?.find(titan => titan.uid === 'seraphim-0')?.location).toMatchObject({ zone: 'base', baseIndex: 0 });
-        expect(durandal.finalState.core.titans?.find(titan => titan.uid === 'seraphim-0')?.powerCounters).toBe(1);
+        expect(durandal.finalState.core.titans?.find(titan => titan.uid === 'seraphim-0')?.powerCounters).toBe(4);
 
         const climbCore = makeState({
             players: { '0': makePlayer('0'), '1': makePlayer('1') },
             titans: [makeSeraphim('0')],
             bases: [makeBase('test_base', [
                 makeMinion('host', 'paladins_novice_knight', '0', 2, {
-                    powerCounters: 3,
+                    powerCounters: 5,
                     attachedActions: [{ uid: 'stairs', defId: 'paladins_climb_the_holy_stairs', ownerId: '0' }],
                 }),
             ])],
@@ -177,6 +213,28 @@ describe('Paladins DIY faction playable behavior', () => {
         expect(climb.finalState.core.titans?.find(titan => titan.uid === 'seraphim-0')?.powerCounters).toBe(1);
         expect(climb.finalState.core.bases[0].minions[0].attachedActions.map(action => action.uid)).not.toContain('stairs');
         expect(climb.finalState.core.players['0'].hand.map(card => card.uid)).toContain('stairs');
+    });
+
+    it('attached talents do not summon Seraphim below the card thresholds', () => {
+        for (const [defId, counters] of [['paladins_durandal', 0], ['paladins_climb_the_holy_stairs', 4]] as const) {
+            const core = makeState({
+                titans: [makeSeraphim('0')],
+                bases: [makeBase('test_base', [
+                    makeMinion('host', 'paladins_novice_knight', '0', 2, {
+                        powerCounters: counters,
+                        attachedActions: [{ uid: 'attached', defId, ownerId: '0' }],
+                    }),
+                    makeMinion('used-1', 'paladins_devout_pastor', '0', 4, { talentUsed: true }),
+                    makeMinion('used-2', 'paladins_senior_mentor', '0', 2, { talentUsed: true }),
+                ])],
+            });
+            const result = runCommand(makeMatchState(core), {
+                type: SU_COMMANDS.USE_TALENT, playerId: '0',
+                payload: { ongoingCardUid: 'attached', baseIndex: 0 },
+            } as any);
+            expect(result.finalState.core.titans?.find(titan => titan.uid === 'seraphim-0')?.location.zone).toBe('setaside');
+            expect(result.finalState.core.bases[0].minions[0].attachedActions.map(action => action.uid)).toContain('attached');
+        }
     });
 
     it('Seraphim draw can reshuffle discard when the deck is empty', () => {

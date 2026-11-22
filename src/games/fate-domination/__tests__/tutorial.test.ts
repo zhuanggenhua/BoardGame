@@ -204,19 +204,19 @@ it.each(['workshop','shinto'])('后续手动部署到 %s 后沿真实局面完�
             expect(state.core).toEqual(selectedState);
             expect(state.sys.tutorial.step?.id).toBe(selectedStep);
             expect(state.sys.tutorial.route).toEqual(selectedRoute);
-            while(target==='shinto'&&state.sys.tutorial.aiActions?.length){
+            while(state.sys.tutorial.aiActions?.length){
                 const pending=state.sys.tutorial.step!;
                 for(const action of pending.aiActions ?? [])send(action.commandType,action.payload,action.playerId,true);
                 send('SYS_TUTORIAL_AI_CONSUMED',{stepId:pending.id});
                 if(state.sys.tutorial.step?.id===pending.id)send('SYS_TUTORIAL_NEXT',{reason:pending.autoAdvanceAfterAi===false?'manual':'auto'});
             }
-            if(target==='shinto'){
-                send('SYS_TUTORIAL_PREVIOUS',{});
-                expect(state.sys.tutorial.step?.id).toBe(step.id);
-                expect(state.core.players['0'].locationId).toBeNull();
-                expect(fateTutorialAllows(state.sys.tutorial,alternative.type,alternative.payload)).toBe(true);
-                send(alternative.type,alternative.payload);
-            }
+            expect(state.sys.tutorial.step?.hideOverlay, `${target} 分支自动步骤后应显示可回退教程: ${JSON.stringify(state.sys.tutorial.step)}`).not.toBe(true);
+            if(target==='workshop') expect(state.sys.tutorial.step?.content).toBe('你不在深山町，仍需结算这个战场。');
+            send('SYS_TUTORIAL_PREVIOUS',{});
+            expect(state.sys.tutorial.step?.id).toBe(step.id);
+            expect(state.core.players['0'].locationId).toBeNull();
+            expect(fateTutorialAllows(state.sys.tutorial,alternative.type,alternative.payload)).toBe(true);
+            send(alternative.type,alternative.payload);
             continue;
         }
         if(step.fateCommand)send(step.fateCommand.type,step.fateCommand.payload);

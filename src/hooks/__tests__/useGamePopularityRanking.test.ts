@@ -9,6 +9,13 @@ afterEach(() => {
 });
 
 describe('buildBalancedPopularityByGameId', () => {
+    it('近期活跃游戏不会被历史累计数据永久压住', () => {
+        const scores = buildBalancedPopularityByGameId([
+            { gameName: 'old', count: 1000, totalDuration: 100000, recentCount: 0, recentDuration: 0 },
+            { gameName: 'active', count: 20, totalDuration: 2000, recentCount: 20, recentDuration: 2000 },
+        ]);
+        expect(scores.active).toBeGreaterThan(scores.old);
+    });
     it('会综合对局数量和游玩时长计算热度分，而不是只看单一指标', () => {
         const popularityByGameId = buildBalancedPopularityByGameId([
             { gameName: 'quick-duels', totalDuration: 1_000, count: 20 },
