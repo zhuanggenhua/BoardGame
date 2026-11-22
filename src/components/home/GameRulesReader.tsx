@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Markdown from 'react-markdown';
+import { useTranslation } from 'react-i18next';
 import { PdfRulesViewer } from './PdfRulesViewer';
 import './game-rules-reader.css';
 
 type RulesSource = { text: string } | { url: string; name: string };
 export function GameRulesReader({ title, sources, onClose }: { title: string; sources: RulesSource[]; onClose: () => void }) {
+    const { t } = useTranslation('lobby');
     const [selected, setSelected] = useState(0);
     const source = sources[selected];
     const [text, setText] = useState('text' in source ? source.text : '');
@@ -22,10 +24,10 @@ export function GameRulesReader({ title, sources, onClose }: { title: string; so
         return () => controller.abort();
     }, [source, isPdf]);
     return createPortal(<div className="rules-reader-backdrop" onClick={onClose}>
-        <section className="rules-reader" role="dialog" aria-modal="true" aria-label={`${title}游戏规则`} onClick={event => event.stopPropagation()}>
-            <header><strong>{title} · 游戏规则</strong>{sources.length > 1 && <select aria-label="选择规则文件" value={selected} onChange={event => { setSelected(Number(event.target.value)); setError(false); }}>{sources.map((item, index) => <option key={index} value={index}>{'name' in item ? item.name : '规则'}</option>)}</select>}<button type="button" onClick={onClose} aria-label="关闭规则">×</button></header>
+        <section className="rules-reader" role="dialog" aria-modal="true" aria-label={t('platform.gameRules.dialogLabel', { title })} onClick={event => event.stopPropagation()}>
+            <header><strong>{t('platform.gameRules.heading', { title })}</strong>{sources.length > 1 && <select aria-label={t('platform.gameRules.chooseFile')} value={selected} onChange={event => { setSelected(Number(event.target.value)); setError(false); }}>{sources.map((item, index) => <option key={index} value={index}>{'name' in item ? item.name : t('platform.gameRules.fileOption')}</option>)}</select>}<button type="button" onClick={onClose} aria-label={t('platform.gameRules.close')}>×</button></header>
             {isPdf && 'url' in source ? <PdfRulesViewer key={source.url} url={source.url} />
-                : <article key={selected} className="rules-reader-text">{error ? '规则加载失败，请稍后重试。' : <Markdown skipHtml>{text}</Markdown>}</article>}
+                : <article key={selected} className="rules-reader-text">{error ? t('platform.gameRules.loadFailed') : <Markdown skipHtml>{text}</Markdown>}</article>}
         </section>
     </div>, document.body);
 }

@@ -143,8 +143,8 @@ export function GameSubmissionForm({ record, ownedGame, onSaved, onDraftSaved, h
                 {source?.category && source.category !== 'uncategorized' && !GAME_CATEGORIES.some(([id]) => id === source.category) && <option value={source.category}>{source.category}</option>}
                 {GAME_CATEGORIES.map(([id, label]) => <option key={id} value={id}>{t(`common:category.${id}`, { defaultValue: label })}</option>)}
             </select></label>
-            <label>游戏模式<select name="gameMode" defaultValue={source?.gameMode ?? ''}>
-                <option value="">未填写</option>{GAME_MODES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            <label>{t('platform.uploadWorkspace.gameMode')}<select name="gameMode" defaultValue={source?.gameMode ?? ''}>
+                <option value="">{t('platform.uploadWorkspace.notProvided')}</option>{GAME_MODES.map(([id, label]) => <option key={id} value={id}>{t(`platform.gameModes.${id}`, { defaultValue: label })}</option>)}
             </select></label>
             <fieldset className="platform-upload-players"><legend>{t('platform.uploadWorkspace.players')}</legend><div className="platform-player-range">
                 <select name="minPlayers" aria-label={t('platform.uploadWorkspace.minPlayers')} defaultValue={source?.minPlayers ?? ''}><option value="">{t('platform.uploadWorkspace.notProvided')}</option>{Array.from({ length: 16 }, (_, i) => <option key={i + 1}>{i + 1}</option>)}</select>

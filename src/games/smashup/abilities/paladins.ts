@@ -96,7 +96,7 @@ function playSeraphimHere(
         ctx.playerId,
         '神圣炽天使：选择这里一个力量不大于 4 的随从消灭',
         buildMinionTargetOptions(destroyTargets, { state: ctx.state, sourcePlayerId: ctx.playerId }),
-        { sourceId: 'paladins_seraphim', targetType: 'minion', autoResolveIfSingle: false },
+        { sourceId: 'paladins_seraphim', titleKey: 'ui.paladins_seraphim_destroy_title', targetType: 'minion', autoResolveIfSingle: false },
     );
     return { events, matchState: queueInteraction(ctx.matchState, interaction) };
 }

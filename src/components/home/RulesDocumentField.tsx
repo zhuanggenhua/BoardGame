@@ -49,7 +49,7 @@ export function RulesDocumentField({ document, documents, file, files, disabled,
         <button type="button" className="platform-rules-picker" disabled={disabled} onClick={() => input.current?.click()}>
             <Upload size={20} aria-hidden="true" /><span>{t('platform.uploadWorkspace.addRulesFile')}</span>
         </button>
-        <small className="platform-rules-help">PDF、TXT、Markdown，最大 10 MB</small>
+        <small className="platform-rules-help">{t('platform.uploadWorkspace.rulesFileHelp')}</small>
         {error && <p role="alert" className="platform-rules-error"><span>{error}</span>{!selected.length && <button type="button" className="platform-rules-remove" disabled={disabled}
             aria-label={t('platform.uploadWorkspace.removeRulesFile')} onClick={onRemove}><X size={18} /></button>}</p>}
     </div>;
