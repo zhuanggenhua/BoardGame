@@ -96,7 +96,7 @@ const PRE_PUSH_GAME_E2E_FLOW_TARGETS = {
   },
   smashup: {
     target: 'e2e/smashup/smashup-online-ai-faction-select.e2e.ts',
-    testNamePattern: 'SmashUp 四人房 host + 3 AI 自动选派系应完整跑通并回到 playCards',
+    testNamePattern: 'SmashUp 四人房真人和三个 AI 选派系后完成一轮交接',
   },
   dicethrone: {
     target: 'e2e/dicethrone/dicethrone-golden-full-flow.e2e.ts',
