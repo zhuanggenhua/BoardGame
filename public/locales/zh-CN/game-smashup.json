@@ -365,6 +365,7 @@
     "diy_clowns_clown_girl_title": "小丑女：选择从牌库弃置的行动牌",
     "diy_clowns_mcdonald_clown_title": "麦当劳小丑：选择一张展示的行动加入手牌",
     "diy_clowns_dancing_clown_title": "跳舞小丑：是否打出随机选择的标准行动？",
+    "diy_clowns_silent_clown_title": "沉默小丑：选择一张弃牌堆行动或跳过",
     "base_diy_clowns_circus_tent_title": "马戏篷：是否弃掉展示的行动牌？",
     "base_diy_clowns_circus_tent_discard_option": "弃掉行动牌",
     "base_diy_clowns_circus_tent_keep_option": "放回牌库顶",

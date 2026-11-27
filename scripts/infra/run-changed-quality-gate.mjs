@@ -19,7 +19,7 @@ const isPreCommitMode = mode === 'pre-commit';
 const skipLintInQualityGate = process.env.QUALITY_GATE_SKIP_LINT === '1';
 const isDryRun = process.env.QUALITY_GATE_DRY_RUN === '1';
 const targetHeadRef = (process.env.QUALITY_GATE_HEAD || 'HEAD').trim() || 'HEAD';
-const CACHE_SCHEMA_VERSION = 2;
+const CACHE_SCHEMA_VERSION = 3;
 const ZERO_SHA_PATTERN = /^0{40}$/;
 const prePushInput = isPrePushMode ? readPrePushInput() : '';
 const prePushRefs = parsePrePushRefs(prePushInput);
@@ -1280,8 +1280,10 @@ function collectCommands(files, baseRef, affectsTypecheck) {
     commands.push({
       label: 'i18n',
       reason: '存在 i18n 相关改动',
-      command: 'npm',
-      args: ['run', 'i18n:check'],
+      command: isPrePushMode ? process.execPath : 'npm',
+      args: isPrePushMode
+        ? ['scripts/infra/verify-commit-i18n.mjs', ...new Set([resolveTargetHeadRef(), ...prePushRefs.map((ref) => resolveCommitSha(ref.localSha)).filter(Boolean)])]
+        : ['run', 'i18n:check'],
     });
   }
 

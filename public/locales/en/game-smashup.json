@@ -415,6 +415,7 @@
     "diy_clowns_clown_girl_title": "Clown Girl: choose an action to discard from your deck",
     "diy_clowns_mcdonald_clown_title": "McDonald Clown: choose a revealed action to put into your hand",
     "diy_clowns_dancing_clown_title": "Dancing Clown: play the randomly chosen standard action?",
+    "diy_clowns_silent_clown_title": "Silent Clown: choose an action from your discard pile or skip",
     "base_diy_clowns_circus_tent_title": "Circus Tent: discard the revealed action card?",
     "base_diy_clowns_circus_tent_discard_option": "Discard the action",
     "base_diy_clowns_circus_tent_keep_option": "Put it back on top",

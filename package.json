@@ -338,6 +338,7 @@
     "smtp-server": "^3.21.1",
     "supertest": "^6.3.4",
     "tailwindcss": "^4.1.18",
+    "tar": "^7.5.11",
     "ts-node": "^10.9.2",
     "tsx": "^4.21.0",
     "typescript": "~5.9.3",

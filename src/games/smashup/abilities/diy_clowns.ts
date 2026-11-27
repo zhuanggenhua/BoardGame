@@ -756,7 +756,7 @@ function diyClownsSilentClown(ctx: AbilityContext): AbilityResult {
     if (!choices.length) return { events: [] };
     const interaction = createSimpleChoice(`diy_clowns_silent_clown_${ctx.cardUid}_${ctx.now}`, ctx.playerId,
         '沉默小丑：选择一张弃牌堆行动或跳过', [createSkipOption(), ...choices],
-        { sourceId: 'diy_clowns_silent_clown', targetType: 'discard', autoResolveIfSingle: false, responseValidationMode: 'live' });
+        { sourceId: 'diy_clowns_silent_clown', titleKey: 'ui.diy_clowns_silent_clown_title', targetType: 'discard', autoResolveIfSingle: false, responseValidationMode: 'live' });
     interaction.data.continuationContext = { sourceId: `diy_clowns_silent_clown:${ctx.cardUid}`, sourceCardUid: ctx.cardUid,
         sourceBaseIndex: ctx.baseIndex };
     return { events: [], matchState: queueInteraction(ctx.matchState, interaction) };
