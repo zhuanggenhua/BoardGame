@@ -2,12 +2,14 @@ import type { MatchState, PlayerId, RandomFn } from '../../../engine/types';
 import { createSimpleChoice, queueInteraction } from '../../../engine/systems/InteractionSystem';
 import { getBaseDef, getCardDef } from '../data/cards';
 import { registerInteractionHandler } from '../domain/abilityInteractionHandlers';
-import { registerSimpleAbility, resolveOnPlay } from '../domain/abilityRegistry';
+import { registerSimpleAbility } from '../domain/abilityRegistry';
+import { createPendingActionResolution, maybeQueueActionCounterWindow, resolvePendingActionExecution } from '../domain/actionCounter';
+import { beginActionResolutionFrame } from '../domain/actionResolutionFrame';
+import { createAbilityRuntimeContinuation, createEffectProgram } from '../domain/abilityRuntime';
 import type { AbilityContext, AbilityResult } from '../domain/abilityRegistry';
 import {
     addPowerCounter,
     buildMinionTargetOptions,
-    buildSemanticOngoingAttachEvents,
     buildStandardDrawEvents,
     buildValidatedCardToDeckBottomEvents,
     buildValidatedMoveEvents,
@@ -231,51 +233,50 @@ function buildPlayBaseActionResult(params: {
     random: RandomFn;
     now: number;
 }): { events: SmashUpEvent[]; matchState?: MatchState<SmashUpCore> } {
+    const actionPlayOrdinal = (params.matchState.core.players[params.playerId].actionCardsPlayedThisTurn ?? 0) + 1;
     const events: SmashUpEvent[] = [
         buildActionPlayedEvent({
             playerId: params.playerId,
             cardUid: params.card.uid,
             defId: params.card.defId,
             ownerId: params.card.owner,
+            actionPlayOrdinal,
             isExtraAction: true,
             fromDiscard: params.zone === 'discard',
             targetBaseIndex: params.baseIndex,
             timestamp: params.now,
         }),
     ];
-
-    if (isOngoingBaseAction(params.card)) {
-        events.push(...buildSemanticOngoingAttachEvents(params.matchState, {
-            cardUid: params.card.uid,
-            defId: params.card.defId,
-            ownerId: params.card.owner,
-            sourcePlayerId: params.playerId,
-            sourceKind: 'action',
-            targetBaseIndex: params.baseIndex,
-            removeFromDiscard: params.zone === 'discard',
-            now: params.now,
-        }));
-    }
-
-    const executor = resolveOnPlay(params.card.defId);
-    if (!executor) return { events };
-
-    const onPlay = executor({
-        state: params.matchState.core,
-        matchState: params.matchState,
+    const pending = createPendingActionResolution({
         playerId: params.playerId,
         cardUid: params.card.uid,
         defId: params.card.defId,
-        baseIndex: params.baseIndex,
+        ownerId: params.card.owner,
+        actionPlayOrdinal,
         targetBaseIndex: params.baseIndex,
-        random: params.random,
         now: params.now,
+        fromDiscard: params.zone === 'discard',
     });
+    const actionState = beginActionResolutionFrame(params.matchState, pending);
+    const counterState = maybeQueueActionCounterWindow(actionState, pending, params.now);
+    if (counterState) return { events, matchState: { ...counterState, core: params.matchState.core } };
+    const result = resolvePendingActionExecution(actionState, pending, params.random, params.now);
     return {
-        events: [...events, ...onPlay.events],
-        ...(onPlay.matchState ? { matchState: onPlay.matchState } : {}),
+        events: [...events, ...result.events],
+        matchState: { ...result.state, core: params.matchState.core },
     };
 }
+
+const playLlamaTransferredAction = createEffectProgram<{
+    matchState: MatchState<SmashUpCore>; random: RandomFn; playerId: PlayerId;
+    cardUid: string; baseIndex: number; now: number;
+}, SmashUpCore, SmashUpEvent>(context => {
+    const card = context.matchState.core.players[context.playerId]?.hand.find(item => item.uid === context.cardUid);
+    if (!card || !isActionPlayableOnBase(card)) return { events: [] };
+    return buildPlayBaseActionResult({ matchState: context.matchState, playerId: context.playerId,
+        card, zone: 'hand', baseIndex: context.baseIndex, reason: 'ancient_incas_llama',
+        random: context.random, now: context.now });
+}, { stableId: 'smashup:ancient-incas-llama-play-transferred-action:v1' });
 
 function queueCounterPrompt(params: {
     matchState: MatchState<SmashUpCore>;
@@ -660,6 +661,18 @@ function canSamePlayerOtherActionOnSourceBase(ctx: TriggerContext): boolean {
         && ctx.triggerCardUid !== ctx.sourceCardUid;
 }
 
+function isFirstActionPlayedOnSourceBase(ctx: TriggerContext): boolean {
+    if (!canSamePlayerActionOnSourceBase(ctx) || ctx.sourceBaseIndex === undefined) return false;
+    const def = ctx.triggerCardDefId ? getCardDef(ctx.triggerCardDefId) : undefined;
+    const playedOnBase = def?.type === 'action'
+        ? def.subtype === 'ongoing' && def.ongoingTarget !== 'minion'
+        : def?.type === 'fusion' && def.actionSubtype === 'ongoing' && def.actionOngoingTarget !== 'minion';
+    if (!playedOnBase) return false;
+    const first = ctx.state.bases[ctx.sourceBaseIndex]?.firstActionPlayedHere?.[ctx.playerId];
+    return !first || first.turnNumber !== ctx.state.turnNumber
+        || ctx.actionPlayOrdinal === undefined || first.actionOrdinal === ctx.actionPlayOrdinal;
+}
+
 function templeOfTheSunTrigger(ctx: TriggerContext): SmashUpEvent[] {
     if (!canSamePlayerOtherActionOnSourceBase(ctx)) return [];
     return buildStandardDrawEvents(ctx.state, ctx.playerId, 1, ctx.random, ctx.now);
@@ -680,7 +693,7 @@ function fortressWallsTrigger(ctx: TriggerContext): TriggerResult | SmashUpEvent
 
 function childOfTheSunTrigger(ctx: TriggerContext): SmashUpEvent[] {
     if (!ctx.sourceCardUid || ctx.sourceBaseIndex === undefined) return [];
-    if (!canSamePlayerActionOnSourceBase(ctx)) return [];
+    if (!isFirstActionPlayedOnSourceBase(ctx)) return [];
     const source = ctx.state.bases[ctx.sourceBaseIndex]?.minions.find(minion => minion.uid === ctx.sourceCardUid);
     if (!source) return [];
     if (Number(source.metadata?.ancientIncasChildOfTheSunTriggeredTurn ?? -1) === ctx.state.turnNumber) return [];
@@ -798,7 +811,7 @@ export function registerAncientIncasAbilities(): void {
         sourceScope: 'triggerBase',
         canTrigger: (ctx) => {
             if (!ctx.sourceCardUid || ctx.sourceBaseIndex === undefined) return false;
-            if (!canSamePlayerActionOnSourceBase(ctx)) return false;
+            if (!isFirstActionPlayedOnSourceBase(ctx)) return false;
             const source = ctx.state.bases[ctx.sourceBaseIndex]?.minions.find(minion => minion.uid === ctx.sourceCardUid);
             return Boolean(source)
                 && Number(source?.metadata?.ancientIncasChildOfTheSunTriggeredTurn ?? -1) !== ctx.state.turnNumber;
@@ -851,22 +864,11 @@ export function registerAncientIncasInteractionHandlers(): void {
             && getOngoingController(action) === playerId);
         if (!ongoing) return { state, events: [] };
         const card: CardInstance = { uid: ongoing.uid, defId: ongoing.defId, type: 'action', owner: ongoing.ownerId };
-        const play = buildPlayBaseActionResult({
-            matchState: state,
-            playerId,
-            card,
-            zone: 'hand',
-            baseIndex: selected.baseIndex,
-            reason: 'ancient_incas_llama',
-            random,
-            now: timestamp,
-        });
         return {
-            state: play.matchState ?? state,
-            events: [
-                cardTransferredToSelf(card, playerId, 'ancient_incas_llama', timestamp),
-                ...play.events,
-            ],
+            state,
+            events: [cardTransferredToSelf(card, playerId, 'ancient_incas_llama', timestamp),
+                createAbilityRuntimeContinuation({ matchState: state, random, playerId, cardUid: card.uid,
+                    baseIndex: selected.baseIndex, now: timestamp }, playLlamaTransferredAction).createEvent(timestamp)],
         };
     });
 

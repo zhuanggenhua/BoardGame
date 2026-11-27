@@ -20,11 +20,12 @@ import {
 } from '../domain/ongoingEffects';
 import { clearInteractionHandlers } from '../domain/abilityInteractionHandlers';
 import { processDestroyTriggers } from '../domain/reducer';
+import { getEffectivePower } from '../domain/ongoingModifiers';
 import type { MatchState, RandomFn } from '../../../engine/types';
 import type { SmashUpCore, PlayerState, BaseInPlay, MinionOnBase, MinionDestroyedEvent, MinionMovedEvent } from '../domain/types';
 import { SU_EVENTS } from '../domain/types';
 import { SMASHUP_FACTION_IDS } from '../domain/ids';
-import { getPromptOption, getSimpleChoicePrompt, resolveDestroyedMinions, respondToPromptOption } from './helpers';
+import { getPromptOption, getSimpleChoicePrompt, makeMatchState, resolveDestroyedMinions, respondToPromptOption } from './helpers';
 
 // ============================================================================
 // 初始化
@@ -100,6 +101,24 @@ describe('base_beautiful_castle: 力量≥5 随从保护', () => {
         ],
     });
 
+    it('已附着对手减力行动的随从移入城堡后，力量计算不会无限递归', () => {
+        const minion = makeMinion('apricot', '0', 5, 'princesses_apricot');
+        minion.attachedActions = [{ uid: 'grumpiness', defId: 'kitty_cats_grumpiness', ownerId: '1' }];
+        const state = makeState({ bases: [makeBase('base_beautiful_castle', { minions: [minion] })] });
+        expect(() => getEffectivePower(state, minion, 0)).not.toThrow();
+        expect(getEffectivePower(state, minion, 0)).toBe(3);
+        expect(isMinionProtected(state, minion, 0, '1', 'affect')).toBe(false);
+    });
+
+    it('原版先计入已有对手加力判定门槛，再应用城堡保护', () => {
+        const minion = makeMinion('boosted', '0', 4, 'princesses_apricot');
+        minion.attachedActions = [{ uid: 'sword', defId: 'astroknights_laser_sword', ownerId: '1' }];
+        const state = makeState({ bases: [makeBase('base_beautiful_castle', { minions: [minion] })] });
+        expect(isMinionProtected(state, minion, 0, '1', 'affect')).toBe(true);
+        expect(getEffectivePower(state, minion, 0)).toBe(4);
+        expect(isMinionProtected(state, minion, 0, '0', 'affect')).toBe(false);
+    });
+
     it('power=5 随从免疫 destroy', () => {
         const state = makeState({ bases: [castleBase] });
         const minion = castleBase.minions[0]; // m_strong, power=5
@@ -147,6 +166,39 @@ describe('base_beautiful_castle: 力量≥5 随从保护', () => {
         const state = makeState({ bases: [castleBase] });
         const minion = castleBase.minions[2]; // m_opp, power=6
         expect(isMinionProtected(state, minion, 0, '0', 'destroy')).toBe(true);
+    });
+});
+
+describe('base_beautiful_castle_pod: 只按印刷力量保护', () => {
+    it('印刷力量 5 的随从即使被减力也受保护，自己的效果仍然可用', () => {
+        const minion = { ...makeMinion('apricot', '0', 5, 'princesses_apricot'), powerModifier: -2 };
+        const state = makeState({ bases: [makeBase('base_beautiful_castle_pod', { minions: [minion] })] });
+        expect(isMinionProtected(state, minion, 0, '1', 'affect')).toBe(true);
+        expect(isMinionProtected(state, minion, 0, '0', 'affect')).toBe(false);
+    });
+
+    it('印刷力量 2 的随从即使加力到 5 也不受保护', () => {
+        const minion = { ...makeMinion('rookie', '0', 2, 'sumo_wrestlers_rookie_sumo'), powerModifier: 3 };
+        const state = makeState({ bases: [makeBase('base_beautiful_castle_pod', { minions: [minion] })] });
+        expect(isMinionProtected(state, minion, 0, '1', 'affect')).toBe(false);
+    });
+
+    it('POD 城堡有对手减力附着时仍按印刷力量保护且不会递归', () => {
+        const minion = makeMinion('apricot', '0', 5, 'princesses_apricot');
+        minion.attachedActions = [{ uid: 'grumpiness', defId: 'kitty_cats_grumpiness', ownerId: '1' }];
+        const state = makeState({ bases: [makeBase('base_beautiful_castle_pod', { minions: [minion] })] });
+        expect(getEffectivePower(state, minion, 0)).toBe(5);
+    });
+
+    it('原版与 POD 同场时只应用各自基地的保护', () => {
+        const original = { ...makeMinion('original', '0', 2, 'sumo_wrestlers_rookie_sumo'), powerModifier: 3 };
+        const pod = { ...makeMinion('pod', '0', 2, 'sumo_wrestlers_rookie_sumo'), powerModifier: 3 };
+        const state = makeState({ bases: [
+            makeBase('base_beautiful_castle', { minions: [original] }),
+            makeBase('base_beautiful_castle_pod', { minions: [pod] }),
+        ] });
+        expect(isMinionProtected(state, original, 0, '1', 'affect')).toBe(true);
+        expect(isMinionProtected(state, pod, 1, '1', 'affect')).toBe(false);
     });
 });
 
@@ -338,10 +390,7 @@ describe('base_house_of_nine_lives: 消灭时创建拯救交互', () => {
                 makeBase('other', { minions: [makeMinion('m1', '0', 3)] }),
             ],
         });
-        const ms: MatchState<SmashUpCore> = {
-            core,
-            sys: { interaction: { queue: [] } } as any,
-        };
+        const ms = makeMatchState(core);
         const prompted = resolveDestroyedMinions(ms, '1', [{
             minionUid: 'm1',
             minionDefId: 'd1',
@@ -372,10 +421,7 @@ describe('base_house_of_nine_lives: 消灭时创建拯救交互', () => {
                 makeBase('other', { minions: [makeMinion('m1', '0', 3)] }),
             ],
         });
-        const ms: MatchState<SmashUpCore> = {
-            core,
-            sys: { interaction: { queue: [] } } as any,
-        };
+        const ms = makeMatchState(core);
         const prompted = resolveDestroyedMinions(ms, '1', [{
             minionUid: 'm1',
             minionDefId: 'd1',
@@ -412,10 +458,7 @@ describe('base_house_of_nine_lives: 消灭时创建拯救交互', () => {
                 makeBase('other', { minions: [makeMinion('m1', '0', 3)] }),
             ],
         });
-        const ms: MatchState<SmashUpCore> = {
-            core,
-            sys: { interaction: { queue: [] } } as any,
-        };
+        const ms = makeMatchState(core);
         const prompted = resolveDestroyedMinions(ms, '1', [{
             minionUid: 'm1',
             minionDefId: 'd1',

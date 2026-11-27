@@ -82,9 +82,15 @@ export type RenderableCardChoiceValue =
     | { baseDefId: string };
 
 export function runtimeToAbilityResult(
-    result: { events: SmashUpEvent[]; matchState?: MatchState<SmashUpCore> },
+    result: { events: SmashUpEvent[]; matchState?: MatchState<SmashUpCore>; suspended?: boolean; continuationId?: string; deferredContinuation?: boolean },
 ): AbilityResult {
-    return result.matchState ? { events: result.events, matchState: result.matchState } : { events: result.events };
+    return {
+        events: result.events,
+        ...(result.matchState ? { matchState: result.matchState } : {}),
+        ...(result.suspended ? { suspended: true } : {}),
+        ...(result.continuationId ? { continuationId: result.continuationId } : {}),
+        ...(result.deferredContinuation ? { deferredContinuation: true } : {}),
+    };
 }
 
 export function runtimeToTriggerResult(

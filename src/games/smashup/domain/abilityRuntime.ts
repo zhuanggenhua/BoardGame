@@ -7,7 +7,7 @@ import {
     type SimpleChoiceConfig,
     type SimpleChoiceData,
 } from '../../../engine/systems/InteractionSystem';
-import type { SmashUpCore, SmashUpEvent } from './types';
+import { SU_EVENTS, type SmashUpCore, type SmashUpEvent } from './types';
 
 export interface AbilityRuntimeResult<TState, TEvent> {
     events: TEvent[];
@@ -61,7 +61,7 @@ export type AbilityProgram<TContext, TState, TEvent> =
     }
     | {
         kind: 'context-adapter';
-        execute: (context: TContext) => AbilityRuntimeResult<TState, TEvent>;
+        execute: (context: TContext, reservedInteractionId?: string) => AbilityRuntimeResult<TState, TEvent>;
         collectFootprints: (context: TContext) => unknown[];
     }
     | {
@@ -77,6 +77,7 @@ export interface AbilityRuntimePromptMarker {
     owner: 'smashup-ability-runtime';
     sourceId: string;
     continuationId?: string;
+    interactionId?: string;
     continuation?: AbilityRuntimePromptContinuationData;
 }
 
@@ -107,7 +108,7 @@ export interface AbilityRuntimePromptResumeResult<TContext, TState, TEvent>
  * across a prompt without pretending every continuation uses the same context.
  */
 export interface AbilityRuntimeContinuation<TState, TEvent> {
-    execute(matchState?: MatchState<TState>): AbilityRuntimeResult<TState, TEvent>;
+    execute(matchState?: MatchState<TState>, reservedInteractionId?: string): AbilityRuntimeResult<TState, TEvent>;
     createEvent(timestamp: number, sourceId?: string, matchState?: MatchState<TState>): TEvent;
     then<TNextContext>(
         nextProgram: AbilityProgram<TNextContext, TState, TEvent>,
@@ -207,20 +208,35 @@ function getAbilityProgramId<TContext, TState, TEvent>(
     return stableId;
 }
 
-function adaptAbilityProgramContext<TSourceContext, TTargetContext extends TSourceContext, TState, TEvent>(
+export function adaptAbilityProgramContext<TSourceContext, TTargetContext extends TSourceContext, TState, TEvent>(
     program: AbilityProgram<TSourceContext, TState, TEvent>,
 ): AbilityProgram<TTargetContext, TState, TEvent> {
     return registerAbilityProgramNode({
         kind: 'context-adapter',
-        execute: (context) => executeAbilityProgram(program, context),
+        execute: (context, reservedInteractionId) => executeAbilityProgram(program, context, reservedInteractionId),
         collectFootprints: (context) => collectAbilityProgramFootprints(program, context),
-    }, `context-adapter:${getAbilityProgramId(program)}`);
+    }, `context-adapter-json:${encodeURIComponent(getAbilityProgramId(program))}`);
 }
 
 function requireAbilityProgramById<TContext, TState, TEvent>(
     stableId: string,
 ): AbilityProgram<TContext, TState, TEvent> {
-    const program = abilityProgramRegistry.get(stableId);
+    let program = abilityProgramRegistry.get(stableId);
+    if (!program && stableId.startsWith('sequence-json:')) {
+        let ids: unknown;
+        try { ids = JSON.parse(decodeURIComponent(stableId.slice('sequence-json:'.length))); }
+        catch { throw new Error(`SmashUp ability runtime 组合程序标识无效: ${stableId}`); }
+        if (!Array.isArray(ids) || ids.length === 0 || ids.some(id => typeof id !== 'string')) {
+            throw new Error(`SmashUp ability runtime 组合程序标识无效: ${stableId}`);
+        }
+        program = createSequenceProgram(...ids.map(id => requireAbilityProgramById(id)));
+    }
+    if (!program && stableId.startsWith('context-adapter-json:')) {
+        let sourceId: string;
+        try { sourceId = decodeURIComponent(stableId.slice('context-adapter-json:'.length)); }
+        catch { throw new Error(`SmashUp ability runtime 上下文适配标识无效: ${stableId}`); }
+        program = adaptAbilityProgramContext(requireAbilityProgramById(sourceId));
+    }
     if (!program) {
         throw new Error(`SmashUp ability runtime program 丢失: ${stableId}`);
     }
@@ -366,7 +382,7 @@ export function createAbilityRuntimeContinuation<TContext, TState, TEvent>(
         ? withRuntimeMatchState(context, matchState)
         : context;
     return {
-        execute: (matchState) => executeAbilityProgram(nextProgram, getContext(matchState)),
+        execute: (matchState, reservedInteractionId) => executeAbilityProgram(nextProgram, getContext(matchState), reservedInteractionId),
         createEvent: (timestamp, sourceId, matchState) => createAbilityRuntimeContinuationEvent(
             getContext(matchState),
             nextProgram,
@@ -413,6 +429,8 @@ export function isAbilityRuntimeContinuationEvent(
 function appendRemainingProgramToDeferredContinuation<TContext, TState, TEvent>(
     events: readonly TEvent[],
     remainingProgram: AbilityProgram<TContext, TState, TEvent>,
+    augmentContext?: (context: unknown) => unknown,
+    inherited?: AbilityRuntimePromptContinuationData,
 ): TEvent[] {
     for (let index = events.length - 1; index >= 0; index -= 1) {
         const continuationEvent = readAbilityRuntimeContinuationEvent(events[index]);
@@ -431,6 +449,9 @@ function appendRemainingProgramToDeferredContinuation<TContext, TState, TEvent>(
                 ...continuationEvent.payload,
                 continuation: {
                     ...continuationEvent.payload.continuation,
+                    ...(augmentContext ? { context: augmentContext(continuationEvent.payload.continuation.context) } : {}),
+                    ...(inherited?.contextHasMatchState ? { contextHasMatchState: true } : {}),
+                    ...(inherited?.contextHasRandom ? { contextHasRandom: true } : {}),
                     nextProgramId: getAbilityProgramId(combinedProgram),
                 },
             },
@@ -439,6 +460,14 @@ function appendRemainingProgramToDeferredContinuation<TContext, TState, TEvent>(
     }
 
     throw new Error('SmashUp ability runtime 缺少可追加的 deferred continuation 事件');
+}
+
+/** 将事务续接追加到已排队的正式 runtime 续接，而不是并行执行。 */
+export function appendAbilityRuntimeDeferredProgram<TState, TEvent>(
+    events: readonly TEvent[], program: AbilityProgram<any, TState, TEvent>,
+    augmentContext: (context: unknown) => unknown,
+): TEvent[] {
+    return appendRemainingProgramToDeferredContinuation(events, program, augmentContext);
 }
 
 function getAbilityRuntimePromptMarker(
@@ -542,13 +571,13 @@ export function appendAbilityRuntimeContinuationProgram<TState, TEvent>(
 
 export function createEffectProgram<TContext, TState, TEvent>(
     effect: AbilityRuntimeEffect<TContext, TState, TEvent>,
-    options: { deriveFootprint?: AbilityRuntimeFootprintDeriver<TContext> } = {},
+    options: { deriveFootprint?: AbilityRuntimeFootprintDeriver<TContext>; stableId?: string } = {},
 ): AbilityProgram<TContext, TState, TEvent> {
     return registerAbilityProgramNode({
         kind: 'effect',
         effect,
         ...(options.deriveFootprint ? { deriveFootprint: options.deriveFootprint } : {}),
-    }, `effect:${hashStableString(`${getProgramCreationSite()}::${effect.toString()}`)}`);
+    }, options.stableId ? `effect-key:${options.stableId}` : `effect:${hashStableString(`${getProgramCreationSite()}::${effect.toString()}`)}`);
 }
 
 export function createSequenceProgram<TContext, TState, TEvent>(
@@ -557,7 +586,7 @@ export function createSequenceProgram<TContext, TState, TEvent>(
     return registerAbilityProgramNode({
         kind: 'sequence',
         steps,
-    }, `sequence:${steps.map((step) => getAbilityProgramId(step)).join('|')}`);
+    }, `sequence-json:${encodeURIComponent(JSON.stringify(steps.map((step) => getAbilityProgramId(step))))}`);
 }
 
 export function createBranchProgram<TContext, TState, TEvent>(params: {
@@ -676,13 +705,18 @@ export function createPromptProgram<TContext>(params: {
                 const continuationState = prioritizeContinuationPromptState(result.matchState ?? state);
                 result = mergeRuntimeResults(
                     result,
-                    nextContinuation.execute(continuationState),
+                    nextContinuation.execute(continuationState, marker?.interactionId),
                 );
             }
         }
+        const bodyBatchId = asPlainRecord(continuation?.context)?.destroyBatchBodyId;
+        const bodyClosed: SmashUpEvent[] = typeof bodyBatchId === 'string' && marker?.interactionId
+            ? [{ type: SU_EVENTS.DESTROY_BATCH_BODY_INTERACTION_RESOLVED,
+                payload: { id: bodyBatchId, interactionId: marker.interactionId }, timestamp }]
+            : [];
         return {
             state: (result.matchState ?? state) as MatchState<SmashUpCore>,
-            events: result.events as SmashUpEvent[],
+            events: [...bodyClosed, ...result.events] as SmashUpEvent[],
         };
     };
 
@@ -920,6 +954,7 @@ function ensureRuntimePromptSourceId(
             runtimePrompt: {
                 owner: 'smashup-ability-runtime',
                 sourceId,
+                interactionId: interaction.id,
                 continuationId: existingMarker?.continuationId ?? createAbilityRuntimePromptContinuationId(sourceId),
                 continuation,
             } satisfies AbilityRuntimePromptMarker,
@@ -930,6 +965,7 @@ function ensureRuntimePromptSourceId(
 export function executeAbilityProgram<TContext, TState, TEvent>(
     program: AbilityProgram<TContext, TState, TEvent>,
     context: NoInfer<TContext>,
+    reservedInteractionId?: string,
 ): AbilityRuntimeResult<TState, TEvent> {
     switch (program.kind) {
         case 'effect': {
@@ -965,13 +1001,20 @@ export function executeAbilityProgram<TContext, TState, TEvent>(
                         ? { suspended: true as const, continuationId: normalized.continuationId }
                         : {}),
                 },
-                nextContinuation.execute(),
+                nextContinuation.execute(undefined, reservedInteractionId),
             );
         }
         case 'prompt': {
             const continuation = serializeAbilityRuntimeContext(context);
+            const built = program.buildInteraction(context);
+            const matchState = (context as { matchState?: MatchState<TState> } | undefined)?.matchState;
+            const activeInteractions = [matchState?.sys.interaction?.current, ...(matchState?.sys.interaction?.queue ?? [])];
+            const occupiedIds = new Set(activeInteractions.filter(Boolean).map(item => item!.id));
+            if (reservedInteractionId) occupiedIds.add(reservedInteractionId);
+            let interactionId = built.id;
+            for (let index = 1; occupiedIds.has(interactionId); index++) interactionId = `${built.id}:next-${index}`;
             const interaction = ensureRuntimePromptSourceId(
-                program.buildInteraction(context),
+                interactionId === built.id ? built : { ...built, id: interactionId },
                 program.sourceId,
                 continuation,
             );
@@ -987,7 +1030,7 @@ export function executeAbilityProgram<TContext, TState, TEvent>(
             let result: AbilityRuntimeResult<TState, TEvent> = { events: [] };
             for (let index = 0; index < program.steps.length; index += 1) {
                 const step = program.steps[index];
-                const stepResult = executeAbilityProgram(step, context);
+                const stepResult = executeAbilityProgram(step, context, reservedInteractionId);
                 result = mergeRuntimeResults(result, stepResult);
                 if (hasRuntimeDomainEvents(stepResult.events)) {
                     const remainingSteps = program.steps.slice(index + 1);
@@ -998,10 +1041,12 @@ export function executeAbilityProgram<TContext, TState, TEvent>(
                         const continuationContext = stepResult.matchState
                             ? withRuntimeMatchState(context, stepResult.matchState)
                             : context;
+                        const inherited = serializeAbilityRuntimeContext(continuationContext);
                         result = {
                             ...result,
                             events: stepResult.deferredContinuation
-                                ? appendRemainingProgramToDeferredContinuation(result.events, remainingProgram)
+                                ? appendRemainingProgramToDeferredContinuation(result.events, remainingProgram,
+                                    value => mergeRuntimeContinuationContext(value ?? {}, inherited.context), inherited)
                                 : [
                                     ...result.events,
                                     createAbilityRuntimeContinuationEvent(
@@ -1021,18 +1066,29 @@ export function executeAbilityProgram<TContext, TState, TEvent>(
                         const remainingProgram = remainingSteps.length === 1
                             ? remainingSteps[0]
                             : createSequenceProgram(...remainingSteps);
+                        const inherited = serializeAbilityRuntimeContext(context);
                         result = {
                             ...result,
                             matchState: updateInteractionForContinuation(
                                 stepResult.matchState,
                                 stepResult.continuationId,
-                                (marker) => ({
-                                    ...marker,
-                                    continuation: {
+                                (marker) => {
+                                    const existingId = marker.continuation?.nextProgramId;
+                                    const existing = existingId
+                                        ? requireAbilityProgramById<TContext, TState, TEvent>(existingId) : undefined;
+                                    const combined = existing ? createSequenceProgram(existing, remainingProgram) : remainingProgram;
+                                    return { ...marker, continuation: {
                                         ...(marker.continuation ?? {}),
-                                        nextProgramId: getAbilityProgramId(remainingProgram),
-                                    },
-                                }),
+                                        // 子步骤可以构造新的 prompt context；外层续接仍需要
+                                        // 保留自己的事务标识，且子步骤的同名字段优先。
+                                        context: mergeRuntimeContinuationContext(
+                                            marker.continuation?.context ?? {}, inherited.context,
+                                        ),
+                                        ...(inherited.contextHasMatchState ? { contextHasMatchState: true } : {}),
+                                        ...(inherited.contextHasRandom ? { contextHasRandom: true } : {}),
+                                        nextProgramId: getAbilityProgramId(combined),
+                                    } };
+                                },
                             ),
                         };
                     }
@@ -1042,11 +1098,12 @@ export function executeAbilityProgram<TContext, TState, TEvent>(
             return result;
         }
         case 'context-adapter':
-            return program.execute(context);
+            return program.execute(context, reservedInteractionId);
         case 'branch':
             return executeAbilityProgram(
                 program.when(context) ? program.then : (program.else ?? createStopProgram<TContext, TState, TEvent>()),
                 context,
+                reservedInteractionId,
             );
         case 'stop':
             return { events: [] };

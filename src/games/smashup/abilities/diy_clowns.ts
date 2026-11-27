@@ -7,7 +7,6 @@ import {
     addTempPower,
     buildMinionTargetOptions,
     buildStandardDrawEvents,
-    buildValidatedCardToDeckBottomEvents,
     buildValidatedBaseMoveEvents,
     createSkipOption,
     grantContextualExtraAction,
@@ -26,6 +25,8 @@ import {
     executeAbilityProgram,
 } from '../domain/abilityRuntime';
 import { buildActionPlayedEvent } from '../domain/actionPlayEvent';
+import { createPendingActionResolution, maybeQueueActionCounterWindow, resolvePendingActionExecution } from '../domain/actionCounter';
+import { beginActionResolutionFrame } from '../domain/actionResolutionFrame';
 import { registerDiscardActionPlayProvider } from '../domain/discardActionPlayability';
 import { isRulesStandardAction } from '../domain/standardAction';
 import { appendResolvedActionAbility } from '../domain/externalActionPlay';
@@ -45,7 +46,7 @@ import { SU_EVENTS } from '../domain/types';
 
 type CardChoice = { cardUid?: string; defId?: string };
 type MinionChoice = { minionUid?: string; defId?: string; baseIndex?: number };
-type DancingClownChoice = CardChoice & { skip?: boolean };
+type DancingClownChoice = CardChoice & { skip?: boolean; targetBaseIndex?: number; targetMinionUid?: string };
 type DancingClownContinuation = {
     cardUid: string;
     defId: string;
@@ -54,6 +55,23 @@ type DancingClownContinuation = {
     sourceCardUid: string;
     sourceBaseIndex?: number;
 };
+
+function discardActionChoiceOptions(core: SmashUpCore, playerId: PlayerId, sourceId: string, cardUid?: string) {
+    return buildDiscardStandardActionOptions(core, playerId, sourceId, false)
+        .filter(entry => !cardUid || entry.card.uid === cardUid)
+        .flatMap(({ card, targetMode, allowedBaseIndices, allowedMinionUids }) => {
+            const value = { cardUid: card.uid, defId: card.defId };
+            const choice = (suffix: string, extra: Partial<DancingClownChoice>, targetLabel = '') => ({
+                id: `${card.uid}${suffix}`, label: `${getCardName(card.defId)}${targetLabel}`, value: { ...value, ...extra }, displayMode: 'card' as const,
+            });
+            if (targetMode === 'none') return [choice('', {})];
+            const bases = allowedBaseIndices;
+            if (targetMode === 'base') return bases.map(index => choice(`:base:${index}`, { targetBaseIndex: index }, ` · ${core.bases[index].defId}`));
+            return bases.flatMap(index => core.bases[index].minions
+                .filter(minion => allowedMinionUids?.includes(minion.uid))
+                .map(minion => choice(`:minion:${minion.uid}`, { targetBaseIndex: index, targetMinionUid: minion.uid }, ` · ${getCardName(minion.defId)}`)));
+        });
+}
 type BananaPeelContext = {
     fromDiscard?: boolean;
     fromBaseIndex?: number;
@@ -662,12 +680,7 @@ function diyClownsDancingClownTalent(ctx: AbilityContext): AbilityResult {
         '跳舞小丑：是否打出随机选择的标准行动？',
         [
             createSkipOption(),
-            {
-                id: picked.uid,
-                label: getCardName(picked.defId),
-                value: { cardUid: picked.uid, defId: picked.defId } satisfies DancingClownChoice,
-                displayMode: 'card' as const,
-            },
+            ...discardActionChoiceOptions(ctx.state, ctx.playerId, sourceId, picked.uid),
         ],
         {
             sourceId: 'diy_clowns_dancing_clown',
@@ -704,44 +717,59 @@ const dancingClownHandler: InteractionHandler = (state, playerId, value, data, r
         && candidate.defId === continuation.defId
         && isStandardAction(candidate));
     if (!card) return { state, events: [] };
+    const legal = discardActionChoiceOptions(state.core, playerId, continuation.sourceId, card.uid).some(option =>
+        option.value.targetBaseIndex === selected.targetBaseIndex && option.value.targetMinionUid === selected.targetMinionUid);
+    if (!legal) return { state, events: [] };
 
+    const actionPlayOrdinal = (state.core.players[playerId].actionCardsPlayedThisTurn ?? 0) + 1;
     const events: SmashUpEvent[] = [
         buildActionPlayedEvent({
             playerId,
             cardUid: card.uid,
             defId: card.defId,
             ownerId: card.owner,
+            actionPlayOrdinal,
             timestamp,
             isExtraAction: true,
             fromDiscard: true,
             discardPlaySourceId: continuation.sourceId,
+            destinationOverride: 'deckBottom',
+            targetBaseIndex: selected.targetBaseIndex,
+            targetMinionUid: selected.targetMinionUid,
         }),
     ];
-    const appended = appendResolvedActionAbility({
-        state,
-        events,
-        playerId,
-        cardUid: card.uid,
-        defId: card.defId,
-        random,
-        timestamp,
-        baseIndex: continuation.sourceBaseIndex,
-        fromDiscard: true,
-    });
-    appended.events.push(...buildValidatedCardToDeckBottomEvents(state, {
-        cardUid: card.uid,
-        defId: card.defId,
-        ownerId: card.owner,
-        sourcePlayerId: playerId,
-        sourceCardUid: continuation.sourceCardUid,
-        sourceDefId: 'diy_clowns_dancing_clown',
-        sourceControllerId: playerId,
-        sourceBaseIndex: continuation.sourceBaseIndex,
-        reason: continuation.sourceId,
-        now: timestamp,
-        expectedLocation: 'discard',
-    }));
-    return appended;
+    const pending = createPendingActionResolution({ playerId, cardUid: card.uid, defId: card.defId,
+        ownerId: card.owner, actionPlayOrdinal, sourceBaseIndex: continuation.sourceBaseIndex,
+        targetBaseIndex: selected.targetBaseIndex, targetMinionUid: selected.targetMinionUid,
+        fromDiscard: true, destinationOverride: 'deckBottom', now: timestamp });
+    const actionState = beginActionResolutionFrame(state, pending);
+    const counterState = maybeQueueActionCounterWindow(actionState, pending, timestamp);
+    if (counterState) return { state: counterState, events };
+    const result = resolvePendingActionExecution(actionState, pending, random, timestamp);
+    return { state: result.state, events: [...events, ...result.events] };
+};
+
+function diyClownsSilentClown(ctx: AbilityContext): AbilityResult {
+    const player = ctx.state.players[ctx.playerId];
+    if (!player || (player.actionCardsPlayedThisTurn ?? 0) > 0) return { events: [] };
+    const choices = discardActionChoiceOptions(ctx.state, ctx.playerId, `diy_clowns_silent_clown:${ctx.cardUid}`);
+    if (!choices.length) return { events: [] };
+    const interaction = createSimpleChoice(`diy_clowns_silent_clown_${ctx.cardUid}_${ctx.now}`, ctx.playerId,
+        '沉默小丑：选择一张弃牌堆行动或跳过', [createSkipOption(), ...choices],
+        { sourceId: 'diy_clowns_silent_clown', targetType: 'discard', autoResolveIfSingle: false, responseValidationMode: 'live' });
+    interaction.data.continuationContext = { sourceId: `diy_clowns_silent_clown:${ctx.cardUid}`, sourceCardUid: ctx.cardUid,
+        sourceBaseIndex: ctx.baseIndex };
+    return { events: [], matchState: queueInteraction(ctx.matchState, interaction) };
+}
+
+const silentClownHandler: InteractionHandler = (state, playerId, value, data, random, timestamp) => {
+    const selected = value as DancingClownChoice | undefined;
+    if (!selected?.cardUid || !selected.defId || selected.skip) return { state, events: [] };
+    const source = data?.continuationContext as { sourceId?: string; sourceCardUid?: string; sourceBaseIndex?: number } | undefined;
+    const card = state.core.players[playerId]?.discard.find(item => item.uid === selected.cardUid && item.defId === selected.defId);
+    if (!source?.sourceId || !source.sourceCardUid || !card || (state.core.players[playerId].actionCardsPlayedThisTurn ?? 0) > 0) return { state, events: [] };
+    return dancingClownHandler(state, playerId, selected, { ...data, continuationContext: { ...source,
+        cardUid: card.uid, defId: card.defId, ownerId: card.owner } }, random, timestamp);
 };
 
 function diyClownsMrsClownTrigger(ctx: TriggerContext): TriggerResult {
@@ -938,23 +966,7 @@ const circusTentHandler: InteractionHandler = (state, playerId, value, _data, _r
 };
 
 export function registerDiyClownsAbilities(): void {
-    registerDiscardActionPlayProvider({
-        id: 'diy_clowns_silent_clown',
-        getPlayableCards(core, playerId) {
-            if (core.turnOrder[core.currentPlayerIndex] !== playerId) return [];
-            const player = core.players[playerId];
-            if (!player || player.actionsPlayed !== 0) return [];
-            const availableSource = controlledMinionSources(core, playerId, 'diy_clowns_silent_clown')
-                .find(({ minion }) => !(player.usedDiscardPlayAbilities ?? []).includes(`diy_clowns_silent_clown:${minion.uid}`));
-            if (!availableSource) return [];
-            return buildDiscardStandardActionOptions(
-                core,
-                playerId,
-                `diy_clowns_silent_clown:${availableSource.minion.uid}`,
-                false,
-            );
-        },
-    });
+    registerAbility('diy_clowns_silent_clown', 'onPlay', diyClownsSilentClown);
     registerDiscardActionPlayProvider({
         id: 'diy_clowns_slapstick_clown',
         getPlayableCards(core, playerId) {
@@ -1005,6 +1017,7 @@ export function registerDiyClownsAbilities(): void {
     registerInteractionHandler('diy_clowns_clown_girl', clownGirlHandler);
     registerInteractionHandler('diy_clowns_mcdonald_clown', mcDonaldHandler);
     registerInteractionHandler('diy_clowns_dancing_clown', dancingClownHandler);
+    registerInteractionHandler('diy_clowns_silent_clown', silentClownHandler);
     registerInteractionHandler('base_diy_clowns_circus_tent', circusTentHandler);
 
     registerBaseAbility('base_diy_clowns_clown_academy', 'onMinionPlayed', ctx => baseClownAcademy(ctx), {

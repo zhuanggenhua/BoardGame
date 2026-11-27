@@ -17,6 +17,7 @@ import type { GameEngineConfig, GameEventTelemetryFormatter } from './transport/
 import {
     createInitialSystemState,
     createSeededRandom,
+    reduceDomainMatchEvent,
 } from './pipeline';
 
 // ============================================================================
@@ -75,11 +76,11 @@ export function createReplayAdapter<
         execute: (state: MatchState<TCore>, command: TCommand) => {
             const normalizedState = domain.normalizeRuntimeState ? domain.normalizeRuntimeState(state) : state;
             const events = domain.execute(normalizedState, command, random);
-            let core = normalizedState.core;
+            let nextState = normalizedState;
             for (const event of events) {
-                core = domain.reduce(core, event);
+                nextState = reduceDomainMatchEvent(domain, nextState, event);
             }
-            return { state: { ...normalizedState, core }, events };
+            return { state: nextState, events };
         },
     };
 }

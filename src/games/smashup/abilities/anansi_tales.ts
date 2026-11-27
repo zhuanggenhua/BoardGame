@@ -99,6 +99,7 @@ type GiftSelfContext = AnansiPromptContext & {
     effectSourceId?: string;
     cardUid: string;
     defId: string;
+    destinationOverride?: 'hand' | 'deckBottom';
     fromPlayerId?: PlayerId;
     drawCardsAfterTransfer?: number;
     baseMetadataAfterTransfer?: {
@@ -127,12 +128,12 @@ type CounterPromptContext = AnansiPromptContext & {
     effectSourceId?: string;
     counterCount: number;
     ownMinionsOnly?: boolean;
-    giftSelf?: { cardUid: string; defId: string; sourceId?: string; effectSourceId?: string };
+    giftSelf?: { cardUid: string; defId: string; sourceId?: string; effectSourceId?: string; destinationOverride?: 'hand' | 'deckBottom' };
 };
 
 type MoveSourceContext = AnansiPromptContext & {
     sourceId: 'anansi_tales_feather_gifts';
-    giftSelf: { cardUid: string; defId: string };
+    giftSelf: { cardUid: string; defId: string; destinationOverride?: 'hand' | 'deckBottom' };
 };
 
 type MoveDestinationContext = MoveSourceContext & {
@@ -185,7 +186,7 @@ type CollectingStoriesHandContext = AnansiPromptContext & { fromPlayerId: Player
 
 type DiscardActionRecycleContext = AnansiPromptContext & {
     sourceId: 'anansi_tales_ear_of_corn';
-    giftSelf: { cardUid: string; defId: string };
+    giftSelf: { cardUid: string; defId: string; destinationOverride?: 'hand' | 'deckBottom' };
 };
 
 type HornetBaseContext = AnansiPromptContext & {
@@ -271,6 +272,8 @@ function findCardInKnownZones(
     cardUid: string,
     defId: string,
 ): { card: CardInstance; zonePlayerId: PlayerId } {
+    const resolving = state.resolvingActions?.find(entry => entry.card.uid === cardUid && entry.card.defId === defId);
+    if (resolving) return { card: resolving.card, zonePlayerId: resolving.playerId };
     const candidatePlayers = [
         playerId,
         ...getTurnOrderPlayers(state).filter(candidate => candidate !== playerId),
@@ -457,14 +460,30 @@ function appendActionOnPlayResolution(params: {
 
 const pendingActionResolutionProgram = createEffectProgram<PendingActionContinuationContext, SmashUpCore, SmashUpEvent>(
     (context) => {
+        const deferredAfterCounter: SmashUpEvent[] = [
+            ...(context.lockActionDefAfter
+                ? [buildActionDefBlockedEvent(context.playerId, context.defId, 'anansi_tales_anansi_the_spider', context.now)]
+                : []),
+            ...(context.postGiftSelf ? [createAbilityRuntimeContinuation({
+                matchState: context.matchState,
+                playerId: context.playerId,
+                now: context.now,
+                ...context.postGiftSelf,
+            } satisfies GiftSelfContext, giftSelfPromptProgram).createEvent(context.now)] : []),
+        ];
         const pending = createPendingActionResolution({
             playerId: context.playerId,
             cardUid: context.cardUid,
             defId: context.defId,
             ownerId: context.ownerId,
             actionPlayOrdinal: context.actionPlayOrdinal,
+            ...(context.postGiftSelf ? { destinationOverride: 'hand' as const } : {}),
             ...(context.targetBaseIndex !== undefined ? { targetBaseIndex: context.targetBaseIndex } : {}),
             ...(context.targetMinionUid ? { targetMinionUid: context.targetMinionUid } : {}),
+            ...(deferredAfterCounter.length ? { afterResolutionEvents: deferredAfterCounter } : {}),
+            ...(context.lockActionDefAfter ? { onCounteredEvents: [
+                buildActionDefBlockedEvent(context.playerId, context.defId, 'anansi_tales_anansi_the_spider', context.now),
+            ] } : {}),
             now: context.now,
         });
         if (context.openCounterWindow) {
@@ -473,7 +492,7 @@ const pendingActionResolutionProgram = createEffectProgram<PendingActionContinua
         }
         const resolution = resolvePendingActionExecution(
             context.matchState,
-            pending,
+            { ...pending, afterResolutionEvents: undefined },
             context.random,
             context.now,
         );
@@ -694,6 +713,13 @@ const giftSelfPromptProgram = createPromptProgram<GiftSelfContext>({
     },
 });
 
+/** 外层行动替换最终去向时，保留正文效果但不再为原去向重复选择。 */
+const giftSelfDestinationProgram = createEffectProgram<GiftSelfContext, SmashUpCore, SmashUpEvent>(context => (
+    context.destinationOverride
+        ? { events: [] }
+        : { events: [], continuation: createAbilityRuntimeContinuation(context, giftSelfPromptProgram) }
+));
+
 const counterPromptProgram = createPromptProgram<CounterPromptContext>({
     sourceId: 'anansi_tales_counter_allocation',
     interactionSourceIds: [
@@ -761,7 +787,7 @@ const counterPromptProgram = createPromptProgram<CounterPromptContext>({
                     sourceId: context.giftSelf.sourceId ?? context.sourceId,
                     effectSourceId: context.giftSelf.effectSourceId ?? effectSourceId,
                     ...context.giftSelf,
-                } satisfies GiftSelfContext, giftSelfPromptProgram),
+                } satisfies GiftSelfContext, giftSelfDestinationProgram),
             };
         }
         return { events };
@@ -815,7 +841,7 @@ const featherGiftDestinationPromptProgram = createPromptProgram<MoveDestinationC
                 now: timestamp,
                 sourceId: context.sourceId,
                 ...context.giftSelf,
-            } satisfies GiftSelfContext, giftSelfPromptProgram),
+            } satisfies GiftSelfContext, giftSelfDestinationProgram),
         };
     },
 });
@@ -864,7 +890,7 @@ const featherGiftSourcePromptProgram = createPromptProgram<MoveSourceContext>({
                     now: timestamp,
                     sourceId: context.sourceId,
                     ...context.giftSelf,
-                } satisfies GiftSelfContext, giftSelfPromptProgram),
+                } satisfies GiftSelfContext, giftSelfDestinationProgram),
             };
         }
         const live = state.core.bases[choice.baseIndex]?.minions.find(minion =>
@@ -878,7 +904,7 @@ const featherGiftSourcePromptProgram = createPromptProgram<MoveSourceContext>({
                     now: timestamp,
                     sourceId: context.sourceId,
                     ...context.giftSelf,
-                } satisfies GiftSelfContext, giftSelfPromptProgram),
+                } satisfies GiftSelfContext, giftSelfDestinationProgram),
             };
         }
         return {
@@ -960,6 +986,7 @@ const deckActionSearchPromptProgram = createPromptProgram<DeckActionSearchContex
             card,
             random,
             timestamp,
+            openCounterWindow: true,
             postGiftSelf: {
                 sourceId: `${context.sourceId}_gift`,
                 cardUid: card.uid,
@@ -1270,7 +1297,7 @@ const discardActionRecyclePromptProgram = createPromptProgram<DiscardActionRecyc
                 now: timestamp,
                 sourceId: context.sourceId,
                 ...context.giftSelf,
-            } satisfies GiftSelfContext, giftSelfPromptProgram),
+            } satisfies GiftSelfContext, giftSelfDestinationProgram),
         };
     },
 });
@@ -1323,7 +1350,7 @@ const hornetBasePromptProgram = createPromptProgram<HornetBaseContext>({
 const giftSelfAfterCommittedDrawProgram = createEffectProgram<GiftSelfContext, SmashUpCore, SmashUpEvent>(
     (context) => ({
         events: [],
-        continuation: createAbilityRuntimeContinuation(context, giftSelfPromptProgram),
+        continuation: createAbilityRuntimeContinuation(context, giftSelfDestinationProgram),
     }),
 );
 
@@ -1343,6 +1370,7 @@ const drawThenGiftSelfProgram = createEffectProgram<DrawThenGiftSelfContext, Sma
             sourceId: context.sourceId,
             cardUid: context.cardUid,
             defId: context.defId,
+            ...(context.destinationOverride ? { destinationOverride: context.destinationOverride } : {}),
             ...(context.fromPlayerId ? { fromPlayerId: context.fromPlayerId } : {}),
             ...(context.drawCardsAfterTransfer !== undefined ? { drawCardsAfterTransfer: context.drawCardsAfterTransfer } : {}),
             ...(context.baseMetadataAfterTransfer ? { baseMetadataAfterTransfer: context.baseMetadataAfterTransfer } : {}),
@@ -1434,6 +1462,7 @@ function letItBeFullAndEat(ctx: AbilityContext): AbilityResult {
         cardUid: ctx.cardUid,
         defId: ctx.defId,
         drawCount: 2,
+        destinationOverride: ctx.destinationOverride,
         random: ctx.random,
     }));
 }
@@ -1441,7 +1470,7 @@ function letItBeFullAndEat(ctx: AbilityContext): AbilityResult {
 function potOfBeans(ctx: AbilityContext): AbilityResult {
     const hasMinion = ctx.state.bases.some(base => base.minions.length > 0);
     if (!hasMinion) {
-        return runtimeToAbilityResult(executeAbilityProgram(giftSelfPromptProgram, {
+        return runtimeToAbilityResult(executeAbilityProgram(giftSelfDestinationProgram, {
             matchState: ctx.matchState,
             playerId: ctx.playerId,
             now: ctx.now,
@@ -1449,6 +1478,7 @@ function potOfBeans(ctx: AbilityContext): AbilityResult {
             effectSourceId: 'anansi_tales_pot_of_beans',
             cardUid: ctx.cardUid,
             defId: ctx.defId,
+            destinationOverride: ctx.destinationOverride,
         }));
     }
     return runtimeToAbilityResult(executeAbilityProgram(counterPromptProgram, {
@@ -1463,19 +1493,21 @@ function potOfBeans(ctx: AbilityContext): AbilityResult {
             defId: ctx.defId,
             sourceId: ANANSI_POT_OF_BEANS_GIFT_PLAYER_SOURCE_ID,
             effectSourceId: 'anansi_tales_pot_of_beans',
+            destinationOverride: ctx.destinationOverride,
         },
     }));
 }
 
 function featherGifts(ctx: AbilityContext): AbilityResult {
     if (ctx.state.bases.length <= 1 || !ctx.state.bases.some(base => base.minions.some(minion => minion.controller === ctx.playerId))) {
-        return runtimeToAbilityResult(executeAbilityProgram(giftSelfPromptProgram, {
+        return runtimeToAbilityResult(executeAbilityProgram(giftSelfDestinationProgram, {
             matchState: ctx.matchState,
             playerId: ctx.playerId,
             now: ctx.now,
             sourceId: 'anansi_tales_feather_gifts',
             cardUid: ctx.cardUid,
             defId: ctx.defId,
+            destinationOverride: ctx.destinationOverride,
         }));
     }
     return runtimeToAbilityResult(executeAbilityProgram(featherGiftSourcePromptProgram, {
@@ -1483,7 +1515,7 @@ function featherGifts(ctx: AbilityContext): AbilityResult {
         playerId: ctx.playerId,
         now: ctx.now,
         sourceId: 'anansi_tales_feather_gifts',
-        giftSelf: { cardUid: ctx.cardUid, defId: ctx.defId },
+        giftSelf: { cardUid: ctx.cardUid, defId: ctx.defId, destinationOverride: ctx.destinationOverride },
     }));
 }
 
@@ -1504,7 +1536,7 @@ function earOfCorn(ctx: AbilityContext): AbilityResult {
         playerId: ctx.playerId,
         now: ctx.now,
         sourceId: 'anansi_tales_ear_of_corn',
-        giftSelf: { cardUid: ctx.cardUid, defId: ctx.defId },
+        giftSelf: { cardUid: ctx.cardUid, defId: ctx.defId, destinationOverride: ctx.destinationOverride },
     }));
 }
 
@@ -1595,7 +1627,9 @@ function anansisWebOnActionPlayed(ctx: BaseAbilityContext): AbilityResult {
     if (!base?.minions.some(minion => minion.controller === ctx.playerId)) return { events: [] };
     if (!isStandardActionDef(getCardDef(ctx.triggerCardDefId))) return { events: [] };
     const ownerDiscard = ctx.state.players[ctx.triggerCardOwnerId]?.discard ?? [];
-    if (!ownerDiscard.some(card => card.uid === ctx.triggerCardUid)) return { events: [] };
+    const inResolution = ctx.state.resolvingActions?.some(entry => entry.card.uid === ctx.triggerCardUid
+        && entry.card.owner === ctx.triggerCardOwnerId) ?? false;
+    if (!inResolution && !ownerDiscard.some(card => card.uid === ctx.triggerCardUid)) return { events: [] };
     const gift = executeAbilityProgram(giftSelfPromptProgram, {
         matchState: ctx.matchState,
         playerId: ctx.playerId,
@@ -1682,7 +1716,7 @@ export function registerAnansiTalesAbilities(): void {
             const action = getCardDef(ctx.triggerCardDefId ?? '');
             return isStandardActionDef(action)
                 && !action.postPlayDestination
-                && ctx.actionDestinationOverride !== 'hand'
+                && !ctx.actionDestinationOverride
                 && firstAction?.turnNumber === ctx.state.turnNumber
                 && firstAction.cardUid === ctx.triggerCardUid
                 && firstAction.timestamp === ctx.now

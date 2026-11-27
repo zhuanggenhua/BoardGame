@@ -14,6 +14,8 @@ import {
 } from './abilityRuntime';
 import { getCardDef } from '../data/cards';
 import { SU_EVENTS, type ActionCardDef, type ActiveDuel, type FusionCardDef, type SmashUpCore, type SmashUpEvent } from './types';
+import { actionInteractionIds, markActionEffectResult } from './actionEffectProvenance';
+import { reduce } from './reduce';
 
 function getPlayedActionDefinition(
     defId: string,
@@ -62,6 +64,25 @@ interface ExternalActionEmitThenResolveContext extends ExternalActionAbilityCont
     nextProgram?: AbilityProgram<ExternalActionAbilityContinuationContext, SmashUpCore, SmashUpEvent>;
 }
 
+/** 外部打出的行动正文结束后、外层续接之前，记录该行动实例的完成事实。 */
+const completeExternalActionBodyProgram = createEffectProgram<
+    ExternalActionAbilityContinuationContext, SmashUpCore, SmashUpEvent
+>((context) => {
+    if (context.actionPlayOrdinal === undefined || !context.matchState) throw new Error('外部行动完成续接缺少牌局状态或出牌序号');
+    const instanceId = `${context.cardUid}:${context.playerId}:${context.timestamp}:${context.actionPlayOrdinal}`;
+    const frame = context.matchState.sys.resolution?.frames.find(item => item.id === instanceId);
+    if (!frame) return { events: [] };
+    if (!Array.isArray(frame.metadata?.actionWork) || !frame.metadata.actionWork.some(item => item.id === 'body')) {
+        throw new Error(`外部行动正文未处于待完成状态: ${instanceId}`);
+    }
+    return { events: [{
+        type: SU_EVENTS.ACTION_RESOLUTION_WORK_UPDATED,
+        payload: { instanceId,
+            opened: [], completed: ['body'] },
+        timestamp: context.timestamp,
+    }] };
+}, { stableId: 'smashup:external-ongoing-body-completed:v1' });
+
 const resolveExternalActionAbilityAfterEventsProgram = createEffectProgram<
     ExternalActionAbilityContinuationContext,
     SmashUpCore,
@@ -96,10 +117,20 @@ const resolveExternalActionAbilityAfterEventsProgram = createEffectProgram<
         fromDiscard: context.fromDiscard === true,
         fromBuried: context.fromBuried === true,
     };
+    const beforeIds = actionInteractionIds(context.matchState);
     const result = executeAbilityProgram(definition.program, definition.createContext(abilityCtx));
+    const marked = markActionEffectResult(beforeIds, result.matchState ?? context.matchState, result.events as SmashUpEvent[], {
+        instanceId: `${context.cardUid}:${context.playerId}:${context.timestamp}:${context.actionPlayOrdinal ?? 0}`,
+        playerId: context.playerId,
+        cardUid: context.cardUid,
+        defId: context.defId,
+    }, context.matchState.core);
     return {
-        events: result.events as SmashUpEvent[],
-        matchState: result.matchState,
+        events: marked.events,
+        matchState: marked.state,
+        ...(result.suspended ? { suspended: true } : {}),
+        ...(result.continuationId ? { continuationId: result.continuationId } : {}),
+        ...(result.deferredContinuation ? { deferredContinuation: true } : {}),
     };
 });
 
@@ -163,21 +194,10 @@ export function appendResolvedActionAbility(params: {
     afterActionContext?: Record<string, unknown>;
     abilityRequirementContext?: string;
     afterActionProgram?: AbilityProgram<ExternalActionAbilityContinuationContext, SmashUpCore, SmashUpEvent>;
+    /** 规则明确要求打出但不执行正文时，仍须完成行动事务。 */
+    skipAbility?: boolean;
 }): { state: MatchState<SmashUpCore>; events: SmashUpEvent[] } {
-    const definition = getPlayedActionDefinition(params.defId, params.abilityRequirementContext);
-    const nextProgram = params.afterActionProgram
-        ? (definition
-            ? createSequenceProgram(resolveExternalActionAbilityAfterEventsProgram, params.afterActionProgram)
-            : params.afterActionProgram)
-        : (definition ? resolveExternalActionAbilityAfterEventsProgram : undefined);
-
-    if (!nextProgram) {
-        return {
-            state: params.state,
-            events: params.events,
-        };
-    }
-
+    const definition = params.skipAbility ? null : getPlayedActionDefinition(params.defId, params.abilityRequirementContext);
     let actionPlayOrdinal = params.state.core.players[params.playerId]?.actionCardsPlayedThisTurn ?? 0;
     let matchedOrdinal: number | undefined;
     const actionEvents = params.events.map(event => {
@@ -187,6 +207,37 @@ export function appendResolvedActionAbility(params: {
         matchedOrdinal = event.payload.actionPlayOrdinal ?? actionPlayOrdinal;
         return { ...event, payload: { ...event.payload, actionPlayOrdinal: matchedOrdinal } };
     });
+
+    const cardDefinition = getCardDef(params.defId);
+    const ongoing = cardDefinition?.type === 'action' ? cardDefinition.subtype === 'ongoing'
+        : cardDefinition?.type === 'fusion' && cardDefinition.actionSubtype === 'ongoing';
+    let prefixCore = params.state.core;
+    let matchedPlay: Extract<SmashUpEvent, { type: 'su:action_played' }> | undefined;
+    for (const event of actionEvents) {
+        if (event.type === SU_EVENTS.ACTION_PLAYED && event.payload.playerId === params.playerId && event.payload.cardUid === params.cardUid) {
+            matchedPlay = event;
+            break;
+        }
+        if (!event.type.startsWith('SYS_')) prefixCore = reduce(prefixCore, event);
+    }
+    const source = matchedPlay?.payload;
+    const player = prefixCore.players[params.playerId];
+    const cardExists = source?.fromBuried
+        ? prefixCore.bases.some(base => base.buriedCards?.some(card => card.uid === params.cardUid))
+        : source?.fromStored
+            ? player?.storedCards?.some(card => card.uid === params.cardUid)
+            : source?.fromDiscard
+                ? player?.discard.some(card => card.uid === params.cardUid)
+                : prefixCore.players[source?.fromHandOfPlayerId ?? params.playerId]?.hand.some(card => card.uid === params.cardUid);
+    const bodyProgram = definition
+        ? (matchedPlay && cardExists
+            ? createSequenceProgram(resolveExternalActionAbilityAfterEventsProgram, completeExternalActionBodyProgram)
+            : resolveExternalActionAbilityAfterEventsProgram)
+        : (ongoing || params.skipAbility) && matchedPlay && cardExists ? completeExternalActionBodyProgram : undefined;
+    const nextProgram = params.afterActionProgram
+        ? (bodyProgram ? createSequenceProgram(bodyProgram, params.afterActionProgram) : params.afterActionProgram)
+        : bodyProgram;
+    if (!nextProgram) return { state: params.state, events: actionEvents };
     const result = executeAbilityProgram(emitExternalActionEventsThenContinueProgram, {
         matchState: params.state,
         random: params.random,
@@ -196,7 +247,7 @@ export function appendResolvedActionAbility(params: {
         cardUid: params.cardUid,
         defId: params.defId,
         actionPlayOrdinal: matchedOrdinal,
-        timestamp: params.timestamp,
+        timestamp: matchedPlay?.timestamp ?? params.timestamp,
         baseIndex: params.baseIndex,
         targetBaseIndex: params.targetBaseIndex,
         targetMinionUid: params.targetMinionUid,

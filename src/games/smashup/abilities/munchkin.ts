@@ -901,6 +901,7 @@ function munchkinTreasureToDeckBottom(
 }
 
 function wishingRingOnPlay(ctx: AbilityContext): AbilityResult {
+    const resolving = ctx.state.resolvingActions?.find(entry => entry.card.uid === ctx.cardUid);
     return {
         events: [
             {
@@ -912,7 +913,8 @@ function wishingRingOnPlay(ctx: AbilityContext): AbilityResult {
                 },
                 timestamp: ctx.now,
             },
-            munchkinTreasureToDeckBottom(
+            ...(resolving ? [{ type: SU_EVENTS.ACTION_RESOLUTION_DESTINATION_CHANGED,
+                payload: { instanceId: resolving.instanceId, destination: 'treasureBottom' as const }, timestamp: ctx.now } as SmashUpEvent] : [munchkinTreasureToDeckBottom(
                 ctx.cardUid,
                 WISHING_RING,
                 ctx.playerId,
@@ -920,7 +922,7 @@ function wishingRingOnPlay(ctx: AbilityContext): AbilityResult {
                 ctx.playerId,
                 WISHING_RING,
                 ctx.targetBaseIndex ?? ctx.baseIndex,
-            ),
+            )]),
         ],
     };
 }
@@ -1009,10 +1011,11 @@ function hiddenAssetsOnPlay(ctx: AbilityContext): AbilityResult {
 }
 
 function treasureFinderOnPlay(ctx: AbilityContext): AbilityResult {
+    const resolving = ctx.state.resolvingActions?.find(entry => entry.card.uid === ctx.cardUid);
     const treasureDeck = ctx.state.treasureDeck ?? [];
     const drawCount = Math.min(2, treasureDeck.length);
     const remainingDeck = treasureDeck.slice(drawCount);
-    const shuffledDeck = ctx.random.shuffle([
+    const shuffledDeck = resolving ? [] : ctx.random.shuffle([
         ...remainingDeck,
         TREASURE_FINDER,
         ...(ctx.state.treasureDiscard ?? []),
@@ -1021,7 +1024,8 @@ function treasureFinderOnPlay(ctx: AbilityContext): AbilityResult {
     return {
         events: [
             drawMunchkinTreasures(ctx, 2, TREASURE_FINDER),
-            {
+            ...(resolving ? [{ type: SU_EVENTS.ACTION_RESOLUTION_DESTINATION_CHANGED,
+                payload: { instanceId: resolving.instanceId, destination: 'treasureShuffle' as const }, timestamp: ctx.now } as SmashUpEvent] : [{
                 type: SU_EVENTS.MUNCHKIN_TREASURE_DECK_SHUFFLED,
                 payload: {
                     deckDefIds: shuffledDeck,
@@ -1036,7 +1040,7 @@ function treasureFinderOnPlay(ctx: AbilityContext): AbilityResult {
                     sourceBaseIndex: ctx.targetBaseIndex ?? ctx.baseIndex,
                 },
                 timestamp: ctx.now,
-            },
+            } as SmashUpEvent]),
         ],
     };
 }
@@ -1467,17 +1471,18 @@ function buildVpAwardedEvent(
     };
 }
 
-function isActionInPlayerDiscard(
+function isActionSourceAvailable(
     state: SmashUpCore,
     playerId: string,
     sourceCardUid: string | undefined,
     defId: string,
 ): boolean {
     if (!sourceCardUid) return false;
-    return state.players[playerId]?.discard.some(card =>
-        card.uid === sourceCardUid
-        && card.defId === defId
-    ) ?? false;
+    return (state.resolvingActions?.some(entry =>
+        entry.playerId === playerId && entry.card.uid === sourceCardUid && entry.card.defId === defId
+    ) ?? false) || (state.players[playerId]?.discard.some(card =>
+        card.uid === sourceCardUid && card.defId === defId
+    ) ?? false);
 }
 
 function buildThievesBackstabMinionOptions(state: SmashUpCore, playerId: string) {
@@ -2365,11 +2370,13 @@ function cunningPlanSpecial(ctx: AbilityContext): AbilityResult {
         card.uid === ctx.cardUid
         && card.defId === DWARVES_CUNNING_PLAN
     );
-    if (!cardInHand) {
+    const resolving = ctx.state.resolvingActions?.find(entry => entry.card.uid === ctx.cardUid
+        && entry.card.defId === DWARVES_CUNNING_PLAN && entry.playerId === ctx.playerId);
+    if (!cardInHand && !resolving) {
         return { events: [] };
     }
 
-    const events: SmashUpEvent[] = [
+    const events: SmashUpEvent[] = cardInHand ? [
         buildActionPlayedEvent({
             playerId: ctx.playerId,
             cardUid: ctx.cardUid,
@@ -2377,7 +2384,7 @@ function cunningPlanSpecial(ctx: AbilityContext): AbilityResult {
             ownerId: cardInHand.owner,
             timestamp: ctx.now,
         }),
-    ];
+    ] : [];
 
     const topTreasureDefId = ctx.state.treasureDeck?.[0];
     if (!topTreasureDefId || !isMunchkinTreasureCard(topTreasureDefId)) {
@@ -2488,12 +2495,14 @@ function salvageSpecial(ctx: AbilityContext): AbilityResult {
         card.uid === ctx.cardUid
         && card.defId === DWARVES_SALVAGE
     );
-    if (!cardInHand || ctx.baseIndex === undefined) {
+    const resolving = ctx.state.resolvingActions?.find(entry => entry.card.uid === ctx.cardUid
+        && entry.card.defId === DWARVES_SALVAGE && entry.playerId === ctx.playerId);
+    if ((!cardInHand && !resolving) || ctx.baseIndex === undefined) {
         return { events: [] };
     }
 
     const options = buildSalvageTreasureHostOptions(ctx.state, ctx.playerId, ctx.baseIndex);
-    const events: SmashUpEvent[] = [
+    const events: SmashUpEvent[] = cardInHand ? [
         buildActionPlayedEvent({
             playerId: ctx.playerId,
             cardUid: ctx.cardUid,
@@ -2502,7 +2511,7 @@ function salvageSpecial(ctx: AbilityContext): AbilityResult {
             targetBaseIndex: ctx.baseIndex,
             timestamp: ctx.now,
         }),
-    ];
+    ] : [];
 
     if (options.length === 0) {
         return { events };
@@ -3393,7 +3402,7 @@ export function registerMunchkinInteractionHandlers(): void {
             && candidate.defId === defId
             && isCardMinionLike(candidate)
         );
-        if (!card || !player?.discard.some(candidate => candidate.uid === sourceCardUid && candidate.defId === HALFLINGS_LAST_CALL)) {
+        if (!card || !isActionSourceAvailable(state.core, sourcePlayerId, sourceCardUid, HALFLINGS_LAST_CALL)) {
             return { state, events: [] };
         }
         if (!state.core.bases[targetBaseIndex]) return { state, events: [] };
@@ -3432,7 +3441,7 @@ export function registerMunchkinInteractionHandlers(): void {
         }
 
         const player = state.core.players[sourcePlayerId];
-        if (!player?.discard.some(card => card.uid === sourceCardUid && card.defId === HALFLINGS_SPOILED_BRATS)) {
+        if (!isActionSourceAvailable(state.core, sourcePlayerId, sourceCardUid, HALFLINGS_SPOILED_BRATS)) {
             return { state, events: [] };
         }
 
@@ -3471,8 +3480,7 @@ export function registerMunchkinInteractionHandlers(): void {
             return { state, events: [] };
         }
 
-        const player = state.core.players[sourcePlayerId];
-        if (!player?.discard.some(card => card.uid === sourceCardUid && card.defId === HALFLINGS_UNEXPECTED_PARTY)) {
+        if (!isActionSourceAvailable(state.core, sourcePlayerId, sourceCardUid, HALFLINGS_UNEXPECTED_PARTY)) {
             return { state, events: [] };
         }
         const targetBase = state.core.bases[targetBaseIndex];
@@ -3497,11 +3505,7 @@ export function registerMunchkinInteractionHandlers(): void {
             return { state, events: [] };
         }
 
-        const sourcePlayer = state.core.players[sourcePlayerId];
-        if (!sourcePlayer?.discard.some(card =>
-            card.uid === sourceCardUid
-            && card.defId === DWARVES_ANYTHING_FOR_MONEY
-        )) {
+        if (!isActionSourceAvailable(state.core, sourcePlayerId, sourceCardUid, DWARVES_ANYTHING_FOR_MONEY)) {
             return { state, events: [] };
         }
 
@@ -3556,8 +3560,7 @@ export function registerMunchkinInteractionHandlers(): void {
         const selectedFactions = new Set(getSelectedFactionIds(state.core));
         if (!selectedFactions.has(factionId)) return { state, events: [] };
 
-        const player = state.core.players[playerId];
-        if (sourceCardUid && !player?.discard.some((card) => card.uid === sourceCardUid && card.defId === CROSSBOW)) {
+        if (sourceCardUid && !isActionSourceAvailable(state.core, playerId, sourceCardUid, CROSSBOW)) {
             return { state, events: [] };
         }
 
@@ -3578,8 +3581,7 @@ export function registerMunchkinInteractionHandlers(): void {
         const targetCardUid = typeof choice?.cardUid === 'string' ? choice.cardUid : undefined;
         if (!sourceCardUid || !choice || !targetCardUid) return { state, events: [] };
 
-        const player = state.core.players[playerId];
-        if (!player?.discard.some((card) => card.uid === sourceCardUid && card.defId === DUNGEON_RULEBOOK)) {
+        if (!isActionSourceAvailable(state.core, playerId, sourceCardUid, DUNGEON_RULEBOOK)) {
             return { state, events: [] };
         }
 
@@ -3616,8 +3618,7 @@ export function registerMunchkinInteractionHandlers(): void {
         const targetCardUid = typeof choice?.cardUid === 'string' ? choice.cardUid : undefined;
         if (!sourceCardUid || !choice || !targetCardUid) return { state, events: [] };
 
-        const player = state.core.players[playerId];
-        if (!player?.discard.some((card) => card.uid === sourceCardUid && card.defId === DWARVES_NO_MY_PRECIOUS)) {
+        if (!isActionSourceAvailable(state.core, playerId, sourceCardUid, DWARVES_NO_MY_PRECIOUS)) {
             return { state, events: [] };
         }
 
@@ -3662,8 +3663,7 @@ export function registerMunchkinInteractionHandlers(): void {
         }
         if (playerId !== sourcePlayerId) return { state, events: [] };
 
-        const sourcePlayer = state.core.players[sourcePlayerId];
-        if (!sourcePlayer?.discard.some((card) => card.uid === sourceCardUid && card.defId === POTION_OF_HALITOSIS)) {
+        if (!isActionSourceAvailable(state.core, sourcePlayerId, sourceCardUid, POTION_OF_HALITOSIS)) {
             return { state, events: [] };
         }
 
@@ -3719,8 +3719,7 @@ export function registerMunchkinInteractionHandlers(): void {
             return { state, events: [] };
         }
 
-        const sourcePlayer = state.core.players[sourcePlayerId];
-        if (!sourcePlayer?.discard.some((card) => card.uid === sourceCardUid && card.defId === POTION_OF_HALITOSIS)) {
+        if (!isActionSourceAvailable(state.core, sourcePlayerId, sourceCardUid, POTION_OF_HALITOSIS)) {
             return { state, events: [] };
         }
 
@@ -3826,11 +3825,7 @@ export function registerMunchkinInteractionHandlers(): void {
             return { state, events: [] };
         }
 
-        const sourcePlayer = state.core.players[sourcePlayerId];
-        if (!sourcePlayer?.discard.some((card) =>
-            card.uid === sourceCardUid
-            && card.defId === POTION_OF_STRAIGHT_LINE_RUNNING_AWAY
-        )) {
+        if (!isActionSourceAvailable(state.core, sourcePlayerId, sourceCardUid, POTION_OF_STRAIGHT_LINE_RUNNING_AWAY)) {
             return { state, events: [] };
         }
 
@@ -3919,11 +3914,7 @@ export function registerMunchkinInteractionHandlers(): void {
             return { state, events: [] };
         }
 
-        const sourcePlayer = state.core.players[sourcePlayerId];
-        if (!sourcePlayer?.discard.some(card =>
-            card.uid === sourceCardUid
-            && card.defId === DWARVES_CASH_OUT
-        )) {
+        if (!isActionSourceAvailable(state.core, sourcePlayerId, sourceCardUid, DWARVES_CASH_OUT)) {
             return { state, events: [] };
         }
 
@@ -3988,7 +3979,7 @@ export function registerMunchkinInteractionHandlers(): void {
         if (!sourceCardUid || !sourcePlayerId || playerId !== sourcePlayerId) {
             return { state, events: [] };
         }
-        if (!isActionInPlayerDiscard(state.core, sourcePlayerId, sourceCardUid, THIEVES_BACKSTAB)) {
+        if (!isActionSourceAvailable(state.core, sourcePlayerId, sourceCardUid, THIEVES_BACKSTAB)) {
             return { state, events: [] };
         }
 
@@ -4041,7 +4032,7 @@ export function registerMunchkinInteractionHandlers(): void {
         if (!sourceCardUid || !sourcePlayerId || playerId !== sourcePlayerId || !treasureCardUid) {
             return { state, events: [] };
         }
-        if (!isActionInPlayerDiscard(state.core, sourcePlayerId, sourceCardUid, THIEVES_BACKSTAB)) {
+        if (!isActionSourceAvailable(state.core, sourcePlayerId, sourceCardUid, THIEVES_BACKSTAB)) {
             return { state, events: [] };
         }
 
@@ -4085,7 +4076,7 @@ export function registerMunchkinInteractionHandlers(): void {
         if (!sourceCardUid || !sourcePlayerId || playerId !== sourcePlayerId || !targetMinionUid || targetBaseIndex === undefined) {
             return { state, events: [] };
         }
-        if (!isActionInPlayerDiscard(state.core, sourcePlayerId, sourceCardUid, THIEVES_POTION_BANDOLIER)) {
+        if (!isActionSourceAvailable(state.core, sourcePlayerId, sourceCardUid, THIEVES_POTION_BANDOLIER)) {
             return { state, events: [] };
         }
 
@@ -4117,7 +4108,11 @@ export function registerMunchkinInteractionHandlers(): void {
             return { state, events: [] };
         }
         const player = state.core.players[sourcePlayerId];
-        const sourceCard = player?.discard.find(card =>
+        const resolving = state.core.resolvingActions?.find(entry =>
+            entry.playerId === sourcePlayerId && entry.card.uid === sourceCardUid
+            && entry.card.defId === THIEVES_SMUGGLING
+        );
+        const sourceCard = resolving?.card ?? player?.discard.find(card =>
             card.uid === sourceCardUid
             && card.defId === THIEVES_SMUGGLING
         );
@@ -4145,7 +4140,11 @@ export function registerMunchkinInteractionHandlers(): void {
                     },
                     timestamp,
                 },
-                {
+                ...(resolving ? [{
+                    type: SU_EVENTS.ACTION_RESOLUTION_DESTINATION_CHANGED,
+                    payload: { instanceId: resolving.instanceId, destination: 'deckBottom' as const },
+                    timestamp,
+                } as SmashUpEvent] : [{
                     type: SU_EVENTS.CARD_TO_DECK_BOTTOM,
                     payload: {
                         cardUid: sourceCard.uid,
@@ -4158,7 +4157,7 @@ export function registerMunchkinInteractionHandlers(): void {
                         sourceControllerId: playerId,
                     },
                     timestamp,
-                },
+                } as SmashUpEvent]),
             ],
         };
     });
@@ -4221,7 +4220,7 @@ export function registerMunchkinInteractionHandlers(): void {
         if (!sourceCardUid || !sourcePlayerId || playerId !== sourcePlayerId) {
             return { state, events: [] };
         }
-        if (!isActionInPlayerDiscard(state.core, sourcePlayerId, sourceCardUid, THIEVES_MUGGING)) {
+        if (!isActionSourceAvailable(state.core, sourcePlayerId, sourceCardUid, THIEVES_MUGGING)) {
             return { state, events: [] };
         }
 
@@ -4300,7 +4299,7 @@ export function registerMunchkinInteractionHandlers(): void {
         if (!sourceCardUid || !sourcePlayerId || playerId !== sourcePlayerId || !actionCardUid || !actionDefId || !actionOwnerId) {
             return { state, events: [] };
         }
-        if (!isActionInPlayerDiscard(state.core, sourcePlayerId, sourceCardUid, THIEVES_MUGGING)) {
+        if (!isActionSourceAvailable(state.core, sourcePlayerId, sourceCardUid, THIEVES_MUGGING)) {
             return { state, events: [] };
         }
 
@@ -4338,7 +4337,7 @@ export function registerMunchkinInteractionHandlers(): void {
         if (!sourceCardUid || !sourcePlayerId || playerId !== sourcePlayerId) {
             return { state, events: [] };
         }
-        if (!isActionInPlayerDiscard(state.core, sourcePlayerId, sourceCardUid, THIEVES_STRIP_BARE)) {
+        if (!isActionSourceAvailable(state.core, sourcePlayerId, sourceCardUid, THIEVES_STRIP_BARE)) {
             return { state, events: [] };
         }
 
@@ -4373,11 +4372,7 @@ export function registerMunchkinInteractionHandlers(): void {
             return { state, events: [] };
         }
 
-        const sourcePlayer = state.core.players[sourcePlayerId];
-        if (!sourcePlayer?.discard.some((card) =>
-            card.uid === sourceCardUid
-            && card.defId === DWARVES_GREED_IS_GOOD
-        )) {
+        if (!isActionSourceAvailable(state.core, sourcePlayerId, sourceCardUid, DWARVES_GREED_IS_GOOD)) {
             return { state, events: [] };
         }
 
@@ -4459,11 +4454,7 @@ export function registerMunchkinInteractionHandlers(): void {
             return { state, events: [] };
         }
 
-        const sourcePlayer = state.core.players[sourcePlayerId];
-        if (!sourcePlayer?.discard.some(card =>
-            card.uid === sourceCardUid
-            && card.defId === DWARVES_MINE
-        )) {
+        if (!isActionSourceAvailable(state.core, sourcePlayerId, sourceCardUid, DWARVES_MINE)) {
             return { state, events: [] };
         }
         if (
@@ -4540,11 +4531,7 @@ export function registerMunchkinInteractionHandlers(): void {
             return { state, events: [] };
         }
 
-        const sourcePlayer = state.core.players[sourcePlayerId];
-        if (!sourcePlayer?.discard.some(card =>
-            card.uid === sourceCardUid
-            && card.defId === DWARVES_SALVAGE
-        )) {
+        if (!isActionSourceAvailable(state.core, sourcePlayerId, sourceCardUid, DWARVES_SALVAGE)) {
             return { state, events: [] };
         }
         if (

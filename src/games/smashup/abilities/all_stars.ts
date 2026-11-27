@@ -3,6 +3,7 @@ import type { MatchState, PlayerId } from '../../../engine/types';
 import { createSimpleChoice, queueInteraction } from '../../../engine/systems/InteractionSystem';
 import { getBaseDef, getCardDef, getMinionLikePower } from '../data/cards';
 import { buildActionPlayedEvent } from '../domain/actionPlayEvent';
+import { createPendingActionResolution, maybeQueueActionCounterWindow } from '../domain/actionCounter';
 import { registerInteractionHandler } from '../domain/abilityInteractionHandlers';
 import { registerAbility, registerSimpleAbility, requireAbility } from '../domain/abilityRegistry';
 import type { AbilityContext, AbilityResult } from '../domain/abilityRegistry';
@@ -26,11 +27,12 @@ import {
 } from '../domain/abilityHelpers';
 import {
     createAbilityRuntimeSimpleChoice,
+    createEffectProgram,
     createPromptProgram,
     executeAbilityProgram,
 } from '../domain/abilityRuntime';
 import { registerBaseAbility, registerExtended as registerExtendedBase, type BaseAbilityContext } from '../domain/baseAbilities';
-import { appendResolvedActionAbility, getExternalActionEffectiveHandSize } from '../domain/externalActionPlay';
+import { appendResolvedActionAbility, getExternalActionEffectiveHandSize, type ExternalActionAbilityContinuationContext } from '../domain/externalActionPlay';
 import { registerTrigger, type TriggerContext } from '../domain/ongoingEffects';
 import { registerOngoingPowerModifier, registerPowerModifier, type PowerModifierContext } from '../domain/ongoingModifiers';
 import { collectLegalActionPlayTargets, validateActionPlaySemantics } from '../domain/playLegality';
@@ -407,6 +409,14 @@ function buildStandardHandActionOptions(
     });
 }
 
+const allStarsReturnAfterActionProgram = createEffectProgram<ExternalActionAbilityContinuationContext, SmashUpCore, SmashUpEvent>(context => ({
+    events: [{ type: SU_EVENTS.ACTION_RETURN_TO_HAND_OPTION_ARMED, payload: {
+        playerId: context.playerId, cardUid: context.cardUid, defId: context.defId,
+        ownerId: typeof context.afterActionContext?.ownerId === 'string' ? context.afterActionContext.ownerId : context.playerId,
+        reason: 'all_stars_non_infinite_loop',
+    }, timestamp: context.timestamp }],
+}), { stableId: 'smashup:all-stars-return-after-action:v1' });
+
 function executeNonInfiniteLoopAction(
     state: MatchState<SmashUpCore>,
     playerId: PlayerId,
@@ -432,6 +442,10 @@ function executeNonInfiniteLoopAction(
         return { state, events: [] };
     }
 
+    const actionPlayOrdinal = (state.core.players[playerId].actionCardsPlayedThisTurn ?? 0) + 1;
+    const returnEvent: SmashUpEvent = { type: SU_EVENTS.ACTION_RETURN_TO_HAND_OPTION_ARMED, payload: {
+        playerId, cardUid: card.uid, defId: card.defId, ownerId: card.owner, reason: 'all_stars_non_infinite_loop',
+    }, timestamp };
     const events: SmashUpEvent[] = [
         grantContextualExtraAction({ playerId, now: timestamp, matchState: state }, 'all_stars_non_infinite_loop'),
         buildActionPlayedEvent({
@@ -439,12 +453,21 @@ function executeNonInfiniteLoopAction(
             cardUid: card.uid,
             defId: card.defId,
             ownerId: card.owner,
+            actionPlayOrdinal,
             isExtraAction: true,
             targetBaseIndex,
             targetMinionUid,
             timestamp,
         }) as SmashUpEvent,
     ];
+    const pending = createPendingActionResolution({ playerId, cardUid: card.uid, defId: card.defId, ownerId: card.owner,
+        actionPlayOrdinal, targetBaseIndex, targetMinionUid, now: timestamp });
+    const counterState = maybeQueueActionCounterWindow(state, pending, timestamp);
+    if (counterState) return { state: counterState, events: [...events, {
+        type: SU_EVENTS.ACTION_BODY_CONTINUATION_REGISTERED,
+        payload: { instanceId: `${pending.actionInstanceId}:${pending.actionPlayOrdinal}`,
+            continuation: returnEvent, cancelOnCounter: true }, timestamp,
+    }] };
     const appended = appendResolvedActionAbility({
         state,
         events,
@@ -456,18 +479,9 @@ function executeNonInfiniteLoopAction(
         baseIndex: targetBaseIndex ?? 0,
         targetBaseIndex,
         targetMinionUid,
+        afterActionContext: { ownerId: card.owner },
+        afterActionProgram: allStarsReturnAfterActionProgram,
     });
-    appended.events.push({
-        type: SU_EVENTS.ACTION_RETURN_TO_HAND_OPTION_ARMED,
-        payload: {
-            playerId,
-            cardUid: card.uid,
-            defId: card.defId,
-            ownerId: card.owner,
-            reason: 'all_stars_non_infinite_loop',
-        },
-        timestamp,
-    } as SmashUpEvent);
     return appended;
 }
 

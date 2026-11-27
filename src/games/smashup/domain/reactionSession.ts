@@ -1,4 +1,5 @@
 import type { MatchState, PlayerId, RandomFn } from '../../../engine/types';
+import { isActionTriggerWaitingForBody } from './actionTriggerTiming';
 import { queueInteraction, resolveInteraction } from '../../../engine/systems/InteractionSystem';
 import {
     completeResolutionFrame,
@@ -10,7 +11,7 @@ import {
 import { getCardDef, getBaseDef } from '../data/cards';
 import { validate, getManualSpecialScoringBaseIndices } from './commands';
 import { execute } from './reducer';
-import { registerAbilityRuntimePrompt } from './abilityRuntime';
+import { isAbilityRuntimeContinuationEvent, registerAbilityRuntimePrompt, resumeAbilityRuntimeContinuationEvent } from './abilityRuntime';
 import {
     buildFieldSourceActionOptions,
 } from './fieldInteractionOptions';
@@ -18,6 +19,7 @@ import {
     createSmashUpReactionChoiceInteraction,
 } from './reactionTimingOpportunity';
 import { executeTriggerProgramExecutor } from './triggerExecutors';
+import { canResolveQueuedTrigger } from './ongoingEffects';
 import { partitionMandatoryReactionOrderingComponents } from './reactionOrdering';
 import {
     getDeferredReplacementBaseDefIdFromBaseDeckReorderEvents,
@@ -37,12 +39,13 @@ import type {
 } from './types';
 import { SU_COMMANDS, SU_EVENTS, getCurrentPlayerId } from './types';
 import { getActionPlayTargetMode } from './playLegality';
+import { actionInteractionIds, markActionResolutionResult } from './actionEffectProvenance';
 
 export type ReactionChoiceValue =
     | { kind: 'trigger'; triggerId: string }
     | { kind: 'play_action'; playerId: PlayerId; cardUid: string; targetBaseIndex?: number; targetMinionUid?: string }
     | { kind: 'play_minion'; playerId: PlayerId; cardUid: string; baseIndex: number }
-    | { kind: 'activate_special'; playerId: PlayerId; baseIndex: number; minionUid?: string; titanUid?: string }
+    | { kind: 'activate_special'; playerId: PlayerId; baseIndex: number; minionUid?: string; titanUid?: string; handCardUid?: string }
     | { kind: 'pass' };
 
 export interface ReactionOption {
@@ -243,9 +246,17 @@ export function setSmashUpReactionSession(
         const existingFrame = getResolutionFrameById(state, normalizedSession.frameId);
         const activeFrame = getActiveResolutionFrame(state);
         const frame = buildReactionResolutionFrame(state, normalizedSession);
+        let ancestor = activeFrame;
+        const visited = new Set<string>();
+        while (ancestor?.parentFrameId && !visited.has(ancestor.id)) {
+            visited.add(ancestor.id);
+            if (ancestor.parentFrameId === normalizedSession.frameId) break;
+            ancestor = getResolutionFrameById(state, ancestor.parentFrameId);
+        }
+        const hasActiveDescendant = ancestor?.parentFrameId === normalizedSession.frameId;
         return !existingFrame && activeFrame && activeFrame.id !== normalizedSession.frameId
             ? pushResolutionFrame(state, frame)
-            : upsertResolutionFrame(state, frame, { setActive: true });
+            : upsertResolutionFrame(state, frame, { setActive: !hasActiveDescendant });
     }
 
     return state;
@@ -397,6 +408,7 @@ function getSessionFrameTriggers(
     return (state.core.triggerQueue ?? []).filter(trigger => (
         (trigger.frameId ?? trigger.id) === frameId
         && !consumedIds.has(trigger.id)
+        && !isActionTriggerWaitingForBody(state, trigger)
     ));
 }
 
@@ -657,11 +669,23 @@ function completeReactionFrameAfterPass(
         now,
     );
     const consumed = consumeRemainingFrameTriggers(state, session.frameId, now, session.consumedTriggerIds);
-    const events = [...previouslyConsumed, ...consumed.events];
+    const events: SmashUpEvent[] = [...previouslyConsumed, ...consumed.events,
+        ...reactionFrameClosedFact(state, session.frameId, now)];
     return {
         state: completeResolutionFrame(clearSmashUpReactionSession(consumed.state), session.frameId),
         events,
     };
+}
+
+function reactionFrameClosedFact(state: MatchState<SmashUpCore>, frameId: string, now: number): SmashUpEvent[] {
+    const frames = state.sys.resolution?.frames ?? [];
+    const frame = frames.find(item => item.id === frameId);
+    const parent = frames.find(item => item.id === frame?.parentFrameId);
+    const completedActionParent = frame?.kind === 'smashup:reaction:generic' && parent?.kind === 'smashup-action-resolution'
+        && Array.isArray(parent.metadata?.actionWork) && parent.metadata.actionWork.length === 0;
+    return frame?.metadata?.actionBodyReleased || completedActionParent
+        ? [{ type: SU_EVENTS.REACTION_FRAME_CLOSED, payload: { frameId }, timestamp: now }]
+        : [];
 }
 
 function getOptionalFrameTriggers(
@@ -670,7 +694,8 @@ function getOptionalFrameTriggers(
     playerId: PlayerId,
 ): TriggerInstance[] {
     return getSessionFrameTriggers(state, frameId).filter(
-        trigger => getTriggerResolutionClass(trigger) === 'optional' && trigger.ownerPlayerId === playerId,
+        trigger => getTriggerResolutionClass(trigger) === 'optional' && trigger.ownerPlayerId === playerId
+            && canResolveQueuedTrigger(state, trigger),
     );
 }
 
@@ -803,6 +828,28 @@ function buildReactionActivateSpecialOption(args: {
     };
 }
 
+function buildReactionActivateHandSpecialOption(args: {
+    cardUid: string;
+    defId: string;
+    playerId: PlayerId;
+    baseIndex: number;
+}): ReactionOption {
+    const cardName = getCardDef(args.defId)?.name ?? args.defId;
+    return {
+        id: `activate_special:hand:${args.cardUid}:${args.baseIndex}`,
+        label: `${cardName} 特殊能力`,
+        labelKey: 'ui.reaction_choose_activate_special',
+        labelParams: { name: buildReactionSourceNameLabel(args.defId) },
+        value: {
+            kind: 'activate_special',
+            playerId: args.playerId,
+            handCardUid: args.cardUid,
+            baseIndex: args.baseIndex,
+        },
+        displayMode: 'button',
+    };
+}
+
 function buildPlayableCardOptions(
     state: MatchState<SmashUpCore>,
     session: SmashUpReactionSession,
@@ -815,13 +862,34 @@ function buildPlayableCardOptions(
 
     const eligibleBaseIndices = getManualSpecialScoringBaseIndices(state);
     const probeState = buildProbeState(state, session, playerId, now);
+    const validationOptions = { actualTurnPlayerId: state.core.turnOrder[state.core.currentPlayerIndex] };
     const options: ReactionOption[] = [];
 
     for (const card of player.hand) {
+        if (session.consumedSpecialCardUids?.includes(card.uid)) continue;
         for (const targetBaseIndex of eligibleBaseIndices) {
             const def = getCardDef(card.defId);
             const targetBaseName = getReactionBaseDisplayName(probeState.core, targetBaseIndex);
             const targetBaseNameLabel = getReactionBaseNameLabel(probeState.core, targetBaseIndex);
+            if (card.type === 'action') {
+                const handSpecialValidation = validate(probeState, {
+                    type: SU_COMMANDS.ACTIVATE_SPECIAL,
+                    playerId,
+                    payload: {
+                        handCardUid: card.uid,
+                        baseIndex: targetBaseIndex,
+                    },
+                    timestamp: now,
+                } as any, validationOptions);
+                if (handSpecialValidation.valid) {
+                    options.push(buildReactionActivateHandSpecialOption({
+                        cardUid: card.uid,
+                        defId: card.defId,
+                        playerId,
+                        baseIndex: targetBaseIndex,
+                    }));
+                }
+            }
             const minionValidation = validate(probeState, {
                 type: SU_COMMANDS.PLAY_MINION,
                 playerId,
@@ -830,7 +898,7 @@ function buildPlayableCardOptions(
                     baseIndex: targetBaseIndex,
                 },
                 timestamp: now,
-            } as any);
+            } as any, validationOptions);
             if (minionValidation.valid) {
                 options.push({
                     id: `play_minion:${card.uid}:${targetBaseIndex}`,
@@ -862,7 +930,7 @@ function buildPlayableCardOptions(
                             targetMinionUid: targetMinion.uid,
                         },
                         timestamp: now,
-                    } as any);
+                    } as any, validationOptions);
                     if (!actionValidation.valid) continue;
 
                     const targetDef = getCardDef(targetMinion.defId);
@@ -888,7 +956,7 @@ function buildPlayableCardOptions(
                         targetBaseIndex,
                     },
                     timestamp: now,
-                } as any);
+                } as any, validationOptions);
                 if (actionValidation.valid) {
                     options.push({
                         id: `play_action:${card.uid}:${targetBaseIndex}`,
@@ -917,7 +985,7 @@ function buildPlayableCardOptions(
                 cardUid: card.uid,
             },
             timestamp: now,
-        } as any);
+        } as any, validationOptions);
         if (actionValidationWithoutBase.valid) {
             options.push({
                 id: `play_action:${card.uid}:none`,
@@ -945,7 +1013,7 @@ function buildPlayableCardOptions(
                     baseIndex,
                 },
                 timestamp: now,
-            } as any);
+            } as any, validationOptions);
             if (!validation.valid) continue;
             options.push(buildReactionActivateSpecialOption({
                 sourceType: 'minion',
@@ -966,7 +1034,7 @@ function buildPlayableCardOptions(
                     baseIndex,
                 },
                 timestamp: now,
-            } as any);
+            } as any, validationOptions);
             if (!validation.valid) continue;
             options.push(buildReactionActivateSpecialOption({
                 sourceType: 'titan',
@@ -1067,7 +1135,8 @@ function isSameReactionChoiceValue(left: ReactionChoiceValue, right: ReactionCho
             return left.playerId === (right as Extract<ReactionChoiceValue, { kind: 'activate_special' }>).playerId
                 && left.baseIndex === (right as Extract<ReactionChoiceValue, { kind: 'activate_special' }>).baseIndex
                 && left.minionUid === (right as Extract<ReactionChoiceValue, { kind: 'activate_special' }>).minionUid
-                && left.titanUid === (right as Extract<ReactionChoiceValue, { kind: 'activate_special' }>).titanUid;
+                && left.titanUid === (right as Extract<ReactionChoiceValue, { kind: 'activate_special' }>).titanUid
+                && left.handCardUid === (right as Extract<ReactionChoiceValue, { kind: 'activate_special' }>).handCardUid;
         case 'pass':
             return true;
         default:
@@ -1143,6 +1212,7 @@ function executeQueuedTrigger(
     options?: AdvanceSmashUpReactionOptions,
 ): { state: MatchState<SmashUpCore>; events: SmashUpEvent[] } {
     const runtimeSharedState = getQueuedTriggerRuntimeSharedState(trigger.frameId, trigger.id);
+    const beforeInteractionIds = trigger.actionEffectOrigin ? actionInteractionIds(state) : undefined;
     // queued trigger 的归属/响应顺序继续看 ownerPlayerId，但 callback 里的 ctx.playerId
     // 必须恢复为原始事件玩家；来源控制者语义通过 sourceControllerId/sourceHostController 另传。
     const runtimePlayerId = trigger.eventPlayerId ?? trigger.ownerPlayerId;
@@ -1170,6 +1240,7 @@ function executeQueuedTrigger(
         simultaneousMoveBatchMinionUids: trigger.simultaneousMoveBatchMinionUids
             ? [...trigger.simultaneousMoveBatchMinionUids]
             : undefined,
+        destroyBatch: trigger.destroyBatch ? { id: trigger.destroyBatch.id, memberUids: [...trigger.destroyBatch.memberUids] } : undefined,
         duel: trigger.duel ? structuredClone(trigger.duel) : undefined,
         duelSourceId: trigger.duelSourceId,
         duelOutcome: trigger.duelOutcome,
@@ -1263,12 +1334,15 @@ function executeQueuedTrigger(
             core: state.core,
         }
         : baseState;
+    const marked = trigger.actionEffectOrigin && beforeInteractionIds
+        ? markActionResolutionResult(beforeInteractionIds, nextState, triggerEvents, trigger.actionEffectOrigin)
+        : { state: nextState, events: triggerEvents };
     const postProcessed = applyReactionPostProcessing(
         {
-            ...nextState,
+            ...marked.state,
             core: state.core,
         },
-        triggerEvents,
+        marked.events,
         random,
         {
             recordImmediateStartTurnProcessedMinionUids: true,
@@ -1376,12 +1450,15 @@ function executeReactionCommand(
                 payload: {
                     ...(value.minionUid ? { minionUid: value.minionUid } : {}),
                     ...(value.titanUid ? { titanUid: value.titanUid } : {}),
+                    ...(value.handCardUid ? { handCardUid: value.handCardUid } : {}),
                     baseIndex: value.baseIndex,
                 },
                 timestamp: now,
             };
 
-    const validation = validate(probeState, command as any);
+    const validation = validate(probeState, command as any, {
+        actualTurnPlayerId: state.core.turnOrder[originalCurrentPlayerIndex],
+    });
     if (!validation.valid) {
         return { state, events: [] };
     }
@@ -1404,7 +1481,21 @@ function executeReactionCommand(
         materializeDomainEvents: options?.materializeDomainEvents,
     });
     let cleanedState = postProcessed.state;
-    const replacementBaseDefId = getDeferredReplacementBaseDefIdFromBaseDeckReorderEvents(postProcessed.events);
+    const materializedEvents = [...postProcessed.events];
+    if (options?.materializeDomainEvents !== false) {
+        for (let index = 0; index < materializedEvents.length; index++) {
+            const event = materializedEvents[index];
+            if (!isAbilityRuntimeContinuationEvent(event)) continue;
+            const resumed = resumeAbilityRuntimeContinuationEvent(cleanedState, event, random);
+            if (!resumed) continue;
+            const continued = applyReactionPostProcessing(resumed.state, resumed.events, random, {
+                skipReactionQueueResolution: true,
+            });
+            cleanedState = continued.state;
+            materializedEvents.push(...continued.events);
+        }
+    }
+    const replacementBaseDefId = getDeferredReplacementBaseDefIdFromBaseDeckReorderEvents(materializedEvents);
     if (replacementBaseDefId) {
         cleanedState = replaceDeferredPostScoringReplacementBase(cleanedState, replacementBaseDefId);
     }
@@ -1423,7 +1514,7 @@ function executeReactionCommand(
             ...cleanedState,
             core: resultCore,
         },
-        events: postProcessed.events,
+        events: materializedEvents,
     };
 }
 
@@ -1544,10 +1635,18 @@ function autoAdvanceOptionalWithoutChoices(
 
 function createSessionFromPendingFrame(
     state: MatchState<SmashUpCore>,
+    actionInstanceId?: string,
 ): MatchState<SmashUpCore> {
-    const pending = state.core.triggerQueue ?? [];
+    const pending = (state.core.triggerQueue ?? []).filter(trigger => !isActionTriggerWaitingForBody(state, trigger)
+        && (!actionInstanceId || trigger.actionEffectOrigin?.instanceId === actionInstanceId));
     if (pending.length === 0) return state;
-    const first = pending[0];
+    const earliest = pending[0];
+    const actionOriginId = actionInstanceId ?? earliest.actionEffectOrigin?.instanceId;
+    // 同一行动正文产生的不同触发帧属于同一结算机会：先处理强制触发，再开放可选触发。
+    const first = actionOriginId
+        ? pending.find(trigger => trigger.actionEffectOrigin?.instanceId === actionOriginId
+            && getTriggerResolutionClass(trigger) === 'mandatory') ?? earliest
+        : earliest;
     const frameId = first.frameId ?? first.id;
     const frameTriggers = getSessionFrameTriggers(state, frameId);
     if (frameTriggers.length === 0) return state;
@@ -1588,6 +1687,27 @@ export function advanceSmashUpReactionSession(
         currentState = createSessionFromPendingFrame(currentState);
         session = getSmashUpReactionSession(currentState);
         if (!session) return undefined;
+    }
+
+    // 响应窗口被子事务挂起时仍可作为规则上下文读取，但不能提前推进或关闭。
+    if (currentState.sys.resolution?.frames.some(frame => frame.parentFrameId === session!.frameId)) {
+        // 子行动正文结束后，该行动产生的触发必须在子事务内结算，
+        // 才能让子行动归位并恢复被挂起的父响应窗口。
+        const active = getActiveResolutionFrame(currentState);
+        if (active?.kind !== 'smashup-action-resolution') return undefined;
+        let ancestorId = active.parentFrameId;
+        const visited = new Set<string>();
+        while (ancestorId && ancestorId !== session.frameId) {
+            if (visited.has(ancestorId)) throw new Error(`响应事务父链存在循环: ${ancestorId}`);
+            visited.add(ancestorId);
+            ancestorId = getResolutionFrameById(currentState, ancestorId)?.parentFrameId;
+        }
+        if (ancestorId !== session.frameId) return undefined;
+        const nested = createSessionFromPendingFrame(currentState, active.id);
+        const nestedSession = getSmashUpReactionSession(nested);
+        if (!nestedSession || nestedSession.frameId === session.frameId) return undefined;
+        currentState = nested;
+        session = nestedSession;
     }
 
     const normalizedSession = normalizeReactionSessionPlayers(currentState, session);
@@ -1769,7 +1889,7 @@ export function resolveSmashUpReactionChoice(
             passedPlayerIds: session.responseWindowType ? (session.passedPlayerIds ?? []) : [],
         };
     const continuationSession = liveValue.kind === 'activate_special'
-        ? withConsumedSpecialCardUid(baseContinuationSession, liveValue.minionUid ?? liveValue.titanUid)
+        ? withConsumedSpecialCardUid(baseContinuationSession, liveValue.minionUid ?? liveValue.titanUid ?? liveValue.handCardUid)
         : baseContinuationSession;
 
     const workingState = stateAfterOriginInteraction;
@@ -1791,6 +1911,12 @@ export function resolveSmashUpReactionChoice(
         return result;
     }
     const producedDomainEvents = hasDomainEvents(result.events);
+    if (result.state.sys.resolution?.frames.some(frame => frame.parentFrameId === session.frameId)) {
+        // 响应打出的行动仍归该响应帧所有；先保存让过/消耗状态，保留活动子帧。
+        const parked = upsertResolutionFrame(result.state,
+            buildReactionResolutionFrame(result.state, continuationSessionWithConsumption));
+        return { state: parked, events: result.events };
+    }
     if (producedDomainEvents) {
         let suspendedState = promoteQueuedFollowupAfterReactionChoice(result.state);
         const suspendedInteraction = suspendedState.sys.interaction?.current;
@@ -1800,6 +1926,7 @@ export function resolveSmashUpReactionChoice(
         if (!suspendedInteraction) {
             suspendedState = setSmashUpReactionSession(suspendedState, continuationSessionWithConsumption);
             if (!hasRemainingFrameTriggers) {
+                result.events.push(...reactionFrameClosedFact(suspendedState, session.frameId, now));
                 suspendedState = completeResolutionFrame(clearSmashUpReactionSession(suspendedState), session.frameId);
             } else if (options?.materializeDomainEvents !== false) {
                 const continued = advanceSmashUpReactionSession(suspendedState, random, now, options);
@@ -1818,6 +1945,7 @@ export function resolveSmashUpReactionChoice(
         } else if (originInteractionSourceId === 'smashup_reaction_choose') {
             suspendedState = clearSmashUpReactionSession(suspendedState);
             if (!hasRemainingFrameTriggers) {
+                result.events.push(...reactionFrameClosedFact(suspendedState, session.frameId, now));
                 suspendedState = completeResolutionFrame(suspendedState, session.frameId);
             }
         }

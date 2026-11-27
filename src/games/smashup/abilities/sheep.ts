@@ -9,7 +9,6 @@ import {
     addTempPower,
     buildBaseTargetOptions,
     buildMinionTargetOptions,
-    buildSemanticOngoingAttachEvents,
     buildStandardDrawEvents,
     buildValidatedMoveEvents,
     buildValidatedReturnEvents,
@@ -20,9 +19,10 @@ import {
     grantContextualExtraAction,
     revealHand,
 } from '../domain/abilityHelpers';
-import { createAbilityRuntimeContinuation, createEffectProgram, executeAbilityProgram, type AbilityProgram } from '../domain/abilityRuntime';
+import { createAbilityRuntimeContinuation, createEffectProgram, executeAbilityProgram } from '../domain/abilityRuntime';
+import { createPendingActionResolution, deferPendingActionExecution, maybeQueueActionCounterWindow } from '../domain/actionCounter';
+import { beginActionResolutionFrame } from '../domain/actionResolutionFrame';
 import {
-    appendResolvedActionAbility,
     getExternalActionEffectiveHandSize,
     type ExternalActionAbilityContinuationContext,
 } from '../domain/externalActionPlay';
@@ -51,7 +51,7 @@ const sheepDrawAfterExternalActionProgram = createEffectProgram<
         throw new Error('sheep_to_follow_or_not continuation 缺少随机源');
     }
     return buildStandardDrawEvents(context.matchState.core, context.playerId, 1, context.random, context.timestamp);
-});
+}, { stableId: 'smashup:sheep-draw-after-external-action:v1' });
 
 interface SheepTransferredMinionContinuationContext {
     matchState?: MatchState<SmashUpCore>;
@@ -236,6 +236,67 @@ function buildMinionPlayDecisionOptions(
         displayMode: 'button' as const,
     }));
 }
+interface SheepTransferredActionContext extends ExternalActionAbilityContinuationContext {
+    ownerId: PlayerId;
+    reason: string;
+    drawAfterAction?: boolean;
+}
+
+interface SheepTransferredActionSetupContext extends SheepTransferredActionContext {
+    setupEvents: SmashUpEvent[];
+}
+
+const sheepPlayTransferredActionAfterSetupProgram = createEffectProgram<
+    SheepTransferredActionContext, SmashUpCore, SmashUpEvent
+>((context) => {
+    if (!context.matchState || !context.random) throw new Error('绵羊转牌后行动续接缺少局面或随机源');
+    const liveCard = context.matchState.core.players[context.playerId]?.hand.find(card =>
+        card.uid === context.cardUid && card.defId === context.defId && card.owner === context.ownerId);
+    if (!liveCard) return { events: [] };
+    const def = getCardDef(liveCard.defId) as ActionCardDef | undefined;
+    if (def?.type !== 'action') return { events: [] };
+    const validation = validateActionPlaySemantics(context.matchState.core, context.playerId, {
+        defId: liveCard.defId,
+        targetBaseIndex: context.targetBaseIndex,
+        targetMinionUid: context.targetMinionUid,
+        effectiveHandSize: getExternalActionEffectiveHandSize(context.matchState, context.playerId, true),
+    });
+    if (!validation.valid) return { events: [] };
+    const actionPlayOrdinal = (context.matchState.core.players[context.playerId].actionCardsPlayedThisTurn ?? 0) + 1;
+    const events: SmashUpEvent[] = [
+        grantContextualExtraAction({ playerId: context.playerId, now: context.timestamp, matchState: context.matchState }, context.reason),
+        buildActionPlayedEvent({ playerId: context.playerId, cardUid: liveCard.uid, defId: liveCard.defId,
+            ownerId: liveCard.owner, actionPlayOrdinal, isExtraAction: true, targetBaseIndex: context.targetBaseIndex,
+            targetMinionUid: context.targetMinionUid, timestamp: context.timestamp }),
+    ];
+    const pending = createPendingActionResolution({ playerId: context.playerId, cardUid: liveCard.uid,
+        defId: liveCard.defId, ownerId: liveCard.owner, actionPlayOrdinal, targetBaseIndex: context.targetBaseIndex,
+        targetMinionUid: context.targetMinionUid, now: context.timestamp });
+    const actionState = beginActionResolutionFrame(context.matchState, pending);
+    if (context.drawAfterAction) {
+        events.push({ type: SU_EVENTS.ACTION_BODY_CONTINUATION_REGISTERED, payload: {
+            instanceId: `${pending.actionInstanceId}:${pending.actionPlayOrdinal}`,
+            continuation: createAbilityRuntimeContinuation(context, sheepDrawAfterExternalActionProgram).createEvent(context.timestamp),
+        }, timestamp: context.timestamp });
+    }
+    const counterState = maybeQueueActionCounterWindow(actionState, pending, context.timestamp);
+    if (counterState) return { events, matchState: counterState };
+    return { events, matchState: actionState,
+        continuation: deferPendingActionExecution(actionState, pending, context.random, context.timestamp) };
+}, { stableId: 'smashup:sheep-play-transferred-action-after-setup:v1' });
+
+const sheepEmitSetupThenPlayTransferredActionProgram = createEffectProgram<
+    SheepTransferredActionSetupContext, SmashUpCore, SmashUpEvent
+>((context) => ({
+    events: context.setupEvents,
+    continuation: createAbilityRuntimeContinuation({
+        matchState: context.matchState, random: context.random, playerId: context.playerId,
+        cardUid: context.cardUid, defId: context.defId, ownerId: context.ownerId, reason: context.reason,
+        timestamp: context.timestamp, targetBaseIndex: context.targetBaseIndex, targetMinionUid: context.targetMinionUid,
+        drawAfterAction: context.drawAfterAction,
+    } satisfies SheepTransferredActionContext, sheepPlayTransferredActionAfterSetupProgram),
+}), { stableId: 'smashup:sheep-emit-transfer-then-play-action:v1' });
+
 function executeTransferredActionPlay(params: {
     state: MatchState<SmashUpCore>;
     playerId: PlayerId;
@@ -247,7 +308,7 @@ function executeTransferredActionPlay(params: {
     targetBaseIndex?: number;
     targetMinionUid?: string;
     effectiveHandSize: number;
-    afterActionProgram?: AbilityProgram<ExternalActionAbilityContinuationContext, SmashUpCore, SmashUpEvent>;
+    drawAfterAction?: boolean;
 }): { state: MatchState<SmashUpCore>; events: SmashUpEvent[] } {
     const def = getCardDef(params.card.defId) as ActionCardDef | undefined;
     if (def?.type !== 'action') return { state: params.state, events: [] };
@@ -259,48 +320,13 @@ function executeTransferredActionPlay(params: {
     });
     if (!validation.valid) return { state: params.state, events: [] };
 
-    const events: SmashUpEvent[] = [
-        ...params.setupEvents,
-        grantContextualExtraAction({ playerId: params.playerId, now: params.timestamp, matchState: params.state }, params.reason),
-        buildActionPlayedEvent({
-            playerId: params.playerId,
-            cardUid: params.card.uid,
-            defId: params.card.defId,
-            ownerId: params.card.owner,
-            isExtraAction: true,
-            targetBaseIndex: params.targetBaseIndex,
-            targetMinionUid: params.targetMinionUid,
-            timestamp: params.timestamp,
-        }) as SmashUpEvent,
-    ];
-
-    if (def.subtype === 'ongoing' && params.targetBaseIndex !== undefined) {
-        events.push(...buildSemanticOngoingAttachEvents(params.state, {
-            cardUid: params.card.uid,
-            defId: params.card.defId,
-            ownerId: params.card.owner,
-            ...(params.card.owner !== params.playerId ? { sourcePlayerId: params.playerId } : {}),
-            sourceKind: 'action',
-            targetBaseIndex: params.targetBaseIndex,
-            targetMinionUid: params.targetMinionUid,
-            onBlockedSourceDestination: 'discard',
-            now: params.timestamp,
-        }));
-    }
-
-    return appendResolvedActionAbility({
-        state: params.state,
-        events,
-        playerId: params.playerId,
-        cardUid: params.card.uid,
-        defId: params.card.defId,
-        random: params.random,
-        timestamp: params.timestamp,
-        baseIndex: params.targetBaseIndex ?? 0,
-        targetBaseIndex: params.targetBaseIndex,
-        targetMinionUid: params.targetMinionUid,
-        afterActionProgram: params.afterActionProgram,
+    const result = executeAbilityProgram(sheepEmitSetupThenPlayTransferredActionProgram, {
+        matchState: params.state, random: params.random, setupEvents: params.setupEvents, drawAfterAction: params.drawAfterAction,
+        playerId: params.playerId, cardUid: params.card.uid, defId: params.card.defId,
+        ownerId: params.card.owner, reason: params.reason, timestamp: params.timestamp,
+        targetBaseIndex: params.targetBaseIndex, targetMinionUid: params.targetMinionUid,
     });
+    return { state: result.matchState ?? params.state, events: result.events };
 }
 
 function executeTransferredMinionPlay(params: {
@@ -509,30 +535,31 @@ function helloDollyCopyTrigger(ctx: TriggerContext): AbilityResult {
     const card = ctx.state.players[playerId]?.hand.find(candidate =>
         candidate.uid === cardUid && candidate.defId === 'sheep_hello_dolly');
     if (!card) return { events: [] };
-
+    const actionPlayOrdinal = (ctx.state.players[playerId].actionCardsPlayedThisTurn ?? 0) + 1;
     const events: SmashUpEvent[] = [
         buildActionPlayedEvent({
             playerId,
             cardUid,
             defId: 'sheep_hello_dolly',
             ownerId: card.owner,
+            actionPlayOrdinal,
             isExtraAction: true,
             timestamp: ctx.now,
         }) as SmashUpEvent,
     ];
 
-    return appendResolvedActionAbility({
-        state: ctx.matchState,
-        events,
-        playerId,
-        cardUid,
-        defId: copiedDefId,
-        random: ctx.random,
-        timestamp: ctx.now,
-        baseIndex: ctx.actionTargetBaseIndex ?? ctx.baseIndex ?? 0,
+    const pending = createPendingActionResolution({
+        playerId, cardUid, defId: card.defId, ownerId: card.owner, actionPlayOrdinal,
+        bodyDefId: copiedDefId, sourceBaseIndex: ctx.baseIndex,
         targetBaseIndex: ctx.actionTargetBaseIndex,
         targetMinionUid: ctx.actionTargetMinionUid,
+        now: ctx.now,
     });
+    const actionState = beginActionResolutionFrame(ctx.matchState, pending);
+    const counterState = maybeQueueActionCounterWindow(actionState, pending, ctx.now);
+    if (counterState) return { matchState: counterState, events };
+    return { matchState: actionState, events: [...events,
+        deferPendingActionExecution(actionState, pending, ctx.random, ctx.now).createEvent(ctx.now)] };
 }
 
 function moveToDestinationEvents(
@@ -751,7 +778,7 @@ function registerMoveInteractionHandlers(): void {
             targetBaseIndex: selected.targetBaseIndex,
             targetMinionUid: selected.targetMinionUid,
             effectiveHandSize: getExternalActionEffectiveHandSize(state, playerId, false),
-            afterActionProgram: sheepDrawAfterExternalActionProgram,
+            drawAfterAction: true,
         });
         if (resolved.events.length === 0) return { state, events: drawFromCurrentState() };
         return { state: resolved.state, events: resolved.events };

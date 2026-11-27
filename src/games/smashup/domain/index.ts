@@ -13,6 +13,7 @@ import {
     processAffectTriggers,
     processDeckInspectionTriggers,
     processReturnToHandTriggers,
+    processClydeDetachChoices,
     filterProtectedAffectEvents,
     buildDestroyEventKey,
     buildAffectEventKeys,
@@ -81,6 +82,11 @@ import {
 } from '../roomSetup';
 import { normalizeSmashUpMatchStateForUi } from '../ui/normalizeRuntimeState';
 import { validate } from './commands';
+import { nextActionBodyContinuation, nextActionHandDestroyFacts, nextActionResolutionCompletionEvent, reduceSmashUpMatchState } from './actionResolutionFrame';
+import { createDestroyBatchBodyEvent, nextDestroyBatchCompletionEvent, nextStaleDestroyBatchReplacementEvents } from './destroyBatchFrame';
+import { captureActionCounterWindowOpened } from './actionCounter';
+import { queueActionReturnToHandPrompt } from './actionReturnToHandPrompt';
+import { isActionTriggerWaitingForBody } from './actionTriggerTiming';
 import { execute } from './reducer';
 import {
     reduce,
@@ -120,9 +126,10 @@ import {
     isSmashUpTwoVsTwoMode,
 } from './teamMode';
 import { collectBaseAbilityTriggers, collectExtendedBaseAbilityTriggers } from './baseAbilityQueue';
+import { actionInteractionIds, markActionResolutionResult, markActionTriggerQueue, readActionEffectOrigin, readActionResolutionOrigin } from './actionEffectProvenance';
 import { buildBaseTargetOptions } from './abilityHelpers';
 import type { PhaseExitResult } from '../../../engine/systems/FlowSystem';
-import { createAbilityRuntimeSimpleChoice, registerAbilityRuntimePrompt } from './abilityRuntime';
+import { createAbilityRuntimeContinuation, createAbilityRuntimeSimpleChoice, createEffectProgram, registerAbilityRuntimePrompt } from './abilityRuntime';
 import { queueImmediateExtraPlayInteractions } from './extraPlay';
 import { buildBorrowedActionReturnEvents } from './borrowedActions';
 import {
@@ -261,48 +268,7 @@ function queueActionReturnToHandPrompts(
         if (processedKeys.has(promptKey)) continue;
         processedKeys.add(promptKey);
 
-        const owner = nextState.core.players[event.payload.ownerId];
-        const inDiscard = owner?.discard.some((card) => card.uid === event.payload.cardUid && card.defId === event.payload.defId) ?? false;
-        if (!inDiscard) continue;
-
-        const actionName = getCardDef(event.payload.defId)?.name ?? event.payload.defId;
-        nextState = queueInteraction(nextState, createSimpleChoice(
-            `smashup_action_return_to_hand_${event.payload.cardUid}_${event.timestamp ?? now}`,
-            event.payload.playerId,
-            `无限循环：是否将${actionName}收入手牌？`,
-            [
-                {
-                    id: 'return',
-                    label: '收入手牌',
-                    labelKey: 'ui.geeks_non_infinite_loop_return_option',
-                    value: {
-                        returnToHand: true,
-                        cardUid: event.payload.cardUid,
-                        defId: event.payload.defId,
-                        ownerId: event.payload.ownerId,
-                        reason: event.payload.reason,
-                    },
-                },
-                {
-                    id: 'leave',
-                    label: '留在原处',
-                    labelKey: 'ui.geeks_non_infinite_loop_leave_option',
-                    value: {
-                        returnToHand: false,
-                        cardUid: event.payload.cardUid,
-                        defId: event.payload.defId,
-                        ownerId: event.payload.ownerId,
-                        reason: event.payload.reason,
-                    },
-                },
-            ],
-            {
-                sourceId: 'geeks_non_infinite_loop_return',
-                autoResolveIfSingle: false,
-                titleKey: 'ui.geeks_non_infinite_loop_return_title',
-                titleParams: { actionName },
-            },
-        ));
+        nextState = queueActionReturnToHandPrompt(nextState, event);
     }
 
     return nextState;
@@ -3597,8 +3563,10 @@ function postProcessSystemEvents(
     if (afterDestroyMove.matchState) ms = afterDestroyMove.matchState;
     const afterReturnToHand = processReturnToHandTriggers(afterDestroyMove.events, ms, pid, random, now);
     if (afterReturnToHand.matchState) ms = afterReturnToHand.matchState;
+    const afterClydeChoice = processClydeDetachChoices(afterReturnToHand.events, { ...ms, core: state }, now);
+    if (afterClydeChoice.matchState) ms = { ...ms, sys: afterClydeChoice.matchState.sys };
     // 杩斿洖鎵嬬墝/鏀剧墝搴撳簳淇濇姢杩囨护锛堜笌 execute() 鍚庡鐞嗗榻愶級
-    const afterProtectedAffect = filterProtectedAffectEvents(afterReturnToHand.events, ms.core, pid);
+    const afterProtectedAffect = filterProtectedAffectEvents(afterClydeChoice.events, state, pid);
     const afterAffect = processAffectTriggers(afterProtectedAffect, ms, pid, random, now, {
         skipAffectEventKeys: processedAffectEventKeys,
     });
@@ -3763,7 +3731,7 @@ function postProcessSystemEvents(
                 now: event.timestamp,
             });
             if (queued) {
-                derivedEvents.push(queued);
+                derivedEvents.push(markActionTriggerQueue(queued, readActionResolutionOrigin(event)));
             }
             appendPrePlayEvent(event);
         } else if (event.type === SU_EVENTS.MINION_PLAYED) {
@@ -3792,6 +3760,8 @@ function postProcessSystemEvents(
                 tempCore = reduceMinionPlayedEvent(tempCore, playedEvt);
             }
             
+            const actionOrigin = readActionResolutionOrigin(event);
+            const beforeInteractionIds = actionOrigin ? actionInteractionIds(ms) : undefined;
             const triggers = fireMinionPlayedTriggers({
                 core: tempCore,
                 matchState: getPlayCardsContextForBuriedPlay(ms, playedEvt.payload.fromBuried),
@@ -3804,8 +3774,15 @@ function postProcessSystemEvents(
                 now: event.timestamp,
                 playedEvt: event as MinionPlayedEvent,
             });
-            derivedEvents.push(...triggers.events);
-            if (triggers.matchState) ms = triggers.matchState;
+            if (actionOrigin && beforeInteractionIds) {
+                const marked = markActionResolutionResult(beforeInteractionIds, triggers.matchState ?? ms, triggers.events, actionOrigin);
+                derivedEvents.push(...marked.events.map(derived => derived.type === SU_EVENTS.TRIGGER_QUEUED
+                    ? markActionTriggerQueue(derived, actionOrigin) : derived));
+                ms = marked.state;
+            } else {
+                derivedEvents.push(...triggers.events);
+                if (triggers.matchState) ms = triggers.matchState;
+            }
         } else if (event.type === SU_EVENTS.ACTION_PLAYED) {
             // ACTION_PLAYED 事件也要去重，防止 action onPlay 被重复触发
             // 典型场景：传送门创建交互后，pipeline 重新进入 postProcessSystemEvents
@@ -3834,9 +3811,15 @@ function postProcessSystemEvents(
             let tempMatchState = ms;
             const laterActionCount = afterDeckInspection.events.slice(eventIndex + 1).filter(candidate =>
                 candidate.type === SU_EVENTS.ACTION_PLAYED && candidate.payload.playerId === playedEvt.payload.playerId).length;
-            const actionPlayOrdinal = inputEventsAlreadyReduced
+            const actionPlayOrdinal = playedEvt.payload.actionPlayOrdinal ?? (inputEventsAlreadyReduced
                 ? (state.players[playedEvt.payload.playerId]?.actionCardsPlayedThisTurn ?? 0) - laterActionCount
-                : (prePlayCore.players[playedEvt.payload.playerId]?.actionCardsPlayedThisTurn ?? 0) + 1;
+                : (prePlayCore.players[playedEvt.payload.playerId]?.actionCardsPlayedThisTurn ?? 0) + 1);
+            const actionOrigin = {
+                instanceId: `${playedEvt.payload.cardUid}:${playedEvt.payload.playerId}:${event.timestamp}:${actionPlayOrdinal}`,
+                playerId: playedEvt.payload.playerId,
+                cardUid: playedEvt.payload.cardUid,
+                defId: playedEvt.payload.defId,
+            };
             const sourceEventId = `action-played:${playedEvt.payload.cardUid}:${event.timestamp}`;
             const frameId = `action-played-frame:${playedEvt.payload.cardUid}:${event.timestamp}`;
 
@@ -3867,8 +3850,9 @@ function postProcessSystemEvents(
                     now: event.timestamp,
                 });
                 if (queuedBase) {
-                    derivedEvents.push(queuedBase as unknown as SmashUpEvent);
-                    tempCore = applyTriggerQueueFactEvent(tempCore, queuedBase as unknown as SmashUpEvent);
+                    const marked = markActionTriggerQueue(queuedBase, actionOrigin);
+                    derivedEvents.push(marked as unknown as SmashUpEvent);
+                    tempCore = applyTriggerQueueFactEvent(tempCore, marked as unknown as SmashUpEvent);
                     tempMatchState = { ...tempMatchState, core: tempCore };
                 }
 
@@ -3890,8 +3874,9 @@ function postProcessSystemEvents(
                     now: event.timestamp,
                 });
                 if (queuedExtendedBase) {
-                    derivedEvents.push(queuedExtendedBase as unknown as SmashUpEvent);
-                    tempCore = applyTriggerQueueFactEvent(tempCore, queuedExtendedBase as unknown as SmashUpEvent);
+                    const marked = markActionTriggerQueue(queuedExtendedBase, actionOrigin);
+                    derivedEvents.push(marked as unknown as SmashUpEvent);
+                    tempCore = applyTriggerQueueFactEvent(tempCore, marked as unknown as SmashUpEvent);
                     tempMatchState = { ...tempMatchState, core: tempCore };
                 }
             }
@@ -3916,8 +3901,9 @@ function postProcessSystemEvents(
                     now: event.timestamp,
                 });
                 if (queuedGlobalBase) {
-                    derivedEvents.push(queuedGlobalBase as unknown as SmashUpEvent);
-                    tempCore = applyTriggerQueueFactEvent(tempCore, queuedGlobalBase as unknown as SmashUpEvent);
+                    const marked = markActionTriggerQueue(queuedGlobalBase, actionOrigin);
+                    derivedEvents.push(marked as unknown as SmashUpEvent);
+                    tempCore = applyTriggerQueueFactEvent(tempCore, marked as unknown as SmashUpEvent);
                     tempMatchState = { ...tempMatchState, core: tempCore };
                 }
             }
@@ -3940,8 +3926,9 @@ function postProcessSystemEvents(
                 now: event.timestamp,
             });
             if (queuedActionTriggers) {
-                derivedEvents.push(queuedActionTriggers);
-                tempCore = applyTriggerQueueFactEvent(tempCore, queuedActionTriggers);
+                const marked = markActionTriggerQueue(queuedActionTriggers, actionOrigin);
+                derivedEvents.push(marked);
+                tempCore = applyTriggerQueueFactEvent(tempCore, marked);
                 tempMatchState = { ...tempMatchState, core: tempCore };
             }
 
@@ -4089,6 +4076,7 @@ function postProcessSystemEvents(
 
     let finalDerived = derivedEvents;
     if (derivedEvents.length > 0) {
+        const derivedCoreBeforeEvents = ms.core;
         const derivedAffectEventKeysInBatch = new Set<string>();
         for (const event of derivedEvents) {
             if (event.type === SU_EVENTS.MINION_DESTROYED) {
@@ -4105,8 +4093,10 @@ function postProcessSystemEvents(
         if (afterDerivedDestroyMove.matchState) ms = afterDerivedDestroyMove.matchState;
         const afterDerivedReturnToHand = processReturnToHandTriggers(afterDerivedDestroyMove.events, ms, pid, random, now);
         if (afterDerivedReturnToHand.matchState) ms = afterDerivedReturnToHand.matchState;
+        const afterDerivedClydeChoice = processClydeDetachChoices(afterDerivedReturnToHand.events, { ...ms, core: derivedCoreBeforeEvents }, now);
+        if (afterDerivedClydeChoice.matchState) ms = { ...ms, sys: afterDerivedClydeChoice.matchState.sys };
         // 杩斿洖鎵嬬墝/鏀剧墝搴撳簳淇濇姢杩囨护锛堜笌 execute() 鍚庡鐞嗗榻愶級
-        const afterDerivedProtectedAffect = filterProtectedAffectEvents(afterDerivedReturnToHand.events, ms.core, pid);
+        const afterDerivedProtectedAffect = filterProtectedAffectEvents(afterDerivedClydeChoice.events, derivedCoreBeforeEvents, pid);
         const afterDerivedAffect = processAffectTriggers(afterDerivedProtectedAffect, ms, pid, random, now, {
             skipAffectEventKeys: processedAffectEventKeys,
         });
@@ -4119,7 +4109,25 @@ function postProcessSystemEvents(
         }
     }
 
-    const combined = [...afterDeckInspection.events, ...finalDerived];
+    // 随从正文等后处理链也可能产生 VP 事件；这些事件与命令原始事件一样拥有后续触发机会。
+    const derivedVpTriggers: SmashUpEvent[] = [];
+    let derivedVpCore = ms.core;
+    for (let index = 0; index < finalDerived.length; index++) {
+        const event = finalDerived[index];
+        if (event.type !== SU_EVENTS.VP_AWARDED) continue;
+        const sourceEventId = `vp-awarded-derived:${event.payload.playerId}:${event.timestamp}:${index}`;
+        const queued = collectTriggers(derivedVpCore, 'onVpAwarded', {
+            state: derivedVpCore, matchState: { ...ms, core: derivedVpCore }, playerId: event.payload.playerId,
+            vpAmount: event.payload.amount, reason: event.payload.reason, frameId: `${sourceEventId}:frame`,
+            sourceEventId, random, now: event.timestamp,
+        });
+        if (queued) {
+            const marked = markActionTriggerQueue(queued, readActionResolutionOrigin(event));
+            derivedVpTriggers.push(marked);
+            derivedVpCore = applyTriggerQueueFactEvent(derivedVpCore, marked);
+        }
+    }
+    const combined = [...afterDeckInspection.events, ...finalDerived, ...derivedVpTriggers];
 
     const talentDerived: SmashUpEvent[] = [];
     let talentCore = state;
@@ -4323,15 +4331,28 @@ function postProcessSystemEvents(
 
     const hasUnreducedTriggerConsumption = !inputEventsAlreadyReduced
         && finalEvents.some(event => event.type === SU_EVENTS.TRIGGER_CONSUMED);
+    // 外部出牌的 ACTION_PLAYED 可能仍在本批待提交；其事务帧将在归约时建立。
+    // 不能让同批产生的触发在帧建立、行动正文开始之前抢先执行。
+    const hasUncommittedActionTrigger = !inputEventsAlreadyReduced && finalEvents.some(event =>
+        event.type === SU_EVENTS.TRIGGER_QUEUED && event.payload.triggers.some(trigger => {
+            const origin = trigger.actionEffectOrigin;
+            if (!origin || msForQueue.sys.resolution?.frames.some(frame => frame.id === origin.instanceId)) return false;
+            return finalEvents.some(candidate => candidate.type === SU_EVENTS.ACTION_PLAYED
+                && candidate.payload.cardUid === origin.cardUid && candidate.payload.playerId === origin.playerId
+                && candidate.timestamp === event.timestamp);
+        }),
+    );
     const hasNewMandatoryTrigger = finalEvents.some(event => (
         event.type === SU_EVENTS.TRIGGER_QUEUED
         && (event.payload.triggers ?? []).some(trigger => (
-            trigger.resolutionClass === 'mandatory' || trigger.mandatory === true
+            (trigger.resolutionClass === 'mandatory' || trigger.mandatory === true)
+            && !isActionTriggerWaitingForBody(msForQueue, trigger)
         ))
     ));
     if (
         !options?.skipReactionQueueResolution
         && !hasUnreducedTriggerConsumption
+        && !hasUncommittedActionTrigger
         && (hasNewMandatoryTrigger || !msForQueue.sys.interaction?.current)
     ) {
         const rq = maybeResolveReactionQueue(msForQueue, random, now, {
@@ -4426,12 +4447,40 @@ function postProcessSystemEvents(
 
 registerSmashUpReactionPostProcessor(postProcessSystemEvents);
 
+/** 完成事实提交之后，在下一轮正常后处理外层续接事件。 */
+const emitActionBodyContinuationProgram = createEffectProgram<{ continuation: SmashUpEvent }, SmashUpCore, SmashUpEvent>(
+    context => ({ events: [context.continuation] }), { stableId: 'smashup:emit-action-body-continuation:v1' },
+);
+
 // ============================================================================
 // 棰嗗煙鍐呮牳瀵煎嚭
 // ============================================================================
 
 export const SmashUpDomain: DomainCore<SmashUpCore, SmashUpCommand, SmashUpEvent> = {
     getAfterEventsProgressKeys: (initialState, events) => events.flatMap(event => {
+        if (event.type === SU_EVENTS.DECK_REVEAL_RETURNED) {
+            return [`returned-reveal:${(event as Extract<SmashUpEvent, { type: typeof SU_EVENTS.DECK_REVEAL_RETURNED }>).payload.id}`];
+        }
+        if (event.type === SU_EVENTS.TRIGGER_CONSUMED) {
+            return [`consumed-trigger:${(event as Extract<SmashUpEvent, { type: typeof SU_EVENTS.TRIGGER_CONSUMED }>).payload.triggerId}`];
+        }
+        if (event.type === SU_EVENTS.ACTION_HAND_DESTROY_FACT_CONSUMED) {
+            return [`hand-destroy-fact:${(event as Extract<SmashUpEvent, { type: typeof SU_EVENTS.ACTION_HAND_DESTROY_FACT_CONSUMED }>).payload.factId}`];
+        }
+        if (event.type === SU_EVENTS.ACTION_BODY_CONTINUATION_RELEASED) {
+            return [`action-body-continuation:${(event as Extract<SmashUpEvent, { type: typeof SU_EVENTS.ACTION_BODY_CONTINUATION_RELEASED }>).payload.instanceId}`];
+        }
+        if (event.type === SU_EVENTS.ACTION_RESOLUTION_READY || event.type === SU_EVENTS.ACTION_RESOLUTION_FINALIZED) {
+            return [`${event.type}:${(event as Extract<SmashUpEvent, { type: typeof SU_EVENTS.ACTION_RESOLUTION_READY | typeof SU_EVENTS.ACTION_RESOLUTION_FINALIZED }>).payload.instanceId}`];
+        }
+        if (event.type === SU_EVENTS.DESTROY_BATCH_BODY_STARTED || event.type === SU_EVENTS.DESTROY_BATCH_BODY_FINISHED) {
+            const { id, minionUid } = (event as Extract<SmashUpEvent, { type: typeof SU_EVENTS.DESTROY_BATCH_BODY_STARTED | typeof SU_EVENTS.DESTROY_BATCH_BODY_FINISHED }>).payload;
+            return [`${event.type}:${id}:${minionUid}`];
+        }
+        if (event.type === SU_EVENTS.DESTROY_BATCH_COMMITTED || event.type === SU_EVENTS.DESTROY_BATCH_REACTIONS_READY || event.type === SU_EVENTS.DESTROY_BATCH_CLOSED) {
+            const { id } = (event as Extract<SmashUpEvent, { type: typeof SU_EVENTS.DESTROY_BATCH_COMMITTED | typeof SU_EVENTS.DESTROY_BATCH_REACTIONS_READY | typeof SU_EVENTS.DESTROY_BATCH_CLOSED }>).payload;
+            return [`${event.type}:${id}`];
+        }
         if (event.type !== SU_EVENTS.BASE_SCORED) return [];
         const index = (event as BaseScoredEvent).payload.baseIndex;
         return Number.isInteger(index) && index >= 0 && index < initialState.core.bases.length
@@ -4444,6 +4493,92 @@ export const SmashUpDomain: DomainCore<SmashUpCore, SmashUpCommand, SmashUpEvent
     validate,
     execute,
     reduce,
+    reduceMatchState: reduceSmashUpMatchState,
+    afterEventsIdle: (state, command, random) => {
+        const continuation = nextActionBodyContinuation(state);
+        if (continuation) return [{ type: SU_EVENTS.ACTION_BODY_CONTINUATION_RELEASED,
+            payload: { instanceId: continuation.instanceId, continuation: continuation.continuation }, timestamp: command.timestamp ?? 0 }];
+        const staleReplacement = nextStaleDestroyBatchReplacementEvents(state, command.timestamp ?? 0);
+        if (staleReplacement.length) return staleReplacement;
+        const handWindow = nextActionHandDestroyFacts(state);
+        if (handWindow) {
+            const { facts, instanceId } = handWindow;
+            return facts.flatMap(fact => {
+                const payload = fact.event.payload;
+                const queued = collectTriggers(state.core, fact.timing, {
+                    state: state.core, matchState: state, playerId: payload.controllerId ?? payload.ownerId,
+                    baseIndex: payload.fromBaseIndex, triggerMinionUid: payload.minionUid,
+                    triggerMinionDefId: payload.minionDefId, triggerMinion: fact.minion, triggerMinionPower: fact.power,
+                    controllerId: payload.controllerId ?? payload.ownerId, destroyerId: payload.destroyerId,
+                    reason: payload.reason, destroyBatch: payload.destroyBatch, frameId: `${instanceId}:hand-trigger-window`,
+                    sourceEventId: fact.id, random, now: fact.event.timestamp,
+                }, { handSource: 'only' });
+                const consumed: SmashUpEvent = { type: SU_EVENTS.ACTION_HAND_DESTROY_FACT_CONSUMED,
+                    payload: { instanceId, factId: fact.id }, timestamp: command.timestamp ?? 0 };
+                return queued ? [consumed, markActionTriggerQueue(queued, fact.origin)] : [consumed];
+            });
+        }
+        const event = nextDestroyBatchCompletionEvent(state, command.timestamp ?? 0)
+            ?? nextActionResolutionCompletionEvent(state, command.timestamp ?? 0, random);
+        return event ? [event] : [];
+    },
+    afterEventReduced: (state, event, random) => {
+        if (event.type === SU_EVENTS.ONGOING_ATTACHED && event.payload.targetType === 'base') {
+            const origin = readActionEffectOrigin(event);
+            const frame = origin && state.sys.resolution?.frames.find(item => item.id === origin.instanceId);
+            const played = frame?.metadata?.actionPlayedFact as ActionPlayedEvent | undefined;
+            if (origin && played && origin.cardUid === event.payload.cardUid
+                && played.payload.targetType === 'base' && played.payload.targetBaseIndex === event.payload.targetBaseIndex) {
+                const sourceEventId = `action-played:${played.payload.cardUid}:${played.timestamp}`;
+                const frameId = `action-played-frame:${played.payload.cardUid}:${played.timestamp}`;
+                const common = {
+                    core: state.core, timing: 'onActionPlayed' as const, ownerPlayerId: played.payload.playerId,
+                    baseIndex: event.payload.targetBaseIndex, actionDestinationOverride: played.payload.destinationOverride,
+                    actionTargetBaseIndex: played.payload.targetBaseIndex, actionTargetType: played.payload.targetType,
+                    actionTargetMinionUid: played.payload.targetMinionUid, triggerCardUid: played.payload.cardUid,
+                    triggerCardDefId: played.payload.defId, triggerCardOwnerId: played.payload.ownerId ?? played.payload.playerId,
+                    frameId, sourceEventId, now: played.timestamp,
+                };
+                const candidates = [collectBaseAbilityTriggers({ ...common, actionPlayScope: 'targetBase' }),
+                    collectExtendedBaseAbilityTriggers({ ...common, reason: 'action-played' }),
+                    collectTriggers(state.core, 'onActionPlayed', {
+                        state: state.core, matchState: state, playerId: played.payload.playerId,
+                        baseIndex: played.payload.targetBaseIndex, actionTargetBaseIndex: played.payload.targetBaseIndex,
+                        actionTargetType: played.payload.targetType, actionTargetMinionUid: played.payload.targetMinionUid,
+                        actionPlayOrdinal: played.payload.actionPlayOrdinal, triggerCardUid: played.payload.cardUid,
+                        triggerCardDefId: played.payload.defId, triggerCardOwnerId: played.payload.ownerId ?? played.payload.playerId,
+                        frameId, sourceEventId, random, now: played.timestamp,
+                    })];
+                const seen = new Set((state.core.triggerQueue ?? []).map(trigger => trigger.id));
+                return candidates.flatMap(candidate => {
+                    if (!candidate) return [];
+                    const triggers = candidate.payload.triggers.filter(trigger => !seen.has(trigger.id));
+                    triggers.forEach(trigger => seen.add(trigger.id));
+                    return triggers.length ? [markActionTriggerQueue({ ...candidate, payload: { ...candidate.payload, triggers } }, origin)] : [];
+                });
+            }
+        }
+        if (event.type === SU_EVENTS.ACTION_BODY_CONTINUATION_RELEASED) return [createAbilityRuntimeContinuation(
+            { continuation: event.payload.continuation as SmashUpEvent }, emitActionBodyContinuationProgram,
+        ).createEvent(event.timestamp)];
+        if (event.type === SU_EVENTS.DESTROY_BATCH_BODY_STARTED) {
+            return [createDestroyBatchBodyEvent(state, event.payload.id, event.payload.minionUid, random, event.timestamp)];
+        }
+        if (event.type === SU_EVENTS.MINION_DESTROYED && event.payload.destroyBatch
+            && state.sys.resolution?.frames.some(frame => frame.id === event.payload.destroyBatch!.id && frame.kind === 'smashup-destroy-batch')) {
+            return [{ type: SU_EVENTS.DESTROY_BATCH_MEMBER_RESOLVED, payload: {
+                id: event.payload.destroyBatch.id, minionUid: event.payload.minionUid, outcome: 'destroy',
+            }, timestamp: event.timestamp }];
+        }
+        if (event.type === SU_EVENTS.ACTION_PLAYED) {
+            const ordinal = event.payload.actionPlayOrdinal ?? state.core.players[event.payload.playerId]?.actionCardsPlayedThisTurn;
+            if (ordinal === undefined) return [];
+            const instanceId = `${event.payload.cardUid}:${event.payload.playerId}:${event.timestamp}:${ordinal}`;
+            const opened = captureActionCounterWindowOpened(state, instanceId, event.timestamp);
+            return opened ? [opened] : [];
+        }
+        return [];
+    },
     interceptEvent: domainInterceptEvent,
     discoverTimingOpportunities: discoverSmashUpTimingOpportunities,
     postProcessSystemEvents,

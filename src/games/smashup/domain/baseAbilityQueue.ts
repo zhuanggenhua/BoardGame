@@ -137,6 +137,9 @@ export function collectBaseAbilityTriggers(params: {
   destroyerId?: PlayerId;
   controllerId?: PlayerId;
   reason?: string;
+  affectType?: BaseAbilityContext['affectType'];
+  counterChangeKind?: BaseAbilityContext['counterChangeKind'];
+  counterDelta?: BaseAbilityContext['counterDelta'];
   rankings?: { playerId: PlayerId; power: number; vp: number }[];
   actionTargetBaseIndex?: number;
   actionTargetType?: 'base' | 'minion';
@@ -144,7 +147,7 @@ export function collectBaseAbilityTriggers(params: {
   triggerCardUid?: string;
   triggerCardDefId?: string;
   triggerCardOwnerId?: PlayerId;
-  actionDestinationOverride?: 'hand';
+  actionDestinationOverride?: 'hand' | 'deckBottom';
   actionPlayOrdinal?: number;
   actionPlayScope?: 'targetBase' | 'allBases';
   frameId?: string;
@@ -164,6 +167,9 @@ export function collectBaseAbilityTriggers(params: {
     destroyerId,
     controllerId,
     reason,
+    affectType,
+    counterChangeKind,
+    counterDelta,
     rankings,
     actionTargetBaseIndex,
     actionTargetType,
@@ -202,6 +208,9 @@ export function collectBaseAbilityTriggers(params: {
       destroyerId,
       controllerId,
       reason,
+      affectType,
+      counterChangeKind,
+      counterDelta,
       rankings: rankings ? structuredClone(rankings) : undefined,
       actionTargetBaseIndex,
       actionTargetType,
@@ -334,16 +343,20 @@ export function collectExtendedBaseAbilityTriggers(params: {
   triggerMinionPower?: number;
   triggerMinionFromDeck?: boolean;
   simultaneousMoveBatchMinionUids?: string[];
+  destroyBatch?: TriggerInstance['destroyBatch'];
   destroyerId?: PlayerId;
   controllerId?: PlayerId;
   reason?: string;
+  affectType?: BaseAbilityContext['affectType'];
+  counterChangeKind?: BaseAbilityContext['counterChangeKind'];
+  counterDelta?: BaseAbilityContext['counterDelta'];
   actionTargetBaseIndex?: number;
   actionTargetType?: 'base' | 'minion';
   actionTargetMinionUid?: string;
   triggerCardUid?: string;
   triggerCardDefId?: string;
   triggerCardOwnerId?: PlayerId;
-  actionDestinationOverride?: 'hand';
+  actionDestinationOverride?: 'hand' | 'deckBottom';
   frameId?: string;
   sourceEventId?: string;
   now: number;
@@ -359,9 +372,13 @@ export function collectExtendedBaseAbilityTriggers(params: {
     triggerMinionPower,
     triggerMinionFromDeck,
     simultaneousMoveBatchMinionUids,
+    destroyBatch,
     destroyerId,
     controllerId,
     reason,
+    affectType,
+    counterChangeKind,
+    counterDelta,
     actionTargetBaseIndex,
     actionTargetType,
     actionTargetMinionUid,
@@ -390,9 +407,13 @@ export function collectExtendedBaseAbilityTriggers(params: {
       minionPower: triggerMinionPower,
       triggerMinionFromDeck,
       simultaneousMoveBatchMinionUids,
+      destroyBatch,
       destroyerId,
       controllerId,
       reason,
+      affectType,
+      counterChangeKind,
+      counterDelta,
       actionTargetBaseIndex,
       actionTargetType,
       actionTargetMinionUid,
@@ -420,8 +441,10 @@ export function collectExtendedBaseAbilityTriggers(params: {
 
     const mandatory = opts.mandatory ?? true;
     triggers.push({
-      id: `${timing}:${sourceDefId}:${base.defId}:${now}:${triggers.length}`,
+      id: destroyBatch ? `${timing}:${sourceDefId}:${base.defId}:${sourceEventId ?? now}:${triggers.length}`
+        : `${timing}:${sourceDefId}:${base.defId}:${now}:${triggers.length}`,
       timing: timingToTriggerTiming(timing),
+      ...(opts.destroyBatchCardinality ? { destroyBatchCardinality: opts.destroyBatchCardinality } : {}),
       sourceDefId,
       sourceControllerId: undefined,
       sourceBaseIndex: baseIndex,
@@ -438,6 +461,7 @@ export function collectExtendedBaseAbilityTriggers(params: {
       triggerMinionPower,
       triggerMinionFromDeck,
       simultaneousMoveBatchMinionUids,
+      destroyBatch,
       destroyerId,
       controllerId,
       reason,

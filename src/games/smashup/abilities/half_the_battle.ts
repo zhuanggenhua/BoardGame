@@ -30,13 +30,19 @@ import {
     revealDeckTop,
 } from '../domain/abilityHelpers';
 import {
+    adaptAbilityProgramContext,
     createAbilityRuntimeContinuation,
     type AbilityProgram,
     createAbilityRuntimeSimpleChoice,
+    createEffectProgram,
     createPromptProgram,
+    createSequenceProgram,
     executeAbilityProgram,
 } from '../domain/abilityRuntime';
+import { immediateExtraMinionPromptProgram, type ImmediateExtraMinionPromptContext } from '../domain/extraPlay';
 import { buildActionPlayedEvent } from '../domain/actionPlayEvent';
+import { createPendingActionResolution, deferPendingActionExecution, maybeQueueActionCounterWindow } from '../domain/actionCounter';
+import { beginActionResolutionFrame } from '../domain/actionResolutionFrame';
 import { getScoringSession, isSameScoringBaseRef } from '../domain/scoringSession';
 import {
     registerActiveBaseAbility,
@@ -45,7 +51,7 @@ import {
     type BaseAbilityResult,
 } from '../domain/baseAbilities';
 import { getActionControllerId } from '../domain/ongoingModifiers';
-import { registerProtection, registerTrigger, type ProtectionCheckContext, type TriggerContext } from '../domain/ongoingEffects';
+import { registerProtection, registerTrigger, type ProtectionCheckContext, type TriggerContext, type TriggerResult } from '../domain/ongoingEffects';
 import { buildValidatedOngoingDetachEvents, findLiveOngoingCardLocation } from '../domain/ongoingDetach';
 import { getBaseDef, getCardDef } from '../data/cards';
 import type {
@@ -64,6 +70,7 @@ import type {
     SmashUpCore,
     SmashUpEvent,
     TalentUsedEvent,
+    TriggerInstance,
 } from '../domain/types';
 import { SU_EVENTS } from '../domain/types';
 import {
@@ -235,6 +242,7 @@ type DiscardPlayOnMinionActionChoice = {
     cardUid: string;
     defId: string;
     ownerId: PlayerId;
+    discardPlayerId?: PlayerId;
     label: string;
 };
 
@@ -545,6 +553,7 @@ function collectPlayOnMinionActionsFromAllDiscards(state: SmashUpCore): DiscardP
                 cardUid: card.uid,
                 defId: card.defId,
                 ownerId: card.owner,
+                discardPlayerId: player.id,
                 label: `${cardLabel(card.defId)}（${player.id} 弃牌堆）`,
             })));
 }
@@ -1539,41 +1548,42 @@ const discardPlayOnMinionTargetPromptProgram = createPromptProgram<DiscardPlayOn
         }),
         { sourceId: context.sourceId, targetType: 'minion', autoResolveIfSingle: false },
     ),
-    onResolve: ({ context, state, value, timestamp }) => {
+    onResolve: ({ context, state, value, random, timestamp }) => {
         const target = targetFromChoice(value as MinionChoice);
         if (!target) return { events: [] };
+        const discardPlayerId = context.action.discardPlayerId ?? context.action.ownerId;
+        const sourceCard = state.core.players[discardPlayerId]?.discard.find(card => card.uid === context.action.cardUid);
+        if (!sourceCard || sourceCard.defId !== context.action.defId) return { events: [] };
+        const actionPlayOrdinal = (state.core.players[context.playerId].actionCardsPlayedThisTurn ?? 0) + 1;
         const actionPlayed = buildActionPlayedEvent({
             playerId: context.playerId,
             cardUid: context.action.cardUid,
             defId: context.action.defId,
             ownerId: context.action.ownerId,
+            actionPlayOrdinal,
             isExtraAction: true,
             fromDiscard: true,
+            fromDiscardOfPlayerId: discardPlayerId,
             discardPlaySourceId: 'rulers_cosmos_gal_woman',
             targetBaseIndex: target.baseIndex,
             targetMinionUid: target.uid,
             timestamp,
         });
-        return {
-            events: [
-                actionPlayed,
-                ...buildSemanticOngoingAttachEvents(state.core, {
-                    cardUid: context.action.cardUid,
-                    defId: context.action.defId,
-                    ownerId: context.action.ownerId,
-                    sourcePlayerId: context.playerId,
-                    sourceKind: 'action',
-                    targetBaseIndex: target.baseIndex,
-                    targetMinionUid: target.uid,
-                    metadata: {
-                        halfTheBattleGalWomanTemporary: true,
-                        halfTheBattleGalWomanControllerId: context.playerId,
-                        sourceControllerId: context.playerId,
-                    },
-                    now: timestamp,
-                }),
-            ],
-        };
+        const pending = createPendingActionResolution({
+            playerId: context.playerId, cardUid: context.action.cardUid, defId: context.action.defId,
+            ownerId: context.action.ownerId, actionPlayOrdinal, fromDiscard: true,
+            targetBaseIndex: target.baseIndex, targetMinionUid: target.uid, now: timestamp,
+            attachMetadata: {
+                halfTheBattleGalWomanTemporary: true,
+                halfTheBattleGalWomanControllerId: context.playerId,
+                sourceControllerId: context.playerId,
+            },
+        });
+        const actionState = beginActionResolutionFrame(state, pending);
+        const counterState = maybeQueueActionCounterWindow(actionState, pending, timestamp);
+        if (counterState) return { matchState: counterState, events: [actionPlayed] };
+        return { matchState: actionState, events: [actionPlayed],
+            continuation: deferPendingActionExecution(actionState, pending, random, timestamp) };
     },
 });
 
@@ -1805,33 +1815,31 @@ const slimePoolTargetPromptProgram = createPromptProgram<SlimePoolTargetContext>
         }),
         { sourceId: context.sourceId, targetType: 'minion', autoResolveIfSingle: false },
     ),
-    onResolve: ({ context, state, value, timestamp }) => {
+    onResolve: ({ context, state, value, random, timestamp }) => {
         const target = targetFromChoice(value as MinionChoice);
         if (!target) return { events: [] };
+        const actionPlayOrdinal = (state.core.players[context.playerId].actionCardsPlayedThisTurn ?? 0) + 1;
         const actionPlayed = buildActionPlayedEvent({
             playerId: context.playerId,
             cardUid: context.cardUid,
             defId: context.defId,
             ownerId: context.ownerId,
+            actionPlayOrdinal,
+            fromDeck: true,
             targetBaseIndex: target.baseIndex,
             targetMinionUid: target.uid,
             timestamp,
         });
-        return {
-            events: [
-                actionPlayed,
-                ...buildSemanticOngoingAttachEvents(state.core, {
-                    cardUid: context.cardUid,
-                    defId: context.defId,
-                    ownerId: context.ownerId,
-                    sourcePlayerId: context.playerId,
-                    sourceKind: 'action',
-                    targetBaseIndex: target.baseIndex,
-                    targetMinionUid: target.uid,
-                    now: timestamp,
-                }),
-            ],
-        };
+        const pending = createPendingActionResolution({
+            playerId: context.playerId, cardUid: context.cardUid, defId: context.defId,
+            ownerId: context.ownerId, actionPlayOrdinal, fromDeck: true,
+            targetBaseIndex: target.baseIndex, targetMinionUid: target.uid, now: timestamp,
+        });
+        const actionState = beginActionResolutionFrame(state, pending);
+        const counterState = maybeQueueActionCounterWindow(actionState, pending, timestamp);
+        if (counterState) return { matchState: counterState, events: [actionPlayed] };
+        return { matchState: actionState, events: [actionPlayed],
+            continuation: deferPendingActionExecution(actionState, pending, random, timestamp) };
     },
 });
 
@@ -2299,6 +2307,90 @@ function geckosVanGogh(ctx: AbilityContext): AbilityResult {
     });
 }
 
+function canTriggerVanGoghStore(ctx: TriggerContext): boolean {
+    const resolving = ctx.state.resolvingActions?.find(action => action.card.uid === ctx.triggerCardUid);
+    const frame = resolving && ctx.matchState?.sys.resolution?.frames.find(item => item.id === resolving.instanceId);
+    return frame?.metadata?.countered !== true
+        && !!ctx.sourceCardUid && !!ctx.sourceControllerId
+        && ctx.sourceControllerId === ctx.playerId
+        && !!ctx.triggerCardUid
+        && isRulesStandardAction(ctx.triggerCardDefId ? getCardDef(ctx.triggerCardDefId) : undefined);
+}
+
+function canResolveVanGoghStore(state: NonNullable<TriggerContext['matchState']>, trigger: TriggerInstance): boolean {
+    const entry = state.core.resolvingActions?.find(action => action.card.uid === trigger.triggerCardUid
+        && action.playerId === trigger.sourceControllerId);
+    if (!entry) return false;
+    const frame = state.sys.resolution?.frames.find(item => item.id === entry.instanceId);
+    return frame?.metadata?.countered !== true && state.core.bases.some(base => base.minions.some(minion =>
+        minion.uid === trigger.sourceCardUid && minion.controller === trigger.sourceControllerId));
+}
+
+function geckosVanGoghStore(ctx: TriggerContext): TriggerResult {
+    if (!canTriggerVanGoghStore(ctx)) return { events: [] };
+    if (!ctx.state.bases.some(base => base.minions.some(minion =>
+        minion.uid === ctx.sourceCardUid && minion.controller === ctx.sourceControllerId))) return { events: [] };
+    const entry = ctx.state.resolvingActions?.find(action =>
+        action.card.uid === ctx.triggerCardUid && action.playerId === ctx.sourceControllerId);
+    if (!entry) return { events: [] };
+    return { events: [{
+        type: SU_EVENTS.CARD_STORED,
+        payload: {
+            playerId: entry.playerId,
+            cardUid: entry.card.uid,
+            defId: entry.card.defId,
+            ownerId: entry.card.owner,
+            from: 'resolution',
+            storedUnderUid: ctx.sourceCardUid,
+            storedUnderDefId: 'geckos_van_gogh',
+            reason: 'geckos_van_gogh',
+        },
+        timestamp: ctx.now,
+    } as SmashUpEvent] };
+}
+
+function canTriggerVanGoghRelease(ctx: TriggerContext): boolean {
+    if (!ctx.sourceCardUid || !ctx.sourceControllerId) return false;
+    if (ctx.timing === 'onTurnStart' && ctx.playerId !== ctx.sourceControllerId) return false;
+    if (ctx.timing === 'afterScoring') {
+        if (ctx.baseIndex !== ctx.sourceBaseIndex || !ctx.rankings?.length) return false;
+        const highest = Math.max(...ctx.rankings.map(ranking => ranking.power));
+        if (!ctx.rankings.some(ranking => ranking.playerId === ctx.sourceControllerId && ranking.power === highest)) return false;
+    }
+    return Object.values(ctx.state.players).some(player =>
+        player.storedCards?.some(card => card.storedUnderUid === ctx.sourceCardUid && card.reason === 'geckos_van_gogh'));
+}
+
+function geckosVanGoghRelease(ctx: TriggerContext): TriggerResult {
+    if (!canTriggerVanGoghRelease(ctx)) return { events: [] };
+    const byOwner = new Map<PlayerId, string[]>();
+    const events: SmashUpEvent[] = [];
+    for (const [holderId, player] of Object.entries(ctx.state.players)) {
+        for (const card of player.storedCards ?? []) {
+            if (card.storedUnderUid !== ctx.sourceCardUid || card.reason !== 'geckos_van_gogh') continue;
+            const ownerId = ctx.state.players[card.owner] ? card.owner : holderId;
+            byOwner.set(ownerId, [...(byOwner.get(ownerId) ?? []), card.uid]);
+            events.push({
+                type: SU_EVENTS.STORED_CARD_RELEASED,
+                payload: { playerId: holderId, cardUid: card.uid, destination: 'deck', reason: 'geckos_van_gogh' },
+                timestamp: ctx.now,
+            } as SmashUpEvent);
+        }
+    }
+    for (const [ownerId, uids] of byOwner) {
+        events.push({
+            type: SU_EVENTS.DECK_REORDERED,
+            payload: {
+                playerId: ownerId,
+                deckUids: ctx.random.shuffle([...ctx.state.players[ownerId].deck.map(card => card.uid), ...uids]),
+                reason: 'geckos_van_gogh',
+            },
+            timestamp: ctx.now,
+        } as DeckReorderedEvent);
+    }
+    return { events };
+}
+
 function geckosJune(ctx: AbilityContext): AbilityResult {
     const sources = collectMinionTargets(ctx.state, minion =>
         minion.controller === ctx.playerId && getPrintedPower(minion.defId) === 4);
@@ -2342,8 +2434,8 @@ function geckosBreakingNews(ctx: AbilityContext): AbilityResult {
         kind: 'draw-from-deck',
     });
     return runtimeToAbilityResult({
+        ...prompt,
         events: [...events, ...extra],
-        matchState: prompt.matchState,
     });
 }
 
@@ -2413,19 +2505,41 @@ function geckosGeckoRap(ctx: AbilityContext): AbilityResult {
     });
 }
 
-function geckosLasagnaParty(ctx: AbilityContext): AbilityResult {
-    const events = [grantContextualExtraMinion(ctx, 'geckos_lasagna_party', ctx.targetBaseIndex, { powerMax: 2 })];
-    if (isFirstActionPlayedThisTurn(ctx)) {
-        events.push(grantContextualExtraAction(ctx, 'geckos_lasagna_party'));
-        return { events };
+type LasagnaContext = ImmediateExtraMinionPromptContext & { firstAction: boolean; now: number };
+
+const lasagnaAfterMinion = createEffectProgram<LasagnaContext, SmashUpCore, SmashUpEvent>(context => {
+    if (context.firstAction) {
+        return { events: [grantContextualExtraAction({ playerId: context.extra.playerId, now: context.now, matchState: context.matchState }, 'geckos_lasagna_party')] };
     }
-    const baseIndex = ctx.targetBaseIndex ?? ctx.baseIndex;
-    const targets = minionsAtBase(ctx.state, baseIndex);
-    const prompt = runPowerPrompt(ctx, 'geckos_lasagna_party', '千层饼派对：选择该基地一个随从放置 2 枚 +1 标记', targets, 2, 'counter', { optional: true });
-    return {
-        events: [...events, ...prompt.events],
-        ...(prompt.matchState ? { matchState: prompt.matchState } : {}),
-    };
+    if (context.playedBaseIndex === undefined) return { events: [] };
+    const targets = minionsAtBase(context.matchState.core, context.playedBaseIndex);
+    if (targets.length === 0) return { events: [] };
+    return executeAbilityProgram(powerPromptProgram, {
+        ...context,
+        matchState: context.matchState,
+        playerId: context.extra.playerId,
+        now: context.now,
+        sourceId: 'geckos_lasagna_party',
+        title: '千层饼派对：选择该基地一个随从放置 2 枚 +1 标记',
+        targets,
+        amount: 2,
+        mode: 'counter',
+    });
+}, { stableId: 'geckos_lasagna_after_minion' });
+
+const lasagnaProgram = createSequenceProgram<LasagnaContext, SmashUpCore, SmashUpEvent>(
+    adaptAbilityProgramContext<ImmediateExtraMinionPromptContext, LasagnaContext, SmashUpCore, SmashUpEvent>(immediateExtraMinionPromptProgram),
+    lasagnaAfterMinion,
+);
+
+function geckosLasagnaParty(ctx: AbilityContext): AbilityResult {
+    const event = grantContextualExtraMinion(ctx, 'geckos_lasagna_party', undefined, { powerMax: 2, playTiming: 'immediate' });
+    return runtimeToAbilityResult(executeAbilityProgram(lasagnaProgram, {
+        matchState: ctx.matchState!,
+        extra: { ...event.payload, limitType: 'minion', playTiming: 'immediate' },
+        firstAction: isFirstActionPlayedThisTurn(ctx),
+        now: ctx.now,
+    }));
 }
 
 function geckosNowYouKnowBullying(ctx: AbilityContext): AbilityResult {
@@ -3545,6 +3659,18 @@ export function registerHalfTheBattleAbilities(): void {
     registerSimpleAbility('geckos_kandinsky', 'talent', { execute: geckosKandinskyTalent, validateUse: validateGeckoTwoActionTalent });
     registerSimpleAbility('geckos_monet', 'onPlay', geckosMonet);
     registerSimpleAbility('geckos_van_gogh', 'onPlay', geckosVanGogh);
+    registerTrigger('geckos_van_gogh', 'onActionPlayed', geckosVanGoghStore, {
+        optional: true, perInstance: true, playerContext: 'sourceController',
+        canTrigger: canTriggerVanGoghStore, canResolveQueued: canResolveVanGoghStore, effectContract: SHAYU_TRIGGER_CONTRACT,
+    });
+    registerTrigger('geckos_van_gogh', 'onTurnStart', geckosVanGoghRelease, {
+        perInstance: true, playerContext: 'sourceController', canTrigger: canTriggerVanGoghRelease,
+        effectContract: SHAYU_TRIGGER_CONTRACT,
+    });
+    registerTrigger('geckos_van_gogh', 'afterScoring', geckosVanGoghRelease, {
+        perInstance: true, playerContext: 'sourceController', sourceScope: 'triggerBase',
+        canTrigger: canTriggerVanGoghRelease, effectContract: SHAYU_TRIGGER_CONTRACT,
+    });
     registerSimpleAbility('geckos_june', 'onPlay', geckosJune);
     registerSimpleAbility('geckos_breaking_news', 'onPlay', geckosBreakingNews);
     registerSimpleAbility('geckos_flip_kick', 'onPlay', geckosFlipKick);

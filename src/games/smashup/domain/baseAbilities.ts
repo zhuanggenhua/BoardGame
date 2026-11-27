@@ -105,6 +105,10 @@ export interface BaseAbilityContext {
     simultaneousMoveBatchMinionUids?: string[];
     /** onMinionDestroyed / onMinionMoved 时：本次事件的来源 reason */
     reason?: string;
+    /** onMinionAffected 时：被影响事件的类型与力量标记变化。 */
+    affectType?: import('./ongoingEffects').AffectType;
+    counterChangeKind?: 'added' | 'removed';
+    counterDelta?: number;
     /** afterScoring 时：排名信息 */
     rankings?: { playerId: PlayerId; power: number; vp: number }[];
     /** onActionPlayed 时：行动卡目标基地 */
@@ -122,7 +126,7 @@ export interface BaseAbilityContext {
     triggerCardDefId?: string;
     triggerCardOwnerId?: PlayerId;
     /** onActionPlayed 时：行动是否已声明替代去向。 */
-    actionDestinationOverride?: 'hand';
+    actionDestinationOverride?: 'hand' | 'deckBottom';
     /** 当前出牌事件在该玩家本回合行动牌中的序号。 */
     actionPlayOrdinal?: number;
     /** queued trigger 所属 frame 身份；用于排序/诊断/后续上下文对齐 */
@@ -602,6 +606,7 @@ export type ExtendedBaseTrigger = BaseTriggerTiming | 'onMinionDestroyed';
 /** 扩展注册表：支持 onMinionDestroyed */
 type ExtendedBaseAbilityRegistrationOptions = {
     mandatory?: boolean;
+    destroyBatchCardinality?: 'oncePerBatch';
     /** Override the player who decides optional queued extended base abilities. Defaults to the caller-provided owner. */
     ownerPlayerId?: (ctx: BaseAbilityContext) => PlayerId | undefined;
     /** 当前状态下是否应进入 reaction queue；返回 false 时不暴露空触发。 */
@@ -615,7 +620,7 @@ type ExtendedBaseAbilityRegistrationOptions = {
 type ExtendedBaseAbilityEntry = {
     executor: BaseAbilityExecutor;
     options: Required<Pick<ExtendedBaseAbilityRegistrationOptions, 'mandatory'>>
-        & Pick<ExtendedBaseAbilityRegistrationOptions, 'canTrigger' | 'ownerPlayerId' | 'effectContract' | 'deriveFootprint'>;
+        & Pick<ExtendedBaseAbilityRegistrationOptions, 'canTrigger' | 'ownerPlayerId' | 'effectContract' | 'deriveFootprint' | 'destroyBatchCardinality'>;
 };
 
 const extendedRegistry = new Map<string, Map<string, ExtendedBaseAbilityEntry>>();
@@ -635,6 +640,7 @@ export function registerExtended(
         executor,
         options: {
             mandatory: options.mandatory ?? true,
+            ...(options.destroyBatchCardinality ? { destroyBatchCardinality: options.destroyBatchCardinality } : {}),
             ...(options.ownerPlayerId ? { ownerPlayerId: options.ownerPlayerId } : {}),
             ...(options.canTrigger ? { canTrigger: options.canTrigger } : {}),
             ...(options.deriveFootprint ? { deriveFootprint: options.deriveFootprint } : {}),
@@ -1116,8 +1122,7 @@ export function registerBaseAbilities(): void {
                     amount: 1,
                     reason: '荣誉之地：消灭随从获得1VP' },
                 timestamp: ctx.now } as VpAwardedEvent] };
-    }, {
-    });
+    }, { destroyBatchCardinality: 'oncePerBatch' });
 
     // base_the_workshop: 工坊
     // "当一个玩家打出一个战术到这个基地时，该玩家可以额外打出一张战术"
@@ -1165,8 +1170,7 @@ export function registerBaseAbilities(): void {
         return {
             events: [],
             matchState: queueInteraction(ctx.matchState, interaction) };
-    }, {
-    });
+    }, { destroyBatchCardinality: 'oncePerBatch' });
 
     // === Monster Smash 基地能力 ===
 

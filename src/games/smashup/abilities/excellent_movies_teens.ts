@@ -8,6 +8,8 @@ import {
 import { registerInteractionHandler } from '../domain/abilityInteractionHandlers';
 import { registerSimpleAbility, type AbilityContext, type AbilityResult } from '../domain/abilityRegistry';
 import { buildActionPlayedEvent } from '../domain/actionPlayEvent';
+import { createPendingActionResolution, maybeQueueActionCounterWindow, resolvePendingActionExecution } from '../domain/actionCounter';
+import { beginActionResolutionFrame } from '../domain/actionResolutionFrame';
 import {
     addPowerCounter,
     addTempPower,
@@ -17,7 +19,6 @@ import {
     buildFieldSourceToBaseTargetOptions,
     buildFieldSourceToMinionTargetOptions,
     buildMinionTargetOptions,
-    buildSemanticOngoingAttachEvents,
     buildStandardDrawEvents,
     buildValidatedCardToDeckBottomEvents,
     buildValidatedDestroyEvents,
@@ -952,7 +953,7 @@ function buildBacktimersStasisStoreEvent(
     counters: number,
     sourceId: string,
     now: number,
-    from: 'hand' | 'deck' | 'discard' = 'hand',
+    from: 'hand' | 'deck' | 'discard' | 'resolution' = 'hand',
     storedUnderUid?: string,
 ): SmashUpEvent {
     return {
@@ -2013,9 +2014,10 @@ function registerBacktimers(): void {
         if (ctx.fromStored) {
             return { events: [] };
         }
-        const card = ctx.state.players[ctx.playerId]?.hand.find(candidate => candidate.uid === ctx.cardUid);
+        const resolving = ctx.state.resolvingActions?.find(entry => entry.card.uid === ctx.cardUid)?.card;
+        const card = resolving ?? ctx.state.players[ctx.playerId]?.hand.find(candidate => candidate.uid === ctx.cardUid);
         return {
-            events: card ? [buildBacktimersStasisStoreEvent(ctx.playerId, card.uid, card.defId, card.owner, 3, ctx.defId, ctx.now, 'discard')] : [],
+            events: card ? [buildBacktimersStasisStoreEvent(ctx.playerId, card.uid, card.defId, card.owner, 3, ctx.defId, ctx.now, resolving ? 'resolution' : 'discard')] : [],
         };
     });
     registerSimpleAbility('backtimers_future_almanac', 'special', ctx => ({
@@ -2530,11 +2532,15 @@ function registerExtramorphsInteractionHandlers(): void {
         };
     });
 
-    registerInteractionHandler('extramorphs_egg_field_head_grabber', (state, playerId, value, data, _random, timestamp) => {
+    registerInteractionHandler('extramorphs_egg_field_head_grabber', (state, playerId, value, data, random, timestamp) => {
         const selected = value as ExcellentMoviesCardChoice;
         const continuation = data?.continuationContext as { sourceBaseIndex?: number } | undefined;
+        // 候选窗口已检索整个非空牌库；即使最终跳过或选择其他牌区，也须洗回该牌库。
+        const deck = state.core.players[playerId]?.deck ?? [];
+        const searchEvents = deck.length ? [buildDeckReorderedEvent(playerId,
+            random.shuffle([...deck]).map(card => card.uid), 'extramorphs_egg_field', timestamp)] : [];
         if (selected.skip || !selected.cardUid || !selected.defId || !selected.zone || continuation?.sourceBaseIndex === undefined) {
-            return { state, events: [] };
+            return { state, events: searchEvents };
         }
         const minionOptions = buildMinionChoiceOptions(
             state.core,
@@ -2543,7 +2549,7 @@ function registerExtramorphsInteractionHandlers(): void {
             (minion, baseIndex) => baseIndex === continuation.sourceBaseIndex && isCurrentPowerAtMost(state.core, minion, baseIndex, 3),
             'affect',
         );
-        if (minionOptions.length === 0) return { state, events: [] };
+        if (minionOptions.length === 0) return { state, events: searchEvents };
         return {
             state: queuePrompt(
                 state,
@@ -2564,11 +2570,11 @@ function registerExtramorphsInteractionHandlers(): void {
                 undefined,
                 { autoRefresh: 'field', responseValidationMode: 'live' },
             ),
-            events: [],
+            events: searchEvents,
         };
     });
 
-    registerInteractionHandler('extramorphs_egg_field_target', (state, playerId, value, data, _random, timestamp) => {
+    registerInteractionHandler('extramorphs_egg_field_target', (state, playerId, value, data, random, timestamp) => {
         const selected = value as ExcellentMoviesMinionChoice;
         const continuation = data?.continuationContext as {
             cardUid?: string;
@@ -2587,35 +2593,23 @@ function registerExtramorphsInteractionHandlers(): void {
         ) {
             return { state, events: [] };
         }
-        return {
-            state,
-            events: [
-                buildActionPlayedEvent({
-                    playerId,
-                    cardUid: continuation.cardUid,
-                    defId: continuation.defId,
-                    ownerId: continuation.ownerId,
-                    isExtraAction: true,
-                    targetBaseIndex: selected.baseIndex,
-                    targetMinionUid: selected.minionUid,
-                    fromDiscard: continuation.zone === 'discard',
-                    timestamp,
-                }) as SmashUpEvent,
-                ...buildSemanticOngoingAttachEvents(state, {
-                    cardUid: continuation.cardUid,
-                    defId: continuation.defId,
-                    ownerId: continuation.ownerId,
-                    sourcePlayerId: playerId,
-                    sourceKind: 'action',
-                    targetBaseIndex: selected.baseIndex,
-                    targetMinionUid: selected.minionUid,
-                    metadata: buildActivationPlayedThisTurnMetadata(continuation.defId),
-                    removeFromDiscard: continuation.zone === 'discard',
-                    onBlockedSourceDestination: 'discard',
-                    now: timestamp,
-                }),
-            ],
-        };
+        const zone = continuation.zone;
+        const source = zone && state.core.players[playerId]?.[zone];
+        const card = source?.find(candidate => candidate.uid === continuation.cardUid
+            && candidate.defId === continuation.defId && candidate.owner === continuation.ownerId);
+        if (!card) return { state, events: [] };
+        const actionPlayOrdinal = (state.core.players[playerId].actionCardsPlayedThisTurn ?? 0) + 1;
+        const played = buildActionPlayedEvent({ playerId, cardUid: card.uid, defId: card.defId, ownerId: card.owner,
+            actionPlayOrdinal, isExtraAction: true, targetBaseIndex: selected.baseIndex, targetMinionUid: selected.minionUid,
+            fromDeck: zone === 'deck', fromDiscard: zone === 'discard', timestamp });
+        const pending = createPendingActionResolution({ playerId, cardUid: card.uid, defId: card.defId, ownerId: card.owner,
+            actionPlayOrdinal, targetBaseIndex: selected.baseIndex, targetMinionUid: selected.minionUid,
+            fromDeck: zone === 'deck', fromDiscard: zone === 'discard', now: timestamp });
+        const actionState = beginActionResolutionFrame(state, pending);
+        const counterState = maybeQueueActionCounterWindow(actionState, pending, timestamp);
+        if (counterState) return { state: counterState, events: [played] };
+        const resolved = resolvePendingActionExecution(actionState, pending, random, timestamp);
+        return { state: resolved.state, events: [played, ...resolved.events] };
     });
 
     registerInteractionHandler('extramorphs_time_to_go', (state, playerId, value, _data, _random, timestamp) => {

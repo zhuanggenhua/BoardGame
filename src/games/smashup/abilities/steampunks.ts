@@ -25,6 +25,8 @@ import {
 import { validateActionPlaySemantics } from '../domain/playLegality';
 import { buildAffectRecords } from '../domain/affect';
 import { buildActionPlayedEvent } from '../domain/actionPlayEvent';
+import { createPendingActionResolution, maybeQueueActionCounterWindow, resolvePendingActionExecution } from '../domain/actionCounter';
+import { beginActionResolutionFrame } from '../domain/actionResolutionFrame';
 import {
     createCardObjectRef,
     createCardObjectRefFromInstance,
@@ -716,6 +718,20 @@ const steampunkZeppelinProgram = createEffectProgram<AbilityContext, SmashUpCore
     };
 });
 
+function playSteampunkExtraAction(state: MatchState<SmashUpCore>, playerId: PlayerId, card: { uid: string; defId: string; owner: PlayerId },
+    random: AbilityContext['random'], timestamp: number, targetBaseIndex?: number, targetMinionUid?: string, fromDiscard = false) {
+    const actionPlayOrdinal = (state.core.players[playerId].actionCardsPlayedThisTurn ?? 0) + 1;
+    const played = buildActionPlayedEvent({ playerId, cardUid: card.uid, defId: card.defId, ownerId: card.owner,
+        actionPlayOrdinal, isExtraAction: true, targetBaseIndex, targetMinionUid, timestamp });
+    const pending = createPendingActionResolution({ playerId, cardUid: card.uid, defId: card.defId, ownerId: card.owner,
+        actionPlayOrdinal, targetBaseIndex, targetMinionUid, fromDiscard, now: timestamp });
+    const actionState = beginActionResolutionFrame(state, pending);
+    const counterState = maybeQueueActionCounterWindow(actionState, pending, timestamp);
+    if (counterState) return { matchState: counterState, events: [played] };
+    const result = resolvePendingActionExecution(actionState, pending, random, timestamp);
+    return { matchState: result.state, events: [played, ...result.events] };
+}
+
 const steampunkMechanicTargetPromptProgram = createPromptProgram<SteampunkPromptContext>({
     sourceId: 'steampunk_mechanic_target',
     buildInteraction: (context) => {
@@ -744,43 +760,15 @@ const steampunkMechanicTargetPromptProgram = createPromptProgram<SteampunkPrompt
         ) {
             return { events: [] };
         }
-        const inHand = state.core.players[playerId]?.hand.some(card => card.uid === context.replayCardUid) ?? false;
-        if (!inHand) return { events: [] };
+        const card = state.core.players[playerId]?.hand.find(item => item.uid === context.replayCardUid && item.defId === context.replayDefId);
+        if (!card) return { events: [] };
         const ok = validateActionPlaySemantics(state.core, playerId, {
             defId: context.replayDefId,
             targetBaseIndex: selected.baseIndex,
             effectiveHandSize: getExternalActionEffectiveHandSize(state, playerId, true),
         });
         if (!ok.valid) return { events: [] };
-        return appendResolvedActionAbility({
-            state,
-            playerId,
-            cardUid: context.replayCardUid,
-            defId: context.replayDefId,
-            random,
-            timestamp,
-            baseIndex: selected.baseIndex,
-            events: [
-                buildActionPlayedEvent({
-                    playerId,
-                    cardUid: context.replayCardUid,
-                    defId: context.replayDefId,
-                    ownerId: context.replayOwnerId,
-                    targetBaseIndex: selected.baseIndex,
-                    timestamp,
-                }),
-                ...buildReplayOngoingAttachedEvent(
-                    state,
-                    { replayCardUid: context.replayCardUid, replayDefId: context.replayDefId, replayOwnerId: context.replayOwnerId },
-                    playerId,
-                    { targetType: 'base', targetBaseIndex: selected.baseIndex },
-                    timestamp,
-                ),
-                grantExtraAction(playerId, 'steampunk_mechanic_replay_refund', timestamp, {
-                    playTiming: resolveExtraPlayTiming(state),
-                }),
-            ],
-        });
+        return playSteampunkExtraAction(state, playerId, card, random, timestamp, selected.baseIndex, undefined, true);
     },
 });
 
@@ -870,47 +858,13 @@ const steampunkChangeOfVenueChooseMinionPromptProgram = createPromptProgram<Stea
         ) {
             return { events: [] };
         }
-        const inHand = state.core.players[playerId]?.hand.some(card => card.uid === context.replayCardUid) ?? false;
-        if (!inHand) return { events: [] };
+        const card = state.core.players[playerId]?.hand.find(item => item.uid === context.replayCardUid && item.defId === context.replayDefId);
+        if (!card) return { events: [] };
         const liveTarget = state.core.bases[selected.baseIndex]?.minions.find(
             minion => minion.uid === selected.minionUid && minion.controller === playerId,
         );
         if (!liveTarget) return { events: [] };
-        return appendResolvedActionAbility({
-            state,
-            playerId,
-            cardUid: context.replayCardUid,
-            defId: context.replayDefId,
-            random,
-            timestamp,
-            baseIndex: selected.baseIndex,
-            targetMinionUid: selected.minionUid,
-            events: [
-                buildActionPlayedEvent({
-                    playerId,
-                    cardUid: context.replayCardUid,
-                    defId: context.replayDefId,
-                    ownerId: context.replayOwnerId,
-                    targetBaseIndex: selected.baseIndex,
-                    targetMinionUid: selected.minionUid,
-                    timestamp,
-                }),
-                ...buildReplayOngoingAttachedEvent(
-                    state,
-                    { replayCardUid: context.replayCardUid, replayDefId: context.replayDefId, replayOwnerId: context.replayOwnerId },
-                    playerId,
-                    {
-                        targetType: 'minion',
-                        targetBaseIndex: selected.baseIndex,
-                        targetMinionUid: selected.minionUid,
-                    },
-                    timestamp,
-                ),
-                grantExtraAction(playerId, 'steampunk_change_of_venue_replay_refund', timestamp, {
-                    playTiming: resolveExtraPlayTiming(state),
-                }),
-            ],
-        });
+        return playSteampunkExtraAction(state, playerId, card, random, timestamp, selected.baseIndex, selected.minionUid);
     },
 });
 
@@ -942,43 +896,15 @@ const steampunkChangeOfVenueChooseBasePromptProgram = createPromptProgram<Steamp
         ) {
             return { events: [] };
         }
-        const inHand = state.core.players[playerId]?.hand.some(card => card.uid === context.replayCardUid) ?? false;
-        if (!inHand) return { events: [] };
+        const card = state.core.players[playerId]?.hand.find(item => item.uid === context.replayCardUid && item.defId === context.replayDefId);
+        if (!card) return { events: [] };
         const ok = validateActionPlaySemantics(state.core, playerId, {
             defId: context.replayDefId,
             targetBaseIndex: selected.baseIndex,
             effectiveHandSize: getExternalActionEffectiveHandSize(state, playerId, true),
         });
         if (!ok.valid) return { events: [] };
-        return appendResolvedActionAbility({
-            state,
-            playerId,
-            cardUid: context.replayCardUid,
-            defId: context.replayDefId,
-            random,
-            timestamp,
-            baseIndex: selected.baseIndex,
-            events: [
-                buildActionPlayedEvent({
-                    playerId,
-                    cardUid: context.replayCardUid,
-                    defId: context.replayDefId,
-                    ownerId: context.replayOwnerId,
-                    targetBaseIndex: selected.baseIndex,
-                    timestamp,
-                }),
-                ...buildReplayOngoingAttachedEvent(
-                    state,
-                    { replayCardUid: context.replayCardUid, replayDefId: context.replayDefId, replayOwnerId: context.replayOwnerId },
-                    playerId,
-                    { targetType: 'base', targetBaseIndex: selected.baseIndex },
-                    timestamp,
-                ),
-                grantExtraAction(playerId, 'steampunk_change_of_venue_replay_refund', timestamp, {
-                    playTiming: resolveExtraPlayTiming(state),
-                }),
-            ],
-        });
+        return playSteampunkExtraAction(state, playerId, card, random, timestamp, selected.baseIndex);
     },
 });
 

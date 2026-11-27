@@ -44,6 +44,7 @@ export interface SemanticRuntimeActionMatchOptions {
     targetEffectType?: MinionSemanticEffectType;
     targetMode?: SemanticPreviewMode;
     respectActionProtection?: boolean;
+    excludedProtectionSourceDefId?: string;
 }
 
 export interface MinionTargetSemanticOptions {
@@ -54,6 +55,7 @@ export interface MinionTargetSemanticOptions {
     effectType?: MinionSemanticEffectType;
     respectActionProtection?: boolean;
     mode?: SemanticPreviewMode;
+    excludedProtectionSourceDefId?: string;
 }
 
 export interface MinionTargetBlockInfo {
@@ -172,6 +174,7 @@ export function getMinionTargetBlockInfo(
         && isMinionProtected(state, minion, baseIndex, actionProtectionSourcePlayerId, 'action', {
             sourceKind: 'action',
             sourceDefId: options.sourceDefId,
+            excludedProtectionSourceDefId: options.excludedProtectionSourceDefId,
         })
     ) {
         return {
@@ -186,6 +189,7 @@ export function getMinionTargetBlockInfo(
     if (primaryProtectionType && isMinionProtected(state, minion, baseIndex, protectionSourcePlayerId, primaryProtectionType, {
         sourceKind,
         sourceDefId: options.sourceDefId,
+        excludedProtectionSourceDefId: options.excludedProtectionSourceDefId,
     })) {
         return {
             blocked: true,
@@ -201,10 +205,12 @@ export function getMinionTargetBlockInfo(
                 ? isMinionProtectedNonConsumable(state, minion, baseIndex, protectionSourcePlayerId, 'affect', {
                     sourceKind,
                     sourceDefId: options.sourceDefId,
+                    excludedProtectionSourceDefId: options.excludedProtectionSourceDefId,
                 })
                 : isMinionProtected(state, minion, baseIndex, protectionSourcePlayerId, 'affect', {
                     sourceKind,
                     sourceDefId: options.sourceDefId,
+                    excludedProtectionSourceDefId: options.excludedProtectionSourceDefId,
                 })
         );
         if (broadAffectBlocked) {
@@ -422,7 +428,7 @@ function isAttachedActionProtectedByHost(
     record: AffectRecord,
     fallbackSourcePlayerId: PlayerId | undefined,
 ): boolean {
-    if (record.targetKind !== 'attached_action') return false;
+    if (record.targetKind !== 'attached_action' || !isActionAffectRecord(record)) return false;
     const sourcePlayerId = record.reason?.startsWith('base_')
         ? undefined
         : record.sourcePlayerId ?? fallbackSourcePlayerId;
@@ -439,19 +445,19 @@ function isAttachedActionProtectedByHost(
             && host.metadata?.cellularBondingCardUid === targetAction.uid
             && typeof host.metadata?.cellularBondingCopiedActionDefId === 'string'
             && matchesDefId(host.metadata.cellularBondingCopiedActionDefId, 'cyborg_apes_shielding');
-        if (!targetAction || matchesDefId(targetAction.defId, 'cyborg_apes_shielding')) return false;
+        if (!targetAction || sourcePlayerId === host.controller || matchesDefId(targetAction.defId, 'cyborg_apes_shielding')) return false;
         if (copiedShieldingSource) {
             return host.attachedActions.some(action =>
                 action.uid !== targetAction.uid && matchesDefId(action.defId, 'cyborg_apes_shielding'),
             );
         }
-        return getMinionTargetBlockInfo(core, host, baseIndex, {
-            sourcePlayerId,
-            actionProtectionSourcePlayerId: sourcePlayerId,
-            sourceKind: isActionAffectRecord(record) ? 'action' : 'nonAction',
-            effectType: 'affect',
-            mode: 'apply',
-        }).blocked;
+        return host.attachedActions.some(action => action.uid !== targetAction.uid && (
+            matchesDefId(action.defId, 'cyborg_apes_shielding')
+            || (action.defId === 'shapeshifters_cellular_bonding'
+                && host.metadata?.cellularBondingCardUid === action.uid
+                && typeof host.metadata?.cellularBondingCopiedActionDefId === 'string'
+                && matchesDefId(host.metadata.cellularBondingCopiedActionDefId, 'cyborg_apes_shielding'))
+        ));
     }
 
     return false;
@@ -718,6 +724,7 @@ export function filterSemanticMatchedRuntimeActions(
             effectType: options?.targetEffectType ?? 'affect',
             respectActionProtection: options?.respectActionProtection ?? true,
             mode: options?.targetMode ?? 'continuous',
+            excludedProtectionSourceDefId: options?.excludedProtectionSourceDefId,
         });
     });
 }

@@ -1353,19 +1353,13 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
     }, [isMultiDirectHandSelect, multiSelectedOptionIds, currentPrompt]);
 
     const handAreaCards = useMemo(() => {
-        const cards = isDirectHandSelectPrompt && !isSpectator
+        return isDirectHandSelectPrompt && !isSpectator
             ? (myPlayer?.hand ?? [])
             : (displayedDeckPlayer?.hand ?? []);
-        if (!isDirectHandSelectPrompt || isSpectator) return cards;
-        return cards.filter(card =>
-            handPromptSelectableUids.has(card.uid) || multiSelectedHandCardUids.has(card.uid)
-        );
     }, [
         displayedDeckPlayer?.hand,
-        handPromptSelectableUids,
         isDirectHandSelectPrompt,
         isSpectator,
-        multiSelectedHandCardUids,
         myPlayer?.hand,
     ]);
     const multiSelectedBuriedCardUids = useMemo<Set<string>>(() => {

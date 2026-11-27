@@ -27,7 +27,8 @@ import { buildValidatedOngoingDetachEvents } from '../domain/ongoingDetach';
 import { getEffectivePower } from '../domain/ongoingModifiers';
 import { registerCardAbilitySuppression, registerTrigger, type TriggerContext, type TriggerResult } from '../domain/ongoingEffects';
 import { registerBaseAbility, registerExtended, type BaseAbilityContext, type BaseAbilityResult } from '../domain/baseAbilities';
-import { appendResolvedActionAbility } from '../domain/externalActionPlay';
+import { createPendingActionResolution, maybeQueueActionCounterWindow, resolvePendingActionExecution } from '../domain/actionCounter';
+import { beginActionResolutionFrame } from '../domain/actionResolutionFrame';
 import type {
     CardInstance,
     CardsDiscardedEvent,
@@ -673,24 +674,26 @@ function diyKillersOhNoSpecialTrigger(ctx: TriggerContext): TriggerResult {
     const card = player?.hand.find(candidate => candidate.uid === ctx.sourceCardUid && candidate.defId === 'diy_killers_oh_no');
     if (!card) return { events: [] };
 
+    const actionPlayOrdinal = (player.actionCardsPlayedThisTurn ?? 0) + 1;
     const events: SmashUpEvent[] = [buildActionPlayedEvent({
         playerId: ctx.sourceControllerId,
         cardUid: card.uid,
         defId: card.defId,
         ownerId: card.owner,
+        actionPlayOrdinal,
         timestamp: ctx.now,
         isExtraAction: true,
         sourceCommandType: 'diy_killers_oh_no_special',
     })];
-    return appendResolvedActionAbility({
-        state: ctx.matchState,
-        events,
-        playerId: ctx.sourceControllerId,
-        cardUid: card.uid,
-        defId: card.defId,
-        random: ctx.random,
-        timestamp: ctx.now,
+    const pending = createPendingActionResolution({
+        playerId: ctx.sourceControllerId, cardUid: card.uid, defId: card.defId,
+        ownerId: card.owner, actionPlayOrdinal, now: ctx.now,
     });
+    const actionState = beginActionResolutionFrame(ctx.matchState, pending);
+    const counterState = maybeQueueActionCounterWindow(actionState, pending, ctx.now);
+    if (counterState) return { matchState: counterState, events };
+    const resolved = resolvePendingActionExecution(actionState, pending, ctx.random, ctx.now);
+    return { matchState: resolved.state, events: [...events, ...resolved.events] };
 }
 
 type LaundryRoomContext = {
@@ -1866,6 +1869,7 @@ export function registerDiyKillersAbilities(): void {
     });
     registerTrigger('diy_killers_clawed_glove', 'onMinionDestroyed', clawedGloveDestroyTrigger, {
         perInstance: true,
+        destroyBatchCardinality: 'oncePerBatch',
         sourceScope: 'triggerBase',
     });
     registerTrigger('diy_killers_laundry_room', 'onMinionPlayed', diyKillersLaundryRoomTrigger, {
@@ -1884,6 +1888,7 @@ export function registerDiyKillersAbilities(): void {
     });
     registerTrigger('diy_killers_machete', 'onMinionDestroyed', macheteDestroyTrigger, {
         perInstance: true,
+        destroyBatchCardinality: 'oncePerBatch',
         sourceScope: 'triggerBase',
     });
     registerTrigger('diy_killers_machete', 'onTurnEnd', macheteTurnEnd, {
@@ -1904,6 +1909,7 @@ export function registerDiyKillersAbilities(): void {
     });
     registerTrigger('diy_killers_hell_puzzle_box', 'onMinionDestroyed', hellPuzzleBoxDestroyTrigger, {
         perInstance: true,
+        destroyBatchCardinality: 'oncePerBatch',
     });
     registerCardAbilitySuppression('diy_killers_hell_puzzle_box', hellPuzzleBoxSuppression);
 

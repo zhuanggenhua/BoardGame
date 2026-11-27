@@ -6,6 +6,8 @@ import { registerTrigger } from '../domain/ongoingEffects';
 import type { TriggerContext } from '../domain/ongoingEffects';
 import { canStartDuel, startDuelWithEvents } from '../domain/duel';
 import { buildActionPlayedEvent } from '../domain/actionPlayEvent';
+import { createPendingActionResolution, maybeQueueActionCounterWindow, resolvePendingActionExecution } from '../domain/actionCounter';
+import { beginActionResolutionFrame } from '../domain/actionResolutionFrame';
 import { buildBuryCardEvents } from '../domain/bury';
 import {
     addPowerCounter,
@@ -830,7 +832,9 @@ const worldChampsEhReturnPromptProgram = createPromptProgram<WorldChampsEhPrompt
     ),
     onResolve: ({ context, value, timestamp }) => ({
         events: (value as { returnCard?: boolean }).returnCard
-            ? [recoverCardsFromDiscard(context.playerId, [context.sourceCardUid], context.sourceCardDefId ?? 'world_champs_eh', timestamp)]
+            ? [{ type: SU_EVENTS.CARD_TRANSFERRED, payload: { cardUid: context.sourceCardUid,
+                defId: context.sourceCardDefId ?? 'world_champs_eh', fromPlayerId: context.playerId,
+                toPlayerId: context.playerId, reason: context.sourceCardDefId ?? 'world_champs_eh' }, timestamp }]
             : [],
     }),
 });
@@ -841,11 +845,16 @@ export function worldChampsEhTrigger(ctx: TriggerContext): AbilityResult {
     if (!ctx.matchState || !playerId || !cardUid) return { events: [] };
     const card = ctx.state.players[playerId]?.hand.find(candidate => candidate.uid === cardUid && ['world_champs_eh', 'mounties_eh'].includes(candidate.defId));
     if (!card) return { events: [] };
-    const result = executeAbilityProgram(worldChampsEhPromptProgram, createWorldChampsPromptContext(ctx.matchState, playerId, ctx.now, { sourceCardUid: cardUid, sourceCardDefId: card.defId }));
-    return {
-        events: [buildActionPlayedEvent({ playerId, cardUid, defId: card.defId, ownerId: card.owner, isExtraAction: true, timestamp: ctx.now }) as SmashUpEvent, ...result.events],
-        matchState: result.matchState,
-    };
+    const actionPlayOrdinal = (ctx.state.players[playerId].actionCardsPlayedThisTurn ?? 0) + 1;
+    const played = buildActionPlayedEvent({ playerId, cardUid, defId: card.defId, ownerId: card.owner,
+        actionPlayOrdinal, isExtraAction: true, timestamp: ctx.now }) as SmashUpEvent;
+    const pending = createPendingActionResolution({ playerId, cardUid, defId: card.defId, ownerId: card.owner,
+        actionPlayOrdinal, resolutionKind: 'hand_special', now: ctx.now });
+    const actionState = beginActionResolutionFrame(ctx.matchState, pending);
+    const counterState = maybeQueueActionCounterWindow(actionState, pending, ctx.now);
+    if (counterState) return { events: [played], matchState: counterState };
+    const result = resolvePendingActionExecution(actionState, pending, ctx.random, ctx.now);
+    return { events: [played, ...result.events], matchState: result.state };
 }
 
 export function canTriggerEh(ctx: TriggerContext): boolean {
@@ -1195,7 +1204,7 @@ function worldChampsSmartSetUpOnPlay(ctx: AbilityContext): AbilityResult {
     return { events: [] };
 }
 
-function worldChampsEhSpecial(ctx: AbilityContext): AbilityResult {
+export function worldChampsEhSpecial(ctx: AbilityContext): AbilityResult {
     if (ctx.targetMinionUid) {
         const base = ctx.state.bases[ctx.baseIndex];
         const target = base?.minions.find(minion =>
@@ -1204,17 +1213,13 @@ function worldChampsEhSpecial(ctx: AbilityContext): AbilityResult {
         if (!target) {
             return { events: [buildAbilityFeedback(ctx.playerId, 'feedback.no_valid_targets', ctx.now)] };
         }
-        return {
-            events: [
-                {
-                    type: SU_EVENTS.DISCARD_ABILITY_USED,
-                    payload: { playerId: ctx.playerId, sourceId: 'world_champs_eh' },
-                    timestamp: ctx.now,
-                },
-                addTempPower(target.uid, ctx.baseIndex, 1, 'world_champs_eh', ctx.now),
-                recoverCardsFromDiscard(ctx.playerId, [ctx.cardUid], 'world_champs_eh', ctx.now),
-            ],
-        };
+        const choice = executeAbilityProgram(worldChampsEhReturnPromptProgram,
+            createWorldChampsPromptContext(ctx.matchState, ctx.playerId, ctx.now, {
+                sourceCardUid: ctx.cardUid, sourceCardDefId: ctx.defId,
+            } satisfies EhContinuation));
+        return { events: [addTempPower(target.uid, ctx.baseIndex, 1, ctx.defId, ctx.now), ...choice.events],
+            matchState: choice.matchState, suspended: choice.suspended, continuationId: choice.continuationId,
+            deferredContinuation: choice.deferredContinuation };
     }
     const ownMinions = collectOwnMinions(ctx.state, ctx.playerId);
     if (ownMinions.length === 0) {
@@ -1227,7 +1232,8 @@ function worldChampsEhSpecial(ctx: AbilityContext): AbilityResult {
             sourceCardDefId: ctx.defId,
         } satisfies EhContinuation),
     );
-    return { events: result.events, matchState: result.matchState };
+    return { events: result.events, matchState: result.matchState, suspended: result.suspended,
+        continuationId: result.continuationId, deferredContinuation: result.deferredContinuation };
 }
 
 function worldChampsAramisOnMinionAffected(ctx: TriggerContext): SmashUpEvent[] {

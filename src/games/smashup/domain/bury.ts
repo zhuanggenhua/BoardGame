@@ -10,6 +10,7 @@ import { buildActionPlayedEvent } from './actionPlayEvent';
 import { collectTriggers } from './ongoingEffects';
 import { buildMinionTargetOptions, buildSemanticOngoingAttachEvents } from './abilityHelpers';
 import { appendResolvedActionAbility } from './externalActionPlay';
+import { createPendingActionResolution, maybeQueueActionCounterWindow } from './actionCounter';
 
 type UncoverChoiceValue = { cardUid: string; baseIndex: number } | { skip: true };
 
@@ -333,17 +334,29 @@ function executeUncoveredAction(params: ExecuteUncoveredActionParams): {
         }
     }
 
-    events.unshift(buildActionPlayedEvent({
+    const actionPlayOrdinal = (matchState.core.players[playerId]?.actionCardsPlayedThisTurn ?? 0) + 1;
+    const actionPlayed = buildActionPlayedEvent({
         playerId,
         cardUid: buried.uid,
         defId: buried.defId,
         ownerId: buried.trueOwnerId,
         isExtraAction: true,
         fromBuried: true,
+        actionPlayOrdinal,
         targetBaseIndex: isOngoing ? resolvedActionTargetBaseIndex : targetBaseIndex,
         targetMinionUid: isOngoing ? resolvedActionTargetMinionUid : targetMinionUid,
         timestamp: now,
-        }));
+        });
+    const pending = createPendingActionResolution({
+        playerId, cardUid: buried.uid, defId: buried.defId, ownerId: buried.trueOwnerId,
+        actionPlayOrdinal, fromBuried: true, sourceBaseIndex: baseIndex,
+        targetBaseIndex: isOngoing ? resolvedActionTargetBaseIndex : targetBaseIndex,
+        targetMinionUid: isOngoing ? resolvedActionTargetMinionUid : targetMinionUid,
+        now,
+    });
+    const counterState = maybeQueueActionCounterWindow(matchState, pending, now);
+    if (counterState) return { state: counterState, events: [actionPlayed] };
+    events.unshift(actionPlayed);
 
     return appendResolvedActionAbility({
         state: matchState,
@@ -391,18 +404,22 @@ const handleUncoverOngoingPickTargetMinion: InteractionHandler = (state, playerI
     const buried = (state.core.bases[ctx.baseIndex]?.buriedCards ?? []).find(card => card.uid === ctx.cardUid);
     if (!buried) return { state, events: [] };
 
+    const actionPlayOrdinal = (state.core.players[playerId]?.actionCardsPlayedThisTurn ?? 0) + 1;
+    const actionPlayed = buildActionPlayedEvent({
+        playerId, cardUid: ctx.cardUid, defId: ctx.defId, ownerId: buried.trueOwnerId,
+        isExtraAction: true, fromBuried: true, actionPlayOrdinal,
+        targetBaseIndex, targetMinionUid, timestamp: now,
+    });
+    const pending = createPendingActionResolution({
+        playerId, cardUid: ctx.cardUid, defId: ctx.defId, ownerId: buried.trueOwnerId,
+        actionPlayOrdinal, fromBuried: true, sourceBaseIndex: ctx.baseIndex,
+        targetBaseIndex, targetMinionUid, now,
+    });
+    const counterState = maybeQueueActionCounterWindow(state, pending, now);
+    if (counterState) return { state: counterState, events: [actionPlayed] };
+
     const events: SmashUpEvent[] = [
-        buildActionPlayedEvent({
-            playerId,
-            cardUid: ctx.cardUid,
-            defId: ctx.defId,
-            ownerId: buried.trueOwnerId,
-            isExtraAction: true,
-            fromBuried: true,
-            targetBaseIndex,
-            targetMinionUid,
-            timestamp: now,
-        }),
+        actionPlayed,
         ...buildSemanticOngoingAttachEvents(state, {
             cardUid: ctx.cardUid,
             defId: ctx.defId,

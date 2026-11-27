@@ -33,13 +33,17 @@ import {
 } from './types';
 import { isOperationRestricted } from './ongoingEffects';
 import { getActionPlayTargetMode } from './playLegality';
+import { actionInteractionIds, markActionBodyResult, markActionResolutionResult, readActionEffectOrigin, readActionResolutionOrigin } from './actionEffectProvenance';
 import {
     isCardActionLike,
     isCardMinionLike,
     isSameNameDefId,
 } from './utils';
 
-type ImmediateExtraLimitPayload = LimitModifiedEvent['payload'] & { playTiming: 'immediate' };
+type ImmediateExtraLimitPayload = Omit<LimitModifiedEvent['payload'], 'limitType'> & {
+    limitType: 'minion' | 'action';
+    playTiming: 'immediate';
+};
 type ImmediateExtraMinionPayload = ImmediateExtraLimitPayload & { limitType: 'minion' };
 type ImmediateExtraActionPayload = ImmediateExtraLimitPayload & { limitType: 'action' };
 
@@ -536,13 +540,13 @@ function executeImmediateExtraMinionPlay(
             playerId: extra.playerId,
             payload: { titanUid: choice.titanUid, baseIndex },
             timestamp,
-        }, random)
+        }, random, { deferPostProcessing: true })
         : execute(execState, {
             type: SU_COMMANDS.PLAY_MINION,
             playerId: extra.playerId,
             payload: buildImmediateMinionPlayPayload(choice, baseIndex, extra),
             timestamp,
-    }, random);
+    }, random, { deferPostProcessing: true });
     const needsBankedExtra = 'titanUid' in choice || choice.source === undefined || choice.source === 'hand';
 
     return {
@@ -611,7 +615,7 @@ function executeImmediateExtraActionPlay(
         playerId: extra.playerId,
         payload: buildImmediateActionPlayPayload(choice, extra, targetBaseIndex, targetMinionUid),
         timestamp,
-    }, random, { destroyAttachedActionAtTurnEnd: extra.destroyAttachedActionAtTurnEnd });
+    }, random, { destroyAttachedActionAtTurnEnd: extra.destroyAttachedActionAtTurnEnd, deferPostProcessing: true });
     if (playedEvents.length === 0) return { matchState: state, events: [] };
     const events = extra.borrowActionFromPlayerId === undefined ? playedEvents : playedEvents.map(event =>
         event.type === SU_EVENTS.ACTION_PLAYED && event.payload.cardUid === choice.cardUid
@@ -629,9 +633,10 @@ function executeImmediateExtraActionPlay(
     };
 }
 
-interface ImmediateExtraMinionPromptContext {
+export interface ImmediateExtraMinionPromptContext {
     matchState: MatchState<SmashUpCore>;
     extra: ImmediateExtraMinionPayload;
+    playedBaseIndex?: number;
 }
 
 interface ImmediateExtraMinionBasePromptContext extends ImmediateExtraMinionPromptContext {
@@ -712,11 +717,18 @@ const immediateExtraMinionBasePromptProgram = createPromptProgram<ImmediateExtra
         if (baseIndex === undefined || context.extra.playerId !== playerId) {
             return { matchState: state, events: [] };
         }
-        return executeImmediateExtraMinionPlay(state, context.extra, context.choice, baseIndex, timestamp, random);
+        const result = executeImmediateExtraMinionPlay(state, context.extra, context.choice, baseIndex, timestamp, random);
+        return {
+            ...result,
+            context: {
+                ...context,
+                ...(result.events.some(event => event.type === SU_EVENTS.MINION_PLAYED) ? { playedBaseIndex: baseIndex } : {}),
+            },
+        };
     },
 });
 
-const immediateExtraMinionPromptProgram = createPromptProgram<ImmediateExtraMinionPromptContext>({
+export const immediateExtraMinionPromptProgram = createPromptProgram<ImmediateExtraMinionPromptContext>({
     sourceId: 'smashup_immediate_extra_minion',
     buildInteraction: (context) => {
         const interaction = createAbilityRuntimeSimpleChoice(
@@ -998,6 +1010,9 @@ export function queueImmediateExtraPlayInteractions(
             && buildImmediateExtraActionCardOptions(nextState, { ...payload, limitType: 'action' }).length === 0) {
             continue;
         }
+        const directOrigin = readActionEffectOrigin(event);
+        const origin = directOrigin ?? readActionResolutionOrigin(event);
+        const beforeIds = origin ? actionInteractionIds(nextState) : undefined;
         const result = payload.limitType === 'minion'
             ? executeAbilityProgram(immediateExtraMinionPromptProgram, {
                 matchState: nextState,
@@ -1007,7 +1022,14 @@ export function queueImmediateExtraPlayInteractions(
                 matchState: nextState,
                 extra: { ...payload, limitType: 'action' },
             });
-        nextState = result.matchState ?? nextState;
+        const resultState = result.matchState ?? nextState;
+        if (origin && beforeIds) {
+            const causalState = markActionResolutionResult(beforeIds, resultState, [], origin).state;
+            // 额外出牌仍属于父行动正文，但新牌的效果不能视为父行动直接作用。
+            nextState = directOrigin ? markActionBodyResult(beforeIds, causalState, [], directOrigin).state : causalState;
+        } else {
+            nextState = resultState;
+        }
     }
 
     return nextState;

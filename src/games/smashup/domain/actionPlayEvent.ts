@@ -13,10 +13,12 @@ type BuildActionPlayedEventParams = {
     isExtraAction?: boolean;
     fromBuried?: boolean;
     fromDiscard?: boolean;
+    fromDiscardOfPlayerId?: PlayerId;
     fromStored?: boolean;
+    fromDeck?: boolean;
     discardPlaySourceId?: string;
     consumesNormalLimit?: boolean;
-    destinationOverride?: 'hand';
+    destinationOverride?: 'hand' | 'deckBottom';
     targetBaseIndex?: number;
     targetMinionUid?: string;
     sourceCommandType?: string;
@@ -34,7 +36,9 @@ export function buildActionPlayedEvent(params: BuildActionPlayedEventParams): Ac
         isExtraAction,
         fromBuried,
         fromDiscard,
+        fromDiscardOfPlayerId,
         fromStored,
+        fromDeck,
         discardPlaySourceId,
         consumesNormalLimit,
         destinationOverride,
@@ -55,7 +59,9 @@ export function buildActionPlayedEvent(params: BuildActionPlayedEventParams): Ac
             ...(isExtraAction ? { isExtraAction: true } : {}),
             ...(fromBuried ? { fromBuried: true } : {}),
             ...(fromDiscard ? { fromDiscard: true } : {}),
+            ...(fromDiscardOfPlayerId !== undefined ? { fromDiscardOfPlayerId } : {}),
             ...(fromStored ? { fromStored: true } : {}),
+            ...(fromDeck ? { fromDeck: true } : {}),
             ...(discardPlaySourceId ? { discardPlaySourceId } : {}),
             ...(consumesNormalLimit === false ? { consumesNormalLimit: false } : {}),
             ...(destinationOverride ? { destinationOverride } : {}),

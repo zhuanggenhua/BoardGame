@@ -1,4 +1,6 @@
 import { initAllAbilities, resetAbilityInit } from '../../abilities';
+import { replayMatchStateEvents } from '../../../../engine/pipeline';
+import { SmashUpDomain } from '../../domain';
 import { buildSmashUpAiLegalActions } from '../../ai';
 import { RUSSIAN_FAIRY_TALES_BASES, RUSSIAN_FAIRY_TALES_CARDS } from '../../data/factions/russian_fairy_tales';
 import {
@@ -16,6 +18,7 @@ import {
     applyEvents,
     expectRegisteredAbilityContract,
     expectRegisteredInteractionHandlerContract,
+    getFirstPrompt,
     getSimpleChoicePrompt,
     invokeRegisteredAbilityContract,
     makeBase,
@@ -41,6 +44,20 @@ const REVERSING_RANDOM = {
     ...FIXED_RANDOM,
     shuffle: <T>(items: T[]) => [...items].reverse(),
 };
+
+function finishRevealedMinionChoices(state: ReturnType<typeof makeMatchState>, random = FIXED_RANDOM) {
+    let current = JSON.parse(JSON.stringify(state)) as ReturnType<typeof makeMatchState>;
+    for (let index = 0; index < 5 && current.core.heldDeckReveals?.length; index++) {
+        const prompt = getFirstPrompt(current);
+        if (!prompt) break;
+        const next = respondToPromptOption(current,
+            option => option.value?.mode === 'draw' || option.value?.kind === 'pass',
+            '完成新随从及基地响应', prompt.playerId, random);
+        expect(next.success, next.error).toBe(true);
+        current = next.finalState;
+    }
+    return current;
+}
 
 describe('俄罗斯童话代表性玩法行为', () => {
     beforeEach(() => {
@@ -136,7 +153,26 @@ describe('俄罗斯童话代表性玩法行为', () => {
         );
 
         expect(resolved.finalState.core.bases[0].minions.map(minion => minion.uid)).toEqual(['deck-minion']);
-        expect(resolved.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['target', 'deck-action']);
+        expect(resolved.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['target']);
+        expect(resolved.finalState.core.heldDeckReveals?.[0].cards.map(card => card.uid)).toEqual(['deck-action']);
+        const replayed = replayMatchStateEvents(SmashUpDomain, result.matchState!, resolved.events as any);
+        expect(replayed.core.heldDeckReveals).toEqual(resolved.finalState.core.heldDeckReveals);
+        expect(replayed.core.players['0'].deck).toEqual(resolved.finalState.core.players['0'].deck);
+        const drawn = respondToPromptOption(resolved.finalState, option => option.value?.mode === 'draw', '沙皇之鹰抽牌', '0', REVERSING_RANDOM);
+        expect(drawn.finalState.core.players['0'].hand.map(card => card.uid)).toContain('target');
+        expect(drawn.finalState.core.players['0'].hand.map(card => card.uid)).not.toContain('deck-action');
+        expect(getFirstPrompt(drawn.finalState)?.data?.sourceId).toBe('smashup_reaction_choose');
+        // 新随从自身的出牌能力结束后，父行动必须完成洗牌，才能处理基地的后续触发。
+        expect(drawn.finalState.core.heldDeckReveals ?? []).toHaveLength(0);
+        expect(drawn.finalState.core.players['0'].deck.map(card => card.uid)).toContain('deck-action');
+        let finalState = drawn.finalState;
+        for (let index = 0; index < 3 && finalState.core.heldDeckReveals?.length; index++) {
+            const prompt = getFirstPrompt(finalState);
+            if (!prompt) break;
+            finalState = respondToPromptOption(finalState, option => option.value?.kind === 'pass', '跳过变形之泉', prompt.playerId, REVERSING_RANDOM).finalState;
+        }
+        expect(finalState.core.heldDeckReveals ?? []).toHaveLength(0);
+        expect(finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['deck-action']);
     });
 
     it('变化翻出的行动在新随从能力结算完成前不可被抽到', () => {
@@ -198,7 +234,11 @@ describe('俄罗斯童话代表性玩法行为', () => {
         );
 
         expect(resolved.finalState.core.bases[0].minions.map(minion => minion.uid)).toEqual(['baba', 'deck-minion']);
-        expect(resolved.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['target', 'deck-tail', 'deck-action']);
+        expect(resolved.finalState.core.heldDeckReveals?.[0].cards.map(card => card.uid)).toEqual(['deck-action']);
+        const complete = finishRevealedMinionChoices(resolved.finalState, REVERSING_RANDOM);
+        expect(complete.core.heldDeckReveals ?? []).toHaveLength(0);
+        expect(complete.core.players['0'].hand.map(card => card.uid)).toContain('deck-tail');
+        expect(complete.core.players['0'].deck.map(card => card.uid)).toEqual(['deck-action', 'target']);
     });
 
     it('青蛙公主天赋替换宿主后，会把自身转移到新随从且保留已用天赋状态', () => {
@@ -232,8 +272,67 @@ describe('俄罗斯童话代表性玩法行为', () => {
         expect(used.finalState.core.bases[0].minions[0].attachedActions).toEqual([
             expect.objectContaining({ uid: 'frog-action', defId: 'russian_fairy_tales_the_frog_princess', talentUsed: true }),
         ]);
-        expect(used.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['deck-action', 'host']);
+        expect(used.finalState.core.heldDeckReveals?.[0].cards.map(card => card.uid)).toEqual(['deck-action']);
+        const complete = finishRevealedMinionChoices(used.finalState);
+        expect(complete.core.heldDeckReveals ?? []).toHaveLength(0);
+        expect(complete.core.players['0'].hand.map(card => card.uid)).toContain('host');
+        expect(complete.core.players['0'].deck.map(card => card.uid)).toEqual(['deck-action']);
         expect(used.finalState.core.players['0'].discard).toEqual([]);
+    });
+
+    it('青蛙公主的洗牌在新随从出牌能力之后、变形之泉响应之前完成', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { deck: [
+                    makeCard('revealed-action', 'russian_fairy_tales_the_water_of_life', 'action', '0'),
+                    makeCard('eagle', 'russian_fairy_tales_tsar_eagle', 'minion', '0'),
+                ] }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_transformation_spring', [
+                makeMinion('host', 'russian_fairy_tales_tsar_eagle', '0', 2, {
+                    attachedActions: [{ uid: 'frog-action', defId: 'russian_fairy_tales_the_frog_princess', ownerId: '0', talentUsed: false }],
+                }),
+            ])],
+        });
+        const used = runCommand(makeMatchState(core), {
+            type: SU_COMMANDS.USE_TALENT, playerId: '0', payload: { ongoingCardUid: 'frog-action', baseIndex: 0 },
+        } as any, FIXED_RANDOM);
+        expect(used.success, used.error).toBe(true);
+        const restored = JSON.parse(JSON.stringify(used.finalState)) as typeof used.finalState;
+        const drawn = respondToPromptOption(restored, option => option.value?.mode === 'draw', '沙皇之鹰抽牌', '0', FIXED_RANDOM);
+        expect(drawn.success, drawn.error).toBe(true);
+        expect(drawn.finalState.core.players['0'].hand.map(card => card.uid)).toContain('host');
+        expect(getFirstPrompt(drawn.finalState)?.data?.sourceId).toBe('smashup_reaction_choose');
+        expect(drawn.finalState.core.heldDeckReveals ?? []).toHaveLength(0);
+        expect(drawn.finalState.core.players['0'].deck.map(card => card.uid)).toContain('revealed-action');
+        const replayed = replayMatchStateEvents(SmashUpDomain, restored, drawn.events as any);
+        expect(replayed.core.heldDeckReveals ?? []).toHaveLength(0);
+        expect(replayed.core.players['0'].deck).toEqual(drawn.finalState.core.players['0'].deck);
+    });
+
+    it('青蛙公主变出的随从没有出牌选择时，也在基地响应前洗回亮牌', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { deck: [
+                    makeCard('revealed-action', 'russian_fairy_tales_the_water_of_life', 'action', '0'),
+                    makeCard('replacement', 'pirate_first_mate', 'minion', '0'),
+                ] }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_transformation_spring', [
+                makeMinion('host', 'russian_fairy_tales_tsar_eagle', '0', 2, {
+                    attachedActions: [{ uid: 'frog-action', defId: 'russian_fairy_tales_the_frog_princess', ownerId: '0', talentUsed: false }],
+                }),
+            ])],
+        });
+        const used = runCommand(makeMatchState(core), {
+            type: SU_COMMANDS.USE_TALENT, playerId: '0', payload: { ongoingCardUid: 'frog-action', baseIndex: 0 },
+        } as any, FIXED_RANDOM);
+        expect(used.success, used.error).toBe(true);
+        expect(getFirstPrompt(used.finalState)?.data?.sourceId).toBe('smashup_reaction_choose');
+        expect(used.finalState.core.heldDeckReveals ?? []).toHaveLength(0);
+        expect(used.finalState.core.players['0'].deck.map(card => card.uid)).toContain('revealed-action');
     });
 
     it('生命之水把弃牌堆随从放到牌库顶并授予额外行动', () => {
@@ -997,7 +1096,8 @@ describe('俄罗斯童话代表性玩法行为', () => {
         const finalCore = applyEvents(core, result.events);
 
         expect(finalCore.bases[0].minions.map(minion => minion.uid)).toEqual(['deck-minion']);
-        expect(finalCore.players['0'].deck.map(card => card.uid)).toEqual(['deck-action', 'played']);
+        expect(finalCore.players['0'].deck.map(card => card.uid)).toEqual(['played']);
+        expect(finalCore.heldDeckReveals?.[0].cards.map(card => card.uid)).toEqual(['deck-action']);
         expect(finalCore.bases[0].metadata?.transformationSpringUsedTurn_0).toBe(1);
     });
 

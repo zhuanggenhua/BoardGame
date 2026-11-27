@@ -918,7 +918,7 @@ describe('zhongguo 三个后续派系首批能力实现', () => {
         expect(result.events.some(event => event.type === SU_EVENTS.MINION_MOVED)).toBe(true);
     });
 
-    it('摇摆仙境会在回合开始时给予 2 力量或更低随从额外随从额度', () => {
+    it('摇摆仙境在回合开始时不会错误授予额外随从额度', () => {
         const state = makeState({
             players: {
                 '0': makePlayer('0', {
@@ -944,7 +944,7 @@ describe('zhongguo 三个后续派系首批能力实现', () => {
             && (event as any).payload?.delta === 1
             && (event as any).payload?.restrictToBase === 0
             && (event as any).payload?.powerMax === 2,
-        )).toBe(true);
+        )).toBe(false);
     });
 
     it('险恶街区会在战术影响这里时让其他玩家的随从获得 +1 指示物', () => {
@@ -1436,19 +1436,13 @@ describe('zhongguo 三个后续派系首批能力实现', () => {
             {
                 type: SU_COMMANDS.PLAY_ACTION,
                 playerId: '0',
-                payload: { cardUid: 'getdown-1' },
+                payload: { cardUid: 'getdown-1', targetBaseIndex: 0, targetMinionUid: 'target' },
             },
             defaultTestRandom,
         );
 
         expect(played.success).toBe(true);
-        const prompt = getSimpleChoicePrompt(played.finalState, 'disco_dancers_get_down_tonight');
-        const resolved = respondToPrompt(
-            played.finalState,
-            getPromptOption(prompt, option => option.value?.minionUid === 'target', '就在今晚目标').id,
-            '0',
-            defaultTestRandom,
-        );
+        const resolved = played;
         expect(resolved.success).toBe(true);
         expect(resolved.events.some(event => event.type === SU_EVENTS.TEMP_POWER_ADDED)).toBe(true);
         expect(resolved.events.some(event => event.type === SU_EVENTS.CARDS_DRAWN)).toBe(true);
@@ -1475,19 +1469,13 @@ describe('zhongguo 三个后续派系首批能力实现', () => {
             {
                 type: SU_COMMANDS.PLAY_ACTION,
                 playerId: '0',
-                payload: { cardUid: 'getdown-1' },
+                payload: { cardUid: 'getdown-1', targetBaseIndex: 0, targetMinionUid: 'target' },
             },
             defaultTestRandom,
         );
 
         expect(played.success).toBe(true);
-        const prompt = getSimpleChoicePrompt(played.finalState, 'disco_dancers_get_down_tonight');
-        const resolved = respondToPrompt(
-            played.finalState,
-            getPromptOption(prompt, option => option.value?.minionUid === 'target', '就在今晚原目标').id,
-            '0',
-            defaultTestRandom,
-        );
+        const resolved = played;
 
         expect(resolved.success).toBe(true);
         expect(resolved.finalState.core.bases[0].minions.find(minion => minion.uid === 'target')?.tempPowerModifier).toBe(2);
@@ -1516,19 +1504,13 @@ describe('zhongguo 三个后续派系首批能力实现', () => {
             {
                 type: SU_COMMANDS.PLAY_ACTION,
                 playerId: '0',
-                payload: { cardUid: 'getdown-1' },
+                payload: { cardUid: 'getdown-1', targetBaseIndex: 0, targetMinionUid: 'target' },
             },
             defaultTestRandom,
         );
 
         expect(played.success).toBe(true);
-        const prompt = getSimpleChoicePrompt(played.finalState, 'disco_dancers_get_down_tonight');
-        const resolved = respondToPrompt(
-            played.finalState,
-            getPromptOption(prompt, option => option.value?.minionUid === 'target', '就在今晚原目标').id,
-            '0',
-            defaultTestRandom,
-        );
+        const resolved = played;
 
         expect(resolved.success).toBe(true);
         expect(resolved.finalState.core.bases[0].minions.find(minion => minion.uid === 'host')?.tempPowerModifier).toBe(2);
@@ -1556,21 +1538,17 @@ describe('zhongguo 三个后续派系首批能力实现', () => {
             {
                 type: SU_COMMANDS.PLAY_ACTION,
                 playerId: '0',
-                payload: { cardUid: 'getdown-1' },
+                payload: { cardUid: 'getdown-1', targetBaseIndex: 0, targetMinionUid: 'target' },
             },
             defaultTestRandom,
         );
 
         expect(played.success).toBe(true);
-        const targetPrompt = getSimpleChoicePrompt(played.finalState, 'disco_dancers_get_down_tonight');
-        const chooseTarget = respondToPrompt(
-            played.finalState,
-            getPromptOption(targetPrompt, option => option.value?.minionUid === 'target', '就在今晚原目标').id,
-            '0',
-            defaultTestRandom,
-        );
+        const chooseTarget = played;
 
         expect(chooseTarget.success).toBe(true);
+        expect(chooseTarget.finalState.core.bases[0].minions.find(minion => minion.uid === 'target')?.tempPowerModifier).toBe(2);
+        expect(chooseTarget.finalState.core.bases[0].minions.find(minion => minion.uid === 'copy')?.tempPowerModifier).toBe(0);
         const prompt = getSimpleChoicePrompt(chooseTarget.finalState, 'disco_dancers_dancing_king');
         expect(prompt).toBeDefined();
 
@@ -1582,7 +1560,21 @@ describe('zhongguo 三个后续派系首批能力实现', () => {
         );
 
         expect(resolved.success).toBe(true);
+        expect(resolved.events.filter(event => event.type === SU_EVENTS.TEMP_POWER_ADDED && (event as any).payload.minionUid === 'copy').map(event => (event as any).payload.reason)).toEqual(['disco_dancers_dancing_king_copy_temp_power']);
         expect(resolved.finalState.core.bases[0].minions.find(minion => minion.uid === 'copy')?.tempPowerModifier).toBe(2);
+        const jackyTrigger = resolved.finalState.core.triggerQueue?.find(trigger => trigger.sourceDefId === 'vigilantes_jacky_bill');
+        expect(jackyTrigger).toBeDefined();
+        const jackyPrompt = getSimpleChoicePrompt(resolved.finalState, 'smashup_reaction_choose');
+        const jacky = respondToPrompt(resolved.finalState,
+            getPromptOption(jackyPrompt, option => option.value?.triggerId === jackyTrigger?.id, '杰基比尔可选触发').id,
+            '1', defaultTestRandom);
+        expect(jacky.success, jacky.error).toBe(true);
+        expect(jacky.finalState.core.bases[0].minions.find(minion => minion.uid === 'copy')?.tempPowerModifier).toBe(4);
+        const declined = respondToPrompt(resolved.finalState,
+            getPromptOption(jackyPrompt, option => option.value?.kind === 'pass', '放弃杰基比尔').id,
+            '1', defaultTestRandom);
+        expect(declined.success, declined.error).toBe(true);
+        expect(declined.finalState.core.bases[0].minions.find(minion => minion.uid === 'copy')?.tempPowerModifier).toBe(2);
         expect(resolved.finalState.core.bases[0].minions.find(minion => minion.uid === 'target')?.tempPowerModifier).toBe(2);
     });
 
@@ -1713,6 +1705,102 @@ describe('zhongguo 三个后续派系首批能力实现', () => {
         expect(resolved.events.some(event => event.type === SU_EVENTS.POWER_COUNTER_ADDED)).toBe(true);
         expect(resolved.events.some(event => event.type === SU_EVENTS.CARDS_DRAWN)).toBe(true);
         expect(resolved.finalState.core.bases[0].minions.find(minion => minion.uid === 'target')?.powerCounters).toBe(1);
+    });
+
+    it('摇摆仙境在战术打出后选择随从时也额外抓牌', () => {
+        const played = runCommand(makeMatchState(makeState({
+            players: {
+                '0': makePlayer('0', { hand: [makeCard('inferno-1', 'disco_dancers_disco_inferno', 'action', '0')], deck: [
+                    makeCard('draw-1', 'test_action_a', 'action', '0'),
+                    makeCard('draw-2', 'test_action_a', 'action', '0'),
+                ] }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_boogie_wonderland', [makeMinion('target', 'truckers_good_buddy', '0', 2)])],
+        })), { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'inferno-1' } }, defaultTestRandom);
+        expect(played.success).toBe(true);
+        const prompt = getSimpleChoicePrompt(played.finalState, 'disco_dancers_disco_inferno');
+        const resolved = respondToPrompt(played.finalState, getPromptOption(prompt, option => option.value?.minionUid === 'target', '迪斯科地狱目标').id, '0', defaultTestRandom);
+        expect(resolved.success).toBe(true);
+        expect(resolved.finalState.core.players['0'].hand.map(card => card.uid).sort()).toEqual(['draw-1', 'draw-2']);
+    });
+
+    it('摇摆仙境不会因被抵消的战术而抓牌', () => {
+        const played = runCommand(makeMatchState(makeState({
+            players: {
+                '0': makePlayer('0', { hand: [makeCard('en-garde', 'musketeers_en_garde', 'action', '0')], deck: [makeCard('draw', 'test_action_a', 'action', '0')] }),
+                '1': makePlayer('1', { hand: [makeCard('counter', 'geeks_force_of_wil', 'action', '1')] }),
+            },
+            bases: [makeBase('base_boogie_wonderland', [makeMinion('target', 'truckers_good_buddy', '0', 2)])],
+        })), { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'en-garde', targetBaseIndex: 0, targetMinionUid: 'target' } }, defaultTestRandom);
+        expect(played.success).toBe(true);
+        const prompt = getSimpleChoicePrompt(played.finalState, 'smashup_action_counter_choose');
+        const counter = getPromptOption(prompt, option => option.value?.cardUid === 'counter', '抵消行动');
+        const resolved = respondToPrompt(played.finalState, counter.id, '1', defaultTestRandom);
+        expect(resolved.success).toBe(true);
+        expect(resolved.finalState.core.players['0'].hand.map(card => card.uid)).not.toContain('draw');
+    });
+
+    it.each([
+        { fromBoogie: true, expected: ['draw-1', 'draw-2'] },
+        { fromBoogie: false, expected: ['draw-1'] },
+    ])('摇摆仙境按移动前所在基地判断行动影响（起点在基地：$fromBoogie）', ({ fromBoogie, expected }) => {
+        const mover = makeMinion('mover', 'truckers_good_buddy', '0', 2);
+        const played = runCommand(makeMatchState(makeState({
+            players: {
+                '0': makePlayer('0', { hand: [makeCard('excited', 'disco_dancers_im_so_excited', 'action', '0')], deck: [
+                    makeCard('draw-1', 'test_action_a', 'action', '0'),
+                    makeCard('draw-2', 'test_action_a', 'action', '0'),
+                ] }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_boogie_wonderland', fromBoogie ? [mover] : []), makeBase('base_a', fromBoogie ? [] : [mover])],
+        })), { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'excited' } }, defaultTestRandom);
+        expect(played.success).toBe(true);
+        const chooseMinion = getSimpleChoicePrompt(played.finalState, 'disco_dancers_im_so_excited');
+        const selected = respondToPrompt(played.finalState, getPromptOption(chooseMinion, option => option.value?.minionUid === 'mover', '选择随从').id, '0', defaultTestRandom);
+        const chooseBase = getSimpleChoicePrompt(selected.finalState, 'disco_dancers_im_so_excited_destination');
+        const resolved = respondToPrompt(selected.finalState, getPromptOption(chooseBase, option => option.value?.baseIndex === (fromBoogie ? 1 : 0), '选择目的地').id, '0', defaultTestRandom);
+        expect(resolved.success).toBe(true);
+        expect(resolved.finalState.core.players['0'].hand.map(card => card.uid)).toEqual(expected);
+    });
+
+    it('行动消灭摇摆仙境的己方随从后仍触发基地抓牌', () => {
+        const played = runCommand(makeMatchState(makeState({
+            players: {
+                '0': makePlayer('0', { hand: [makeCard('last-dance', 'disco_dancers_last_dance', 'action', '0')], deck: [
+                    makeCard('draw-1', 'test_action_a', 'action', '0'),
+                ] }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_boogie_wonderland', [makeMinion('target', 'truckers_good_buddy', '0', 2)])],
+        })), { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'last-dance' } }, defaultTestRandom);
+        const prompt = getSimpleChoicePrompt(played.finalState, 'disco_dancers_last_dance');
+        const resolved = respondToPrompt(played.finalState, getPromptOption(prompt, option => option.value?.minionUid === 'target', '选择牺牲随从').id, '0', defaultTestRandom);
+        expect(resolved.success).toBe(true);
+        expect(resolved.finalState.core.players['0'].hand.map(card => card.uid)).toEqual(['draw-1']);
+        expect(resolved.finalState.core.bases[0].minions).toHaveLength(0);
+    });
+
+    it('舞王复制行动到己方随从后，摇摆仙境按原行动触发一次', () => {
+        const played = runCommand(makeMatchState(makeState({
+            players: {
+                '0': makePlayer('0', { hand: [makeCard('en-garde', 'musketeers_en_garde', 'action', '0')], deck: [
+                    makeCard('draw-1', 'test_action_a', 'action', '0'),
+                    makeCard('draw-2', 'test_action_a', 'action', '0'),
+                ] }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_boogie_wonderland', [
+                makeMinion('king', 'disco_dancers_dancing_king', '0', 5),
+                makeMinion('opponent', 'truckers_good_buddy', '1', 2),
+            ])],
+        })), { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'en-garde', targetBaseIndex: 0, targetMinionUid: 'opponent' } }, defaultTestRandom);
+        expect(played.success, played.error).toBe(true);
+        const prompt = getSimpleChoicePrompt(played.finalState, 'disco_dancers_dancing_king');
+        const resolved = respondToPrompt(played.finalState, getPromptOption(prompt, option => option.value?.minionUid === 'king', '选择舞王').id, '0', defaultTestRandom);
+        expect(resolved.success, resolved.error).toBe(true);
+        expect(resolved.finalState.core.players['0'].hand.map(card => card.uid)).toEqual(['draw-1', 'draw-2']);
     });
 
     it('庆祝会给予两次额外战术额度', () => {

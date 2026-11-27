@@ -45,6 +45,7 @@ export interface PowerModifierContext {
     base: BaseInPlay;
     /** 当前正在计算的修正来源 defId；用于 POD/base 共享规则的精确来源收口 */
     modifierSourceDefId?: string;
+    excludedProtectionSourceDefId?: string;
 }
 
 type BaseRuntimeActionContext = {
@@ -53,6 +54,7 @@ type BaseRuntimeActionContext = {
     base: BaseInPlay;
     minion?: MinionOnBase;
     modifierSourceDefId?: string;
+    excludedProtectionSourceDefId?: string;
 };
 
 /** 力量修正函数：返回力量增减值（正数=加，负数=减） */
@@ -295,7 +297,9 @@ function isEntityBackedModifierSource(defId: string): boolean {
 function shouldExposePodModifierAlias(defId: string): boolean {
     const podCard = getCardDef(`${defId}_pod`);
     if (podCard) {
-    return podCard.type === 'action' && (podCard.abilityTags?.includes('ongoing') ?? false);
+        if (podCard.type !== 'action' && podCard.type !== 'minion') return false;
+        return (podCard.abilityTags?.includes('ongoing') ?? false)
+            || (podCard.type === 'action' && podCard.subtype === 'ongoing');
     }
     return Boolean(getBaseDef(`${defId}_pod`));
 }
@@ -355,6 +359,7 @@ function getFilteredPowerModifierContext(
     baseIndex: number,
     sourceDefId: string,
     includePodAlias = false,
+    excludedProtectionSourceDefId?: string,
 ): PowerModifierContext {
     let filteredState = getSuppressionFilteredStateForSource(state, sourceDefId);
     if (includePodAlias && !sourceDefId.endsWith('_pod')) {
@@ -368,6 +373,7 @@ function getFilteredPowerModifierContext(
         baseIndex,
         base: filteredBase,
         modifierSourceDefId: sourceDefId,
+        excludedProtectionSourceDefId,
     };
 }
 
@@ -596,7 +602,9 @@ export function registerOngoingPowerModifier(
 ): void {
     registerPowerModifier(defId, (ctx: PowerModifierContext) => {
         if (location === 'minion') {
-            const count = powerModifierRuntimeHelpers.countMinionAttachmentsMatchingRuntimeDefId(ctx, defId);
+            const count = powerModifierRuntimeHelpers.countMinionAttachmentsMatchingRuntimeDefId(ctx, defId, {
+                semanticRole: 'target', targetEffectType: 'affect',
+            });
             if (count === 0) return 0;
             if (condition && !condition(ctx)) return 0;
             return count * delta;
@@ -986,7 +994,7 @@ function filterRuntimeMatchedActions(
         { state: ctx.state, minion: ctx.minion, baseIndex: ctx.baseIndex },
         actions,
         baseDefId,
-        exactDefId ? { ...options, exactDefId } : options,
+        { ...options, ...(exactDefId ? { exactDefId } : {}), excludedProtectionSourceDefId: ctx.excludedProtectionSourceDefId },
     ) as ModifierRuntimeAction[];
 }
 
@@ -1171,7 +1179,8 @@ export function getEffectivePowerBreakdown(
 export function getOngoingPowerModifier(
     state: SmashUpCore,
     minion: MinionOnBase,
-    baseIndex: number
+    baseIndex: number,
+    options?: { excludedProtectionSourceDefId?: string },
 ): number {
     if (modifierRegistry.length === 0) return 0;
 
@@ -1193,6 +1202,7 @@ export function getOngoingPowerModifier(
             baseIndex,
             entry.sourceDefId,
             entry.podStrategy === 'selfManaged',
+            options?.excludedProtectionSourceDefId,
         );
         total += entry.modifier(ctx);
     }
@@ -1209,10 +1219,11 @@ export function getOngoingPowerModifier(
 export function getEffectivePower(
     state: SmashUpCore,
     minion: MinionOnBase,
-    baseIndex: number
+    baseIndex: number,
+    options?: { excludedProtectionSourceDefId?: string },
 ): number {
     // 力量最低为 0（规则：睡眠孢子等负面修正不能使力量低于 0）
-    return Math.max(0, minion.basePower + (minion.powerCounters ?? 0) + minion.powerModifier + (minion.tempPowerModifier ?? 0) + getOngoingPowerModifier(state, minion, baseIndex));
+    return Math.max(0, minion.basePower + (minion.powerCounters ?? 0) + minion.powerModifier + (minion.tempPowerModifier ?? 0) + getOngoingPowerModifier(state, minion, baseIndex, options));
 }
 
 function isMinionPowerContributionCancelled(state: SmashUpCore, minion: MinionOnBase): boolean {

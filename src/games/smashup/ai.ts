@@ -1011,6 +1011,8 @@ const isNoValidTargetsFeedbackEvent = (event: { type?: unknown; payload?: unknow
 const isMeaningfulPlayableActionEvent = (event: { type?: unknown }): boolean => {
     if (typeof event.type !== 'string') return false;
     if (event.type === SU_EVENTS.ACTION_PLAYED || event.type === SU_EVENTS.ABILITY_FEEDBACK) return false;
+    if (event.type === SU_EVENTS.ACTION_RESOLUTION_WORK_UPDATED || event.type === SU_EVENTS.ACTION_RESOLUTION_READY
+        || event.type === SU_EVENTS.ACTION_RESOLUTION_FINALIZED) return false;
     if (event.type.startsWith('SYS_')) return false;
     return true;
 };

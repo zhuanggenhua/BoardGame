@@ -18,7 +18,6 @@ import {
     buildBaseTargetOptions,
     buildMinionTargetOptions,
     buildStandardDrawEvents,
-    buildSemanticOngoingAttachEvents,
     buildValidatedCardToDeckBottomEvents,
     buildValidatedDestroyEvents,
     buildValidatedMoveEvents,
@@ -52,7 +51,6 @@ import {
     type CardInstance,
     type CardsDrawnEvent,
     type DeckReorderedEvent,
-    type FusionCardDef,
     type MinionPlayedEvent,
     type SmashUpCore,
     type SmashUpEvent,
@@ -64,7 +62,8 @@ import {
 import { actionLikeNeedsPlayBase, actionLikeNeedsPlayMinion } from '../domain/utils';
 import { getBaseDef, getCardDef, getMinionDef } from '../data/cards';
 import { buildActionPlayedEvent } from '../domain/actionPlayEvent';
-import { appendResolvedActionAbility } from '../domain/externalActionPlay';
+import { createPendingActionResolution, deferPendingActionExecution, maybeQueueActionCounterWindow } from '../domain/actionCounter';
+import { beginActionResolutionFrame } from '../domain/actionResolutionFrame';
 
 type MinionChoice = {
     minionUid?: string;
@@ -140,6 +139,7 @@ type HuluwawaErwaReorderContext = HuluwawaPromptContext & {
     chosenCard?: CardInstance;
     remainingCards: CardInstance[];
     playTargets?: { baseIndex?: number; targetBaseIndex?: number; targetMinionUid?: string };
+    heldId?: string;
 };
 
 type ErwaReorderChoice = {
@@ -316,13 +316,9 @@ function buildDrawFromDeckAndKeepRemainingEvents(
     ) ?? [];
     return [
         {
-            type: SU_EVENTS.CARDS_DRAWN,
-            payload: { playerId, count: 1, cardUids: [chosenCard.uid] },
-            timestamp: now,
-        } as CardsDrawnEvent,
-        {
             type: SU_EVENTS.DECK_REORDERED,
-            payload: { playerId, deckUids: [...topCards.map(card => card.uid), ...restOfDeck.map(card => card.uid), ...bottomCards.map(card => card.uid)] },
+            // 所选牌仍在牌库，后续由出牌事实直接消费，展示并不等于抓牌。
+            payload: { playerId, deckUids: [chosenCard.uid, ...topCards.map(card => card.uid), ...restOfDeck.map(card => card.uid), ...bottomCards.map(card => card.uid)] },
             timestamp: now,
         } as DeckReorderedEvent,
     ];
@@ -388,6 +384,36 @@ function buildErwaReorderOptions(cards: CardInstance[]): PromptOption<ErwaReorde
     return options;
 }
 
+const playRevealedActionAfterPrefixProgram = createEffectProgram<{
+    matchState?: MatchState<SmashUpCore>; random?: RandomFn; playerId: PlayerId;
+    cardUid: string; defId: string; ownerId: PlayerId; now: number;
+    baseIndex?: number; targetBaseIndex?: number; targetMinionUid?: string; fromDeck: boolean;
+    afterPlayedContinuation?: SmashUpEvent;
+}, SmashUpCore, SmashUpEvent>(context => {
+    if (!context.matchState || !context.random) throw new Error('二娃行动续接缺少局面或随机源');
+    const player = context.matchState.core.players[context.playerId];
+    const card = (context.fromDeck ? player?.deck : player?.hand)?.find(item =>
+        item.uid === context.cardUid && item.defId === context.defId && item.owner === context.ownerId);
+    if (!card) return { events: [] };
+    const actionPlayOrdinal = (context.matchState.core.players[context.playerId].actionCardsPlayedThisTurn ?? 0) + 1;
+    const played = buildActionPlayedEvent({ playerId: context.playerId, cardUid: card.uid, defId: card.defId,
+        ownerId: card.owner, actionPlayOrdinal, isExtraAction: true, fromDeck: context.fromDeck, targetBaseIndex: context.targetBaseIndex,
+        targetMinionUid: context.targetMinionUid, sourceCommandType: SU_COMMANDS.PLAY_ACTION, timestamp: context.now });
+    const pending = createPendingActionResolution({ playerId: context.playerId, cardUid: card.uid, defId: card.defId,
+        ownerId: card.owner, actionPlayOrdinal, fromDeck: context.fromDeck, sourceBaseIndex: context.baseIndex, targetBaseIndex: context.targetBaseIndex,
+        targetMinionUid: context.targetMinionUid, now: context.now });
+    const actionState = beginActionResolutionFrame(context.matchState, pending);
+    const continuationEvents: SmashUpEvent[] = context.afterPlayedContinuation ? [{
+        type: SU_EVENTS.ACTION_BODY_CONTINUATION_REGISTERED,
+        payload: { instanceId: `${pending.actionInstanceId}:${pending.actionPlayOrdinal}`, continuation: context.afterPlayedContinuation },
+        timestamp: context.now,
+    }] : [];
+    const counterState = maybeQueueActionCounterWindow(actionState, pending, context.now);
+    if (counterState) return { matchState: counterState, events: [played, ...continuationEvents] };
+    return { matchState: actionState, events: [played, ...continuationEvents],
+        continuation: deferPendingActionExecution(actionState, pending, context.random, context.now) };
+}, { stableId: 'smashup:huluwawa-revealed-action-after-prefix:v1' });
+
 function playCardAsExtra(
     state: MatchState<SmashUpCore>,
     playerId: PlayerId,
@@ -396,6 +422,7 @@ function playCardAsExtra(
     random: RandomFn,
     now: number,
     prefixEvents: SmashUpEvent[] = [],
+    afterPlayedContinuation?: SmashUpEvent,
 ): { matchState: MatchState<SmashUpCore>; events: SmashUpEvent[] } {
     if (chosenCard.type === 'minion') {
         const baseIndex = targets.baseIndex ?? 0;
@@ -414,6 +441,7 @@ function playCardAsExtra(
                         baseIndex,
                         baseDefId: state.core.bases[baseIndex]?.defId,
                         power: minionDef?.power ?? 0,
+                        ...(prefixEvents.length ? { fromDeck: true } : {}),
                         consumesNormalLimit: false,
                     },
                     sourceCommandType: SU_COMMANDS.PLAY_MINION,
@@ -427,51 +455,12 @@ function playCardAsExtra(
         return { matchState: state, events: prefixEvents };
     }
 
-    const actionDef = getCardDef(chosenCard.defId) as ActionCardDef | FusionCardDef | undefined;
-    const actionSubtype = actionDef?.type === 'fusion' ? actionDef.actionSubtype : actionDef?.subtype;
-    const actionEvents: SmashUpEvent[] = [
-        ...prefixEvents,
-        buildActionPlayedEvent({
-            playerId,
-            cardUid: chosenCard.uid,
-            defId: chosenCard.defId,
-            ownerId: chosenCard.owner,
-            isExtraAction: true,
-            targetBaseIndex: targets.targetBaseIndex,
-            targetMinionUid: targets.targetMinionUid,
-            sourceCommandType: SU_COMMANDS.PLAY_ACTION,
-            timestamp: now,
-        }) as SmashUpEvent,
-    ];
-
-    if (actionSubtype === 'ongoing' && targets.targetBaseIndex !== undefined) {
-        actionEvents.push(...buildSemanticOngoingAttachEvents(state, {
-            cardUid: chosenCard.uid,
-            defId: chosenCard.defId,
-            ownerId: chosenCard.owner,
-            ...(chosenCard.owner !== playerId ? { sourcePlayerId: playerId } : {}),
-            sourceKind: 'action',
-            targetBaseIndex: targets.targetBaseIndex,
-            targetMinionUid: targets.targetMinionUid,
-            onBlockedSourceDestination: 'discard',
-            now,
-        }));
-    }
-
-    const appended = appendResolvedActionAbility({
-        state,
-        events: actionEvents,
-        playerId,
-        cardUid: chosenCard.uid,
-        defId: chosenCard.defId,
-        random,
-        timestamp: now,
-        baseIndex: targets.targetBaseIndex ?? targets.baseIndex ?? 0,
-        targetBaseIndex: targets.targetBaseIndex,
-        targetMinionUid: targets.targetMinionUid,
-    });
-
-    return { matchState: appended.state, events: appended.events };
+    return { matchState: state, events: [...prefixEvents, createAbilityRuntimeContinuation({
+        matchState: state, random, playerId, cardUid: chosenCard.uid, defId: chosenCard.defId, ownerId: chosenCard.owner,
+        now, baseIndex: targets.baseIndex, targetBaseIndex: targets.targetBaseIndex, targetMinionUid: targets.targetMinionUid,
+        fromDeck: prefixEvents.length > 0,
+        ...(afterPlayedContinuation ? { afterPlayedContinuation } : {}),
+    }, playRevealedActionAfterPrefixProgram).createEvent(now)] };
 }
 
 function huluwawaDaWaTalent(ctx: AbilityContext): AbilityResult {
@@ -634,11 +623,16 @@ function huluwawaPop(ctx: AbilityContext): AbilityResult {
 }
 
 function huluwawaReleaseMyGrandpa(ctx: AbilityContext): AbilityResult {
+    const resolving = ctx.state.resolvingActions?.find(entry => entry.card.uid === ctx.cardUid && entry.playerId === ctx.playerId);
     return {
         events: [
             grantContextualExtraAction(ctx, 'huluwawa_release_my_grandpa'),
             grantContextualExtraAction(ctx, 'huluwawa_release_my_grandpa'),
-            ...buildValidatedCardToDeckBottomEvents(ctx.state, {
+            ...(resolving ? [{
+                type: SU_EVENTS.ACTION_RESOLUTION_DESTINATION_CHANGED,
+                payload: { instanceId: resolving.instanceId, destination: 'deckBottom' as const },
+                timestamp: ctx.now,
+            }] : buildValidatedCardToDeckBottomEvents(ctx.state, {
                 cardUid: ctx.cardUid,
                 defId: ctx.defId,
                 ownerId: ctx.playerId,
@@ -650,7 +644,7 @@ function huluwawaReleaseMyGrandpa(ctx: AbilityContext): AbilityResult {
                 reason: 'huluwawa_release_my_grandpa',
                 now: ctx.now,
                 expectedLocation: 'any',
-            }),
+            })),
         ],
     };
 }
@@ -1336,6 +1330,24 @@ const huluwawaPangolinProgram = createPromptProgram<HuluwawaPromptContext & {
     },
 });
 
+function startErwaSelectedPlay(
+    context: HuluwawaErwaReorderContext & { chosenCard: CardInstance },
+    state: MatchState<SmashUpCore>, random: RandomFn, timestamp: number,
+): { matchState: MatchState<SmashUpCore>; events: SmashUpEvent[] } {
+    const heldId = `huluwawa_er_wa:${context.playerId}:${context.chosenCard.uid}:${timestamp}`;
+    const continuation: SmashUpEvent = { type: SU_EVENTS.DECK_REVEAL_REORDER_REQUIRED, payload: { id: heldId,
+        continuation: createAbilityRuntimeContinuation({ ...context, matchState: state, now: timestamp, heldId },
+            huluwawaErWaReorderProgram).createEvent(timestamp) }, timestamp };
+    const prefix: SmashUpEvent[] = [
+        inspectDeck(context.playerId, context.playerId, context.remainingCards.length + 1, 'huluwawa_er_wa', timestamp),
+        { type: SU_EVENTS.DECK_REVEAL_HELD, payload: { id: heldId, playerId: context.playerId,
+            cardUids: context.remainingCards.map(card => card.uid), playedCardUid: context.chosenCard.uid,
+            ...(context.chosenCard.type === 'minion' ? { afterPlayedContinuation: continuation } : {}) }, timestamp },
+    ];
+    return playCardAsExtra(state, context.playerId, context.chosenCard, context.playTargets ?? {}, random, timestamp,
+        prefix, context.chosenCard.type === 'action' ? continuation : undefined);
+}
+
 const huluwawaErWaPromptProgram = createPromptProgram<HuluwawaErwaContext>({
     sourceId: 'huluwawa_er_wa',
     buildInteraction: (context) => {
@@ -1359,7 +1371,7 @@ const huluwawaErWaPromptProgram = createPromptProgram<HuluwawaErwaContext>({
             },
         );
     },
-    onResolve: ({ context, state, value, playerId, timestamp }) => {
+    onResolve: ({ context, state, value, playerId, random, timestamp }) => {
         const selected = value as CardChoice | undefined;
         if (selected?.skip || !selected?.cardUid || !selected.defId) {
             return {
@@ -1456,18 +1468,15 @@ const huluwawaErWaPromptProgram = createPromptProgram<HuluwawaErwaContext>({
                 }, huluwawaExtraActionBaseProgram),
             };
         }
-        return {
-            matchState: state,
-            events: [],
-            continuation: createAbilityRuntimeContinuation({ ...context, matchState: state, playerId, now: timestamp, sourceDefId: context.sourceDefId, chosenCard, remainingCards, playTargets: {} }, huluwawaErWaReorderProgram),
-        };
+        return startErwaSelectedPlay({ ...context, matchState: state, playerId, now: timestamp,
+            sourceDefId: context.sourceDefId, chosenCard, remainingCards, playTargets: {} }, state, random, timestamp);
     },
 });
 
 const huluwawaErWaReorderProgram = createPromptProgram<HuluwawaErwaReorderContext>({
     sourceId: 'huluwawa_er_wa_reorder',
     buildInteraction: (context) => createAbilityRuntimeSimpleChoice(
-        `huluwawa_er_wa_reorder_${huluwawaPromptCounter++}`,
+        `huluwawa_er_wa_reorder_${context.heldId ?? huluwawaPromptCounter++}`,
         context.playerId,
         '二娃：选择其余牌放回牌库顶和/或牌库底的顺序',
         buildErwaReorderOptions(context.remainingCards),
@@ -1492,6 +1501,16 @@ const huluwawaErWaReorderProgram = createPromptProgram<HuluwawaErwaReorderContex
             && topCards.length + bottomCards.length === context.remainingCards.length;
         const finalTopCards = hasAllCards ? topCards : context.remainingCards;
         const finalBottomCards = hasAllCards ? bottomCards : [];
+
+        if (context.heldId) {
+            const held = state.core.heldDeckReveals?.find(item => item.id === context.heldId);
+            const player = state.core.players[context.playerId];
+            if (!held || !player) throw new Error(`二娃展示牌事务不存在: ${context.heldId}`);
+            return { matchState: state, events: [{ type: SU_EVENTS.DECK_REVEAL_RETURNED,
+                payload: { id: held.id, playerId: context.playerId,
+                    deckUids: [...finalTopCards.map(card => card.uid), ...player.deck.map(card => card.uid), ...finalBottomCards.map(card => card.uid)] },
+                timestamp }] };
+        }
 
         const prefixEvents = [
             inspectDeck(context.playerId, context.playerId, context.chosenCard ? context.remainingCards.length + 1 : context.remainingCards.length, 'huluwawa_er_wa', timestamp),
@@ -1533,19 +1552,11 @@ const huluwawaExtraMinionBaseProgram = createPromptProgram<HuluwawaPromptContext
         buildBaseTargetOptions(context.bases, context.matchState.core),
         { sourceId: 'huluwawa_extra_minion_base', targetType: 'base', titleKey: context.titleKey, titleParams: context.titleParams },
     ),
-    onResolve: ({ context, state, value, timestamp }) => {
+    onResolve: ({ context, state, value, random, timestamp }) => {
         const selected = value as BaseChoice | undefined;
         if (selected?.baseIndex === undefined) return { matchState: state, events: [] };
-        return {
-            matchState: state,
-            events: [],
-            continuation: createAbilityRuntimeContinuation({
-                ...context,
-                matchState: state,
-                now: timestamp,
-                playTargets: { baseIndex: selected.baseIndex },
-            }, huluwawaErWaReorderProgram),
-        };
+        return startErwaSelectedPlay({ ...context, matchState: state, now: timestamp,
+            playTargets: { baseIndex: selected.baseIndex } }, state, random, timestamp);
     },
 });
 
@@ -1565,19 +1576,11 @@ const huluwawaExtraActionBaseProgram = createPromptProgram<HuluwawaPromptContext
         buildBaseTargetOptions(context.bases, context.matchState.core),
         { sourceId: 'huluwawa_extra_action_base', targetType: 'base', titleKey: context.titleKey, titleParams: context.titleParams },
     ),
-    onResolve: ({ context, state, value, timestamp }) => {
+    onResolve: ({ context, state, value, random, timestamp }) => {
         const selected = value as BaseChoice | undefined;
         if (selected?.baseIndex === undefined) return { matchState: state, events: [] };
-        return {
-            matchState: state,
-            events: [],
-            continuation: createAbilityRuntimeContinuation({
-                ...context,
-                matchState: state,
-                now: timestamp,
-                playTargets: { targetBaseIndex: selected.baseIndex },
-            }, huluwawaErWaReorderProgram),
-        };
+        return startErwaSelectedPlay({ ...context, matchState: state, now: timestamp,
+            playTargets: { targetBaseIndex: selected.baseIndex } }, state, random, timestamp);
     },
 });
 
@@ -1602,22 +1605,11 @@ const huluwawaExtraActionMinionProgram = createPromptProgram<HuluwawaPromptConte
         }),
         { sourceId: 'huluwawa_extra_action_minion', targetType: 'minion', titleKey: context.titleKey, titleParams: context.titleParams },
     ),
-    onResolve: ({ context, state, value, timestamp }) => {
+    onResolve: ({ context, state, value, random, timestamp }) => {
         const selected = value as MinionChoice | undefined;
         if (!selected?.minionUid || selected.baseIndex === undefined) return { matchState: state, events: [] };
-        return {
-            matchState: state,
-            events: [],
-            continuation: createAbilityRuntimeContinuation({
-                ...context,
-                matchState: state,
-                now: timestamp,
-                playTargets: {
-                    targetBaseIndex: selected.baseIndex,
-                    targetMinionUid: selected.minionUid,
-                },
-            }, huluwawaErWaReorderProgram),
-        };
+        return startErwaSelectedPlay({ ...context, matchState: state, now: timestamp,
+            playTargets: { targetBaseIndex: selected.baseIndex, targetMinionUid: selected.minionUid } }, state, random, timestamp);
     },
 });
 

@@ -56,10 +56,12 @@ import {
     buildValidatedDestroyEvents,
     buildValidatedMoveEvents,
 } from '../domain/abilityHelpers';
-import { appendResolvedActionAbility, getExternalActionEffectiveHandSize } from '../domain/externalActionPlay';
+import { getExternalActionEffectiveHandSize } from '../domain/externalActionPlay';
 import { buildBuryCardEvents, buildBuriedCardReturnedToHandEvent } from '../domain/bury';
 import { continueActiveDuel } from '../domain/duel';
 import { buildActionPlayedEvent } from '../domain/actionPlayEvent';
+import { createPendingActionResolution, deferPendingActionExecution, maybeQueueActionCounterWindow } from '../domain/actionCounter';
+import { beginActionResolutionFrame } from '../domain/actionResolutionFrame';
 import { registerInterceptor, registerProtection, registerRestriction, registerTrigger } from '../domain/ongoingEffects';
 import type { ProtectionCheckContext, RestrictionCheckContext, TriggerContext, TriggerResult } from '../domain/ongoingEffects';
 import { getPlayerEffectivePowerOnBase, registerTitanPowerModifier } from '../domain/ongoingModifiers';
@@ -1381,44 +1383,17 @@ function resolveCreampuffActionPlay(params: {
         return { state, events: [] };
     }
 
-    const events: SmashUpEvent[] = [
-        recoverCardsFromDiscard(playerId, [cardUid], 'ghosts_creampuff_man_talent', timestamp),
-        buildActionPlayedEvent({
-            playerId,
-            cardUid,
-            defId,
-            ownerId,
-            isExtraAction: true,
-            targetBaseIndex,
-            targetMinionUid,
-            timestamp,
-        }) as SmashUpEvent,
-    ];
-
-    const result = appendResolvedActionAbility({
-        state,
-        events,
-        playerId,
-        cardUid,
-        defId,
-        random,
-        timestamp,
-        baseIndex: targetBaseIndex ?? titanBaseIndex,
-        targetMinionUid,
-        handSizeAfterPlay: state.core.players[playerId]?.hand.length ?? 0,
-    });
-    result.events.push({
-        type: SU_EVENTS.CARD_TO_DECK_BOTTOM,
-        payload: {
-            cardUid,
-            defId,
-            ownerId,
-            ...(ownerId !== playerId ? { sourcePlayerId: playerId } : {}),
-            reason: 'ghosts_creampuff_man_talent',
-        },
-        timestamp,
-    } as SmashUpEvent);
-    return result;
+    const actionPlayOrdinal = (player.actionCardsPlayedThisTurn ?? 0) + 1;
+    const played = buildActionPlayedEvent({ playerId, cardUid, defId, ownerId, actionPlayOrdinal,
+        isExtraAction: true, fromDiscard: true, destinationOverride: 'deckBottom',
+        targetBaseIndex, targetMinionUid, timestamp });
+    const pending = createPendingActionResolution({ playerId, cardUid, defId, ownerId, actionPlayOrdinal,
+        fromDiscard: true, destinationOverride: 'deckBottom', sourceBaseIndex: titanBaseIndex,
+        targetBaseIndex, targetMinionUid, now: timestamp });
+    const actionState = beginActionResolutionFrame(state, pending);
+    const counterState = maybeQueueActionCounterWindow(actionState, pending, timestamp);
+    if (counterState) return { state: counterState, events: [played] };
+    return { state: actionState, events: [played, deferPendingActionExecution(actionState, pending, random, timestamp).createEvent(timestamp)] };
 }
 
 function getLiveCreampuffTitanBaseIndex(

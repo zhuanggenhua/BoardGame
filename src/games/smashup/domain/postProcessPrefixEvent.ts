@@ -68,6 +68,10 @@ import { bindEntityScopedValue } from '../../../engine/primitives';
 import {
     reduceActionCounteredEvent,
     reduceActionPlayedEvent,
+    reduceActionResolutionFinalizedEvent,
+    reduceActionResolutionDestinationChangedEvent,
+    reduceSleepMarkAppliedEvent,
+    reducePlayerTurnRestrictionsReplacedEvent,
     reduceAfterScoringClearedEvent,
     reduceAfterScoringTriggeredEvent,
     reduceBaseClearedEvent,
@@ -89,8 +93,12 @@ import {
     reduceCardTransferredEvent,
     reduceDeckInspectionFactEvent,
     reduceDeckReorderedEvent,
+    reduceDeckRevealHeldEvent,
+    reduceDeckRevealReturnedEvent,
+    reduceOngoingMetadataUpdatedEvent,
     reduceDeckReshuffledEvent,
     reduceDuelEndedEvent,
+    reduceDuelStartedEvent,
     reduceExtraTurnQueuedEvent,
     reduceHandShuffledIntoDeckEvent,
     reduceLimitModifiedEvent,
@@ -175,6 +183,38 @@ export function applyPostProcessPrefixEvent(core: SmashUpCore, event: SmashUpEve
             return reduceMinionMetadataUpdatedEvent(core, event as MinionMetadataUpdatedEvent);
         case SU_EVENTS.ACTION_PLAYED:
             return reduceActionPlayedEvent(core, event as ActionPlayedEvent);
+        case SU_EVENTS.SLEEP_MARK_APPLIED:
+            return reduceSleepMarkAppliedEvent(core, event as Extract<SmashUpEvent, { type: typeof SU_EVENTS.SLEEP_MARK_APPLIED }>);
+        case SU_EVENTS.PLAYER_TURN_RESTRICTIONS_REPLACED:
+            return reducePlayerTurnRestrictionsReplacedEvent(core, event as Extract<SmashUpEvent, { type: typeof SU_EVENTS.PLAYER_TURN_RESTRICTIONS_REPLACED }>);
+        case SU_EVENTS.ACTION_RESOLUTION_WORK_UPDATED:
+        case SU_EVENTS.DESTROY_BATCH_OPENED:
+        case SU_EVENTS.DESTROY_BATCH_MEMBER_RESOLVED:
+        case SU_EVENTS.DESTROY_BATCH_REPLACEMENT_RESOLVED:
+        case SU_EVENTS.DESTROY_BATCH_COMMITTED:
+        case SU_EVENTS.DESTROY_BATCH_BODY_STARTED:
+        case SU_EVENTS.DESTROY_BATCH_BODY_FINISHED:
+        case SU_EVENTS.DESTROY_BATCH_BODY_INTERACTION_RESOLVED:
+        case SU_EVENTS.DESTROY_BATCH_REACTIONS_READY:
+        case SU_EVENTS.DESTROY_BATCH_CLOSED:
+        case SU_EVENTS.ACTION_BODY_RELEASED:
+        case SU_EVENTS.ACTION_INTERACTION_RESOLVED:
+        case SU_EVENTS.ACTION_HAND_DESTROY_FACT_CONSUMED:
+        case SU_EVENTS.ACTION_BODY_CONTINUATION_REGISTERED:
+        case SU_EVENTS.ACTION_BODY_CONTINUATION_RELEASED:
+        case SU_EVENTS.REACTION_FRAME_CLOSED:
+        case SU_EVENTS.ACTION_RESOLUTION_READY:
+        case SU_EVENTS.ACTION_COUNTER_WINDOWS_RESOLVED:
+        case SU_EVENTS.ACTION_COUNTER_WINDOW_OPENED:
+        case SU_EVENTS.ACTION_COUNTER_WINDOW_CLOSED:
+        case SU_EVENTS.ACTION_COUNTER_WINDOW_PASSED:
+        case SU_EVENTS.ACTION_COUNTER_MINION_SELECTED:
+            // 这些事实只改变整局事务帧，core 预归约无需模拟。
+            return core;
+        case SU_EVENTS.ACTION_RESOLUTION_FINALIZED:
+            return reduceActionResolutionFinalizedEvent(core, event as { payload: { instanceId: string } });
+        case SU_EVENTS.ACTION_RESOLUTION_DESTINATION_CHANGED:
+            return reduceActionResolutionDestinationChangedEvent(core, event);
         case SU_EVENTS.ACTION_COUNTERED:
             return reduceActionCounteredEvent(core, event as ActionCounteredEvent);
         case SU_EVENTS.MINION_MOVED:
@@ -210,6 +250,17 @@ export function applyPostProcessPrefixEvent(core: SmashUpCore, event: SmashUpEve
             return reduceHandShuffledIntoDeckEvent(core, event as HandShuffledIntoDeckEvent);
         case SU_EVENTS.DECK_REORDERED:
             return reduceDeckReorderedEvent(core, event as DeckReorderedEvent);
+        case SU_EVENTS.DECK_REVEAL_HELD:
+            // 保护过滤可能收到同批已预归约的 core；正式 reducer 仍严格拒绝重复事实。
+            if (core.heldDeckReveals?.some(item => item.id === event.payload.id && item.playerId === event.payload.playerId
+                && item.cards.map(card => card.uid).join('\0') === event.payload.cardUids.join('\0'))) return core;
+            return reduceDeckRevealHeldEvent(core, event as Extract<SmashUpEvent, { type: typeof SU_EVENTS.DECK_REVEAL_HELD }>);
+        case SU_EVENTS.DECK_REVEAL_REORDER_REQUIRED:
+            return core;
+        case SU_EVENTS.DECK_REVEAL_RETURNED:
+            if (!core.heldDeckReveals?.some(item => item.id === event.payload.id)
+                && core.players[event.payload.playerId]?.deck.map(card => card.uid).join('\0') === event.payload.deckUids.join('\0')) return core;
+            return reduceDeckRevealReturnedEvent(core, event as Extract<SmashUpEvent, { type: typeof SU_EVENTS.DECK_REVEAL_RETURNED }>);
         case SU_EVENTS.DECK_RESHUFFLED:
             return reduceDeckReshuffledEvent(core, event as DeckReshuffledEvent);
         case SU_EVENTS.LIMIT_MODIFIED:
@@ -261,6 +312,9 @@ export function applyPostProcessPrefixEvent(core: SmashUpCore, event: SmashUpEve
             return reducePowerCounterAddedEvent(core, event as PowerCounterAddedEvent);
         case SU_EVENTS.POWER_COUNTER_REMOVED:
             return reducePowerCounterRemovedEvent(core, event as PowerCounterRemovedEvent);
+        case SU_EVENTS.ONGOING_METADATA_UPDATED: {
+            return reduceOngoingMetadataUpdatedEvent(core, event);
+        }
         case SU_EVENTS.ONGOING_CARD_COUNTER_CHANGED: {
             const { cardUid, delta, metadataUpdate, replaceMode } = (event as OngoingCardCounterChangedEvent).payload;
             return {
@@ -342,6 +396,9 @@ export function applyPostProcessPrefixEvent(core: SmashUpCore, event: SmashUpEve
             return reduceTurnEndedEvent(core, event as TurnEndedEvent);
         case SU_EVENTS.EXTRA_TURN_QUEUED:
             return reduceExtraTurnQueuedEvent(core, event as ExtraTurnQueuedEvent);
+        case SU_EVENTS.DUEL_STARTED:
+            if (core.activeDuel?.id === event.payload.duel.id) return core;
+            return reduceDuelStartedEvent(core, event);
         case SU_EVENTS.DUEL_ENDED:
             return reduceDuelEndedEvent(core, event as DuelEndedEvent);
         case SU_EVENTS.SPECIAL_AFTER_SCORING_CONSUMED:

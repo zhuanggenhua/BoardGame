@@ -449,9 +449,11 @@ function isSourceCardValid(state: SmashUpCore, data: CostInteractionData, player
             )
             || false;
     }
-    return state.players[playerId]?.discard.some(card =>
+    return (state.resolvingActions?.some(entry =>
+        entry.playerId === playerId && entry.card.uid === data.sourceCardUid && entry.card.defId === data.sourceDefId,
+    ) ?? false) || (state.players[playerId]?.discard.some(card =>
         card.uid === data.sourceCardUid && card.defId === data.sourceDefId,
-    ) ?? false;
+    ) ?? false);
 }
 
 function resolveDiscardCost(

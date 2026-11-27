@@ -30,6 +30,12 @@ export interface AbilityContext {
     defId: string;
     /** 此次行动在当前回合中由该玩家实际打出的序号。 */
     actionPlayOrdinal?: number;
+    /** 被消灭正文所属的正式批次和成员，供正文中显式发起的子效果建立归属。 */
+    destroyBatchBodyOrigin?: { batchId: string; minionUid: string };
+    /** 非批次消灭正文明确所属的行动事务。 */
+    destroyBodyParentFrameId?: string;
+    /** 外层规则指定了该行动结算后的最终去向。 */
+    destinationOverride?: 'hand' | 'deckBottom';
     /** 随从所在基地 / 行动卡目标基地 */
     baseIndex: number;
     /** 行动卡在命令层显式选择的目标基地；未选择时保持 undefined。 */
@@ -61,6 +67,8 @@ export interface AbilityResult {
     suspended?: boolean;
     /** 挂起 prompt 的 continuation id，用于把后续规则步骤接到同一 prompt 后 */
     continuationId?: string;
+    /** 正式续接已放入待提交事件，调用方不能再并行启动同一后续步骤。 */
+    deferredContinuation?: boolean;
 }
 
 /** 能力执行函数签名 */
@@ -157,6 +165,7 @@ function createProgramExecutor<TContext>(
             matchState: result.matchState,
             ...(result.suspended ? { suspended: true } : {}),
             ...(result.continuationId ? { continuationId: result.continuationId } : {}),
+            ...(result.deferredContinuation ? { deferredContinuation: true } : {}),
         };
     };
 }

@@ -378,6 +378,14 @@ function commitEventBeforeReduce<TCore, TCommand extends Command, TEvent extends
     );
 }
 
+export function reduceDomainMatchEvent<TCore, TCommand extends Command, TEvent extends GameEvent>(
+    domain: DomainCore<TCore, TCommand, TEvent>, state: MatchState<TCore>, event: TEvent,
+): MatchState<TCore> {
+    return domain.reduceMatchState
+        ? domain.reduceMatchState(state, event)
+        : { ...state, core: domain.reduce(state.core, event) };
+}
+
 function reduceEventsToCore<TCore, TCommand extends Command, TEvent extends GameEvent>(
     domain: DomainCore<TCore, TCommand, TEvent>,
     state: MatchState<TCore>,
@@ -388,13 +396,13 @@ function reduceEventsToCore<TCore, TCommand extends Command, TEvent extends Game
     const appliedEvents: GameEvent[] = [];
     const eventCommitEvidence: EventCommitEvidence[] = [];
     let currentState = state;
-
-    for (const event of events) {
+    const applyEvent = (event: GameEvent, depth = 0): void => {
+        if (depth > 128) throw new Error('单事件提交派生深度超过 128');
         const isPureSysEvent =
             event.type.startsWith('SYS_') && event.type !== 'SYS_PHASE_CHANGED';
         if (isPureSysEvent) {
             appliedEvents.push(event);
-            continue;
+            return;
         }
 
         const committed = commitEventBeforeReduce(
@@ -414,25 +422,24 @@ function reduceEventsToCore<TCore, TCommand extends Command, TEvent extends Game
                 continue;
             }
 
-            if (!domain.interceptEvent) {
-                const core = domain.reduce(currentState.core, committedEvent);
-                currentState = { ...currentState, core };
-                appliedEvents.push(committedEvent);
-                continue;
-            }
-
-            const result = domain.interceptEvent(currentState.core, committedEvent);
+            const result = domain.interceptEvent ? domain.interceptEvent(currentState.core, committedEvent) : committedEvent;
             if (result === null) {
                 continue;
             }
             const batch = Array.isArray(result) ? result : [result];
             for (const ev of batch) {
-                const core = domain.reduce(currentState.core, ev);
-                currentState = { ...currentState, core };
+                currentState = reduceDomainMatchEvent(domain, currentState, ev);
                 appliedEvents.push(ev as unknown as GameEvent);
+                if (domain.afterEventReduced) {
+                    if (!random) throw new Error('事件归约后发现后续事实需要随机源');
+                    for (const derived of domain.afterEventReduced(currentState, ev, random)) {
+                        applyEvent(derived, depth + 1);
+                    }
+                }
             }
         }
-    }
+    };
+    for (const event of events) applyEvent(event);
 
     return { state: currentState, appliedEvents, eventCommitEvidence };
 }
@@ -505,6 +512,18 @@ function runAfterEventsRounds<TCore, TCommand extends Command, TEvent extends Ga
             }
         }
 
+        // 只能在所有系统都完成本轮且没有待提交事件时发现领域后续事实。
+        // 这些事实仍走相同的后处理、拦截和归约，不能在这里直接更改领域状态。
+        if (!hasNewEvents && !hasStateChange && domain.afterEventsIdle) {
+            const idleEvents = domain.afterEventsIdle(currentState, ctx.command as TCommand, random);
+            if (idleEvents.length) {
+                roundEvents.push(...idleEvents as unknown as GameEvent[]);
+                systemEventsToReduce.push(...idleEvents as unknown as GameEvent[]);
+                hasNewEvents = true;
+                finalRoundProducers?.push('domain.afterEventsIdle');
+            }
+        }
+
         // 领域层系统事件后处理（如 trigger 回调），在 reduce 前追加派生事件
         if (roundEvents.length > 0 && domain.postProcessSystemEvents) {
             // 过滤掉 undefined 事件（防御性编程）
@@ -549,7 +568,8 @@ function runAfterEventsRounds<TCore, TCommand extends Command, TEvent extends Ga
             ctx.eventCommitEvidence = reduced.eventCommitEvidence;
             if (reduced.appliedEvents.length > 0) {
                 for (const key of domain.getAfterEventsProgressKeys?.(initialState, reduced.appliedEvents) ?? []) {
-                    if (!progressKeys.has(key)) {
+                    // 不同的进度事实可延长有限链，但上限仍防止不断制造新事实的循环无限运行。
+                    if (!progressKeys.has(key) && progressKeys.size < 64) {
                         progressKeys.add(key);
                         roundBudget += maxRounds;
                     }
@@ -1015,9 +1035,20 @@ export function replayEvents<
     initialCore: TCore,
     events: TEvent[]
 ): TCore {
+    if (domain.reduceMatchState) {
+        throw new Error('该领域需要完整对局状态回放，请使用 replayMatchStateEvents');
+    }
     let core = initialCore;
     for (const event of events) {
         core = domain.reduce(core, event);
     }
     return core;
+}
+
+/** 回放已提交的领域事件，并保留事件拥有的结算帧状态。 */
+export function replayMatchStateEvents<TCore, TEvent extends GameEvent = GameEvent>(
+    domain: DomainCore<TCore, Command, TEvent>, initialState: MatchState<TCore>, events: TEvent[],
+): MatchState<TCore> {
+    return events.reduce((state, event) => event.type.startsWith('SYS_') && event.type !== 'SYS_PHASE_CHANGED'
+        ? state : reduceDomainMatchEvent(domain, state, event), initialState);
 }

@@ -3,6 +3,8 @@ import type {
 import { registerAbility, type AbilityContext, type AbilityResult } from '../domain/abilityRegistry';
 import { registerBaseAbility, type BaseAbilityContext } from '../domain/baseAbilities';
 import { buildActionPlayedEvent } from '../domain/actionPlayEvent';
+import { createPendingActionResolution, maybeQueueActionCounterWindow, resolvePendingActionExecution } from '../domain/actionCounter';
+import { beginActionResolutionFrame } from '../domain/actionResolutionFrame';
 import { registerTrigger, type TriggerContext, type TriggerResult } from '../domain/ongoingEffects';
 import { buildValidatedOngoingDetachEvents } from '../domain/ongoingDetach';
 import {
@@ -38,7 +40,7 @@ type GoblinAfterCoinEffect =
     | { kind: 'chaos_lord'; sourceCardUid: string; sourceBaseIndex: number }
     | { kind: 'diviner_draw'; sourceCardUid: string; sourceBaseIndex: number }
     | { kind: 'recruiters'; sourceCardUid: string; sourceBaseIndex: number };
-type GoblinCoinStage = 'start' | 'after-change' | 'after-effects' | 'post-coin';
+type GoblinCoinStage = 'start' | 'after-luck' | 'after-change' | 'after-effects' | 'post-coin';
 type GoblinCoinPurpose =
     | { kind: 'a_little_help' }
     | { kind: 'blaster'; sourceCardUid: string; targetBaseIndex?: number }
@@ -59,12 +61,14 @@ type GoblinCoinProgramContext = {
     preferredResult?: CoinPreference;
     stage?: GoblinCoinStage;
     heads?: boolean;
+    luckCardUid?: string;
     initialEvents?: SmashUpEvent[];
     afterEffects?: GoblinAfterCoinEffect[];
     purpose: GoblinCoinPurpose;
 };
 
 type GoblinChoicePromptKind =
+    | 'luck_change'
     | 'diviner_change_discard'
     | 'chaos_lord_counter_target'
     | 'discard_hand_cards'
@@ -198,18 +202,6 @@ function ongoingActionOptions(state: SmashUpCore) {
     });
 }
 
-function actionPlayedFromHand(card: CardInstance, playerId: PlayerId, now: number): SmashUpEvent {
-    return buildActionPlayedEvent({
-        playerId,
-        cardUid: card.uid,
-        defId: card.defId,
-        ownerId: card.owner,
-        isExtraAction: true,
-        consumesNormalLimit: false,
-        timestamp: now,
-    });
-}
-
 function shuffleDiscardCardIntoDeck(
     state: SmashUpCore,
     playerId: PlayerId,
@@ -313,6 +305,10 @@ function continueAfterPrompt(
         context.choiceKind === 'blaster_heads_confirm'
         || context.choiceKind === 'blaster_tails_destination'
     )) {
+        return { events, matchState: state };
+    }
+
+    if (purpose.kind === 'bushwhacking' && context.choiceKind === 'bushwhacking_tails_destination') {
         return { events, matchState: state };
     }
 
@@ -466,6 +462,7 @@ function buildDemolitionDestroyEvents(
 const goblinChoicePromptProgram: AbilityProgram<GoblinChoicePromptContext, SmashUpCore, SmashUpEvent> = createPromptProgram<GoblinChoicePromptContext>({
     sourceId: 'goblins_choice',
     interactionSourceIds: [
+        'goblins_make_your_own_luck',
         'goblins_diviner',
         'goblins_chaos_lord',
         'goblins_recruiters',
@@ -478,6 +475,16 @@ const goblinChoicePromptProgram: AbilityProgram<GoblinChoicePromptContext, Smash
     buildInteraction: (context) => {
         const state = context.matchState!.core;
         switch (context.choiceKind) {
+            case 'luck_change':
+                return createAbilityRuntimeSimpleChoice(
+                    `goblins_make_your_own_luck_${context.now}`, context.playerId,
+                    '自己制造好运：是否打出此牌改变硬币结果？',
+                    [...(state.players[context.playerId]?.hand ?? []).filter(card => card.defId === MAKE_YOUR_OWN_LUCK)
+                        .map(card => ({ id: `play:${card.uid}`, label: 'ui.goblins_make_your_own_luck_play', labelKey: 'ui.goblins_make_your_own_luck_play',
+                            value: { play: true, cardUid: card.uid, defId: card.defId }, displayCard: { defId: card.defId, cardUid: card.uid }, displayMode: 'card' as const })), createSkipOption()],
+                    { sourceId: 'goblins_make_your_own_luck', titleKey: 'ui.goblins_make_your_own_luck_title', targetType: 'hand',
+                        responseValidationMode: 'live', autoResolveIfSingle: false },
+                );
             case 'diviner_change_discard':
                 return createAbilityRuntimeSimpleChoice(
                     `goblins_diviner_discard_${context.now}`,
@@ -487,8 +494,7 @@ const goblinChoicePromptProgram: AbilityProgram<GoblinChoicePromptContext, Smash
                     {
                         titleKey: 'ui.goblins_diviner_discard_title',
                         sourceId: 'goblins_diviner',
-                        targetType: 'generic',
-                        genericIntent: 'mixed-card-and-control',
+                        targetType: 'hand',
                         responseValidationMode: 'live',
                         autoResolveIfSingle: false,
                     },
@@ -590,7 +596,7 @@ const goblinChoicePromptProgram: AbilityProgram<GoblinChoicePromptContext, Smash
                     `goblins_bushwhacking_tails_${context.now}`,
                     context.playerId,
                     '伏击：选择要移动到的基地',
-                    [createSkipOption(), ...buildBaseTargetOptions(candidates, state)],
+                    buildBaseTargetOptions(candidates, state),
                     {
                         titleKey: 'ui.goblins_bushwhacking_tails_title',
                         sourceId: 'goblins_bushwhacking',
@@ -670,9 +676,14 @@ const goblinChoicePromptProgram: AbilityProgram<GoblinChoicePromptContext, Smash
                 );
         }
     },
-    onResolve: ({ context, state, value, timestamp }) => {
-        const values = (Array.isArray(value) ? value : [value]) as Array<GoblinMinionChoice & GoblinCardChoice & GoblinBaseChoice & { confirm?: boolean; cardUid?: string }>;
+    onResolve: ({ context, state, value, random, timestamp }) => {
+        const values = (Array.isArray(value) ? value : [value]) as Array<GoblinMinionChoice & GoblinCardChoice & GoblinBaseChoice & { confirm?: boolean; play?: boolean; cardUid?: string }>;
         const selected = values.find(entry => !entry?.skip);
+        if (context.choiceKind === 'luck_change') {
+            const next = stripChoiceContext(context, state, timestamp);
+            if (selected?.play && selected.cardUid) return playGoblinLuck({ ...next, luckCardUid: selected.cardUid }, state, random, timestamp);
+            return continueGoblinCoin(next, [], { ...next, stage: 'after-luck' });
+        }
         const events = (() => {
             switch (context.choiceKind) {
                 case 'diviner_change_discard': {
@@ -753,38 +764,6 @@ const goblinChoicePromptProgram: AbilityProgram<GoblinChoicePromptContext, Smash
         return continueAfterPrompt(context, state, timestamp, events);
     },
 });
-
-function buildCoinResultChangeEvents(
-    state: SmashUpCore,
-    playerId: PlayerId,
-    heads: boolean,
-    now: number,
-    reason: string,
-    preferredResult?: CoinPreference,
-): { heads: boolean; events: SmashUpEvent[] } {
-    if (preferredResult === undefined) return { heads, events: [] };
-    const preferredHeads = preferredResult === 'heads';
-    if (heads === preferredHeads) return { heads, events: [] };
-
-    const events: SmashUpEvent[] = [];
-    const luckCard = state.players[playerId]?.hand.find(card => card.defId === MAKE_YOUR_OWN_LUCK);
-    if (luckCard) {
-        const play = actionPlayedFromHand(luckCard, playerId, now);
-        events.push(play, {
-            type: SU_EVENTS.ABILITY_FEEDBACK,
-            payload: {
-                playerId,
-                messageKey: 'feedback.goblins_make_your_own_luck_changed',
-                level: 'info',
-                metadata: { from: heads ? 'heads' : 'tails', to: preferredResult, reason },
-            },
-            timestamp: now,
-        } as SmashUpEvent);
-        return { heads: preferredHeads, events };
-    }
-
-    return { heads, events };
-}
 
 function canPromptDivinerChange(state: SmashUpCore, playerId: PlayerId): boolean {
     const diviner = allMinions(state, minion => minion.defId === DIVINER && minion.controller === playerId)
@@ -901,7 +880,7 @@ function executeGoblinPostCoinPurpose(context: GoblinCoinProgramContext, state: 
                 }));
             }
             if (purpose.targetBaseIndex === undefined) {
-                if (!context.matchState) return continueGoblinCoin(context, []);
+                if (!context.matchState || !state.bases.some((_, index) => index !== target.baseIndex)) return continueGoblinCoin(context, []);
                 return {
                     events: [],
                     continuation: createAbilityRuntimeContinuation({ ...context, choiceKind: 'bushwhacking_tails_destination' as const }, goblinChoicePromptProgram),
@@ -1045,6 +1024,29 @@ function executeGoblinPostCoinPurpose(context: GoblinCoinProgramContext, state: 
     }
 }
 
+function playGoblinLuck(context: GoblinCoinProgramContext, matchState: MatchState<SmashUpCore>, random: RandomFn, now: number) {
+    const luck = matchState.core.players[context.playerId]?.hand.find(card => card.uid === context.luckCardUid && card.defId === MAKE_YOUR_OWN_LUCK);
+    if (!luck) {
+        return continueGoblinCoin(context, [], { ...context, matchState, random, now, stage: 'after-luck' });
+    }
+    const actionPlayOrdinal = (matchState.core.players[context.playerId].actionCardsPlayedThisTurn ?? 0) + 1;
+    const instanceId = `${luck.uid}:${context.playerId}:${now}:${actionPlayOrdinal}`;
+    const continuation = (heads: boolean) => createAbilityRuntimeContinuation({ ...context, matchState, random, now,
+        stage: 'after-luck' as const, heads, initialEvents: undefined, luckCardUid: undefined }, goblinCoinProgram).createEvent(now);
+    const pending = createPendingActionResolution({ playerId: context.playerId, cardUid: luck.uid, defId: luck.defId,
+        ownerId: luck.owner, actionPlayOrdinal, resolutionKind: 'hand_special', now,
+        afterResolutionEvents: [{ type: SU_EVENTS.ACTION_RESOLUTION_WORK_UPDATED,
+            payload: { instanceId, opened: [], completed: ['body'] }, timestamp: now }, continuation(context.heads !== true)],
+        onCounteredEvents: [continuation(context.heads === true)] });
+    const played = buildActionPlayedEvent({ playerId: context.playerId, cardUid: luck.uid, defId: luck.defId,
+        ownerId: luck.owner, actionPlayOrdinal, isExtraAction: true, consumesNormalLimit: false, timestamp: now });
+    const actionState = beginActionResolutionFrame(matchState, pending);
+    const counterState = maybeQueueActionCounterWindow(actionState, pending, now);
+    if (counterState) return { events: [played], matchState: counterState };
+    const result = resolvePendingActionExecution(actionState, pending, random, now);
+    return { events: [played, ...result.events], matchState: result.state };
+}
+
 const goblinCoinProgram: AbilityProgram<
     GoblinCoinProgramContext,
     SmashUpCore,
@@ -1065,27 +1067,35 @@ const goblinCoinProgram: AbilityProgram<
             });
         }
         const rawHeads = flip(random);
-        const changed = buildCoinResultChangeEvents(matchState.core, context.playerId, rawHeads, context.now, context.reason, context.preferredResult);
+        const luck = matchState.core.players[context.playerId]?.hand.find(card => card.defId === MAKE_YOUR_OWN_LUCK);
+        if (luck) {
+            return { events: [], continuation: createAbilityRuntimeContinuation({ ...context, stage: 'after-luck' as const,
+                heads: rawHeads, luckCardUid: luck.uid, initialEvents: undefined, choiceKind: 'luck_change' as const }, goblinChoicePromptProgram) };
+        }
+        return continueGoblinCoin(context, [], { ...context, stage: 'after-luck', heads: rawHeads, initialEvents: undefined });
+    }
+    if (stage === 'after-luck') {
+        const heads = context.heads === true;
         if (
             context.preferredResult !== undefined
-            && changed.heads !== (context.preferredResult === 'heads')
+            && heads !== (context.preferredResult === 'heads')
             && canPromptDivinerChange(matchState.core, context.playerId)
         ) {
             return {
-                events: changed.events,
+                events: [],
                 continuation: createAbilityRuntimeContinuation({
                     ...context,
                     stage: 'after-change' as const,
-                    heads: changed.heads,
+                    heads,
                     initialEvents: undefined,
                     choiceKind: 'diviner_change_discard' as const,
                 }, goblinChoicePromptProgram),
             };
         }
-        return continueGoblinCoin(context, changed.events, {
+        return continueGoblinCoin(context, [], {
             ...context,
             stage: 'after-change',
-            heads: changed.heads,
+            heads,
             initialEvents: undefined,
         });
     }
@@ -1240,7 +1250,7 @@ function bushwhacking(ctx: AbilityContext): AbilityResult {
             sourceDefId: ctx.defId,
             sourceBaseIndex: ctx.baseIndex,
             targetMinionUid: target.minion.uid,
-            targetBaseIndex: ctx.targetBaseIndex,
+            targetBaseIndex: ctx.targetBaseIndex === target.baseIndex ? undefined : ctx.targetBaseIndex,
         },
     });
 }

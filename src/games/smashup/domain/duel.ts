@@ -1,6 +1,7 @@
 import type { MatchState, PlayerId, RandomFn } from '../../../engine/types';
 import { createSimpleChoice, queueInteraction } from '../../../engine/systems/InteractionSystem';
 import { registerInteractionHandler } from './abilityInteractionHandlers';
+import { requireAbilityDefinition } from './abilityRegistry';
 import {
     addPowerCounter,
     addTempPower,
@@ -18,7 +19,8 @@ import { fireTriggers } from './ongoingEffects';
 import { validateActionPlaySemantics } from './playLegality';
 import { buildActionPlayedEvent } from './actionPlayEvent';
 import { createAbilityRuntimeContinuation, createEffectProgram, executeAbilityProgram } from './abilityRuntime';
-import { appendResolvedActionAbility, type ExternalActionAbilityContinuationContext } from './externalActionPlay';
+import type { ExternalActionAbilityContinuationContext } from './externalActionPlay';
+import { captureActionCounterWindowOpened, createPendingActionResolution, maybeQueueActionCounterWindow, resolvePendingActionExecution, type PendingActionResolution } from './actionCounter';
 import type {
     ActionCardDef,
     ActiveDuel,
@@ -69,8 +71,24 @@ const advanceDuelStageAfterActionProgram = createEffectProgram<
     if (!isDuelStage(nextStage)) {
         throw new Error('duel action continuation 缺少 nextStage');
     }
-    return advanceQueuedStage(context.matchState, context.duel, nextStage, context.timestamp);
-});
+    const advanced = advanceQueuedStage(context.matchState, context.duel, nextStage, context.timestamp);
+    return { matchState: advanced.state, events: advanced.events };
+}, { stableId: 'smashup:duel-advance-after-action:v1' });
+
+/** 出牌事实提交后再打开反制窗口；正文使用提交后的权威牌局状态。 */
+const resolveDuelActionProgram = createEffectProgram<{
+    matchState: MatchState<SmashUpCore>; random: RandomFn; pending: PendingActionResolution; timestamp: number;
+}, SmashUpCore, SmashUpEvent>(context => {
+    const { matchState, random, pending, timestamp } = context;
+    const counterState = maybeQueueActionCounterWindow(matchState, pending, timestamp);
+    if (counterState) {
+        const opened = captureActionCounterWindowOpened(counterState, `${pending.actionInstanceId}:${pending.actionPlayOrdinal}`, timestamp);
+        if (!opened) throw new Error('决斗行动反制窗口缺少事实');
+        return { matchState: counterState, events: [opened] };
+    }
+    const result = resolvePendingActionExecution(matchState, pending, random, timestamp);
+    return { matchState: result.state, events: result.events };
+}, { stableId: 'smashup:duel-resolve-action-after-play:v1' });
 
 type PinkertonContinuation = {
     duel: ActiveDuel;
@@ -262,6 +280,12 @@ const emitDuelStartedEventsThenAdvanceProgram = createEffectProgram<
         timestamp: context.timestamp,
     } satisfies DuelStartedAdvanceContinuationContext, queueFirstDuelStageAfterStartedEventsProgram),
 }));
+
+const continueDuelStartProgram = createEffectProgram<DuelStartedAdvanceContinuationContext, SmashUpCore, SmashUpEvent>(context => {
+    if (!context.matchState) throw new Error('决斗开始续算缺少正式状态');
+    const result = continueDuelStart(context.matchState, context.duel, context.timestamp);
+    return { matchState: result.state, events: result.events };
+}, { stableId: 'smashup:duel-start-after-event:v1' });
 
 function buildDuelEffectSource(
     duel: ActiveDuel,
@@ -678,22 +702,8 @@ function playActionAsDuelCard(
     const subtype = (def as any)?.type === 'fusion'
         ? (def as FusionCardDef).actionSubtype
         : (def as ActionCardDef | undefined)?.subtype;
-
-    const events: SmashUpEvent[] = [buildActionPlayedEvent({
-        playerId,
-        cardUid,
-        defId,
-        ownerId: card.owner,
-        targetBaseIndex: duel.baseIndex,
-        timestamp: now,
-    }) as SmashUpEvent];
-
-    if (subtype === 'special') {
-        const stageResult = advanceQueuedStage(state, duel, nextStage, now);
-        return {
-            state: stageResult.state,
-            events: [...events, ...stageResult.events],
-        };
+    if (subtype !== 'ongoing' && subtype !== 'special') {
+        requireAbilityDefinition(defId, 'onPlay', 'duel.playActionAsDuelCard');
     }
 
     if (subtype === 'ongoing') {
@@ -706,20 +716,24 @@ function playActionAsDuelCard(
         };
     }
 
-    return appendResolvedActionAbility({
-        state,
-        events,
-        playerId,
-        cardUid,
-        defId,
-        baseIndex: duel.baseIndex,
-        random,
-        timestamp: now,
-        duel,
-        afterActionContext: { nextStage },
-        abilityRequirementContext: 'duel.playActionAsDuelCard',
-        afterActionProgram: advanceDuelStageAfterActionProgram,
-    });
+    return beginDuelAction(state, duel, playerId, cardUid, defId, card.owner, nextStage, random, now,
+        duel.baseIndex, undefined, subtype === 'special');
+}
+
+function beginDuelAction(state: MatchState<SmashUpCore>, duel: ActiveDuel, playerId: PlayerId,
+    cardUid: string, defId: string, ownerId: PlayerId, nextStage: DuelStage, random: RandomFn, now: number,
+    targetBaseIndex: number, targetMinionUid?: string, skipActionBody = false): { state: MatchState<SmashUpCore>; events: SmashUpEvent[] } {
+    const actionPlayOrdinal = (state.core.players[playerId]?.actionCardsPlayedThisTurn ?? 0) + 1;
+    const pending = createPendingActionResolution({ playerId, cardUid, defId, ownerId, actionPlayOrdinal,
+        targetBaseIndex, targetMinionUid, sourceBaseIndex: duel.baseIndex, duel, skipActionBody, now });
+    const instanceId = `${pending.actionInstanceId}:${actionPlayOrdinal}`;
+    const continuation = createAbilityRuntimeContinuation({ matchState: state, random, playerId, cardUid, defId,
+        timestamp: now, duel, afterActionContext: { nextStage } }, advanceDuelStageAfterActionProgram).createEvent(now);
+    return { state, events: [
+        buildActionPlayedEvent({ playerId, cardUid, defId, ownerId, actionPlayOrdinal, targetBaseIndex, targetMinionUid, timestamp: now }),
+        { type: SU_EVENTS.ACTION_BODY_CONTINUATION_REGISTERED, payload: { instanceId, continuation }, timestamp: now },
+        createAbilityRuntimeContinuation({ matchState: state, random, pending, timestamp: now }, resolveDuelActionProgram).createEvent(now),
+    ] };
 }
 
 function playOngoingActionAsDuelCard(
@@ -735,48 +749,9 @@ function playOngoingActionAsDuelCard(
     now: number,
 ): { state: MatchState<SmashUpCore>; events: SmashUpEvent[] } {
     const card = state.core.players[playerId]?.hand.find(entry => entry.uid === cardUid);
-    const ownerId = card?.owner ?? playerId;
-    const events: SmashUpEvent[] = [
-        buildActionPlayedEvent({
-            playerId,
-            cardUid,
-            defId,
-            ownerId,
-            targetBaseIndex,
-            targetMinionUid,
-            timestamp: now,
-        }) as SmashUpEvent,
-        {
-            type: SU_EVENTS.ONGOING_ATTACHED,
-            payload: {
-                cardUid,
-                defId,
-                ownerId,
-                ...(ownerId !== playerId ? { sourcePlayerId: playerId } : {}),
-                targetType: targetMinionUid ? 'minion' : 'base',
-                targetBaseIndex,
-                targetMinionUid,
-            },
-            timestamp: now,
-        } as SmashUpEvent,
-    ];
-
-    return appendResolvedActionAbility({
-        state,
-        events,
-        playerId,
-        cardUid,
-        defId,
-        baseIndex: targetBaseIndex,
-        targetBaseIndex,
-        targetMinionUid,
-        random,
-        timestamp: now,
-        duel,
-        afterActionContext: { nextStage },
-        abilityRequirementContext: 'duel.playActionAsDuelCard',
-        afterActionProgram: advanceDuelStageAfterActionProgram,
-    });
+    if (!card) return advanceQueuedStage(state, duel, nextStage, now);
+    return beginDuelAction(state, duel, playerId, cardUid, defId, card.owner, nextStage, random, now,
+        targetBaseIndex, targetMinionUid);
 }
 
 function buildRunEmOffTieMovePrompts(
@@ -1051,18 +1026,14 @@ export function continueActiveDuel(
     return queueNextDuelStage(state, duel, 'pinkerton_challenger', now);
 }
 
-export function startDuelWithEvents(
-    state: MatchState<SmashUpCore>,
-    params: StartDuelParams,
-    now: number,
-): { state: MatchState<SmashUpCore>; events: SmashUpEvent[] } {
-    if (state.core.activeDuel) return { state, events: [] };
+function createActiveDuel(state: MatchState<SmashUpCore>, params: StartDuelParams, now: number): ActiveDuel | undefined {
+    if (state.core.activeDuel) return undefined;
     const challengerFound = findMinionOnBases(state.core, params.challengerMinionUid);
     const challengedFound = findMinionOnBases(state.core, params.challengedMinionUid);
     if (!challengerFound || !challengedFound || challengerFound.baseIndex !== challengedFound.baseIndex) {
-        return { state, events: [] };
+        return undefined;
     }
-    const duel: ActiveDuel = {
+    return {
         id: `${params.sourceId}_${now}_${params.challengerMinionUid}_${params.challengedMinionUid}`,
         baseIndex: challengerFound.baseIndex,
         sourceId: params.sourceId,
@@ -1074,7 +1045,13 @@ export function startDuelWithEvents(
         outcome: params.outcome,
         destroyReason: params.destroyReason,
     };
-    let duelState = withActiveDuel(state, duel);
+}
+
+function continueDuelStart(state: MatchState<SmashUpCore>, duel: ActiveDuel, now: number): { state: MatchState<SmashUpCore>; events: SmashUpEvent[] } {
+    const challengerFound = findMinionOnBases(state.core, duel.challengerMinionUid);
+    const challengedFound = findMinionOnBases(state.core, duel.challengedMinionUid);
+    if (!challengerFound || !challengedFound) throw new Error('决斗开始续算时随从不存在');
+    let duelState = state;
     const duelStarted = fireTriggers(duelState.core, 'onDuelStarted', {
         state: duelState.core,
         matchState: duelState,
@@ -1112,12 +1089,26 @@ export function startDuelWithEvents(
     return { state: queueNextDuelStage(duelState, duel, 'pinkerton_challenger', now), events: [] };
 }
 
+export function startDuelWithEvents(
+    state: MatchState<SmashUpCore>, params: StartDuelParams, now: number,
+): { state: MatchState<SmashUpCore>; events: SmashUpEvent[] } {
+    const duel = createActiveDuel(state, params, now);
+    if (!duel) return { state, events: [] };
+    const continuation = createAbilityRuntimeContinuation({ matchState: state, duel, timestamp: now }, continueDuelStartProgram);
+    return { state, events: [
+        { type: SU_EVENTS.DUEL_STARTED, payload: { duel }, timestamp: now },
+        continuation.createEvent(now),
+    ] };
+}
+
 export function startDuel(
     state: MatchState<SmashUpCore>,
     params: StartDuelParams,
     now: number,
 ): MatchState<SmashUpCore> {
-    const result = startDuelWithEvents(state, params, now);
+    const duel = createActiveDuel(state, params, now);
+    if (!duel) return state;
+    const result = continueDuelStart(withActiveDuel(state, duel), duel, now);
     if (result.events.length > 0) {
         throw new Error('startDuel 是 state-only 兼容入口；会产生事件的决斗开始必须使用 startDuelWithEvents');
     }

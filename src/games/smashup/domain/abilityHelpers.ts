@@ -16,6 +16,8 @@ import type {
 import { createSimpleChoice, queueInteraction } from '../../../engine/systems/InteractionSystem';
 import type { AbilityContext, AbilityResult } from './abilityRegistry';
 import { resolveOnPlay } from './abilityRegistry';
+import { actionInteractionIds, markActionBodyResult, readActionBodyOrigin, readActionEffectOrigin } from './actionEffectProvenance';
+import { markNewMinionOnPlayInteraction, type MinionOnPlayContinuation } from './minionOnPlayContinuation';
 import {
     appendAbilityRuntimeContinuationProgram,
     createAbilityRuntimeContinuation,
@@ -341,6 +343,8 @@ export function destroyMinion(
         sourceDefId?: string;
         sourceControllerId?: PlayerId;
         sourceBaseIndex?: number;
+        declinedReplacementSources?: string[];
+        destroyBatch?: MinionDestroyedEvent['payload']['destroyBatch'];
     },
 ): MinionDestroyedEvent {
     return {
@@ -357,11 +361,24 @@ export function destroyMinion(
             ...(source?.sourceDefId !== undefined ? { sourceDefId: source.sourceDefId } : {}),
             ...(source?.sourceControllerId !== undefined ? { sourceControllerId: source.sourceControllerId } : {}),
             ...(source?.sourceBaseIndex !== undefined ? { sourceBaseIndex: source.sourceBaseIndex } : {}),
+            ...(source?.declinedReplacementSources?.length ? { declinedReplacementSources: source.declinedReplacementSources } : {}),
+            ...(source?.destroyBatch ? { destroyBatch: source.destroyBatch } : {}),
             ...(sourceKind !== undefined ? { sourceKind } : {}),
             reason,
         },
         timestamp: now,
     };
+}
+
+/** 由发起效果明确声明一次同时消灭；成员仅包括实际生成的消灭事件。 */
+export function markSimultaneousDestroyBatch(events: SmashUpEvent[], batchId: string): SmashUpEvent[] {
+    if (!batchId) throw new Error('同时消灭批次缺少身份');
+    const memberUids = events.flatMap(event => event.type === SU_EVENTS.MINION_DESTROYED ? [event.payload.minionUid] : []);
+    if (new Set(memberUids).size !== memberUids.length) throw new Error(`同时消灭批次包含重复目标: ${batchId}`);
+    if (memberUids.length < 2) return events;
+    const destroyBatch = { id: batchId, memberUids };
+    return events.map(event => event.type === SU_EVENTS.MINION_DESTROYED
+        ? { ...event, payload: { ...event.payload, destroyBatch } } : event);
 }
 
 // ============================================================================
@@ -747,6 +764,8 @@ export function buildValidatedDestroyEvents(
         sourceControllerId?: PlayerId;
         sourceBaseIndex?: number;
         sourceKind?: 'action' | 'nonAction';
+        declinedReplacementSources?: string[];
+        destroyBatch?: MinionDestroyedEvent['payload']['destroyBatch'];
         targetSnapshot?: {
             ownerId?: PlayerId;
             controllerId?: PlayerId;
@@ -791,6 +810,8 @@ export function buildValidatedDestroyEvents(
                     sourceDefId: params.sourceDefId,
                     sourceControllerId: params.sourceControllerId,
                     sourceBaseIndex: params.sourceBaseIndex,
+                    declinedReplacementSources: params.declinedReplacementSources,
+                    destroyBatch: params.destroyBatch,
                 },
             ),
         ],
@@ -926,7 +947,7 @@ export function buildValidatedCardToDeckBottomEvents(
         locationPlayerId?: PlayerId;
         reason: string;
         now: number;
-        expectedLocation?: 'discard' | 'hand' | 'deck' | 'bases' | 'any';
+        expectedLocation?: 'discard' | 'hand' | 'deck' | 'bases' | 'resolution' | 'any';
     },
     ): SmashUpEvent[] {
     const core = 'core' in state ? state.core : state;
@@ -936,6 +957,8 @@ export function buildValidatedCardToDeckBottomEvents(
 
     const exists = (() => {
         switch (params.expectedLocation ?? 'any') {
+            case 'resolution':
+                return core.resolvingActions?.some(entry => entry.card.uid === params.cardUid && entry.card.defId === params.defId) ?? false;
             case 'discard':
                 return zonePlayer.discard.some(card => card.uid === params.cardUid);
             case 'hand':
@@ -1539,6 +1562,19 @@ function collectMinionPlayedFollowupTriggers(
     const { preOnPlayTriggerBaseMinionUids } = params;
     const events: SmashUpEvent[] = [];
 
+    const held = [...(core.heldDeckReveals ?? [])].reverse().find(item => item.playedCardUid === cardUid);
+    if (held) {
+        if (held.afterPlayedContinuation) events.push(held.afterPlayedContinuation as SmashUpEvent);
+        else {
+            const owner = core.players[held.playerId];
+            if (!owner) throw new Error(`亮牌玩家不存在: ${held.playerId}`);
+            events.push({ type: SU_EVENTS.DECK_REVEAL_RETURNED, payload: {
+                id: held.id, playerId: held.playerId,
+                deckUids: random.shuffle([...owner.deck, ...held.cards]).map(card => card.uid),
+            }, timestamp: now });
+        }
+    }
+
     // 基地能力触发 onMinionPlayed（改为入队，按 Wiki 同时触发排序解决）
     const minionDef = getMinionDef(defId);
     const sourceEventId = `minion-played:${cardUid}:${baseIndex}:${now}`;
@@ -1651,7 +1687,16 @@ const resolveMinionPlayedFollowupTriggersAfterOnPlayProgram = createEffectProgra
     });
 
     return result.events;
+}, {
+    stableId: 'smashup:minion-played-followup-after-on-play:v1',
 });
+
+export function createMinionOnPlayFollowupEvent(
+    continuation: MinionOnPlayContinuation, state: MatchState<SmashUpCore>, random: RandomFn, now: number,
+): SmashUpEvent {
+    return createAbilityRuntimeContinuation({ ...continuation, matchState: state, random },
+        resolveMinionPlayedFollowupTriggersAfterOnPlayProgram).createEvent(now, undefined, state);
+}
 
 const emitMinionPlayedFollowupEventsThenContinueProgram = createEffectProgram<
     EmitMinionPlayedFollowupEventsThenContinueContext,
@@ -1740,7 +1785,14 @@ export function fireMinionPlayedTriggers(
             random,
             now,
         };
-        const result = executor(ctx);
+        const bodyOrigin = readActionBodyOrigin(params.playedEvt) ?? readActionEffectOrigin(params.playedEvt);
+        const interactionIdsBeforeOnPlay = actionInteractionIds(matchState);
+        const beforeIds = bodyOrigin ? interactionIdsBeforeOnPlay : undefined;
+        const rawResult = executor(ctx);
+        const bodyMarked = bodyOrigin && beforeIds
+            ? markActionBodyResult(beforeIds, rawResult.matchState ?? matchState, rawResult.events, bodyOrigin)
+            : undefined;
+        const result = bodyMarked ? { ...rawResult, events: bodyMarked.events, matchState: bodyMarked.state } : rawResult;
         events.push(...result.events);
         if (result.matchState) {
             matchState = result.events.length > 0
@@ -1758,6 +1810,13 @@ export function fireMinionPlayedTriggers(
                 events,
                 matchState: suspendedState,
             };
+        }
+        if (result.matchState && !result.suspended) {
+            const bridged = markNewMinionOnPlayInteraction(result.matchState, interactionIdsBeforeOnPlay, {
+                playedEvt: params.playedEvt,
+                preOnPlayTriggerBaseMinionUids: [...preOnPlayTriggerBaseMinionUids],
+            });
+            if (bridged.marked) return { events, matchState: bridged.state };
         }
         if (result.events.length > 0) {
             return appendMinionPlayedFollowupsAfterOnPlayEvents({

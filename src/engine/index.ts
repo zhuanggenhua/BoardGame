@@ -11,6 +11,7 @@ export {
     createSeededRandom,
     executePipeline,
     replayEvents,
+    replayMatchStateEvents,
     type PipelineConfig,
     type PipelineResult,
 } from './pipeline';

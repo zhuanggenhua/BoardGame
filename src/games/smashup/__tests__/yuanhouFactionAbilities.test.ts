@@ -3152,13 +3152,15 @@ describe('yuanhou 四派系代表性玩法行为', () => {
         } as any);
 
         expect(destroyed.success).toBe(true);
-        expect(
-            getPromptSourceId(getSimpleChoicePrompt(destroyed.finalState, 'shapeshifters_doppelganger_search')),
-        ).toBe('shapeshifters_doppelganger_search');
+        // 行动正文要求立即额外打随从，完成正文后才处理相似者的离场触发。
+        expect(getPromptSourceId(getSimpleChoicePrompt(destroyed.finalState, 'smashup_immediate_extra_minion')))
+            .toBe('smashup_immediate_extra_minion');
         expect(destroyed.finalState.core.players['0'].discard.map(card => card.uid)).toContain('dopp-a');
 
+        let searched = false;
         const resolved = resolveInteractionChain(destroyed.finalState, prompt => {
             if (getPromptSourceId(prompt) === 'shapeshifters_doppelganger_search') {
+                searched = true;
                 expect(findInteractionOption(prompt, candidate => candidate.value?.skip === true)).toBeTruthy();
                 return chooseCardOptionRejectingUnexpectedImmediateExtraMinion(prompt, 'candidate-b');
             }
@@ -3169,6 +3171,7 @@ describe('yuanhou 四派系代表性玩法行为', () => {
             throw new Error(`unexpected prompt source: ${getPromptSourceId(prompt)}`);
         });
 
+        expect(searched).toBe(true);
         expect(resolved.finalState.core.bases[0].minions.map(minion => minion.uid)).toContain('candidate-b');
         expect(resolved.finalState.core.players['0'].deck.map(card => card.uid)).not.toContain('candidate-b');
         expect(resolved.events.some(event =>
@@ -4774,6 +4777,24 @@ describe('yuanhou 四派系代表性玩法行为', () => {
         expect(host?.attachedActions.map(action => action.uid)).toEqual(['protected-action']);
         expect(result.finalState.core.players['0'].discard.map(card => card.uid)).toContain('shield-a');
         expect(result.finalState.core.players['0'].discard.map(card => card.uid)).not.toContain('protected-action');
+    });
+
+    it('电子猿：护盾不阻止对手随从效果移除宿主上的其他行动', () => {
+        const core = {
+            players: { '0': makePlayer('0'), '1': makePlayer('1') },
+            turnOrder: ['0', '1'], currentPlayerIndex: 1,
+            bases: [makeBase('base_monkey_lab', [makeMinion('host', 'sharks_mako', '0', 2, {
+                attachedActions: [
+                    { uid: 'shield-a', defId: 'cyborg_apes_shielding', ownerId: '0' },
+                    { uid: 'target', defId: 'cyborg_apes_cyberevolution', ownerId: '0' },
+                ],
+            })])], baseDeck: [], turnNumber: 1, nextUid: 100,
+        };
+        const detached = { type: SU_EVENTS.ONGOING_DETACHED, payload: {
+            cardUid: 'target', defId: 'cyborg_apes_cyberevolution', ownerId: '0',
+            reason: 'sharks_mako', sourcePlayerId: '1', sourceDefId: 'sharks_mako',
+        }, timestamp: 1000 } as any;
+        expect(filterProtectedAffectEvents([detached], core as any, '1')).toContainEqual(detached);
     });
 
     it('电子猿：护盾被前置不同来源事件移除后，不应继续保护随后离场的同宿主其他行动', () => {
@@ -6867,7 +6888,7 @@ describe('yuanhou 四派系代表性玩法行为', () => {
 
         expect(result.success).toBe(true);
         expect(result.events.filter(event => event.type === SU_EVENTS.REVEAL_DECK_TOP)).toHaveLength(2);
-        expect(result.finalState.core.players['0'].discard.map(card => card.uid)).toEqual(['forever-a', 'p0-action', 'p0-minion']);
+        expect(result.finalState.core.players['0'].discard.map(card => card.uid)).toEqual(['p0-action', 'p0-minion', 'forever-a']);
         expect(result.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['p0-rest']);
         expect(result.finalState.core.players['1'].discard.map(card => card.uid)).toEqual(['p1-action-a', 'p1-action-b', 'p1-minion']);
         expect(result.finalState.core.players['1'].deck.map(card => card.uid)).toEqual(['p1-rest']);
@@ -6906,7 +6927,7 @@ describe('yuanhou 四派系代表性玩法行为', () => {
 
         expect(result.success).toBe(true);
         expect(result.events.filter(event => event.type === SU_EVENTS.REVEAL_DECK_TOP)).toHaveLength(2);
-        expect(result.finalState.core.players['0'].discard.map(card => card.uid)).toEqual(['forever-a', 'p0-minion']);
+        expect(result.finalState.core.players['0'].discard.map(card => card.uid)).toEqual(['p0-minion', 'forever-a']);
         expect(result.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['p0-rest']);
         expect(result.finalState.core.players['1'].discard.map(card => card.uid)).toEqual(['p1-minion']);
         expect(result.finalState.core.players['1'].deck.map(card => card.uid)).toEqual(['p1-rest']);
@@ -6993,7 +7014,7 @@ describe('yuanhou 四派系代表性玩法行为', () => {
         expect(result.success).toBe(true);
         const revealEvents = result.events.filter(event => event.type === SU_EVENTS.REVEAL_DECK_TOP) as any[];
         expect(revealEvents.map(event => event.payload.targetPlayerId)).toEqual(['0', '1', '2']);
-        expect(result.finalState.core.players['0'].discard.map(card => card.uid)).toEqual(['forever-a', 'p0-action-a', 'p0-minion']);
+        expect(result.finalState.core.players['0'].discard.map(card => card.uid)).toEqual(['p0-action-a', 'p0-minion', 'forever-a']);
         expect(result.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['p0-rest']);
         expect(result.finalState.core.players['1'].discard.map(card => card.uid)).toEqual(['p1-minion']);
         expect(result.finalState.core.players['1'].deck.map(card => card.uid)).toEqual(['p1-rest']);
@@ -8409,14 +8430,13 @@ describe('yuanhou 四派系代表性玩法行为', () => {
         }));
         expect(resolved.finalState.core.players['0'].deck.map(card => card.uid)).toEqual([
             'p0-deck-a',
-            'giga-owner-split',
             'own-action-a',
         ]);
         expect(resolved.finalState.core.players['1'].deck.map(card => card.uid)).toEqual([
             'p1-deck-a',
             'borrowed-action-a',
         ]);
-        expect(resolved.finalState.core.players['0'].discard.map(card => card.uid)).toEqual(['minion-a']);
+        expect(resolved.finalState.core.players['0'].discard.map(card => card.uid)).toEqual(['minion-a', 'giga-owner-split']);
     });
 
     it('时间旅行者：1.21千兆瓦在弃牌堆只剩单一牌种时应自动洗回整副牌库且不弹牌种选择 prompt', () => {
@@ -9189,7 +9209,7 @@ describe('yuanhou 四派系代表性玩法行为', () => {
         expect(result.success).toBe(true);
         const bottomEvent = result.events.find(event =>
             event.type === SU_EVENTS.CARD_TO_DECK_BOTTOM
-            && (event as any).payload?.reason === 'time_travelers_time_walk'
+            && (event as any).payload?.reason === 'action_resolution_destination'
         ) as any;
         expect(bottomEvent?.payload).toMatchObject({
             cardUid: 'walk-a',
@@ -11112,7 +11132,7 @@ describe('yuanhou 四派系代表性玩法行为', () => {
         });
 
         expect(resolved.finalState.sys.interaction.current).toBeUndefined();
-        expect(resolved.finalState.core.players['0'].discard.map(card => card.uid)).toEqual(['astounding-a', 'eyes-a']);
+        expect(resolved.finalState.core.players['0'].discard.map(card => card.uid)).toEqual(['eyes-a', 'astounding-a']);
         expect(resolved.finalState.core.players['0'].deck.map(card => card.uid)).toEqual([
             'deck-c',
             'deck-a',
@@ -11253,7 +11273,7 @@ describe('yuanhou 四派系代表性玩法行为', () => {
         expect(resolved.success).toBe(true);
         expect(resolved.finalState.core.bases[0].minions[0].attachedActions.map(action => action.uid)).toEqual(['own-action']);
         expect(resolved.finalState.core.bases[1].minions[0].attachedActions.map(action => action.uid)).toEqual(['other-base-action']);
-        expect(resolved.finalState.core.players['0'].discard.map(card => card.uid)).toEqual(['astounding-a', 'bananas-a']);
+        expect(resolved.finalState.core.players['0'].discard.map(card => card.uid)).toEqual(['bananas-a', 'astounding-a']);
     });
 
     it('时间旅行者：令人震惊从弃牌堆打需要随从目标的持续行动时保留目标链并附着到所选宿主', () => {
@@ -12451,7 +12471,11 @@ describe('yuanhou 四派系代表性玩法行为', () => {
         } as any);
         expect(chooseNone.success).toBe(true);
         expect(
-            chooseNone.events.filter(event => !event.type.startsWith('SYS_')),
+            chooseNone.events.filter(event => !event.type.startsWith('SYS_')
+                && event.type !== SU_EVENTS.ACTION_INTERACTION_RESOLVED
+                && event.type !== SU_EVENTS.ACTION_RESOLUTION_WORK_UPDATED
+                && event.type !== SU_EVENTS.ACTION_RESOLUTION_READY
+                && event.type !== SU_EVENTS.ACTION_RESOLUTION_FINALIZED),
         ).toEqual([]);
         expect(chooseNone.finalState.core.players['0'].discard.map(card => card.uid)).toContain('wormhole-a');
         expect(chooseNone.finalState.core.bases[0].minions.map(minion => minion.uid)).toEqual(['jumper-a', 'raider-a', 'enemy-a']);

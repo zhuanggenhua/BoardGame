@@ -7,9 +7,16 @@ export function applyTriggerQueueFactEvent(core: SmashUpCore, event: SmashUpEven
         if (!Array.isArray(triggers) || triggers.length === 0) return core;
         const prev = core.triggerQueue ?? [];
         const seenIds = new Set(prev.map(trigger => trigger.id));
+        const batchKey = (trigger: typeof prev[number]) => trigger.destroyBatchCardinality === 'oncePerBatch'
+            && trigger.destroyBatch?.id && (trigger.sourceCardUid || trigger.lkiBase)
+            ? `${trigger.destroyBatch.id}\u0000${trigger.timing}\u0000${trigger.sourceDefId}\u0000${trigger.sourceCardUid ?? `base:${trigger.lkiBase!.baseIndex}`}` : undefined;
+        const seenBatchSources = new Set(prev.map(batchKey).filter((key): key is string => !!key));
         const deduped = triggers.filter(trigger => {
             if (!trigger?.id || seenIds.has(trigger.id)) return false;
+            const key = batchKey(trigger);
+            if (key && seenBatchSources.has(key)) return false;
             seenIds.add(trigger.id);
+            if (key) seenBatchSources.add(key);
             return true;
         });
         if (deduped.length === 0) return core;

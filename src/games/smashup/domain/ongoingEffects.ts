@@ -167,6 +167,7 @@ export interface TriggerContext {
     moveToBaseIndex?: number;
     /** 同批移动的随从 UID 列表；用于批量移动时抑制组内互相见证。 */
     simultaneousMoveBatchMinionUids?: string[];
+    destroyBatch?: MinionDestroyedEvent['payload']['destroyBatch'];
     /** 触发相关随从 */
     triggerMinion?: MinionOnBase;
     /** 触发相关随从 UID */
@@ -203,7 +204,7 @@ export interface TriggerContext {
     /** 消灭者（仅 onMinionDestroyed） */
     destroyerId?: PlayerId;
     /** 防止 / 替代选择恢复原摧毁时使用的来源，与见证者 sourceCardUid 区分。 */
-    destroySource?: Pick<MinionDestroyedEvent['payload'], 'sourcePlayerId' | 'sourceCardUid' | 'sourceDefId' | 'sourceControllerId' | 'sourceBaseIndex' | 'sourceKind'>;
+    destroySource?: Pick<MinionDestroyedEvent['payload'], 'sourcePlayerId' | 'sourceCardUid' | 'sourceDefId' | 'sourceControllerId' | 'sourceBaseIndex' | 'sourceKind' | 'declinedReplacementSources' | 'destroyBatch'>;
     /** 事件里相关随从/对象的控制者 */
     controllerId?: PlayerId;
     /** 事件原因 */
@@ -237,7 +238,7 @@ export interface TriggerContext {
     /** onActionPlayed 时：行动牌目标随从 */
     actionTargetMinionUid?: string;
     /** onActionPlayed 时：行动牌已声明的替代去向。 */
-    actionDestinationOverride?: 'hand';
+    actionDestinationOverride?: 'hand' | 'deckBottom';
     actionPlayOrdinal?: number;
     /** REVEAL_HAND / REVEAL_DECK_TOP / onDeckInspected 时：暴露卡牌 */
     inspectionCards?: Array<{ uid: string; defId: string }>;
@@ -336,6 +337,8 @@ interface TriggerEntry {
     rawCallback: TriggerCallback;
     callback: TriggerCallback;
     canTrigger?: (ctx: TriggerContext) => boolean;
+    /** 排队后状态可能改变；仅需实时判定的可选触发声明此检查。 */
+    canResolveQueued?: (state: MatchState<SmashUpCore>, trigger: TriggerInstance) => boolean;
     optional?: boolean;
     mandatory?: boolean;
     phase?: 'replacement' | 'reaction';
@@ -343,6 +346,9 @@ interface TriggerEntry {
     baseScoped?: boolean;
 
     perInstance?: boolean;
+    destroyBatchCardinality?: 'oncePerBatch';
+    /** Allows a source controller to receive a turn-start reaction during another player's turn. */
+    turnBoundaryScope?: 'sourceControllerTurn' | 'otherPlayersTurn';
 
     sourceScope?: 'any' | 'triggerBase';
     effectContract?: import('./types').SmashUpReactionResourceFootprint;
@@ -353,6 +359,8 @@ interface TriggerEntry {
     global?: boolean;
 
     globalZones?: Array<'hand' | 'discard' | 'deck'>;
+    /** 从手牌 / 弃牌等区域使用的特殊能力，在行动正文和场上触发之后发现。 */
+    handTiming?: boolean;
     /** 延迟效果由场上事实承载时，触发条件不依赖原牌仍在指定牌区。 */
     sourceIndependent?: boolean;
     fallbackFootprint?: import('./types').SmashUpReactionResourceFootprint & { fallbackReason: string };
@@ -425,7 +433,9 @@ function resetCardSuppressionCache(): void {
 function shouldExposePodOngoingAlias(defId: string): boolean {
     const podCard = getCardDef(`${defId}_pod`);
     if (podCard) {
-        return podCard.type === 'action' && (podCard.abilityTags?.includes('ongoing') ?? false);
+        if (podCard.type !== 'action' && podCard.type !== 'minion') return false;
+        return (podCard.abilityTags?.includes('ongoing') ?? false)
+            || (podCard.type === 'action' && podCard.subtype === 'ongoing');
     }
     return Boolean(getBaseDef(`${defId}_pod`));
 }
@@ -483,15 +493,19 @@ export function registerTrigger(
     callback: TriggerCallback,
     options?: {
         canTrigger?: (ctx: TriggerContext) => boolean;
+        canResolveQueued?: (state: MatchState<SmashUpCore>, trigger: TriggerInstance) => boolean;
         optional?: boolean;
         mandatory?: boolean;
         phase?: 'replacement' | 'reaction';
         global?: boolean;
         globalZones?: Array<'hand' | 'discard' | 'deck'>;
+        handTiming?: boolean;
         sourceIndependent?: boolean;
         playerContext?: 'eventPlayer' | 'sourceController' | 'sourceHostController';
         baseScoped?: boolean;
         perInstance?: boolean;
+        destroyBatchCardinality?: 'oncePerBatch';
+        turnBoundaryScope?: 'sourceControllerTurn' | 'otherPlayersTurn';
         sourceScope?: 'any' | 'triggerBase';
         effectContract?: import('./types').SmashUpReactionResourceFootprint;
         fallbackFootprint?: import('./types').SmashUpReactionResourceFootprint & { fallbackReason: string };
@@ -506,14 +520,18 @@ export function registerTrigger(
         rawCallback: callback,
         callback,
         canTrigger: options?.canTrigger,
+        canResolveQueued: options?.canResolveQueued,
         optional: options?.optional,
         mandatory: options?.mandatory,
         phase: options?.phase ?? 'reaction',
         perInstance: options?.perInstance,
+        destroyBatchCardinality: options?.destroyBatchCardinality,
+        turnBoundaryScope: options?.turnBoundaryScope,
         sourceScope: options?.sourceScope ?? 'any',
         effectContract: options?.effectContract,
         global: options?.global,
         globalZones: options?.globalZones,
+        handTiming: options?.handTiming,
         sourceIndependent: options?.sourceIndependent,
         playerContext: options?.playerContext ?? 'eventPlayer',
         baseScoped: options?.baseScoped ?? true,
@@ -521,6 +539,11 @@ export function registerTrigger(
         generatedPodAlias: options?.generatedPodAlias,
     });
     registerTriggerExecutor(sourceDefId, timing, callback);
+}
+
+export function canResolveQueuedTrigger(state: MatchState<SmashUpCore>, trigger: TriggerInstance): boolean {
+    const entry = triggerRegistry.find(candidate => candidate.sourceDefId === trigger.sourceDefId && candidate.timing === trigger.timing);
+    return entry?.canResolveQueued?.(state, trigger) ?? true;
 }
 
 function locateSources(state: SmashUpCore, sourceDefId: string): TriggerSourceLocation[] {
@@ -675,6 +698,8 @@ function createTriggerInstance(
     return {
         id: buildTriggerId(entry, timing, now, order, located, sourceEventId),
         timing,
+        ...(entry.destroyBatchCardinality ? { destroyBatchCardinality: entry.destroyBatchCardinality } : {}),
+        ...(ctx.destroyBatch ? { destroyBatch: { id: ctx.destroyBatch.id, memberUids: [...ctx.destroyBatch.memberUids] } } : {}),
         playerContext: entry.playerContext,
         sourceDefId: entry.sourceDefId,
         sourceCardUid: located.uid,
@@ -933,7 +958,7 @@ export function collectTriggers(
     state: SmashUpCore,
     timing: TitanAwareTriggerTiming,
     ctx: Omit<TriggerContext, 'timing'>,
-    options?: { sourceDefIds?: readonly string[] },
+    options?: { sourceDefIds?: readonly string[]; handSource?: 'only' | 'exclude' },
 ): TriggerQueuedEvent | undefined {
     if (triggerRegistry.length === 0) return undefined;
     const triggers: TriggerInstance[] = [];
@@ -971,6 +996,10 @@ export function collectTriggers(
 
     for (const entry of triggerRegistry) {
         if (entry.timing !== timing) continue;
+        const isHandSource = entry.global === true && !entry.sourceIndependent
+            && (entry.handTiming === true || (entry.globalZones?.length === 1 && entry.globalZones[0] === 'hand'));
+        if (options?.handSource === 'only' && !isHandSource) continue;
+        if (options?.handSource === 'exclude' && isHandSource) continue;
         if (allowedSourceDefIds && !allowedSourceDefIds.has(entry.sourceDefId)) continue;
         const filteredState = getSuppressionFilteredStateForSource(state, entry.sourceDefId);
         // Only queue reaction-phase triggers (replacement effects must remain immediate)
@@ -1173,16 +1202,19 @@ export function registerPodOngoingAliases(): void {
             timing,
             rawCallback,
             canTrigger,
+            canResolveQueued,
             optional,
             mandatory,
             phase,
             playerContext,
             baseScoped,
             perInstance,
+            destroyBatchCardinality,
             sourceScope,
             effectContract,
             global,
             globalZones,
+            handTiming,
             sourceIndependent,
             fallbackFootprint,
         } = entry;
@@ -1209,16 +1241,19 @@ export function registerPodOngoingAliases(): void {
             rawCallback,
             callback: rawCallback,
             canTrigger,
+            canResolveQueued,
             optional,
             mandatory,
             phase,
             playerContext,
             baseScoped,
             perInstance,
+            destroyBatchCardinality,
             sourceScope,
             effectContract,
             global,
             globalZones,
+            handTiming,
             sourceIndependent,
             fallbackFootprint,
         });
@@ -1235,10 +1270,12 @@ export function registerPodOngoingAliases(): void {
             playerContext: entry.playerContext,
             baseScoped: entry.baseScoped,
             perInstance: entry.perInstance,
+            destroyBatchCardinality: entry.destroyBatchCardinality,
             sourceScope: entry.sourceScope,
             effectContract: entry.effectContract,
             global: entry.global,
             globalZones: entry.globalZones,
+            handTiming: entry.handTiming,
             sourceIndependent: entry.sourceIndependent,
             fallbackFootprint: entry.fallbackFootprint,
             generatedPodAlias: true,
@@ -1688,7 +1725,7 @@ export function isMinionProtected(
     targetBaseIndex: number,
     sourcePlayerId: PlayerId,
     protectionType: ProtectionType,
-    options?: { sourceKind?: 'action' | 'nonAction'; sourceDefId?: string; sourceBaseIndex?: number },
+    options?: { sourceKind?: 'action' | 'nonAction'; sourceDefId?: string; sourceBaseIndex?: number; excludedProtectionSourceDefId?: string },
 ): boolean {
     if (hasTurnScopedMetadataProtection(state, targetMinion, protectionType, sourcePlayerId)) return true;
     if (protectionRegistry.length === 0) return false;
@@ -1705,6 +1742,7 @@ export function isMinionProtected(
 
     for (const entry of protectionRegistry) {
         if (entry.protectionType !== protectionType) continue;
+        if (entry.sourceDefId === options?.excludedProtectionSourceDefId) continue;
         if (entry.sourceDefId === state.bases[targetBaseIndex]?.defId && isBaseAbilitySuppressed(state, targetBaseIndex)) {
             continue;
         }
@@ -1728,7 +1766,7 @@ export function isMinionProtectedNonConsumable(
     targetBaseIndex: number,
     sourcePlayerId: PlayerId,
     protectionType: ProtectionType,
-    options?: { sourceKind?: 'action' | 'nonAction'; sourceDefId?: string; sourceBaseIndex?: number },
+    options?: { sourceKind?: 'action' | 'nonAction'; sourceDefId?: string; sourceBaseIndex?: number; excludedProtectionSourceDefId?: string },
 ): boolean {
     if (hasTurnScopedMetadataProtection(state, targetMinion, protectionType, sourcePlayerId)) return true;
     if (protectionRegistry.length === 0) return false;
@@ -1745,6 +1783,7 @@ export function isMinionProtectedNonConsumable(
 
     for (const entry of protectionRegistry) {
         if (entry.protectionType !== protectionType) continue;
+        if (entry.sourceDefId === options?.excludedProtectionSourceDefId) continue;
         if (entry.consumable) continue;
         if (entry.sourceDefId === state.bases[targetBaseIndex]?.defId && isBaseAbilitySuppressed(state, targetBaseIndex)) {
             continue;
@@ -2038,7 +2077,7 @@ export function fireTriggers(
     state: SmashUpCore,
     timing: TitanAwareTriggerTiming,
     ctx: Omit<TriggerContext, 'timing'>,
-    options?: { phase?: 'replacement' | 'reaction' }
+    options?: { phase?: 'replacement' | 'reaction'; stopOnInteraction?: boolean; excludedSources?: readonly string[] }
 ): TriggerResult {
     if (triggerRegistry.length === 0) {
         return { events: [] };
@@ -2046,12 +2085,17 @@ export function fireTriggers(
 
     const events: SmashUpEvent[] = [];
     let matchState = ctx.matchState;
+    const initialInteractionIds = new Set([matchState?.sys.interaction?.current, ...(matchState?.sys.interaction?.queue ?? [])]
+        .flatMap(item => item ? [item.id] : []));
+    const suspendedOnNewInteraction = () => options?.stopOnInteraction && [matchState?.sys.interaction?.current,
+        ...(matchState?.sys.interaction?.queue ?? [])].some(item => item && !initialInteractionIds.has(item.id));
     const triggerSharedState: Record<string, unknown> = {};
     const fullCtx: TriggerContext = { ...ctx, timing, triggerSharedState };
 
     for (const entry of triggerRegistry) {
         if (entry.timing !== timing) continue;
         if (options?.phase && (entry.phase ?? 'reaction') !== options.phase) continue;
+        if (options?.excludedSources?.includes(entry.sourceDefId)) continue;
 
         const filteredState = getSuppressionFilteredStateForSource(state, entry.sourceDefId);
         const getFilteredMatchState = () => (
@@ -2091,6 +2135,7 @@ export function fireTriggers(
             if (!Array.isArray(result) && result.matchState) {
                 matchState = result.matchState;
             }
+            if (suspendedOnNewInteraction()) return { events, matchState };
             continue;
         }
 
@@ -2105,6 +2150,7 @@ export function fireTriggers(
                 if (!Array.isArray(result) && result.matchState) {
                     matchState = result.matchState;
                 }
+                if (suspendedOnNewInteraction()) return { events, matchState };
             }
             continue;
         }
@@ -2138,6 +2184,7 @@ export function fireTriggers(
             if (!Array.isArray(result) && result.matchState) {
                 matchState = result.matchState;
             }
+            if (suspendedOnNewInteraction()) return { events, matchState };
         }
     }
 
@@ -2425,8 +2472,9 @@ function selectGlobalTriggerSourceLocation(
         }
         return undefined;
     }
+    const selectionContext = entry.handTiming && ctx ? { ...ctx, triggerMinionUid: undefined } : ctx;
     const located = preferredLocated
-        ?? selectSpecificSourceLocation(locatedSources, ctx, isCandidateEligible);
+        ?? selectSpecificSourceLocation(locatedSources, selectionContext, isCandidateEligible);
     if (located) return located;
     if (entry.playerContext !== 'sourceController' && entry.playerContext !== 'sourceHostController') {
         return {};

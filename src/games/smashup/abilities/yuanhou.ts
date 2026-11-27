@@ -14,7 +14,6 @@ import {
     buildValidatedDestroyEvents,
     buildValidatedMoveEvents,
     buildValidatedReturnEvents,
-    buildSemanticOngoingAttachEvents,
     changeMinionController,
     createSkipOption,
     grantExtraAction,
@@ -37,8 +36,9 @@ import {
 import { registerBaseAbility, type BaseAbilityContext } from '../domain/baseAbilities';
 import { registerInteractionHandler } from '../domain/abilityInteractionHandlers';
 import { buildActionPlayedEvent } from '../domain/actionPlayEvent';
+import { createPendingActionResolution, maybeQueueActionCounterWindow, resolvePendingActionExecution } from '../domain/actionCounter';
+import { beginActionResolutionFrame } from '../domain/actionResolutionFrame';
 import { registerDiscardActionPlayProvider } from '../domain/discardActionPlayability';
-import { appendResolvedActionAbility } from '../domain/externalActionPlay';
 import { validateActionPlaySemantics } from '../domain/playLegality';
 import { createCardObjectRef, createCardTransferEvent } from '../domain/objectProvenance';
 import {
@@ -1655,12 +1655,17 @@ function timeTravelersDoOver(ctx: AbilityContext): AbilityResult {
 
 function timeTravelersTimeWalk(ctx: AbilityContext): AbilityResult {
     const ownerId = findCardOwnerAcrossPlayerZones(ctx.state, ctx.cardUid, ctx.defId, ctx.playerId);
+    const resolving = ctx.state.resolvingActions?.find(entry => entry.card.uid === ctx.cardUid);
     return {
         events: [
             grantExtraMinion(ctx.playerId, 'time_travelers_time_walk', ctx.now),
             grantExtraAction(ctx.playerId, 'time_travelers_time_walk', ctx.now),
             ...buildStandardDrawEvents(ctx.state, ctx.playerId, 2, ctx.random, ctx.now),
-            {
+            ...(resolving ? [{
+                type: SU_EVENTS.ACTION_RESOLUTION_DESTINATION_CHANGED,
+                payload: { instanceId: resolving.instanceId, destination: 'deckBottom' as const },
+                timestamp: ctx.now,
+            } as SmashUpEvent] : [{
                 type: SU_EVENTS.CARD_TO_DECK_BOTTOM,
                 payload: {
                     cardUid: ctx.cardUid,
@@ -1670,7 +1675,7 @@ function timeTravelersTimeWalk(ctx: AbilityContext): AbilityResult {
                     reason: 'time_travelers_time_walk',
                 },
                 timestamp: ctx.now,
-            } as SmashUpEvent,
+            } as SmashUpEvent]),
         ],
     };
 }
@@ -2553,11 +2558,13 @@ function buildDiscardActionPlayEvents(params: {
     if (mode === 'base' && targetBaseIndex === undefined) return { state, events: [] };
     if (mode === 'minion' && (targetBaseIndex === undefined || !targetMinionUid)) return { state, events: [] };
 
+    const actionPlayOrdinal = (state.core.players[playerId].actionCardsPlayedThisTurn ?? 0) + 1;
     const events: SmashUpEvent[] = [buildActionPlayedEvent({
         playerId,
         cardUid: card.uid,
         defId: card.defId,
         ownerId: card.owner,
+        actionPlayOrdinal,
         timestamp,
         isExtraAction: true,
         fromDiscard: true,
@@ -2565,37 +2572,13 @@ function buildDiscardActionPlayEvents(params: {
         targetMinionUid,
     }) as SmashUpEvent];
 
-    const def = getCardDef(card.defId) as ActionCardDef | FusionCardDef | undefined;
-    const subtype = (def as FusionCardDef | undefined)?.type === 'fusion'
-        ? (def as FusionCardDef).actionSubtype
-        : (def as ActionCardDef | undefined)?.subtype;
-    if (subtype === 'ongoing') {
-        if (targetBaseIndex === undefined) return { state, events: [] };
-        events.push(...buildSemanticOngoingAttachEvents(state, {
-            cardUid: card.uid,
-            defId: card.defId,
-            ownerId: card.owner,
-            ...(card.owner !== playerId ? { sourcePlayerId: playerId } : {}),
-            targetBaseIndex,
-            ...(targetMinionUid ? { targetMinionUid } : {}),
-            onBlockedSourceDestination: 'discard',
-            now: timestamp,
-        }));
-    }
-
-    return appendResolvedActionAbility({
-        state,
-        events,
-        playerId,
-        cardUid: card.uid,
-        defId: card.defId,
-        random,
-        timestamp,
-        baseIndex: targetBaseIndex ?? 0,
-        targetBaseIndex,
-        targetMinionUid,
-        fromDiscard: true,
-    });
+    const pending = createPendingActionResolution({ playerId, cardUid: card.uid, defId: card.defId,
+        ownerId: card.owner, actionPlayOrdinal, targetBaseIndex, targetMinionUid, fromDiscard: true, now: timestamp });
+    const actionState = beginActionResolutionFrame(state, pending);
+    const counterState = maybeQueueActionCounterWindow(actionState, pending, timestamp);
+    if (counterState) return { state: counterState, events };
+    const result = resolvePendingActionExecution(actionState, pending, random, timestamp);
+    return { state: result.state, events: [...events, ...result.events] };
 }
 
 export function resolveItsAstoundingAction(

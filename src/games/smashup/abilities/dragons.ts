@@ -3,6 +3,8 @@ import { registerAbilityProgram } from '../domain/abilityRegistry';
 import type { AbilityContext, AbilityResult } from '../domain/abilityRegistry';
 import { registerInteractionHandler } from '../domain/abilityInteractionHandlers';
 import { buildActionPlayedEvent } from '../domain/actionPlayEvent';
+import { createPendingActionResolution, maybeQueueActionCounterWindow, resolvePendingActionExecution } from '../domain/actionCounter';
+import { beginActionResolutionFrame } from '../domain/actionResolutionFrame';
 import { buildValidatedOngoingDetachEvents } from '../domain/ongoingDetach';
 import {
     addTempPower,
@@ -21,7 +23,7 @@ import {
     createPromptProgram,
     executeAbilityProgram,
 } from '../domain/abilityRuntime';
-import { appendResolvedActionAbility, getExternalActionEffectiveHandSize } from '../domain/externalActionPlay';
+import { getExternalActionEffectiveHandSize } from '../domain/externalActionPlay';
 import { registerBaseAbilitySuppression, registerBaseVpModifier, registerTrigger, type TriggerContext } from '../domain/ongoingEffects';
 import { validateActionPlaySemantics } from '../domain/playLegality';
 import { createCardObjectRefFromInstance, createCardTransferEvent } from '../domain/objectProvenance';
@@ -265,27 +267,6 @@ function buildFlankAttackBaseOptions(
         }));
 }
 
-function buildFlankAttackAttachedEvent(
-    context: Pick<FlankAttackPromptContext, 'replayCardUid' | 'replayDefId' | 'replayOwnerId'>,
-    sourcePlayerId: string,
-    targetBaseIndex: number,
-    timestamp: number,
-): SmashUpEvent {
-    const ownerId = context.replayOwnerId ?? sourcePlayerId;
-    return {
-        type: SU_EVENTS.ONGOING_ATTACHED,
-        payload: {
-            cardUid: context.replayCardUid,
-            defId: context.replayDefId,
-            ownerId,
-            ...(ownerId !== sourcePlayerId ? { sourcePlayerId } : {}),
-            targetType: 'base',
-            targetBaseIndex,
-        },
-        timestamp,
-    } as SmashUpEvent;
-}
-
 function buildBurnItDownReplacementEvents(
     core: SmashUpCore,
     context: BurnItDownPromptContext,
@@ -484,8 +465,8 @@ const flankAttackChooseBasePromptProgram = createPromptProgram<FlankAttackPrompt
             return { events: [] };
         }
 
-        const inHand = state.core.players[playerId]?.hand.some((card) => card.uid === context.replayCardUid) ?? false;
-        if (!inHand) return { events: [] };
+        const card = state.core.players[playerId]?.hand.find(item => item.uid === context.replayCardUid && item.defId === context.replayDefId);
+        if (!card) return { events: [] };
 
         const ok = validateActionPlaySemantics(state.core, playerId, {
             defId: context.replayDefId,
@@ -497,31 +478,26 @@ const flankAttackChooseBasePromptProgram = createPromptProgram<FlankAttackPrompt
         const def = getCardDef(context.replayDefId) as ActionCardDef | undefined;
         if (!def) return { events: [] };
 
+        const actionPlayOrdinal = (state.core.players[playerId].actionCardsPlayedThisTurn ?? 0) + 1;
         const events: SmashUpEvent[] = [
             buildActionPlayedEvent({
                 playerId,
                 cardUid: context.replayCardUid,
                 defId: context.replayDefId,
-                ownerId: context.replayOwnerId,
+                ownerId: card.owner,
+                actionPlayOrdinal,
                 timestamp,
                 targetBaseIndex: selected.baseIndex,
                 isExtraAction: true,
             }),
         ];
-        if (def.subtype === 'ongoing') {
-            events.push(buildFlankAttackAttachedEvent(context, playerId, selected.baseIndex, timestamp));
-        }
-
-        return appendResolvedActionAbility({
-            state,
-            playerId,
-            cardUid: context.replayCardUid,
-            defId: context.replayDefId,
-            random,
-            timestamp,
-            baseIndex: selected.baseIndex,
-            events,
-        });
+        const pending = createPendingActionResolution({ playerId, cardUid: card.uid, defId: card.defId,
+            ownerId: card.owner, actionPlayOrdinal, targetBaseIndex: selected.baseIndex, now: timestamp });
+        const actionState = beginActionResolutionFrame(state, pending);
+        const counterState = maybeQueueActionCounterWindow(actionState, pending, timestamp);
+        if (counterState) return { matchState: counterState, events };
+        const result = resolvePendingActionExecution(actionState, pending, random, timestamp);
+        return { matchState: result.state, events: [...events, ...result.events] };
     },
 });
 

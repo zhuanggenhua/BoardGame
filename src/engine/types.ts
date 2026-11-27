@@ -819,6 +819,15 @@ export interface DomainCore<
     /** 应用事件，返回新状态（确定性 reducer，仅作用于 core） */
     reduce(state: TState, event: TEvent): TState;
 
+    /** 对需要跨领域牌区与结算帧原子迁移的事件执行确定性归约；启用时替代本次事件的 reduce。 */
+    reduceMatchState?(state: MatchState<TState>, event: TEvent): MatchState<TState>;
+
+    /** 单个事件完成拦截和归约后、同批下一事件之前发现后续事实。返回事件也经过正常提交和归约。 */
+    afterEventReduced?(state: MatchState<TState>, event: TEvent, random: RandomFn): TEvent[];
+
+    /** 所有系统本轮均未产生事件或状态变化时，领域可提交已明确完成的后续事实。 */
+    afterEventsIdle?(state: MatchState<TState>, command: TCommand, random: RandomFn): TEvent[];
+
     /** 返回本次管线中有限且不可重复的结算进度标识，用于有界自动推进。 */
     getAfterEventsProgressKeys?(initialState: MatchState<TState>, events: readonly GameEvent[]): readonly string[];
 

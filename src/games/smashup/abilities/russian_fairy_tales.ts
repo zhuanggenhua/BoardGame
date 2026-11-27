@@ -359,7 +359,11 @@ function buildPlayMinionOffTopEvents(params: {
         return { events };
     }
     const played = virtualDeck[minionIndex];
-    const remaining = virtualDeck.filter((_card, index) => index !== minionIndex);
+    // 已亮出的非随从牌暂时离开牌库；新随从的出牌能力完成后才洗回。
+    events.push({ type: SU_EVENTS.DECK_REVEAL_HELD, payload: {
+        id: `${params.reason}:${params.playFromPlayerId}:${played.uid}:${params.now}`,
+        playerId: params.playFromPlayerId, cardUids: revealedCards.slice(0, -1).map(card => card.uid), playedCardUid: played.uid,
+    }, timestamp: params.now });
     events.push(playMinionFromZoneEvent(
         params.core,
         params.playFromPlayerId,
@@ -369,7 +373,6 @@ function buildPlayMinionOffTopEvents(params: {
         params.now,
         'deck',
     ));
-    events.push(deckReordered(params.playFromPlayerId, remaining, params.random, params.reason, params.now));
     return { events, playedMinionUid: played.uid };
 }
 

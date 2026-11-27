@@ -29,7 +29,8 @@ import {
     createPromptProgram,
     executeAbilityProgram,
 } from '../domain/abilityRuntime';
-import { registerActionCounter } from '../domain/actionCounter';
+import { deferPendingActionExecution, registerActionCounter } from '../domain/actionCounter';
+import { beginActionResolutionFrame } from '../domain/actionResolutionFrame';
 import { registerInteractionHandler } from '../domain/abilityInteractionHandlers';
 import { validate } from '../domain/commands';
 import { registerProtection, registerTrigger, type ProtectionCheckContext, type TriggerContext } from '../domain/ongoingEffects';
@@ -265,30 +266,26 @@ const geeksCosplayPromptProgram = createPromptProgram<GeeksCosplayPromptContext>
         ],
         { sourceId: 'geeks_cosplay', targetType: 'hand', autoResolveIfSingle: false, titleKey: 'ui.geeks_cosplay_title' },
     ),
-    onResolve: ({ context, value, timestamp }) => {
+    onResolve: ({ context, state, value, random, timestamp }) => {
         const choice = value as GeeksCosplayChoice | undefined;
         if (choice?.skip || !choice?.cardUid || !choice?.defId) return { events: [] };
-        return {
-            events: [
-                buildActionPlayedEvent({
+        if (!state.core.players[context.playerId]?.hand.some(card => card.uid === choice.cardUid && card.defId === choice.defId)) return { events: [] };
+        const actionPlayOrdinal = (state.core.players[context.playerId]?.actionCardsPlayedThisTurn ?? 0) + 1;
+        const played = buildActionPlayedEvent({
                     playerId: context.playerId,
                     cardUid: choice.cardUid,
                     defId: choice.defId,
                     ownerId: context.ownerId,
                     isExtraAction: true,
+                    actionPlayOrdinal,
                     timestamp,
-                }),
-                {
-                    type: SU_EVENTS.VP_AWARDED,
-                    payload: {
-                        playerId: context.playerId,
-                        amount: 1,
-                        reason: 'geeks_cosplay',
-                    },
-                    timestamp,
-                },
-            ],
-        };
+                });
+        const pending = createPendingActionResolution({ playerId: context.playerId, cardUid: choice.cardUid,
+            defId: choice.defId, ownerId: context.ownerId, actionPlayOrdinal, resolutionKind: 'hand_special', now: timestamp });
+        const actionState = beginActionResolutionFrame(state, pending);
+        const counterState = maybeQueueActionCounterWindow(actionState, pending, timestamp);
+        if (counterState) return { matchState: counterState, events: [played] };
+        return { matchState: actionState, events: [played], continuation: deferPendingActionExecution(actionState, pending, random, timestamp) };
     },
 });
 
@@ -1068,11 +1065,14 @@ function executeGeeksNonInfiniteLoopPlay(
         targetBaseIndex,
         targetMinionUid,
         now: timestamp,
-        afterResolutionEvents: [returnToHandEvent],
     });
     const counterWindowState = maybeQueueActionCounterWindow(state, pending, timestamp);
     if (counterWindowState) {
-        return { matchState: counterWindowState, events: baseEvents };
+        return { matchState: counterWindowState, events: [...baseEvents, {
+            type: SU_EVENTS.ACTION_BODY_CONTINUATION_REGISTERED,
+            payload: { instanceId: `${pending.actionInstanceId}:${pending.actionPlayOrdinal}`,
+                continuation: returnToHandEvent, cancelOnCounter: true }, timestamp,
+        }] };
     }
 
     const actionDef = getCardDef(replayDefId) as ActionCardDef | FusionCardDef | undefined;
@@ -2214,7 +2214,7 @@ const geeksControlMinionTriggeredPromptProgram = createPromptProgram<GeeksContro
             titleKey: 'ui.geeks_control_minion_triggered_title',
         },
     ),
-    onResolve: ({ context, state, value, timestamp }) => {
+    onResolve: ({ context, state, value, random, timestamp }) => {
         const choice = value as GeeksControlMinionTriggeredChoice | undefined;
         if (choice?.skip || !choice?.play) {
             return { events: [] };
@@ -2224,29 +2224,27 @@ const geeksControlMinionTriggeredPromptProgram = createPromptProgram<GeeksContro
         if (!found) {
             return { events: [buildAbilityFeedback(context.playerId, 'feedback.no_valid_targets', timestamp)] };
         }
+        if (!state.core.players[context.playerId]?.hand.some(card => card.uid === context.cardUid && card.defId === 'geeks_control_minion')) return { events: [] };
+        const actionPlayOrdinal = (state.core.players[context.playerId]?.actionCardsPlayedThisTurn ?? 0) + 1;
 
-        return {
-            events: [
-                buildActionPlayedEvent({
+        const played = buildActionPlayedEvent({
                     playerId: context.playerId,
                     cardUid: context.cardUid,
                     defId: 'geeks_control_minion',
                     ownerId: context.ownerId,
                     isExtraAction: true,
+                    actionPlayOrdinal,
                     targetBaseIndex: found.baseIndex,
                     targetMinionUid: found.minion.uid,
                     timestamp,
-                }),
-                ...buildGeeksControlMinionEffectEvents(
-                    state.core,
-                    context.playerId,
-                    found.minion.uid,
-                    state.core.turnOrder[state.core.currentPlayerIndex] ?? context.playerId,
-                    'geeks_control_minion',
-                    timestamp,
-                ),
-            ],
-        };
+                });
+        const pending = createPendingActionResolution({ playerId: context.playerId, cardUid: context.cardUid,
+            defId: 'geeks_control_minion', ownerId: context.ownerId, actionPlayOrdinal,
+            targetBaseIndex: found.baseIndex, targetMinionUid: found.minion.uid, now: timestamp });
+        const actionState = beginActionResolutionFrame(state, pending);
+        const counterState = maybeQueueActionCounterWindow(actionState, pending, timestamp);
+        if (counterState) return { matchState: counterState, events: [played] };
+        return { matchState: actionState, events: [played], continuation: deferPendingActionExecution(actionState, pending, random, timestamp) };
     },
 });
 
@@ -2478,7 +2476,7 @@ const geeksControlMinionProgram = createEffectProgram<AbilityContext, SmashUpCor
             ctx.state,
             ctx.playerId,
             ctx.targetMinionUid,
-            ctx.playerId,
+            ctx.state.turnOrder[ctx.state.currentPlayerIndex] ?? ctx.playerId,
             'geeks_control_minion',
             ctx.now,
         ),
@@ -2505,6 +2503,9 @@ function geeksControlMinionTrigger(ctx: TriggerContext) {
 export function registerGeekAbilities(): void {
     registerActionCounter('geeks_force_of_wil', { cardType: 'action' });
     registerActionCounter('geeks_wil_wheaton', { cardType: 'minion' });
+    registerSimpleAbility('geeks_cosplay', 'special', ctx => ({ events: [{
+        type: SU_EVENTS.VP_AWARDED, payload: { playerId: ctx.playerId, amount: 1, reason: 'geeks_cosplay' }, timestamp: ctx.now,
+    }] }));
     registerSimpleAbility('geeks_fan', 'special', geeksFanSpecial);
     registerAbilityProgram('geeks_banned_list', 'onPlay', { program: geeksBannedListProgram });
     registerAbilityProgram('geeks_control_minion', 'onPlay', { program: geeksControlMinionProgram });
@@ -2523,9 +2524,7 @@ export function registerGeekAbilities(): void {
             ownerId?: PlayerId;
             reason?: string;
         } | undefined;
-        if (!selected?.returnToHand) {
-            return { state, events: [] };
-        }
+        if (!selected?.returnToHand) return { state, events: [] };
 
         const cardUid = selected.cardUid ?? (typeof interactionData?.cardUid === 'string' ? interactionData.cardUid : undefined);
         const defId = selected.defId ?? (typeof interactionData?.defId === 'string' ? interactionData.defId : undefined);
@@ -2534,7 +2533,9 @@ export function registerGeekAbilities(): void {
         if (!cardUid || !defId || !ownerId) {
             return { state, events: [] };
         }
-        const discardCard = state.core.players[ownerId]?.discard.find((card) => card.uid === cardUid && card.defId === defId);
+        const discardCard = state.core.resolvingActions?.find(entry => entry.card.uid === cardUid
+            && entry.card.defId === defId && entry.card.owner === ownerId)?.card
+            ?? state.core.players[ownerId]?.discard.find((card) => card.uid === cardUid && card.defId === defId);
         if (!discardCard) {
             return { state, events: [] };
         }

@@ -437,6 +437,7 @@ export interface AttachedActionOnMinion {
     uid: string;
     defId: string;
     ownerId: PlayerId;
+    provenance?: SmashUpCardProvenanceSnapshot;
     /** 本回合是否已使用天赋（ongoing+talent 行动卡，每回合一次） */
     talentUsed?: boolean;
     metadata?: Record<string, unknown>;
@@ -447,6 +448,7 @@ export interface OngoingActionOnBase {
     uid: string;
     defId: string;
     ownerId: PlayerId;
+    provenance?: SmashUpCardProvenanceSnapshot;
     /** 本回合是否已使用天赋（ongoing 行动卡天赋，每回合一次） */
     talentUsed?: boolean;
     /** 额外元数据（如 block_the_path 存储被限制的派系） */
@@ -480,6 +482,8 @@ export interface BaseInPlay {
     /** 运行时基地实例身份；槽位编号只表示当前位置，不表示长期身份。 */
     instanceId?: string;
     defId: string;
+    /** 各玩家本回合首次打到此基地的行动序号；随基地实例离场。 */
+    firstActionPlayedHere?: Record<PlayerId, { turnNumber: number; actionOrdinal: number }>;
     minions: MinionOnBase[];
     /** 持续行动卡列表 */
     ongoingActions: OngoingActionOnBase[];
@@ -749,6 +753,8 @@ export interface SmashUpReactionResourceFootprint {
 export type TriggerEffectContract = SmashUpReactionResourceFootprint;
 
 export interface TriggerInstance {
+    /** 引起本次触发的行动实例，用于跨触发和交互追踪同一结算。 */
+    actionEffectOrigin?: import('./actionEffectProvenance').ActionEffectOrigin;
     /** stable id for interaction selection */
     id: string;
     timing: import('./ongoingEffects').TitanAwareTriggerTiming;
@@ -780,6 +786,10 @@ export interface TriggerInstance {
     witnessed: boolean;
 
     /** minimal context */
+    /** “一个或更多”触发对同一明确消灭批次只产生一次。 */
+    destroyBatchCardinality?: 'oncePerBatch';
+    /** 消灭事实所属批次，用于在延迟响应中识别同一次效果。 */
+    destroyBatch?: { id: string; memberUids: string[] };
     baseIndex?: number;
     moveFromBaseIndex?: number;
     moveToBaseIndex?: number;
@@ -827,7 +837,7 @@ export interface TriggerInstance {
     actionTargetBaseIndex?: number;
     actionTargetType?: 'base' | 'minion';
     actionTargetMinionUid?: string;
-    actionDestinationOverride?: 'hand';
+    actionDestinationOverride?: 'hand' | 'deckBottom';
     actionPlayOrdinal?: number;
     buriedCardUid?: string;
     buriedCardDefId?: string;
@@ -905,6 +915,10 @@ export interface PendingMunchkinTreasureReward {
 }
 
 export interface SmashUpCore {
+    /** 亮出后暂离牌库、等待本次出牌结算完成再洗回的牌。 */
+    heldDeckReveals?: Array<{ id: string; playerId: PlayerId; cards: CardInstance[]; playedCardUid?: string; afterPlayedContinuation?: GameEvent }>;
+    /** 已离开来源牌区、尚未完成最终去向的行动牌。 */
+    resolvingActions?: Array<{ card: CardInstance; playerId: PlayerId; instanceId: string; parentInstanceId?: string; finalDestination?: 'deckBottom' | 'shuffleDeck' | 'treasureBottom' | 'treasureShuffle'; destinationPlayerId?: PlayerId }>;
     /** 已实际额外打出的借用牌，在借用者回合结束时归还。 */
     borrowedActions?: Array<{ cardUid: string; defId: string; borrowerId: PlayerId; ownerId: PlayerId; turnNumber: number; reason: string }>;
     players: Record<PlayerId, PlayerState>;
@@ -1508,6 +1522,8 @@ export interface ActionPlayedEvent extends GameEvent<'su:action_played'> {
         fromBuried?: boolean;
         /** 从弃牌堆打出 */
         fromDiscard?: boolean;
+        /** 从另一位玩家的弃牌堆打出时，记录实际牌区持有者。 */
+        fromDiscardOfPlayerId?: PlayerId;
         /** 从暂存区打出 */
         fromStored?: boolean;
         /** 从弃牌堆打出的能力来源，用于 once/turn 与替代去向结算。 */
@@ -1515,13 +1531,115 @@ export interface ActionPlayedEvent extends GameEvent<'su:action_played'> {
         /** false 表示不消耗常规行动额度。 */
         consumesNormalLimit?: boolean;
         /** 行动本身已声明的替代去向；例如蜘蛛阿南西结算后改放其他玩家手牌。 */
-        destinationOverride?: 'hand';
+        destinationOverride?: 'hand' | 'deckBottom';
+        /** 行动原牌直接从出牌者牌库进入结算区。 */
+        fromDeck?: boolean;
         /** 行动目标基地（持续行动、特殊行动、目标随从行动均可携带） */
         targetBaseIndex?: number;
         targetType?: 'base' | 'minion';
         /** 行动目标随从 */
         targetMinionUid?: string;
     };
+}
+
+/** 同一提交中登记新增工作并结束已完成工作，避免两者之间出现虚假的空档。 */
+export interface ActionResolutionWorkUpdatedEvent extends GameEvent<'su:action_resolution_work_updated'> {
+    payload: { instanceId: string; opened: Array<{ id: string; kind: 'body' | 'batch' | 'reaction' | 'continuation' | 'child-body' }>; completed: string[] };
+}
+
+/** 同时消灭的原始尝试由正式事务帧持有，直至每个替代结果明确。 */
+export interface DestroyBatchOpenedEvent extends GameEvent<'su:destroy_batch_opened'> {
+    payload: { id: string; parentFrameId?: string; members: MinionDestroyedEvent[] };
+}
+export interface DestroyBatchMemberResolvedEvent extends GameEvent<'su:destroy_batch_member_resolved'> {
+    payload: { id: string; minionUid: string; outcome: 'destroy' | 'prevented' };
+}
+export interface DestroyBatchReplacementResolvedEvent extends GameEvent<'su:destroy_batch_replacement_resolved'> {
+    payload: { id: string; interactionId: string };
+}
+export interface DestroyBatchCommittedEvent extends GameEvent<'su:destroy_batch_committed'> {
+    payload: { id: string };
+}
+export interface DestroyBatchBodyStartedEvent extends GameEvent<'su:destroy_batch_body_started'> {
+    payload: { id: string; minionUid: string };
+}
+export interface DestroyBatchBodyFinishedEvent extends GameEvent<'su:destroy_batch_body_finished'> {
+    payload: { id: string; minionUid: string };
+}
+export interface DestroyBatchBodyInteractionResolvedEvent extends GameEvent<'su:destroy_batch_body_interaction_resolved'> {
+    payload: { id: string; interactionId: string };
+}
+export interface DestroyBatchReactionsReadyEvent extends GameEvent<'su:destroy_batch_reactions_ready'> {
+    payload: { id: string };
+}
+export interface DestroyBatchClosedEvent extends GameEvent<'su:destroy_batch_closed'> {
+    payload: { id: string };
+}
+
+/** 响应中的行动正文已结束，将尚待归位的行动交还给外层事务。 */
+export interface ActionBodyReleasedEvent extends GameEvent<'su:action_body_released'> {
+    payload: { instanceId: string; reactionFrameId: string; parentFrameId: string };
+}
+export interface ActionInteractionResolvedEvent extends GameEvent<'su:action_interaction_resolved'> {
+    payload: { interactionId: string; sourceId: string };
+}
+export interface ActionHandDestroyFactConsumedEvent extends GameEvent<'su:action_hand_destroy_fact_consumed'> {
+    payload: { instanceId: string; factId: string };
+}
+/** 外层规则在行动正文结束后恢复；续接随事务保存和回放。 */
+export interface ActionBodyContinuationRegisteredEvent extends GameEvent<'su:action_body_continuation_registered'> {
+    payload: { instanceId: string; continuation: GameEvent; cancelOnCounter?: boolean };
+}
+export interface ActionBodyContinuationReleasedEvent extends GameEvent<'su:action_body_continuation_released'> {
+    payload: { instanceId: string; continuation: GameEvent };
+}
+export interface SleepMarkAppliedEvent extends GameEvent<'su:sleep_mark_applied'> {
+    payload: { targetPlayerId: PlayerId };
+}
+export interface PlayerTurnRestrictionsReplacedEvent extends GameEvent<'su:player_turn_restrictions_replaced'> {
+    payload: { sourceDefId: string; sourcePlayerId: PlayerId; restrictions: PlayerTurnRestriction[] };
+}
+
+export interface ReactionFrameClosedEvent extends GameEvent<'su:reaction_frame_closed'> {
+    payload: { frameId: string };
+}
+
+/** 正文及所有登记工作完成后，事务进入最终去向阶段。 */
+export interface ActionResolutionReadyEvent extends GameEvent<'su:action_resolution_ready'> {
+    payload: { instanceId: string };
+}
+
+/** 仅修改结算中原牌的最终去向，不提前移动实体。 */
+export interface ActionResolutionDestinationChangedEvent extends GameEvent<'su:action_resolution_destination_changed'> {
+    payload: { instanceId: string; destination: 'deckBottom' | 'shuffleDeck' | 'treasureBottom' | 'treasureShuffle'; destinationPlayerId?: PlayerId };
+}
+
+/** 完成一张行动牌的结算，将仍由本事务持有的原始牌放入拥有者弃牌堆。 */
+export interface ActionResolutionFinalizedEvent extends GameEvent<'su:action_resolution_finalized'> {
+    payload: { instanceId: string; shuffledDeckUids?: string[] };
+}
+
+/** 两层反制窗口结束，保留两张行动牌的独立正文和最终去向事务。 */
+export interface ActionCounterWindowsResolvedEvent extends GameEvent<'su:action_counter_windows_resolved'> {
+    payload: { counterFrameId: string; targetCounterFrameId: string; counterActionId: string; targetActionId: string };
+}
+
+/** 服务端权威反制窗口事实；pending 包含私有续接，不得直接投影到玩家事件流。 */
+export interface ActionCounterWindowOpenedEvent extends GameEvent<'su:action_counter_window_opened'> {
+    payload: { frameId: string; actionInstanceId: string; pending: unknown };
+}
+
+export interface ActionCounterWindowClosedEvent extends GameEvent<'su:action_counter_window_closed'> {
+    payload: { frameId: string; actionInstanceId: string };
+}
+
+export interface ActionCounterWindowPassedEvent extends GameEvent<'su:action_counter_window_passed'> {
+    payload: { frameId: string; playerId: PlayerId; nextResponderOffset: number };
+}
+
+/** 服务端私有事实，选中的随从在正式打出前不可公开。 */
+export interface ActionCounterMinionSelectedEvent extends GameEvent<'su:action_counter_minion_selected'> {
+    payload: { frameId: string; playerId: PlayerId; cardUid: string; defId: string; nextResponderOffset: number };
 }
 
 export interface TitanPlayedEvent extends GameEvent<typeof SU_EVENTS.TITAN_PLAYED> {
@@ -1757,6 +1875,10 @@ export interface ExtraTurnQueuedEvent extends GameEvent<typeof SU_EVENTS.EXTRA_T
     };
 }
 
+export interface DuelStartedEvent extends GameEvent<typeof SU_EVENTS.DUEL_STARTED> {
+    payload: { duel: ActiveDuel };
+}
+
 export interface DuelEndedEvent extends GameEvent<typeof SU_EVENTS.DUEL_ENDED> {
     payload: {
         duelId: string;
@@ -1780,6 +1902,8 @@ export interface BaseReplacedEvent extends GameEvent<'su:base_replaced'> {
 
 export interface ActionCounteredEvent extends GameEvent<'su:action_countered'> {
     payload: {
+        /** 被反制的出牌实例；旧存档中的历史事件可能没有此字段。 */
+        actionResolutionInstanceId?: string;
         playerId: PlayerId;
         cardUid: string;
         defId: string;
@@ -1806,6 +1930,19 @@ export interface DeckReorderedEvent extends GameEvent<'su:deck_reordered'> {
         /** 重排后的牌库 UID 顺序 */
         deckUids: string[];
     };
+}
+
+export interface DeckRevealHeldEvent extends GameEvent<'su:deck_reveal_held'> {
+    payload: { id: string; playerId: PlayerId; cardUids: string[]; playedCardUid?: string; afterPlayedContinuation?: GameEvent };
+}
+
+/** 展示牌所属的出牌正文完成，恢复放回牌库的选择。 */
+export interface DeckRevealReorderRequiredEvent extends GameEvent<'su:deck_reveal_reorder_required'> {
+    payload: { id: string; continuation: GameEvent };
+}
+
+export interface DeckRevealReturnedEvent extends GameEvent<'su:deck_reveal_returned'> {
+    payload: { id: string; playerId: PlayerId; deckUids: string[] };
 }
 
 /** 随从被收回手牌 */
@@ -1885,9 +2022,35 @@ export interface LimitModifiedEvent extends GameEvent<'su:limit_modified'> {
 export type SmashUpEvent =
     | MinionPlayedEvent
     | ActionPlayedEvent
+    | ActionResolutionWorkUpdatedEvent
+    | DestroyBatchOpenedEvent
+    | DestroyBatchMemberResolvedEvent
+    | DestroyBatchReplacementResolvedEvent
+    | DestroyBatchCommittedEvent
+    | DestroyBatchBodyStartedEvent
+    | DestroyBatchBodyFinishedEvent
+    | DestroyBatchBodyInteractionResolvedEvent
+    | DestroyBatchReactionsReadyEvent
+    | DestroyBatchClosedEvent
+    | ActionBodyReleasedEvent
+    | ActionInteractionResolvedEvent
+    | ActionHandDestroyFactConsumedEvent
+    | ActionBodyContinuationRegisteredEvent
+    | ActionBodyContinuationReleasedEvent
+    | SleepMarkAppliedEvent
+    | PlayerTurnRestrictionsReplacedEvent
+    | ReactionFrameClosedEvent
+    | ActionResolutionReadyEvent
+    | ActionResolutionDestinationChangedEvent
+    | ActionCounterWindowsResolvedEvent
+    | ActionCounterWindowOpenedEvent
+    | ActionCounterWindowClosedEvent
+    | ActionCounterWindowPassedEvent
+    | ActionCounterMinionSelectedEvent
     | ActionCounteredEvent
     | PhaseChangedEvent
     | TitanPlayedEvent
+    | ActionResolutionFinalizedEvent
     | TitanMovedEvent
     | TitanRemovedFromPlayEvent
     | TitanPowerCounterAddedEvent
@@ -1907,10 +2070,14 @@ export type SmashUpEvent =
     | TurnStartedEvent
     | TurnEndedEvent
     | ExtraTurnQueuedEvent
+    | DuelStartedEvent
     | DuelEndedEvent
     | BaseReplacedEvent
     | DeckReshuffledEvent
     | DeckReorderedEvent
+    | DeckRevealHeldEvent
+    | DeckRevealReorderRequiredEvent
+    | DeckRevealReturnedEvent
     | MinionReturnedEvent
     | LimitModifiedEvent
     | FactionSelectedEvent
@@ -1930,6 +2097,7 @@ export type SmashUpEvent =
     | PowerCounterRemovedEvent
     | OngoingAttachedEvent
     | OngoingDetachedEvent
+    | OngoingMetadataUpdatedEvent
     | OngoingCardCounterChangedEvent
     | TalentUsedEvent
     | DiscardAbilityUsedEvent
@@ -2089,6 +2257,10 @@ export interface MinionDestroyedEvent extends GameEvent<typeof SU_EVENTS.MINION_
         sourceBaseIndex?: number;
         sourceKind?: 'action' | 'nonAction';
         reason: string;
+        /** 一次明确的同时消灭效果及其经过保护校验的成员。 */
+        destroyBatch?: { id: string; memberUids: string[] };
+        /** 已让过的消灭替代效果，随同一次消灭尝试跨交互恢复。 */
+        declinedReplacementSources?: string[];
         /** 少尉重定向时阻止同一替换效果再次处理该事件。 */
         skipEnsignRedirect?: boolean;
     };
@@ -2245,6 +2417,10 @@ export interface OngoingDetachedEvent extends GameEvent<typeof SU_EVENTS.ONGOING
 }
 
 /** ongoing 卡上的力量指示物变化（如 vampire_summon_wolves） */
+export interface OngoingMetadataUpdatedEvent extends GameEvent<typeof SU_EVENTS.ONGOING_METADATA_UPDATED> {
+    payload: { cardUid: string; baseIndex: number; metadataUpdate: Record<string, unknown> };
+}
+
 export interface OngoingCardCounterChangedEvent extends GameEvent<typeof SU_EVENTS.ONGOING_CARD_COUNTER_CHANGED> {
     payload: {
         cardUid: string;
@@ -2358,6 +2534,7 @@ export interface CardTransferredEvent extends GameEvent<typeof SU_EVENTS.CARD_TR
         toPlayerId: PlayerId;
         ownerId?: PlayerId;
         objectRef?: SmashUpCardObjectRef;
+        destination?: 'hand' | 'discard';
         reason: string;
     };
 }
@@ -2378,7 +2555,7 @@ export interface CardStoredEvent extends GameEvent<typeof SU_EVENTS.CARD_STORED>
         cardUid: string;
         defId: string;
         ownerId: PlayerId;
-        from: 'hand' | 'deck' | 'discard' | 'play';
+        from: 'hand' | 'deck' | 'discard' | 'play' | 'resolution';
         /** from=play 时的来源基地索引。 */
         sourceBaseIndex?: number;
         /** from=play 时的来源实体类型。 */
@@ -2417,7 +2594,7 @@ export interface StoredCardReleasedEvent extends GameEvent<typeof SU_EVENTS.STOR
         playerId: PlayerId;
         cardUid: string;
         reason: string;
-        destination?: 'discard';
+        destination?: 'hand' | 'discard' | 'deck';
     };
 }
 

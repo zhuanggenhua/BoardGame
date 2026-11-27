@@ -129,6 +129,22 @@ describe('Princesses abilities', () => {
         expect(resolved.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['deck-1', 'spell-1']);
     });
 
+    it('丛林帮手将结算中的行动原牌放到拥有者牌库底', () => {
+        const core = makeState({
+            players: { '0': makePlayer('0'), '1': makePlayer('1') },
+            bases: [{ defId: 'base_a', minions: [], ongoingActions: [{ uid: 'woodland-1', defId: 'princesses_woodland_helpers', ownerId: '0' }] }],
+            resolvingActions: [{ card: makeCard('spell-1', 'wizard_summon', 'action', '1'), playerId: '0', instanceId: 'action-1' }],
+        });
+        const triggered = fireTriggers(core, 'onActionPlayed', {
+            state: core, matchState: makeMatchState(core), playerId: '0', sourceEventId: 'action-played:spell-1:0', random: defaultTestRandom, now: 1000,
+        });
+        const prompt = getSimpleChoicePrompt(triggered.matchState!, 'princesses_woodland_helpers');
+        const option = getPromptOption(prompt, entry => entry.value?.choice === 'move_to_bottom', 'move-to-bottom option');
+        const resolved = respondToPrompt(triggered.matchState!, option.id, '0', defaultTestRandom);
+        expect(resolved.finalState.core.players['1'].deck.map(card => card.uid)).toEqual(['spell-1']);
+        expect(resolved.finalState.core.resolvingActions?.map(entry => entry.card.uid) ?? []).not.toContain('spell-1');
+    });
+
     it('princesses_woodland_helpers 在你打出被他人拥有的行动后，仍应给你创建回收选择并把该行动放回其拥有者牌库底', () => {
         const core = makeState({
             players: {

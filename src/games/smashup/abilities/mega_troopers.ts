@@ -8,7 +8,6 @@ import {
     buildAbilityFeedback,
     buildBaseTargetOptions,
     buildMinionTargetOptions,
-    buildSemanticOngoingAttachEvents,
     buildStandardDrawEvents,
     buildValidatedDestroyEvents,
     buildValidatedMoveEvents,
@@ -27,8 +26,10 @@ import { registerInteractionHandler } from '../domain/abilityInteractionHandlers
 import { registerAbility } from '../domain/abilityRegistry';
 import type { AbilityContext, AbilityResult } from '../domain/abilityRegistry';
 import { buildActionPlayedEvent } from '../domain/actionPlayEvent';
+import { createPendingActionResolution, maybeQueueActionCounterWindow, resolvePendingActionExecution } from '../domain/actionCounter';
+import { beginActionResolutionFrame } from '../domain/actionResolutionFrame';
 import { registerBaseAbility, registerExtended as registerExtendedBase, type BaseAbilityContext } from '../domain/baseAbilities';
-import { appendResolvedActionAbility, getExternalActionEffectiveHandSize } from '../domain/externalActionPlay';
+import { getExternalActionEffectiveHandSize } from '../domain/externalActionPlay';
 import { registerInterceptor, registerTrigger } from '../domain/ongoingEffects';
 import type { TriggerContext } from '../domain/ongoingEffects';
 import { getActionControllerId, getPlayerEffectivePowerOnBase, registerBreakpointModifier } from '../domain/ongoingModifiers';
@@ -1143,6 +1144,24 @@ function lightningRescue(ctx: AbilityContext): AbilityResult {
     };
 }
 
+function playLightningRescueAction(state: MatchState<SmashUpCore>, playerId: PlayerId,
+    selected: { cardUid: string; defId: string; baseIndex: number }, random: AbilityContext['random'], timestamp: number) {
+    const card = state.core.players[playerId]?.hand.find(candidate => candidate.uid === selected.cardUid && candidate.defId === selected.defId);
+    if (!card) return { state, events: [] };
+    const def = getCardDef(card.defId) as ActionCardDef | undefined;
+    const targetBaseIndex = def?.playNeedsBase || def?.ongoingTarget === 'base' ? selected.baseIndex : undefined;
+    const actionPlayOrdinal = (state.core.players[playerId].actionCardsPlayedThisTurn ?? 0) + 1;
+    const played = buildActionPlayedEvent({ playerId, cardUid: card.uid, defId: card.defId, ownerId: card.owner,
+        actionPlayOrdinal, isExtraAction: true, targetBaseIndex, timestamp });
+    const pending = createPendingActionResolution({ playerId, cardUid: card.uid, defId: card.defId, ownerId: card.owner,
+        actionPlayOrdinal, targetBaseIndex, sourceBaseIndex: selected.baseIndex, now: timestamp });
+    const actionState = beginActionResolutionFrame(state, pending);
+    const counterState = maybeQueueActionCounterWindow(actionState, pending, timestamp);
+    if (counterState) return { state: counterState, events: [played] };
+    const result = resolvePendingActionExecution(actionState, pending, random, timestamp);
+    return { state: result.state, events: [played, ...result.events] };
+}
+
 function lightningRescuePod(ctx: AbilityContext): AbilityResult {
     const hasOwnMinion = ctx.state.bases[ctx.baseIndex]?.minions.some(
         minion => minion.controller === ctx.playerId,
@@ -1828,28 +1847,7 @@ export function registerMegaTroopersInteractionHandlers(): void {
         if (selected?.skip || !selected?.cardUid || !selected.defId || selected.baseIndex === undefined) {
             return { state, events: [] };
         }
-        const def = getCardDef(selected.defId) as ActionCardDef | undefined;
-        const targetBaseIndex = def?.playNeedsBase || def?.ongoingTarget === 'base' ? selected.baseIndex : undefined;
-        const events: SmashUpEvent[] = [buildActionPlayedEvent({
-            playerId,
-            cardUid: selected.cardUid,
-            defId: selected.defId,
-            timestamp,
-            isExtraAction: true,
-        })];
-        const result = appendResolvedActionAbility({
-            state,
-            events,
-            playerId,
-            cardUid: selected.cardUid,
-            defId: selected.defId,
-            random,
-            timestamp,
-            baseIndex: selected.baseIndex,
-            ...(targetBaseIndex !== undefined ? { targetBaseIndex } : {}),
-            handSizeAfterPlay: getExternalActionEffectiveHandSize(state, playerId, true),
-        });
-        return result;
+        return playLightningRescueAction(state, playerId, { cardUid: selected.cardUid, defId: selected.defId, baseIndex: selected.baseIndex }, random, timestamp);
     });
 
     registerInteractionHandler('mega_troopers_plan_for_more_pod', (state, playerId, value, _data, _random, timestamp) => {
@@ -1929,46 +1927,7 @@ export function registerMegaTroopersInteractionHandlers(): void {
         if (selected?.skip || !selected?.cardUid || !selected.defId || selected.baseIndex === undefined) {
             return { state, events: [] };
         }
-        const card = state.core.players[playerId]?.hand.find(
-            candidate => candidate.uid === selected.cardUid && candidate.defId === selected.defId,
-        );
-        if (!card) return { state, events: [] };
-        const def = getCardDef(selected.defId) as ActionCardDef | undefined;
-        const targetBaseIndex = def?.playNeedsBase || def?.ongoingTarget === 'base'
-            ? selected.baseIndex
-            : undefined;
-        const events: SmashUpEvent[] = [buildActionPlayedEvent({
-            playerId,
-            cardUid: selected.cardUid,
-            defId: selected.defId,
-            ownerId: card.owner,
-            timestamp,
-            isExtraAction: true,
-            targetBaseIndex,
-        })];
-        if (def?.subtype === 'ongoing' && targetBaseIndex !== undefined) {
-            events.push(...buildSemanticOngoingAttachEvents(state, {
-                cardUid: card.uid,
-                defId: card.defId,
-                ownerId: card.owner,
-                ...(card.owner !== playerId ? { sourcePlayerId: playerId } : {}),
-                targetBaseIndex,
-                onBlockedSourceDestination: 'discard',
-                now: timestamp,
-            }));
-        }
-        return appendResolvedActionAbility({
-            state,
-            events,
-            playerId,
-            cardUid: selected.cardUid,
-            defId: selected.defId,
-            random,
-            timestamp,
-            baseIndex: selected.baseIndex,
-            ...(targetBaseIndex !== undefined ? { targetBaseIndex } : {}),
-            handSizeAfterPlay: getExternalActionEffectiveHandSize(state, playerId, true),
-        });
+        return playLightningRescueAction(state, playerId, { cardUid: selected.cardUid, defId: selected.defId, baseIndex: selected.baseIndex }, random, timestamp);
     });
 
     registerInteractionHandler('mega_troopers_blitzing_sword_attack', (state, playerId, value, data, _random, timestamp) => {

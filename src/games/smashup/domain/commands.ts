@@ -112,6 +112,8 @@ export interface SmashUpImmediateExtraValidationContext {
 }
 
 export interface SmashUpValidateOptions {
+    /** 响应窗口可临时切换命令执行者，但回合限制仍以真正的回合玩家为准。 */
+    actualTurnPlayerId?: string;
     playContext?: {
         phase?: 'playCards';
         currentPlayerId?: string;
@@ -135,8 +137,9 @@ function getEffectiveCurrentPlayerId(
 }
 
 function getPlayLegalityValidationContext(options?: SmashUpValidateOptions): PlayLegalityValidationContext | undefined {
-    return options?.playContext?.currentPlayerId
-        ? { currentTurnPlayerId: options.playContext.currentPlayerId }
+    const currentTurnPlayerId = options?.actualTurnPlayerId ?? options?.playContext?.currentPlayerId;
+    return currentTurnPlayerId
+        ? { currentTurnPlayerId }
         : undefined;
 }
 
@@ -1501,6 +1504,10 @@ export function validate(
                 const handCard = player.hand.find(card => card.uid === spHandCardUid);
                 if (!handCard) {
                     return { valid: false, error: '手牌中没有该卡牌' };
+                }
+                if (handCard.type === 'action') {
+                    const restrictionError = getActionPlayRestrictionError(core, command.playerId, handCard.defId, playLegalityContext);
+                    if (restrictionError) return { valid: false, error: restrictionError };
                 }
                 const handCardFace = handCard.type === 'minion'
                     ? 'minion'

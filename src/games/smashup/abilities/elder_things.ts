@@ -1546,7 +1546,8 @@ function elderThingInsanityPod(ctx: AbilityContext): AbilityResult {
         const evt = drawMadnessCards(pid, 2, ctx.state, 'elder_thing_insanity_pod', ctx.now);
         if (evt) events.push(evt);
     }
-    const ownerId = ctx.state.players[ctx.playerId]?.hand.find(card => card.uid === ctx.cardUid)?.owner
+    const ownerId = ctx.state.resolvingActions?.find(entry => entry.card.uid === ctx.cardUid)?.card.owner
+        ?? ctx.state.players[ctx.playerId]?.hand.find(card => card.uid === ctx.cardUid)?.owner
         ?? ctx.state.players[ctx.playerId]?.discard.find(card => card.uid === ctx.cardUid)?.owner
         ?? ctx.playerId;
     // POD: Place this action in the box (remove from game) after resolving.

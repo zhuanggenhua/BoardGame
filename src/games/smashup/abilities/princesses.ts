@@ -232,6 +232,16 @@ function princessesHappilyEverAfter(ctx: TriggerContext): TriggerResult | SmashU
     } as SmashUpEvent];
 }
 
+function findWoodlandAction(state: SmashUpCore, cardUid: string) {
+    const resolving = state.resolvingActions?.find(entry => entry.card.uid === cardUid && entry.card.type === 'action');
+    if (resolving) return { card: resolving.card, ownerId: resolving.card.owner };
+    const discardOwner = Object.entries(state.players).find(([, player]) =>
+        player.discard.some(entry => entry.uid === cardUid && entry.type === 'action'),
+    );
+    const card = discardOwner?.[1].discard.find(entry => entry.uid === cardUid);
+    return card && discardOwner ? { card, ownerId: discardOwner[0] as PlayerId } : undefined;
+}
+
 function princessesWoodlandHelpers(ctx: TriggerContext): TriggerResult | SmashUpEvent[] {
     const helperControllerId = ctx.sourceControllerId ?? ctx.playerId;
     if (ctx.playerId !== helperControllerId) return [];
@@ -239,11 +249,9 @@ function princessesWoodlandHelpers(ctx: TriggerContext): TriggerResult | SmashUp
     const cardUid = parseActionCardUid(ctx.sourceEventId);
     if (!cardUid) return [];
 
-    const discardOwnerEntry = Object.entries(ctx.state.players).find(([, player]) =>
-        player.discard.some(entry => entry.uid === cardUid && entry.type === 'action'),
-    );
-    const discardOwnerId = discardOwnerEntry?.[0] as PlayerId | undefined;
-    const card = discardOwnerEntry?.[1].discard.find(entry => entry.uid === cardUid);
+    const played = findWoodlandAction(ctx.state, cardUid);
+    const discardOwnerId = played?.ownerId;
+    const card = played?.card;
     if (!discardOwnerId || !card || card.type !== 'action') return [];
 
     const result = executeAbilityProgram(princessesWoodlandHelpersPromptProgram, {
@@ -268,11 +276,9 @@ function princessesWoodlandHelpersPod(ctx: TriggerContext): TriggerResult | Smas
     const cardUid = parseActionCardUid(ctx.sourceEventId);
     if (!cardUid) return [];
 
-    const discardOwnerEntry = Object.entries(ctx.state.players).find(([, player]) =>
-        player.discard.some(entry => entry.uid === cardUid && entry.type === 'action'),
-    );
-    const discardOwnerId = discardOwnerEntry?.[0] as PlayerId | undefined;
-    const card = discardOwnerEntry?.[1].discard.find(entry => entry.uid === cardUid);
+    const played = findWoodlandAction(ctx.state, cardUid);
+    const discardOwnerId = played?.ownerId;
+    const card = played?.card;
     const cardDef = card ? getCardDef(card.defId) : undefined;
     if (!discardOwnerId || !card || card.type !== 'action' || !isRulesStandardAction(cardDef)) {
         return [];
@@ -299,10 +305,7 @@ function canTriggerPrincessesWoodlandHelpers(ctx: TriggerContext, standardOnly =
     const cardUid = parseActionCardUid(ctx.sourceEventId);
     if (!cardUid) return false;
 
-    const discardOwnerEntry = Object.entries(ctx.state.players).find(([, player]) =>
-        player.discard.some(entry => entry.uid === cardUid && entry.type === 'action'),
-    );
-    const card = discardOwnerEntry?.[1].discard.find(entry => entry.uid === cardUid);
+    const card = findWoodlandAction(ctx.state, cardUid)?.card;
     if (!card || card.type !== 'action') return false;
     if (!standardOnly) return true;
     const cardDef = getCardDef(card.defId);
@@ -1048,7 +1051,7 @@ const princessesWoodlandHelpersPromptProgram = createPromptProgram<PrincessesWoo
                 sourceControllerId: context.playerId,
                 reason: 'princesses_woodland_helpers',
                 now: timestamp,
-                expectedLocation: 'discard',
+                expectedLocation: state.core.resolvingActions?.some(entry => entry.card.uid === context.cardUid) ? 'resolution' : 'discard',
             }),
         };
     },

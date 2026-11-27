@@ -637,7 +637,8 @@ export function registerMunchkinElvesInteractionHandlers(): void {
         const target = targetPlayerId ? state.core.players[targetPlayerId] : undefined;
         const sourceCardUid = typeof data?.sourceCardUid === 'string' ? data.sourceCardUid : undefined;
         const sourceCard = sourceCardUid
-            ? [...source?.hand ?? [], ...source?.discard ?? [], ...source?.deck ?? []].find(card => card.uid === sourceCardUid)
+            ? state.core.resolvingActions?.find(entry => entry.playerId === playerId && entry.card.uid === sourceCardUid)?.card
+                ?? [...source?.hand ?? [], ...source?.discard ?? [], ...source?.deck ?? []].find(card => card.uid === sourceCardUid)
             : undefined;
         if (!targetPlayerId || !source || !target || targetPlayerId === playerId || !sourceCard || sourceCard.defId !== TRADE || target.hand.length === 0) return { state, events: [] };
         const targetCard = random.shuffle([...target.hand])[0];

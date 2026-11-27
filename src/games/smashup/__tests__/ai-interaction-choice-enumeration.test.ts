@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildAiDecisionContext, isAiActionOutcomeNoBenefit, registerGameAiRuntime, type AiLegalAction } from '../../../engine/ai';
+import { applyPlayerViewToState } from '../../../engine/ai/playerView';
 import type { MatchState } from '../../../core/types';
 import { initAllAbilities, resetAbilityInit } from '../abilities';
 import { buildSmashUpAiLegalActions, smashUpAiRuntime } from '../ai';
 import { SU_COMMANDS, SU_EVENTS } from '../domain/types';
+import { SmashUpDomain } from '../domain';
 import type { SmashUpCore } from '../types';
 import {
     makeBase,
@@ -13,7 +15,7 @@ import {
     makePlayer,
     makeState,
 } from './helpers';
-import { runCommand } from './testRunner';
+import { runCommand, smashUpTestSystems } from './testRunner';
 
 const FIXED_RANDOM = {
     random: () => 0,
@@ -90,6 +92,38 @@ describe('Smash Up AI 交互候选枚举', () => {
         resetAbilityInit();
         initAllAbilities();
         registerGameAiRuntime(smashUpAiRuntime);
+    });
+
+    it('AI 从玩家视图恢复反制帧并完成合法响应', async () => {
+        const state = makeMatchState(makeState({
+            currentPlayerIndex: 1,
+            players: {
+                '0': makePlayer('0', { hand: [makeCard('counter', 'geeks_force_of_wil', 'action', '0')] }),
+                '1': makePlayer('1', { hand: [makeCard('action', 'superheroes_justice_friends', 'action', '1')] }),
+                '2': makePlayer('2', { hand: [makeCard('counter-first', 'geeks_force_of_wil', 'action', '2')] }),
+            },
+            turnOrder: ['0', '1', '2'],
+            bases: [makeBase('base_a', [makeMinion('target', 'dragons_imperial_dragon', '1', 5)])],
+        }));
+        const played = runCommand(state, { type: SU_COMMANDS.PLAY_ACTION, playerId: '1', payload: { cardUid: 'action' } });
+        expect(played.success, played.error).toBe(true);
+        const firstPrompt = played.finalState.sys.interaction.current!;
+        const firstOption = (firstPrompt.data as any).options.find((option: any) => option.value?.cardUid === 'counter-first');
+        expect(firstOption).toBeDefined();
+        const firstCounter = runCommand(played.finalState, {
+            type: 'SYS_INTERACTION_RESPOND', playerId: '2', payload: { optionId: firstOption.id },
+        } as any);
+        expect(firstCounter.success, firstCounter.error).toBe(true);
+        const visible = applyPlayerViewToState({ gameId: 'smashup', domain: SmashUpDomain, systems: smashUpTestSystems } as any, firstCounter.finalState, '0') as MatchState<SmashUpCore>;
+        const context = buildRegisteredAiContext(visible);
+        expect(context.legalActions.length).toBeGreaterThan(0);
+        const decision = await smashUpAiRuntime.localPolicies!.baseline.decide(context);
+        const action = context.legalActions.find(candidate => candidate.actionId === decision?.actionId);
+        expect(action).toBeDefined();
+        const simulated = runAiRespondAction(visible, action!);
+        expect(simulated.success, simulated.error).toBe(true);
+        const resolved = runAiRespondAction(firstCounter.finalState, action!);
+        expect(resolved.success, resolved.error).toBe(true);
     });
 
     it('计分响应期间另一玩家仍在选择时，AI 不应提供会被交互锁拒绝的 pass', () => {
@@ -683,7 +717,10 @@ describe('Smash Up AI 交互候选枚举', () => {
             playerId: '0',
         } as any, FIXED_RANDOM);
         expect(dryRun.success, dryRun.error).toBe(true);
-        expect(dryRun.events.map(event => event.type)).toEqual([
+        expect(dryRun.events.filter(event => !event.type.startsWith('SYS_')
+            && event.type !== SU_EVENTS.ACTION_RESOLUTION_WORK_UPDATED
+            && event.type !== SU_EVENTS.ACTION_RESOLUTION_READY
+            && event.type !== SU_EVENTS.ACTION_RESOLUTION_FINALIZED).map(event => event.type)).toEqual([
             SU_EVENTS.ACTION_PLAYED,
             SU_EVENTS.ABILITY_FEEDBACK,
         ]);

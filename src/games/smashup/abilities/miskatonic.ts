@@ -30,6 +30,8 @@ import {
     createPromptProgram,
 } from '../domain/abilityRuntime';
 import { buildActionPlayedEvent } from '../domain/actionPlayEvent';
+import { createPendingActionResolution, maybeQueueActionCounterWindow, resolvePendingActionExecution } from '../domain/actionCounter';
+import { beginActionResolutionFrame } from '../domain/actionResolutionFrame';
 import { registerMadnessAbilities } from './cthulhu';
 
 
@@ -951,26 +953,23 @@ const miskatonicLibrarianPodPlayMadnessPromptProgram = createPromptProgram<Miska
         if (!card) {
             return { events: [], matchState: state };
         }
-        const events: SmashUpEvent[] = [buildActionPlayedEvent({
+        const actionPlayOrdinal = (state.core.players[playerId].actionCardsPlayedThisTurn ?? 0) + 1;
+        const played = buildActionPlayedEvent({
             playerId,
             cardUid: card.uid,
             defId: card.defId,
             ownerId: card.owner,
+            actionPlayOrdinal,
             isExtraAction: true,
             timestamp,
-        }) as SmashUpEvent];
-        return {
-            events,
-            continuation: createAbilityRuntimeContinuation({
-                matchState: state,
-                playerId,
-                cardUid: card.uid,
-                defId: card.defId,
-                random,
-                now: timestamp,
-                baseIndex: context.baseIndex ?? 0,
-            } satisfies MiskatonicResolvedActionAfterPlayedContext, miskatonicResolvedActionAfterPlayedProgram),
-        };
+        });
+        const pending = createPendingActionResolution({ playerId, cardUid: card.uid, defId: card.defId,
+            ownerId: card.owner, actionPlayOrdinal, now: timestamp });
+        const actionState = beginActionResolutionFrame(state, pending);
+        const counterState = maybeQueueActionCounterWindow(actionState, pending, timestamp);
+        if (counterState) return { events: [played], matchState: counterState };
+        const result = resolvePendingActionExecution(actionState, pending, random, timestamp);
+        return { events: [played, ...result.events], matchState: result.state };
     },
 });
 

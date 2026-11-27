@@ -6,6 +6,7 @@ import { registerSimpleAbility } from '../domain/abilityRegistry';
 import type { AbilityContext, AbilityResult } from '../domain/abilityRegistry';
 import {
     addTempPower,
+    buildAbilityFeedback,
     buildBaseTargetOptions,
     buildMinionTargetOptions,
     buildValidatedDestroyEvents,
@@ -90,6 +91,8 @@ const GRIMMS_NAMED_MINION_REFERENCES: Record<string, string[]> = {
     grimms_fairy_tales_big_bad_wolf: ['grimms_fairy_tales_red_riding_hood'],
     grimms_fairy_tales_prince_charming: ['grimms_fairy_tales_charming_princess'],
     grimms_fairy_tales_charming_princess: ['grimms_fairy_tales_prince_charming'],
+    // 中文原卡图为“这个角色”，没有点名另一张木兰。
+    mulan_mulan: [],
 };
 
 function cardLabel(defId: string): string {
@@ -520,7 +523,9 @@ function buildTeamworkCardOptions(core: SmashUpCore, cards: Array<CardInstance &
 function teamwork(ctx: AbilityContext): AbilityResult {
     const candidates = ctx.state.bases.flatMap((base, baseIndex) => (
         base.minions
-            .filter(minion => collectTeamworkSearchCards(ctx.state, ctx.playerId, minion.defId).length > 0)
+            .filter(minion => (Object.hasOwn(GRIMMS_NAMED_MINION_REFERENCES, minion.defId)
+                && getTeamworkReferencedDefIds(minion.defId).length === 0)
+                || collectTeamworkSearchCards(ctx.state, ctx.playerId, minion.defId).length > 0)
             .map(minion => ({
                 uid: minion.uid,
                 defId: minion.defId,
@@ -1005,6 +1010,10 @@ export function registerGrimmsFairyTalesInteractionHandlers(): void {
     registerInteractionHandler('grimms_fairy_tales_teamwork', (state, playerId, value, _data, _random, timestamp) => {
         const selected = findMinionChoice(state.core, value as MinionChoice | undefined);
         if (!selected) return { state, events: [] };
+        if (Object.hasOwn(GRIMMS_NAMED_MINION_REFERENCES, selected.minion.defId)
+            && getTeamworkReferencedDefIds(selected.minion.defId).length === 0) {
+            return { state, events: [buildAbilityFeedback(playerId, 'feedback.teamwork_no_named_minion', timestamp)] };
+        }
         const cards = collectTeamworkSearchCards(state.core, playerId, selected.minion.defId);
         const options = buildTeamworkCardOptions(state.core, cards);
         if (options.length === 0) return { state, events: [] };

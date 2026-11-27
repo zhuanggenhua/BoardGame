@@ -1,14 +1,19 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { initAllAbilities, resetAbilityInit } from '../../abilities';
-import { postProcessSystemEvents, SU_EVENTS } from '../../domain';
+import { postProcessSystemEvents, SmashUpDomain, SU_EVENTS } from '../../domain';
+import { replayMatchStateEvents } from '../../../../engine/pipeline';
+import { applyPlayerViewToState } from '../../../../engine/ai/playerView';
 import { clearRegistry } from '../../domain/abilityRegistry';
 import { buildMinionTargetOptions } from '../../domain/abilityHelpers';
 import { clearBaseAbilityRegistry } from '../../domain/baseAbilities';
-import { isMinionProtected } from '../../domain/ongoingEffects';
+import { interceptEvent, isMinionProtected } from '../../domain/ongoingEffects';
 import { getEffectivePower } from '../../domain/ongoingModifiers';
 import { hasCardActivatableAbility } from '../../domain/activationMetadata';
 import { SU_COMMANDS } from '../../domain/types';
+import { readActionEffectOrigin, readActionResolutionOrigin } from '../../domain/actionEffectProvenance';
+import { isAbilityRuntimeContinuationEvent, resumeAbilityRuntimeContinuationEvent } from '../../domain/abilityRuntime';
+import { createSmashUpEventSystem } from '../../domain/systems';
 import {
     applyEvents,
     getPromptMulti,
@@ -29,7 +34,7 @@ import {
     respondToPromptOptions,
     triggerBaseAbilityWithMS,
 } from '../helpers';
-import { runCommand } from '../testRunner';
+import { runCommand, smashUpTestSystems } from '../testRunner';
 
 const fixedRandom = {
     random: () => 0.5,
@@ -51,6 +56,13 @@ function chooseMinMaxingOpponentPrompt(state: any, targetPlayerId = '1') {
     const opponentOption = getPromptOptions(opponentPrompt).find((option: any) => option.value?.targetPlayerId === targetPlayerId);
     expect(opponentOption).toBeTruthy();
     return respondToPrompt(state, opponentOption.id, '0', fixedRandom as any);
+}
+
+function resumeTableTopAfterDraw(triggered: any, core: any, events = triggered.events) {
+    const committed = { ...triggered.matchState, core: applyEvents(core, events as any) };
+    const continuation = events.find(isAbilityRuntimeContinuationEvent);
+    expect(continuation).toBeTruthy();
+    return resumeAbilityRuntimeContinuationEvent(committed, continuation, fixedRandom as any)!.state;
 }
 
 describe('极客派系隐藏实现批', () => {
@@ -439,6 +451,34 @@ describe('极客派系隐藏实现批', () => {
         expect(resolved.finalState.core.players['1'].discard).toHaveLength(0);
     });
 
+    it('平衡借用行动时先完成子牌正文，再结算该行动的基地触发', () => {
+        const state = makeMatchState(makeState({
+            players: {
+                '0': makePlayer('0', { hand: [makeCard('minmax', 'geeks_min_maxing', 'action', '0')],
+                    deck: [makeCard('body-draw', 'wizard_neophyte', 'minion', '0'),
+                        makeCard('base-draw', 'pirate_first_mate', 'minion', '0')] }),
+                '1': makePlayer('1', { hand: [makeCard('temple', 'ancient_incas_temple_of_the_sun', 'action', '1')] }),
+            },
+            bases: [makeBase('base_machu_picchu', [])],
+        }));
+        const played = runCommand(state, { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'minmax' } });
+        const opponent = chooseMinMaxingOpponentPrompt(played.finalState);
+        const action = getSimpleChoicePrompt(opponent.finalState, 'geeks_min_maxing_action').options
+            .find((option: any) => option.value?.cardUid === 'temple');
+        const chosen = respondToPrompt(opponent.finalState, action.id, '0', fixedRandom as any);
+        const base = getSimpleChoicePrompt(chosen.finalState, 'geeks_min_maxing_base').options
+            .find((option: any) => option.value?.baseIndex === 0);
+        const resolved = respondToPrompt(chosen.finalState, base.id, '0', fixedRandom as any);
+        expect(resolved.success, resolved.error).toBe(true);
+        const draws = resolved.events.filter(event => event.type === SU_EVENTS.CARDS_DRAWN);
+        expect(draws.map(event => event.payload.cardUids)).toEqual([['body-draw'], ['base-draw']]);
+        expect(draws.map(event => ({ effect: readActionEffectOrigin(event)?.cardUid,
+            resolution: readActionResolutionOrigin(event)?.cardUid }))).toEqual([
+            { effect: 'temple', resolution: 'temple' }, { effect: undefined, resolution: 'temple' },
+        ]);
+        expect(resolved.finalState.core.bases[0].ongoingActions.some(card => card.uid === 'temple')).toBe(true);
+    });
+
     it('无限循环可额外打出无目标标准行动，并在结算后再选择是否收入手牌', () => {
         const state = makeMatchState(makeState({
             currentPlayerIndex: 0,
@@ -470,7 +510,18 @@ describe('极客派系隐藏实现批', () => {
         const restored = JSON.parse(JSON.stringify(played.finalState));
         const afterPlay = respondToPrompt(restored, justiceOption.id, '0', fixedRandom as any);
         expect(afterPlay.success).toBe(true);
-        expect(afterPlay.finalState.core.players['0'].discard.map((card) => card.uid)).toEqual(['loop-1', 'justice-1']);
+        // 子行动仍在选择去向，父行动也未完成；两张牌都不属于弃牌堆。
+        expect(afterPlay.finalState.core.players['0'].discard.map((card) => card.uid)).toEqual([]);
+        const pendingParent = afterPlay.finalState.core.resolvingActions?.find(entry => entry.card.uid === 'loop-1');
+        const pendingChild = afterPlay.finalState.core.resolvingActions?.find(entry => entry.card.uid === 'justice-1');
+        expect(pendingParent).toBeDefined();
+        expect(afterPlay.finalState.sys.resolution?.frames.find(frame => frame.id === pendingParent?.instanceId)?.metadata?.actionWork)
+            .toEqual([{ id: 'body', kind: 'body' }, { id: 'runtime:children', kind: 'child-body' }]);
+        const childPlayedEvent = afterPlay.events.find(event => event.type === SU_EVENTS.ACTION_PLAYED && event.payload.cardUid === 'justice-1');
+        expect(readActionResolutionOrigin(childPlayedEvent)?.instanceId).toBe(pendingParent?.instanceId);
+        expect(pendingChild?.parentInstanceId).toBe(pendingParent?.instanceId);
+        expect(afterPlay.finalState.sys.resolution?.frames.find(frame => frame.id === pendingChild?.instanceId)?.parentFrameId)
+            .toBe(pendingParent?.instanceId);
 
         const returnPrompt = getSimpleChoicePrompt(afterPlay.finalState, 'geeks_non_infinite_loop_return');
         expect(getPromptTitle(returnPrompt)).toBe('ui.geeks_non_infinite_loop_return_title');
@@ -480,6 +531,66 @@ describe('极客派系隐藏实现批', () => {
         const returned = respondToPrompt(afterPlay.finalState, 'return', '0', fixedRandom as any);
         expect(returned.finalState.core.players['0'].hand.map((card) => card.uid)).toEqual(['justice-1']);
         expect(returned.finalState.core.players['0'].discard.map((card) => card.uid)).toEqual(['loop-1']);
+    });
+
+    it('维尔反制事件携带被反制的行动实例，避免同一张牌重打时指错目标', () => {
+        const state = makeMatchState(makeState({
+            players: {
+                '0': makePlayer('0', { hand: [makeCard('action', 'wizard_mystic_studies', 'action', '0')] }),
+                '1': makePlayer('1', { hand: [makeCard('wil', 'geeks_wil_wheaton', 'minion', '1')] }),
+            },
+            bases: [makeBase('base_a', [])],
+        }));
+        const played = runCommand(state, { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'action' }, timestamp: 12 });
+        expect(played.success, played.error).toBe(true);
+        const openedFact = played.finalState.sys.eventStream?.entries.find(entry => entry.event.type === SU_EVENTS.ACTION_COUNTER_WINDOW_OPENED);
+        expect((openedFact?.event.payload as any)?.pending?.cardUid).toBe('action');
+        for (const viewer of ['0', '1', null] as const) {
+            const view = applyPlayerViewToState({ domain: SmashUpDomain, systems: smashUpTestSystems } as any,
+                played.finalState as any, viewer);
+            expect(view.sys.eventStream?.entries.find(entry => entry.event.type === SU_EVENTS.ACTION_COUNTER_WINDOW_OPENED)?.event.payload).toEqual({});
+        }
+        const instanceId = played.finalState.core.resolvingActions?.find(entry => entry.card.uid === 'action')?.instanceId;
+        expect(instanceId).toBeTruthy();
+        const counterPrompt = getSimpleChoicePrompt(played.finalState, 'smashup_action_counter_choose');
+        const wil = counterPrompt.options.find((option: any) => option.value?.cardUid === 'wil');
+        const chosen = respondToPrompt(played.finalState, wil.id, '1', fixedRandom as any);
+        const selectedFact = chosen.finalState.sys.eventStream?.entries.find(entry => entry.event.type === SU_EVENTS.ACTION_COUNTER_MINION_SELECTED);
+        expect((selectedFact?.event.payload as any)?.cardUid).toBe('wil');
+        for (const viewer of ['0', '1', null] as const) {
+            const view = applyPlayerViewToState({ domain: SmashUpDomain, systems: smashUpTestSystems } as any,
+                chosen.finalState as any, viewer);
+            const projected = view.sys.eventStream?.entries.find(entry => entry.event.type === SU_EVENTS.ACTION_COUNTER_MINION_SELECTED);
+            expect(projected?.event.payload).toEqual({});
+        }
+        const basePrompt = getSimpleChoicePrompt(chosen.finalState, 'smashup_action_counter_wil_base');
+        const chosenReplay = replayMatchStateEvents(SmashUpDomain, state, [...played.events, ...chosen.events] as any);
+        expect(getSimpleChoicePrompt(chosenReplay, 'smashup_action_counter_wil_base').playerId).toBe('1');
+        const base = basePrompt.options.find((option: any) => option.value?.baseIndex === 0);
+        const countered = respondToPrompt(chosen.finalState, base.id, '1', fixedRandom as any);
+        expect(countered.success, countered.error).toBe(true);
+        for (const viewer of ['0', '1', null] as const) {
+            const view = applyPlayerViewToState({ domain: SmashUpDomain, systems: smashUpTestSystems } as any,
+                countered.finalState as any, viewer);
+            for (const entry of view.sys.eventStream?.entries ?? []) {
+                if (entry.event.type === SU_EVENTS.ACTION_COUNTER_WINDOW_OPENED || entry.event.type === SU_EVENTS.ACTION_COUNTER_MINION_SELECTED) {
+                    expect(entry.event.payload).toEqual({});
+                }
+            }
+        }
+        const restored = respondToPrompt(JSON.parse(JSON.stringify(chosenReplay)), base.id, '1', fixedRandom as any);
+        expect(restored.success, restored.error).toBe(true);
+        expect(restored.finalState.core.players['0'].discard.filter(card => card.uid === 'action')).toHaveLength(1);
+        expect(countered.events).toContainEqual(expect.objectContaining({ type: SU_EVENTS.ACTION_COUNTERED,
+            payload: expect.objectContaining({ cardUid: 'action', actionResolutionInstanceId: instanceId }) }));
+        const counterIndex = countered.events.findIndex(event => event.type === SU_EVENTS.ACTION_COUNTERED);
+        const readyIndex = countered.events.findIndex(event => event.type === SU_EVENTS.ACTION_RESOLUTION_READY);
+        const finalIndex = countered.events.findIndex(event => event.type === SU_EVENTS.ACTION_RESOLUTION_FINALIZED);
+        expect(readyIndex).toBeGreaterThan(counterIndex);
+        expect(finalIndex).toBeGreaterThan(readyIndex);
+        expect(countered.finalState.sys.resolution?.frames.some(frame => frame.id === instanceId) ?? false).toBe(false);
+        expect(countered.finalState.core.resolvingActions?.some(entry => entry.instanceId === instanceId) ?? false).toBe(false);
+        expect(countered.finalState.core.players['0'].discard.filter(card => card.uid === 'action')).toHaveLength(1);
     });
 
     it('无限循环额外打出的行动若被反制，不应结算该行动或弹出回手提示', () => {
@@ -526,8 +637,132 @@ describe('极客派系隐藏实现批', () => {
 
         expect(getEffectivePower(countered.finalState.core, dragon, 0)).toBe(5);
         expect(getPromptsBySourceId(countered.finalState, 'geeks_non_infinite_loop_return')).toHaveLength(0);
-        expect(countered.finalState.core.players['0'].discard.map((card) => card.uid)).toEqual(['loop-1', 'justice-1']);
+        expect(countered.finalState.core.players['0'].discard.map((card) => card.uid)).toEqual(['justice-1', 'loop-1']);
         expect(countered.finalState.core.players['1'].discard.map((card) => card.uid)).toEqual(['force-1']);
+    });
+
+    it('运行时行动完成真实选择与后续事件后才关闭该续接工作', () => {
+        const state = makeMatchState(makeState({
+            currentPlayerIndex: 0,
+            players: {
+                '0': makePlayer('0', { factions: ['geeks', 'dragons'], hand: [makeCard('banned-1', 'geeks_banned_list', 'action', '0')] }),
+                '1': makePlayer('1', { factions: ['wizards', 'aliens'], hand: [makeCard('target-1', 'wizard_neophyte', 'minion', '1')] }),
+            },
+            turnOrder: ['0', '1'], bases: [makeBase('base_a', [])],
+        }));
+        const played = runCommand(state, { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'banned-1' } });
+        expect(played.success, played.error).toBe(true);
+        const entry = played.finalState.core.resolvingActions?.find(item => item.card.uid === 'banned-1');
+        expect(entry).toBeDefined();
+        expect(played.finalState.sys.resolution?.frames.find(frame => frame.id === entry?.instanceId)?.metadata?.actionWork)
+            .toEqual(expect.arrayContaining([{ id: 'body', kind: 'body' }, expect.objectContaining({ kind: 'continuation' })]));
+        expect(played.events.some(event => event.type === SU_EVENTS.ACTION_RESOLUTION_WORK_UPDATED && event.payload.completed.length)).toBe(false);
+
+        const prompt = getSimpleChoicePrompt(played.finalState, 'geeks_banned_list');
+        const choice = prompt.options.find((option: any) => option.value?.defId === 'wizard_neophyte');
+        expect(choice).toBeTruthy();
+        const resolved = respondToPrompt(JSON.parse(JSON.stringify(played.finalState)), choice.id, '0', fixedRandom as any);
+        expect(resolved.success, resolved.error).toBe(true);
+        const cardMovedIndex = resolved.events.findIndex(event => event.type === SU_EVENTS.CARD_TO_DECK_BOTTOM);
+        const bodyDoneIndex = resolved.events.findIndex(event => event.type === SU_EVENTS.ACTION_RESOLUTION_WORK_UPDATED
+            && event.payload.instanceId === entry?.instanceId && event.payload.completed.some(id => id.startsWith('runtime:')));
+        expect(cardMovedIndex).toBeGreaterThanOrEqual(0);
+        expect(bodyDoneIndex).toBeGreaterThan(cardMovedIndex);
+        expect(resolved.events.some(event => event.type === SU_EVENTS.ACTION_RESOLUTION_FINALIZED
+            && event.payload.instanceId === entry?.instanceId)).toBe(true);
+        expect(resolved.finalState.core.players['0'].discard.filter(card => card.uid === 'banned-1')).toHaveLength(1);
+    });
+
+    it('行动正文仍在选择时，基地的打出行动触发应等待正文结束', () => {
+        const state = makeMatchState(makeState({
+            players: {
+                '0': makePlayer('0', { factions: ['geeks', 'dragons'],
+                    hand: [makeCard('banned', 'geeks_banned_list', 'action', '0')],
+                    deck: [makeCard('draw', 'wizard_neophyte', 'minion', '0')] }),
+                '1': makePlayer('1', { factions: ['wizards', 'aliens'],
+                    hand: [makeCard('target', 'wizard_neophyte', 'minion', '1')] }),
+            },
+            bases: [makeBase('base_machu_picchu', [])],
+        }));
+        const played = runCommand(state, { type: SU_COMMANDS.PLAY_ACTION, playerId: '0',
+            payload: { cardUid: 'banned', targetBaseIndex: 0 } });
+        expect(played.success, played.error).toBe(true);
+        expect(played.finalState.core.players['0'].hand.some(card => card.uid === 'draw')).toBe(false);
+        const prompt = getSimpleChoicePrompt(played.finalState, 'geeks_banned_list');
+        const option = prompt.options.find((item: any) => item.value?.defId === 'wizard_neophyte');
+        expect(option).toBeTruthy();
+        const resolved = respondToPrompt(played.finalState, option.id, '0', fixedRandom as any);
+        expect(resolved.success, resolved.error).toBe(true);
+        const moveIndex = resolved.events.findIndex(event => event.type === SU_EVENTS.CARD_TO_DECK_BOTTOM);
+        const drawIndex = resolved.events.findIndex(event => event.type === SU_EVENTS.CARDS_DRAWN);
+        expect(moveIndex).toBeGreaterThanOrEqual(0);
+        expect(drawIndex).toBeGreaterThan(moveIndex);
+        expect(resolved.finalState.core.players['0'].discard.filter(card => card.uid === 'banned')).toHaveLength(1);
+    });
+
+    it('先提交领域事件的行动续接也登记工作并等待后续选择', () => {
+        const state = makeMatchState(makeState({
+            currentPlayerIndex: 0,
+            players: {
+                '0': makePlayer('0', { factions: ['wizards', 'dragons'],
+                    hand: [makeCard('portal', 'wizard_portal', 'action', '0')],
+                    deck: [makeCard('top', 'wizard_neophyte', 'minion', '0')] }),
+                '1': makePlayer('1', { factions: ['aliens', 'robots'] }),
+            },
+            bases: [makeBase('base_a', [])],
+        }));
+        const played = runCommand(state, { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'portal' } });
+        expect(played.success, played.error).toBe(true);
+        const entry = played.finalState.core.resolvingActions?.find(item => item.card.uid === 'portal');
+        expect(entry).toBeDefined();
+        expect(played.events.some(event => event.type === SU_EVENTS.ACTION_RESOLUTION_WORK_UPDATED
+            && event.payload.opened.some(item => item.kind === 'continuation'))).toBe(true);
+        expect(played.finalState.sys.resolution?.frames.find(frame => frame.id === entry?.instanceId)?.metadata?.actionWork)
+            .toEqual(expect.arrayContaining([{ id: 'body', kind: 'body' }, expect.objectContaining({ kind: 'continuation' })]));
+        const prompt = getSimpleChoicePrompt(played.finalState, 'wizard_portal_pick');
+        const option = prompt.options.find((item: any) => item.value?.cardUid === 'top');
+        expect(option).toBeTruthy();
+        const picked = respondToPromptOptions(JSON.parse(JSON.stringify(played.finalState)), [option.id], '0', fixedRandom as any);
+        expect(picked.success, picked.error).toBe(true);
+        expect(picked.finalState.core.players['0'].hand.some(card => card.uid === 'top')).toBe(true);
+        expect(picked.events.some(event => event.type === SU_EVENTS.ACTION_RESOLUTION_WORK_UPDATED
+            && event.payload.completed.includes('runtime:body'))).toBe(true);
+        expect(picked.events.some(event => event.type === SU_EVENTS.ACTION_RESOLUTION_FINALIZED
+            && event.payload.instanceId === entry?.instanceId)).toBe(true);
+        expect(picked.finalState.core.players['0'].discard.filter(card => card.uid === 'portal')).toHaveLength(1);
+    });
+
+    it('多位对手依次选择时，续接工作只在最后一次选择之后关闭', () => {
+        const state = makeMatchState(makeState({
+            currentPlayerIndex: 0,
+            players: {
+                '0': makePlayer('0', { factions: ['geeks', 'dragons'], hand: [makeCard('banned-1', 'geeks_banned_list', 'action', '0')] }),
+                '1': makePlayer('1', { factions: ['wizards', 'aliens'], hand: [makeCard('target-1', 'wizard_neophyte', 'minion', '1')] }),
+                '2': makePlayer('2', { factions: ['pirates', 'robots'], hand: [makeCard('target-2', 'pirate_first_mate', 'minion', '2')] }),
+            },
+            turnOrder: ['0', '1', '2'], bases: [makeBase('base_a', [])],
+        }));
+        const played = runCommand(state, { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'banned-1' } });
+        const entry = played.finalState.core.resolvingActions?.find(item => item.card.uid === 'banned-1');
+        expect(entry).toBeDefined();
+        const firstPrompt = getSimpleChoicePrompt(played.finalState, 'geeks_banned_list');
+        const firstChoice = firstPrompt.options.find((option: any) => option.value?.defId === 'wizard_neophyte');
+        expect(firstChoice).toBeTruthy();
+        const first = respondToPrompt(JSON.parse(JSON.stringify(played.finalState)), firstChoice.id, '0', fixedRandom as any);
+        expect(first.success, first.error).toBe(true);
+        expect(first.events.some(event => event.type === SU_EVENTS.ACTION_RESOLUTION_WORK_UPDATED && event.payload.completed.length)).toBe(false);
+        expect(first.finalState.sys.resolution?.frames.find(frame => frame.id === entry?.instanceId)?.metadata?.actionWork)
+            .toEqual(expect.arrayContaining([{ id: 'body', kind: 'body' }, expect.objectContaining({ kind: 'continuation' })]));
+        const secondPrompt = getSimpleChoicePrompt(first.finalState, 'geeks_banned_list');
+        const secondChoice = secondPrompt.options.find((option: any) => option.value?.defId === 'pirate_first_mate');
+        expect(secondChoice).toBeTruthy();
+        const second = respondToPrompt(JSON.parse(JSON.stringify(first.finalState)), secondChoice.id, '0', fixedRandom as any);
+        expect(second.success, second.error).toBe(true);
+        expect(second.events.filter(event => event.type === SU_EVENTS.ACTION_RESOLUTION_WORK_UPDATED
+            && event.payload.instanceId === entry?.instanceId && event.payload.completed.some(id => id.startsWith('runtime:')))).toHaveLength(1);
+        expect(second.events.some(event => event.type === SU_EVENTS.ACTION_RESOLUTION_FINALIZED
+            && event.payload.instanceId === entry?.instanceId)).toBe(true);
+        expect(second.finalState.core.players['0'].discard.filter(card => card.uid === 'banned-1')).toHaveLength(1);
     });
 
     it('无限循环打出会自己创建 prompt 的标准行动时，会先完成该行动交互再出现回手提示', () => {
@@ -560,7 +795,7 @@ describe('极客派系隐藏实现批', () => {
 
         const afterPlay = respondToPrompt(played.finalState, bannedOption.id, '0', fixedRandom as any);
         expect(getSimpleChoicePrompt(afterPlay.finalState, 'geeks_banned_list')).toBeTruthy();
-        expect(getPromptsBySourceId(afterPlay.finalState, 'geeks_non_infinite_loop_return')).toHaveLength(1);
+        expect(getPromptsBySourceId(afterPlay.finalState, 'geeks_non_infinite_loop_return')).toHaveLength(0);
 
         const bannedPrompt = getSimpleChoicePrompt(afterPlay.finalState, 'geeks_banned_list');
         const missOption = bannedPrompt.options.find((option: any) => option.value?.defId && option.value.defId !== 'wizard_zap');
@@ -574,6 +809,7 @@ describe('极客派系隐藏实现批', () => {
 
         const returned = respondToPrompt(afterBannedResolve.finalState, 'return', '0', fixedRandom as any);
         expect(returned.finalState.core.players['0'].hand.map((card) => card.uid)).toEqual(['banned-1']);
+        expect(returned.finalState.sys.resolution?.frames ?? []).toEqual([]);
         expect(returned.finalState.core.players['0'].discard.map((card) => card.uid)).toEqual(['loop-1']);
     });
 
@@ -611,7 +847,7 @@ describe('极客派系隐藏实现批', () => {
         expect(bannedOption).toBeTruthy();
 
         const afterPlay = respondToPrompt(played.finalState, bannedOption.id, '0', fixedRandom as any);
-        expect(getPromptsBySourceId(afterPlay.finalState, 'geeks_non_infinite_loop_return')).toHaveLength(1);
+        expect(getPromptsBySourceId(afterPlay.finalState, 'geeks_non_infinite_loop_return')).toHaveLength(0);
 
         const bannedPrompt = getSimpleChoicePrompt(afterPlay.finalState, 'geeks_banned_list');
         const fanOption = bannedPrompt.options.find((option: any) => option.value?.defId === 'geeks_fan');
@@ -728,13 +964,35 @@ describe('极客派系隐藏实现批', () => {
         const counterPrompt = getSimpleChoicePrompt(played.finalState, 'smashup_action_counter_choose');
         const forceOption = counterPrompt.options.find((option: any) => option.value?.cardUid === 'force-1');
         expect(forceOption).toBeTruthy();
+        const actionFrame = played.finalState.sys.resolution?.frames.find(frame => frame.kind === 'smashup-action-resolution');
+        const counterFrame = played.finalState.sys.resolution?.frames.find(frame => frame.kind === 'smashup-action-counter');
+        expect(actionFrame).toBeDefined();
+        expect(counterFrame?.parentFrameId).toBe(actionFrame?.id);
+        expect(played.finalState.sys.resolution?.activeFrameId).toBe(counterFrame?.id);
+        // 对手尚可反制时，原行动仍在结算，不可被弃牌堆效果消费。
+        expect(played.finalState.core.players['0'].discard.map(card => card.uid)).not.toContain('justice-1');
 
         const resolved = respondToPrompt(played.finalState, forceOption.id, '1', fixedRandom as any);
+        const targetInstanceId = played.finalState.core.resolvingActions?.find(entry => entry.card.uid === 'justice-1')?.instanceId;
+        const counterPlayed = resolved.events.find(event => event.type === SU_EVENTS.ACTION_PLAYED && event.payload.cardUid === 'force-1');
+        expect(readActionResolutionOrigin(counterPlayed)?.instanceId).toBe(targetInstanceId);
         const dragon = resolved.finalState.core.bases[0].minions.find((minion) => minion.uid === 'dragon-1')!;
 
         expect(getEffectivePower(resolved.finalState.core, dragon, 0)).toBe(5);
         expect(resolved.finalState.core.players['0'].discard.map((card) => card.uid)).toEqual(['justice-1']);
         expect(resolved.finalState.core.players['1'].discard.map((card) => card.uid)).toEqual(['force-1']);
+        const replayed = replayMatchStateEvents(SmashUpDomain, state, [...played.events, ...resolved.events] as any);
+        expect(replayed.core.players['0'].discard.map(card => card.uid)).toEqual(['justice-1']);
+        expect(replayed.core.players['1'].discard.map(card => card.uid)).toEqual(['force-1']);
+        expect(replayed.sys.resolution?.frames ?? []).toEqual([]);
+        expect(replayed.sys.interaction?.current).toBeUndefined();
+        const waitingReplay = replayMatchStateEvents(SmashUpDomain, state, played.events as any);
+        expect(waitingReplay.sys.resolution?.frames.some(frame => frame.kind === 'smashup-action-counter')).toBe(true);
+        expect((waitingReplay.sys.interaction?.current?.data as any)?.sourceId).toBe('smashup_action_counter_choose');
+        const continuedReplay = respondToPrompt(JSON.parse(JSON.stringify(waitingReplay)), forceOption.id, '1', fixedRandom as any);
+        expect(continuedReplay.success, continuedReplay.error).toBe(true);
+        expect(continuedReplay.finalState.core.players['0'].discard.map(card => card.uid)).toEqual(['justice-1']);
+        expect(continuedReplay.finalState.core.players['1'].discard.map(card => card.uid)).toEqual(['force-1']);
     });
 
     it('维尔的力量使 ongoing 行动无效时，会阻止附着并把该行动送入拥有者弃牌堆', () => {
@@ -771,6 +1029,32 @@ describe('极客派系隐藏实现批', () => {
         expect(fan.attachedActions).toHaveLength(0);
         expect(resolved.finalState.core.players['0'].discard.map((card) => card.uid)).toEqual(['expand-1']);
         expect(resolved.finalState.core.players['1'].discard.map((card) => card.uid)).toEqual(['force-1']);
+    });
+
+    it.each(['pass', 'counter'])('基地出牌触发与反制并存时结算帧不悬空（%s）', (response) => {
+        const state = makeMatchState(makeState({
+            players: {
+                '0': makePlayer('0', { hand: [makeCard('stasis', 'time_travelers_stasis_field', 'action', '0')] }),
+                '1': makePlayer('1', { hand: [makeCard('force', 'geeks_force_of_wil', 'action', '1')] }),
+            },
+            bases: [makeBase('base_the_workshop')],
+        }));
+        const played = runCommand(state, { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'stasis', targetBaseIndex: 0 } });
+        expect(played.success, played.error).toBe(true);
+        const prompt = getSimpleChoicePrompt(played.finalState, 'smashup_action_counter_choose');
+        const option = prompt.options.find((item: any) => response === 'pass' ? item.value?.pass : item.value?.cardUid === 'force');
+        expect(option).toBeDefined();
+        const resolved = respondToPrompt(played.finalState, option.id, '1', fixedRandom as any);
+        expect(resolved.success, resolved.error).toBe(true);
+        const frames = resolved.finalState.sys.resolution?.frames ?? [];
+        const ids = new Set(frames.map(frame => frame.id));
+        expect(frames.filter(frame => frame.parentFrameId && !ids.has(frame.parentFrameId))).toEqual([]);
+        expect(frames.some(frame => frame.kind === 'smashup-action-counter')).toBe(false);
+        expect(resolved.finalState.core.bases[0].ongoingActions.some(action => action.uid === 'stasis')).toBe(response === 'pass');
+        const replayed = replayMatchStateEvents(SmashUpDomain, state, [...played.events, ...resolved.events] as any);
+        expect(replayed.core.bases[0].ongoingActions.some(action => action.uid === 'stasis')).toBe(response === 'pass');
+        expect(replayed.sys.resolution?.frames.some(frame => frame.kind === 'smashup-action-counter') ?? false).toBe(false);
+        expect(replayed.sys.interaction?.current).toBeUndefined();
     });
 
     it('维尔会在对手打出行动时作为手牌 special 打到你选的基地，并让该行动无效', () => {
@@ -817,6 +1101,40 @@ describe('极客派系隐藏实现批', () => {
         expect(resolved.finalState.core.players['0'].discard.map((card) => card.uid)).toEqual(['justice-1']);
     });
 
+    it('旧反制交互恢复时先重建已有结算中牌的行动帧', () => {
+        const state = makeMatchState(makeState({
+            currentPlayerIndex: 0,
+            players: {
+                '0': makePlayer('0', { hand: [makeCard('justice-1', 'superheroes_justice_friends', 'action', '0')] }),
+                '1': makePlayer('1', { hand: [makeCard('force-1', 'geeks_force_of_wil', 'action', '1')] }),
+                '2': makePlayer('2', { hand: [makeCard('force-2', 'geeks_force_of_wil', 'action', '2')] }),
+            },
+            turnOrder: ['0', '1', '2'],
+            bases: [makeBase('base_a', [makeMinion('dragon-1', 'dragons_imperial_dragon', '0', 5)])],
+        }));
+        const played = runCommand(state, { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'justice-1' } });
+        const choice = getSimpleChoicePrompt(played.finalState, 'smashup_action_counter_choose').options
+            .find((option: any) => option.value?.cardUid === 'force-1');
+        expect(choice).toBeTruthy();
+        const snapshot = JSON.parse(JSON.stringify(played.finalState));
+        const legacyFrame = snapshot.sys.resolution.frames.find((frame: any) => frame.kind === 'smashup-action-counter');
+        snapshot.sys.resolution = undefined;
+        snapshot.sys.interaction.current.resolutionFrameId = undefined;
+        snapshot.sys.interaction.current.data.continuationContext = { stack: [legacyFrame.metadata.pending] };
+
+        const resumed = respondToPrompt(snapshot, choice.id, '1', fixedRandom as any);
+        expect(resumed.success, resumed.error).toBe(true);
+        const original = resumed.finalState.core.resolvingActions?.find(entry => entry.card.uid === 'justice-1');
+        const window = resumed.finalState.sys.resolution?.frames.find(frame =>
+            frame.kind === 'smashup-action-counter' && (frame.metadata?.pending as any)?.cardUid === 'justice-1');
+        expect(original).toBeDefined();
+        expect(resumed.finalState.sys.resolution?.frames.find(frame => frame.id === original?.instanceId)?.kind)
+            .toBe('smashup-action-resolution');
+        expect(window?.parentFrameId).toBe(original?.instanceId);
+        expect(getSimpleChoicePrompt(resumed.finalState, 'smashup_action_counter_choose').options
+            .some((option: any) => option.value?.cardUid === 'force-2')).toBe(true);
+    });
+
     it('维尔的力量可以反制另一张维尔的力量，被反制后的原行动会继续正常结算', () => {
         const state = makeMatchState(makeState({
             currentPlayerIndex: 0,
@@ -846,19 +1164,110 @@ describe('极客派系隐藏实现批', () => {
         const firstCounterPrompt = getSimpleChoicePrompt(played.finalState, 'smashup_action_counter_choose');
         const forceOneOption = firstCounterPrompt.options.find((option: any) => option.value?.cardUid === 'force-1');
         expect(forceOneOption).toBeTruthy();
+        const publicSys = createSmashUpEventSystem().playerView!(played.finalState, '2');
+        expect(publicSys.resolution?.frames.find(frame => frame.kind === 'smashup-action-counter')?.metadata).toBeUndefined();
+        const responderSys = createSmashUpEventSystem().playerView!(played.finalState, '1');
+        expect(responderSys.resolution?.frames.find(frame => frame.kind === 'smashup-action-counter')?.metadata).toBeDefined();
+        expect(played.finalState.sys.resolution?.frames.find(frame => frame.kind === 'smashup-action-counter')?.metadata).toBeDefined();
 
-        const afterForceOne = respondToPrompt(played.finalState, forceOneOption.id, '1', fixedRandom as any);
+        // 旧线上对局的反制栈保存在交互中；恢复时迁入正式结算帧。
+        const oldSnapshot = JSON.parse(JSON.stringify(played.finalState));
+        const legacyFrame = oldSnapshot.sys.resolution.frames.find((frame: any) => frame.kind === 'smashup-action-counter');
+        oldSnapshot.sys.resolution = undefined;
+        oldSnapshot.sys.interaction.current.resolutionFrameId = undefined;
+        oldSnapshot.sys.interaction.current.data.continuationContext = { stack: [legacyFrame.metadata.pending] };
+        const afterForceOne = respondToPrompt(oldSnapshot, forceOneOption.id, '1', fixedRandom as any);
         const secondCounterPrompt = getSimpleChoicePrompt(afterForceOne.finalState, 'smashup_action_counter_choose');
         const forceTwoOption = secondCounterPrompt.options.find((option: any) => option.value?.cardUid === 'force-2');
         expect(forceTwoOption).toBeTruthy();
+        const midwayReplay = replayMatchStateEvents(SmashUpDomain, state, [...played.events, ...afterForceOne.events] as any);
+        const replayPrompt = getSimpleChoicePrompt(midwayReplay, 'smashup_action_counter_choose');
+        expect(replayPrompt.playerId).toBe('2');
+        expect(replayPrompt.options.some((option: any) => option.value?.cardUid === 'force-2')).toBe(true);
+        const resumedMidway = respondToPrompt(JSON.parse(JSON.stringify(midwayReplay)), forceTwoOption.id, '2', fixedRandom as any);
+        expect(resumedMidway.success, resumedMidway.error).toBe(true);
+        expect(resumedMidway.finalState.core.players['0'].discard.map(card => card.uid)).toEqual(['justice-1']);
 
-        const resolved = respondToPrompt(afterForceOne.finalState, forceTwoOption.id, '2', fixedRandom as any);
+        const forceOne = afterForceOne.finalState.core.resolvingActions?.find(entry => entry.card.uid === 'force-1');
+        const forceFrame = afterForceOne.finalState.sys.resolution?.frames.find(frame => frame.id === forceOne?.instanceId);
+        const forceCounter = afterForceOne.finalState.sys.resolution?.frames.find(frame =>
+            frame.kind === 'smashup-action-counter' && (frame.metadata?.pending as any)?.cardUid === 'force-1');
+        const originalAction = afterForceOne.finalState.core.resolvingActions?.find(entry => entry.card.uid === 'justice-1');
+        const originalWindow = afterForceOne.finalState.sys.resolution?.frames.find(frame =>
+            frame.kind === 'smashup-action-counter' && (frame.metadata?.pending as any)?.cardUid === 'justice-1');
+        expect(originalWindow?.parentFrameId).toBe(originalAction?.instanceId);
+        expect(forceFrame?.kind).toBe('smashup-action-resolution');
+        expect(forceCounter?.parentFrameId).toBe(forceFrame?.id);
+
+        expect(afterForceOne.finalState.sys.resolution?.frames.filter(frame => frame.kind === 'smashup-action-counter')).toHaveLength(2);
+        expect((secondCounterPrompt.continuationContext as any).stack).toBeUndefined();
+        const counterView = createSmashUpEventSystem().playerView!(afterForceOne.finalState, '2');
+        expect(counterView.resolution?.frames.filter(frame => frame.kind === 'smashup-action-counter' && frame.metadata)).toHaveLength(2);
+        const unrelated = JSON.parse(JSON.stringify(afterForceOne.finalState));
+        unrelated.sys.interaction.current.playerId = '2';
+        unrelated.sys.interaction.current.resolutionFrameId = 'independent-frame';
+        unrelated.sys.resolution.frames.push({ id: 'independent-frame', kind: 'independent', ordering: 'explicit', status: 'running' });
+        const unrelatedView = createSmashUpEventSystem().playerView!(unrelated, '2');
+        expect(unrelatedView.resolution?.frames.filter(frame => frame.kind === 'smashup-action-counter' && frame.metadata)).toHaveLength(0);
+        const restored = JSON.parse(JSON.stringify(afterForceOne.finalState));
+        const resolved = respondToPrompt(restored, forceTwoOption.id, '2', fixedRandom as any);
+        const nestedLegacy = JSON.parse(JSON.stringify(afterForceOne.finalState));
+        const oldStack = nestedLegacy.sys.resolution.frames
+            .filter((frame: any) => frame.kind === 'smashup-action-counter')
+            .map((frame: any) => frame.metadata.pending);
+        nestedLegacy.sys.resolution = { activeFrameId: 'existing-parent', frames: [{
+            id: 'existing-parent', kind: 'existing-parent', ordering: 'explicit', status: 'running',
+        }] };
+        nestedLegacy.sys.interaction.current.resolutionFrameId = undefined;
+        nestedLegacy.sys.interaction.current.data.continuationContext = { stack: oldStack };
+        const migratedNested = respondToPrompt(nestedLegacy, forceTwoOption.id, '2', fixedRandom as any);
+        expect(migratedNested.success, migratedNested.error).toBe(true);
+        expect(migratedNested.finalState.sys.resolution?.frames.some(frame => frame.id === 'existing-parent')).toBe(true);
+        expect(migratedNested.finalState.sys.resolution?.frames.some(frame => frame.kind === 'smashup-action-counter')).toBe(false);
         const dragon = resolved.finalState.core.bases[0].minions.find((minion) => minion.uid === 'dragon-1')!;
 
         expect(getEffectivePower(resolved.finalState.core, dragon, 0)).toBe(7);
+        expect(resolved.finalState.sys.resolution?.frames ?? []).toEqual([]);
         expect(resolved.finalState.core.players['0'].discard.map((card) => card.uid)).toEqual(['justice-1']);
         expect(resolved.finalState.core.players['1'].discard.map((card) => card.uid)).toEqual(['force-1']);
         expect(resolved.finalState.core.players['2'].discard.map((card) => card.uid)).toEqual(['force-2']);
+        const replayed = replayMatchStateEvents(SmashUpDomain, state,
+            [...played.events, ...afterForceOne.events, ...resolved.events] as any);
+        expect(replayed.core.players['0'].discard.map(card => card.uid)).toEqual(['justice-1']);
+        expect(replayed.core.players['1'].discard.map(card => card.uid)).toEqual(['force-1']);
+        expect(replayed.core.players['2'].discard.map(card => card.uid)).toEqual(['force-2']);
+        expect(replayed.sys.resolution?.frames ?? []).toEqual([]);
+        expect(replayed.sys.interaction?.current).toBeUndefined();
+    });
+
+    it('多人反制窗口中首位玩家让过后，事件回放恢复下一位响应者', () => {
+        const state = makeMatchState(makeState({
+            players: {
+                '0': makePlayer('0', { hand: [makeCard('justice', 'superheroes_justice_friends', 'action', '0')] }),
+                '1': makePlayer('1', { hand: [makeCard('force-1', 'geeks_force_of_wil', 'action', '1')] }),
+                '2': makePlayer('2', { hand: [makeCard('force-2', 'geeks_force_of_wil', 'action', '2')] }),
+            },
+            turnOrder: ['0', '1', '2'], bases: [makeBase('base_a', [])],
+        }));
+        const played = runCommand(state, { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'justice' } });
+        const first = getSimpleChoicePrompt(played.finalState, 'smashup_action_counter_choose');
+        expect(first.playerId).toBe('1');
+        const passed = respondToPrompt(played.finalState, 'pass', '1', fixedRandom as any);
+        expect(passed.success, passed.error).toBe(true);
+        expect(getSimpleChoicePrompt(passed.finalState, 'smashup_action_counter_choose').playerId).toBe('2');
+        const replayed = replayMatchStateEvents(SmashUpDomain, state, [...played.events, ...passed.events] as any);
+        const replayPrompt = getSimpleChoicePrompt(replayed, 'smashup_action_counter_choose');
+        expect(replayPrompt.playerId).toBe('2');
+        const option = replayPrompt.options.find((entry: any) => entry.value?.cardUid === 'force-2');
+        expect(option).toBeTruthy();
+        const restored = respondToPrompt(JSON.parse(JSON.stringify(replayed)), option.id, '2', fixedRandom as any);
+        expect(restored.success, restored.error).toBe(true);
+        const counterResponse = getSimpleChoicePrompt(restored.finalState, 'smashup_action_counter_choose');
+        expect(counterResponse.playerId).toBe('1');
+        const settled = respondToPrompt(restored.finalState, 'pass', '1', fixedRandom as any);
+        expect(settled.success, settled.error).toBe(true);
+        expect(settled.finalState.core.players['0'].discard.map(card => card.uid)).toEqual(['justice']);
+        expect(settled.finalState.core.players['2'].discard.map(card => card.uid)).toEqual(['force-2']);
     });
 
     it('规则咬定者可以把基地上的持续行动移到另一基地，并保留原控制者语义', () => {
@@ -1165,10 +1574,7 @@ describe('极客派系隐藏实现批', () => {
             now: 1000,
         });
 
-        const afterDrawState = {
-            ...triggered.matchState!,
-            core: applyEvents(core, triggered.events as any),
-        };
+        const afterDrawState = resumeTableTopAfterDraw(triggered, core);
 
         const prompt = getSimpleChoicePrompt(afterDrawState, 'base_tabletop');
         const liveOptions = getPromptOptionsGenerator(prompt)?.(afterDrawState, prompt.data) ?? [];
@@ -1210,10 +1616,7 @@ describe('极客派系隐藏实现批', () => {
             now: 1000,
         });
 
-        const afterDrawState = {
-            ...triggered.matchState!,
-            core: applyEvents(core, triggered.events as any),
-        };
+        const afterDrawState = resumeTableTopAfterDraw(triggered, core);
         const prompt = getSimpleChoicePrompt(afterDrawState, 'base_tabletop');
         const liveOptions = getPromptOptionsGenerator(prompt)?.(afterDrawState, prompt.data) ?? [];
         expect(liveOptions.map((option) => option.value?.cardUid)).toEqual(['deck-1']);

@@ -9,7 +9,6 @@ import {
     buildBaseTargetOptions,
     buildMinionTargetOptions,
     buildStandardDrawEvents,
-    buildSemanticOngoingAttachEvents,
     buildValidatedDestroyEvents,
     buildValidatedMoveEvents,
     createSkipOption,
@@ -21,10 +20,11 @@ import { registerBaseAbility, registerExtended, type BaseAbilityContext, type Ba
 import { registerTrigger } from '../domain/ongoingEffects';
 import type { TriggerContext } from '../domain/ongoingEffects';
 import { canStartDuel, isMinionInActiveDuel, startDuelWithEvents } from '../domain/duel';
-import { validateActionPlaySemantics, validateDeckTopRegularMinionPlaySemantics } from '../domain/playLegality';
+import { validateActionPlaySemantics, validateDeckTopRegularMinionPlaySemantics, validateImmediateHandExtraMinionPlaySemantics } from '../domain/playLegality';
 import { actionLikeNeedsPlayBase, actionLikeNeedsPlayMinion } from '../domain/utils';
 import { buildActionPlayedEvent } from '../domain/actionPlayEvent';
-import { appendResolvedActionAbility } from '../domain/externalActionPlay';
+import { createPendingActionResolution, maybeQueueActionCounterWindow, resolvePendingActionExecution } from '../domain/actionCounter';
+import { beginActionResolutionFrame } from '../domain/actionResolutionFrame';
 import type {
     CardsDrawnEvent,
     CardInstance,
@@ -44,6 +44,7 @@ import {
     createEffectProgram,
     createPromptProgram,
     executeAbilityProgram,
+    isAbilityRuntimeContinuationEvent,
 } from '../domain/abilityRuntime';
 
 type MinionChoice = { minionUid: string; baseIndex: number; defId?: string };
@@ -348,8 +349,8 @@ function cowboysGoldInThemTharHillsOnPlay(ctx: AbilityContext): AbilityResult {
         createCowboysPromptContext(ctx.matchState, ctx.playerId, ctx.now, { topCards, random: ctx.random }),
     );
     return {
+        ...result,
         events: [inspectDeck(ctx.playerId, ctx.playerId, topCards.length, 'cowboys_gold_in_them_thar_hills', ctx.now)],
-        matchState: result.matchState,
     };
 }
 
@@ -1151,14 +1152,14 @@ const cowboysGoldActionMinionPromptProgram = createPromptProgram<GoldRuntimeProm
         );
     },
     onResolve: ({ state, context, value, timestamp }) => {
-        const selected = value as { minionUid?: string } | undefined;
-        if (!selected?.minionUid) return { events: [] };
+        const selected = value as { minionUid?: string; baseIndex?: number } | undefined;
+        if (!selected?.minionUid || typeof selected.baseIndex !== 'number') return { events: [] };
         return playGoldCard(
             state,
             context.playerId,
             context.chosenCard,
             context.remainingCards,
-            { targetMinionUid: selected.minionUid },
+            { targetBaseIndex: selected.baseIndex, targetMinionUid: selected.minionUid },
             context.random,
             timestamp,
         );
@@ -1542,23 +1543,30 @@ function canOfferGoldExtraPlay(core: SmashUpCore, playerId: PlayerId, chosenCard
     return validateActionPlaySemantics(core, playerId, { defId: chosenCard.defId }).valid;
 }
 
-function playGoldCard(
-    state: MatchState<SmashUpCore>,
-    playerId: PlayerId,
-    chosenCard: CardInstance,
-    remainingCards: CardInstance[],
-    targets: { baseIndex?: number; targetBaseIndex?: number; targetMinionUid?: string },
-    random: RandomFn,
-    now: number,
-): { matchState: MatchState<SmashUpCore>; events: SmashUpEvent[] } {
-    const prefixEvents = buildGoldDrawAndDeckEvents(state.core, playerId, chosenCard, remainingCards, now);
+interface GoldPlayAfterDrawContext {
+    matchState?: MatchState<SmashUpCore>;
+    playerId: PlayerId;
+    chosenCard: CardInstance;
+    targets: { baseIndex?: number; targetBaseIndex?: number; targetMinionUid?: string };
+    random?: RandomFn;
+    now: number;
+}
+
+const cowboysPlayGoldAfterDrawProgram = createEffectProgram<GoldPlayAfterDrawContext, SmashUpCore, SmashUpEvent>((context) => {
+    const { matchState: state, playerId, targets, random, now } = context;
+    if (!state || !random) throw new Error('牛仔抽牌后打出续接缺少局面或随机源');
+    const chosenCard = state.core.players[playerId]?.hand.find(card => card.uid === context.chosenCard.uid
+        && card.defId === context.chosenCard.defId && card.owner === context.chosenCard.owner);
+    if (!chosenCard) return { events: [] };
     if (chosenCard.type === 'minion') {
         const baseIndex = targets.baseIndex ?? 0;
+        if (!validateImmediateHandExtraMinionPlaySemantics(state.core, playerId, { cardUid: chosenCard.uid, baseIndex }).valid) {
+            return { events: [] };
+        }
         const minionDef = getCardDef(chosenCard.defId) as { power?: number } | undefined;
         return {
             matchState: state,
             events: [
-                ...prefixEvents,
                 {
                     type: SU_EVENTS.MINION_PLAYED,
                     payload: {
@@ -1578,17 +1586,21 @@ function playGoldCard(
     }
 
     if (chosenCard.type !== 'action') {
-        return { matchState: state, events: prefixEvents };
+        return { matchState: state, events: [] };
     }
 
-    const actionDef = getCardDef(chosenCard.defId) as { subtype?: string } | undefined;
+    if (!validateActionPlaySemantics(state.core, playerId, {
+        defId: chosenCard.defId, targetBaseIndex: targets.targetBaseIndex, targetMinionUid: targets.targetMinionUid,
+    }).valid) return { matchState: state, events: [] };
+
+    const actionPlayOrdinal = (state.core.players[playerId].actionCardsPlayedThisTurn ?? 0) + 1;
     const actionEvents: SmashUpEvent[] = [
-        ...prefixEvents,
         buildActionPlayedEvent({
             playerId,
             cardUid: chosenCard.uid,
             defId: chosenCard.defId,
             ownerId: chosenCard.owner,
+            actionPlayOrdinal,
             isExtraAction: true,
             targetBaseIndex: targets.targetBaseIndex,
             targetMinionUid: targets.targetMinionUid,
@@ -1596,33 +1608,25 @@ function playGoldCard(
         }) as SmashUpEvent,
     ];
 
-    if (actionDef?.subtype === 'ongoing' && targets.targetBaseIndex !== undefined) {
-        actionEvents.push(...buildSemanticOngoingAttachEvents(state, {
-            cardUid: chosenCard.uid,
-            defId: chosenCard.defId,
-            ownerId: chosenCard.owner,
-            ...(chosenCard.owner !== playerId ? { sourcePlayerId: playerId } : {}),
-            sourceKind: 'action',
-            targetBaseIndex: targets.targetBaseIndex,
-            targetMinionUid: targets.targetMinionUid,
-            onBlockedSourceDestination: 'discard',
-            now,
-        }));
-    }
+    const pending = createPendingActionResolution({ playerId, cardUid: chosenCard.uid, defId: chosenCard.defId,
+        ownerId: chosenCard.owner, actionPlayOrdinal, targetBaseIndex: targets.targetBaseIndex,
+        targetMinionUid: targets.targetMinionUid, now });
+    const actionState = beginActionResolutionFrame(state, pending);
+    const counterState = maybeQueueActionCounterWindow(actionState, pending, now);
+    if (counterState) return { matchState: counterState, events: actionEvents };
+    const result = resolvePendingActionExecution(actionState, pending, random, now);
+    return { matchState: result.state, events: [...actionEvents, ...result.events],
+        ...(result.events.some(isAbilityRuntimeContinuationEvent) ? { deferredContinuation: true } : {}) };
+}, { stableId: 'smashup:cowboys-play-gold-after-draw:v1' });
 
-    const appended = appendResolvedActionAbility({
-        state,
-        events: actionEvents,
-        playerId,
-        cardUid: chosenCard.uid,
-        defId: chosenCard.defId,
-        random,
-        timestamp: now,
-        baseIndex: targets.targetBaseIndex ?? 0,
-        targetBaseIndex: targets.targetBaseIndex,
-        targetMinionUid: targets.targetMinionUid,
-    });
-    return { matchState: appended.state, events: appended.events };
+function playGoldCard(
+    state: MatchState<SmashUpCore>, playerId: PlayerId, chosenCard: CardInstance, remainingCards: CardInstance[],
+    targets: { baseIndex?: number; targetBaseIndex?: number; targetMinionUid?: string }, random: RandomFn, now: number,
+): { matchState: MatchState<SmashUpCore>; events: SmashUpEvent[]; deferredContinuation: boolean } {
+    const prefixEvents = buildGoldDrawAndDeckEvents(state.core, playerId, chosenCard, remainingCards, now);
+    const continuation = createAbilityRuntimeContinuation({ matchState: state, playerId, chosenCard, targets, random, now },
+        cowboysPlayGoldAfterDrawProgram);
+    return { matchState: state, events: [...prefixEvents, continuation.createEvent(now)], deferredContinuation: true };
 }
 
 function isWinningOnBase(state: SmashUpCore, baseIndex: number, playerId: PlayerId): boolean {

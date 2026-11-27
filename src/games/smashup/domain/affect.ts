@@ -23,6 +23,7 @@ import type {
     TitanState,
 } from './types';
 import { SU_EVENTS } from './types';
+import { readActionEffectOrigin } from './actionEffectProvenance';
 
 export type AffectTargetKind = 'minion' | 'base' | 'ongoing' | 'attached_action' | 'titan';
 
@@ -286,7 +287,7 @@ export function buildAffectRecords(
                 lookup,
                 'destroy',
                 payload.reason,
-                resolveSourceMeta(payload as unknown as Record<string, unknown>, fallbackSourcePlayerId, payload.defId),
+                resolveSourceMeta(payload as unknown as Record<string, unknown>, fallbackSourcePlayerId, readActionEffectOrigin(event)?.defId),
             )];
         }
         case SU_EVENTS.MINION_CONTROL_CHANGED: {

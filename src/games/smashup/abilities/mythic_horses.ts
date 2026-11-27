@@ -3,6 +3,7 @@ import { createSimpleChoice, queueInteraction } from '../../../engine/systems/In
 import type { PromptOption } from '../../../engine/systems/InteractionSystem';
 import { registerAbility } from '../domain/abilityRegistry';
 import type { AbilityContext, AbilityResult } from '../domain/abilityRegistry';
+import { readActionEffectOrigin } from '../domain/actionEffectProvenance';
 import { registerInteractionHandler } from '../domain/abilityInteractionHandlers';
 import {
     addTempPower,
@@ -796,7 +797,10 @@ function handleFriendshipPowerTop(
 ) {
     const selected = value as BaseChoice;
     if (!selected.putOnDeckTop) return { state, events: [] };
-    const card = state.core.players[playerId]?.discard.find(entry => entry.defId === 'mythic_horses_friendship_power');
+    const origin = readActionEffectOrigin(_data);
+    const card = origin
+        ? state.core.resolvingActions?.find(entry => entry.instanceId === origin.instanceId)?.card
+        : state.core.players[playerId]?.discard.find(entry => entry.defId === 'mythic_horses_friendship_power');
     if (!card) return { state, events: [] };
     return {
         state,
@@ -805,7 +809,7 @@ function handleFriendshipPowerTop(
             payload: {
                 cardUid: card.uid,
                 defId: card.defId,
-                ownerId: playerId,
+                ownerId: card.owner,
                 reason: 'mythic_horses_friendship_power',
                 sourcePlayerId: playerId,
                 sourceCardUid: card.uid,

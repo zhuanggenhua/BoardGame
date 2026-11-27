@@ -21,7 +21,6 @@ import {
     peekDeckTop,
     buildStandardDrawEventsFromRuntimeContext,
     buildStandardDrawEvents,
-    buildSemanticOngoingAttachEvents,
     buildValidatedDestroyEvents,
 } from '../domain/abilityHelpers';
 import { SU_EVENTS } from '../domain/types';
@@ -31,9 +30,11 @@ import { registerTrigger } from '../domain/ongoingEffects';
 import { getCurrentTrackedCardTopSnapshot } from '../../../engine/systems/InteractionSystem';
 import type { InteractionDescriptor, PromptOption } from '../../../engine/systems/InteractionSystem';
 import { getCardDef, getBaseDef } from '../data/cards';
-import { appendResolvedActionAbility, getExternalActionEffectiveHandSize } from '../domain/externalActionPlay';
+import { getExternalActionEffectiveHandSize } from '../domain/externalActionPlay';
 import { validateActionPlaySemantics } from '../domain/playLegality';
 import { buildActionPlayedEvent } from '../domain/actionPlayEvent';
+import { createPendingActionResolution, maybeQueueActionCounterWindow, resolvePendingActionExecution } from '../domain/actionCounter';
+import { beginActionResolutionFrame } from '../domain/actionResolutionFrame';
 import { createCardObjectRef, createCardTransferEvent } from '../domain/objectProvenance';
 import type { MatchState, PlayerId } from '../../../engine/types';
 import {
@@ -614,11 +615,7 @@ function buildWizardExternalActionSetupEvents(
         }) as SmashUpEvent];
     }
     if (playMode === 'ongoing-base' || playMode === 'ongoing-minion') {
-        return [{
-            type: SU_EVENTS.CARD_REMOVED_FROM_DECK,
-            payload: { playerId: context.playerId, cardUid: context.cardUid, defId: context.defId, reason: 'wizard_neophyte' },
-            timestamp,
-        } as SmashUpEvent];
+        return [];
     }
     return [{
         type: SU_EVENTS.CARDS_DRAWN,
@@ -626,6 +623,35 @@ function buildWizardExternalActionSetupEvents(
         timestamp,
     } as SmashUpEvent];
 }
+
+type WizardPlayAfterSetupContext = {
+    matchState: MatchState<SmashUpCore>;
+    random: AbilityContext['random'];
+    playerId: PlayerId;
+    cardUid: string;
+    defId: string;
+    ownerId: PlayerId;
+    fromDeck: boolean;
+    timestamp: number;
+    targetBaseIndex?: number;
+    targetMinionUid?: string;
+};
+
+const wizardPlayAfterSetupProgram = createEffectProgram<WizardPlayAfterSetupContext, SmashUpCore, SmashUpEvent>(context => {
+    const { matchState, playerId, cardUid, defId, ownerId, fromDeck, targetBaseIndex, targetMinionUid, timestamp, random } = context;
+    const cards = fromDeck ? matchState.core.players[playerId]?.deck : matchState.core.players[playerId]?.hand;
+    if (!cards?.some(card => card.uid === cardUid && card.defId === defId && card.owner === ownerId)) return { events: [] };
+    const actionPlayOrdinal = (matchState.core.players[playerId].actionCardsPlayedThisTurn ?? 0) + 1;
+    const played = buildActionPlayedEvent({ playerId, cardUid, defId, ownerId, actionPlayOrdinal, fromDeck,
+        isExtraAction: true, targetBaseIndex, targetMinionUid, timestamp });
+    const pending = createPendingActionResolution({ playerId, cardUid, defId, ownerId, actionPlayOrdinal,
+        targetBaseIndex, targetMinionUid, fromDeck, now: timestamp });
+    const actionState = beginActionResolutionFrame(matchState, pending);
+    const counterState = maybeQueueActionCounterWindow(actionState, pending, timestamp);
+    if (counterState) return { events: [played], matchState: counterState };
+    const result = resolvePendingActionExecution(actionState, pending, random, timestamp);
+    return { events: [played, ...result.events], matchState: result.state };
+}, { stableId: 'smashup:wizard-external-action-after-setup:v1' });
 
 function resolveWizardExternalActionPlay(params: {
     context: WizardExternalActionContext;
@@ -654,52 +680,11 @@ function resolveWizardExternalActionPlay(params: {
     }
 
     const events = buildWizardExternalActionSetupEvents(context, playMode, timestamp);
-    events.push(buildActionPlayedEvent({
-        playerId: context.playerId,
-        cardUid: context.cardUid,
-        defId: context.defId,
-        ownerId: sourceCard.owner,
-        isExtraAction: true,
-        ...(typeof targetBaseIndex === 'number' ? { targetBaseIndex } : {}),
-        ...(targetMinionUid ? { targetMinionUid } : {}),
-        timestamp,
-    }));
-
-    if (playMode === 'ongoing-base' || playMode === 'ongoing-minion') {
-        if (typeof targetBaseIndex !== 'number') {
-            return { events: [], matchState: context.matchState };
-        }
-        if (playMode === 'ongoing-minion' && !targetMinionUid) {
-            return { events: [], matchState: context.matchState };
-        }
-        events.push(...buildSemanticOngoingAttachEvents(context.matchState, {
-            cardUid: context.cardUid,
-            defId: context.defId,
-            ownerId: sourceCard.owner,
-            ...(sourceCard.owner !== context.playerId ? { sourcePlayerId: context.playerId } : {}),
-            targetBaseIndex,
-            ...(targetMinionUid ? { targetMinionUid } : {}),
-            onBlockedSourceDestination: 'discard',
-            now: timestamp,
-        }));
-    }
-
-    const appended = appendResolvedActionAbility({
-        state: context.matchState,
-        events,
-        playerId: context.playerId,
-        cardUid: context.cardUid,
-        defId: context.defId,
-        random,
-        timestamp,
-        baseIndex: typeof targetBaseIndex === 'number' ? targetBaseIndex : 0,
-        targetMinionUid,
-        handSizeAfterPlay: context.matchState.core.players[context.playerId]?.hand.length ?? 0,
-    });
-    return {
-        events: appended.events,
-        matchState: appended.state,
-    };
+    const fromDeck = context.origin !== 'wizard_mass_enchantment' && (playMode === 'ongoing-base' || playMode === 'ongoing-minion');
+    events.push(createAbilityRuntimeContinuation({ matchState: context.matchState, random, playerId: context.playerId,
+        cardUid: context.cardUid, defId: context.defId, ownerId: sourceCard.owner, fromDeck,
+        targetBaseIndex, targetMinionUid, timestamp }, wizardPlayAfterSetupProgram).createEvent(timestamp));
+    return { events, matchState: context.matchState };
 }
 
 function attachContinuationData<T extends object>(

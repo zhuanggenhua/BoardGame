@@ -301,6 +301,47 @@ function hasSpecificSearchCandidate(
     });
 }
 
+function findCardLocation(
+    state: SmashUpCore,
+    cardUid: string,
+): { playerId: PlayerId; zone: 'hand' | 'deck' | 'discard' | 'resolution'; card: CardInstance } | undefined {
+    const resolving = state.resolvingActions?.find(entry => entry.card.uid === cardUid);
+    if (resolving) return { playerId: resolving.playerId, zone: 'resolution', card: resolving.card };
+    for (const [playerId, player] of Object.entries(state.players)) {
+        for (const zone of ['hand', 'deck', 'discard'] as const) {
+            const card = player[zone].find(candidate => candidate.uid === cardUid);
+            if (card) return { playerId, zone, card };
+        }
+    }
+    return undefined;
+}
+
+function buildTheLampBottomEvents(
+    state: SmashUpCore,
+    params: { playerId: PlayerId; cardUid: string; defId: string; baseIndex: number; now: number },
+): SmashUpEvent[] {
+    const resolving = state.resolvingActions?.find(entry => entry.card.uid === params.cardUid);
+    if (resolving) return [{
+        type: SU_EVENTS.ACTION_RESOLUTION_DESTINATION_CHANGED,
+        payload: { instanceId: resolving.instanceId, destination: 'deckBottom' },
+        timestamp: params.now,
+    }];
+    const location = findCardLocation(state, params.cardUid);
+    return buildValidatedCardToDeckBottomEvents(state, {
+        cardUid: params.cardUid,
+        defId: params.defId,
+        ownerId: location?.card.owner ?? params.playerId,
+        reason: 'aladdin_the_lamp',
+        now: params.now,
+        sourcePlayerId: params.playerId,
+        sourceCardUid: params.cardUid,
+        sourceDefId: params.defId,
+        sourceControllerId: params.playerId,
+        sourceBaseIndex: params.baseIndex,
+        ...(location ? { locationPlayerId: location.playerId, expectedLocation: location.zone } : {}),
+    });
+}
+
 function runSpecificSearchPrompt(
     ctx: AbilityContext,
     params: {
@@ -312,7 +353,20 @@ function runSpecificSearchPrompt(
     },
 ): AbilityResult {
     if (!hasSpecificSearchCandidate(ctx, params.targetDefId, params.zones)) {
-        return { events: [buildAbilityFeedback(ctx.playerId, 'feedback.no_valid_target', ctx.now)] };
+        return {
+            events: [
+                buildAbilityFeedback(ctx.playerId, 'feedback.no_valid_target', ctx.now),
+                ...(params.mode === 'theLamp'
+                    ? buildTheLampBottomEvents(ctx.state, {
+                        playerId: ctx.playerId,
+                        cardUid: ctx.cardUid,
+                        defId: ctx.defId,
+                        baseIndex: ctx.baseIndex,
+                        now: ctx.now,
+                    })
+                    : []),
+            ],
+        };
     }
     const result = executeAbilityProgram(aladdinSpecificSearchPromptProgram, {
         matchState: ctx.matchState,
@@ -1110,17 +1164,12 @@ const aladdinSpecificSearchPromptProgram = createPromptProgram<AladdinSpecificSe
         }
 
         if (context.mode === 'theLamp') {
-            events.push(...buildValidatedCardToDeckBottomEvents(state.core, {
+            events.push(...buildTheLampBottomEvents(state.core, {
+                playerId: context.playerId,
                 cardUid: context.sourceCardUid ?? '',
                 defId: context.sourceDefId ?? 'aladdin_the_lamp',
-                ownerId: context.playerId,
-                reason: 'aladdin_the_lamp',
+                baseIndex: context.sourceBaseIndex ?? 0,
                 now: timestamp,
-                sourcePlayerId: context.playerId,
-                sourceCardUid: context.sourceCardUid,
-                sourceDefId: context.sourceDefId,
-                sourceControllerId: context.playerId,
-                sourceBaseIndex: context.sourceBaseIndex,
             }));
         }
 
@@ -1163,17 +1212,12 @@ function theLamp(ctx: AbilityContext): AbilityResult {
     return {
         events: [
             ...search.events,
-            ...buildValidatedCardToDeckBottomEvents(ctx.state, {
+            ...buildTheLampBottomEvents(ctx.state, {
+                playerId: ctx.playerId,
                 cardUid: ctx.cardUid,
                 defId: ctx.defId,
-                ownerId: ctx.playerId,
-                reason: 'aladdin_the_lamp',
+                baseIndex: ctx.baseIndex,
                 now: ctx.now,
-                sourcePlayerId: ctx.playerId,
-                sourceCardUid: ctx.cardUid,
-                sourceDefId: ctx.defId,
-                sourceControllerId: ctx.playerId,
-                sourceBaseIndex: ctx.baseIndex,
             }),
         ],
     };
@@ -1247,10 +1291,12 @@ const wishPromptProgram = createPromptProgram<AbilityContext>({
         const { context, state, value, timestamp } = args;
         const choice = value as WishChoice;
         if (choice.skip || !choice.mode) return { events: [] };
+        const ownerId = state.core.resolvingActions?.find(entry => entry.card.uid === context.cardUid)?.card.owner
+            ?? context.playerId;
         const events: SmashUpEvent[] = [{
             type: SU_EVENTS.CARD_REMOVED_FROM_GAME,
             payload: {
-                playerId: context.playerId,
+                playerId: ownerId,
                 cardUid: context.cardUid,
                 defId: context.defId,
                 reason: 'aladdin_wish',

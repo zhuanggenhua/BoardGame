@@ -1,4 +1,4 @@
-import type { PlayerId } from '../../../engine/types';
+import type { MatchState, PlayerId, RandomFn } from '../../../engine/types';
 import { createSimpleChoice, queueInteraction, type PromptOption, type SimpleChoiceConfig, type SimpleChoiceTargetType } from '../../../engine/systems/InteractionSystem';
 import { registerAbilityProgram } from '../domain/abilityRegistry';
 import type { AbilityContext, AbilityResult } from '../domain/abilityRegistry';
@@ -437,6 +437,57 @@ function oogieBoogie(ctx: AbilityContext): AbilityResult {
     return { events: [] };
 }
 
+function buildShuffleCardIntoDeckEvents(
+    state: SmashUpCore,
+    playerId: PlayerId,
+    cardUid: string,
+    random: RandomFn,
+    now: number,
+): SmashUpEvent[] {
+    const player = state.players[playerId];
+    if (!player) return [];
+    const resolving = state.resolvingActions?.find(entry => entry.card.uid === cardUid);
+    if (resolving) return [{
+        type: SU_EVENTS.ACTION_RESOLUTION_DESTINATION_CHANGED,
+        payload: { instanceId: resolving.instanceId, destination: 'shuffleDeck', destinationPlayerId: playerId },
+        timestamp: now,
+    }];
+    const source = Object.entries(state.players).map(([sourcePlayerId, candidate]) => ({
+        sourcePlayerId: sourcePlayerId as PlayerId,
+        card: [...candidate.hand, ...candidate.deck, ...candidate.discard].find(candidateCard => candidateCard.uid === cardUid),
+    })).find(candidate => candidate.card);
+    if (!source?.card) return [];
+
+    const moveToDeckEvents = buildValidatedCardToDeckBottomEvents(state, {
+        cardUid,
+        defId: source.card.defId,
+        ownerId: playerId,
+        sourcePlayerId: source.sourcePlayerId,
+        sourceCardUid: cardUid,
+        sourceDefId: WINTER_SURPRISE,
+        sourceControllerId: playerId,
+        reason: WINTER_SURPRISE,
+        now,
+        expectedLocation: 'any',
+    });
+    if (moveToDeckEvents.length === 0) return [];
+
+    return [
+        ...moveToDeckEvents,
+        {
+            type: SU_EVENTS.DECK_REORDERED,
+            payload: {
+                playerId,
+                deckUids: random.shuffle([
+                    ...player.deck.filter(card => card.uid !== cardUid).map(card => card.uid),
+                    cardUid,
+                ]),
+            },
+            timestamp: now,
+        } as DeckReorderedEvent,
+    ];
+}
+
 function winterSurprise(ctx: AbilityContext): AbilityResult {
     const options = buildCharacterModifierCardOptions(ctx.state.players[ctx.playerId]?.discard ?? [], 'discard');
     if (ctx.matchState && options.length > 0) {
@@ -451,21 +502,7 @@ function winterSurprise(ctx: AbilityContext): AbilityResult {
         );
     }
     return {
-        events: [
-            ...buildValidatedCardToDeckBottomEvents(ctx.state, {
-                cardUid: ctx.cardUid,
-                defId: ctx.defId,
-                ownerId: ctx.playerId,
-                reason: WINTER_SURPRISE,
-                now: ctx.now,
-                sourcePlayerId: ctx.playerId,
-                sourceCardUid: ctx.cardUid,
-                sourceDefId: ctx.defId,
-                sourceControllerId: ctx.playerId,
-                sourceBaseIndex: ctx.baseIndex,
-                expectedLocation: 'any',
-            }),
-        ],
+        events: buildShuffleCardIntoDeckEvents(ctx.state, ctx.playerId, ctx.cardUid, ctx.random, ctx.now),
     };
 }
 
@@ -766,7 +803,7 @@ export function registerNightmareBeforeChristmasAbilities(): void {
         };
     });
 
-    registerInteractionHandler(`${WINTER_SURPRISE}_play_modifier`, (state, playerId, value, data, _random, timestamp) => {
+    registerInteractionHandler(`${WINTER_SURPRISE}_play_modifier`, (state, playerId, value, data, random, timestamp) => {
         const selected = value as NightmareCardChoice;
         const continuation = data?.continuationContext as { sourceCardUid?: string; sourceDefId?: string; sourceBaseIndex?: number } | undefined;
         const card = selected.cardUid && selected.defId
@@ -775,28 +812,23 @@ export function registerNightmareBeforeChristmasAbilities(): void {
                 && candidate.defId === selected.defId
                 && isCharacterModifier(candidate.defId))
             : undefined;
-        return {
-            state,
-            events: card && continuation?.sourceCardUid
-                ? [
-                    recoverCardsFromDiscard(playerId, [card.uid], WINTER_SURPRISE, timestamp),
-                    grantContextualExtraAction({ playerId, now: timestamp, matchState: state }, WINTER_SURPRISE, { restrictToCardUid: card.uid }),
-                    ...buildValidatedCardToDeckBottomEvents(state.core, {
-                        cardUid: continuation.sourceCardUid,
-                        defId: continuation.sourceDefId ?? WINTER_SURPRISE,
-                        ownerId: playerId,
-                        reason: WINTER_SURPRISE,
-                        now: timestamp,
-                        sourcePlayerId: playerId,
-                        sourceCardUid: continuation.sourceCardUid,
-                        sourceDefId: continuation.sourceDefId ?? WINTER_SURPRISE,
-                        sourceControllerId: playerId,
-                        sourceBaseIndex: continuation.sourceBaseIndex,
-                        expectedLocation: 'any',
-                    }),
-                ]
-                : [],
-        };
+        const events: SmashUpEvent[] = [];
+        if (card) {
+            events.push(
+                recoverCardsFromDiscard(playerId, [card.uid], WINTER_SURPRISE, timestamp),
+                grantContextualExtraAction({ playerId, now: timestamp, matchState: state }, WINTER_SURPRISE, { restrictToCardUid: card.uid }),
+            );
+        }
+        if (continuation?.sourceCardUid) {
+            events.push(...buildShuffleCardIntoDeckEvents(
+                state.core,
+                playerId,
+                continuation.sourceCardUid,
+                random,
+                timestamp,
+            ));
+        }
+        return { state, events };
     });
 
     registerInteractionHandler(`${BASE_HALLOWEEN_TOWN}_modifiers`, (state, playerId, value, data, random, timestamp) => {

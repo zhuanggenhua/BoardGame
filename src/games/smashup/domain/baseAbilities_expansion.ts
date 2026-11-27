@@ -7,11 +7,10 @@
  */
 
 import type { MatchState, PlayerId, RandomFn } from '../../../engine/types';
+import { destroyBatchReplacementResolved } from './destroyBatchFrame';
 import type {
     SmashUpCore,
     SmashUpEvent,
-    CardInstance,
-    CardsDrawnEvent,
     CardsDiscardedEvent,
     MinionPlayedEvent,
     PendingPostScoringAction,
@@ -47,6 +46,7 @@ import { registerProtection, registerTrigger } from './ongoingEffects';
 import type { ProtectionCheckContext, TriggerContext } from './ongoingEffects';
 import { getCardDef, getMinionDef, getBaseDef } from '../data/cards';
 import { getPlayerLabel } from './utils';
+import { isRulesStandardAction } from './standardAction';
 import {
     appendPendingPostScoringActions,
     getDeferredReplacementBaseDefId,
@@ -58,7 +58,7 @@ import {
     type BranchingChoiceOption,
     type BranchingChoiceUpgrade,
 } from './branchingChoice';
-import { executeAbilityProgram } from './abilityRuntime';
+import { createAbilityRuntimeContinuation, createEffectProgram, executeAbilityProgram } from './abilityRuntime';
 
 type MeanStreetsChoice = {
     minionUid?: string;
@@ -142,34 +142,29 @@ function buildTableTopDiscardOptions(
     }));
 }
 
-function buildHandAfterDrawEvents(
-    core: SmashUpCore,
-    playerId: PlayerId,
-    drawEvents: readonly SmashUpEvent[],
-): CardInstance[] {
-    const player = core.players[playerId];
-    if (!player) return [];
-
-    const drawnUids = drawEvents
-        .filter((event): event is CardsDrawnEvent => (
-            event.type === SU_EVENTS.CARDS_DRAWN
-            && event.payload.playerId === playerId
-        ))
-        .flatMap(event => event.payload.cardUids);
-    if (drawnUids.length === 0) {
-        return player.hand;
-    }
-
-    const cardsByUid = new Map(
-        [...player.hand, ...player.deck, ...player.discard]
-            .map(card => [card.uid, card] as const),
+/** 抽牌提交并经过替代效果后，才能确定强制弃牌的数量与候选。 */
+const tableTopDiscardAfterDraw = createEffectProgram<{
+    matchState?: MatchState<SmashUpCore>;
+    winnerId: PlayerId;
+    now: number;
+}, SmashUpCore, SmashUpEvent>((context) => {
+    const matchState = context.matchState;
+    if (!matchState) throw new Error('桌游桌弃牌续接缺少正式牌局状态');
+    const hand = matchState.core.players[context.winnerId]?.hand ?? [];
+    if (!hand.length) return { events: [] };
+    const requiredDiscardCount = Math.min(2, hand.length);
+    const interaction = createSimpleChoice(
+        `base_tabletop_${context.now}`, context.winnerId,
+        `桌游桌：选择 ${requiredDiscardCount} 张手牌弃掉`, buildTableTopDiscardOptions(hand),
+        { sourceId: 'base_tabletop', targetType: 'hand',
+            multi: { min: requiredDiscardCount, max: requiredDiscardCount },
+            responseValidationMode: 'live', titleKey: 'ui.base_tabletop_title' },
     );
-    const drawnCards = drawnUids
-        .map(uid => cardsByUid.get(uid))
-        .filter((card): card is CardInstance => card !== undefined);
-
-    return [...player.hand, ...drawnCards];
-}
+    interaction.data = { ...interaction.data, continuationContext: { requiredDiscardCount } };
+    interaction.data.optionsGenerator = (state) =>
+        buildTableTopDiscardOptions((state.core as SmashUpCore).players[context.winnerId]?.hand ?? []);
+    return { events: [], matchState: queueInteraction(matchState, interaction) };
+}, { stableId: 'smashup:base-tabletop-discard-after-draw:v1' });
 
 function isFirstMinionPlayedByPlayerAtBaseThisTurn(ctx: BaseAbilityContext): boolean {
     const player = ctx.state.players[ctx.playerId];
@@ -413,18 +408,12 @@ export function registerExpansionBaseAbilities(): void {
     });
 
     // ── 摇摆仙境（Boogie Wonderland）──────────────────────────
-    // 玩家回合开始时，可以额外打出一个力量 2 或更低的随从到这里。
-    registerBaseAbility('base_boogie_wonderland', 'onTurnStart', (ctx) => {
-        const player = ctx.state.players[ctx.playerId];
-        const hasEligibleMinion = player?.hand.some(card => {
-            const def = getMinionDef(card.defId);
-            return def !== undefined && def.power <= 2;
-        }) ?? false;
-        if (!hasEligibleMinion) return { events: [] };
-        return {
-            events: [grantContextualExtraMinion(ctx, 'base_boogie_wonderland', ctx.baseIndex, { powerMax: 2 })],
-        };
+    // AEG 原文限定标准行动影响打出者自己的一个或多个随从。
+    registerExtendedBase('base_boogie_wonderland', 'onMinionAffected', (ctx) => {
+        return { events: buildStandardDrawEvents(ctx.state, ctx.playerId, 1, ctx.random, ctx.now) };
     }, {
+        canTrigger: (ctx) => ctx.controllerId === ctx.playerId
+            && !!ctx.triggerCardDefId && isRulesStandardAction(getCardDef(ctx.triggerCardDefId)),
     });
 
     // ── 险恶街区（The Mean Streets）───────────────────────────
@@ -916,41 +905,11 @@ export function registerExpansionBaseAbilities(): void {
         if (!winner) return { events: [] };
 
         const drawEvents = buildStandardDrawEvents(ctx.state, winnerId, 3, ctx.random, ctx.now);
-        const handAfterDraw = buildHandAfterDrawEvents(ctx.state, winnerId, drawEvents);
-        if (handAfterDraw.length === 0) {
-            return { events: drawEvents };
-        }
-        if (!ctx.matchState) {
-            return { events: drawEvents };
-        }
-
-        const requiredDiscardCount = Math.min(2, handAfterDraw.length);
-        const interaction = createSimpleChoice(
-            `base_tabletop_${ctx.now}`,
-            winnerId,
-            `桌游桌：选择 ${requiredDiscardCount} 张手牌弃掉`,
-            buildTableTopDiscardOptions(handAfterDraw),
-            {
-                sourceId: 'base_tabletop',
-                targetType: 'hand',
-                multi: { min: requiredDiscardCount, max: requiredDiscardCount },
-                responseValidationMode: 'live',
-                titleKey: 'ui.base_tabletop_title',
-            },
+        if (!ctx.matchState) return { events: drawEvents };
+        const continuation = createAbilityRuntimeContinuation(
+            { matchState: ctx.matchState, winnerId, now: ctx.now }, tableTopDiscardAfterDraw,
         );
-        interaction.data = {
-            ...interaction.data,
-            continuationContext: { requiredDiscardCount },
-        };
-        interaction.data.optionsGenerator = (state) => {
-            const liveWinner = (state.core as SmashUpCore).players[winnerId];
-            return buildTableTopDiscardOptions(liveWinner?.hand ?? []);
-        };
-
-        return {
-            events: drawEvents,
-            matchState: queueInteraction(ctx.matchState, interaction),
-        };
+        return { events: [...drawEvents, continuation.createEvent(ctx.now)], matchState: ctx.matchState };
     }, {
     });
 
@@ -1195,6 +1154,7 @@ export function registerExpansionBaseAbilities(): void {
             ...interaction,
             data: {
                 ...interaction.data,
+                destroyBatchInteractionId: interaction.id,
                 continuationContext: {
                     minionUid: triggerMinionUid,
                     minionDefId: triggerMinionDefId,
@@ -1226,12 +1186,27 @@ export function registerExpansionBaseAbilities(): void {
         // 只拦截其他玩家来源；自己的效果与基地公共效果不应被挡掉
         if (ctx.sourcePlayerId === ctx.targetMinion.controller) return false;
         // 力量的 才受保护
-        const power = getEffectivePower(ctx.state, ctx.targetMinion, ctx.targetBaseIndex);
+        // 先计算已有力量效果，再以此判定城堡保护，避免保护与门槛互相递归。
+        const power = getEffectivePower(ctx.state, ctx.targetMinion, ctx.targetBaseIndex, {
+            excludedProtectionSourceDefId: 'base_beautiful_castle',
+        });
         return power >= 5;
     };
     registerProtection('base_beautiful_castle', 'destroy', beautifulCastleChecker);
     registerProtection('base_beautiful_castle', 'move', beautifulCastleChecker);
     registerProtection('base_beautiful_castle', 'affect', beautifulCastleChecker);
+
+    // POD 卡面明确按印刷力量判断，不能继承原版的当前力量门槛。
+    const beautifulCastlePodChecker = (ctx: ProtectionCheckContext): boolean => {
+        if (ctx.state.bases[ctx.targetBaseIndex]?.defId !== 'base_beautiful_castle_pod') return false;
+        if (ctx.sourcePlayerId === ctx.targetMinion.controller) return false;
+        const def = getCardDef(ctx.targetMinion.defId);
+        const printedPower = def?.type === 'minion' ? def.power : def?.type === 'fusion' ? def.minionPower : undefined;
+        return printedPower !== undefined && printedPower >= 5;
+    };
+    registerProtection('base_beautiful_castle_pod', 'destroy', beautifulCastlePodChecker);
+    registerProtection('base_beautiful_castle_pod', 'move', beautifulCastlePodChecker);
+    registerProtection('base_beautiful_castle_pod', 'affect', beautifulCastlePodChecker);
 
     // 卵室（Egg Chamber）：这里有 +1 力量指示物的随从不能被消灭
     registerProtection('base_egg_chamber', 'destroy', (ctx: ProtectionCheckContext): boolean => {
@@ -1935,28 +1910,25 @@ export function registerExpansionBaseInteractionHandlers(): void {
         const destroyerId = selected.destroyerId ?? ctx?.destroyerId;
 
         if (!minionUid || !minionDefId || fromBaseIndex === undefined) return { state, events: [] };
+        const closed = destroyBatchReplacementResolved(ctx?.destroySource?.destroyBatch, iData, timestamp);
 
         if (selected.move && houseBaseIndex !== undefined) {
             // 玩家选择移动到九命之屋
+            const moveEvents = buildValidatedBaseMoveEvents(state, {
+                minionUid, minionDefId, fromBaseIndex, toBaseIndex: houseBaseIndex,
+                sourcePlayerId: playerId, sourceDefId: 'base_house_of_nine_lives', sourceBaseIndex: houseBaseIndex,
+                reason: '九命之屋：随从移动到九命之屋而非被消灭', now: timestamp,
+            });
             return {
                 state,
-                events: buildValidatedBaseMoveEvents(state, {
-                    minionUid,
-                    minionDefId,
-                    fromBaseIndex,
-                    toBaseIndex: houseBaseIndex,
-                    sourcePlayerId: playerId,
-                    sourceDefId: 'base_house_of_nine_lives',
-                    sourceBaseIndex: houseBaseIndex,
-                    reason: '九命之屋：随从移动到九命之屋而非被消灭',
-                    now: timestamp,
-                }),
+                events: [...closed, ...moveEvents, ...(ctx?.destroySource?.destroyBatch && moveEvents.some(event => event.type === SU_EVENTS.MINION_MOVED)
+                    ? [{ type: SU_EVENTS.DESTROY_BATCH_MEMBER_RESOLVED, payload: { id: ctx.destroySource.destroyBatch.id, minionUid, outcome: 'prevented' as const }, timestamp } as SmashUpEvent] : [])],
             };
         } else {
             // 玩家选择不移动→恢复消灭事件
             return {
                 state,
-                events: buildValidatedDestroyEvents(state, {
+                events: [...closed, ...buildValidatedDestroyEvents(state, {
                     minionUid,
                     minionDefId,
                     fromBaseIndex,
@@ -1969,11 +1941,13 @@ export function registerExpansionBaseInteractionHandlers(): void {
                     sourceControllerId: ctx?.destroySource?.sourceControllerId ?? ctx?.destroySource?.sourcePlayerId ?? playerId,
                     sourceBaseIndex: ctx?.destroySource?.sourceBaseIndex,
                     sourceKind: ctx?.destroySource?.sourceKind,
+                    declinedReplacementSources: [...(ctx?.destroySource?.declinedReplacementSources ?? []), 'base_house_of_nine_lives'],
+                    destroyBatch: ctx?.destroySource?.destroyBatch,
                     targetSnapshot: {
                         ownerId,
                         controllerId,
                     },
-                }),
+                })],
             };
         }
     });

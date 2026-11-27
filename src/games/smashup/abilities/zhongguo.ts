@@ -1,4 +1,5 @@
 import { isRulesStandardAction } from '../domain/standardAction';
+import { markActionEffectEvents, readActionEffectOrigin } from '../domain/actionEffectProvenance';
 import type {
  MatchState, PlayerId, RandomFn } from '../../../engine/types';
 import {
@@ -424,7 +425,7 @@ function buildMinionMetadataUpdatedEvent(
     };
 }
 
-function buildDiscoMirrorEvents(
+function buildDiscoMirrorEventsUnmarked(
     state: SmashUpCore,
     event: SmashUpEvent,
     target: {
@@ -572,6 +573,18 @@ function buildDiscoMirrorEvents(
         default:
             return [];
     }
+}
+
+function buildDiscoMirrorEvents(
+    state: SmashUpCore,
+    event: SmashUpEvent,
+    target: { uid: string; defId: string; baseIndex: number; ownerId: PlayerId; controllerId: PlayerId },
+    sourceDefId: string,
+    now: number,
+): SmashUpEvent[] {
+    const events = buildDiscoMirrorEventsUnmarked(state, event, target, sourceDefId, now);
+    const origin = readActionEffectOrigin(event);
+    return origin ? markActionEffectEvents(events, origin, state) : events;
 }
 
 function collectAllMinions(state: SmashUpCore): CounterTransferCandidate[] {
@@ -4715,6 +4728,17 @@ const discoIWillSurvivePromptProgram = createPromptProgram<DiscoIWillSurviveCont
 });
 
 function discoGetDownTonight(ctx: AbilityContext): AbilityResult {
+    if (ctx.targetMinionUid) {
+        const target = collectAllMinions(ctx.state).find(candidate => candidate.uid === ctx.targetMinionUid
+            && (ctx.targetBaseIndex === undefined || candidate.baseIndex === ctx.targetBaseIndex));
+        if (!target) return { events: [buildAbilityFeedback(ctx.playerId, 'feedback.no_valid_targets', ctx.now)] };
+        return { events: [
+            addTempPower(target.uid, target.baseIndex, 2, 'disco_dancers_get_down_tonight', ctx.now, {
+                sourcePlayerId: ctx.playerId, sourceDefId: 'disco_dancers_get_down_tonight', sourceControllerId: ctx.playerId,
+            }),
+            ...buildStandardDrawEvents(ctx.state, ctx.playerId, 1, ctx.random, ctx.now),
+        ] };
+    }
     return runSimpleMinionEffect(ctx, {
         sourceDefId: 'disco_dancers_get_down_tonight',
         title: '就在今晚：选择一个随从 +2 战力',
@@ -5572,8 +5596,10 @@ export function registerZhongguoAbilities(): void {
     });
     registerTrigger('vigilantes_jacky_bill', 'onActionPlayed', jackyBillTrigger, {
         perInstance: true,
+        optional: true,
         playerContext: 'sourceController',
         sourceScope: 'triggerBase',
+        canTrigger: ctx => ctx.playerId !== ctx.sourceControllerId,
     });
     registerTrigger('vigilantes_foxy_green', 'onMinionAffected', foxyGreenTrigger, {
         perInstance: true,

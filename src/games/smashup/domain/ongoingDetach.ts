@@ -100,6 +100,7 @@ export function buildValidatedOngoingDetachEvents(
         reason: string;
         now: number;
         expectedLocation?: 'base' | 'minion' | 'any';
+        isDestruction?: boolean;
         clydeReturnToHand?: boolean;
         destination?: 'discard' | 'hand';
         targetBaseIndex?: number;
@@ -127,6 +128,7 @@ export function buildValidatedOngoingDetachEvents(
         ownerId: location.ownerId ?? params.ownerId,
         reason: params.reason,
         now: params.now,
+        isDestruction: params.isDestruction,
         clydeReturnToHand: params.clydeReturnToHand,
         destination: params.destination,
         targetBaseIndex: location.baseIndex,

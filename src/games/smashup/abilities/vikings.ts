@@ -12,7 +12,6 @@ import {
     buildMinionTargetOptions,
     buildPlayerTargetOptions,
     buildStandardDrawEvents,
-    buildSemanticOngoingAttachEvents,
     createSkipOption,
     findMinionOnBases,
     grantExtraAction,
@@ -45,7 +44,8 @@ import {
     type AbilityRuntimePromptResumeResult,
 } from '../domain/abilityRuntime';
 import { buildActionPlayedEvent } from '../domain/actionPlayEvent';
-import { appendResolvedActionAbility } from '../domain/externalActionPlay';
+import { createPendingActionResolution, maybeQueueActionCounterWindow, resolvePendingActionExecution } from '../domain/actionCounter';
+import { beginActionResolutionFrame } from '../domain/actionResolutionFrame';
 
 type PlayerChoice = { targetPlayerId: PlayerId };
 type HandChoice = { cardUid: string; defId: string; ownerId: PlayerId };
@@ -1297,6 +1297,26 @@ function isRaidingPartyPlayable(card: CardInstance): boolean {
     return ((getCardDef(card.defId) as any)?.power ?? 99) <= 4;
 }
 
+type VikingRaidingActionContext = {
+    matchState: MatchState<SmashUpCore>; random: RandomFn; playerId: PlayerId;
+    cardUid: string; defId: string; ownerId: PlayerId; targetBaseIndex?: number; targetMinionUid?: string; timestamp: number;
+};
+
+const vikingRaidingActionProgram = createEffectProgram<VikingRaidingActionContext, SmashUpCore, SmashUpEvent>(context => {
+    const { matchState, random, playerId, cardUid, defId, ownerId, targetBaseIndex, targetMinionUid, timestamp } = context;
+    if (!matchState.core.players[playerId]?.hand.some(card => card.uid === cardUid && card.defId === defId && card.owner === ownerId)) return { events: [] };
+    const actionPlayOrdinal = (matchState.core.players[playerId].actionCardsPlayedThisTurn ?? 0) + 1;
+    const played = buildActionPlayedEvent({ playerId, cardUid, defId, ownerId, actionPlayOrdinal, isExtraAction: true,
+        targetBaseIndex, targetMinionUid, timestamp });
+    const pending = createPendingActionResolution({ playerId, cardUid, defId, ownerId, actionPlayOrdinal,
+        targetBaseIndex, targetMinionUid, now: timestamp });
+    const actionState = beginActionResolutionFrame(matchState, pending);
+    const counterState = maybeQueueActionCounterWindow(actionState, pending, timestamp);
+    if (counterState) return { events: [played], matchState: counterState };
+    const result = resolvePendingActionExecution(actionState, pending, random, timestamp);
+    return { events: [played, ...result.events], matchState: result.state };
+}, { stableId: 'smashup:vikings-raiding-action-after-transfer:v1' });
+
 function playRaidingPartyCard(
     state: MatchState<SmashUpCore>,
     playerId: PlayerId,
@@ -1342,53 +1362,10 @@ function playRaidingPartyCard(
         };
     }
 
-    const actionDef = getCardDef(selected.defId) as { subtype?: string } | undefined;
-    const actionEvents: SmashUpEvent[] = [
-        transferEvent,
-        ...prefixEvents,
-        buildActionPlayedEvent({
-            playerId,
-            cardUid: selected.cardUid,
-            defId: selected.defId,
-            ownerId: selected.ownerId,
-            isExtraAction: true,
-            targetBaseIndex: targets.targetBaseIndex,
-            targetMinionUid: targets.targetMinionUid,
-            timestamp,
-        }) as SmashUpEvent,
-    ];
-
-    if (actionDef?.subtype === 'ongoing' && targets.targetBaseIndex !== undefined) {
-        actionEvents.push(...buildSemanticOngoingAttachEvents(state, {
-            cardUid: selected.cardUid,
-            defId: selected.defId,
-            ownerId: selected.ownerId,
-            ...(selected.ownerId !== playerId ? { sourcePlayerId: playerId } : {}),
-            sourceKind: 'action',
-            targetBaseIndex: targets.targetBaseIndex,
-            targetMinionUid: targets.targetMinionUid,
-            onBlockedSourceDestination: 'discard',
-            now: timestamp,
-        }));
-    }
-
-    const appended = appendResolvedActionAbility({
-        state,
-        events: actionEvents,
-        playerId,
-        cardUid: selected.cardUid,
-        defId: selected.defId,
-        random,
-        timestamp,
-        baseIndex: targets.targetBaseIndex ?? 0,
-        targetBaseIndex: targets.targetBaseIndex,
-        targetMinionUid: targets.targetMinionUid,
-    });
-
-    return {
-        state: appended.state,
-        events: appended.events,
-    };
+    const continuation = createAbilityRuntimeContinuation({ matchState: state, random, playerId,
+        cardUid: selected.cardUid, defId: selected.defId, ownerId: selected.ownerId,
+        targetBaseIndex: targets.targetBaseIndex, targetMinionUid: targets.targetMinionUid, timestamp }, vikingRaidingActionProgram);
+    return { state, events: [transferEvent, ...prefixEvents, continuation.createEvent(timestamp)] };
 }
 
 function transferCard(

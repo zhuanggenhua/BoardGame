@@ -249,11 +249,17 @@ describe('哥布林能力', () => {
             now: 1000,
         });
 
-        expect(result.events).toContainEqual(expect.objectContaining({
+        expect(result.events.some(event => event.type === SU_EVENTS.ACTION_PLAYED)).toBe(false);
+        const prompt = getFirstPrompt(result.matchState!);
+        const play = getPromptOptions(prompt).find(option => option.value?.play === true);
+        expect(play).toBeDefined();
+        const chosen = respondToPrompt(result.matchState!, play!.id, '0', randomSequence([0.1]));
+        expect(chosen.success, chosen.error).toBe(true);
+        expect(chosen.events).toContainEqual(expect.objectContaining({
             type: SU_EVENTS.ACTION_PLAYED,
             payload: expect.objectContaining({ cardUid: 'luck-1', isExtraAction: true }),
         }));
-        expect(result.events).not.toContainEqual(expect.objectContaining({
+        expect(chosen.events).not.toContainEqual(expect.objectContaining({
             type: SU_EVENTS.ONGOING_DETACHED,
             payload: expect.objectContaining({ cardUid: 'helmet-1' }),
         }));
@@ -304,6 +310,7 @@ describe('哥布林能力', () => {
         const prompt = getFirstPrompt(result.matchState!);
         expect(getPromptHandlerData(prompt).autoResolveIfSingle).toBe(false);
         const discardOption = getPromptOptions(prompt).find(option => option.value?.cardUid === 'discard-me');
+        expect(getPromptHandlerData(prompt).targetType).toBe('hand');
         expect(discardOption).toBeDefined();
 
         const resolved = respondToPrompt(result.matchState!, discardOption.id, '0', randomSequence([0.9]));

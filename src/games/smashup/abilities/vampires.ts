@@ -15,7 +15,6 @@ import {
     buildValidatedDestroyEvents,
     addTempPower,
     addPermanentPower,
-    buildStandardDrawEventsFromRuntimeContext,
     buildStandardDrawEvents,
     createSkipOption,
 } from '../domain/abilityHelpers';
@@ -30,6 +29,8 @@ import type { MinionPlayedEvent } from '../domain/types';
 import type { MatchState, PlayerId } from '../../../engine/types';
 import { matchesDefId } from '../domain/utils';
 import { buildActionPlayedEvent } from '../domain/actionPlayEvent';
+import { createPendingActionResolution, maybeQueueActionCounterWindow, resolvePendingActionExecution } from '../domain/actionCounter';
+import { beginActionResolutionFrame } from '../domain/actionResolutionFrame';
 import { buildBuryCardEvents } from '../domain/bury';
 import {
     createAbilityRuntimeContinuation,
@@ -398,6 +399,7 @@ function registerVampirePodOngoingEffects(): void {
     }, {
         optional: true,
         global: true,
+        globalZones: ['hand'],
         playerContext: 'sourceController',
         canTrigger: sourceIsDestroyer,
     });
@@ -424,6 +426,7 @@ function registerVampirePodOngoingEffects(): void {
     }, {
         optional: true,
         global: true,
+        globalZones: ['hand'],
         playerContext: 'sourceController',
         canTrigger: sourceIsDestroyer,
     });
@@ -440,14 +443,16 @@ function registerVampirePodOngoingEffects(): void {
 
         const result = executeAbilityProgram(
             vampireFledglingPodBurySourcePromptProgram,
-            createVampirePromptContext(ctx.matchState!, destroyerId, now),
+            createVampirePromptContext(ctx.matchState!, destroyerId, now, { destroyedMinionUid: ctx.triggerMinionUid }),
         );
         return { events: result.events, matchState: result.matchState ?? ctx.matchState! } as any;
     }, {
         optional: true,
         global: true,
+        globalZones: ['hand', 'discard'],
+        handTiming: true,
         playerContext: 'sourceController',
-        canTrigger: sourceIsDestroyer,
+        canTrigger: ctx => sourceIsDestroyer(ctx) && ctx.sourceCardUid !== ctx.triggerMinionUid,
     });
 
     // Stakeout POD restriction: block minions power>=3 when active
@@ -1169,6 +1174,30 @@ const vampireCountPodAddCounterPromptProgram = createPromptProgram<VampireCountP
     },
 });
 
+function playVampireTriggeredAction(state: MatchState<SmashUpCore>, playerId: PlayerId,
+    context: { cardUid: string; defId: string; ownerId: PlayerId; baseIndex?: number },
+    random: AbilityContext['random'], timestamp: number) {
+    const card = state.core.players[playerId]?.hand.find(item => item.uid === context.cardUid && item.defId === context.defId && item.owner === context.ownerId);
+    if (!card) return { events: [], matchState: state };
+    const actionPlayOrdinal = (state.core.players[playerId].actionCardsPlayedThisTurn ?? 0) + 1;
+    const played = buildActionPlayedEvent({ playerId, cardUid: card.uid, defId: card.defId, ownerId: card.owner,
+        actionPlayOrdinal, isExtraAction: true, targetBaseIndex: context.baseIndex, timestamp });
+    const pending = createPendingActionResolution({ playerId, cardUid: card.uid, defId: card.defId, ownerId: card.owner,
+        actionPlayOrdinal, targetBaseIndex: context.baseIndex, sourceBaseIndex: context.baseIndex,
+        ...(card.defId === 'vampire_mad_monster_party_pod' ? { resolutionKind: 'hand_special' as const } : {}), now: timestamp });
+    const actionState = beginActionResolutionFrame(state, pending);
+    const counterState = maybeQueueActionCounterWindow(actionState, pending, timestamp);
+    if (counterState) return { events: [played], matchState: counterState };
+    const result = resolvePendingActionExecution(actionState, pending, random, timestamp);
+    return { events: [played, ...result.events], matchState: result.state };
+}
+
+function vampireMadMonsterPartyPodSpecial(ctx: AbilityContext): AbilityResult {
+    const base = ctx.state.bases[ctx.baseIndex];
+    return { events: (base?.minions ?? []).filter(minion => minion.controller === ctx.playerId)
+        .map(minion => addPowerCounter(minion.uid, ctx.baseIndex, 1, 'vampire_mad_monster_party_pod', ctx.now)) };
+}
+
 const vampireBuffetPodPlayPromptProgram = createPromptProgram<VampireBuffetPodPlayPromptContext>({
     sourceId: 'vampire_buffet_pod_play',
     buildInteraction: (context) => createSimpleChoice(
@@ -1182,20 +1211,9 @@ const vampireBuffetPodPlayPromptProgram = createPromptProgram<VampireBuffetPodPl
         { sourceId: 'vampire_buffet_pod_play', targetType: 'button', displayCard: { defId: context.defId, cardUid: context.cardUid }, titleKey: 'ui.vampire_buffet_pod_play_title' },
     ),
     onResolve: (args) => {
-        const { state, context, value, playerId, timestamp } = args;
+        const { state, context, value, playerId, random, timestamp } = args;
         if ((value as { skip?: boolean } | undefined)?.skip) return { events: [] };
-        const events: SmashUpEvent[] = [
-            buildActionPlayedEvent({
-                playerId,
-                cardUid: context.cardUid,
-                defId: context.defId,
-                ownerId: context.ownerId,
-                isExtraAction: true,
-                timestamp,
-            }) as any,
-        ];
-        events.push(...buildStandardDrawEventsFromRuntimeContext(args, playerId, 2));
-        return { events };
+        return playVampireTriggeredAction(state, playerId, context, random, timestamp);
     },
 });
 
@@ -1211,27 +1229,11 @@ const vampireMadMonsterPartyPodPlayPromptProgram = createPromptProgram<VampireMa
         ] as any[],
         { sourceId: 'vampire_mad_monster_party_pod_play', targetType: 'button', displayCard: { defId: context.defId, cardUid: context.cardUid }, titleKey: 'ui.vampire_mad_monster_party_pod_play_title' },
     ),
-    onResolve: ({ state, context, value, playerId, timestamp }) => {
+    onResolve: ({ state, context, value, playerId, random, timestamp }) => {
         if ((value as { skip?: boolean } | undefined)?.skip) return { events: [] };
         const base = state.core.bases[context.baseIndex];
         if (!base) return { events: [] };
-        const events: SmashUpEvent[] = [
-            buildActionPlayedEvent({
-                playerId,
-                cardUid: context.cardUid,
-                defId: context.defId,
-                ownerId: context.ownerId,
-                isExtraAction: true,
-                targetBaseIndex: context.baseIndex,
-                timestamp,
-            }) as any,
-        ];
-        for (const minion of base.minions) {
-            if (minion.controller === playerId) {
-                events.push(addPowerCounter(minion.uid, context.baseIndex, 1, 'vampire_mad_monster_party_pod', timestamp));
-            }
-        }
-        return { events };
+        return playVampireTriggeredAction(state, playerId, context, random, timestamp);
     },
 });
 

@@ -84,6 +84,7 @@ import { resolveOnPlay, resolveSpecial, resolveTalent, resolveOnDestroy, resolve
 import type { AbilityContext } from './abilityRegistry';
 import { getActiveBaseAbilitySources, triggerActiveBaseAbilities } from './baseAbilities';
 import { collectExtendedBaseAbilityTriggers } from './baseAbilityQueue';
+import { actionInteractionIds, markActionEffectResult, markActionTriggerQueue, readActionAffectedMinion, readActionEffectOrigin, readActionResolutionOrigin } from './actionEffectProvenance';
 import { fireTriggers, collectTriggers } from './ongoingEffects';
 import { getEffectivePower } from './ongoingModifiers';
 import { maybeResolveReactionQueue } from './reactionQueue';
@@ -103,14 +104,15 @@ import {
 } from './reduce';
 import { buildAffectRecords, type AffectRecord } from './affect';
 import { buildActionPlayedEvent } from './actionPlayEvent';
+import { beginActionResolutionFrame } from './actionResolutionFrame';
 import {
     filterSemanticProtectedAffectEvents,
     resolveSemanticMinionEventProtectionBlock,
 } from './effectSemantics';
 import {
     createPendingActionResolution,
+    deferPendingActionExecution,
     maybeQueueActionCounterWindow,
-    resolvePendingActionExecution,
 } from './actionCounter';
 import { getSmashUpReactionWindowContext } from './reactionWindowState';
 import { createSimpleChoice, queueInteraction } from '../../../engine/systems/InteractionSystem';
@@ -330,7 +332,7 @@ export function execute(
     state: MatchState<SmashUpCore>,
     command: SmashUpCommand,
     random: RandomFn,
-    options?: { destroyAttachedActionAtTurnEnd?: boolean },
+    options?: { destroyAttachedActionAtTurnEnd?: boolean; deferPostProcessing?: boolean },
 ): SmashUpEvent[] {
     const now = typeof command.timestamp === 'number' ? command.timestamp : 0;
     const _core = state.core;
@@ -347,6 +349,9 @@ export function execute(
     if (updatedState) {
         state.sys = updatedState.sys;
     }
+
+    // 内层命令的事件将由外层管线统一后处理，避免同一影响触发重复入队。
+    if (options?.deferPostProcessing) return events;
 
     if (command.type === SU_COMMANDS.REACTION_PASS) {
         return events;
@@ -543,7 +548,6 @@ function executeCommand(
                     command.payload.targetMinionUid,
                 )
                 : null;
-            const def = getCardDef(card.defId) as ActionCardDef | FusionCardDef | undefined;
             const events: SmashUpEvent[] = [];
             let updatedState: MatchState<SmashUpCore> | undefined;
             const specificExtraActionPlay = findSpecificExtraActionPlay(workingState.core.players[command.playerId], {
@@ -552,6 +556,8 @@ function executeCommand(
                 targetBaseIndex: command.payload.targetBaseIndex,
                 targetMinionUid: command.payload.targetMinionUid,
             });
+            const destinationOverride = fromDiscard && discardActionPlay?.sourceId.startsWith('diy_clowns_')
+                ? 'deckBottom' as const : undefined;
 
             const event = buildActionPlayedEvent({
                 playerId: command.playerId,
@@ -568,6 +574,7 @@ function executeCommand(
                     || undefined,
                 fromDiscard,
                 fromStored,
+                destinationOverride,
                 discardPlaySourceId: discardActionPlay?.sourceId ?? command.payload.discardPlaySourceId,
                 consumesNormalLimit: discardActionPlay?.consumesNormalLimit ?? command.payload.consumesNormalLimit,
                 sourceCommandType: command.type,
@@ -585,37 +592,20 @@ function executeCommand(
                 targetMinionUid: command.payload.targetMinionUid,
                 fromDiscard,
                 fromStored,
+                destinationOverride,
                 destroyAttachedActionAtTurnEnd: options?.destroyAttachedActionAtTurnEnd === true
                     || specificExtraActionPlay?.entry.destroyAttachedActionAtTurnEnd === true,
                 now,
             });
-            const counterWindowState = maybeQueueActionCounterWindow(workingState, pendingResolution, now);
+            const actionState = beginActionResolutionFrame(workingState, pendingResolution);
+            const counterWindowState = maybeQueueActionCounterWindow(actionState, pendingResolution, now);
             if (counterWindowState) {
                 updatedState = counterWindowState;
                 return { events, updatedState };
             }
 
-            const resolution = resolvePendingActionExecution(workingState, pendingResolution, random, now);
-            events.push(...resolution.events);
-            if (fromDiscard && discardActionPlay?.sourceId.startsWith('diy_clowns_')) {
-                events.push({
-                    type: SU_EVENTS.CARD_TO_DECK_BOTTOM,
-                    payload: {
-                        cardUid: card.uid,
-                        defId: card.defId,
-                        ownerId: card.owner,
-                        sourcePlayerId: command.playerId,
-                        reason: discardActionPlay.sourceId,
-                    },
-                    timestamp: now,
-                } as CardToDeckBottomEvent);
-            }
-            if (resolution.state !== workingState) {
-                updatedState = resolution.state;
-            }
-
-            // 基地能力触发：onActionPlayed（如工坊：额外打出一张战术）
-            return updatedState ? { events, updatedState } : { events };
+            events.push(deferPendingActionExecution(actionState, pendingResolution, random, now).createEvent(now));
+            return { events, updatedState: actionState };
         }
 
         case SU_COMMANDS.DISCARD_TO_LIMIT: {
@@ -1030,6 +1020,29 @@ function executeCommand(
                 const handCard = player?.hand.find(card => card.uid === spHandUid);
                 if (!handCard) return { events: [] };
 
+                if (handCard.type === 'action') {
+                    const definition = getCardDef(handCard.defId) as ActionCardDef | undefined;
+                    const actionPlayOrdinal = (player.actionCardsPlayedThisTurn ?? 0) + 1;
+                    const targetBaseIndex = spTargetBaseIndex ?? (definition?.specialNeedsBase ? spIdx : undefined);
+                    const playedEvent = buildActionPlayedEvent({
+                        playerId: command.playerId, cardUid: handCard.uid, defId: handCard.defId,
+                        ownerId: handCard.owner, actionPlayOrdinal, targetBaseIndex,
+                        targetMinionUid: spTargetMinionUid, consumesNormalLimit: false,
+                        sourceCommandType: command.type, timestamp: now,
+                    });
+                    const pending = createPendingActionResolution({
+                        playerId: command.playerId, cardUid: handCard.uid, defId: handCard.defId,
+                        ownerId: handCard.owner, actionPlayOrdinal, targetBaseIndex,
+                        targetMinionUid: spTargetMinionUid, sourceBaseIndex: spIdx,
+                        resolutionKind: 'hand_special', now,
+                    });
+                    const actionState = beginActionResolutionFrame(state, pending);
+                    const counterState = maybeQueueActionCounterWindow(actionState, pending, now);
+                    if (counterState) return { events: [playedEvent], updatedState: counterState };
+                    return { events: [playedEvent, deferPendingActionExecution(actionState, pending, random, now).createEvent(now)],
+                        updatedState: actionState };
+                }
+
                 const executor = resolveSpecial(handCard.defId);
                 if (!executor) return { events: [] };
 
@@ -1046,7 +1059,7 @@ function executeCommand(
                     now,
                 };
                 const result = executor(ctx);
-                if (result.matchState) {
+                if (result.matchState && result.matchState !== state) {
                     return { events: result.events, updatedState: result.matchState };
                 }
                 return { events: result.events };
@@ -1426,6 +1439,10 @@ export function processDestroyTriggers(
         }
         destroyEventKeysToProcess.delete(destroyEventKey);
         const { minionUid, minionDefId, fromBaseIndex, ownerId: eventOwnerId, controllerId: eventControllerId, destroyerId: eventDestroyerId, reason } = de.payload;
+        const batchFrame = de.payload.destroyBatch && currentState.sys.resolution?.frames.find(frame => frame.id === de.payload.destroyBatch!.id);
+        const originalEvent = (batchFrame?.metadata?.members as Array<{ event: MinionDestroyedEvent }> | undefined)
+            ?.find(member => member.event.payload.minionUid === minionUid)?.event;
+        const destroyOrigin = readActionResolutionOrigin(de) ?? readActionResolutionOrigin(originalEvent);
         const base = currentCore.bases[fromBaseIndex];
         const minion = base?.minions.find(m => m.uid === minionUid);
         const triggerMinion = minion ?? {
@@ -1476,11 +1493,13 @@ export function processDestroyTriggers(
                     sourceControllerId: de.payload.sourceControllerId,
                     sourceBaseIndex: de.payload.sourceBaseIndex,
                     sourceKind: de.payload.sourceKind,
+                    declinedReplacementSources: de.payload.declinedReplacementSources,
+                    destroyBatch: de.payload.destroyBatch,
                 },
                 reason: de.payload.reason,
                 random,
             now,
-        }, { phase: 'replacement' });
+        }, { phase: 'replacement', stopOnInteraction: true, excludedSources: de.payload.declinedReplacementSources });
         saveEvents.push(...ongoingDestroyEvents.events);
         if (ongoingDestroyEvents.matchState) ms = ongoingDestroyEvents.matchState;
 
@@ -1537,6 +1556,10 @@ export function processDestroyTriggers(
                     ((e.type === SU_EVENTS.CARD_TO_DECK_BOTTOM || e.type === SU_EVENTS.CARD_TO_DECK_TOP) && (e as any).payload?.cardUid === minionUid)
                 )
                 : [...saveEvents];
+        if (hasSaveEvent && de.payload.destroyBatch) {
+            localEvents.push({ type: SU_EVENTS.DESTROY_BATCH_MEMBER_RESOLVED,
+                payload: { id: de.payload.destroyBatch.id, minionUid, outcome: 'prevented' }, timestamp: now });
+        }
         if (!isPendingSave && !hasSaveEvent) {
             const phase2State = ms ?? currentState;
             const phase2Core = phase2State.core;
@@ -1551,6 +1574,7 @@ export function processDestroyTriggers(
                     }
                     const queuedBaseDestroyReaction = collectExtendedBaseAbilityTriggers({
                         core: phase2Core,
+                        destroyBatch: de.payload.destroyBatch,
                         timing: 'onMinionDestroyed',
                         ownerPlayerId: ownerId,
                         baseIndex: fromBaseIndex,
@@ -1565,13 +1589,15 @@ export function processDestroyTriggers(
                         now,
                     });
                     if (queuedBaseDestroyReaction) {
-                        localEvents.push(queuedBaseDestroyReaction);
+                        localEvents.push(markActionTriggerQueue(queuedBaseDestroyReaction, destroyOrigin));
                     }
                 }
             }
             // reaction-phase triggers for onMinionDestroyed are queued and resolved later (Wiki simultaneous ordering)
+            const deferHandSource = !!destroyOrigin && !!phase2State.sys.resolution?.frames.some(frame => frame.id === destroyOrigin.instanceId);
             const queuedDestroyReactions = collectTriggers(phase2Core, 'onMinionDestroyed', {
                 state: phase2Core,
+                destroyBatch: de.payload.destroyBatch,
                 matchState: phase2State,
                 playerId: triggerPlayerId,
                 baseIndex: fromBaseIndex,
@@ -1586,9 +1612,9 @@ export function processDestroyTriggers(
                 sourceEventId,
                 random,
                 now,
-            });
+            }, deferHandSource ? { handSource: 'exclude' } : undefined);
             if (queuedDestroyReactions) {
-                localEvents.push(queuedDestroyReactions);
+                localEvents.push(markActionTriggerQueue(queuedDestroyReactions, destroyOrigin));
             }
             const didEnterOwnerDiscard = doesDestroyedMinionEnterOwnerDiscard(phase2Core, de);
             if (didEnterOwnerDiscard) {
@@ -1597,6 +1623,7 @@ export function processDestroyTriggers(
                 const discardTriggerPlayerId = triggerPlayerId;
                 const queuedDiscardReactions = collectTriggers(phase2Core, 'onMinionDiscardedFromBase', {
                     state: phase2Core,
+                    destroyBatch: de.payload.destroyBatch,
                     matchState: phase2State,
                     playerId: discardTriggerPlayerId,
                     baseIndex: fromBaseIndex,
@@ -1611,14 +1638,14 @@ export function processDestroyTriggers(
                     sourceEventId: discardSourceEventId,
                     random,
                     now,
-                });
+                }, deferHandSource ? { handSource: 'exclude' } : undefined);
                 if (queuedDiscardReactions) {
-                    localEvents.push(queuedDiscardReactions);
+                    localEvents.push(markActionTriggerQueue(queuedDiscardReactions, destroyOrigin));
                 }
             }
             // 1. 触发随从自身的 onDestroy 能力
             const executor = resolveOnDestroy(minionDefId);
-            if (executor) {
+            if (executor && !de.payload.destroyBatch) {
                 const onDestroyPlayerId = triggerPlayerId;
                 const ctx: AbilityContext = {
                     state: phase2Core,
@@ -1627,6 +1654,7 @@ export function processDestroyTriggers(
                     cardUid: minionUid,
                     defId: minionDefId,
                     baseIndex: fromBaseIndex,
+                    destroyBodyParentFrameId: readActionResolutionOrigin(de)?.instanceId,
                     random,
                     now,
                 };
@@ -1644,7 +1672,8 @@ export function processDestroyTriggers(
         if (filteredLocal.length > 0) {
             const stateBeforeAdvance = ms ?? currentState;
             const advancedCore = filteredLocal.reduce(
-                (acc, event) => applyPostProcessPrefixEvent(acc, event),
+                (acc, event) => event.type === SU_EVENTS.MINION_DESTROYED && event.payload.destroyBatch
+                    ? acc : applyPostProcessPrefixEvent(acc, event),
                 stateBeforeAdvance.core,
             );
             if (advancedCore !== stateBeforeAdvance.core) {
@@ -2518,6 +2547,32 @@ export function processAffectTriggers(
     const retainedEvents: SmashUpEvent[] = [];
     const extraEvents: SmashUpEvent[] = [];
     let ms: MatchState<SmashUpCore> | undefined;
+    const priorLedger = (state.sys as typeof state.sys & { _boogieActionTriggers?: Record<string, true> })._boogieActionTriggers;
+    const boogieLedger = { ...priorLedger };
+    let ledgerChanged = false;
+
+    const queueBoogie = (event: SmashUpEvent, core: SmashUpCore, target: {
+        baseIndex: number; minionUid?: string; minionDefId?: string; controllerId: PlayerId;
+    }, frameId: string, sourceEventId: string) => {
+        const origin = readActionEffectOrigin(event);
+        const base = core.bases[target.baseIndex];
+        if (!origin || !base || target.controllerId !== origin.playerId) return;
+        const key = `${origin.instanceId}:${base.instanceId ?? `${base.defId}:${target.baseIndex}`}`;
+        if (boogieLedger[key]) return;
+        const candidates = collectExtendedBaseAbilityTriggers({
+            core, timing: 'onMinionAffected', ownerPlayerId: origin.playerId,
+            baseIndex: target.baseIndex, triggerMinionUid: target.minionUid,
+            triggerMinionDefId: target.minionDefId, controllerId: target.controllerId,
+            triggerCardUid: origin.cardUid, triggerCardDefId: origin.defId,
+            frameId, sourceEventId, now,
+        });
+        const triggers = candidates?.payload.triggers.filter(trigger => trigger.sourceDefId === 'base_boogie_wonderland') ?? [];
+        if (candidates && triggers.length) {
+            extraEvents.push(markActionTriggerQueue({ ...candidates, payload: { ...candidates.payload, triggers } }, origin));
+            boogieLedger[key] = true;
+            ledgerChanged = true;
+        }
+    };
 
     const skipEnsignRedirect = (event: SmashUpEvent): boolean => (
         'skipEnsignRedirect' in event.payload && event.payload.skipEnsignRedirect === true
@@ -2568,7 +2623,7 @@ export function processAffectTriggers(
                     random,
                     now,
                 });
-                if (queuedCardDestroyed) extraEvents.push(queuedCardDestroyed);
+                if (queuedCardDestroyed) extraEvents.push(markActionTriggerQueue(queuedCardDestroyed, readActionResolutionOrigin(event)));
             }
 
             if (!record.countsForOnMinionAffected || !record.triggerMinion || record.baseIndex === undefined) continue;
@@ -2634,7 +2689,7 @@ export function processAffectTriggers(
                 random,
                 now,
             });
-            if (queued) extraEvents.push(queued);
+            if (queued) extraEvents.push(markActionTriggerQueue(queued, readActionResolutionOrigin(event)));
 
             const queuedBase = collectExtendedBaseAbilityTriggers({
                 core: coreBeforeAffect,
@@ -2645,6 +2700,9 @@ export function processAffectTriggers(
                 triggerMinionDefId: record.triggerMinionDefId,
                 triggerMinionPower: record.triggerMinion.basePower,
                 controllerId: record.triggerMinion.controller,
+                affectType: record.affectType,
+                counterChangeKind: record.counterChangeKind,
+                counterDelta: record.counterDelta,
                 reason: record.reason,
                 actionTargetBaseIndex: record.baseIndex,
                 actionTargetType: 'minion',
@@ -2653,7 +2711,28 @@ export function processAffectTriggers(
                 sourceEventId,
                 now,
             });
-            if (queuedBase) extraEvents.push(queuedBase);
+            if (queuedBase) extraEvents.push(markActionTriggerQueue(queuedBase, readActionResolutionOrigin(event)));
+
+            const actionTargetBefore = readActionAffectedMinion(event);
+            queueBoogie(event, coreBeforeAffect, {
+                baseIndex: record.baseIndex, minionUid: record.triggerMinionUid,
+                minionDefId: record.triggerMinionDefId,
+                controllerId: actionTargetBefore && actionTargetBefore.minionUid === record.triggerMinionUid
+                    ? actionTargetBefore.controllerId : record.triggerMinion.controller,
+            }, frameId, sourceEventId);
+        }
+
+        // 移动/离场链可能已归约目标；使用行动产生事件时记录的公开来源快照。
+        if ((event.type === SU_EVENTS.MINION_MOVED || event.type === SU_EVENTS.MINION_DESTROYED || event.type === SU_EVENTS.MINION_RETURNED
+            || event.type === SU_EVENTS.CARD_TO_DECK_TOP || event.type === SU_EVENTS.CARD_TO_DECK_BOTTOM) && affectRecords.length === 0) {
+            const before = readActionAffectedMinion(event);
+            const leave = event.payload as { fromBaseIndex?: number; minionUid?: string; cardUid?: string };
+            if (before && (leave.fromBaseIndex === undefined || before.baseIndex === leave.fromBaseIndex)
+                && before.minionUid === (leave.minionUid ?? leave.cardUid)) {
+                queueBoogie(event, coreBeforeAffect, before,
+                    `minion-affected-frame:${event.type}:${before.minionUid}:${eventIndex}:${now}`,
+                    `minion-affected:${event.type}:${before.minionUid}:${eventIndex}:${now}`);
+            }
         }
 
         const advancedCore = applyPostProcessPrefixEvent(coreBeforeAffect, event);
@@ -2666,6 +2745,10 @@ export function processAffectTriggers(
         retainedEvents.push(event);
     }
 
+    if (ledgerChanged) {
+        const current = ms ?? state;
+        ms = { ...current, sys: { ...current.sys, _boogieActionTriggers: boogieLedger } as typeof current.sys };
+    }
     if (extraEvents.length === 0) return ms ? { events: retainedEvents, matchState: ms } : { events: retainedEvents };
     return { events: [...retainedEvents, ...extraEvents], matchState: ms };
 }
