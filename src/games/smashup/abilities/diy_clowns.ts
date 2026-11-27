@@ -29,7 +29,6 @@ import { createPendingActionResolution, maybeQueueActionCounterWindow, resolvePe
 import { beginActionResolutionFrame } from '../domain/actionResolutionFrame';
 import { registerDiscardActionPlayProvider } from '../domain/discardActionPlayability';
 import { isRulesStandardAction } from '../domain/standardAction';
-import { appendResolvedActionAbility } from '../domain/externalActionPlay';
 import { collectLegalActionPlayTargets } from '../domain/playLegality';
 import { registerTrigger, type TriggerContext, type TriggerResult } from '../domain/ongoingEffects';
 import type {
