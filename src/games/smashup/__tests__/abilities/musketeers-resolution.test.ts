@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { initAllAbilities, resetAbilityInit } from '../../abilities';
 import { SU_COMMANDS, SU_EVENTS } from '../../domain/types';
-import { getPromptOption, getSimpleChoicePrompt, makeBase, makeCard, makeMatchState, makeMinion, makePlayer, makeState, respondToPrompt, respondToPromptOption, respondToPromptOptions } from '../helpers';
+import { getFirstPrompt, getPromptHandlerData, getPromptOption, getSimpleChoicePrompt, makeBase, makeCard, makeMatchState, makeMinion, makePlayer, makeState, respondToPrompt, respondToPromptOption, respondToPromptOptions } from '../helpers';
 import { defaultTestRandom, runCommand } from '../testRunner';
 import { processAffectTriggers } from '../../domain/reducer';
 import { isRulesStandardAction } from '../../domain/standardAction';
@@ -119,8 +119,9 @@ describe('火枪手行动结算时序', () => {
         const snapshot = JSON.parse(JSON.stringify(played.finalState));
         const counter = snapshot.sys.resolution.frames.find((frame: any) => frame.kind === 'smashup-action-counter');
         snapshot.sys.resolution = undefined;
-        snapshot.sys.interaction.current.resolutionFrameId = undefined;
-        snapshot.sys.interaction.current.data.continuationContext = { stack: [counter.metadata.pending] };
+        const legacyPrompt = getFirstPrompt(snapshot);
+        legacyPrompt.resolutionFrameId = undefined;
+        getPromptHandlerData(legacyPrompt).continuationContext = { stack: [counter.metadata.pending] };
         const passed = respondToPrompt(snapshot, 'pass', '1', defaultTestRandom);
         expect(passed.success, passed.error).toBe(true);
         expect(passed.finalState.core.bases[0].ongoingActions?.some(card => card.uid === 'moon')).toBe(true);
@@ -296,8 +297,8 @@ describe('火枪手行动结算时序', () => {
         expect(played.success, played.error).toBe(true);
         const prompt = getSimpleChoicePrompt(played.finalState);
         expect(prompt.options.some((option: any) => option.value?.cardUid === 'extra')).toBe(true);
-        expect(readActionResolutionOrigin(played.finalState.sys.interaction?.current?.data)?.cardUid).toBe('action');
-        expect(readActionEffectOrigin(played.finalState.sys.interaction?.current?.data)).toBeUndefined();
+        expect(readActionResolutionOrigin(getPromptHandlerData(getFirstPrompt(played.finalState)))?.cardUid).toBe('action');
+        expect(readActionEffectOrigin(getPromptHandlerData(getFirstPrompt(played.finalState)))).toBeUndefined();
         const restored = JSON.parse(JSON.stringify(played.finalState));
         const chosen = respondToPromptOption(restored, option => option.value?.cardUid === 'extra', '选择额外随从', '0', defaultTestRandom);
         const placed = respondToPromptOption(chosen.finalState, option => option.value?.baseIndex === 0, '选择基地', '0', defaultTestRandom);

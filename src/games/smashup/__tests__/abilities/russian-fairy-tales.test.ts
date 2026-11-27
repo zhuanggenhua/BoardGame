@@ -19,6 +19,7 @@ import {
     expectRegisteredAbilityContract,
     expectRegisteredInteractionHandlerContract,
     getFirstPrompt,
+    getPromptSourceId,
     getSimpleChoicePrompt,
     invokeRegisteredAbilityContract,
     makeBase,
@@ -161,7 +162,7 @@ describe('俄罗斯童话代表性玩法行为', () => {
         const drawn = respondToPromptOption(resolved.finalState, option => option.value?.mode === 'draw', '沙皇之鹰抽牌', '0', REVERSING_RANDOM);
         expect(drawn.finalState.core.players['0'].hand.map(card => card.uid)).toContain('target');
         expect(drawn.finalState.core.players['0'].hand.map(card => card.uid)).not.toContain('deck-action');
-        expect(getFirstPrompt(drawn.finalState)?.data?.sourceId).toBe('smashup_reaction_choose');
+        expect(getPromptSourceId(getFirstPrompt(drawn.finalState))).toBe('smashup_reaction_choose');
         // 新随从自身的出牌能力结束后，父行动必须完成洗牌，才能处理基地的后续触发。
         expect(drawn.finalState.core.heldDeckReveals ?? []).toHaveLength(0);
         expect(drawn.finalState.core.players['0'].deck.map(card => card.uid)).toContain('deck-action');
@@ -303,7 +304,7 @@ describe('俄罗斯童话代表性玩法行为', () => {
         const drawn = respondToPromptOption(restored, option => option.value?.mode === 'draw', '沙皇之鹰抽牌', '0', FIXED_RANDOM);
         expect(drawn.success, drawn.error).toBe(true);
         expect(drawn.finalState.core.players['0'].hand.map(card => card.uid)).toContain('host');
-        expect(getFirstPrompt(drawn.finalState)?.data?.sourceId).toBe('smashup_reaction_choose');
+        expect(getPromptSourceId(getFirstPrompt(drawn.finalState))).toBe('smashup_reaction_choose');
         expect(drawn.finalState.core.heldDeckReveals ?? []).toHaveLength(0);
         expect(drawn.finalState.core.players['0'].deck.map(card => card.uid)).toContain('revealed-action');
         const replayed = replayMatchStateEvents(SmashUpDomain, restored, drawn.events as any);
@@ -330,7 +331,7 @@ describe('俄罗斯童话代表性玩法行为', () => {
             type: SU_COMMANDS.USE_TALENT, playerId: '0', payload: { ongoingCardUid: 'frog-action', baseIndex: 0 },
         } as any, FIXED_RANDOM);
         expect(used.success, used.error).toBe(true);
-        expect(getFirstPrompt(used.finalState)?.data?.sourceId).toBe('smashup_reaction_choose');
+        expect(getPromptSourceId(getFirstPrompt(used.finalState))).toBe('smashup_reaction_choose');
         expect(used.finalState.core.heldDeckReveals ?? []).toHaveLength(0);
         expect(used.finalState.core.players['0'].deck.map(card => card.uid)).toContain('revealed-action');
     });

@@ -16,6 +16,8 @@ import { isAbilityRuntimeContinuationEvent, resumeAbilityRuntimeContinuationEven
 import { createSmashUpEventSystem } from '../../domain/systems';
 import {
     applyEvents,
+    getFirstPrompt,
+    getPromptHandlerData,
     getPromptMulti,
     getPromptOptionsGenerator,
     getPromptOptions,
@@ -1119,8 +1121,9 @@ describe('极客派系隐藏实现批', () => {
         const snapshot = JSON.parse(JSON.stringify(played.finalState));
         const legacyFrame = snapshot.sys.resolution.frames.find((frame: any) => frame.kind === 'smashup-action-counter');
         snapshot.sys.resolution = undefined;
-        snapshot.sys.interaction.current.resolutionFrameId = undefined;
-        snapshot.sys.interaction.current.data.continuationContext = { stack: [legacyFrame.metadata.pending] };
+        const legacyPrompt = getFirstPrompt(snapshot);
+        legacyPrompt.resolutionFrameId = undefined;
+        getPromptHandlerData(legacyPrompt).continuationContext = { stack: [legacyFrame.metadata.pending] };
 
         const resumed = respondToPrompt(snapshot, choice.id, '1', fixedRandom as any);
         expect(resumed.success, resumed.error).toBe(true);
@@ -1174,8 +1177,9 @@ describe('极客派系隐藏实现批', () => {
         const oldSnapshot = JSON.parse(JSON.stringify(played.finalState));
         const legacyFrame = oldSnapshot.sys.resolution.frames.find((frame: any) => frame.kind === 'smashup-action-counter');
         oldSnapshot.sys.resolution = undefined;
-        oldSnapshot.sys.interaction.current.resolutionFrameId = undefined;
-        oldSnapshot.sys.interaction.current.data.continuationContext = { stack: [legacyFrame.metadata.pending] };
+        const oldPrompt = getFirstPrompt(oldSnapshot);
+        oldPrompt.resolutionFrameId = undefined;
+        getPromptHandlerData(oldPrompt).continuationContext = { stack: [legacyFrame.metadata.pending] };
         const afterForceOne = respondToPrompt(oldSnapshot, forceOneOption.id, '1', fixedRandom as any);
         const secondCounterPrompt = getSimpleChoicePrompt(afterForceOne.finalState, 'smashup_action_counter_choose');
         const forceTwoOption = secondCounterPrompt.options.find((option: any) => option.value?.cardUid === 'force-2');
@@ -1204,8 +1208,9 @@ describe('极客派系隐藏实现批', () => {
         const counterView = createSmashUpEventSystem().playerView!(afterForceOne.finalState, '2');
         expect(counterView.resolution?.frames.filter(frame => frame.kind === 'smashup-action-counter' && frame.metadata)).toHaveLength(2);
         const unrelated = JSON.parse(JSON.stringify(afterForceOne.finalState));
-        unrelated.sys.interaction.current.playerId = '2';
-        unrelated.sys.interaction.current.resolutionFrameId = 'independent-frame';
+        const unrelatedPrompt = getFirstPrompt(unrelated);
+        unrelatedPrompt.playerId = '2';
+        unrelatedPrompt.resolutionFrameId = 'independent-frame';
         unrelated.sys.resolution.frames.push({ id: 'independent-frame', kind: 'independent', ordering: 'explicit', status: 'running' });
         const unrelatedView = createSmashUpEventSystem().playerView!(unrelated, '2');
         expect(unrelatedView.resolution?.frames.filter(frame => frame.kind === 'smashup-action-counter' && frame.metadata)).toHaveLength(0);
@@ -1218,8 +1223,9 @@ describe('极客派系隐藏实现批', () => {
         nestedLegacy.sys.resolution = { activeFrameId: 'existing-parent', frames: [{
             id: 'existing-parent', kind: 'existing-parent', ordering: 'explicit', status: 'running',
         }] };
-        nestedLegacy.sys.interaction.current.resolutionFrameId = undefined;
-        nestedLegacy.sys.interaction.current.data.continuationContext = { stack: oldStack };
+        const nestedLegacyPrompt = getFirstPrompt(nestedLegacy);
+        nestedLegacyPrompt.resolutionFrameId = undefined;
+        getPromptHandlerData(nestedLegacyPrompt).continuationContext = { stack: oldStack };
         const migratedNested = respondToPrompt(nestedLegacy, forceTwoOption.id, '2', fixedRandom as any);
         expect(migratedNested.success, migratedNested.error).toBe(true);
         expect(migratedNested.finalState.sys.resolution?.frames.some(frame => frame.id === 'existing-parent')).toBe(true);
