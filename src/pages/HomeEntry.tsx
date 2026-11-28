@@ -3,9 +3,6 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Home } from './Home';
 import {
     HOME_ENTRY_STYLE_QUERY_VERSION_KEY,
-    persistHomeEntryStyle,
-    resolveHomeEntryStyle,
-    subscribeHomeEntryStyleChange,
 } from '../lib/homeV2Routing';
 
 const LEGACY_HOME_QUERY_KEYS = ['homeStyle', 'homeV2Draft', HOME_ENTRY_STYLE_QUERY_VERSION_KEY];
@@ -13,13 +10,7 @@ const LEGACY_HOME_QUERY_KEYS = ['homeStyle', 'homeV2Draft', HOME_ENTRY_STYLE_QUE
 export const HomeEntry = () => {
     const [searchParams] = useSearchParams();
     const navigate = useNavigate();
-    const [styleRevision, setStyleRevision] = React.useState(0);
-    const homeStyle = resolveHomeEntryStyle(searchParams);
-    void styleRevision;
-
-    React.useEffect(() => subscribeHomeEntryStyleChange(() => {
-        setStyleRevision((value) => value + 1);
-    }), []);
+    const homeStyle = 'modern';
 
     React.useEffect(() => {
         document.documentElement.dataset.homeEntryStyle = homeStyle;
@@ -31,13 +22,6 @@ export const HomeEntry = () => {
     }, [homeStyle]);
 
     React.useEffect(() => {
-        const queryStyle = searchParams.get('homeStyle');
-        if (queryStyle === 'modern' || queryStyle === 'classic') {
-            persistHomeEntryStyle(queryStyle);
-        } else if (queryStyle === 'book') {
-            persistHomeEntryStyle('modern');
-        }
-
         if (!LEGACY_HOME_QUERY_KEYS.some((key) => searchParams.has(key))) {
             return;
         }

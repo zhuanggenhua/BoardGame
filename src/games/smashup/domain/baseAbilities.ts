@@ -1391,9 +1391,11 @@ export function registerBaseAbilities(): void {
     // === 基础版需要 Prompt 的基地 ===
 
     // base_the_homeworld: 母星
-    // "每当有一个随从打出到这里后，它的拥有者可以额外打出一个力量为2或以下的随从"
+    // 官方现行勘误：每位玩家每回合仅在此打出第一个随从后获得一次额外随从机会。
     // 力量≤2 限制通过 LIMIT_MODIFIED 事件的 powerMax 字段全局生效
     registerBaseAbility('base_the_homeworld', 'onMinionPlayed', (ctx) => {
+        const minionsPlayedHere = ctx.state.players[ctx.playerId]?.minionsPlayedPerBase?.[ctx.baseIndex] ?? 0;
+        if (minionsPlayedHere !== 1) return { events: [] };
         return {
             events: [grantContextualExtraMinion(ctx, '母星：额外打出力量≤2的随从', undefined, { powerMax: 2 })] };
     }, {
@@ -1418,7 +1420,13 @@ export function registerBaseAbilities(): void {
         const minionsSnapshot = eligible.map(m => ({
             uid: m.uid,
             defId: m.defId,
-            power: getEffectivePower(ctx.state, m, ctx.baseIndex) }));
+            power: getEffectivePower(ctx.state, m, ctx.baseIndex),
+            ownerId: m.owner,
+            controllerId: m.controller,
+            attachedActions: m.attachedActions,
+            metadata: m.metadata,
+            playedThisTurn: m.playedThisTurn,
+        }));
         
         const minionOptions = minionsSnapshot.map((m, i) => {
             const def = getCardDef(m.defId);
@@ -2157,20 +2165,38 @@ export function registerBaseInteractionHandlers(): void {
         if (!selected.skip) {
             const ctx = getContinuationContext<{
                 baseIndex: number;
-                minionsSnapshot?: Array<{ uid: string; defId: string; power: number }>;
+                minionsSnapshot?: Array<{
+                    uid: string;
+                    defId: string;
+                    power: number;
+                    ownerId: PlayerId;
+                    controllerId: PlayerId;
+                    attachedActions: MinionOnBase['attachedActions'];
+                    metadata?: MinionOnBase['metadata'];
+                    playedThisTurn?: MinionOnBase['playedThisTurn'];
+                }>;
             }>(iData);
             if (!ctx) return { state, events: [] };
             const minionUid = selected.minionUid ?? selected.uid;
             const minionDefId = selected.minionDefId ?? selected.defId;
             if (!minionUid || !minionDefId) return { state, events: [] };
+            const minionSnapshot = ctx.minionsSnapshot?.find(minion => minion.uid === minionUid && minion.defId === minionDefId);
+            const targetSnapshot = minionSnapshot ? {
+                ownerId: minionSnapshot.ownerId,
+                controllerId: minionSnapshot.controllerId,
+                attachedActions: minionSnapshot.attachedActions,
+                metadata: minionSnapshot.metadata,
+                playedThisTurn: minionSnapshot.playedThisTurn,
+            } : undefined;
             const returnEvents = buildValidatedReturnEvents(state, {
                 minionUid,
                 minionDefId,
                 fromBaseIndex: ctx.baseIndex,
-                toPlayerId: playerId,
                 reason: '母舰：冠军收回随从',
                 now: timestamp,
-                sourcePlayerId: playerId });
+                sourcePlayerId: playerId,
+                targetSnapshot,
+            });
             if (returnEvents.length > 0) {
                 events.push(...returnEvents);
             } else {
@@ -2188,10 +2214,10 @@ export function registerBaseInteractionHandlers(): void {
                         minionUid,
                         minionDefId,
                         fromBaseIndex: ctx.baseIndex,
-                        toPlayerId: playerId,
                         sourcePlayerId: playerId,
                         reason: '母舰：冠军收回随从',
                         now: timestamp,
+                        targetSnapshot,
                     }));
                 }
             }

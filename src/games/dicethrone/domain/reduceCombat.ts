@@ -954,7 +954,11 @@ export const handleTokenUsed: EventHandler<Extract<DiceThroneEvent, { type: 'TOK
         };
     }
 
-    const nextState = { ...state, players, pendingDamage, pendingAttack, treantSpiritSpentThisTurn };
+    let taijiGainedThisTurn = state.taijiGainedThisTurn;
+    if (tokenId === TOKEN_IDS.TAIJI && taijiGainedThisTurn?.[playerId] !== undefined && effectType !== 'damageBoost') {
+        taijiGainedThisTurn = { ...taijiGainedThisTurn, [playerId]: Math.max(0, taijiGainedThisTurn[playerId] - amount) };
+    }
+    const nextState = { ...state, players, pendingDamage, pendingAttack, treantSpiritSpentThisTurn, taijiGainedThisTurn };
     if (effectType === 'evasionAttempt' && evasionRoll && state.pendingDamage) {
         const tokenDef = state.tokenDefinitions?.find(def => def.id === tokenId);
         const successRange = tokenDef?.activeUse?.effect?.rollSuccess?.range ?? [1, 2] as [number, number];

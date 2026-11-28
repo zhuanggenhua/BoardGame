@@ -8,6 +8,7 @@ import {GameTransportServer} from '../../../engine/transport/server';
 import {GameTransportClient} from '../../../engine/transport/client';
 import {InMemoryStorage} from '../../../engine/transport/__tests__/helpers/serverTestHarness';
 import type {MatchState} from '../../../engine/types';
+import {createRespondToPromptCommand, getCurrentInteractionSummary} from '../../../engine/testing/interactionTestFacade';
 import {FateDominationDomain} from '../domain';
 import type {FateDominationCommand, FateDominationCore} from '../domain';
 import {engineConfig} from '../game';
@@ -241,8 +242,8 @@ it('真实网络骑乘与常规两张出牌隔离，拒绝第四张并确认三�
     });
 }, 30000);
 
-it('真实网络正费用骑乘扣款（合法原牌实例代表态，非自然抽牌链）', async () => {
-    await withNetworkMatch(async ({state, send}) => {
+it('真实网络骑乘追加与结束行动原子提交，后续命令失败时整体回滚', async () => {
+    await withNetworkMatch(async ({clients, state, send}) => {
         const before = await state();
         const actor = before.core.players['0'];
         const skillId = actor.activeSkills[0];
@@ -252,12 +253,34 @@ it('真实网络正费用骑乘扣款（合法原牌实例代表态，非自然�
         await send('0', 'PLAY_SKILL', {skillId});
         const choice = (await state()).sys.interaction.current!;
         expect((choice.data as {options: Array<{id: string}>}).options.some(option => option.id === paid.id)).toBe(true);
-        const accepted = await send('0', 'SYS_INTERACTION_RESPOND', {interactionId: choice.id, optionIds: [paid.id]});
+        const response = createRespondToPromptCommand(await state(), {playerId: '0', optionIds: [paid.id]});
+        const open = await state();
+        const version = clients[0].lastReceivedStateID;
+        let rejected = '';
+        expect(clients[0].sendBatch('riding-rollback', [response, {type: 'MOVE_PLAYER', payload: {locationId: 'workshop'}}], undefined, reason => { rejected = reason; })).toBe(true);
+        await expect.poll(() => rejected, {timeout: 10000}).not.toBe('');
+        const rolledBack = await state();
+        expect(rolledBack.core).toEqual(open.core);
+        expect(getCurrentInteractionSummary(rolledBack).id).toBe(choice.id);
+        expect(clients[0].lastReceivedStateID).toBe(version);
+
+        let confirmed = false;
+        let error = '';
+        expect(clients[0].sendBatch('riding-finish', [response, {type: 'PASS_ACTION', payload: {}}], () => {confirmed = true;}, reason => {error = reason;})).toBe(true);
+        await expect.poll(() => confirmed || error !== '', {timeout: 10000}).toBe(true);
+        expect(error).toBe('');
+        const accepted = await state();
         expect(accepted.core.players['0'].mana).toBe(actor.mana - cost);
         expect(accepted.core.players['0'].activeAttackIds).toEqual([...actor.activeAttackIds, paid.id]);
         expect(accepted.core.players['0'].selectedAttackIds).toEqual([]);
         expect(accepted.core.players['0'].normalAttackPlayed).toBe(true);
+        expect(accepted.core.players['0'].hasPassedAction).toBe(true);
+        expect(accepted.core.phase).toBe('battle');
         expect(accepted.sys.interaction.current).toBeUndefined();
+        let duplicateRejected = '';
+        expect(clients[0].sendBatch('riding-duplicate', [response, {type: 'PASS_ACTION', payload: {}}], undefined, reason => {duplicateRejected = reason;})).toBe(true);
+        await expect.poll(() => duplicateRejected, {timeout: 10000}).not.toBe('');
+        expect((await state()).core).toEqual(accepted.core);
     }, 'riding-positive-cost-fixture', initial => {
         const master = FATE_MASTERS.find(item => item.id === 'm_waver')!;
         const servant = FATE_SERVANTS.find(item => item.id === 'servant-rider')!;
@@ -278,6 +301,50 @@ it('真实网络正费用骑乘扣款（合法原牌实例代表态，非自然�
         initial.core.battlefield.workshop.playerIds = ['0'];
         const allIds = [...initial.core.players['0'].hand, ...initial.core.players['0'].deck].map(card => card.id);
         expect(new Set(allIds).size).toBe(deck.length);
+    });
+}, 30000);
+
+it('真实网络最后行动者骑乘追加后再触发石化战前判定', async () => {
+    await withNetworkMatch(async ({clients, state, send}) => {
+        const initial = await state();
+        const player = initial.core.players['0'];
+        const riding = player.activeSkills.find(id => id.startsWith('sc_medusa_1:'))!;
+        const eyes = player.activeSkills.find(id => id.startsWith('sc_medusa_2:'))!;
+        const card = player.hand.find(item => item.definitionId === 'cardSurveil')!;
+        await send('0', 'PLAY_SKILL', {skillId: riding});
+        const response = createRespondToPromptCommand(await state(), {playerId: '0', optionIds: [card.id]});
+        let outcome: 'pending' | 'confirmed' | string = 'pending';
+        expect(clients[0].sendBatch('riding-final-battle', [
+            response,
+            {type: 'PASS_ACTION', payload: {}},
+        ], () => {outcome = 'confirmed';}, reason => {outcome = reason;})).toBe(true);
+        await expect.poll(() => outcome, {timeout: 10000}).not.toBe('pending');
+        expect(outcome).toBe('confirmed');
+        const final = await state();
+        expect(final.core.phase).toBe('battle');
+        expect(final.core.players['0'].activeAttackIds).toContain(card.id);
+        expect(final.core.players['1'].defeatMarkers).toHaveLength(0);
+        expect(final.core.players['2'].defeatMarkers).toEqual([expect.objectContaining({sourceId: eyes, direct: true})]);
+        const events = final.sys.eventStream.entries.map(entry => entry.event.type);
+        expect(events.indexOf('FATE_RIDING_CARDS_PLAYED')).toBeLessThan(events.indexOf('FATE_DEFEAT_DECLARED'));
+        expect(events.indexOf('FATE_DEFEAT_DECLARED')).toBeLessThan(events.indexOf('ACTION_PASSED'));
+    }, 'riding-final-prebattle-fixture', initial => {
+        const servant = FATE_SERVANTS.find(item => item.id === 'servant-medusa')!;
+        const deck = createFateAttackDeck('0', servant.id);
+        const skills = servant.skillCards!.map((skill, index) => ({...skill, id: `${skill.id}:${index}`}));
+        const riding = skills.find(skill => skill.id.startsWith('sc_medusa_1:'))!;
+        const eyes = skills.find(skill => skill.id.startsWith('sc_medusa_2:'))!;
+        const paid = deck.find(card => card.definitionId === 'cardSurveil')!;
+        Object.assign(initial.core, {phase: 'action', currentPlayerId: '0', turnOrder: ids, currentEvents: {miyama: [], shinto: []}});
+        initial.core.battlefield.miyama.playerIds = [...ids];
+        initial.core.battlefield.miyama.eventCards = [];
+        initial.core.players['0'] = {...initial.core.players['0'], servantId: servant.id, skills, locationId: 'miyama', mana: 6,
+            hand: [paid], deck: deck.filter(card => card.id !== paid.id), activeSkills: [riding.id, eyes.id],
+            activeAttackIds: [], normalAttackPlayed: true, usedAbilityIds: [`${eyes.id}:action`], hasPassedAction: false};
+        for (const id of ['1', '2']) {
+            initial.core.players[id] = {...initial.core.players[id], locationId: 'miyama', normalAttackPlayed: true, hasPassedAction: true,
+                playedSpecialAttackThisRound: id === '1'};
+        }
     });
 }, 30000);
 

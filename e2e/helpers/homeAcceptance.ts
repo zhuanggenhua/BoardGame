@@ -168,8 +168,8 @@ export async function openPlatformProfile(page: Page) {
 }
 
 export async function settings(page: Page) {
-    if (!await page.getByRole('radiogroup').isVisible()) await page.locator('[data-fab-id="settings"]').click();
-    await expect(page.getByRole('radiogroup')).toBeVisible();
+    if (!await page.getByTestId('fab-panel-settings').isVisible()) await page.locator('[data-fab-id="settings"]').click();
+    await expect(page.getByTestId('fab-panel-settings')).toBeVisible();
     await expect(page.getByTestId('fab-panel-settings').getByRole('slider')).toHaveCount(2);
 }
 

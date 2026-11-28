@@ -23,6 +23,7 @@ import {
 } from './feedback.schema';
 import { AttachPrivateReplayDto, CreateFeedbackDto, CreateSystemFeedbackDto, FeedbackFilterDto, QueryFeedbackDto, UpdateFeedbackStatusDto } from './dto';
 import { projectSafeErrorLocation, projectSafeStackLocation } from './errorLocation';
+import { ExternalGameRecord, type ExternalGameDocument } from '../ugc/schemas/external-game.schema';
 
 type FeedbackManagerScope = {
     actorUserId: string;
@@ -376,10 +377,14 @@ export class FeedbackService {
     constructor(
         @InjectModel(Feedback.name) private feedbackModel: Model<FeedbackDocument>,
         @InjectModel(User.name) private userModel: Model<UserDocument>,
+        @InjectModel(ExternalGameRecord.name) private externalGames: Model<ExternalGameDocument>,
     ) { }
 
     async create(userId: string | null, dto: CreateFeedbackDto): Promise<Feedback> {
         const source = this.normalizeUserSource(dto.source);
+        const externalId = this.normalizeFeedbackGameIdCandidates(dto.clientContext?.gameId);
+        const externalPublic = dto.externalPublic === true && source === DEFAULT_USER_SOURCE && Boolean(externalId)
+            && Boolean(await this.externalGames.exists({ gameId: externalId, published: true, deletionPendingAt: { $exists: false } }));
         const rewardPoints = userId ? FEEDBACK_REWARD_POINTS : 0;
         const diagnosticPacket = normalizeDiagnosticPacket(dto.diagnosticPacket, 'user');
         if (dto.diagnosticPacket !== undefined && !diagnosticPacket) throw new BadRequestException('反馈诊断包格式无效');
@@ -402,6 +407,7 @@ export class FeedbackService {
         try {
             created = await this.feedbackModel.create({
             content: dto.content,
+            externalPublic,
             type: dto.type,
             severity: dto.severity,
             gameName: dto.gameName,
@@ -522,12 +528,16 @@ export class FeedbackService {
             const accessScope = this.buildMutationScopeFilter(manager);
             if (Object.keys(accessScope).length > 0) {
                 const accessConditions = Array.isArray(filter.$and) ? filter.$and as Record<string, unknown>[] : [];
-                filter.$and = [...accessConditions, accessScope];
+                filter.$and = [...accessConditions, { $or: [accessScope, { externalPublic: true }] }];
             }
         } else {
-            filter.reporterType = FeedbackReporterType.SYSTEM;
+            filter.$or = [{ reporterType: FeedbackReporterType.SYSTEM }, { externalPublic: true }];
         }
         if (status) filter.status = status;
+        const externalNames = query.externalPublic === undefined ? [] : await this.externalGames.distinct('name');
+        const externalGameScope = [{ gameId: /^external-/i }, { 'clientContext.gameId': /^external-/i }, { gameName: /^external-/i }, { gameName: { $in: externalNames }, gameId: { $in: [null, ''] }, 'clientContext.gameId': { $in: [null, ''] } }];
+        if (query.externalPublic === true || (query.externalPublic as unknown) === 'true') filter.$and = [...((filter.$and as Record<string, unknown>[] | undefined) ?? []), { $or: externalGameScope }];
+        if (query.externalPublic === false || (query.externalPublic as unknown) === 'false') filter.$and = [...((filter.$and as Record<string, unknown>[] | undefined) ?? []), { $nor: externalGameScope }];
         if (type) filter.type = type;
         if (severity) filter.severity = severity;
         if (replayability) filter['diagnosticPacket.replayability'] = replayability;
@@ -595,16 +605,18 @@ export class FeedbackService {
             total,
             page,
             limit,
+            ...(query.externalPublic === false || (query.externalPublic as unknown) === 'false' ? { gameScope: 'platform' } : {}),
         };
     }
 
-    async findOne(actorUserId: string | null, id: string): Promise<(Feedback & { canManage: boolean }) | null> {
+    async findOne(actorUserId: string | null, id: string, platformOnly = false): Promise<(Feedback & { canManage: boolean }) | null> {
         if (!Types.ObjectId.isValid(id)) {
             return null;
         }
         const manager = actorUserId ? await this.assertActorCanManage(actorUserId) : null;
+        const externalNames = platformOnly ? await this.externalGames.distinct('name') : [];
         const item = await this.feedbackModel
-            .findById(id)
+            .findOne({ _id: id, ...(platformOnly ? { $nor: [{ gameId: /^external-/i }, { 'clientContext.gameId': /^external-/i }, { gameName: /^external-/i }, { gameName: { $in: externalNames }, gameId: { $in: [null, ''] }, 'clientContext.gameId': { $in: [null, ''] } }] } : {}) })
             .populate('userId', 'username avatar email')
             .exec();
         if (!item) {
@@ -612,19 +624,19 @@ export class FeedbackService {
         }
         const decorated = this.decorateLegacyOrigin(item);
         if (!manager) {
-            if (decorated.reporterType !== FeedbackReporterType.SYSTEM) return null;
+            if (decorated.reporterType !== FeedbackReporterType.SYSTEM && !decorated.externalPublic) return null;
             return {
-                ...this.projectPublicFeedbackRecord(decorated, false, false, true, false),
+                ...this.projectPublicFeedbackRecord(decorated, false, false, true, Boolean(decorated.externalPublic)),
                 canManage: false,
             };
         }
         const canManage = this.canActorManageFeedbackItem(manager, decorated);
-        if (!canManage) return null;
+        if (!canManage && !decorated.externalPublic) return null;
         const projected = this.projectPublicFeedbackRecord(
             decorated,
             canManage,
-            manager.role === 'admin',
-            false,
+            manager.role === 'admin' && canManage,
+            !canManage && Boolean(decorated.externalPublic),
             true,
         );
         return {
@@ -676,9 +688,11 @@ export class FeedbackService {
         return false;
     }
 
-    async updateStatus(actorUserId: string, id: string, dto: UpdateFeedbackStatusDto): Promise<Feedback | null> {
+    async updateStatus(actorUserId: string, id: string, dto: UpdateFeedbackStatusDto, platformOnly = false): Promise<Feedback | null> {
         const manager = await this.assertActorCanManage(actorUserId);
-        const scopeFilter = this.buildMutationScopeFilter(manager);
+        const accessFilter = this.buildMutationScopeFilter(manager);
+        const externalNames = platformOnly ? await this.externalGames.distinct('name') : [];
+        const scopeFilter = platformOnly ? { $and: [accessFilter, { $nor: [{ gameId: /^external-/i }, { 'clientContext.gameId': /^external-/i }, { gameName: /^external-/i }, { gameName: { $in: externalNames }, gameId: { $in: [null, ''] }, 'clientContext.gameId': { $in: [null, ''] } }] }] } : accessFilter;
         const status = dto.status;
         if (status === FeedbackStatus.CLOSED) {
             const current = await this.feedbackModel.findOne({ _id: id, ...scopeFilter }).select({
@@ -1610,6 +1624,7 @@ export class FeedbackService {
     private buildSummaryProjection(): Record<string, unknown> {
         return {
             _id: 1,
+            externalPublic: 1,
             userId: 1,
             type: 1,
             severity: 1,
@@ -1715,8 +1730,8 @@ export class FeedbackService {
                 decorated,
                 canManage,
                 manager?.role === 'admin' && canManage,
-                !manager && decorated.reporterType === FeedbackReporterType.SYSTEM,
-                Boolean(manager),
+                (!manager && decorated.reporterType === FeedbackReporterType.SYSTEM) || (Boolean(decorated.externalPublic) && !canManage),
+                Boolean(manager) || Boolean(decorated.externalPublic),
             );
             return {
                 ...projected,
@@ -1735,7 +1750,7 @@ export class FeedbackService {
             decorated,
             false,
             false,
-            !manager && decorated.reporterType === FeedbackReporterType.SYSTEM,
+            (!manager && decorated.reporterType === FeedbackReporterType.SYSTEM) || (Boolean(decorated.externalPublic) && !canManage),
             false,
         ) as FeedbackListRecord;
         const summary: Record<string, unknown> = { ...projected };
@@ -1810,6 +1825,7 @@ export class FeedbackService {
             updatedAt: raw.updatedAt,
             gameName: raw.gameName,
             gameId: raw.gameId,
+            externalPublic: Boolean(raw.externalPublic),
             rewardPoints: raw.rewardPoints,
             ...(typeof raw.hasEmbeddedImage === 'boolean' ? { hasEmbeddedImage: raw.hasEmbeddedImage } : {}),
             ...(typeof raw.hasActionLog === 'boolean' ? { hasActionLog: raw.hasActionLog } : {}),

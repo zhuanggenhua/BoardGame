@@ -665,6 +665,7 @@ describe('阿南西传说代表性玩法行为', () => {
         expect(counterPrompt.playerId).toBe('1');
         expect(getPromptOptions(counterPrompt).some(option => option.value?.cardUid === 'counter')).toBe(true);
         expect(played.finalState.core.players['0'].hand.map(card => card.uid)).not.toContain('draw-a');
+        expect(played.finalState.core.players['0'].discard.map(card => card.uid)).not.toContain('borrowed');
         const countered = respondToPromptOption(played.finalState, option => option.value?.cardUid === 'counter', '反制行动', '1', FIXED_RANDOM);
         expect(countered.success, countered.error).toBe(true);
         expect(countered.finalState.core.players['0'].hand.map(card => card.uid)).not.toContain('draw-a');
@@ -779,13 +780,105 @@ describe('阿南西传说代表性玩法行为', () => {
         expect(gifted.finalState.sys.interaction?.current).toBeFalsy();
     });
 
+    it.each(['anansi_tales_pot_of_beans', 'anansi_tales_feather_gifts'])(
+        '完美的礼物替代 %s 的原去向时不重复询问接收者', (defId) => {
+            const core = makeState({ players: {
+                '0': makePlayer('0', { deck: [makeCard('selected', defId, 'action', '0')] }),
+                '1': makePlayer('1'),
+            }, bases: [makeBase('base_a', [])] });
+            const result = invokeRegisteredAbilityContract('anansi_tales_the_perfect_gift', 'onPlay', {
+                state: core, matchState: makeMatchState(core), playerId: '0', cardUid: 'perfect',
+                defId: 'anansi_tales_the_perfect_gift', baseIndex: 0, random: FIXED_RANDOM, now: 41,
+            });
+            const chosen = respondToPromptOption(result.matchState!, option => option.value?.cardUid === 'selected', '选择行动', '0', FIXED_RANDOM);
+            expect(getSimpleChoicePrompt(chosen.finalState, 'anansi_tales_the_perfect_gift_gift')).toBeTruthy();
+            const gifted = respondToPromptOption(chosen.finalState, option => option.value?.targetPlayerId === '1', '选择接收者', '0', FIXED_RANDOM);
+            expect(gifted.success, gifted.error).toBe(true);
+            expect(gifted.finalState.core.players['1'].hand.map(card => card.uid)).toEqual(['selected']);
+            expect(gifted.finalState.sys.interaction?.current).toBeFalsy();
+        },
+    );
+
+    it('完美的礼物先结算豆子锅的目标选择，再替代其最终去向', () => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', { deck: [makeCard('selected', 'anansi_tales_pot_of_beans', 'action', '0')] }),
+            '1': makePlayer('1'),
+        }, bases: [makeBase('base_a', [makeMinion('target', 'pirate_first_mate', '0', 2)])] });
+        const result = invokeRegisteredAbilityContract('anansi_tales_the_perfect_gift', 'onPlay', {
+            state: core, matchState: makeMatchState(core), playerId: '0', cardUid: 'perfect',
+            defId: 'anansi_tales_the_perfect_gift', baseIndex: 0, random: FIXED_RANDOM, now: 42,
+        });
+        const chosen = respondToPromptOption(result.matchState!, option => option.value?.cardUid === 'selected', '选择行动', '0', FIXED_RANDOM);
+        const counterPrompt = getSimpleChoicePrompt(chosen.finalState, 'anansi_tales_pot_of_beans_counter_allocation');
+        const target = counterPrompt.options.find((option: any) => option.value?.minionUid === 'target');
+        expect(target).toBeDefined();
+        const placed = respondToPromptOptions(chosen.finalState, [target.id], '0', FIXED_RANDOM);
+        expect(placed.success, placed.error).toBe(true);
+        expect(placed.finalState.core.bases[0].minions[0].powerCounters).toBe(2);
+        getSimpleChoicePrompt(placed.finalState, 'anansi_tales_the_perfect_gift_gift');
+        const gifted = respondToPromptOption(placed.finalState, option => option.value?.targetPlayerId === '1', '选择接收者', '0', FIXED_RANDOM);
+        expect(gifted.success, gifted.error).toBe(true);
+        expect(gifted.finalState.core.players['1'].hand.map(card => card.uid)).toEqual(['selected']);
+        expect(gifted.finalState.sys.interaction?.current).toBeFalsy();
+    });
+
+    it('完美的礼物打出的行动允许对手反制，让过后仍按外层指定去向', () => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', { deck: [
+                makeCard('selected', 'anansi_tales_let_it_be_full_and_eat', 'action', '0'),
+                makeCard('draw-a', 'wizard_neophyte', 'minion', '0'),
+                makeCard('draw-b', 'wizard_neophyte', 'minion', '0'),
+            ] }),
+            '1': makePlayer('1', { hand: [makeCard('counter', 'geeks_force_of_wil', 'action', '1')] }),
+        }, bases: [makeBase('base_a')] });
+        const result = invokeRegisteredAbilityContract('anansi_tales_the_perfect_gift', 'onPlay', {
+            state: core, matchState: makeMatchState(core), playerId: '0', cardUid: 'perfect',
+            defId: 'anansi_tales_the_perfect_gift', baseIndex: 0, random: FIXED_RANDOM, now: 43,
+        });
+        const chosen = respondToPromptOption(result.matchState!, option => option.value?.cardUid === 'selected', '选择行动', '0', FIXED_RANDOM);
+        getSimpleChoicePrompt(chosen.finalState, 'smashup_action_counter_choose');
+        const restored = JSON.parse(JSON.stringify(chosen.finalState));
+        const passed = respondToPromptOption(restored, option => option.value?.pass === true, '让过反制', '1', FIXED_RANDOM);
+        expect(passed.success, passed.error).toBe(true);
+        expect(passed.finalState.core.players['0'].hand.map(card => card.uid)).toEqual(['draw-a', 'draw-b']);
+        getSimpleChoicePrompt(passed.finalState, 'anansi_tales_the_perfect_gift_gift');
+        const gifted = respondToPromptOption(passed.finalState, option => option.value?.targetPlayerId === '1', '选择接收者', '0', FIXED_RANDOM);
+        expect(gifted.success, gifted.error).toBe(true);
+        expect(gifted.finalState.core.players['1'].hand.map(card => card.uid)).toContain('selected');
+    });
+
+    it('完美的礼物的内层行动被让过后，先完成目标选择再处理外层去向', () => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', { deck: [makeCard('selected', 'anansi_tales_pot_of_beans', 'action', '0')] }),
+            '1': makePlayer('1', { hand: [makeCard('counter', 'geeks_force_of_wil', 'action', '1')] }),
+        }, bases: [makeBase('base_a', [makeMinion('target', 'pirate_first_mate', '0', 2)])] });
+        const result = invokeRegisteredAbilityContract('anansi_tales_the_perfect_gift', 'onPlay', {
+            state: core, matchState: makeMatchState(core), playerId: '0', cardUid: 'perfect',
+            defId: 'anansi_tales_the_perfect_gift', baseIndex: 0, random: FIXED_RANDOM, now: 44,
+        });
+        const chosen = respondToPromptOption(result.matchState!, option => option.value?.cardUid === 'selected', '选择行动', '0', FIXED_RANDOM);
+        const passed = respondToPromptOption(chosen.finalState, option => option.value?.pass === true, '让过反制', '1', FIXED_RANDOM);
+        expect(passed.success, passed.error).toBe(true);
+        const prompt = getSimpleChoicePrompt(passed.finalState, 'anansi_tales_pot_of_beans_counter_allocation');
+        const target = prompt.options.find((option: any) => option.value?.minionUid === 'target');
+        expect(target).toBeDefined();
+        const placed = respondToPromptOptions(passed.finalState, [target.id], '0', FIXED_RANDOM);
+        expect(placed.success, placed.error).toBe(true);
+        expect(placed.finalState.core.bases[0].minions[0].powerCounters).toBe(2);
+        getSimpleChoicePrompt(placed.finalState, 'anansi_tales_the_perfect_gift_gift');
+        const gifted = respondToPromptOption(placed.finalState, option => option.value?.targetPlayerId === '1', '选择接收者', '0', FIXED_RANDOM);
+        expect(gifted.success, gifted.error).toBe(true);
+        expect(gifted.finalState.core.players['1'].hand.map(card => card.uid)).toContain('selected');
+        expect(gifted.finalState.sys.interaction?.current).toBeFalsy();
+    });
+
     it('蜘蛛阿南西会锁定本回合再次打出同名行动', () => {
         const core = makeState({
             players: {
                 '0': makePlayer('0', {
                     deck: [makeCard('selected-action', 'anansi_tales_trading_stories', 'action', '0')],
                 }),
-                '1': makePlayer('1'),
+                '1': makePlayer('1', { hand: [makeCard('counter-spider', 'geeks_force_of_wil', 'action', '1')] }),
             },
             bases: [makeBase('base_anansis_web', [
                 makeMinion('spider', 'anansi_tales_anansi_the_spider', '0', 5),
@@ -809,8 +902,10 @@ describe('阿南西传说代表性玩法行为', () => {
             '0',
             FIXED_RANDOM,
         );
+        const passed = respondToPromptOption(chosenAction.finalState, option => option.value?.pass === true, '让过反制', '1', FIXED_RANDOM);
+        expect(passed.success, passed.error).toBe(true);
         const giftedAction = respondToPromptOption(
-            chosenAction.finalState,
+            passed.finalState,
             option => option.value?.targetPlayerId === '1',
             'gift selected action after 蜘蛛阿南西',
             '0',
@@ -840,6 +935,50 @@ describe('阿南西传说代表性玩法行为', () => {
         expect(giftedAction.finalState.core.blockedActionDefIdsThisTurn?.['0']).toContain('anansi_tales_trading_stories');
         expect(replayCopy.success).toBe(false);
         expect(replayCopy.error).toContain('本回合不能再打出');
+    });
+
+    it('蜘蛛阿南西选出的行动被反制后，同名行动仍不能再打出', () => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', { deck: [
+                makeCard('selected', 'anansi_tales_let_it_be_full_and_eat', 'action', '0'),
+                makeCard('draw-a', 'wizard_neophyte', 'minion', '0'),
+                makeCard('draw-b', 'wizard_neophyte', 'minion', '0'),
+            ] }),
+            '1': makePlayer('1', { hand: [makeCard('counter', 'geeks_force_of_wil', 'action', '1')] }),
+        }, bases: [makeBase('base_a', [makeMinion('spider', 'anansi_tales_anansi_the_spider', '0', 5)])] });
+        const result = invokeRegisteredAbilityContract('anansi_tales_anansi_the_spider', 'talent', {
+            state: core, matchState: makeMatchState(core), playerId: '0', cardUid: 'spider',
+            defId: 'anansi_tales_anansi_the_spider', baseIndex: 0, random: FIXED_RANDOM, now: 45,
+        });
+        const selected = respondToPromptOption(result.matchState!, option => option.value?.cardUid === 'selected', '选择行动', '0', FIXED_RANDOM);
+        const countered = respondToPromptOption(selected.finalState, option => option.value?.cardUid === 'counter', '反制行动', '1', FIXED_RANDOM);
+        expect(countered.success, countered.error).toBe(true);
+        expect(countered.finalState.core.blockedActionDefIdsThisTurn?.['0']).toEqual(['anansi_tales_let_it_be_full_and_eat']);
+        expect(countered.finalState.core.players['0'].hand).toEqual([]);
+        expect(countered.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['draw-a', 'draw-b']);
+    });
+
+    it('蜘蛛阿南西选出的行动被维尔反制时不执行正文，仍记录同名禁令', () => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', { deck: [
+                makeCard('selected', 'anansi_tales_let_it_be_full_and_eat', 'action', '0'),
+                makeCard('draw-a', 'wizard_neophyte', 'minion', '0'),
+                makeCard('draw-b', 'wizard_neophyte', 'minion', '0'),
+            ] }),
+            '1': makePlayer('1', { hand: [makeCard('wil', 'geeks_wil_wheaton', 'minion', '1')] }),
+        }, bases: [makeBase('base_a', [makeMinion('spider', 'anansi_tales_anansi_the_spider', '0', 5)])] });
+        const result = invokeRegisteredAbilityContract('anansi_tales_anansi_the_spider', 'talent', {
+            state: core, matchState: makeMatchState(core), playerId: '0', cardUid: 'spider',
+            defId: 'anansi_tales_anansi_the_spider', baseIndex: 0, random: FIXED_RANDOM, now: 46,
+        });
+        const selected = respondToPromptOption(result.matchState!, option => option.value?.cardUid === 'selected', '选择行动', '0', FIXED_RANDOM);
+        const wil = respondToPromptOption(selected.finalState, option => option.value?.cardUid === 'wil', '选择维尔', '1', FIXED_RANDOM);
+        const countered = respondToPromptOption(wil.finalState, option => option.value?.baseIndex === 0, '选择基地', '1', FIXED_RANDOM);
+        expect(countered.success, countered.error).toBe(true);
+        expect(countered.finalState.core.blockedActionDefIdsThisTurn?.['0']).toEqual(['anansi_tales_let_it_be_full_and_eat']);
+        expect(countered.finalState.core.players['0'].hand).toEqual([]);
+        expect(countered.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['draw-a', 'draw-b']);
+        expect(countered.finalState.core.bases[0].minions.map(minion => minion.uid)).toContain('wil');
     });
     it('一锅豆子放置两个 +1 指示物后会把自己给另一名玩家', () => {
         const core = makeState({

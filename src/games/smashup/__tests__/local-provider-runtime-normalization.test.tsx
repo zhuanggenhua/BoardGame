@@ -1,5 +1,5 @@
 /* @vitest-environment happy-dom */
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { GameEngineConfig } from '../../../engine/transport/engineConfig';
@@ -201,8 +201,11 @@ describe('SmashUp LocalGameProvider runtime normalization', () => {
     it('运行中的本地 dispatch 若产出脏 runtime state，会在渲染前先归一化', async () => {
         const DirtyWriterBoard = () => {
             const { state, dispatch } = useGameClient();
+            const dispatched = useRef(false);
 
             useEffect(() => {
+                if (dispatched.current) return;
+                dispatched.current = true;
                 dispatch('test:dirty-runtime-state', {});
             }, [dispatch]);
 

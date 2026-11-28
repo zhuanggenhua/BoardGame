@@ -247,6 +247,7 @@ export const MUNCHKIN_DWARVES_ACTIONS: ActionCardDef[] = [
         ...action(DWARVES, DWARVES_CARD_ATLAS, ['munchkin_dwarves_salvage', '打捞', 'Salvage', 1, 19], ['special']),
         subtype: 'special',
         specialTiming: 'beforeScoring',
+        specialNeedsBase: true,
     },
 ];
 
@@ -346,7 +347,7 @@ export const MUNCHKIN_THIEVES_ACTIONS: ActionCardDef[] = [
         subtype: 'ongoing',
         ongoingTarget: 'base',
         playNeedsBase: true,
-        abilityTags: ['ongoing'],
+        abilityTags: ['ongoing', 'talent'],
     }),
     action(THIEVES, THIEVES_CARD_ATLAS, ['munchkin_thieves_smuggling', '走私', 'Smuggling', 1, 16], { abilityTags: ['onPlay'], postPlayDestination: 'deck-bottom' }),
     action(THIEVES, THIEVES_CARD_ATLAS, ['munchkin_thieves_strip_bare', '剥光', 'Strip Bare', 1, 17], ['onPlay']),

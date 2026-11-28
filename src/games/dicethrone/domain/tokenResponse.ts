@@ -146,6 +146,12 @@ export function getDamageTokenUsage(
     }
 
     let availableAmount = getArtificerBotAvailableAmount(state, playerId, tokenDef.id) ?? (player.tokens[tokenDef.id] ?? 0);
+    if (tokenId === TOKEN_IDS.TAIJI && timing === 'beforeDamageDealt') {
+        if (availableAmount > 0 && availableAmount <= (state.taijiGainedThisTurn?.[playerId] ?? 0)) {
+            return { amount: 0, reason: 'taiji_gained_this_turn' };
+        }
+        availableAmount = Math.max(0, availableAmount - (state.taijiGainedThisTurn?.[playerId] ?? 0));
+    }
     if (availableAmount <= 0) return { amount: 0, reason: 'no_token' };
     const additionalCosts = resolveAdditionalTokenCosts(state, playerId, tokenDef);
     const sameTokenAdditionalCost = additionalCosts
@@ -828,7 +834,10 @@ export function processTokenUsage(
     const remainingWindowUsage = hasExplicitWindowCap
         ? Math.max(0, maxWindowUsage - usedInWindow)
         : currentAmount;
-    const availableAmount = getArtificerBotAvailableAmount(state, playerId, tokenDef.id) ?? currentAmount;
+    let availableAmount = getArtificerBotAvailableAmount(state, playerId, tokenDef.id) ?? currentAmount;
+    if (tokenDef.id === TOKEN_IDS.TAIJI && (responseType ?? state.pendingDamage?.responseType) === 'beforeDamageDealt') {
+        availableAmount = Math.max(0, availableAmount - (state.taijiGainedThisTurn?.[playerId] ?? 0));
+    }
     const actualAmount = Math.min(amount, availableAmount, remainingWindowUsage);
     const additionalCosts = resolveAdditionalTokenCosts(state, playerId, tokenDef);
     const sameTokenAdditionalCost = additionalCosts

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useSocial } from '../../contexts/SocialContext';
 import { User, Search, UserPlus, Inbox, Check, X, MessageSquare, Bell } from 'lucide-react';
-import { SYSTEM_NOTIFICATION_ID } from './constants';
+import { GAME_FEEDBACK_NOTIFICATION_ID, SYSTEM_NOTIFICATION_ID } from './constants';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
 
@@ -110,6 +110,11 @@ export const FriendList = ({ onSelectFriend, activeFriendId }: FriendListProps) 
                                 <div className="font-bold text-parchment-base-text text-sm">{t('social:notification.title')}</div>
                                 <div className="text-xs text-parchment-light-text truncate">{t('social:notification.subtitle')}</div>
                             </div>
+                        </button>
+
+                        <button onClick={() => onSelectFriend(GAME_FEEDBACK_NOTIFICATION_ID)} className={clsx('w-full flex items-center p-2 rounded gap-3 transition-all', activeFriendId === GAME_FEEDBACK_NOTIFICATION_ID ? 'bg-parchment-card-border/20 shadow-inner' : 'hover:bg-parchment-base-bg')}>
+                            <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600"><Bell size={18} /></div>
+                            <div className="flex-1 text-left"><div className="font-bold text-parchment-base-text text-sm">{t('feedbackNotifications.title')}</div></div>
                         </button>
 
                         <div key="divider" className="h-px bg-parchment-card-border/20 mx-1" />

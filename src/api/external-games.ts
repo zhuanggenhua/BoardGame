@@ -3,6 +3,9 @@ import type { CreatorClaim, ExternalGame, ExternalGameFields, ExternalPlayHistor
 import type { GameSubmissionRecord } from './game-submissions';
 import type { ExternalRoomListing, ExternalRoomSettings, ExternalRoomView } from '../shared/externalRoom';
 
+export const createCreatorChangelog = (token: string, gameId: string, title: string, content: string) =>
+    request<{ id: string }>(`/creator-changelogs/${encodeURIComponent(gameId)}`, { token, method: 'POST', data: { gameId, title, content } });
+
 export class ExternalApiError extends Error {
     readonly status: number;
     readonly code?: string;
@@ -33,6 +36,9 @@ async function request<T>(path: string, options: { token?: string | null; guestK
     return body as T;
 }
 const id = (value: string) => encodeURIComponent(value);
+export const getExternalPlayTotals = () => request<{ millisecondsByGameId: Record<string, number> }>('/external-games/play-totals');
+export const unpublishReviewedGame = (token: string, gameId: string) =>
+    request<{ unpublished: boolean }>(`/creator-review/games/${id(gameId)}/unpublish`, { token, method: 'POST' });
 export const deleteReviewedGame = (token: string, gameId: string) =>
     request<{ deleted: boolean }>(`/creator-review/games/${id(gameId)}`, { token, method: 'DELETE' });
 export type ExternalRoomIdentity = { token?: string | null; guestKey?: string };
@@ -46,6 +52,9 @@ export const getExternalRoomEntry = (roomId: string) =>
     request<{ gameId: string; native: boolean }>(`/external-rooms/${id(roomId)}/entry`);
 export const externalRoomAction = (identity: ExternalRoomIdentity, roomId: string, data: Record<string, unknown>) =>
     request<ExternalRoomView>(`/external-rooms/${id(roomId)}/action`, { ...identity, method: 'POST', data, keepalive: data.type === 'ready' });
+export const submitExternalResult = (identity: ExternalRoomIdentity, roomId: string, results: { seatId: string; score: number }[]) =>
+    request<{ recorded: boolean }>(`/external-results/${id(roomId)}`, { ...identity, method: 'POST', data: { results } });
+export const getExternalLeaderboard = (gameId: string) => request<{ leaderboard: { name: string; score: number; games: number }[] }>(`/external-results/${id(gameId)}`);
 export const leaveExternalRoom = (identity: ExternalRoomIdentity, roomId: string) =>
     request<{ left: true }>(`/external-rooms/${id(roomId)}`, { ...identity, method: 'DELETE', keepalive: true });
 const upload = (file: File) => { const data = new FormData(); data.append('file', file); return data; };
@@ -86,7 +95,7 @@ export const startExternalSession = (token: string, gameId: string) => request<{
 export const updateExternalSession = (token: string, sessionId: string, data: { sequence: number; active: boolean; elapsedMs: number; offsetMs: number; ended?: boolean }) =>
     request<{ accepted: boolean; duplicate?: boolean }>(`/external-games/sessions/${id(sessionId)}`, { token, method: 'PUT', data, keepalive: true });
 export const getExternalHistory = (token: string) => request<ExternalPlayHistory>('/external-games/history', { token });
-export interface CreatorReviewQueue { submissions: GameSubmissionRecord[]; claims: CreatorClaim[]; games: (ExternalGame & { submissionId?: string })[]; }
+export interface CreatorReviewQueue { submissions: GameSubmissionRecord[]; claims: CreatorClaim[]; games: (ExternalGame & { submissionId?: string; uploadedAt?: string | null; currentOwnerName?: string | null })[]; }
 export const getCreatorReviewQueue = (token: string) => request<CreatorReviewQueue>('/creator-review', { token });
 export const reviewSubmission = (token: string, submissionId: string, data: { decision: 'approved' | 'rejected'; comment?: string; revision: string }) =>
     request<GameSubmissionRecord>(`/creator-review/submissions/${id(submissionId)}`, { token, method: 'POST', data });

@@ -16,7 +16,7 @@ import {
   readCoreState as readCoreStateViaServer,
   waitForPhase as waitForPhaseViaHelper,
 } from '../helpers/summonerwars';
-import { setChineseLocale } from '../helpers/common';
+import { enableTestMode, setChineseLocale } from '../helpers/common';
 import { getMatchState, injectMatchState } from '../helpers/state-injection';
 import { clearEvidenceScreenshotsForTest, getEvidenceScreenshotPath } from '../framework/evidenceScreenshots';
 import { DESKTOP_REFERENCE_VIEWPORT, MOBILE_LANDSCAPE_REFERENCE_VIEWPORT } from '../../src/shared/referenceViewports';
@@ -676,6 +676,7 @@ const openSummonerWarsMobileEvidencePage = async (
   options?: { playerId?: '0' | '1' },
 ) => {
   attachPageDiagnostics(page);
+  await enableTestMode(page.context());
   // 该证据页场景依赖 TestHarness 注入状态，因此必须走 /play/:gameId 测试路由，
   // 不能切到 /tutorial 路由；教程路由当前不会注册 TestHarness。
   const playerIdQuery = options?.playerId ? `&playerID=${options.playerId}` : '';

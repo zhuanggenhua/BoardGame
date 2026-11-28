@@ -35,6 +35,8 @@ export class GameSubmissionsController {
         @Param('id') id: string,
         @Body(new ValidationPipe({ whitelist: true, transform: true, expectedType: GameSubmissionDto })) body: GameSubmissionDto,
     ) { return this.submissions.update(user.userId, id, body); }
+    @Post(':id/unpublish')
+    unpublish(@CurrentUser() user: { userId: string }, @Param('id') id: string) { return this.submissions.unlist(user.userId, id); }
     @Delete(':id')
     remove(@CurrentUser() user: { userId: string }, @Param('id') id: string) { return this.submissions.remove(user.userId, id); }
     @Post(':id/cover')

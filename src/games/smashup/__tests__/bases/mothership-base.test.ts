@@ -69,6 +69,28 @@ describe('base_the_mothership 母舰 afterScoring', () => {
         expect(returned!.payload.sourcePlayerId).toBe('0');
     });
 
+    it('冠军控制对手拥有的随从时，返回到随从拥有者的手牌', () => {
+        const minion = { ...makeMinion('borrowed-minion', '0', 2, 'test_minion'), owner: '1' };
+        const state = makeState({
+            bases: [{ defId: 'base_the_mothership', minions: [minion], ongoingActions: [] }],
+        });
+        const result = triggerBaseAbility('base_the_mothership', 'afterScoring', {
+            state,
+            matchState: makeMatchState(state),
+            baseIndex: 0,
+            baseDefId: 'base_the_mothership',
+            playerId: '0',
+            rankings: [{ playerId: '0', power: 2, vp: 4 }],
+            now: 0,
+        });
+        const prompt = getSimpleChoicePrompt(result.matchState!, 'base_the_mothership');
+        const option = getPromptOption(prompt, entry => entry.value?.minionUid === 'borrowed-minion', 'borrowed minion return option');
+        const response = runCommand(result.matchState!, respondCommand(option.id, '0'), dummyRandom);
+        const returned = response.events.find(event => event.type === SU_EVENTS.MINION_RETURNED) as MinionReturnedEvent | undefined;
+
+        expect(returned?.payload.toPlayerId).toBe('1');
+    });
+
     it('线上反馈 69ff0cd0：母舰检查可收回随从时允许读取回合压制标记', () => {
         const state = makeState({
             suppressedCardsUntilTurnStart: [

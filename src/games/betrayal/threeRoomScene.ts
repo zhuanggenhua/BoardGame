@@ -35,6 +35,7 @@ export interface SceneCombatMotion {
     sourceId: string;
     targetId: string;
     durationMs: number;
+    onPresentationComplete?: (id: string) => void;
 }
 
 export interface GirlMarkerTransfer {
@@ -46,8 +47,8 @@ export interface GirlMarkerTransfer {
 
 export function resolveCarriedGirlMarker(figureId: string) {
     return figureId.startsWith('monster:')
-        ? { size: 48, x: -34, z: 30, elevation: 0, tilt: 0 }
-        : { size: 42, x: 34, z: 24, elevation: 0, tilt: 0 };
+        ? { size: 44, x: 26, z: 22, elevation: 28, tilt: -.22 }
+        : { size: 38, x: 16, z: 10, elevation: 20, tilt: -.22 };
 }
 
 interface ScenePresentation {
@@ -58,6 +59,7 @@ interface ScenePresentation {
     markers: readonly SceneMarker[];
     girlTransfer?: GirlMarkerTransfer;
     combatMotion?: SceneCombatMotion;
+    combatRevision?: number;
     hauntFocusRoomId?: string;
     interactionBlocked: boolean;
     onMotionComplete?: (spriteId: string, motionId: string) => void;
@@ -70,6 +72,7 @@ interface SceneNode {
     figure?: FigureLevels;
     rim?: ReturnType<typeof createRoomInteractionRim>;
     hitSurface: Mesh;
+    modelBase?: Mesh;
     face: THREE.MeshBasicMaterial;
     materials: MaterialState[];
     artwork: Promise<unknown>;
@@ -179,6 +182,7 @@ export function createBetrayalThreeScene(
     camera: THREE.OrthographicCamera,
     onStateChange: (status: 'ready' | 'error', models: FigureCounts) => void,
     onGirlTransferFrame?: () => void,
+    onFigureError?: (id: string) => void,
 ) {
     const scene = new THREE.Scene();
     const nodes = new Map<string, SceneNode>();
@@ -200,12 +204,6 @@ export function createBetrayalThreeScene(
     );
     progressRing.visible = false;
     scene.add(progressRing);
-    const stolenGlow = new THREE.Mesh(
-        new THREE.SphereGeometry(7, 20, 16),
-        new THREE.MeshBasicMaterial({ color: 0xffd672, transparent: true, opacity: .9 }),
-    );
-    stolenGlow.visible = false;
-    scene.add(stolenGlow);
     const projectile = new THREE.Mesh(
         new THREE.SphereGeometry(4, 12, 8),
         new THREE.MeshBasicMaterial({ color: 0xffdf83 }),
@@ -228,9 +226,6 @@ export function createBetrayalThreeScene(
     bolt.add(boltShaft, boltTip, boltFletching);
     bolt.visible = false;
     scene.add(bolt);
-    const stolenMap = new THREE.Group();
-    stolenMap.visible = false;
-    scene.add(stolenMap);
     const revealGlow = createRevealGlow();
     scene.add(revealGlow);
     scene.add(new THREE.HemisphereLight(DAYLIGHT, 0x647666, 2.3));
@@ -248,7 +243,10 @@ export function createBetrayalThreeScene(
     let ready = false;
     let generation = 0;
     let animation = 0;
-    let combatAnimation: { id: string; startedAt: number } | undefined;
+    let combatAnimation: { motion: SceneCombatMotion; startedAt?: number; loading?: boolean; failed?: boolean } | undefined;
+    const combatQueue: SceneCombatMotion[] = [];
+    let lastCombatId: string | undefined;
+    let combatRevision: number | undefined;
 
     function loadTexture(urls: readonly string[]) {
         const key = urls.join('\n');
@@ -280,56 +278,10 @@ export function createBetrayalThreeScene(
         return promise;
     }
 
-    // 地图来自 Grab3D，其他物件来自 Quaternius Ultimate RPG Pack，均为 CC0-1.0。
-    // https://grab3d.com/models/props/map/
-    // https://quaternius.com/packs/ultimaterpg.html
-    // 圣符改色自 Polyfork 的 Talisman（CC BY 4.0），署名见 item-holy-symbol.CREDITS.txt。
-    // 面具来自 Innerscene，CC0，已从 15028 减至 4267 三角面。
-    // https://www.innerscene.com/tools/library/3d-parts/full-face-volto-mask-28fc9de0
-    const stolenItemModels: Record<string, string> = {
-        map: 'item-map-actual',
-        'omen-book': 'item-omen-book',
-        book: 'item-omen-book',
-        ring: 'item-ring',
-        skull: 'item-skull',
-        mask: 'item-mask',
-        'holy-symbol': 'item-holy-symbol',
-    };
-    for (const id of new Set(Object.values(stolenItemModels))) {
-        void loadFigure(id).then(({ detail }) => {
-            if (disposed) return;
-            const item = detail.clone(true);
-            if (id === 'item-holy-symbol') {
-                // 展示符文坠饰本体，避免环扣占据大部分画幅。
-                item.getObjectByName('mount')?.removeFromParent();
-                item.traverse(part => {
-                    if (!(part instanceof THREE.Mesh)) return;
-                    part.geometry = part.geometry.clone();
-                    const colors = part.geometry.getAttribute('color');
-                    if (!colors) return;
-                    for (let i = 0; i < colors.count; i++) {
-                        const r = colors.getX(i), g = colors.getY(i), b = colors.getZ(i);
-                        if (b > r * 1.1 && b > g * 1.02) colors.setXYZ(i, r * .45, Math.max(g, b), g * .45);
-                    }
-                    colors.needsUpdate = true;
-                });
-            }
-            const bounds = new THREE.Box3().setFromObject(item);
-            const size = bounds.getSize(new THREE.Vector3());
-            const center = bounds.getCenter(new THREE.Vector3());
-            item.position.sub(center);
-            item.scale.setScalar((id === 'item-holy-symbol' ? 56 : 36) / Math.max(size.x, size.y, size.z));
-            item.position.multiplyScalar(item.scale.x);
-            item.name = id;
-            item.visible = false;
-            stolenMap.add(item);
-            renderSoon();
-        }).catch(error => console.warn('Betrayal stolen item model unavailable', id, error));
-    }
-
     function addNode(sprite: MapSceneSprite, asset: SceneFigureAsset | undefined, key: string) {
         const root = new THREE.Group();
         const ownedMeshes: Mesh[] = [];
+        const ownedModelGeometries = new Set<THREE.BufferGeometry>();
         if (sprite.id.startsWith('marker:')) root.visible = false;
         const modelMaterials = new Map<THREE.Material, THREE.Material>();
         const monster = sprite.id.startsWith('monster:');
@@ -377,12 +329,18 @@ export function createBetrayalThreeScene(
         });
         const faceGeometry = entity ? createTokenFace(sprite, size) : new THREE.PlaneGeometry(width, height);
         const face = addMesh(faceGeometry.rotateX(-Math.PI / 2), faceMaterial);
+        if (sprite.id.startsWith('player:') || monster) face.visible = false;
+        const modelPlaceholder = (sprite.id.startsWith('player:') || monster)
+            ? addMesh(new THREE.ConeGeometry(size * .2, size * .72, 6),
+                new THREE.MeshStandardMaterial({ color: 0xb95a39, roughness: .8 }))
+            : undefined;
+        if (modelPlaceholder) modelPlaceholder.position.y = size * .36 + DISK_HEIGHT;
         face.position.y = entity ? DISK_HEIGHT + 1.05 : 0.1;
         const rim = entity ? undefined : createRoomInteractionRim(width, height);
         if (rim) root.add(rim);
         let alive = true;
         const node: SceneNode = {
-            key, root, rim, hitSurface: roomBody ?? modelBase ?? tokenBase ?? face, face: faceMaterial, artworkReady: false,
+            key, root, rim, hitSurface: roomBody ?? modelPlaceholder ?? tokenBase ?? modelBase ?? face, modelBase, face: faceMaterial, artworkReady: false,
             materials: ownedMeshes.map(mesh => materialState(mesh.material)),
             artwork: loadTexture(sprite.textureUrls).then(texture => {
                 if (!alive) return;
@@ -417,6 +375,7 @@ export function createBetrayalThreeScene(
                     mesh.material.dispose();
                 }
                 modelMaterials.forEach(material => material.dispose());
+                ownedModelGeometries.forEach(geometry => geometry.dispose());
                 scene.remove(root);
             },
         };
@@ -433,15 +392,42 @@ export function createBetrayalThreeScene(
             const anchor = new THREE.Vector3(center.x, bounds.min.y, center.z);
             const createLevel = (original: THREE.Object3D): FigureLevel => {
                 const model = original.clone();
+                model.updateMatrixWorld(true);
                 const meshes: Mesh[] = [];
                 let triangles = 0;
                 model.traverse(object => {
                     if (!(object instanceof THREE.Mesh)) return;
                     const mesh = object as Mesh;
                     meshes.push(mesh);
+                    if (sprite.id.startsWith('marker:essence:')) {
+                        // 现有角色模型自带实体底座；只从副本剔除底座，原棋子不变。
+                        const geometry = mesh.geometry.clone();
+                        const positions = geometry.getAttribute('position');
+                        const index = geometry.index;
+                        const count = index?.count ?? positions.count;
+                        const keep: number[] = [];
+                        const point = new THREE.Vector3();
+                        const cutoff = bounds.min.y + modelSize.y * .16;
+                        for (let i = 0; i + 2 < count; i += 3) {
+                            const triangle = [0, 1, 2].map(offset => index ? index.getX(i + offset) : i + offset);
+                            if (triangle.some(vertex => point.fromBufferAttribute(positions, vertex).applyMatrix4(mesh.matrixWorld).y > cutoff)) keep.push(...triangle);
+                        }
+                        geometry.setIndex(keep);
+                        mesh.geometry = geometry;
+                        ownedModelGeometries.add(geometry);
+                    }
                     let material = modelMaterials.get(mesh.material);
                     if (!material) {
                         material = mesh.material.clone();
+                        if (sprite.id.startsWith('marker:essence:') && material instanceof THREE.MeshStandardMaterial) {
+                            material.map = null;
+                            material.color.set(0x9feaff);
+                            material.emissive.set(0x75c8ed);
+                            material.emissiveIntensity = .85;
+                            material.transparent = true;
+                            material.opacity = .9;
+                            material.depthWrite = false;
+                        }
                         if (sprite.id === 'marker:mummy-girl' && material instanceof THREE.MeshStandardMaterial && material.map) {
                             material.emissive.set(0xffffff);
                             material.emissiveMap = material.map;
@@ -454,9 +440,24 @@ export function createBetrayalThreeScene(
                     triangles += (mesh.geometry.index?.count ?? mesh.geometry.getAttribute('position').count) / 3;
                 });
                 model.position.sub(anchor);
+                if (sprite.id.startsWith('marker:discovery:')) model.scale.y *= 4;
                 figure.add(model);
                 return { object: model, meshes, triangles };
             };
+            if (sprite.id.startsWith('marker:discovery:')) {
+                // The card artwork is a surface on the existing layered GLB deck, not a billboard.
+                void loadTexture(sprite.textureUrls).then(texture => {
+                    if (!alive) return;
+                    const geometry = new THREE.PlaneGeometry(modelSize.x * .88, modelSize.z * .88);
+                    const material = new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide });
+                    const artwork = new THREE.Mesh(geometry, material);
+                    artwork.rotation.x = -Math.PI / 2;
+                    artwork.position.set(0, modelSize.y * 4 + .0002, 0);
+                    figure.add(artwork);
+                    ownedMeshes.push(artwork as Mesh);
+                    renderSoon();
+                }).catch(error => console.warn('Betrayal discovery artwork unavailable', sprite.id, error));
+            }
             figure.scale.setScalar(scale);
             if (asset.mirrorX) figure.scale.x = -scale;
             figure.position.y = DISK_HEIGHT + 1;
@@ -472,14 +473,24 @@ export function createBetrayalThreeScene(
                 node.artworkReady = true;
                 root.visible = true;
             }
-            if (modelBase) modelBase.visible = sprite.id !== 'marker:mummy-sarcophagus';
+            if (modelBase) {
+                modelBase.visible = sprite.id !== 'marker:mummy-sarcophagus' && !sprite.id.startsWith('marker:obstacle:') && !sprite.id.startsWith('marker:passage:') && !sprite.id.startsWith('marker:blessing:') && !sprite.id.startsWith('marker:discovery:') && !sprite.id.startsWith('marker:research:') && !sprite.id.startsWith('marker:essence:');
+                node.hitSurface = modelBase;
+            }
             if (monsterBaseTop) monsterBaseTop.visible = true;
             if (tokenBase) tokenBase.visible = false;
+            if (modelPlaceholder) modelPlaceholder.visible = false;
             face.visible = false;
             if (ready) reportReady();
             renderSoon();
         }).catch(error => {
-            if (alive) console.warn('Betrayal figure model unavailable', asset.id, error);
+            if (alive) {
+                console.warn('Betrayal figure model unavailable', asset.id, error);
+                if (!marker) onFigureError?.(sprite.id);
+            }
+        });
+        if (!asset && modelPlaceholder) queueMicrotask(() => {
+            if (alive) onFigureError?.(sprite.id);
         });
         scene.add(root);
         return node;
@@ -513,14 +524,17 @@ export function createBetrayalThreeScene(
         if (disposed || !presentation) return;
         const { sprites, discoveredRoomIds, girlTransfer, hauntFocusRoomId, interactionBlocked, onMotionComplete, onMotionPhase } = presentation;
         let moving = false;
-        const combat = presentation.combatMotion;
-        if (combat && combatAnimation?.id !== combat.id) combatAnimation = { id: combat.id, startedAt: now };
-        const combatProgress = combat && combatAnimation?.id === combat.id && combat.durationMs
+        const incomingCombat = presentation.combatMotion;
+        if (incomingCombat && incomingCombat.id !== lastCombatId) {
+            lastCombatId = incomingCombat.id;
+            if (incomingCombat.kind === 'attack') combatQueue.push(incomingCombat);
+        }
+        if (!combatAnimation && combatQueue.length) combatAnimation = { motion: combatQueue.shift()!, startedAt: now };
+        const combat = combatAnimation?.motion;
+        const combatProgress = combatAnimation?.startedAt !== undefined && combat?.durationMs
             ? Math.min(1, (now - combatAnimation.startedAt) / combat.durationMs) : 1;
         const combatSource = combat && sprites.find(sprite => sprite.id === combat.sourceId);
         const combatTarget = combat && sprites.find(sprite => sprite.id === combat.targetId);
-        stolenGlow.visible = false;
-        stolenMap.visible = false;
         projectile.visible = false;
         projectileTrail.visible = false;
         bolt.visible = false;
@@ -549,27 +563,6 @@ export function createBetrayalThreeScene(
                     bolt.quaternion.copy(projectileTrail.quaternion);
                     bolt.visible = true;
                 }
-            }
-            moving = true;
-        }
-        if (combat?.kind === 'steal' && combat.itemId !== 'mummy-girl-token' && combatSource && combatTarget && combatProgress < 1) {
-            const t = combatProgress * combatProgress * (3 - 2 * combatProgress);
-            stolenGlow.position.set(
-                THREE.MathUtils.lerp(combatSource.x + combatSource.width / 2, combatTarget.x + combatTarget.width / 2, t),
-                135 + 12 * Math.sin(Math.PI * t),
-                THREE.MathUtils.lerp(combatSource.y + combatSource.height / 2, combatTarget.y + combatTarget.height / 2, t),
-            );
-            const itemId = (combat.itemId ?? '').replace(/-\d+$/, '');
-            const modelId = stolenItemModels[itemId];
-            const item = stolenMap.children.find(child => child.name === modelId);
-            if (item) {
-                for (const child of stolenMap.children) child.visible = child === item;
-                stolenMap.position.copy(stolenGlow.position);
-                stolenMap.scale.setScalar(1 - Math.max(0, (t - .72) / .28));
-                stolenMap.rotation.y = t * Math.PI;
-                stolenMap.visible = true;
-            } else {
-                stolenGlow.visible = true;
             }
             moving = true;
         }
@@ -635,11 +628,6 @@ export function createBetrayalThreeScene(
                     x += dx / distance * Math.min(distance * .6, 42) * impulse;
                     y += dy / distance * Math.min(distance * .6, 42) * impulse;
                     elevation += 12 * impulse;
-                } else if (sprite.id === combat.targetId && combatProgress > (combat.projectile ? .7 : .35)) {
-                    const hitAt = combat.projectile ? .7 : .35;
-                    const recoil = Math.sin(Math.PI * (combatProgress - hitAt) / (1 - hitAt));
-                    x += dx / distance * 12 * recoil;
-                    y += dy / distance * 12 * recoil;
                 }
                 moving = true;
             }
@@ -672,6 +660,13 @@ export function createBetrayalThreeScene(
             const node = nodes.get(marker.sprite.id);
             if (!node) continue;
             const owner = marker.ownerFigureId && nodes.get(marker.ownerFigureId);
+            if (marker.sprite.id === 'marker:mummy-girl' && node.modelBase && node.artworkReady) {
+                node.modelBase.visible = !owner && !girlTransfer;
+            }
+            if (marker.sprite.id.startsWith('marker:essence:')) {
+                node.root.visible = Boolean(owner && node.artworkReady);
+                if (!owner) continue;
+            }
             const { x, y, width, height } = marker.sprite;
             const attachment = owner && marker.ownerFigureId ? resolveCarriedGirlMarker(marker.ownerFigureId) : null;
             const receiver = girlTransfer && nodes.get(girlTransfer.targetFigureId);
@@ -691,7 +686,7 @@ export function createBetrayalThreeScene(
                 moving ||= progress < 1;
                 if (progress === 1) afterDraw.push(() => finishGirlTransfer(girlTransfer));
             } else {
-                node.root.position.set(x + width / 2, attachment?.elevation ?? 0, y + height / 2);
+                node.root.position.set(x + width / 2, marker.sprite.id.startsWith('marker:essence:') ? 75 : attachment?.elevation ?? 0, y + height / 2);
                 node.root.rotation.x = attachment?.tilt ?? 0;
                 node.root.scale.setScalar(1);
                 if (owner) node.root.position.add(owner.root.position);
@@ -711,6 +706,10 @@ export function createBetrayalThreeScene(
         if (girlTransfer && !drewGirlTransfer && ready) afterDraw.push(() => finishGirlTransfer(girlTransfer));
         if (ready && detailChanged) reportReady();
         afterDraw.forEach(callback => callback());
+        if (combatAnimation && (combatAnimation.failed || (combatAnimation.startedAt !== undefined && combatProgress >= 1))) {
+            combatAnimation = undefined;
+            if (combatQueue.length) moving = true;
+        }
         if (moving) renderSoon();
     }
 
@@ -719,6 +718,12 @@ export function createBetrayalThreeScene(
     }
 
     function update(next: ScenePresentation) {
+        if (combatRevision !== undefined && combatRevision !== next.combatRevision) {
+            combatQueue.length = 0;
+            combatAnimation = undefined;
+            lastCombatId = next.combatMotion?.id;
+        }
+        combatRevision = next.combatRevision;
         presentation = next;
         if (paths !== next.paths) {
             paths = next.paths;
@@ -805,7 +810,8 @@ export function createBetrayalThreeScene(
                 }
                 continue;
             }
-            if (node.figure ? scope === 'room' : scope === 'figure' || !node.rim) continue;
+            const isFigure = id.startsWith('player:') || id.startsWith('monster:');
+            if (isFigure ? scope === 'room' : scope === 'figure' || !node.rim) continue;
             const targets = node.figure ? [activeFigureLevel(node.figure).object, node.hitSurface] : [node.hitSurface];
             const hit = raycaster.intersectObjects(targets, Boolean(node.figure))[0];
             if (!hit || hit.distance >= nearest) continue;
@@ -829,19 +835,19 @@ export function createBetrayalThreeScene(
             hovered = id;
             renderSoon();
         },
-        hasFigure(id: string) { return Boolean(nodes.get(id)?.figure); },
+        hasFigure(id: string) { return (id.startsWith('player:') || id.startsWith('monster:')) && nodes.has(id); },
         getMarkerScreenBounds(id: string) {
             const node = nodes.get(id);
             return node?.artworkReady ? projectBounds(node.hitSurface) : undefined;
         },
         getFigureScreenBounds(id: string) {
             const node = nodes.get(id);
-            return node?.figure ? projectBounds(activeFigureLevel(node.figure).object) : undefined;
+            return node ? projectBounds(node.figure ? activeFigureLevel(node.figure).object : node.hitSurface) : undefined;
         },
         getFigureHitPoint(id: string) {
-            const figure = nodes.get(id)?.figure;
-            if (!figure) return undefined;
-            const model = activeFigureLevel(figure).object;
+            const node = nodes.get(id);
+            if (!node) return undefined;
+            const model = node.figure ? activeFigureLevel(node.figure).object : node.hitSurface;
             const bounds = new THREE.Box3().setFromObject(model);
             const point = bounds.getCenter(new THREE.Vector3());
             for (const fraction of [.65, .48, .8, .33, .18]) {
@@ -859,11 +865,6 @@ export function createBetrayalThreeScene(
             models.forEach(promise => void promise.then(disposeFigures).catch(() => {}));
             progressRing.geometry.dispose();
             progressRing.material.dispose();
-            stolenMap.getObjectByName('item-holy-symbol')?.traverse(part => {
-                if (part instanceof THREE.Mesh) part.geometry.dispose();
-            });
-            stolenGlow.geometry.dispose();
-            stolenGlow.material.dispose();
             projectile.geometry.dispose();
             projectile.material.dispose();
             projectileTrail.geometry.dispose();

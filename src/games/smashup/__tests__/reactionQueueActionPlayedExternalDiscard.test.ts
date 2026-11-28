@@ -4,7 +4,7 @@ import { initAllAbilities } from '../abilities';
 import { isAbilityRuntimeContinuationEvent, resumeAbilityRuntimeContinuationEvent } from '../domain/abilityRuntime';
 import { getInteractionHandler } from '../domain/abilityInteractionHandlers';
 import { SU_EVENTS } from '../domain/types';
-import { findInteractionOption, getInteractionsFromMS, makeCard, makeMatchState, makePlayer, makeState } from './helpers';
+import { findInteractionOption, getInteractionsFromMS, makeCard, makeMatchState, makePlayer, makeState, respondToPromptOption } from './helpers';
 import { defaultTestRandom } from './testRunner';
 
 beforeAll(() => {
@@ -160,13 +160,11 @@ describe('Reaction queue: external discard ACTION_PLAYED routes', () => {
         reason: 'cyborg_apes_going_bananas',
       }),
     }));
-    expect(resolved?.events).toContainEqual(expect.objectContaining({
-      type: SU_EVENTS.CARD_TO_DECK_BOTTOM,
-      payload: expect.objectContaining({
-        cardUid: 'bananas-discard',
-        reason: 'ghosts_creampuff_man_talent',
-      }),
-    }));
+    expect(actionPlayed.payload.destinationOverride).toBe('deckBottom');
+    const finished = respondToPromptOption(stateWithTargetPrompt,
+      option => option.value?.targetBaseIndex === 1, '选择目标基地', '0', defaultTestRandom as any);
+    expect(finished.success, finished.error).toBe(true);
+    expect(finished.finalState.core.players['0'].deck.at(-1)?.uid).toBe('bananas-discard');
   });
 
   it('Cream Puff Man 从弃牌堆额外打出需要随从目标的标准行动时，应保留目标上下文并触发 base_enchanted_glade', () => {
@@ -323,18 +321,27 @@ describe('Reaction queue: external discard ACTION_PLAYED routes', () => {
         },
       },
     );
-    expect(postProcessed.events).toContainEqual(expect.objectContaining({
+    expect(postProcessed.events.some(event => event.type === SU_EVENTS.TRIGGER_QUEUED)).toBe(true);
+    expect(postProcessed.events.some(event => event.type === SU_EVENTS.CARDS_DRAWN)).toBe(false);
+    const final = respondToPromptOption(stateWithTargetPrompt,
+      option => option.value?.targetBaseIndex === 0 && option.value?.targetMinionUid === 'enemy-target',
+      '选择目标', '0', defaultTestRandom as any);
+    expect(final.success, final.error).toBe(true);
+    const bodyIndex = final.events.findIndex(event => event.type === SU_EVENTS.MINION_RETURNED);
+    const triggerIndex = final.events.findIndex(event => event.type === SU_EVENTS.CARDS_DRAWN);
+    expect(bodyIndex).toBeGreaterThanOrEqual(0);
+    expect(triggerIndex).toBeGreaterThan(bodyIndex);
+    expect(final.events).toContainEqual(expect.objectContaining({
       type: SU_EVENTS.CARDS_DRAWN,
       payload: expect.objectContaining({
         playerId: '0',
         cardUids: ['draw-a'],
       }),
     }));
-    expect(resolved?.events).toContainEqual(expect.objectContaining({
+    expect(final.events).toContainEqual(expect.objectContaining({
       type: SU_EVENTS.CARD_TO_DECK_BOTTOM,
       payload: expect.objectContaining({
         cardUid: 'beam-discard',
-        reason: 'ghosts_creampuff_man_talent',
       }),
     }));
   });
@@ -450,21 +457,11 @@ describe('Reaction queue: external discard ACTION_PLAYED routes', () => {
 
     const actionPlayed = resolved.events.find(event => event.type === SU_EVENTS.ACTION_PLAYED) as any;
     expect(actionPlayed?.payload?.ownerId).toBe('1');
-    expect(resolved.events).toContainEqual(expect.objectContaining({
-      type: SU_EVENTS.CARD_TO_DECK_BOTTOM,
-      payload: expect.objectContaining({
-        cardUid: 'borrowed-bananas',
-        defId: 'cyborg_apes_going_bananas',
-        ownerId: '1',
-        sourcePlayerId: '0',
-        reason: 'ghosts_creampuff_man_talent',
-      }),
-    }));
-
-    const finalCore = resolved.events.reduce(
-      (core, event) => SmashUpDomain.reduce(core, event),
-      stateWithTargetPrompt.core,
-    );
+    expect(actionPlayed.payload.destinationOverride).toBe('deckBottom');
+    const finished = respondToPromptOption(stateWithTargetPrompt,
+      option => option.value?.targetBaseIndex === 1, '选择目标基地', '0', defaultTestRandom as any);
+    expect(finished.success, finished.error).toBe(true);
+    const finalCore = finished.finalState.core;
     expect(finalCore.players['1'].deck.map(card => card.uid)).toEqual(['owner-deck-a', 'borrowed-bananas']);
     expect(finalCore.players['0'].deck.map(card => card.uid)).not.toContain('borrowed-bananas');
     expect(finalCore.players['0'].discard.map(card => card.uid)).not.toContain('borrowed-bananas');

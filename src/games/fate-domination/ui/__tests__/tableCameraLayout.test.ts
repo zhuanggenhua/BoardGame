@@ -1,5 +1,15 @@
 import {expect,it} from 'vitest';
-import {constrainFateTableCamera, fitFateTableCamera, fitFateTargetCamera, fitFateTargetsCamera, resizeFateTableCamera} from '../tableCameraLayout';
+import {constrainFateTableCamera, fitFateDesktopScoreTrack, fitFateTableCamera, fitFateTargetCamera, fitFateTargetsCamera, resizeFateTableCamera} from '../tableCameraLayout';
+
+it('受限桌面从 1100px 起为比分轨预留空间，同时保留右侧工具区', () => {
+ expect(fitFateDesktopScoreTrack(1099,719)).toBeUndefined();
+ expect(fitFateDesktopScoreTrack(1094,660,1100)).toBeDefined();
+ for(const width of [1100,1169,1180]) {
+  const dock=fitFateDesktopScoreTrack(width,719)!;
+  expect(dock.left+dock.width).toBeLessThanOrEqual(width-80);
+  expect(dock.left).toBeGreaterThan(0);
+ }
+});
 
 it.each([.25, 1.5])('缩放为 %s 时斜向拖出边界仍保留棋盘主体', (zoom) => {
  const width=1169, height=719, mapWidth=1927, mapHeight=1179;

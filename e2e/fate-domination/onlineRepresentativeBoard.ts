@@ -35,8 +35,13 @@ export async function openFateRepresentativeBoard(page: Page, context: BrowserCo
     await seedMatchCredentials(context, gameId, matchId, '0', credentials);
     await page.goto(`/play/${gameId}/match/${matchId}?playerID=0`, { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('fate-domination-board')).toBeVisible({ timeout: 45000 });
-    return { read, connectPeer: (playerID: string) => {
-        const client = new GameTransportClient({ server, matchID: matchId, playerID, credentials: peers.get(playerID)! });
+    return { read, seedPeerContext: async (peerContext: BrowserContext, playerID: string) => {
+        const peerCredentials = peers.get(playerID);
+        if (!peerCredentials) throw new Error(`未找到玩家 ${playerID} 的正式房间凭证`);
+        await seedMatchCredentials(peerContext, gameId, matchId, playerID, peerCredentials);
+        return `/play/${gameId}/match/${matchId}?playerID=${playerID}`;
+    }, connectPeer: (playerID: string, onError?: (message: string) => void) => {
+        const client = new GameTransportClient({ server, matchID: matchId, playerID, credentials: peers.get(playerID)!, onError });
         client.connect();
         return client;
     } };

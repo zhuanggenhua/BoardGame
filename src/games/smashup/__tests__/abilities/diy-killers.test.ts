@@ -1,5 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { initAllAbilities, resetAbilityInit } from '../../abilities';
+import { replayMatchStateEvents } from '../../../../engine/pipeline';
+import { SmashUpDomain } from '../../domain';
 import { buildSmashUpAiLegalActions } from '../../ai';
 import { clearRegistry } from '../../domain/abilityRegistry';
 import { clearBaseAbilityRegistry, triggerBaseAbility, triggerExtendedBaseAbility } from '../../domain/baseAbilities';
@@ -80,7 +82,7 @@ describe('DIY 杀人狂 abilities', () => {
         expect(base.minions.find(minion => minion.uid === 'killer1')?.tempPowerModifier).toBe(3);
     });
 
-    it('野蛮攻击摧毁随从后，柯克船长面具先强制累计力量，再出现后续加力选择', () => {
+    it('野蛮攻击先完成后续加力选择，再结算柯克船长面具', () => {
         const state = makeMatchState(makeState({
             players: {
                 '0': makePlayer('0', { hand: [makeCard('a1', 'diy_killers_savage_attack', 'action', '0')] }),
@@ -110,7 +112,7 @@ describe('DIY 杀人狂 abilities', () => {
         );
         expect(destroyed.success, destroyed.error).toBe(true);
         expect(getSimpleChoicePrompt(destroyed.finalState, 'diy_killers_savage_attack_boost')).toBeDefined();
-        expect(destroyed.finalState.core.bases[0].minions.find(minion => minion.uid === 'mask-host')?.tempPowerModifier).toBe(3);
+        expect(destroyed.finalState.core.bases[0].minions.find(minion => minion.uid === 'mask-host')?.tempPowerModifier).toBe(0);
 
         const skippedBoost = respondToPromptOption(
             destroyed.finalState,
@@ -892,6 +894,36 @@ describe('DIY 杀人狂 abilities', () => {
         });
     });
 
+    it('消灭触发按来源实例声明批次次数，序列化后保留见证', () => {
+        const core = makeState({
+            players: { '0': makePlayer('0'), '1': makePlayer('1') },
+            bases: [makeBase('base_a', [
+                makeMinion('host-1', 'diy_killers_jason', '0', 5, { attachedActions: [
+                    { uid: 'box-1', defId: 'diy_killers_hell_puzzle_box', ownerId: '0' },
+                    { uid: 'glove', defId: 'diy_killers_clawed_glove', ownerId: '0' },
+                    { uid: 'machete', defId: 'diy_killers_machete', ownerId: '0' },
+                ] }),
+                makeMinion('host-2', 'ninja_acolyte', '0', 2, { attachedActions: [
+                    { uid: 'box-2', defId: 'diy_killers_hell_puzzle_box', ownerId: '0' },
+                ] }),
+                makeMinion('victim', 'ninja_acolyte', '1', 2),
+            ])],
+        });
+        const queued = collectTriggers(core, 'onMinionDestroyed', {
+            state: core, playerId: '1', baseIndex: 0, triggerMinionUid: 'victim',
+            triggerMinionDefId: 'ninja_acolyte', triggerMinion: core.bases[0].minions[2],
+            destroyBatch: { id: 'action:destroy:1', memberUids: ['victim', 'other'] },
+            destroyerId: '0', random: defaultTestRandom, now: 40,
+        });
+        const restored = JSON.parse(JSON.stringify(queued));
+        for (const uid of ['box-1', 'box-2', 'glove', 'machete']) {
+            expect(restored.payload.triggers.filter((entry: any) => entry.sourceCardUid === uid)).toEqual([
+                expect.objectContaining({ sourceCardUid: uid, destroyBatchCardinality: 'oncePerBatch', witnessed: true,
+                    destroyBatch: { id: 'action:destroy:1', memberUids: ['victim', 'other'] } }),
+            ]);
+        }
+    });
+
     it('柯克船长面具只累计同基地被摧毁随从的有效力量，不响应宿主自毁或跨基地事件', () => {
         const core = makeState({
             players: {
@@ -1004,6 +1036,84 @@ describe('DIY 杀人狂 abilities', () => {
             defaultTestRandom,
         );
         expect(boosted.finalState.core.bases[0].minions.find(minion => minion.uid === 'own1')?.tempPowerModifier).toBe(3);
+        expect(boosted.finalState.core.players['0'].discard.filter(card => card.uid === 'oh-no')).toHaveLength(1);
+        expect(boosted.finalState.core.resolvingActions?.some(entry => entry.card.uid === 'oh-no') ?? false).toBe(false);
+        expect(boosted.finalState.sys.resolution?.frames.some(frame => frame.metadata?.cardUid === 'oh-no') ?? false).toBe(false);
+    });
+
+    it.each([true, false])('哦 不！！！作为特殊行动经存档恢复后，反制=%s 时按序结算', (counter) => {
+        const state = makeMatchState(makeState({
+            players: {
+                '0': makePlayer('0', { hand: [makeCard('oh-no', 'diy_killers_oh_no', 'action', '0')] }),
+                '1': makePlayer('1', { hand: [makeCard('counter', 'geeks_force_of_wil', 'action', '1')] }),
+            },
+            bases: [makeBase('base_a', [
+                makeMinion('own1', 'diy_killers_jason', '0', 5),
+                makeMinion('enemy1', 'test_enemy', '1', 2),
+            ])],
+        }));
+        const destroyed = resolveDestroyedMinions(state, '0', [{
+            minionUid: 'enemy1', minionDefId: 'test_enemy', fromBaseIndex: 0,
+            ownerId: '1', destroyerId: '0', reason: 'test_destroy',
+        }]);
+        const queued = destroyed.events.find((event): event is TriggerQueuedEvent =>
+            event.type === SU_EVENTS.TRIGGER_QUEUED
+            && event.payload.triggers.some(trigger => trigger.sourceDefId === 'diy_killers_oh_no'),
+        );
+        expect(queued).toBeDefined();
+        const queuedCore = { ...applyEvents(state.core, destroyed.events), triggerQueue: queued!.payload.triggers };
+        const prompted = maybeResolveReactionQueue(makeMatchState(queuedCore), defaultTestRandom, 10);
+        const accepted = respondToPromptOption(prompted!.state,
+            option => option.value?.triggerId?.includes('diy_killers_oh_no'), '选择特殊行动');
+        expect(accepted.success, accepted.error).toBe(true);
+        expect(accepted.finalState.core.resolvingActions?.filter(card => card.card.uid === 'oh-no')).toHaveLength(1);
+        expect(accepted.finalState.core.players['0'].discard.some(card => card.uid === 'oh-no')).toBe(false);
+        const response = respondToPromptOption(JSON.parse(JSON.stringify(accepted.finalState)),
+            option => counter ? option.value?.cardUid === 'counter' : option.value?.pass === true,
+            counter ? '反制特殊行动' : '让过反制', '1', defaultTestRandom);
+        expect(response.success, response.error).toBe(true);
+        const finished = counter ? response : respondToPromptOption(response.finalState,
+            option => option.value?.minionUid === 'own1', '选择获得力量的随从', '0', defaultTestRandom);
+        expect(finished.success, finished.error).toBe(true);
+        expect(finished.finalState.core.bases[0].minions.find(minion => minion.uid === 'own1')?.tempPowerModifier).toBe(counter ? 0 : 3);
+        expect(finished.finalState.core.players['0'].discard.filter(card => card.uid === 'oh-no')).toHaveLength(1);
+        expect(finished.finalState.core.resolvingActions?.some(card => card.card.uid === 'oh-no') ?? false).toBe(false);
+        expect(finished.finalState.sys.resolution?.frames.some(frame => frame.metadata?.cardUid === 'oh-no') ?? false).toBe(false);
+    });
+
+    it.each([true, false])('齐射消灭对手后打出哦 不！！！，反制=%s 时父行动能收尾', (counter) => {
+        const state = makeMatchState(makeState({
+            players: {
+                '0': makePlayer('0', { hand: [makeCard('broadside', 'pirate_broadside', 'action', '0'), makeCard('oh-no', 'diy_killers_oh_no', 'action', '0')] }),
+                '1': makePlayer('1', { hand: [makeCard('counter', 'geeks_force_of_wil', 'action', '1')] }),
+            },
+            bases: [makeBase('base_a', [makeMinion('own', 'diy_killers_jason', '0', 5), makeMinion('enemy', 'ninja_acolyte', '1', 2)])],
+        }));
+        const played = runCommand(state, { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'broadside' } });
+        expect(played.success, played.error).toBe(true);
+        const passed = respondToPromptOption(played.finalState, option => option.value?.pass === true, '让过齐射反制', '1');
+        const base = respondToPromptOption(passed.finalState, option => option.value?.baseIndex === 0, '选择基地', '0');
+        const target = respondToPromptOption(base.finalState, option => option.value?.targetPlayerId === '1', '选择对手', '0');
+        expect(target.success, target.error).toBe(true);
+        const accepted = respondToPromptOption(target.finalState,
+            option => option.value?.triggerId?.includes('diy_killers_oh_no'), '选择特殊行动', '0');
+        expect(accepted.success, accepted.error).toBe(true);
+        const response = respondToPromptOption(JSON.parse(JSON.stringify(accepted.finalState)),
+            option => counter ? option.value?.cardUid === 'counter' : option.value?.pass === true, '响应特殊行动', '1');
+        expect(response.success, response.error).toBe(true);
+        if (counter) {
+            expect(response.events.some(event => event.type === SU_EVENTS.ACTION_RESOLUTION_FINALIZED && event.payload.instanceId.startsWith('broadside:'))).toBe(true);
+            const replayed = replayMatchStateEvents(SmashUpDomain, JSON.parse(JSON.stringify(accepted.finalState)), response.events);
+            expect(replayed.core.resolvingActions ?? []).toHaveLength(0);
+            expect(replayed.core.players['0'].discard.map(card => card.uid).sort()).toEqual(['broadside', 'oh-no']);
+        }
+        const finished = counter ? response : respondToPromptOption(response.finalState,
+            option => option.value?.minionUid === 'own', '选择随从', '0');
+        expect(finished.success, finished.error).toBe(true);
+        expect(finished.finalState.core.bases[0].minions.find(minion => minion.uid === 'own')?.tempPowerModifier).toBe(counter ? 0 : 3);
+        expect(finished.finalState.core.players['0'].discard.map(card => card.uid).sort()).toEqual(['broadside', 'oh-no']);
+        expect(finished.finalState.core.resolvingActions ?? []).toHaveLength(0);
+        expect(finished.finalState.sys.resolution?.frames.some(frame => frame.metadata?.cardUid === 'oh-no' || frame.metadata?.cardUid === 'broadside') ?? false).toBe(false);
     });
 
     it.each(['minion', 'action'] as const)('未向水晶湖打出%s时不触发基地能力', (kind) => {
@@ -1489,7 +1599,9 @@ describe('DIY 杀人狂 abilities', () => {
         expect(played.success, played.error).toBe(true);
         const destroyed = respondToPromptOption(played.finalState, option => option.value?.minionUid === 'victim', '摧毁目标');
         expect(destroyed.success, destroyed.error).toBe(true);
-        const powered = respondToPromptOption(destroyed.finalState, option => option.value?.minionUid === 'enemy-target', '对手随从获得力量');
+        const boost = respondToPromptOption(destroyed.finalState, option => option.value?.skip, '跳过行动自身的加力');
+        expect(boost.success, boost.error).toBe(true);
+        const powered = respondToPromptOption(boost.finalState, option => option.value?.minionUid === 'enemy-target', '对手随从获得力量');
         expect(powered.success, powered.error).toBe(true);
         expect(powered.finalState.core.bases[0].minions.find(minion => minion.uid === 'enemy-target')?.tempPowerModifier).toBe(2);
     });
@@ -1840,7 +1952,7 @@ describe('DIY 杀人狂 abilities', () => {
             expect(source).toBeDefined();
             if (!source) throw new Error('防止选择缺少 sourceId');
             seen.push(source);
-            const response = respondToPromptOption(current, option => source === 'giant_ant_drone_prevent_destroy' ? option.value?.skip : option.value?.move === false, '不防止摧毁', '1');
+            const response = respondToPromptOption(JSON.parse(JSON.stringify(current)), option => source === 'giant_ant_drone_prevent_destroy' ? option.value?.skip : option.value?.move === false, '不防止摧毁', '1');
             expect(response.success, response.error).toBe(true);
             current = response.finalState;
         }

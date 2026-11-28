@@ -45,6 +45,8 @@ describe('Frozen 全量牌面语义审计', () => {
         ]);
         expect(FROZEN_CARDS.find(card => card.id === 'frozen_olaf')?.abilityTags).toEqual(['talent']);
         expect(FROZEN_CARDS.find(card => card.id === 'frozen_lock_the_gates')?.abilityTags).toEqual(['ongoing', 'talent']);
+        expect(FROZEN_CARDS.find(card => card.id === 'frozen_frozen_port')?.abilityTags).toEqual(['ongoing']);
+        expect(FROZEN_CARDS.find(card => card.id === 'frozen_frozen_port')?.activatableAbilities ?? []).toHaveLength(0);
     });
 
     it('迷你雪人只给同基地、己方、力量 5+ 角色放永久力量标记；棉花糖只在艾莎同阵营时加力', () => {
@@ -112,6 +114,26 @@ describe('Frozen 全量牌面语义审计', () => {
         expect(olafResolved.finalState.core.players['0'].discard.map(card => card.uid)).toContain('olaf-discard');
         expect(olafResolved.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['olaf-keep', 'olaf-tail']);
 
+        const olafOrderCore = makeState({
+            players: { '0': makePlayer('0', { deck: [
+                makeCard('olaf-order-a', 'frozen_snowgie', 'minion', '0'),
+                makeCard('olaf-order-b', 'frozen_olaf', 'minion', '0'),
+                makeCard('olaf-order-tail', 'frozen_sven', 'minion', '0'),
+            ] }) },
+            bases: [makeBase('base_arendelle')],
+        });
+        const olafOrder = invokeRegisteredAbilityContract('frozen_olaf', 'talent', {
+            state: olafOrderCore, matchState: makeMatchState(olafOrderCore), playerId: '0', cardUid: 'olaf-order', defId: 'frozen_olaf', baseIndex: 0, random: FIXED_RANDOM, now: 11,
+        });
+        const keptBoth = respondToPromptOption(olafOrder.matchState!, option => option.value?.skip === true, '雪宝保留两张', '0', FIXED_RANDOM);
+        const orderPrompt = getSimpleChoicePrompt(keptBoth.finalState, 'disney_four_factions_prompt');
+        const reversed = respondToPromptOption(keptBoth.finalState, option => option.value?.mode === 'deck_top_order:olaf-order-b,olaf-order-a', '雪宝重排牌库顶', '0', FIXED_RANDOM);
+        const ordered = respondToPromptOption(keptBoth.finalState, option => option.value?.mode === 'deck_top_order:olaf-order-a,olaf-order-b', '雪宝保留原顺序', '0', FIXED_RANDOM);
+        expect(orderPrompt.targetType).toBe('button');
+        expect(getPromptOptions(orderPrompt)).toHaveLength(2);
+        expect(reversed.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['olaf-order-b', 'olaf-order-a', 'olaf-order-tail']);
+        expect(ordered.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['olaf-order-a', 'olaf-order-b', 'olaf-order-tail']);
+
         const letItGoCore = makeState({
             players: { '0': makePlayer('0', { deck: [
                 makeCard('let-top-a', 'frozen_snowgie', 'minion', '0'),
@@ -140,6 +162,31 @@ describe('Frozen 全量牌面语义审计', () => {
         expect(resolved.finalState.core.players['0'].discard.map(card => card.uid)).toContain('let-top-c');
         expect(resolved.finalState.core.players['0'].deck[0]?.uid).toBe('let-top-a');
         expect(pickPrompt.targetType).toBe('generic');
+
+        const letItGoOrderCore = makeState({
+            players: { '0': makePlayer('0', { deck: [
+                makeCard('let-order-a', 'frozen_snowgie', 'minion', '0'),
+                makeCard('let-order-b', 'frozen_olaf', 'minion', '0'),
+                makeCard('let-order-draw', 'frozen_sven', 'minion', '0'),
+            ] }) },
+            bases: [makeBase('base_arendelle')],
+        });
+        const letItGoOrder = invokeRegisteredAbilityContract('frozen_let_it_go', 'onPlay', {
+            state: letItGoOrderCore, matchState: makeMatchState(letItGoOrderCore), playerId: '0', cardUid: 'let-order', defId: 'frozen_let_it_go', baseIndex: 0, random: FIXED_RANDOM, now: 12,
+        });
+        const drewForOrder = respondToPromptOption(letItGoOrder.matchState!, option => option.value?.cardUid === 'let-order-draw', '放手吧选择抽牌', '0', FIXED_RANDOM);
+        const chooseTopPrompt = getSimpleChoicePrompt(drewForOrder.finalState, 'disney_four_factions_prompt');
+        const bothOnTop = respondToPromptOptions(
+            drewForOrder.finalState,
+            getPromptOptions(chooseTopPrompt).filter(option => option.value?.cardUid).map(option => option.id),
+            '0',
+            FIXED_RANDOM,
+        );
+        const letOrderPrompt = getSimpleChoicePrompt(bothOnTop.finalState, 'disney_four_factions_prompt');
+        expect(getPromptOptions(letOrderPrompt)).toHaveLength(2);
+        const letReversed = respondToPromptOption(bothOnTop.finalState, option => option.value?.mode === 'deck_top_order:let-order-b,let-order-a', '放手吧重排牌库顶', '0', FIXED_RANDOM);
+        expect(letReversed.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['let-order-b', 'let-order-a']);
+        expect(letReversed.finalState.core.players['0'].discard).toHaveLength(0);
     });
 
     it('斯文天赋只能移动己方角色到自己所在基地，或搜索克里斯托弗入手', () => {
@@ -180,7 +227,7 @@ describe('Frozen 全量牌面语义审计', () => {
         expect(moved.finalState.core.bases[1].minions.map(minion => minion.uid)).not.toContain('ally');
     });
 
-    it('安娜搜索艾莎/克里斯托弗并保护同基地其它己方角色；克里斯托弗与安娜或艾莎同基地时加 2', () => {
+    it('安娜搜索艾莎/克里斯托弗并保护同基地其它己方角色；克里斯托弗只因安娜或斯文同基地加 2', () => {
         const core = makeState({
             players: {
                 '0': makePlayer('0', { discard: [makeCard('kristoff-card', 'frozen_kristoff', 'minion', '0')] }),
@@ -191,7 +238,6 @@ describe('Frozen 全量牌面语义审计', () => {
                 makeMinion('ally', 'frozen_snowgie', '0', 2),
                 makeMinion('enemy', 'frozen_snowgie', '1', 2),
                 makeMinion('kristoff', 'frozen_kristoff', '0', 4),
-                makeMinion('elsa', 'frozen_elsa', '0', 5),
             ])],
         });
         const anna = invokeRegisteredAbilityContract('frozen_anna', 'onPlay', {
@@ -204,21 +250,64 @@ describe('Frozen 全量牌面语义审计', () => {
         expect(isMinionProtected(core, core.bases[0].minions.find(minion => minion.uid === 'ally')!, 0, '1', 'destroy')).toBe(true);
         expect(isMinionProtected(core, core.bases[0].minions.find(minion => minion.uid === 'anna')!, 0, '1', 'destroy')).toBe(false);
         expect(getEffectivePower(core, core.bases[0].minions.find(minion => minion.uid === 'kristoff')!, 0)).toBe(6);
+
+        const elsaOnlyCore = makeState({
+            players: { '0': makePlayer('0') },
+            bases: [makeBase('base_arendelle', [
+                makeMinion('kristoff', 'frozen_kristoff', '0', 4),
+                makeMinion('elsa', 'frozen_elsa', '0', 5),
+            ])],
+        });
+        expect(getEffectivePower(elsaOnlyCore, elsaOnlyCore.bases[0].minions[0], 0)).toBe(4);
+
+        const svenCore = makeState({
+            players: { '0': makePlayer('0') },
+            bases: [makeBase('base_arendelle', [
+                makeMinion('kristoff', 'frozen_kristoff', '0', 4),
+                makeMinion('sven', 'frozen_sven', '0', 3),
+            ])],
+        });
+        expect(getEffectivePower(svenCore, svenCore.bases[0].minions[0], 0)).toBe(6);
     });
 
-    it('克里斯托弗可从弃牌堆取回棉花糖；艾莎可额外打出雪宝/迷你雪人或取回棉花糖', () => {
+    it('克里斯托弗搜索并展示安娜或斯文、从牌库抽取后洗牌；艾莎可额外打出雪宝/迷你雪人或取回棉花糖', () => {
         const kristoffCore = makeState({
-            players: { '0': makePlayer('0', { discard: [makeCard('marshmallow-card', 'frozen_marshmallow', 'minion', '0')] }) },
+            players: { '0': makePlayer('0', {
+                deck: [makeCard('anna-card', 'frozen_anna', 'minion', '0'), makeCard('unrelated-card', 'frozen_olaf', 'minion', '0')],
+                discard: [makeCard('sven-card', 'frozen_sven', 'minion', '0'), makeCard('wrong-card', 'frozen_elsa', 'minion', '0')],
+            }) },
             bases: [makeBase('base_arendelle', [makeMinion('kristoff', 'frozen_kristoff', '0', 4)])],
         });
         const kristoff = invokeRegisteredAbilityContract('frozen_kristoff', 'talent', {
             state: kristoffCore, matchState: makeMatchState(kristoffCore), playerId: '0', cardUid: 'kristoff', defId: 'frozen_kristoff', baseIndex: 0, random: FIXED_RANDOM, now: 16,
         });
-        const kristoffMode = respondToPromptOption(kristoff.matchState!, option => option.value?.mode === 'kristoff_recover_marshmallow', '克里斯托弗取回棉花糖', '0', FIXED_RANDOM);
-        const marshmallowPrompt = getSimpleChoicePrompt(kristoffMode.finalState, 'disney_four_factions_prompt');
-        const marshmallow = respondToPromptOption(kristoffMode.finalState, option => option.value?.cardUid === 'marshmallow-card', '克里斯托弗选择棉花糖', '0', FIXED_RANDOM);
-        expect(marshmallow.finalState.core.players['0'].hand.map(card => card.uid)).toContain('marshmallow-card');
-        expect(marshmallowPrompt.targetType).toBe('discard');
+        const kristoffPrompt = getSimpleChoicePrompt(kristoff.matchState!, 'disney_four_factions_prompt');
+        expect(getPromptOptions(kristoffPrompt).map(option => option.value?.cardUid)).toEqual(['anna-card', 'sven-card']);
+        const searched = respondToPromptOption(kristoff.matchState!, option => option.value?.cardUid === 'anna-card', '克里斯托弗搜索安娜', '0', FIXED_RANDOM);
+        expect(searched.finalState.core.players['0'].hand.map(card => card.uid)).toContain('anna-card');
+        expect(searched.events).toContainEqual(expect.objectContaining({
+            type: SU_EVENTS.REVEAL_DECK_TOP,
+            payload: expect.objectContaining({ viewerPlayerId: 'all', cards: [expect.objectContaining({ uid: 'anna-card' })] }),
+        }));
+        expect(searched.events).toContainEqual(expect.objectContaining({
+            type: SU_EVENTS.DECK_REORDERED,
+            payload: expect.objectContaining({ playerId: '0', deckUids: ['anna-card', 'unrelated-card'] }),
+        }));
+        expect(searched.events).toContainEqual(expect.objectContaining({
+            type: SU_EVENTS.CARDS_DRAWN,
+            payload: expect.objectContaining({ playerId: '0', cardUids: ['anna-card'] }),
+        }));
+
+        const kristoffDiscardCore = makeState({
+            players: { '0': makePlayer('0', { discard: [makeCard('sven-card', 'frozen_sven', 'minion', '0')] }) },
+            bases: [makeBase('base_arendelle', [makeMinion('kristoff', 'frozen_kristoff', '0', 4)])],
+        });
+        const kristoffDiscard = invokeRegisteredAbilityContract('frozen_kristoff', 'talent', {
+            state: kristoffDiscardCore, matchState: makeMatchState(kristoffDiscardCore), playerId: '0', cardUid: 'kristoff', defId: 'frozen_kristoff', baseIndex: 0, random: FIXED_RANDOM, now: 17,
+        });
+        const recoveredSven = respondToPromptOption(kristoffDiscard.matchState!, option => option.value?.cardUid === 'sven-card', '克里斯托弗搜索弃牌堆中的斯文', '0', FIXED_RANDOM);
+        expect(recoveredSven.finalState.core.players['0'].hand.map(card => card.uid)).toContain('sven-card');
+        expect(recoveredSven.events.some(event => event.type === SU_EVENTS.DECK_REORDERED)).toBe(false);
 
         const elsaCore = makeState({
             players: { '0': makePlayer('0', { hand: [makeCard('snowgie-card', 'frozen_snowgie', 'minion', '0')], discard: [makeCard('elsa-marshmallow', 'frozen_marshmallow', 'minion', '0')] }) },
@@ -232,6 +321,12 @@ describe('Frozen 全量牌面语义审计', () => {
         const extra = respondToPromptOption(elsa.matchState!, option => option.value?.mode === 'elsa_extra_minion', '艾莎额外出牌', '0', FIXED_RANDOM);
         const extraCardPrompt = getSimpleChoicePrompt(extra.finalState, 'disney_four_factions_prompt');
         expect(getPromptOptions(extraCardPrompt).map(option => option.value?.cardUid)).toEqual(['snowgie-card']);
+
+        const recoverElsa = respondToPromptOption(elsa.matchState!, option => option.value?.mode === 'elsa_recover_marshmallow', '艾莎取回棉花糖', '0', FIXED_RANDOM);
+        const recoverPrompt = getSimpleChoicePrompt(recoverElsa.finalState, 'disney_four_factions_prompt');
+        expect(getPromptOptions(recoverPrompt).map(option => option.value?.cardUid)).toEqual(['elsa-marshmallow']);
+        const recoveredMarshmallow = respondToPromptOption(recoverElsa.finalState, option => option.value?.cardUid === 'elsa-marshmallow', '艾莎选择棉花糖', '0', FIXED_RANDOM);
+        expect(recoveredMarshmallow.finalState.core.players['0'].hand.map(card => card.uid)).toContain('elsa-marshmallow');
     });
 
     it('真爱的行为先摧毁己方角色，再从弃牌堆额外打出另一个角色；夏天大盛宴先弃牌再回收角色；堆雪人只打出指定三种角色', () => {
@@ -310,6 +405,22 @@ describe('Frozen 全量牌面语义审计', () => {
         expect(hansResolved.finalState.core.players['1'].deck.map(card => card.uid)).toContain('hans-role-1');
         expect(p0Prompt.targetType).toBe('generic');
 
+        const hansEmptyCore = makeState({
+            players: {
+                '0': makePlayer('0', { hand: [makeCard('hans-no-role-action', 'frozen_let_it_go', 'action', '0')] }),
+                '1': makePlayer('1', { hand: [makeCard('hans-no-role-action-1', 'frozen_let_it_go', 'action', '1')] }),
+            },
+            bases: [makeBase('base_arendelle')],
+        });
+        const hansEmpty = invokeRegisteredAbilityContract('frozen_hans_westergaard', 'onPlay', {
+            state: hansEmptyCore, matchState: makeMatchState(hansEmptyCore), playerId: '0', cardUid: 'hans-empty', defId: 'frozen_hans_westergaard', baseIndex: 0, random: FIXED_RANDOM, now: 21,
+        });
+        const noRole0 = respondToPromptOption(hansEmpty.matchState!, option => option.value?.skip === true, '汉斯玩家 0 展示没有角色', '0', FIXED_RANDOM);
+        const noRole1 = respondToPromptOption(noRole0.finalState, option => option.value?.skip === true, '汉斯玩家 1 展示没有角色', '1', FIXED_RANDOM);
+        const noRoleEvents = [...noRole0.events, ...noRole1.events];
+        expect(noRoleEvents.filter(event => event.type === SU_EVENTS.REVEAL_HAND)).toHaveLength(2);
+        expect(noRoleEvents.filter(event => event.type === SU_EVENTS.HAND_SHUFFLED_INTO_DECK)).toHaveLength(0);
+
         const reindeerCore = makeState({
             players: { '0': makePlayer('0', { deck: [makeCard('reindeer-low', 'frozen_snowgie', 'minion', '0'), makeCard('reindeer-high', 'frozen_anna', 'minion', '0')] }) },
             bases: [makeBase('base_arendelle')],
@@ -329,9 +440,22 @@ describe('Frozen 全量牌面语义审计', () => {
         });
         const highResolved = respondToPromptOption(high.matchState!, option => option.value?.cardUid === 'reindeer-high', '驯鹿选择高力量角色', '0', FIXED_RANDOM);
         expect(highResolved.events).toContainEqual(expect.objectContaining({ type: SU_EVENTS.CARDS_MILLED, payload: expect.objectContaining({ cardUids: ['reindeer-high'] }) }));
+
+        const reindeerDiscardCore = makeState({
+            players: { '0': makePlayer('0', { discard: [makeCard('reindeer-discard-low', 'frozen_olaf', 'minion', '0')] }) },
+            bases: [makeBase('base_arendelle')],
+        });
+        const reindeerDiscard = invokeRegisteredAbilityContract('frozen_reindeers_are_better_than_people', 'onPlay', {
+            state: reindeerDiscardCore, matchState: makeMatchState(reindeerDiscardCore), playerId: '0', cardUid: 'reindeer-discard', defId: 'frozen_reindeers_are_better_than_people', baseIndex: 0, random: FIXED_RANDOM, now: 23,
+        });
+        const discardLow = respondToPromptOption(reindeerDiscard.matchState!, option => option.value?.cardUid === 'reindeer-discard-low', '驯鹿选择弃牌堆低力量角色', '0', FIXED_RANDOM);
+        expect(discardLow.events).toContainEqual(expect.objectContaining({
+            type: SU_EVENTS.LIMIT_MODIFIED,
+            payload: expect.objectContaining({ specificCardUid: 'reindeer-discard-low', allowFromDiscard: true, powerMax: 3, playTiming: 'immediate' }),
+        }));
     });
 
-    it('冻结的港口限制其他玩家本回合第一次打到这里；锁上大门与冰宫提供摧毁保护，并支持牌库顶天赋', () => {
+    it('冻结的港口只阻止其他玩家本回合第一个角色打到这里；锁上大门与冰宫保护角色，锁上大门天赋可弃牌或放回', () => {
         const portCore = makeState({
             players: {
                 '0': makePlayer('0'),
@@ -344,6 +468,27 @@ describe('Frozen 全量牌面语义审计', () => {
         expect(blocked.success).toBe(false);
         const otherBase = runCommand(makeMatchState(portCore), { type: SU_COMMANDS.PLAY_MINION, playerId: '1', payload: { cardUid: 'enemy-low', baseIndex: 1 } } as any, FIXED_RANDOM);
         expect(otherBase.success, otherBase.error).toBe(true);
+
+        const ownPortCore = makeState({
+            players: { '0': makePlayer('0', { hand: [makeCard('owner-low', 'frozen_snowgie', 'minion', '0')] }) },
+            currentPlayerIndex: 0,
+            bases: [makeBase({ defId: 'base_arendelle', ongoingActions: [{ uid: 'port', defId: 'frozen_frozen_port', ownerId: '0' }] }), makeBase('base_ice_palace')],
+        });
+        const ownerPlay = runCommand(makeMatchState(ownPortCore), { type: SU_COMMANDS.PLAY_MINION, playerId: '0', payload: { cardUid: 'owner-low', baseIndex: 0 } } as any, FIXED_RANDOM);
+        expect(ownerPlay.success, ownerPlay.error).toBe(true);
+
+        const secondPlayCore = makeState({
+            players: { '0': makePlayer('0'), '1': makePlayer('1', { minionLimit: 2, hand: [
+                makeCard('enemy-first', 'frozen_snowgie', 'minion', '1'),
+                makeCard('enemy-second', 'frozen_olaf', 'minion', '1'),
+            ] }) },
+            currentPlayerIndex: 1,
+            bases: [makeBase({ defId: 'base_arendelle', ongoingActions: [{ uid: 'port', defId: 'frozen_frozen_port', ownerId: '0' }] }), makeBase('base_ice_palace')],
+        });
+        const firstAway = runCommand(makeMatchState(secondPlayCore), { type: SU_COMMANDS.PLAY_MINION, playerId: '1', payload: { cardUid: 'enemy-first', baseIndex: 1 } } as any, FIXED_RANDOM);
+        expect(firstAway.success, firstAway.error).toBe(true);
+        const secondAtPort = runCommand(firstAway.finalState, { type: SU_COMMANDS.PLAY_MINION, playerId: '1', payload: { cardUid: 'enemy-second', baseIndex: 0 } } as any, FIXED_RANDOM);
+        expect(secondAtPort.success, secondAtPort.error).toBe(true);
 
         const lockCore = makeState({
             players: { '0': makePlayer('0', { deck: [makeCard('lock-top', 'frozen_snowgie', 'minion', '0')] }), '1': makePlayer('1') },
@@ -359,6 +504,17 @@ describe('Frozen 全量牌面语义审计', () => {
         expect(lockResolved.finalState.core.players['0'].discard.map(card => card.uid)).toContain('lock-top');
         expect(lockPrompt.targetType).toBe('button');
 
+        const lockKeepCore = makeState({
+            players: { '0': makePlayer('0', { deck: [makeCard('lock-keep', 'frozen_olaf', 'minion', '0')] }) },
+            bases: [makeBase({ defId: 'base_arendelle', ongoingActions: [{ uid: 'lock', defId: 'frozen_lock_the_gates', ownerId: '0' }] })],
+        });
+        const lockKeepTalent = invokeRegisteredAbilityContract('frozen_lock_the_gates', 'talent', {
+            state: lockKeepCore, matchState: makeMatchState(lockKeepCore), playerId: '0', cardUid: 'lock', defId: 'frozen_lock_the_gates', baseIndex: 0, random: FIXED_RANDOM, now: 25,
+        });
+        const lockKept = respondToPromptOption(lockKeepTalent.matchState!, option => option.value?.mode === 'deck_top_keep', '锁上大门放回牌库顶', '0', FIXED_RANDOM);
+        expect(lockKept.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['lock-keep']);
+        expect(lockKept.finalState.core.players['0'].discard).toHaveLength(0);
+
         const iceCore = makeState({
             players: { '0': makePlayer('0'), '1': makePlayer('1') },
             bases: [makeBase('base_ice_palace', [makeMinion('enemy', 'frozen_snowgie', '1', 2)])],
@@ -366,6 +522,7 @@ describe('Frozen 全量牌面语义审计', () => {
         const iceTarget = iceCore.bases[0].minions[0];
         expect(isMinionProtected(iceCore, iceTarget, 0, '0', 'destroy')).toBe(true);
         expect(isMinionProtected(iceCore, iceTarget, 0, '0', 'move')).toBe(true);
+        expect(isMinionProtected(iceCore, iceTarget, 0, '1', 'destroy')).toBe(false);
         expect(interceptEvent(iceCore, { type: SU_EVENTS.MINION_MOVED, payload: { minionUid: 'enemy', minionDefId: 'frozen_snowgie', fromBaseIndex: 0, toBaseIndex: 0, reason: 'enemy-move', sourcePlayerId: '0' }, timestamp: 25 } as any)).toBeUndefined();
     });
 

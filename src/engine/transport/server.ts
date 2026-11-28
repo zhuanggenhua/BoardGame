@@ -139,6 +139,9 @@ const DEFAULT_ONLINE_AI_CIRCUIT_FAILURE_BUDGET = 6;
 
 function emitOnlineAiBatchTrace(stage: string, payload: Record<string, unknown>): void {
     if (process.env.NODE_ENV === 'production') {
+        if (stage === 'online-ai-decision-start' || stage === 'online-ai-decision-end') {
+            console.log('[GameTransport] online-ai-decision-lifecycle ' + JSON.stringify({ stage, ...payload }));
+        }
         return;
     }
     console.log('[ONLINE_AI_BATCH_TRACE]', { stage, ...payload });

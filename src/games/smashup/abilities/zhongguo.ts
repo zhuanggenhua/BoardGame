@@ -31,6 +31,7 @@ import {
     grantContextualExtraAction,
     grantContextualExtraMinion,
     inspectDeck,
+    peekDeckTop,
     modifyBreakpoint,
     revealDeckTop,
     removePowerCounter,
@@ -141,6 +142,29 @@ type DeckCardChoice = {
     cardUid?: string;
     defId?: string;
     skip?: boolean;
+};
+
+type VigilantesFeelingLuckyPodChoice = {
+    position?: 'top' | 'bottom';
+};
+
+type VigilantesFeelingLuckyPodContext = ZhongguoPromptContext & {
+    topCardUid: string;
+};
+
+type VigilantesStreetJusticePodContext = ZhongguoPromptContext & {
+    baseIndex: number;
+    sourceCardUid: string;
+};
+
+type VigilantesStreetJusticePodModeChoice = {
+    mode?: 'move' | 'power';
+};
+
+type VigilantesStreetJusticePodMoveChoice = {
+    minionUid?: string;
+    fromBaseIndex?: number;
+    toBaseIndex?: number;
 };
 
 type CounterTransferCandidate = {
@@ -267,8 +291,8 @@ type TruckersSkinnyMinnieContext = ZhongguoPromptContext & {
     targetBaseIndex?: number;
 };
 
-type TruckersTurnTheBeatAroundContext = ZhongguoPromptContext & {
-    sourceBaseIndex: number;
+type DiscoTurnTheBeatAroundContext = ZhongguoPromptContext & {
+    sourceBaseIndex?: number;
     affectedMinionUid?: string;
     affectedBaseIndex?: number;
 };
@@ -277,6 +301,11 @@ type VigilantesDeathWisherContext = ZhongguoPromptContext & {
     selfUid: string;
     selfBaseIndex: number;
     destroyerId: PlayerId;
+};
+
+type VigilantesDeathWisherPodContext = ZhongguoPromptContext & {
+    sourceMinionUid: string;
+    baseIndex: number;
 };
 
 type VigilantesBrojakContext = ZhongguoPromptContext & {
@@ -325,10 +354,11 @@ const ZHONGGUO_PROMPT_TITLES = {
     kungFuExpertTimingTarget: '掌握时机：选择接收全部 +1 标记的另一个随从',
     moveOwnMinionDestination: '选择目标基地',
     vigilantesDeathWisher: '猛龙怪客：选择一个消灭者控制的随从并消灭之',
+    vigilantesDeathWisherPod: '猛龙怪客：选择本回合打出或移动到此基地的随从',
     vigilantesBrojak: '神探布洛杰克：是否移动到刚才移动随从所在的基地并获得 +1 战力？',
     truckersRally: '车友聚会：选择计分基地的一个随从',
-    truckersTurnTheBeatAroundPenalty: '节拍一转：选择同基地一个随从 -1 战力',
-    truckersTurnTheBeatAroundBoost: '节拍一转：选择计分基地一个随从 +1 战力',
+    discoDancersTurnTheBeatAroundPenalty: '节拍一转：选择同基地一个随从 -1 战力',
+    discoDancersTurnTheBeatAroundBoost: '节拍一转：选择一个随从 +1 战力',
     truckersHighSpeedChaseBase: '高速追逐战：选择目标基地',
     truckersHighSpeedChaseMinion: '高速追逐战：选择你在此基地的一个随从',
     truckersDekotoraMinions: '暴走卡车：选择至多 3 个你的随从移动',
@@ -618,6 +648,46 @@ function collectMinionsMatching(
         const minion = state.bases[candidate.baseIndex]?.minions.find(entry => entry.uid === candidate.uid);
         return !!minion && predicate(minion, candidate.baseIndex);
     });
+}
+
+function collectVigilantesStreetJusticePodMoves(
+    matchState: MatchState<SmashUpCore>,
+    playerId: PlayerId,
+    streetJusticeBaseIndex: number,
+    sourceCardUid: string,
+    now: number,
+): Array<{ minionUid: string; minionDefId: string; fromBaseIndex: number; toBaseIndex: number }> {
+    const core = matchState.core;
+    const moves: Array<{ minionUid: string; minionDefId: string; fromBaseIndex: number; toBaseIndex: number }> = [];
+    for (let fromBaseIndex = 0; fromBaseIndex < core.bases.length; fromBaseIndex += 1) {
+        for (const minion of core.bases[fromBaseIndex].minions) {
+            if (minion.controller !== playerId) continue;
+            const destinations = fromBaseIndex === streetJusticeBaseIndex
+                ? core.bases.map((_base, baseIndex) => baseIndex).filter(baseIndex => baseIndex !== streetJusticeBaseIndex)
+                : [streetJusticeBaseIndex];
+            for (const toBaseIndex of destinations) {
+                if (!core.bases[toBaseIndex]) continue;
+                const events = buildValidatedMoveEvents(matchState, {
+                    minionUid: minion.uid,
+                    minionDefId: minion.defId,
+                    fromBaseIndex,
+                    toBaseIndex,
+                    reason: 'vigilantes_street_justice_pod',
+                    now,
+                    sourcePlayerId: playerId,
+                    sourceCardUid,
+                    sourceDefId: 'vigilantes_street_justice_pod',
+                    sourceControllerId: playerId,
+                    sourceBaseIndex: streetJusticeBaseIndex,
+                    sourceKind: 'nonAction',
+                });
+                if (events.some(event => event.type === SU_EVENTS.MINION_MOVED)) {
+                    moves.push({ minionUid: minion.uid, minionDefId: minion.defId, fromBaseIndex, toBaseIndex });
+                }
+            }
+        }
+    }
+    return moves;
 }
 
 function collectOtherBases(state: SmashUpCore, baseIndex: number): Array<{ baseIndex: number; label: string }> {
@@ -1073,6 +1143,178 @@ const vigilantesStonefordPromptProgram = createPromptProgram<ZhongguoPromptConte
     },
 });
 
+const vigilantesFeelingLuckyPodChoicePromptProgram = createPromptProgram<VigilantesFeelingLuckyPodContext>({
+    sourceId: 'vigilantes_feeling_lucky_pod',
+    buildInteraction: (context) => createAbilityRuntimeSimpleChoice(
+        `vigilantes_feeling_lucky_pod_${context.now}`,
+        context.playerId,
+        '觉得运气不错 POD：将刚查看的牌放回牌库顶或牌库底',
+        [
+            { id: 'top', label: '放回牌库顶', labelKey: 'ui.vigilantes_feeling_lucky_pod_top_option', value: { position: 'top' } },
+            { id: 'bottom', label: '放到牌库底', labelKey: 'ui.vigilantes_feeling_lucky_pod_bottom_option', value: { position: 'bottom' } },
+        ],
+        {
+            sourceId: 'vigilantes_feeling_lucky_pod',
+            targetType: 'generic',
+            titleKey: 'ui.vigilantes_feeling_lucky_pod_title',
+            autoResolveIfSingle: false,
+            responseValidationMode: 'live',
+            autoRefresh: 'deck',
+        },
+    ),
+    onResolve: ({ state, context, value, timestamp }) => {
+        const position = (value as VigilantesFeelingLuckyPodChoice | undefined)?.position;
+        if (position !== 'top' && position !== 'bottom') return { events: [] };
+        const player = state.core.players[context.playerId];
+        const card = player?.deck.find(candidate => candidate.uid === context.topCardUid);
+        if (!player || !card) return { events: [] };
+        const remainingUids = player.deck.filter(candidate => candidate.uid !== card.uid).map(candidate => candidate.uid);
+        return {
+            events: [{
+                type: SU_EVENTS.DECK_REORDERED,
+                payload: {
+                    playerId: context.playerId,
+                    deckUids: position === 'top' ? [card.uid, ...remainingUids] : [...remainingUids, card.uid],
+                    reason: 'vigilantes_feeling_lucky_pod',
+                },
+                timestamp,
+            } as SmashUpEvent],
+        };
+    },
+});
+
+const vigilantesStreetJusticePodMovePromptProgram = createPromptProgram<VigilantesStreetJusticePodContext>({
+    sourceId: 'vigilantes_street_justice_pod_move',
+    buildInteraction: (context) => {
+        const moves = collectVigilantesStreetJusticePodMoves(
+            context.matchState,
+            context.playerId,
+            context.baseIndex,
+            context.sourceCardUid,
+            context.now,
+        );
+        return createAbilityRuntimeSimpleChoice(
+            `vigilantes_street_justice_pod_move_${context.now}`,
+            context.playerId,
+            '街头正义 POD：选择一个己方随从移入或移出此基地',
+            moves.map((move, index) => ({
+                id: `move-${index}`,
+                label: `${getCardDef(move.minionDefId)?.name ?? move.minionDefId}：${getBaseDef(context.matchState.core.bases[move.fromBaseIndex]?.defId ?? '')?.name ?? context.matchState.core.bases[move.fromBaseIndex]?.defId} → ${getBaseDef(context.matchState.core.bases[move.toBaseIndex]?.defId ?? '')?.name ?? context.matchState.core.bases[move.toBaseIndex]?.defId}`,
+                value: {
+                    minionUid: move.minionUid,
+                    fromBaseIndex: move.fromBaseIndex,
+                    toBaseIndex: move.toBaseIndex,
+                } satisfies VigilantesStreetJusticePodMoveChoice,
+                displayMode: 'card' as const,
+                displayCard: { cardUid: move.minionUid, defId: move.minionDefId },
+            })),
+            {
+                sourceId: 'vigilantes_street_justice_pod_move',
+                targetType: 'minion',
+                titleKey: 'ui.vigilantes_street_justice_pod_move_title',
+                autoResolveIfSingle: false,
+                responseValidationMode: 'live',
+                autoRefresh: 'field',
+            },
+        );
+    },
+    onResolve: ({ state, context, value, timestamp }) => {
+        const selected = value as VigilantesStreetJusticePodMoveChoice | undefined;
+        if (!selected?.minionUid || selected.fromBaseIndex === undefined || selected.toBaseIndex === undefined) {
+            return { events: [] };
+        }
+        const minion = state.core.bases[selected.fromBaseIndex]?.minions.find(candidate => candidate.uid === selected.minionUid);
+        if (!minion || minion.controller !== context.playerId) return { events: [] };
+        return {
+            events: buildValidatedMoveEvents(state, {
+                minionUid: minion.uid,
+                minionDefId: minion.defId,
+                fromBaseIndex: selected.fromBaseIndex,
+                toBaseIndex: selected.toBaseIndex,
+                reason: 'vigilantes_street_justice_pod',
+                now: timestamp,
+                sourcePlayerId: context.playerId,
+                sourceCardUid: context.sourceCardUid,
+                sourceDefId: 'vigilantes_street_justice_pod',
+                sourceControllerId: context.playerId,
+                sourceBaseIndex: context.baseIndex,
+                sourceKind: 'nonAction',
+            }),
+        };
+    },
+});
+
+const vigilantesStreetJusticePodModePromptProgram = createPromptProgram<VigilantesStreetJusticePodContext>({
+    sourceId: 'vigilantes_street_justice_pod_mode',
+    buildInteraction: (context) => {
+        const hasMove = collectVigilantesStreetJusticePodMoves(
+            context.matchState,
+            context.playerId,
+            context.baseIndex,
+            context.sourceCardUid,
+            context.now,
+        ).length > 0;
+        return createAbilityRuntimeSimpleChoice(
+            `vigilantes_street_justice_pod_mode_${context.now}`,
+            context.playerId,
+            '街头正义 POD：选择天赋效果',
+            [
+                ...(hasMove ? [{
+                    id: 'move',
+                    label: '移动一个己方随从',
+                    labelKey: 'ui.vigilantes_street_justice_pod_move_option',
+                    value: { mode: 'move' },
+                }] : []),
+                {
+                    id: 'power',
+                    label: '其他玩家的回合中，本基地己方随从 +2 战力',
+                    labelKey: 'ui.vigilantes_street_justice_pod_power_option',
+                    value: { mode: 'power' },
+                },
+            ],
+            {
+                sourceId: 'vigilantes_street_justice_pod_mode',
+                targetType: 'generic',
+                titleKey: 'ui.vigilantes_street_justice_pod_mode_title',
+                autoResolveIfSingle: false,
+                responseValidationMode: 'live',
+            },
+        );
+    },
+    onResolve: ({ state, context, value, timestamp }) => {
+        const mode = (value as VigilantesStreetJusticePodModeChoice | undefined)?.mode;
+        if (mode === 'move') {
+            return {
+                events: [],
+                continuation: createAbilityRuntimeContinuation(context, vigilantesStreetJusticePodMovePromptProgram),
+            };
+        }
+        if (mode !== 'power') return { events: [] };
+        const base = state.core.bases[context.baseIndex];
+        if (!base) return { events: [] };
+        const activeBoosts = base.metadata?.vigilantesStreetJusticePodPowerBoosts as Array<{
+            playerId: PlayerId;
+        }> | undefined ?? [];
+        return {
+            events: [{
+                type: SU_EVENTS.BASE_METADATA_UPDATED,
+                payload: {
+                    baseIndex: context.baseIndex,
+                    ...(base.instanceId ? { baseInstanceId: base.instanceId } : {}),
+                    metadataUpdate: {
+                        vigilantesStreetJusticePodPowerBoosts: [
+                            ...activeBoosts,
+                            { playerId: context.playerId },
+                        ],
+                    },
+                    reason: 'vigilantes_street_justice_pod',
+                },
+                timestamp,
+            } as SmashUpEvent],
+        };
+    },
+});
+
 const discoUlDiscoLouPromptProgram = createPromptProgram<OwnDiscardPromptContext>({
     sourceId: 'disco_dancers_ul_disco_lou',
     buildInteraction: (context) => createAbilityRuntimeSimpleChoice(
@@ -1492,6 +1734,75 @@ const vigilantesDeathWisherPromptProgram = createPromptProgram<VigilantesDeathWi
     },
 });
 
+const vigilantesDeathWisherPodPromptProgram = createPromptProgram<VigilantesDeathWisherPodContext>({
+    sourceId: 'vigilantes_death_wisher_pod',
+    buildInteraction: (context) => {
+        const candidates = collectVigilantesDeathWisherPodCandidates(context.matchState.core, context.baseIndex);
+        const prompt = createAbilityRuntimeSimpleChoice(
+            `vigilantes_death_wisher_pod_${context.now}`,
+            context.playerId,
+            ZHONGGUO_PROMPT_TITLES.vigilantesDeathWisherPod,
+            [
+                createSkipOption(),
+                ...buildMinionTargetOptions(candidates, {
+                    state: context.matchState.core,
+                    sourcePlayerId: context.playerId,
+                    sourceDefId: 'vigilantes_death_wisher_pod',
+                    sourceKind: 'nonAction',
+                    effectType: 'destroy',
+                }),
+            ],
+            {
+                sourceId: 'vigilantes_death_wisher_pod',
+                targetType: 'minion',
+                autoRefresh: 'field',
+                responseValidationMode: 'live',
+                titleKey: 'ui.vigilantes_death_wisher_pod_title',
+            },
+        );
+        prompt.data.optionsGenerator = (state) => {
+            const core = state.core as SmashUpCore;
+            const liveCandidates = collectVigilantesDeathWisherPodCandidates(core, context.baseIndex);
+            return [
+                createSkipOption(),
+                ...buildMinionTargetOptions(liveCandidates, {
+                    state: core,
+                    sourcePlayerId: context.playerId,
+                    sourceDefId: 'vigilantes_death_wisher_pod',
+                    sourceKind: 'nonAction',
+                    effectType: 'destroy',
+                }),
+            ];
+        };
+        return prompt;
+    },
+    onResolve: ({ state, context, value, timestamp }) => {
+        const selected = value as MinionChoice | undefined;
+        if (selected?.skip || !selected?.minionUid) return { events: [] };
+        if (selected.baseIndex !== undefined && selected.baseIndex !== context.baseIndex) return { events: [] };
+        const target = state.core.bases[context.baseIndex]?.minions.find(minion => minion.uid === selected.minionUid);
+        if (!target || (selected.defId && selected.defId !== target.defId)) return { events: [] };
+        if (!isVigilantesDeathWisherPodTarget(target, context.baseIndex, state.core.turnNumber)) return { events: [] };
+
+        return {
+            events: buildValidatedDestroyEvents(state, {
+                minionUid: target.uid,
+                minionDefId: target.defId,
+                fromBaseIndex: context.baseIndex,
+                destroyerId: context.playerId,
+                reason: 'vigilantes_death_wisher_pod',
+                now: timestamp,
+                sourcePlayerId: context.playerId,
+                sourceCardUid: context.sourceMinionUid,
+                sourceDefId: 'vigilantes_death_wisher_pod',
+                sourceControllerId: context.playerId,
+                sourceBaseIndex: context.baseIndex,
+                sourceKind: 'nonAction',
+            }),
+        };
+    },
+});
+
 const vigilantesBrojakPromptProgram = createPromptProgram<VigilantesBrojakContext>({
     sourceId: 'vigilantes_brojak',
     buildInteraction: (context) => createAbilityRuntimeSimpleChoice(
@@ -1615,10 +1926,16 @@ function truckersFixIt(ctx: AbilityContext): AbilityResult {
     };
 }
 
-const truckersRallyPromptProgram = createPromptProgram<ZhongguoPromptContext & { sourceBaseIndex: number }>({
+const truckersRallyPromptProgram = createPromptProgram<ZhongguoPromptContext & {
+    sourceBaseIndex?: number;
+    powerPerAction: 1 | 2;
+}>({
     sourceId: 'truckers_rally',
     buildInteraction: (context) => {
-        const candidates = collectMinionsMatching(context.matchState.core, (_minion, baseIndex) => baseIndex === context.sourceBaseIndex);
+        const candidates = collectMinionsMatching(context.matchState.core, (minion, baseIndex) =>
+            minion.controller === context.playerId
+            && (context.sourceBaseIndex === undefined || baseIndex === context.sourceBaseIndex),
+        );
         return createAbilityRuntimeSimpleChoice(
             `truckers_rally_${context.now}`,
             context.playerId,
@@ -1639,17 +1956,16 @@ const truckersRallyPromptProgram = createPromptProgram<ZhongguoPromptContext & {
             },
         );
     },
-    onResolve: ({ state, playerId, value, timestamp }) => {
+    onResolve: ({ state, playerId, value, timestamp, context }) => {
         const selected = value as MinionChoice | undefined;
         if (!selected?.minionUid || selected.baseIndex === undefined) return { events: [] };
+        if (context.sourceBaseIndex !== undefined && selected.baseIndex !== context.sourceBaseIndex) return { events: [] };
         const target = state.core.bases[selected.baseIndex]?.minions.find(minion => minion.uid === selected.minionUid);
-        if (!target) return { events: [] };
-        const controlledActions = state.core.bases[selected.baseIndex]?.ongoingActions.filter(action =>
-            (((action.metadata?.sourceControllerId as PlayerId | undefined) ?? action.ownerId) === playerId),
-        ).length ?? 0;
-        if (controlledActions <= 0) return { events: [] };
+        if (!target || target.controller !== playerId) return { events: [] };
+        const baseActions = state.core.bases[selected.baseIndex]?.ongoingActions.length ?? 0;
+        if (baseActions <= 0) return { events: [] };
         return {
-            events: [addTempPower(target.uid, selected.baseIndex, controlledActions * 2, 'truckers_rally', timestamp, {
+            events: [addTempPower(target.uid, selected.baseIndex, baseActions * context.powerPerAction, 'truckers_rally', timestamp, {
                 sourcePlayerId: playerId,
                 sourceDefId: 'truckers_rally',
                 sourceControllerId: playerId,
@@ -1659,27 +1975,27 @@ const truckersRallyPromptProgram = createPromptProgram<ZhongguoPromptContext & {
     },
 });
 
-const truckersTurnTheBeatAroundPenaltyPromptProgram = createPromptProgram<TruckersTurnTheBeatAroundContext>({
-    sourceId: 'truckers_turn_the_beat_around_penalty',
+const discoTurnTheBeatAroundPenaltyPromptProgram = createPromptProgram<DiscoTurnTheBeatAroundContext>({
+    sourceId: 'disco_dancers_turn_the_beat_around_penalty',
     buildInteraction: (context) => {
         const candidates = collectMinionsMatching(
             context.matchState.core,
             (_minion, baseIndex) => baseIndex === context.affectedBaseIndex,
         );
         return createAbilityRuntimeSimpleChoice(
-            `truckers_turn_the_beat_around_penalty_${context.now}`,
+            `disco_dancers_turn_the_beat_around_penalty_${context.now}`,
             context.playerId,
-            ZHONGGUO_PROMPT_TITLES.truckersTurnTheBeatAroundPenalty,
+            ZHONGGUO_PROMPT_TITLES.discoDancersTurnTheBeatAroundPenalty,
             buildMinionTargetOptions(candidates, {
                 state: context.matchState.core,
                 sourcePlayerId: context.playerId,
-                sourceDefId: 'truckers_turn_the_beat_around',
+                sourceDefId: 'disco_dancers_turn_the_beat_around',
                 sourceKind: 'action',
                 effectType: 'affect',
                 respectActionProtection: true,
             }),
             {
-                sourceId: 'truckers_turn_the_beat_around_penalty',
+                sourceId: 'disco_dancers_turn_the_beat_around_penalty',
                 targetType: 'minion',
                 autoRefresh: 'field',
                 responseValidationMode: 'live',
@@ -1696,15 +2012,15 @@ const truckersTurnTheBeatAroundPenaltyPromptProgram = createPromptProgram<Trucke
         if (!boostedMinion || !penalizedMinion) return { events: [] };
         return {
             events: [
-                addTempPower(boostedMinion.uid, context.affectedBaseIndex, 1, 'truckers_turn_the_beat_around', timestamp, {
+                addTempPower(boostedMinion.uid, context.affectedBaseIndex, 1, 'disco_dancers_turn_the_beat_around', timestamp, {
                     sourcePlayerId: context.playerId,
-                    sourceDefId: 'truckers_turn_the_beat_around',
+                    sourceDefId: 'disco_dancers_turn_the_beat_around',
                     sourceControllerId: context.playerId,
                     sourceBaseIndex: context.affectedBaseIndex,
                 }),
-                addTempPower(penalizedMinion.uid, selected.baseIndex, -1, 'truckers_turn_the_beat_around', timestamp, {
+                addTempPower(penalizedMinion.uid, selected.baseIndex, -1, 'disco_dancers_turn_the_beat_around', timestamp, {
                     sourcePlayerId: context.playerId,
-                    sourceDefId: 'truckers_turn_the_beat_around',
+                    sourceDefId: 'disco_dancers_turn_the_beat_around',
                     sourceControllerId: context.playerId,
                     sourceBaseIndex: context.affectedBaseIndex,
                 }),
@@ -1713,27 +2029,27 @@ const truckersTurnTheBeatAroundPenaltyPromptProgram = createPromptProgram<Trucke
     },
 });
 
-const truckersTurnTheBeatAroundBoostPromptProgram = createPromptProgram<TruckersTurnTheBeatAroundContext>({
-    sourceId: 'truckers_turn_the_beat_around',
+const discoTurnTheBeatAroundBoostPromptProgram = createPromptProgram<DiscoTurnTheBeatAroundContext>({
+    sourceId: 'disco_dancers_turn_the_beat_around',
     buildInteraction: (context) => {
         const candidates = collectMinionsMatching(
             context.matchState.core,
-            (_minion, baseIndex) => baseIndex === context.sourceBaseIndex,
+            (_minion, baseIndex) => context.sourceBaseIndex === undefined || baseIndex === context.sourceBaseIndex,
         );
         return createAbilityRuntimeSimpleChoice(
-            `truckers_turn_the_beat_around_${context.now}`,
+            `disco_dancers_turn_the_beat_around_${context.now}`,
             context.playerId,
-            ZHONGGUO_PROMPT_TITLES.truckersTurnTheBeatAroundBoost,
+            ZHONGGUO_PROMPT_TITLES.discoDancersTurnTheBeatAroundBoost,
             buildMinionTargetOptions(candidates, {
                 state: context.matchState.core,
                 sourcePlayerId: context.playerId,
-                sourceDefId: 'truckers_turn_the_beat_around',
+                sourceDefId: 'disco_dancers_turn_the_beat_around',
                 sourceKind: 'action',
                 effectType: 'affect',
                 respectActionProtection: true,
             }),
             {
-                sourceId: 'truckers_turn_the_beat_around',
+                sourceId: 'disco_dancers_turn_the_beat_around',
                 targetType: 'minion',
                 autoRefresh: 'field',
                 responseValidationMode: 'live',
@@ -1743,13 +2059,14 @@ const truckersTurnTheBeatAroundBoostPromptProgram = createPromptProgram<Truckers
     onResolve: ({ context, value }) => {
         const selected = value as MinionChoice | undefined;
         if (!selected?.minionUid || selected.baseIndex === undefined) return { events: [] };
+        if (context.sourceBaseIndex !== undefined && selected.baseIndex !== context.sourceBaseIndex) return { events: [] };
         return {
             events: [],
             continuation: createAbilityRuntimeContinuation({
                 ...context,
                 affectedMinionUid: selected.minionUid,
                 affectedBaseIndex: selected.baseIndex,
-            }, truckersTurnTheBeatAroundPenaltyPromptProgram),
+            }, discoTurnTheBeatAroundPenaltyPromptProgram),
         };
     },
 });
@@ -4334,6 +4651,18 @@ function vigilantesScaredStraightPod(ctx: AbilityContext): AbilityResult {
     };
 }
 
+function vigilantesStreetJusticePodTalent(ctx: AbilityContext): AbilityResult {
+    if (ctx.baseIndex === undefined || !ctx.cardUid || !ctx.matchState) return { events: [] };
+    const result = executeAbilityProgram(
+        vigilantesStreetJusticePodModePromptProgram,
+        createPromptContext(ctx.matchState, ctx.playerId, ctx.now, {
+            baseIndex: ctx.baseIndex,
+            sourceCardUid: ctx.cardUid,
+        }),
+    );
+    return { events: result.events, ...(result.matchState ? { matchState: result.matchState } : {}) };
+}
+
 function vigilantesWhoLovesYaBabyPod(ctx: AbilityContext): AbilityResult {
     const top = ctx.state.players[ctx.playerId]?.deck[0];
     if (!top) return { events: [buildAbilityFeedback(ctx.playerId, 'feedback.deck_empty', ctx.now)] };
@@ -4577,28 +4906,37 @@ function truckersCabOverPeteTalent(ctx: AbilityContext): AbilityResult {
 }
 
 function truckersRally(ctx: AbilityContext): AbilityResult {
-    const base = ctx.state.bases[ctx.baseIndex];
-    if (!base || base.minions.length === 0) {
+    const sourceBaseIndex = ctx.targetBaseIndex;
+    const hasTarget = ctx.state.bases.some((base, baseIndex) =>
+        (sourceBaseIndex === undefined || baseIndex === sourceBaseIndex)
+        && base.minions.some(minion => minion.controller === ctx.playerId),
+    );
+    if (!hasTarget) {
         return { events: [buildAbilityFeedback(ctx.playerId, 'feedback.no_valid_targets', ctx.now)] };
     }
     const result = executeAbilityProgram(
         truckersRallyPromptProgram,
         createPromptContext(ctx.matchState, ctx.playerId, ctx.now, {
-            sourceBaseIndex: ctx.baseIndex,
+            sourceBaseIndex,
+            powerPerAction: sourceBaseIndex === undefined ? 1 : 2,
         }),
     );
     return { events: result.events, matchState: result.matchState };
 }
 
-function truckersTurnTheBeatAround(ctx: AbilityContext): AbilityResult {
-    const base = ctx.state.bases[ctx.baseIndex];
-    if (!base || base.minions.length === 0) {
+function discoDancersTurnTheBeatAround(ctx: AbilityContext): AbilityResult {
+    const sourceBaseIndex = ctx.targetBaseIndex;
+    const hasTarget = ctx.state.bases.some((base, baseIndex) =>
+        (sourceBaseIndex === undefined || baseIndex === sourceBaseIndex)
+        && base.minions.length > 0,
+    );
+    if (!hasTarget) {
         return { events: [buildAbilityFeedback(ctx.playerId, 'feedback.no_valid_targets', ctx.now)] };
     }
     const result = executeAbilityProgram(
-        truckersTurnTheBeatAroundBoostPromptProgram,
+        discoTurnTheBeatAroundBoostPromptProgram,
         createPromptContext(ctx.matchState, ctx.playerId, ctx.now, {
-            sourceBaseIndex: ctx.baseIndex,
+            sourceBaseIndex,
         }),
     );
     return { events: result.events, matchState: result.matchState };
@@ -4963,6 +5301,59 @@ function vigilantesDeathWisherTrigger(ctx: TriggerContext): SmashUpEvent[] | Tri
     );
 }
 
+function isVigilantesDeathWisherPodTarget(
+    minion: MinionOnBase,
+    baseIndex: number,
+    turnNumber: number,
+): boolean {
+    return minion.playedThisTurn === true
+        || (minion.movedToBaseThisTurn?.turnNumber === turnNumber
+            && minion.movedToBaseThisTurn.baseIndex === baseIndex);
+}
+
+function collectVigilantesDeathWisherPodCandidates(
+    state: SmashUpCore,
+    baseIndex: number,
+): CounterTransferCandidate[] {
+    const base = state.bases[baseIndex];
+    if (!base) return [];
+    return base.minions
+        .filter(minion => isVigilantesDeathWisherPodTarget(minion, baseIndex, state.turnNumber))
+        .map(minion => ({
+            uid: minion.uid,
+            defId: minion.defId,
+            baseIndex,
+            label: getCardDef(minion.defId)?.name ?? minion.defId,
+        }));
+}
+
+function vigilantesDeathWisherPodBeforeScoring(ctx: TriggerContext): SmashUpEvent[] | TriggerResult {
+    if (!ctx.matchState || ctx.baseIndex === undefined || !ctx.sourceCardUid || ctx.sourceControllerId === undefined) {
+        return [];
+    }
+    if (collectVigilantesDeathWisherPodCandidates(ctx.state, ctx.baseIndex).length === 0) return [];
+
+    return runtimeResultToTriggerResult(
+        executeAbilityProgram(
+            vigilantesDeathWisherPodPromptProgram,
+            createPromptContext(ctx.matchState, ctx.sourceControllerId, ctx.now, {
+                sourceMinionUid: ctx.sourceCardUid,
+                baseIndex: ctx.baseIndex,
+            }),
+        ),
+        ctx.matchState,
+    );
+}
+
+function canTriggerVigilantesDeathWisherPodBeforeScoring(ctx: TriggerContext): boolean {
+    if (!ctx.matchState || ctx.baseIndex === undefined || !ctx.sourceCardUid || ctx.sourceControllerId === undefined) {
+        return false;
+    }
+    const source = ctx.state.bases[ctx.baseIndex]?.minions.find(minion => minion.uid === ctx.sourceCardUid);
+    if (!source || source.controller !== ctx.sourceControllerId) return false;
+    return collectVigilantesDeathWisherPodCandidates(ctx.state, ctx.baseIndex).length > 0;
+}
+
 function canTriggerVigilantesDeathWisherTrigger(ctx: TriggerContext): boolean {
     if (!ctx.matchState || ctx.baseIndex === undefined || !ctx.sourceCardUid || !ctx.sourceControllerId || !ctx.destroyerId) {
         return false;
@@ -5117,6 +5508,71 @@ function feelingLuckyTrigger(ctx: TriggerContext): SmashUpEvent[] {
         sourceBaseIndex: host.baseIndex,
         sourceKind: 'nonAction',
     });
+}
+
+function canTriggerFeelingLuckyPod(ctx: TriggerContext): boolean {
+    if (!ctx.matchState || !ctx.sourceCardUid || ctx.sourceControllerId === undefined) return false;
+    const host = findAttachedActionHost(ctx.state, ctx.sourceCardUid);
+    if (!host) return false;
+    if (ctx.timing === 'onActionPlayed') return ctx.playerId === host.minion.controller;
+    if (ctx.timing === 'beforeScoring') return ctx.baseIndex === host.baseIndex;
+    return false;
+}
+
+function feelingLuckyPodActionPlayed(ctx: TriggerContext): TriggerResult | SmashUpEvent[] {
+    if (!canTriggerFeelingLuckyPod(ctx) || !ctx.matchState || !ctx.sourceCardUid || ctx.sourceControllerId === undefined) return [];
+    const peek = peekDeckTop(
+        ctx.state,
+        ctx.random,
+        ctx.sourceControllerId,
+        'none',
+        'vigilantes_feeling_lucky_pod',
+        ctx.now,
+        ctx.sourceControllerId,
+    );
+    if (!peek) return [];
+    const prompt = executeAbilityProgram(
+        vigilantesFeelingLuckyPodChoicePromptProgram,
+        createPromptContext(ctx.matchState, ctx.sourceControllerId, ctx.now, { topCardUid: peek.card.uid }),
+    );
+    return {
+        events: [...peek.events, ...prompt.events],
+        ...(prompt.matchState ? { matchState: prompt.matchState } : {}),
+    };
+}
+
+function feelingLuckyPodBeforeScoring(ctx: TriggerContext): TriggerResult | SmashUpEvent[] {
+    if (!canTriggerFeelingLuckyPod(ctx) || !ctx.matchState || !ctx.sourceCardUid || ctx.sourceControllerId === undefined) return [];
+    const host = findAttachedActionHost(ctx.state, ctx.sourceCardUid);
+    if (!host) return [];
+    const peek = peekDeckTop(
+        ctx.state,
+        ctx.random,
+        ctx.sourceControllerId,
+        'all',
+        'vigilantes_feeling_lucky_pod',
+        ctx.now,
+        ctx.sourceControllerId,
+    );
+    if (!peek) return [];
+    const events = [...peek.events];
+    if (getCardDef(peek.card.defId)?.type === 'action') {
+        events.push(...buildValidatedDestroyEvents(ctx.matchState, {
+            minionUid: host.minion.uid,
+            minionDefId: host.minion.defId,
+            fromBaseIndex: host.baseIndex,
+            destroyerId: ctx.sourceControllerId,
+            reason: 'vigilantes_feeling_lucky_pod',
+            now: ctx.now,
+            sourcePlayerId: ctx.sourceControllerId,
+            sourceCardUid: ctx.sourceCardUid,
+            sourceDefId: 'vigilantes_feeling_lucky_pod',
+            sourceControllerId: ctx.sourceControllerId,
+            sourceBaseIndex: host.baseIndex,
+            sourceKind: 'nonAction',
+        }));
+    }
+    return events;
 }
 
 function canTriggerFeelingLucky(ctx: TriggerContext): boolean {
@@ -5314,6 +5770,9 @@ export function registerZhongguoAbilities(): void {
     registerAbilityProgram('vigilantes_shrug_it_off', 'talent', {
         program: createEffectProgram<AbilityContext, SmashUpCore, SmashUpEvent>(vigilantesShrugItOffTalent),
     });
+    registerAbilityProgram('vigilantes_street_justice_pod', 'talent', {
+        program: createEffectProgram<AbilityContext, SmashUpCore, SmashUpEvent>(vigilantesStreetJusticePodTalent),
+    });
     registerAbilityProgram('vigilantes_scared_straight', 'onPlay', {
         program: createEffectProgram<AbilityContext, SmashUpCore, SmashUpEvent>((ctx) => {
             const candidates = collectMinionsMatching(ctx.state, (minion, baseIndex) =>
@@ -5389,6 +5848,17 @@ export function registerZhongguoAbilities(): void {
     registerProtection('vigilantes_street_justice', 'destroy', baseOwnMinionProtection('vigilantes_street_justice', new Set(['affect', 'destroy', 'move', 'action'])));
     registerProtection('vigilantes_street_justice', 'move', baseOwnMinionProtection('vigilantes_street_justice', new Set(['affect', 'destroy', 'move', 'action'])));
     registerProtection('vigilantes_street_justice', 'action', baseOwnMinionProtection('vigilantes_street_justice', new Set(['affect', 'destroy', 'move', 'action'])));
+    registerPowerModifier('vigilantes_street_justice_pod', (ctx) => {
+        const currentPlayerId = ctx.state.turnOrder[ctx.state.currentPlayerIndex];
+        if (!currentPlayerId) return 0;
+        const boosts = ctx.base.metadata?.vigilantesStreetJusticePodPowerBoosts as Array<{
+            playerId: PlayerId;
+        }> | undefined;
+        return (boosts ?? []).filter(boost => (
+            boost.playerId === ctx.minion.controller
+            && boost.playerId !== currentPlayerId
+        )).length * 2;
+    }, { variantPolicy: 'override' });
     registerProtection('vigilantes_tough_it_out', 'destroy', attachedActionProtection('vigilantes_tough_it_out'));
     registerPowerModifier('vigilantes_tough_it_out_pod', (ctx) =>
         -3 * ctx.minion.attachedActions.filter(action => action.defId === 'vigilantes_tough_it_out_pod').length, { variantPolicy: 'override' });
@@ -5440,11 +5910,17 @@ export function registerZhongguoAbilities(): void {
             return candidates.length > 0 ? null : '当前没有可移动的己方牌';
         },
     });
+    registerAbilityProgram('truckers_rally', 'onPlay', {
+        program: createEffectProgram<AbilityContext, SmashUpCore, SmashUpEvent>(truckersRally),
+    });
     registerAbilityProgram('truckers_rally', 'special', {
         program: createEffectProgram<AbilityContext, SmashUpCore, SmashUpEvent>(truckersRally),
     });
-    registerAbilityProgram('truckers_turn_the_beat_around', 'special', {
-        program: createEffectProgram<AbilityContext, SmashUpCore, SmashUpEvent>(truckersTurnTheBeatAround),
+    registerAbilityProgram('disco_dancers_turn_the_beat_around', 'onPlay', {
+        program: createEffectProgram<AbilityContext, SmashUpCore, SmashUpEvent>(discoDancersTurnTheBeatAround),
+    });
+    registerAbilityProgram('disco_dancers_turn_the_beat_around', 'special', {
+        program: createEffectProgram<AbilityContext, SmashUpCore, SmashUpEvent>(discoDancersTurnTheBeatAround),
     });
     registerAbilityProgram('disco_dancers_get_down_tonight', 'onPlay', {
         program: createEffectProgram<AbilityContext, SmashUpCore, SmashUpEvent>(discoGetDownTonight),
@@ -5582,6 +6058,13 @@ export function registerZhongguoAbilities(): void {
         sourceScope: 'triggerBase',
         canTrigger: canTriggerVigilantesDeathWisherTrigger,
     });
+    registerTrigger('vigilantes_death_wisher_pod', 'beforeScoring', vigilantesDeathWisherPodBeforeScoring, {
+        optional: true,
+        perInstance: true,
+        playerContext: 'sourceController',
+        sourceScope: 'triggerBase',
+        canTrigger: canTriggerVigilantesDeathWisherPodBeforeScoring,
+    });
     registerTrigger('vigilantes_the_revenge', 'afterScoring', vigilantesTheRevengeAfterScoring, {
         perInstance: true,
         playerContext: 'sourceController',
@@ -5609,8 +6092,18 @@ export function registerZhongguoAbilities(): void {
     registerTrigger('vigilantes_feeling_lucky', 'onActionPlayed', feelingLuckyTrigger, {
         perInstance: true,
         playerContext: 'sourceController',
-        sourceScope: 'triggerBase',
         canTrigger: canTriggerFeelingLucky,
+    });
+    registerTrigger('vigilantes_feeling_lucky_pod', 'onActionPlayed', feelingLuckyPodActionPlayed, {
+        perInstance: true,
+        playerContext: 'sourceController',
+        canTrigger: canTriggerFeelingLuckyPod,
+    });
+    registerTrigger('vigilantes_feeling_lucky_pod', 'beforeScoring', feelingLuckyPodBeforeScoring, {
+        perInstance: true,
+        playerContext: 'sourceController',
+        sourceScope: 'triggerBase',
+        canTrigger: canTriggerFeelingLuckyPod,
     });
     registerTrigger('disco_dancers_diva', 'onMinionAffected', discoDivaTrigger, {
         perInstance: true,

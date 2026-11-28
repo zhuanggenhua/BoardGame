@@ -9,7 +9,7 @@ interface ReviewListProps {
     hasMore: boolean;
     onLoadMore: () => void;
     currentUserId?: string;
-    onDeleteReview: (gameId: string) => Promise<void>;
+    onDeleteReview: () => Promise<void>;
 }
 
 export const ReviewList = ({
@@ -45,10 +45,10 @@ export const ReviewList = ({
             <div className="flex flex-col gap-4">
                 {reviewItems.map((review, index) => (
                     <ReviewItem
-                        key={review._id || `${review.gameId}-${index}`}
+                        key={review.id || index}
                         review={review}
-                        isMine={!!(currentUserId && review.user?._id === currentUserId)}
-                        onDelete={() => onDeleteReview(review.gameId)}
+                        isMine={!!(currentUserId && review.user?.id === currentUserId)}
+                        onDelete={() => onDeleteReview()}
                     />
                 ))}
             </div>

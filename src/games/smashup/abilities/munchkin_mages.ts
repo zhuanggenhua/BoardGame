@@ -534,13 +534,13 @@ function dimensionDoorsOnMinionPlayed(ctx: BaseAbilityContext): BaseAbilityResul
 
 function magesTowerOnMinionPlayed(ctx: BaseAbilityContext): BaseAbilityResult {
     if (!ctx.matchState) return { events: [] };
-    const interaction = createSimpleChoice<{ draw?: boolean }>(
+    const interaction = createSimpleChoice<{ draw?: boolean; skip?: boolean }>(
         `${BASE_MAGES_TOWER_SOURCE_ID}_${ctx.baseIndex}_${ctx.now}`,
         ctx.playerId,
         '法师之塔：是否抽一张牌',
         [
             { id: 'draw', label: '抽一张牌', labelKey: 'ui.munchkin_mages_base_mages_tower_draw_option', value: { draw: true }, displayMode: 'button' },
-            { ...createSkipOption('不抽牌', 'ui.munchkin_mages_base_mages_tower_skip'), value: { draw: false } },
+            { ...createSkipOption('不抽牌', 'ui.munchkin_mages_base_mages_tower_skip'), value: { draw: false, skip: true } },
         ],
         {
             sourceId: BASE_MAGES_TOWER_SOURCE_ID,

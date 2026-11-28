@@ -64,7 +64,7 @@ import {
     getCurrentPlayerId,
 } from './types';
 import { getEffectivePower, getTotalEffectivePowerOnBase, getEffectiveBreakpoint, getEffectivePowerBreakdown, getPlayerEffectivePowerOnBase, getRealtimeScoringEligibleBaseIndices, getScoringEligibleBaseIndices } from './ongoingModifiers';
-import { collectTriggers, fireTriggerForSource, getModifiedBaseVp, hasRegisteredTrigger, interceptEvent as ongoingInterceptEvent, isBaseScoringSuppressed } from './ongoingEffects';
+import { collectTriggers, fireTriggerForSource, getDrawPhaseBonus, getModifiedBaseVp, hasRegisteredTrigger, interceptEvent as ongoingInterceptEvent, isBaseScoringSuppressed } from './ongoingEffects';
 import { maybeResolveReactionQueue } from './reactionQueue';
 import { applyTriggerQueueFactEvent } from './triggerQueueFacts';
 import {
@@ -92,6 +92,7 @@ import {
     reduce,
     reduceBaseClearedEvent,
     reduceBaseReplacedEvent,
+    reduceCardsDrawnEvent,
     reduceMinionPlayedEvent,
     reduceMunchkinMonsterDefeatedEvent,
     reduceMunchkinMonsterPlayedEvent,
@@ -1412,11 +1413,8 @@ function scoreCurrentBaseInSession(
     const monsterTreasureRewardCount = (scoringBase.monsters ?? []).reduce((sum, monster) => (
         sum + (getMunchkinSpecialCardDescriptor(monster.defId)?.treasureReward ?? 0)
     ), 0);
-    const secretStashTreasureRewardCount = scoringBase.ongoingActions
-        .filter(action => action.defId === 'munchkin_thieves_secret_stash')
-        .length * 2;
     const munchkinTreasureRewardCount = Math.min(
-        monsterTreasureRewardCount + secretStashTreasureRewardCount,
+        monsterTreasureRewardCount,
         updatedCore.treasureDeck?.length ?? 0,
     );
     const eligibleMunchkinRewardPlayerIds = rankings.map(ranking => ranking.playerId);
@@ -1545,22 +1543,9 @@ function findCardInPlayerZones(player: PlayerState, cardUid: string): CardInstan
 }
 
 function applyStartTurnFactCardsDrawn(core: SmashUpCore, event: CardsDrawnEvent): SmashUpCore {
-    return updateStartTurnFactPlayer(core, event.payload.playerId, (player) => {
-        const drawnCards: CardInstance[] = [];
-        let deck = [...player.deck];
-        for (const uid of event.payload.cardUids) {
-            const index = deck.findIndex(card => card.uid === uid);
-            if (index < 0) continue;
-            drawnCards.push(deck[index]);
-            deck = [...deck.slice(0, index), ...deck.slice(index + 1)];
-        }
-        if (drawnCards.length === 0) return player;
-        return {
-            ...player,
-            hand: [...player.hand, ...drawnCards],
-            deck,
-        };
-    });
+    const player = core.players[event.payload.playerId];
+    if (!player || !event.payload.cardUids.some(uid => player.deck.some(card => card.uid === uid))) return core;
+    return reduceCardsDrawnEvent(core, event);
 }
 
 function applyStartTurnFactDeckReshuffled(core: SmashUpCore, event: DeckReshuffledEvent): SmashUpCore {
@@ -2974,7 +2959,8 @@ export const smashUpFlowHooks: FlowHooks<SmashUpCore> = {
             }
             const player = core.players[pid];
             if (player) {
-                const { drawnUids, reshuffledDeckUids } = drawCards(player, DRAW_PER_TURN, random);
+                const drawCount = DRAW_PER_TURN + getDrawPhaseBonus(core, pid);
+                const { drawnUids, reshuffledDeckUids } = drawCards(player, drawCount, random);
                 if (drawnUids.length > 0) {
                     if (reshuffledDeckUids && reshuffledDeckUids.length > 0) {
                         const reshuffleEvt: DeckReshuffledEvent = {
@@ -2986,7 +2972,7 @@ export const smashUpFlowHooks: FlowHooks<SmashUpCore> = {
                     }
                     const drawEvt: CardsDrawnEvent = {
                         type: SU_EVENTS.CARDS_DRAWN,
-                        payload: { playerId: pid, count: drawnUids.length, cardUids: drawnUids },
+                        payload: { playerId: pid, count: drawnUids.length, cardUids: drawnUids, drawPhase: 'draw_two_cards' },
                         timestamp: now,
                     };
                     events.push(drawEvt);
@@ -3627,7 +3613,64 @@ function postProcessSystemEvents(
     }
     
     for (const [eventIndex, event] of afterDeckInspection.events.entries()) {
-        if (event.type === SU_EVENTS.VP_AWARDED) {
+        if (event.type === SU_EVENTS.CARD_STORED) {
+            const payload = event.payload as { playerId: PlayerId; cardUid: string; reason?: string };
+            let tempCore = prePlayCore;
+            if (!inputEventsAlreadyReduced) {
+                tempCore = applyPostProcessPrefixEvent(tempCore, event as SmashUpEvent);
+            }
+            const sourceEventId = `stored-card-entered-stasis:${payload.cardUid}:${eventIndex}:${event.timestamp}`;
+            const frameId = `stored-card-entered-stasis-frame:${payload.cardUid}:${eventIndex}:${event.timestamp}`;
+            const queued = payload.reason === 'backtimers_stasis'
+                ? collectTriggers(tempCore, 'onStoredCardEnteredStasis', {
+                    state: tempCore,
+                    matchState: tempCore === ms.core ? ms : { ...ms, core: tempCore },
+                    playerId: payload.playerId,
+                    storedCardUid: payload.cardUid,
+                    reason: payload.reason,
+                    frameId,
+                    sourceEventId,
+                    random,
+                    now: event.timestamp,
+                })
+                : undefined;
+            if (queued) {
+                derivedEvents.push(queued);
+                tempCore = applyTriggerQueueFactEvent(tempCore, queued);
+                ms = { ...ms, core: tempCore };
+            }
+            prePlayEvents.push(event as SmashUpEvent);
+            prePlayCore = tempCore;
+        } else if (event.type === SU_EVENTS.STORED_CARD_COUNTER_CHANGED) {
+            const payload = event.payload as { playerId: PlayerId; cardUid: string; delta: number; reason?: string };
+            let tempCore = prePlayCore;
+            if (!inputEventsAlreadyReduced) {
+                tempCore = applyPostProcessPrefixEvent(tempCore, event as SmashUpEvent);
+            }
+            const sourceEventId = `stored-card-counter:${payload.cardUid}:${eventIndex}:${event.timestamp}`;
+            const frameId = `stored-card-counter-frame:${payload.cardUid}:${eventIndex}:${event.timestamp}`;
+            const queued = payload.delta < 0
+                ? collectTriggers(tempCore, 'onStoredCardCounterChanged', {
+                    state: tempCore,
+                    matchState: tempCore === ms.core ? ms : { ...ms, core: tempCore },
+                    playerId: payload.playerId,
+                    storedCardUid: payload.cardUid,
+                    stasisCounterDelta: payload.delta,
+                    reason: payload.reason,
+                    frameId,
+                    sourceEventId,
+                    random,
+                    now: event.timestamp,
+                })
+                : undefined;
+            if (queued) {
+                derivedEvents.push(queued);
+                tempCore = applyTriggerQueueFactEvent(tempCore, queued);
+                ms = { ...ms, core: tempCore };
+            }
+            prePlayEvents.push(event as SmashUpEvent);
+            prePlayCore = tempCore;
+        } else if (event.type === SU_EVENTS.VP_AWARDED) {
             const vpEvt = event as VpAwardedEvent;
             const tempCore = prePlayCore;
             const sourceEventId = `vp-awarded:${vpEvt.payload.playerId}:${event.timestamp}`;
@@ -4577,7 +4620,15 @@ export const SmashUpDomain: DomainCore<SmashUpCore, SmashUpCommand, SmashUpEvent
             const opened = captureActionCounterWindowOpened(state, instanceId, event.timestamp);
             return opened ? [opened] : [];
         }
-        return [];
+        if (event.type !== SU_EVENTS.CARDS_DRAWN || !event.payload.redirectedDiscardCards?.length) return [];
+        const discardedCards = event.payload.redirectedDiscardCards;
+        const sourceEventId = `draw-redirect-discard:${event.payload.playerId}:${event.timestamp}:${discardedCards.map(card => card.uid).join(',')}`;
+        const queued = collectTriggers(state.core, 'onCardsDiscarded', {
+            state: state.core, matchState: state, playerId: event.payload.playerId,
+            discardedCards, discardedFromZone: 'deck', frameId: `${sourceEventId}:frame`,
+            sourceEventId, random, now: event.timestamp,
+        });
+        return queued ? [markActionTriggerQueue(queued, readActionResolutionOrigin(event))] : [];
     },
     interceptEvent: domainInterceptEvent,
     discoverTimingOpportunities: discoverSmashUpTimingOpportunities,

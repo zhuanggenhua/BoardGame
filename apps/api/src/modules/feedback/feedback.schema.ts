@@ -205,6 +205,8 @@ export interface FeedbackConfigProposalContext {
 
 @Schema({ timestamps: true })
 export class Feedback {
+    @Prop({ type: Boolean, default: false, index: true })
+    externalPublic?: boolean;
     @Prop({ type: Types.ObjectId, ref: 'User', required: false })
     userId?: Types.ObjectId;
 

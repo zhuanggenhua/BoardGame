@@ -1859,6 +1859,49 @@ export class GameTestContext {
     }
 
     /**
+     * 通过当前可见的选项或随从卡面完成玩家交互；不会派发测试响应命令。
+     */
+    async clickRenderedInteractionOptionBy(
+        matcher: (option: any) => boolean,
+        description: string,
+    ): Promise<void> {
+        const options = await this.getInteractionOptions();
+        const option = options.find(matcher);
+        if (!option || option.id === undefined || option.id === null) {
+            throw new Error(`Interaction option not found: ${description}`);
+        }
+
+        const optionId = String(option.id);
+        const renderedOptions = this.page.locator('[data-option-id]');
+        for (let index = 0; index < await renderedOptions.count(); index += 1) {
+            const candidate = renderedOptions.nth(index);
+            if (await candidate.getAttribute('data-option-id') !== optionId) continue;
+            if (!await candidate.isVisible()) continue;
+            await candidate.click();
+            return;
+        }
+
+        const targetMinionUid = (option.value as { minionUid?: string } | undefined)?.minionUid;
+        if (typeof targetMinionUid === 'string') {
+            const targetMinion = this.page.locator(`[data-minion-uid="${targetMinionUid}"]`);
+            if (await targetMinion.isVisible()) {
+                const box = await targetMinion.boundingBox();
+                if (box) {
+                    await targetMinion.click({
+                        position: {
+                            x: Math.min(48, Math.max(2, box.width * 0.4)),
+                            y: Math.min(16, Math.max(2, box.height * 0.08)),
+                        },
+                    });
+                    return;
+                }
+            }
+        }
+
+        throw new Error(`Rendered interaction option is not visible: ${description} (${optionId})`);
+    }
+
+    /**
      * 在单页 TestHarness 场景里推进响应窗口。
      * 多人 E2E 若只打开一个页面，可用它代替另一个玩家的 PASS。
      */

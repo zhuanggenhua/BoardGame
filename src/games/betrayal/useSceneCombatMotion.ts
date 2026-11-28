@@ -4,31 +4,37 @@ import type { EventStreamEntry } from '../../engine/types';
 import type { BetrayalEvent } from './events';
 import type { SceneCombatMotion } from './threeRoomScene';
 
-export function useSceneCombatMotion(entries: EventStreamEntry[], reducedMotion: boolean) {
-    const [motion, setMotion] = React.useState<SceneCombatMotion>();
-    const { consumeNew } = useVisualEventStream({
+export function useSceneCombatMotion(entries: EventStreamEntry[], reducedMotion: boolean, rollbackRevision = 0, attackReady = true) {
+    const [motions, setMotions] = React.useState<SceneCombatMotion[]>([]);
+    const motion = motions[0];
+    const previousRevision = React.useRef(rollbackRevision);
+    const { consumeNew, resetToLatest } = useVisualEventStream({
         entries, strategy: 'requiredSequence', consumeInitialEntries: false, consumeOnReconcile: true,
     });
 
     React.useLayoutEffect(() => {
+        const revisionChanged = previousRevision.current !== rollbackRevision;
+        previousRevision.current = rollbackRevision;
+        if (revisionChanged) resetToLatest(true);
         const delta = consumeNew();
         if (delta.didReset || delta.didOptimisticRollback) {
-            setMotion(undefined);
+            setMotions([]);
             return;
         }
+        const nextMotions: SceneCombatMotion[] = [];
         for (const entry of delta.entries) {
             const event = entry.event as BetrayalEvent;
             if (event.type === 'MONSTER_ATTACK_HERO_RESOLVED') {
-                setMotion({
-                    id: String(entry.id), kind: 'attack',
+                nextMotions.push({
+                    id: `${rollbackRevision}:${entry.id}`, kind: 'attack',
                     sourceId: `monster:${event.payload.monsterId}`,
                     targetId: `player:${event.payload.targetPlayerId}`,
                     durationMs: reducedMotion ? 0 : 1100,
                 });
             } else if (event.type === 'HAUNT_ATTACK_RESOLVED'
                 && (event.payload.defenderPlayerId || event.payload.defenderMonsterId)) {
-                setMotion({
-                    id: String(entry.id), kind: 'attack',
+                nextMotions.push({
+                    id: `${rollbackRevision}:${entry.id}`, kind: 'attack',
                     projectile: /^(gun)(?:-\d+)?$/.test(event.payload.weaponCardId ?? '') ? 'bullet'
                         : /^(crossbow)(?:-\d+)?$/.test(event.payload.weaponCardId ?? '') ? 'bolt' : undefined,
                     sourceId: `player:${event.payload.attackerPlayerId}`,
@@ -38,8 +44,8 @@ export function useSceneCombatMotion(entries: EventStreamEntry[], reducedMotion:
                     durationMs: reducedMotion ? 0 : 1100,
                 });
             } else if (event.type === 'MUMMY_ATTACK_REWARD_RESOLVED' && event.payload.choice === 'steal') {
-                setMotion({
-                    id: String(entry.id), kind: 'steal',
+                nextMotions.push({
+                    id: `${rollbackRevision}:${entry.id}`, kind: 'steal',
                     itemId: event.payload.stolenCardId,
                     sourceId: `player:${event.payload.defenderPlayerId}`,
                     targetId: `monster:${event.payload.monsterId}`,
@@ -47,15 +53,22 @@ export function useSceneCombatMotion(entries: EventStreamEntry[], reducedMotion:
                 });
             }
         }
-    }, [entries, consumeNew, reducedMotion]);
+        if (revisionChanged || nextMotions.length) setMotions(current => revisionChanged ? nextMotions : [...current, ...nextMotions]);
+    }, [entries, consumeNew, resetToLatest, reducedMotion, rollbackRevision]);
 
     React.useEffect(() => {
         if (!motion) return;
+        if (motion.kind === 'attack' && !attackReady) return;
+        if (motion.kind === 'steal' && motion.itemId !== 'mummy-girl-token') return;
         const timer = window.setTimeout(() => {
-            setMotion(current => current?.id === motion.id ? undefined : current);
+            setMotions(current => current[0]?.id === motion.id ? current.slice(1) : current);
         }, motion.durationMs + 100);
         return () => window.clearTimeout(timer);
-    }, [motion]);
+    }, [motion, attackReady]);
 
-    return motion;
+    const complete = React.useCallback((id: string) => {
+        setMotions(current => current[0]?.id === id ? current.slice(1) : current);
+    }, []);
+    return React.useMemo(() => motion && (motion.kind !== 'attack' || attackReady)
+        ? { ...motion, onPresentationComplete: complete } : undefined, [motion, complete, attackReady]);
 }

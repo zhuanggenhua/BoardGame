@@ -6,6 +6,8 @@ import {
     buildAbilityFeedback,
     buildPlayerTargetOptions,
     createSkipOption,
+    inspectDeck,
+    revealDeckTop,
     buildStandardDrawEvents,
     buildValidatedCardToDeckBottomEvents,
     buildValidatedReturnEvents,
@@ -20,20 +22,23 @@ import { registerBaseAbility } from '../domain/baseAbilities';
 import type { BaseAbilityContext } from '../domain/baseAbilities';
 import { getCardDef } from '../data/cards';
 import { buildValidatedOngoingDetachEvents } from '../domain/ongoingDetach';
+import { getEffectivePower } from '../domain/ongoingModifiers';
 import {
     registerBaseVpModifier,
     registerCardAbilitySuppression,
+    registerDrawPhaseBonus,
+    registerRestriction,
     registerTrigger,
+    isPlayerHandAdditionRestricted,
 } from '../domain/ongoingEffects';
-import type { TriggerContext, TriggerResult } from '../domain/ongoingEffects';
-import type { CardInstance, CardToDeckBottomEvent, DeckReorderedEvent, OngoingDetachedEvent, OngoingAttachedEvent, SmashUpCore, SmashUpEvent } from '../domain/types';
+import type { RestrictionCheckContext, TriggerContext, TriggerResult } from '../domain/ongoingEffects';
+import type { CardInstance, CardToDeckBottomEvent, CardsDrawnEvent, DeckReorderedEvent, OngoingDetachedEvent, OngoingAttachedEvent, SmashUpCore, SmashUpEvent } from '../domain/types';
 import { SU_EVENTS } from '../domain/types';
 import {
     collectCharacterModifiers,
     getActionControllerId,
     getActionOwnerId,
     isCharacterModifier,
-    revealTopAndDrawMatches,
 } from './disney_shared';
 
 const JACK = 'nightmare_before_christmas_jack_skellington';
@@ -48,6 +53,33 @@ const OOGIE_BOOGIE = 'nightmare_before_christmas_oogie_boogie';
 const SANDY_CLAWS_COSTUME = 'nightmare_before_christmas_sandy_claws_costume';
 const WINTER_SURPRISE = 'nightmare_before_christmas_winter_surprise';
 const ZOMBIE_DUCK_TOY = 'nightmare_before_christmas_zombie_duck_toy';
+const JACK_O_LANTERN = 'nightmare_before_christmas_jack_o_lantern_in_the_box';
+
+function jackOTheBoxHandRestriction({ state, playerId }: { state: SmashUpCore; playerId: PlayerId }): boolean {
+    if (state.turnOrder[state.currentPlayerIndex] !== playerId) return false;
+    return collectCharacterModifiers(state).some(({ action, host }) =>
+        action.defId === JACK_O_LANTERN
+        && host.controller === playerId
+        && getActionControllerId(action) !== playerId);
+}
+
+function jackOTheBoxDrawBonus(state: SmashUpCore, playerId: PlayerId): number {
+    if (isPlayerHandAdditionRestricted(state, playerId)) return 0;
+    return collectCharacterModifiers(state).filter(({ action, host }) =>
+        action.defId === JACK_O_LANTERN
+        && host.controller === playerId
+        && getActionControllerId(action) === playerId).length;
+}
+
+function ghostlyPresentsPlayMinionRestriction(ctx: RestrictionCheckContext): boolean {
+    const basePower = ctx.extra?.basePower as number | undefined;
+    if (basePower === undefined || basePower > 3) return false;
+    return ctx.state.bases[ctx.baseIndex]?.minions.some(minion =>
+        minion.controller === ctx.playerId
+        && minion.attachedActions.some(action => action.defId === GHOSTLY_PRESENTS),
+    ) ?? false;
+}
+
 const BASE_HALLOWEEN_TOWN = 'base_halloween_town';
 const BASE_SPIRAL_HILL = 'base_spiral_hill';
 
@@ -58,6 +90,8 @@ type NightmareCardChoice = {
     zone?: 'hand' | 'discard';
     skip?: boolean;
 };
+
+type NightmareDeckCardChoice = { cardUid?: string; defId?: string };
 
 type NightmareModifierChoice = {
     cardUid?: string;
@@ -109,6 +143,43 @@ function queueNightmarePrompt<T>(
     return { events: [], matchState: queueInteraction(ctx.matchState, interaction) };
 }
 
+function playersInTurnOrderFrom(state: SmashUpCore, firstPlayerId: PlayerId): PlayerId[] {
+    const players = state.turnOrder.filter(playerId => Boolean(state.players[playerId]));
+    const firstIndex = players.indexOf(firstPlayerId);
+    if (firstIndex <= 0) return players;
+    return [...players.slice(firstIndex), ...players.slice(0, firstIndex)];
+}
+
+function queueBasePlayerPrompt<T>(params: {
+    state: MatchState<SmashUpCore>;
+    playerId: PlayerId;
+    now: number;
+    sourceId: string;
+    title: string;
+    titleKey: string;
+    options: PromptOption<T>[];
+    continuationContext: Record<string, unknown>;
+    config?: Partial<Pick<SimpleChoiceConfig, 'multi' | 'responseValidationMode' | 'genericIntent'>>;
+}): MatchState<SmashUpCore> {
+    const interaction = createSimpleChoice(
+        `${params.sourceId}_${params.playerId}_${params.now}`,
+        params.playerId,
+        params.title,
+        params.options,
+        {
+            ...params.config,
+            titleKey: params.titleKey,
+            sourceId: params.sourceId,
+            targetType: 'generic',
+            autoResolveIfSingle: false,
+            responseValidationMode: params.config?.responseValidationMode ?? 'live',
+            genericIntent: params.config?.genericIntent ?? 'card-pool',
+        },
+    );
+    (interaction.data as { continuationContext?: Record<string, unknown> }).continuationContext = params.continuationContext;
+    return queueInteraction(params.state, interaction);
+}
+
 function buildCharacterModifierCardOptions(
     cards: CardInstance[],
     zone: 'hand' | 'discard',
@@ -127,10 +198,13 @@ function buildCharacterModifierCardOptions(
 function buildAttachedModifierOptions(
     state: SmashUpCore,
     baseIndex: number | undefined,
-    ownerId?: PlayerId,
+    playerId?: PlayerId,
+    ownership: 'owner' | 'controller' = 'owner',
 ): PromptOption<NightmareModifierChoice>[] {
     return collectCharacterModifiers(state, baseIndex)
-        .filter(entry => ownerId === undefined || getActionOwnerId(entry.action) === ownerId)
+        .filter(entry => playerId === undefined || (ownership === 'controller'
+            ? getActionControllerId(entry.action) === playerId
+            : getActionOwnerId(entry.action) === playerId))
         .map(entry => ({
             id: `modifier-${entry.action.uid}`,
             label: `${cardLabel(entry.action.defId)} @ ${cardLabel(entry.host.defId)}`,
@@ -145,6 +219,251 @@ function buildAttachedModifierOptions(
             displayMode: 'card' as const,
             displayCard: { defId: entry.action.defId, cardUid: entry.action.uid },
         }));
+}
+
+function queueNextHalloweenTownPlayerPrompt(
+    matchState: MatchState<SmashUpCore>,
+    baseIndex: number,
+    playerIds: PlayerId[],
+    startIndex: number,
+    now: number,
+): MatchState<SmashUpCore> | undefined {
+    for (let index = startIndex; index < playerIds.length; index += 1) {
+        const playerId = playerIds[index];
+        const options = buildAttachedModifierOptions(matchState.core, baseIndex, playerId, 'controller');
+        if (options.length === 0) continue;
+        return queueBasePlayerPrompt({
+            state: matchState,
+            playerId,
+            now,
+            sourceId: `${BASE_HALLOWEEN_TOWN}_modifiers`,
+            title: 'Halloween Town：选择要洗入牌库的角色修正牌',
+            titleKey: 'ui.base_halloween_town_modifiers_title',
+            options,
+            continuationContext: { baseIndex, playerIds, nextPlayerIndex: index + 1 },
+            config: { multi: { min: 0, max: options.length } },
+        });
+    }
+    return undefined;
+}
+
+function buildNightmareDeckCardOptions(
+    state: SmashUpCore,
+    playerId: PlayerId,
+    cardUids: string[],
+): PromptOption<NightmareDeckCardChoice>[] {
+    const deck = state.players[playerId]?.deck ?? [];
+    return cardUids.flatMap(cardUid => {
+        const card = deck.find(candidate => candidate.uid === cardUid);
+        return card ? [{
+            id: `deck-${card.uid}`,
+            label: cardLabel(card.defId),
+            value: { cardUid: card.uid, defId: card.defId },
+            displayMode: 'card' as const,
+            displayCard: { defId: card.defId, cardUid: card.uid },
+        }] : [];
+    });
+}
+
+function queueHalloweenTownFolksPlacementPrompt(
+    matchState: MatchState<SmashUpCore>,
+    playerId: PlayerId,
+    revealedCardUids: string[],
+    drawnCardUid: string | undefined,
+    now: number,
+): MatchState<SmashUpCore> | undefined {
+    const remainingCardUids = revealedCardUids.filter(cardUid => cardUid !== drawnCardUid);
+    const options = buildNightmareDeckCardOptions(matchState.core, playerId, remainingCardUids);
+    if (options.length === 0) return undefined;
+    const interaction = createSimpleChoice(
+        `${HALLOWEEN_TOWN_FOLKS}_place_${playerId}_${now}`,
+        playerId,
+        'Halloween Town Folks：选择放回牌库顶的牌',
+        options,
+        {
+            sourceId: `${HALLOWEEN_TOWN_FOLKS}_place`,
+            titleKey: 'ui.nightmare_before_christmas_halloween_town_folks_place_title',
+            targetType: 'generic',
+            genericIntent: 'card-pool',
+            multi: { min: 0, max: options.length },
+            autoResolveIfSingle: false,
+            responseValidationMode: 'live',
+        },
+    );
+    (interaction.data as { continuationContext?: Record<string, unknown> }).continuationContext = {
+        revealedCardUids,
+        drawnCardUid,
+    };
+    return queueInteraction(matchState, interaction);
+}
+
+function queueHalloweenTownFolksOrderPrompt(params: {
+    state: MatchState<SmashUpCore>;
+    playerId: PlayerId;
+    cardUids: string[];
+    drawnCardUid?: string;
+    topCardUids: string[];
+    bottomCardUids: string[];
+    side: 'top' | 'bottom';
+    now: number;
+}): MatchState<SmashUpCore> | undefined {
+    if (params.cardUids.length <= 1) return undefined;
+    const options = buildNightmareDeckCardOptions(params.state.core, params.playerId, params.cardUids);
+    if (options.length <= 1) return undefined;
+    const sourceId = `${HALLOWEEN_TOWN_FOLKS}_order_${params.side}`;
+    const interaction = createSimpleChoice(
+        `${sourceId}_${params.playerId}_${params.now}`,
+        params.playerId,
+        `Halloween Town Folks：选择放在牌库${params.side === 'top' ? '顶' : '底'}的顺序`,
+        options,
+        {
+            sourceId,
+            titleKey: `ui.nightmare_before_christmas_halloween_town_folks_order_${params.side}_title`,
+            targetType: 'generic',
+            genericIntent: 'card-pool',
+            multi: { min: options.length, max: options.length, ordered: true },
+            autoResolveIfSingle: false,
+            responseValidationMode: 'live',
+        },
+    );
+    (interaction.data as { continuationContext?: Record<string, unknown> }).continuationContext = {
+        drawnCardUid: params.drawnCardUid,
+        topCardUids: params.topCardUids,
+        bottomCardUids: params.bottomCardUids,
+    };
+    return queueInteraction(params.state, interaction);
+}
+
+function buildHalloweenTownFolksDeckReorderEvent(
+    state: SmashUpCore,
+    playerId: PlayerId,
+    topCardUids: string[],
+    bottomCardUids: string[],
+    drawnCardUid: string | undefined,
+    now: number,
+): DeckReorderedEvent[] {
+    const player = state.players[playerId];
+    if (!player) return [];
+    const placedUids = new Set([...topCardUids, ...bottomCardUids]);
+    return [{
+        type: SU_EVENTS.DECK_REORDERED,
+        payload: {
+            playerId,
+            deckUids: [
+                ...topCardUids,
+                ...player.deck
+                    .filter(card => card.uid !== drawnCardUid && !placedUids.has(card.uid))
+                    .map(card => card.uid),
+                ...bottomCardUids,
+            ],
+        },
+        timestamp: now,
+    } as DeckReorderedEvent];
+}
+
+function buildShuffleCardIntoDeckEvents(
+    state: SmashUpCore,
+    playerId: PlayerId,
+    cardUid: string,
+    random: RandomFn,
+    now: number,
+): SmashUpEvent[] {
+    const player = state.players[playerId];
+    if (!player) return [];
+    const resolving = state.resolvingActions?.find(entry => entry.card.uid === cardUid);
+    if (resolving) return [{
+        type: SU_EVENTS.ACTION_RESOLUTION_DESTINATION_CHANGED,
+        payload: { instanceId: resolving.instanceId, destination: 'shuffleDeck', destinationPlayerId: playerId },
+        timestamp: now,
+    }];
+    const source = Object.entries(state.players).map(([sourcePlayerId, candidate]) => ({
+        sourcePlayerId: sourcePlayerId as PlayerId,
+        card: [...candidate.hand, ...candidate.deck, ...candidate.discard].find(candidateCard => candidateCard.uid === cardUid),
+    })).find(candidate => candidate.card);
+    if (!source?.card) return [];
+
+    const moveToDeckEvents = buildValidatedCardToDeckBottomEvents(state, {
+        cardUid,
+        defId: source.card.defId,
+        ownerId: playerId,
+        sourcePlayerId: source.sourcePlayerId,
+        sourceCardUid: cardUid,
+        sourceDefId: WINTER_SURPRISE,
+        sourceControllerId: playerId,
+        reason: WINTER_SURPRISE,
+        now,
+        expectedLocation: 'any',
+    });
+    if (moveToDeckEvents.length === 0) return [];
+
+    return [
+        ...moveToDeckEvents,
+        {
+            type: SU_EVENTS.DECK_REORDERED,
+            payload: {
+                playerId,
+                deckUids: random.shuffle([
+                    ...player.deck.filter(card => card.uid !== cardUid).map(card => card.uid),
+                    cardUid,
+                ]),
+            },
+            timestamp: now,
+        } as DeckReorderedEvent,
+    ];
+}
+
+function validOrderedCardUids(value: unknown, expectedCardUids: string[], state: SmashUpCore, playerId: PlayerId): string[] | undefined {
+    if (!Array.isArray(value)) return undefined;
+    const selectedCardUids = (value as NightmareDeckCardChoice[])
+        .map(choice => choice.cardUid)
+        .filter((cardUid): cardUid is string => Boolean(cardUid));
+    const deckCardUids = new Set(state.players[playerId]?.deck.map(card => card.uid) ?? []);
+    if (
+        selectedCardUids.length !== expectedCardUids.length
+        || new Set(selectedCardUids).size !== expectedCardUids.length
+        || selectedCardUids.some(cardUid => !expectedCardUids.includes(cardUid) || !deckCardUids.has(cardUid))
+    ) return undefined;
+    return selectedCardUids;
+}
+
+function buildSpiralHillOptions(
+    state: SmashUpCore,
+    baseIndex: number,
+    playerId: PlayerId,
+): PromptOption<NightmareCardChoice | NightmareModifierChoice>[] {
+    return [
+        createSkipOption('不返回角色修正牌', 'ui.skip') as PromptOption<NightmareCardChoice | NightmareModifierChoice>,
+        ...buildCharacterModifierCardOptions(state.players[playerId]?.discard ?? [], 'discard'),
+        ...buildAttachedModifierOptions(state, baseIndex, playerId),
+    ];
+}
+
+function queueNextSpiralHillPlayerPrompt(
+    matchState: MatchState<SmashUpCore>,
+    baseIndex: number,
+    playerIds: PlayerId[],
+    startIndex: number,
+    now: number,
+): MatchState<SmashUpCore> | undefined {
+    const base = matchState.core.bases[baseIndex];
+    if (!base) return undefined;
+    for (let index = startIndex; index < playerIds.length; index += 1) {
+        const playerId = playerIds[index];
+        if (!base.minions.some(minion => minion.controller === playerId)) continue;
+        const options = buildSpiralHillOptions(matchState.core, baseIndex, playerId);
+        if (options.length <= 1) continue;
+        return queueBasePlayerPrompt({
+            state: matchState,
+            playerId,
+            now,
+            sourceId: `${BASE_SPIRAL_HILL}_modifier`,
+            title: 'Spiral Hill：选择要返回手牌的角色修正牌',
+            titleKey: 'ui.base_spiral_hill_modifier_title',
+            options,
+            continuationContext: { baseIndex, playerIds, nextPlayerIndex: index + 1 },
+        });
+    }
+    return undefined;
 }
 
 function buildModifierMoveOptions(state: SmashUpCore): PromptOption<NightmareModifierChoice>[] {
@@ -310,7 +629,8 @@ function lockShockBarrelSpecial(ctx: AbilityContext): AbilityResult {
 
 function zeroAfterScoring(ctx: TriggerContext): SmashUpEvent[] {
     if (!ctx.sourceCardUid || ctx.sourceBaseIndex === undefined || !ctx.sourceControllerId) return [];
-    return buildValidatedReturnEvents(ctx.state, {
+    return [
+        ...buildValidatedReturnEvents(ctx.state, {
         minionUid: ctx.sourceCardUid,
         minionDefId: ZERO,
         fromBaseIndex: ctx.sourceBaseIndex,
@@ -323,7 +643,17 @@ function zeroAfterScoring(ctx: TriggerContext): SmashUpEvent[] {
         sourceControllerId: ctx.sourceControllerId,
         sourceBaseIndex: ctx.sourceBaseIndex,
         sourceKind: 'nonAction',
-    });
+        }),
+        grantContextualExtraMinion({
+            playerId: ctx.sourceOwnerPlayerId ?? ctx.sourceControllerId,
+            now: ctx.now,
+            matchState: ctx.matchState,
+        }, ZERO, undefined, {
+            specificCardUid: ctx.sourceCardUid,
+            excludedBaseIndex: ctx.sourceBaseIndex,
+            playTiming: 'immediate',
+        }),
+    ];
 }
 
 function canTriggerZeroAfterScoring(ctx: TriggerContext): boolean {
@@ -336,18 +666,55 @@ function canTriggerZeroAfterScoring(ctx: TriggerContext): boolean {
 }
 
 function halloweenTownFolks(ctx: AbilityContext): AbilityResult {
-    return {
-        events: revealTopAndDrawMatches({
-            state: ctx.state,
-            random: ctx.random,
-            playerId: ctx.playerId,
-            count: 3,
-            maxPick: 1,
-            predicate: card => isCharacterModifier(card.defId),
-            reason: HALLOWEEN_TOWN_FOLKS,
-            now: ctx.now,
-        }).events,
-    };
+    const player = ctx.state.players[ctx.playerId];
+    const revealed = player?.deck.slice(0, 3) ?? [];
+    if (revealed.length === 0) {
+        return { events: [buildAbilityFeedback(ctx.playerId, 'feedback.deck_empty', ctx.now)] };
+    }
+    const revealedCardUids = revealed.map(card => card.uid);
+    const matchingModifiers = revealed.filter(card => isCharacterModifier(card.defId));
+    const events: SmashUpEvent[] = [
+        inspectDeck(ctx.playerId, ctx.playerId, revealed.length, HALLOWEEN_TOWN_FOLKS, ctx.now),
+        revealDeckTop(
+            ctx.playerId,
+            'all',
+            revealed.map(card => ({ uid: card.uid, defId: card.defId })),
+            revealed.length,
+            HALLOWEEN_TOWN_FOLKS,
+            ctx.now,
+            ctx.playerId,
+        ),
+    ];
+
+    if (ctx.matchState) {
+        if (matchingModifiers.length > 0) {
+            const prompt = queueBasePlayerPrompt({
+                state: ctx.matchState,
+                playerId: ctx.playerId,
+                now: ctx.now,
+                sourceId: `${HALLOWEEN_TOWN_FOLKS}_draw`,
+                title: 'Halloween Town Folks：选择一张角色修正牌摸入手牌',
+                titleKey: 'ui.nightmare_before_christmas_halloween_town_folks_draw_title',
+                options: buildNightmareDeckCardOptions(ctx.state, ctx.playerId, matchingModifiers.map(card => card.uid)),
+                continuationContext: { revealedCardUids },
+            });
+            return { events, matchState: prompt };
+        }
+        const prompt = queueHalloweenTownFolksPlacementPrompt(ctx.matchState, ctx.playerId, revealedCardUids, undefined, ctx.now);
+        return { events, ...(prompt ? { matchState: prompt } : {}) };
+    }
+
+    const picked = matchingModifiers[0];
+    const remainingUids = revealedCardUids.filter(cardUid => cardUid !== picked?.uid);
+    if (picked) {
+        events.push({
+            type: SU_EVENTS.CARDS_DRAWN,
+            payload: { playerId: ctx.playerId, count: 1, cardUids: [picked.uid] },
+            timestamp: ctx.now,
+        } as CardsDrawnEvent);
+    }
+    events.push(...buildHalloweenTownFolksDeckReorderEvent(ctx.state, ctx.playerId, remainingUids, [], picked?.uid, ctx.now));
+    return { events };
 }
 
 function christmasWillBeOurs(ctx: AbilityContext): AbilityResult {
@@ -437,57 +804,6 @@ function oogieBoogie(ctx: AbilityContext): AbilityResult {
     return { events: [] };
 }
 
-function buildShuffleCardIntoDeckEvents(
-    state: SmashUpCore,
-    playerId: PlayerId,
-    cardUid: string,
-    random: RandomFn,
-    now: number,
-): SmashUpEvent[] {
-    const player = state.players[playerId];
-    if (!player) return [];
-    const resolving = state.resolvingActions?.find(entry => entry.card.uid === cardUid);
-    if (resolving) return [{
-        type: SU_EVENTS.ACTION_RESOLUTION_DESTINATION_CHANGED,
-        payload: { instanceId: resolving.instanceId, destination: 'shuffleDeck', destinationPlayerId: playerId },
-        timestamp: now,
-    }];
-    const source = Object.entries(state.players).map(([sourcePlayerId, candidate]) => ({
-        sourcePlayerId: sourcePlayerId as PlayerId,
-        card: [...candidate.hand, ...candidate.deck, ...candidate.discard].find(candidateCard => candidateCard.uid === cardUid),
-    })).find(candidate => candidate.card);
-    if (!source?.card) return [];
-
-    const moveToDeckEvents = buildValidatedCardToDeckBottomEvents(state, {
-        cardUid,
-        defId: source.card.defId,
-        ownerId: playerId,
-        sourcePlayerId: source.sourcePlayerId,
-        sourceCardUid: cardUid,
-        sourceDefId: WINTER_SURPRISE,
-        sourceControllerId: playerId,
-        reason: WINTER_SURPRISE,
-        now,
-        expectedLocation: 'any',
-    });
-    if (moveToDeckEvents.length === 0) return [];
-
-    return [
-        ...moveToDeckEvents,
-        {
-            type: SU_EVENTS.DECK_REORDERED,
-            payload: {
-                playerId,
-                deckUids: random.shuffle([
-                    ...player.deck.filter(card => card.uid !== cardUid).map(card => card.uid),
-                    cardUid,
-                ]),
-            },
-            timestamp: now,
-        } as DeckReorderedEvent,
-    ];
-}
-
 function winterSurprise(ctx: AbilityContext): AbilityResult {
     const options = buildCharacterModifierCardOptions(ctx.state.players[ctx.playerId]?.discard ?? [], 'discard');
     if (ctx.matchState && options.length > 0) {
@@ -529,10 +845,10 @@ function sandyClawsAfterScoring(ctx: TriggerContext): SmashUpEvent[] {
         ...buildValidatedCardToDeckBottomEvents(ctx.state, {
             cardUid: ctx.sourceCardUid,
             defId: SANDY_CLAWS_COSTUME,
-            ownerId: ctx.sourceOwnerPlayerId ?? ctx.sourceControllerId,
+            ownerId: ctx.sourceControllerId,
             reason: SANDY_CLAWS_COSTUME,
             now: ctx.now,
-            sourcePlayerId: ctx.sourceControllerId,
+            sourcePlayerId: ctx.sourceOwnerPlayerId ?? ctx.sourceControllerId,
             sourceCardUid: ctx.sourceCardUid,
             sourceDefId: SANDY_CLAWS_COSTUME,
             sourceControllerId: ctx.sourceControllerId,
@@ -553,25 +869,44 @@ function canTriggerSandyClawsAfterScoring(ctx: TriggerContext): boolean {
     ) ?? false;
 }
 
+function canDestroyOogieBoogie(ctx: TriggerContext): boolean {
+    if (!ctx.sourceCardUid || ctx.sourceBaseIndex === undefined) return false;
+    const base = ctx.state.bases[ctx.sourceBaseIndex];
+    const host = base?.minions.find(minion => minion.attachedActions.some(action =>
+        action.uid === ctx.sourceCardUid && action.defId === OOGIE_BOOGIE));
+    return Boolean(host && base?.minions.some(minion =>
+        minion.uid !== host.uid && getEffectivePower(ctx.state, minion, ctx.sourceBaseIndex!) >= 5));
+}
+
+function destroyOogieBoogie(ctx: TriggerContext): SmashUpEvent[] {
+    if (!ctx.sourceCardUid || ctx.sourceBaseIndex === undefined) return [];
+    return buildValidatedOngoingDetachEvents(ctx.state, {
+        cardUid: ctx.sourceCardUid,
+        defId: OOGIE_BOOGIE,
+        reason: OOGIE_BOOGIE,
+        now: ctx.now,
+        expectedLocation: 'minion',
+        isDestruction: true,
+        destination: 'discard',
+        sourcePlayerId: ctx.playerId,
+        sourceCardUid: ctx.sourceCardUid,
+        sourceDefId: OOGIE_BOOGIE,
+        sourceControllerId: ctx.sourceControllerId,
+        sourceBaseIndex: ctx.sourceBaseIndex,
+    });
+}
+
 function halloweenTownAfterScoring(ctx: BaseAbilityContext): AbilityResult {
     const base = ctx.state.bases[ctx.baseIndex];
     if (!base) return { events: [] };
-    const options = buildAttachedModifierOptions(ctx.state, ctx.baseIndex, ctx.playerId);
-    if (ctx.matchState && options.length > 0) {
-        return queueNightmarePrompt(
-            { matchState: ctx.matchState, playerId: ctx.playerId, now: ctx.now },
-            `${BASE_HALLOWEEN_TOWN}_modifiers`,
-            'Halloween Town：选择要洗入牌库的角色修正牌',
-            'ui.base_halloween_town_modifiers_title',
-            options,
-            'generic',
-            { baseIndex: ctx.baseIndex },
-            { multi: { min: 0, max: options.length }, responseValidationMode: 'live', genericIntent: 'card-pool' },
-        );
+    if (ctx.matchState) {
+        const playerIds = playersInTurnOrderFrom(ctx.state, ctx.playerId);
+        const matchState = queueNextHalloweenTownPlayerPrompt(ctx.matchState, ctx.baseIndex, playerIds, 0, ctx.now);
+        if (matchState) return { events: [], matchState };
     }
     const selected = base.minions.flatMap(minion =>
         minion.attachedActions
-            .filter(action => isCharacterModifier(action.defId) && getActionOwnerId(action) === ctx.playerId)
+            .filter(action => isCharacterModifier(action.defId) && getActionControllerId(action) === ctx.playerId)
             .map(action => ({ action, ownerId: getActionOwnerId(action) })));
     if (selected.length === 0) return { events: [] };
 
@@ -614,22 +949,10 @@ function halloweenTownAfterScoring(ctx: BaseAbilityContext): AbilityResult {
 function spiralHillAfterScoring(ctx: BaseAbilityContext): AbilityResult {
     const base = ctx.state.bases[ctx.baseIndex];
     if (!base) return { events: [] };
-    const options: PromptOption<NightmareCardChoice | NightmareModifierChoice>[] = [
-        createSkipOption('不返回角色修正牌', 'ui.skip') as PromptOption<NightmareCardChoice | NightmareModifierChoice>,
-        ...buildCharacterModifierCardOptions(ctx.state.players[ctx.playerId]?.discard ?? [], 'discard'),
-        ...buildAttachedModifierOptions(ctx.state, ctx.baseIndex, ctx.playerId),
-    ];
-    if (ctx.matchState && options.length > 1) {
-        return queueNightmarePrompt(
-            { matchState: ctx.matchState, playerId: ctx.playerId, now: ctx.now },
-            `${BASE_SPIRAL_HILL}_modifier`,
-            'Spiral Hill：选择要返回手牌的角色修正牌',
-            'ui.base_spiral_hill_modifier_title',
-            options,
-            'generic',
-            { baseIndex: ctx.baseIndex },
-            { responseValidationMode: 'live', genericIntent: 'card-pool' },
-        );
+    if (ctx.matchState) {
+        const playerIds = playersInTurnOrderFrom(ctx.state, ctx.playerId);
+        const matchState = queueNextSpiralHillPlayerPrompt(ctx.matchState, ctx.baseIndex, playerIds, 0, ctx.now);
+        if (matchState) return { events: [], matchState };
     }
     return { events: [] };
 }
@@ -651,9 +974,110 @@ function zombieDuckToyVp(state: SmashUpCore, baseIndex: number, playerId: Player
 }
 
 export function registerNightmareBeforeChristmasAbilities(): void {
+    registerRestriction(GHOSTLY_PRESENTS, 'play_minion', ghostlyPresentsPlayMinionRestriction);
+    registerRestriction(JACK_O_LANTERN, 'hand_add', jackOTheBoxHandRestriction, { global: true });
+    registerDrawPhaseBonus(JACK_O_LANTERN, jackOTheBoxDrawBonus);
+
     registerInteractionHandler(`${CHRISTMAS_WILL_BE_OURS}_choose_player`, (state, playerId, value, _data, _random, timestamp) => {
         const targetPlayerId = (value as { targetPlayerId?: PlayerId } | undefined)?.targetPlayerId;
         return { state, events: targetPlayerId === undefined ? [] : revealChristmasHand(state.core, playerId, targetPlayerId, timestamp) };
+    });
+    registerInteractionHandler(`${HALLOWEEN_TOWN_FOLKS}_draw`, (state, playerId, value, data, _random, timestamp) => {
+        const selected = value as NightmareDeckCardChoice;
+        const continuation = data?.continuationContext as { revealedCardUids?: string[] } | undefined;
+        const revealedCardUids = continuation?.revealedCardUids ?? [];
+        const card = selected.cardUid && selected.defId && revealedCardUids.includes(selected.cardUid)
+            ? state.core.players[playerId]?.deck.find(candidate =>
+                candidate.uid === selected.cardUid
+                && candidate.defId === selected.defId
+                && isCharacterModifier(candidate.defId))
+            : undefined;
+        const placementState = queueHalloweenTownFolksPlacementPrompt(
+            state,
+            playerId,
+            revealedCardUids,
+            card?.uid,
+            timestamp,
+        );
+        return {
+            state: placementState ?? state,
+            events: card ? [{
+                type: SU_EVENTS.CARDS_DRAWN,
+                payload: { playerId, count: 1, cardUids: [card.uid] },
+                timestamp,
+            } as CardsDrawnEvent] : [],
+        };
+    });
+    registerInteractionHandler(`${HALLOWEEN_TOWN_FOLKS}_place`, (state, playerId, value, data, _random, timestamp) => {
+        const continuation = data?.continuationContext as { revealedCardUids?: string[]; drawnCardUid?: string } | undefined;
+        const revealedCardUids = continuation?.revealedCardUids ?? [];
+        const remainingCardUids = revealedCardUids.filter(cardUid => cardUid !== continuation?.drawnCardUid);
+        const requestedTopUids = (Array.isArray(value) ? value : []) as NightmareDeckCardChoice[];
+        const selectedTopUids = requestedTopUids
+            .map(choice => choice.cardUid)
+            .filter((cardUid): cardUid is string => cardUid !== undefined
+                && remainingCardUids.includes(cardUid)
+                && Boolean(state.core.players[playerId]?.deck.some(card => card.uid === cardUid)));
+        const topCardUids = [...new Set(selectedTopUids)];
+        const topOrderState = queueHalloweenTownFolksOrderPrompt({
+            state,
+            playerId,
+            cardUids: topCardUids,
+            drawnCardUid: continuation?.drawnCardUid,
+            topCardUids,
+            bottomCardUids: remainingCardUids.filter(cardUid => !topCardUids.includes(cardUid)),
+            side: 'top',
+            now: timestamp,
+        });
+        if (topOrderState) return { state: topOrderState, events: [] };
+
+        const bottomCardUids = remainingCardUids.filter(cardUid => !topCardUids.includes(cardUid));
+        const bottomOrderState = queueHalloweenTownFolksOrderPrompt({
+            state,
+            playerId,
+            cardUids: bottomCardUids,
+            drawnCardUid: continuation?.drawnCardUid,
+            topCardUids,
+            bottomCardUids,
+            side: 'bottom',
+            now: timestamp,
+        });
+        if (bottomOrderState) return { state: bottomOrderState, events: [] };
+        return {
+            state,
+            events: buildHalloweenTownFolksDeckReorderEvent(state.core, playerId, topCardUids, bottomCardUids, continuation?.drawnCardUid, timestamp),
+        };
+    });
+    registerInteractionHandler(`${HALLOWEEN_TOWN_FOLKS}_order_top`, (state, playerId, value, data, _random, timestamp) => {
+        const continuation = data?.continuationContext as { drawnCardUid?: string; topCardUids?: string[]; bottomCardUids?: string[] } | undefined;
+        const topCardUids = continuation?.topCardUids ?? [];
+        const bottomCardUids = continuation?.bottomCardUids ?? [];
+        const orderedTopCardUids = validOrderedCardUids(value, topCardUids, state.core, playerId) ?? topCardUids;
+        const bottomOrderState = queueHalloweenTownFolksOrderPrompt({
+            state,
+            playerId,
+            cardUids: bottomCardUids,
+            drawnCardUid: continuation?.drawnCardUid,
+            topCardUids: orderedTopCardUids,
+            bottomCardUids,
+            side: 'bottom',
+            now: timestamp,
+        });
+        if (bottomOrderState) return { state: bottomOrderState, events: [] };
+        return {
+            state,
+            events: buildHalloweenTownFolksDeckReorderEvent(state.core, playerId, orderedTopCardUids, bottomCardUids, continuation?.drawnCardUid, timestamp),
+        };
+    });
+    registerInteractionHandler(`${HALLOWEEN_TOWN_FOLKS}_order_bottom`, (state, playerId, value, data, _random, timestamp) => {
+        const continuation = data?.continuationContext as { drawnCardUid?: string; topCardUids?: string[]; bottomCardUids?: string[] } | undefined;
+        const topCardUids = continuation?.topCardUids ?? [];
+        const bottomCardUids = continuation?.bottomCardUids ?? [];
+        const orderedBottomCardUids = validOrderedCardUids(value, bottomCardUids, state.core, playerId) ?? bottomCardUids;
+        return {
+            state,
+            events: buildHalloweenTownFolksDeckReorderEvent(state.core, playerId, topCardUids, orderedBottomCardUids, continuation?.drawnCardUid, timestamp),
+        };
     });
     registerInteractionHandler(`${JACK}_recover`, (state, playerId, value, _data, _random, timestamp) => {
         const selected = value as NightmareCardChoice;
@@ -713,6 +1137,34 @@ export function registerNightmareBeforeChristmasAbilities(): void {
                 minion.uid === selected.targetMinionUid
                 && minion.uid !== selected.hostUid)
             : undefined;
+        if (modifier?.action.defId === GHOSTLY_PRESENTS && destination?.controller === playerId) {
+            const detached = buildValidatedOngoingDetachEvents(state.core, {
+                cardUid: modifier.action.uid,
+                defId: modifier.action.defId,
+                ownerId: getActionOwnerId(modifier.action),
+                reason: GHOSTLY_PRESENTS,
+                now: timestamp,
+                expectedLocation: 'minion',
+                sourcePlayerId: playerId,
+                sourceDefId: GHOSTLY_PRESENTS,
+                sourceControllerId: playerId,
+                sourceBaseIndex: modifier.baseIndex,
+            });
+            return {
+                state,
+                events: detached.length > 0
+                    ? [
+                        ...detached,
+                        grantContextualExtraMinion(
+                            { playerId, now: timestamp, matchState: state },
+                            GHOSTLY_PRESENTS,
+                            undefined,
+                            { powerMax: 3 },
+                        ),
+                    ]
+                    : [],
+            };
+        }
         return {
             state,
             events: modifier && destination && selected.targetBaseIndex !== undefined
@@ -833,10 +1285,19 @@ export function registerNightmareBeforeChristmasAbilities(): void {
 
     registerInteractionHandler(`${BASE_HALLOWEEN_TOWN}_modifiers`, (state, playerId, value, data, random, timestamp) => {
         const choices = (Array.isArray(value) ? value : value ? [value] : []) as NightmareModifierChoice[];
-        const continuation = data?.continuationContext as { baseIndex?: number } | undefined;
-        const selected = choices
-            .map(choice => findAttachedModifier(state.core, { ...choice, baseIndex: continuation?.baseIndex ?? choice.baseIndex, ownerId: playerId }))
-            .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
+        const continuation = data?.continuationContext as { baseIndex?: number; playerIds?: PlayerId[]; nextPlayerIndex?: number } | undefined;
+        const selected = [...new Set(choices.map(choice => choice.cardUid).filter((cardUid): cardUid is string => Boolean(cardUid)))]
+            .map(cardUid => {
+                const choice = choices.find(candidate => candidate.cardUid === cardUid);
+                return choice
+                    ? findAttachedModifier(state.core, {
+                        ...choice,
+                        baseIndex: continuation?.baseIndex ?? choice.baseIndex,
+                    })
+                    : undefined;
+            })
+            .filter((entry): entry is NonNullable<typeof entry> => entry !== undefined
+                && getActionControllerId(entry.action) === playerId);
         const events: SmashUpEvent[] = [];
         const selectedByOwner = new Map<PlayerId, string[]>();
         for (const { action, baseIndex } of selected) {
@@ -867,27 +1328,31 @@ export function registerNightmareBeforeChristmasAbilities(): void {
                 timestamp,
             } as DeckReorderedEvent);
         }
-        return { state, events };
+        const nextState = continuation?.baseIndex !== undefined && continuation.playerIds
+            ? queueNextHalloweenTownPlayerPrompt(state, continuation.baseIndex, continuation.playerIds, continuation.nextPlayerIndex ?? 0, timestamp)
+            : undefined;
+        return { state: nextState ?? state, events };
     });
 
     registerInteractionHandler(`${BASE_SPIRAL_HILL}_modifier`, (state, playerId, value, data, _random, timestamp) => {
         const selected = value as NightmareCardChoice & NightmareModifierChoice;
-        if (selected.skip) return { state, events: [] };
-        const continuation = data?.continuationContext as { baseIndex?: number } | undefined;
+        const continuation = data?.continuationContext as { baseIndex?: number; playerIds?: PlayerId[]; nextPlayerIndex?: number } | undefined;
+        if (selected.skip) {
+            const nextState = continuation?.baseIndex !== undefined && continuation.playerIds
+                ? queueNextSpiralHillPlayerPrompt(state, continuation.baseIndex, continuation.playerIds, continuation.nextPlayerIndex ?? 0, timestamp)
+                : undefined;
+            return { state: nextState ?? state, events: [] };
+        }
+        let events: SmashUpEvent[] = [];
         if (selected.zone === 'discard' && selected.cardUid && selected.defId) {
             const card = state.core.players[playerId]?.discard.find(candidate =>
                 candidate.uid === selected.cardUid
                 && candidate.defId === selected.defId
                 && isCharacterModifier(candidate.defId));
-            return {
-                state,
-                events: card ? [recoverCardsFromDiscard(playerId, [card.uid], BASE_SPIRAL_HILL, timestamp)] : [],
-            };
-        }
-        const modifier = findAttachedModifier(state.core, { ...selected, baseIndex: continuation?.baseIndex ?? selected.baseIndex, ownerId: playerId });
-        return {
-            state,
-            events: modifier
+            events = card ? [recoverCardsFromDiscard(playerId, [card.uid], BASE_SPIRAL_HILL, timestamp)] : [];
+        } else {
+            const modifier = findAttachedModifier(state.core, { ...selected, baseIndex: continuation?.baseIndex ?? selected.baseIndex, ownerId: playerId });
+            events = modifier
                 ? buildValidatedOngoingDetachEvents(state.core, {
                     cardUid: modifier.action.uid,
                     defId: modifier.action.defId,
@@ -901,8 +1366,12 @@ export function registerNightmareBeforeChristmasAbilities(): void {
                     sourceControllerId: playerId,
                     sourceBaseIndex: modifier.baseIndex,
                 })
-                : [],
-        };
+                : [];
+        }
+        const nextState = continuation?.baseIndex !== undefined && continuation.playerIds
+            ? queueNextSpiralHillPlayerPrompt(state, continuation.baseIndex, continuation.playerIds, continuation.nextPlayerIndex ?? 0, timestamp)
+            : undefined;
+        return { state: nextState ?? state, events };
     });
 
     registerAbilityProgram(JACK, 'onPlay', { program: createEffectProgram(jackOnPlay) });
@@ -931,6 +1400,15 @@ export function registerNightmareBeforeChristmasAbilities(): void {
         sourceScope: 'triggerBase',
         canTrigger: canTriggerZeroAfterScoring,
     });
+    for (const timing of ['onMinionPlayed', 'onMinionMoved', 'onMinionAffected', 'onActionPlayed'] as const) {
+        registerTrigger(OOGIE_BOOGIE, timing, destroyOogieBoogie, {
+            perInstance: true,
+            optional: false,
+            playerContext: 'sourceController',
+            sourceScope: 'triggerBase',
+            canTrigger: canDestroyOogieBoogie,
+        });
+    }
     registerTrigger(SANDY_CLAWS_COSTUME, 'afterScoring', sandyClawsAfterScoring, {
         perInstance: true,
         optional: true,
@@ -944,15 +1422,17 @@ export function registerNightmareBeforeChristmasAbilities(): void {
     registerBaseVpModifier(ZOMBIE_DUCK_TOY, zombieDuckToyVp);
     registerBaseAbility(BASE_HALLOWEEN_TOWN, 'afterScoring', halloweenTownAfterScoring, {
         mandatory: false,
-        canTrigger: ctx => collectCharacterModifiers(ctx.state, ctx.baseIndex).length > 0,
+        canTrigger: ctx => collectCharacterModifiers(ctx.state, ctx.baseIndex)
+            .some(entry => Boolean(ctx.state.players[getActionControllerId(entry.action)])),
     });
     registerBaseAbility(BASE_SPIRAL_HILL, 'afterScoring', spiralHillAfterScoring, {
         mandatory: false,
         canTrigger: ctx => {
             const base = ctx.state.bases[ctx.baseIndex];
             if (!base?.minions.length) return false;
-            return collectCharacterModifiers(ctx.state, ctx.baseIndex).length > 0
-                || Object.values(ctx.state.players).some(player => player.discard.some(card => isCharacterModifier(card.defId)));
+            return playersInTurnOrderFrom(ctx.state, ctx.playerId).some(playerId =>
+                base.minions.some(minion => minion.controller === playerId)
+                && buildSpiralHillOptions(ctx.state, ctx.baseIndex, playerId).length > 1);
         },
     });
 }

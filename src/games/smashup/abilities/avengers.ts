@@ -95,7 +95,6 @@ type MovePromptContext = AvengersPromptContext & {
 
 type RepulsorBootsSourcePromptContext = AvengersPromptContext & {
     special: boolean;
-    sourceBaseIndex?: number;
 };
 
 type IronManPromptContext = AvengersPromptContext & {
@@ -447,10 +446,7 @@ const repulsorBootsSourcePromptProgram = createPromptProgram<RepulsorBootsSource
                     minion.controller === context.playerId
                     && (
                         !context.special
-                        || (
-                            baseIndex === context.sourceBaseIndex
-                            && matchesDefId(minion.defId, 'avengers_iron_man')
-                        )
+                        || matchesDefId(minion.defId, 'avengers_iron_man')
                     ))
                 .map(minion => ({
                     uid: minion.uid,
@@ -491,10 +487,7 @@ const repulsorBootsSourcePromptProgram = createPromptProgram<RepulsorBootsSource
             && minion.controller === context.playerId
             && (
                 !context.special
-                || (
-                    choice.baseIndex === context.sourceBaseIndex
-                    && matchesDefId(minion.defId, 'avengers_iron_man')
-                )
+                || matchesDefId(minion.defId, 'avengers_iron_man')
             ));
         if (!live) return { events: [] };
         return {
@@ -1390,6 +1383,7 @@ function hawkeyesArrows(ctx: AbilityContext): AbilityResult {
         state: ctx.state,
         random: ctx.random,
         playerId: ctx.playerId,
+        reshuffleDiscardAtStartOnly: true,
         predicate: card => card.type === 'action',
         maxPick: 2,
         missTarget: 'deck_bottom',
@@ -1558,9 +1552,9 @@ function repulsorBoots(ctx: AbilityContext, special: boolean): AbilityResult {
     if (!source) {
         if (ctx.state.bases.length <= 1) return { events: [] };
         const hasCandidate = special
-            ? (ctx.state.bases[ctx.baseIndex]?.minions ?? []).some(minion =>
+            ? ctx.state.bases.some(base => base.minions.some(minion =>
                 minion.controller === ctx.playerId
-                && matchesDefId(minion.defId, 'avengers_iron_man'))
+                && matchesDefId(minion.defId, 'avengers_iron_man')))
             : ctx.state.bases.some(base =>
                 base.minions.some(minion => minion.controller === ctx.playerId));
         if (!hasCandidate) {
@@ -1571,15 +1565,13 @@ function repulsorBoots(ctx: AbilityContext, special: boolean): AbilityResult {
             playerId: ctx.playerId,
             now: ctx.now,
             special,
-            ...(special ? { sourceBaseIndex: ctx.baseIndex } : {}),
         }));
     }
     if (source.minion.controller !== ctx.playerId) return { events: [] };
     if (
         special
         && (
-            source.baseIndex !== ctx.baseIndex
-            || !matchesDefId(source.minion.defId, 'avengers_iron_man')
+            !matchesDefId(source.minion.defId, 'avengers_iron_man')
         )
     ) {
         return { events: [] };
@@ -1659,8 +1651,7 @@ function widowsBite(ctx: AbilityContext): AbilityResult {
     });
     const blackWidowEvents = base.minions
         .filter(minion =>
-            minion.controller === ctx.playerId
-            && matchesDefId(minion.defId, 'avengers_black_widow'))
+            matchesDefId(minion.defId, 'avengers_black_widow'))
         .map(minion => addTempPower(minion.uid, ctx.baseIndex, 2, 'avengers_widows_bite', ctx.now));
     return { events: [...result.events, ...blackWidowEvents] };
 }

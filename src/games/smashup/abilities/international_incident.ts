@@ -11,7 +11,7 @@ import {
     executeAbilityProgram,
 } from '../domain/abilityRuntime';
 import { registerAbilityProgram, type AbilityContext, type AbilityResult } from '../domain/abilityRegistry';
-import { canTriggerEh, worldChampsEhTrigger } from './world_champs';
+import { canTriggerEh, worldChampsEhSpecial, worldChampsEhTrigger } from './world_champs';
 import {
     addPermanentPower,
     addPowerCounter,
@@ -2508,30 +2508,6 @@ function mountiesHaichQTalent(ctx: AbilityContext): AbilityResult {
     })));
 }
 
-function mountiesEhSpecial(ctx: AbilityContext): AbilityResult {
-    const candidates = collectOwnMinions(ctx.state, ctx.playerId);
-    const effect = runMinionEffect(ctx, candidates, {
-        sourceId: 'mounties_eh',
-        sourceDefId: 'mounties_eh',
-        titleKey: 'ui.mounties_eh_title',
-        effect: 'tempPower',
-        amount: 1,
-        reason: 'mounties_eh',
-    });
-    return {
-        events: [
-            ...effect.events,
-            {
-                type: SU_EVENTS.DISCARD_ABILITY_USED,
-                payload: { playerId: ctx.playerId, sourceId: 'mounties_eh' },
-                timestamp: ctx.now,
-            } as SmashUpEvent,
-            recoverCardsFromDiscard(ctx.playerId, [ctx.cardUid], 'mounties_eh', ctx.now),
-        ],
-        matchState: effect.matchState,
-    };
-}
-
 function luchadorsQuickSetUpOnPlay(ctx: AbilityContext): AbilityResult {
     return { events: [grantContextualExtraAction(ctx, 'luchadors_quick_set_up')] };
 }
@@ -3660,6 +3636,8 @@ export function registerInternationalIncidentAbilities(): void {
     registerTrigger('sumo_wrestlers_top_tier', 'onCardsDiscarded', sumoTopTierOnCardsDiscarded, {
         perInstance: true,
         playerContext: 'sourceController',
+        canTrigger: ctx => ctx.playerId === ctx.sourceControllerId && ctx.discardedFromZone === 'hand'
+            && (ctx.discardedCards?.length ?? 0) > 0,
     });
     registerAbilityProgram('sumo_wrestlers_rookie_sumo', 'onPlay', {
         program: createEffectProgram<AbilityContext, SmashUpCore, SmashUpEvent>(sumoRookieSumoOnPlay),
@@ -3726,7 +3704,7 @@ export function registerInternationalIncidentAbilities(): void {
     });
 
     registerAbilityProgram('mounties_eh', 'special', {
-        program: createEffectProgram<AbilityContext, SmashUpCore, SmashUpEvent>(mountiesEhSpecial),
+        program: createEffectProgram<AbilityContext, SmashUpCore, SmashUpEvent>(worldChampsEhSpecial),
     });
     registerTrigger('mounties_eh', 'onActionPlayed', worldChampsEhTrigger, {
         global: true,

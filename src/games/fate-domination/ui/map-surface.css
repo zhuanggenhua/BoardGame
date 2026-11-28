@@ -1,5 +1,6 @@
 .fd-runtime-map { position: absolute; inset: 0; overflow: hidden; touch-action: none; }
 .fd-runtime-map-overlay { position: absolute; left: 0; top: 0; pointer-events: none; transform-origin: 0 0; }
+.fd-map-card-transition-mask { position:absolute; background:#101717; pointer-events:none; }
 /* 移动选点覆盖手牌停靠区时，只抬高透明地图命中层；地图画布与卡牌仍保持原绘制层级。 */
 .fd-runtime-map-overlay[data-moving="true"] { z-index: 1; }
 .fd-runtime-map-landmark { position:absolute; display:block; pointer-events:none; }
@@ -42,13 +43,14 @@
 .fd-runtime-pawn { position: absolute; width: 74px; height: 74px; display: grid; place-items: center; transform: translate(-50%,-50%); border-radius: 50%; border: 4px solid #e2c269; background: #162e37; color: #ffe8b3; font: 800 32px/1 Arial,sans-serif; box-shadow: 0 4px 12px #000; }
 .fd-runtime-camera-controls { position: absolute; left: 220px; top: 16px; display: flex; align-items: center; gap: 12px; padding: 4px 8px; background: #0c1110; color: #ddc78c; font-size: 12px; }
 .fd-runtime-camera-controls button { min-height: 36px; padding: 6px 12px; border: 1px solid #a88e51; }
+.fd-map-loading { color:#fff4cf; font-size:14px; font-weight:700; white-space:nowrap; }
 
 .fd-runtime-pawn { border: 0; background: transparent; box-shadow: none; width: 82px; height: 82px; }
 .fd-runtime-pawn > img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 4px 5px #0009); }
 .fd-pawn-power { position:absolute; top:50%; transform:translateY(-50%); min-width:38px; padding:3px 6px; border-radius:4px; background:#101717ed; color:#f5dc91; font:bold 25px/1.15 Arial,sans-serif; text-align:center; pointer-events:none; }
 .fd-pawn-power.is-right { left:100%; }
 .fd-pawn-power.is-left { right:100%; }
-.fd-pawn-power.is-defeated { color:#ffb6af; font-size:18px; white-space:nowrap; }
+.fd-pawn-power.is-defeated { top:auto; right:auto; bottom:0; left:50%; transform:translateX(-50%); min-width:0; color:#ffb6af; font-size:18px; white-space:nowrap; }
 .fd-runtime-missing-asset { font-size: 12px; padding: 4px; background: #321c14; color: #fff; }
 button.fd-runtime-pawn:not(:disabled) { pointer-events:auto; cursor:pointer; }
 .fd-terrain-claim { width:52px; height:52px; border:2px solid #e2c269; background:#162e37; pointer-events:none; }

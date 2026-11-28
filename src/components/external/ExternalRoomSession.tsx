@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { Users } from 'lucide-react';
-import { ExternalApiError, externalRoomAction, joinExternalRoom, leaveExternalRoom, readExternalRoom } from '../../api/external-games';
+import { ExternalApiError, externalRoomAction, joinExternalRoom, leaveExternalRoom, readExternalRoom, submitExternalResult } from '../../api/external-games';
 import { DetailsPrimaryButton } from '../common/DetailsPrimaryButton';
 import { PasswordEntryModal } from '../common/overlays/PasswordEntryModal';
 import { ExternalRoomGameFrame } from './ExternalRoomGameFrame';
@@ -114,7 +114,7 @@ export function ExternalRoomSession({ gameId, roomId }: { gameId: string; roomId
     };
     const isHost = room.seatId === room.hostSeatId;
     return <div className="external-player">
-        <ExternalRoomGameFrame key={rosterKey} view={view} send={send} onHandshakeTimeout={onHandshakeTimeout} />
+        <ExternalRoomGameFrame key={rosterKey} view={view} send={send} onResult={results => submitExternalResult(identity, roomId, results).then(() => undefined)} onHandshakeTimeout={onHandshakeTimeout} />
         <GameHUD mode="external" gameId={gameId} onLeave={() => void leave()} externalRoomAction={started ? undefined : {
             id: 'external-room',
             icon: <Users size={20} />,

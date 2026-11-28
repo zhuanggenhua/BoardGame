@@ -13,6 +13,7 @@ import {
     createSkipOption,
     grantContextualExtraAction,
     grantContextualExtraMinion,
+    grantContextualFlexibleExtraCards,
     inspectDeck,
     recoverCardsFromDiscard,
     revealDeckTop,
@@ -412,6 +413,7 @@ function aladdinTalent(ctx: AbilityContext): AbilityResult {
             random: ctx.random,
             playerId: ctx.playerId,
             untilFirst: true,
+            reshuffleDiscardOnEmptyDeck: 'beforeFirstRevealOnly',
             maxPick: 1,
             predicate: card => isActionCard(card.defId),
             reason: 'aladdin_aladdin',
@@ -1276,7 +1278,7 @@ const wishPromptProgram = createPromptProgram<AbilityContext>({
         '许愿：选择一个效果',
         [
             createSkipOption('不使用许愿', 'ui.aladdin_wish_skip_option'),
-            { id: 'extra-cards', label: '额外打出一张角色和一张战术', labelKey: 'ui.aladdin_wish_extra_cards_option', value: { mode: 'extraCards' } satisfies WishChoice, displayMode: 'button' },
+            { id: 'extra-cards', label: '额外打出任意两张非许愿牌', labelKey: 'ui.aladdin_wish_extra_cards_option', value: { mode: 'extraCards' } satisfies WishChoice, displayMode: 'button' },
             { id: 'power', label: '一个角色本回合 +5 力量', labelKey: 'ui.aladdin_wish_power_option', value: { mode: 'power' } satisfies WishChoice, displayMode: 'button' },
             { id: 'draw', label: '抽四张牌', labelKey: 'ui.aladdin_wish_draw_option', value: { mode: 'draw' } satisfies WishChoice, displayMode: 'button' },
         ],
@@ -1306,8 +1308,7 @@ const wishPromptProgram = createPromptProgram<AbilityContext>({
         if (choice.mode === 'draw') {
             events.push(...buildStandardDrawEventsFromRuntimeContext(args, context.playerId, 4));
         } else if (choice.mode === 'extraCards') {
-            events.push(grantContextualExtraMinion(context, 'aladdin_wish'));
-            events.push(grantContextualExtraAction(context, 'aladdin_wish'));
+            events.push(grantContextualFlexibleExtraCards(context, 'aladdin_wish', 2, ['aladdin_wish']));
         } else {
             return {
                 events,
@@ -1465,7 +1466,10 @@ function agrabahBazaar(ctx: BaseAbilityContext): AbilityResult {
 
 function sultansPalace(ctx: BaseAbilityContext): AbilityResult {
     if (!ctx.minionUid || ctx.playerId === undefined) return { events: [] };
-    const playedHereCount = ctx.state.players[ctx.playerId]?.minionsPlayedPerBase?.[ctx.baseIndex] ?? 0;
+    const playedHereCount = Object.values(ctx.state.players).reduce(
+        (total, player) => total + (player.minionsPlayedPerBase?.[ctx.baseIndex] ?? 0),
+        0,
+    );
     if (playedHereCount !== 1) return { events: [] };
     return {
         events: buildStandardDrawEvents(ctx.state, ctx.playerId, 1, ctx.random ?? FALLBACK_RANDOM, ctx.now),
@@ -1490,12 +1494,15 @@ export function registerAladdinAbilities(): void {
     registerAbilityProgram('aladdin_the_lamp', 'onPlay', { program: createEffectProgram(theLamp) });
     registerAbilityProgram('aladdin_wish', 'onPlay', { program: createEffectProgram(wish) });
     registerActiveBaseAbility('base_agrabah_bazaar', agrabahBazaar, {
-        oncePerTurn: false,
+        oncePerTurn: true,
         canUse: ctx => (ctx.state.players[ctx.playerId]?.hand.some(card => isActionCard(card.defId)) ?? false)
             && ownMinionsAtBase(ctx.state, ctx.playerId, ctx.baseIndex).length > 0,
     });
     registerBaseAbility('base_sultans_palace', 'onMinionPlayed', sultansPalace, {
         mandatory: false,
-        canTrigger: ctx => (ctx.state.players[ctx.playerId]?.minionsPlayedPerBase?.[ctx.baseIndex] ?? 0) === 1,
+        canTrigger: ctx => Object.values(ctx.state.players).reduce(
+            (total, player) => total + (player.minionsPlayedPerBase?.[ctx.baseIndex] ?? 0),
+            0,
+        ) === 1,
     });
 }

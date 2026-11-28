@@ -11,6 +11,7 @@ import {
 } from '../../../lib/feedback/gameFeedbackContext';
 import { registerFeedbackReplayCapture } from '../../../lib/feedback/feedbackReplayBridge';
 import type { FeedbackReplayCaptureRequest } from '../../../engine/transport/feedbackReplayCaptureTypes';
+import { setLastErrorContext } from '../../../lib/feedback/errorContext';
 
 const feedbackScreenshotMocks = vi.hoisted(() => ({
     captureCurrentFeedbackScreenshot: vi.fn(async () => 'data:image/jpeg;base64,manual-capture'),
@@ -65,6 +66,18 @@ describe('FeedbackModal', () => {
 
         // 使用更具体的选择器，避免匹配多个元素
         expect(screen.getByRole('heading', { name: /反馈/ })).toBeInTheDocument();
+    });
+
+    it('手动反馈保留最近错误的原始原因位置', async () => {
+        setLastErrorContext({ message: 'React error', causeName: 'TypeError', causeSource: 'https://easyboardgame.top/assets/Board-AbCd1234.js:12:5' });
+        render(<TestWrapper><FeedbackModal onClose={mockOnClose} /></TestWrapper>);
+        fireEvent.change(screen.getByPlaceholderText(/描述/i), { target: { value: '页面出错了' } });
+        fireEvent.click(screen.getByRole('button', { name: /提交反馈/ }));
+        await waitFor(() => {
+            const call = (global.fetch as any).mock.calls.find((entry: any[]) => entry[1]?.body);
+            expect(JSON.parse(call[1].body).errorContext).toMatchObject({ causeName: 'TypeError', causeSource: 'https://easyboardgame.top/assets/Board-AbCd1234.js:12:5' });
+        });
+        delete (window as any).__BG_LAST_ERROR_CONTEXT__;
     });
 
     it('打开反馈不会自动截图或附加已缓存截图', async () => {

@@ -942,13 +942,7 @@ function queueSavageAttackBoostPrompt(
         ],
         { sourceId: 'diy_killers_savage_attack_boost', targetType: 'minion', titleKey: 'ui.diy_killers_savage_attack_boost_title' },
     );
-    const hasCaptainKirkMaskReaction = base.minions.some(minion =>
-        minion.uid !== destroyedMinionUid
-        && minion.attachedActions.some(action => action.defId === 'diy_killers_captain_kirk_mask'),
-    );
-    return hasCaptainKirkMaskReaction
-        ? queueInteraction(state, interaction, { urgent: true, forceQueue: true })
-        : queueInteraction(state, interaction);
+    return queueInteraction(state, interaction);
 }
 
 const savageAttackHandler: InteractionHandler = (state, playerId, value, _data, _random, timestamp) => {

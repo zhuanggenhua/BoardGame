@@ -127,7 +127,7 @@ it('骑乘由 Board 从技能入口接入内联手牌事务，并在待选时锁
  ],{sourceId:'fate:riding-choice',fateContext:{skillId:ridingSkillId},multi:{min:0,max:3},targetType:'hand'});
  const pending=queueInteraction(structuredClone(G),{...first,data:{...first.data,fateContext:{skillId:ridingSkillId}},resolutionFrameId:'riding-frame'});
  view.rerender(<FateDominationBoard {...({...props,G:pending} as never)}/>);
- expect(screen.getByTestId('fate-domination-primary-action')).toHaveAttribute('aria-label','确认坐骑召唤');
+ expect(screen.getByTestId('fate-domination-primary-action')).toHaveAttribute('aria-label','确认并继续行动');
  expect(screen.getByTestId('shared-map').getAttribute('data-legal-locations')).toBe('');
  expect(screen.getByRole('button',{name:'选择坐骑召唤 浑身的一击'})).toHaveAttribute('aria-disabled','true');
  fireEvent.click(screen.getByRole('button',{name:'取消骑乘'}));
@@ -139,8 +139,11 @@ it('骑乘由 Board 从技能入口接入内联手牌事务，并在待选时锁
  const renewed=queueInteraction(structuredClone(G),{...second,data:{...second.data,fateContext:{skillId:ridingSkillId}},resolutionFrameId:'riding-frame'});
  view.rerender(<FateDominationBoard {...({...props,G:renewed} as never)}/>);
  fireEvent.click(screen.getByRole('button',{name:'选择坐骑召唤 远隔操作'}));
+ fireEvent.click(screen.getByRole('button',{name:'确认并结束行动'}));
+ expect(dispatch).toHaveBeenLastCalledWith('SYS_TRANSPORT_BATCH',expect.objectContaining({commands:expect.arrayContaining([{type:'PASS_ACTION',payload:{}}])}));
  fireEvent.click(screen.getByTestId('fate-domination-primary-action'));
  expect(dispatch).toHaveBeenLastCalledWith('SYS_INTERACTION_RESPOND',{interactionId:second.id,optionIds:['remote2']});
+
 });
 
 it('部署目标包含魔术工房，不能误用仅战斗地点的列表', () => {

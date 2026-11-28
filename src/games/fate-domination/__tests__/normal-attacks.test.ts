@@ -1,7 +1,7 @@
 import {expect,it} from 'vitest';
 import {createReplayAdapter} from '../../../engine/adapter';
 import {FateDominationDomain} from '../domain';
-import {FATE_SERVANTS,FATE_SITUATIONS} from '../data';
+import {FATE_EVENTS,FATE_SERVANTS,FATE_SITUATIONS} from '../data';
 import {calculateFatePower} from '../domain/power';
 import {fateAttackManaCost} from '../domain/attackSelection';
 import type {FateDominationCommand} from '../domain';
@@ -67,6 +67,26 @@ it('战斗续行可离开交战，但仍禁止工房及已满的侦察',()=>{
  const after=adapter.execute(active,move).state;
  expect(after.core.players['0']).toMatchObject({locationId:'recon',mana:active.core.players['0'].mana});
  expect(after.core.battlefield.miyama.playerIds).toEqual(['1']);
+});
+it.each([
+ {origin:'miyama',destination:'shinto',before:7,after:9},
+ {origin:'shinto',destination:'miyama',before:9,after:7},
+] as const)('战斗续行从 $origin 移到 $destination 后按新战场事件重算迅捷威力',({origin,destination,before,after})=>{
+ const initial=fixture();
+ initial.core.players['0'].locationId=origin;
+ initial.core.players['0'].deploymentSlot=null;
+ initial.core.battlefield.miyama.playerIds=origin==='miyama'?['0']:[];
+ initial.core.battlefield.shinto.playerIds=origin==='shinto'?['0']:[];
+ initial.core.battlefield.shinto.eventCards=[FATE_EVENTS.find(event=>event.id==='fuyuki_E11')!];
+ const confirm=command('CONFIRM_ATTACK',{cardIds:['basic','sc_cu_2'],faceDownIds:[],round:initial.core.round});
+ expect(FateDominationDomain.validate(initial,confirm).valid).toBe(true);
+ const active=adapter.execute(initial,confirm).state;
+ expect(calculateFatePower(active.core,'0',active.core.players['0'].activeAttackIds)).toBe(before);
+ const move=command('PLAY_SKILL',{skillId:'sc_cu_2',targetLocationId:destination});
+ expect(FateDominationDomain.validate(active,move).valid).toBe(true);
+ const moved=adapter.execute(active,move).state;
+ expect(moved.core.players['0'].locationId).toBe(destination);
+ expect(calculateFatePower(moved.core,'0',moved.core.players['0'].activeAttackIds)).toBe(after);
 });
 it('狂化兰斯洛特的被动允许低于8魔力打出从者技能，但仍须支付牌面魔耗',()=>{
  const state=fixture();const player=state.core.players['0'];const berserker=FATE_SERVANTS.find(servant=>servant.id==='servant-berserker')!;

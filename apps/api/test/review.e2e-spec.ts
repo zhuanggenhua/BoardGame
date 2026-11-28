@@ -141,6 +141,41 @@ describe('Review Module (e2e)', () => {
         expect(statsAfterDelete.body.total).toBe(0);
     });
 
+    it('五星评价创建、更新、统计并保留历史推荐评价', async () => {
+        const email = 'stars@example.com';
+        await authService.storeEmailCode(email, '123456');
+        const registration = await request(app.getHttpServer()).post('/auth/register')
+            .send({ username: 'stars', email, code: '123456', password: 'pass1234' }).expect(201);
+        const token = registration.body.token as string;
+        const userId = registration.body.user.id;
+        await reviewModel.create({ user: userId, gameId: 'legacy-game', isPositive: true, content: '旧评价' });
+        await request(app.getHttpServer()).post('/auth/reviews/dicethrone').set('Authorization', `Bearer ${token}`)
+            .send({ starRating: 5, content: '很喜欢' }).expect(201);
+        const stats = await request(app.getHttpServer()).get('/auth/reviews/dicethrone/stats').expect(200);
+        expect(stats.body.starCount).toBe(1);
+        expect(stats.body.averageStars).toBe(5);
+        await request(app.getHttpServer()).post('/auth/reviews/dicethrone').set('Authorization', `Bearer ${token}`)
+            .send({ starRating: 3, content: '还可以' }).expect(201);
+        const updated = await request(app.getHttpServer()).get('/auth/reviews/dicethrone/stats').expect(200);
+        expect(updated.body.averageStars).toBe(3);
+        const legacy = await request(app.getHttpServer()).get('/auth/reviews/legacy-game').expect(200);
+        expect(legacy.body.items[0].isPositive).toBe(true);
+        expect(legacy.body.items[0].starRating).toBeUndefined();
+        // 同一条历史推荐改为星级后，不能同时算作推荐和星级评价。
+        await request(app.getHttpServer()).post('/auth/reviews/legacy-game').set('Authorization', `Bearer ${token}`)
+            .send({ starRating: 4, content: '更新后的评价' }).expect(201);
+        const converted = await request(app.getHttpServer()).get('/auth/reviews/legacy-game/stats').expect(200);
+        expect(converted.body).toMatchObject({ positive: 0, negative: 0, total: 1, starCount: 1, averageStars: 4 });
+        const convertedReview = await request(app.getHttpServer()).get('/auth/reviews/legacy-game').expect(200);
+        expect(convertedReview.body.items).toHaveLength(1);
+        expect(convertedReview.body.items[0]).toMatchObject({ starRating: 4, content: '更新后的评价' });
+        expect(convertedReview.body.items[0].isPositive).toBeUndefined();
+        for (const starRating of [0, 6, 2.5]) {
+            await request(app.getHttpServer()).post('/auth/reviews/dicethrone').set('Authorization', `Bearer ${token}`)
+                .send({ starRating }).expect(400);
+        }
+    });
+
     it('评论内容校验 - contentTooLong/contentBlocked', async () => {
         const email = 'reviewer-2@example.com';
         const code = '654321';

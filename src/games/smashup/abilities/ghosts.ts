@@ -51,6 +51,7 @@ export function registerGhostAbilities(): void {
     registerProtection('ghost_incorporeal_pod', 'affect', ghostIncorporealChecker);
     // ghost_haunting: 持续：手牌≤2时，本随从不受其他玩家卡牌影响?
     registerProtection('ghost_haunting', 'affect', ghostHauntingChecker);
+    registerProtection('ghost_haunting_pod', 'affect', ghostHauntingChecker);
 
     // ghost_make_contact: ongoing 卡，附着到对手随从上改变控制权
     registerSimpleAbility('ghost_make_contact', 'onPlay', ghostMakeContact);
@@ -536,7 +537,7 @@ function ghostIncorporealChecker(ctx: ProtectionCheckContext): boolean {
  * ghost_haunting 保护检查：手牌堆?时，不散阴魂本随从不受其他玩家卡牌影响?
  */
 function ghostHauntingChecker(ctx: ProtectionCheckContext): boolean {
-    if (ctx.targetMinion.defId !== 'ghost_haunting') return false;
+    if (ctx.targetMinion.defId !== 'ghost_haunting' && ctx.targetMinion.defId !== 'ghost_haunting_pod') return false;
     if (ctx.sourcePlayerId === ctx.targetMinion.controller) return false;
     const player = ctx.state.players[ctx.targetMinion.controller];
     if (!player) return false;

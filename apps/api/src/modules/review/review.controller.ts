@@ -76,11 +76,16 @@ export class ReviewController {
             return this.sendError(res, 400, t('review.error.missingGameId'));
         }
 
+        if ((body.starRating != null && (!Number.isInteger(body.starRating) || body.starRating < 1 || body.starRating > 5))
+            || (body.starRating == null && typeof body.isPositive !== 'boolean')) {
+            return this.sendError(res, 400, '请选择一至五星');
+        }
         const result = await this.reviewService.createOrUpdateReview(
             trimmedGameId,
             currentUser.userId,
             body.isPositive,
-            body.content
+            body.content,
+            body.starRating
         );
 
         if (!result.ok) {

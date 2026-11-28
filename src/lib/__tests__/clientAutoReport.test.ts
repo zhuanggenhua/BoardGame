@@ -176,6 +176,8 @@ describe('clientAutoReport', () => {
         };
         window.history.replaceState({}, '', '/play/summonerwars/local');
         await reportClientAutoFeedbackOnce('shared-react-520', payload);
+        const { getLastErrorContext } = await import('../feedback/errorContext');
+        expect(getLastErrorContext()).toMatchObject({ causeName: 'TypeError', causeSource: payload.causeSource });
         await reportClientAutoFeedbackOnce('shared-react-520', payload);
         await reportClientAutoFeedbackOnce('shared-react-520', {
             ...payload, causeSource: 'https://easyboardgame.top/assets/Board-AbCd1234.js:42:6',
@@ -189,6 +191,8 @@ describe('clientAutoReport', () => {
         expect(reports[1].errorContext.causeSource).toContain(':42:6');
         expect(reports[2]).toMatchObject({ gameName: 'dicethrone', clientContext: { gameId: 'dicethrone', mode: 'tutorial' } });
         expect(reports.every(report => report.clientContext.matchId === undefined)).toBe(true);
+        await reportClientAutoFeedbackOnce('unsafe-cause', { ...payload, causeSource: 'https://private.example/token.js:1:2' });
+        expect(getLastErrorContext()?.causeSource).toBeUndefined();
     });
 
     it('通用来源会透传到自动反馈请求里', async () => {

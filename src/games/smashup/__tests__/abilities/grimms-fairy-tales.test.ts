@@ -5,7 +5,8 @@ import { GRIMMS_FAIRY_TALES_BASES, GRIMMS_FAIRY_TALES_CARDS } from '../../data/f
 import { getMinionPower } from '../../domain/abilityHelpers';
 import { collectTriggers } from '../../domain/ongoingEffects';
 import { maybeResolveReactionQueue } from '../../domain/reactionQueue';
-import { SU_EVENTS } from '../../domain/types';
+import { SU_COMMANDS, SU_EVENTS } from '../../domain/types';
+import { runCommand } from '../testRunner';
 import {
     applyEvents,
     expectRegisteredAbilityContract,
@@ -465,6 +466,26 @@ describe('格林童话代表性玩法行为', () => {
         });
         const updated = applyEvents(core, result.events);
         expect(getMinionPower(updated, updated.bases[0].minions[0], 0)).toBe(4);
+        const view = { ...updated, ...SmashUpDomain.playerView(updated, '1') };
+        expect(view.players['0'].deck[0].defId).not.toBe('grimms_fairy_tales_gretel');
+        expect(getMinionPower(view, view.bases[0].minions[0], 0)).toBe(4);
+        const borrowed = {
+            ...updated,
+            players: {
+                ...updated.players,
+                '0': { ...updated.players['0'], deck: [] },
+                '1': { ...updated.players['1'], hand: [...updated.players['1'].hand, updated.players['0'].deck[0]] },
+            },
+        };
+        expect(getMinionPower(borrowed, borrowed.bases[0].minions[0], 0)).toBe(4);
+        const opponentTurn = applyEvents(updated, [{
+            type: SU_EVENTS.TURN_STARTED, payload: { playerId: '1', turnNumber: updated.turnNumber + 1 }, timestamp: 52,
+        }]);
+        expect(getMinionPower(opponentTurn, opponentTurn.bases[0].minions[0], 0)).toBe(4);
+        const ownTurn = applyEvents(opponentTurn, [{
+            type: SU_EVENTS.TURN_STARTED, payload: { playerId: '0', turnNumber: opponentTurn.turnNumber + 1 }, timestamp: 53,
+        }]);
+        expect(getMinionPower(ownTurn, ownTurn.bases[0].minions[0], 0)).toBe(2);
     });
 
     it('具有大灰狼之名的随从可抑制小红帽并作为樵夫斧子的目标', () => {
@@ -927,6 +948,28 @@ describe('格林童话代表性玩法行为', () => {
         expect(played.finalState.core.players['0'].deck).toEqual([]);
     });
 
+    it('团队合作在搭档均已在场且牌区没有匹配牌时仍让玩家选随从并提示', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { hand: [makeCard('teamwork', 'grimms_fairy_tales_teamwork', 'action', '0')] }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_halloween_town', [
+                makeMinion('hansel', 'grimms_fairy_tales_hansel', '0', 2),
+                makeMinion('gretel', 'grimms_fairy_tales_gretel', '0', 2),
+            ])],
+        });
+        const played = runCommand(makeMatchState(core), {
+            type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'teamwork' },
+        }, FIXED_RANDOM);
+        expect(played.success, played.error).toBe(true);
+        const selected = respondToPromptOption(played.finalState, option => option.value?.minionUid === 'hansel', '选择汉瑟', '0', FIXED_RANDOM);
+        const result = respondToPromptOption(selected.finalState, option => option.value?.zones?.includes('discard'), '选择弃牌堆', '0', FIXED_RANDOM);
+        expect(result.success, result.error).toBe(true);
+        expect(result.events.some(event => event.type === SU_EVENTS.ABILITY_FEEDBACK && event.payload.messageKey === 'feedback.teamwork_no_matching_minion')).toBe(true);
+        expect(result.finalState.core.bases[0].minions).toHaveLength(2);
+    });
+
     it('团队合作可按所选随从能力文字中的名字检索并额外打出匹配随从', () => {
         const core = makeState({
             players: {
@@ -953,8 +996,9 @@ describe('格林童话代表性玩法行为', () => {
             now: 82,
         });
         const choseMinion = respondToPromptOption(result.matchState!, option => option.value?.minionUid === 'hansel', 'choose 汉瑟', '0', FIXED_RANDOM);
+        const choseZones = respondToPromptOption(choseMinion.finalState, option => option.value?.zones?.length === 1 && option.value.zones[0] === 'deck', '搜索牌库', '0', FIXED_RANDOM);
         const played = respondToPromptOption(
-            choseMinion.finalState,
+            choseZones.finalState,
             option => option.value?.cardUid === 'deck-gretel' && option.value?.mode === 'play' && option.value?.baseIndex === 1,
             'play matching 格雷特',
             '0',
@@ -979,9 +1023,122 @@ describe('格林童话代表性玩法行为', () => {
         });
         expect(result.matchState?.sys.interaction?.current).toBeTruthy();
         const selected = respondToPromptOption(result.matchState!, option => option.value?.minionUid === 'guard-in-play', '选择王宫守卫', '0', FIXED_RANDOM);
-        const returned = respondToPromptOption(selected.finalState, option => option.value?.cardUid === 'guard-copy' && option.value?.mode === 'toHand', '检索王宫守卫', '0', FIXED_RANDOM);
+        const zones = respondToPromptOption(selected.finalState, option => option.value?.zones?.length === 1 && option.value.zones[0] === 'deck', '搜索牌库', '0', FIXED_RANDOM);
+        const returned = respondToPromptOption(zones.finalState, option => option.value?.cardUid === 'guard-copy' && option.value?.mode === 'toHand', '检索王宫守卫', '0', FIXED_RANDOM);
         expect(returned.success, returned.error).toBe(true);
         expect(returned.finalState.core.players['0'].hand.map(card => card.uid)).toContain('guard-copy');
+    });
+
+    it('团队合作只搜索选定牌区，搜索牌库后即使没有找到也洗牌', () => {
+        const random = { ...FIXED_RANDOM, shuffle: <T>(cards: T[]) => [...cards].reverse() };
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { deck: [
+                    makeCard('first', 'grimms_fairy_tales_hansel', 'minion', '0'),
+                    makeCard('second', 'grimms_fairy_tales_red_riding_hood', 'minion', '0'),
+                ] }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_gingerbread_house', [makeMinion('hansel', 'grimms_fairy_tales_hansel', '0', 2)])],
+        });
+        const result = invokeRegisteredAbilityContract('grimms_fairy_tales_teamwork', 'onPlay', {
+            state: core, matchState: makeMatchState(core), playerId: '0', cardUid: 'teamwork',
+            defId: 'grimms_fairy_tales_teamwork', baseIndex: 0, random, now: 82,
+        });
+        const selected = respondToPromptOption(result.matchState!, option => option.value?.minionUid === 'hansel', '选择汉瑟', '0', random);
+        const searched = respondToPromptOption(selected.finalState, option => option.value?.zones?.length === 1 && option.value.zones[0] === 'deck', '搜索牌库', '0', random);
+        expect(searched.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['second', 'first']);
+        expect(searched.events.some(event => event.type === SU_EVENTS.ABILITY_FEEDBACK)).toBe(true);
+
+        const discardOnly = respondToPromptOption(selected.finalState, option => option.value?.zones?.length === 1 && option.value.zones[0] === 'discard', '只搜索弃牌堆', '0', random);
+        expect(discardOnly.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['first', 'second']);
+        expect(discardOnly.events.some(event => event.type === SU_EVENTS.DECK_REORDERED)).toBe(false);
+    });
+
+    it('团队合作按同名规则找到俄国童话搭档的 POD 版本', () => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', { discard: [makeCard('birch-pod', 'russian_fairy_tales_the_birch_pod', 'minion', '0')] }),
+            '1': makePlayer('1'),
+        }, bases: [makeBase('base_gingerbread_house', [makeMinion('woman', 'russian_fairy_tales_the_birch_woman', '0', 4)])] });
+        const result = invokeRegisteredAbilityContract('grimms_fairy_tales_teamwork', 'onPlay', {
+            state: core, matchState: makeMatchState(core), playerId: '0', cardUid: 'teamwork',
+            defId: 'grimms_fairy_tales_teamwork', baseIndex: 0, random: FIXED_RANDOM, now: 82,
+        });
+        const selected = respondToPromptOption(result.matchState!, option => option.value?.minionUid === 'woman', '选择白桦木女神', '0', FIXED_RANDOM);
+        const zones = respondToPromptOption(selected.finalState, option => option.value?.zones?.length === 1 && option.value.zones[0] === 'discard', '搜索弃牌堆', '0', FIXED_RANDOM);
+        const returned = respondToPromptOption(zones.finalState, option => option.value?.cardUid === 'birch-pod' && option.value?.mode === 'toHand', '检索白桦木', '0', FIXED_RANDOM);
+        expect(returned.finalState.core.players['0'].hand.map(card => card.uid)).toContain('birch-pod');
+    });
+
+    it('团队合作按用户裁定的木兰原卡图不把“这个角色”当成名字', () => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', { discard: [makeCard('mulan-copy', 'mulan_mulan', 'minion', '0')] }),
+            '1': makePlayer('1'),
+        }, bases: [makeBase('base_gingerbread_house', [makeMinion('mulan', 'mulan_mulan', '0', 5)])] });
+        const result = invokeRegisteredAbilityContract('grimms_fairy_tales_teamwork', 'onPlay', {
+            state: core, matchState: makeMatchState(core), playerId: '0', cardUid: 'teamwork',
+            defId: 'grimms_fairy_tales_teamwork', baseIndex: 0, random: FIXED_RANDOM, now: 82,
+        });
+        const selected = respondToPromptOption(result.matchState!, option => option.value?.minionUid === 'mulan', '选择木兰', '0', FIXED_RANDOM);
+        expect(selected.events.some(event => event.type === SU_EVENTS.ABILITY_FEEDBACK && event.payload.messageKey === 'feedback.teamwork_no_named_minion')).toBe(true);
+        expect(selected.finalState.core.players['0'].discard.map(card => card.uid)).toContain('mulan-copy');
+    });
+
+    it('团队合作可按老水手的文字选择另一张同名融合牌作为额外随从打出', () => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', { discard: [{ uid: 'shellback-copy', defId: 'gi_gerald_shellback', type: 'fusion', owner: '0' }] }),
+            '1': makePlayer('1'),
+        }, bases: [makeBase('base_gingerbread_house', [makeMinion('shellback', 'gi_gerald_shellback', '0', 2)])] });
+        const result = invokeRegisteredAbilityContract('grimms_fairy_tales_teamwork', 'onPlay', {
+            state: core, matchState: makeMatchState(core), playerId: '0', cardUid: 'teamwork',
+            defId: 'grimms_fairy_tales_teamwork', baseIndex: 0, random: FIXED_RANDOM, now: 82,
+        });
+        const selected = respondToPromptOption(result.matchState!, option => option.value?.minionUid === 'shellback', '选择老水手', '0', FIXED_RANDOM);
+        const zones = respondToPromptOption(selected.finalState, option => option.value?.zones?.length === 1 && option.value.zones[0] === 'discard', '搜索弃牌堆', '0', FIXED_RANDOM);
+        const played = respondToPromptOption(zones.finalState, option => option.value?.cardUid === 'shellback-copy' && option.value?.mode === 'play' && option.value?.baseIndex === 0, '额外打出老水手', '0', FIXED_RANDOM);
+        expect(played.finalState.core.bases[0].minions.map(minion => minion.uid)).toContain('shellback-copy');
+    });
+
+    it.each([
+        ['frozen_marshmallow', 'frozen_elsa'], ['frozen_sven', 'frozen_kristoff'],
+        ['frozen_anna', 'frozen_elsa'], ['frozen_anna', 'frozen_kristoff'],
+        ['frozen_kristoff', 'frozen_anna'], ['frozen_kristoff', 'frozen_sven'],
+        ['frozen_elsa', 'frozen_olaf'], ['frozen_elsa', 'frozen_snowgie'],
+        ['frozen_elsa', 'frozen_marshmallow'],
+        ['dino_war_raptor', 'dino_war_raptor'], ['innsmouth_the_locals', 'innsmouth_the_locals'],
+        ['dino_war_raptor_pod', 'dino_war_raptor'], ['innsmouth_the_locals_pod', 'innsmouth_the_locals'],
+        ['killer_plant_water_lily', 'killer_plant_water_lily'], ['zombie_tenacious_z', 'zombie_tenacious_z'],
+        ['killer_plant_water_lily_pod', 'killer_plant_water_lily'], ['zombie_tenacious_z_pod', 'zombie_tenacious_z'],
+        ['skeletons_revenant', 'skeletons_revenant'], ['penguins_disguise_penguin', 'penguins_disguise_penguin'],
+        ['magical_girls_white_magicat', 'magical_girls_power_maid'],
+        ['magical_girls_black_magicat', 'magical_girls_lunar_captain'],
+        ['russian_fairy_tales_the_birch_pod', 'russian_fairy_tales_the_birch_woman'],
+        ['russian_fairy_tales_the_birch_woman_pod', 'russian_fairy_tales_the_birch'],
+        ['munchkin_thieves_pickpocket', 'munchkin_thieves_pickpocket'],
+        ['big_hero_6_microbot_swarm', 'big_hero_6_microbot_swarm'],
+        ['beauty_and_the_beast_enchanted_objects', 'beauty_and_the_beast_enchanted_objects'],
+        ['all_stars_gelf', 'all_stars_gelf'], ['all_stars_gelf', 'shapeshifters_gelf'],
+        ['shapeshifters_gelf_pod', 'all_stars_gelf'], ['goblins_gobbo', 'goblins_gobbo'],
+        ['rock_stars_the_monarch', 'rock_stars_groupie'], ['rock_stars_classic_rocker', 'rock_stars_classic_rocker'],
+        ['rock_stars_groupie', 'rock_stars_groupie'], ['teens_brain', 'teens_slacker'],
+        ['teens_jock', 'teens_prep'], ['teens_prep', 'teens_brain'], ['teens_rebel', 'teens_jock'],
+        ['teens_rebel', 'teens_rebel'], ['teens_slacker', 'teens_rebel'],
+        ['magical_girls_white_magicat_pod', 'magical_girls_power_maid'],
+        ['magical_girls_black_magicat_pod', 'magical_girls_lunar_captain'],
+        ['skeletons_revenant_pod', 'skeletons_revenant'], ['masters_of_evil_absorbing_man_pod', 'masters_of_evil_absorbing_man'],
+    ])('团队合作检索 %s 能力文字提到的 %s', (sourceDefId, targetDefId) => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', { discard: [makeCard('target', targetDefId, 'minion', '0')] }),
+            '1': makePlayer('1'),
+        }, bases: [makeBase('base_gingerbread_house', [makeMinion('source', sourceDefId, '0', 4)])] });
+        const result = invokeRegisteredAbilityContract('grimms_fairy_tales_teamwork', 'onPlay', {
+            state: core, matchState: makeMatchState(core), playerId: '0', cardUid: 'teamwork',
+            defId: 'grimms_fairy_tales_teamwork', baseIndex: 0, random: FIXED_RANDOM, now: 82,
+        });
+        const selected = respondToPromptOption(result.matchState!, option => option.value?.minionUid === 'source', '选择随从', '0', FIXED_RANDOM);
+        const zones = respondToPromptOption(selected.finalState, option => option.value?.zones?.length === 1 && option.value.zones[0] === 'discard', '搜索弃牌堆', '0', FIXED_RANDOM);
+        const returned = respondToPromptOption(zones.finalState, option => option.value?.cardUid === 'target' && option.value?.mode === 'toHand', '选择随从入手', '0', FIXED_RANDOM);
+        expect(returned.finalState.core.players['0'].hand.map(card => card.uid)).toContain('target');
     });
 
     it('团队合作也可将匹配的弃牌堆随从加入手牌', () => {
@@ -1009,8 +1166,9 @@ describe('格林童话代表性玩法行为', () => {
             now: 83,
         });
         const choseMinion = respondToPromptOption(result.matchState!, option => option.value?.minionUid === 'wolf', 'choose 大灰狼', '0', FIXED_RANDOM);
+        const choseZones = respondToPromptOption(choseMinion.finalState, option => option.value?.zones?.length === 1 && option.value.zones[0] === 'discard', '搜索弃牌堆', '0', FIXED_RANDOM);
         const returned = respondToPromptOption(
-            choseMinion.finalState,
+            choseZones.finalState,
             option => option.value?.cardUid === 'discard-hood' && option.value?.mode === 'toHand',
             'return matching 小红帽',
             '0',

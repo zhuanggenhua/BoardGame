@@ -244,6 +244,8 @@ describe('fantasyrealms official scoring', () => {
         expect(result.totalScore).toBe(129);
         expect(result.activeBaseScore).toBe(14);
         expect(result.totalBonus).toBe(115);
+        expect(result.cardDeltas).toHaveLength(4);
+        expect(result.cardDeltas.reduce((sum, card) => sum + card.totalDelta, 0)).toBe(result.totalScore);
     });
 
     it('Necromancer 会从弃牌堆拿最优第 8 张牌一起结算', () => {
@@ -261,6 +263,8 @@ describe('fantasyrealms official scoring', () => {
         expect(result.totalScore).toBe(51);
         expect(result.tiebreakBaseScore).toBe(42);
         expect(result.extraCardId).toBe('wizard-beastmaster');
+        expect(result.cardDeltas.find(card => card.cardId === 'wizard-beastmaster')?.isVirtual).toBe(true);
+        expect(result.cardDeltas.reduce((sum, card) => sum + card.totalDelta, 0)).toBe(result.totalScore);
     });
 
     it('双人结束态会用正式计分与基础分平分规则裁胜者', () => {

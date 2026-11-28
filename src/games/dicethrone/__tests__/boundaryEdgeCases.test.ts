@@ -126,7 +126,7 @@ describe('HP 边界', () => {
         expect(getUsableTokensForTiming(result, '0', 'beforeDamageDealt').some(token => token.id === TOKEN_IDS.TAIJI)).toBe(true);
     });
 
-    it('本回合获得记录不扣减可用太极，TURN_CHANGED 后仍保持全量可用于加伤', () => {
+    it('本回合获得的气不可增伤，旧气仍可使用且下回合全部可用', () => {
         const core = getInitCore();
         core.players['0'].tokens[TOKEN_IDS.TAIJI] = 6;
         core.players['0'].tokenStackLimits[TOKEN_IDS.TAIJI] = 6;
@@ -142,7 +142,8 @@ describe('HP 边界', () => {
             isFullyEvaded: false,
         };
 
-        expect(getUsableTokenAmountForTiming(core, '0', TOKEN_IDS.TAIJI, 'beforeDamageDealt')).toBe(6);
+        expect(getUsableTokenAmountForTiming(core, '0', TOKEN_IDS.TAIJI, 'beforeDamageDealt')).toBe(4);
+        expect(getUsableTokenAmountForTiming(core, '0', TOKEN_IDS.TAIJI, 'beforeDamageReceived')).toBe(6);
 
         const nextTurn = reduce(core, ev('TURN_CHANGED', { nextPlayerId: '0', turnNumber: core.turnNumber + 1 }));
         nextTurn.pendingDamage = {
@@ -159,6 +160,32 @@ describe('HP 边界', () => {
         expect(nextTurn.taijiGainedThisTurn).toBeUndefined();
         expect(getUsableTokenAmountForTiming(nextTurn, '0', TOKEN_IDS.TAIJI, 'beforeDamageDealt')).toBe(6);
         expect(getUsableTokensForTiming(nextTurn, '0', 'beforeDamageDealt').some(token => token.id === TOKEN_IDS.TAIJI)).toBe(true);
+    });
+
+    it('防御消耗新气，攻击消耗旧气，其他消耗也更新本回合数量', () => {
+        let core = getInitCore();
+        core.players['0'].tokens[TOKEN_IDS.TAIJI] = 2;
+        core = reduce(core, ev('TOKEN_GRANTED', { targetId: '0', tokenId: TOKEN_IDS.TAIJI, amount: 2, newTotal: 4 }));
+        expect(getUsableTokenAmountForTiming(core, '0', TOKEN_IDS.TAIJI, 'beforeDamageDealt')).toBe(2);
+        core = reduce(core, ev('TOKEN_USED', { playerId: '0', tokenId: TOKEN_IDS.TAIJI, amount: 1, effectType: 'damageReduction', damageModifier: -1 }));
+        expect(core.taijiGainedThisTurn?.['0']).toBe(1);
+        expect(getUsableTokenAmountForTiming(core, '0', TOKEN_IDS.TAIJI, 'beforeDamageDealt')).toBe(2);
+        core = reduce(core, ev('TOKEN_USED', { playerId: '0', tokenId: TOKEN_IDS.TAIJI, amount: 1, effectType: 'damageBoost', damageModifier: 1 }));
+        expect(core.taijiGainedThisTurn?.['0']).toBe(1);
+        expect(getUsableTokenAmountForTiming(core, '0', TOKEN_IDS.TAIJI, 'beforeDamageDealt')).toBe(1);
+        core = reduce(core, ev('TOKEN_CONSUMED', { playerId: '0', tokenId: TOKEN_IDS.TAIJI, amount: 1, newTotal: 1 }));
+        expect(core.taijiGainedThisTurn?.['0']).toBe(0);
+        expect(getUsableTokenAmountForTiming(core, '0', TOKEN_IDS.TAIJI, 'beforeDamageDealt')).toBe(1);
+    });
+
+    it('通过选择获得和消耗的气也更新本回合限制', () => {
+        let core = getInitCore();
+        core.players['0'].tokens[TOKEN_IDS.TAIJI] = 1;
+        core = reduce(core, ev('CHOICE_RESOLVED', { playerId: '0', tokenId: TOKEN_IDS.TAIJI, value: 2 }));
+        expect(core.taijiGainedThisTurn?.['0']).toBe(2);
+        core = reduce(core, ev('CHOICE_RESOLVED', { playerId: '0', tokenId: TOKEN_IDS.TAIJI, value: -1 }));
+        expect(core.taijiGainedThisTurn?.['0']).toBe(1);
+        expect(getUsableTokenAmountForTiming(core, '0', TOKEN_IDS.TAIJI, 'beforeDamageDealt')).toBe(1);
     });
 });
 

@@ -1149,6 +1149,7 @@ export const Home = ({ homeStyle = 'modern' }: HomeProps) => {
                 </>}
                 mobileUtility={close => <><OperationGuideButton visualStyle="platform" onOpen={close} surface={isNativeMobileRuntime() ? 'app' : 'web'} dataTestId="home-operation-guide-entry" /><AboutButton /><AuthorSupportButton /><LanguageSwitcher visualStyle="platform" className="platform-language-control" /></>}
                 games={filteredGames} allGames={getGamesByCategory('All')} category={activeCategory} onCategory={setActiveCategory}
+                durationByGameId={gamePopularityRanking.durationByGameId}
                 onOpenGame={handleGameClick} onGameIntent={handleGameIntent}
                 onOpenLibraryGame={openLibraryGame} playerCountsByGame={playerCountsByGame} hasPlayerCounts={hasLobbySnapshot}
                 libraryDetails={!isMobileHome && searchParams.get('section') === 'library' && libraryGame ? <HomeModalErrorBoundary resetKey={libraryGame.id}>

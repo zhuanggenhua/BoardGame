@@ -98,7 +98,7 @@ export interface UseEventStreamCursorReturn {
      * 客户端不应重播断线期间的历史事件。
      * GameProvider 在 onConnectionChange(true) 时调用。
      */
-    resetToLatest: () => void;
+    resetToLatest: (resetWhenEmpty?: boolean) => void;
 }
 
 /**
@@ -267,12 +267,14 @@ export function useEventStreamCursor(config: UseEventStreamCursorConfig): UseEve
 
     const getCursor = useCallback(() => lastSeenIdRef.current, []);
 
-    const resetToLatest = useCallback(() => {
+    const resetToLatest = useCallback((resetWhenEmpty = false) => {
         const curLen = entries.length;
         if (curLen > 0) {
             lastSeenIdRef.current = entries[curLen - 1].id;
+        } else if (resetWhenEmpty) {
+            lastSeenIdRef.current = -1;
         }
-        // entries 为空时保持游标不变（重连后 state:sync 的 entries 被 strip 了）
+        // 默认保留空流游标；明确撤回时调用方可要求清零。
     }, [entries]);
 
     return { consumeNew, getCursor, resetToLatest };

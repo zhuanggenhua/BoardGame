@@ -2,6 +2,26 @@
 
 日期：2026-06-23
 
+## 2026-11-25 摇摆仙境结论撤销
+
+线上反馈原文：“我打出了预备姿势，以及摇摆舞池基地效果，应该抽两张牌。实际上是只抽了一张，我不清楚是哪个效果没触发，但肯定是少了一张。”原始基地卡图 `temp/local-preview-storage-verify-first-20261119/assets/i18n/zh-CN/smashup/base/compressed/zhongguo.webp` 的 4×4 图集槽位 3 写明：“当玩家打出法术影响此处的随从时，抓一张牌。”下文把该基地认作回合开始额外随从的旧实现、测试和截图均不证明正确规则，原收口结论失效。
+
+本地修补已覆盖反馈代表场景、延迟选目标、反制、离开基地、多目标去重和迪厅舞王复制等定向回归。真实浏览器通过注入牌局后实际打出预备姿势并选择基地上的己方随从，手牌由零张变为两张；最终截图 `test-results/evidence-screenshots/smashup/smashup-zhongguo-boogie-wonderland-base.e2e/摇摆仙境：预备姿势影响己方随从后总共抽两张牌/_runs/e2e-1795612525542-kiffbd/摇摆仙境-行动和基地各抽一张.jpg` 已人工核看。此结果不覆盖真实多人联机或所有特殊行动。另有行动结算后弃牌与触发时序红测，须结合正式规则及完整行动事务继续核对，线上反馈暂不收口。旧审计的漏项是将错误录入及对应实现、截图互相印证，未先核对基地原图和触发条件。
+
+补查 [AEG 原版规则](https://smashup-rulebook.alderac.com/wiki/Disco_Dancers)：基地原文为 “After a player plays a standard action that affects one or more of their minions here, they draw a card.” 官方标为无勘误，另明确从这里移出可触发、移入不触发。中文图漏掉“标准行动”“自己的随从”“一张或多张”和“打出后”，因此图面与英文原版不一致；本轮反馈的预备姿势影响己方随从符合两者，但实现不得把中文图的缺项误作官方规则。版本与触发语义核对完成前仍不收口。
+
+## 2026-11-22 补审回写：旧完成结论失效
+
+本节优先于下文 2026-06-23 的“64 个对象彻底完成”结论。旧报告把代表性 E2E / 截图覆盖误写成全面收口，并且当时的卡牌归属与效果审计有漏项。
+
+- 本轮范围：这四个派系在当前显式实施状态表中未标记，属于用户指定的 152 个已完成全面审计对象补审目标；这不妨碍继续修复已发现的问题。
+- 卡牌归属与数量：卡牌原图索引 42 是《节拍一转》，卡图底标「迪厅舞王」；旧实现把它登记在卡车车神。当前改为迪厅舞王。卡车车神由 13 个定义更正为 12 个，迪厅舞王由 13 个更正为 14 个，两个牌组仍各有 20 张拷贝。
+- 《节拍一转》原始效果原文（`public/assets/i18n/zh-CN/smashup/cards/zhongguo.png`，图集 index `42`）：**“战术 - 节拍一转：使一个随从 +1 战力直到回合结束。每有 1 个随从受到影响，你选择该处 1 个随从 -1 战力直到回合结束。特殊：可以在基地计分前打出。”** 该原图底标明确显示「迪厅舞王」；对应本地裁图为 `temp/smashup-supplemental-audit-card-42-correct-grid.png`。外部对照：[AEG Disco Dancers 规则页](https://smashup-rulebook.alderac.com/wiki/Disco_Dancers)。
+- 《车友聚会》官方效果原文：[AEG Truckers 规则页](https://smashup-rulebook.alderac.com/wiki/Truckers)：“Give one of your minions +1 power until the end of the turn for each action on its base. Special: Play before a base scores and give one of your minions there +2 power for each action on its base instead.” 旧实现只注册 `special`、只数己方行动卡，还把普通打出目标限制在计分基地；当前代码改为普通打出按该基地全部行动卡每张 `+1`，计分前特殊打出按计分基地全部行动卡每张 `+2`，两种模式都只让你选择己方随从。
+- 《节拍一转》旧 E2E 只覆盖特殊响应窗口；现在静态数据和运行时都同时支持普通打出与计分前特殊打出，普通打出可选任意基地随从并在同一基地选择受罚随从。
+- 验证：目标领域测试已通过（见本轮 `zhongguoFactionIntake.test.ts` / `zhongguo-new-factions.test.ts` 运行记录）；普通打出和计分前路径的真实浏览器 E2E 需以当前运行结果补齐。旧总表的“64/64 彻底完成”不得继续用于当前收口判断。
+- 后续审计台账：[`smashup-supplemental-audit-coverage-2026-11-22.md`](smashup-supplemental-audit-coverage-2026-11-22.md) 已建立 152 派系全部卡牌 / 基地对象矩阵；本文件继续记录这四派系的详细原文、问题、消费点与验证结果。
+
 ## 结论等级
 
 本文件证明 `zhongguo` 四派系已经从 intake 合同继续推进到**对象级 L2 行为验证清空待补证 + 64 个对象级 representative L3/L4 真实入口 E2E / 截图证据 + 1 条基地计分服务端命令链补证**。

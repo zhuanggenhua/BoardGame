@@ -602,7 +602,7 @@ describe('僵尸派系能力', () => {
                         makeCard('d4', 'test_card', 'action', '0'),
                     ],
                     discard: [
-                        makeCard('a1', 'zombie_mall_crawl', 'action', '0'),
+                        makeCard('old-mall', 'zombie_mall_crawl', 'action', '0'),
                         makeCard('x1', 'old_discard', 'action', '0'),
                     ],
                 }),
@@ -624,10 +624,19 @@ describe('僵尸派系能力', () => {
         expect(result.success, result.error).toBe(true);
 
         const finalState = result.finalState.core;
+        const allUids = [
+            ...finalState.players['0'].deck,
+            ...finalState.players['0'].discard,
+            ...finalState.players['0'].hand,
+            ...(finalState.resolvingActions ?? []).map(entry => entry.card),
+        ].map(card => card.uid);
+        expect(allUids).toHaveLength(7);
+        expect(new Set(allUids).size).toBe(7);
         const discardUids = finalState.players['0'].discard.map(card => card.uid);
         expect(discardUids).toContain('d1');
         expect(discardUids).toContain('d3');
         expect(discardUids).toContain('a1');
+        expect(discardUids).toContain('old-mall');
         expect(discardUids).toContain('x1');
 
         expect(result.events.some(event => event.type === SU_EVENTS.DECK_REORDERED)).toBe(true);
@@ -649,6 +658,7 @@ describe('僵尸派系能力', () => {
             players: {
                 '0': makePlayer('0', {
                     hand: [makeCard('lord1', 'zombie_lord', 'minion', '0')],
+                    deck: [makeCard('deck-top', 'pirate_cannon', 'action', '0')],
                     discard: [
                         makeCard('disc-w1', 'zombie_walker', 'minion', '0'),
                         makeCard('disc-tz1', 'zombie_tenacious_z', 'minion', '0'),
@@ -675,6 +685,16 @@ describe('僵尸派系能力', () => {
         expect(resolved.finalState.core.players['0'].discard.some(card => card.uid === 'disc-w1')).toBe(false);
         expect(resolved.finalState.core.bases[0].minions.some(minion => minion.uid === 'disc-w1')).toBe(true);
         getSimpleChoicePrompt(resolved.finalState, 'zombie_lord_pick');
+        expect(getPromptOptions(getSimpleChoicePrompt(resolved.finalState, 'zombie_lord_pick')).map(option => option.value)).toEqual(expect.arrayContaining([expect.objectContaining({ cardUid: 'disc-tz1' })]));
+        const kept = respondToPromptOption(resolved.finalState, option => option.value?.action === 'keep', 'walker keep', '0', defaultTestRandom);
+        expect(kept.success, kept.error).toBe(true);
+        expect(getPromptSourceId(getSimpleChoicePrompt(kept.finalState))).toBe('zombie_lord_pick');
+        expect(kept.finalState.core.players['0'].discard.map(card => card.uid)).toContain('disc-tz1');
+        expect(getPromptOptions(getSimpleChoicePrompt(kept.finalState)).map(option => option.value)).toEqual(expect.arrayContaining([expect.objectContaining({ cardUid: 'disc-tz1' })]));
+        const second = respondToPromptOption(kept.finalState, option => option.value?.cardUid === 'disc-tz1', 'zombie lord second empty base', '0', defaultTestRandom);
+        expect(second.success, second.error).toBe(true);
+        expect(second.finalState.core.bases[1].minions.some(minion => minion.uid === 'disc-tz1')).toBe(true);
+        expectNoPrompt(second.finalState);
     });
 
     it('zombie_lord: 选择完成时直接结束；无合格随从时不触发 Prompt', () => {

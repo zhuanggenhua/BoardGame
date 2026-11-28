@@ -47,7 +47,9 @@ type CardChoice = {
     mode?: 'toHand' | 'play';
     baseIndex?: number;
     skip?: boolean;
+    shuffleDeck?: boolean;
 };
+type TeamworkZonesChoice = { selectedDefId: string; zones: CardZone[] };
 type MinionChoice = { minionUid?: string; defId?: string; minionDefId?: string; baseIndex?: number; skip?: boolean };
 type BaseChoice = { baseIndex?: number; skip?: boolean };
 type WoodsmanChoice = {
@@ -82,7 +84,8 @@ type PlayDeckMinionContext = {
     sourceDefId: string;
 };
 
-const GRIMMS_NAMED_MINION_REFERENCES: Record<string, string[]> = {
+// 以下引用依据卡面或发行商规则录入；尚未覆盖所有派系。
+const NAMED_MINION_REFERENCES: Record<string, string[]> = {
     grimms_fairy_tales_hansel: ['grimms_fairy_tales_gretel'],
     grimms_fairy_tales_gretel: ['grimms_fairy_tales_hansel'],
     grimms_fairy_tales_the_other_snow_white: ['grimms_fairy_tales_rose_red'],
@@ -91,7 +94,56 @@ const GRIMMS_NAMED_MINION_REFERENCES: Record<string, string[]> = {
     grimms_fairy_tales_big_bad_wolf: ['grimms_fairy_tales_red_riding_hood'],
     grimms_fairy_tales_prince_charming: ['grimms_fairy_tales_charming_princess'],
     grimms_fairy_tales_charming_princess: ['grimms_fairy_tales_prince_charming'],
-    // 中文原卡图为“这个角色”，没有点名另一张木兰。
+    russian_fairy_tales_the_birch_woman: ['russian_fairy_tales_the_birch'],
+    russian_fairy_tales_the_birch: ['russian_fairy_tales_the_birch_woman'],
+    russian_fairy_tales_the_birch_woman_pod: ['russian_fairy_tales_the_birch'],
+    russian_fairy_tales_the_birch_pod: ['russian_fairy_tales_the_birch_woman'],
+    dino_war_raptor: ['dino_war_raptor'],
+    dino_war_raptor_pod: ['dino_war_raptor'],
+    innsmouth_the_locals: ['innsmouth_the_locals'],
+    innsmouth_the_locals_pod: ['innsmouth_the_locals'],
+    magical_girls_white_magicat: ['magical_girls_power_maid'],
+    magical_girls_black_magicat: ['magical_girls_lunar_captain'],
+    magical_girls_white_magicat_pod: ['magical_girls_power_maid'],
+    magical_girls_black_magicat_pod: ['magical_girls_lunar_captain'],
+    penguins_disguise_penguin: ['penguins_disguise_penguin'],
+    killer_plant_water_lily: ['killer_plant_water_lily'],
+    killer_plant_water_lily_pod: ['killer_plant_water_lily'],
+    zombie_tenacious_z: ['zombie_tenacious_z'],
+    zombie_tenacious_z_pod: ['zombie_tenacious_z'],
+    skeletons_revenant: ['skeletons_revenant'],
+    skeletons_revenant_pod: ['skeletons_revenant'],
+    munchkin_thieves_pickpocket: ['munchkin_thieves_pickpocket'],
+    big_hero_6_microbot_swarm: ['big_hero_6_microbot_swarm'],
+    beauty_and_the_beast_enchanted_objects: ['beauty_and_the_beast_enchanted_objects'],
+    all_stars_gelf: ['all_stars_gelf', 'shapeshifters_gelf'],
+    all_stars_gelf_pod: ['all_stars_gelf', 'shapeshifters_gelf'],
+    shapeshifters_gelf: ['all_stars_gelf', 'shapeshifters_gelf'],
+    shapeshifters_gelf_pod: ['all_stars_gelf', 'shapeshifters_gelf'],
+    gi_gerald_shellback: ['gi_gerald_shellback'],
+    goblins_gobbo: ['goblins_gobbo'],
+    rock_stars_the_monarch: ['rock_stars_groupie'],
+    rock_stars_classic_rocker: ['rock_stars_classic_rocker'],
+    rock_stars_groupie: ['rock_stars_groupie'],
+    teens_brain: ['teens_slacker'],
+    teens_jock: ['teens_prep'],
+    teens_prep: ['teens_brain'],
+    teens_rebel: ['teens_jock', 'teens_rebel'],
+    teens_slacker: ['teens_rebel'],
+    aladdin_palace_guard: ['aladdin_palace_guard'],
+    masters_of_evil_absorbing_man: ['masters_of_evil_absorbing_man'],
+    masters_of_evil_absorbing_man_pod: ['masters_of_evil_absorbing_man'],
+    beauty_and_the_beast_belle: ['beauty_and_the_beast_beast'],
+    beauty_and_the_beast_beast: ['beauty_and_the_beast_belle'],
+    frozen_marshmallow: ['frozen_elsa'],
+    frozen_sven: ['frozen_kristoff'],
+    frozen_anna: ['frozen_elsa', 'frozen_kristoff'],
+    frozen_kristoff: ['frozen_anna', 'frozen_sven'],
+    frozen_elsa: ['frozen_olaf', 'frozen_snowgie', 'frozen_marshmallow'],
+    lion_king_zazu: ['lion_king_mufasa'],
+    lion_king_simba: ['lion_king_mufasa'],
+    lion_king_nala: ['lion_king_lion_cub'],
+    // 中文原卡图写“这个角色”，不是在能力文字中写出“木兰”。
     mulan_mulan: [],
 };
 
@@ -470,10 +522,10 @@ function findMinionChoice(core: SmashUpCore, choice: MinionChoice | undefined): 
 }
 
 function getTeamworkReferencedDefIds(minionDefId: string): string[] {
-    return GRIMMS_NAMED_MINION_REFERENCES[minionDefId] ?? [];
+    return NAMED_MINION_REFERENCES[minionDefId] ?? [];
 }
 
-function collectTeamworkSearchCards(core: SmashUpCore, playerId: PlayerId, selectedMinionDefId: string): Array<CardInstance & { zone: CardZone }> {
+function collectTeamworkSearchCards(core: SmashUpCore, playerId: PlayerId, selectedMinionDefId: string, zones: CardZone[]): Array<CardInstance & { zone: CardZone }> {
     const references = new Set(getTeamworkReferencedDefIds(selectedMinionDefId));
     if (references.size === 0) return [];
     const player = core.players[playerId];
@@ -482,10 +534,10 @@ function collectTeamworkSearchCards(core: SmashUpCore, playerId: PlayerId, selec
         ...player.hand.map(card => ({ ...card, zone: 'hand' as const })),
         ...player.deck.map(card => ({ ...card, zone: 'deck' as const })),
         ...player.discard.map(card => ({ ...card, zone: 'discard' as const })),
-    ].filter(card => references.has(card.defId) && getMinionLikePower(card.defId) !== undefined);
+    ].filter(card => zones.includes(card.zone) && [...references].some(defId => isSameNameDefId(card.defId, defId)) && getMinionLikePower(card.defId) !== undefined);
 }
 
-function buildTeamworkCardOptions(core: SmashUpCore, cards: Array<CardInstance & { zone: CardZone }>) {
+function buildTeamworkCardOptions(core: SmashUpCore, cards: Array<CardInstance & { zone: CardZone }>, shuffleDeck: boolean) {
     const playBases = core.bases.map((_base, baseIndex) => ({ baseIndex, label: baseLabel(core, baseIndex) }));
     return cards.flatMap((card, index) => {
         const zoneLabel = card.zone === 'hand' ? '手牌' : card.zone === 'deck' ? '牌库' : '弃牌堆';
@@ -500,6 +552,7 @@ function buildTeamworkCardOptions(core: SmashUpCore, cards: Array<CardInstance &
                     ownerId: card.owner,
                     zone: card.zone,
                     mode: 'toHand' as const,
+                    shuffleDeck,
                 },
                 displayMode: 'card' as const,
             }];
@@ -513,6 +566,7 @@ function buildTeamworkCardOptions(core: SmashUpCore, cards: Array<CardInstance &
                 zone: card.zone,
                 mode: 'play' as const,
                 baseIndex: base.baseIndex,
+                shuffleDeck,
             },
             displayMode: 'card' as const,
         }));
@@ -523,9 +577,6 @@ function buildTeamworkCardOptions(core: SmashUpCore, cards: Array<CardInstance &
 function teamwork(ctx: AbilityContext): AbilityResult {
     const candidates = ctx.state.bases.flatMap((base, baseIndex) => (
         base.minions
-            .filter(minion => (Object.hasOwn(GRIMMS_NAMED_MINION_REFERENCES, minion.defId)
-                && getTeamworkReferencedDefIds(minion.defId).length === 0)
-                || collectTeamworkSearchCards(ctx.state, ctx.playerId, minion.defId).length > 0)
             .map(minion => ({
                 uid: minion.uid,
                 defId: minion.defId,
@@ -1010,18 +1061,46 @@ export function registerGrimmsFairyTalesInteractionHandlers(): void {
     registerInteractionHandler('grimms_fairy_tales_teamwork', (state, playerId, value, _data, _random, timestamp) => {
         const selected = findMinionChoice(state.core, value as MinionChoice | undefined);
         if (!selected) return { state, events: [] };
-        if (Object.hasOwn(GRIMMS_NAMED_MINION_REFERENCES, selected.minion.defId)
+        if (Object.hasOwn(NAMED_MINION_REFERENCES, selected.minion.defId)
             && getTeamworkReferencedDefIds(selected.minion.defId).length === 0) {
             return { state, events: [buildAbilityFeedback(playerId, 'feedback.teamwork_no_named_minion', timestamp)] };
         }
-        const cards = collectTeamworkSearchCards(state.core, playerId, selected.minion.defId);
-        const options = buildTeamworkCardOptions(state.core, cards);
-        if (options.length === 0) return { state, events: [] };
+        const zones: Array<{ label: string; key: string; value: CardZone[] }> = [
+            { label: '手牌', key: 'hand', value: ['hand'] }, { label: '牌库', key: 'deck', value: ['deck'] },
+            { label: '弃牌堆', key: 'discard', value: ['discard'] }, { label: '手牌和牌库', key: 'hand_deck', value: ['hand', 'deck'] },
+            { label: '手牌和弃牌堆', key: 'hand_discard', value: ['hand', 'discard'] },
+            { label: '牌库和弃牌堆', key: 'deck_discard', value: ['deck', 'discard'] },
+            { label: '手牌、牌库和弃牌堆', key: 'all', value: ['hand', 'deck', 'discard'] },
+        ];
+        const interaction = createSimpleChoice<TeamworkZonesChoice>(
+            `grimms_fairy_tales_teamwork_zones_${timestamp}`, playerId, '团队合作：选择要搜索的牌区',
+            zones.map((zone, index) => ({ id: `zone-${index}`, label: zone.label, labelKey: `ui.teamwork_zone_${zone.key}`,
+                value: { selectedDefId: selected.minion.defId, zones: zone.value } })),
+            { sourceId: 'grimms_fairy_tales_teamwork_zones', autoResolveIfSingle: false, titleKey: 'ui.teamwork_zones_title' },
+        );
+        return { state: queueInteraction(state, interaction), events: [] };
+    });
+
+    registerInteractionHandler('grimms_fairy_tales_teamwork_zones', (state, playerId, value, _data, random, timestamp) => {
+        const choice = value as TeamworkZonesChoice | undefined;
+        if (!choice || !Array.isArray(choice.zones)) return { state, events: [] };
+        const cards = collectTeamworkSearchCards(state.core, playerId, choice.selectedDefId, choice.zones);
+        const shuffleDeck = choice.zones.includes('deck');
+        const options = buildTeamworkCardOptions(state.core, cards, shuffleDeck);
+        const deck = state.core.players[playerId]?.deck ?? [];
+        const inspection = shuffleDeck ? [inspectDeck(playerId, playerId, deck.length, 'grimms_fairy_tales_teamwork', timestamp)] : [];
+        if (options.length === 0) {
+            const shuffled = shuffleDeck ? [{ type: SU_EVENTS.DECK_REORDERED, payload: {
+                playerId, deckUids: random.shuffle([...deck]).map(card => card.uid),
+            }, timestamp } as DeckReorderedEvent] : [];
+            return { state, events: [...inspection, ...shuffled, ...(getTeamworkReferencedDefIds(choice.selectedDefId).length > 0
+                ? [buildAbilityFeedback(playerId, 'feedback.teamwork_no_matching_minion', timestamp)] : [])] };
+        }
         const interaction = createSimpleChoice<CardChoice>(
             `grimms_fairy_tales_teamwork_card_${timestamp}`,
             playerId,
-            `团队合作：选择与${cardLabel(selected.minion.defId)}能力文字匹配的随从`,
-            options,
+            `团队合作：选择与${cardLabel(choice.selectedDefId)}能力文字匹配的随从`,
+            [...options, { id: 'skip', label: '不选择随从', labelKey: 'ui.teamwork_choose_none', value: { skip: true, shuffleDeck } }],
             {
                 sourceId: 'grimms_fairy_tales_teamwork_card',
                 targetType: 'card',
@@ -1029,14 +1108,17 @@ export function registerGrimmsFairyTalesInteractionHandlers(): void {
                 responseValidationMode: 'live',
             },
         );
-        const events = cards.some(card => card.zone === 'deck')
-            ? [inspectDeck(playerId, playerId, state.core.players[playerId]?.deck.length ?? 0, 'grimms_fairy_tales_teamwork', timestamp)]
-            : [];
-        return { state: queueInteraction(state, interaction), events };
+        return { state: queueInteraction(state, interaction), events: inspection };
     });
 
-    registerInteractionHandler('grimms_fairy_tales_teamwork_card', (state, playerId, value, _data, _random, timestamp) => {
+    registerInteractionHandler('grimms_fairy_tales_teamwork_card', (state, playerId, value, _data, random, timestamp) => {
         const selected = value as CardChoice | undefined;
+        const shuffle = (excludedUid?: string): SmashUpEvent[] => selected?.shuffleDeck ? [{
+            type: SU_EVENTS.DECK_REORDERED,
+            payload: { playerId, deckUids: random.shuffle((state.core.players[playerId]?.deck ?? []).filter(card => card.uid !== excludedUid)).map(card => card.uid) },
+            timestamp,
+        } as DeckReorderedEvent] : [];
+        if (selected?.skip) return { state, events: shuffle() };
         const card = findPlayerZoneCard(state.core, playerId, selected);
         if (!card || !selected?.zone || !selected.mode || getMinionLikePower(card.defId) === undefined) {
             return { state, events: [] };
@@ -1044,12 +1126,12 @@ export function registerGrimmsFairyTalesInteractionHandlers(): void {
         if (selected.mode === 'toHand') {
             return selected.zone === 'hand'
                 ? { state, events: [] }
-                : { state, events: [cardTransferredToSelf(card, playerId, 'grimms_fairy_tales_teamwork', timestamp)] };
+                : { state, events: [cardTransferredToSelf(card, playerId, 'grimms_fairy_tales_teamwork', timestamp), ...shuffle(selected.zone === 'deck' ? card.uid : undefined)] };
         }
         if (selected.baseIndex === undefined || !state.core.bases[selected.baseIndex]) return { state, events: [] };
         return {
             state,
-            events: [playMinionFromZoneEvent(state.core, playerId, card, selected.baseIndex, 'grimms_fairy_tales_teamwork', timestamp, selected.zone)],
+            events: [playMinionFromZoneEvent(state.core, playerId, card, selected.baseIndex, 'grimms_fairy_tales_teamwork', timestamp, selected.zone), ...shuffle(selected.zone === 'deck' ? card.uid : undefined)],
         };
     });
     registerInteractionHandler('grimms_fairy_tales_another_story', (state, playerId, value, _data, random, timestamp) => {

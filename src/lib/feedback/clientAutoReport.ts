@@ -8,6 +8,7 @@ import {
     getCurrentGameFeedbackReplayTriggerReference,
 } from './gameFeedbackContext';
 import { setLastErrorContext } from './errorContext';
+import { parsePublicErrorSource } from '../../shared/publicErrorLocation';
 import { deliverFeedbackWithRetry, FeedbackDeliveryHttpError } from './feedbackDelivery';
 import { prepareFeedbackReplayCapture, requestFeedbackReplayCapture } from './feedbackReplayBridge';
 import {
@@ -360,6 +361,8 @@ export async function reportClientAutoFeedbackOnce(signature: string, payload: C
     setLastErrorContext({
         name: payload.errorName,
         causeName: payload.causeName,
+        causeSource: payload.causeSource && parsePublicErrorSource(payload.causeSource)
+            ? payload.causeSource : undefined,
         message: payload.errorMessage,
         stack: combinedStack,
         source: payload.errorSource,

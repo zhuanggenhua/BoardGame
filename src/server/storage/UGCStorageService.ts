@@ -6,7 +6,8 @@
  */
 
 import { writeFileSync, mkdirSync, existsSync, unlinkSync } from 'fs';
-import { dirname, join } from 'path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'path';
+import { lstat, realpath, rm } from 'fs/promises';
 import type { S3Client } from '@aws-sdk/client-s3';
 
 export interface UploadOptions {
@@ -130,6 +131,57 @@ export class UGCStorageService {
     }
     // 兼容只传 relativePath 的情况
     return url;
+  }
+
+  /** 删除一个投稿自己的附件目录，禁止从 URL 或作品名推导清理前缀。 */
+  async deleteSubmissionAssets(userId: string, submissionId: string): Promise<void> {
+    if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(submissionId)) throw new Error('投稿资源清理标识无效');
+    return this.deletePackageAssets(userId, `submission-${submissionId}`);
+  }
+
+  /** 清理某个认证账号为指定外部作品上传的封面和规则文件。 */
+  async deleteExternalGameAssets(userId: string, gameId: string): Promise<void> {
+    if (!/^external-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(gameId)) throw new Error('作品资源清理标识无效');
+    return this.deletePackageAssets(userId, `external-${gameId}`);
+  }
+
+  private async deletePackageAssets(userId: string, packageId: string): Promise<void> {
+    if (!/^[a-zA-Z0-9_-]{1,128}$/.test(userId)) throw new Error('投稿资源清理标识无效');
+    const prefix = `ugc/${userId}/${packageId}/`;
+    if (this.config.mode === 'object-storage') {
+      if (!this.config.s3Client || !this.config.bucketName) throw new Error('对象存储未配置');
+      const { ListObjectsV2Command, DeleteObjectsCommand } = await import('@aws-sdk/client-s3');
+      const objects: Array<{ Key: string }> = [];
+      let continuation: string | undefined;
+      do {
+        const page = await this.config.s3Client.send(new ListObjectsV2Command({ Bucket: this.config.bucketName, Prefix: prefix, ContinuationToken: continuation }));
+        for (const item of page.Contents ?? []) {
+          if (!item.Key?.startsWith(prefix)) throw new Error('对象存储返回了投稿范围以外的资源');
+          objects.push({ Key: item.Key });
+        }
+        if (page.IsTruncated && !page.NextContinuationToken) throw new Error('无法继续读取投稿资源');
+        continuation = page.IsTruncated ? page.NextContinuationToken : undefined;
+      } while (continuation);
+      for (let i = 0; i < objects.length; i += 1000) {
+        const result = await this.config.s3Client.send(new DeleteObjectsCommand({ Bucket: this.config.bucketName, Delete: { Objects: objects.slice(i, i + 1000) } }));
+        if (result.Errors?.length) throw new Error('部分投稿资源清理失败');
+      }
+      return;
+    }
+    const root = resolve(this.config.localPath || join(process.cwd(), 'uploads'));
+    const target = resolve(root, ...prefix.split('/').filter(Boolean));
+    const expected = ['ugc', userId, packageId].join(sep);
+    if (relative(root, target) !== expected || isAbsolute(relative(root, target))) throw new Error('投稿资源清理路径无效');
+    const info = await lstat(target).catch(error => {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+      throw error;
+    });
+    if (!info) return;
+    if (!info.isDirectory() || info.isSymbolicLink()) throw new Error('投稿资源目录不是普通目录');
+    const actualRoot = await realpath(root);
+    const actualTarget = await realpath(target);
+    if (relative(actualRoot, actualTarget) !== expected) throw new Error('投稿资源目录包含符号链接');
+    await rm(target, { recursive: true, force: true });
   }
 
   /**

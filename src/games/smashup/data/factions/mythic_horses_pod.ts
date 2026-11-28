@@ -108,6 +108,7 @@ export const MYTHIC_HORSES_POD_ACTIONS: ActionCardDef[] = [
         abilityTags: ['ongoing'],
         ongoingTarget: 'minion',
         playNeedsMinion: true,
+        playTargetMinionController: 'self',
         count: 2,
         previewRef: { type: 'atlas', atlasId: SMASHUP_ATLAS_IDS.MYTHIC_HORSES_POD_CARDS, index: 5 },
     },

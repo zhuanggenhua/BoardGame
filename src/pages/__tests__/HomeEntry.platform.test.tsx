@@ -43,23 +43,18 @@ describe('HomeEntry style selection', () => {
         await waitFor(() => expect(screen.getByTestId('location').textContent).not.toContain('homeStyle'));
         expect(screen.getByTestId('location').textContent).toContain('game=betrayal');
         expect(screen.getByTestId('location').textContent).toContain('section=library');
-        expect(window.localStorage.getItem('bg_home_entry_style')).toBe('modern');
         expect(window.localStorage.getItem('unrelated-setting')).toBe('keep-me');
         expect(document.documentElement.dataset.homeEntryStyle).toBe('modern');
     });
 
-    it('switches the active homepage and stores the selection for refresh', async () => {
+    it('keeps the modern homepage when a legacy classic preference is written', () => {
         render(<MemoryRouter initialEntries={['/']}><HomeEntry /><Location /></MemoryRouter>);
 
         expect(screen.getByTestId('active-home-style').textContent).toBe('modern');
         act(() => persistHomeEntryStyle('classic'));
 
-        await waitFor(() => expect(screen.getByTestId('active-home-style').textContent).toBe('classic'));
+        expect(screen.getByTestId('active-home-style').textContent).toBe('modern');
         expect(window.localStorage.getItem('bg_home_entry_style')).toBe('classic');
-        expect(document.body.dataset.homeEntryStyle).toBe('classic');
-
-        act(() => persistHomeEntryStyle('modern'));
-        await waitFor(() => expect(screen.getByTestId('active-home-style').textContent).toBe('modern'));
-        expect(window.localStorage.getItem('bg_home_entry_style')).toBe('modern');
+        expect(document.body.dataset.homeEntryStyle).toBe('modern');
     });
 });

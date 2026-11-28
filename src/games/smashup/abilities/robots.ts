@@ -16,9 +16,11 @@ import {
     buildStandardDrawEventsFromRuntimeContext,
     buildStandardDrawEvents,
     buildValidatedDestroyEvents,
+    markSimultaneousDestroyBatch,
 } from '../domain/abilityHelpers';
+import { reduceDestroyBatchFrame } from '../domain/destroyBatchFrame';
 import { SU_EVENTS } from '../domain/types';
-import type { SmashUpEvent, MinionPlayedEvent, SmashUpCore, CardInstance } from '../domain/types';
+import type { SmashUpEvent, MinionPlayedEvent, MinionDestroyedEvent, SmashUpCore, CardInstance } from '../domain/types';
 import type { MinionCardDef } from '../domain/types';
 import { registerProtection, registerTrigger } from '../domain/ongoingEffects';
 import { getCardDef, getBaseDef } from '../data/cards';
@@ -599,8 +601,7 @@ function robotNukebotOnDestroy(ctx: AbilityContext): AbilityResult {
     );
     if (targets.length === 0) return { events: [] };
 
-    return {
-        events: targets.flatMap((target) => buildValidatedDestroyEvents(ctx.state, {
+    const events = targets.flatMap((target) => buildValidatedDestroyEvents(ctx.state, {
             minionUid: target.uid,
             minionDefId: target.defId,
             fromBaseIndex: ctx.baseIndex,
@@ -613,8 +614,15 @@ function robotNukebotOnDestroy(ctx: AbilityContext): AbilityResult {
             sourceControllerId: ctx.playerId,
             sourceBaseIndex: ctx.baseIndex,
             sourceKind: 'nonAction',
-        })),
-    };
+        }));
+    const parentFrameId = ctx.destroyBatchBodyOrigin?.batchId ?? ctx.destroyBodyParentFrameId;
+    if (!parentFrameId || !ctx.matchState.sys.resolution?.frames.some(frame => frame.id === parentFrameId)) return { events };
+    const id = `${parentFrameId}:onDestroy:${ctx.cardUid}:robot_nukebot`;
+    const marked = markSimultaneousDestroyBatch(events, id);
+    const members = marked.filter((event): event is MinionDestroyedEvent => event.type === SU_EVENTS.MINION_DESTROYED && event.payload.destroyBatch?.id === id);
+    if (members.length < 2) return { events: marked };
+    const opened = { type: SU_EVENTS.DESTROY_BATCH_OPENED, payload: { id, parentFrameId, members }, timestamp: ctx.now } as const;
+    return { events: [opened, ...marked], matchState: reduceDestroyBatchFrame(ctx.matchState, opened) };
 }
 
 // ============================================================================

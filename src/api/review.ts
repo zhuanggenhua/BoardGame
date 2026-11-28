@@ -1,17 +1,16 @@
 import { AUTH_API_URL } from '../config/server';
 
 export interface Review {
-    _id: string;
+    id: string;
     user: {
-        _id: string;
+        id: string;
         username: string;
         avatar?: string;
-    };
-    gameId: string;
-    isPositive: boolean;
+    } | null;
+    isPositive?: boolean;
+    starRating?: number;
     content?: string;
     createdAt: string;
-    updatedAt: string;
 }
 
 export interface ReviewStats {
@@ -20,6 +19,8 @@ export interface ReviewStats {
     negative: number;
     total: number;
     rate: number;
+    starCount: number;
+    averageStars: number | null;
 }
 
 export interface ReviewListResponse {
@@ -69,11 +70,11 @@ export const fetchMyReview = async (gameId: string): Promise<Review | null> => {
     return response.json();
 };
 
-export const createReview = async (gameId: string, isPositive: boolean, content?: string): Promise<Review> => {
+export const createReview = async (gameId: string, starRating: number, content?: string): Promise<Review> => {
     const response = await fetch(`${AUTH_API_URL}/reviews/${gameId}`, {
         method: 'POST',
         headers: getAuthHeaders(),
-        body: JSON.stringify({ isPositive, content }),
+        body: JSON.stringify({ starRating, content }),
     });
     if (!response.ok) {
         const error = await response.json();

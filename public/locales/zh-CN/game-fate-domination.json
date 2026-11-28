@@ -10,12 +10,14 @@
   "ui": {
     "fieldAttackChoice": {"place":"放置在战场","close":"关闭此牌"},
     "investigationChoice": {"label":"调查手牌","prompt":"点一张牌放回 {{name}} 的牌库顶","empty":"{{name}}没有手牌","card":"放回牌库顶 {{name}}","keep":"保留手牌","done":"完成","target":"调查 {{name}}","chooseTarget":"选择要调查的玩家"},
-    "chariotChoice": {"label":"选择神威车轮事件","prompt":"选择一张事件牌放入战场","card":"选择事件 {{name}}"},
+    "chariotChoice": {"label":"选择神威车轮事件","prompt":"选择一张事件牌放入{{location}}","card":"选择事件 {{name}}"},
     "board": {
       "cancelDeployment": "取消部署",
       "cancelMovement": "取消移动",
       "confirmAttack": "确认攻击",
       "confirmRiding": "确认坐骑召唤",
+      "confirmRidingAndContinue": "确认并继续行动",
+      "confirmRidingAndEnd": "确认并结束行动",
       "chooseChariotTarget": "选择所在地点的事件牌",
       "confirmDeploymentTo": "确认部署至{{location}}",
       "confirmMoveTo": "确认移动至{{location}}",
@@ -148,6 +150,7 @@
       "victoryMarker": "玩家 {{seat}}：{{points}} 战果",
       "defeated": "败北",
       "reset": "复位",
+      "loading": "地图资源加载中…",
       "shintoEvents": "新都事件",
       "miyamaEvents": "深山町事件"
     },

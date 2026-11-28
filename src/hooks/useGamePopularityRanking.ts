@@ -8,6 +8,7 @@ export type GamePopularityRankingStatus = 'disabled' | 'loading' | 'success' | '
 export type GamePopularityRankingResult = {
     status: GamePopularityRankingStatus;
     popularityByGameId: Record<string, number>;
+    durationByGameId: Record<string, number>;
     error?: string;
 };
 
@@ -67,17 +68,18 @@ export const useGamePopularityRanking = (enabled = true): GamePopularityRankingR
     const [ranking, setRanking] = React.useState<GamePopularityRankingResult>(() => ({
         status: enabled ? 'loading' : 'disabled',
         popularityByGameId: {},
+        durationByGameId: {},
     }));
 
     React.useEffect(() => {
         if (!enabled) {
-            setRanking({ status: 'disabled', popularityByGameId: {} });
+            setRanking({ status: 'disabled', popularityByGameId: {}, durationByGameId: {} });
             return undefined;
         }
 
         const controller = new AbortController();
 
-        setRanking({ status: 'loading', popularityByGameId: {} });
+        setRanking({ status: 'loading', popularityByGameId: {}, durationByGameId: {} });
 
         void fetchAdminStats({ signal: controller.signal })
             .then((data) => {
@@ -87,6 +89,12 @@ export const useGamePopularityRanking = (enabled = true): GamePopularityRankingR
                 setRanking({
                     status: 'success',
                     popularityByGameId: buildBalancedPopularityByGameId(data.playTimeStats),
+                    durationByGameId: data.playTimeStats.reduce<Record<string, number>>((totals, stat) => {
+                        const id = stat.gameName?.trim().toLowerCase();
+                        const duration = Number(stat.totalDuration);
+                        if (id && Number.isFinite(duration) && duration > 0) totals[id] = (totals[id] ?? 0) + duration;
+                        return totals;
+                    }, {}),
                 });
             })
             .catch((error) => {
@@ -97,6 +105,7 @@ export const useGamePopularityRanking = (enabled = true): GamePopularityRankingR
                 setRanking({
                     status: 'failed',
                     popularityByGameId: {},
+                    durationByGameId: {},
                     error: error instanceof Error ? error.message : '加载游戏热度失败',
                 });
             });

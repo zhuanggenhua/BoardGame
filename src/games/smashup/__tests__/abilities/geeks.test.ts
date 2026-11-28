@@ -1601,6 +1601,77 @@ describe('极客派系隐藏实现批', () => {
         expect(resolved.finalState.core.players['0'].discard.map((card) => card.uid).sort()).toEqual(['deck-2', 'hand-0']);
     });
 
+    it('桌游桌抽牌被南瓜灯改投弃牌时，只要求弃掉实际手牌', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', {
+                    hand: [makeCard('existing', 'wizard_zap', 'action', '0')],
+                    deck: [makeCard('drawn', 'pirate_first_mate', 'minion', '0')],
+                }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_tabletop', [makeMinion('host', 'nightmare_before_christmas_sally', '0', 3, {
+                attachedActions: [{ uid: 'jack', defId: 'nightmare_before_christmas_jack_o_lantern_in_the_box', ownerId: '1' }],
+            })])],
+        });
+        const triggered = triggerBaseAbilityWithMS('base_tabletop', 'afterScoring', {
+            state: core, baseIndex: 0, baseDefId: 'base_tabletop', playerId: '0',
+            rankings: [{ playerId: '0', power: 10, vp: 4 }], random: fixedRandom as any, now: 1000,
+        });
+        const committedEvents = triggered.events.map(event => interceptEvent(core, event as any) ?? event);
+        const afterDrawState = resumeTableTopAfterDraw(triggered, core, committedEvents);
+        expect(afterDrawState.core.players['0'].hand.map(card => card.uid)).toEqual(['existing']);
+        const prompt = getSimpleChoicePrompt(afterDrawState, 'base_tabletop');
+        expect(getPromptMulti(prompt)).toEqual({ min: 1, max: 1 });
+        const options = getPromptOptionsGenerator(prompt)?.(afterDrawState, prompt.data) ?? [];
+        const resolved = respondToPromptOptions(afterDrawState, [options[0].id], '0', fixedRandom as any);
+        expect(resolved.success, resolved.error).toBe(true);
+        expect(resolved.finalState.core.players['0'].discard.map(card => card.uid).sort()).toEqual(['drawn', 'existing']);
+    });
+
+    it('桌游桌抽牌被改投弃牌且没有原手牌时不创建弃牌选择', () => {
+        const core = makeState({
+            players: { '0': makePlayer('0', { deck: [makeCard('drawn', 'wizard_zap', 'action', '0')] }), '1': makePlayer('1') },
+            bases: [makeBase('base_tabletop', [makeMinion('host', 'nightmare_before_christmas_sally', '0', 3, {
+                attachedActions: [{ uid: 'jack', defId: 'nightmare_before_christmas_jack_o_lantern_in_the_box', ownerId: '1' }],
+            })])],
+        });
+        const triggered = triggerBaseAbilityWithMS('base_tabletop', 'afterScoring', {
+            state: core, baseIndex: 0, baseDefId: 'base_tabletop', playerId: '0',
+            rankings: [{ playerId: '0', power: 10, vp: 4 }], random: fixedRandom as any, now: 1000,
+        });
+        const committed = triggered.events.map(event => interceptEvent(core, event as any) ?? event);
+        const afterDraw = resumeTableTopAfterDraw(triggered, core, committed);
+        expect(afterDraw.core.players['0'].discard.map(card => card.uid)).toEqual(['drawn']);
+        expect(getPromptsBySourceId(afterDraw, 'base_tabletop')).toHaveLength(0);
+    });
+
+    it('真实计分流程中桌游桌按南瓜灯替代后的手牌数要求弃牌', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { hand: [makeCard('existing', 'wizard_zap', 'action', '0')],
+                    deck: [makeCard('drawn', 'pirate_first_mate', 'minion', '0')] }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_tabletop', [makeMinion('winner', 'wizard_neophyte', '0', 30)]),
+                makeBase('base_a', [makeMinion('host', 'nightmare_before_christmas_sally', '0', 3, {
+                    attachedActions: [{ uid: 'jack', defId: 'nightmare_before_christmas_jack_o_lantern_in_the_box', ownerId: '1' }],
+                })])],
+        });
+        const scored = runCommand(makeMatchState(core), { type: 'ADVANCE_PHASE', playerId: '0', payload: undefined } as any, fixedRandom as any);
+        expect(scored.success, scored.error).toBe(true);
+        const prompt = getSimpleChoicePrompt(scored.finalState, 'base_tabletop');
+        expect(getPromptMulti(prompt)).toEqual({ min: 1, max: 1 });
+        expect(scored.finalState.core.players['0'].discard.map(card => card.uid)).toContain('drawn');
+        const options = getPromptOptionsGenerator(prompt)?.(scored.finalState, prompt.data) ?? [];
+        const resolved = respondToPromptOptions(scored.finalState, [options[0].id], '0', fixedRandom as any);
+        expect(resolved.success, resolved.error).toBe(true);
+        expect(resolved.events).toContainEqual(expect.objectContaining({
+            type: SU_EVENTS.CARDS_DISCARDED,
+            payload: expect.objectContaining({ playerId: '0', cardUids: ['existing'] }),
+        }));
+    });
+
     it('桌游桌在抽牌后只有 1 张手牌时也必须由玩家选择弃牌，不能自动弃掉', () => {
         const core = makeState({
             players: {

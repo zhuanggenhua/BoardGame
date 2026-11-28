@@ -100,7 +100,8 @@ describe('相扑手无标签随从的出牌时机', () => {
         const first = respondToPromptOption(chosenCards.finalState, option => option.value?.minionUid === 'own-a', '炖肉第一个指示物给随从 A', '0');
         expect(first.success, first.error).toBe(true);
         expect(getFirstPrompt(first.finalState)).toBeDefined();
-        const second = respondToPromptOption(first.finalState, option => option.value?.minionUid === 'own-b', '炖肉第二个指示物给随从 B', '0');
+        expect(getFirstPrompt(first.finalState)?.id).not.toBe(getFirstPrompt(chosenCards.finalState)?.id);
+        const second = respondToPromptOption(JSON.parse(JSON.stringify(first.finalState)), option => option.value?.minionUid === 'own-b', '炖肉第二个指示物给随从 B', '0');
         expect(second.success, second.error).toBe(true);
         expect(second.finalState.core.bases[0].minions.map(minion => minion.powerCounters ?? 0)).toEqual([1, 1]);
     });

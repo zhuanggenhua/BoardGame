@@ -32,6 +32,8 @@ function dedupeActivatableAbilities(
             ability.window ?? '*',
             ability.sourceScope ?? '*',
             ability.useRequirement ?? '*',
+            ability.userScope ?? '*',
+            ability.useLimit ?? '*',
         ].join(':');
         if (seen.has(key)) continue;
         seen.add(key);
@@ -106,6 +108,21 @@ export function getCardActivatableAbilities(
     options: SmashUpActivationLookupOptions = {},
 ): SmashUpActivatableAbility[] {
     return getCardDefActivatableAbilities(getCardDef(defId), options);
+}
+
+export function canPlayerActivateBoardTalent(defId: string, playerId: string, controllerId: string): boolean {
+    if (playerId === controllerId) return true;
+    return getCardActivatableAbilities(defId).some(ability =>
+        ability.kind === 'talent'
+        && ability.zone === 'board'
+        && ability.userScope === 'currentPlayer');
+}
+
+export function isBoardTalentRepeatable(defId: string): boolean {
+    return getCardActivatableAbilities(defId).some(ability =>
+        ability.kind === 'talent'
+        && ability.zone === 'board'
+        && ability.useLimit === 'repeatable');
 }
 
 export function hasCardActivatableAbility(

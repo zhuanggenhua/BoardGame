@@ -1,8 +1,10 @@
 import { spawnSync as defaultSpawnSync } from 'node:child_process';
+import { buildMongoNodeProgram } from './mongo-node-client.mjs';
 
 export const DEFAULT_FEEDBACK_BASE_URL = 'https://api.easyboardgame.top';
 export const DEFAULT_MONGO_SSH_TARGET = 'admin@8.148.71.102';
-export const DEFAULT_MONGO_COMMAND = 'docker exec -i boardgame-mongodb mongosh --quiet boardgame';
+// 在 Web 容器使用现有驱动，避免客户端进程占用 MongoDB 512 MB cgroup；跨进程查询仍需串行。
+export const DEFAULT_MONGO_COMMAND = 'flock -n -E 75 /tmp/boardgame-feedback-mongo.lock docker exec -i boardgame-web node';
 
 const VALID_STATUSES = new Set(['open', 'in_progress', 'resolved', 'closed']);
 const OBJECT_ID_RE = /^[0-9a-fA-F]{24}$/;
@@ -85,7 +87,9 @@ function buildStatusPayload({ status, closedReason, resolvedMethod }) {
 }
 
 async function updateViaHttp({ baseUrl, token, id, status, closedReason, resolvedMethod, fetchImpl }) {
-    const response = await fetchImpl(`${baseUrl}/admin-api/feedback/${id}/status`, {
+    const capability = await fetchImpl(`${baseUrl}/admin-api/feedback/scope-capabilities`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!capability.ok || (await capability.json()).platformOnly !== 1) throw new Error('反馈接口不支持源端排除外部游戏，停止回写');
+    const response = await fetchImpl(`${baseUrl}/admin-api/feedback/${id}/status?externalPublic=false`, {
         method: 'PATCH',
         headers: {
             'Content-Type': 'application/json',
@@ -142,19 +146,21 @@ function buildMongoUpdate({ id, status, closedReason, resolvedMethod }) {
     };
 }
 
-function buildMongoScript(updateSpecs) {
+export function buildMongoScript(updateSpecs) {
     const inputs = Array.isArray(updateSpecs) ? updateSpecs : [updateSpecs];
-    return `
+    return buildMongoNodeProgram(`
 const inputs = ${JSON.stringify(inputs)};
-function applyFeedbackStatusUpdate(input) {
+const feedbacks = db.collection('feedbacks');
+const externalNames = await db.collection('externalgamerecords').distinct('name');
+async function applyFeedbackStatusUpdate(input) {
 input.set.updatedAt = new Date(input.set.updatedAt);
-const filter = { _id: ObjectId(input.id) };
-const current = db.feedbacks.findOne(filter, {
+const filter = { _id: new ObjectId(input.id), $nor: [{gameId:/^external-/i},{'clientContext.gameId':/^external-/i},{gameName:/^external-/i},{gameName:{$in:externalNames},gameId:{$in:[null,'']},'clientContext.gameId':{$in:[null,'']}}] };
+const current = await feedbacks.findOne(filter, { projection: {
   _id: 1,
   source: 1,
   reporterType: 1,
   aggregationKey: 1
-});
+} });
 if (!current) {
   return {
     id: input.id,
@@ -169,11 +175,11 @@ if (
   && current.aggregationKey
   && (current.source === 'online-ai-watchdog' || current.reporterType === 'system')
 ) {
-  const conflictingActive = db.feedbacks.findOne({
-    _id: { $ne: ObjectId(input.id) },
+  const conflictingActive = await feedbacks.findOne({
+    _id: { $ne: new ObjectId(input.id) },
     aggregationActiveKey: current.aggregationKey,
     status: { $in: ['open', 'in_progress', 'resolved'] }
-  }, { _id: 1 });
+  }, { projection: { _id: 1 } });
   if (conflictingActive) {
     if (current.source !== 'infra-cpu-watch') {
       throw new Error('同一聚合键已存在活跃反馈，不能直接重新打开归档记录');
@@ -186,15 +192,15 @@ const update = { $set: input.set };
 if (input.unset && Object.keys(input.unset).length > 0) {
   update.$unset = input.unset;
 }
-const result = db.feedbacks.updateOne(filter, update);
-const doc = db.feedbacks.findOne(filter, {
+const result = await feedbacks.updateOne(filter, update);
+const doc = await feedbacks.findOne(filter, { projection: {
   _id: 1,
   status: 1,
   closedReason: 1,
   resolvedMethod: 1,
   aggregationActiveKey: 1,
   updatedAt: 1
-});
+} });
 return {
   id: input.id,
   acknowledged: result.acknowledged,
@@ -211,15 +217,15 @@ return {
 };
 }
 
-const results = inputs.map(applyFeedbackStatusUpdate);
-print(JSON.stringify({
+const results = [];
+for (const input of inputs) results.push(await applyFeedbackStatusUpdate(input));
+console.log(JSON.stringify({
   acknowledged: results.every((item) => item.acknowledged),
   matchedCount: results.reduce((sum, item) => sum + item.matchedCount, 0),
   modifiedCount: results.reduce((sum, item) => sum + item.modifiedCount, 0),
   results
 }));
-quit(0);
-`;
+`);
 }
 
 function parseMongoResult(stdout) {
@@ -265,6 +271,9 @@ function updateManyViaMongoSsh({
         throw result.error;
     }
     if (result.status !== 0) {
+        if (result.status === 75) {
+            throw new Error('生产反馈 Mongo 正被其他反馈操作使用；未启动并发查询，请稍后重试');
+        }
         throw new Error(
             [
                 `生产 Mongo 回写失败，ssh 退出码 ${result.status}`,

@@ -1,6 +1,6 @@
 import {
  createSimpleChoice, queueInteraction, type PromptOption } from '../../../engine/systems/InteractionSystem';
-import type { MatchState, PlayerId } from '../../../engine/types';
+import type { MatchState, PlayerId, RandomFn } from '../../../engine/types';
 import { registerAbilityProgram } from '../domain/abilityRegistry';
 import type { AbilityContext, AbilityResult } from '../domain/abilityRegistry';
 import {
@@ -28,6 +28,7 @@ import { registerActiveBaseAbility, registerBaseAbility } from '../domain/baseAb
 import type { BaseAbilityContext } from '../domain/baseAbilities';
 import {
     registerCardAbilitySuppression,
+    registerInterceptor,
     registerTrigger,
 } from '../domain/ongoingEffects';
 import type { TriggerContext, TriggerResult } from '../domain/ongoingEffects';
@@ -40,6 +41,7 @@ import type {
     CardSuppressedEvent,
     MinionMetadataUpdatedEvent,
     MinionOnBase,
+    OngoingDetachedEvent,
     OngoingAttachedEvent,
     SmashUpCore,
     SmashUpEvent,
@@ -52,7 +54,6 @@ import {
     collectBaseModifiers,
     collectMinions,
     cardToDeckTop,
-    firstOtherBaseIndex,
     getActionControllerId,
     isBaseModifier,
     moveMinionToBase,
@@ -122,6 +123,8 @@ type MinionChoice = {
     baseIndex: number;
 };
 
+type MoveCardChoice = MinionChoice | BaseModifierChoice | SkipChoice;
+
 type SkipChoice = {
     skip: true;
 };
@@ -145,7 +148,13 @@ type MovePromptContext = WreckPromptContext & {
     reason: typeof ESCAPE_POD | typeof SUGAR_RUSH;
     maxCount: number;
     addTempPowerAfterMove: boolean;
+    moveFromBaseIndex?: number;
     destinationBaseIndex?: number;
+};
+
+type MovePairChoice = {
+    fromBaseIndex: number;
+    toBaseIndex: number;
 };
 
 type KingCandyPromptContext = WreckPromptContext & {
@@ -158,6 +167,16 @@ type CyBugInfestationContext = WreckPromptContext & {
     originalBaseDefId: string;
     originalBaseInstanceId?: string;
 };
+
+type TheDumpAfterScoringContext = {
+    matchState: MatchState<SmashUpCore>;
+    baseIndex: number;
+    playerOrder: PlayerId[];
+    playerCursor: number;
+    now: number;
+};
+
+type TheDumpAfterScoringChoice = BaseModifierChoice | SkipChoice;
 
 type WreckSourceContext = Pick<WreckPromptContext, 'playerId' | 'sourceCardUid' | 'sourceDefId' | 'sourceBaseIndex' | 'now'>;
 
@@ -188,19 +207,27 @@ function firstOwnMinionHere(ctx: AbilityContext) {
 function collectBaseModifierPromptOptions(
     core: SmashUpCore,
     baseIndex: number,
+    controllerId?: PlayerId,
 ): PromptOption<BaseModifierChoice>[] {
-    return collectBaseModifiers(core, baseIndex).map((entry, index) => ({
-        id: `base-modifier-${index}-${entry.action.uid}`,
-        label: `${cardLabel(entry.action.defId)} @ ${baseLabel(core, baseIndex)}`,
-        value: {
-            cardUid: entry.action.uid,
-            defId: entry.action.defId,
-            ownerId: entry.action.ownerId,
-            baseIndex,
-        },
-        displayMode: 'card' as const,
-        _source: 'field' as const,
-    }));
+    return collectBaseModifiers(core, baseIndex)
+        .filter(entry => controllerId === undefined || getActionControllerId(entry.action) === controllerId)
+        .map((entry, index) => ({
+            id: `base-modifier-${index}-${entry.action.uid}`,
+            label: `${cardLabel(entry.action.defId)} @ ${baseLabel(core, baseIndex)}`,
+            value: {
+                cardUid: entry.action.uid,
+                defId: entry.action.defId,
+                ownerId: entry.action.ownerId,
+                baseIndex,
+            },
+            displayMode: 'card' as const,
+            _source: 'field' as const,
+        }));
+}
+
+function playerHasEscapePodCardAtBase(core: SmashUpCore, baseIndex: number, playerId: PlayerId): boolean {
+    return (core.bases[baseIndex]?.minions ?? []).some(minion => minion.controller === playerId)
+        || collectBaseModifiers(core, baseIndex).some(entry => getActionControllerId(entry.action) === playerId);
 }
 
 function collectDiscardBaseModifierOptions(
@@ -281,6 +308,38 @@ function collectOtherBaseOptions(core: SmashUpCore, baseIndex: number): PromptOp
     ) as PromptOption<BaseChoice>[];
 }
 
+function collectMovePairOptions(
+    core: SmashUpCore,
+    playerId: PlayerId,
+    modifierBaseIndex: number,
+): PromptOption<MovePairChoice>[] {
+    const options: PromptOption<MovePairChoice>[] = [];
+    const onModifierBase = core.bases[modifierBaseIndex];
+    if (!onModifierBase) return options;
+    const hasOwnMinionAtModifierBase = onModifierBase.minions.some(minion => minion.controller === playerId);
+
+    for (const [baseIndex, otherBase] of core.bases.entries()) {
+        if (baseIndex === modifierBaseIndex) continue;
+        if (hasOwnMinionAtModifierBase) {
+            options.push({
+                id: `move-from-modifier-base-${baseIndex}`,
+                label: `${baseLabel(core, modifierBaseIndex)} → ${baseLabel(core, baseIndex)}`,
+                value: { fromBaseIndex: modifierBaseIndex, toBaseIndex: baseIndex },
+                displayMode: 'button',
+            });
+        }
+        if (otherBase.minions.some(minion => minion.controller === playerId)) {
+            options.push({
+                id: `move-to-modifier-base-${baseIndex}`,
+                label: `${baseLabel(core, baseIndex)} → ${baseLabel(core, modifierBaseIndex)}`,
+                value: { fromBaseIndex: baseIndex, toBaseIndex: modifierBaseIndex },
+                displayMode: 'button',
+            });
+        }
+    }
+    return options;
+}
+
 function skipPromptOption(label = '跳过'): PromptOption<SkipChoice> {
     return {
         id: 'skip',
@@ -351,19 +410,29 @@ function queueSugarRushRacerMovePrompt(ctx: TriggerContext, racer: MinionOnBase)
     return { events: [], matchState: queueInteraction(ctx.matchState, interaction) };
 }
 
-function collectMoveMinionOptions(
+function collectMoveCardOptions(
     core: SmashUpCore,
     playerId: PlayerId,
-    baseIndex: number,
-): PromptOption<MinionChoice | SkipChoice>[] {
-    const candidates = (core.bases[baseIndex]?.minions ?? [])
+    fromBaseIndex: number,
+    reason: typeof ESCAPE_POD | typeof SUGAR_RUSH,
+): PromptOption<MoveCardChoice>[] {
+    const candidates = (core.bases[fromBaseIndex]?.minions ?? [])
         .filter(minion => minion.controller === playerId)
         .map(minion => ({
             uid: minion.uid,
             defId: minion.defId,
-            baseIndex,
-            label: getMinionDef(minion.defId)?.name ?? minion.defId,
+            baseIndex: fromBaseIndex,
+            label: `${getMinionDef(minion.defId)?.name ?? minion.defId} @ ${baseLabel(core, fromBaseIndex)}`,
         }));
+    const minionOptions = buildMinionTargetOptions(candidates, {
+        state: core,
+        sourcePlayerId: playerId,
+        sourceKind: 'nonAction',
+        semanticRole: 'reference',
+    }) as PromptOption<MinionChoice>[];
+    const baseModifierOptions = reason === ESCAPE_POD
+        ? collectBaseModifierPromptOptions(core, fromBaseIndex, playerId)
+        : [];
     return [
         {
             id: 'skip',
@@ -372,17 +441,13 @@ function collectMoveMinionOptions(
             value: { skip: true },
             displayMode: 'button' as const,
         },
-        ...(buildMinionTargetOptions(candidates, {
-            state: core,
-            sourcePlayerId: playerId,
-            sourceKind: 'nonAction',
-            semanticRole: 'reference',
-        }) as PromptOption<MinionChoice>[]),
+        ...minionOptions,
+        ...baseModifierOptions,
     ];
 }
 
-function collectKingCandyDestinationOptions(core: SmashUpCore, baseIndex: number): PromptOption<BaseChoice>[] {
-    return buildBaseTargetOptions(
+function collectKingCandyDestinationOptions(core: SmashUpCore, baseIndex: number): PromptOption<BaseChoice | SkipChoice>[] {
+    const destinations = buildBaseTargetOptions(
         core.bases
             .map((base, index) => ({
                 baseIndex: index,
@@ -394,6 +459,9 @@ function collectKingCandyDestinationOptions(core: SmashUpCore, baseIndex: number
             .map(({ hasMinions: _hasMinions, ...base }) => base),
         core,
     ) as PromptOption<BaseChoice>[];
+    return core.bases[baseIndex]?.minions.length
+        ? [skipPromptOption('不移动'), ...destinations]
+        : destinations;
 }
 
 function collectMinionsAtBaseOptions(
@@ -445,6 +513,15 @@ function getPlayersStartingLeftOf(core: SmashUpCore, playerId: PlayerId): Player
     ];
 }
 
+function getPlayersStartingWith(core: SmashUpCore, playerId: PlayerId): PlayerId[] {
+    const order = core.turnOrder?.length > 0
+        ? core.turnOrder
+        : Object.keys(core.players);
+    const startIndex = order.indexOf(playerId);
+    if (startIndex < 0) return order;
+    return [...order.slice(startIndex), ...order.slice(0, startIndex)];
+}
+
 function playerHasCardsOnBase(core: SmashUpCore, playerId: PlayerId, baseIndex: number): boolean {
     const base = core.bases[baseIndex];
     if (!base) return false;
@@ -467,6 +544,7 @@ function buildCyBugReplacementEvents(
     core: SmashUpCore,
     context: CyBugInfestationContext,
     timestamp: number,
+    random: RandomFn,
 ): SmashUpEvent[] {
     const sourceBase = core.bases[context.sourceBaseIndex];
     if (!sourceBase || sourceBase.defId !== context.originalBaseDefId) return [];
@@ -482,7 +560,7 @@ function buildCyBugReplacementEvents(
     } as BaseClearedEvent];
 
     if (newBaseDeck.length === 0) {
-        const rebuiltDeck = [...(core.baseDiscard ?? []), context.originalBaseDefId];
+        const rebuiltDeck = random.shuffle([...(core.baseDiscard ?? []), context.originalBaseDefId]);
         events.push({
             type: SU_EVENTS.BASE_DECK_SHUFFLED,
             payload: {
@@ -616,7 +694,7 @@ const cyBugInfestationPromptProgram: AbilityProgram<CyBugInfestationContext, Sma
             },
         );
     },
-    onResolve: ({ context, state, value, timestamp }) => {
+    onResolve: ({ context, state, value, random, timestamp }) => {
         const choice = value as BaseChoice | undefined;
         const choosingPlayerId = context.playerOrder[context.playerCursor] ?? context.playerId;
         const events = typeof choice?.baseIndex === 'number'
@@ -638,7 +716,7 @@ const cyBugInfestationPromptProgram: AbilityProgram<CyBugInfestationContext, Sma
         return {
             events: [
                 ...events,
-                ...buildCyBugReplacementEvents(state.core, context, timestamp),
+                ...buildCyBugReplacementEvents(state.core, context, timestamp, random),
             ],
         };
     },
@@ -794,24 +872,108 @@ const vanellopeDestinationPromptProgram = createPromptProgram<WreckPromptContext
     },
 });
 
-const moveDestinationPromptProgram = createPromptProgram<MovePromptContext>({
-    sourceId: 'wreck_it_ralph_choose_move_destination',
-    buildInteraction: (context) => createAbilityRuntimeSimpleChoice(
-        `wreck_it_ralph_choose_move_destination_${context.reason}_${context.now}_${context.sourceCardUid}`,
-        context.playerId,
-        `${cardLabel(context.reason)}：选择目标基地`,
-        collectOtherBaseOptions(context.matchState.core, context.sourceBaseIndex),
-        {
-            sourceId: 'wreck_it_ralph_choose_move_destination',
-            targetType: 'base',
-            autoResolveIfSingle: false,
-            responseValidationMode: 'live',
-        },
-    ),
+const escapePodSourcePromptProgram = createPromptProgram<MovePromptContext>({
+    sourceId: 'wreck_it_ralph_choose_escape_pod_source',
+    buildInteraction: (context) => {
+        const options = context.matchState.core.bases.flatMap((base, baseIndex) => (
+            playerHasEscapePodCardAtBase(context.matchState.core, baseIndex, context.playerId)
+                ? [{
+                    id: `source-${baseIndex}`,
+                    label: baseLabel(context.matchState.core, baseIndex),
+                    value: { baseIndex, baseDefId: base.defId } satisfies BaseChoice,
+                    displayMode: 'button' as const,
+                }]
+                : []
+        ));
+        return createAbilityRuntimeSimpleChoice(
+            `wreck_it_ralph_escape_pod_source_${context.now}_${context.sourceCardUid}`,
+            context.playerId,
+            '逃生舱：选择要移出角色的起始基地',
+            options,
+            {
+                titleKey: 'ui.wreck_it_ralph_escape_pod_source_title',
+                sourceId: 'wreck_it_ralph_choose_escape_pod_source',
+                targetType: 'base',
+                autoResolveIfSingle: false,
+                responseValidationMode: 'live',
+            },
+        );
+    },
     onResolve: ({ context, state, value, timestamp }) => {
         const choice = value as BaseChoice | undefined;
-        const toBaseIndex = choice?.baseIndex;
-        if (typeof toBaseIndex !== 'number' || toBaseIndex === context.sourceBaseIndex || !state.core.bases[toBaseIndex]) {
+        const sourceBaseIndex = choice?.baseIndex;
+        if (
+            typeof sourceBaseIndex !== 'number'
+            || state.core.bases[sourceBaseIndex]?.defId !== choice?.baseDefId
+            || !playerHasEscapePodCardAtBase(state.core, sourceBaseIndex, context.playerId)
+        ) {
+            return { events: [] };
+        }
+        return {
+            events: [],
+            continuation: createAbilityRuntimeContinuation({
+                ...context,
+                matchState: state,
+                sourceBaseIndex,
+                moveFromBaseIndex: sourceBaseIndex,
+                now: timestamp,
+            }, moveDestinationPromptProgram),
+        };
+    },
+});
+
+const moveDestinationPromptProgram = createPromptProgram<MovePromptContext>({
+    sourceId: 'wreck_it_ralph_choose_move_destination',
+    buildInteraction: (context) => {
+        const options = context.reason === SUGAR_RUSH
+            ? collectMovePairOptions(context.matchState.core, context.playerId, context.sourceBaseIndex)
+            : collectOtherBaseOptions(
+                context.matchState.core,
+                context.moveFromBaseIndex ?? context.sourceBaseIndex,
+            );
+        return createAbilityRuntimeSimpleChoice(
+            `wreck_it_ralph_choose_move_destination_${context.reason}_${context.now}_${context.sourceCardUid}`,
+            context.playerId,
+            context.reason === SUGAR_RUSH
+                ? '甜蜜冲刺：选择一对起点和目标基地'
+                : `${cardLabel(context.reason)}：选择目标基地`,
+            options,
+            {
+                sourceId: 'wreck_it_ralph_choose_move_destination',
+                targetType: 'base',
+                autoResolveIfSingle: false,
+                responseValidationMode: 'live',
+            },
+        );
+    },
+    onResolve: ({ context, state, value, timestamp }) => {
+        const moveFromBaseIndex = context.reason === SUGAR_RUSH
+            ? (value as MovePairChoice | undefined)?.fromBaseIndex
+            : context.moveFromBaseIndex ?? context.sourceBaseIndex;
+        const toBaseIndex = context.reason === SUGAR_RUSH
+            ? (value as MovePairChoice | undefined)?.toBaseIndex
+            : (value as BaseChoice | undefined)?.baseIndex;
+        const hasMovableCard = typeof moveFromBaseIndex === 'number'
+            && (context.reason === ESCAPE_POD
+                ? playerHasEscapePodCardAtBase(state.core, moveFromBaseIndex, context.playerId)
+                : state.core.bases[moveFromBaseIndex]?.minions.some(minion => minion.controller === context.playerId) === true);
+        const isSugarRushPairLive = context.reason !== SUGAR_RUSH || collectMovePairOptions(
+            state.core,
+            context.playerId,
+            context.sourceBaseIndex,
+        ).some(option => {
+            const pair = option.value as MovePairChoice;
+            return pair.fromBaseIndex === moveFromBaseIndex && pair.toBaseIndex === toBaseIndex;
+        });
+        if (
+            typeof moveFromBaseIndex !== 'number'
+            || typeof toBaseIndex !== 'number'
+            || moveFromBaseIndex === toBaseIndex
+            || !state.core.bases[moveFromBaseIndex]
+            || !state.core.bases[toBaseIndex]
+            || !hasMovableCard
+            || !isSugarRushPairLive
+        ) {
             return { events: [] };
         }
         return {
@@ -820,6 +982,7 @@ const moveDestinationPromptProgram = createPromptProgram<MovePromptContext>({
                 ...context,
                 matchState: state,
                 now: timestamp,
+                moveFromBaseIndex,
                 destinationBaseIndex: toBaseIndex,
             }, moveMinionsPromptProgram),
         };
@@ -829,21 +992,23 @@ const moveDestinationPromptProgram = createPromptProgram<MovePromptContext>({
 const moveMinionsPromptProgram = createPromptProgram<MovePromptContext>({
     sourceId: 'wreck_it_ralph_choose_move_minions',
     buildInteraction: (context) => {
-        const options = collectMoveMinionOptions(
+        const options = collectMoveCardOptions(
             context.matchState.core,
             context.playerId,
-            context.sourceBaseIndex,
+            context.moveFromBaseIndex ?? context.sourceBaseIndex,
+            context.reason,
         );
         const liveTargetCount = options.filter(option => !(option.value as SkipChoice).skip).length;
         const max = Math.min(context.maxCount, liveTargetCount);
         return createAbilityRuntimeSimpleChoice(
             `wreck_it_ralph_choose_move_minions_${context.reason}_${context.now}_${context.sourceCardUid}`,
             context.playerId,
-            `${cardLabel(context.reason)}：选择至多 ${context.maxCount} 个己方角色移动`,
+            `${cardLabel(context.reason)}：选择至多 ${context.maxCount} 张己方牌移动`,
             options,
             {
                 sourceId: 'wreck_it_ralph_choose_move_minions',
-                targetType: 'minion',
+                targetType: context.reason === ESCAPE_POD ? 'generic' : 'minion',
+                ...(context.reason === ESCAPE_POD ? { genericIntent: 'card-pool' as const } : {}),
                 multi: context.maxCount > 1 ? { min: 0, max } : undefined,
                 autoResolveIfSingle: false,
                 responseValidationMode: 'live',
@@ -852,17 +1017,49 @@ const moveMinionsPromptProgram = createPromptProgram<MovePromptContext>({
         );
     },
     onResolve: ({ context, state, value, timestamp }) => {
+        const moveFromBaseIndex = context.moveFromBaseIndex ?? context.sourceBaseIndex;
         if (typeof context.destinationBaseIndex !== 'number') return { events: [] };
-        const choices = (Array.isArray(value) ? value : [value]) as Array<MinionChoice | SkipChoice | undefined>;
+        const choices = (Array.isArray(value) ? value : [value]) as Array<MoveCardChoice | undefined>;
         if (choices.some(choice => choice !== undefined && 'skip' in choice && choice.skip)) return { events: [] };
         const selected = Array.from(new Map(
             choices
-                .filter((choice): choice is MinionChoice => !!choice && !(choice as SkipChoice).skip)
-                .map(choice => [choice.minionUid, choice] as const),
+                .filter((choice): choice is MinionChoice | BaseModifierChoice => (
+                    !!choice && !('skip' in choice && choice.skip)
+                ))
+                .map(choice => [
+                    'minionUid' in choice ? choice.minionUid : choice.cardUid,
+                    choice,
+                ] as const),
         ).values()).slice(0, context.maxCount);
         const events: SmashUpEvent[] = [];
         for (const choice of selected) {
-            const minion = state.core.bases[context.sourceBaseIndex]?.minions.find(candidate =>
+            if ('cardUid' in choice) {
+                if (context.reason !== ESCAPE_POD || choice.baseIndex !== moveFromBaseIndex) continue;
+                const modifier = collectBaseModifiers(state.core, moveFromBaseIndex).find(entry => (
+                    entry.action.uid === choice.cardUid
+                    && entry.action.defId === choice.defId
+                    && entry.action.ownerId === choice.ownerId
+                    && getActionControllerId(entry.action) === context.playerId
+                ));
+                if (!modifier) continue;
+                const controllerId = getActionControllerId(modifier.action);
+                events.push({
+                    type: SU_EVENTS.ONGOING_ATTACHED,
+                    payload: {
+                        cardUid: modifier.action.uid,
+                        defId: modifier.action.defId,
+                        ownerId: modifier.action.ownerId,
+                        ...(controllerId !== modifier.action.ownerId ? { sourcePlayerId: controllerId } : {}),
+                        targetType: 'base',
+                        targetBaseIndex: context.destinationBaseIndex,
+                        ...(modifier.action.metadata ? { metadata: modifier.action.metadata } : {}),
+                        ...(modifier.action.talentUsed !== undefined ? { talentUsed: modifier.action.talentUsed } : {}),
+                    },
+                    timestamp,
+                } as OngoingAttachedEvent);
+                continue;
+            }
+            const minion = state.core.bases[moveFromBaseIndex]?.minions.find(candidate =>
                 candidate.uid === choice.minionUid
                 && candidate.defId === choice.minionDefId
                 && candidate.controller === context.playerId);
@@ -870,7 +1067,7 @@ const moveMinionsPromptProgram = createPromptProgram<MovePromptContext>({
             events.push(...moveMinionToBase(
                 state,
                 minion,
-                context.sourceBaseIndex,
+                moveFromBaseIndex,
                 context.destinationBaseIndex,
                 context.playerId,
                 context.reason,
@@ -907,11 +1104,14 @@ const kingCandyDestinationPromptProgram = createPromptProgram<KingCandyPromptCon
         },
     ),
     onResolve: ({ context, state, value, timestamp }) => {
-        const choice = value as BaseChoice | undefined;
-        const destinationBaseIndex = choice?.baseIndex;
+        const choice = value as BaseChoice | SkipChoice | undefined;
+        const staysAtSource = !!choice && 'skip' in choice && choice.skip;
+        const destinationBaseIndex = staysAtSource
+            ? context.sourceBaseIndex
+            : (choice as BaseChoice | undefined)?.baseIndex;
         if (
             typeof destinationBaseIndex !== 'number'
-            || destinationBaseIndex === context.sourceBaseIndex
+            || (!staysAtSource && destinationBaseIndex === context.sourceBaseIndex)
             || !state.core.bases[destinationBaseIndex]
             || state.core.bases[destinationBaseIndex].minions.length === 0
         ) {
@@ -1212,7 +1412,8 @@ function vanellopeTalent(ctx: AbilityContext): AbilityResult {
 }
 
 function calhounTalent(ctx: AbilityContext): AbilityResult {
-    const hasBaseModifier = collectBaseModifiers(ctx.state, ctx.baseIndex).length > 0;
+    const hasBaseModifier = collectBaseModifiers(ctx.state, ctx.baseIndex)
+        .some(entry => getActionControllerId(entry.action) === ctx.playerId);
     if (!hasBaseModifier) return { events: [buildAbilityFeedback(ctx.playerId, 'feedback.no_valid_target', ctx.now)] };
     return {
         events: (ctx.state.bases[ctx.baseIndex]?.minions ?? [])
@@ -1270,7 +1471,7 @@ function cyBugInfestationTalent(ctx: AbilityContext): AbilityResult {
             return {
                 events: [
                     ...detachEvents,
-                    ...buildCyBugReplacementEvents(setupCore, { ...baseContext, playerCursor: firstCursor }, ctx.now),
+                    ...buildCyBugReplacementEvents(setupCore, { ...baseContext, playerCursor: firstCursor }, ctx.now, ctx.random),
                 ],
             };
         }
@@ -1300,22 +1501,27 @@ function cyBugInfestationTalent(ctx: AbilityContext): AbilityResult {
     };
 }
 
-function escapePodMove(ctx: AbilityContext, maxCount: number): AbilityResult {
-    const movableCount = (ctx.state.bases[ctx.baseIndex]?.minions ?? [])
-        .filter(minion => minion.controller === ctx.playerId).length;
-    if (movableCount === 0) return { events: [] };
+function escapePodMove(ctx: AbilityContext, maxCount: number, sourceIsScoringBase: boolean): AbilityResult {
+    const hasAnyMovableCard = sourceIsScoringBase
+        ? playerHasEscapePodCardAtBase(ctx.state, ctx.baseIndex, ctx.playerId)
+        : ctx.state.bases.some((_base, baseIndex) => playerHasEscapePodCardAtBase(ctx.state, baseIndex, ctx.playerId));
+    if (!hasAnyMovableCard) return { events: [] };
     if (ctx.matchState) {
-        return runtimeToAbilityResult(executeAbilityProgram(moveDestinationPromptProgram, {
-            matchState: ctx.matchState,
-            playerId: ctx.playerId,
-            sourceCardUid: ctx.cardUid,
-            sourceDefId: ctx.defId,
-            sourceBaseIndex: ctx.baseIndex,
-            now: ctx.now,
-            reason: ESCAPE_POD,
-            maxCount,
-            addTempPowerAfterMove: false,
-        }));
+        return runtimeToAbilityResult(executeAbilityProgram(
+            sourceIsScoringBase ? moveDestinationPromptProgram : escapePodSourcePromptProgram,
+            {
+                matchState: ctx.matchState,
+                playerId: ctx.playerId,
+                sourceCardUid: ctx.cardUid,
+                sourceDefId: ctx.defId,
+                sourceBaseIndex: ctx.baseIndex,
+                now: ctx.now,
+                reason: ESCAPE_POD,
+                maxCount,
+                addTempPowerAfterMove: false,
+                ...(sourceIsScoringBase ? { moveFromBaseIndex: ctx.baseIndex } : {}),
+            },
+        ));
     }
     return { events: [] };
 }
@@ -1437,12 +1643,41 @@ function researchLabBeaconSelfDestruct(ctx: TriggerContext): SmashUpEvent[] {
     });
 }
 
+function researchLabBeaconCheckOnAttach(core: SmashUpCore, event: SmashUpEvent): SmashUpEvent | SmashUpEvent[] | undefined {
+    if (event.type !== SU_EVENTS.ONGOING_ATTACHED) return undefined;
+    const attached = event as OngoingAttachedEvent;
+    if (
+        attached.payload.defId !== RESEARCH_LAB_BEACON
+        || attached.payload.targetType !== 'base'
+        || !core.bases[attached.payload.targetBaseIndex]
+        || core.bases[attached.payload.targetBaseIndex].minions.length < 4
+    ) {
+        return undefined;
+    }
+    const existing = collectBaseModifiers(core, attached.payload.targetBaseIndex)
+        .find(entry => entry.action.uid === attached.payload.cardUid);
+    if (!existing) return undefined;
+    return [
+        event,
+        ...buildValidatedOngoingDetachEvents(core, {
+            cardUid: attached.payload.cardUid,
+            defId: attached.payload.defId,
+            ownerId: attached.payload.ownerId,
+            reason: RESEARCH_LAB_BEACON,
+            now: event.timestamp,
+            expectedLocation: 'base',
+            isDestruction: true,
+            sourcePlayerId: getActionControllerId(existing.action),
+            sourceCardUid: attached.payload.cardUid,
+            sourceDefId: RESEARCH_LAB_BEACON,
+            sourceControllerId: getActionControllerId(existing.action),
+            sourceBaseIndex: attached.payload.targetBaseIndex,
+        }),
+    ];
+}
+
 function sugarRushTalent(ctx: AbilityContext): AbilityResult {
-    const toBaseIndex = firstOtherBaseIndex(ctx.state, ctx.baseIndex);
-    if (toBaseIndex === undefined) return { events: [] };
-    const movableCount = (ctx.state.bases[ctx.baseIndex]?.minions ?? [])
-        .filter(minion => minion.controller === ctx.playerId).length;
-    if (movableCount === 0) return { events: [] };
+    if (collectMovePairOptions(ctx.state, ctx.playerId, ctx.baseIndex).length === 0) return { events: [] };
     if (ctx.matchState) {
         return runtimeToAbilityResult(executeAbilityProgram(moveDestinationPromptProgram, {
             matchState: ctx.matchState,
@@ -1459,27 +1694,181 @@ function sugarRushTalent(ctx: AbilityContext): AbilityResult {
     return { events: [] };
 }
 
-function theDumpAfterScoring(ctx: BaseAbilityContext): AbilityResult {
-    const baseModifier = collectBaseModifiers(ctx.state, ctx.baseIndex)
-        .find(entry => getActionControllerId(entry.action) === ctx.playerId);
-    if (!baseModifier) return { events: [] };
-    return {
-        events: [{
-            type: SU_EVENTS.ONGOING_DETACHED,
-            payload: {
-                cardUid: baseModifier.action.uid,
-                defId: baseModifier.action.defId,
-                ownerId: baseModifier.action.ownerId,
-                destination: 'hand',
-                reason: BASE_THE_DUMP,
-                sourcePlayerId: ctx.playerId,
-                sourceDefId: BASE_THE_DUMP,
-                sourceControllerId: ctx.playerId,
-                sourceBaseIndex: ctx.baseIndex,
+function advanceTheDumpPlayerCursor(
+    core: SmashUpCore,
+    baseIndex: number,
+    playerOrder: PlayerId[],
+    startCursor: number,
+): number {
+    for (let cursor = startCursor; cursor < playerOrder.length; cursor += 1) {
+        if (collectBaseModifiers(core, baseIndex)
+            .some(entry => getActionControllerId(entry.action) === playerOrder[cursor])) {
+            return cursor;
+        }
+    }
+    return playerOrder.length;
+}
+
+const theDumpAfterScoringPromptProgram: AbilityProgram<TheDumpAfterScoringContext, SmashUpCore, SmashUpEvent> = createPromptProgram<TheDumpAfterScoringContext>({
+    sourceId: `${BASE_THE_DUMP}_after_scoring`,
+    buildInteraction: (context) => {
+        const playerId = context.playerOrder[context.playerCursor];
+        return createAbilityRuntimeSimpleChoice(
+            `${BASE_THE_DUMP}_after_scoring_${context.now}_${playerId}`,
+            playerId,
+            '垃圾场：选择是否将一张己方基地修正牌交还其所有者',
+            [
+                skipPromptOption('不返回基地修正牌'),
+                ...collectBaseModifierPromptOptions(context.matchState.core, context.baseIndex, playerId),
+            ],
+            {
+                sourceId: `${BASE_THE_DUMP}_after_scoring`,
+                titleKey: 'ui.base_the_dump_after_scoring_title',
+                targetType: 'generic',
+                genericIntent: 'card-pool',
+                autoResolveIfSingle: false,
+                responseValidationMode: 'live',
             },
-            timestamp: ctx.now,
-        } as SmashUpEvent],
+        );
+    },
+    onResolve: ({ context, state, playerId, value, timestamp }) => {
+        const choice = value as TheDumpAfterScoringChoice | undefined;
+        const currentPlayerId = context.playerOrder[context.playerCursor];
+        const target = choice && !('skip' in choice)
+            ? collectBaseModifiers(state.core, context.baseIndex).find(entry =>
+                entry.action.uid === choice.cardUid
+                && entry.action.defId === choice.defId
+                && getActionControllerId(entry.action) === currentPlayerId)
+            : undefined;
+        const events: SmashUpEvent[] = target && playerId === currentPlayerId
+            ? [{
+                type: SU_EVENTS.ONGOING_DETACHED,
+                payload: {
+                    cardUid: target.action.uid,
+                    defId: target.action.defId,
+                    ownerId: target.action.ownerId,
+                    destination: 'hand',
+                    reason: BASE_THE_DUMP,
+                    sourcePlayerId: playerId,
+                    sourceDefId: BASE_THE_DUMP,
+                    sourceControllerId: playerId,
+                    sourceBaseIndex: context.baseIndex,
+                },
+                timestamp,
+            } as OngoingDetachedEvent]
+            : [];
+        const nextCursor = advanceTheDumpPlayerCursor(
+            state.core,
+            context.baseIndex,
+            context.playerOrder,
+            context.playerCursor + 1,
+        );
+        if (nextCursor >= context.playerOrder.length) return { events };
+        return {
+            events,
+            continuation: createAbilityRuntimeContinuation({
+                ...context,
+                matchState: state,
+                playerCursor: nextCursor,
+                now: timestamp,
+            }, theDumpAfterScoringPromptProgram),
+        };
+    },
+});
+
+function theDumpAfterScoring(ctx: BaseAbilityContext): AbilityResult {
+    if (!ctx.matchState) return { events: [] };
+    const playerOrder = getPlayersStartingWith(ctx.state, ctx.playerId);
+    const playerCursor = advanceTheDumpPlayerCursor(ctx.state, ctx.baseIndex, playerOrder, 0);
+    if (playerCursor >= playerOrder.length) return { events: [] };
+    const result = executeAbilityProgram(theDumpAfterScoringPromptProgram, {
+        matchState: ctx.matchState,
+        baseIndex: ctx.baseIndex,
+        playerOrder,
+        playerCursor,
+        now: ctx.now,
+    });
+    return {
+        events: result.events,
+        ...(result.matchState ? { matchState: result.matchState } : {}),
     };
+}
+
+function buildTheDumpAttachmentEvent(
+    action: { uid: string; defId: string; ownerId: PlayerId; talentUsed?: boolean; metadata?: Record<string, unknown> },
+    targetBaseIndex: number,
+    now: number,
+): OngoingAttachedEvent {
+    const controllerId = getActionControllerId(action);
+    return {
+        type: SU_EVENTS.ONGOING_ATTACHED,
+        payload: {
+            cardUid: action.uid,
+            defId: action.defId,
+            ownerId: action.ownerId,
+            sourcePlayerId: controllerId,
+            targetType: 'base',
+            targetBaseIndex,
+            ...(action.metadata ? { metadata: action.metadata } : {}),
+            talentUsed: action.talentUsed,
+        },
+        timestamp: now,
+    } as OngoingAttachedEvent;
+}
+
+function theDumpRedirectDiscardEvent(
+    core: SmashUpCore,
+    event: SmashUpEvent,
+): SmashUpEvent | SmashUpEvent[] | undefined {
+    if (event.type === SU_EVENTS.ONGOING_DETACHED) {
+        const detached = event as OngoingDetachedEvent;
+        const payload = detached.payload;
+        if (
+            payload.destination === 'hand'
+            || (payload.isDestruction === false && payload.destination === undefined)
+            || !isBaseModifier(payload.defId)
+        ) {
+            return undefined;
+        }
+        const sourceBaseIndex = core.bases.findIndex(base =>
+            base.ongoingActions.some(action => action.uid === payload.cardUid && action.defId === payload.defId));
+        if (sourceBaseIndex < 0) return undefined;
+        const targetBaseIndex = core.bases.findIndex((base, baseIndex) =>
+            baseIndex !== sourceBaseIndex && base.defId === BASE_THE_DUMP);
+        if (targetBaseIndex < 0) return undefined;
+        const action = core.bases[sourceBaseIndex].ongoingActions.find(candidate => candidate.uid === payload.cardUid);
+        if (!action) return undefined;
+        return [
+            {
+                ...detached,
+                payload: { ...payload, isDestruction: false },
+            },
+            buildTheDumpAttachmentEvent(action, targetBaseIndex, event.timestamp),
+        ];
+    }
+
+    if (event.type !== SU_EVENTS.BASE_CLEARED) return undefined;
+    const cleared = event as BaseClearedEvent;
+    const sourceBase = core.bases[cleared.payload.baseIndex];
+    if (
+        !sourceBase
+        || sourceBase.defId !== cleared.payload.baseDefId
+        || (cleared.payload.baseInstanceId !== undefined && sourceBase.instanceId !== cleared.payload.baseInstanceId)
+    ) {
+        return undefined;
+    }
+    const targetBaseIndex = core.bases.findIndex((base, baseIndex) =>
+        baseIndex !== cleared.payload.baseIndex && base.defId === BASE_THE_DUMP);
+    if (targetBaseIndex < 0) return undefined;
+    const modifiers = collectBaseModifiers(core, cleared.payload.baseIndex);
+    if (modifiers.length === 0) return undefined;
+    const targetIndexAfterClear = targetBaseIndex > cleared.payload.baseIndex
+        ? targetBaseIndex - 1
+        : targetBaseIndex;
+    return [
+        event,
+        ...modifiers.map(({ action }) => buildTheDumpAttachmentEvent(action, targetIndexAfterClear, event.timestamp)),
+    ];
 }
 
 function collectPowerStripMoveOptions(core: SmashUpCore, playerId: string, baseIndex: number): PromptOption<PowerStripMoveChoice>[] {
@@ -1618,8 +2007,8 @@ export function registerWreckItRalphAbilities(): void {
     registerAbilityProgram(VANELLOPE, 'talent', { program: createEffectProgram(vanellopeTalent) });
     registerAbilityProgram(CALHOUN, 'talent', { program: createEffectProgram(calhounTalent) });
     registerAbilityProgram(CY_BUG_INFESTATION, 'talent', { program: createEffectProgram(cyBugInfestationTalent) });
-    registerAbilityProgram(ESCAPE_POD, 'onPlay', { program: createEffectProgram((ctx: AbilityContext) => escapePodMove(ctx, 2)) });
-    registerAbilityProgram(ESCAPE_POD, 'special', { program: createEffectProgram((ctx: AbilityContext) => escapePodMove(ctx, 1)) });
+    registerAbilityProgram(ESCAPE_POD, 'onPlay', { program: createEffectProgram((ctx: AbilityContext) => escapePodMove(ctx, 2, false)) });
+    registerAbilityProgram(ESCAPE_POD, 'special', { program: createEffectProgram((ctx: AbilityContext) => escapePodMove(ctx, 1, true)) });
     registerAbilityProgram(IM_GONNA_WRECK_IT, 'talent', { program: createEffectProgram(iAmGonnaWreckItTalent) });
     registerAbilityProgram(KART_BAKERY, 'talent', { program: createEffectProgram(kartBakeryTalent) });
     registerAbilityProgram(KING_CANDY, 'talent', { program: createEffectProgram(kingCandyTalent) });
@@ -1639,6 +2028,18 @@ export function registerWreckItRalphAbilities(): void {
         playerContext: 'sourceController',
         sourceScope: 'triggerBase',
     });
+    registerTrigger(RESEARCH_LAB_BEACON, 'onMinionMoved', researchLabBeaconSelfDestruct, {
+        perInstance: true,
+        playerContext: 'sourceController',
+        sourceScope: 'triggerBase',
+    });
+    registerTrigger(RESEARCH_LAB_BEACON, 'onActionPlayed', researchLabBeaconSelfDestruct, {
+        perInstance: true,
+        playerContext: 'sourceController',
+        sourceScope: 'triggerBase',
+        canTrigger: ctx => ctx.triggerCardDefId === RESEARCH_LAB_BEACON,
+    });
+    registerInterceptor(RESEARCH_LAB_BEACON, researchLabBeaconCheckOnAttach);
     registerCardAbilitySuppression(KING_CANDY, (state) => {
         const suppressed: string[] = [];
         for (const base of state.bases) {
@@ -1655,9 +2056,13 @@ export function registerWreckItRalphAbilities(): void {
         return suppressed;
     });
 
-    registerBaseAbility(BASE_THE_DUMP, 'afterScoring', theDumpAfterScoring, { mandatory: false });
+    registerBaseAbility(BASE_THE_DUMP, 'afterScoring', theDumpAfterScoring, {
+        mandatory: true,
+        canTrigger: ctx => collectBaseModifiers(ctx.state, ctx.baseIndex).length > 0,
+    });
+    registerInterceptor(BASE_THE_DUMP, theDumpRedirectDiscardEvent);
     registerActiveBaseAbility(BASE_THE_POWER_STRIP, powerStripActive, {
-        oncePerTurn: false,
+        oncePerTurn: true,
         canUse: ctx => collectPowerStripMoveOptions(ctx.state, ctx.playerId, ctx.baseIndex).length > 0,
     });
 }

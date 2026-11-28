@@ -9,7 +9,7 @@
 | 骑乘追加出牌 | `first-batch-servant-skills-ocr.md`：伊斯坎达尔「骑乘」 | `ridingChoice.ts` | 已打出技能直接激活、手牌选择及阶段操作位提交 | 权威确认追加并扣除实际费用 | 最多三张，费用与普通草稿隔离；自然在线及第四张在线代表态分别验证 | `pilot` |
 | 本地点事件替换 | 同上：伊斯坎达尔「神威车轮」 | `chariotEvents.ts` + `chariotChoice.ts` | 已打出技能直接激活、地图事件目标、抽二选一 | 弃置目标、抽取候选、选择后放置并将另一张洗回 | 隐藏抽牌只对选择者可见，旧输入及他席拒绝；自然在线链已执行；牌桌遮挡和 40% 缩放仍需 UI 复核 | `pilot` |
 | 地点封锁 | `catalog/events-fuyuki-ocr.md`：固有结界 | Fate rule state + movement/attack query | 移动与选攻击前查询 | `FATE_RULE_MODIFIER_ATTACHED` | 进、出、特殊攻击分别拒绝；不改卡面定义 | `pilot` |
-| 能力抑制 | `first-batch-servant-skills-ocr.md`：二之太刀 | Fate ability registry + `canUseFateAbility` | `PLAY_SKILL` | `FATE_RULE_MODIFIER_ATTACHED` | 同战场按阶段拒绝；其它地点不受影响 | `pilot` |
+| 能力抑制 | `first-batch-servant-skills-ocr.md`：二之太刀 | Fate ability registry + `canUseFateAbility` | `PLAY_SKILL` | `FATE_RULE_MODIFIER_ATTACHED` | 按发动者当前战场与阶段拒绝同场对手；移动后的领域及在线代表态覆盖旧战场合法发动和新战场拒绝。受限者页面提示和旧快照仍待验 | `pilot` |
 | 属性威力归零 | `demo-data.ts` / 已锁技能摘要：魔术抗性、风王结界、炽天覆七重圆环 | `resolveFatePowerValue` | `CONFIRM_ATTACK` 重新计算 | `ATTACKS_CONFIRMED` | 只匹配声明属性；保留 applied modifier IDs | `pilot` |
 | 地利倍增 | `demo-data.ts`：巴比伦之门、伪·螺旋剑、守望 | `resolveFatePowerValue(selector=terrain)` | 能力执行后查询 | 战斗结算时消费 | 只改当前拥有者地利值，不改印刷地点数字 | `pilot` |
 | 攻击实付费用 | 伊莉雅「小圣杯」、中文正式卡面「风王结界」、CHM「穿刺死棘之枪」 | `fateAttackManaCost` | 常规选择、成组确认、骑乘、AI 与本人手牌显示 | 确认时一次扣除；枪在成功打出后累积，下次支付才使用新值 | 暗置免费；本人费用标签与预计魔力使用同一计算 | `pilot` |

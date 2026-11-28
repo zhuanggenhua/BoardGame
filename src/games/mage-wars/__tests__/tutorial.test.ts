@@ -4,11 +4,13 @@ import { createInitialLocalProviderState, createLocalProviderRandom } from '../.
 import type { GameEngineConfig } from '../../../engine/transport/engineConfig';
 import { TUTORIAL_COMMANDS as tutorial } from '../../../engine/systems/TutorialSystem';
 import { FLOW_COMMANDS } from '../../../engine/systems/FlowSystem';
+import { buildAiDecisionContext } from '../../../engine/ai';
 import { INTERACTION_COMMANDS } from '../../../engine/systems/InteractionSystem';
 import type { MatchState } from '../../../engine/types';
 import { isTutorialFreePlay } from '../../../engine/tutorialStepPlan';
 import { engineConfig } from '../game';
-import MageWarsTutorialCatalog, { MageWarsTutorial, getMageWarsTutorialPlan } from '../tutorial';
+import { mageWarsAiRuntime } from '../ai';
+import MageWarsTutorialCatalog, { MageWarsTutorial, getMageWarsTutorialAttackSummary, getMageWarsTutorialPlan, getMageWarsTutorialPresentation } from '../tutorial';
 import { buildMageWarsTutorialSetupData, MAGE_WARS_TUTORIAL_WOLF as wolf, MAGE_WARS_TUTORIAL_UNICORN as unicorn } from '../tutorialStart';
 import { getPromptInteractionId, getPromptOptions, runCommand } from './helpers/domainFlowHarness';
 import { MAGE_WARS_COMMANDS as mw, MAGE_WARS_EVENTS, type MageWarsCommand, type MageWarsCore } from '../domain';
@@ -123,6 +125,43 @@ function playOpening(match: ReturnType<typeof loadMatch>) {
 }
 
 describe('Mage Wars single-match tutorial', () => {
+    it('召唤结算时改为观察提示而不是重复要求选区域', () => {
+        const step = MageWarsTutorial.steps.find((entry) => entry.id === 'summon-second-wolf');
+        const selection = {
+            selectedObjectId: null, selectedMageId: null, selectedSpellCardId: 2819,
+            plannedSpells: [], pendingAnimation: true,
+        };
+        expect(getMageWarsTutorialPresentation(step, selection)).toMatchObject({
+            content: 'game-mage-wars:tutorial.singleMatch.observe-summon',
+            hideActionHint: true,
+        });
+    });
+    it('传送选定目标后，在动画期间改为观察提示', () => {
+        const step = MageWarsTutorial.steps.find((entry) => entry.id === 'teleport-hydra');
+        const base = {
+            selectedObjectId: null, selectedMageId: null, selectedSpellCardId: 3410,
+            plannedSpells: [], pendingAnimation: false, pendingSpellTargetObjectId: 'mwobj-0-2901-1',
+        };
+        expect(getMageWarsTutorialPresentation(step, base)?.content)
+            .toBe('game-mage-wars:tutorial.singleMatch.teleport-hydra-destination');
+        expect(getMageWarsTutorialPresentation(step, { ...base, pendingAnimation: true })).toMatchObject({
+            content: 'game-mage-wars:tutorial.singleMatch.observe-teleport',
+            hideActionHint: true,
+        });
+    });
+    it.each([['cast-bound-major-heal', 3408], ['cast-bound-heal', 3402]] as const)(
+        '魔杖施法 %s 在选中治疗后提示选择受伤灰狼', (id, spellCardId) => {
+            const step = MageWarsTutorial.steps.find((entry) => entry.id === id);
+            const base = { selectedObjectId: null, selectedMageId: null, selectedSpellCardId: null, plannedSpells: [], pendingAnimation: false };
+            expect(getMageWarsTutorialPresentation(step, base)?.avoidOverlapSelectors).toContain(
+                `[data-testid="mage-wars-attached-card"][data-object-id="${wand}"]`,
+            );
+            expect(getMageWarsTutorialPresentation(step, { ...base, selectedSpellCardId: spellCardId })).toMatchObject({
+                content: 'game-mage-wars:tutorial.singleMatch.bound-heal-select-wolf',
+                highlightTarget: `mw-arena-object-${wolf}`,
+            });
+        },
+    );
     it('exposes one localized tutorial with distinct step ids', () => {
         expect(MageWarsTutorialCatalog.defaultTutorialId).toBe('mage-wars-basic');
         expect(Object.keys(MageWarsTutorialCatalog.tutorials)).toEqual(['mage-wars-basic']);
@@ -182,8 +221,20 @@ describe('Mage Wars single-match tutorial', () => {
             if (step.id === 'plan-wand') {
                 expect(match.state.core.objects[wolf].damage).toBeGreaterThanOrEqual(5);
             }
+            if (step.id === 'opening-enemy-attack-result') {
+                const result = getMageWarsTutorialAttackSummary(match.state.sys.eventStream.entries, unicorn, wolf);
+                expect(result).toMatchObject({ damage: 3, armorBlocked: 0 });
+                expect(result?.dice).toBeTruthy();
+            }
+            if (step.id === 'opening-end-attack') {
+                expect(getMageWarsTutorialAttackSummary(match.state.sys.eventStream.entries, wolf, unicorn))
+                    .toMatchObject({ total: 4, damage: 2, armorBlocked: 2 });
+            }
             if (step.id === 'stunned-fox') {
                 expect(match.state.core.objects['mwobj-0-2812-1'].statusTokens.stun).toBe(1);
+            }
+            if (step.id === 'cast-familiar-spell') {
+                expect(match.state.core.objects['mwobj-0-2812-1'].statusTokens.stun ?? 0).toBe(0);
             }
             if (pendingAnimationAdvance) {
                 match.submit(tutorial.ANIMATION_COMPLETE);
@@ -239,6 +290,8 @@ describe('Mage Wars single-match tutorial', () => {
             } else if (step.allowedCommands?.includes(FLOW_COMMANDS.ADVANCE_PHASE)) {
                 match.submit(FLOW_COMMANDS.ADVANCE_PHASE);
             } else if (step.id === 'duel-finished') {
+                expect(match.state.core.phaseActorId).toBe('0');
+                expect(match.state.core.activeCreatureAction).toBeUndefined();
                 const beforeClosing = match.state.core;
                 match.submit(tutorial.NEXT, { reason: 'manual' });
                 expect(match.state.core).toEqual(beforeClosing);
@@ -268,5 +321,37 @@ describe('Mage Wars single-match tutorial', () => {
             match.submit(FLOW_COMMANDS.ADVANCE_PHASE, {}, actor);
         }
         expect(isTutorialFreePlay(match.state.sys.tutorial)).toBe(true);
+        if (match.state.core.activeCreatureAction) {
+            match.submit(FLOW_COMMANDS.ADVANCE_PHASE, {}, actor);
+        }
+        const makeAiContext = () => buildAiDecisionContext({
+            gameId: 'mage-wars', matchId: 'local:tutorial-free-play', playerId: '1',
+            visibleState: match.state, rulesVersion: null, decisionBudgetMs: 250,
+            source: 'local', seatController: { type: 'local-ai', minimumActionDelayMs: 0 },
+        });
+        // 对手本轮可能已没有就绪生物；继续完成己方合法行动，直到对手真正获得选择。
+        for (let i = 0; i < 16 && makeAiContext().legalActions.length === 0; i += 1) {
+            const state = match.state;
+            if (state.sys.phase === 'planning') {
+                match.submit(mw.PLAN_SPELLS, { spellCardIds: [] }, '0');
+            } else if (state.sys.phase === 'creatureAction' && !state.core.activeCreatureAction) {
+                const ready = Object.values(state.core.objects).find((object) => (
+                    object.ownerId === '0' && object.kind === 'creature' && object.actionReady
+                ));
+                if (state.core.players['0'].actionReady) match.submit(mw.CREATURE_NO_ACTION, {}, '0');
+                else if (ready) match.submit(mw.CREATURE_NO_ACTION, { objectId: ready.id }, '0');
+                else match.submit(FLOW_COMMANDS.ADVANCE_PHASE, {}, '0');
+            } else {
+                match.submit(FLOW_COMMANDS.ADVANCE_PHASE, {}, '0');
+            }
+        }
+        const context = makeAiContext();
+        expect(context.legalActions.length).toBeGreaterThan(0);
+        const decision = mageWarsAiRuntime.localPolicies?.baseline.decide(context);
+        const selected = context.legalActions.find(({ actionId }) => actionId === decision?.actionId);
+        expect(selected?.commands.length).toBeGreaterThan(0);
+        for (const command of selected?.commands ?? []) {
+            match.submit(command.type, command.payload, '1');
+        }
     });
 });

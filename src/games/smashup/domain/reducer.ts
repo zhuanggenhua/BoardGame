@@ -534,6 +534,7 @@ function executeCommand(
             const player = workingState.core.players[command.playerId];
             const fromDiscard = command.payload.fromDiscard === true;
             const fromStored = command.payload.fromStored === true;
+            const useStasisAction = command.payload.useStasisAction === true;
             const card = (fromStored
                 ? player.storedCards?.find(c => c.uid === command.payload.cardUid)
                 : fromDiscard
@@ -550,7 +551,7 @@ function executeCommand(
                 : null;
             const events: SmashUpEvent[] = [];
             let updatedState: MatchState<SmashUpCore> | undefined;
-            const specificExtraActionPlay = findSpecificExtraActionPlay(workingState.core.players[command.playerId], {
+            const specificExtraActionPlay = useStasisAction ? undefined : findSpecificExtraActionPlay(workingState.core.players[command.playerId], {
                 cardUid: card.uid,
                 defId: card.defId,
                 targetBaseIndex: command.payload.targetBaseIndex,
@@ -567,16 +568,20 @@ function executeCommand(
                 actionPlayOrdinal: (player.actionCardsPlayedThisTurn ?? 0) + 1,
                 targetBaseIndex: command.payload.targetBaseIndex,
                 targetMinionUid: command.payload.targetMinionUid,
-                isExtraAction: fromStored
+                isExtraAction: useStasisAction
+                    ? undefined
+                    : (fromStored
                     || specificExtraActionPlay !== undefined
                     || discardActionPlay?.consumesNormalLimit === false
                     || command.payload.consumesNormalLimit === false
-                    || undefined,
+                    || undefined),
                 fromDiscard,
                 fromStored,
                 destinationOverride,
                 discardPlaySourceId: discardActionPlay?.sourceId ?? command.payload.discardPlaySourceId,
-                consumesNormalLimit: discardActionPlay?.consumesNormalLimit ?? command.payload.consumesNormalLimit,
+                consumesNormalLimit: useStasisAction
+                    ? true
+                    : discardActionPlay?.consumesNormalLimit ?? command.payload.consumesNormalLimit,
                 sourceCommandType: command.type,
                 timestamp: now,
             });
@@ -2125,6 +2130,12 @@ export function processReturnToHandTriggers(
         const processedReturnToHandEventKeys = getProcessedReturnToHandEventKeys(stateBeforeReturn);
         if (event.type === SU_EVENTS.MINION_RETURNED) {
             const payload = (event as MinionReturnedEvent).payload;
+            if (payload.discardInstead) {
+                const advancedCore = reduceMinionReturnedEvent(coreBeforeReturn, event as MinionReturnedEvent);
+                retainedEvents.push(event);
+                ms = { ...stateBeforeReturn, core: advancedCore };
+                continue;
+            }
             const returnedMinionLki = findReturnedMinionLkiFromPlay(coreBeforeReturn, event as MinionReturnedEvent);
             const { frameId, sourceEventId } = buildReturnToHandFrameMeta(event, eventIndex);
             if (!payload.skipReturnReplacement && returnedMinionLki) {
@@ -2373,9 +2384,14 @@ export function processReturnToHandTriggers(
         }
 
         if (event.type === SU_EVENTS.BURIED_CARD_RETURNED_TO_HAND) {
-            const payload = (event as any).payload as { playerId: PlayerId; cardUid: string; baseIndex: number; reason?: string };
+            const payload = (event as BuriedCardReturnedToHandEvent).payload as BuriedCardReturnedToHandEvent['payload'] & { reason?: string };
             const advancedCore = reduceBuriedCardReturnedToHandEvent(coreBeforeReturn, event as BuriedCardReturnedToHandEvent);
             const advancedMatchState = { ...stateBeforeReturn, core: advancedCore };
+            if (payload.discardInstead) {
+                retainedEvents.push(event);
+                ms = advancedMatchState;
+                continue;
+            }
             const dedupKey = buildReturnToHandDedupKey(event);
             if (dedupKey && processedReturnToHandEventKeys.has(dedupKey)) {
                 retainedEvents.push(event);

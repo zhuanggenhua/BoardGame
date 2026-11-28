@@ -1,6 +1,6 @@
 import { FLOW_COMMANDS } from '../../engine/systems/FlowSystem';
 import { INTERACTION_COMMANDS, INTERACTION_EVENTS } from '../../engine/systems/InteractionSystem';
-import type { MatchState, TutorialAiAction, TutorialCollection, TutorialManifest, TutorialStepSnapshot } from '../../engine/types';
+import type { EventStreamEntry, MatchState, TutorialAiAction, TutorialCollection, TutorialManifest, TutorialStepSnapshot } from '../../engine/types';
 import { MAGE_WARS_COMMANDS as commands, MAGE_WARS_EVENTS as events, type MageWarsCore } from './domain';
 import { MAGE_WARS_MAGE_ABILITY_IDS, MAGE_WARS_OBJECT_ABILITY_IDS, STATUS_TOKEN_IDS } from './domain/ids';
 import { buildMageWarsCoursePasses, isMageWarsCourseGoal, type MageWarsCourseGoal } from './tutorialCourseFlow';
@@ -30,12 +30,97 @@ type MageWarsTutorialSelection = {
     plannedSpells: readonly number[];
     pendingAnimation: boolean;
     pendingWallEdgeId?: string | null;
+    pendingSpellTargetObjectId?: string | null;
+    selectedAttackProfileId?: string | null;
+    attackResultContent?: string | null;
 };
+
+/** 从正式事件读取本次教学攻击，避免把随机结算写死在教程文案里。 */
+export function getMageWarsTutorialAttackSummary(entries: readonly EventStreamEntry[], attackerId: string, targetId: string) {
+    for (let index = entries.length - 1; index >= 0; index -= 1) {
+        const event = entries[index].event;
+        if (event.type !== events.ARENA_OBJECT_ATTACK_DECLARED || !event.payload || typeof event.payload !== 'object') continue;
+        const payload = event.payload as { attackerObjectId?: string; targetObjectId?: string; diceResults?: number[]; diceCritical?: boolean[] };
+        if (payload.attackerObjectId !== attackerId || payload.targetObjectId !== targetId || !Array.isArray(payload.diceResults)) continue;
+        let damage = 0;
+        let armorBlocked = 0;
+        for (const entry of entries.slice(index + 1)) {
+            if (entry.event.type === events.ARENA_OBJECT_ATTACK_DECLARED || entry.event.type === 'SYS_TUTORIAL_STEP_CHANGED') break;
+            if (entry.event.type !== 'DAMAGE_DEALT' || !entry.event.payload || typeof entry.event.payload !== 'object') continue;
+            const result = entry.event.payload as {
+                targetId?: string; amount?: number; actualDamage?: number;
+                breakdown?: { base?: { value?: number }; steps?: Array<{ sourceId?: string; runningTotal?: number }> };
+            };
+            if (result.targetId !== targetId) continue;
+            damage += result.actualDamage ?? result.amount ?? 0;
+            let running = result.breakdown?.base?.value;
+            for (const modifier of result.breakdown?.steps ?? []) {
+                if (typeof running === 'number' && typeof modifier.runningTotal === 'number') {
+                    if (modifier.sourceId === 'mage-wars-object-armor' || modifier.sourceId === 'mage-wars-mage-equipment-armor') {
+                        armorBlocked += Math.max(0, running - modifier.runningTotal);
+                    }
+                    running = modifier.runningTotal;
+                }
+            }
+        }
+        return {
+            dice: payload.diceResults.join(' + '),
+            total: payload.diceResults.reduce((sum, die) => sum + die, 0),
+            critical: payload.diceResults.reduce((sum, die, dieIndex) => sum + (payload.diceCritical?.[dieIndex] ? die : 0), 0),
+            damage,
+            armorBlocked,
+        };
+    }
+    return null;
+}
 
 export function getMageWarsTutorialPresentation(
     step: TutorialStepSnapshot | null | undefined,
-    { selectedObjectId, selectedMageId, selectedSpellCardId, plannedSpells, pendingAnimation, pendingWallEdgeId }: MageWarsTutorialSelection,
+    { selectedObjectId, selectedMageId, selectedSpellCardId, plannedSpells, pendingAnimation, pendingWallEdgeId, pendingSpellTargetObjectId, selectedAttackProfileId, attackResultContent }: MageWarsTutorialSelection,
 ): TutorialStepSnapshot | undefined {
+    if (step && attackResultContent && (step.id === 'opening-enemy-attack-result' || step.id === 'opening-end-attack')) {
+        const target = step.id === 'opening-enemy-attack-result' ? wolf : unicorn;
+        return { ...step, content: attackResultContent, highlightTarget: field(target), tooltipAnchorTarget: field(target),
+            avoidOverlapSelectors: [`[data-testid="mage-wars-zone-field-card"][data-object-id="${target}"]`] };
+    }
+    if (step && pendingAnimation && [
+        'opening-summon-wolf', 'summon-second-wolf', 'deploy-fox',
+        'summon-falcon', 'summon-hydra', 'summon-familiar',
+    ].includes(step.id)) {
+        return {
+            ...step, content: text('observe-summon'), highlightTarget: undefined,
+            tooltipAnchorTarget: 'mw-stage', tooltipArrow: undefined, hideActionHint: true,
+            avoidOverlapSelectors: ['[data-testid="mage-wars-fx-summon"]'],
+        };
+    }
+    if (step?.id === 'teleport-hydra' && pendingAnimation) {
+        return {
+            ...step, content: text('observe-teleport'), highlightTarget: undefined,
+            tooltipAnchorTarget: 'mw-stage', tooltipArrow: undefined, hideActionHint: true,
+            avoidOverlapSelectors: [
+                '[data-testid="mage-wars-fx-teleport-source-wake"]',
+                `[data-testid="mage-wars-zone-field-card"][data-object-id="${unicorn}"]`,
+                `[data-testid="mage-wars-zone-field-card"][data-object-id="${hydra}"]`,
+            ],
+        };
+    }
+    if (step?.id === 'teleport-hydra' && pendingSpellTargetObjectId === hydra) {
+        return {
+            ...step, content: text('teleport-hydra-destination'), highlightTarget: zone('a2'),
+            tooltipAnchorTarget: zone('a2'), tooltipArrow: 'anchor', hideActionHint: true,
+            avoidOverlapSelectors: [
+                `[data-testid="mage-wars-zone-field-card"][data-object-id="${unicorn}"]`,
+                `[data-testid="mage-wars-zone-field-card"][data-object-id="${hydra}"]`,
+            ],
+        };
+    }
+    if (step?.id === 'hydra-triple-strike' && selectedObjectId === hydra && selectedAttackProfileId === 'attack-1' && !pendingAnimation) {
+        return {
+            ...step, content: text('hydra-select-target'), highlightTarget: field(unicorn),
+            tooltipAnchorTarget: field(unicorn), tooltipArrow: 'anchor', hideActionHint: true,
+            avoidOverlapSelectors: [`[data-testid="mage-wars-zone-field-card"][data-object-id="${unicorn}"]`],
+        };
+    }
     if (step?.id === 'place-wall' && pendingWallEdgeId) {
         return { ...step, content: text('place-wall-extension'), highlightTarget: 'mw-wall-edge-b2-c2', tooltipArrow: 'anchor', hideActionHint: true };
     }
@@ -48,7 +133,29 @@ export function getMageWarsTutorialPresentation(
             hideActionHint: true,
         };
     }
-    if ((step?.id === 'heal-wolf' || step?.id === 'cast-bound-major-heal') && pendingAnimation) {
+    if (step?.id === 'push-through-wall' && pendingAnimation) {
+        return {
+            ...step,
+            content: text('wall-rolls'),
+            hideActionHint: true,
+            avoidOverlapSelectors: [
+                '[data-testid="mage-wars-wall-attack-rolls"]',
+                '[data-testid="mage-wars-zone-mage-entity"][data-player-id="1"]',
+            ],
+        };
+    }
+    if ((step?.id === 'cast-bound-major-heal' || step?.id === 'cast-bound-heal') && !pendingAnimation) {
+        const selectedHeal = step.id === 'cast-bound-major-heal' ? 3408 : 3402;
+        if (selectedSpellCardId === selectedHeal) {
+            return {
+                ...step, content: text('bound-heal-select-wolf'), highlightTarget: field(wolf),
+                tooltipAnchorTarget: field(wolf), tooltipArrow: 'anchor', hideActionHint: true,
+                avoidOverlapSelectors: [`[data-testid="mage-wars-zone-field-card"][data-object-id="${wolf}"]`],
+            };
+        }
+        return { ...step, avoidOverlapSelectors: [`[data-testid="mage-wars-attached-card"][data-object-id="${wand}"]`] };
+    }
+    if ((step?.id === 'heal-wolf' || step?.id === 'cast-bound-major-heal' || step?.id === 'cast-bound-heal') && pendingAnimation) {
         return {
             ...step,
             content: text('observe-healing-roll'),
@@ -59,8 +166,6 @@ export function getMageWarsTutorialPresentation(
                 '[data-testid="mage-wars-fx-attack-dice-content"]',
                 '[data-testid="mage-wars-fx-attack-dice-summary"]',
                 `[data-testid="mage-wars-zone-field-card"][data-object-id="${wolf}"]`,
-                '[data-testid="mage-wars-zone-mage-entity"][data-player-id="0"]',
-                `[data-testid="mage-wars-attached-card"][data-object-id="${wand}"]`,
                 '[data-tutorial-id="mw-self-hud"]',
                 '[data-tutorial-id="mw-phase-progress"]',
                 '[data-tutorial-id="mw-spellbook"]',
@@ -261,6 +366,7 @@ const dialogue: TutorialStepSnapshot[] = [
         action(commands.MOVE_ARENA_OBJECT, '1', { objectId: unicorn, toZoneId: 'a3' }),
         action(commands.DECLARE_OBJECT_ATTACK, '1', { attackerObjectId: unicorn, attackProfileId: 'attack-0', targetObjectId: wolf }),
     ], events.ARENA_OBJECT_ATTACK_DECLARED, field(wolf)), randomPolicy: { mode: 'sequence', values: [4, 6, 1] } }),
+    explain('opening-enemy-attack-result', field(wolf)),
     opponent('opening-end-enemy', [advance('1')], events.PHASE_WINDOW_COMPLETED, field(unicorn),
         { phase: 'creatureAction', playerId: '1' }),
     legend('attack-bar-reading', field(wolf), 'mage-wars/references/attack-bar-legend', 'attackBarLegend'),
@@ -498,11 +604,12 @@ const dialogue: TutorialStepSnapshot[] = [
     targets(activation('cast-familiar-spell', field(familiar), commands.CAST_SPELL,
         events.SPELL_CAST_RESOLVED, { spellCardId: 1914 }), field(familiar), field(wolf)),
     finishAction('end-familiar-action', 'creatureAction'),
+    link('return-control-after-familiar', 22, 'creatureAction', '0'),
     explain('duel-finished', 'mw-board'),
 ];
 
 export const MageWarsTutorial: TutorialManifest = {
-    id: 'mage-wars-basic', revision: 15, playerId: '0', numPlayers: 2,
+    id: 'mage-wars-basic', revision: 16, playerId: '0', numPlayers: 2,
     allowManualSkip: true, closeOnGameOver: true,
     stayOnMatchAfterCompletion: true, continueWithLocalAiAfterCompletion: true,
     randomPolicy: { mode: 'fixed', values: [3] },

@@ -233,6 +233,8 @@ export function revealTopAndDrawMatches(params: {
     playerId: PlayerId;
     count?: number;
     untilFirst?: boolean;
+    /** Aladdin only reshuffles discard before the first reveal; if the search exhausts the deck, it stops. */
+    reshuffleDiscardOnEmptyDeck?: 'always' | 'beforeFirstRevealOnly';
     predicate: (card: CardInstance) => boolean;
     maxPick?: number;
     reason: string;
@@ -253,7 +255,9 @@ export function revealTopAndDrawMatches(params: {
         && picked.length < maxPick
     ) {
         if (deckSim.length === 0) {
-            if (discardSim.length === 0) break;
+            const mayReshuffleDiscard = params.reshuffleDiscardOnEmptyDeck !== 'beforeFirstRevealOnly'
+                || revealed.length === 0;
+            if (discardSim.length === 0 || !mayReshuffleDiscard) break;
             deckSim = params.random.shuffle([...discardSim]);
             discardSim = [];
         }

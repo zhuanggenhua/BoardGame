@@ -1,4 +1,9 @@
 {
+  "figureLoadError": {
+    "message": "Figure model failed to load; the red markers are still usable.",
+    "retry": "Reload"
+  },
+  "combatModelError": {"message": "The card animation could not be displayed. The action has resolved.", "retry": "Retry animation", "close": "Close"},
   "title": "Betrayal at House on the Hill",
   "description": "A 3-6 player horror exploration board game. Enter a growing haunted house, explore rooms, find items and omens, then survive the haunt by following the scenario goals.",
   "configReview": {

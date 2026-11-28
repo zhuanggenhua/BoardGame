@@ -23,7 +23,14 @@ const waterText = '吉尔·德·雷《螺湮城教本》：打出时：将此牌
 const territoryText = '吉尔·德·雷《阵地建造》：X为16-（当前回合数×2）。残留：当你部署于魔术工房时，获得1点魔力和2点战果。出处：中文 CHM 吉尔·德·雷卡图。';
 const sealText = '规则原文：通常每名玩家在游戏开始时拥有3枚令咒；每枚令咒在每局游戏中都可以使用一次，以在深山町或新都进行移动、或是获得4点法力值、或是获得2点合计威力以及获胜后获得2点战果点数。来源：中文电子规则书《前情提要与内容物介绍》令咒一节。';
 const captureStates = {
+    'master-choice': '选择御主并查看其资料',
+    'servant-choice': '选择从者并确认组合',
     'unusable-inspection': '前哨阶段检视阵地建造',
+    'deployment-choice': '前哨阶段选择部署点',
+    'master-draw': '部署后发动战略部署',
+    'investigation-target': '调查选择目标玩家',
+    'investigation-hand': '调查选择目标手牌',
+    'attack-draft': '选择本轮攻击牌',
     'field-choice': '打出海魔后选择放置或关闭',
     'field-placed': '海魔在地图上成为可检视对象',
     'field-inspection': '检视战场上的海魔原卡',
@@ -33,6 +40,8 @@ const captureStates = {
     'field-closed': '海魔离开战场后不再显示',
     'residual-active': '阵地建造在攻击区标记残留',
     'residual-workshop': '阵地建造跨回合保留并触发部署收益',
+    'battle-resolution': '战斗阶段等待结算当前战场',
+    'terminal': '圣杯战争正式终局',
 };
 type Assertion = { name: string; actual: unknown; expected: unknown };
 const check = (name: string, actual: unknown, expected: unknown = true): Assertion => ({ name, actual, expected });
@@ -96,8 +105,13 @@ test('由正式在线房选择吉尔，实付打出场地牌和残留攻击', as
         matchId = decodeURIComponent(new URL(page.url()).pathname.split('/').at(-1)!);
         const read = async () => await getMatchState(matchId, page) as State;
         await page.getByTestId('fate-setup-master-m_waver').click({ timeout: 45000 });
+        await capture('master-choice', '从正式候选中选择韦伯并查看御主资料', await read(),
+            [check('韦伯候选已选', await page.getByTestId('fate-setup-master-m_waver').getAttribute('aria-pressed'), 'true')], 'interaction-mode');
         await page.getByRole('button', { name: '从者', exact: true }).click();
         await page.getByTestId('fate-setup-servant-servant-gilles').click();
+        await capture('servant-choice', '选择吉尔，确认御主与从者组合', await read(),
+            [check('吉尔候选已选', await page.getByTestId('fate-setup-servant-servant-gilles').getAttribute('aria-pressed'), 'true'),
+                check('组合可以确认', await primary.isEnabled())], 'interaction-mode');
         await primary.click();
         await expect.poll(async () => (await read()).core.players['0'].servantId).toBe('servant-gilles');
         const afterSetup = await read();
@@ -111,6 +125,10 @@ test('由正式在线房选择吉尔，实付打出场地牌和残留攻击', as
         let inspectedUnusable = false;
         let inspectedField = false;
         let sealMovedToRecon = false;
+        let deployed = false;
+        let investigated = false;
+        let drafted = false;
+        let battleSeen = false;
         let fieldLocation: string | undefined;
         let fieldPlacementEventId = 0;
         let fieldRemovalEvidence: { reason: 'battle-loss' | 'unverified'; event?: LocationResolvedEvent } | undefined;
@@ -142,7 +160,12 @@ test('由正式在线房选择吉尔，实付打出场地牌和残留攻击', as
                     return event.payload.locationId === fieldLocation && event.payload.results.some(result => result.playerId === '0' && result.status === 'deferred');
                 });
                 fieldRemovalEvidence = loss ? { reason: 'battle-loss', event: loss.event as LocationResolvedEvent } : { reason: 'unverified' };
-                await capture('field-closed', loss ? '游戏服记录战场失利，海魔关闭后不再显示' : '海魔关闭后，战场不再显示该牌；本次未确认退场原因', state, [check('海魔已离开战场', hasWater(state), false), check('地图没有海魔命中区域', await placement.count(), 0)], 'layout');
+                // 演出期间的截图无法证明场地牌已经退场；等待后重新读取当前状态。
+                await expect(page.getByTestId('fate-fgo-noble').or(page.getByTestId('fate-fgo-battle'))).toHaveCount(0, { timeout: 60000 });
+                const visibleAfterRemoval = await read();
+                await expect(placement).toHaveCount(0);
+                expect(hasWater(visibleAfterRemoval)).toBe(false);
+                await capture('field-closed', loss ? '游戏服记录战场失利，海魔关闭后不再显示' : '海魔关闭后，战场不再显示该牌；本次未确认退场原因', visibleAfterRemoval, [check('海魔已离开战场', hasWater(visibleAfterRemoval), false), check('地图没有海魔命中区域', await placement.count(), 0)], 'layout');
                 fieldRemoved = true;
             }
             if (sys.interaction.current) {
@@ -198,8 +221,39 @@ test('由正式在线房选择吉尔，实付打出场地牌和残留攻击', as
                     await page.keyboard.press('Escape');
                     inspectedUnusable = true;
                 }
+                if (!deployed) await capture('deployment-choice', '选择棋盘上可用的部署点', state,
+                    [check('尚未部署', actor.locationId ?? null, null)], 'target-highlight');
                 await target.click();
                 await expect.poll(async () => (await read()).core.players['0'].locationId).toBe(location);
+                if (!deployed) {
+                    const afterDeploy = await read();
+                    const draw = page.getByRole('button', { name: '发动战略部署', exact: true });
+                    await expect(draw).toBeEnabled();
+                    await draw.click();
+                    await expect.poll(async () => (await read()).core.players['0'].hand.length).toBe(afterDeploy.core.players['0'].hand.length + 2);
+                    const afterDraw = await read();
+                    await capture('master-draw', '部署后发动战略部署，支付魔力并抽取两张牌', afterDraw,
+                        [check('手牌增加两张', afterDraw.core.players['0'].hand.length, afterDeploy.core.players['0'].hand.length + 2),
+                            check('支付一魔力', afterDraw.core.players['0'].mana, afterDeploy.core.players['0'].mana - 1)], 'layout');
+                    await page.getByRole('button', { name: '发动调查', exact: true }).click();
+                    const inquiryTarget = board.locator('[data-tutorial-id="fate-player-1"] .fd-runtime-avatar');
+                    await expect(inquiryTarget).toHaveClass(/is-investigation-target/);
+                    await capture('investigation-target', '发动调查，选择要查看手牌的玩家', await read(),
+                        [check('目标玩家被标出', await inquiryTarget.isVisible())], 'target-highlight',
+                        '韦伯《调查》：前哨阶段：查看一位玩家的手牌。你可选择其中一张牌放于其拥有者的牌库顶部，若如此，下回合你不可进行【调查】。来源：中文电子规则书御主卡图。');
+                    await inquiryTarget.click();
+                    const inquiry = page.getByTestId('fate-investigation-choice');
+                    await expect(inquiry).toBeVisible();
+                    const inquiryState = await read();
+                    const offered = (inquiryState.sys.interaction.current!.data as {fateContext:{offered:Array<{id:string}>}}).fateContext.offered;
+                    expect(offered.length).toBeGreaterThan(0);
+                    await capture('investigation-hand', '查看被调查玩家的手牌并选择一张', inquiryState,
+                        [check('存在可选择手牌', offered.length > 0)], 'interaction-mode');
+                    await inquiry.locator('.fd-investigation-card > button:first-child').first().click();
+                    await expect.poll(async () => (await read()).core.players['1'].deck[0]?.id).toBe(offered[0].id);
+                    investigated = true;
+                    deployed = true;
+                }
                 if (location === 'workshop' && residualRound && !residualPaid) {
                     const paid = await read();
                     expect(paid.core.players['0'].victoryPoints - actor.victoryPoints).toBe(2);
@@ -234,6 +288,11 @@ test('由正式在线房选择吉尔，实付打出场地牌和残留攻击', as
                     }
                     await expect(primary).toHaveText('确认攻击');
                     const cost = pair.cardIds.reduce((sum, id) => sum + (fateAttackManaCost(actor, id, pair.faceDownIds.includes(id), core.round) ?? 0), 0);
+                    if (!drafted) {
+                        await capture('attack-draft', '选择攻击牌，等待确认', state,
+                            [check('选择时服务端手牌不变', (await read()).core.players['0'].hand.length, actor.hand.length)], 'interaction-mode');
+                        drafted = true;
+                    }
                     await primary.click();
                     await expect.poll(async () => (await read()).core.players['0'].normalAttackPlayed).toBe(true);
                     expect((await read()).core.players['0'].mana).toBe(actor.mana - cost);
@@ -261,6 +320,11 @@ test('由正式在线房选择吉尔，实付打出场地牌和残留攻击', as
                 sealMovedToRecon = true;
                 continue;
             }
+            if (core.phase === 'battle' && core.battleResolution?.step === 'locations' && !battleSeen) {
+                await capture('battle-resolution', '进入战斗结算，等待结算当前战场', state,
+                    [check('战斗阶段地点结算', core.battleResolution.step, 'locations')], 'interaction-mode');
+                battleSeen = true;
+            }
             await primary.click();
         }
         expect(inspectedField).toBe(true);
@@ -268,9 +332,14 @@ test('由正式在线房选择吉尔，实付打出场地牌和残留攻击', as
         expect(fieldSurvived, '需要自然见到海魔跨回合保留').toBe(true);
         expect(fieldRemoved, '需要自然见到海魔退场').toBe(true);
         expect(residualPaid, '需要自然见到阵地建造跨回合触发').toBe(true);
+        expect(investigated, '需要自然完成御主调查').toBe(true);
+        expect(drafted, '需要自然选择攻击牌').toBe(true);
+        expect(battleSeen, '需要自然经过战斗地点结算').toBe(true);
         await expect(victory).toBeVisible();
+        // 结果已挂载时演出可能仍在播放；终局图必须等待演出自然结束。
+        await expect(page.getByTestId('fate-fgo-noble').or(page.getByTestId('fate-fgo-battle'))).toHaveCount(0, { timeout: 60000 });
         const last = await read();
-        await mark('terminal', '在同一线上房间推进至正式终局', last, [check('terminal-gameover', Boolean(last.sys.gameover) && await victory.isVisible())]);
+        await capture('terminal', '在同一线上房间推进至正式终局', last, [check('terminal-gameover', Boolean(last.sys.gameover) && await victory.isVisible())], 'panel');
         await assertNoFatalFrontendErrors([{ label: 'Fate 在线场地效果', diagnostics }]);
         const identity = await captureEvidenceSourceIdentity(page, 'fate-domination');
         await writeFile(path.join(run.stagingDir, 'behavior-trace.json'), JSON.stringify({ gameId: 'fate-domination', evidenceCategory: 'independent', chainId, sourceRun: run.runId, ...identity,

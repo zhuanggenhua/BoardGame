@@ -4,6 +4,7 @@ import { registerSimpleAbility } from '../domain/abilityRegistry';
 import type { AbilityContext, AbilityResult } from '../domain/abilityRegistry';
 import {
     addPowerCounter,
+    addPermanentPower,
     addTempPower,
     applySemanticMinionEffectBatch,
     buildAbilityFeedback,
@@ -19,6 +20,7 @@ import {
     getMinionPower,
     grantContextualExtraAction,
     grantContextualExtraMinion,
+    grantExtraAction,
     inspectDeck,
     revealDeckTop,
 } from '../domain/abilityHelpers';
@@ -30,23 +32,27 @@ import {
     createPromptProgram,
     executeAbilityProgram,
 } from '../domain/abilityRuntime';
-import { buildOngoingDetachedEvent } from '../domain/ongoingDetach';
+import { buildOngoingDetachedEvent, buildValidatedOngoingDetachEvents } from '../domain/ongoingDetach';
 import {
     getActionControllerId,
     registerCustomPowerModifiers,
     registerOngoingPowerModifier,
     registerPowerModifier,
+    getPlayerEffectivePowerOnBase,
 } from '../domain/ongoingModifiers';
 import { registerBaseAbility, type BaseAbilityContext } from '../domain/baseAbilities';
 import { registerProtection, registerTrigger } from '../domain/ongoingEffects';
 import type { TriggerContext, TriggerResult } from '../domain/ongoingEffects';
 import { getSmashUpReactionWindowContext } from '../domain/reactionWindowState';
 import { getCardDef, getMinionDef } from '../data/cards';
+import { isCardActionLike, isCardMinionLike } from '../domain/utils';
 import { matchesDefId } from '../domain/utils';
 import type {
     CardInstance,
     CardsDrawnEvent,
+    DeckReshuffledEvent,
     DeckReorderedEvent,
+    MinionMetadataUpdatedEvent,
     MinionControlChangedEvent,
     MinionOnBase,
     SmashUpCore,
@@ -837,6 +843,67 @@ function recycleTheTrash(ctx: AbilityContext): AbilityResult {
     return { events: [] };
 }
 
+function nextPlayerTurnStartExpiration(state: SmashUpCore, playerId: PlayerId): number {
+    const currentIndex = state.currentPlayerIndex;
+    const playerIndex = state.turnOrder.indexOf(playerId);
+    if (currentIndex < 0 || playerIndex < 0 || state.turnOrder.length === 0) return state.turnNumber + 1;
+    return state.turnNumber + (playerIndex > currentIndex ? 0 : 1);
+}
+
+function buildMinionMetadataUpdatedEvent(
+    minionUid: string,
+    baseIndex: number,
+    metadataUpdate: Record<string, unknown>,
+    reason: string,
+    timestamp: number,
+): MinionMetadataUpdatedEvent {
+    return {
+        type: SU_EVENTS.MINION_METADATA_UPDATED,
+        payload: { minionUid, baseIndex, metadataUpdate, reason },
+        timestamp,
+    };
+}
+
+const prepareForBattlePlacementPrompt = createPromptProgram<PromptContext<{ unselectedCardUid: string }>>({
+    sourceId: 'astroknights_prepare_for_battle_placement',
+    buildInteraction: context => createAbilityRuntimeSimpleChoice(
+        `astroknights_prepare_for_battle_placement_${context.now}`,
+        context.playerId,
+        '战斗准备：放置未选中的牌',
+        [
+            { id: 'top', label: '置于牌库顶', labelKey: 'ui.what_were_we_thinking_return_to_deck_top_option', value: { position: 'top' }, _source: 'deck' as const },
+            { id: 'bottom', label: '置于牌库底', labelKey: 'ui.what_were_we_thinking_deck_place_bottom_option', value: { position: 'bottom' }, _source: 'deck' as const },
+        ],
+        {
+            sourceId: 'astroknights_prepare_for_battle_placement',
+            targetType: 'generic',
+            titleKey: 'ui.astroknights_prepare_for_battle_title',
+            responseValidationMode: 'live',
+        },
+    ),
+    onResolve: ({ context, state, value, timestamp }) => {
+        const position = (value as { position?: string } | undefined)?.position;
+        if (position !== 'top' && position !== 'bottom') return { events: [] };
+        const liveDeck = state.core.players[context.playerId]?.deck ?? [];
+        if (!liveDeck.some(card => card.uid === context.unselectedCardUid)) return { events: [] };
+        const others = liveDeck.filter(card => card.uid !== context.unselectedCardUid).map(card => card.uid);
+        return {
+            events: [{
+                type: SU_EVENTS.DECK_REORDERED,
+                payload: {
+                    playerId: context.playerId,
+                    deckUids: position === 'top'
+                        ? [context.unselectedCardUid, ...others]
+                        : position === 'bottom'
+                            ? [...others, context.unselectedCardUid]
+                            : liveDeck.map(card => card.uid),
+                },
+                timestamp,
+            } as DeckReorderedEvent],
+        };
+    },
+});
+
 const prepareForBattlePrompt: AbilityProgram<
     PromptContext<{ topCards: Array<{ cardUid: string; defId: string }>; selected: string[] }>
 , SmashUpCore, SmashUpEvent> = createPromptProgram<PromptContext<{ topCards: Array<{ cardUid: string; defId: string }>; selected: string[] }>>({
@@ -871,26 +938,24 @@ const prepareForBattlePrompt: AbilityProgram<
             };
         }
         const selectedSet = new Set(selected);
-        const tracked = new Set(context.topCards.map(card => card.cardUid));
         const liveDeck = state.core.players[context.playerId]?.deck ?? [];
-        const middle = liveDeck.filter(card => !tracked.has(card.uid));
         const unselected = context.topCards
             .filter(card => !selectedSet.has(card.cardUid))
             .map(card => liveDeck.find(candidate => candidate.uid === card.cardUid))
             .filter((card): card is CardInstance => !!card);
-        return {
-            events: [{
+        const drawEvents: SmashUpEvent[] = [{
                 type: SU_EVENTS.CARDS_DRAWN,
                 payload: { playerId: context.playerId, count: selected.length, cardUids: selected },
                 timestamp,
-            } as CardsDrawnEvent, {
-                type: SU_EVENTS.DECK_REORDERED,
-                payload: {
-                    playerId: context.playerId,
-                    deckUids: [...unselected.map(card => card.uid), ...middle.map(card => card.uid)],
-                },
-                timestamp,
-            } as DeckReorderedEvent],
+            } as CardsDrawnEvent];
+        if (unselected.length === 0) return { events: drawEvents };
+        return {
+            events: drawEvents,
+            continuation: createAbilityRuntimeContinuation({
+                ...context,
+                matchState: state,
+                unselectedCardUid: unselected[0].uid,
+            }, prepareForBattlePlacementPrompt),
         };
     },
 });
@@ -942,93 +1007,323 @@ function mannersbot(ctx: AbilityContext): AbilityResult {
     return { events };
 }
 
-const pickActionFromTopThreePrompt = createPromptProgram<PromptContext<{ sourceId: string; topCards: Array<{ cardUid: string; defId: string }> }>>({
-    sourceId: 'cease_and_desist_pick_action_from_top_three',
-    interactionSourceIds: ['astroknights_space_knight', 'astroknights_its_a_trap'],
+type AstroTopCard = { cardUid: string; defId: string };
+
+function finishSpaceKnightDeckOrder(
+    state: MatchState<SmashUpCore>,
+    context: { playerId: PlayerId; allTopCards: AstroTopCard[]; orderedCardUids: string[]; drawCardUid?: string },
+    timestamp: number,
+): SmashUpEvent[] {
+    const liveDeck = state.core.players[context.playerId]?.deck ?? [];
+    const liveUids = new Set(liveDeck.map(card => card.uid));
+    const drawCardUid = context.drawCardUid && liveUids.has(context.drawCardUid)
+        ? context.drawCardUid
+        : undefined;
+    const trackedUids = new Set(context.allTopCards.map(card => card.cardUid));
+    const orderedTop = [
+        ...context.orderedCardUids,
+        ...context.allTopCards.map(card => card.cardUid).filter(uid => !context.orderedCardUids.includes(uid)),
+    ].filter(uid => uid !== drawCardUid && liveUids.has(uid));
+    const deckUids = [
+        ...orderedTop,
+        ...liveDeck.filter(card => !trackedUids.has(card.uid)).map(card => card.uid),
+    ];
+    const events: SmashUpEvent[] = [];
+    if (drawCardUid) {
+        events.push({
+            type: SU_EVENTS.CARDS_DRAWN,
+            payload: { playerId: context.playerId, count: 1, cardUids: [drawCardUid] },
+            timestamp,
+        } as CardsDrawnEvent);
+    }
+    if (context.allTopCards.length > 1 || drawCardUid) {
+        events.push({
+            type: SU_EVENTS.DECK_REORDERED,
+            payload: { playerId: context.playerId, deckUids },
+            timestamp,
+        } as DeckReorderedEvent);
+    }
+    return events;
+}
+
+type SpaceKnightDeckOrderContext = PromptContext<{
+    allTopCards: AstroTopCard[];
+    remainingCards: AstroTopCard[];
+    orderedCardUids: string[];
+    drawCardUid?: string;
+}>;
+const spaceKnightChooseNextForDeckPrompt: AbilityProgram<SpaceKnightDeckOrderContext, SmashUpCore, SmashUpEvent> = createPromptProgram<SpaceKnightDeckOrderContext>({
+    sourceId: 'astroknights_space_knight_deck_order',
     buildInteraction: context => createAbilityRuntimeSimpleChoice(
-        `${context.sourceId}_${context.now}`,
+        `astroknights_space_knight_deck_order_${context.now}_${context.orderedCardUids.length}`,
         context.playerId,
-        context.sourceId,
-        [
-            createSkipOption(),
-            ...context.topCards.map(card => ({
-                id: card.cardUid,
-                label: getCardDef(card.defId)?.name ?? card.defId,
-                value: card,
-                _source: 'hand' as const,
-            })),
-        ],
+        '太空武士：选择下一张放回牌库顶的牌',
+        context.remainingCards.map(card => ({
+            id: card.cardUid,
+            label: getCardDef(card.defId)?.name ?? card.defId,
+            value: { cardUid: card.cardUid },
+            _source: 'deck' as const,
+        })),
         {
-            sourceId: context.sourceId,
+            sourceId: 'astroknights_space_knight_deck_order',
             targetType: 'generic',
+            titleKey: 'ui.astroknights_space_knight_title',
             autoResolveIfSingle: false,
             responseValidationMode: 'live',
         },
     ),
     onResolve: ({ context, state, value, timestamp }) => {
-        if (isSkip(value)) return { events: [] };
-        const choice = value as { cardUid?: string } | undefined;
-        if (!choice?.cardUid || !context.topCards.some(card => card.cardUid === choice.cardUid)) return { events: [] };
-        const liveDeck = state.core.players[context.playerId]?.deck ?? [];
-        const tracked = new Set(context.topCards.map(card => card.cardUid));
-        return {
-            events: [{
-                type: SU_EVENTS.CARDS_DRAWN,
-                payload: { playerId: context.playerId, count: 1, cardUids: [choice.cardUid] },
-                timestamp,
-            } as CardsDrawnEvent, {
-                type: SU_EVENTS.DECK_REORDERED,
-                payload: {
-                    playerId: context.playerId,
-                    deckUids: [
-                        ...liveDeck.filter(card => tracked.has(card.uid) && card.uid !== choice.cardUid).map(card => card.uid),
-                        ...liveDeck.filter(card => !tracked.has(card.uid)).map(card => card.uid),
-                    ],
-                },
-                timestamp,
-            } as DeckReorderedEvent],
+        const cardUid = (value as { cardUid?: string } | undefined)?.cardUid;
+        if (!cardUid || !context.remainingCards.some(card => card.cardUid === cardUid)) return { events: [] };
+        const remainingCards = context.remainingCards.filter(card => card.cardUid !== cardUid);
+        const next = {
+            ...context,
+            matchState: state,
+            remainingCards,
+            orderedCardUids: [...context.orderedCardUids, cardUid],
         };
+        if (remainingCards.length <= 1) {
+            return {
+                events: finishSpaceKnightDeckOrder(state, {
+                    ...context,
+                    orderedCardUids: [...next.orderedCardUids, ...remainingCards.map(card => card.cardUid)],
+                }, timestamp),
+            };
+        }
+        return {
+            events: [],
+            continuation: createAbilityRuntimeContinuation(next, spaceKnightChooseNextForDeckPrompt),
+        };
+    },
+});
+
+function startSpaceKnightDeckOrdering(
+    state: MatchState<SmashUpCore>,
+    playerId: PlayerId,
+    now: number,
+    allTopCards: AstroTopCard[],
+    drawCardUid?: string,
+): ReturnType<typeof executeAbilityProgram<any, SmashUpCore, SmashUpEvent>> {
+    const remainingCards = allTopCards.filter(card => card.cardUid !== drawCardUid);
+    if (remainingCards.length <= 1) {
+        return {
+            events: finishSpaceKnightDeckOrder(state, {
+                playerId,
+                allTopCards,
+                orderedCardUids: remainingCards.map(card => card.cardUid),
+                drawCardUid,
+            }, now),
+        };
+    }
+    return executeAbilityProgram(spaceKnightChooseNextForDeckPrompt, {
+        matchState: state,
+        playerId,
+        now,
+        allTopCards,
+        remainingCards,
+        orderedCardUids: [],
+        ...(drawCardUid ? { drawCardUid } : {}),
+    });
+}
+
+const spaceKnightPickActionPrompt = createPromptProgram<PromptContext<{ topCards: AstroTopCard[]; actionCards: AstroTopCard[] }>>({
+    sourceId: 'astroknights_space_knight_pick_action',
+    buildInteraction: context => createAbilityRuntimeSimpleChoice(
+        `astroknights_space_knight_pick_action_${context.now}`,
+        context.playerId,
+        '太空武士：可抓一张行动牌',
+        [
+            createSkipOption(),
+            ...context.actionCards.map(card => ({
+                id: card.cardUid,
+                label: getCardDef(card.defId)?.name ?? card.defId,
+                value: { cardUid: card.cardUid },
+                _source: 'deck' as const,
+            })),
+        ],
+        {
+            sourceId: 'astroknights_space_knight_pick_action',
+            targetType: 'generic',
+            titleKey: 'ui.astroknights_space_knight_title',
+            autoResolveIfSingle: false,
+            responseValidationMode: 'live',
+        },
+    ),
+    onResolve: ({ context, state, value, timestamp }) => {
+        const cardUid = isSkip(value) ? undefined : (value as { cardUid?: string } | undefined)?.cardUid;
+        if (cardUid && !context.actionCards.some(card => card.cardUid === cardUid)) return { events: [] };
+        const liveDeck = state.core.players[context.playerId]?.deck ?? [];
+        if (cardUid && !liveDeck.some(card => card.uid === cardUid)) return { events: [] };
+        const ordered = startSpaceKnightDeckOrdering(state, context.playerId, timestamp, context.topCards, cardUid);
+        return ordered;
     },
 });
 
 function spaceKnight(ctx: AbilityContext): AbilityResult {
     const top = (ctx.state.players[ctx.playerId]?.deck ?? []).slice(0, 3);
-    const actions = top.filter(card => card.type === 'action').map(card => ({ cardUid: card.uid, defId: card.defId }));
+    const topCards = top.map(card => ({ cardUid: card.uid, defId: card.defId }));
+    const actions = top.filter(isCardActionLike).map(card => ({ cardUid: card.uid, defId: card.defId }));
     const inspect = inspectDeck(ctx.playerId, ctx.playerId, top.length, 'astroknights_space_knight', ctx.now);
-    if (actions.length === 0) return { events: [inspect] };
-    const prompt = executeAbilityProgram(pickActionFromTopThreePrompt, {
-        matchState: ctx.matchState,
-        playerId: ctx.playerId,
-        now: ctx.now,
-        sourceId: 'astroknights_space_knight',
-        topCards: actions,
-    });
+    if (!ctx.matchState) return { events: [inspect] };
+    const prompt = actions.length === 0
+        ? startSpaceKnightDeckOrdering(ctx.matchState, ctx.playerId, ctx.now, topCards)
+        : executeAbilityProgram(spaceKnightPickActionPrompt, {
+            matchState: ctx.matchState,
+            playerId: ctx.playerId,
+            now: ctx.now,
+            topCards,
+            actionCards: actions,
+        });
     return {
         events: [inspect, ...prompt.events],
         ...(prompt.matchState ? { matchState: prompt.matchState } : {}),
     };
 }
 
+const itsATrapChoicePrompt = createPromptProgram<PromptContext<{
+    actionCard: AstroTopCard;
+    revealedCards: AstroTopCard[];
+    random: RandomFn;
+}>>({
+    sourceId: 'astroknights_its_a_trap_choice',
+    buildInteraction: context => createAbilityRuntimeSimpleChoice(
+        `astroknights_its_a_trap_choice_${context.now}`,
+        context.playerId,
+        '这是个陷阱：处理展示出的行动牌',
+        [
+            { id: 'hand', label: '放入手牌', labelKey: 'ui.astroknights_trap_hand', value: { mode: 'hand' }, _source: 'deck' as const },
+            { id: 'play', label: '立即打出', labelKey: 'ui.astroknights_trap_play', value: { mode: 'play' }, _source: 'deck' as const },
+            createSkipOption('洗回牌库', 'ui.astroknights_trap_shuffle'),
+        ],
+        {
+            sourceId: 'astroknights_its_a_trap_choice',
+            targetType: 'generic',
+            titleKey: 'ui.astroknights_trap_title',
+            autoResolveIfSingle: false,
+            responseValidationMode: 'live',
+        },
+    ),
+    onResolve: ({ context, state, value, timestamp }) => {
+        const mode = isSkip(value) ? 'skip' : (value as { mode?: string } | undefined)?.mode;
+        const liveDeck = state.core.players[context.playerId]?.deck ?? [];
+        const actionIsLive = liveDeck.some(card => card.uid === context.actionCard.cardUid);
+        const takeAction = actionIsLive && (mode === 'hand' || mode === 'play');
+        const revealedUids = new Set(context.revealedCards.map(card => card.cardUid));
+        const unshuffled = liveDeck.filter(card => revealedUids.has(card.uid) && !(takeAction && card.uid === context.actionCard.cardUid));
+        const rest = liveDeck.filter(card => !revealedUids.has(card.uid));
+        const shuffled = context.random.shuffle([...unshuffled, ...rest]);
+        const events: SmashUpEvent[] = [];
+        if (takeAction) {
+            events.push({
+                type: SU_EVENTS.CARDS_DRAWN,
+                payload: { playerId: context.playerId, count: 1, cardUids: [context.actionCard.cardUid] },
+                timestamp,
+            } as CardsDrawnEvent);
+        }
+        events.push({
+            type: SU_EVENTS.DECK_RESHUFFLED,
+            payload: { playerId: context.playerId, deckUids: shuffled.map(card => card.uid) },
+            timestamp,
+        } as DeckReshuffledEvent);
+        if (takeAction && mode === 'play') {
+            events.push(grantExtraAction(context.playerId, 'astroknights_its_a_trap', timestamp, {
+                playTiming: 'immediate',
+                restrictToCardUid: context.actionCard.cardUid,
+                specialActionWindow: 'meFirst',
+            }));
+        }
+        return { events };
+    },
+});
+
 function itsATrap(ctx: AbilityContext): AbilityResult {
     const deck = ctx.state.players[ctx.playerId]?.deck ?? [];
-    const revealed = deck.slice(0, Math.max(1, deck.findIndex(card => card.type === 'action') + 1 || deck.length));
-    const action = revealed.find(card => card.type === 'action');
-    if (!action) return { events: [inspectDeck(ctx.playerId, ctx.playerId, deck.length, 'astroknights_its_a_trap', ctx.now)] };
-    const prompt = executeAbilityProgram(pickActionFromTopThreePrompt, {
+    const firstActionIndex = deck.findIndex(isCardActionLike);
+    const revealed = deck.slice(0, firstActionIndex >= 0 ? firstActionIndex + 1 : deck.length);
+    const action = revealed.find(isCardActionLike);
+    const revealedCards = revealed.map(card => ({ cardUid: card.uid, defId: card.defId }));
+    const inspect = inspectDeck(ctx.playerId, ctx.playerId, revealed.length, 'astroknights_its_a_trap', ctx.now);
+    const reveal = revealDeckTop(ctx.playerId, 'all', revealedCards.map(card => ({ uid: card.cardUid, defId: card.defId })), revealed.length, 'astroknights_its_a_trap', ctx.now, ctx.playerId);
+    if (revealed.length === 0) return { events: [inspect] };
+    if (!ctx.random) throw new Error("It's a Trap! requires the command random source");
+    if (!action) {
+        const shuffled = ctx.random.shuffle([...revealed, ...deck.slice(revealed.length)]);
+        return {
+            events: [inspect, reveal, {
+                type: SU_EVENTS.DECK_RESHUFFLED,
+                payload: { playerId: ctx.playerId, deckUids: shuffled.map(card => card.uid) },
+                timestamp: ctx.now,
+            } as DeckReshuffledEvent],
+        };
+    }
+    if (!ctx.matchState) throw new Error("It's a Trap! requires match state to offer the revealed action");
+    const prompt = executeAbilityProgram(itsATrapChoicePrompt, {
         matchState: ctx.matchState,
         playerId: ctx.playerId,
         now: ctx.now,
-        sourceId: 'astroknights_its_a_trap',
-        topCards: [{ cardUid: action.uid, defId: action.defId }],
+        actionCard: { cardUid: action.uid, defId: action.defId },
+        revealedCards,
+        random: ctx.random,
     });
     return {
-        events: [
-            revealDeckTop(ctx.playerId, 'all', revealed.map(card => ({ uid: card.uid, defId: card.defId })), revealed.length, 'astroknights_its_a_trap', ctx.now, ctx.playerId),
-            ...prompt.events,
-        ],
+        events: [inspect, reveal, ...prompt.events],
         ...(prompt.matchState ? { matchState: prompt.matchState } : {}),
     };
 }
+
+const pupoksChooseExtraCardPrompt = createPromptProgram<PromptContext<{ revealedCards: CardInstance[] }>>({
+    sourceId: 'astroknights_pupoks_extra_card',
+    buildInteraction: context => createAbilityRuntimeSimpleChoice(
+        `astroknights_pupoks_extra_card_${context.now}`,
+        context.playerId,
+        '帕伯克人：可额外打出一张刚抓的牌',
+        [
+            createSkipOption(),
+            ...context.revealedCards.flatMap(card => {
+                const label = getCardDef(card.defId)?.name ?? card.defId;
+                return [
+                    ...(isCardMinionLike(card) ? [{
+                        id: `${card.uid}:minion`,
+                        label: `${label}（作为随从）`,
+                        value: { cardUid: card.uid, playKind: 'minion' },
+                        _source: 'hand' as const,
+                    }] : []),
+                    ...(isCardActionLike(card) ? [{
+                        id: `${card.uid}:action`,
+                        label: `${label}（作为行动）`,
+                        value: { cardUid: card.uid, playKind: 'action' },
+                        _source: 'hand' as const,
+                    }] : []),
+                ];
+            }),
+        ],
+        {
+            sourceId: 'astroknights_pupoks_extra_card',
+            targetType: 'generic',
+            titleKey: 'ui.astroknights_pupoks_extra_card_title',
+            autoResolveIfSingle: false,
+            responseValidationMode: 'live',
+        },
+    ),
+    onResolve: ({ context, state, value, timestamp }) => {
+        if (isSkip(value)) return { events: [] };
+        const choice = value as { cardUid?: string; playKind?: string } | undefined;
+        const selected = context.revealedCards.find(card => card.uid === choice?.cardUid);
+        const stillInHand = state.core.players[context.playerId]?.hand.some(card => card.uid === selected?.uid);
+        if (!selected || !stillInHand || !['action', 'minion'].includes(choice?.playKind ?? '')) return { events: [] };
+        if (choice?.playKind === 'minion' && isCardMinionLike(selected)) {
+            return { events: [grantContextualExtraMinion({ playerId: context.playerId, now: timestamp, matchState: state }, 'astroknights_pupoks', undefined, {
+                specificCardUid: selected.uid,
+            })] };
+        }
+        if (choice?.playKind === 'action' && isCardActionLike(selected)) {
+            return { events: [grantContextualExtraAction({ playerId: context.playerId, now: timestamp, matchState: state }, 'astroknights_pupoks', {
+                restrictToCardUid: selected.uid,
+            })] };
+        }
+        return { events: [] };
+    },
+});
 
 function pupoks(ctx: AbilityContext): AbilityResult {
     const player = ctx.state.players[ctx.playerId];
@@ -1040,21 +1335,29 @@ function pupoks(ctx: AbilityContext): AbilityResult {
         timestamp: ctx.now,
     } as SmashUpEvent];
     events.push(...buildStandardDrawEvents(ctx.state, ctx.playerId, top.length, ctx.random, ctx.now));
-    events.push(grantContextualExtraMinion(ctx, 'astroknights_pupoks'));
-    events.push(grantContextualExtraAction(ctx, 'astroknights_pupoks'));
-    return { events };
+    if (!ctx.matchState) return { events };
+    const prompt = executeAbilityProgram(pupoksChooseExtraCardPrompt, {
+        matchState: ctx.matchState,
+        playerId: ctx.playerId,
+        now: ctx.now,
+        revealedCards: top,
+    });
+    return {
+        events: [...events, ...prompt.events],
+        ...(prompt.matchState ? { matchState: prompt.matchState } : {}),
+    };
 }
 
 const scoundrelChooseBasePrompt = createPromptProgram<PromptContext<{
         sourceBaseIndex: number;
         sourceMinionUid: string;
         sourceMinionDefId: string;
-        companionUid: string;
-        companionDefId: string;
+        companionUid?: string;
+        companionDefId?: string;
     }>>({
     sourceId: 'astroknights_scoundrel_choose_base',
     buildInteraction: context => createAbilityRuntimeSimpleChoice(
-        `astroknights_scoundrel_choose_base_${context.sourceMinionUid}_${context.companionUid}_${context.now}`,
+        `astroknights_scoundrel_choose_base_${context.sourceMinionUid}_${context.companionUid ?? 'solo'}_${context.now}`,
         context.playerId,
         '恶棍：选择移动到的基地',
         buildBaseTargetOptions(
@@ -1088,10 +1391,10 @@ const scoundrelChooseBasePrompt = createPromptProgram<PromptContext<{
         const self = sourceBase?.minions.find(minion =>
             minion.uid === context.sourceMinionUid
             && minion.controller === context.playerId);
-        const companion = sourceBase?.minions.find(minion =>
-            minion.uid === context.companionUid
-            && minion.controller === context.playerId);
-        if (!self || !companion) return { events: [] };
+        const companion = context.companionUid
+            ? sourceBase?.minions.find(minion => minion.uid === context.companionUid && minion.controller === context.playerId)
+            : undefined;
+        if (!self || (context.companionUid && !companion)) return { events: [] };
 
         return {
             events: [
@@ -1108,7 +1411,7 @@ const scoundrelChooseBasePrompt = createPromptProgram<PromptContext<{
                     sourceBaseIndex: context.sourceBaseIndex,
                     sourceKind: 'nonAction',
                 }),
-                ...buildValidatedMoveEvents(state.core, {
+                ...(companion ? buildValidatedMoveEvents(state.core, {
                     minionUid: companion.uid,
                     minionDefId: companion.defId,
                     fromBaseIndex: context.sourceBaseIndex,
@@ -1120,7 +1423,7 @@ const scoundrelChooseBasePrompt = createPromptProgram<PromptContext<{
                     sourceControllerId: context.playerId,
                     sourceBaseIndex: context.sourceBaseIndex,
                     sourceKind: 'nonAction',
-                }),
+                }) : []),
             ],
         };
     },
@@ -1194,7 +1497,16 @@ function scoundrel(ctx: AbilityContext): AbilityResult {
             baseIndex: ctx.baseIndex,
             label: getMinionDef(minion.defId)?.name ?? minion.defId,
         }));
-    if (candidates.length === 0) return { events: [] };
+    if (candidates.length === 0) {
+        return runtimeToAbilityResult(executeAbilityProgram(scoundrelChooseBasePrompt, {
+            matchState: ctx.matchState,
+            playerId: ctx.playerId,
+            now: ctx.now,
+            sourceBaseIndex: ctx.baseIndex,
+            sourceMinionUid: self.uid,
+            sourceMinionDefId: self.defId,
+        }));
+    }
 
     return runtimeToAbilityResult(executeAbilityProgram(scoundrelChooseMinionPrompt, {
         matchState: ctx.matchState,
@@ -1266,51 +1578,74 @@ function astroRobot(ctx: AbilityContext): AbilityResult {
     }));
 }
 
+function getPrintedMinionNameKey(defId: string): string {
+    const def = getCardDef(defId);
+    return (def?.nameEn ?? def?.name ?? defId).trim().toLocaleLowerCase();
+}
+
+const annoyingAlienChooseNamePrompt = createPromptProgram<PromptContext<{
+    baseIndex: number;
+    sourceMinionUid: string;
+    nameOptions: Array<{ nameKey: string; label: string }>;
+}>>({
+    sourceId: 'astroknights_annoying_alien_choose_name',
+    buildInteraction: context => createAbilityRuntimeSimpleChoice(
+        `astroknights_annoying_alien_choose_name_${context.sourceMinionUid}_${context.now}`,
+        context.playerId,
+        '恼人的外星：选择一个随从名称',
+        context.nameOptions.map(option => ({
+            id: option.nameKey,
+            label: option.label,
+            value: { nameKey: option.nameKey },
+            _source: 'field' as const,
+        })),
+        {
+            sourceId: 'astroknights_annoying_alien_choose_name',
+            targetType: 'generic',
+            titleKey: 'ui.astroknights_annoying_alien_name_title',
+            autoResolveIfSingle: false,
+            responseValidationMode: 'live',
+        },
+    ),
+    onResolve: ({ context, state, value, timestamp }) => {
+        const nameKey = (value as { nameKey?: string } | undefined)?.nameKey;
+        if (!nameKey || !context.nameOptions.some(option => option.nameKey === nameKey)) return { events: [] };
+        const base = state.core.bases[context.baseIndex];
+        const source = base?.minions.find(minion => minion.uid === context.sourceMinionUid && minion.controller === context.playerId);
+        if (!base || !source) return { events: [] };
+        const expiresOnTurnNumber = nextPlayerTurnStartExpiration(state.core, context.playerId);
+        return {
+            events: base.minions
+                .filter(minion => getPrintedMinionNameKey(minion.defId) === nameKey)
+                .map(minion => addPermanentPower(minion.uid, context.baseIndex, -2, 'astroknights_annoying_alien', timestamp, {
+                    expiresOnTurnNumber,
+                    expiresOnPlayerId: context.playerId,
+                    sourcePlayerId: context.playerId,
+                    sourceDefId: 'astroknights_annoying_alien',
+                    sourceControllerId: context.playerId,
+                    sourceBaseIndex: context.baseIndex,
+                })),
+        };
+    },
+});
+
 function annoyingAlien(ctx: AbilityContext): AbilityResult {
     const base = ctx.state.bases[ctx.baseIndex];
-    const source = base?.minions.find(minion => minion.uid === ctx.cardUid);
-    if (!base || !source) return { events: [] };
-    const name = base.minions.find(minion => minion.uid !== source.uid)?.defId;
-    if (!name) return { events: [] };
-    return {
-        events: base.minions
-            .filter(minion => minion.defId === name)
-            .map(minion => addTempPower(minion.uid, ctx.baseIndex, -2, 'astroknights_annoying_alien', ctx.now, {
-                sourcePlayerId: ctx.playerId,
-                sourceDefId: 'astroknights_annoying_alien',
-                sourceControllerId: ctx.playerId,
-                sourceBaseIndex: ctx.baseIndex,
-            })),
-    };
-}
-
-function walkingCarpet(ctx: AbilityContext): AbilityResult {
-    return { events: [grantContextualExtraAction(ctx, 'astroknights_walking_carpet', { restrictToCardDefId: 'astroknights_block_the_probe' })] };
-}
-
-function hiddenBaseOnTurnStart(ctx: any): SmashUpEvent[] {
-    const baseIndex = ctx.sourceBaseIndex as number | undefined;
-    const playerId = ctx.sourceControllerId as PlayerId | undefined;
-    if (baseIndex === undefined || !playerId) return [];
-    const base = ctx.state.bases[baseIndex];
-    if (!base?.minions.some((minion: MinionOnBase) => minion.controller === playerId)) return [];
-    return buildStandardDrawEvents(ctx.state, playerId, 1, ctx.random, ctx.now);
-}
-
-function alienGuruOnActionPlayed(ctx: any): SmashUpEvent[] {
-    if (ctx.actionTargetType !== 'minion' || !ctx.actionTargetMinionUid) return [];
-    const sourceControllerId = ctx.sourceControllerId as PlayerId | undefined;
-    if (!sourceControllerId || sourceControllerId !== ctx.playerId) return [];
-    const sourceDefId = ctx.triggerCardDefId as string | undefined;
-    if (!sourceDefId || !DIRECT_POWER_ACTIONS.has(sourceDefId)) return [];
-    const target = findMinionOnBases(ctx.state, ctx.actionTargetMinionUid);
-    if (!target) return [];
-    return [addPowerCounter(target.minion.uid, target.baseIndex, 1, 'astroknights_alien_guru', ctx.now, {
-        sourcePlayerId: sourceControllerId,
-        sourceDefId: 'astroknights_alien_guru',
-        sourceControllerId,
-        sourceBaseIndex: target.baseIndex,
-    })];
+    const source = base?.minions.find(minion => minion.uid === ctx.cardUid && minion.controller === ctx.playerId);
+    if (!base || !source || !ctx.matchState) return { events: [] };
+    const nameOptions = Array.from(new Set(base.minions.map(minion => getPrintedMinionNameKey(minion.defId))))
+        .map(nameKey => ({
+            nameKey,
+            label: getCardDef(base.minions.find(minion => getPrintedMinionNameKey(minion.defId) === nameKey)?.defId ?? '')?.name ?? nameKey,
+        }));
+    return runtimeToAbilityResult(executeAbilityProgram(annoyingAlienChooseNamePrompt, {
+        matchState: ctx.matchState,
+        playerId: ctx.playerId,
+        now: ctx.now,
+        baseIndex: ctx.baseIndex,
+        sourceMinionUid: source.uid,
+        nameOptions,
+    }));
 }
 
 const DIRECT_POWER_ACTIONS = new Set([
@@ -1322,6 +1657,228 @@ const DIRECT_POWER_ACTIONS = new Set([
     'changerbots_form_mergacon',
     'changerbots_matrix_of_bossiness',
 ]);
+
+function isDirectPowerAction(defId?: string): boolean {
+    return !!defId && Array.from(DIRECT_POWER_ACTIONS).some(candidate => matchesDefId(defId, candidate));
+}
+
+type DirectPowerActionCandidate = { cardUid: string; defId: string };
+type DirectPowerActionPromptContext = PromptContext<{
+    sourceId: 'astroknights_space_prince' | 'astroknights_walking_carpet';
+    sourceMinionUid: string;
+    baseIndex: number;
+    actions: DirectPowerActionCandidate[];
+}>;
+
+const directPowerActionPrompt = createPromptProgram<DirectPowerActionPromptContext>({
+    sourceId: 'astroknights_choose_direct_power_action',
+    interactionSourceIds: ['astroknights_space_prince', 'astroknights_walking_carpet'],
+    buildInteraction: context => createAbilityRuntimeSimpleChoice(
+        `${context.sourceId}_${context.sourceMinionUid}_${context.now}`,
+        context.playerId,
+        context.sourceId === 'astroknights_space_prince'
+            ? '太空王子：选择要额外打出的行动'
+            : '自主地毯：选择要打出的行动',
+        [
+            createSkipOption(),
+            ...context.actions.map(action => ({
+                id: action.cardUid,
+                label: getCardDef(action.defId)?.name ?? action.defId,
+                value: { cardUid: action.cardUid },
+                _source: 'hand' as const,
+            })),
+        ],
+        {
+            sourceId: context.sourceId,
+            targetType: 'generic',
+            autoResolveIfSingle: false,
+            responseValidationMode: 'live',
+        },
+    ),
+    onResolve: ({ context, state, value, timestamp }) => {
+        if (isSkip(value)) return { events: [] };
+        const cardUid = (value as { cardUid?: string } | undefined)?.cardUid;
+        const action = context.actions.find(candidate => candidate.cardUid === cardUid);
+        const handCard = state.core.players[context.playerId]?.hand.find(card => card.uid === cardUid);
+        const source = state.core.bases[context.baseIndex]?.minions.find(minion =>
+            minion.uid === context.sourceMinionUid && minion.controller === context.playerId);
+        if (!action || !handCard || !source || handCard.defId !== action.defId || !isDirectPowerAction(handCard.defId)) {
+            return { events: [] };
+        }
+        if (context.sourceId === 'astroknights_space_prince') {
+            return {
+                events: [grantContextualExtraAction({ playerId: context.playerId, now: timestamp, matchState: state }, context.sourceId, {
+                    restrictToCardUid: action.cardUid,
+                })],
+            };
+        }
+        const base = state.core.bases[context.baseIndex];
+        const ownPower = getPlayerEffectivePowerOnBase(state.core, base, context.baseIndex, context.playerId);
+        const highestOtherPower = Object.keys(state.core.players)
+            .filter(playerId => playerId !== context.playerId)
+            .reduce((highest, playerId) => Math.max(highest, getPlayerEffectivePowerOnBase(state.core, base, context.baseIndex, playerId)), Number.NEGATIVE_INFINITY);
+        if (ownPower >= highestOtherPower) return { events: [] };
+        return {
+            events: [grantExtraAction(context.playerId, context.sourceId, timestamp, {
+                playTiming: 'immediate',
+                restrictToCardUid: action.cardUid,
+                restrictToMinionUid: source.uid,
+                specialActionWindow: 'meFirst',
+            })],
+        };
+    },
+});
+
+function getDirectPowerActionsInHand(state: SmashUpCore, playerId: PlayerId, allowSpecial: boolean): DirectPowerActionCandidate[] {
+    return (state.players[playerId]?.hand ?? [])
+        .filter(card => isDirectPowerAction(card.defId))
+        .filter(card => {
+            const def = getCardDef(card.defId);
+            return def?.type === 'action' && (allowSpecial || def.subtype !== 'special');
+        })
+        .map(card => ({ cardUid: card.uid, defId: card.defId }));
+}
+
+function spacePrince(ctx: AbilityContext): AbilityResult {
+    const source = ctx.state.bases[ctx.baseIndex]?.minions.find(minion => minion.uid === ctx.cardUid && minion.controller === ctx.playerId);
+    const actions = getDirectPowerActionsInHand(ctx.state, ctx.playerId, false);
+    if (!source || actions.length === 0 || !ctx.matchState) return { events: [] };
+    return runtimeToAbilityResult(executeAbilityProgram(directPowerActionPrompt, {
+        matchState: ctx.matchState,
+        playerId: ctx.playerId,
+        now: ctx.now,
+        sourceId: 'astroknights_space_prince',
+        sourceMinionUid: source.uid,
+        baseIndex: ctx.baseIndex,
+        actions,
+    }));
+}
+
+function walkingCarpet(ctx: AbilityContext): AbilityResult {
+    const base = ctx.state.bases[ctx.baseIndex];
+    const source = base?.minions.find(minion => minion.uid === ctx.cardUid && minion.controller === ctx.playerId);
+    const actions = getDirectPowerActionsInHand(ctx.state, ctx.playerId, true);
+    if (!base || !source || actions.length === 0 || !ctx.matchState) return { events: [] };
+    const ownPower = getPlayerEffectivePowerOnBase(ctx.state, base, ctx.baseIndex, ctx.playerId);
+    const highestOtherPower = Object.keys(ctx.state.players)
+        .filter(playerId => playerId !== ctx.playerId)
+        .reduce((highest, playerId) => Math.max(highest, getPlayerEffectivePowerOnBase(ctx.state, base, ctx.baseIndex, playerId)), Number.NEGATIVE_INFINITY);
+    if (ownPower >= highestOtherPower) return { events: [] };
+    return runtimeToAbilityResult(executeAbilityProgram(directPowerActionPrompt, {
+        matchState: ctx.matchState,
+        playerId: ctx.playerId,
+        now: ctx.now,
+        sourceId: 'astroknights_walking_carpet',
+        sourceMinionUid: source.uid,
+        baseIndex: ctx.baseIndex,
+        actions,
+    }));
+}
+
+function hiddenBaseOnTurnStart(ctx: any): SmashUpEvent[] {
+    const baseIndex = ctx.sourceBaseIndex as number | undefined;
+    const playerId = ctx.sourceControllerId as PlayerId | undefined;
+    if (baseIndex === undefined || !playerId) return [];
+    const base = ctx.state.bases[baseIndex];
+    if (!base?.minions.some((minion: MinionOnBase) => minion.controller === playerId)) return [];
+    return buildStandardDrawEvents(ctx.state, playerId, 1, ctx.random, ctx.now);
+}
+
+const ALIEN_GURU_USED_TURN_META = 'astroknightsAlienGuruUsedTurn';
+
+type AlienGuruContext = PromptContext<{
+    sourceBaseIndex: number;
+    sourceMinionUid: string;
+    candidates: Array<{ uid: string; defId: string; baseIndex: number; label: string }>;
+}>;
+
+const alienGuruChooseMinionPrompt = createPromptProgram<AlienGuruContext>({
+    sourceId: 'astroknights_alien_guru_choose_minion',
+    buildInteraction: context => createAbilityRuntimeSimpleChoice(
+        `astroknights_alien_guru_choose_minion_${context.sourceMinionUid}_${context.now}`,
+        context.playerId,
+        '外星导师：选择放置 +1 力量标记的随从',
+        [
+            createSkipOption('不放置力量标记', 'ui.astroknights_alien_guru_skip'),
+            ...context.candidates.map(minion => ({
+                id: minion.uid,
+                label: minion.label,
+                value: { minionUid: minion.uid },
+                _source: 'field' as const,
+            })),
+        ],
+        {
+            sourceId: 'astroknights_alien_guru_choose_minion',
+            targetType: 'minion',
+            titleKey: 'ui.astroknights_alien_guru_title',
+            autoResolveIfSingle: false,
+            responseValidationMode: 'live',
+        },
+    ),
+    onResolve: ({ context, state, value, timestamp }) => {
+        if (isSkip(value)) return { events: [] };
+        const minionUid = (value as { minionUid?: string } | undefined)?.minionUid;
+        const candidate = context.candidates.find(minion => minion.uid === minionUid);
+        const source = state.core.bases[context.sourceBaseIndex]?.minions.find(minion => minion.uid === context.sourceMinionUid && minion.controller === context.playerId);
+        const target = candidate && state.core.bases[candidate.baseIndex]?.minions.find(minion => minion.uid === candidate.uid && minion.controller === context.playerId);
+        if (!source || !target || Number(source.metadata?.[ALIEN_GURU_USED_TURN_META] ?? -1) === state.core.turnNumber) return { events: [] };
+        return {
+            events: [
+                buildMinionMetadataUpdatedEvent(source.uid, context.sourceBaseIndex, {
+                    [ALIEN_GURU_USED_TURN_META]: state.core.turnNumber,
+                }, 'astroknights_alien_guru_once_per_turn', timestamp),
+                addPowerCounter(target.uid, candidate.baseIndex, 1, 'astroknights_alien_guru', timestamp, {
+                    sourcePlayerId: context.playerId,
+                    sourceDefId: 'astroknights_alien_guru',
+                    sourceControllerId: context.playerId,
+                    sourceBaseIndex: context.sourceBaseIndex,
+                }),
+            ],
+        };
+    },
+});
+
+function alienGuruCandidates(ctx: TriggerContext): AlienGuruContext['candidates'] {
+    const baseIndex = ctx.actionTargetType === 'minion'
+        ? ctx.state.bases.findIndex(base => base.minions.some(minion => minion.uid === ctx.actionTargetMinionUid))
+        : ctx.actionTargetType === 'base'
+            ? ctx.actionTargetBaseIndex
+            : undefined;
+    if (baseIndex === undefined || baseIndex < 0) return [];
+    const base = ctx.state.bases[baseIndex];
+    const candidates = ctx.actionTargetType === 'minion'
+        ? base?.minions.filter(minion => minion.uid === ctx.actionTargetMinionUid && minion.controller === ctx.playerId) ?? []
+        : base?.minions.filter(minion => minion.controller === ctx.playerId) ?? [];
+    return candidates.map(minion => ({
+        uid: minion.uid,
+        defId: minion.defId,
+        baseIndex,
+        label: getCardDef(minion.defId)?.name ?? minion.defId,
+    }));
+}
+
+function canTriggerAlienGuru(ctx: TriggerContext): boolean {
+    if (!ctx.sourceControllerId || ctx.sourceControllerId !== ctx.playerId || !isDirectPowerAction(ctx.triggerCardDefId)) return false;
+    if (!ctx.sourceCardUid || ctx.sourceBaseIndex === undefined) return false;
+    const source = ctx.state.bases[ctx.sourceBaseIndex]?.minions.find(minion => minion.uid === ctx.sourceCardUid);
+    if (!source || Number(source.metadata?.[ALIEN_GURU_USED_TURN_META] ?? -1) === ctx.state.turnNumber) return false;
+    return alienGuruCandidates(ctx).length > 0;
+}
+
+function alienGuruOnActionPlayed(ctx: TriggerContext): TriggerResult {
+    if (!canTriggerAlienGuru(ctx) || !ctx.sourceCardUid || ctx.sourceBaseIndex === undefined) return { events: [] };
+    const candidates = alienGuruCandidates(ctx);
+    if (candidates.length === 0 || !ctx.matchState) return { events: [] };
+    const prompt = executeAbilityProgram(alienGuruChooseMinionPrompt, {
+        matchState: ctx.matchState,
+        playerId: ctx.playerId,
+        now: ctx.now,
+        sourceBaseIndex: ctx.sourceBaseIndex,
+        sourceMinionUid: ctx.sourceCardUid,
+        candidates,
+    });
+    return { events: prompt.events, matchState: prompt.matchState };
+}
 
 const afterGiveControlCommittedProgram = createEffectProgram<AfterGiveControlContext, SmashUpCore, SmashUpEvent>(
     (context) => {
@@ -2001,19 +2558,6 @@ function formMergacon(ctx: AbilityContext): AbilityResult {
     };
 }
 
-function changeIntoAGunHostPenalty(
-    playerId: PlayerId,
-    selectedHost: { minion: MinionOnBase; baseIndex: number },
-    now: number,
-): SmashUpEvent {
-    return addTempPower(selectedHost.minion.uid, selectedHost.baseIndex, -2, 'changerbots_change_into_a_gun', now, {
-        sourcePlayerId: playerId,
-        sourceDefId: 'changerbots_change_into_a_gun',
-        sourceControllerId: playerId,
-        sourceBaseIndex: selectedHost.baseIndex,
-    });
-}
-
 function changeIntoAGun(ctx: AbilityContext): AbilityResult {
     const host = ctx.targetMinionUid ? findMinionOnBases(ctx.state, ctx.targetMinionUid) : undefined;
     const selectedHost = host ?? findMinionOnBases(ctx.state, ctx.cardUid);
@@ -2022,7 +2566,6 @@ function changeIntoAGun(ctx: AbilityContext): AbilityResult {
         baseIndex === selectedHost.baseIndex
         && minion.uid !== selectedHost.minion.uid
         && getMinionPower(ctx.state, minion, baseIndex) <= 4);
-    const penalty = changeIntoAGunHostPenalty(ctx.playerId, selectedHost, ctx.now);
     if (ctx.matchState && candidates.length > 0) {
         const result = executeAbilityProgram(changeIntoAGunVictimPrompt, {
             matchState: ctx.matchState,
@@ -2034,11 +2577,28 @@ function changeIntoAGun(ctx: AbilityContext): AbilityResult {
             hostBaseIndex: selectedHost.baseIndex,
         });
         return {
-            events: [penalty, ...result.events],
+            events: result.events,
             ...(result.matchState ? { matchState: result.matchState } : {}),
         };
     }
-    return { events: [penalty] };
+    return { events: [] };
+}
+
+function changeIntoAGunTurnStart(ctx: TriggerContext): SmashUpEvent[] {
+    if (!ctx.sourceCardUid) return [];
+    return buildValidatedOngoingDetachEvents(ctx.state, {
+        cardUid: ctx.sourceCardUid,
+        defId: 'changerbots_change_into_a_gun',
+        reason: 'changerbots_change_into_a_gun_turn_start',
+        now: ctx.now,
+        expectedLocation: 'minion',
+        isDestruction: true,
+        sourcePlayerId: ctx.playerId,
+        sourceCardUid: ctx.sourceCardUid,
+        sourceDefId: 'changerbots_change_into_a_gun',
+        sourceControllerId: ctx.sourceControllerId,
+        sourceBaseIndex: ctx.sourceBaseIndex,
+    });
 }
 
 function leaderTwo(ctx: AbilityContext): AbilityResult {
@@ -2453,9 +3013,14 @@ function baseChangingRoomOnTalentUsed(ctx: BaseAbilityContext): SmashUpEvent[] {
 function baseHiveOnActionPlayed(ctx: BaseAbilityContext) {
     const targetBaseIndex = ctx.actionTargetBaseIndex;
     if (targetBaseIndex !== ctx.baseIndex) return { events: [] };
-    if (!ctx.actionTargetMinionUid) return { events: [] };
-    const sourceDefId = ctx.triggerCardDefId;
-    if (!sourceDefId || !DIRECT_POWER_ACTIONS.has(sourceDefId)) return { events: [] };
+    if (!isDirectPowerAction(ctx.triggerCardDefId)) return { events: [] };
+    const base = ctx.state.bases[ctx.baseIndex];
+    const affectsOwnMinionHere = ctx.actionTargetType === 'minion'
+        ? base?.minions.some(minion => minion.uid === ctx.actionTargetMinionUid && minion.controller === ctx.playerId)
+        : ctx.actionTargetType === 'base'
+            ? base?.minions.some(minion => minion.controller === ctx.playerId)
+            : false;
+    if (!affectsOwnMinionHere) return { events: [] };
     if ((ctx.state.usedBaseAbilitiesThisTurn ?? []).some(entry =>
         entry.playerId === ctx.playerId
         && entry.baseIndex === ctx.baseIndex
@@ -2512,6 +3077,7 @@ function registerCeaseAndDesistBaseAbilities(): void {
 }
 function registerOngoingPieces(): void {
     registerOngoingPowerModifier('astroknights_laser_sword', 'minion', 'self', 2);
+    registerOngoingPowerModifier('changerbots_change_into_a_gun', 'minion', 'self', -2);
     registerCustomPowerModifiers([{
         sourceDefId: 'astroknights_ghost_knight',
         compute: (ctx, helpers) => (
@@ -2567,9 +3133,7 @@ export function registerCeaseAndDesistAbilities(): void {
     registerSimpleAbility('astroknights_walking_carpet', 'special', walkingCarpet);
     registerSimpleAbility('astroknights_scoundrel', 'talent', scoundrel);
     registerSimpleAbility('astroknights_mannersbot', 'talent', mannersbot);
-    registerSimpleAbility('astroknights_space_prince', 'talent', ctx => ({
-        events: [grantContextualExtraAction(ctx, 'astroknights_space_prince', { restrictToCardDefId: 'astroknights_use_the_fours' })],
-    }));
+    registerSimpleAbility('astroknights_space_prince', 'talent', spacePrince);
     registerSimpleAbility('astroknights_space_knight', 'talent', spaceKnight);
     registerSimpleAbility('astroknights_astro_robot', 'onPlay', astroRobot);
 
@@ -2617,10 +3181,16 @@ export function registerCeaseAndDesistAbilities(): void {
         perInstance: true,
         playerContext: 'sourceController',
     });
-    registerTrigger('astroknights_alien_guru', 'onActionPlayed', alienGuruOnActionPlayed, {
+    registerTrigger('changerbots_change_into_a_gun', 'onTurnStart', changeIntoAGunTurnStart, {
         perInstance: true,
         playerContext: 'sourceController',
+    });
+    registerTrigger('astroknights_alien_guru', 'onActionPlayed', alienGuruOnActionPlayed, {
+        perInstance: true,
+        optional: true,
+        playerContext: 'sourceController',
         baseScoped: false,
+        canTrigger: canTriggerAlienGuru,
     });
     registerTrigger('ignobles_foot_of_the_king', 'onTurnEnd', footOfTheKing, {
         perInstance: true,

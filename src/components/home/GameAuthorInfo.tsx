@@ -74,7 +74,7 @@ export function ExternalGameAuthor({ author, uploaderName, authorProfileUrl, gam
     const { t } = useTranslation('lobby');
     const { user, token } = useAuth();
     const [claimOpen, setClaimOpen] = useState(false);
-    const label = author || '未填写';
+    const label = author || t('platform.externalGamePage.anonymousUploader');
     const overlay = claimOpen
         ? (user && token
             ? <CreatorClaimPanel token={token} userId={user.id} gameId={gameId} gameName={gameName} profileUrl={authorProfileUrl} onClose={() => setClaimOpen(false)} />

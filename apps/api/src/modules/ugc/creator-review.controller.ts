@@ -35,6 +35,8 @@ export class CreatorReviewController {
         @Body(new ValidationPipe({ whitelist: true, transform: true, expectedType: ReviewSubmissionDto })) data: ReviewSubmissionDto) {
         return this.submissions.review(user.userId, id, data);
     }
+    @Post('games/:id/unpublish')
+    unpublishGame(@Param('id') id: string) { return this.games.unpublishByAdmin(id); }
     @Delete('games/:id')
     removeGame(@Param('id') id: string) { return this.submissions.removeByAdmin(id); }
 }

@@ -739,7 +739,9 @@ export function registerPaladinAbilities(): void {
     });
     registerTrigger('paladins_knights_duel', 'onDuelResolved', paladinsKnightsDuelResolved, {
         global: true,
-        globalZones: ['discard'],
+        // 决斗本身记录行动来源，结算期间该行动仍在结算区，不依赖其提前进入弃牌堆。
+        sourceIndependent: true,
+        canTrigger: ctx => ctx.duelSourceId === 'paladins_knights_duel',
         playerContext: 'sourceController',
         baseScoped: false,
     });

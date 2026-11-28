@@ -3,6 +3,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 
 import {
+    buildMongoScript,
     selectFeedbackStatusWriter,
     shouldFallbackToMongoAfterHttpFailure,
     updateFeedbackStatusesViaBestAvailableWriter,
@@ -18,32 +19,32 @@ test('Mongo 回写允许独立处理旧 CPU 告警且不占用新窗口聚合入
         { _id: FEEDBACK_ID_2, source: 'infra-cpu-watch', reporterType: 'system', aggregationKey: 'cpu-key', aggregationActiveKey: 'cpu-key', status: 'open' },
     ];
     let stdout = '';
-    const result = await updateFeedbackStatusViaBestAvailableWriter({
-        baseUrl: 'https://api.easyboardgame.top', token: '', id: FEEDBACK_ID, status: 'open',
-    }, {
-        spawnSync(_command, _args, options) {
-            const feedbacks = {
+    const feedbacks = {
                 findOne(filter) {
-                    if (typeof filter._id === 'string') return rows.find(row => row._id === filter._id) ?? null;
-                    return rows.find(row => row._id !== filter._id.$ne
+                    if (filter._id instanceof FakeObjectId) return rows.find(row => row._id === filter._id.value) ?? null;
+                    return rows.find(row => row._id !== filter._id.$ne.value
                         && row.aggregationActiveKey === filter.aggregationActiveKey
                         && filter.status.$in.includes(row.status)) ?? null;
                 },
                 updateOne(filter, update) {
-                    const row = rows.find(item => item._id === filter._id);
+                    const row = rows.find(item => item._id === filter._id.value);
                     Object.assign(row, update.$set);
                     for (const field of Object.keys(update.$unset ?? {})) delete row[field];
                     return { acknowledged: true, matchedCount: 1, modifiedCount: 1 };
                 },
-            };
-            vm.runInNewContext(options.input, {
-                db: { feedbacks }, ObjectId: value => value,
-                print: value => { stdout += `${value}\n`; }, quit() {},
-            });
-            return { status: 0, stdout, stderr: '' };
-        },
+    };
+    class FakeObjectId { constructor(value) { this.value = value; } }
+    class FakeMongoClient {
+        async connect() {}
+        db() { return { collection: name => name === 'feedbacks' ? feedbacks : { distinct: async () => [] } }; }
+        async close() {}
+    }
+    await vm.runInNewContext(buildMongoScript({ id: FEEDBACK_ID, set: { status: 'open', updatedAt: new Date().toISOString() }, unset: {} }), {
+        require: () => ({ mongo: { MongoClient: FakeMongoClient, ObjectId: FakeObjectId } }),
+        process: { env: { MONGO_URI: 'mongodb://test/boardgame' } },
+        console: { log: value => { stdout += `${value}\n`; }, error: value => { throw new Error(value); } },
     });
-    assert.equal(result.status, 'open');
+    assert.equal(JSON.parse(stdout).results[0].feedback.status, 'open');
     assert.equal(rows[0].status, 'open');
     assert.equal(rows[0].aggregationActiveKey, undefined);
     assert.equal(rows[1].status, 'open');
@@ -128,8 +129,16 @@ test('线上无 token 时直接通过 SSH/Mongo 回写状态', async () => {
     assert.equal(result.status, 'resolved');
     assert.equal(spawnCalls.length, 1);
     assert.equal(spawnCalls[0].command, 'ssh');
-    assert.match(spawnCalls[0].input, /db\.feedbacks\.updateOne/);
-    assert.match(spawnCalls[0].input, /quit\(0\);/);
+    assert.match(spawnCalls[0].args.at(-1), /^flock -n -E 75 \/tmp\/boardgame-feedback-mongo\.lock docker exec/);
+    assert.match(spawnCalls[0].args.at(-1), /boardgame-web node$/);
+    assert.match(spawnCalls[0].input, /feedbacks\.updateOne/);
+    assert.match(spawnCalls[0].input, /await client\.close\(\)/);
+});
+
+test('反馈 Mongo 操作占用时回写清楚报忙，不启动并发连接', async () => {
+    await assert.rejects(updateFeedbackStatusViaBestAvailableWriter({
+        baseUrl: 'https://api.easyboardgame.top', token: '', id: FEEDBACK_ID, status: 'in_progress',
+    }, { spawnSync: () => ({ status: 75 }) }), /未启动并发查询/);
 });
 
 test('线上无 token 时批量状态回写只启动一次 SSH/Mongo', async () => {
@@ -195,7 +204,7 @@ test('线上无 token 时批量状态回写只启动一次 SSH/Mongo', async () 
     assert.equal(spawnCalls.length, 1);
     assert.match(spawnCalls[0].input, /const inputs = /);
     assert.match(spawnCalls[0].input, new RegExp(FEEDBACK_ID_2));
-    assert.match(spawnCalls[0].input, /quit\(0\);/);
+    assert.match(spawnCalls[0].input, /await client\.close\(\)/);
 });
 
 test('生产 Mongo 输出带 mongosh 提示符时仍能解析最终回写 JSON', async () => {
@@ -242,7 +251,8 @@ test('线上 HTTP 返回 401 时切到 SSH/Mongo 回写', async () => {
         id: FEEDBACK_ID,
         status: 'in_progress',
     }, {
-        async fetch() {
+        async fetch(url) {
+            if (url.endsWith('/scope-capabilities')) return { ok: true, json: async () => ({ platformOnly: 1 }) };
             return {
                 ok: false,
                 status: 401,
@@ -287,6 +297,7 @@ test('有 token 时 HTTP 写入口使用当前 admin-api 路由', async () => {
     }, {
         async fetch(url, options) {
             fetchCalls.push({ url, options });
+            if (url.endsWith('/scope-capabilities')) return { ok: true, json: async () => ({ platformOnly: 1 }) };
             return {
                 ok: true,
                 async json() {
@@ -301,9 +312,9 @@ test('有 token 时 HTTP 写入口使用当前 admin-api 路由', async () => {
 
     assert.equal(result.writer, 'http');
     assert.equal(result.status, 'resolved');
-    assert.equal(fetchCalls.length, 1);
+    assert.equal(fetchCalls.length, 2);
     assert.equal(
-        fetchCalls[0].url,
-        `https://api.easyboardgame.top/admin-api/feedback/${FEEDBACK_ID}/status`,
+        fetchCalls[1].url,
+        `https://api.easyboardgame.top/admin-api/feedback/${FEEDBACK_ID}/status?externalPublic=false`,
     );
 });

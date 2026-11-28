@@ -79,6 +79,7 @@ function buildImmediateExtraEventKey(event: LimitModifiedEvent): string {
         payload.playTiming,
         payload.delta,
         payload.restrictToBase ?? '__any_base__',
+        payload.excludedBaseIndex ?? '__no_excluded_base__',
         payload.restrictToMinionUid ?? '__any_minion__',
         payload.restrictToOpponentMinionAction ? 'opponent_minion_action' : '__any_action_target__',
         payload.restrictToCardUid ?? '__any_card_uid__',
@@ -89,8 +90,10 @@ function buildImmediateExtraEventKey(event: LimitModifiedEvent): string {
         payload.specificCardUid ?? '__any_card__',
         payload.sameNameDefId ?? '__any_name__',
         payload.sameNameOnly ? 'same_name' : 'not_same_name',
+        payload.discardStoredCardOnSkipUid ?? '__no_stored_skip_discard__',
         payload.powerMax ?? '__any_power__',
         payload.excludedMinionDefIds?.join(',') ?? '__no_excluded_minions__',
+        payload.excludedMinionUid ?? '__no_excluded_minion_uid__',
         payload.specialActionWindow ?? '__any_window__',
         event.timestamp ?? 0,
     ].join('|');
@@ -125,6 +128,7 @@ function buildImmediateExtraValidateOptions(
                 limitType: extra.limitType,
                 playerId: extra.playerId,
                 ...(extra.restrictToBase !== undefined ? { restrictToBase: extra.restrictToBase } : {}),
+                ...(extra.excludedBaseIndex !== undefined ? { excludedBaseIndex: extra.excludedBaseIndex } : {}),
                 ...(extra.restrictToMinionUid !== undefined ? { restrictToMinionUid: extra.restrictToMinionUid } : {}),
                 ...(extra.restrictToOpponentMinionAction ? { restrictToOpponentMinionAction: true } : {}),
                 ...(extra.restrictToCardUid !== undefined ? { restrictToCardUid: extra.restrictToCardUid } : {}),
@@ -202,6 +206,7 @@ function buildImmediateExtraMinionCardOptions(
         idPrefix: string,
     ) => cards
         .filter(card => isCardMinionLike(card))
+        .filter(card => card.uid !== extra.excludedMinionUid)
         .filter(card => !extra.specificCardUid || card.uid === extra.specificCardUid)
         .filter(card => !extra.sameNameDefId || isSameNameDefId(card.defId, extra.sameNameDefId))
         .filter(card => source !== 'stored' || (isStoredCardInstance(card) && (card.counters ?? 0) <= 0))
@@ -280,11 +285,13 @@ function buildImmediateExtraMinionBaseOptions(
     if (extra.specificCardUid) {
         if ('titanUid' in choice || choice.cardUid !== extra.specificCardUid) return [];
     }
+    if ('cardUid' in choice && choice.cardUid === extra.excludedMinionUid) return [];
     const validateOptions = buildImmediateExtraValidateOptions(extra);
     if ('titanUid' in choice) {
         const candidates = state.core.bases
             .map((base, baseIndex) => ({ baseIndex, label: getBaseDef(base.defId)?.name ?? `基地 ${baseIndex + 1}` }))
             .filter(candidate => extra.restrictToBase === undefined || candidate.baseIndex === extra.restrictToBase)
+            .filter(candidate => candidate.baseIndex !== extra.excludedBaseIndex)
             .filter(candidate => validate(state, {
                 type: SU_COMMANDS.ACTIVATE_SPECIAL,
                 playerId: extra.playerId,
@@ -297,6 +304,7 @@ function buildImmediateExtraMinionBaseOptions(
     const candidates = state.core.bases
         .map((base, baseIndex) => ({ baseIndex, label: getBaseDef(base.defId)?.name ?? `基地 ${baseIndex + 1}` }))
         .filter(candidate => extra.restrictToBase === undefined || candidate.baseIndex === extra.restrictToBase)
+        .filter(candidate => candidate.baseIndex !== extra.excludedBaseIndex)
         .filter(candidate => validate(state, {
             type: SU_COMMANDS.PLAY_MINION,
             playerId: extra.playerId,
@@ -512,6 +520,9 @@ function executeImmediateExtraMinionPlay(
     timestamp: number,
     random: Parameters<typeof execute>[2],
 ) {
+    if (extra.excludedBaseIndex === baseIndex) {
+        return { matchState: state, events: [] };
+    }
     const validateOptions = buildImmediateExtraValidateOptions(extra);
     if (extra.specificCardUid) {
         if ('titanUid' in choice || choice.cardUid !== extra.specificCardUid) {
@@ -661,8 +672,26 @@ function buildMinionSkipEvents(
     extra: ImmediateExtraMinionPayload | undefined,
     timestamp: number,
 ): SmashUpEvent[] {
-    return extra?.consumePendingMinionPlayEffectOnSkip
-        ? [{ type: SU_EVENTS.MINION_PLAY_EFFECT_CONSUMED, payload: { playerId }, timestamp } as SmashUpEvent]
+    return [
+        ...(extra?.consumePendingMinionPlayEffectOnSkip
+            ? [{ type: SU_EVENTS.MINION_PLAY_EFFECT_CONSUMED, payload: { playerId }, timestamp } as SmashUpEvent]
+            : []),
+        ...buildStoredCardSkipEvents(playerId, extra, timestamp),
+    ];
+}
+
+function buildStoredCardSkipEvents(
+    playerId: string,
+    extra: ImmediateExtraLimitPayload | undefined,
+    timestamp: number,
+): SmashUpEvent[] {
+    const cardUid = extra?.discardStoredCardOnSkipUid;
+    return cardUid
+        ? [{
+            type: SU_EVENTS.STORED_CARD_RELEASED,
+            payload: { playerId, cardUid, reason: extra.reason, destination: 'discard' },
+            timestamp,
+        } as SmashUpEvent]
         : [];
 }
 
@@ -835,7 +864,7 @@ const immediateExtraActionBasePromptProgram = createPromptProgram<ImmediateExtra
     },
     onResolve: ({ context, state, playerId, value, random, timestamp }) => {
         if ((value as { skip?: boolean })?.skip) {
-            return { matchState: state, events: [] };
+            return { matchState: state, events: buildStoredCardSkipEvents(playerId, context.extra, timestamp) };
         }
         const { baseIndex } = value as ImmediateBaseChoice;
         if (baseIndex === undefined || context.extra.playerId !== playerId) {
@@ -891,7 +920,7 @@ const immediateExtraActionMinionPromptProgram = createPromptProgram<ImmediateExt
     },
     onResolve: ({ context, state, playerId, value, random, timestamp }) => {
         if ((value as { skip?: boolean })?.skip) {
-            return { matchState: state, events: [] };
+            return { matchState: state, events: buildStoredCardSkipEvents(playerId, context.extra, timestamp) };
         }
         const { baseIndex, minionUid } = value as ImmediateMinionTargetChoice;
         if (baseIndex === undefined || !minionUid || context.extra.playerId !== playerId) {
@@ -936,7 +965,7 @@ const immediateExtraActionPromptProgram = createPromptProgram<ImmediateExtraActi
     },
     onResolve: ({ context, state, playerId, value, random, timestamp }) => {
         if ((value as { skip?: boolean })?.skip) {
-            return { matchState: state, events: [] };
+            return { matchState: state, events: buildStoredCardSkipEvents(playerId, context.extra, timestamp) };
         }
 
         const choice = value as ImmediateActionCardChoice;
@@ -1001,6 +1030,7 @@ export function queueImmediateExtraPlayInteractions(
 
     for (const event of events) {
         if (event.payload.playTiming !== 'immediate' || event.payload.delta <= 0) continue;
+        if (event.payload.limitType === 'flexibleCard') continue;
         const eventKey = buildImmediateExtraEventKey(event);
         if (processedImmediateExtraEvents.has(eventKey)) continue;
         processedImmediateExtraEvents.add(eventKey);

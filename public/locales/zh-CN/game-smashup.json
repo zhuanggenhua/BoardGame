@@ -147,9 +147,31 @@
     "tutorial_step_locked": "当前步骤不能跳过"
   },
   "ui": {
+    "astroknights_space_knight_title": "太空武士：选择牌",
+    "backtimers_lifelong_bully_skip_option": "不放置停滞指示物",
+    "astroknights_trap_hand": "放入手牌",
+    "astroknights_trap_play": "立即打出",
+    "astroknights_trap_shuffle": "洗回牌库",
+    "astroknights_trap_title": "这是个陷阱：处理展示出的行动牌",
+    "astroknights_pupoks_extra_card_title": "帕伯克人：可额外打出一张刚抓的牌",
+    "astroknights_annoying_alien_name_title": "恼人的外星：选择一个随从名称",
+    "astroknights_alien_guru_skip": "不放置力量标记",
+    "astroknights_alien_guru_title": "外星导师：选择放置 +1 力量标记的随从",
+    "backtimers_stasis_add_counter": "给一张停滞牌增加 1 个指示物",
+    "backtimers_stasis_view_deck": "查看牌库顶两张，可将其中一张置入停滞",
+    "teamwork_zones_title": "团队合作：选择要搜索的牌区",
+    "teamwork_zone_hand": "手牌",
+    "teamwork_zone_deck": "牌库",
+    "teamwork_zone_discard": "弃牌堆",
+    "teamwork_zone_hand_deck": "手牌和牌库",
+    "teamwork_zone_hand_discard": "手牌和弃牌堆",
+    "teamwork_zone_deck_discard": "牌库和弃牌堆",
+    "teamwork_zone_all": "手牌、牌库和弃牌堆",
+    "teamwork_choose_none": "不选择随从",
     "common": {
       "skip": "跳过"
     },
+    "vigilantes_death_wisher_pod_title": "猛龙怪客：选择本回合打出或移动到此基地的随从",
     "turn": "回合",
     "current_player": "当前玩家",
     "spectator_read_only": "旁观只读 · 仅供查看",
@@ -177,6 +199,7 @@
     "extra_minion_granted_after_interaction": "当前结算结束后，你将额外获得 {{count}} 次随从打出机会。",
     "extra_action_granted": "你额外获得了 {{count}} 次战术打出机会。",
     "extra_action_granted_after_interaction": "当前结算结束后，你将额外获得 {{count}} 次战术打出机会。",
+    "extra_flexible_cards_granted": "你可以额外打出 {{count}} 张随从或战术牌，类型可以混搭。",
     "penguins_wish_play_titan_option": "打出企鹅帝皇到这里",
     "penguins_wish_buff_option": "这里你的所有随从本回合 +1 力量",
     "select_minion_hint": "请选择一个随从来附着此卡",
@@ -720,6 +743,13 @@
     "pirate_first_mate_choose_base_title": "{{mateName}}：你可以移动此随从到其他基地（而不是弃牌堆）",
     "world_champs_stoneford_title": "斯坦福：从牌库选择一张行动卡加入手牌",
     "vigilantes_stoneford_title": "破萝飞龙：从牌库选择一张战术加入手牌",
+    "vigilantes_feeling_lucky_pod_title": "觉得运气不错 POD：将刚查看的牌放回牌库顶或牌库底",
+    "vigilantes_feeling_lucky_pod_top_option": "放回牌库顶",
+    "vigilantes_feeling_lucky_pod_bottom_option": "放到牌库底",
+    "vigilantes_street_justice_pod_mode_title": "街头正义 POD：选择天赋效果",
+    "vigilantes_street_justice_pod_move_option": "移动一个己方随从",
+    "vigilantes_street_justice_pod_power_option": "其他玩家的回合中，本基地己方随从 +2 战力",
+    "vigilantes_street_justice_pod_move_title": "街头正义 POD：选择一个己方随从移入或移出此基地",
     "world_champs_shield_maiden_title": "盾牌少女：选择另一位玩家，展示其牌库顶的一张牌",
     "world_champs_shield_maiden_skip_option": "跳过（不揭示）",
     "world_champs_calicoin_title": "金币猫：选择一个其他随从放置 1 个 +1 力量指示物",
@@ -1372,6 +1402,11 @@
     "avengers_repulsor_boots_move_title": "斥力靴：选择目标基地",
     "beauty_and_the_beast_belle_talent_draw": "摸 1 张牌",
     "beauty_and_the_beast_belle_talent_title": "贝儿：选择摸 1 张牌或弃 1 张牌",
+    "beauty_and_the_beast_belle_on_play_title": "贝儿：选择摸牌数量（至多 3 张）",
+    "beauty_and_the_beast_belle_on_play_draw_0": "不摸牌",
+    "beauty_and_the_beast_belle_on_play_draw_1": "摸 1 张牌",
+    "beauty_and_the_beast_belle_on_play_draw_2": "摸 2 张牌",
+    "beauty_and_the_beast_belle_on_play_draw_3": "摸 3 张牌",
     "beauty_and_the_beast_skip_discard_option": "不弃牌",
     "beauty_and_the_beast_petals_keep": "保持当前顺序",
     "beauty_and_the_beast_petals_swap": "交换前两张",
@@ -1530,6 +1565,7 @@
     "spider_verse_view_from_above_action_option": "法术",
     "spider_verse_view_from_above_title": "高处不胜寒：声明要展示到的牌类型",
     "spider_verse_with_great_power_title": "能力越大…：选择获得力量的角色",
+    "spider_verse_friendly_neighborhood_hero_title": "你的好邻居英雄：选择计分基地上要放回其拥有者牌库顶的角色",
     "mega_troopers_form_megabot_pod_title": "合体超级佐德：选择超级佐德要进入的基地",
     "mega_troopers_form_megabot_pod_move_title": "合体超级佐德：将任意数量你的随从移动到超级佐德所在基地",
     "mega_troopers_red_trooper_pod_title": "红骑士：在另一个基地打出或移动超级佐德",
@@ -1714,7 +1750,7 @@
     "international_incident_skip_move_minion_option": "跳过（不移动随从）",
     "aladdin_wish_title": "许愿：选择一个效果",
     "aladdin_wish_skip_option": "不使用许愿",
-    "aladdin_wish_extra_cards_option": "额外打出一张角色和一张战术",
+    "aladdin_wish_extra_cards_option": "额外打出任意两张非许愿牌",
     "aladdin_wish_power_option": "一个角色本回合 +5 力量",
     "aladdin_wish_draw_option": "抽四张牌",
     "action_heroes_pushing_the_limit_title": "逼近极限：{{base}} 选择指示物或抽牌",
@@ -1741,8 +1777,13 @@
     "backtimers_zany_prof_skip_option": "跳过（不调整停滞指示物）",
     "backtimers_alex_p_mcglide_store_title": "亚历克斯：选择一张手牌置入停滞",
     "backtimers_alex_p_mcglide_counter_title": "亚历克斯：选择一个己方随从放置 +1 力量指示物",
+    "backtimers_help_from_the_past_discard_title": "来自过去的帮助：选择一张弃牌储存在本牌下",
+    "backtimers_letter_from_another_time_deck_title": "来自另一个时间的信：搜索一张牌并储存在本牌下",
+    "backtimers_lifelong_bully_order_title": "终身恶霸：选择其余牌放回牌库顶的顺序",
+    "backtimers_back_from_the_future_order_title": "从未来回来：选择其余牌放回牌库顶的顺序",
     "half_the_battle_move_destination_title": "选择移动目标基地",
     "rulers_cosmos_guy_man_copy_talent_title": "希曼：选择要复制天赋的另一个己方随从",
+    "rulers_cosmos_mystic_transference_copy_talent_title": "神秘转移：选择要复制天赋的场上战术",
     "geckos_kandinsky_temp_option": "本随从 +2 到回合结束",
     "geckos_kandinsky_move_option": "移动另一个己方随从到这里",
     "geckos_gecko_power_move_option": "移动此随从",
@@ -1823,6 +1864,10 @@
     "nightmare_before_christmas_jack_skellington_recover_title": "杰克骷髅王：选择弃牌堆中的角色修正牌加入手牌",
     "nightmare_before_christmas_jack_skellington_trigger_title": "杰克骷髅王：选择角色放置 +1 指示物，或抽 1 张牌",
     "nightmare_before_christmas_jack_skellington_draw_option": "抽 1 张牌",
+    "nightmare_before_christmas_halloween_town_folks_draw_title": "万圣节镇的人们：选择一张角色修正牌摸入手牌",
+    "nightmare_before_christmas_halloween_town_folks_place_title": "万圣节镇的人们：选择哪些展示牌放回牌库顶",
+    "nightmare_before_christmas_halloween_town_folks_order_top_title": "万圣节镇的人们：选择牌库顶的牌序",
+    "nightmare_before_christmas_halloween_town_folks_order_bottom_title": "万圣节镇的人们：选择牌库底的牌序",
     "nightmare_before_christmas_dr_finkelstein_move_modifier_title": "芬克尔斯坦博士：选择要移动的角色修正牌和新角色",
     "nightmare_before_christmas_sally_play_modifier_title": "莎莉：选择要作为额外行动打出的角色修正牌",
     "nightmare_before_christmas_lock_shock_and_barrel_play_modifier_title": "锁、震与桶：选择要打到计分基地的角色修正牌",
@@ -1849,14 +1894,16 @@
     "base_camelot_title": "卡美洛：选择要移动的己方随从和目标基地",
     "vampire_cull_the_weak_pod_deck_title": "剔除弱者：选择牌库中最多两张随从弃掉",
     "wreck_it_ralph_wreck_it_ralph_title": "我要破坏它！：选择打出或消灭的基地修正牌",
+    "wreck_it_ralph_escape_pod_source_title": "逃生舱：选择要移出角色的起始基地",
     "wreck_it_ralph_fix_it_felix_jr_title": "阿修：选择要放回牌库顶的基地修正牌",
     "wreck_it_ralph_fix_it_felix_jr_recover_title": "阿修：选择弃牌堆中的基地修正牌加入手牌",
     "wreck_it_ralph_vanellope_von_schweetz_title": "云妮洛普：选择要移动到的基地",
     "wreck_it_ralph_cy_bug_infestation_title": "赛博虫灾变：选择要移动这些牌到的基地",
-    "wreck_it_ralph_king_candy_destination_title": "糖果国王：选择移动到的基地",
+    "wreck_it_ralph_king_candy_destination_title": "糖果国王：选择是否移动到其他基地",
     "wreck_it_ralph_king_candy_target_title": "糖果国王：选择该基地的角色",
     "wreck_it_ralph_research_lab_beacon_title": "研究灯塔：指定一个派系",
     "wreck_it_ralph_mints_eruption_title": "薄荷喷发：选择要交换的弃牌堆基地",
+    "base_the_dump_after_scoring_title": "垃圾场：选择是否将一张己方基地修正牌交还其所有者",
     "base_the_power_strip_title": "电源插排：选择一个己方角色移入或移出此基地",
     "truckers_fixin_to_fix_it_title": "修理：选择弃牌堆中的行动牌",
     "base_the_mean_streets_skip_option": "不放置指示物"
@@ -1884,6 +1931,7 @@
     "deck_search_no_match_no_shuffle": "牌库中未找到符合条件的卡牌。",
     "deck_search_skipped": "跳过选择，已重洗牌库",
     "no_valid_targets": "场上没有符合条件的目标",
+    "teamwork_no_matching_minion": "所选牌区中没有所选随从能力提到的随从。",
     "teamwork_no_named_minion": "所选随从的能力没有提到随从名称。",
     "discard_empty": "弃牌堆中没有符合条件的卡牌",
     "deck_empty": "牌库为空",
@@ -3000,7 +3048,7 @@
     },
     "truckers_rally": {
       "name": "车友聚会",
-      "effectText": "特殊：基地计分前，选择该基地中的一个随从。你每控制 1 张该基地上的战术，其便 +2 战力直至回合结束。"
+      "effectText": "使你的一个随从获得 +1 战力直到回合结束，每有一张行动牌在其所在基地上便额外获得 +1。特殊：基地计分前打出，并改为使计分基地上的你的一个随从每有一张行动牌便获得 +2 战力直到回合结束。"
     },
     "truckers_good_buddy": {
       "name": "好伙伴",
@@ -3018,7 +3066,7 @@
       "name": "装甲卡车",
       "effectText": "打出到一个基地上。持续：你在这里的仆从不能被其他玩家的卡牌摧毁或移动。"
     },
-    "truckers_turn_the_beat_around": {
+    "disco_dancers_turn_the_beat_around": {
       "name": "节拍一转",
       "effectText": "使一个随从 +1 战力直至回合结束。每有 1 个随从受到影响，你选择该处 1 个随从 -1 战力直至回合结束。特殊：可以在基地计分前打出。"
     },
@@ -3088,7 +3136,7 @@
     },
     "base_boogie_wonderland": {
       "name": "摇摆仙境",
-      "abilityText": "当玩家打出战术影响此处的随从时，抓一张牌。"
+      "abilityText": "玩家打出一张标准战术并影响这里自己的一个或多个随从后，抓一张牌。"
     },
     "base_hideout": {
       "name": "藏身处",
@@ -3136,7 +3184,7 @@
     },
     "alien_probe": {
       "name": "探究",
-      "effectText": "查看一个玩家的手牌并选择其中一张随从。该玩家弃掉那张随从。"
+      "effectText": "查看另一位玩家的手牌并选择其中一张随从。该玩家弃掉这张随从。"
     },
     "alien_crop_circles": {
       "name": "麦田怪圈",
@@ -3144,7 +3192,7 @@
     },
     "alien_terraform": {
       "name": "适居化",
-      "effectText": "从基地牌库搜寻一张基地。将它与场上一张基地交换（弃掉上面所有战术卡）。洗混基地牌库。你可以在新基地上额外打出一个随从。"
+      "effectText": "从基地牌库中搜寻一张基地，并将它与场上的一个基地交换。原基地上的所有卡牌都保留在新基地上。随后洗混基地牌库。你可以在新基地上额外打出一个随从。"
     },
     "alien_abduction": {
       "name": "绑架",
@@ -3152,7 +3200,7 @@
     },
     "alien_jammed_signal": {
       "name": "糟糕的信号",
-      "effectText": "对一个基地打出。持续：所有玩家无视此基地的能力。"
+      "effectText": "对一个基地打出。持续：取消该基地的所有能力。"
     },
     "bear_cavalry_general_ivan": {
       "name": "伊万将军",
@@ -3863,11 +3911,11 @@
     },
     "base_the_homeworld": {
       "name": "家园",
-      "abilityText": "每当有一个随从被打出到这里后，它的拥有者可以额外打出一个力量为 2 或以下的随从。"
+      "abilityText": "每回合一次，在你于此打出一个随从后，你可以额外打出一个力量为 2 或以下的随从。"
     },
     "base_the_mothership": {
       "name": "母舰",
-      "abilityText": "在这个基地计分后，冠军可以返回他在这里的一张力量为3或以下的随从到手牌。"
+      "abilityText": "在这个基地计分后，冠军可以将其在这里控制的一张力量为 3 或以下的随从返回到该卡拥有者的手牌。"
     },
     "base_central_brain": {
       "name": "中央大脑",
@@ -4286,7 +4334,7 @@
     },
     "alien_probe_pod": {
       "name": "探究",
-      "effectText": "查看一个玩家的手牌并选择其中一张随从。该玩家弃掉那张随从。"
+      "effectText": "查看另一位玩家的手牌并选择其中一张随从。该玩家弃掉这张随从。"
     },
     "alien_crop_circles_pod": {
       "name": "麦田怪圈",
@@ -4294,7 +4342,7 @@
     },
     "alien_terraform_pod": {
       "name": "适居化",
-      "effectText": "从基地牌库搜寻一张基地。将它与场上一张基地交换（弃掉上面所有战术卡）。洗混基地牌库。你可以在新基地上额外打出一个随从。"
+      "effectText": "从基地牌库中搜寻一张基地，并将它与场上的一个基地交换。原基地上的所有卡牌都保留在新基地上。随后洗混基地牌库。你可以在新基地上额外打出一个随从。"
     },
     "alien_abduction_pod": {
       "name": "绑架",
@@ -4302,7 +4350,7 @@
     },
     "alien_jammed_signal_pod": {
       "name": "糟糕的信号",
-      "effectText": "对一个基地打出。持续：所有玩家无视此基地的能力。"
+      "effectText": "对一个基地打出。持续：取消该基地的所有能力。"
     },
     "bear_cavalry_general_ivan_pod": {
       "name": "伊万将军",
@@ -5492,11 +5540,11 @@
     },
     "base_the_homeworld_pod": {
       "name": "家园",
-      "abilityText": "每当有一个随从被打出到这里后，它的拥有者可以额外打出一个力量为 2 或以下的随从。"
+      "abilityText": "每回合一次，在你于此打出一个随从后，你可以额外打出一个力量为 2 或以下的随从。"
     },
     "base_the_mothership_pod": {
       "name": "母舰",
-      "abilityText": "在这个基地计分后，冠军可以返回他在这里的一张力量为3或以下的随从到手牌。"
+      "abilityText": "在这个基地计分后，冠军可以将其在这里控制的一张力量为 3 或以下的随从返回到该卡拥有者的手牌。"
     },
     "base_the_jungle_pod": {
       "name": "绿洲丛林"
@@ -8129,7 +8177,7 @@
     },
     "spider_verse_miles_morales": {
       "name": "迈尔斯·莫拉莱斯",
-      "abilityText": "特殊：在基地计分前，如果你有一个角色在那里，你可以在那里打出这个角色，并给予它-1力量，直到回合结束。"
+      "abilityText": "特殊：在基地计分前，如果你控制一个角色在那里，你可以在那里打出这个角色，并给予它-1力量，直到回合结束。"
     },
     "spider_verse_spider_man_2099": {
       "name": "蜘蛛侠2099",
@@ -8137,8 +8185,8 @@
     },
     "spider_verse_great_responsibility": {
       "name": "…责任越大",
-      "abilityText": "打出一个额外的角色。特殊：你可以在一个你拥有角色的基地计分前打出它。在这里打出一个额外的角色，它获得-1力量直到回合结束。",
-      "effectText": "打出一个额外的角色。特殊：你可以在一个你拥有角色的基地计分前打出此牌。在这里打出一个额外的角色，它获得-1力量直到回合结束。"
+      "abilityText": "打出一个额外的角色。特殊：你可以在一个有你控制角色的基地计分前打出它。在这里打出一个额外的角色，它获得-1力量直到回合结束。",
+      "effectText": "打出一个额外的角色。特殊：你可以在一个有你控制角色的基地计分前打出此牌。在这里打出一个额外的角色，它获得-1力量直到回合结束。"
     },
     "spider_verse_spider_reflexes": {
       "name": "蜘蛛反应",
@@ -8147,8 +8195,8 @@
     },
     "spider_verse_spider_sense": {
       "name": "蜘蛛感应",
-      "abilityText": "抽取两张牌。特殊：你可以在有你角色的基地计分后打出。",
-      "effectText": "抽取两张牌。特殊：你可以在有你角色的基地计分后打出。"
+      "abilityText": "抽取两张牌。特殊：你可以在有你控制角色的基地计分后打出。",
+      "effectText": "抽取两张牌。特殊：你可以在有你控制角色的基地计分后打出。"
     },
     "spider_verse_bond": {
       "name": "蜘蛛侠-平行宇宙",
@@ -8172,8 +8220,8 @@
     },
     "spider_verse_friendly_neighborhood_hero": {
       "name": "你的好邻居英雄",
-      "abilityText": "特殊：在基地计分后，将你的一个角色放在它的拥有者牌库顶。",
-      "effectText": "特殊：在基地计分后，将你的一个角色放在它的拥有者牌库顶。"
+      "abilityText": "特殊：在基地计分后，将该基地上由你控制的一个角色放在其拥有者的牌库顶。",
+      "effectText": "特殊：在基地计分后，将该基地上由你控制的一个角色放在其拥有者的牌库顶。"
     },
     "ultimates_captain_marvel": {
       "name": "惊奇队长",
@@ -10281,8 +10329,8 @@
     },
     "spider_verse_great_responsibility_pod": {
       "name": "…责任越大",
-      "abilityText": "打出一个额外的角色。特殊：你可以在一个你拥有角色的基地计分前打出它。在这里打出一个额外的角色，它获得-1力量直到回合结束。",
-      "effectText": "打出一个额外的角色。特殊：你可以在一个你拥有角色的基地计分前打出此牌。在这里打出一个额外的角色，它获得-1力量直到回合结束。"
+      "abilityText": "打出一个额外的角色。特殊：你可以在一个有你控制角色的基地计分前打出它。在这里打出一个额外的角色，它获得-1力量直到回合结束。",
+      "effectText": "打出一个额外的角色。特殊：你可以在一个有你控制角色的基地计分前打出此牌。在这里打出一个额外的角色，它获得-1力量直到回合结束。"
     },
     "spider_verse_spider_reflexes_pod": {
       "name": "蜘蛛反应",
@@ -10291,8 +10339,8 @@
     },
     "spider_verse_spider_sense_pod": {
       "name": "蜘蛛感应",
-      "abilityText": "抽取两张牌。特殊：你可以在有你角色的基地计分后打出。",
-      "effectText": "抽取两张牌。特殊：你可以在有你角色的基地计分后打出。"
+      "abilityText": "抽取两张牌。特殊：你可以在有你控制角色的基地计分后打出。",
+      "effectText": "抽取两张牌。特殊：你可以在有你控制角色的基地计分后打出。"
     },
     "spider_verse_bond_pod": {
       "name": "蜘蛛侠-平行宇宙",
@@ -10316,8 +10364,8 @@
     },
     "spider_verse_friendly_neighborhood_hero_pod": {
       "name": "你的好邻居英雄",
-      "abilityText": "特殊：在基地计分后，将你的一个角色放在它的拥有者牌库顶。",
-      "effectText": "特殊：在基地计分后，将你的一个角色放在它的拥有者牌库顶。"
+      "abilityText": "特殊：在基地计分后，将该基地上由你控制的一个角色放在其拥有者的牌库顶。",
+      "effectText": "特殊：在基地计分后，将该基地上由你控制的一个角色放在其拥有者的牌库顶。"
     },
     "ultimates_captain_marvel_pod": {
       "name": "惊奇队长",
@@ -11129,11 +11177,11 @@
     },
     "frozen_kristoff": {
       "name": "克里斯托弗",
-      "abilityText": "持续：如果安娜和/或艾莎在这里，这个角色获得 +2 力量。天赋：从你的手上或弃牌堆打出一张力量为 5 或更少的角色作为额外的角色，或从你的弃牌堆将棉花糖置入手牌。"
+      "abilityText": "持续：如果安娜和/或斯文在这里，这个角色获得 +2 力量。天赋：搜索你的牌库和/或弃牌堆寻找安娜或斯文，展示它，然后抽取它。如果你搜索了牌库，重洗你的牌库。"
     },
     "frozen_elsa": {
       "name": "艾莎",
-      "abilityText": "天赋：选择一个基地。那里每个其他玩家的角色直到回合结束获得 -1 力量。"
+      "abilityText": "天赋：从你的手牌或弃牌堆额外打出雪宝或迷你雪人，或从你的弃牌堆将棉花糖置入手牌。"
     },
     "frozen_act_of_true_love": {
       "name": "真爱的行为",
@@ -11173,31 +11221,31 @@
     },
     "lion_king_rafiki": {
       "name": "拉飞奇",
-      "abilityText": "从你的弃牌堆将一张力量 2 或更低的角色置入手牌。"
+      "abilityText": "天赋：将一个力量 2 或更少的角色从你的弃牌堆放到你的手上。"
     },
     "lion_king_timon_and_pumbaa": {
       "name": "丁满和彭彭",
-      "abilityText": "从你的牌库顶弃牌，直到弃掉一张哈库拉·马塔塔。将其置入手牌，并将其余弃掉的牌置入弃牌堆。"
+      "abilityText": "天赋：将你弃牌堆中的一张牌置于牌库底。如果这张牌是哈库拉·马塔塔，则改为将它置入手牌。"
     },
     "lion_king_zazu": {
       "name": "沙祖",
-      "abilityText": "选择这里另一个角色。它直到回合结束获得 +2 力量。如果木法沙在你的弃牌堆，改为抽 1 张牌。"
+      "abilityText": "天赋：你在这里的另一个角色获得 +2 力量直到回合结束；或者，如果木法沙在你的弃牌堆，你可以抽一张牌。"
     },
     "lion_king_nala": {
       "name": "娜娜",
-      "abilityText": "如果木法沙在你的弃牌堆，你可以在此角色上放置一枚 +1 力量标记。"
+      "abilityText": "持续：如果幼狮在你的弃牌堆，这个角色获得 +2 力量。"
     },
     "lion_king_simba": {
       "name": "辛巴",
-      "abilityText": "如果木法沙在你的弃牌堆，抽 1 张牌并在此角色上放置一枚 +1 力量标记。"
+      "abilityText": "持续：如果木法沙在你的弃牌堆，这个角色获得 +2 力量。特殊：这个角色从场上进入弃牌堆后，你可以重洗它进你的牌库。"
     },
     "lion_king_mufasa": {
       "name": "木法沙",
-      "abilityText": "特殊：当此牌从基地进入弃牌堆时，在你的一个角色上放置两枚 +1 力量标记。"
+      "abilityText": "特殊：这个角色从场上进入弃牌堆后，放置至多四枚 +1 力量指示器到你的一个角色身上。"
     },
     "lion_king_circle_of_life": {
       "name": "生命的循环",
-      "effectText": "对一个角色打出。持续：当该角色从基地进入弃牌堆后，你可以打出一张力量 3 或更低的角色作为额外角色。"
+      "effectText": "角色装备。打出到你的角色身上。特殊：这个角色进入弃牌堆后，你可以从你的手上或弃牌堆打出另一个力量 3 或更少的角色作为额外角色。"
     },
     "lion_king_hakuna_matata": {
       "name": "哈库拉·马塔塔",
@@ -11205,11 +11253,11 @@
     },
     "lion_king_he_lives_in_you": {
       "name": "他活在你心中",
-      "effectText": "对一个基地打出。持续：如果木法沙在你的弃牌堆，你在这里获得 +2 力量；否则你在这里获得 +1 力量。"
+      "effectText": "基地神器。持续：你在这里的每个角色获得 +1 力量。如果木法沙在你的弃牌堆，每个角色获得 +2 力量代替。"
     },
     "lion_king_hyenas_den": {
       "name": "鬣狗巢穴",
-      "effectText": "对一个基地打出。持续：如果木法沙在你的弃牌堆，你在这里获得 +2 力量。特殊：这个基地计分后，如果木法沙在你的弃牌堆，你可以将你的一个角色从这里移动到另一个基地。"
+      "effectText": "基地神器。天赋：一个你在这里的角色获得 +2 力量直到回合结束。特殊：这个基地计分后，如果木法沙在你的弃牌堆，你可以移动这张牌到另一个基地。"
     },
     "lion_king_just_cant_wait_to_be_king": {
       "name": "迫不及待想成为国王",
@@ -11217,7 +11265,7 @@
     },
     "lion_king_scar": {
       "name": "刀疤",
-      "effectText": "摧毁另一位玩家一个力量 5 或更低的角色，或摧毁你的一个角色以抽牌。"
+      "effectText": "摧毁另一位玩家一个力量 5 或更低的角色 OR 摧毁一个你的角色来抽取等同它力量的牌。"
     },
     "lion_king_the_hyenas": {
       "name": "鬣狗",
@@ -11237,27 +11285,27 @@
     },
     "mulan_chien_po": {
       "name": "金宝",
-      "abilityText": "持续：你的这里角色不能被其他玩家的牌影响。每回合一次，当你在这里放置 +1 力量标记后，抽 1 张牌。"
+      "abilityText": "直到你下一个回合开始，这张牌所在基地的你的角色不能被其他玩家的牌影响。持续：每回合一次，你在这个角色身上放置一枚 +1 力量标记后，抽 1 张牌。"
     },
     "mulan_ling": {
       "name": "宁",
-      "abilityText": "你可以将一张力量 2 或更低的角色作为额外角色打到这里。每回合一次，当你在这里放置 +1 力量标记后，抽 1 张牌。"
+      "abilityText": "你可以在这里打出一张力量 2 或更低的角色作为额外角色。持续：每回合一次，你在这个角色身上放置一枚 +1 力量标记后，抽 1 张牌。"
     },
     "mulan_yao": {
       "name": "尧",
-      "abilityText": "你可以摧毁这里一个力量 2 或更低的角色。每回合一次，当你在这里放置 +1 力量标记后，抽 1 张牌。"
+      "abilityText": "你可以摧毁这里一个力量 2 或更低的角色。持续：每回合一次，你在这个角色身上放置一枚 +1 力量标记后，抽 1 张牌。"
     },
     "mulan_li_shang": {
       "name": "李翔",
-      "abilityText": "在这里另一个你的角色上放置一枚 +1 力量标记。"
+      "abilityText": "天赋：在这里另一个角色身上放置一枚 +1 力量标记。"
     },
     "mulan_mulan": {
       "name": "木兰",
-      "abilityText": "天赋：如果你本回合在木兰身上放置过一枚 +1 力量标记，你可以打出一个额外行动或抽 1 张牌。"
+      "abilityText": "天赋：如果你本回合在这个角色身上放置过一枚 +1 力量标记，你可以打出一个额外行动或抽 1 张牌。"
     },
     "mulan_avalanche": {
       "name": "雪崩",
-      "effectText": "选择一个基地。弃 1 张牌，将那里所有力量 3 或更低的角色置入其拥有者的弃牌堆。"
+      "effectText": "选择一个基地。弃 1 张牌，将那里所有力量 3 或更低的角色洗入其拥有者的牌库。"
     },
     "mulan_be_a_man": {
       "name": "成为一个男人",
@@ -11305,19 +11353,19 @@
     },
     "base_jungle_paradise": {
       "name": "丛林乐园",
-      "abilityText": "当你的一个角色从这里进入弃牌堆后，你可以在你的一个角色上放置一枚 +1 力量标记。"
+      "abilityText": "每回合一次，你打出一个角色到这里后，如果你有力量 4 或更多的角色在你的弃牌堆，你可以放置一枚 +1 力量指示器到它身上。"
     },
     "base_pride_rock": {
       "name": "荣耀石",
-      "abilityText": "如果木法沙在你的弃牌堆，你在这里获得 +2 力量。"
+      "abilityText": "这个基地计分后，赢家可以将自己在这里的一个角色，或自己弃牌堆中的一个角色，放入手牌。"
     },
     "base_training_camp": {
       "name": "训练营",
-      "abilityText": "每回合第一次你在这里放置 +1 力量标记后，抽 1 张牌。"
+      "abilityText": "在你的回合开始时，你可以在这里一个你的角色身上放置一枚 +1 力量标记。"
     },
     "base_forbidden_city": {
       "name": "紫禁城",
-      "abilityText": "这里你的拥有 +1 力量标记的角色不能被其他玩家的牌影响。"
+      "abilityText": "每回合你第一次在这里打出一个角色后，你可以打出一个额外的行动。"
     },
     "action_heroes_commandbro": {
       "name": "突击兄弟",
@@ -12436,7 +12484,7 @@
     },
     "munchkin_thieves_secret_stash": {
       "name": "秘密藏匿处",
-      "effectText": "打出到一个基地上。持续：当这个基地计分时，添加两张宝藏牌到奖励里。"
+      "effectText": "打出到一个基地上，并将宝藏牌库顶的三张牌存放在此牌下。持续：在你的回合开始时，抽取一张此牌下存放的牌。天赋：如果此牌下只存放了一张牌，消灭此牌以打出它。"
     },
     "munchkin_thieves_smuggling": {
       "name": "走私",

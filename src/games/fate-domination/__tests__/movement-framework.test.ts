@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createReplayAdapter } from '../../../engine/adapter';
 import type { MatchState } from '../../../engine/types';
 import { FATE_ATTACK_CARDS } from '../data/cards';
-import { FATE_SERVANTS } from '../data';
+import { FATE_SERVANTS, FATE_SITUATIONS } from '../data';
 import { FateDominationDomain } from '../domain';
 import { resolveFateMovement, resolveFateMovementCost, resolveFateMovementPath } from '../domain/movement';
 import type { FateDominationCommand, FateDominationCore } from '../domain/types';
@@ -81,6 +81,25 @@ describe('Fate movement mechanism seam', () => {
         expect(resolveFateMovement(blockedCore, '0', 'shinto', 'normal').failures.map((failure) => failure.code)).toContain('cannotLeaveLocation');
         expect(resolveFateMovement({ ...blockedCore, players: { ...blockedCore.players, '1': { ...blockedCore.players['1'], locationId: 'workshop' } } }, '1', 'miyama', 'normal').failures.map((failure) => failure.code)).toContain('cannotEnterLocation');
         expect(FateDominationDomain.validate({ ...state, core: blockedCore }, command('SELECT_ATTACK_CARD', '0', { cardId: 'special-1' })).error).toBe('specialAttackForbidden');
+    });
+
+    it('常规移动可以经过不可进入的深山町，但仍需支付全程移动成本', () => {
+        const state = deployedState();
+        state.core.situation = FATE_SITUATIONS.find(card => card.id === 'sit1')!;
+        state.core.players['0'].locationId = 'workshop';
+        state.core.players['0'].deploymentSlot = null;
+        state.core.players['0'].mana = 12;
+        state.core.battlefield.workshop.playerIds = ['0'];
+        state.core.battlefield.miyama.playerIds = [];
+        state.core.battlefield.miyama.eventCards = [{ id: 'fuyuki_E16', name: '固有结界', assetPath: 'test', victoryPoints: 2, sourceStatus: 'verified' }];
+        state.core.battlefield.shinto.eventCards = [];
+        state.core.currentEvents.shinto = [];
+        const move = command('MOVE_PLAYER', '0', { locationId: 'shinto' });
+        expect(FateDominationDomain.validate(state, command('MOVE_PLAYER', '0', { locationId: 'miyama' })).valid).toBe(false);
+        expect(FateDominationDomain.validate(state, move).valid).toBe(true);
+        const moved = apply(state, move);
+        expect(moved.core.players['0'].locationId).toBe('shinto');
+        expect(moved.core.players['0'].mana).toBe(9);
     });
 
     it('成本修正通过 adapter 注入，不改写基础路线成本', () => {

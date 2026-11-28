@@ -18,3 +18,21 @@ it('托管房间 SDK 的协议和最新发布记录一致', () => {
     const latestRelease = guide.match(/^#### (\d+\.\d+\.\d+)$/m)?.[1];
     expect(latestRelease).toBe(sdk?.release);
 });
+
+it('房主经房间通道提交结果并收到平台确认', async () => {
+    const sent: Record<string, unknown>[] = [];
+    const port = { onmessage: null as null | ((event: { data: unknown }) => void), postMessage: (data: Record<string, unknown>) => sent.push(data), close: () => {} };
+    class Channel { port1 = port; port2 = {}; }
+    const window: { parent: { postMessage: () => void }; BoardGameRoomSDK?: { createClient: (options: { platformOrigin: string }) => { ready: Promise<unknown>; reportResults: (rows: { seatId: string; score: number }[]) => Promise<void>; close: () => void } } } = { parent: { postMessage: () => {} } };
+    runInNewContext(roomSdkV1, { window, MessageChannel: Channel, URL, setTimeout, clearTimeout });
+    const client = window.BoardGameRoomSDK!.createClient({ platformOrigin: 'https://platform.example' });
+    port.onmessage!({ data: { type: 'room', room: { roomId: 'r1', seatId: 'a', hostSeatId: 'a', capacity: 2, players: [
+        { seatId: 'a', displayName: 'A', ready: true }, { seatId: 'b', displayName: 'B', ready: true },
+    ] } } });
+    await client.ready;
+    const result = client.reportResults([{ seatId: 'a', score: 10 }, { seatId: 'b', score: 20 }]);
+    expect(sent[0]).toMatchObject({ type: 'result', roomId: 'r1', requestId: '1' });
+    port.onmessage!({ data: { type: 'result-response', roomId: 'r1', requestId: '1', ok: true } });
+    await expect(result).resolves.toBeUndefined();
+    client.close();
+});

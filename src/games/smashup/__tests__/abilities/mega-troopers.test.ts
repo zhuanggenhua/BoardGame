@@ -666,7 +666,7 @@ describe('Mega Troopers 代表性玩法行为', () => {
 
     it('蓝骑士 POD 在对手回合发动 +2，应持续经过自己的下个回合再回滚', () => {
         const core = makeState({
-            currentPlayer: '1',
+            currentPlayerIndex: 1,
             turnNumber: 11,
             turnOrder: ['0', '1'],
             bases: [makeBase('base_juice_bar_pod', [

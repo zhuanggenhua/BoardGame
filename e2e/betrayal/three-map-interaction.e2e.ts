@@ -4,6 +4,7 @@ import { attachPageDiagnostics, assertNoFatalFrontendErrors } from '../helpers/c
 import { BETRAYAL_COMMANDS } from '../../src/games/betrayal/commands';
 import { resolveBetrayalMonsterMovementGroups, resolveBetrayalMonsterMoveTargetRooms } from '../../src/games/betrayal/monsterActionReadModel';
 import { applyBetrayalCommand, BETRAYAL_FIXED_RANDOM, createMummyMonsterMoveReadyTutorialCore } from '../../src/games/betrayal/testing/firstScenarioTestUtils';
+import { openBetrayalOnlineRepresentative } from './onlineRepresentative';
 
 // Independent natural-entry camera contract. Staging is diagnostic until visual review.
 const staging = `test-results/betrayal-3d/camera-${Date.now()}`;
@@ -15,7 +16,7 @@ test.use({
     },
 });
 
-async function openMatch(page: Page, context: BrowserContext, native = true) {
+async function openMatch(page: Page, context: BrowserContext, native = true, expectedModels = 3) {
     await initBetrayalContext(context);
     const diagnostics = attachPageDiagnostics(page, 'betrayal-three-map');
     await warmBetrayalFrontend(context);
@@ -47,7 +48,7 @@ async function openMatch(page: Page, context: BrowserContext, native = true) {
     }
     await expect(canvas).toBeVisible();
     await expect(canvas.locator('..')).toHaveAttribute('data-map-resource-status', 'ready', { timeout: 30000 });
-    await expect(grid).toHaveAttribute('data-visible-explorer-models', '3', { timeout: 30000 });
+    await expect(grid).toHaveAttribute('data-visible-explorer-models', String(expectedModels), { timeout: 30000 });
     await expect(grid).toHaveAttribute('data-map-outline-renderer', 'mesh-depth-shader');
     await expect(grid).toHaveAttribute('data-detailed-figure-models', '0');
     return { grid, diagnostics };
@@ -71,6 +72,22 @@ async function expectSceneMove(page: Page, grid: ReturnType<Page['getByTestId']>
     await expect(grid).toHaveAttribute('data-visible-explorer-models', '3');
     await expect(page.getByTestId('betrayal-room-occupant-hallway-0')).toBeVisible();
 }
+
+test('人物模型请求失败时保留三维对象和可操作入口', async ({ page, context }) => {
+    test.setTimeout(180000);
+    await context.route('**/betrayal-models/isa-valencia.glb', route => route.abort());
+    const { grid } = await openMatch(page, context, true, 2);
+    await expect(grid.getByRole('alert')).toContainText('棋子模型加载失败');
+    await expect(grid.getByRole('button', { name: '重新加载' })).toBeVisible();
+    const figure = grid.getByTestId('betrayal-room-occupant-entrance-hall-0');
+    await clickBetrayalSceneFigure(figure);
+    await expect(figure).toHaveAttribute('data-three-model', '');
+    await saveScreenshot(page, `${staging}/模型加载失败.png`);
+    await context.unroute('**/betrayal-models/isa-valencia.glb');
+    await grid.getByRole('button', { name: '重新加载' }).click();
+    await expect(grid.getByRole('alert')).toHaveCount(0);
+    await expect(grid).toHaveAttribute('data-visible-explorer-models', '3', { timeout: 30000 });
+});
 
 test('小黑屋正式对局加载角色模型，旋转、平移和缩放后仍能进房', async ({ page, context }) => {
     test.setTimeout(180000);
@@ -208,6 +225,31 @@ test.describe('手机横屏', () => {
         await saveScreenshot(page, `${staging}/06-横屏近景触控移动.png`);
         assertNoFatalFrontendErrors([{ label: 'betrayal-three-map-touch', diagnostics }]);
     });
+});
+
+test('怪物模型加载失败仍可选择并移动', async ({ page, context }) => {
+    test.setTimeout(180000);
+    await initBetrayalContext(context);
+    await context.route('**/betrayal-models/monster-mummy.glb', route => route.abort());
+    let core = createMummyMonsterMoveReadyTutorialCore();
+    const mummyId = core.scenarioRuntime.mummy!.mummyMonsterId;
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_MONSTER_TURN_START, core.currentPlayer, { monsterId: mummyId });
+    const [movementGroup] = resolveBetrayalMonsterMovementGroups(core);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.ROLL_MONSTER_MOVEMENT_GROUP, core.currentPlayer,
+        { groupId: movementGroup.groupId }, 200, { ...BETRAYAL_FIXED_RANDOM, random: () => 0 });
+    const room = await openBetrayalOnlineRepresentative(page, context, core.currentPlayer);
+    await room.setCore(core);
+    const grid = page.getByTestId('betrayal-room-grid');
+    await expect(grid.getByRole('alert')).toContainText('棋子模型加载失败');
+    await page.getByTestId('betrayal-roll-continue').click();
+    const source = page.getByTestId(`betrayal-room-monster-${core.monsters.find(monster => monster.id === mummyId)!.roomId}-${mummyId}`);
+    await clickBetrayalSceneFigure(source);
+    await expect(grid).toHaveAttribute('data-map-figure-highlights', /"monster:mummy":"selected"/);
+    const sourceRoom = core.rooms.find(room => room.id === core.monsters.find(monster => monster.id === mummyId)!.roomId)!;
+    const destination = resolveBetrayalMonsterMoveTargetRooms(core, mummyId)
+        .find(room => room.floor === sourceRoom.floor && room.id !== sourceRoom.id)!;
+    await page.getByTestId(`betrayal-room-${destination.id}`).click();
+    await expect(page.getByTestId(`betrayal-room-monster-${destination.id}-${mummyId}`)).toBeVisible();
 });
 
 test('木乃伊模型随正式移动入口从仪式室到地下室起始处', async ({ page, context }) => {

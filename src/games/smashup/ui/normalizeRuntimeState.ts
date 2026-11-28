@@ -422,6 +422,23 @@ function normalizePlayers(
                 minionLimit: normalizeRequiredNumber((player as PlayerState).minionLimit, `players.${playerId}.minionLimit`, 1, anomalies),
                 actionsPlayed: normalizeRequiredNumber((player as PlayerState).actionsPlayed, `players.${playerId}.actionsPlayed`, 0, anomalies),
                 actionLimit: normalizeRequiredNumber((player as PlayerState).actionLimit, `players.${playerId}.actionLimit`, 1, anomalies),
+                flexibleExtraCardQuotas: Array.isArray((player as PlayerState).flexibleExtraCardQuotas)
+                    ? (player as PlayerState).flexibleExtraCardQuotas?.flatMap((quota, quotaIndex) => {
+                        if (!quota || !Number.isFinite(quota.remaining) || quota.remaining <= 0) {
+                            anomalies.push({
+                                path: `players.${playerId}.flexibleExtraCardQuotas[${quotaIndex}]`,
+                                actual: 'invalid-entry',
+                            });
+                            return [];
+                        }
+                        return [{
+                            remaining: Math.floor(quota.remaining),
+                            ...(Array.isArray(quota.excludedCardDefIds)
+                                ? { excludedCardDefIds: quota.excludedCardDefIds.filter((defId): defId is string => typeof defId === 'string') }
+                                : {}),
+                        }];
+                    })
+                    : undefined,
                 actionCardsPlayedThisTurn: normalizeOptionalNumber((player as PlayerState).actionCardsPlayedThisTurn, `players.${playerId}.actionCardsPlayedThisTurn`, anomalies),
                 extraCardsPlayedThisTurn: normalizeOptionalNumber((player as PlayerState).extraCardsPlayedThisTurn, `players.${playerId}.extraCardsPlayedThisTurn`, anomalies),
                 minionsPlayedPerBase: normalizeNumberRecord((player as PlayerState).minionsPlayedPerBase, `players.${playerId}.minionsPlayedPerBase`, anomalies),

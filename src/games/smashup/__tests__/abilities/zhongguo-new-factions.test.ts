@@ -2267,6 +2267,143 @@ describe('zhongguo 三个后续派系首批能力实现', () => {
         expect(played.finalState.core.bases[0].minions.some(minion => minion.uid === 'host')).toBe(false);
     });
 
+    it('觉得运气不错 POD 在宿主控制者于其他基地打出战术后私下查看并选择牌库顶或底', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { deck: [
+                    makeCard('lucky-top', 'test_action_a', 'action', '0'),
+                    makeCard('lucky-bottom', 'test_action_b', 'action', '0'),
+                ] }),
+                '1': makePlayer('1'),
+            },
+            bases: [
+                makeBase('base_a', [makeMinion('host-pod', 'test_minion', '1', 3, {
+                    attachedActions: [{ uid: 'lucky-pod', defId: 'vigilantes_feeling_lucky_pod', ownerId: '0' }],
+                })]),
+                makeBase('base_b', []),
+            ],
+        });
+        const initial = makeMatchState(core);
+        const triggered = fireTriggers(core, 'onActionPlayed', {
+            state: core,
+            matchState: initial,
+            playerId: '1',
+            baseIndex: 1,
+            actionTargetBaseIndex: 1,
+            actionTargetType: 'base',
+            now: 20,
+            random: defaultTestRandom,
+        });
+
+        expect(triggered.matchState).toBeDefined();
+        const prompt = getSimpleChoicePrompt(triggered.matchState!, 'vigilantes_feeling_lucky_pod');
+        const bottom = respondToPrompt(
+            triggered.matchState!,
+            getPromptOption(prompt, option => option.value?.position === 'bottom', '放到牌库底').id,
+            '0',
+            defaultTestRandom,
+        );
+
+        expect(bottom.success).toBe(true);
+        expect(bottom.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['lucky-bottom', 'lucky-top']);
+        expect(triggered.events.some(event => event.type === SU_EVENTS.REVEAL_DECK_TOP)).toBe(false);
+    });
+
+    it('觉得运气不错 POD 在基地计分前公开翻牌，翻到行动就消灭宿主', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { deck: [makeCard('lucky-action', 'vigilantes_who_loves_ya_baby', 'action', '0')] }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_a', [makeMinion('host-pod', 'test_minion', '1', 3, {
+                attachedActions: [{ uid: 'lucky-pod', defId: 'vigilantes_feeling_lucky_pod', ownerId: '0' }],
+            })])],
+        });
+        const result = fireTriggers(core, 'beforeScoring', {
+            state: core,
+            matchState: makeMatchState(core),
+            playerId: '1',
+            baseIndex: 0,
+            now: 21,
+            random: defaultTestRandom,
+        });
+
+        expect(result.events.some(event => event.type === SU_EVENTS.REVEAL_DECK_TOP)).toBe(true);
+        expect(result.events.some(event => event.type === SU_EVENTS.MINION_DESTROYED)).toBe(true);
+    });
+
+    it('街头正义 POD 天赋的 +2 只在其他玩家回合生效，并在该玩家下次开始回合时清除', () => {
+        const used = runCommand(
+            makeMatchState(makeState({
+                players: { '0': makePlayer('0'), '1': makePlayer('1') },
+                bases: [makeBase({
+                    defId: 'base_a',
+                    minions: [makeMinion('street-ally', 'truckers_good_buddy', '0', 3)],
+                    ongoingActions: [{ uid: 'justice-pod', defId: 'vigilantes_street_justice_pod', ownerId: '0', talentUsed: false } as any],
+                })],
+            })),
+            { type: SU_COMMANDS.USE_TALENT, playerId: '0', payload: { ongoingCardUid: 'justice-pod', baseIndex: 0 } },
+            defaultTestRandom,
+        );
+        expect(used.success).toBe(true);
+        const modePrompt = getSimpleChoicePrompt(used.finalState, 'vigilantes_street_justice_pod_mode');
+        const power = respondToPrompt(
+            used.finalState,
+            getPromptOption(modePrompt, option => option.value?.mode === 'power', '力量选项').id,
+            '0',
+            defaultTestRandom,
+        );
+        expect(power.success).toBe(true);
+        const boosted = power.finalState.core;
+        const ownTurnMinion = boosted.bases[0].minions[0];
+        expect(getEffectivePower(boosted, ownTurnMinion, 0)).toBe(3);
+
+        const opponentTurn = { ...boosted, currentPlayerIndex: 1 };
+        expect(getEffectivePower(opponentTurn, ownTurnMinion, 0)).toBe(5);
+        const nextOwnTurn = reduce(opponentTurn, {
+            type: SU_EVENTS.TURN_STARTED,
+            payload: { playerId: '0', turnNumber: boosted.turnNumber + 1 },
+            timestamp: 22,
+        } as any);
+        expect(getEffectivePower(nextOwnTurn, nextOwnTurn.bases[0].minions[0], 0)).toBe(3);
+    });
+
+    it('街头正义 POD 天赋可以将己方随从移动到此基地', () => {
+        const used = runCommand(
+            makeMatchState(makeState({
+                players: { '0': makePlayer('0'), '1': makePlayer('1') },
+                bases: [
+                    makeBase({ defId: 'base_a', ongoingActions: [{ uid: 'justice-pod', defId: 'vigilantes_street_justice_pod', ownerId: '0', talentUsed: false } as any] }),
+                    makeBase('base_b', [makeMinion('moving-ally', 'truckers_good_buddy', '0', 2)]),
+                ],
+            })),
+            { type: SU_COMMANDS.USE_TALENT, playerId: '0', payload: { ongoingCardUid: 'justice-pod', baseIndex: 0 } },
+            defaultTestRandom,
+        );
+        const modePrompt = getSimpleChoicePrompt(used.finalState, 'vigilantes_street_justice_pod_mode');
+        const move = respondToPrompt(
+            used.finalState,
+            getPromptOption(modePrompt, option => option.value?.mode === 'move', '移动选项').id,
+            '0',
+            defaultTestRandom,
+        );
+        const movePrompt = getSimpleChoicePrompt(move.finalState, 'vigilantes_street_justice_pod_move');
+        const completed = respondToPrompt(
+            move.finalState,
+            getPromptOption(movePrompt, option => (
+                option.value?.minionUid === 'moving-ally'
+                && option.value?.fromBaseIndex === 1
+                && option.value?.toBaseIndex === 0
+            ), '移动到街头正义基地').id,
+            '0',
+            defaultTestRandom,
+        );
+
+        expect(completed.success).toBe(true);
+        expect(completed.finalState.core.bases[0].minions.some(minion => minion.uid === 'moving-ally')).toBe(true);
+        expect(completed.finalState.core.bases[1].minions.some(minion => minion.uid === 'moving-ally')).toBe(false);
+    });
+
     it('高速追逐战天赋会转移自身、移动己方随从并给予 +3 战力', () => {
         const used = runCommand(
             makeMatchState(makeState({
@@ -2443,7 +2580,7 @@ describe('zhongguo 三个后续派系首批能力实现', () => {
         expect((movedConvoy as any)?.metadata?.sourceControllerId).toBeUndefined();
     });
 
-    it('车友聚会会按计分基地中你控制的战术数量给予目标随从临时战力', () => {
+    it('车友聚会特殊按计分基地全部行动牌数量给予己方目标随从临时战力', () => {
         const state = makeState({
             scoringEligibleBaseIndices: [0],
             players: {
@@ -2489,7 +2626,7 @@ describe('zhongguo 三个后续派系首批能力实现', () => {
         expect(resolved.events).toEqual(expect.arrayContaining([
             expect.objectContaining({
                 type: SU_EVENTS.TEMP_POWER_ADDED,
-                payload: expect.objectContaining({ minionUid: 'ally', amount: 4 }),
+                payload: expect.objectContaining({ minionUid: 'ally', amount: 6 }),
             }),
         ]));
         expect(resolved.events.some(event =>
@@ -2498,12 +2635,65 @@ describe('zhongguo 三个后续派系首批能力实现', () => {
         )).toBe(false);
     });
 
-    it('节拍一转会先让计分基地目标随从 +1，再让同基地一个随从 -1', () => {
+    it('车友聚会正常出牌按所选基地全部行动牌数量给予己方随从 +1/张', () => {
+        const played = runCommand(
+            makeMatchState(makeState({
+                players: {
+                    '0': makePlayer('0', {
+                        hand: [makeCard('rally-normal', 'truckers_rally', 'action', '0')],
+                    }),
+                    '1': makePlayer('1'),
+                },
+                bases: [
+                    makeBase({
+                        defId: 'base_a',
+                        minions: [
+                            makeMinion('ally', 'truckers_good_buddy', '0', 2),
+                            makeMinion('enemy', 'test_enemy', '1', 3),
+                        ],
+                        ongoingActions: [
+                            { uid: 'own-action', defId: 'truckers_convoy', ownerId: '0' },
+                            { uid: 'enemy-action', defId: 'truckers_convoy', ownerId: '1' },
+                        ],
+                    }),
+                    makeBase('base_b', [
+                        makeMinion('other-ally', 'truckers_skinny_minnie', '0', 3),
+                    ]),
+                ],
+            })),
+            {
+                type: SU_COMMANDS.PLAY_ACTION,
+                playerId: '0',
+                payload: { cardUid: 'rally-normal' },
+            } as any,
+            defaultTestRandom,
+        );
+
+        expect(played.success).toBe(true);
+        const prompt = getSimpleChoicePrompt(played.finalState, 'truckers_rally');
+        expect(getPromptOptions(prompt).map(option => option.value?.minionUid)).toEqual(['ally', 'other-ally']);
+        const resolved = respondToPrompt(
+            played.finalState,
+            getPromptOption(prompt, option => option.value?.minionUid === 'ally', '车友聚会正常出牌目标').id,
+            '0',
+            defaultTestRandom,
+        );
+
+        expect(resolved.success).toBe(true);
+        expect(resolved.events).toEqual(expect.arrayContaining([
+            expect.objectContaining({
+                type: SU_EVENTS.TEMP_POWER_ADDED,
+                payload: expect.objectContaining({ minionUid: 'ally', amount: 2 }),
+            }),
+        ]));
+    });
+
+    it('节拍一转特殊会先让计分基地目标随从 +1，再让同基地一个随从 -1', () => {
         const state = makeState({
             scoringEligibleBaseIndices: [0],
             players: {
                 '0': makePlayer('0', {
-                    hand: [makeCard('beat-1', 'truckers_turn_the_beat_around', 'action', '0')],
+                    hand: [makeCard('beat-1', 'disco_dancers_turn_the_beat_around', 'action', '0')],
                 }),
                 '1': makePlayer('1'),
             },
@@ -2524,7 +2714,7 @@ describe('zhongguo 三个后续派系首批能力实现', () => {
 
         expect(played.success).toBe(true);
 
-        const boostPrompt = getSimpleChoicePrompt(played.finalState, 'truckers_turn_the_beat_around');
+        const boostPrompt = getSimpleChoicePrompt(played.finalState, 'disco_dancers_turn_the_beat_around');
         const chooseBoost = respondToPrompt(
             played.finalState,
             getPromptOption(boostPrompt, option => option.value?.minionUid === 'ally', '节拍一转增益目标').id,
@@ -2533,7 +2723,7 @@ describe('zhongguo 三个后续派系首批能力实现', () => {
         );
 
         expect(chooseBoost.success).toBe(true);
-        const penaltyPrompt = getSimpleChoicePrompt(chooseBoost.finalState, 'truckers_turn_the_beat_around_penalty');
+        const penaltyPrompt = getSimpleChoicePrompt(chooseBoost.finalState, 'disco_dancers_turn_the_beat_around_penalty');
         const resolved = respondToPrompt(
             chooseBoost.finalState,
             getPromptOption(penaltyPrompt, option => option.value?.minionUid === 'enemy', '节拍一转减益目标').id,
@@ -2550,6 +2740,68 @@ describe('zhongguo 三个后续派系首批能力实现', () => {
             expect.objectContaining({
                 type: SU_EVENTS.TEMP_POWER_ADDED,
                 payload: expect.objectContaining({ minionUid: 'enemy', amount: -1 }),
+            }),
+        ]));
+    });
+
+    it('节拍一转正常出牌可选任意基地，并在目标所在基地选择 -1 随从', () => {
+        const played = runCommand(
+            makeMatchState(makeState({
+                players: {
+                    '0': makePlayer('0', {
+                        hand: [makeCard('beat-normal', 'disco_dancers_turn_the_beat_around', 'action', '0')],
+                    }),
+                    '1': makePlayer('1'),
+                },
+                bases: [
+                    makeBase('base_a', [
+                        makeMinion('base-a-ally', 'truckers_good_buddy', '0', 2),
+                        makeMinion('base-a-enemy', 'test_enemy', '1', 3),
+                    ]),
+                    makeBase('base_b', [
+                        makeMinion('base-b-ally', 'disco_dancers_roller', '0', 2),
+                    ]),
+                ],
+            })),
+            {
+                type: SU_COMMANDS.PLAY_ACTION,
+                playerId: '0',
+                payload: { cardUid: 'beat-normal' },
+            } as any,
+            defaultTestRandom,
+        );
+
+        expect(played.success).toBe(true);
+        const boostPrompt = getSimpleChoicePrompt(played.finalState, 'disco_dancers_turn_the_beat_around');
+        expect(getPromptOptions(boostPrompt).map(option => option.value?.minionUid)).toEqual([
+            'base-a-ally',
+            'base-a-enemy',
+            'base-b-ally',
+        ]);
+        const chooseBoost = respondToPrompt(
+            played.finalState,
+            getPromptOption(boostPrompt, option => option.value?.minionUid === 'base-b-ally', '节拍一转正常目标').id,
+            '0',
+            defaultTestRandom,
+        );
+        const penaltyPrompt = getSimpleChoicePrompt(chooseBoost.finalState, 'disco_dancers_turn_the_beat_around_penalty');
+        expect(getPromptOptions(penaltyPrompt).map(option => option.value?.minionUid)).toEqual(['base-b-ally']);
+        const resolved = respondToPrompt(
+            chooseBoost.finalState,
+            getPromptOption(penaltyPrompt, option => option.value?.minionUid === 'base-b-ally', '节拍一转同基地 -1').id,
+            '0',
+            defaultTestRandom,
+        );
+
+        expect(resolved.success).toBe(true);
+        expect(resolved.events).toEqual(expect.arrayContaining([
+            expect.objectContaining({
+                type: SU_EVENTS.TEMP_POWER_ADDED,
+                payload: expect.objectContaining({ minionUid: 'base-b-ally', amount: 1 }),
+            }),
+            expect.objectContaining({
+                type: SU_EVENTS.TEMP_POWER_ADDED,
+                payload: expect.objectContaining({ minionUid: 'base-b-ally', amount: -1 }),
             }),
         ]));
     });

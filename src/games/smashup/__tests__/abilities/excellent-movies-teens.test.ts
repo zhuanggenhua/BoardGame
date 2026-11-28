@@ -3,7 +3,8 @@ import { refreshInteractionOptions } from '../../../../engine/systems/Interactio
 import { beforeEach, describe, expect, it } from 'vitest';
 import { initAllAbilities, resetAbilityInit } from '../../abilities';
 import { postProcessSystemEvents } from '../../domain';
-import { fireTriggers, hasRegisteredTrigger, isMinionProtected } from '../../domain/ongoingEffects';
+import { collectTriggers, fireTriggers, hasRegisteredTrigger, isMinionProtected } from '../../domain/ongoingEffects';
+import { maybeResolveReactionQueue } from '../../domain/reactionQueue';
 import { getEffectiveBreakpoint, getEffectivePower } from '../../domain/ongoingModifiers';
 import { SU_COMMANDS, SU_EVENTS } from '../../domain/types';
 import { getCardActivatableAbilities } from '../../domain/activationMetadata';
@@ -820,6 +821,71 @@ describe('动作英雄代表性玩法行为', () => {
         expect(gracie.tempPowerModifier).toBe(2);
     });
 
+    it('格蕾西的“可以”效果由控制者选择接受或跳过，且不满足唯一随从条件时不排队', () => {
+        const core = makeState({
+            players: { '0': makePlayer('0'), '1': makePlayer('1') },
+            bases: [makeBase('base_the_jungle', [
+                makeMinion('gracie', 'action_heroes_gracie_brones', '0', 5, { powerCounters: 1 }),
+                makeMinion('enemy', 'pirate_first_mate', '1', 2),
+            ])],
+        });
+        const queued = collectTriggers(core, 'onTurnStart', {
+            state: core,
+            matchState: makeMatchState(core),
+            playerId: '0',
+            baseIndex: 0,
+            sourceCardUid: 'gracie',
+            sourceDefId: 'action_heroes_gracie_brones',
+            sourceControllerId: '0',
+            sourceOwnerPlayerId: '0',
+            random: FIXED_RANDOM,
+            now: 10,
+        });
+        const trigger = queued?.payload.triggers.find(item => item.sourceDefId === 'action_heroes_gracie_brones');
+        expect(trigger?.mandatory).toBe(false);
+
+        const prompted = maybeResolveReactionQueue(
+            makeMatchState({ ...core, triggerQueue: queued!.payload.triggers } as any),
+            FIXED_RANDOM,
+            11,
+        );
+        const skipped = respondToPromptOption(
+            prompted!.state,
+            option => option.value?.kind === 'pass',
+            '格蕾西跳过可选指示物',
+            '0',
+            FIXED_RANDOM,
+        );
+        expect(skipped.finalState.core.bases[0].minions.find(minion => minion.uid === 'gracie'))
+            .toEqual(expect.objectContaining({ powerCounters: 1, tempPowerModifier: 0 }));
+
+        const accepted = respondToPromptOption(
+            prompted!.state,
+            option => option.value?.triggerId === trigger?.id,
+            '格蕾西接受可选指示物',
+            '0',
+            FIXED_RANDOM,
+        );
+        expect(accepted.finalState.core.bases[0].minions.find(minion => minion.uid === 'gracie'))
+            .toEqual(expect.objectContaining({ powerCounters: 2, tempPowerModifier: 2 }));
+
+        const crowdedCore = makeState({
+            players: { '0': makePlayer('0'), '1': makePlayer('1') },
+            bases: [makeBase('base_the_jungle', [
+                makeMinion('gracie', 'action_heroes_gracie_brones', '0', 5),
+                makeMinion('ally', 'pirate_first_mate', '0', 2),
+            ])],
+        });
+        expect(collectTriggers(crowdedCore, 'onTurnStart', {
+            state: crowdedCore,
+            matchState: makeMatchState(crowdedCore),
+            playerId: '0',
+            baseIndex: 0,
+            random: FIXED_RANDOM,
+            now: 12,
+        })?.payload.triggers.some(item => item.sourceDefId === 'action_heroes_gracie_brones') ?? false).toBe(false);
+    });
+
     it('机器兄弟在其他玩家打出或移动随从到这里后获得 +1 指示物', () => {
         const core = makeState({
             bases: [makeBase('base_the_jungle', [
@@ -847,6 +913,76 @@ describe('动作英雄代表性玩法行为', () => {
 
         expect(after.bases[0].minions.find(minion => minion.uid === 'robobro')?.powerCounters).toBe(1);
         expect(sameController.events).toHaveLength(0);
+    });
+
+    it('机器兄弟在对手打出或移动随从到这里后可选择放置指示物，并可跳过', () => {
+        const core = makeState({
+            players: { '0': makePlayer('0'), '1': makePlayer('1') },
+            bases: [
+                makeBase('base_the_jungle', [makeMinion('robobro', 'action_heroes_robobro', '0', 5)]),
+                makeBase('base_tar_pits'),
+            ],
+        });
+        const played = collectTriggers(core, 'onMinionPlayed', {
+            state: core,
+            matchState: makeMatchState(core),
+            playerId: '1',
+            baseIndex: 0,
+            triggerMinionUid: 'played-enemy',
+            triggerMinionDefId: 'ninja_shinobi',
+            random: FIXED_RANDOM,
+            now: 20,
+        });
+        const playedTrigger = played?.payload.triggers.find(item => item.sourceDefId === 'action_heroes_robobro');
+        expect(playedTrigger?.mandatory).toBe(false);
+
+        const prompted = maybeResolveReactionQueue(
+            makeMatchState({ ...core, triggerQueue: played!.payload.triggers } as any),
+            FIXED_RANDOM,
+            21,
+        );
+        const skipped = respondToPromptOption(
+            prompted!.state,
+            option => option.value?.kind === 'pass',
+            '机器兄弟跳过可选指示物',
+            '0',
+            FIXED_RANDOM,
+        );
+        expect(skipped.finalState.core.bases[0].minions.find(minion => minion.uid === 'robobro')?.powerCounters ?? 0).toBe(0);
+
+        const accepted = respondToPromptOption(
+            prompted!.state,
+            option => option.value?.triggerId === playedTrigger?.id,
+            '机器兄弟接受可选指示物',
+            '0',
+            FIXED_RANDOM,
+        );
+        expect(accepted.finalState.core.bases[0].minions.find(minion => minion.uid === 'robobro')?.powerCounters).toBe(1);
+
+        const moved = collectTriggers(core, 'onMinionMoved', {
+            state: core,
+            matchState: makeMatchState(core),
+            playerId: '1',
+            baseIndex: 0,
+            moveFromBaseIndex: 1,
+            moveToBaseIndex: 0,
+            triggerMinionUid: 'moved-enemy',
+            triggerMinionDefId: 'ninja_shinobi',
+            random: FIXED_RANDOM,
+            now: 22,
+        });
+        const movedTrigger = moved?.payload.triggers.find(item => item.sourceDefId === 'action_heroes_robobro');
+        expect(movedTrigger?.mandatory).toBe(false);
+        expect(collectTriggers(core, 'onMinionPlayed', {
+            state: core,
+            matchState: makeMatchState(core),
+            playerId: '0',
+            baseIndex: 0,
+            triggerMinionUid: 'own-minion',
+            triggerMinionDefId: 'ninja_shinobi',
+            random: FIXED_RANDOM,
+            now: 23,
+        })?.payload.triggers.some(item => item.sourceDefId === 'action_heroes_robobro') ?? false).toBe(false);
     });
 });
 
@@ -901,6 +1037,215 @@ describe('返时者代表性停滞玩法行为', () => {
                 storedUnderDefId: 'backtimers_99_mph',
             }),
         ]);
+    });
+
+    it('移除停滞指示物会触发被冷落的女友、未来年鉴和闪电打击的 Special', () => {
+        const makeStasis = (uid: string, defId: string, counters: number) => ({
+            ...makeCard(uid, defId, 'action', '0'),
+            storedByPlayerId: '0',
+            counters,
+            reason: 'backtimers_stasis',
+        });
+        const removeCounter = (core: ReturnType<typeof makeState>, cardUid: string, delta = -1) => {
+            const matchState = makeMatchState(core);
+            matchState.sys.phase = 'playCards';
+            const processed = postProcessSystemEvents(core, [{
+                type: SU_EVENTS.STORED_CARD_COUNTER_CHANGED,
+                payload: { playerId: '0', cardUid, delta, reason: 'test_stasis_removal' },
+                timestamp: 11,
+            } as any], FIXED_RANDOM, matchState);
+            expect(processed.matchState).toBeDefined();
+            expect(processed.events.some(event => event.type === SU_EVENTS.TRIGGER_QUEUED)).toBe(true);
+            return processed.matchState!;
+        };
+
+        const girlfriendCore = makeState({
+            players: {
+                '0': makePlayer('0', { storedCards: [makeStasis('girlfriend', 'backtimers_sidelined_girlfriend', 1)] as any }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_the_jungle', [makeMinion('ally', 'backtimers_alex_p_mcglide', '0', 4)])],
+        });
+        const girlfriendRemoval = removeCounter(girlfriendCore, 'girlfriend');
+        const girlfriendTrigger = respondToPromptOption(
+            girlfriendRemoval,
+            option => option.value?.kind === 'trigger' && option.value?.triggerId?.includes('backtimers_sidelined_girlfriend'),
+            '被冷落的女友 Special',
+            '0',
+            FIXED_RANDOM,
+        );
+        const girlfriendCounter = respondToPromptOption(
+            girlfriendTrigger.finalState,
+            option => option.value?.minionUid === 'ally',
+            '选择获得力量指示物的己方随从',
+            '0',
+            FIXED_RANDOM,
+        );
+        expect(girlfriendCounter.finalState.core.bases[0].minions[0].powerCounters).toBe(1);
+
+        const almanacCore = makeState({
+            players: {
+                '0': makePlayer('0', {
+                    storedCards: [makeStasis('almanac', 'backtimers_future_almanac', 1)] as any,
+                    deck: [makeCard('drawn', 'backtimers_will_have_to_do', 'action', '0')],
+                }),
+                '1': makePlayer('1'),
+            },
+        });
+        const almanacRemoval = removeCounter(almanacCore, 'almanac');
+        expect(almanacRemoval.core.players['0'].hand.map(card => card.uid)).toContain('drawn');
+        expect(getFirstPrompt(almanacRemoval)).toBeUndefined();
+
+        const lightningCore = makeState({
+            players: {
+                '0': makePlayer('0', { storedCards: [
+                    makeStasis('lightning', 'backtimers_lightning_strike', 2),
+                    makeStasis('other-stasis', 'backtimers_will_have_to_do', 2),
+                ] as any }),
+                '1': makePlayer('1'),
+            },
+        });
+        const lightningTriggers = collectTriggers(lightningCore, 'onStoredCardCounterChanged', {
+            state: lightningCore,
+            matchState: makeMatchState(lightningCore),
+            playerId: '0',
+            storedCardUid: 'other-stasis',
+            stasisCounterDelta: -1,
+            random: FIXED_RANDOM,
+            now: 11,
+        });
+        expect(lightningTriggers?.payload.triggers.map(trigger => trigger.sourceDefId)).toContain('backtimers_lightning_strike');
+        const lightningRemoval = removeCounter(lightningCore, 'other-stasis');
+        const lightningTransfer = respondToPromptOption(
+            lightningRemoval,
+            option => option.value?.kind === 'trigger' && option.value?.triggerId?.includes('backtimers_lightning_strike'),
+            '闪电打击 Special',
+            '0',
+            FIXED_RANDOM,
+        );
+        expect(lightningTransfer.finalState.core.players['0'].storedCards?.find(card => card.uid === 'lightning')?.counters).toBe(3);
+
+        const combinedTriggerCore = makeState({
+            players: {
+                '0': makePlayer('0', {
+                    hand: [makeCard('will-do-removal', 'backtimers_will_have_to_do', 'action', '0')],
+                    storedCards: [
+                        makeStasis('lightning', 'backtimers_lightning_strike', 2),
+                        makeStasis('almanac', 'backtimers_future_almanac', 2),
+                    ] as any,
+                    deck: [makeCard('almanac-draw', 'backtimers_99_mph', 'action', '0')],
+                }),
+                '1': makePlayer('1'),
+            },
+        });
+        const combinedStart = makeMatchState(combinedTriggerCore);
+        combinedStart.sys.phase = 'playCards';
+        const playedWillHave = runCommand(combinedStart, {
+            type: SU_COMMANDS.PLAY_ACTION,
+            playerId: '0',
+            payload: { cardUid: 'will-do-removal' },
+        } as any, FIXED_RANDOM);
+        const chooseStasisBranch = respondToPromptOption(
+            playedWillHave.finalState,
+            option => option.value?.mode === 'stasis',
+            '选择将就一下的停滞分支',
+            '0',
+            FIXED_RANDOM,
+        );
+        const combinedRemoval = respondToPromptOption(
+            chooseStasisBranch.finalState,
+            option => option.value?.cardUid === 'almanac',
+            '移除未来年鉴的停滞指示物',
+            '0',
+            FIXED_RANDOM,
+        );
+        expect(combinedRemoval.finalState.core.players['0'].hand.map(card => card.uid)).toContain('almanac-draw');
+        const combinedLightning = respondToPromptOption(
+            combinedRemoval.finalState,
+            option => option.value?.kind === 'trigger' && option.value?.triggerId?.includes('backtimers_lightning_strike'),
+            '未来年鉴强制抽牌后仍处理闪电打击可选 Special',
+            '0',
+            FIXED_RANDOM,
+        );
+        expect(combinedLightning.finalState.core.players['0'].storedCards?.find(card => card.uid === 'lightning')?.counters).toBe(3);
+
+        const multiRemovalCore = makeState({
+            players: {
+                '0': makePlayer('0', {
+                    storedCards: [
+                        makeStasis('multi-girlfriend', 'backtimers_sidelined_girlfriend', 2),
+                        makeStasis('multi-almanac', 'backtimers_future_almanac', 2),
+                        makeStasis('multi-lightning', 'backtimers_lightning_strike', 2),
+                        makeStasis('multi-source', 'backtimers_will_have_to_do', 2),
+                    ] as any,
+                    deck: [
+                        makeCard('multi-drawn-1', 'backtimers_99_mph', 'action', '0'),
+                        makeCard('multi-drawn-2', 'backtimers_disrupt_the_space_time_continuum', 'action', '0'),
+                    ],
+                }),
+                '1': makePlayer('1'),
+            },
+        });
+        const multiRemovalMatch = makeMatchState(multiRemovalCore);
+        multiRemovalMatch.sys.phase = 'playCards';
+        const multiRemoval = postProcessSystemEvents(multiRemovalCore, [
+            'multi-girlfriend',
+            'multi-almanac',
+            'multi-source',
+        ].map((cardUid, index) => ({
+            type: SU_EVENTS.STORED_CARD_COUNTER_CHANGED,
+            payload: { playerId: '0', cardUid, delta: -2, reason: 'test_stasis_removal' },
+            timestamp: 12 + index,
+        } as any)), FIXED_RANDOM, multiRemovalMatch);
+        const multiRemovalTriggers = multiRemoval.events
+            .filter(event => event.type === SU_EVENTS.TRIGGER_QUEUED)
+            .flatMap(event => (event as any).payload.triggers as Array<{ sourceDefId: string; stasisCounterDelta?: number }>);
+        const repeatedGirlfriendTriggers = multiRemovalTriggers.filter(trigger => trigger.sourceDefId === 'backtimers_sidelined_girlfriend');
+        expect(repeatedGirlfriendTriggers).toHaveLength(2);
+        expect(repeatedGirlfriendTriggers.every(trigger => trigger.stasisCounterDelta === -1)).toBe(true);
+        expect(multiRemovalTriggers.filter(trigger => trigger.sourceDefId === 'backtimers_future_almanac')).toHaveLength(2);
+        expect(multiRemovalTriggers.filter(trigger => trigger.sourceDefId === 'backtimers_lightning_strike')).toHaveLength(6);
+        expect(multiRemovalTriggers.filter(trigger => trigger.sourceDefId === 'backtimers_future_almanac')
+            .every(trigger => trigger.stasisCounterDelta === -1)).toBe(true);
+        expect(multiRemovalTriggers.filter(trigger => trigger.sourceDefId === 'backtimers_lightning_strike')
+            .every(trigger => trigger.stasisCounterDelta === -1)).toBe(true);
+        const repeatedAlmanacCore = makeState({
+            players: {
+                '0': makePlayer('0', {
+                    storedCards: [makeStasis('repeated-almanac', 'backtimers_future_almanac', 2)] as any,
+                    deck: [
+                        makeCard('repeated-draw-1', 'backtimers_99_mph', 'action', '0'),
+                        makeCard('repeated-draw-2', 'backtimers_disrupt_the_space_time_continuum', 'action', '0'),
+                    ],
+                }),
+                '1': makePlayer('1'),
+            },
+        });
+        const repeatedAlmanacMatch = makeMatchState(repeatedAlmanacCore);
+        repeatedAlmanacMatch.sys.phase = 'playCards';
+        const repeatedAlmanacRemoval = postProcessSystemEvents(repeatedAlmanacCore, [{
+            type: SU_EVENTS.STORED_CARD_COUNTER_CHANGED,
+            payload: { playerId: '0', cardUid: 'repeated-almanac', delta: -2, reason: 'test_stasis_removal' },
+            timestamp: 15,
+        } as any], FIXED_RANDOM, repeatedAlmanacMatch);
+        let repeatedAlmanacState = repeatedAlmanacRemoval.matchState!;
+        for (let resolution = 0; resolution < 2; resolution += 1) {
+            if (repeatedAlmanacState.core.players['0'].hand.some(card => card.uid === `repeated-draw-${resolution + 1}`)) continue;
+            const orderPrompt = getFirstPrompt(repeatedAlmanacState);
+            expect(getPromptSourceId(orderPrompt)).toBe('smashup_reaction_choose');
+            const resolvedTrigger = respondToPromptOption(
+                repeatedAlmanacState,
+                option => option.value?.kind === 'trigger'
+                    && option.value?.triggerId?.includes('backtimers_future_almanac'),
+                '选择未来年鉴触发',
+                '0',
+                FIXED_RANDOM,
+            );
+            expect(resolvedTrigger.success, resolvedTrigger.error).toBe(true);
+            repeatedAlmanacState = resolvedTrigger.finalState;
+        }
+        expect(repeatedAlmanacState.core.players['0'].hand.map(card => card.uid))
+            .toEqual(['repeated-draw-1', 'repeated-draw-2']);
     });
 
     it('疯狂博士在回合开始可移除一张停滞牌的停滞指示物，并记录本回合最后指示物移除', () => {
@@ -1131,6 +1476,46 @@ describe('返时者代表性停滞玩法行为', () => {
         expect(resolved.finalState.core.bases[0].minions.find(minion => minion.uid === 'target')?.powerCounters).toBe(1);
     });
 
+    it('最后一个停滞指示物移除后卡牌离开停滞区，亚历克斯仍能识别本回合事实', () => {
+        const core = makeState({
+            turnNumber: 3,
+            players: {
+                '0': makePlayer('0', { storedCards: [{
+                    ...makeCard('released-stasis', 'backtimers_future_almanac', 'action', '0'),
+                    storedByPlayerId: '0',
+                    counters: 1,
+                    reason: 'backtimers_stasis',
+                }] as any }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_the_jungle', [
+                makeMinion('alex', 'backtimers_alex_p_mcglide', '0', 5),
+                makeMinion('target', 'backtimers_zany_prof', '0', 4),
+            ])],
+        });
+        const afterRemoval = applyEvents(core, [
+            {
+                type: SU_EVENTS.STORED_CARD_COUNTER_CHANGED,
+                payload: { playerId: '0', cardUid: 'released-stasis', delta: -1, reason: 'test' },
+                timestamp: 10,
+            } as any,
+            {
+                type: SU_EVENTS.STORED_CARD_RELEASED,
+                payload: { playerId: '0', cardUid: 'released-stasis', destination: 'discard', reason: 'test' },
+                timestamp: 10,
+            } as any,
+        ]);
+
+        const talent = runCommand(makeMatchState(afterRemoval), {
+            type: SU_COMMANDS.USE_TALENT,
+            playerId: '0',
+            payload: { minionUid: 'alex', baseIndex: 0 },
+        } as any, FIXED_RANDOM);
+        expect(talent.success, talent.error).toBe(true);
+        const prompt = getSimpleChoicePrompt(talent.finalState, 'backtimers_alex_p_mcglide_counter');
+        expect(prompt).toBeDefined();
+    });
+
     it('被冷落的女友从手牌打出时可选择把自己放入停滞，也可留在基地', () => {
         const core = makeState({
             players: { '0': makePlayer('0', { hand: [makeCard('sidelined', 'backtimers_sidelined_girlfriend', 'minion', '0')] }), '1': makePlayer('1') },
@@ -1237,6 +1622,143 @@ describe('返时者代表性停滞玩法行为', () => {
         ]));
     });
 
+    it('帮助牌和信牌由其他效果放入停滞时也触发入停滞 Special', () => {
+        const helpCore = makeState({
+            players: {
+                '0': makePlayer('0', {
+                    hand: [
+                        makeCard('99-mph-help-source', 'backtimers_99_mph', 'action', '0'),
+                        makeCard('help-entered-by-other-effect', 'backtimers_help_from_the_past', 'action', '0'),
+                    ],
+                    discard: [
+                        makeCard('discard-choice-a', 'backtimers_future_almanac', 'action', '0'),
+                        makeCard('discard-choice-b', 'backtimers_will_have_to_do', 'action', '0'),
+                    ],
+                    deck: [makeCard('help-draw', 'backtimers_sidelined_girlfriend', 'minion', '0')],
+                }),
+                '1': makePlayer('1'),
+            },
+        });
+        const helpSetup = runCommand(makeMatchState(helpCore), {
+            type: SU_COMMANDS.PLAY_ACTION,
+            playerId: '0',
+            payload: { cardUid: '99-mph-help-source' },
+        } as any, FIXED_RANDOM);
+        const helpStored = respondToPromptOption(
+            helpSetup.finalState,
+            option => option.value?.cardUid === 'help-entered-by-other-effect',
+            '99 MPH 将帮助牌放入停滞',
+            '0',
+            FIXED_RANDOM,
+        );
+        expect(getSimpleChoicePrompt(helpStored.finalState, 'backtimers_help_from_the_past_discard')).toBeDefined();
+        const helpSpecial = respondToPromptOption(
+            helpStored.finalState,
+            option => option.value?.cardUid === 'discard-choice-b',
+            '帮助牌 Special 选择弃牌堆牌',
+            '0',
+            FIXED_RANDOM,
+        );
+        expect(helpSpecial.finalState.core.players['0'].storedCards).toEqual(expect.arrayContaining([
+            expect.objectContaining({ uid: 'discard-choice-b', storedUnderUid: 'help-entered-by-other-effect' }),
+        ]));
+
+        const letterCore = makeState({
+            players: {
+                '0': makePlayer('0', {
+                    hand: [
+                        makeCard('99-mph-letter-source', 'backtimers_99_mph', 'action', '0'),
+                        makeCard('letter-entered-by-other-effect', 'backtimers_letter_from_another_time', 'action', '0'),
+                    ],
+                    deck: [
+                        makeCard('letter-draw', 'backtimers_sidelined_girlfriend', 'minion', '0'),
+                        makeCard('letter-search-a', 'backtimers_will_have_to_do', 'action', '0'),
+                        makeCard('letter-search-b', 'backtimers_lightning_strike', 'action', '0'),
+                        makeCard('letter-search-c', 'backtimers_future_almanac', 'action', '0'),
+                    ],
+                }),
+                '1': makePlayer('1'),
+            },
+        });
+        const letterSetup = runCommand(makeMatchState(letterCore), {
+            type: SU_COMMANDS.PLAY_ACTION,
+            playerId: '0',
+            payload: { cardUid: '99-mph-letter-source' },
+        } as any, FIXED_RANDOM);
+        const letterStored = respondToPromptOption(
+            letterSetup.finalState,
+            option => option.value?.cardUid === 'letter-entered-by-other-effect',
+            '99 MPH 将信牌放入停滞',
+            '0',
+            FIXED_RANDOM,
+        );
+        expect(getSimpleChoicePrompt(letterStored.finalState, 'backtimers_letter_from_another_time_deck')).toBeDefined();
+        const letterSpecial = respondToPromptOption(
+            letterStored.finalState,
+            option => option.value?.cardUid === 'letter-search-b',
+            '信牌 Special 搜索并储存牌库中的牌',
+            '0',
+            FIXED_RANDOM,
+        );
+        expect(letterSpecial.events.some(event => event.type === SU_EVENTS.REVEAL_DECK_TOP)).toBe(true);
+        expect(letterSpecial.events.some(event => event.type === SU_EVENTS.DECK_REORDERED)).toBe(true);
+        expect(letterSpecial.finalState.core.players['0'].storedCards).toEqual(expect.arrayContaining([
+            expect.objectContaining({
+                uid: 'letter-search-b',
+                storedUnderUid: 'letter-entered-by-other-effect',
+                storedUnderDefId: 'backtimers_letter_from_another_time',
+            }),
+        ]));
+        expect(letterSpecial.finalState.core.players['0'].deck.map(card => card.uid)).toEqual([
+            'letter-search-a',
+            'letter-search-c',
+        ]);
+
+        const emptyDeckCore = makeState({
+            players: {
+                '0': makePlayer('0', {
+                    hand: [
+                        makeCard('alex-search-source', 'backtimers_alex_p_mcglide', 'minion', '0'),
+                        makeCard('letter-with-empty-deck', 'backtimers_letter_from_another_time', 'action', '0'),
+                    ],
+                    deck: [],
+                    discard: [makeCard('reshuffled-search-target', 'backtimers_future_almanac', 'action', '0')],
+                }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_the_jungle')],
+        });
+        const alexPlayed = runCommand(makeMatchState(emptyDeckCore), {
+            type: SU_COMMANDS.PLAY_MINION,
+            playerId: '0',
+            payload: { cardUid: 'alex-search-source', baseIndex: 0 },
+        } as any, FIXED_RANDOM);
+        const emptyDeckStored = respondToPromptOption(
+            alexPlayed.finalState,
+            option => option.value?.cardUid === 'letter-with-empty-deck',
+            '亚历克斯将信牌置入停滞',
+            '0',
+            FIXED_RANDOM,
+        );
+        expect(emptyDeckStored.events).toContainEqual(expect.objectContaining({
+            type: SU_EVENTS.DECK_RESHUFFLED,
+            payload: expect.objectContaining({ playerId: '0', deckUids: ['reshuffled-search-target'] }),
+        }));
+        const emptyDeckLetterPrompt = getSimpleChoicePrompt(emptyDeckStored.finalState, 'backtimers_letter_from_another_time_deck');
+        expect(getPromptOptions(emptyDeckLetterPrompt).map(option => option.value?.cardUid)).toContain('reshuffled-search-target');
+        const emptyDeckSearch = respondToPromptOption(
+            emptyDeckStored.finalState,
+            option => option.value?.cardUid === 'reshuffled-search-target',
+            '从弃牌洗入的新牌库中搜索并储存目标',
+            '0',
+            FIXED_RANDOM,
+        );
+        expect(emptyDeckSearch.finalState.core.players['0'].storedCards).toEqual(expect.arrayContaining([
+            expect.objectContaining({ uid: 'reshuffled-search-target', storedUnderUid: 'letter-with-empty-deck' }),
+        ]));
+        expect(emptyDeckSearch.finalState.core.players['0'].deck).toHaveLength(0);
+    });
+
     it('一生恶霸优先给已有停滞牌增加指示物；没有停滞牌时把牌库顶置入停滞', () => {
         const existingStasis = {
             ...makeCard('stasis-card', 'backtimers_future_almanac', 'action', '0'),
@@ -1256,8 +1778,17 @@ describe('返时者代表性停滞玩法行为', () => {
         expect(increment.events).toEqual([]);
         const incrementPrompt = getSimpleChoicePrompt(increment.matchState!, 'backtimers_lifelong_bully');
         expect(incrementPrompt.autoResolveIfSingle).toBe(false);
-        const incrementResolved = respondToPromptOption(
+        const chooseStasisMode = respondToPromptOption(
             increment.matchState!,
+            option => option.value?.mode === 'stasis',
+            '选择给已有停滞牌增加指示物',
+            '0',
+            FIXED_RANDOM,
+        );
+        const stasisTargetPrompt = getSimpleChoicePrompt(chooseStasisMode.finalState, 'backtimers_lifelong_bully_stasis');
+        expect(getPromptOptions(stasisTargetPrompt).map(option => option.value?.cardUid)).toEqual(['stasis-card']);
+        const incrementResolved = respondToPromptOption(
+            chooseStasisMode.finalState,
             option => option.value?.cardUid === 'stasis-card',
             'existing stasis card',
             '0',
@@ -1283,8 +1814,21 @@ describe('返时者代表性停滞玩法行为', () => {
         expect(storeTop.events).toEqual([]);
         const storePrompt = getSimpleChoicePrompt(storeTop.matchState!, 'backtimers_lifelong_bully');
         expect(storePrompt.autoResolveIfSingle).toBe(false);
-        const storeResolved = respondToPromptOption(
+        const chooseDeckMode = respondToPromptOption(
             storeTop.matchState!,
+            option => option.value?.mode === 'deck',
+            '选择查看牌库顶两张',
+            '0',
+            FIXED_RANDOM,
+        );
+        expect(chooseDeckMode.events).toContainEqual(expect.objectContaining({
+            type: SU_EVENTS.DECK_INSPECTED,
+            payload: expect.objectContaining({ count: 2 }),
+        }));
+        const deckTargetPrompt = getSimpleChoicePrompt(chooseDeckMode.finalState, 'backtimers_lifelong_bully_deck');
+        expect(getPromptOptions(deckTargetPrompt).map(option => option.value?.cardUid)).toEqual(['top-card', 'tail-card', undefined]);
+        const storeResolved = respondToPromptOption(
+            chooseDeckMode.finalState,
             option => option.value?.cardUid === 'top-card',
             'top deck card for stasis',
             '0',
@@ -1292,10 +1836,6 @@ describe('返时者代表性停滞玩法行为', () => {
         );
         const stored = storeResolved.finalState.core;
 
-        expect(storeResolved.events).toContainEqual(expect.objectContaining({
-            type: SU_EVENTS.DECK_INSPECTED,
-            payload: expect.objectContaining({ count: 2 }),
-        }));
         expect(stored.players['0'].deck.map(card => card.uid)).toEqual(['tail-card']);
         expect(stored.players['0'].storedCards).toEqual([
             expect.objectContaining({
@@ -1305,6 +1845,24 @@ describe('返时者代表性停滞玩法行为', () => {
                 storedUnderDefId: 'backtimers_lifelong_bully',
             }),
         ]);
+
+        const skipPlacement = respondToPromptOption(
+            chooseDeckMode.finalState,
+            option => option.value?.skip === true,
+            '跳过置入停滞',
+            '0',
+            FIXED_RANDOM,
+        );
+        const orderPrompt = getSimpleChoicePrompt(skipPlacement.finalState, 'backtimers_reorder_revealed_cards');
+        expect(getPromptOptions(orderPrompt).map(option => option.value?.cardUid)).toEqual(['top-card', 'tail-card']);
+        const orderIds = new Map(getPromptOptions(orderPrompt).map(option => [option.value?.cardUid, option.id]));
+        const ordered = respondToPromptOptions(
+            skipPlacement.finalState,
+            [orderIds.get('tail-card')!, orderIds.get('top-card')!],
+            '0',
+            FIXED_RANDOM,
+        );
+        expect(ordered.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['tail-card', 'top-card']);
     });
 
     it('从未来回来检查牌库顶 3 张，并把牌库顶牌置入停滞', () => {
@@ -1331,6 +1889,18 @@ describe('返时者代表性停滞玩法行为', () => {
             type: SU_EVENTS.DECK_INSPECTED,
             payload: expect.objectContaining({ count: 3 }),
         }));
+        expect(result.events).toContainEqual(expect.objectContaining({
+            type: SU_EVENTS.REVEAL_DECK_TOP,
+            payload: expect.objectContaining({
+                viewerPlayerId: 'all',
+                cards: [
+                    { uid: 'future-card', defId: 'backtimers_lightning_strike' },
+                    { uid: 'second-card', defId: 'backtimers_future_almanac' },
+                    { uid: 'third-card', defId: 'backtimers_will_have_to_do' },
+                ],
+                count: 3,
+            }),
+        }));
         const resolved = respondToPromptOption(
             result.matchState!,
             option => option.value?.cardUid === 'future-card',
@@ -1338,8 +1908,17 @@ describe('返时者代表性停滞玩法行为', () => {
             '0',
             FIXED_RANDOM,
         );
-        const after = resolved.finalState.core;
-        expect(after.players['0'].deck.map(card => card.uid)).toEqual(['second-card', 'third-card', 'fourth-card']);
+        const orderPrompt = getSimpleChoicePrompt(resolved.finalState, 'backtimers_reorder_revealed_cards');
+        const orderIds = new Map(getPromptOptions(orderPrompt).map(option => [option.value?.cardUid, option.id]));
+        expect([...orderIds.keys()]).toEqual(['second-card', 'third-card']);
+        const ordered = respondToPromptOptions(
+            resolved.finalState,
+            [orderIds.get('third-card')!, orderIds.get('second-card')!],
+            '0',
+            FIXED_RANDOM,
+        );
+        const after = ordered.finalState.core;
+        expect(after.players['0'].deck.map(card => card.uid)).toEqual(['third-card', 'second-card', 'fourth-card']);
         expect(after.players['0'].storedCards).toEqual([
             expect.objectContaining({
                 uid: 'future-card',
@@ -1347,6 +1926,25 @@ describe('返时者代表性停滞玩法行为', () => {
                 reason: 'backtimers_stasis',
                 storedUnderDefId: 'backtimers_back_from_the_future',
             }),
+        ]);
+
+        const skipped = respondToPromptOption(
+            result.matchState!,
+            option => option.value?.skip === true,
+            '不置入停滞',
+            '0',
+            FIXED_RANDOM,
+        );
+        const skippedOrder = getSimpleChoicePrompt(skipped.finalState, 'backtimers_reorder_revealed_cards');
+        const skippedIds = new Map(getPromptOptions(skippedOrder).map(option => [option.value?.cardUid, option.id]));
+        const reorderedAll = respondToPromptOptions(
+            skipped.finalState,
+            [skippedIds.get('third-card')!, skippedIds.get('future-card')!, skippedIds.get('second-card')!],
+            '0',
+            FIXED_RANDOM,
+        );
+        expect(reorderedAll.finalState.core.players['0'].deck.map(card => card.uid)).toEqual([
+            'third-card', 'future-card', 'second-card', 'fourth-card',
         ]);
     });
 
@@ -1378,6 +1976,223 @@ describe('返时者代表性停滞玩法行为', () => {
             payload: expect.objectContaining({ delta: -4, baseIndex: 0 }),
         }));
         expect(getEffectiveBreakpoint(after, 0)).toBe(baseline - 4);
+    });
+
+    it('闪电打击可在仍有停滞指示物时消耗普通行动额度发动并弃置', () => {
+        const storedCard = {
+            ...makeCard('lightning-use', 'backtimers_lightning_strike', 'action', '0'),
+            storedByPlayerId: '0',
+            counters: 3,
+            reason: 'backtimers_stasis',
+        };
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { storedCards: [storedCard] as any, actionsPlayed: 0, actionLimit: 1 }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_the_jungle')],
+        });
+        const baseline = getEffectiveBreakpoint(core, 0);
+
+        const used = runCommand(makeMatchState(core), {
+            type: SU_COMMANDS.PLAY_ACTION,
+            playerId: '0',
+            payload: { cardUid: 'lightning-use', fromStored: true, useStasisAction: true, targetBaseIndex: 0 },
+        } as any, FIXED_RANDOM);
+
+        expect(used.success, used.error).toBe(true);
+        expect(used.finalState.core.players['0'].actionsPlayed).toBe(1);
+        expect(used.finalState.core.players['0'].storedCards ?? []).toHaveLength(0);
+        expect(used.finalState.core.players['0'].discard.map(card => card.uid)).toContain('lightning-use');
+        expect(getEffectiveBreakpoint(used.finalState.core, 0)).toBe(baseline - 3);
+        expect(used.events.some(event => event.type === SU_EVENTS.STORED_CARD_COUNTER_CHANGED)).toBe(false);
+    });
+
+    it.each([
+        ['backtimers_help_from_the_past', 'help-stasis'],
+        ['backtimers_letter_from_another_time', 'letter-stasis'],
+    ])('%s 从停滞打出后可立即额外打出牌下储存的行动', (defId, storedUid) => {
+        const source = {
+            ...makeCard(storedUid, defId, 'action', '0'),
+            storedByPlayerId: '0',
+            counters: 0,
+            reason: 'backtimers_stasis',
+        };
+        const tucked = {
+            ...makeCard(`${storedUid}-tucked`, 'backtimers_will_have_to_do', 'action', '0'),
+            storedByPlayerId: '0',
+            storedUnderUid: storedUid,
+            storedUnderDefId: defId,
+            reason: defId,
+        };
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { storedCards: [source, tucked] as any, actionsPlayed: 0, actionLimit: 1 }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_the_jungle', [makeMinion(`${storedUid}-target`, 'backtimers_zany_prof', '0', 4)])],
+        });
+        const playedFromStasis = runCommand(makeMatchState(core), {
+            type: SU_COMMANDS.PLAY_ACTION,
+            playerId: '0',
+            payload: { cardUid: storedUid, fromStored: true },
+        } as any, FIXED_RANDOM);
+        expect(playedFromStasis.success, playedFromStasis.error).toBe(true);
+        expect(playedFromStasis.finalState.core.resolvingActions?.some(entry => entry.card.uid === storedUid)).toBe(true);
+
+        const extraActionPrompt = getSimpleChoicePrompt(playedFromStasis.finalState, 'smashup_immediate_extra_action');
+        expect(getPromptOptions(extraActionPrompt).some(option => option.value?.cardUid === tucked.uid)).toBe(true);
+        const playedTucked = respondToPromptOption(
+            playedFromStasis.finalState,
+            option => option.value?.cardUid === tucked.uid,
+            '额外打出牌下储存行动',
+            '0',
+            FIXED_RANDOM,
+        );
+        expect(playedTucked.success, playedTucked.error).toBe(true);
+        expect(getSimpleChoicePrompt(playedTucked.finalState, 'backtimers_will_have_to_do_mode')).toBeDefined();
+        expect(playedTucked.finalState.core.resolvingActions?.some(entry => entry.card.uid === tucked.uid)).toBe(true);
+        expect(playedTucked.finalState.core.players['0'].actionsPlayed).toBe(0);
+    });
+
+    it.each([
+        ['backtimers_help_from_the_past', 'help-stasis'],
+        ['backtimers_letter_from_another_time', 'letter-stasis'],
+    ])('%s 从停滞打出后放弃额外打出时弃置牌下储存的牌', (defId, storedUid) => {
+        const source = {
+            ...makeCard(storedUid, defId, 'action', '0'),
+            storedByPlayerId: '0',
+            counters: 0,
+            reason: 'backtimers_stasis',
+        };
+        const tucked = {
+            ...makeCard(`${storedUid}-tucked`, 'backtimers_will_have_to_do', 'action', '0'),
+            storedByPlayerId: '0',
+            storedUnderUid: storedUid,
+            storedUnderDefId: defId,
+            reason: defId,
+        };
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { storedCards: [source, tucked] as any, actionsPlayed: 0, actionLimit: 1 }),
+                '1': makePlayer('1'),
+            },
+        });
+        const playedFromStasis = runCommand(makeMatchState(core), {
+            type: SU_COMMANDS.PLAY_ACTION,
+            playerId: '0',
+            payload: { cardUid: storedUid, fromStored: true },
+        } as any, FIXED_RANDOM);
+        expect(playedFromStasis.success, playedFromStasis.error).toBe(true);
+
+        const skipped = respondToPromptOption(
+            playedFromStasis.finalState,
+            option => option.value?.skip === true,
+            '放弃额外打出牌下储存的行动',
+            '0',
+            FIXED_RANDOM,
+        );
+        expect(skipped.success, skipped.error).toBe(true);
+        expect(skipped.finalState.core.players['0'].storedCards).toBeUndefined();
+        expect(skipped.finalState.core.players['0'].discard.map(card => card.uid)).toEqual(expect.arrayContaining([
+            storedUid,
+            tucked.uid,
+        ]));
+    });
+
+    it('放弃 Help From the Past 给予的牌下随从时弃置该随从', () => {
+        const source = {
+            ...makeCard('help-minion-host', 'backtimers_help_from_the_past', 'action', '0'),
+            storedByPlayerId: '0',
+            counters: 0,
+            reason: 'backtimers_stasis',
+        };
+        const tucked = {
+            ...makeCard('help-minion-tucked', 'backtimers_lifelong_bully', 'minion', '0'),
+            storedByPlayerId: '0',
+            storedUnderUid: source.uid,
+            storedUnderDefId: source.defId,
+            reason: source.defId,
+        };
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { storedCards: [source, tucked] as any, actionsPlayed: 0, actionLimit: 1 }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_the_jungle')],
+        });
+        const playedFromStasis = runCommand(makeMatchState(core), {
+            type: SU_COMMANDS.PLAY_ACTION,
+            playerId: '0',
+            payload: { cardUid: source.uid, fromStored: true },
+        } as any, FIXED_RANDOM);
+        expect(playedFromStasis.success, playedFromStasis.error).toBe(true);
+        expect(getSimpleChoicePrompt(playedFromStasis.finalState, 'smashup_immediate_extra_minion')).toBeDefined();
+
+        const skipped = respondToPromptOption(
+            playedFromStasis.finalState,
+            option => option.value?.skip === true,
+            '放弃额外打出牌下储存的随从',
+            '0',
+            FIXED_RANDOM,
+        );
+        expect(skipped.success, skipped.error).toBe(true);
+        expect(skipped.finalState.core.players['0'].storedCards).toBeUndefined();
+        expect(skipped.finalState.core.players['0'].discard.map(card => card.uid)).toEqual(expect.arrayContaining([
+            source.uid,
+            tucked.uid,
+        ]));
+    });
+
+    it('放弃 Letter From Another Time 给予的选基地行动时弃置该行动', () => {
+        const source = {
+            ...makeCard('letter-base-host', 'backtimers_letter_from_another_time', 'action', '0'),
+            storedByPlayerId: '0',
+            counters: 0,
+            reason: 'backtimers_stasis',
+        };
+        const tucked = {
+            ...makeCard('letter-base-tucked', 'action_heroes_collateral_damage', 'action', '0'),
+            storedByPlayerId: '0',
+            storedUnderUid: source.uid,
+            storedUnderDefId: source.defId,
+            reason: source.defId,
+        };
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { storedCards: [source, tucked] as any, actionsPlayed: 0, actionLimit: 1 }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_the_jungle', [makeMinion('target-minion', 'backtimers_alex_p_mcglide', '1', 2)])],
+        });
+        const playedFromStasis = runCommand(makeMatchState(core), {
+            type: SU_COMMANDS.PLAY_ACTION,
+            playerId: '0',
+            payload: { cardUid: source.uid, fromStored: true },
+        } as any, FIXED_RANDOM);
+        expect(playedFromStasis.success, playedFromStasis.error).toBe(true);
+        const selectedStored = respondToPromptOption(
+            playedFromStasis.finalState,
+            option => option.value?.cardUid === tucked.uid,
+            '选择牌下储存的行动',
+            '0',
+            FIXED_RANDOM,
+        );
+        expect(selectedStored.success, selectedStored.error).toBe(true);
+        expect(getSimpleChoicePrompt(selectedStored.finalState, 'smashup_immediate_extra_action_base')).toBeDefined();
+        const skipped = respondToPromptOption(
+            selectedStored.finalState,
+            option => option.value?.skip === true,
+            '放弃需要选择基地的额外行动',
+            '0',
+            FIXED_RANDOM,
+        );
+        expect(skipped.success, skipped.error).toBe(true);
+        expect(skipped.finalState.core.players['0'].storedCards).toBeUndefined();
+        expect(skipped.finalState.core.players['0'].discard.map(card => card.uid)).toEqual(expect.arrayContaining([
+            source.uid,
+            tucked.uid,
+        ]));
     });
 
     it('将就一下没有交互状态时不能自动选择前两个指示物目标', () => {

@@ -6,10 +6,10 @@ import { useTranslation } from 'react-i18next';
 import { Bell, ChevronDown, LayoutDashboard, LogOut, History, MessageSquare, MousePointer2, Settings, User as UserIcon } from 'lucide-react';
 import { MatchHistoryModal } from './MatchHistoryModal';
 import { FriendsChatModal } from './FriendsChatModal';
-import { SYSTEM_NOTIFICATION_ID } from './constants';
+import { GAME_FEEDBACK_NOTIFICATION_ID, SYSTEM_NOTIFICATION_ID } from './constants';
 import { AccountSettingsModal } from '../auth/AccountSettingsModal';
 import { CursorSettingsModal } from '../settings/CursorSettingsModal';
-import { NOTIFICATION_API_URL } from '../../config/server';
+import { NOTIFICATION_API_URL, UGC_API_URL } from '../../config/server';
 import { readLocalStorageItem, writeLocalStorageItem } from '../../lib/browserStorage';
 import { useSocial } from '../../contexts/SocialContext';
 import { RewardPointsBadge } from '../common/labels/RewardPointsBadge';
@@ -54,6 +54,7 @@ export const UserMenu = ({ onLogout, onProfile, variant = 'classic', triggerTest
     const [isOpen, setIsOpen] = useState(false);
     const [hasNewNotification, setHasNewNotification] = useState(false);
     const [latestNotificationTimestamp, setLatestNotificationTimestamp] = useState(0);
+    const [latestNotificationType, setLatestNotificationType] = useState(SYSTEM_NOTIFICATION_ID);
     const menuRef = useRef<HTMLDivElement>(null);
     const accountModalIdRef = useRef<string | null>(null);
     const cursorModalIdRef = useRef<string | null>(null);
@@ -69,13 +70,14 @@ export const UserMenu = ({ onLogout, onProfile, variant = 'classic', triggerTest
 
         const syncNotificationBadge = async () => {
             try {
-                const [notificationsResponse, readStateResponse] = await Promise.all([
+                const [notificationsResponse, readStateResponse, creatorResponse] = await Promise.all([
                     fetch(NOTIFICATION_API_URL),
                     token
                         ? fetch(`${NOTIFICATION_API_URL}/read-state`, {
                             headers: { Authorization: `Bearer ${token}` },
                         })
                         : Promise.resolve(null),
+                    token ? fetch(`${UGC_API_URL}/creator-feedback`, { headers: { Authorization: `Bearer ${token}` } }) : Promise.resolve(null),
                 ]);
 
                 if (!notificationsResponse.ok) {
@@ -90,7 +92,9 @@ export const UserMenu = ({ onLogout, onProfile, variant = 'classic', triggerTest
                     return;
                 }
 
-                const list = data.notifications ?? [];
+                const creatorData = creatorResponse?.ok ? await creatorResponse.json() as { notifications?: { _id: string; createdAt: string }[] } : null;
+                const list = [...(data.notifications ?? []), ...(creatorData?.notifications ?? [])];
+                setLatestNotificationType(getLatestNotificationTimestamp(creatorData?.notifications ?? []) > getLatestNotificationTimestamp(data.notifications ?? []) ? GAME_FEEDBACK_NOTIFICATION_ID : SYSTEM_NOTIFICATION_ID);
                 const latestTime = getLatestNotificationTimestamp(list);
                 setLatestNotificationTimestamp(latestTime);
 
@@ -118,7 +122,8 @@ export const UserMenu = ({ onLogout, onProfile, variant = 'classic', triggerTest
         };
 
         void syncNotificationBadge();
-        return () => { active = false; };
+        const interval = window.setInterval(() => void syncNotificationBadge(), 30_000);
+        return () => { active = false; window.clearInterval(interval); };
     }, [token, user?.id]);
 
     // 点击外部关闭
@@ -178,7 +183,7 @@ export const UserMenu = ({ onLogout, onProfile, variant = 'classic', triggerTest
             closeOnBackdrop: true,
             closeOnEsc: true,
             render: ({ close }) => (
-                <FriendsChatModal isOpen onClose={close} initialFriendId={SYSTEM_NOTIFICATION_ID} />
+                <FriendsChatModal isOpen onClose={close} initialFriendId={latestNotificationType} />
             ),
         });
     };

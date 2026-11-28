@@ -293,24 +293,12 @@ const tricksterBlockThePathPromptProgram = createPromptProgram<TricksterBlockThe
             },
         );
     },
-    onResolve: ({ context, state, value }) => {
+    onResolve: ({ context, value, timestamp }) => {
         if ((value as { __cancel__?: boolean } | undefined)?.__cancel__) return { events: [] };
         const factionId = (value as { factionId?: string } | undefined)?.factionId;
         if (!factionId) return { events: [] };
-        const newBases = state.core.bases.map((base, index) => {
-            if (index !== context.baseIndex) return base;
-            return {
-                ...base,
-                ongoingActions: base.ongoingActions.map((ongoing) => {
-                    if (ongoing.uid !== context.cardUid) return ongoing;
-                    return { ...ongoing, metadata: { blockedFaction: factionId } };
-                }),
-            };
-        });
-        return {
-            events: [],
-            matchState: { ...state, core: { ...state.core, bases: newBases } },
-        };
+        return { events: [{ type: SU_EVENTS.ONGOING_METADATA_UPDATED,
+            payload: { cardUid: context.cardUid, baseIndex: context.baseIndex, metadataUpdate: { blockedFaction: factionId } }, timestamp }] };
     },
 });
 
@@ -336,22 +324,13 @@ const tricksterMarkOfSleepPromptProgram = createPromptProgram<TricksterPromptCon
             },
         );
     },
-    onResolve: ({ state, value }) => {
+    onResolve: ({ state, value, timestamp }) => {
         if ((value as { __cancel__?: boolean } | undefined)?.__cancel__) return { events: [] };
         const pid = (value as { pid?: string } | undefined)?.pid;
         if (!pid) return { events: [] };
         const currentMarked = state.core.sleepMarkedPlayers ?? [];
         if (currentMarked.includes(pid)) return { events: [] };
-        return {
-            events: [],
-            matchState: {
-                ...state,
-                core: {
-                    ...state.core,
-                    sleepMarkedPlayers: [...currentMarked, pid],
-                },
-            },
-        };
+        return { events: [{ type: SU_EVENTS.SLEEP_MARK_APPLIED, payload: { targetPlayerId: pid }, timestamp }] };
     },
 });
 
@@ -396,16 +375,12 @@ const tricksterMarkOfSleepPodPromptProgram = createPromptProgram<TricksterPrompt
             },
         );
     },
-    onResolve: ({ context, state, value }) => {
+    onResolve: ({ context, value, timestamp }) => {
         if ((value as { __cancel__?: boolean } | undefined)?.__cancel__) return { events: [] };
         const selected = value as { noActions?: string[]; noMove?: string[] } | undefined;
         const noActions = selected?.noActions ?? [];
         const noMove = selected?.noMove ?? [];
-        const existingRestrictions = (state.core.playerRestrictionsUntilTurnStart ?? []).filter(
-            entry => !(entry.sourceDefId === 'trickster_mark_of_sleep_pod' && entry.sourcePlayerId === context.playerId),
-        );
-        const nextRestrictions = [
-            ...existingRestrictions,
+        const restrictions = [
             ...noActions.map(pid => ({
                 sourceDefId: 'trickster_mark_of_sleep_pod',
                 sourcePlayerId: context.playerId,
@@ -419,16 +394,9 @@ const tricksterMarkOfSleepPodPromptProgram = createPromptProgram<TricksterPrompt
                 restrictionType: 'move_minion' as const,
             })),
         ];
-        return {
-            events: [],
-            matchState: {
-                ...state,
-                core: {
-                    ...state.core,
-                    playerRestrictionsUntilTurnStart: nextRestrictions.length ? nextRestrictions : undefined,
-                } as any,
-            },
-        };
+        return { events: [{ type: SU_EVENTS.PLAYER_TURN_RESTRICTIONS_REPLACED, payload: {
+            sourceDefId: 'trickster_mark_of_sleep_pod', sourcePlayerId: context.playerId, restrictions,
+        }, timestamp }] };
     },
 });
 
@@ -912,26 +880,12 @@ const tricksterBlockThePathPodPromptProgram = createPromptProgram<TricksterBlock
             autoCancelOption: true,
         },
     ),
-    onResolve: ({ context, state, value }) => {
+    onResolve: ({ context, value, timestamp }) => {
         if ((value as { __cancel__?: boolean } | undefined)?.__cancel__) return { events: [] };
         const blocked = (value as { blocked?: Record<string, string> } | undefined)?.blocked;
         if (!blocked) return { events: [] };
-
-        const updatedBases = state.core.bases.map((base, index) => {
-            if (index !== context.baseIndex) return base;
-            return {
-                ...base,
-                ongoingActions: base.ongoingActions.map((ongoing) => {
-                    if (ongoing.uid !== context.cardUid) return ongoing;
-                    return { ...ongoing, metadata: { ...(ongoing.metadata ?? {}), blockedFactionsByPlayer: blocked } };
-                }),
-            };
-        });
-
-        return {
-            events: [],
-            matchState: { ...state, core: { ...state.core, bases: updatedBases } },
-        };
+        return { events: [{ type: SU_EVENTS.ONGOING_METADATA_UPDATED,
+            payload: { cardUid: context.cardUid, baseIndex: context.baseIndex, metadataUpdate: { blockedFactionsByPlayer: blocked } }, timestamp }] };
     },
 });
 

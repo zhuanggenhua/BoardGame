@@ -36,7 +36,7 @@
 
 ## 墙体延伸合同（2026-11-21）
 
-来源：[官方规则补充，Extendable，PDF 第 17 页](https://www.arcanewonders.com/wp-content/uploads/sites/6/2024/06/Mage_Wars_Rules_Supplement-1.pdf)；正式规则书墙体章节。当前合同状态 `needs-contract`：现有配置和一次施法的命令只记录一条边界，尚无延伸字段、候选或执行链；下文历史“公共机制代表实现”不能证明延伸已实现。
+来源：[官方规则补充，Extendable，PDF 第 17 页](https://www.arcanewonders.com/wp-content/uploads/sites/6/2024/06/Mage_Wars_Rules_Supplement-1.pdf)；正式规则书墙体章节。当前为部分实现：卡牌、施法命令、费用与边界校验、玩家选择和两段落地已接入，领域测试覆盖两张墙的费用及合法性；AI 延伸选择和教程完整浏览器验收仍待验证。下文历史“公共机制代表实现”不能替代这些缺口的证据。
 
 | 字段 | 已核规则 |
 | --- | --- |
@@ -46,7 +46,7 @@
 | 事件 | 只施放一次法术，但放置两面墙；不得触发第二次施法效果。 |
 | 消费者 | 卡牌结构化特性、施法命令、候选与校验、费用支付、反制恢复、墙体落地、玩家选边和 AI 均需覆盖；教程与 E2E 最后消费同一正式入口。 |
 
-原卡已核：`25700` [荆棘之墙](../../../../public/assets/i18n/zh-CN/mage-wars/cards/spells/spell-wall-thorns-atlas.png) 为自然 1 级、费用 5，具有延伸；`2500` [烈火之墙图集](../../../../public/assets/i18n/zh-CN/mage-wars/cards/spells/spell-wall-core-atlas.png) 的首格为火焰 2 级、费用 7，具有延伸。旧配置中 `25700` 的等级 2 与卡面冲突，已降级并须修正；对应延伸总费用分别为 11 和 16。在消费者闭合前，不得将延伸标为实现或教学通过。
+原卡已核：`25700` [荆棘之墙](../../../../public/assets/i18n/zh-CN/mage-wars/cards/spells/spell-wall-thorns-atlas.png) 为自然 1 级、费用 5，具有延伸；`2500` [烈火之墙图集](../../../../public/assets/i18n/zh-CN/mage-wars/cards/spells/spell-wall-core-atlas.png) 的首格为火焰 2 级、费用 7，具有延伸。旧配置中 `25700` 的等级 2 与卡面冲突，现已修正为 1；对应延伸总费用分别为 11 和 16。完整消费者和教程验收未闭合前，不宣称延伸全面通过。
 
 ## 墙体机制门禁
 

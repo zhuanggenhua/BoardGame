@@ -1225,7 +1225,7 @@ test.describe('Smash Up 线上反馈真实入口复现', () => {
     expect(state.core.players['0'].discard.map(card => card.uid)).toContain('let-it-go-live');
   });
 
-  test('踢拳兄弟天赋后能真实打出牌下行动，并从暂存区进入弃牌堆', async ({ page, game }) => {
+  test('踢拳兄弟天赋后能真实打出牌下行动，并从暂存区进入弃牌堆', async ({ page, game }, testInfo) => {
     test.setTimeout(120000);
 
     await game.openTestGame('smashup', { skipInitialization: true }, 45000);
@@ -1280,6 +1280,7 @@ test.describe('Smash Up 线上反馈真实入口复现', () => {
     });
 
     await expect(page.locator('[data-minion-uid="kickboxbro-live"]')).toBeVisible({ timeout: 15000 });
+    await game.screenshot('踢拳兄弟-天赋前牌下有可打出的行动', testInfo);
     await page.locator('[data-minion-uid="kickboxbro-live"]').click({ force: true });
     await game.waitForInteraction('action_heroes_kickboxbro_play_stored', 15000);
     await game.selectInteractionOptionBy(
@@ -1300,10 +1301,12 @@ test.describe('Smash Up 线上反馈真实入口复现', () => {
       '抵押损失选择第一基地',
     );
     await game.waitForNoInteraction(15000);
+    await expect(page.getByTestId('su-base-breakpoint-token-0')).toContainText('/ 7');
 
     const state = await getState(page);
     expect(state.core.players['0'].storedCards ?? []).toEqual([]);
     expect(state.core.players['0'].discard.map(card => card.uid)).toContain('stored-collateral-live');
+    await game.screenshot('踢拳兄弟-行动结算后从牌下移入弃牌堆', testInfo);
   });
 
   test('慢慢走开在真实计分后响应窗口把好市民回到拥有者手牌', async ({ page, game }) => {

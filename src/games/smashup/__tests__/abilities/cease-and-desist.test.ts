@@ -481,12 +481,7 @@ describe('Cease and Desist 四派系代表性玩法行为', () => {
             ...baseContext,
             defId: 'changerbots_change_into_a_gun',
             targetMinionUid: 'owner0-first',
-        }).events).toEqual([
-            expect.objectContaining({
-                type: SU_EVENTS.TEMP_POWER_ADDED,
-                payload: expect.objectContaining({ minionUid: 'owner0-first', amount: -2 }),
-            }),
-        ]);
+        }).events).toEqual([]);
         expect(invokeRegisteredAbilityContract('ignobles_activate_the_spy', 'onPlay', {
             ...baseContext,
             defId: 'ignobles_activate_the_spy',
@@ -579,10 +574,7 @@ describe('Cease and Desist 四派系代表性玩法行为', () => {
             now: 26,
         });
 
-        expect(result.events).toContainEqual(expect.objectContaining({
-            type: SU_EVENTS.TEMP_POWER_ADDED,
-            payload: expect.objectContaining({ minionUid: 'host', amount: -2 }),
-        }));
+        expect(result.events.some(event => event.type === SU_EVENTS.TEMP_POWER_ADDED)).toBe(false);
         expect(result.events.some(event => event.type === SU_EVENTS.MINION_DESTROYED)).toBe(false);
         const prompt = getSimpleChoicePrompt(result.matchState!, 'changerbots_change_into_a_gun');
         expect(prompt.autoResolveIfSingle).toBe(false);
@@ -602,6 +594,49 @@ describe('Cease and Desist 四派系代表性玩法行为', () => {
             payload: expect.objectContaining({ minionUid: 'chosen-victim', reason: 'changerbots_change_into_a_gun' }),
         }));
         expect(resolved.finalState.core.bases[0].minions.map(minion => minion.uid)).toEqual(['host', 'first-victim']);
+    });
+
+    it('重组形态持续减 2 力量，并在控制者下回合开始时被消灭', () => {
+        const core = makeState({
+            bases: [makeBase('base_uss_undertaking', [makeMinion('host', 'changerbots_huffie', '0', 3, {
+                attachedActions: [{ uid: 'gun', defId: 'changerbots_change_into_a_gun', ownerId: '0' }],
+            })])],
+        });
+
+        expect(getEffectivePower(core, core.bases[0].minions[0], 0)).toBe(1);
+
+        const opponentTurn = fireTriggers(core, 'onTurnStart', {
+            state: core,
+            playerId: '1',
+            random: FIXED_RANDOM,
+            now: 27,
+        });
+        expect(opponentTurn.events.some(event => event.type === SU_EVENTS.ONGOING_DETACHED)).toBe(false);
+        expect(getEffectivePower(core, core.bases[0].minions[0], 0)).toBe(1);
+
+        const ownerTurn = fireTriggers(core, 'onTurnStart', {
+            state: core,
+            playerId: '0',
+            random: FIXED_RANDOM,
+            now: 28,
+        });
+        expect(ownerTurn.events).toContainEqual(expect.objectContaining({
+            type: SU_EVENTS.ONGOING_DETACHED,
+            payload: expect.objectContaining({
+                cardUid: 'gun',
+                reason: 'changerbots_change_into_a_gun_turn_start',
+                isDestruction: true,
+                targetKind: 'attached_action',
+            }),
+        }));
+
+        const after = applyEvents(core, ownerTurn.events);
+        expect(after.bases[0].minions[0].attachedActions).toEqual([]);
+        expect(after.players['0'].discard).toContainEqual(expect.objectContaining({
+            uid: 'gun',
+            defId: 'changerbots_change_into_a_gun',
+        }));
+        expect(getEffectivePower(after, after.bases[0].minions[0], 0)).toBe(3);
     });
 
     it('星际旅者的传送超额选择返回的己方随从，不自动返回第一个候选', () => {
@@ -1458,5 +1493,485 @@ describe('Cease and Desist 四派系代表性玩法行为', () => {
             ])],
         });
         expect(getEffectivePower(ensignCore, ensignCore.bases[0].minions[0], 0)).toBe(3);
+    });
+});
+
+describe('Astroknights 补审：玩家选择、持续时间与额外出牌', () => {
+    beforeEach(() => {
+        resetAbilityInit();
+        initAllAbilities();
+    });
+
+    it('恼人的外星让玩家选随从名称，并在其控制者下回合开始前持续减力', () => {
+        const core = makeState({
+            bases: [makeBase('base_no_moon', [
+                makeMinion('alien', 'astroknights_annoying_alien', '0', 2),
+                makeMinion('manners-a', 'astroknights_mannersbot', '0', 2),
+                makeMinion('manners-b', 'astroknights_mannersbot', '1', 2),
+                makeMinion('squire', 'ignobles_sneaky_squire', '1', 2),
+            ])],
+        });
+        const result = invokeRegisteredAbilityContract('astroknights_annoying_alien', 'talent', {
+            state: core,
+            matchState: makeMatchState(core),
+            playerId: '0',
+            cardUid: 'alien',
+            defId: 'astroknights_annoying_alien',
+            baseIndex: 0,
+            random: FIXED_RANDOM,
+            now: 201,
+        });
+        const prompt = getSimpleChoicePrompt(result.matchState!, 'astroknights_annoying_alien_choose_name');
+        expect(findInteractionOption(prompt, option => option.label === '礼仪机器人')).toBeDefined();
+        expect(result.events).toEqual([]);
+
+        const chosen = respondToPromptOption(
+            result.matchState!,
+            option => option.label === '礼仪机器人',
+            'choose Mannersbot',
+            '0',
+            FIXED_RANDOM,
+        );
+        expect(getEffectivePower(chosen.finalState.core, chosen.finalState.core.bases[0].minions.find(minion => minion.uid === 'manners-a')!, 0)).toBe(0);
+        expect(getEffectivePower(chosen.finalState.core, chosen.finalState.core.bases[0].minions.find(minion => minion.uid === 'manners-b')!, 0)).toBe(0);
+        expect(getEffectivePower(chosen.finalState.core, chosen.finalState.core.bases[0].minions.find(minion => minion.uid === 'squire')!, 0)).toBe(2);
+
+        const opponentTurn = applyEvents(chosen.finalState.core, [{
+            type: SU_EVENTS.TURN_STARTED,
+            payload: { playerId: '1', turnNumber: 1 },
+            timestamp: 202,
+        } as any]);
+        expect(getEffectivePower(opponentTurn, opponentTurn.bases[0].minions.find(minion => minion.uid === 'manners-a')!, 0)).toBe(0);
+        const ownerTurn = applyEvents(opponentTurn, [{
+            type: SU_EVENTS.TURN_STARTED,
+            payload: { playerId: '0', turnNumber: 2 },
+            timestamp: 203,
+        } as any]);
+        expect(getEffectivePower(ownerTurn, ownerTurn.bases[0].minions.find(minion => minion.uid === 'manners-a')!, 0)).toBe(2);
+    });
+
+    it('恶棍在基地没有其他己方随从时仍可移动自己', () => {
+        const core = makeState({
+            bases: [makeBase('base_no_moon', [makeMinion('scoundrel-alone', 'astroknights_scoundrel', '0', 4)]), makeBase('base_hive_of_scum_and_villainy')],
+        });
+        const result = invokeRegisteredAbilityContract('astroknights_scoundrel', 'talent', {
+            state: core,
+            matchState: makeMatchState(core),
+            playerId: '0',
+            cardUid: 'scoundrel-alone',
+            defId: 'astroknights_scoundrel',
+            baseIndex: 0,
+            random: FIXED_RANDOM,
+            now: 204,
+        });
+        const prompt = getSimpleChoicePrompt(result.matchState!, 'astroknights_scoundrel_choose_base');
+        const moved = respondToPromptOption(result.matchState!, option => option.value?.baseIndex === 1, 'choose destination', '0', FIXED_RANDOM);
+        expect(moved.success).toBe(true);
+        expect(moved.finalState.core.bases[0].minions).toEqual([]);
+        expect(moved.finalState.core.bases[1].minions.map(minion => minion.uid)).toEqual(['scoundrel-alone']);
+        expect(prompt).toBeDefined();
+    });
+
+    it('战斗准备让玩家决定未选牌放在牌库顶或底', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { deck: [
+                    makeCard('battle-a', 'astroknights_mannersbot', 'minion', '0'),
+                    makeCard('battle-b', 'astroknights_use_the_fours', 'action', '0'),
+                    makeCard('battle-c', 'astroknights_annoying_alien', 'minion', '0'),
+                    makeCard('battle-d', 'astroknights_block_the_probe', 'action', '0'),
+                ] }),
+                '1': makePlayer('1'),
+            },
+        });
+        const result = invokeRegisteredAbilityContract('astroknights_prepare_for_battle', 'onPlay', {
+            state: core,
+            matchState: makeMatchState(core),
+            playerId: '0',
+            cardUid: 'prepare',
+            defId: 'astroknights_prepare_for_battle',
+            baseIndex: 0,
+            random: FIXED_RANDOM,
+            now: 205,
+        });
+        const withInspect = { ...result.matchState!, core: applyEvents(core, result.events) };
+        const first = respondToPromptOption(withInspect, option => option.value?.cardUid === 'battle-a', 'choose first card', '0', FIXED_RANDOM);
+        const second = respondToPromptOption(first.finalState, option => option.value?.cardUid === 'battle-b', 'choose second card', '0', FIXED_RANDOM);
+        const placement = getSimpleChoicePrompt(second.finalState, 'astroknights_prepare_for_battle_placement');
+        expect(findInteractionOption(placement, option => option.value?.position === 'bottom')).toBeDefined();
+        const placed = respondToPromptOption(second.finalState, option => option.value?.position === 'bottom', 'put remaining card on bottom', '0', FIXED_RANDOM);
+        expect(placed.finalState.core.players['0'].hand.map(card => card.uid)).toEqual(expect.arrayContaining(['battle-a', 'battle-b']));
+        expect(placed.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['battle-d', 'battle-c']);
+    });
+
+    it('太空武士无行动牌可抓时仍允许重排三张剩余牌', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { deck: [
+                    makeCard('knight-a', 'astroknights_mannersbot', 'minion', '0'),
+                    makeCard('knight-b', 'astroknights_annoying_alien', 'minion', '0'),
+                    makeCard('knight-c', 'astroknights_scoundrel', 'minion', '0'),
+                    makeCard('knight-d', 'astroknights_block_the_probe', 'action', '0'),
+                ] }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_no_moon', [makeMinion('knight-source', 'astroknights_space_knight', '0', 5)])],
+        });
+        const result = invokeRegisteredAbilityContract('astroknights_space_knight', 'talent', {
+            state: core,
+            matchState: makeMatchState(core),
+            playerId: '0',
+            cardUid: 'knight-source',
+            defId: 'astroknights_space_knight',
+            baseIndex: 0,
+            random: FIXED_RANDOM,
+            now: 206,
+        });
+        const withInspect = { ...result.matchState!, core: applyEvents(core, result.events) };
+        const first = respondToPromptOption(withInspect, option => option.value?.cardUid === 'knight-b', 'put second card first', '0', FIXED_RANDOM);
+        const ordered = respondToPromptOption(first.finalState, option => option.value?.cardUid === 'knight-c', 'put third card second', '0', FIXED_RANDOM);
+        expect(ordered.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['knight-b', 'knight-c', 'knight-a', 'knight-d']);
+    });
+
+    it('太空武士可选行动牌并安排其余展示牌顺序', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { deck: [
+                    makeCard('knight-action-a', 'astroknights_use_the_fours', 'action', '0'),
+                    makeCard('knight-minion-a', 'astroknights_mannersbot', 'minion', '0'),
+                    makeCard('knight-minion-b', 'astroknights_scoundrel', 'minion', '0'),
+                    makeCard('knight-minion-c', 'astroknights_annoying_alien', 'minion', '0'),
+                ] }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_no_moon', [makeMinion('knight-action-source', 'astroknights_space_knight', '0', 5)])],
+        });
+        const result = invokeRegisteredAbilityContract('astroknights_space_knight', 'talent', {
+            state: core,
+            matchState: makeMatchState(core),
+            playerId: '0',
+            cardUid: 'knight-action-source',
+            defId: 'astroknights_space_knight',
+            baseIndex: 0,
+            random: FIXED_RANDOM,
+            now: 206,
+        });
+        const actionChoice = getSimpleChoicePrompt(result.matchState!, 'astroknights_space_knight_pick_action');
+        expect(findInteractionOption(actionChoice, option => option.value?.cardUid === 'knight-action-a')).toBeDefined();
+        const withReveal = { ...result.matchState!, core: applyEvents(core, result.events) };
+        const chosen = respondToPromptOption(withReveal, option => option.value?.cardUid === 'knight-action-a', 'draw revealed action', '0', FIXED_RANDOM);
+        const ordered = respondToPromptOption(chosen.finalState, option => option.value?.cardUid === 'knight-minion-b', 'put second revealed minion first', '0', FIXED_RANDOM);
+        expect(ordered.events).toContainEqual(expect.objectContaining({
+            type: SU_EVENTS.CARDS_DRAWN,
+            payload: expect.objectContaining({ cardUids: ['knight-action-a'] }),
+        }));
+        expect(ordered.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['knight-minion-b', 'knight-minion-a', 'knight-minion-c']);
+    });
+
+    it('这是个陷阱可立即打出翻出的行动，并将其余展示牌洗回牌库', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { deck: [
+                    makeCard('trap-before', 'astroknights_mannersbot', 'minion', '0'),
+                    makeCard('trap-action', 'astroknights_use_the_fours', 'action', '0'),
+                    makeCard('trap-rest', 'astroknights_annoying_alien', 'minion', '0'),
+                ] }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_no_moon', [makeMinion('trap-target', 'astroknights_mannersbot', '0', 2)])],
+        });
+        const result = invokeRegisteredAbilityContract('astroknights_its_a_trap', 'special', {
+            state: core,
+            matchState: makeMatchState(core),
+            playerId: '0',
+            cardUid: 'trap-special',
+            defId: 'astroknights_its_a_trap',
+            baseIndex: 0,
+            random: FIXED_RANDOM,
+            now: 207,
+        });
+        const withEvents = { ...result.matchState!, core: applyEvents(core, result.events) };
+        const played = respondToPromptOption(withEvents, option => option.value?.mode === 'play', 'play revealed action', '0', FIXED_RANDOM);
+        expect(played.events.some(event => event.type === SU_EVENTS.CARDS_DRAWN && (event as any).payload.cardUids?.includes('trap-action'))).toBe(true);
+        expect(played.events.some(event => event.type === SU_EVENTS.DECK_RESHUFFLED && (event as any).payload.deckUids?.includes('trap-before'))).toBe(true);
+        expect(played.events).toContainEqual(expect.objectContaining({
+            type: SU_EVENTS.LIMIT_MODIFIED,
+            payload: expect.objectContaining({
+                limitType: 'action',
+                restrictToCardUid: 'trap-action',
+                specialActionWindow: 'meFirst',
+            }),
+        }));
+
+        const handCore = makeState({
+            players: {
+                '0': makePlayer('0', { deck: [
+                    makeCard('trap-hand-before', 'astroknights_mannersbot', 'minion', '0'),
+                    makeCard('trap-hand-action', 'astroknights_use_the_fours', 'action', '0'),
+                    makeCard('trap-hand-rest', 'astroknights_scoundrel', 'minion', '0'),
+                ] }),
+                '1': makePlayer('1'),
+            },
+        });
+        const handResult = invokeRegisteredAbilityContract('astroknights_its_a_trap', 'special', {
+            state: handCore,
+            matchState: makeMatchState(handCore),
+            playerId: '0',
+            cardUid: 'trap-hand-source',
+            defId: 'astroknights_its_a_trap',
+            baseIndex: 0,
+            random: FIXED_RANDOM,
+            now: 215,
+        });
+        const handChoice = respondToPromptOption(
+            { ...handResult.matchState!, core: applyEvents(handCore, handResult.events) },
+            option => option.value?.mode === 'hand',
+            'put revealed action in hand',
+            '0',
+            FIXED_RANDOM,
+        );
+        expect(handChoice.events).toContainEqual(expect.objectContaining({
+            type: SU_EVENTS.CARDS_DRAWN,
+            payload: expect.objectContaining({ cardUids: ['trap-hand-action'] }),
+        }));
+        expect(handChoice.events.some(event => event.type === SU_EVENTS.LIMIT_MODIFIED)).toBe(false);
+    });
+
+    it('这是个陷阱没有翻到行动牌时使用随机源洗回全部展示牌', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { deck: [
+                    makeCard('trap-no-action-a', 'astroknights_mannersbot', 'minion', '0'),
+                    makeCard('trap-no-action-b', 'astroknights_annoying_alien', 'minion', '0'),
+                ] }),
+                '1': makePlayer('1'),
+            },
+        });
+        const result = invokeRegisteredAbilityContract('astroknights_its_a_trap', 'special', {
+            state: core,
+            matchState: makeMatchState(core),
+            playerId: '0',
+            cardUid: 'trap-no-action-source',
+            defId: 'astroknights_its_a_trap',
+            baseIndex: 0,
+            random: { ...FIXED_RANDOM, shuffle: <T>(items: T[]) => [...items].reverse() },
+            now: 213,
+        });
+        expect(result.events).toContainEqual(expect.objectContaining({
+            type: SU_EVENTS.DECK_RESHUFFLED,
+            payload: { playerId: '0', deckUids: ['trap-no-action-b', 'trap-no-action-a'] },
+        }));
+        expect(() => invokeRegisteredAbilityContract('astroknights_its_a_trap', 'special', {
+            state: core,
+            matchState: makeMatchState(core),
+            playerId: '0',
+            cardUid: 'trap-no-random-source',
+            defId: 'astroknights_its_a_trap',
+            baseIndex: 0,
+            now: 214,
+        })).toThrow("It's a Trap! requires the command random source");
+    });
+
+    it('帕伯克人只给三张刚抓的牌中玩家选择的一张额外出牌额度', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { vp: 3, deck: [
+                    makeCard('pupoks-minion', 'astroknights_mannersbot', 'minion', '0'),
+                    makeCard('pupoks-action', 'astroknights_use_the_fours', 'action', '0'),
+                    makeCard('pupoks-action-2', 'astroknights_block_the_probe', 'action', '0'),
+                ] }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_no_moon', [makeMinion('pupoks-source', 'astroknights_pupoks', '0', 3)])],
+        });
+        const result = invokeRegisteredAbilityContract('astroknights_pupoks', 'talent', {
+            state: core,
+            matchState: makeMatchState(core),
+            playerId: '0',
+            cardUid: 'pupoks-source',
+            defId: 'astroknights_pupoks',
+            baseIndex: 0,
+            random: FIXED_RANDOM,
+            now: 208,
+        });
+        const withEvents = { ...result.matchState!, core: applyEvents(core, result.events) };
+        const played = respondToPromptOption(withEvents, option => option.value?.cardUid === 'pupoks-minion' && option.value?.playKind === 'minion', 'choose one extra minion', '0', FIXED_RANDOM);
+        expect(played.events).toContainEqual(expect.objectContaining({
+            type: SU_EVENTS.LIMIT_MODIFIED,
+            payload: expect.objectContaining({ limitType: 'minion', specificCardUid: 'pupoks-minion' }),
+        }));
+        expect(played.events.filter(event => event.type === SU_EVENTS.LIMIT_MODIFIED)).toHaveLength(1);
+
+        const actionCore = makeState({
+            players: {
+                '0': makePlayer('0', { vp: 2, deck: [
+                    makeCard('pupoks-extra-action', 'astroknights_use_the_fours', 'action', '0'),
+                    makeCard('pupoks-extra-minion', 'astroknights_mannersbot', 'minion', '0'),
+                    makeCard('pupoks-unused-action', 'astroknights_block_the_probe', 'action', '0'),
+                ] }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_no_moon', [makeMinion('pupoks-action-source', 'astroknights_pupoks', '0', 2)])],
+        });
+        const actionResult = invokeRegisteredAbilityContract('astroknights_pupoks', 'talent', {
+            state: actionCore,
+            matchState: makeMatchState(actionCore),
+            playerId: '0',
+            cardUid: 'pupoks-action-source',
+            defId: 'astroknights_pupoks',
+            baseIndex: 0,
+            random: FIXED_RANDOM,
+            now: 216,
+        });
+        const extraAction = respondToPromptOption(
+            { ...actionResult.matchState!, core: applyEvents(actionCore, actionResult.events) },
+            option => option.value?.cardUid === 'pupoks-extra-action' && option.value?.playKind === 'action',
+            'choose one extra action',
+            '0',
+            FIXED_RANDOM,
+        );
+        expect(extraAction.events).toContainEqual(expect.objectContaining({
+            type: SU_EVENTS.LIMIT_MODIFIED,
+            payload: expect.objectContaining({ limitType: 'action', restrictToCardUid: 'pupoks-extra-action' }),
+        }));
+    });
+
+    it('太空王子可从手牌选择已知的任意直接加力行动作为额外行动', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { hand: [
+                    makeCard('prince-fours', 'astroknights_use_the_fours', 'action', '0'),
+                    makeCard('prince-rage', 'astroknights_yield_to_rage', 'action', '0'),
+                ] }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_no_moon', [makeMinion('prince-source', 'astroknights_space_prince', '0', 4)])],
+        });
+        const result = invokeRegisteredAbilityContract('astroknights_space_prince', 'talent', {
+            state: core,
+            matchState: makeMatchState(core),
+            playerId: '0',
+            cardUid: 'prince-source',
+            defId: 'astroknights_space_prince',
+            baseIndex: 0,
+            random: FIXED_RANDOM,
+            now: 209,
+        });
+        const prompt = getSimpleChoicePrompt(result.matchState!, 'astroknights_space_prince');
+        expect(findInteractionOption(prompt, option => option.value?.cardUid === 'prince-rage')).toBeDefined();
+        const played = respondToPromptOption(result.matchState!, option => option.value?.cardUid === 'prince-rage', 'choose Yield to Rage', '0', FIXED_RANDOM);
+        expect(played.events).toContainEqual(expect.objectContaining({
+            type: SU_EVENTS.LIMIT_MODIFIED,
+            payload: expect.objectContaining({ limitType: 'action', restrictToCardUid: 'prince-rage' }),
+        }));
+    });
+
+    it('自主地毯只在未领先时提供指定其自身为目标的加力行动', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { hand: [makeCard('carpet-action', 'astroknights_use_the_fours', 'action', '0')] }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_no_moon', [
+                makeMinion('carpet', 'astroknights_walking_carpet', '0', 2),
+                makeMinion('leader', 'ignobles_sneaky_squire', '1', 4),
+            ])],
+        });
+        const result = invokeRegisteredAbilityContract('astroknights_walking_carpet', 'special', {
+            state: core,
+            matchState: makeMatchState(core),
+            playerId: '0',
+            cardUid: 'carpet',
+            defId: 'astroknights_walking_carpet',
+            baseIndex: 0,
+            random: FIXED_RANDOM,
+            now: 210,
+        });
+        const played = respondToPromptOption(result.matchState!, option => option.value?.cardUid === 'carpet-action', 'choose power action', '0', FIXED_RANDOM);
+        expect(played.events).toContainEqual(expect.objectContaining({
+            type: SU_EVENTS.LIMIT_MODIFIED,
+            payload: expect.objectContaining({
+                limitType: 'action',
+                restrictToCardUid: 'carpet-action',
+                restrictToMinionUid: 'carpet',
+                specialActionWindow: 'meFirst',
+            }),
+        }));
+
+        const winningCore = makeState({
+            players: { '0': makePlayer('0', { hand: [makeCard('winning-carpet-action', 'astroknights_use_the_fours', 'action', '0')] }), '1': makePlayer('1') },
+            bases: [makeBase('base_no_moon', [makeMinion('winning-carpet', 'astroknights_walking_carpet', '0', 2), makeMinion('behind', 'ignobles_sneaky_squire', '1', 1)])],
+        });
+        expect(invokeRegisteredAbilityContract('astroknights_walking_carpet', 'special', {
+            state: winningCore,
+            matchState: makeMatchState(winningCore),
+            playerId: '0',
+            cardUid: 'winning-carpet',
+            defId: 'astroknights_walking_carpet',
+            baseIndex: 0,
+            random: FIXED_RANDOM,
+            now: 211,
+        }).events).toEqual([]);
+    });
+
+    it('外星导师每回合最多触发一次，并对目标随从放置 +1 力量标记', () => {
+        const core = makeState({
+            bases: [makeBase('base_no_moon', [
+                makeMinion('guru', 'astroknights_alien_guru', '0', 3),
+                makeMinion('guru-target-a', 'astroknights_mannersbot', '0', 2),
+                makeMinion('guru-target-b', 'astroknights_scoundrel', '0', 4),
+                makeMinion('guru-opponent', 'ignobles_sneaky_squire', '1', 2),
+            ])],
+        });
+        const context = {
+            state: core,
+            matchState: makeMatchState(core),
+            playerId: '0',
+            actionTargetType: 'base' as const,
+            actionTargetBaseIndex: 0,
+            triggerCardDefId: 'changerbots_form_mergacon',
+            random: FIXED_RANDOM,
+            now: 212,
+        };
+        const first = fireTriggers(core, 'onActionPlayed', context);
+        const firstPrompt = getSimpleChoicePrompt(first.matchState!, 'astroknights_alien_guru_choose_minion');
+        expect(findInteractionOption(firstPrompt, option => option.value?.skip === true)).toBeDefined();
+        expect(findInteractionOption(firstPrompt, option => option.value?.minionUid === 'guru-target-a')).toBeDefined();
+        expect(findInteractionOption(firstPrompt, option => option.value?.minionUid === 'guru-target-b')).toBeDefined();
+        expect(findInteractionOption(firstPrompt, option => option.value?.minionUid === 'guru-opponent')).toBeUndefined();
+
+        const declined = respondToPromptOption(
+            first.matchState!,
+            option => option.value?.skip === true,
+            'decline Alien Guru counter',
+            '0',
+            FIXED_RANDOM,
+        );
+        expect(declined.events.some(event => event.type === SU_EVENTS.POWER_COUNTER_ADDED)).toBe(false);
+
+        const second = fireTriggers(declined.finalState.core, 'onActionPlayed', {
+            ...context,
+            state: declined.finalState.core,
+            matchState: declined.finalState,
+            now: 213,
+        });
+        const used = respondToPromptOption(
+            second.matchState!,
+            option => option.value?.minionUid === 'guru-target-b',
+            'place Alien Guru counter on second affected minion',
+            '0',
+            FIXED_RANDOM,
+        );
+        expect(used.events).toContainEqual(expect.objectContaining({
+            type: SU_EVENTS.POWER_COUNTER_ADDED,
+            payload: expect.objectContaining({ minionUid: 'guru-target-b', amount: 1 }),
+        }));
+        expect(used.finalState.core.bases[0].minions.find(minion => minion.uid === 'guru-target-b')?.powerCounters).toBe(1);
+        expect(fireTriggers(used.finalState.core, 'onActionPlayed', {
+            ...context,
+            state: used.finalState.core,
+            matchState: used.finalState,
+            now: 214,
+        }).events).toEqual([]);
     });
 });

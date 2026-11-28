@@ -33,6 +33,8 @@ import {
 } from '../helpers';
 import { runCommand, defaultTestRandom } from '../testRunner';
 import type { MatchState } from '../../../../engine/types';
+import { replayMatchStateEvents } from '../../../../engine/pipeline';
+import { SmashUpDomain } from '../../domain';
 
 beforeAll(() => {
     clearRegistry();
@@ -574,6 +576,12 @@ describe('Samurai abilities', () => {
             '0',
             defaultTestRandom,
         );
+
+        const startedIndex = resolved.events.findIndex(event => event.type === SU_EVENTS.DUEL_STARTED);
+        expect(startedIndex).toBeGreaterThanOrEqual(0);
+        const replayed = replayMatchStateEvents(SmashUpDomain, afterFriendly.finalState,
+            resolved.events.slice(0, startedIndex + 1) as any);
+        expect(replayed.core.activeDuel).toMatchObject({ challengerMinionUid: 'ally-1', challengedMinionUid: 'enemy-1' });
 
         const duelResolved = resolveDuelChain(resolved.finalState);
         expect(duelResolved.events.some(e => e.type === SU_EVENTS.VP_AWARDED)).toBe(true);

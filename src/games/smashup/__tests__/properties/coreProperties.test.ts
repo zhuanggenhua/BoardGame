@@ -31,6 +31,8 @@ import { buildDeck } from '../../domain/utils';
 import { getTotalEffectivePowerOnBase } from '../../domain/ongoingModifiers';
 import { createScoringBaseRef, createScoringSession, setScoringSession } from '../../domain/scoringSession';
 import { startSmashUpReactionSession } from '../../domain/reactionSession';
+import { makeMatchState as makePipelineMatchState } from '../helpers';
+import { runCommand } from '../testRunner';
 
 // ============================================================================
 // 初始化
@@ -431,14 +433,14 @@ describe('Property 9: 持续行动卡附着', () => {
             bases: [makeBase('test_base')],
             baseDeck: [], turnNumber: 1, nextUid: 100,
         };
-        const events = execute(
-            { core: state, sys: { phase: 'playCards' } as any },
+        const result = runCommand(
+            makePipelineMatchState(state),
             { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'og-1', targetBaseIndex: 0 } } as any,
             dummyRandom,
         );
-        expect(events.some(e => e.type === SU_EVENTS.ONGOING_ATTACHED)).toBe(true);
-        let s = state;
-        for (const e of events) s = reduce(s, e as any);
+        expect(result.success, result.error).toBe(true);
+        expect(result.events.some(e => e.type === SU_EVENTS.ONGOING_ATTACHED)).toBe(true);
+        const s = result.finalState.core;
         expect(s.bases[0].ongoingActions.some(o => o.uid === 'og-1')).toBe(true);
         expect(s.players['0'].discard.some(c => c.uid === 'og-1')).toBe(false);
     });
@@ -459,13 +461,13 @@ describe('Property 9: 持续行动卡附着', () => {
             bases: [makeBase('test_base', { minions: [minion] })],
             baseDeck: [], turnNumber: 1, nextUid: 100,
         };
-        const events = execute(
-            { core: state, sys: { phase: 'playCards' } as any },
+        const result = runCommand(
+            makePipelineMatchState(state),
             { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'og-2', targetBaseIndex: 0, targetMinionUid: 'm-1' } } as any,
             dummyRandom,
         );
-        let s = state;
-        for (const e of events) s = reduce(s, e as any);
+        expect(result.success, result.error).toBe(true);
+        const s = result.finalState.core;
         const m = s.bases[0].minions.find(x => x.uid === 'm-1');
         expect(m?.attachedActions.some(a => a.uid === 'og-2')).toBe(true);
         expect(s.players['0'].discard.some(c => c.uid === 'og-2')).toBe(false);

@@ -3,9 +3,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import { listGameSubmissions, saveGameSubmission, saveWebZipSubmission, submitGameSubmission, uploadSubmissionCover, uploadSubmissionRules, removeSubmissionRules, withdrawGameSubmission, type GameSubmissionDraft, type GameSubmissionRecord } from '../../api/game-submissions';
-import { updateOwnedGame, uploadOwnedCover, uploadOwnedRules, removeOwnedRules } from '../../api/external-games';
+import { updateOwnedGame, uploadOwnedCover, uploadOwnedRules, removeOwnedRules, createCreatorChangelog } from '../../api/external-games';
 import { MAX_RULES_FILE_BYTES, MAX_WEB_ZIP_BYTES, type ExternalGame } from '../../shared/externalGames';
 import { useDocumentScrollLock } from '../../hooks/ui/useDocumentScrollLock';
+import { resolveUgcAssetUrl } from '../../lib/ugcAssetUrl';
 import { showModalDialog } from '../../lib/showModalDialog';
 import { SubmissionCoverField } from './SubmissionCoverField';
 import { RulesDocumentField } from './RulesDocumentField';
@@ -33,6 +34,8 @@ export function GameSubmissionForm({ record, ownedGame, onSaved, onDraftSaved, h
     const [draftId, setDraftId] = useState(record?.submissionId);
     const source = ownedGame ?? record;
     const [category, setCategory] = useState(source?.category ?? 'uncategorized');
+    const [minPlayerChoice, setMinPlayerChoice] = useState<number | undefined>(source?.minPlayers);
+    const [maxPlayerChoice, setMaxPlayerChoice] = useState<number | undefined>(source?.maxPlayers);
     const [url, setUrl] = useState(source?.webZipName ? '' : source?.url ?? '');
     const [gameSource, setGameSource] = useState<'' | 'url' | 'zip'>(source?.webZipName ? 'zip' : source ? 'url' : '');
     const [savedZip, setSavedZip] = useState(() => source?.webZipName ? { name: source.webZipName, url: source.url } : undefined);
@@ -42,11 +45,11 @@ export function GameSubmissionForm({ record, ownedGame, onSaved, onDraftSaved, h
     const [rulesFiles, setRulesFiles] = useState<File[]>([]);
     const [removedRules, setRemovedRules] = useState<string[]>([]);
     const [rulesError, setRulesError] = useState('');
-    const [preview, setPreview] = useState(source?.coverUrl ?? '');
+    const [preview, setPreview] = useState(source?.coverUrl ? resolveUgcAssetUrl(source.coverUrl) : '');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     useEffect(() => {
-        if (!file) { setPreview(source?.coverUrl ?? ''); return; }
+        if (!file) { setPreview(source?.coverUrl ? resolveUgcAssetUrl(source.coverUrl) : ''); return; }
         const objectUrl = URL.createObjectURL(file); setPreview(objectUrl);
         return () => URL.revokeObjectURL(objectUrl);
     }, [file, source?.coverUrl]);
@@ -60,10 +63,11 @@ export function GameSubmissionForm({ record, ownedGame, onSaved, onDraftSaved, h
         const minPlayers = form.get('minPlayers') ? Number(form.get('minPlayers')) : undefined;
         const maxPlayers = form.get('maxPlayers') ? Number(form.get('maxPlayers')) : undefined;
         const authorProfileUrl = String(form.get('authorProfileUrl') ?? '').trim();
+        const updateNotes = String(form.get('updateNotes') ?? '').trim();
         const data: GameSubmissionDraft = {
             gameMode: (form.get('gameMode') as GameMode) || undefined,
             name: String(form.get('name') ?? '').trim(), url: gameSource === 'zip' ? savedZip?.url ?? '' : url.trim(), category,
-            minPlayers, maxPlayers, ...(authorProfileUrl ? { authorProfileUrl } : {}),
+            minPlayers, maxPlayers, bestPlayers: form.getAll('bestPlayers').map(Number), ...(authorProfileUrl ? { authorProfileUrl } : {}),
             author: String(form.get('author') ?? '').trim(), description: String(form.get('description') ?? '').trim(), rules: source?.rules ?? '',
             ...(source?.durationMinutes != null ? { durationMinutes: source.durationMinutes } : {}),
         };
@@ -76,6 +80,7 @@ export function GameSubmissionForm({ record, ownedGame, onSaved, onDraftSaved, h
                 if (file) await uploadOwnedCover(token, ownedGame.gameId, file);
                 for (const url of removedRules) await removeOwnedRules(token, ownedGame.gameId, url);
                 if (rulesFiles.length) { for (const file of rulesFiles) await uploadOwnedRules(token, ownedGame.gameId, file); }
+                if (updateNotes) await createCreatorChangelog(token, ownedGame.gameId, '游戏更新', updateNotes);
                 await onSaved(ownedGame.gameId);
             } else {
                 const saved = gameSource === 'zip' && zipFile
@@ -88,7 +93,12 @@ export function GameSubmissionForm({ record, ownedGame, onSaved, onDraftSaved, h
                 if (file) await uploadSubmissionCover(token, saved.submissionId, file);
                 for (const url of removedRules) await removeSubmissionRules(token, saved.submissionId, url);
                 if (rulesFiles.length && !rulesError) { for (const file of rulesFiles) await uploadSubmissionRules(token, saved.submissionId, file); }
-                if (action === 'submit') await submitGameSubmission(token, saved.submissionId);
+                if (action === 'submit') {
+                    const published = await submitGameSubmission(token, saved.submissionId);
+                    const gameId = published.gameId ?? record?.gameId;
+                    if (updateNotes && !gameId) throw new Error('游戏已更新，但无法取得作品编号，更新日志未发布');
+                    if (updateNotes && gameId) await createCreatorChangelog(token, gameId, '游戏更新', updateNotes);
+                }
                 await onSaved(saved.submissionId);
             }
             setRulesFiles([]); setRemovedRules([]);
@@ -147,10 +157,11 @@ export function GameSubmissionForm({ record, ownedGame, onSaved, onDraftSaved, h
                 <option value="">{t('platform.uploadWorkspace.notProvided')}</option>{GAME_MODES.map(([id, label]) => <option key={id} value={id}>{t(`platform.gameModes.${id}`, { defaultValue: label })}</option>)}
             </select></label>
             <fieldset className="platform-upload-players"><legend>{t('platform.uploadWorkspace.players')}</legend><div className="platform-player-range">
-                <select name="minPlayers" aria-label={t('platform.uploadWorkspace.minPlayers')} defaultValue={source?.minPlayers ?? ''}><option value="">{t('platform.uploadWorkspace.notProvided')}</option>{Array.from({ length: 16 }, (_, i) => <option key={i + 1}>{i + 1}</option>)}</select>
-                <span>{t('platform.uploadWorkspace.rangeSeparator')}</span><select name="maxPlayers" aria-label={t('platform.uploadWorkspace.maxPlayers')} defaultValue={source?.maxPlayers ?? ''}><option value="">{t('platform.uploadWorkspace.notProvided')}</option>{Array.from({ length: 16 }, (_, i) => <option key={i + 1}>{i + 1}</option>)}</select>
+                <select name="minPlayers" aria-label={t('platform.uploadWorkspace.minPlayers')} value={minPlayerChoice ?? ''} onChange={event => setMinPlayerChoice(event.target.value ? Number(event.target.value) : undefined)}><option value="">{t('platform.uploadWorkspace.notProvided')}</option>{Array.from({ length: 16 }, (_, i) => <option key={i + 1}>{i + 1}</option>)}</select>
+                <span>{t('platform.uploadWorkspace.rangeSeparator')}</span><select name="maxPlayers" aria-label={t('platform.uploadWorkspace.maxPlayers')} value={maxPlayerChoice ?? ''} onChange={event => setMaxPlayerChoice(event.target.value ? Number(event.target.value) : undefined)}><option value="">{t('platform.uploadWorkspace.notProvided')}</option>{Array.from({ length: 16 }, (_, i) => <option key={i + 1}>{i + 1}</option>)}</select>
             </div></fieldset>
             </div>
+            <fieldset><legend>{t('uploadExtra.bestPlayers')}</legend><div className="platform-best-player-options">{minPlayerChoice != null && maxPlayerChoice != null && minPlayerChoice <= maxPlayerChoice && Array.from({ length: maxPlayerChoice - minPlayerChoice + 1 }, (_, i) => i + minPlayerChoice).map(n => <label key={n}><input type="checkbox" name="bestPlayers" value={n} defaultChecked={source?.bestPlayers?.includes(n)} />{n}</label>)}</div></fieldset>
             <label>{t('platform.uploadWorkspace.author')}<input name="author" maxLength={100} defaultValue={source?.author} /></label>
             <label>{t('platform.uploadWorkspace.authorProfile')}<input name="authorProfileUrl" type="url" maxLength={2048} defaultValue={source?.authorProfileUrl} placeholder="https://" /></label>
             </div>
@@ -164,6 +175,7 @@ export function GameSubmissionForm({ record, ownedGame, onSaved, onDraftSaved, h
             <section className="platform-upload-section platform-upload-content-section">
             <h3>{t('platform.uploadWorkspace.gameContent')}</h3>
             <div className="platform-upload-input-grid">
+            {(ownedGame || record?.gameId) && <label>{t('uploadExtra.updateNotes')}<textarea name="updateNotes" maxLength={20000} /></label>}
             <label>{t('platform.uploadWorkspace.introduction')}<textarea name="description" aria-label={t('platform.uploadWorkspace.introduction')} maxLength={10000} defaultValue={source?.description} /></label>
             <div className="platform-upload-rules">
                 <RulesDocumentField documents={(source?.rulesDocuments ?? (source?.rulesDocument ? [source.rulesDocument] : [])).filter(item => !removedRules.includes(item.url))} files={rulesFiles} error={rulesError}

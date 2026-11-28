@@ -76,6 +76,10 @@ export function discoverSmashUpTimingOpportunities(
     if (!session) {
         return { opportunities: [] };
     }
+    // 子事务尚在结算时，父响应帧只能提供规则上下文，不能重新投影选择。
+    if (args.state.sys.resolution?.frames.some(frame => frame.parentFrameId === session.frameId)) {
+        return { opportunities: [] };
+    }
     const currentInteractionSourceId = getCurrentInteractionSourceId(args.state);
     if (args.state.sys.interaction?.current && currentInteractionSourceId !== SMASHUP_REACTION_CHOOSE_SOURCE_ID) {
         return { opportunities: [] };
@@ -84,7 +88,9 @@ export function discoverSmashUpTimingOpportunities(
     const now = getTimingTimestamp(args);
     const options = buildReactionOptions(args.state, session, now);
     const nonPassOptions = options.filter(isNonPassSmashUpReactionOption);
-    if (nonPassOptions.length === 0) {
+    // 唯一强制触发由反应队列自动执行；不能同时生成玩家选择请求，
+    // 否则自动消费第一项后会留下只含剩余选项的过期交互。
+    if (nonPassOptions.length === 0 || (session.phase === 'mandatory' && nonPassOptions.length === 1)) {
         return { opportunities: [] };
     }
 

@@ -137,11 +137,17 @@ test.describe('SmashUp Cease and Desist 四派系真实入口验证', () => {
       },
     });
 
-    for (const factionId of ['astroknights', 'ignobles', 'star_roamers', 'changerbots']) {
-      const option = page.getByTestId(`faction-option-${factionId}`);
+    const factions = [
+      { name: '宇宙武士', id: 'astroknights' },
+      { name: '卑劣封臣', id: 'ignobles' },
+      { name: '星际旅者', id: 'star_roamers' },
+      { name: '百变机兵', id: 'changerbots' },
+    ];
+    for (const faction of factions) {
+      const option = page.getByRole('heading', { name: faction.name, exact: true });
       await option.scrollIntoViewIfNeeded({ timeout: 15000 });
       await expect(option).toBeVisible({ timeout: 15000 });
-      await option.screenshot({ path: testInfo.outputPath(`cease-and-desist-faction-option-${factionId}.png`) });
+      await option.screenshot({ path: testInfo.outputPath(`cease-and-desist-faction-option-${faction.id}.png`) });
     }
     await game.screenshot('cease-and-desist-faction-selection-visible', testInfo);
   });
@@ -214,7 +220,7 @@ test.describe('SmashUp Cease and Desist 四派系真实入口验证', () => {
 
     await playActionOnMinion(page, 'p0-repaying-debts', 'p0-ignoble-gift');
     await game.waitForInteraction('ignobles_repaying_debts', 10000);
-    await game.selectInteractionOptionBy(option => optionHasPlayerId(option, '1'), '卑劣封臣有债必还交给玩家 1');
+    await game.clickRenderedInteractionOptionBy(option => optionHasPlayerId(option, '1'), '卑劣封臣有债必还交给玩家 1');
     await game.waitForNoInteraction(10000);
     await expect.poll(async () => {
       const state = await game.getState();
@@ -227,6 +233,16 @@ test.describe('SmashUp Cease and Desist 四派系真实入口验证', () => {
     await game.screenshot('cease-ignobles-repaying-debts-after-control', testInfo);
 
     await game.playCard('star_roamers_mass_teleport');
+    await game.waitForInteraction('star_roamers_mass_teleport', 10000);
+    await game.clickRenderedInteractionOptionBy(
+      option => option.value?.minionUid === 'p0-astro-target',
+      '大规模传送返回宇宙武士随从',
+    );
+    await game.waitForInteraction('star_roamers_mass_teleport', 10000);
+    await game.clickRenderedInteractionOptionBy(
+      option => option.value?.minionUid === 'p0-ignoble-gift',
+      '大规模传送返回由对手控制的己方随从',
+    );
     await game.waitForNoInteraction(10000);
     await dismissSpotlightIfPresent(page);
     await expect.poll(async () => {
@@ -283,5 +299,162 @@ test.describe('SmashUp Cease and Desist 四派系真实入口验证', () => {
       { uid: 'p1-bot-enemy', modifier: 0 },
     ]);
     await game.screenshot('cease-changerbots-form-mergacon-after-power', testInfo);
+  });
+
+  test('重组形态从真实手牌附着并消灭目标，持续减力到控制者下回合开始自毁', async ({ page, game }, testInfo) => {
+    test.setTimeout(120000);
+    await setChineseLocale(page.context());
+    await game.openTestGame('smashup', { skipInitialization: true }, 20000);
+    await game.setupScene({
+      gameId: 'smashup',
+      currentPlayer: '0',
+      phase: 'playCards',
+      player0: {
+        hand: [{ uid: 'cig-card', defId: 'changerbots_change_into_a_gun', type: 'action', owner: '0' }],
+        deck: [{ uid: 'cig-p0-draw-a', defId: 'astroknights_block_the_probe', type: 'action', owner: '0' }],
+        discard: [],
+        factions: ['changerbots', 'astroknights'],
+        minionsPlayed: 0,
+        minionLimit: 1,
+        actionsPlayed: 0,
+        actionLimit: 1,
+      },
+      player1: {
+        hand: [],
+        deck: [{ uid: 'cig-p1-draw-a', defId: 'star_roamers_ensign', type: 'minion', owner: '1' }],
+        discard: [],
+        factions: ['star_roamers', 'ignobles'],
+        minionsPlayed: 0,
+        minionLimit: 1,
+        actionsPlayed: 0,
+        actionLimit: 1,
+      },
+      bases: [{
+        defId: 'base_no_moon',
+        minions: [
+          { uid: 'cig-host', defId: 'changerbots_huffie', owner: '0', controller: '0', power: 3 },
+          { uid: 'cig-victim', defId: 'astroknights_mannersbot', owner: '1', controller: '1', power: 2 },
+        ],
+      }],
+    });
+
+    await expect(page.locator('[data-card-uid="cig-card"]')).toBeVisible({ timeout: 15000 });
+    await game.screenshot('重组形态-手牌目标和同基地随从', testInfo);
+    await playActionOnMinion(page, 'cig-card', 'cig-host');
+    await game.waitForInteraction('changerbots_change_into_a_gun', 10000);
+    await game.screenshot('重组形态-手动选择力量四或以下目标', testInfo);
+    await game.clickRenderedInteractionOptionBy(option => (
+      Boolean(option.value)
+      && typeof option.value === 'object'
+      && (option.value as { minionUid?: string }).minionUid === 'cig-victim'
+    ), '重组形态选择目标随从');
+    await game.waitForNoInteraction(10000);
+    await dismissSpotlightIfPresent(page);
+
+    await expect.poll(async () => {
+      const state = await game.getState();
+      const host = state.core.bases[0]?.minions.find((minion: { uid?: string }) => minion.uid === 'cig-host');
+      return {
+        victimOnBase: state.core.bases[0]?.minions.some((minion: { uid?: string }) => minion.uid === 'cig-victim') ?? false,
+        actionAttached: host?.attachedActions?.some((action: { uid?: string }) => action.uid === 'cig-card') ?? false,
+        basePower: await page.getByTestId('su-base-score-0-0').textContent(),
+      };
+    }, { timeout: 10000 }).toEqual({ victimOnBase: false, actionAttached: true, basePower: '1' });
+    await game.screenshot('重组形态-目标消灭且减力持续生效', testInfo);
+
+    await game.advancePhase();
+    await page.waitForTimeout(500);
+    let turnStartState = await game.getState();
+    if (turnStartState.sys?.interaction?.current?.data?.sourceId === 'smashup_reaction_choose') {
+      await game.clickRenderedInteractionOptionBy(option => {
+        const triggerId = (option.value as { triggerId?: string } | undefined)?.triggerId;
+        return typeof triggerId === 'string' && triggerId.includes('changerbots_change_into_a_gun');
+      }, '重组形态控制者回合开始触发');
+      turnStartState = await game.getState();
+    }
+
+    await expect.poll(async () => {
+      const state = await game.getState();
+      const host = state.core.bases[0]?.minions.find((minion: { uid?: string }) => minion.uid === 'cig-host');
+      return {
+        attached: host?.attachedActions?.some((action: { uid?: string }) => action.uid === 'cig-card') ?? false,
+        discarded: state.core.players['0']?.discard?.some((card: { uid?: string }) => card.uid === 'cig-card') ?? false,
+        basePower: await page.getByTestId('su-base-score-0-0').textContent(),
+        triggerQueueLength: state.core.triggerQueue?.length ?? 0,
+      };
+    }, { timeout: 15000 }).toEqual({ attached: false, discarded: true, basePower: '3', triggerQueueLength: 0 });
+    await game.screenshot('重组形态-控制者回合开始自毁并恢复力量', testInfo);
+  });
+
+  test('恼人的外星从真实页面选择名称并同时影响基地上的同名随从', async ({ page, game }, testInfo) => {
+    test.setTimeout(90000);
+    await setChineseLocale(page.context());
+    await game.openTestGame('smashup', {
+      p0: 'astroknights,ignobles',
+      p1: 'star_roamers,changerbots',
+      skipFactionSelect: true,
+      skipInitialization: false,
+      seed: 20261124,
+    }, 45000);
+
+    await game.setupScene({
+      gameId: 'smashup',
+      player0: {
+        hand: [],
+        deck: [],
+        factions: ['astroknights', 'ignobles'],
+        minionsPlayed: 0,
+        minionLimit: 1,
+        actionsPlayed: 0,
+        actionLimit: 1,
+      },
+      player1: {
+        factions: ['star_roamers', 'changerbots'],
+        minionsPlayed: 0,
+        minionLimit: 1,
+        actionsPlayed: 0,
+        actionLimit: 1,
+      },
+      bases: [{
+        defId: 'base_no_moon',
+        minions: [
+          { uid: 'alien-source', defId: 'astroknights_annoying_alien', owner: '0', controller: '0', power: 2 },
+          { uid: 'mannersbot-own', defId: 'astroknights_mannersbot', owner: '0', controller: '0', power: 2 },
+          { uid: 'mannersbot-controlled', defId: 'astroknights_mannersbot', owner: '0', controller: '1', power: 2 },
+          { uid: 'alien-unmatched', defId: 'star_roamers_ensign', owner: '1', controller: '1', power: 2 },
+        ],
+      }],
+      currentPlayer: '0',
+      phase: 'playCards',
+    });
+
+    const source = page.locator('[data-minion-uid="alien-source"]');
+    await expect(source).toBeVisible({ timeout: 15000 });
+    // Several minions overlap vertically on one base; click the exposed title strip
+    // so the browser hit target remains the selected minion card.
+    await source.click({ position: { x: 48, y: 16 } });
+    await game.waitForInteraction('astroknights_annoying_alien_choose_name', 10000);
+    const mannersbotOption = page.locator('[data-option-id="mannersbot"]');
+    await expect(mannersbotOption).toBeVisible({ timeout: 10000 });
+    await game.screenshot('恼人的外星-真实页面名称选择', testInfo);
+    await game.clickRenderedInteractionOptionBy(
+      option => option.value?.nameKey === 'mannersbot',
+      '恼人的外星选择礼仪机器人',
+    );
+    await game.waitForNoInteraction(10000);
+
+    await expect.poll(async () => {
+      const state = await game.getState();
+      return state.core.bases[0]?.minions.map((minion: { uid?: string; powerModifier?: number }) => ({
+        uid: minion.uid,
+        powerModifier: minion.powerModifier,
+      }));
+    }, { timeout: 10000 }).toEqual([
+      { uid: 'alien-source', powerModifier: 0 },
+      { uid: 'mannersbot-own', powerModifier: -2 },
+      { uid: 'mannersbot-controlled', powerModifier: -2 },
+      { uid: 'alien-unmatched', powerModifier: 0 },
+    ]);
+    await game.screenshot('恼人的外星-同名随从均减二且异名不变', testInfo);
   });
 });

@@ -35,6 +35,7 @@ export function resolveBetrayalBoardVisibleHauntTokensByRoomId(
   for (const token of tokens) {
     const isBoardVisibleHauntToken =
       token.id.startsWith("dust-research-token-") ||
+      token.id.startsWith("magic-camera-essence-hero-") ||
       token.id.startsWith("mummy-");
     if (
       !token.roomId ||

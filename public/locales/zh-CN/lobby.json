@@ -1,4 +1,26 @@
 {
+  "externalLeaderboard": {
+    "loading": "排行榜加载中…",
+    "failed": "排行榜加载失败",
+    "empty": "暂无排行榜数据",
+    "bestScore": "最高分 {{score}}",
+    "games": "{{count}} 局",
+    "likesFailed": "点赞数据加载失败"
+  },
+  "uploadExtra": {
+    "bestPlayers": "最佳人数（可选）",
+    "updateNotes": "更新日志（可选）"
+  },
+  "creatorGameInfo": {
+    "uploadedAt": "上传时间：{{time}}",
+    "updatedAt": "更新时间：{{time}}",
+    "unknown": "未知",
+    "uploader": "上传者：{{name}}",
+    "author": "当前作者：{{name}}",
+    "owner": "管理账号：{{name}}",
+    "unclaimed": "未认领",
+    "open": "打开游戏"
+  },
   "home": {
     "title": "易桌游",
     "subtitle": "桌游教程、联机与原型制作平台",
@@ -2506,6 +2528,7 @@
     }
   },
   "platform": {
+    "gameReviews": "评价：{{game}}",
     "gameRules": {
       "open": "游戏规则",
       "loadFailedShort": "规则加载失败",
@@ -2694,6 +2717,11 @@
     "creatorCenter": {
       "updatedAt": "更新于 {{date}}",
       "submissions": {
+        "deletionPending": "删除未完成",
+        "retryDeletion": "重试删除",
+        "unlist": "下架",
+        "unlisted": "已下架",
+        "unlistFailed": "下架失败，请重试",
         "title": "我的投稿",
         "submit": "投稿游戏",
         "filter": "状态",
@@ -2705,9 +2733,9 @@
         "processing": "收录处理中",
         "view": "查看投稿",
         "edit": "编辑投稿",
-        "delete": "删除投稿",
-        "deleteConfirm": "确定删除「{{name}}」？",
-        "deletePublishedConfirm": "删除「{{name}}」会同时将游戏从平台目录下架。确定删除？"
+        "delete": "彻底删除",
+        "deleteConfirm": "彻底删除「{{name}}」及其附件和游戏包？如需恢复，必须重新上传。",
+        "deletePublishedConfirm": "彻底删除「{{name}}」将移除游戏、附件和游戏包；若只想暂时隐藏，请使用“下架”。"
       },
       "works": {
         "title": "我的作品",
@@ -2819,8 +2847,8 @@
       "reviewFailed": "审核失败",
       "inclusionPending": "收录待完成",
       "pendingReview": "待审核",
-      "deleteGame": "删除作品",
-      "deleteGameConfirm": "确定删除「{{name}}」？作品将从平台下架。",
+      "deleteGame": "彻底删除",
+      "deleteGameConfirm": "彻底删除「{{name}}」及其投稿、附件和游戏包？此操作不能撤销。",
       "author": "作者",
       "notProvided": "未填写",
       "category": "类别",

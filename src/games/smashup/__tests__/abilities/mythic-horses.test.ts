@@ -389,6 +389,7 @@ describe('Mythic Horses abilities', () => {
             players: {
                 '0': makePlayer('0', {
                     hand: [makeCard('friendship-1', 'mythic_horses_friendship_power', 'action', '0')],
+                    discard: [makeCard('older-friendship', 'mythic_horses_friendship_power', 'action', '0')],
                 }),
                 '1': makePlayer('1'),
             },
@@ -431,11 +432,12 @@ describe('Mythic Horses abilities', () => {
         expect(moved.finalState.core.bases[1].minions.map(minion => minion.uid)).toEqual(expect.arrayContaining(['friend-1', 'mover-1']));
         const topPrompt = getSimpleChoicePrompt(moved.finalState, 'mythic_horses_friendship_power_top');
         const putOnTop = getPromptOption(topPrompt, option => option.value?.putOnDeckTop === true, 'deck top choice');
-        const resolved = respondToPrompt(moved.finalState, putOnTop.id, '0', defaultTestRandom);
+        const resolved = respondToPrompt(JSON.parse(JSON.stringify(moved.finalState)), putOnTop.id, '0', defaultTestRandom);
 
         expectNoPrompt(resolved.finalState);
         expect(resolved.finalState.core.players['0'].deck[0]?.uid).toBe('friendship-1');
         expect(resolved.finalState.core.players['0'].discard.map(card => card.uid)).not.toContain('friendship-1');
+        expect(resolved.finalState.core.players['0'].discard.map(card => card.uid)).toContain('older-friendship');
     });
 
     it('mythic_horses_sharing_power 在回合开始且该基地有力量 2 或以下随从时由拥有者抽 1', () => {

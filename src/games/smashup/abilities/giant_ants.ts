@@ -30,6 +30,7 @@ import { SU_EVENTS } from '../domain/types';
 import type { CardsDrawnEvent, DeckReshuffledEvent, SmashUpCore, SmashUpEvent } from '../domain/types';
 import { type PromptOption } from '../../../engine/systems/InteractionSystem';
 import type { MatchState, PlayerId, RandomFn } from '../../../engine/types';
+import { destroyBatchReplacementResolved } from '../domain/destroyBatchFrame';
 import {
     createAbilityRuntimeContinuation,
     type AbilityProgram,
@@ -261,6 +262,7 @@ interface DronePreventContext {
     toPlayerId: PlayerId;
     destroyerId?: PlayerId;
     destroySource?: TriggerContext['destroySource'];
+    replacementSourceDefId?: string;
 }
 
 interface GimmePodFirstContext {
@@ -532,13 +534,15 @@ const giantAntDronePreventDestroyPromptProgram = createPromptProgram<GiantAntPro
         (interaction.data as Record<string, unknown>).optionsGenerator = (
             latestState: MatchState<SmashUpCore>,
         ) => buildDronePreventDestroyOptions(latestState.core, context.playerId);
+        (interaction.data as Record<string, unknown>).destroyBatchInteractionId = interaction.id;
         return interaction;
     },
-    onResolve: ({ state, context, value, timestamp }) => {
+    onResolve: ({ state, context, value, timestamp, interactionData }) => {
         const selected = value as { skip?: boolean; droneUid?: string; droneBaseIndex?: number };
+        const closed = destroyBatchReplacementResolved(context.destroySource?.destroyBatch, interactionData, timestamp);
         if (selected.skip) {
             return {
-                events: buildValidatedDestroyEvents(state, {
+                events: [...closed, ...buildValidatedDestroyEvents(state, {
                     minionUid: context.targetMinionUid,
                     minionDefId: context.targetMinionDefId,
                     fromBaseIndex: context.fromBaseIndex,
@@ -551,7 +555,9 @@ const giantAntDronePreventDestroyPromptProgram = createPromptProgram<GiantAntPro
                     sourceControllerId: context.destroySource?.sourceControllerId ?? context.destroySource?.sourcePlayerId ?? context.playerId,
                     sourceBaseIndex: context.destroySource?.sourceBaseIndex,
                     sourceKind: context.destroySource?.sourceKind,
-                }),
+                    declinedReplacementSources: [...(context.destroySource?.declinedReplacementSources ?? []), context.replacementSourceDefId ?? 'giant_ant_drone'],
+                    destroyBatch: context.destroySource?.destroyBatch,
+                })],
             };
         }
         if (!selected.droneUid || selected.droneBaseIndex === undefined) return { events: [] };
@@ -560,7 +566,7 @@ const giantAntDronePreventDestroyPromptProgram = createPromptProgram<GiantAntPro
         const target = state.core.bases[context.fromBaseIndex]?.minions.find(m => m.uid === context.targetMinionUid);
         if (!drone || !target || drone.controller !== context.playerId || drone.powerCounters <= 0) {
             return {
-                events: buildValidatedDestroyEvents(state, {
+                events: [...closed, ...buildValidatedDestroyEvents(state, {
                     minionUid: context.targetMinionUid,
                     minionDefId: context.targetMinionDefId,
                     fromBaseIndex: context.fromBaseIndex,
@@ -573,6 +579,8 @@ const giantAntDronePreventDestroyPromptProgram = createPromptProgram<GiantAntPro
                     sourceControllerId: context.destroySource?.sourceControllerId ?? context.destroySource?.sourcePlayerId ?? context.playerId,
                     sourceBaseIndex: context.destroySource?.sourceBaseIndex,
                     sourceKind: context.destroySource?.sourceKind,
+                    declinedReplacementSources: [...(context.destroySource?.declinedReplacementSources ?? []), context.replacementSourceDefId ?? 'giant_ant_drone'],
+                    destroyBatch: context.destroySource?.destroyBatch,
                     targetSnapshot: target
                         ? {
                             ownerId: target.owner,
@@ -582,12 +590,14 @@ const giantAntDronePreventDestroyPromptProgram = createPromptProgram<GiantAntPro
                             playedThisTurn: target.playedThisTurn,
                         }
                         : undefined,
-                }),
+                })],
             };
         }
 
         return {
-            events: [removePowerCounter(selected.droneUid, selected.droneBaseIndex, 1, drone.defId, timestamp)],
+            events: [...closed, removePowerCounter(selected.droneUid, selected.droneBaseIndex, 1, drone.defId, timestamp),
+                ...(context.destroySource?.destroyBatch ? [{ type: SU_EVENTS.DESTROY_BATCH_MEMBER_RESOLVED,
+                    payload: { id: context.destroySource.destroyBatch.id, minionUid: context.targetMinionUid, outcome: 'prevented' as const }, timestamp }] : [])],
         };
     },
 });
@@ -2302,7 +2312,7 @@ function giantAntWeAreTheChampionsAfterScoring(
 function giantAntDronePreventTrigger(ctx: TriggerContext): SmashUpEvent[] | { events: SmashUpEvent[]; matchState?: MatchState<SmashUpCore> } {
     const { state, playerId, triggerMinionUid, triggerMinionDefId, baseIndex, now } = ctx;
     
-    if (ctx.reason === 'giant_ant_drone_skip') return [];
+    if (ctx.reason === 'giant_ant_drone_skip' && !ctx.destroySource?.declinedReplacementSources) return [];
     if (!triggerMinionUid || !triggerMinionDefId || baseIndex === undefined) return [];
 
     const target = state.bases[baseIndex]?.minions.find(m => m.uid === triggerMinionUid);
@@ -2319,6 +2329,7 @@ function giantAntDronePreventTrigger(ctx: TriggerContext): SmashUpEvent[] | { ev
             toPlayerId: target.owner,
             destroyerId: ctx.destroyerId,
             destroySource: ctx.destroySource,
+            replacementSourceDefId: ctx.sourceDefId,
         }),
     ), ctx.matchState);
 }

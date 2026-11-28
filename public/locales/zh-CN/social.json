@@ -1,4 +1,8 @@
 {
+  "feedbackNotifications": {
+    "title": "游戏反馈",
+    "viewPublic": "查看公开反馈"
+  },
     "tabs": {
         "friends": "好友",
         "chats": "聊天",

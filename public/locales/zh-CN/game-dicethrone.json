@@ -1527,6 +1527,7 @@
     "no_pending_damage": "当前没有待结算的伤害",
     "unknown_token": "未知的标记类型",
     "no_token": "标记数量不足",
+    "taiji_gained_this_turn": "本回合获得的太极不能用于本回合增伤",
     "invalid_amount": "无效的数量",
     "no_status": "目标没有该状态效果",
     "no_knockdown": "目标没有击倒状态",

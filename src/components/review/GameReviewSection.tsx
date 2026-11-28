@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from '@tanstack/react-query';
 import { useAuth } from '../../contexts/AuthContext';
-import { ApprovalBar } from './ApprovalBar';
 import { ReviewForm } from './ReviewForm';
 import { ReviewList } from './ReviewList';
 import { fetchReviewStats, fetchReviews, fetchMyReview, createReview, deleteReview } from '../../api/review';
@@ -62,7 +61,7 @@ export const GameReviews = ({ gameId }: { gameId: string }) => {
                             <ReviewForm
                                 onSubmit={async (data) => {
                                     try {
-                                        await createReview(gameId, data.isPositive, data.content);
+                                        await createReview(gameId, data.starRating, data.content);
                                         success(t('form.success'));
                                         refreshData();
                                         close();
@@ -71,7 +70,7 @@ export const GameReviews = ({ gameId }: { gameId: string }) => {
                                         error(message);
                                     }
                                 }}
-                                initialData={myReview ? { isPositive: myReview.isPositive, content: myReview.content } : undefined}
+                                initialData={myReview ? { starRating: myReview.starRating, content: myReview.content } : undefined}
                             />
                         </div>
                     </div>
@@ -97,14 +96,9 @@ export const GameReviews = ({ gameId }: { gameId: string }) => {
             <div className="platform-review-summary shrink-0 flex flex-col gap-2">
                 {stats ? (
                     <div className="flex flex-col gap-1.5">
-                        <ApprovalBar
-                            total={stats.total}
-                            rate={stats.rate}
-                            positive={stats.positive}
-                        />
                         <div className="flex items-center justify-between px-0.5">
-                            <span className="text-[10px] font-bold text-parchment-base-text uppercase tracking-widest">
-                                {stats.total > 10 ? t('stats.positive', { rate: stats.rate }) : t('stats.fewReviews')}
+                            <span className="text-sm font-bold text-parchment-base-text">
+                                {stats.starCount > 0 && stats.averageStars != null ? t('stats.starsAverage', { average: stats.averageStars.toFixed(1), value: stats.starCount }) : t('stats.noStars')}
                                 <span className="ml-2 font-normal text-parchment-light-text/60 italic lowercase">
                                     ({t('section.ratingCount', { count: stats.total })})
                                 </span>
@@ -130,7 +124,7 @@ export const GameReviews = ({ gameId }: { gameId: string }) => {
             </div>
 
             {!user && (
-                <div className="text-center py-0.5 text-[9px] text-parchment-light-text italic opacity-50 font-serif">
+                <div className="text-center py-0.5 text-sm text-parchment-light-text font-serif">
                     {t('form.loginToReview')}
                 </div>
             )}
@@ -140,7 +134,7 @@ export const GameReviews = ({ gameId }: { gameId: string }) => {
                 <ReviewListWrapper
                     gameId={gameId}
                     currentUserId={user?.id}
-                    onDeleteReview={async (gid) => { await deleteMutation.mutateAsync(gid); }}
+                    onDeleteReview={async () => { await deleteMutation.mutateAsync(gameId); }}
                 />
             </div>
         </div>
@@ -156,7 +150,7 @@ const ReviewListWrapper = ({
 }: {
     gameId: string,
     currentUserId?: string,
-    onDeleteReview: (id: string) => Promise<void>
+    onDeleteReview: () => Promise<void>
 }) => {
     const {
         data,

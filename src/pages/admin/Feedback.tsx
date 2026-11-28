@@ -42,6 +42,8 @@ import type {
 import { cn } from '../../lib/utils';
 
 interface FeedbackItem {
+    externalPublic?: boolean;
+    gameId?: string;
     _id: string;
     userId?: {
         _id: string;
@@ -396,6 +398,7 @@ export default function AdminFeedbackPage() {
     const [feedbacks, setFeedbacks] = useState<FeedbackItem[]>([]);
     const [loading, setLoading] = useState(true);
     const [statusFilter, setStatusFilter] = useState<string>('open');
+    const [gameOriginFilter, setGameOriginFilter] = useState<'all' | 'external' | 'platform'>('platform');
     const [typeFilter, setTypeFilter] = useState<string>('all');
     const [severityFilter, setSeverityFilter] = useState<string>('all');
     const [reporterTypeFilter, setReporterTypeFilter] = useState<string>('user');
@@ -436,6 +439,7 @@ export default function AdminFeedbackPage() {
                 page: String(page),
             });
             if (statusFilter !== 'all') params.set('status', statusFilter);
+            if (gameOriginFilter !== 'all') params.set('externalPublic', String(gameOriginFilter === 'external'));
             if (typeFilter !== 'all') params.set('type', typeFilter);
             if (severityFilter !== 'all') params.set('severity', severityFilter);
             if (reporterTypeFilter !== 'all') params.set('reporterType', reporterTypeFilter);
@@ -466,7 +470,7 @@ export default function AdminFeedbackPage() {
                 setIsPolling(false);
             }
         }
-    }, [error, page, preferMineFilter, replayabilityFilter, reporterTypeFilter, severityFilter, sortFilter, sourceFilter, statusFilter, t, token, typeFilter]);
+    }, [error, page, preferMineFilter, replayabilityFilter, reporterTypeFilter, severityFilter, sortFilter, sourceFilter, statusFilter, gameOriginFilter, t, token, typeFilter]);
 
     useEffect(() => {
         fetchFeedbacks();
@@ -732,10 +736,11 @@ export default function AdminFeedbackPage() {
     return (
         <div className="mx-auto flex h-full min-h-0 w-full max-w-[1880px] flex-col gap-1 px-2 py-1">
             <div
-                className="flex flex-none flex-col gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-2 shadow-sm"
+                className="flex flex-none flex-col gap-1 max-h-[160px] overflow-y-auto md:max-h-none rounded-lg border border-zinc-200 bg-white px-2.5 py-2 shadow-sm"
                 data-testid="feedback-list-controls"
             >
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <a href="/" className="md:hidden text-xs underline">{t('feedbackSources.home')}</a>
                     <h1 className="text-sm font-semibold text-zinc-900">{t('feedback.title')}</h1>
                     <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-600">
                         {t('feedback.count', { count: total })}
@@ -778,6 +783,7 @@ export default function AdminFeedbackPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <div className="flex flex-wrap items-center gap-1"><span className="mr-1 text-[10px] font-medium text-zinc-400">{t('feedbackSources.title')}</span>{([['all', t('feedbackSources.all')], ['platform', t('feedbackSources.platform')], ['external', t('feedbackSources.external')]] as const).map(([id, label]) => <FilterTab key={id} active={gameOriginFilter === id} onClick={() => { setGameOriginFilter(id); setPage(1); }}>{label}</FilterTab>)}</div>
                     <div className="flex flex-wrap items-center gap-1">
                         <span className="mr-1 text-[10px] font-medium uppercase tracking-wide text-zinc-400">
                             {t('feedback.filters.status')}
@@ -927,7 +933,7 @@ export default function AdminFeedbackPage() {
                 </div>
             </div>
 
-            <div className="grid min-h-0 gap-1.5 xl:grid-cols-[minmax(0,1fr)_312px] 2xl:grid-cols-[minmax(0,1fr)_330px]">
+            <div className="grid min-h-0 flex-1 gap-1.5 xl:grid-cols-[minmax(0,1fr)_312px] 2xl:grid-cols-[minmax(0,1fr)_330px]">
                 <section className="flex min-h-0 max-h-[calc(100vh-260px)] flex-col overflow-hidden rounded-lg border border-zinc-200 bg-white shadow-sm">
                     {loading ? (
                         <div className="flex flex-1 items-center justify-center py-20">
@@ -939,7 +945,7 @@ export default function AdminFeedbackPage() {
                         </div>
                     ) : (
                         <div className="flex-1 min-h-0 overflow-auto" data-testid="feedback-list-scroll">
-                            <table className="w-full table-fixed text-[11px]">
+                            <table className="w-full min-w-[760px] table-fixed text-[11px]">
                                 <thead className="sticky top-0 z-10 bg-zinc-50/95 backdrop-blur">
                                     <tr className="text-left text-[9px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
                                         <th className="w-8 px-2 py-1">
@@ -1209,7 +1215,7 @@ function FeedbackRow({
             <td className="px-2 py-1.5 align-middle">
                 <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-[10px] leading-4 text-zinc-500">
                     <Gamepad2 size={10} className="shrink-0 text-zinc-400" />
-                    <span className="truncate">{item.gameName || '-'}</span>
+                    <span className="truncate">{item.gameId?.startsWith('external-') ? `${t('feedbackSources.external')} · ` : ''}{item.gameName || '-'}</span>
                 </span>
             </td>
 
@@ -1406,6 +1412,7 @@ function FeedbackDetailPanel({
                     <MetaBadge tone={reporterTone}>
                         {reporterLabel}
                     </MetaBadge>
+                    {item.gameId?.startsWith('external-') && <MetaBadge>{t('feedbackSources.externalFeedback')}</MetaBadge>}
                     {origin.reporterType === 'system' && (
                         <MetaBadge>
                             {sourceLabel}

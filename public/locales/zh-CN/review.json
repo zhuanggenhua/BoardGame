@@ -1,11 +1,14 @@
 {
     "stats": {
         "positive": "{{rate}}% 好评",
+        "starsAverage": "{{average}} / 5 星 · {{value}} 条星级评价",
+        "noStars": "暂无星级评价",
         "fewReviews": "评价较少",
         "count": "({{count}} 条评价)"
     },
     "form": {
-        "label": "你的评价",
+        "label": "你的评分",
+        "stars": "{{value}} 星",
         "placeholder": "写点什么...",
         "submit": "发布评论",
         "update": "更新评论",
@@ -35,6 +38,6 @@
     },
     "errors": {
         "contentLength": "评论内容不能超过 500 字",
-        "required": "请选择好评或差评"
+        "required": "请选择一至五星"
     }
 }

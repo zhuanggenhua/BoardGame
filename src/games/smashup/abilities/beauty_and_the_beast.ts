@@ -12,6 +12,7 @@ import {
     createSkipOption,
     grantContextualExtraAction,
     grantContextualExtraMinion,
+    getMinionEffectiveNames,
     queueMinionPlayEffect,
 } from '../domain/abilityHelpers';
 import {
@@ -27,9 +28,11 @@ import type { BaseAbilityContext } from '../domain/baseAbilities';
 import { buildValidatedOngoingDetachEvents } from '../domain/ongoingDetach';
 import { registerTrigger } from '../domain/ongoingEffects';
 import type { TriggerContext, TriggerResult } from '../domain/ongoingEffects';
+import { blessingHasMinionName } from '../domain/cardNameTraits';
 import type { BaseMetadataUpdatedEvent, CardsDiscardedEvent, DeckInspectedEvent, DeckReorderedEvent, SmashUpCore, SmashUpEvent } from '../domain/types';
 import { SU_EVENTS } from '../domain/types';
 import { getCardDef } from '../data/cards';
+import { isSameNameDefId } from '../domain/utils';
 import {
     isMinionCard,
     ownMinionsAtBase,
@@ -58,6 +61,9 @@ type BelleTalentContext = {
     playerId: PlayerId;
     now: number;
 };
+
+type BelleOnPlayContext = BelleTalentContext;
+type BelleOnPlayChoice = { count: number };
 
 type PetalsChoice = { mode: 'keep' } | { mode: 'swap' };
 
@@ -413,16 +419,61 @@ const discoverTheLibraryProgram = createEffectProgram<DiscoverTheLibraryContext,
     }),
 );
 
+function minionHasName(core: SmashUpCore, minion: SmashUpCore['bases'][number]['minions'][number], defId: string): boolean {
+    return getMinionEffectiveNames(core, minion).some(name => isSameNameDefId(name, defId));
+}
+
+function hasNamedMinionAtBase(core: SmashUpCore, baseIndex: number, defId: string): boolean {
+    const base = core.bases[baseIndex];
+    if (!base) return false;
+    return base.minions.some(minion => minionHasName(core, minion, defId))
+        || base.ongoingActions.some(action => blessingHasMinionName(core, base, action, defId));
+}
+
+const belleOnPlayPromptProgram = createPromptProgram<BelleOnPlayContext>({
+    sourceId: 'beauty_and_the_beast_belle_on_play',
+    buildInteraction: context => {
+        const deckSize = context.matchState.core.players[context.playerId]?.deck.length ?? 0;
+        const maxDraw = Math.min(3, deckSize);
+        const options: PromptOption<BelleOnPlayChoice>[] = Array.from({ length: maxDraw + 1 }, (_, count) => ({
+            id: `draw:${count}`,
+            label: count === 0 ? '不摸牌' : `摸 ${count} 张牌`,
+            labelKey: `ui.beauty_and_the_beast_belle_on_play_draw_${count}`,
+            value: { count },
+            displayMode: 'button',
+        }));
+        return createAbilityRuntimeSimpleChoice(
+            `beauty_and_the_beast_belle_on_play_${context.playerId}_${context.now}`,
+            context.playerId,
+            '贝儿：选择摸至多三张牌',
+            options,
+            {
+                sourceId: 'beauty_and_the_beast_belle_on_play',
+                targetType: 'generic',
+                titleKey: 'ui.beauty_and_the_beast_belle_on_play_title',
+                autoResolveIfSingle: false,
+                responseValidationMode: 'live',
+            },
+        );
+    },
+    onResolve: args => {
+        const choice = args.value as BelleOnPlayChoice | undefined;
+        const deckSize = args.state.core.players[args.playerId]?.deck.length ?? 0;
+        if (!choice || !Number.isInteger(choice.count) || choice.count < 0 || choice.count > Math.min(3, deckSize)) {
+            return { events: [] };
+        }
+        return { events: buildStandardDrawEventsFromRuntimeContext(args, args.playerId, choice.count) };
+    },
+});
+
 function belleOnPlay(ctx: AbilityContext): AbilityResult {
-    const base = ctx.state.bases[ctx.baseIndex];
-    const hasBeast = base?.minions.some(minion =>
-        minion.controller === ctx.playerId && minion.defId === BEAST,
-    ) ?? false;
-    return {
-        events: hasBeast
-            ? buildStandardDrawEvents(ctx.state, ctx.playerId, 3, ctx.random, ctx.now)
-            : [],
-    };
+    if (!hasNamedMinionAtBase(ctx.state, ctx.baseIndex, BEAST) || !ctx.matchState) return { events: [] };
+    if ((ctx.state.players[ctx.playerId]?.deck.length ?? 0) === 0) return { events: [] };
+    return abilityFromRuntime(executeAbilityProgram(belleOnPlayPromptProgram, {
+        matchState: ctx.matchState,
+        playerId: ctx.playerId,
+        now: ctx.now,
+    }));
 }
 
 const belleTalentPromptProgram = createPromptProgram<BelleTalentContext>({
@@ -487,12 +538,12 @@ function beastOnPlay(ctx: AbilityContext): AbilityResult {
     const base = ctx.state.bases[ctx.baseIndex];
     if (!base) return { events: [] };
     const self = base.minions.find(minion => minion.uid === ctx.cardUid && minion.controller === ctx.playerId);
-    const belle = base.minions.find(minion => minion.defId === BELLE && minion.controller === ctx.playerId);
-    if (!self || !belle) return { events: [] };
+    if (!self || !hasNamedMinionAtBase(ctx.state, ctx.baseIndex, BELLE)) return { events: [] };
+    const belle = base.minions.find(minion => minionHasName(ctx.state, minion, BELLE));
     return {
         events: [
             addPowerCounter(self.uid, ctx.baseIndex, 1, BEAST, ctx.now, source(ctx)),
-            addPowerCounter(belle.uid, ctx.baseIndex, 1, BEAST, ctx.now, source(ctx)),
+            ...(belle ? [addPowerCounter(belle.uid, ctx.baseIndex, 1, BEAST, ctx.now, source(ctx))] : []),
         ],
     };
 }
@@ -674,10 +725,14 @@ function thisProvincialTown(ctx: AbilityContext): AbilityResult {
     return { events: [extraMinion, ...prompt.events], matchState: prompt.matchState };
 }
 
+function canPlayDiscardedEnchantedObject(ctx: TriggerContext): boolean {
+    if (!wasHandDiscard(ctx) || !ctx.sourceCardUid || ctx.sourceControllerId !== ctx.playerId) return false;
+    if (ctx.state.players[ctx.playerId]?.usedDiscardPlayAbilities?.includes(ENCHANTED_OBJECTS_USAGE)) return false;
+    return (ctx.discardedCards ?? []).some(card => card.uid === ctx.sourceCardUid && card.defId === ENCHANTED_OBJECTS);
+}
+
 function playDiscardedEnchantedObject(ctx: TriggerContext): SmashUpEvent[] {
-    if (!wasHandDiscard(ctx) || !ctx.sourceCardUid || ctx.sourceControllerId !== ctx.playerId) return [];
-    if (ctx.state.players[ctx.playerId]?.usedDiscardPlayAbilities?.includes(ENCHANTED_OBJECTS_USAGE)) return [];
-    if (!(ctx.discardedCards ?? []).some(card => card.uid === ctx.sourceCardUid && card.defId === ENCHANTED_OBJECTS)) return [];
+    if (!canPlayDiscardedEnchantedObject(ctx)) return [];
     return [
         grantContextualExtraMinion(
             { playerId: ctx.playerId, now: ctx.now, matchState: ctx.matchState },
@@ -933,9 +988,7 @@ export function registerBeautyAndTheBeastAbilities(): void {
         optional: true,
         playerContext: 'sourceController',
         baseScoped: false,
-        canTrigger: ctx => wasHandDiscard(ctx)
-            && !!ctx.sourceCardUid
-            && (ctx.discardedCards ?? []).some(card => card.uid === ctx.sourceCardUid && card.defId === ENCHANTED_OBJECTS),
+        canTrigger: canPlayDiscardedEnchantedObject,
     });
     registerTrigger(PETALS_OF_THE_ROSE, 'onCardsDiscarded', petalsOfTheRose, {
         perInstance: true,
@@ -951,13 +1004,14 @@ export function registerBeautyAndTheBeastAbilities(): void {
     });
     registerTrigger(BASE_ENCHANTED_CASTLE, 'onCardsDiscarded', enchantedCastle, {
         perInstance: true,
-        optional: true,
+        optional: false,
         playerContext: 'eventPlayer',
         baseScoped: false,
         canTrigger: ctx => isEnchantedCastleEligibleFromTrigger(ctx, 'trigger-window'),
     });
     registerActiveBaseAbility(BASE_GASTONS_TAVERN, gastonsTavern, {
-        oncePerTurn: false,
-        canUse: ctx => (ctx.state.players[ctx.playerId]?.hand.length ?? 0) > 0,
+        oncePerTurn: true,
+        canUse: ctx => ctx.state.turnOrder[ctx.state.currentPlayerIndex] === ctx.playerId
+            && (ctx.state.players[ctx.playerId]?.hand.length ?? 0) > 0,
     });
 }

@@ -1,11 +1,14 @@
 {
     "stats": {
         "positive": "{{rate}}% Positive",
+        "starsAverage": "{{average}} / 5 stars · {{value}} ratings",
+        "noStars": "No star ratings yet",
         "fewReviews": "Few Reviews",
         "count": "({{count}} reviews)"
     },
     "form": {
-        "label": "Your Review",
+        "label": "Your rating",
+        "stars": "{{value}} stars",
         "placeholder": "Write something...",
         "submit": "Post Review",
         "update": "Update Review",
@@ -35,6 +38,6 @@
     },
     "errors": {
         "contentLength": "Review content cannot exceed 500 characters",
-        "required": "Please select positive or negative"
+        "required": "Please select one to five stars"
     }
 }

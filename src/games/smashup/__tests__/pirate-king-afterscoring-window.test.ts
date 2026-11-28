@@ -100,5 +100,29 @@ describe('pirate_king afterScoring window', () => {
         expect((resolvePirateKing.finalState.sys as any).flowHalted).toBeFalsy();
         expect((resolvePirateKing.finalState.sys as any)._smashupPostScoringBaseRevealDelayUntil).toBeUndefined();
         expect(resolvePirateKing.finalState.core.currentPlayerIndex).toBe(0);
+
+        // 睡眠标记只限制被标记者自己的回合；响应窗口不能把响应者误当成回合玩家。
+        const offTurnState: MatchState<SmashUpCore> = {
+            ...state,
+            core: {
+                ...state.core,
+                players: {
+                    ...state.core.players,
+                    '0': { ...state.core.players['0'], hand: [makeCard('champ-off-turn', 'giant_ant_we_are_the_champions', 'action', '0')] },
+                    '1': { ...state.core.players['1'], hand: [] },
+                },
+                sleepMarkedPlayers: ['0'],
+            },
+        };
+        const offTurnAdvance = runCommandWithFullSystems(offTurnState, {
+            type: 'ADVANCE_PHASE', playerId: '1', payload: undefined,
+        });
+        expect(offTurnAdvance.success).toBe(true);
+        const offTurnKing = getSimpleChoicePrompt(offTurnAdvance.finalState, 'pirate_king_move');
+        const offTurnStay = getPromptOption(offTurnKing, option => option.value?.move === false, 'pirate king stay option');
+        const offTurnResolved = runCommandWithFullSystems(offTurnAdvance.finalState, respondCommand(offTurnStay.id, '0') as SmashUpCommand);
+        expect(offTurnResolved.success).toBe(true);
+        const response = getSimpleChoicePrompt(offTurnResolved.finalState, 'smashup_reaction_choose');
+        expect(getPromptOption(response, option => option.value?.handCardUid === 'champ-off-turn', 'off-turn special action')).toBeDefined();
     });
 });

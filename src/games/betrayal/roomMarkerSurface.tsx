@@ -33,7 +33,8 @@ export function BetrayalRoomMarkerLayerSurface({
         <span
           data-testid={`betrayal-room-discovery-card-${roomId}`}
           data-discovery-kind={discoveryReward}
-          className="pointer-events-none absolute right-2 top-2 z-20 h-8 w-6 overflow-hidden rounded-[3px] border border-[rgba(240,210,154,0.58)] bg-[rgba(13,10,7,0.88)] shadow-[0_0_10px_rgba(240,210,154,0.24)]"
+          data-scene-marker-visual={`marker:discovery:${roomId}`}
+          className="sr-only"
           title={`${discoveryReward === "event" ? "事件" : discoveryReward === "omen" ? "预兆" : "物品"}牌堆`}
         >
           <OptimizedImage
@@ -48,7 +49,8 @@ export function BetrayalRoomMarkerLayerSurface({
       {hasMarker("obstacle") ? (
         <span
           data-testid={`betrayal-room-marker-${roomId}-obstacle`}
-          className="pointer-events-none absolute bottom-2 left-2 z-20 grid h-6 w-6 place-items-center rounded-[5px] border border-[#b8914f] bg-[rgba(20,14,9,0.84)] shadow-[0_0_12px_rgba(184,145,79,0.42)]"
+          data-scene-marker-visual={`marker:obstacle:${roomId}`}
+          className="sr-only"
           title={t("board.rooms.obstacle")}
         >
           <OptimizedImage
@@ -63,7 +65,8 @@ export function BetrayalRoomMarkerLayerSurface({
       {hasMarker("secretPassage") ? (
         <span
           data-testid={`betrayal-room-marker-${roomId}-secret-passage`}
-          className="pointer-events-none absolute bottom-2 left-9 z-20 grid h-6 w-6 place-items-center rounded-[5px] border border-[#71b7aa] bg-[rgba(7,22,20,0.84)] shadow-[0_0_12px_rgba(113,183,170,0.42)]"
+          data-scene-marker-visual={`marker:passage:${roomId}`}
+          className="sr-only"
           title={t("board.rooms.secretPassage")}
         >
           <OptimizedImage
@@ -78,7 +81,8 @@ export function BetrayalRoomMarkerLayerSurface({
       {hasMarker("blessing") ? (
         <span
           data-testid={`betrayal-room-marker-${roomId}-blessing`}
-          className="pointer-events-none absolute bottom-2 left-16 z-20 grid h-6 w-6 place-items-center rounded-[5px] border border-[#d8cf78] bg-[rgba(28,25,9,0.84)] shadow-[0_0_12px_rgba(216,207,120,0.42)]"
+          data-scene-marker-visual={`marker:blessing:${roomId}`}
+          className="sr-only"
           title={t("board.rooms.blessing")}
         >
           <OptimizedImage
@@ -97,15 +101,18 @@ export function BetrayalRoomMarkerLayerSurface({
         >
           {hauntTokens.map((token) => {
             const isMummySarcophagusToken = token.id === "mummy-sarcophagus";
+            const isResearchToken = token.id === `dust-research-token-${roomId}`;
+            const isEssenceToken = token.id.startsWith("magic-camera-essence-hero-");
             return (
               <span
                 key={token.id}
                 data-testid={`betrayal-room-haunt-token-${roomId}-${token.id}`}
+                data-scene-marker-visual={isResearchToken ? `marker:research:${roomId}` : isEssenceToken ? `marker:essence:${token.ownerPlayerId}` : undefined}
                 data-token-kind={token.kind}
                 data-token-status={token.status ?? undefined}
                 data-token-owner-player-id={token.ownerPlayerId ?? undefined}
                 title={token.label}
-                className={isMummySarcophagusToken ? "sr-only" : `grid h-7 min-w-7 place-items-center rounded-full border px-1 text-[10px] font-black leading-none ${
+                className={isMummySarcophagusToken || isResearchToken || isEssenceToken ? "sr-only" : `grid h-7 min-w-7 place-items-center rounded-full border px-1 text-[10px] font-black leading-none ${
                   isMummySarcophagusToken
                     ? "border-[#c3b293] bg-[radial-gradient(circle_at_35%_28%,rgba(232,221,196,0.94),rgba(139,119,82,0.90)_52%,rgba(44,34,22,0.94))] text-[#1f1710] shadow-[0_0_0_1px_rgba(20,12,5,0.88),0_0_14px_rgba(195,178,147,0.44)]"
                     : "border-[#d8c477] bg-[radial-gradient(circle_at_35%_28%,rgba(255,249,190,0.95),rgba(177,142,68,0.92)_52%,rgba(53,37,18,0.94))] text-[#211407] shadow-[0_0_0_1px_rgba(20,12,5,0.88),0_0_14px_rgba(238,220,126,0.48)]"
@@ -113,7 +120,7 @@ export function BetrayalRoomMarkerLayerSurface({
               >
                 {isMummySarcophagusToken
                   ? t("board.hauntTokens.sarcophagusShort")
-                  : t("board.hauntTokens.researchTokenShort")}
+                  : isEssenceToken ? t("board.hauntTokens.essence") : t("board.hauntTokens.researchTokenShort")}
               </span>
             );
           })}

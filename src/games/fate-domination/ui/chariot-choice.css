@@ -1,4 +1,4 @@
-.fd-chariot-choice { position:absolute; z-index:26; left:50%; top:12%; transform:translateX(-50%); color:#f7e8bd; text-align:center; }
+.fd-chariot-choice { position:absolute; z-index:26; left:50%; top:50%; transform:translate(-50%,-50%); color:#f7e8bd; text-align:center; }
 .fd-chariot-choice p { display:inline-block; margin:0 0 8px; padding:5px 10px; background:#101717ed; }
 .fd-chariot-choice > div { display:flex; gap:12px; }
 .fd-chariot-card { position:relative; width:clamp(120px,12vw,190px); }

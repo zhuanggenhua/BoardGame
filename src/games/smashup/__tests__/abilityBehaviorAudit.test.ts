@@ -126,12 +126,13 @@ function getDeclaredPlayEntrySubject(actionDef: ActionCardDef): EntrySubject | u
 function inferPlayTargetMinionController(effectText: string): 'self' | 'opponent' | undefined {
     const normalized = normalizeAuditText(effectText);
     const firstClause = normalized.split(/[。；;]/)[0] ?? normalized;
-    if (/不由你控制[^。；;，,]*(随从|仆从)/.test(firstClause)) return 'opponent';
-    if (/(其他玩家|另一位玩家|对手|敌方|另一个玩家)[^。；;，,]*(随从|仆从)/.test(firstClause)) return 'opponent';
-    if (/(?:你的|你控制的|由你控制的|己方)(?:的)?(?:一个|一名|其他|另一个)?(?:的)?(?:随从|仆从)/.test(firstClause)
-        || /(?:一个|一名|其他|另一个)(?:你的|你控制的|由你控制的|己方)(?:的)?(?:随从|仆从)/.test(firstClause)) {
-        return 'self';
-    }
+
+    // “在有特定基地条件的己方随从上”会先提到对手随从，但附着目标仍是后面的己方随从。
+    if (/基地上(?:的)?你的(?:一个|一名)?(?:随从|仆从)/.test(firstClause)) return 'self';
+    const selfTargetIndex = firstClause.search(/(?:一个你的|一名你的|你的|你控制的|由你控制的|己方)(?:的)?(?:一个|一名|其他|另一个)?(?:的)?(?:随从|仆从)/);
+    const opponentTargetIndex = firstClause.search(/(?:不由你控制的|由其他玩家(?:打出的)?|其他玩家的|其他玩家|另一位玩家|对手的|敌方的|对手|敌方)[^，,。；;]{0,10}(?:随从|仆从)/);
+    if (selfTargetIndex >= 0 && (opponentTargetIndex < 0 || selfTargetIndex < opponentTargetIndex)) return 'self';
+    if (opponentTargetIndex >= 0) return 'opponent';
     return undefined;
 }
 
@@ -650,6 +651,13 @@ beforeAll(() => {
 // ============================================================================
 
 describe('SmashUp 能力行为审计', () => {
+    it('目标控制者推断读取附着目标而不是前置基地条件或后续决斗目标', () => {
+        expect(inferPlayTargetMinionController('一个你的随从和同一基地上的其他玩家的随从决斗。')).toBe('self');
+        expect(inferPlayTargetMinionController('打在一个没有其他玩家随从的基地上你的随从身上。')).toBe('self');
+        expect(inferPlayTargetMinionController('选择一个刚由其他玩家打出的随从。')).toBe('opponent');
+        expect(inferPlayTargetMinionController('摧毁一个不由你控制的随从，其力量小于或等于你在同基地的随从数量。')).toBe('opponent');
+    });
+
     describe('能力 runtime 迁移边界', () => {
         it('遗留 registerAbility 仅允许存在于明确未迁完的旧能力文件', () => {
             const allowedLegacyFiles = [

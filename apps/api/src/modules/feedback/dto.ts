@@ -515,6 +515,9 @@ export class FeedbackConfigProposalDto {
 }
 
 export class CreateFeedbackDto {
+    @IsBoolean()
+    @IsOptional()
+    externalPublic?: boolean;
     @IsString()
     @IsNotEmpty()
     content!: string;
@@ -703,6 +706,10 @@ export class UpdateFeedbackStatusDto {
 }
 
 export class QueryFeedbackDto {
+    @IsOptional()
+    @Transform(({ value }: { value: unknown }) => parseBoolean(value))
+    @IsBoolean()
+    externalPublic?: boolean;
     @IsOptional()
     page?: number;
 

@@ -12,7 +12,7 @@ function actionController(action: OngoingActionOnBase): PlayerId {
 }
 
 /** 权威状态中玩家拥有的随从牌名；不含已移出游戏的牌。 */
-function ownedMinionNames(core: SmashUpCore, ownerId: PlayerId): string[] {
+export function ownedMinionNames(core: SmashUpCore, ownerId: PlayerId): string[] {
     const names = new Set<string>();
     const add = (defId: string, owner: PlayerId) => {
         const def = getCardDef(defId);
@@ -50,6 +50,14 @@ export function countNamedBaseActions(core: SmashUpCore, baseIndex: number, defI
 export function projectPublicCardNames(core: SmashUpCore, bases: BaseInPlay[]): BaseInPlay[] {
     return bases.map(base => ({
         ...base,
+        minions: base.minions.map(minion => {
+            const owner = minion.metadata?.teensAbeFrohmanPlayerId;
+            if (typeof owner !== 'string') return minion;
+            return {
+                ...minion,
+                metadata: { ...minion.metadata, teensAbeFrohmanProjectedNames: ownedMinionNames(core, owner) },
+            };
+        }),
         ongoingActions: base.ongoingActions.map(action => {
             if (!isSameNameDefId(action.defId, GRIMMS_BLESSING) || isCardSuppressed(core, action.uid)) return action;
             const controller = actionController(action);

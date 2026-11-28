@@ -1,6 +1,7 @@
 import { test, expect } from '../framework';
 import type { Page } from '@playwright/test';
 import { setChineseLocale } from '../helpers/common';
+import { captureEvidenceSourceIdentity } from '../framework/sourceIdentity';
 
 type InteractionOption = {
   id: string;
@@ -139,6 +140,86 @@ test.describe('大杀四方文化冲击格林童话真实入口验证', () => {
     await game.screenshot('01-格林童话-派系选择页图集可见', testInfo);
   });
 
+  test('翘课天才计入牌库中的搭档并显示汉瑟力量', async ({ page, game }, testInfo) => {
+    test.setTimeout(120000);
+    await setChineseLocale(page.context());
+    await game.openTestGame('smashup', {
+      p0: 'grimms_fairy_tales,teens', p1: 'pirates,ninjas',
+      skipFactionSelect: true, skipInitialization: false, seed: 20260714,
+    }, 45000);
+    await game.setupScene({
+      gameId: 'smashup', currentPlayer: '0', phase: 'playCards',
+      player0: {
+        hand: [], deck: [{ uid: 'gretel-deck', defId: 'grimms_fairy_tales_gretel', type: 'minion', owner: '0' }],
+        discard: [], factions: ['grimms_fairy_tales', 'teens'], minionsPlayed: 0, minionLimit: 1, actionsPlayed: 0, actionLimit: 1, vp: 0,
+      },
+      player1: { hand: [], deck: [], discard: [], factions: ['pirates', 'ninjas'], minionsPlayed: 0, minionLimit: 1, actionsPlayed: 0, actionLimit: 1, vp: 0 },
+      bases: [{ defId: 'base_halloween_town', minions: [
+        { uid: 'hansel', defId: 'grimms_fairy_tales_hansel', owner: '0', controller: '0', power: 2 },
+        { uid: 'abe-host', defId: 'pirate_first_mate', owner: '0', controller: '0', power: 2,
+          attachedActions: [{ uid: 'abe', defId: 'teens_abe_frohman', ownerId: '0', talentUsed: false }] },
+      ] }, { defId: 'base_woodland_cottage', minions: [] }],
+    });
+    await game.waitForPhase('playCards');
+    await dismissSpotlightIfPresent(page);
+    const host = page.locator('[data-minion-uid="abe-host"]');
+    await expect(host).toBeVisible();
+    await expect(page.getByTestId('su-minion-power-badge-hansel')).toHaveCount(0);
+    await host.hover();
+    await dismissSpotlightIfPresent(page);
+    await host.hover();
+    const ability = page.locator('[data-attached-action-uid="abe"]');
+    await expect(ability).toBeVisible();
+    await game.screenshot('翘课天才-发动前', testInfo);
+    await ability.click();
+    await expect.poll(async () => {
+      const state = await game.getState();
+      return state.core.bases[0].minions.find((minion: { uid: string }) => minion.uid === 'abe-host')?.metadata?.teensAbeFrohmanPlayerId;
+    }, { timeout: 10000 }).toBe('0');
+    await expect(page.getByTestId('su-minion-power-badge-hansel')).toHaveText('+2');
+    await host.hover();
+    await expect(ability).toBeVisible();
+    await game.screenshot('翘课天才-发动后汉瑟加力', testInfo);
+  });
+
+  test('团队合作无匹配牌时仍可选择并解释原因', async ({ page, game }, testInfo) => {
+    test.setTimeout(120000);
+    await setChineseLocale(page.context());
+    await game.openTestGame('smashup', {
+      p0: 'grimms_fairy_tales,aliens', p1: 'pirates,ninjas',
+      skipFactionSelect: true, skipInitialization: false, seed: 20260714,
+    }, 45000);
+    await game.setupScene({
+      gameId: 'smashup', currentPlayer: '0', phase: 'playCards',
+      player0: {
+        hand: [{ uid: 'teamwork', defId: 'grimms_fairy_tales_teamwork', type: 'action', owner: '0' }],
+        deck: [], discard: [], factions: ['grimms_fairy_tales', 'aliens'],
+        minionsPlayed: 0, minionLimit: 1, actionsPlayed: 0, actionLimit: 1, vp: 0,
+      },
+      player1: { hand: [], deck: [], discard: [], factions: ['pirates', 'ninjas'], minionsPlayed: 0, minionLimit: 1, actionsPlayed: 0, actionLimit: 1, vp: 0 },
+      bases: [{ defId: 'base_halloween_town', minions: [
+        { uid: 'hansel', defId: 'grimms_fairy_tales_hansel', owner: '0', controller: '0', power: 2 },
+        { uid: 'gretel', defId: 'grimms_fairy_tales_gretel', owner: '0', controller: '0', power: 2 },
+      ] }, { defId: 'base_woodland_cottage', minions: [] }],
+    });
+    await game.waitForPhase('playCards');
+    await captureEvidenceSourceIdentity(page, 'smashup');
+    await page.locator('[data-card-uid="teamwork"]').first().hover();
+    await game.screenshot('团队合作-原反馈场景出牌前', testInfo);
+    await game.playCard('grimms_fairy_tales_teamwork');
+    await game.waitForInteraction('grimms_fairy_tales_teamwork', 10000);
+    await game.screenshot('团队合作-选择场上随从', testInfo);
+    await game.selectInteractionOptionBy(option => optionHasMinionUid(option, 'hansel'), '选择汉瑟');
+    await game.waitForInteraction('grimms_fairy_tales_teamwork_zones', 10000);
+    await game.screenshot('团队合作-选择搜索牌区', testInfo);
+    await game.selectInteractionOptionBy(option => (option.value as { zones?: string[] })?.zones?.length === 1 && (option.value as { zones?: string[] }).zones?.[0] === 'discard', '搜索弃牌堆');
+    await expect(page.getByText('所选牌区中没有所选随从能力提到的随从。')).toBeVisible({ timeout: 10000 });
+    await game.screenshot('团队合作-没有匹配牌提示', testInfo);
+    await game.waitForNoInteraction(10000);
+    const identity = await captureEvidenceSourceIdentity(page, 'smashup');
+    await testInfo.attach('source-identity', { body: JSON.stringify(identity, null, 2), contentType: 'application/json' });
+  });
+
   test('团队合作可从真实打牌入口检索并额外打出格雷特', async ({ page, game }, testInfo) => {
     test.setTimeout(120000);
     await setChineseLocale(page.context());
@@ -192,6 +273,7 @@ test.describe('大杀四方文化冲击格林童话真实入口验证', () => {
     });
 
     await game.waitForPhase('playCards');
+    await captureEvidenceSourceIdentity(page, 'smashup');
     await assertCardVisualReady(page, 'teamwork');
     await assertCardVisualReady(page, 'hansel');
     await game.screenshot('02-团队合作-触发前', testInfo);
@@ -203,6 +285,9 @@ test.describe('大杀四方文化冲击格林童话真实入口验证', () => {
       option => optionHasMinionUid(option, 'hansel'),
       '团队合作选择汉瑟作为能力文字来源',
     );
+
+    await game.waitForInteraction('grimms_fairy_tales_teamwork_zones', 10000);
+    await game.selectInteractionOptionBy(option => (option.value as { zones?: string[] })?.zones?.length === 1 && (option.value as { zones?: string[] }).zones?.[0] === 'deck', '搜索牌库');
 
     await game.waitForInteraction('grimms_fairy_tales_teamwork_card', 10000);
     await game.screenshot('04-团队合作-选择匹配随从处理方式', testInfo);
@@ -231,6 +316,8 @@ test.describe('大杀四方文化冲击格林童话真实入口验证', () => {
     });
     await assertCardVisualReady(page, 'deck-gretel');
     await game.screenshot('05-团队合作-格雷特额外打出结算后', testInfo);
+    const identity = await captureEvidenceSourceIdentity(page, 'smashup');
+    await testInfo.attach('source-identity', { body: JSON.stringify(identity, null, 2), contentType: 'application/json' });
   });
 
   test('一篮子好东西从真实打牌入口将行动放到牌库顶', async ({ page, game }, testInfo) => {

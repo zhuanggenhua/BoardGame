@@ -7,8 +7,8 @@
 import {
  registerAbility, registerAbilityProgram } from '../domain/abilityRegistry';
 import type { AbilityContext, AbilityResult } from '../domain/abilityRegistry';
-import { addTempPower, getMinionPower, buildMinionTargetOptions, buildBaseTargetOptions, buildFieldSourceToBaseTargetOptions, buildFieldSourceTargetPromptConfig, applySemanticMinionEffectBatch, buildAbilityFeedback, findMinionOnBases, buildPlayerTargetOptions, buildActionMinionTargetOptions, buildValidatedDestroyEvents, buildValidatedMoveEvents } from '../domain/abilityHelpers';
-import type { SmashUpEvent, MinionCardDef, SmashUpCore } from '../domain/types';
+import { addTempPower, getMinionPower, buildMinionTargetOptions, buildBaseTargetOptions, buildFieldSourceToBaseTargetOptions, buildFieldSourceTargetPromptConfig, applySemanticMinionEffectBatch, buildAbilityFeedback, findMinionOnBases, buildPlayerTargetOptions, buildActionMinionTargetOptions, buildValidatedDestroyEvents, buildValidatedMoveEvents, markSimultaneousDestroyBatch } from '../domain/abilityHelpers';
+import { SU_EVENTS, type SmashUpEvent, type MinionCardDef, type SmashUpCore, type MinionDestroyedEvent } from '../domain/types';
 import { createSimpleChoice } from '../../../engine/systems/InteractionSystem';
 import type { InteractionDescriptor } from '../../../engine/systems/InteractionSystem';
 import { getCardDef, getBaseDef } from '../data/cards';
@@ -16,6 +16,8 @@ import { registerTrigger } from '../domain/ongoingEffects';
 import type { TriggerContext, TriggerResult } from '../domain/ongoingEffects';
 import { FACTION_DISPLAY_NAMES } from '../domain/ids';
 import { getOpponentLabel, resolveLiveBaseIndex } from '../domain/utils';
+import { markActionEffectEvents, readActionEffectOrigin } from '../domain/actionEffectProvenance';
+import { destroyBatchReplacementResolved, reduceDestroyBatchFrame } from '../domain/destroyBatchFrame';
 import {
     createAbilityRuntimeContinuation,
     type AbilityProgram,
@@ -74,6 +76,7 @@ type PirateBuccaneerMovePromptContext = PiratePromptContext & {
     fromBaseIndex: number;
     ownerId?: string;
     controllerId?: string;
+    destroySource?: TriggerContext['destroySource'];
 };
 
 type PirateKingMoveEntry = {
@@ -383,6 +386,7 @@ function buccaneerOnDestroyed(ctx: TriggerContext): SmashUpEvent[] | TriggerResu
             fromBaseIndex: baseIndex,
             ownerId,
             controllerId,
+            destroySource: ctx.destroySource,
         }),
     );
     return { events: result.events, matchState: result.matchState ?? ctx.matchState };
@@ -662,7 +666,7 @@ const pirateBroadsideChoosePlayerPromptProgram = createPromptProgram<PirateBroad
             { sourceId: 'pirate_broadside_choose_player', targetType: 'player', autoResolveIfSingle: false, titleKey: 'ui.pirate_broadside_choose_player_title' },
         );
     },
-    onResolve: ({ state, playerId, value, timestamp }) => {
+    onResolve: ({ state, playerId, value, timestamp, interactionData }) => {
         const { baseIndex, targetPlayerId } = value as { baseIndex?: number; targetPlayerId?: string };
         if (baseIndex === undefined || !targetPlayerId) return { events: [] };
         const base = state.core.bases[baseIndex];
@@ -684,7 +688,14 @@ const pirateBroadsideChoosePlayerPromptProgram = createPromptProgram<PirateBroad
                 }));
             }
         }
-        return { events };
+        const origin = readActionEffectOrigin(interactionData);
+        if (!origin) return { events };
+        const id = `${origin.instanceId}:destroy:pirate_broadside`;
+        const marked = markActionEffectEvents(markSimultaneousDestroyBatch(events, id), origin, state.core);
+        const members = marked.filter((event): event is MinionDestroyedEvent => event.type === SU_EVENTS.MINION_DESTROYED && event.payload.destroyBatch?.id === id);
+        if (members.length < 2) return { events: marked };
+        const opened = { type: SU_EVENTS.DESTROY_BATCH_OPENED, payload: { id, parentFrameId: origin.instanceId, members }, timestamp } as const;
+        return { events: [opened, ...marked], matchState: reduceDestroyBatchFrame(state, opened) };
     },
 });
 
@@ -1389,7 +1400,7 @@ const pirateBuccaneerMovePromptProgram = createPromptProgram<PirateBuccaneerMove
                 baseDefId: context.matchState.core.bases[i].defId,
             });
         }
-        return createAbilityRuntimeSimpleChoice(
+        const interaction = createAbilityRuntimeSimpleChoice(
             `buccaneer_move_${context.minionUid}_${context.now}`,
             context.playerId,
             '海盗：选择移动到哪个基地',
@@ -1406,8 +1417,10 @@ const pirateBuccaneerMovePromptProgram = createPromptProgram<PirateBuccaneerMove
                 autoResolveIfSingle: false,
             },
         );
+        (interaction.data as Record<string, unknown>).destroyBatchInteractionId = interaction.id;
+        return interaction;
     },
-    onResolve: ({ state, context, value, timestamp }) => {
+    onResolve: ({ state, context, value, timestamp, interactionData }) => {
         const selected = value as {
             minionUid?: string;
             minionDefId?: string;
@@ -1422,8 +1435,7 @@ const pirateBuccaneerMovePromptProgram = createPromptProgram<PirateBuccaneerMove
         const fromBaseIndex = context?.fromBaseIndex ?? selected?.fromBaseIndex;
         const fallbackPlayerId = context?.playerId ?? state.sys.interaction?.current?.playerId;
         if (!minionUid || !minionDefId || fromBaseIndex === undefined) return { events: [] };
-        return {
-            events: buildValidatedMoveEvents(state, {
+        const moveEvents = buildValidatedMoveEvents(state, {
                 minionUid,
                 minionDefId,
                 fromBaseIndex,
@@ -1439,8 +1451,9 @@ const pirateBuccaneerMovePromptProgram = createPromptProgram<PirateBuccaneerMove
                     ownerId: context?.ownerId ?? fallbackPlayerId,
                     controllerId: context?.controllerId ?? fallbackPlayerId,
                 },
-            }),
-        };
+            });
+        return { events: [...destroyBatchReplacementResolved(context?.destroySource?.destroyBatch, interactionData, timestamp), ...moveEvents, ...(context?.destroySource?.destroyBatch && moveEvents.some(event => event.type === SU_EVENTS.MINION_MOVED)
+            ? [{ type: SU_EVENTS.DESTROY_BATCH_MEMBER_RESOLVED, payload: { id: context.destroySource.destroyBatch.id, minionUid, outcome: 'prevented' as const }, timestamp } as SmashUpEvent] : [])] };
     },
 });
 

@@ -6,6 +6,7 @@ export interface GameSubmissionDraft {
     url: string;
     category: string;
     gameMode?: import('../shared/gameCategories').GameMode;
+    bestPlayers?: number[];
     minPlayers?: number;
     maxPlayers?: number;
     durationMinutes?: number;
@@ -24,6 +25,7 @@ export interface GameSubmissionRecord extends GameSubmissionDraft {
     reviewComment: string;
     gameId?: string;
     reviewRevision?: string;
+    deletionPendingAt?: string;
     updatedAt: string;
 }
 async function request<T>(token: string, path: string, method = 'GET', data?: GameSubmissionDraft | FormData): Promise<T> {
@@ -41,6 +43,7 @@ async function request<T>(token: string, path: string, method = 'GET', data?: Ga
     return body as T;
 }
 export const listGameSubmissions = (token: string) => request<{ items: GameSubmissionRecord[] }>(token, '');
+export const unpublishGameSubmission = (token: string, id: string) => request<{ unpublished: boolean }>(token, `/${encodeURIComponent(id)}/unpublish`, 'POST');
 export const deleteGameSubmission = (token: string, id: string) => request<{ deleted: boolean }>(token, `/${encodeURIComponent(id)}`, 'DELETE');
 export const saveGameSubmission = (token: string, data: GameSubmissionDraft, id?: string) => request<GameSubmissionRecord>(token, id ? `/${encodeURIComponent(id)}` : '', id ? 'PUT' : 'POST', data);
 export const saveWebZipSubmission = (token: string, data: Omit<GameSubmissionDraft, 'url'>, file: File, id?: string) => {

@@ -389,25 +389,25 @@ function HomeV2ReviewsPanel({
                     <div className={`border-y border-[rgba(105,66,37,0.28)] ${compact ? 'py-[8px]' : 'py-[14px]'}`}>
                         <div className={`flex items-end justify-between ${compact ? 'gap-[10px]' : 'gap-[20px]'}`}>
                             <div className={compact ? 'text-[21px] font-bold leading-none text-[#3f2718]' : 'text-[clamp(36px,2.4vw,46px)] font-bold leading-none text-[#3f2718]'}>
-                                {stats ? `${stats.rate}%` : '--'}
+                                {stats?.averageStars != null ? `${stats.averageStars.toFixed(1)} / 5` : '--'}
                             </div>
                             <div className={compact ? 'text-right text-[8.8px] font-semibold leading-[1.1] text-[#6e4a32]' : 'text-right text-[clamp(12px,0.9vw,14px)] font-semibold text-[#6e4a32]'}>
-                                {stats ? `${stats.positive}/${stats.total}` : t('lobby:homeV2.reviews.empty', { defaultValue: '暂无评论' })}
+                                {stats ? `${stats.starCount} ★` : t('lobby:homeV2.reviews.empty', { defaultValue: '暂无评论' })}
                             </div>
                         </div>
                         <div className={compact ? 'mt-[6px] h-[5px] overflow-hidden rounded-full bg-[rgba(105,66,37,0.16)]' : 'mt-[10px] h-[7px] overflow-hidden rounded-full bg-[rgba(105,66,37,0.16)]'}>
-                            <div className="h-full rounded-full bg-[#315c27]" style={{ width: `${stats?.rate ?? 0}%` }} />
+                            <div className="h-full rounded-full bg-[#315c27]" style={{ width: `${(stats?.averageStars ?? 0) * 20}%` }} />
                         </div>
                     </div>
                     {reviews.length === 0 ? (
                         <HomeV2EmptyNote>{t('lobby:homeV2.reviews.empty', { defaultValue: '暂无评论' })}</HomeV2EmptyNote>
                     ) : (
                         reviews.map((review) => (
-                            <article key={review._id} className={`border-b border-[rgba(105,66,37,0.24)] ${compact ? 'pb-[8px]' : 'pb-[12px]'}`}>
+                            <article key={review.id} className={`border-b border-[rgba(105,66,37,0.24)] ${compact ? 'pb-[8px]' : 'pb-[12px]'}`}>
                                 <div className={`flex items-center justify-between ${compact ? 'gap-[10px]' : 'gap-[16px]'}`}>
-                                    <div className={compact ? 'truncate text-[10px] font-bold text-[#3f2718]' : 'truncate text-[clamp(15px,1.06vw,18px)] font-bold text-[#3f2718]'}>{review.user.username}</div>
+                                    <div className={compact ? 'truncate text-[10px] font-bold text-[#3f2718]' : 'truncate text-[clamp(15px,1.06vw,18px)] font-bold text-[#3f2718]'}>{review.user?.username ?? '—'}</div>
                                     <div className={`${compact ? 'text-[8.5px]' : 'text-[clamp(12px,0.88vw,14px)]'} shrink-0 font-semibold ${review.isPositive ? 'text-[#315c27]' : 'text-[#8a3f2a]'}`}>
-                                        {review.isPositive
+                                        {review.starRating ? `${review.starRating} / 5 ★` : review.isPositive
                                             ? t('lobby:homeV2.reviews.recommend', { defaultValue: '推荐' })
                                             : t('lobby:homeV2.reviews.not_recommend', { defaultValue: '不推荐' })}
                                     </div>

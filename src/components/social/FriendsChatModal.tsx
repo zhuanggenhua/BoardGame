@@ -7,7 +7,7 @@ import { motion } from 'framer-motion';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
 import { FRIENDS_CHAT_DETAIL_CONTENT_CLASS } from './layoutContracts';
-import { SYSTEM_NOTIFICATION_ID } from './constants';
+import { GAME_FEEDBACK_NOTIFICATION_ID, SYSTEM_NOTIFICATION_ID } from './constants';
 import { useAuthModalSession } from '../../hooks/ui/useAuthModalSession';
 
 type ModalViewportCssVars = {
@@ -118,8 +118,8 @@ export const FriendsChatModal = ({ isOpen, onClose, inviteData, initialFriendId 
                                 <span className="font-bold text-parchment-base-text ml-2">{t('common:back')}</span>
                             </div>
                             <div className={FRIENDS_CHAT_DETAIL_CONTENT_CLASS}>
-                                {selectedFriendId === SYSTEM_NOTIFICATION_ID ? (
-                                    <SystemNotificationView />
+                                {selectedFriendId === SYSTEM_NOTIFICATION_ID || selectedFriendId === GAME_FEEDBACK_NOTIFICATION_ID ? (
+                                    <SystemNotificationView kind={selectedFriendId === GAME_FEEDBACK_NOTIFICATION_ID ? 'feedback' : 'system'} />
                                 ) : (
                                     <ChatWindow targetUserId={selectedFriendId} inviteData={inviteData} />
                                 )}

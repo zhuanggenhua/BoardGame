@@ -108,6 +108,7 @@ import {
     isMageWarsWallSpell,
     isMageWarsArenaObjectRestrained,
     resolveMageWarsSpellCastChoiceFamily,
+    resolveMageWarsObjectEffectiveArmor,
     resolveMageWarsObjectEffectiveLife,
 } from './domain/spellRules';
 import { hasTemporaryQuickActionAfterMove } from './domain/temporaryTraits';
@@ -174,7 +175,7 @@ import {
     type MageWarsTurnMainActionModel,
 } from './ui/turnMainActionModel';
 import { useMageWarsPlanningDraft } from './ui/useMageWarsPlanningDraft';
-import { getMageWarsTutorialPlan, getMageWarsTutorialPresentation, MageWarsTutorial } from './tutorial';
+import { getMageWarsTutorialAttackSummary, getMageWarsTutorialPlan, getMageWarsTutorialPresentation, MageWarsTutorial } from './tutorial';
 
 type Props = GameBoardProps<MageWarsCore>;
 
@@ -1814,7 +1815,7 @@ function ArenaAttachmentCard({
             />
             {boundSpellPreviewRef && boundSpellName ? (
                 <span
-                    className="pointer-events-none absolute inset-x-[8%] bottom-0 top-[18%] z-10 overflow-hidden rounded-[0.1rem] shadow-[0_8px_16px_rgba(0,0,0,0.42)]"
+                    className="pointer-events-none absolute bottom-0 left-[46%] right-0 top-[45%] z-10 overflow-hidden rounded-[0.1rem] shadow-[0_8px_16px_rgba(0,0,0,0.42)]"
                     data-testid="mage-wars-bound-spell-overlay"
                     data-bound-spell-card-id={boundSpellCardId}
                 >
@@ -4120,6 +4121,22 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
         phaseActorId,
         turnNumber: core.turnNumber,
     });
+    const tutorialStepId = G.sys.tutorial.active ? G.sys.tutorial.step?.id : undefined;
+    const tutorialAttackSummary = tutorialStepId === 'opening-enemy-attack-result'
+        ? getMageWarsTutorialAttackSummary(G.sys.eventStream.entries, MAGE_WARS_TUTORIAL_UNICORN, MAGE_WARS_TUTORIAL_WOLF)
+        : tutorialStepId === 'opening-end-attack'
+            ? getMageWarsTutorialAttackSummary(G.sys.eventStream.entries, MAGE_WARS_TUTORIAL_WOLF, MAGE_WARS_TUTORIAL_UNICORN)
+            : null;
+    const tutorialAttackTarget = tutorialStepId === 'opening-enemy-attack-result'
+        ? core.objects[MAGE_WARS_TUTORIAL_WOLF]
+        : tutorialStepId === 'opening-end-attack' ? core.objects[MAGE_WARS_TUTORIAL_UNICORN] : undefined;
+    const tutorialAttackLife = tutorialAttackTarget ? resolveMageWarsObjectEffectiveLife(core, tutorialAttackTarget) : 0;
+    const tutorialAttackOptions = tutorialAttackSummary && tutorialAttackTarget ? {
+        ...tutorialAttackSummary,
+        armor: resolveMageWarsObjectEffectiveArmor(core, tutorialAttackTarget),
+        remaining: Math.max(0, tutorialAttackLife - tutorialAttackTarget.damage),
+        life: tutorialAttackLife,
+    } : null;
     const tutorialPresentation = getMageWarsTutorialPresentation(
         G.sys.tutorial.active ? G.sys.tutorial.step : undefined,
         {
@@ -4127,6 +4144,13 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
             selectedMageId,
             selectedSpellCardId,
             pendingWallEdgeId,
+            pendingSpellTargetObjectId: pendingSpellCastSelection?.kind === 'object' ? pendingSpellCastSelection.objectId : null,
+            selectedAttackProfileId: attackProfileSelection?.objectId === selectedObjectId ? attackProfileSelection.profileId : null,
+            attackResultContent: tutorialAttackOptions
+                ? tutorialStepId === 'opening-enemy-attack-result'
+                    ? t('tutorial.singleMatch.opening-enemy-attack-result-summary', tutorialAttackOptions)
+                    : t('tutorial.singleMatch.opening-end-attack-summary', tutorialAttackOptions)
+                : null,
             plannedSpells: selectedPlanningSpellCardIds,
             pendingAnimation: G.sys.tutorial.pendingAnimationAdvance === true,
         },

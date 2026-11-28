@@ -119,8 +119,9 @@ function resolveTriggeredFxTargetDefId(
 function isImmediateExtraPromptFamilyActive(
   G: MatchState<SmashUpCore>,
   playerId: string,
-  limitType: 'minion' | 'action',
+    limitType: 'minion' | 'action' | 'flexibleCard',
 ): boolean {
+  if (limitType === 'flexibleCard') return false;
   const current = G.sys.interaction?.current;
   if (current?.playerId !== playerId) return false;
   const data = current?.data as { sourceId?: unknown } | undefined;
@@ -300,13 +301,15 @@ export function useGameEvents({
             setFeedbacks(prev => [...prev, {
               id: `fb-${uidCounter++}`,
               playerId: payload.playerId,
-              messageKey: payload.limitType === 'minion'
-                ? isWaitingForOwnInteraction
-                  ? 'ui.extra_minion_granted_after_interaction'
-                  : 'ui.extra_minion_granted'
-                : isWaitingForOwnInteraction
-                  ? 'ui.extra_action_granted_after_interaction'
-                  : 'ui.extra_action_granted',
+              messageKey: payload.limitType === 'flexibleCard'
+                ? 'ui.extra_flexible_cards_granted'
+                : payload.limitType === 'minion'
+                  ? isWaitingForOwnInteraction
+                    ? 'ui.extra_minion_granted_after_interaction'
+                    : 'ui.extra_minion_granted'
+                  : isWaitingForOwnInteraction
+                    ? 'ui.extra_action_granted_after_interaction'
+                    : 'ui.extra_action_granted',
               messageParams: { count: payload.delta },
               tone: 'info',
             }]);

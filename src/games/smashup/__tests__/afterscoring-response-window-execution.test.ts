@@ -395,7 +395,7 @@ describe('afterScoring 响应窗口中打出卡牌的执行', () => {
         const prompt = getSimpleChoicePrompt(resolved.state);
         expect(prompt?.sourceId).toBe('giant_ant_we_are_the_champions_choose_source');
         expect(resolved.state.core.players['0'].hand.some(card => card.uid === 'card-1')).toBe(false);
-        expect(resolved.state.core.players['0'].discard.some(card => card.uid === 'card-1')).toBe(true);
+        expect(resolved.state.core.resolvingActions?.some(entry => entry.card.uid === 'card-1')).toBe(true);
     });
 
     it('只有 frame-backed reaction frame 时打出"我们乃最强"也应立即执行能力', () => {

@@ -227,13 +227,14 @@ export const FateDominationBoard: React.FC<Props> = ({ G, dispatch, playerID, ma
             abilityAvailable: abilityAvailable(id,skill.id) }));
     };
     const targets = interactionBlocked ? [] : movement.intent ? movement.targets : deployment.targets;
+    const movementSubmissionRef = React.useRef<LocationId | null>(null);
     const executeLocation=(id:LocationId,slot?:number|null)=>{
         if(interactionBlocked){reject(t('feedback.resolveChoice'));return;}
         const command=movement.intent?movement.commandFor(id):deployment.commandFor(id,slot);
         if(!command)return;
         const result=validate(attackDraft.state,command);
         if(!result.valid){reject(t(`error.${result.error}`,{defaultValue:t('feedback.unavailable')}));return;}
-        if(send(command.type,command.payload))movement.cancel();
+        if(send(command.type,command.payload)) { if(movement.intent)movementSubmissionRef.current=id; movement.cancel(); }
     };
     const beginNormalMovement=()=>{
         if(G.sys.tutorial.active&&expectedTutorialCommand?.type!=='MOVE_PLAYER'){rejectTutorial();return;}
@@ -284,7 +285,7 @@ export const FateDominationBoard: React.FC<Props> = ({ G, dispatch, playerID, ma
         }
         if (send('PLAY_SKILL', payload)) setInvestigationIntent(null);
     };
-    const primaryLabel = ownRidingChoice ? t('ui.board.confirmRiding') : chariotIntent ? t('ui.board.chooseChariotTarget') : movement.intent
+    const primaryLabel = ownRidingChoice ? t(G.sys.tutorial.active ? 'ui.board.confirmRiding' : 'ui.board.confirmRidingAndContinue') : chariotIntent ? t('ui.board.chooseChariotTarget') : movement.intent
         ? t('ui.board.selectMoveTarget')
         : core.phase === 'action'
             ? actor?.selectedAttackIds.length ? t('ui.board.confirmAttack') : actor && !actor.normalAttackPlayed && hasLegalFateNormalPlay(core, actor.id) ? t('ui.board.selectTwoAttacks') : t('ui.board.endAction')
@@ -303,6 +304,9 @@ export const FateDominationBoard: React.FC<Props> = ({ G, dispatch, playerID, ma
     {investigationIntent ? <span role="status" className="fd-phase-target-hint">{t('ui.investigationChoice.chooseTarget')}</span> : <button type="button" aria-label={primaryLabel} className="fd-runtime-primary" data-testid="fate-domination-primary-action" disabled={!primaryEnabled} onClick={() => {if(ownRidingChoice && ridingChoice)send('SYS_INTERACTION_RESPOND',{interactionId:ridingChoice.id,optionIds:ridingIds});else if(primary.type==='CONFIRM_ATTACK')attackDraft.confirm();else send(primary.type, primary.payload);if(movement.intent)movement.cancel();}}>
      {primaryLabel}
     </button>}
+    {ownRidingChoice && ridingChoice && !G.sys.tutorial.active && <button type="button" className="fd-runtime-primary" disabled={!primaryEnabled || Boolean(actor?.selectedAttackIds.length)} onClick={() => send('SYS_TRANSPORT_BATCH', {commands:[{type:'SYS_INTERACTION_RESPOND',payload:{interactionId:ridingChoice.id,optionIds:ridingIds}},{type:'PASS_ACTION',payload:{}}]})}>
+     {t('ui.board.confirmRidingAndEnd')}
+    </button>}
    </section>
     );
     return <UndoProvider value={{ G: G as MatchState<unknown>, dispatch: send, playerID, isGameOver: core.phase === 'complete', isLocalMode: !isMultiplayer }}>
@@ -314,7 +318,7 @@ export const FateDominationBoard: React.FC<Props> = ({ G, dispatch, playerID, ma
       : validate(attackDraft.state,{type:'SELECT_SERVANT',playerId:actor.id,payload:{servantId:id}}).valid}
     onInspect={(asset,name) => inspect(asset,name,true,'detail')} onConfirm={identities=>send('ADVANCE_PHASE',{identities})} confirmEnabled={primaryEnabled}/>
     : <>
-   <FateMapSurface core={core} viewerId={actorId} locale={i18n.language} legalLocations={targets} canUseLocation={(id,slot)=>{const command=movement.intent?movement.commandFor(id):deployment.commandFor(id,slot);return Boolean(command&&fateTutorialAllows(G.sys.tutorial,command.type,command.payload));}} movablePlayerId={!interactionBlocked && (movement.normalAvailable||movement.intent) ? actorId : null} moving={Boolean(movement.intent && !interactionBlocked)} movementOrigin={!interactionBlocked && movement.normalAvailable ? actor?.locationId : null} onPawn={() => {if(interactionBlocked)return;setInspection(null); if(movement.intent)movement.cancel();else beginNormalMovement();}} onInspect={(asset,name) => inspect(asset,name,true,'map')} onLocation={executeLocation} onBattleAnchorChange={registerFgoBattleAnchor} chariotTargetIds={chariotTargetIds} chariotChoiceOpen={Boolean(chariotChoice && chariotChoice.playerId===actorId)} onChariotTarget={targetCardId=>{if(!chariotIntent||!send('PLAY_SKILL',{skillId:chariotIntent,targetCardId}))return false;setChariotIntent(null);return true;}}/>
+   <FateMapSurface core={core} viewerId={actorId} locale={i18n.language} legalLocations={targets} canUseLocation={(id,slot)=>{const command=movement.intent?movement.commandFor(id):deployment.commandFor(id,slot);return Boolean(command&&fateTutorialAllows(G.sys.tutorial,command.type,command.payload));}} movablePlayerId={!interactionBlocked && (movement.normalAvailable||movement.intent) ? actorId : null} moving={Boolean(movement.intent && !interactionBlocked)} movementSubmissionRef={movementSubmissionRef} movementOrigin={!interactionBlocked && movement.normalAvailable ? actor?.locationId : null} onPawn={() => {if(interactionBlocked)return;setInspection(null); if(movement.intent)movement.cancel();else beginNormalMovement();}} onInspect={(asset,name) => inspect(asset,name,true,'map')} onLocation={executeLocation} onBattleAnchorChange={registerFgoBattleAnchor} chariotTargetIds={chariotTargetIds} chariotChoiceOpen={Boolean(chariotChoice && chariotChoice.playerId===actorId)} onChariotTarget={targetCardId=>{if(!chariotIntent||!send('PLAY_SKILL',{skillId:chariotIntent,targetCardId}))return false;setChariotIntent(null);return true;}}/>
    {mapDrag.point&&actor&&createPortal(<div className="fd-pawn-drag-ghost" style={{left:mapDrag.point.x,top:mapDrag.point.y}}><OptimizedImage src={fateTokenAsset(actor.masterId)} alt=""/></div>,document.body)}
    <header className="fd-runtime-top"><div><small>{t('brand')}</small><h1>{t('title')}</h1></div><div className="fd-runtime-round">{t('ui.board.roundNumber', { round: core.round })} <span>{t(`phases.${core.phase}`)}</span></div></header>
    <FatePlayerRail core={core} viewerId={actorId} selectedId={selectedSeat} nameFor={nameFor} onSelect={setSelectedSeat} onDetail={id => { setInspection(null); setDetail(id); setSelectedSeat(id); }} onInspect={(asset,name) => inspect(asset,name,true,'opponent')} investigationTargets={investigationTargetIds} onInvestigateTarget={selectInvestigationTarget}/>

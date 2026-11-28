@@ -172,17 +172,24 @@ test.describe('山屋惊魂作祟3灰尘研究与治愈成功', () => {
             latestLog: expect.stringContaining('放置了研究标记'),
         });
 
-        await page.getByRole('button', { name: '返回牌桌' }).click();
+        await page.getByTestId('betrayal-roll-continue').click();
         await expect(page.getByTestId('betrayal-dust-progress-item-research')).toContainText('1处');
         await expect(page.getByTestId('betrayal-action-use')).toContainText('治愈灰尘');
         const researchRoomToken = page.getByTestId('betrayal-room-haunt-token-ground-north-dust-research-token-ground-north');
-        await expect(researchRoomToken).toBeVisible();
+        await expect(researchRoomToken).toHaveAttribute('data-three-marker-ready', '');
         await expect(researchRoomToken).toContainText('研');
         await expect.poll(() => readDustResearchAndCureState(page)).toMatchObject({
             progressText: expect.stringContaining('研究1处'),
             researchText: expect.stringContaining('1处'),
         });
         await saveScreenshot(page, RESEARCH_SCREENSHOT);
+        const grid = page.getByTestId('betrayal-room-grid');
+        const beforeZoom = Number(await grid.getAttribute('data-zoom'));
+        const bounds = (await researchRoomToken.getAttribute('data-tutorial-screen-bounds'))!.split(',').map(Number);
+        await page.mouse.move((bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2);
+        await page.mouse.wheel(0, -450);
+        await expect.poll(async () => Number(await grid.getAttribute('data-zoom'))).toBeGreaterThan(beforeZoom * 1.1);
+        await saveScreenshot(page, `${EVIDENCE_DIR}/02a-研究标记-玩家放大.jpg`);
 
         await setHarnessRandomQueue(page, Array.from({ length: 8 }, () => 0.99));
         await page.getByTestId('betrayal-action-use').click();
@@ -238,9 +245,9 @@ test.describe('山屋惊魂作祟3灰尘研究与治愈成功', () => {
         await expect(page.getByTestId('betrayal-action-use')).toContainText('治愈灰尘');
         await expect(page.getByTestId('betrayal-dust-progress-strip')).toContainText('灰尘');
         await expect(page.getByTestId('betrayal-dust-progress-item-research')).toContainText('3处');
-        await expect(page.getByTestId('betrayal-room-haunt-token-ground-north-dust-research-token-ground-north')).toBeVisible();
-        await expect(page.getByTestId('betrayal-room-haunt-token-hallway-dust-research-token-hallway')).toBeVisible();
-        await expect(page.getByTestId('betrayal-room-haunt-token-entrance-hall-dust-research-token-entrance-hall')).toBeVisible();
+        await expect(page.getByTestId('betrayal-room-haunt-token-ground-north-dust-research-token-ground-north')).toHaveAttribute('data-three-marker-ready', '');
+        await expect(page.getByTestId('betrayal-room-haunt-token-hallway-dust-research-token-hallway')).toHaveAttribute('data-three-marker-ready', '');
+        await expect(page.getByTestId('betrayal-room-haunt-token-entrance-hall-dust-research-token-entrance-hall')).toHaveAttribute('data-three-marker-ready', '');
         await expect(page.getByTestId('betrayal-dust-trait-selector')).toHaveAttribute('data-action-id', 'cure-the-dust');
         await expect(page.getByTestId('betrayal-dust-cure-trait-might')).toHaveAttribute('data-selected', 'true');
         await expect(page.getByTestId('betrayal-dust-cure-trait-speed')).toHaveAttribute('data-selected', 'false');
@@ -354,9 +361,9 @@ test.describe('山屋惊魂作祟3灰尘研究与治愈成功', () => {
             await expect(page.getByTestId('betrayal-action-use')).toContainText('治愈灰尘');
             await expect(page.getByTestId('betrayal-dust-progress-item-research')).toContainText('3处');
             await expect(page.getByTestId('betrayal-dust-trait-selector')).toHaveAttribute('data-action-id', 'cure-the-dust');
-            await expect(page.getByTestId('betrayal-room-haunt-token-ground-north-dust-research-token-ground-north')).toBeVisible();
-            await expect(page.getByTestId('betrayal-room-haunt-token-hallway-dust-research-token-hallway')).toBeVisible();
-            await expect(page.getByTestId('betrayal-room-haunt-token-entrance-hall-dust-research-token-entrance-hall')).toBeVisible();
+            await expect(page.getByTestId('betrayal-room-haunt-token-ground-north-dust-research-token-ground-north')).toHaveAttribute('data-three-marker-ready', '');
+            await expect(page.getByTestId('betrayal-room-haunt-token-hallway-dust-research-token-hallway')).toHaveAttribute('data-three-marker-ready', '');
+            await expect(page.getByTestId('betrayal-room-haunt-token-entrance-hall-dust-research-token-entrance-hall')).toHaveAttribute('data-three-marker-ready', '');
 
             await page.getByTestId(`betrayal-dust-cure-trait-${cureCase.trait}`).click();
             await expectSelectedDustTrait(

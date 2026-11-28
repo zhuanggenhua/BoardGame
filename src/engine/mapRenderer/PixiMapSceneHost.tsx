@@ -61,6 +61,9 @@ export interface PixiMapSceneHostProps {
     hitTestRegionAtPoint?: MapSceneRegionHitTest;
     onInteraction?: (intent: MapInteractionIntent) => void;
     onResourceStateChange?: (state: MapSceneResourceStatus) => void;
+    /** Optional acknowledgement after the requested sprite layout participates in a rendered frame. */
+    presentationVersion?: string;
+    onPresentationReady?: (version: string) => void;
     interactive?: boolean;
     regionSelectionEnabled?: boolean;
     canvasTestId?: string;
@@ -166,6 +169,8 @@ const CameraWorld: React.FC<{
     onSpriteMotionFrame?: MapSceneSpriteMotionFrameCallback;
     inputElement?: HTMLElement | null;
     onSpriteResourceStateChange: (state: MapSceneResourceStatus) => void;
+    presentationVersion?: string;
+    onPresentationReady?: (version: string) => void;
     onDisplayViewportChange?: (viewport: MapViewportState) => void;
     onManualCameraInteraction?: () => void;
     mapWidth: number;
@@ -196,6 +201,8 @@ const CameraWorld: React.FC<{
     onSpriteMotionFrame,
     inputElement,
     onSpriteResourceStateChange,
+    presentationVersion,
+    onPresentationReady,
     onDisplayViewportChange,
     onManualCameraInteraction,
     mapWidth,
@@ -694,6 +701,8 @@ const CameraWorld: React.FC<{
                 <PixiSceneSpriteLayer
                     sprites={sprites}
                     onResourceStateChange={onSpriteResourceStateChange}
+                    presentationVersion={presentationVersion}
+                    onPresentationReady={onPresentationReady}
                     onMotionComplete={onSpriteMotionComplete}
                     onMotionPhase={onSpriteMotionPhase}
                     onMotionFrame={onSpriteMotionFrame}
@@ -766,6 +775,8 @@ export const PixiMapSceneHost: React.FC<PixiMapSceneHostProps> = ({
     hitTestRegionAtPoint,
     onInteraction,
     onResourceStateChange,
+    presentationVersion,
+    onPresentationReady,
     interactive = false,
     regionSelectionEnabled = true,
     canvasTestId = 'pixi-map-scene-canvas',
@@ -876,6 +887,8 @@ export const PixiMapSceneHost: React.FC<PixiMapSceneHostProps> = ({
                     onSpriteMotionFrame={onSpriteMotionFrame}
                     inputElement={inputElement}
                     onSpriteResourceStateChange={setSpriteResourceState}
+                    presentationVersion={presentationVersion}
+                    onPresentationReady={onPresentationReady}
                     onDisplayViewportChange={onDisplayViewportChange}
                     onManualCameraInteraction={onManualCameraInteraction}
                     mapWidth={mapWidth}

@@ -50,7 +50,7 @@ describe('base_sakura_garden_pod: POD 版首次己方随从被弃抽牌', () => 
             }],
         });
 
-        const queued = collectTriggers(core, 'onMinionDestroyed', {
+        const queued = collectTriggers(core, 'onMinionDiscardedFromBase', {
             state: core,
             matchState: makeMatchState(core),
             playerId: '0',
@@ -105,7 +105,7 @@ describe('base_sakura_garden_pod: POD 版首次己方随从被弃抽牌', () => 
             }],
         });
 
-        const queued = collectTriggers(core, 'onMinionDestroyed', {
+        const queued = collectTriggers(core, 'onMinionDiscardedFromBase', {
             state: core,
             matchState: makeMatchState(core),
             playerId: '0',

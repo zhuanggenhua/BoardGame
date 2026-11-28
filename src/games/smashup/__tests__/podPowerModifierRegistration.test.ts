@@ -37,7 +37,7 @@ describe('POD power modifier registration', () => {
         expect(powerModifierIds.has('killer_plant_weed_eater_pod')).toBe(true);
         expect(powerModifierIds.has('bear_cavalry_polar_commando_pod')).toBe(false);
         expect(powerModifierIds.has('base_monkey_lab_pod')).toBe(false);
-        expect(powerModifierIds.has('fairies_daisy_chain_pod')).toBe(false);
+        expect(powerModifierIds.has('fairies_daisy_chain_pod')).toBe(true);
         expect(powerModifierIds.has('fairies_enchantment_pod')).toBe(false);
         expect(powerModifierIds.has('mermaids_temptress_pod')).toBe(true);
         expect(powerModifierIds.has('base_minionPowerBonus_pod')).toBe(false);

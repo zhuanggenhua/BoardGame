@@ -442,7 +442,6 @@ const HAND_CARD_SELECTED_LIFT = 46;
 const HAND_CARD_SELECTED_SCALE = 1.055;
 const QIDAHEN_STAGE_BG = '#c8a970';
 const BOTTOM_DOCK_HEIGHT = CARD_DIMENSIONS.hand.height + HAND_CARD_SELECTED_LIFT + 4;
-const HAND_INTERACTION_TRAY_BOTTOM = BOTTOM_DOCK_HEIGHT + 30;
 const ACTIONS_DOCK_WIDTH = 350;
 const BATTLE_DOCK_WIDTH = 518;
 const ACTIONS_DOCK_RIGHT = 80;
@@ -5660,7 +5659,7 @@ const HandZone: React.FC<{
     const [selectedTacticCardId, setSelectedTacticCardId] = React.useState<string | null>(null);
     const [tacticAnchor, setTacticAnchor] = React.useState<HTMLElement | null>(null);
     React.useLayoutEffect(() => {
-        setTacticAnchor(selectedTacticCardId ? handDockRef.current?.querySelector<HTMLElement>(`[data-testid="qidahen-hand-card-shell-${selectedTacticCardId}"]`) ?? null : null);
+        setTacticAnchor(selectedTacticCardId ? document.querySelector<HTMLElement>('[data-testid="qidahen-raid-intent"]') : null);
     }, [selectedTacticCardId]);
     const currentFactionId = handLimitDiscardSelection?.factionId
         ?? (playerID == null ? (viewerFactionId ?? getCurrentFactionId(core)) : viewerFactionId);
@@ -5703,9 +5702,11 @@ const HandZone: React.FC<{
             }}
         >
             {selectedTacticCard ? (
-                <QidahenHoverTip open anchor={tacticAnchor} placement="above" variant="panel" width={300}
+                <QidahenHoverTip open anchor={tacticAnchor} placement="left" variant="panel" width={300}
                     gap={10}
-                    testId="qidahen-tactic-card-selection-panel" data-ui-anchor="bottom-hand">
+                    avoidSelectors={['[data-testid="qidahen-hand-zone"]', '[data-testid="qidahen-raid-intent"]', '[data-testid="qidahen-player-float"]',
+                        '[data-qidahen-map-protected-token="true"]', '[data-qidahen-map-protected-population="true"]']}
+                    testId="qidahen-tactic-card-selection-panel" data-ui-anchor="battle">
                 <div
                     className="pointer-events-auto flex items-center gap-2 border px-3 py-2"
                     style={{
@@ -7662,7 +7663,6 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
             /> : null}
             <QidahenHandInteractionTray
                 interaction={resolveQidahenHandInteraction(core, actionPaymentPreviewVisible, handLimitDiscardSelection, selectedHandLimitCardIds, turnInput)}
-                bottom={HAND_INTERACTION_TRAY_BOTTOM}
                 onResolveHandLimitDiscard={resolveHandLimitDiscard}
                 onConfirmSelectedAction={confirmSelectedAction}
                 onCancelSelectedActionPreview={cancelActionPaymentPreview}

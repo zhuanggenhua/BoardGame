@@ -37,6 +37,12 @@ services:
     image: ghcr.io/zhuanggenhua/boardgame-game:latest
     container_name: boardgame-game-server
     restart: unless-stopped
+    # 决策诊断日志保留最近记录，防止长期运行写满生产磁盘。
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     # game-server 承载在线对局状态，CPU 高水位只能限速；内存超限会被 OOM 后按 restart 策略拉起。
     # 重启是止血兜底，业务侧仍必须用 watchdog 恢复上限避免重复空转。
     cpus: "1.50"

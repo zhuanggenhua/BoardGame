@@ -29,6 +29,7 @@ import {
     resolveMovedMinions,
     respondToPrompt,
     respondToPromptOption,
+    respondToPromptOptions,
     triggerBaseAbilityWithMS,
 } from '../helpers';
 
@@ -841,6 +842,59 @@ describe('Promo 绵羊与全明星代表性玩法行为', () => {
         expect(resolved.finalState.core.players['0'].hand.map(card => card.uid)).toEqual(['friendship']);
     });
 
+    it('令人惊叹从弃牌堆打出的行动先等待反制', () => {
+        const state = makeMatchState(makeState({ players: {
+            '0': makePlayer('0', { hand: [makeCard('astounding', 'all_stars_its_astounding', 'action', '0')],
+                discard: [makeCard('square', 'all_stars_square_deal', 'action', '0')],
+                deck: [makeCard('drawn', 'all_stars_fan', 'minion', '0')] }),
+            '1': makePlayer('1', { hand: [makeCard('counter', 'geeks_force_of_wil', 'action', '1')] }),
+        } }));
+        const played = runCommand(state, { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'astounding' } }, FIXED_RANDOM);
+        const passed = respondToPromptOption(played.finalState, option => option.value?.pass === true, '让过外层反制', '1');
+        const selected = respondToPromptOption(passed.finalState, option => option.value?.cardUid === 'square', '选择弃牌堆行动', '0');
+        expect(selected.success, selected.error).toBe(true);
+        expect(selected.finalState.core.players['0'].hand.some(card => card.uid === 'drawn')).toBe(false);
+        expect(selected.finalState.core.resolvingActions?.some(entry => entry.card.uid === 'square')).toBe(true);
+        const countered = respondToPromptOption(JSON.parse(JSON.stringify(selected.finalState)), option => option.value?.cardUid === 'counter', '反制额外行动', '1');
+        expect(countered.success, countered.error).toBe(true);
+        expect(countered.finalState.core.players['0'].discard.filter(card => card.uid === 'square')).toHaveLength(1);
+    });
+
+    it('全明星非无穷循环的额外行动必须先等待反制', () => {
+        const state = makeMatchState(makeState({ players: {
+            '0': makePlayer('0', { hand: [makeCard('loop', 'all_stars_non_infinite_loop', 'action', '0'),
+                makeCard('square', 'all_stars_square_deal', 'action', '0')],
+                deck: [makeCard('drawn', 'all_stars_fan', 'minion', '0')] }),
+            '1': makePlayer('1', { hand: [makeCard('counter', 'geeks_force_of_wil', 'action', '1')] }),
+        } }));
+        const played = runCommand(state, { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'loop' } }, FIXED_RANDOM);
+        const passed = respondToPromptOption(played.finalState, option => option.value?.pass === true, '让过外层反制', '1');
+        const selected = respondToPromptOption(passed.finalState, option => option.value?.cardUid === 'square', '选择额外行动', '0');
+        expect(selected.success, selected.error).toBe(true);
+        expect(selected.finalState.core.players['0'].hand.some(card => card.uid === 'drawn')).toBe(false);
+        expect(selected.finalState.core.resolvingActions?.some(entry => entry.card.uid === 'square')).toBe(true);
+        const countered = respondToPromptOption(JSON.parse(JSON.stringify(selected.finalState)), option => option.value?.cardUid === 'counter', '反制额外行动', '1');
+        expect(countered.success, countered.error).toBe(true);
+        expect(countered.finalState.core.players['0'].discard.some(card => card.uid === 'square')).toBe(true);
+        expect(countered.finalState.core.players['0'].hand.some(card => card.uid === 'drawn')).toBe(false);
+    });
+
+    it('全明星非无穷循环的内层反制被让过后，先完成行动选择再出现回手选择', () => {
+        const state = makeMatchState(makeState({ players: {
+            '0': makePlayer('0', { hand: [makeCard('loop', 'all_stars_non_infinite_loop', 'action', '0'),
+                makeCard('banned', 'geeks_banned_list', 'action', '0')] }),
+            '1': makePlayer('1', { hand: [makeCard('counter', 'geeks_force_of_wil', 'action', '1'),
+                makeCard('target', 'wizard_summon', 'action', '1')] }),
+        } }));
+        const played = runCommand(state, { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'loop' } }, FIXED_RANDOM);
+        const passedParent = respondToPromptOption(played.finalState, option => option.value?.pass === true, '让过外层反制', '1');
+        const selected = respondToPromptOption(passedParent.finalState, option => option.value?.cardUid === 'banned', '选择额外行动', '0');
+        const passedChild = respondToPromptOption(JSON.parse(JSON.stringify(selected.finalState)), option => option.value?.pass === true, '让过内层反制', '1');
+        expect(passedChild.success, passedChild.error).toBe(true);
+        expect(getPromptSourceId(getSimpleChoicePrompt(passedChild.finalState))).toBe('geeks_banned_list');
+        expect(passedChild.finalState.core.resolvingActions?.some(entry => entry.card.uid === 'banned')).toBe(true);
+    });
+
     it('非无穷循环选择手牌行动作为额外行动打出，并开启回手选择', () => {
         const core = makeState({
             players: {
@@ -870,7 +924,7 @@ describe('Promo 绵羊与全明星代表性玩法行为', () => {
         );
 
         expect(played.finalState.core.players['0'].hand.map(card => card.uid)).toEqual(['drawn']);
-        expect(played.finalState.core.players['0'].discard.map(card => card.uid)).toContain('square');
+        expect(played.finalState.core.resolvingActions?.some(entry => entry.card.uid === 'square')).toBe(true);
         expect(getPromptSourceId(getSimpleChoicePrompt(played.finalState))).toBe('geeks_non_infinite_loop_return');
 
         const returned = respondToPromptOption(
@@ -918,6 +972,32 @@ describe('Promo 绵羊与全明星代表性玩法行为', () => {
 
         expect(resolved.finalState.core.bases[0].minions.map(minion => minion.uid)).toEqual(['fan-card']);
         expect(resolved.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['rex-card', 'gelf-live']);
+    });
+
+    it('是不是要跟着打出传送门时，先完成选牌再执行自身抽牌', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { hand: [makeCard('follow', 'sheep_to_follow_or_not', 'action', '0')],
+                    deck: [makeCard('top', 'wizard_neophyte', 'minion', '0'), makeCard('next', 'wizard_mystic_studies', 'action', '0')] }),
+                '1': makePlayer('1', { discard: [makeCard('portal', 'wizard_portal', 'action', '1')] }),
+            }, bases: [makeBase('base_stadium')],
+        });
+        const played = runCommand(makeMatchState(core), {
+            type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'follow' },
+        }, FIXED_RANDOM);
+        expect(played.success, played.error).toBe(true);
+        const revealed = respondToPromptOption(played.finalState, option => option.value?.playerId === '1', '选择弃牌拥有者', '0', FIXED_RANDOM);
+        const borrowed = respondToPromptOption(revealed.finalState, option => option.value?.mode === 'play', '打出传送门', '0', FIXED_RANDOM);
+        expect(borrowed.success, borrowed.error).toBe(true);
+        expect(getSimpleChoicePrompt(borrowed.finalState, 'wizard_portal_pick')).toBeDefined();
+        expect(borrowed.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['top', 'next']);
+        expect(borrowed.finalState.core.players['0'].hand).toHaveLength(0);
+        const option = getPromptOptions(getSimpleChoicePrompt(borrowed.finalState, 'wizard_portal_pick'))
+            .find(item => item.value?.cardUid === 'top');
+        expect(option).toBeTruthy();
+        const picked = respondToPromptOptions(borrowed.finalState, [option.id], '0', FIXED_RANDOM);
+        expect(picked.success, picked.error).toBe(true);
+        expect(picked.finalState.core.players['0'].hand.map(card => card.uid)).toEqual(['top', 'next']);
     });
 
     it('是不是要跟着先随机展示弃牌堆行动，再由玩家选择打出或返回并抽牌', () => {
@@ -1051,6 +1131,64 @@ describe('Promo 绵羊与全明星代表性玩法行为', () => {
                 }),
             }),
         ]));
+    });
+
+    it('木材换羊转牌被盒中南瓜灯改投弃牌时，不会再打出或复制该牌', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { hand: [makeCard('wood', 'sheep_wood_for_sheep', 'action', '0'), makeCard('gift', 'sheep_flock', 'minion', '0')] }),
+                '1': makePlayer('1', { hand: [makeCard('moon', 'all_stars_full_moon_pod', 'action', '1')] }),
+            },
+            bases: [makeBase('base_stadium', [makeMinion('host', 'nightmare_before_christmas_sally', '0', 3, {
+                attachedActions: [{ uid: 'jack', defId: 'nightmare_before_christmas_jack_o_lantern_in_the_box', ownerId: '1' }],
+            })])],
+        });
+        const played = runCommand(makeMatchState(core), {
+            type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'wood' },
+        }, FIXED_RANDOM);
+        expect(played.success, played.error).toBe(true);
+        const revealed = respondToPromptOption(played.finalState, option => option.value?.playerId === '1', '选择交易玩家', '0', FIXED_RANDOM);
+        const traded = respondToPromptOption(revealed.finalState,
+            option => option.value?.giveCardUid === 'gift' && option.value?.mode === 'play' && option.value?.targetBaseIndex === 0,
+            '交换并打出持续行动', '0', FIXED_RANDOM);
+        expect(traded.success, traded.error).toBe(true);
+        expect(traded.events.some(event => event.type === SU_EVENTS.ACTION_PLAYED && event.payload.cardUid === 'moon')).toBe(false);
+        expect(traded.finalState.core.bases[0].ongoingActions.some(card => card.uid === 'moon')).toBe(false);
+        const occurrences = Object.values(traded.finalState.core.players).flatMap(player => [...player.hand, ...player.discard])
+            .filter(card => card.uid === 'moon');
+        expect(occurrences).toHaveLength(1);
+    });
+
+    it('木材换羊先转牌再打出无正文持续行动时，在附着后完成该行动正文', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { hand: [
+                    makeCard('wood', 'sheep_wood_for_sheep', 'action', '0'),
+                    makeCard('gift', 'sheep_flock', 'minion', '0'),
+                ] }),
+                '1': makePlayer('1', { hand: [makeCard('moon', 'all_stars_full_moon_pod', 'action', '1')] }),
+            },
+            bases: [makeBase('base_stadium')],
+        });
+        const played = runCommand(makeMatchState(core), {
+            type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'wood' },
+        }, FIXED_RANDOM);
+        expect(played.success, played.error).toBe(true);
+        const revealed = respondToPromptOption(played.finalState, option => option.value?.playerId === '1', '选择交易玩家', '0', FIXED_RANDOM);
+        const traded = respondToPromptOption(revealed.finalState,
+            option => option.value?.giveCardUid === 'gift' && option.value?.mode === 'play' && option.value?.targetBaseIndex === 0,
+            '交换并打出持续行动', '0', FIXED_RANDOM);
+        expect(traded.success, traded.error).toBe(true);
+        expect(traded.finalState.core.bases[0].ongoingActions.some(card => card.uid === 'moon')).toBe(true);
+        const action = traded.events.find(event => event.type === SU_EVENTS.ACTION_PLAYED && event.payload.cardUid === 'moon');
+        expect(action?.type).toBe(SU_EVENTS.ACTION_PLAYED);
+        if (!action || action.type !== SU_EVENTS.ACTION_PLAYED) throw new Error('缺少持续行动出牌事件');
+        const instanceId = `moon:0:${action.timestamp}:${action.payload.actionPlayOrdinal}`;
+        const attachIndex = traded.events.findIndex(event => event.type === SU_EVENTS.ONGOING_ATTACHED);
+        const bodyIndex = traded.events.findIndex(event => event.type === SU_EVENTS.ACTION_RESOLUTION_WORK_UPDATED
+            && event.payload.instanceId === instanceId && event.payload.completed.includes('body'));
+        expect(bodyIndex).toBeGreaterThan(attachIndex);
+        expect(traded.finalState.sys.resolution?.frames.some(frame => frame.id === instanceId) ?? false).toBe(false);
     });
 
     it('木材换羊展示随机手牌，可返回或交出一张牌来打出展示行动', () => {

@@ -29,16 +29,16 @@ test.describe('SmashUp - zhongguo 节拍一转 beforeScoring 链路', () => {
             gameId: 'smashup',
             player0: {
                 hand: [
-                    { uid: 'beat-card', defId: 'truckers_turn_the_beat_around', type: 'action', owner: '0' },
+                    { uid: 'beat-card', defId: 'disco_dancers_turn_the_beat_around', type: 'action', owner: '0' },
                 ],
-                factions: ['truckers', 'vigilantes'],
+                factions: ['disco_dancers', 'vigilantes'],
                 minionsPlayed: 0,
                 minionLimit: 1,
                 actionsPlayed: 0,
                 actionLimit: 1,
             },
             player1: {
-                factions: ['disco_dancers', 'kung_fu_fighters'],
+                factions: ['truckers', 'kung_fu_fighters'],
             },
             bases: [
                 {
@@ -134,8 +134,8 @@ test.describe('SmashUp - zhongguo 节拍一转 beforeScoring 链路', () => {
             await expect(page.getByTestId('me-first-pass-button')).toBeVisible();
         }
 
-        await game.playCard('truckers_turn_the_beat_around', { targetBaseIndex: 0 });
-        await game.waitForInteraction('truckers_turn_the_beat_around', 10000);
+        await game.playCard('disco_dancers_turn_the_beat_around', { targetBaseIndex: 0 });
+        await game.waitForInteraction('disco_dancers_turn_the_beat_around', 10000);
         await game.screenshot('zhongguo-turn-the-beat-around-window', testInfo);
 
         await game.selectInteractionOptionBy(
@@ -143,7 +143,7 @@ test.describe('SmashUp - zhongguo 节拍一转 beforeScoring 链路', () => {
             '节拍一转选择增益目标',
         );
 
-        await game.waitForInteraction('truckers_turn_the_beat_around_penalty', 10000);
+        await game.waitForInteraction('disco_dancers_turn_the_beat_around_penalty', 10000);
         await game.screenshot('zhongguo-turn-the-beat-around-penalty', testInfo);
 
         await game.selectInteractionOptionBy(
@@ -185,5 +185,105 @@ test.describe('SmashUp - zhongguo 节拍一转 beforeScoring 链路', () => {
         await page.mouse.move(8, 8);
         await page.waitForTimeout(250);
         await game.screenshot('zhongguo-turn-the-beat-around-final-state', testInfo);
+    });
+
+    test('正常打出节拍一转可选任意基地，并在同一基地完成 +1 / -1', async ({ page, game }, testInfo) => {
+        test.setTimeout(90000);
+
+        await game.openTestGame('smashup');
+        await game.setupScene({
+            gameId: 'smashup',
+            player0: {
+                hand: [{ uid: 'beat-normal-card', defId: 'disco_dancers_turn_the_beat_around', type: 'action', owner: '0' }],
+                factions: ['disco_dancers', 'truckers'],
+                minionsPlayed: 0,
+                minionLimit: 1,
+                actionsPlayed: 0,
+                actionLimit: 1,
+            },
+            player1: { factions: ['vigilantes', 'kung_fu_fighters'] },
+            bases: [
+                { defId: 'base_the_greasy_spoon', minions: [] },
+                { defId: 'base_funky_town', minions: [] },
+            ],
+            currentPlayer: '0',
+            phase: 'playCards',
+            extra: {
+                core: {
+                    bases: [
+                        {
+                            defId: 'base_the_greasy_spoon',
+                            minions: [{
+                                uid: 'beat-other-base-minion',
+                                defId: 'truckers_good_buddy',
+                                owner: '0',
+                                controller: '0',
+                                basePower: 2,
+                                powerModifier: 0,
+                                powerCounters: 0,
+                                tempPowerModifier: 0,
+                                talentUsed: false,
+                                attachedActions: [],
+                            }],
+                            ongoingActions: [],
+                        },
+                        {
+                            defId: 'base_funky_town',
+                            minions: [
+                                {
+                                    uid: 'beat-target',
+                                    defId: 'disco_dancers_roller',
+                                    owner: '0',
+                                    controller: '0',
+                                    basePower: 2,
+                                    powerModifier: 0,
+                                    powerCounters: 0,
+                                    tempPowerModifier: 0,
+                                    talentUsed: false,
+                                    attachedActions: [],
+                                },
+                                {
+                                    uid: 'beat-penalty-target',
+                                    defId: 'vigilantes_foxy_green',
+                                    owner: '1',
+                                    controller: '1',
+                                    basePower: 4,
+                                    powerModifier: 0,
+                                    powerCounters: 0,
+                                    tempPowerModifier: 0,
+                                    talentUsed: false,
+                                    attachedActions: [],
+                                },
+                            ],
+                            ongoingActions: [],
+                        },
+                    ],
+                },
+            },
+        });
+
+        await game.waitForPhase('playCards');
+        await game.waitForCurrentPlayer('0');
+        await game.playCard('disco_dancers_turn_the_beat_around');
+        await game.waitForInteraction('disco_dancers_turn_the_beat_around', 10000);
+        await game.screenshot('zhongguo-turn-the-beat-around-normal-boost', testInfo);
+        await game.selectInteractionOptionBy(
+            (option: InteractionOption) => option?.value?.minionUid === 'beat-target',
+            '节拍一转正常出牌选择第二基地的增益目标',
+        );
+        await game.waitForInteraction('disco_dancers_turn_the_beat_around_penalty', 10000);
+        await game.screenshot('zhongguo-turn-the-beat-around-normal-penalty', testInfo);
+        await game.selectInteractionOptionBy(
+            (option: InteractionOption) => option?.value?.minionUid === 'beat-penalty-target',
+            '节拍一转正常出牌选择同基地减益目标',
+        );
+
+        const finalState = await game.getState();
+        const targetBase = finalState.core.bases[1];
+        expect(targetBase.minions.find((minion: any) => minion.uid === 'beat-target')?.tempPowerModifier).toBe(1);
+        expect(targetBase.minions.find((minion: any) => minion.uid === 'beat-penalty-target')?.tempPowerModifier).toBe(-1);
+        expect(finalState.core.bases[0].minions.find((minion: any) => minion.uid === 'beat-other-base-minion')?.tempPowerModifier).toBe(0);
+        expect(finalState.sys.interaction?.current ?? null).toBeNull();
+        await game.screenshot('zhongguo-turn-the-beat-around-normal-resolved', testInfo);
     });
 });

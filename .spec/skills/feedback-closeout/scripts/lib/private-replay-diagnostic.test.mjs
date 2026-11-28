@@ -316,7 +316,7 @@ test('生产私密回放读取只对指定 ID 做 Mongo 投影查询', () => {
         'reader@example.invalid',
         'docker exec -i mongodb mongosh --quiet boardgame',
     ]);
-    assert.match(sshCall.options.input, /db\.feedbacks\.find/);
+    assert.match(sshCall.options.input, /db\.collection\('feedbacks'\)\.find/);
     assert.match(sshCall.options.input, /privateReplay: 1/);
     assert.doesNotMatch(sshCall.options.input, /updateOne|deleteOne|insertOne/);
     assert.equal(sshCall.options.timeout, 20_000);
@@ -324,6 +324,10 @@ test('生产私密回放读取只对指定 ID 做 Mongo 投影查询', () => {
 });
 
 test('生产私密回放 SSH 超时被归类为只读失败且不泄漏底层错误', () => {
+    assert.throws(() => readPrivateFeedbackReplaysViaMongoSsh([FEEDBACK_ID], { spawnSync: () => ({ status: 75 }) }), /未启动并发查询/);
+    assert.throws(() => readPrivateFeedbackReplaysViaMongoSsh([FEEDBACK_ID], {
+        spawnSync: () => ({ status: 1, stderr: 'MongoNetworkError private-uri' }),
+    }), error => /MongoNetworkError/.test(error.message) && !error.message.includes('private-uri'));
     assert.throws(
         () => readPrivateFeedbackReplaysViaMongoSsh([FEEDBACK_ID], {
             spawnSync: () => ({

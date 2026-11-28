@@ -36,7 +36,7 @@ const requiredScreens = {
     'workshop-draft': '工房常规选牌与预计魔力',
     'battle-draft': '战场暂存牌和预计合计威力',
     'confirmed-attack': '确认后已出牌与游戏服扣费',
-    'riding-choice': '骑乘选择多张手牌',
+    'riding-choice': '骑乘已选牌与未选候选',
     'riding-resolved': '骑乘确认后的追加出牌',
     'effect-move-target': '急行发动后选择移动地点',
     'effect-move-resolved': '急行移动后的战场',
@@ -256,6 +256,7 @@ test('真实在线房自选御主从者与正式电脑对局至圣杯战争结�
                 if (!seen.has('deploy')) {
                     const ability = page.getByRole('button', { name: '发动战略部署' });
                     await expect(ability).toBeEnabled();
+                    await expect(board.getByRole('button', { name: `玩家1位于${core.battlefield[destination as keyof typeof core.battlefield].label}`, exact: true })).toBeVisible();
                     await mark('deployed', '点击地图点位完成部署，御主能力出现在角色旁', [check('实际部署地点', (await read()).core.players['0'].locationId, destination)], ['部署完成与御主能力', 'layout']);
                     const beforeAbility=(await read()).core.players['0'];
                     await ability.click();
@@ -319,7 +320,10 @@ test('真实在线房自选御主从者与正式电脑对局至圣杯战争结�
                 const ridingId = actor.skills.find(skill => skill.id.startsWith('sc_iskandar_1:'))?.id;
                 const chariotId = actor.skills.find(skill => skill.id.startsWith('sc_iskandar_2:'))?.id;
                 const rushId = actor.hand.find(card => card.definitionId === 'cardSurveil')?.id;
-                const ridingPairs = (!seen.has('attack') || !seen.has('riding')) && ridingId ? choices.filter(choice => choice.cardIds.includes(ridingId)
+                // 骑乘前先保留急行；骑乘后再让玩家实际发动，避免在无移动机会的回合消耗它。
+                const withoutRush = !seen.has('riding') && rushId ? choices.filter(choice => !choice.cardIds.includes(rushId)) : choices;
+                const preferredChoices = withoutRush.length ? withoutRush : choices;
+                const ridingPairs = (!seen.has('attack') || !seen.has('riding')) && ridingId ? preferredChoices.filter(choice => choice.cardIds.includes(ridingId)
                     && choice.faceDownIds.length === 1 && mixesHandAndSkill(choice) && costOf(choice) > 0) : [];
                 const huntingChariot = seen.has('riding') && !seen.has('chariot') && actor.locationId === 'shinto';
                 const chariotPair = huntingChariot && chariotId ? choices.find(choice => choice.cardIds.includes(chariotId) && choice.cardIds.some(id => hand.has(id))) : undefined;
@@ -334,8 +338,8 @@ test('真实在线房自选御主从者与正式电脑对局至圣杯战争结�
                 const pair = (ridingPairs.find(choice => choice.faceDownIds.some(id => (resolveFateAttack(actor, id)?.definition.basePower ?? 0) > 3)) ?? ridingPairs[0])
                     ?? chariotPair
                     ?? (seen.has('riding') && !seen.has('chariot') && chariotId && rushId && actor.locationId==='miyama' ? choices.find(choice=>choice.cardIds.includes(chariotId) && choice.cardIds.includes(rushId) && !choice.faceDownIds.includes(rushId)) : undefined)
-                    ?? (!seen.has('effect-move') && rushId ? choices.find(choice => choice.cardIds.includes(rushId) && !choice.faceDownIds.includes(rushId)) : undefined)
-                    ?? choices.find(choice => choice.faceDownIds.length === 1) ?? choices[0];
+                    ?? (seen.has('riding') && !seen.has('effect-move') && rushId ? choices.find(choice => choice.cardIds.includes(rushId) && !choice.faceDownIds.includes(rushId)) : undefined)
+                    ?? preferredChoices.find(choice => choice.faceDownIds.length === 1) ?? preferredChoices[0];
                 if (pair) {
                     const card = (id: string, staged = false) => hand.has(id)
                         ? board.locator(`[data-card-zone="${staged ? 'staged' : 'hand'}"][data-card-id="${id}"]`)
@@ -466,15 +470,21 @@ test('真实在线房自选御主从者与正式电脑对局至圣杯战争结�
                     expect(chosen.length, '自然手牌应提供至少两张骑乘候选').toBeGreaterThanOrEqual(2);
                     await riding.click();
                     await expect(board.locator('[data-riding-choice="true"]')).toBeVisible();
-                    for (const id of chosen) {
+                    for (const [index, id] of chosen.entries()) {
                         const card = board.locator(`[data-card-zone="hand"][data-card-id="${id}"]`);
                         await card.click({ position: { x: 12, y: 70 } });
                         await expect(card).toHaveAttribute('aria-pressed', 'true');
+                        if (index === 0) {
+                            const next = board.locator(`[data-card-zone="hand"][data-card-id="${chosen[1]}"]`);
+                            await expect(next).toHaveAttribute('aria-pressed', 'false');
+                            await expect(next).toHaveAttribute('aria-disabled', 'false');
+                            await mark('riding-choice', '发动骑乘后选中一张，另一张仍可选', [
+                                check('已选牌保持选中', await card.getAttribute('aria-pressed'), 'true'),
+                                check('另一张尚未选中', await next.getAttribute('aria-pressed'), 'false'),
+                                check('选择期间服务端魔力未扣', (await read()).core.players['0'].mana, actor.mana),
+                            ], ['骑乘已选牌与未选候选', 'interaction-mode']);
+                        }
                     }
-                    await mark('riding-choice', '发动骑乘并选择追加攻击牌', [
-                        check('选择期间服务端魔力未扣', (await read()).core.players['0'].mana, actor.mana),
-                        check('骑乘选择数量', chosen.length >= 2 && chosen.length <= 3),
-                    ], ['骑乘选择多张手牌', 'interaction-mode']);
                     await primary.click();
                     await expect.poll(async () => (await read()).core.players['0'].mana).toBe(actor.mana - cost);
                     const afterRide = (await read()).core.players['0'];
@@ -495,7 +505,8 @@ test('真实在线房自选御主从者与正式电脑对局至圣杯战争结�
                     const source = board.locator(`[data-card-zone="active"][data-card-id="${rush.id}"]`);
                     await expect(source).toHaveClass(/is-available/);
                     await source.hover({position:{x:10,y:70}});
-                    await source.click();
+                    // 从当前悬浮的可见牌面直接点击；密集叠牌时中心可能属于相邻牌的命中区。
+                    await source.click({position:{x:10,y:70}});
                     const destination = destinations[0];
                     if (destination === 'shinto' && core.currentEvents.shinto.length > 0) {
                         const shintoEventCards = page.locator('.fd-runtime-map-overlay button[data-fate-shinto-event]');
@@ -540,11 +551,13 @@ test('真实在线房自选御主从者与正式电脑对局至圣杯战争结�
             }
             if(core.phase==='action' && actor.normalAttackPlayed && seen.has('chariot') && !seen.has('chariot-handoff')){
                 expect(chariotOriginalZoom).not.toBeNull();
+                // 车轮结束后玩家可能又移动至侦察，应以交接前的当前取景为基准。
+                const zoom=board.locator('.fd-runtime-camera-controls span');
+                const beforeHandoffZoom = await zoom.textContent();
                 await clickPrimary();
                 await expect.poll(async()=>{const next=(await read()).core;return next.round!==core.round || next.phase!=='action' || next.currentPlayerId!=='0';},{timeout:15000}).toBe(true);
-                const zoom=board.locator('.fd-runtime-camera-controls span');
-                await expect(zoom).toHaveText(chariotOriginalZoom!);
-                await mark('chariot-handoff','交出行动后，替换后的新都事件延续到下一阶段',[check('缩放与发动前一致',await zoom.textContent(),chariotOriginalZoom)],['交出行动后的新都战场','layout']);
+                await expect(zoom).toHaveText(beforeHandoffZoom!);
+                await mark('chariot-handoff','交出行动后，替换后的新都事件延续到下一阶段',[check('缩放与交接前一致',await zoom.textContent(),beforeHandoffZoom)],['交出行动后的新都战场','layout']);
                 seen.add('chariot-handoff');continue;
             }
             if (core.phase === 'action' && actor.normalAttackPlayed && !motionFrameCounts.handoff) {
@@ -563,6 +576,8 @@ test('真实在线房自选御主从者与正式电脑对局至圣杯战争结�
         }
         const { core, sys } = await read();
         await expect(result).toBeVisible();
+        // 结果节点可能已经挂载，但宝具演出仍覆盖在其上；截图需等演出自然结束。
+        await expect(page.getByTestId('fate-fgo-noble')).toHaveCount(0, { timeout: 60000 });
         expect(core.round).toBeGreaterThan(1);
         const requiredInteractions = ['deploy', 'investigation', 'move', 'seal', 'inspection', 'attack', 'workshop-draft', 'battle-draft', 'riding', 'effect-move', 'chariot', 'chariot-handoff', 'battle'];
         expect(requiredInteractions.filter(id => !seen.has(id)), '此局自然流程未触发的交互').toEqual([]);

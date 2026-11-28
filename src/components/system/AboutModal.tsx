@@ -410,6 +410,16 @@ export const AboutModal = ({ onClose, showSponsors = true, presentation = 'modal
                         </button>
                     </div>
 
+                    <details className="rounded-xl border border-parchment-brown/10 bg-parchment-card-bg p-3 text-parchment-base-text" data-testid="about-asset-credits">
+                        <summary className="cursor-pointer text-xs font-bold">{t('hud.about.assetCredits')}</summary>
+                        <p className="mt-2 text-xs leading-relaxed">
+                            {t('hud.about.betrayalCreditPrefix')}{' '}
+                            <a className="underline" href="https://polyfork.dev/asset/talisman-10123f" target="_blank" rel="noopener noreferrer">{t('assetCredit.talisman', { author: 'Polyfork' })}</a>{' · '}
+                            <a className="underline" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">{t('assetCredit.license')}</a>{' · '}
+                            {t('hud.about.betrayalCreditChanges')}
+                        </p>
+                    </details>
+
                     {showSponsors && <div className="pt-4 border-t border-parchment-brown/10 space-y-4">
                         {/* Sponsor Area - Bottom */}
                         <div

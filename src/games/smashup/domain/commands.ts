@@ -35,7 +35,7 @@ import {
 } from './playLegality';
 import { resolveOngoingActivation, resolveSpecial, resolveTalent, validateSpecialUse, validateTalentUse } from './abilityRegistry';
 import { validateTitanOngoingActivation, validateTitanSpecialActivation, validateTitanTalentUse } from './titanAbilityValidators';
-import { getCardActivatableAbilities, hasCardActivatableAbility } from './activationMetadata';
+import { canPlayerActivateBoardTalent, getCardActivatableAbilities, hasCardActivatableAbility, isBoardTalentRepeatable } from './activationMetadata';
 import {
     actionLikeNeedsResponseWindowBase,
     canCardBePlayedInResponseWindowForMatchState,
@@ -47,6 +47,11 @@ import {
     getMaxRemainingBaseLimitedPowerQuota,
     getMaxRemainingGlobalPowerLimitedQuota,
     getResponseWindowPlayableBaseIndicesForMatchState,
+    getBestMatchingGlobalPowerLimitedQuota,
+    getRemainingFlexibleExtraCardQuota,
+    getRemainingUnrestrictedGlobalMinionQuota,
+    findFlexibleExtraCardQuotaIndex,
+    isFlexibleExtraCardQuotaRequired,
     isMinionLikeRespondableInWindow,
     isSameNameDefId,
     mustUseBaseLimitedMinionQuota,
@@ -97,6 +102,7 @@ export interface SmashUpImmediateExtraValidationContext {
     limitType: 'minion' | 'action';
     playerId: string;
     restrictToBase?: number;
+    excludedBaseIndex?: number;
     restrictToMinionUid?: string;
     restrictToOpponentMinionAction?: boolean;
     restrictToCardUid?: string;
@@ -167,6 +173,9 @@ function validateImmediateExtraMinionUse(
     if (!extra) return undefined;
     if (extra.restrictToBase !== undefined && params.baseIndex !== extra.restrictToBase) {
         return { valid: false, error: '该额外随从只能打到指定基地' };
+    }
+    if (extra.excludedBaseIndex === params.baseIndex) {
+        return { valid: false, error: '该额外随从不能打到这座基地' };
     }
     if (extra.specificCardUid !== undefined && params.cardUid !== extra.specificCardUid) {
         return { valid: false, error: '该额外随从只能打出指定卡牌' };
@@ -513,7 +522,12 @@ export function validate(
                 if (mfBaseIndex < 0 || mfBaseIndex >= core.bases.length) {
                     return { valid: false, error: '无效的基地索引' };
                 }
-                const mfEligible = getResponseWindowPlayableBaseIndicesForMatchState(state, mfCard.defId, 'meFirst');
+                const mfEligible = getResponseWindowPlayableBaseIndicesForMatchState(
+                    state,
+                    mfCard.defId,
+                    'meFirst',
+                    command.playerId,
+                );
                 if (!mfEligible.includes(mfBaseIndex)) {
                     return { valid: false, error: '只能打出到即将计分的基地' };
                 }
@@ -820,6 +834,10 @@ export function validate(
                 if (player.actionsPlayed >= player.actionLimit) {
                     return { valid: false, error: '本回合行动额度已用完' };
                 }
+                if (isFlexibleExtraCardQuotaRequired(player, 'action')
+                    && findFlexibleExtraCardQuotaIndex(player, card.defId) === undefined) {
+                    return { valid: false, error: '这份额外牌额度不能用于该卡牌' };
+                }
             }
 
             // 正常手牌打出：全局额度 + 同名额度 + 基地限定额度
@@ -925,6 +943,17 @@ export function validate(
                 if (maxAllowedPower !== undefined && basePower > maxAllowedPower) {
                     return { valid: false, error: `额外出牌只能打出力量≤${maxAllowedPower}的随从` };
                 }
+            }
+            const usesFlexibleMinionQuota = !playAsAction
+                && !hasImmediateExtraMinionQuota
+                && !hasSpecificExtraMinionQuota
+                && !canUseBaseLimitedMinionQuota(core, player, baseIndex, card.defId, basePower)
+                && !canUseSameNameMinionQuota(player, card.defId)
+                && getBestMatchingGlobalPowerLimitedQuota(player, basePower) === undefined
+                && getRemainingFlexibleExtraCardQuota(player) > 0
+                && getRemainingUnrestrictedGlobalMinionQuota(player) <= getRemainingFlexibleExtraCardQuota(player);
+            if (usesFlexibleMinionQuota && findFlexibleExtraCardQuotaIndex(player, card.defId) === undefined) {
+                return { valid: false, error: '这份额外牌额度不能用于该卡牌' };
             }
             // 限制检查：是否禁止打出随从到此基地（包括基地效果和 ongoing 效果）
             if (isOperationRestricted(core, baseIndex, command.playerId, 'play_minion', {
@@ -1086,10 +1115,13 @@ export function validate(
             }
             const player = core.players[command.playerId];
             if (!player) return { valid: false, error: '玩家不存在' };
-            if (hasActiveBearNecessitiesPodRestriction(core, command.playerId) && isExtraActionPlayAttempt(core, command.playerId)) {
+            const useStasisAction = command.payload.useStasisAction === true;
+            if (!useStasisAction && hasActiveBearNecessitiesPodRestriction(core, command.playerId) && isExtraActionPlayAttempt(core, command.playerId)) {
                 return { valid: false, error: '受黑熊口粮POD限制：你不能打出额外牌' };
             }
             if (
+                !useStasisAction
+                &&
                 hasActivePrincessesElizaRestriction(core, command.playerId)
                 && (player.extraCardsPlayedThisTurn ?? 0) >= 1
                 && isExtraActionPlayAttempt(core, command.playerId)
@@ -1100,6 +1132,9 @@ export function validate(
             const fromStored = command.payload.fromStored === true;
             if (fromDiscard && fromStored) {
                 return { valid: false, error: '不能同时从弃牌堆和暂存区打出行动卡' };
+            }
+            if (useStasisAction && (!fromStored || fromDiscard)) {
+                return { valid: false, error: '停滞行动只能用于暂存区中的闪电打击' };
             }
             const card = fromStored
                 ? player.storedCards?.find(c => c.uid === command.payload.cardUid)
@@ -1113,12 +1148,22 @@ export function validate(
                 };
             }
             if (!isCardActionLike(card)) return { valid: false, error: '该卡牌不是行动卡' };
-            if (fromStored && 'counters' in card && typeof card.counters === 'number' && card.counters > 0) {
+            const stasisCounters = 'counters' in card && typeof card.counters === 'number' ? card.counters : 0;
+            if (useStasisAction && (card.defId !== 'backtimers_lightning_strike' || stasisCounters <= 0)) {
+                return { valid: false, error: '只有仍有停滞指示物的闪电打击可以这样发动' };
+            }
+            if (fromStored && stasisCounters > 0 && !useStasisAction) {
                 return { valid: false, error: '该停滞牌仍有停滞指示物' };
+            }
+            if (useStasisAction) {
+                const targetBaseIndex = command.payload.targetBaseIndex;
+                if (!Number.isInteger(targetBaseIndex) || targetBaseIndex! < 0 || targetBaseIndex! >= core.bases.length) {
+                    return { valid: false, error: '发动闪电打击需要选择一个有效基地' };
+                }
             }
             const def = getCardDef(card.defId) as ActionCardDef | FusionCardDef | undefined;
             if (!def) return { valid: false, error: '卡牌定义不存在' };
-            if (fromStored && (player.specificExtraActionPlays?.length ?? 0) > 0 && !findSpecificExtraActionPlay(player, {
+            if (fromStored && !useStasisAction && (player.specificExtraActionPlays?.length ?? 0) > 0 && !findSpecificExtraActionPlay(player, {
                 cardUid: card.uid,
                 defId: card.defId,
                 targetBaseIndex: command.payload.targetBaseIndex,
@@ -1166,6 +1211,42 @@ export function validate(
                 if (!discardActionPlay) {
                     return { valid: false, error: '该行动当前不能从弃牌堆以该目标打出' };
                 }
+            }
+            const actionSubtype = def.type === 'fusion' ? def.actionSubtype : def.subtype;
+            const pendingSpecificExtraActionCount = player.specificExtraActionPlays?.length ?? 0;
+            const specificExtraActionPlay = pendingSpecificExtraActionCount > 0
+                ? findSpecificExtraActionPlay(player, {
+                    cardUid: card.uid,
+                    defId: card.defId,
+                    targetBaseIndex: command.payload.targetBaseIndex,
+                    targetMinionUid: command.payload.targetMinionUid,
+                })
+                : undefined;
+            const consumesNormalActionLimit = actionSubtype !== 'special'
+                && (!fromDiscard || discardActionPlay?.consumesNormalLimit !== false);
+            const nonSpecificActionLimit = player.actionLimit - pendingSpecificExtraActionCount;
+            if (
+                !fromStored
+                && !useStasisAction
+                && !hasImmediateExtraActionQuota
+                && consumesNormalActionLimit
+                && pendingSpecificExtraActionCount > 0
+                && player.actionsPlayed >= nonSpecificActionLimit
+                && !specificExtraActionPlay
+            ) {
+                return { valid: false, error: '该额外行动只能打出指定卡牌' };
+            }
+            const consumesFlexibleActionQuota = !fromStored
+                && !hasImmediateExtraActionQuota
+                && !useStasisAction
+                && actionSubtype !== 'special'
+                && (!fromDiscard || discardActionPlay?.consumesNormalLimit !== false)
+                && isFlexibleExtraCardQuotaRequired(player, 'action');
+            if (consumesFlexibleActionQuota && findFlexibleExtraCardQuotaIndex(player, card.defId) === undefined) {
+                return { valid: false, error: '这份额外牌额度不能用于该卡牌' };
+            }
+            if (useStasisAction && player.actionsPlayed >= player.actionLimit) {
+                return { valid: false, error: '本回合行动额度已用完' };
             }
             if (!fromStored && !hasImmediateExtraActionQuota && player.actionsPlayed >= player.actionLimit && (!fromDiscard || discardActionPlay?.consumesNormalLimit !== false)) {
                 return { valid: false, error: '本回合行动额度已用完' };
@@ -1380,10 +1461,10 @@ export function validate(
                 const ongoingControllerId =
                     (ongoing.metadata as { sourceControllerId?: string } | undefined)?.sourceControllerId
                     ?? ongoing.ownerId;
-                if (ongoingControllerId !== command.playerId) {
+                if (!canPlayerActivateBoardTalent(ongoing.defId, command.playerId, ongoingControllerId)) {
                     return { valid: false, error: '只能使用自己的持续行动卡天赋' };
                 }
-                if (ongoing.talentUsed) {
+                if (ongoing.talentUsed && !isBoardTalentRepeatable(ongoing.defId)) {
                     const canUseGreatWolfSpiritDouble = canUseGreatWolfSpiritDoubleTalent(
                         core,
                         command.playerId,

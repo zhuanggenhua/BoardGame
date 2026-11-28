@@ -28,13 +28,14 @@ function deliver(connection: RoomConnection, view: ExternalRoomView) {
     }
 }
 
-export function ExternalRoomGameFrame({ view, send, onHandshakeTimeout }: {
+export function ExternalRoomGameFrame({ view, send, onResult, onHandshakeTimeout }: {
     view: ExternalRoomView;
     send: (data: Record<string, unknown>) => void;
+    onResult: (results: { seatId: string; score: number }[]) => Promise<void>;
     onHandshakeTimeout: () => void;
 }) {
-    const latest = useRef({ view, send });
-    latest.current = { view, send };
+    const latest = useRef({ view, send, onResult });
+    latest.current = { view, send, onResult };
     const connection = useRef<RoomConnection | null>(null);
     const connect = useCallback((port: MessagePort) => {
         connection.current?.port.close();
@@ -53,6 +54,13 @@ export function ExternalRoomGameFrame({ view, send, onHandshakeTimeout }: {
                         && typeof data.value === 'string' && data.value.length > 0 && data.value.length <= MAX_EXTERNAL_SIGNAL_LENGTH) {
                         latest.current.send({ type: 'signal', toSeatId: data.toSeatId, kind: data.kind, value: data.value, rosterKey });
                     }
+                    break;
+                case 'result':
+                    if (typeof data.requestId !== 'string' || data.requestId.length > 100 || !Array.isArray(data.results) || data.results.length > 32) break;
+                    void latest.current.onResult(data.results as { seatId: string; score: number }[]).then(
+                        () => port.postMessage({ type: 'result-response', roomId, requestId: data.requestId, ok: true }),
+                        (error: unknown) => port.postMessage({ type: 'result-response', roomId, requestId: data.requestId, ok: false, message: error instanceof Error ? error.message : '提交失败' }),
+                    );
                     break;
                 case 'disconnect':
                     latest.current.send({ type: 'ready', ready: false, rosterKey });

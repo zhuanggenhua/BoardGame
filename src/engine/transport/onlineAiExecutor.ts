@@ -168,7 +168,11 @@ export async function tryExecuteOnlineAiImmediateAction(args: {
 }): Promise<OnlineAiImmediateActionResult> {
     const { match, seatControllers, delayContext, executor } = args;
     const decisionStartedAt = Date.now();
-    const aiDispatchResult = await resolveNextAiDispatch({
+    const decisionTrace = { matchId: match.matchID, gameId: match.gameId, stateId: match.stateID, startedAt: decisionStartedAt, phase: match.state.sys?.phase };
+    executor.emitTrace('online-ai-decision-start', decisionTrace);
+    let aiDispatchResult: Awaited<ReturnType<typeof resolveNextAiDispatch>>;
+    try {
+        aiDispatchResult = await resolveNextAiDispatch({
         engineConfig: match.engineConfig,
         state: match.state,
         matchId: match.matchID,
@@ -179,7 +183,10 @@ export async function tryExecuteOnlineAiImmediateAction(args: {
             privateOverlay: executor.applyPlayerView(playerId),
             playerId,
         }),
-    });
+        });
+    } finally {
+        executor.emitTrace('online-ai-decision-end', { ...decisionTrace, decisionMs: Date.now() - decisionStartedAt });
+    }
     const decisionMs = Date.now() - decisionStartedAt;
     if (aiDispatchResult.kind !== 'action') {
         return {

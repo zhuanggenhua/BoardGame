@@ -28,6 +28,8 @@ import { interceptEvent } from '../domain/ongoingEffects';
 import { filterProtectedMoveEvents } from '../domain/reducer';
 import { moveMinion } from '../domain/abilityHelpers';
 import type { RandomFn } from '../../../engine/types';
+import { replayMatchStateEvents } from '../../../engine/pipeline';
+import { SmashUpDomain } from '../domain';
 
 beforeAll(() => {
     initAllAbilities();
@@ -39,6 +41,30 @@ const defaultRandom: RandomFn = {
     d: () => 1,
     range: (min) => min,
 };
+
+it.each(['trickster_mark_of_sleep', 'trickster_mark_of_sleep_pod'])(
+    '%s 选择限制后，JSON 存档和事件回放保留同一限制', defId => {
+        const state = makeMatchState(makeState({ players: {
+            '0': makePlayer('0', { hand: [makeCard('mark', defId, 'action', '0')] }),
+            '1': makePlayer('1'),
+        } }));
+        const played = runCommand(state, { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'mark' } });
+        expect(played.success, played.error).toBe(true);
+        const snapshot = JSON.parse(JSON.stringify(played.finalState));
+        const option = getPromptOptions(getSimpleChoicePrompt(snapshot)).find(item =>
+            defId.endsWith('_pod') ? item.value?.noActions?.includes('1') : item.value?.pid === '1');
+        expect(option).toBeDefined();
+        const resolved = respondToPrompt(snapshot, option.id, '0');
+        expect(resolved.success, resolved.error).toBe(true);
+        const replayed = replayMatchStateEvents(SmashUpDomain, snapshot, resolved.events);
+        expect(replayed.core.sleepMarkedPlayers).toEqual(resolved.finalState.core.sleepMarkedPlayers);
+        expect(replayed.core.playerRestrictionsUntilTurnStart).toEqual(resolved.finalState.core.playerRestrictionsUntilTurnStart);
+        if (defId.endsWith('_pod')) expect(replayed.core.playerRestrictionsUntilTurnStart).toEqual([
+            expect.objectContaining({ targetPlayerId: '1', restrictionType: 'play_action' }),
+        ]);
+        else expect(replayed.core.sleepMarkedPlayers).toContain('1');
+    },
+);
 
 describe('睡眠印记可以选择自己', () => {
     it('选项中应该包含自己', () => {

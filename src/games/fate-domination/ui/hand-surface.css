@@ -89,6 +89,8 @@
 @media (hover: hover) and (pointer: fine) {
     .fd-runtime-card-shell:hover > .fd-card-inspect,
     .fd-card-inspect:focus-visible { pointer-events: auto; opacity: 1; }
+    /* 鼠标指向一张牌时，暂时收起另一张键盘焦点牌的放大镜。 */
+    .fd-runtime-hand-grid:has(.fd-runtime-card:hover, .fd-card-inspect:hover) .fd-runtime-card-shell:not(:hover) > .fd-card-inspect { pointer-events: none; opacity: 0; }
     .fd-runtime-card-shell:is(:hover, :has(> :is(.fd-runtime-card, .fd-card-inspect):focus-visible)) .fd-face-down-label { right: 40px; }
 }
 @media (hover: none), (pointer: coarse) {
@@ -180,6 +182,7 @@
 .fd-skill-slot > .fd-runtime-card-shell { transition: translate .18s ease, filter .18s ease; }
 /* 教程点名的出牌须露出完整牌面和点击区，同时保持原来位置。 */
 .fd-played-cards .fd-runtime-card-shell:has(.is-requested) { z-index: 2; }
+.fd-played-cards .fd-runtime-card-shell > .fd-runtime-card.is-requested { pointer-events: auto; }
 .fd-runtime-hand-zone:focus-within,
 .fd-runtime-hand-zone:hover { z-index: 4; }
 
@@ -228,7 +231,7 @@
 }
 .fd-hand-mode[aria-pressed="true"] { background: #d2dccb; color: #14221b; }
 .fd-face-down-label { position: absolute; top: 4px; right: 4px; padding: 2px 5px; background: #152029ed; color: #fff; font-size: 12px; }
-.fd-runtime-card.is-riding-selected { outline: 2px solid #ffe08a; outline-offset: -2px; }
+.fd-runtime-card.is-riding-selected { outline: 2px solid #ffe08a; outline-offset: 1px; }
 
 @media (max-width: 1023px) {
     .fd-runtime-table { --fd-hand-card-width: 108px; }

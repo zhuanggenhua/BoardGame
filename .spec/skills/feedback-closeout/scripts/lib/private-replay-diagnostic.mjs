@@ -4,6 +4,7 @@ import {
     DEFAULT_MONGO_COMMAND,
     DEFAULT_MONGO_SSH_TARGET,
 } from './feedback-status-writer.mjs';
+import { buildMongoNodeProgram } from './mongo-node-client.mjs';
 import {
     projectFeedbackDiagnosticMetadata,
     projectFailedFeedbackAsset,
@@ -494,19 +495,23 @@ export function buildPrivateReplayMongoReadScript(ids) {
     if (normalizedIds.some((id) => !OBJECT_ID_RE.test(id))) {
         throw new Error('私密回放读取要求有效的 Mongo ObjectId');
     }
-    return `
+    return buildMongoNodeProgram(`
 const feedbackIds = ${JSON.stringify(normalizedIds)};
-const items = db.feedbacks.find(
-  { _id: { $in: feedbackIds.map((id) => ObjectId(id)) } },
-  { _id: 1, privateReplay: 1, privateReplayError: 1 }
-).toArray();
-print(JSON.stringify({ items: items.map((item) => ({
-  id: String(item._id),
-  privateReplay: typeof item.privateReplay === 'string' ? item.privateReplay : null,
-  privateReplayError: typeof item.privateReplayError === 'string' ? item.privateReplayError : null
-})) }));
-quit(0);
-`;
+const externalNames = await db.collection('externalgamerecords').distinct('name');
+const cursor = db.collection('feedbacks').find(
+  { _id: { $in: feedbackIds.map((id) => new ObjectId(id)) }, $nor: [{gameId:/^external-/i},{'clientContext.gameId':/^external-/i},{gameName:/^external-/i},{gameName:{$in:externalNames},gameId:{$in:[null,'']},'clientContext.gameId':{$in:[null,'']}}] },
+  { projection: { _id: 1, privateReplay: 1, privateReplayError: 1 } }
+);
+await writeChunk('{"items":[');
+let first = true;
+for await (const item of cursor) {
+  const row = { id: String(item._id), privateReplay: typeof item.privateReplay === 'string' ? item.privateReplay : null,
+    privateReplayError: typeof item.privateReplayError === 'string' ? item.privateReplayError : null };
+  await writeChunk((first ? '' : ',') + JSON.stringify(row));
+  first = false;
+}
+await writeChunk(']}\\n');
+`);
 }
 
 function parseMongoReadResult(stdout) {
@@ -551,7 +556,9 @@ export function readPrivateFeedbackReplaysViaMongoSsh(ids, deps = {}) {
         timeout: 20_000,
     });
     if (result.error || result.status !== 0) {
-        throw new Error(`生产 Mongo 私密回放读取失败（ssh 退出码 ${result.status ?? 'unknown'}）`);
+        if (result.status === 75) throw new Error('生产 Mongo 私密回放读取失败：另一项反馈操作正在执行；为保护数据库未启动并发查询，请稍后重试');
+        const knownError = String(result.stderr || '').match(/\b(MongoServerSelectionError|MongoNetworkError|MongoServerError|missing_mongo_uri)\b/)?.[1];
+        throw new Error(`生产 Mongo 私密回放读取失败（ssh 退出码 ${result.status ?? 'unknown'}${knownError ? `，${knownError}` : ''}）`);
     }
 
     const items = parseMongoReadResult(result.stdout);

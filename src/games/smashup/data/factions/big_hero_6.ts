@@ -2,6 +2,7 @@ import type { ActionCardDef, BaseCardDef, CardDef, MinionCardDef } from '../../d
 import { SMASHUP_ATLAS_IDS, SMASHUP_FACTION_IDS } from '../../domain/ids';
 
 const FACTION = SMASHUP_FACTION_IDS.BIG_HERO_6;
+const MICROBOT_SWARM = 'big_hero_6_microbot_swarm';
 const CARD_ATLAS = SMASHUP_ATLAS_IDS.DISNEY_FOUR_FACTION_CARDS;
 const BASE_ATLAS = SMASHUP_ATLAS_IDS.DISNEY_FOUR_FACTION_BASES;
 
@@ -16,7 +17,7 @@ export const BIG_HERO_6_MINIONS: MinionCardDef[] = [
 ];
 
 export const BIG_HERO_6_ACTIONS: ActionCardDef[] = [
-    { id: 'big_hero_6_control_mask', type: 'action', subtype: 'ongoing', name: '控制面具', nameEn: 'Control Mask', faction: FACTION, abilityTags: ['onPlay', 'ongoing', 'talent', 'extra'], ongoingTarget: 'minion', playNeedsMinion: true, playTargetMinionController: 'any', activatableAbilities: [{ kind: 'talent', zone: 'board', window: 'playCards' }], count: 1, previewRef: { type: 'atlas', atlasId: CARD_ATLAS, index: 7 } },
+    { id: 'big_hero_6_control_mask', type: 'action', subtype: 'ongoing', name: '控制面具', nameEn: 'Control Mask', faction: FACTION, abilityTags: ['onPlay', 'ongoing', 'talent', 'extra'], ongoingTarget: 'minion', playNeedsMinion: true, playTargetMinionController: 'any', playTargetMinionExcludedDefIds: [MICROBOT_SWARM], activatableAbilities: [{ kind: 'talent', zone: 'board', window: 'playCards' }], count: 1, previewRef: { type: 'atlas', atlasId: CARD_ATLAS, index: 7 } },
     { id: 'big_hero_6_control_the_swarm', type: 'action', subtype: 'standard', name: '控制机器群', nameEn: 'Control the Swarm', faction: FACTION, abilityTags: ['onPlay'], count: 1, previewRef: { type: 'atlas', atlasId: CARD_ATLAS, index: 8 } },
     { id: 'big_hero_6_microbot_maker', type: 'action', subtype: 'ongoing', name: '微型机器制造者', nameEn: 'Microbot Maker', faction: FACTION, abilityTags: ['onPlay', 'ongoing', 'talent'], ongoingTarget: 'base', playNeedsBase: true, activatableAbilities: [{ kind: 'talent', zone: 'board', window: 'playCards' }], count: 1, previewRef: { type: 'atlas', atlasId: CARD_ATLAS, index: 9 } },
     { id: 'big_hero_6_new_student', type: 'action', subtype: 'standard', name: '新来的学生', nameEn: 'New Student', faction: FACTION, abilityTags: ['onPlay', 'extra'], count: 1, previewRef: { type: 'atlas', atlasId: CARD_ATLAS, index: 10 } },

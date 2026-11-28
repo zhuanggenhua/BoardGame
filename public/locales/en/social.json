@@ -1,4 +1,8 @@
 {
+  "feedbackNotifications": {
+    "title": "Game feedback",
+    "viewPublic": "View public feedback"
+  },
     "tabs": {
         "friends": "Friends",
         "chats": "Chats",

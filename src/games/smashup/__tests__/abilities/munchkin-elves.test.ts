@@ -8,7 +8,7 @@ import { clearOngoingEffectRegistry } from '../../domain/ongoingEffects';
 import { clearPowerModifierRegistry, getBasePowerModifiers, getEffectivePower, getPlayerEffectivePowerOnBase } from '../../domain/ongoingModifiers';
 import { collectTriggers } from '../../domain/ongoingEffects';
 import { maybeResolveReactionQueue } from '../../domain/reactionQueue';
-import { SU_EVENTS, type SmashUpCore, type SmashUpEvent } from '../../domain/types';
+import { SU_COMMANDS, SU_EVENTS, type SmashUpCore, type SmashUpEvent } from '../../domain/types';
 import {
     applyEvents,
     getReactionPrompt,
@@ -26,7 +26,7 @@ import {
     respondToPromptOptions,
     triggerBaseAbilityWithMS,
 } from '../helpers';
-import { defaultTestRandom } from '../testRunner';
+import { defaultTestRandom, runCommand } from '../testRunner';
 
 beforeAll(() => {
     clearRegistry();
@@ -212,6 +212,22 @@ describe('Munchkin 木精灵派系能力', () => {
         expect(resolved.finalState.core.players['0'].hand.map(card => card.uid)).toEqual(expect.arrayContaining(['keep', 'target']));
         expect(resolved.finalState.core.players['0'].hand.map(card => card.uid)).not.toContain('trade');
         expect(resolved.finalState.core.players['1'].hand.map(card => card.uid)).toEqual(['trade']);
+    });
+
+    it('贸易作为最后一张手牌打出时交换结算中的原牌', () => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', { hand: [makeCard('trade', 'munchkin_elves_trade', 'action', '0')] }),
+            '1': makePlayer('1', { hand: [makeCard('target', 'test_action', 'action', '1')] }),
+        } });
+        const played = runCommand(makeMatchState(core), { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'trade' } }, defaultTestRandom);
+        expect(played.success).toBe(true);
+        const restored = respondToPromptOption(JSON.parse(JSON.stringify(played.finalState)), option => option.value?.targetPlayerId === '1', '恢复后选择玩家1', '0');
+        expect(restored.finalState.core.players['1'].hand.map(card => card.uid)).toEqual(['trade']);
+        expect(restored.finalState.core.resolvingActions?.map(entry => entry.card.uid) ?? []).not.toContain('trade');
+        const resolved = respondToPromptOption(played.finalState, option => option.value?.targetPlayerId === '1', '选择玩家1', '0');
+        expect(resolved.finalState.core.players['0'].hand.map(card => card.uid)).toEqual(['target']);
+        expect(resolved.finalState.core.players['1'].hand.map(card => card.uid)).toEqual(['trade']);
+        expect(resolved.finalState.core.resolvingActions?.map(entry => entry.card.uid) ?? []).not.toContain('trade');
     });
 
     it('逃跑吧！没有对手随从时不会排出空的第二步选择', () => {

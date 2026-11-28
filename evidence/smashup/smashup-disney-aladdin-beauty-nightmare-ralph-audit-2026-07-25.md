@@ -1,5 +1,15 @@
 # Smash Up Disney 四派系实施审计（阿拉丁 / 美女与野兽 / 圣诞夜惊魂 / 无敌破坏王）
 
+## 2026-11-23 补审修正
+
+本文件中 2026-08-06 的“代表玩法链通过”只记录当时的抽样验证，不能证明四派系每张牌的每条效果都已核实。按本轮 152 个未标记派系补审，发现圣诞夜惊魂的 `Jack-O’lantern-in-the-Box` 原有效果缺少运行时实现：
+
+> `Character modifier. Ongoing: If you control this character, draw an additional card before the end of your turn; otherwise, this character’s controller may not add additional cards to their hand during their turn.`
+
+卡面原文见 `evidence/smashup/smashup-disney-aladdin-beauty-nightmare-ralph-intake-contract-2026-07-25.md:112`。AEG 迪士尼规则书释义转录在 [The Nightmare Before Christmas](https://smashup.fandom.com/wiki/The_Nightmare_Before_Christmas)：正面效果在 Draw 2 Cards phase 抽额外一张；负面效果期间，能力试图放入手牌的牌改放弃牌堆，基础两张仍照常抽。
+
+本地代码已补齐抽牌阶段加成、回合手牌增加限制和受限牌改入弃牌堆。定向测试 `src/games/smashup/__tests__/abilities/nightmare-before-christmas-jack-o-lantern.test.ts` 已通过 4 项；全项目 typecheck、Smash Up 定向审计和完整圣诞夜惊魂派系补审仍待收口。以下历史矩阵的 `passed` / `representative_passed` 状态不覆盖这次新增 finding，也不代表该派系本次补审完成。
+
 目标状态：blocked_resource_sync
 当前目标：把四个 Disney 派系做到可交作者审阅；本地实现、测试与真实入口 E2E 已过，但主线当前资源与公开资源版本不一致，实际 push / PR 仍需用户单独口令。
 非当前历史背景：Dice Throne / audio / 其它 worktree 脏改不属于本任务。

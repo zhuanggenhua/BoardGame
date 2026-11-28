@@ -64,6 +64,7 @@ it('教程从正式开局复演至终局，包含混选、御主、骑乘和多�
     expect(plan.finalState.sys.gameover).toBeTruthy();
     expect(Object.values(plan.finalState.core.players).map(player=>player.eliminated), '教程必须自然出现淘汰状态，不能用外部代表态图片替代').toContain(true);
     expect(plan.steps.some(step=>step.id==='elimination-observe')).toBe(true);
+    expect(plan.steps.find(step=>step.id==='elimination-observe')?.avoidOverlapSelectors).toContain('[data-tutorial-map-landmark="battle-track"]');
     expect(plan.steps.every(step=>step.avoidOverlapSelectors?.includes('.fd-play-summary'))).toBe(true);
     expect(plan.steps.find(step=>step.fateCopy?.lessonId==='movement')?.avoidOverlapSelectors).toContain('.fd-runtime-map-landmark:not([data-tutorial-map-landmark="battle-track"])');
     expect(plan.commands.some(command => command.type === 'CONFIRM_ATTACK' && (command.payload as { cardIds: string[] }).cardIds.some(id => id.startsWith('sc_iskandar_1')))).toBe(true);

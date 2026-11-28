@@ -1,8 +1,9 @@
+import { resolveUgcAssetUrl } from '../../lib/ugcAssetUrl';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { deleteReviewedGame, getCreatorReviewQueue, reviewClaim, reviewSubmission } from '../../api/external-games';
+import { deleteReviewedGame, unpublishReviewedGame, getCreatorReviewQueue, reviewClaim, reviewSubmission } from '../../api/external-games';
 import type { GameSubmissionRecord } from '../../api/game-submissions';
 import type { CreatorClaim, ExternalGame } from '../../shared/externalGames';
 import { useAuth } from '../../contexts/AuthContext';
@@ -21,12 +22,12 @@ function SubmissionReview({ token, record, refresh }: { token: string; record: G
         catch (cause) { setError(cause instanceof Error ? cause.message : t('platform.creatorReview.reviewFailed')); } finally { setBusy(false); }
     };
     return <article className="review-card"><div className="review-card-head"><h2>{record.name}</h2><span>{record.status === 'approved' ? t('platform.creatorReview.inclusionPending') : t('platform.creatorReview.pendingReview')}</span></div>
-        <p>{t('platform.creatorReview.author')}: {record.author || t('platform.creatorReview.notProvided')} · {t('platform.creatorReview.category')}: {record.category === 'uncategorized' ? t('platform.uploadWorkspace.uncategorized') : t(`common:category.${record.category}`, { defaultValue: record.category })}</p>
+        <p>{t('platform.creatorReview.author')}: {record.author || t('platform.externalGamePage.anonymousUploader')} · {t('platform.creatorReview.category')}: {record.category === 'uncategorized' ? t('platform.uploadWorkspace.uncategorized') : t(`common:category.${record.category}`, { defaultValue: record.category })}</p>
         <p>{t('platform.creatorReview.players')}: {record.minPlayers != null && record.maxPlayers != null ? t('platform.creatorReview.playerRange', { min: record.minPlayers, max: record.maxPlayers }) : t('platform.creatorReview.notProvided')} · {t('platform.creatorReview.duration')}: {record.durationMinutes != null ? t('platform.creatorReview.durationMinutes', { minutes: record.durationMinutes }) : t('platform.creatorReview.notProvided')}</p>
         <p>{t('platform.creatorReview.gameDescription')}: {record.description}</p><p className="review-long-text">{t('platform.creatorReview.rules')}: {record.rules || t('platform.creatorReview.notProvided')}</p>
         <GameRulesDocumentLink document={record.rulesDocument} />
         <p><a href={record.url} target="_blank" rel="noopener noreferrer">{t('platform.creatorReview.openGameSite')} ↗</a>{record.authorProfileUrl && <> · <a href={record.authorProfileUrl} target="_blank" rel="noopener noreferrer">{t('platform.creatorReview.authorProfile')} ↗</a></>}</p>
-        {record.coverUrl && <img className="review-cover" src={record.coverUrl} alt={t('platform.creatorReview.submissionCoverAlt', { name: record.name })} />}
+        {record.coverUrl && <img className="review-cover" src={resolveUgcAssetUrl(record.coverUrl)} alt={t('platform.creatorReview.submissionCoverAlt', { name: record.name })} />}
         <label>{t('platform.creatorReview.reviewComment')}<textarea value={comment} onChange={event => setComment(event.target.value)} maxLength={2000} /></label>
         {error && <p role="alert">{error}</p>}
         <div className="review-actions"><button type="button" disabled={busy} onClick={() => void submit('approved')}>{record.status === 'approved' ? t('platform.creatorReview.retryInclusion') : t('platform.creatorReview.approveInclusion')}</button>{record.status === 'pending' && <button type="button" disabled={busy} onClick={() => void submit('rejected')}>{t('platform.creatorReview.rejectSubmission')}</button>}</div>
@@ -60,13 +61,19 @@ function ClaimReview({ token, claim, game, refresh }: { token: string; claim: Cr
     </article>;
 }
 
-function GameManagement({ token, game, refresh }: { token: string; game: ExternalGame & { submissionId?: string }; refresh: () => void }) {
+function GameManagement({ token, game, refresh }: { token: string; game: ExternalGame & { submissionId?: string; uploadedAt?: string | null; currentOwnerName?: string | null }; refresh: () => void }) {
     const { t } = useTranslation('lobby');
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
     return <article className="review-card"><div className="review-card-head"><h2>{game.name}</h2><span>{game.published ? t('platform.creatorReview.public') : t('platform.creatorReview.hidden')}</span></div>
-        <p><a href={game.url} target="_blank" rel="noopener noreferrer">{game.url} ↗</a></p>
-        {error && <p role="alert">{error}</p>}<div className="review-actions">{game.submissionId && <button type="button" disabled={busy} onClick={async () => {
+        <p>{t('creatorGameInfo.uploadedAt', { time: game.uploadedAt ? new Date(game.uploadedAt).toLocaleString() : t('creatorGameInfo.unknown') })} · {t('creatorGameInfo.updatedAt', { time: game.updatedAt ? new Date(game.updatedAt).toLocaleString() : t('creatorGameInfo.unknown') })}</p>
+        <p>{t('creatorGameInfo.uploader', { name: game.uploaderName || t('creatorGameInfo.unknown') })} · {t('creatorGameInfo.author', { name: game.author || t('platform.externalGamePage.anonymousUploader') })} · {t('creatorGameInfo.owner', { name: game.currentOwnerName || t('creatorGameInfo.unclaimed') })}</p>
+        <p><a href={game.url} target="_blank" rel="noopener noreferrer">{t('creatorGameInfo.open')} ↗</a></p>
+        {error && <p role="alert">{error}</p>}<div className="review-actions">{game.published && <button type="button" disabled={busy} onClick={async () => {
+            setBusy(true); setError('');
+            try { await unpublishReviewedGame(token, game.gameId); refresh(); }
+            catch (cause) { setError(cause instanceof Error ? cause.message : t('platform.creatorReview.saveFailed')); } finally { setBusy(false); }
+        }}>{t('platform.creatorCenter.submissions.unlist')}</button>}{game.submissionId && <button type="button" disabled={busy} onClick={async () => {
             if (!window.confirm(t('platform.creatorReview.deleteGameConfirm', { name: game.name }))) return;
             setBusy(true); setError('');
             try { await deleteReviewedGame(token, game.gameId); refresh(); }

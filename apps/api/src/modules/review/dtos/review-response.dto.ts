@@ -7,7 +7,8 @@ export type ReviewUserDto = {
 export type ReviewResponseDto = {
     id: string;
     user: ReviewUserDto | null;
-    isPositive: boolean;
+    isPositive?: boolean;
+    starRating?: number;
     content?: string;
     createdAt: Date;
 };

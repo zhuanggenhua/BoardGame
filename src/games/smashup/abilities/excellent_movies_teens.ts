@@ -35,6 +35,7 @@ import {
     getMinionPower,
     inspectDeck,
     modifyBreakpoint,
+    revealDeckTop,
     recoverCardsFromDiscard,
     removePowerCounter,
 } from '../domain/abilityHelpers';
@@ -48,7 +49,6 @@ import { registerProtection, registerTrigger, type ProtectionCheckContext, type 
 import { buildOngoingDetachedEvent } from '../domain/ongoingDetach';
 import { getCardDef, getMinionDef } from '../data/cards';
 import {
-    buildActivationPlayedThisTurnMetadata,
     getBoardTalentUseRequirement,
     wasActivationSourcePlayedThisTurn,
 } from '../domain/activationMetadata';
@@ -594,6 +594,15 @@ function actionHeroesGracieTurnStart(ctx: TriggerContext): SmashUpEvent[] {
     ];
 }
 
+function canTriggerActionHeroesGracieTurnStart(ctx: TriggerContext): boolean {
+    return Boolean(
+        ctx.sourceCardUid
+        && ctx.sourceBaseIndex !== undefined
+        && ctx.sourceControllerId
+        && isOnlyOwnMinionHere(ctx.state, ctx.sourceBaseIndex, ctx.sourceControllerId, ctx.sourceCardUid),
+    );
+}
+
 function actionHeroesRobobroTrigger(ctx: TriggerContext): SmashUpEvent[] {
     if (!ctx.sourceCardUid || ctx.sourceBaseIndex === undefined || !ctx.sourceControllerId) return [];
     if (ctx.playerId === ctx.sourceControllerId) return [];
@@ -605,6 +614,16 @@ function actionHeroesRobobroTrigger(ctx: TriggerContext): SmashUpEvent[] {
         sourceControllerId: ctx.sourceControllerId,
         sourceBaseIndex: ctx.sourceBaseIndex,
     })];
+}
+
+function canTriggerActionHeroesRobobro(ctx: TriggerContext): boolean {
+    return Boolean(
+        ctx.sourceCardUid
+        && ctx.sourceBaseIndex !== undefined
+        && ctx.sourceControllerId
+        && ctx.playerId !== ctx.sourceControllerId
+        && (ctx.baseIndex === ctx.sourceBaseIndex || ctx.moveToBaseIndex === ctx.sourceBaseIndex),
+    );
 }
 
 function registerActionHeroesModifiers(): void {
@@ -1085,19 +1104,6 @@ function buildCardPoolOptions(
     }));
 }
 
-function buildTopDeckCardOptions(
-    core: SmashUpCore,
-    playerId: PlayerId,
-    count: number,
-    predicate: (card: CardInstance) => boolean = () => true,
-): PromptOption<ExcellentMoviesCardChoice>[] {
-    return buildCardPoolOptions(
-        (core.players[playerId]?.deck ?? []).slice(0, count).filter(predicate),
-        'deck',
-        'deck',
-    );
-}
-
 function buildDeckCardOptions(
     core: SmashUpCore,
     playerId: PlayerId,
@@ -1108,6 +1114,28 @@ function buildDeckCardOptions(
         'deck',
         'deck',
     );
+}
+
+function prepareBacktimersDeckForLook(
+    core: SmashUpCore,
+    playerId: PlayerId,
+    random: AbilityContext['random'],
+    now: number,
+): { cards: CardInstance[]; events: SmashUpEvent[] } {
+    const player = core.players[playerId];
+    if (!player) return { cards: [], events: [] };
+    if (player.deck.length > 0 || player.discard.length === 0) {
+        return { cards: [...player.deck], events: [] };
+    }
+    const cards = random.shuffle([...player.discard]);
+    return {
+        cards,
+        events: [{
+            type: SU_EVENTS.DECK_RESHUFFLED,
+            payload: { playerId, deckUids: cards.map(card => card.uid) },
+            timestamp: now,
+        } as SmashUpEvent],
+    };
 }
 
 function buildDiscardCardOptions(
@@ -1403,13 +1431,29 @@ function drawSpecificDeckCard(playerId: PlayerId, card: CardInstance, deck: Card
     ];
 }
 
-function playStoredCardAsExtra(playerId: PlayerId, storedCard: CardInstance, reason: string, now: number, baseIndex?: number): SmashUpEvent[] {
-    return [grantImmediateExtraPlayForStoredCard(playerId, storedCard, reason, now, baseIndex)];
+function playStoredCardAsExtra(
+    playerId: PlayerId,
+    storedCard: CardInstance,
+    reason: string,
+    now: number,
+    baseIndex?: number,
+    discardStoredCardOnSkip = false,
+): SmashUpEvent[] {
+    return [grantImmediateExtraPlayForStoredCard(
+        playerId,
+        storedCard,
+        reason,
+        now,
+        baseIndex,
+        { discardStoredCardOnSkip },
+    )];
 }
 
 function hasBacktimersLastStasisCounterRemovedThisTurn(core: SmashUpCore, playerId: PlayerId): boolean {
     const turnNumber = core.turnNumber ?? 0;
-    return getBacktimersStasisCards(core, playerId).some(card => card.lastStasisCounterRemovedTurn === turnNumber);
+    const player = core.players[playerId];
+    return player?.backtimersLastStasisCounterRemovedTurn === turnNumber
+        || getBacktimersStasisCards(core, playerId).some(card => card.lastStasisCounterRemovedTurn === turnNumber);
 }
 
 function buildBacktimersOwnMinionCounterOptions(core: SmashUpCore, playerId: PlayerId) {
@@ -1613,6 +1657,123 @@ function backtimersZanyProfTurnStart(ctx: TriggerContext): TriggerResult {
     };
 }
 
+function canTriggerBacktimersStasisRemoval(ctx: TriggerContext): boolean {
+    return ctx.stasisCounterDelta !== undefined
+        && ctx.stasisCounterDelta < 0
+        && !!ctx.sourceCardUid
+        && !!ctx.sourceControllerId
+        && ctx.storedCardUid === ctx.sourceCardUid
+        && ctx.playerId === ctx.sourceControllerId;
+}
+
+function canTriggerBacktimersStasisEntry(ctx: TriggerContext): boolean {
+    return !!ctx.sourceCardUid
+        && !!ctx.sourceControllerId
+        && ctx.storedCardUid === ctx.sourceCardUid
+        && ctx.playerId === ctx.sourceControllerId;
+}
+
+function backtimersHelpFromPastEnteredStasis(ctx: TriggerContext): TriggerResult {
+    const playerId = ctx.sourceControllerId;
+    const storedUnderUid = ctx.sourceCardUid;
+    if (!playerId || !storedUnderUid || !ctx.matchState) return { events: [] };
+    const options = buildDiscardCardChoiceOptions(ctx.state, playerId);
+    if (options.length === 0) return { events: [] };
+    return {
+        events: [],
+        matchState: queuePrompt(
+            ctx.matchState,
+            playerId,
+            'backtimers_help_from_the_past_discard',
+            '来自过去的帮助：选择弃牌堆中要储存的牌',
+            options,
+            ctx.now,
+            'generic',
+            'ui.backtimers_help_from_the_past_discard_title',
+            { storedUnderUid },
+            undefined,
+            { autoRefresh: 'discard', genericIntent: 'card-pool', responseValidationMode: 'live' },
+        ),
+    };
+}
+
+function backtimersLetterFromAnotherTimeEnteredStasis(ctx: TriggerContext): TriggerResult {
+    const playerId = ctx.sourceControllerId;
+    const storedUnderUid = ctx.sourceCardUid;
+    const player = playerId ? ctx.state.players[playerId] : undefined;
+    if (!playerId || !storedUnderUid || !player || !ctx.matchState) return { events: [] };
+
+    let deck = [...player.deck];
+    const events: SmashUpEvent[] = [];
+    if (deck.length === 0 && player.discard.length > 0) {
+        deck = ctx.random.shuffle([...player.discard]);
+        events.push({
+            type: SU_EVENTS.DECK_RESHUFFLED,
+            payload: { playerId, deckUids: deck.map(card => card.uid) },
+            timestamp: ctx.now,
+        } as SmashUpEvent);
+    }
+    if (deck.length === 0) return { events };
+
+    const options = buildCardPoolOptions(deck, 'deck', 'deck');
+    return {
+        events,
+        matchState: queuePrompt(
+            ctx.matchState,
+            playerId,
+            'backtimers_letter_from_another_time_deck',
+            '来自另一个时间的信：选择牌库中要储存的牌',
+            options,
+            ctx.now,
+            'generic',
+            'ui.backtimers_letter_from_another_time_deck_title',
+            { storedUnderUid },
+            undefined,
+            { autoRefresh: 'deck', genericIntent: 'card-pool', responseValidationMode: 'live' },
+        ),
+    };
+}
+
+function backtimersSidelinedGirlfriendCounterRemoved(ctx: TriggerContext): TriggerResult {
+    const playerId = ctx.sourceControllerId;
+    if (!playerId || !ctx.matchState) return { events: [] };
+    const matchState = queueBacktimersMinionCounterPrompt(
+        ctx.matchState,
+        playerId,
+        'backtimers_sidelined_girlfriend_counter',
+        '被冷落的女友：选择一个己方随从放置 +1 力量指示物',
+        'ui.backtimers_sidelined_girlfriend_counter_title',
+        ctx.now,
+    );
+    return matchState ? { events: [], matchState } : { events: [] };
+}
+
+function backtimersFutureAlmanacCounterRemoved(ctx: TriggerContext): TriggerResult {
+    const playerId = ctx.sourceControllerId;
+    if (!playerId) return { events: [] };
+    return { events: buildStandardDrawEvents(ctx.state, playerId, 1, ctx.random, ctx.now) };
+}
+
+function canTriggerBacktimersLightningStrike(ctx: TriggerContext): boolean {
+    return ctx.stasisCounterDelta !== undefined
+        && ctx.stasisCounterDelta < 0
+        && !!ctx.sourceCardUid
+        && !!ctx.sourceControllerId
+        && ctx.storedCardUid !== ctx.sourceCardUid
+        && ctx.playerId === ctx.sourceControllerId;
+}
+
+function backtimersLightningStrikeCounterRemoved(ctx: TriggerContext): TriggerResult {
+    const playerId = ctx.sourceControllerId;
+    const cardUid = ctx.sourceCardUid;
+    if (!playerId || !cardUid || !ctx.stasisCounterDelta) return { events: [] };
+    const source = getBacktimersStasisCards(ctx.state, playerId).find(card => card.uid === cardUid);
+    if (!source) return { events: [] };
+    return {
+        events: [stasisCounterChanged(playerId, cardUid, -ctx.stasisCounterDelta, ctx.sourceDefId ?? source.defId, ctx.now)],
+    };
+}
+
 function canTriggerBacktimersZanyProfTurnStart(ctx: TriggerContext): boolean {
     return !!ctx.sourceControllerId
         && !!ctx.matchState
@@ -1763,57 +1924,194 @@ function registerBacktimersInteractionHandlers(): void {
         };
     });
 
-    registerInteractionHandler('backtimers_lifelong_bully', (state, playerId, value, _data, _random, timestamp) => {
+    const resolveBacktimersLifelongBullyChoice = (state: MatchState<SmashUpCore>, playerId: PlayerId, value: unknown, data: any, random: any, timestamp: number) => {
         const selected = value as ExcellentMoviesCardChoice & { mode?: 'stasis' | 'deck' };
-        if (selected.skip || !selected.cardUid || !selected.mode) return { state, events: [] };
+        if (!selected.mode) return { state, events: [] as SmashUpEvent[] };
+
         if (selected.mode === 'stasis') {
+            if (!selected.cardUid) {
+                const options = getBacktimersStasisCards(state.core, playerId).map(card => ({
+                    id: `stasis-${card.uid}`,
+                    label: cardName(card.defId),
+                    value: { mode: 'stasis' as const, cardUid: card.uid, defId: card.defId },
+                    displayMode: 'card' as const,
+                }));
+                return options.length > 0
+                    ? { state: queuePrompt(state, playerId, 'backtimers_lifelong_bully_stasis', '一生恶霸：选择一张停滞牌增加指示物', options, timestamp, 'generic', 'ui.backtimers_lifelong_bully_title', undefined, undefined, { genericIntent: 'card-pool', responseValidationMode: 'live' }), events: [] as SmashUpEvent[] }
+                    : { state, events: [] as SmashUpEvent[] };
+            }
             const stasisCard = getBacktimersStasisCards(state.core, playerId).find(card => card.uid === selected.cardUid);
             return stasisCard
                 ? { state, events: [stasisCounterChanged(playerId, stasisCard.uid, 1, 'backtimers_lifelong_bully', timestamp)] }
-                : { state, events: [] };
+                : { state, events: [] as SmashUpEvent[] };
         }
+
+        if (!selected.cardUid && !selected.skip) {
+            const player = state.core.players[playerId];
+            if (!player) return { state, events: [] as SmashUpEvent[] };
+            const preparedDeck = prepareBacktimersDeckForLook(state.core, playerId, random, timestamp);
+            const topCards = preparedDeck.cards.slice(0, 2);
+            if (topCards.length === 0) return { state, events: preparedDeck.events };
+            const events = [
+                ...preparedDeck.events,
+                inspectDeck(playerId, playerId, topCards.length, 'backtimers_lifelong_bully', timestamp),
+            ];
+            const options: PromptOption<ExcellentMoviesCardChoice & { mode: 'deck' }>[] = [
+                ...buildCardPoolOptions(topCards, 'deck', 'deck').map(option => ({
+                    ...option,
+                    value: { ...option.value, mode: 'deck' as const },
+                })),
+                {
+                    id: 'skip-stasis-placement',
+                    label: '不放置停滞指示物',
+                    labelKey: 'ui.backtimers_lifelong_bully_skip_option',
+                    value: { skip: true, mode: 'deck' as const },
+                    displayMode: 'button',
+                },
+            ];
+            return {
+                state: queuePrompt(state, playerId, 'backtimers_lifelong_bully_deck', '一生恶霸：选择是否将牌库顶牌置入停滞', options, timestamp, 'generic', 'ui.backtimers_lifelong_bully_title', { cardUids: topCards.map(card => card.uid) }, undefined, { genericIntent: 'card-pool', responseValidationMode: 'live' }),
+                events,
+            };
+        }
+
         const player = state.core.players[playerId];
-        const card = player?.deck.find(candidate => candidate.uid === selected.cardUid);
+        const topCardUids = (data?.continuationContext as { cardUids?: string[] } | undefined)?.cardUids ?? [];
+        const card = player?.deck.find(candidate => topCardUids.includes(candidate.uid) && candidate.uid === selected.cardUid);
+        if (selected.skip) {
+            const remaining = (player?.deck ?? []).filter(candidate => topCardUids.includes(candidate.uid));
+            if (remaining.length < 2) return { state, events: [] as SmashUpEvent[] };
+            const options = buildCardPoolOptions(remaining, 'deck', 'deck');
+            return {
+                state: queuePrompt(
+                    state,
+                    playerId,
+                    'backtimers_reorder_revealed_cards',
+                    '一生恶霸：选择其余牌放回牌库顶的顺序',
+                    options,
+                    timestamp,
+                    'generic',
+                    'ui.backtimers_lifelong_bully_order_title',
+                    { cardUids: remaining.map(candidate => candidate.uid), reason: 'backtimers_lifelong_bully' },
+                    undefined,
+                    { genericIntent: 'card-pool', multi: { min: remaining.length, max: remaining.length, ordered: true }, responseValidationMode: 'live' },
+                ),
+                events: [],
+            };
+        }
         return player && card
-            ? {
-                state,
-                events: [
-                    inspectDeck(playerId, playerId, Math.min(2, player.deck.length), 'backtimers_lifelong_bully', timestamp),
-                    buildBacktimersStasisStoreEvent(playerId, card.uid, card.defId, card.owner, 2, 'backtimers_lifelong_bully', timestamp, 'deck'),
-                ],
-            }
-            : { state, events: [] };
-    });
+            ? { state, events: [buildBacktimersStasisStoreEvent(playerId, card.uid, card.defId, card.owner, 2, 'backtimers_lifelong_bully', timestamp, 'deck')] }
+            : { state, events: [] as SmashUpEvent[] };
+    };
+    for (const sourceId of ['backtimers_lifelong_bully', 'backtimers_lifelong_bully_stasis', 'backtimers_lifelong_bully_deck']) {
+        registerInteractionHandler(sourceId, (state, playerId, value, data, random, timestamp) =>
+            resolveBacktimersLifelongBullyChoice(state, playerId, value, data, random, timestamp));
+    }
 
-    registerInteractionHandler('backtimers_back_from_the_future', (state, playerId, value, _data, _random, timestamp) => {
+    registerInteractionHandler('backtimers_back_from_the_future', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as ExcellentMoviesCardChoice;
-        if (selected.skip || !selected.cardUid) return { state, events: [] };
-        const card = state.core.players[playerId]?.deck.find(candidate => candidate.uid === selected.cardUid);
-        return card
-            ? {
+        const player = state.core.players[playerId];
+        const revealedUids = (data?.continuationContext as { cardUids?: string[] } | undefined)?.cardUids ?? [];
+        const card = !selected.skip && selected.cardUid && revealedUids.includes(selected.cardUid)
+            ? player?.deck.find(candidate => candidate.uid === selected.cardUid)
+            : undefined;
+        const remaining = (player?.deck ?? []).filter(candidate =>
+            revealedUids.includes(candidate.uid) && candidate.uid !== card?.uid
+        );
+        const events = card
+            ? [buildBacktimersStasisStoreEvent(playerId, card.uid, card.defId, card.owner, 2, 'backtimers_back_from_the_future', timestamp, 'deck')]
+            : [];
+        if (remaining.length < 2) return { state, events };
+        return {
+            state: queuePrompt(
                 state,
-                events: [buildBacktimersStasisStoreEvent(playerId, card.uid, card.defId, card.owner, 2, 'backtimers_back_from_the_future', timestamp, 'deck')],
-            }
-            : { state, events: [] };
+                playerId,
+                'backtimers_reorder_revealed_cards',
+                '从未来回来：选择其余牌放回牌库顶的顺序',
+                buildCardPoolOptions(remaining, 'deck', 'deck'),
+                timestamp,
+                'generic',
+                'ui.backtimers_back_from_the_future_order_title',
+                { cardUids: remaining.map(candidate => candidate.uid), reason: 'backtimers_back_from_the_future' },
+                undefined,
+                { genericIntent: 'card-pool', multi: { min: remaining.length, max: remaining.length, ordered: true }, responseValidationMode: 'live' },
+            ),
+            events,
+        };
     });
 
-    registerInteractionHandler('backtimers_letter_from_another_time_deck', (state, playerId, value, data, _random, timestamp) => {
+    registerInteractionHandler('backtimers_reorder_revealed_cards', (state, playerId, value, data, _random, timestamp) => {
+        const choices = (Array.isArray(value) ? value : []) as ExcellentMoviesCardChoice[];
+        const continuation = data?.continuationContext as { cardUids?: string[]; reason?: string } | undefined;
+        const expectedUids = continuation?.cardUids ?? [];
+        const selectedUids = choices.map(choice => choice.cardUid).filter((uid): uid is string => Boolean(uid));
+        const player = state.core.players[playerId];
+        if (
+            !player
+            || selectedUids.length !== expectedUids.length
+            || new Set(selectedUids).size !== expectedUids.length
+            || selectedUids.some(uid => !expectedUids.includes(uid) || !player.deck.some(card => card.uid === uid))
+        ) return { state, events: [] };
+
+        const selectedSet = new Set(selectedUids);
+        return {
+            state,
+            events: [buildDeckReorderedEvent(
+                playerId,
+                [...selectedUids, ...player.deck.filter(card => !selectedSet.has(card.uid)).map(card => card.uid)],
+                continuation?.reason ?? 'backtimers_reorder_revealed_cards',
+                timestamp,
+            )],
+        };
+    });
+
+    registerInteractionHandler('backtimers_letter_from_another_time_deck', (state, playerId, value, data, random, timestamp) => {
         const selected = value as ExcellentMoviesCardChoice;
         const continuation = data?.continuationContext as { storedUnderUid?: string } | undefined;
         if (selected.skip || !selected.cardUid || !continuation?.storedUnderUid) return { state, events: [] };
-        const card = state.core.players[playerId]?.deck.find(candidate => candidate.uid === selected.cardUid);
+        const player = state.core.players[playerId];
+        const card = player?.deck.find(candidate => candidate.uid === selected.cardUid);
         return card
             ? {
                 state,
                 events: [
                     inspectDeck(playerId, playerId, state.core.players[playerId]?.deck.length ?? 0, 'backtimers_letter_from_another_time', timestamp),
+                    revealDeckTop(playerId, 'all', [{ uid: card.uid, defId: card.defId }], 1, 'backtimers_letter_from_another_time', timestamp, playerId),
                     buildStoredCardEvent(playerId, card, 'deck', 'backtimers_letter_from_another_time', timestamp, {
                         storedUnderUid: continuation.storedUnderUid,
                         storedUnderDefId: 'backtimers_letter_from_another_time',
                     }),
+                    ...(player && player.deck.length > 1 ? [{
+                        type: SU_EVENTS.DECK_REORDERED,
+                        payload: {
+                            playerId,
+                            deckUids: random.shuffle(player.deck.filter(candidate => candidate.uid !== card.uid)).map(candidate => candidate.uid),
+                        },
+                        timestamp,
+                    } as SmashUpEvent] : []),
                 ],
             }
             : { state, events: [] };
+    });
+
+    registerInteractionHandler('backtimers_sidelined_girlfriend_counter', (state, playerId, value, _data, _random, timestamp) => {
+        const selected = value as { minionUid?: string; minionDefId?: string; baseIndex?: number; skip?: boolean };
+        if (selected.skip || !selected.minionUid || !selected.minionDefId || selected.baseIndex === undefined) {
+            return { state, events: [] };
+        }
+        const minion = state.core.bases[selected.baseIndex]?.minions.find(candidate =>
+            candidate.uid === selected.minionUid && candidate.controller === playerId
+        );
+        if (!minion) return { state, events: [] };
+        return {
+            state,
+            events: [addPowerCounter(selected.minionUid, selected.baseIndex, 1, 'backtimers_sidelined_girlfriend', timestamp, {
+                sourcePlayerId: playerId,
+                sourceDefId: 'backtimers_sidelined_girlfriend',
+                sourceControllerId: playerId,
+                sourceBaseIndex: selected.baseIndex,
+            })],
+        };
     });
 
     registerInteractionHandler('backtimers_disrupt_the_space_time_continuum', (state, playerId, value, _data, _random, timestamp) => {
@@ -1913,7 +2211,7 @@ function registerBacktimers(): void {
                     ctx.playerId,
                     'backtimers_will_have_to_do_mode',
                     '将就一下：选择放置力量指示物或移除停滞指示物',
-                    [createSkipOption('跳过（不使用效果）', 'ui.backtimers_will_have_to_do_skip_option'), ...modeOptions],
+                    modeOptions,
                     ctx.now,
                     'button',
                     'ui.backtimers_will_have_to_do_mode_title',
@@ -1935,38 +2233,28 @@ function registerBacktimers(): void {
         return promptState ? { events: [], matchState: promptState } : { events: [] };
     });
     registerSimpleAbility('backtimers_lifelong_bully', 'onPlay', ctx => {
-        const stasisOptions = getBacktimersStasisCards(ctx.state, ctx.playerId).map(card => ({
-            id: `stasis-${card.uid}`,
-            label: `停滞区：${cardName(card.defId)}`,
-            value: { mode: 'stasis' as const, cardUid: card.uid, defId: card.defId },
-            displayMode: 'card' as const,
-        }));
-        const deckOptions = buildTopDeckCardOptions(ctx.state, ctx.playerId, 2).map(option => ({
-            ...option,
-            id: `deck-choice-${option.value?.cardUid ?? option.id}`,
-            label: `牌库顶：${option.label}`,
-            value: { ...option.value, mode: 'deck' as const },
-        }));
-        const options = [
-            createSkipOption('跳过（不放置停滞指示物）', 'ui.backtimers_lifelong_bully_skip_option'),
-            ...stasisOptions,
-            ...deckOptions,
-        ] as PromptOption<ExcellentMoviesCardChoice & { mode?: 'stasis' | 'deck' }>[];
-        if (options.length <= 1) return { events: [] };
+        const player = ctx.state.players[ctx.playerId];
+        if (!player) return { events: [] };
+        const hasStasisTarget = getBacktimersStasisCards(ctx.state, ctx.playerId).length > 0;
+        const hasDeckTarget = player.deck.length > 0 || player.discard.length > 0;
+        const options: PromptOption<{ mode: 'stasis' | 'deck' }>[] = [
+            ...(hasStasisTarget ? [{ id: 'stasis', label: '给一张停滞牌增加 1 个指示物', labelKey: 'ui.backtimers_stasis_add_counter', value: { mode: 'stasis' as const }, displayMode: 'button' as const }] : []),
+            ...(hasDeckTarget ? [{ id: 'deck', label: '查看牌库顶两张，可将其中一张置入停滞', labelKey: 'ui.backtimers_stasis_view_deck', value: { mode: 'deck' as const }, displayMode: 'button' as const }] : []),
+        ];
+        if (options.length === 0) return { events: [] };
         return {
             events: [],
             matchState: queuePrompt(
                 ctx.matchState,
                 ctx.playerId,
                 ctx.defId,
-                '一生恶霸：选择停滞牌或牌库顶牌放置停滞指示物',
+                '一生恶霸：选择增加停滞指示物，或查看牌库顶两张',
                 options,
                 ctx.now,
-                'generic',
+                'button',
                 'ui.backtimers_lifelong_bully_title',
                 undefined,
                 undefined,
-                { genericIntent: 'card-pool', responseValidationMode: 'live' },
             ),
         };
     });
@@ -1988,12 +2276,23 @@ function registerBacktimers(): void {
         return promptState ? { events: [], matchState: promptState } : { events: [] };
     });
     registerSimpleAbility('backtimers_back_from_the_future', 'onPlay', ctx => {
-        const player = ctx.state.players[ctx.playerId];
-        const options = buildTopDeckCardOptions(ctx.state, ctx.playerId, 3);
-        if (!player || options.length === 0) return { events: [] };
+        const preparedDeck = prepareBacktimersDeckForLook(ctx.state, ctx.playerId, ctx.random, ctx.now);
+        const revealedCards = preparedDeck.cards.slice(0, 3);
+        const options = buildCardPoolOptions(revealedCards, 'deck', 'deck');
+        if (options.length === 0) return { events: preparedDeck.events };
         return {
             events: [
-                inspectDeck(ctx.playerId, ctx.playerId, Math.min(3, player.deck.length), ctx.defId, ctx.now),
+                ...preparedDeck.events,
+                inspectDeck(ctx.playerId, ctx.playerId, revealedCards.length, ctx.defId, ctx.now),
+                revealDeckTop(
+                    ctx.playerId,
+                    'all',
+                    revealedCards.map(card => ({ uid: card.uid, defId: card.defId })),
+                    revealedCards.length,
+                    ctx.defId,
+                    ctx.now,
+                    ctx.playerId,
+                ),
             ],
             matchState: queuePrompt(
                 ctx.matchState,
@@ -2004,7 +2303,7 @@ function registerBacktimers(): void {
                 ctx.now,
                 'generic',
                 'ui.backtimers_back_from_the_future_title',
-                undefined,
+                { cardUids: revealedCards.map(card => card.uid) },
                 undefined,
                 { genericIntent: 'card-pool', responseValidationMode: 'live' },
             ),
@@ -2026,13 +2325,17 @@ function registerBacktimers(): void {
     registerSimpleAbility('backtimers_lightning_strike', 'onPlay', ctx => {
         const targetBaseIndex = ctx.targetBaseIndex ?? ctx.baseIndex;
         if (ctx.fromStored) {
-            const stored = getBacktimersStasisCards(ctx.state, ctx.playerId).find(card => card.uid === ctx.cardUid);
-            const reduction = Math.min(5, Math.max(1, stored?.counters ?? 1));
-            return { events: [modifyBreakpoint(targetBaseIndex, -reduction, ctx.defId, ctx.now)] };
+            const stored = getBacktimersStasisCards(ctx.state, ctx.playerId).find(card => card.uid === ctx.cardUid)
+                ?? ctx.state.resolvingActions?.find(entry => entry.card.uid === ctx.cardUid)?.card as { counters?: number } | undefined;
+            const reduction = Math.min(5, stored?.counters ?? 0);
+            return reduction > 0
+                ? { events: [modifyBreakpoint(targetBaseIndex, -reduction, ctx.defId, ctx.now)] }
+                : { events: [] };
         }
-        const card = ctx.state.players[ctx.playerId]?.hand.find(candidate => candidate.uid === ctx.cardUid);
+        const resolving = ctx.state.resolvingActions?.find(entry => entry.card.uid === ctx.cardUid)?.card;
+        const card = resolving ?? ctx.state.players[ctx.playerId]?.hand.find(candidate => candidate.uid === ctx.cardUid);
         return {
-            events: card ? [buildBacktimersStasisStoreEvent(ctx.playerId, card.uid, card.defId, card.owner, 2, ctx.defId, ctx.now, 'discard')] : [],
+            events: card ? [buildBacktimersStasisStoreEvent(ctx.playerId, card.uid, card.defId, card.owner, 2, ctx.defId, ctx.now, resolving ? 'resolution' : 'discard')] : [],
         };
     });
     registerSimpleAbility('backtimers_lightning_strike', 'special', ctx => {
@@ -2040,68 +2343,31 @@ function registerBacktimers(): void {
         return stasis ? { events: [stasisCounterChanged(ctx.playerId, stasis.uid, 1, ctx.defId, ctx.now)] } : { events: [] };
     });
     registerSimpleAbility('backtimers_help_from_the_past', 'onPlay', ctx => {
-        const storedSelf = getBacktimersStasisCards(ctx.state, ctx.playerId).find(card => card.uid === ctx.cardUid);
-        if (ctx.fromStored || storedSelf) {
+        if (ctx.fromStored) {
             const tucked = (ctx.state.players[ctx.playerId]?.storedCards ?? [])
                 .find(card => card.storedUnderUid === ctx.cardUid && card.uid !== ctx.cardUid);
-            return tucked ? { events: playStoredCardAsExtra(ctx.playerId, tucked, ctx.defId, ctx.now, ctx.baseIndex) } : { events: [] };
+            return tucked ? { events: playStoredCardAsExtra(ctx.playerId, tucked, ctx.defId, ctx.now, ctx.baseIndex, true) } : { events: [] };
         }
-        const self = ctx.state.players[ctx.playerId]?.hand.find(card => card.uid === ctx.cardUid);
-        const events: SmashUpEvent[] = [];
-        if (self) events.push(buildBacktimersStasisStoreEvent(ctx.playerId, self.uid, self.defId, self.owner, 3, ctx.defId, ctx.now, 'discard'));
-        if (ctx.matchState && self && (ctx.state.players[ctx.playerId]?.discard.length ?? 0) > 0) {
-            return {
-                events,
-                matchState: queuePrompt(
-                    ctx.matchState,
-                    ctx.playerId,
-                    'backtimers_help_from_the_past_discard',
-                    '来自过去的帮助：选择弃牌堆中要储存的牌',
-                    buildDiscardCardChoiceOptions(ctx.state, ctx.playerId),
-                    ctx.now,
-                    'generic',
-                    'ui.backtimers_help_from_the_past_discard_title',
-                    { storedUnderUid: self.uid },
-                    undefined,
-                    { autoRefresh: 'discard', genericIntent: 'card-pool', responseValidationMode: 'live' },
-                ),
-            };
-        }
-        return { events };
+        const self = ctx.state.resolvingActions?.find(entry => entry.card.uid === ctx.cardUid)?.card
+            ?? ctx.state.players[ctx.playerId]?.hand.find(card => card.uid === ctx.cardUid);
+        return {
+            events: self ? [buildBacktimersStasisStoreEvent(ctx.playerId, self.uid, self.defId, self.owner, 3, ctx.defId, ctx.now, 'resolution')] : [],
+        };
     });
     registerSimpleAbility('backtimers_help_from_the_past', 'special', ctx => ({
         events: buildStandardDrawEvents(ctx.state, ctx.playerId, 0, ctx.random, ctx.now),
     }));
     registerSimpleAbility('backtimers_letter_from_another_time', 'onPlay', ctx => {
-        const storedSelf = getBacktimersStasisCards(ctx.state, ctx.playerId).find(card => card.uid === ctx.cardUid);
-        if (ctx.fromStored || storedSelf) {
+        if (ctx.fromStored) {
             const tucked = (ctx.state.players[ctx.playerId]?.storedCards ?? [])
                 .find(card => card.storedUnderUid === ctx.cardUid && card.uid !== ctx.cardUid);
-            return tucked ? { events: playStoredCardAsExtra(ctx.playerId, tucked, ctx.defId, ctx.now, ctx.baseIndex) } : { events: [] };
+            return tucked ? { events: playStoredCardAsExtra(ctx.playerId, tucked, ctx.defId, ctx.now, ctx.baseIndex, true) } : { events: [] };
         }
-        const self = ctx.state.players[ctx.playerId]?.hand.find(card => card.uid === ctx.cardUid);
-        const events: SmashUpEvent[] = [];
-        if (self) events.push(buildBacktimersStasisStoreEvent(ctx.playerId, self.uid, self.defId, self.owner, 3, ctx.defId, ctx.now, 'discard'));
-        const deckOptions = buildDeckCardOptions(ctx.state, ctx.playerId);
-        if (self && deckOptions.length > 0) {
-            return {
-                events,
-                matchState: queuePrompt(
-                    ctx.matchState,
-                    ctx.playerId,
-                    'backtimers_letter_from_another_time_deck',
-                    '来自另一个时间的信：选择牌库中要储存的牌',
-                    deckOptions,
-                    ctx.now,
-                    'generic',
-                    'ui.backtimers_letter_from_another_time_deck_title',
-                    { storedUnderUid: self.uid },
-                    undefined,
-                    { autoRefresh: 'deck', genericIntent: 'card-pool', responseValidationMode: 'live' },
-                ),
-            };
-        }
-        return { events };
+        const self = ctx.state.resolvingActions?.find(entry => entry.card.uid === ctx.cardUid)?.card
+            ?? ctx.state.players[ctx.playerId]?.hand.find(card => card.uid === ctx.cardUid);
+        return {
+            events: self ? [buildBacktimersStasisStoreEvent(ctx.playerId, self.uid, self.defId, self.owner, 3, ctx.defId, ctx.now, 'resolution')] : [],
+        };
     });
     registerSimpleAbility('backtimers_letter_from_another_time', 'special', ctx => ({
         events: buildStandardDrawEvents(ctx.state, ctx.playerId, 0, ctx.random, ctx.now),
@@ -2133,6 +2399,38 @@ function registerBacktimers(): void {
         perInstance: true,
         playerContext: 'sourceController',
         canTrigger: canTriggerBacktimersZanyProfTurnStart,
+    });
+    registerTrigger('backtimers_help_from_the_past', 'onStoredCardEnteredStasis', backtimersHelpFromPastEnteredStasis, {
+        perInstance: true,
+        playerContext: 'sourceController',
+        baseScoped: false,
+        canTrigger: canTriggerBacktimersStasisEntry,
+    });
+    registerTrigger('backtimers_letter_from_another_time', 'onStoredCardEnteredStasis', backtimersLetterFromAnotherTimeEnteredStasis, {
+        perInstance: true,
+        playerContext: 'sourceController',
+        baseScoped: false,
+        canTrigger: canTriggerBacktimersStasisEntry,
+    });
+    registerTrigger('backtimers_sidelined_girlfriend', 'onStoredCardCounterChanged', backtimersSidelinedGirlfriendCounterRemoved, {
+        perInstance: true,
+        optional: true,
+        playerContext: 'sourceController',
+        baseScoped: false,
+        canTrigger: canTriggerBacktimersStasisRemoval,
+    });
+    registerTrigger('backtimers_future_almanac', 'onStoredCardCounterChanged', backtimersFutureAlmanacCounterRemoved, {
+        perInstance: true,
+        playerContext: 'sourceController',
+        baseScoped: false,
+        canTrigger: canTriggerBacktimersStasisRemoval,
+    });
+    registerTrigger('backtimers_lightning_strike', 'onStoredCardCounterChanged', backtimersLightningStrikeCounterRemoved, {
+        perInstance: true,
+        optional: true,
+        playerContext: 'sourceController',
+        baseScoped: false,
+        canTrigger: canTriggerBacktimersLightningStrike,
     });
     registerBacktimersInteractionHandlers();
 }
@@ -3841,16 +4139,13 @@ function registerTeens(): void {
             minion.attachedActions.some(action => action.uid === ctx.cardUid || action.defId === ctx.defId)
         );
         if (!host) return { events: [] };
-        const names = ctx.state.bases.flatMap(base =>
-            base.minions.filter(minion => minion.controller === ctx.playerId && minion.uid !== host.minion.uid).map(minion => minion.defId)
-        );
         return { events: [{
             type: SU_EVENTS.MINION_METADATA_UPDATED,
             payload: {
                 minionUid: host.minion.uid,
                 baseIndex: host.baseIndex,
                 metadataUpdate: {
-                    teensAbeFrohmanNames: names,
+                    teensAbeFrohmanPlayerId: ctx.playerId,
                     teensAbeFrohmanTurn: ctx.state.turnNumber,
                 },
                 reason: ctx.defId,
@@ -5327,18 +5622,24 @@ export function registerExcellentMoviesTeensAbilities(): void {
         playerContext: 'sourceController',
     });
     registerTrigger('action_heroes_gracie_brones', 'onTurnStart', actionHeroesGracieTurnStart, {
+        optional: true,
         perInstance: true,
         playerContext: 'sourceController',
+        canTrigger: canTriggerActionHeroesGracieTurnStart,
     });
     registerTrigger('action_heroes_robobro', 'onMinionPlayed', actionHeroesRobobroTrigger, {
+        optional: true,
         perInstance: true,
         playerContext: 'sourceController',
         sourceScope: 'triggerBase',
+        canTrigger: canTriggerActionHeroesRobobro,
     });
     registerTrigger('action_heroes_robobro', 'onMinionMoved', actionHeroesRobobroTrigger, {
+        optional: true,
         perInstance: true,
         playerContext: 'sourceController',
         sourceScope: 'triggerBase',
+        canTrigger: canTriggerActionHeroesRobobro,
     });
     registerTrigger('action_heroes_kickboxbro', 'onTurnEnd', actionHeroesKickboxbroTurnEnd, {
         perInstance: true,

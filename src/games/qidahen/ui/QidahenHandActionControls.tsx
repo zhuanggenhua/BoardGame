@@ -8,7 +8,7 @@ export function QidahenHandActionControls({ input, recommendedOptionIds = [] }: 
     recommendedOptionIds?: readonly string[];
 }) {
     if (!input.active || input.step !== 'menu' && input.step !== 'finish-hand') return null;
-    return <div className="pointer-events-auto absolute bottom-[172px] left-1/2 z-[85] flex gap-2" style={{ transform: 'translateX(-50%)' }} data-testid="qidahen-faction-actions">
+    return <div className="pointer-events-auto absolute right-[80px] top-[276px] z-[85] flex flex-col items-end gap-2" data-testid="qidahen-faction-actions">
         {input.handOptions.filter(option => !option.value.sourceHandCardId).map(option => {
             const action = getActionChoiceById(option.value.actionId);
             return action ? <ActionButton key={option.id} action={action} focused={false} disabled={!input.canAct || option.disabled}

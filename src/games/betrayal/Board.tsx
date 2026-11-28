@@ -641,7 +641,6 @@ export default function BetrayalBoard({
     [G, isGameOver, isMultiplayer, playerID, runtimeDispatch],
   );
   const reducedCombatMotion = useReducedMotionPreference();
-  const combatMotion = useSceneCombatMotion(getEventStreamEntries(G), reducedCombatMotion);
   useBetrayalAmbience(!isGameOver && (baseCore.phase === 'preHaunt' || baseCore.phase === 'haunt'));
   useGameAudio({
     config: BETRAYAL_AUDIO_CONFIG,
@@ -3404,6 +3403,10 @@ export default function BetrayalBoard({
     isRecentRollDismissed ||
     (core.recentRoll?.kind === "attackRoll" &&
       settledRecentRollId === coreRecentRollDisplayKey);
+  const combatMotion = useSceneCombatMotion(
+    getEventStreamEntries(G), reducedCombatMotion, rollbackRevision,
+    core.recentRoll?.kind !== "attackRoll" || isAttackImpactReady,
+  );
   const attackImpactPresentationKey =
     core.recentRoll?.kind === "attackRoll" && isAttackImpactReady
       ? `${coreRecentRollDisplayKey ?? core.recentRoll.id}:${
@@ -4945,6 +4948,10 @@ export default function BetrayalBoard({
   }
 
   function handleSelectEventTargetRoom(roomId: string) {
+    if (pendingEventAwaitsMapTargetClick && !pendingEventItemChoice && !pendingEventDamageChoice) {
+      dispatchResolveEventChoice(true, { targetRoomId: roomId });
+      return;
+    }
     setPreviewState((previousState) => ({
       ...previousState,
       selectedEventTargetRoomId: roomId,
@@ -6790,7 +6797,7 @@ export default function BetrayalBoard({
 
                 <BetrayalRecentRollReviewSurface
                   roll={core.recentRoll}
-                  visible={shouldShowRecentRollReview && !continuousTraitRoll && combatMotion?.kind !== "attack"}
+                  visible={shouldShowRecentRollReview && !continuousTraitRoll}
                   isExorciseRollReview={isExorciseRollReview}
                   isEndgameExorciseRollReview={isEndgameExorciseRollReview}
                   canDismissByBackdrop={canDismissRecentRollByBackdrop}

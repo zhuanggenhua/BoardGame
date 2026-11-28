@@ -46,7 +46,7 @@ export function QidahenSkipHandAction({ input }: { input: TurnInput }) {
     if (!input.active || input.step !== 'finish-hand') return null;
     return <button type="button" data-testid="qidahen-turn-option-skip-hand" data-tutorial-id="qidahen-turn-option-skip-hand"
         disabled={!input.canAct} onClick={() => input.choose('skip-hand')}
-        className="pointer-events-auto absolute bottom-[220px] left-1/2 z-[85] min-h-11 whitespace-nowrap rounded border border-[#775733] bg-[#f0dfb8] px-3 font-bold text-[#3c2b1b] disabled:opacity-40" style={{ transform: 'translateX(-50%)' }}>
+        className="pointer-events-auto absolute right-[80px] top-[500px] z-[85] min-h-11 whitespace-nowrap rounded border border-[#775733] bg-[#f0dfb8] px-3 font-bold text-[#3c2b1b] disabled:opacity-40">
         {t('board.turnChoice.skipHandAndEndTurn')}
     </button>;
 }

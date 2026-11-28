@@ -98,10 +98,11 @@ function AttackDiceFeedback({
     const { t } = useTranslation('game-mage-wars');
     const reducedMotion = useReducedMotion() === true;
     const contentRef = useRef<HTMLDivElement>(null);
-    const [offsetX, setOffsetX] = React.useState(0);
+    const [offset, setOffset] = React.useState({ x: 0, y: 0 });
     useLayoutEffect(() => {
         let frame = 0;
-        let currentOffset = 0;
+        let currentX = 0;
+        let currentY = 0;
         const update = () => {
             const content = contentRef.current;
             if (!content) {
@@ -115,16 +116,28 @@ function AttackDiceFeedback({
                 const element = document.querySelector(`[data-object-id="${escaped}"], [data-testid="mage-wars-zone-mage-entity"][data-player-id="${escaped}"]`);
                 return element ? [element.getBoundingClientRect()] : [];
             });
-            const overlaps = (dx: number) => protectedRects.some((rect) => bounds.left + dx < rect.right
-                && bounds.right + dx > rect.left && bounds.top < rect.bottom && bounds.bottom > rect.top);
-            if (protectedRects.length && overlaps(0)) {
+            const overlaps = (dx: number, dy: number) => protectedRects.some((rect) => bounds.left + dx < rect.right
+                && bounds.right + dx > rect.left && bounds.top + dy < rect.bottom && bounds.bottom + dy > rect.top);
+            // 入场缩放会持续改变实际屏幕矩形，每帧先把骰组收回视口。
+            const fitX = bounds.left < 12 ? 12 - bounds.left : bounds.right > window.innerWidth - 12 ? window.innerWidth - 12 - bounds.right : 0;
+            const fitY = bounds.top < 12 ? 12 - bounds.top : bounds.bottom > window.innerHeight - 12 ? window.innerHeight - 12 - bounds.bottom : 0;
+            if (Math.abs(fitX) > 1 || Math.abs(fitY) > 1) {
+                currentX += fitX;
+                currentY += fitY;
+                setOffset({ x: currentX, y: currentY });
+            } else if (protectedRects.length && overlaps(0, 0)) {
                 const left = Math.min(...protectedRects.map((rect) => rect.left)) - bounds.right - 32;
                 const right = Math.max(...protectedRects.map((rect) => rect.right)) - bounds.left + 32;
-                const candidates = [left, right].filter((dx) => bounds.left + dx >= 12
-                    && bounds.right + dx <= window.innerWidth - 12 && !overlaps(dx));
+                const top = Math.min(...protectedRects.map((rect) => rect.top)) - bounds.bottom - 32;
+                const bottom = Math.max(...protectedRects.map((rect) => rect.bottom)) - bounds.top + 32;
+                const candidates = [{ x: left, y: 0 }, { x: right, y: 0 }, { x: 0, y: top }, { x: 0, y: bottom }]
+                    .filter(({ x, y }) => bounds.left + x >= 12 && bounds.right + x <= window.innerWidth - 12
+                        && bounds.top + y >= 12 && bounds.bottom + y <= window.innerHeight - 12 && !overlaps(x, y));
                 if (candidates.length) {
-                    currentOffset += candidates.sort((a, b) => Math.abs(a) - Math.abs(b))[0];
-                    setOffsetX(currentOffset);
+                    const best = candidates.sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))[0];
+                    currentX += best.x;
+                    currentY += best.y;
+                    setOffset({ x: currentX, y: currentY });
                 }
             }
             frame = requestAnimationFrame(update);
@@ -165,7 +178,7 @@ function AttackDiceFeedback({
             exit={{ opacity: 0, scale: 0.8, y: -20 }}
             transition={{ duration: 0.3, ease: 'easeOut' }}
         >
-            <div ref={contentRef} className="flex flex-col items-center gap-[0.8vw]" style={{ transform: `translateX(${offsetX}px)` }}>
+            <div ref={contentRef} className="flex flex-col items-center gap-[0.8vw]" style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}>
                 {wallRolls ? (
                     <div className="flex max-w-[90vw] flex-wrap justify-center gap-3" data-testid="mage-wars-wall-attack-rolls">
                         {wallRolls.map((roll, index) => (
@@ -1040,7 +1053,10 @@ export const AttackImpactRenderer: React.FC<FxRendererProps> = ({
     const quality = resolveEventQuality(event);
     const reducedMotion = useReducedMotion() === true;
     const resultDelayMs = reducedMotion ? 0 : diceRevealCompleteMs(diceResults.length);
-    const visibleDurationMs = diceVisibleDurationMs(diceResults.length);
+    // 穿墙会同时产生多组骰与一个实际伤害，需要留出足够时间一起读取。
+    const visibleDurationMs = wallRolls
+        ? Math.max(diceVisibleDurationMs(diceResults.length), resultDelayMs + 2_500)
+        : diceVisibleDurationMs(diceResults.length);
     useTimedImpactAndComplete(
         rangeKind === 'melee' ? cell : undefined,
         rangeKind === 'melee' ? onImpact : undefined,
@@ -1113,7 +1129,7 @@ export const AttackImpactRenderer: React.FC<FxRendererProps> = ({
                         impactBurstOverflow={MAGE_WARS_ATTACK_FX_TUNING.impactBurstOverflow}
                         numberFontScale={MAGE_WARS_ATTACK_FX_TUNING.damageNumberFontScale}
                         numberColorClass={MAGE_WARS_ATTACK_FX_TUNING.damageNumberColorClass}
-                        numberDurationSeconds={MAGE_WARS_ATTACK_FX_TUNING.damageNumberDurationSeconds}
+                        numberDurationSeconds={wallRolls ? 2.4 : MAGE_WARS_ATTACK_FX_TUNING.damageNumberDurationSeconds}
                         numberDelayMs={Math.max(0, resultDelayMs - MAGE_WARS_FX_TIMING.meleeStrikeMs)}
                         pulseColor={MAGE_WARS_ATTACK_FX_TUNING.pulseColor}
                         shakeDuration={MAGE_WARS_ATTACK_FX_TUNING.shakeDuration}

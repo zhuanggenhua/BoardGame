@@ -116,6 +116,7 @@ export const KITTY_CATS_ACTIONS: ActionCardDef[] = [
         abilityTags: ['ongoing'],
         ongoingTarget: 'minion',
         playNeedsMinion: true,
+        playTargetMinionController: 'self',
         count: 1,
         previewRef: { type: 'atlas', atlasId: SMASHUP_ATLAS_IDS.CARDS8, index: 7 },
     },

@@ -289,7 +289,9 @@ export default defineConfig({
         headless: !headedMode,
         trace: 'on-first-retry',
         screenshot: 'only-on-failure',
-        ...(shouldRecordVideo ? { video: 'on' as const } : {}),
+        ...(shouldRecordVideo ? { video: process.env.PW_RECORD_VIDEO_FULL === 'true'
+            ? { mode: 'on' as const, size: { width: 1600, height: 900 } }
+            : 'on' as const } : {}),
     },
     projects: [
         {

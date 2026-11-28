@@ -1314,6 +1314,8 @@ function executeQueuedTrigger(
         actionTargetMinionUid: trigger.actionTargetMinionUid,
         actionDestinationOverride: trigger.actionDestinationOverride,
         actionPlayOrdinal: trigger.actionPlayOrdinal,
+        storedCardUid: trigger.storedCardUid,
+        stasisCounterDelta: trigger.stasisCounterDelta,
         buriedCardUid: trigger.buriedCardUid,
         buriedCardDefId: trigger.buriedCardDefId,
         buriedCardControllerId: trigger.buriedCardControllerId,

@@ -45,7 +45,7 @@ describe('base_sakura_garden: 首次己方随从被消灭抽牌', () => {
             } as any,
         });
 
-        const result = fireTriggers(state, 'onMinionDestroyed', {
+        const result = fireTriggers(state, 'onMinionDiscardedFromBase', {
             state,
             matchState: makeMatchState(state),
             playerId: '0',
@@ -100,7 +100,7 @@ describe('base_sakura_garden: 首次己方随从被消灭抽牌', () => {
             }],
         });
 
-        const queued = collectTriggers(core, 'onMinionDestroyed', {
+        const queued = collectTriggers(core, 'onMinionDiscardedFromBase', {
             state: core,
             matchState: makeMatchState(core),
             playerId: '0',
@@ -155,7 +155,7 @@ describe('base_sakura_garden: 首次己方随从被消灭抽牌', () => {
             } as any,
         });
 
-        const result = fireTriggers(state, 'onMinionDestroyed', {
+        const result = fireTriggers(state, 'onMinionDiscardedFromBase', {
             state,
             matchState: makeMatchState(state),
             playerId: '0',

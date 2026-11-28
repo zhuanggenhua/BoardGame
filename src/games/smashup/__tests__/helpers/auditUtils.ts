@@ -156,6 +156,7 @@ export interface OngoingRegistrationResult {
         interceptor: boolean;
         baseAbilitySuppression: boolean;
         baseScoringSuppression: boolean;
+        baseVpModifier: boolean;
         cardAbilitySuppression: boolean;
         powerModifier: boolean;
         breakpointModifier: boolean;
@@ -171,6 +172,7 @@ export function checkOngoingRegistration(defId: string): OngoingRegistrationResu
         interceptorIds,
         baseAbilitySuppressionIds,
         baseScoringSuppressionIds,
+        baseVpModifierIds,
         cardAbilitySuppressionIds,
     } =
         getRegisteredOngoingEffectIds();
@@ -184,6 +186,7 @@ export function checkOngoingRegistration(defId: string): OngoingRegistrationResu
         interceptor: interceptorIds.has(defId),
         baseAbilitySuppression: baseAbilitySuppressionIds.has(defId),
         baseScoringSuppression: baseScoringSuppressionIds.has(defId),
+        baseVpModifier: baseVpModifierIds.has(defId),
         cardAbilitySuppression: cardAbilitySuppressionIds.has(defId),
         powerModifier: powerModifierIds.has(defId),
         breakpointModifier: breakpointModifierIds.has(defId),
@@ -196,6 +199,7 @@ export function checkOngoingRegistration(defId: string): OngoingRegistrationResu
         registries.interceptor ||
         registries.baseAbilitySuppression ||
         registries.baseScoringSuppression ||
+        registries.baseVpModifier ||
         registries.cardAbilitySuppression ||
         registries.powerModifier ||
         registries.breakpointModifier;

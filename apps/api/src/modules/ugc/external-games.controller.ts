@@ -14,6 +14,7 @@ export class ExternalGamesController {
     constructor(@Inject(ExternalGamesService) private readonly games: ExternalGamesService,
         @Inject(ExternalPlayService) private readonly plays: ExternalPlayService) {}
     @Get() async list() { return { items: await this.games.list() }; }
+    @Get('play-totals') async playTotals() { return this.plays.totalsByGame(); }
     @Get('mine') @UseGuards(JwtAuthGuard)
     async mine(@CurrentUser() user: { userId: string }) { return { items: await this.games.mine(user.userId) }; }
     @Get('history') @UseGuards(JwtAuthGuard)

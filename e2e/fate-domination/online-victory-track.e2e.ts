@@ -9,8 +9,8 @@ import { initContext } from '../helpers/common';
 import { openFateRepresentativeBoard } from './onlineRepresentativeBoard';
 
 const scoreScenarios = [
-    { name: '七席同分', points: [0, 0, 0, 0, 0, 0, 0], eliminatedSeat: undefined, viewports: [[1366, 768], [1280, 720]] },
-    { name: '多处分值与淘汰', points: [0, 1, 13, 13, 30, 39, 42], eliminatedSeat: 1, viewports: [[1280, 720]] },
+    { name: '七席同分', points: [0, 0, 0, 0, 0, 0, 0], eliminatedSeat: undefined, viewports: [[1366, 768], [1100, 660], [1169, 719], [1280, 720]] },
+    { name: '多处分值与淘汰', points: [0, 1, 13, 13, 30, 39, 42], eliminatedSeat: 1, viewports: [[1169, 719], [1280, 720]] },
 ];
 
 for (const { name, points, eliminatedSeat, viewports } of scoreScenarios) {
@@ -58,8 +58,17 @@ test(`在线${name}时在默认视角查看计分轨`, async ({ page, context, b
                     return mark.left < box.right && mark.right > box.left && mark.top < box.bottom && mark.bottom > box.top;
                 });
             }));
-            expect(overlaps).toBe(false);
             await page.screenshot({ path: getEvidenceScreenshotPathInDirectory(stagingDir, `${width}×${height}-${name}默认视角`, { requireChineseName: true, format: 'png' }) });
+            expect(overlaps).toBe(false);
+            const clippedSeats = await page.locator('.fd-runtime-seat').evaluateAll(nodes => nodes.filter(node => {
+                const list = node.closest('.fd-runtime-seat-list')!.getBoundingClientRect();
+                const seat = node.getBoundingClientRect();
+                return seat.top < list.top - 1 || seat.bottom > list.bottom + 1;
+            }).map(node => node.getAttribute('data-tutorial-id')));
+            expect(clippedSeats, `${width}×${height} 所有对手席位应同时可见`).toEqual([]);
+            const clippedStats = await page.locator('.fd-runtime-seat-summary > span').evaluateAll(nodes =>
+                nodes.filter(node => node.scrollWidth > node.clientWidth + 1).map(node => ({ text: node.textContent, available: node.clientWidth, required: node.scrollWidth })));
+            expect(clippedStats, `${width}×${height} 对手的战果、魔力和手牌数均不能截断`).toEqual([]);
         }
         const defaultMarkerPosition = await markers.first().boundingBox();
         const zoomReadout = page.locator('.fd-runtime-camera-controls > span');

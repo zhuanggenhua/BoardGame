@@ -163,6 +163,40 @@ describe('Feedback Module (e2e)', () => {
         return { adminToken, adminId, developerToken, developerId, userToken, userId };
     };
 
+    it('只有玩家明确提交的外部游戏反馈公开，其他人能读但不能管理或看到联系方式', async () => {
+        const { userToken, developerToken } = await seedUsers();
+        const gameId = 'external-11111111-1111-1111-1111-111111111111';
+        const games = app.get<Model<Record<string, unknown>>>(getModelToken('ExternalGameRecord'));
+        await games.create({ gameId, name: '公开测试游戏', url: 'https://example.com', published: true });
+        const response = await request(app.getHttpServer()).post('/feedback').auth(userToken, { type: 'bearer' }).send({
+            content: '第三方游戏反馈', type: 'bug', externalPublic: true, contactInfo: 'private-canary', clientContext: { gameId },
+        }).expect(201);
+        const record = await feedbackModel.findOne({ content: '第三方游戏反馈' }).lean();
+        expect(record?.externalPublic).toBe(true);
+        const id = String(record?._id);
+        const read = await request(app.getHttpServer()).get(`/admin-api/feedback/${id}`).auth(developerToken, { type: 'bearer' }).expect(200);
+        expect(read.body.content).toBe('第三方游戏反馈');
+        expect(read.body.contactInfo).toBeUndefined();
+        expect(read.body.canManage).toBe(false);
+        const list = await request(app.getHttpServer()).get('/admin-api/feedback?summaryOnly=true&reporterType=user').auth(developerToken, { type: 'bearer' }).expect(200);
+        expect(list.body.items).toEqual(expect.arrayContaining([expect.objectContaining({ contentPreview: '第三方游戏反馈', canManage: false })]));
+        const externalOnly = await request(app.getHttpServer()).get('/admin-api/feedback?summaryOnly=true&reporterType=user&externalPublic=true').auth(developerToken, { type: 'bearer' }).expect(200);
+        expect(externalOnly.body.items).toEqual(expect.arrayContaining([expect.objectContaining({ contentPreview: '第三方游戏反馈' })]));
+        const platformOnly = await request(app.getHttpServer()).get('/admin-api/feedback?summaryOnly=true&reporterType=user&externalPublic=false').auth(developerToken, { type: 'bearer' }).expect(200);
+        expect(platformOnly.body.items).not.toEqual(expect.arrayContaining([expect.objectContaining({ contentPreview: '第三方游戏反馈' })]));
+        const legacy = await feedbackModel.create({ content: '外部游戏旧反馈', gameName: '公开测试游戏', type: 'bug', reporterType: 'user' });
+        await request(app.getHttpServer()).get(`/admin-api/feedback/${legacy._id}?externalPublic=false`).auth(developerToken, { type: 'bearer' }).expect(404);
+        const guestRead = await request(app.getHttpServer()).get(`/admin-api/feedback/${id}`).expect(200);
+        expect(guestRead.body.content).toBe('第三方游戏反馈');
+        expect(guestRead.body.contactInfo).toBeUndefined();
+        await request(app.getHttpServer()).get(`/admin-api/feedback/${id}?externalPublic=false`).auth(developerToken, { type: 'bearer' }).expect(404);
+        await request(app.getHttpServer()).patch(`/admin-api/feedback/${id}/status?externalPublic=false`).auth(userToken, { type: 'bearer' }).send({ status: 'in_progress' }).expect(404);
+        expect((await feedbackModel.findById(id).lean())?.status).toBe('open');
+        await request(app.getHttpServer()).delete(`/admin-api/feedback/${id}`).auth(developerToken, { type: 'bearer' }).expect(200);
+        expect(await feedbackModel.exists({ _id: id })).toBeTruthy();
+        expect(response.body.contactInfo).toBeUndefined();
+    });
+
     it('同一自动反馈现场重发时只保存一条记录', async () => {
         const body = {
             content: '[auto][react.error_boundary] retry', source: 'react-error-boundary', type: 'bug', severity: 'high',
@@ -1379,6 +1413,19 @@ describe('Feedback Module (e2e)', () => {
         expect(JSON.stringify(systemResponse.body)).not.toContain('non-aggregate-private-replay-canary');
         const stored = await feedbackModel.find({ _id: { $in: [userResponse.body._id, systemResponse.body._id] } }).lean();
         expect(JSON.stringify(stored)).not.toContain(canary);
+    });
+
+    it('普通反馈保留原始原因的安全位置', async () => {
+        const { userToken } = await seedUsers();
+        const response = await request(app.getHttpServer())
+            .post('/feedback')
+            .set('Authorization', `Bearer ${userToken}`)
+            .send({ content: '页面出错了', type: 'bug', severity: 'medium', errorContext: {
+                name: 'Error', causeName: 'TypeError', causeSource: 'https://easyboardgame.top/assets/Board-AbCd1234.js:12:5',
+            } })
+            .expect(201);
+        expect(response.body.errorContext).toMatchObject({ causeName: 'TypeError', causeLocation: { bundle: 'AbCd1234', line: 12, column: 5 } });
+        expect(JSON.stringify(await feedbackModel.findById(response.body._id).lean())).not.toContain('easyboardgame.top/assets');
     });
 
     it('普通用户反馈关闭时不填写关闭理由会返回 400', async () => {

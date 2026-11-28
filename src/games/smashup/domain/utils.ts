@@ -198,6 +198,10 @@ export function actionLikePlayTargetMinionController(def: ActionLikeDef): 'self'
     return def.playTargetMinionController ?? 'any';
 }
 
+export function actionLikeExcludedPlayTargetMinionDefIds(def: ActionLikeDef): string[] {
+    return isFusionActionDef(def) ? [] : def.playTargetMinionExcludedDefIds ?? [];
+}
+
 export function isActionLikeRespondableInWindow(
     def: ActionLikeDef,
     windowType: ResponseWindowType,
@@ -255,15 +259,16 @@ export function getMinionLikeResponseWindowLimitGroup(
 export function getMeFirstPlayableBaseIndicesForCard(
     state: SmashUpCore,
     cardDefId: string,
+    playerId?: string,
 ): number[] {
-    return getResponseWindowPlayableBaseIndicesForCard(state, cardDefId, 'meFirst');
+    return getResponseWindowPlayableBaseIndicesForCard(state, cardDefId, 'meFirst', { playerId });
 }
 
 export function getResponseWindowPlayableBaseIndicesForCard(
     state: SmashUpCore,
     cardDefId: string,
     windowType: ResponseWindowType,
-    options?: { sourceBaseIndex?: number; baseIndices?: number[] },
+    options?: { sourceBaseIndex?: number; baseIndices?: number[]; playerId?: string },
 ): number[] {
     const eligibleBaseIndices = options?.baseIndices
         ?? (typeof options?.sourceBaseIndex === 'number'
@@ -272,6 +277,13 @@ export function getResponseWindowPlayableBaseIndicesForCard(
     if (eligibleBaseIndices.length === 0) return [];
 
     if (isMinionLikeRespondableInWindow(cardDefId, windowType)) {
+        const minionDef = getMinionDef(cardDefId);
+        if (windowType === 'meFirst' && minionDef?.beforeScoringPlayableRequiresOwnMinion) {
+            if (!options?.playerId) return [];
+            return eligibleBaseIndices.filter(baseIndex =>
+                state.bases[baseIndex]?.minions.some(minion => minion.controller === options.playerId),
+            );
+        }
         const limitGroup = getMinionLikeResponseWindowLimitGroup(cardDefId, windowType);
         return eligibleBaseIndices.filter(baseIndex =>
             !isSpecialLimitBlockedByGroup(state, limitGroup, baseIndex),
@@ -308,9 +320,12 @@ export function getResponseWindowPlayableBaseIndicesForMatchState(
     state: MatchState<SmashUpCore>,
     cardDefId: string,
     windowType: ResponseWindowType,
+    playerId?: string,
 ): number[] {
+    const responsePlayerId = playerId ?? getSmashUpReactionWindowContext(state)?.activePlayerId;
     return getResponseWindowPlayableBaseIndicesForCard(state.core, cardDefId, windowType, {
         baseIndices: getResponseWindowBaseIndices(state, windowType),
+        playerId: responsePlayerId,
     });
 }
 
@@ -320,7 +335,9 @@ export function canCardBePlayedInResponseWindow(
     windowType: ResponseWindowType,
 ): boolean {
     if (isCardMinionLike(card)) {
-        return getResponseWindowPlayableBaseIndicesForCard(state, card.defId, windowType).length > 0;
+        return getResponseWindowPlayableBaseIndicesForCard(state, card.defId, windowType, {
+            playerId: card.owner,
+        }).length > 0;
     }
 
     if (!isCardActionLike(card)) return false;
@@ -642,6 +659,39 @@ export function getRemainingUnrestrictedGlobalMinionQuota(
     const globalQuotaRemaining = Math.max(0, player.minionLimit - player.minionsPlayed);
     const restrictedQuotaCount = getRemainingGlobalPowerLimitedMinionQuotas(player).length;
     return Math.max(0, globalQuotaRemaining - restrictedQuotaCount);
+}
+
+/** 当前剩余的跨随从与行动共用的额外牌额度。 */
+export function getRemainingFlexibleExtraCardQuota(player: PlayerState | undefined): number {
+    return (player?.flexibleExtraCardQuotas ?? []).reduce(
+        (total, quota) => total + Math.max(0, quota.remaining),
+        0,
+    );
+}
+
+/** 找到可用于指定卡牌的通用额外牌额度。 */
+export function findFlexibleExtraCardQuotaIndex(
+    player: PlayerState | undefined,
+    cardDefId: string | undefined,
+): number | undefined {
+    if (!player || !cardDefId) return undefined;
+    const index = player.flexibleExtraCardQuotas?.findIndex(quota =>
+        quota.remaining > 0 && !quota.excludedCardDefIds?.includes(cardDefId),
+    ) ?? -1;
+    return index >= 0 ? index : undefined;
+}
+
+/** 判断当前正常出牌是否已经用到随从与行动共用的额外牌额度。 */
+export function isFlexibleExtraCardQuotaRequired(
+    player: PlayerState | undefined,
+    cardType: 'minion' | 'action',
+): boolean {
+    const remaining = getRemainingFlexibleExtraCardQuota(player);
+    if (!player || remaining <= 0) return false;
+    if (cardType === 'action') {
+        return player.actionsPlayed >= player.actionLimit - remaining;
+    }
+    return getRemainingUnrestrictedGlobalMinionQuota(player) <= remaining;
 }
 
 /** 获取当前卡可用的最严格全局受限额外随从额度（用于优先消耗受限额度）。 */

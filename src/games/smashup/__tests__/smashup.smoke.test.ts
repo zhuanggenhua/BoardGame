@@ -3180,7 +3180,7 @@ describe('smashup', () => {
                 }),
             ],
         });
-        const state = makeMatchState(core, 'playCards', '0');
+        const initialState = makeMatchState(core, 'playCards', '0');
         const command: SmashUpCommand = {
             type: SU_COMMANDS.PLAY_ACTION,
             playerId: '0',
@@ -3188,8 +3188,10 @@ describe('smashup', () => {
             timestamp: 88,
         };
 
-        expect(SmashUpDomain.validate(state, command).valid).toBe(true);
-        SmashUpDomain.execute(state, command, FIXED_RANDOM);
+        expect(SmashUpDomain.validate(initialState, command).valid).toBe(true);
+        const played = runCommand(initialState, command, FIXED_RANDOM);
+        expect(played.success, played.error).toBe(true);
+        const state = played.finalState;
         const broadsideBasePrompt = getSimpleChoicePrompt(state, 'pirate_broadside_choose_base');
 
         const legalActions = buildSmashUpAiLegalActions({

@@ -1472,6 +1472,7 @@
     "no_pending_damage": "No pending damage to respond to",
     "unknown_token": "Unknown token type",
     "no_token": "Not enough tokens",
+    "taiji_gained_this_turn": "Taiji gained this turn cannot increase damage this turn",
     "invalid_amount": "Invalid amount",
     "no_status": "Target does not have that status effect",
     "no_knockdown": "Target is not knocked down",

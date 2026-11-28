@@ -1,5 +1,7 @@
 import { beforeAll, describe, expect, it, test } from 'vitest';
 import type { RandomFn } from '../../../../engine/types';
+import { replayMatchStateEvents } from '../../../../engine/pipeline';
+import { SmashUpDomain } from '../../domain';
 import { initAllAbilities, resetAbilityInit } from '../../abilities';
 import { steampunkEscapeHatchTrigger, steampunkOrnateDomeOnPlay } from '../../abilities/steampunks';
 import { clearRegistry } from '../../domain/abilityRegistry';
@@ -219,7 +221,7 @@ describe('steampunk_scrap_diving 弃牌堆行动卡回收', () => {
         );
 
         expect(getPromptsBySourceId(result.finalState, 'steampunk_scrap_diving')).toHaveLength(1);
-        expect(result.finalState.core.players['0'].discard.some(card => card.uid === 'a1')).toBe(true);
+        expect(result.finalState.core.resolvingActions?.some(entry => entry.card.uid === 'a1')).toBe(true);
         expect(result.finalState.core.players['0'].discard.some(card => card.uid === 'd1')).toBe(true);
     });
 });
@@ -663,6 +665,21 @@ describe('蒸汽朋克 ongoing 能力', () => {
     });
 
     describe('steampunk_mechanic: 机械师', () => {
+        test('额外打出的持续行动在反制窗口中保留原牌且尚未附着', () => {
+            const state = makeState([makeBase()]);
+            state.players['0'].hand = [makeCard('mech', 'steampunk_mechanic', 'minion', '0', SMASHUP_FACTION_IDS.STEAMPUNKS)];
+            state.players['0'].discard = [makeCard('rotary', 'steampunk_rotary_slug_thrower', 'action', '0', SMASHUP_FACTION_IDS.STEAMPUNKS)];
+            state.players['1'].hand = [makeCard('counter', 'geeks_force_of_wil', 'action', '1')];
+            const played = runCommand(makeMatchState(state), { type: SU_COMMANDS.PLAY_MINION, playerId: '0', payload: { cardUid: 'mech', baseIndex: 0 } } as any, defaultTestRandom);
+            const selected = respondToPromptOption(played.finalState, option => option.value?.cardUid === 'rotary', '选择弃牌', '0', dummyRandom);
+            const target = respondToPromptOption(selected.finalState, option => option.value?.baseIndex === 0, '选择基地', '0', dummyRandom);
+            expect(target.success, target.error).toBe(true);
+            expect(target.finalState.core.bases[0].ongoingActions.some(action => action.uid === 'rotary')).toBe(false);
+            expect(target.finalState.core.resolvingActions?.filter(entry => entry.card.uid === 'rotary')).toHaveLength(1);
+            const countered = respondToPromptOption(JSON.parse(JSON.stringify(target.finalState)), option => option.value?.cardUid === 'counter', '反制', '1', dummyRandom);
+            expect(countered.success, countered.error).toBe(true);
+            expect(countered.finalState.core.players['0'].discard.filter(card => card.uid === 'rotary')).toHaveLength(1);
+        });
         test('单张行动卡时创建 Interaction', () => {
             const base = makeBase();
             const state = makeState([base]);
@@ -727,6 +744,17 @@ describe('蒸汽朋克 ongoing 能力', () => {
             expect(attached.events.some(event => event.type === SU_EVENTS.ACTION_PLAYED)).toBe(true);
             expect(attached.events.some(event => event.type === SU_EVENTS.ONGOING_ATTACHED)).toBe(true);
             expect(attached.finalState.core.bases[0].ongoingActions.some(action => action.uid === 'rotary-1' && action.defId === 'steampunk_rotary_slug_thrower')).toBe(true);
+            const action = attached.events.find(event => event.type === SU_EVENTS.ACTION_PLAYED && event.payload.cardUid === 'rotary-1');
+            expect(action?.type).toBe(SU_EVENTS.ACTION_PLAYED);
+            if (!action || action.type !== SU_EVENTS.ACTION_PLAYED) throw new Error('缺少行动出牌事件');
+            const instanceId = `rotary-1:0:${action.timestamp}:${action.payload.actionPlayOrdinal}`;
+            const attachIndex = attached.events.findIndex(event => event.type === SU_EVENTS.ONGOING_ATTACHED);
+            const bodyIndex = attached.events.findIndex(event => event.type === SU_EVENTS.ACTION_RESOLUTION_WORK_UPDATED
+                && event.payload.instanceId === instanceId && event.payload.completed.includes('body'));
+            expect(bodyIndex).toBeGreaterThan(attachIndex);
+            expect(attached.finalState.sys.resolution?.frames.some(frame => frame.id === instanceId) ?? false).toBe(false);
+            const replayed = replayMatchStateEvents(SmashUpDomain, choseCard.finalState, attached.events as any);
+            expect(replayed.sys.resolution?.frames.some(frame => frame.id === instanceId) ?? false).toBe(false);
         });
 
         test('只能选择打出到基地上的行动牌，不包括打到随从上的和普通行动牌', () => {
@@ -1133,6 +1161,22 @@ describe('蒸汽朋克 ongoing 能力', () => {
     });
 
     describe('steampunk_change_of_venue: 换场', () => {
+        test('换场重打持续行动时先等待反制并保留借牌真实拥有者', () => {
+            const state = makeState([makeBase({ ongoingActions: [{ uid: 'borrowed', defId: 'steampunk_escape_hatch',
+                ownerId: '1', metadata: { sourceControllerId: '0' } } as any] })]);
+            state.players['0'].hand = [makeCard('cov', 'steampunk_change_of_venue', 'action', '0', SMASHUP_FACTION_IDS.STEAMPUNKS)];
+            state.players['1'].hand = [makeCard('counter', 'geeks_force_of_wil', 'action', '1')];
+            const played = runCommand(makeMatchState(state), { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'cov' } } as any, dummyRandom);
+            const passed = respondToPromptOption(played.finalState, option => option.value?.pass === true, '让过外层反制', '1', dummyRandom);
+            const selected = respondToPromptOption(passed.finalState, option => option.value?.cardUid === 'borrowed', '选择借牌', '0', dummyRandom);
+            const target = respondToPromptOption(selected.finalState, option => option.value?.baseIndex === 0, '选择基地', '0', dummyRandom);
+            expect(target.success, target.error).toBe(true);
+            expect(target.finalState.core.bases[0].ongoingActions.some(card => card.uid === 'borrowed')).toBe(false);
+            expect(target.finalState.core.resolvingActions?.find(entry => entry.card.uid === 'borrowed')?.card.owner).toBe('1');
+            const countered = respondToPromptOption(JSON.parse(JSON.stringify(target.finalState)), option => option.value?.cardUid === 'counter', '反制重打', '1', dummyRandom);
+            expect(countered.success, countered.error).toBe(true);
+            expect(countered.finalState.core.players['1'].discard.filter(card => card.uid === 'borrowed')).toHaveLength(1);
+        });
         test('steampunk_change_of_venue: 应允许取回由自己控制但真实 owner 不同的 borrowed ongoing', () => {
             const base = makeBase({
                 ongoingActions: [{

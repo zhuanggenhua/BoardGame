@@ -1,13 +1,13 @@
 // @vitest-environment node
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import express from 'express';
 import { strToU8, zipSync } from 'fflate';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mountSandboxedWebGames, storeWebGameZip } from '../src/modules/ugc/external-web-game-host';
+import { deleteWebGamePackage, mountSandboxedWebGames, storeWebGameZip } from '../src/modules/ugc/external-web-game-host';
 
 describe('网页游戏 ZIP 托管', () => {
     let storage: string;
@@ -23,6 +23,19 @@ describe('网页游戏 ZIP 托管', () => {
     afterEach(async () => {
         vi.unstubAllEnvs();
         await rm(storage, { recursive: true, force: true });
+    });
+
+    it('清理指定投稿游戏包时保留其他投稿，拒绝路径穿越', async () => {
+        const first = randomUUID();
+        const other = randomUUID();
+        const zip = Buffer.from(zipSync({ 'index.html': strToU8('game') }));
+        await storeWebGameZip(first, zip);
+        await storeWebGameZip(other, zip);
+        await deleteWebGamePackage(first);
+        await expect(stat(join(storage, first))).rejects.toMatchObject({ code: 'ENOENT' });
+        expect((await stat(join(storage, other))).isDirectory()).toBe(true);
+        await expect(deleteWebGamePackage('../' + other)).rejects.toThrow('投稿编号无效');
+        expect((await stat(join(storage, other))).isDirectory()).toBe(true);
     });
 
     it.each(['', '.游戏/'])('通过托管地址读取点开头的文件和目录（入口目录 %s）', async (prefix) => {

@@ -6,6 +6,7 @@ export async function playTutorialOpening(
     page: Page,
     capture: (name: string, change?: string) => Promise<void> = async () => {},
     act: Act = async (locator) => { await locator.click({ timeout: 15_000 }); },
+    recordStep: (id: string) => Promise<void> = async () => {},
 ) {
     const wolf = page.locator('[data-testid="mage-wars-zone-field-card"][data-object-id="mwobj-0-2819-1"]');
     const unicorn = page.locator('[data-testid="mage-wars-zone-field-card"][data-object-id="mwobj-1-2814-1"]');
@@ -13,10 +14,7 @@ export async function playTutorialOpening(
         await expect(page.locator(`[data-tutorial-step="${id}"]`)).toBeVisible({ timeout: 60_000 });
         if (name) {
             await capture(name);
-        } else {
-            const prompt = await page.getByTestId('tutorial-overlay-card').innerText();
-            await capture(`课程步骤-${id}-${prompt.replace(/[\\/:*?"<>|\r\n]/g, ' ').trim().slice(0, 28)}`);
-        }
+        } else await recordStep(id);
     };
     const finish = () => act(page.getByTestId('mage-wars-turn-end'));
     const choose = async (cardId: number, category: string) => {
@@ -89,6 +87,10 @@ export async function playTutorialOpening(
     await finish();
     await step('opening-explain-four', '交代独角兽接近后的新回合');
     await act(page.getByTestId('tutorial-next-button'));
+    await step('opening-enemy-attack-result', '首次受到攻击后的结算解释');
+    await expect(page.getByTestId('tutorial-overlay-card')).toContainText('灰狼实际受到 3 点伤害');
+    await expect(page.getByTestId('tutorial-overlay-card')).toContainText('生命剩余 7 / 10');
+    await act(page.getByTestId('tutorial-next-button'));
     await step('attack-bar-reading', '近战步骤包含攻击条图例');
     const diagram = page.getByRole('img', { name: /攻击条图例|attack bar/i });
     await expect(diagram).toBeVisible();
@@ -126,9 +128,13 @@ export async function playTutorialOpening(
                 && die.dataset.settledFaceValue === '1'
                 && !die.getAnimations().some((animation) => animation.playState === 'running'));
     }, undefined, { polling: 'raf', timeout: 15_000 });
-    await expect(page.getByTestId('tutorial-overlay-card')).toContainText('看攻击骰');
+    await expect(page.getByTestId('tutorial-overlay-card')).toContainText(/看攻击骰|灰狼掷出.*合计 4 点/);
     await capture('首次攻击四点与实际伤害两点', 'animation-phase');
     await step('opening-end-attack');
+    await expect(page.getByTestId('tutorial-overlay-card')).toContainText('合计 4 点');
+    await expect(page.getByTestId('tutorial-overlay-card')).toContainText('独角兽护甲 2，挡住 2 点普通伤害');
+    await expect(page.getByTestId('tutorial-overlay-card')).toContainText('实际受到 2 点伤害，生命剩余 7 / 9');
+    await capture('首次主动攻击后的结算解释');
     await finish();
     await step('opening-explain-five', '交代攻击后进入第五回合');
     await act(page.getByTestId('tutorial-next-button'));

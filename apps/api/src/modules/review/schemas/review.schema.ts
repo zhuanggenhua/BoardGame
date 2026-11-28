@@ -11,14 +11,17 @@ export class Review {
     @Prop({ type: String, required: true, index: true, trim: true })
     gameId!: string;
 
-    @Prop({ type: Boolean, required: true })
-    isPositive!: boolean;
+    @Prop({ type: Boolean })
+    isPositive?: boolean;
 
     @Prop({ type: String, maxlength: 500, trim: true })
     content?: string;
 
     @Prop({ type: Number, min: 1, max: 10 })
     rating?: number;
+
+    @Prop({ type: Number, min: 1, max: 5 })
+    starRating?: number;
 
     @Prop({ type: [String] })
     tags?: string[];

@@ -604,8 +604,8 @@ function favorOfAthena(ctx: AbilityContext): AbilityResult {
             revealed: result.revealed,
         });
         return runtimeToAbilityResult({
+            ...promptResult,
             events: [...result.events, ...promptResult.events],
-            matchState: promptResult.matchState,
         });
     }
 
@@ -620,8 +620,8 @@ function favorOfAthena(ctx: AbilityContext): AbilityResult {
         ordered: [],
     });
     return runtimeToAbilityResult({
+        ...promptResult,
         events: [...result.events, ...promptResult.events],
-        matchState: promptResult.matchState,
     });
 }
 
@@ -830,8 +830,8 @@ function argonautOnPlay(ctx: AbilityContext): AbilityResult {
             ...nextBasePrompt,
         });
         return runtimeToAbilityResult({
+            ...jasonPrompt,
             events: [...events, ...jasonPrompt.events],
-            matchState: jasonPrompt.matchState,
         });
     }
 
@@ -845,8 +845,8 @@ function argonautOnPlay(ctx: AbilityContext): AbilityResult {
             ...nextBasePrompt,
         });
         return runtimeToAbilityResult({
+            ...jasonPrompt,
             events: [...events, ...jasonPrompt.events],
-            matchState: jasonPrompt.matchState,
         });
     }
     const odysseusPrompt = executeAbilityProgram(greekMinionPromptProgram, {

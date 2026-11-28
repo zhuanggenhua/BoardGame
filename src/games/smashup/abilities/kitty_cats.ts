@@ -27,6 +27,7 @@ import type {
     SmashUpEvent,
 } from '../domain/types';
 import { SU_EVENTS } from '../domain/types';
+import { destroyBatchReplacementResolved } from '../domain/destroyBatchFrame';
 import { getBaseDef, getCardDef } from '../data/cards';
 
 const TEMP_CONTROL_CONTROLLER_META = 'mermaidsTemporaryControlOriginalController';
@@ -283,6 +284,10 @@ function kittyCatsHangInThereOnDestroyed(ctx: TriggerContext): TriggerResult | S
             titleKey: 'ui.kitty_cats_hang_in_there_title',
         },
     );
+    (prompt.data as Record<string, unknown>).destroyBatch = ctx.destroySource?.destroyBatch;
+    (prompt.data as Record<string, unknown>).destroyBatchInteractionId = prompt.id;
+    (prompt.data as Record<string, unknown>).destroyBatchReplacementSource = { kind: 'attachedAction', uid: ctx.sourceCardUid };
+    (prompt.data as Record<string, unknown>).destroyBatchReplacementTarget = ctx.triggerMinionUid;
     return { events: [], matchState: queueInteraction(ctx.matchState, prompt) };
 }
 
@@ -731,7 +736,14 @@ function handleHangInThere(
     _random: RandomFn,
     timestamp: number,
 ) {
-    return { state, events: buildHangInThereSaveEvents(state, value as BaseChoice, timestamp) };
+    const selected = value as BaseChoice;
+    const events = buildHangInThereSaveEvents(state, selected, timestamp);
+    const batch = _data?.destroyBatch as TriggerContext['destroyBatch'];
+    if (batch && selected.minionUid && events.some(event => event.type === SU_EVENTS.MINION_MOVED && event.payload.minionUid === selected.minionUid)) {
+        events.push({ type: SU_EVENTS.DESTROY_BATCH_MEMBER_RESOLVED,
+            payload: { id: batch.id, minionUid: selected.minionUid, outcome: 'prevented' }, timestamp });
+    }
+    return { state, events: [...destroyBatchReplacementResolved(batch, _data, timestamp), ...events] };
 }
 
 export function registerKittyCatsAbilities(): void {

@@ -65,6 +65,36 @@ describe('reaction queue: onCardReturnedToHand ordering', () => {
     expectOrderingPrompt(processed.events as any[], core);
   });
 
+  it('MINION_RETURNED redirected to discard does not open onCardReturnedToHand triggers', () => {
+    registerMandatoryReturnTriggers();
+
+    const core = makeState({
+      turnOrder: ['0', '1'],
+      currentPlayerIndex: 0,
+      bases: [makeBase('test_base_1', [
+        makeMinion('source-a', 'test_return_a', '0', 3),
+        makeMinion('source-b', 'test_return_b', '0', 3),
+        makeMinion('return-minion', 'any_minion', '0', 3),
+      ])],
+    });
+
+    const processed = processReturnToHandTriggers([{
+      type: SU_EVENTS.MINION_RETURNED,
+      payload: {
+        minionUid: 'return-minion',
+        minionDefId: 'any_minion',
+        fromBaseIndex: 0,
+        toPlayerId: '0',
+        reason: 'jack-hand-addition-restriction',
+        discardInstead: true,
+      },
+      timestamp: 2,
+    } as any], makeMatchState(core), '0', { shuffle: (a: any[]) => a } as any, 2);
+
+    expect((processed.events as any[]).some(event => event.type === SU_EVENTS.TRIGGER_QUEUED)).toBe(false);
+    expect(processed.matchState?.core.players['0'].discard.map(card => card.uid)).toContain('return-minion');
+  });
+
   it('multiple mandatory returned-to-hand triggers opened by CARD_TRANSFERRED from play enter ordering interaction', () => {
     registerMandatoryReturnTriggers();
 
@@ -677,5 +707,41 @@ describe('reaction queue: onCardReturnedToHand ordering', () => {
     const trigger = queued.payload.triggers[0];
     expect(trigger.sourceEventId).toBe(`card-returned-to-hand:${SU_EVENTS.BURIED_CARD_RETURNED_TO_HAND}:buried-a:0:0:7`);
     expect(trigger.frameId).toBe(`card-returned-to-hand-frame:${SU_EVENTS.BURIED_CARD_RETURNED_TO_HAND}:buried-a:0:0:7`);
+  });
+
+  it('BURIED_CARD_RETURNED_TO_HAND redirected to discard does not open onCardReturnedToHand triggers', () => {
+    registerTrigger('test_return_frame', 'onCardReturnedToHand', () => [], {});
+
+    const core = makeState({
+      turnOrder: ['0', '1'],
+      currentPlayerIndex: 0,
+      bases: [makeBase({
+        defId: 'test_base_1',
+        minions: [makeMinion('source-a', 'test_return_frame', '0', 3)],
+        ongoingActions: [],
+        buriedCards: [{
+          uid: 'buried-a',
+          defId: 'any_buried_action',
+          ownerId: '0',
+          controllerId: '0',
+          trueOwnerId: '0',
+          buriedFrom: 'hand',
+        } as any],
+      })],
+    });
+
+    const processed = processReturnToHandTriggers([{
+      type: SU_EVENTS.BURIED_CARD_RETURNED_TO_HAND,
+      payload: {
+        playerId: '0',
+        cardUid: 'buried-a',
+        baseIndex: 0,
+        discardInstead: true,
+      },
+      timestamp: 8,
+    } as any], makeMatchState(core), '0', { shuffle: (a: any[]) => a } as any, 8);
+
+    expect((processed.events as any[]).some(event => event.type === SU_EVENTS.TRIGGER_QUEUED)).toBe(false);
+    expect(processed.matchState?.core.players['0'].discard.map(card => card.uid)).toContain('buried-a');
   });
 });

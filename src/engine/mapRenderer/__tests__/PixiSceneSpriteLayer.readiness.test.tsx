@@ -63,6 +63,18 @@ describe('sprite resource readiness at first scene render', () => {
         act(() => pending.postrender());
         expect(report.mock.calls.some(([state]) => state.status === 'ready')).toBe(false);
     });
+    it('acknowledges each requested layout only after its own rendered frame, even with the same texture', async () => {
+        const ready = vi.fn(), report = vi.fn();
+        const view = render(<PixiSceneSpriteLayer sprites={[room()]} onResourceStateChange={report} presentationVersion="first" onPresentationReady={ready} />);
+        await waitFor(() => expect(frame.listeners.size).toBe(1));
+        const oldFrame = [...frame.listeners][0];
+        view.rerender(<PixiSceneSpriteLayer sprites={[{ ...room(), x: 20 }]} onResourceStateChange={report} presentationVersion="second" onPresentationReady={ready} />);
+        act(() => oldFrame.postrender());
+        expect(ready).not.toHaveBeenCalled();
+        expect(frame.listeners.size).toBe(1);
+        draw();
+        expect(ready).toHaveBeenCalledExactlyOnceWith('second');
+    });
     it('retains the same room surface while its replacement atlas loads, without retaining removed objects', async () => {
         const report = vi.fn();
         const view = render(<PixiSceneSpriteLayer sprites={[room()]} onResourceStateChange={report} />);

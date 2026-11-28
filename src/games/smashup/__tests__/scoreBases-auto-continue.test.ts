@@ -31,6 +31,7 @@ import {
     getPromptSourceId,
     getRespondCommandOptionId,
     getSimpleChoicePrompt,
+    makeMatchState,
     respondCommand,
     withoutCurrentPrompt,
     withoutQueuedPrompts,
@@ -704,6 +705,7 @@ describe('scoreBases 阶段自动推进', () => {
                 baseDeck: ['base_haunted_house'],
             }),
             sys: {
+                ...makeMatchState(makeMinimalCore()).sys,
                 phase: 'playCards',
                 turnNumber: 8,
                 interaction: { current: null, queue: [] },
@@ -1481,6 +1483,7 @@ describe('scoreBases 阶段自动推进', () => {
                 bases: [makeBase('base_great_library', [])],
             }),
             sys: {
+                ...makeMatchState(makeMinimalCore()).sys,
                 phase: 'playCards',
                 turnNumber: 1,
                 interaction: { current: null, queue: [] },

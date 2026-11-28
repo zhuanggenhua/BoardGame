@@ -29,6 +29,7 @@ type RocketBootsCoreState = {
         hand?: Array<{ uid: string; defId: string; type: string }>;
         deck?: Array<{ uid: string; defId: string; type: string }>;
         discard?: Array<{ uid: string; defId: string; type: string }>;
+        storedCards?: Array<{ uid: string; defId: string; type: string; storedUnderUid?: string }>;
         actionsPlayed?: number;
         actionLimit?: number;
         minionLimit?: number;
@@ -2606,6 +2607,58 @@ const buildMunchkinThievesScoringScene = (): SmashUpSceneConfig => ({
                     ongoingActions: [],
                     monsters: [],
                 },
+            ],
+        },
+    },
+});
+
+const buildMunchkinSecretStashPlayScene = (): SmashUpSceneConfig => ({
+    gameId: 'smashup',
+    currentPlayer: '0',
+    phase: 'playCards',
+    player0: {
+        hand: [
+            { uid: 'secret-stash-play-1', defId: 'munchkin_thieves_secret_stash', type: 'action', owner: '0' },
+        ],
+        deck: deckCards('0', 'munchkin_thieves_pickpocket', 18),
+        discard: [],
+        factions: ['munchkin_thieves', 'munchkin_dwarves'],
+        minionsPlayed: 0,
+        minionLimit: 1,
+        actionsPlayed: 0,
+        actionLimit: 1,
+        vp: 2,
+    },
+    player1: {
+        hand: [],
+        deck: deckCards('1', 'munchkin_orcs_dork_orc', 20),
+        discard: [],
+        factions: ['munchkin_orcs', 'ninjas'],
+        minionsPlayed: 0,
+        minionLimit: 1,
+        actionsPlayed: 0,
+        actionLimit: 1,
+        vp: 5,
+    },
+    extra: {
+        core: {
+            turnOrder: ['0', '1'],
+            seatOrder: ['0', '1'],
+            turnNumber: 22,
+            nextUid: 2300,
+            deckQueryEnabled: false,
+            enabledExpansions: ['munchkin'],
+            monsterDeck: MUNCHKIN_MONSTER_DECK_DEF_IDS,
+            treasureDeck: [
+                'munchkin_treasure_wishing_ring',
+                'munchkin_treasure_bag_of_caltrops',
+                'munchkin_treasure_dwarf_hireling',
+            ],
+            baseDeck: ['base_the_homeworld'],
+            baseDiscard: [],
+            bases: [
+                { defId: 'base_the_mines', minions: [], ongoingActions: [], monsters: [] },
+                { defId: 'base_the_homeworld', minions: [], ongoingActions: [], monsters: [] },
             ],
         },
     },
@@ -14731,7 +14784,7 @@ test.describe('大杀四方 Munchkin 怪物与宝藏 UI', () => {
         await game.screenshot('174-盗贼公会触发后普通牌进手牌', testInfo);
     });
 
-    test('金库计分链同时处理秘密藏匿处、转移注意力和计分后抽宝藏', async ({ page, game }, testInfo) => {
+    test('金库计分不会把秘密藏匿处误算成额外宝藏奖励', async ({ page, game }, testInfo) => {
         test.setTimeout(90000);
 
         await page.setViewportSize({ width: 1440, height: 900 });
@@ -14760,7 +14813,7 @@ test.describe('大杀四方 Munchkin 怪物与宝藏 UI', () => {
             },
             { timeout: 15000, polling: 200 },
         );
-        await game.screenshot('176-秘密藏匿处让计分奖励展示两张宝藏', testInfo);
+        await game.screenshot('176-金库原生计分奖励展示两张宝藏', testInfo);
 
         for (let attempt = 0; attempt < 8; attempt += 1) {
             const status = await getReactionWindowStatus(page);
@@ -14915,7 +14968,115 @@ test.describe('大杀四方 Munchkin 怪物与宝藏 UI', () => {
         });
         await expect(page.getByTestId('su-munchkin-treasure-supply-count')).toHaveText('x 0');
         await page.waitForTimeout(1000);
-        await game.screenshot('178-金库计分后宝藏奖励与转移注意力收口', testInfo);
+        await game.screenshot('178-金库计分奖励与转移注意力收口', testInfo);
+    });
+
+    test('秘密藏匿处从手牌存三张宝藏、每次拥有者回合取一张，剩一张后通过天赋额外打出', async ({ page, game }, testInfo) => {
+        test.setTimeout(150000);
+
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await game.openTestGame('smashup', {
+            skipInitialization: true,
+            seat1: 'human',
+            playerID: '0',
+        }, 20000);
+        await game.setupScene(buildMunchkinSecretStashPlayScene());
+        const player1Page = await openSmashUpPlayerView(page, '1');
+
+        await expect(page.locator('[data-card-uid="secret-stash-play-1"]').first()).toBeVisible({ timeout: 15000 });
+        await expect(page.locator('[data-base-index="0"]').first()).toBeVisible({ timeout: 15000 });
+        await game.screenshot('秘密藏匿处-真实手牌入口与目标基地', testInfo);
+
+        await game.playCard('munchkin_thieves_secret_stash', { targetBaseIndex: 0 });
+        await game.waitForNoInteraction(10000);
+        await waitForSmashUpFxToSettle(page);
+
+        await expect.poll(async () => {
+            const state = await game.getState();
+            const core = state.core as RocketBootsCoreState;
+            return {
+                stored: core.players?.['0']?.storedCards?.map(card => card.defId) ?? [],
+                treasureDeck: core.treasureDeck ?? [],
+                stashOnBase: core.bases[0]?.ongoingActions?.some(action => action.uid === 'secret-stash-play-1') ?? false,
+            };
+        }, { timeout: 10000 }).toEqual({
+            stored: [
+                'munchkin_treasure_wishing_ring',
+                'munchkin_treasure_bag_of_caltrops',
+                'munchkin_treasure_dwarf_hireling',
+            ],
+            treasureDeck: [],
+            stashOnBase: true,
+        });
+        await expect(page.locator('[data-testid="su-stored-under-secret-stash-play-1"]')).toHaveAttribute('data-stored-count', '3');
+        await game.screenshot('秘密藏匿处-顶三张宝藏存到卡下', testInfo);
+
+        for (const expectedStoredCount of [2, 1]) {
+            const player1TurnState = await game.getState();
+            player1TurnState.core.currentPlayerIndex = 1;
+            await mirrorSmashUpHarnessState(player1Page, player1TurnState);
+            const player1StoredCards = player1Page.locator('[data-testid="su-stored-under-secret-stash-play-1"]');
+            await expect(player1StoredCards).toHaveAttribute('data-stored-count', String(expectedStoredCount + 1));
+            await player1Page.getByTestId('su-end-turn-action-button').click({ force: true });
+            await player1Page.waitForFunction(
+                () => (window as BrowserHarnessWindow).__BG_TEST_HARNESS__?.state?.get?.()?.core?.currentPlayerIndex === 0,
+                { timeout: 10000, polling: 200 },
+            );
+            const player0Start = await player1Page.evaluate(() => (
+                (window as BrowserHarnessWindow).__BG_TEST_HARNESS__?.state?.get?.()
+            ));
+            await mirrorSmashUpHarnessState(page, player0Start);
+            await expect.poll(async () => {
+                const core = await readCoreState(page) as RocketBootsCoreState;
+                const player0 = core.players?.['0'];
+                return {
+                    storedCount: player0?.storedCards?.filter(card => card.storedUnderUid === 'secret-stash-play-1').length ?? 0,
+                    handTreasureCount: player0?.hand?.filter(card => card.defId.startsWith('munchkin_treasure_')).length ?? 0,
+                };
+            }, { timeout: 10000 }).toEqual({
+                storedCount: expectedStoredCount,
+                handTreasureCount: 3 - expectedStoredCount,
+            });
+            await expect(page.locator('[data-testid="su-stored-under-secret-stash-play-1"]'))
+                .toHaveAttribute('data-stored-count', String(expectedStoredCount));
+            await game.screenshot(`秘密藏匿处-拥有者回合取牌-剩余${expectedStoredCount}张`, testInfo);
+        }
+
+        const remainingTreasure = (await game.getState()).core.players['0'].storedCards
+            .find((card: { storedUnderUid?: string }) => card.storedUnderUid === 'secret-stash-play-1');
+        expect(remainingTreasure?.defId).toBe('munchkin_treasure_dwarf_hireling');
+
+        const stashCard = page.locator('[data-ongoing-uid="secret-stash-play-1"]').first();
+        await expect(stashCard).toBeVisible({ timeout: 15000 });
+        await game.screenshot('秘密藏匿处-只剩一张时显示天赋入口', testInfo);
+        await stashCard.click({ force: true });
+        await game.waitForInteraction('smashup_immediate_extra_minion', 10000);
+        await game.selectInteractionOptionBy(
+            option => option.value?.cardUid === remainingTreasure.uid,
+            '秘密藏匿处天赋选择唯一宝藏随从',
+        );
+        await game.waitForInteraction('smashup_immediate_extra_minion_base', 10000);
+        await game.selectInteractionOptionBy(option => option.value?.baseIndex === 0, '秘密藏匿处选择额外随从基地');
+        await game.waitForNoInteraction(10000);
+        await waitForSmashUpFxToSettle(page);
+
+        await expect.poll(async () => {
+            const state = await game.getState();
+            const core = state.core as RocketBootsCoreState;
+            return {
+                dwarfHirelingOnBase: core.bases[0]?.minions.some(minion => minion.defId === 'munchkin_treasure_dwarf_hireling') ?? false,
+                stashDiscarded: core.players?.['0']?.discard?.some(card => card.uid === 'secret-stash-play-1') ?? false,
+                storedTreasureRemaining: core.players?.['0']?.storedCards?.some(card => card.storedUnderUid === 'secret-stash-play-1') ?? false,
+                triggerQueueLength: core.triggerQueue?.length ?? 0,
+            };
+        }, { timeout: 10000 }).toEqual({
+            dwarfHirelingOnBase: true,
+            stashDiscarded: true,
+            storedTreasureRemaining: false,
+            triggerQueueLength: 0,
+        });
+        await game.screenshot('秘密藏匿处-天赋消灭自身并额外打出宝藏随从', testInfo);
+        await player1Page.close();
     });
 
     test('矮人雇佣兵可按宝藏随从从手牌打到基地', async ({ page, game }, testInfo) => {

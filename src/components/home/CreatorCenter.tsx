@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { UI_Z_INDEX } from '../../core';
-import { createCreatorClaim, getClaimEvidence, listCreatorClaims, listOwnedGames, submitCreatorClaim, uploadClaimEvidence, withdrawCreatorClaim } from '../../api/external-games';
-import { listGameSubmissions } from '../../api/game-submissions';
+import { resolveUgcAssetUrl } from '../../lib/ugcAssetUrl';
+import { createCreatorClaim, getClaimEvidence, listCreatorClaims, listExternalGames, listOwnedGames, submitCreatorClaim, uploadClaimEvidence, withdrawCreatorClaim } from '../../api/external-games';
+import { listGameSubmissions, unpublishGameSubmission } from '../../api/game-submissions';
 import type { CreatorClaim } from '../../shared/externalGames';
 import { GameSubmissionForm } from './PlatformUploadWorkspace';
 import { SubmissionDeleteAction } from './SubmissionDeleteAction';
@@ -16,6 +17,10 @@ type OpenSubmission = (id?: string) => void;
 export function MySubmissions({ token, userId, onOpen, filter = 'all', onFilterChange = () => {} }: { token: string; userId: string; onOpen: OpenSubmission; filter?: string; onFilterChange?: (filter: string) => void }) {
     const { t } = useTranslation('lobby');
     const records = useQuery({ queryKey: ['game-submissions', userId], queryFn: () => listGameSubmissions(token) });
+    const publishedGames = useQuery({ queryKey: ['external-games'], queryFn: listExternalGames });
+    const client = useQueryClient();
+    const [unlistingId, setUnlistingId] = useState('');
+    const [unlistError, setUnlistError] = useState('');
     useEffect(() => {
         if (!records.isSuccess) return;
         const raw = readSessionStorageItem('bg-submission-return');
@@ -41,10 +46,17 @@ export function MySubmissions({ token, userId, onOpen, filter = 'all', onFilterC
         {records.isPending && <p role="status">{t('platform.creatorCenter.submissions.loading')}</p>}
         {records.isError && <p role="alert">{t('platform.creatorCenter.submissions.loadFailed')} <button type="button" onClick={() => void records.refetch()}>{t('platform.retry')}</button></p>}
         {empty && <div className="creator-empty"><strong>{t('platform.creatorCenter.submissions.emptyTitle')}</strong><p>{t('platform.creatorCenter.submissions.emptyDescription')}</p><button type="button" className="creator-primary" onClick={() => onOpen()}>＋ {t('platform.creatorCenter.submissions.submit')}</button></div>}
+        {unlistError && <p role="alert">{unlistError}</p>}
         <div className="creator-list">{items.map(record => <article className="creator-row" key={record.submissionId}>
-            {record.coverUrl ? <img className="creator-thumb" src={record.coverUrl} alt="" /> : <span className="creator-thumb creator-thumb-placeholder">{record.name.slice(0, 1)}</span>}
-            <div className="creator-row-main"><strong>{record.name}</strong><span className="creator-row-meta"><span className={`creator-status is-${record.status}`}>{record.status === 'approved' && !record.gameId ? t('platform.creatorCenter.submissions.processing') : statusLabels[record.status]}</span><span>{t('platform.creatorCenter.updatedAt', { date: new Date(record.updatedAt).toLocaleDateString() })}</span></span>{record.reviewComment && <small>{record.reviewComment}</small>}</div>
-            <div className="creator-row-actions"><button type="button" onClick={() => onOpen(record.submissionId)}>{record.status === 'pending' ? t('platform.creatorCenter.submissions.view') : t('platform.creatorCenter.submissions.edit')}</button>
+            {record.coverUrl ? <img className="creator-thumb" src={resolveUgcAssetUrl(record.coverUrl)} alt="" /> : <span className="creator-thumb creator-thumb-placeholder">{record.name.slice(0, 1)}</span>}
+            <div className="creator-row-main"><strong>{record.name}</strong><span className="creator-row-meta"><span className={`creator-status is-${record.status}`}>{record.deletionPendingAt ? t('platform.creatorCenter.submissions.deletionPending') : record.status === 'approved' && !record.gameId ? t('platform.creatorCenter.submissions.processing') : record.status === 'approved' && record.gameId && publishedGames.isSuccess && !publishedGames.data.items.some(game => game.gameId === record.gameId) ? t('platform.creatorCenter.submissions.unlisted') : statusLabels[record.status]}</span><span>{t('platform.creatorCenter.updatedAt', { date: new Date(record.updatedAt).toLocaleDateString() })}</span></span>{record.reviewComment && <small>{record.reviewComment}</small>}</div>
+            <div className="creator-row-actions"><button type="button" disabled={Boolean(record.deletionPendingAt)} onClick={() => onOpen(record.submissionId)}>{record.status === 'pending' ? t('platform.creatorCenter.submissions.view') : t('platform.creatorCenter.submissions.edit')}</button>
+                {!record.deletionPendingAt && record.gameId && publishedGames.isSuccess && publishedGames.data.items.some(game => game.gameId === record.gameId) && <button type="button" disabled={Boolean(unlistingId)} onClick={async () => {
+                    setUnlistingId(record.submissionId); setUnlistError('');
+                    try { await unpublishGameSubmission(token, record.submissionId); await Promise.all([client.invalidateQueries({ queryKey: ['external-games'] }), client.invalidateQueries({ queryKey: ['external-game', record.gameId] })]); }
+                    catch (error) { setUnlistError(error instanceof Error ? error.message : t('platform.creatorCenter.submissions.unlistFailed')); }
+                    finally { setUnlistingId(''); }
+                }}>{t('platform.creatorCenter.submissions.unlist')}</button>}
                 <SubmissionDeleteAction record={record} token={token} userId={userId} />
             </div>
         </article>)}</div>
@@ -67,7 +79,7 @@ export function MyWorks({ token, userId, onOpenGame }: { token: string; userId: 
         {games.isError && <p role="alert">{t('platform.creatorCenter.works.loadFailed')} <button type="button" onClick={() => void games.refetch()}>{t('platform.retry')}</button></p>}
         {empty && <div className="creator-empty"><strong>{t('platform.creatorCenter.works.emptyTitle')}</strong><p>{t('platform.creatorCenter.works.emptyDescription')}</p></div>}
         <div className="creator-list">{games.data?.items.map(item => <article className="creator-row" key={item.gameId}>
-            {item.coverUrl ? <img className="creator-thumb" src={item.coverUrl} alt="" /> : <span className="creator-thumb creator-thumb-placeholder">{item.name.slice(0, 1)}</span>}
+            {item.coverUrl ? <img className="creator-thumb" src={resolveUgcAssetUrl(item.coverUrl)} alt="" /> : <span className="creator-thumb creator-thumb-placeholder">{item.name.slice(0, 1)}</span>}
             <div className="creator-row-main"><strong>{item.name}</strong><span className="creator-row-meta"><span className={`creator-status ${item.published ? 'is-approved' : 'is-draft'}`}>{item.published ? t('platform.creatorCenter.works.published') : t('platform.creatorCenter.works.unpublished')}</span><span>{item.author}</span></span></div>
             <div className="creator-row-actions"><button type="button" onClick={() => setEditingId(item.gameId)}>{t('platform.creatorCenter.works.edit')}</button><button type="button" onClick={() => onOpenGame(item.gameId, true)}>{t('platform.creatorCenter.works.preview')}</button></div>
         </article>)}</div>

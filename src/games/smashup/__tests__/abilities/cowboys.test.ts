@@ -34,6 +34,137 @@ beforeAll(() => {
 });
 
 describe('Cowboys queued source-controller runtime context', () => {
+    it('那山里有金子额外打出的持续行动先等待反制，恢复后才决定是否附着', () => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', { hand: [makeCard('gold', 'cowboys_gold_in_them_thar_hills', 'action', '0')],
+                deck: [makeCard('chosen', 'all_stars_full_moon_pod', 'action', '0')] }),
+            '1': makePlayer('1', { hand: [makeCard('counter', 'geeks_force_of_wil', 'action', '1')] }),
+        }, bases: [makeBase('base_a')] });
+        const played = runCommand(makeMatchState(core), { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'gold' } });
+        const passed = respondToPromptOption(played.finalState, option => option.value?.pass === true, '让过外层反制', '1');
+        const selected = respondToPromptOption(passed.finalState, option => option.value?.cardUid === 'chosen', '选择展示牌', '0');
+        const mode = respondToPromptOption(selected.finalState, option => option.value?.mode === 'play', '立即打出', '0');
+        const placed = respondToPromptOption(mode.finalState, option => option.value?.baseIndex === 0, '选择基地', '0');
+        expect(placed.success, placed.error).toBe(true);
+        expect(placed.finalState.core.bases[0].ongoingActions.some(card => card.uid === 'chosen')).toBe(false);
+        expect(placed.finalState.core.resolvingActions?.filter(entry => entry.card.uid === 'chosen')).toHaveLength(1);
+        const countered = respondToPromptOption(JSON.parse(JSON.stringify(placed.finalState)), option => option.value?.cardUid === 'counter', '反制额外行动', '1');
+        expect(countered.success, countered.error).toBe(true);
+        expect(countered.finalState.core.players['0'].discard.filter(card => card.uid === 'chosen')).toHaveLength(1);
+        expect(countered.finalState.core.bases[0].ongoingActions.some(card => card.uid === 'chosen')).toBe(false);
+        expect(countered.finalState.core.resolvingActions?.some(entry => entry.card.uid === 'chosen') ?? false).toBe(false);
+        expect(countered.finalState.sys.resolution?.frames.some(frame => frame.metadata?.cardUid === 'gold' || frame.metadata?.cardUid === 'chosen') ?? false).toBe(false);
+    });
+    it.each([
+        { defId: 'all_stars_full_moon_pod', type: 'action' as const, owner: '0' },
+        { defId: 'wizard_neophyte', type: 'minion' as const, owner: '0' },
+        { defId: 'wizard_neophyte', type: 'minion' as const, owner: '1' },
+    ])('那山里有金子抽到拥有者 $owner 的 $type 被南瓜灯改投弃牌时不能继续打出', ({ defId, type, owner }) => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { hand: [makeCard('gold', 'cowboys_gold_in_them_thar_hills', 'action', '0')],
+                    deck: [makeCard('chosen', defId, type, owner)] }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase({ defId: 'base_a', ongoingActions: [], minions: [
+                makeMinion('host', 'nightmare_before_christmas_sally', '0', 3, {
+                    attachedActions: [{ uid: 'jack', defId: 'nightmare_before_christmas_jack_o_lantern_in_the_box', ownerId: '1' }],
+                }),
+            ] })],
+        });
+        const played = runCommand(makeMatchState(core), {
+            type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'gold' },
+        }, defaultTestRandom);
+        expect(played.success, played.error).toBe(true);
+        const selected = respondToPromptOption(played.finalState, option => option.value?.cardUid === 'chosen', '选择展示牌', '0');
+        const mode = respondToPromptOption(selected.finalState, option => option.value?.mode === 'play', '选择立即打出', '0');
+        const placed = respondToPromptOption(mode.finalState, option => option.value?.baseIndex === 0, '选择基地', '0');
+        expect(placed.success, placed.error).toBe(true);
+        expect(placed.events.some(event => (event.type === SU_EVENTS.ACTION_PLAYED || event.type === SU_EVENTS.MINION_PLAYED)
+            && event.payload.cardUid === 'chosen')).toBe(false);
+        expect(placed.finalState.core.bases[0].ongoingActions.some(card => card.uid === 'chosen')).toBe(false);
+        expect(placed.finalState.core.bases[0].minions.some(card => card.uid === 'chosen')).toBe(false);
+        expect(placed.finalState.core.players[owner].discard.filter(card => card.uid === 'chosen')).toHaveLength(1);
+    });
+
+    it('南瓜灯使借来的牌从牌库弃置时触发奥尼尼的牌库弃牌反应', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { hand: [makeCard('gold', 'cowboys_gold_in_them_thar_hills', 'action', '0')],
+                    deck: [makeCard('borrowed', 'wizard_neophyte', 'minion', '1')] }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase({ defId: 'base_a', ongoingActions: [], minions: [
+                makeMinion('host', 'nightmare_before_christmas_sally', '0', 3, {
+                    attachedActions: [{ uid: 'jack', defId: 'nightmare_before_christmas_jack_o_lantern_in_the_box', ownerId: '1' }],
+                }),
+                makeMinion('onini', 'anansi_tales_onini_the_python', '1', 4),
+                makeMinion('sumo', 'sumo_wrestlers_top_tier', '0', 4),
+            ] })],
+        });
+        const played = runCommand(makeMatchState(core), {
+            type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'gold' },
+        }, defaultTestRandom);
+        const selected = respondToPromptOption(played.finalState, option => option.value?.cardUid === 'borrowed', '选择借来的牌', '0');
+        const mode = respondToPromptOption(selected.finalState, option => option.value?.mode === 'play', '选择立即打出', '0');
+        const placed = respondToPromptOption(mode.finalState, option => option.value?.baseIndex === 0, '选择基地', '0');
+        expect(placed.success, placed.error).toBe(true);
+        expect(placed.finalState.core.players['1'].discard.some(card => card.uid === 'borrowed')).toBe(true);
+        const triggers = placed.events.filter(event => event.type === SU_EVENTS.TRIGGER_QUEUED)
+            .flatMap(event => event.payload.triggers);
+        expect(triggers).toContainEqual(expect.objectContaining({ sourceDefId: 'anansi_tales_onini_the_python', discardedFromZone: 'deck' }));
+        expect(triggers.filter(trigger => trigger.sourceDefId === 'anansi_tales_onini_the_python')).toHaveLength(1);
+        expect(triggers.some(trigger => trigger.sourceDefId === 'sumo_wrestlers_top_tier')).toBe(false);
+    });
+
+    it('那山里有金子打出随从目标行动时保留目标所在基地', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { hand: [makeCard('gold', 'cowboys_gold_in_them_thar_hills', 'action', '0')],
+                    deck: [makeCard('shield', 'avengers_caps_shield_pod', 'action', '0')] }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase({ defId: 'base_a', ongoingActions: [], minions: [] }),
+                makeBase({ defId: 'base_b', ongoingActions: [], minions: [makeMinion('target', 'wizard_neophyte', '0', 2)] })],
+        });
+        const played = runCommand(makeMatchState(core), {
+            type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'gold' },
+        }, defaultTestRandom);
+        expect(played.success, played.error).toBe(true);
+        const selected = respondToPromptOption(played.finalState, option => option.value?.cardUid === 'shield', '选择盾牌', '0');
+        const mode = respondToPromptOption(selected.finalState, option => option.value?.mode === 'play', '立即打出', '0');
+        const resolved = respondToPromptOption(mode.finalState, option => option.value?.minionUid === 'target', '选择随从', '0');
+        expect(resolved.success, resolved.error).toBe(true);
+        expect(resolved.finalState.core.bases[1].minions[0].attachedActions.some(action => action.uid === 'shield')).toBe(true);
+        expect(resolved.events).toContainEqual(expect.objectContaining({ type: SU_EVENTS.ACTION_PLAYED,
+            payload: expect.objectContaining({ cardUid: 'shield', targetBaseIndex: 1, targetMinionUid: 'target' }) }));
+    });
+
+    it.each([
+        { defId: 'all_stars_full_moon_pod', type: 'action' as const },
+        { defId: 'wizard_neophyte', type: 'minion' as const },
+    ])('那山里有金子正常抽到 $type 后仍可作为额外牌打出', ({ defId, type }) => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { hand: [makeCard('gold', 'cowboys_gold_in_them_thar_hills', 'action', '0')],
+                    deck: [makeCard('chosen', defId, type, '0')] }),
+                '1': makePlayer('1'),
+            }, bases: [makeBase({ defId: 'base_a', ongoingActions: [], minions: [] })],
+        });
+        const played = runCommand(makeMatchState(core), {
+            type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'gold' },
+        }, defaultTestRandom);
+        expect(played.success, played.error).toBe(true);
+        const selected = respondToPromptOption(played.finalState, option => option.value?.cardUid === 'chosen', '选择展示牌', '0');
+        const mode = respondToPromptOption(selected.finalState, option => option.value?.mode === 'play', '选择立即打出', '0');
+        const placed = respondToPromptOption(mode.finalState, option => option.value?.baseIndex === 0, '选择基地', '0');
+        expect(placed.success, placed.error).toBe(true);
+        expect(placed.events.some(event => (event.type === SU_EVENTS.ACTION_PLAYED || event.type === SU_EVENTS.MINION_PLAYED)
+            && event.payload.cardUid === 'chosen')).toBe(true);
+        const inPlay = type === 'action' ? placed.finalState.core.bases[0].ongoingActions : placed.finalState.core.bases[0].minions;
+        expect(inPlay.some(card => card.uid === 'chosen')).toBe(true);
+    });
+
     it('cowboys_sheriff 在对手计分前仍应把 queued beforeScoring 选择权交给随从控制者', () => {
         const core = makeState({
             players: {

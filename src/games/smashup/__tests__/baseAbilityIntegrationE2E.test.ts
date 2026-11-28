@@ -108,14 +108,8 @@ function makeStartTurnMS(core: SmashUpCore): MatchState<SmashUpCore> {
 
 /** 构造 onPhaseExit('scoreBases') 所需的 MatchState */
 function makeScoreBasesMS(core: SmashUpCore): MatchState<SmashUpCore> {
-    return {
-        core,
-        sys: {
-            phase: 'scoreBases',
-            responseWindow: { current: undefined },
-            interaction: { current: undefined, queue: [] },
-        },
-    } as any;
+    const state = makeMatchState(core);
+    return { ...state, sys: { ...state.sys, phase: 'scoreBases' } };
 }
 
 /** 调用 onPhaseEnter('startTurn')，from='endTurn' */

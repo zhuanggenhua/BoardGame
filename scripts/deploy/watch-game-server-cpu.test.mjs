@@ -40,6 +40,7 @@ case "${'${1:-}'} ${'${2:-}'}" in
   "logs --timestamps")
     printf '2026-11-20T01:01:00Z {"message":"[GameTransport] online-ai-slow-decision","matchId":"example","decisionMs":1200}\\n'
     printf '2026-11-20T01:01:01Z {"message":"[GameTransport] online-ai-slow-recovery","matchId":"example","recoveryElapsedMs":3200}\\n'
+    printf '2026-11-20T01:00:50Z [GameTransport] online-ai-decision-lifecycle {"stage":"online-ai-decision-start","matchId":"example","stateId":7}\\n'
     ;;
   "exec boardgame-game-server")
     printf '# fake container process snapshot\\nTID=1 CPU=99\\n' ;;
@@ -93,6 +94,11 @@ esac
         assert.match(evidence, /fake container process snapshot/);
         assert.match(evidence, /online-ai-slow-decision/);
         assert.match(evidence, /online-ai-slow-recovery/);
+        assert.match(evidence, /recent AI decision lifecycle \(bounded lookback\)/);
+        assert.match(evidence, /decisionLogStatus=captured/);
+        assert.match(evidence, /online-ai-decision-start.*"matchId":"example".*"stateId":7/);
+        assert.equal((evidence.match(/## recent AI decision lifecycle \(bounded lookback\)/g) ?? []).length, 2,
+            '应分别在采样结束及重启前采集，避免将采样后完成的决策误认为仍在运行');
         assert.match(evidence, /"matchId":"example"/);
         assert.match(evidence, /# decision/);
         const feedbackFile = readdirSync(evidenceDir).find((fileName) => fileName.endsWith('-feedback.json'));

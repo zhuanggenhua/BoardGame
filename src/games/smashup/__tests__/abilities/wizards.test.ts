@@ -25,6 +25,7 @@ import {
     makeState,
     respondCommand,
     respondToPrompt,
+    respondToPromptOption,
     respondToPromptWithMergedValue,
 } from '../helpers';
 import { defaultTestRandom, runCommand } from '../testRunner';
@@ -275,6 +276,41 @@ describe('巫师派系能力', () => {
         expect(resolved.finalState.core.players['1'].deck.map(card => card.uid)).toEqual(['p1-tail']);
     });
 
+    it('wizard_neophyte 抽牌被南瓜灯替代时不能继续打出未到手的行动', () => {
+        const state = makeState({ players: {
+            '0': makePlayer('0', { hand: [makeCard('m1', 'wizard_neophyte', 'minion', '0')],
+                deck: [makeCard('summon', 'wizard_summon', 'action', '0')] }),
+            '1': makePlayer('1'),
+        }, bases: [makeBase({ defId: 'base_a', ongoingActions: [], minions: [
+            makeMinion('host', 'nightmare_before_christmas_sally', '0', 3, {
+                attachedActions: [{ uid: 'jack', defId: 'nightmare_before_christmas_jack_o_lantern_in_the_box', ownerId: '1' }],
+            }),
+        ] })] });
+        const { matchState } = execPlayMinion(state, '0', 'm1', 0);
+        const played = respondToPrompt(matchState, 'play_extra', '0', defaultTestRandom);
+        expect(played.success, played.error).toBe(true);
+        expect(played.events.some(event => event.type === SU_EVENTS.ACTION_PLAYED && event.payload.cardUid === 'summon')).toBe(false);
+        expect(played.finalState.core.players['0'].discard.filter(card => card.uid === 'summon')).toHaveLength(1);
+    });
+
+    it('wizard_neophyte 的额外持续行动在反制前仍保留原牌且不能附着', () => {
+        const state = makeState({ players: {
+            '0': makePlayer('0', { hand: [makeCard('m1', 'wizard_neophyte', 'minion', '0')],
+                deck: [makeCard('overrun', 'zombie_overrun', 'action', '0')] }),
+            '1': makePlayer('1', { hand: [makeCard('counter', 'geeks_force_of_wil', 'action', '1')] }),
+        }, bases: [makeBase()] });
+        const { matchState } = execPlayMinion(state, '0', 'm1', 0);
+        const extra = respondToPrompt(matchState, 'play_extra', '0', defaultTestRandom);
+        const prompt = getSimpleChoicePrompt(extra.finalState, 'wizard_neophyte_choose_base');
+        const played = respondToPrompt(extra.finalState, getPromptOptions(prompt)[0].id, '0', defaultTestRandom);
+        expect(played.success, played.error).toBe(true);
+        expect(played.finalState.core.bases[0].ongoingActions.some(action => action.uid === 'overrun')).toBe(false);
+        expect(played.finalState.core.resolvingActions?.filter(entry => entry.card.uid === 'overrun')).toHaveLength(1);
+        const countered = respondToPromptOption(JSON.parse(JSON.stringify(played.finalState)), option => option.value?.cardUid === 'counter', '反制额外行动', '1');
+        expect(countered.success, countered.error).toBe(true);
+        expect(countered.finalState.core.players['0'].discard.filter(card => card.uid === 'overrun')).toHaveLength(1);
+    });
+
     it('wizard_neophyte: borrowed 顶牌作为额外行动打出时，应保留 ACTION_PLAYED 与 ONGOING_ATTACHED 的真实 owner', () => {
         const state = makeState({
             players: {
@@ -302,9 +338,10 @@ describe('巫师派系能力', () => {
         expect(attached.success).toBe(true);
 
         expect(attached.events.some(event =>
-            event.type === SU_EVENTS.CARD_REMOVED_FROM_DECK
-            && (event as any).payload?.playerId === '0'
-            && (event as any).payload?.cardUid === 'borrowed-overrun',
+            event.type === SU_EVENTS.ACTION_PLAYED
+            && event.payload.playerId === '0'
+            && event.payload.cardUid === 'borrowed-overrun'
+            && event.payload.fromDeck === true,
         )).toBe(true);
         expect(attached.events.some(event =>
             event.type === SU_EVENTS.ACTION_PLAYED

@@ -83,6 +83,7 @@ type VampireFledglingPodBuryBasePromptContext = VampirePromptContext & {
     fromDiscard: boolean;
     trueOwnerId: PlayerId;
 };
+type VampireFledglingPodBurySourcePromptContext = VampirePromptContext & { destroyedMinionUid?: string };
 
 type VampireDinnerDatePodPromptContext = VampirePromptContext & {
     attachedMinionUid: string;
@@ -178,6 +179,7 @@ function registerVampirePodAbilities(): void {
     // Minions
     registerAbility('vampire_heavy_drinker_pod', 'onPlay', vampireHeavyDrinkerPod);
     registerAbility('vampire_buffet_pod', 'onPlay', vampireBuffetPod);
+    registerAbility('vampire_mad_monster_party_pod', 'special', vampireMadMonsterPartyPodSpecial);
     registerAbility('vampire_big_gulp_pod', 'onPlay', vampireBigGulpPod);
     registerAbility('vampire_cull_the_weak_pod', 'onPlay', vampireCullTheWeakPod);
     registerAbility('vampire_crack_of_dusk_pod', 'onPlay', vampireCrackOfDuskPod);
@@ -1273,13 +1275,13 @@ const vampireFledglingPodBuryBasePromptProgram = createPromptProgram<VampireFled
     },
 });
 
-const vampireFledglingPodBurySourcePromptProgram = createPromptProgram<VampirePromptContext>({
+const vampireFledglingPodBurySourcePromptProgram = createPromptProgram<VampireFledglingPodBurySourcePromptContext>({
     sourceId: 'vampire_fledgling_vampire_pod_bury_source',
     buildInteraction: (context) => {
         const player = context.matchState.core.players[context.playerId];
         const options = [
             ...(player?.hand ?? [])
-                .filter(card => card.defId === 'vampire_fledgling_vampire_pod')
+                .filter(card => card.defId === 'vampire_fledgling_vampire_pod' && card.uid !== context.destroyedMinionUid)
                 .map((card, index) => ({
                     id: `hand-${index}`,
                     label: '从手牌埋葬',
@@ -1289,7 +1291,7 @@ const vampireFledglingPodBurySourcePromptProgram = createPromptProgram<VampirePr
                     displayMode: 'card' as const,
                 })),
             ...(player?.discard ?? [])
-                .filter(card => card.defId === 'vampire_fledgling_vampire_pod')
+                .filter(card => card.defId === 'vampire_fledgling_vampire_pod' && card.uid !== context.destroyedMinionUid)
                 .map((card, index) => ({
                     id: `discard-${index}`,
                     label: '从弃牌堆埋葬',
@@ -1311,7 +1313,7 @@ const vampireFledglingPodBurySourcePromptProgram = createPromptProgram<VampirePr
     onResolve: ({ state, context, value, timestamp }) => {
         if ((value as { skip?: boolean } | undefined)?.skip) return { events: [] };
         const selected = value as { cardUid?: string; fromDiscard?: boolean } | undefined;
-        if (!selected?.cardUid) return { events: [] };
+        if (!selected?.cardUid || selected.cardUid === context.destroyedMinionUid) return { events: [] };
         const player = state.core.players[context.playerId];
         const selectedCard = [
             ...(player?.hand ?? []),

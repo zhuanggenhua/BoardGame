@@ -438,7 +438,7 @@ export const createOnlineAiRecoveryState = (overrides?: {
         sys: {
             phase: overrides?.phase ?? 'main2',
             turnNumber: 4,
-            eventStream: { nextId: 1 },
+            eventStream: { nextId: 1, entries: [], maxEntries: 200 },
             interaction: overrides?.interaction ?? {
                 current: undefined,
                 queue: [],

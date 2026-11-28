@@ -17,6 +17,7 @@ export function SubmissionDeleteAction({ record, token, userId, className, onDel
     const key = ['game-submissions', userId] as const;
     const remove = useMutation({
         mutationFn: () => deleteGameSubmission(token, record.submissionId),
+        onError: async () => { await Promise.all([client.invalidateQueries({ queryKey: key }), client.invalidateQueries({ queryKey: ['external-games'] })]); },
         onSuccess: async () => {
             setOpen(false);
             onDeleted?.();
@@ -28,7 +29,7 @@ export function SubmissionDeleteAction({ record, token, userId, className, onDel
             ]);
         },
     });
-    const label = t('platform.creatorCenter.submissions.delete');
+    const label = t(record.deletionPendingAt ? 'platform.creatorCenter.submissions.retryDeletion' : 'platform.creatorCenter.submissions.delete');
     return <>
         <button type="button" className={className} onClick={() => { remove.reset(); setOpen(true); }}>{label}</button>
         {open && <ConfirmModal title={label} confirmText={label} isLoading={remove.isPending}

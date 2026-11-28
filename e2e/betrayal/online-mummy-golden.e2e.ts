@@ -477,6 +477,14 @@ test('木乃伊横行正式在线黄金链：三类发现、物品、交易、�
         const use = traitor.getByTestId('betrayal-action-use');
         await expect(girl).toHaveAttribute('data-token-status', 'placed');
         await expect(page.getByRole('button', { name: '拾起女孩', exact: true })).toHaveCount(0);
+        const girlMarker = traitor.locator('[data-scene-marker-visual="marker:mummy-girl"]');
+        await expect(girlMarker).toHaveAttribute('data-three-marker-ready', '');
+        await expect(girlMarker).toHaveAttribute('data-tutorial-screen-bounds', /\S/);
+        const [left, top, right, bottom] = (await girlMarker.getAttribute('data-tutorial-screen-bounds'))!.split(',').map(Number);
+        await traitor.mouse.move((left + right) / 2, (top + bottom) / 2);
+        await traitor.mouse.wheel(0, -350);
+        await expect.poll(async () => Number(await traitor.getByTestId('betrayal-room-grid').getAttribute('data-zoom'))).toBeGreaterThan(1);
+        await traitor.waitForTimeout(400);
         await snapshot('25-叛徒从地面拾取女孩', traitor);
         await clickBetrayalSceneGirl(girl);
         await expect(girl).toHaveAttribute('data-token-status', 'held-by-player');
@@ -495,8 +503,22 @@ test('木乃伊横行正式在线黄金链：三类发现、物品、交易、�
             await traitor.getByTestId('betrayal-room-floor-down').click();
         }
         await expect.poll(async () => JSON.parse((await traitor.getByTestId('betrayal-room-grid').getAttribute('data-map-room-highlights')) ?? '{}')[coffinRoom]).toBe('candidate');
+        const grid = traitor.getByTestId('betrayal-room-grid');
+        const panBefore = await grid.getAttribute('data-pan-x');
+        await traitor.mouse.move(1100, 700);
+        await traitor.mouse.down();
+        await traitor.mouse.move(800, 700, { steps: 16 });
+        await traitor.mouse.up();
+        await expect.poll(() => grid.getAttribute('data-pan-x')).not.toBe(panBefore);
         await snapshot('28-木乃伊携带女孩和圣符选择石棺房', traitor);
-        await traitor.getByTestId(`betrayal-room-${coffinRoom}`).click();
+        const coffinTarget = traitor.getByTestId(`betrayal-room-${coffinRoom}`);
+        const coffinBounds = (await coffinTarget.boundingBox())!;
+        const clickX = coffinBounds.x + coffinBounds.width / 2;
+        const clickY = coffinBounds.y + coffinBounds.height / 2;
+        const hit = await traitor.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-testid]')?.getAttribute('data-testid'), { x: clickX, y: clickY });
+        expect(hit).toBe(`betrayal-room-${coffinRoom}`);
+        await traitor.mouse.click(clickX, clickY);
+        await expect(traitor.getByTestId('betrayal-room-grid')).toHaveAttribute('data-last-scene-pick', coffinRoom);
         await expect.poll(async () => (await read()).core.endgameResult?.outcome).toBe('traitor');
         const terminal = await read();
         expect(terminal.sys.gameover).toBeTruthy();

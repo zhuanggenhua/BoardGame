@@ -328,14 +328,8 @@ describe('pirate_first_mate afterScoring', () => {
             },
             timestamp: 101,
         } as MinionMovedEvent);
-        const scoringBaseState = {
-            core: { ...movedCore, triggerQueue: [trigger!] },
-            sys: {
-                phase: 'scoreBases',
-                interaction: { current: undefined, queue: [] },
-                responseWindow: { current: undefined },
-            },
-        } as any;
+        const scoringBaseState = makeMatchState({ ...movedCore, triggerQueue: [trigger!] });
+        scoringBaseState.sys.phase = 'scoreBases';
         const baseRef = createScoringBaseRef(scoringBaseState.core, 0);
         if (!baseRef) {
             throw new Error('无法构造 pirate_first_mate 测试用 scoring base ref');

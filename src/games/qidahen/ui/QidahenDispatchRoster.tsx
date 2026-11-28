@@ -24,14 +24,14 @@ export function QidahenDispatchRoster({ input, regionName, tokens, pieces, train
     const back = input.options.find(option => option.id === 'back');
     const targetName = targeting ? input.options.find(option => option.id === input.selectedRegionId)?.label : undefined;
     return <section aria-labelledby="qidahen-dispatch-title" data-testid={QIDAHEN_DISPATCH_ROSTER_ID} data-tutorial-id={QIDAHEN_DISPATCH_ROSTER_ID} data-dispatch-step={input.step}
-        className="pointer-events-auto absolute bottom-[13%] left-1/2 z-[85] flex w-max max-w-[min(860px,70%)] -translate-x-1/2 items-center gap-4 rounded-md border border-[#b48c58] bg-[#39291e] px-4 py-2.5 text-[#fff0d2] shadow-xl">
+        className="pointer-events-auto absolute right-[80px] top-[276px] z-[85] flex w-[430px] max-w-[38%] flex-col items-stretch gap-2 rounded-md border border-[#b48c58] bg-[#39291e] px-4 py-2.5 text-[#fff0d2] shadow-xl">
         <div className="shrink-0" data-tutorial-id={targeting ? undefined : QIDAHEN_DISPATCH_QUANTITY_ANCHOR_ID}>
             <h2 id="qidahen-dispatch-title" className="text-lg font-black">{regionName}</h2>
             <p aria-live="polite" className="text-sm text-[#e1c798]">
                 {t(targeting ? 'board.turnChoice.dispatchCommitted' : 'board.turnChoice.dispatchSelectionCount', { units: selectedCount, limit: input.dispatchLimit })}
             </p>
         </div>
-        <div className={targeting ? 'flex min-w-0 gap-3 overflow-x-auto p-1' : 'grid max-h-[162px] w-[410px] min-w-0 gap-1 overflow-y-auto p-1 [scrollbar-width:thin]'}
+        <div className={targeting ? 'flex min-w-0 gap-3 overflow-x-auto p-1' : 'grid max-h-[210px] w-full min-w-0 gap-1 overflow-y-auto p-1 [scrollbar-width:thin]'}
             data-testid={targeting ? 'qidahen-battle-roster-attacker' : 'qidahen-dispatch-lineup'}>
             {lineup.map(({ token, piece, pieceIds, trained }) => {
                 const selected = targeting ? pieceIds : pieceIds.filter(id => selectedIds.has(id));
@@ -76,7 +76,7 @@ export function QidahenDispatchRoster({ input, regionName, tokens, pieces, train
                 </div>;
             })}
         </div>
-        <div className="flex shrink-0 flex-col items-start gap-1">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-1">
             {back ? <button type="button" data-testid="qidahen-turn-option-back" data-tutorial-id="qidahen-turn-option-back"
                 disabled={back.disabled} onClick={() => input.choose(back.id)}
                 className="min-h-9 rounded px-2 text-left text-sm font-bold text-[#f8dfad] hover:bg-white/10 disabled:opacity-40">

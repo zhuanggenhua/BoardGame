@@ -388,6 +388,8 @@ describe('Paladins DIY faction playable behavior', () => {
 
         expect(resolved.finalState.core.bases[0].minions.map(minion => minion.uid)).not.toContain('enemy');
         expect(resolved.finalState.core.bases[0].minions.find(minion => minion.uid === 'ally')?.powerCounters).toBe(1);
+        expect(resolved.finalState.core.resolvingActions ?? []).toHaveLength(0);
+        expect(resolved.finalState.core.players['0'].discard.map(card => card.uid)).toContain('duel-card');
         expectNoPrompt(resolved.finalState);
     });
 

@@ -4254,6 +4254,10 @@ export function createMagicCameraHauntRuntimeCore(
     throw new Error("山屋 E2E 夹具缺少作祟 33 事件：说“茄子”！");
   }
 
+  const eventRoom = BETRAYAL_DISCOVERY_POOLS.roomDiscoveryByFloor.ground.find(room => room.visualId === "kitchen");
+  if (!eventRoom) throw new Error("山屋 E2E 夹具缺少厨房事件房间");
+  core.roomDiscoveryDeck = [{ floor: "ground", room: structuredClone(eventRoom) }];
+  core.roomDiscoveryOrderByFloor = { ground: [structuredClone(eventRoom)], upper: [], basement: [] };
   core.drawOrder = ["event"];
   core.eventOrder = [magicCameraEvent];
   core.currentExplorer = removeMagicCameraFromE2EExplorer(core.currentExplorer);

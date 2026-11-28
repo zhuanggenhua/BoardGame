@@ -23,7 +23,6 @@ import {
     respondToPrompt,
     respondToPromptOptions,
     respondToPromptOption,
-    scoreBaseViaFlow,
     triggerBaseAbilityWithMS,
 } from '../helpers';
 import { runCommand } from '../testRunner';
@@ -66,32 +65,30 @@ describe('迪士尼四派系代表性玩法行为', () => {
         expect(hasBaseAbility('base_the_dump', 'afterScoring')).toBe(true);
     });
 
-    it('丛林乐园：计分弃牌后从真实反应选择进入 +1 力量标记', () => {
+    it('丛林乐园：弃牌堆有力量 4 角色时，出牌后可给该角色放置标记', () => {
         const core = makeState({
-            bases: [makeBase('base_jungle_paradise', [
-                makeMinion('discarded-minion', 'lion_king_simba', '0', 30),
-            ]), makeBase('base_the_jungle', [
-                makeMinion('target-minion', 'lion_king_zazu', '0', 2),
-            ])],
+            players: {
+                '0': makePlayer('0', {
+                    hand: [makeCard('target-minion', 'pirate_first_mate', 'minion', '0')],
+                    discard: [makeCard('discarded-minion', 'lion_king_simba', 'minion', '0')],
+                }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_jungle_paradise')],
         });
-        const result = scoreBaseViaFlow(
-            core,
-            0,
-            [],
-            '0',
-            1000,
-            FIXED_RANDOM,
-            makeMatchState(core),
-        );
+        const result = runCommand(makeMatchState(core), {
+            type: SU_COMMANDS.PLAY_MINION, playerId: '0',
+            payload: { cardUid: 'target-minion', baseIndex: 0 }, timestamp: 1000,
+        } as any, FIXED_RANDOM);
 
-        expect(result.matchState).toBeDefined();
-        const reactionPrompt = getReactionPrompt(result.matchState!);
+        expect(result.success, result.error).toBe(true);
+        const reactionPrompt = getReactionPrompt(result.finalState);
         const jungleOption = getReactionPromptOptionBySourceDefId(
-            result.matchState!,
+            result.finalState,
             reactionPrompt,
             'base_jungle_paradise',
         );
-        const opened = respondToPrompt(result.matchState!, jungleOption.id, '0', FIXED_RANDOM);
+        const opened = respondToPrompt(result.finalState, jungleOption.id, '0', FIXED_RANDOM);
         const targetPrompt = getSimpleChoicePrompt(opened.finalState, 'disney_four_factions_prompt');
         const resolved = respondToPromptOption(
             opened.finalState,
@@ -102,7 +99,7 @@ describe('迪士尼四派系代表性玩法行为', () => {
         );
 
         expect(targetPrompt).toBeTruthy();
-        expect(resolved.finalState.core.bases[1].minions.find(minion => minion.uid === 'target-minion')?.powerCounters).toBe(1);
+        expect(resolved.finalState.core.bases[0].minions.find(minion => minion.uid === 'target-minion')?.powerCounters).toBe(1);
         expect(resolved.events).toContainEqual(expect.objectContaining({
             type: SU_EVENTS.POWER_COUNTER_ADDED,
             payload: expect.objectContaining({ minionUid: 'target-minion', amount: 1 }),
@@ -271,6 +268,115 @@ describe('迪士尼四派系代表性玩法行为', () => {
         expect(resolvedDeckLamp.success, resolvedDeckLamp.error).toBe(true);
         expect(resolvedDeckLamp.finalState.core.players['0'].hand.map(card => card.uid)).toContain('deck-lamp');
         expect(resolvedDeckLamp.finalState.core.players['0'].deck.map(card => card.uid)).not.toContain('deck-lamp');
+    });
+
+    it('阿拉丁天赋只在开始翻牌前洗弃牌；翻牌中牌库耗尽时不再洗弃牌继续搜索', () => {
+        const initialEmpty = makeState({
+            players: {
+                '0': makePlayer('0', {
+                    discard: [
+                        makeCard('discard-action', 'aladdin_wish', 'action', '0'),
+                        makeCard('discard-minion', 'aladdin_abu', 'minion', '0'),
+                    ],
+                }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_agrabah_bazaar')],
+        });
+        const initialResult = invokeRegisteredAbilityContract('aladdin_aladdin', 'talent', {
+            state: initialEmpty,
+            matchState: makeMatchState(initialEmpty),
+            playerId: '0',
+            cardUid: 'aladdin',
+            defId: 'aladdin_aladdin',
+            baseIndex: 0,
+            random: FIXED_RANDOM,
+            now: 14,
+        });
+        const initialResolved = applyEvents(initialEmpty, initialResult.events);
+        expect(initialResolved.players['0'].hand.map(card => card.uid)).toContain('discard-action');
+        expect(initialResolved.players['0'].discard).toEqual([]);
+        expect(initialResolved.players['0'].deck.map(card => card.uid)).toContain('discard-minion');
+
+        const exhaustedMidSearch = makeState({
+            players: {
+                '0': makePlayer('0', {
+                    deck: [makeCard('only-minion', 'aladdin_abu', 'minion', '0')],
+                    discard: [makeCard('discard-action', 'aladdin_wish', 'action', '0')],
+                }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_agrabah_bazaar')],
+        });
+        const exhaustedResult = invokeRegisteredAbilityContract('aladdin_aladdin', 'talent', {
+            state: exhaustedMidSearch,
+            matchState: makeMatchState(exhaustedMidSearch),
+            playerId: '0',
+            cardUid: 'aladdin',
+            defId: 'aladdin_aladdin',
+            baseIndex: 0,
+            random: FIXED_RANDOM,
+            now: 15,
+        });
+        const exhaustedResolved = applyEvents(exhaustedMidSearch, exhaustedResult.events);
+        expect(exhaustedResolved.players['0'].hand).toEqual([]);
+        expect(exhaustedResolved.players['0'].deck.map(card => card.uid)).toEqual(['only-minion']);
+        expect(exhaustedResolved.players['0'].discard.map(card => card.uid)).toEqual(['discard-action']);
+    });
+
+    it('我的朋友喜欢我只翻开牌库顶四张，抽出其中行动并将其余牌洗回', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', {
+                    deck: [
+                        makeCard('action-a', 'aladdin_wish', 'action', '0'),
+                        makeCard('minion-b', 'aladdin_abu', 'minion', '0'),
+                        makeCard('action-c', 'aladdin_cave_of_wonders', 'action', '0'),
+                        makeCard('minion-d', 'aladdin_genie', 'minion', '0'),
+                        makeCard('deeper-action', 'aladdin_jafar', 'action', '0'),
+                    ],
+                }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_agrabah_bazaar')],
+        });
+        const result = invokeRegisteredAbilityContract('aladdin_a_friend_like_me', 'onPlay', {
+            state: core,
+            matchState: makeMatchState(core),
+            playerId: '0',
+            cardUid: 'friend-like-me',
+            defId: 'aladdin_a_friend_like_me',
+            baseIndex: 0,
+            random: FIXED_RANDOM,
+            now: 16,
+        });
+        const resolved = applyEvents(core, result.events);
+        expect(resolved.players['0'].hand.map(card => card.uid)).toEqual(['action-a', 'action-c']);
+        expect(resolved.players['0'].deck.map(card => card.uid)).toEqual(['deeper-action', 'minion-b', 'minion-d']);
+    });
+
+    it('神灯找不到精灵仍回到真正拥有者牌库底；被他人打出时也按所有权归还', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { deck: [makeCard('filler', 'aladdin_abu', 'minion', '0')] }),
+                '1': makePlayer('1', { discard: [makeCard('lamp', 'aladdin_the_lamp', 'action', '1')] }),
+            },
+            bases: [makeBase('base_agrabah_bazaar')],
+        });
+        const result = invokeRegisteredAbilityContract('aladdin_the_lamp', 'onPlay', {
+            state: core,
+            matchState: makeMatchState(core),
+            playerId: '0',
+            cardUid: 'lamp',
+            defId: 'aladdin_the_lamp',
+            baseIndex: 0,
+            random: FIXED_RANDOM,
+            now: 17,
+        });
+        const resolved = applyEvents(core, result.events);
+        expect(resolved.players['0'].deck.map(card => card.uid)).toEqual(['filler']);
+        expect(resolved.players['1'].discard).toEqual([]);
+        expect(resolved.players['1'].deck.map(card => card.uid)).toEqual(['lamp']);
     });
 
     it('贾方让其他玩家各自选择弃掉的行动，出牌者再选择要额外打出的行动', () => {
@@ -1157,7 +1263,7 @@ describe('迪士尼四派系代表性玩法行为', () => {
         expect(spiralNoInteraction.events).toEqual([]);
     });
 
-    it('“冬季惊喜”从弃牌堆取回角色修正牌后给出额外行动并回牌库底', () => {
+    it('“冬季惊喜”从弃牌堆取回角色修正牌后给出额外行动并将自身洗入牌库', () => {
         const core = makeState({
             players: {
                 '0': makePlayer('0', {
@@ -1189,7 +1295,7 @@ describe('迪士尼四派系代表性玩法行为', () => {
             option => option.value?.cardUid === 'discard-mod',
             'winter surprise discard modifier',
             '0',
-            FIXED_RANDOM,
+            { ...FIXED_RANDOM, shuffle: <T>(items: T[]) => [...items].reverse() },
         );
 
         expect(resolved.events
@@ -1198,10 +1304,11 @@ describe('迪士尼四派系代表性玩法行为', () => {
             SU_EVENTS.CARD_RECOVERED_FROM_DISCARD,
             SU_EVENTS.LIMIT_MODIFIED,
             SU_EVENTS.CARD_TO_DECK_BOTTOM,
+            SU_EVENTS.DECK_REORDERED,
         ]);
         const after = resolved.finalState.core;
         expect(after.players['0'].hand.map(card => card.uid).sort()).toEqual(['discard-mod']);
-        expect(after.players['0'].deck.map(card => card.uid)).toEqual(['deck-a', 'winter-surprise']);
+        expect(after.players['0'].deck.map(card => card.uid)).toEqual(['winter-surprise', 'deck-a']);
         expect(after.players['0'].discard).toEqual([]);
 
         const noInteraction = invokeRegisteredAbilityContract('nightmare_before_christmas_winter_surprise', 'onPlay', {
@@ -1217,6 +1324,7 @@ describe('迪士尼四派系代表性玩法行为', () => {
         expect(noInteraction.events.some(event => event.type === SU_EVENTS.CARD_RECOVERED_FROM_DISCARD)).toBe(false);
         expect(noInteraction.events.some(event => event.type === SU_EVENTS.LIMIT_MODIFIED)).toBe(false);
         expect(noInteraction.events).toContainEqual(expect.objectContaining({ type: SU_EVENTS.CARD_TO_DECK_BOTTOM }));
+        expect(noInteraction.events).toContainEqual(expect.objectContaining({ type: SU_EVENTS.DECK_REORDERED }));
     });
 
     it('“不断的惊喜”按玩家选择把至多两张角色牌从弃牌堆洗入牌库', () => {
@@ -1344,18 +1452,17 @@ describe('迪士尼四派系代表性玩法行为', () => {
         expect(discarded.finalState.sys.phase).toBe('draw');
         expect(discarded.finalState.core.currentPlayerIndex).toBe(0);
 
-        const reactionPrompt = getReactionPrompt(discarded.finalState);
-        const castleOption = getReactionPromptOptionBySourceDefId(discarded.finalState, reactionPrompt, 'base_enchanted_castle');
-        const openedTargetPrompt = respondToPrompt(discarded.finalState, castleOption.id, '0', FIXED_RANDOM);
-        const targetPrompt = getSimpleChoicePrompt(openedTargetPrompt.finalState, 'base_enchanted_castle');
+        const targetPrompt = getSimpleChoicePrompt(discarded.finalState, 'base_enchanted_castle');
 
         expect(targetPrompt).toBeTruthy();
         expect(targetPrompt.autoResolveIfSingle).toBe(false);
-        expect(openedTargetPrompt.finalState.core.bases[0].minions.find(minion => minion.uid === 'first-minion')?.powerCounters ?? 0).toBe(0);
-        expect(openedTargetPrompt.finalState.core.bases[0].minions.find(minion => minion.uid === 'second-minion')?.powerCounters ?? 0).toBe(0);
+        expect(getOptionalSimpleChoicePrompt(discarded.finalState, 'smashup_reaction_choose')).toBeUndefined();
+        expect(getPromptOptions(targetPrompt).some(option => option.value?.skip)).toBe(false);
+        expect(discarded.finalState.core.bases[0].minions.find(minion => minion.uid === 'first-minion')?.powerCounters ?? 0).toBe(0);
+        expect(discarded.finalState.core.bases[0].minions.find(minion => minion.uid === 'second-minion')?.powerCounters ?? 0).toBe(0);
 
         const resolved = respondToPromptOption(
-            openedTargetPrompt.finalState,
+            discarded.finalState,
             option => option.value?.minionUid === 'second-minion',
             '魔法城堡选择第二个己方角色',
             '0',
@@ -1487,18 +1594,52 @@ describe('迪士尼四派系代表性玩法行为', () => {
         expect(afterFirst.players['0'].hand.map(card => card.uid)).toEqual(['draw-card']);
 
         const second = triggerBaseAbilityWithMS('base_sultans_palace', 'onMinionPlayed', {
-            state: { ...palaceCore, players: { ...palaceCore.players, '0': { ...palaceCore.players['0'], minionsPlayedPerBase: { 0: 2 } } } },
+            state: {
+                ...palaceCore,
+                players: {
+                    ...palaceCore.players,
+                    '0': { ...palaceCore.players['0'], minionsPlayedPerBase: { 0: 1 } },
+                    '1': { ...palaceCore.players['1'], minionsPlayedPerBase: { 0: 1 } },
+                },
+            },
             matchState: makeMatchState(palaceCore),
-            playerId: '0',
+            playerId: '1',
             baseIndex: 0,
             baseDefId: 'base_sultans_palace',
-            minionUid: 'guard',
+            minionUid: 'opponent-guard',
             minionDefId: 'aladdin_palace_guard',
             minionPower: 2,
             random: FIXED_RANDOM,
             now: 62,
         });
         expect(second.events).toEqual([]);
+
+        const otherPlayerTurn = makeState({
+            players: {
+                '0': makePlayer('0'),
+                '1': makePlayer('1', {
+                    deck: [makeCard('other-player-draw', 'aladdin_abu', 'minion', '1')],
+                    minionsPlayedPerBase: { 0: 1 },
+                }),
+            },
+            bases: [makeBase('base_sultans_palace', [
+                makeMinion('opponent-guard', 'aladdin_palace_guard', '1', 2),
+            ])],
+        });
+        const otherPlayerFirst = triggerBaseAbilityWithMS('base_sultans_palace', 'onMinionPlayed', {
+            state: otherPlayerTurn,
+            matchState: makeMatchState(otherPlayerTurn),
+            playerId: '1',
+            baseIndex: 0,
+            baseDefId: 'base_sultans_palace',
+            minionUid: 'opponent-guard',
+            minionDefId: 'aladdin_palace_guard',
+            minionPower: 2,
+            random: FIXED_RANDOM,
+            now: 63,
+        });
+        expect(applyEvents(otherPlayerTurn, otherPlayerFirst.events).players['1'].hand.map(card => card.uid))
+            .toEqual(['other-player-draw']);
     });
 
     it('“我要破坏它！”降低爆破点，糖果国王压制目标角色指示物并在发动者下回合清除', () => {
@@ -1656,13 +1797,22 @@ describe('迪士尼四派系代表性玩法行为', () => {
         }, FIXED_RANDOM);
         expect(discarded.success, discarded.error).toBe(true);
 
-        const reactionPrompt = getReactionPrompt(discarded.finalState);
-        const enchantedOption = getReactionPromptOptionBySourceDefId(
+        const castlePrompt = getSimpleChoicePrompt(discarded.finalState, 'base_enchanted_castle');
+        const resolvedCastle = respondToPromptOption(
             discarded.finalState,
+            option => option.value?.minionUid === 'existing-minion',
+            '先结算魔法城堡的强制指示物选择',
+            '0',
+            FIXED_RANDOM,
+        );
+        expect(getPromptOptions(castlePrompt).map(option => option.value?.minionUid)).toContain('existing-minion');
+        const reactionPrompt = getReactionPrompt(resolvedCastle.finalState);
+        const enchantedOption = getReactionPromptOptionBySourceDefId(
+            resolvedCastle.finalState,
             reactionPrompt,
             'beauty_and_the_beast_enchanted_objects',
         );
-        const openedExtraPrompt = respondToPrompt(discarded.finalState, enchantedOption.id, '0', FIXED_RANDOM);
+        const openedExtraPrompt = respondToPrompt(resolvedCastle.finalState, enchantedOption.id, '0', FIXED_RANDOM);
         const cardPrompt = getSimpleChoicePrompt(openedExtraPrompt.finalState, 'smashup_immediate_extra_minion');
         expect(getPromptOptions(cardPrompt).map(option => option.value?.cardUid ?? (option.value?.skip ? 'skip' : undefined))).toEqual([
             'enchanted-object',
@@ -1723,13 +1873,22 @@ describe('迪士尼四派系代表性玩法行为', () => {
         }, FIXED_RANDOM);
         expect(discarded.success, discarded.error).toBe(true);
 
-        const reactionPrompt = getReactionPrompt(discarded.finalState);
-        const curseOption = getReactionPromptOptionBySourceDefId(
+        const castlePrompt = getSimpleChoicePrompt(discarded.finalState, 'base_enchanted_castle');
+        const resolvedCastle = respondToPromptOption(
             discarded.finalState,
+            option => option.value?.minionUid === 'ally',
+            '先结算魔法城堡的强制指示物选择',
+            '0',
+            FIXED_RANDOM,
+        );
+        expect(getPromptOptions(castlePrompt).map(option => option.value?.minionUid)).toContain('ally');
+        const reactionPrompt = getReactionPrompt(resolvedCastle.finalState);
+        const curseOption = getReactionPromptOptionBySourceDefId(
+            resolvedCastle.finalState,
             reactionPrompt,
             'beauty_and_the_beast_break_the_curse',
         );
-        const openedExtraPrompt = respondToPrompt(discarded.finalState, curseOption.id, '0', FIXED_RANDOM);
+        const openedExtraPrompt = respondToPrompt(resolvedCastle.finalState, curseOption.id, '0', FIXED_RANDOM);
         const actionPrompt = getSimpleChoicePrompt(openedExtraPrompt.finalState, 'smashup_immediate_extra_action');
         expect(getPromptOptions(actionPrompt).map(option => option.value?.cardUid ?? (option.value?.skip ? 'skip' : undefined))).toEqual([
             'curse',
@@ -1768,8 +1927,7 @@ describe('迪士尼四派系代表性玩法行为', () => {
             type: SU_EVENTS.TEMP_POWER_ADDED,
             payload: expect.objectContaining({ minionUid: 'ally', amount: 1, reason: 'beauty_and_the_beast_break_the_curse' }),
         }));
-        expect(resolved.finalState.core.bases[0].minions.find(minion => minion.uid === 'ally')?.tempPowerModifier).toBe(1);
-        expect(resolved.finalState.core.bases[0].minions.find(minion => minion.uid === 'enemy')?.tempPowerModifier ?? 0).toBe(0);
+        // 本例在回合末的手牌上限弃牌窗口中打出，TEMP_POWER_ADDED 是直接结算证据；回合结束清理后不再断言短期力量留存。
         expect(resolved.finalState.core.players['0'].usedDiscardPlayAbilities).toContain('beauty_and_the_beast_break_the_curse');
     });
 
@@ -1858,6 +2016,7 @@ describe('迪士尼四派系代表性玩法行为', () => {
         ['魔法物品', 'enchanted-object', 'beauty_and_the_beast_enchanted_objects', 'minion'],
         ['打破诅咒', 'curse', 'beauty_and_the_beast_break_the_curse', 'action'],
         ['图书馆', 'library', 'beauty_and_the_beast_discover_the_library', 'action'],
+        ['不断的惊喜', 'surprise', 'beauty_and_the_beast_ever_a_surprise', 'action'],
     ] as const)('出牌阶段弃掉%s后仍立即打开对应的额外出牌选择', (_label, discardedUid, discardedDefId, discardedType) => {
         const core = makeState({
             players: {
@@ -1893,13 +2052,22 @@ describe('迪士尼四派系代表性玩法行为', () => {
         );
 
         expect(discarded.success, discarded.error).toBe(true);
-        const reactionPrompt = getReactionPrompt(discarded.finalState);
-        const reactionOption = getReactionPromptOptionBySourceDefId(
+        const castlePrompt = getSimpleChoicePrompt(discarded.finalState, 'base_enchanted_castle');
+        const resolvedCastle = respondToPromptOption(
             discarded.finalState,
+            option => option.value?.minionUid === 'beast',
+            '先结算魔法城堡的强制指示物选择',
+            '0',
+            FIXED_RANDOM,
+        );
+        expect(getPromptOptions(castlePrompt).map(option => option.value?.minionUid)).toContain('beast');
+        const reactionPrompt = getReactionPrompt(resolvedCastle.finalState);
+        const reactionOption = getReactionPromptOptionBySourceDefId(
+            resolvedCastle.finalState,
             reactionPrompt,
             discardedDefId,
         );
-        const openedExtraPrompt = respondToPrompt(discarded.finalState, reactionOption.id, '0', FIXED_RANDOM);
+        const openedExtraPrompt = respondToPrompt(resolvedCastle.finalState, reactionOption.id, '0', FIXED_RANDOM);
         const extraSource = discardedType === 'minion'
             ? 'smashup_immediate_extra_minion'
             : 'smashup_immediate_extra_action';

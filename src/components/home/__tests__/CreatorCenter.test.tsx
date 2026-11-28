@@ -7,6 +7,7 @@ import { CreatorClaimPanel, MySubmissions, MyWorks } from '../CreatorCenter';
 
 const api = vi.hoisted(() => ({
     listGameSubmissions: vi.fn(),
+    unpublishGameSubmission: vi.fn(),
     listOwnedGames: vi.fn(),
     listCreatorClaims: vi.fn(),
     listExternalGames: vi.fn(),
@@ -16,7 +17,7 @@ const api = vi.hoisted(() => ({
     uploadClaimEvidence: vi.fn(),
     withdrawCreatorClaim: vi.fn(),
 }));
-vi.mock('../../../api/game-submissions', () => ({ listGameSubmissions: api.listGameSubmissions }));
+vi.mock('../../../api/game-submissions', () => ({ listGameSubmissions: api.listGameSubmissions, unpublishGameSubmission: api.unpublishGameSubmission }));
 vi.mock('../../../api/external-games', () => ({
     listOwnedGames: api.listOwnedGames,
     listCreatorClaims: api.listCreatorClaims,
@@ -33,7 +34,7 @@ function mount(ui: React.ReactElement) {
     return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 }
 
-beforeEach(() => { vi.clearAllMocks(); });
+beforeEach(() => { vi.clearAllMocks(); api.listExternalGames.mockResolvedValue({ items: [] }); });
 
 describe('创作者中心空态与列表', () => {
     it.each(['选择', '拖放'] as const)('%s认证图片共用格式和大小校验并提交同一文件', async method => {
@@ -92,6 +93,17 @@ describe('创作者中心空态与列表', () => {
         expect(screen.getByText('待审核', { selector: '.creator-status' })).toHaveClass('is-pending');
         expect(screen.getByRole('button', { name: '查看投稿' })).toBeTruthy();
         expect(screen.getByRole('button', { name: '＋ 投稿游戏' })).toBeTruthy();
+    });
+
+    it('下架后保留投稿并显示已下架', async () => {
+        api.listGameSubmissions.mockResolvedValue({ items: [{ submissionId: 's1', gameId: 'external-one', name: '投稿游戏', status: 'approved', updatedAt: '2026-10-27T00:00:00Z', coverUrl: '' }] });
+        api.listExternalGames.mockResolvedValueOnce({ items: [{ gameId: 'external-one' }] }).mockResolvedValue({ items: [] });
+        api.unpublishGameSubmission.mockResolvedValue({ unpublished: true });
+        mount(<MySubmissions token="t" userId="u" onOpen={() => {}} />);
+        fireEvent.click(await screen.findByRole('button', { name: '下架' }));
+        await waitFor(() => expect(api.unpublishGameSubmission).toHaveBeenCalledWith('t', 's1'));
+        expect(await screen.findByText('已下架')).toBeTruthy();
+        expect(screen.getByText('投稿游戏')).toBeTruthy();
     });
 
     it('作品空态说明去详情点作者认领', async () => {

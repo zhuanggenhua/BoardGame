@@ -203,6 +203,37 @@ describe('哥布林能力', () => {
         expect(after.players['0'].discard.map(card => card.uid)).not.toContain('discard-1');
     });
 
+    it('哥布林招募员：正面时抽一张牌', () => {
+        const state = makeState({
+            players: {
+                '0': makePlayer('0', {
+                    deck: [makeCard('drawn-1', 'robot_zapbot', 'minion', '0')],
+                }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase({
+                defId: 'base_goblin_town',
+                ongoingActions: [{ uid: 'recruiters-1', defId: 'goblins_recruiters', ownerId: '0' }],
+            })],
+        });
+
+        const result = invokeRegisteredAbilityContract('goblins_a_little_help', 'onPlay', {
+            state,
+            matchState: makeMatchState(state),
+            playerId: '0',
+            cardUid: 'a-little-help',
+            defId: 'goblins_a_little_help',
+            baseIndex: 0,
+            random: randomSequence([0.9]),
+            now: 1001,
+        });
+
+        expect(result.events).toContainEqual(expect.objectContaining({
+            type: SU_EVENTS.CARDS_DRAWN,
+            payload: expect.objectContaining({ playerId: '0', count: 1, cardUids: ['drawn-1'] }),
+        }));
+    });
+
     it('哥布林镇：随从打出后正面给该随从 +1 指示物', () => {
         const minion = makeMinion('new-minion', 'goblins_gobbo', '0', 2);
         const state = makeState({

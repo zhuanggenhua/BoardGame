@@ -5,7 +5,7 @@ import { clearBaseAbilityRegistry, triggerBaseAbility, triggerExtendedBaseAbilit
 import { clearInteractionHandlers } from '../../domain/abilityInteractionHandlers';
 import { clearOngoingEffectRegistry } from '../../domain/ongoingEffects';
 import { clearPowerModifierRegistry } from '../../domain/ongoingModifiers';
-import type { SmashUpCore, SmashUpEvent } from '../../domain/types';
+import type { SmashUpCore, SmashUpEvent, TitanState } from '../../domain/types';
 import { SU_COMMANDS, SU_EVENTS } from '../../domain/types';
 import {
     expectNoPrompt,
@@ -216,6 +216,102 @@ describe('外星人派系能力', () => {
         expect(respondResult.finalState.core.bases[0].minions.some(minion => minion.uid === 'm2')).toBe(false);
     });
 
+    it('alien_collector: 只选本基地目标，并按现行规则允许目标为 Collector', () => {
+        const state = makeState({
+            players: {
+                '0': makePlayer('0', {
+                    hand: [makeCard('collector-new', 'alien_collector', 'minion', '0')],
+                }),
+                '1': makePlayer('1'),
+            },
+            bases: [
+                makeBase({
+                    defId: 'base_0',
+                    minions: [makeMinion('collector-existing', 'alien_collector', '1', 2)],
+                }),
+                makeBase({
+                    defId: 'base_1',
+                    minions: [makeMinion('remote-target', 'test_minion', '1', 2)],
+                }),
+            ],
+        });
+
+        const played = execPlayMinion(state, '0', 'collector-new', 0);
+        const options = getPromptOptions(getSimpleChoicePrompt(played.matchState, 'alien_collector'));
+        const targetUids = options.map(option => option.value?.minionUid);
+
+        expect(targetUids).toContain('collector-new');
+        expect(targetUids).toContain('collector-existing');
+        expect(targetUids).not.toContain('remote-target');
+    });
+
+    it('alien_terraform: 替换基地时保留基地行动、随从、埋葬卡和泰坦状态', () => {
+        const titan: TitanState = {
+            uid: 'terraform-titan',
+            defId: 'ghosts_creampuff_man',
+            faction: 'ghosts',
+            ownerId: '0',
+            controllerId: '0',
+            powerCounters: 2,
+            talentUsed: true,
+            metadata: { armed: true },
+            location: { zone: 'base', baseIndex: 0, enteredAt: 5 },
+        };
+        const state = makeState({
+            players: {
+                '0': makePlayer('0', {
+                    hand: [makeCard('terraform', 'alien_terraform', 'action', '0')],
+                }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase({
+                defId: 'base_old',
+                minions: [makeMinion('kept-minion', 'test_minion', '0', 3)],
+                ongoingActions: [{ uid: 'kept-action', defId: 'alien_jammed_signal', ownerId: '0' }],
+                buriedCards: [{
+                    uid: 'buried-kept',
+                    defId: 'alien_invader',
+                    trueOwnerId: '1',
+                    controllerId: '0',
+                    buriedFrom: 'hand',
+                }],
+            })],
+            baseDeck: ['base_new', 'base_alt'],
+            titans: [titan],
+        });
+
+        const played = execPlayAction(state, '0', 'terraform', 0);
+        const chooseReplacement = getSimpleChoicePrompt(played.matchState, 'alien_terraform_choose_replacement');
+        const replacementOption = getPromptOption(
+            chooseReplacement,
+            option => option?.value?.newBaseDefId === 'base_new',
+            'base_new replacement option',
+        );
+        const replaced = runCommand(played.matchState, respondCommand(replacementOption.id, '0'), defaultTestRandom);
+        const replacementEvent = replaced.events.find(event => event.type === SU_EVENTS.BASE_REPLACED);
+
+        expect(replacementEvent?.payload).toMatchObject({ keepCards: true, keepTitans: true });
+        expect(replaced.finalState.core.bases[0]).toMatchObject({
+            defId: 'base_new',
+            minions: [{ uid: 'kept-minion' }],
+            ongoingActions: [{ uid: 'kept-action' }],
+            buriedCards: [{
+                uid: 'buried-kept',
+                defId: 'alien_invader',
+                trueOwnerId: '1',
+                controllerId: '0',
+                buriedFrom: 'hand',
+            }],
+        });
+        expect(replaced.finalState.core.titans?.[0]).toMatchObject({
+            uid: 'terraform-titan',
+            powerCounters: 2,
+            talentUsed: true,
+            metadata: { armed: true },
+            location: { zone: 'base', baseIndex: 0, enteredAt: 5 },
+        });
+    });
+
     it('alien_supreme_overlord: 选择目标后通过 runtime prompt 返回随从', () => {
         const state = makeState({
             players: {
@@ -338,7 +434,7 @@ describe('外星人派系能力', () => {
             expect(getPromptOption(prompt, option => option.value?.cardUid === 'h1-3', 'probe action h1-3').disabled).toBe(true);
 
             expect(result.finalState.core.players['0'].hand.find(card => card.uid === 'probe1')).toBeUndefined();
-            expect(result.finalState.core.players['0'].discard.find(card => card.uid === 'probe1')).toBeDefined();
+            expect(result.finalState.core.resolvingActions?.some(entry => entry.card.uid === 'probe1')).toBe(true);
         });
 
         it('即使只有一张可选随从，也应保留交互而不是自动默认弃掉', () => {

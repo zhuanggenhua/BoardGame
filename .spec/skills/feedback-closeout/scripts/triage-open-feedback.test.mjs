@@ -14,6 +14,22 @@ const finalizePath = fileURLToPath(new URL('./finalize-feedback-group.mjs', impo
 const lowerId = 'abcdef0123456789abcdef01';
 const upperId = lowerId.toUpperCase();
 
+test('旧接口没有源端过滤能力时不请求反馈列表或详情', async (t) => {
+    const requests = [];
+    const server = http.createServer((request, response) => {
+        requests.push(request.url);
+        response.writeHead(404, { 'content-type': 'application/json' });
+        response.end('{}');
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    t.after(() => new Promise(resolve => server.close(resolve)));
+    const child = spawn(process.execPath, [scriptPath, '--base-url', `http://127.0.0.1:${server.address().port}`, '--ids', lowerId]);
+    const [code] = await once(child, 'close');
+    assert.equal(code, 1);
+    assert.deepEqual(requests, ['/admin-api/feedback/scope-capabilities']);
+});
+
 test('独立系统告警不会因相同错误签名被当作重复记录批量收口', async (t) => {
     const records = [
         { _id: '6af94eb4205360545acbecb6', content: 'Unable to preload CSS for /assets/HomeEntry-Bo8WHdSd.css' },
@@ -26,7 +42,8 @@ test('独立系统告警不会因相同错误签名被当作重复记录批量�
     }));
     const server = http.createServer((request, response) => {
         response.writeHead(200, { 'content-type': 'application/json' });
-        response.end(JSON.stringify({ items: request.url.includes('status=open') ? records : [], total: request.url.includes('status=open') ? records.length : 0 }));
+        if (request.url.endsWith('/scope-capabilities')) return response.end(JSON.stringify({ platformOnly: 1 }));
+        response.end(JSON.stringify({ gameScope: 'platform', items: request.url.includes('status=open') ? records : [], total: request.url.includes('status=open') ? records.length : 0 }));
     });
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
@@ -74,7 +91,8 @@ test('旧摘要与状态板分组冲突时，在远端回写前拒绝批量收�
 test('接口只返回摘要而没有原文时，拒绝生成分诊清单', async (t) => {
     const server = http.createServer((request, response) => {
         response.writeHead(200, { 'content-type': 'application/json' });
-        response.end(JSON.stringify({ items: request.url.includes('status=open')
+        if (request.url.endsWith('/scope-capabilities')) return response.end(JSON.stringify({ platformOnly: 1 }));
+        response.end(JSON.stringify({ gameScope: 'platform', items: request.url.includes('status=open')
             ? [{ _id: lowerId, status: 'open', reporterType: 'system' }] : [],
         total: request.url.includes('status=open') ? 1 : 0 }));
     });
@@ -138,7 +156,9 @@ test('targeted ObjectIds are normalized and deduplicated before detail reads', a
     const server = http.createServer((request, response) => {
         requests.push(request.url);
         response.writeHead(200, { 'content-type': 'application/json' });
+        if (request.url.endsWith('/scope-capabilities')) return response.end(JSON.stringify({ platformOnly: 1 }));
         response.end(JSON.stringify({
+            gameScope: 'platform',
             _id: lowerId,
             status: 'open',
             source: 'player-feedback',
@@ -174,7 +194,7 @@ test('targeted ObjectIds are normalized and deduplicated before detail reads', a
     clearTimeout(timer);
 
     assert.equal(exitCode, 0, stderr);
-    assert.deepEqual(requests, [`/admin-api/feedback/${lowerId}`]);
+    assert.deepEqual(requests, ['/admin-api/feedback/scope-capabilities', `/admin-api/feedback/${lowerId}?externalPublic=false`]);
     const summary = JSON.parse(stdout);
     assert.equal(summary.totalFetched, 1);
     assert.deepEqual(summary.privateReplayStatusCounts, { 'not-read-non-production': 1 });
@@ -245,7 +265,8 @@ test('历史反馈诊断包不输出原始日志、快照、异常文本、堆�
     const server = http.createServer((request, response) => {
         requests.push(request.url);
         response.writeHead(200, { 'content-type': 'application/json' });
-        response.end(JSON.stringify(legacyRecord));
+        if (request.url.endsWith('/scope-capabilities')) return response.end(JSON.stringify({ platformOnly: 1 }));
+        response.end(JSON.stringify({ ...legacyRecord, gameScope: 'platform' }));
     });
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
@@ -271,7 +292,7 @@ test('历史反馈诊断包不输出原始日志、快照、异常文本、堆�
     clearTimeout(timer);
 
     assert.equal(exitCode, 0, stderr);
-    assert.deepEqual(requests, [`/admin-api/feedback/${id}`]);
+    assert.deepEqual(requests, ['/admin-api/feedback/scope-capabilities', `/admin-api/feedback/${id}?externalPublic=false`]);
     const packet = await fs.readFile(path.join(outDir, `${id}.md`), 'utf8');
     const summary = await fs.readFile(path.join(outDir, 'summary.json'), 'utf8');
     for (const output of [packet, summary, stdout]) {

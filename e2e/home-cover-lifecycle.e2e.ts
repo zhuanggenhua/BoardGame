@@ -1,8 +1,8 @@
-import { test, expect, initHome, record, switchStyle, capture } from './helpers/homeAcceptance';
+import { test, expect, initHome, record, capture } from './helpers/homeAcceptance';
 
 test('已加载封面的 Blob 地址在挂载期间有效，切换页面返回仍可见', async ({ page }) => {
     await initHome(page);
-    const covers = page.locator('.platform-game-card img');
+    const covers = page.locator('.platform-game-card:not([data-game-id^="external-"]) img');
     await expect(covers).toHaveCount(11);
     await expect.poll(() => covers.evaluateAll(images => images.every(image => (image as HTMLImageElement).naturalWidth > 0)), { timeout: 25_000 }).toBe(true);
     const liveUrls = await covers.evaluateAll(async images => Promise.all(images.map(async image => {
@@ -19,14 +19,13 @@ test('已加载封面的 Blob 地址在挂载期间有效，切换页面返回�
         await expect(covers).toHaveCount(11);
         await expect.poll(() => covers.evaluateAll(images => images.every(image => (image as HTMLImageElement).naturalWidth > 0 && getComputedStyle(image).opacity === '1')), { timeout: 15_000 }).toBe(true);
     }
-    await switchStyle(page, 'classic');
-    await switchStyle(page, 'modern');
+    await page.reload();
     await expect(covers).toHaveCount(11);
     await expect.poll(() => covers.evaluateAll(images => images.every(image => (image as HTMLImageElement).naturalWidth > 0 && getComputedStyle(image).opacity === '1'))).toBe(true);
     await page.goto('/dev/home-v2-preview');
     await expect(covers).toHaveCount(11);
     await expect.poll(() => covers.evaluateAll(images => images.every(image => (image as HTMLImageElement).naturalWidth > 0 && getComputedStyle(image).opacity === '1'))).toBe(true);
-    await record('封面切页与风格重新挂载', { discoverLibraryCycles: 3, classicModernRemount: true, legacyRedirect: true, decoded: 11 });
+    await record('封面切页与刷新', { discoverLibraryCycles: 3, reload: true, legacyRedirect: true, decoded: 11 });
 });
 
 for (const mobile of [false, true]) test(`${mobile ? '手机' : '桌面'}封面切页后缓存候选失效仍能恢复图片`, async ({ browser }, info) => {

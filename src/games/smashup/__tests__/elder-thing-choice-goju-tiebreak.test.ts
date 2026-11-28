@@ -336,7 +336,8 @@ describe('刚柔流寺庙：力量并列最高时拥有者选择', () => {
         const m2 = makeMinion('m-2', 'test_b', '0', 5, { powerModifier: 0 });
         const base = makeBase({ defId: 'base_temple_of_goju', minions: [m1, m2] });
         const state = makeState({ bases: [base] });
-        const ms = { core: state, sys: { phase: 'scoring', interaction: { current: undefined, queue: [] } } } as any;
+        const ms = makeMatchState(state);
+        ms.sys.phase = 'scoring';
 
         const triggered = triggerBaseAbility('base_temple_of_goju', 'afterScoring', {
             state, matchState: ms, playerId: '0', baseIndex: 0, now: 1,

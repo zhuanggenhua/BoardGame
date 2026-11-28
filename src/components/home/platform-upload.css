@@ -139,3 +139,9 @@
 
 .platform-upload-list button small, .platform-upload-drawer-panel > button small { flex-shrink:0; white-space:nowrap; }
 .platform-upload-drawer header button { height:44px; flex:0 0 44px; padding:0; line-height:1; }
+
+.platform-best-player-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.platform-submission-form .platform-best-player-options label { display: grid; place-items: center; position: relative; width: 36px; height: 36px; padding: 0; border: 2px solid #000; cursor: pointer; }
+.platform-best-player-options input { position: absolute; opacity: 0; }
+.platform-best-player-options label:has(input:checked) { background: #d5ff00; }
+.platform-best-player-options label:has(input:focus-visible) { outline: 3px solid #ff008a; outline-offset: 2px; }

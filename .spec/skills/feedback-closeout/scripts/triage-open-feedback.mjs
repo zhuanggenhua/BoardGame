@@ -118,7 +118,7 @@ async function fetchList(baseUrl, token, status, limit) {
     let total = 0;
 
     while (true) {
-        const url = `${baseUrl}/admin-api/feedback?status=${encodeURIComponent(status)}&page=${page}&limit=${limit}`;
+        const url = `${baseUrl}/admin-api/feedback?externalPublic=false&status=${encodeURIComponent(status)}&page=${page}&limit=${limit}`;
         const response = await fetch(url, {
             headers: buildHeaders(token),
         });
@@ -126,6 +126,7 @@ async function fetchList(baseUrl, token, status, limit) {
             throw new Error(`请求失败 ${response.status} ${response.statusText}: ${url}`);
         }
         const payload = await response.json();
+        if (payload.gameScope !== 'platform') throw new Error('反馈接口未确认源端排除外部游戏，停止读取');
         const batch = Array.isArray(payload.items) ? payload.items : [];
         total = Number(payload.total) || batch.length;
         items.push(...batch);
@@ -139,14 +140,16 @@ async function fetchList(baseUrl, token, status, limit) {
 }
 
 async function fetchDetail(baseUrl, token, id) {
-    const url = `${baseUrl}/admin-api/feedback/${encodeURIComponent(id)}`;
+    const url = `${baseUrl}/admin-api/feedback/${encodeURIComponent(id)}?externalPublic=false`;
     const response = await fetch(url, {
         headers: buildHeaders(token),
     });
     if (!response.ok) {
         throw new Error(`请求详情失败 ${response.status} ${response.statusText}: ${url}`);
     }
-    return response.json();
+    const result = await response.json();
+    if (result.gameScope !== 'platform') throw new Error('反馈详情接口未确认源端排除外部游戏，停止读取');
+    return result;
 }
 
 function extractText(content) {
@@ -488,6 +491,10 @@ async function main() {
     const fetchedByStatus = {};
     let merged = [];
     const readFromProductionMongo = isProductionFeedbackBaseUrl(baseUrl) && !options.token.trim();
+    if (!readFromProductionMongo) {
+        const capability = await fetch(`${baseUrl}/admin-api/feedback/scope-capabilities`, { headers: buildHeaders(options.token) });
+        if (!capability.ok || (await capability.json()).platformOnly !== 1) throw new Error('反馈接口不支持源端排除外部游戏，停止读取');
+    }
     if (readFromProductionMongo) {
         merged = readProductionFeedback(options.statuses, options.ids);
         for (const status of options.statuses) {

@@ -1,4 +1,9 @@
 {
+  "figureLoadError": {
+    "message": "棋子模型加载失败，红色立体标记仍可操作。",
+    "retry": "重新加载"
+  },
+  "combatModelError": {"message": "卡牌动效无法显示，行动结果已生效。", "retry": "重试动效", "close": "关闭"},
   "title": "山屋惊魂",
   "description": "3-6 人恐怖探索桌游。进入不断扩张的山屋，探索房间、获得物品和预兆，并在作祟开始后按剧本目标求生。",
   "configReview": {

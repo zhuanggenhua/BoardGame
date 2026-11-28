@@ -1,4 +1,26 @@
 {
+  "externalLeaderboard": {
+    "loading": "Loading leaderboard…",
+    "failed": "Could not load leaderboard",
+    "empty": "No leaderboard data yet",
+    "bestScore": "Best score: {{score}}",
+    "games": "{{count}} games",
+    "likesFailed": "Could not load likes"
+  },
+  "uploadExtra": {
+    "bestPlayers": "Best player count (optional)",
+    "updateNotes": "Update notes (optional)"
+  },
+  "creatorGameInfo": {
+    "uploadedAt": "Uploaded: {{time}}",
+    "updatedAt": "Updated: {{time}}",
+    "unknown": "Unknown",
+    "uploader": "Uploaded by: {{name}}",
+    "author": "Current author: {{name}}",
+    "owner": "Managing account: {{name}}",
+    "unclaimed": "Unclaimed",
+    "open": "Open game"
+  },
   "home": {
     "title": "Yi Board Game",
     "subtitle": "Platform for Tutorials, Online Play, and Prototyping",
@@ -2497,6 +2519,7 @@
     }
   },
   "platform": {
+    "gameReviews": "Reviews: {{game}}",
     "gameRules": {
       "open": "Game rules",
       "loadFailedShort": "Rules could not be loaded",
@@ -2685,6 +2708,11 @@
     "creatorCenter": {
       "updatedAt": "Updated {{date}}",
       "submissions": {
+        "deletionPending": "Deletion incomplete",
+        "retryDeletion": "Retry deletion",
+        "unlist": "Unpublish",
+        "unlisted": "Unpublished",
+        "unlistFailed": "Could not unpublish. Please retry.",
         "title": "My submissions",
         "submit": "Submit a game",
         "filter": "Status",
@@ -2696,9 +2724,9 @@
         "processing": "Listing in progress",
         "view": "View submission",
         "edit": "Edit submission",
-        "delete": "Delete submission",
-        "deleteConfirm": "Delete “{{name}}”?",
-        "deletePublishedConfirm": "Deleting “{{name}}” also removes the game from the platform catalog. Delete it?"
+        "delete": "Delete permanently",
+        "deleteConfirm": "Permanently delete “{{name}}” and its files? Restoring it requires a new upload.",
+        "deletePublishedConfirm": "Permanently delete “{{name}}” and its files? Use Unpublish to hide it temporarily."
       },
       "works": {
         "title": "My works",
@@ -2810,8 +2838,8 @@
       "reviewFailed": "Review failed.",
       "inclusionPending": "Inclusion pending",
       "pendingReview": "Pending review",
-      "deleteGame": "Delete game",
-      "deleteGameConfirm": "Delete {{name}}? It will be removed from the platform.",
+      "deleteGame": "Delete permanently",
+      "deleteGameConfirm": "Permanently delete “{{name}}”, its submission and files? This cannot be undone.",
       "author": "Author",
       "notProvided": "Not provided",
       "category": "Category",

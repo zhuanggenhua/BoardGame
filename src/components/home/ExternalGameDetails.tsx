@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { getExternalGame } from '../../api/external-games';
+import { getExternalGame, getExternalLeaderboard } from '../../api/external-games';
 import { useAuth } from '../../contexts/AuthContext';
 import { ExternalGameText } from '../external/ExternalGameText';
 import { GameRulesButton } from './GameRulesButton';
@@ -19,6 +19,9 @@ import { requestAndroidNativeUpdateCheck } from '../../lib/mobile/androidNativeU
 import { DetailsPrimaryButton } from '../common/DetailsPrimaryButton';
 import { CreateExternalRoomDialog } from '../external/CreateExternalRoomDialog';
 import { ExternalRoomList } from '../external/ExternalRoomList';
+import { GameReviews } from '../review/GameReviewSection';
+import { GameDetailsChangelogSection } from '../lobby/GameDetailsChangelogSection';
+import { LeaderboardRow } from '../lobby/LeaderboardRow';
 
 interface ExternalGameDetailsProps {
     gameId: string;
@@ -27,12 +30,21 @@ interface ExternalGameDetailsProps {
     presentation?: 'modal' | 'inline';
 }
 
+function ExternalLeaderboard({ gameId }: { gameId: string }) {
+    const { t } = useTranslation('lobby');
+    const query = useQuery({ queryKey: ['external-leaderboard', gameId], queryFn: () => getExternalLeaderboard(gameId) });
+    if (query.isPending) return <p role="status">{t('externalLeaderboard.loading')}</p>;
+    if (query.isError) return <p role="alert">{t('externalLeaderboard.failed')}</p>;
+    if (!query.data.leaderboard.length) return <p>{t('externalLeaderboard.empty')}</p>;
+    return <div className="space-y-1">{query.data.leaderboard.map((row, index) => <LeaderboardRow key={`${row.name}-${index}`} index={index} name={row.name} value={t('externalLeaderboard.bestScore', { score: row.score })} detail={t('externalLeaderboard.games', { count: row.games })} />)}</div>;
+}
+
 /** 外部游戏详情复用平台抽屉，支持房间的游戏优先展示建房入口。 */
 export function ExternalGameDetails({ gameId, onClose, closeOnBackdrop = true, presentation = 'modal' }: ExternalGameDetailsProps) {
     const { t } = useTranslation('lobby');
     const navigate = useNavigate();
     const { user } = useAuth();
-    const [tab, setTab] = useState<'lobby' | 'about'>('lobby');
+    const [tab, setTab] = useState<'lobby' | 'about' | 'changelog' | 'reviews' | 'leaderboard'>('lobby');
     const [showRoomDialog, setShowRoomDialog] = useState(false);
     const game = useQuery({ queryKey: ['external-game', gameId], queryFn: () => getExternalGame(gameId), enabled: Boolean(gameId) });
     const item = game.data;
@@ -46,15 +58,18 @@ export function ExternalGameDetails({ gameId, onClose, closeOnBackdrop = true, p
     };
     const thumbnail = item && <PlatformExternalCover name={item.name} coverUrl={item.coverUrl} />;
     return <HomeGameDetailsPresentation presentation={presentation} onClose={onClose} closeOnBackdrop={closeOnBackdrop} containerClassName="p-0 home-game-details-layer">
-        {game.isPending || !item ? <div className="platform-game-details" role="status">{t('platform.externalGamePage.loading')}</div>
-            : game.isError ? <div className="platform-game-details" role="alert">{t('platform.externalGamePage.loadFailed', { message: game.error instanceof Error ? game.error.message : t('platform.retry') })}
+        {game.isError ? <div className="platform-game-details" role="alert">{t('platform.externalGamePage.loadFailed', { message: game.error instanceof Error ? game.error.message : t('platform.retry') })}
                 <button type="button" onClick={onClose}>{t('common:close')}</button></div>
+            : game.isPending || !item ? <div className="platform-game-details" role="status">{t('platform.externalGamePage.loading')}</div>
             : <PlatformGameDetails presentation={presentation} title={item.name} description={<ExternalGameText text={item.description} />}
-                thumbnail={thumbnail} playerOptions={item.roomSetup?.playerCounts ?? playerOptionsFromRange(item.minPlayers, item.maxPlayers)} bestPlayers={[]}
+                thumbnail={thumbnail} playerOptions={item.roomSetup?.playerCounts ?? playerOptionsFromRange(item.minPlayers, item.maxPlayers)} bestPlayers={item.bestPlayers ?? []}
                 onClose={onClose} tabs={[
                     ...(supportsRooms ? [{ id: 'lobby' as const, label: t('tabs.lobby') }] : []),
                     { id: 'about' as const, label: t('platform.externalGamePage.about') },
-                ]} selectedTab={supportsRooms ? tab : 'about'} onTab={setTab}
+                    { id: 'changelog' as const, label: t('tabs.changelog') },
+                    { id: 'reviews' as const, label: t('tabs.reviews') },
+                    ...(supportsRooms ? [{ id: 'leaderboard' as const, label: t('tabs.leaderboard') }] : []),
+                ]} selectedTab={!supportsRooms && tab === 'lobby' ? 'about' : tab} onTab={setTab}
                 primaryActions={supportsRooms
                     ? <DetailsPrimaryButton data-testid="external-game-create-room" onClick={() => setShowRoomDialog(true)}>{t('actions.createRoom')}</DetailsPrimaryButton>
                     : nativeBrowser
@@ -77,6 +92,9 @@ export function ExternalGameDetails({ gameId, onClose, closeOnBackdrop = true, p
                 {embed && !embed.safeHttps && <p className="platform-details-notice">{t('platform.externalGamePage.insecureHttp')}</p>}
                 {embed?.sameOrigin && <p className="platform-details-notice">{t('platform.externalGamePage.sameOrigin')}</p>}
                 {supportsRooms && tab === 'lobby' ? <ExternalRoomList gameId={item.gameId} /> : null}
+                {tab === 'changelog' && <GameDetailsChangelogSection gameId={item.gameId} />}
+                {tab === 'reviews' && <GameReviews gameId={item.gameId} />}
+                {tab === 'leaderboard' && supportsRooms && <ExternalLeaderboard gameId={item.gameId} />}
             </PlatformGameDetails>}
         {item && supportsRooms && showRoomDialog && <CreateExternalRoomDialog key={item.url} game={item} onClose={() => setShowRoomDialog(false)} />}
     </HomeGameDetailsPresentation>;

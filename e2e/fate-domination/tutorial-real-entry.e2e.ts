@@ -11,7 +11,17 @@ import {chooseFateIdentity} from './identitySelection';
 import {expectFateHandArtLoaded} from './handVisibility';
 
 test.use({viewport:{width:1920,height:1080}});
-test.afterEach(async({context})=>{await releaseSourceSession(context);});
+const backendRequests = new WeakMap<BrowserContext, Set<string>>();
+function recordBackendRequests(context:BrowserContext){
+ const paths=new Set<string>();backendRequests.set(context,paths);
+ context.on('request',request=>{
+  if(!['fetch','xhr','websocket'].includes(request.resourceType()))return;
+  const url=new URL(request.url());
+  if(url.pathname.startsWith('/assets/')||url.pathname.startsWith('/locales/')||url.pathname.startsWith('/__e2e/'))return;
+  paths.add(`${request.method()} ${url.origin}${url.pathname}`);
+ });
+}
+test.afterEach(async({context})=>{console.log('[Fate教程实际后端请求]',JSON.stringify([...(backendRequests.get(context)??[])]));await releaseSourceSession(context);});
 type State={core:any;sys:any;tutorialContext:any};
 async function state(page:Page):Promise<State>{return page.evaluate(()=>{const w=window as any;const s=w.__BG_TEST_HARNESS__.state.get();return {core:s.core,sys:{tutorial:{active:s.sys.tutorial.active,step:s.sys.tutorial.step,aiActions:s.sys.tutorial.aiActions,stepIndex:s.sys.tutorial.stepIndex,selectedBranch:s.sys.tutorial.selectedBranch},undo:{rollbackRevision:s.sys.undo.rollbackRevision},interaction:{current:s.sys.interaction.current},gameover:s.sys.gameover},tutorialContext:w.__BG_TUTORIAL_CONTEXT_DIAGNOSTICS__??null};});}
 async function waitStep(page:Page,id:string){await expect.poll(async()=>(await state(page)).sys.tutorial.step?.id,{timeout:20000}).not.toBe(id);}
@@ -97,8 +107,8 @@ async function expectDeploymentChoicesAvailable(page:Page){
 }
 async function snapshot(page:Page,current?:State){
  const s=current??await state(page);
- const visible=await page.evaluate(()=>({tutorialText:document.querySelector('[data-testid="tutorial-overlay-card"]')?.textContent??null,primaryLabel:document.querySelector('[data-testid="fate-domination-primary-action"]')?.textContent??null,dialogCount:document.querySelectorAll('[role="dialog"]').length,inspectionVisible:Boolean(document.querySelector('[data-testid="fate-runtime-inspection"]')),gameOver:Boolean(document.querySelector('[aria-label="圣杯战争结果"]')),identityVisible:Boolean(document.querySelector('.fd-identity-setup')),opponentPowers:Array.from(document.querySelectorAll('.fd-seat-power')).map(node=>node.textContent),mapStatus:document.querySelector('[data-testid="fate-pixi-map-canvas-host"]')?.getAttribute('data-map-resource-status')??null}));
- return {visible,authoritative:{round:s.core.round,phase:s.core.phase,current:s.core.currentPlayerId,gameOver:Boolean(s.sys.gameover),tutorialActive:s.sys.tutorial.active,tutorialStep:s.sys.tutorial.step?.id??null}};
+ const visible=await page.evaluate((situationName:string)=>({tutorialText:document.querySelector('[data-testid="tutorial-overlay-card"]')?.textContent??null,primaryLabel:document.querySelector('[data-testid="fate-domination-primary-action"]')?.textContent??null,roundText:document.querySelector('.fd-runtime-round')?.textContent??null,situationTarget:Array.from(document.querySelectorAll('button[aria-label]')).some(node=>node.getAttribute('aria-label')===`检视${situationName}`),dialogCount:document.querySelectorAll('[role="dialog"]').length,inspectionVisible:Boolean(document.querySelector('[data-testid="fate-runtime-inspection"]')),gameOver:Boolean(document.querySelector('[aria-label="圣杯战争结果"]')),identityVisible:Boolean(document.querySelector('.fd-identity-setup')),opponentPowers:Array.from(document.querySelectorAll('.fd-seat-power')).map(node=>node.textContent),mapStatus:document.querySelector('[data-testid="fate-pixi-map-canvas-host"]')?.getAttribute('data-map-resource-status')??null}),s.core.situation?.name??'');
+ return {visible,authoritative:{round:s.core.round,phase:s.core.phase,situationId:s.core.situation?.id??null,situationName:s.core.situation?.name??null,current:s.core.currentPlayerId,gameOver:Boolean(s.sys.gameover),tutorialActive:s.sys.tutorial.active,tutorialStep:s.sys.tutorial.step?.id??null}};
 }
 async function readyImages(page:Page,selector:string){
  await expect.poll(()=>page.locator(selector).evaluateAll(nodes=>nodes.length>0&&nodes.every(node=>{const image=node as HTMLImageElement;return image.complete&&image.naturalWidth>0;})),{timeout:30000}).toBe(true);
@@ -133,7 +143,7 @@ async function openFateOnlineRoom(page:Page){
 test('Fate 正式教程：真实开局、所有学员命令、自动他席、恢复与终局',async({page,context,baseURL},testInfo)=>{
  // 整课包含多轮和完整界面采集；动作等待仍各自受 20 秒/5 秒断言约束。
  test.setTimeout(900000);page.setDefaultTimeout(15000);
- await initContext(context,{skipImageGate:false,skipTutorial:false});
+ recordBackendRequests(context);await initContext(context,{skipImageGate:false,skipTutorial:false});
  await startSourceSession(context,baseURL!);
  await startFreshTutorialSession(context,`${testInfo.testId}-${testInfo.retry}`);
  const diagnostics=attachPageDiagnostics(page),run=await createEvidenceScreenshotRun(testInfo,{requireChineseName:true}),directory=run.stagingDir;
@@ -151,7 +161,7 @@ test('Fate 正式教程：真实开局、所有学员命令、自动他席、恢
   movement:'先移动再出牌及移动目的',engagement:'抵达交战战场后无法常规移动的原因',cardReading:'攻击牌费用、威力与时机',sealMana:'技能出牌门槛与令咒恢复魔力',
   riding:'已打出的骑乘可以发动',ridingChoice:'选择骑乘追加的普通攻击',actionAbility:'发动已打出的急行前往新都',
   chariotTarget:'发动神威车轮前阅读能力与操作',
-  investigationChoice:'查看所选玩家手牌，决定是否将其中一张放回牌库顶',
+  investigationChoice:'查看玩家2手牌，按教程选择亮起的翻弄',
   sealMove:'对手使用令咒移动及交战限制',battle:'结束当前玩家的战斗阶段',settlement:'战力结算',
   discard:'回合结束后，技能返回技能区，普通攻击进入弃牌堆',
   battleDeployment:'后续回合部署到深山町的最高空位，读取地利',
@@ -164,20 +174,23 @@ test('Fate 正式教程：真实开局、所有学员命令、自动他席、恢
  const observedLessons=new Set<string>();
  const modalLessons=new Set(['postBattle']);
  const screenshotStates=new Set(['intro','cards-wide-desktop','master-ability-tooltip','deployment-candidates','deployment-drag','deployment-landed','deployment-landed-workshop-third-option','navigation-zoomed','detail','detail-inspection','inspection-constrained','opponent-detail-hidden','deck-count','discard','seal-cancel','seal-mana','movement-cancel','draft','riding','effect-move-result','public-cards','opponent-detail-revealed','eliminated-observer','eliminated-detail','post-battle','terminal','after-completion','identity-constrained','identity-tokiomi',...Object.keys(lessonCaptures).map(id=>'lesson-'+id)]);
- screenshotStates.add('deployment-map-pan');
+ screenshotStates.add('deployment-map-pan');screenshotStates.add('navigation-reset');screenshotStates.add('navigation-pan-recovery');
  screenshotStates.add('movement-choosing');screenshotStates.add('hand-inspection');screenshotStates.add('hand-magnifier');
  screenshotStates.add('battle-deployment-choice');
  screenshotStates.add('battle-other-location');
  screenshotStates.add('investigation-target');
- screenshotStates.add('chariot-target');screenshotStates.add('chariot-offered');screenshotStates.add('chariot-result');
+ screenshotStates.add('chariot-target');screenshotStates.add('chariot-offered');
 
  screenshotStates.add('dark-mode');screenshotStates.add('dark-draft');
- const capture=async(key:string,name:string,description=name)=>{
+ const capture=async(key:string,name:string,description=name,role:'main-flow'|'auxiliary-detail'='main-flow')=>{
   if(!screenshotStates.has(key)||seen.has(key))return;
   // 教学截图要看清当前操作对象；保留真实演出并等待其自然退场。
   await expect(page.getByTestId('fate-fgo-noble').or(page.getByTestId('fate-fgo-battle'))).toHaveCount(0,{timeout:60000});
   if(await page.locator('.fd-identity-setup').isVisible())await readyImages(page,'.fd-identity-setup img');
-  else await expect(page.getByTestId('fate-pixi-map-canvas-host')).toHaveAttribute('data-map-resource-status','ready');
+  else {
+   await expect(page.getByTestId('fate-pixi-map-canvas-host')).toHaveAttribute('data-map-resource-status','ready');
+   await expect(page.locator('[data-fate-card-loading]')).toHaveCount(0,{timeout:30000});
+  }
   await expect.poll(()=>page.evaluate(()=>{
    const roots=Array.from(document.querySelectorAll('.fd-runtime-card,.fd-post-battle-source,.fd-player-detail,.fd-investigation-card,.fd-chariot-card'));
    return roots.every(root=>Array.from(root.querySelectorAll('img')).every(image=>image.complete&&image.naturalWidth>0)
@@ -205,19 +218,23 @@ test('Fate 正式教程：真实开局、所有学员命令、自动他席、恢
   }
   if(['draft','dark-mode','dark-draft','riding','movement-cancel'].includes(key))await expectFateHandArtLoaded(page);
   const file=path.join(directory,String(media.length+1).padStart(2,'0')+'-'+name+'.png');
+  const beforeCapture=await snapshot(page);
   await page.screenshot({path:file,animations:'disabled'});
   seen.add(key);
   const current=await snapshot(page),stepId='capture-'+key;
+  const captureStable=beforeCapture.authoritative.round===current.authoritative.round&&beforeCapture.authoritative.situationId===current.authoritative.situationId;
+  if(!captureStable)await writeFile(testInfo.outputPath(`capture-transition-${key}.json`),JSON.stringify({file,before:beforeCapture,after:current},null,2));
+  expect(captureStable,`截图期间回合或局势发生变化：${key}`).toBe(true);
   const sha256=createHash('sha256').update(readFileSync(file)).digest('hex');
   const duplicateOf=seenHashes.get(sha256);
   if(duplicateOf){
    await unlink(file);
-   trace.push({id:stepId,action:name,before:current,after:current,captureDeduplicatedInto:duplicateOf,assertions:[{name:'identical-current-ui-state-linked-to-first-capture',actual:sha256,expected:sha256}]});
+   trace.push({id:stepId,action:name,before:beforeCapture,after:current,captureDeduplicatedInto:duplicateOf,assertions:[{name:'identical-current-ui-state-linked-to-first-capture',actual:sha256,expected:sha256}]});
    return;
   }
   seenHashes.set(sha256,key);
-  trace.push({id:stepId,action:name,before:current,after:current,assertions:[{name:'current-formal-reading-surface-visible',actual:true,expected:true}]});
-  media.push({key,path:file,stepId,sha256,description});
+  trace.push({id:stepId,action:name,before:beforeCapture,after:current,assertions:[{name:'capture-round-and-situation-stable',actual:captureStable,expected:true}]});
+  media.push({key,path:file,stepId,sha256,description,role});
  };
  await page.goto(baseURL+'/play/fate-domination/tutorial',{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>(window as any).__BG_TEST_HARNESS__?.state?.isRegistered?.(),undefined,{timeout:30000});
@@ -308,25 +325,51 @@ test('Fate 正式教程：真实开局、所有学员命令、自动他席、恢
     const abilityId=JSON.stringify(step.fateCopy.ability);
     if(!capturedAbilityIds.has(abilityId)){
      const ability=step.fateCopy.ability,key=`lesson-masterAbility-${ability.masterId??ability.servantId}-${ability.skillId}`;
-     screenshotStates.add(key);await capture(key,'另一御主首次使用的实际能力及玩家归属');capturedAbilityIds.add(abilityId);
+     screenshotStates.add(key);await capture(key,'首次介绍该能力及其玩家归属');capturedAbilityIds.add(abilityId);
     }
    }
   }
   if(lessonId==='movement'&&!refreshed){
    if(!refreshed){await resume(page,step.id,before.core);refreshed=true;}
    const readCamera=()=>page.evaluate(()=>({zoom:document.querySelector('.fd-runtime-camera-controls span')?.textContent?.trim()??null,transform:document.querySelector('.fd-runtime-map-overlay')?.getAttribute('style')??null}));
+   // 复位回到默认取景，不一定等于进入步骤前由目标自动取景形成的镜头。
+   await page.getByRole('button',{name:'复位',exact:true}).click();
    const cameraBefore=await readCamera(),cameraBeforeSnapshot=await snapshot(page);
    const gesturePoint=await findSafeMapGesturePoint(page);
    await page.mouse.move(gesturePoint.x,gesturePoint.y);await page.mouse.down();await page.mouse.move(gesturePoint.x+70,gesturePoint.y+20,{steps:8});await page.mouse.up();
    const wheelPoint=await findSafeMapGesturePoint(page);
-   await page.mouse.move(wheelPoint.x,wheelPoint.y);await page.mouse.wheel(0,-160);
+   // 小幅缩放时镜头边界可能阻止工房棋子到达头像，使用更大的真实滚轮手势构造遮挡。
+   await page.mouse.move(wheelPoint.x,wheelPoint.y);await page.mouse.wheel(0,-480);
    await expect.poll(async()=>(await readCamera()).zoom,{message:'地图缩放手势后，界面必须显示改变后的缩放比例'}).not.toBe(cameraBefore.zoom);
+   // 在真实地图手势中构造同屏重叠，再验证恢复；不能依赖随机手势刚好遮挡。
+   const pawnBeforeOverlap=await page.getByRole('button',{name:/玩家1位于/}).boundingBox();
+   const opponentAvatar=await page.locator('.fd-runtime-seat-row .fd-runtime-master-avatar').first().boundingBox();
+   expect(pawnBeforeOverlap).toBeTruthy();expect(opponentAvatar).toBeTruthy();
+   const overlapGesture=await findSafeMapGesturePoint(page);
+   const dx=opponentAvatar!.x+opponentAvatar!.width/2-pawnBeforeOverlap!.x-pawnBeforeOverlap!.width/2;
+   const dy=opponentAvatar!.y+opponentAvatar!.height/2-pawnBeforeOverlap!.y-pawnBeforeOverlap!.height/2;
+   await page.mouse.move(overlapGesture.x,overlapGesture.y);await page.mouse.down();await page.mouse.move(overlapGesture.x+dx,overlapGesture.y+dy,{steps:12});await page.mouse.up();
    const cameraAfter=await readCamera(),cameraAfterSnapshot=await snapshot(page);
    expect(cameraAfter.transform,'拖动与滚轮必须改变地图实际视野变换').not.toBe(cameraBefore.transform);
-   await capture('navigation-zoomed','地图平移与缩放后的视野变化');
-   trace.push({id:'map-camera-gesture',action:'在无 UI 遮挡的地图画布上拖动并滚轮缩放，再恢复原视野',before:{...cameraBeforeSnapshot,visible:{...cameraBeforeSnapshot.visible,camera:cameraBefore}},after:{...cameraAfterSnapshot,visible:{...cameraAfterSnapshot.visible,camera:cameraAfter,gesturePoint}},assertions:[{name:'zoom-indicator-changed',actual:cameraAfter.zoom!==cameraBefore.zoom,expected:true},{name:'map-transform-changed',actual:cameraAfter.transform!==cameraBefore.transform,expected:true}]});
+   const targetHitTest=await page.getByRole('button',{name:/玩家1位于/}).evaluate(pawn=>{
+    const rect=pawn.getBoundingClientRect();
+    return [.25,.5,.75].flatMap(y=>[.25,.5,.75].map(x=>{
+     const hit=document.elementFromPoint(rect.left+rect.width*x,rect.top+rect.height*y);
+     return {x,y,hitTarget:!!hit&&pawn.contains(hit),tag:hit?.tagName??null,className:hit?.getAttribute('class')??null};
+    }));
+   });
+   console.log('[Fate缩放后棋子命中]',JSON.stringify(targetHitTest));
+   expect(targetHitTest.find(point=>point.x===.5&&point.y===.5)?.hitTarget,'必须先在真实输入中复现棋子中心被席位遮挡').toBe(false);
+   await capture('navigation-zoomed','诊断-主动拖动导致目标被对手头像遮挡','诊断：将本人棋子拖至对手头像下，中心点击被头像截获','auxiliary-detail');
+   trace.push({id:'map-camera-gesture',action:'在地图画布上缩放并将本人棋子拖至对手头像下，随后拖回并复位',before:{...cameraBeforeSnapshot,visible:{...cameraBeforeSnapshot.visible,camera:cameraBefore}},after:{...cameraAfterSnapshot,visible:{...cameraAfterSnapshot.visible,camera:cameraAfter,gesturePoint,targetHitTest}},assertions:[{name:'zoom-indicator-changed',actual:cameraAfter.zoom!==cameraBefore.zoom,expected:true},{name:'map-transform-changed',actual:cameraAfter.transform!==cameraBefore.transform,expected:true}]});
+   const recoveryPoint=await findSafeMapGesturePoint(page);
+   await page.mouse.move(recoveryPoint.x,recoveryPoint.y);await page.mouse.down();await page.mouse.move(recoveryPoint.x-300,recoveryPoint.y,{steps:12});await page.mouse.up();
+   const recoveredPawn=page.getByRole('button',{name:/玩家1位于/});
+   await expect.poll(()=>recoveredPawn.evaluate(pawn=>{const r=pawn.getBoundingClientRect();const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!hit&&pawn.contains(hit);}),{message:'手动拖回地图后，本人棋子中心必须重新可点击'}).toBe(true);
+   await capture('navigation-pan-recovery','诊断-拖回地图后本人棋子重新可点击','诊断：从头像遮挡状态拖回，棋子中心重新可点击','auxiliary-detail');
    await page.getByRole('button',{name:'复位',exact:true}).click();
-   await expect.poll(async()=>(await readCamera()).zoom,{message:'复位应恢复手势前的缩放比例'}).toBe(cameraBefore.zoom);
+   await expect.poll(async()=>(await readCamera()).zoom,{message:'复位应恢复本视口的默认缩放比例'}).toBe(cameraBefore.zoom);
+   await capture('navigation-reset','复位地图后继续选择棋子');
    await page.locator('.fd-runtime-map-card-hit').first().click();await closeInspection(page);
    const deck=page.getByRole('button',{name:/抽牌堆 \d+ 张/});await deck.click();await expect(page.getByTestId('tutorial-overlay-card')).toHaveCount(0);await capture('deck-count','打开抽牌堆，查看还剩多少张牌');await deck.click();
   }
@@ -452,7 +495,7 @@ test('Fate 正式教程：真实开局、所有学员命令、自动他席、恢
      await page.mouse.move(source!.x+45,source!.y+20,{steps:4});
      await expect(page.locator('.fd-pawn-drag-ghost')).toBeVisible();
      await page.mouse.move(target!.x+target!.width/2,target!.y+target!.height/2,{steps:12});
-     await capture('deployment-drag','从本人头像拖到工房点位，松手直接部署');
+     await capture('deployment-drag','从本人头像拖向工房，松手前显示拖拽棋子');
      await page.mouse.up();await expect(page.locator('.fd-pawn-drag-ghost')).toHaveCount(0);
      branched=true;
     }else{
@@ -589,9 +632,20 @@ test('Fate 正式教程：真实开局、所有学员命令、自动他席、恢
      observedLessons.add('chariotChoice');
      await capture('chariot-offered','抽到两张事件，点亮起的一张放入战场');
      await choice.getByRole('button',{name:`选择事件 ${card.name}`,exact:true}).click();
-     await expect.poll(async()=>(await state(page)).core.currentEvents[locationId].some((event:{id:string})=>event.id===card.id)).toBe(true);
+     let selectedEventState:State|undefined;
+     await expect.poll(async()=>{
+      const observed=await state(page);
+      const placed=observed.core.currentEvents[locationId].some((event:{id:string})=>event.id===card.id);
+      if(placed)selectedEventState=observed;
+      return placed;
+     }).toBe(true);
      await expect(choice).toBeHidden();
-     await capture('chariot-result','选择的事件已放入原战场');
+     // 后续自动行动可立即跨轮：保留实际放置状态，不把跨轮截图称作放置结果。
+     const afterChoice=await snapshot(page);
+     trace.push({id:step.id+'-chariot-placement',action:'选择事件并由规则放入原战场',before:beforeSnapshot,
+      after:{...afterChoice,authoritative:{...afterChoice.authoritative,observedPlacement:{round:selectedEventState!.core.round,locationId,eventId:card.id}}},
+      assertions:[{name:'selected-event-observed-at-battlefield',actual:selectedEventState!.core.currentEvents[locationId].some((event:{id:string})=>event.id===card.id),expected:true},
+       {name:'choice-closed',actual:await choice.isHidden(),expected:true}]});
     }else{
      if(!lateRefreshed){await resume(page,step.id,before.core);lateRefreshed=true;}
      await expect(page.getByTestId('tutorial-overlay-card')).toHaveCount(0);
@@ -644,7 +698,7 @@ test('Fate 正式教程：真实开局、所有学员命令、自动他席、恢
  await page.getByTestId('rematch-back-to-lobby').click();
  await expect(page).toHaveURL(/\/$/);
  await openFateOnlineRoom(page);
- await expect(page.getByRole('region',{name:'选择御主与从者'})).toBeVisible();
+ await expect(page.getByRole('region',{name:'选择御主与从者'})).toBeVisible({timeout:45000});
  expect((await state(page)).sys.tutorial.active).toBe(false);
  await expect(page.getByRole('combobox')).toHaveCount(0);await expect(page.getByRole('dialog')).toHaveCount(0);
  await chooseFateIdentity(page,'master','m_rin');await expect(page.getByTestId('fate-setup-master-m_rin')).toHaveAttribute('aria-pressed','true');
@@ -673,13 +727,13 @@ test('Fate 正式教程：真实开局、所有学员命令、自动他席、恢
  const {sourceRevision}=sourceIdentity;
  await writeFile(path.join(directory,'source-identity.json'),JSON.stringify(sourceIdentity,null,2));
  await writeFile(path.join(directory,'behavior-trace.json'),JSON.stringify({gameId:'fate-domination',evidenceCategory:'tutorial',sourceRevision,sourceRun:run.runId,chainId:'fate-tutorial-natural-11-rounds',status:'PASS',visualStatus:'pending',outcome:'固定身份从中文规则课程自然十一轮至终局；可选UI、刷新、随机回退、合法偏离、退出与正式再来一局均通过',browserContextId:'single-tutorial-context',steps:trace,uiStates:media.map(item=>({id:item.key,stepId:item.stepId,change:'panel',viewport:'desktop',viewportSize:item.key==='cards-wide-desktop'?'2560x1225':item.key==='inspection-constrained'?'936x432':item.key==='identity-constrained'?'1366x768':'1920x1080',sha256:item.sha256})),media:media.map(item=>({...item,path:path.join(run.stableDir,path.basename(item.path))})),terminal:{expected:true,actual:true,visible:true,visibleVerifiedBeforeRematch:true}},null,2));
- await promoteEvidenceScreenshotRun(run,{gameId:'fate-domination',evidenceCategory:'tutorial',capturePolicy:'distinct-ui-state',media:media.map((item,index)=>({path:path.relative(process.cwd(),path.join(run.stableDir,path.basename(item.path))).replace(/\\/g,'/'),chainId:'fate-tutorial-natural-11-rounds',chainStep:index+1,stage:'独特界面态',role:'main-flow',transition:item.description,uiStateId:item.key,uiChange:'panel',uiChangeReason:item.description,behaviorStepId:item.stepId,sourceRevision,description:item.description,viewport:'desktop',viewportSize:item.key==='cards-wide-desktop'?'2560x1225':item.key==='inspection-constrained'?'936x432':item.key==='identity-constrained'?'1366x768':'1920x1080',requirements:['中文原句教学、未部署开场、正式选角界面、随对局呈现的自然操作']}))});
+ await promoteEvidenceScreenshotRun(run,{gameId:'fate-domination',evidenceCategory:'tutorial',capturePolicy:'distinct-ui-state',media:media.map((item,index)=>({path:path.relative(process.cwd(),path.join(run.stableDir,path.basename(item.path))).replace(/\\/g,'/'),chainId:'fate-tutorial-natural-11-rounds',chainStep:index+1,stage:'独特界面态',role:item.role,transition:item.description,uiStateId:item.key,uiChange:'panel',uiChangeReason:item.description,behaviorStepId:item.stepId,sourceRevision,description:item.description,viewport:'desktop',viewportSize:item.key==='cards-wide-desktop'?'2560x1225':item.key==='inspection-constrained'?'936x432':item.key==='identity-constrained'?'1366x768':'1920x1080',requirements:item.role==='auxiliary-detail'?['手动拖图遮挡与恢复的诊断']:['中文原句教学、未部署开场、正式选角界面、随对局呈现的自然操作']}))});
 });
 
 test('教程中途从正式菜单退出，进入普通对局后教程状态与门禁不污染新决策',async({page,context,baseURL},testInfo)=>{
  test.setTimeout(90000);page.setDefaultTimeout(15000);
  const run=await createEvidenceScreenshotRun(testInfo,{requireChineseName:true});await mkdir(run.stagingDir,{recursive:true});
- await initContext(context,{skipImageGate:false,skipTutorial:false});
+ recordBackendRequests(context);await initContext(context,{skipImageGate:false,skipTutorial:false});
  await startSourceSession(context,baseURL!);
  await startFreshTutorialSession(context,`${testInfo.testId}-${testInfo.retry}`);
  await page.goto(baseURL+'/play/fate-domination/tutorial',{waitUntil:'domcontentloaded'});

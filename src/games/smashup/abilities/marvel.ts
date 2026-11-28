@@ -9,6 +9,7 @@ import {
     buildStandardDrawEvents,
     buildValidatedDestroyEvents,
     buildValidatedMoveEvents,
+    buildValidatedCardToDeckBottomEvents,
     createSkipOption,
     grantContextualExtraAction,
     grantContextualExtraMinion,
@@ -40,6 +41,7 @@ import type {
     CardToDeckTopEvent,
     CardInstance,
     CardsDrawnEvent,
+    DeckReshuffledEvent,
     DeckReorderedEvent,
     MinionOnBase,
     SmashUpCore,
@@ -152,6 +154,10 @@ type SpiderVerseDeckOrderContext = MarvelPromptContext & {
 type SpiderVerseGreatPowerContext = MarvelPromptContext & {
     amount: number;
     sourceBaseIndex?: number;
+};
+
+type SpiderVerseFriendlyHeroContext = MarvelPromptContext & {
+    baseIndex: number;
 };
 
 function runtimeToAbilityResult(result: {
@@ -1018,6 +1024,54 @@ const spiderVerseGreatPowerPromptProgram = createPromptProgram<SpiderVerseGreatP
     },
 });
 
+const spiderVerseFriendlyHeroPromptProgram = createPromptProgram<SpiderVerseFriendlyHeroContext>({
+    sourceId: 'spider_verse_friendly_neighborhood_hero',
+    buildInteraction: (context) => {
+        const candidates = context.matchState.core.bases[context.baseIndex]?.minions
+            .filter(minion => minion.controller === context.playerId)
+            .map(minion => ({
+                uid: minion.uid,
+                defId: minion.defId,
+                baseIndex: context.baseIndex,
+                label: getCardDef(minion.defId)?.name ?? minion.defId,
+            })) ?? [];
+        return createAbilityRuntimeSimpleChoice(
+            `spider_verse_friendly_neighborhood_hero_${context.baseIndex}_${context.now}`,
+            context.playerId,
+            '你的好邻居英雄：选择该基地上要放回拥有者牌库顶的角色',
+            buildMinionTargetOptions(candidates, {
+                state: context.matchState.core,
+                sourcePlayerId: context.playerId,
+                sourceDefId: 'spider_verse_friendly_neighborhood_hero',
+                sourceKind: 'action',
+                effectType: 'return',
+            }),
+            {
+                sourceId: 'spider_verse_friendly_neighborhood_hero',
+                titleKey: 'ui.spider_verse_friendly_neighborhood_hero_title',
+                targetType: 'minion',
+                responseValidationMode: 'live',
+            },
+        );
+    },
+    onResolve: ({ context, state, playerId, value, timestamp }) => {
+        const choice = value as MinionChoice | undefined;
+        if (!choice?.minionUid || choice.baseIndex !== context.baseIndex) return { events: [] };
+        const minion = state.core.bases[context.baseIndex]?.minions.find(candidate => (
+            candidate.uid === choice.minionUid && candidate.controller === playerId
+        ));
+        if (!minion) return { events: [] };
+        return {
+            events: [marvelCardToDeckTop(
+                { uid: minion.uid, defId: minion.defId, owner: minion.owner },
+                playerId,
+                'spider_verse_friendly_neighborhood_hero',
+                timestamp,
+            )],
+        };
+    },
+});
+
 function buildViewFromAboveEvents(
     state: SmashUpCore,
     playerId: PlayerId,
@@ -1032,6 +1086,7 @@ function buildViewFromAboveEvents(
         predicate: card => card.type === declaredType,
         maxPick: 1,
         missTarget: 'deck_bottom',
+        reshuffleDiscardAtStartOnly: true,
         revealTo: 'all',
         reason: 'spider_verse_view_from_above',
         now,
@@ -1042,20 +1097,22 @@ function buildViewFromAboveEvents(
     if (!player) return result.events;
     const pickedUids = new Set(result.picked.map(card => card.uid));
     const missedUids = new Set(result.missed.map(card => card.uid));
-    const liveDeckRemainder = player.deck.filter(card => !pickedUids.has(card.uid) && !missedUids.has(card.uid));
-    const shuffledMissed = random.shuffle([...result.missed]);
     const reorderIndex = result.events.findIndex(event => event.type === SU_EVENTS.DECK_REORDERED);
     if (reorderIndex === -1) return result.events;
+    const initialOrder = (result.events[reorderIndex] as DeckReorderedEvent).payload.deckUids;
+    const revealedUids = new Set([...pickedUids, ...missedUids]);
+    const cardsByUid = new Map([...player.deck, ...player.discard].map(card => [card.uid, card]));
+    const liveDeckRemainder = initialOrder
+        .filter(uid => !revealedUids.has(uid))
+        .map(uid => cardsByUid.get(uid))
+        .filter((card): card is CardInstance => card !== undefined);
+    const shuffledRemainder = random.shuffle([...liveDeckRemainder, ...result.missed]);
 
     const shuffledReorder: DeckReorderedEvent = {
         type: SU_EVENTS.DECK_REORDERED,
         payload: {
             playerId,
-            deckUids: [
-                ...liveDeckRemainder.map(card => card.uid),
-                ...result.picked.map(card => card.uid),
-                ...shuffledMissed.map(card => card.uid),
-            ],
+            deckUids: [...shuffledRemainder.map(card => card.uid), ...result.picked.map(card => card.uid)],
         },
         timestamp: now,
     };
@@ -1441,6 +1498,13 @@ function spiderVerseGreatResponsibility(ctx: AbilityContext, special = false): A
     return { events };
 }
 
+function validateSpiderVerseScoringBaseHasCharacter(ctx: AbilityContext): string | null {
+    const baseIndex = ctx.targetBaseIndex ?? ctx.baseIndex;
+    return ctx.state.bases[baseIndex]?.minions.some(minion => minion.controller === ctx.playerId)
+        ? null
+        : '该基地没有你控制的角色，不能使用此特殊能力';
+}
+
 function spiderVerseMilesMorales(ctx: AbilityContext): AbilityResult {
     const reactionWindow = getSmashUpReactionWindowContext(ctx.matchState);
     if (
@@ -1512,14 +1576,44 @@ const shieldRescueMissionProgram = createEffectProgram<ShieldRescueMissionContex
     (context) => {
         const owned = context.matchState.core.bases[context.baseIndex]?.minions
             .filter(minion => minion.controller === context.playerId) ?? [];
-        const topEvents = owned.map(minion => marvelCardToDeckTop(
-            { uid: minion.uid, defId: minion.defId, owner: minion.owner },
-            context.playerId,
-            'shield_rescue_mission',
-            context.now,
-        ));
+        const events: SmashUpEvent[] = [];
+        const movedByOwner = new Map<PlayerId, CardInstance[]>();
+        for (const minion of owned) {
+            const returnEvents = buildValidatedCardToDeckBottomEvents(context.matchState, {
+                cardUid: minion.uid,
+                defId: minion.defId,
+                ownerId: minion.owner,
+                sourcePlayerId: context.playerId,
+                sourceDefId: 'shield_rescue_mission',
+                sourceControllerId: context.playerId,
+                sourceBaseIndex: context.baseIndex,
+                reason: 'shield_rescue_mission',
+                now: context.now,
+                expectedLocation: 'bases',
+            });
+            events.push(...returnEvents);
+            if (returnEvents.some(event => (
+                event.type === SU_EVENTS.CARD_TO_DECK_BOTTOM
+                && event.payload.cardUid === minion.uid
+            ))) {
+                movedByOwner.set(minion.owner, [
+                    ...(movedByOwner.get(minion.owner) ?? []),
+                    { uid: minion.uid, defId: minion.defId, type: 'minion', owner: minion.owner },
+                ]);
+            }
+        }
+        for (const [ownerId, minions] of movedByOwner) {
+            const owner = context.matchState.core.players[ownerId];
+            if (!owner) continue;
+            const shuffledDeck = context.random.shuffle([...owner.deck, ...minions]);
+            events.push({
+                type: SU_EVENTS.DECK_RESHUFFLED,
+                payload: { playerId: ownerId, deckUids: shuffledDeck.map(card => card.uid) },
+                timestamp: context.now,
+            } as DeckReshuffledEvent);
+        }
         return {
-            events: topEvents,
+            events,
             continuation: createAbilityRuntimeContinuation({
                 matchState: context.matchState,
                 playerId: context.playerId,
@@ -1544,21 +1638,15 @@ function shieldRescueMission(ctx: AbilityContext): AbilityResult {
 
 function spiderVerseFriendlyNeighborhoodHero(ctx: AbilityContext): AbilityResult {
     const baseIndex = ctx.targetBaseIndex ?? ctx.baseIndex;
-    const selected = ctx.targetMinionUid
-        ? findMinion(ctx.state, ctx.targetMinionUid)
-        : undefined;
-    const minion = selected?.baseIndex === baseIndex && selected.minion.controller === ctx.playerId
-        ? selected.minion
-        : ctx.state.bases[baseIndex]?.minions.find(candidate => candidate.controller === ctx.playerId);
-    if (!minion) return { events: [] };
-    return {
-        events: [marvelCardToDeckTop(
-            { uid: minion.uid, defId: minion.defId, owner: minion.owner },
-            ctx.playerId,
-            'spider_verse_friendly_neighborhood_hero',
-            ctx.now,
-        )],
-    };
+    if (!ctx.state.bases[baseIndex]?.minions.some(minion => minion.controller === ctx.playerId)) {
+        return { events: [] };
+    }
+    return runtimeToAbilityResult(executeAbilityProgram(spiderVerseFriendlyHeroPromptProgram, {
+        matchState: ctx.matchState,
+        playerId: ctx.playerId,
+        now: ctx.now,
+        baseIndex,
+    }));
 }
 
 function shieldMariaHillTrigger(ctx: TriggerContext): SmashUpEvent[] {
@@ -1680,13 +1768,22 @@ export function registerMarvelAbilities(): void {
     });
 
     registerSimpleAbility('spider_verse_ghost_spider', 'onPlay', spiderVerseGhostSpider);
-    registerSimpleAbility('spider_verse_friendly_neighborhood_hero', 'special', spiderVerseFriendlyNeighborhoodHero);
+    registerSimpleAbility('spider_verse_friendly_neighborhood_hero', 'special', {
+        execute: spiderVerseFriendlyNeighborhoodHero,
+        validateUse: validateSpiderVerseScoringBaseHasCharacter,
+    });
     registerSimpleAbility('spider_verse_great_responsibility', 'onPlay', ctx => spiderVerseGreatResponsibility(ctx, false));
-    registerSimpleAbility('spider_verse_great_responsibility', 'special', ctx => spiderVerseGreatResponsibility(ctx, true));
+    registerSimpleAbility('spider_verse_great_responsibility', 'special', {
+        execute: ctx => spiderVerseGreatResponsibility(ctx, true),
+        validateUse: validateSpiderVerseScoringBaseHasCharacter,
+    });
     registerSimpleAbility('spider_verse_miles_morales', 'onPlay', spiderVerseMilesMorales);
     registerSimpleAbility('spider_verse_spider_reflexes', 'onPlay', spiderVerseSpiderReflexes);
     registerSimpleAbility('spider_verse_spider_sense', 'onPlay', spiderVerseSpiderSense);
-    registerSimpleAbility('spider_verse_spider_sense', 'special', spiderVerseSpiderSense);
+    registerSimpleAbility('spider_verse_spider_sense', 'special', {
+        execute: spiderVerseSpiderSense,
+        validateUse: validateSpiderVerseScoringBaseHasCharacter,
+    });
     registerSimpleAbility('spider_verse_view_from_above', 'onPlay', spiderVerseViewFromAbove);
     registerSimpleAbility('spider_verse_with_great_power', 'onPlay', ctx => spiderVerseWithGreatPower(ctx, false));
     registerSimpleAbility('spider_verse_with_great_power', 'special', ctx => spiderVerseWithGreatPower(ctx, true));

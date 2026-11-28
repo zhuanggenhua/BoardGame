@@ -1,4 +1,5 @@
 import { makeMinionDestroyedEvent } from './helpers';
+import { runCommand } from './testRunner';
 /**
  * ongoing 能力端到端集成测试
  *
@@ -30,6 +31,7 @@ import {
     getPromptOptions,
     getPromptSourceId,
     getSimpleChoicePrompt,
+    makeMatchState as makePipelineMatchState,
     respondCommand,
     scoreBaseViaFlow,
 } from './helpers';
@@ -112,16 +114,6 @@ function execPlayMinion(state: SmashUpCore, playerId: string, cardUid: string, b
     
     // Call postProcessSystemEvents to trigger onPlay abilities
     return postProcessSystemEvents(state, events, defaultRandom).events;
-}
-
-function runPlayAction(state: SmashUpCore, playerId: string, cardUid: string) {
-    const matchState = makeMatchState(state);
-    const events = execute(matchState, {
-        type: SU_COMMANDS.PLAY_ACTION,
-        playerId,
-        payload: { cardUid },
-    } as any, defaultRandom);
-    return postProcessSystemEvents(state, events, defaultRandom, matchState);
 }
 
 // ============================================================================
@@ -230,11 +222,14 @@ describe('E2E: 移动触发链 (cub_scout + processMoveTriggers)', () => {
             ],
         });
 
-        const result = runPlayAction(state, '0', 'action1');
+        const result = runCommand(makePipelineMatchState(state), {
+            type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'action1' },
+        } as any, defaultRandom);
+        expect(result.success, result.error).toBe(true);
 
         // shanghai 对只有一个对手随从的情况应产生 Prompt
         // 即使最终移动在 Prompt 链中完成，processMoveTriggers 会在 execute() 末尾处理
-        const prompt = getSimpleChoicePrompt(result.matchState!, 'pirate_shanghai_choose_minion');
+        const prompt = getSimpleChoicePrompt(result.finalState, 'pirate_shanghai_choose_minion');
         expect(getPromptSourceId(prompt)).toBe('pirate_shanghai_choose_minion');
     });
 
@@ -656,7 +651,7 @@ describe('E2E: 海盗 POD 关键交互链路', () => {
             baseDeck: ['base_factory'],
         });
 
-        const ms = makeMatchState(state);
+        const ms = makePipelineMatchState(state);
         const scored = scoreBaseViaFlow(state, 0, [...state.baseDeck], '0', 4000, defaultRandom, ms);
         const interaction = (scored.matchState?.sys as any)?.interaction?.current;
         expect(interaction).toBeDefined();

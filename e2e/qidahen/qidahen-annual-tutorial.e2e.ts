@@ -653,7 +653,9 @@ test.describe('七大恨 / tutorial / 真实连续年度流程', () => {
                     await expect.poll(() => roster.locator('[data-qidahen-army-block="flat"] img').evaluateAll(images =>
                         images.every(image => image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0))).toBe(true);
                     const dockBounds = (await roster.boundingBox())!;
-                    expect(dockBounds.y, '部队栏在地图下方').toBeGreaterThan(viewport.height * .55);
+                    const handBounds = (await page.getByTestId('qidahen-hand-zone').boundingBox())!;
+                    expect(dockBounds.x, '部队栏位于右侧行动区').toBeGreaterThan(viewport.width * .6);
+                    expect(dockBounds.y + dockBounds.height, '部队栏不能遮挡手牌').toBeLessThanOrEqual(handBounds.y);
                     await expect(page.locator('[data-pending-committed-selectable="true"]')).toHaveCount(0);
                     const geometry = await units.evaluateAll(items => items.map(item => ({
                         ids: (item.getAttribute('data-piece-ids') ?? '').split(' '),

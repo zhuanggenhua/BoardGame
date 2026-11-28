@@ -75,6 +75,8 @@ test('在线房骑乘使用真实牌实例校验实付和第四张拒绝，费�
     const zoom = page.locator('.fd-runtime-camera-controls span');
     const position = () => map.evaluate(node => getComputedStyle(node).transform);
     await expect(page.getByTestId('fate-pixi-map-canvas-host')).toHaveAttribute('data-map-resource-status', 'ready');
+    await page.getByRole('button', { name: '复位', exact: true }).click();
+    const resetPosition = await position();
     await page.mouse.move(566, 166);
     await page.mouse.wheel(0, 2400);
     await expect(zoom).toHaveText('25%');
@@ -97,7 +99,7 @@ test('在线房骑乘使用真实牌实例校验实付和第四张拒绝，费�
     expect(visibleMap.heightPx / visibleMap.height).toBeGreaterThanOrEqual(.84);
     await page.getByRole('button', { name: '复位', exact: true }).click();
     await expect(zoom).not.toHaveText('25%');
-    await expect.poll(() => map.evaluate(node => node.getBoundingClientRect().height)).toBeGreaterThan(660);
+    await expect.poll(position).toBe(resetPosition);
     await capture('地图拖动与复位');
 
     const first = attack(hand[0].id);
@@ -141,6 +143,14 @@ test('在线房骑乘使用真实牌实例校验实付和第四张拒绝，费�
         await attack(id).click({ position: {x: 12, y: 60} });
         await expect(attack(id)).toHaveAttribute('aria-pressed', 'true');
     }
+    await expect(mana).toHaveText(String(beforeRide.core.players['0'].mana - expectedCost));
+    const paidSelection = chosen.slice(0, 3).find(id => (fateAttackManaCost(beforeRide.core.players['0'], id) ?? 0) > 0)!;
+    const paidCost = fateAttackManaCost(beforeRide.core.players['0'], paidSelection)!;
+    await attack(paidSelection).click({ position: {x: 12, y: 60} });
+    await expect(mana).toHaveText(String(beforeRide.core.players['0'].mana - expectedCost + paidCost));
+    expect((await own()).mana).toBe(beforeRide.core.players['0'].mana);
+    await attack(paidSelection).click({ position: {x: 12, y: 60} });
+    await expect(mana).toHaveText(String(beforeRide.core.players['0'].mana - expectedCost));
     await expect(attack(chosen[3])).toHaveAttribute('aria-disabled', 'true');
     const fourth = (await attack(chosen[3]).boundingBox())!;
     const fourthPoint = { x: fourth.x + 12, y: fourth.y + 60 };
@@ -154,7 +164,7 @@ test('在线房骑乘使用真实牌实例校验实付和第四张拒绝，费�
     await page.getByTestId('fate-domination-primary-action').click();
     await expect.poll(async () => (await own()).mana).toBe(beforeRide.core.players['0'].mana - expectedCost);
     const after = await own();
-    expect(after.activeAttackIds).toEqual([hand[0].id, ...chosen.slice(0, 3)]);
+    expect(after.activeAttackIds).toEqual([hand[0].id, ...chosen.slice(0, 3).filter(id => id !== paidSelection), paidSelection]);
     expect(after.selectedAttackIds).toEqual([]);
     expect(after.normalAttackPlayed).toBe(true);
     expect((await read()).core.currentPlayerId).toBe('0');

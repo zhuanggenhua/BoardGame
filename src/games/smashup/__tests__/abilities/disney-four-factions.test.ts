@@ -7,7 +7,7 @@ import { LION_KING_CARDS } from '../../data/factions/lion_king';
 import { MULAN_CARDS } from '../../data/factions/mulan';
 import { moveMinion } from '../../domain/abilityHelpers';
 import { getEffectivePower, getPlayerEffectivePowerOnBase } from '../../domain/ongoingModifiers';
-import { fireTriggers, getModifiedBaseVp, interceptEvent, isMinionProtected } from '../../domain/ongoingEffects';
+import { fireTriggers, getModifiedBaseVp, hasRegisteredTrigger, interceptEvent, isMinionProtected } from '../../domain/ongoingEffects';
 import type { AbilityTag } from '../../domain/types';
 import { SU_COMMANDS, SU_EVENTS } from '../../domain/types';
 import { runCommand } from '../testRunner';
@@ -57,6 +57,10 @@ describe('迪士尼四派系代表性玩法行为', () => {
         for (const card of DISNEY_CARDS) {
             for (const tag of card.abilityTags ?? []) {
                 if (!EXECUTABLE_TAGS.has(tag)) continue;
+                if (card.id === 'lion_king_circle_of_life' && tag === 'special') {
+                    expect(hasRegisteredTrigger(card.id, 'onMinionDiscardedFromBase')).toBe(true);
+                    continue;
+                }
                 expect(expectRegisteredAbilityContract(card.id, tag), `${card.name}（${card.id}）::${tag}`).toBeTypeOf('function');
             }
         }
@@ -220,7 +224,7 @@ describe('迪士尼四派系代表性玩法行为', () => {
         expect(resolved.finalState.core.players['0'].deck.map(card => card.uid)).toContain('swarm-first');
     });
 
-    it('超能陆战队：升级从真实出牌管线打开选择后，应离开手牌并进入弃牌堆', () => {
+    it('超能陆战队：升级选择时在结算区，选择完成后进入弃牌堆', () => {
         const core = makeState({
             players: {
                 '0': makePlayer('0', {
@@ -244,7 +248,7 @@ describe('迪士尼四派系代表性玩法行为', () => {
 
         expect(played.success).toBe(true);
         expect(played.finalState.core.players['0'].hand.some(card => card.uid === 'hand-upgrades')).toBe(false);
-        expect(played.finalState.core.players['0'].discard.some(card => card.uid === 'hand-upgrades')).toBe(true);
+        expect(played.finalState.core.resolvingActions?.some(entry => entry.card.uid === 'hand-upgrades')).toBe(true);
         expect(played.finalState.core.players['0'].actionsPlayed).toBe(1);
         expect(getSimpleChoicePrompt(played.finalState, 'disney_four_factions_prompt')).toBeTruthy();
 

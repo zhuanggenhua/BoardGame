@@ -4,7 +4,7 @@ import { initAllAbilities, resetAbilityInit } from '../../abilities';
 import { clearRegistry } from '../../domain/abilityRegistry';
 import { clearInteractionHandlers } from '../../domain/abilityInteractionHandlers';
 import { clearBaseAbilityRegistry } from '../../domain/baseAbilities';
-import { clearOngoingEffectRegistry, fireTriggers, isMinionProtected } from '../../domain/ongoingEffects';
+import { clearOngoingEffectRegistry, collectTriggers, fireTriggers, isMinionProtected } from '../../domain/ongoingEffects';
 import { getPlayerEffectivePowerOnBase } from '../../domain/ongoingModifiers';
 import { buildSmashUpAiLegalActions } from '../../ai';
 import { createScoringBaseRef, createScoringSession, setScoringSession } from '../../domain/scoringSession';
@@ -14,7 +14,9 @@ import { reduce } from '../../domain/reduce';
 import {
     applyEvents,
     expectNoPrompt,
+    getFirstPrompt,
     getPromptOption,
+    getPromptSourceId,
     getSimpleChoicePrompt,
     invokeRegisteredAbilityContract,
     makeBase,
@@ -492,6 +494,102 @@ describe('半场战争扩 prompt 型能力', () => {
         expect(moved.finalState.core.bases[0].minions.find(minion => minion.uid === 'friend')?.attachedActions).toEqual([
             expect.objectContaining({ uid: 'weapon', defId: 'rulers_cosmos_magic_weapon' }),
         ]);
+    });
+
+    it('神秘转移在其他玩家回合开始时由卡牌控制者复制一张场上附着战术的天赋', () => {
+        const core = makeState({
+            turnOrder: ['0', '1'],
+            currentPlayerIndex: 1,
+            players: {
+                '0': makePlayer('0', { deck: [makeCard('drawn', 'test_minion', 'minion', '0')] }),
+                '1': makePlayer('1'),
+            },
+            bases: [
+                makeBase('base_a', [makeMinion('host', 'rulers_cosmos_andko', '0', 3, {
+                    attachedActions: [{ uid: 'mystic', defId: 'rulers_cosmos_mystic_transference', ownerId: '0' }],
+                })]),
+                makeBase('base_b', [makeMinion('ally', 'geckos_hokusai', '0', 4, {
+                    attachedActions: [{ uid: 'weapon', defId: 'rulers_cosmos_magic_weapon', ownerId: '0' }],
+                })]),
+            ],
+        });
+        const triggerContext = {
+            state: core,
+            matchState: makeMatchState(core),
+            playerId: '1',
+            random: defaultTestRandom,
+            now: 86,
+        };
+
+        const queued = collectTriggers(core, 'onTurnStart', triggerContext);
+        const trigger = (queued as any)?.payload.triggers.find((entry: any) => entry.sourceCardUid === 'mystic');
+        expect(trigger).toEqual(expect.objectContaining({
+            ownerPlayerId: '0',
+            eventPlayerId: '1',
+            sourceCardUid: 'mystic',
+        }));
+
+        const ownerTurn = collectTriggers(core, 'onTurnStart', { ...triggerContext, playerId: '0' });
+        expect((ownerTurn as any)?.payload.triggers?.some((entry: any) => entry.sourceCardUid === 'mystic') ?? false).toBe(false);
+
+        const copiedPrompt = fireTriggers(core, 'onTurnStart', triggerContext).matchState!;
+        const chooseAction = respondToPromptOption(
+            copiedPrompt,
+            option => option.value?.cardUid === 'weapon',
+            '神秘转移选择魔法武器',
+            '0',
+            defaultTestRandom,
+        );
+        expect(chooseAction.success, chooseAction.error).toBe(true);
+
+        const chooseTalentEffect = respondToPromptOption(
+            chooseAction.finalState,
+            option => option.value?.choice === 'draw',
+            '复制魔法武器天赋并抓牌',
+            '0',
+            defaultTestRandom,
+        );
+        expect(chooseTalentEffect.success, chooseTalentEffect.error).toBe(true);
+        expect(chooseTalentEffect.finalState.core.players['0'].hand.map(card => card.uid)).toContain('drawn');
+        const mysticAction = chooseTalentEffect.finalState.core.bases[0].minions
+            .find(minion => minion.uid === 'host')?.attachedActions[0];
+        expect(mysticAction?.uid).toBe('mystic');
+        expect(mysticAction?.talentUsed ?? false).toBe(false);
+    });
+
+    it('神秘转移可复制基地上持续行动的天赋，并以神秘转移宿主所在基地结算', () => {
+        const core = makeState({
+            turnOrder: ['0', '1'],
+            currentPlayerIndex: 1,
+            bases: [
+                makeBase({
+                    defId: 'base_a',
+                    minions: [makeMinion('host', 'rulers_cosmos_andko', '0', 3, {
+                        attachedActions: [{ uid: 'mystic', defId: 'rulers_cosmos_mystic_transference', ownerId: '0' }],
+                    })],
+                    ongoingActions: [{ uid: 'haich-q', defId: 'mounties_haich_q', ownerId: '0' }],
+                }),
+                makeBase('base_b', [makeMinion('ally', 'geckos_hokusai', '0', 4)]),
+            ],
+        });
+        const triggerContext = {
+            state: core,
+            matchState: makeMatchState(core),
+            playerId: '1',
+            random: defaultTestRandom,
+            now: 87,
+        };
+        const copiedPrompt = fireTriggers(core, 'onTurnStart', triggerContext).matchState!;
+        const chooseAction = respondToPromptOption(
+            copiedPrompt,
+            option => option.value?.cardUid === 'haich-q',
+            '神秘转移选择基地持续行动 Haich-Q',
+            '0',
+            defaultTestRandom,
+        );
+        expect(chooseAction.success, chooseAction.error).toBe(true);
+        const movePrompt = getSimpleChoicePrompt(chooseAction.finalState, 'mounties_haich_q_move');
+        expect(movePrompt.options.some((option: any) => option.value?.minionUid === 'ally')).toBe(true);
     });
 
     it('希曼可复制另一个己方随从的天赋并以自己作为来源结算', () => {
@@ -1525,7 +1623,7 @@ describe('半场战争扩 prompt 型能力', () => {
             ] }), '1': makePlayer('1'),
         }, bases: [
             makeBase('base_a', [makeMinion('old-target', 'geckos_june', '0', 2)]),
-            makeBase('base_b', []),
+            makeBase('base_b', [makeMinion('new-target', 'geckos_june', '1', 2)]),
         ] });
         const played = runCommand(makeMatchState(core), {
             type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'party' },
@@ -1534,6 +1632,78 @@ describe('半场战争扩 prompt 型能力', () => {
         const prompt = getSimpleChoicePrompt(played.finalState);
         expect(prompt.options.some((option: any) => option.value?.cardUid === 'extra')).toBe(true);
         expect(prompt.options.some((option: any) => option.value?.minionUid === 'old-target')).toBe(false);
+        const selected = respondToPromptOption(played.finalState, option => option.value?.cardUid === 'extra', '选择额外随从', '0', defaultTestRandom);
+        expect(selected.success, selected.error).toBe(true);
+        const restored = JSON.parse(JSON.stringify(selected.finalState));
+        const placed = respondToPromptOption(restored, option => option.value?.baseIndex === 1, '选择第二个基地', '0', defaultTestRandom);
+        expect(placed.success, placed.error).toBe(true);
+        const counters = getSimpleChoicePrompt(placed.finalState, 'geckos_lasagna_party');
+        expect(counters.options.some((option: any) => option.value?.minionUid === 'new-target')).toBe(true);
+        expect(counters.options.some((option: any) => option.value?.minionUid === 'old-target')).toBe(false);
+        const resolved = respondToPromptOption(placed.finalState, option => option.value?.minionUid === 'new-target', '选择该基地随从', '0', defaultTestRandom);
+        expect(resolved.success, resolved.error).toBe(true);
+        expect(resolved.finalState.core.bases[1].minions.find((minion: any) => minion.uid === 'new-target')?.powerCounters).toBe(2);
+    });
+
+    it('千层饼派对让过额外随从后，首张行动仍给予额外行动，非首张不放标记', () => {
+        for (const first of [true, false]) {
+            const core = makeState({ players: {
+                '0': makePlayer('0', { actionsPlayed: first ? 0 : 1, actionCardsPlayedThisTurn: first ? 0 : 1,
+                    actionLimit: 2, hand: [makeCard('party', 'geckos_lasagna_party', 'action', '0')] }),
+                '1': makePlayer('1'),
+            }, bases: [makeBase('base_a', [makeMinion('old-target', 'geckos_june', '0', 2)])] });
+            const played = runCommand(makeMatchState(core), {
+                type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'party' },
+            }, defaultTestRandom);
+            expect(played.success, played.error).toBe(true);
+            const skipped = respondToPromptOption(played.finalState, option => option.value?.skip === true, '让过额外随从', '0', defaultTestRandom);
+            expect(skipped.success, skipped.error).toBe(true);
+            expect(skipped.finalState.core.players['0'].actionLimit).toBe(first ? 3 : 2);
+            expect(skipped.finalState.core.bases[0].minions[0].powerCounters ?? 0).toBe(0);
+        }
+    });
+
+    it('千层饼派对首张行动要在额外随从落地后才给予额外行动', () => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', { actionLimit: 1, hand: [
+                makeCard('party', 'geckos_lasagna_party', 'action', '0'),
+                makeCard('extra', 'geckos_june', 'minion', '0'),
+            ] }), '1': makePlayer('1'),
+        }, bases: [makeBase('base_a', [])] });
+        const played = runCommand(makeMatchState(core), {
+            type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'party' },
+        }, defaultTestRandom);
+        expect(played.success, played.error).toBe(true);
+        expect(played.finalState.core.players['0'].actionLimit).toBe(1);
+        const selected = respondToPromptOption(played.finalState, option => option.value?.cardUid === 'extra', '选择额外随从', '0', defaultTestRandom);
+        expect(selected.success, selected.error).toBe(true);
+        const placed = respondToPromptOption(selected.finalState, option => option.value?.baseIndex === 0, '选择基地', '0', defaultTestRandom);
+        expect(placed.success, placed.error).toBe(true);
+        expect(placed.finalState.core.bases[0].minions.some(minion => minion.uid === 'extra')).toBe(true);
+        expect(placed.finalState.core.players['0'].actionLimit).toBe(2);
+    });
+
+    it('千层饼派对等待额外随从的入场选择后再选择标记目标', () => {
+        const core = makeState({ players: {
+            '0': makePlayer('0', { actionsPlayed: 1, actionCardsPlayedThisTurn: 1, actionLimit: 2,
+                hand: [makeCard('party', 'geckos_lasagna_party', 'action', '0'), makeCard('extra', 'geckos_june', 'minion', '0')],
+                deck: [makeCard('draw', 'wizard_neophyte', 'minion', '0')],
+            }), '1': makePlayer('1'),
+        }, bases: [makeBase('base_a', [])] });
+        const played = runCommand(makeMatchState(core), {
+            type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'party' },
+        }, defaultTestRandom);
+        const selected = respondToPromptOption(played.finalState, option => option.value?.cardUid === 'extra', '选择额外随从', '0', defaultTestRandom);
+        const placed = respondToPromptOption(selected.finalState, option => option.value?.baseIndex === 0, '选择基地', '0', defaultTestRandom);
+        expect(placed.success, placed.error).toBe(true);
+        expect(getPromptSourceId(getFirstPrompt(placed.finalState))).toBe('geckos_june_draw');
+        const drew = respondToPromptOption(placed.finalState, option => option.value?.choice === 'draw', '执行入场抽牌', '0', defaultTestRandom);
+        expect(drew.success, drew.error).toBe(true);
+        expect(drew.finalState.core.players['0'].hand.map(card => card.uid)).toContain('draw');
+        expect(getPromptSourceId(getFirstPrompt(drew.finalState))).toBe('geckos_lasagna_party');
+        const marked = respondToPromptOption(drew.finalState, option => option.value?.minionUid === 'extra', '选择标记目标', '0', defaultTestRandom);
+        expect(marked.success, marked.error).toBe(true);
+        expect(marked.finalState.core.bases[0].minions.find(minion => minion.uid === 'extra')?.powerCounters).toBe(2);
     });
 
     it('壁虎力量按本回合其他行动数判断，前回合附着的本牌不占名额', () => {
@@ -1783,7 +1953,11 @@ describe('半场战争扩 prompt 型能力', () => {
         ]));
 
         const geckoPowerCore = makeState({
-            players: { '0': makePlayer('0', { actionsPlayed: 2 }), '1': makePlayer('1') },
+            players: { '0': makePlayer('0', {
+                actionsPlayed: 2,
+                actionCardsPlayedThisTurn: 2,
+                actionCardPlayCountsThisTurn: { 'other-action-a': 1, 'other-action-b': 1 },
+            }), '1': makePlayer('1') },
             bases: [makeBase('base_a', [
                 makeMinion('power-host', 'geckos_june', '0', 2, {
                     attachedActions: [{ uid: 'gecko-power', defId: 'geckos_gecko_power', ownerId: '0' }],
@@ -1831,24 +2005,17 @@ describe('半场战争扩 prompt 型能力', () => {
             random: defaultTestRandom,
             now: 130,
         });
-        expect(lasagna.events).toEqual([expect.objectContaining({
-            type: SU_EVENTS.LIMIT_MODIFIED,
-            payload: expect.objectContaining({ reason: 'geckos_lasagna_party', powerMax: 2 }),
-        })]);
+        expect(getSimpleChoicePrompt(lasagna.matchState!, 'smashup_immediate_extra_minion').options
+            .some((option: any) => option.value?.minionUid === 'lasagna-target')).toBe(false);
         const lasagnaResolved = respondToPromptOption(
             lasagna.matchState!,
-            option => option.value?.minionUid === 'lasagna-target',
-            '千层饼派对 +2 目标',
+            option => option.value?.skip === true,
+            '没有额外随从时让过',
             '0',
             defaultTestRandom,
         );
         expect(lasagnaResolved.success, lasagnaResolved.error).toBe(true);
-        expect(lasagnaResolved.events).toEqual(expect.arrayContaining([
-            expect.objectContaining({
-                type: SU_EVENTS.POWER_COUNTER_ADDED,
-                payload: expect.objectContaining({ minionUid: 'lasagna-target', amount: 2 }),
-            }),
-        ]));
+        expect(lasagnaResolved.events.some(event => event.type === SU_EVENTS.POWER_COUNTER_ADDED)).toBe(false);
 
         const kc = invokeRegisteredAbilityContract('geckos_kc_smith', 'onPlay', {
             state: lasagnaCore,

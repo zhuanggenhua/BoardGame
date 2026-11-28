@@ -35,16 +35,21 @@ function fitVisibleMapBounds(host: HTMLElement, camera: MapViewportState, mapWid
     return fitVisibleMapTargets(host, camera, mapWidth, [target]);
 }
 
-function fitVisibleMapTargets(host: HTMLElement, camera: MapViewportState, mapWidth: number, targets: readonly { x: number; y: number; width: number; height: number }[]) {
+function fitVisibleMapTargets(host: HTMLElement, camera: MapViewportState, mapWidth: number, targets: readonly { x: number; y: number; width: number; height: number }[], alignRight = false) {
     const blockers = measureInMap(host, host.closest('.fd-runtime-table')?.querySelectorAll(MAP_FOREGROUND) ?? []);
     const scoreDock = host.querySelector('.fd-victory-dock');
     const mapViewWidth = scoreDock ? scoreDock.getBoundingClientRect().left - host.getBoundingClientRect().left : host.clientWidth;
-    return fitFateTargetsCamera(camera, { width: mapViewWidth, height: host.clientHeight }, { width: mapWidth, height: HEIGHT }, targets, blockers, Boolean(scoreDock));
+    const viewport = { width: mapViewWidth, height: host.clientHeight };
+    const map = { width: mapWidth, height: HEIGHT };
+    const fitted = fitFateTargetsCamera(camera, viewport, map, targets, blockers, Boolean(scoreDock));
+    if (!alignRight || !scoreDock) return fitted;
+    return fitFateTargetsCamera({ ...fitted, panX: mapViewWidth - mapWidth * fitted.zoom }, viewport, map, targets, blockers, true);
 }
 
-function fitVisibleMapCards(host: HTMLElement, camera: MapViewportState, mapWidth: number, targets: readonly HTMLElement[], extraBounds: readonly { x: number; y: number; w: number; h: number }[] = []): MapViewportState {
+function fitVisibleMapCards(host: HTMLElement, camera: MapViewportState, mapWidth: number, targets: readonly HTMLElement[], extraBounds: readonly { x: number; y: number; w: number; h: number }[] = [], separate = false): MapViewportState {
     if (!targets.length || !host.clientWidth || !host.clientHeight) return camera;
     const bounds = [...extraBounds, ...targets.map(node => ({ x: node.offsetLeft, y: node.offsetTop, w: node.offsetWidth, h: node.offsetHeight }))];
+    if (separate) return fitVisibleMapTargets(host, camera, mapWidth, bounds.map(({ x, y, w, h }) => ({ x, y, width: w, height: h })), true);
     const left = Math.min(...bounds.map(rect => rect.x));
     const top = Math.min(...bounds.map(rect => rect.y));
     const right = Math.max(...bounds.map(rect => rect.x + rect.w));
@@ -77,6 +82,7 @@ interface Props {
     viewerId?: string | null;
     movablePlayerId?: string | null;
     moving?: boolean;
+    movementSubmissionRef?: React.RefObject<LocationId | null>;
     movementOrigin?: LocationId | null;
     onPawn?: () => void;
     legalLocations: readonly LocationId[];
@@ -89,7 +95,7 @@ interface Props {
     onChariotTarget?: (id:string)=>boolean;
 }
 /** Shared Pixi camera owns world transforms. Accessible controls consume that displayed pose. */
-export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocation, canUseLocation=()=>true, onInspect, movablePlayerId, moving, onPawn, movementOrigin, onBattleAnchorChange, chariotTargetIds=[], chariotChoiceOpen=false, onChariotTarget }: Props) {
+export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocation, canUseLocation=()=>true, onInspect, movablePlayerId, moving, movementSubmissionRef, onPawn, movementOrigin, onBattleAnchorChange, chariotTargetIds=[], chariotChoiceOpen=false, onChariotTarget }: Props) {
     const { t } = useTranslation('game-fate-domination');
     const targetInspection=useTouchLongPress<string,{asset:string;name:string}>({enabled:true,durationMs:500,moveCancelPx:10,clickBlockMs:500,onLongPress:(_id,card)=>onInspect(card.asset,card.name)});
     const canInspectHiddenShinto=canViewFateHiddenShinto(core,viewerId);
@@ -98,7 +104,8 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
     const miyamaAnchor = React.useCallback((element: HTMLDivElement | null) => onBattleAnchorChange?.('miyama', element), [onBattleAnchorChange]);
     const shintoAnchor = React.useCallback((element: HTMLDivElement | null) => onBattleAnchorChange?.('shinto', element), [onBattleAnchorChange]);
     const [size, setSize] = React.useState({ w: 0, h: 0 });
-    const scoreDock = fitFateDesktopScoreTrack(size.w, size.h);
+    // CSS 媒体查询依据视口宽度，牌桌实际宽度可能因滚动条小几像素。
+    const scoreDock = fitFateDesktopScoreTrack(size.w, size.h, typeof window === 'undefined' ? size.w : window.innerWidth);
     const mapWidth = scoreDock ? FATE_VICTORY_TRACK_LEFT : WIDTH;
     const defaultViewWidth = scoreDock ? scoreDock.left - 16 : size.w;
     const defaultPose = React.useMemo(() => fitFateTableCamera(defaultViewWidth, size.h, mapWidth, HEIGHT), [defaultViewWidth, size.h, mapWidth]);
@@ -110,6 +117,16 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
     const refreshFieldSlots = React.useRef<(() => void) | null>(null);
     const [obstructedFieldSlots, setObstructedFieldSlots] = React.useState('');
     const [zoomPercent, setZoomPercent] = React.useState(65);
+    const [mapResourceStatus, setMapResourceStatus] = React.useState<'loading' | 'ready' | 'error'>('loading');
+    const [showLoading, setShowLoading] = React.useState(false);
+    React.useEffect(() => {
+        if (mapResourceStatus !== 'loading') {
+            setShowLoading(false);
+            return;
+        }
+        const timer = window.setTimeout(() => setShowLoading(true), 300);
+        return () => window.clearTimeout(timer);
+    }, [mapResourceStatus]);
     const observeCamera = React.useCallback((next: MapViewportState) => {
         livePose.current = next;
         setZoomPercent(Math.round(next.zoom * 100));
@@ -121,6 +138,7 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
     const constrainViewport = React.useCallback((next: MapViewportState) => constrainFateTableCamera(next, defaultViewWidth, size.h, mapWidth, HEIGHT), [defaultViewWidth, size.h, mapWidth]);
     const manualCamera = React.useRef(false);
     const manualRevision = React.useRef(0);
+    const isCameraRevisionCurrent = React.useCallback((revision: number) => manualRevision.current === revision, []);
     const onManualCameraInteraction = React.useCallback(() => { manualCamera.current = true; manualRevision.current++; }, []);
     const previousFit = React.useRef<MapViewportState | null>(null);
     const fitDeployment = React.useRef((camera: MapViewportState) => camera);
@@ -188,12 +206,21 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
         }
     }, []);
     const viewer = viewerId ? core.players[viewerId] : undefined;
+    const viewerLocation = React.useRef(viewer?.locationId);
+    viewerLocation.current = viewer?.locationId;
+    const narrowEventCameraApplied = React.useRef(false);
+    React.useLayoutEffect(()=>{if(moving && movementSubmissionRef)movementSubmissionRef.current=null;},[moving,movementSubmissionRef]);
     const claimSlots = viewer?.locationId ? DEPLOYMENT_SLOTS[viewer.locationId] : undefined;
     const claimPrimary = viewer?.deploymentSlot != null ? claimSlots?.[viewer.deploymentSlot] : undefined;
     const claimSecondary = viewer?.secondaryDeploymentSlot !== undefined ? claimSlots?.[viewer.secondaryDeploymentSlot] : undefined;
     const shintoMovementTarget = Boolean(moving && legalLocations.includes('shinto') && canUseLocation('shinto', undefined));
     const reconMovementTarget = Boolean(moving && legalLocations.includes('recon') && canUseLocation('recon', undefined));
     const workshopMovementTarget = Boolean(moving && legalLocations.includes('workshop') && canUseLocation('workshop', undefined));
+    const originPawn = viewerId && viewer?.locationId ? fatePawnPosition(core, viewer.locationId, viewerId) : undefined;
+    const originX = originPawn?.x;
+    const originY = originPawn?.y;
+    const hasScoreDock = Boolean(scoreDock);
+    const originTop = originY !== undefined && viewer?.locationId === 'workshop' ? Math.min(ROOMS.workshop.y, originY - 41) : (originY ?? 0) - 41;
     const reconTargetY = ROOMS.recon.y + 80;
     const workshopTargetY = ROOMS.workshop.y + ROOMS.workshop.h - 50;
     React.useLayoutEffect(() => {
@@ -201,6 +228,10 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
         const { pawnX } = ROOMS.recon;
         const before = livePose.current;
         const targets = [{ x: pawnX - 65, y: reconTargetY - 31, width: 130, height: 62 }];
+        if (originX !== undefined && originY !== undefined) {
+            targets.push({ x: originX - 41, y: originTop, width: 82, height: originY + 41 - originTop });
+            if (hasScoreDock) targets.push({ x: mapWidth - 1, y: originY, width: 1, height: 1 });
+        }
         for (const id of ['workshop', 'shinto'] as const) {
             if (!(id === 'workshop' ? workshopMovementTarget : shintoMovementTarget)) continue;
             const room = ROOMS[id];
@@ -208,23 +239,43 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
                 ? { x: room.x + room.w / 2 - 70, y: workshopTargetY - 31, width: 140, height: 62 }
                 : { x: room.x + room.w / 2 - 32, y: room.y + room.h / 2 - 36, width: 64, height: 72 });
         }
-        const fitted = fitVisibleMapTargets(host, before, mapWidth, targets);
+        if(shintoMovementTarget)for(const card of host.querySelectorAll<HTMLElement>('button[data-fate-shinto-event]'))
+            targets.push({x:card.offsetLeft,y:card.offsetTop,width:card.offsetWidth,height:card.offsetHeight});
+        const fitted = fitVisibleMapTargets(host, before, mapWidth, targets, true);
         if (!cameraChanged(before, fitted)) return;
         const cameraRevision = manualRevision.current;
+        const origin = viewerLocation.current;
         requestCamera(fitted);
-        return () => { if (manualRevision.current === cameraRevision) requestCamera(before); };
-    }, [host, size.w, size.h, reconMovementTarget, shintoMovementTarget, workshopMovementTarget, reconTargetY, workshopTargetY, requestCamera, mapWidth]);
+        return () => {
+            if(!isCameraRevisionCurrent(cameraRevision))return;
+            if(origin !== 'shinto' && (viewerLocation.current === 'shinto' || movementSubmissionRef?.current === 'shinto'))
+                narrowEventCameraApplied.current=true;
+            else requestCamera(before);
+        };
+    }, [host, size.w, size.h, reconMovementTarget, shintoMovementTarget, workshopMovementTarget, reconTargetY, workshopTargetY, requestCamera, movementSubmissionRef, mapWidth, originX, originY, originTop, hasScoreDock, isCameraRevisionCurrent]);
     React.useLayoutEffect(() => {
         if (!host || !size.w || !size.h || !shintoMovementTarget || reconMovementTarget || manualCamera.current) return;
         const { x, y, w, h } = ROOMS.shinto;
         const before = livePose.current;
         // 新都的事件牌仍可检视，选择地点的中心热区要避开右侧技能牌。
-        const fitted = fitVisibleMapBounds(host, before, mapWidth, { x: x + w / 2 - 32, y: y + h / 2 - 36, width: 64, height: 72 });
+        const targets = [{ x: x + w / 2 - 32, y: y + h / 2 - 36, width: 64, height: 72 },
+            ...Array.from(host.querySelectorAll<HTMLElement>('button[data-fate-shinto-event]'),card=>({x:card.offsetLeft,y:card.offsetTop,width:card.offsetWidth,height:card.offsetHeight}))];
+        if (originX !== undefined && originY !== undefined) {
+            targets.push({ x: originX - 41, y: originTop, width: 82, height: originY + 41 - originTop });
+            if (hasScoreDock) targets.push({ x: mapWidth - 1, y: originY, width: 1, height: 1 });
+        }
+        const fitted = fitVisibleMapTargets(host, before, mapWidth, targets, true);
         if (!cameraChanged(before, fitted)) return;
         const cameraRevision = manualRevision.current;
+        const origin = viewerLocation.current;
         requestCamera(fitted);
-        return () => { if (manualRevision.current === cameraRevision) requestCamera(before); };
-    }, [host, size.w, size.h, shintoMovementTarget, reconMovementTarget, requestCamera, mapWidth]);
+        return () => {
+            if(!isCameraRevisionCurrent(cameraRevision))return;
+            if(origin !== 'shinto' && (viewerLocation.current === 'shinto' || movementSubmissionRef?.current === 'shinto'))
+                narrowEventCameraApplied.current=true;
+            else requestCamera(before);
+        };
+    }, [host, size.w, size.h, shintoMovementTarget, reconMovementTarget, requestCamera, movementSubmissionRef, mapWidth, originX, originY, originTop, hasScoreDock, isCameraRevisionCurrent]);
     React.useLayoutEffect(() => {
         if (!host || !size.w || !size.h || moving || viewer?.locationId !== 'recon' || manualCamera.current) return;
         const { pawnX, pawnY } = ROOMS.recon;
@@ -233,8 +284,8 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
         if (!cameraChanged(before, fitted)) return;
         const cameraRevision = manualRevision.current;
         requestCamera(fitted);
-        return () => { if (manualRevision.current === cameraRevision) requestCamera(before); };
-    }, [host, size.w, size.h, moving, viewer?.locationId, requestCamera, mapWidth]);
+        return () => { if (isCameraRevisionCurrent(cameraRevision)) requestCamera(before); };
+    }, [host, size.w, size.h, moving, viewer?.locationId, requestCamera, mapWidth, isCameraRevisionCurrent]);
     React.useLayoutEffect(() => {
         if (!host || !size.w || !size.h || !claimPrimary || !claimSecondary || manualCamera.current) return;
         const before = livePose.current;
@@ -246,8 +297,8 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
         if (!cameraChanged(before, fitted)) return;
         const cameraRevision = manualRevision.current;
         requestCamera(fitted);
-        return () => { if (manualRevision.current === cameraRevision) requestCamera(before); };
-    }, [host, size.w, size.h, claimPrimary, claimSecondary, requestCamera, mapWidth]);
+        return () => { if (isCameraRevisionCurrent(cameraRevision)) requestCamera(before); };
+    }, [host, size.w, size.h, claimPrimary, claimSecondary, requestCamera, mapWidth, isCameraRevisionCurrent]);
     React.useLayoutEffect(() => {
         if (!host || !core.battlefieldAttacks?.length) {
             setObstructedFieldSlots('');
@@ -280,11 +331,11 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
         const changed = cameraChanged(before, fitted);
         if(changed)requestCamera(fitted);
         return ()=>{
-            if(!changed || manualRevision.current!==revision)return;
+            if(!changed || !isCameraRevisionCurrent(revision))return;
             if(chariotTargetSubmitted.current)postChariotCamera.current={before,revision,playerId:core.currentPlayerId,choiceSeen:false};
             else requestCamera(before);
         };
-    },[host,chariotTargetKey,requestCamera,size.w,size.h,mapWidth]);
+    },[host,chariotTargetKey,requestCamera,size.w,size.h,mapWidth,core.currentPlayerId,isCameraRevisionCurrent]);
     React.useLayoutEffect(()=>{
         const pending=postChariotCamera.current;
         if(!pending)return;
@@ -302,11 +353,44 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
                 x: 417 + index * 236, y: location === 'miyama' ? 430 : 806, w: 226, h: 316 }));
         }
         return list;
-    }, [core.eventDeckCount, core.situationDeckCount, core.situation, core.currentEvents, core.miyamaEvent, core.shintoEventFaceDown, core.publicView?.shintoEventCount, core.publicView?.canViewHiddenShinto, viewerId, canInspectHiddenShinto]);
+    }, [core.eventDeckCount, core.situationDeckCount, core.situation, core.currentEvents, core.miyamaEvent, core.shintoEventFaceDown, canInspectHiddenShinto]);
+    // DOM 标题与 Pixi 场景分别提交；只遮住变更中的牌位，直到该版本真正参与地图绘制。
+    const cardPresentationVersion = JSON.stringify([locale, cards.map(card => [card.id, card.assetPath, card.x, card.y, card.w, card.h])]);
+    const [presentedCards, setPresentedCards] = React.useState<{ version: string; cards: typeof cards; locale: string } | null>(null);
+    const desiredCards = React.useRef({ version: cardPresentationVersion, cards, locale });
+    React.useLayoutEffect(() => { desiredCards.current = { version: cardPresentationVersion, cards, locale }; }, [cardPresentationVersion, cards, locale]);
+    const [cardHistory, setCardHistory] = React.useState(() => ({
+        version: cardPresentationVersion, cards, locale,
+        pendingCards: [] as Array<typeof cards>, pendingLocales: [] as string[],
+    }));
+    if (cardHistory.version !== cardPresentationVersion) {
+        setCardHistory({
+            version: cardPresentationVersion, cards, locale,
+            pendingCards: [...cardHistory.pendingCards, cardHistory.cards],
+            pendingLocales: [...cardHistory.pendingLocales, cardHistory.locale],
+        });
+    } else if (presentedCards?.version === cardPresentationVersion && cardHistory.pendingCards.length > 0) {
+        setCardHistory({ version: cardPresentationVersion, cards, locale, pendingCards: [], pendingLocales: [] });
+    }
+    const onCardsPresented = React.useCallback((version: string) => {
+        const desired = desiredCards.current;
+        if (version === desired.version) setPresentedCards(previous => previous?.version === version ? previous : desired);
+    }, []);
+    const changedCardMasks = React.useMemo(() => {
+        if (presentedCards?.version === cardPresentationVersion) return [];
+        const previous = [...(presentedCards?.cards ?? []), ...cardHistory.pendingCards.flat(), ...cardHistory.cards];
+        const localeChanged = (presentedCards && presentedCards.locale !== locale) || cardHistory.locale !== locale || cardHistory.pendingLocales.some(value => value !== locale);
+        const same = (a: typeof cards[number], b: typeof cards[number]) => a.assetPath === b.assetPath && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+        const currentById = new Map(cards.map(card => [card.id, card]));
+        const previousById = new Map((presentedCards?.cards ?? []).map(card => [card.id, card]));
+        const changed = previous.filter(card => localeChanged || !currentById.has(card.id) || !same(card, currentById.get(card.id)!));
+        changed.push(...cards.filter(card => localeChanged || !previousById.has(card.id) || !same(card, previousById.get(card.id)!)));
+        return [...new Map(changed.map(card => [`${card.x}:${card.y}:${card.w}:${card.h}`, card])).values()];
+    }, [cards, cardPresentationVersion, locale, presentedCards, cardHistory]);
     const shintoEventCount = cards.filter(card => card.location === 'shinto').length;
     const visibleAttackCount = viewer ? viewer.activeAttackIds.length + viewer.activeSkills.length + viewer.selectedAttackIds.length : 0;
-    const { x: shintoPawnX, y: shintoPawnY } = viewer?.locationId === 'shinto' ? fatePawnPosition(core, 'shinto', viewer.id) : {};
-    const narrowEventCameraApplied = React.useRef(false);
+    const shintoPawnKey = JSON.stringify(core.battlefield.shinto.playerIds.map(id => ({ id, ...fatePawnPosition(core, 'shinto', id) })));
+    const shintoPawns = React.useMemo(() => JSON.parse(shintoPawnKey) as Array<{ id: string; x: number; y: number }>, [shintoPawnKey]);
     React.useLayoutEffect(() => {
         if (core.phase === 'preparation' && narrowEventCameraApplied.current) {
             narrowEventCameraApplied.current = false;
@@ -316,29 +400,50 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
             }
             return;
         }
-        if (!host || size.w <= 1023 || size.w >= 1440 || !shintoEventCount || manualCamera.current || shintoMovementTarget
+        if (!host || size.w <= 1023 || !shintoEventCount || manualCamera.current || shintoMovementTarget
             || (core.phase !== 'action' && core.phase !== 'battle') || chariotTargetKey || chariotChoiceOpen) return;
         const targets = Array.from(host.querySelectorAll<HTMLButtonElement>('button[data-fate-shinto-event]'));
+        if(size.w >= 1440){
+            const blockedEvent = viewer?.locationId === 'shinto' && targets.some(node=>{
+                const rect=node.getBoundingClientRect();
+                const hit=document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2);
+                return !hit || !node.contains(hit);
+            });
+            const blockers = host.closest('.fd-runtime-table')?.querySelectorAll('.fd-runtime-hand-grid .fd-runtime-card-shell, .fd-victory-dock, .fd-runtime-seat-row') ?? [];
+            const blockedPawn = shintoPawns.some(({ id }) => {
+                const node = host.querySelector<HTMLElement>(`[data-tutorial-id="fate-pawn-${id}"]`);
+                if (!node) return false;
+                const rect = node.getBoundingClientRect();
+                return rect.left < 0 || rect.top < 0 || rect.right > innerWidth || rect.bottom > innerHeight
+                    || Array.from(blockers).some(blocker => {
+                        const other = blocker.getBoundingClientRect();
+                        return rect.left < other.right && rect.right > other.left && rect.top < other.bottom && rect.bottom > other.top;
+                    });
+            });
+            if (!blockedEvent && !blockedPawn) return;
+        }
         const before = livePose.current;
-        // 新都事件和本人棋子共用镜头。棋子两侧预留当前威力的显示范围。
-        const pawnBounds = shintoPawnX === undefined || shintoPawnY === undefined ? []
-            : [{ x: shintoPawnX - 108, y: shintoPawnY - 41, w: 216, h: 82 }];
+        // 新都事件、所有在场棋子与本人位置共用镜头，预留威力读数。
+        const pawnBounds = shintoPawns.map(({ x, y }) => ({ x: x - 108, y: y - 41, w: 216, h: 82 }));
+        if (viewer?.locationId !== 'shinto' && originX !== undefined && originY !== undefined)
+            pawnBounds.push({ x: originX - 108, y: originY - 41, w: 216, h: 82 });
         if (pawnBounds.length && claimSecondary) pawnBounds.push({ x: claimSecondary.pawnX - 26, y: claimSecondary.pawnY - 26, w: 52, h: 52 });
-        const fitted = fitVisibleMapCards(host, before, mapWidth, targets, pawnBounds);
+        const fitted = fitVisibleMapCards(host, before, mapWidth, targets, pawnBounds, true);
         if (cameraChanged(before, fitted)) {
             narrowEventCameraApplied.current = true;
             requestCamera(fitted);
         }
-    }, [host, size.w, size.h, core.phase, shintoEventCount, visibleAttackCount, shintoPawnX, shintoPawnY, claimSecondary, shintoMovementTarget, chariotTargetKey, chariotChoiceOpen, requestCamera, defaultPose, mapWidth]);
+    }, [host, size.w, size.h, core.phase, shintoEventCount, visibleAttackCount, shintoPawns, originX, originY, viewer?.locationId, claimSecondary, shintoMovementTarget, chariotTargetKey, chariotChoiceOpen, requestCamera, defaultPose, mapWidth]);
     const sprites = React.useMemo<MapSceneSprite[]>(() => [
         { id: 'board', textureUrls: getRuntimeImageCandidateUrls('fate-domination/board/fuyuki-city', locale), x: 0, y: 0, width: mapWidth, height: HEIGHT,
             ...(mapWidth < WIDTH && { frame: { x: 0, y: 0, width: mapWidth / WIDTH, height: 1 } }) },
-        ...cards.map(card => ({ id: card.id, textureUrls: getRuntimeImageCandidateUrls(card.assetPath, locale), x: card.x, y: card.y, width: card.w, height: card.h, imageFit: 'contain' as const })),
+        ...cards.map(card => ({ id: `${card.id}:${card.assetPath}`, textureUrls: getRuntimeImageCandidateUrls(card.assetPath, locale), x: card.x, y: card.y, width: card.w, height: card.h, imageFit: 'contain' as const })),
     ], [cards, locale, mapWidth]);
     return <div className="fd-runtime-map" data-tutorial-id="fate-map" ref={setHost}>
-        <PixiMapSceneHost inputElement={host} sprites={sprites} mapWidth={mapWidth} mapHeight={HEIGHT} viewport={pose} viewportRevision={revision} onViewportChange={observeCamera} constrainViewport={constrainViewport} onDisplayViewportChange={project} onManualCameraInteraction={onManualCameraInteraction} minimumZoom={.25} maximumZoom={2.5} inertiaEnabled={false} interactive regionSelectionEnabled={false} canvasTestId="fate-pixi-map-canvas" ariaLabel="冬木市地图，可拖动和缩放"/>
+        <PixiMapSceneHost inputElement={host} sprites={sprites} mapWidth={mapWidth} mapHeight={HEIGHT} viewport={pose} viewportRevision={revision} onViewportChange={observeCamera} constrainViewport={constrainViewport} onDisplayViewportChange={project} onManualCameraInteraction={onManualCameraInteraction} onResourceStateChange={state => setMapResourceStatus(state.status)} presentationVersion={cardPresentationVersion} onPresentationReady={onCardsPresented} minimumZoom={.25} maximumZoom={2.5} inertiaEnabled={false} interactive regionSelectionEnabled={false} canvasTestId="fate-pixi-map-canvas" ariaLabel="冬木市地图，可拖动和缩放"/>
         {scoreDock && <FateVictoryTrackDock playerIds={core.playerIds} players={core.players} layout={scoreDock}/>}
         <div ref={overlay} className="fd-runtime-map-overlay" data-moving={moving ? 'true' : undefined} style={{ width: mapWidth, height: HEIGHT }}>
+            {changedCardMasks.map(card => <span key={`${card.x}:${card.y}:${card.w}:${card.h}`} className="fd-map-card-transition-mask" data-fate-card-loading aria-hidden="true" style={{left:card.x,top:card.y,width:card.w,height:card.h}}/>)}
             {(['miyama', 'shinto'] as const).map(id => <div key={`battle-${id}`} ref={id === 'miyama' ? miyamaAnchor : shintoAnchor}
                 className="fd-fgo-battle-anchor" data-testid={`fate-fgo-anchor-${id}`}
                 style={{ left: ROOMS[id].x, top: ROOMS[id].y, width: ROOMS[id].w, height: ROOMS[id].h }} />)}
@@ -432,6 +537,6 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
                 return <button key={card.id} type="button" className="fd-runtime-map-card-hit" data-fate-shinto-event={shintoEvent} style={{ left: card.x, top: card.y, width: card.w, height: card.h }} aria-label={`检视${card.name}`} onClick={() => onInspect(card.assetPath, card.name)}/>;
             })}
         </div>
-        <div className="fd-runtime-camera-controls"><span>{zoomPercent}%</span><button type="button" onClick={reset}>{t('ui.map.reset')}</button></div>
+        <div className="fd-runtime-camera-controls"><span>{zoomPercent}%</span><button type="button" onClick={reset}>{t('ui.map.reset')}</button>{showLoading && <span className="fd-map-loading" role="status">{t('ui.map.loading')}</span>}</div>
     </div>;
 }

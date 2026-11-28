@@ -134,7 +134,8 @@ function validateSharedOngoingBindings(
         || classicShape.hasBaseAbilitySuppression
         || classicShape.hasBaseScoringSuppression
         || classicShape.hasBaseVpModifier
-        || classicShape.hasCardAbilitySuppression;
+        || classicShape.hasCardAbilitySuppression
+        || classicShape.hasDrawPhaseBonus;
     if (!hasClassicOngoing) return;
 
     const podShape = getOngoingRuntimeRegistrationShape(pair.podId);
@@ -168,6 +169,9 @@ function validateSharedOngoingBindings(
             .filter((restrictionType) => !podShape.restrictionTypes.has(restrictionType))
             .map((restrictionType) => `限制 ${restrictionType}`),
     );
+    if (classicShape.hasDrawPhaseBonus && !podShape.hasDrawPhaseBonus) {
+        reportMissingSharedSubset(errors, profile, 'ongoing', pair.classicId, pair.podId, ['抽牌阶段加成']);
+    }
 
     if (classicShape.hasInterceptor && !podShape.hasInterceptor) {
         errors.push(

@@ -7,8 +7,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { FabMenu, type FabAction } from './FabMenu';
 import '../home/platform-display-theme.css';
 import { PlatformAudioSettings } from './PlatformAudioSettings';
-import { HomeStyleSettings } from '../home/HomeStyleSettings';
-import { isHomeEntryRoute, persistHomeEntryStyle, resolveHomeEntryStyle, subscribeHomeEntryStyleChange } from '../../lib/homeV2Routing';
+import { isHomeEntryRoute } from '../../lib/homeV2Routing';
 import { MessageSquare, Settings, MessageSquareWarning, Maximize, Minimize, Download, RefreshCw, Moon, Sun } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import type { AndroidLiveUpdateActivityState } from '../../lib/mobile/androidLiveUpdates';
@@ -60,8 +59,6 @@ export const GlobalHUD = ({ feedbackGameOptions = [] }: GlobalHUDProps) => {
     const location = useLocation();
     const toast = useToast();
     const [displayTheme, setDisplayTheme] = useState<SystemDisplayTheme>(() => readSystemDisplayThemePreference());
-    const [homeStyle, setHomeStyle] = useState(() => resolveHomeEntryStyle());
-    useEffect(() => subscribeHomeEntryStyleChange(() => setHomeStyle(resolveHomeEntryStyle())), []);
 
     // 根据路由判断主题
     const isGamePage = location.pathname.startsWith('/play/');
@@ -226,7 +223,6 @@ export const GlobalHUD = ({ feedbackGameOptions = [] }: GlobalHUDProps) => {
             if (event.key !== 'Escape') return;
             event.preventDefault(); event.stopPropagation(); closeSettings();
         }}>
-            {isHomeEntryRoute(location.pathname) && <HomeStyleSettings currentStyle={homeStyle} onSelectStyle={style => { persistHomeEntryStyle(style); closeSettings(); }} />}
             <PlatformAudioSettings isDark={false}/>
         </div>;
         }

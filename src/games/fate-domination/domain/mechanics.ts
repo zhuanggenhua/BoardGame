@@ -64,7 +64,7 @@ export type FateRuleModifier =
       phases: readonly FateAbilityPhase[];
       playerIds?: readonly PlayerId[];
       locationId?: LocationId;
-      scope: 'players' | 'location';
+      scope: 'players' | 'location' | 'controller-battlefield';
       excludeController?: boolean;
     })
   | (FateRuleModifierBase & {
@@ -162,6 +162,10 @@ function appliesToPlayer(
     if(modifier.excludeController&&modifier.source.controllerId===playerId)return false;
     if (modifier.scope === 'players' && modifier.playerIds && !modifier.playerIds.includes(playerId)) return false;
     if (modifier.scope === 'location' && modifier.locationId !== core.players[playerId]?.locationId) return false;
+    if (modifier.scope === 'controller-battlefield') {
+      const sourceLocation = core.players[modifier.source.controllerId]?.locationId;
+      if ((sourceLocation !== 'miyama' && sourceLocation !== 'shinto') || sourceLocation !== core.players[playerId]?.locationId) return false;
+    }
   }
   if (modifier.kind === 'power-transform' && modifier.target === 'player' && modifier.playerId !== playerId) return false;
   if (modifier.kind === 'power-transform' && modifier.target === 'self' && modifier.source.controllerId !== playerId) return false;

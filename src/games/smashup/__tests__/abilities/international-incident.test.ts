@@ -859,6 +859,14 @@ describe('国际事件四派系代表性玩法行为', () => {
         expect(actionTargetSelected.finalState.core.bases[0].minions[0].attachedActions).toEqual([
             expect.objectContaining({ uid: 'all-for-one', defId: 'musketeers_all_for_one' }),
         ]);
+        const attachTriggerFrames = actionTargetSelected.events
+            .filter(event => event.type === SU_EVENTS.TRIGGER_QUEUED)
+            .flatMap(event => event.payload.triggers)
+            .filter(trigger => trigger.affectEvent?.type === SU_EVENTS.ONGOING_ATTACHED)
+            .map(trigger => trigger.frameId);
+        expect(attachTriggerFrames.length).toBeGreaterThan(0);
+        expect(new Set(attachTriggerFrames).size).toBe(1);
+        expect(actionTargetSelected.finalState.core.triggerQueue ?? []).toHaveLength(0);
     });
 
     it('火枪手投入战斗可把预备姿势直接作用到刚额外打出的随从', () => {

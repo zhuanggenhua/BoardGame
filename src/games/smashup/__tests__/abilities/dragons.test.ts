@@ -20,6 +20,7 @@ import {
     makePlayer,
     makeState,
     respondCommand,
+    respondToPromptOption,
     scoreBaseViaFlow,
 } from '../helpers';
 import { defaultTestRandom, runCommand } from '../testRunner';
@@ -413,6 +414,27 @@ describe('龙派系可复用实现批', () => {
         expect(resolved.success).toBe(true);
         expect(resolved.finalState.core.players['1'].discard.map((card) => card.uid)).toContain('discard-a');
         expect(resolved.finalState.core.players['1'].hand.map((card) => card.uid)).toEqual(['discard-b']);
+    });
+
+    it('侧翼攻击重打的行动先等待反制而不是提前附着', () => {
+        const state = makeMatchState(makeState({ players: {
+            '0': makePlayer('0', { hand: [makeCard('flank', 'dragons_flank_attack', 'action', '0')],
+                discard: [makeCard('ruins', 'dragons_ruins', 'action', '0')] }),
+            '1': makePlayer('1', { hand: [makeCard('counter', 'geeks_force_of_wil', 'action', '1')] }),
+        }, bases: [makeBase('base_a')] }));
+        const played = runCommand(state, { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'flank' } });
+        const passed = respondToPromptOption(played.finalState, option => option.value?.pass === true, '让过外层反制', '1');
+        const source = respondToPromptOption(passed.finalState, option => option.value?.searchScope === 'discard', '选择弃牌堆', '0');
+        const card = respondToPromptOption(source.finalState, option => option.value?.cardUid === 'ruins', '选择行动', '0');
+        const base = respondToPromptOption(card.finalState, option => option.value?.baseIndex === 0, '选择基地', '0');
+        expect(base.success, base.error).toBe(true);
+        expect(base.finalState.core.bases[0].ongoingActions.some(action => action.uid === 'ruins')).toBe(false);
+        expect(base.finalState.core.resolvingActions?.filter(entry => entry.card.uid === 'ruins')).toHaveLength(1);
+        const countered = respondToPromptOption(JSON.parse(JSON.stringify(base.finalState)), option => option.value?.cardUid === 'counter', '反制行动', '1');
+        expect(countered.success, countered.error).toBe(true);
+        expect(countered.finalState.core.players['0'].discard.filter(item => item.uid === 'ruins')).toHaveLength(1);
+        expect(countered.finalState.core.resolvingActions?.some(entry => entry.card.uid === 'ruins') ?? false).toBe(false);
+        expect(countered.finalState.sys.resolution?.frames.some(frame => frame.metadata?.cardUid === 'flank' || frame.metadata?.cardUid === 'ruins') ?? false).toBe(false);
     });
 
     it('侧翼攻击会从弃牌堆额外打出一个可打到基地上的行动卡，且不额外消耗行动次数', () => {

@@ -98,6 +98,7 @@ export interface FeedbackClientContext {
 export interface FeedbackErrorContext {
     location?: { bundle: string; line: number; column: number };
     causeName?: string;
+    causeSource?: string;
     causeLocation?: { bundle: string; line: number; column: number };
     message?: string;
     name?: string;

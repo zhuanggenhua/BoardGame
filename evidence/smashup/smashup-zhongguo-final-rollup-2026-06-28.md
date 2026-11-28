@@ -1,5 +1,11 @@
 # Smash Up `zhongguo` 四派系最终收口总表（2026-06-28）
 
+## 2026-11-22 回写：原“彻底完成”结论已失效
+
+下文 2026-06-28 的 `64/64` representative 结论是历史结论，现已被补审证据推翻，不能作为当前状态或玩家效果证明。卡牌原图索引 42 的《节拍一转》底标为「迪厅舞王」，旧实现误归「卡车车神」；`truckers_rally` 还遗漏普通出牌模式、错误只计己方行动卡。本轮已修正代码、定义与针对性测试，并在 [`smashup-zhongguo-faction-audit-2026-06-23.md`](smashup-zhongguo-faction-audit-2026-06-23.md) 保留效果原文、来源和修复说明。此前对“卡车车神 13 / 迪厅舞王 13”的数量结论也失效：当前分别为 12 / 14 个定义，牌组拷贝数仍各为 20。
+
+这四派系按当前 `SMASHUP_FACTION_IMPLEMENTATION_STATUS` 属于未标记对象，因此纳入用户指定的 152 派系补审批次；旧代表链截图不等于此次补审完成。全批覆盖进度以 [`smashup-supplemental-audit-coverage-2026-11-22.md`](smashup-supplemental-audit-coverage-2026-11-22.md) 为准，该矩阵当前仍在逐项补证。
+
 ## 结论
 
 截至当前工作区真实状态，`zhongguo` 四个新派系已经达到下面这一级别：

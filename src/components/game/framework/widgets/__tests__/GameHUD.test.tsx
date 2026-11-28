@@ -196,7 +196,7 @@ describe('GameHUD', () => {
         const leave = vi.fn();
         renderHud(<GameHUD mode="external" gameId="external-test" onLeave={leave} />);
         expect(screen.getByTestId('fab-action-exit')).toBeInTheDocument();
-        expect(screen.queryByTestId('fab-action-feedback')).toBeNull();
+        expect(screen.getByTestId('fab-action-feedback')).toBeInTheDocument();
         expect(screen.queryByTestId('fab-action-chat')).toBeNull();
         expect(screen.queryByTestId('fab-action-fullscreen')).toBeNull();
         fireEvent.click(screen.getByTestId('fab-content-exit').querySelector('button')!);

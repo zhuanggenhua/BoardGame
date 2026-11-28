@@ -5,6 +5,7 @@ import { getMinionTargetBlockInfo } from './effectSemantics';
 import { hasPlayerTurnRestriction, isOperationRestricted } from './ongoingEffects';
 import { getActionControllerId, getEffectivePower, getPlayerEffectivePowerOnBase } from './ongoingModifiers';
 import {
+    actionLikeExcludedPlayTargetMinionDefIds,
     actionLikeNeedsPlayBase,
     actionLikeNeedsPlayMinion,
     actionLikePlayTargetMinionController,
@@ -18,6 +19,7 @@ import {
     isCardMinionLike,
     mustUseBaseLimitedMinionQuota,
     mustUseGlobalPowerLimitedMinionQuota,
+    matchesDefId,
 } from './utils';
 
 export interface PlayLegalityValidationContext {
@@ -333,7 +335,10 @@ export function validateActionPlaySemantics(
     const subtype = (def as any).type === 'fusion'
         ? (def as FusionCardDef).actionSubtype
         : (def as ActionCardDef).subtype;
-    if (subtype === 'special') {
+    const hasRegularOnPlayEffect = def.type === 'fusion'
+        ? (def.actionAbilityTags ?? []).includes('onPlay')
+        : (def.abilityTags ?? []).includes('onPlay');
+    if (subtype === 'special' && !hasRegularOnPlayEffect) {
         const cardTiming = getActionLikeResponseWindowTiming(def);
         if (cardTiming === 'beforeScoring') {
             return { valid: false, error: '该特殊行动卡只能在基地计分前的响应窗口中打出' };
@@ -362,6 +367,9 @@ export function validateActionPlaySemantics(
         }
         if (controllerConstraint === 'opponent' && targetMinion.controller === playerId) {
             return { valid: false, error: '该行动卡需要选择其他玩家的随从' };
+        }
+        if (actionLikeExcludedPlayTargetMinionDefIds(def).some(defId => matchesDefId(targetMinion.defId, defId))) {
+            return { valid: false, error: '该行动卡不能选择此随从' };
         }
         if (def.type === 'action' && def.playTargetMinionRequiresOwnAction
             && !targetMinion.attachedActions.some(action => getActionControllerId(action) === playerId)) {
@@ -420,6 +428,9 @@ export function validateActionPlaySemantics(
             }
             if (controllerConstraint === 'opponent' && targetMinion.controller === playerId) {
                 return { valid: false, error: '该行动卡需要选择其他玩家的随从' };
+            }
+            if (actionLikeExcludedPlayTargetMinionDefIds(def).some(defId => matchesDefId(targetMinion.defId, defId))) {
+                return { valid: false, error: '该行动卡不能选择此随从' };
             }
             const targetProtection = validateActionMinionTargetProtection(
                 core,

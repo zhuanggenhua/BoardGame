@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "gameId": "fate-domination",
+  "evidenceCategory": "golden",
+  "reviewFile": "required-review.json",
+  "reviewerKind": "primary-agent",
+  "requiredStates": [
+    { "chainId": "fate-dual-online-complex-effects", "uiStateId": "identity-selection", "viewport": "desktop", "reason": "正式房间自选御主与从者" },
+    { "chainId": "fate-dual-online-complex-effects", "uiStateId": "deployment-targets", "viewport": "desktop", "reason": "部署阶段的合法目标" },
+    { "chainId": "fate-dual-online-complex-effects", "uiStateId": "master-draw-hand", "viewport": "desktop", "reason": "御主能力后的手牌承载和实际状态" },
+    { "chainId": "fate-dual-online-complex-effects", "uiStateId": "movement-targets", "viewport": "desktop", "reason": "本人棋子和合法移动目标同屏" },
+    { "chainId": "fate-dual-online-complex-effects", "uiStateId": "mixed-attack-draft", "viewport": "desktop", "reason": "普通攻击与技能混选草稿" },
+    { "chainId": "fate-dual-online-complex-effects", "uiStateId": "mixed-attack-retracted", "viewport": "desktop", "reason": "普通攻击撤回后的剩余草稿" },
+    { "chainId": "fate-dual-online-complex-effects", "uiStateId": "riding-choice", "viewport": "desktop", "reason": "骑乘追加牌选择入口" },
+    { "chainId": "fate-dual-online-complex-effects", "uiStateId": "riding-selected", "viewport": "desktop", "reason": "骑乘选中及费用草稿" },
+    { "chainId": "fate-dual-online-complex-effects", "uiStateId": "riding-committed", "viewport": "desktop", "reason": "骑乘确认后的已出牌状态" },
+    { "chainId": "fate-dual-online-complex-effects", "uiStateId": "field-placement-choice", "viewport": "desktop", "reason": "场地牌放置或关闭的选择" },
+    { "chainId": "fate-dual-online-complex-effects", "uiStateId": "field-placed", "viewport": "desktop", "reason": "同局场地牌放置到战场" },
+    { "chainId": "fate-dual-online-complex-effects", "uiStateId": "field-retained", "viewport": "desktop", "reason": "同一场地牌自然跨轮留场" },
+    { "chainId": "fate-dual-online-complex-effects", "uiStateId": "field-removed", "viewport": "desktop", "reason": "同一场地牌战败退场后的战场" },
+    { "chainId": "fate-dual-online-complex-effects", "uiStateId": "terminal-result", "viewport": "desktop", "reason": "同一正式房间的终局结果" }
+  ]
+}

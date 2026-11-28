@@ -559,6 +559,58 @@ const createDirectRoomEffectDiscoveryCore = (testCase: DirectRoomEffectCase): Be
 };
 
 test.describe('山屋惊魂房间效果代表链', () => {
+    test('三类发现牌代表态显示对应三维牌堆', async ({ page, context }) => {
+        test.setTimeout(120000);
+        const diagnostics = await openBetrayalPage(page, context, 'betrayal-discovery-3d');
+        const core = createStartedFirstScenarioCore(['0', '1', '2']);
+        const cases = [['grand-staircase', 'event'], ['hallway', 'item'], ['entrance-hall', 'omen']] as const;
+        for (const [roomId, kind] of cases) {
+            const room = core.rooms.find(candidate => candidate.id === roomId);
+            if (!room) throw new Error(`room missing: ${roomId}`);
+            room.discoveryReward = kind;
+        }
+        await injectCore(page, core);
+        for (const [roomId, kind] of cases) {
+            const marker = page.getByTestId(`betrayal-room-discovery-card-${roomId}`);
+            await expect(marker).toHaveAttribute('data-discovery-kind', kind);
+            await expect(marker).toHaveAttribute('data-three-marker-ready', '', { timeout: 30000 });
+        }
+        await expect(page.getByTestId('betrayal-turn-intro-skip')).toHaveCount(0, { timeout: 30000 });
+        await saveScreenshot(page, `${EVIDENCE_DIR}/10-三类发现牌-代表态.png`);
+        const grid = page.getByTestId('betrayal-room-grid');
+        const beforeZoom = Number(await grid.getAttribute('data-zoom'));
+        const marker = page.getByTestId('betrayal-room-discovery-card-entrance-hall');
+        const bounds = (await marker.getAttribute('data-tutorial-screen-bounds'))!.split(',').map(Number);
+        await page.mouse.move((bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2);
+        await page.mouse.wheel(0, -450);
+        await expect.poll(async () => Number(await grid.getAttribute('data-zoom'))).toBeGreaterThan(beforeZoom * 1.1);
+        await saveScreenshot(page, `${EVIDENCE_DIR}/10a-入口大厅预兆牌-玩家放大.png`);
+        assertNoFatalFrontendErrors([{ label: 'betrayal-discovery-3d', diagnostics }]);
+    });
+
+    test('祝福代表态在真实页面显示三维祭坛', async ({ page, context }) => {
+        test.setTimeout(120000);
+        const diagnostics = await openBetrayalPage(page, context, 'betrayal-blessing-3d');
+        const core = createStartedFirstScenarioCore(['0', '1', '2']);
+        const hallway = core.rooms.find(room => room.id === 'hallway');
+        if (!hallway) throw new Error('hallway missing');
+        hallway.markerTokens = ['blessing'];
+        await injectCore(page, core);
+        const marker = page.getByTestId('betrayal-room-marker-hallway-blessing');
+        await expect(marker).toHaveAttribute('data-three-marker-ready', '', { timeout: 30000 });
+        await saveScreenshot(page, `${EVIDENCE_DIR}/09-祝福祭坛-代表态.png`);
+        const grid = page.getByTestId('betrayal-room-grid');
+        const beforeZoom = Number(await grid.getAttribute('data-zoom'));
+        await expect(page.getByTestId('betrayal-visual-transition-blocker')).toHaveCount(0, { timeout: 30000 });
+        await expect(page.getByTestId('betrayal-turn-intro-skip')).toHaveCount(0, { timeout: 30000 });
+        const bounds = (await marker.getAttribute('data-tutorial-screen-bounds'))!.split(',').map(Number);
+        await page.mouse.move((bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2);
+        await page.mouse.wheel(0, -450);
+        await expect.poll(async () => Number(await grid.getAttribute('data-zoom'))).toBeGreaterThan(beforeZoom * 1.1);
+        await saveScreenshot(page, `${EVIDENCE_DIR}/09a-祝福祭坛-玩家放大.png`);
+        assertNoFatalFrontendErrors([{ label: 'betrayal-blessing-3d', diagnostics }]);
+    });
+
     test('礼拜堂代表发现加点 family：真实页面显示属性变化和发现反馈', async ({ page, context }) => {
         test.setTimeout(120000);
         const diagnostics = await openBetrayalPage(page, context, 'betrayal-room-effect-chapel');
@@ -669,11 +721,21 @@ test.describe('山屋惊魂房间效果代表链', () => {
         await expect(page.getByTestId('betrayal-board')).toBeVisible({ timeout: 30000 });
         await expect(page.getByTestId('betrayal-room-floor-basement')).toHaveAttribute('aria-pressed', 'true');
         await expect(page.getByTestId('betrayal-room-basement-east')).toHaveAccessibleName(/杂物间/);
-        await expect(page.getByTestId('betrayal-room-marker-basement-east-obstacle')).toBeVisible();
+        await expect(page.getByTestId('betrayal-room-marker-basement-east-obstacle')).toHaveAttribute('data-three-marker-ready', '');
         await expect(page.getByTestId('betrayal-status-chip')).toContainText('剩余移动 2');
+        await expect(page.getByTestId('betrayal-discovery-panel')).toBeVisible({ timeout: 30000 });
+        await dismissDiscoveryPanelIfVisible(page);
         await saveScreenshot(page, JUNK_OBSTACLE_SCREENSHOT);
-
-        await clickMoveToRoom(page, 'basement-landing');
+        const grid = page.getByTestId('betrayal-room-grid');
+        const beforeZoom = Number(await grid.getAttribute('data-zoom'));
+        await expect(page.getByTestId('betrayal-visual-transition-blocker')).toHaveCount(0, { timeout: 30000 });
+        const marker = page.getByTestId('betrayal-room-marker-basement-east-obstacle');
+        const projected = (await marker.getAttribute('data-tutorial-screen-bounds'))!.split(',').map(Number);
+        await page.mouse.move((projected[0] + projected[2]) / 2, (projected[1] + projected[3]) / 2);
+        await page.mouse.wheel(0, -450);
+        await expect.poll(async () => Number(await grid.getAttribute('data-zoom'))).toBeGreaterThan(beforeZoom * 1.1);
+        await saveScreenshot(page, `${EVIDENCE_DIR}/05a-杂物间-玩家放大障碍.png`);
+        await page.getByTestId('betrayal-room-basement-landing').click();
 
         await expect(page.getByTestId('betrayal-room-occupant-basement-landing-0')).toBeVisible();
         await expect(page.getByTestId('betrayal-status-chip')).toContainText('剩余移动 0');

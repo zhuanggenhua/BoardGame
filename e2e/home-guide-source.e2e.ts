@@ -123,3 +123,32 @@ for (const mobile of [false, true]) {
         } finally { await context.close(); }
     });
 }
+
+test('首页关于入口展示山屋惊魂素材署名', async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await initHome(page);
+    const about = page.locator('.about-entry > button').filter({ visible: true });
+    await expect(about).toBeVisible();
+    await about.click();
+    const credits = page.getByTestId('about-asset-credits');
+    await credits.locator('summary').click();
+    await expect(credits).toContainText('山屋惊魂圣符');
+    await expect(credits).toContainText('已移除挂架并改为绿色');
+    await expect(credits.getByRole('link', { name: 'Talisman — Polyfork' })).toHaveAttribute('href', 'https://polyfork.dev/asset/talisman-10123f');
+    await expect(credits.getByRole('link', { name: 'CC BY 4.0' })).toHaveAttribute('href', 'https://creativecommons.org/licenses/by/4.0/');
+    await page.screenshot({ path: 'test-results/betrayal-asset-credits.png' });
+});
+
+test('手机首页关于入口展示山屋惊魂素材署名', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await initHome(page);
+    await page.getByRole('button', { name: '菜单', exact: true }).click();
+    const menu = page.getByRole('dialog', { name: '菜单' });
+    await expect(menu).toBeVisible();
+    await menu.locator('.about-entry > button').click();
+    const credits = page.getByTestId('about-asset-credits');
+    await credits.locator('summary').click();
+    await expect(credits).toContainText('山屋惊魂圣符');
+    await expect(credits.getByRole('link', { name: 'CC BY 4.0' })).toBeVisible();
+    await page.screenshot({ path: 'test-results/betrayal-asset-credits-mobile.png' });
+});

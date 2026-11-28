@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { NOTIFICATION_API_URL } from '../../config/server';
+import { NOTIFICATION_API_URL, UGC_API_URL } from '../../config/server';
+import { useAuth } from '../../contexts/AuthContext';
 import { useTranslation } from 'react-i18next';
 import { Bell, Pin } from 'lucide-react';
 
@@ -9,29 +10,31 @@ interface SystemNotification {
     content: string;
     createdAt: string;
     pinned?: boolean;
+    gameId?: string;
 }
 
-export const SystemNotificationView = () => {
+export const SystemNotificationView = ({ kind = 'system' }: { kind?: 'system' | 'feedback' }) => {
     const { t } = useTranslation(['social', 'common']);
-    const [notifications, setNotifications] = useState<SystemNotification[]>([]);
-    const [loading, setLoading] = useState(true);
+    const { token } = useAuth();
+    const [result, setResult] = useState<{ kind: typeof kind; token: typeof token; notifications: SystemNotification[] } | null>(null);
+    const loading = result?.kind !== kind || result?.token !== token;
+    const notifications = loading ? [] : result.notifications;
 
     useEffect(() => {
         let active = true;
-        fetch(`${NOTIFICATION_API_URL}`)
-            .then(res => res.ok ? res.json() : Promise.reject())
-            .then(data => { if (active) setNotifications(data.notifications ?? []); })
-            .catch(() => {})
-            .finally(() => { if (active) setLoading(false); });
+        const request = kind === 'feedback' ? (token ? fetch(`${UGC_API_URL}/creator-feedback`, { headers: { Authorization: `Bearer ${token}` } }) : Promise.resolve(null)) : fetch(NOTIFICATION_API_URL);
+        request.then(res => res ? (res.ok ? res.json() : Promise.reject()) : { notifications: [] })
+            .then(data => { if (active) setResult({ kind, token, notifications: data.notifications ?? [] }); })
+            .catch(() => { if (active) setResult({ kind, token, notifications: [] }); });
         return () => { active = false; };
-    }, []);
+    }, [token, kind]);
 
     return (
         <div className="flex h-full min-h-0 flex-col overflow-hidden bg-parchment-card-bg">
             {/* 顶部栏 */}
             <div className="shrink-0 h-14 flex items-center px-4 border-b border-parchment-card-border/30 bg-parchment-base-bg">
                 <Bell size={18} className="text-parchment-base-text" />
-                <span className="ml-3 font-bold text-sm text-parchment-base-text">{t('notification.title')}</span>
+                <span className="ml-3 font-bold text-sm text-parchment-base-text">{kind === 'feedback' ? t('feedbackNotifications.title') : t('notification.title')}</span>
             </div>
 
             {/* 通知列表 */}
@@ -75,6 +78,7 @@ export const SystemNotificationView = () => {
                                     )}
                                 </div>
                                 <p className="text-xs text-parchment-light-text mt-1.5 whitespace-pre-wrap">{n.content}</p>
+                                {n.gameId && <a href="/admin/feedback" className="text-xs underline">{t('feedbackNotifications.viewPublic')}</a>}
                                 <p className="text-[10px] text-parchment-light-text/50 mt-2">
                                     {new Date(n.createdAt).toLocaleString('zh-CN')}
                                 </p>

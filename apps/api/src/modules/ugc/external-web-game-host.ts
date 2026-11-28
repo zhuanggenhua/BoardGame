@@ -1,6 +1,6 @@
 import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { isIP } from 'node:net';
 import express from 'express';
@@ -122,6 +122,22 @@ export async function storeWebGameZip(gameId: string, buffer: Buffer) {
     }
     const target = config.mode === 'sandbox' ? `${config.origin}${SANDBOXED_WEB_GAME_PATH}/${gameId}` : config.origin.replace('{id}', gameId);
     return `${target}/${revision}/${entry.split('/').map(encodeURIComponent).join('/')}`;
+}
+
+/** 只清除指定投稿自己的托管目录，不能以作品名或 URL 推断删除目标。 */
+export async function deleteWebGamePackage(submissionId: string): Promise<void> {
+    if (!GAME_ID.test(submissionId)) throw new BadRequestException('投稿编号无效');
+    const config = getHostConfig();
+    if (!config) throw new ServiceUnavailableException('网页 ZIP 托管尚未配置');
+    const target = resolve(config.root, submissionId);
+    if (relative(config.root, target) !== submissionId) throw new Error('网页游戏清理路径无效');
+    const info = await lstat(target).catch(error => {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+        throw error;
+    });
+    if (!info) return;
+    if (!info.isDirectory() || info.isSymbolicLink()) throw new Error('网页游戏目录不是普通目录');
+    await rm(target, { recursive: true, force: true });
 }
 
 export function mountSandboxedWebGames(app: express.Application) {

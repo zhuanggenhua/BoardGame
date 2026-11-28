@@ -333,6 +333,20 @@ describe('steampunk_steam_man borrowed action controller seam', () => {
 });
 
 describe('fairies_daisy_chain borrowed action controller seam', () => {
+    it('POD 雏菊花环应按附着行动控制者修正宿主力量', () => {
+        const host = makeMinion('host-pod', 'test_minion', '0', 3, {
+            powerModifier: 0,
+            attachedActions: [{
+                uid: 'daisy-pod-plus',
+                defId: 'fairies_daisy_chain_pod',
+                ownerId: '1',
+            } as any],
+        });
+        const state = makeState({ bases: [{ defId: 'base_a', minions: [host], ongoingActions: [] }] });
+
+        expect(getEffectivePower(state, host, 0)).toBe(1);
+    });
+
     it('borrowed 雏菊花环应按控制者而不是真实 owner 给宿主 +2 力量', () => {
         const host = makeMinion('host-1', 'test_minion', '0', 3, {
             powerModifier: 0,

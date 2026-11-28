@@ -3,8 +3,8 @@ import { LEADERBOARD_TIERS } from '../../shared/leaderboardTiers';
 import { X } from 'lucide-react';
 import { ModalBase } from '../common/overlays/ModalBase';
 import { useTranslation } from 'react-i18next';
-import clsx from 'clsx';
 import type { LeaderboardEntry } from './leaderboardTypes';
+import { LeaderboardRow } from './LeaderboardRow';
 
 interface LeaderboardTabProps {
     leaderboardData: {
@@ -40,40 +40,10 @@ export const LeaderboardTab = ({ leaderboardData, error, modern = false }: Leade
                 ) : (
                     <div className="space-y-1">
                         {leaderboardData.leaderboard.map((player, idx) => (
-                            <div key={idx} className="flex min-w-0 justify-between items-center gap-2 py-2 border-b border-[#e5e0d0]/50 text-sm">
-                                <div className="flex min-w-0 flex-1 items-center gap-3">
-                                    <span className={clsx(
-                                        "w-5 h-5 shrink-0 flex items-center justify-center rounded-full text-[10px] font-bold",
-                                        idx === 0 ? "bg-yellow-400 text-yellow-900" :
-                                            idx === 1 ? "bg-gray-300 text-gray-800" :
-                                                idx === 2 ? "bg-orange-300 text-orange-900" :
-                                                    "bg-[#f3f0e6] text-[#8c7b64]"
-                                    )}>
-                                        {idx + 1}
-                                    </span>
-                                    <div className="min-w-0">
-                                        <div className="truncate font-bold text-[#433422]">{player.name}</div>
-                                        <div className="mt-0.5 truncate text-[11px] font-semibold text-[#8c7b64]">
-                                            {modern ? <button type="button" className="underline underline-offset-2" onClick={() => setInfoOpen('tiers')}>{t(`leaderboard.tiers.${player.tier}`, { defaultValue: player.tier })}</button> : t(`leaderboard.tiers.${player.tier}`, { defaultValue: player.tier })}
-                                            {player.provisional ? ` · ${t('leaderboard.provisional')}` : ''}
-                                        </div>
-                                    </div>
-                                </div>
-                                <div className="shrink-0 text-right text-[#8c7b64] text-xs font-mono">
-                                    <div className="text-sm font-bold text-[#433422]">
-                                        {modern ? <button type="button" className="underline underline-offset-4" onClick={() => setInfoOpen('points')}>{t('leaderboard.points', { rating: player.rating })}</button> : t('leaderboard.rating', { rating: player.rating })}
-                                    </div>
-                                    <div>
-                                        {t('leaderboard.record', {
-                                            wins: player.wins,
-                                            losses: player.losses,
-                                            draws: player.draws,
-                                            matches: player.matches,
-                                            winRate: Math.round(player.winRate * 100),
-                                        })}
-                                    </div>
-                                </div>
-                            </div>
+                            <LeaderboardRow key={idx} index={idx} name={player.name}
+                                subtitle={<>{modern ? <button type="button" className="underline underline-offset-2" onClick={() => setInfoOpen('tiers')}>{t(`leaderboard.tiers.${player.tier}`, { defaultValue: player.tier })}</button> : t(`leaderboard.tiers.${player.tier}`, { defaultValue: player.tier })}{player.provisional ? ` · ${t('leaderboard.provisional')}` : ''}</>}
+                                value={modern ? <button type="button" className="underline underline-offset-4" onClick={() => setInfoOpen('points')}>{t('leaderboard.points', { rating: player.rating })}</button> : t('leaderboard.rating', { rating: player.rating })}
+                                detail={t('leaderboard.record', { wins: player.wins, losses: player.losses, draws: player.draws, matches: player.matches, winRate: Math.round(player.winRate * 100) })} />
                         ))}
                     </div>
                 )}

@@ -230,6 +230,19 @@ type CopyTalentPromptContext = PromptContext & {
     candidates: MinionTarget[];
 };
 
+type MysticTransferenceActionChoice = {
+    cardUid: string;
+    defId: string;
+    baseIndex: number;
+    label: string;
+};
+
+type MysticTransferenceCopyPromptContext = PromptContext & {
+    sourceId: string;
+    sourceCardUid: string;
+    candidates: MysticTransferenceActionChoice[];
+};
+
 type FusionActionCopyPromptContext = PromptContext & {
     sourceId: string;
     title: string;
@@ -629,6 +642,36 @@ function ownMinionAttachedActions(
                 .filter(action => action.uid !== options.excludeCardUid)
                 .filter(action => !options.ownActionsOnly || getActionControllerId(action) === playerId)
                 .map(action => attachedActionTransferChoice(state, action, minion, baseIndex))));
+}
+
+function collectMysticTransferenceActionTalents(
+    state: SmashUpCore,
+    playerId: PlayerId,
+): MysticTransferenceActionChoice[] {
+    const choices: MysticTransferenceActionChoice[] = [];
+    state.bases.forEach((base, baseIndex) => {
+        for (const action of base.ongoingActions) {
+            if (getActionControllerId(action) !== playerId || !hasActionTalent(action.defId)) continue;
+            choices.push({
+                cardUid: action.uid,
+                defId: action.defId,
+                baseIndex,
+                label: `${cardLabel(action.defId)}（${baseLabel(state, baseIndex)}）`,
+            });
+        }
+        for (const minion of base.minions) {
+            for (const action of minion.attachedActions) {
+                if (getActionControllerId(action) !== playerId || !hasActionTalent(action.defId)) continue;
+                choices.push({
+                    cardUid: action.uid,
+                    defId: action.defId,
+                    baseIndex,
+                    label: `${cardLabel(action.defId)}（${baseLabel(state, baseIndex)} · ${minionLabel(state, minion, baseIndex)}）`,
+                });
+            }
+        }
+    });
+    return choices;
 }
 
 function ownMinionTargets(state: SmashUpCore, playerId: PlayerId): MinionTarget[] {
@@ -1887,6 +1930,58 @@ const copyTalentPromptProgram = createPromptProgram<CopyTalentPromptContext>({
     },
 });
 
+const mysticTransferenceCopyTalentPromptProgram = createPromptProgram<MysticTransferenceCopyPromptContext>({
+    sourceId: 'rulers_cosmos_mystic_transference_copy_talent',
+    buildInteraction: (context) => createAbilityRuntimeSimpleChoice(
+        `rulers_cosmos_mystic_transference_copy_talent_${context.now}`,
+        context.playerId,
+        '神秘转移：选择要复制天赋的场上战术',
+        context.candidates.map(candidate => ({
+            id: candidate.cardUid,
+            label: candidate.label,
+            value: { cardUid: candidate.cardUid, defId: candidate.defId },
+        })),
+        {
+            sourceId: context.sourceId,
+            targetType: 'card',
+            autoResolveIfSingle: false,
+            titleKey: 'ui.rulers_cosmos_mystic_transference_copy_talent_title',
+        },
+    ),
+    onResolve: ({ context, state, value, random, timestamp }) => {
+        const selected = value as { cardUid?: string; defId?: string };
+        if (!selected.cardUid || !selected.defId) return { events: [] };
+
+        const source = findAttachedHost(state.core, context.sourceCardUid);
+        if (
+            !source
+            || source.action.defId !== 'rulers_cosmos_mystic_transference'
+            || getActionControllerId(source.action) !== context.playerId
+        ) {
+            return { events: [] };
+        }
+        const liveChoice = collectMysticTransferenceActionTalents(state.core, context.playerId)
+            .find(candidate => candidate.cardUid === selected.cardUid && candidate.defId === selected.defId);
+        const executor = resolveAbility(selected.defId, 'talent');
+        if (!liveChoice || !executor) return { events: [] };
+
+        const copied = executor({
+            state: state.core,
+            matchState: state,
+            playerId: context.playerId,
+            cardUid: context.sourceCardUid,
+            defId: selected.defId,
+            baseIndex: source.baseIndex,
+            random,
+            now: timestamp,
+        });
+        return {
+            events: copied.events,
+            matchState: copied.matchState ?? state,
+        };
+    },
+});
+
 const fusionActionCopyPromptProgram = createPromptProgram<FusionActionCopyPromptContext>({
     sourceId: 'half_the_battle_fusion_action_copy',
     interactionSourceIds: [
@@ -2840,6 +2935,42 @@ function rulersMysticTransferenceTalent(ctx: AbilityContext): AbilityResult {
     });
 }
 
+function canTriggerMysticTransferenceCopyTalent(ctx: TriggerContext): boolean {
+    if (
+        !ctx.sourceCardUid
+        || ctx.sourceControllerId === undefined
+        || ctx.playerId === ctx.sourceControllerId
+    ) {
+        return false;
+    }
+    const source = findAttachedHost(ctx.state, ctx.sourceCardUid);
+    return source?.action.defId === 'rulers_cosmos_mystic_transference'
+        && getActionControllerId(source.action) === ctx.sourceControllerId
+        && collectMysticTransferenceActionTalents(ctx.state, ctx.sourceControllerId).length > 0;
+}
+
+function rulersMysticTransferenceCopyTalentAtTurnStart(ctx: TriggerContext): TriggerResult {
+    if (!ctx.matchState || !ctx.sourceCardUid || ctx.sourceControllerId === undefined) return { events: [] };
+    const source = findAttachedHost(ctx.state, ctx.sourceCardUid);
+    if (
+        !source
+        || source.action.defId !== 'rulers_cosmos_mystic_transference'
+        || getActionControllerId(source.action) !== ctx.sourceControllerId
+    ) {
+        return { events: [] };
+    }
+    const candidates = collectMysticTransferenceActionTalents(ctx.state, ctx.sourceControllerId);
+    if (candidates.length === 0) return { events: [] };
+    return runtimeToTriggerResult(executeAbilityProgram(mysticTransferenceCopyTalentPromptProgram, {
+        matchState: ctx.matchState,
+        playerId: ctx.sourceControllerId,
+        now: ctx.now,
+        sourceId: 'rulers_cosmos_mystic_transference_copy_talent',
+        sourceCardUid: ctx.sourceCardUid,
+        candidates,
+    }), ctx.matchState);
+}
+
 function rulersFearlessFriendTalent(ctx: AbilityContext): AbilityResult {
     const host = findAttachedHost(ctx.state, ctx.cardUid);
     if (!host) return { events: [] };
@@ -3593,8 +3724,8 @@ function giGeraldsBase(ctx: BaseAbilityContext): BaseAbilityResult {
         optional: true,
     });
     return runtimeToAbilityResult({
+        ...prompt,
         events: [baseAbilityUsed(ctx.playerId, ctx.baseIndex, ctx.baseDefId, ctx.now), ...drawEvents],
-        matchState: prompt.matchState,
     });
 }
 
@@ -3719,6 +3850,14 @@ export function registerHalfTheBattleAbilities(): void {
     registerSimpleAbility('rulers_cosmos_young_noble', 'talent', rulersYoungNobleTalent);
     registerSimpleAbility('rulers_cosmos_dolts_halfwits_fools_morons', 'onPlay', rulersDoltsHalfwitsFoolsMorons);
     registerSimpleAbility('rulers_cosmos_mystic_transference', 'talent', rulersMysticTransferenceTalent);
+    registerTrigger('rulers_cosmos_mystic_transference', 'onTurnStart', rulersMysticTransferenceCopyTalentAtTurnStart, {
+        optional: true,
+        perInstance: true,
+        playerContext: 'sourceController',
+        turnBoundaryScope: 'otherPlayersTurn',
+        canTrigger: canTriggerMysticTransferenceCopyTalent,
+        effectContract: SHAYU_TRIGGER_CONTRACT,
+    });
     registerProtection('rulers_cosmos_powerful_sword', 'affect', powerSwordProtection);
 
     registerSimpleAbility('pearl_images_ruby', 'onPlay', pearlRuby);

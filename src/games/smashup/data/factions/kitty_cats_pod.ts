@@ -59,6 +59,7 @@ export const KITTY_CATS_POD_ACTIONS: ActionCardDef[] = [
         abilityTags: ['ongoing'],
         ongoingTarget: 'minion',
         playNeedsMinion: true,
+        playTargetMinionController: 'self',
         count: 1,
         previewRef: { type: 'atlas', atlasId: SMASHUP_ATLAS_IDS.KITTY_CATS_POD_CARDS, index: 0 },
     },

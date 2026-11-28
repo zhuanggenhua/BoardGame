@@ -571,6 +571,50 @@ test('黄金链拒绝跨跑次、版本及浏览器上下文拼接', () => {
         assert.throws(f.validate, /同源/);
     }
 });
+const useTwoRealContexts = f => {
+    delete f.trace.browserContextId;
+    f.trace.browserContexts = [{ id: 'context-0', playerId: '0' }, { id: 'context-1', playerId: '1' }];
+    f.trace.steps.forEach((step, index) => {
+        const playerId = String(index);
+        for (const snapshot of [step.before, step.after]) {
+            Object.assign(snapshot.visible, { browserContextId: `context-${playerId}`, viewerId: playerId,
+                url: `http://127.0.0.1:6174/play/fixture/match/fixture-match?playerID=${playerId}` });
+            snapshot.authoritative.matchId = f.trace.matchId;
+        }
+    });
+};
+test('黄金链允许同一正式房间的两个真实浏览器席位', () => {
+    const f = makeDistinctFixture(); useTwoRealContexts(f); f.save();
+    assert.doesNotThrow(f.validate);
+});
+test('多浏览器黄金链拒绝其他链更换上下文或房间', () => {
+    for (const change of [
+        { browserContexts: [{ id: 'context-0', playerId: '0' }, { id: 'other', playerId: '1' }] },
+        { matchId: 'other-room' },
+    ]) {
+        const f = makeDistinctFixture(); useTwoRealContexts(f);
+        addBehaviorChain(f, change); f.save();
+        assert.throws(f.validate, /同源|上下文|房间/);
+    }
+});
+test('多浏览器黄金链拒绝用同名房间拼接另一服务来源', () => {
+    const f = makeDistinctFixture(); useTwoRealContexts(f);
+    const steps = structuredClone(f.trace.steps);
+    for (const step of steps) for (const snapshot of [step.before, step.after]) snapshot.visible.url = snapshot.visible.url.replace(':6174', ':9999');
+    addBehaviorChain(f, { steps }); f.save();
+    assert.throws(f.validate, /同源/);
+});
+for (const [name, mutate] of [
+    ['未声明的上下文', f => { f.trace.steps[0].before.visible.browserContextId = 'other'; }],
+    ['上下文和席位不对应', f => { f.trace.steps[1].before.visible.viewerId = '0'; }],
+    ['页面席位与声明不符', f => { f.trace.steps[1].before.visible.url = 'http://127.0.0.1:6174/play/fixture/match/fixture-match?playerID=0'; }],
+    ['中途权威房间变化', f => { f.trace.steps[0].before.authoritative.matchId = 'other'; }],
+    ['中途页面来源变化', f => { f.trace.steps[1].before.visible.url = 'http://127.0.0.1:9999/play/fixture/match/fixture-match?playerID=1'; }],
+    ['重复上下文', f => { f.trace.browserContexts.push({ id: 'context-0', playerId: '1' }); }],
+]) test(`多浏览器黄金链拒绝${name}`, () => {
+    const f = makeDistinctFixture(); useTwoRealContexts(f); mutate(f); f.save();
+    assert.throws(f.validate, /上下文|席位|房间/);
+});
 test('第二链不能借用第一链状态标识来伪装本链已有截图', () => {
     const f = makeDistinctFixture(); addBehaviorChain(f, { uiStates: [{ ...f.trace.uiStates[0], sha256: 'wrong' }] }); f.save();
     assert.throws(f.validate, /缺少实质/);

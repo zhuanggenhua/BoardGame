@@ -5,6 +5,7 @@ import { FATE_EVENTS, FATE_MASTER_BY_ID, FATE_SERVANT_BY_ID, FATE_SITUATIONS } f
 import { fateDeploymentTerrain } from '../../src/games/fate-domination/domain/deployment';
 import { distributeFateRoundEvents, fateSituationEventCounts } from '../../src/games/fate-domination/domain/environmentRules';
 import { createFateAttackDeck } from '../../src/games/fate-domination/domain/setup';
+import { calculateFatePower } from '../../src/games/fate-domination/domain/power';
 import type { LocationId } from '../../src/games/fate-domination/domain/types';
 import { initContext } from '../helpers/common';
 import { createEvidenceScreenshotRun, getEvidenceScreenshotPathInDirectory } from '../framework/evidenceScreenshots';
@@ -77,6 +78,51 @@ const scenarios = [
     { ...cases[0], target: 'workshop', label: '魔术工房', climax: 11, viewportWidth: undefined },
     { ...cases[1], target: null, label: '无可移动地点', climax: 10, viewportWidth: undefined },
 ] as const;
+
+test('在线代表态战斗续行进入迅捷事件战场后实际威力更新', async ({ page, context, baseURL }, testInfo) => {
+    test.setTimeout(150_000);
+    await initContext(context, { skipImageGate: false });
+    await startSourceSession(context, baseURL!);
+    try {
+        const { read } = await openFateRepresentativeBoard(page, context, state => {
+            prepareMovement(state, 'servant-cu-chulainn', 'shinto');
+            const actor = state.core.players['0'];
+            actor.deploymentSlot = null;
+            const cards = [...actor.hand, ...actor.deck];
+            const strength = cards.find(card => card.definitionId === 'cardB1')!;
+            actor.hand = [strength];
+            actor.deck = cards.filter(card => card.id !== strength.id);
+            const event = FATE_EVENTS.find(card => card.id === 'fuyuki_E11')!;
+            state.core.currentEvents.shinto = [event];
+            state.core.battlefield.shinto.eventCards = [event];
+        });
+        await expect(page.getByTestId('fate-pixi-map-canvas-host')).toHaveAttribute('data-map-resource-status', 'ready', { timeout: 45000 });
+        await page.getByRole('button', { name: '选择 战斗续行', exact: true }).click();
+        await page.locator('button[data-card-zone="hand"]').first().click();
+        await page.getByTestId('fate-domination-primary-action').click();
+        await expect.poll(async () => (await read()).core.players['0'].normalAttackPlayed).toBe(true);
+        const power = async () => { const { core } = await read(); return calculateFatePower(core, '0', core.players['0'].activeAttackIds); };
+        await expect.poll(power).toBe(7);
+        const beforePawn = page.getByRole('button', { name: '玩家1位于深山町', exact: true });
+        await expect(beforePawn.getByLabel('威力 7', { exact: true })).toBeVisible();
+        const run = await createEvidenceScreenshotRun(testInfo, { requireChineseName: true });
+        await page.screenshot({ path: getEvidenceScreenshotPathInDirectory(run.stagingDir, '01-移动前深山町威力', { requireChineseName: true }) });
+        await page.getByRole('button', { name: '发动 战斗续行', exact: true }).click();
+        await page.getByTestId('fate-domination-location-shinto').click();
+        await expect.poll(async () => (await read()).core.players['0'].locationId).toBe('shinto');
+        await expect.poll(power).toBe(9);
+        const afterPawn = page.getByRole('button', { name: '玩家1位于新都', exact: true });
+        await expect(afterPawn.getByLabel('威力 9', { exact: true })).toBeVisible();
+        expect((await read()).core.players['0'].mana).toBe(9);
+        await page.screenshot({ path: getEvidenceScreenshotPathInDirectory(run.stagingDir, '02-移动后新都迅捷事件威力', { requireChineseName: true }) });
+        await writeFile(join(run.stagingDir, '规则与结果.json'), JSON.stringify({
+            source: '战斗续行：行动阶段移动至除魔术工房外任意地点；险恶地形：迅捷攻击于此战场威力 +2。来源：中文 CHM 卡图。',
+            before: 7, after: 9, manaAfter: 9, sourceIdentity: await captureEvidenceSourceIdentity(page, 'fate-domination'),
+        }, null, 2));
+    } finally {
+        await releaseSourceSession(context);
+    }
+});
 
 for (const { name, servant, cost, target, label, source, climax, viewportWidth } of scenarios) {
     const scenario = (climax ? `第${climax}回合高潮禁入：${name}／${label}` : `使用${name}到${label}，核对地图和地利`) + (viewportWidth ? `（${viewportWidth}宽）` : '');

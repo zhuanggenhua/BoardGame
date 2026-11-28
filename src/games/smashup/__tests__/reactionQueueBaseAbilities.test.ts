@@ -121,9 +121,12 @@ describe('Reaction queue: base abilities', () => {
     } as any], { shuffle: (a: any[]) => a } as any, matchState);
 
     expect(result.events.some(event => event.type === SU_EVENTS.TRIGGER_QUEUED)).toBe(true);
-    expect(result.events.some(event => event.type === SU_EVENTS.TRIGGER_CONSUMED)).toBe(true);
-    expect(result.events.some(event => event.type === SU_EVENTS.ABILITY_FEEDBACK)).toBe(true);
-    expectNoPrompt(result.matchState!);
+    expect(result.events.some(event => event.type === SU_EVENTS.TRIGGER_CONSUMED)).toBe(false);
+    const committed = { ...result.matchState!, core: applyEvents(core, result.events as any) };
+    const resumed = maybeResolveReactionQueue(committed, { shuffle: (a: any[]) => a } as any, 1)!;
+    expect(resumed.events.some(event => event.type === SU_EVENTS.TRIGGER_CONSUMED)).toBe(true);
+    expect(resumed.events.some(event => event.type === SU_EVENTS.ABILITY_FEEDBACK)).toBe(true);
+    expectNoPrompt(resumed.state);
   });
 
   it('mandatory queued effect is consumed, reduced, and leaves stable final power', () => {
@@ -156,11 +159,14 @@ describe('Reaction queue: base abilities', () => {
     } as any], { shuffle: (items: any[]) => items } as any, makeMatchState(core));
 
     expect(result.events.some(event => event.type === SU_EVENTS.TRIGGER_QUEUED)).toBe(true);
-    expect(result.events.some(event => event.type === SU_EVENTS.TRIGGER_CONSUMED)).toBe(true);
-    expect(result.events.some(event => event.type === SU_EVENTS.POWER_COUNTER_ADDED)).toBe(true);
-    expectNoPrompt(result.matchState!);
+    expect(result.events.some(event => event.type === SU_EVENTS.TRIGGER_CONSUMED)).toBe(false);
+    const committed = { ...result.matchState!, core: applyEvents(core, result.events as any) };
+    const resumed = maybeResolveReactionQueue(committed, { shuffle: (items: any[]) => items } as any, 2)!;
+    expect(resumed.events.some(event => event.type === SU_EVENTS.TRIGGER_CONSUMED)).toBe(true);
+    expect(resumed.events.some(event => event.type === SU_EVENTS.POWER_COUNTER_ADDED)).toBe(true);
+    expectNoPrompt(resumed.state);
 
-    const finalCore = applyEvents(core, result.events as any);
+    const finalCore = applyEvents(committed.core, resumed.events as any);
     expect(finalCore.triggerQueue).toBeUndefined();
     expect(finalCore.bases[0].minions[0].powerCounters).toBe(1);
     expect(getPlayerEffectivePowerOnBase(finalCore, finalCore.bases[0], 0, '0')).toBe(4);
@@ -199,7 +205,9 @@ describe('Reaction queue: base abilities', () => {
       timestamp: 1,
     } as any], { shuffle: (a: any[]) => a, random: () => 0.5, d: () => 1, range: (m: number) => m } as any, matchState);
 
-    const current = getReactionPrompt(result.matchState!);
+    const committed = { ...result.matchState!, core: applyEvents(core, result.events as any) };
+    const resumed = maybeResolveReactionQueue(committed, { shuffle: (a: any[]) => a, random: () => 0.5, d: () => 1, range: (m: number) => m } as any, 1)!;
+    const current = getReactionPrompt(resumed.state);
     expect(getPromptOptions(current).some((option: any) => String(option.label).includes('base_a'))).toBe(true);
     expect(getPromptOptions(current).some((option: any) => String(option.label).includes('test_action_watcher'))).toBe(true);
   });

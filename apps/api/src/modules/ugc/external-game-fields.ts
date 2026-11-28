@@ -7,6 +7,7 @@ type GameFieldInput = Pick<ExternalGameFields, 'url'> & Partial<ExternalGameFiel
 export function validateExternalDetails(data: Partial<ExternalGameFields>) {
     if ((data.minPlayers == null) !== (data.maxPlayers == null)) throw new BadRequestException('请同时填写最少和最多人数，或同时留空');
     if (data.minPlayers != null && data.maxPlayers != null && data.minPlayers > data.maxPlayers) throw new BadRequestException('最少人数不能大于最多人数');
+    if (data.bestPlayers?.length && (data.minPlayers == null || data.maxPlayers == null || data.bestPlayers.some(n => n < data.minPlayers! || n > data.maxPlayers!))) throw new BadRequestException('最佳人数必须在支持人数范围内');
     if (data.authorProfileUrl) validateExternalUrl(data.authorProfileUrl);
 }
 
@@ -25,7 +26,7 @@ export function editableGameFields(data: GameFieldInput, webZipName?: string): E
     const fallbackName = webZipName?.replace(/\.zip$/i, '').trim() || new URL(data.url).hostname;
     return {
         name: data.name?.trim() || Array.from(fallbackName).slice(0, 100).join(''), url: data.url.trim(), category: data.category?.trim() || 'uncategorized',
-        gameMode: data.gameMode,
+        gameMode: data.gameMode, bestPlayers: data.bestPlayers,
         minPlayers: data.minPlayers ?? undefined, maxPlayers: data.maxPlayers ?? undefined, durationMinutes: data.durationMinutes ?? undefined,
         author: data.author?.trim() ?? '', authorProfileUrl: data.authorProfileUrl?.trim() ?? '',
         description: data.description?.trim() ?? '', rules: data.rules ?? '',
@@ -35,11 +36,11 @@ export function editableGameFields(data: GameFieldInput, webZipName?: string): E
 /** 清空可选字段时必须真的移除旧值，避免重新编辑后保留过期人数或时长。 */
 export function gameFieldsUpdate(data: GameFieldInput, webZipName?: string) {
     const fields = editableGameFields(data, webZipName);
-    const { minPlayers, maxPlayers, durationMinutes, gameMode, ...required } = fields;
+    const { minPlayers, maxPlayers, durationMinutes, gameMode, bestPlayers, ...required } = fields;
     return {
-        $set: { ...required, ...(gameMode == null ? {} : { gameMode }), ...(minPlayers == null ? {} : { minPlayers }), ...(maxPlayers == null ? {} : { maxPlayers }),
+        $set: { ...required, ...(bestPlayers?.length ? { bestPlayers } : {}), ...(gameMode == null ? {} : { gameMode }), ...(minPlayers == null ? {} : { minPlayers }), ...(maxPlayers == null ? {} : { maxPlayers }),
             ...(durationMinutes == null ? {} : { durationMinutes }) },
-        $unset: { ...(gameMode == null ? { gameMode: 1 } : {}), ...(minPlayers == null ? { minPlayers: 1 } : {}), ...(maxPlayers == null ? { maxPlayers: 1 } : {}),
+        $unset: { ...(!bestPlayers?.length ? { bestPlayers: 1 } : {}), ...(gameMode == null ? { gameMode: 1 } : {}), ...(minPlayers == null ? { minPlayers: 1 } : {}), ...(maxPlayers == null ? { maxPlayers: 1 } : {}),
             ...(durationMinutes == null ? { durationMinutes: 1 } : {}) },
     };
 }

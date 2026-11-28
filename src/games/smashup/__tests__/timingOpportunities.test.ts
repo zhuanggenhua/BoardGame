@@ -90,7 +90,7 @@ describe('SmashUp timing opportunities', () => {
     it('maps an active mandatory reaction session to a choice-request opportunity', () => {
         const state = withReactionSession(
             makeState({
-                triggerQueue: [makeTrigger()],
+                triggerQueue: [makeTrigger(), makeTrigger({ id: 'trigger-2', sourceDefId: 'pirate_king', sourceCardUid: 'minion-2' })],
             }),
             'mandatory',
         );
@@ -142,7 +142,18 @@ describe('SmashUp timing opportunities', () => {
                 value: { kind: 'trigger', triggerId: 'trigger-1' },
                 displayMode: 'button',
             }),
+            expect.objectContaining({
+                id: 'trigger:trigger-2',
+                value: { kind: 'trigger', triggerId: 'trigger-2' },
+                displayMode: 'button',
+            }),
         ]);
+    });
+
+    it('唯一强制触发由队列自动处理，不额外生成选择', () => {
+        const state = withReactionSession(makeState({ triggerQueue: [makeTrigger()] }), 'mandatory');
+        const result = discoverTimingOpportunities(SmashUpDomain, { state, timing: makeTimingPoint() }, { activeOnly: true, sorted: true });
+        expect(result.opportunities).toEqual([]);
     });
 
     it('does not create a fake optional response when only pass is available', () => {
@@ -160,7 +171,7 @@ describe('SmashUp timing opportunities', () => {
     it('projects SmashUp reaction opportunities through the generic timing opportunity system', () => {
         const state = withReactionSession(
             makeState({
-                triggerQueue: [makeTrigger()],
+                triggerQueue: [makeTrigger(), makeTrigger({ id: 'trigger-2', sourceDefId: 'pirate_king', sourceCardUid: 'minion-2' })],
             }),
             'mandatory',
         );
@@ -208,6 +219,11 @@ describe('SmashUp timing opportunities', () => {
             expect.objectContaining({
                 id: 'trigger:trigger-1',
                 value: { kind: 'trigger', triggerId: 'trigger-1' },
+                displayMode: 'button',
+            }),
+            expect.objectContaining({
+                id: 'trigger:trigger-2',
+                value: { kind: 'trigger', triggerId: 'trigger-2' },
                 displayMode: 'button',
             }),
         ]);

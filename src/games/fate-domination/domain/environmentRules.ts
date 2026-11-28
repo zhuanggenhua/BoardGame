@@ -1,7 +1,7 @@
 import type { FateDominationCore, LocationId, EventCardDefinition, SituationCardDefinition } from './types';
 
 /** Locked CHM situation and Fuyuki event semantics, independent of presentation text. */
-const typesOf = (text: string) => new Set((text.replaceAll('敏捷','迅捷').match(/力量|迅捷|魔术|特殊|宝具/g) ?? []));
+const typesOf = (text: string) => new Set((text.replaceAll('敏捷','迅捷').replaceAll('魔法','魔术').match(/力量|迅捷|魔术|特殊|宝具/g) ?? []));
 const commonType = (types: string[]) => types.length > 0 && [...typesOf(types[0])].some(type => types.every(text => typesOf(text).has(type)));
 const isBattlefield = (location: LocationId | null) => location === 'miyama' || location === 'shinto';
 export const fateNoblePhantasmsForbidden = (situation: SituationCardDefinition) => ['sit7','sit8','sit9'].includes(situation.id);

@@ -1097,7 +1097,7 @@ export const SummonerWarsBoard: React.FC<Props> = ({
 
   const phaseControlsNode = (
     <div className="pointer-events-auto flex flex-col items-end gap-3">
-      <div className="flex gap-2">
+      <div className="flex gap-2 [@media(max-height:600px)]:flex-col [@media(max-height:600px)]:items-end">
         {currentPhase === 'magic' && isMyTurn && interaction.selectedCardsForDiscard.length > 0 && (
           <GameButton onClick={interaction.handleConfirmDiscard} variant="secondary" size="sm" data-testid="sw-confirm-discard">
             {t('action.discardSelected', { count: interaction.selectedCardsForDiscard.length })}

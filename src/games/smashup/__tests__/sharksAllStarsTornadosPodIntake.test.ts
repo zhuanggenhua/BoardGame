@@ -195,6 +195,8 @@ describe('SmashUp Sharks / All-Stars / Tornados POD intake', () => {
             phase: 'play',
             turnNumber: 1,
             activePlayerId: '0',
+            turnOrder: ['0'],
+            currentPlayerIndex: 0,
             players: {
                 '0': { id: '0', deck: [], hand: [], discard: [], victoryPoints: 0 },
             },

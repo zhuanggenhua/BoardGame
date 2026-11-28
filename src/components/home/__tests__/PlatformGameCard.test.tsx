@@ -53,6 +53,17 @@ describe('现代首页卡片悬浮与触控收藏入口', () => {
         expect(open).not.toHaveBeenCalled();
     });
 
+    it('点赞操作显示赞数，点击不打开游戏', () => {
+        const open = vi.fn();
+        const like = vi.fn();
+        render(<PlatformGameCard game={game} mode="discover" favorite={false} favoritePending={false} onOpen={open} onFavorite={() => {}} likeCount={12} liked={false} onLike={like} />);
+        const button = screen.getByRole('button', { name: '点赞：甲游戏' });
+        expect(button.textContent).toContain('12');
+        fireEvent.click(button);
+        expect(like).toHaveBeenCalledWith('one', true);
+        expect(open).not.toHaveBeenCalled();
+    });
+
     it('收到空大厅快照后仍显示零在线和零等待', () => {
         render(<PlatformGameCard game={game} mode="discover" favorite={false} favoritePending={false} onOpen={() => {}} onFavorite={() => {}} hasPlayerCounts />);
         const presence = document.querySelector('.platform-game-presence');

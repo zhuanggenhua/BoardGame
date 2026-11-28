@@ -137,7 +137,10 @@ describe('DIY 小丑 abilities', () => {
         expect(result.success, result.error).toBe(true);
         expect(result.finalState.core.players['0'].actionsPlayed).toBe(1);
         expect(result.finalState.core.players['0'].discard.some(card => card.uid === 'scarf1')).toBe(false);
-        expect(result.finalState.core.players['0'].deck.at(-1)?.uid).toBe('scarf1');
+        expect(result.finalState.core.resolvingActions?.some(entry => entry.card.uid === 'scarf1')).toBe(true);
+        const completed = respondToPromptOption(result.finalState, option => option.value?.skip === true, '结束彩色围巾正文', '0');
+        expect(completed.success, completed.error).toBe(true);
+        expect(completed.finalState.core.players['0'].deck.at(-1)?.uid).toBe('scarf1');
     });
 
     it('彩色围巾从手牌打出时抽两张且不生成额外弃牌选择', () => {
@@ -179,7 +182,7 @@ describe('DIY 小丑 abilities', () => {
         const state = makeMatchState(makeState({
             players: {
                 '0': makePlayer('0', {
-                    hand: [makeCard('scarf-fodder', 'diy_clowns_confetti_bucket', 'action', '0')],
+                    hand: [makeCard('scarf-fodder', 'diy_clowns_confetti_bucket', 'action', '0'), makeCard('scarf-silent', 'diy_clowns_silent_clown', 'minion', '0')],
                     deck: [
                         makeCard('scarf-extra-1', 'diy_clowns_clown_girl', 'minion', '0'),
                         makeCard('scarf-extra-2', 'diy_clowns_silent_clown', 'minion', '0'),
@@ -189,14 +192,11 @@ describe('DIY 小丑 abilities', () => {
                 }),
                 '1': makePlayer('1'),
             },
-            bases: [makeBase('base_a', [makeMinion('scarf-silent', 'diy_clowns_silent_clown', '0', 3)])],
+            bases: [makeBase('base_a', [])],
         }));
 
-        const result = runCommand(state, {
-            type: SU_COMMANDS.PLAY_ACTION,
-            playerId: '0',
-            payload: { cardUid: 'scarf-discard', fromDiscard: true },
-        });
+        const entered = runCommand(state, { type: SU_COMMANDS.PLAY_MINION, playerId: '0', payload: { cardUid: 'scarf-silent', baseIndex: 0 } });
+        const result = respondToPromptOption(entered.finalState, option => option.value?.cardUid === 'scarf-discard', '沉默小丑打出彩色围巾', '0');
 
         expect(result.success, result.error).toBe(true);
         const prompt = getSimpleChoicePrompt(result.finalState, 'diy_clowns_colorful_scarf');
@@ -226,6 +226,7 @@ describe('DIY 小丑 abilities', () => {
         const state = makeMatchState(makeState({
             players: {
                 '0': makePlayer('0', {
+                    hand: [makeCard('scarf-silent-skip', 'diy_clowns_silent_clown', 'minion', '0')],
                     deck: [
                         makeCard('scarf-skip-1', 'diy_clowns_clown_girl', 'minion', '0'),
                         makeCard('scarf-skip-2', 'diy_clowns_silent_clown', 'minion', '0'),
@@ -235,14 +236,11 @@ describe('DIY 小丑 abilities', () => {
                 }),
                 '1': makePlayer('1'),
             },
-            bases: [makeBase('base_a', [makeMinion('scarf-silent-skip', 'diy_clowns_silent_clown', '0', 3)])],
+            bases: [makeBase('base_a', [])],
         }));
 
-        const result = runCommand(state, {
-            type: SU_COMMANDS.PLAY_ACTION,
-            playerId: '0',
-            payload: { cardUid: 'scarf-skip', fromDiscard: true },
-        });
+        const entered = runCommand(state, { type: SU_COMMANDS.PLAY_MINION, playerId: '0', payload: { cardUid: 'scarf-silent-skip', baseIndex: 0 } });
+        const result = respondToPromptOption(entered.finalState, option => option.value?.cardUid === 'scarf-skip', '沉默小丑打出彩色围巾', '0');
         expect(result.success, result.error).toBe(true);
 
         const skipped = respondToPromptOption(
@@ -320,11 +318,11 @@ describe('DIY 小丑 abilities', () => {
             'bucket-draw-4',
         ]);
         expect(resolved.finalState.core.players['0'].discard.map(card => card.uid)).toEqual([
-            'bucket',
             'bucket-card-1',
             'bucket-card-2',
             'bucket-card-3',
             'bucket-card-4',
+            'bucket',
         ]);
         expect(resolved.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['bucket-draw-5']);
         expect(resolved.finalState.sys?.interaction?.current).toBeUndefined();
@@ -431,22 +429,18 @@ describe('DIY 小丑 abilities', () => {
         const state = makeMatchState(makeState({
             players: {
                 '0': makePlayer('0', {
+                    hand: [makeCard('pie-own-discard', 'diy_clowns_silent_clown', 'minion', '0')],
                     discard: [makeCard('pie-discard', 'diy_clowns_pie_in_the_face', 'action', '0')],
-                    minionsPlayed: 1,
                 }),
                 '1': makePlayer('1'),
             },
             bases: [makeBase('base_a', [
-                makeMinion('pie-own-discard', 'diy_clowns_silent_clown', '0', 3),
                 makeMinion('pie-opponent-discard', 'diy_clowns_slapstick_clown', '1', 5),
             ])],
         }));
 
-        const played = runCommand(state, {
-            type: SU_COMMANDS.PLAY_ACTION,
-            playerId: '0',
-            payload: { cardUid: 'pie-discard', fromDiscard: true },
-        });
+        const entered = runCommand(state, { type: SU_COMMANDS.PLAY_MINION, playerId: '0', payload: { cardUid: 'pie-own-discard', baseIndex: 0 } });
+        const played = respondToPromptOption(entered.finalState, option => option.value?.cardUid === 'pie-discard', '沉默小丑打出馅饼', '0');
         expect(played.success, played.error).toBe(true);
         const prompt = getSimpleChoicePrompt(played.finalState, 'diy_clowns_pie_in_the_face');
         expect(prompt.autoResolveIfSingle).toBe(false);
@@ -568,6 +562,7 @@ describe('DIY 小丑 abilities', () => {
             players: {
                 '0': makePlayer('0', {
                     actionLimit: 0,
+                    hand: [makeCard('silent1', 'diy_clowns_silent_clown', 'minion', '0')],
                     discard: [makeCard('scarf1', 'diy_clowns_colorful_scarf', 'action', '0')],
                     deck: [
                         makeCard('draw1', 'diy_clowns_clown_girl', 'minion', '0'),
@@ -576,22 +571,18 @@ describe('DIY 小丑 abilities', () => {
                 }),
                 '1': makePlayer('1'),
             },
-            bases: [makeBase('base_a', [makeMinion('silent1', 'diy_clowns_silent_clown', '0', 3)])],
+            bases: [makeBase('base_a', [])],
         }));
 
-        const option = getDiscardActionPlayOptions(state.core, '0').find(entry => entry.card.uid === 'scarf1');
-        expect(option?.targetMode).toBe('none');
-        expect(option?.consumesNormalLimit).toBe(false);
-
-        const result = runCommand(state, {
-            type: SU_COMMANDS.PLAY_ACTION,
-            playerId: '0',
-            payload: { cardUid: 'scarf1', fromDiscard: true },
-        });
+        const played = runCommand(state, { type: SU_COMMANDS.PLAY_MINION, playerId: '0', payload: { cardUid: 'silent1', baseIndex: 0 } });
+        expect(played.success, played.error).toBe(true);
+        const result = respondToPromptOption(played.finalState, option => option.value?.cardUid === 'scarf1', '沉默小丑打出行动', '0');
         expect(result.success, result.error).toBe(true);
         expect(result.finalState.core.players['0'].actionsPlayed).toBe(0);
-        expect(result.finalState.core.players['0'].deck.at(-1)?.uid).toBe('scarf1');
-        expect(result.finalState.core.players['0'].usedDiscardPlayAbilities?.some(id => id.startsWith('diy_clowns_silent_clown:'))).toBe(true);
+        expect(result.finalState.core.resolvingActions?.some(entry => entry.card.uid === 'scarf1')).toBe(true);
+        const finished = respondToPromptOption(result.finalState, option => option.value?.skip === true, '彩色围巾跳过弃牌', '0');
+        expect(finished.success, finished.error).toBe(true);
+        expect(finished.finalState.core.players['0'].deck.at(-1)?.uid).toBe('scarf1');
     });
 
     it('跳舞小丑天赋先让玩家决定是否打出随机选择的标准行动', () => {
@@ -635,9 +626,41 @@ describe('DIY 小丑 abilities', () => {
         );
         expect(resolved.success, resolved.error).toBe(true);
         expect(result.finalState.core.players['0'].actionsPlayed).toBe(0);
-        expect(resolved.finalState.core.players['0'].deck.at(-1)?.uid).toBe('scarf1');
+        expect(getPromptSourceId(getFirstPrompt(resolved.finalState))).toBe('diy_clowns_colorful_scarf');
+        expect(resolved.finalState.core.resolvingActions?.some(entry => entry.card.uid === 'scarf1')).toBe(true);
+        expect(resolved.finalState.core.players['0'].deck.some(card => card.uid === 'scarf1')).toBe(false);
         expect(resolved.finalState.core.players['0'].discard.some(card => card.uid === 'scarf1')).toBe(false);
-        expect(resolved.events.some(event => event.type === SU_EVENTS.CARD_TO_DECK_BOTTOM)).toBe(true);
+        const finished = respondToPromptOption(
+            JSON.parse(JSON.stringify(resolved.finalState)), option => option.value?.skip === true,
+            '彩色围巾跳过弃牌', '0', defaultTestRandom,
+        );
+        expect(finished.success, finished.error).toBe(true);
+        expect(finished.finalState.core.players['0'].deck.at(-1)?.uid).toBe('scarf1');
+        expect(finished.finalState.core.resolvingActions?.some(entry => entry.card.uid === 'scarf1')).toBe(false);
+        expect(finished.events.some(event => event.type === SU_EVENTS.CARD_TO_DECK_BOTTOM)).toBe(true);
+    });
+
+    it('跳舞小丑额外行动先开放反制，恢复后被反制的原牌进入牌库底', () => {
+        const state = makeMatchState(makeState({ players: {
+            '0': makePlayer('0', { discard: [
+                makeCard('scarf1', 'diy_clowns_colorful_scarf', 'action', '0'),
+                makeCard('bucket1', 'diy_clowns_confetti_bucket', 'action', '0'),
+            ], deck: [makeCard('draw1', 'diy_clowns_clown_girl', 'minion', '0')] }),
+            '1': makePlayer('1', { hand: [makeCard('counter', 'geeks_force_of_wil', 'action', '1')] }),
+        }, bases: [makeBase('base_a', [makeMinion('dancing1', 'diy_clowns_dancing_clown', '0', 4)])] }));
+        const talent = runCommand(state, { type: SU_COMMANDS.USE_TALENT, playerId: '0', payload: { minionUid: 'dancing1', baseIndex: 0 } });
+        expect(talent.success, talent.error).toBe(true);
+        const played = respondToPromptOption(talent.finalState, option => option.value?.cardUid === 'scarf1', '打出随机行动', '0');
+        expect(played.success, played.error).toBe(true);
+        expect(getFirstPrompt(played.finalState).playerId).toBe('1');
+        expect(played.finalState.core.resolvingActions?.filter(entry => entry.card.uid === 'scarf1')).toHaveLength(1);
+        expect(played.finalState.core.players['0'].hand).toHaveLength(0);
+        const countered = respondToPromptOption(JSON.parse(JSON.stringify(played.finalState)), option => option.value?.cardUid === 'counter', '使用反制', '1');
+        expect(countered.success, countered.error).toBe(true);
+        expect(countered.finalState.core.players['0'].deck.at(-1)?.uid).toBe('scarf1');
+        expect(countered.finalState.core.players['0'].discard.some(card => card.uid === 'scarf1')).toBe(false);
+        expect(countered.finalState.core.resolvingActions?.some(entry => entry.card.uid === 'scarf1') ?? false).toBe(false);
+        expect(countered.events.some(event => event.type === SU_EVENTS.CARDS_DRAWN)).toBe(false);
     });
 
     it('跳舞小丑选择跳过时不打出行动，随机行动仍留在弃牌堆', () => {
@@ -862,24 +885,23 @@ describe('DIY 小丑 abilities', () => {
             payload: { cardUid: 'academy-minion-1', baseIndex: 0 },
         });
         expect(first.success, first.error).toBe(true);
-        const queued = first.events.find((event): event is TriggerQueuedEvent =>
+        expect(first.events.some(event => event.type === SU_EVENTS.TRIGGER_QUEUED
+            && event.payload.triggers.some(trigger => trigger.sourceDefId === 'base_diy_clowns_clown_academy'))).toBe(false);
+        const afterOnPlay = respondToPromptOption(first.finalState, option => option.value?.skip === true,
+            '跳过沉默小丑的出牌能力', '0', defaultTestRandom);
+        expect(afterOnPlay.success, afterOnPlay.error).toBe(true);
+        const queued = afterOnPlay.events.find((event): event is TriggerQueuedEvent =>
             event.type === SU_EVENTS.TRIGGER_QUEUED
             && event.payload.triggers.some(trigger => trigger.sourceDefId === 'base_diy_clowns_clown_academy'),
         );
         expect(queued).toBeDefined();
 
-        const prompted = maybeResolveReactionQueue(
-            makeMatchState({ ...first.finalState.core, triggerQueue: queued!.payload.triggers }),
-            defaultTestRandom,
-            1,
-        );
-        expect(prompted).toBeDefined();
-        const reactionPrompt = getSimpleChoicePrompt(prompted!.state, 'smashup_reaction_choose');
+        const reactionPrompt = getSimpleChoicePrompt(afterOnPlay.finalState, 'smashup_reaction_choose');
         expect(reactionPrompt.options.some(option => option.value?.triggerId?.includes('base_diy_clowns_clown_academy'))).toBe(true);
         expect(reactionPrompt.options.some(option => option.value?.kind === 'pass')).toBe(true);
 
         const accepted = respondToPromptOption(
-            prompted!.state,
+            afterOnPlay.finalState,
             option => option.value?.triggerId?.includes('base_diy_clowns_clown_academy'),
             '接受小丑学院回收标准行动',
             '0',
@@ -928,18 +950,18 @@ describe('DIY 小丑 abilities', () => {
             payload: { cardUid: 'academy-skip-minion', baseIndex: 0 },
         });
         expect(first.success, first.error).toBe(true);
-        const queued = first.events.find((event): event is TriggerQueuedEvent =>
+        expect(first.events.some(event => event.type === SU_EVENTS.TRIGGER_QUEUED
+            && event.payload.triggers.some(trigger => trigger.sourceDefId === 'base_diy_clowns_clown_academy'))).toBe(false);
+        const afterOnPlay = respondToPromptOption(first.finalState, option => option.value?.skip === true,
+            '跳过沉默小丑的出牌能力', '0', defaultTestRandom);
+        expect(afterOnPlay.success, afterOnPlay.error).toBe(true);
+        const queued = afterOnPlay.events.find((event): event is TriggerQueuedEvent =>
             event.type === SU_EVENTS.TRIGGER_QUEUED
             && event.payload.triggers.some(trigger => trigger.sourceDefId === 'base_diy_clowns_clown_academy'),
         );
         expect(queued).toBeDefined();
-        const prompted = maybeResolveReactionQueue(
-            makeMatchState({ ...first.finalState.core, triggerQueue: queued!.payload.triggers }),
-            defaultTestRandom,
-            1,
-        );
         const skipped = respondToPromptOption(
-            prompted!.state,
+            afterOnPlay.finalState,
             option => option.value?.kind === 'pass',
             '跳过小丑学院',
             '0',

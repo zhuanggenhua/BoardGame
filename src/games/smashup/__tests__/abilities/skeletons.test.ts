@@ -10,6 +10,7 @@ import { maybeResolveReactionQueue } from '../../domain/reactionQueue';
 import { reduce } from '../../domain/reduce';
 import { validate } from '../../domain/commands';
 import { startSmashUpReactionSession } from '../../domain/reactionSession';
+import { readActionResolutionOrigin } from '../../domain/actionEffectProvenance';
 import {
     makeMinion,
     makeCard,
@@ -408,8 +409,19 @@ describe('Skeletons abilities', () => {
         );
         expect(used.success).toBe(true);
         const prompt = getSimpleChoicePrompt(used.finalState, 'skeletons_burst_forth');
+        expect(readActionResolutionOrigin(prompt)).toMatchObject({ cardUid: 'burst-1', playerId: '0' });
+        const playedEvent = used.events.find(event => event.type === SU_EVENTS.ACTION_PLAYED);
+        expect(readActionResolutionOrigin(prompt)?.instanceId).toBe(
+            `burst-1:0:${playedEvent?.timestamp}:${(playedEvent?.payload as { actionPlayOrdinal?: number })?.actionPlayOrdinal}`,
+        );
         expect(getPromptOptions(prompt).some((entry: any) => entry.value?.cardUid === 'buried-a' && entry.value?.baseIndex === 0)).toBe(true);
         expect(getPromptOptions(prompt).some((entry: any) => entry.value?.baseIndex === 1)).toBe(false);
+        const restored = JSON.parse(JSON.stringify(used.finalState));
+        const restoredPrompt = getSimpleChoicePrompt(restored, 'skeletons_burst_forth');
+        const option = getPromptOptions(restoredPrompt).find((entry: any) => entry.value?.cardUid === 'buried-a');
+        const resolved = respondToPrompt(restored, option.id, '0', defaultTestRandom);
+        expect(resolved.success, resolved.error).toBe(true);
+        expect(resolved.events.some(event => readActionResolutionOrigin(event)?.cardUid === 'burst-1')).toBe(true);
     });
 
     it('skeletons_graveyard 天赋挖掘后若是随从会进入可选 +1 指示物交互', () => {

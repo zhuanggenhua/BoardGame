@@ -28,6 +28,8 @@
     <p id="size" hidden></p>
     <div id="board" aria-label="棋盘" hidden></div>
     <button id="room-ready" type="button" hidden>准备</button>
+    <button id="report-example" type="button" hidden>提交示例分数</button>
+    <p id="result-status" role="status" hidden></p>
 </main>
 <script>
 const status = document.getElementById('status');
@@ -83,10 +85,19 @@ async function connect() {
         onStart(room) {
             started = true;
             render(room);
+            document.getElementById('report-example').hidden = room.seatId !== room.hostSeatId || typeof client.reportResults !== 'function';
         },
         onClose: showError,
     });
     render(await client.ready);
+    document.getElementById('report-example').addEventListener('click', async () => {
+        const button = document.getElementById('report-example');
+        button.disabled = true;
+        try {
+            await client.reportResults(client.room.players.map((player, index) => ({ seatId: player.seatId, score: (index + 1) * 10 })));
+            showText('result-status', '示例分数已提交');
+        } catch (error) { showText('result-status', '提交失败：' + error.message); button.disabled = false; }
+    });
     readyButton.addEventListener('click', () => {
         const room = client.room;
         const me = room?.players.find(player => player.seatId === room.seatId);

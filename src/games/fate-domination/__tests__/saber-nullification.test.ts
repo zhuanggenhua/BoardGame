@@ -6,7 +6,10 @@ import { calculateFatePower } from '../domain/power';
 import type { FateDominationCommand } from '../domain/types';
 import { engineConfig } from '../game';
 
-it('对魔力与风王结界只归零同场对手的对应属性，并在换轮时失效', () => {
+it.each([
+    { situationId: 'sit1', magicBonus: 0 },
+    { situationId: 'sit6', magicBonus: 2 },
+])('对魔力与风王结界在局势 $situationId 下只归零同场对手的对应属性，并在换轮时失效', ({ situationId, magicBonus }) => {
     const ids = ['0', '1', '2', '3'];
     const random = createSeededRandom('saber-nullification');
     const core = FateDominationDomain.setup(ids, random);
@@ -14,7 +17,7 @@ it('对魔力与风王结界只归零同场对手的对应属性，并在换轮�
     core.phase = 'battle';
     core.currentPlayerId = '0';
     core.turnOrder = ids;
-    core.situation = FATE_SITUATIONS.find(situation => situation.id === 'sit1')!;
+    core.situation = FATE_SITUATIONS.find(situation => situation.id === situationId)!;
     core.currentEvents = { miyama: [], shinto: [] };
     core.battlefield.miyama = { ...core.battlefield.miyama, playerIds: ['0', '1', '2'], eventCards: [] };
     core.battlefield.shinto = { ...core.battlefield.shinto, playerIds: ['3'], eventCards: [] };
@@ -39,7 +42,7 @@ it('对魔力与风王结界只归零同场对手的对应属性，并在换轮�
     };
 
     submit({ type: 'PLAY_SKILL', playerId: '0', payload: { skillId: counterMagic.id } });
-    expect(['1', '2'].map(id => initial[id] - power(id))).toEqual([FATE_ATTACK_BY_ID.cardA1.basePower, FATE_ATTACK_BY_ID.cardA1.basePower]);
+    expect(['1', '2'].map(id => initial[id] - power(id))).toEqual([FATE_ATTACK_BY_ID.cardA1.basePower + magicBonus, FATE_ATTACK_BY_ID.cardA1.basePower + magicBonus]);
     submit({ type: 'PLAY_SKILL', playerId: '0', payload: { skillId: invisibleAir.id } });
     expect(['1', '2'].map(power)).toEqual([FATE_ATTACK_BY_ID.cardQ2.basePower, FATE_ATTACK_BY_ID.cardQ2.basePower]);
     expect(power('0')).toBe(initial['0']);

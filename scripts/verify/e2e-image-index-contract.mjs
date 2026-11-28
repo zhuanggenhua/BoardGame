@@ -430,22 +430,47 @@ const validateDistinctUIEvidence = ({ manifest, index, outOfScopeMedia, projectR
         if (chain.requiredSteps.some(id => !stepIds.has(id))) throw new Error('行为链缺少必要动作');
         const requiredOrder = chain.requiredSteps.map(id => trace.steps.findIndex(step => step.id === id));
         if (requiredOrder.some((position, i) => i > 0 && position <= requiredOrder[i - 1])) throw new Error('必要动作顺序不一致');
+        let contextIdentity;
+        let roomOrigin;
         if (manifest.evidenceCategory === 'golden') {
-            assertString(trace.browserContextId, '黄金链浏览器上下文');
             assertString(trace.matchId, '黄金链在线房间 matchId');
             const route = `/play/${encodeURIComponent(trace.gameId)}/match/${encodeURIComponent(trace.matchId)}`;
+            if (trace.browserContexts !== undefined) {
+                if (!Array.isArray(trace.browserContexts) || !trace.browserContexts.length || trace.browserContextId !== undefined) throw new Error('黄金链浏览器上下文声明无效');
+                const contexts = new Map();
+                for (const context of trace.browserContexts) {
+                    assertString(context.id, '浏览器上下文标识');
+                    assertString(context.playerId, '浏览器席位');
+                    if (contexts.has(context.id)) throw new Error('黄金链浏览器上下文重复');
+                    contexts.set(context.id, context.playerId);
+                }
+                contextIdentity = JSON.stringify([...contexts.entries()].sort(([a], [b]) => a.localeCompare(b)));
+                for (const step of trace.steps) for (const snapshot of [step.before, step.after]) {
+                    const visible = snapshot.visible;
+                    const url = typeof visible.url === 'string' && URL.canParse(visible.url) ? new URL(visible.url) : null;
+                    if (!url || !['http:', 'https:'].includes(url.protocol) || url.pathname !== route
+                        || snapshot.authoritative.matchId !== trace.matchId || contexts.get(visible.browserContextId) !== visible.viewerId
+                        || url.searchParams.get('playerID') !== visible.viewerId) throw new Error('黄金链步骤的上下文、席位或正式在线房间不一致');
+                    if (roomOrigin && roomOrigin !== url.origin) throw new Error('黄金链步骤的正式在线房间来源不一致');
+                    roomOrigin = url.origin;
+                }
+            } else {
+                assertString(trace.browserContextId, '黄金链浏览器上下文');
+                contextIdentity = JSON.stringify([['legacy', trace.browserContextId]]);
+            }
             for (const step of [trace.steps[0], trace.steps.at(-1)]) {
                 const url = URL.canParse(step.after.visible.url) ? new URL(step.after.visible.url) : null;
                 if (!url || !['http:', 'https:'].includes(url.protocol) || url.pathname !== route
                     || step.after.authoritative.matchId !== trace.matchId) throw new Error('黄金链首尾必须是同一正式在线房间及其服务端状态');
             }
             const first = traces.values().next().value?.trace;
-            if (first && ['sourceRun', 'sourceRevision', 'browserContextId'].some(key => first[key] !== trace[key])) throw new Error('黄金链必须同源同浏览器上下文');
+            const firstRecord = traces.values().next().value;
+            if (first && (['sourceRun', 'sourceRevision', 'matchId'].some(key => first[key] !== trace[key]) || firstRecord.contextIdentity !== contextIdentity || (roomOrigin && firstRecord.roomOrigin !== roomOrigin))) throw new Error('黄金链必须同源同浏览器上下文和房间');
             const terminal = trace.steps.find(step => step.id === trace.terminalStepId);
             if (!terminal || terminal !== trace.steps.at(-1) || terminal.after.authoritative.gameOver !== true || terminal.after.visible.gameOver !== true || !terminal.assertions.some(assertion => assertion.name === 'terminal-gameover' && assertion.actual === true && assertion.expected === true)) throw new Error('黄金链缺少正式终局断言');
         }
         if (!Array.isArray(trace.uiStates)) throw new Error('行为链缺少独特界面状态清单');
-        traces.set(chain.chainId, { trace, stepIds });
+        traces.set(chain.chainId, { trace, stepIds, contextIdentity, roomOrigin });
     }
     const meaningfulChanges = new Set(['layout', 'panel', 'interaction-mode', 'target-highlight', 'error', 'empty', 'animation-phase']);
     for (const entry of index.media) {

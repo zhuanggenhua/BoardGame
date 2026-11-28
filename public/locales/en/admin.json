@@ -1,4 +1,12 @@
 {
+  "feedbackSources": {
+    "home": "Back to home",
+    "title": "Game source",
+    "all": "All",
+    "platform": "Platform games",
+    "external": "External games",
+    "externalFeedback": "External game feedback"
+  },
   "feedback": {
     "title": "Feedback",
     "count": "{{count}} items",

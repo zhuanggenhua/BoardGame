@@ -17,7 +17,6 @@ import type {
     CardsDiscardedEvent,
     CardOrTitanChoiceValue,
 } from '../domain/types';
-import { buildValidatedOngoingDetachEvents } from '../domain/ongoingDetach';
 import {
     buildActionMinionTargetOptions, buildBaseTargetOptions, buildMinionTargetOptions, buildPlayerTargetOptions, getMinionPower,
     grantContextualExtraMinion, grantExtraMinion, shuffleBaseDeck,
@@ -285,16 +284,7 @@ function createAlienSupremeOverlordProgramContext(ctx: AbilityContext): AlienMin
 }
 
 function createAlienCollectorProgramContext(ctx: AbilityContext): AlienMinionPromptContext {
-    const targets = collectAlienMinionTargets(ctx.state).filter(target => {
-        const base = ctx.state.bases[target.baseIndex];
-        const minion = base?.minions.find(candidate => candidate.uid === target.uid);
-        if (!minion) return false;
-        const isPod = ctx.defId === 'alien_collector_pod';
-        if (!isPod && (minion.defId === 'alien_collector' || minion.defId === 'alien_collector_pod')) {
-            return false;
-        }
-        return getMinionPower(ctx.state, minion, target.baseIndex) <= 3;
-    });
+    const targets = buildAlienCollectorTargets(ctx.state, ctx.baseIndex);
     return createAlienMinionPromptContext(
         ctx,
         targets,
@@ -399,26 +389,17 @@ function buildAlienTerraformReplacementEvents(
     const base = core.bases[baseIndex];
     if (!base) return [];
 
-    const events: SmashUpEvent[] = [];
-    for (const action of base.ongoingActions) {
-        events.push(...buildValidatedOngoingDetachEvents(core, {
-            cardUid: action.uid,
-            reason: 'alien_terraform',
-            now: timestamp,
-            expectedLocation: 'base',
-        }));
-    }
-
-    events.push({
+    const events: SmashUpEvent[] = [{
         type: SU_EVENTS.BASE_REPLACED,
         payload: {
             baseIndex,
             oldBaseDefId,
             newBaseDefId,
             keepCards: true,
+            keepTitans: true,
         },
         timestamp,
-    } as BaseReplacedEvent);
+    } as BaseReplacedEvent];
 
     const remainingDeck = core.baseDeck.filter(id => id !== newBaseDefId);
     const deckWithOld = [...remainingDeck, oldBaseDefId];
@@ -453,18 +434,11 @@ function buildAlienProbeHandOptions(
 function buildAlienCollectorTargets(
     core: SmashUpCore,
     baseIndex: number,
-    sourceDefId: string,
 ): AlienMinionTarget[] {
     const base = core.bases[baseIndex];
     if (!base) return [];
-    const isPod = sourceDefId === 'alien_collector_pod';
     return base.minions
-        .filter(minion => {
-            if (!isPod && (minion.defId === 'alien_collector' || minion.defId === 'alien_collector_pod')) {
-                return false;
-            }
-            return getMinionPower(core, minion, baseIndex) <= 3;
-        })
+        .filter(minion => getMinionPower(core, minion, baseIndex) <= 3)
         .map(minion => {
             const def = getCardDef(minion.defId) as MinionCardDef | undefined;
             return {
@@ -649,7 +623,6 @@ const alienCollectorPromptProgram = createPromptProgram<AlienMinionPromptContext
                 buildAlienCollectorTargets(
                     context.matchState.core,
                     context.sourceBaseIndex ?? -1,
-                    context.sourceDefId ?? 'alien_collector',
                 ),
                 {
                     state: context.matchState.core,

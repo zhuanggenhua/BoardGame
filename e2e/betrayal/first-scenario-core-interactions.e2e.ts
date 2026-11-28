@@ -5,6 +5,7 @@ import {
 } from "../helpers/common";
 import {
   clickBetrayalSceneFigure,
+  getBetrayalSceneFigurePoint,
   createFirstScenarioReadyToLearnAboutJackRuntimeCore,
   createFirstScenarioReadyToExorciseRuntimeCore,
   createFirstScenarioReadyToStudyExorcismRuntimeCore,
@@ -15,6 +16,7 @@ import {
   saveScreenshot,
   setHarnessRandomQueue,
   waitForBetrayalPageReady,
+  waitForPhysicalDiceSettled,
 } from "./betrayalTestHelpers";
 
 const EVIDENCE_DIR = "evidence/山屋惊魂-首剧本核心交互";
@@ -1023,19 +1025,48 @@ test.describe("山屋惊魂首剧本核心交互补充", () => {
       page,
       [0.99, 0.99, 0.99, 0.99, 0.01, 0.01, 0.01, 0.01],
     );
-    await traitorMapTarget.hover({ force: true });
-    await page.mouse.wheel(0, -900);
+    const actor = page.getByTestId("betrayal-room-occupant-basement-east-0");
+    await expect(traitorMapTarget).toHaveAttribute("data-tutorial-screen-bounds", /\S/);
+    const readWidth = async () => {
+      const bounds = (await traitorMapTarget.getAttribute("data-tutorial-screen-bounds"))?.split(",").map(Number);
+      return bounds ? bounds[2] - bounds[0] : 0;
+    };
+    const beforeZoom = await readWidth();
+    expect(beforeZoom).toBeGreaterThan(0);
+    const targetPoint = await getBetrayalSceneFigurePoint(traitorMapTarget);
+    await page.mouse.move(targetPoint.x, targetPoint.y);
+    await page.mouse.wheel(0, -1200);
+    await expect.poll(readWidth).toBeGreaterThan(beforeZoom * 1.4);
+    await expect(actor).toHaveAttribute("data-tutorial-screen-bounds", /\S/);
+    const actualBounds = await Promise.all([actor, traitorMapTarget].map(async figure =>
+      (await figure.getAttribute("data-tutorial-screen-bounds"))!.split(",").map(Number)));
+    for (const [left, top, right, bottom] of actualBounds) {
+      expect(left).toBeGreaterThanOrEqual(0);
+      expect(top).toBeGreaterThanOrEqual(0);
+      expect(right).toBeLessThanOrEqual(1600);
+      expect(bottom).toBeLessThanOrEqual(900);
+    }
+    await page.screenshot({ path: "test-results/betrayal-melee-player-zoom.png" });
     await clickBetrayalSceneFigure(traitorMapTarget);
-    await expect(page.getByTestId("betrayal-room-grid")).toHaveAttribute("data-combat-motion", "attack");
+    await expect(page.getByTestId("betrayal-room-grid")).not.toHaveAttribute("data-combat-motion", "attack");
     await expect(
       page.getByTestId("betrayal-room-latest-feedback"),
     ).toContainText(/攻击|造成|physical damage|击倒/);
     await expect(page.getByTestId("betrayal-recent-roll-panel")).toBeVisible();
+    await Promise.all([
+      waitForPhysicalDiceSettled(page.getByTestId("betrayal-recent-roll-panel")),
+      expect(page.getByTestId("betrayal-room-grid")).toHaveAttribute("data-combat-motion", "attack", { timeout: 15000 }),
+      expect(page.getByTestId("betrayal-attack-impact-map-2")).toHaveAttribute("data-attack-impact-role", "defender", { timeout: 15000 }),
+    ]);
+    await expect(page.getByTestId("betrayal-attack-impact-map-0")).toHaveCount(0);
     await expect(
       page.getByTestId("betrayal-room-focus-target"),
       "攻击或怪物移动投骰未确认前，不得提前显示驱散杰克之灵等下一动作提示",
     ).toHaveCount(0);
     await saveScreenshot(page, ATTACK_DONE_SCREENSHOT);
+    // 保留攻击命中后的完整动作和稳定收口，供录屏独立审查。
+    await page.waitForTimeout(1600);
+    await expect(page.getByTestId("betrayal-room-grid")).not.toHaveAttribute("data-combat-motion", "attack");
 
     assertNoFatalFrontendErrors([
       {
@@ -1044,4 +1075,34 @@ test.describe("山屋惊魂首剧本核心交互补充", () => {
       },
     ]);
   });
+
+  for (const [label, randomQueue, damagedPlayer, role] of [
+    ["反伤", [0.01, 0.01, 0.01, 0.01, 0.5, 0.01, 0.01, 0.01], "0", "attacker"],
+    ["平手", [0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01], null, null],
+  ] as const) {
+    test(`segment：英雄近战${label}结果按实际受伤方反馈`, async ({ page, context }) => {
+      test.setTimeout(120000);
+      await openBetrayalBoard(page, context);
+      await injectCore(page, createHeroAttackTraitorReadyRuntimeCore());
+      await expect(page.getByTestId("betrayal-action-attackTraitor")).toBeVisible();
+      await page.getByTestId("betrayal-action-attackTraitor").click();
+      const target = page.getByTestId("betrayal-room-occupant-basement-east-2");
+      await expect(target).toHaveAttribute("data-direct-target", "true");
+      const point = await getBetrayalSceneFigurePoint(target);
+      await page.mouse.move(point.x, point.y);
+      await page.mouse.wheel(0, -1200);
+      await setHarnessRandomQueue(page, [...randomQueue]);
+      await clickBetrayalSceneFigure(target);
+      const panel = page.getByTestId("betrayal-recent-roll-panel");
+      await expect(panel).toBeVisible();
+      await waitForPhysicalDiceSettled(panel);
+      if (damagedPlayer) {
+        await expect(page.getByTestId(`betrayal-attack-impact-map-${damagedPlayer}`)).toHaveAttribute("data-attack-impact-role", role!);
+        await expect(page.getByTestId("betrayal-attack-impact-map-2")).toHaveCount(0);
+      } else {
+        await expect(page.locator('[data-testid^="betrayal-attack-impact-map-"]')).toHaveCount(0);
+      }
+      await page.waitForTimeout(1600);
+    });
+  }
 });

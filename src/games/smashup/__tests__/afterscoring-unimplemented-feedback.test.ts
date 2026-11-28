@@ -71,8 +71,8 @@ describe('afterScoring 未注册 trigger 守门', () => {
         const consumedEvents = result.events.filter(event => event.type === SU_EVENTS.SPECIAL_AFTER_SCORING_CONSUMED);
 
         expect(feedbackEvents).toHaveLength(1);
-        expect((feedbackEvents[0] as any).payload.sourceDefId).toBe('unknown_after_scoring_special');
+        expect(feedbackEvents[0].payload).toMatchObject({ playerId: '0', messageKey: 'actionLog.ability_not_implemented' });
         expect(consumedEvents).toHaveLength(1);
-        expect((consumedEvents[0] as any).payload.cardUid).toBe('card-1');
+        expect(consumedEvents[0].payload).toMatchObject({ sourceDefId: 'unknown_after_scoring_special', cardUid: 'card-1' });
     });
 });

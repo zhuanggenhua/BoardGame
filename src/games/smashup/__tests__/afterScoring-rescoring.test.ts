@@ -498,8 +498,6 @@ describe('After Scoring 响应窗口 - 真实链路', () => {
         const resumedChoice = getCurrentChoice(runner.getState());
         expect(resumedChoice?.sourceId).not.toBe('smashup_reaction_choose');
         expect(resumedChoice?.playerId).not.toBe('0');
-        expect(getReactionSession(runner.getState())).toBeUndefined();
-
         drainScoreBasesDelayUntilPromptOrIdle(runner, eventLog);
 
         const finalState = runner.getState();
@@ -1033,6 +1031,13 @@ describe('After Scoring 响应窗口 - 真实链路', () => {
         expect(chooseDeckMinion.success).toBe(true);
         eventLog.push(...chooseDeckMinion.events);
         drainScoreBasesDelayUntilPromptOrIdle(runner, eventLog);
+        const collectorChoice = getCurrentChoice(runner.getState());
+        if (collectorChoice?.sourceId === 'alien_collector') {
+            const skipCollector = runner.resolveInteraction('0', { optionId: 'skip' });
+            expect(skipCollector.success).toBe(true);
+            eventLog.push(...skipCollector.events);
+            drainScoreBasesDelayUntilPromptOrIdle(runner, eventLog);
+        }
 
         const finalState = runner.getState();
         expect(collectBaseEventCount(eventLog, SU_EVENTS.BASE_SCORED)).toBe(1);

@@ -66,6 +66,7 @@ async function clickUnavailableCard(page: Page, card: Locator, id: string) {
 const scenarios = [
     { mode: 'zero', name: '取消清除暂存，重开后可确认零张' },
     { mode: 'one', name: '单张实付且高威力牌不可追加' },
+    { mode: 'finish', name: '一次确认追加并结束行动' },
     { mode: 'three', name: '三张上限，拒绝第四张且确认后只扣实际费用' },
     { mode: 'unaffordable', name: '魔力不足给出拒绝提示，取消保留发动机会' },
     { mode: 'no-candidate', name: '没有可追加手牌时直接结算，仍可结束行动' },
@@ -174,16 +175,21 @@ for (const { mode, name } of scenarios) {
                 } else {
                     await capture('骑乘预计支付一张牌费用');
                 }
-                await primary.click();
+                if (mode === 'finish') {
+                    await page.getByRole('button', { name: '确认并结束行动', exact: true }).click();
+                    await expect.poll(async () => (await read()).core.currentPlayerId).toBe('1');
+                } else {
+                    await primary.click();
+                }
                 await expect(choiceSurface).toHaveCount(0);
-                await expect(activate).toHaveAttribute('aria-disabled', 'true');
+                if (mode !== 'finish') await expect(activate).toHaveAttribute('aria-disabled', 'true');
             }
 
-            await expect(primary).toHaveAccessibleName('结束行动');
+            if (mode !== 'finish') await expect(primary).toHaveAccessibleName('结束行动');
             const after = await read();
             const actor = after.core.players['0'];
             expect(after.core.phase).toBe('action');
-            expect(after.core.currentPlayerId).toBe('0');
+            expect(after.core.currentPlayerId).toBe(mode === 'finish' ? '1' : '0');
             expect(actor.normalAttackPlayed).toBe(true);
             expect(actor.activeAttackIds).toEqual([...before.activeAttackIds, ...selected]);
             expect(actor.selectedAttackIds).toEqual([]);
@@ -191,6 +197,12 @@ for (const { mode, name } of scenarios) {
             expect(actor.usedAbilityIds.filter(id => id === usage)).toHaveLength(mode === 'unaffordable' ? 0 : 1);
             expect(isFateRidingChoice(after.sys.interaction.current)).toBe(false);
             expect(after.sys.resolution?.frames.some(frame => frame.kind === FATE_RIDING_FRAME_KIND)).not.toBe(true);
+            if (mode === 'one') {
+                await page.getByRole('button', { name: '发动 急行', exact: true }).click();
+                await page.getByTestId('fate-domination-location-shinto').click();
+                await expect.poll(async () => (await read()).core.players['0'].locationId).toBe('shinto');
+                expect((await read()).core.currentPlayerId).toBe('0');
+            }
             if (mode === 'no-candidate') {
                 await primary.click();
                 await expect.poll(async () => (await read()).core.currentPlayerId).toBe('1');

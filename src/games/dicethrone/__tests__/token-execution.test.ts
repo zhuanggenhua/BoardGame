@@ -1632,6 +1632,24 @@ describe('Token 响应窗口判定', () => {
         expect(afterClose.pendingDamage?.responseType).toBe('beforeDamageReceived');
     });
 
+    it('本回合获得的气不能通过增伤命令使用', () => {
+        const state = createNoResponseSetupWithEmptyHand()(['0', '1'], fixedRandom).core;
+        state.players['0'].tokens[TOKEN_IDS.TAIJI] = 1;
+        const gained = reduce(state, { type: 'TOKEN_GRANTED', payload: { targetId: '0', tokenId: TOKEN_IDS.TAIJI, amount: 1, newTotal: 2 }, timestamp: 1 } as any);
+        gained.pendingDamage = { id: 'chi-window', sourcePlayerId: '0', targetPlayerId: '1', originalDamage: 4, currentDamage: 4, responseType: 'beforeDamageDealt', responderId: '0' } as any;
+        const command = { type: 'USE_TOKEN', playerId: '0', payload: { tokenId: TOKEN_IDS.TAIJI, amount: 2 } } as any;
+        expect(validateCommand(gained, command, 'main1' as any).valid).toBe(false);
+        expect(executeTokenCommand(gained, command, fixedRandom, 10).some(event => event.type === 'TOKEN_USED')).toBe(false);
+        const oldChiCommand = { ...command, payload: { ...command.payload, amount: 1 } };
+        expect(validateCommand(gained, oldChiCommand, 'main1' as any).valid).toBe(true);
+        const events = executeTokenCommand(gained, oldChiCommand, fixedRandom, 11);
+        const used = events.find(event => event.type === 'TOKEN_USED') as any;
+        expect(used?.payload.amount).toBe(1);
+        const afterOld = applyEvents(gained, events, reduce);
+        expect(getUsableTokensForTiming(afterOld, '0', 'beforeDamageDealt').some(token => token.id === TOKEN_IDS.TAIJI)).toBe(false);
+        expect(validateCommand(afterOld, oldChiCommand, 'main1' as any)).toMatchObject({ valid: false, error: 'taiji_gained_this_turn' });
+    });
+
     it('不可防御伤害可用 taiji 增伤，关闭后仍会切到防御方减伤窗口', () => {
         const baseSetup = createNoResponseSetupWithEmptyHand();
         const state = baseSetup(['0', '1'], fixedRandom).core;

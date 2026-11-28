@@ -1004,7 +1004,7 @@ export const GameHUD = ({
                 className={isExternal ? 'platform-global-fab external-game-fab' : 'platform-global-fab'}
                 isDark={false}
                 items={isExternal
-                    ? [...(externalRoomAction ? [externalRoomAction] : []), ...items.filter(item => item.id === 'exit' || item.id === 'social')]
+                    ? [...(externalRoomAction ? [externalRoomAction] : []), ...items.filter(item => item.id === 'exit' || item.id === 'social' || item.id === 'feedback')]
                     : items}
                 position={fabMenuPosition}
                 initialOffset={gameHudFabLayout?.resolveInitialOffset?.(viewportHeight)
@@ -1025,6 +1025,7 @@ export const GameHUD = ({
             {showFeedback && (
                 <FeedbackModal
                     onClose={() => setShowFeedback(false)}
+                    externalGame={isExternal}
                     runtimeContext={{
                         mode: isExternal ? undefined : mode === 'test' ? 'local' : mode,
                         matchId,

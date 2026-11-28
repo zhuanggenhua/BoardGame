@@ -7,7 +7,6 @@ import { QidahenHoverTip } from './QidahenHoverTip';
 
 interface Props {
     interaction: QidahenHandInteractionView | null;
-    bottom: number;
     onResolveHandLimitDiscard: () => void;
     onConfirmSelectedAction: () => void;
     onCancelSelectedActionPreview: () => void;
@@ -20,7 +19,7 @@ interface Props {
 const BUTTON_CLASS = 'inline-flex min-h-[44px] min-w-[152px] items-center justify-center border-[3px] px-3 text-[14px] font-black transition hover:-translate-y-0.5 active:translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:translate-y-0';
 
 /** 所有手牌确认共用同一个托盘；规则判定由只读投影和原命令入口负责。 */
-export const QidahenHandInteractionTray: React.FC<Props> = ({ interaction, bottom, ...actions }) => {
+export const QidahenHandInteractionTray: React.FC<Props> = ({ interaction, ...actions }) => {
     const { t } = useTranslation('game-qidahen');
     const [anchor, setAnchor] = React.useState<HTMLDivElement | null>(null);
     if (!interaction) return null;
@@ -131,15 +130,15 @@ export const QidahenHandInteractionTray: React.FC<Props> = ({ interaction, botto
     const payment = 'selectedCardLabels' in interaction;
     return (
         <>
-        <div ref={setAnchor} aria-hidden="true" className="pointer-events-none absolute inset-x-0 h-0" style={{ bottom }} />
+        <div ref={setAnchor} aria-hidden="true" className="pointer-events-none absolute right-[80px] top-[276px] h-0 w-[350px]" />
         <QidahenHoverTip
-            open anchor={anchor} placement="above" variant="panel" width={860} gap={0}
+            open anchor={anchor} placement="below" variant="panel" width={350} gap={0}
             testId="qidahen-hand-interaction-tray"
             data-hand-interaction-kind={interaction.kind}
             data-hand-interaction-action={interaction.kind === 'action' ? interaction.action.id : undefined}
         >
             <div
-                className="pointer-events-auto flex items-center justify-between gap-4 border-[3px] px-4 py-3"
+                className="pointer-events-auto flex flex-wrap items-center justify-between gap-4 border-[3px] px-4 py-3"
                 data-testid={panelTestId}
                 data-tutorial-id={interaction.kind === 'wheel-recruit-train' ? panelTestId : undefined}
                 data-ui-anchor="bottom-hand"
@@ -152,7 +151,7 @@ export const QidahenHandInteractionTray: React.FC<Props> = ({ interaction, botto
                     borderRadius: 3,
                 }}
             >
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 w-full">
                     <div className="text-[14px] font-black leading-5">{title}</div>
                     <div className="mt-1 text-[14px]" data-testid={statusTestId} style={{ color: payment ? UI_STYLE.mapGold : '#f3d1a5' }}>
                         {status}

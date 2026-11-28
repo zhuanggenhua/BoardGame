@@ -83,7 +83,7 @@ export default function AdminLayout() {
 
     return (
         <div className="h-screen w-full overflow-hidden bg-zinc-50 font-sans text-zinc-900 flex">
-            <aside className={cn('z-20 flex w-72 flex-shrink-0 flex-col bg-zinc-950 text-zinc-400 shadow-xl', location.pathname === '/admin/creator-review' && 'hidden md:flex')}>
+            <aside className={cn('z-20 flex w-72 flex-shrink-0 flex-col bg-zinc-950 text-zinc-400 shadow-xl', ['/admin/creator-review', '/admin/feedback'].includes(location.pathname) && 'hidden md:flex')}>
                 <div className="flex-shrink-0 p-6">
                     <div className="flex items-center gap-3 px-2">
                         <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 shadow-lg shadow-indigo-500/20">

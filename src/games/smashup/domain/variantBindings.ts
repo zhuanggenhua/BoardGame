@@ -97,7 +97,6 @@ export const SMASHUP_VARIANT_BINDING_PROFILES: readonly SmashUpFactionVariantPro
     createVariantProfile(SMASHUP_FACTION_IDS.FAIRIES, SMASHUP_FACTION_IDS.FAIRIES_POD, {
         fairies_titania: { ability: 'separate' },
         fairies_leaf_armor: { ability: 'separate', powerModifier: 'baseOnly' },
-        fairies_daisy_chain: { powerModifier: 'baseOnly' },
         fairies_enchantment: { powerModifier: 'baseOnly' },
     }),
     createVariantProfile(SMASHUP_FACTION_IDS.KITTY_CATS, SMASHUP_FACTION_IDS.KITTY_CATS_POD, {

@@ -64,14 +64,17 @@ export class FeedbackAdminController {
         return this.feedbackService.findAll(req.user?.userId ?? null, query);
     }
 
+    @Get('scope-capabilities')
+    scopeCapabilities() { return { platformOnly: 1 }; }
+
     @UseGuards(OptionalJwtAuthGuard)
     @Get(':id')
-    async findOne(@Request() req: FeedbackAdminRequest, @Param('id') id: string) {
-        const item = await this.feedbackService.findOne(req.user?.userId ?? null, id);
+    async findOne(@Request() req: FeedbackAdminRequest, @Param('id') id: string, @Query('externalPublic') scope?: string) {
+        const item = await this.feedbackService.findOne(req.user?.userId ?? null, id, scope === 'false');
         if (!item) {
             throw new NotFoundException('feedback not found');
         }
-        return item;
+        return scope === 'false' ? { ...item, gameScope: 'platform' } : item;
     }
 
     @UseGuards(JwtAuthGuard, AdminGuard)
@@ -86,8 +89,8 @@ export class FeedbackAdminController {
     @UseGuards(JwtAuthGuard, AdminGuard)
     @Roles('admin', 'developer', 'user')
     @Patch(':id/status')
-    async updateStatus(@Request() req: FeedbackAdminRequest, @Param('id') id: string, @Body() dto: UpdateFeedbackStatusDto) {
-        const updated = await this.feedbackService.updateStatus(req.user!.userId, id, dto);
+    async updateStatus(@Request() req: FeedbackAdminRequest, @Param('id') id: string, @Body() dto: UpdateFeedbackStatusDto, @Query('externalPublic') scope?: string) {
+        const updated = await this.feedbackService.updateStatus(req.user!.userId, id, dto, scope === 'false');
         if (!updated) {
             throw new NotFoundException('feedback not found');
         }

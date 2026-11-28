@@ -62,6 +62,7 @@ test.describe('SmashUp - zhongguo 车友聚会 beforeScoring 链路', () => {
                             ],
                             ongoingActions: [
                                 { uid: 'truck-rally-ongoing-1', defId: 'truckers_convoy', ownerId: '0' },
+                                { uid: 'opponent-action', defId: 'truckers_armored_truck', ownerId: '1' },
                             ],
                         },
                     ],
@@ -117,11 +118,88 @@ test.describe('SmashUp - zhongguo 车友聚会 beforeScoring 链路', () => {
         const finalState = await game.getState();
         const targetMinion = finalState.core.bases[0].minions.find((minion: any) => minion.uid === 'truck-target');
 
-        expect(targetMinion?.tempPowerModifier).toBe(2);
+        expect(targetMinion?.tempPowerModifier).toBe(4);
         expect(finalState.core.pendingAfterScoringSpecials ?? []).toHaveLength(0);
         expect(finalState.core.triggerQueue ?? []).toHaveLength(0);
         expect(finalState.sys.interaction?.current ?? null).toBeNull();
 
         await game.screenshot('zhongguo-rally-before-scoring-final-state', testInfo);
+    });
+
+    test('正常打出车友聚会后，按目标基地全部行动牌给予己方随从战力', async ({ page, game }, testInfo) => {
+        test.setTimeout(90000);
+
+        await game.openTestGame('smashup');
+        await game.setupScene({
+            gameId: 'smashup',
+            player0: {
+                hand: [{ uid: 'rally-normal-card', defId: 'truckers_rally', type: 'action', owner: '0' }],
+                factions: ['truckers', 'vigilantes'],
+                minionsPlayed: 0,
+                minionLimit: 1,
+                actionsPlayed: 0,
+                actionLimit: 1,
+            },
+            player1: { factions: ['disco_dancers', 'kung_fu_fighters'] },
+            bases: [{ defId: 'base_the_greasy_spoon', minions: [] }],
+            currentPlayer: '0',
+            phase: 'playCards',
+            extra: {
+                core: {
+                    bases: [{
+                        defId: 'base_the_greasy_spoon',
+                        minions: [
+                            {
+                                uid: 'rally-own-target',
+                                defId: 'truckers_good_buddy',
+                                owner: '0',
+                                controller: '0',
+                                basePower: 2,
+                                powerModifier: 0,
+                                powerCounters: 0,
+                                tempPowerModifier: 0,
+                                talentUsed: false,
+                                attachedActions: [],
+                            },
+                            {
+                                uid: 'rally-opponent-minion',
+                                defId: 'disco_dancers_roller',
+                                owner: '1',
+                                controller: '1',
+                                basePower: 2,
+                                powerModifier: 0,
+                                powerCounters: 0,
+                                tempPowerModifier: 0,
+                                talentUsed: false,
+                                attachedActions: [],
+                            },
+                        ],
+                        ongoingActions: [
+                            { uid: 'rally-own-action', defId: 'truckers_convoy', ownerId: '0' },
+                            { uid: 'rally-opponent-action', defId: 'truckers_armored_truck', ownerId: '1' },
+                        ],
+                    }],
+                },
+            },
+        });
+
+        await game.waitForPhase('playCards');
+        await game.waitForCurrentPlayer('0');
+        await game.playCard('truckers_rally');
+        await game.waitForInteraction('truckers_rally', 10000);
+        await game.screenshot('zhongguo-rally-normal-window', testInfo);
+        await game.selectInteractionOptionBy(
+            (option: any) => option?.value?.minionUid === 'rally-own-target',
+            '车友聚会正常出牌选择己方随从',
+        );
+
+        const finalState = await game.getState();
+        const base = finalState.core.bases[0];
+        const ownTarget = base.minions.find((minion: any) => minion.uid === 'rally-own-target');
+        const opponentMinion = base.minions.find((minion: any) => minion.uid === 'rally-opponent-minion');
+        expect(ownTarget?.tempPowerModifier).toBe(2);
+        expect(opponentMinion?.tempPowerModifier).toBe(0);
+        expect(finalState.sys.interaction?.current ?? null).toBeNull();
+        await game.screenshot('zhongguo-rally-normal-resolved', testInfo);
     });
 });

@@ -91,6 +91,7 @@ interface FeedbackModalProps {
     initialContent?: string;
     /** 调用方注入可供用户选择的游戏清单，系统弹窗不直接读取游戏 manifest。 */
     selectableGames?: readonly GameManifestEntry[];
+    externalGame?: boolean;
 }
 
 const FeedbackType = {
@@ -263,6 +264,7 @@ export const FeedbackModal = ({
     configProposals,
     initialContent,
     selectableGames = [],
+    externalGame = false,
 }: FeedbackModalProps) => {
     const { t } = useTranslation(['game', 'common']);
     const { user, token, addFeedbackPoints } = useAuth();
@@ -560,6 +562,8 @@ export const FeedbackModal = ({
                 ? {
                     message: lastErrorContext.message,
                     name: lastErrorContext.name,
+                    causeName: lastErrorContext.causeName,
+                    causeSource: lastErrorContext.causeSource,
                     stack: lastErrorContext.stack,
                     source: lastErrorContext.source,
                     jsStack: lastErrorContext.jsStack,
@@ -594,6 +598,7 @@ export const FeedbackModal = ({
 
             const requestBody = JSON.stringify({
                 content: finalContent,
+                externalPublic: externalGame,
                 type,
                 severity,
                 gameName: gameName || undefined,
@@ -740,6 +745,7 @@ export const FeedbackModal = ({
                         'overflow-y-auto scrollbar-thin flex-1 min-h-0',
                         isCompactLandscape ? 'p-3 space-y-2.5' : 'p-6 space-y-4',
                     )}>
+                    {externalGame && <p className="text-sm">{t('hud.feedback.externalNotice', { defaultValue: '外部游戏反馈将公开展示，供游戏作者查看和处理。' })}</p>}
                     {/* Game Selection */}
                     {shouldShowGameSelector && (
                         <div className={fieldGroupClassName}>

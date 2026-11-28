@@ -27,6 +27,36 @@ const testDomain: DomainCore<TestCore, TestCommand, TestEvent> = {
 };
 
 describe('pipeline afterEvents pending context', () => {
+  it('领域静止续接等待所有系统的事件提交，并走正常拦截和归约', () => {
+    let produced = false;
+    const observed: number[] = [];
+    const intercepted: number[] = [];
+    const domain: DomainCore<TestCore, TestCommand, TestEvent> = {
+      ...testDomain,
+      interceptEvent: (_core, event) => { intercepted.push(event.timestamp); return event; },
+      afterEventsIdle: (state) => {
+        observed.push(state.core.value);
+        return state.core.value === 1 ? [{ type: 'AFTER_EVENTS_INCREMENTED', payload: {}, timestamp: 2 }] : [];
+      },
+    };
+    const producer: EngineSystem<TestCore> = {
+      id: 'idle-predecessor', name: 'idle predecessor',
+      afterEvents: () => {
+        if (produced) return;
+        produced = true;
+        return { events: [{ type: 'AFTER_EVENTS_INCREMENTED', payload: {}, timestamp: 1 }] };
+      },
+    };
+    const systems = [producer];
+    const state: MatchState<TestCore> = { core: { value: 0 }, sys: createInitialSystemState(['0'], systems, 'idle') };
+    const result = executePipeline({ domain, systems }, state,
+      { type: 'NOOP', playerId: '0', payload: {}, timestamp: 1 }, createSeededRandom('idle'), ['0']);
+    expect(result.success).toBe(true);
+    expect(observed).toEqual([1, 2]);
+    expect(intercepted).toEqual([1, 2]);
+    expect(result.state.core.value).toBe(2);
+    expect(result.events.filter(event => event.type === 'AFTER_EVENTS_INCREMENTED')).toHaveLength(2);
+  });
   it('最后一轮只剩事件流写入时，再确认一轮后正常收敛', () => {
     let produced = 0;
     const domain: DomainCore<TestCore, TestCommand, TestEvent> = {
@@ -70,6 +100,24 @@ describe('pipeline afterEvents pending context', () => {
       createSeededRandom('bounded-progress'), ['0'])).toThrow(
         'afterEvents 未能在 20 轮内收敛; systems=bounded-progress-test; events=AFTER_EVENTS_INCREMENTED; input=AFTER_EVENTS_INCREMENTED',
       );
+  });
+
+  it('持续制造不同进度标识的循环仍会达到总上限', () => {
+    const domain: DomainCore<TestCore, TestCommand, TestEvent> = {
+      ...testDomain,
+      getAfterEventsProgressKeys: (_state, events) => events.map(event => `event:${event.timestamp}`),
+    };
+    let sequence = 0;
+    const producer: EngineSystem<TestCore> = {
+      id: 'unbounded-progress-test', name: 'unbounded progress test',
+      afterEvents: () => ({ events: [{ type: 'AFTER_EVENTS_INCREMENTED', payload: {}, timestamp: sequence++ }] }),
+    };
+    const state: MatchState<TestCore> = {
+      core: { value: 0 }, sys: createInitialSystemState(['0'], [producer], 'unbounded-progress'),
+    };
+    expect(() => executePipeline({ domain, systems: [producer] }, state,
+      { type: 'NOOP', playerId: '0', payload: {}, timestamp: 1 },
+      createSeededRandom('unbounded-progress'), ['0'])).toThrow('afterEvents 未能在 650 轮内收敛');
   });
 
   it('前置系统产出未归约事件时，FlowSystem 应等到下一轮读取已落地状态', () => {

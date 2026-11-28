@@ -43,10 +43,11 @@ import {
 } from '../domain/ongoingEffects';
 import type { ProtectionCheckContext, RestrictionCheckContext, TriggerContext } from '../domain/ongoingEffects';
 import {
-    registerCustomBasePowerModifiers,
     registerCustomPowerModifiers,
 } from '../domain/ongoingModifiers';
 import type {
+    BaseMetadataUpdatedEvent,
+    CardTransferredEvent,
     CardInstance,
     CardsDrawnEvent,
     CardsDiscardedEvent,
@@ -58,6 +59,7 @@ import type {
     MinionOnBase,
     MinionPlayedEvent,
     OngoingDetachedEvent,
+    OngoingAttachedEvent,
     SmashUpCore,
     SmashUpEvent,
 } from '../domain/types';
@@ -69,7 +71,9 @@ const MICROBOT_SWARM = 'big_hero_6_microbot_swarm';
 const MUFASA = 'lion_king_mufasa';
 const HAKUNA_MATATA = 'lion_king_hakuna_matata';
 const TIMON_AND_PUMBAA = 'lion_king_timon_and_pumbaa';
+const JUNGLE_PARADISE_COUNTER_TURN_KEY = 'jungleParadiseCounterTurn';
 const MULAN_COUNTER_TURN_KEY = 'mulan_mulan_power_counter_turn';
+const WASABI_SCALING_TURN_KEY = 'big_hero_6_wasabi_scaling_turn';
 
 const DETERMINISTIC_RANDOM: RandomFn = {
     random: () => 0,
@@ -92,7 +96,8 @@ type CardChoice = {
     cardUid: string;
     defId: string;
     ownerId?: PlayerId;
-    zone?: 'hand' | 'deck' | 'discard';
+    zone?: 'hand' | 'deck' | 'discard' | 'bases';
+    baseIndex?: number;
 };
 
 type ModeChoice = {
@@ -115,16 +120,20 @@ type DisneyPromptContext = {
         | 'moveMinionDestination'
         | 'moveCountersSource'
         | 'moveCountersTarget'
+        | 'baseMicrobotTransfer'
+        | 'microbotTransferMinions'
         | 'baseDrawCounters'
         | 'baseDrawOwnMinions'
         | 'baseTempPowerOtherPlayers'
-        | 'discardThenDestroyLowPower'
+        | 'discardThenShuffleLowPowerIntoOwnersDecks'
         | 'mode'
         | 'destroyOngoing'
         | 'protectMinionAffect'
         | 'playDeckMinion'
         | 'searchPlayMinion'
         | 'recoverDiscard'
+        | 'timonPumbaaChoice'
+        | 'prideRockRecover'
         | 'recoverCards'
         | 'playFrozenMinion'
         | 'playDiscardMinion'
@@ -137,6 +146,9 @@ type DisneyPromptContext = {
         | 'deckTopAction'
         | 'hansReveal'
         | 'scarDestroy'
+        | 'mufasaTarget'
+        | 'mufasaCounterAmount'
+        | 'baseMoveOngoingAction'
         | 'yokaiReceiver'
         | 'shanYuDestroy';
     minions?: Array<MinionChoice & { label: string; counters?: number }>;
@@ -161,10 +173,16 @@ type DisneyPromptContext = {
     extraActionAfter?: boolean;
     deckTopCards?: Array<CardChoice & { label: string }>;
     pendingCards?: Array<CardChoice & { label: string }>;
+    pendingYokaiSourceUids?: string[];
     discardOthersImmediately?: boolean;
     excludeCardUid?: string;
     targetPlayerIds?: PlayerId[];
     sourcePlayerId?: PlayerId;
+    goGoBuddySourceBaseIndex?: number;
+    counterTransferCanRepeat?: boolean;
+    allowZeroCounterTransfer?: boolean;
+    yokaiMaySkip?: boolean;
+    baseTurnLimitKey?: string;
     hansRevealed?: Array<{ playerId: PlayerId; card?: CardChoice }>;
     reason: string;
 };
@@ -253,6 +271,10 @@ function hasMufasaInDiscard(state: SmashUpCore, playerId: PlayerId): boolean {
     return state.players[playerId]?.discard.some(card => matchesDefId(card.defId, MUFASA)) ?? false;
 }
 
+function hasLionCubInDiscard(state: SmashUpCore, playerId: PlayerId): boolean {
+    return state.players[playerId]?.discard.some(card => matchesDefId(card.defId, 'lion_king_lion_cub')) ?? false;
+}
+
 function hasDefInPlay(state: SmashUpCore, defId: string): boolean {
     return state.bases.some(base => base.minions.some(minion => matchesDefId(minion.defId, defId)));
 }
@@ -292,18 +314,19 @@ function playDeckMinionEvents(
     baseIndex: number,
     reason: string,
     now: number,
+    random: RandomFn,
 ): SmashUpEvent[] {
     const base = state.bases[baseIndex];
     const player = state.players[playerId];
     const power = getMinionDef(card.defId)?.power;
     if (!base || !player || power === undefined) return [];
-    const deckUids = [card.uid, ...player.deck.filter(candidate => candidate.uid !== card.uid).map(candidate => candidate.uid)];
     return [
+        revealDeckTop(playerId, 'all', [{ uid: card.uid, defId: card.defId }], 1, reason, now, playerId),
         {
-            type: SU_EVENTS.DECK_REORDERED,
-            payload: { playerId, deckUids },
+            type: SU_EVENTS.DECK_RESHUFFLED,
+            payload: { playerId, deckUids: random.shuffle(player.deck.map(candidate => candidate.uid)) },
             timestamp: now,
-        } as DeckReorderedEvent,
+        } as DeckReshuffledEvent,
         {
             type: SU_EVENTS.MINION_PLAYED,
             payload: {
@@ -599,8 +622,7 @@ function resolvePromptChoice(
     switch (context.kind) {
         case 'addCounters': {
             const choices = (Array.isArray(value) ? value : [value]) as MinionChoice[];
-            return {
-                events: choices.flatMap(choice => {
+            const events: SmashUpEvent[] = choices.flatMap(choice => {
                     const live = getLiveMinion(state.core, choice);
                     if (!live) return [];
                     return [addPowerCounter(live.minion.uid, live.baseIndex, context.amount ?? 1, context.reason, timestamp, {
@@ -609,8 +631,19 @@ function resolvePromptChoice(
                         sourceControllerId: context.playerId,
                         sourceBaseIndex: context.targetBaseIndex,
                     })];
-                }),
-            };
+                });
+            if (events.length > 0 && context.baseTurnLimitKey !== undefined && context.targetBaseIndex !== undefined) {
+                events.push({
+                    type: SU_EVENTS.BASE_METADATA_UPDATED,
+                    payload: {
+                        baseIndex: context.targetBaseIndex,
+                        metadataUpdate: { [context.baseTurnLimitKey]: state.core.turnNumber },
+                        reason: context.reason,
+                    },
+                    timestamp,
+                } as BaseMetadataUpdatedEvent);
+            }
+            return { events };
         }
         case 'addTempPower': {
             const choice = value as MinionChoice;
@@ -938,20 +971,40 @@ function resolvePromptChoice(
             const choice = value as MinionChoice;
             const live = getLiveMinion(state.core, choice);
             if (!live) return { events: [] };
+            const destroyEvents = buildValidatedDestroyEvents(state, {
+                minionUid: live.minion.uid,
+                minionDefId: live.minion.defId,
+                fromBaseIndex: live.baseIndex,
+                destroyerId: context.playerId,
+                reason: context.reason,
+                now: timestamp,
+                sourcePlayerId: context.playerId,
+                sourceDefId: context.reason,
+                sourceControllerId: context.playerId,
+                sourceBaseIndex: context.targetBaseIndex ?? live.baseIndex,
+                sourceKind: 'action',
+            });
+            if (context.reason === 'lion_king_the_hyenas' && destroyEvents.length > 0) {
+                const mufasaWillBeInDiscard = hasMufasaInDiscard(state.core, context.playerId)
+                    || (matchesDefId(live.minion.defId, MUFASA) && live.minion.owner === context.playerId);
+                return {
+                    events: [
+                        ...destroyEvents,
+                        ...(mufasaWillBeInDiscard
+                            ? [
+                                ...buildStandardDrawEvents(state.core, context.playerId, 1, random, timestamp),
+                                grantContextualExtraAction(
+                                    { playerId: context.playerId, now: timestamp, matchState: state },
+                                    context.reason,
+                                    { allowSkip: true },
+                                ),
+                            ]
+                            : []),
+                    ],
+                };
+            }
             return {
-                events: buildValidatedDestroyEvents(state, {
-                    minionUid: live.minion.uid,
-                    minionDefId: live.minion.defId,
-                    fromBaseIndex: live.baseIndex,
-                    destroyerId: context.playerId,
-                    reason: context.reason,
-                    now: timestamp,
-                    sourcePlayerId: context.playerId,
-                    sourceDefId: context.reason,
-                    sourceControllerId: context.playerId,
-                    sourceBaseIndex: context.targetBaseIndex ?? live.baseIndex,
-                    sourceKind: 'action',
-                }),
+                events: destroyEvents,
             };
         }
         case 'returnMinion': {
@@ -1037,6 +1090,7 @@ function resolvePromptChoice(
         case 'moveMinionDestination': {
             const baseChoice = value as BaseChoice;
             const target = context.targetMinion;
+            if (context.bases && !context.bases.some(base => base.baseIndex === baseChoice.baseIndex)) return { events: [] };
             const live = getLiveMinion(state.core, target);
             if (!live) return { events: [] };
             if (context.requireOwnTarget && live.minion.controller !== context.playerId) return { events: [] };
@@ -1053,31 +1107,57 @@ function resolvePromptChoice(
                 sourceBaseIndex: live.baseIndex,
                 sourceKind: context.sourceKind ?? 'action',
             });
-            return {
-                events: [
-                    ...moveEvents,
-                    ...(context.drawAfterMove
-                        ? buildStandardDrawEvents(state.core, context.playerId, context.drawAfterMove, random, timestamp)
-                        : []),
-                ],
-            };
+            const events = [
+                ...moveEvents,
+                ...(context.drawAfterMove
+                    ? buildStandardDrawEvents(state.core, context.playerId, context.drawAfterMove, random, timestamp)
+                    : []),
+            ];
+            if (context.goGoBuddySourceBaseIndex !== undefined) {
+                const sourceBaseIndex = context.goGoBuddySourceBaseIndex;
+                const buddyTargets = collectMinions(state.core, (minion, baseIndex) =>
+                    baseIndex === sourceBaseIndex
+                    && minion.controller === context.playerId
+                    && minion.uid !== live.minion.uid,
+                );
+                if (buddyTargets.length > 0) {
+                    return {
+                        events,
+                        continuation: createAbilityRuntimeContinuation({
+                            ...context,
+                            kind: 'moveMinionTarget',
+                            title: '神行御姐：可选择一个角色一同移动',
+                            minions: buddyTargets,
+                            bases: [{ baseIndex: baseChoice.baseIndex, label: currentBaseName(state.core, baseChoice.baseIndex) }],
+                            requireOwnTarget: true,
+                            goGoBuddySourceBaseIndex: undefined,
+                            sourceDefId: 'big_hero_6_go_go_tomago',
+                            sourceKind: 'nonAction',
+                        }, disneyPromptProgram),
+                    };
+                }
+            }
+            return { events };
         }
         case 'moveCountersSource': {
             const source = value as MinionChoice;
             const live = getLiveMinion(state.core, source);
             const counters = live?.minion.powerCounters ?? 0;
-            if (!live || counters <= 0) return { events: [] };
-            const targets = collectOwnMinions(state.core, context.playerId)
-                .filter(target => target.minionUid !== live.minion.uid);
-            if (targets.length === 0) return { events: [] };
+            if (!live || live.minion.controller !== context.playerId || counters <= 0) return { events: [] };
             return {
                 events: [],
                 continuation: createAbilityRuntimeContinuation({
                     ...context,
-                    kind: 'moveCountersTarget',
-                    title: '选择接收力量标记的角色',
+                    kind: 'mode',
+                    title: '选择要移动的力量标记数量',
                     sourceMinion: { ...source, counters },
-                    minions: targets,
+                    modes: [
+                        ...(context.allowZeroCounterTransfer ? [{ mode: 'move_counter_amount:0', label: '不移动' }] : []),
+                        ...Array.from({ length: counters }, (_unused, index) => {
+                        const amount = index + 1;
+                        return { mode: 'move_counter_amount:' + amount, label: '移动 ' + amount + ' 枚' };
+                        }),
+                    ],
                 }, disneyPromptProgram),
             };
         }
@@ -1086,45 +1166,124 @@ function resolvePromptChoice(
             const source = getLiveMinion(state.core, context.sourceMinion);
             const liveTarget = getLiveMinion(state.core, target);
             const amount = Math.max(0, context.sourceMinion?.counters ?? source?.minion.powerCounters ?? 0);
-            if (!source || !liveTarget || amount <= 0) return { events: [] };
+            if (!source || !liveTarget || source.minion.controller !== context.playerId
+                || liveTarget.minion.controller !== context.playerId
+                || source.minion.uid === liveTarget.minion.uid
+                || amount <= 0
+                || amount > (source.minion.powerCounters ?? 0)) return { events: [] };
+            const events = [
+                removePowerCounter(source.minion.uid, source.baseIndex, amount, context.reason, timestamp, {
+                    sourcePlayerId: context.playerId,
+                    sourceDefId: context.reason,
+                    sourceControllerId: context.playerId,
+                }),
+                addPowerCounter(liveTarget.minion.uid, liveTarget.baseIndex, amount, context.reason, timestamp, {
+                    sourcePlayerId: context.playerId,
+                    sourceDefId: context.reason,
+                    sourceControllerId: context.playerId,
+                }),
+            ];
             return {
-                events: [
-                    removePowerCounter(source.minion.uid, source.baseIndex, amount, context.reason, timestamp, {
+                events,
+                ...(context.counterTransferCanRepeat
+                    ? {
+                        continuation: createAbilityRuntimeContinuation({
+                            ...context,
+                            kind: 'mode',
+                            title: '是否继续移动力量标记？',
+                            modes: [
+                                { mode: 'counter_transfer_continue', label: '继续移动' },
+                                { mode: 'counter_transfer_finish', label: '完成' },
+                            ],
+                            sourceMinion: undefined,
+                            minions: undefined,
+                        }, disneyPromptProgram),
+                    }
+                    : {}),
+            };
+        }
+        case 'baseMicrobotTransfer': {
+            const destinationBaseIndex = (value as BaseChoice).baseIndex;
+            const sourceBaseIndex = context.targetBaseIndex;
+            if (sourceBaseIndex === undefined || destinationBaseIndex === sourceBaseIndex
+                || !state.core.bases[destinationBaseIndex]
+                || !context.bases?.some(base => base.baseIndex === destinationBaseIndex)) return { events: [] };
+            const candidates = collectMinions(state.core, (minion, baseIndex) =>
+                minion.controller === context.playerId
+                && matchesDefId(minion.defId, MICROBOT_SWARM)
+                && (baseIndex === sourceBaseIndex || baseIndex === destinationBaseIndex),
+            );
+            if (candidates.length === 0) return { events: [] };
+            return {
+                events: [],
+                continuation: createAbilityRuntimeContinuation({
+                    ...context,
+                    kind: 'microbotTransferMinions',
+                    title: '控制面具：选择要在两个基地间移动的微型机器群',
+                    sourceBaseIndex,
+                    destinationBaseIndex,
+                    minions: candidates,
+                    maxChoices: candidates.length,
+                    multiMin: 0,
+                    optional: true,
+                }, disneyPromptProgram),
+            };
+        }
+        case 'microbotTransferMinions': {
+            const selected = (Array.isArray(value) ? value : [value]) as MinionChoice[];
+            const sourceBaseIndex = context.sourceBaseIndex;
+            const destinationBaseIndex = context.destinationBaseIndex;
+            if (sourceBaseIndex === undefined || destinationBaseIndex === undefined) return { events: [] };
+            const candidates = new Set((context.minions ?? []).map(minion => minion.minionUid));
+            const batchId = `${context.reason}_${timestamp}`;
+            return {
+                events: [...new Set(selected.map(choice => choice.minionUid))].flatMap(uid => {
+                    const choice = selected.find(candidate => candidate.minionUid === uid);
+                    const live = choice ? getLiveMinion(state.core, choice) : undefined;
+                    if (!live || !candidates.has(uid) || live.minion.controller !== context.playerId
+                        || !matchesDefId(live.minion.defId, MICROBOT_SWARM)
+                        || (live.baseIndex !== sourceBaseIndex && live.baseIndex !== destinationBaseIndex)) return [];
+                    const toBaseIndex = live.baseIndex === sourceBaseIndex ? destinationBaseIndex : sourceBaseIndex;
+                    return buildValidatedMoveEvents(state, {
+                        minionUid: live.minion.uid,
+                        minionDefId: live.minion.defId,
+                        fromBaseIndex: live.baseIndex,
+                        toBaseIndex,
+                        reason: context.reason,
+                        now: timestamp,
                         sourcePlayerId: context.playerId,
                         sourceDefId: context.reason,
                         sourceControllerId: context.playerId,
-                    }),
-                    addPowerCounter(liveTarget.minion.uid, liveTarget.baseIndex, amount, context.reason, timestamp, {
-                        sourcePlayerId: context.playerId,
-                        sourceDefId: context.reason,
-                        sourceControllerId: context.playerId,
-                    }),
-                ],
+                        sourceBaseIndex: live.baseIndex,
+                        sourceKind: 'action',
+                        batchId,
+                    });
+                }),
             };
         }
         case 'yokaiReceiver': {
             const receiver = getLiveMinion(state.core, value as MinionChoice);
-            const baseIndex = context.targetBaseIndex;
-            if (!receiver || receiver.minion.controller !== context.playerId || baseIndex === undefined) return { events: [] };
-            const base = state.core.bases[baseIndex];
-            if (!base) return { events: [] };
-            const events: SmashUpEvent[] = [];
-            for (const minion of base.minions) {
-                if (minion.controller !== context.playerId || (minion.powerCounters ?? 0) <= 0 || minion.uid === receiver.minion.uid) continue;
-                events.push(removePowerCounter(minion.uid, baseIndex, 1, context.reason, timestamp, {
+            const source = getLiveMinion(state.core, context.sourceMinion);
+            if (!receiver || !source || receiver.minion.uid === source.minion.uid
+                || source.minion.controller !== context.playerId
+                || (source.minion.powerCounters ?? 0) <= 0) return { events: [] };
+            const sourceBaseIndex = source.baseIndex;
+            const events = [
+                removePowerCounter(source.minion.uid, sourceBaseIndex, 1, context.reason, timestamp, {
                     sourcePlayerId: context.playerId,
                     sourceDefId: context.reason,
                     sourceControllerId: context.playerId,
-                    sourceBaseIndex: baseIndex,
-                }));
-                events.push(addPowerCounter(receiver.minion.uid, receiver.baseIndex, 1, context.reason, timestamp, {
+                    sourceBaseIndex,
+                }),
+                addPowerCounter(receiver.minion.uid, receiver.baseIndex, 1, context.reason, timestamp, {
                     sourcePlayerId: context.playerId,
                     sourceDefId: context.reason,
                     sourceControllerId: context.playerId,
-                    sourceBaseIndex: baseIndex,
-                }));
-            }
-            return { events };
+                    sourceBaseIndex,
+                }),
+            ];
+            const next = continueYokaiTransfers({ ...context, yokaiMaySkip: false }, state);
+            return { ...next, events: [...events, ...next.events] };
         }
         case 'baseDrawCounters': {
             const baseIndex = (value as BaseChoice).baseIndex;
@@ -1154,32 +1313,219 @@ function resolvePromptChoice(
                     })),
             };
         }
-        case 'discardThenDestroyLowPower': {
+        case 'discardThenShuffleLowPowerIntoOwnersDecks': {
             const cardChoice = value as CardChoice;
             const baseIndex = context.targetBaseIndex;
             if (baseIndex === undefined) return { events: [] };
             const base = state.core.bases[baseIndex];
             if (!base) return { events: [] };
-            const destroyEvents = base.minions
+            const eligibleMinions = base.minions
                 .filter(minion => getMinionPower(state.core, minion, baseIndex) <= 3)
-                .flatMap(minion => buildValidatedDestroyEvents(state, {
-                    minionUid: minion.uid,
-                    minionDefId: minion.defId,
-                    fromBaseIndex: baseIndex,
-                    destroyerId: context.playerId,
-                    reason: context.reason,
-                    now: timestamp,
+            const events: SmashUpEvent[] = [buildDiscardCardEvent(context.playerId, cardChoice.cardUid, timestamp)];
+            const shuffledIntoDeckByOwner = new Map<PlayerId, string[]>();
+
+            for (const minion of eligibleMinions) {
+                const returnEvents = buildValidatedCardToDeckBottomEvents(state, {
+                    cardUid: minion.uid,
+                    defId: minion.defId,
+                    ownerId: minion.owner,
                     sourcePlayerId: context.playerId,
+                    sourceCardUid: context.sourceCardUid,
                     sourceDefId: context.reason,
                     sourceControllerId: context.playerId,
                     sourceBaseIndex: baseIndex,
-                    sourceKind: 'action',
-                }));
-            return { events: [buildDiscardCardEvent(context.playerId, cardChoice.cardUid, timestamp), ...destroyEvents] };
+                    reason: context.reason,
+                    now: timestamp,
+                    expectedLocation: 'bases',
+                });
+                events.push(...returnEvents);
+                if (returnEvents.some(event => event.type === SU_EVENTS.CARD_TO_DECK_BOTTOM)) {
+                    const returnedUids = shuffledIntoDeckByOwner.get(minion.owner) ?? [];
+                    returnedUids.push(minion.uid);
+                    shuffledIntoDeckByOwner.set(minion.owner, returnedUids);
+                }
+            }
+
+            for (const [ownerId, returnedUids] of shuffledIntoDeckByOwner) {
+                const owner = state.core.players[ownerId];
+                if (!owner) continue;
+                events.push({
+                    type: SU_EVENTS.DECK_RESHUFFLED,
+                    payload: {
+                        playerId: ownerId,
+                        deckUids: random.shuffle([...owner.deck.map(card => card.uid), ...returnedUids]),
+                    },
+                    timestamp,
+                } as DeckReshuffledEvent);
+            }
+
+            return { events };
         }
         case 'recoverDiscard':
         case 'recoverCards':
             return { events: recoverSelectedCardsFromZones(context, state.core, value, random, timestamp) };
+        case 'timonPumbaaChoice': {
+            const choice = (Array.isArray(value) ? value[0] : value) as CardChoice;
+            const card = state.core.players[context.playerId]?.discard.find(candidate =>
+                candidate.uid === choice?.cardUid && candidate.defId === choice?.defId,
+            );
+            if (!card) return { events: [] };
+            if (matchesDefId(card.defId, HAKUNA_MATATA)) {
+                return { events: [recoverCardsFromDiscard(context.playerId, [card.uid], context.reason, timestamp)] };
+            }
+            return {
+                events: buildValidatedCardToDeckBottomEvents(state, {
+                    cardUid: card.uid,
+                    defId: card.defId,
+                    ownerId: context.playerId,
+                    locationPlayerId: context.playerId,
+                    expectedLocation: 'discard',
+                    sourcePlayerId: context.playerId,
+                    sourceCardUid: context.sourceCardUid,
+                    sourceDefId: context.reason,
+                    sourceControllerId: context.playerId,
+                    sourceBaseIndex: context.sourceBaseIndex,
+                    reason: context.reason,
+                    now: timestamp,
+                }),
+            };
+        }
+        case 'prideRockRecover': {
+            const choice = (Array.isArray(value) ? value[0] : value) as CardChoice;
+            if (choice?.zone === 'discard') {
+                const card = state.core.players[context.playerId]?.discard.find(candidate =>
+                    candidate.uid === choice.cardUid && candidate.defId === choice.defId && getMinionDef(candidate.defId),
+                );
+                return card
+                    ? { events: [recoverCardsFromDiscard(context.playerId, [card.uid], context.reason, timestamp)] }
+                    : { events: [] };
+            }
+            if (choice?.zone !== 'bases' || choice.baseIndex === undefined) return { events: [] };
+            const base = state.core.bases[choice.baseIndex];
+            const live = base?.minions.find(minion =>
+                minion.uid === choice.cardUid
+                && minion.defId === choice.defId
+                && minion.controller === context.playerId,
+            );
+            if (live) {
+                return {
+                    events: buildValidatedReturnEvents(state, {
+                        minionUid: live.uid,
+                        minionDefId: live.defId,
+                        fromBaseIndex: choice.baseIndex,
+                        toPlayerId: context.playerId,
+                        reason: context.reason,
+                        now: timestamp,
+                        sourcePlayerId: context.playerId,
+                        sourceDefId: context.reason,
+                        sourceControllerId: context.playerId,
+                        sourceBaseIndex: choice.baseIndex,
+                        sourceKind: 'nonAction',
+                    }),
+                };
+            }
+            const ownerId = Object.values(state.core.players).find(player =>
+                player.discard.some(card => card.uid === choice.cardUid && card.defId === choice.defId),
+            )?.id;
+            if (!ownerId) return { events: [] };
+            if (ownerId === context.playerId) {
+                return { events: [recoverCardsFromDiscard(context.playerId, [choice.cardUid!], context.reason, timestamp)] };
+            }
+            const transfer: CardTransferredEvent = {
+                type: SU_EVENTS.CARD_TRANSFERRED,
+                payload: {
+                    cardUid: choice.cardUid!,
+                    defId: choice.defId!,
+                    fromPlayerId: ownerId,
+                    toPlayerId: context.playerId,
+                    ownerId,
+                    destination: 'hand',
+                    reason: context.reason,
+                },
+                timestamp,
+            };
+            return { events: [transfer] };
+        }
+        case 'mufasaTarget': {
+            const choice = value as MinionChoice;
+            const live = getLiveMinion(state.core, choice);
+            if (!live || live.minion.controller !== context.playerId || live.minion.uid === context.sourceCardUid) return { events: [] };
+            return {
+                events: [],
+                continuation: createAbilityRuntimeContinuation({
+                    ...context,
+                    kind: 'mufasaCounterAmount',
+                    title: '木法沙：选择放置的 +1 力量指示物数量',
+                    targetMinion: { minionUid: live.minion.uid, minionDefId: live.minion.defId, baseIndex: live.baseIndex },
+                    modes: Array.from({ length: 5 }, (_, amount) => ({ mode: `mufasa_counter_amount:${amount}`, label: `放置 ${amount} 枚` })),
+                }, disneyPromptProgram),
+            };
+        }
+        case 'mufasaCounterAmount': {
+            const amountMatch = /^mufasa_counter_amount:(\d+)$/.exec((value as ModeChoice).mode ?? '');
+            if (!amountMatch || !context.targetMinion) return { events: [] };
+            const amount = Number(amountMatch[1]);
+            if (amount < 0 || amount > 4) return { events: [] };
+            const live = getLiveMinion(state.core, context.targetMinion);
+            if (!live || live.minion.controller !== context.playerId || live.minion.uid === context.sourceCardUid || amount === 0) {
+                return { events: [] };
+            }
+            return {
+                events: [addPowerCounter(live.minion.uid, live.baseIndex, amount, context.reason, timestamp, {
+                    sourcePlayerId: context.playerId,
+                    sourceCardUid: context.sourceCardUid,
+                    sourceDefId: context.reason,
+                    sourceControllerId: context.playerId,
+                    sourceBaseIndex: context.sourceBaseIndex,
+                })],
+            };
+        }
+        case 'baseMoveOngoingAction': {
+            const choice = value as BaseChoice;
+            const sourceBaseIndex = context.sourceBaseIndex;
+            if (sourceBaseIndex === undefined || choice.baseIndex === undefined || choice.baseIndex === sourceBaseIndex) return { events: [] };
+            const sourceBase = state.core.bases[sourceBaseIndex];
+            const ongoing = sourceBase?.ongoingActions.find(action =>
+                action.uid === context.sourceCardUid
+                && matchesDefId(action.defId, 'lion_king_hyenas_den')
+                && getActionController(action) === context.playerId,
+            );
+            const targetBase = state.core.bases[choice.baseIndex];
+            if (!ongoing || !targetBase) return { events: [] };
+            const attached: OngoingAttachedEvent = {
+                type: SU_EVENTS.ONGOING_ATTACHED,
+                payload: {
+                    cardUid: ongoing.uid,
+                    defId: ongoing.defId,
+                    ownerId: ongoing.ownerId,
+                    ...(ongoing.ownerId !== context.playerId ? { sourcePlayerId: context.playerId } : {}),
+                    targetType: 'base',
+                    targetBaseIndex: choice.baseIndex,
+                    ...(ongoing.metadata ? { metadata: ongoing.metadata } : {}),
+                    ...(ongoing.talentUsed !== undefined ? { talentUsed: ongoing.talentUsed } : {}),
+                },
+                timestamp,
+            };
+            return {
+                events: [
+                    buildOngoingDetachedEvent({
+                        cardUid: ongoing.uid,
+                        defId: ongoing.defId,
+                        ownerId: ongoing.ownerId,
+                        reason: context.reason,
+                        now: timestamp,
+                        targetBaseIndex: sourceBaseIndex,
+                        targetKind: 'ongoing',
+                        sourcePlayerId: context.playerId,
+                        sourceCardUid: ongoing.uid,
+                        sourceDefId: context.reason,
+                        sourceControllerId: context.playerId,
+                        sourceBaseIndex,
+                    }),
+                    attached,
+                ],
+            };
+        }
         case 'destroyOngoing': {
             const card = value as CardChoice;
             const events: SmashUpEvent[] = [];
@@ -1208,7 +1554,7 @@ function resolvePromptChoice(
             const card = value as CardChoice;
             const found = state.core.players[context.playerId]?.deck.find(candidate => candidate.uid === card.cardUid);
             const baseIndex = context.targetBaseIndex ?? 0;
-            return { events: found ? playDeckMinionEvents(state.core, context.playerId, found, baseIndex, context.reason, timestamp) : [] };
+            return { events: found ? playDeckMinionEvents(state.core, context.playerId, found, baseIndex, context.reason, timestamp, random) : [] };
         }
         case 'searchPlayMinion': {
             const choice = value as CardChoice;
@@ -1275,9 +1621,77 @@ function resolvePromptChoice(
         }
         case 'mode':
             return resolveMode(context, state, value as ModeChoice, random, timestamp);
-        default:
+        default: {
+            const transferAmount = /^move_counter_amount:(\d+)$/.exec((value as ModeChoice).mode);
+            if (transferAmount) {
+                const amount = Number(transferAmount[1]);
+                const source = getLiveMinion(state.core, context.sourceMinion);
+                if (!source || source.minion.controller !== context.playerId
+                    || amount <= 0 || amount > (source.minion.powerCounters ?? 0)) return { events: [] };
+                return {
+                    events: [],
+                    continuation: createAbilityRuntimeContinuation({
+                        ...context,
+                        kind: 'moveCountersTarget',
+                        title: '选择接收力量标记的角色',
+                        sourceMinion: {
+                            minionUid: source.minion.uid,
+                            minionDefId: source.minion.defId,
+                            baseIndex: source.baseIndex,
+                            counters: amount,
+                        },
+                        minions: collectOwnMinions(state.core, context.playerId)
+                            .filter(target => target.minionUid !== source.minion.uid),
+                    }, disneyPromptProgram),
+                };
+            }
             return { events: [] };
+        }
     }
+}
+
+function beginPowerCounterTransfer(
+    context: DisneyPromptContext,
+    state: MatchState<SmashUpCore>,
+): AbilityRuntimePromptResumeResult<DisneyPromptContext, SmashUpCore, SmashUpEvent> {
+    const sources = collectOwnMinions(state.core, context.playerId).filter(target => (target.counters ?? 0) > 0);
+    if (sources.length === 0) return { events: [] };
+    return {
+        events: [],
+        continuation: createAbilityRuntimeContinuation({
+            ...context,
+            kind: 'moveCountersSource',
+            title: '选择移出力量标记的角色',
+            minions: sources,
+        }, disneyPromptProgram),
+    };
+}
+
+function continueYokaiTransfers(
+    context: DisneyPromptContext,
+    state: MatchState<SmashUpCore>,
+): AbilityRuntimePromptResumeResult<DisneyPromptContext, SmashUpCore, SmashUpEvent> {
+    const pending = [...(context.pendingYokaiSourceUids ?? [])];
+    while (pending.length > 0) {
+        const sourceUid = pending.shift()!;
+        const source = collectMinions(state.core, minion => minion.uid === sourceUid && minion.controller === context.playerId)[0];
+        if (!source || source.counters <= 0) continue;
+        const receivers = collectMinions(state.core, minion => minion.uid !== sourceUid);
+        if (receivers.length === 0) continue;
+        return {
+            events: [],
+            continuation: createAbilityRuntimeContinuation({
+                ...context,
+                kind: 'yokaiReceiver',
+                title: '妖怪：选择接收 +1 力量标记的角色',
+                sourceMinion: source,
+                minions: receivers,
+                pendingYokaiSourceUids: pending,
+                optional: context.yokaiMaySkip === true,
+            }, disneyPromptProgram),
+        };
+    }
+    return { events: [] };
 }
 
 const disneyPromptProgram: AbilityProgram<DisneyPromptContext, SmashUpCore, SmashUpEvent> = createPromptProgram<DisneyPromptContext>({
@@ -1289,10 +1703,12 @@ const disneyPromptProgram: AbilityProgram<DisneyPromptContext, SmashUpCore, Smas
                 return buildBaseTargetOptions(context.bases ?? [], state);
             }
             if (
-                context.kind === 'discardThenDestroyLowPower'
+                context.kind === 'discardThenShuffleLowPowerIntoOwnersDecks'
                 || context.kind === 'playDeckMinion'
                 || context.kind === 'searchPlayMinion'
                 || context.kind === 'recoverDiscard'
+                || context.kind === 'timonPumbaaChoice'
+                || context.kind === 'prideRockRecover'
                 || context.kind === 'recoverCards'
                 || context.kind === 'playFrozenMinion'
                 || context.kind === 'playDiscardMinion'
@@ -1312,12 +1728,18 @@ const disneyPromptProgram: AbilityProgram<DisneyPromptContext, SmashUpCore, Smas
                 return cards.map((card, index) => ({
                     id: `card-${index}`,
                     label: card.label,
-                    value: { cardUid: card.cardUid, defId: card.defId, ownerId: card.ownerId, zone: card.zone },
+                    value: {
+                        cardUid: card.cardUid,
+                        defId: card.defId,
+                        ownerId: card.ownerId,
+                        zone: card.zone,
+                        baseIndex: card.baseIndex,
+                    },
                     displayMode: 'card' as const,
                     displayCard: { cardUid: card.cardUid, defId: card.defId },
                 }));
             }
-            if (context.kind === 'mode') {
+            if (context.kind === 'mode' || context.kind === 'mufasaCounterAmount') {
                 return (context.modes ?? []).map(mode => ({
                     id: mode.mode,
                     label: mode.label,
@@ -1364,7 +1786,7 @@ const disneyPromptProgram: AbilityProgram<DisneyPromptContext, SmashUpCore, Smas
             }
             return promptOptionsForMinions(state, context.playerId, context.minions ?? []);
         })();
-        const finalOptions = context.optional ? [...options, makeSkipOption()] : options;
+        const finalOptions = context.optional && context.kind !== 'deckTopOrder' ? [...options, makeSkipOption()] : options;
         return createAbilityRuntimeSimpleChoice(
             `${context.sourceId}_${context.kind}_${context.now}`,
             context.playerId,
@@ -1373,12 +1795,14 @@ const disneyPromptProgram: AbilityProgram<DisneyPromptContext, SmashUpCore, Smas
             {
                 sourceId: DISNEY_PROMPT_SOURCE,
                 targetType: context.kind.startsWith('base') || context.kind === 'moveMinionDestination' ? 'base'
-                    : context.kind === 'mode' || context.kind === 'deckTopAction' || context.kind === 'deckTopOrder' ? 'button'
-                        : context.kind === 'discardThenDestroyLowPower' ? 'hand'
+                    : context.kind === 'mode' || context.kind === 'mufasaCounterAmount' || context.kind === 'deckTopAction' || context.kind === 'deckTopOrder' ? 'button'
+                        : context.kind === 'discardThenShuffleLowPowerIntoOwnersDecks' ? 'hand'
                             : context.kind === 'recoverDiscard' ? 'discard'
                                 : context.kind === 'playDeckMinion'
                                     || context.kind === 'searchPlayMinion'
                                     || context.kind === 'recoverCards'
+                                    || context.kind === 'timonPumbaaChoice'
+                                    || context.kind === 'prideRockRecover'
                                     || context.kind === 'playFrozenMinion'
                                     || context.kind === 'playDiscardMinion'
                                     || context.kind === 'discardThenRecoverMinion'
@@ -1403,7 +1827,9 @@ const disneyPromptProgram: AbilityProgram<DisneyPromptContext, SmashUpCore, Smas
                 ...(context.kind === 'recoverDiscard' ? { autoRefresh: 'discard' as const } : {}),
                 responseValidationMode: 'live',
                 autoResolveIfSingle: false,
-                ...(context.maxChoices !== undefined ? { multi: { min: context.multiMin ?? (context.optional ? 0 : 1), max: context.maxChoices } } : {}),
+                ...(context.maxChoices !== undefined && context.kind !== 'deckTopOrder'
+                    ? { multi: { min: context.multiMin ?? (context.optional ? 0 : 1), max: context.maxChoices } }
+                    : {}),
             },
         );
     },
@@ -1453,31 +1879,6 @@ function resolveMode(
                     kind: 'recoverCards',
                     title: '斯文：选择要置入手牌的克里斯托弗',
                     cards: frozenSearchCards(state.core, context.playerId, ['frozen_kristoff']),
-                    maxChoices: 1,
-                }, disneyPromptProgram),
-            };
-        case 'kristoff_extra_minion':
-            return {
-                events: [],
-                continuation: createAbilityRuntimeContinuation({
-                    ...context,
-                    kind: 'playFrozenMinion',
-                    title: '克里斯托弗：选择要额外打出的角色',
-                    cards: [
-                        ...collectHandCards(state.core, context.playerId, card => (getMinionDef(card.defId)?.power ?? 99) <= 5),
-                        ...collectDiscardCards(state.core, context.playerId, card => (getMinionDef(card.defId)?.power ?? 99) <= 5)
-                            .map(card => ({ ...card, label: `${card.label}（弃牌堆）` })),
-                    ],
-                }, disneyPromptProgram),
-            };
-        case 'kristoff_recover_marshmallow':
-            return {
-                events: [],
-                continuation: createAbilityRuntimeContinuation({
-                    ...context,
-                    kind: 'recoverDiscard',
-                    title: '克里斯托弗：选择要置入手牌的棉花糖',
-                    cards: collectDiscardCards(state.core, context.playerId, card => matchesDefId(card.defId, 'frozen_marshmallow')),
                     maxChoices: 1,
                 }, disneyPromptProgram),
             };
@@ -1531,15 +1932,89 @@ function resolveMode(
             };
         }
         case 'move_counters':
+            return beginPowerCounterTransfer(context, state);
+        case 'move_counter_amount:0':
+            return context.counterTransferCanRepeat
+                ? {
+                    events: [],
+                    continuation: createAbilityRuntimeContinuation({
+                        ...context,
+                        kind: 'mode',
+                        title: '是否继续移动力量标记？',
+                        modes: [
+                            { mode: 'counter_transfer_continue', label: '继续移动' },
+                            { mode: 'counter_transfer_finish', label: '完成' },
+                        ],
+                    }, disneyPromptProgram),
+                }
+                : { events: [] };
+        case 'move_counter_amount:1':
+        case 'move_counter_amount:2':
+        case 'move_counter_amount:3':
+        case 'move_counter_amount:4':
+        case 'move_counter_amount:5': {
+            const amount = Number(value.mode.slice('move_counter_amount:'.length));
+            const source = getLiveMinion(state.core, context.sourceMinion);
+            if (!source || source.minion.controller !== context.playerId
+                || amount <= 0 || amount > (source.minion.powerCounters ?? 0)) return { events: [] };
             return {
                 events: [],
                 continuation: createAbilityRuntimeContinuation({
                     ...context,
-                    kind: 'moveCountersSource',
-                    title: '选择移出力量标记的角色',
-                    minions: collectOwnMinions(state.core, context.playerId).filter(target => (target.counters ?? 0) > 0),
+                    kind: 'moveCountersTarget',
+                    title: '选择接收力量标记的角色',
+                    sourceMinion: {
+                        minionUid: source.minion.uid,
+                        minionDefId: source.minion.defId,
+                        baseIndex: source.baseIndex,
+                        counters: amount,
+                    },
+                    minions: collectOwnMinions(state.core, context.playerId)
+                        .filter(target => target.minionUid !== source.minion.uid),
                 }, disneyPromptProgram),
             };
+        }
+        case 'counter_transfer_continue':
+            return beginPowerCounterTransfer({
+                ...context,
+                sourceMinion: undefined,
+                minions: undefined,
+            }, state);
+        case 'counter_transfer_finish':
+            return { events: [] };
+        case 'add_counters_to_unmarked': {
+            const targets = collectOwnMinions(state.core, context.playerId)
+                .filter(target => (target.counters ?? 0) <= 0);
+            return {
+                events: targets.map(target => addPowerCounter(target.minionUid, target.baseIndex, 1, context.reason, timestamp, {
+                    sourcePlayerId: context.playerId,
+                    sourceDefId: context.reason,
+                    sourceControllerId: context.playerId,
+                    sourceBaseIndex: target.baseIndex,
+                })),
+            };
+        }
+        case 'wasabi_plus_one': {
+            const live = getLiveMinion(state.core, context.sourceMinion);
+            if (!live || live.minion.controller !== context.playerId) return { events: [] };
+            return {
+                events: [addTempPower(live.minion.uid, live.baseIndex, 1, context.reason, timestamp, {
+                    sourcePlayerId: context.playerId,
+                    sourceDefId: context.reason,
+                    sourceControllerId: context.playerId,
+                    sourceBaseIndex: live.baseIndex,
+                })],
+            };
+        }
+        case 'wasabi_per_counter': {
+            const live = getLiveMinion(state.core, context.sourceMinion);
+            if (!live || live.minion.controller !== context.playerId || (live.minion.powerCounters ?? 0) <= 0) return { events: [] };
+            return {
+                events: [buildMinionMetadataEvent(live.minion.uid, live.baseIndex, {
+                    [WASABI_SCALING_TURN_KEY]: state.core.turnNumber,
+                }, context.reason, timestamp)],
+            };
+        }
         case 'extra_action':
             return { events: [grantContextualExtraAction({ playerId: context.playerId, now: timestamp, matchState: state }, context.reason)] };
         case 'destroy_upgrade': {
@@ -1587,28 +2062,19 @@ function resolveMode(
         case 'play_microbot':
             return { events: [grantContextualExtraMinion({ playerId: context.playerId, now: timestamp, matchState: state }, context.reason, undefined, { sameNameOnly: true, sameNameDefId: MICROBOT_SWARM })] };
         case 'move_microbots': {
-            const source = context.targetBaseIndex ?? 0;
-            const destination = state.core.bases.findIndex((_base, index) => index !== source);
-            if (destination < 0) return { events: [] };
-            const base = state.core.bases[source];
-            const batchId = `${context.reason}_${timestamp}`;
+            const sourceBaseIndex = context.targetBaseIndex;
+            if (sourceBaseIndex === undefined) return { events: [] };
+            const bases = collectOtherBases(state.core, sourceBaseIndex);
+            if (bases.length === 0) return { events: [] };
             return {
-                events: base.minions
-                    .filter(minion => minion.controller === context.playerId && matchesDefId(minion.defId, MICROBOT_SWARM))
-                    .flatMap(minion => buildValidatedMoveEvents(state, {
-                        minionUid: minion.uid,
-                        minionDefId: minion.defId,
-                        fromBaseIndex: source,
-                        toBaseIndex: destination,
-                        reason: context.reason,
-                        now: timestamp,
-                        sourcePlayerId: context.playerId,
-                        sourceDefId: context.reason,
-                        sourceControllerId: context.playerId,
-                        sourceBaseIndex: source,
-                        sourceKind: 'action',
-                        batchId,
-                    })),
+                events: [],
+                continuation: createAbilityRuntimeContinuation({
+                    ...context,
+                    kind: 'baseMicrobotTransfer',
+                    title: '控制面具：选择另一个基地',
+                    targetBaseIndex: sourceBaseIndex,
+                    bases,
+                }, disneyPromptProgram),
             };
         }
         default:
@@ -1624,7 +2090,7 @@ function promptMinion(
     const requiresMinionCandidates = ![
         'mode',
         'moveMinionDestination',
-        'discardThenDestroyLowPower',
+        'discardThenShuffleLowPowerIntoOwnersDecks',
         'playDeckMinion',
         'destroyOngoing',
     ].includes(params.kind) && !params.kind.startsWith('base');
@@ -1639,6 +2105,7 @@ function addCountersToTargets(
     reason: string,
     title = '选择放置 +1 力量标记的角色',
     maxChoices?: number,
+    optional = false,
 ): AbilityResult {
     return promptMinion(ctx, {
         sourceId: reason,
@@ -1647,6 +2114,7 @@ function addCountersToTargets(
         minions: targets,
         amount,
         maxChoices,
+        optional,
         reason,
     });
 }
@@ -1799,11 +2267,26 @@ function goGoTalent(ctx: AbilityContext): AbilityResult {
         kind: 'moveMinionDestination',
         bases,
         targetMinion: { minionUid: self.uid, minionDefId: self.defId, baseIndex: ctx.baseIndex },
+        ...(self.powerCounters && self.powerCounters > 0 ? { goGoBuddySourceBaseIndex: ctx.baseIndex } : {}),
+        sourceDefId: 'big_hero_6_go_go_tomago',
+        sourceKind: 'nonAction',
         reason: 'big_hero_6_go_go_tomago',
     });
 }
 
 function hiroTalent(ctx: AbilityContext): AbilityResult {
+    const ownMinions = collectOwnMinions(ctx.state, ctx.playerId);
+    const ownHere = ownMinions.filter(minion => minion.baseIndex === ctx.baseIndex);
+    const canMoveCounters = ownMinions.length > 1 && ownMinions.some(minion => minion.counters > 0);
+    const modes = [
+        ...(ownHere.length > 0
+            ? [{ mode: 'add_counter_here', label: '在这里的一个角色上放置 +1 力量标记' }]
+            : []),
+        ...(canMoveCounters
+            ? [{ mode: 'move_counters', label: '移动你的力量标记' }]
+            : []),
+    ];
+    if (modes.length === 0) return { events: [] };
     return runPrompt({
         matchState: ctx.matchState,
         playerId: ctx.playerId,
@@ -1812,10 +2295,8 @@ function hiroTalent(ctx: AbilityContext): AbilityResult {
         title: '小宏：选择效果',
         kind: 'mode',
         targetBaseIndex: ctx.baseIndex,
-        modes: [
-            { mode: 'add_counter_here', label: '在这里的一个角色上放置 +1 力量标记' },
-            { mode: 'move_counters', label: '移动你的力量标记' },
-        ],
+        modes,
+        allowZeroCounterTransfer: true,
         reason: 'big_hero_6_hiro_hamada',
     });
 }
@@ -1859,15 +2340,29 @@ function destroyOngoingHere(ctx: AbilityContext, reason: string): AbilityResult 
 
 function wasabiTalent(ctx: AbilityContext): AbilityResult {
     const self = ctx.state.bases[ctx.baseIndex]?.minions.find(minion => minion.uid === ctx.cardUid);
-    const counters = self?.powerCounters ?? 0;
-    const amount = counters > 0 ? Math.min(5, counters) : 1;
-    return { events: [addTempPower(ctx.cardUid, ctx.baseIndex, amount, 'big_hero_6_wasabi', ctx.now, {
-        sourcePlayerId: ctx.playerId,
-        sourceCardUid: ctx.cardUid,
-        sourceDefId: ctx.defId,
-        sourceControllerId: ctx.playerId,
-        sourceBaseIndex: ctx.baseIndex,
-    })] };
+    if (!self) return { events: [] };
+    const counters = self.powerCounters ?? 0;
+    return runPrompt({
+        matchState: ctx.matchState,
+        playerId: ctx.playerId,
+        now: ctx.now,
+        sourceId: 'big_hero_6_wasabi',
+        title: '芥末无疆：选择力量加成',
+        kind: 'mode',
+        sourceMinion: {
+            minionUid: self.uid,
+            minionDefId: self.defId,
+            baseIndex: ctx.baseIndex,
+            counters,
+        },
+        modes: [
+            { mode: 'wasabi_plus_one', label: '获得 +1 力量' },
+            ...(counters > 0
+                ? [{ mode: 'wasabi_per_counter', label: '每枚力量标记获得 +1（最多 +5）' }]
+                : []),
+        ],
+        reason: 'big_hero_6_wasabi',
+    });
 }
 
 function controlMaskOnPlay(ctx: AbilityContext): AbilityResult {
@@ -1881,6 +2376,11 @@ function controlMaskOnPlay(ctx: AbilityContext): AbilityResult {
 }
 
 function controlMaskTalent(ctx: AbilityContext): AbilityResult {
+    const targetBaseIndex = ctx.baseIndex;
+    const otherBases = collectOtherBases(ctx.state, targetBaseIndex);
+    const hasMicrobots = collectMinions(ctx.state, minion =>
+        minion.controller === ctx.playerId && matchesDefId(minion.defId, MICROBOT_SWARM),
+    ).length > 0;
     return runPrompt({
         matchState: ctx.matchState,
         playerId: ctx.playerId,
@@ -1888,25 +2388,49 @@ function controlMaskTalent(ctx: AbilityContext): AbilityResult {
         sourceId: 'big_hero_6_control_mask',
         title: '控制面具：选择效果',
         kind: 'mode',
-        targetBaseIndex: ctx.baseIndex,
+        targetBaseIndex,
         modes: [
             { mode: 'play_microbot', label: '额外打出一张微型机器群' },
-            { mode: 'move_microbots', label: '移动这里的微型机器群到另一个基地' },
+            ...(otherBases.length > 0 && hasMicrobots
+                ? [{ mode: 'move_microbots', label: '在这里与另一个基地之间移动微型机器群' }]
+                : []),
         ],
         reason: 'big_hero_6_control_mask',
     });
 }
 
 function controlTheSwarm(ctx: AbilityContext): AbilityResult {
-    const targets = collectOwnMinions(ctx.state, ctx.playerId).filter(target => (target.counters ?? 0) === 0);
-    if (targets.length > 0) {
-        return { events: targets.map(target => addPowerCounter(target.minionUid, target.baseIndex, 1, 'big_hero_6_control_the_swarm', ctx.now, {
-            sourcePlayerId: ctx.playerId,
-            sourceDefId: ctx.defId,
-            sourceControllerId: ctx.playerId,
-        })) };
+    const ownMinions = collectOwnMinions(ctx.state, ctx.playerId);
+    if (ownMinions.length === 0) return { events: [] };
+    const canAdd = ownMinions.some(minion => minion.counters === 0);
+    const canMove = ownMinions.length > 1 && ownMinions.some(minion => minion.counters > 0);
+    const modes = [
+        ...(canAdd ? [{ mode: 'add_counters_to_unmarked', label: '给所有没有力量标记的己方角色各放置一个' }] : []),
+        ...(canMove ? [{ mode: 'move_counters', label: '在己方角色之间移动力量标记' }] : []),
+    ];
+    if (modes.length === 1 && modes[0].mode === 'add_counters_to_unmarked') {
+        return {
+            events: ownMinions
+                .filter(minion => minion.counters === 0)
+                .map(minion => addPowerCounter(minion.minionUid, minion.baseIndex, 1, 'big_hero_6_control_the_swarm', ctx.now, {
+                    sourcePlayerId: ctx.playerId,
+                    sourceDefId: ctx.defId,
+                    sourceControllerId: ctx.playerId,
+                })),
+        };
     }
-    return hiroTalent({ ...ctx, defId: 'big_hero_6_control_the_swarm' });
+    return runPrompt({
+        matchState: ctx.matchState,
+        playerId: ctx.playerId,
+        now: ctx.now,
+        sourceId: 'big_hero_6_control_the_swarm',
+        title: '控制机器群：选择效果',
+        kind: 'mode',
+        modes,
+        counterTransferCanRepeat: true,
+        allowZeroCounterTransfer: true,
+        reason: 'big_hero_6_control_the_swarm',
+    });
 }
 
 function microbotMakerOnPlay(ctx: AbilityContext): AbilityResult {
@@ -1997,13 +2521,14 @@ function baymaxAfterScoring(ctx: AbilityContext): AbilityResult {
 function yokaiAfterScoring(ctx: AbilityContext): AbilityResult {
     const base = ctx.state.bases[ctx.baseIndex];
     if (!base) return { events: [] };
-    const sourceUids = new Set(base.minions
+    const sources = base.minions
         .filter(minion => minion.controller === ctx.playerId && (minion.powerCounters ?? 0) > 0)
-        .map(minion => minion.uid));
-    if (sourceUids.size === 0) return { events: [] };
-    const receivers = collectOwnMinions(ctx.state, ctx.playerId)
-        .filter(target => !sourceUids.has(target.minionUid));
-    if (receivers.length === 0) return { events: [] };
+        .map(minion => ({ minionUid: minion.uid, minionDefId: minion.defId, baseIndex: ctx.baseIndex, counters: minion.powerCounters ?? 0 }));
+    if (sources.length === 0) return { events: [] };
+    const firstSource = sources.find(source => collectMinions(ctx.state, minion => minion.uid !== source.minionUid).length > 0);
+    if (!firstSource) return { events: [] };
+    const receivers = collectMinions(ctx.state, minion => minion.uid !== firstSource.minionUid);
+    const firstIndex = sources.findIndex(source => source.minionUid === firstSource.minionUid);
     if (!ctx.matchState) return { events: [] };
     return promptMinion(ctx, {
         sourceId: 'big_hero_6_yokai',
@@ -2011,6 +2536,9 @@ function yokaiAfterScoring(ctx: AbilityContext): AbilityResult {
         kind: 'yokaiReceiver',
         minions: receivers,
         optional: true,
+        sourceMinion: firstSource,
+        pendingYokaiSourceUids: sources.slice(firstIndex + 1).map(source => source.minionUid),
+        yokaiMaySkip: true,
         targetBaseIndex: ctx.baseIndex,
         reason: 'big_hero_6_yokai',
     });
@@ -2107,26 +2635,7 @@ function annaOnPlay(ctx: AbilityContext): AbilityResult {
 }
 
 function kristoffTalent(ctx: AbilityContext): AbilityResult {
-    const extraMinions = [
-        ...collectHandCards(ctx.state, ctx.playerId, card => (getMinionDef(card.defId)?.power ?? 99) <= 5),
-        ...collectDiscardCards(ctx.state, ctx.playerId, card => (getMinionDef(card.defId)?.power ?? 99) <= 5)
-            .map(card => ({ ...card, label: `${card.label}（弃牌堆）` })),
-    ];
-    const marshmallow = collectDiscardCards(ctx.state, ctx.playerId, card => matchesDefId(card.defId, 'frozen_marshmallow'));
-    const modes: Array<ModeChoice & { label: string }> = [];
-    if (extraMinions.length > 0) modes.push({ mode: 'kristoff_extra_minion', label: '额外打出一张力量 5 或更低的角色' });
-    if (marshmallow.length > 0) modes.push({ mode: 'kristoff_recover_marshmallow', label: '从弃牌堆取回棉花糖' });
-    if (modes.length === 0) return { events: [] };
-    return runPrompt({
-        matchState: ctx.matchState,
-        playerId: ctx.playerId,
-        now: ctx.now,
-        sourceId: 'frozen_kristoff',
-        title: '克里斯托弗：选择天赋效果',
-        kind: 'mode',
-        modes,
-        reason: 'frozen_kristoff',
-    });
+    return searchFrozenToHand(ctx, 'frozen_kristoff', '克里斯托弗：搜索安娜或斯文并置入手牌', ['frozen_anna', 'frozen_sven']);
 }
 
 function elsaTalent(ctx: AbilityContext): AbilityResult {
@@ -2267,27 +2776,21 @@ function rafiki(ctx: AbilityContext): AbilityResult {
 }
 
 function timonAndPumbaa(ctx: AbilityContext): AbilityResult {
-    const player = ctx.state.players[ctx.playerId];
-    if (!player) return { events: [] };
-    const foundIndex = player.deck.findIndex(card => matchesDefId(card.defId, HAKUNA_MATATA));
-    if (foundIndex < 0) return { events: [] };
-    const discarded = player.deck.slice(0, foundIndex);
-    const found = player.deck[foundIndex];
-    return {
-        events: [
-            ...(discarded.length > 0 ? [{
-                type: SU_EVENTS.CARDS_DISCARDED,
-                payload: { playerId: ctx.playerId, cardUids: discarded.map(card => card.uid), reason: 'lion_king_timon_and_pumbaa' },
-                timestamp: ctx.now,
-            } as CardsDiscardedEvent] : []),
-            {
-                type: SU_EVENTS.DECK_REORDERED,
-                payload: { playerId: ctx.playerId, deckUids: [found.uid, ...player.deck.slice(foundIndex + 1).map(card => card.uid)] },
-                timestamp: ctx.now,
-            } as DeckReorderedEvent,
-            ...buildStandardDrawEvents({ ...ctx.state, players: { ...ctx.state.players, [ctx.playerId]: { ...player, deck: [found, ...player.deck.slice(foundIndex + 1)] } } }, ctx.playerId, 1, ctx.random, ctx.now),
-        ],
-    };
+    const cards = collectDiscardCards(ctx.state, ctx.playerId, () => true);
+    if (cards.length === 0) return { events: [] };
+    return runPrompt({
+        matchState: ctx.matchState,
+        playerId: ctx.playerId,
+        now: ctx.now,
+        sourceId: 'lion_king_timon_and_pumbaa',
+        sourceCardUid: ctx.cardUid,
+        sourceBaseIndex: ctx.baseIndex,
+        title: '丁满和彭彭：选择一张弃牌置于牌库底；哈库拉·马塔塔改为回手',
+        kind: 'timonPumbaaChoice',
+        cards,
+        maxChoices: 1,
+        reason: 'lion_king_timon_and_pumbaa',
+    });
 }
 
 function zazu(ctx: AbilityContext): AbilityResult {
@@ -2315,29 +2818,60 @@ function zazu(ctx: AbilityContext): AbilityResult {
     });
 }
 
-function nala(ctx: AbilityContext): AbilityResult {
-    if (!hasMufasaInDiscard(ctx.state, ctx.playerId)) return { events: [] };
-    return { events: [addPowerCounter(ctx.cardUid, ctx.baseIndex, 1, 'lion_king_nala', ctx.now, {
+function simbaShuffleIntoDeck(ctx: AbilityContext | TriggerContext): AbilityResult {
+    const cardUid = 'cardUid' in ctx ? ctx.cardUid : ctx.sourceCardUid;
+    const card = cardUid
+        ? ctx.state.bases.flatMap(base => base.minions).find(minion => minion.uid === cardUid)
+            ?? Object.values(ctx.state.players).flatMap(player => player.discard).find(candidate => candidate.uid === cardUid)
+        : undefined;
+    if (!cardUid || !card) return { events: [] };
+    const player = ctx.state.players[ctx.playerId];
+    if (!player) return { events: [] };
+    const events = buildValidatedCardToDeckBottomEvents(ctx.state, {
+        cardUid,
+        defId: card.defId,
+        ownerId: ctx.playerId,
+        locationPlayerId: ctx.playerId,
+        expectedLocation: 'any',
         sourcePlayerId: ctx.playerId,
-        sourceCardUid: ctx.cardUid,
-        sourceDefId: ctx.defId,
+        sourceCardUid: cardUid,
+        sourceDefId: 'lion_king_simba',
         sourceControllerId: ctx.playerId,
-        sourceBaseIndex: ctx.baseIndex,
-    })] };
+        sourceBaseIndex: 'baseIndex' in ctx ? ctx.baseIndex : ctx.sourceBaseIndex,
+        reason: 'lion_king_simba',
+        now: ctx.now,
+    });
+    if (events.length === 0) return { events: [] };
+    const random = ctx.random ?? DETERMINISTIC_RANDOM;
+    return {
+        events: [
+            ...events,
+            {
+                type: SU_EVENTS.DECK_RESHUFFLED,
+                payload: { playerId: ctx.playerId, deckUids: random.shuffle([...player.deck.map(entry => entry.uid), cardUid]) },
+                timestamp: ctx.now,
+            } as DeckReshuffledEvent,
+        ],
+    };
 }
 
-function simba(ctx: AbilityContext): AbilityResult {
-    if (!hasMufasaInDiscard(ctx.state, ctx.playerId)) return { events: [] };
-    return { events: [
-        ...buildStandardDrawEvents(ctx.state, ctx.playerId, 1, ctx.random, ctx.now),
-        addPowerCounter(ctx.cardUid, ctx.baseIndex, 1, 'lion_king_simba', ctx.now, {
-            sourcePlayerId: ctx.playerId,
-            sourceCardUid: ctx.cardUid,
-            sourceDefId: ctx.defId,
-            sourceControllerId: ctx.playerId,
-            sourceBaseIndex: ctx.baseIndex,
-        }),
-    ] };
+function mufasaAfterDiscard(ctx: AbilityContext | TriggerContext): AbilityResult {
+    const sourceUid = 'cardUid' in ctx ? ctx.cardUid : ctx.sourceCardUid;
+    if (!ctx.matchState) return { events: [] };
+    const minions = collectOwnMinions(ctx.state, ctx.playerId)
+        .filter(minion => minion.minionUid !== sourceUid);
+    if (minions.length === 0) return { events: [] };
+    return runPrompt({
+        matchState: ctx.matchState,
+        playerId: ctx.playerId,
+        now: ctx.now,
+        sourceId: 'lion_king_mufasa',
+        sourceCardUid: sourceUid,
+        title: '木法沙：选择一名己方角色放置至多四枚 +1 力量指示物',
+        kind: 'mufasaTarget',
+        minions,
+        reason: 'lion_king_mufasa',
+    });
 }
 
 function hakunaMatata(ctx: AbilityContext): AbilityResult {
@@ -2371,17 +2905,13 @@ function scar(ctx: AbilityContext): AbilityResult {
 }
 
 function theHyenas(ctx: AbilityContext): AbilityResult {
-    const prompt = promptMinion(ctx, {
+    return promptMinion(ctx, {
         sourceId: 'lion_king_the_hyenas',
         title: '鬣狗：选择力量 3 或更低的角色',
         kind: 'destroyMinion',
         minions: collectMinions(ctx.state, (minion, baseIndex) => getMinionPower(ctx.state, minion, baseIndex) <= 3),
         reason: 'lion_king_the_hyenas',
     });
-    const bonus = hasMufasaInDiscard(ctx.state, ctx.playerId)
-        ? [...buildStandardDrawEvents(ctx.state, ctx.playerId, 1, ctx.random, ctx.now), grantContextualExtraAction(ctx, 'lion_king_the_hyenas')]
-        : [];
-    return { events: [...bonus, ...prompt.events], matchState: prompt.matchState };
 }
 
 function wildebeestStampede(ctx: AbilityContext): AbilityResult {
@@ -2415,6 +2945,7 @@ function mushu(ctx: AbilityContext): AbilityResult {
         'mulan_mushu',
         '木须：选择这里另一个角色',
         undefined,
+        true,
     );
 }
 
@@ -2435,7 +2966,7 @@ function yao(ctx: AbilityContext): AbilityResult {
 
 function liShang(ctx: AbilityContext): AbilityResult {
     return addCountersToTargets(
-        collectOwnMinions(ctx.state, ctx.playerId).filter(target => target.baseIndex === ctx.baseIndex && target.minionUid !== ctx.cardUid),
+        collectMinions(ctx.state, (minion, baseIndex) => baseIndex === ctx.baseIndex && minion.uid !== ctx.cardUid),
         ctx,
         1,
         'mulan_li_shang',
@@ -2470,7 +3001,7 @@ function avalanche(ctx: AbilityContext): AbilityResult {
         now: ctx.now,
         sourceId: 'mulan_avalanche',
         title: '雪崩：选择弃掉的手牌',
-        kind: 'discardThenDestroyLowPower',
+        kind: 'discardThenShuffleLowPowerIntoOwnersDecks',
         cards,
         targetBaseIndex: baseIndex,
         reason: 'mulan_avalanche',
@@ -2486,6 +3017,7 @@ function beAMan(ctx: AbilityContext): AbilityResult {
         'mulan_be_a_man',
         '成为一个男人：选择至多两个角色',
         2,
+        true,
     );
 }
 
@@ -2530,9 +3062,9 @@ function prepareToFight(ctx: AbilityContext): AbilityResult {
 
 function shanYu(ctx: AbilityContext): AbilityResult {
     const baseIndex = ctx.targetBaseIndex ?? ctx.baseIndex;
-    const ownMax = Math.max(0, ...ctx.state.bases[baseIndex]?.minions
-        .filter(minion => minion.controller === ctx.playerId)
-        .map(minion => getMinionPower(ctx.state, minion, baseIndex)) ?? []);
+    const ownMinions = ctx.state.bases[baseIndex]?.minions.filter(minion => minion.controller === ctx.playerId) ?? [];
+    if (ownMinions.length === 0) return { events: [] };
+    const ownMax = Math.max(...ownMinions.map(minion => getMinionPower(ctx.state, minion, baseIndex)));
     return promptMinion(ctx, {
         sourceId: 'mulan_shan_yu',
         title: '单于：选择计分前摧毁的角色',
@@ -2550,6 +3082,8 @@ function drawOnPowerCounterHere(ctx: TriggerContext, onceKey: string): SmashUpEv
         || (ctx.counterDelta ?? 0) <= 0
         || ctx.baseIndex === undefined
         || !ctx.triggerMinion
+        || ctx.triggerMinion.uid !== ctx.sourceCardUid
+        || ctx.triggerMinion.controller !== ctx.sourceControllerId
     ) return [];
     if (ctx.triggerMinion.controller !== ctx.playerId) return [];
     const already = Number(ctx.triggerMinion.metadata?.[onceKey] ?? -1) === ctx.state.turnNumber;
@@ -2581,49 +3115,40 @@ function markMulanPowerCounterThisTurn(ctx: TriggerContext): SmashUpEvent[] {
     )];
 }
 
-function jungleParadiseAfterMinionDiscarded(ctx: TriggerContext): AbilityResult {
-    const baseIndex = ctx.sourceBaseIndex ?? ctx.baseIndex;
-    const playerId = ctx.triggerMinion?.controller ?? ctx.playerId;
-    if (baseIndex === undefined || ctx.baseIndex !== baseIndex || !ctx.triggerMinion) return { events: [] };
-    if (ctx.triggerMinion.controller !== playerId) return { events: [] };
-    const targets = collectMinions(ctx.state, (minion) =>
-        minion.controller === playerId,
-    );
-    if (targets.length === 0 || !ctx.matchState) return { events: [] };
-    return promptMinion({
-        state: ctx.state,
-        matchState: ctx.matchState,
-        playerId,
-        cardUid: ctx.triggerMinionUid ?? '',
-        defId: 'base_jungle_paradise',
-        baseIndex,
-        random: ctx.random,
-        now: ctx.now,
-    }, {
-        sourceId: 'base_jungle_paradise',
-        title: '丛林乐园：选择放置 +1 力量标记的角色',
-        kind: 'addCounters',
-        minions: targets,
-        amount: 1,
-        optional: true,
-        reason: 'base_jungle_paradise',
-    });
+function chienPoOnPlay(ctx: AbilityContext): AbilityResult {
+    const base = ctx.state.bases[ctx.baseIndex];
+    if (!base) return { events: [] };
+    const turnNumber = ctx.state.turnNumber ?? 0;
+    return {
+        events: base.minions
+            .filter(minion => minion.controller === ctx.playerId)
+            .map(minion => ({
+                type: SU_EVENTS.MINION_METADATA_UPDATED,
+                payload: {
+                    minionUid: minion.uid,
+                    baseIndex: ctx.baseIndex,
+                    metadataUpdate: {
+                        tempProtectDestroyUntilTurnNumber: turnNumber,
+                        tempProtectMoveUntilTurnNumber: turnNumber,
+                        tempProtectAffectUntilTurnNumber: turnNumber,
+                        tempProtectSourcePlayerId: ctx.playerId,
+                    },
+                    reason: 'mulan_chien_po',
+                },
+                timestamp: ctx.now,
+            } as MinionMetadataUpdatedEvent)),
+    };
 }
 
 function jungleParadiseAfterMinionPlayed(ctx: TriggerContext): AbilityResult {
     const baseIndex = ctx.baseIndex;
-    const playerId = ctx.triggerMinion?.controller ?? ctx.playerId;
     if (baseIndex === undefined || !ctx.triggerMinion || !ctx.matchState) return { events: [] };
     if (ctx.state.bases[baseIndex]?.defId !== 'base_jungle_paradise') return { events: [] };
-    if (ctx.triggerMinion.controller !== playerId) return { events: [] };
-    const targets = collectMinions(ctx.state, (minion, minionBaseIndex) =>
-        minionBaseIndex === baseIndex && minion.controller === playerId,
-    );
-    if (targets.length === 0) return { events: [] };
+    if (ctx.triggerMinion.controller !== ctx.playerId) return { events: [] };
     return promptMinion({
         state: ctx.state,
         matchState: ctx.matchState,
-        playerId,
+        playerId: ctx.playerId,
         cardUid: ctx.triggerMinionUid ?? '',
         defId: 'base_jungle_paradise',
         baseIndex,
@@ -2631,13 +3156,32 @@ function jungleParadiseAfterMinionPlayed(ctx: TriggerContext): AbilityResult {
         now: ctx.now,
     }, {
         sourceId: 'base_jungle_paradise',
-        title: '丛林乐园：选择放置 +1 力量标记的角色',
+        title: '丛林乐园：在刚打出的角色上放置 +1 力量标记',
         kind: 'addCounters',
-        minions: targets,
+        minions: collectMinions(ctx.state, (minion, minionBaseIndex) =>
+            minion.uid === ctx.triggerMinionUid
+            && minionBaseIndex === baseIndex
+            && minion.controller === ctx.playerId,
+        ),
         amount: 1,
         optional: true,
+        targetBaseIndex: baseIndex,
+        baseTurnLimitKey: JUNGLE_PARADISE_COUNTER_TURN_KEY,
         reason: 'base_jungle_paradise',
     });
+}
+
+function jungleParadiseCanTriggerAfterMinionPlayed(ctx: TriggerContext): boolean {
+    const baseIndex = ctx.baseIndex;
+    const base = baseIndex === undefined ? undefined : ctx.state.bases[baseIndex];
+    if (
+        !base
+        || base.defId !== 'base_jungle_paradise'
+        || base.metadata?.[JUNGLE_PARADISE_COUNTER_TURN_KEY] === ctx.state.turnNumber
+        || !ctx.triggerMinion
+        || ctx.triggerMinion.controller !== ctx.playerId
+    ) return false;
+    return ctx.state.players[ctx.playerId]?.discard.some(card => (getMinionDef(card.defId)?.power ?? -1) >= 4) ?? false;
 }
 
 function validateMulanTalent(ctx: AbilityContext): string | null {
@@ -2681,19 +3225,6 @@ function icePalaceProtection(ctx: ProtectionCheckContext): boolean {
     if (ctx.sourcePlayerId === ctx.targetMinion.controller) return false;
     if (ctx.protectionType !== 'destroy' && ctx.protectionType !== 'move') return false;
     return ctx.state.bases[ctx.targetBaseIndex]?.defId === 'base_ice_palace';
-}
-
-function chienPoProtection(ctx: ProtectionCheckContext): boolean {
-    if (ctx.sourcePlayerId === ctx.targetMinion.controller) return false;
-    return ctx.state.bases[ctx.targetBaseIndex]?.minions.some(minion =>
-        minion.controller === ctx.targetMinion.controller && matchesDefId(minion.defId, 'mulan_chien_po'),
-    ) ?? false;
-}
-
-function forbiddenCityProtection(ctx: ProtectionCheckContext): boolean {
-    if (ctx.sourcePlayerId === ctx.targetMinion.controller) return false;
-    if ((ctx.targetMinion.powerCounters ?? 0) <= 0) return false;
-    return ctx.state.bases[ctx.targetBaseIndex]?.defId === 'base_forbidden_city';
 }
 
 function frozenPortRestriction(ctx: RestrictionCheckContext): boolean {
@@ -2749,22 +3280,6 @@ function lockTheGatesTalent(ctx: AbilityContext): AbilityResult {
     return { ...prompt, events: [...top.events, ...prompt.events] };
 }
 
-function frozenPortTalent(ctx: AbilityContext): AbilityResult {
-    const top = topDeckChoices(ctx.state, ctx.playerId, 1, 'frozen_frozen_port', ctx.now);
-    if (top.cards.length === 0) return { events: [] };
-    const prompt = runPrompt({
-        matchState: ctx.matchState,
-        playerId: ctx.playerId,
-        now: ctx.now,
-        sourceId: 'frozen_frozen_port',
-        title: '冻结的港口：弃掉牌库顶牌或放回牌库顶',
-        kind: 'deckTopAction',
-        cards: top.cards,
-        reason: 'frozen_frozen_port',
-    });
-    return { ...prompt, events: [...top.events, ...prompt.events] };
-}
-
 export function registerDisneyFourFactionsAbilities(): void {
     registerSimpleAbility('big_hero_6_microbot_swarm', 'onPlay', microbotSwarmOnPlay);
     registerSimpleAbility('big_hero_6_microbot_swarm', 'talent', microbotSwarmTalent);
@@ -2794,17 +3309,15 @@ export function registerDisneyFourFactionsAbilities(): void {
     registerSimpleAbility('frozen_act_of_true_love', 'onPlay', actOfTrueLove);
     registerSimpleAbility('frozen_big_summer_blowout', 'onPlay', bigSummerBlowout);
     registerSimpleAbility('frozen_do_you_want_to_build_a_snowman', 'onPlay', buildSnowman);
-    registerSimpleAbility('frozen_frozen_port', 'talent', frozenPortTalent);
     registerSimpleAbility('frozen_hans_westergaard', 'onPlay', hans);
     registerSimpleAbility('frozen_let_it_go', 'onPlay', letItGo);
     registerSimpleAbility('frozen_lock_the_gates', 'talent', lockTheGatesTalent);
     registerSimpleAbility('frozen_reindeers_are_better_than_people', 'onPlay', reindeers);
 
-    registerSimpleAbility('lion_king_rafiki', 'onPlay', rafiki);
-    registerSimpleAbility('lion_king_timon_and_pumbaa', 'onPlay', timonAndPumbaa);
+    registerSimpleAbility('lion_king_rafiki', 'talent', rafiki);
+    registerSimpleAbility('lion_king_timon_and_pumbaa', 'talent', timonAndPumbaa);
     registerSimpleAbility('lion_king_zazu', 'talent', zazu);
-    registerSimpleAbility('lion_king_nala', 'onPlay', nala);
-    registerSimpleAbility('lion_king_simba', 'onPlay', simba);
+    registerSimpleAbility('lion_king_simba', 'special', simbaShuffleIntoDeck);
     registerSimpleAbility('lion_king_hakuna_matata', 'onPlay', hakunaMatata);
     registerSimpleAbility('lion_king_just_cant_wait_to_be_king', 'onPlay', justCantWait);
     registerSimpleAbility('lion_king_scar', 'onPlay', scar);
@@ -2819,23 +3332,42 @@ export function registerDisneyFourFactionsAbilities(): void {
         canTrigger: ctx => ctx.triggerMinionDefId === 'lion_king_lion_cub'
             && ctx.sourceCardUid === ctx.triggerMinionUid,
     });
-    registerSimpleAbility('lion_king_mufasa', 'special', ctx => addCounterToOwnMinion(ctx, 2, 'lion_king_mufasa'));
+    registerTrigger('lion_king_mufasa', 'onMinionDiscardedFromBase', mufasaAfterDiscard, {
+        perInstance: true,
+        optional: true,
+        playerContext: 'sourceController',
+        baseScoped: false,
+        canTrigger: ctx => ctx.triggerMinionDefId === 'lion_king_mufasa'
+            && ctx.sourceCardUid === ctx.triggerMinionUid,
+    });
+    registerTrigger('lion_king_simba', 'onMinionDiscardedFromBase', simbaShuffleIntoDeck, {
+        perInstance: true,
+        optional: true,
+        playerContext: 'sourceController',
+        baseScoped: false,
+        canTrigger: ctx => ctx.triggerMinionDefId === 'lion_king_simba'
+            && ctx.sourceCardUid === ctx.triggerMinionUid,
+    });
+    registerSimpleAbility('lion_king_mufasa', 'special', mufasaAfterDiscard);
     registerSimpleAbility('lion_king_hyenas_den', 'special', (ctx) => {
         if (!hasMufasaInDiscard(ctx.state, ctx.playerId)) return { events: [] };
-        const targets = collectMinions(ctx.state, (minion, baseIndex) =>
-            baseIndex === ctx.baseIndex && minion.controller === ctx.playerId,
-        );
         const destinations = collectOtherBases(ctx.state, ctx.baseIndex);
-        if (targets.length === 0 || destinations.length === 0) return { events: [] };
-        return promptMinion(ctx, {
+        const ongoing = ctx.state.bases[ctx.baseIndex]?.ongoingActions.find(action =>
+            action.uid === ctx.cardUid
+            && matchesDefId(action.defId, 'lion_king_hyenas_den')
+            && getActionController(action) === ctx.playerId,
+        );
+        if (!ongoing || destinations.length === 0) return { events: [] };
+        return runPrompt({
+            matchState: ctx.matchState,
+            playerId: ctx.playerId,
+            now: ctx.now,
             sourceId: 'lion_king_hyenas_den',
-            title: '鬣狗巢穴：选择要移动的角色',
-            kind: 'moveMinionTarget',
-            minions: targets,
+            sourceCardUid: ctx.cardUid,
+            sourceBaseIndex: ctx.baseIndex,
+            title: '鬣狗巢穴：将这张牌移动到另一个基地',
+            kind: 'baseMoveOngoingAction',
             bases: destinations,
-            requireOwnTarget: true,
-            sourceDefId: ctx.defId,
-            sourceKind: 'action',
             reason: 'lion_king_hyenas_den',
         });
     });
@@ -2855,9 +3387,10 @@ export function registerDisneyFourFactionsAbilities(): void {
 
     registerSimpleAbility('mulan_cri_kee', 'onPlay', criKee);
     registerSimpleAbility('mulan_mushu', 'onPlay', mushu);
+    registerSimpleAbility('mulan_chien_po', 'onPlay', chienPoOnPlay);
     registerSimpleAbility('mulan_ling', 'onPlay', ling);
     registerSimpleAbility('mulan_yao', 'onPlay', yao);
-    registerSimpleAbility('mulan_li_shang', 'onPlay', liShang);
+    registerSimpleAbility('mulan_li_shang', 'talent', liShang);
     registerSimpleAbility('mulan_mulan', 'talent', { execute: mulan, validateUse: validateMulanTalent });
     registerSimpleAbility('mulan_avalanche', 'onPlay', avalanche);
     registerSimpleAbility('mulan_be_a_man', 'talent', beAMan);
@@ -2872,30 +3405,78 @@ export function registerDisneyFourFactionsAbilities(): void {
     registerProtection('frozen_lock_the_gates', 'destroy', lockTheGatesProtection);
     registerProtection('base_ice_palace', 'destroy', icePalaceProtection);
     registerProtection('base_ice_palace', 'move', icePalaceProtection);
-    registerProtection('mulan_chien_po', 'affect', chienPoProtection);
-    registerProtection('base_forbidden_city', 'affect', forbiddenCityProtection);
     registerRestriction('frozen_frozen_port', 'play_minion', frozenPortRestriction);
 
     registerTrigger('lion_king_circle_of_life', 'onMinionDiscardedFromBase', (ctx) => {
-        if (ctx.sourceCardUid === undefined) return [];
-        return [grantContextualExtraMinion({ playerId: ctx.sourceControllerId ?? ctx.playerId, now: ctx.now, matchState: ctx.matchState }, 'lion_king_circle_of_life', undefined, { powerMax: 3 })];
-    }, { optional: true, playerContext: 'sourceController', canTrigger: ctx => ctx.sourceCardUid !== undefined });
-
-    registerTrigger('base_jungle_paradise', 'onMinionDiscardedFromBase', jungleParadiseAfterMinionDiscarded, {
+        if (!ctx.sourceCardUid || !ctx.triggerMinion || ctx.triggerMinion.uid !== ctx.triggerMinionUid
+            || !ctx.triggerMinion.attachedActions.some(action => action.uid === ctx.sourceCardUid)) return [];
+        return [grantContextualExtraMinion(
+            { playerId: ctx.sourceControllerId ?? ctx.playerId, now: ctx.now, matchState: ctx.matchState },
+            'lion_king_circle_of_life',
+            undefined,
+            { powerMax: 3, playTiming: 'immediate', allowFromDiscard: true, excludedMinionUid: ctx.triggerMinionUid },
+        )];
+    }, {
         optional: true,
-        sourceScope: 'triggerBase',
-        playerContext: 'eventPlayer',
-        canTrigger: ctx => (ctx.sourceBaseIndex ?? ctx.baseIndex) !== undefined
-            && ctx.state.bases[ctx.sourceBaseIndex ?? ctx.baseIndex!]?.defId === 'base_jungle_paradise'
-            && ctx.triggerMinion?.controller === ctx.playerId,
+        playerContext: 'sourceHostController',
+        baseScoped: false,
+        canTrigger: ctx => {
+            return !!ctx.sourceCardUid && !!ctx.triggerMinion && ctx.triggerMinion.uid === ctx.triggerMinionUid
+                && ctx.triggerMinion.attachedActions.some(action => action.uid === ctx.sourceCardUid);
+        },
     });
     registerTrigger('base_jungle_paradise', 'onMinionPlayed', jungleParadiseAfterMinionPlayed, {
         optional: true,
         sourceScope: 'triggerBase',
         playerContext: 'eventPlayer',
-        canTrigger: ctx => ctx.baseIndex !== undefined
-            && ctx.state.bases[ctx.baseIndex]?.defId === 'base_jungle_paradise'
-            && ctx.triggerMinion?.controller === ctx.playerId,
+        canTrigger: jungleParadiseCanTriggerAfterMinionPlayed,
+    });
+
+    registerBaseAbility('base_pride_rock', 'afterScoring', ctx => {
+        const winnerId = ctx.rankings?.[0]?.playerId;
+        const base = ctx.state.bases[ctx.baseIndex];
+        const winner = winnerId ? ctx.state.players[winnerId] : undefined;
+        if (!winnerId || !winner || !base || !ctx.matchState) return { events: [] };
+        const cards: Array<CardChoice & { label: string }> = [
+            ...base.minions
+                .filter(minion => minion.controller === winnerId)
+                .map(minion => ({
+                    cardUid: minion.uid,
+                    defId: minion.defId,
+                    ownerId: minion.owner,
+                    zone: 'bases' as const,
+                    baseIndex: ctx.baseIndex,
+                    label: `${getCardDef(minion.defId)?.name ?? minion.defId}（此基地）`,
+                })),
+            ...collectDiscardCards(ctx.state, winnerId, card => getMinionDef(card.defId) !== undefined)
+                .map(card => ({ ...card, label: `${card.label}（弃牌堆）` })),
+        ];
+        if (cards.length === 0) return { events: [] };
+        return runPrompt({
+            matchState: ctx.matchState,
+            playerId: winnerId,
+            now: ctx.now,
+            sourceId: 'base_pride_rock',
+            sourceBaseIndex: ctx.baseIndex,
+            title: '荣耀石：赢家可以选择一名己方角色回手',
+            kind: 'prideRockRecover',
+            cards,
+            maxChoices: 1,
+            optional: true,
+            reason: 'base_pride_rock',
+        });
+    }, {
+        mandatory: false,
+        ownerPlayerId: ctx => ctx.rankings?.[0]?.playerId,
+        canTrigger: ctx => {
+            const winnerId = ctx.rankings?.[0]?.playerId;
+            const base = ctx.state.bases[ctx.baseIndex];
+            const winner = winnerId ? ctx.state.players[winnerId] : undefined;
+            return !!winnerId && !!winner && !!base && (
+                base.minions.some(minion => minion.controller === winnerId)
+                || winner.discard.some(card => getMinionDef(card.defId) !== undefined)
+            );
+        },
     });
 
     for (const defId of ['mulan_chien_po', 'mulan_ling', 'mulan_yao']) {
@@ -2915,25 +3496,41 @@ export function registerDisneyFourFactionsAbilities(): void {
 
     registerExtendedBase('base_sfit_robotics_lab', 'onMinionAffected', (ctx) => ({
         events: buildStandardDrawEvents(ctx.state, ctx.playerId, 1, ctx.random ?? DETERMINISTIC_RANDOM, ctx.now),
-    }));
-    registerExtendedBase('base_training_camp', 'onMinionAffected', (ctx) => {
-        if (ctx.reason === 'base_training_camp_used') return { events: [] };
-        const base = ctx.state.bases[ctx.baseIndex];
-        if (!base) return { events: [] };
-        const usedKey = `base_training_camp_${ctx.playerId}_turn`;
-        if (base.metadata?.[usedKey] === ctx.state.turnNumber) return { events: [] };
-        return {
-            events: [
-                ...buildStandardDrawEvents(ctx.state, ctx.playerId, 1, ctx.random ?? DETERMINISTIC_RANDOM, ctx.now),
-                {
-                    type: SU_EVENTS.BASE_METADATA_UPDATED,
-                    payload: { baseIndex: ctx.baseIndex, metadataUpdate: { [usedKey]: ctx.state.turnNumber }, reason: 'base_training_camp_used' },
-                    timestamp: ctx.now,
-                } as SmashUpEvent,
-            ],
-        };
+    }), {
+        ownerPlayerId: ctx => ctx.controllerId,
+        canTrigger: ctx => ctx.affectType === 'power_change'
+            && ctx.counterChangeKind === 'added'
+            && ctx.controllerId !== undefined,
+    });
+    registerBaseAbility('base_training_camp', 'onTurnStart', ctx => {
+        const minions = collectMinions(ctx.state, (minion, baseIndex) =>
+            baseIndex === ctx.baseIndex && minion.controller === ctx.playerId,
+        );
+        if (!ctx.matchState || minions.length === 0) return { events: [] };
+        const result = runPrompt({
+            matchState: ctx.matchState,
+            playerId: ctx.playerId,
+            now: ctx.now,
+            sourceId: 'base_training_camp',
+            title: '训练营：选择一个己方角色放置 +1 力量标记',
+            kind: 'addCounters',
+            minions,
+            amount: 1,
+            targetBaseIndex: ctx.baseIndex,
+            reason: 'base_training_camp',
+        });
+        return result.matchState ? { events: result.events, matchState: result.matchState } : { events: result.events };
     }, {
-        canTrigger: ctx => ctx.reason !== 'base_training_camp_used',
+        mandatory: false,
+        canTrigger: ctx => ctx.state.bases[ctx.baseIndex]?.minions.some(minion => minion.controller === ctx.playerId) ?? false,
+    });
+    registerBaseAbility('base_forbidden_city', 'onMinionPlayed', ctx => {
+        const playedAtBase = ctx.state.players[ctx.playerId]?.minionsPlayedPerBase?.[ctx.baseIndex] ?? 0;
+        if (playedAtBase !== 1) return { events: [] };
+        return { events: [grantContextualExtraAction(ctx, 'base_forbidden_city')] };
+    }, {
+        mandatory: false,
+        canTrigger: ctx => (ctx.state.players[ctx.playerId]?.minionsPlayedPerBase?.[ctx.baseIndex] ?? 0) === 1,
     });
 
     registerTrigger('base_arendelle', 'onMinionPlayed', arendelleAfterMinionPlayed, {
@@ -2948,6 +3545,32 @@ export function registerDisneyFourFactionsAbilities(): void {
     });
 
     registerCustomPowerModifiers([
+        {
+            sourceDefId: 'lion_king_nala',
+            compute: (ctx, helpers) => helpers.matchesRuntimeDefId(ctx.minion.defId, 'lion_king_nala')
+                && hasLionCubInDiscard(ctx.state, ctx.minion.controller)
+                ? 2
+                : 0,
+        },
+        {
+            sourceDefId: 'lion_king_simba',
+            compute: (ctx, helpers) => helpers.matchesRuntimeDefId(ctx.minion.defId, 'lion_king_simba')
+                && hasMufasaInDiscard(ctx.state, ctx.minion.controller)
+                ? 2
+                : 0,
+        },
+        {
+            sourceDefId: 'lion_king_he_lives_in_you',
+            variantPolicy: 'baseOnly',
+            compute: (ctx, helpers) => {
+                const controllerId = ctx.minion.controller;
+                const sources = ctx.base.ongoingActions.filter(action =>
+                    helpers.matchesRuntimeDefId(action.defId, 'lion_king_he_lives_in_you')
+                    && helpers.getActionControllerId(action) === controllerId,
+                );
+                return sources.length * (hasMufasaInDiscard(ctx.state, controllerId) ? 2 : 1);
+            },
+        },
         {
             sourceDefId: 'frozen_marshmallow',
             variantPolicy: 'baseOnly',
@@ -2966,7 +3589,7 @@ export function registerDisneyFourFactionsAbilities(): void {
                 if (!helpers.matchesRuntimeDefId(ctx.minion.defId, 'frozen_kristoff')) return 0;
                 return ctx.base.minions.some(minion =>
                     minion.controller === ctx.minion.controller
-                    && (helpers.matchesRuntimeDefId(minion.defId, 'frozen_anna') || helpers.matchesRuntimeDefId(minion.defId, 'frozen_elsa')),
+                    && (helpers.matchesRuntimeDefId(minion.defId, 'frozen_anna') || helpers.matchesRuntimeDefId(minion.defId, 'frozen_sven')),
                 ) ? 2 : 0;
             },
         },
@@ -2974,6 +3597,14 @@ export function registerDisneyFourFactionsAbilities(): void {
             sourceDefId: 'big_hero_6_yokai',
             runtimeIdentity: 'actionFamily',
             compute: (ctx) => ctx.base.ongoingActions.some(action => action.defId === 'big_hero_6_yokai') && (ctx.minion.powerCounters ?? 0) <= 0 ? -1 : 0,
+        },
+        {
+            sourceDefId: 'big_hero_6_wasabi',
+            variantPolicy: 'baseOnly',
+            compute: (ctx) => matchesDefId(ctx.minion.defId, 'big_hero_6_wasabi')
+                && ctx.minion.metadata?.[WASABI_SCALING_TURN_KEY] === ctx.state.turnNumber
+                ? Math.min(5, ctx.minion.powerCounters ?? 0)
+                : 0,
         },
         {
             sourceDefId: 'mulan_family_sword',
@@ -2987,23 +3618,4 @@ export function registerDisneyFourFactionsAbilities(): void {
         },
     ]);
 
-    registerCustomBasePowerModifiers([
-        {
-            defId: 'lion_king_he_lives_in_you',
-            variantPolicy: 'baseOnly',
-            compute: (ctx) => ctx.ongoing && getActionController(ctx.ongoing) === ctx.playerId
-                ? (hasMufasaInDiscard(ctx.state, ctx.playerId) ? 2 : 1)
-                : 0,
-        },
-        {
-            defId: 'lion_king_hyenas_den',
-            variantPolicy: 'baseOnly',
-            compute: (ctx) => ctx.ongoing && getActionController(ctx.ongoing) === ctx.playerId && hasMufasaInDiscard(ctx.state, ctx.playerId) ? 2 : 0,
-        },
-        {
-            defId: 'base_pride_rock',
-            variantPolicy: 'baseOnly',
-            compute: (ctx) => ctx.base.defId === 'base_pride_rock' && hasMufasaInDiscard(ctx.state, ctx.playerId) ? 2 : 0,
-        },
-    ]);
 }

@@ -9,12 +9,14 @@ import { JwtAuthGuard } from '../../shared/guards/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '../../shared/guards/optional-jwt-auth.guard';
 import { InternalFeedbackGuard } from '../../shared/guards/internal-feedback.guard';
 import { AdminGuard } from '../admin/guards/admin.guard';
+import { ExternalGameRecord, ExternalGameSchema } from '../ugc/schemas/external-game.schema';
 
 @Module({
     imports: [
         MongooseModule.forFeature([
             { name: Feedback.name, schema: FeedbackSchema },
-            { name: User.name, schema: UserSchema }
+            { name: User.name, schema: UserSchema },
+            { name: ExternalGameRecord.name, schema: ExternalGameSchema },
         ]),
     ],
     controllers: [FeedbackController, FeedbackInternalController, FeedbackAdminController],

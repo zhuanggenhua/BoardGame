@@ -561,9 +561,11 @@ describe('direct trigger caller contract', () => {
     const indexPath = join(SMASHUP_ROOT, 'domain', 'index.ts');
     const text = readFileSync(indexPath, 'utf8');
 
-    expect(text).toContain('applyTriggerQueueFactEvent(tempCore, queuedBase as unknown as SmashUpEvent)');
-    expect(text).toContain('applyTriggerQueueFactEvent(tempCore, queuedExtendedBase as unknown as SmashUpEvent)');
-    expect(text).toContain('applyTriggerQueueFactEvent(tempCore, queuedActionTriggers)');
+    expect(text).toContain('applyTriggerQueueFactEvent(tempCore, marked as unknown as SmashUpEvent)');
+    expect(text).toContain('applyTriggerQueueFactEvent(tempCore, marked)');
+    expect(text).toContain('markActionTriggerQueue(queuedBase, actionOrigin)');
+    expect(text).toContain('markActionTriggerQueue(queuedExtendedBase, actionOrigin)');
+    expect(text).toContain('markActionTriggerQueue(queuedActionTriggers, actionOrigin)');
     expect(text).toContain('applyTriggerQueueFactEvent(tempCore, queuedMonsterTriggers)');
     expect(text).toContain('applyTriggerQueueFactEvent(tempCore, queuedMonsterBaseTriggers)');
     expect(text).toContain('applyTriggerQueueFactEvent(talentCore, queuedTalentTriggers)');

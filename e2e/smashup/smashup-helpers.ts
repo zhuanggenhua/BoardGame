@@ -165,7 +165,12 @@ export const openFactionCard = async (page: Page, index: number) => {
 
 export const confirmFactionSelection = async (page: Page) => {
     const confirmButton = page.getByRole('button', { name: /Confirm Selection|确认选择/i });
-    await expect(confirmButton).toBeVisible({ timeout: 8000 });
+    const selectionShell = page.locator('[data-tutorial-id="su-faction-select"]');
+    const nextState = await Promise.race([
+        confirmButton.waitFor({ state: 'visible', timeout: 8000 }).then(() => 'confirm' as const),
+        selectionShell.waitFor({ state: 'hidden', timeout: 8000 }).then(() => 'match-started' as const),
+    ]);
+    if (nextState === 'match-started') return;
     await expect(confirmButton).toBeEnabled({ timeout: 5000 });
     await confirmButton.click();
     await page.waitForTimeout(1000);
@@ -325,6 +330,7 @@ export const setupTwoPlayerMatch = async (
         skipImageGate?: boolean;
         blockLobbySocket?: boolean;
         contextOptions?: BrowserContextOptions;
+        factionSelectionTimeout?: number;
     },
 ): Promise<TwoPlayerSetup | null> => {
     const hostContext = await browser.newContext({ baseURL, ...(options?.contextOptions ?? {}) });
@@ -380,8 +386,8 @@ export const setupTwoPlayerMatch = async (
     await seedMatchCredentials(guestContext, matchId, '1', guestCredentials);
     await guestPage.goto(`/play/smashup/match/${matchId}?playerID=1`, { waitUntil: 'domcontentloaded' });
     await Promise.all([
-        waitForFactionSelection(hostPage),
-        waitForFactionSelection(guestPage),
+        waitForFactionSelection(hostPage, options?.factionSelectionTimeout),
+        waitForFactionSelection(guestPage, options?.factionSelectionTimeout),
     ]);
 
     return { hostContext, guestContext, hostPage, guestPage, matchId };

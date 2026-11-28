@@ -3,20 +3,27 @@ import { readFile } from 'node:fs/promises';
 import mongoose from 'mongoose';
 import { zipSync } from 'fflate';
 import { storeWebGameZip } from '../apps/api/src/modules/ugc/external-web-game-host';
-import { test, expect, initHome, capture } from './helpers/homeAcceptance';
+import { test, expect, initHome, login, capture } from './helpers/homeAcceptance';
 
 const examplePath = '/developers/examples/external-room-v1';
 
-test('SDK 声明决定建房配置，双方进入使用同一配置的游戏', async ({ browser }) => {
+test('SDK 声明决定建房配置，双方进入使用同一配置的游戏', async ({ browser, accounts }) => {
     test.skip(!process.env.EXTERNAL_WEB_GAME_ROOT, '使用隔离托管目录验证 SDK 配置');
     test.setTimeout(150_000);
     const db = await mongoose.createConnection(process.env.MONGO_URI!).asPromise();
     const games = db.collection('externalgamerecords');
+    const submissions = db.collection('gamesubmissions');
     const gameId = 'external-' + randomUUID();
+    const submissionId = randomUUID();
     const contexts = await Promise.all([0, 1].map(() => browser.newContext({ viewport: { width: 1440, height: 940 } })));
     try {
         const [host, guest] = await Promise.all(contexts.map(context => context.newPage()));
         await host.goto('/developers/external-room-sdk');
+        await host.getByText('对局结果与排行榜', { exact: true }).scrollIntoViewIfNeeded();
+        await capture(host, 'SDK文档-排行榜接口');
+        await host.setViewportSize({ width: 390, height: 844 });
+        await capture(host, 'SDK文档-手机排行榜接口');
+        await host.setViewportSize({ width: 1440, height: 940 });
         const files = await Promise.all(['index.html', 'boardgame-room.json'].map(async name => {
             const link = host.getByRole('link', { name, exact: true });
             await expect(link).toBeVisible();
@@ -29,10 +36,12 @@ test('SDK 声明决定建房配置，双方进入使用同一配置的游戏', a
             return [name, contents] as const;
         }));
         const url = await storeWebGameZip(randomUUID(), Buffer.from(zipSync(Object.fromEntries(files))));
-        await games.insertOne({ gameId, name: '房间 SDK 示例', url, webZipName: 'sdk-example.zip', minPlayers: 2, maxPlayers: 3,
+        await submissions.insertOne({ submissionId, ownerId: accounts.alice.id, gameId, name: '房间 SDK 示例' });
+        await games.insertOne({ gameId, submissionId, name: '房间 SDK 示例', url, webZipName: 'sdk-example.zip', minPlayers: 2, maxPlayers: 3,
             category: 'abstract', published: true, embedStatus: 'allowed', createdAt: new Date(), updatedAt: new Date() });
         const card = `[data-game-id="${gameId}"] .platform-game-open`;
         await initHome(host);
+        await login(host, accounts.alice);
         await host.locator(card).click();
         await expect(host.getByTestId('game-details-player-recommendation').locator('span')).toHaveText(['2', '4']);
         await host.getByTestId('external-game-create-room').click();
@@ -62,6 +71,7 @@ test('SDK 声明决定建房配置，双方进入使用同一配置的游戏', a
         const gameRoomUrl = host.url();
 
         await initHome(guest);
+        await login(guest, accounts.bob);
         await expect(guest.locator('iframe[data-entry-url]')).toHaveCount(0);
         await guest.locator(card).click();
         const rooms = guest.getByRole('region', { name: '房间', exact: true });
@@ -93,9 +103,42 @@ test('SDK 声明决定建房配置，双方进入使用同一配置的游戏', a
         await expect(start).toHaveCount(0);
         await capture(host, '配置05-房主开局');
         await capture(guest, '配置06-访客进入同一对局');
+        await guest.locator('.external-game-fab [data-fab-id="exit"]').click({ timeout: 10_000 });
+        await guest.locator('.external-game-fab [data-fab-id="feedback"]').click({ timeout: 10_000 });
+        const feedback = guest.locator('[data-platform-dialog="feedback"]');
+        await expect(feedback).toContainText('外部游戏反馈将公开展示');
+        await feedback.locator('textarea').fill('示例游戏测试反馈');
+        await capture(guest, '反馈01-游戏内反馈');
+        await feedback.locator('button[type="submit"]').click();
+        await expect(feedback).toHaveCount(0);
+        await hostGame.getByRole('button', { name: '提交示例分数' }).click();
+        await expect(hostGame.locator('#result-status')).toHaveText('示例分数已提交');
+        await capture(host, '排行榜01-游戏内提交结算');
+        await host.goto(`/?game=${gameId}`);
+        const details = host.getByRole('dialog', { name: '房间 SDK 示例', exact: true });
+        await details.getByTestId('game-details-tab-leaderboard').click();
+        await expect(details.getByText(accounts.alice.username)).toBeVisible();
+        await expect(details.getByText(accounts.bob.username)).toBeVisible();
+        await capture(host, '排行榜02-平台显示分数');
+        await host.setViewportSize({ width: 390, height: 844 });
+        await capture(host, '排行榜03-手机平台显示分数');
+        await host.setViewportSize({ width: 1440, height: 940 });
+        await details.getByTestId('game-details-close-button').click();
+        await expect(host.getByTestId('user-menu-notifications').first().locator('.platform-account-dot')).toBeVisible();
+        await host.getByTestId('user-menu-notifications').first().click();
+        await expect(host.getByText('示例游戏测试反馈')).toBeVisible();
+        await capture(host, '反馈02-作者消息列表');
+        await host.setViewportSize({ width: 390, height: 844 });
+        await capture(host, '反馈03-手机作者消息列表');
+        await host.getByRole('link', { name: '查看公开反馈' }).click();
+        await expect(host.getByText('示例游戏测试反馈')).toBeVisible({ timeout: 15_000 });
+        await host.getByTestId('feedback-row').filter({ hasText: '示例游戏测试反馈' }).click();
+        await expect(host.getByText('示例游戏测试反馈', { exact: true }).last()).toBeVisible();
+        await capture(host, '反馈04-公开反馈');
     } finally {
         await Promise.allSettled(contexts.map(context => context.close()));
         await games.deleteOne({ gameId });
+        await submissions.deleteOne({ submissionId });
         await db.close();
     }
 });

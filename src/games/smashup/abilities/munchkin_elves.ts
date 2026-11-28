@@ -342,7 +342,7 @@ function runAwayMoreOnPlay(ctx: AbilityContext): AbilityResult {
 }
 
 function tradeOnPlay(ctx: AbilityContext): AbilityResult {
-    if (!ctx.matchState || !ctx.state.players[ctx.playerId]?.hand.length) return { events: [] };
+    if (!ctx.matchState) return { events: [] };
     const options = otherPlayerOptions(ctx.state, ctx.playerId).filter(option => (ctx.state.players[option.value.targetPlayerId]?.hand.length ?? 0) > 0);
     if (options.length === 0) return { events: [] };
     const interaction = createSimpleChoice<PlayerChoice>(

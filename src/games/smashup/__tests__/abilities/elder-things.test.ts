@@ -1236,6 +1236,7 @@ describe('elder_things_pod 专项行为', () => {
         const finalP0 = result.finalState.core.players['0'];
         expect(finalP0.discard.some(card => card.uid === 'a1')).toBe(false);
         expect((finalP0.removedFromGame ?? []).some(card => card.uid === 'a1')).toBe(true);
+        expect(result.finalState.core.resolvingActions?.some(entry => entry.card.uid === 'a1') ?? false).toBe(false);
     });
 
     it('borrowed Insanity POD resolves into its true owner removed-from-game zone', () => {
@@ -1267,6 +1268,7 @@ describe('elder_things_pod 专项行为', () => {
         expect((finalP0.removedFromGame ?? []).some(card => card.uid === 'borrowed-insanity-1')).toBe(false);
         expect(finalP1.discard.some(card => card.uid === 'borrowed-insanity-1')).toBe(false);
         expect((finalP1.removedFromGame ?? []).some(card => card.uid === 'borrowed-insanity-1')).toBe(true);
+        expect(result.finalState.core.resolvingActions?.some(entry => entry.card.uid === 'borrowed-insanity-1') ?? false).toBe(false);
     });
 
     it('Mi-Go POD：对手选择前不应提前抽疯狂卡', () => {

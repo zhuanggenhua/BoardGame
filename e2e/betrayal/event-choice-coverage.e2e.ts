@@ -3510,7 +3510,7 @@ const directRollFullChainCases: DirectRollEventFullChainCase[] = [
       assertClosed: async (page) => {
       await expect(
         page.getByTestId("betrayal-room-marker-ground-north-obstacle"),
-      ).toBeVisible();
+      ).toHaveAttribute("data-three-marker-ready", "");
     },
   },
   {
@@ -8795,6 +8795,39 @@ test.describe("山屋惊魂事件牌真实页面选择承接", () => {
     ]);
   });
 
+  test("片刻希望探索事件真实放置三维祝福祭坛", async ({ page }) => {
+    test.setTimeout(120000);
+    const diagnostics = attachPageDiagnostics(page, "betrayal-event-blessing-3d");
+    const core = createRuntimeCore();
+    core.drawOrder = ["event"];
+    core.eventOrder = [eventByName("片刻希望")];
+    pinGroundNorthToEventRoom(core);
+    await injectCore(page, core);
+    await expect(page.getByTestId("betrayal-board")).toBeVisible({ timeout: 30000 });
+    await expect(page.getByTestId("betrayal-room-hallway")).toHaveAttribute("data-direct-target", "true");
+    await page.getByTestId("betrayal-room-hallway").click();
+    await expect(page.getByTestId("betrayal-room-ground-north")).toHaveAccessibleName(/未探索.*一层.*可探索/);
+    await expect(page.getByTestId("betrayal-room-explore-target-ground-north")).toBeVisible();
+    await confirmGroundNorthRoomPlacement(page);
+    const discoveryPanel = page.getByTestId("betrayal-discovery-panel");
+    await expect(discoveryPanel).toBeVisible({ timeout: 30000 });
+    await expect(page.getByTestId("betrayal-discovery-detail")).toContainText("祝福");
+    const marker = page.getByTestId("betrayal-room-marker-ground-north-blessing");
+    await expect(marker).toHaveAttribute("data-three-marker-ready", "", { timeout: 30000 });
+    await discoveryPanel.getByTestId("betrayal-discovery-continue").click();
+    await expect(discoveryPanel).toHaveCount(0, { timeout: 30000 });
+    await saveScreenshot(page, `${EVIDENCE_DIR}/片刻希望-真实放置祝福祭坛.jpg`);
+    await expect(page.getByTestId("betrayal-visual-transition-blocker")).toHaveCount(0, { timeout: 30000 });
+    const grid = page.getByTestId("betrayal-room-grid");
+    const beforeZoom = Number(await grid.getAttribute("data-zoom"));
+    const bounds = (await marker.getAttribute("data-tutorial-screen-bounds"))!.split(",").map(Number);
+    await page.mouse.move((bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2);
+    await page.mouse.wheel(0, -450);
+    await expect.poll(async () => Number(await grid.getAttribute("data-zoom"))).toBeGreaterThan(beforeZoom * 1.1);
+    await saveScreenshot(page, `${EVIDENCE_DIR}/片刻希望-玩家放大祝福祭坛.jpg`);
+    assertNoFatalFrontendErrors([{ label: "betrayal-event-blessing-3d", diagnostics }]);
+  });
+
   test("一条秘密通道真实链路从探索翻牌到检定后选房间结算关闭", async ({
     page,
   }) => {
@@ -8899,10 +8932,10 @@ test.describe("山屋惊魂事件牌真实页面选择承接", () => {
     await expect(resultContinue).toContainText(/确认/);
     await expect(
       page.getByTestId("betrayal-room-marker-ground-north-secret-passage"),
-    ).toBeVisible();
+    ).toHaveAttribute("data-three-marker-ready", "");
     await expect(
       page.getByTestId("betrayal-room-marker-hallway-secret-passage"),
-    ).toBeVisible();
+    ).toHaveAttribute("data-three-marker-ready", "");
     await saveScreenshot(page, `${screenshotBase}-05-结算结果可见.jpg`);
 
     await page.getByTestId("betrayal-discovery-continue").click();
@@ -8914,10 +8947,10 @@ test.describe("山屋惊魂事件牌真实页面选择承接", () => {
     );
     await expect(
       page.getByTestId("betrayal-room-marker-ground-north-secret-passage"),
-    ).toBeVisible();
+    ).toHaveAttribute("data-three-marker-ready", "");
     await expect(
       page.getByTestId("betrayal-room-marker-hallway-secret-passage"),
-    ).toBeVisible();
+    ).toHaveAttribute("data-three-marker-ready", "");
     await saveScreenshot(page, `${screenshotBase}-06-关闭后.jpg`);
 
     assertNoFatalFrontendErrors([
@@ -9055,10 +9088,10 @@ test.describe("山屋惊魂事件牌真实页面选择承接", () => {
     await expect(resultContinue).toContainText(/确认/);
     await expect(
       page.getByTestId("betrayal-room-marker-ground-north-secret-passage"),
-    ).toBeVisible();
+    ).toHaveAttribute("data-three-marker-ready", "");
     await expect(
       page.getByTestId("betrayal-room-marker-hallway-secret-passage"),
-    ).toBeVisible();
+    ).toHaveAttribute("data-three-marker-ready", "");
     await saveScreenshot(page, `${screenshotBase}-06-结算结果可读.jpg`);
 
     await page.getByTestId("betrayal-discovery-continue").click();
@@ -9071,10 +9104,10 @@ test.describe("山屋惊魂事件牌真实页面选择承接", () => {
     await expect(page.getByTestId("betrayal-action-rail")).toBeVisible();
     await expect(
       page.getByTestId("betrayal-room-marker-ground-north-secret-passage"),
-    ).toBeVisible();
+    ).toHaveAttribute("data-three-marker-ready", "");
     await expect(
       page.getByTestId("betrayal-room-marker-hallway-secret-passage"),
-    ).toBeVisible();
+    ).toHaveAttribute("data-three-marker-ready", "");
     await saveScreenshot(page, `${screenshotBase}-07-关闭后回牌桌.jpg`);
 
     assertNoFatalFrontendErrors([

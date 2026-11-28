@@ -784,6 +784,7 @@ describe('vampires_pod: Nightstalker POD', () => {
         expect(afterReaction.success).toBe(true);
 
         const sourcePrompt = getSimpleChoicePrompt(afterReaction.finalState, 'vampire_fledgling_vampire_pod_bury_source');
+        expect(getPromptOptions(sourcePrompt).some(option => option.value?.cardUid === 'fv-board')).toBe(false);
         const handSourceOption = getPromptOption(
             sourcePrompt,
             option => option.value?.cardUid === 'fv-hand',

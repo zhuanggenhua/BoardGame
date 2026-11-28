@@ -63,6 +63,20 @@ it('第11天发动誓约胜利之剑并赢得战斗后，即使战果落后也�
     expect(ordinary.victoryCondition).toBeUndefined();
 });
 
+it('第11天持有败北状态仍能发动誓约胜利之剑，但不能借此赢得战斗或游戏', () => {
+    const { core, activate } = fightWithExcalibur(11);
+    core.players['0'].defeatMarkers = [{ id: 'defeated', direct: true, duration: 'round-end' }];
+    const before = calculateFatePower(core, '0', []);
+    const result = activate();
+    expect(result.success).toBe(true);
+    const active = result.state.core;
+    expect(calculateFatePower(active, '0', [])).toBe(before + 4);
+    const results = fateLocationResults(active, 'miyama');
+    expect(results.some(item => item.playerId === '0' && item.status === 'representative-win')).toBe(false);
+    expect(fateFinalResult(active, results)).toMatchObject({ winner: '1' });
+    expect(fateFinalResult(active, results).victoryCondition).toBeUndefined();
+});
+
 it('宝具演出只由已发动的誓约胜利之剑触发，明置打出和解放真名不足以触发', () => {
     const { activate, resolve } = fightWithExcalibur(11);
     const stages = [resolve(), resolve(activate().state)];

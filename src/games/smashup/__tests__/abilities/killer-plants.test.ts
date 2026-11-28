@@ -781,7 +781,7 @@ describe('killer_plant_sprout 回合开始自毁与检索', () => {
 
         const matchState = {
             core: state,
-            sys: { phase: 'startTurn', interaction: { current: undefined, queue: [] } },
+            sys: { ...makeMatchState(state).sys, phase: 'startTurn', interaction: { current: undefined, queue: [] } },
         } as any;
 
         const result = fireTriggers(state, 'onTurnStart', {
@@ -881,7 +881,7 @@ describe('killer_plant_sprout 回合开始自毁与检索', () => {
         });
         const matchState = {
             core: initialState,
-            sys: { phase: 'startTurn', interaction: { current: undefined, queue: [] } },
+            sys: { ...makeMatchState(initialState).sys, phase: 'startTurn', interaction: { current: undefined, queue: [] } },
         } as any;
 
         const promptState = fireTriggers(initialState, 'onTurnStart', {
@@ -976,7 +976,7 @@ describe('killer_plant_budding 场上随从选择', () => {
         expect(getPromptTargetType(prompt)).toBe('minion');
     });
 
-    it('场上无随从时不产生事件', () => {
+    it('场上无随从时没有力量效果，行动正常归入弃牌堆', () => {
         const state = makeState({
             players: {
                 '0': makePlayer('0', {
@@ -997,7 +997,10 @@ describe('killer_plant_budding 场上随从选择', () => {
         );
 
         expect(result.success).toBe(true);
-        expect(result.events.map(event => event.type)).toEqual([SU_EVENTS.ACTION_PLAYED]);
+        expect(result.events.some(event => event.type === SU_EVENTS.POWER_COUNTER_ADDED)).toBe(false);
+        expect(result.finalState.core.players['0'].discard.map(card => card.uid)).toContain('bud-1');
+        expect(result.finalState.core.resolvingActions ?? []).toHaveLength(0);
+        expect(getFirstPrompt(result.finalState)).toBeUndefined();
     });
 });
 

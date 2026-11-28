@@ -1,4 +1,8 @@
 {
+  "assetCredit": {
+    "talisman": "圣符模型素材来源：{{author}}",
+    "license": "署名 4.0 协议（CC BY 4.0）"
+  },
   "error": {
     "not_active_player": "不是你的回合",
     "player_mismatch": "不是你的回合",
@@ -148,6 +152,9 @@
       "movePanel": "移动{{title}}窗口，拖动标题或按方向键"
     },
     "about": {
+      "assetCredits": "素材署名",
+      "betrayalCreditPrefix": "山屋惊魂圣符：",
+      "betrayalCreditChanges": "已移除挂架并改为绿色。",
       "title": "易桌游",
       "githubTitle": "代码仓库",
       "githubSubtitle": "查看源码并参与贡献",
@@ -168,6 +175,7 @@
       "loadMore": "加载更多…"
     },
     "feedback": {
+      "externalNotice": "外部游戏反馈将公开展示，供游戏作者查看和处理。",
       "title": "反馈",
       "subtitle": "帮助我们改进体验",
       "gameLabel": "关联游戏（可选）",

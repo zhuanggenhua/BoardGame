@@ -190,9 +190,31 @@
     "tutorial_step_locked": "The current step cannot be skipped"
   },
   "ui": {
+    "astroknights_space_knight_title": "Space Knight: choose a card",
+    "backtimers_lifelong_bully_skip_option": "Do not place a stasis counter",
+    "astroknights_trap_hand": "Put into your hand",
+    "astroknights_trap_play": "Play immediately",
+    "astroknights_trap_shuffle": "Shuffle into the deck",
+    "astroknights_trap_title": "It's a Trap: resolve the revealed action",
+    "astroknights_pupoks_extra_card_title": "Pupoks: you may play an extra card you just drew",
+    "astroknights_annoying_alien_name_title": "Annoying Alien: choose a minion name",
+    "astroknights_alien_guru_skip": "Do not place a power counter",
+    "astroknights_alien_guru_title": "Alien Guru: choose a minion to receive a +1 power counter",
+    "backtimers_stasis_add_counter": "Add a counter to a card in stasis",
+    "backtimers_stasis_view_deck": "View the top two cards; you may put one in stasis",
+    "teamwork_zones_title": "Teamwork: choose which zones to search",
+    "teamwork_zone_hand": "Hand",
+    "teamwork_zone_deck": "Deck",
+    "teamwork_zone_discard": "Discard pile",
+    "teamwork_zone_hand_deck": "Hand and deck",
+    "teamwork_zone_hand_discard": "Hand and discard pile",
+    "teamwork_zone_deck_discard": "Deck and discard pile",
+    "teamwork_zone_all": "Hand, deck, and discard pile",
+    "teamwork_choose_none": "Choose no minion",
     "common": {
       "skip": "Skip"
     },
+    "vigilantes_death_wisher_pod_title": "Death Wisher: Choose a minion played or moved here this turn",
     "turn": "Turn",
     "current_player": "CURRENT PLAYER",
     "spectator_read_only": "SPECTATOR · VIEW ONLY",
@@ -221,6 +243,7 @@
     "extra_minion_granted_after_interaction": "After the current interaction ends, you will gain {{count}} extra minion play(s).",
     "extra_action_granted": "You gained {{count}} extra action play(s).",
     "extra_action_granted_after_interaction": "After the current interaction ends, you will gain {{count}} extra action play(s).",
+    "extra_flexible_cards_granted": "You may play {{count}} extra cards in any minion/action combination.",
     "penguins_wish_play_titan_option": "Play Emperor Penguin here",
     "penguins_wish_buff_option": "Your minions here get +1 power this turn",
     "select_minion_hint": "Select a minion to attach this card to",
@@ -770,6 +793,13 @@
     "pirate_first_mate_choose_base_title": "{{mateName}}: you may move this minion to another base instead of the discard pile",
     "world_champs_stoneford_title": "Stoneford: choose an action from your deck to put into your hand",
     "vigilantes_stoneford_title": "Stoneford: choose an action from your deck to put into your hand",
+    "vigilantes_feeling_lucky_pod_title": "Feeling Lucky?: place the card you just looked at on top or bottom of your deck",
+    "vigilantes_feeling_lucky_pod_top_option": "Put it on top",
+    "vigilantes_feeling_lucky_pod_bottom_option": "Put it on the bottom",
+    "vigilantes_street_justice_pod_mode_title": "Street Justice: choose a talent effect",
+    "vigilantes_street_justice_pod_move_option": "Move one of your minions",
+    "vigilantes_street_justice_pod_power_option": "Your minions here get +2 power during other players' turns",
+    "vigilantes_street_justice_pod_move_title": "Street Justice: choose one of your minions to move to or from this base",
     "world_champs_shield_maiden_title": "Shield Maiden: choose another player and reveal the top card of their deck",
     "world_champs_shield_maiden_skip_option": "Skip (do not reveal)",
     "world_champs_calicoin_title": "Calicoin: choose another minion to place a +1 power counter on",
@@ -1415,6 +1445,11 @@
     "avengers_repulsor_boots_move_title": "Repulsor Boots: choose a destination base",
     "beauty_and_the_beast_belle_talent_draw": "Draw 1 card",
     "beauty_and_the_beast_belle_talent_title": "Belle: choose to draw 1 card or discard 1 card",
+    "beauty_and_the_beast_belle_on_play_title": "Belle: choose how many cards to draw (up to 3)",
+    "beauty_and_the_beast_belle_on_play_draw_0": "Draw no cards",
+    "beauty_and_the_beast_belle_on_play_draw_1": "Draw 1 card",
+    "beauty_and_the_beast_belle_on_play_draw_2": "Draw 2 cards",
+    "beauty_and_the_beast_belle_on_play_draw_3": "Draw 3 cards",
     "beauty_and_the_beast_skip_discard_option": "Do not discard",
     "beauty_and_the_beast_petals_keep": "Keep current order",
     "beauty_and_the_beast_petals_swap": "Swap the top two cards",
@@ -1573,6 +1608,7 @@
     "spider_verse_view_from_above_action_option": "Action",
     "spider_verse_view_from_above_title": "View from Above: declare the card type to reveal until",
     "spider_verse_with_great_power_title": "With Great Power...: choose a character to gain power",
+    "spider_verse_friendly_neighborhood_hero_title": "Your Friendly Neighborhood Hero: choose one of your characters there to put on its owner's deck",
     "mega_troopers_form_megabot_pod_title": "Form Megabot: choose a base for Megabot",
     "mega_troopers_form_megabot_pod_move_title": "Form Megabot: move any number of your minions to Megabot's base",
     "mega_troopers_red_trooper_pod_title": "Red Trooper: play Megabot on another base or move it",
@@ -1757,7 +1793,7 @@
     "international_incident_skip_move_minion_option": "Skip (do not move a minion)",
     "aladdin_wish_title": "Wish: choose an effect",
     "aladdin_wish_skip_option": "Do not use Wish",
-    "aladdin_wish_extra_cards_option": "Play an extra character and an extra action",
+    "aladdin_wish_extra_cards_option": "Play two extra non-Wish cards",
     "aladdin_wish_power_option": "Give a character +5 power this turn",
     "aladdin_wish_draw_option": "Draw four cards",
     "action_heroes_pushing_the_limit_title": "Pushing the Limit: choose counters or draw at {{base}}",
@@ -1784,8 +1820,13 @@
     "backtimers_zany_prof_skip_option": "Skip (do not adjust stasis counters)",
     "backtimers_alex_p_mcglide_store_title": "Alex: choose a card from your hand to place in stasis",
     "backtimers_alex_p_mcglide_counter_title": "Alex: choose one of your minions to place a +1 power counter",
+    "backtimers_help_from_the_past_discard_title": "Help From the Past: choose a discard card to store under this card",
+    "backtimers_letter_from_another_time_deck_title": "Letter From Another Time: search for a card to store under this card",
+    "backtimers_lifelong_bully_order_title": "Lifelong Bully: choose the order to return the remaining cards to your deck",
+    "backtimers_back_from_the_future_order_title": "Back From the Future: choose the order to return the remaining cards to your deck",
     "half_the_battle_move_destination_title": "Choose a destination base",
     "rulers_cosmos_guy_man_copy_talent_title": "Guy Man: choose another friendly minion to copy a talent from",
+    "rulers_cosmos_mystic_transference_copy_talent_title": "Mystic Transference: choose an action in play to copy a talent from",
     "geckos_kandinsky_temp_option": "This minion gets +2 until end of turn",
     "geckos_kandinsky_move_option": "Move another friendly minion here",
     "geckos_gecko_power_move_option": "Move this minion",
@@ -1866,6 +1907,10 @@
     "nightmare_before_christmas_jack_skellington_recover_title": "Jack Skellington: choose a character modifier from your discard pile to add to your hand",
     "nightmare_before_christmas_jack_skellington_trigger_title": "Jack Skellington: choose a character to place a +1 counter on, or draw 1 card",
     "nightmare_before_christmas_jack_skellington_draw_option": "Draw 1 card",
+    "nightmare_before_christmas_halloween_town_folks_draw_title": "Halloween Town Folks: choose a character modifier to draw",
+    "nightmare_before_christmas_halloween_town_folks_place_title": "Halloween Town Folks: choose which revealed cards to place on top of your deck",
+    "nightmare_before_christmas_halloween_town_folks_order_top_title": "Halloween Town Folks: choose the order of cards on top of your deck",
+    "nightmare_before_christmas_halloween_town_folks_order_bottom_title": "Halloween Town Folks: choose the order of cards on the bottom of your deck",
     "nightmare_before_christmas_dr_finkelstein_move_modifier_title": "Dr. Finkelstein: choose a character modifier to move and its new character",
     "nightmare_before_christmas_sally_play_modifier_title": "Sally: choose a character modifier to play as an extra action",
     "nightmare_before_christmas_lock_shock_and_barrel_play_modifier_title": "Lock, Shock & Barrel: choose a character modifier to play on a scoring base",
@@ -1892,14 +1937,16 @@
     "base_camelot_title": "Camelot: choose one of your minions and a target base to move it",
     "vampire_cull_the_weak_pod_deck_title": "Cull the Weak: choose up to two minions from your deck to discard",
     "wreck_it_ralph_wreck_it_ralph_title": "Wreck-It Ralph: choose a base modifier to play or destroy",
+    "wreck_it_ralph_escape_pod_source_title": "Escape Pod: choose the source base for your characters",
     "wreck_it_ralph_fix_it_felix_jr_title": "Fix-It Felix Jr.: choose a base modifier to put on top of your deck",
     "wreck_it_ralph_fix_it_felix_jr_recover_title": "Fix-It Felix Jr.: choose a base modifier from your discard pile to add to your hand",
     "wreck_it_ralph_vanellope_von_schweetz_title": "Vanellope von Schweetz: choose a base to move to",
     "wreck_it_ralph_cy_bug_infestation_title": "Cy-Bug Infestation: choose a base to move these cards to",
-    "wreck_it_ralph_king_candy_destination_title": "King Candy: choose a base to move to",
+    "wreck_it_ralph_king_candy_destination_title": "King Candy: choose whether to move to another base",
     "wreck_it_ralph_king_candy_target_title": "King Candy: choose a character on that base",
     "wreck_it_ralph_research_lab_beacon_title": "Research Lab Beacon: name a faction",
     "wreck_it_ralph_mints_eruption_title": "Mints Eruption: choose a discarded base to swap",
+    "base_the_dump_after_scoring_title": "The Dump: choose whether to return one of your base modifiers to its owner’s hand",
     "base_the_power_strip_title": "The Power Strip: choose one of your characters to move into or out of this base",
     "truckers_fixin_to_fix_it_title": "Fixin' to Fix It: choose an action from your discard pile",
     "base_the_mean_streets_skip_option": "Do not place a counter"
@@ -1927,6 +1974,7 @@
     "deck_search_no_match_no_shuffle": "No matching card found in deck.",
     "deck_search_skipped": "Selection skipped. Deck reshuffled.",
     "no_valid_targets": "No valid targets on the field",
+    "teamwork_no_matching_minion": "No minion named in the chosen minion's ability was found in the selected zones.",
     "teamwork_no_named_minion": "The chosen minion's ability does not name a minion.",
     "discard_empty": "No matching cards in discard pile",
     "deck_empty": "Deck is empty",
@@ -3043,7 +3091,7 @@
     },
     "truckers_rally": {
       "name": "Rally",
-      "effectText": "Special: Before a base scores, choose a minion there. It has +2 power until the end of the turn for each action you control on that base."
+      "effectText": "Give one of your minions +1 power until the end of the turn for each action on its base. Special: Play before a base scores and give one of your minions there +2 power for each action on its base instead."
     },
     "truckers_good_buddy": {
       "name": "Good Buddy",
@@ -3061,7 +3109,7 @@
       "name": "Armored Truck",
       "effectText": "Play on a base. Ongoing: Your minions here cannot be destroyed or moved by other players' cards."
     },
-    "truckers_turn_the_beat_around": {
+    "disco_dancers_turn_the_beat_around": {
       "name": "Turn The Beat Around",
       "effectText": "Give a minion +1 power until the end of the turn. For each minion affected, choose a minion there to get -1 power until the end of the turn. Special: You may play this before a base scores."
     },
@@ -3131,7 +3179,7 @@
     },
     "base_boogie_wonderland": {
       "name": "Boogie Wonderland",
-      "abilityText": "After a player plays an action that affects a minion here, draw a card."
+      "abilityText": "After a player plays a standard action that affects one or more of their minions here, they draw a card."
     },
     "base_hideout": {
       "name": "Hideout",
@@ -3187,15 +3235,15 @@
     },
     "alien_terraform": {
       "name": "Terraforming",
-      "effectText": "Search the base deck for a base. Swap it with a base in play (discard all actions on it). Shuffle the base deck. You may play an extra minion on the new base."
+      "effectText": "Search the base deck for a base and swap it with a base in play. Cards on the old base remain on the new base. Shuffle the base deck. You may play an extra minion on the new base."
     },
     "alien_abduction": {
       "name": "Abduction",
       "effectText": "Return a minion to its owner's hand. Play an extra minion."
     },
     "alien_jammed_signal": {
-      "name": "Jammed Signals",
-      "effectText": "Play on a base. Ongoing: All players ignore this base's ability."
+      "name": "Jammed Signal",
+      "effectText": "Play on a base. Ongoing: This base's abilities are canceled."
     },
     "bear_cavalry_general_ivan": {
       "name": "General Ivan",
@@ -4086,11 +4134,11 @@
     },
     "base_the_homeworld": {
       "name": "The Homeworld",
-      "abilityText": "After each time a minion is played here, its owner may play an extra minion of power 2 or less."
+      "abilityText": "Once per turn, after you play a minion here, you may play an extra minion of power 2 or less."
     },
     "base_the_mothership": {
       "name": "The Mothership",
-      "abilityText": "After this base scores, the winner may return one of their minions of power 3 or less here to their hand."
+      "abilityText": "After this base scores, the winner may return one of their minions of power 3 or less here to its owner's hand."
     },
     "base_central_brain": {
       "name": "Central Brain",
@@ -4557,15 +4605,15 @@
     },
     "alien_terraform_pod": {
       "name": "Terraforming",
-      "effectText": "Search the base deck for a base. Swap it with a base in play (discard all actions on it). Shuffle the base deck. You may play an extra minion on the new base."
+      "effectText": "Search the base deck for a base and swap it with a base in play. Cards on the old base remain on the new base. Shuffle the base deck. You may play an extra minion on the new base."
     },
     "alien_abduction_pod": {
       "name": "Abduction",
       "effectText": "Return a minion to its owner's hand. Play an extra minion."
     },
     "alien_jammed_signal_pod": {
-      "name": "Jammed Signals",
-      "effectText": "Play on a base. Ongoing: All players ignore this base's ability."
+      "name": "Jammed Signal",
+      "effectText": "Play on a base. Ongoing: This base's abilities are canceled."
     },
     "bear_cavalry_general_ivan_pod": {
       "name": "General Ivan",
@@ -5532,11 +5580,11 @@
     },
     "base_the_homeworld_pod": {
       "name": "The Homeworld",
-      "abilityText": "After each time a minion is played here, its owner may play an extra minion of power 2 or less."
+      "abilityText": "Once per turn, after you play a minion here, you may play an extra minion of power 2 or less."
     },
     "base_the_mothership_pod": {
       "name": "The Mothership",
-      "abilityText": "After this base scores, the winner may return one of their minions of power 3 or less here to their hand."
+      "abilityText": "After this base scores, the winner may return one of their minions of power 3 or less here to its owner's hand."
     },
     "base_the_jungle_pod": {
       "name": "The Jungle"
@@ -8215,8 +8263,8 @@
     },
     "spider_verse_friendly_neighborhood_hero": {
       "name": "Your Friendly Neighborhood Hero",
-      "abilityText": "Special: After a base scores, put one of your characters on top of its owner's deck.",
-      "effectText": "Special: After a base scores, put one of your characters on top of its owner's deck."
+      "abilityText": "Special: After a base scores, put one of your characters there on top of its owner's deck.",
+      "effectText": "Special: After a base scores, put one of your characters there on top of its owner's deck."
     },
     "ultimates_captain_marvel": {
       "name": "Captain Marvel",
@@ -10359,8 +10407,8 @@
     },
     "spider_verse_friendly_neighborhood_hero_pod": {
       "name": "Your Friendly Neighborhood Hero",
-      "abilityText": "Special: After a base scores, put one of your characters on top of its owner's deck.",
-      "effectText": "Special: After a base scores, put one of your characters on top of its owner's deck."
+      "abilityText": "Special: After a base scores, put one of your characters there on top of its owner's deck.",
+      "effectText": "Special: After a base scores, put one of your characters there on top of its owner's deck."
     },
     "ultimates_captain_marvel_pod": {
       "name": "Captain Marvel",
@@ -11172,11 +11220,11 @@
     },
     "frozen_kristoff": {
       "name": "Kristoff",
-      "abilityText": "Ongoing: If Anna and/or Elsa is here, this character has +2 power. Talent: Play a character of power 5 or less from your hand or discard pile as an extra character, OR place Marshmallow from your discard pile into your hand."
+      "abilityText": "Ongoing: If Anna and/or Sven is here, this character has +2 power. Talent: Search your deck and/or discard pile for Anna or Sven, reveal it, and draw it. Shuffle your deck if you searched it."
     },
     "frozen_elsa": {
       "name": "Elsa",
-      "abilityText": "Talent: Choose a base. Each other player's character there has -1 power until the end of the turn."
+      "abilityText": "Talent: Play Olaf or a Snowgie from your hand or discard pile as an extra character, OR place Marshmallow from your discard pile into your hand."
     },
     "frozen_act_of_true_love": {
       "name": "Act of True Love",
@@ -11192,7 +11240,7 @@
     },
     "frozen_frozen_port": {
       "name": "Frozen Port",
-      "effectText": "Base talent. Ongoing: If another player can play a character at another base, they cannot play their first character of each turn here."
+      "effectText": "Base modifier. Ongoing: If another player can play a character at another base, they cannot play their first character of each turn here."
     },
     "frozen_hans_westergaard": {
       "name": "Hans Westergaard",
@@ -11204,7 +11252,7 @@
     },
     "frozen_lock_the_gates": {
       "name": "Lock the Gates",
-      "effectText": "Base talent. Ongoing: Your characters here cannot be destroyed by other players' cards. Talent: Look at the top card of your deck. Discard it or put it back on top of your deck."
+      "effectText": "Base modifier. Ongoing: Your characters here cannot be destroyed by other players' cards. Talent: Look at the top card of your deck. Discard it or put it back on top of your deck."
     },
     "frozen_reindeers_are_better_than_people": {
       "name": "Reindeers Are Better Than People",
@@ -11216,31 +11264,31 @@
     },
     "lion_king_rafiki": {
       "name": "Rafiki",
-      "abilityText": "Place a character of power 2 or less from your discard pile into your hand."
+      "abilityText": "Talent: Place a character of power 2 or less from your discard pile into your hand."
     },
     "lion_king_timon_and_pumbaa": {
       "name": "Timon and Pumbaa",
-      "abilityText": "Discard cards from the top of your deck until you discard Hakuna Matata. Place it into your hand and put the other discarded cards into your discard pile."
+      "abilityText": "Talent: Place a card from your discard pile on the bottom of your deck. If that card is Hakuna Matata, place it into your hand instead."
     },
     "lion_king_zazu": {
       "name": "Zazu",
-      "abilityText": "Choose another character here. It gains +2 power until the end of the turn. If Mufasa is in your discard pile, draw a card instead."
+      "abilityText": "Talent: Another character here gets +2 power until the end of the turn OR, if Mufasa is in your discard pile, draw a card."
     },
     "lion_king_nala": {
       "name": "Nala",
-      "abilityText": "If Mufasa is in your discard pile, you may place a +1 power counter on this character."
+      "abilityText": "Ongoing: If Lion Cub is in your discard pile, this character gets +2 power."
     },
     "lion_king_simba": {
       "name": "Simba",
-      "abilityText": "If Mufasa is in your discard pile, draw a card and place a +1 power counter on this character."
+      "abilityText": "Ongoing: If Mufasa is in your discard pile, this character gets +2 power. Special: After this character goes to the discard pile from a base, you may shuffle it into your deck."
     },
     "lion_king_mufasa": {
       "name": "Mufasa",
-      "abilityText": "Special: When this card goes to the discard pile from a base, place two +1 power counters on one of your characters."
+      "abilityText": "Special: When this character goes to the discard pile from a base, place up to four +1 power counters on one of your characters."
     },
     "lion_king_circle_of_life": {
       "name": "Circle of Life",
-      "effectText": "Play on a character. Ongoing: After that character goes to the discard pile from a base, you may play a character of power 3 or less as an extra character."
+      "effectText": "Character attachment. Play onto one of your characters. Special: After this character goes to the discard pile from a base, you may play another character of power 3 or less from your hand or discard pile as an extra character."
     },
     "lion_king_hakuna_matata": {
       "name": "Hakuna Matata",
@@ -11248,11 +11296,11 @@
     },
     "lion_king_he_lives_in_you": {
       "name": "He Lives in You",
-      "effectText": "Play on a base. Ongoing: If Mufasa is in your discard pile, you gain +2 power here; otherwise you gain +1 power here."
+      "effectText": "Base modifier. Ongoing: Each of your characters here gets +1 power. If Mufasa is in your discard pile, each gets +2 power instead."
     },
     "lion_king_hyenas_den": {
       "name": "Hyena's Den",
-      "effectText": "Play on a base. Ongoing: If Mufasa is in your discard pile, you gain +2 power here. Special: After this base scores, if Mufasa is in your discard pile, you may move one of your characters from here to another base."
+      "effectText": "Base modifier. Talent: One of your characters here gets +2 power until the end of the turn. Special: After this base scores, if Mufasa is in your discard pile, you may move this card to another base."
     },
     "lion_king_just_cant_wait_to_be_king": {
       "name": "Just Can't Wait to Be King",
@@ -11260,7 +11308,7 @@
     },
     "lion_king_scar": {
       "name": "Scar",
-      "effectText": "Destroy another player's character of power 5 or less, or destroy one of your characters to draw cards."
+      "effectText": "Destroy another player's character of power 5 or less, or destroy one of your characters to draw cards equal to its power."
     },
     "lion_king_the_hyenas": {
       "name": "The Hyenas",
@@ -11280,27 +11328,27 @@
     },
     "mulan_chien_po": {
       "name": "Chien Po",
-      "abilityText": "Ongoing: Your characters here are not affected by other players' cards. Once per turn after you place a +1 power counter here, draw a card."
+      "abilityText": "Until the start of your next turn, your characters here cannot be affected by other players' cards. Ongoing: Once per turn, after you place a +1 power counter on this character, draw a card."
     },
     "mulan_ling": {
       "name": "Ling",
-      "abilityText": "You may play a character of power 2 or less here as an extra character. Once per turn after you place a +1 power counter here, draw a card."
+      "abilityText": "You may play a minion of power 2 or less here as an extra minion. Ongoing: Once per turn, after you place a +1 power counter on this character, draw a card."
     },
     "mulan_yao": {
       "name": "Yao",
-      "abilityText": "You may destroy a character here of power 2 or less. Once per turn after you place a +1 power counter here, draw a card."
+      "abilityText": "You may destroy a minion here of power 2 or less. Ongoing: Once per turn, after you place a +1 power counter on this character, draw a card."
     },
     "mulan_li_shang": {
       "name": "Li Shang",
-      "abilityText": "Place a +1 power counter on another of your characters here."
+      "abilityText": "Talent: Place a +1 power counter on another minion here."
     },
     "mulan_mulan": {
       "name": "Mulan",
-      "abilityText": "Talent: If you placed a +1 power counter on Mulan this turn, you may play an extra action or draw a card."
+      "abilityText": "Talent: If you placed a +1 power counter on this character this turn, you may play an extra action or draw a card."
     },
     "mulan_avalanche": {
       "name": "Avalanche",
-      "effectText": "Choose a base. Discard a card to place all characters there of power 3 or less into their owners' discard piles."
+      "effectText": "Choose a base. Discard a card to shuffle all characters there of power 3 or less into their owners' decks."
     },
     "mulan_be_a_man": {
       "name": "Be a Man",
@@ -11348,19 +11396,19 @@
     },
     "base_jungle_paradise": {
       "name": "Jungle Paradise",
-      "abilityText": "After one of your characters goes from here to the discard pile, you may place a +1 power counter on one of your characters."
+      "abilityText": "Once per turn, after you play a character here, if you have a character of power 4 or more in your discard pile, you may place a +1 power counter on it."
     },
     "base_pride_rock": {
       "name": "Pride Rock",
-      "abilityText": "If Mufasa is in your discard pile, you gain +2 power here."
+      "abilityText": "After this base scores, the winner may place one of their characters here or one of their characters from their discard pile into their hand."
     },
     "base_training_camp": {
       "name": "Training Camp",
-      "abilityText": "After the first time you place a +1 power counter here each turn, draw a card."
+      "abilityText": "At the start of your turn, you may place a +1 power counter on one of your minions here."
     },
     "base_forbidden_city": {
       "name": "Forbidden City",
-      "abilityText": "Your characters here with +1 power counters are not affected by other players' cards."
+      "abilityText": "After the first time each turn you play a minion here, you may play an extra action."
     },
     "action_heroes_commandbro": {
       "name": "Commandbro",
@@ -12479,7 +12527,7 @@
     },
     "munchkin_thieves_secret_stash": {
       "name": "Secret Stash",
-      "effectText": "Play on a base. Ongoing: When this base scores, add two Treasure cards to the rewards."
+      "effectText": "Play on a base and store the top three cards of the treasure deck under this card. Ongoing: At the start of your turn, draw a card stored under this card. Talent: If this card has only one stored card, destroy this card to play it."
     },
     "munchkin_thieves_smuggling": {
       "name": "Smuggling",

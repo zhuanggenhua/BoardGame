@@ -13,6 +13,17 @@ export class ExternalPlayService {
         @InjectModel(ExternalPlayRecord.name) private readonly sessions: Model<ExternalPlayDocument>,
         @InjectModel(ExternalGameRecord.name) private readonly games: Model<ExternalGameDocument>,
     ) {}
+    async totalsByGame() {
+        const groups = await this.sessions.aggregate<{ _id: { gameId: string; userId: string }; ranges: Array<{ start: number; end: number }> }>([
+            { $unwind: '$ranges' },
+            { $group: { _id: { gameId: '$gameId', userId: '$userId' }, ranges: { $push: '$ranges' } } },
+        ]);
+        const totals: Record<string, number> = {};
+        for (const group of groups) {
+            totals[group._id.gameId] = (totals[group._id.gameId] ?? 0) + mergeTimeRanges(group.ranges);
+        }
+        return { millisecondsByGameId: totals };
+    }
     async start(userId: string, gameId: string) {
         if (!await this.games.exists({ gameId, published: true, embedStatus: { $ne: 'blocked' } })) throw new ConflictException('游戏不存在、未公开或嵌入受限，不开始计时');
         const sessionId = randomUUID();

@@ -92,6 +92,23 @@ describe('漫威第一波新增派系代表性玩法行为', () => {
         for (const [defId, tag] of registrations) {
             expect(expectRegisteredAbilityContract(defId, tag), `${defId}::${tag}`).toBeTypeOf('function');
         }
+
+        const shieldSharedAbilities = [
+            ['shield_nick_fury', 'onPlay'],
+            ['shield_phil_coulson', 'onPlay'],
+            ['shield_entry_point', 'onPlay'],
+            ['shield_mission_debriefing', 'onPlay'],
+            ['shield_proving_ground', 'talent'],
+            ['shield_reassignment', 'onPlay'],
+            ['shield_rescue_mission', 'special'],
+            ['shield_superior_firepower', 'onPlay'],
+            ['shield_troop_drop', 'onPlay'],
+            ['shield_together', 'onPlay'],
+        ] as const;
+        for (const [defId, tag] of shieldSharedAbilities) {
+            expect(expectRegisteredAbilityContract(defId, tag), `${defId}::${tag}`).toBeTypeOf('function');
+            expect(expectRegisteredAbilityContract(`${defId}_pod`, tag), `${defId}_pod::${tag}`).toBeTypeOf('function');
+        }
     });
 
     it('尼克-弗瑞、菲尔-科尔森、进入点、试验场和空投部队授予限定额外角色额度', () => {
@@ -193,22 +210,19 @@ describe('漫威第一波新增派系代表性玩法行为', () => {
         const optionIds = prompt.options
             .filter((option: any) => ['agent-a', 'agent-b'].includes(option.value?.minionUid))
             .map((option: any) => option.id);
-        const moved = respondToPromptOption(
+        const moved = respondToPromptOptions(
             result.matchState!,
-            (option: any) => optionIds.includes(option.id),
-            'move the first selected agent',
+            optionIds,
             '0',
             FIXED_RANDOM,
         );
 
-        expect(moved.events).toEqual(expect.arrayContaining([
+        expect(moved.events.filter(event => event.type === SU_EVENTS.MINION_MOVED)).toEqual(expect.arrayContaining([
             expect.objectContaining({
-                type: SU_EVENTS.MINION_MOVED,
-                payload: expect.objectContaining({
-                    minionUid: 'agent-a',
-                    fromBaseIndex: 1,
-                    toBaseIndex: 0,
-                }),
+                payload: expect.objectContaining({ minionUid: 'agent-a', fromBaseIndex: 1, toBaseIndex: 0 }),
+            }),
+            expect.objectContaining({
+                payload: expect.objectContaining({ minionUid: 'agent-b', fromBaseIndex: 1, toBaseIndex: 0 }),
             }),
         ]));
     });
@@ -219,6 +233,7 @@ describe('漫威第一波新增派系代表性玩法行为', () => {
                 defId: 'base_juice_bar',
                 minions: [
                     makeMinion('small-target', 'shield_agent', '1', 2),
+                    makeMinion('boundary-target', 'shield_troop_drop', '1', 3),
                     makeMinion('big-target', 'shield_nick_fury', '1', 5),
                 ],
                 ongoingActions: [{ uid: 'proving-ground', defId: 'shield_proving_ground', ownerId: '1' }],
@@ -254,6 +269,7 @@ describe('漫威第一波新增派系代表性玩法行为', () => {
             now: 26,
         });
         const prompt = getSimpleChoicePrompt(chooseTarget.matchState!, 'shield_superior_firepower');
+        expect(prompt.options.some((option: any) => option.value?.minionUid === 'boundary-target')).toBe(true);
         expect(prompt.options.some((option: any) => option.value?.minionUid === 'big-target')).toBe(false);
         const detached = respondToPromptOption(
             chooseTarget.matchState!,
@@ -341,6 +357,25 @@ describe('漫威第一波新增派系代表性玩法行为', () => {
         expect(getEffectivePower(core, core.bases[0].minions[0], 0)).toBe(3);
         expect(getEffectivePower(core, core.bases[0].minions[3], 0)).toBe(2);
 
+        const controlCore = makeState({
+            bases: [makeBase('base_juice_bar', [
+                makeMinion('borrowed-agent', 'shield_agent', '0', 2, '1'),
+                makeMinion('controller-ally', 'shield_phil_coulson', '0', 3),
+                makeMinion('taken-agent', 'shield_agent', '1', 2, '0'),
+            ])],
+        });
+        expect(getEffectivePower(controlCore, controlCore.bases[0].minions[0], 0)).toBe(3);
+        expect(getEffectivePower(controlCore, controlCore.bases[0].minions[2], 0)).toBe(2);
+
+        const podCore = makeState({
+            bases: [makeBase('base_juice_bar', [
+                makeMinion('maria-pod', 'shield_maria_hill_pod', '0', 4),
+                makeMinion('agent-pod', 'shield_agent_pod', '0', 2),
+                makeMinion('ally-pod', 'shield_phil_coulson_pod', '0', 3),
+            ])],
+        });
+        expect(getEffectivePower(podCore, podCore.bases[0].minions[1], 0)).toBe(3);
+
         const together = invokeRegisteredAbilityContract('shield_together', 'onPlay', {
             state: core,
             matchState: makeMatchState(core),
@@ -374,19 +409,84 @@ describe('漫威第一波新增派系代表性玩法行为', () => {
                 payload: expect.objectContaining({ minionUid: 'maria', amount: 1 }),
             }),
         ]);
+        const opponentTrigger = fireTriggers(core, 'onMinionPlayed', {
+            state: core,
+            matchState: makeMatchState(core),
+            playerId: '0',
+            baseIndex: 0,
+            sourceCardUid: 'maria',
+            sourceDefId: 'shield_maria_hill',
+            sourceBaseIndex: 0,
+            sourceControllerId: '0',
+            triggerMinionUid: 'enemy-agent',
+            triggerMinionDefId: 'shield_agent',
+            triggerMinion: makeMinion('enemy-agent', 'shield_agent', '1', 2),
+            random: FIXED_RANDOM,
+            now: 32,
+        });
+        expect(opponentTrigger.events).toEqual([]);
+
+        const secondFriendlyTrigger = fireTriggers(core, 'onMinionPlayed', {
+            state: core,
+            matchState: makeMatchState(core),
+            playerId: '0',
+            baseIndex: 0,
+            sourceCardUid: 'maria',
+            sourceDefId: 'shield_maria_hill',
+            sourceBaseIndex: 0,
+            sourceControllerId: '0',
+            triggerMinionUid: 'new-agent-2',
+            triggerMinionDefId: 'shield_agent',
+            triggerMinion: makeMinion('new-agent-2', 'shield_agent', '0', 2),
+            random: FIXED_RANDOM,
+            now: 33,
+        });
+        expect(secondFriendlyTrigger.events).toEqual([
+            expect.objectContaining({
+                type: SU_EVENTS.TEMP_POWER_ADDED,
+                payload: expect.objectContaining({ minionUid: 'maria', amount: 1 }),
+            }),
+        ]);
+
+        const podMariaTrigger = fireTriggers(podCore, 'onMinionPlayed', {
+            state: podCore,
+            matchState: makeMatchState(podCore),
+            playerId: '0',
+            baseIndex: 0,
+            sourceCardUid: 'maria-pod',
+            sourceDefId: 'shield_maria_hill_pod',
+            sourceBaseIndex: 0,
+            sourceControllerId: '0',
+            triggerMinionUid: 'new-agent-pod',
+            triggerMinionDefId: 'shield_agent_pod',
+            triggerMinion: makeMinion('new-agent-pod', 'shield_agent_pod', '0', 2),
+            random: FIXED_RANDOM,
+            now: 34,
+        });
+        expect(podMariaTrigger.events).toEqual([
+            expect.objectContaining({
+                type: SU_EVENTS.TEMP_POWER_ADDED,
+                payload: expect.objectContaining({ minionUid: 'maria-pod', amount: 1 }),
+            }),
+        ]);
     });
 
-    it('救援任务和你的好邻居英雄把己方角色放回牌库顶并继续抽牌', () => {
+    it('救援任务将己方角色洗入各自所有者的牌库后抽牌；好邻居英雄将目标放回牌库顶', () => {
         const core = makeState({
             players: {
                 '0': makePlayer('0', {
                     deck: [makeCard('deck-a', 'shield_agent', 'minion', '0')],
                 }),
-                '1': makePlayer('1'),
+                '1': makePlayer('1', {
+                    deck: [makeCard('deck-b', 'shield_agent', 'minion', '1')],
+                }),
             },
             bases: [makeBase('base_juice_bar', [
-                makeMinion('ally-a', 'shield_agent', '0', 2),
+                makeMinion('ally-a', 'shield_agent', '0', 2, {
+                    attachedActions: [{ uid: 'bond', defId: 'spider_verse_bond', ownerId: '0' }],
+                }),
                 makeMinion('ally-b', 'shield_phil_coulson', '0', 3),
+                makeMinion('ally-owned-by-1', 'shield_agent', '0', 2, '1'),
                 makeMinion('enemy', 'spider_verse_spider_man_2099', '1', 2),
             ])],
         });
@@ -398,18 +498,26 @@ describe('漫威第一波新增派系代表性玩法行为', () => {
             defId: 'shield_rescue_mission',
             baseIndex: 0,
             targetBaseIndex: 0,
-            random: FIXED_RANDOM,
+            random: { ...FIXED_RANDOM, shuffle: <T>(items: T[]) => [...items].reverse() },
             now: 40,
         });
-        const rescueTopEvents = rescue.events.filter(event => event.type === SU_EVENTS.CARD_TO_DECK_TOP);
+        const rescueEvents = rescue.events.filter(event => !isAbilityRuntimeContinuationEvent(event as any));
         const rescueContinuation = rescue.events.find(event => isAbilityRuntimeContinuationEvent(event as any));
-        expect(rescueTopEvents).toHaveLength(2);
+        expect(rescueEvents.filter(event => event.type === SU_EVENTS.CARD_TO_DECK_TOP)).toHaveLength(0);
+        expect(rescueEvents.filter(event => event.type === SU_EVENTS.CARD_TO_DECK_BOTTOM)).toHaveLength(3);
+        expect(rescueEvents.filter(event => event.type === SU_EVENTS.DECK_RESHUFFLED)).toHaveLength(2);
+        expect(rescueEvents.filter(event => event.type === SU_EVENTS.DECK_REORDERED)).toHaveLength(0);
         expect(rescueContinuation).toBeTruthy();
         expect(rescue.events.some(event => event.type === SU_EVENTS.CARDS_DRAWN)).toBe(false);
+        const afterRescueShuffle = applyEvents(core, rescueEvents as any);
+        expect(afterRescueShuffle.bases[0].minions.map(minion => minion.uid)).toEqual(['enemy']);
+        expect(afterRescueShuffle.players['0'].deck.map(card => card.uid)).toEqual(['ally-b', 'ally-a', 'deck-a']);
+        expect(afterRescueShuffle.players['1'].deck.map(card => card.uid)).toEqual(['ally-owned-by-1', 'deck-b']);
+        expect(afterRescueShuffle.players['0'].discard.map(card => card.uid)).toContain('bond');
         const resumedRescue = resumeAbilityRuntimeContinuationEvent(
-            makeMatchState(applyEvents(core, rescueTopEvents as any)),
+            makeMatchState(afterRescueShuffle),
             rescueContinuation as any,
-            FIXED_RANDOM,
+            { ...FIXED_RANDOM, shuffle: <T>(items: T[]) => [...items].reverse() },
         );
         expect(resumedRescue?.events).toEqual(expect.arrayContaining([
             expect.objectContaining({
@@ -417,6 +525,22 @@ describe('漫威第一波新增派系代表性玩法行为', () => {
                 payload: expect.objectContaining({ playerId: '0', count: 1 }),
             }),
         ]));
+        const afterRescueDraw = applyEvents(afterRescueShuffle, resumedRescue?.events ?? []);
+        expect(afterRescueDraw.players['0'].hand.map(card => card.uid)).toContain('ally-b');
+
+        const podRescue = invokeRegisteredAbilityContract('shield_rescue_mission_pod', 'special', {
+            state: core,
+            matchState: makeMatchState(core),
+            playerId: '0',
+            cardUid: 'rescue-pod',
+            defId: 'shield_rescue_mission_pod',
+            baseIndex: 0,
+            targetBaseIndex: 0,
+            random: { ...FIXED_RANDOM, shuffle: <T>(items: T[]) => [...items].reverse() },
+            now: 42,
+        });
+        expect(podRescue.events.filter(event => event.type === SU_EVENTS.CARD_TO_DECK_BOTTOM)).toHaveLength(3);
+        expect(podRescue.events.filter(event => event.type === SU_EVENTS.DECK_RESHUFFLED)).toHaveLength(2);
 
         const hero = invokeRegisteredAbilityContract('spider_verse_friendly_neighborhood_hero', 'special', {
             state: core,
@@ -430,12 +554,22 @@ describe('漫威第一波新增派系代表性玩法行为', () => {
             random: FIXED_RANDOM,
             now: 41,
         });
-        expect(hero.events).toEqual([
+        const heroPrompt = getSimpleChoicePrompt(hero.matchState!, 'spider_verse_friendly_neighborhood_hero');
+        expect(heroPrompt.options.map(option => option.value?.minionUid)).toContain('ally-b');
+        const resolvedHero = respondToPromptOption(
+            hero.matchState!,
+            option => option.value?.minionUid === 'ally-b',
+            '好邻居英雄选择己方角色',
+            '0',
+            FIXED_RANDOM,
+        );
+        expect(resolvedHero.events).toEqual(expect.arrayContaining([
             expect.objectContaining({
                 type: SU_EVENTS.CARD_TO_DECK_TOP,
-                payload: expect.objectContaining({ cardUid: 'ally-b' }),
+                payload: expect.objectContaining({ cardUid: 'ally-b', ownerId: '0' }),
             }),
-        ]);
+        ]));
+        expect(resolvedHero.finalState.core.players['0'].deck[0]?.uid).toBe('ally-b');
     });
 
     it('蜘蛛宇宙的抽牌、特殊加力、附着力量修正和 2099 保护生效', () => {
@@ -754,6 +888,35 @@ describe('漫威第一波新增派系代表性玩法行为', () => {
             'ui.spider_verse_view_from_above_action_option',
         ]);
         expect(viewPrompt.options.map((option: any) => option.value?.cardType)).toEqual(['minion', 'action']);
+        const shuffledRestBatches: string[][] = [];
+        const viewRandom = {
+            ...FIXED_RANDOM,
+            shuffle: <T>(items: T[]) => {
+                shuffledRestBatches.push(items.map(item => (item as { uid: string }).uid));
+                return [...items].reverse();
+            },
+        };
+        const viewWithTrackedShuffle = invokeRegisteredAbilityContract('spider_verse_view_from_above', 'onPlay', {
+            state: core,
+            matchState: makeMatchState(core),
+            playerId: '0',
+            cardUid: 'view-tracked-shuffle',
+            defId: 'spider_verse_view_from_above',
+            baseIndex: 0,
+            random: viewRandom,
+            now: 541,
+        });
+        const trackedViewResult = respondToPromptOption(
+            viewWithTrackedShuffle.matchState!,
+            (option: any) => option.value?.cardType === 'minion',
+            'view from above tracked shuffle',
+            '0',
+            viewRandom,
+        );
+        expect(shuffledRestBatches).toHaveLength(1);
+        expect(shuffledRestBatches[0]?.slice().sort()).toEqual(['deck-a', 'deck-c']);
+        expect(trackedViewResult.finalState.core.players['0'].deck.map(card => card.uid)).toHaveLength(2);
+
         const declaredMinion = respondToPromptOption(
             view.matchState!,
             (option: any) => option.value?.cardType === 'minion',
@@ -772,7 +935,7 @@ describe('漫威第一波新增派系代表性玩法行为', () => {
         expect(declaredMinion.events).toEqual(expect.arrayContaining([
             expect.objectContaining({
                 type: SU_EVENTS.DECK_REORDERED,
-                payload: expect.objectContaining({ playerId: '0', deckUids: ['deck-c', 'deck-b', 'deck-a'] }),
+                payload: expect.objectContaining({ playerId: '0', deckUids: ['deck-c', 'deck-a', 'deck-b'] }),
             }),
         ]));
         expect(declaredMinion.finalState.core.players['0'].deck.map(card => card.uid)).toEqual(['deck-c', 'deck-a']);
@@ -819,6 +982,24 @@ describe('漫威第一波新增派系代表性玩法行为', () => {
                 payload: expect.objectContaining({ minionUid: 'spider-man', amount: 1 }),
             }),
         ]);
+
+        const ownSpecialMinion = fireTriggers(core, 'onMinionPlayed', {
+            state: core,
+            matchState: makeMatchState(core),
+            playerId: '0',
+            baseIndex: 0,
+            triggerMinionUid: 'miles',
+            triggerMinionDefId: 'spider_verse_miles_morales',
+            triggerMinionPower: 3,
+            random: FIXED_RANDOM,
+            now: 551,
+        });
+        expect(ownSpecialMinion.events).toEqual(expect.arrayContaining([
+            expect.objectContaining({
+                type: SU_EVENTS.TEMP_POWER_ADDED,
+                payload: expect.objectContaining({ minionUid: 'spider-man', amount: 1 }),
+            }),
+        ]));
 
         const ordinaryAction = fireTriggers(core, 'onActionPlayed', {
             state: core,

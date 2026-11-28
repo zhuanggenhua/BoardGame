@@ -519,13 +519,14 @@ export function resolveBetrayalPendingEventChoiceReadModel({
     (!pendingEventChoice.effect.results ||
       pendingEventChoice.effect.results.length <
         pendingEventChoice.effect.traits.length);
-  const shouldShowPendingEventAcceptButton =
-    Boolean(pendingEventChoice) && !pendingEventHasUnresolvedAllTraitChecks;
   const pendingEventAwaitsMapTargetClick =
     pendingEventTargetRooms.length > 0 &&
     !selectedEventTargetRoomId &&
     (!pendingEventTraitChoices.length || Boolean(selectedEventTrait)) &&
     !pendingEventChoice?.declineLabel;
+  const shouldShowPendingEventAcceptButton = Boolean(pendingEventChoice)
+    && !pendingEventHasUnresolvedAllTraitChecks
+    && !(pendingEventAwaitsMapTargetClick && !pendingEventItemChoice && !pendingEventDamageChoice);
 
   return {
     pendingEventChoice,

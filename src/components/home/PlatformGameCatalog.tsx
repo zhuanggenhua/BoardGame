@@ -23,10 +23,14 @@ interface PlatformGameCatalogProps {
     onIntent?: (id: string) => void;
     playerCountsByGame?: Readonly<Record<string, LobbyGamePlayerCounts>>;
     hasPlayerCounts?: boolean;
+    likeCounts?: Record<string, number>;
+    likedIds?: ReadonlySet<string>;
+    onLike?: (id: string, liked: boolean) => void;
+    onReviews?: (id: string) => void;
 }
 
 /** Registry-backed cards. Collection data and room navigation remain caller-owned. */
-export function PlatformGameCatalog({ heading, filters, beforeGames, games, favoriteIds, mode, onOpen, onFavorite, onIntent, playerCountsByGame, hasPlayerCounts = false, favoritePending = false, query: controlledQuery, onQueryChange, showSearch = true }: PlatformGameCatalogProps) {
+export function PlatformGameCatalog({ heading, filters, beforeGames, games, favoriteIds, mode, onOpen, onFavorite, onIntent, playerCountsByGame, hasPlayerCounts = false, favoritePending = false, query: controlledQuery, onQueryChange, showSearch = true, likeCounts, likedIds, onLike, onReviews }: PlatformGameCatalogProps) {
     const { t } = useTranslation(['lobby', 'common']);
     const mobile = useMobileViewport();
     const [queries, setQueries] = useState({ discover: '', library: '' });
@@ -59,6 +63,8 @@ export function PlatformGameCatalog({ heading, filters, beforeGames, games, favo
             {visibleGames.map(game => <PlatformGameCard key={game.id} game={game} mode={mode}
                 favorite={favoriteIds.has(game.id)} favoritePending={favoritePending}
                 onOpen={onOpen} onFavorite={onFavorite} onIntent={onIntent}
+                likeCount={likeCounts?.[game.id] ?? 0} liked={likedIds?.has(game.id)} onLike={onLike}
+                onReviews={onReviews}
                 playerCounts={playerCountsByGame?.[game.id.toLowerCase()]} hasPlayerCounts={hasPlayerCounts} />)}
         </div>
         {!visibleGames.length && <p className="platform-catalog-empty" role="status">{t(query || mode === 'discover' ? 'platform.noSearchResults' : 'platform.emptyLibrary', {

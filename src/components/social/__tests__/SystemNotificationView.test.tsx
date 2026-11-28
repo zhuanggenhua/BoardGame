@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { SystemNotificationView } from '../SystemNotificationView';
 
+vi.mock('../../../contexts/AuthContext', () => ({ useAuth: () => ({ token: null }) }));
+
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({
         t: (key: string) => {

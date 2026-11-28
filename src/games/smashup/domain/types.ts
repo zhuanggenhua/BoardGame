@@ -85,6 +85,8 @@ export type SmashUpActivationSourceScope = 'scoringBase' | 'anyBase';
 export type SmashUpActivationUseRequirement =
     | 'sourceInPlayAtStartOfTurn'
     | 'attachedToOwnMinionOrSourceInPlayAtStartOfTurn';
+export type SmashUpActivationUserScope = 'controller' | 'currentPlayer';
+export type SmashUpActivationUseLimit = 'oncePerTurn' | 'repeatable';
 
 export interface SmashUpActivatableAbility {
     kind: SmashUpActivationKind;
@@ -94,6 +96,10 @@ export interface SmashUpActivatableAbility {
     sourceScope?: SmashUpActivationSourceScope;
     /** 该能力除大窗口外的发动前提。 */
     useRequirement?: SmashUpActivationUseRequirement;
+    /** 能力发动者：默认由承载卡控制者发动；currentPlayer 用于规则明确写明“该玩家”的持续能力。 */
+    userScope?: SmashUpActivationUserScope;
+    /** 默认天赋每回合一次；repeatable 用于可在本回合再次尝试且跳过不消费的能力。 */
+    useLimit?: SmashUpActivationUseLimit;
 }
 
 /**
@@ -140,6 +146,8 @@ export interface MinionCardDef {
      * 如影舞者：基地计分前可从手牌打出到该基地。
      */
     beforeScoringPlayable?: boolean;
+    /** 计分前特殊打出前，目标基地必须已有一名由打出者控制的角色。 */
+    beforeScoringPlayableRequiresOwnMinion?: boolean;
     /** 是否可以替代本回合的普通行动额度打出这张随从牌。 */
     playAsAction?: boolean;
     /**
@@ -266,6 +274,8 @@ export interface ActionCardDef {
     playNeedsMinion?: boolean;
     /** 正常打出时显式选择随从的控制者约束 */
     playTargetMinionController?: PlayTargetMinionController;
+    /** 正常打出时不能选择的目标随从定义 ID。 */
+    playTargetMinionExcludedDefIds?: string[];
     /** 目标随从上须已有由出牌玩家控制的行动。 */
     playTargetMinionRequiresOwnAction?: boolean;
     /** 特殊行动卡是否需要选择目标基地（Me First! 窗口中高亮可选基地） */
@@ -424,6 +434,8 @@ export interface MinionOnBase {
     talentUsed: boolean;
     /** 本回合是否为刚打出的随从（回合结束清零） */
     playedThisTurn?: boolean;
+    /** 本回合最近一次被移动到的基地；每回合开始时清除。 */
+    movedToBaseThisTurn?: { turnNumber: number; baseIndex: number };
     /** 这个在场实例本回合是否实际消灭过随从；换回合或离场后清除。 */
     destroyedMinionThisTurn?: boolean;
     /** 附着的行动卡列表（带 owner 追踪） */
@@ -524,6 +536,8 @@ export interface PlayerState {
     discard: CardInstance[];
     /** 被特定来源暂存、仍可由规则重新打出的卡牌。 */
     storedCards?: StoredCardInstance[];
+    /** 本回合最后一个返时者停滞指示物被移除的回合号，即使那张牌随后离开停滞区也保留。 */
+    backtimersLastStasisCounterRemovedTurn?: number;
     /** 移出游戏（放入盒中）的卡牌 */
     removedFromGame?: CardInstance[];
     /** 本回合已打出随从数 */
@@ -540,6 +554,11 @@ export interface PlayerState {
     firstStandardActionThisTurn?: { turnNumber: number; cardUid: string; timestamp: number; actionOrdinal: number };
     /** 本回合可打出行动额度（默认 1） */
     actionLimit: number;
+    /** 多类型通用额外牌额度；每消费一次，随从或行动的另一侧可用额度同步扣减。 */
+    flexibleExtraCardQuotas?: Array<{
+        remaining: number;
+        excludedCardDefIds?: string[];
+    }>;
     /** 本回合作为“额外牌”打出的牌总数（Eliza 等效果使用） */
     extraCardsPlayedThisTurn?: number;
     /** 起手无随从时“可”重抽一次；用于防止重复重抽 */
@@ -839,6 +858,9 @@ export interface TriggerInstance {
     actionTargetMinionUid?: string;
     actionDestinationOverride?: 'hand' | 'deckBottom';
     actionPlayOrdinal?: number;
+    /** Backtimers stasis counter change context. */
+    storedCardUid?: string;
+    stasisCounterDelta?: number;
     buriedCardUid?: string;
     buriedCardDefId?: string;
     buriedCardControllerId?: PlayerId;
@@ -1316,6 +1338,8 @@ export interface PlayActionCommand extends Command<typeof SU_COMMANDS.PLAY_ACTIO
         consumesNormalLimit?: boolean;
         /** 从暂存区打出行动卡（如踢拳兄弟储存的行动）。 */
         fromStored?: boolean;
+        /** 用行动额度发动仍处于停滞区的闪电打击 Special。 */
+        useStasisAction?: boolean;
     };
 }
 
@@ -1739,6 +1763,7 @@ export interface BuriedCardReturnedToHandEvent extends GameEvent<typeof SU_EVENT
         baseIndex: number;
         baseDefId: string;
         source: 'sphinx-start-turn' | 'sphinx-after-scoring';
+        discardInstead?: boolean;
     };
 }
 
@@ -1809,6 +1834,12 @@ export interface CardsDrawnEvent extends GameEvent<'su:cards_drawn'> {
         playerId: PlayerId;
         count: number;
         cardUids: string[];
+        drawPhase?: 'draw_two_cards';
+        /** Cards barred from hand by an ongoing restriction are placed in discard instead. */
+        discardCardUids?: string[];
+        discardInstead?: boolean;
+        /** 提交时被改投弃牌的牌面快照，供后续牌库弃牌触发读取。 */
+        redirectedDiscardCards?: Array<{ uid: string; defId: string; ownerId: PlayerId }>;
     };
 }
 
@@ -1893,8 +1924,10 @@ export interface BaseReplacedEvent extends GameEvent<'su:base_replaced'> {
         newBaseDefId: string;
         oldBaseInstanceId?: string;
         newBaseInstanceId?: string;
-        /** 为 true 时保留基地上的随从和 ongoing，仅替换 defId（如 terraform） */
+        /** 为 true 时保留基地上的随从和 ongoing，仅替换 defId（如 Terraforming）。 */
         keepCards?: boolean;
+        /** 随 keepCards 保留基地上的泰坦；默认沿用一般基地替换规则将泰坦移出。 */
+        keepTitans?: boolean;
         /** 某些效果会在后续事件里显式重写 baseDeck/baseDiscard，允许跳过 newBaseDefId 不在 baseDeck 的告警。 */
         allowMissingFromBaseDeck?: boolean;
     };
@@ -1967,6 +2000,8 @@ export interface MinionReturnedEvent extends GameEvent<'su:minion_returned'> {
         returnAttachedActionUids?: string[];
         /** 少尉重定向时阻止同一替换效果再次处理该事件。 */
         skipEnsignRedirect?: boolean;
+        /** A restricted hand return is redirected to the owner's discard pile. */
+        discardInstead?: boolean;
     };
 }
 
@@ -1974,13 +2009,15 @@ export interface MinionReturnedEvent extends GameEvent<'su:minion_returned'> {
 export interface LimitModifiedEvent extends GameEvent<'su:limit_modified'> {
     payload: {
         playerId: PlayerId;
-        limitType: 'minion' | 'action';
+        limitType: 'minion' | 'action' | 'flexibleCard';
         delta: number;
         reason: string;
         /** 额外出牌时机：banked=可在当前出牌阶段暂存；immediate=必须立刻打出或放弃 */
         playTiming?: 'banked' | 'immediate';
         /** 限定额度只能用于指定基地（不设则为全局额度） */
         restrictToBase?: number;
+        /** 立即额外随从额度不能用于指定基地。 */
+        excludedBaseIndex?: number;
         /** 仅 immediate 额外行动：限定只能打到指定随从上。 */
         restrictToMinionUid?: string;
         /** 立即额外行动必须打在另一位玩家的随从上。 */
@@ -2001,6 +2038,10 @@ export interface LimitModifiedEvent extends GameEvent<'su:limit_modified'> {
         powerMax?: number;
         /** 额外随从不能打出的随从 defId 列表 */
         excludedMinionDefIds?: string[];
+        /** 本次立即额外出牌不得选择的角色实例。 */
+        excludedMinionUid?: string;
+        /** 通用额外牌额度不能打出的卡牌 defId 列表 */
+        excludedCardDefIds?: string[];
         /** 同名限制：这些额度只能用于打出同一 defId 的随从（第一个打出时锁定） */
         sameNameOnly?: boolean;
         /** 预锁定的 defId（与 sameNameOnly 配合使用，跳过首次锁定直接限定） */
@@ -2011,6 +2052,8 @@ export interface LimitModifiedEvent extends GameEvent<'su:limit_modified'> {
         allowFromDiscard?: boolean;
         /** 仅 immediate：是否允许玩家放弃这次额外出牌；默认允许。 */
         allowSkip?: boolean;
+        /** 仅 immediate：放弃本次额外机会时，将这张仍储存的牌弃置。 */
+        discardStoredCardOnSkipUid?: string;
         /**
          * 仅 immediate 额外随从：若玩家选择“放弃这次额外随从”，是否需要消费掉 pendingMinionPlayEffects 的队列首项。
          * 用于避免“本应绑定本次额外随从的效果”泄漏到后续普通随从。
@@ -2301,6 +2344,7 @@ export interface MinionSwappedEvent extends GameEvent<typeof SU_EVENTS.MINION_SW
         candidateDefId: string;
         candidateOwnerId: PlayerId;
         candidateZone: SmashUpSwapZone;
+        sourceCardDestination?: 'hand' | 'discard';
         reason: string;
     };
 }
@@ -2616,6 +2660,7 @@ export interface MadnessDrawnEvent extends GameEvent<typeof SU_EVENTS.MADNESS_DR
         count: number;
         /** 生成的疯狂卡实例 UID 列表 */
         cardUids: string[];
+        discardInstead?: boolean;
         reason: string;
     };
 }
@@ -2641,6 +2686,8 @@ export interface MunchkinMonsterDefeatedEvent extends GameEvent<typeof SU_EVENTS
         treasureUids?: string[];
         /** 骚乱的全怪物摧毁分支不产生宝藏奖励。 */
         suppressTreasureReward?: boolean;
+        /** A barred hand reward is still taken from the treasure deck but goes to discard. */
+        discardTreasureReward?: boolean;
         /** 斩杀：击败奖励进入手牌后，为这些宝藏逐张发放即时额外出牌机会。 */
         grantTreasureExtraPlay?: boolean;
         reason: string;
@@ -2678,6 +2725,7 @@ export interface MunchkinTreasuresDrawnEvent extends GameEvent<typeof SU_EVENTS.
         count: number;
         /** 预分配宝藏实例 UID；不足时 reducer 用 nextUid 补足 */
         treasureUids?: string[];
+        discardInstead?: boolean;
         reason: string;
         sourcePlayerId?: PlayerId;
         sourceCardUid?: string;
@@ -2707,6 +2755,7 @@ export interface MunchkinTreasureRecoveredFromDiscardEvent extends GameEvent<typ
         defId: string;
         /** 预分配宝藏实例 UID；缺失时 reducer 用 nextUid 生成。 */
         treasureUid?: string;
+        discardInstead?: boolean;
         reason: string;
         sourcePlayerId?: PlayerId;
         sourceCardUid?: string;
@@ -2726,6 +2775,7 @@ export interface MunchkinTreasureFoundFromDeckEvent extends GameEvent<typeof SU_
         treasureUid?: string;
         /** 移除所选宝藏后的牌库顺序。 */
         shuffledDeckDefIds: string[];
+        discardInstead?: boolean;
         reason: string;
         sourcePlayerId?: PlayerId;
         sourceCardUid?: string;
@@ -2754,6 +2804,7 @@ export interface MunchkinTreasureRewardClaimedEvent extends GameEvent<typeof SU_
     payload: {
         playerId: PlayerId;
         treasureUid: string;
+        discardInstead?: boolean;
         reason: string;
         sourcePlayerId?: PlayerId;
         sourceCardUid?: string;

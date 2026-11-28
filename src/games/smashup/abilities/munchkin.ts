@@ -13,6 +13,7 @@ import {
     buildValidatedReturnEvents,
     grantExtraAction,
     grantExtraMinion,
+    grantImmediateExtraPlayForStoredCard,
     minionHasEffectiveName,
     recoverCardsFromDiscard,
     revealHand,
@@ -65,6 +66,7 @@ const ROCKET_BOOTS_MOVE_SOURCE_ID = 'munchkin_treasure_rocket_boots_move';
 const TEMPORAL_DISPLACEMENT_JETPACK = 'munchkin_treasure_temporal_displacement_jetpack';
 const TREASURE_FINDER = 'munchkin_treasure_treasure_finder';
 const WISHING_RING = 'munchkin_treasure_wishing_ring';
+const THIEVES_SECRET_STASH = 'munchkin_thieves_secret_stash';
 const MUNCHKIN_TREASURE_FACTION_ID = 'munchkin_treasures';
 const DWARVES_ANYTHING_FOR_MONEY = 'munchkin_dwarves_anything_for_money';
 const DWARVES_ANYTHING_FOR_MONEY_DISCARD_SOURCE_ID = 'munchkin_dwarves_anything_for_money_discard';
@@ -950,6 +952,83 @@ function drawMunchkinTreasures(
     };
 }
 
+function secretStashOnPlay(ctx: AbilityContext): AbilityResult {
+    const count = Math.min(3, ctx.state.treasureDeck?.length ?? 0);
+    if (count <= 0) return { events: [] };
+
+    const treasureUids = getNextMunchkinTreasureUids(ctx.state, count);
+    const events: SmashUpEvent[] = [drawMunchkinTreasures(ctx, count, THIEVES_SECRET_STASH, treasureUids)];
+    for (let index = 0; index < count; index += 1) {
+        const defId = ctx.state.treasureDeck![index];
+        events.push({
+            type: SU_EVENTS.CARD_STORED,
+            payload: {
+                playerId: ctx.playerId,
+                cardUid: treasureUids[index],
+                defId,
+                ownerId: ctx.playerId,
+                from: 'hand',
+                storedUnderUid: ctx.cardUid,
+                storedUnderDefId: THIEVES_SECRET_STASH,
+                reason: THIEVES_SECRET_STASH,
+            },
+            timestamp: ctx.now,
+        });
+    }
+    return { events };
+}
+
+function secretStashOnTurnStart(ctx: TriggerContext): SmashUpEvent[] {
+    if (!ctx.sourceCardUid) return [];
+    const storedCard = (ctx.state.players[ctx.playerId]?.storedCards ?? [])
+        .find(card => card.storedUnderUid === ctx.sourceCardUid);
+    if (!storedCard) return [];
+    return [{
+        type: SU_EVENTS.STORED_CARD_RELEASED,
+        payload: {
+            playerId: ctx.playerId,
+            cardUid: storedCard.uid,
+            destination: 'hand',
+            reason: THIEVES_SECRET_STASH,
+        },
+        timestamp: ctx.now,
+    }];
+}
+
+function secretStashValidateTalentUse(ctx: AbilityContext): string | null {
+    const storedCards = (ctx.state.players[ctx.playerId]?.storedCards ?? [])
+        .filter(card => card.storedUnderUid === ctx.cardUid);
+    if (storedCards.length !== 1) return '此牌下必须恰好存放一张牌';
+    return null;
+}
+
+function secretStashTalent(ctx: AbilityContext): AbilityResult {
+    const storedCard = (ctx.state.players[ctx.playerId]?.storedCards ?? [])
+        .find(card => card.storedUnderUid === ctx.cardUid);
+    const location = findLiveOngoingCardLocation(ctx.state, ctx.cardUid);
+    if (!storedCard || !location || location.defId !== THIEVES_SECRET_STASH) return { events: [] };
+
+    return {
+        events: [
+            ...buildValidatedOngoingDetachEvents(ctx.state, {
+                cardUid: ctx.cardUid,
+                defId: THIEVES_SECRET_STASH,
+                ownerId: location.ownerId,
+                reason: `${THIEVES_SECRET_STASH}_talent`,
+                now: ctx.now,
+                expectedLocation: 'base',
+                isDestruction: true,
+                sourcePlayerId: ctx.playerId,
+                sourceCardUid: ctx.cardUid,
+                sourceDefId: THIEVES_SECRET_STASH,
+                sourceControllerId: ctx.playerId,
+                sourceBaseIndex: location.baseIndex,
+            }),
+            grantImmediateExtraPlayForStoredCard(ctx.playerId, storedCard, THIEVES_SECRET_STASH, ctx.now),
+        ],
+    };
+}
+
 function drawMunchkinTreasuresFromBase(
     ctx: BaseAbilityContext,
     count: number,
@@ -1286,6 +1365,7 @@ function collectOccupiedCardUids(state: SmashUpCore): Set<string> {
         for (const card of player.hand) occupied.add(card.uid);
         for (const card of player.deck) occupied.add(card.uid);
         for (const card of player.discard) occupied.add(card.uid);
+        for (const card of player.storedCards ?? []) occupied.add(card.uid);
     }
 
     for (const base of state.bases) {
@@ -1314,13 +1394,22 @@ function collectOccupiedCardUids(state: SmashUpCore): Set<string> {
     return occupied;
 }
 
-function getNextMunchkinTreasureUid(state: SmashUpCore): string {
+function getNextMunchkinTreasureUids(state: SmashUpCore, count: number): string[] {
     const occupied = collectOccupiedCardUids(state);
     let nextUid = state.nextUid;
-    while (occupied.has(`munchkin_treasure_${nextUid}`)) {
+    const uids: string[] = [];
+    while (uids.length < count) {
+        const uid = `munchkin_treasure_${nextUid}`;
         nextUid += 1;
+        if (occupied.has(uid)) continue;
+        occupied.add(uid);
+        uids.push(uid);
     }
-    return `munchkin_treasure_${nextUid}`;
+    return uids;
+}
+
+function getNextMunchkinTreasureUid(state: SmashUpCore): string {
+    return getNextMunchkinTreasureUids(state, 1)[0]!;
 }
 
 function buildImmediatePlayDrawnTreasureEvent(
@@ -3253,6 +3342,11 @@ export function registerMunchkinAbilities(): void {
     });
     registerAbility(TREASURE_FINDER, 'onPlay', treasureFinderOnPlay);
     registerAbility(WISHING_RING, 'onPlay', wishingRingOnPlay);
+    registerAbility(THIEVES_SECRET_STASH, 'onPlay', secretStashOnPlay);
+    registerAbility(THIEVES_SECRET_STASH, 'talent', {
+        execute: secretStashTalent,
+        validateUse: secretStashValidateTalentUse,
+    });
     registerAbility(DWARVES_ANYTHING_FOR_MONEY, 'onPlay', anythingForMoneyOnPlay);
     registerAbility(DWARVES_GOLD_DIGGER, 'talent', {
         execute: goldDiggerTalent,
@@ -3314,6 +3408,11 @@ export function registerMunchkinAbilities(): void {
         playerContext: 'sourceController',
     });
     registerTrigger(HALFLINGS_BARDLING, 'onTurnStart', bardlingExtraMinion, {
+        perInstance: true,
+        mandatory: true,
+        playerContext: 'sourceController',
+    });
+    registerTrigger(THIEVES_SECRET_STASH, 'onTurnStart', secretStashOnTurnStart, {
         perInstance: true,
         mandatory: true,
         playerContext: 'sourceController',

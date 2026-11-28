@@ -4,6 +4,7 @@ import { getBaseDefIdsForFactions, getFactionCards } from '../data/cards';
 import { ACTION_HEROES_CARDS } from '../data/factions/excellent_movies_teens';
 import { ACTION_HEROES_POD_CARDS } from '../data/factions/action_heroes_pod';
 import { getRegisteredAbilityKeys } from '../domain/abilityRegistry';
+import { getRegisteredInteractionHandlerIds } from '../domain/abilityInteractionHandlers';
 import { getSmashUpAtlasImageById, SMASHUP_ATLAS_DEFINITIONS } from '../domain/atlasCatalog';
 import {
     getSmashUpFactionImplementationStatus,
@@ -11,8 +12,8 @@ import {
     SMASHUP_ATLAS_IDS,
     SMASHUP_FACTION_IDS,
 } from '../domain/ids';
-import { getEffectiveBreakpoint } from '../domain/ongoingModifiers';
-import { fireTriggers, isMinionProtected } from '../domain/ongoingEffects';
+import { getEffectiveBreakpoint, getEffectivePower } from '../domain/ongoingModifiers';
+import { fireTriggers, hasRegisteredTrigger, isMinionProtected } from '../domain/ongoingEffects';
 import { getSmashUpVariantSurfaceRelation, type SmashUpVariantSurface } from '../domain/variantBindings';
 import { smashUpCriticalImageResolver } from '../criticalImageResolver';
 import { FACTION_METADATA } from '../ui/factionMeta';
@@ -164,10 +165,58 @@ describe('动作英雄 POD 接入', () => {
         expect(abilityKeys.has('action_heroes_walk_away_slowly_pod::special')).toBe(true);
     });
 
+    it('17 张 POD 卡的已注册直接能力和交互入口都映射到各自 POD ID', () => {
+        if (abilityInitError) throw abilityInitError;
+        const abilityKeys = getRegisteredAbilityKeys();
+        const interactionIds = getRegisteredInteractionHandlerIds();
+        let mirroredAbilityCount = 0;
+
+        for (const podCard of ACTION_HEROES_POD_CARDS) {
+            const classicId = podCard.id.replace(/_pod$/, '');
+            const classicAbilityKeys = [...abilityKeys].filter(key => key.startsWith(`${classicId}::`));
+            for (const classicKey of classicAbilityKeys) {
+                mirroredAbilityCount += 1;
+                expect(abilityKeys.has(`${podCard.id}${classicKey.slice(classicId.length)}`), podCard.id).toBe(true);
+            }
+            if (interactionIds.has(classicId)) {
+                expect(interactionIds.has(podCard.id), `${podCard.id} interaction`).toBe(true);
+            }
+        }
+
+        expect(mirroredAbilityCount).toBeGreaterThan(0);
+        expect(hasRegisteredTrigger('action_heroes_commandbro_pod', 'onTurnEnd')).toBe(true);
+        expect(hasRegisteredTrigger('action_heroes_gracie_brones_pod', 'onTurnStart')).toBe(true);
+        expect(hasRegisteredTrigger('action_heroes_kickboxbro_pod', 'onTurnEnd')).toBe(true);
+        expect(hasRegisteredTrigger('action_heroes_robobro_pod', 'onMinionPlayed')).toBe(true);
+        expect(hasRegisteredTrigger('action_heroes_robobro_pod', 'onMinionMoved')).toBe(true);
+    });
+
     it('基础版仅中文显示，POD 版面向全部语言', () => {
         const byId = new Map(FACTION_METADATA.map(meta => [meta.id, meta]));
         expect(byId.get(SMASHUP_FACTION_IDS.ACTION_HEROES)?.locales).toEqual(['zh-CN']);
         expect(byId.get(SMASHUP_FACTION_IDS.ACTION_HEROES_POD)?.locales).toBeUndefined();
+    });
+
+    it('POD 孤狼按附着宿主基地上的己方随从数量提供 +4 或 +2', () => {
+        if (abilityInitError) throw abilityInitError;
+        const soloCore = makeState({
+            bases: [makeBase('base_jungle_camp_pod', [
+                makeMinion('hero-pod', 'action_heroes_commandbro_pod', '0', 5, {
+                    attachedActions: [{ uid: 'lone-wolf-pod', defId: 'action_heroes_lone_wolf_pod', ownerId: '0' }],
+                }),
+            ])],
+        });
+        const crowdedCore = makeState({
+            bases: [makeBase('base_jungle_camp_pod', [
+                makeMinion('hero-pod', 'action_heroes_commandbro_pod', '0', 5, {
+                    attachedActions: [{ uid: 'lone-wolf-pod', defId: 'action_heroes_lone_wolf_pod', ownerId: '0' }],
+                }),
+                makeMinion('ally', 'pirate_first_mate', '0', 2),
+            ])],
+        });
+
+        expect(getEffectivePower(soloCore, soloCore.bases[0].minions[0], 0)).toBe(9);
+        expect(getEffectivePower(crowdedCore, crowdedCore.bases[0].minions[0], 0)).toBe(7);
     });
 
     it('POD 玩法审计收口后不再标记为实施中', () => {

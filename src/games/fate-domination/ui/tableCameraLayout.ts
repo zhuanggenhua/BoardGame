@@ -3,10 +3,10 @@ import { FATE_BOARD_SIZE, FATE_VICTORY_TRACK_LEFT } from './fateMapGeometry';
 
 const scoreTrackWidth = FATE_BOARD_SIZE.width - FATE_VICTORY_TRACK_LEFT;
 
-export function fitFateDesktopScoreTrack(width: number, height: number) {
-    if (width < 1180 || height < 660) return undefined;
+export function fitFateDesktopScoreTrack(width: number, height: number, viewportWidth = width) {
+    if (viewportWidth < 1100 || height < 660) return undefined;
     const top = 76;
-    const rightGap = 334; // 80 px edge clearance, 242 px opponent rail, 12 px spacing.
+    const rightGap = viewportWidth < 1180 ? 270 : 334; // 窄桌面紧贴玩家栏，保留 80px 全局工具区。
     const scale = Math.min(0.46, (height - top - 270) / FATE_BOARD_SIZE.height);
     const trackWidth = scoreTrackWidth * scale;
     return { left: width - rightGap - trackWidth, top, width: trackWidth, height: FATE_BOARD_SIZE.height * scale, scale };

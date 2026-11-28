@@ -11,8 +11,10 @@ export class ExternalGameRecord {
     @Prop({ type: String, required: true }) name!: string;
     @Prop({ type: String, required: true }) url!: string;
     @Prop({ type: String }) webZipName?: string;
+    @Prop({ type: Boolean, default: false }) directLink?: boolean;
     @Prop({ type: String, default: 'uncategorized' }) category!: string;
     @Prop({ type: String, enum: ['competitive', 'cooperative', 'mixed'] }) gameMode?: 'competitive' | 'cooperative' | 'mixed';
+    @Prop({ type: [Number], default: undefined }) bestPlayers?: number[];
     @Prop({ type: Number }) minPlayers?: number;
     @Prop({ type: Number }) maxPlayers?: number;
     @Prop({ type: Number }) durationMinutes?: number;
@@ -29,6 +31,7 @@ export class ExternalGameRecord {
     @Prop({ type: String, default: '' }) embedReason!: string;
     @Prop({ type: String }) embedCheckedUrl?: string;
     @Prop({ type: Date }) embedCheckedAt?: Date;
+    @Prop({ type: Date }) deletionPendingAt?: Date;
     createdAt!: Date;
     updatedAt!: Date;
 }

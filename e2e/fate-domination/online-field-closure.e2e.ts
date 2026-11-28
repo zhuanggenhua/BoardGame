@@ -74,10 +74,11 @@ function overlappingObjects(object: Locator, selector: string) {
 const scenarios = [
     { terrainEventId: 'fuyuki_E7', eventName: '占领高地', terrainPower: 8, width: 1366, height: 768 },
     { terrainEventId: 'fuyuki_E8', eventName: '归零地', terrainPower: 0, width: 1280, height: 720 },
+    { terrainEventId: 'fuyuki_E8', eventName: '归零地', terrainPower: 0, width: 1169, height: 719 },
 ];
 
 for (const { terrainEventId, eventName, terrainPower, width, height } of scenarios) {
-    test(`在线代表态验证${eventName}、双地利和新都场地牌退场`, async ({ page, context, baseURL }, testInfo) => {
+    test(`在线代表态验证${eventName}、双地利和新都场地牌退场（${width}×${height}）`, async ({ page, context, baseURL }, testInfo) => {
         test.setTimeout(150_000);
         await page.setViewportSize({ width, height });
         await initContext(context, { skipImageGate: false });

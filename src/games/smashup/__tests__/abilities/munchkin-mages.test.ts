@@ -237,6 +237,24 @@ describe('Munchkin 法师派系能力', () => {
         ]);
     });
 
+    it('快速阅读仍在结算区时可支付弃牌并抽三张', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', {
+                    hand: [makeCard('cost', 'test_action', 'action', '0')],
+                    deck: ['draw-1', 'draw-2', 'draw-3'].map(uid => makeCard(uid, 'test_minion', 'minion', '0')),
+                }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('test_base')],
+            resolvingActions: [{ card: makeCard('speed', 'munchkin_mages_speed_reading', 'action', '0'), playerId: '0', instanceId: 'speed-frame' }],
+        });
+        const ability = invoke(core, 'munchkin_mages_speed_reading', 'onPlay', 'speed');
+        const resolved = respondToPromptOption(ability.matchState!, option => option.value?.cardUid === 'cost', '选择快速阅读弃牌成本', '0', defaultTestRandom);
+        expect(resolved.events).toContainEqual(expect.objectContaining({ type: SU_EVENTS.CARDS_DRAWN, payload: expect.objectContaining({ count: 3 }) }));
+        expect(resolved.finalState.core.players['0'].hand.map(card => card.uid)).toEqual(['draw-1', 'draw-2', 'draw-3']);
+    });
+
     it('快速攻击先手动弃牌，再手动选择力量不超过3的目标', () => {
         const core = makeState({
             players: {

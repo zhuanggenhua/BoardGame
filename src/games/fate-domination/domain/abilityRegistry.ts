@@ -252,8 +252,7 @@ function createModifierFromEffect(
       kind: 'ability-suppression',
       source,
       phases: effect.phases,
-      locationId,
-      scope: 'location',
+      scope: 'controller-battlefield',
       excludeController: true,
       duration: 'round-end',
     };

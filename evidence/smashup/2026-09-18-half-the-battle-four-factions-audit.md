@@ -204,3 +204,7 @@
 | --- | --- | --- | --- |
 | 51 张卡与 8 个基地无对象自身 E2E | 当前范围验证缺口 | 当前只能说 2 条规则链有历史真实入口证据，不能说 4 派系对象级 L3/L4 已收口。 | 按上表补对象自身入口，或为确属同一 sharedFlow 的对象逐项完成判等后回写。 |
 | 源 PNG / 远端 manifest 回查 | 资源链残余 | 不能声称图件源头或服务器发布链已闭合；这不构成当前规则实现缺陷。 | 恢复正式源图后补资源合同；如需远端发布则另行走发布流程并回查。 |
+
+### 2026-11-22 补充勘误
+
+表中 `smashup-half-the-battle-ongoing-base-talent` 的抽样覆盖描述不代表已核实 `rulers_cosmos_mystic_transference` 的完整 Ongoing 规则链；第 176 行已保留该对象自身链路待补的结论。复核确认此前遗漏了“其他玩家回合开始时复制场上战术天赋”的触发，现已修复并按卡面原文、根因、实现入口和回归证据记录在 [`smashup-rulers-cosmos-mystic-transference-supplemental-fix-2026-11-22.md`](smashup-rulers-cosmos-mystic-transference-supplemental-fix-2026-11-22.md)。这条 in-progress 派系修复不计入未标记派系的 152 项补审进度。

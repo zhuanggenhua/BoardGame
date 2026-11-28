@@ -646,3 +646,36 @@ describe('ghost_ghostly_arrival（悄然而至）', () => {
         expect(limitEvents.every(event => (event as any).payload.playTiming === 'immediate')).toBe(true);
     });
 });
+
+describe('ghost_haunting POD（不散阴魂）', () => {
+    it.each(['ghost_haunting', 'ghost_haunting_pod'])('%s 在控制者手牌不超过 2 张时只保护自己免受其他玩家卡牌影响', (defId) => {
+        const minion = makeMinion('haunting', defId, '0', 3, { powerModifier: 0 });
+        const state = makeState({
+            players: {
+                '0': makePlayer('0', { hand: [makeCard('h1', 'test_action', 'action', '0'), makeCard('h2', 'test_action', 'action', '0')] }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase({ defId: 'b1', minions: [minion], ongoingActions: [] })],
+        });
+
+        expect(isMinionProtected(state, minion, 0, '1', 'affect', { sourceKind: 'action' })).toBe(true);
+        expect(isMinionProtected(state, minion, 0, '0', 'affect', { sourceKind: 'action' })).toBe(false);
+    });
+
+    it('控制者手牌超过 2 张时不提供保护', () => {
+        const minion = makeMinion('haunting-pod', 'ghost_haunting_pod', '0', 3, { powerModifier: 0 });
+        const state = makeState({
+            players: {
+                '0': makePlayer('0', { hand: [
+                    makeCard('h1', 'test_action', 'action', '0'),
+                    makeCard('h2', 'test_action', 'action', '0'),
+                    makeCard('h3', 'test_action', 'action', '0'),
+                ] }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase({ defId: 'b1', minions: [minion], ongoingActions: [] })],
+        });
+
+        expect(isMinionProtected(state, minion, 0, '1', 'affect', { sourceKind: 'action' })).toBe(false);
+    });
+});

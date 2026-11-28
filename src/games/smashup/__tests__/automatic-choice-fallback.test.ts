@@ -585,7 +585,7 @@ describe('Smash Up 无交互态不替玩家自动选择目标', () => {
         });
         expect(cubScoutPod.events.some(event => event.type === SU_EVENTS.MINION_DESTROYED)).toBe(false);
 
-        const rafiki = invokeRegisteredAbilityContract('lion_king_rafiki', 'onPlay', {
+        const rafiki = invokeRegisteredAbilityContract('lion_king_rafiki', 'talent', {
             state: core,
             matchState: undefined,
             playerId: '0',

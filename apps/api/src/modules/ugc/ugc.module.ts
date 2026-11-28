@@ -23,11 +23,21 @@ import { ExternalRoomRecord, ExternalRoomSchema } from './schemas/external-room.
 import { ExternalRoomsController } from './external-rooms.controller';
 import { ExternalRoomsService } from './external-rooms.service';
 import { OptionalJwtAuthGuard } from '../../shared/guards/optional-jwt-auth.guard';
+import { GameChangelog, GameChangelogSchema } from '../game-changelog/game-changelog.schema';
+import { CreatorChangelogController } from './creator-changelog.controller';
+import { CreatorFeedbackController } from './creator-feedback.controller';
+import { Feedback, FeedbackSchema } from '../feedback/feedback.schema';
+import { ExternalResultController, ExternalResultSchema, EXTERNAL_RESULT_MODEL } from './external-result.controller';
+import { GameLikesController, GameLikeSchema, GAME_LIKE_MODEL } from './game-likes.controller';
 
 @Module({
     imports: [
         MongooseModule.forFeature([
             { name: GameSubmission.name, schema: GameSubmissionSchema },
+            { name: GameChangelog.name, schema: GameChangelogSchema },
+            { name: Feedback.name, schema: FeedbackSchema },
+            { name: EXTERNAL_RESULT_MODEL, schema: ExternalResultSchema },
+            { name: GAME_LIKE_MODEL, schema: GameLikeSchema },
             { name: ExternalGameRecord.name, schema: ExternalGameSchema },
             { name: CreatorClaimRecord.name, schema: CreatorClaimSchema },
             { name: ExternalPlayRecord.name, schema: ExternalPlaySchema },
@@ -38,7 +48,7 @@ import { OptionalJwtAuthGuard } from '../../shared/guards/optional-jwt-auth.guar
             { name: UgcBuilderProject.name, schema: UgcBuilderProjectSchema },
         ]),
     ],
-    controllers: [UgcController, GameSubmissionsController, ExternalGamesController, ExternalRoomsController, CreatorClaimsController, CreatorReviewController],
+    controllers: [UgcController, GameSubmissionsController, ExternalGamesController, ExternalRoomsController, CreatorClaimsController, CreatorReviewController, CreatorChangelogController, CreatorFeedbackController, ExternalResultController, GameLikesController],
     providers: [UgcService, GameSubmissionsService, ExternalGamesService, ExternalRoomsService, CreatorClaimsService, ExternalPlayService, AdminGuard, OptionalJwtAuthGuard],
     exports: [UgcService],
 })

@@ -15,7 +15,7 @@ import type {
     TriggerInstance,
     TriggerQueuedEvent,
     PlayerTurnRestrictionType } from './types';
-import { SU_EVENTS } from './types';
+import { DRAW_PER_TURN, SU_EVENTS } from './types';
 import { registerTriggerExecutor } from './triggerExecutors';
 import { getBaseDef, getCardDef, getTitanDef } from '../data/cards';
 import { getAllCardDefs } from '../data/cards';
@@ -40,6 +40,7 @@ export type BaseAbilitySuppressionChecker = (state: SmashUpCore, baseIndex: numb
 export type BaseScoringSuppressionChecker = (state: SmashUpCore, baseIndex: number) => boolean;
 export type BaseVpModifierChecker = (state: SmashUpCore, baseIndex: number, playerId: PlayerId, currentVp: number) => number;
 export type CardAbilitySuppressionChecker = (state: SmashUpCore, turnScopedSuppressedCardUids: ReadonlySet<string>) => string[];
+export type DrawPhaseBonusChecker = (state: SmashUpCore, playerId: PlayerId) => number;
 
 
 export interface ProtectionCheckContext {
@@ -67,7 +68,8 @@ export type ProtectionChecker = (ctx: ProtectionCheckContext) => boolean;
 
 export type RestrictionType =
     | 'play_minion'
-    | 'play_action';
+    | 'play_action'
+    | 'hand_add';
 
 
 export interface RestrictionCheckContext {
@@ -113,6 +115,8 @@ export type TriggerTiming =
     | 'onTalentUsed'
     | 'onTurnEnd'
     | 'onTurnStart'
+    | 'onStoredCardEnteredStasis'
+    | 'onStoredCardCounterChanged'
     | 'beforeScoring'
     | 'afterScoring';
 
@@ -240,6 +244,9 @@ export interface TriggerContext {
     /** onActionPlayed 时：行动牌已声明的替代去向。 */
     actionDestinationOverride?: 'hand' | 'deckBottom';
     actionPlayOrdinal?: number;
+    /** Backtimers stasis counter change trigger context. */
+    storedCardUid?: string;
+    stasisCounterDelta?: number;
     /** REVEAL_HAND / REVEAL_DECK_TOP / onDeckInspected 时：暴露卡牌 */
     inspectionCards?: Array<{ uid: string; defId: string }>;
     /** REVEAL_HAND / REVEAL_DECK_TOP / onDeckInspected 时：暴露区域 */
@@ -406,6 +413,12 @@ interface CardAbilitySuppressionEntry {
     generatedPodAlias?: boolean;
 }
 
+interface DrawPhaseBonusEntry {
+    sourceDefId: string;
+    checker: DrawPhaseBonusChecker;
+    generatedPodAlias?: boolean;
+}
+
 // ============================================================================
 
 // ============================================================================
@@ -418,6 +431,7 @@ const baseAbilitySuppressionRegistry: BaseAbilitySuppressionEntry[] = [];
 const baseScoringSuppressionRegistry: BaseScoringSuppressionEntry[] = [];
 const baseVpModifierRegistry: BaseVpModifierEntry[] = [];
 const cardAbilitySuppressionRegistry: CardAbilitySuppressionEntry[] = [];
+const drawPhaseBonusRegistry: DrawPhaseBonusEntry[] = [];
 
 type CardSuppressionCacheEntry = {
     suppressedUids: ReadonlySet<string>;
@@ -483,6 +497,19 @@ export function registerRestriction(
         restrictionType,
         checker,
         global: options?.global,
+        generatedPodAlias: options?.generatedPodAlias,
+    });
+}
+
+export function registerDrawPhaseBonus(
+    sourceDefId: string,
+    checker: DrawPhaseBonusChecker,
+    options?: { generatedPodAlias?: boolean },
+): void {
+    if (drawPhaseBonusRegistry.some(entry => entry.sourceDefId === sourceDefId)) return;
+    drawPhaseBonusRegistry.push({
+        sourceDefId,
+        checker,
         generatedPodAlias: options?.generatedPodAlias,
     });
 }
@@ -600,6 +627,16 @@ function locateSources(state: SmashUpCore, sourceDefId: string): TriggerSourceLo
             ownerId: special.playerId,
         });
     }
+    for (const [playerId, player] of Object.entries(state.players)) {
+        for (const card of player.storedCards ?? []) {
+            if (card.defId !== sourceDefId || card.reason !== 'backtimers_stasis') continue;
+            locations.push({
+                uid: card.uid,
+                controllerId: card.storedByPlayerId ?? playerId,
+                ownerId: card.owner,
+            });
+        }
+    }
     return locations;
 }
 
@@ -629,6 +666,11 @@ function isTurnBoundarySourceControllerEligible(
     located: TriggerSourceLocation,
     playerId: PlayerId,
 ): boolean {
+    if (entry.turnBoundaryScope === 'otherPlayersTurn') {
+        if (timing !== 'onTurnStart') return false;
+        const sourcePlayerId = getTriggerSourcePlayerId(entry, located) ?? located.controllerId;
+        return sourcePlayerId !== undefined && sourcePlayerId !== playerId;
+    }
     if (entry.playerContext !== 'sourceController' && entry.playerContext !== 'sourceHostController') return true;
     if (timing !== 'onTurnStart' && timing !== 'onTurnEnd') return true;
     const sourcePlayerId = getTriggerSourcePlayerId(entry, located);
@@ -770,6 +812,8 @@ function createTriggerInstance(
         actionTargetMinionUid: ctx.actionTargetMinionUid,
         actionDestinationOverride: ctx.actionDestinationOverride,
         actionPlayOrdinal: ctx.actionPlayOrdinal,
+        storedCardUid: ctx.storedCardUid,
+        stasisCounterDelta: ctx.stasisCounterDelta,
         inspectionCards: ctx.inspectionCards ? structuredClone(ctx.inspectionCards) : undefined,
         inspectionZone: ctx.inspectionZone,
         inspectionTargetPlayerIds: ctx.inspectionTargetPlayerIds ? structuredClone(ctx.inspectionTargetPlayerIds) : undefined,
@@ -965,6 +1009,33 @@ export function collectTriggers(
     const now = ctx.now;
     const pid = ctx.playerId;
     const allowedSourceDefIds = options?.sourceDefIds ? new Set(options.sourceDefIds) : undefined;
+    const pushTriggerOccurrences = (
+        entry: TriggerEntry,
+        sourceState: SmashUpCore,
+        located: TriggerSourceLocation,
+    ) => {
+        const removedCounterCount = timing === 'onStoredCardCounterChanged'
+            && (ctx.stasisCounterDelta ?? 0) < 0
+            ? Math.abs(Math.trunc(ctx.stasisCounterDelta!))
+            : 1;
+        for (let occurrence = 0; occurrence < removedCounterCount; occurrence += 1) {
+            const occurrenceContext = timing === 'onStoredCardCounterChanged'
+                && (ctx.stasisCounterDelta ?? 0) < 0
+                ? { ...ctx, stasisCounterDelta: -1 }
+                : ctx;
+            const trigger = createTriggerInstance(
+                sourceState,
+                entry,
+                timing,
+                now,
+                triggers.length,
+                pid,
+                located,
+                occurrenceContext,
+            );
+            if (isQueuedTriggerPlayerEligible(sourceState, trigger)) triggers.push(trigger);
+        }
+    };
     const buildExplicitSourceFallback = (entry: TriggerEntry): TriggerSourceLocation | undefined => {
         if (!entry.perInstance) return undefined;
         const destroyedCardTrigger = timing === 'onCardDestroyed';
@@ -1017,9 +1088,7 @@ export function collectTriggers(
             );
             if (!located) continue;
             if (entry.canTrigger && !entry.canTrigger(buildTriggerEligibilityContext(filteredState, entry, timing, now, pid, located, ctx))) continue;
-            const trigger = createTriggerInstance(filteredState, entry, timing, now, triggers.length, pid, located, ctx);
-            if (!isQueuedTriggerPlayerEligible(filteredState, trigger)) continue;
-            triggers.push(trigger);
+            pushTriggerOccurrences(entry, filteredState, located);
             continue;
         }
 
@@ -1031,16 +1100,12 @@ export function collectTriggers(
                 if (!isTurnBoundarySourceControllerEligible(entry, timing, explicitSourceFallback, pid)) continue;
                 if (shouldSkipTriggerInstance(filteredState, entry, timing, explicitSourceFallback, ctx)) continue;
                 if (entry.canTrigger && !entry.canTrigger(buildTriggerEligibilityContext(filteredState, entry, timing, now, pid, explicitSourceFallback, ctx))) continue;
-                const trigger = createTriggerInstance(filteredState, entry, timing, now, triggers.length, pid, explicitSourceFallback, ctx);
-                if (!isQueuedTriggerPlayerEligible(filteredState, trigger)) continue;
-                triggers.push(trigger);
+                pushTriggerOccurrences(entry, filteredState, explicitSourceFallback);
                 continue;
             }
             if (!entry.perInstance && isSourceActive(filteredState, entry.sourceDefId)) {
                 if (entry.canTrigger && !entry.canTrigger(buildTriggerEligibilityContext(filteredState, entry, timing, now, pid, {}, ctx))) continue;
-                const trigger = createTriggerInstance(filteredState, entry, timing, now, triggers.length, pid, {}, ctx);
-                if (!isQueuedTriggerPlayerEligible(filteredState, trigger)) continue;
-                triggers.push(trigger);
+                pushTriggerOccurrences(entry, filteredState, {});
             }
             continue;
         }
@@ -1051,9 +1116,7 @@ export function collectTriggers(
                 if (!isTurnBoundarySourceControllerEligible(entry, timing, located, pid)) continue;
                 if (shouldSkipTriggerInstance(filteredState, entry, timing, located, ctx)) continue;
                 if (entry.canTrigger && !entry.canTrigger(buildTriggerEligibilityContext(filteredState, entry, timing, now, pid, located, ctx))) continue;
-                const trigger = createTriggerInstance(filteredState, entry, timing, now, triggers.length, pid, located, ctx);
-                if (!isQueuedTriggerPlayerEligible(filteredState, trigger)) continue;
-                triggers.push(trigger);
+                pushTriggerOccurrences(entry, filteredState, located);
             }
             continue;
         }
@@ -1067,9 +1130,7 @@ export function collectTriggers(
         });
         if (!located) continue;
         if (entry.canTrigger && !entry.canTrigger(buildTriggerEligibilityContext(filteredState, entry, timing, now, pid, located, ctx))) continue;
-        const trigger = createTriggerInstance(filteredState, entry, timing, now, triggers.length, pid, located, ctx);
-        if (!isQueuedTriggerPlayerEligible(filteredState, trigger)) continue;
-        triggers.push(trigger);
+        pushTriggerOccurrences(entry, filteredState, located);
     }
 
     if (triggers.length === 0) return undefined;
@@ -1139,6 +1200,7 @@ export function clearOngoingEffectRegistry(): void {
     baseScoringSuppressionRegistry.length = 0;
     baseVpModifierRegistry.length = 0;
     cardAbilitySuppressionRegistry.length = 0;
+    drawPhaseBonusRegistry.length = 0;
     resetCardSuppressionCache();
 }
 
@@ -1155,6 +1217,7 @@ export interface OngoingRuntimeRegistrationShape {
     hasBaseScoringSuppression: boolean;
     hasBaseVpModifier: boolean;
     hasCardAbilitySuppression: boolean;
+    hasDrawPhaseBonus: boolean;
 }
 
 export function getOngoingRuntimeRegistrationShape(sourceDefId: string): OngoingRuntimeRegistrationShape {
@@ -1179,7 +1242,153 @@ export function getOngoingRuntimeRegistrationShape(sourceDefId: string): Ongoing
         hasBaseScoringSuppression: baseScoringSuppressionRegistry.some((entry) => entry.sourceDefId === sourceDefId),
         hasBaseVpModifier: baseVpModifierRegistry.some((entry) => entry.sourceDefId === sourceDefId),
         hasCardAbilitySuppression: cardAbilitySuppressionRegistry.some((entry) => entry.sourceDefId === sourceDefId),
+        hasDrawPhaseBonus: drawPhaseBonusRegistry.some((entry) => entry.sourceDefId === sourceDefId),
     };
+}
+
+/** Apply registered bonuses that belong to the active draw-two-cards phase. */
+export function getDrawPhaseBonus(state: SmashUpCore, playerId: PlayerId): number {
+    let bonus = 0;
+    for (const entry of drawPhaseBonusRegistry) {
+        const filteredState = getSuppressionFilteredStateForSource(state, entry.sourceDefId);
+        if (!isSourceActive(filteredState, entry.sourceDefId)) continue;
+        const requestedBonus = entry.checker(filteredState, playerId);
+        if (!Number.isFinite(requestedBonus) || requestedBonus <= 0) continue;
+        bonus += Math.floor(requestedBonus);
+    }
+    return bonus;
+}
+
+/** Player-wide hand restrictions are only active during the affected player's turn. */
+export function isPlayerHandAdditionRestricted(state: SmashUpCore, playerId: PlayerId): boolean {
+    if (state.turnOrder[state.currentPlayerIndex] !== playerId) return false;
+
+    for (const entry of restrictionRegistry) {
+        if (entry.restrictionType !== 'hand_add' || !entry.global) continue;
+        const filteredState = getSuppressionFilteredStateForSource(state, entry.sourceDefId);
+        if (!isSourceActive(filteredState, entry.sourceDefId)) continue;
+        if (entry.checker({
+            state: filteredState,
+            baseIndex: -1,
+            playerId,
+            restrictionType: 'hand_add',
+        })) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+function interceptRestrictedHandAddition(
+    state: SmashUpCore,
+    event: SmashUpEvent,
+): SmashUpEvent | null | undefined {
+    if (!restrictionRegistry.some(entry => entry.restrictionType === 'hand_add' && entry.global)) return undefined;
+
+    const payload = event.payload as Record<string, unknown>;
+    const isRestricted = (playerId: unknown): playerId is PlayerId =>
+        typeof playerId === 'string' && isPlayerHandAdditionRestricted(state, playerId);
+
+    switch (event.type) {
+        case SU_EVENTS.CARDS_DRAWN: {
+            if (!isRestricted(payload.playerId)) return undefined;
+            const cardUids = Array.isArray(payload.cardUids) ? payload.cardUids as string[] : [];
+            const snapshot = (uids: string[]) => {
+                const selected = new Set(uids);
+                return (state.players[payload.playerId as PlayerId]?.deck ?? [])
+                    .filter(card => selected.has(card.uid))
+                    .map(card => ({ uid: card.uid, defId: card.defId, ownerId: card.owner }));
+            };
+            if (payload.drawPhase !== 'draw_two_cards') {
+                return { ...event, payload: { ...payload, discardInstead: true, redirectedDiscardCards: snapshot(cardUids) } } as SmashUpEvent;
+            }
+            const count = typeof payload.count === 'number' ? payload.count : 0;
+            if (count <= DRAW_PER_TURN) return undefined;
+            const existingDiscardUids = Array.isArray(payload.discardCardUids) ? payload.discardCardUids as string[] : [];
+            const existingDiscardUidSet = new Set(existingDiscardUids);
+            const extraCardUids = cardUids.slice(DRAW_PER_TURN).filter(uid => !existingDiscardUidSet.has(uid));
+            if (extraCardUids.length === 0) return undefined;
+            return {
+                ...event,
+                payload: {
+                    ...payload,
+                    discardCardUids: [...existingDiscardUids, ...extraCardUids],
+                    redirectedDiscardCards: snapshot([...existingDiscardUids, ...extraCardUids]),
+                },
+            } as SmashUpEvent;
+        }
+        case SU_EVENTS.CARD_RECOVERED_FROM_DISCARD: {
+            const sourcePlayerId = payload.playerId;
+            const recoveredUids = Array.isArray(payload.cardUids) ? payload.cardUids as string[] : [];
+            if (typeof sourcePlayerId !== 'string' || recoveredUids.length === 0) return undefined;
+            const sourcePlayer = state.players[sourcePlayerId];
+            const cards = sourcePlayer?.discard.filter(card => recoveredUids.includes(card.uid)) ?? [];
+            const restrictedUids = new Set(cards
+                .filter(card => isRestricted(state.players[card.owner] ? card.owner : sourcePlayerId))
+                .map(card => card.uid));
+            if (restrictedUids.size === 0) return undefined;
+            const allowedUids = recoveredUids.filter(uid => !restrictedUids.has(uid));
+            if (allowedUids.length === 0) return null;
+            return { ...event, payload: { ...payload, cardUids: allowedUids } } as SmashUpEvent;
+        }
+        case SU_EVENTS.MINION_RETURNED:
+            return isRestricted(payload.toPlayerId) && payload.discardInstead !== true
+                ? { ...event, payload: { ...payload, discardInstead: true } } as SmashUpEvent
+                : undefined;
+        case SU_EVENTS.BURIED_CARD_RETURNED_TO_HAND:
+            return isRestricted(payload.playerId) && payload.discardInstead !== true
+                ? { ...event, payload: { ...payload, discardInstead: true } } as SmashUpEvent
+                : undefined;
+        case SU_EVENTS.CARD_TRANSFERRED:
+            return isRestricted(payload.toPlayerId) && payload.destination !== 'discard'
+                ? { ...event, payload: { ...payload, destination: 'discard' } } as SmashUpEvent
+                : undefined;
+        case SU_EVENTS.MADNESS_DRAWN:
+        case SU_EVENTS.MUNCHKIN_TREASURES_DRAWN:
+        case SU_EVENTS.MUNCHKIN_TREASURE_RECOVERED_FROM_DISCARD:
+        case SU_EVENTS.MUNCHKIN_TREASURE_FOUND_FROM_DECK:
+        case SU_EVENTS.MUNCHKIN_TREASURE_REWARD_CLAIMED:
+            return isRestricted(payload.playerId) && payload.discardInstead !== true
+                ? { ...event, payload: { ...payload, discardInstead: true } } as SmashUpEvent
+                : undefined;
+        case SU_EVENTS.MUNCHKIN_MONSTER_DEFEATED:
+            return isRestricted(payload.playerId)
+                && payload.suppressTreasureReward !== true
+                && payload.discardTreasureReward !== true
+                ? { ...event, payload: { ...payload, discardTreasureReward: true } } as SmashUpEvent
+                : undefined;
+        case SU_EVENTS.MINION_SWAPPED:
+            return payload.candidateZone === 'hand'
+                && isRestricted(payload.sourceOwnerId)
+                && payload.sourceCardDestination !== 'discard'
+                ? { ...event, payload: { ...payload, sourceCardDestination: 'discard' } } as SmashUpEvent
+                : undefined;
+        case SU_EVENTS.ONGOING_DETACHED: {
+            if (payload.clydeReturnToHand === true) {
+                for (const base of state.bases) {
+                    const host = base.minions.find(minion => minion.attachedActions.some(action => action.uid === payload.cardUid));
+                    if (!host) continue;
+                    if (base.defId === 'base_primate_park') break;
+                    const hasClyde = base.minions.some(minion =>
+                        minion.controller === host.controller && minion.defId === 'cyborg_apes_clyde_2_0');
+                    if (hasClyde && isRestricted(host.controller)) {
+                        return {
+                            ...event,
+                            payload: { ...payload, clydeReturnToHand: false, destination: 'discard' },
+                        } as SmashUpEvent;
+                    }
+                    if (hasClyde) return undefined;
+                    break;
+                }
+            }
+            return payload.destination === 'hand' && isRestricted(payload.ownerId)
+                ? { ...event, payload: { ...payload, destination: 'discard' } } as SmashUpEvent
+                : undefined;
+        }
+        default:
+            return undefined;
+    }
 }
 
 /**
@@ -1303,6 +1512,24 @@ export function registerPodOngoingAliases(): void {
     }
 
     restrictionRegistry.push(...restrictionsToAdd);
+
+
+    const drawPhaseBonusesToAdd: DrawPhaseBonusEntry[] = [];
+    for (const entry of drawPhaseBonusRegistry) {
+        const { sourceDefId, checker } = entry;
+
+        if (sourceDefId.endsWith('_pod')) continue;
+        if (getTitanDef(sourceDefId)) continue;
+        if (!shouldGenerateSmashUpPodAlias('ongoing', sourceDefId)) continue;
+
+        const podDefId = `${sourceDefId}_pod`;
+        if (drawPhaseBonusRegistry.some(candidate => candidate.sourceDefId === podDefId)) continue;
+
+        drawPhaseBonusesToAdd.push({ sourceDefId: podDefId, checker, generatedPodAlias: true });
+        _mappedCount++;
+    }
+
+    drawPhaseBonusRegistry.push(...drawPhaseBonusesToAdd);
 
 
     const protectionsToAdd: ProtectionEntry[] = [];
@@ -1458,12 +1685,14 @@ export function getOngoingEffectRegistrySize(): {
     restriction: number;
     trigger: number;
     interceptor: number;
+    drawPhaseBonus: number;
 } {
     return {
         protection: protectionRegistry.length,
         restriction: restrictionRegistry.length,
         trigger: triggerRegistry.length,
-        interceptor: interceptorRegistry.length };
+        interceptor: interceptorRegistry.length,
+        drawPhaseBonus: drawPhaseBonusRegistry.length };
 }
 
 
@@ -1476,6 +1705,7 @@ export function getRegisteredOngoingEffectIds(): {
     baseScoringSuppressionIds: Set<string>;
     baseVpModifierIds: Set<string>;
     cardAbilitySuppressionIds: Set<string>;
+    drawPhaseBonusIds: Set<string>;
 } {
     const protectionIds = new Set(
         protectionRegistry
@@ -1512,6 +1742,11 @@ export function getRegisteredOngoingEffectIds(): {
             .filter((entry) => !shouldHideGeneratedPodOngoingAlias(cardAbilitySuppressionRegistry, entry.sourceDefId))
             .map(e => e.sourceDefId),
     );
+    const drawPhaseBonusIds = new Set(
+        drawPhaseBonusRegistry
+            .filter((entry) => !shouldHideGeneratedPodOngoingAlias(drawPhaseBonusRegistry, entry.sourceDefId))
+            .map(e => e.sourceDefId),
+    );
 
 
     const triggerIds = new Map<string, TitanAwareTriggerTiming[]>();
@@ -1531,6 +1766,7 @@ export function getRegisteredOngoingEffectIds(): {
         baseScoringSuppressionIds,
         baseVpModifierIds,
         cardAbilitySuppressionIds,
+        drawPhaseBonusIds,
     };
 }
 
@@ -2057,15 +2293,33 @@ export function interceptEvent(
     state: SmashUpCore,
     event: SmashUpEvent
 ): SmashUpEvent | SmashUpEvent[] | null | undefined {
-    if (interceptorRegistry.length === 0) return undefined;
+    const handAdditionResult = interceptRestrictedHandAddition(state, event);
+    if (handAdditionResult === null) return null;
+    const eventAfterRestriction = handAdditionResult ?? event;
+    if (interceptorRegistry.length === 0) return handAdditionResult;
 
     for (const entry of interceptorRegistry) {
         const filteredState = getSuppressionFilteredStateForSource(state, entry.sourceDefId);
         if (!isSourceActive(filteredState, entry.sourceDefId)) continue;
-        const result = entry.interceptor(filteredState, event);
-        if (result !== undefined) return result;
+        const result = entry.interceptor(filteredState, eventAfterRestriction);
+        if (result === undefined) continue;
+        if (result === null) return null;
+
+        const applyRestriction = (candidate: SmashUpEvent): SmashUpEvent[] => {
+            const restricted = interceptRestrictedHandAddition(state, candidate);
+            if (restricted === null) return [];
+            return [restricted ?? candidate];
+        };
+        const restrictedResult = Array.isArray(result)
+            ? result.flatMap(applyRestriction)
+            : applyRestriction(result);
+        return restrictedResult.length === 0
+            ? null
+            : Array.isArray(result)
+                ? restrictedResult
+                : restrictedResult[0];
     }
-    return undefined;
+    return handAdditionResult;
 }
 
 /**

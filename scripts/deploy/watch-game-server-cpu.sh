@@ -126,6 +126,30 @@ capture_slow_ai_window() {
   } >>"$evidence_file"
 }
 
+capture_decision_lifecycle() {
+  local until="$1"
+  local -a decision_log_status=(0 0 0)
+  {
+    echo '## recent AI decision lifecycle (bounded lookback)'
+    echo "logsSince=${decision_lookback_started_at} logsUntil=${until}"
+    if command -v timeout >/dev/null 2>&1; then
+      timeout 5 docker logs --timestamps --since "$decision_lookback_started_at" --until "$until" "$CONTAINER_NAME" 2>&1 \
+        | grep -F 'online-ai-decision-lifecycle' | tail -n 100 \
+        || decision_log_status=("${PIPESTATUS[@]}")
+      if (( decision_log_status[0] != 0 || decision_log_status[1] > 1 || decision_log_status[2] != 0 )); then
+        echo "decisionLogStatus=read_failed status=${decision_log_status[*]}"
+      elif (( decision_log_status[1] == 1 )); then
+        echo 'decisionLogStatus=no_records'
+      else
+        echo 'decisionLogStatus=captured'
+      fi
+    else
+      echo 'decisionLogStatus=timeout_command_missing'
+    fi
+    echo
+  } >>"$evidence_file"
+}
+
 capture_high_cpu_root_cause_evidence() {
   {
     echo
@@ -137,6 +161,7 @@ capture_high_cpu_root_cause_evidence() {
   } >>"$evidence_file"
 
   capture_slow_ai_window 'sustained CPU samples' "$sampling_started_at" "$sampling_finished_at"
+  capture_decision_lifecycle "$sampling_finished_at"
 
   local host_pid
   echo "## host process identity" >>"$evidence_file"
@@ -421,6 +446,7 @@ high_samples=0
   echo
 } >>"$evidence_file"
 
+decision_lookback_started_at="$(date -u -d '5 minutes ago' +%Y-%m-%dT%H:%M:%SZ)"
 sampling_started_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
 for ((i = 1; i <= SAMPLE_COUNT; i += 1)); do
   raw_stats="$(docker stats --no-stream --format '{{.CPUPerc}} {{.MemUsage}} {{.PIDs}}' "$CONTAINER_NAME")"
@@ -493,6 +519,7 @@ capture_v8_cpu_profile
 if [[ "$cpu_profile_status" == "captured" ]]; then
   capture_slow_ai_window 'V8 profile' "$profile_started_at" "$profile_finished_at"
 fi
+capture_decision_lifecycle "$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
 
 echo "[watch-game-server-cpu] HIGH: restarting $CONTAINER_NAME; averageCpu=$average_cpu% evidence=$evidence_file"
 if ! docker restart "$CONTAINER_NAME" >>"$evidence_file" 2>&1; then

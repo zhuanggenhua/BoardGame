@@ -205,7 +205,7 @@ export const TRUCKERS_CARDS: CardDef[] = [
         subtype: 'special',
         specialTiming: 'beforeScoring',
         specialNeedsBase: true,
-        abilityTags: ['special'],
+        abilityTags: ['onPlay', 'special'],
     }),
     minion('truckers_good_buddy', '好伙伴', 'Good Buddy', TRUCKERS, 2, 4, 38, {
         abilityTags: ['onPlay'],
@@ -216,7 +216,7 @@ export const TRUCKERS_CARDS: CardDef[] = [
         playNeedsBase: true,
         abilityTags: ['ongoing'],
     }),
-    action('truckers_cab_over_pete', '平头彼特', 'Cab-over Pete', TRUCKERS, 1, 40, {
+    action('truckers_cab_over_pete', '平头彼特', 'Cab-over Pete', TRUCKERS, 2, 40, {
         subtype: 'ongoing',
         ongoingTarget: 'base',
         playNeedsBase: true,
@@ -228,20 +228,16 @@ export const TRUCKERS_CARDS: CardDef[] = [
         playNeedsBase: true,
         abilityTags: ['ongoing'],
     }),
-    action('truckers_turn_the_beat_around', '节拍一转', 'Turn The Beat Around', TRUCKERS, 1, 42, {
-        subtype: 'special',
-        specialTiming: 'beforeScoring',
-        specialNeedsBase: true,
-        abilityTags: ['onPlay', 'special'],
-    }),
 ];
 
 export const DISCO_DANCERS_CARDS: CardDef[] = [
     minion('disco_dancers_diva', '主唱', 'Diva', DISCO_DANCERS, 3, 3, 43, {
         abilityTags: ['ongoing'],
     }),
-    action('disco_dancers_get_down_tonight', '就在今晚', 'Get Down Tonight', DISCO_DANCERS, 2, 44, {
+    action('disco_dancers_get_down_tonight', '就在今晚', 'Get Down Tonight', DISCO_DANCERS, 1, 44, {
         abilityTags: ['onPlay'],
+        playNeedsMinion: true,
+        playTargetMinionController: 'any',
     }),
     minion('disco_dancers_ul_disco_lou', '迪斯科·卢', 'UL Disco Lou', DISCO_DANCERS, 4, 2, 45, {
         abilityTags: ['onPlay', 'extra'],
@@ -280,5 +276,11 @@ export const DISCO_DANCERS_CARDS: CardDef[] = [
     }),
     action('disco_dancers_stayin_alive', '活着', "Stayin' Alive", DISCO_DANCERS, 1, 55, {
         abilityTags: ['onPlay'],
+    }),
+    action('disco_dancers_turn_the_beat_around', '节拍一转', 'Turn The Beat Around', DISCO_DANCERS, 1, 42, {
+        subtype: 'special',
+        specialTiming: 'beforeScoring',
+        specialNeedsBase: true,
+        abilityTags: ['onPlay', 'special'],
     }),
 ];

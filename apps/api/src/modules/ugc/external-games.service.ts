@@ -31,6 +31,70 @@ export class ExternalGamesService implements OnModuleInit {
         for (const seed of EXTERNAL_GAME_SEEDS) {
             await this.games.updateOne({ gameId: seed.gameId }, { $setOnInsert: seed }, { upsert: true });
         }
+        // 旧的原站链接没有接入房间协议，点击卡片即可开始，无需经过详情。
+        await this.games.updateOne({
+            gameId: 'external-yuanyi-games', url: 'https://yuanyigames.top/',
+            description: '独立网页游戏。作者 B 站主页：https://space.bilibili.com/31976469',
+            webZipName: { $in: [null, ''] },
+        }, { $set: { directLink: true } });
+        // 原站提供了登录后直达罪案疑云的参数，仅迁移保留原始资料的旧记录。
+        await this.games.updateOne({
+            gameId: 'external-link-detective', url: 'https://skfriends.asia:666/',
+            description: '在朋友们的桌游大厅选择罪案疑云。',
+        }, { $set: {
+            url: 'https://skfriends.asia:666/?game=crime', description: '与其他探长争先破解案件。原站登录后进入游戏。',
+            published: true, directLink: true, embedStatus: 'unknown', embedReason: '',
+        }, $unset: { embedCheckedUrl: 1, embedCheckedAt: 1 } });
+        // 将未修改的矩阵潜袭欢迎页迁移到原站对战大厅。
+        await this.games.updateOne({
+            gameId: 'external-link-netrunner', url: 'https://play.sneakdoorbeta.net/', description: '矩阵潜袭在线对战。',
+        }, { $set: { url: 'https://play.sneakdoorbeta.net/play', embedStatus: 'unknown', embedReason: '' },
+            $unset: { embedCheckedUrl: 1, embedCheckedAt: 1 } });
+        for (const seed of EXTERNAL_GAME_SEEDS) {
+            if (!seed.gameId.startsWith('external-link-ihaf-')) continue;
+            await this.games.updateOne({ gameId: seed.gameId, url: seed.url, description: `${seed.name}在线游戏。` }, { $set: { description: seed.description } });
+        }
+        // 仅迁移仍保留原始大厅地址和说明的单游戏入口。
+        for (const [gameId, description] of [
+            ['external-link-brass-birmingham', '在 BoardGoGo 大厅选择工业革命：伯明翰。'],
+            ['external-link-brass-pittsburgh', '在 BoardGoGo 大厅选择工业革命：匹兹堡。'],
+        ]) {
+            const seed = EXTERNAL_GAME_SEEDS.find(item => item.gameId === gameId);
+            if (!seed) continue;
+            await this.games.updateOne({ gameId, url: 'https://boardgogo.com/', description }, {
+                $set: { url: seed.url, description: seed.description, embedStatus: 'unknown', embedReason: '' },
+                $unset: { embedCheckedUrl: 1, embedCheckedAt: 1 },
+            });
+        }
+        await this.games.updateOne({ gameId: 'external-link-tragedy-looper', url: 'https://tragic-aiplay.cn/index.html', name: '惨剧轮回' }, { $set: { name: '惨剧轮回（密码 tongzi）' } });
+        // 仅修正本次收录中已经写入的旧封面，不覆盖用户后来设置的封面或网址。
+        const oldSeedCovers: Record<string, string | string[]> = {
+            'external-yuanyi-games': '',
+            'external-link-wonderland-war': '',
+            'external-link-apocalypse': '', 'external-link-catan': '', 'external-link-terrorscape': '',
+            'external-link-magical-athlete': '', 'external-link-scout': '', 'external-link-love-letter': '',
+            'external-link-mindbug': '', 'external-link-manila': '', 'external-link-lifeboat-big-box': '',
+            'external-link-dig-your-way-out': '', 'external-link-fantasy-exploration': '', 'external-link-pet-hunter': '',
+            'external-link-ark-nova': '', 'external-link-burgundy': '',
+            'external-link-dune-imperium': '', 'external-link-stellar-echo': '',
+            'external-link-sky-team': '', 'external-link-forest-shuffle': '',
+            'external-link-open-agricola': '', 'external-link-netrunner': ['', 'https://www.fantasyflightgames.com/ffg_content/android-netrunner/ADN01-box-left.png'],
+            'external-link-brass-pittsburgh': '',
+            'external-link-world-order': '', 'external-link-asteriated-grail': ['', 'https://boardgamer.org/wp-content/uploads/BGLAST.jpg'],
+            'external-link-witchwildhunt': '',
+            'external-link-boardol': '', 'external-link-boardverse': '', 'external-link-bghall': '',
+            'external-link-boardgogo': '', 'external-link-skfriends': '',
+            'external-link-ihaf': '', 'external-link-pokemon-battle': '',
+            'external-link-seven-wonders-duel': 'https://boardgamesociety.cn/assets/discovery/seven-wonders-duel.webp',
+            'external-link-kingdom-come': 'https://boardol.com/a/logo-kcd.b063479a87.webp',
+            'external-link-drillers': 'https://boardol.com/a/logo-drillers.0d2ef88ca4.webp',
+            'external-link-endeavor-deep-sea': 'https://boardol.com/a/logo-eds.eada368745.webp',
+        };
+        for (const seed of EXTERNAL_GAME_SEEDS) {
+            if (!(seed.gameId in oldSeedCovers) || !seed.coverUrl) continue;
+            const previous = oldSeedCovers[seed.gameId];
+            await this.games.updateOne({ gameId: seed.gameId, url: seed.url, coverUrl: { $in: Array.isArray(previous) ? previous : [previous] } }, { $set: { coverUrl: seed.coverUrl } });
+        }
     }
 
     private async project(records: ExternalGameDocument[]): Promise<ExternalGame[]> {
@@ -41,8 +105,8 @@ export class ExternalGamesService implements OnModuleInit {
         const names = new Map(users.map(user => [String(user._id), user.username]));
         const uploaders = new Map(submissions.map(submission => [submission.submissionId, names.get(submission.ownerId) ?? null]));
         return records.map(record => ({
-            gameId: record.gameId, name: record.name, url: record.url, category: record.category, gameMode: record.gameMode, webZipName: record.webZipName,
-            minPlayers: record.minPlayers, maxPlayers: record.maxPlayers, durationMinutes: record.durationMinutes,
+            gameId: record.gameId, name: record.name, url: record.url, category: record.category, gameMode: record.gameMode, webZipName: record.webZipName, directLink: record.directLink,
+            bestPlayers: record.bestPlayers, minPlayers: record.minPlayers, maxPlayers: record.maxPlayers, durationMinutes: record.durationMinutes,
             author: record.author, authorProfileUrl: record.authorProfileUrl, description: record.description,
             rules: record.rules, rulesDocument: record.rulesDocuments?.[0] ?? record.rulesDocument, rulesDocuments: record.rulesDocuments, coverUrl: record.coverUrl, published: record.published,
             embedStatus: record.embedStatus, embedReason: record.embedReason,
@@ -59,7 +123,13 @@ export class ExternalGamesService implements OnModuleInit {
     async listForReview() {
         const records = await this.games.find({}).sort({ updatedAt: -1 });
         const games = await this.project(records);
-        return games.map((game, index) => ({ ...game, submissionId: records[index].submissionId }));
+        const owners = await this.claims.find({ gameId: { $in: records.map(record => record.gameId) }, status: 'approved' }).select('gameId applicantId').lean();
+        const accounts = await this.users.find({ _id: { $in: owners.map(owner => owner.applicantId) } }).select('username').lean();
+        const accountNames = new Map(accounts.map(account => [String(account._id), account.username]));
+        const ownerNames = new Map(owners.map(owner => [owner.gameId, accountNames.get(owner.applicantId) ?? null]));
+        const sourceRecords = await this.submissions.find({ submissionId: { $in: records.flatMap(record => record.submissionId ? [record.submissionId] : []) } }).select('submissionId createdAt').lean();
+        const uploadDates = new Map(sourceRecords.map(source => [source.submissionId, source.createdAt?.toISOString() ?? null]));
+        return games.map((game, index) => ({ ...game, submissionId: records[index].submissionId, uploadedAt: records[index].submissionId ? uploadDates.get(records[index].submissionId!) ?? null : null, currentOwnerName: ownerNames.get(game.gameId) ?? null }));
     }
     async canListNativeRooms(gameId: string) {
         return Boolean(await this.games.exists({ gameId, published: true }));
@@ -67,7 +137,8 @@ export class ExternalGamesService implements OnModuleInit {
     async get(gameId: string): Promise<ExternalGame> {
         const record = await this.games.findOne({ gameId, published: true });
         if (!record) throw new NotFoundException('游戏不存在或尚未公开');
-        if (!record.webZipName && (record.embedCheckedUrl !== record.url || !record.embedCheckedAt || Date.now() - record.embedCheckedAt.getTime() > 24 * 60 * 60 * 1000)) {
+        const embedCacheMs = record.embedStatus === 'unknown' ? 60_000 : 24 * 60 * 60 * 1000;
+        if (!record.webZipName && (record.embedCheckedUrl !== record.url || !record.embedCheckedAt || Date.now() - record.embedCheckedAt.getTime() > embedCacheMs)) {
             const checkedUrl = record.url;
             const result = await checkExternalEmbed(checkedUrl);
             const keepBlocked = result.status === 'unknown' && record.embedStatus === 'blocked' && record.embedCheckedUrl === checkedUrl;
@@ -93,6 +164,7 @@ export class ExternalGamesService implements OnModuleInit {
     }
     async assertOwner(userId: string, gameId: string) {
         if (!await this.claims.exists({ applicantId: userId, gameId, status: 'approved' })) throw new ForbiddenException('你尚未获得这款游戏的管理权');
+        if (await this.games.exists({ gameId, deletionPendingAt: { $exists: true } })) throw new ConflictException('作品正在删除，不能修改');
     }
     async assertSubmissionEditable(userId: string, gameId?: string) {
         if (!gameId) return;
@@ -106,17 +178,26 @@ export class ExternalGamesService implements OnModuleInit {
         const fields = editableGameFields(data);
         const changedUrl = record.url !== fields.url;
         if (changedUrl && record.webZipName) throw new BadRequestException('请在我的投稿中重新上传网页 ZIP');
-        Object.assign(record, fields, { published: data.published });
-        if (changedUrl) Object.assign(record, { embedStatus: 'unknown', embedReason: '', embedCheckedUrl: undefined, embedCheckedAt: undefined });
-        await record.save();
-        return (await this.project([record]))[0];
+        const update = gameFieldsUpdate(data);
+        const updated = await this.games.findOneAndUpdate({ gameId, updatedAt: record.updatedAt, deletionPendingAt: { $exists: false } }, {
+            $set: { ...update.$set, published: data.published, ...(changedUrl ? { embedStatus: 'unknown', embedReason: '' } : {}) },
+            $unset: { ...update.$unset, ...(changedUrl ? { embedCheckedUrl: 1, embedCheckedAt: 1 } : {}) },
+        }, { new: true });
+        if (!updated) throw new ConflictException('作品已发生变化或正在删除，请刷新后重试');
+        return (await this.project([updated]))[0];
+    }
+    private async cleanupInterruptedGameUpload(userId: string, gameId: string) {
+        const current = await this.games.findOne({ gameId });
+        if (current && !current.deletionPendingAt) return;
+        await this.storage.deleteExternalGameAssets(userId, gameId);
     }
     async uploadCover(userId: string, gameId: string, buffer: Buffer) {
         await this.assertOwner(userId, gameId);
         const converted = await encodeGameImage(buffer);
         const url = await this.storage.upload({ userId, packageId: `external-${gameId}`, fileName: 'cover.webp', fileBuffer: converted, contentType: 'image/webp' });
         const coverUrl = `${url}?v=${createHash('sha256').update(converted).digest('hex').slice(0, 16)}`;
-        await this.games.updateOne({ gameId }, { $set: { coverUrl } });
+        const updated = await this.games.updateOne({ gameId, deletionPendingAt: { $exists: false } }, { $set: { coverUrl } });
+        if (!updated.matchedCount) { await this.cleanupInterruptedGameUpload(userId, gameId); throw new ConflictException('作品已发生变化或正在删除'); }
         return { coverUrl };
     }
     async uploadRules(userId: string, gameId: string, file: GameRulesUpload) {
@@ -125,11 +206,11 @@ export class ExternalGamesService implements OnModuleInit {
         const url = await this.storage.upload({ userId, packageId: `external-${gameId}`, fileName: validated.fileName, fileBuffer: file.buffer, contentType: validated.contentType });
         const rulesDocument = { url, name: validated.name, size: validated.size };
         const record = await this.games.findOne({ gameId });
-        if (!record) throw new NotFoundException('游戏不存在');
+        if (!record || record.deletionPendingAt) { await this.cleanupInterruptedGameUpload(userId, gameId); throw new ConflictException('作品已发生变化或正在删除'); }
         const previous = record.rulesDocuments ?? (record.rulesDocument ? [record.rulesDocument] : []);
         const rulesDocuments = [...previous.filter(item => item.url !== url), rulesDocument];
-        const updated = await this.games.updateOne({ gameId, updatedAt: record.updatedAt }, { $set: { rulesDocuments, rules: '' }, $unset: { rulesDocument: 1 } });
-        if (!updated.matchedCount) throw new ConflictException('规则文件已发生变化，请刷新后重试上传');
+        const updated = await this.games.updateOne({ gameId, updatedAt: record.updatedAt, deletionPendingAt: { $exists: false } }, { $set: { rulesDocuments, rules: '' }, $unset: { rulesDocument: 1 } });
+        if (!updated.matchedCount) { await this.cleanupInterruptedGameUpload(userId, gameId); throw new ConflictException('规则文件已发生变化，请刷新后重试上传'); }
         return { rulesDocument };
     }
     async removeRules(userId: string, gameId: string, url?: string) {
@@ -137,16 +218,49 @@ export class ExternalGamesService implements OnModuleInit {
         const record = await this.games.findOne({ gameId });
         if (!record) throw new NotFoundException('游戏不存在');
         const remaining = url ? (record.rulesDocuments ?? (record.rulesDocument ? [record.rulesDocument] : [])).filter(item => item.url !== url) : [];
-        const updated = await this.games.updateOne({ gameId, updatedAt: record.updatedAt }, remaining.length ? { $set: { rulesDocuments: remaining }, $unset: { rulesDocument: 1 } } : { $unset: { rulesDocument: 1, rulesDocuments: 1 } });
+        const updated = await this.games.updateOne({ gameId, updatedAt: record.updatedAt, deletionPendingAt: { $exists: false } }, remaining.length ? { $set: { rulesDocuments: remaining }, $unset: { rulesDocument: 1 } } : { $unset: { rulesDocument: 1, rulesDocuments: 1 } });
         if (!updated.matchedCount) throw new ConflictException('规则文件已发生变化，请刷新后重试');
         return { removed: true };
     }
-    async unpublishSubmission(submissionId: string, gameId: string) {
-        await this.games.updateOne({ submissionId, gameId }, { $set: { published: false } });
+    /** 锁定目标作品并确认资源没有被其他作品引用；不根据名称匹配。 */
+    async prepareSubmissionPurge(submissionId: string, gameId: string) {
+        if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(submissionId) || !/^external-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(gameId)) throw new BadRequestException('作品或投稿编号无效');
+        const game = await this.games.findOne({ gameId });
+        if (game && game.submissionId !== submissionId) throw new ConflictException('作品与投稿的关联已变化');
+        const referencedAsset = new RegExp(`/ugc/[^/]+/(?:submission-${submissionId}|external-${gameId})/`);
+        const referencedPackage = new RegExp(`(?:/web-game-packages/${submissionId}/|//${submissionId}\\.)`);
+        const anyReference = [{ url: referencedPackage }, { coverUrl: referencedAsset }, { 'rulesDocument.url': referencedAsset }, { 'rulesDocuments.url': referencedAsset }];
+        if (await this.games.exists({ gameId: { $ne: gameId }, $or: anyReference }) ||
+            await this.submissions.exists({ submissionId: { $ne: submissionId }, deletedAt: { $exists: false }, $or: anyReference })) {
+            throw new ConflictException('其他作品仍引用此作品资源，无法彻底删除');
+        }
+        const claimRecords = await this.claims.find({ gameId }).select('applicantId').lean();
+        if (game) {
+            const result = await this.games.updateOne({ gameId, submissionId }, { $set: { published: false, deletionPendingAt: game.deletionPendingAt ?? new Date() } });
+            if (!result.matchedCount) throw new ConflictException('作品关联已变化，请重试');
+        }
+        return { authorIds: [...new Set(claimRecords.map(claim => claim.applicantId).filter(Boolean))], hasZip: Boolean(game?.webZipName) };
     }
-    async publishSubmission(submissionId: string, submitterId: string, fields: ExternalGameFields, coverUrl: string, rulesDocument?: GameRulesDocument, webZipName?: string, rulesDocuments?: GameRulesDocument[]) {
+
+    async finishSubmissionPurge(submissionId: string, gameId: string, authorIds: string[]) {
+        for (const authorId of authorIds) await this.storage.deleteExternalGameAssets(authorId, gameId);
+        await this.games.db.collection('externalgameresults').deleteMany({ gameId });
+        await this.games.db.collection('gamechangelogs').deleteMany({ gameId });
+        await this.games.deleteOne({ gameId, submissionId, deletionPendingAt: { $exists: true } });
+        await this.claims.deleteMany({ gameId });
+    }
+
+    async unpublishByAdmin(gameId: string) {
+        const result = await this.games.updateOne({ gameId, deletionPendingAt: { $exists: false } }, { $set: { published: false } });
+        if (!result.matchedCount) throw new NotFoundException('作品不存在或正在删除');
+        return { unpublished: true };
+    }
+    async unpublishSubmission(submissionId: string, gameId: string) {
+        const result = await this.games.updateOne({ submissionId, gameId }, { $set: { published: false } });
+        if (!result.matchedCount) throw new NotFoundException('投稿关联的作品不存在或已变化');
+    }
+    async publishSubmission(submissionId: string, _submitterId: string, fields: ExternalGameFields, coverUrl: string, rulesDocument?: GameRulesDocument, webZipName?: string, rulesDocuments?: GameRulesDocument[]) {
         const existing = await this.games.findOne({ submissionId });
-        await this.assertSubmissionEditable(submitterId, existing?.gameId);
         const values = editableGameFields(fields);
         const fieldUpdate = gameFieldsUpdate(fields);
         const documents = rulesDocuments ?? (rulesDocument ? [rulesDocument] : []);

@@ -1,6 +1,6 @@
 (function () {
 const ROOM_PROTOCOL_VERSION = 1;
-const ROOM_SDK_RELEASE = '1.0.0';
+const ROOM_SDK_RELEASE = '1.1.0';
 const ROOM_CONNECT_MESSAGE = 'boardgame:room-connect';
 const MAX_SIGNAL_LENGTH = 65_536;
 
@@ -39,6 +39,8 @@ function createBoardGameRoomClient({ platformOrigin, timeoutMs = 5000, onRoom, o
     let closed = false;
     let resolveReady;
     let rejectReady;
+    let nextRequest = 0;
+    const pending = new Map();
     const ready = new Promise((resolve, reject) => { resolveReady = resolve; rejectReady = reject; });
     const deadline = setTimeout(() => finish('平台未建立房间连接'), timeoutMs);
 
@@ -47,6 +49,8 @@ function createBoardGameRoomClient({ platformOrigin, timeoutMs = 5000, onRoom, o
         closed = true;
         clearTimeout(deadline);
         channel.port1.close();
+        for (const request of pending.values()) { clearTimeout(request.timer); request.reject(new Error(reason)); }
+        pending.clear();
         if (!room) rejectReady(new Error(reason));
         onClose?.(reason);
     }
@@ -73,6 +77,13 @@ function createBoardGameRoomClient({ platformOrigin, timeoutMs = 5000, onRoom, o
             return;
         }
         if (!room || data.roomId !== room.roomId) return;
+        if (data.type === 'result-response' && pending.has(data.requestId)) {
+            const request = pending.get(data.requestId);
+            pending.delete(data.requestId);
+            clearTimeout(request.timer);
+            if (data.ok) request.resolve(); else request.reject(new Error(typeof data.message === 'string' ? data.message : '提交失败'));
+            return;
+        }
         if (data.type === 'start') onStart?.(room);
         if (data.type === 'signal' && data.fromSeatId !== room.seatId && room.players.some(player => player.seatId === data.fromSeatId)
             && isSignal(data.kind, data.value)) {
@@ -99,6 +110,16 @@ function createBoardGameRoomClient({ platformOrigin, timeoutMs = 5000, onRoom, o
         setReady(ready) {
             if (typeof ready !== 'boolean') throw new TypeError('就绪状态必须为布尔值');
             send('ready', { ready });
+        },
+        reportResults(results) {
+            if (!room || room.seatId !== room.hostSeatId) return Promise.reject(new Error('只有房主可以提交结果'));
+            if (!Array.isArray(results) || results.length !== room.players.length || results.some(row => !row || !isId(row.seatId) || !Number.isSafeInteger(row.score))) return Promise.reject(new TypeError('结果必须包含每位玩家的座位和整数分数'));
+            const requestId = String(++nextRequest);
+            return new Promise((resolve, reject) => {
+                const timer = setTimeout(() => { pending.delete(requestId); reject(new Error('提交结果超时')); }, 10000);
+                pending.set(requestId, { resolve, reject, timer });
+                try { send('result', { requestId, results }); } catch (error) { clearTimeout(timer); pending.delete(requestId); reject(error); }
+            });
         },
         close() {
             if (!closed && room) send('disconnect');

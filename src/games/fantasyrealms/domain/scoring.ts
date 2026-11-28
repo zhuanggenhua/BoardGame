@@ -420,35 +420,39 @@ function isSelfBlanked(
     islandTargetId?: string,
     angelTargetId?: string,
 ): boolean {
-    if (hasBlankingImmunity(card, allCards, angelTargetId)) return false;
-    if (isPenaltyCleared(card, allCards, islandTargetId)) return false;
-
+    let blanked: boolean;
     switch (card.penaltyRuleId) {
         case 'weather-smoke':
-            return !hasActiveSuit(activeCards, '烈焰');
+            blanked = !hasActiveSuit(activeCards, '烈焰');
+            break;
         case 'weapon-warship':
-            return !hasActiveSuit(activeCards, '洪流');
+            blanked = !hasActiveSuit(activeCards, '洪流');
+            break;
         case 'weapon-war-dirigible':
-            return (!isArmyWordCleared(card, allCards) && !hasActiveSuit(activeCards, '军队'))
+            blanked = (!isArmyWordCleared(card, allCards) && !hasActiveSuit(activeCards, '军队'))
                 || hasActiveSuit(activeCards, '天象');
+            break;
         case 'land-garden':
-            return hasActiveSuit(activeCards, '不死族')
+            blanked = hasActiveSuit(activeCards, '不死族')
                 || hasActiveName(activeCards, 'Necromancer')
                 || hasActiveName(activeCards, 'Demon');
+            break;
         default:
             return false;
     }
+    return blanked && !hasBlankingImmunity(card, allCards, angelTargetId)
+        && !isPenaltyCleared(card, allCards, islandTargetId);
 }
 
 function hasAttackEffect(card: EffectiveCard, allCards: readonly EffectiveCard[], islandTargetId?: string): boolean {
-    if (isPenaltyCleared(card, allCards, islandTargetId)) return false;
-    return card.penaltyRuleId === 'beast-basilisk'
+    const isAttack = card.penaltyRuleId === 'beast-basilisk'
         || card.penaltyRuleId === 'building-crypt'
         || card.penaltyRuleId === 'flame-wildfire'
         || card.penaltyRuleId === 'flood-great-flood'
         || card.penaltyRuleId === 'flood-great-flood-ch'
         || card.penaltyRuleId === 'weather-rainstorm'
         || card.penaltyRuleId === 'weather-blizzard';
+    return isAttack && !isPenaltyCleared(card, allCards, islandTargetId);
 }
 
 function sourceAttacksTarget(
@@ -902,6 +906,7 @@ function evaluateFixedCards(
     angelTargetId?: string,
     extraCardId?: string,
     fountainTargetId?: string | null,
+    includeCardDeltas = true,
 ): EvaluationCandidate {
     const activeCards = getActiveCards(cards, islandTargetId, angelTargetId);
     const activeBaseScore = activeCards.reduce((sum, card) => sum + card.baseScore, 0);
@@ -918,7 +923,9 @@ function evaluateFixedCards(
         totalPenalty,
         tiebreakBaseScore: cards.reduce((sum, card) => sum + card.baseScore, 0),
         extraCardId,
-        cardDeltas: buildCardDeltas(cards, activeCards, discardPile, setup, originalHandIds, islandTargetId, fountainTargetId),
+        cardDeltas: includeCardDeltas
+            ? buildCardDeltas(cards, activeCards, discardPile, setup, originalHandIds, islandTargetId, fountainTargetId)
+            : [],
     };
 }
 
@@ -942,6 +949,7 @@ function findBestScoreCandidate(
     setup: ScoringSetup,
 ): EvaluationCandidate {
     let best: EvaluationCandidate | null = null;
+    let bestInputs: { cards: readonly EffectiveCard[]; islandTargetId?: string; angelTargetId?: string; extraCardId?: string } | undefined;
     const originalHandIds = new Set(hand.map((card) => card.id));
 
     for (const necromancerExtra of getNecromancerExtraChoices(hand, discardPile)) {
@@ -960,7 +968,8 @@ function findBestScoreCandidate(
 
                         for (const islandTargetId of getIslandTargetChoices(withBook)) {
                             for (const angelTargetId of getAngelTargetChoices(withBook)) {
-                                best = compareCandidates(best, evaluateFixedCards(
+                                // 候选比较不依赖逐牌明细，只为最终胜出组合生成一次。
+                                const candidate = evaluateFixedCards(
                                     withBook,
                                     discardPile,
                                     setup,
@@ -968,7 +977,14 @@ function findBestScoreCandidate(
                                     islandTargetId,
                                     angelTargetId,
                                     necromancerExtra?.id,
-                                ));
+                                    undefined,
+                                    false,
+                                );
+                                const selected = compareCandidates(best, candidate);
+                                if (selected === candidate) {
+                                    bestInputs = { cards: withBook, islandTargetId, angelTargetId, extraCardId: necromancerExtra?.id };
+                                }
+                                best = selected;
                             }
                         }
                     }
@@ -977,6 +993,10 @@ function findBestScoreCandidate(
         }
     }
 
+    if (bestInputs) {
+        return evaluateFixedCards(bestInputs.cards, discardPile, setup, originalHandIds,
+            bestInputs.islandTargetId, bestInputs.angelTargetId, bestInputs.extraCardId);
+    }
     return best ?? {
         totalScore: 0,
         activeBaseScore: 0,

@@ -196,6 +196,16 @@ test.describe("山屋惊魂女孩单位重构", () => {
     );
     await expect(page.getByTestId("betrayal-room-focus-target")).toHaveCount(0);
     await saveScreenshot(page, EXPLORER_STATE_SCREENSHOT);
+    await page.mouse.move(750, 650);
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.move(825, 650, { steps: 10 });
+    await page.mouse.up({ button: 'right' });
+    await page.waitForTimeout(400);
+    await saveScreenshot(page, `${EVIDENCE_DIR}/03b-探索者持有-旋转视角.jpg`);
+    await page.mouse.move(825, 650);
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.move(750, 650, { steps: 10 });
+    await page.mouse.up({ button: 'right' });
 
     await expect(girlSvg).toHaveAttribute("data-three-marker-ready", "");
     const explorerBounds = (await girlSvg.getAttribute("data-tutorial-screen-bounds"))!;
@@ -209,6 +219,12 @@ test.describe("山屋惊魂女孩单位重构", () => {
     await expect(girlSvg).toHaveAttribute("data-token-attachment", "mummy");
     await expect(page.getByTestId("betrayal-action-use")).toHaveCount(0);
     await saveScreenshot(page, MUMMY_STATE_SCREENSHOT);
+    await page.mouse.move(750, 650);
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.move(825, 650, { steps: 10 });
+    await page.mouse.up({ button: 'right' });
+    await page.waitForTimeout(400);
+    await saveScreenshot(page, `${EVIDENCE_DIR}/05b-木乃伊持有-旋转视角.jpg`);
 
     assertNoFatalFrontendErrors([{ label: "betrayal-mummy-girl-unit", diagnostics }]);
   });

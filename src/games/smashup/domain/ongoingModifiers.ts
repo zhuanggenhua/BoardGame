@@ -1166,7 +1166,9 @@ export function getEffectivePowerBreakdown(
         permanentModifier: minion.powerModifier,
         tempModifier: minion.tempPowerModifier ?? 0,
         ongoingDetails,
-        finalPower: Math.max(0, minion.basePower + counters + minion.powerModifier + (minion.tempPowerModifier ?? 0) + ongoingTotal),
+        finalPower: hasActiveOogieZeroPower(state, minion)
+            ? 0
+            : Math.max(0, minion.basePower + counters + minion.powerModifier + (minion.tempPowerModifier ?? 0) + ongoingTotal),
     };
 }
 
@@ -1222,8 +1224,15 @@ export function getEffectivePower(
     baseIndex: number,
     options?: { excludedProtectionSourceDefId?: string },
 ): number {
+    if (hasActiveOogieZeroPower(state, minion)) return 0;
     // 力量最低为 0（规则：睡眠孢子等负面修正不能使力量低于 0）
     return Math.max(0, minion.basePower + (minion.powerCounters ?? 0) + minion.powerModifier + (minion.tempPowerModifier ?? 0) + getOngoingPowerModifier(state, minion, baseIndex, options));
+}
+
+function hasActiveOogieZeroPower(state: SmashUpCore, minion: MinionOnBase): boolean {
+    return minion.attachedActions.some(action =>
+        matchesRuntimeDefId(action.defId, 'nightmare_before_christmas_oogie_boogie')
+        && !isCardSuppressed(state, action.uid));
 }
 
 function isMinionPowerContributionCancelled(state: SmashUpCore, minion: MinionOnBase): boolean {

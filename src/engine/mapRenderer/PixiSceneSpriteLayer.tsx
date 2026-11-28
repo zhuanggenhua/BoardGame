@@ -106,10 +106,12 @@ function SceneSprite({ sprite, source, onMotionComplete, onMotionPhase, onMotion
 }
 
 /** One atlas-loading owner for all tiles/tokens in a scene. No per-object canvas or render loop. */
-export function PixiSceneSpriteLayer({ sprites, onResourceStateChange, onMotionComplete, onMotionPhase, onMotionFrame }: {
+export function PixiSceneSpriteLayer({ sprites, onResourceStateChange, onMotionComplete, onMotionPhase, onMotionFrame, presentationVersion, onPresentationReady }: {
     onMotionComplete?: (spriteId: string, motionId: string) => void;
     onMotionPhase?: MapSceneSpriteMotionPhaseCallback;
     onMotionFrame?: MapSceneSpriteMotionFrameCallback;
+    presentationVersion?: string;
+    onPresentationReady?: (version: string) => void;
     sprites: readonly MapSceneSprite[];
     onResourceStateChange: (state: MapSceneResourceStatus) => void;
 }) {
@@ -133,6 +135,8 @@ export function PixiSceneSpriteLayer({ sprites, onResourceStateChange, onMotionC
     }, [sprites, loaded.textures]);
     const callbackRef = React.useRef(onResourceStateChange);
     React.useLayoutEffect(() => { callbackRef.current = onResourceStateChange; }, [onResourceStateChange]);
+    const presentationCallbackRef = React.useRef(onPresentationReady);
+    React.useLayoutEffect(() => { presentationCallbackRef.current = onPresentationReady; }, [onPresentationReady]);
 
     React.useEffect(() => {
         let cancelled = false;
@@ -172,11 +176,12 @@ export function PixiSceneSpriteLayer({ sprites, onResourceStateChange, onMotionC
                 // SystemRunner iterates its live array: never remove during emit.
                 queueMicrotask(() => { if (!cancelled) runner.remove(listener); });
                 callbackRef.current({ status: 'ready', resourceUrl });
+                if (presentationVersion !== undefined) presentationCallbackRef.current?.(presentationVersion);
             },
         };
         runner.add(listener);
         return () => { cancelled = true; runner.remove(listener); };
-    }, [app, isInitialised, loaded.signature, sourceSignature]);
+    }, [app, isInitialised, loaded.signature, sourceSignature, presentationVersion]);
 
     // Keep unchanged, URL-keyed textures visible while new discoveries load their own atlas.
     // Missing keys never borrow a texture from an unrelated object.

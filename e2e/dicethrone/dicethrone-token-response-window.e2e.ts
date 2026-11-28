@@ -498,6 +498,43 @@ async function injectMonkTaijiResponseScene(page: Page): Promise<void> {
 }
 
 test.describe('Token 响应窗口完整流程', () => {
+    test('武僧攻击增伤只能使用旧气，当回合新气保留', async ({ page, game }, testInfo) => {
+        await setupTokenScene(game, { '0': 'monk', '1': 'barbarian' }, '0');
+        await injectMonkTaijiResponseScene(page);
+        await page.evaluate(() => {
+            const harness = (window as any).__BG_TEST_HARNESS__;
+            const next = structuredClone(harness.state.get());
+            next.core.activePlayerId = '0';
+            next.core.taijiGainedThisTurn = { '0': 1 };
+            next.core.pendingAttack.attackerId = '0';
+            next.core.pendingAttack.defenderId = '1';
+            next.core.pendingDamage.sourcePlayerId = '0';
+            next.core.pendingDamage.targetPlayerId = '1';
+            next.core.pendingDamage.responseType = 'beforeDamageDealt';
+            harness.state.set(next);
+        });
+        const taijiToken = page.getByTestId(`dt-player-0-token-${TOKEN_IDS.TAIJI}`);
+        await expect(taijiToken).toBeVisible({ timeout: 5000 });
+        await game.screenshot('武僧气-旧气可用于增伤', testInfo);
+        await taijiToken.click();
+        await expect.poll(async () => {
+            const state = await game.getState();
+            return {
+                taiji: state.core.players['0'].tokens[TOKEN_IDS.TAIJI],
+                damage: state.core.pendingDamage?.currentDamage,
+                gained: state.core.taijiGainedThisTurn?.['0'],
+            };
+        }).toEqual({ taiji: 1, damage: 6, gained: 1 });
+        await taijiToken.click();
+        await page.waitForTimeout(400);
+        await expect(page.getByText('本回合获得的太极不能用于本回合增伤')).toBeVisible();
+        await expect.poll(async () => {
+            const state = await game.getState();
+            return { taiji: state.core.players['0'].tokens[TOKEN_IDS.TAIJI], damage: state.core.pendingDamage?.currentDamage };
+        }).toEqual({ taiji: 1, damage: 6 });
+        await game.screenshot('武僧气-新气保留不能继续增伤', testInfo);
+    });
+
     test('攻击方暴击 token 注入后可见', async ({ page, game }, testInfo: TestInfo) => {
         await setupTokenScene(game, { '0': 'paladin', '1': 'barbarian' });
         await patchPlayerTokens(page, '0', { [TOKEN_IDS.CRIT]: 2 });

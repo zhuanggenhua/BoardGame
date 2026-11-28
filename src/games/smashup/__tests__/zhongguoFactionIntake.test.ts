@@ -73,7 +73,7 @@ const ZHONGGUO_FACTIONS: ZhongguoFactionCase[] = [
     },
     {
         factionId: SMASHUP_FACTION_IDS.TRUCKERS,
-        expectedCardCount: 13,
+        expectedCardCount: 12,
         expectedDeckCopies: 20,
         expectedCardIndexes: {
             truckers_fixin_to_fix_it: 30,
@@ -88,7 +88,6 @@ const ZHONGGUO_FACTIONS: ZhongguoFactionCase[] = [
             truckers_convoy: 39,
             truckers_cab_over_pete: 40,
             truckers_armored_truck: 41,
-            truckers_turn_the_beat_around: 42,
         },
         expectedBases: {
             base_the_greasy_spoon: { index: 1, breakpoint: 20, vpAwards: [4, 2, 1] },
@@ -97,7 +96,7 @@ const ZHONGGUO_FACTIONS: ZhongguoFactionCase[] = [
     },
     {
         factionId: SMASHUP_FACTION_IDS.DISCO_DANCERS,
-        expectedCardCount: 13,
+        expectedCardCount: 14,
         expectedDeckCopies: 20,
         expectedCardIndexes: {
             disco_dancers_diva: 43,
@@ -113,6 +112,7 @@ const ZHONGGUO_FACTIONS: ZhongguoFactionCase[] = [
             disco_dancers_im_so_excited: 53,
             disco_dancers_last_dance: 54,
             disco_dancers_stayin_alive: 55,
+            disco_dancers_turn_the_beat_around: 42,
         },
         expectedBases: {
             base_funky_town: { index: 0, breakpoint: 23, vpAwards: [4, 3, 2] },

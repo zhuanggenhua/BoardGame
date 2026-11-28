@@ -70,6 +70,7 @@ import {
     isMinionLikeRespondableInWindow,
 } from './domain/utils';
 import { validate } from './domain/commands';
+import { canPlayerActivateBoardTalent } from './domain/activationMetadata';
 import {
     SMASHUP_TEAM_IDS,
     getSmashUpSeatOrder,
@@ -1912,7 +1913,7 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
                 const ongoingControllerId =
                     (ongoing.metadata as { sourceControllerId?: string } | undefined)?.sourceControllerId
                     ?? ongoing.ownerId;
-                if (ongoingControllerId !== playerID) continue;
+                if (!canPlayerActivateBoardTalent(ongoing.defId, playerID, ongoingControllerId)) continue;
                 const validation = validate(G, {
                     type: SU_COMMANDS.USE_TALENT,
                     playerId: playerID,
@@ -1928,7 +1929,7 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
                     const attachedControllerId =
                         (attachedAction.metadata as { sourceControllerId?: string } | undefined)?.sourceControllerId
                         ?? attachedAction.ownerId;
-                    if (attachedControllerId !== playerID) continue;
+                    if (!canPlayerActivateBoardTalent(attachedAction.defId, playerID, attachedControllerId)) continue;
                     const validation = validate(G, {
                         type: SU_COMMANDS.USE_TALENT,
                         playerId: playerID,
@@ -1995,7 +1996,12 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
         }
         // 响应窗口中的可打出卡：若需要基地，则只允许即将计分的基地
         if ((isMeFirstResponse || isAfterScoringResponse) && reactionWindow?.windowType) {
-            const responseWindowEligible = getResponseWindowPlayableBaseIndicesForMatchState(G, card.defId, reactionWindow.windowType);
+            const responseWindowEligible = getResponseWindowPlayableBaseIndicesForMatchState(
+                G,
+                card.defId,
+                reactionWindow.windowType,
+                playerID,
+            );
             if (responseWindowEligible.length > 0) {
                 for (const idx of responseWindowEligible) {
                     indices.add(idx);
@@ -2007,6 +2013,23 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
         const player = core.players[playerID];
         if (!player) return { deployableBaseIndices: indices, deployBlockReason: null };
         const isStored = player.storedCards?.some(entry => entry.uid === card.uid) === true;
+        const storedCard = player.storedCards?.find(entry => entry.uid === card.uid);
+        if (
+            cardMode === 'ongoing'
+            && storedCard?.defId === 'backtimers_lightning_strike'
+            && (storedCard.counters ?? 0) > 0
+        ) {
+            for (let baseIndex = 0; baseIndex < core.bases.length; baseIndex += 1) {
+                const validation = validate(G, {
+                    type: SU_COMMANDS.PLAY_ACTION,
+                    playerId: playerID,
+                    payload: { cardUid: card.uid, targetBaseIndex: baseIndex, fromStored: true, useStasisAction: true },
+                });
+                if (validation.valid) indices.add(baseIndex);
+                else if (!firstValidationError && validation.error) firstValidationError = validation.error;
+            }
+            return { deployableBaseIndices: indices, deployBlockReason: firstValidationError };
+        }
 
         // 同名额度检查：全局额度用完且只剩同名额度时，defId 必须匹配
         if (cardMode === 'minion' && !isStored) {
@@ -2576,8 +2599,11 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
             return;
         }
         // 二次防御：行动额度检查（正常流程在 handleCardClick 已拦截）
-        const stored = myPlayer?.storedCards?.some(entry => entry.uid === cardUid) === true;
-        if (!stored && myPlayer && myPlayer.actionsPlayed >= myPlayer.actionLimit) {
+        const storedCard = myPlayer?.storedCards?.find(entry => entry.uid === cardUid);
+        const stored = storedCard !== undefined;
+        const useStasisAction = storedCard?.defId === 'backtimers_lightning_strike'
+            && (storedCard.counters ?? 0) > 0;
+        if ((!stored || useStasisAction) && myPlayer && myPlayer.actionsPlayed >= myPlayer.actionLimit) {
             playDeniedSound();
             toast(t('ui.action_limit_reached'));
             setSelectedCardUid(null);
@@ -2591,7 +2617,12 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
             setSelectedCardMode(null);
             return;
         }
-        dispatch(SU_COMMANDS.PLAY_ACTION, { cardUid, targetBaseIndex: baseIndex, ...(stored ? { fromStored: true } : {}) });
+        dispatch(SU_COMMANDS.PLAY_ACTION, {
+            cardUid,
+            targetBaseIndex: baseIndex,
+            ...(stored ? { fromStored: true } : {}),
+            ...(useStasisAction ? { useStasisAction: true } : {}),
+        });
         setSelectedCardUid(null);
         setSelectedCardMode(null);
     }, [dispatch, isCurrentPromptForPlayer, isReactionChoicePrompt, isTutorialCommandAllowed, myPlayer, respondReactionPlayOption, t]);
@@ -2935,6 +2966,26 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
                                         title={`${playerName} · ${cardName} · ${statusLabel}`}
                                         onClick={(event) => {
                                             event.stopPropagation();
+                                            if (ownerPlayerId === playerID
+                                                && card.defId === 'backtimers_lightning_strike'
+                                                && counters > 0
+                                                && isMyTurn
+                                                && phase === 'playCards'
+                                                && !shouldLockNormalHandInteraction) {
+                                                if (myPlayer && myPlayer.actionsPlayed >= myPlayer.actionLimit) {
+                                                    playDeniedSound();
+                                                    toast(t('ui.action_limit_reached'));
+                                                    return;
+                                                }
+                                                if (!isTutorialCommandAllowed(SU_COMMANDS.PLAY_ACTION)) {
+                                                    playDeniedSound();
+                                                    return;
+                                                }
+                                                setSelectedCardUid(card.uid);
+                                                setSelectedCardMode('ongoing');
+                                                setBacktimersStasisOpen(false);
+                                                return;
+                                            }
                                             if (ownerPlayerId === playerID && counters === 0 && isMyTurn && phase === 'playCards'
                                                 && !shouldLockNormalHandInteraction) {
                                                 if (card.type === 'fusion') {
@@ -3379,8 +3430,17 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
                 return;
             }
 
+            // A response-window action may expose a separate hand Special. Resolve that
+            // activation through ACTIVATE_SPECIAL so it uses the special effect and timing.
+            if (card.type === 'action' && getHandSpecialPlayableBaseIndices(G, rootPid, card.uid).size > 0) {
+                setSelectedCardUid(card.uid);
+                setSelectedCardMode('hand-special');
+                setPendingFusionChoiceUid(null);
+                return;
+            }
+
             if (actionLikeNeedsResponseWindowBase(cardDef)) {
-                if (getResponseWindowPlayableBaseIndicesForMatchState(G, card.defId, windowType).length === 0) {
+                if (getResponseWindowPlayableBaseIndicesForMatchState(G, card.defId, windowType, rootPid).length === 0) {
                     playDeniedSound();
                     toast(t('ui.no_valid_targets'));
                     return;

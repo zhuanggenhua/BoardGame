@@ -53,7 +53,7 @@ export const MAGE_WARS_SUMMON_FX_TUNING = {
     // 宿主贴卡；沿用现有 summon 光柱，按卡宽比拉成等宽，不再叠 CSS 光圈。
     scale: 1,
     originY: 0.9,
-    durationScale: 2.4,
+    durationScale: 1,
     visualScale: 1,
     dimStrength: 0,
     pillarWidthRatio: 1,

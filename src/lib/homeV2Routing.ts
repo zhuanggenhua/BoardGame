@@ -11,43 +11,6 @@ export type HomeEntryStyle = 'modern' | 'classic';
 
 const HOME_ENTRY_STYLE_CHANGE_EVENT = 'bg-home-entry-style-change';
 
-function normalizeHomeEntryStyle(value: string | null | undefined): HomeEntryStyle | null {
-    if (value === 'modern' || value === 'classic') {
-        return value;
-    }
-    if (value === 'book') {
-        return 'modern';
-    }
-    return null;
-}
-
-function readHomeEntryStyleParam(search: string | URLSearchParams) {
-    const searchParams = typeof search === 'string' ? new URLSearchParams(search) : search;
-    return normalizeHomeEntryStyle(searchParams.get('homeStyle'));
-}
-
-function migrateStoredHomeEntryStyleIfNeeded() {
-    const storage = getLocalStorage();
-    if (!storage) {
-        return;
-    }
-
-    try {
-        const storedStyle = storage.getItem(HOME_ENTRY_STYLE_STORAGE_KEY);
-        const storedVersion = storage.getItem(HOME_ENTRY_STYLE_STORAGE_VERSION_KEY);
-
-        if (storedStyle === 'book') {
-            storage.setItem(HOME_ENTRY_STYLE_STORAGE_KEY, 'modern');
-        }
-        if (storedVersion !== HOME_ENTRY_STYLE_VERSION) {
-            storage.setItem(HOME_ENTRY_STYLE_STORAGE_KEY, 'modern');
-            storage.setItem(HOME_ENTRY_STYLE_STORAGE_VERSION_KEY, HOME_ENTRY_STYLE_VERSION);
-        }
-    } catch {
-        // Ignore storage failures and fall back to the modern home.
-    }
-}
-
 const normalizePathname = (pathname: string) => pathname.replace(/\/+$/, '') || '/';
 
 export function isHomeEntryRoute(pathname: string) {
@@ -55,19 +18,8 @@ export function isHomeEntryRoute(pathname: string) {
     return normalizedPathname === '/' || normalizedPathname === '/index.html';
 }
 
-export function resolveHomeEntryStyle(search: string | URLSearchParams = ''): HomeEntryStyle {
-    migrateStoredHomeEntryStyleIfNeeded();
-    const queryStyle = readHomeEntryStyleParam(search);
-    if (queryStyle) {
-        return queryStyle;
-    }
-
-    const storage = getLocalStorage();
-    try {
-        return normalizeHomeEntryStyle(storage?.getItem(HOME_ENTRY_STYLE_STORAGE_KEY)) ?? 'modern';
-    } catch {
-        return 'modern';
-    }
+export function resolveHomeEntryStyle(_search: string | URLSearchParams = ''): HomeEntryStyle {
+    return 'modern';
 }
 
 export function persistHomeEntryStyle(style: HomeEntryStyle) {

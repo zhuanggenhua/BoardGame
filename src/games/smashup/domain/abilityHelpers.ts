@@ -28,6 +28,7 @@ import { buildOngoingDetachedEvent } from './ongoingDetach';
 import { getSmashUpRelationToPlayer } from './teamMode';
 import { collectBaseAbilityTriggers } from './baseAbilityQueue';
 import { resolveLiveBaseIndex } from './utils';
+import { ownedMinionNames } from './cardNameTraits';
 import {
     buildProtectionSelfDestructEvent,
     filterSemanticProtectedAffectEvents,
@@ -154,11 +155,18 @@ export function createSkipOption(label: string = '跳过', labelKey?: string): E
 }
 
 /**
- * 返回随从当前回合可用于规则比较的全部名称。
+ * 返回随从当前可用于规则比较的全部名称。
  * Abe Frohman 的天赋通过元数据增加临时名称，其他定义/UID 校验不能复用此语义。
  */
 export function getMinionEffectiveNames(core: SmashUpCore, minion: MinionOnBase): string[] {
     const names = new Set<string>([minion.defId]);
+    const activatingPlayer = minion.metadata?.teensAbeFrohmanPlayerId;
+    if (typeof activatingPlayer === 'string') {
+        const projected = minion.metadata?.teensAbeFrohmanProjectedNames;
+        const aliases = Array.isArray(projected) ? projected : ownedMinionNames(core, activatingPlayer);
+        for (const alias of aliases) if (typeof alias === 'string' && alias.length > 0) names.add(alias);
+        return [...names];
+    }
     if (minion.metadata?.teensAbeFrohmanTurn !== core.turnNumber) return [...names];
 
     const aliases = minion.metadata?.teensAbeFrohmanNames;
@@ -1317,10 +1325,12 @@ export function revealAndPickFromDeck(params: {
     /** 进行翻牌/搜索的玩家 */
     playerId: PlayerId;
     /**
-     * 翻多少张（不传 = 搜索模式：逐张翻直到找到 maxPick 张满足条件的卡，
-     * 在牌库见底且弃牌堆非空时，会将弃牌堆洗入牌库继续搜索）
+     * 翻多少张（不传 = 搜索模式：逐张翻直到找到 maxPick 张满足条件的卡；
+     * 默认在牌库见底时洗入弃牌堆，特殊卡牌裁定可限制为只在搜索开始前洗入）
      */
     count?: number;
+    /** Some card rulings allow one initial discard shuffle but forbid refilling mid-search. */
+    reshuffleDiscardAtStartOnly?: boolean;
     /** 筛选条件：返回 true 的卡被"命中" */
     predicate: (card: CardInstance) => boolean;
     /** 最多拿几张命中的卡 */
@@ -1340,9 +1350,20 @@ export function revealAndPickFromDeck(params: {
     const player = state.players[playerId];
     if (!player) return { events: [], picked: [], missed: [] };
 
-    // 使用本地模拟的牌库/弃牌堆数组，按照"需要翻牌/搜索时若牌库为空则洗弃牌堆"的规则处理。
+    // 使用本地模拟的牌库/弃牌堆数组；个别卡牌裁定允许开局前洗一次，但禁止搜索中途补牌。
     let deckSim = [...player.deck];
     let discardSim = [...player.discard];
+    const reshuffleDiscardAtStartOnly = params.reshuffleDiscardAtStartOnly === true;
+    let initialDiscardShuffle: DeckReshuffledEvent | undefined;
+    if (reshuffleDiscardAtStartOnly && deckSim.length === 0 && discardSim.length > 0) {
+        deckSim = random.shuffle([...discardSim]);
+        initialDiscardShuffle = {
+            type: SU_EVENTS.DECK_RESHUFFLED,
+            payload: { playerId, deckUids: deckSim.map(card => card.uid) },
+            timestamp: now,
+        };
+        discardSim = [];
+    }
     const picked: CardInstance[] = [];
     const missed: CardInstance[] = [];
     const revealed: CardInstance[] = [];
@@ -1352,7 +1373,7 @@ export function revealAndPickFromDeck(params: {
         const targetCount = params.count;
         while (revealed.length < targetCount) {
             if (deckSim.length === 0) {
-                if (discardSim.length === 0) break;
+                if (reshuffleDiscardAtStartOnly || discardSim.length === 0) break;
                 deckSim = random.shuffle([...discardSim]);
                 discardSim = [];
             }
@@ -1370,7 +1391,7 @@ export function revealAndPickFromDeck(params: {
         // 搜索模式：逐张翻直到找到 maxPick 张
         while (picked.length < maxPick) {
             if (deckSim.length === 0) {
-                if (discardSim.length === 0) break;
+                if (reshuffleDiscardAtStartOnly || discardSim.length === 0) break;
                 deckSim = random.shuffle([...discardSim]);
                 discardSim = [];
             }
@@ -1390,7 +1411,10 @@ export function revealAndPickFromDeck(params: {
         return { events: [], picked: [], missed: [] };
     }
 
-    const events: SmashUpEvent[] = [inspectDeck(playerId, playerId, revealed.length, reason, now)];
+    const events: SmashUpEvent[] = [
+        ...(initialDiscardShuffle ? [initialDiscardShuffle] : []),
+        inspectDeck(playerId, playerId, revealed.length, reason, now),
+    ];
 
     // 1. 展示事件（仅当 revealTo 不为 'none' 时生成）
     if (revealTo !== 'none') {
@@ -1485,6 +1509,7 @@ export function peekDeckTop(
     // 规则：当需要 look/reveal/search/draw 而牌库为空时，将弃牌堆洗入牌库并继续。
     // peekDeckTop 不消耗牌库顶，只在必要时重排牌库顺序（DECK_REORDERED）。
     const events: SmashUpEvent[] = [];
+
     if (player.deck.length === 0) {
         if (player.discard.length === 0) return undefined;
         const shuffled = random.shuffle([...player.discard]);
@@ -1936,8 +1961,10 @@ export function grantExtraMinion(
         sameNameOnly?: boolean;
         sameNameDefId?: string;
         specificCardUid?: string;
+        excludedBaseIndex?: number;
         powerMax?: number;
         excludedMinionDefIds?: string[];
+        excludedMinionUid?: string;
         playTiming?: 'banked' | 'immediate';
         allowFromDiscard?: boolean;
         consumePendingMinionPlayEffectOnSkip?: boolean;
@@ -1951,9 +1978,11 @@ export function grantExtraMinion(
             ...(restrictToBase !== undefined ? { restrictToBase } : {}),
             ...(options?.powerMax !== undefined ? { powerMax: options.powerMax } : {}),
             ...(options?.excludedMinionDefIds?.length ? { excludedMinionDefIds: options.excludedMinionDefIds } : {}),
+            ...(options?.excludedMinionUid ? { excludedMinionUid: options.excludedMinionUid } : {}),
             ...(options?.sameNameOnly ? { sameNameOnly: true } : {}),
             ...(options?.sameNameDefId ? { sameNameDefId: options.sameNameDefId } : {}),
             ...(options?.specificCardUid ? { specificCardUid: options.specificCardUid } : {}),
+            ...(options?.excludedBaseIndex !== undefined ? { excludedBaseIndex: options.excludedBaseIndex } : {}),
             ...(options?.allowFromDiscard ? { allowFromDiscard: true } : {}),
             ...(options?.consumePendingMinionPlayEffectOnSkip ? { consumePendingMinionPlayEffectOnSkip: true } : {}),
         },
@@ -2006,6 +2035,28 @@ export function grantExtraAction(
     };
 }
 
+/** 生成一份随从与行动共用的通用额外牌额度事件。 */
+export function grantFlexibleExtraCards(
+    playerId: PlayerId,
+    reason: string,
+    now: number,
+    count: number,
+    excludedCardDefIds?: string[],
+): LimitModifiedEvent {
+    return {
+        type: SU_EVENTS.LIMIT_MODIFIED,
+        payload: {
+            playerId,
+            limitType: 'flexibleCard',
+            delta: count,
+            reason,
+            playTiming: 'banked',
+            ...(excludedCardDefIds?.length ? { excludedCardDefIds } : {}),
+        },
+        timestamp: now,
+    };
+}
+
 /** 为一张已满足条件的暂存牌创建“立即作为额外牌打出”的受限机会。 */
 export function grantImmediateExtraPlayForStoredCard(
     playerId: PlayerId,
@@ -2013,19 +2064,25 @@ export function grantImmediateExtraPlayForStoredCard(
     reason: string,
     now: number,
     restrictToBase?: number,
+    options?: { discardStoredCardOnSkip?: boolean },
 ): LimitModifiedEvent {
     const def = getCardDef(storedCard.defId);
-    if (def?.type === 'minion') {
-        return grantExtraMinion(playerId, reason, now, restrictToBase, {
+    const event = def?.type === 'minion'
+        ? grantExtraMinion(playerId, reason, now, restrictToBase, {
             specificCardUid: storedCard.uid,
             playTiming: 'immediate',
+        })
+        : grantExtraAction(playerId, reason, now, {
+            restrictToCardUid: storedCard.uid,
+            restrictToCardDefId: storedCard.defId,
+            playTiming: 'immediate',
         });
-    }
-    return grantExtraAction(playerId, reason, now, {
-        restrictToCardUid: storedCard.uid,
-        restrictToCardDefId: storedCard.defId,
-        playTiming: 'immediate',
-    });
+    return options?.discardStoredCardOnSkip
+        ? {
+            ...event,
+            payload: { ...event.payload, discardStoredCardOnSkipUid: storedCard.uid },
+        }
+        : event;
 }
 
 export function buildStandardDrawEvents(
@@ -2093,7 +2150,9 @@ export function grantContextualExtraMinion(
         sameNameDefId?: string;
         powerMax?: number;
         specificCardUid?: string;
+        excludedBaseIndex?: number;
         excludedMinionDefIds?: string[];
+        excludedMinionUid?: string;
         allowFromDiscard?: boolean;
         playTiming?: 'banked' | 'immediate';
     },
@@ -2140,6 +2199,16 @@ export function grantContextualExtraAction(
         destroyAttachedActionAtTurnEnd: options?.destroyAttachedActionAtTurnEnd,
         borrowActionFromPlayerId: options?.borrowActionFromPlayerId,
     });
+}
+
+/** 生成随从与行动共用的通用额外牌额度；只允许当前出牌阶段暂存。 */
+export function grantContextualFlexibleExtraCards(
+    ctx: { playerId: PlayerId; now: number },
+    reason: string,
+    count: number,
+    excludedCardDefIds?: string[],
+): LimitModifiedEvent {
+    return grantFlexibleExtraCards(ctx.playerId, reason, ctx.now, count, excludedCardDefIds);
 }
 
 // ============================================================================

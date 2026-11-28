@@ -128,7 +128,7 @@ import {
 } from './objectProvenance';
 import { canControllerPlayTitan, hasCthulhuExpansionFaction, hasMunchkinExpansionFaction } from './abilityHelpers';
 import { normalizeScoringEligibleBaseIndices } from './ongoingModifiers';
-import { isCardSuppressed } from './ongoingEffects';
+import { isCardSuppressed, isPlayerHandAdditionRestricted } from './ongoingEffects';
 import {
     buildSmashUpCompletedDraftPlayers,
     buildSmashUpTakenFactionsFromPlayerSelections,
@@ -152,10 +152,23 @@ import {
     getRemainingBaseLimitedPowerLimitedMinionQuotas,
     getRemainingGlobalPowerLimitedMinionQuotas,
     getRemainingUnrestrictedGlobalMinionQuota,
+    getRemainingFlexibleExtraCardQuota,
+    findFlexibleExtraCardQuotaIndex,
+    isFlexibleExtraCardQuotaRequired,
     isSameNameDefId,
     resolveLiveBaseIndex,
 } from './utils';
 import { shouldRedirectDestroyedMinionToDeckBottom } from './destroyFacts';
+
+function consumeFlexibleExtraCardQuota(player: PlayerState, quotaIndex: number) {
+    const quotas = [...(player.flexibleExtraCardQuotas ?? [])];
+    const quota = quotas[quotaIndex];
+    if (!quota || quota.remaining <= 0) return player.flexibleExtraCardQuotas;
+    const remaining = quota.remaining - 1;
+    if (remaining <= 0) quotas.splice(quotaIndex, 1);
+    else quotas[quotaIndex] = { ...quota, remaining };
+    return quotas.length > 0 ? quotas : undefined;
+}
 
 function hasActiveGreatWolfSpiritAtBase(
     state: SmashUpCore,
@@ -273,6 +286,7 @@ function collectOccupiedUids(state: SmashUpCore): Set<string> {
         for (const card of player.hand) occupied.add(card.uid);
         for (const card of player.deck) occupied.add(card.uid);
         for (const card of player.discard) occupied.add(card.uid);
+        for (const card of player.storedCards ?? []) occupied.add(card.uid);
     }
 
     for (const base of state.bases) {
@@ -591,6 +605,7 @@ function attachedActionToCard(attached: MinionOnBase['attachedActions'][number])
         defId: attached.defId,
         type: 'action',
         owner: attached.ownerId,
+        ...(attached.provenance ? { provenance: attached.provenance } : {}),
     };
 }
 
@@ -625,13 +640,18 @@ function placeAttachedActionLeavingPlay(
     const owner = players[attached.ownerId];
     if (!owner) return players;
     const card = attachedActionToCard(attached);
-    const destination = isHalfTheBattleGalWomanTemporaryAction(attached)
+    const requestedDestination = isHalfTheBattleGalWomanTemporaryAction(attached)
         ? 'deckBottom'
         : defaultDestination;
+    const destination = requestedDestination === 'hand'
+        && context?.state
+        && isPlayerHandAdditionRestricted(context.state, attached.ownerId)
+        ? 'discard'
+        : requestedDestination;
     const dwarfKingReceiverId = destination === 'discard'
         ? findDwarfKingTreasureReceiver(context, attached)
         : undefined;
-    if (dwarfKingReceiverId) {
+    if (dwarfKingReceiverId && (!context?.state || !isPlayerHandAdditionRestricted(context.state, dwarfKingReceiverId))) {
         const receiver = players[dwarfKingReceiverId];
         if (receiver) {
             return {
@@ -694,6 +714,7 @@ export function reduceBaseClearedEvent(state: SmashUpCore, event: BaseClearedEve
                 defId: ongoing.defId,
                 type: 'action',
                 owner: ongoing.ownerId,
+                ...(ongoing.provenance ? { provenance: ongoing.provenance } : {}),
             };
             newPlayers = {
                 ...newPlayers,
@@ -702,6 +723,9 @@ export function reduceBaseClearedEvent(state: SmashUpCore, event: BaseClearedEve
         }
     }
     const removedStorageHosts = new Set([
+        ...scoredBase.ongoingActions
+            .filter(ongoing => ongoing.defId === 'munchkin_thieves_secret_stash')
+            .map(ongoing => ongoing.uid),
         ...scoredBase.minions.map(minion => minion.uid),
     ]);
     newPlayers = discardStoredCardsUnder(newPlayers, removedStorageHosts);
@@ -831,6 +855,7 @@ export function reduceBaseReplacedEvent(state: SmashUpCore, event: BaseReplacedE
         oldBaseDefId,
         newBaseDefId,
         keepCards,
+        keepTitans,
         allowMissingFromBaseDeck,
         newBaseInstanceId,
     } = event.payload;
@@ -875,7 +900,7 @@ export function reduceBaseReplacedEvent(state: SmashUpCore, event: BaseReplacedE
             return { ...retainedBase, instanceId: replacementId, defId: newBaseDefId };
         });
         const removedTitanUids = new Set(
-            (state.titans ?? [])
+            (keepTitans ? [] : state.titans ?? [])
                 .filter(titan => titan.location.zone === 'base' && titan.location.baseIndex === baseIndex)
                 .map(titan => titan.uid),
         );
@@ -976,7 +1001,7 @@ export function reduceMunchkinMonsterDefeatedEvent(
     state: SmashUpCore,
     event: MunchkinMonsterDefeatedEvent,
 ): SmashUpCore {
-    const { playerId, baseIndex, monsterUid, treasureUids, suppressTreasureReward } = event.payload;
+    const { playerId, baseIndex, monsterUid, treasureUids, suppressTreasureReward, discardTreasureReward } = event.payload;
     const player = state.players[playerId];
     const base = state.bases[baseIndex];
     if (!player || !base?.monsters?.length || !state.treasureDeck) return state;
@@ -1001,6 +1026,10 @@ export function reduceMunchkinMonsterDefeatedEvent(
         };
     });
 
+    const rewardedPlayer = discardTreasureReward
+        ? { ...player, discard: [...player.discard, ...awardedTreasures] }
+        : { ...player, hand: [...player.hand, ...awardedTreasures] };
+
     return {
         ...state,
         bases: nextBases,
@@ -1009,10 +1038,7 @@ export function reduceMunchkinMonsterDefeatedEvent(
         nextUid: allocation.nextUid,
         players: {
             ...state.players,
-            [playerId]: {
-                ...player,
-                hand: [...player.hand, ...awardedTreasures],
-            },
+            [playerId]: rewardedPlayer,
         },
     };
 }
@@ -1106,6 +1132,13 @@ export function reduceMunchkinTreasureRewardDistributedEvent(
         const recipientId = pending.eligiblePlayerIds[recipientIndex];
         const recipient = players[recipientId];
         if (!recipient) return;
+        if (isPlayerHandAdditionRestricted(state, recipientId)) {
+            players[recipientId] = {
+                ...recipient,
+                discard: [...recipient.discard, buildMunchkinTreasureCard(card.defId, card.uid, recipientId)],
+            };
+            return;
+        }
         players[recipientId] = {
             ...recipient,
             hand: [
@@ -1167,8 +1200,18 @@ export function reduceTurnStartedEvent(
         );
     }
 
-    const newBases = state.bases.map(base => ({
+    const newBases = state.bases.map(base => {
+        const baseMetadata = { ...(base.metadata ?? {}) };
+        const streetJusticePodBoosts = (baseMetadata.vigilantesStreetJusticePodPowerBoosts as Array<{ playerId: PlayerId }> | undefined)
+            ?.filter(boost => boost.playerId !== playerId);
+        if (streetJusticePodBoosts?.length) {
+            baseMetadata.vigilantesStreetJusticePodPowerBoosts = streetJusticePodBoosts;
+        } else {
+            delete baseMetadata.vigilantesStreetJusticePodPowerBoosts;
+        }
+        return {
         ...base,
+        ...(Object.keys(baseMetadata).length > 0 ? { metadata: baseMetadata } : { metadata: undefined }),
         minions: base.minions.map(m => {
             const {
                 mythicHorsesSeastarExtraTalent: _seastarExtra,
@@ -1181,6 +1224,12 @@ export function reduceTurnStartedEvent(
                 delete remainingMetadata.kingCandyCounterSuppressedBy;
                 delete remainingMetadata.kingCandyCounterSuppressedByPlayerId;
             }
+            if (remainingMetadata.teensAbeFrohmanPlayerId === playerId) {
+                delete remainingMetadata.teensAbeFrohmanPlayerId;
+                delete remainingMetadata.teensAbeFrohmanProjectedNames;
+                delete remainingMetadata.teensAbeFrohmanNames;
+                delete remainingMetadata.teensAbeFrohmanTurn;
+            }
             const metadata = Object.keys(remainingMetadata).length > 0 ? remainingMetadata : undefined;
             return {
                 ...m,
@@ -1190,6 +1239,9 @@ export function reduceTurnStartedEvent(
                 talentUsed: m.controller === playerId ? false : m.talentUsed,
                 destroyedMinionThisTurn: undefined,
                 playedThisTurn: m.controller === playerId ? undefined : m.playedThisTurn,
+                movedToBaseThisTurn: m.movedToBaseThisTurn?.turnNumber === turnNumber
+                    ? m.movedToBaseThisTurn
+                    : undefined,
                 tempPowerModifier: 0,
                 attachedActions: m.attachedActions.map(a => {
                     const controllerId = (a.metadata?.sourceControllerId as PlayerId | undefined) ?? a.ownerId;
@@ -1226,7 +1278,8 @@ export function reduceTurnStartedEvent(
                 talentUsed: controllerId === playerId ? false : o.talentUsed,
             };
         }),
-    }));
+    };
+    });
     const newTitans = (state.titans ?? []).map(titan => {
         if (titan.controllerId !== playerId) return titan;
         const metadata = clearExtraTalentMetadata(titan.metadata);
@@ -1270,6 +1323,7 @@ export function reduceTurnStartedEvent(
                 sameNameMinionRemaining: undefined,
                 sameNameMinionDefId: null,
                 extraCardsPlayedThisTurn: undefined,
+                flexibleExtraCardQuotas: undefined,
                 pendingMinionPlayEffects: undefined,
                 extraTalentUsesConsumed: undefined,
             };
@@ -1472,7 +1526,7 @@ export function reduceTurnEndedEvent(
                         ...attachedOwner,
                         discard: [
                             ...attachedOwner.discard,
-                            { uid: attached.uid, defId: attached.defId, type: 'action', owner: attached.ownerId },
+                            attachedActionToCard(attached),
                         ],
                     },
                 };
@@ -2178,6 +2232,13 @@ export function reduceActionPlayedEvent(
         targetBaseIndex: event.payload.targetBaseIndex,
         targetMinionUid: event.payload.targetMinionUid,
     });
+    const usesFlexibleExtraCardQuota = !isSpecial
+        && !isExtraAction
+        && consumesNormalLimit !== false
+        && isFlexibleExtraCardQuotaRequired(player, 'action');
+    const flexibleExtraCardQuotaIndex = usesFlexibleExtraCardQuota
+        ? findFlexibleExtraCardQuotaIndex(player, defId)
+        : undefined;
 
     const newHand = (fromBuried || fromDiscard || fromStored || fromDeck || sourceHandPlayerId !== playerId) ? player.hand : player.hand.filter(c => c.uid !== cardUid);
     const newStoredCards = fromStored
@@ -2243,6 +2304,10 @@ export function reduceActionPlayedEvent(
             extraCardsPlayedThisTurn: wasExtraActionPlay
                 ? (player.extraCardsPlayedThisTurn ?? 0) + 1
                 : player.extraCardsPlayedThisTurn,
+            ...(flexibleExtraCardQuotaIndex !== undefined ? {
+                flexibleExtraCardQuotas: consumeFlexibleExtraCardQuota(player, flexibleExtraCardQuotaIndex),
+                minionLimit: player.minionLimit - 1,
+            } : {}),
             specificExtraActionPlays: specificExtraActionPlay
                 ? player.specificExtraActionPlays?.filter((_entry, index) => index !== specificExtraActionPlay.index)
                 : player.specificExtraActionPlays,
@@ -2409,6 +2474,12 @@ export function reduceMinionPlayedEvent(
         : player.usedDiscardPlayAbilities;
     // consumesNormalLimit=false 时不消耗正常额度（忍者 special 额外打出、弃牌堆额外出牌等）
     const shouldIncrementPlayed = consumesNormalLimit !== false;
+    const usesFlexibleActionQuota = playAsAction
+        && shouldIncrementPlayed
+        && isFlexibleExtraCardQuotaRequired(player, 'action');
+    const flexibleActionQuotaIndex = usesFlexibleActionQuota
+        ? findFlexibleExtraCardQuotaIndex(player, defId)
+        : undefined;
     const quotaResolution = (() => {
         const specificExtraMinionPlay = !playAsAction
             ? findSpecificExtraMinionPlay(player, {
@@ -2419,7 +2490,7 @@ export function reduceMinionPlayedEvent(
             })
             : undefined;
         const useSpecificExtraMinionPlay = specificExtraMinionPlay !== undefined;
-        const shouldConsumeStandardMinionQuota = shouldIncrementPlayed && !useSpecificExtraMinionPlay;
+        const shouldConsumeStandardMinionQuota = shouldIncrementPlayed && !useSpecificExtraMinionPlay && !playAsAction;
         const baseQuota = player.baseLimitedMinionQuota?.[resolvedBaseIndex] ?? 0;
         const sameNameRemaining = player.sameNameMinionRemaining ?? 0;
         const baseDef = getBaseDef(state.bases[resolvedBaseIndex]?.defId);
@@ -2469,6 +2540,17 @@ export function reduceMinionPlayedEvent(
         const unrestrictedGlobalQuotaRemaining = shouldConsumeStandardMinionQuota
             ? getRemainingUnrestrictedGlobalMinionQuota(player)
             : 0;
+        const remainingFlexibleExtraCards = getRemainingFlexibleExtraCardQuota(player);
+        const flexibleMinionQuotaIndex = !playAsAction
+            && shouldConsumeStandardMinionQuota
+            && !useRestrictedBaseQuota
+            && !useSameNameQuota
+            && !useGlobalPowerQuota
+            && !useBaseQuota
+            && remainingFlexibleExtraCards > 0
+            && unrestrictedGlobalQuotaRemaining <= remainingFlexibleExtraCards
+            ? findFlexibleExtraCardQuotaIndex(player, defId)
+            : undefined;
 
         let newBaseLimitedMinionQuota = player.baseLimitedMinionQuota;
         let newBaseLimitedMinionPowerCaps = player.baseLimitedMinionPowerCaps;
@@ -2568,7 +2650,11 @@ export function reduceMinionPlayedEvent(
                 || useRestrictedBaseQuota
                 || useBaseQuota
                 || useSameNameQuota
-                || useGlobalPowerQuota,
+                || useGlobalPowerQuota
+                || flexibleMinionQuotaIndex !== undefined
+                || flexibleActionQuotaIndex !== undefined,
+            flexibleExtraCardQuotaIndex: flexibleMinionQuotaIndex ?? flexibleActionQuotaIndex,
+            usedFlexibleExtraCardQuota: flexibleMinionQuotaIndex !== undefined || flexibleActionQuotaIndex !== undefined,
         };
     })();
 
@@ -2605,6 +2691,12 @@ export function reduceMinionPlayedEvent(
                 extraCardsPlayedThisTurn: quotaResolution.usedExtraCard
                     ? (player.extraCardsPlayedThisTurn ?? 0) + 1
                     : player.extraCardsPlayedThisTurn,
+                ...(quotaResolution.usedFlexibleExtraCardQuota && quotaResolution.flexibleExtraCardQuotaIndex !== undefined ? {
+                    flexibleExtraCardQuotas: consumeFlexibleExtraCardQuota(player, quotaResolution.flexibleExtraCardQuotaIndex),
+                    ...(playAsAction
+                        ? { minionLimit: player.minionLimit - 1 }
+                        : { actionLimit: player.actionLimit - 1 }),
+                } : {}),
             },
         },
         bases: newBases,
@@ -2739,7 +2831,7 @@ export function reduceMinionReturnedEvent(
     state: SmashUpCore,
     event: MinionReturnedEvent,
 ): SmashUpCore {
-    const { minionUid, minionDefId, fromBaseIndex, toPlayerId, returnAttachedActionUids } = event.payload;
+    const { minionUid, minionDefId, fromBaseIndex, toPlayerId, returnAttachedActionUids, discardInstead } = event.payload;
     const base = state.bases[fromBaseIndex];
     const minion = base?.minions.find(m => m.uid === minionUid);
     if (!base || !minion) {
@@ -2767,7 +2859,9 @@ export function reduceMinionReturnedEvent(
     };
     newPlayers = {
         ...newPlayers,
-        [toPlayerId]: { ...owner, hand: alreadyInHand ? owner.hand : [...owner.hand, returnedCard] },
+        [toPlayerId]: discardInstead
+            ? { ...owner, discard: [...owner.discard, returnedCard] }
+            : { ...owner, hand: alreadyInHand ? owner.hand : [...owner.hand, returnedCard] },
     };
 
     // 附着的行动卡回各自所有者弃牌堆（与 MINION_DESTROYED 逻辑一致）
@@ -2795,12 +2889,15 @@ export function reduceBuriedCardReturnedToHandEvent(
     state: SmashUpCore,
     event: BuriedCardReturnedToHandEvent,
 ): SmashUpCore {
-    const { playerId, cardUid, baseIndex } = event.payload as any;
+    const { playerId, cardUid, baseIndex, discardInstead } = event.payload as any;
     const base = state.bases[baseIndex];
     const buried = (base?.buriedCards ?? []).find((card) => card.uid === cardUid);
     if (!base || !buried) return state;
-    const owner = state.players[playerId];
-    if (!owner) return state;
+    const destinationPlayerId = discardInstead && state.players[buried.trueOwnerId]
+        ? buried.trueOwnerId
+        : playerId;
+    const destinationPlayer = state.players[destinationPlayerId];
+    if (!destinationPlayer) return state;
 
     const returned: CardInstance = {
         uid: buried.uid,
@@ -2813,10 +2910,9 @@ export function reduceBuriedCardReturnedToHandEvent(
         ...state,
         players: {
             ...state.players,
-            [playerId]: {
-                ...owner,
-                hand: [...owner.hand, returned],
-            },
+            [destinationPlayerId]: discardInstead
+                ? { ...destinationPlayer, discard: [...destinationPlayer.discard, returned] }
+                : { ...destinationPlayer, hand: [...destinationPlayer.hand, returned] },
         },
         bases: state.bases.map((entry, index) => index !== baseIndex ? entry : ({
             ...entry,
@@ -3077,7 +3173,7 @@ export function reduceOngoingDetachedEvent(
     state: SmashUpCore,
     event: OngoingDetachedEvent,
 ): SmashUpCore {
-    const { cardUid, defId, ownerId, clydeReturnToHand, destination } = event.payload;
+    const { cardUid, defId, ownerId, clydeReturnToHand, destination, reason } = event.payload;
     let clydeReturnControllerId: PlayerId | undefined;
     if (clydeReturnToHand === true) {
         for (const base of state.bases) {
@@ -3095,9 +3191,11 @@ export function reduceOngoingDetachedEvent(
         }
     }
     // 从基地的 ongoingActions 或随从的 attachedActions 中移除
+    let detachedOngoing: BaseInPlay['ongoingActions'][number] | undefined;
     let detachedAttachedAction: MinionOnBase['attachedActions'][number] | undefined;
     let detachedAttachedHost: MinionOnBase | undefined;
     const newBases = state.bases.map(base => {
+        detachedOngoing ??= base.ongoingActions.find(ongoing => ongoing.uid === cardUid);
         const filteredOngoing = base.ongoingActions.filter(o => o.uid !== cardUid);
         const filteredMinions = base.minions.map(m => {
             const matchedAttachment = m.attachedActions.find(a => a.uid === cardUid);
@@ -3122,14 +3220,19 @@ export function reduceOngoingDetachedEvent(
         return { ...base, ongoingActions: filteredOngoing, minions: filteredMinions };
     });
     // 行动卡回所有者弃牌堆；Clyde 2.0 可把附着在同基地己方随从上的行动改为收入手牌。
-    const detachedOwner = state.players[ownerId];
+    const playersAfterStoredCleanup = defId === 'munchkin_thieves_secret_stash'
+        && reason !== 'munchkin_thieves_secret_stash_talent'
+        ? discardStoredCardsUnder(state.players, new Set([cardUid]))
+        : state.players;
+    const detachedOwner = playersAfterStoredCleanup[ownerId];
     if (!detachedOwner) return { ...state, bases: newBases };
-    const detachedCard: CardInstance = { uid: cardUid, defId, type: 'action', owner: ownerId };
+    const provenance = detachedAttachedAction?.provenance ?? detachedOngoing?.provenance;
+    const detachedCard: CardInstance = { uid: cardUid, defId, type: 'action', owner: ownerId, ...(provenance ? { provenance } : {}) };
     if (detachedAttachedAction && isHalfTheBattleGalWomanTemporaryAction(detachedAttachedAction)) {
         return {
             ...state,
             bases: newBases,
-            players: placeAttachedActionLeavingPlay(state.players, detachedAttachedAction, 'discard', { state, host: detachedAttachedHost }),
+            players: placeAttachedActionLeavingPlay(playersAfterStoredCleanup, detachedAttachedAction, 'discard', { state, host: detachedAttachedHost }),
         };
     }
     if (clydeReturnControllerId) {
@@ -3160,9 +3263,9 @@ export function reduceOngoingDetachedEvent(
         ...state,
         bases: newBases,
         players: {
-            ...state.players,
+            ...playersAfterStoredCleanup,
             [ownerId]: destinationZone === 'hand'
-                ? { ...detachedOwner, hand: [...detachedOwner.hand, detachedCard] }
+            ? { ...detachedOwner, hand: [...detachedOwner.hand, detachedCard] }
                 : { ...detachedOwner, discard: [...detachedOwner.discard, detachedCard] },
         },
     };
@@ -3199,6 +3302,7 @@ export function reduceMinionMovedEvent(
                     powerModifier: 0,
                     tempPowerModifier: 0,
                     talentUsed: false,
+                    movedToBaseThisTurn: { turnNumber: state.turnNumber, baseIndex: resolvedToBaseIndex },
                     attachedActions: [],
                 };
                 // 从弃牌堆移除
@@ -3237,6 +3341,7 @@ export function reduceMinionMovedEvent(
                     powerModifier: 0,
                     tempPowerModifier: 0,
                     talentUsed: false,
+                    movedToBaseThisTurn: { turnNumber: state.turnNumber, baseIndex: resolvedToBaseIndex },
                     attachedActions: [],
                 };
                 const newDeck = [...player.deck];
@@ -3262,13 +3367,17 @@ export function reduceMinionMovedEvent(
         const movedMinionWithMetadata = hasPassengers
             ? {
                 ...movedMinion,
+                movedToBaseThisTurn: { turnNumber: state.turnNumber, baseIndex: resolvedToBaseIndex },
                 metadata: {
                     ...(movedMinion.metadata ?? {}),
                     passengersOriginalBaseIndex: fromBaseIndex,
                     passengersMovedTurnNumber: state.turnNumber,
                 },
             }
-            : movedMinion;
+            : {
+                ...movedMinion,
+                movedToBaseThisTurn: { turnNumber: state.turnNumber, baseIndex: resolvedToBaseIndex },
+            };
         // Stakeout POD: moving away reduces that player's power on fromBaseIndex
         const basePowerDecreasedPlayersThisTurn = {
             ...(state.basePowerDecreasedPlayersThisTurn ?? {}),
@@ -3359,7 +3468,7 @@ export function reduceCardsDrawnEvent(
     state: SmashUpCore,
     event: CardsDrawnEvent,
 ): SmashUpCore {
-    const { playerId, cardUids } = event.payload;
+    const { playerId, cardUids, discardCardUids, discardInstead } = event.payload;
     const player = state.players[playerId];
     const drawnCards: CardInstance[] = [];
     let newDeck = [...player.deck];
@@ -3370,16 +3479,21 @@ export function reduceCardsDrawnEvent(
             newDeck = [...newDeck.slice(0, idx), ...newDeck.slice(idx + 1)];
         }
     }
+    const discardUids = new Set(discardInstead ? cardUids : discardCardUids ?? []);
+    const toHand = drawnCards.filter(card => !discardUids.has(card.uid));
+    const toDiscard = drawnCards.filter(card => discardUids.has(card.uid));
+    const players = {
+        ...state.players,
+        [playerId]: { ...player, hand: [...player.hand, ...toHand], deck: newDeck },
+    };
+    for (const card of toDiscard) {
+        const ownerId = players[card.owner] ? card.owner : playerId;
+        const owner = players[ownerId];
+        players[ownerId] = { ...owner, discard: [...owner.discard, card] };
+    }
     return {
         ...state,
-        players: {
-            ...state.players,
-            [playerId]: {
-                ...player,
-                hand: [...player.hand, ...drawnCards],
-                deck: newDeck,
-            },
-        },
+        players,
     };
 }
 
@@ -3465,7 +3579,7 @@ export function reduceMadnessDrawnEvent(
     state: SmashUpCore,
     event: MadnessDrawnEvent,
 ): SmashUpCore {
-    const { playerId, count, cardUids } = event.payload;
+    const { playerId, count, cardUids, discardInstead } = event.payload;
     const player = state.players[playerId];
     if (!player || !state.madnessDeck) return state;
     // 从疯狂牌库取出 count 张，生成卡牌实例放入玩家手牌
@@ -3486,7 +3600,9 @@ export function reduceMadnessDrawnEvent(
             ...state.players,
             [playerId]: {
                 ...player,
-                hand: [...player.hand, ...madnessCards],
+                ...(discardInstead
+                    ? { discard: [...player.discard, ...madnessCards] }
+                    : { hand: [...player.hand, ...madnessCards] }),
             },
         },
     };
@@ -3978,6 +4094,29 @@ export function reduceLimitModifiedEvent(
     const player = state.players[playerId];
     if (playTiming === 'immediate') {
         return state;
+    }
+    if (limitType === 'flexibleCard') {
+        if (delta <= 0) return state;
+        return {
+            ...state,
+            players: {
+                ...state.players,
+                [playerId]: {
+                    ...player,
+                    minionLimit: player.minionLimit + delta,
+                    actionLimit: player.actionLimit + delta,
+                    flexibleExtraCardQuotas: [
+                        ...(player.flexibleExtraCardQuotas ?? []),
+                        {
+                            remaining: delta,
+                            ...(event.payload.excludedCardDefIds?.length
+                                ? { excludedCardDefIds: [...event.payload.excludedCardDefIds] }
+                                : {}),
+                        },
+                    ],
+                },
+            },
+        };
     }
     if (limitType === 'action' && restrictToCardUid !== undefined) {
         const existing = player.specificExtraActionPlays ?? [];
@@ -4928,6 +5067,7 @@ export function reduce(state: SmashUpCore, event: SmashUpEvent): SmashUpCore {
                 candidateDefId,
                 candidateOwnerId,
                 candidateZone,
+                sourceCardDestination,
             } = (event as MinionSwappedEvent).payload;
             const sourceBase = state.bases[sourceBaseIndex];
             const sourceMinion = sourceBase?.minions.find(minion =>
@@ -4967,6 +5107,7 @@ export function reduce(state: SmashUpCore, event: SmashUpEvent): SmashUpCore {
             const detached = detachCardUidFromBases(state.bases, sourceMinionUid);
             let updatedPlayers = { ...state.players };
             const updateSourceOwnerZone = (player: PlayerState): PlayerState => {
+                if (sourceCardDestination === 'discard') return { ...player, discard: [...player.discard, sourceCard] };
                 if (candidateZone === 'hand') return { ...player, hand: [...player.hand, sourceCard] };
                 if (candidateZone === 'deck') return { ...player, deck: [...player.deck, sourceCard] };
                 return { ...player, discard: [...player.discard, sourceCard] };
@@ -5226,6 +5367,7 @@ export function reduce(state: SmashUpCore, event: SmashUpEvent): SmashUpCore {
                             defId: ongoing.defId,
                             type: getCardDef(ongoing.defId)?.type ?? 'action',
                             owner: ongoing.ownerId,
+                            ...(ongoing.provenance ? { provenance: ongoing.provenance } : {}),
                         };
                         return { ...base, ongoingActions: base.ongoingActions.filter(candidate => candidate.uid !== cardUid) };
                     }
@@ -5241,6 +5383,7 @@ export function reduce(state: SmashUpCore, event: SmashUpEvent): SmashUpCore {
                                 defId: attached.defId,
                                 type: getCardDef(attached.defId)?.type ?? 'action',
                                 owner: attached.ownerId,
+                                ...(attached.provenance ? { provenance: attached.provenance } : {}),
                             };
                             return {
                                 ...minion,
@@ -5349,6 +5492,9 @@ export function reduce(state: SmashUpCore, event: SmashUpEvent): SmashUpCore {
                     [playerId]: {
                         ...player,
                         storedCards: nextStoredCards,
+                        ...(lastRemoved && target.reason === 'backtimers_stasis'
+                            ? { backtimersLastStasisCounterRemovedTurn: state.turnNumber ?? 0 }
+                            : {}),
                     },
                 },
             };
@@ -5385,7 +5531,9 @@ export function reduce(state: SmashUpCore, event: SmashUpEvent): SmashUpCore {
                     discard: [...destinationPlayer.discard, releasedCard],
                 };
             } else if (destination === 'hand' && destinationPlayer) {
-                players[destinationPlayerId] = { ...destinationPlayer, hand: [...destinationPlayer.hand, releasedCard] };
+                players[destinationPlayerId] = isPlayerHandAdditionRestricted(state, destinationPlayerId)
+                    ? { ...destinationPlayer, discard: [...destinationPlayer.discard, releasedCard] }
+                    : { ...destinationPlayer, hand: [...destinationPlayer.hand, releasedCard] };
             }
             return {
                 ...state,
@@ -5477,7 +5625,7 @@ export function reduce(state: SmashUpCore, event: SmashUpEvent): SmashUpCore {
         }
 
         case SU_EVENTS.MUNCHKIN_TREASURES_DRAWN: {
-            const { playerId, count, treasureUids } = (event as MunchkinTreasuresDrawnEvent).payload;
+            const { playerId, count, treasureUids, discardInstead } = (event as MunchkinTreasuresDrawnEvent).payload;
             const player = state.players[playerId];
             if (!player || !state.treasureDeck || count <= 0) return state;
             const drawCount = Math.min(count, state.treasureDeck.length);
@@ -5495,7 +5643,9 @@ export function reduce(state: SmashUpCore, event: SmashUpEvent): SmashUpCore {
                     ...state.players,
                     [playerId]: {
                         ...player,
-                        hand: [...player.hand, ...drawnTreasures],
+                        ...(discardInstead
+                            ? { discard: [...player.discard, ...drawnTreasures] }
+                            : { hand: [...player.hand, ...drawnTreasures] }),
                     },
                 },
             };
@@ -5516,7 +5666,7 @@ export function reduce(state: SmashUpCore, event: SmashUpEvent): SmashUpCore {
         }
 
         case SU_EVENTS.MUNCHKIN_TREASURE_RECOVERED_FROM_DISCARD: {
-            const { playerId, defId, treasureUid } = (event as MunchkinTreasureRecoveredFromDiscardEvent).payload;
+            const { playerId, defId, treasureUid, discardInstead } = (event as MunchkinTreasureRecoveredFromDiscardEvent).payload;
             const player = state.players[playerId];
             const treasureDiscard = state.treasureDiscard ?? [];
             const discardIndex = treasureDiscard.indexOf(defId);
@@ -5540,7 +5690,9 @@ export function reduce(state: SmashUpCore, event: SmashUpEvent): SmashUpCore {
                     ...state.players,
                     [playerId]: {
                         ...player,
-                        hand: [...player.hand, recoveredTreasure],
+                        ...(discardInstead
+                            ? { discard: [...player.discard, recoveredTreasure] }
+                            : { hand: [...player.hand, recoveredTreasure] }),
                     },
                 },
             };
@@ -5553,6 +5705,7 @@ export function reduce(state: SmashUpCore, event: SmashUpEvent): SmashUpCore {
                 deckIndex,
                 treasureUid,
                 shuffledDeckDefIds,
+                discardInstead,
             } = (event as MunchkinTreasureFoundFromDeckEvent).payload;
             const player = state.players[playerId];
             const treasureDeck = state.treasureDeck ?? [];
@@ -5588,7 +5741,9 @@ export function reduce(state: SmashUpCore, event: SmashUpEvent): SmashUpCore {
                     ...state.players,
                     [playerId]: {
                         ...player,
-                        hand: [...player.hand, foundTreasure],
+                        ...(discardInstead
+                            ? { discard: [...player.discard, foundTreasure] }
+                            : { hand: [...player.hand, foundTreasure] }),
                     },
                 },
             };
@@ -5598,7 +5753,7 @@ export function reduce(state: SmashUpCore, event: SmashUpEvent): SmashUpCore {
             return reduceMunchkinTreasureRewardRevealedEvent(state, event as MunchkinTreasureRewardRevealedEvent);
 
         case SU_EVENTS.MUNCHKIN_TREASURE_REWARD_CLAIMED: {
-            const { playerId, treasureUid } = (event as MunchkinTreasureRewardClaimedEvent).payload;
+            const { playerId, treasureUid, discardInstead } = (event as MunchkinTreasureRewardClaimedEvent).payload;
             const pending = state.pendingMunchkinTreasureReward;
             const player = state.players[playerId];
             if (!pending || !player) return state;
@@ -5615,10 +5770,9 @@ export function reduce(state: SmashUpCore, event: SmashUpEvent): SmashUpCore {
                     ...state.players,
                     [playerId]: {
                         ...player,
-                        hand: [
-                            ...player.hand,
-                            buildMunchkinTreasureCard(claimed.defId, claimed.uid, playerId),
-                        ],
+                        ...(discardInstead
+                            ? { discard: [...player.discard, buildMunchkinTreasureCard(claimed.defId, claimed.uid, playerId)] }
+                            : { hand: [...player.hand, buildMunchkinTreasureCard(claimed.defId, claimed.uid, playerId)] }),
                     },
                 },
             };

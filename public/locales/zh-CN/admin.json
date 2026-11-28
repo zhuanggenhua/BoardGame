@@ -1,4 +1,12 @@
 {
+  "feedbackSources": {
+    "home": "返回首页",
+    "title": "游戏来源",
+    "all": "全部",
+    "platform": "平台游戏",
+    "external": "外部游戏",
+    "externalFeedback": "外部游戏反馈"
+  },
   "feedback": {
     "title": "反馈管理",
     "count": "{{count}} 条",

@@ -20,6 +20,7 @@ export interface ExternalGameFields {
     url: string;
     category: string;
     gameMode?: import('./gameCategories').GameMode;
+    bestPlayers?: number[];
     minPlayers?: number;
     maxPlayers?: number;
     durationMinutes?: number;
@@ -31,6 +32,7 @@ export interface ExternalGameFields {
 export type EmbedStatus = 'unknown' | 'allowed' | 'blocked';
 export interface ExternalGame extends ExternalGameFields {
     webZipName?: string;
+    directLink?: boolean;
     roomProtocol?: 1;
     roomSetup?: ExternalRoomSetup;
     roomAdapter?: 'vale-webrtc';

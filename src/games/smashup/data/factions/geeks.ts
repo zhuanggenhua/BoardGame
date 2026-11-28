@@ -121,6 +121,7 @@ export const GEEKS_ACTIONS: ActionCardDef[] = [
         nameEn: 'Control Minion',
         faction: FACTION,
         playNeedsMinion: true,
+        playTargetMinionController: 'opponent',
         count: 1,
         previewRef: { type: 'atlas', atlasId: ATLAS, index: 35 },
     },

@@ -17,6 +17,8 @@ type ReviewStats = {
     negative: number;
     total: number;
     rate: number;
+    starCount: number;
+    averageStars: number | null;
 };
 
 type CreateReviewResult =
@@ -30,7 +32,8 @@ type DeleteReviewResult =
 type ReviewLean = {
     _id: Types.ObjectId;
     user: Types.ObjectId;
-    isPositive: boolean;
+    isPositive?: boolean;
+    starRating?: number;
     content?: string;
     createdAt: Date;
 };
@@ -44,6 +47,7 @@ const isValidStats = (value: unknown): value is ReviewStats => {
         && typeof stats.negative === 'number'
         && typeof stats.total === 'number'
         && typeof stats.rate === 'number'
+        && typeof stats.starCount === 'number'
     );
 };
 
@@ -97,14 +101,19 @@ export class ReviewService {
             return cached;
         }
 
-        const [positive, negative] = await Promise.all([
+        const [positive, negative, starStats] = await Promise.all([
             this.reviewModel.countDocuments({ gameId, isPositive: true }),
             this.reviewModel.countDocuments({ gameId, isPositive: false }),
+            this.reviewModel.aggregate<{ count: number; average: number }>([
+                { $match: { gameId, starRating: { $gte: 1, $lte: 5 } } },
+                { $group: { _id: null, count: { $sum: 1 }, average: { $avg: '$starRating' } } },
+            ]),
         ]);
 
         const total = positive + negative;
         const rate = total > 0 ? Math.round((positive / total) * 100) : 0;
-        const stats: ReviewStats = { gameId, positive, negative, total, rate };
+        const starCount = starStats[0]?.count ?? 0;
+        const stats: ReviewStats = { gameId, positive, negative, total: total + starCount, rate, starCount, averageStars: starCount ? starStats[0].average : null };
 
         await this.cacheManager.set(key, stats, REVIEW_STATS_TTL_SECONDS);
         return stats;
@@ -117,7 +126,7 @@ export class ReviewService {
         return this.toReviewResponse(review, user);
     }
 
-    async createOrUpdateReview(gameId: string, userId: string, isPositive: boolean, content?: string): Promise<CreateReviewResult> {
+    async createOrUpdateReview(gameId: string, userId: string, isPositive: boolean | undefined, content?: string, starRating?: number): Promise<CreateReviewResult> {
         const normalizedContent = this.normalizeContent(content);
 
         if (normalizedContent && normalizedContent.length > 500) {
@@ -130,14 +139,16 @@ export class ReviewService {
 
         let reviewDoc = await this.reviewModel.findOne({ gameId, user: userId });
         if (reviewDoc) {
-            reviewDoc.isPositive = isPositive;
+            reviewDoc.isPositive = starRating == null ? isPositive : undefined;
+            reviewDoc.starRating = starRating;
             reviewDoc.content = normalizedContent;
             reviewDoc = await reviewDoc.save();
         } else {
             reviewDoc = await this.reviewModel.create({
                 gameId,
                 user: userId,
-                isPositive,
+                isPositive: starRating == null ? isPositive : undefined,
+                starRating,
                 content: normalizedContent,
             });
         }
@@ -198,6 +209,7 @@ export class ReviewService {
             id: review._id.toString(),
             user,
             isPositive: review.isPositive,
+            starRating: review.starRating,
             content: review.content,
             createdAt: review.createdAt,
         };

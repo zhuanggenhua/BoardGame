@@ -679,6 +679,12 @@ const handleTokenConsumed: EventHandler<Extract<DiceThroneEvent, { type: 'TOKEN_
         delete sneakGainedTurn[playerId];
     }
 
+    let taijiGainedThisTurn = state.taijiGainedThisTurn;
+    if (tokenId === TOKEN_IDS.TAIJI && taijiGainedThisTurn?.[playerId] !== undefined) {
+        const consumed = Math.max(0, (player.tokens[tokenId] ?? 0) - newTotal);
+        taijiGainedThisTurn = { ...taijiGainedThisTurn, [playerId]: Math.max(0, taijiGainedThisTurn[playerId] - consumed) };
+    }
+
     let treantSpiritSpentThisTurn = state.treantSpiritSpentThisTurn;
     let passiveActionUsedThisTurn = state.passiveActionUsedThisTurn;
     if (
@@ -713,6 +719,7 @@ const handleTokenConsumed: EventHandler<Extract<DiceThroneEvent, { type: 'TOKEN_
             [playerId]: { ...player, tokens: { ...player.tokens, [tokenId]: newTotal } },
         },
         sneakGainedTurn,
+        taijiGainedThisTurn,
         treantSpiritSpentThisTurn,
         passiveActionUsedThisTurn,
     };
@@ -857,6 +864,16 @@ const handleChoiceResolved: EventHandler<Extract<DiceThroneEvent, { type: 'CHOIC
             const currentAmount = player.tokens[tokenId] || 0;
             const nextAmount = Math.max(0, Math.min(currentAmount + value, maxStacks));
             playerUpdates = { tokens: { ...player.tokens, [tokenId]: nextAmount } };
+            if (tokenId === TOKEN_IDS.TAIJI && nextAmount !== currentAmount) {
+                const currentGained = resultState.taijiGainedThisTurn?.[playerId] ?? 0;
+                resultState = {
+                    ...resultState,
+                    taijiGainedThisTurn: {
+                        ...(resultState.taijiGainedThisTurn ?? {}),
+                        [playerId]: Math.max(0, currentGained + nextAmount - currentAmount),
+                    },
+                };
+            }
         } else if (statusId && !shouldSkipGenericStatusDelta && hasValidChoiceDelta && allowGenericChoiceDelta) {
             const def = state.tokenDefinitions.find(e => e.id === statusId);
             const maxStacks = def?.stackLimit || 99;

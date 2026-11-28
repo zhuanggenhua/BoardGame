@@ -159,6 +159,16 @@ test('在线手牌满载时同一牌组的已出区仍可检视，相机独立�
     await page.screenshot({
         path: getEvidenceScreenshotPathInDirectory(run.stagingDir, '01-出牌区满载与常驻技能区', { requireChineseName: true }),
     });
+    const scoreIntersectsCards = () => page.locator('[data-fate-victory-seat]').evaluateAll(nodes => nodes.some(node => {
+        const mark = node.getBoundingClientRect();
+        return Array.from(document.querySelectorAll('.fd-runtime-hand-grid .fd-runtime-card-shell')).some(card => {
+            const box = card.getBoundingClientRect();
+            return mark.left < box.right && mark.right > box.left && mark.top < box.bottom && mark.bottom > box.top;
+        });
+    }));
+    expect(await scoreIntersectsCards(), '满载已出牌不能遮住比分标记').toBe(false);
+    expect(await page.locator('.fd-runtime-seat-summary > span').evaluateAll(nodes =>
+        nodes.every(node => node.scrollWidth <= node.clientWidth + 1)), '对手的战果、魔力和手牌数均不能截断').toBe(true);
     for (const index of [0, 1, 5, 11]) {
         const card = played.nth(index);
         if (index > 0) await played.nth(index - 1).hover({ position: { x: 8, y: 60 }, timeout: 8_000 });
@@ -178,7 +188,39 @@ test('在线手牌满载时同一牌组的已出区仍可检视，相机独立�
         await expect(page.getByTestId('fate-runtime-inspection')).toHaveCount(0);
         expect((await read()).core.players['0']).toEqual(actor);
     }
+    // 玩家真实移动到牌面中部时，核对鼠标指向的牌、悬浮预览与实际检视属于同一对象。
+    const source = played.nth(5);
+    await source.hover({ position: { x: 8, y: 60 } });
+    const sourceBox = (await source.boundingBox())!;
+    const center = { x: sourceBox.x + sourceBox.width / 2, y: sourceBox.y + sourceBox.height / 2 };
+    await page.mouse.move(center.x, center.y, { steps: 12 });
+    const pointed = await page.evaluate(({ x, y }) => {
+        const card = document.elementFromPoint(x, y)?.closest<HTMLButtonElement>('[data-card-zone="active"]');
+        return card ? { id: card.dataset.cardId, label: card.getAttribute('aria-label') } : null;
+    }, center);
+    expect(pointed?.id).toBeTruthy();
+    const pointedCard = page.locator(`[data-card-zone="active"][data-card-id="${pointed!.id}"]`);
+    await expect(pointedCard).toBeVisible();
+    const title = pointed!.label!.replace(/^(检视|发动)\s+/, '');
+    await expect(page.getByTestId('fate-inspection-card-face').locator(`[title="${title}"]`)).toBeVisible();
+    await expect.poll(() => page.locator('.fd-runtime-hand-grid .fd-card-inspect').evaluateAll(nodes =>
+        nodes.filter(node => Number(getComputedStyle(node).opacity) > 0.5).length)).toBe(1);
+    await page.screenshot({ path: getEvidenceScreenshotPathInDirectory(run.stagingDir, '03-鼠标移动后实际指向的出牌', { requireChineseName: true }) });
+    await page.mouse.click(center.x, center.y, { button: 'right' });
+    await expect(page.getByRole('dialog', { name: `${title}卡牌检视` })).toBeVisible();
+    await page.keyboard.press('Escape');
     expect(await world.evaluate(node => getComputedStyle(node).transform)).toBe(before);
+    await page.setViewportSize({ width: 1100, height: 660 });
+    await page.getByRole('button', { name: '复位', exact: true }).click();
+    console.log('[Fate 受限桌面尺寸]', await page.evaluate(() => {
+        const bounds = (selector: string) => {
+            const rect = document.querySelector(selector)?.getBoundingClientRect();
+            return rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null;
+        };
+        return { viewport: [innerWidth, innerHeight], table: bounds('.fd-runtime-table'), map: bounds('.fd-runtime-map'), dock: bounds('.fd-victory-dock') };
+    }));
+    await page.screenshot({ path: getEvidenceScreenshotPathInDirectory(run.stagingDir, '04-受限桌面满载牌区与比分', { requireChineseName: true }) });
+    expect(await scoreIntersectsCards(), '1100×660 满载牌不能遮住比分标记').toBe(false);
     await writeFile(join(run.stagingDir, '在线满载牌区.json'), JSON.stringify({
         scope: '同一真实牌组的十二张作为布局压力代表态，牌实例不重复。',
         sourceIdentity: await captureEvidenceSourceIdentity(page, 'fate-domination'),

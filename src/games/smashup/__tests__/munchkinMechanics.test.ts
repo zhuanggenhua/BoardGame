@@ -9,6 +9,7 @@ import { initAllAbilities, resetAbilityInit } from '../abilities';
 import { getBaseDef, getCardDef } from '../data/cards';
 import { validate } from '../domain/commands';
 import { execute, reduce } from '../domain/reducer';
+import { readActionBodyOrigin, readActionEffectOrigin, readActionResolutionOrigin } from '../domain/actionEffectProvenance';
 import { startSmashUpReactionSession } from '../domain/reactionSession';
 import { createScoringBaseRef, createScoringSession, setScoringSession } from '../domain/scoringSession';
 import {
@@ -23,6 +24,8 @@ import { collectTriggers, fireTriggers, isCardSuppressed, isMinionProtected } fr
 import { triggerBaseAbility } from '../domain/baseAbilities';
 import { SU_COMMANDS, SU_EVENTS, type BaseReplacedEvent, type CardsDiscardedEvent, type CardsDrawnEvent, type LimitModifiedEvent, type MunchkinTreasureFoundFromDeckEvent, type MunchkinTreasureRecoveredFromDiscardEvent, type MunchkinTreasuresDrawnEvent, type MunchkinTreasuresMilledEvent, type PowerCounterAddedEvent, type SmashUpCore, type TempPowerAddedEvent, type VpAwardedEvent } from '../domain/types';
 import {
+    getFirstPrompt,
+    getPromptOptions,
     getOptionalSimpleChoicePrompt,
     getSimpleChoicePrompt,
     makeBase,
@@ -996,6 +999,7 @@ describe('Smash Up Munchkin 怪物基础机制', () => {
             'munchkin_treasure_1201',
         ]);
         expect(result.finalState.core.players['0'].discard.map(card => card.uid)).not.toContain('finder-1');
+        expect(result.finalState.core.resolvingActions?.map(entry => entry.card.uid) ?? []).not.toContain('finder-1');
         expect(result.finalState.core.treasureDiscard).toEqual([]);
         expect(result.finalState.core.treasureDeck).toEqual([
             'munchkin_treasure_tiger_steed',
@@ -1225,6 +1229,17 @@ describe('Smash Up Munchkin 怪物基础机制', () => {
         ]);
 
         const selectedOptionIds = prompt.options.map((option: any) => option.id);
+        const restored = respondToPromptOptions(
+            JSON.parse(JSON.stringify(played.finalState)),
+            selectedOptionIds,
+            '0',
+            fixedRandom,
+        );
+        expect(restored.success).toBe(true);
+        expect(restored.events.find(event => event.type === SU_EVENTS.CARDS_DISCARDED)?.payload).toEqual({
+            playerId: '0', cardUids: ['discard-a', 'discard-b'],
+        });
+        expect(restored.events.some(event => event.type === SU_EVENTS.MUNCHKIN_TREASURES_DRAWN)).toBe(true);
         const resolved = respondToPromptOptions(
             played.finalState,
             selectedOptionIds,
@@ -1251,9 +1266,9 @@ describe('Smash Up Munchkin 怪物基础机制', () => {
             sourceDefId: 'munchkin_dwarves_anything_for_money',
         });
         expect(resolved.finalState.core.players['0'].discard.map(card => card.uid)).toEqual([
-            'money-1',
             'discard-a',
             'discard-b',
+            'money-1',
         ]);
         expect(resolved.finalState.core.players['0'].hand).toEqual([
             expect.objectContaining({
@@ -1417,7 +1432,19 @@ describe('Smash Up Munchkin 怪物基础机制', () => {
             'treasure-minion-b',
         ]);
         expect(playedSecond.finalState.core.players['0'].hand.map(card => card.uid)).toEqual(['non-treasure']);
-        expect(playedSecond.finalState.core.players['0'].discard.map(card => card.uid)).toEqual(['cash-out-1']);
+        expect(playedSecond.finalState.core.players['0'].discard.map(card => card.uid)).not.toContain('cash-out-1');
+        expect(playedSecond.finalState.core.resolvingActions?.some(entry => entry.card.uid === 'cash-out-1')).toBe(true);
+        const tigerSnapshot = JSON.parse(JSON.stringify(playedSecond.finalState));
+        const skippedTiger = respondToPromptOption(tigerSnapshot, option => option.value?.skip === true, '跳过虎骑的入场能力', '0', fixedRandom);
+        expect(skippedTiger.success, skippedTiger.error).toBe(true);
+        expect(skippedTiger.finalState.core.players['0'].discard.map(card => card.uid)).toEqual(['cash-out-1']);
+        const destroyed = respondToPromptOption(JSON.parse(JSON.stringify(playedSecond.finalState)), option => option.value?.minionUid === 'treasure-minion-a', '虎骑摧毁随从', '0', fixedRandom);
+        expect(destroyed.success, destroyed.error).toBe(true);
+        const destruction = destroyed.events.find(event => event.type === SU_EVENTS.MINION_DESTROYED && event.payload.minionUid === 'treasure-minion-a');
+        expect(destruction).toBeDefined();
+        expect(readActionEffectOrigin(destruction)).toBeUndefined();
+        expect(readActionBodyOrigin(destruction)?.cardUid).toBe('cash-out-1');
+        expect(readActionResolutionOrigin(destruction)?.cardUid).toBe('cash-out-1');
         expect(getOptionalSimpleChoicePrompt(playedSecond.finalState, 'smashup_immediate_extra_minion')).toBeUndefined();
     });
 
@@ -1580,7 +1607,8 @@ describe('Smash Up Munchkin 怪物基础机制', () => {
             playTiming: 'immediate',
             restrictToCardUid: 'munchkin_treasure_1650',
         });
-        expect(activated.finalState.core.players['0'].discard.map(card => card.uid)).toEqual(['cunning-1']);
+        expect(activated.finalState.core.players['0'].discard.map(card => card.uid)).not.toContain('cunning-1');
+        expect(activated.finalState.core.resolvingActions?.some(entry => entry.card.uid === 'cunning-1')).toBe(true);
         expect(activated.finalState.core.players['0'].hand).toContainEqual(expect.objectContaining({
             uid: 'munchkin_treasure_1650',
             defId: 'munchkin_treasure_wishing_ring',
@@ -2033,7 +2061,8 @@ describe('Smash Up Munchkin 怪物基础机制', () => {
             defId: 'munchkin_treasure_spiky_boots',
             owner: '0',
         }));
-        expect(choseTreasure.finalState.core.players['0'].discard.map(card => card.uid)).toContain('salvage-1');
+        expect(choseTreasure.finalState.core.players['0'].discard.map(card => card.uid)).not.toContain('salvage-1');
+        expect(choseTreasure.finalState.core.resolvingActions?.some(entry => entry.card.uid === 'salvage-1')).toBe(true);
         expect(choseTreasure.finalState.core.players['0'].actionsPlayed).toBe(1);
         expect(choseTreasure.finalState.core.players['0'].actionLimit).toBe(1);
 
@@ -2070,6 +2099,7 @@ describe('Smash Up Munchkin 怪物基础机制', () => {
         expect(afterAttach.bases[0].minions[1].attachedActions).toEqual([]);
         expect(afterAttach.bases[1].minions[0].attachedActions).toEqual([]);
         expect(afterAttach.players['0'].hand).toEqual([]);
+        expect(afterAttach.players['0'].discard.map(card => card.uid)).toContain('salvage-1');
         expect(getOptionalSimpleChoicePrompt(attached.finalState, 'smashup_immediate_extra_action')).toBeUndefined();
     });
 
@@ -4197,6 +4227,68 @@ describe('Smash Up Munchkin 怪物基础机制', () => {
         ]);
         expect(played.finalState.core.players['0'].discard.map(card => card.uid)).toContain('out-of-nowhere-1');
     });
+    it('手牌特殊行动激活只产生一次行动出牌事实', () => {
+        const core = makeState({
+            bases: [makeBase({ defId: 'base_the_mines', minions: [makeMinion('scorer', 'munchkin_warriors_big_hero', '0', 20)] })],
+            players: {
+                '0': { ...makeState().players['0'], hand: [
+                    makeCard('last-special', 'munchkin_halflings_last_call', 'action', '0'),
+                    makeCard('hireling', 'pirate_first_mate', 'minion', '0'),
+                ] },
+                '1': makeState().players['1'],
+            },
+        });
+        const result = runCommand(attachBeforeScoringWindow(core, 0), {
+            type: SU_COMMANDS.ACTIVATE_SPECIAL, playerId: '0', payload: { handCardUid: 'last-special', baseIndex: 0 },
+        }, fixedRandom);
+        expect(result.success, result.error).toBe(true);
+        expect(result.events.filter(event => event.type === SU_EVENTS.ACTION_PLAYED && event.payload.cardUid === 'last-special')).toHaveLength(1);
+        expect(result.events).toContainEqual(expect.objectContaining({
+            type: SU_EVENTS.ACTION_PLAYED,
+            payload: expect.objectContaining({ cardUid: 'last-special', targetBaseIndex: 0, consumesNormalLimit: false }),
+        }));
+        expect(result.finalState.core.resolvingActions?.filter(entry => entry.card.uid === 'last-special')).toHaveLength(1);
+    });
+
+    it('计分前激活手牌特殊行动时，反制先于其随从选择', () => {
+        const core = makeState({
+            bases: [makeBase({ defId: 'base_the_mines', minions: [makeMinion('scorer', 'munchkin_warriors_big_hero', '0', 20)] })],
+            players: {
+                '0': { ...makeState().players['0'], hand: [
+                    makeCard('last-special', 'munchkin_halflings_last_call', 'action', '0'),
+                    makeCard('hireling', 'pirate_first_mate', 'minion', '0'),
+                ] },
+                '1': { ...makeState().players['1'], hand: [makeCard('counter', 'geeks_force_of_wil', 'action', '1')] },
+            },
+        });
+        const result = runCommand(attachBeforeScoringWindow(core, 0), {
+            type: SU_COMMANDS.ACTIVATE_SPECIAL, playerId: '0', payload: { handCardUid: 'last-special', baseIndex: 0 },
+        }, fixedRandom);
+        expect(result.success, result.error).toBe(true);
+        expect(getOptionalSimpleChoicePrompt(result.finalState, 'munchkin_halflings_last_call_choose_minion')).toBeUndefined();
+        const prompt = getFirstPrompt(result.finalState);
+        expect(prompt.playerId).toBe('1');
+        expect(getPromptOptions(prompt).some((option: any) => option.value?.cardUid === 'counter')).toBe(true);
+        const snapshot = JSON.parse(JSON.stringify(result.finalState));
+        const passed = respondToPromptOption(snapshot, option => option.value?.pass === true, '让过反制', '1', fixedRandom);
+        expect(passed.success, passed.error).toBe(true);
+        expect(getOptionalSimpleChoicePrompt(passed.finalState, 'munchkin_halflings_last_call_choose_minion')).toBeDefined();
+        const chosen = respondToPromptOption(passed.finalState, option => option.value?.cardUid === 'hireling', '选择随从', '0', fixedRandom);
+        expect(chosen.success, chosen.error).toBe(true);
+        expect(chosen.finalState.core.bases[0].minions.filter(minion => minion.uid === 'hireling')).toHaveLength(1);
+        const countered = respondToPromptOption(JSON.parse(JSON.stringify(result.finalState)), option => option.value?.cardUid === 'counter', '反制特殊行动', '1', fixedRandom);
+        expect(countered.success, countered.error).toBe(true);
+        expect(getOptionalSimpleChoicePrompt(countered.finalState, 'munchkin_halflings_last_call_choose_minion')).toBeUndefined();
+        expect(countered.finalState.core.bases[0].minions.some(minion => minion.uid === 'hireling')).toBe(false);
+        const finalizedIndex = countered.events.findIndex(event => event.type === SU_EVENTS.ACTION_RESOLUTION_FINALIZED && event.payload.instanceId.startsWith('last-special:'));
+        const reshuffledIndex = countered.events.findIndex(event => event.type === SU_EVENTS.DECK_RESHUFFLED);
+        expect(finalizedIndex).toBeGreaterThanOrEqual(0);
+        expect(reshuffledIndex).toBeGreaterThan(finalizedIndex);
+        const player = countered.finalState.core.players['0'];
+        expect([...player.hand, ...player.deck, ...player.discard].filter(card => card.uid === 'last-special')).toHaveLength(1);
+        expect(countered.finalState.core.resolvingActions?.some(entry => entry.card.uid === 'last-special') ?? false).toBe(false);
+    });
+
     it('最后通牒在计分前打出一个手牌随从到当前基地，并取消该随从能力', () => {
         const state = makeState({
             bases: [makeBase({
@@ -5049,8 +5141,8 @@ describe('Smash Up Munchkin 怪物基础机制', () => {
         });
         expect(resolved.finalState.core.bases[0].minions.map(minion => minion.uid)).toEqual(['target-high']);
         expect(resolved.finalState.core.players['0'].discard.map(card => card.uid)).toEqual([
-            'backstab-1',
             'treasure-1',
+            'backstab-1',
         ]);
 
         const noCostState = makeState({
@@ -5217,7 +5309,7 @@ describe('Smash Up Munchkin 怪物基础机制', () => {
                 cardUid: 'smuggling-1',
                 defId: 'munchkin_thieves_smuggling',
                 ownerId: '0',
-                reason: 'munchkin_thieves_smuggling',
+                reason: 'action_resolution_destination',
             }),
         }));
         expect(resolved.finalState.core.players['0'].vp).toBe(5);
@@ -5232,6 +5324,7 @@ describe('Smash Up Munchkin 怪物基础机制', () => {
         ]);
         expect(resolved.finalState.core.players['0'].discard).toEqual([]);
         expect(resolved.finalState.core.players['0'].hand).toEqual([]);
+        expect(resolved.finalState.core.resolvingActions?.map(entry => entry.card.uid) ?? []).not.toContain('smuggling-1');
 
         const blockedState = makeState({
             bases: [makeBase({ defId: 'base_the_mines' })],
@@ -5356,7 +5449,7 @@ describe('Smash Up Munchkin 盗贼剩余规则实现', () => {
         ]);
     });
 
-    it('秘密藏匿处作为基地持续行动，在该基地计分时额外加入两张宝藏奖励', () => {
+    it('秘密藏匿处不会改变基地计分时的怪物宝藏奖励', () => {
         const state = makeState({
             bases: [makeBase({
                 defId: 'base_the_mines',
@@ -5375,7 +5468,7 @@ describe('Smash Up Munchkin 盗贼剩余规则实现', () => {
             subtype: 'ongoing',
             ongoingTarget: 'base',
             playNeedsBase: true,
-            abilityTags: ['ongoing'],
+            abilityTags: ['ongoing', 'talent'],
         });
         const result = scoreBaseViaFlow(state, 0, [], '0', 10, fixedRandom);
         const revealEvent = result.events.find(event => event.type === SU_EVENTS.MUNCHKIN_TREASURE_REWARD_REVEALED);
@@ -5385,12 +5478,12 @@ describe('Smash Up Munchkin 盗贼剩余规则实现', () => {
             SU_EVENTS.MUNCHKIN_TREASURE_REWARD_REVEALED,
         );
 
-        expect(revealEvent).toMatchObject({
-            payload: expect.objectContaining({ count: 2, eligiblePlayerIds: ['0'] }),
-        });
-        expect(afterReveal.pendingMunchkinTreasureReward?.treasureCards.map(card => card.defId)).toEqual([
+        expect(revealEvent).toBeUndefined();
+        expect(afterReveal.pendingMunchkinTreasureReward).toBeUndefined();
+        expect(afterReveal.treasureDeck).toEqual([
             'munchkin_treasure_wishing_ring',
             'munchkin_treasure_dwarf_hireling',
+            'munchkin_treasure_bag_of_caltrops',
         ]);
     });
 

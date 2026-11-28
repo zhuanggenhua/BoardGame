@@ -15,6 +15,7 @@ import { AuthService } from '../src/modules/auth/auth.service';
 import { User, type UserDocument } from '../src/modules/auth/schemas/user.schema';
 import { UgcModule } from '../src/modules/ugc/ugc.module';
 import { ExternalGameRecord } from '../src/modules/ugc/schemas/external-game.schema';
+import { ExternalGamesService } from '../src/modules/ugc/external-games.service';
 import { GameSubmission } from '../src/modules/ugc/schemas/game-submission.schema';
 import { ExternalPlayRecord, type ExternalPlayDocument } from '../src/modules/ugc/schemas/external-play.schema';
 import { GlobalHttpExceptionFilter } from '../src/shared/filters/http-exception.filter';
@@ -72,6 +73,45 @@ describe('外链收录、作者认领与停留时间 HTTP 合同', () => {
         }
     });
 
+    it('旧罪案疑云大厅入口迁移为原站游戏入口，不覆盖用户修改', async () => {
+        const games = app.get<Model<ExternalGameRecord>>(getModelToken(ExternalGameRecord.name));
+        const id = 'external-link-detective';
+        await games.updateOne({ gameId: id }, { $set: {
+            url: 'https://skfriends.asia:666/', description: '在朋友们的桌游大厅选择罪案疑云。', published: false,
+            embedStatus: 'blocked', embedCheckedUrl: 'https://skfriends.asia:666/',
+        } });
+        await app.get(ExternalGamesService).onModuleInit();
+        expect((await api().get('/ugc/external-games').expect(200)).body.items).toContainEqual(expect.objectContaining({
+            gameId: id, url: 'https://skfriends.asia:666/?game=crime', published: true, directLink: true,
+        }));
+        await games.updateOne({ gameId: id }, { $set: { url: 'https://example.com/custom', published: false } });
+        await app.get(ExternalGamesService).onModuleInit();
+        expect(await games.findOne({ gameId: id }).lean()).toMatchObject({ url: 'https://example.com/custom', published: false });
+    });
+
+    it('矩阵潜袭旧入口迁移到对战大厅，同时保留用户自定义地址', async () => {
+        const games = app.get<Model<ExternalGameRecord>>(getModelToken(ExternalGameRecord.name));
+        const id = 'external-link-netrunner';
+        await games.updateOne({ gameId: id }, { $set: { url: 'https://play.sneakdoorbeta.net/', embedStatus: 'allowed', embedCheckedUrl: 'https://play.sneakdoorbeta.net/' } });
+        await app.get(ExternalGamesService).onModuleInit();
+        expect(await games.findOne({ gameId: id }).lean()).toMatchObject({ url: 'https://play.sneakdoorbeta.net/play', embedStatus: 'unknown' });
+        await games.updateOne({ gameId: id }, { $set: { url: 'https://example.com/custom' } });
+        await app.get(ExternalGamesService).onModuleInit();
+        expect(await games.findOne({ gameId: id }).lean()).toMatchObject({ url: 'https://example.com/custom' });
+    });
+
+    it('旧山中小屋缺失封面时补原站图片，保留用户设置的封面', async () => {
+        const games = app.get<Model<ExternalGameRecord>>(getModelToken(ExternalGameRecord.name));
+        const id = 'external-yuanyi-games';
+        await games.updateOne({ gameId: id }, { $set: { coverUrl: '', directLink: false } });
+        await app.get(ExternalGamesService).onModuleInit();
+        const list = await api().get('/ugc/external-games').expect(200);
+        expect(list.body.items).toContainEqual(expect.objectContaining({ gameId: id, directLink: true, coverUrl: expect.stringContaining('https://yuanyigames.top/assets/title-wide-') }));
+        await games.updateOne({ gameId: id }, { $set: { coverUrl: 'https://example.com/custom-cover.webp' } });
+        await app.get(ExternalGamesService).onModuleInit();
+        expect(await games.findOne({ gameId: id }).lean()).toMatchObject({ coverUrl: 'https://example.com/custom-cover.webp' });
+    });
+
     it('收录、冻结审核材料、认领及权限隔离保持真实服务端合同', async () => {
         const author = await register('creator-author'), submitter = await register('creator-submitter'), admin = await register('creator-admin');
         await users.updateOne({ _id: admin.id }, { $set: { role: 'admin' } });
@@ -114,16 +154,20 @@ describe('外链收录、作者认领与停留时间 HTTP 合同', () => {
         await api().post(`/ugc/creator-review/claims/${claim.claimId}`).auth(admin.token, { type: 'bearer' }).send(decision(claim)).expect(409);
         expect((await api().get('/ugc/external-games/mine').auth(author.token, { type: 'bearer' }).expect(200)).body.items).toContainEqual(expect.objectContaining({ gameId }));
         expect((await api().get('/ugc/external-games/mine').auth(submitter.token, { type: 'bearer' }).expect(200)).body.items).toEqual([]);
-        await api().put(`/ugc/submissions/${submissionId}`).auth(submitter.token, { type: 'bearer' }).send(data).expect(403);
-        await api().post(`/ugc/submissions/${submissionId}/cover`).auth(submitter.token, { type: 'bearer' }).attach('file', picture, 'cover.png').expect(403);
+        // 作品被认领后，原上传者仍可更新自己的投稿；认领者的作品管理权限保持不变。
+        await api().put(`/ugc/submissions/${submissionId}`).auth(submitter.token, { type: 'bearer' }).send(data).expect(200);
+        await api().post(`/ugc/submissions/${submissionId}/cover`).auth(submitter.token, { type: 'bearer' }).attach('file', picture, 'cover.png').expect(201);
+        const uploaderUpdate = await api().post(`/ugc/submissions/${submissionId}/submit`).auth(submitter.token, { type: 'bearer' }).expect(201);
+        expect(uploaderUpdate.body.gameId).toBe(gameId);
+        expect((await api().get(`/ugc/external-games/${gameId}`).expect(200)).body.ownerUserId).toBe(author.id);
         await api().put(`/ugc/external-games/${gameId}`).auth(submitter.token, { type: 'bearer' }).send({ ...data, published: true }).expect(403);
         const edited = await api().put(`/ugc/external-games/${gameId}`).auth(author.token, { type: 'bearer' })
             .send({ ...data, name: '作者更新后的游戏', url: 'https://example.com/changed', minPlayers: null, maxPlayers: null, published: true, ownerUserId: submitter.id }).expect(200);
         expect(edited.body).toMatchObject({ name: '作者更新后的游戏', ownerUserId: author.id, uploaderName: 'creator-submitter', embedStatus: 'unknown' });
         expect(edited.body.minPlayers).toBeUndefined();
 
-        await api().put(`/ugc/creator-review/games/${gameId}/embed`).auth(admin.token, { type: 'bearer' })
-            .send({ status: 'allowed', reason: '隔离测试站允许嵌入', url: 'https://example.com/changed' }).expect(200);
+        // 使用本地数据注入模拟已完成的外站嵌入检查；旧的管理员手工覆盖接口已移除。
+        await games.collection.updateOne({ submissionId }, { $set: { embedStatus: 'allowed', embedReason: '隔离测试站允许嵌入', embedCheckedUrl: 'https://example.com/changed', embedCheckedAt: new Date() } });
         const started = await api().post(`/ugc/external-games/${gameId}/sessions`).auth(author.token, { type: 'bearer' }).expect(201);
         const sessionId = started.body.sessionId as string;
         await sessions.updateOne({ sessionId }, { $set: { lastSeenAt: new Date(Date.now() - 10_000) } });
@@ -139,6 +183,8 @@ describe('外链收录、作者认领与停留时间 HTTP 合同', () => {
         const history = await api().get('/ugc/external-games/history').auth(author.token, { type: 'bearer' }).expect(200);
         expect(history.body.totalSeconds).toBeGreaterThanOrEqual(14);
         expect(history.body.items).toContainEqual(expect.objectContaining({ gameId, name: '作者更新后的游戏' }));
+        const totals = await api().get('/ugc/external-games/play-totals').expect(200);
+        expect(totals.body.millisecondsByGameId[gameId]).toBeGreaterThanOrEqual(14_000);
         const previousLastPlayedAt = history.body.items.find((item: { gameId: string }) => item.gameId === gameId).lastPlayedAt;
         expect((await api().get('/ugc/external-games/history').auth(submitter.token, { type: 'bearer' }).expect(200)).body.totalSeconds).toBe(0);
 

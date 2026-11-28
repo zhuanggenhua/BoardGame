@@ -1,8 +1,8 @@
-import {render, screen, fireEvent} from '@testing-library/react';
+import {act, render, screen, fireEvent} from '@testing-library/react';
 import {expect, it, vi} from 'vitest';
 import {createReplayAdapter} from '../../../../engine/adapter';
 import {FateDominationDomain} from '../../domain';
-import {FATE_SERVANT_BY_ID} from '../../data';
+import {FATE_EVENTS,FATE_SERVANT_BY_ID,FATE_SITUATIONS} from '../../data';
 import {FateMapSurface} from '../FateMapSurface';
 const cameraProps = vi.hoisted(() => vi.fn());
 const resizeLifecycle = vi.hoisted(() => ({ created: 0, observed: 0, disconnected: 0 }));
@@ -10,6 +10,64 @@ vi.mock('../../../../engine/mapRenderer', () => ({PixiMapSceneHost: (props: unkn
 vi.mock('../../../../core/AssetLoader', () => ({getRuntimeImageCandidateUrls: (asset: string) => [asset]}));
 vi.mock('../../../../components/common/media/OptimizedImage', () => ({OptimizedImage: ({src,alt}: {src:string;alt:string}) => <img src={src} alt={alt}/>}));
 vi.stubGlobal('ResizeObserver', class {constructor(){resizeLifecycle.created++;} observe(){resizeLifecycle.observed++;} disconnect(){resizeLifecycle.disconnected++;}});
+it('地图资源缓慢加载时提示，完成或失败后消失', () => {
+ vi.useFakeTimers();
+ try {
+  const core=createReplayAdapter(FateDominationDomain,'map-loading').setup(['0','1','2']).core;
+  render(<FateMapSurface core={core} locale="zh-CN" legalLocations={[]} onLocation={vi.fn()} onInspect={vi.fn()}/>);
+  act(() => vi.advanceTimersByTime(300));
+  expect(screen.getByRole('status')).toBeInTheDocument();
+  act(() => cameraProps.mock.lastCall![0].onResourceStateChange({status:'ready',resourceUrl:''}));
+  expect(screen.queryByRole('status')).toBeNull();
+  act(() => cameraProps.mock.lastCall![0].onResourceStateChange({status:'loading',resourceUrl:'/card'}));
+  act(() => vi.advanceTimersByTime(300));
+  expect(screen.getByRole('status')).toBeInTheDocument();
+  act(() => cameraProps.mock.lastCall![0].onResourceStateChange({status:'error',resourceUrl:'/card',error:new Error('failed')}));
+  expect(screen.queryByRole('status')).toBeNull();
+ } finally { vi.useRealTimers(); }
+});
+it('局势和事件改变时只遮住变化牌位，等当前版本绘制后恢复', () => {
+ const core=createReplayAdapter(FateDominationDomain,'situation-transition').setup(['0','1','2']).core;
+ core.currentEvents.miyama=[FATE_EVENTS.find(card=>card.id==='fuyuki_E3')!,FATE_EVENTS.find(card=>card.id==='fuyuki_E4')!];
+ const props={core,locale:'zh-CN',legalLocations:[],onLocation:vi.fn(),onInspect:vi.fn()};
+ const view=render(<FateMapSurface {...props}/>);
+ const masks=()=>view.container.querySelectorAll('[data-fate-card-loading]');
+ const version=()=>cameraProps.mock.lastCall![0].presentationVersion as string;
+ const report=(value:string)=>act(()=>cameraProps.mock.lastCall![0].onPresentationReady(value));
+ const first=version();report(first);expect(masks()).toHaveLength(0);
+ core.situation=FATE_SITUATIONS.find(card=>card.id!==core.situation.id)!;
+ core.currentEvents={...core.currentEvents,miyama:[...core.currentEvents.miyama].reverse()};
+ view.rerender(<FateMapSurface {...props}/>);
+ expect(masks()).toHaveLength(3);
+ report(first);expect(masks()).toHaveLength(3);
+ report(version());expect(masks()).toHaveLength(0);
+ view.rerender(<FateMapSurface {...props} locale="en"/>);
+ expect(masks().length).toBeGreaterThanOrEqual(5);
+ report(version());expect(masks()).toHaveLength(0);
+});
+it('连续切换时保留中间版本的牌位遮罩，直到最新版本绘制', () => {
+ const core=createReplayAdapter(FateDominationDomain,'rapid-card-transition').setup(['0','1','2']).core;
+ const events=FATE_EVENTS.filter(card=>['fuyuki_E3','fuyuki_E4','fuyuki_E5'].includes(card.id));
+ expect(events).toHaveLength(3);
+ core.currentEvents={...core.currentEvents,miyama:events.slice(0,2)};
+ const props={core,locale:'zh-CN',legalLocations:[],onLocation:vi.fn(),onInspect:vi.fn()};
+ const view=render(<FateMapSurface {...props}/>);
+ const version=()=>cameraProps.mock.lastCall![0].presentationVersion as string;
+ const report=(value:string)=>act(()=>cameraProps.mock.lastCall![0].onPresentationReady(value));
+ const masks=()=>Array.from(view.container.querySelectorAll<HTMLElement>('[data-fate-card-loading]'));
+ report(version());
+ core.currentEvents={...core.currentEvents,miyama:events};
+ view.rerender(<FateMapSurface {...props}/>);
+ const intermediate=version();
+ expect(masks().some(mask=>mask.style.left==='889px' && mask.style.top==='430px')).toBe(true);
+ core.currentEvents={...core.currentEvents,miyama:events.slice(0,1)};
+ view.rerender(<FateMapSurface {...props}/>);
+ expect(masks().some(mask=>mask.style.left==='889px' && mask.style.top==='430px')).toBe(true);
+ report(intermediate);
+ expect(masks().some(mask=>mask.style.left==='889px' && mask.style.top==='430px')).toBe(true);
+ report(version());
+ expect(masks()).toHaveLength(0);
+});
 it('按中文规则准备牌堆：事件牌库暗置于板面B1 Objectives，检视不泄露牌库正面', () => {
  const core=createReplayAdapter(FateDominationDomain,'map-slots').setup(['0','1','2']).core;
  const inspect=vi.fn();

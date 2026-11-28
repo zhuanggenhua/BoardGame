@@ -2132,7 +2132,7 @@ test.describe('SmashUp Base/Minion Selection', () => {
         await page.screenshot({ path: overlordResolvedShot, fullPage: false });
     });
 
-    test('随从选择：外星人收集者 - 不弹窗，直接点击随从', async ({ browser }, testInfo) => {
+    test('随从选择：外星人收集者可选另一张收集者并返回拥有者手牌', async ({ browser }, testInfo) => {
         const smashupMatch = await createOnlineSelectionMatch(browser, testInfo);
         if (!smashupMatch) {
             test.skip(true, '游戏服务器不可用或创建房间失败');
@@ -2151,6 +2151,7 @@ test.describe('SmashUp Base/Minion Selection', () => {
                     minions: [
                         makeInjectedMinion('minion-1', 'ninja_shinobi', '1', '1', 2),
                         makeInjectedMinion('minion-2', 'dino_king_rex', '1', '1', 7),
+                        makeInjectedMinion('minion-3', 'alien_collector', '1', '1', 2),
                     ],
                     ongoingActions: [],
                 },
@@ -2172,21 +2173,25 @@ test.describe('SmashUp Base/Minion Selection', () => {
         await waitForInteractionSourceId(matchId, page, 'alien_collector');
         await waitForSelectableMinion(page, 'minion-1');
         await expect.poll(async () => await isMinionSelectable(page, 'minion-2')).toBe(false);
+        await expect.poll(async () => await isMinionSelectable(page, 'minion-3')).toBe(true);
         const collectorHighlightShot = getEvidenceScreenshotPath(testInfo, 'collector-minion-highlight', {
             filename: 'smashup-collector-minion-highlight.png',
         });
         await page.screenshot({ path: collectorHighlightShot, fullPage: false });
-        await clickMinion(page, 'minion-1');
+        await clickMinion(page, 'minion-3');
 
         await expect.poll(async () => {
             const state = await getMatchState(matchId, page);
-            return state.core.bases[0].minions.some((minion: any) => minion.uid === 'minion-1');
+            return state.core.bases[0].minions.some((minion: any) => minion.uid === 'minion-3');
         }, { timeout: 5000 }).toBe(false);
         const state = await getMatchState(matchId, page);
         const base0Minions = state.core.bases[0].minions;
-        expect(base0Minions.some((m: any) => m.uid === 'minion-1')).toBe(false);
+        expect(base0Minions.some((m: any) => m.uid === 'minion-3')).toBe(false);
         expect(base0Minions.some((m: any) => m.uid === 'collector-1')).toBe(true);
+        expect(base0Minions.some((m: any) => m.uid === 'minion-1')).toBe(true);
         expect(base0Minions.some((m: any) => m.uid === 'minion-2')).toBe(true);
+        expect(state.core.players['1'].hand.some((card: any) => card.uid === 'minion-3')).toBe(true);
+        expect(state.core.players['0'].hand.some((card: any) => card.uid === 'minion-3')).toBe(false);
         const collectorResolvedShot = getEvidenceScreenshotPath(testInfo, 'collector-resolved', {
             filename: 'smashup-collector-resolved.png',
         });
