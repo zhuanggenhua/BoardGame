@@ -69,10 +69,10 @@ const MOVEMENT_EXITS: Partial<Record<LocationId, {x:number;y:number;w:number;h:n
 };
 // Empty DOM bounds over printed map text let tutorial placement avoid covering the data being taught.
 const TUTORIAL_MAP_LANDMARKS = [
-    { id: 'workshop-title', left: 850, top: 12, width: 570, height: 96 },
-    { id: 'workshop-values', left: 970, top: 108, width: 465, height: 230 },
-    { id: 'miyama-values', left: 1075, top: 408, width: 360, height: 345 },
-    { id: 'shinto-values', left: 1075, top: 788, width: 360, height: 345 },
+    { id: 'workshop-title', left: 1010, top: 12, width: 410, height: 90 },
+    { id: 'workshop-values', left: 990, top: 108, width: 445, height: 230 },
+    { id: 'miyama-values', left: 1145, top: 485, width: 290, height: 265 },
+    { id: 'shinto-values', left: 1145, top: 865, width: 290, height: 265 },
     { id: 'recon-values', left: 26, top: 784, width: 360, height: 360 },
     { id: 'battle-track', left: FATE_VICTORY_TRACK_LEFT, top: 0, width: WIDTH - FATE_VICTORY_TRACK_LEFT, height: HEIGHT },
 ] as const;
@@ -447,7 +447,7 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
             {(['miyama', 'shinto'] as const).map(id => <div key={`battle-${id}`} ref={id === 'miyama' ? miyamaAnchor : shintoAnchor}
                 className="fd-fgo-battle-anchor" data-testid={`fate-fgo-anchor-${id}`}
                 style={{ left: ROOMS[id].x, top: ROOMS[id].y, width: ROOMS[id].w, height: ROOMS[id].h }} />)}
-            {TUTORIAL_MAP_LANDMARKS.filter(({ id }) => !scoreDock || id !== 'battle-track').map(({id,...bounds}) => <span key={id} aria-hidden="true" data-tutorial-map-landmark={id} className="fd-runtime-map-landmark" style={bounds}/>) }
+            {TUTORIAL_MAP_LANDMARKS.filter(({ id }) => !scoreDock || id !== 'battle-track').map(({id,...bounds}) => <span key={id} aria-hidden="true" data-tutorial-id={id === 'battle-track' ? 'fate-victory-track' : undefined} data-tutorial-map-landmark={id} className="fd-runtime-map-landmark" style={bounds}/>) }
             {!scoreDock && <FateVictoryTrack playerIds={core.playerIds} players={core.players}/>}
             {movementOrigin && !moving && MOVEMENT_EXITS[movementOrigin] && <button type="button" className="fd-runtime-movement-exit" aria-label={`从${core.battlefield[movementOrigin].label}开始常规移动`} onClick={onPawn} style={{left:MOVEMENT_EXITS[movementOrigin]!.x,top:MOVEMENT_EXITS[movementOrigin]!.y,width:MOVEMENT_EXITS[movementOrigin]!.w,height:MOVEMENT_EXITS[movementOrigin]!.h}}/>}
             {Object.entries(ROOMS).map(([key, rect]) => {
@@ -527,7 +527,7 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
                 const eventId=card.eventId;
                 const target=Boolean(eventId && chariotTargetIds.includes(eventId));
                 const shintoEvent = card.location === 'shinto' ? '' : undefined;
-                if(target && eventId)return <div key={card.id} className="fd-map-target-shell group" data-fate-shinto-event={shintoEvent} style={{left:card.x,top:card.y,width:card.w,height:card.h}}>
+                if(target && eventId)return <div key={card.id} data-tutorial-id={`fate-chariot-target-${eventId}`} className="fd-map-target-shell group" data-fate-shinto-event={shintoEvent} style={{left:card.x,top:card.y,width:card.w,height:card.h}}>
                     <button type="button" className="fd-runtime-map-card-hit is-chariot-target" style={{left:0,top:0,width:'100%',height:'100%'}} aria-label={`选择事件 ${card.name}`}
                         onPointerDown={event=>targetInspection.handlePointerDown(event,eventId,{asset:card.assetPath,name:card.name})} onPointerMove={event=>targetInspection.handlePointerMove(event,eventId)}
                         onPointerUp={()=>targetInspection.handlePointerUp(eventId)} onPointerCancel={()=>targetInspection.handlePointerUp(eventId)}

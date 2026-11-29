@@ -21,7 +21,7 @@ interface VisibleTutorialUi {
     movement: boolean;
     identity: boolean;
 }
-export const FATE_TUTORIAL_TABLE_PROTECTION = ['.fd-play-summary','.fd-phase-control','.fd-self-dock','.fd-self-stats','.fd-self-pile-info','.fd-self-piles','.fd-master-abilities','.fd-event-deck-count','.fd-runtime-map-card-hit','.fd-runtime-deployment-slot:not(:disabled)','.fd-runtime-card','.fd-runtime-pawn','.fd-runtime-opponent-cards','.fd-runtime-seat'];
+export const FATE_TUTORIAL_TABLE_PROTECTION = ['.fd-play-summary','.fd-phase-control','.fd-self-dock','.fd-self-stats','.fd-self-pile-info','.fd-self-piles','.fd-master-abilities','.fd-event-deck-count','.fd-runtime-map-card-hit','.fd-runtime-deployment-slot:not(:disabled)','.fd-runtime-card','.fd-runtime-pawn','.fd-runtime-opponent-cards','.fd-runtime-seat','[data-tutorial-map-landmark="battle-track"]'];
 // 路线课保护地点、地利与箭头。当前战果由常驻读数承载，未放置棋子的印刷积分轨道是底图。
 export const FATE_TUTORIAL_MAP_PROTECTION = ['.fd-runtime-map-landmark:not([data-tutorial-map-landmark="battle-track"])'];
 
@@ -42,7 +42,7 @@ export function presentFateTutorial(tutorial: TutorialState, ui: VisibleTutorial
     if (ui.inspection || ui.detail || ui.seal || ui.discard || ui.deck || ui.postBattle || ui.chariotChoice || (ui.publicCards && step.id.startsWith('ui-public-cards')) || (ui.attackStaged && expected?.type==='CONFIRM_ATTACK')) return hide();
     if (ui.chariotSelecting && expected?.type === 'PLAY_SKILL' && expected.payload.targetCardId && step.fateCopy) {
         const fateCopy = { ...step.fateCopy, input: { text: '点击亮起的事件牌。', owner: 'PLAY_SKILL' } };
-        return { ...tutorial, step: { ...step, content: fateTutorialText(fateCopy) } };
+        return { ...tutorial, step: { ...step, content: fateTutorialText(fateCopy), highlightTarget: `fate-chariot-target-${String(expected.payload.targetCardId)}`, highlightFrame: 'none' } };
     }
     if (ui.movement && expected?.type==='MOVE_PLAYER') return {...tutorial,step:{...step,highlightTarget:`fate-location-${String(expected.payload.locationId)}`,highlightFrame:'none'}};
     if(expected?.type==='SYS_INTERACTION_RESPOND' && Array.isArray(expected.payload.optionIds) && (ui.ridingSelectionCount??0)>=expected.payload.optionIds.length)return hide();

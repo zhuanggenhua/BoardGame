@@ -13,7 +13,7 @@ import './investigation-choice.css';
 export function FateInvestigationChoice({interaction,targetName,canChoose,onChoose,onInspect}:{interaction:InteractionDescriptor<FateInvestigationChoiceData>;targetName:string;canChoose:(id:string)=>boolean;onChoose:(id:string)=>void;onInspect:(asset:string,name:string)=>void}) {
     const {t}=useTranslation('game-fate-domination');
     const touch=useTouchLongPress<string,{asset:string;name:string}>({enabled:true,durationMs:500,moveCancelPx:10,clickBlockMs:500,onLongPress:(_id,card)=>onInspect(card.asset,card.name)});
-    return <section className="fd-investigation-choice" aria-label={t('ui.investigationChoice.label')} data-testid="fate-investigation-choice">
+    return <section data-tutorial-id="fate-investigation-choice" className="fd-investigation-choice" aria-label={t('ui.investigationChoice.label')} data-testid="fate-investigation-choice">
         <div className="fd-investigation-prompt"><span>{t(interaction.data.fateContext.offered.length?'ui.investigationChoice.prompt':'ui.investigationChoice.empty',{name:targetName})}</span><button type="button" aria-disabled={!canChoose(FATE_INVESTIGATION_KEEP)} onClick={()=>onChoose(FATE_INVESTIGATION_KEEP)}>{t(interaction.data.fateContext.offered.length?'ui.investigationChoice.keep':'ui.investigationChoice.done')}</button></div>
         <div className="fd-investigation-cards" style={{'--fd-investigation-count':Math.max(1,interaction.data.fateContext.offered.length)} as CSSProperties}>{interaction.data.fateContext.offered.map(card=>{
             const definition=FATE_ATTACK_BY_ID[card.definitionId];if(!definition)return null;

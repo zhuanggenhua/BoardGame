@@ -1,0 +1,85 @@
+name: Sync Cloudflare Workers
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'infra/public-origin.json'
+      - 'infra/cloudflare/**'
+      - 'scripts/deploy/sync-cloudflare-workers.mjs'
+      - 'scripts/mobile/public-backend-url.js'
+      - '.github/workflows/cloudflare-workers-sync.yml'
+  workflow_dispatch:
+    inputs:
+      workers:
+        description: '要同步的 Worker（all | direct-ip-redirect | asset-router）'
+        required: false
+        type: choice
+        default: all
+        options:
+          - all
+          - direct-ip-redirect
+          - asset-router
+      origin_override:
+        description: '可选：临时覆盖源站 URL（留空则沿用 vars.VITE_BACKEND_URL 或 infra/public-origin.json）'
+        required: false
+        type: string
+        default: ''
+      cache_max_age_seconds:
+        description: '可选：覆盖跳转缓存秒数（留空用 infra/public-origin.json，填 0 关闭缓存）'
+        required: false
+        type: string
+        default: ''
+
+concurrency:
+  group: cloudflare-workers-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Verify Cloudflare worker unit tests and config consistency
+        run: |
+          node --test \
+            infra/cloudflare/direct-ip-redirect/src/index.test.mjs \
+            infra/cloudflare/asset-router/src/index.test.mjs \
+            scripts/deploy/sync-cloudflare-workers.test.mjs \
+            scripts/mobile/android-backend-url.test.mjs \
+            scripts/mobile/ota-publish-config.test.mjs
+          node scripts/deploy/sync-cloudflare-workers.mjs --check
+
+      - name: Deploy Cloudflare Workers from shared public origin source
+        env:
+          BG_VITE_BACKEND_URL_VAR: ${{ vars.VITE_BACKEND_URL || '' }}
+          BG_VITE_BACKEND_URL_SECRET: ${{ secrets.VITE_BACKEND_URL || '' }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || '' }}
+          CLOUDFLARE_AUTH_EMAIL: ${{ secrets.CLOUDFLARE_AUTH_EMAIL || '' }}
+          CLOUDFLARE_GLOBAL_API_KEY: ${{ secrets.CLOUDFLARE_GLOBAL_API_KEY || '' }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID || '' }}
+          CLOUDFLARE_ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID || secrets.CLOUDFLARE_ZONE_ID || '' }}
+          WORKERS_SELECTION: ${{ inputs.workers || 'all' }}
+          ORIGIN_OVERRIDE: ${{ inputs.origin_override || '' }}
+          CACHE_MAX_AGE_OVERRIDE: ${{ inputs.cache_max_age_seconds || '' }}
+        run: |
+          set -euo pipefail
+          args=(scripts/deploy/sync-cloudflare-workers.mjs --deploy --workers "${WORKERS_SELECTION}")
+          if [[ -n "${ORIGIN_OVERRIDE}" ]]; then
+            args+=(--origin "${ORIGIN_OVERRIDE}")
+          fi
+          if [[ -n "${CACHE_MAX_AGE_OVERRIDE}" ]]; then
+            args+=(--cache-max-age "${CACHE_MAX_AGE_OVERRIDE}")
+          fi
+          node "${args[@]}"

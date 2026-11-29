@@ -450,7 +450,7 @@ stable / pre-push 前必须有覆盖矩阵，列出机制族、玩家主路径�
 - **增量重拍不得误伤未改屏幕**：定点覆盖只允许覆盖本轮改写或被新条件覆盖的媒体。会机械覆盖整组的 capture 脚本必须提供受影响列表过滤；默认增量跑次不得改写未改 PNG。
 - **覆盖写回是正确交付（仅限查看器与最终媒体目录）**：Open Design、实时查看器目录及同一最终媒体目录的定点覆盖，应在该工作目录用固定文件名覆盖最新结果；用户在核图完成前看到覆盖后的新图，说明交付通道正常，不得因此改成暂存后晋升。游戏 E2E 的临时 staging 与晋升继续按下文规则执行，不受本条覆盖写回例外影响。
 - **E2E staging 不外推到实时查看器**：`stagingDir` / 晋升只约束会把半条链泄漏进常驻证据目录的游戏 E2E 跑次。Open Design、实时查看器目录、同一最终媒体目录的定点覆盖，按覆盖写回执行。
-- **图片验收只负责交互和 UI**：每张媒体至少核查目标本体可见、真实操作点或当前交互态可辨、布局与可读性、无裁切 / 遮挡 / 错误；不得用图片审计证明数值、规则或结算正确性。视觉条目禁止把 `numeric-correctness`、`rule-correctness` 或 `value-delta` 作为检查项。
+- **图片验收只负责交互和 UI**：每张媒体至少核查目标本体可见、真实操作点或当前交互态可辨、布局与可读性，以及是否存在影响当前任务的裁切 / 遮挡 / 错误；遮挡按 [`ui-responsive-layout`](ui-responsive-layout.md#场景层与界面锚点) 的层级和玩家操作路径裁决，不要求所有层互不覆盖。不得用图片审计证明数值、规则或结算正确性。视觉条目禁止把 `numeric-correctness`、`rule-correctness` 或 `value-delta` 作为检查项。
 - **数值 / 规则由行为测试负责**：资源、数量、属性、归属、结算和规则方向由覆盖该合同的行为自动化或其他直接验证证明，并在 PASS 清单的 `behavioralVerification` 中记录实际命令和证据。截图可以显示这些值，但只说明“画面是否清楚呈现”，不承担数值正确性。
 - **全量覆盖是机器门禁**：`visualReview.mode=all-media`、`claimScope=interaction-ui`、`status=PASS`，逐图报告条目数必须与 PASS 清单 `media/images` 完全一致，路径不得重复或缺失；任一媒体 `REVISE`、缺条目或只留自由文本，整组降级为 `REVISE`，禁止开图和输出最终 `VIEWER_URL`。有效 `carried-forward` 条目计入全量覆盖，不要求本轮重读。
 - 重构/回归清单声明 `changeType: refactor`；声明 `existingUiPolicy: restore-and-reuse` 的清单也执行同一基线对照，不能因所属功能是新增而用 `changeType: new` 跳过。`visualReview.baselineReviewFile` 指向 [`ui-change-gates`](ui-change-gates.md) 的同一份职责总账；每条需求必须对应总账条目、旧/新媒体及真实审查条目，任一未证明或拒绝不得通过。机器仅检查关联和状态，不代替最后正常来源认定、图面尺寸或可读性审查。

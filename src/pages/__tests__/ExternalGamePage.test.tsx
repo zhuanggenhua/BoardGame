@@ -20,37 +20,25 @@ beforeEach(() => {
         embedStatus: 'allowed', embedReason: '', ownerUserId: null });
 });
 describe('外链页与计时生命周期', () => {
-    it('农场主在原站禁止应用嵌入时直接打开原站', async () => {
-        const url = 'https://open-agricola.titanxxh.com/';
-        mocks.getGame.mockResolvedValueOnce({ gameId: 'external-link-open-agricola', name: '农场主', url, directLink: true, published: true, embedStatus: 'allowed', embedCheckedUrl: url });
+    it('第三方外链游戏即使被探测为 allowed 或带 direct=1 也不走内嵌，安全回到首页弹窗而不触发同标签页跳转', async () => {
         const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-        render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/external/external-link-open-agricola?direct=1']}><Routes>
-            <Route path="/external/:gameId" element={<ExternalGamePage />} /><Route path="/" element={<div>首页</div>} />
-        </Routes></MemoryRouter></QueryClientProvider>);
-        await waitFor(() => expect(mocks.openBrowser).toHaveBeenCalledWith(url));
-        expect(screen.queryByTitle('农场主 游戏')).toBeNull();
-    });
-    it('星杯传说的原站提示可由玩家自行处理', async () => {
-        const url = 'https://ag.ssyy.tech:50000/';
-        mocks.getGame.mockResolvedValueOnce({ gameId: 'external-link-asteriated-grail', name: '星杯传说', url, directLink: true, published: true, embedStatus: 'allowed', embedCheckedUrl: url });
-        const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-        render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/external/external-link-asteriated-grail?direct=1']}><Routes>
-            <Route path="/external/:gameId" element={<ExternalGamePage />} />
-        </Routes></MemoryRouter></QueryClientProvider>);
-        const sandbox = (await screen.findByTitle('星杯传说 游戏')).getAttribute('sandbox');
-        expect(sandbox).toContain('allow-modals');
-        expect(sandbox).toContain('allow-same-origin');
-    });
-    it('直达入口仅在检测允许时嵌入，禁止时打开原站', async () => {
-        const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-        mocks.getGame.mockResolvedValueOnce({ gameId: 'external-test', name: '测试游戏', url: 'https://example.com/game', directLink: true, published: true, embedStatus: 'allowed', embedCheckedUrl: 'https://example.com/game' });
-        const router = createMemoryRouter([{ path: '/external/:gameId', element: <ExternalGamePage /> }, { path: '/', element: <div>首页</div> }], { initialEntries: ['/external/external-test?direct=1'] });
+        const url = 'https://ihaf.ai/games/sky-team';
+        mocks.getGame.mockResolvedValueOnce({ gameId: 'external-link-sky-team', name: '天合小队', url, directLink: true, published: true, embedStatus: 'allowed', embedCheckedUrl: url });
+        const router = createMemoryRouter([{ path: '/external/:gameId', element: <ExternalGamePage /> }, { path: '/', element: <div data-testid="home-landing">首页</div> }], { initialEntries: ['/external/external-link-sky-team?direct=1'] });
         render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>);
-        expect(await screen.findByTitle('测试游戏 游戏')).toBeTruthy();
-        mocks.getGame.mockResolvedValue({ gameId: 'external-blocked', name: '禁止嵌入', url: 'https://example.com/blocked', directLink: true, published: true, embedStatus: 'blocked', embedCheckedUrl: 'https://example.com/blocked' });
-        await act(async () => { await router.navigate('/external/external-blocked?direct=1'); });
-        await waitFor(() => expect(mocks.openBrowser).toHaveBeenCalledWith('https://example.com/blocked'));
+        await waitFor(() => expect(router.state.location.pathname + router.state.location.search).toBe('/?game=external-link-sky-team'));
+        expect(screen.queryByTitle('天合小队 游戏')).toBeNull();
+        expect(mocks.openBrowser).not.toHaveBeenCalled();
+    });
+    it('禁止嵌入的直达外链也安全回到首页弹窗，避免历史回退死循环', async () => {
+        const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        const url = 'https://example.com/blocked';
+        mocks.getGame.mockResolvedValueOnce({ gameId: 'external-blocked', name: '禁止嵌入', url, directLink: true, published: true, embedStatus: 'blocked', embedCheckedUrl: url });
+        const router = createMemoryRouter([{ path: '/external/:gameId', element: <ExternalGamePage /> }, { path: '/', element: <div>首页</div> }], { initialEntries: ['/external/external-blocked?direct=1'] });
+        render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>);
+        await waitFor(() => expect(router.state.location.pathname + router.state.location.search).toBe('/?game=external-blocked'));
         expect(screen.queryByTitle('禁止嵌入 游戏')).toBeNull();
+        expect(mocks.openBrowser).not.toHaveBeenCalled();
     });
     it('MK 的已核验地址可保留原站来源', async () => {
         mocks.getGame.mockResolvedValueOnce({ gameId: 'external-mage-knight-web', name: 'MK', url: 'http://e7-auto.7skyun.com:41956/', published: true, embedStatus: 'unknown', embedReason: '' });
@@ -62,33 +50,11 @@ describe('外链页与计时生命周期', () => {
         expect(frame.getAttribute('src')).toBe('http://e7-auto.7skyun.com:41956/');
         expect(frame.getAttribute('sandbox')).toContain('allow-same-origin');
     });
-    it.each([
-        ['external-link-bghall', 'https://bghall.cn/', '桌游大厅'],
-        ['external-link-ihaf-keep-the-heroes-out-base', 'https://ihaf.ai/games/keep-the-heroes-out-base', '英雄止步'],
-        ['external-link-dune-imperium', 'https://dune.huangjunhao.xyz/', '沙丘'],
-        ['external-link-stellar-echo', 'https://bg.ender-wiggin.com:8443/auth', '聆星计划'],
-        ['external-link-boardverse', 'https://boardgamesociety.cn/', 'BoardVerse'],
-        ['external-link-world-order', 'https://playworldorder.com/', '世界秩序'],
-        ['external-link-netrunner', 'https://play.sneakdoorbeta.net/', '矩阵潜袭'],
-        ['external-link-iki', 'https://skfriends.asia:666/games/iki/', '江户职人物语'],
-        ['external-link-arknights-splendor', 'https://skfriends.asia:666/games/arknights-splendor/game/', '璀璨宝石·明日方舟'],
-        ['external-link-camel-race', 'https://skfriends.asia:666/games/camel-race/', '骆驼大赛'],
-        ['external-link-royal-port', 'https://skfriends.asia:666/games/royal-port/', '皇家港'],
-        ['external-link-skfriends', 'https://skfriends.asia:666/', '朋友们的桌游大厅'],
-        ['external-link-detective', 'https://skfriends.asia:666/', '罪案疑云'],
-    ])('仅给已核实地址 %s 保留原站来源', async (gameId, url, name) => {
-        mocks.getGame.mockResolvedValueOnce({ gameId, name, url, directLink: true, published: true, embedStatus: 'allowed', embedCheckedUrl: url });
+    it('未经核验的第三方游戏不会获得原站权限，且非 directLink 允许嵌入时正常渲染', async () => {
+        const url = 'https://skfriends.asia:666/games/iki/';
+        mocks.getGame.mockResolvedValueOnce({ gameId: 'external-link-iki', name: '江户', url, published: true, embedStatus: 'allowed', embedCheckedUrl: url });
         const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-        render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[`/external/${gameId}?direct=1`]}><Routes>
-            <Route path="/external/:gameId" element={<ExternalGamePage />} />
-        </Routes></MemoryRouter></QueryClientProvider>);
-        expect((await screen.findByTitle(`${name} 游戏`)).getAttribute('sandbox')).toContain('allow-same-origin');
-    });
-    it('朋友们大厅游戏更换网址后不再获得原站权限', async () => {
-        const url = 'https://example.com/other';
-        mocks.getGame.mockResolvedValueOnce({ gameId: 'external-link-iki', name: '江户', url, directLink: true, published: true, embedStatus: 'allowed', embedCheckedUrl: url });
-        const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-        render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/external/external-link-iki?direct=1']}><Routes>
+        render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/external/external-link-iki']}><Routes>
             <Route path="/external/:gameId" element={<ExternalGamePage />} />
         </Routes></MemoryRouter></QueryClientProvider>);
         expect((await screen.findByTitle('江户 游戏')).getAttribute('sandbox')).not.toContain('allow-same-origin');

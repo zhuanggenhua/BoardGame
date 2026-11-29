@@ -200,21 +200,49 @@ test('Fate 正式教程：真实开局、所有学员命令、自动他席、恢
   if(await page.locator('.fd-player-detail').isVisible())await expect(page.locator('.fd-player-detail')).not.toContainText('当前威力');
   await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
   if(!modalLessons.has(key.slice(7))&&await page.getByTestId('tutorial-overlay-card').isVisible()){
-   const protectedPrintedMap=((await state(page)).sys.tutorial.step?.avoidOverlapSelectors??[]).filter((selector:string)=>selector.includes('fd-runtime-map-landmark'));
-   const collisions=()=>page.evaluate((protectedPrintedMap:string[])=>{
-    const overlay=document.querySelector('[data-testid="tutorial-overlay-card"]');if(!overlay)return ['教程提示不可见'];
+   const currentStep=(await state(page)).sys.tutorial.step;
+   const overlayCard=page.getByTestId('tutorial-overlay-card');
+   const renderedTarget=await overlayCard.getAttribute('data-tutorial-target');
+   const renderedAnchor=await overlayCard.getAttribute('data-tutorial-anchor');
+   const renderedFrame=await overlayCard.getAttribute('data-tutorial-highlight-frame');
+   const protectedPrintedMap=(currentStep?.avoidOverlapSelectors??[]).filter((selector:string)=>selector.includes('fd-runtime-map-landmark'));
+   const anchorId=renderedAnchor??currentStep?.tooltipAnchorTarget??currentStep?.highlightTarget??null;
+   const effectiveTarget=renderedTarget??currentStep?.highlightTarget??null;
+   const expectRing=Boolean(effectiveTarget)&&(renderedFrame?renderedFrame!=='none':currentStep?.highlightFrame!=='none');
+   const expectArrow=currentStep?.tooltipArrow==='anchor'&&Boolean(anchorId);
+   const layoutCheck=()=>page.evaluate(({protectedPrintedMap,highlightTarget,anchorId,expectRing,expectArrow}:{protectedPrintedMap:string[];highlightTarget:string|null;anchorId:string|null;expectRing:boolean;expectArrow:boolean})=>{
+    const overlay=document.querySelector('[data-testid="tutorial-overlay-card"]');if(!overlay)return {collisions:['教程提示不可见'],ringOk:false,arrowOk:false,distance:Infinity};
     const a=overlay.getBoundingClientRect();
     const protectedSelectors=['.fd-runtime-card','.fd-play-summary','.fd-self-dock','.fd-self-piles','.fd-self-stats','.fd-master-abilities','.fd-phase-control','.fd-runtime-seat','.fd-event-deck-count','.fd-runtime-map-card-hit','.fd-runtime-deployment-slot:not(:disabled)','.fd-runtime-pawn','.fd-riding-controls'];
     protectedSelectors.push(...protectedPrintedMap);
-    return Array.from(document.querySelectorAll(protectedSelectors.join(','))).flatMap(element=>{
+    const collisions=Array.from(document.querySelectorAll(protectedSelectors.join(','))).flatMap(element=>{
      const style=getComputedStyle(element);if(style.visibility==='hidden'||style.display==='none')return [];
      const b=element.getBoundingClientRect(),clip=element.closest('.fd-runtime-card-row')?.getBoundingClientRect();
      const left=Math.max(b.left,clip?.left??0,0),right=Math.min(b.right,clip?.right??innerWidth,innerWidth),top=Math.max(b.top,clip?.top??0,0),bottom=Math.min(b.bottom,clip?.bottom??innerHeight,innerHeight);
      const collision=right>left&&bottom>top&&a.left<right&&a.right>left&&a.top<bottom&&a.bottom>top;
      return collision?[{label:element.getAttribute('aria-label')??element.className,overlay:{left:a.left,top:a.top,right:a.right,bottom:a.bottom},protected:{left,right,top,bottom}}]:[];
     });
-   },protectedPrintedMap);
-   await expect.poll(collisions,{message:`教学提示遮挡玩家对象：${key}`,timeout:5000}).toEqual([]);
+    const highlightEl=highlightTarget?document.querySelector(`[data-tutorial-id="${highlightTarget}"]`):null;
+    const ringEl=document.querySelector('[data-testid="tutorial-highlight-ring"]');
+    const ringRect=ringEl?.getBoundingClientRect();
+    const highlightRect=highlightEl?.getBoundingClientRect();
+    const ringOk=!expectRing||Boolean(ringRect&&highlightRect&&Math.abs(ringRect.left-highlightRect.left)<=4&&Math.abs(ringRect.top-highlightRect.top)<=4);
+    const arrowOk=!expectArrow||Boolean(document.querySelector('[data-testid="tutorial-anchor-arrow"] polygon'));
+    const anchorEl=anchorId?document.querySelector(`[data-tutorial-id="${anchorId}"]`):null;
+    const anchorRect=anchorEl?.getBoundingClientRect();
+    const dx=anchorRect?Math.max(0,a.left-anchorRect.right,anchorRect.left-a.right):0;
+    const dy=anchorRect?Math.max(0,a.top-anchorRect.bottom,anchorRect.top-a.bottom):0;
+    return {collisions,ringOk,arrowOk,distance:Math.round(Math.hypot(dx,dy)),anchorId};
+   },{protectedPrintedMap,highlightTarget:effectiveTarget,anchorId,expectRing,expectArrow});
+   await expect.poll(async()=>(await layoutCheck()).collisions,{message:`教学提示遮挡玩家对象：${key}`,timeout:5000}).toEqual([]);
+   const checked=await layoutCheck();
+   expect(checked.ringOk,`教程步骤 ${key} 缺少贴合目标的高亮蓝框`).toBe(true);
+   expect(checked.arrowOk,`教程步骤 ${key} 缺少指向目标的箭头`).toBe(true);
+   if(anchorId&&!['fate-map','fate-hand'].includes(anchorId)&&key!=='navigation-zoomed'){
+    const maxDistance = /^(fate-master-ability-|fate-self)/.test(anchorId) ? 520 : 220;
+    console.log(`[Fate教程提示定位] ${key} target=${currentStep?.highlightTarget} anchor=${anchorId} dist=${checked.distance}px ring=${checked.ringOk} arrow=${checked.arrowOk}`);
+    expect(checked.distance,`教程步骤 ${key} 提示框距离目标 ${anchorId} 过远 (${checked.distance}px)`).toBeLessThanOrEqual(maxDistance);
+   }
   }
   if(['draft','dark-mode','dark-draft','riding','movement-cancel'].includes(key))await expectFateHandArtLoaded(page);
   const file=path.join(directory,String(media.length+1).padStart(2,'0')+'-'+name+'.png');

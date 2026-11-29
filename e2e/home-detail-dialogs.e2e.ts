@@ -387,11 +387,16 @@ test('手机详情按钮和长昵称排行榜布局', async ({ browser }, info) 
         const tutorial = details.locator('.platform-details-tutorial');
         const favorite = details.locator('.platform-details-favorite');
         const config = details.locator('.platform-details-config');
+        const closeBtn = details.getByTestId('game-details-close-button');
+        const desc = details.getByTestId('game-details-description');
         await expect(tutorial).toBeVisible();
         const a = await tutorial.boundingBox(), b = await favorite.boundingBox();
-        expect(a!.x + a!.width).toBeLessThanOrEqual(b!.x);
+        const closeBox = await closeBtn.boundingBox(), descBox = await desc.boundingBox();
+        expect(Math.abs(b!.x - closeBox!.x)).toBeLessThanOrEqual(2);
+        expect(b!.y).toBeGreaterThanOrEqual(closeBox!.y + closeBox!.height);
+        expect(descBox!.x + descBox!.width).toBeLessThanOrEqual(b!.x + 1);
         expect(a!.width).toBeGreaterThan(b!.width);
-        if (await config.count()) { const c = await config.boundingBox(); expect(c!.x).toBeGreaterThanOrEqual(a!.x + a!.width); expect(c!.x + c!.width).toBeLessThanOrEqual(b!.x); }
+        if (await config.count()) { const c = await config.boundingBox(); expect(c!.x).toBeGreaterThanOrEqual(a!.x + a!.width); }
         await capture(page, '手机详情教程与收藏');
         await details.getByTestId('game-details-tab-leaderboard').tap();
         await expect(details.getByText('这是一个非常长的玩家昵称用于验证排行榜不会横向滚动')).toBeVisible();

@@ -8,7 +8,7 @@ const BASE_ATLAS = SMASHUP_ATLAS_IDS.DISNEY_BASES;
 const TALENT: SmashUpActivatableAbility[] = [{ kind: 'talent', zone: 'board', window: 'playCards' }];
 
 export const NIGHTMARE_BEFORE_CHRISTMAS_MINIONS: MinionCardDef[] = [
-    { id: 'nightmare_before_christmas_jack_skellington', type: 'minion', name: '杰克骷髅王', nameEn: 'Jack Skellington', faction: FACTION, power: 5, abilityTags: ['onPlay', 'ongoing'], count: 1, previewRef: { type: 'atlas', atlasId: CARD_ATLAS, index: 27 } },
+    { id: 'nightmare_before_christmas_jack_skellington', type: 'minion', name: '杰克骷髅王', nameEn: 'Jack Skellington', faction: FACTION, power: 5, abilityTags: ['onPlay', 'ongoing'], count: 1, previewRef: { type: 'atlas', atlasId: CARD_ATLAS, index: 33 } },
     { id: 'nightmare_before_christmas_halloween_town_folks', type: 'minion', name: '万圣节镇的人们', nameEn: 'Halloween Town Folks', faction: FACTION, power: 2, abilityTags: ['onPlay'], count: 4, previewRef: { type: 'atlas', atlasId: CARD_ATLAS, index: 28 } },
     {
         id: 'nightmare_before_christmas_lock_shock_and_barrel',
@@ -25,7 +25,7 @@ export const NIGHTMARE_BEFORE_CHRISTMAS_MINIONS: MinionCardDef[] = [
     { id: 'nightmare_before_christmas_the_mayor_of_halloween_town', type: 'minion', name: '万圣节镇的市长', nameEn: 'The Mayor of Halloween Town', faction: FACTION, power: 3, abilityTags: ['ongoing'], count: 1, previewRef: { type: 'atlas', atlasId: CARD_ATLAS, index: 30 } },
     { id: 'nightmare_before_christmas_dr_finkelstein', type: 'minion', name: '芬克尔斯坦博士', nameEn: 'Dr. Finkelstein', faction: FACTION, power: 4, abilityTags: ['talent'], activatableAbilities: TALENT, count: 1, previewRef: { type: 'atlas', atlasId: CARD_ATLAS, index: 31 } },
     { id: 'nightmare_before_christmas_sally', type: 'minion', name: '莎莉', nameEn: 'Sally', faction: FACTION, power: 4, abilityTags: ['talent', 'extra'], activatableAbilities: TALENT, count: 1, previewRef: { type: 'atlas', atlasId: CARD_ATLAS, index: 32 } },
-    { id: 'nightmare_before_christmas_zero', type: 'minion', name: '幽灵犬', nameEn: 'Zero', faction: FACTION, power: 0, abilityTags: ['ongoing', 'special', 'extra'], count: 1, previewRef: { type: 'atlas', atlasId: CARD_ATLAS, index: 33 } },
+    { id: 'nightmare_before_christmas_zero', type: 'minion', name: '幽灵犬', nameEn: 'Zero', faction: FACTION, power: 0, abilityTags: ['ongoing', 'special', 'extra'], count: 1, previewRef: { type: 'atlas', atlasId: CARD_ATLAS, index: 27 } },
 ];
 
 export const NIGHTMARE_BEFORE_CHRISTMAS_ACTIONS: ActionCardDef[] = [

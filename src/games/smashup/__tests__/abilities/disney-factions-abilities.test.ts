@@ -4,7 +4,10 @@ import { hasActiveBaseAbility, hasBaseAbility, triggerActiveBaseAbility, trigger
 import { collectTriggers, fireTriggers } from '../../domain/ongoingEffects';
 import { getEffectiveBreakpoint, getEffectivePower } from '../../domain/ongoingModifiers';
 import { maybeResolveReactionQueue } from '../../domain/reactionQueue';
+import { getCardDef } from '../../data/cards';
+import { validate } from '../../domain/commands';
 import { SU_COMMANDS, SU_EVENTS } from '../../domain/types';
+import { resolveMinionUiPlayPlan } from '../../ui/resolveMinionUiPlayPlan';
 import {
     applyEvents,
     expectRegisteredAbilityContract,
@@ -2267,5 +2270,53 @@ describe('迪士尼四派系代表性玩法行为', () => {
         expect(resolved.finalState.core.baseDiscard).toEqual(['base_the_vats', 'base_the_dump']);
         expect(resolved.events.map(event => event.type)).toContain(SU_EVENTS.BASE_REPLACED);
         expect(resolved.events.map(event => event.type)).toContain(SU_EVENTS.BASE_DECK_SHUFFLED);
+    });
+
+    it('线上反馈 6b09ee14：零（0战力）与杰克（5战力）图集槽位正确，且高速机器人限 2 战力额外随从可打出 0 战力零', () => {
+        const zeroDef = getCardDef('nightmare_before_christmas_zero');
+        const jackDef = getCardDef('nightmare_before_christmas_jack_skellington');
+        expect(zeroDef?.previewRef).toMatchObject({ type: 'atlas', index: 27 });
+        expect(jackDef?.previewRef).toMatchObject({ type: 'atlas', index: 33 });
+
+        const zeroCard = makeCard('c30', 'nightmare_before_christmas_zero', 'minion', '0');
+        const jackCard = makeCard('c21', 'nightmare_before_christmas_jack_skellington', 'minion', '0');
+        const core = makeState({
+            bases: [makeBase('base_spiral_hill'), makeBase('base_halloween_town')],
+            players: {
+                '0': makePlayer('0', {
+                    hand: [zeroCard, jackCard],
+                    minionsPlayed: 1,
+                    minionLimit: 2,
+                    extraMinionPowerMax: 2,
+                    extraMinionPowerCaps: [2],
+                    factions: ['robots', 'nightmare_before_christmas'],
+                }),
+                '1': makePlayer('1'),
+            },
+        });
+        const matchState = makeMatchState(core);
+        matchState.sys.phase = 'playCards';
+
+        // 0 战力零：UI 计划与规则校验均可打出
+        const zeroPlan = resolveMinionUiPlayPlan(matchState, '0', zeroCard, 0);
+        expect(zeroPlan.validation.valid).toBe(true);
+        const zeroValidation = validate(matchState, {
+            type: SU_COMMANDS.PLAY_MINION,
+            playerId: '0',
+            payload: { cardUid: 'c30', baseIndex: 0 },
+        });
+        expect(zeroValidation.valid).toBe(true);
+
+        // 5 战力骷髅杰克：受 <= 2 战力限制拒绝打出
+        const jackPlan = resolveMinionUiPlayPlan(matchState, '0', jackCard, 0);
+        expect(jackPlan.validation.valid).toBe(false);
+
+        const played = runCommand(matchState, {
+            type: SU_COMMANDS.PLAY_MINION,
+            playerId: '0',
+            payload: { cardUid: 'c30', baseIndex: 0 },
+        }, FIXED_RANDOM);
+        expect(played.success, played.error).toBe(true);
+        expect(played.finalState.core.bases[0].minions.some(m => m.uid === 'c30' && m.defId === 'nightmare_before_christmas_zero')).toBe(true);
     });
 });

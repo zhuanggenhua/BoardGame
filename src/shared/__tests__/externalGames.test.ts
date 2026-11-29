@@ -22,5 +22,14 @@ describe('外部游戏的时间和网址合同', () => {
             url: 'https://example.com/game', published: true, embedStatus: 'allowed', embedCheckedUrl: 'https://example.com/game',
         }, 'http://127.0.0.1:4273', 'http:');
         expect(allowed.canEmbed).toBe(true);
+        const thirdPartyDirect = resolveExternalEmbed({
+            url: 'https://ihaf.ai/games/sky-team', published: true, directLink: true, embedStatus: 'allowed', embedCheckedUrl: 'https://ihaf.ai/games/sky-team',
+        }, 'http://127.0.0.1:4273', 'http:');
+        expect(thirdPartyDirect).toMatchObject({ externalOnly: true, restricted: true, canEmbed: false });
+        const hostedZip = resolveExternalEmbed({
+            url: 'https://boardgame.local/ugc/web-game-packages/id/rev/index.html',
+            webZipName: 'game.zip', published: true, directLink: true, embedStatus: 'unknown',
+        }, 'https://boardgame.local', 'https:');
+        expect(hostedZip).toMatchObject({ externalOnly: false, restricted: false, canEmbed: true });
     });
 });

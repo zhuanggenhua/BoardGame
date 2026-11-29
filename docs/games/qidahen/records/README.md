@@ -12,3 +12,4 @@
 - [七大恨教程覆盖矩阵](qidahen-tutorial-coverage-matrix.md)：规则、UI、取舍、运行时差异和验收边界。
 - [七大恨教程实现映射](qidahen-tutorial-implementation-map.md)：教程步骤到真实运行时状态与 E2E 场景的映射。
 - [网页版教程文案委托包（2026-10-25）](qidahen-tutorial-web-copy-brief-20261025.md)：本次重构的历史输入；其中与当前规则 / 实现不符的内容已在覆盖矩阵记录，不作为规则真源或当前脚本。
+- [七大恨教程文案重构与商业参考复核记录（2026-11-29）](qidahen-tutorial-copy-refactor-20261129.md)：本轮规范更新（先规则后解释、极简决策文案）、BGA/Root 商业参考实测及双语年度教程文案重构留档。

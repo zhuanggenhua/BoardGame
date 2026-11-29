@@ -53,10 +53,6 @@
 .platform-game-like[aria-pressed="true"] { color: #d5ff00; }
 .platform-game-like:hover { background: transparent; box-shadow: none; }
 .platform-game-like:focus-visible { outline: 3px solid #ff008a; outline-offset: 2px; }
-.platform-game-reviews { position: absolute; z-index: 4; top: 48px; right: 8px; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; color: #fff; background: transparent; border: 0; box-shadow: none; cursor: pointer; visibility: hidden; }
-.platform-game-reviews svg { filter: drop-shadow(0 1px 2px #000); }
-.platform-game-card:hover .platform-game-reviews, .platform-game-card:focus-within .platform-game-reviews { visibility: visible; }
-.platform-game-reviews:focus-visible { outline: 3px solid #ff008a; }
 .platform-game-surface { position: relative; container-type: inline-size; background:#111; transform-origin: center center; transition: transform 180ms ease; }
 .platform-game-open { display: block; position: relative; width: 100%; padding: 0; background: transparent; color: inherit; border: 0; text-align: left; cursor: pointer; }
 .platform-game-art { display: block; aspect-ratio: 3 / 4; overflow: hidden; }
@@ -82,6 +78,42 @@ body .platform-game-art .betrayal-game-thumbnail img { object-fit: cover; object
 .platform-game-favorite[aria-pressed="true"] svg { fill: currentColor; }
 .platform-game-status { --platform-card-status-unit:clamp(1.75rem,12cqw,2.5rem); position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
 .platform-game-open:focus-visible, .platform-game-favorite:focus-visible { outline: 3px solid #ff008a; outline-offset: 3px; }
+.platform-game-quick-jump {
+    position: absolute;
+    inset: auto 10px 10px;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 38px;
+    padding: 0 12px;
+    border: 2px solid #000;
+    background: #d5ff00;
+    color: #000;
+    box-shadow: 3px 3px 0 #000;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    line-height: 1;
+    white-space: nowrap;
+    text-decoration: none;
+    cursor: pointer;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(6px);
+    transition: opacity 150ms ease, transform 150ms ease, background-color 140ms ease, color 140ms ease;
+}
+.platform-game-quick-jump:hover { background: #ff008a; color: #fff; }
+.platform-game-quick-jump:focus-visible {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0);
+    outline: 3px solid #ff008a;
+    outline-offset: 2px;
+}
 .platform-catalog-empty { padding: 32px 8px; }
 @media (hover: hover) and (pointer: fine) {
     .platform-game-card:hover .platform-game-favorite,
@@ -92,6 +124,14 @@ body .platform-game-art .betrayal-game-thumbnail img { object-fit: cover; object
     .platform-game-card:focus-within .platform-game-veil { opacity: 1; }
     .platform-game-card:hover .platform-game-copy,
     .platform-game-card:focus-within .platform-game-copy { opacity: 0; }
+    .platform-game-card:hover .platform-game-quick-jump,
+    .platform-game-card:focus-within .platform-game-quick-jump {
+        visibility: visible;
+        opacity: 1;
+        pointer-events: auto;
+        transform: translateY(0);
+    }
+    .platform-game-card.has-quick-jump .platform-game-veil { padding-bottom: 58px; }
 }
 @media (max-width: 1023px) {
     .platform-catalog-header { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "title tools" "filters filters"; gap: 12px; }
@@ -116,10 +156,21 @@ body .platform-game-art .betrayal-game-thumbnail img { object-fit: cover; object
 }
 @media (hover: none) {
     .platform-game-like-wrap { visibility: visible; }
-    .platform-game-reviews { visibility: visible; }
+    .platform-game-quick-jump {
+        inset: auto 0 0;
+        min-height: 44px;
+        border: 0;
+        border-top: 2px solid #000;
+        box-shadow: none;
+        visibility: visible;
+        opacity: 1;
+        pointer-events: auto;
+        transform: none;
+    }
+    .platform-game-card.has-quick-jump .platform-game-copy { bottom: 44px; padding-top: 24px; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .platform-game-surface, .platform-game-veil, .platform-game-copy, .platform-game-presence { transition: none; }
+    .platform-game-surface, .platform-game-veil, .platform-game-copy, .platform-game-presence, .platform-game-quick-jump { transition: none; }
     .platform-game-card:hover .platform-game-surface,
     .platform-game-card:focus-within .platform-game-surface,
     .platform-game-card[data-pressed="true"] .platform-game-surface { transform: none; }

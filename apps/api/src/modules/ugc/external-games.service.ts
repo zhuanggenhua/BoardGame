@@ -6,7 +6,7 @@ import { ExternalGameRecord, type ExternalGameDocument } from './schemas/externa
 import { CreatorClaimRecord, type CreatorClaimDocument } from './schemas/creator-claim.schema';
 import { GameSubmission, type GameSubmissionDocument } from './schemas/game-submission.schema';
 import { User, type UserDocument } from '../auth/schemas/user.schema';
-import { EXTERNAL_GAME_SEEDS } from './external-game-seeds';
+import { EXTERNAL_GAME_SEEDS, EXTERNAL_SITE_EMBED_REASON, REMOVED_PORTAL_SEED_ENTRIES } from './external-game-seeds';
 import type { ExternalGame, ExternalGameFields, GameRulesDocument } from '../../../../../src/shared/externalGames';
 import type { ExternalGameEditDto } from './dtos/external-game.dto';
 import { editableGameFields, gameFieldsUpdate } from './external-game-fields';
@@ -37,19 +37,23 @@ export class ExternalGamesService implements OnModuleInit {
             description: '独立网页游戏。作者 B 站主页：https://space.bilibili.com/31976469',
             webZipName: { $in: [null, ''] },
         }, { $set: { directLink: true } });
+        // 下架曾误收的第三方大厅/合集网页，只提供具体游戏。
+        for (const [gameId, url] of REMOVED_PORTAL_SEED_ENTRIES) {
+            await this.games.updateOne({ gameId, url, webZipName: { $in: [null, ''] } }, { $set: { published: false } });
+        }
         // 原站提供了登录后直达罪案疑云的参数，仅迁移保留原始资料的旧记录。
         await this.games.updateOne({
             gameId: 'external-link-detective', url: 'https://skfriends.asia:666/',
             description: '在朋友们的桌游大厅选择罪案疑云。',
         }, { $set: {
             url: 'https://skfriends.asia:666/?game=crime', description: '与其他探长争先破解案件。原站登录后进入游戏。',
-            published: true, directLink: true, embedStatus: 'unknown', embedReason: '',
-        }, $unset: { embedCheckedUrl: 1, embedCheckedAt: 1 } });
+            published: true, directLink: true, embedStatus: 'blocked', embedReason: EXTERNAL_SITE_EMBED_REASON, embedCheckedUrl: 'https://skfriends.asia:666/?game=crime',
+        }, $unset: { embedCheckedAt: 1 } });
         // 将未修改的矩阵潜袭欢迎页迁移到原站对战大厅。
         await this.games.updateOne({
             gameId: 'external-link-netrunner', url: 'https://play.sneakdoorbeta.net/', description: '矩阵潜袭在线对战。',
-        }, { $set: { url: 'https://play.sneakdoorbeta.net/play', embedStatus: 'unknown', embedReason: '' },
-            $unset: { embedCheckedUrl: 1, embedCheckedAt: 1 } });
+        }, { $set: { url: 'https://play.sneakdoorbeta.net/play', embedStatus: 'blocked', embedReason: EXTERNAL_SITE_EMBED_REASON, embedCheckedUrl: 'https://play.sneakdoorbeta.net/play' },
+            $unset: { embedCheckedAt: 1 } });
         for (const seed of EXTERNAL_GAME_SEEDS) {
             if (!seed.gameId.startsWith('external-link-ihaf-')) continue;
             await this.games.updateOne({ gameId: seed.gameId, url: seed.url, description: `${seed.name}在线游戏。` }, { $set: { description: seed.description } });
@@ -62,11 +66,23 @@ export class ExternalGamesService implements OnModuleInit {
             const seed = EXTERNAL_GAME_SEEDS.find(item => item.gameId === gameId);
             if (!seed) continue;
             await this.games.updateOne({ gameId, url: 'https://boardgogo.com/', description }, {
-                $set: { url: seed.url, description: seed.description, embedStatus: 'unknown', embedReason: '' },
-                $unset: { embedCheckedUrl: 1, embedCheckedAt: 1 },
+                $set: { url: seed.url, description: seed.description, embedStatus: 'blocked', embedReason: EXTERNAL_SITE_EMBED_REASON, embedCheckedUrl: seed.url },
+                $unset: { embedCheckedAt: 1 },
             });
         }
         await this.games.updateOne({ gameId: 'external-link-tragedy-looper', url: 'https://tragic-aiplay.cn/index.html', name: '惨剧轮回' }, { $set: { name: '惨剧轮回（密码 tongzi）' } });
+        // 将第三方网站收录条目统一收敛为仅外跳、禁止误判为站内 iframe 内嵌。
+        for (const seed of EXTERNAL_GAME_SEEDS) {
+            if (!seed.gameId.startsWith('external-link-')) continue;
+            await this.games.updateOne({
+                gameId: seed.gameId, url: seed.url, webZipName: { $in: [null, ''] },
+            }, { $set: {
+                directLink: true,
+                embedStatus: 'blocked',
+                embedReason: EXTERNAL_SITE_EMBED_REASON,
+                embedCheckedUrl: seed.url,
+            } });
+        }
         // 仅修正本次收录中已经写入的旧封面，不覆盖用户后来设置的封面或网址。
         const oldSeedCovers: Record<string, string | string[]> = {
             'external-yuanyi-games': '',
@@ -138,7 +154,7 @@ export class ExternalGamesService implements OnModuleInit {
         const record = await this.games.findOne({ gameId, published: true });
         if (!record) throw new NotFoundException('游戏不存在或尚未公开');
         const embedCacheMs = record.embedStatus === 'unknown' ? 60_000 : 24 * 60 * 60 * 1000;
-        if (!record.webZipName && (record.embedCheckedUrl !== record.url || !record.embedCheckedAt || Date.now() - record.embedCheckedAt.getTime() > embedCacheMs)) {
+        if (!record.webZipName && !record.directLink && (record.embedCheckedUrl !== record.url || !record.embedCheckedAt || Date.now() - record.embedCheckedAt.getTime() > embedCacheMs)) {
             const checkedUrl = record.url;
             const result = await checkExternalEmbed(checkedUrl);
             const keepBlocked = result.status === 'unknown' && record.embedStatus === 'blocked' && record.embedCheckedUrl === checkedUrl;
@@ -149,7 +165,7 @@ export class ExternalGamesService implements OnModuleInit {
             else return this.get(gameId);
         }
         const [game] = await this.project([record]);
-        const blocked = game.embedStatus === 'blocked' && game.embedCheckedUrl === game.url;
+        const blocked = (game.directLink && !game.webZipName) || (game.embedStatus === 'blocked' && game.embedCheckedUrl === game.url);
         return { ...game, ...(blocked ? undefined : await detectExternalRoomProtocol(game)) };
     }
     async mine(userId: string) {

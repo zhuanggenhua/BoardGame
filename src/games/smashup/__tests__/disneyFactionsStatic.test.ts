@@ -81,13 +81,13 @@ describe('Disney Edition 四派系静态接入', () => {
             beauty_and_the_beast_this_provincial_town: 26,
         });
         expect(slotMap(NIGHTMARE_BEFORE_CHRISTMAS_CARDS)).toEqual({
-            nightmare_before_christmas_jack_skellington: 27,
+            nightmare_before_christmas_jack_skellington: 33,
             nightmare_before_christmas_halloween_town_folks: 28,
             nightmare_before_christmas_lock_shock_and_barrel: 29,
             nightmare_before_christmas_the_mayor_of_halloween_town: 30,
             nightmare_before_christmas_dr_finkelstein: 31,
             nightmare_before_christmas_sally: 32,
-            nightmare_before_christmas_zero: 33,
+            nightmare_before_christmas_zero: 27,
             nightmare_before_christmas_christmas_will_be_ours: 34,
             nightmare_before_christmas_ghostly_presents: 35,
             nightmare_before_christmas_jack_o_lantern_in_the_box: 36,

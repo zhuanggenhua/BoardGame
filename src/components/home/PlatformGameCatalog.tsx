@@ -18,6 +18,7 @@ interface PlatformGameCatalogProps {
     favoriteIds: ReadonlySet<string>;
     mode: 'discover' | 'library';
     onOpen: (id: string) => void;
+    onQuickJump?: (id: string) => void;
     onFavorite: (id: string, next: boolean) => void;
     favoritePending?: boolean;
     onIntent?: (id: string) => void;
@@ -26,11 +27,10 @@ interface PlatformGameCatalogProps {
     likeCounts?: Record<string, number>;
     likedIds?: ReadonlySet<string>;
     onLike?: (id: string, liked: boolean) => void;
-    onReviews?: (id: string) => void;
 }
 
 /** Registry-backed cards. Collection data and room navigation remain caller-owned. */
-export function PlatformGameCatalog({ heading, filters, beforeGames, games, favoriteIds, mode, onOpen, onFavorite, onIntent, playerCountsByGame, hasPlayerCounts = false, favoritePending = false, query: controlledQuery, onQueryChange, showSearch = true, likeCounts, likedIds, onLike, onReviews }: PlatformGameCatalogProps) {
+export function PlatformGameCatalog({ heading, filters, beforeGames, games, favoriteIds, mode, onOpen, onQuickJump, onFavorite, onIntent, playerCountsByGame, hasPlayerCounts = false, favoritePending = false, query: controlledQuery, onQueryChange, showSearch = true, likeCounts, likedIds, onLike }: PlatformGameCatalogProps) {
     const { t } = useTranslation(['lobby', 'common']);
     const mobile = useMobileViewport();
     const [queries, setQueries] = useState({ discover: '', library: '' });
@@ -62,9 +62,8 @@ export function PlatformGameCatalog({ heading, filters, beforeGames, games, favo
         <div className="platform-game-grid">
             {visibleGames.map(game => <PlatformGameCard key={game.id} game={game} mode={mode}
                 favorite={favoriteIds.has(game.id)} favoritePending={favoritePending}
-                onOpen={onOpen} onFavorite={onFavorite} onIntent={onIntent}
+                onOpen={onOpen} onQuickJump={onQuickJump} onFavorite={onFavorite} onIntent={onIntent}
                 likeCount={likeCounts?.[game.id] ?? 0} liked={likedIds?.has(game.id)} onLike={onLike}
-                onReviews={onReviews}
                 playerCounts={playerCountsByGame?.[game.id.toLowerCase()]} hasPlayerCounts={hasPlayerCounts} />)}
         </div>
         {!visibleGames.length && <p className="platform-catalog-empty" role="status">{t(query || mode === 'discover' ? 'platform.noSearchResults' : 'platform.emptyLibrary', {

@@ -1,4 +1,10 @@
-export const DEFAULT_PUBLIC_BACKEND_URL = 'http://8.148.71.102';
+import { readFileSync } from 'node:fs';
+
+const PUBLIC_ORIGIN_CONFIG = JSON.parse(
+    readFileSync(new URL('../../infra/public-origin.json', import.meta.url), 'utf8'),
+);
+
+export const DEFAULT_PUBLIC_BACKEND_URL = String(PUBLIC_ORIGIN_CONFIG.publicOrigin || '').trim().replace(/\/+$/u, '');
 export const DEFAULT_ANDROID_BACKEND_URL = DEFAULT_PUBLIC_BACKEND_URL;
 
 const PRIMARY_PUBLIC_BACKEND_URL_SOURCES = [
@@ -64,7 +70,8 @@ const resolveSingleValue = (label, sources) => {
     throw new Error(`${label}配置冲突，不能让 Web/App 指向不同后端：${details}`);
 };
 
-export const resolvePublicBackendUrl = (env = process.env) => {
+export const resolvePublicBackendUrl = (env = process.env, options = {}) => {
+    const fallbackUrl = normalizeBackendUrl(options?.fallbackUrl || '') || DEFAULT_PUBLIC_BACKEND_URL;
     const primarySources = collectSources(env, PRIMARY_PUBLIC_BACKEND_URL_SOURCES);
     const legacySources = collectSources(env, LEGACY_ANDROID_BACKEND_URL_SOURCES);
     assertHttpUrls([...primarySources, ...legacySources]);
@@ -79,7 +86,7 @@ export const resolvePublicBackendUrl = (env = process.env) => {
         throw new Error(`Web/App 后端入口不一致，已阻止构建：${details}`);
     }
 
-    return primaryUrl || legacyUrl || DEFAULT_PUBLIC_BACKEND_URL;
+    return primaryUrl || legacyUrl || fallbackUrl;
 };
 
 export const resolveAndroidBackendUrl = resolvePublicBackendUrl;

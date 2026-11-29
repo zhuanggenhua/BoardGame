@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "boardgame-direct-ip-redirect",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-08-15",
+  // assets.easyboardgame.top/official/* 由更具体的 boardgame-asset-router 路由接管。
+  "routes": [
+    {
+      "pattern": "easyboardgame.top/*",
+      "zone_name": "easyboardgame.top"
+    },
+    {
+      "pattern": "api.easyboardgame.top/*",
+      "zone_name": "easyboardgame.top"
+    },
+    {
+      "pattern": "assets.easyboardgame.top/*",
+      "zone_name": "easyboardgame.top"
+    }
+  ],
+  "vars": {
+    "DIRECT_ORIGIN": "http://8.148.71.102",
+    "REDIRECT_CACHE_MAX_AGE_SECONDS": "86400"
+  }
+}

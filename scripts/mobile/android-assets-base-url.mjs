@@ -1,5 +1,7 @@
+import { DEFAULT_PUBLIC_BACKEND_URL } from './public-backend-url.js';
+
 export const DEFAULT_ANDROID_CONTROL_ASSETS_BASE_URL = 'https://assets.easyboardgame.top/official';
-export const DEFAULT_ANDROID_DOWNLOAD_ASSETS_BASE_URL = 'http://8.148.71.102/official';
+export const DEFAULT_ANDROID_DOWNLOAD_ASSETS_BASE_URL = `${DEFAULT_PUBLIC_BACKEND_URL}/official`;
 export const DEFAULT_ANDROID_ASSETS_BASE_URL = DEFAULT_ANDROID_DOWNLOAD_ASSETS_BASE_URL;
 
 const normalizeBaseUrl = (value) => String(value || '').trim().replace(/\/+$/, '');

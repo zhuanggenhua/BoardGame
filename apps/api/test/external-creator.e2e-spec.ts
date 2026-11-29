@@ -73,28 +73,32 @@ describe('外链收录、作者认领与停留时间 HTTP 合同', () => {
         }
     });
 
-    it('旧罪案疑云大厅入口迁移为原站游戏入口，不覆盖用户修改', async () => {
+    it('旧罪案疑云大厅入口迁移为原站游戏入口，不覆盖用户修改，且下架第三方大厅网站', async () => {
         const games = app.get<Model<ExternalGameRecord>>(getModelToken(ExternalGameRecord.name));
         const id = 'external-link-detective';
         await games.updateOne({ gameId: id }, { $set: {
             url: 'https://skfriends.asia:666/', description: '在朋友们的桌游大厅选择罪案疑云。', published: false,
-            embedStatus: 'blocked', embedCheckedUrl: 'https://skfriends.asia:666/',
+            embedStatus: 'allowed', embedCheckedUrl: 'https://skfriends.asia:666/',
         } });
+        await games.updateOne({ gameId: 'external-link-bghall' }, { $set: { name: '桌游大厅', url: 'https://bghall.cn/', published: true } }, { upsert: true });
         await app.get(ExternalGamesService).onModuleInit();
-        expect((await api().get('/ugc/external-games').expect(200)).body.items).toContainEqual(expect.objectContaining({
-            gameId: id, url: 'https://skfriends.asia:666/?game=crime', published: true, directLink: true,
+        const items = (await api().get('/ugc/external-games').expect(200)).body.items as Array<{ gameId: string }>;
+        expect(items).toContainEqual(expect.objectContaining({
+            gameId: id, url: 'https://skfriends.asia:666/?game=crime', published: true, directLink: true, embedStatus: 'blocked',
         }));
+        expect(items.some(item => item.gameId === 'external-link-bghall')).toBe(false);
         await games.updateOne({ gameId: id }, { $set: { url: 'https://example.com/custom', published: false } });
         await app.get(ExternalGamesService).onModuleInit();
         expect(await games.findOne({ gameId: id }).lean()).toMatchObject({ url: 'https://example.com/custom', published: false });
     });
 
-    it('矩阵潜袭旧入口迁移到对战大厅，同时保留用户自定义地址', async () => {
+    it('矩阵潜袭旧入口迁移到对战大厅并禁止第三方站内嵌，同时保留用户自定义地址', async () => {
         const games = app.get<Model<ExternalGameRecord>>(getModelToken(ExternalGameRecord.name));
         const id = 'external-link-netrunner';
         await games.updateOne({ gameId: id }, { $set: { url: 'https://play.sneakdoorbeta.net/', embedStatus: 'allowed', embedCheckedUrl: 'https://play.sneakdoorbeta.net/' } });
         await app.get(ExternalGamesService).onModuleInit();
-        expect(await games.findOne({ gameId: id }).lean()).toMatchObject({ url: 'https://play.sneakdoorbeta.net/play', embedStatus: 'unknown' });
+        expect(await games.findOne({ gameId: id }).lean()).toMatchObject({ url: 'https://play.sneakdoorbeta.net/play', embedStatus: 'blocked', directLink: true });
+        expect((await api().get(`/ugc/external-games/${id}`).expect(200)).body).toMatchObject({ embedStatus: 'blocked', directLink: true });
         await games.updateOne({ gameId: id }, { $set: { url: 'https://example.com/custom' } });
         await app.get(ExternalGamesService).onModuleInit();
         expect(await games.findOne({ gameId: id }).lean()).toMatchObject({ url: 'https://example.com/custom' });

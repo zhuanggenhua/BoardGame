@@ -29,12 +29,6 @@ const PUBLISHER_COVERS: Record<string, string> = {
     'splendor-duel': 'https://boardgamesociety.cn/assets/games/duel/cover_box.webp',
     'asteriated-grail': 'https://truth.bahamut.com.tw/s01/201906/1f7f311f18b587d8d3d4524846a1d2a4.JPG',
     witchwildhunt: 'https://game.witchwildhunt.top/table/card-grimoire.webp',
-    boardol: 'https://boardol.com/a/og.a9916698d1.jpg',
-    boardverse: 'https://boardgamesociety.cn/assets/platform/boardverse-logo-468.webp',
-    bghall: 'https://bghall.cn/assets/board-game-hall-icon.webp',
-    boardgogo: 'https://boardgogo.com/brand/app-icon-180.png',
-    skfriends: 'https://skfriends.asia:666/covers/%E7%99%BB%E5%BD%95%E6%B3%A8%E5%86%8C%E5%A3%81%E7%BA%B8.webp',
-    ihaf: 'https://ihaf.ai/favicon.svg',
     'pokemon-battle': 'https://battle.yipianmu.online/sprites/friendlab/icon.svg',
     'camel-race': 'https://skfriends.asia:666/covers/%E9%AA%86%E9%A9%BC%E5%BF%AB%E8%B7%91.webp',
     'royal-port': 'https://skfriends.asia:666/covers/%E7%9A%87%E5%AE%B6%E6%B8%AF.webp',
@@ -54,6 +48,18 @@ const PUBLISHER_COVERS: Record<string, string> = {
     'take-time-bga': 'https://store.asmodee.com/cdn/shop/files/LIBTT0101EN-image0_2000.jpg?v=1758143333',
 };
 
+export const EXTERNAL_SITE_EMBED_REASON = '该游戏由第三方网站独立托管，为保障原站登录、注册与页面功能正常，请前往原网站游玩。';
+
+/** 曾写入种子目录但属于第三方平台合集/大厅网页（非单款游戏）的条目，启动时保持下架。 */
+export const REMOVED_PORTAL_SEED_ENTRIES: ReadonlyArray<readonly [string, string]> = [
+    ['external-link-ihaf', 'https://ihaf.ai/'],
+    ['external-link-bghall', 'https://bghall.cn/'],
+    ['external-link-boardgogo', 'https://boardgogo.com/'],
+    ['external-link-skfriends', 'https://skfriends.asia:666/'],
+    ['external-link-boardverse', 'https://boardgamesociety.cn/'],
+    ['external-link-boardol', 'https://boardol.com/#games'],
+];
+
 /** 首次建库的来源记录；不覆盖后续审核或作者编辑。 */
 export const EXTERNAL_GAME_SEEDS = [{
     gameId: 'external-yuanyi-games',
@@ -71,7 +77,6 @@ export const EXTERNAL_GAME_SEEDS = [{
 }, ...[
     ['stellar-echo', '聆星计划（SETI）', 'https://bg.ender-wiggin.com:8443/auth', '太空探索桌游。'],
     ['asteriated-grail', '星杯传说', 'https://ag.ssyy.tech:50000/', '星杯传说在线游戏。'],
-    ['ihaf', 'IHAF 桌游合集', 'https://ihaf.ai/', '包含天合小队、森森不息等在线桌游。'],
     ['sky-team', '天合小队', 'https://ihaf.ai/games/sky-team', '双人合作飞行桌游。'],
     ['forest-shuffle', '森森不息', 'https://ihaf.ai/games/forest-shuffle', '森林生态主题桌游。'],
     ['ark-nova', '方舟动物园', 'https://ihaf.ai/games/ark-nova-base', '动物园经营桌游。'],
@@ -91,13 +96,10 @@ export const EXTERNAL_GAME_SEEDS = [{
     ['dig-your-way-out', '掘地出笼', 'https://bghall.cn/games/dig-your-way-out/image', '搜集材料，抢先挖出逃生隧道。'],
     ['fantasy-exploration', '奇幻探索', 'https://bghall.cn/games/fantasy-exploration/text', '探索地域，在冒险与对抗中争夺王冠。'],
     ['pet-hunter', '宠物猎人', 'https://bghall.cn/games/pet-hunter/text', '招募英雄并挑战怪物。'],
-    ['bghall', '桌游大厅', 'https://bghall.cn/', '包含仙境战纪等在线桌游。'],
     ['dune-imperium', '沙丘：帝国', 'https://dune.huangjunhao.xyz/', '沙丘：帝国在线游戏。'],
     ['open-agricola', '农场主', 'https://open-agricola.titanxxh.com/', 'Open Agricola 在线游戏。'],
-    ['boardgogo', 'BoardGoGo 桌游大厅', 'https://boardgogo.com/', '在线桌游合集。'],
     ['brass-birmingham', '工业革命：伯明翰', 'https://boardgogo.com/birmingham/', '工业革命：伯明翰在线游戏。'],
     ['brass-pittsburgh', '工业革命：匹兹堡', 'https://boardgogo.com/pittsburgh/', '工业革命：匹兹堡在线游戏。'],
-    ['skfriends', '朋友们的桌游大厅', 'https://skfriends.asia:666/', '在线桌游合集。'],
     ['machi-koro', '骰子街', 'https://skfriends.asia:666/games/machi-koro/', '掷骰收取收入，建设城市地标。'],
     ['classic-chess', '世界游戏棋类合集', 'https://skfriends.asia:666/games/classic-chess/', '与朋友下五子棋或中国象棋。原站登录后可能需要重新点击入口。'],
     ['kanto-monopoly', '宝可梦大富翁·关都版', 'https://skfriends.asia:666/games/kanto-monopoly/', '在关都收服地契、建造商店并交易。原站登录后可能需要重新点击入口。'],
@@ -114,14 +116,12 @@ export const EXTERNAL_GAME_SEEDS = [{
     ['detective', '罪案疑云', 'https://skfriends.asia:666/?game=crime', '与其他探长争先破解案件。原站登录后进入游戏。'],
     ['tragedy-looper', '惨剧轮回（密码 tongzi）', 'https://tragic-aiplay.cn/index.html', '轮回推理游戏，访问密码：tongzi。'],
     ['witchwildhunt', '魔女狂猎', 'https://game.witchwildhunt.top/lobby', '魔女狂猎在线游戏。'],
-    ['boardverse', 'BoardVerse 桌游合集', 'https://boardgamesociety.cn/', '包含七大奇迹：对决等桌游。'],
     ['seven-wonders-duel', '七大奇迹：对决', 'https://boardgamesociety.cn/online/lobby?game=seven-wonders-duel', '双人文明建设桌游。'],
     ['splendor-pokemon', '璀璨宝石：宝可梦', 'https://boardgamesociety.cn/online/lobby?game=splendor-pokemon', '宝可梦主题的璀璨宝石。'],
     ['splendor-duel', '璀璨宝石：对决', 'https://boardgamesociety.cn/online/lobby?game=splendor-duel', '双人版璀璨宝石。'],
     ['netrunner', '矩阵潜袭', 'https://play.sneakdoorbeta.net/play', '矩阵潜袭在线对战。'],
     ['world-order', '世界秩序', 'https://playworldorder.com/', '世界秩序在线游戏。'],
     ['pokemon-battle', '宝可梦对战', 'https://battle.yipianmu.online/pokemon', '宝可梦对战与好友联机。'],
-    ['boardol', 'BoardOL 在线桌游', 'https://boardol.com/#games', '在线桌游合集。'],
     ['burgundy-boardol', '勃艮第城堡（BoardOL）', 'http://e7-auto.7skyun.com:10000/', 'BoardOL 提供的勃艮第城堡网页版。'],
     ['kingdom-come', '天国：拯救', 'http://e7-auto.7skyun.com:15974/', '中世纪开放世界冒险桌游。'],
     ['drillers', '钻探者', 'http://e7-auto.7skyun.com:27908/', '卡牌构筑与机甲挖矿桌游。'],
@@ -129,9 +129,9 @@ export const EXTERNAL_GAME_SEEDS = [{
 ].map(([id, name, url, description]) => ({
     gameId: `external-link-${id}`, name, url, description, category: 'uncategorized',
     author: '', rules: '', coverUrl: HALL_COVERS[id] ? `https://bghall.cn/assets/home/${HALL_COVERS[id]}` : BOARDOL_COVERS[id] ? `https://boardol.com/a/${BOARDOL_COVERS[id]}` : BOARDVERSE_COVERS[id] ? `https://boardgamesociety.cn/assets/discovery/${BOARDVERSE_COVERS[id]}` : PUBLISHER_COVERS[id] ?? '', published: true, directLink: true,
-    embedStatus: 'unknown' as const, embedReason: '',
+    embedStatus: 'blocked' as const, embedReason: EXTERNAL_SITE_EMBED_REASON, embedCheckedUrl: url,
 })), ...IHAF_GAME_ENTRIES.map(({ slug, name, cover, description }) => ({
     gameId: `external-link-ihaf-${slug}`, name, url: `https://ihaf.ai/games/${slug}`,
     description, category: 'uncategorized', author: '', rules: '',
-    coverUrl: cover, published: true, directLink: true, embedStatus: 'unknown' as const, embedReason: '',
+    coverUrl: cover, published: true, directLink: true, embedStatus: 'blocked' as const, embedReason: EXTERNAL_SITE_EMBED_REASON, embedCheckedUrl: `https://ihaf.ai/games/${slug}`,
 }))];

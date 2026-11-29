@@ -48,6 +48,7 @@ import { prefetchOnlineMatchRoute } from '../lib/prefetchPlayRoute';
 import { notifyExitMatchErrorToast } from '../components/lobby/roomActions';
 import { PlatformHomeSurface } from '../components/home/PlatformHomeSurface';
 import { PlatformFavoriteButton } from '../components/home/PlatformFavoriteButton';
+import { PlatformLikeButton } from '../components/home/PlatformLikeButton';
 import { ExternalGameDetails } from '../components/home/ExternalGameDetails';
 import { isExternalGameId } from '../shared/externalGames';
 import { ClassicHomeSurface } from '../components/home/ClassicHomeSurface';
@@ -376,7 +377,7 @@ export const Home = ({ homeStyle = 'modern' }: HomeProps) => {
                     if (!game) {
                         return (
                             <HomeModalErrorBoundary resetKey={gameId}>
-                                <ExternalGameDetails gameId={gameId} onClose={close} closeOnBackdrop={closeOnBackdrop} />
+                                <ExternalGameDetails gameId={gameId} onClose={close} closeOnBackdrop={closeOnBackdrop} onRequireLogin={() => openAuth('login')} />
                             </HomeModalErrorBoundary>
                         );
                     }
@@ -393,6 +394,7 @@ export const Home = ({ homeStyle = 'modern' }: HomeProps) => {
                                 descriptionKey={game.descriptionKey}
                                 thumbnail={game.thumbnail}
                                 favoriteControl={<PlatformFavoriteButton gameId={game.id} title={game.titleKey} />}
+                                likeControl={<PlatformLikeButton gameId={game.id} title={game.titleKey} onRequireLogin={() => openAuth('login')} />}
                                 closeOnBackdrop={closeOnBackdrop}
                                 disableEnterAnimation={homeStyle !== 'modern'}
                                 onNavigate={() => {
@@ -1156,10 +1158,11 @@ export const Home = ({ homeStyle = 'modern' }: HomeProps) => {
                     <Suspense fallback={<p role="status">{t('platform.loading')}</p>}>
                         <LazyGameDetailsModal key={libraryGame.id} isOpen presentation="inline" onClose={closeLibraryDetails}
                             gameId={libraryGame.id} titleKey={libraryGame.titleKey} descriptionKey={libraryGame.descriptionKey} thumbnail={libraryGame.thumbnail}
-                            favoriteControl={<PlatformFavoriteButton gameId={libraryGame.id} title={libraryGame.titleKey} />} />
+                            favoriteControl={<PlatformFavoriteButton gameId={libraryGame.id} title={libraryGame.titleKey} />}
+                            likeControl={<PlatformLikeButton gameId={libraryGame.id} title={libraryGame.titleKey} onRequireLogin={() => openAuth('login')} />} />
                     </Suspense>
                 </HomeModalErrorBoundary> : !isMobileHome && searchParams.get('section') === 'library' && externalLibraryGameId ? <HomeModalErrorBoundary resetKey={externalLibraryGameId}>
-                    <ExternalGameDetails gameId={externalLibraryGameId} presentation="inline" onClose={closeLibraryDetails} />
+                    <ExternalGameDetails gameId={externalLibraryGameId} presentation="inline" onClose={closeLibraryDetails} onRequireLogin={() => openAuth('login')} />
                 </HomeModalErrorBoundary> : undefined}
                 onLogin={() => openAuth('login')} onRegister={() => openAuth('register')} onLogout={handleLogout}
                 activeMatch={activeMatchCard}

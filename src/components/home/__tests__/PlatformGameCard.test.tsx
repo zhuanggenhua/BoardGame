@@ -7,6 +7,7 @@ import { PlatformGameCard } from '../PlatformGameCard';
 const pointer = vi.hoisted(() => ({ coarse: false, mobile: false }));
 vi.mock('../../../hooks/ui/useCoarsePointer', () => ({ useCoarsePointer: () => pointer.coarse }));
 vi.mock('../../../hooks/ui/useMobileViewport', () => ({ useMobileViewport: () => pointer.mobile }));
+vi.mock('../../../lib/mobile/externalBrowser', () => ({ canOpenExternalBrowser: () => false, openExternalBrowser: vi.fn() }));
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({
         t: (key: string, options?: Record<string, number | string>) => {
@@ -14,6 +15,8 @@ vi.mock('react-i18next', () => ({
             if (key === 'homeV2.gamePresence.waiting') return `等待 ${options?.count ?? 0}`;
             if (key === 'homeV2.gamePresence.label') return `在线 ${options?.online ?? 0}，等待 ${options?.waiting ?? 0}`;
             if (key === 'platform.externalGamePage.externalGame') return '外部游戏';
+            if (key === 'platform.externalGamePage.quickJump') return '快速跳转';
+            if (key === 'platform.externalGamePage.quickJumpLabel') return `快速跳转：${options?.name ?? ''}`;
             if (key === 'platform.addFavorite') return `收藏：${options?.game ?? ''}`;
             if (key === 'platform.removeFavorite') return `移出收藏：${options?.game ?? ''}`;
             return key;
@@ -101,6 +104,24 @@ describe('现代首页卡片悬浮与触控收藏入口', () => {
         expect(screen.queryByRole('button', { name: '收藏：甲游戏' })).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: '甲游戏' }));
         expect(open).toHaveBeenCalledWith('one');
+    });
+
+    it('外部游戏同时保留点击打开弹窗与独立的快速跳转按钮', () => {
+        const open = vi.fn();
+        const quickJump = vi.fn();
+        render(<PlatformGameCard
+            game={{ ...game, id: 'external-link-catan', titleKey: '卡坦岛', quickJumpUrl: 'https://bghall.cn/games/catan/image' }}
+            mode="discover" favorite={false} favoritePending={false} onOpen={open} onQuickJump={quickJump} onFavorite={() => {}} />);
+        const link = screen.getByRole('link', { name: '快速跳转：卡坦岛' });
+        expect(link.getAttribute('href')).toBe('https://bghall.cn/games/catan/image');
+        expect(link.getAttribute('target')).toBe('_blank');
+        expect(link.getAttribute('rel')).toContain('noopener');
+        fireEvent.click(link);
+        expect(quickJump).toHaveBeenCalledWith('external-link-catan');
+        expect(open).not.toHaveBeenCalled();
+
+        fireEvent.click(screen.getByRole('button', { name: '卡坦岛' }));
+        expect(open).toHaveBeenCalledWith('external-link-catan');
     });
 
 });

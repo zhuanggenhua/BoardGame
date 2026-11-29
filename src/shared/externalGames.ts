@@ -91,12 +91,13 @@ export function isSandboxedWebGame(item: Pick<ExternalGame, 'url' | 'webZipName'
     catch { return false; }
 }
 
-export function resolveExternalEmbed(item: Pick<ExternalGame, 'url' | 'published' | 'embedStatus' | 'embedCheckedUrl' | 'webZipName'>, origin: string, protocol: string) {
-    const restricted = item.embedStatus === 'blocked' && item.embedCheckedUrl === item.url;
+export function resolveExternalEmbed(item: Pick<ExternalGame, 'url' | 'published' | 'embedStatus' | 'embedCheckedUrl' | 'webZipName' | 'directLink'>, origin: string, protocol: string) {
+    const externalOnly = Boolean(item.directLink && !isSandboxedWebGame(item));
+    const restricted = externalOnly || (item.embedStatus === 'blocked' && item.embedCheckedUrl === item.url);
     const safeHttps = protocol !== 'https:' || item.url.startsWith('https:');
     let sameOrigin = true;
     try { sameOrigin = new URL(item.url).origin === origin && !isSandboxedWebGame(item); } catch { sameOrigin = true; }
-    return { restricted, safeHttps, sameOrigin, canEmbed: Boolean(item.published && !restricted && safeHttps && !sameOrigin) };
+    return { restricted, externalOnly, safeHttps, sameOrigin, canEmbed: Boolean(item.published && !restricted && safeHttps && !sameOrigin) };
 }
 
 export function playerOptionsFromRange(minPlayers?: number, maxPlayers?: number) {

@@ -66,6 +66,7 @@ interface GameDetailsModalProps {
     presentation?: 'modal' | 'inline';
     homeStyle?: 'classic' | 'modern';
     favoriteControl?: ReactNode;
+    likeControl?: ReactNode;
     isOpen: boolean;
     onClose: () => void;
     gameId: string;
@@ -122,7 +123,7 @@ const formatInstalledPackageVersionForTitle = (value: string | undefined): strin
     return normalized.length > 8 ? `${normalized.slice(0, 8)}…` : normalized;
 };
 
-export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern', favoriteControl, isOpen, onClose, gameId, titleKey, descriptionKey, thumbnail, closeOnBackdrop, onNavigate, disableEnterAnimation }: GameDetailsModalProps) => {
+export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern', favoriteControl, likeControl, isOpen, onClose, gameId, titleKey, descriptionKey, thumbnail, closeOnBackdrop, onNavigate, disableEnterAnimation }: GameDetailsModalProps) => {
     const navigate = useNavigate();
     const modalRef = useRef<HTMLDivElement>(null);
     const activeMatchCheckRef = useRef<string | null>(null);
@@ -2277,6 +2278,7 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
                         onJoinRoom={handleJoinRoom} onAction={handleAction} onForceExitLocal={handleForceExitLocal} onOpenCreateRoom={handleOpenCreateRoom} />}
                     secondaryActions={<>
                         {favoriteControl}
+                        {likeControl}
                         <GameDetailsDesktopAssets gameId={gameId} />
                         <GameRulesButton gameId={normalizedGameId} title={gameDisplayName} />
                         {hasTutorialEntry && <button type="button" className="platform-details-tutorial" onClick={handleTutorial}>{t('actions.tutorial')}</button>}

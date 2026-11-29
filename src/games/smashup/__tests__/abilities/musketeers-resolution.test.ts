@@ -394,4 +394,47 @@ describe('火枪手行动结算时序', () => {
             .flatMap(event => event.payload.triggers)
             .some(trigger => trigger.sourceDefId === 'base_boogie_wonderland')).toBe(false);
     });
+
+    it('线上反馈 6b03a606：预备姿势在摇摆仙境配合多名舞娘触发时，仍能正常抽足两张牌', () => {
+        const state = makeMatchState(makeState({
+            turnOrder: ['0', '1'],
+            currentPlayerIndex: 0,
+            turnNumber: 2,
+            players: {
+                '0': makePlayer('0', {
+                    hand: [makeCard('en-garde', 'musketeers_en_garde', 'action', '0')],
+                    deck: [
+                        makeCard('draw-1', 'musketeers_porthos', 'minion', '0'),
+                        makeCard('draw-2', 'disco_dancers_stayin_alive', 'action', '0'),
+                    ],
+                }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_boogie_wonderland', [
+                makeMinion('roller-a', 'disco_dancers_roller', '0', 2),
+                makeMinion('diva', 'disco_dancers_diva', '0', 3),
+                makeMinion('roller-b', 'disco_dancers_roller', '0', 2),
+            ])],
+        }));
+        const played = runCommand(state, {
+            type: SU_COMMANDS.PLAY_ACTION,
+            playerId: '0',
+            payload: { cardUid: 'en-garde', targetBaseIndex: 0, targetMinionUid: 'roller-b' },
+        });
+        expect(played.success, played.error).toBe(true);
+
+        let cur = played.finalState;
+        let guard = 0;
+        while (cur.sys.interaction?.current && guard < 12) {
+            const prompt = cur.sys.interaction.current;
+            const options = prompt.data.options ?? [];
+            const boogieFirst = options.find((opt: any) => opt.value?.triggerId?.includes('base_boogie_wonderland')) ?? options[0];
+            const res = respondToPromptOption(cur, opt => opt.id === boogieFirst.id, '结算反应触发', '0', defaultTestRandom);
+            expect(res.success, res.error).toBe(true);
+            cur = res.finalState;
+            guard += 1;
+        }
+        expect(cur.sys.interaction?.current).toBeUndefined();
+        expect(cur.core.players['0'].hand.map(card => card.uid)).toEqual(['draw-1', 'draw-2']);
+    });
 });

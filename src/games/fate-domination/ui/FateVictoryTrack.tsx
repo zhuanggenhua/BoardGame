@@ -65,7 +65,7 @@ export function FateVictoryTrackDock({ players, playerIds, layout }: Pick<FateDo
         width: FATE_BOARD_SIZE.width, height: FATE_BOARD_SIZE.height,
         transform: `scale(${scale}) translateX(${-FATE_VICTORY_TRACK_LEFT}px)`,
     };
-    return <div className="fd-victory-dock" data-tutorial-map-landmark="battle-track" style={{ left, top, width, height }}>
+    return <div className="fd-victory-dock" data-tutorial-id="fate-victory-track" data-tutorial-map-landmark="battle-track" style={{ left, top, width, height }}>
         <div className="fd-victory-dock-board" style={boardStyle}>
             <OptimizedImage src="fate-domination/board/fuyuki-city" alt="" draggable={false}/>
             <FateVictoryTrack players={players} playerIds={playerIds}/>

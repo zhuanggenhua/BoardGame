@@ -31,7 +31,7 @@ export function describeFateTutorialAction(state: MatchState<FateDominationCore>
         case 'SELECT_MASTER':
         case 'SELECT_SERVANT': return lesson('phaseOrder');
         case 'DEPLOY_MASTER': return {...lesson(place==='workshop'?'deployment':'battleDeployment', place==='miyama'?'可以选择任一亮起的点位；深山町的地利可在战斗结算时增加威力。':`这次选择${location}的亮起点位。`, `fate-deployment-${place}`),family:`${base.family}-${place==='workshop'?'workshop':'battlefield'}`};
-        case 'MOVE_PLAYER': return lesson('movement', `点击棋盘上的韦伯，再点${location}；也可直接把韦伯拖到${location}${['miyama','shinto'].includes(place)?'，前往战场争夺事件战果':''}。`, 'fate-pawn-0');
+        case 'MOVE_PLAYER': return lesson('movement', `点击韦伯再点${location}，或直接拖到${location}${['miyama','shinto'].includes(place)?'争夺事件战果':''}。`, 'fate-pawn-0');
         case 'CONFIRM_ATTACK': {
             const names = (payload.cardIds as string[]).map(id => `${resolveFateAttack(player, id)?.definition.name ?? '攻击牌'}（${(payload.faceDownIds as string[]).includes(id) ? '暗置' : '明置'}）`).join('、');
             const mixed = cardIdsKind(player, payload.cardIds as string[]) !== 'ordinary';
@@ -51,7 +51,7 @@ export function describeFateTutorialAction(state: MatchState<FateDominationCore>
             const input = payload.targetCardId && skill ? `点击已打出的“${skill.name}”，再选地图上亮起的事件牌。`
                 : skill?.isMasterSkill ? masterInput : goal === 'riding' ? '点击已打出的“骑乘”，发动坐骑召唤。'
                     : attack && location ? `点击已打出的“${resolveFateAttack(player,attack.id)?.definition.name}”，前往${location}。` : undefined;
-            const described=lesson(goal, input, skill?.isMasterSkill ? `fate-master-ability-${String(payload.skillId)}` : 'fate-hand');
+            const described=lesson(goal, input, skill?.isMasterSkill ? `fate-master-ability-${String(payload.skillId)}` : `fate-card-${String(payload.skillId)}`);
             // 行动能力不一定涉及移动，移动成本只属于急行这张卡的课程。
             if (goal === 'actionAbility' && attack?.definitionId !== 'cardSurveil') described.fateCopy.passages = [];
             described.fateCopy.ability={...(skill?.isMasterSkill?{masterId:player.masterId}:attack?{attackId:attack.definitionId}:{servantId:player.servantId}),skillId:attack?.definitionId??String(payload.skillId).split(':')[0],...(goal==='riding'?{clause:'action' as const}:{})};
@@ -68,9 +68,9 @@ export function describeFateTutorialAction(state: MatchState<FateDominationCore>
                 const offered=choice.data.fateContext.offered.find(card=>card.id===payload.optionId);
                 const card=offered && FATE_ATTACK_BY_ID[offered.definitionId];
                 const input=keep?'这次保留原样，下回合仍可调查。':`这次选亮起的「${card?.name ?? '攻击牌'}」。`;
-                return {...lesson('investigationChoice',input,'fate-opponents'),family:`choice-investigation-${keep?'keep':'card'}`};
+                return {...lesson('investigationChoice',input,'fate-investigation-choice'),family:`choice-investigation-${keep?'keep':'card'}`};
             }
-            if(isFateChariotChoice(choice))return {...lesson('chariotChoice','选择一张事件牌放入战场。','fate-map'),family:'choice-chariot'};
+            if(isFateChariotChoice(choice))return {...lesson('chariotChoice','选择一张事件牌放入战场。','fate-chariot-choice'),family:'choice-chariot'};
             return {
             ...lesson(Array.isArray(payload.optionIds) ? 'ridingChoice' : 'postBattle', Array.isArray(payload.optionIds)?'这次用'+(payload.optionIds as string[]).map(id=>resolveFateAttack(player,id)?.definition.name).join('、')+'追加攻击。':undefined,
                 Array.isArray(payload.optionIds) ? 'fate-hand' : 'fate-post-battle'),

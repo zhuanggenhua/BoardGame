@@ -194,6 +194,7 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
                 exit={{opacity: 0, y: -28}}
                 transition={{duration: .2}}
                 data-focus-card={`attack-${player.id}-${card.id}`}
+                data-tutorial-id={`fate-card-${card.id}`}
                 data-card-id={card.id}
                 data-card-zone={isStaged ? 'staged' : committed ? 'active' : 'hand'}
                 onPointerDown={event=>touchInspection.handlePointerDown(event,card.id,{assetPath:definition.assetPath,name:definition.name})}

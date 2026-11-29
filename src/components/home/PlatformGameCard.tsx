@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MessageSquare, Star, ThumbsUp } from 'lucide-react';
+import { ExternalLink, Star, ThumbsUp } from 'lucide-react';
 import type { GameConfig } from '../../config/games.config';
 import { useCoarsePointer } from '../../hooks/ui/useCoarsePointer';
 import { useMobileViewport } from '../../hooks/ui/useMobileViewport';
@@ -9,11 +9,12 @@ import { ImplementationStatusRibbon } from '../game/framework/ImplementationStat
 import type { LobbyGamePlayerCounts } from '../../hooks/useLobbyStats';
 import { isExternalGameId } from '../../shared/externalGames';
 import { GAME_CATEGORY_LABELS } from '../../shared/gameCategories';
+import { canOpenExternalBrowser, openExternalBrowser } from '../../lib/mobile/externalBrowser';
 
 const EMPTY_PLAYER_COUNTS: LobbyGamePlayerCounts = { online: 0, waiting: 0 };
 
 export type PlatformCatalogGame = Pick<GameConfig, 'id' | 'titleKey' | 'descriptionKey' | 'thumbnail' | 'statusTag'>
-    & Partial<Pick<GameConfig, 'playersKey' | 'tags' | 'playerOptions'>> & { category?: string; gameMode?: import('../../shared/gameCategories').GameMode; minPlayers?: number; maxPlayers?: number };
+    & Partial<Pick<GameConfig, 'playersKey' | 'tags' | 'playerOptions'>> & { category?: string; gameMode?: import('../../shared/gameCategories').GameMode; minPlayers?: number; maxPlayers?: number; quickJumpUrl?: string; external?: boolean };
 
 interface PlatformGameCardProps {
     game: PlatformCatalogGame;
@@ -21,6 +22,7 @@ interface PlatformGameCardProps {
     favorite: boolean;
     favoritePending: boolean;
     onOpen: (id: string) => void;
+    onQuickJump?: (id: string) => void;
     onFavorite: (id: string, next: boolean) => void;
     onIntent?: (id: string) => void;
     playerCounts?: LobbyGamePlayerCounts;
@@ -28,11 +30,10 @@ interface PlatformGameCardProps {
     likeCount?: number;
     liked?: boolean;
     onLike?: (id: string, liked: boolean) => void;
-    onReviews?: (id: string) => void;
 }
 
 /** Compact rest card. Fine-pointer hover lifts the card and reveals title and information over the art. */
-export function PlatformGameCard({ game, mode, favorite, favoritePending, onOpen, onFavorite, onIntent, playerCounts, hasPlayerCounts = false, likeCount = 0, liked = false, onLike, onReviews }: PlatformGameCardProps) {
+export function PlatformGameCard({ game, mode, favorite, favoritePending, onOpen, onQuickJump, onFavorite, onIntent, playerCounts, hasPlayerCounts = false, likeCount = 0, liked = false, onLike }: PlatformGameCardProps) {
     const { t } = useTranslation(['lobby', 'common']);
     const mobile = useMobileViewport();
     const coarse = useCoarsePointer();
@@ -44,9 +45,12 @@ export function PlatformGameCard({ game, mode, favorite, favoritePending, onOpen
     const players = game.playersKey ? t(game.playersKey, { defaultValue: game.playersKey }) : '';
     const category = game.category && game.category !== 'uncategorized' ? t(`common:category.${game.category}`, { defaultValue: GAME_CATEGORY_LABELS[game.category] ?? game.category }) : '';
     const meta = [players, category].filter(Boolean).join(' · ');
-    return <article className={`platform-game-card${mode === 'discover' && (visiblePlayerCounts || external) ? ' has-presence' : ''}`} data-game-id={game.id} data-pressed={mobile && pressed || undefined}>
+    const quickJumpUrl = game.quickJumpUrl;
+    const quickJumpLabel = t('platform.externalGamePage.quickJumpLabel', { name: title, defaultValue: `快速跳转：${title}` });
+    const quickJumpText = t('platform.externalGamePage.quickJump', { defaultValue: '快速跳转' });
+    const nativeQuickJump = Boolean(quickJumpUrl && canOpenExternalBrowser(quickJumpUrl));
+    return <article className={`platform-game-card${mode === 'discover' && (visiblePlayerCounts || external) ? ' has-presence' : ''}${quickJumpUrl ? ' has-quick-jump' : ''}`} data-game-id={game.id} data-pressed={mobile && pressed || undefined}>
         {onLike && <div className="platform-game-like-wrap"><button type="button" className="platform-game-like" aria-pressed={liked} aria-label={`${liked ? '取消点赞' : '点赞'}：${title}`} onClick={() => onLike(game.id, !liked)}><ThumbsUp size={16} aria-hidden="true" /><span className="platform-game-like-count">{likeCount}</span></button></div>}
-        {onReviews && <button type="button" className="platform-game-reviews" aria-label={t('platform.gameReviews', { game: title, defaultValue: `评价：${title}` })} title={t('tabs.reviews')} onClick={() => onReviews(game.id)}><MessageSquare size={18} aria-hidden="true" /></button>}
         <div className="platform-game-surface">
             <button type="button" className="platform-game-open" aria-label={title}
                 onPointerDown={event => {
@@ -71,6 +75,15 @@ export function PlatformGameCard({ game, mode, favorite, favoritePending, onOpen
                     <span>{t('homeV2.gamePresence.waiting', { count: visiblePlayerCounts.waiting })}</span>
                 </span>}
             </span>
+            {quickJumpUrl && (nativeQuickJump
+                ? <button type="button" className="platform-game-quick-jump" data-testid={`quick-jump-${game.id}`} aria-label={quickJumpLabel}
+                    onClick={() => { onQuickJump?.(game.id); void openExternalBrowser(quickJumpUrl).catch(() => {}); }}>
+                    <ExternalLink size={14} aria-hidden="true" /><span>{quickJumpText}</span>
+                </button>
+                : <a className="platform-game-quick-jump" data-testid={`quick-jump-${game.id}`} href={quickJumpUrl} target="_blank" rel="noopener noreferrer"
+                    aria-label={quickJumpLabel} onClick={() => onQuickJump?.(game.id)}>
+                    <ExternalLink size={14} aria-hidden="true" /><span>{quickJumpText}</span>
+                </a>)}
             {mode === 'discover' && !coarse && <button type="button" className="platform-game-favorite" disabled={favoritePending} aria-pressed={favorite}
                 aria-label={t(favorite ? 'platform.removeFavorite' : 'platform.addFavorite', { game: title, defaultValue: favorite ? `移出收藏：${title}` : `收藏：${title}` })}
                 onClick={() => onFavorite(game.id, !favorite)}>

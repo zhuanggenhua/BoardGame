@@ -14,7 +14,7 @@ const entry: GameManifestEntry = {
     allowLocalMode: false,
     playerOptions: [2, 3, 4],
     tags: ['dice_driven', 'combat', 'fighting'],
-    bestPlayers: [2, 3, 4],
+    bestPlayers: [2],
     cursorTheme: 'dicethrone-critical',
     fontFamily: { display: 'Cinzel' },
     mobileProfile: 'landscape-adapted',

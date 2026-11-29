@@ -44,7 +44,7 @@ export function FateChariotChoice({interaction,canChoose,onChoose,onInspect}:{in
         return ()=>cancelAnimationFrame(frame);
     },[location]);
     const touch=useTouchLongPress<string,{asset:string;name:string}>({enabled:true,durationMs:500,moveCancelPx:10,clickBlockMs:500,onLongPress:(_id,card)=>onInspect(card.asset,card.name)});
-    return <section ref={choiceRef} className="fd-chariot-choice" aria-label={t('ui.chariotChoice.label')} data-testid="fate-chariot-choice">
+    return <section ref={choiceRef} data-tutorial-id="fate-chariot-choice" className="fd-chariot-choice" aria-label={t('ui.chariotChoice.label')} data-testid="fate-chariot-choice">
         <p>{t('ui.chariotChoice.prompt',{location:t(`log.locations.${location}`)})}</p>
         <div>{interaction.data.fateContext.offered.map(card=><div className="fd-chariot-card group" key={card.id}><button type="button" aria-label={t('ui.chariotChoice.card',{name:card.name})} aria-disabled={canChoose?!canChoose(card.id):undefined}
             onPointerDown={event=>touch.handlePointerDown(event,card.id,{asset:card.assetPath,name:card.name})} onPointerMove={event=>touch.handlePointerMove(event,card.id)}

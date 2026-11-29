@@ -77,7 +77,11 @@ it('教程从正式开局复演至终局，包含混选、御主、骑乘和多�
     const masterPractice=plan.steps.find(step=>step.fateCommand?.type==='PLAY_SKILL'&&step.fateCopy?.ability?.masterId==='m_waver');
     const ridingPractice=plan.steps.find(step=>step.fateCommand?.type==='PLAY_SKILL'&&String(step.fateCommand.payload.skillId).startsWith('sc_iskandar_1'));
     expect(masterPractice?.highlightTarget).toBe(`fate-master-ability-${masterPractice?.fateCommand?.payload.skillId}`);
-    expect(ridingPractice?.highlightTarget).toBe('fate-hand');
+    expect(ridingPractice?.highlightTarget).toBe(`fate-card-${ridingPractice?.fateCommand?.payload.skillId}`);
+    expect(ridingPractice?.highlightFrame).not.toBe('none');
+    expect(plan.steps.find(step=>step.id==='elimination-observe')?.highlightTarget).toBe('fate-victory-track');
+    expect(plan.steps.find(step=>step.id==='elimination-observe')?.highlightFrame).not.toBe('none');
+    expect(plan.steps.find(step=>step.id==='elimination-observe')?.tooltipArrow).toBe('anchor');
     expect(new Set(plan.commands.map(command => command.type)).size).toBeGreaterThan(8);
 });
 

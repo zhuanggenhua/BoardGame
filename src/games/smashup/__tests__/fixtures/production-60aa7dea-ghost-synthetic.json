@@ -1,0 +1,369 @@
+{
+  "core": {
+    "players": {
+      "0": {
+        "id": "0",
+        "vp": 0,
+        "hand": [
+          {
+            "uid": "fodder",
+            "defId": "wizard_neophyte",
+            "type": "minion",
+            "owner": "0"
+          }
+        ],
+        "deck": [
+          {
+            "uid": "top",
+            "defId": "wizard_neophyte",
+            "type": "minion",
+            "owner": "0"
+          }
+        ],
+        "discard": [],
+        "minionsPlayed": 1,
+        "minionLimit": 1,
+        "actionsPlayed": 0,
+        "actionLimit": 1,
+        "factions": [
+          "robots",
+          "wizards"
+        ],
+        "minionsPlayedPerBase": {
+          "0": 1
+        }
+      },
+      "1": {
+        "id": "1",
+        "vp": 0,
+        "hand": [],
+        "deck": [],
+        "discard": [],
+        "minionsPlayed": 0,
+        "minionLimit": 1,
+        "actionsPlayed": 0,
+        "actionLimit": 1,
+        "factions": [
+          "robots",
+          "wizards"
+        ]
+      }
+    },
+    "turnOrder": [
+      "0",
+      "1"
+    ],
+    "currentPlayerIndex": 0,
+    "bases": [
+      {
+        "defId": "base_stadium",
+        "minions": [
+          {
+            "uid": "hover",
+            "defId": "ghost_ghost",
+            "controller": "0",
+            "owner": "0",
+            "basePower": 2,
+            "powerCounters": 0,
+            "powerModifier": 0,
+            "tempPowerModifier": 0,
+            "talentUsed": false,
+            "playedThisTurn": true,
+            "attachedActions": []
+          }
+        ],
+        "ongoingActions": []
+      }
+    ],
+    "baseDeck": [],
+    "turnNumber": 1,
+    "nextUid": 100,
+    "cardsPlayedThisTurn": 1
+  },
+  "sys": {
+    "schemaVersion": 1,
+    "decisionEpoch": 1,
+    "revision": 1,
+    "undo": {
+      "snapshots": [
+        {
+          "core": {
+            "players": {
+              "0": {
+                "id": "0",
+                "vp": 0,
+                "hand": [
+                  {
+                    "uid": "hover",
+                    "defId": "ghost_ghost",
+                    "type": "minion",
+                    "owner": "0"
+                  },
+                  {
+                    "uid": "fodder",
+                    "defId": "wizard_neophyte",
+                    "type": "minion",
+                    "owner": "0"
+                  }
+                ],
+                "deck": [
+                  {
+                    "uid": "top",
+                    "defId": "wizard_neophyte",
+                    "type": "minion",
+                    "owner": "0"
+                  }
+                ],
+                "discard": [],
+                "minionsPlayed": 0,
+                "minionLimit": 1,
+                "actionsPlayed": 0,
+                "actionLimit": 1,
+                "factions": [
+                  "robots",
+                  "wizards"
+                ]
+              },
+              "1": {
+                "id": "1",
+                "vp": 0,
+                "hand": [],
+                "deck": [],
+                "discard": [],
+                "minionsPlayed": 0,
+                "minionLimit": 1,
+                "actionsPlayed": 0,
+                "actionLimit": 1,
+                "factions": [
+                  "robots",
+                  "wizards"
+                ]
+              }
+            },
+            "turnOrder": [
+              "0",
+              "1"
+            ],
+            "currentPlayerIndex": 0,
+            "bases": [
+              {
+                "defId": "base_stadium",
+                "minions": [],
+                "ongoingActions": []
+              }
+            ],
+            "baseDeck": [],
+            "turnNumber": 1,
+            "nextUid": 100
+          },
+          "sys": {
+            "schemaVersion": 1,
+            "decisionEpoch": 0,
+            "revision": 0,
+            "undo": {
+              "snapshots": [],
+              "maxSnapshots": 10
+            },
+            "interaction": {
+              "queue": []
+            },
+            "log": {
+              "entries": [],
+              "maxEntries": 0
+            },
+            "eventStream": {
+              "entries": [],
+              "maxEntries": 200,
+              "nextId": 1
+            },
+            "actionLog": {
+              "entries": [],
+              "maxEntries": 50
+            },
+            "rematch": {
+              "votes": {},
+              "ready": false
+            },
+            "responseWindow": {},
+            "tutorial": {
+              "active": false,
+              "manifestId": null,
+              "stepIndex": 0,
+              "steps": [],
+              "step": null,
+              "manifestCloseOnGameOver": false
+            },
+            "turnNumber": 0,
+            "phase": "playCards"
+          }
+        }
+      ],
+      "maxSnapshots": 10,
+      "snapshotCursors": [
+        -1
+      ]
+    },
+    "interaction": {
+      "queue": [],
+      "current": {
+        "id": "ghost_ghost_0",
+        "kind": "simple-choice",
+        "playerId": "0",
+        "data": {
+          "title": "ui.ghost_ghost_title",
+          "titleKey": "ui.ghost_ghost_title",
+          "subtitle": "",
+          "options": [
+            {
+              "id": "card-0",
+              "label": "学徒",
+              "value": {
+                "cardUid": "fodder",
+                "defId": "wizard_neophyte"
+              },
+              "displayMode": "card"
+            },
+            {
+              "id": "skip",
+              "label": "跳过",
+              "labelKey": "ui.skip",
+              "value": {
+                "skip": true
+              },
+              "displayMode": "button"
+            }
+          ],
+          "sourceId": "ghost_ghost",
+          "targetType": "hand",
+          "autoResolveIfSingle": false,
+          "autoRefresh": "hand",
+          "responseValidationMode": "live",
+          "runtimePrompt": {
+            "owner": "smashup-ability-runtime",
+            "sourceId": "ghost_ghost",
+            "continuationId": "smashup-runtime:ghost_ghost:0",
+            "continuation": {
+              "context": {
+                "playerId": "0",
+                "now": 0,
+                "playedCardUid": "hover",
+                "playedEvt": {
+                  "type": "su:minion_played",
+                  "payload": {
+                    "playerId": "0",
+                    "cardUid": "hover",
+                    "defId": "ghost_ghost",
+                    "baseIndex": 0,
+                    "ownerId": "0",
+                    "baseDefId": "base_stadium",
+                    "power": 2
+                  },
+                  "sourceCommandType": "su:play_minion",
+                  "timestamp": 0
+                },
+                "preOnPlayTriggerBaseMinionUids": [
+                  "hover"
+                ]
+              },
+              "contextHasMatchState": true,
+              "contextHasRandom": true,
+              "nextProgramId": "effect:n2uk6v"
+            }
+          }
+        }
+      }
+    },
+    "log": {
+      "entries": [],
+      "maxEntries": 0
+    },
+    "eventStream": {
+      "entries": [
+        {
+          "id": 1,
+          "event": {
+            "type": "su:minion_played",
+            "payload": {
+              "playerId": "0",
+              "cardUid": "hover",
+              "defId": "ghost_ghost",
+              "baseIndex": 0,
+              "ownerId": "0",
+              "baseDefId": "base_stadium",
+              "power": 2
+            },
+            "sourceCommandType": "su:play_minion",
+            "timestamp": 0
+          }
+        }
+      ],
+      "maxEntries": 200,
+      "nextId": 2
+    },
+    "actionLog": {
+      "entries": [
+        {
+          "id": "su:minion_played-0-0-0-1795781221454-89vgrq5",
+          "timestamp": 0,
+          "actorId": "0",
+          "kind": "su:minion_played",
+          "segments": [
+            {
+              "type": "i18n",
+              "ns": "game-smashup",
+              "key": "actionLog.minionPlayed"
+            },
+            {
+              "type": "card",
+              "cardId": "ghost_ghost",
+              "previewText": "幽灵",
+              "previewRef": {
+                "type": "renderer",
+                "rendererId": "smashup-card-renderer",
+                "payload": {
+                  "defId": "ghost_ghost"
+                }
+              }
+            },
+            {
+              "type": "i18n",
+              "ns": "game-smashup",
+              "key": "actionLog.onBase",
+              "params": {
+                "base": "体育场"
+              },
+              "paramI18nKeys": [
+                "base"
+              ]
+            }
+          ]
+        }
+      ],
+      "maxEntries": 50
+    },
+    "rematch": {
+      "votes": {},
+      "ready": false
+    },
+    "responseWindow": {},
+    "tutorial": {
+      "active": false,
+      "manifestId": null,
+      "stepIndex": 0,
+      "steps": [],
+      "step": null,
+      "manifestCloseOnGameOver": false
+    },
+    "turnNumber": 0,
+    "phase": "playCards",
+    "_processedDestroyEvents": {},
+    "_processedReturnToHandEvents": {},
+    "_processedAffectEvents": {},
+    "_processedPlayedEvents": {},
+    "_processedMunchkinMonsterPlayedEvents": {},
+    "_processedMunchkinMonsterDefeatedEvents": {},
+    "_processedTitanPositionEvents": {},
+    "_processedTitanRemovedEvents": {},
+    "_processedActionReturnToHandPromptEvents": {}
+  }
+}

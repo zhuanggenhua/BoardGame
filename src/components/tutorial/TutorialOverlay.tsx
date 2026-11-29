@@ -1042,6 +1042,8 @@ export const TutorialOverlay: React.FC = () => {
     previousStep();
   };
 
+  const translatedContent = t(currentStep.content);
+  const isLongDesktopCopy = !isBottomConfirmStep && !isCompactTutorialLayout && !hasStepVisual && translatedContent.length > 70;
   const overlay = (
     <div
       className="fixed inset-0 pointer-events-none"
@@ -1105,6 +1107,8 @@ export const TutorialOverlay: React.FC = () => {
           data-testid="tutorial-overlay-card"
           data-tutorial-placement={tooltipStyles.placement}
           data-tutorial-anchor={currentStep.tooltipAnchorTarget ?? currentStep.highlightTarget}
+          data-tutorial-target={currentStep.highlightTarget}
+          data-tutorial-highlight-frame={showHighlightFrame ? "ring" : "none"}
           className={`animate-in fade-in zoom-in-95 duration-200 relative font-serif flex ${isCompactActionStrip ? "flex-row items-center gap-3" : "flex-col"} ${currentStep.requireAction || isBottomConfirmStep ? "pointer-events-none" : "pointer-events-auto"} ${
             isBottomConfirmStep
               ? "w-[min(320px,calc(100vw-2rem))]"
@@ -1136,10 +1140,12 @@ export const TutorialOverlay: React.FC = () => {
                   ? `${isCompactActionStrip ? "mb-0" : "mb-1"} text-left text-[15px] leading-[1.55]`
                   : hasStepVisual
                     ? "mb-3 text-left text-sm leading-relaxed"
-                    : "mb-4 text-left text-lg leading-relaxed"
+                    : isLongDesktopCopy
+                      ? "mb-3 text-left text-[15px] leading-[1.6]"
+                      : "mb-4 text-left text-lg leading-relaxed"
             }`}
           >
-            {t(currentStep.content)}
+            {translatedContent}
           </div>
 
           {currentVisual ? (

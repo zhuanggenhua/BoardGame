@@ -88,7 +88,7 @@ export function buildFateTutorialPlan(seed=FATE_TUTORIAL_SEED, openingDeployment
         const { interactionId: _interactionId, ...response } = command.payload as Record<string, unknown>;
         const authoredPayload = command.type === 'SYS_INTERACTION_RESPOND' || command.type === 'SYS_INTERACTION_CANCEL' ? response : command.payload;
         const step: FateTutorialStep = { id, content: text.content, fateCopy:text.fateCopy, hideActionHint:true, hideOverlay:!text.content, highlightTarget: text.target, position: 'left', showMask: false,
-            ...(['fate-map','fate-hand','fate-opponents','fate-master-abilities'].includes(text.target) || command.type === 'DEPLOY_MASTER' ? {highlightFrame:'none' as const}:{}),
+            ...(['fate-map','fate-hand'].includes(text.target) || command.type === 'DEPLOY_MASTER' ? {highlightFrame:'none' as const}:{}),
             allowedCommands: [command.type], requireAction: manual, allowManualSkip: !manual,
             ...(manual ? { fateCommand: { type: command.type, payload: authoredPayload as Record<string, unknown> }, advanceOnEvents: [{ type: result.events[0].type }] }
                 : { aiActions: [{ commandType: command.type, payload: authoredPayload, playerId: command.playerId, waitForBoardSyncAfter: true }], aiDelayMs: equivalent ? 0 : 650 }),
@@ -99,17 +99,20 @@ export function buildFateTutorialPlan(seed=FATE_TUTORIAL_SEED, openingDeployment
             copy.passages=copy.passages.filter(passage=>!passageSteps.has(passage));
             copy.input={text:'工房点位按数字从高到低依次部署。这次先去魔术工房补充魔力，选择一个亮起的点位。',owner:'DEPLOY_MASTER'};
             step.fateCopy=copy;step.content=fateTutorialText(copy);step.hideOverlay=false;
-            step.highlightTarget='fate-map';step.highlightFrame='none';step.fateCommandOptions=commandOptions;
+            step.highlightTarget='fate-map';step.tooltipAnchorTarget='fate-deployment-workshop';step.highlightFrame='none';step.fateCommandOptions=commandOptions;
             openingDeploymentStepId=id;
             for(const passage of copy.passages)passageSteps.set(passage,id);
         }
         if(manual && command.type==='DEPLOY_MASTER') step.fateCommandOptions=commandOptions;
         if (!manual && command.playerId !== '0') {
-            // 部署时保留命令投影生成的具体合法点位锚点；整张地图作为焦点会把提示压到牌库计数上。
-            if (command.type !== 'DEPLOY_MASTER') {
-                step.highlightTarget = ['MOVE_PLAYER','RESOLVE_LOCATION'].includes(command.type) ? 'fate-map' : `fate-player-${command.playerId}`;
+            // 观察他席时直接指向实际棋子、席位或阶段控件并保留高亮标识；仅部署保留具体点位且不套双层框。
+            if (command.type === 'MOVE_PLAYER') {
+                step.highlightTarget = `fate-pawn-${command.playerId}`;
+                delete step.highlightFrame;
+            } else if (command.type !== 'DEPLOY_MASTER') {
+                step.highlightTarget = command.type === 'RESOLVE_LOCATION' ? 'fate-phase' : `fate-player-${command.playerId}`;
+                delete step.highlightFrame;
             }
-            step.highlightFrame = 'none';
         }
         if (equivalent && !manual) { step.hiddenAutomation = { kind: 'compressed-repeat', reason: '同一阶段与权限下已实操或观察过的同类命令；新机制保留可见步骤。', equivalentStepIds: [equivalent] }; step.autoAdvanceAfterAi = true; step.content=''; step.fateCopy=undefined; }
         else taught.set(key, id);
@@ -118,7 +121,7 @@ export function buildFateTutorialPlan(seed=FATE_TUTORIAL_SEED, openingDeployment
         if(!firstActions.has(command.type))firstActions.set(command.type,id);
         steps.push(step);
     };
-    const ui = (kind: string, fateCopy: FateTutorialCopy, target: string) => steps.push({ id: `ui-${kind}-${steps.length}`, fateCopy,content:fateTutorialText(fateCopy), hideActionHint:true, highlightTarget: target, highlightFrame:'none', position: 'left', showMask: false, requireAction: true, allowedCommands: [], avoidOverlapSelectors: ['.fd-player-detail', '.fd-runtime-inspection', '.fd-runtime-opponent-cards'] });
+    const ui = (kind: string, fateCopy: FateTutorialCopy, target: string) => steps.push({ id: `ui-${kind}-${steps.length}`, fateCopy,content:fateTutorialText(fateCopy), hideActionHint:true, highlightTarget: target, position: 'left', showMask: false, requireAction: true, allowedCommands: [], avoidOverlapSelectors: ['.fd-player-detail', '.fd-runtime-inspection', '.fd-runtime-opponent-cards'] });
     add({ type: 'SELECT_MASTER', playerId: '0', payload: { masterId: 'm_waver' } }, true);
     add({ type: 'SELECT_SERVANT', playerId: '0', payload: { servantId: FATE_SERVANTS.find(servant => servant.trueName === '伊斯坎达尔')!.id } }, true);
     // 第一顺位固定为普通席位；避免将卫宫士郎的首次淘汰例外带进基础课程。
@@ -221,25 +224,28 @@ export function buildFateTutorialPlan(seed=FATE_TUTORIAL_SEED, openingDeployment
         if (playerId === '0' && state.core.phase === 'battle' && revealedPeer && !planned.has('revealed-detail')) {
             const fateCopy:FateTutorialCopy=fateLessonCopy('revelation');
             fateCopy.observer={playerId:revealedPeer.id,masterId:revealedPeer.masterId};
-            steps.push({id:'revelation-observe',fateCopy,content:fateTutorialText(fateCopy),highlightTarget:`fate-player-${revealedPeer.id}`,highlightFrame:'none',position:'left',infoStep:true,showMask:false});
+            steps.push({id:'revelation-observe',fateCopy,content:fateTutorialText(fateCopy),highlightTarget:`fate-player-${revealedPeer.id}`,position:'left',infoStep:true,showMask:false});
             planned.add('revealed-detail');
         }
         const manualManaPayment=playerId==='0' && !planned.has('skill-attack') && command.type==='USE_COMMAND_SPELL' && (command.payload as {effect?:string}).effect==='mana';
         add({ ...command, playerId },manualManaPayment,deploymentOptions);
         if(state.sys.gameover){
             const fateCopy=fateLessonCopy('ending');
-            steps.splice(steps.length-1,0,{id:'final-victory-rule',fateCopy,content:fateTutorialText(fateCopy),highlightTarget:'fate-phase',highlightFrame:'none',infoStep:true,position:'left',showMask:false});
+            steps.splice(steps.length-1,0,{id:'final-victory-rule',fateCopy,content:fateTutorialText(fateCopy),highlightTarget:'fate-victory-track',infoStep:true,position:'left',showMask:false});
         }
         if(playerId==='0' && command.type==='MOVE_PLAYER' && !planned.has('engagement') && resolveFateMovement(state.core,'0','recon').failures.some(failure=>failure.code==='engaged')){
             planned.add('engagement');const fateCopy=fateLessonCopy('engagement');
-            steps.push({id:'engagement-observe',fateCopy,content:fateTutorialText(fateCopy),highlightTarget:'fate-map',highlightFrame:'none',position:'left',showMask:false,infoStep:true});
+            steps.push({id:'engagement-observe',fateCopy,content:fateTutorialText(fateCopy),highlightTarget:'fate-pawn-0',position:'left',showMask:false,infoStep:true});
         }
         if (!state.sys.gameover && !planned.has('elimination-ui')) {
             const eliminated = Object.values(state.core.players).find(player=>player.eliminated);
             if (eliminated) {
                 planned.add('elimination-ui');
-                const fateCopy:FateTutorialCopy=fateLessonCopy('elimination');
-                steps.push({id:'elimination-observe',fateCopy,content:fateTutorialText(fateCopy),highlightTarget:eliminated.id==='0'?'fate-self':`fate-player-${eliminated.id}`,highlightFrame:'none',position:'left',infoStep:true,showMask:false});
+                const fateCopy:FateTutorialCopy=fateLessonCopy('elimination', {
+                    text: `玩家 ${Number(eliminated.id) + 1} 战果低于前 2 名，头像与战果标记已标为淘汰。`,
+                    owner: 'FateVictoryTrack',
+                });
+                steps.push({id:'elimination-observe',fateCopy,content:fateTutorialText(fateCopy),highlightTarget:'fate-victory-track',position:'left',infoStep:true,showMask:false});
             }
         }
     }
@@ -248,6 +254,7 @@ export function buildFateTutorialPlan(seed=FATE_TUTORIAL_SEED, openingDeployment
     if(openingDeploymentIndex<0)throw new Error('Fate教程未生成首次部署选择');
     steps.unshift({id:'setup',content:'',aiActions:setupActions,hiddenAutomation:{kind:'setup-precondition',reason:'首张可见课程前通过正式命令设定固定学员身份；不预做部署、移动、支付或出牌。'},autoAdvanceAfterAi:true,aiDelayMs:0});
     const seenPassages = new Set<string>();
+    const mapProtectedLessons = new Set(['deployment', 'deploymentChoice', 'battleDeployment', 'movement', 'engagement', 'actionAbility', 'battle', 'settlement']);
     for(const step of steps){
         // 说明、交互与观察共用首次教学记录，避免插入的 UI 步骤漏出同一规则。
         if (step.fateCopy) {
@@ -258,12 +265,18 @@ export function buildFateTutorialPlan(seed=FATE_TUTORIAL_SEED, openingDeployment
             step.content = fateTutorialText(step.fateCopy);
             step.hideOverlay = !step.content;
         }
-        step.tooltipMaxWidth=step.id==='elimination-observe'?250:step.fateCopy?.lessonId==='battlefieldDarkAttack'?384:320;
-        // 手牌规则不需要保护未被讲解的地图印刷底图；卡、棋子、读数与席位始终保护。
-        // 急行来源课还要读地图箭头和目的地，保留其地图保护。
-        const mapStep=Boolean(step.highlightTarget)&&(step.highlightTarget!=='fate-hand'||step.fateCopy?.lessonId==='actionAbility'||step.fateCopy?.lessonId==='chariotTarget');
-        step.avoidOverlapSelectors=[...FATE_TUTORIAL_TABLE_PROTECTION,...(mapStep?FATE_TUTORIAL_MAP_PROTECTION:[]),
-            ...(step.id==='elimination-observe'?['[data-tutorial-map-landmark="battle-track"]']:[])];
+        if (step.highlightTarget && !step.targetlessPlacement && step.position !== 'center') {
+            step.tooltipArrow = 'anchor';
+        }
+        step.tooltipMaxWidth=step.fateCopy?.lessonId==='deploymentChoice'?420:step.fateCopy?.lessonId==='movement'?296:['elimination-observe'].includes(step.id)||step.fateCopy?.lessonId==='battlefieldDarkAttack'?384:320;
+        // 只在涉及部署点、移动路径、战场结算或地图事件时保护对应印刷地图读数，避免无关阶段把提示推离目标。
+        const lessonId = step.fateCopy?.lessonId ?? '';
+        const mapProtection = lessonId === 'deploymentChoice'
+            ? ['[data-tutorial-map-landmark="workshop-title"]', '[data-tutorial-map-landmark="workshop-values"]', '[data-tutorial-map-landmark="recon-values"]']
+            : mapProtectedLessons.has(lessonId)
+                ? FATE_TUTORIAL_MAP_PROTECTION
+                : [];
+        step.avoidOverlapSelectors=[...new Set([...(step.avoidOverlapSelectors ?? []),...FATE_TUTORIAL_TABLE_PROTECTION,...mapProtection])];
     }
     return { steps, commands, finalState: state };
 }

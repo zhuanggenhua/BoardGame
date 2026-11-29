@@ -6,9 +6,6 @@ import { PlatformGameFilter } from './PlatformGameFilter';
 import type { GameConfig } from '../../config/games.config';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
-import { useModalStack } from '../../contexts/ModalStackContext';
-import { ModalBase } from '../common/overlays/ModalBase';
-import { GameReviews } from '../review/GameReviewSection';
 import { UserMenu } from '../social/UserMenu';
 import { CategoryPills, type Category } from '../layout/CategoryPills';
 import { type GameMode } from '../../shared/gameCategories';
@@ -23,6 +20,7 @@ import { useGameLibrary } from './useGameLibrary';
 import { resolveGameDisplayName } from '../lobby/gameDetailsContent';
 import { getExternalPlayTotals, listExternalGames, recordExternalDiscoveryView } from '../../api/external-games';
 import { getSessionStorage, readSessionStorageItem, writeSessionStorageItem } from '../../lib/browserStorage';
+import { isSandboxedWebGame, parseExternalUrl, resolveExternalEmbed } from '../../shared/externalGames';
 import { getGameLikes, setGameLike } from '../../api/game-likes';
 import { sortDiscoveryGames } from './sortDiscoveryGames';
 import type { LobbyGamePlayerCounts } from '../../hooks/useLobbyStats';
@@ -66,7 +64,6 @@ export function PlatformHomeSurface({ brand, utility, mobileUtility, games, allG
     const navigate = useNavigate();
     const location = useLocation();
     const toast = useToast();
-    const { openModal } = useModalStack();
     const [searchParams, setSearchParams] = useSearchParams();
     const requestedSection = searchParams.get('section');
     const section: HomeSection = requestedSection === 'library' || requestedSection === 'upload' || requestedSection === 'profile'
@@ -92,10 +89,18 @@ export function PlatformHomeSurface({ brand, utility, mobileUtility, games, allG
     const setLibraryQuery = (value: string) => setQuery('libraryQuery', value);
     const favoriteIds = useMemo(() => new Set(library.gameIds), [library.gameIds]);
     const externalGames = external.data?.items ?? [];
-    const externalCards: PlatformCatalogGame[] = externalGames.map(game => ({
-        id: game.gameId, titleKey: game.name, descriptionKey: game.description, category: game.category, gameMode: game.gameMode, minPlayers: game.minPlayers, maxPlayers: game.maxPlayers,
-        thumbnail: <PlatformExternalCover name={game.name} coverUrl={game.coverUrl} />,
-    }));
+    const externalCards: PlatformCatalogGame[] = externalGames.map(game => {
+        const embed = typeof window !== 'undefined' ? resolveExternalEmbed(game, window.location.origin, window.location.protocol) : null;
+        let quickJumpUrl: string | undefined;
+        if (!isSandboxedWebGame(game) && (game.directLink || (embed && !embed.canEmbed))) {
+            try { quickJumpUrl = parseExternalUrl(game.url).href; } catch { quickJumpUrl = undefined; }
+        }
+        return {
+            id: game.gameId, titleKey: game.name, descriptionKey: game.description, category: game.category, gameMode: game.gameMode, minPlayers: game.minPlayers, maxPlayers: game.maxPlayers,
+            quickJumpUrl, external: true,
+            thumbnail: <PlatformExternalCover name={game.name} coverUrl={game.coverUrl} />,
+        };
+    });
     const favorites = allGames.filter(game => favoriteIds.has(game.id));
     const allCards = [...allGames, ...externalCards];
     const filteredFavorites = allCards.filter(game => favoriteIds.has(game.id) && resolveGameDisplayName(game, t).toLocaleLowerCase().includes(libraryQuery.trim().toLocaleLowerCase()));
@@ -105,9 +110,11 @@ export function PlatformHomeSurface({ brand, utility, mobileUtility, games, allG
         .sort((a, b) => (a.discoveryViews ?? 0) - (b.discoveryViews ?? 0) || Date.parse(b.createdAt!) - Date.parse(a.createdAt!))
         .map(game => visibleExternalCards.find(card => card.id === game.gameId)).filter((card): card is PlatformCatalogGame => Boolean(card)).slice(0, 3);
     const featuredIds = new Set(newGames.map(game => game.id));
-    const discoveryCards: PlatformCatalogGame[] = [...games];
-    newGames.forEach((game, index) => discoveryCards.splice(Math.min(index * 4, discoveryCards.length), 0, game));
-    discoveryCards.push(...visibleExternalCards.filter(game => !featuredIds.has(game.id)));
+    const discoveryCards: PlatformCatalogGame[] = [
+        ...games,
+        ...newGames,
+        ...visibleExternalCards.filter(game => !featuredIds.has(game.id)),
+    ];
     const durations = { ...durationByGameId };
     for (const [gameId, milliseconds] of Object.entries(externalPlayTotals.data?.millisecondsByGameId ?? {})) {
         const id = gameId.toLowerCase();
@@ -115,19 +122,15 @@ export function PlatformHomeSurface({ brand, utility, mobileUtility, games, allG
     }
     const modeCards = sortDiscoveryGames(discoveryCards, durations, likes.data?.counts ?? {}).filter(game => (!gameMode || game.gameMode === gameMode || game.tags?.includes(`mode-${gameMode}`))
         && (!playerFilter || (game.playerOptions ? game.playerOptions.includes(playerFilter) : game.minPlayers != null && game.maxPlayers != null && game.minPlayers <= playerFilter && playerFilter <= game.maxPlayers)));
-    const openGame = (id: string, fromLibrary = false) => {
-        const direct = externalGames.find(game => game.gameId === id && game.directLink);
-        if (direct) {
-            const from = `${location.pathname}${location.search}`;
-            writeSessionStorageItem('bg-external-return', JSON.stringify({ url: from, scroll: window.scrollY }));
-            navigate(`/external/${encodeURIComponent(id)}?direct=1&from=${encodeURIComponent(from)}`);
-            return;
-        }
+    const recordDiscoveryView = (id: string, fromLibrary = false) => {
         const seenKey = `bg-discovery-view:${user?.id}:${id}`;
         if (!fromLibrary && token && externalGames.some(game => game.gameId === id) && !readSessionStorageItem(seenKey)) {
             writeSessionStorageItem(seenKey, '1');
             void recordExternalDiscoveryView(token, id).catch(() => getSessionStorage()?.removeItem(seenKey));
         }
+    };
+    const openGame = (id: string, fromLibrary = false) => {
+        recordDiscoveryView(id, fromLibrary);
         if (fromLibrary) onOpenLibraryGame(id); else onOpenGame(id);
     };
     useEffect(() => {
@@ -191,9 +194,8 @@ export function PlatformHomeSurface({ brand, utility, mobileUtility, games, allG
                             setPendingLikes(current => new Set(current).add(id));
                             void setGameLike(token, id, liked).then(() => queryClient.invalidateQueries({ queryKey: ['game-likes'] })).catch(error => toast.error(error instanceof Error ? error.message : '点赞失败')).finally(() => setPendingLikes(current => { const next = new Set(current); next.delete(id); return next; }));
                         } : undefined}
-                        onReviews={id => openModal({ closeOnBackdrop: true, render: ({ close }) => <ModalBase onClose={close} preserveKeyboardLayout><section data-platform-dialog="review" className="bg-parchment-card-bg w-full max-w-lg h-[min(70vh,580px)] p-5 flex flex-col pointer-events-auto"><header className="flex justify-between items-center mb-4"><h2>{t('tabs.reviews')}</h2><button type="button" onClick={close} aria-label={t('common:close')}>×</button></header><GameReviews gameId={id} /></section></ModalBase> })}
                         playerCountsByGame={playerCountsByGame} hasPlayerCounts={hasPlayerCounts}
-                        onOpen={id => openGame(id, section === 'library')} onIntent={id => { if (!externalGames.some(game => game.gameId === id)) onGameIntent(id); }} onFavorite={(gameId, favorite) => {
+                        onOpen={id => openGame(id, section === 'library')} onQuickJump={id => recordDiscoveryView(id, section === 'library')} onIntent={id => { if (!externalGames.some(game => game.gameId === id)) onGameIntent(id); }} onFavorite={(gameId, favorite) => {
                             void library.setFavorite({ gameId, favorite }).catch(error => toast.error(error instanceof Error ? error.message : t('platform.favoriteError')));
                         }} />}
                   </div>
