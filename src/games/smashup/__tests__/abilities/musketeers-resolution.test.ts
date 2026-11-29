@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { initAllAbilities, resetAbilityInit } from '../../abilities';
 import { SU_COMMANDS, SU_EVENTS } from '../../domain/types';
-import { getFirstPrompt, getPromptHandlerData, getPromptOption, getSimpleChoicePrompt, makeBase, makeCard, makeMatchState, makeMinion, makePlayer, makeState, respondToPrompt, respondToPromptOption, respondToPromptOptions } from '../helpers';
+import { getFirstPrompt, getPromptHandlerData, getPromptOption, getPromptOptions, getSimpleChoicePrompt, makeBase, makeCard, makeMatchState, makeMinion, makePlayer, makeState, respondToPrompt, respondToPromptOption, respondToPromptOptions } from '../helpers';
 import { defaultTestRandom, runCommand } from '../testRunner';
 import { processAffectTriggers } from '../../domain/reducer';
 import { isRulesStandardAction } from '../../domain/standardAction';
@@ -425,16 +425,17 @@ describe('火枪手行动结算时序', () => {
 
         let cur = played.finalState;
         let guard = 0;
-        while (cur.sys.interaction?.current && guard < 12) {
-            const prompt = cur.sys.interaction.current;
-            const options = prompt.data.options ?? [];
+        while (guard < 12) {
+            const prompt = getFirstPrompt(cur);
+            if (!prompt) break;
+            const options = getPromptOptions(prompt);
             const boogieFirst = options.find((opt: any) => opt.value?.triggerId?.includes('base_boogie_wonderland')) ?? options[0];
             const res = respondToPromptOption(cur, opt => opt.id === boogieFirst.id, '结算反应触发', '0', defaultTestRandom);
             expect(res.success, res.error).toBe(true);
             cur = res.finalState;
             guard += 1;
         }
-        expect(cur.sys.interaction?.current).toBeUndefined();
+        expect(getFirstPrompt(cur)).toBeUndefined();
         expect(cur.core.players['0'].hand.map(card => card.uid)).toEqual(['draw-1', 'draw-2']);
     });
 });

@@ -654,6 +654,7 @@ export function getPromptSliderMax(prompt: any): number | undefined {
     return prompt?.slider?.max ?? prompt?.data?.slider?.max;
 }
 
+export function getPromptRuntimeContinuation(prompt: any): any { return prompt?.runtimePrompt?.continuation ?? prompt?.data?.runtimePrompt?.continuation; }
 export function getPromptRuntimeContinuationContext(prompt: any): any {
     return prompt?.runtimePrompt?.continuation?.context
         ?? prompt?.data?.runtimePrompt?.continuation?.context;

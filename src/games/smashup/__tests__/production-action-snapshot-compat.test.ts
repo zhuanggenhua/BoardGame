@@ -1,6 +1,6 @@
 import { beforeAll, expect, it } from 'vitest';
 import { initAllAbilities, resetAbilityInit } from '../abilities';
-import { getFirstPrompt, getPromptSourceId, respondToPromptOption } from './helpers';
+import { getFirstPrompt, getPromptRuntimeContinuation, getPromptSourceId, respondToPromptOption } from './helpers';
 import productionSnapshot from './fixtures/production-60aa7dea-loop-synthetic.json';
 import productionGhostSnapshot from './fixtures/production-60aa7dea-ghost-synthetic.json';
 
@@ -22,8 +22,9 @@ it('线上旧版非无限循环中断在子行动选择时，升级后可完成�
 
 it('线上旧版随从正文选择保留的旧续接标识可在升级后恢复', () => {
     const snapshot = JSON.parse(JSON.stringify(productionGhostSnapshot));
-    expect(getPromptSourceId(getFirstPrompt(snapshot))).toBe('ghost_ghost');
-    expect(snapshot.sys.interaction.current.data.runtimePrompt.continuation.nextProgramId).toBe('effect:n2uk6v');
+    const ghostPrompt = getFirstPrompt(snapshot);
+    expect(getPromptSourceId(ghostPrompt)).toBe('ghost_ghost');
+    expect(getPromptRuntimeContinuation(ghostPrompt)?.nextProgramId).toBe('effect:n2uk6v');
     const resolved = respondToPromptOption(snapshot, option => option.value?.cardUid === 'fodder', '完成旧版幽灵选择', '0');
     expect(resolved.success, resolved.error).toBe(true);
     expect(resolved.finalState.core.players['0'].discard.filter(card => card.uid === 'fodder')).toHaveLength(1);
