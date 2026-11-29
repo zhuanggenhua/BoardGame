@@ -29,6 +29,10 @@ asset_files=(
     scripts/assets/server-android-package-refresh.mjs
     scripts/mobile/android-package-archive.mjs
     scripts/mobile/android-assets-base-url.mjs
+    scripts/mobile/public-backend-url.js
+)
+config_files=(
+    infra/public-origin.json
 )
 dependency_dirs=(
     node_modules/fflate
@@ -40,6 +44,13 @@ for relative_path in "${asset_files[@]}"; do
         exit 1
     fi
     node --check "${repo_root}/${relative_path}"
+done
+for relative_path in "${config_files[@]}"; do
+    if [[ ! -f "${repo_root}/${relative_path}" ]]; then
+        echo "missing asset publisher config: ${relative_path}" >&2
+        exit 1
+    fi
+    node --eval 'JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"))' "${repo_root}/${relative_path}"
 done
 for relative_path in "${dependency_dirs[@]}"; do
     if [[ ! -d "${repo_root}/${relative_path}" ]]; then
@@ -71,7 +82,7 @@ cleanup() {
 trap cleanup EXIT
 
 archive_path="$(mktemp)"
-tar -czf "${archive_path}" -C "${repo_root}" "${asset_files[@]}" "${dependency_dirs[@]}"
+tar -czf "${archive_path}" -C "${repo_root}" "${asset_files[@]}" "${config_files[@]}" "${dependency_dirs[@]}"
 ssh "${ssh_args[@]}" "${ssh_target}" "mkdir -m 700 -p '${remote_stage}'"
 scp "${ssh_args[@]}" "${archive_path}" "${ssh_target}:${remote_archive}"
 
@@ -95,7 +106,7 @@ cleanup_remote_stage() {
 }
 trap cleanup_remote_stage EXIT
 
-mkdir -p "${payload}" "${control_stage}/control" "${control_stage}/mobile" "${control_stage}/node_modules"
+mkdir -p "${payload}" "${control_stage}/control" "${control_stage}/mobile" "${control_stage}/infra" "${control_stage}/node_modules"
 tar -xzf "${remote_stage}/payload.tar.gz" -C "${payload}"
 
 asset_names=(
@@ -112,6 +123,8 @@ done
 cp -a -- "${payload}/node_modules/fflate" "${control_stage}/node_modules/fflate"
 cp -- "${payload}/scripts/mobile/android-package-archive.mjs" "${control_stage}/mobile/android-package-archive.mjs"
 cp -- "${payload}/scripts/mobile/android-assets-base-url.mjs" "${control_stage}/mobile/android-assets-base-url.mjs"
+cp -- "${payload}/scripts/mobile/public-backend-url.js" "${control_stage}/mobile/public-backend-url.js"
+cp -- "${payload}/infra/public-origin.json" "${control_stage}/infra/public-origin.json"
 
 validate_runtime() {
     local assets_dir="$1"
@@ -122,6 +135,7 @@ validate_runtime() {
     done
     node --check "${mobile_dir}/android-package-archive.mjs"
     node --check "${mobile_dir}/android-assets-base-url.mjs"
+    node --check "${mobile_dir}/public-backend-url.js"
     for name in publish-primary-assets.mjs active-server-assets.mjs asset-publish-ownership.mjs release-retention.mjs server-android-package-refresh.mjs; do
         node --input-type=module --eval 'await import(process.argv[1])' "file://${assets_dir}/${name}"
     done
@@ -178,6 +192,10 @@ install_one "${payload}/scripts/mobile/android-package-archive.mjs" "/home/admin
 install_one "${payload}/scripts/mobile/android-package-archive.mjs" "${assets_root}/mobile/android-package-archive.mjs"
 install_one "${payload}/scripts/mobile/android-assets-base-url.mjs" "/home/admin/BoardGame/scripts/mobile/android-assets-base-url.mjs"
 install_one "${payload}/scripts/mobile/android-assets-base-url.mjs" "${assets_root}/mobile/android-assets-base-url.mjs"
+install_one "${payload}/scripts/mobile/public-backend-url.js" "/home/admin/BoardGame/scripts/mobile/public-backend-url.js"
+install_one "${payload}/scripts/mobile/public-backend-url.js" "${assets_root}/mobile/public-backend-url.js"
+install_one "${payload}/infra/public-origin.json" "/home/admin/BoardGame/infra/public-origin.json"
+install_one "${payload}/infra/public-origin.json" "${assets_root}/infra/public-origin.json"
 install_tree "${payload}/node_modules/fflate" "/home/admin/BoardGame/node_modules/fflate"
 install_tree "${payload}/node_modules/fflate" "${assets_root}/node_modules/fflate"
 

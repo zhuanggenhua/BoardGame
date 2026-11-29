@@ -1,7 +1,16 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+
+const PUBLIC_ORIGIN_CONFIG_PATH = [
+    new URL('../../infra/public-origin.json', import.meta.url),
+    new URL('../infra/public-origin.json', import.meta.url),
+].find((candidate) => existsSync(candidate));
+
+if (!PUBLIC_ORIGIN_CONFIG_PATH) {
+    throw new Error('找不到 infra/public-origin.json 配置文件');
+}
 
 const PUBLIC_ORIGIN_CONFIG = JSON.parse(
-    readFileSync(new URL('../../infra/public-origin.json', import.meta.url), 'utf8'),
+    readFileSync(PUBLIC_ORIGIN_CONFIG_PATH, 'utf8'),
 );
 
 export const DEFAULT_PUBLIC_BACKEND_URL = String(PUBLIC_ORIGIN_CONFIG.publicOrigin || '').trim().replace(/\/+$/u, '');
