@@ -1,0 +1,47 @@
+import { useState } from 'react';
+import { ThumbsUp } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '../../contexts/AuthContext';
+import { useToast } from '../../contexts/ToastContext';
+import { getGameLikes, setGameLike } from '../../api/game-likes';
+
+/** 复用全局点赞查询缓存，使首页卡片与详情弹窗保持实时同步。 */
+export function PlatformLikeButton({ gameId, title, onRequireLogin }: { gameId: string; title: string; onRequireLogin?: () => void }) {
+    const { user, token } = useAuth();
+    const toast = useToast();
+    const queryClient = useQueryClient();
+    const [pending, setPending] = useState(false);
+    const likes = useQuery({
+        queryKey: ['game-likes', user?.id ?? null],
+        queryFn: () => getGameLikes(token),
+        staleTime: 30_000,
+    });
+    const count = likes.data?.counts[gameId] ?? 0;
+    const liked = Boolean(likes.data?.liked.includes(gameId));
+
+    const handleClick = () => {
+        if (!token) {
+            if (onRequireLogin) onRequireLogin();
+            else toast.error('请先登录后再点赞');
+            return;
+        }
+        if (pending) return;
+        setPending(true);
+        void setGameLike(token, gameId, !liked)
+            .then(() => queryClient.invalidateQueries({ queryKey: ['game-likes'] }))
+            .catch(error => toast.error(error instanceof Error ? error.message : '点赞失败'))
+            .finally(() => setPending(false));
+    };
+
+    return <button
+        type="button"
+        className="platform-details-like"
+        aria-pressed={liked}
+        disabled={pending}
+        aria-label={`${liked ? '取消点赞' : '点赞'}：${title}（${count}）`}
+        onClick={handleClick}
+    >
+        <ThumbsUp size={15} aria-hidden="true" />
+        <span className="platform-details-like-count">{count}</span>
+    </button>;
+}
