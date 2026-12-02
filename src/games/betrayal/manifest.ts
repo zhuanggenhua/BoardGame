@@ -35,7 +35,7 @@ const entry: GameManifestEntry = {
             },
         },
     },
-    tags: ['card_driven', 'adventure', 'exploration', 'horror'],
+    tags: ['card_driven', 'adventure', 'exploration', 'horror', 'american', 'party', 'mode-mixed'],
     bestPlayers: [4, 5],
     ai: {
         capture: true,

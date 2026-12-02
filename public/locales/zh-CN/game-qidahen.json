@@ -141,7 +141,9 @@
       "armamentsInspect": "军备详情",
       "defeatMarkers": "败×{{count}}",
       "current": "当前回合",
-      "yearFirst": "本年先手"
+      "yearFirst": "本年先手",
+      "yearRoundBadge": "第 {{round}} 年度",
+      "victoryGoalHint": "威望/霸权计分"
     },
     "map": {
       "tutorialRecommended": "推荐",

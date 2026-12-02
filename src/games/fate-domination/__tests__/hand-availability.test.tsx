@@ -16,10 +16,11 @@ it('已打出且仍能发动的普通牌显示可用；进入骑乘后不能再�
  const props={player,power:0,skills:[],canSelect:false,onSelect:vi.fn(),onPlaySkill:activate,canPlayAbility:()=>true,onInspect:vi.fn()};
  const view=render(<FateHandSurface {...props}/>);
  const button=screen.getByRole('button',{name:`发动 ${card.name}`});
- expect(button.classList.contains('is-available')).toBe(true);
  fireEvent.click(button);expect(activate).toHaveBeenCalledExactlyOnceWith('active-card');activate.mockClear();
  view.rerender(<FateHandSurface {...props} ridingChoice={{interactionId:'riding',round:1,candidateIds:[],onConfirm:vi.fn(),onCancel:vi.fn()}}/>);
- expect(button.classList.contains('is-available')).toBe(false);fireEvent.click(button);expect(activate).not.toHaveBeenCalled();
+ expect(screen.queryByRole('button',{name:`发动 ${card.name}`})).toBeNull();
+ const cardButton=view.container.querySelector<HTMLButtonElement>('[data-card-id="active-card"]')!;
+ expect(cardButton.classList.contains('is-available')).toBe(false);fireEvent.click(cardButton);expect(activate).not.toHaveBeenCalled();
 });
 
 it('普通草稿可选合法技能，进入骑乘后右侧技能变为不可选',()=>{

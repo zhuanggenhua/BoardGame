@@ -5,6 +5,7 @@ import type { SmashUpCore, SmashUpReactionSession } from './types';
 
 function getReactionSessionFromResolution(
     state: MatchState<SmashUpCore>,
+    options: { allowSuspended?: boolean } = {},
 ): SmashUpReactionSession | undefined {
     const resolutionFrames = state.sys.resolution?.frames ?? [];
     const frameIds = [
@@ -14,7 +15,14 @@ function getReactionSessionFromResolution(
 
     for (const frameId of frameIds) {
         const frame = resolutionFrames.find((candidate) => candidate.id === frameId);
-        const session = frame?.metadata?.smashupReactionSession as SmashUpReactionSession | undefined;
+        if (!frame) continue;
+        if (!options.allowSuspended && (
+            frame.status === 'suspended'
+            || resolutionFrames.some((candidate) => candidate.parentFrameId === frame.id)
+        )) {
+            continue;
+        }
+        const session = frame.metadata?.smashupReactionSession as SmashUpReactionSession | undefined;
         if (session) {
             return {
                 ...session,
@@ -89,13 +97,14 @@ function normalizeReactionSessionPlayers(
 export function getSmashUpReactionWindowContext(
     state: MatchState<SmashUpCore>,
 ): SmashUpReactionWindowContext | undefined {
-    return getLiveSmashUpReactionWindowContext(state);
+    return getLiveSmashUpReactionWindowContext(state, { allowSuspended: true });
 }
 
 export function getLiveSmashUpReactionWindowContext(
     state: MatchState<SmashUpCore>,
+    options: { allowSuspended?: boolean } = {},
 ): SmashUpReactionWindowContext | undefined {
-    const session = getReactionSessionFromResolution(state);
+    const session = getReactionSessionFromResolution(state, options);
     if (session?.responseWindowType) {
         const normalizedSession = normalizeReactionSessionPlayers(state, session);
         const windowType = normalizedSession.responseWindowType;

@@ -44,6 +44,21 @@ describe('外部游戏投稿持久化', () => {
         expect(model.create).toHaveBeenCalledWith(expect.objectContaining({ bestPlayers: [2, 3] }));
         expect(() => service.create('owner', { ...draft, bestPlayers: [5] })).toThrow('最佳人数');
     });
+    it('支持保存和清空屏幕方向偏好', async () => {
+        const { service, model } = createService();
+        await service.create('owner', { ...draft, preferredOrientation: 'portrait' });
+        expect(model.create).toHaveBeenCalledWith(expect.objectContaining({ preferredOrientation: 'portrait' }));
+
+        const record = { ...draft, _id: 'record', ownerId: 'owner', submissionId: 'id', status: 'draft', preferredOrientation: 'portrait', updatedAt: new Date() };
+        model.findOne.mockResolvedValue(record);
+        model.findOneAndUpdate.mockResolvedValue({ ...record, preferredOrientation: undefined });
+        await service.update('owner', 'id', { ...draft, preferredOrientation: 'auto' });
+        expect(model.findOneAndUpdate).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({ $unset: expect.objectContaining({ preferredOrientation: 1 }) }),
+            { new: true },
+        );
+    });
     it('草稿可以不上传封面，发布时直接进入收录流程', async () => {
         const { service, model } = createService();
         const record = { ...draft, coverUrl: '', status: 'draft', reviewComment: '', updatedAt: new Date(), save: vi.fn() };

@@ -19,7 +19,8 @@ export const isStaleChunkError = (value: unknown): boolean => {
         || (normalized.includes("typeerror: cannot read properties of undefined (reading 'default')")
             && normalized.includes('/assets/vendor-react'))
         || normalized.includes('chunkloaderror')
-        || normalized.includes('loading chunk');
+        || normalized.includes('loading chunk')
+        || normalized.includes('unable to preload css for');
 };
 
 type ReloadOnceDeps = {

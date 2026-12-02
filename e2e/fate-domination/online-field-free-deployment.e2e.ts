@@ -3,7 +3,7 @@ import { FATE_MASTER_BY_ID, FATE_SERVANT_BY_ID, FATE_SITUATIONS } from '../../sr
 import { createEvidenceScreenshotRun, getEvidenceScreenshotPathInDirectory } from '../framework/evidenceScreenshots';
 import { captureEvidenceSourceIdentity, startSourceSession } from '../framework/sourceIdentity';
 import { initContext } from '../helpers/common';
-import { openFateRepresentativeBoard, type FateState } from './onlineRepresentativeBoard';
+import { clickMapControl, openFateRepresentativeBoard, type FateState } from './onlineRepresentativeBoard';
 
 function prepareFullTerrain({ core }: FateState) {
     core.phase = 'outpost';
@@ -50,10 +50,10 @@ for (const viewport of [{ width: 1600, height: 900 }, { width: 1280, height: 720
                 return element.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
             })).toBe(true);
             await page.screenshot({ path: getEvidenceScreenshotPathInDirectory(run.stagingDir, '01-满地利普通部署与场地牌', { requireChineseName: true }) });
-            await field.click();
+            await clickMapControl(page, field);
             await expect(page.getByTestId('fate-inspection-card-face')).toBeVisible();
             await page.keyboard.press('Escape');
-            await target.click();
+            await clickMapControl(page, target);
             await expect.poll(async () => (await read()).core.players['0'].locationId).toBe('miyama');
             expect((await read()).core.players['0'].deploymentSlot).toBeNull();
             const pawn = page.getByRole('button', { name: '玩家1位于深山町' });
@@ -63,7 +63,7 @@ for (const viewport of [{ width: 1600, height: 900 }, { width: 1280, height: 720
                 const targetPawn = document.querySelector(selector)?.getBoundingClientRect();
                 return Boolean(targetPawn && card.left < targetPawn.right && card.right > targetPawn.left && card.top < targetPawn.bottom && card.bottom > targetPawn.top);
             }, '[aria-label="玩家1位于深山町"]')).toBe(false);
-            await field.click();
+            await clickMapControl(page, field);
             await expect(page.getByTestId('fate-inspection-card-face')).toBeVisible();
             await page.keyboard.press('Escape');
             await page.screenshot({ path: getEvidenceScreenshotPathInDirectory(run.stagingDir, '02-部署后棋子与可检视场地牌', { requireChineseName: true }) });

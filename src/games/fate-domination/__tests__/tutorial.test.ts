@@ -64,9 +64,6 @@ it('教程从正式开局复演至终局，包含混选、御主、骑乘和多�
     expect(plan.finalState.sys.gameover).toBeTruthy();
     expect(Object.values(plan.finalState.core.players).map(player=>player.eliminated), '教程必须自然出现淘汰状态，不能用外部代表态图片替代').toContain(true);
     expect(plan.steps.some(step=>step.id==='elimination-observe')).toBe(true);
-    expect(plan.steps.find(step=>step.id==='elimination-observe')?.avoidOverlapSelectors).toContain('[data-tutorial-map-landmark="battle-track"]');
-    expect(plan.steps.every(step=>step.avoidOverlapSelectors?.includes('.fd-play-summary'))).toBe(true);
-    expect(plan.steps.find(step=>step.fateCopy?.lessonId==='movement')?.avoidOverlapSelectors).toContain('.fd-runtime-map-landmark:not([data-tutorial-map-landmark="battle-track"])');
     expect(plan.commands.some(command => command.type === 'CONFIRM_ATTACK' && (command.payload as { cardIds: string[] }).cardIds.some(id => id.startsWith('sc_iskandar_1')))).toBe(true);
     expect(plan.commands.some(command => command.type === 'PLAY_SKILL' && String((command.payload as { skillId: string }).skillId).startsWith('sc_iskandar_1'))).toBe(true);
     expect(plan.steps.some(step => step.id.startsWith('ui-public-cards'))).toBe(true);
@@ -320,7 +317,6 @@ it('正式教程系统逐步承接全部计划动作，自动命令不越过当�
         state = result.state;
     };
     send('SYS_TUTORIAL_START', { manifest: FateDominationTutorial });
-    expect(state.sys.tutorial.step?.avoidOverlapSelectors).toContain('.fd-play-summary');
     let iterations = 0;
     while (state.sys.tutorial.active && iterations++ < 1000) {
         const step = FateDominationTutorial.steps.find(item => item.id === state.sys.tutorial.step?.id)! as typeof FateDominationTutorial.steps[number] & { fateCommand?: { type: string; payload: object } };

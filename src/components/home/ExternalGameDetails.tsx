@@ -56,7 +56,9 @@ export function ExternalGameDetails({ gameId, onClose, closeOnBackdrop = true, p
     const nativeBrowser = item ? !isSandboxedWebGame(item) && canOpenExternalBrowser(item.url) : false;
     const startPlay = () => {
         const from = `${window.location.pathname}${window.location.search}`;
-        writeSessionStorageItem('bg-external-return', JSON.stringify({ url: from, scroll: window.scrollY }));
+        const scroller = document.querySelector('.platform-home-main');
+        const scroll = scroller && scroller.scrollHeight > scroller.clientHeight ? scroller.scrollTop : window.scrollY;
+        writeSessionStorageItem('bg-external-return', JSON.stringify({ url: from, scroll }));
         navigate(`/external/${encodeURIComponent(gameId)}?from=${encodeURIComponent(from)}`);
     };
     const thumbnail = item && <PlatformExternalCover name={item.name} coverUrl={item.coverUrl} />;
@@ -77,7 +79,7 @@ export function ExternalGameDetails({ gameId, onClose, closeOnBackdrop = true, p
                     : embed?.canEmbed
                     ? <DetailsPrimaryButton data-testid="external-game-play" onClick={startPlay}>{t('platform.externalGamePage.start')}</DetailsPrimaryButton>
                     : nativeBrowser
-                    ? <DetailsPrimaryButton data-testid="external-game-native-play" onClick={() => void openExternalBrowser(item!.url).catch(() => window.alert(t('platform.externalGamePage.loadFailed', { message: t('platform.retry') })))}>{t('platform.externalGamePage.openOriginal')} ↗</DetailsPrimaryButton>
+                    ? <DetailsPrimaryButton data-testid="external-game-native-play" onClick={() => void openExternalBrowser(item!.url, item!.preferredOrientation).catch(() => window.alert(t('platform.externalGamePage.loadFailed', { message: t('platform.retry') })))}>{t('platform.externalGamePage.openOriginal')} ↗</DetailsPrimaryButton>
                     : isNativeAndroidRuntime()
                     ? <button type="button" onClick={() => requestAndroidNativeUpdateCheck({ interactive: true })}>{t('platform.externalGamePage.updateAppForBrowser')}</button>
                     : <a data-testid="external-game-open-site" className="platform-details-open-site" href={item.url} target="_blank" rel="noopener noreferrer" onClick={event => { if (!window.confirm(t('platform.externalGamePage.externalNavigationConfirm'))) event.preventDefault(); }}>{t('platform.externalGamePage.openOriginal')} ↗</a>}

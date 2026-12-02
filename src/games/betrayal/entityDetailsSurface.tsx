@@ -9,7 +9,6 @@ import type {
   BetrayalMonsterSummary,
   BetrayalTraitKey,
 } from "./game";
-import { ExplorerFigureToken } from "./entityTokenSurface";
 import {
   MONSTER_DETAIL_TRAIT_ORDER,
   resolveMonsterTraitValue,
@@ -236,25 +235,38 @@ export function ExplorerDetailsDialog({
           >
             <X size={18} strokeWidth={2.4} />
           </button>
-          <div className="relative overflow-hidden rounded-[10px] border border-[rgba(110,91,57,0.48)] bg-[rgba(8,12,10,0.74)] px-3 pb-4 pt-5">
-            <div className="pointer-events-none absolute inset-x-4 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(214,191,129,0.30),transparent)]" />
-            <OptimizedImage
-              src={explorer.portraitAsset}
-              locale={locale}
-              alt={explorer.displayName}
-              className="mx-auto h-[220px] w-full object-contain drop-shadow-[0_18px_30px_rgba(0,0,0,0.42)]"
-              draggable={false}
-            />
-            <div className="-mt-2 flex justify-center">
-              <ExplorerFigureToken
-                explorer={explorer}
+          <div className="flex flex-col justify-between gap-3 overflow-hidden rounded-[10px] border border-[rgba(110,91,57,0.48)] bg-[rgba(8,12,10,0.74)] p-3.5">
+            <div className="flex flex-col items-center pt-1">
+              <div className="pointer-events-none h-px w-full bg-[linear-gradient(90deg,transparent,rgba(214,191,129,0.28),transparent)]" />
+              <OptimizedImage
+                src={explorer.portraitAsset}
                 locale={locale}
-                label={playerName}
-                tone="ally"
-                size="panel"
-                missingTokenLabel={t("board.hauntTokens.officialTokenMissing")}
-                testIdPrefix="betrayal-explorer-detail-token"
+                alt={explorer.displayName}
+                className="mt-3 h-[196px] w-full object-contain drop-shadow-[0_18px_30px_rgba(0,0,0,0.42)]"
+                draggable={false}
               />
+              <div className="mt-2.5 text-center">
+                <div className="text-[14px] font-semibold tracking-[0.03em] text-[#fff1bf]">
+                  {explorer.displayName}
+                </div>
+                <div className="mt-0.5 text-[12px] text-[#c9b58b]">
+                  {roomName}
+                </div>
+              </div>
+            </div>
+            <div className="rounded-[8px] border border-[rgba(111,89,51,0.36)] bg-[rgba(11,15,13,0.72)] px-3 py-2.5">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#d8bf81]">
+                {t("board.players.ability")}
+              </div>
+              <div className="mt-1 text-[13px] leading-[1.48] text-[#dbe6b7]">
+                <span className="font-semibold text-[#fff1bf]">
+                  {abilityName}
+                </span>
+                <span className="text-[#b7c99e]">
+                  {t("board.players.detailSeparator")}
+                  {abilityText}
+                </span>
+              </div>
             </div>
           </div>
           <div className="min-w-0 overflow-y-auto pr-1">
@@ -265,12 +277,9 @@ export function ExplorerDetailsDialog({
               <h2 className="mt-1 truncate text-[24px] font-semibold tracking-[0.04em] text-[#fff1bf]">
                 {playerName}
               </h2>
-              <div className="mt-1 truncate text-[13px] text-[#c9b58b]">
-                {explorer.displayName} · {roomName}
-              </div>
             </div>
 
-            <div className="mt-4 grid gap-2">
+            <div className="mt-3.5 grid gap-2">
               {(
                 ["might", "speed", "knowledge", "sanity"] as BetrayalTraitKey[]
               ).map((trait) => (
@@ -289,22 +298,7 @@ export function ExplorerDetailsDialog({
               ))}
             </div>
 
-            <div className="mt-4 rounded-[10px] border border-[rgba(111,89,51,0.42)] bg-[rgba(11,15,13,0.72)] px-3 py-3">
-              <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#d8bf81]">
-                {t("board.players.ability")}
-              </div>
-              <div className="mt-1 text-[14px] leading-6 text-[#dbe6b7]">
-                <span className="font-semibold text-[#fff1bf]">
-                  {abilityName}
-                </span>
-                <span className="text-[#b7c99e]">
-                  {t("board.players.detailSeparator")}
-                  {abilityText}
-                </span>
-              </div>
-            </div>
-
-            <div className="mt-4 rounded-[10px] border border-[rgba(111,89,51,0.42)] bg-[rgba(11,15,13,0.72)] px-3 py-3">
+            <div className="mt-3.5 rounded-[10px] border border-[rgba(111,89,51,0.42)] bg-[rgba(11,15,13,0.72)] px-3 py-2.5">
               <div className="flex items-center justify-between gap-3">
                 <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#d8bf81]">
                   {t("board.players.inventory")}

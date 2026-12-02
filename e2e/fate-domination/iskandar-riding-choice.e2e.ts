@@ -8,7 +8,7 @@ import { FATE_RIDING_FRAME_KIND, isFateRidingChoice } from '../../src/games/fate
 import { createEvidenceScreenshotRun, getEvidenceScreenshotPathInDirectory } from '../framework/evidenceScreenshots';
 import { captureEvidenceSourceIdentity, releaseSourceSession, startSourceSession } from '../framework/sourceIdentity';
 import { assertNoFatalFrontendErrors, attachPageDiagnostics, initContext } from '../helpers/common';
-import { openFateRepresentativeBoard, type FateState } from './onlineRepresentativeBoard';
+import { clickMapControl, openFateRepresentativeBoard, type FateState } from './onlineRepresentativeBoard';
 
 test.use({ viewport: { width: 1366, height: 768 } });
 
@@ -129,9 +129,9 @@ for (const { mode, name } of scenarios) {
             const before = (await read()).core.players['0'];
             let selected: string[] = [];
             if (mode === 'no-candidate') {
-                await expect(activate).toHaveAttribute('aria-disabled', 'false');
+                await expect(activate).toBeEnabled();
                 await activate.click();
-                await expect(activate).toHaveAttribute('aria-disabled', 'true');
+                await expect(activate).toHaveCount(0);
                 await expect(choiceSurface).toHaveCount(0);
                 await expect(primary).toHaveAccessibleName('结束行动');
                 await expect(projectedMana).toHaveText(String(before.mana));
@@ -175,14 +175,14 @@ for (const { mode, name } of scenarios) {
                 } else {
                     await capture('骑乘预计支付一张牌费用');
                 }
-                if (mode === 'finish') {
-                    await page.getByRole('button', { name: '确认并结束行动', exact: true }).click();
-                    await expect.poll(async () => (await read()).core.currentPlayerId).toBe('1');
-                } else {
-                    await primary.click();
-                }
+                await primary.click();
                 await expect(choiceSurface).toHaveCount(0);
-                if (mode !== 'finish') await expect(activate).toHaveAttribute('aria-disabled', 'true');
+                await expect(activate).toHaveCount(0);
+                if (mode === 'finish') {
+                    await expect(primary).toHaveAccessibleName('结束行动');
+                    await primary.click();
+                    await expect.poll(async () => (await read()).core.currentPlayerId).toBe('1');
+                }
             }
 
             if (mode !== 'finish') await expect(primary).toHaveAccessibleName('结束行动');
@@ -199,7 +199,7 @@ for (const { mode, name } of scenarios) {
             expect(after.sys.resolution?.frames.some(frame => frame.kind === FATE_RIDING_FRAME_KIND)).not.toBe(true);
             if (mode === 'one') {
                 await page.getByRole('button', { name: '发动 急行', exact: true }).click();
-                await page.getByTestId('fate-domination-location-shinto').click();
+                await clickMapControl(page, page.getByTestId('fate-domination-location-shinto'));
                 await expect.poll(async () => (await read()).core.players['0'].locationId).toBe('shinto');
                 expect((await read()).core.currentPlayerId).toBe('0');
             }

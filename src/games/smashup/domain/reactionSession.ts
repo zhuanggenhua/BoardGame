@@ -669,6 +669,12 @@ function completeReactionFrameAfterPass(
         now,
     );
     const consumed = consumeRemainingFrameTriggers(state, session.frameId, now, session.consumedTriggerIds);
+    if (consumed.state.sys.resolution?.frames.some(frame => frame.parentFrameId === session.frameId)) {
+        return {
+            state: consumed.state,
+            events: [...previouslyConsumed, ...consumed.events],
+        };
+    }
     const events: SmashUpEvent[] = [...previouslyConsumed, ...consumed.events,
         ...reactionFrameClosedFact(state, session.frameId, now)];
     return {

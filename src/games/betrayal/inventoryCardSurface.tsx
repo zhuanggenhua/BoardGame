@@ -47,6 +47,13 @@ export interface BetrayalInventoryCardSurfaceProps {
   tutorialTarget?: boolean;
   canModifyRecentRoll?: boolean;
   canUseBookForEventRoll?: boolean;
+  interactiveHighlight?: "green" | "gold" | null;
+  srOnlyLabel?: string | null;
+  actionBadge?: {
+    label: string;
+    tone?: "gold" | "green" | "muted";
+    testId?: string;
+  } | null;
   onUseBookForEventRoll?: (cardId: string) => void;
   onSelect?: () => void;
   onPrimarySelect?: (cardId: string) => void;
@@ -73,6 +80,9 @@ export function BetrayalInventoryCardSurface({
   tutorialTarget = false,
   canModifyRecentRoll = false,
   canUseBookForEventRoll = false,
+  interactiveHighlight = null,
+  srOnlyLabel = null,
+  actionBadge = null,
   onUseBookForEventRoll,
   onSelect,
   onPrimarySelect,
@@ -125,8 +135,13 @@ export function BetrayalInventoryCardSurface({
       ? { width: `${BETRAYAL_COMPACT_INVENTORY_CARD_WIDTH}px` }
       : undefined;
   const showSelectedState = !isPreview && isSelected;
+  const activeInteractiveHighlight =
+    !readOnly && !isPreview && !showSelectedState ? interactiveHighlight : null;
   const showActionTargetOutline =
-    !showSelectedState && (showTutorialTarget || showRollModifierTarget);
+    !showSelectedState &&
+    (showTutorialTarget ||
+      showRollModifierTarget ||
+      Boolean(activeInteractiveHighlight));
   const titleClass = isPreview
     ? `min-h-[52px] text-[18px] font-semibold leading-[22px] ${frontVisual ? "text-[#f7ecd4] drop-shadow-[0_1px_2px_rgba(0,0,0,0.68)]" : "text-[#f3ead8] drop-shadow-[0_1px_2px_rgba(0,0,0,0.76)]"}`
     : isFocus
@@ -183,6 +198,7 @@ export function BetrayalInventoryCardSurface({
         data-event-roll-book-available={
           showEventRollBookTarget ? "true" : "false"
         }
+        data-interactive-highlight={activeInteractiveHighlight ?? undefined}
         data-trade-card-status={
           resolvedTradeStatus?.canTrade === false
             ? "disabled"
@@ -235,27 +251,57 @@ export function BetrayalInventoryCardSurface({
                       ? "tutorial-target"
                       : showEventRollBookTarget
                         ? "event-roll-book"
-                        : "roll-modifier"
+                        : activeInteractiveHighlight
+                          ? "interactive-target"
+                          : "roll-modifier"
                   }`
                 : undefined
             }
             data-highlight-shape="card"
             aria-hidden="true"
-            className={`pointer-events-none absolute z-20 ${shellRadiusClass} shadow-[0_0_20px_rgba(159,225,167,0.48)] ${
+            className={`pointer-events-none absolute z-20 ${shellRadiusClass} ${
+              activeInteractiveHighlight === "gold"
+                ? "shadow-[0_0_20px_rgba(238,204,126,0.48)]"
+                : activeInteractiveHighlight === "green"
+                  ? "shadow-[0_0_18px_rgba(74,222,128,0.46)]"
+                  : "shadow-[0_0_20px_rgba(159,225,167,0.48)]"
+            } ${
               isCompact
-                ? "inset-[3px]"
+                ? activeInteractiveHighlight
+                  ? "-inset-[2px]"
+                  : "inset-[3px]"
                 : isFocus
                   ? "inset-[4px]"
                   : "inset-[6px]"
             }`}
             style={{
-              border: "2px solid #9fe1a7",
+              border:
+                activeInteractiveHighlight === "gold"
+                  ? "2px solid #eecc7e"
+                  : activeInteractiveHighlight === "green"
+                    ? "2px solid #4ade80"
+                    : "2px solid #9fe1a7",
             }}
           />
         ) : null}
+        {srOnlyLabel ? <span className="sr-only">{srOnlyLabel}</span> : null}
+        {actionBadge ? (
+          <div
+            data-testid={actionBadge.testId}
+            className={`pointer-events-none absolute left-1.5 top-1.5 z-20 rounded-[4px] border px-1.5 py-0.5 text-[9px] font-bold leading-none ${
+              actionBadge.tone === "green"
+                ? "border-[rgba(72,167,103,0.72)] bg-[rgba(18,52,32,0.92)] text-[#bbf7cb]"
+                : actionBadge.tone === "muted"
+                  ? "border-[rgba(148,140,122,0.45)] bg-[rgba(18,20,18,0.88)] text-[#b6ac94]"
+                  : "border-[rgba(238,204,126,0.72)] bg-[rgba(38,30,14,0.92)] text-[#fff1b8]"
+            }`}
+          >
+            {actionBadge.label}
+          </div>
+        ) : null}
         {isUsedThisTurn || isUnavailableThisTurn ? (
           <div
-            className={`pointer-events-none absolute right-2 top-2 z-10 border border-[#7c5941] bg-[rgba(58,31,24,0.82)] ${isFocus ? "px-2 py-1 text-[10px]" : "px-1.5 py-0.5 text-[9px]"} font-medium text-[#f0c1a2]`}
+            className={`pointer-events-none absolute right-2 top-2 z-10 rounded-[4px] border ${isUsedThisTurn ? "border-[#7c5941] bg-[rgba(58,31,24,0.88)] text-[#f0c1a2]" : "border-[rgba(214,181,109,0.42)] bg-[rgba(12,14,12,0.88)] text-[#e8d5a2]"} ${isFocus ? "px-2 py-1 text-[10px]" : "px-1.5 py-0.5 text-[10px]"} font-semibold`}
           >
             {t(
               isUsedThisTurn
@@ -287,7 +333,13 @@ export function BetrayalInventoryCardSurface({
                 : isCompact
                   ? "border-[rgba(98,92,71,0.18)] bg-[rgba(13,15,11,0.18)]"
                   : tone.cardSurfaceClass
-          } ${!isPreview && (isUsedThisTurn || isUnavailableThisTurn || isCardDisabled) ? "opacity-60" : ""}`}
+          } ${
+            !isPreview && (isUsedThisTurn || isCardDisabled)
+              ? "opacity-60"
+              : !isPreview && isUnavailableThisTurn
+                ? "opacity-80"
+                : ""
+          }`}
           style={{
             aspectRatio: BETRAYAL_POSSESSION_CARD_SHELL_ASPECT_RATIO,
             ...(showSelectedState

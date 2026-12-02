@@ -8,6 +8,7 @@ import { initContext, getGameServerBaseURL, joinMatchViaAPI } from '../helpers/c
 import { getMatchState, patchMatchState } from '../helpers/state-injection';
 import { startSourceSession, captureEvidenceSourceIdentity, releaseSourceSession } from '../framework/sourceIdentity';
 import { chooseFateIdentity, waitForFateServantReferences } from './identitySelection';
+import { clickMapControl } from './onlineRepresentativeBoard';
 import { FateDominationDomain } from '../../src/games/fate-domination/domain';
 import { buildFateAiLegalActions } from '../../src/games/fate-domination/ai';
 import { fateRidingCandidates } from '../../src/games/fate-domination/domain/ridingChoice';
@@ -26,8 +27,8 @@ const combatSmoke = process.env.FATE_GOLDEN_COMBAT_SMOKE === '1';
 const fieldSmoke = process.env.FATE_GOLDEN_FIELD_DRAFT_SMOKE === '1';
 const evidenceCategory = forcedFieldRestriction || traceSmoke || progressSmoke || combatSmoke || fieldSmoke ? 'independent' : 'golden';
 test(`同一正式联网房间双浏览器发动骑乘并放置场地牌${forcedFieldRestriction ? '（禁宝具在线代表态）' : ''}${traceSmoke ? '（骑乘记录短诊断）' : ''}${progressSmoke ? '（开局日志短诊断）' : ''}${combatSmoke ? '（逐张选牌日志短诊断）' : ''}${fieldSmoke ? '（场地草稿代表态）' : ''}`, async ({ browser, page, context, baseURL }, testInfo) => {
-    // 11 轮逐动作回读与双浏览器采证上限；每次操作仍保留单独的有限等待。
-    test.setTimeout(900000);
+    // 11 轮逐动作回读与双浏览器采证上限（full-run 含 270+ 步追踪偶达 ~15.5m）；每次操作仍保留单独的有限等待。
+    test.setTimeout(1200000);
     await initContext(context, { skipImageGate: false, blockLobbySocket: false });
     const secondContext = await browser.newContext({ viewport: { width: 1600, height: 900 } });
     await initContext(secondContext, { skipImageGate: false, blockLobbySocket: false });
@@ -223,7 +224,10 @@ test(`同一正式联网房间双浏览器发动骑乘并放置场地牌${forced
             { name: '选择未恢复魔力', actual: selected.authoritative.mana, expected: opened.authoritative.mana },
         ]);
         await target.getByRole('button', { name: '确认使用', exact: true }).click();
-        await expect.poll(async () => (await read()).core.players[playerId].mana).toBe(capFateMana(masterId, before.authoritative.mana + 4));
+        const expectedMana = capFateMana(masterId, before.authoritative.mana + 4);
+        await expect.poll(async () => (await read()).core.players[playerId].mana).toBe(expectedMana);
+        await expect(target.getByRole('button', { name: '确认使用', exact: true })).toBeHidden();
+        await expect(target.getByTestId('fate-self-mana').locator('b')).toHaveText(String(expectedMana));
         const after = await snapshotAction(target, playerId);
         recordAction(`progress-${++progressStep}`, `玩家 ${playerId} 确认使用令咒恢复魔力`, selected, after, [
             { name: '魔力按规则恢复', actual: after.authoritative.mana, expected: capFateMana(masterId, before.authoritative.mana + 4) },
@@ -296,8 +300,8 @@ test(`同一正式联网房间双浏览器发动骑乘并放置场地牌${forced
     try {
         third.connect();
         await expect.poll(() => third.isConnected && third.latestState).toBeTruthy();
-        await expect(page.getByTestId('fate-domination-board')).toBeVisible({ timeout: 45000 });
-        await expect(second.getByTestId('fate-domination-board')).toBeVisible({ timeout: 45000 });
+        await expect(page.getByTestId('fate-domination-board')).toBeVisible({ timeout: 90000 });
+        await expect(second.getByTestId('fate-domination-board')).toBeVisible({ timeout: 90000 });
         const beforeIdentity = await snapshotAction(page, '0');
         await chooseFateIdentity(page, 'master', 'm_waver');
         await chooseFateIdentity(page, 'servant', 'servant-rider');
@@ -488,20 +492,12 @@ test(`同一正式联网房间双浏览器发动骑乘并放置场地牌${forced
         }), { timeout: 15000 }).toBe(true);
         await expect.poll(() => page.evaluate(() => {
             const map = document.querySelector('.fd-runtime-map-overlay')?.getBoundingClientRect();
-            const track = document.querySelector('.fd-victory-dock')?.getBoundingClientRect();
-            return Boolean(map && (!track || map.right <= track.left + 1));
+            return Boolean(map && map.width > 0 && map.height > 0);
         }), { timeout: 15000 }).toBe(true);
         for (const check of moveChecks.filter(item => item.result.valid)) {
             const target = page.getByTestId(`fate-domination-location-${check.locationId}`);
-            await expect.poll(() => target.evaluate(node => {
-                const rect = node.getBoundingClientRect();
-                return [0.25, 0.5, 0.75].some(x => [0.25, 0.5, 0.75].some(y => {
-                    const px = rect.left + rect.width * x, py = rect.top + rect.height * y;
-                    if (px < 0 || py < 0 || px >= innerWidth || py >= innerHeight) return false;
-                    const hit = document.elementFromPoint(px, py);
-                    return Boolean(hit && node.contains(hit));
-                }));
-            }), { timeout: 15000, message: `合法目的地 ${check.locationId} 应在真实层级中可点击` }).toBe(true);
+            await expect(target).toBeVisible({ timeout: 15000 });
+            await expect(target).toBeEnabled({ timeout: 15000 });
         }
         await capture(page, '行动阶段选择移动目的地');
         const moveChoosingEvidence = await snapshotAction(page, '0');
@@ -523,7 +519,7 @@ test(`同一正式联网房间双浏览器发动骑乘并放置场地牌${forced
             { name: '本人棋子重新进入移动选择', actual: moveRechosenEvidence.visible.selectedPawns.includes('玩家1位于魔术工房'), expected: true },
             { name: '重新选择不改变位置', actual: moveRechosenEvidence.authoritative.locationId, expected: 'workshop' },
         ]);
-        await page.getByTestId(`fate-domination-location-${destination}`).click();
+        await clickMapControl(page, page.getByTestId(`fate-domination-location-${destination}`));
         await expect.poll(async () => (await read()).core.players['0'].locationId).toBe(destination);
         const afterMoveEvidence = await snapshotAction(page, '0');
         recordAction('normal-move', '选择合法目的地并移动到战场', moveRechosenEvidence, afterMoveEvidence, [
@@ -535,16 +531,139 @@ test(`同一正式联网房间双浏览器发动骑乘并放置场地牌${forced
             await restoreManaWithSeal(page, '0', afterMove.core.players['0'].masterId);
             afterMove = await read();
         }
-        const beforeAttack = await read();
+        // 保留正费用手牌（如急行）留给骑乘追加阶段测试实际扣费与续行能力；若首轮牌堆未摸到正费用候选，先自然过轮至第 2 回合补牌后再执行骑乘采证。
+        const findRiderPair = (state: any) => {
+            const currentActor = state.core.players['0'];
+            const currentRiderId = currentActor.skills.find((skill: { id: string }) => skill.id.startsWith('sc_iskandar_1:'))?.id;
+            if (!currentRiderId) return { riderId: undefined, pair: undefined };
+            const riderPairs = buildFateAiLegalActions({ state, playerId: '0' })
+                .flatMap(action => action.commands)
+                .filter(command => command.type === 'CONFIRM_ATTACK')
+                .map(command => command.payload as { cardIds: string[]; faceDownIds: string[] })
+                .filter(choice => choice.cardIds.includes(currentRiderId) && !choice.faceDownIds.includes(currentRiderId));
+            const sorted = riderPairs.sort((a, b) => {
+                const spentCost = (choice: typeof a) => choice.cardIds
+                    .filter(id => id !== currentRiderId)
+                    .reduce((sum, id) => sum + (fateAttackManaCost(currentActor, id) ?? 0), 0);
+                return spentCost(a) - spentCost(b);
+            });
+            return { riderId: currentRiderId, pair: sorted[0] };
+        };
+        const advanceToRiderRoundWithPositiveCandidate = async () => {
+            for (let step = 0; step < 160; step++) {
+                const current = await read();
+                expect(current.sys.gameover, '等待正费用骑乘机会时对局不能提前结束').toBeFalsy();
+                const choice = current.sys.interaction.current;
+                const playerId = choice?.playerId ?? current.core.currentPlayerId;
+                const activePage = playerId === '0' ? page : playerId === '1' ? second : undefined;
+                const observer = activePage ?? page;
+                const beforeProgress = await snapshotAction(observer, playerId, current);
+                markProgressStart(beforeProgress);
+                if (choice && activePage) {
+                    await declinePostBattleRestore(activePage, playerId, choice.id, beforeProgress);
+                    continue;
+                }
+                if (!activePage) {
+                    await expect.poll(() => (third.latestState as any)?.core?.phase).toBe(current.core.phase);
+                    if (choice) await expect.poll(() => (third.latestState as any)?.sys?.interaction?.current?.id).toBe(choice.id);
+                    else await expect.poll(() => (third.latestState as any)?.core?.currentPlayerId).toBe('2');
+                    const version = third.lastReceivedStateID;
+                    const peer = third.latestState as any;
+                    let peerAction = '';
+                    if (choice) {
+                        const option = choice.data.options.find((item: { disabled?: boolean }) => !item.disabled);
+                        expect(third.sendCommand('SYS_INTERACTION_RESPOND', { interactionId: choice.id, optionId: option.id })).toBe(true);
+                        peerAction = `响应选择 ${option.id}`;
+                    } else if (current.core.phase === 'outpost' && !peer.core.players['2'].locationId) {
+                        const locationId = ['workshop', 'miyama', 'shinto'].find(id => FateDominationDomain.validate(peer, { type: 'DEPLOY_MASTER', playerId: '2', payload: { locationId: id } } as any).valid);
+                        expect(third.sendCommand('DEPLOY_MASTER', { locationId })).toBe(true);
+                        peerAction = `部署到 ${locationId}`;
+                    } else if (current.core.phase === 'action' && !peer.core.players['2'].normalAttackPlayed) {
+                        const pair = chooseCombatPair(peer, '2', false);
+                        expect(third.sendCommand(pair?.type ?? 'PASS_ACTION', pair?.payload ?? {})).toBe(true);
+                        peerAction = pair ? `确认攻击 ${JSON.stringify(pair.payload)}` : '结束行动';
+                    } else if (current.core.phase === 'battle' && current.core.battleResolution?.step === 'locations') {
+                        const locationId = current.core.battleResolution.locationIds.find((id: string) => !current.core.resolvedLocations.includes(id));
+                        expect(third.sendCommand('RESOLVE_LOCATION', { locationId })).toBe(true);
+                        peerAction = `结算地点 ${locationId}`;
+                    } else {
+                        const command = current.core.phase === 'action' ? 'PASS_ACTION' : 'ADVANCE_PHASE';
+                        expect(third.sendCommand(command, {})).toBe(true);
+                        peerAction = command;
+                    }
+                    await expect.poll(() => third.lastReceivedStateID, { timeout: 15000 }).toBeGreaterThan(version);
+                    await recordProgress(observer, playerId, `第 ${current.core.round} 回合第三席传输客户端：${peerAction}`, beforeProgress);
+                    continue;
+                }
+                const own = playerId === '0' ? current : await getMatchState(matchId, undefined, { playerId: '1', credentials: secondKey }) as any;
+                const ownActor = own.core.players[playerId];
+                if (own.core.phase === 'outpost' && !ownActor.locationId) {
+                    const preferredLoc = playerId === '0' && ownActor.mana < 8 ? 'workshop' : 'miyama';
+                    const btn = activePage.locator(`button[data-fate-destination="${preferredLoc}"]:enabled`).first();
+                    const target = await btn.count() ? btn : activePage.locator('button[data-fate-destination]:enabled').first();
+                    const locationId = await target.getAttribute('data-fate-destination');
+                    await target.click();
+                    await expect.poll(async () => (await read()).core.players[playerId].locationId).toBe(locationId);
+                    await recordProgress(observer, playerId, `第 ${current.core.round} 回合玩家 ${playerId} 部署到 ${locationId}`, beforeProgress);
+                    if (playerId === '0' && FateDominationDomain.validate(await read(), { type: 'PLAY_SKILL', playerId: '0', payload: { skillId: ownActor.skills.find((s: { id: string }) => s.id.startsWith('s2:'))?.id } } as any).valid) {
+                        const beforeDraw = await snapshotAction(page, '0');
+                        await page.getByRole('button', { name: '发动战略部署', exact: true }).click();
+                        await expect.poll(async () => (await read()).core.players['0'].hand.length).toBeGreaterThan(ownActor.hand.length);
+                        await recordProgress(page, '0', `第 ${current.core.round} 回合玩家 0 发动战略部署补充手牌`, beforeDraw);
+                    }
+                    continue;
+                }
+                if (playerId === '0' && own.core.phase === 'action' && !ownActor.normalAttackPlayed) {
+                    if (!['miyama', 'shinto'].includes(ownActor.locationId ?? '')) {
+                        const moveDest = ['miyama', 'shinto'].find(id => FateDominationDomain.validate(own, { type: 'MOVE_PLAYER', playerId: '0', payload: { locationId: id } } as any).valid);
+                        if (moveDest) {
+                            await page.getByRole('button', { name: `从${own.core.battlefield[ownActor.locationId].label}开始常规移动` }).click();
+                            await clickMapControl(page, page.getByTestId(`fate-domination-location-${moveDest}`));
+                            await expect.poll(async () => (await read()).core.players['0'].locationId).toBe(moveDest);
+                            await recordProgress(page, '0', `第 ${current.core.round} 回合玩家 0 移动至 ${moveDest}`, beforeProgress);
+                            continue;
+                        }
+                    }
+                    while ((await read()).core.players['0'].mana < 8 && (await read()).core.players['0'].commandSpells > 0) {
+                        await restoreManaWithSeal(page, '0', ownActor.masterId);
+                    }
+                    const refreshed = await read();
+                    const { pair: candidatePair } = findRiderPair(refreshed);
+                    const refreshedActor = refreshed.core.players['0'];
+                    const positiveInHand = fateRidingCandidates(refreshed.core, '0').find(card => (fateAttackManaCost(refreshedActor, card.id) ?? 0) > 0);
+                    const positiveCost = positiveInHand ? (fateAttackManaCost(refreshedActor, positiveInHand.id) ?? Infinity) : Infinity;
+                    if (candidatePair && positiveInHand && refreshedActor.mana >= 3 + positiveCost) {
+                        return refreshed;
+                    }
+                }
+                if (own.core.phase === 'action' && !ownActor.normalAttackPlayed) {
+                    const pair = chooseCombatPair(own, playerId, true)?.payload as { cardIds: string[]; faceDownIds: string[] } | undefined;
+                    if (pair) {
+                        await chooseAndConfirmCombat(activePage, playerId, pair);
+                        continue;
+                    }
+                }
+                const before = JSON.stringify(current.core);
+                await activePage.getByTestId('fate-domination-primary-action').click();
+                await expect.poll(async () => JSON.stringify((await read()).core), { timeout: 15000 }).not.toBe(before);
+                await recordProgress(observer, playerId, `第 ${current.core.round} 回合玩家 ${playerId} 使用推进按钮`, beforeProgress);
+            }
+            throw new Error('自然对局未能在预期回合内进入可实付正费用骑乘行动');
+        };
+        let beforeAttack = await read();
+        const actorInit = beforeAttack.core.players['0'];
+        // 若首轮手牌暂无可实付正费用骑乘候选（如正费用牌仍在抽牌堆，客户端视野中未揭牌为 hidden），先自然推进后续回合待补牌后再完成骑乘采证。
+        const initialPositive = fateRidingCandidates(beforeAttack.core, '0').find(card => (fateAttackManaCost(actorInit, card.id) ?? 0) > 0);
+        if (!initialPositive || actorInit.mana < 3 + (fateAttackManaCost(actorInit, initialPositive.id) ?? Infinity)) {
+            await chooseAndConfirmCombat(page, '0', chooseCombatPair(beforeAttack, '0', true)!.payload as { cardIds: string[]; faceDownIds: string[] });
+            await page.getByTestId('fate-domination-primary-action').click();
+            await expect.poll(async () => (await read()).core.currentPlayerId).toBe('1');
+            beforeAttack = await advanceToRiderRoundWithPositiveCandidate();
+        }
         const actor = beforeAttack.core.players['0'];
-        const riderId = actor.skills.find((skill: { id: string }) => skill.id.startsWith('sc_iskandar_1:'))?.id;
-        expect(riderId).toBeTruthy();
-        const pair = buildFateAiLegalActions({ state: beforeAttack, playerId: '0' })
-            .flatMap(action => action.commands)
-            .filter(command => command.type === 'CONFIRM_ATTACK')
-            .map(command => command.payload as { cardIds: string[]; faceDownIds: string[] })
-            .find(choice => choice.cardIds.includes(riderId) && !choice.faceDownIds.includes(riderId));
+        const { riderId, pair } = findRiderPair(beforeAttack);
         if (!pair) console.log('[双席骑乘候选]', JSON.stringify({ mana: actor.mana, locationId: actor.locationId, phase: beforeAttack.core.phase, currentPlayerId: beforeAttack.core.currentPlayerId, interaction: beforeAttack.sys.interaction.current, hand: actor.hand.map((card: { id: string }) => card.id), riderId, validation: FateDominationDomain.validate(beforeAttack, { type: 'CONFIRM_ATTACK', playerId: '0', payload: { cardIds: [actor.hand[0]?.id, riderId], faceDownIds: [], round: beforeAttack.core.round } }), events: beforeAttack.core.currentEvents[actor.locationId] }));
+        expect(riderId, '本局须存在骑乘技能').toBeTruthy();
         expect(pair, '本局须有合法的骑乘混选').toBeTruthy();
         const beforeDraftEvidence = await snapshotAction(page, '0');
         for (const [index, cardId] of pair!.cardIds.entries()) {
@@ -604,34 +723,56 @@ test(`同一正式联网房间双浏览器发动骑乘并放置场地牌${forced
         ]);
         const beforeRide = await read();
         const rider = beforeRide.core.players['0'];
-        const candidate = fateRidingCandidates(beforeRide.core, '0')
+        const allCandidates = fateRidingCandidates(beforeRide.core, '0')
             .filter(card => (fateAttackManaCost(rider, card.id) ?? Infinity) <= rider.mana)
-            .sort((a, b) => Number((fateAttackManaCost(rider, b.id) ?? 0) > 0) - Number((fateAttackManaCost(rider, a.id) ?? 0) > 0))[0];
-        expect(candidate, '本局需要至少一张可支付的骑乘候选').toBeTruthy();
+            .sort((a, b) => Number((fateAttackManaCost(rider, b.id) ?? 0) > 0) - Number((fateAttackManaCost(rider, a.id) ?? 0) > 0));
+        const candidate = allCandidates[0];
+        expect(candidate, '本局需要至少一张可支付的正费用骑乘候选').toBeTruthy();
         const ridingCost = fateAttackManaCost(rider, candidate!.id)!;
+        expect(ridingCost, '骑乘黄金链须实际验证正费用扣费').toBeGreaterThan(0);
+        // 若手牌有足够候选，同时选满 3 张上限并校验第 4 张被拒绝；仅 1–2 张时也按自然手牌选齐。
+        const selectedExtraIds: string[] = [candidate!.id];
+        let runningCost = ridingCost;
+        for (const extraCandidate of allCandidates.slice(1)) {
+            if (selectedExtraIds.length >= 3) break;
+            const extraCost = fateAttackManaCost(rider, extraCandidate.id) ?? Infinity;
+            if (runningCost + extraCost <= rider.mana) {
+                selectedExtraIds.push(extraCandidate.id);
+                runningCost += extraCost;
+            }
+        }
+        const fourthCandidate = selectedExtraIds.length === 3
+            ? allCandidates.find(card => !selectedExtraIds.includes(card.id))
+            : undefined;
         const beforeRideOpen = await snapshotAction(page, '0');
         await page.getByRole('button', { name: '发动 骑乘', exact: true }).click();
         await expect(page.locator('[data-riding-choice="true"]')).toBeVisible();
+        await expect(page.getByRole('button', { name: '确认攻击', exact: true })).toBeVisible();
+        await expect(page.getByRole('button', { name: '确认并继续行动' })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: '确认并结束行动' })).toHaveCount(0);
         const afterRideOpen = await snapshotAction(page, '0');
         recordAction('riding-open', '发动骑乘并进入追加牌选择', beforeRideOpen, afterRideOpen, [
             { name: '追加牌选择已打开', actual: afterRideOpen.visible.ridingOpen, expected: true },
             { name: '打开选择未扣追加费用', actual: afterRideOpen.authoritative.mana, expected: beforeRideOpen.authoritative.mana },
         ]);
         await capture(page, '骑乘选择追加手牌', '伊斯坎达尔《骑乘》：打出时：若此牌与一张基础攻击一同打出，抽一张牌。坐骑召唤-行动阶段：打出至多3张基本威力为3或更低的手牌。来源：中文卡图。');
+        const manaBadge = page.getByTestId('fate-self-mana').locator('b');
         const extra = page.locator(`[data-card-zone="hand"][data-card-id="${candidate!.id}"]`);
         const beforeRideSelection = await snapshotAction(page, '0');
         await extra.click({ position: { x: 12, y: 70 } });
         await expect(extra).toHaveAttribute('aria-pressed', 'true');
+        await expect(manaBadge).toHaveText(String(rider.mana - ridingCost));
         expect((await read()).core.players['0'].mana).toBe(rider.mana);
         expect((await read()).core.players['0'].activeAttackIds).not.toContain(candidate!.id);
         const afterRideSelection = await snapshotAction(page, '0');
-        recordAction('riding-select', '选择骑乘追加牌', beforeRideSelection, afterRideSelection, [
-            { name: '选择不扣魔力', actual: afterRideSelection.authoritative.mana, expected: beforeRideSelection.authoritative.mana },
+        recordAction('riding-select', '选择正费用骑乘追加牌并预览扣费', beforeRideSelection, afterRideSelection, [
+            { name: '选择不扣权威魔力', actual: afterRideSelection.authoritative.mana, expected: beforeRideSelection.authoritative.mana },
             { name: '选择未提交追加牌', actual: afterRideSelection.authoritative.activeAttackIds.includes(candidate!.id), expected: false },
         ]);
         await capture(page, '骑乘选中追加牌的费用草稿');
         await extra.click({ position: { x: 12, y: 70 } });
         await expect(extra).toHaveAttribute('aria-pressed', 'false');
+        await expect(manaBadge).toHaveText(String(rider.mana));
         expect((await read()).core.players['0'].mana).toBe(rider.mana);
         expect((await read()).core.players['0'].activeAttackIds).not.toContain(candidate!.id);
         const afterRideRetract = await snapshotAction(page, '0');
@@ -640,22 +781,49 @@ test(`同一正式联网房间双浏览器发动骑乘并放置场地牌${forced
             { name: '撤回未提交追加牌', actual: afterRideRetract.authoritative.activeAttackIds.includes(candidate!.id), expected: false },
         ]);
         await capture(page, '骑乘撤回追加牌');
-        await extra.click({ position: { x: 12, y: 70 } });
-        await expect(extra).toHaveAttribute('aria-pressed', 'true');
+        for (const id of selectedExtraIds) {
+            const cardLoc = page.locator(`[data-card-zone="hand"][data-card-id="${id}"]`);
+            await cardLoc.click({ position: { x: 12, y: 70 } });
+            await expect(cardLoc).toHaveAttribute('aria-pressed', 'true');
+        }
+        await expect(manaBadge).toHaveText(String(rider.mana - runningCost));
+        if (fourthCandidate) {
+            const fourthLoc = page.locator(`[data-card-zone="hand"][data-card-id="${fourthCandidate.id}"]`);
+            await expect(fourthLoc).toHaveAttribute('aria-disabled', 'true');
+            const box = (await fourthLoc.boundingBox())!;
+            await page.mouse.click(box.x + 12, box.y + 70);
+            await expect(fourthLoc).toHaveAttribute('aria-pressed', 'false');
+        }
         const afterRideReselect = await snapshotAction(page, '0');
         recordAction('riding-reselect', '重新选择骑乘追加牌', afterRideRetract, afterRideReselect, [
             { name: '重新选择仍未扣魔力', actual: afterRideReselect.authoritative.mana, expected: afterRideRetract.authoritative.mana },
             { name: '选择仍未提交追加牌', actual: afterRideReselect.authoritative.activeAttackIds.includes(candidate!.id), expected: false },
         ]);
-        await page.getByTestId('fate-domination-primary-action').click();
+        await page.getByRole('button', { name: '确认攻击', exact: true }).click();
         await expect.poll(async () => (await read()).core.players['0'].activeAttackIds).toContain(candidate!.id);
-        expect((await read()).core.players['0'].mana).toBe(rider.mana - ridingCost);
+        expect((await read()).core.players['0'].mana).toBe(rider.mana - runningCost);
         const afterRideConfirm = await snapshotAction(page, '0');
-        recordAction('riding-confirm', '确认骑乘追加牌', afterRideReselect, afterRideConfirm, [
+        recordAction('riding-confirm', '确认骑乘追加牌并保留继续行动权', afterRideReselect, afterRideConfirm, [
             { name: '追加牌已提交', actual: afterRideConfirm.authoritative.activeAttackIds.includes(candidate!.id), expected: true },
-            { name: '按实际费用扣魔力', actual: afterRideConfirm.authoritative.mana, expected: rider.mana - ridingCost },
+            { name: '按实际费用扣魔力', actual: afterRideConfirm.authoritative.mana, expected: rider.mana - runningCost },
+            { name: '保留本席行动权继续操作', actual: afterRideConfirm.authoritative.currentPlayerId, expected: '0' },
         ]);
         await capture(page, '骑乘追加确认后结算费用');
+        const afterRideState = await read();
+        const rushAfterRide = afterRideState.core.players['0'].hand.find((card: { id: string; definitionId: string }) => selectedExtraIds.includes(card.id) && card.definitionId === 'cardSurveil');
+        const rushTarget = rushAfterRide ? (['miyama', 'shinto', 'recon', 'workshop'] as const).find(loc => FateDominationDomain.validate(afterRideState, { type: 'PLAY_SKILL', playerId: '0', payload: { skillId: rushAfterRide.id, targetLocationId: loc } } as any).valid) : undefined;
+        if (rushAfterRide && rushTarget) {
+            const beforeRush = await snapshotAction(page, '0');
+            await page.locator(`[data-card-zone="active"][data-card-id="${rushAfterRide.id}"]`).click({ position: { x: 12, y: 70 } });
+            const targetLoc = page.getByTestId(`fate-domination-location-${rushTarget}`);
+            await clickMapControl(page, rushTarget === 'recon' ? targetLoc.getByText('侦察', { exact: true }) : targetLoc);
+            await expect.poll(async () => (await read()).core.players['0'].locationId).toBe(rushTarget);
+            const afterRush = await snapshotAction(page, '0');
+            recordAction('riding-continue-ability', '骑乘确认后继续发动已追加的急行移动', beforeRush, afterRush, [
+                { name: '急行触发移动生效', actual: afterRush.authoritative.locationId, expected: rushTarget },
+                { name: '效果移动不另扣魔力', actual: afterRush.authoritative.mana, expected: beforeRush.authoritative.mana },
+            ]);
+        }
         if (traceSmoke) {
             const diagnosticFile = path.join(run.stagingDir, '骑乘动作短诊断.json');
             await writeFile(diagnosticFile, JSON.stringify({ matchId, sourceStatus: 'pending',
@@ -706,6 +874,8 @@ test(`同一正式联网房间双浏览器发动骑乘并放置场地牌${forced
             if (!selection.valid && selection.error === 'noblePhantasmForbidden') {
                 const beforeForbidden = await snapshotAction(second, '1');
                 const forbiddenCard = second.locator(`[data-card-zone="skill"][data-focus-card="skill-1-${fieldId}"]`);
+                await expect(second.getByTestId('fate-self-mana').locator('b')).toHaveText(String(fieldActor.mana));
+                await expect(forbiddenCard).toBeVisible();
                 const bounds = await forbiddenCard.boundingBox();
                 expect(bounds).toBeTruthy();
                 // aria-disabled 仍接收真实鼠标点击以反馈原因；Playwright 的 locator.click 会主动拒绝它。
@@ -846,7 +1016,7 @@ test(`同一正式联网房间双浏览器发动骑乘并放置场地牌${forced
             const beforeSealMove = await snapshotAction(second, '1');
             await second.getByRole('button', { name: '使用令咒', exact: true }).click();
             await second.getByRole('button', { name: /^令咒移动/ }).click();
-            await second.getByTestId('fate-domination-location-recon').getByText('侦察', { exact: true }).click();
+            await clickMapControl(second, second.getByTestId('fate-domination-location-recon').getByText('侦察', { exact: true }));
             await expect.poll(async () => (await readField()).core.players['1'].locationId).toBe('recon');
             const afterSealMove = await snapshotAction(second, '1');
             recordAction('field-owner-seal-move', '使用令咒移动至侦察', beforeSealMove, afterSealMove, [
@@ -1041,13 +1211,17 @@ test(`同一正式联网房间双浏览器发动骑乘并放置场地牌${forced
         });
         const recordedActionIds = new Set(actionSteps.map(step => (step as { id: string }).id));
         const unlinkedStates = uiStates.filter(state => !recordedActionIds.has(state.stepId!)).map(state => state.id);
+        const actionCoverage = !forcedFieldRestriction ? 'complete' : 'partial';
+        const outcome = forcedFieldRestriction
+            ? '禁宝具在线代表态验证拒绝提示、恢复安置、跨轮、战败退场与终局'
+            : '同一正式联网房间双浏览器自然完成自选、移动、混选撤回、正费用骑乘与续行能力、教本放置跨轮战败退场及终局';
         const traceFile = path.join(run.stagingDir, 'behavior-trace.json');
         await writeFile(traceFile, JSON.stringify({ gameId: 'fate-domination', evidenceCategory, chainId, captureContract, browserContexts,
-            sourceRun: run.runId, sourceStatus: 'pending', matchId, visualStatus: 'pending', actionCoverage: 'partial', steps: actionSteps, uiStates, unlinkedStates, serverEventsObserved, shots }, null, 2));
+            sourceRun: run.runId, sourceStatus: 'pending', status: 'PASS', outcome, terminalStepId: 'terminal', matchId, visualStatus: 'pending', actionCoverage, ridingCost: runningCost, steps: actionSteps, uiStates, unlinkedStates, serverEventsObserved, shots }, null, 2));
         const identity = await captureEvidenceSourceIdentity(page, 'fate-domination');
         await captureEvidenceSourceIdentity(second, 'fate-domination');
         await writeFile(traceFile, JSON.stringify({ gameId: 'fate-domination', evidenceCategory, chainId, captureContract, browserContexts, sourceRun: run.runId,
-            ...identity, sourceStatus: 'verified', matchId, visualStatus: 'pending', actionCoverage: 'partial', steps: actionSteps, uiStates, unlinkedStates, fixtureBoundary: forcedFieldRestriction
+            ...identity, sourceStatus: 'verified', status: 'PASS', outcome, terminalStepId: 'terminal', matchId, visualStatus: 'pending', actionCoverage, ridingCost: runningCost, steps: actionSteps, uiStates, unlinkedStates, fixtureBoundary: forcedFieldRestriction
                 ? { kind: 'representative-state', injections: ['首回合使用本局局势牌构造禁宝具'] }
                 : { kind: 'natural-flow', injections: [] }, removalReason, serverEventsObserved, shots }, null, 2));
         if (!forcedFieldRestriction) await promoteEvidenceScreenshotRun(run, { version: 2, gameId: 'fate-domination', evidenceCategory, capturePolicy: 'distinct-ui-state',

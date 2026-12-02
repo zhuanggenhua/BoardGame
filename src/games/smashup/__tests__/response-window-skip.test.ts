@@ -1307,4 +1307,76 @@ describe('响应窗口跳过逻辑', () => {
         expectReactionPresentationIndex(stateAfterResolve, 0);
     });
 
+    it('meFirst 响应中打出的行动在子节点未清理前，父反应窗口不可让过且应在正文结束后立刻执行子触发并归位', () => {
+        const runner = new GameTestRunner({
+            domain: SmashUpDomain,
+            systems: smashUpSystemsForTest,
+            playerIds: ['0', '1', '2'],
+            setup: (playerIds, random) => {
+                const core = SmashUpDomain.setup(playerIds, random);
+                const sys = createInitialSystemState(playerIds, smashUpSystemsForTest, undefined);
+                core.factionSelection = undefined;
+                core.turnOrder = ['0', '1', '2'];
+                core.currentPlayerIndex = 2;
+                core.scoringEligibleBaseIndices = [0];
+                sys.phase = 'scoreBases';
+                core.bases[0] = {
+                    defId: 'base_the_homeworld',
+                    minions: [makeMinion('m-p2', 'robot_microbot_guard_pod', '2', '2', 25)],
+                    ongoingActions: [],
+                };
+                core.players['0'].hand = [
+                    makeCard('p0-act', 'pirate_full_sail', 'action', '0'),
+                ];
+                core.players['1'].hand = [
+                    makeCard('last-call', 'munchkin_halflings_last_call', 'action', '1'),
+                    makeCard('miles', 'spider_verse_miles_morales_pod', 'minion', '1'),
+                ];
+                core.players['2'].hand = [
+                    makeCard('p2-act', 'pirate_full_sail', 'action', '2'),
+                ];
+                const baseState = { core, sys };
+                const withSession = startSmashUpReactionSession(baseState, {
+                    frameId: 'score-before:0:0',
+                    frameKind: 'score-before',
+                    phase: 'optional',
+                    currentPlayerId: '2',
+                    activePlayerId: '1',
+                    consecutivePasses: 1,
+                    passedPlayerIds: ['0'],
+                    sourceBaseIndex: 0,
+                    responseWindowType: 'meFirst',
+                });
+                const advanced = advanceSmashUpReactionSession(withSession, random, 1);
+                return advanced?.state ?? withSession;
+            },
+        });
+
+        const reactionChoice = getCurrentChoice(runner.getState());
+        expect(reactionChoice?.playerId).toBe('1');
+        const playOptionId = findOptionId(
+            reactionChoice!,
+            option => option.value?.kind === 'play_action' && option.value?.cardUid === 'last-call',
+            '找不到最后通牒选项',
+        );
+        const playRes = runner.resolveInteraction('1', { optionId: playOptionId });
+        expect(playRes.success).toBe(true);
+
+        expect(getSmashUpReactionWindowPresentation(runner.getState())).toBeUndefined();
+        const prematurePass = runner.dispatch(SU_COMMANDS.REACTION_PASS, { playerId: '2', reason: 'ai_pass' });
+        expect(prematurePass.success).toBe(false);
+
+        const chooseMinion = getSimpleChoicePrompt(runner.getState(), 'munchkin_halflings_last_call_choose_minion');
+        const minionOpt = getPromptOption(chooseMinion, option => option.value?.cardUid === 'miles', 'pick miles');
+        const minionRes = runner.resolveInteraction('1', { optionId: minionOpt.id });
+        expect(minionRes.success).toBe(true);
+
+        const extraPrompt = getSimpleChoicePrompt(runner.getState(), 'smashup_immediate_extra_minion');
+        const skipOpt = getPromptOption(extraPrompt, option => option.value?.skip === true, 'skip immediate extra');
+        const extraRes = runner.resolveInteraction('1', { optionId: skipOpt.id });
+        expect(extraRes.success).toBe(true);
+        expect(runner.getState().core.players['1'].discard.map(c => c.uid)).toContain('last-call');
+        expect(runner.getState().sys.resolution?.frames.some(f => f.parentFrameId === 'score-before:0:0')).toBe(false);
+    });
+
 });

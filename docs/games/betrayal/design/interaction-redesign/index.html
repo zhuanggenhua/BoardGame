@@ -1,0 +1,1743 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>山屋惊魂交互重构设计稿（当前工作稿）</title>
+  <style>
+    :root {
+      --bg-deep: #070d0a;
+      --bg-wallpaper: radial-gradient(circle at 50% 44%, rgba(24, 48, 34, 0.42), rgba(7, 13, 10, 0.96) 68%), #070d0a;
+      --brass: #c9a35e;
+      --brass-bright: #f0d29a;
+      --brass-line: rgba(201, 163, 94, 0.36);
+      --panel-bg: rgba(10, 16, 13, 0.86);
+      --paper: #e6dac1;
+      --paper-ink: #1e1a14;
+      --green-self: #7ce890;
+      --green-track: #52a66b;
+      --crimson: #e06c58;
+      --amber: #e2b857;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 1600px;
+      height: 900px;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: #f2e8cf;
+      font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+    }
+
+    .stage {
+      position: relative;
+      width: 1600px;
+      height: 900px;
+      overflow: hidden;
+      background: var(--bg-wallpaper);
+    }
+
+    /* Subtle printed wallpaper grid texture */
+    .stage::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(201, 163, 94, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(201, 163, 94, 0.025) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none;
+    }
+
+    /* Interactive Preview Bar (auto-hidden when ?capture=1) */
+    .dev-switcher {
+      position: fixed;
+      top: 10px;
+      left: 332px;
+      z-index: 200;
+      display: flex;
+      gap: 6px;
+      background: rgba(6, 10, 8, 0.92);
+      border: 1px solid var(--brass-line);
+      padding: 4px 6px;
+    }
+
+    .dev-switcher.hidden {
+      display: none !important;
+    }
+
+    .dev-btn {
+      background: transparent;
+      border: 1px solid rgba(201, 163, 94, 0.28);
+      color: #cbb98d;
+      font-size: 11px;
+      padding: 4px 8px;
+      cursor: pointer;
+    }
+
+    .dev-btn.active {
+      background: rgba(201, 163, 94, 0.24);
+      border-color: var(--brass-bright);
+      color: #fff6dc;
+      font-weight: 700;
+    }
+
+    /* Top HUD */
+    .top-phase {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 40;
+      text-align: center;
+      padding: 6px 28px 8px;
+      background: linear-gradient(180deg, rgba(14, 21, 17, 0.9), rgba(10, 15, 12, 0.72));
+      border-bottom: 1px solid var(--brass-line);
+    }
+
+    .top-phase .kicker {
+      font-size: 10px;
+      letter-spacing: 0.26em;
+      color: #b79c63;
+    }
+
+    .top-phase .value {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      color: var(--brass-bright);
+      margin-top: 1px;
+    }
+
+    .top-turn-chip {
+      position: absolute;
+      top: 12px;
+      right: 224px;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 6px 12px;
+      background: rgba(10, 16, 13, 0.84);
+      border: 1px solid var(--brass-line);
+    }
+
+    .top-turn-chip .turn-meta {
+      text-align: right;
+    }
+
+    .top-turn-chip .turn-kicker {
+      font-size: 10px;
+      letter-spacing: 0.2em;
+      color: #b79c63;
+    }
+
+    .top-turn-chip .turn-player {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--brass-bright);
+    }
+
+    .move-badge {
+      min-width: 56px;
+      height: 50px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #6b8048;
+      background: radial-gradient(circle at 35% 30%, rgba(162, 224, 96, 0.2), rgba(16, 26, 15, 0.95));
+      text-align: center;
+      padding: 2px 6px;
+    }
+
+    .move-badge .lbl {
+      font-size: 9px;
+      color: #a9e55b;
+    }
+
+    .move-badge .num {
+      font-size: 17px;
+      font-weight: 800;
+      color: #cbf672;
+      line-height: 1.05;
+    }
+
+    .move-badge .sub {
+      font-size: 8px;
+      color: #b7de8a;
+    }
+
+    /* Left Explorer Rail (No thick outer card walls, printed board feel) */
+    .left-rail {
+      position: absolute;
+      top: 14px;
+      left: 16px;
+      width: 326px;
+      z-index: 35;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .explorer-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 8px;
+      background: linear-gradient(90deg, rgba(13, 21, 16, 0.9), rgba(13, 21, 16, 0.38));
+      border-left: 3px solid var(--green-self);
+      border-bottom: 1px solid rgba(201, 163, 94, 0.24);
+    }
+
+    .explorer-header.target-mode {
+      border-left-color: var(--amber);
+      background: linear-gradient(90deg, rgba(38, 30, 14, 0.92), rgba(13, 21, 16, 0.5));
+    }
+
+    .explorer-header.damage-mode {
+      border-left-color: var(--crimson);
+      background: linear-gradient(90deg, rgba(46, 17, 15, 0.92), rgba(13, 21, 16, 0.5));
+    }
+
+    .portrait-wrap {
+      width: 44px;
+      height: 44px;
+      border: 1px solid var(--brass);
+      background: #101712;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .portrait-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+    }
+
+    .explorer-id {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .explorer-name-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .explorer-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: #f8ecd0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .role-tag {
+      font-size: 10px;
+      padding: 1px 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
+      border: 1px solid rgba(226, 184, 87, 0.55);
+      color: #ffe8ad;
+      background: rgba(226, 184, 87, 0.14);
+    }
+
+    .role-tag.heal {
+      border-color: rgba(124, 232, 144, 0.65);
+      color: #caffd4;
+      background: rgba(82, 166, 107, 0.25);
+    }
+
+    .role-tag.damage {
+      border-color: rgba(224, 108, 88, 0.72);
+      color: #ffd0c8;
+      background: rgba(224, 108, 88, 0.24);
+    }
+
+    .explorer-loc {
+      font-size: 11px;
+      color: #b4aa8e;
+      margin-top: 2px;
+    }
+
+    .switch-back-link {
+      font-size: 11px;
+      color: var(--brass-bright);
+      background: transparent;
+      border: 1px solid var(--brass-line);
+      padding: 3px 7px;
+      cursor: pointer;
+    }
+
+    /* Continuous Trait Tracks */
+    .trait-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 6px 8px;
+      background: rgba(9, 14, 11, 0.72);
+      border-left: 1px solid rgba(201, 163, 94, 0.22);
+    }
+
+    .trait-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      padding: 4px 6px;
+      transition: background 0.15s;
+    }
+
+    .trait-row.active-edit {
+      background: rgba(226, 184, 87, 0.08);
+      border-left: 2px solid var(--amber);
+    }
+
+    .trait-row.active-heal {
+      background: rgba(82, 166, 107, 0.12);
+      border-left: 2px solid var(--green-self);
+    }
+
+    .trait-row.locked-dim {
+      opacity: 0.45;
+    }
+
+    .trait-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+    }
+
+    .trait-label {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 700;
+      color: #dfd4b8;
+    }
+
+    .trait-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+
+    .trait-status {
+      font-size: 11px;
+      color: #9e9680;
+    }
+
+    .trait-status.heal-hit {
+      color: #96f3a8;
+      font-weight: 700;
+    }
+
+    .trait-status.damage-hit {
+      color: #ff9c8a;
+      font-weight: 700;
+    }
+
+    .stepper-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .step-btn {
+      width: 22px;
+      height: 22px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--brass-line);
+      background: rgba(20, 26, 22, 0.9);
+      color: #f3e4bc;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .step-btn.plus {
+      border-color: rgba(224, 108, 88, 0.65);
+      color: #ffc5ba;
+    }
+
+    .step-count {
+      min-width: 18px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: #ffab9a;
+    }
+
+    /* Continuous physical printed bar */
+    .track-bar {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+      height: 28px;
+      border: 1px solid rgba(201, 163, 94, 0.32);
+      background: #141916;
+      overflow: hidden;
+    }
+
+    .track-cell {
+      position: relative;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: #b7ab8e;
+      border-right: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .track-cell:last-child {
+      border-right: none;
+    }
+
+    .track-cell.skull {
+      color: #df6956;
+      background: rgba(74, 21, 18, 0.56);
+    }
+
+    .track-cell.start-green {
+      box-shadow: inset 0 -3px 0 #4db66d;
+      color: #bfeac9;
+    }
+
+    .track-cell.current {
+      background: #c59b3a;
+      color: #12100a;
+      font-weight: 900;
+      box-shadow: inset 0 0 0 1px #fff0bc;
+    }
+
+    .track-cell.preview-heal {
+      background: #48a767;
+      color: #07190c;
+      font-weight: 900;
+      box-shadow: inset 0 0 0 2px #bbf7cb;
+    }
+
+    .track-cell.preview-damage {
+      background: #c84b39;
+      color: #fff2ef;
+      font-weight: 900;
+      box-shadow: inset 0 0 0 2px #ffb8aa;
+    }
+
+    .track-cell.current-source {
+      background: rgba(197, 155, 58, 0.32);
+      color: #f3d98d;
+      text-decoration: line-through;
+    }
+
+    .ability-note {
+      font-size: 11px;
+      line-height: 1.45;
+      color: #9e967e;
+      padding: 4px 8px;
+    }
+
+    /* Bottom-left Current Inventory */
+    .inventory-dock {
+      position: absolute;
+      left: 16px;
+      bottom: 14px;
+      z-index: 45;
+      display: flex;
+      align-items: flex-end;
+      gap: 20px;
+    }
+
+    .inv-section {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .inv-label-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      color: #b7a270;
+    }
+
+    .inv-label-line::after {
+      content: "";
+      height: 1px;
+      width: 54px;
+      background: var(--brass-line);
+    }
+
+    .inv-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+    }
+
+    /* Real Card Atlas Frame (exact 675:1275 = 78x147 ratio) */
+    .card-frame {
+      position: relative;
+      width: 78px;
+      height: 147px;
+      border: 1px solid rgba(201, 163, 94, 0.38);
+      background: #15120d;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.14s, border-color 0.14s, box-shadow 0.14s;
+    }
+
+    .card-frame img.atlas-img {
+      position: absolute;
+      pointer-events: none;
+      max-width: none;
+    }
+
+    .card-frame:hover {
+      transform: translateY(-4px);
+      border-color: var(--brass-bright);
+    }
+
+    .card-frame.selected-gold {
+      transform: translateY(-6px);
+      border: 2px solid #f7dc84;
+      box-shadow: 0 0 18px rgba(247, 220, 132, 0.34);
+    }
+
+    .card-frame.selected-green {
+      transform: translateY(-6px);
+      border: 2px solid var(--green-self);
+      box-shadow: 0 0 18px rgba(124, 232, 144, 0.32);
+    }
+
+    .card-frame.candidate-glow {
+      border: 2px solid rgba(240, 210, 154, 0.72);
+      box-shadow: 0 0 12px rgba(240, 210, 154, 0.22);
+    }
+
+    .card-frame.next-turn {
+      opacity: 0.82;
+    }
+
+    .card-tag-next {
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      z-index: 6;
+      background: rgba(12, 14, 12, 0.9);
+      border: 1px solid rgba(214, 181, 109, 0.55);
+      color: #f0dfa8;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 2px 4px;
+    }
+
+    .card-foot {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 5;
+      background: linear-gradient(180deg, transparent, rgba(7, 10, 8, 0.94) 36%);
+      padding: 14px 4px 4px;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: #f7eed6;
+      text-shadow: 0 1px 2px #000;
+    }
+
+    .card-action-chip {
+      position: absolute;
+      top: 5px;
+      left: 5px;
+      z-index: 6;
+      background: rgba(16, 28, 19, 0.92);
+      border: 1px solid var(--green-self);
+      color: #d6ffde;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 5px;
+    }
+
+    .card-action-chip.give {
+      background: rgba(34, 26, 12, 0.94);
+      border-color: var(--amber);
+      color: #ffebb0;
+    }
+
+    .card-action-chip.steal {
+      background: rgba(45, 22, 18, 0.94);
+      border-color: #ff9c8a;
+      color: #ffd7cf;
+    }
+
+    .unarmed-slot {
+      width: 66px;
+      height: 147px;
+      border: 1px dashed rgba(201, 163, 94, 0.42);
+      background: rgba(14, 20, 16, 0.72);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      color: #c9bca0;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .unarmed-slot.selected-gold {
+      border-style: solid;
+      border: 2px solid #f7dc84;
+      color: #fff6d2;
+      background: rgba(46, 38, 18, 0.78);
+    }
+
+    /* Trade Partner Open Cards Strip (Bottom-center left, NO dark frosted modal over map) */
+    .partner-cards-strip {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-left: 16px;
+      border-left: 1px solid var(--brass-line);
+    }
+
+    /* Central Interactive Room Map */
+    .board-viewport {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      display: grid;
+      place-items: center;
+      pointer-events: auto;
+    }
+
+    .room-cluster {
+      position: relative;
+      width: 780px;
+      height: 520px;
+      transform: rotate(-6deg) translateY(-10px);
+    }
+
+    .room-tile {
+      position: absolute;
+      width: 148px;
+      height: 148px;
+      overflow: hidden;
+      background: #101613;
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.52);
+      cursor: pointer;
+    }
+
+    .room-tile img.atlas-img {
+      position: absolute;
+      pointer-events: none;
+      max-width: none;
+    }
+
+    .room-tile.can-move {
+      box-shadow: 0 0 0 2px var(--green-self), 0 0 20px rgba(124, 232, 144, 0.25);
+    }
+
+    .room-tile.selected-room {
+      box-shadow: 0 0 0 2px #f5d87e, 0 0 24px rgba(245, 216, 126, 0.34);
+    }
+
+    .room-tile.ghost-slot {
+      opacity: 0.86;
+      border: 1px solid rgba(201, 163, 94, 0.45);
+    }
+
+    .room-tile.ghost-slot.active-explore {
+      box-shadow: 0 0 0 2px #f5d87e, 0 0 24px rgba(245, 216, 126, 0.4);
+      opacity: 1;
+    }
+
+    .room-q-badge {
+      position: absolute;
+      right: 10px;
+      bottom: 8px;
+      font-size: 16px;
+      font-weight: 900;
+      color: var(--brass-bright);
+      text-shadow: 0 2px 4px #000;
+    }
+
+    .door-link {
+      position: absolute;
+      background: var(--green-self);
+      box-shadow: 0 0 8px rgba(124, 232, 144, 0.8);
+      z-index: 12;
+    }
+
+    /* Explorer & Monster Tokens on Room Tiles */
+    .tokens-layer {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding: 16px;
+      z-index: 15;
+    }
+
+    .map-token {
+      position: relative;
+      width: 52px;
+      height: 52px;
+      cursor: pointer;
+      transition: transform 0.14s, filter 0.14s;
+    }
+
+    .map-token img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.78));
+    }
+
+    .map-token.self-ring img {
+      filter: drop-shadow(0 0 3px var(--green-self)) drop-shadow(0 4px 6px rgba(0, 0, 0, 0.8));
+    }
+
+    .map-token.teammate-ring img {
+      filter: drop-shadow(0 0 2px #101010) drop-shadow(0 4px 6px rgba(0, 0, 0, 0.8));
+    }
+
+    .map-token.candidate-target {
+      transform: scale(1.06);
+    }
+
+    .map-token.candidate-target img {
+      filter: drop-shadow(0 0 5px #ffd970) drop-shadow(0 4px 8px rgba(0, 0, 0, 0.85));
+    }
+
+    .map-token.selected-target {
+      transform: scale(1.14);
+    }
+
+    .map-token.selected-target img {
+      filter: drop-shadow(0 0 6px var(--green-self)) drop-shadow(0 0 12px rgba(124, 232, 144, 0.65));
+    }
+
+    .map-token.monster-ring img {
+      filter: drop-shadow(0 0 4px var(--crimson)) drop-shadow(0 4px 6px rgba(0, 0, 0, 0.85));
+    }
+
+    .token-pointer-pill {
+      position: absolute;
+      bottom: -14px;
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      background: rgba(11, 18, 13, 0.94);
+      border: 1px solid var(--green-self);
+      color: #d6ffde;
+    }
+
+    .token-pointer-pill.crimson {
+      border-color: var(--crimson);
+      color: #ffd3ca;
+    }
+
+    /* Open-table Readable Card Decision Backdrop (matches eventChoiceSurface.tsx) */
+    .open-choice-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 70;
+      background: rgba(3, 7, 6, 0.82);
+      display: grid;
+      place-items: center;
+      padding: 64px 232px 64px 344px;
+    }
+
+    .open-choice-stage {
+      display: grid;
+      grid-template-columns: 248px minmax(280px, 380px);
+      align-items: center;
+      gap: 32px;
+    }
+
+    .open-choice-card {
+      position: relative;
+      width: 248px;
+      height: 468px;
+      overflow: hidden;
+      border: 1px solid rgba(214, 181, 109, 0.45);
+      box-shadow: 0 26px 54px rgba(0, 0, 0, 0.65);
+    }
+
+    .open-choice-card img.atlas-img {
+      position: absolute;
+      max-width: none;
+    }
+
+    .open-choice-col {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .open-choice-kicker {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      color: var(--brass);
+    }
+
+    .open-choice-title {
+      font-size: 20px;
+      font-weight: 800;
+      color: #fff2cf;
+      line-height: 1.3;
+    }
+
+    .flat-option-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .flat-opt {
+      text-align: left;
+      padding: 13px 16px;
+      background: rgba(16, 23, 19, 0.72);
+      border: 1px solid rgba(201, 163, 94, 0.34);
+      color: #dfd3b5;
+      font-size: 14px;
+      line-height: 1.45;
+      cursor: pointer;
+    }
+
+    .flat-opt.selected {
+      border-color: var(--brass-bright);
+      background: rgba(201, 163, 94, 0.18);
+      color: #fff8e2;
+      font-weight: 700;
+      box-shadow: 0 0 18px rgba(201, 163, 94, 0.18);
+    }
+
+    .open-choice-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 6px;
+    }
+
+    /* Thin inline source-budget strip ONLY when needed (Damage state) */
+    .inline-budget-strip {
+      position: absolute;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 45;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 6px 14px;
+      background: rgba(28, 13, 12, 0.88);
+      border: 1px solid rgba(224, 108, 88, 0.55);
+      font-size: 12px;
+      color: #ffd8d0;
+    }
+
+    .inline-budget-strip strong {
+      color: #fff4b8;
+    }
+
+    /* Right Deck + Omen Rail */
+    .right-rail {
+      position: absolute;
+      top: 14px;
+      right: 16px;
+      width: 196px;
+      z-index: 35;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .rail-divider {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 10px;
+      letter-spacing: 0.22em;
+      color: var(--brass);
+    }
+
+    .rail-divider::before,
+    .rail-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--brass-line);
+    }
+
+    .deck-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .deck-col {
+      text-align: center;
+    }
+
+    .deck-col img {
+      width: 100%;
+      height: 98px;
+      object-fit: cover;
+      border: 1px solid rgba(201, 163, 94, 0.28);
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.4);
+    }
+
+    .deck-col .cnt {
+      font-size: 13px;
+      font-weight: 700;
+      color: #e6dac0;
+      margin-top: 2px;
+    }
+
+    .omen-box {
+      padding: 6px 8px;
+      background: rgba(11, 17, 13, 0.8);
+      border: 1px solid rgba(201, 163, 94, 0.24);
+    }
+
+    .omen-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      margin-bottom: 5px;
+      color: #dfd2b5;
+    }
+
+    .omen-head .tag {
+      color: var(--amber);
+      font-weight: 700;
+    }
+
+    .omen-track-wrap {
+      position: relative;
+      width: 100%;
+      height: 36px;
+    }
+
+    .omen-track-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: fill;
+    }
+
+    .omen-slot-hi {
+      position: absolute;
+      top: 3px;
+      bottom: 3px;
+      width: 9.5%;
+      border: 2px solid #96f3a8;
+      background: rgba(150, 243, 168, 0.16);
+      box-shadow: 0 0 8px rgba(150, 243, 168, 0.5);
+    }
+
+    .discard-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      opacity: 0.65;
+    }
+
+    .discard-slot {
+      height: 58px;
+      border: 1px dashed rgba(201, 163, 94, 0.25);
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      color: #8b826d;
+    }
+
+    .quick-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr 34px;
+      gap: 6px;
+    }
+
+    .quick-btn {
+      height: 30px;
+      background: rgba(14, 21, 17, 0.85);
+      border: 1px solid var(--brass-line);
+      color: #dfd2b5;
+      font-size: 11px;
+      font-weight: 600;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    .teammate-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .teammate-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      background: rgba(11, 17, 13, 0.78);
+      border: 1px solid rgba(201, 163, 94, 0.22);
+      cursor: pointer;
+    }
+
+    .teammate-row.active-target {
+      border-color: var(--green-self);
+      background: rgba(25, 48, 32, 0.85);
+    }
+
+    .teammate-row.same-room {
+      border-color: rgba(226, 184, 87, 0.58);
+    }
+
+    .teammate-row img {
+      width: 28px;
+      height: 28px;
+      object-fit: cover;
+      border: 1px solid var(--brass-line);
+    }
+
+    .teammate-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .teammate-name {
+      font-size: 11px;
+      font-weight: 700;
+      color: #f0e3c4;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .teammate-room {
+      font-size: 10px;
+      color: #9e967d;
+    }
+
+    .teammate-nums {
+      font-size: 10px;
+      color: #d6c391;
+      letter-spacing: 0.08em;
+      margin-top: 1px;
+    }
+
+    .floor-switcher {
+      position: absolute;
+      right: 224px;
+      bottom: 84px;
+      z-index: 35;
+      width: 44px;
+      background: rgba(11, 17, 13, 0.88);
+      border: 1px solid var(--brass-line);
+      text-align: center;
+      font-size: 11px;
+      color: #dfd2b5;
+    }
+
+    .floor-switcher div {
+      padding: 7px 0;
+      border-bottom: 1px solid rgba(201, 163, 94, 0.16);
+    }
+
+    .floor-switcher .curr {
+      background: rgba(201, 163, 94, 0.22);
+      color: var(--brass-bright);
+      font-weight: 700;
+    }
+
+    /* Bottom Action Strip (Strictly minimal, zero duplicate summaries) */
+    .bottom-dock {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .action-btn {
+      min-width: 94px;
+      height: 44px;
+      padding: 0 18px;
+      background: rgba(14, 21, 17, 0.9);
+      border: 1px solid var(--brass-line);
+      color: #e7dbc0;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .action-btn.primary {
+      background: #e1c074;
+      border-color: #ffe9aa;
+      color: #161209;
+      box-shadow: 0 6px 20px rgba(225, 192, 116, 0.28);
+    }
+
+    .action-btn.danger-primary {
+      background: #cf634e;
+      border-color: #ffb6a8;
+      color: #fff8f6;
+      box-shadow: 0 6px 20px rgba(207, 99, 78, 0.3);
+    }
+
+    .action-btn.muted {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage" id="stage">
+    <!-- Interactive State Selector (auto-hidden when ?capture=1) -->
+    <div class="dev-switcher" id="devSwitcher">
+      <button class="dev-btn" data-state="explore">01 日常探索</button>
+      <button class="dev-btn" data-state="heal">02 急救包直映</button>
+      <button class="dev-btn" data-state="trade">03 同房交易</button>
+      <button class="dev-btn" data-state="attack-weapon">04 武器直选</button>
+      <button class="dev-btn" data-state="attack-reward">05 胜出奖惩</button>
+      <button class="dev-btn" data-state="damage">06 伤害分配</button>
+      <button class="dev-btn" data-state="explore-precheck">07 探索前声明</button>
+    </div>
+
+    <header class="top-phase">
+      <div class="kicker">阶段</div>
+      <div class="value" id="phaseLabel">作祟前</div>
+    </header>
+
+    <div class="top-turn-chip">
+      <div class="turn-meta">
+        <div class="turn-kicker">当前回合</div>
+        <div class="turn-player" id="turnPlayerLabel">探索者1</div>
+      </div>
+      <div class="move-badge">
+        <div class="lbl">移动</div>
+        <div class="num" id="movesLabel">4/4</div>
+        <div class="sub" id="turnSpeedLabel">本回合 4</div>
+      </div>
+    </div>
+
+    <!-- Left Rail: Observed / Active Explorer Panel (Unique Owner for Trait Tracks) -->
+    <aside class="left-rail" id="leftRail"></aside>
+
+    <!-- Central Interactive Room Map -->
+    <main class="board-viewport" id="boardViewport"></main>
+
+    <!-- Thin Top-Center Strip ONLY when Damage State needs remaining point budget -->
+    <div id="inlineBudgetHost"></div>
+
+    <!-- Right Deck & Teammate Rail -->
+    <aside class="right-rail" id="rightRail"></aside>
+
+    <div class="floor-switcher">
+      <div>▲</div>
+      <div class="curr">一层</div>
+      <div>▼</div>
+    </div>
+
+    <!-- Bottom-Left Current Inventory + Trade Partner / Attack Steal Target Cards -->
+    <div class="inventory-dock" id="inventoryDock"></div>
+
+    <!-- Bottom Minimal Context Actions -->
+    <div class="bottom-dock" id="bottomDock"></div>
+  </div>
+
+  <script>
+    const ASSET_BASE = "../../../../../public/assets/i18n/zh-CN/betrayal/";
+
+    // Exact atlas metadata mirroring possessionAtlas.ts & roomAtlas.ts
+    const ITEM_ATLAS = {
+      image: ASSET_BASE + "cards/item-front-atlas.jpg",
+      imageW: 5400, imageH: 3826,
+      colStarts: [31, 706, 1381, 2056, 2731, 3406, 4086, 4756],
+      colWidths: [621, 621, 621, 621, 621, 621, 611, 618],
+      rowStarts: [40, 1315, 2592],
+      rowHeights: [1217, 1217, 1212]
+    };
+
+    const OMEN_ATLAS = {
+      image: ASSET_BASE + "cards/omen-front-atlas.jpg",
+      imageW: 3376, imageH: 2550, cols: 5, rows: 2
+    };
+
+    const ROOM_FRONT_ATLAS = {
+      image: ASSET_BASE + "rooms/room-front-atlas.jpg",
+      imageW: 6300, imageH: 5400, cols: 7, rows: 6
+    };
+
+    const ROOM_BACK_ATLAS = {
+      image: ASSET_BASE + "rooms/room-back-atlas.jpg",
+      imageW: 6300, imageH: 5400, cols: 7, rows: 6
+    };
+
+    const TRIPLE_ATLAS = {
+      image: ASSET_BASE + "rooms/start-triple-room.png",
+      imageW: 2943, imageH: 969, cols: 3, rows: 1
+    };
+
+    function atlasFrameStyle(atlas, frameIndex, containerW, containerH) {
+      let x, y, w, h;
+      if (atlas.colStarts) {
+        const col = frameIndex % atlas.colStarts.length;
+        const row = Math.floor(frameIndex / atlas.colStarts.length);
+        x = atlas.colStarts[col];
+        y = atlas.rowStarts[row];
+        w = atlas.colWidths[col];
+        h = atlas.rowHeights[row];
+      } else {
+        const col = frameIndex % atlas.cols;
+        const row = Math.floor(frameIndex / atlas.cols);
+        w = atlas.imageW / atlas.cols;
+        h = atlas.imageH / atlas.rows;
+        x = col * w;
+        y = row * h;
+      }
+      const scaleX = containerW / w;
+      const scaleY = containerH / h;
+      return `width:${(atlas.imageW * scaleX).toFixed(2)}px;height:${(atlas.imageH * scaleY).toFixed(2)}px;left:${(-x * scaleX).toFixed(2)}px;top:${(-y * scaleY).toFixed(2)}px;`;
+    }
+
+    const EXPLORERS = {
+      "0": {
+        id: "0",
+        label: "探索者0",
+        name: "伊莎·瓦伦西亚",
+        portrait: ASSET_BASE + "explorers/xia.png",
+        token: ASSET_BASE + "tokens/explorers/isa-valencia.png",
+        room: "血腥房间",
+        tracks: {
+          might:     { values: [2, 3, 3, 4, 4, 5, 6, 7], start: 1, pos: 0, color: "#cf715f", label: "力量" },
+          speed:     { values: [4, 4, 5, 5, 6, 7, 8, 8], start: 2, pos: 2, color: "#d6be67", label: "速度" },
+          knowledge: { values: [2, 3, 3, 4, 4, 5, 6, 6], start: 3, pos: 3, color: "#8ebac5", label: "知识" },
+          sanity:    { values: [2, 3, 4, 5, 6, 7, 7, 8], start: 2, pos: 2, color: "#9f7bc5", label: "神志" }
+        }
+      },
+      "1": {
+        id: "1",
+        label: "探索者1",
+        name: "安妮塔·赫南德兹",
+        portrait: ASSET_BASE + "explorers/anita-hernandez.png",
+        token: ASSET_BASE + "tokens/explorers/anita-hernandez.png",
+        room: "血腥房间",
+        tracks: {
+          might:     { values: [2, 2, 3, 4, 5, 6, 7], start: 3, pos: 3, color: "#cf715f", label: "力量" },
+          speed:     { values: [2, 3, 4, 4, 5, 6, 7, 8], start: 2, pos: 2, color: "#d6be67", label: "速度" },
+          knowledge: { values: [4, 4, 5, 5, 7, 8, 8], start: 2, pos: 2, color: "#8ebac5", label: "知识" },
+          sanity:    { values: [2, 2, 3, 4, 5, 5, 6, 6], start: 2, pos: 2, color: "#9f7bc5", label: "神志" }
+        }
+      },
+      "2": {
+        id: "2",
+        label: "探索者2",
+        name: "神父 梁沃伦",
+        portrait: ASSET_BASE + "explorers/father-warren-leung.png",
+        token: ASSET_BASE + "tokens/explorers/father-warren-leung.png",
+        room: "入口大厅",
+        tracks: {
+          might:     { values: [2, 2, 3, 3, 4, 5, 6, 6], start: 2, pos: 2, color: "#cf715f", label: "力量" },
+          speed:     { values: [2, 3, 4, 4, 5, 5, 6, 6], start: 2, pos: 2, color: "#d6be67", label: "速度" },
+          knowledge: { values: [3, 3, 4, 5, 5, 6, 7, 8], start: 2, pos: 2, color: "#8ebac5", label: "知识" },
+          sanity:    { values: [3, 3, 5, 5, 6, 6, 8, 8], start: 2, pos: 2, color: "#9f7bc5", label: "神志" }
+        }
+      }
+    };
+
+    const params = new URLSearchParams(location.search);
+    let currentState = params.get("state") || "explore";
+    const isCapture = params.get("capture") === "1";
+
+    // Interactive sub-state for live clicking
+    let healTargetId = "0";
+    let tradeGiveId = "map";
+    let tradeTakeId = "rope";
+    let selectedWeaponId = "hunting-knife";
+    let damageAlloc = { might: 1, speed: 1 };
+    let precheckChoice = "use-holy-symbol";
+
+    if (isCapture) {
+      document.getElementById("devSwitcher").classList.add("hidden");
+    }
+
+    document.querySelectorAll(".dev-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentState = btn.dataset.state;
+        render();
+      });
+    });
+
+    function isHauntState(s = currentState) {
+      return s === "attack-weapon" || s === "attack-reward" || s === "damage";
+    }
+
+    function renderLeftRail() {
+      const el = document.getElementById("leftRail");
+      const isHaunt = isHauntState();
+      let explorer = EXPLORERS["1"];
+      let headerClass = "";
+      let badgeHtml = "";
+      let switchBtn = "";
+
+      if (currentState === "heal") {
+        explorer = EXPLORERS[healTargetId];
+        headerClass = "target-mode";
+        badgeHtml = `<span class="role-tag heal">治疗目标</span>`;
+        if (healTargetId !== "1") {
+          switchBtn = `<button class="switch-back-link" onclick="healTargetId='1';render()">看自己</button>`;
+        }
+      } else if (currentState === "attack-weapon" || currentState === "attack-reward") {
+        explorer = EXPLORERS["2"];
+      } else if (currentState === "damage") {
+        explorer = {
+          ...EXPLORERS["0"],
+          room: "门厅",
+          tracks: {
+            ...EXPLORERS["0"].tracks,
+            might: { ...EXPLORERS["0"].tracks.might, pos: 1 },
+            speed: { ...EXPLORERS["0"].tracks.speed, pos: 2 }
+          }
+        };
+        headerClass = "damage-mode";
+        badgeHtml = `<span class="role-tag damage">受伤分配</span>`;
+      }
+
+      const traitKeys = ["might", "speed", "knowledge", "sanity"];
+      const tracksHtml = traitKeys.map((k) => {
+        const t = explorer.tracks[k];
+        const isPhysical = k === "might" || k === "speed";
+        let rowCls = "";
+        let statusHtml = "";
+        let stepHtml = "";
+
+        if (currentState === "heal") {
+          if (healTargetId === "0" && k === "might") {
+            rowCls = "active-heal";
+          }
+        } else if (currentState === "damage") {
+          if (isPhysical) {
+            rowCls = "active-edit";
+            const drop = damageAlloc[k] || 0;
+            const nextPos = Math.max(-1, t.pos - drop);
+            const warnTag = nextPos === 0 ? `<span class="role-tag damage" style="margin-left:4px">临界</span>` : nextPos < 0 ? `<span class="role-tag damage" style="margin-left:4px">死亡</span>` : "";
+            stepHtml = `
+              <span class="stepper-group">
+                ${warnTag}
+                <button class="step-btn" onclick="damageAlloc.${k}=Math.max(0,damageAlloc.${k}-1);render()">−</button>
+                <span class="step-count">${drop}</span>
+                <button class="step-btn plus" onclick="if(damageAlloc.might+damageAlloc.speed<2){damageAlloc.${k}++;render();}">+</button>
+              </span>`;
+          } else {
+            rowCls = "locked-dim";
+          }
+        }
+
+        const skullActive =
+          currentState === "damage" && isPhysical && t.pos - (damageAlloc[k] || 0) < 0;
+        const cells = [
+          `<div class="track-cell skull ${skullActive ? "preview-damage" : ""}">☠</div>`,
+          ...t.values.map((val, idx) => {
+            const cls = ["track-cell"];
+            if (idx === t.start) cls.push("start-green");
+            if (currentState === "heal" && healTargetId === "0" && k === "might") {
+              if (idx === t.pos) cls.push("current-source");
+              else if (idx === t.start) cls.push("preview-heal");
+            } else if (currentState === "damage" && isPhysical && (damageAlloc[k] || 0) > 0) {
+              const targetIdx = t.pos - damageAlloc[k];
+              if (idx === t.pos) cls.push("current-source");
+              else if (idx === targetIdx) cls.push("preview-damage");
+            } else {
+              if (idx === t.pos) cls.push("current");
+            }
+            return `<div class="${cls.join(" ")}">${val}</div>`;
+          })
+        ].join("");
+
+        return `
+          <div class="trait-row ${rowCls}">
+            <div class="trait-top">
+              <span class="trait-label">
+                <span class="trait-dot" style="background:${t.color}"></span>
+                ${t.label}
+              </span>
+              ${stepHtml || statusHtml}
+            </div>
+            <div class="track-bar">${cells}</div>
+          </div>`;
+      }).join("");
+
+      el.innerHTML = `
+        <div class="explorer-header ${headerClass}">
+          <div class="portrait-wrap"><img src="${explorer.portrait}" alt="${explorer.name}" /></div>
+          <div class="explorer-id">
+            <div class="explorer-name-row">
+              <span class="explorer-name">${explorer.name}</span>
+              ${badgeHtml}
+            </div>
+            <div class="explorer-loc">${explorer.label} · ${explorer.room}</div>
+          </div>
+          ${switchBtn}
+        </div>
+        <div class="trait-list">${tracksHtml}</div>
+        <div class="ability-note">
+          ${isHaunt && (currentState === "attack-weapon" || currentState === "attack-reward")
+            ? "叛徒阵营 · 控制木乃伊：击败持有圣符或阻挡英雄，把女孩带回石棺房。"
+            : "无特殊能力：基础版角色背景不改变规则；开局按角色卡属性轨放置夹子。"}
+        </div>
+      `;
+    }
+
+    function renderBoard() {
+      const vp = document.getElementById("boardViewport");
+      const isHaunt = isHauntState();
+
+      const tile = (x, y, cls, content, onclick = "") =>
+        `<div class="room-tile ${cls}" style="left:${x}px;top:${y}px;" ${onclick ? `onclick="${onclick}"` : ""}>${content}</div>`;
+
+      const imgAtlas = (atlas, idx, rot = 0) =>
+        `<img class="atlas-img" src="${atlas.image}" style="${atlasFrameStyle(atlas, idx, 148, 148)}${rot ? `transform:rotate(${rot}deg);` : ""}" alt="" />`;
+
+      const ghostImg = imgAtlas(ROOM_BACK_ATLAS, 4);
+
+      const bloodyTokens = (() => {
+        if (isHaunt) return "";
+        const self0 = currentState === "heal"
+          ? `<div class="map-token ${healTargetId === "0" ? "selected-target" : "candidate-target"}" onclick="event.stopPropagation();healTargetId='0';render()">
+               <img src="${EXPLORERS["0"].token}" />
+               <span class="token-pointer-pill">${healTargetId === "0" ? "已选目标" : "可治疗"}</span>
+             </div>`
+          : `<div class="map-token ${currentState === "trade" ? "selected-target" : "teammate-ring"}">
+               <img src="${EXPLORERS["0"].token}" />
+               ${currentState === "trade" ? `<span class="token-pointer-pill">交易对象</span>` : ""}
+             </div>`;
+        const self1 = currentState === "heal"
+          ? `<div class="map-token ${healTargetId === "1" ? "selected-target" : "candidate-target"}" onclick="event.stopPropagation();healTargetId='1';render()">
+               <img src="${EXPLORERS["1"].token}" />
+               <span class="token-pointer-pill">${healTargetId === "1" ? "已选目标" : "可治疗"}</span>
+             </div>`
+          : `<div class="map-token self-ring"><img src="${EXPLORERS["1"].token}" /></div>`;
+        return `<div class="tokens-layer">${self1}${self0}</div>`;
+      })();
+
+      const hallwayTokens = (() => {
+        if (!isHaunt) return "";
+        return `
+          <div class="tokens-layer">
+            <div class="map-token monster-ring">
+              <img src="${ASSET_BASE}tokens/monsters/mummy.svg" />
+              ${currentState === "attack-reward" ? `<span class="token-pointer-pill crimson">胜出 2 伤</span>` : ""}
+            </div>
+            <div class="map-token ${currentState === "attack-weapon" || currentState === "attack-reward" || currentState === "damage" ? "selected-target" : "teammate-ring"}">
+              <img src="${EXPLORERS["0"].token}" />
+              ${currentState === "attack-weapon" ? `<span class="token-pointer-pill crimson">攻击目标</span>` : currentState === "damage" ? `<span class="token-pointer-pill crimson">受 2 伤</span>` : ""}
+            </div>
+            <div class="map-token self-ring"><img src="${EXPLORERS["2"].token}" /></div>
+            <div class="map-token" style="width:40px;height:40px;"><img src="${ASSET_BASE}tokens/haunts/mummy-girl.svg" /></div>
+          </div>`;
+      })();
+
+      const entranceTokens = (() => {
+        if (isHaunt) return "";
+        return `<div class="tokens-layer"><div class="map-token teammate-ring"><img src="${EXPLORERS["2"].token}" /></div></div>`;
+      })();
+
+      const precheckOverlay = currentState === "explore-precheck" ? `
+        <div class="open-choice-backdrop">
+          <div class="open-choice-stage">
+            <div class="open-choice-card">
+              <img class="atlas-img" src="${OMEN_ATLAS.image}" style="${atlasFrameStyle(OMEN_ATLAS, 4, 248, 468)}" />
+            </div>
+            <div class="open-choice-col">
+              <div class="open-choice-kicker">探索未知房间 · 持有预兆声明</div>
+              <div class="open-choice-title">是否声明使用圣符重抽房间？</div>
+              <div class="flat-option-col">
+                <button class="flat-opt ${precheckChoice === "use-holy-symbol" ? "selected" : ""}" onclick="precheckChoice='use-holy-symbol';render()">声明使用圣符（可埋葬翻出板块并改抽下一张）</button>
+                <button class="flat-opt ${precheckChoice === "normal" ? "selected" : ""}" onclick="precheckChoice='normal';render()">正常探索该未知房间</button>
+              </div>
+              <div class="open-choice-actions">
+                <button class="action-btn">取消探索</button>
+                <button class="action-btn primary">确认探索</button>
+              </div>
+            </div>
+          </div>
+        </div>` : "";
+
+      vp.innerHTML = `
+        <div class="room-cluster">
+          <!-- Kitchen above Hallway -->
+          ${tile(256, 36, "", imgAtlas(ROOM_FRONT_ATLAS, 5))}
+          <!-- Upper Ghost Slot above Kitchen -->
+          ${tile(256, -112, "ghost-slot", ghostImg + `<span class="room-q-badge">?</span>`)}
+
+          <!-- Ground Floor Staircase / Hallway / Entrance Hall -->
+          ${tile(108, 184, currentState === "explore" ? "can-move" : "", imgAtlas(TRIPLE_ATLAS, 0))}
+          ${tile(256, 184, currentState === "explore" ? "can-move" : isHaunt ? "selected-room" : "", imgAtlas(TRIPLE_ATLAS, 1) + hallwayTokens)}
+          ${tile(404, 184, "", imgAtlas(TRIPLE_ATLAS, 2) + entranceTokens)}
+          ${isHaunt ? tile(552, 184, "", imgAtlas(ROOM_FRONT_ATLAS, 28)) : tile(552, 184, "ghost-slot", ghostImg + `<span class="room-q-badge">?</span>`)}
+
+          <!-- Left-below unrevealed Ghost Slot & Bloody Room -->
+          ${tile(108, 332, currentState === "explore-precheck" ? "ghost-slot active-explore" : currentState === "explore" ? "ghost-slot can-move" : "ghost-slot", ghostImg + `<span class="room-q-badge">?</span>`)}
+          ${tile(256, 332, !isHaunt ? "selected-room" : "", imgAtlas(ROOM_FRONT_ATLAS, 24) + bloodyTokens)}
+
+          <!-- Doorway glow connectors -->
+          <div class="door-link" style="left:252px;top:398px;width:8px;height:18px;"></div>
+          <div class="door-link" style="left:322px;top:328px;width:18px;height:8px;"></div>
+        </div>
+        ${precheckOverlay}
+      `;
+    }
+
+    function renderBudgetStrip() {
+      const host = document.getElementById("inlineBudgetHost");
+      if (currentState !== "damage") {
+        host.innerHTML = "";
+        return;
+      }
+      const total = damageAlloc.might + damageAlloc.speed;
+      const remain = Math.max(0, 2 - total);
+      host.innerHTML = `
+        <div class="inline-budget-strip">
+          <span>木乃伊攻击 · 请在左侧属性轨分配物理伤害</span>
+          <strong>已分配 ${total} / 2 · 尚余 ${remain} 点</strong>
+        </div>`;
+    }
+
+    function renderRightRail() {
+      const el = document.getElementById("rightRail");
+      const isHaunt = isHauntState();
+      const omenPos = isHaunt ? 3 : 0;
+      const omenLeftPercent = omenPos * 10;
+
+      el.innerHTML = `
+        <div class="rail-divider">牌堆区</div>
+        <div class="deck-grid">
+          <div class="deck-col"><img src="${ASSET_BASE}cards/back-omen.png" /><div class="cnt">${isHaunt ? 6 : 9}</div></div>
+          <div class="deck-col"><img src="${ASSET_BASE}cards/back-item.png" /><div class="cnt">19</div></div>
+          <div class="deck-col"><img src="${ASSET_BASE}cards/back-event.png" /><div class="cnt">43</div></div>
+        </div>
+        <div class="omen-box">
+          <div class="omen-head">
+            <span>预兆状态</span>
+            <span class="tag">${isHaunt ? "作祟已开始" : "作祟前"}</span>
+          </div>
+          <div style="font-size:11px;color:#d6c7a1;margin-bottom:4px;">预兆 ${omenPos}</div>
+          <div class="omen-track-wrap">
+            <img src="${ASSET_BASE}ui/trait-track-0-9.png" />
+            <div class="omen-slot-hi" style="left:${omenLeftPercent}%"></div>
+          </div>
+        </div>
+        <div class="rail-divider">弃牌区</div>
+        <div class="discard-grid">
+          <div class="discard-slot">0</div>
+          <div class="discard-slot">0</div>
+          <div class="discard-slot">0</div>
+        </div>
+        <div class="quick-actions">
+          <button class="quick-btn">剧本</button>
+          <button class="quick-btn">提示</button>
+          <button class="quick-btn">⌖</button>
+        </div>
+        <div class="rail-divider">队友</div>
+        <div class="teammate-list">
+          <div class="teammate-row ${currentState === "heal" && healTargetId === "0" ? "active-target" : !isHaunt ? "same-room" : ""}"
+               onclick="${currentState === "heal" ? "healTargetId='0';render()" : ""}">
+            <img src="${EXPLORERS["0"].portrait}" />
+            <div class="teammate-info">
+              <div class="teammate-name"><span>探索者0</span><span>${!isHaunt ? "同房" : "门厅"}</span></div>
+              <div class="teammate-room">${isHaunt ? "门厅" : "血腥房间"}</div>
+              <div class="teammate-nums">2 · 5 · 4 · 4</div>
+            </div>
+          </div>
+          <div class="teammate-row">
+            <img src="${EXPLORERS["2"].portrait}" />
+            <div class="teammate-info">
+              <div class="teammate-name"><span>探索者2</span><span></span></div>
+              <div class="teammate-room">${isHaunt ? "门厅" : "入口大厅"}</div>
+              <div class="teammate-nums">3 · 4 · 4 · 5</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCard(atlas, frameIndex, label, cls = "", tagHtml = "", onclick = "") {
+      return `
+        <div class="card-frame ${cls}" ${onclick ? `onclick="${onclick}"` : ""}>
+          <img class="atlas-img" src="${atlas.image}" style="${atlasFrameStyle(atlas, frameIndex, 78, 147)}" />
+          ${tagHtml}
+          <div class="card-foot">${label}</div>
+        </div>`;
+    }
+
+    function renderInventoryDock() {
+      const dock = document.getElementById("inventoryDock");
+
+      if (currentState === "explore") {
+        dock.innerHTML = `
+          <div class="inv-section">
+            <div class="inv-label-line">当前持有区</div>
+            <div class="inv-row">
+              ${renderCard(ITEM_ATLAS, 4, "急救包")}
+              ${renderCard(ITEM_ATLAS, 16, "地图")}
+            </div>
+          </div>`;
+      } else if (currentState === "heal") {
+        dock.innerHTML = `
+          <div class="inv-section">
+            <div class="inv-label-line">当前持有区</div>
+            <div class="inv-row">
+              ${renderCard(ITEM_ATLAS, 4, "急救包", "selected-gold", `<span class="card-action-chip">使用中</span>`)}
+              ${renderCard(ITEM_ATLAS, 16, "地图")}
+            </div>
+          </div>`;
+      } else if (currentState === "trade") {
+        dock.innerHTML = `
+          <div class="inv-section">
+            <div class="inv-label-line">你的持有物（点选给出）</div>
+            <div class="inv-row">
+              ${renderCard(ITEM_ATLAS, 16, "地图", tradeGiveId === "map" ? "selected-gold" : "candidate-glow", tradeGiveId === "map" ? `<span class="card-action-chip give">给出</span>` : "", "tradeGiveId=tradeGiveId==='map'?null:'map';render()")}
+            </div>
+          </div>
+          <div class="partner-cards-strip">
+            <div class="inv-label-line">探索者0 持有物（同房直接点选）</div>
+            <div class="inv-row">
+              ${renderCard(ITEM_ATLAS, 21, "兔脚", tradeTakeId === "rope" ? "selected-green" : "candidate-glow", tradeTakeId === "rope" ? `<span class="card-action-chip">索取</span>` : "", "tradeTakeId=tradeTakeId==='rope'?null:'rope';render()")}
+              ${renderCard(OMEN_ATLAS, 0, "书本", tradeTakeId === "book" ? "selected-green" : "candidate-glow", tradeTakeId === "book" ? `<span class="card-action-chip">索取</span>` : "", "tradeTakeId=tradeTakeId==='book'?null:'book';render()")}
+            </div>
+          </div>`;
+      } else if (currentState === "attack-weapon") {
+        dock.innerHTML = `
+          <div class="inv-section">
+            <div class="inv-label-line">你的持有区（直选攻击武器）</div>
+            <div class="inv-row">
+              <div class="unarmed-slot ${selectedWeaponId === null ? "selected-gold" : ""}" onclick="selectedWeaponId=null;render()">徒手</div>
+              ${renderCard(OMEN_ATLAS, 4, "圣符")}
+              ${renderCard(ITEM_ATLAS, 17, "砍刀", selectedWeaponId === "hunting-knife" ? "selected-gold" : "candidate-glow", `<span class="card-action-chip give">武器</span>`, "selectedWeaponId='hunting-knife';render()")}
+              ${renderCard(ITEM_ATLAS, 12, "手枪", "next-turn", `<span class="card-tag-next">下回合可用</span>`)}
+            </div>
+          </div>`;
+      } else if (currentState === "attack-reward") {
+        dock.innerHTML = `
+          <div class="inv-section">
+            <div class="inv-label-line">你的持有区</div>
+            <div class="inv-row">
+              ${renderCard(OMEN_ATLAS, 4, "圣符")}
+              ${renderCard(ITEM_ATLAS, 17, "砍刀")}
+            </div>
+          </div>
+          <div class="partner-cards-strip">
+            <div class="inv-label-line">防守方 探索者0（点击卡面直接偷取）</div>
+            <div class="inv-row">
+              ${renderCard(ITEM_ATLAS, 16, "地图", "candidate-glow", `<span class="card-action-chip steal">偷取</span>`)}
+              ${renderCard(OMEN_ATLAS, 0, "书本", "candidate-glow", `<span class="card-action-chip steal">偷取</span>`)}
+            </div>
+          </div>`;
+      } else if (currentState === "damage") {
+        dock.innerHTML = `
+          <div class="inv-section">
+            <div class="inv-label-line">当前持有区</div>
+            <div class="inv-row">
+              ${renderCard(ITEM_ATLAS, 16, "地图")}
+              ${renderCard(OMEN_ATLAS, 0, "书本")}
+            </div>
+          </div>`;
+      } else if (currentState === "explore-precheck") {
+        dock.innerHTML = `
+          <div class="inv-section">
+            <div class="inv-label-line">当前持有区</div>
+            <div class="inv-row">
+              ${renderCard(OMEN_ATLAS, 4, "圣符", "selected-gold")}
+            </div>
+          </div>`;
+      }
+    }
+
+    function renderBottomDock() {
+      const dock = document.getElementById("bottomDock");
+      const phaseEl = document.getElementById("phaseLabel");
+      const playerEl = document.getElementById("turnPlayerLabel");
+
+      const isHaunt = isHauntState();
+      phaseEl.textContent = isHaunt ? "作祟中" : "作祟前";
+      playerEl.textContent = isHaunt ? "探索者2" : "探索者1";
+
+      if (currentState === "explore") {
+        dock.innerHTML = `
+          <button class="action-btn">交易</button>
+          <button class="action-btn muted">使用</button>
+          <button class="action-btn">结束回合</button>`;
+      } else if (currentState === "heal") {
+        dock.innerHTML = `
+          <button class="action-btn">取消</button>
+          <button class="action-btn primary">治疗 ${EXPLORERS[healTargetId].label}</button>`;
+      } else if (currentState === "trade") {
+        dock.innerHTML = `
+          <button class="action-btn">取消</button>
+          <button class="action-btn primary">确认交换（地图 ↔ 兔脚）</button>`;
+      } else if (currentState === "attack-weapon") {
+        const wLabel = selectedWeaponId === "hunting-knife" ? "用砍刀攻击" : "徒手攻击";
+        dock.innerHTML = `
+          <button class="action-btn">取消</button>
+          <button class="action-btn danger-primary">${wLabel} 探索者0</button>`;
+      } else if (currentState === "attack-reward") {
+        dock.innerHTML = `
+          <button class="action-btn danger-primary">改为造成 2 点物理伤害</button>
+          <button class="action-btn">取消</button>`;
+      } else if (currentState === "damage") {
+        const ready = damageAlloc.might + damageAlloc.speed === 2;
+        dock.innerHTML = `
+          <button class="action-btn ${ready ? "danger-primary" : "muted"}">确认承受 2 点伤害</button>`;
+      } else if (currentState === "explore-precheck") {
+        dock.innerHTML = "";
+      }
+    }
+
+    function render() {
+      document.querySelectorAll(".dev-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.state === currentState);
+      });
+      renderLeftRail();
+      renderBoard();
+      renderBudgetStrip();
+      renderRightRail();
+      renderInventoryDock();
+      renderBottomDock();
+    }
+
+    render();
+  </script>
+</body>
+</html>

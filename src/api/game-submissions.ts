@@ -1,11 +1,12 @@
 import { UGC_API_URL } from '../config/server';
-import type { GameRulesDocument } from '../shared/externalGames';
+import type { ExternalGameOrientation, GameRulesDocument } from '../shared/externalGames';
 
 export interface GameSubmissionDraft {
     name: string;
     url: string;
     category: string;
     gameMode?: import('../shared/gameCategories').GameMode;
+    preferredOrientation?: ExternalGameOrientation;
     bestPlayers?: number[];
     minPlayers?: number;
     maxPlayers?: number;

@@ -58,40 +58,43 @@ export function BetrayalTradeCardSelectorSurface({
     <div
       data-testid={testId}
       data-current-flow-choice={currentFlowChoice}
-      className={`pointer-events-auto flex max-w-[620px] flex-wrap items-end justify-center gap-1.5 rounded-[8px] border border-[rgba(238,204,126,0.26)] bg-[rgba(12,13,10,0.58)] px-2 py-1.5 shadow-[0_10px_26px_rgba(0,0,0,0.24)] backdrop-blur-sm${
+      className={`pointer-events-auto flex max-w-[560px] flex-col justify-end border-l border-[rgba(201,163,94,0.34)] pl-3.5${
         currentFlowChoice === "trade-return"
-          ? " min-[1280px]:mr-[19%] min-[1280px]:max-h-[220px] min-[1280px]:max-w-[220px] min-[1280px]:self-end min-[1280px]:overflow-y-auto"
+          ? " min-[1280px]:max-h-[220px] min-[1280px]:overflow-y-auto"
           : ""
       }`}
     >
-      <span className="self-center px-1 text-[11px] font-semibold text-[#d9c68f]">
-        {label}
-      </span>
-      {cards.map((card, index) => (
-        <BetrayalInventoryCardSurface
-          key={`${cardTestIdPrefix}-${card.id}-${index}`}
-          item={card}
-          layout="compact"
-          testId={`${cardTestIdPrefix}-${card.id}`}
-          compactDenseNoFront={card.kind === "omen"}
-          selected={selectedCardIds.includes(card.id)}
-          showTurnStatus={false}
-          tradeStatus={resolveTradeStatus(card)}
-          tradeCompact={isTradeDraftActive}
-          canModifyRecentRoll={
-            rollModifierCardIds.has(card.id) || eventRollBookCardIds.has(card.id)
-          }
-          canUseBookForEventRoll={eventRollBookCardIds.has(card.id)}
-          tutorialTarget={isTutorialUseBookActive && card.id === "omen-book"}
-          deckAssets={deckAssets}
-          traitAssets={traitAssets}
-          locale={locale}
-          onSelect={() => onToggleCard(card.id)}
-          onUseBookForEventRoll={onUseBookForEventRoll}
-          onPrimarySelect={onPrimarySelect}
-          onPreview={onPreview}
-        />
-      ))}
+      <div className="mb-1 flex h-[18px] items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#d9c68f]">
+        <Handshake size={11} strokeWidth={2.2} aria-hidden="true" />
+        <span>{label}</span>
+      </div>
+      <div className="flex flex-wrap items-end gap-2 pb-2 pt-1">
+        {cards.map((card, index) => (
+          <BetrayalInventoryCardSurface
+            key={`${cardTestIdPrefix}-${card.id}-${index}`}
+            item={card}
+            layout="compact"
+            testId={`${cardTestIdPrefix}-${card.id}`}
+            compactDenseNoFront={card.kind === "omen"}
+            selected={selectedCardIds.includes(card.id)}
+            showTurnStatus={false}
+            tradeStatus={resolveTradeStatus(card)}
+            tradeCompact={isTradeDraftActive}
+            canModifyRecentRoll={
+              rollModifierCardIds.has(card.id) || eventRollBookCardIds.has(card.id)
+            }
+            canUseBookForEventRoll={eventRollBookCardIds.has(card.id)}
+            tutorialTarget={isTutorialUseBookActive && card.id === "omen-book"}
+            deckAssets={deckAssets}
+            traitAssets={traitAssets}
+            locale={locale}
+            onSelect={() => onToggleCard(card.id)}
+            onUseBookForEventRoll={onUseBookForEventRoll}
+            onPrimarySelect={onPrimarySelect}
+            onPreview={onPreview}
+          />
+        ))}
+      </div>
     </div>
   );
 }
@@ -189,8 +192,8 @@ export function BetrayalSicknessExchangeBannerSurface({
 }
 
 type BetrayalTradeActionPanelSurfaceProps = {
-  instructionText: string;
-  targetStepText: string;
+  instructionText?: string;
+  targetStepText?: string;
   showInlineTradeConfirm: boolean;
   showTradeAgreementActions: boolean;
   requestLabel: string;
@@ -202,8 +205,6 @@ type BetrayalTradeActionPanelSurfaceProps = {
 };
 
 export function BetrayalTradeActionPanelSurface({
-  instructionText,
-  targetStepText,
   showInlineTradeConfirm,
   showTradeAgreementActions,
   requestLabel,
@@ -213,40 +214,16 @@ export function BetrayalTradeActionPanelSurface({
   onAccept,
   onDecline,
 }: BetrayalTradeActionPanelSurfaceProps) {
+  if (!showInlineTradeConfirm && !showTradeAgreementActions) {
+    return null;
+  }
+
   return (
     <div
       data-testid="betrayal-trade-action-panel"
       data-prompt-actions-for="betrayal-trade-flow-banner"
-      className="pointer-events-auto flex max-w-[760px] flex-wrap items-center justify-center gap-2 rounded-[8px] border border-[rgba(238,204,126,0.34)] bg-[rgba(18,17,13,0.66)] px-3 py-2 text-[12px] font-semibold tracking-[0.05em] text-[#f3e0a6] shadow-[0_12px_26px_rgba(0,0,0,0.24),0_0_18px_rgba(238,204,126,0.12)]"
-      style={{
-        border: "1px solid rgba(238,204,126,0.34)",
-        boxShadow:
-          "0 12px 26px rgba(0,0,0,0.24), 0 0 18px rgba(238,204,126,0.12)",
-        textShadow:
-          "0 1px 2px rgba(0,0,0,0.85), 0 0 12px rgba(238,204,126,0.36)",
-      }}
+      className="pointer-events-auto flex flex-wrap items-center justify-center gap-2.5"
     >
-      <div
-        data-testid="betrayal-trade-offer-summary"
-        data-trade-summary-role="proposal-detail"
-        className="flex min-h-[38px] max-w-[460px] items-center gap-2 rounded-[6px] border border-[rgba(238,204,126,0.20)] bg-[rgba(8,9,7,0.36)] px-3 py-1.5"
-      >
-        <span
-          data-testid="betrayal-trade-flow-item-step"
-          className="min-w-0 truncate leading-snug text-[#e3d2a1]"
-        >
-          {instructionText}
-        </span>
-        <span className="text-[10px] text-[#8f7f5f]" aria-hidden="true">
-          |
-        </span>
-        <span
-          data-testid="betrayal-trade-flow-target-step"
-          className="shrink-0 font-bold text-[#fff1b8]"
-        >
-          {targetStepText}
-        </span>
-      </div>
       {showInlineTradeConfirm ? (
         <BetrayalConfirmButton
           type="button"
@@ -272,7 +249,7 @@ export function BetrayalTradeActionPanelSurface({
       {showTradeAgreementActions ? (
         <div
           data-testid="betrayal-trade-agreement-panel"
-          className="flex items-center gap-2"
+          className="flex items-center gap-2.5"
         >
           <BetrayalConfirmButton
             type="button"
@@ -281,7 +258,7 @@ export function BetrayalTradeActionPanelSurface({
               onAccept();
             }}
             data-testid="betrayal-trade-agreement-accept"
-            className="min-w-[112px] px-5 text-[15px] shadow-[0_0_16px_rgba(215,193,111,0.22)]"
+            className="min-w-[116px] px-5 text-[15px] shadow-[0_0_16px_rgba(215,193,111,0.22)]"
           >
             {acceptLabel}
           </BetrayalConfirmButton>

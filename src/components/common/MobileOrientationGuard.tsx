@@ -3,11 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import type { GameManifestEntry } from '../../shared/gameManifest.types';
 import {
-    extractGameIdFromPlayPath,
+    extractGameOrientationRouteTarget,
     getGameMobileBannerKind,
     isMobileViewport,
     resolveGameMobileSupport,
     type GameMobileBannerKind,
+    type GameOrientationRouteTarget,
 } from '../../shared/mobileSupport';
 import { useRuntimeViewport } from '../../hooks/ui/useRuntimeViewport';
 import {
@@ -25,7 +26,7 @@ export type GameMobileEntry = Pick<
 interface MobileOrientationGuardProps {
     children: React.ReactNode;
     resolveGameMobileEntry: (gameId: string) => GameMobileEntry | undefined;
-    loadGameMobileEntry?: (gameId: string) => Promise<GameMobileEntry | undefined>;
+    loadGameMobileEntry?: (gameId: string, kind: GameOrientationRouteTarget['kind']) => Promise<GameMobileEntry | undefined>;
 }
 
 const hasNativeMobileRuntime = () => detectNativeMobileRuntime();
@@ -141,33 +142,40 @@ export function MobileOrientationGuard({
     const location = useLocation();
     const viewport = useRuntimeViewport({ syncCssVars: true });
     const [dismissedBannerKey, setDismissedBannerKey] = useState<string | null>(null);
-    const [dynamicGameConfig, setDynamicGameConfig] = useState<{ gameId: string; entry: GameMobileEntry | undefined }>();
+    const [dynamicGameConfig, setDynamicGameConfig] = useState<{ gameId: string; kind: GameOrientationRouteTarget['kind']; entry: GameMobileEntry | undefined }>();
     const [lockResult, setLockResult] = useState<{ key: string; status: 'requesting' | 'accepted' | 'failed' } | null>(null);
-    const gameId = extractGameIdFromPlayPath(location.pathname);
-    const resolvedGameConfig = gameId ? resolveGameMobileEntry(gameId) : undefined;
-    const gameConfig = resolvedGameConfig ?? (dynamicGameConfig && dynamicGameConfig.gameId === gameId ? dynamicGameConfig.entry : undefined);
+    const routeTarget = extractGameOrientationRouteTarget(location.pathname);
+    const gameId = routeTarget?.gameId;
+    const routeKind = routeTarget?.kind;
+    const resolvedGameConfig = routeKind === 'play' && gameId ? resolveGameMobileEntry(gameId) : undefined;
+    const gameConfig = resolvedGameConfig
+        ?? (dynamicGameConfig && dynamicGameConfig.gameId === gameId && dynamicGameConfig.kind === routeKind
+            ? dynamicGameConfig.entry
+            : undefined);
     const targetOrientation = viewport.width > 0 && (isMobileViewport(viewport.width) || hasNativeMobileRuntime())
         ? isHomeEntryRoute(location.pathname) ? 'portrait'
             : gameId && gameConfig ? resolveGameMobileSupport(gameConfig).preferredOrientation ?? null : null
         : null;
     const attemptKey = targetOrientation ? `${location.pathname}:${targetOrientation}` : null;
-    const bannerKind = gameId ? getGameMobileBannerKind(gameConfig, viewport.width, viewport.height) : null;
+    const bannerKind = routeKind === 'play' || (routeKind === 'external' && gameConfig)
+        ? getGameMobileBannerKind(gameConfig, viewport.width, viewport.height)
+        : null;
     const rotationHint = bannerKind === 'rotate-to-landscape' || bannerKind === 'rotate-to-portrait';
     const bannerKey = bannerKind ? `${location.pathname}:${bannerKind}` : null;
     const activeBannerKind = bannerKey && dismissedBannerKey !== bannerKey
         && (!rotationHint || (lockResult?.key === attemptKey && lockResult.status === 'failed')) ? bannerKind : null;
 
     useEffect(() => {
-        if (!gameId || resolvedGameConfig || !loadGameMobileEntry) {
+        if (!gameId || !routeKind || resolvedGameConfig || !loadGameMobileEntry) {
             setDynamicGameConfig(undefined);
             return;
         }
         let disposed = false;
-        void loadGameMobileEntry(gameId).then(entry => {
-            if (!disposed) startTransition(() => setDynamicGameConfig({ gameId, entry }));
+        void loadGameMobileEntry(gameId, routeKind).then(entry => {
+            if (!disposed) startTransition(() => setDynamicGameConfig({ gameId, kind: routeKind, entry }));
         }).catch(() => { if (!disposed) setDynamicGameConfig(undefined); });
         return () => { disposed = true; };
-    }, [gameId, loadGameMobileEntry, resolvedGameConfig]);
+    }, [gameId, routeKind, loadGameMobileEntry, resolvedGameConfig]);
 
     useEffect(() => {
         if (!bannerKey) setDismissedBannerKey(null);

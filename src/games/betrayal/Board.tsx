@@ -91,7 +91,10 @@ import {
   resolveBetrayalPossessionSpecialActionStatus,
   resolveRecentRollRerollSelectableDieIndices,
 } from "./possessionActionReadModel";
-import { resolveInventoryEffectId } from "./possessionEffects";
+import {
+  resolveInventoryEffectId,
+  resolveUseEffect,
+} from "./possessionEffects";
 import {
   resolveBetrayalHauntRisk,
   resolveBetrayalNumberTracks,
@@ -183,9 +186,11 @@ import {
 import { resolvePlayerName } from "./playerPresentation";
 import { resolveBetrayalAttackLineOfSightSegments } from "./attackLineOfSightPresentation";
 import {
+  isDynamiteCardId,
   resolveBetrayalAttackDeclarationReadModel,
   resolveBetrayalAttackTargetingReadModel,
   resolveAttackWeaponCardStatuses,
+  resolveAttackWeaponEffect,
   resolvePendingAttackRollConfirmationPlayerId,
 } from "./attackRules";
 import {
@@ -217,10 +222,12 @@ import {
 } from "./roomAtlas";
 import { BetrayalTopPromptStackSurface } from "./topPromptStackSurface";
 import {
+  BetrayalAttackRewardStealStripSurface,
   BetrayalHelpingHandsRewardActionsSurface,
   BetrayalHelpingHandsTrollAttackActionsSurface,
   BetrayalMummyRewardActionsSurface,
 } from "./attackRewardActionSurface";
+import { BetrayalExploreDeclarationSurface } from "./exploreDeclarationSurface";
 import { BetrayalEventChoiceSurface } from "./eventChoiceSurface";
 import { resolveContinuousTraitRollChoice } from "./continuousTraitCheckPresentation";
 import { useContinuousTraitSelection } from "./useContinuousTraitSelection";
@@ -1703,7 +1710,7 @@ export default function BetrayalBoard({
     // Keep focus aligned to the map area left after the HUD rails. The
     // viewport converts these design-unit insets through its shell scale,
     // so the same contract works for in-shell and portal HUD placement.
-    () => ({ left: 302, right: 232, top: 74, bottom: 100 }),
+    () => ({ left: 328, right: 232, top: 74, bottom: 100 }),
     [],
   );
 
@@ -2076,7 +2083,6 @@ export default function BetrayalBoard({
       canDeclareIdolExplore ||
       canDeclareTraitorEventSkip),
   );
-  const exploreDeclarationLabel = t("board.inventory.exploreDeclaration");
   const useIdolForExplore =
     previewState.useIdolForExplore && canDeclareIdolExplore;
   const ignoreEventSymbolWithTraitorPower =
@@ -2167,11 +2173,6 @@ export default function BetrayalBoard({
     pendingRoomPlacementPreview?.requiresTileAdjustment
       ? t("board.rooms.adjustTilesRequired")
       : null;
-  const pendingRoomPlacementVisual = pendingRoomPlacementPreview?.room.visualId
-    ? (resolveBetrayalRoomTileVisual(
-        pendingRoomPlacementPreview.room.visualId,
-      ) ?? BETRAYAL_ROOM_TILE_VISUALS.conservatory)
-    : null;
   const tradeSelectionReadModel = React.useMemo(
     () =>
       resolveBetrayalTradeSelectionReadModel({
@@ -3399,13 +3400,14 @@ export default function BetrayalBoard({
     },
     [],
   );
+  const [isRoomViewportReady, setIsRoomViewportReady] = React.useState(false);
   const isAttackImpactReady =
     isRecentRollDismissed ||
     (core.recentRoll?.kind === "attackRoll" &&
       settledRecentRollId === coreRecentRollDisplayKey);
   const combatMotion = useSceneCombatMotion(
     getEventStreamEntries(G), reducedCombatMotion, rollbackRevision,
-    core.recentRoll?.kind !== "attackRoll" || isAttackImpactReady,
+    isRoomViewportReady && (core.recentRoll?.kind !== "attackRoll" || isRecentRollDismissed),
   );
   const attackImpactPresentationKey =
     core.recentRoll?.kind === "attackRoll" && isAttackImpactReady
@@ -4565,7 +4567,7 @@ export default function BetrayalBoard({
     });
   }, [canStartExploreSelection, core.recommendedAction]);
 
-  const handlePrepareExploreRoom = React.useCallback(
+  const openExplorePlacementForSlot = React.useCallback(
     (roomId: string) => {
       const placementPreview = resolveRoomPlacementPreview(core, {
         roomId,
@@ -4576,6 +4578,7 @@ export default function BetrayalBoard({
           explorableRoomSlots.find((room) => room.id === roomId) ?? null;
         setPreviewState((previousState) => ({
           ...previousState,
+          pendingExploreDeclarationSlotId: null,
           pendingRoomPlacementSlotId: null,
           pendingRoomPlacementFailure: exhaustedSlot
             ? { roomId, floor: exhaustedSlot.floor }
@@ -4588,6 +4591,7 @@ export default function BetrayalBoard({
       }
       setPreviewState((previousState) => ({
         ...previousState,
+        pendingExploreDeclarationSlotId: null,
         pendingRoomPlacementSlotId: roomId,
         pendingRoomPlacementFailure: null,
         pendingRoomOrientationTurns: placementPreview.defaultOrientationTurns,
@@ -4612,6 +4616,34 @@ export default function BetrayalBoard({
       tutorialStep?.id,
       tutorialStep?.requireAction,
       useHolySymbolForExplore,
+    ],
+  );
+
+  const handlePrepareExploreRoom = React.useCallback(
+    (roomId: string) => {
+      if (
+        hasExploreDeclarationOptions &&
+        !mummyPendingReward &&
+        !mummyStealResult
+      ) {
+        setPreviewState((previousState) => ({
+          ...previousState,
+          pendingExploreDeclarationSlotId: roomId,
+          pendingRoomPlacementSlotId: null,
+          pendingRoomPlacementFailure: null,
+          pendingRoomOrientationTurns: 0,
+          pendingRoomTileAdjustment: null,
+          interactionMode: "explore",
+        }));
+        return;
+      }
+      openExplorePlacementForSlot(roomId);
+    },
+    [
+      hasExploreDeclarationOptions,
+      mummyPendingReward,
+      mummyStealResult,
+      openExplorePlacementForSlot,
     ],
   );
 
@@ -4757,6 +4789,37 @@ export default function BetrayalBoard({
         !previousState.ignoreEventSymbolWithTraitorPower,
     }));
   }, [canDeclareTraitorEventSkip]);
+
+  const handleSelectNormalExploreDeclaration = React.useCallback(() => {
+    setPreviewState((previousState) => ({
+      ...previousState,
+      useHolySymbolForExplore: false,
+      useIdolForExplore: false,
+      ignoreEventSymbolWithTraitorPower: false,
+    }));
+  }, []);
+
+  const handleCancelExploreDeclaration = React.useCallback(() => {
+    setPreviewState((previousState) => ({
+      ...previousState,
+      pendingExploreDeclarationSlotId: null,
+      useHolySymbolForExplore: false,
+      useIdolForExplore: false,
+      ignoreEventSymbolWithTraitorPower: false,
+      interactionMode: "default",
+    }));
+  }, []);
+
+  const handleConfirmExploreDeclaration = React.useCallback(() => {
+    const slotId = previewState.pendingExploreDeclarationSlotId;
+    if (!slotId) {
+      return;
+    }
+    openExplorePlacementForSlot(slotId);
+  }, [
+    openExplorePlacementForSlot,
+    previewState.pendingExploreDeclarationSlotId,
+  ]);
 
   function handleSelectMaskTargetRoom(tokenId: string, roomId: string) {
     setPreviewState((previousState) => {
@@ -5929,9 +5992,25 @@ export default function BetrayalBoard({
         handleToggleTradeGiveCard(cardId);
         return;
       }
+      const clickedCard =
+        actionInventoryCards.find((card) => card.id === cardId) ?? null;
+      const matchedWeapon =
+        hauntActionContext?.actionKind?.startsWith("attack-")
+          ? attackWeaponCardStatuses.find((status) => status.card.id === cardId)
+          : null;
+      if (
+        matchedWeapon &&
+        matchedWeapon.canUse &&
+        clickedCard &&
+        !resolveUseEffect(clickedCard)
+      ) {
+        handleSelectAttackWeapon(cardId);
+        return;
+      }
       setPreviewState((previousState) => ({
         ...previousState,
-        selectedInventoryCardId: cardId,
+        selectedInventoryCardId:
+          previousState.selectedInventoryCardId === cardId ? null : cardId,
         selectedInventoryTargetPlayerId: null,
         selectedInventoryTargetRoomId: null,
         selectedInventoryReplacementRollTotal: null,
@@ -5943,7 +6022,15 @@ export default function BetrayalBoard({
         tradeSelectionTouched: false,
       }));
     },
-    [handleToggleTradeGiveCard, isDustSicknessExchangeMode, isTradeDraftActive],
+    [
+      actionInventoryCards,
+      attackWeaponCardStatuses,
+      handleSelectAttackWeapon,
+      handleToggleTradeGiveCard,
+      hauntActionContext?.actionKind,
+      isDustSicknessExchangeMode,
+      isTradeDraftActive,
+    ],
   );
 
   const handleInventoryCardSurfaceEventRollBookUse = React.useCallback(
@@ -6394,6 +6481,170 @@ export default function BetrayalBoard({
   );
   const observedExplorerAbilityName = observedExplorerTemplate?.abilityName || "";
   const observedExplorerAbilityText = observedExplorerTemplate?.abilityText || "";
+  const isInlineDamageAllocationActive = Boolean(
+    pendingDamageAllocation &&
+      pendingDamageExplorer &&
+      shouldShowEventDamageAllocationToViewer &&
+      !shouldGateDamageAllocationBehindRecentRoll,
+  );
+  const isLeftRailHealPreviewActive =
+    !isInlineDamageAllocationActive &&
+    Boolean(selectedInventoryHealPreviewExplorer);
+  const leftRailExplorer = isInlineDamageAllocationActive
+    ? pendingDamageExplorer!
+    : isLeftRailHealPreviewActive
+      ? selectedInventoryHealPreviewExplorer!
+      : observedExplorer;
+  const leftRailRoomName =
+    core.rooms.find((room) => room.id === leftRailExplorer.roomId)?.name ??
+    t("board.rooms.unknown");
+  const leftRailTemplate = EXPLORER_CATALOG.find(
+    (explorer) => explorer.explorerId === leftRailExplorer.explorerId,
+  );
+  const leftRailAbilityName =
+    leftRailTemplate?.abilityName || observedExplorerAbilityName;
+  const leftRailAbilityText =
+    leftRailTemplate?.abilityText || observedExplorerAbilityText;
+  const healTargetPlayerIdSet = new Set(
+    healTargetExplorers.map((explorer) => explorer.playerId),
+  );
+  const isAttackWeaponSelectionActive = Boolean(
+    hauntActionContext?.actionKind?.startsWith("attack-") &&
+      attackWeaponCardStatuses.length > 0,
+  );
+  const isMummyRewardChooserVisible = Boolean(
+    mummyPendingReward &&
+      isMummyRewardChooser &&
+      !resolvePendingAttackRollConfirmationPlayerId(core),
+  );
+  const isHelpingHandsRewardChooserVisible = Boolean(
+    helpingHandsPendingReward &&
+      isHelpingHandsRewardChooser &&
+      !resolvePendingAttackRollConfirmationPlayerId(core),
+  );
+  const exploreDeclarationSlotFloor =
+    (previewState.pendingExploreDeclarationSlotId
+      ? explorableRoomSlots.find(
+          (room) => room.id === previewState.pendingExploreDeclarationSlotId,
+        )?.floor
+      : null) ?? currentExplorerFloor;
+  const shouldShowExploreDeclarationModal = Boolean(
+    previewState.pendingExploreDeclarationSlotId &&
+      hasExploreDeclarationOptions &&
+      !mummyPendingReward &&
+      !mummyStealResult &&
+      !pendingRoomPlacementPreview &&
+      !shouldHideTableChromeForBlockingOverlay &&
+      !renderedEventChoice,
+  );
+  const exploreDeclarationPrimaryCard =
+    (useIdolForExplore
+      ? core.currentExplorerInventory.find((card) => card.id === "idol")
+      : null) ??
+    (canDeclareHolySymbolExplore
+      ? core.currentExplorerInventory.find((card) => card.id === "holy-symbol")
+      : null) ??
+    (canDeclareIdolExplore
+      ? core.currentExplorerInventory.find((card) => card.id === "idol")
+      : null) ??
+    null;
+  const inventoryPartnerStrip =
+    isMummyRewardChooserVisible && mummyStealableCards.length > 0 ? (
+      <BetrayalAttackRewardStealStripSurface
+        cards={mummyStealableCards}
+        defenderName={mummyRewardDefenderName}
+        stealTestIdPrefix="betrayal-mummy-reward-steal"
+        deckAssets={ASSETS.deck}
+        traitAssets={ASSETS.trait}
+        locale={effectiveLocale}
+        onStealCard={(cardId) => handleResolveMummyAttackReward("steal", cardId)}
+        onPreview={setInventoryPreviewCardId}
+      />
+    ) : isHelpingHandsRewardChooserVisible &&
+      helpingHandsStealableCards.length > 0 ? (
+      <BetrayalAttackRewardStealStripSurface
+        cards={helpingHandsStealableCards}
+        defenderName={helpingHandsRewardDefenderName}
+        stealTestIdPrefix="betrayal-helping-hands-reward-steal"
+        deckAssets={ASSETS.deck}
+        traitAssets={ASSETS.trait}
+        locale={effectiveLocale}
+        onStealCard={(cardId) =>
+          handleResolveHelpingHandsAttackReward("steal", cardId)
+        }
+        onPreview={setInventoryPreviewCardId}
+      />
+    ) : !pendingTradeAgreement &&
+      !pendingSicknessExchange &&
+      !mummyPendingReward &&
+      !helpingHandsPendingReward &&
+      !isDustSicknessExchangeMode &&
+      !activeHauntTargetGuide &&
+      isTradeDraftActive &&
+      canUseDogTrade &&
+      dogTradeTargets.length > 0 ? (
+      <BetrayalTradeCardSelectorSurface
+        testId="betrayal-dog-trade-selector"
+        currentFlowChoice="dog-trade-give"
+        label={t("board.inventory.dog")}
+        cards={core.currentExplorerInventory.filter((card) => card.id !== "dog")}
+        selectedCardIds={selectedDogTradeCardIds}
+        cardTestIdPrefix="betrayal-dog-trade-card"
+        isTradeDraftActive={isTradeDraftActive}
+        rollModifierCardIds={rollModifierCardIds}
+        eventRollBookCardIds={eventRollBookCardIds}
+        isTutorialUseBookActive={isTutorialActive && tutorialStep?.id === "use-book"}
+        deckAssets={ASSETS.deck}
+        traitAssets={ASSETS.trait}
+        locale={effectiveLocale}
+        resolveTradeStatus={(card) =>
+          resolveBetrayalTradeCardStatus(core, card.id, {
+            ownerPlayerId: core.currentExplorer.playerId,
+            ownerRole: "requester",
+            useDogTrade: true,
+          })
+        }
+        onToggleCard={handleToggleDogTradeCard}
+        onUseBookForEventRoll={handleInventoryCardSurfaceEventRollBookUse}
+        onPrimarySelect={handleInventoryCardSurfacePrimarySelect}
+        onPreview={setInventoryPreviewCardId}
+      />
+    ) : !pendingTradeAgreement &&
+      !pendingSicknessExchange &&
+      !mummyPendingReward &&
+      !helpingHandsPendingReward &&
+      !isDustSicknessExchangeMode &&
+      !activeHauntTargetGuide &&
+      isTradeDraftActive &&
+      selectedTradeTarget &&
+      !selectedCorpseLootTarget &&
+      selectedTradeTarget.inventory.length > 0 ? (
+      <BetrayalTradeCardSelectorSurface
+        testId="betrayal-trade-return-selector"
+        currentFlowChoice="trade-return"
+        label={tradeReturnSelectorLabel}
+        cards={selectedTradeTarget.inventory}
+        selectedCardIds={selectedTradeReturnCardIds}
+        cardTestIdPrefix="betrayal-trade-return-card"
+        isTradeDraftActive={isTradeDraftActive}
+        rollModifierCardIds={rollModifierCardIds}
+        eventRollBookCardIds={eventRollBookCardIds}
+        isTutorialUseBookActive={isTutorialActive && tutorialStep?.id === "use-book"}
+        deckAssets={ASSETS.deck}
+        traitAssets={ASSETS.trait}
+        locale={effectiveLocale}
+        resolveTradeStatus={(card) =>
+          resolveBetrayalTradeCardStatus(core, card.id, {
+            ownerPlayerId: selectedTradeTarget.playerId,
+            ownerRole: "target",
+          })
+        }
+        onToggleCard={handleToggleTradeReturnCard}
+        onUseBookForEventRoll={handleInventoryCardSurfaceEventRollBookUse}
+        onPrimarySelect={handleInventoryCardSurfacePrimarySelect}
+        onPreview={setInventoryPreviewCardId}
+      />
+    ) : null;
 
   return (
     <UndoProvider value={undoProviderValue}>
@@ -6482,7 +6733,7 @@ export default function BetrayalBoard({
                 {!shouldHideTableChromeForBlockingOverlay ? (
                   <div
                     data-testid="betrayal-phase-chip"
-                    className="absolute left-1/2 top-0 flex min-w-[210px] -translate-x-1/2 flex-col items-center justify-center rounded-[8px] border border-[rgba(114,91,52,0.36)] bg-[rgba(8,13,11,0.68)] px-5 py-2 text-center shadow-[0_14px_30px_rgba(0,0,0,0.2)] backdrop-blur-md"
+                    className="absolute inset-x-0 top-0 mx-auto flex w-fit min-w-[210px] flex-col items-center justify-center rounded-[8px] border border-[rgba(114,91,52,0.36)] bg-[rgba(8,13,11,0.68)] px-5 py-2 text-center shadow-[0_14px_30px_rgba(0,0,0,0.2)] backdrop-blur-md"
                   >
                     <span className="text-[11px] uppercase tracking-[0.28em] text-[#b99b5f]">
                       {t("board.hud.phaseLabel")}
@@ -6562,19 +6813,66 @@ export default function BetrayalBoard({
             >
               <section
                 data-testid="betrayal-left-status-rail"
-                className={`pointer-events-none absolute left-3 top-3 z-40 grid max-h-[calc(1080px-1.5rem)] w-[286px] min-h-0 content-start gap-2 overflow-visible ${
+                className={`pointer-events-none absolute left-3 top-3 z-40 grid max-h-[calc(1080px-1.5rem)] w-[320px] min-h-0 content-start gap-2 overflow-visible ${
                   activeHauntTargetGuide ? "opacity-[0.72]" : ""
                 }`}
               >
               <BetrayalObservedExplorerPanelSurface
-                explorer={observedExplorer}
-                roomName={observedExplorerRoomName}
-                abilityName={observedExplorerAbilityName}
-                abilityText={observedExplorerAbilityText}
+                explorer={leftRailExplorer}
+                roomName={leftRailRoomName}
+                abilityName={leftRailAbilityName}
+                abilityText={leftRailAbilityText}
                 locale={effectiveLocale}
                 matchData={matchData}
-                isObservingOtherExplorer={isObservingOtherExplorer}
+                isObservingOtherExplorer={leftRailExplorer.playerId !== core.currentExplorer.playerId}
                 isMobileViewport={useViewportAnchoredHud}
+                mode={
+                  isInlineDamageAllocationActive
+                    ? "damage"
+                    : isLeftRailHealPreviewActive
+                      ? "heal"
+                      : null
+                }
+                healPreviewTraits={
+                  isLeftRailHealPreviewActive
+                    ? selectedInventoryHealPreviewTraits
+                    : undefined
+                }
+                damageAllocation={
+                  isInlineDamageAllocationActive
+                    ? {
+                        active: true,
+                        phase: pendingDamageAllocationPhase,
+                        allowedTraits: pendingDamageAllocationAllowedTraits,
+                        selectedTraits: selectedDamageAllocationTraits,
+                        canAct: isPendingDamageAllocationForViewer,
+                        onAdjustTrait: handleAdjustDamageAllocationTrait,
+                        canIncrementTrait: canIncrementDamageAllocationTrait,
+                      }
+                    : null
+                }
+                isSelectableHealSelf={
+                  selectedInventoryUseEffectMode === "healTraits" &&
+                  healTargetPlayerIdSet.has(core.currentExplorer.playerId) &&
+                  leftRailExplorer.playerId === core.currentExplorer.playerId &&
+                  selectedInventoryTargetPlayerId !== core.currentExplorer.playerId
+                }
+                onSelectPanelAsHealTarget={() =>
+                  handleSelectExplorerTarget(core.currentExplorer)
+                }
+                onResetToSelf={
+                  isLeftRailHealPreviewActive
+                    ? () => {
+                        setPreviewState((previousState) => ({
+                          ...previousState,
+                          selectedInventoryTargetPlayerId: null,
+                        }));
+                        setObservedExplorerPlayerId(null);
+                      }
+                    : isObservingOtherExplorer
+                      ? () => setObservedExplorerPlayerId(null)
+                      : undefined
+                }
               />
 
               <article className="hidden px-1 py-1">
@@ -6591,6 +6889,8 @@ export default function BetrayalBoard({
                     activeTradeTargets={activeTradeTargets}
                     corpseLootTargets={corpseLootTargets}
                     dogTradeTargets={dogTradeTargets}
+                    healTargetPlayerIds={healTargetPlayerIdSet}
+                    selectedHealTargetPlayerId={selectedInventoryTargetPlayerId}
                     dustTargetPlayerIds={dustTargetPlayerIds}
                     magicCameraPhotoTargetPlayerIds={
                       magicCameraPhotoTargetPlayerIds
@@ -6666,7 +6966,29 @@ export default function BetrayalBoard({
                   canCurrentPlayerModifyLatestDiscoveryRoll
                 }
                 usedCardIdsThisTurn={core.usedCardIdsThisTurn}
-                availableCardIdsThisTurn={core.turnStartInventoryCardIds}
+                availableCardIdsThisTurn={inventoryDisplayExplorer.inventory
+                  .filter((card) => {
+                    const receivedIds =
+                      core.receivedCardIdsThisTurnByPlayerId[
+                        inventoryDisplayExplorer.playerId
+                      ] ?? [];
+                    if (receivedIds.includes(card.id)) {
+                      return false;
+                    }
+                    if (
+                      inventoryDisplayExplorer.playerId === core.currentPlayer &&
+                      (resolveAttackWeaponEffect(
+                        inventoryDisplayExplorer,
+                        card.id,
+                      ) ||
+                        isDynamiteCardId(card.id)) &&
+                      !core.turnStartInventoryCardIds.includes(card.id)
+                    ) {
+                      return false;
+                    }
+                    return true;
+                  })
+                  .map((card) => card.id)}
                 isTradeDraftActive={isTradeDraftActive}
                 rollModifierCardIds={rollModifierCardIds}
                 eventRollBookCardIds={eventRollBookCardIds}
@@ -6676,6 +6998,16 @@ export default function BetrayalBoard({
                 deckAssets={ASSETS.deck}
                 traitAssets={ASSETS.trait}
                 locale={effectiveLocale}
+                weaponSelection={
+                  isAttackWeaponSelectionActive
+                    ? {
+                        statuses: attackWeaponCardStatuses,
+                        selectedWeaponCardId: selectedAttackWeaponCardId,
+                        onSelectWeapon: handleSelectAttackWeapon,
+                      }
+                    : null
+                }
+                partnerStrip={inventoryPartnerStrip}
                 resolveCardSelected={resolveInventoryCardSurfaceSelected}
                 resolveTradeStatus={resolveInventoryCardSurfaceTradeStatus}
                 onUseBookForEventRoll={handleInventoryCardSurfaceEventRollBookUse}
@@ -6817,17 +7149,11 @@ export default function BetrayalBoard({
                   resultReadable={isCoreRecentRollReadable}
                 />
 
-                {pendingDamageAllocation &&
-                pendingDamageExplorer &&
-                shouldShowEventDamageAllocationToViewer &&
-                !shouldGateDamageAllocationBehindRecentRoll ? (
+                {isInlineDamageAllocationActive && pendingDamageAllocation ? (
                   <BetrayalDamageAllocationSurface
                     allocation={pendingDamageAllocation}
-                    explorer={pendingDamageExplorer}
                     explorerName={pendingDamageExplorerName}
-                    phase={pendingDamageAllocationPhase}
-                    allowedTraits={pendingDamageAllocationAllowedTraits}
-                    selectedTraits={selectedDamageAllocationTraits}
+                    selectedTraitsCount={selectedDamageAllocationTraits.length}
                     resolvedDamageKind={
                       pendingDamageUsesBrooch
                         ? "general"
@@ -6842,11 +7168,33 @@ export default function BetrayalBoard({
                     usesBrooch={pendingDamageUsesBrooch}
                     canAct={isPendingDamageAllocationForViewer}
                     ready={pendingDamageAllocationReady}
-                    locale={effectiveLocale}
                     onToggleBrooch={handleToggleDamageAllocationBrooch}
-                    onAdjustTrait={handleAdjustDamageAllocationTrait}
-                    canIncrementTrait={canIncrementDamageAllocationTrait}
                     onResolve={handleResolveDamageAllocation}
+                  />
+                ) : null}
+
+                {shouldShowExploreDeclarationModal ? (
+                  <BetrayalExploreDeclarationSurface
+                    targetFloorLabel={resolveFloorLabel(
+                      exploreDeclarationSlotFloor,
+                    )}
+                    isMobileViewport={useViewportAnchoredHud}
+                    locale={effectiveLocale}
+                    primaryCard={exploreDeclarationPrimaryCard}
+                    canDeclareHolySymbolExplore={canDeclareHolySymbolExplore}
+                    useHolySymbolForExplore={useHolySymbolForExplore}
+                    canDeclareIdolExplore={canDeclareIdolExplore}
+                    useIdolForExplore={useIdolForExplore}
+                    canDeclareTraitorEventSkip={canDeclareTraitorEventSkip}
+                    ignoreEventSymbolWithTraitorPower={
+                      ignoreEventSymbolWithTraitorPower
+                    }
+                    onToggleHolySymbolExplore={handleToggleHolySymbolExplore}
+                    onToggleIdolExplore={handleToggleIdolExplore}
+                    onToggleTraitorEventSkip={handleToggleTraitorEventSkip}
+                    onSelectNormalExplore={handleSelectNormalExploreDeclaration}
+                    onCancel={handleCancelExploreDeclaration}
+                    onConfirm={handleConfirmExploreDeclaration}
                   />
                 ) : null}
 
@@ -6916,22 +7264,6 @@ export default function BetrayalBoard({
                       : []
                   }
                   selectedInventoryTargetRoomId={selectedInventoryTargetRoomId}
-                  healTargetOptions={
-                    selectedInventoryUseEffectMode === "healTraits"
-                      ? healTargetExplorers.map((explorer) => ({
-                          playerId: explorer.playerId,
-                          displayName: resolvePlayerName(
-                            explorer.playerId,
-                            explorer.displayName,
-                            matchData,
-                          ),
-                          selected:
-                            selectedInventoryTargetPlayerId ===
-                            explorer.playerId,
-                        }))
-                      : []
-                  }
-                  selectedHealCardName={selectedInventoryCard?.name ?? null}
                   rollTotalReplacementOptions={
                     selectedInventoryRollTotalReplacementEffect
                       ? selectedInventoryReplacementRollTotalOptions
@@ -6940,34 +7272,8 @@ export default function BetrayalBoard({
                   selectedInventoryReplacementRollTotal={
                     selectedInventoryReplacementRollTotal
                   }
-                  selectedInventoryHealPreviewExplorer={
-                    selectedInventoryHealPreviewExplorer
-                  }
-                  selectedInventoryHealPreviewTraits={
-                    selectedInventoryHealPreviewTraits
-                  }
-                  healPreviewInSidebar={runtimeViewport.width >= 1280 && runtimeViewport.height >= 760}
-                  attackWeaponCardStatuses={
-                    hauntActionContext?.actionKind?.startsWith("attack-")
-                      ? attackWeaponCardStatuses
-                      : []
-                  }
-                  selectedAttackWeaponCardId={selectedAttackWeaponCardId}
                   selectedCorpseLootTarget={selectedCorpseLootTarget}
                   selectedCorpseLootCardId={selectedCorpseLootCardId}
-                  exploreDeclarationOptions={
-                    hasExploreDeclarationOptions && !mummyPendingReward && !mummyStealResult
-                      ? {
-                          label: exploreDeclarationLabel,
-                          canDeclareHolySymbolExplore,
-                          useHolySymbolForExplore,
-                          canDeclareIdolExplore,
-                          useIdolForExplore,
-                          canDeclareTraitorEventSkip,
-                          ignoreEventSymbolWithTraitorPower,
-                        }
-                      : null
-                  }
                   maskTargetTokens={
                     selectedCardNeedsTargetRoom ? maskTargetTokens : []
                   }
@@ -6978,12 +7284,10 @@ export default function BetrayalBoard({
                   selectedMaskTargetRoomIdsByTokenId={
                     selectedMaskTargetRoomIdsByTokenId
                   }
-                  locale={effectiveLocale}
                   onSelectDustHauntTrait={handleSelectDustHauntTrait}
                   onSelectInventoryReplacementRollTotal={
                     handleSelectInventoryReplacementRollTotal
                   }
-                  onSelectAttackWeapon={handleSelectAttackWeapon}
                   onSelectCorpseLootCard={(cardId) =>
                     setPreviewState((previousState) => ({
                       ...previousState,
@@ -6991,9 +7295,6 @@ export default function BetrayalBoard({
                       tradeSelectionTouched: true,
                     }))
                   }
-                  onToggleHolySymbolExplore={handleToggleHolySymbolExplore}
-                  onToggleIdolExplore={handleToggleIdolExplore}
-                  onToggleTraitorEventSkip={handleToggleTraitorEventSkip}
                 />
 
                 <BetrayalRoomMapSurface
@@ -7009,6 +7310,7 @@ export default function BetrayalBoard({
                   onSceneMovementEnd={endVisualSequence}
                   onRoomRevealActivity={setRoomRevealActive}
                   onSceneMovementPresented={handleSceneMovementPresented}
+                  onPresentationReadyChange={setIsRoomViewportReady}
                   core={core}
                   locale={effectiveLocale}
                   matchData={matchData}
@@ -7196,7 +7498,6 @@ export default function BetrayalBoard({
                   }
                   selectedRoomOrientationOption={selectedRoomOrientationOption}
                   selectedRoomOrientationTurns={selectedRoomOrientationTurns}
-                  pendingRoomPlacementVisual={pendingRoomPlacementVisual}
                   pendingRoomPlacementAdjustmentText={
                     pendingRoomPlacementAdjustmentText
                   }
@@ -7301,6 +7602,7 @@ export default function BetrayalBoard({
                 visibleActionItems.length > 0 &&
                 !isEndgameExorciseRollReview &&
                 !renderedEventChoice &&
+                !isInlineDamageAllocationActive &&
                 !shouldHideTableChromeForBlockingOverlay ? (
                   <BetrayalHudRegion
                     portal={useViewportAnchoredHud}
@@ -7311,9 +7613,9 @@ export default function BetrayalBoard({
                       data-testid="betrayal-action-rail"
                       className="pointer-events-none absolute inset-x-0 bottom-1 z-50 flex flex-col items-center justify-end gap-0.5"
                     >
-                    {mummyPendingReward && isMummyRewardChooser && !resolvePendingAttackRollConfirmationPlayerId(core) ? (
+                    {isMummyRewardChooserVisible ? (
                       <BetrayalMummyRewardActionsSurface
-                        damage={mummyPendingReward.damageToHero}
+                        damage={mummyPendingReward!.damageToHero}
                         stealableCards={mummyStealableCards}
                         defenderName={mummyRewardDefenderName}
                         onResolveDamage={() =>
@@ -7324,10 +7626,9 @@ export default function BetrayalBoard({
                         }
                       />
                     ) : null}
-                    {helpingHandsPendingReward &&
-                    isHelpingHandsRewardChooser && !resolvePendingAttackRollConfirmationPlayerId(core) ? (
+                    {isHelpingHandsRewardChooserVisible ? (
                       <BetrayalHelpingHandsRewardActionsSurface
-                        damage={helpingHandsPendingReward.damageToDefender}
+                        damage={helpingHandsPendingReward!.damageToDefender}
                         stealableCards={helpingHandsStealableCards}
                         onResolveDamage={() =>
                           handleResolveHelpingHandsAttackReward("damage")
@@ -7355,92 +7656,6 @@ export default function BetrayalBoard({
                           helpingHandsMonsterTurnStatus.trollHandIds
                         }
                         onAttack={handleHelpingHandsTrollHandAttack}
-                      />
-                    ) : null}
-                    {!pendingTradeAgreement &&
-                    !pendingSicknessExchange &&
-                    !mummyPendingReward &&
-                    !helpingHandsPendingReward &&
-                    !isDustSicknessExchangeMode &&
-                    !activeHauntTargetGuide &&
-                    isTradeDraftActive &&
-                    canUseDogTrade &&
-                    dogTradeTargets.length > 0 ? (
-                      <BetrayalTradeCardSelectorSurface
-                        testId="betrayal-dog-trade-selector"
-                        currentFlowChoice="dog-trade-give"
-                        label={t("board.inventory.dog")}
-                        cards={core.currentExplorerInventory.filter(
-                          (card) => card.id !== "dog",
-                        )}
-                        selectedCardIds={selectedDogTradeCardIds}
-                        cardTestIdPrefix="betrayal-dog-trade-card"
-                        isTradeDraftActive={isTradeDraftActive}
-                        rollModifierCardIds={rollModifierCardIds}
-                        eventRollBookCardIds={eventRollBookCardIds}
-                        isTutorialUseBookActive={
-                          isTutorialActive && tutorialStep?.id === "use-book"
-                        }
-                        deckAssets={ASSETS.deck}
-                        traitAssets={ASSETS.trait}
-                        locale={effectiveLocale}
-                        resolveTradeStatus={(card) =>
-                          resolveBetrayalTradeCardStatus(core, card.id, {
-                            ownerPlayerId: core.currentExplorer.playerId,
-                            ownerRole: "requester",
-                            useDogTrade: true,
-                          })
-                        }
-                        onToggleCard={handleToggleDogTradeCard}
-                        onUseBookForEventRoll={
-                          handleInventoryCardSurfaceEventRollBookUse
-                        }
-                        onPrimarySelect={
-                          handleInventoryCardSurfacePrimarySelect
-                        }
-                        onPreview={setInventoryPreviewCardId}
-                      />
-                    ) : null}
-                    {!pendingTradeAgreement &&
-                    !pendingSicknessExchange &&
-                    !mummyPendingReward &&
-                    !helpingHandsPendingReward &&
-                    !isDustSicknessExchangeMode &&
-                    !activeHauntTargetGuide &&
-                    isTradeDraftActive &&
-                    selectedTradeTarget &&
-                    !selectedCorpseLootTarget &&
-                    selectedTradeTarget.inventory.length > 0 ? (
-                      <BetrayalTradeCardSelectorSurface
-                        testId="betrayal-trade-return-selector"
-                        currentFlowChoice="trade-return"
-                        label={tradeReturnSelectorLabel}
-                        cards={selectedTradeTarget.inventory}
-                        selectedCardIds={selectedTradeReturnCardIds}
-                        cardTestIdPrefix="betrayal-trade-return-card"
-                        isTradeDraftActive={isTradeDraftActive}
-                        rollModifierCardIds={rollModifierCardIds}
-                        eventRollBookCardIds={eventRollBookCardIds}
-                        isTutorialUseBookActive={
-                          isTutorialActive && tutorialStep?.id === "use-book"
-                        }
-                        deckAssets={ASSETS.deck}
-                        traitAssets={ASSETS.trait}
-                        locale={effectiveLocale}
-                        resolveTradeStatus={(card) =>
-                          resolveBetrayalTradeCardStatus(core, card.id, {
-                            ownerPlayerId: selectedTradeTarget.playerId,
-                            ownerRole: "target",
-                          })
-                        }
-                        onToggleCard={handleToggleTradeReturnCard}
-                        onUseBookForEventRoll={
-                          handleInventoryCardSurfaceEventRollBookUse
-                        }
-                        onPrimarySelect={
-                          handleInventoryCardSurfacePrimarySelect
-                        }
-                        onPreview={setInventoryPreviewCardId}
                       />
                     ) : null}
                     {pendingSicknessExchange ? (
@@ -7494,33 +7709,36 @@ export default function BetrayalBoard({
                         </span>
                       </div>
                     ) : null}
-                    <div className="pointer-events-auto relative flex min-h-[48px] w-full items-end justify-center gap-5">
-                      <BetrayalActionDockSurface
-                        actions={mapObjectInteraction.dockActions}
-                        phase={core.phase}
-                        recommendedAction={core.recommendedAction}
-                        interactionMode={previewState.interactionMode}
-                        hauntActionKind={hauntActionContext?.actionKind}
-                        hauntTargetingActionKind={
-                          previewState.hauntTargetingActionKind
-                        }
-                        hasActiveHauntTargetGuide={Boolean(
-                          activeHauntTargetGuide,
-                        )}
-                        hasSelectedInventoryCard={Boolean(
-                          selectedInventoryCard,
-                        )}
-                        hasRoomEndTurnEffect={Boolean(roomEndTurnEffectHint)}
-                        isBloodFromStoneSetupPlacementMode={
-                          isBloodFromStoneSetupPlacementMode
-                        }
-                        isDustSicknessExchangeMode={isDustSicknessExchangeMode}
-                        isHauntTargetingMode={isHauntTargetingMode}
-                        hideTradeAction={shouldShowInlineTradeConfirm}
-                        actionCueText={actionCueText}
-                        actionHandlers={actionHandlerMap}
-                      />
-                    </div>
+                    {!isMummyRewardChooserVisible &&
+                    !isHelpingHandsRewardChooserVisible ? (
+                      <div className="pointer-events-auto relative flex min-h-[48px] w-full items-end justify-center gap-5">
+                        <BetrayalActionDockSurface
+                          actions={mapObjectInteraction.dockActions}
+                          phase={core.phase}
+                          recommendedAction={core.recommendedAction}
+                          interactionMode={previewState.interactionMode}
+                          hauntActionKind={hauntActionContext?.actionKind}
+                          hauntTargetingActionKind={
+                            previewState.hauntTargetingActionKind
+                          }
+                          hasActiveHauntTargetGuide={Boolean(
+                            activeHauntTargetGuide,
+                          )}
+                          hasSelectedInventoryCard={Boolean(
+                            selectedInventoryCard,
+                          )}
+                          hasRoomEndTurnEffect={Boolean(roomEndTurnEffectHint)}
+                          isBloodFromStoneSetupPlacementMode={
+                            isBloodFromStoneSetupPlacementMode
+                          }
+                          isDustSicknessExchangeMode={isDustSicknessExchangeMode}
+                          isHauntTargetingMode={isHauntTargetingMode}
+                          hideTradeAction={shouldShowInlineTradeConfirm}
+                          actionCueText={actionCueText}
+                          actionHandlers={actionHandlerMap}
+                        />
+                      </div>
+                    ) : null}
                     </div>
                   </BetrayalHudRegion>
                 ) : null}
@@ -7585,6 +7803,8 @@ export default function BetrayalBoard({
                       activeTradeTargets={activeTradeTargets}
                       corpseLootTargets={corpseLootTargets}
                       dogTradeTargets={dogTradeTargets}
+                      healTargetPlayerIds={healTargetPlayerIdSet}
+                      selectedHealTargetPlayerId={selectedInventoryTargetPlayerId}
                       dustTargetPlayerIds={dustTargetPlayerIds}
                       magicCameraPhotoTargetPlayerIds={
                         magicCameraPhotoTargetPlayerIds

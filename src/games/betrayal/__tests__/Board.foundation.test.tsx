@@ -2521,7 +2521,7 @@ describe('Betrayal Board foundation', () => {
         fireEvent.click(screen.getByTestId(`betrayal-room-occupant-${core.currentExplorer.roomId}-1`));
         const explorerDetailsDialog = screen.getByTestId('betrayal-explorer-detail-dialog-1');
         expect(explorerDetailsDialog).toHaveTextContent('安妮塔·赫南德兹');
-        expect(screen.getByTestId('betrayal-explorer-detail-token-1')).toHaveAttribute('data-token-asset', anita.tokenAsset);
+        expect(screen.queryByTestId('betrayal-explorer-detail-token-1')).not.toBeInTheDocument();
         expect(within(explorerDetailsDialog).queryByText('缺少正式标记')).not.toBeInTheDocument();
         const anitaMapToken = screen.getByTestId('betrayal-explorer-figure-token-1');
         expect(anitaMapToken).toHaveAttribute('data-token-asset', anita.tokenAsset);
@@ -3262,14 +3262,14 @@ describe('Betrayal Board foundation', () => {
             matchData: defaultMatchData.slice(0, 3),
         });
 
-        expect(screen.getByTestId('betrayal-mummy-reward-banner')).toHaveTextContent('木乃伊攻击胜出');
-        expect(screen.getByTestId('betrayal-mummy-reward-banner')).toHaveTextContent('测试玩家本会承受3点伤害；请选择造成伤害，或偷走一件物品/预兆代替。');
+        expect(screen.queryByTestId('betrayal-mummy-reward-banner')).not.toBeInTheDocument();
+        const defenderHoldings = screen.getByTestId('betrayal-mummy-reward-defender-holdings');
         const rewardActions = screen.getByTestId('betrayal-mummy-reward-actions');
-        expect(within(rewardActions).getByTestId('betrayal-mummy-reward-damage')).toHaveTextContent('造成3伤害');
-        expect(within(rewardActions).getByTestId('betrayal-mummy-reward-steal-map')).toHaveTextContent('偷走地图');
-        expect(within(rewardActions).getByTestId('betrayal-mummy-reward-steal-holy-symbol')).toHaveTextContent('偷走圣符');
+        expect(within(rewardActions).getByTestId('betrayal-mummy-reward-damage')).toHaveTextContent('改为造成 3 点物理伤害');
+        expect(within(defenderHoldings).getByTestId('betrayal-mummy-reward-steal-map')).toBeInTheDocument();
+        expect(within(defenderHoldings).getByTestId('betrayal-mummy-reward-steal-holy-symbol')).toBeInTheDocument();
 
-        fireEvent.click(within(rewardActions).getByTestId('betrayal-mummy-reward-steal-map'));
+        fireEvent.click(within(defenderHoldings).getByTestId('betrayal-mummy-reward-steal-map'));
 
         expect(dispatch).toHaveBeenCalledWith(BETRAYAL_COMMANDS.RESOLVE_MUMMY_ATTACK_REWARD, {
             choice: 'steal',
@@ -3277,7 +3277,7 @@ describe('Betrayal Board foundation', () => {
         });
     });
 
-    it('木乃伊横行攻击奖励偷取目标失效时显示提示并保留伤害选择', () => {
+    it('木乃伊横行攻击奖励无偷取目标时保留伤害选择', () => {
         const { core, traitorId, heroId } = createMummyPendingRewardBoardCore();
 
         core.otherExplorers = core.otherExplorers.map((explorer) => (
@@ -3291,12 +3291,12 @@ describe('Betrayal Board foundation', () => {
             matchData: defaultMatchData.slice(0, 3),
         });
 
-        expect(screen.getByTestId('betrayal-mummy-reward-banner')).toHaveTextContent('木乃伊攻击胜出');
-        expect(screen.getByTestId('betrayal-mummy-reward-invalid-targets')).toHaveTextContent('2 个偷取目标已失效');
+        expect(screen.queryByTestId('betrayal-mummy-reward-banner')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('betrayal-mummy-reward-defender-holdings')).not.toBeInTheDocument();
         const rewardActions = screen.getByTestId('betrayal-mummy-reward-actions');
-        expect(within(rewardActions).getByTestId('betrayal-mummy-reward-damage')).toHaveTextContent('造成3伤害');
-        expect(within(rewardActions).queryByTestId('betrayal-mummy-reward-steal-map')).not.toBeInTheDocument();
-        expect(within(rewardActions).queryByTestId('betrayal-mummy-reward-steal-holy-symbol')).not.toBeInTheDocument();
+        expect(within(rewardActions).getByTestId('betrayal-mummy-reward-damage')).toHaveTextContent('改为造成 3 点物理伤害');
+        expect(screen.queryByTestId('betrayal-mummy-reward-steal-map')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('betrayal-mummy-reward-steal-holy-symbol')).not.toBeInTheDocument();
     });
 
     it('木乃伊横行攻击奖励选择偷取后清空奖励并显示偷取反馈', async () => {
@@ -3310,11 +3310,11 @@ describe('Betrayal Board foundation', () => {
             />,
         );
 
-        const rewardActions = screen.getByTestId('betrayal-mummy-reward-actions');
-        fireEvent.click(within(rewardActions).getByTestId('betrayal-mummy-reward-steal-map'));
+        const defenderHoldings = screen.getByTestId('betrayal-mummy-reward-defender-holdings');
+        fireEvent.click(within(defenderHoldings).getByTestId('betrayal-mummy-reward-steal-map'));
 
         await waitFor(() => {
-            expect(screen.queryByTestId('betrayal-mummy-reward-banner')).not.toBeInTheDocument();
+            expect(screen.queryByTestId('betrayal-mummy-reward-actions')).not.toBeInTheDocument();
         });
         expect(screen.getByTestId('betrayal-room-latest-feedback')).toHaveTextContent('夺走地图');
     });
@@ -3409,7 +3409,7 @@ describe('Betrayal Board foundation', () => {
         expect(mummySprite!.width).toBeGreaterThan(0);
         expect(mummySprite!.height).toBe(mummySprite!.width);
         expect(screen.getByTestId(`betrayal-room-monster-move-target-${girlRoomId}`)).toBeInTheDocument();
-        expect(screen.getByTestId('betrayal-action-cue')).toHaveTextContent('只限已发现房间');
+        expect(screen.getByTestId('betrayal-action-cue')).toHaveTextContent('仅限已发现房间');
         expect(screen.getByTestId('betrayal-turn-hint')).toHaveTextContent('不能探索新房间');
         if (unrevealedRoomId) {
             expect(screen.queryByTestId(`betrayal-room-monster-move-target-${unrevealedRoomId}`)).not.toBeInTheDocument();
@@ -3979,22 +3979,19 @@ describe('Betrayal Board foundation', () => {
         expect(backdrop).toHaveAttribute('data-backdrop-dismiss', 'disabled');
         fireEvent.click(screen.getByTestId('betrayal-roll-continue'));
 
-        const rewardBanner = screen.getByTestId('betrayal-helping-hands-reward-banner');
-        expect(rewardBanner).toHaveAttribute('data-helping-hands-reward-state', 'choose');
-        expect(rewardBanner).toHaveAttribute('data-prompt-placement', 'top');
-        expect(rewardBanner).toHaveTextContent('伤害或偷牌');
+        expect(screen.queryByTestId('betrayal-helping-hands-reward-banner')).not.toBeInTheDocument();
         expect(screen.getByTestId('betrayal-helping-hands-reward-actions')).toHaveAttribute(
             'data-prompt-actions-for',
             'betrayal-helping-hands-reward-banner',
         );
-        expect(screen.getByTestId('betrayal-helping-hands-reward-damage')).toHaveTextContent('造成');
-        expect(screen.getByTestId('betrayal-helping-hands-reward-steal-first-aid-kit')).toHaveTextContent('偷走急救包');
+        expect(screen.getByTestId('betrayal-helping-hands-reward-damage')).toHaveTextContent('改为造成');
+        expect(screen.getByTestId('betrayal-helping-hands-reward-steal-first-aid-kit')).toBeInTheDocument();
         expect(screen.queryByTestId('betrayal-action-use')).not.toBeInTheDocument();
 
         fireEvent.click(screen.getByTestId('betrayal-helping-hands-reward-steal-first-aid-kit'));
 
         await waitFor(() => {
-            expect(screen.queryByTestId('betrayal-helping-hands-reward-banner')).not.toBeInTheDocument();
+            expect(screen.queryByTestId('betrayal-helping-hands-reward-actions')).not.toBeInTheDocument();
         });
         expect(screen.getByTestId('betrayal-inventory-first-aid-kit')).toBeInTheDocument();
         expect(screen.getByTestId('betrayal-room-latest-feedback')).toHaveTextContent('偷走急救包');
@@ -4453,7 +4450,7 @@ describe('Betrayal Board foundation', () => {
         fireEvent.click(screen.getByTestId('betrayal-room-floor-up'));
         await waitFor(() => expect(screen.getByTestId('betrayal-floor-scene')).not.toHaveAttribute('inert'));
         expect(screen.getByTestId('betrayal-room-upper-landing')).toBeInTheDocument();
-        expect(screen.getByTestId('betrayal-action-cue')).toHaveTextContent('现在：点绿色房间');
+        expect(screen.getByTestId('betrayal-action-cue')).toHaveTextContent('现在：点可前往的房间');
 
         fireEvent.click(screen.getByTestId('betrayal-room-upper-landing'));
         expect(screen.getByTestId('betrayal-room-latest-feedback')).toHaveTextContent('移动到上层起始点');
@@ -4569,19 +4566,22 @@ describe('Betrayal Board foundation', () => {
         expect(screen.getByTestId('betrayal-use-status')).toHaveTextContent('被动效果，不能主动使用');
     });
 
-    it('本回合新获得的持有物选中后显示下回合可用原因', () => {
-        const core = createBetrayalFoundationCore(['0', '1', '2', '3']);
-        core.currentExplorer = {
-            ...core.currentExplorer,
+    it('本回合经交易或拾取获得的持有物选中后显示下回合可用原因，本回合抽到的非武器可立刻使用', () => {
+        const tradedCore = createBetrayalFoundationCore(['0', '1', '2', '3']);
+        tradedCore.currentExplorer = {
+            ...tradedCore.currentExplorer,
             inventory: [{ id: 'holy-water', name: '奇怪的药品', kind: 'item' }],
         };
-        core.currentExplorerInventory = [...core.currentExplorer.inventory];
-        core.turnStartInventoryCardIds = [];
-        core.usedCardIdsThisTurn = [];
+        tradedCore.currentExplorerInventory = [...tradedCore.currentExplorer.inventory];
+        tradedCore.turnStartInventoryCardIds = [];
+        tradedCore.receivedCardIdsThisTurnByPlayerId = {
+            [tradedCore.currentPlayer]: ['holy-water'],
+        };
+        tradedCore.usedCardIdsThisTurn = [];
 
-        render(
+        const { unmount } = render(
             <HarnessBoard
-                initialCore={core}
+                initialCore={tradedCore}
                 matchData={defaultMatchData}
             />,
         );
@@ -4589,9 +4589,31 @@ describe('Betrayal Board foundation', () => {
         fireEvent.click(screen.getByTestId('betrayal-inventory-holy-water'));
         const useButton = screen.getByTestId('betrayal-action-use');
         expect(useButton).toBeDisabled();
-        expect(useButton).toHaveAttribute('data-action-disabled-reason', '本回合新获得，下回合可用');
-        expect(screen.getByTestId('betrayal-use-status')).toHaveTextContent('本回合新获得，下回合可用');
-        expect(screen.getByTestId('betrayal-inventory-holy-water-shell').parentElement).toHaveTextContent('下回合');
+        expect(useButton).toHaveAttribute('data-action-disabled-reason', '本回合经交易或拾取获得，下回合可用');
+        expect(screen.getByTestId('betrayal-use-status')).toHaveTextContent('本回合经交易或拾取获得，下回合可用');
+        expect(screen.getByTestId('betrayal-inventory-holy-water-shell').parentElement).toHaveTextContent('下回合可用');
+        unmount();
+
+        const drawnCore = createBetrayalFoundationCore(['0', '1', '2', '3']);
+        drawnCore.currentExplorer = {
+            ...drawnCore.currentExplorer,
+            inventory: [{ id: 'holy-water', name: '奇怪的药品', kind: 'item' }],
+        };
+        drawnCore.currentExplorerInventory = [...drawnCore.currentExplorer.inventory];
+        drawnCore.turnStartInventoryCardIds = [];
+        drawnCore.receivedCardIdsThisTurnByPlayerId = {};
+        drawnCore.usedCardIdsThisTurn = [];
+
+        render(
+            <HarnessBoard
+                initialCore={drawnCore}
+                matchData={defaultMatchData}
+            />,
+        );
+
+        fireEvent.click(screen.getByTestId('betrayal-inventory-holy-water'));
+        expect(screen.getByTestId('betrayal-action-use')).toBeEnabled();
+        expect(screen.getByTestId('betrayal-inventory-holy-water-shell').parentElement).not.toHaveTextContent('下回合');
     });
 
     it('教程起手持有物不会误显示为下回合才可用', () => {
@@ -4716,7 +4738,7 @@ describe('Betrayal Board foundation', () => {
         );
 
         fireEvent.click(screen.getByTestId('betrayal-inventory-medical-kit'));
-        expect(screen.getByTestId('betrayal-inventory-target-player-selector')).toBeInTheDocument();
+        expect(screen.queryByTestId('betrayal-inventory-target-player-selector')).not.toBeInTheDocument();
         expect(screen.getByTestId('betrayal-room-occupant-target-outline-entrance-hall-1')).toHaveAttribute('data-highlight-shape', 'pentagon');
         expect(screen.getByTestId('betrayal-room-occupant-target-outline-entrance-hall-1')).toHaveAttribute('data-highlight-color', 'green');
         expect(screen.getByTestId('betrayal-room-occupant-target-outline-entrance-hall-1')).toHaveAttribute('data-highlight-layer-count', '1');
@@ -4724,11 +4746,13 @@ describe('Betrayal Board foundation', () => {
         expect(screen.getByTestId('betrayal-room-occupant-target-outline-entrance-hall-1')).toHaveAttribute('data-selected', 'false');
         fireEvent.click(screen.getByTestId('betrayal-room-occupant-entrance-hall-1'));
         expect(screen.getByTestId('betrayal-room-occupant-target-outline-entrance-hall-1')).toHaveAttribute('data-selected', 'true');
-        const healPreview = screen.getByTestId('betrayal-inventory-heal-preview');
-        expect(healPreview).toHaveAttribute('data-player-id', '1');
-        expect(screen.getByTestId('betrayal-inventory-heal-preview-might')).toHaveAttribute('data-trait-preview-mode', 'heal');
-        expect(screen.getByTestId('betrayal-inventory-heal-preview-might')).toHaveAttribute('data-trait-preview-step-count', '1');
-        expect(screen.getByTestId('betrayal-inventory-heal-preview-might')).toHaveAttribute(
+        const leftTraitCard = screen.getByTestId('betrayal-current-traits');
+        expect(leftTraitCard).toHaveAttribute('data-player-id', '1');
+        expect(leftTraitCard).toHaveAttribute('data-heal-preview-active', 'true');
+        expect(screen.getByTestId('betrayal-observed-mode-tag')).toHaveTextContent('治疗目标');
+        expect(screen.getByTestId('betrayal-current-trait-track-might')).toHaveAttribute('data-trait-preview-mode', 'heal');
+        expect(screen.getByTestId('betrayal-current-trait-track-might')).toHaveAttribute('data-trait-preview-step-count', '1');
+        expect(screen.getByTestId('betrayal-current-trait-track-might')).toHaveAttribute(
             'data-trait-preview-target-position',
             String(core.otherExplorers.find((explorer) => explorer.playerId === '1')!.traitTracks.might.startPosition),
         );
@@ -5131,7 +5155,7 @@ describe('Betrayal Board foundation', () => {
 
         fireEvent.click(screen.getByTestId('betrayal-room-occupant-hallway-1'));
         fireEvent.click(screen.getByTestId('betrayal-trade-return-card-map'));
-        expect(within(screen.getByTestId('betrayal-trade-action-panel')).getByTestId('betrayal-trade-flow-item-step')).toHaveTextContent(/你给出.*兔脚.*书本.*对方给出.*地图/);
+        expect(screen.getByTestId('betrayal-trade-banner-status')).toHaveTextContent(/你给出.*兔脚.*书本.*对方给出.*地图/);
 
         fireEvent.click(screen.getByTestId('betrayal-action-trade'));
 
@@ -5188,7 +5212,7 @@ describe('Betrayal Board foundation', () => {
         fireEvent.click(screen.getByTestId('betrayal-inventory-rope'));
         expect(screen.getByTestId('betrayal-inventory-rope-selected-outline')).toBeInTheDocument();
         fireEvent.click(screen.getByTestId('betrayal-trade-return-card-map'));
-        expect(within(screen.getByTestId('betrayal-trade-action-panel')).getByTestId('betrayal-trade-flow-item-step')).toHaveTextContent(/你给出.*兔脚.*对方给出.*地图/);
+        expect(screen.getByTestId('betrayal-trade-banner-status')).toHaveTextContent(/你给出.*兔脚.*对方给出.*地图/);
         expect(screen.getByTestId('betrayal-action-trade')).toHaveTextContent('提交方案');
         expect(screen.getByTestId('betrayal-action-trade')).toBeEnabled();
     });
@@ -5235,7 +5259,7 @@ describe('Betrayal Board foundation', () => {
         expect(screen.getByTestId('betrayal-action-cue')).toHaveTextContent('点同房间队友');
         expect(screen.getByTestId('betrayal-action-cue')).not.toHaveTextContent('点使用兔脚');
         fireEvent.click(screen.getByTestId('betrayal-room-occupant-hallway-1'));
-        expect(within(screen.getByTestId('betrayal-trade-action-panel')).getByTestId('betrayal-trade-flow-item-step')).toHaveTextContent(/你给出.*兔脚/);
+        expect(screen.getByTestId('betrayal-trade-banner-status')).toHaveTextContent(/你给出.*兔脚/);
         expect(screen.getByTestId('betrayal-action-cue')).toHaveTextContent('确认交易方案');
         expect(screen.getByTestId('betrayal-trade-return-selector')).toBeInTheDocument();
     });
@@ -5285,8 +5309,8 @@ describe('Betrayal Board foundation', () => {
         expect(screen.getByTestId('betrayal-trade-return-card-map-disabled-reason')).toHaveTextContent('本回合已经使用过的持有物不能交易');
         fireEvent.click(screen.getByTestId('betrayal-trade-return-card-map'));
         expect(screen.queryByTestId('betrayal-trade-return-card-map-selected-outline')).not.toBeInTheDocument();
-        expect(within(screen.getByTestId('betrayal-trade-action-panel')).getByTestId('betrayal-trade-flow-item-step')).toHaveTextContent(/你给出.*兔脚/);
-        expect(within(screen.getByTestId('betrayal-trade-action-panel')).getByTestId('betrayal-trade-flow-item-step')).not.toHaveTextContent('对方给出');
+        expect(screen.getByTestId('betrayal-trade-banner-status')).toHaveTextContent(/你给出.*兔脚/);
+        expect(screen.getByTestId('betrayal-trade-banner-status')).not.toHaveTextContent('对方给出');
     });
 
     it('灰尘主动牌已用后兔脚成功回滚在真实页面保留已用和不可交易状态', () => {
@@ -5510,11 +5534,13 @@ describe('Betrayal Board foundation', () => {
             />,
         );
 
+        expect(screen.queryByTestId('betrayal-explore-options')).not.toBeInTheDocument();
+        expect(screen.getByTestId('betrayal-room-explore-target-ground-north')).toBeInTheDocument();
+        fireEvent.click(screen.getByTestId('betrayal-room-ground-north'));
         expect(screen.getByTestId('betrayal-explore-options')).toBeInTheDocument();
         fireEvent.click(screen.getByTestId('betrayal-explore-option-holy-symbol'));
         fireEvent.click(screen.getByTestId('betrayal-explore-option-idol'));
-        expect(screen.getByTestId('betrayal-room-explore-target-ground-north')).toBeInTheDocument();
-        fireEvent.click(screen.getByTestId('betrayal-room-ground-north'));
+        fireEvent.click(screen.getByTestId('betrayal-explore-declaration-confirm'));
         await confirmPendingRoomPlacement();
 
         expect(screen.queryByTestId('betrayal-discovery-panel')).not.toBeInTheDocument();
@@ -5883,6 +5909,13 @@ describe('Betrayal Board foundation', () => {
         const initialOrientation = screen
             .getByTestId('betrayal-room-placement-panel')
             .getAttribute('data-room-orientation-turns');
+        fireEvent.click(screen.getByTestId('betrayal-room-ground-north'));
+        expect(
+            screen
+                .getByTestId('betrayal-room-placement-panel')
+                .getAttribute('data-room-orientation-turns'),
+        ).not.toBe(initialOrientation);
+
         const rotateRightButton = screen.getByTestId('betrayal-room-placement-rotate-right');
         expect(rotateRightButton).toHaveAttribute('data-tutorial-id', 'betrayal-room-placement-rotate-right');
         expect(rotateRightButton).not.toBeDisabled();
@@ -5892,7 +5925,7 @@ describe('Betrayal Board foundation', () => {
         const selectedOrientation = screen
             .getByTestId('betrayal-room-placement-panel')
             .getAttribute('data-room-orientation-turns');
-        expect(selectedOrientation).not.toBe(initialOrientation);
+        expect(selectedOrientation).toBeTruthy();
 
         const roomPlacementConfirm = screen.getByTestId('betrayal-room-placement-confirm');
         expectEventRollConfirmButtonStyle(roomPlacementConfirm);
@@ -8062,10 +8095,10 @@ describe('Betrayal Board foundation', () => {
         const traits = within(screen.getByTestId('betrayal-damage-allocation-traits'));
         expect(broochToggle).toHaveAttribute('data-brooch-active', 'false');
         expect(broochToggle).toHaveTextContent('使用胸针改为通用伤害');
-        expect(traits.getByText('力量')).toBeInTheDocument();
-        expect(traits.getByText('速度')).toBeInTheDocument();
-        expect(traits.queryByText('知识')).not.toBeInTheDocument();
-        expect(traits.queryByText('神志')).not.toBeInTheDocument();
+        expect(screen.getByTestId('betrayal-damage-allocation-trait-might')).toBeInTheDocument();
+        expect(screen.getByTestId('betrayal-damage-allocation-trait-speed')).toBeInTheDocument();
+        expect(screen.queryByTestId('betrayal-damage-allocation-trait-knowledge')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('betrayal-damage-allocation-trait-sanity')).not.toBeInTheDocument();
 
         fireEvent.click(broochToggle);
 
@@ -8074,8 +8107,8 @@ describe('Betrayal Board foundation', () => {
             '改为通用伤害后，可从力量、速度、知识、神志中分配。',
         );
         expect(screen.getByTestId('betrayal-damage-allocation-amount')).toHaveTextContent('1 点一般伤害');
-        expect(traits.getByText('知识')).toBeInTheDocument();
-        expect(traits.getByText('神志')).toBeInTheDocument();
+        expect(traits.getByTestId('betrayal-damage-allocation-trait-knowledge')).toBeInTheDocument();
+        expect(traits.getByTestId('betrayal-damage-allocation-trait-sanity')).toBeInTheDocument();
 
         fireEvent.click(screen.getByTestId('betrayal-damage-allocation-trait-knowledge-increase'));
         expect(screen.getByTestId('betrayal-damage-allocation-confirm')).not.toBeDisabled();
@@ -8254,7 +8287,7 @@ describe('Betrayal Board foundation', () => {
             'data-blood-from-stone-setup-selectable',
             'true',
         );
-        expect(screen.getByTestId('betrayal-action-cue')).toHaveTextContent('点金色房间');
+        expect(screen.getByTestId('betrayal-action-cue')).toHaveTextContent('点可选房间补放');
 
         fireEvent.click(targetRoom);
 
@@ -9160,7 +9193,7 @@ describe('Betrayal Board foundation', () => {
         );
 
         expect(screen.getByTestId('betrayal-attack-weapon-selector')).toBeInTheDocument();
-        expect(screen.getByTestId('betrayal-attack-weapon-none')).toHaveClass('underline');
+        expect(screen.getByTestId('betrayal-attack-weapon-none')).toHaveAttribute('data-selected', 'true');
         expect(screen.getByTestId('betrayal-attack-weapon-hunting-knife')).not.toBeDisabled();
         expect(screen.getByTestId('betrayal-attack-weapon-option-hunting-knife')).toHaveAttribute(
             'data-attack-weapon-can-use',

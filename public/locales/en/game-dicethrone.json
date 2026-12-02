@@ -5253,9 +5253,9 @@
     },
     "counter": {
       "name": "Counter",
-      "description": "Defensive roll 3 Fists: deal 3 damage.",
+      "description": "Defensive roll 3 dice: deal 1 × Fist damage.",
       "effects": {
-        "damage3": "Deal 3 damage"
+        "damageByFist": "Deal 1 × Fist damage"
       }
     },
     "spider-sense": {

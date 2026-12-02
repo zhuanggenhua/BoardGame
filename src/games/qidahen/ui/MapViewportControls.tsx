@@ -4,26 +4,44 @@ import { UI_STYLE, UI_SURFACE } from './qidahenTheme';
 
 export const MapViewportControls: React.FC<{
     disabled?: boolean;
+    zoom?: number;
     onReset: () => void;
-}> = ({ onReset, disabled = false }) => {
+}> = ({ onReset, disabled = false, zoom = 1 }) => {
     const { t } = useTranslation('game-qidahen');
     return (
         <div
-            className="pointer-events-auto absolute right-[136px] z-30"
+            className="pointer-events-auto absolute right-[16px] z-40 flex h-[40px] items-center overflow-hidden rounded-[6px] border"
             data-testid="qidahen-map-viewport-controls"
             data-ui-anchor="right-top"
-            style={{ top: 'calc(58px + var(--qidahen-mobile-top-inset, 0px))' }}
+            style={{
+                top: 'calc(9px + var(--qidahen-mobile-top-inset, 0px))',
+                borderColor: 'rgba(197,160,96,0.4)',
+                background: '#1a120e',
+                boxShadow: 'inset 0 1px 0 rgba(255,236,196,0.06)',
+            }}
         >
-                <button
-                    type="button"
-                    data-testid="qidahen-map-zoom-reset"
-                    disabled={disabled}
-                    className="inline-flex h-[38px] min-w-[74px] items-center justify-center border-[3px] px-3 text-[12px] font-black transition hover:-translate-y-0.5 active:translate-y-0.5"
-                    onClick={onReset}
-                    style={{ borderColor: UI_STYLE.mapInk, background: UI_SURFACE.paper, color: UI_STYLE.ink, boxShadow: UI_SURFACE.hardShadow, borderRadius: 3 }}
-                >
-                    {t('devtools.regionMaskTool.compactBoundaryStats.reset', { defaultValue: '复位' })}
-                </button>
+            <span
+                className="flex h-full min-w-[48px] items-center justify-center border-r px-2.5 text-[12px] font-semibold tabular-nums"
+                data-testid="qidahen-map-scale"
+                style={{
+                    color: '#dfba7a',
+                    borderColor: 'rgba(197,160,96,0.28)',
+                }}
+            >
+                {Math.round(zoom * 100)}%
+            </span>
+            <button
+                type="button"
+                data-testid="qidahen-map-zoom-reset"
+                disabled={disabled}
+                className="inline-flex h-full min-w-[54px] items-center justify-center px-3 text-[12px] font-semibold tracking-[0.04em] transition hover:bg-[#261b15] active:translate-y-0.5 disabled:opacity-45"
+                onClick={onReset}
+                style={{
+                    color: '#efe0be',
+                }}
+            >
+                {t('devtools.regionMaskTool.compactBoundaryStats.reset', { defaultValue: '复位' })}
+            </button>
         </div>
     );
 };

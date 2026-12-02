@@ -18,10 +18,11 @@ type Props = React.ComponentPropsWithoutRef<typeof BetrayalPixiRoomViewport> & {
     combatRevision?: number;
     hauntFocusRoomId?: string;
     interactionBlocked: boolean;
+    onPresentationReadyChange?: (ready: boolean) => void;
 };
 
 export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((props, forwardedRef) => {
-    const { figures, paths, markers, girlTransfer, combatMotion, combatRevision, hauntFocusRoomId, interactionBlocked, ...shared } = props;
+    const { figures, paths, markers, girlTransfer, combatMotion, combatRevision, hauntFocusRoomId, interactionBlocked, onPresentationReadyChange, ...shared } = props;
     const { t } = useTranslation('game-betrayal');
     const {
         sprites, lightingRooms, width, height, initialZoom, fitInsets, focusPoint, focusKey,
@@ -41,6 +42,12 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
             setCardError(false);
         }
     }, [combatRevision]);
+    React.useLayoutEffect(() => {
+        onPresentationReadyChange?.(ready || fallback);
+    }, [onPresentationReadyChange, ready, fallback]);
+    React.useLayoutEffect(() => () => {
+        onPresentationReadyChange?.(false);
+    }, [onPresentationReadyChange]);
     React.useLayoutEffect(() => {
         if (fallback && girlTransfer) girlTransfer.onComplete(girlTransfer.id);
     }, [fallback, girlTransfer]);
@@ -162,13 +169,12 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
             const id = scene.pickObject(point);
             const button = id && controls.get(id);
             if (!button || getComputedStyle(button).visibility !== 'visible') return undefined;
-            if (button.hasAttribute('data-scene-action-blocked')) return undefined;
-            if (button.tabIndex >= 0) return { id, button };
-            // A passive figure inside the chosen room does not steal the room action.
+            if (!button.hasAttribute('data-scene-action-blocked') && button.tabIndex >= 0) return { id, button };
+            // A passive or tutorial-blocked figure inside an actionable room does not steal the room action.
             const roomId = scene.pickObject(point, 'room');
             const room = button.closest('[data-scene-room-shell]')?.querySelector<HTMLButtonElement>('button[data-scene-room-id]');
             if (roomId && room?.dataset.sceneRoomId === roomId && room.dataset.sceneHighlight &&
-                room.dataset.sceneHighlight !== 'passive') return { id: roomId, button: room };
+                room.dataset.sceneHighlight !== 'passive' && !room.hasAttribute('data-scene-action-blocked')) return { id: roomId, button: room };
             return undefined;
         };
         const roomPreviewButton = (id: string) => controls.get(id)?.closest('[data-scene-room-shell]')
@@ -302,7 +308,8 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
         ? resolvePossessionAtlasVisual({ id: combatMotion.itemId ?? '', name: '', kind: 'item' }) : null, [combatMotion]);
     const cardReady = Boolean(combatMotion && readyCardId === combatMotion.id);
     React.useEffect(() => {
-        if (!combatMotion || combatMotion.kind !== 'steal' || combatMotion.itemId === 'mummy-girl-token' || cardReady) return;
+        if (!combatMotion || combatMotion.kind !== 'steal' || combatMotion.itemId === 'mummy-girl-token') return;
+        if (!fallback && cardReady) return;
         const timer = window.setTimeout(() => {
             setCardError(true);
             combatMotion.onPresentationComplete?.(combatMotion.id);
@@ -310,7 +317,7 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
         return () => window.clearTimeout(timer);
     }, [combatMotion, cardReady, fallback]);
     React.useLayoutEffect(() => {
-        if (!combatMotion || combatMotion.kind !== 'steal' || combatMotion.itemId === 'mummy-girl-token' || !ready) return;
+        if (fallback || !combatMotion || combatMotion.kind !== 'steal' || combatMotion.itemId === 'mummy-girl-token' || !ready) return;
         if (!cardVisual) { setCardError(true); combatMotion.onPresentationComplete?.(combatMotion.id); return; }
         if (!cardReady) return;
         const scene = rendererOwner.current?.scene;
@@ -332,7 +339,7 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
         ], { duration: Math.max(1, combatMotion.durationMs), easing: 'ease-in-out', fill: 'both' });
         animation.onfinish = () => combatMotion.onPresentationComplete?.(combatMotion.id);
         return () => animation.cancel();
-    }, [combatMotion, combatRevision, cardVisual, cardReady, ready]);
+    }, [combatMotion, combatRevision, cardVisual, cardReady, ready, fallback]);
 
     React.useLayoutEffect(() => {
         const camera = rendererOwner.current?.camera;
@@ -344,7 +351,7 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
 
     if (fallback) return <div className="relative h-full min-h-0 w-full">
         <BetrayalPixiRoomViewport ref={forwardedRef} {...shared} />
-        {cardError && <div role="alert" data-testid="betrayal-combat-model-error" className="absolute left-1/2 top-[24%] z-50 flex -translate-x-1/2 items-center gap-3 rounded border border-amber-500 bg-black/90 px-4 py-2 text-sm text-amber-100">
+        {cardError && <div role="alert" data-testid="betrayal-combat-model-error" className="absolute inset-x-0 top-[24%] z-50 mx-auto flex w-fit max-w-[calc(100%-32px)] items-center gap-3 rounded border border-amber-500 bg-black/90 px-4 py-2 text-sm text-amber-100">
             {t('combatModelError.message')}
             <button type="button" className="rounded border border-amber-400 px-2 py-1" onClick={() => setCardError(false)}>{t('combatModelError.close')}</button>
         </div>}
@@ -374,7 +381,7 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
         {cardVisual && <div ref={flightRef} data-testid="betrayal-steal-card-flight" className="pointer-events-none absolute left-0 top-0 z-30 h-[196px] w-[104px] overflow-hidden rounded shadow-lg" style={{ opacity: 0 }}>
             <OptimizedImage key={combatMotion?.id} src={cardVisual.image} alt="" data-asset-src={cardVisual.image} draggable={false} onReady={() => setReadyCardId(combatMotion?.id)} onError={() => { setCardError(true); if (combatMotion) combatMotion.onPresentationComplete?.(combatMotion.id); }} className="absolute left-0 top-0 max-w-none" style={buildPossessionAtlasImageStyle(cardVisual)} />
         </div>}
-        {cardError && <div role="alert" data-testid="betrayal-combat-model-error" className="absolute left-1/2 top-[24%] z-50 flex -translate-x-1/2 items-center gap-3 rounded border border-amber-500 bg-black/90 px-4 py-2 text-sm text-amber-100">
+        {cardError && <div role="alert" data-testid="betrayal-combat-model-error" className="absolute inset-x-0 top-[24%] z-50 mx-auto flex w-fit max-w-[calc(100%-32px)] items-center gap-3 rounded border border-amber-500 bg-black/90 px-4 py-2 text-sm text-amber-100">
             {t('combatModelError.message')}
             <button type="button" className="rounded border border-amber-400 px-2 py-1" onClick={() => setCardError(false)}>{t('combatModelError.close')}</button>
         </div>}

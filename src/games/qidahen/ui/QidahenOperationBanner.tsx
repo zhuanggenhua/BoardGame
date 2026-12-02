@@ -25,17 +25,16 @@ export const QidahenOperationBanner: React.FC<{
             className="pointer-events-none absolute inset-x-0 z-40 flex justify-center"
             data-testid="qidahen-operation-banner"
             style={{
-                top: 'calc(82px + var(--qidahen-mobile-top-inset, 0px))',
+                top: 'calc(80px + var(--qidahen-mobile-top-inset, 0px))',
             }}
         >
             <div
-                className="border-[3px] px-5 py-2 text-[16px] font-black leading-6 tracking-[0.04em]"
+                className="rounded-[6px] border px-5 py-1.5 text-[15px] font-black leading-6 tracking-[0.04em]"
                 style={{
-                    borderColor: BANNER_SKIN.borderColor,
+                    borderColor: 'rgba(243,210,155,0.68)',
                     background: BANNER_SKIN.background,
-                    color: BANNER_SKIN.color,
-                    boxShadow: BANNER_SKIN.boxShadow,
-                    borderRadius: 3,
+                    color: '#fff3d6',
+                    boxShadow: '0 8px 18px rgba(10,6,3,0.42), inset 0 1px 0 rgba(255,236,196,0.16)',
                     textShadow: '0 1px 0 rgba(0,0,0,0.45)',
                 }}
             >

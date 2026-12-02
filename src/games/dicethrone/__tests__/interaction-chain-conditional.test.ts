@@ -21,7 +21,8 @@ import { INITIAL_HEALTH } from '../domain/types';
 import { RESOURCE_IDS } from '../domain/resources';
 import { BARBARIAN_CARDS } from '../heroes/barbarian/cards';
 import { checkPlayCard, getPlayableCardsInResponseWindow, isCardPlayableInResponseWindow } from '../domain/rules';
-import { executePipeline } from '../../../engine/pipeline';
+import { createInitialSystemState, executePipeline } from '../../../engine/pipeline';
+import { GameTestRunner } from '../../../engine/testing/GameTestRunner';
 import { DiceThroneDomain } from '../domain';
 import { deferAttackDebuffFollowups } from '../domain/deferredAttackDebuff';
 import { ALL_TOKEN_DEFINITIONS } from '../domain/characters';
@@ -692,5 +693,59 @@ describe('card-dizzy afterAttackResolved 响应窗口链', () => {
         expect(result.finalState.core.players['0'].hand.map((card) => card.id)).toContain(cardDizzy.id);
         expect(result.finalState.core.afterAttackResponseWindowSequence).toBe(result.finalState.core.attackResolvedSequence);
         expect(result.passed).toBe(true);
+    });
+
+    it('四人模式 afterAttackResolved 窗口打出 card-dizzy 并选定目标后，应解锁并关闭响应窗口且施加脑震荡', () => {
+        const random = createQueuedRandom([1, 1, 1, 1, 1]);
+        const runner = new GameTestRunner({ domain: DiceThroneDomain, systems: testSystems, playerIds: ['0', '1', '2', '3'], random, silent: true });
+        const result = runner.run({
+            name: '4p card-dizzy afterAttackResolved unlock',
+            setup: (playerIds, rng) => {
+                const core = DiceThroneDomain.setup(playerIds, rng);
+                const sys = createInitialSystemState(playerIds, testSystems, undefined);
+                let state: any = { sys, core };
+                for (const c of [
+                    { type: 'SELECT_CHARACTER', playerId: '0', payload: { characterId: 'pyromancer' } },
+                    { type: 'SELECT_CHARACTER', playerId: '1', payload: { characterId: 'zhizhuxia' } },
+                    { type: 'SELECT_CHARACTER', playerId: '2', payload: { characterId: 'tianshi' } },
+                    { type: 'SELECT_CHARACTER', playerId: '3', payload: { characterId: 'barbarian' } },
+                    { type: 'PLAYER_READY', playerId: '1', payload: {} },
+                    { type: 'PLAYER_READY', playerId: '2', payload: {} },
+                    { type: 'PLAYER_READY', playerId: '3', payload: {} },
+                    { type: 'HOST_START_GAME', playerId: '0', payload: {} },
+                ]) {
+                    state = executePipeline({ domain: DiceThroneDomain, systems: testSystems }, state, { ...c, timestamp: 1 } as any, rng, playerIds).state;
+                }
+                state.core.players['0'].hand = [];
+                state.core.players['1'].hand = [];
+                state.core.players['2'].hand = [];
+                state.core.players['3'].hand = [{ ...cardDizzy }];
+                state.core.activePlayerId = '3';
+                state.sys.phase = 'defensiveRoll';
+                state.sys.flowHalted = true;
+                state.core.lastResolvedAttackDamage = 8;
+                state.core.attackResolvedSequence = 1;
+                state.sys.responseWindow = {
+                    current: {
+                        id: 'afterAttackResolved-1',
+                        windowType: 'afterAttackResolved',
+                        responderQueue: ['3'],
+                        currentResponderIndex: 0,
+                        passedPlayers: [],
+                    },
+                };
+                return state;
+            },
+            commands: [
+                cmd('PLAY_CARD', '3', { cardId: 'card-dizzy' }),
+                cmd('RESOLVE_INTERACTION', '3', { selectedPlayerIds: ['0'] }),
+            ],
+        });
+
+        expect(result.finalState.core.players['0'].statusEffects[STATUS_IDS.CONCUSSION]).toBe(1);
+        expect(result.finalState.sys.interaction?.current).toBeUndefined();
+        expect(result.finalState.sys.responseWindow?.current).toBeUndefined();
+        expect(result.finalState.sys.phase).toBe('main2');
+        expect(result.finalState.sys.flowHalted).toBe(false);
     });
 });

@@ -1410,4 +1410,53 @@ describe('vampires_pod: Wolf Pact POD', () => {
         const prompt = getSimpleChoicePrompt(ms, 'vampire_wolf_pact_pod_action');
         expect(getPromptOptions(prompt).some((o: any) => o.id === 'skip')).toBe(false);
     });
+
+    it('vampire_crack_of_dusk 从弃牌堆打出 ignobles_sneaky_squire 并选定控制权转移目标后应正常完成行动事务', () => {
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', {
+                    hand: [makeCard('a-crack', 'vampire_crack_of_dusk', 'action', '0')],
+                    discard: [makeCard('m-squire', 'ignobles_sneaky_squire', 'minion', '0')],
+                }),
+                '1': makePlayer('1'),
+            },
+            turnOrder: ['0', '1'],
+            currentPlayerIndex: 0,
+            turnNumber: 1,
+            bases: [
+                {
+                    defId: 'base_crypt',
+                    minions: [makeMinion('m-host', 'ignobles_betrothed', '0', 2)],
+                    ongoingActions: [],
+                },
+            ],
+        });
+
+        const played = runCommand(
+            makeMatchState(core),
+            { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'a-crack' } },
+            defaultTestRandom,
+        );
+        expect(played.success).toBe(true);
+
+        const cardPrompt = getSimpleChoicePrompt(played.finalState, 'vampire_crack_of_dusk');
+        const cardOpt = getPromptOption(cardPrompt, option => option.value?.cardUid === 'm-squire', 'pick squire');
+        const pickedCard = respondToPrompt(played.finalState, cardOpt.id, '0', defaultTestRandom);
+        expect(pickedCard.success).toBe(true);
+
+        const basePrompt = getSimpleChoicePrompt(pickedCard.finalState, 'vampire_crack_of_dusk_base');
+        const baseOpt = getPromptOption(basePrompt, option => option.value?.baseIndex === 0, 'pick base 0');
+        const pickedBase = respondToPrompt(pickedCard.finalState, baseOpt.id, '0', defaultTestRandom);
+        expect(pickedBase.success).toBe(true);
+
+        const squirePrompt = getSimpleChoicePrompt(pickedBase.finalState, 'ignobles_sneaky_squire');
+        const targetPlayerOpt = getPromptOption(squirePrompt, option => option.value?.playerId === '1', 'give to player 1');
+        const resolved = respondToPrompt(pickedBase.finalState, targetPlayerOpt.id, '0', defaultTestRandom);
+
+        expect(resolved.success).toBe(true);
+        expectNoPrompt(resolved.finalState);
+        expect(resolved.finalState.core.players['0'].discard.map(c => c.uid)).toContain('a-crack');
+        expect(resolved.finalState.core.resolvingActions ?? []).toHaveLength(0);
+        expect(resolved.finalState.sys.resolution?.frames ?? []).toHaveLength(0);
+    });
 });

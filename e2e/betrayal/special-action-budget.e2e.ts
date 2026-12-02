@@ -16,7 +16,7 @@ import {
 
 const EVIDENCE_DIR = resolve(process.cwd(), 'evidence/betrayal-core-interactions/special-action-budget');
 const PASSIVE_POSSESSION_SCREENSHOT = `${EVIDENCE_DIR}/01-被动持有物不能主动使用.jpg`;
-const NEW_POSSESSION_SCREENSHOT = `${EVIDENCE_DIR}/02-本回合新获得下回合可用.jpg`;
+const NEW_POSSESSION_SCREENSHOT = `${EVIDENCE_DIR}/02-本回合经交易或拾取获得下回合可用.jpg`;
 const USED_ROOM_EFFECT_SCREENSHOT = `${EVIDENCE_DIR}/03-房间效果本回合已用.jpg`;
 
 type HarnessWindow = Window & {
@@ -205,12 +205,12 @@ test.describe('山屋惊魂特殊行动预算', () => {
         await expect(page.getByTestId('betrayal-action-use')).toBeDisabled();
         await expect(page.getByTestId('betrayal-action-use')).toHaveAttribute(
             'data-action-disabled-reason',
-            '本回合新获得，下回合可用',
+            '本回合经交易或拾取获得，下回合可用',
         );
-        await expect(page.getByTestId('betrayal-action-disabled-reason-visible')).toContainText('本回合新获得，下回合可用');
-        await expect(page.getByTestId('betrayal-inventory-holy-water-shell').locator('..')).toContainText('下回合');
+        await expect(page.getByTestId('betrayal-action-disabled-reason-visible')).toContainText('本回合经交易或拾取获得，下回合可用');
+        await expect(page.getByTestId('betrayal-inventory-holy-water-shell').locator('..')).toContainText('下回合可用');
         await expect.poll(() => readBudgetViewState(page), {
-            message: '本回合新获得的主动持有物必须在真实页面说明下回合才可用',
+            message: '本回合经交易或拾取获得的主动持有物必须在真实页面说明下回合才可用',
             timeout: 10000,
         }).toMatchObject({
             phase: 'preHaunt',
@@ -219,9 +219,9 @@ test.describe('山屋惊魂特殊行动预算', () => {
             turnStartInventoryCardIds: [],
             receivedCardIds: ['holy-water'],
             useDisabled: true,
-            useDisabledReason: '本回合新获得，下回合可用',
-            visibleReason: '本回合新获得，下回合可用',
-            useStatus: '本回合新获得，下回合可用',
+            useDisabledReason: '本回合经交易或拾取获得，下回合可用',
+            visibleReason: '本回合经交易或拾取获得，下回合可用',
+            useStatus: '本回合经交易或拾取获得，下回合可用',
         });
         await saveScreenshot(page, NEW_POSSESSION_SCREENSHOT);
 

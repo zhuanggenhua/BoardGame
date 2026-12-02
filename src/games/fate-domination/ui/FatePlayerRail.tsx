@@ -6,8 +6,10 @@ import './identityArtwork';
 import { OptimizedImage } from '../../../components/common/media/OptimizedImage';
 import { FATE_ATTACK_BY_ID } from '../data';
 import type { FateDominationCore } from '../domain';
+import type { FateCopyCandidate } from '../domain/copyEffects';
 import { resolveLocationKind } from '../domain/movement';
 import { projectFateOpponentCards, projectFatePlayer } from './playerPresentation';
+import { CardInspectButton } from '../../../components/common/overlays/CardInspectButton';
 import {useTranslation} from 'react-i18next';
 interface Props {
     core: FateDominationCore;
@@ -19,16 +21,19 @@ interface Props {
     onInspect: (asset: string, name: string) => void;
     investigationTargets?: readonly string[];
     onInvestigateTarget?: (id:string)=>void;
+    copyCandidates?: readonly FateCopyCandidate[];
+    onSelectCopyTarget?: (cardId: string) => void;
 }
 /** Persistent identity anchors; public cards expand beside them without displacing other seats. */
-export function FatePlayerRail({ core, viewerId, selectedId, nameFor, onSelect, onDetail, onInspect, investigationTargets, onInvestigateTarget }: Props) {
+export function FatePlayerRail({ core, viewerId, selectedId, nameFor, onSelect, onDetail, onInspect, investigationTargets, onInvestigateTarget, copyCandidates, onSelectCopyTarget }: Props) {
     const { t } = useTranslation('game-fate-domination');
     const seats = useRef(new Map<string, HTMLElement>());
     const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const activeSeat = useRef(selectedId);
     activeSeat.current = selectedId;
     const [position, setPosition] = useState({ top: 88, right: 274, maxWidth: 640 });
-    const cards = selectedId ? projectFateOpponentCards(core.players[selectedId], viewerId) : null;
+    const cards = selectedId ? projectFateOpponentCards(core.players[selectedId], viewerId, core.ruleState?.copies) : null;
+    const opponentCopyCandidates = (copyCandidates ?? []).filter(candidate => candidate.ownerId !== viewerId && candidate.affordable);
     const hasForcedReveal = Boolean(cards?.revealedHand.length);
     const keepOpen = () => { clearTimeout(hideTimer.current); };
     const hideLater = (id:string) => {
@@ -89,6 +94,32 @@ export function FatePlayerRail({ core, viewerId, selectedId, nameFor, onSelect, 
                 return definition && <button key={card.id} type="button" aria-label={t('ui.playerRail.inspectCard', { name: definition.name })} onClick={() => onInspect(definition.assetPath, definition.name)}><CardPreview previewRef={fateCardPreview(definition.assetPath)} title={definition.name} style={{width: '100%'}}/></button>;
             })}{playedSkills.map(card=><button key={card.id} type="button" aria-label={t('ui.playerRail.inspectCard', { name: card.name })} onClick={()=>onInspect(card.assetPath,card.name)}><OptimizedImage src={card.assetPath} alt={card.name}/></button>)}</div>}
             {hasForcedReveal && <section aria-label={t('ui.playerRail.forcedRevealSection')}><p className="fd-forced-reveal-label">{t('ui.playerRail.forcedRevealText')}</p><div className="fd-runtime-public-cards" style={{'--fd-public-count':revealedHand.length} as CSSProperties}>{revealedHand.map(card=>{const definition=FATE_ATTACK_BY_ID[card.definitionId];return definition && <button key={card.id} type="button" aria-label={t('ui.playerRail.inspectCard', { name: definition.name })} onClick={()=>onInspect(definition.assetPath,definition.name)}><CardPreview previewRef={fateCardPreview(definition.assetPath)} title={definition.name}/></button>;})}</div></section>}
+        </section>}
+        {opponentCopyCandidates.length > 0 && <section className="fd-copy-candidates" data-testid="fate-copy-candidates" aria-label={t('ui.copyChoice.copied')}>
+            {opponentCopyCandidates.map(candidate => {
+                const note = candidate.manaCost > 0 || candidate.originalCost > 0
+                    ? t('ui.copyChoice.gloryCost', { from: candidate.originalCost, to: candidate.manaCost })
+                    : undefined;
+                return <div key={candidate.cardId} className="fd-copy-candidate-slot group">
+                    {note && <span className="fd-card-above-note is-cyan">{note}</span>}
+                    <button
+                        type="button"
+                        aria-label={t('ui.copyChoice.selectTarget', { name: candidate.printed.name })}
+                        data-copy-candidate-id={candidate.cardId}
+                        onClick={() => onSelectCopyTarget?.(candidate.cardId)}
+                    >
+                        {candidate.printed.kind === 'hand'
+                            ? <CardPreview previewRef={fateCardPreview(candidate.printed.assetPath)} title={candidate.printed.name} style={{ width: '100%' }} />
+                            : <OptimizedImage src={candidate.printed.assetPath} alt={candidate.printed.name} />}
+                    </button>
+                    <CardInspectButton
+                        ariaLabel={t('ui.hand.enlargeCard', { name: candidate.printed.name })}
+                        sourceCardId={candidate.cardId}
+                        buttonSize="28px"
+                        onInspect={() => onInspect(candidate.printed.assetPath, candidate.printed.name)}
+                    />
+                </div>;
+            })}
         </section>}
     </aside>;
 }

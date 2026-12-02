@@ -112,7 +112,7 @@ function ExternalGameLaunch() {
                 : isSandboxedWebGame(item)
                 ? <SandboxedWebGameFrame key={gameId} gameId={gameId} entry={item.url} title={t('platform.externalGamePage.iframeTitle', { name: item.name })} />
                 : <iframe key={gameId} title={t('platform.externalGamePage.iframeTitle', { name: item.name })} {...externalFrame(item)} referrerPolicy="no-referrer" />}
-            <GameHUD mode="external" gameId={gameId} onLeave={leave} />
+            <GameHUD mode="external" gameId={gameId} preferredFullscreenOrientation={item.preferredOrientation} onLeave={leave} />
         </div>}
     </main>;
 }

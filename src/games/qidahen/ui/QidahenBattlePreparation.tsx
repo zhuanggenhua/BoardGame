@@ -26,17 +26,17 @@ export function QidahenBattlePreparation({ pending, selectedTroops, showSelectio
     const tokens = battlefield?.mapTokens.filter(token => token.type === 'army' && token.pieceId && token.imageSrc);
     return (
         <section data-testid="qidahen-battle-preparation" className="space-y-3">
-            <div className="flex items-center gap-3 text-[18px] font-black leading-6">
+            <div className="flex items-center gap-2.5 text-[18px] font-black leading-6 text-[#fff3d6]">
                 <span>{pending.sourceRegionName}</span>
-                <span aria-hidden="true" className="text-[#c9ae78]">→</span>
+                <span aria-hidden="true" className="text-[#c5a060]">→</span>
                 <span>{pending.targetRegionName}</span>
             </div>
-            {battlefield && tokens ? <div className="grid grid-cols-2 gap-4 border-t border-[#d7ba81]/30 pt-2">
+            {battlefield && tokens ? <div className="grid grid-cols-2 gap-4 border-t border-[#c5a060]/30 pt-2.5">
                 {(['attacker', 'defender'] as const).map(side => {
                     const factionId = side === 'attacker' ? pending.attackerFactionId : pending.defenderFactionId;
                     const ids = new Set(side === 'attacker' ? committed : defending.map(piece => piece.id));
                     return <div key={side} className="min-w-0">
-                        <div className="flex items-center justify-center gap-1.5 text-sm font-bold">
+                        <div className="flex items-center justify-center gap-1.5 text-sm font-bold text-[#f3e1b9]">
                             {factionId !== 'neutral' ? <OptimizedImage src={QIDAHEN_FACTION_MARKER_ASSET[factionId]} alt=""
                                 className="size-5 object-contain [clip-path:circle(48%)]" placeholder={false} /> : null}
                             {t('board.battleRoll.sideOwner', { faction: factionId === 'neutral' ? pending.defenderLabel : battlefield.factions[factionId].name, role: t(`board.battleRoll.${side}`) })}
@@ -45,18 +45,18 @@ export function QidahenBattlePreparation({ pending, selectedTroops, showSelectio
                     </div>;
                 })}
             </div> : null}
-            <div className={`grid ${battlefield ? 'grid-cols-1' : 'grid-cols-2'} gap-4 border-y border-[#d7ba81]/30 py-3`}>
+            <div className={`grid ${battlefield ? 'grid-cols-1' : 'grid-cols-2'} gap-4 border-y border-[#c5a060]/30 py-2.5`}>
                 {!battlefield ? <div>
-                    <div className="text-[12px] text-[#e5ceaa]">{t('board.actions.pendingTarget.selectedTroopsTitle')}</div>
-                    <div className="mt-1 text-[20px] font-black leading-6" data-testid="qidahen-battle-committed-count">
+                    <div className="text-[12px] text-[#e6cf9f]">{t('board.actions.pendingTarget.selectedTroopsTitle')}</div>
+                    <div className="mt-1 text-[20px] font-black leading-6 text-[#fff3d6]" data-testid="qidahen-battle-committed-count">
                         {selectedTroops == null
                             ? t('board.actions.pendingTarget.chooseTroops')
                             : `${selectedTroops} / ${pending.sourceAvailableTroops}`}
                     </div>
                 </div> : null}
                 <div>
-                    <div className="text-[12px] text-[#e5ceaa]">{t('board.actions.pendingTarget.battleWidthTitle')}</div>
-                    <div className="mt-1 text-[16px] font-black leading-6">
+                    <div className="text-[12px] text-[#e6cf9f]">{t('board.actions.pendingTarget.battleWidthTitle')}</div>
+                    <div className="mt-1 text-[16px] font-black leading-6 text-[#fff3d6]">
                         {boundary?.label} <span>{pending.battleWidth}</span>
                     </div>
                 </div>
@@ -67,7 +67,7 @@ export function QidahenBattlePreparation({ pending, selectedTroops, showSelectio
             {pending.tacticModifiers?.length ? (
                 <div className="flex flex-wrap gap-2">
                     {pending.tacticModifiers.map(modifier => (
-                        <span key={modifier.id} className="rounded border border-[#d7ba81]/50 px-2 py-1 text-[13px] text-[#ffe9b2]">
+                        <span key={modifier.id} className="rounded border border-[#c5a060]/55 bg-[#2a1d13] px-2 py-1 text-[13px] text-[#ffe9b2]">
                             {modifier.label}{modifier.levelBonus !== 0 ? ` · ${t('board.actions.pendingTarget.tacticLevelBonus', { troop: t(`board.wheelRecruitTrain.${modifier.troopKind}`), bonus: modifier.levelBonus > 0 ? `+${modifier.levelBonus}` : modifier.levelBonus })}` : ''}
                         </span>
                     ))}

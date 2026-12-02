@@ -385,7 +385,7 @@ it('狗交易沿用正常交易限制：已用牌不能交易，收到的牌本�
         );
         expect(receiverUse.valid).toBe(false);
         if (!receiverUse.valid) {
-            expect(receiverUse.error).toContain('本回合新获得的持有物不能立刻使用');
+            expect(receiverUse.error).toContain('本回合经交易或拾取获得的持有物不能在同回合使用');
         }
     });
 

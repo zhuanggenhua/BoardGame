@@ -7,13 +7,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
-import android.view.View;
-import android.view.Window;
-import android.view.WindowManager;
 import android.webkit.WebView;
-import androidx.core.view.WindowCompat;
-import androidx.core.view.WindowInsetsCompat;
-import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.WebViewListener;
 import java.io.BufferedReader;
@@ -46,7 +40,6 @@ public class MainActivity extends BridgeActivity {
     private static final String CAPGO_NEXT_VERSION_PREF = "nextVersion";
     private static final String CAPGO_FALLBACK_VERSION_PREF = "pastVersion";
     private static final String CAPGO_BUILTIN_BUNDLE_ID = "builtin";
-    private static final long[] WINDOW_MODE_REAPPLY_DELAYS_MS = new long[] { 80L, 240L, 600L };
     private static final String APP_HIDDEN_EVENT_SCRIPT =
         "(function(){try{" +
         "window.dispatchEvent(new CustomEvent('bg-shell-app-hidden'));" +
@@ -372,68 +365,15 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void scheduleWindowModeReapply() {
-        clearScheduledWindowModeReapply();
-        if (!lastNeedsImmersiveWindow) {
-            return;
-        }
-        for (long delayMs : WINDOW_MODE_REAPPLY_DELAYS_MS) {
-            orientationHandler.postDelayed(windowModeReapply, delayMs);
-        }
+        ImmersiveWindowController.scheduleReapply(orientationHandler, windowModeReapply, lastNeedsImmersiveWindow);
     }
 
     private void clearScheduledWindowModeReapply() {
-        orientationHandler.removeCallbacks(windowModeReapply);
+        ImmersiveWindowController.clearReapply(orientationHandler, windowModeReapply);
     }
 
     private void applyWindowMode(boolean isGamePage) {
-        Window window = getWindow();
-        if (window == null) {
-            return;
-        }
-
-        hideActionBarIfPresent();
-
-        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
-        if (controller == null) {
-            return;
-        }
-
-        WindowCompat.setDecorFitsSystemWindows(window, !isGamePage);
-        window.clearFlags(WindowManager.LayoutParams.FLAG_FORCE_NOT_FULLSCREEN);
-        window.setSoftInputMode(
-            WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED
-                | (isGamePage
-                    ? WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
-                    : WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        );
-        if (isGamePage) {
-            // 游戏页必须进入真正的沉浸式全屏。
-            // 之前只隐藏了 status bar，底部 navigation/gesture bar 仍会占用 inset，
-            // WebView 读到的 viewport 高度被压缩，safe-area-bottom 也会继续生效，
-            // 最终表现为页面底部被“系统条”往上挤。
-            window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
-            window.getDecorView().setSystemUiVisibility(
-                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                    | View.SYSTEM_UI_FLAG_FULLSCREEN
-                    | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                    | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-            );
-            controller.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-            controller.hide(WindowInsetsCompat.Type.systemBars());
-            return;
-        }
-
-        window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
-        window.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
-        controller.show(WindowInsetsCompat.Type.systemBars());
-    }
-
-    private void hideActionBarIfPresent() {
-        if (getSupportActionBar() != null) {
-            getSupportActionBar().hide();
-        }
+        ImmersiveWindowController.applyWindowMode(this, isGamePage, true);
     }
 
     private void dispatchLifecycleScript(String script) {

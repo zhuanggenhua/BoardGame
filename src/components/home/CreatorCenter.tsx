@@ -28,7 +28,11 @@ export function MySubmissions({ token, userId, onOpen, filter = 'all', onFilterC
         try {
             const previous = JSON.parse(raw) as { userId?: unknown; filter?: unknown; scroll?: unknown };
             if (previous.userId === userId && previous.filter === filter && typeof previous.scroll === 'number') {
-                window.requestAnimationFrame(() => window.scrollTo({ top: previous.scroll as number, behavior: 'instant' }));
+                window.requestAnimationFrame(() => {
+                    const scroller = document.querySelector('.platform-home-main');
+                    const target = scroller && scroller.scrollHeight > scroller.clientHeight ? scroller : window;
+                    target.scrollTo({ top: previous.scroll as number, behavior: 'instant' });
+                });
                 getSessionStorage()?.removeItem('bg-submission-return');
             }
         } catch { /* 列表仍可浏览，只放弃不可用的本次滚动位置。 */ }

@@ -58,6 +58,14 @@ metadata:
 - Sprite 背景只允许设置 `backgroundImage`、`backgroundSize`、`backgroundPosition` 等单项属性；不要用 `background` 简写覆盖裁剪参数。
 - 精灵图 JSON 的 `meta.image` 若带扩展名，传给 `buildLocalizedImageSet` 前去掉扩展名，避免生成 `*.png.webp`。
 
+## 外部包体与引擎资源提取
+
+从外部 APK、ZIP、Unity Bundle 等客户端包体提取图片、图集、网格坐标或配置元数据时，必须控制单进程内存并防止重启后故障循环：
+
+- **单次解包落盘**：禁止每次脚本或重启后都把数百 MB 以上压缩包整包载入内存；先一次性解包或建立静态索引（如 `manifest.jsonl` 与导出目录），后续对齐、裁图与验证只按路径读取已落盘产物或目标单个 entry。
+- **轻量元数据优先与去重**：只需要名称、坐标、包围盒或层级关系时，优先使用轻量元数据读取（如 `UnityPy` 的 `read_typetree()`）并按 `path_id` 单次去重缓存；严禁在循环或列表推导式内对同一 `PPtr`（尤其 `Mesh`、`Texture2D` 等大对象）重复调用 `.read()` 全量反序列化。
+- **单样本快跑与重跑禁令**：陌生包体解析必须先对单个目标做秒级冒烟并观察内存，确认无卡死或线性暴涨后再扩大范围；遇到超时、异常退出或宿主机重启恢复的后台任务时，必须先定位卡点并改写为轻量方案，禁止原样重跑高内存命令。
+
 ## 运行时承载
 
 - 资源必须属于同一语义家族：规则对象是 `card / token / figure / board / tile / dice / reference`，运行时就优先使用同族真实素材。

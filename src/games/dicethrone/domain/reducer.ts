@@ -383,9 +383,7 @@ const handleBonusDiceSettled: EventHandler<Extract<DiceThroneEvent, { type: 'BON
                     : state.pendingAttack,
                 continuation.settlementStage,
             ) ?? null
-        : continuation?.kind === 'complete' && state.pendingAttack && settlement?.rollDieResolution
-            ? { ...state.pendingAttack, bonusDiceResolved: true }
-            : state.pendingAttack;
+        : state.pendingAttack;
     const currentContext = state.currentRollContext;
     const restoredSettlement = settlement?.suspendedParentSettlement;
     const suppressReplaySourceAbilityId = state.suppressNextBonusDiceReplaySourceAbilityId;

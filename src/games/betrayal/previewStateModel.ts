@@ -53,6 +53,7 @@ export type PreviewState = {
   useHolySymbolForExplore: boolean;
   useIdolForExplore: boolean;
   ignoreEventSymbolWithTraitorPower: boolean;
+  pendingExploreDeclarationSlotId: string | null;
   pendingRoomPlacementSlotId: string | null;
   pendingRoomPlacementFailure: {
     roomId: string;
@@ -109,6 +110,7 @@ export function createInitialPreviewState(_core: BetrayalCore): PreviewState {
     useHolySymbolForExplore: false,
     useIdolForExplore: false,
     ignoreEventSymbolWithTraitorPower: false,
+    pendingExploreDeclarationSlotId: null,
     pendingRoomPlacementSlotId: null,
     pendingRoomPlacementFailure: null,
     pendingRoomOrientationTurns: 0,
@@ -132,6 +134,7 @@ export function resolveRoomPlacementCancellationState(
 ): PreviewState {
   return {
     ...previousState,
+    pendingExploreDeclarationSlotId: null,
     pendingRoomPlacementSlotId: null,
     pendingRoomPlacementFailure: null,
     pendingRoomOrientationTurns: 0,

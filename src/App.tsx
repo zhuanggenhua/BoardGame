@@ -103,7 +103,32 @@ const resolveBuiltInGameMobileEntry = (gameId: string): GameMobileEntry | undefi
   GAME_MANIFEST_BY_ID[gameId]
 );
 
-const loadDynamicGameMobileEntry = async (gameId: string): Promise<GameMobileEntry | undefined> => {
+const loadDynamicGameMobileEntry = async (
+  gameId: string,
+  kind: 'play' | 'external' = 'play',
+): Promise<GameMobileEntry | undefined> => {
+  if (kind === 'external') {
+    const cached = queryClient
+      .getQueriesData<import('./shared/externalGames').ExternalGame>({ queryKey: ['external-game', gameId] })
+      .find(([, data]) => Boolean(data))?.[1];
+    const item = cached ?? await queryClient.fetchQuery({
+      queryKey: ['external-game', gameId, null],
+      queryFn: async () => {
+        const { getExternalGame } = await import('./api/external-games');
+        return getExternalGame(gameId);
+      },
+      staleTime: 30_000,
+    }).catch(() => undefined);
+    if (!item?.preferredOrientation) return undefined;
+    const { resolveExternalEmbed } = await import('./shared/externalGames');
+    if (typeof window !== 'undefined' && !resolveExternalEmbed(item, window.location.origin, window.location.protocol).canEmbed) {
+      return undefined;
+    }
+    return {
+      mobileProfile: item.preferredOrientation === 'portrait' ? 'portrait-adapted' : 'landscape-adapted',
+      preferredOrientation: item.preferredOrientation,
+    };
+  }
   const { getGameById, refreshUgcGames } = await import('./config/games.config');
   await refreshUgcGames();
   return getGameById(gameId);

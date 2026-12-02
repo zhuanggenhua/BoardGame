@@ -164,9 +164,6 @@ export function BetrayalReferenceOverlaySurface({
                   ? "betrayal-scenario-opening-stage"
                   : "betrayal-scenario-book"
               }
-              data-tutorial-protected-region={
-                isReferenceScenarioOpeningStage ? undefined : "scenario-book"
-              }
               className={`relative min-h-0 flex h-full w-full flex-1 flex-col overflow-hidden ${
                 isReferenceScenarioOpeningStage
                   ? "mt-0"

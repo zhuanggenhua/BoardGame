@@ -690,10 +690,7 @@ function resolveSelectedInventoryUseDisabledReason({
     if (selectedCardSpecialActionStatus.usedThisTurn) {
       return t("board.status.cardUsedThisTurn");
     }
-    if (
-      !selectedCardSpecialActionStatus.availableAtTurnStart ||
-      selectedCardSpecialActionStatus.receivedThisTurn
-    ) {
+    if (selectedCardSpecialActionStatus.receivedThisTurn) {
       return t("board.status.cardUnavailableThisTurn");
     }
     return (

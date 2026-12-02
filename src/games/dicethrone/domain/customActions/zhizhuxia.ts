@@ -12,7 +12,7 @@ import type {
     TokenGrantedEvent,
 } from '../types';
 import type { CustomActionContext } from '../effects';
-import { createDisplayOnlySettlement, registerCustomActionHandler } from '../effects';
+import { createDiceThroneDamageCalculation as createDamageCalculation, createDisplayOnlySettlement, registerCustomActionHandler } from '../effects';
 import { registerBonusDiceSettlementHandler } from '../bonusDiceSettlement';
 import { buildDrawEvents } from '../deckEvents';
 import { getActiveDice, getAttackMaxDuplicateValueCount, getPlayerDieFace, requirePlayerDieFace, getTokenStackLimit, getPendingBonusSettlementDice } from '../rules';
@@ -125,6 +125,24 @@ const resolveSpiderSense = ({ attackerId, state, timestamp }: CustomActionContex
         sourceCommandType: 'ABILITY_EFFECT',
         timestamp,
     } as PendingAttackUpdatedEvent];
+};
+
+const resolveCounterDefense = ({ ctx, sourceAbilityId, state, timestamp }: CustomActionContext): DiceThroneEvent[] => {
+    const defensiveDice = getActiveDice(state, 'defensiveRoll');
+    const fistCount = defensiveDice.filter(
+        die => getPlayerDieFace(state, ctx.attackerId, die.value) === ZHIZHUXIA_DICE_FACE_IDS.FIST
+    ).length;
+    const originalAttackerId = state.pendingAttack?.attackerId ?? ctx.defenderId;
+    if (fistCount <= 0 || !originalAttackerId || !state.players[originalAttackerId]) return [];
+    const damageCalc = createDamageCalculation({
+        source: { playerId: ctx.attackerId, abilityId: sourceAbilityId },
+        target: { playerId: originalAttackerId },
+        baseDamage: fistCount,
+        damageScope: 'direct',
+        state,
+        timestamp,
+    });
+    return damageCalc.toEvents({ includeSideEffects: true }) as DiceThroneEvent[];
 };
 
 const grantTokenEvent = (
@@ -348,6 +366,7 @@ export function registerZhizhuxiaCustomActions(): void {
     registerCustomActionHandler('zhizhuxia-combo-extra-attack', triggerComboExtraAttack, { categories: ['other', 'passive'] });
     registerCustomActionHandler('zhizhuxia-spider-reflex', resolveSpiderReflex, { categories: ['dice', 'damage'] });
     registerCustomActionHandler('zhizhuxia-spider-sense', resolveSpiderSense, { categories: ['defense'] });
+    registerCustomActionHandler('zhizhuxia-counter-defense', resolveCounterDefense, { categories: ['defense', 'damage'] });
     registerCustomActionHandler('zhizhuxia-extra-defense-roll', grantZhizhuxiaExtraDefenseRoll, { categories: ['dice'], phases: ['defensiveRoll'] });
     registerCustomActionHandler('zhizhuxia-heavy-punch-2-combo', handleHeavyPunch2Combo, { categories: ['token'], usesAttackDiceSnapshot: true });
     registerCustomActionHandler('zhizhuxia-flying-escape', handleFlyingEscape, { categories: ['defense'] });

@@ -1,6 +1,6 @@
 import { expect, type BrowserContext, type Page } from '@playwright/test';
 import msgpackParser from 'socket.io-msgpack-parser';
-import type { MatchState } from '../../src/engine/types';
+import type { EventStreamEntry, MatchState } from '../../src/engine/types';
 import { createTrackedRandom } from '../../src/engine/transport/trackedRandom';
 import type { BetrayalCore } from '../../src/games/betrayal/game';
 import { rollBetrayalDicePips } from '../../src/games/betrayal/diceRules';
@@ -65,6 +65,30 @@ export async function openBetrayalOnlineRepresentative(page: Page, context: Brow
                 ...state, core: syncCurrentExplorerProjection(core),
                 sys: { ...state.sys, turnOrder: core.playerIds, currentPlayerIndex: core.playerIds.indexOf(core.currentPlayer) },
             }, page, access, { randomCursor });
+        },
+        async appendEvents(events: Array<{ type: string; payload: unknown; timestamp?: number }>) {
+            const state = await getMatchState(matchID, page, access) as MatchState<BetrayalCore>;
+            const stream = state.sys.eventStream;
+            const nextId = stream.nextId ?? stream.entries.length;
+            const entries: EventStreamEntry[] = events.map((event, index) => ({
+                id: nextId + index,
+                event: {
+                    type: event.type,
+                    payload: event.payload,
+                    timestamp: event.timestamp ?? Date.now(),
+                },
+            }));
+            await injectMatchState(matchID, {
+                ...state,
+                sys: {
+                    ...state.sys,
+                    eventStream: {
+                        ...stream,
+                        entries: [...stream.entries, ...entries],
+                        nextId: nextId + entries.length,
+                    },
+                },
+            }, page, access);
         },
     };
 }

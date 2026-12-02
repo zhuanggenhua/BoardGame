@@ -53,8 +53,11 @@ export function resolveAnnualHandActionTutorialStep(state: MatchState<QidahenCor
             const payable = state.core.handCards.filter(card => card.faction === 'ming' && card.status !== 'disabled'
                 && !state.core.selectedPaymentCardIds.includes(card.id));
             const card = payable.find(item => item.cardKind === 'silver') ?? payable[0];
+            const hudOnlyAvoidSelectors = step.avoidOverlapSelectors?.filter(selector =>
+                !selector.includes('map-') && !selector.includes('army-group') && !selector.includes('dispatch-group') && !selector.includes('fortification-context'));
             return { ...base, hideOverlay: false, content: `game-qidahen:tutorial.annual.steps.${key}`,
-                highlightFrame: 'none', recommendedTargets: card ? [card.id] : undefined,
+                position: 'top', tooltipOffsetY: -64, highlightFrame: 'none', recommendedTargets: card ? [card.id] : undefined,
+                avoidOverlapSelectors: hudOnlyAvoidSelectors,
                 highlightTarget: card ? `qidahen-hand-card-${card.id}` : 'qidahen-hand-zone',
                 tooltipAnchorTarget: card ? `qidahen-hand-guide-${card.id}` : 'qidahen-hand-zone', tooltipArrow: 'anchor' };
         }

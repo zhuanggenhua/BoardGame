@@ -10,10 +10,14 @@
   },
   "category": {
     "all": "All Games",
-    "card": "Card",
-    "dice": "Dice",
-    "abstract": "Abstract",
+    "american": "American",
+    "euro": "Euro",
     "wargame": "Wargame",
+    "card": "Card",
+    "abstract": "Abstract",
+    "party": "Party",
+    "puzzle": "Puzzle",
+    "dice": "Dice",
     "casual": "Casual",
     "tools": "Tools"
   },

@@ -72,12 +72,11 @@ test.describe('山屋惊魂房间朝向选择', () => {
         await page.getByTestId('betrayal-room-ground-north').click();
         const placementPanel = page.getByTestId('betrayal-room-placement-panel');
         await expect(placementPanel).toBeVisible();
-        await expect(placementPanel).toContainText('放置新房间');
-        await expect(page.getByTestId('betrayal-room-placement-preview')).toBeVisible();
+        await expect(page.getByTestId('betrayal-room-placement-preview')).toHaveCount(0);
         await expect(page.getByTestId('betrayal-room-placement-entry-label')).toContainText(/入口/);
 
         const initialOrientation = await placementPanel.getAttribute('data-room-orientation-turns');
-        await page.getByTestId('betrayal-room-placement-rotate-right').click();
+        await page.getByTestId('betrayal-room-ground-north').click();
         await expect
             .poll(async () => placementPanel.getAttribute('data-room-orientation-turns'))
             .not.toBe(initialOrientation);

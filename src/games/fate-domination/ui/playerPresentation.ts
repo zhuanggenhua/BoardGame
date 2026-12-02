@@ -1,5 +1,5 @@
 import { projectFateHand } from '../domain/handView';
-import { hasFateDefeat } from '../domain/mechanics';
+import { hasFateDefeat, type FateCopyRecord } from '../domain/mechanics';
 import { projectFatePlayedCards, projectFateSkillCards, visibleFatePower, visibleFateServantClass } from '../domain/playerView';
 import type { FateDominationCore, PlayerState } from '../domain/types';
 import { FATE_MASTER_BY_ID, FATE_SERVANT_BY_ID } from '../data';
@@ -27,10 +27,10 @@ export function projectFatePlayer(core: FateDominationCore, playerId: string, vi
 }
 
 /** Resolve cards the opponent can inspect directly from the seat rail. */
-export function projectFateOpponentCards(player: PlayerState | undefined, viewerId: string | null) {
+export function projectFateOpponentCards(player: PlayerState | undefined, viewerId: string | null, copies?: readonly FateCopyRecord[]) {
     if (!player || player.id === viewerId) return null;
     const attacks = player.publicView?.playedCards ?? projectFatePlayedCards(player, viewerId);
-    const skills = player.publicView?.playedSkills ?? projectFateSkillCards(player, viewerId)
+    const skills = player.publicView?.playedSkills ?? projectFateSkillCards(player, viewerId, copies)
         .filter((card): card is NonNullable<typeof card> => card !== null && player.activeSkills.includes(card.id));
     const revealedHand = player.forcedRevealedHand ?? [];
     return attacks.length || skills.length || revealedHand.length ? { attacks, skills, revealedHand } : null;

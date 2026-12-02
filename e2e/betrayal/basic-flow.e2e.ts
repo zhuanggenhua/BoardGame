@@ -1096,7 +1096,7 @@ test.describe("山屋惊魂基本流程", () => {
     );
     await expect(
       page.getByTestId("betrayal-explorer-detail-token-1"),
-    ).toHaveAttribute("data-token-asset", expectedTeammateTokenAsset);
+    ).toHaveCount(0);
     await saveScreenshot(page, TOKEN_DETAIL_PANEL_SCREENSHOT);
     await page.getByTestId("betrayal-explorer-detail-close").click();
     await expect(panelDetail).toBeHidden();
@@ -1122,7 +1122,7 @@ test.describe("山屋惊魂基本流程", () => {
     await expect(mapDetail).toHaveAttribute("data-token-asset", mapAsset ?? "");
     await expect(
       page.getByTestId("betrayal-explorer-detail-token-2"),
-    ).toHaveAttribute("data-token-asset", mapAsset ?? "");
+    ).toHaveCount(0);
     await expect(page.getByTestId("betrayal-room-floor-upper")).toHaveAttribute(
       "aria-pressed",
       "true",

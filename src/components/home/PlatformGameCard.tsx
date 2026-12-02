@@ -14,7 +14,7 @@ import { canOpenExternalBrowser, openExternalBrowser } from '../../lib/mobile/ex
 const EMPTY_PLAYER_COUNTS: LobbyGamePlayerCounts = { online: 0, waiting: 0 };
 
 export type PlatformCatalogGame = Pick<GameConfig, 'id' | 'titleKey' | 'descriptionKey' | 'thumbnail' | 'statusTag'>
-    & Partial<Pick<GameConfig, 'playersKey' | 'tags' | 'playerOptions'>> & { category?: string; gameMode?: import('../../shared/gameCategories').GameMode; minPlayers?: number; maxPlayers?: number; quickJumpUrl?: string; external?: boolean };
+    & Partial<Pick<GameConfig, 'playersKey' | 'tags' | 'playerOptions' | 'preferredOrientation'>> & { category?: string; gameMode?: import('../../shared/gameCategories').GameMode; minPlayers?: number; maxPlayers?: number; quickJumpUrl?: string; external?: boolean };
 
 interface PlatformGameCardProps {
     game: PlatformCatalogGame;
@@ -77,7 +77,7 @@ export function PlatformGameCard({ game, mode, favorite, favoritePending, onOpen
             </span>
             {quickJumpUrl && (nativeQuickJump
                 ? <button type="button" className="platform-game-quick-jump" data-testid={`quick-jump-${game.id}`} aria-label={quickJumpLabel}
-                    onClick={() => { onQuickJump?.(game.id); void openExternalBrowser(quickJumpUrl).catch(() => {}); }}>
+                    onClick={() => { onQuickJump?.(game.id); void openExternalBrowser(quickJumpUrl, game.preferredOrientation).catch(() => {}); }}>
                     <ExternalLink size={14} aria-hidden="true" /><span>{quickJumpText}</span>
                 </button>
                 : <a className="platform-game-quick-jump" data-testid={`quick-jump-${game.id}`} href={quickJumpUrl} target="_blank" rel="noopener noreferrer"

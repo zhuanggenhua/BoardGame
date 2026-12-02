@@ -39,23 +39,23 @@ export const REGION_MASK_OVERLAY_TONES: Record<RegionMaskOverlayToneKey, RegionM
         innerStrokeRadius: 2,
     },
     ming: {
-        fill: [159, 52, 38, 18],
-        stroke: [42, 22, 16, 228],
+        fill: [184, 42, 30, 34],
+        stroke: [176, 36, 26, 236],
         innerStrokeRadius: 1,
     },
     mongol: {
-        fill: [105, 88, 44, 18],
-        stroke: [40, 30, 16, 224],
+        fill: [148, 112, 32, 32],
+        stroke: [142, 102, 26, 232],
         innerStrokeRadius: 1,
     },
     jin: {
-        fill: [71, 88, 128, 18],
-        stroke: [28, 32, 48, 224],
+        fill: [56, 86, 142, 34],
+        stroke: [44, 72, 134, 232],
         innerStrokeRadius: 1,
     },
     neutral: {
-        fill: [116, 100, 76, 14],
-        stroke: [38, 30, 22, 216],
+        fill: [116, 100, 76, 18],
+        stroke: [68, 56, 40, 216],
         innerStrokeRadius: 1,
     },
     selected: {

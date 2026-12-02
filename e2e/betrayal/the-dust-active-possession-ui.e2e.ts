@@ -165,7 +165,7 @@ test.describe('山屋惊魂作祟3灰尘主动持有牌玩家可见代表链', (
         }
 
         await selectCard(page, 'medical-kit');
-        await expect(page.getByTestId('betrayal-inventory-target-player-selector')).toBeVisible();
+        await expect(page.getByTestId('betrayal-inventory-target-player-selector')).toHaveCount(0);
         await expect(page.getByTestId('betrayal-action-use')).toBeDisabled();
         await expect(page.getByTestId('betrayal-room-occupant-target-outline-hallway-0')).toHaveAttribute(
             'data-highlight-shape',
@@ -173,13 +173,19 @@ test.describe('山屋惊魂作祟3灰尘主动持有牌玩家可见代表链', (
         );
 
         await selectCard(page, 'holy-water');
-        await expect(page.getByTestId('betrayal-inventory-target-player-selector')).toHaveCount(0);
         await expect(page.getByTestId('betrayal-action-use')).toBeEnabled();
 
         await selectCard(page, 'mirror');
-        await expect(page.getByTestId('betrayal-inventory-target-player-selector')).toHaveCount(0);
-        await expect(page.getByTestId('betrayal-inventory-heal-preview')).toContainText('知识');
-        await expect(page.getByTestId('betrayal-inventory-heal-preview')).toContainText('神志');
+        await expect(page.getByTestId('betrayal-current-traits')).toHaveAttribute('data-heal-preview-active', 'true');
+        await expect(page.getByTestId('betrayal-observed-mode-tag')).toHaveText('治疗目标');
+        await expect(page.getByTestId('betrayal-current-trait-track-knowledge')).toHaveAttribute(
+            'data-trait-preview-mode',
+            'heal',
+        );
+        await expect(page.getByTestId('betrayal-current-trait-track-sanity')).toHaveAttribute(
+            'data-trait-preview-mode',
+            'heal',
+        );
         await expect(page.getByTestId('betrayal-action-use')).toBeEnabled();
 
         for (const cardId of ['map', 'notebook', 'journal', 'manuscript'] as const) {
@@ -228,8 +234,9 @@ test.describe('山屋惊魂作祟3灰尘主动持有牌玩家可见代表链', (
 
         await selectCard(page, 'medical-kit');
         await clickBetrayalSceneFigure(page.getByTestId('betrayal-room-occupant-hallway-0'));
-        await expect(page.getByTestId('betrayal-inventory-target-player-0')).toBeVisible();
-        await expect(page.getByTestId('betrayal-inventory-heal-preview')).toBeVisible();
+        await expect(page.getByTestId('betrayal-current-traits')).toHaveAttribute('data-player-id', '0');
+        await expect(page.getByTestId('betrayal-current-traits')).toHaveAttribute('data-heal-preview-active', 'true');
+        await expect(page.getByTestId('betrayal-observed-mode-tag')).toHaveText('治疗目标');
         await expect(page.getByTestId('betrayal-action-use')).toBeEnabled();
         await saveScreenshot(page, MEDICAL_KIT_TARGET_SCREENSHOT);
         await page.getByTestId('betrayal-action-use').click();
@@ -266,11 +273,11 @@ test.describe('山屋惊魂作祟3灰尘主动持有牌玩家可见代表链', (
 
         await injectActiveCard(page, 'mirror');
         await selectCard(page, 'mirror');
-        await expect(page.getByTestId('betrayal-inventory-heal-preview-knowledge')).toHaveAttribute(
+        await expect(page.getByTestId('betrayal-current-trait-track-knowledge')).toHaveAttribute(
             'data-trait-preview-target-value',
             '4',
         );
-        await expect(page.getByTestId('betrayal-inventory-heal-preview-sanity')).toHaveAttribute(
+        await expect(page.getByTestId('betrayal-current-trait-track-sanity')).toHaveAttribute(
             'data-trait-preview-target-value',
             '4',
         );

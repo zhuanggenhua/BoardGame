@@ -7,12 +7,21 @@ import { OptimizedImage } from "../../components/common/media/OptimizedImage";
 import { MagnifyOverlay } from "../../components/common/overlays/MagnifyOverlay";
 import type { MatchPlayerInfo } from "../../engine/transport/protocol";
 import type {
+  BetrayalCore,
   BetrayalExplorerSummary,
   BetrayalRoomNode,
   BetrayalTraitKey,
 } from "./game";
 import { ExplorerFigureToken } from "./entityTokenSurface";
 import { resolvePlayerName } from "./playerPresentation";
+import {
+  countSelectedDamageTrait,
+  resolveTraitDamageAssignableSteps,
+  resolveExplorerTraitTrack,
+  clampTraitTrackPosition,
+  resolveTraitDamageFloorPosition,
+  resolveTraitTrackValueAtPosition,
+} from "./traitPresentation";
 import {
   ExplorerTraitTrackRail,
   TRAIT_LABEL_LOCAL,
@@ -26,6 +35,16 @@ const BETRAYAL_TRAIT_KEYS: BetrayalTraitKey[] = [
   "sanity",
 ];
 
+export type ObservedExplorerDamageAllocationConfig = {
+  active: boolean;
+  phase: BetrayalCore["phase"];
+  allowedTraits: BetrayalTraitKey[];
+  selectedTraits: BetrayalTraitKey[];
+  canAct: boolean;
+  onAdjustTrait: (trait: BetrayalTraitKey, delta: -1 | 1) => void;
+  canIncrementTrait: (trait: BetrayalTraitKey) => boolean;
+};
+
 type BetrayalObservedExplorerPanelSurfaceProps = {
   explorer: BetrayalExplorerSummary;
   roomName: string;
@@ -35,6 +54,12 @@ type BetrayalObservedExplorerPanelSurfaceProps = {
   matchData?: MatchPlayerInfo[];
   isObservingOtherExplorer: boolean;
   isMobileViewport: boolean;
+  mode?: "heal" | "damage" | null;
+  healPreviewTraits?: readonly BetrayalTraitKey[];
+  damageAllocation?: ObservedExplorerDamageAllocationConfig | null;
+  isSelectableHealSelf?: boolean;
+  onSelectPanelAsHealTarget?: () => void;
+  onResetToSelf?: () => void;
 };
 
 type BetrayalTeammateListSurfaceProps = {
@@ -46,6 +71,8 @@ type BetrayalTeammateListSurfaceProps = {
   activeTradeTargets: BetrayalExplorerSummary[];
   corpseLootTargets: BetrayalExplorerSummary[];
   dogTradeTargets: BetrayalExplorerSummary[];
+  healTargetPlayerIds?: ReadonlySet<string>;
+  selectedHealTargetPlayerId?: string | null;
   dustTargetPlayerIds: ReadonlySet<string>;
   magicCameraPhotoTargetPlayerIds: ReadonlySet<string>;
   phantomPhotographerTargetPlayerIds: ReadonlySet<string>;
@@ -83,6 +110,9 @@ function resolveTeammatePresentationState({
   props: BetrayalTeammateListSurfaceProps;
 }) {
   const isTradeCandidate = hasPlayerId(props.activeTradeTargets, explorer.playerId);
+  const isHealTarget = Boolean(props.healTargetPlayerIds?.has(explorer.playerId));
+  const isSelectedHealTarget =
+    isHealTarget && props.selectedHealTargetPlayerId === explorer.playerId;
   const isCorpseLootCandidate = hasPlayerId(
     props.corpseLootTargets,
     explorer.playerId,
@@ -112,6 +142,7 @@ function resolveTeammatePresentationState({
     props.hauntActionKind === "attack-hero" &&
     props.hauntActionTargetPlayerId === explorer.playerId;
   const isSelectedTradeTarget =
+    isSelectedHealTarget ||
     explorer.playerId === props.selectedTradeTargetPlayerId ||
     explorer.playerId === props.selectedCorpseLootTargetPlayerId ||
     (props.selectedPreviewTradeTargetPlayerId === explorer.playerId &&
@@ -127,6 +158,7 @@ function resolveTeammatePresentationState({
   const isPassiveSameRoomCue =
     isTradeCandidate &&
     isSameRoom &&
+    !isHealTarget &&
     !isCorpseLootCandidate &&
     !isSicknessExchangeTarget &&
     !isMagicCameraPhotoTarget &&
@@ -143,6 +175,8 @@ function resolveTeammatePresentationState({
     isAttackTarget,
     isCorpseLootCandidate,
     isDogTradeTarget,
+    isHealTarget,
+    isSelectedHealTarget,
     isMagicCameraPhotoTarget,
     isObservedExplorer,
     isPassiveSameRoomCue,
@@ -158,6 +192,8 @@ function resolveTeammateStatusLabel({
   isAttackTarget,
   isCorpseLootCandidate,
   isDogTradeTarget,
+  isHealTarget,
+  isSelectedHealTarget,
   isMagicCameraPhotoTarget,
   isPhantomPhotographerTarget,
   isSameRoom,
@@ -166,6 +202,8 @@ function resolveTeammateStatusLabel({
 }: ReturnType<typeof resolveTeammatePresentationState> & {
   t: ReturnType<typeof useTranslation<"game-betrayal">>["t"];
 }) {
+  if (isSelectedHealTarget) return t("board.status.observedHealModeTag");
+  if (isHealTarget) return t("board.inventory.heal");
   if (isSicknessExchangeTarget) return t("board.status.sicknessExchangeShort");
   if (isMagicCameraPhotoTarget) return t("board.actions.takePhoto");
   if (isPhantomPhotographerTarget) {
@@ -187,6 +225,12 @@ export function BetrayalObservedExplorerPanelSurface({
   matchData,
   isObservingOtherExplorer,
   isMobileViewport,
+  mode = null,
+  healPreviewTraits,
+  damageAllocation = null,
+  isSelectableHealSelf = false,
+  onSelectPanelAsHealTarget,
+  onResetToSelf,
 }: BetrayalObservedExplorerPanelSurfaceProps) {
   const { t } = useTranslation("game-betrayal");
   const [isAbilityDetailsOpen, setIsAbilityDetailsOpen] = useState(false);
@@ -194,6 +238,16 @@ export function BetrayalObservedExplorerPanelSurface({
     explorer.playerId,
     explorer.displayName,
     matchData,
+  );
+  const isHealMode = mode === "heal";
+  const isDamageMode = mode === "damage" || Boolean(damageAllocation?.active);
+  const modeTagLabel = isDamageMode
+    ? t("board.status.observedDamageModeTag")
+    : isHealMode
+      ? t("board.status.observedHealModeTag")
+      : null;
+  const shouldShowResetToSelf = Boolean(
+    onResetToSelf && !isDamageMode && (isObservingOtherExplorer || isHealMode),
   );
   const abilityContent = (
     <>
@@ -207,15 +261,31 @@ export function BetrayalObservedExplorerPanelSurface({
 
   return (
     <article className="pointer-events-none relative overflow-visible bg-transparent px-1 py-1">
-      <div className="mx-auto flex w-full max-w-[252px] flex-col gap-1.5 pb-1 pt-1">
+      <div className="mx-auto flex w-full max-w-[300px] flex-col gap-1.5 pb-1 pt-1">
         <div
-          className="flex items-center gap-2 px-1"
+          onClick={
+            isSelectableHealSelf && onSelectPanelAsHealTarget
+              ? onSelectPanelAsHealTarget
+              : undefined
+          }
+          className={`flex items-center gap-2 rounded-[8px] px-2.5 py-1.5 ${
+            isSelectableHealSelf && onSelectPanelAsHealTarget
+              ? "pointer-events-auto cursor-pointer ring-1 ring-[rgba(72,167,103,0.45)] hover:bg-[rgba(24,52,32,0.45)]"
+              : ""
+          } ${
+            isDamageMode
+              ? "border-l-2 border-[#e57368] bg-[rgba(28,14,14,0.58)]"
+              : isHealMode
+                ? "border-l-2 border-[#48a767] bg-[rgba(14,28,20,0.58)]"
+                : ""
+          }`}
           data-testid="betrayal-observed-explorer-panel"
           data-panel-asset={explorer.portraitAsset}
           data-token-asset={explorer.tokenAsset ?? ""}
           data-player-id={explorer.playerId}
           data-explorer-id={explorer.explorerId}
           data-room-name={roomName}
+          data-observed-mode={isDamageMode ? "damage" : isHealMode ? "heal" : "default"}
         >
           <ExplorerFigureToken
             explorer={explorer}
@@ -227,8 +297,8 @@ export function BetrayalObservedExplorerPanelSurface({
             testIdPrefix="betrayal-hud-identity-token"
           />
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1">
-              {isObservingOtherExplorer ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {isObservingOtherExplorer && !modeTagLabel ? (
                 <Eye size={12} className="shrink-0 text-[#d9ff97]" aria-hidden="true" />
               ) : null}
               <div
@@ -237,6 +307,28 @@ export function BetrayalObservedExplorerPanelSurface({
               >
                 {playerName}
               </div>
+              {modeTagLabel ? (
+                <span
+                  data-testid="betrayal-observed-mode-tag"
+                  className={`shrink-0 rounded-[4px] border px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                    isDamageMode
+                      ? "border-[rgba(229,115,104,0.65)] bg-[rgba(140,38,34,0.56)] text-[#ffd8d1]"
+                      : "border-[rgba(72,167,103,0.65)] bg-[rgba(24,72,42,0.62)] text-[#bbf7cb]"
+                  }`}
+                >
+                  {modeTagLabel}
+                </span>
+              ) : null}
+              {shouldShowResetToSelf ? (
+                <button
+                  type="button"
+                  data-testid="betrayal-observed-reset-self"
+                  onClick={onResetToSelf}
+                  className="pointer-events-auto ml-auto shrink-0 rounded-[4px] border border-[rgba(214,181,109,0.42)] bg-[rgba(18,22,19,0.82)] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-[#f1deb0] transition hover:border-[#eecc7e] hover:text-[#fff6d2]"
+                >
+                  {t("board.status.observedResetToSelf")}
+                </button>
+              ) : null}
             </div>
             <div className="mt-0.5 break-words text-[11px] leading-[1.3] text-[#b7aa92]">
               {roomName}
@@ -244,9 +336,15 @@ export function BetrayalObservedExplorerPanelSurface({
           </div>
         </div>
 
-        <div className="px-0.5">
+        <div>
           <div
-            className="relative overflow-hidden rounded-[10px] border border-[rgba(93,79,54,0.42)] bg-[rgba(13,17,15,0.52)] px-2 py-1.5 shadow-[inset_0_0_0_1px_rgba(214,191,129,0.04)]"
+            className={`relative overflow-hidden rounded-[10px] border px-2.5 py-2 shadow-[inset_0_0_0_1px_rgba(214,191,129,0.04)] transition-colors ${
+              isDamageMode
+                ? "border-[rgba(229,115,104,0.56)] bg-[rgba(24,14,14,0.72)]"
+                : isHealMode
+                  ? "border-[rgba(72,167,103,0.52)] bg-[rgba(14,28,20,0.68)]"
+                  : "border-[rgba(93,79,54,0.42)] bg-[rgba(13,17,15,0.52)]"
+            }`}
             data-testid="betrayal-current-traits"
             data-tutorial-id="betrayal-current-traits"
             data-player-id={explorer.playerId}
@@ -254,27 +352,145 @@ export function BetrayalObservedExplorerPanelSurface({
             data-room-id={explorer.roomId}
             data-observed-player={isObservingOtherExplorer ? "true" : "false"}
             data-observed-player-id={explorer.playerId}
+            data-heal-preview-active={isHealMode ? "true" : undefined}
+            data-damage-allocation-active={isDamageMode ? "true" : undefined}
           >
-            <div className="grid gap-0.5">
-              {BETRAYAL_TRAIT_KEYS.map((trait) => (
-                <div
-                  key={trait}
-                  data-testid={`betrayal-current-trait-row-${trait}`}
-                >
-                  <ExplorerTraitTrackRail
-                    explorer={explorer}
-                    trait={trait}
-                    locale={locale}
-                    testIdPrefix="betrayal-current-trait-track"
-                  />
-                </div>
-              ))}
+            <div
+              data-testid={isDamageMode ? "betrayal-damage-allocation-traits" : undefined}
+              className="grid gap-0.5"
+            >
+              {BETRAYAL_TRAIT_KEYS.map((trait) => {
+                const isAllowedForDamage = Boolean(
+                  damageAllocation?.active &&
+                    damageAllocation.allowedTraits.includes(trait),
+                );
+                const selectedDamageCount = damageAllocation?.active
+                  ? countSelectedDamageTrait(damageAllocation.selectedTraits, trait)
+                  : 0;
+                const maxDamageSteps = damageAllocation?.active
+                  ? resolveTraitDamageAssignableSteps(
+                      explorer,
+                      trait,
+                      damageAllocation.phase,
+                    )
+                  : 0;
+                const damageLocked = Boolean(
+                  damageAllocation?.active && maxDamageSteps <= 0,
+                );
+                const track = resolveExplorerTraitTrack(explorer, trait);
+                const currentPosition = clampTraitTrackPosition(track);
+                const floorPosition = damageAllocation?.active
+                  ? resolveTraitDamageFloorPosition(track, damageAllocation.phase)
+                  : track.skullPosition;
+                const damageTargetPosition = damageAllocation?.active
+                  ? Math.max(floorPosition, currentPosition - selectedDamageCount)
+                  : currentPosition;
+                const damageCurrentValue = resolveTraitTrackValueAtPosition(
+                  track,
+                  currentPosition,
+                );
+                const damageTargetValue = resolveTraitTrackValueAtPosition(
+                  track,
+                  damageTargetPosition,
+                );
+                const isHealTraitActive = Boolean(
+                  isHealMode &&
+                    (!healPreviewTraits ||
+                      healPreviewTraits.length === 0 ||
+                      healPreviewTraits.includes(trait)),
+                );
+                return (
+                  <div
+                    key={trait}
+                    data-testid={`betrayal-current-trait-row-${trait}`}
+                  >
+                    <div
+                      data-testid={
+                        isDamageMode && isAllowedForDamage
+                          ? `betrayal-damage-allocation-trait-${trait}`
+                          : undefined
+                      }
+                      data-trait-preview-mode={
+                        isDamageMode && isAllowedForDamage ? "damage" : undefined
+                      }
+                      data-trait-preview-current-position={
+                        isDamageMode && isAllowedForDamage ? currentPosition : undefined
+                      }
+                      data-trait-preview-target-position={
+                        isDamageMode && isAllowedForDamage
+                          ? damageTargetPosition
+                          : undefined
+                      }
+                      data-trait-preview-step-count={
+                        isDamageMode && isAllowedForDamage
+                          ? Math.abs(damageTargetPosition - currentPosition)
+                          : undefined
+                      }
+                      data-trait-preview-current-value={
+                        isDamageMode && isAllowedForDamage
+                          ? damageCurrentValue
+                          : undefined
+                      }
+                      data-trait-preview-target-value={
+                        isDamageMode && isAllowedForDamage
+                          ? damageTargetValue
+                          : undefined
+                      }
+                      data-trait-preview-locked={
+                        isDamageMode && isAllowedForDamage
+                          ? damageLocked
+                            ? "true"
+                            : "false"
+                          : undefined
+                      }
+                      data-damage-selected-count={
+                        isDamageMode && isAllowedForDamage
+                          ? selectedDamageCount
+                          : undefined
+                      }
+                    >
+                      <ExplorerTraitTrackRail
+                        explorer={explorer}
+                        trait={trait}
+                        locale={locale}
+                        testIdPrefix="betrayal-current-trait-track"
+                        healPreview={isHealTraitActive}
+                        damageAllocation={
+                          damageAllocation?.active
+                            ? {
+                                active: true,
+                                allowed: isAllowedForDamage,
+                                locked: damageLocked,
+                                phase: damageAllocation.phase,
+                                stepCount: selectedDamageCount,
+                                canIncrement:
+                                  isAllowedForDamage &&
+                                  damageAllocation.canIncrementTrait(trait),
+                                canDecrement:
+                                  isAllowedForDamage &&
+                                  damageAllocation.canAct &&
+                                  selectedDamageCount > 0,
+                                onIncrement: () =>
+                                  damageAllocation.onAdjustTrait(trait, 1),
+                                onDecrement: () =>
+                                  damageAllocation.onAdjustTrait(trait, -1),
+                                testIdPrefix: "betrayal-damage-allocation-trait",
+                                criticalLabel: t("board.status.damageAllocationCriticalTag"),
+                                deathLabel: t("board.status.damageAllocationDeathTag"),
+                              }
+                            : undefined
+                        }
+                      />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
             {isMobileViewport ? null : (
               <div
                 data-testid="betrayal-current-ability"
                 data-ability-display="expanded"
-                className="mt-1.5 border-t border-[rgba(96,80,54,0.34)] pt-2 text-[16px] leading-[1.45] tracking-[0.02em] text-[#d9ff97]"
+                className="mt-2 border-t border-[rgba(96,80,54,0.34)] pt-2 text-[13px] leading-[1.45] tracking-[0.01em] text-[#d9ff97]"
               >
                 {abilityContent}
               </div>
@@ -349,6 +565,7 @@ export function BetrayalTeammateListSurface(props: BetrayalTeammateListSurfacePr
       {props.explorers.map((explorer) => {
         const state = resolveTeammatePresentationState({ explorer, props });
         const statusVisible =
+          state.isHealTarget ||
           state.isTradeCandidate ||
           state.isCorpseLootCandidate ||
           state.isSicknessExchangeTarget ||
@@ -368,7 +585,11 @@ export function BetrayalTeammateListSurface(props: BetrayalTeammateListSurfacePr
           props.rooms.find((room) => room.id === explorer.roomId)?.name ||
           t("board.rooms.unknown");
         const handleClick = () => {
-          if (state.isAttackTarget || state.isSicknessExchangeTarget) {
+          if (
+            state.isHealTarget ||
+            state.isAttackTarget ||
+            state.isSicknessExchangeTarget
+          ) {
             props.onSelectTarget(explorer);
             return;
           }
@@ -394,7 +615,8 @@ export function BetrayalTeammateListSurface(props: BetrayalTeammateListSurfacePr
               className={`group pointer-events-auto grid w-full grid-cols-[50px_minmax(0,1fr)_122px] items-center gap-2 rounded-[8px] border px-1.5 py-2 text-left transition ${
                 state.isSelectedTradeTarget
                   ? "border-[#eecc7e] bg-[linear-gradient(180deg,rgba(53,40,20,0.58),rgba(22,19,14,0.70))] shadow-[0_0_0_1px_rgba(24,17,8,0.92),0_0_18px_rgba(238,204,126,0.30)]"
-                  : (state.isTradeCandidate && !state.isPassiveSameRoomCue) ||
+                  : state.isHealTarget ||
+                      (state.isTradeCandidate && !state.isPassiveSameRoomCue) ||
                       state.isCorpseLootCandidate ||
                       state.isAttackTarget
                     ? "border-[rgba(118,189,153,0.46)] bg-[rgba(12,18,15,0.20)] hover:border-[rgba(159,225,167,0.64)] hover:bg-[rgba(255,224,138,0.06)]"
@@ -481,7 +703,8 @@ export function BetrayalTeammateListSurface(props: BetrayalTeammateListSurfacePr
             className={`group pointer-events-auto relative grid grid-cols-[34px_minmax(0,1fr)] items-start gap-2 rounded-[8px] border px-1.5 py-1.5 text-left transition ${
               state.isSelectedTradeTarget
                 ? "border-[#eecc7e] bg-[linear-gradient(180deg,rgba(53,40,20,0.72),rgba(22,19,14,0.82))] shadow-[0_0_0_1px_rgba(24,17,8,0.92),0_0_18px_rgba(238,204,126,0.34)]"
-                : (state.isTradeCandidate && !state.isPassiveSameRoomCue) ||
+                : state.isHealTarget ||
+                    (state.isTradeCandidate && !state.isPassiveSameRoomCue) ||
                     state.isCorpseLootCandidate ||
                     state.isAttackTarget
                   ? "border-[rgba(118,189,153,0.46)] bg-[rgba(12,18,15,0.20)] hover:bg-[rgba(28,24,19,0.5)] hover:border-[rgba(159,225,167,0.64)]"
@@ -494,6 +717,7 @@ export function BetrayalTeammateListSurface(props: BetrayalTeammateListSurfacePr
           >
             <div
               className={`relative h-[34px] w-[34px] overflow-visible rounded-[6px] border ${
+                state.isHealTarget ||
                 (state.isTradeCandidate && !state.isPassiveSameRoomCue) ||
                 state.isCorpseLootCandidate ||
                 state.isSicknessExchangeTarget ||

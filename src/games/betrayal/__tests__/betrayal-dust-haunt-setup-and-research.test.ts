@@ -1446,6 +1446,7 @@ it('灰尘阶段主动治疗类持有牌仍按回合开始限制埋葬并治疗'
         const newlyGainedCore = createDustHauntCore();
         placeActiveTestExplorerInRoom(newlyGainedCore, '1', 'hallway');
         setTestExplorerInventory(newlyGainedCore, '1', [{ id: 'medical-kit', name: '急救包', kind: 'item' }], false);
+        newlyGainedCore.receivedCardIdsThisTurnByPlayerId = { '1': ['medical-kit'] };
 
         const newlyGainedValidation = BetrayalDomain.validate(
             { core: newlyGainedCore, sys: {} as never },
@@ -1453,7 +1454,7 @@ it('灰尘阶段主动治疗类持有牌仍按回合开始限制埋葬并治疗'
         );
         expect(newlyGainedValidation.valid).toBe(false);
         if (!newlyGainedValidation.valid) {
-            expect(newlyGainedValidation.error).toContain('本回合新获得的持有物不能立刻使用');
+            expect(newlyGainedValidation.error).toContain('本回合经交易或拾取获得的持有物不能在同回合使用');
         }
     });
 
@@ -1601,12 +1602,13 @@ it.each([
         placeActiveTestExplorerInRoom(newlyGainedCore, '1', 'hallway');
         setTestExplorerInventory(newlyGainedCore, '1', [{ id: cardId, name: cardName, kind }], false);
         newlyGainedCore.turnStartInventoryCardIds = newlyGainedCore.turnStartInventoryCardIds.filter((id) => id !== cardId);
+        newlyGainedCore.receivedCardIdsThisTurnByPlayerId = { '1': [cardId] };
 
         expect(resolveBetrayalPossessionSpecialActionStatus(newlyGainedCore, cardId)).toMatchObject({
             active: true,
             canUse: false,
             availableAtTurnStart: false,
-            reason: '本回合新获得的持有物不能立刻使用。',
+            reason: '本回合经交易或拾取获得的持有物不能在同回合使用。',
         });
 
         const usedCore = createDustHauntCore();

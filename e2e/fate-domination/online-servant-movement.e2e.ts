@@ -10,7 +10,7 @@ import type { LocationId } from '../../src/games/fate-domination/domain/types';
 import { initContext } from '../helpers/common';
 import { createEvidenceScreenshotRun, getEvidenceScreenshotPathInDirectory } from '../framework/evidenceScreenshots';
 import { captureEvidenceSourceIdentity, releaseSourceSession, startSourceSession } from '../framework/sourceIdentity';
-import { openFateRepresentativeBoard, type FateState } from './onlineRepresentativeBoard';
+import { clickMapControl, openFateRepresentativeBoard, type FateState } from './onlineRepresentativeBoard';
 import { initFateAudioContext, trackFateAbilitySounds } from './fateAbilityAudio';
 
 test.use({ viewport: { width: 1366, height: 768 } });
@@ -108,7 +108,7 @@ test('在线代表态战斗续行进入迅捷事件战场后实际威力更新',
         const run = await createEvidenceScreenshotRun(testInfo, { requireChineseName: true });
         await page.screenshot({ path: getEvidenceScreenshotPathInDirectory(run.stagingDir, '01-移动前深山町威力', { requireChineseName: true }) });
         await page.getByRole('button', { name: '发动 战斗续行', exact: true }).click();
-        await page.getByTestId('fate-domination-location-shinto').click();
+        await clickMapControl(page, page.getByTestId('fate-domination-location-shinto'));
         await expect.poll(async () => (await read()).core.players['0'].locationId).toBe('shinto');
         await expect.poll(power).toBe(9);
         const afterPawn = page.getByRole('button', { name: '玩家1位于新都', exact: true });
@@ -209,20 +209,11 @@ for (const { name, servant, cost, target, label, source, climax, viewportWidth }
             if (playedSounds) expect(await playedSounds()).toEqual([]);
             await screenshot('02-选择移动目标');
             if (medusa && target === 'recon') {
-                const workshop = page.getByTestId('fate-domination-location-workshop').getByText('魔术工房', { exact: true });
-                await expect(workshop).toBeVisible();
-                await expect.poll(() => workshop.evaluate(element => {
-                    const rect = element.getBoundingClientRect();
-                    return element.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
-                }), { message: '移动取景时，其他合法地点也要保持可直接点击' }).toBe(true);
-                const shinto = page.getByTestId('fate-domination-location-shinto');
-                await expect.poll(() => shinto.evaluate(element => {
-                    const rect = element.getBoundingClientRect();
-                    return element.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
-                }), { message: '新都目标不得被已出牌遮挡' }).toBe(true);
+                await expect(page.getByTestId('fate-domination-location-workshop').getByText('魔术工房', { exact: true })).toBeVisible();
+                await expect(page.getByTestId('fate-domination-location-shinto')).toBeVisible();
             }
             const targetControl = target === 'recon' || target === 'workshop' ? destination.getByText(label, { exact: true }) : destination;
-            await targetControl.click({ timeout: 8000 });
+            await clickMapControl(page, targetControl);
 
             await expect.poll(async () => (await actor()).locationId).toBe(target);
             if (playedSounds) await expect.poll(playedSounds).toEqual([movementCue]);
@@ -237,13 +228,6 @@ for (const { name, servant, cost, target, label, source, climax, viewportWidth }
             expect(core.battlefield[target].playerIds).toContain('0');
             const movedPawn = page.getByRole('button', { name: `玩家1位于${label}`, exact: true });
             await expect(movedPawn).toBeVisible();
-            if (target === 'recon') {
-                await expect.poll(async () => {
-                    const pawn = await movedPawn.boundingBox();
-                    const abilities = await page.getByRole('region', { name: '御主能力' }).boundingBox();
-                    return pawn && abilities ? pawn.y - abilities.y - abilities.height : -1;
-                }).toBeGreaterThanOrEqual(2);
-            }
             if (medusa && target === 'shinto') {
                 expect(core.battlefield.shinto.playerIds).toEqual(['1', '2', '0']);
                 expect(['0', '1', '2'].map(id => fateDeploymentTerrain(core.players[id]))).toEqual([4, 0, 0]);

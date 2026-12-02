@@ -7,8 +7,11 @@ import { buildActionPlayedEvent } from '../domain/actionPlayEvent';
 import { beginActionResolutionFrame, nextActionResolutionCompletionEvent, reduceSmashUpMatchState } from '../domain/actionResolutionFrame';
 import { actionInteractionIds, markActionResolutionResult } from '../domain/actionEffectProvenance';
 import { isActionTriggerWaitingForBody } from '../domain/actionTriggerTiming';
-import { SU_EVENTS } from '../domain/types';
+import { SU_COMMANDS, SU_EVENTS } from '../domain/types';
 import { makeCard, makeMatchState, makePlayer, makeState } from './helpers';
+import { defaultTestRandom, runCommand } from './testRunner';
+import { initAllAbilities, resetAbilityInit } from '../abilities';
+initAllAbilities();
 
 function makePendingState() {
     const card = makeCard('action', 'wizard_mystic_studies', 'action', '0');
@@ -241,6 +244,58 @@ describe('行动最终归位约束', () => {
         expect(completed.core.resolvingActions ?? []).toHaveLength(0);
         expect(completed.core.players['0'].discard.map(card => card.uid)).toEqual(['action']);
         expect(completed.sys.resolution?.frames ?? []).toHaveLength(0);
+    });
+
+    it('跨过无待执行正文的中间层时，嵌套反应内的子行动仍应释放给祖先未完成正文', () => {
+        const { bodyState } = makePendingState();
+        const middleChild = beginActionResolutionFrame(bodyState, {
+            actionInstanceId: 'mid:0:11', actionPlayOrdinal: 2,
+            playerId: '0', cardUid: 'mid', defId: 'wizard_mystic_studies',
+        });
+        const middleDone = reduceSmashUpMatchState(middleChild, {
+            type: SU_EVENTS.ACTION_RESOLUTION_WORK_UPDATED,
+            payload: { instanceId: 'mid:0:11:2', opened: [], completed: ['body'] }, timestamp: 11,
+        });
+        const reaction = pushResolutionFrame(middleDone, {
+            id: 'reaction-nested', kind: 'smashup:reaction:score-before', ownerSystem: 'smashup-reaction',
+            ordering: 'responder-round', status: 'running',
+        });
+        const leaf = beginActionResolutionFrame(reaction, {
+            actionInstanceId: 'leaf:0:12', actionPlayOrdinal: 3,
+            playerId: '0', cardUid: 'leaf', defId: 'wizard_mystic_studies',
+        });
+        const leafDone = reduceSmashUpMatchState(leaf, {
+            type: SU_EVENTS.ACTION_RESOLUTION_WORK_UPDATED,
+            payload: { instanceId: 'leaf:0:12:3', opened: [], completed: ['body'] }, timestamp: 12,
+        });
+        const released = nextActionResolutionCompletionEvent(leafDone, 13)!;
+        expect(released).toMatchObject({
+            type: SU_EVENTS.ACTION_BODY_RELEASED,
+            payload: { instanceId: 'leaf:0:12:3', reactionFrameId: 'reaction-nested', parentFrameId: 'action:0:10:1' },
+        });
+    });
+
+    it('playCards 阶段打出 afterScoring 特殊行动卡时应立即完成正文并归位，不残留阻塞事务帧', () => {
+        const card = makeCard('port-1', 'star_roamers_port_me_up', 'action', '0');
+        const core = makeState({
+            players: {
+                '0': makePlayer('0', { hand: [card], actionLimit: 1 }),
+                '1': makePlayer('1'),
+            },
+            bases: [{ defId: 'base_the_homeworld', minions: [], ongoingActions: [] }],
+        });
+        const state = makeMatchState(core);
+        state.sys.phase = 'playCards';
+        const res = runCommand(
+            state,
+            { type: SU_COMMANDS.PLAY_ACTION, playerId: '0', payload: { cardUid: 'port-1', targetBaseIndex: 0 } },
+            defaultTestRandom,
+        );
+        expect(res.success).toBe(true);
+        expect(res.events.some(e => e.type === SU_EVENTS.SPECIAL_AFTER_SCORING_ARMED)).toBe(true);
+        expect(res.finalState.core.resolvingActions ?? []).toHaveLength(0);
+        expect(res.finalState.sys.resolution?.frames ?? []).toHaveLength(0);
+        expect(res.finalState.core.players['0'].discard.map(c => c.uid)).toContain('port-1');
     });
 
 });

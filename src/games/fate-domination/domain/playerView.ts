@@ -1,20 +1,25 @@
+import { activeCopyRecordFor, resolveFatePrintedCard } from './copyEffects';
 import { fateKireiForm } from './abilitySource';
 import { projectFateHand } from './handView';
 import {FATE_SERVANT_BY_ID} from '../data';
 import { calculateFatePower } from './power';
 import type { FateDominationCore, PlayerState } from './types';
-import { normalizeFateRuleState } from './mechanics';
+import { normalizeFateRuleState, type FateCopyRecord } from './mechanics';
 import { fatePlayedSpecialAttackThisRound } from './attackSelection';
 
 /** The same visibility contract serves transport and local/spectator UI. */
-export function projectFateSkillCards(player:PlayerState,viewerId:string|null|undefined):NonNullable<PlayerState['publicView']>['skillCards'] {
+export function projectFateSkillCards(player:PlayerState,viewerId:string|null|undefined,copies?:readonly FateCopyRecord[]):NonNullable<PlayerState['publicView']>['skillCards'] {
     if(player.publicView) return player.publicView.skillCards;
     const servant=FATE_SERVANT_BY_ID[player.servantId];
     return (servant?.skillCards??[]).flatMap((definition,index)=>{
         const skill=player.skills.find(skill=>skill.id.split(':')[0]===definition.id);
         if(!skill)return [];
-        return [(player.id===viewerId || player.isRevealed || player.revealedSkillIds.includes(skill.id) || player.activeSkills.includes(skill.id))
-            ? {id:skill.id,name:skill.name,assetPath:servant.skillAssetPaths[index]} : null];
+        if (!(player.id===viewerId || player.isRevealed || player.revealedSkillIds.includes(skill.id) || player.activeSkills.includes(skill.id))) {
+            return [null];
+        }
+        const proxy = activeCopyRecordFor(copies, skill.id);
+        const copied = proxy ? resolveFatePrintedCard(proxy.printedDefinitionId) : undefined;
+        return [{ id: skill.id, name: copied?.name ?? skill.name, assetPath: copied?.assetPath ?? servant.skillAssetPaths[index] }];
     });
 }
 
@@ -52,11 +57,11 @@ export function projectFatePlayerView(state: FateDominationCore, viewerId: strin
         publicView: { shintoEventCount: state.currentEvents.shinto.length, canViewHiddenShinto },
         currentEvents: { ...state.currentEvents, shinto },
         battlefield: { ...state.battlefield, shinto: { ...state.battlefield.shinto, eventCards: shinto } },
-        ruleState: { ...ruleState, copies: ruleState.copies.filter(record => record.context.controllerId === viewerId || record.context.ownerId === viewerId) },
+        ruleState: { ...ruleState, copies: ruleState.copies.filter(record => record.context.controllerId === viewerId || record.context.ownerId === viewerId || Boolean(state.players[record.context.controllerId]?.activeSkills.includes(record.proxyCardId))) },
         players: Object.fromEntries(state.playerIds.map(id => {
             const player = state.players[id];
             const hand = projectFateHand(player);
-            const skillCards=projectFateSkillCards(player,viewerId);
+            const skillCards=projectFateSkillCards(player,viewerId,ruleState.copies);
             const publicView: NonNullable<PlayerState['publicView']> = {
                 servantClass: visibleFateServantClass(state,id,viewerId),
                 power: visibleFatePower(state, id, viewerId),

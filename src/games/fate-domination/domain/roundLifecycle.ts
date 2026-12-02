@@ -17,9 +17,10 @@ export function prepareFateDeckRecycling(core: FateDominationCore, random: Rando
     const recycledAttackDecks: Record<string, CardInstance[]> = {};
     for (const player of Object.values(core.players)) {
         if (player.eliminated) continue;
-        const remaining = player.hand.filter(card => !player.activeAttackIds.includes(card.id));
+        const tempIds = new Set(player.temporaryAttackIds ?? []);
+        const remaining = player.hand.filter(card => !tempIds.has(card.id) && !player.activeAttackIds.includes(card.id));
         if (remaining.length + player.deck.length >= FATE_DEFAULT_HAND_LIMIT) continue;
-        const spent = player.hand.filter(card => player.activeAttackIds.includes(card.id));
+        const spent = player.hand.filter(card => !tempIds.has(card.id) && player.activeAttackIds.includes(card.id));
         recycledAttackDecks[player.id] = random.shuffle([...player.discard, ...spent]);
     }
     const counts=fateSituationEventCounts(nextFateSituation(core));
@@ -46,11 +47,12 @@ export function reduceFateRound(state: FateDominationCore, event: BattleResolved
     }
     const players = Object.fromEntries(state.playerIds.map(id => {
         const current = state.players[id];
-        const spent = current.hand.filter(card => current.activeAttackIds.includes(card.id));
+        const tempIds = new Set(current.temporaryAttackIds ?? []);
+        const spent = current.hand.filter(card => !tempIds.has(card.id) && current.activeAttackIds.includes(card.id));
         const recycled = event.payload.recycledAttackDecks?.[id];
         const discard = recycled ? [] : [...current.discard, ...spent];
         const deck = [...current.deck, ...(recycled ?? [])];
-        const hand = current.hand.filter(card => !current.activeAttackIds.includes(card.id));
+        const hand = current.hand.filter(card => !tempIds.has(card.id) && !current.activeAttackIds.includes(card.id));
         while (!isComplete && !current.eliminated && hand.length < FATE_DEFAULT_HAND_LIMIT && deck.length) hand.push(deck.shift()!);
         const skills = current.skills.filter(skill => !(skill.oncePerGame && current.activeSkills.includes(skill.id)));
         return [id, {
@@ -58,7 +60,7 @@ export function reduceFateRound(state: FateDominationCore, event: BattleResolved
             secondaryDeploymentSlot: undefined,
             skills,
             revealedSkillIds: current.revealedSkillIds.filter(id => skills.some(skill => skill.id === id)),
-            activeAttackIds: [], selectedAttackIds: [], selectedFaceDownIds: [], faceDownAttackIds: [], forcedRevealedHand: [], activeSkills: current.eliminated ? [] : current.activeSkills.filter(isFateResidualSkill), usedAbilityIds: [],
+            activeAttackIds: [], temporaryAttackIds: [], selectedAttackIds: [], selectedFaceDownIds: [], faceDownAttackIds: [], forcedRevealedHand: [], activeSkills: current.eliminated ? [] : current.activeSkills.filter(isFateResidualSkill), usedAbilityIds: [],
             normalAttackPlayed: false, normalMoveCompleted: false, defeatMarkers: [], hasPassedAction: false,
             playedSpecialAttackThisRound: false,
             playedFaceUpAttackThisRound: false,

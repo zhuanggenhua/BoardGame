@@ -1,7 +1,9 @@
 package top.easyboardgame.app;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 
+import android.content.pm.ActivityInfo;
 import java.util.HashMap;
 import java.util.Map;
 import org.junit.Test;
@@ -35,6 +37,31 @@ public class GameOrientationPolicyTest {
         assertEquals(
             GameOrientationPolicy.LANDSCAPE,
             GameOrientationPolicy.resolve(orientations, "betrayal")
+        );
+    }
+
+    @Test
+    public void externalOrientationNormalizesAndMapsToActivityOrientation() {
+        assertEquals("landscape", GameOrientationPolicy.normalizeOptionalOrientation(" LANDSCAPE "));
+        assertEquals("portrait", GameOrientationPolicy.normalizeOptionalOrientation("portrait"));
+        assertNull(GameOrientationPolicy.normalizeOptionalOrientation("auto"));
+        assertNull(GameOrientationPolicy.normalizeOptionalOrientation(null));
+
+        assertEquals(
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
+            GameOrientationPolicy.resolveActivityOrientation("landscape")
+        );
+        assertEquals(
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
+            GameOrientationPolicy.resolveActivityOrientation("portrait")
+        );
+        assertEquals(
+            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED,
+            GameOrientationPolicy.resolveActivityOrientation("auto")
+        );
+        assertEquals(
+            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED,
+            GameOrientationPolicy.resolveActivityOrientation(null)
         );
     }
 }

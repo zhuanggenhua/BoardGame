@@ -95,6 +95,7 @@ type FigureLevels = { detail: FigureLevel; table?: FigureLevel };
 
 const TILE_DEPTH = 7;
 const DISK_HEIGHT = 5;
+const ESSENCE_ELEVATION = 34;
 const DAYLIGHT = 0xffeed2;
 const DETAIL_ENTER_ZOOM = 1.65;
 const DETAIL_EXIT_ZOOM = 1.45;
@@ -177,6 +178,70 @@ function updateFigureDetail(figure: FigureLevels, zoom: number) {
     return true;
 }
 
+export function resolveAttackSpritePose(
+    spriteId: string,
+    combat: SceneCombatMotion,
+    combatProgress: number,
+    combatSource: MapSceneSprite,
+    combatTarget: MapSceneSprite,
+) {
+    const dx = combatTarget.x + combatTarget.width / 2 - (combatSource.x + combatSource.width / 2);
+    const dy = combatTarget.y + combatTarget.height / 2 - (combatSource.y + combatSource.height / 2);
+    const distance = Math.hypot(dx, dy) || 1;
+    const ux = dx / distance;
+    const uz = dy / distance;
+    const hitStart = combat.projectile ? 0.66 : 0.36;
+
+    if (spriteId === combat.sourceId && !combat.projectile) {
+        const reach = Math.min(Math.max(distance - 18, 28), Math.max(distance * 0.85, 58));
+        let advance = 0;
+        let elevation = 0;
+        let tilt = 0;
+        if (combatProgress < 0.16) {
+            const windup = combatProgress / 0.16;
+            const eased = windup * windup;
+            advance = -0.22 * reach * eased;
+            elevation = 3 * eased;
+            tilt = -0.14 * eased;
+        } else if (combatProgress < 0.42) {
+            const strike = (combatProgress - 0.16) / 0.26;
+            const eased = 1 - (1 - strike) * (1 - strike) * (1 - strike);
+            advance = THREE.MathUtils.lerp(-0.22 * reach, reach, eased);
+            elevation = 20 * Math.sin(Math.PI * strike);
+            tilt = THREE.MathUtils.lerp(-0.14, 0.28, eased);
+        } else {
+            const recovery = (combatProgress - 0.42) / 0.58;
+            const eased = recovery * recovery * (3 - 2 * recovery);
+            advance = THREE.MathUtils.lerp(reach, 0, eased);
+            elevation = 6 * Math.sin(Math.PI * (1 - eased)) * (1 - recovery);
+            tilt = THREE.MathUtils.lerp(0.28, 0, eased);
+        }
+        return {
+            offsetX: ux * advance,
+            offsetY: uz * advance,
+            elevation,
+            tiltX: uz * tilt,
+            tiltZ: -ux * tilt,
+            hitFlash: false,
+        };
+    }
+
+    if (spriteId === combat.targetId && combatProgress >= hitStart) {
+        const hitT = Math.min(1, (combatProgress - hitStart) / (1 - hitStart));
+        const recoil = Math.sin(Math.PI * Math.pow(hitT, 0.55)) * (1 - hitT * 0.35);
+        return {
+            offsetX: ux * 22 * recoil,
+            offsetY: uz * 22 * recoil,
+            elevation: 10 * Math.sin(Math.PI * Math.min(1, hitT * 1.35)),
+            tiltX: -uz * 0.24 * recoil,
+            tiltZ: ux * 0.24 * recoil,
+            hitFlash: hitT < 0.45,
+        };
+    }
+
+    return null;
+}
+
 export function createBetrayalThreeScene(
     renderer: THREE.WebGLRenderer,
     camera: THREE.OrthographicCamera,
@@ -204,6 +269,12 @@ export function createBetrayalThreeScene(
     );
     progressRing.visible = false;
     scene.add(progressRing);
+    const combatImpactRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.62, 1, 40).rotateX(-Math.PI / 2),
+        new THREE.MeshBasicMaterial({ color: 0xff6b52, transparent: true, side: THREE.DoubleSide, depthWrite: false }),
+    );
+    combatImpactRing.visible = false;
+    scene.add(combatImpactRing);
     const projectile = new THREE.Mesh(
         new THREE.SphereGeometry(4, 12, 8),
         new THREE.MeshBasicMaterial({ color: 0xffdf83 }),
@@ -382,14 +453,17 @@ export function createBetrayalThreeScene(
 
         if (asset) void loadFigure(asset.id).then(source => {
             if (!alive) return;
+            const isEssence = sprite.id.startsWith('marker:essence:');
             const bounds = new THREE.Box3().setFromObject(source.detail);
             const modelSize = bounds.getSize(new THREE.Vector3());
             const center = bounds.getCenter(new THREE.Vector3());
-            const heightLimit = size * (monster ? 1.24 : 1.02);
+            const heightLimit = size * (monster ? 1.24 : isEssence ? 0.98 : 1.02);
             const widthLimit = size * (monster ? .88 : .72);
-            const scale = Math.min(heightLimit / modelSize.y, widthLimit / Math.max(modelSize.x, modelSize.z));
+            const effectiveHeight = isEssence ? modelSize.y * .84 : modelSize.y;
+            const scale = Math.min(heightLimit / effectiveHeight, widthLimit / Math.max(modelSize.x, modelSize.z));
             const figure = new THREE.Group();
-            const anchor = new THREE.Vector3(center.x, bounds.min.y, center.z);
+            const cutoff = bounds.min.y + modelSize.y * .16;
+            const anchor = new THREE.Vector3(center.x, isEssence ? cutoff : bounds.min.y, center.z);
             const createLevel = (original: THREE.Object3D): FigureLevel => {
                 const model = original.clone();
                 model.updateMatrixWorld(true);
@@ -399,7 +473,7 @@ export function createBetrayalThreeScene(
                     if (!(object instanceof THREE.Mesh)) return;
                     const mesh = object as Mesh;
                     meshes.push(mesh);
-                    if (sprite.id.startsWith('marker:essence:')) {
+                    if (isEssence) {
                         // 现有角色模型自带实体底座；只从副本剔除底座，原棋子不变。
                         const geometry = mesh.geometry.clone();
                         const positions = geometry.getAttribute('position');
@@ -407,7 +481,6 @@ export function createBetrayalThreeScene(
                         const count = index?.count ?? positions.count;
                         const keep: number[] = [];
                         const point = new THREE.Vector3();
-                        const cutoff = bounds.min.y + modelSize.y * .16;
                         for (let i = 0; i + 2 < count; i += 3) {
                             const triangle = [0, 1, 2].map(offset => index ? index.getX(i + offset) : i + offset);
                             if (triangle.some(vertex => point.fromBufferAttribute(positions, vertex).applyMatrix4(mesh.matrixWorld).y > cutoff)) keep.push(...triangle);
@@ -419,13 +492,13 @@ export function createBetrayalThreeScene(
                     let material = modelMaterials.get(mesh.material);
                     if (!material) {
                         material = mesh.material.clone();
-                        if (sprite.id.startsWith('marker:essence:') && material instanceof THREE.MeshStandardMaterial) {
+                        if (isEssence && material instanceof THREE.MeshStandardMaterial) {
                             material.map = null;
-                            material.color.set(0x9feaff);
-                            material.emissive.set(0x75c8ed);
-                            material.emissiveIntensity = .85;
+                            material.color.set(0xdff9ff);
+                            material.emissive.set(0x52d6ff);
+                            material.emissiveIntensity = 1.25;
                             material.transparent = true;
-                            material.opacity = .9;
+                            material.opacity = .92;
                             material.depthWrite = false;
                         }
                         if (sprite.id === 'marker:mummy-girl' && material instanceof THREE.MeshStandardMaterial && material.map) {
@@ -469,6 +542,27 @@ export function createBetrayalThreeScene(
             }
             node.figure = { detail, table };
             root.add(figure);
+            if (isEssence) {
+                const aura = addMesh(
+                    new THREE.RingGeometry(size * .16, size * .24, 32).rotateX(-Math.PI / 2),
+                    new THREE.MeshBasicMaterial({ color: 0x8cecff, transparent: true, opacity: .82, side: THREE.DoubleSide, depthWrite: false }),
+                );
+                aura.position.y = 2;
+                const dx = sprite.x + width / 2;
+                const dz = sprite.y + height / 2;
+                const start = new THREE.Vector3(0, DISK_HEIGHT + 14, 0);
+                const end = new THREE.Vector3(-dx, -ESSENCE_ELEVATION + DISK_HEIGHT + 14, -dz);
+                const tetherSpan = end.clone().sub(start);
+                const tetherLength = tetherSpan.length();
+                if (tetherLength > 1) {
+                    const tether = addMesh(
+                        new THREE.CylinderGeometry(1.3, 2.2, tetherLength, 8),
+                        new THREE.MeshBasicMaterial({ color: 0x7be5ff, transparent: true, opacity: .76, depthWrite: false }),
+                    );
+                    tether.position.copy(start).addScaledVector(tetherSpan, .5);
+                    tether.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tetherSpan.normalize());
+                }
+            }
             if (marker) {
                 node.artworkReady = true;
                 root.visible = true;
@@ -529,7 +623,7 @@ export function createBetrayalThreeScene(
             lastCombatId = incomingCombat.id;
             if (incomingCombat.kind === 'attack') combatQueue.push(incomingCombat);
         }
-        if (!combatAnimation && combatQueue.length) combatAnimation = { motion: combatQueue.shift()!, startedAt: now };
+        if (ready && !combatAnimation && combatQueue.length) combatAnimation = { motion: combatQueue.shift()!, startedAt: now };
         const combat = combatAnimation?.motion;
         const combatProgress = combatAnimation?.startedAt !== undefined && combat?.durationMs
             ? Math.min(1, (now - combatAnimation.startedAt) / combat.durationMs) : 1;
@@ -570,7 +664,24 @@ export function createBetrayalThreeScene(
         const afterDraw: (() => void)[] = [];
         const figureHighlights = new Map<THREE.Object3D, SceneHighlight>();
         progressRing.visible = false;
+        combatImpactRing.visible = false;
         revealGlow.visible = false;
+        let combatHitTargetFlash = false;
+        if (combat?.kind === 'attack' && combatProgress < 1 && combatSource && combatTarget) {
+            const hitStart = combat.projectile ? 0.66 : 0.36;
+            if (combatProgress >= hitStart) {
+                const hitT = Math.min(1, (combatProgress - hitStart) / (1 - hitStart));
+                const radius = combatTarget.width * (0.48 + hitT * 0.92);
+                combatImpactRing.scale.set(radius, 1, radius);
+                combatImpactRing.position.set(
+                    combatTarget.x + combatTarget.width / 2,
+                    2.2,
+                    combatTarget.y + combatTarget.height / 2,
+                );
+                combatImpactRing.material.opacity = 0.92 * (1 - hitT);
+                combatImpactRing.visible = true;
+            }
+        }
         for (const sprite of sprites) {
             const node = nodes.get(sprite.id);
             if (!node) continue;
@@ -580,6 +691,8 @@ export function createBetrayalThreeScene(
             let scale = 1;
             let reveal = 1;
             let opacity = 1;
+            let tiltX = 0;
+            let tiltZ = 0;
             const motion = sprite.motion;
             if (ready && motion && (motion.kind !== 'reveal' || node.artworkReady) && node.motion?.id !== motion.id) {
                 node.motion = { id: motion.id, startedAt: now, landingEmitted: false, settledEmitted: false };
@@ -619,20 +732,21 @@ export function createBetrayalThreeScene(
                 if (frame.complete) afterDraw.push(() => onMotionComplete?.(sprite.id, motion.id));
                 moving ||= !frame.complete;
             }
+            combatHitTargetFlash = false;
             if (combat?.kind === 'attack' && combatProgress < 1 && combatSource && combatTarget) {
-                const dx = combatTarget.x + combatTarget.width / 2 - (combatSource.x + combatSource.width / 2);
-                const dy = combatTarget.y + combatTarget.height / 2 - (combatSource.y + combatSource.height / 2);
-                const distance = Math.hypot(dx, dy) || 1;
-                const impulse = Math.sin(Math.PI * combatProgress);
-                if (sprite.id === combat.sourceId && !combat.projectile) {
-                    x += dx / distance * Math.min(distance * .6, 42) * impulse;
-                    y += dy / distance * Math.min(distance * .6, 42) * impulse;
-                    elevation += 12 * impulse;
+                const attackPose = resolveAttackSpritePose(sprite.id, combat, combatProgress, combatSource, combatTarget);
+                if (attackPose) {
+                    x += attackPose.offsetX;
+                    y += attackPose.offsetY;
+                    elevation += attackPose.elevation;
+                    tiltX = attackPose.tiltX;
+                    tiltZ = attackPose.tiltZ;
+                    combatHitTargetFlash = attackPose.hitFlash;
                 }
                 moving = true;
             }
             node.root.position.set(x + sprite.width / 2, elevation, y + sprite.height / 2);
-            node.root.rotation.y = -(sprite.rotation ?? 0);
+            node.root.rotation.set(tiltX, -(sprite.rotation ?? 0), tiltZ);
             node.root.scale.setScalar(scale);
             for (const original of node.materials) {
                 original.material.opacity = original.opacity * opacity;
@@ -640,7 +754,7 @@ export function createBetrayalThreeScene(
                 original.material.depthWrite = original.depthWrite && opacity === 1;
             }
             const isRoom = !sprite.id.startsWith('player:') && !sprite.id.startsWith('monster:');
-            const state = highlights.get(sprite.id);
+            const state = combatHitTargetFlash ? 'hostile' : highlights.get(sprite.id);
             const interaction = interactionBlocked ? undefined : sprite.id === hovered && state !== 'hostile'
                 ? state === 'candidate' || state === 'selected' ? 'selected' : 'candidate'
                 : state;
@@ -686,7 +800,7 @@ export function createBetrayalThreeScene(
                 moving ||= progress < 1;
                 if (progress === 1) afterDraw.push(() => finishGirlTransfer(girlTransfer));
             } else {
-                node.root.position.set(x + width / 2, marker.sprite.id.startsWith('marker:essence:') ? 75 : attachment?.elevation ?? 0, y + height / 2);
+                node.root.position.set(x + width / 2, marker.sprite.id.startsWith('marker:essence:') ? ESSENCE_ELEVATION : attachment?.elevation ?? 0, y + height / 2);
                 node.root.rotation.x = attachment?.tilt ?? 0;
                 node.root.scale.setScalar(1);
                 if (owner) node.root.position.add(owner.root.position);
@@ -705,11 +819,13 @@ export function createBetrayalThreeScene(
         if (drewGirlTransfer) onGirlTransferFrame?.();
         if (girlTransfer && !drewGirlTransfer && ready) afterDraw.push(() => finishGirlTransfer(girlTransfer));
         if (ready && detailChanged) reportReady();
-        afterDraw.forEach(callback => callback());
         if (combatAnimation && (combatAnimation.failed || (combatAnimation.startedAt !== undefined && combatProgress >= 1))) {
+            const finished = combatAnimation.motion;
             combatAnimation = undefined;
             if (combatQueue.length) moving = true;
+            afterDraw.push(() => finished.onPresentationComplete?.(finished.id));
         }
+        afterDraw.forEach(callback => callback());
         if (moving) renderSoon();
     }
 
@@ -865,6 +981,8 @@ export function createBetrayalThreeScene(
             models.forEach(promise => void promise.then(disposeFigures).catch(() => {}));
             progressRing.geometry.dispose();
             progressRing.material.dispose();
+            combatImpactRing.geometry.dispose();
+            combatImpactRing.material.dispose();
             projectile.geometry.dispose();
             projectile.material.dispose();
             projectileTrail.geometry.dispose();

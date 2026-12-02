@@ -232,7 +232,7 @@ export function BetrayalTopPromptStackSurface({
           tradeBannerStatusText={tradeBannerStatusText}
         />
       ) : null}
-      {mummyReward ? (
+      {mummyReward && !mummyReward.isChooser ? (
         <RewardBanner kind="mummy" reward={mummyReward} />
       ) : null}
       {mummyStealResult ? (
@@ -240,7 +240,7 @@ export function BetrayalTopPromptStackSurface({
           {mummyStealResult}
         </div>
       ) : null}
-      {helpingHandsReward ? (
+      {helpingHandsReward && !helpingHandsReward.isChooser ? (
         <RewardBanner
           kind="helpingHands"
           reward={helpingHandsReward}

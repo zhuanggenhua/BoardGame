@@ -8,7 +8,6 @@ import { buildFateAiLegalActions, chooseFateAiAction } from './ai';
 import { FATE_SERVANTS } from './data';
 import { engineConfig } from './game';
 import type { FateTutorialStep } from './ui/tutorialContract';
-import { FATE_TUTORIAL_MAP_PROTECTION, FATE_TUTORIAL_TABLE_PROTECTION } from './ui/tutorialPresentation';
 import { fateTutorialText, type FateTutorialCopy } from './tutorialText';
 import {fateLessonCopy} from './tutorialLessons';
 import {describeFateTutorialAction} from './ui/tutorialLessonProjection';
@@ -16,7 +15,7 @@ import {resolveFateAttack} from './domain/attackSelection';
 import {resolveFateMovement} from './domain/movement';
 
 export const FATE_TUTORIAL_ID = 'fate-domination-foundation';
-export const FATE_TUTORIAL_REVISION = 34;
+export const FATE_TUTORIAL_REVISION = 35;
 // 教学牌序固定于已复演的场景种子；进度存储键由 revision 独立生成，二者不必相同。
 export const FATE_TUTORIAL_SEED = `tutorial-progress:v1:fate-domination:${FATE_TUTORIAL_ID}:r30`;
 // 学员排第二顺位：前一席正常占用工房 +2 后，学员能实际选择三个同值 +1 点位。
@@ -40,6 +39,7 @@ export function buildFateTutorialPlan(seed=FATE_TUTORIAL_SEED, openingDeployment
     const passageSteps = new Map<string, string>();
     const firstActions = new Map<string, string>();
     let openingDeploymentStepId:string|null=null;
+    let climaxExplained = false;
     const add = (command: Command, forceManual = false, commandOptions?:FateTutorialStep['fateCommandOptions']) => {
         const initializeIdentity = command.type === 'SELECT_MASTER' || command.type === 'SELECT_SERVANT';
         const result = executePipeline({ domain: FateDominationDomain, systems: engineConfig.systems }, state, command, random, ids);
@@ -60,13 +60,17 @@ export function buildFateTutorialPlan(seed=FATE_TUTORIAL_SEED, openingDeployment
         text.fateCopy.passages=text.fateCopy.passages.filter(passage=>!passageSteps.has(passage));
         text.content=fateTutorialText(text.fateCopy);
         const abilityKey=text.fateCopy.ability?JSON.stringify(text.fateCopy.ability):undefined;
+        if(!learner && ['PLAY_SKILL','USE_COMMAND_SPELL'].includes(command.type) && !taught.has(key) && (!abilityKey || !taughtAbilities.has(abilityKey))){
+            text.fateCopy.observer={playerId:command.playerId,masterId:state.core.players[command.playerId].masterId,...(command.type==='PLAY_SKILL'?{abilityName:state.core.players[command.playerId].skills.find(skill=>skill.id===(command.payload as {skillId:string}).skillId)?.name}:command.type==='USE_COMMAND_SPELL'?{abilityName:`令咒·${(command.payload as {effect:string}).effect==='battle'?'强化战斗':(command.payload as {effect:string}).effect==='mana'?'恢复魔力':'移动'}`}:{})};
+            if(!climaxExplained && state.core.round>=9 && text.content.includes('高潮回合')){
+                climaxExplained=true;
+                text.fateCopy.lead='第 9–11 回合为「高潮回合」。';
+            }
+            text.content=fateTutorialText(text.fateCopy);
+        }
         const equivalent = taught.get(key) ?? (!learner&&abilityKey?taughtAbilities.get(abilityKey):undefined) ?? (command.playerId!=='0'&&!text.content ? firstActions.get(command.type) ?? previousPassages[0] : undefined);
         if(learner&&command.type==='USE_COMMAND_SPELL'&&(command.payload as {effect?:string}).effect==='mana'&&equivalent){
             text.fateCopy.input={text:'再使用一枚令咒恢复魔力。',owner:command.type};text.content=fateTutorialText(text.fateCopy);
-        }
-        if(command.playerId!=='0' && !equivalent && text.content && ['PLAY_SKILL','USE_COMMAND_SPELL'].includes(command.type)){
-            text.fateCopy.observer={playerId:command.playerId,masterId:state.core.players[command.playerId].masterId,...(command.type==='PLAY_SKILL'?{abilityName:state.core.players[command.playerId].skills.find(skill=>skill.id===(command.payload as {skillId:string}).skillId)?.name}:command.type==='USE_COMMAND_SPELL'?{abilityName:`令咒·${(command.payload as {effect:string}).effect==='battle'?'强化战斗':(command.payload as {effect:string}).effect==='mana'?'恢复魔力':'移动'}`}:{})};
-            text.content=fateTutorialText(text.fateCopy);
         }
         if(command.playerId!=='0'&&command.type==='PASS_ACTION'&&!text.content){
             const previous=steps.at(-1);
@@ -97,7 +101,7 @@ export function buildFateTutorialPlan(seed=FATE_TUTORIAL_SEED, openingDeployment
         if(command.playerId==='0'&&command.type==='DEPLOY_MASTER'&&!openingDeploymentStepId){
             const copy=fateLessonCopy('deploymentChoice');
             copy.passages=copy.passages.filter(passage=>!passageSteps.has(passage));
-            copy.input={text:'工房点位按数字从高到低依次部署。这次先去魔术工房补充魔力，选择一个亮起的点位。',owner:'DEPLOY_MASTER'};
+            copy.input={text:'工房按数字从高到低部署；先选一个工房空位补充魔力。',owner:'DEPLOY_MASTER'};
             step.fateCopy=copy;step.content=fateTutorialText(copy);step.hideOverlay=false;
             step.highlightTarget='fate-map';step.tooltipAnchorTarget='fate-deployment-workshop';step.highlightFrame='none';step.fateCommandOptions=commandOptions;
             openingDeploymentStepId=id;
@@ -121,7 +125,7 @@ export function buildFateTutorialPlan(seed=FATE_TUTORIAL_SEED, openingDeployment
         if(!firstActions.has(command.type))firstActions.set(command.type,id);
         steps.push(step);
     };
-    const ui = (kind: string, fateCopy: FateTutorialCopy, target: string) => steps.push({ id: `ui-${kind}-${steps.length}`, fateCopy,content:fateTutorialText(fateCopy), hideActionHint:true, highlightTarget: target, position: 'left', showMask: false, requireAction: true, allowedCommands: [], avoidOverlapSelectors: ['.fd-player-detail', '.fd-runtime-inspection', '.fd-runtime-opponent-cards'] });
+    const ui = (kind: string, fateCopy: FateTutorialCopy, target: string) => steps.push({ id: `ui-${kind}-${steps.length}`, fateCopy,content:fateTutorialText(fateCopy), hideActionHint:true, highlightTarget: target, position: 'left', showMask: false, requireAction: true, allowedCommands: [] });
     add({ type: 'SELECT_MASTER', playerId: '0', payload: { masterId: 'm_waver' } }, true);
     add({ type: 'SELECT_SERVANT', playerId: '0', payload: { servantId: FATE_SERVANTS.find(servant => servant.trueName === '伊斯坎达尔')!.id } }, true);
     // 第一顺位固定为普通席位；避免将卫宫士郎的首次淘汰例外带进基础课程。
@@ -212,11 +216,13 @@ export function buildFateTutorialPlan(seed=FATE_TUTORIAL_SEED, openingDeployment
         if(playerId==='0' && ['USE_COMMAND_SPELL','CONFIRM_ATTACK'].includes(chosen.commands[0].type) && !planned.has('card-reading')){
             const riding=player.skills.find(skill=>skill.id.startsWith('sc_iskandar_1'));
             if(!riding)throw new Error('固定教程从者缺少首次读卡的骑乘牌');
-            planned.add('card-reading');ui('inspection',fateLessonCopy('cardReading',{text:'悬浮后点放大镜，或长按、右键检视“骑乘”。',owner:'FateHandSurface'}),`fate-card-${riding.id}`);
+            planned.add('card-reading');ui('inspection',fateLessonCopy('cardReading',{text:'技能区的牌也可作为攻击打出。悬浮“骑乘”点放大镜（或长按、右键）查看消耗与效果。',owner:'FateHandSurface'}),`fate-card-${riding.id}`);
             steps[steps.length-1].fateUiInspectionSource='hand';
         }
         if (playerId === '0' && player.discard.length && !planned.has('nonempty-discard')) {
-            ui('pile', fateLessonCopy('discard',{text:'点击弃牌堆查看本轮收回的普通攻击牌。',owner:'FateSelfDock'}), 'fate-self-discard');
+            const discardCopy = fateLessonCopy('discard',{text:'点击弃牌堆查看本轮收回的普通攻击牌。',owner:'FateSelfDock'});
+            discardCopy.lead = '回合结束时，本轮打出的牌会自动收回：';
+            ui('pile', discardCopy, 'fate-self-discard');
             steps[steps.length-1].highlightFrame='ring';
             planned.add('nonempty-discard');
         }
@@ -235,6 +241,7 @@ export function buildFateTutorialPlan(seed=FATE_TUTORIAL_SEED, openingDeployment
         }
         if(playerId==='0' && command.type==='MOVE_PLAYER' && !planned.has('engagement') && resolveFateMovement(state.core,'0','recon').failures.some(failure=>failure.code==='engaged')){
             planned.add('engagement');const fateCopy=fateLessonCopy('engagement');
+            fateCopy.lead='你刚移入已有对手的深山町。';
             steps.push({id:'engagement-observe',fateCopy,content:fateTutorialText(fateCopy),highlightTarget:'fate-pawn-0',position:'left',showMask:false,infoStep:true});
         }
         if (!state.sys.gameover && !planned.has('elimination-ui')) {
@@ -254,7 +261,6 @@ export function buildFateTutorialPlan(seed=FATE_TUTORIAL_SEED, openingDeployment
     if(openingDeploymentIndex<0)throw new Error('Fate教程未生成首次部署选择');
     steps.unshift({id:'setup',content:'',aiActions:setupActions,hiddenAutomation:{kind:'setup-precondition',reason:'首张可见课程前通过正式命令设定固定学员身份；不预做部署、移动、支付或出牌。'},autoAdvanceAfterAi:true,aiDelayMs:0});
     const seenPassages = new Set<string>();
-    const mapProtectedLessons = new Set(['deployment', 'deploymentChoice', 'battleDeployment', 'movement', 'engagement', 'actionAbility', 'battle', 'settlement']);
     for(const step of steps){
         // 说明、交互与观察共用首次教学记录，避免插入的 UI 步骤漏出同一规则。
         if (step.fateCopy) {
@@ -268,15 +274,7 @@ export function buildFateTutorialPlan(seed=FATE_TUTORIAL_SEED, openingDeployment
         if (step.highlightTarget && !step.targetlessPlacement && step.position !== 'center') {
             step.tooltipArrow = 'anchor';
         }
-        step.tooltipMaxWidth=step.fateCopy?.lessonId==='deploymentChoice'?420:step.fateCopy?.lessonId==='movement'?296:['elimination-observe'].includes(step.id)||step.fateCopy?.lessonId==='battlefieldDarkAttack'?384:320;
-        // 只在涉及部署点、移动路径、战场结算或地图事件时保护对应印刷地图读数，避免无关阶段把提示推离目标。
-        const lessonId = step.fateCopy?.lessonId ?? '';
-        const mapProtection = lessonId === 'deploymentChoice'
-            ? ['[data-tutorial-map-landmark="workshop-title"]', '[data-tutorial-map-landmark="workshop-values"]', '[data-tutorial-map-landmark="recon-values"]']
-            : mapProtectedLessons.has(lessonId)
-                ? FATE_TUTORIAL_MAP_PROTECTION
-                : [];
-        step.avoidOverlapSelectors=[...new Set([...(step.avoidOverlapSelectors ?? []),...FATE_TUTORIAL_TABLE_PROTECTION,...mapProtection])];
+        step.tooltipMaxWidth = step.fateCopy?.lessonId === 'deploymentChoice' ? 400 : 340;
     }
     return { steps, commands, finalState: state };
 }

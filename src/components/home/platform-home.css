@@ -1,5 +1,7 @@
-.platform-home { min-height: var(--runtime-viewport-height, 100vh); background:var(--platform-night-page,#f3f3f3); color:var(--platform-night-text,#000); font-family: Arial, 'Microsoft YaHei', sans-serif; }
-.platform-home-header { position: sticky; top: 0; z-index: 50; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 20px; min-height: 64px; padding: 8px 24px; background:#000; color: #fff; }
+html[data-home-entry-style="modern"]:has(.platform-home),
+html[data-home-entry-style="modern"]:has(.platform-home) body { height: 100%; overflow: hidden; scrollbar-gutter: auto; }
+.platform-home { display: flex; flex-direction: column; height: var(--runtime-viewport-height, 100vh); overflow: hidden; background:var(--platform-night-page,#f3f3f3); color:var(--platform-night-text,#000); font-family: Arial, 'Microsoft YaHei', sans-serif; }
+.platform-home-header { position: relative; flex: none; width: 100%; z-index: 50; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 20px; min-height: 64px; padding: 8px 24px; background:#000; color: #fff; }
 .platform-home-brand { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 24px; font-weight: 800; }
 .platform-home-brand svg { width: 40px; height: 40px; flex-shrink: 0; color: #d5ff00; opacity: 1; }
 @media (min-width:1024px) {
@@ -12,11 +14,15 @@
 .platform-home-account { display: flex; align-items: center; gap: 12px; }
 .platform-home-account > button { min-height: 44px; border: 2px solid #fff; padding: 8px; }
 .platform-home-account [data-testid="user-menu-trigger"] { color:var(--platform-night-text,#fff); }
-.platform-home-main { min-height: calc(var(--runtime-viewport-height, 100dvh) - 64px); }
+.platform-home-main { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: thin; scrollbar-color: rgba(17, 17, 17, 0.28) transparent; }
+.platform-home-main::-webkit-scrollbar { width: 6px; height: 6px; }
+.platform-home-main::-webkit-scrollbar-track { background: transparent; }
+.platform-home-main::-webkit-scrollbar-thumb { background: rgba(17, 17, 17, 0.26); border-radius: 3px; }
+.platform-home-main::-webkit-scrollbar-thumb:hover { background: rgba(17, 17, 17, 0.45); }
 .platform-home-main--library { display: grid; grid-template-columns: 300px minmax(0, 1fr); }
 .platform-home-directory { padding: 24px; min-width: 0; width: 100%; max-width: 1728px; margin-inline: auto; }
 .platform-library-sidebar { border-right: 3px solid #000; background:var(--platform-night-surface,#fff); }
- .platform-library-sidebar { position:sticky; top:64px; height:calc(var(--runtime-viewport-height,100dvh) - 64px); min-height:0; display:flex; flex-direction:column; }
+ .platform-library-sidebar { position:sticky; top:0; height:calc(var(--runtime-viewport-height,100dvh) - 64px); min-height:0; display:flex; flex-direction:column; }
 .platform-library-home { flex-shrink:0; font-size:18px; font-weight:800; }
 .platform-library-search { display:block; padding:12px; flex-shrink:0; }
 .platform-library-search input { width:100%; min-height:44px; padding:8px; border:2px solid #000; background:var(--platform-night-surface,#fff); color:var(--platform-night-text,#000); }
@@ -50,7 +56,7 @@
     .user-menu--platform .platform-account-notifications { width: 44px; padding: 6px; gap: 0; }
 }
 @media (max-width: 1023px) {
-    .platform-home { padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
+    .platform-home { padding-bottom: 0; }
     .platform-home-header { display: flex; min-height: 56px; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; gap: 8px; }
     .platform-home-brand { min-width: 0; font-size: 20px; }
     .platform-home-brand svg { width: 32px; height: 32px; }
@@ -58,7 +64,7 @@
     .platform-home-account { gap: 6px; white-space: nowrap; }
     .platform-home-account > button { padding: 6px; font-size: 13px; }
     .platform-home-account > button:nth-child(2) { display: none; }
-    .platform-home-main { min-height: calc(var(--runtime-viewport-height, 100dvh) - 112px); }
+    .platform-home-main { padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
     .platform-home-main--library { display: block; }
     .platform-library-sidebar { display: none; }
     .platform-home-directory { padding: 16px 12px; }

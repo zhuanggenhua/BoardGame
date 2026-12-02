@@ -1319,7 +1319,7 @@ export function CharacterSelectScreen({
                           </div>
                           <span
                             aria-hidden="true"
-                            className="pointer-events-none absolute bottom-2 left-1/2 z-40 -translate-x-1/2 rounded-full border border-[rgba(214,191,129,0.34)] bg-[rgba(18,23,18,0.84)] px-3 py-1 text-[12px] font-semibold uppercase tracking-[0.14em] text-[#86643f] shadow-[0_8px_18px_rgba(0,0,0,0.32)]"
+                            className="pointer-events-none absolute inset-x-0 bottom-2 z-40 mx-auto w-fit rounded-full border border-[rgba(214,191,129,0.34)] bg-[rgba(18,23,18,0.84)] px-3 py-1 text-[12px] font-semibold uppercase tracking-[0.14em] text-[#86643f] shadow-[0_8px_18px_rgba(0,0,0,0.32)]"
                           >
                             {scenarioReaderBookSpreadIndex + 1}/
                             {scenarioReaderBookSpreadCount}

@@ -10,10 +10,14 @@
   },
   "category": {
     "all": "全部",
-    "card": "卡牌",
-    "dice": "骰子",
-    "abstract": "抽象",
+    "american": "美式",
+    "euro": "德式",
     "wargame": "战棋",
+    "card": "卡牌",
+    "abstract": "抽象",
+    "party": "聚会",
+    "puzzle": "解谜",
+    "dice": "骰子",
     "casual": "休闲",
     "tools": "工具"
   },

@@ -18,7 +18,9 @@ import { isFatePostBattleChoice, isValidFatePostBattleResponse } from './domain/
 import { isFateChariotChoice, validFateChariotResponse } from './domain/chariotChoice';
 import { isFateFieldAttackChoice, validFateFieldAttackResponse } from './domain/battlefieldAttacks';
 import { fateChariotTargets } from './domain/chariotEvents';
-import { FATE_INVESTIGATION_KEEP, isFateInvestigationChoice, validFateInvestigationResponse } from './domain/investigationChoice';
+import { buildArmyTemporaryCards, isFateArmyChoice, validFateArmyResponse } from './domain/armyChoice';
+import { fateCopyCandidates } from './domain/copyEffects';
+import { isFateInvestigationChoice, FATE_INVESTIGATION_KEEP, validFateInvestigationResponse } from './domain/investigationChoice';
 import { FATE_SERVANTS } from './data';
 import type { FateDefeatDeclaredEvent, FateDominationEvent } from './domain/types';
 import { canPlanFateFinalBattle, fatePenultimateBattleUtility } from './aiEndgame';
@@ -57,6 +59,13 @@ export function buildFateAiLegalActions({ playerId, state: raw }: { playerId: st
             const choices = subsets(ids, 3).map(optionIds => action('SYS_INTERACTION_RESPOND', { interactionId: current.id, optionIds }, `骑乘打出${optionIds.length}张`, 'riding-confirm'));
             choices.push(action('SYS_INTERACTION_CANCEL', { interactionId: current.id }, '取消骑乘', 'riding-cancel'));
             return choices.filter(candidate => !validateFateRidingChoiceCommand(state, { ...candidate.commands[0], playerId } as Command));
+        }
+        if (isFateArmyChoice(current)) {
+            const choices = current.data.options.filter(option => !option.disabled).map(option =>
+                action('SYS_INTERACTION_RESPOND', { interactionId: current.id, optionId: option.id }, `王之军势：${option.label}`, 'army-choice'),
+            );
+            choices.push(action('SYS_INTERACTION_CANCEL', { interactionId: current.id }, '取消王之军势', 'army-cancel'));
+            return choices.filter(candidate => validFateArmyResponse(state, { ...candidate.commands[0], playerId } as Command));
         }
         if (isFatePostBattleChoice(current)) return current.data.options.filter(option => !option.disabled).map(option =>
             action('SYS_INTERACTION_RESPOND', { interactionId: current.id, optionId: option.id }, option.label, 'post-battle-choice'),
@@ -97,6 +106,9 @@ export function buildFateAiLegalActions({ playerId, state: raw }: { playerId: st
             for (const targetCardId of fateChariotTargets(core,playerId)) add('PLAY_SKILL',{skillId,targetCardId},'替换事件牌');
         if (resolveFatePlayerAbility(core, playerId, skillId)?.effects.some(effect => effect.type === 'investigate-hand'))
             for (const targetPlayerId of core.playerIds) add('PLAY_SKILL',{skillId,targetPlayerId},'调查手牌');
+        if (resolveFatePlayerAbility(core, playerId, skillId)?.effects.some(effect => effect.type === 'copy-proxy'))
+            for (const candidate of fateCopyCandidates(core, playerId, skillId))
+                if (candidate.affordable) add('PLAY_SKILL', { skillId, targetCardId: candidate.cardId }, `复制：${candidate.printed.name}`);
     }
     return candidates;
 }
@@ -164,6 +176,16 @@ function ridingAttackUtility(context: AiDecisionContext, core: FateDominationCor
         payload: { playerId, skillId, cardIds, manaSpent },
     });
     return utility(after, playerId) - utility(core, playerId) + bestAttackMovementUtility(context, after, cardIds);
+}
+
+function armyChoiceUtility(core: FateDominationCore, playerId: string, skillId: string, strengthCount: number): number {
+    const cards = buildArmyTemporaryCards(skillId, 'e0-u0', strengthCount);
+    const after = FateDominationDomain.reduce(core, {
+        type: 'FATE_TEMPORARY_ATTACKS_CREATED',
+        timestamp: 0,
+        payload: { playerId, skillId, cards },
+    });
+    return utility(after, playerId) - utility(core, playerId);
 }
 
 function bestRidingAttackUtility(context: AiDecisionContext, core: FateDominationCore, skillId: string): number {
@@ -346,6 +368,12 @@ export function projectFateAiActionOutcome({ context, action: candidate }: { con
         return { status: 'succeeded', utilityDelta: utilityDelta + followUp,
             hasOwnedFollowUp: followUp > 0, hasMeaningfulEffect: followUp > 0, eventTypes };
     }
+    if (command.type === 'PLAY_SKILL' && eventTypes.includes('FATE_ARMY_CHOICE_REQUESTED')) {
+        const bestArmy = Math.max(0, ...[0, 1, 2, 3, 4, 5].map(strength =>
+            armyChoiceUtility(next, context.playerId, command.payload.skillId, strength)));
+        return { status: 'succeeded', utilityDelta: utilityDelta + bestArmy,
+            hasOwnedFollowUp: bestArmy > 0, hasMeaningfulEffect: utilityDelta + bestArmy > 0, eventTypes };
+    }
     if (command.type === 'USE_COMMAND_SPELL' && command.payload.effect === 'mana'
         && (state.core.round === 11 || planFinalBattle) && !actingPlayer.normalAttackPlayed
         && (actingPlayer.locationId === 'miyama' || actingPlayer.locationId === 'shinto')
@@ -367,6 +395,14 @@ export function chooseFateAiAction(context: AiDecisionContext) {
     const attackRequired = !context.legalActions.some(candidate => candidate.kind === 'pass_action');
     const score = (candidate: AiLegalAction) => {
         if (candidate.kind === 'riding-cancel') return -200;
+        if (candidate.kind === 'army-cancel') return -200;
+        if (candidate.kind === 'army-choice') {
+            const { core, sys } = context.visibleState as State;
+            const choice = sys.interaction.current;
+            if (!isFateArmyChoice(choice)) return -120;
+            const strength = Number((candidate.commands[0].payload as { optionId: string }).optionId);
+            return armyChoiceUtility(core, context.playerId, choice.data.fateContext.skillId, strength);
+        }
         if (candidate.kind === 'riding-confirm') {
             const payload = candidate.commands[0].payload as { optionIds: string[] };
             const { core, sys } = context.visibleState as State;

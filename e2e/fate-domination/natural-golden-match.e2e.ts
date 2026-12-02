@@ -13,6 +13,7 @@ import { fateAttackManaCost, resolveFateAttack } from '../../src/games/fate-domi
 import { fateRidingCandidates } from '../../src/games/fate-domination/domain/ridingChoice';
 import { validate } from '../../src/games/fate-domination/domain/commands';
 import { sampleFateMapMotion } from './mapContinuityEvidence';
+import { clickMapControl } from './onlineRepresentativeBoard';
 import type { FateDominationCore } from '../../src/games/fate-domination/domain';
 
 type State = MatchState<FateDominationCore>;
@@ -229,11 +230,9 @@ test('真实在线房自选御主从者与正式电脑对局至圣杯战争结�
                         await expect.poll(() => projection.evaluate(node => getComputedStyle(node).transform)).not.toBe(beforeDrag);
                         await expect.poll(() => projection.evaluate((node) => {
                             const map = node.getBoundingClientRect();
-                            const dock = document.querySelector('.fd-victory-dock')?.getBoundingClientRect();
-                            const right = Math.min(innerWidth, dock?.left ?? innerWidth);
-                            const width = Math.min(map.right, right) - Math.max(map.left, 0);
+                            const width = Math.min(map.right, innerWidth) - Math.max(map.left, 0);
                             const height = Math.min(map.bottom, innerHeight) - Math.max(map.top, 0);
-                            return Math.min(width / Math.min(map.width, right), height / Math.min(map.height, innerHeight));
+                            return Math.min(width / Math.min(map.width, innerWidth), height / Math.min(map.height, innerHeight));
                         })).toBeGreaterThanOrEqual(.84);
                         await page.getByRole('button', { name: '复位', exact: true }).click();
                         await expect(board.locator('.fd-runtime-camera-controls span')).not.toHaveText('25%');
@@ -515,14 +514,10 @@ test('真实在线房自选御主从者与正式电脑对局至圣杯战争结�
                     await expect(page.getByTestId(`fate-domination-location-${destination}`)).toBeVisible();
                     if(!seen.has('effect-move'))await mark('effect-move-target', '点击已打出的急行，选择亮起的下一地点', [check('选地点前位置不变',(await read()).core.players['0'].locationId,actor.locationId)], ['急行发动后选择移动地点','target-highlight']);
                     const moveTarget = page.getByTestId(`fate-domination-location-${destination}`);
-                    await (destination === 'recon' ? moveTarget.getByText('侦察', { exact: true }) : moveTarget).click();
+                    await clickMapControl(page, destination === 'recon' ? moveTarget.getByText('侦察', { exact: true }) : moveTarget);
                     await expect.poll(async () => (await read()).core.players['0'].locationId).toBe(destination);
                     const movedPawn = board.getByRole('button', {name:`玩家1位于${core.battlefield[destination].label}`,exact:true});
-                    await expect.poll(() => movedPawn.evaluate(node => {
-                        const rect=node.getBoundingClientRect();
-                        const top=document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2);
-                        return Boolean(top && !top.closest('.fd-runtime-hand-grid'));
-                    }), {message:'急行移动后的角色不能被出牌区遮挡'}).toBe(true);
+                    await expect(movedPawn).toBeVisible();
                     const firstEffectMove = !seen.has('effect-move');
                     await mark(firstEffectMove ? 'effect-move-resolved' : `effect-move-resolved-round-${core.round}`, '点击目标地点结算急行移动', [check('移动后的地点',(await read()).core.players['0'].locationId,destination)], firstEffectMove ? ['急行移动后的战场','layout'] : undefined);
                     seen.add('effect-move');

@@ -42,13 +42,17 @@ import type { BetrayalHauntTokenInstanceSummary } from "./hauntTokenModel";
 import type { BetrayalRoomTileVisual } from "./roomAtlas";
 import {
   FLOOR_TONE,
+  resolveOppositeRoomEdge,
   resolveRoomTileStyle,
   resolveRoomCenterPoint,
   type RoomCanvasLayout,
 } from "./roomMapModel";
 import type { BetrayalMapMoveKind } from "./movementReadModel";
 import { resolveBetrayalMapMoveReachSegments } from "./movementMapPresentation";
-import { resolveRoomIdentityPresentation } from "./roomPresentation";
+import {
+  resolveRoomEdgeMarkerClass,
+  resolveRoomIdentityPresentation,
+} from "./roomPresentation";
 import { BetrayalRoomMarkerLayerSurface } from "./roomMarkerSurface";
 import { BetrayalRoomEntityLayerSurface } from "./roomEntityLayerSurface";
 import {
@@ -76,6 +80,7 @@ type BetrayalRoomMapFocusState = {
   actionKind: string;
   roomId?: string | null;
   label?: string | null;
+  commandType?: string | null;
 };
 
 type BetrayalRoomMapHealFeedback = {
@@ -99,6 +104,7 @@ export interface BetrayalRoomMapSurfaceProps {
   onSceneMovementEnd: () => void;
   onRoomRevealActivity?: (active: boolean) => void;
   onSceneMovementPresented: (roomId: string, entityId: string) => void;
+  onPresentationReadyChange?: (ready: boolean) => void;
   core: BetrayalCore;
   locale: string;
   matchData?: MatchPlayerInfo[];
@@ -214,7 +220,6 @@ export interface BetrayalRoomMapSurfaceProps {
   pendingRoomPlacementFailureText: string | null;
   selectedRoomOrientationOption: RoomPlacementOrientationOption | null;
   selectedRoomOrientationTurns: RoomOrientationTurns;
-  pendingRoomPlacementVisual: BetrayalRoomTileVisual | null;
   pendingRoomPlacementAdjustmentText: string | null;
   pendingRoomTileAdjustmentOptions: readonly BetrayalRoomTileAdjustmentOption[];
   selectedRoomTileAdjustmentOption: BetrayalRoomTileAdjustmentOption | null;
@@ -265,6 +270,7 @@ export function BetrayalRoomMapSurface({
   onSceneMovementEnd,
   onRoomRevealActivity,
   onSceneMovementPresented,
+  onPresentationReadyChange,
   core,
   locale,
   matchData,
@@ -369,7 +375,6 @@ export function BetrayalRoomMapSurface({
   pendingRoomPlacementFailureText,
   selectedRoomOrientationOption,
   selectedRoomOrientationTurns,
-  pendingRoomPlacementVisual,
   pendingRoomPlacementAdjustmentText,
   pendingRoomTileAdjustmentOptions,
   selectedRoomTileAdjustmentOption,
@@ -599,24 +604,20 @@ export function BetrayalRoomMapSurface({
         width: 52, height: 52, border: { color: 0xd8cf78, width: 1 },
       }, selectable: false }];
     });
-    // 每名英雄的本质沿用其角色的立体模型，并始终跟随该英雄。
+    // 每名英雄的本质沿用其角色的立体模型，紧贴持有者右后肩上方悬浮并通过光束绑定归属。
     const essences: SceneMarker[] = visibleRooms.flatMap(room =>
       (visibleHauntTokensByRoomId.get(room.id) ?? []).flatMap(token => {
         if (!token.id.startsWith("magic-camera-essence-hero-") || !token.ownerPlayerId) return [];
         const occupants = roomOccupants[room.id] ?? [];
         const owner = occupants.find(explorer => explorer.playerId === token.ownerPlayerId);
         if (!owner) return [];
-        const slots = resolveRoomEntitySlots([
-          ...occupants.map(explorer => `player:${explorer.playerId}`),
-          ...(roomMonsters[room.id] ?? []).map(monster => `monster:${monster.id}`),
-        ], room.id === girlRoomId);
-        const ownerSlot = slots.get(`player:${owner.playerId}`);
-        const firstRow = Math.min(...Array.from(slots.values(), slot => slot.y));
-        const lowerRow = ownerSlot && ownerSlot.y > firstRow;
+        const essenceSize = 64;
+        const offsetX = 22;
+        const offsetZ = -10;
         return [{ sprite: {
           id: `marker:essence:${token.ownerPlayerId}`, textureUrls: [mummyGirlGlyph],
-          x: lowerRow ? 30 : -50, y: 20,
-          width: 50, height: 50, border: { color: 0x79cce5, width: 1 },
+          x: offsetX - essenceSize / 2, y: offsetZ - essenceSize / 2,
+          width: essenceSize, height: essenceSize, border: { color: 0x79cce5, width: 1 },
         }, ownerFigureId: `player:${token.ownerPlayerId}`, selectable: false }];
       }));
     const coffin: SceneMarker[] = coffinRect ? [{
@@ -672,6 +673,7 @@ export function BetrayalRoomMapSurface({
         combatRevision={rollbackRevision}
         hauntFocusRoomId={activeHauntTargetGuide?.roomId ?? undefined}
         interactionBlocked={hiddenTableChrome}
+        onPresentationReadyChange={onPresentationReadyChange}
         lightingRooms={lightingRooms}
         activeExplorerId={`player:${core.currentExplorer.playerId}`}
         onMotionComplete={sceneMovement.complete}
@@ -866,7 +868,11 @@ export function BetrayalRoomMapSurface({
                   ? BETRAYAL_COMMANDS.MOVE_HELPING_HANDS_TROLL_HAND
                   : canMoveToRoom || shouldShowPassiveMoveTarget
                     ? BETRAYAL_COMMANDS.MOVE_TO_ROOM
-                    : isExploreTarget ? BETRAYAL_COMMANDS.EXPLORE_ROOM : BETRAYAL_COMMANDS.USE_POSSESSION;
+                    : isExploreTarget
+                      ? BETRAYAL_COMMANDS.EXPLORE_ROOM
+                      : canSelectRoomFocusAction
+                        ? (roomFocusState?.commandType ?? BETRAYAL_COMMANDS.USE_POSSESSION)
+                        : BETRAYAL_COMMANDS.USE_POSSESSION;
           const sceneRoomAllowed = isPendingRoomPlacementSlot || (isExploreTarget && tutorialMapTargetRoomId === room.id) ||
             (canSelectRoomFocusAction && isHauntTargetRoom) ||
             ((!sceneTutorialCommands || sceneTutorialCommands.includes(sceneCommand)) &&
@@ -934,6 +940,15 @@ export function BetrayalRoomMapSurface({
                   }
                   if (canMoveMonsterToRoom) {
                     onMoveMonsterToRoom(room.id);
+                    return;
+                  }
+                  if (isPendingRoomPlacementSlot) {
+                    if (
+                      pendingRoomPlacementPreview &&
+                      pendingRoomPlacementPreview.orientationOptions.length >= 2
+                    ) {
+                      onRotateRoomPlacement(1);
+                    }
                     return;
                   }
                   if (canSelectRoomFocusAction) {
@@ -1208,6 +1223,7 @@ export function BetrayalRoomMapSurface({
                 monsters={monsters}
                 visibleGirlToken={visibleGirlToken}
                 sceneTutorialCommands={sceneTutorialCommands}
+                tutorialHighlightTarget={tutorialHighlightTarget}
                 selectedSceneMonsterMoveId={selectedSceneMonsterMoveId}
                 hasGirlRoomSlot={room.id === girlRoomId}
                 canSelectRoom={canSelectRoom}
@@ -1384,6 +1400,47 @@ export function BetrayalRoomMapSurface({
                   {canExploreRoom ? <span className="betrayal-map-explore-mark" aria-hidden="true">?</span> : null}
                 </span>
               ) : null}
+              {isPendingRoomPlacementSlot &&
+              pendingRoomPlacementPreview &&
+              selectedRoomOrientationOption ? (
+                <>
+                  {selectedRoomOrientationOption.doorways.map(
+                    (doorway, doorwayIndex) => {
+                      const connectingEdge = resolveOppositeRoomEdge(
+                        pendingRoomPlacementPreview.entryEdge,
+                      );
+                      const isConnectingDoor = doorway.edge === connectingEdge;
+                      return (
+                        <span
+                          key={`${doorway.edge}-${doorwayIndex}`}
+                          data-testid={`betrayal-room-placement-door-${doorway.edge}-${doorwayIndex}`}
+                          data-connecting-door={
+                            isConnectingDoor ? "true" : undefined
+                          }
+                          aria-hidden="true"
+                          className={`pointer-events-none absolute z-30 grid h-4 w-4 place-items-center rounded-full border text-[9px] font-black leading-none ${
+                            resolveRoomEdgeMarkerClass(doorway.edge)
+                          } ${
+                            isConnectingDoor
+                              ? "border-[#fff1b8] bg-[#f4cf77] text-[#1e1609] shadow-[0_0_14px_rgba(244,207,119,0.92)]"
+                              : "border-[rgba(238,204,126,0.74)] bg-[rgba(21,15,8,0.86)] text-[#f4cf77]"
+                          }`}
+                        >
+                          {isConnectingDoor ? "•" : ""}
+                        </span>
+                      );
+                    },
+                  )}
+                  {pendingRoomPlacementPreview.orientationOptions.length >= 2 ? (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute right-1.5 top-1.5 z-30 grid h-6 w-6 place-items-center rounded-full border border-[rgba(238,204,126,0.72)] bg-[rgba(12,14,10,0.84)] text-[13px] font-black text-[#fff1b8] shadow-[0_4px_10px_rgba(0,0,0,0.42)]"
+                    >
+                      ↻
+                    </span>
+                  ) : null}
+                </>
+              ) : null}
               {pendingEventFocusesMapTarget ? null : (
                 <button
                   type="button"
@@ -1416,13 +1473,11 @@ export function BetrayalRoomMapSurface({
         />
       ) : null}
       {pendingRoomPlacementPreview &&
-      selectedRoomOrientationOption &&
-      pendingRoomPlacementVisual ? (
+      selectedRoomOrientationOption ? (
         <BetrayalRoomPlacementSurface
           preview={pendingRoomPlacementPreview}
           selectedOrientationOption={selectedRoomOrientationOption}
           selectedOrientationTurns={selectedRoomOrientationTurns}
-          visual={pendingRoomPlacementVisual}
           adjustmentText={pendingRoomPlacementAdjustmentText}
           tileAdjustmentOptions={pendingRoomTileAdjustmentOptions}
           selectedTileAdjustmentOption={selectedRoomTileAdjustmentOption}

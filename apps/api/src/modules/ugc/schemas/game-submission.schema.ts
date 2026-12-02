@@ -14,6 +14,7 @@ export class GameSubmission {
     @Prop({ type: String }) webZipName?: string;
     @Prop({ type: String, required: true }) category!: string;
     @Prop({ type: String, enum: ['competitive', 'cooperative', 'mixed'] }) gameMode?: 'competitive' | 'cooperative' | 'mixed';
+    @Prop({ type: String, enum: ['landscape', 'portrait'] }) preferredOrientation?: 'landscape' | 'portrait';
     @Prop({ type: [Number], default: undefined }) bestPlayers?: number[];
     @Prop({ type: Number }) minPlayers?: number;
     @Prop({ type: Number }) maxPlayers?: number;

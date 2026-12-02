@@ -157,6 +157,28 @@ describe('投稿字段与规则文件', () => {
         expect(ownedApi.updateOwnedGame).toHaveBeenCalledWith('test', 'external-owned', expect.objectContaining({ durationMinutes: 45 }));
         expect(api.saveGameSubmission).not.toHaveBeenCalled();
     });
+    it('上传与编辑表单支持设置并清空屏幕方向选项', async () => {
+        api.saveGameSubmission.mockResolvedValue({ submissionId: 'orient-draft' });
+        const saved = vi.fn();
+        render(<GameSubmissionForm onSaved={saved} />);
+        const orientationSelect = screen.getByLabelText('屏幕方向');
+        expect(orientationSelect).toHaveValue('');
+        fillRequired();
+        fireEvent.change(orientationSelect, { target: { value: 'portrait' } });
+        fireEvent.click(screen.getByRole('button', { name: '保存草稿' }));
+        await waitFor(() => expect(saved).toHaveBeenCalledWith('orient-draft'));
+        expect(api.saveGameSubmission).toHaveBeenLastCalledWith('test', expect.objectContaining({ preferredOrientation: 'portrait' }), undefined);
+
+        cleanup();
+        const ownedGame = { gameId: 'external-owned', name: '林间探险', url: 'https://example.com/game', description: '游戏介绍', rules: '', author: '作者', category: 'card', preferredOrientation: 'landscape' as const, coverUrl: '/cover.webp', published: true, embedStatus: 'unknown' as const, embedReason: '', ownerUserId: 'owner', updatedAt: '' };
+        ownedApi.updateOwnedGame.mockResolvedValue(ownedGame);
+        render(<GameSubmissionForm ownedGame={ownedGame} onSaved={saved} />);
+        expect(screen.getByLabelText('屏幕方向')).toHaveValue('landscape');
+        fireEvent.change(screen.getByLabelText('屏幕方向'), { target: { value: '' } });
+        fireEvent.click(screen.getByRole('button', { name: '保存作品', exact: true }));
+        await waitFor(() => expect(ownedApi.updateOwnedGame).toHaveBeenCalled());
+        expect(ownedApi.updateOwnedGame.mock.calls.at(-1)![2]).not.toHaveProperty('preferredOrientation');
+    });
 });
 beforeEach(() => { vi.clearAllMocks(); URL.createObjectURL = vi.fn(() => 'blob:preview'); URL.revokeObjectURL = vi.fn(); });
 afterEach(cleanup);

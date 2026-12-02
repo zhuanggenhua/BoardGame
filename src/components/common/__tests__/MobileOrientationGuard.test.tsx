@@ -25,7 +25,7 @@ function BackHome() {
     const navigate = useNavigate();
     return <button onClick={() => navigate('/')}>返回首页</button>;
 }
-function scene(path = '/play/smashup/local', loadGameMobileEntry?: (id: string) => Promise<GameMobileEntry | undefined>) {
+function scene(path = '/play/smashup/local', loadGameMobileEntry?: (id: string, kind: 'play' | 'external') => Promise<GameMobileEntry | undefined>) {
     return <MemoryRouter initialEntries={[path]}><BackHome /><MobileOrientationGuard resolveGameMobileEntry={resolveEntry} loadGameMobileEntry={loadGameMobileEntry}>
         <div data-testid="content">真实页面内容</div>
     </MobileOrientationGuard></MemoryRouter>;
@@ -125,6 +125,28 @@ describe('首页竖屏与游戏配置方向', () => {
     it('桌面游戏不请求手机方向锁', async () => {
         mocks.viewport.width = 1920; mocks.viewport.height = 1080;
         render(scene()); await act(async () => {});
+        expect(mocks.webLock).not.toHaveBeenCalled();
+        expect(screen.queryByTestId('mobile-orientation-game-banner')).toBeNull();
+    });
+    it('外部游戏路由按动态配置锁方向，未配置时不锁且不显示不支持提示', async () => {
+        const loader = vi.fn(async (id: string, kind: 'play' | 'external') => {
+            expect(kind).toBe('external');
+            if (id === 'external-portrait') {
+                return { mobileProfile: 'portrait-adapted' as const, preferredOrientation: 'portrait' as const };
+            }
+            return undefined;
+        });
+        mocks.viewport.width = 844; mocks.viewport.height = 390;
+        const first = render(scene('/external/external-portrait', loader));
+        await waitFor(() => expect(mocks.webLock).toHaveBeenCalledWith('portrait'));
+        expect(await screen.findByText('请关闭竖屏锁定')).toBeTruthy();
+        first.unmount();
+
+        vi.clearAllMocks();
+        mocks.viewport.width = 390; mocks.viewport.height = 844;
+        render(scene('/external/external-auto', loader));
+        await waitFor(() => expect(loader).toHaveBeenCalledWith('external-auto', 'external'));
+        await act(async () => {});
         expect(mocks.webLock).not.toHaveBeenCalled();
         expect(screen.queryByTestId('mobile-orientation-game-banner')).toBeNull();
     });

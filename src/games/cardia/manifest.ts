@@ -18,7 +18,7 @@ const entry: GameManifestEntry = {
     thumbnailPath: CARDIA_IMAGE_PATHS.THUMBNAIL_TITLE,
     allowLocalMode: false,
     playerOptions: [2],
-    tags: ['card_driven', 'tactical'],
+    tags: ['card_driven', 'tactical', 'euro', 'mode-competitive'],
     bestPlayers: [2],
     ai: {
         capture: true,

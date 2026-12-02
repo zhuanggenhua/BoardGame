@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { EventStreamEntry } from '../../../engine/types';
+import { resolveAttackSpritePose } from '../threeRoomScene';
 import { useSceneCombatMotion } from '../useSceneCombatMotion';
 
 afterEach(() => vi.useRealTimers());
@@ -47,4 +48,18 @@ it('攻击等待骰子结果可读后才开始呈现', () => {
     expect(result.current).toMatchObject({ id: '0:1', kind: 'attack' });
     act(() => vi.advanceTimersByTime(1200));
     expect(result.current).toBeUndefined();
+});
+
+it('近战攻击驱动攻击者前冲腾跃与受击者后仰击退', () => {
+    const combat = { id: '0:9', kind: 'attack' as const, sourceId: 'monster:mummy', targetId: 'player:0', durationMs: 1100 };
+    const source = { id: 'monster:mummy', x: 100, y: 100, width: 64, height: 64, textureUrls: [] };
+    const target = { id: 'player:0', x: 180, y: 100, width: 56, height: 56, textureUrls: [] };
+    const windup = resolveAttackSpritePose('monster:mummy', combat, 0.12, source, target);
+    const strike = resolveAttackSpritePose('monster:mummy', combat, 0.36, source, target);
+    const recoil = resolveAttackSpritePose('player:0', combat, 0.45, source, target);
+    expect(windup?.offsetX).toBeLessThan(0);
+    expect(strike?.offsetX).toBeGreaterThan(40);
+    expect(strike?.elevation).toBeGreaterThan(0);
+    expect(recoil?.offsetX).toBeGreaterThan(0);
+    expect(recoil?.hitFlash).toBe(true);
 });

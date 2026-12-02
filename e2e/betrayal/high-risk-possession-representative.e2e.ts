@@ -586,7 +586,7 @@ test.describe('山屋惊魂高风险持有物代表链', () => {
         const placementPanel = page.getByTestId('betrayal-room-placement-panel');
         await expect(placementPanel).toBeVisible();
         await expect(placementPanel).toContainText('金库');
-        await expect(page.getByTestId('betrayal-room-placement-preview')).toBeVisible();
+        await expect(page.getByTestId('betrayal-room-placement-preview')).toHaveCount(0);
         await saveScreenshot(page, ORDINARY_ITEM_PLACEMENT_SCREENSHOT);
 
         await page.getByTestId('betrayal-room-placement-confirm').click();
@@ -754,7 +754,7 @@ test.describe('山屋惊魂高风险持有物代表链', () => {
         const placementPanel = page.getByTestId('betrayal-room-placement-panel');
         await expect(placementPanel).toBeVisible();
         await expect(placementPanel).toContainText('器械库');
-        await expect(page.getByTestId('betrayal-room-placement-preview')).toBeVisible();
+        await expect(page.getByTestId('betrayal-room-placement-preview')).toHaveCount(0);
         await saveScreenshot(page, ARMORY_PLACEMENT_SCREENSHOT);
 
         await page.getByTestId('betrayal-room-placement-confirm').click();

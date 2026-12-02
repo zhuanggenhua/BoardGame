@@ -52,9 +52,8 @@ import { OptimizedImage } from '../../components/common/media/OptimizedImage';
 import { getCardAtlasSource } from '../../components/common/media/cardAtlasRegistry';
 import { getLocalizedAssetPath, getOptimizedImageUrls } from '../../core/AssetLoader';
 import { MOBILE_MAX_VIEWPORT_WIDTH } from '../../shared/mobileSupport';
-import type { SpriteAtlasConfig, SpriteAtlasFrame } from '../../engine/primitives/spriteAtlas';
 import type { QidahenActionChoice, QidahenCasualtyPriority, QidahenCommandMap, QidahenCore, QidahenDiplomacySelection, QidahenDriveTigerConsentSelection, QidahenFactionId, QidahenGrantPardonSelection, QidahenHandCard, QidahenHandLimitDiscardSelection, QidahenInternalDispatchSelection, QidahenMapToken, QidahenGrantPardonChoice, QidahenRecruitChoice, QidahenScenarioId, QidahenPostBattleSelection, QidahenWheelDispatchSelection, QidahenWheelMoveChoice } from './domain';
-import { getQidahenDriveTigerConsentSelectionFromInteraction, getQidahenDiplomacySelectionFromInteraction, findQidahenReachableRuntimeRegions, getQidahenDriveTigerConsentSelectionForCore, getQidahenEffectiveVpByFaction, getQidahenGrantPardonSelectionFromInteraction, getQidahenHandLimitDiscardSelectionFromInteraction, getQidahenInternalDispatchSelectionFromInteraction, getQidahenKhanEdictSelectionFromInteraction, getQidahenMaShiTradeSelectionFromInteraction, getQidahenPendingTargetActionForCore, getQidahenPendingTargetActionFromInteraction, getQidahenPostBattleSelectionForCore, getQidahenPostBattleSelectionFromInteraction, getQidahenRecruitSelectionFromInteraction, getQidahenWheelDispatchSelectionFromInteraction, getQidahenWheelDispatchSelectionForCore, getQidahenMovementProfile, getQidahenPrestigeBonusByFaction } from './domain';
+import { getQidahenDriveTigerConsentSelectionFromInteraction, getQidahenDiplomacySelectionFromInteraction, findQidahenReachableRuntimeRegions, getQidahenDriveTigerConsentSelectionForCore, getQidahenGrantPardonSelectionFromInteraction, getQidahenHandLimitDiscardSelectionFromInteraction, getQidahenInternalDispatchSelectionFromInteraction, getQidahenKhanEdictSelectionFromInteraction, getQidahenMaShiTradeSelectionFromInteraction, getQidahenPendingTargetActionForCore, getQidahenPendingTargetActionFromInteraction, getQidahenPostBattleSelectionForCore, getQidahenPostBattleSelectionFromInteraction, getQidahenRecruitSelectionFromInteraction, getQidahenWheelDispatchSelectionFromInteraction, getQidahenWheelDispatchSelectionForCore, getQidahenMovementProfile } from './domain';
 import {
     getQidahenDiplomacySelectionForCore,
     getQidahenGrantPardonSelectionForCore,
@@ -88,6 +87,7 @@ import { QidahenFactionSelectionScreen } from './ui/QidahenFactionSelectionScree
 import { QidahenHoverTip, QidahenHoverTipBody } from './ui/QidahenHoverTip';
 import { QidahenInspectPanel, type QidahenInspectTarget } from './ui/QidahenInspectPanel';
 import { QidahenMapPopulationLayer, QIDAHEN_MAP_REGION_GEOMETRY, getQidahenPopulationPlacements } from './ui/QidahenMapPopulationLayer';
+import { layoutQidahenControlMarkers } from './ui/controlMarkerLayout';
 import { buildQidahenPopulationSites } from './ui/populationLayout';
 import { getArmyMapBounds, getArmyScreenScale, getArmyStackExtension, layoutQidahenFieldArmies, packExpandedArmiesWithinRegions } from './ui/fieldArmyLayout';
 import { fitRegionObjects } from './ui/regionObjectLayout';
@@ -100,6 +100,10 @@ import { QidahenSkipHandAction, QidahenWheelTurnControls } from './ui/QidahenWhe
 import { useQidahenTurnInput } from './ui/useQidahenTurnInput';
 import { resolveQidahenHandInteraction } from './ui/handInteractionView';
 import { UI_STYLE, UI_SURFACE } from './ui/qidahenTheme';
+import { QIDAHEN_OPTION_B_GEOMETRY } from './ui/hudOptionBLayout';
+import { CardPreviewFit, type QidahenMagnifyTarget } from './ui/CardPreviewFit';
+import { QidahenTopBar, QidahenKoreaZone } from './ui/QidahenTopBar';
+import { QidahenChronologyDrawer } from './ui/QidahenChronologyDrawer';
 import { resolveQidahenOperationPrompt } from './ui/operationPrompt';
 import {
     isQidahenWheelDispatchPaymentPending,
@@ -108,7 +112,6 @@ import {
     isQidahenWheelRecruitTrainPaymentPending,
 } from './domain/wheelRecruitTrain';
 
-type QidahenYearCardSlot = QidahenCore['yearCards'][number];
 import { getCurrentFactionId } from './domain/factionTurnAccessors';
 import {
     isQidahenTacticCardPlayableForPendingBattle,
@@ -162,7 +165,7 @@ import { QIDAHEN_AUDIO_CONFIG } from './audio.config';
 import { QIDAHEN_MANIFEST } from './manifest';
 import { QidahenBoardShell, type QidahenBoardLayoutConfig } from './QidahenBoardShell';
 import { MapViewportControls } from './ui/MapViewportControls';
-import { getQidahenMapWheelPlacement, QIDAHEN_PRINTED_WHEEL } from './ui/mapWheelPlacement';
+import { getQidahenHudWheelPlacement, QIDAHEN_PRINTED_WHEEL } from './ui/mapWheelPlacement';
 import { QidahenDebugConfig } from './debug-config';
 
 type Props = GameBoardProps<QidahenCore, QidahenCommandMap>;
@@ -442,9 +445,9 @@ const HAND_CARD_SELECTED_LIFT = 46;
 const HAND_CARD_SELECTED_SCALE = 1.055;
 const QIDAHEN_STAGE_BG = '#c8a970';
 const BOTTOM_DOCK_HEIGHT = CARD_DIMENSIONS.hand.height + HAND_CARD_SELECTED_LIFT + 4;
-const ACTIONS_DOCK_WIDTH = 350;
+const ACTIONS_DOCK_WIDTH = 368;
 const BATTLE_DOCK_WIDTH = 518;
-const ACTIONS_DOCK_RIGHT = 80;
+const ACTIONS_DOCK_RIGHT = QIDAHEN_OPTION_B_GEOMETRY.lowerRightDock.right;
 
 const getQidahenHandCardTutorialTargetId = (card: QidahenHandCard): string => (
     card.cardDefId ?? card.id
@@ -464,8 +467,9 @@ const getQidahenDirectHandActionIdsForFaction = (
         .map((card) => getQidahenDirectActionIdForHandCard(card))
         .filter((actionId): actionId is string => actionId != null),
 );
-const ACTIONS_DOCK_TOP = 276;
-const ACTIONS_DOCK_HEIGHT = 470;
+const ACTIONS_DOCK_TOP = 146;
+const ACTIONS_DOCK_BOTTOM = QIDAHEN_OPTION_B_GEOMETRY.lowerRightDock.bottom;
+const ACTIONS_DOCK_HEIGHT = 636;
 const ACTIONS_DOCK_LEFT = STAGE_WIDTH - ACTIONS_DOCK_RIGHT - ACTIONS_DOCK_WIDTH;
 const MAP_REGION_TIP_WIDTH = 252;
 const MAP_REGION_TIP_ACTION_GAP = 20;
@@ -612,11 +616,7 @@ const DEFAULT_QIDAHEN_MAP_VIEWPORT: QidahenMapViewport = {
     panX: -17,
     panY: 36,
 };
-const WHEEL_HUD_PLACEMENT = getQidahenMapWheelPlacement({
-    origin: { x: MAP_COVER_LEFT, y: MAP_COVER_TOP },
-    mapScale: MAP_COVER_SCALE,
-    initialView: DEFAULT_QIDAHEN_MAP_VIEWPORT,
-});
+const WHEEL_HUD_PLACEMENT = getQidahenHudWheelPlacement();
 
 const clampNumber = (value: number, min: number, max: number): number => (
     Math.min(max, Math.max(min, value))
@@ -793,25 +793,6 @@ const getQidahenFriendlyPostBattleTitle = (postBattleSelection: QidahenPostBattl
         : '战后选择'
 );
 
-const getAtlasFrame = (index: number, atlas: SpriteAtlasConfig): SpriteAtlasFrame => {
-    if ('frames' in atlas) {
-        if (atlas.frames.length === 0) {
-            return { x: 0, y: 0, width: atlas.imageW, height: atlas.imageH };
-        }
-        return atlas.frames[index % atlas.frames.length] ?? atlas.frames[0];
-    }
-
-    const safeIndex = index % (atlas.cols * atlas.rows);
-    const col = safeIndex % atlas.cols;
-    const row = Math.floor(safeIndex / atlas.cols);
-    return {
-        x: atlas.colStarts[col] ?? atlas.colStarts[0],
-        y: atlas.rowStarts[row] ?? atlas.rowStarts[0],
-        width: atlas.colWidths[col] ?? atlas.colWidths[0],
-        height: atlas.rowHeights[row] ?? atlas.rowHeights[0],
-    };
-};
-
 const describeAnnularSlice = (center: number, innerRadius: number, outerRadius: number, startAngle: number, endAngle: number) => {
     const outerStart = polarToPoint(center, outerRadius, startAngle);
     const outerEnd = polarToPoint(center, outerRadius, endAngle);
@@ -895,87 +876,6 @@ const getPendingCommittedTroopOptions = (pending: QidahenCore['pendingTargetActi
     return Array.from({ length: maxCommittedTroops }, (_, index) => index + 1);
 };
 
-const CardPreviewFit: React.FC<{
-    previewRef: CardPreviewRef;
-    locale?: string;
-    title: string;
-    width: number;
-    height: number;
-    rawWidth: number;
-    rawHeight: number;
-}> = ({ previewRef, locale, title, width, height, rawWidth, rawHeight }) => {
-    if (previewRef.type === 'atlas') {
-        const source = getCardAtlasSource(previewRef.atlasId, locale);
-        if (source) {
-            const frame = getAtlasFrame(previewRef.index, source.config);
-            const scale = Math.min(width / frame.width, height / frame.height);
-            const scaledWidth = frame.width * scale;
-            const scaledHeight = frame.height * scale;
-            const localizedPath = getLocalizedAssetPath(source.image, locale ?? 'zh-CN');
-            const urls = getOptimizedImageUrls(localizedPath);
-
-            return (
-                <div className="absolute inset-0 overflow-hidden" style={{ background: UI_STYLE.cardField }}>
-                    <div
-                        className="absolute overflow-hidden"
-                        data-card-atlas-frame="true"
-                        data-card-atlas-id={previewRef.atlasId}
-                        data-card-atlas-index={previewRef.index}
-                        title={title}
-                        style={{
-                            left: (width - scaledWidth) / 2,
-                            top: (height - scaledHeight) / 2,
-                            width: scaledWidth,
-                            height: scaledHeight,
-                        }}
-                    >
-                        <img
-                            src={urls.webp}
-                            alt={title}
-                            draggable={false}
-                            style={{
-                                display: 'block',
-                                width: source.config.imageW * scale,
-                                height: source.config.imageH * scale,
-                                maxWidth: 'none',
-                                transform: `translate(${-frame.x * scale}px, ${-frame.y * scale}px)`,
-                                transformOrigin: 'top left',
-                            }}
-                        />
-                    </div>
-                </div>
-            );
-        }
-    }
-
-    const scale = Math.min(width / rawWidth, height / rawHeight);
-    const scaledWidth = rawWidth * scale;
-    const scaledHeight = rawHeight * scale;
-
-    return (
-        <div className="absolute inset-0 overflow-hidden" style={{ background: UI_STYLE.cardField }}>
-            <CardPreview
-                previewRef={previewRef}
-                locale={locale}
-                title={title}
-                style={{
-                    width: rawWidth,
-                    height: rawHeight,
-                    transform: `translate(${(width - scaledWidth) / 2}px, ${(height - scaledHeight) / 2}px) scale(${scale})`,
-                    transformOrigin: 'top left',
-                }}
-            />
-        </div>
-    );
-};
-
-type QidahenMagnifyTarget = {
-    previewRef: CardPreviewRef;
-    title: string;
-    rawWidth: number;
-    rawHeight: number;
-};
-
 const QidahenMagnifiedCard: React.FC<{ target: QidahenMagnifyTarget; locale?: string }> = ({ target, locale }) => {
     const ref = target.previewRef;
     const source = ref.type === 'atlas' ? getCardAtlasSource(ref.atlasId, locale) : undefined;
@@ -1046,149 +946,6 @@ const StaticMapScene: React.FC<{ locale?: string }> = ({ locale }) => (
         placeholder={false}
     />
 );
-
-const PlayerChip: React.FC<{
-    faction: QidahenCore['factions'][QidahenFactionId];
-    current: boolean;
-    currentLabel?: string;
-    effectiveVp: number;
-    prestigeBonus: number;
-    onInspect: () => void;
-}> = ({ faction, current, currentLabel, effectiveVp, prestigeBonus, onInspect }) => {
-    const { t } = useTranslation('game-qidahen');
-    const tone = factionTone[faction.id];
-    const markedCharacters = faction.characters.filter((character) => character.defeatMarkers > 0);
-    const characterSummary = markedCharacters.length > 0
-        ? markedCharacters.map((character) => t('board.player.characterDefeatMarkers', {
-            name: character.name,
-            number: character.number,
-            count: character.defeatMarkers,
-            defaultValue: '{{name}}({{number}})败×{{count}}',
-        })).join(' / ')
-        : null;
-    return (
-        <button
-            type="button"
-            className="relative flex h-[58px] min-w-0 flex-1 items-center gap-2 overflow-hidden border px-2.5 text-left"
-            data-testid={`qidahen-player-${faction.id}`}
-            data-current={current ? 'true' : undefined}
-            onClick={onInspect}
-            style={{
-                borderColor: current ? tone.border : UI_STYLE.mapInk,
-                background: current ? UI_SURFACE.mapOpenPanelSelected : UI_SURFACE.mapOpenPanel,
-                color: UI_STYLE.ink,
-                boxShadow: current ? UI_SURFACE.mapOpenPanelShadow : '0 2px 7px rgba(56,35,15,0.08), inset 0 0 0 1px rgba(255,250,232,0.42)',
-                borderRadius: 10,
-            }}
-        >
-            <span
-                className="pointer-events-none absolute inset-y-0 left-0 w-[5px]"
-                style={{ background: current ? tone.border : 'rgba(210,183,117,0.72)' }}
-            />
-            <span className="pointer-events-none absolute inset-x-[16px] top-[3px] h-[1px]" style={{ background: 'rgba(232,200,133,0.34)' }} />
-            <OptimizedImage
-                src={tone.chip}
-                alt={faction.name}
-                className="h-9 w-9 shrink-0 rounded-full border object-cover"
-                style={{ borderColor: tone.border, boxShadow: '0 2px 6px rgba(56,35,15,0.18)' }}
-                draggable={false}
-                placeholder={false}
-            />
-            <div className="min-w-0 flex-1 text-[15px] font-black leading-none tracking-[0.02em]">
-                <div className="min-w-0 whitespace-nowrap">
-                    <span>{faction.name}</span>
-                    <span className="ml-2 text-[12px]" style={{ color: UI_STYLE.bronze }}>VP{effectiveVp}</span>
-                </div>
-                <div className="mt-1 flex items-center gap-2 whitespace-nowrap text-[12px]" style={{ color: UI_STYLE.bronze }}>
-                    <span>{faction.handCount}/{faction.handLimit}</span>
-                    {prestigeBonus > 0 ? (
-                        <span className="text-[11px]">
-                            {t('board.player.prestigeBonus', {
-                                bonus: prestigeBonus,
-                                defaultValue: '汉城+{{bonus}}',
-                            })}
-                        </span>
-                    ) : null}
-                </div>
-                {characterSummary ? (
-                    <div
-                        className="mt-1 truncate text-[11px] leading-none"
-                        data-testid={`qidahen-character-markers-${faction.id}`}
-                        style={{ color: UI_STYLE.mutedInk }}
-                    >
-                        {characterSummary}
-                    </div>
-                ) : null}
-            </div>
-            <div className="flex shrink-0 flex-col items-end gap-0.5">
-                {faction.defeatMarkers > 0 ? (
-                    <span
-                        className="grid h-[24px] min-w-[38px] shrink-0 place-items-center border px-1.5 text-[11px] font-black"
-                        style={{
-                            borderColor: UI_STYLE.mapInk,
-                            background: 'rgba(238, 210, 159, 0.78)',
-                            color: UI_STYLE.ink,
-                            boxShadow: `0 2px 5px ${UI_STYLE.shadowSoft}`,
-                            borderRadius: 2,
-                        }}
-                    >
-                        {t('board.player.defeatMarkers', {
-                            count: faction.defeatMarkers,
-                            defaultValue: '败×{{count}}',
-                        })}
-                    </span>
-                ) : null}
-                {current ? (
-                    <span
-                        className="grid h-[24px] min-w-[52px] shrink-0 place-items-center border px-1.5 text-[11px] font-black"
-                        style={{
-                            background: 'linear-gradient(180deg, rgba(216,123,82,0.78) 0%, rgba(180,76,54,0.72) 100%)',
-                            borderColor: UI_STYLE.mapInk,
-                            color: UI_STYLE.ink,
-                            boxShadow: `0 2px 5px ${UI_STYLE.cinnabarGlow}`,
-                            borderRadius: 2,
-                        }}
-                    >
-                        {currentLabel ?? t('board.player.current', { defaultValue: '当前' })}
-                    </span>
-                ) : null}
-            </div>
-        </button>
-    );
-};
-
-const PlayerFloat: React.FC<{
-    core: QidahenCore;
-    yearOpening?: boolean;
-    onInspectFaction: (factionId: QidahenFactionId) => void;
-}> = ({ core, yearOpening = false, onInspectFaction }) => {
-    const { t } = useTranslation('game-qidahen');
-    const prestigeBonusByFaction = getQidahenPrestigeBonusByFaction(core);
-    return (
-        <div
-            className="pointer-events-auto absolute left-[740px] top-[16px] z-40 flex w-[720px] gap-2"
-            data-testid="qidahen-player-float"
-            data-tutorial-id="qidahen-player-float"
-            data-ui-anchor="top-right"
-            style={{
-                left: 'calc(740px + var(--qidahen-mobile-edge-pull, 0px))',
-                top: 'calc(16px + var(--qidahen-mobile-top-inset, 0px))',
-            }}
-        >
-            {(['ming', 'mongol', 'jin'] as QidahenFactionId[]).map((id) => (
-                <PlayerChip
-                    key={id}
-                    faction={core.factions[id]}
-                    current={yearOpening ? core.currentFactionOrder[0] === id : core.currentPlayer === core.factions[id].playerId}
-                    currentLabel={yearOpening ? t('board.player.yearFirst') : undefined}
-                    effectiveVp={getQidahenEffectiveVpByFaction(core, id)}
-                    prestigeBonus={prestigeBonusByFaction[id]}
-                    onInspect={() => onInspectFaction(id)}
-                />
-            ))}
-        </div>
-    );
-};
 
 const MapToken: React.FC<{
     token: QidahenMapToken;
@@ -1275,48 +1032,48 @@ const MapToken: React.FC<{
     const pincerAdvanceTone = pincerAdvanceSelected
         ? {
             opacity: 1,
-            boxShadow: '0 0 0 1.5px rgba(42, 109, 48, 0.88), 0 0 8px rgba(124, 244, 134, 0.48)',
+            boxShadow: '0 0 0 2px rgba(232,200,133,0.92), 0 0 10px rgba(84,142,92,0.55)',
             filter: 'brightness(1.08) saturate(1.1)',
         }
         : pincerAdvanceSelectable
             ? {
                 opacity: 1,
-                boxShadow: '0 0 0 1px rgba(42, 109, 48, 0.72), 0 0 5px rgba(100, 220, 112, 0.32)',
+                boxShadow: '0 0 0 1.5px rgba(108,162,114,0.84), 0 0 7px rgba(84,142,92,0.38)',
                 filter: 'brightness(1.04) saturate(1.05)',
             }
             : undefined;
     const instigateDefectionTone = instigateDefectionSelectable
         ? {
             opacity: 1,
-            boxShadow: '0 0 0 1.5px rgba(42, 109, 48, 0.9), 0 0 8px rgba(124, 244, 134, 0.5)',
+            boxShadow: '0 0 0 2px rgba(116,174,122,0.88), 0 0 9px rgba(84,142,92,0.45)',
             filter: 'brightness(1.08) saturate(1.1)',
         }
         : undefined;
     const wuzhenChaohaTone = wuzhenChaohaSelectable
         ? {
             opacity: 1,
-            boxShadow: '0 0 0 1.5px rgba(42, 109, 48, 0.9), 0 0 8px rgba(124, 244, 134, 0.5)',
+            boxShadow: '0 0 0 2px rgba(116,174,122,0.88), 0 0 9px rgba(84,142,92,0.45)',
             filter: 'brightness(1.08) saturate(1.1)',
         }
-            : undefined;
+        : undefined;
     const grantPardonSourceTone = grantPardonSourceSelected
         ? {
             opacity: 1,
-            boxShadow: '0 0 0 3px rgba(255, 225, 145, 0.98), 0 0 16px rgba(118, 255, 141, 0.92), 0 0 30px rgba(255, 214, 102, 0.72)',
-            filter: 'brightness(1.2) saturate(1.2)',
+            boxShadow: '0 0 0 2.5px rgba(243,210,155,0.98), 0 0 14px rgba(185,146,72,0.72), 0 0 22px rgba(159,52,38,0.42)',
+            filter: 'brightness(1.16) saturate(1.14)',
         }
         : grantPardonSourceSelectable
             ? {
                 opacity: 1,
-                boxShadow: '0 0 0 2px rgba(138, 255, 152, 0.96), 0 0 12px rgba(105, 255, 128, 0.72)',
-                filter: 'brightness(1.1) saturate(1.14)',
+                boxShadow: '0 0 0 2px rgba(136,184,132,0.92), 0 0 10px rgba(84,142,92,0.55)',
+                filter: 'brightness(1.08) saturate(1.1)',
             }
             : undefined;
     const tutorialResultArtilleryTone = tutorialResultArtilleryFocus
         ? {
             opacity: 1,
-            boxShadow: '0 0 0 3px rgba(255, 226, 161, 0.98), 0 0 18px rgba(255, 214, 102, 0.9)',
-            filter: 'brightness(1.22) saturate(1.18)',
+            boxShadow: '0 0 0 2.5px rgba(243,210,155,0.98), 0 0 14px rgba(210,183,117,0.75)',
+            filter: 'brightness(1.18) saturate(1.12)',
         }
         : undefined;
     const resolvedSelectionTone = tutorialResultArtilleryTone ?? grantPardonSourceTone ?? wuzhenChaohaTone ?? instigateDefectionTone ?? pincerAdvanceTone ?? pendingCommittedTone;
@@ -1324,7 +1081,7 @@ const MapToken: React.FC<{
     const resolvedBoxShadow = tutorialRecommended && pendingCommittedSelectable && !pendingCommittedSelected
         ? `0 0 0 ${3 * tokenScale}px #fff8dc, 0 0 0 ${5 * tokenScale}px #443020`
         : pendingCommittedSelectable && !pendingCommittedSelected
-            ? `0 0 0 ${2 * tokenScale}px #8cf694, 0 0 ${8 * tokenScale}px rgba(100, 220, 112, 0.7)`
+            ? `0 0 0 ${2 * tokenScale}px rgba(150,202,144,0.92), 0 0 ${8 * tokenScale}px rgba(84,142,92,0.55)`
             : resolvedSelectionTone?.boxShadow ?? (dispatchSource ? `0 0 0 ${1.5 * tokenScale}px #d8c38d` : undefined);
     const stackCount = stackSize;
     const idleOutline = tokenScale < 1
@@ -1630,13 +1387,21 @@ const MapSceneLayer: React.FC<{
                 'qidahen-discard-anchor', 'qidahen-wheel-recruit-train-selection'];
             // 提示锚在兵牌上时由提示层避让对象，避免面板和提示互相追逐。
             if (!tutorialMapTokenFocusId) overlaySelectors.push('tutorial-overlay-card');
+            const expandTrainingSelectionRect = (element: Element) => {
+                const rect = element.getBoundingClientRect();
+                if (rect.width <= 0 || rect.height <= 0) return null;
+                if (element.getAttribute('data-testid') === 'qidahen-wheel-recruit-train-selection') {
+                    return new DOMRect(rect.left - 28, rect.top - 28, rect.width + 56, rect.height + 56);
+                }
+                return rect;
+            };
             const overlays = [...document.querySelectorAll(overlaySelectors.map(id => `[data-testid="${id}"]`).join(', '))]
-                .map(element => element.getBoundingClientRect()).filter(rect => rect.width > 0 && rect.height > 0).map(toMap);
+                .map(expandTrainingSelectionRect).filter((rect): rect is DOMRect => rect !== null).map(toMap);
             // 手牌容器包含大片透明区；地图对象只避让实际露出的牌，而不是整个容器。
             const preciseSelectors = overlaySelectors.filter(id => id !== 'qidahen-hand-zone')
                 .map(id => `[data-testid="${id}"]`).concat('[data-testid^="qidahen-hand-card-shell-"]');
             const preciseOverlays = [...document.querySelectorAll(preciseSelectors.join(', '))]
-                .map(element => element.getBoundingClientRect()).filter(rect => rect.width > 0 && rect.height > 0).map(toMap);
+                .map(expandTrainingSelectionRect).filter((rect): rect is DOMRect => rect !== null).map(toMap);
             // 当前决策兵牌和推荐标签属于对应地区；别的地区面板不得盖住它们，自己的面板不能把它们当障碍。
             const protectedOverlays = Array.from(document.querySelectorAll('[data-testid="qidahen-map-tutorial-recommendation"], [data-qidahen-map-protected-token="true"]')).flatMap(element => {
                 const rect = element.getBoundingClientRect();
@@ -1652,7 +1417,7 @@ const MapSceneLayer: React.FC<{
         const frame = requestAnimationFrame(measure);
         window.addEventListener('resize', measure);
         return () => { cancelAnimationFrame(frame); window.removeEventListener('resize', measure); };
-    }, [viewport.zoom, viewport.panX, viewport.panY, tutorialStepId, tutorialMapTokenFocusId]);
+    }, [viewport.zoom, viewport.panX, viewport.panY, tutorialStepId, tutorialMapTokenFocusId, core.wheelRecruitTrainProgress?.phase]);
     const interiorSites = React.useMemo(() => runtimeRegionOwnership
         ? buildQidahenPopulationSites(runtimeRegionOwnership, QIDAHEN_MAP_WIDTH, QIDAHEN_MAP_HEIGHT, QIDAHEN_MAP_REGION_GEOMETRY)
         : new Map(), [runtimeRegionOwnership]);
@@ -1679,10 +1444,24 @@ const MapSceneLayer: React.FC<{
     if (selectableArmyRegionIds.size === 0) selectionEntryZoom.current = viewport.zoom;
     const armyScreenScale = Math.max(getArmyScreenScale(viewport.zoom, selectionEntryZoom.current),
         64 / (26 * mapBaseScreenScale * viewport.zoom));
-    const visualMapTokens = React.useMemo(() => core.mapTokens.filter(token => token.type !== 'control').map(token => {
-        if (token.type !== 'army' || selectableArmyRegionIds.size === 0) return token;
-        return { ...token, size: (token.size ?? 26) * armyScreenScale };
-    }), [core.mapTokens, selectableArmyRegionIds, armyScreenScale]);
+    const redundantVassalMarkerIds = React.useMemo(() => new Set(
+        core.regions
+            .filter(region => !region.isLogicalRegion
+                && region.controller !== 'neutral'
+                && region.diplomacyMarkerSide === 'vassal'
+                && region.diplomacyMarkerFaction === region.controller)
+            .map(region => `diplomacy-marker-${region.id}`),
+    ), [core.regions]);
+    const visualMapTokens = React.useMemo(() => {
+        // 附庸区已有 controller 主控制章时，隐藏与其同图案同阵营的重复附庸副章；外交友好标记仍保留。
+        const scaledTokens = core.mapTokens
+            .filter(token => !redundantVassalMarkerIds.has(token.id))
+            .map(token => {
+                if (token.type !== 'army' || selectableArmyRegionIds.size === 0) return token;
+                return { ...token, size: (token.size ?? 26) * armyScreenScale };
+            });
+        return layoutQidahenControlMarkers(scaledTokens, interiorSites, QIDAHEN_MAP_WIDTH, QIDAHEN_MAP_HEIGHT).tokens;
+    }, [core.mapTokens, redundantVassalMarkerIds, selectableArmyRegionIds, armyScreenScale, interiorSites]);
     const choiceTokenIds = React.useMemo(() => new Set([
         ...turnSelectableTokenIds,
         ...(core.pincerAdvanceSelection?.choices.map(choice => choice.tokenId) ?? []),
@@ -2855,7 +2634,7 @@ const MapSceneLayer: React.FC<{
                                 const region = core.regions.find(item => item.id === token.regionId);
                                 return region ? [region.name, region.controlLabel].filter(Boolean).join(' · ') : undefined;
                             })() : undefined}
-                            onExpandStack={!individual && token.regionId && (choosingDispatchSource || token.regionId !== turnDispatchSourceRegionId)
+                            onExpandStack={!individual && token.type === 'army' && token.regionId && (choosingDispatchSource || token.regionId !== turnDispatchSourceRegionId)
                                 && (overflowRegionSet.has(token.regionId) || stackSizeFor(token.id) > 1)
                                 ? () => overflowDialog.open(token.regionId!) : undefined}
                             expandBeforeSelection={!individual && !!token.regionId && overflowRegionSet.has(token.regionId)
@@ -2907,7 +2686,6 @@ const MapSceneLayer: React.FC<{
             contentClassName="absolute inset-0"
             containerTestId="qidahen-map-layer"
             contentTestId="qidahen-map-viewport-content"
-            scaleTestId="qidahen-map-scale"
             initialScale={DEFAULT_QIDAHEN_MAP_VIEWPORT.zoom}
             minScale={QIDAHEN_MAP_MIN_ZOOM}
             maxScale={QIDAHEN_MAP_MAX_ZOOM}
@@ -2934,7 +2712,8 @@ const MapSceneLayer: React.FC<{
             getZoomAnchorPosition={resolveMapZoomAnchorPosition}
             wheelZoomFactor={1.14}
             renderContentTransform={false}
-            scaleBadgeClassName="border-[#3f2d18] bg-[rgba(24,16,9,0.88)] text-[#f4dfad]"
+            scaleBadgeClassName="hidden"
+            scaleBadgeStyle={{ display: 'none' }}
             ariaLabel={t('board.map.regionSelectionAria', { defaultValue: '七大恨地图区域选择' })}
             containerProps={{
                 'data-tutorial-id': 'qidahen-map-layer',
@@ -3615,12 +3394,25 @@ const DeckStack: React.FC<{
                 ) : null}
                 <div
                     data-qidahen-deck-label
-                    className="pointer-events-none absolute left-2 top-2 border-2 px-2 py-0.5 text-[12px] font-black tracking-[0.08em]"
-                    style={{ color: tone === 'red' ? '#f4d0a0' : UI_STYLE.mapIvory, borderColor: UI_STYLE.mapInk, background: tone === 'red' ? UI_SURFACE.mapPanelSelected : UI_SURFACE.mapPanel, borderRadius: 2, boxShadow: UI_SURFACE.mapPanelInset }}
+                    className="pointer-events-none absolute bottom-2 left-1.5 right-[50px] truncate rounded-[4px] border px-2 py-0.5 text-[11px] font-bold tracking-[0.04em]"
+                    style={{
+                        color: tone === 'red' ? '#f4d0a0' : '#f5ebd2',
+                        borderColor: tone === 'red' ? 'rgba(223,186,122,0.48)' : 'rgba(197,160,96,0.42)',
+                        background: tone === 'red' ? 'rgba(138,34,24,0.92)' : 'rgba(20,12,9,0.92)',
+                        boxShadow: '0 4px 10px rgba(0,0,0,0.45)',
+                    }}
                 >
                     {label}
                 </div>
-                <div className="pointer-events-none absolute bottom-2 right-2 grid h-[40px] w-[40px] place-items-center rounded-full border-2 text-[17px] font-black" style={{ borderColor: border, color: text, background: 'rgba(248,237,206,0.96)', boxShadow: `0 3px 8px ${UI_STYLE.shadowSoft}` }}>
+                <div
+                    className="pointer-events-none absolute bottom-2 right-2 grid h-[36px] min-w-[36px] place-items-center rounded-full border px-1 text-[15px] font-bold tabular-nums"
+                    style={{
+                        borderColor: tone === 'red' ? '#dfba7a' : '#c5a060',
+                        color: '#ffffff',
+                        background: tone === 'red' ? '#b93b2a' : '#140c09',
+                        boxShadow: '0 4px 10px rgba(0,0,0,0.55)',
+                    }}
+                >
                     {count}
                 </div>
             </div>
@@ -3725,6 +3517,7 @@ const WheelPanel: React.FC<{
                 role="img"
                 aria-label={t('board.wheel.aria', { defaultValue: '七大恨行动轮盘' })}
                 data-testid="qidahen-action-wheel-asset"
+                style={{ filter: 'drop-shadow(0 12px 24px rgba(8,5,2,0.58))' }}
             >
                 <svg
                     viewBox={`0 0 ${WHEEL_VIEW} ${WHEEL_VIEW}`}
@@ -3759,7 +3552,8 @@ const WheelPanel: React.FC<{
                             <circle cx={WHEEL_CENTER} cy={WHEEL_CENTER} r={WHEEL_OUTER_RADIUS - 7} />
                         </clipPath>
                     </defs>
-                    <circle cx={WHEEL_CENTER} cy={WHEEL_CENTER} r={WHEEL_OUTER_RADIUS - 4} fill="url(#qidahen-wheel-paper)" stroke="#1f160f" strokeWidth="6" />
+                    <circle cx={WHEEL_CENTER} cy={WHEEL_CENTER} r={WHEEL_OUTER_RADIUS - 4} fill="url(#qidahen-wheel-paper)" stroke="#23180f" strokeWidth="6" />
+                    <circle cx={WHEEL_CENTER} cy={WHEEL_CENTER} r={WHEEL_OUTER_RADIUS - 8} fill="none" stroke="rgba(210,183,117,0.45)" strokeWidth="1.2" />
                     <circle
                         cx={WHEEL_CENTER}
                         cy={WHEEL_CENTER}
@@ -3778,12 +3572,12 @@ const WheelPanel: React.FC<{
                         const activeTarget = index === activeMoveTargetIndex;
                         const labelPoint = polarToPoint(WHEEL_CENTER, WHEEL_LABEL_RADIUS, sector.angle);
                         const currentAction = current && currentActionSelectable;
-                        const labelClassName = currentAction || primaryTarget
-                            ? 'fill-[#f5f2df]'
+                        const labelClassName = currentAction || primaryTarget || selectedTarget
+                            ? 'fill-[#fff6df]'
                             : secondaryCandidate
-                                ? 'fill-[rgba(225,242,218,0.72)]'
+                                ? 'fill-[#efe4c5]'
                                 : candidateTarget && emphasized
-                                    ? 'fill-[#f5f2df]'
+                                    ? 'fill-[#fff6df]'
                                     : 'fill-[#241b14]';
                         const labelFontSize = currentAction || primaryTarget || selectedTarget || activeTarget ? 16 : 14;
                         const labelFontWeight = currentAction || primaryTarget || (candidateTarget && emphasized && primaryMove == null) ? 900 : 650;
@@ -3800,48 +3594,48 @@ const WheelPanel: React.FC<{
                             >
                                 <path
                                     d={describeAnnularSlice(WHEEL_CENTER, WHEEL_INNER_RADIUS, WHEEL_OUTER_RADIUS - 16, sector.angle - 180 / WHEEL_SECTORS.length, sector.angle + 180 / WHEEL_SECTORS.length)}
-                                    fill={currentAction ? 'rgba(53,124,65,0.58)' : selectedTarget
-                                        ? 'rgba(168,41,31,0.72)'
+                                    fill={currentAction ? 'rgba(67,114,80,0.62)' : selectedTarget
+                                        ? 'rgba(159,52,38,0.78)'
                                         : primaryTarget
                                             ? activeTarget
-                                                ? 'rgba(78, 156, 83, 0.72)'
-                                                : 'rgba(53, 124, 65, 0.58)'
+                                                ? 'rgba(79,131,92,0.76)'
+                                                : 'rgba(63,110,76,0.62)'
                                             : secondaryCandidate
                                                 ? activeTarget
-                                                    ? 'rgba(78, 156, 83, 0.24)'
-                                                    : 'rgba(53, 124, 65, 0.14)'
+                                                    ? 'rgba(79,131,92,0.32)'
+                                                    : 'rgba(63,110,76,0.2)'
                                                 : candidateTarget && emphasized
                                             ? activeTarget
-                                                ? 'rgba(78, 156, 83, 0.52)'
-                                                : 'rgba(53, 124, 65, 0.42)'
+                                                ? 'rgba(79,131,92,0.62)'
+                                                : 'rgba(63,110,76,0.48)'
                                             : current
-                                                ? 'rgba(182,145,76,0.18)'
+                                                ? 'rgba(197,160,96,0.28)'
                                                 : index % 2 === 0
-                                                    ? 'rgba(54,52,43,0.18)'
-                                                    : 'rgba(105,93,68,0.14)'}
-                                    stroke={currentAction ? 'rgba(140,230,153,0.94)' : selectedTarget
+                                                    ? 'rgba(54,48,38,0.2)'
+                                                    : 'rgba(116,100,72,0.16)'}
+                                    stroke={currentAction ? 'rgba(229,205,143,0.92)' : selectedTarget
                                         ? 'rgba(246,214,149,0.98)'
                                         : primaryTarget
                                             ? activeTarget
-                                                ? 'rgba(241, 255, 208, 1)'
-                                                : 'rgba(216, 255, 190, 0.98)'
+                                                ? 'rgba(248,233,190,1)'
+                                                : 'rgba(232,208,148,0.96)'
                                             : secondaryCandidate
                                                 ? activeTarget
-                                                    ? 'rgba(181, 236, 180, 0.62)'
-                                                    : 'rgba(140, 230, 153, 0.34)'
+                                                    ? 'rgba(218,198,145,0.68)'
+                                                    : 'rgba(210,183,117,0.4)'
                                                 : candidateTarget && emphasized
                                             ? activeTarget
-                                                ? 'rgba(241, 255, 208, 0.98)'
-                                                : 'rgba(140, 230, 153, 0.94)'
-                                            : 'rgba(32,23,15,0.56)'}
+                                                ? 'rgba(248,233,190,0.96)'
+                                                : 'rgba(229,205,143,0.9)'
+                                            : 'rgba(32,23,15,0.52)'}
                                     strokeWidth={currentAction ? 2.5 : selectedTarget
-                                        ? 4
+                                        ? 3.8
                                         : primaryTarget
-                                            ? activeTarget ? 4.5 : 4
+                                            ? activeTarget ? 4 : 3.5
                                             : secondaryCandidate
                                                 ? activeTarget ? 2 : 1.2
                                                 : candidateTarget && emphasized
-                                                    ? (activeTarget ? 4 : 3)
+                                                    ? (activeTarget ? 3.5 : 2.8)
                                                     : 0.9}
                                     strokeLinejoin="round"
                                 />
@@ -4118,168 +3912,6 @@ const WheelPanel: React.FC<{
     );
 };
 
-const YearCardSlot: React.FC<{
-    card: QidahenYearCardSlot;
-    locale?: string;
-    onMagnify?: (target: QidahenMagnifyTarget) => void;
-}> = ({ card, locale, onMagnify }) => (
-    <button
-        type="button"
-        className="relative overflow-hidden transition-transform duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-[#b83b27]/30"
-        data-testid={`qidahen-year-card-slot-${card.id}`}
-        data-tutorial-id={`qidahen-year-card-slot-${card.id}`}
-        onClick={() => onMagnify?.({
-            previewRef: card.previewRef,
-            title: card.label,
-            rawWidth: CARD_DIMENSIONS.year.rawWidth,
-            rawHeight: CARD_DIMENSIONS.year.rawHeight,
-        })}
-        style={{
-            width: CARD_DIMENSIONS.year.width,
-            height: CARD_DIMENSIONS.year.height,
-            background: 'transparent',
-            boxShadow: '0 8px 16px rgba(56,35,15,0.18)',
-            borderRadius: 7,
-        }}
-    >
-        <CardPreviewFit
-            previewRef={card.previewRef}
-            locale={locale}
-            title={card.label}
-            width={CARD_DIMENSIONS.year.width}
-            height={CARD_DIMENSIONS.year.height}
-            rawWidth={CARD_DIMENSIONS.year.rawWidth}
-            rawHeight={CARD_DIMENSIONS.year.rawHeight}
-        />
-    </button>
-);
-
-const ChronologyZone: React.FC<{
-    cards: QidahenYearCardSlot[];
-    locale?: string;
-    onMagnify?: (target: QidahenMagnifyTarget) => void;
-    children?: React.ReactNode;
-}> = ({ cards, locale, onMagnify, children }) => (
-    <div
-        className="pointer-events-auto absolute left-[80px] top-[542px] z-20"
-        data-testid="qidahen-chronology-zone"
-        data-tutorial-id="qidahen-chronology-zone"
-        data-ui-anchor="left-middle"
-        style={{ top: 'var(--qidahen-mobile-chronology-top, 542px)' }}
-    >
-        <div className="flex items-end gap-3">
-            {cards.slice(0, 2).map((card) => (
-                <YearCardSlot key={card.id} card={card} locale={locale} onMagnify={onMagnify} />
-            ))}
-        </div>
-        {children ? <div className="absolute left-full top-0 ml-3" data-testid="qidahen-chronology-choice" style={{ width: CARD_DIMENSIONS.year.width * 2 + 12 }}>{children}</div> : null}
-    </div>
-);
-
-const KoreaRailItem: React.FC<{
-    src?: string;
-    previewRef?: CardPreviewRef;
-    label: string;
-    count: number;
-    locale?: string;
-    tone?: 'ink' | 'red';
-    testId: string;
-}> = ({ src, previewRef, label, count, locale, tone = 'ink', testId }) => {
-    const accent = tone === 'red' ? UI_STYLE.cinnabar : UI_STYLE.bronze;
-    const countColor = tone === 'red' ? UI_STYLE.cinnabar : UI_STYLE.ink;
-    const thumbnail = CARD_DIMENSIONS.koreaRailThumbnail;
-
-    return (
-        <div
-            className="relative flex h-[66px] w-[156px] items-center gap-2 overflow-hidden border-[2px] px-2 py-1.5"
-            data-testid={testId}
-            data-qidahen-korea-rail-item
-            aria-label={`${label} ${count}`}
-            style={{
-                borderColor: 'rgba(49,35,21,0.5)',
-                background: tone === 'red' ? 'rgba(78,35,28,0.76)' : 'rgba(34,24,16,0.72)',
-                boxShadow: '0 2px 0 rgba(7,5,3,0.55), 0 8px 14px rgba(22,14,8,0.26), inset 0 0 0 1px rgba(232,200,133,0.18)',
-                borderRadius: 4,
-            }}
-        >
-            <div
-                className="relative shrink-0 overflow-hidden border"
-                style={{
-                    width: thumbnail.width,
-                    height: thumbnail.height,
-                    borderColor: accent,
-                    background: UI_STYLE.cardField,
-                    boxShadow: '0 4px 8px rgba(0,0,0,0.18)',
-                    borderRadius: 3,
-                }}
-            >
-                {previewRef ? (
-                    <CardPreviewFit
-                        previewRef={previewRef}
-                        locale={locale}
-                        title={label}
-                        width={thumbnail.width}
-                        height={thumbnail.height}
-                        rawWidth={thumbnail.rawWidth}
-                        rawHeight={thumbnail.rawHeight}
-                    />
-                ) : src ? (
-                    <OptimizedImage src={src} alt={label} className="h-full w-full object-cover" draggable={false} placeholder={false} />
-                ) : null}
-            </div>
-            <div className="min-w-0 flex-1">
-                <div className="truncate text-[12px] font-black leading-4" style={{ color: UI_STYLE.mapIvory }}>
-                    {label}
-                </div>
-                <div className="mt-1 h-[3px] w-full" style={{ background: `linear-gradient(90deg, ${accent}, transparent)` }} />
-            </div>
-            <div
-                className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full border-2 text-[13px] font-black"
-                style={{
-                    borderColor: accent,
-                    color: countColor,
-                    background: 'rgba(248,237,206,0.96)',
-                    boxShadow: `0 3px 8px ${UI_STYLE.shadowSoft}`,
-                }}
-            >
-                {count}
-            </div>
-        </div>
-    );
-};
-
-const KoreaZone: React.FC<{
-    core: QidahenCore;
-    locale?: string;
-}> = ({ core, locale }) => {
-    const { t } = useTranslation('game-qidahen');
-
-    return (
-        <div
-            className="pointer-events-none absolute right-[50px] top-[104px] z-20 flex flex-col gap-2"
-            data-testid="qidahen-korea-zone"
-            data-ui-anchor="right-deck-slot"
-            data-qidahen-korea-zone-layout="desktop-rail"
-            style={{ top: 'calc(104px + var(--qidahen-mobile-top-inset, 0px))' }}
-        >
-            <KoreaRailItem
-                src={ASSETS.koreaCard}
-                label={t('board.korea.drawPile', { defaultValue: '朝鲜牌库' })}
-                count={core.koreaDeckCount}
-                testId="qidahen-korea-draw-pile"
-            />
-            <KoreaRailItem
-                previewRef={core.koreaDiscardPreviewRef}
-                locale={locale}
-                label={t('board.korea.discardPile', { defaultValue: '朝鲜弃牌' })}
-                count={core.koreaDiscardCount}
-                tone="red"
-                testId="qidahen-korea-discard-pile"
-            />
-        </div>
-    );
-};
-
 const ActionsZone: React.FC<{
     core: QidahenCore;
     canRespondToBattle: boolean;
@@ -4324,6 +3956,9 @@ const ActionsZone: React.FC<{
     pendingCommittedTroops?: number;
     onSelectPendingCommittedTroops: (committedTroops: number) => void;
     onResolvePendingAction: (choiceValue: QidahenPendingTargetChoiceValue, attackerCasualtyPriority?: QidahenCasualtyPriority, defenderCasualtyPriority?: QidahenCasualtyPriority, committedTroops?: number) => void;
+    selectedTacticCard?: QidahenHandCard | null;
+    onPlaySelectedTacticCard?: (cardId: string) => void;
+    onClearSelectedTacticCard?: () => void;
     onResolvePincerAdvance: () => void;
     onCancelPincerAdvance: () => void;
     onResolveInfantryCavalryCombined: (mode: 'withdraw-cavalry' | 'joint-attack') => void;
@@ -4333,7 +3968,7 @@ const ActionsZone: React.FC<{
     onResolveWheelRecruitTrainChoice: (choiceId: string) => void;
     onReturnToWheel?: () => void;
     isTutorialCommandAllowed?: (commandType: string, targetId?: string) => boolean;
-}> = ({ core, canRespondToBattle, battlePresentation, primaryStageMode, isTutorialActive, tutorialStepId, tutorialInfoStepActive, tutorialHighlightTarget, tutorialAllowedTargets, tutorialRecommendedTargets, tutorialHighlightsSeasonSummary, actionPaymentPreviewVisible, handLimitDiscardSelection, internalDispatchSelection, recruitSelection, grantPardonSelection, maShiTradeSelection, khanEdictSelection, diplomacySelection, driveTigerConsentSelection,  wheelDispatchSelection, pendingTargetAction, postBattleSelection, onExecuteAction, onSelectRegion, onResolveRecruitChoice, onResolveGrantPardonChoice, selectedGaoDiChoiceId, onResolveGaoDiDispatch, selectedInternalDispatchChoiceId, onResolveInternalDispatch, onClearInternalDispatchChoice, onResolveMaShiTradeChoice, onResolveKhanEdictChoice, onResolveDiplomacyChoice, onResolveDriveTigerConsent,    pendingCommittedTroops, onSelectPendingCommittedTroops, onResolvePendingAction, onResolvePincerAdvance, onCancelPincerAdvance, onResolveInfantryCavalryCombined, onCancelInstigateDefection, onCancelWuzhenChaoha, onResolvePostBattleDecision, onResolveWheelRecruitTrainChoice, onReturnToWheel, isTutorialCommandAllowed }) => {
+}> = ({ core, canRespondToBattle, battlePresentation, primaryStageMode, isTutorialActive, tutorialStepId, tutorialInfoStepActive, tutorialHighlightTarget, tutorialAllowedTargets, tutorialRecommendedTargets, tutorialHighlightsSeasonSummary, actionPaymentPreviewVisible, handLimitDiscardSelection, internalDispatchSelection, recruitSelection, grantPardonSelection, maShiTradeSelection, khanEdictSelection, diplomacySelection, driveTigerConsentSelection,  wheelDispatchSelection, pendingTargetAction, postBattleSelection, onExecuteAction, onSelectRegion, onResolveRecruitChoice, onResolveGrantPardonChoice, selectedGaoDiChoiceId, onResolveGaoDiDispatch, selectedInternalDispatchChoiceId, onResolveInternalDispatch, onClearInternalDispatchChoice, onResolveMaShiTradeChoice, onResolveKhanEdictChoice, onResolveDiplomacyChoice, onResolveDriveTigerConsent,    pendingCommittedTroops, onSelectPendingCommittedTroops, onResolvePendingAction, selectedTacticCard = null, onPlaySelectedTacticCard, onClearSelectedTacticCard, onResolvePincerAdvance, onCancelPincerAdvance, onResolveInfantryCavalryCombined, onCancelInstigateDefection, onCancelWuzhenChaoha, onResolvePostBattleDecision, onResolveWheelRecruitTrainChoice, onReturnToWheel, isTutorialCommandAllowed }) => {
     const { animationComplete, isPendingAnimation, previousStep } = useTutorial();
     React.useEffect(() => {
         if (isPendingAnimation && battlePresentation.rolls && !battlePresentation.active) animationComplete();
@@ -4473,28 +4108,32 @@ const ActionsZone: React.FC<{
 
     return (
         <div
-            className="pointer-events-auto absolute z-40 flex flex-col items-end"
+            className="pointer-events-auto absolute z-40 flex flex-col items-end justify-end"
             data-testid="qidahen-actions-zone"
             data-tutorial-id="qidahen-actions-zone"
-            data-ui-anchor="right-middle"
+            data-ui-anchor="right-bottom"
             style={{
-                left: `calc(${ACTIONS_DOCK_LEFT + (showBattleLineup ? ACTIONS_DOCK_WIDTH + 12 - BATTLE_DOCK_WIDTH : 0)}px + var(--qidahen-mobile-edge-pull, 0px))`,
-                top: ACTIONS_DOCK_TOP,
+                right: `calc(${ACTIONS_DOCK_RIGHT}px - var(--qidahen-mobile-edge-pull, 0px))`,
+                bottom: `calc(${ACTIONS_DOCK_BOTTOM}px + var(--qidahen-mobile-bottom-inset, 0px))`,
                 width: showBattleLineup ? BATTLE_DOCK_WIDTH : suppressPassiveActionContext ? ACTIONS_DOCK_WIDTH + 12 : ACTIONS_DOCK_WIDTH,
-                height: wheelRecruitTrainProgress && wheelRecruitTrainProgress.phase !== 'payment' ? 'auto'
-                    : expandedSelectionPanel ? STAGE_HEIGHT - ACTIONS_DOCK_TOP - CARD_DIMENSIONS.deck.height - MOBILE_LANDSCAPE_BOTTOM_DOCK_INSET - 24 : ACTIONS_DOCK_HEIGHT,
+                maxHeight: wheelRecruitTrainProgress && wheelRecruitTrainProgress.phase !== 'payment'
+                    ? 'none'
+                    : expandedSelectionPanel
+                        ? STAGE_HEIGHT - QIDAHEN_OPTION_B_GEOMETRY.topBarHeight - ACTIONS_DOCK_BOTTOM - 24
+                        : QIDAHEN_OPTION_B_GEOMETRY.lowerRightDock.maxHeight,
             }}
         >
-            <div ref={actionSlotRef} className={`min-h-0 pr-1 ${wheelRecruitTrainProgress && wheelRecruitTrainProgress.phase !== 'payment' ? 'flex-none flex flex-col overflow-visible' : 'flex-1 overflow-y-auto'}`} data-testid="qidahen-action-slot">
+            <div ref={actionSlotRef} className={`min-h-0 max-h-full pr-1 ${wheelRecruitTrainProgress && wheelRecruitTrainProgress.phase !== 'payment' ? 'flex-none flex flex-col overflow-visible' : 'flex-1 overflow-y-auto'}`} data-testid="qidahen-action-slot">
             {onReturnToWheel ? <button type="button" onClick={onReturnToWheel} data-testid="qidahen-return-to-wheel"
-                className="mb-2 min-h-11 rounded border border-[#c7a26b] bg-[#f2e5c6] px-3 py-2 text-[15px] font-bold text-[#423118]">
+                className="mb-2 min-h-10 rounded-[5px] border px-3 py-1.5 text-[14px] font-bold transition hover:brightness-110"
+                style={{ borderColor: UI_STYLE.goldRimSoft, background: UI_SURFACE.ghostBronzeBtn, color: UI_STYLE.mapIvory }}>
                 {t('board.actions.returnToWheel', { defaultValue: '返回轮盘行动' })}
             </button> : null}
             {core.victoryStatus ? (
                 <div
-                    className="mb-3 max-w-[420px] border-[3px] px-3 py-2 text-[14px] font-black leading-5"
+                    className="mb-3 max-w-[420px] rounded-[8px] border px-3.5 py-2.5 text-[14px] font-black leading-5"
                     data-testid="qidahen-victory-status"
-                    style={{ borderColor: UI_STYLE.cinnabar, background: UI_SURFACE.mapPanelSelected, color: UI_STYLE.mapIvory, boxShadow: `${UI_SURFACE.mapPanelShadow}, ${UI_SURFACE.mapPanelInset}`, borderRadius: 3 }}
+                    style={{ borderColor: UI_STYLE.cinnabarRim, background: UI_SURFACE.imperialChipActive, color: '#fff3d6', boxShadow: '0 10px 22px rgba(10,6,3,0.44), inset 0 1px 0 rgba(255,236,196,0.16)' }}
                 >
                     <div>{t('board.actions.victoryAchieved', {
                         winnerName: core.victoryStatus.winnerName,
@@ -4505,28 +4144,27 @@ const ActionsZone: React.FC<{
                                 : t('board.actions.victory.prestige', { defaultValue: '威望胜利' }),
                         defaultValue: '{{winnerName}} 已达成{{condition}}',
                     })}</div>
-                    <div className="mt-1 text-[14px]" style={{ color: '#f3d1a5' }}>
+                    <div className="mt-1 text-[13px] font-semibold" style={{ color: '#f3d1a5' }}>
                         {core.victoryStatus.detail}
                     </div>
                 </div>
             ) : null}
             {showFortificationStrip ? (
                 <div
-                    className="mb-3 flex flex-wrap items-center justify-end gap-2"
+                    className="mb-2.5 flex flex-wrap items-center justify-end gap-1.5"
                     data-testid="qidahen-fortification-strip"
                 >
                     {core.fortifications.map((fortification) => (
                         <div
                             key={fortification.id}
-                            className="border-[2px] px-2 py-1 text-[14px] font-black leading-4"
+                            className="rounded-[5px] border px-2.5 py-1 text-[12px] font-black leading-4"
                             title={fortification.ruleNote}
                             data-testid={`qidahen-fortification-${fortification.id}`}
                             style={{
-                                borderColor: UI_STYLE.mapInk,
-                                background: fortification.ruined ? UI_SURFACE.mapPanelSelected : UI_SURFACE.mapPanel,
-                                color: fortification.ruined ? '#f6d5a8' : UI_STYLE.mapIvory,
-                                boxShadow: `${UI_SURFACE.mapPanelShadow}, ${UI_SURFACE.mapPanelInset}`,
-                                borderRadius: 3,
+                                borderColor: fortification.ruined ? 'rgba(218,120,98,0.58)' : UI_STYLE.goldRimSoft,
+                                background: fortification.ruined ? UI_SURFACE.imperialChipActive : UI_SURFACE.ebonyDrawer,
+                                color: fortification.ruined ? '#ffd6be' : UI_STYLE.mapIvory,
+                                boxShadow: '0 4px 10px rgba(10,6,3,0.3)',
                             }}
                         >
                             {t('board.actions.fortificationStatus', {
@@ -4550,12 +4188,12 @@ const ActionsZone: React.FC<{
                 canChoose={id => isTutorialCommandAllowed?.(QIDAHEN_COMMANDS.RESOLVE_WHEEL_RECRUIT_TRAIN_CHOICE, id) ?? true} />
             {!hasMilitaryFarmMapFeedback && !hideWheelRecruitTrainSummary && (!isTutorialActive || tutorialHighlightsSeasonSummary) && (!suppressPassiveActionContext || tutorialHighlightsSeasonSummary) && (!tutorialInfoStepActive || tutorialHighlightsSeasonSummary) && core.lastSeasonSummary ? (
                 <div
-                    className="mb-3 max-w-[420px] border-[3px] px-3 py-2 text-[14px] font-black leading-5"
+                    className="mb-3 max-w-[420px] rounded-[8px] border px-3.5 py-2.5 text-[14px] leading-5"
                     data-testid="qidahen-season-summary"
-                    style={{ borderColor: UI_STYLE.mapInk, background: UI_SURFACE.mapOpenPanel, color: UI_STYLE.ink, boxShadow: UI_SURFACE.mapOpenPanelShadow, borderRadius: 3 }}
+                    style={{ borderColor: UI_STYLE.goldRimSoft, background: UI_SURFACE.ebonyDrawer, color: UI_STYLE.mapIvory, boxShadow: '0 10px 22px rgba(10,6,3,0.42), inset 0 1px 0 rgba(255,236,196,0.14)' }}
                 >
-                    <div>{core.lastSeasonSummary.title}</div>
-                    <div className="mt-1 space-y-1 text-[14px]" style={{ color: UI_STYLE.bronze }}>
+                    <div className="font-black text-[#fff3d6]">{core.lastSeasonSummary.title}</div>
+                    <div className="mt-1 space-y-1 text-[13px] font-semibold" style={{ color: '#e6cf9f' }}>
                         {seasonSummaryLines.map((line) => (
                             <div key={line}>{line}</div>
                         ))}
@@ -4565,14 +4203,14 @@ const ActionsZone: React.FC<{
 
             {core.gaoDiDispatchSelection ? (
                 <div
-                    className="mt-3 max-w-[420px] border-[3px] px-3 py-2 text-[13px] font-black leading-5"
+                    className="mt-2 max-w-[420px] rounded-[8px] border px-3.5 py-3 text-[13px] font-black leading-5"
                     data-testid="qidahen-gao-di-dispatch-selection"
-                    style={{ borderColor: UI_STYLE.mapInk, background: UI_SURFACE.mapPanel, color: UI_STYLE.mapIvory, boxShadow: `${UI_SURFACE.mapPanelShadow}, ${UI_SURFACE.mapPanelInset}`, borderRadius: 3 }}
+                    style={{ borderColor: UI_STYLE.goldRimSoft, background: UI_SURFACE.ebonyDrawer, color: UI_STYLE.mapIvory, boxShadow: '0 12px 26px rgba(10,6,3,0.46), inset 0 1px 0 rgba(255,236,196,0.14)' }}
                 >
-                    <div>{core.gaoDiDispatchSelection.title}</div>
+                    <div className="text-[16px] text-[#fff3d6]">{core.gaoDiDispatchSelection.title}</div>
                     {isQidahenGaoDiTargetSelectionActive(core.gaoDiDispatchSelection) ? (
-                        <div className="mt-2 border-t pt-2" style={{ borderColor: 'rgba(210,183,117,0.28)' }}>
-                            <div className="mt-1 text-[14px]" style={{ color: UI_STYLE.mapGold }}>
+                        <div className="mt-2 border-t pt-2" style={{ borderColor: 'rgba(197,160,96,0.28)' }}>
+                            <div className="mt-1 text-[13px]" style={{ color: '#e6cf9f' }}>
                                 {t('board.actions.gaoDi.summary', {
                                     sourceRegionName: core.gaoDiDispatchSelection.displayAnchorRegionName,
                                     maxTroops: core.gaoDiDispatchSelection.maxTroops,
@@ -4580,10 +4218,10 @@ const ActionsZone: React.FC<{
                                     defaultValue: '选择调度目标 · 最多调 {{maxTroops}} 个部队或 {{maxPopulation}} 人口',
                                 })}
                             </div>
-                            <div className="mt-1 text-[14px]" style={{ color: UI_STYLE.mapGold }}>
+                            <div className="mt-1 text-[13px]" style={{ color: '#e6cf9f' }}>
                                 {core.gaoDiDispatchSelection.summary}
                             </div>
-                            <div className="text-[14px]" data-testid="qidahen-gao-di-dispatch-target" style={{ color: selectedGaoDiCandidate ? UI_STYLE.mapIvory : UI_STYLE.mapGold }}>
+                            <div className="mt-1 text-[13px]" data-testid="qidahen-gao-di-dispatch-target" style={{ color: selectedGaoDiCandidate ? '#fff3d6' : UI_STYLE.mapGold }}>
                                 {selectedGaoDiCandidate
                                     ? t('board.actions.gaoDi.currentTarget', {
                                         targetRegionName: selectedGaoDiCandidate.targetRegionName,
@@ -4593,27 +4231,27 @@ const ActionsZone: React.FC<{
                                         defaultValue: '在地图上选择目标地区',
                                     })}
                             </div>
-                            <div className="mt-2 grid grid-cols-2 gap-2">
+                            <div className="mt-2.5 grid grid-cols-2 gap-2">
                                 <button
                                     type="button"
                                     data-testid="qidahen-gao-di-dispatch-confirm"
                                     disabled={!selectedGaoDiCandidate}
-                                    className="inline-flex min-h-[44px] items-center justify-center border-[3px] px-3 text-[13px] font-black transition disabled:cursor-not-allowed disabled:opacity-45"
+                                    className="inline-flex min-h-[42px] items-center justify-center rounded-[5px] border px-3 text-[13px] font-black transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
                                     onClick={() => {
                                         if (selectedGaoDiCandidate) {
                                             onResolveGaoDiDispatch(selectedGaoDiCandidate.id);
                                         }
                                 }}
-                                style={{ borderColor: UI_STYLE.mapInk, background: UI_STYLE.cinnabar, color: UI_STYLE.mapIvory, boxShadow: UI_SURFACE.hardShadow, borderRadius: 3 }}
+                                style={{ borderColor: UI_STYLE.cinnabarRim, background: UI_SURFACE.cinnabarCta, color: '#fff6e2', boxShadow: '0 3px 10px rgba(10,5,2,0.36)' }}
                             >
                                     {t('board.actions.gaoDi.confirmDispatch', { defaultValue: '确认调度' })}
                                 </button>
                                 <button
                                     type="button"
                                     data-testid="qidahen-gao-di-dispatch-skip"
-                                    className="inline-flex min-h-[44px] items-center justify-center border-[3px] px-3 text-[13px] font-black transition hover:-translate-y-0.5 active:translate-y-0.5"
+                                    className="inline-flex min-h-[42px] items-center justify-center rounded-[5px] border px-3 text-[13px] font-bold transition hover:brightness-110"
                                     onClick={() => onResolveGaoDiDispatch('skip')}
-                                    style={{ borderColor: UI_STYLE.mapInk, background: UI_SURFACE.paper, color: UI_STYLE.ink, boxShadow: UI_SURFACE.hardShadow, borderRadius: 3 }}
+                                    style={{ borderColor: UI_STYLE.goldRimSoft, background: UI_SURFACE.ghostBronzeBtn, color: UI_STYLE.mapIvory }}
                                 >
                                     {t('board.actions.gaoDi.skip', { defaultValue: '跳过调度' })}
                                 </button>
@@ -4623,9 +4261,9 @@ const ActionsZone: React.FC<{
                         <button
                             type="button"
                             data-testid="qidahen-gao-di-dispatch-skip"
-                            className="mt-2 inline-flex min-h-[44px] w-full items-center justify-center border-[3px] px-3 text-[13px] font-black transition hover:-translate-y-0.5 active:translate-y-0.5"
+                            className="mt-2.5 inline-flex min-h-[42px] w-full items-center justify-center rounded-[5px] border px-3 text-[13px] font-bold transition hover:brightness-110"
                             onClick={() => onResolveGaoDiDispatch('skip')}
-                            style={{ borderColor: UI_STYLE.mapInk, background: UI_SURFACE.paper, color: UI_STYLE.ink, boxShadow: UI_SURFACE.hardShadow, borderRadius: 3 }}
+                            style={{ borderColor: UI_STYLE.goldRimSoft, background: UI_SURFACE.ghostBronzeBtn, color: UI_STYLE.mapIvory }}
                         >
                             {t('board.actions.gaoDi.skip', { defaultValue: '跳过高第调度' })}
                         </button>
@@ -4634,24 +4272,24 @@ const ActionsZone: React.FC<{
             ) : null}
             {internalDispatchSelection ? (
                 <div
-                    className="mt-3 max-w-[420px] border-[3px] px-3 py-2 text-[13px] font-black leading-5"
+                    className="mt-2 max-w-[420px] rounded-[8px] border px-3.5 py-3 text-[13px] font-black leading-5"
                     data-testid="qidahen-internal-dispatch-selection"
-                    style={{ borderColor: UI_STYLE.mapInk, background: UI_SURFACE.mapPanel, color: UI_STYLE.mapIvory, boxShadow: `${UI_SURFACE.mapPanelShadow}, ${UI_SURFACE.mapPanelInset}`, borderRadius: 3 }}
+                    style={{ borderColor: UI_STYLE.goldRimSoft, background: UI_SURFACE.ebonyDrawer, color: UI_STYLE.mapIvory, boxShadow: '0 12px 26px rgba(10,6,3,0.46), inset 0 1px 0 rgba(255,236,196,0.14)' }}
                 >
-                    <div>{internalDispatchSelection.title}</div>
-                    <div className="mt-1 text-[14px]" style={{ color: UI_STYLE.mapGold }}>
+                    <div className="text-[16px] text-[#fff3d6]">{internalDispatchSelection.title}</div>
+                    <div className="mt-1 text-[13px]" style={{ color: '#e6cf9f' }}>
                         {t('board.actions.internalDispatch.summary', {
                             sourceRegionName: internalDispatchSelection.displayAnchorRegionName,
                             maxTroops: internalDispatchSelection.maxTroops,
                             defaultValue: '选择调度目标 · 最多调 {{maxTroops}} 个部队',
                         })}
                     </div>
-                    <div className="mt-2 border-t pt-2" style={{ borderColor: 'rgba(210,183,117,0.28)' }}>
+                    <div className="mt-2 border-t pt-2" style={{ borderColor: 'rgba(197,160,96,0.28)' }}>
                         <div
-                            className="text-[14px]"
+                            className="text-[13px]"
                             data-testid="qidahen-internal-dispatch-target"
                             aria-live="polite"
-                            style={{ color: selectedInternalDispatchCandidate ? UI_STYLE.mapIvory : UI_STYLE.mapGold }}
+                            style={{ color: selectedInternalDispatchCandidate ? '#fff3d6' : UI_STYLE.mapGold }}
                         >
                             {selectedInternalDispatchCandidate
                                 ? t('board.actions.internalDispatch.currentTarget', {
@@ -4664,25 +4302,25 @@ const ActionsZone: React.FC<{
                         </div>
                         {selectedInternalDispatchCandidate ? (
                             <div
-                                className="mt-1 text-[14px] font-bold"
+                                className="mt-1 text-[13px] font-bold"
                                 data-testid="qidahen-internal-dispatch-consequence"
-                                style={{ color: UI_STYLE.mapGold }}
+                                style={{ color: '#e6cf9f' }}
                             >
                                 {selectedInternalDispatchCandidate.resolutionHint}
                             </div>
                         ) : null}
-                        <div className="mt-2 grid grid-cols-2 gap-2">
+                        <div className="mt-2.5 grid grid-cols-2 gap-2">
                             <button
                                 type="button"
                                 data-testid="qidahen-internal-dispatch-confirm"
                                 disabled={!selectedInternalDispatchCandidate}
-                                className="inline-flex min-h-[44px] items-center justify-center border-[3px] px-3 text-[13px] font-black transition disabled:cursor-not-allowed disabled:opacity-45"
+                                className="inline-flex min-h-[42px] items-center justify-center rounded-[5px] border px-3 text-[13px] font-black transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
                                 onClick={() => {
                                     if (selectedInternalDispatchCandidate) {
                                         onResolveInternalDispatch(selectedInternalDispatchCandidate.id);
                                     }
                             }}
-                            style={{ borderColor: UI_STYLE.mapInk, background: UI_STYLE.cinnabar, color: UI_STYLE.mapIvory, boxShadow: UI_SURFACE.hardShadow, borderRadius: 3 }}
+                            style={{ borderColor: UI_STYLE.cinnabarRim, background: UI_SURFACE.cinnabarCta, color: '#fff6e2', boxShadow: '0 3px 10px rgba(10,5,2,0.36)' }}
                         >
                                 {t('board.actions.internalDispatch.confirmDispatch', { defaultValue: '确认调度' })}
                             </button>
@@ -4690,9 +4328,9 @@ const ActionsZone: React.FC<{
                                 type="button"
                                 data-testid="qidahen-internal-dispatch-cancel"
                             disabled={!selectedInternalDispatchCandidate}
-                            className="inline-flex min-h-[44px] items-center justify-center border-[3px] px-3 text-[13px] font-black transition disabled:cursor-not-allowed disabled:opacity-45"
+                            className="inline-flex min-h-[42px] items-center justify-center rounded-[5px] border px-3 text-[13px] font-bold transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
                             onClick={onClearInternalDispatchChoice}
-                            style={{ borderColor: UI_STYLE.mapInk, background: UI_SURFACE.paper, color: UI_STYLE.ink, boxShadow: UI_SURFACE.hardShadow, borderRadius: 3 }}
+                            style={{ borderColor: UI_STYLE.goldRimSoft, background: UI_SURFACE.ghostBronzeBtn, color: UI_STYLE.mapIvory }}
                         >
                                 {t('board.actions.internalDispatch.cancelSelection', { defaultValue: '取消选择' })}
                             </button>
@@ -4703,19 +4341,19 @@ const ActionsZone: React.FC<{
             {recruitSelection && !(isTutorialActive && !recruitRegionExplicitlySelected
                 && tutorialHighlightTarget?.startsWith('qidahen-map-region-focus-')) ? (
                 <div
-                    className="mt-3 max-w-[420px] border-[3px] px-3 py-2 text-[13px] font-black leading-5"
+                    className="mt-2 max-w-[420px] rounded-[8px] border px-3.5 py-3 text-[13px] font-black leading-5"
                     data-testid="qidahen-recruit-selection"
-                    style={{ borderColor: UI_STYLE.mapInk, background: UI_SURFACE.mapPanel, color: UI_STYLE.mapIvory, boxShadow: `${UI_SURFACE.mapPanelShadow}, ${UI_SURFACE.mapPanelInset}`, borderRadius: 3 }}
+                    style={{ borderColor: UI_STYLE.goldRimSoft, background: UI_SURFACE.ebonyDrawer, color: UI_STYLE.mapIvory, boxShadow: '0 12px 26px rgba(10,6,3,0.46), inset 0 1px 0 rgba(255,236,196,0.14)' }}
                 >
-                    <div className="text-[16px]">{t(recruitRegionExplicitlySelected ? 'board.actions.recruit.title' : 'board.actions.recruit.selectRegionTitle')}</div>
-                    {recruitRegionExplicitlySelected ? <div className="mt-1 text-[15px]" style={{ color: UI_STYLE.mapGold }}>
+                    <div className="text-[16px] text-[#fff3d6]">{t(recruitRegionExplicitlySelected ? 'board.actions.recruit.title' : 'board.actions.recruit.selectRegionTitle')}</div>
+                    {recruitRegionExplicitlySelected ? <div className="mt-1 text-[13px]" style={{ color: '#e6cf9f' }}>
                         {t('board.actions.recruit.summary', {
                             targetRegionName: recruitSelection.displayAnchorRegionName ?? t('board.actions.targetUnlocked', { defaultValue: '待选地区' }),
                             defaultValue: '选择建军方式',
                         })}
                     </div> : null}
                     {recruitRegionExplicitlySelected ? (
-                        <div className="mt-2 flex flex-col gap-2">
+                        <div className="mt-2.5 flex flex-col gap-2">
                             {recruitSelection.choices.map((choice) => (
                                 <button
                                     key={choice.id}
@@ -4723,14 +4361,14 @@ const ActionsZone: React.FC<{
                                     data-testid={`qidahen-recruit-choice-${choice.id}`}
                                     data-qidahen-tutorial-recommended={(tutorialRecommendedTargets ?? tutorialAllowedTargets)?.includes(choice.id) ? 'true' : undefined}
                                     disabled={!(isTutorialCommandAllowed?.(INTERACTION_COMMANDS.RESPOND, choice.id) ?? true)}
-                                    className="inline-flex min-h-[44px] items-start justify-between gap-3 border-[3px] px-3 py-2 text-left text-[14px] font-black transition hover:-translate-y-0.5 active:translate-y-0.5"
+                                    className="inline-flex min-h-[44px] items-start justify-between gap-3 rounded-[5px] border px-3 py-2 text-left text-[14px] font-black transition hover:brightness-105"
                                     onClick={() => onResolveRecruitChoice(choice.id)}
-                                    style={{ borderColor: UI_STYLE.mapInk, background: UI_SURFACE.paper, color: UI_STYLE.ink, boxShadow: UI_SURFACE.hardShadow, borderRadius: 3,
+                                    style={{ borderColor: '#b59b73', background: UI_SURFACE.parchmentOption, color: UI_STYLE.ink, boxShadow: '0 2px 6px rgba(10,6,3,0.22)',
                                         outline: (tutorialRecommendedTargets ?? tutorialAllowedTargets)?.includes(choice.id) ? '3px solid #fff8dc' : undefined, outlineOffset: 3 }}
                                 >
                                     <span className="min-w-0">
-                                        <span className="block text-[16px]">{choice.label}</span>
-                                        <span className="mt-1 block text-[14px]" style={{ color: UI_STYLE.mutedInk }}>
+                                        <span className="block text-[15px]">{choice.label}</span>
+                                        <span className="mt-0.5 block text-[13px] font-semibold" style={{ color: UI_STYLE.mutedInk }}>
                                             {choice.detail}
                                         </span>
                                     </span>
@@ -4742,19 +4380,18 @@ const ActionsZone: React.FC<{
             ) : null}
             {grantPardonSelection ? (
                 <div
-                    className="mt-3 max-w-[420px] border-[3px] px-3 py-2 text-[13px] font-black leading-5"
+                    className="mt-2 max-w-[420px] rounded-[8px] border px-3.5 py-3 text-[13px] font-black leading-5"
                     data-testid="qidahen-grant-pardon-selection"
                     style={{
-                        borderColor: UI_STYLE.mapInk,
-                        background: UI_SURFACE.mapPanel,
+                        borderColor: UI_STYLE.goldRimSoft,
+                        background: UI_SURFACE.ebonyDrawer,
                         color: UI_STYLE.mapIvory,
-                        boxShadow: `${UI_SURFACE.mapPanelShadow}, ${UI_SURFACE.mapPanelInset}`,
-                        borderRadius: 3,
+                        boxShadow: '0 12px 26px rgba(10,6,3,0.46), inset 0 1px 0 rgba(255,236,196,0.14)',
                         opacity: 1,
                     }}
                 >
-                    <div>{grantPardonSelection.title}</div>
-                    <div className="mt-1 text-[14px]" style={{ color: UI_STYLE.mapGold }}>
+                    <div className="text-[16px] text-[#fff3d6]">{grantPardonSelection.title}</div>
+                    <div className="mt-1 text-[13px]" style={{ color: '#e6cf9f' }}>
                         {grantPardonSelection.targetRegionId == null
                             ? t('board.actions.grantPardon.targetRegionHint', {
                                 factionName: grantPardonExecutorFactionName,
@@ -4770,13 +4407,12 @@ const ActionsZone: React.FC<{
                     </div>
                     {grantPardonSelection.targetRegionId != null && grantPardonSelection.opponentFactionId != null ? (
                         <div
-                            className="mt-2 border-[2px] px-2 py-1 text-[14px]"
+                            className="mt-2 rounded-[5px] border px-2.5 py-1.5 text-[13px]"
                             data-testid="qidahen-grant-pardon-derived-opponent"
                             style={{
-                                borderColor: UI_STYLE.mapGold,
+                                borderColor: UI_STYLE.goldRimSoft,
                                 background: 'rgba(255, 241, 205, 0.08)',
                                 color: UI_STYLE.mapIvory,
-                                borderRadius: 3,
                             }}
                         >
                             {t('board.actions.grantPardon.derivedOpponentLabel', {
@@ -4788,23 +4424,23 @@ const ActionsZone: React.FC<{
                         </div>
                     ) : null}
                     {grantPardonNeedsOpponent ? (
-                        <div className="mt-2 flex flex-col gap-2" data-testid="qidahen-grant-pardon-opponent-options">
+                        <div className="mt-2.5 flex flex-col gap-2" data-testid="qidahen-grant-pardon-opponent-options">
                             {grantPardonOpponentChoices.map((choice) => (
                                 <button
                                     key={choice.sourceFactionId}
                                     type="button"
                                     data-testid={`qidahen-grant-pardon-opponent-${choice.sourceFactionId}`}
-                                    className="inline-flex min-h-[44px] items-center justify-between gap-3 border-[3px] px-3 py-2 text-left text-[14px] font-black transition hover:-translate-y-0.5 active:translate-y-0.5"
+                                    className="inline-flex min-h-[42px] items-center justify-between gap-3 rounded-[5px] border px-3 py-2 text-left text-[14px] font-black transition hover:brightness-105"
                                     onClick={() => onResolveGrantPardonChoice(`opponent:${choice.sourceFactionId}`)}
-                                    style={{ borderColor: UI_STYLE.mapInk, background: UI_SURFACE.paper, color: UI_STYLE.ink, boxShadow: UI_SURFACE.hardShadow, borderRadius: 3 }}
+                                    style={{ borderColor: '#b59b73', background: UI_SURFACE.parchmentOption, color: UI_STYLE.ink }}
                                 >
                                     {tCommon(`qidahenBoard.factions.${choice.sourceFactionId}`, { defaultValue: choice.sourceFactionName })}
                                 </button>
                             ))}
                         </div>
                     ) : grantPardonHasMapTargets ? null : (
-                        <div className="mt-2 flex flex-col gap-2">
-                            <div className="text-[14px] font-black uppercase tracking-[0.08em]" style={{ color: UI_STYLE.mapGold }}>
+                        <div className="mt-2.5 flex flex-col gap-2">
+                            <div className="text-[12px] font-black uppercase tracking-[0.08em]" style={{ color: UI_STYLE.mapGold }}>
                                 {t('board.actions.grantPardon.fallbackListLabel', { defaultValue: '备用选择' })}
                             </div>
                             {grantPardonSelection.choices.map((choice) => (
@@ -4812,13 +4448,13 @@ const ActionsZone: React.FC<{
                                     key={choice.id}
                                     type="button"
                                     data-testid={`qidahen-grant-pardon-choice-${choice.id}`}
-                                    className="inline-flex min-h-[44px] items-start justify-between gap-3 border-[3px] px-3 py-2 text-left text-[14px] font-black transition hover:-translate-y-0.5 active:translate-y-0.5"
+                                    className="inline-flex min-h-[44px] items-start justify-between gap-3 rounded-[5px] border px-3 py-2 text-left text-[14px] font-black transition hover:brightness-105"
                                     onClick={() => onResolveGrantPardonChoice(choice.id)}
-                                    style={{ borderColor: UI_STYLE.mapInk, background: UI_SURFACE.paper, color: UI_STYLE.ink, boxShadow: UI_SURFACE.hardShadow, borderRadius: 3 }}
+                                    style={{ borderColor: '#b59b73', background: UI_SURFACE.parchmentOption, color: UI_STYLE.ink }}
                                 >
                                     <span className="min-w-0">
-                                        <span className="block text-[13px]">{choice.label}</span>
-                                        <span className="mt-1 block text-[14px]" style={{ color: UI_STYLE.mutedInk }}>
+                                        <span className="block text-[14px]">{choice.label}</span>
+                                        <span className="mt-0.5 block text-[13px] font-semibold" style={{ color: UI_STYLE.mutedInk }}>
                                             {choice.detail}
                                         </span>
                                     </span>
@@ -4830,31 +4466,31 @@ const ActionsZone: React.FC<{
             ) : null}
             {maShiTradeSelection ? (
                 <div
-                    className="mt-3 max-w-[420px] border-[3px] px-3 py-2 text-[13px] font-black leading-5"
+                    className="mt-2 max-w-[420px] rounded-[8px] border px-3.5 py-3 text-[13px] font-black leading-5"
                     data-testid="qidahen-ma-shi-trade-selection"
-                    style={{ borderColor: UI_STYLE.mapInk, background: UI_SURFACE.mapPanel, color: UI_STYLE.mapIvory, boxShadow: `${UI_SURFACE.mapPanelShadow}, ${UI_SURFACE.mapPanelInset}`, borderRadius: 3 }}
+                    style={{ borderColor: UI_STYLE.goldRimSoft, background: UI_SURFACE.ebonyDrawer, color: UI_STYLE.mapIvory, boxShadow: '0 12px 26px rgba(10,6,3,0.46), inset 0 1px 0 rgba(255,236,196,0.14)' }}
                 >
-                    <div>{t('board.actions.maShiTrade.title', { defaultValue: '马市贸易' })}</div>
-                    <div className="mt-1 text-[14px]" style={{ color: UI_STYLE.mapGold }}>
+                    <div className="text-[16px] text-[#fff3d6]">{t('board.actions.maShiTrade.title', { defaultValue: '马市贸易' })}</div>
+                    <div className="mt-1 text-[13px]" style={{ color: '#e6cf9f' }}>
                         {t('board.actions.maShiTrade.summary', {
                             targetRegionName: maShiTradeSelection.displayAnchorRegionName ?? t('board.actions.targetUnlocked', { defaultValue: '待选地区' }),
                             defaultValue: '选择建军数量',
                         })}
                     </div>
                     {maShiTradeRegionExplicitlySelected ? (
-                        <div className="mt-2 flex flex-col gap-2">
+                        <div className="mt-2.5 flex flex-col gap-2">
                             {maShiTradeSelection.choices.map((choice) => (
                                 <button
                                     key={choice.troopCount}
                                     type="button"
                                     data-testid={`qidahen-ma-shi-trade-choice-${choice.troopCount}`}
-                                    className="inline-flex min-h-[44px] items-start justify-between gap-3 border-[3px] px-3 py-2 text-left text-[14px] font-black transition hover:-translate-y-0.5 active:translate-y-0.5"
+                                    className="inline-flex min-h-[44px] items-start justify-between gap-3 rounded-[5px] border px-3 py-2 text-left text-[14px] font-black transition hover:brightness-105"
                                     onClick={() => onResolveMaShiTradeChoice(choice.troopCount)}
-                                    style={{ borderColor: UI_STYLE.mapInk, background: UI_SURFACE.paper, color: UI_STYLE.ink, boxShadow: UI_SURFACE.hardShadow, borderRadius: 3 }}
+                                    style={{ borderColor: '#b59b73', background: UI_SURFACE.parchmentOption, color: UI_STYLE.ink }}
                                 >
                                     <span className="min-w-0">
-                                        <span className="block text-[13px]">{choice.label}</span>
-                                        <span className="mt-1 block text-[14px]" style={{ color: UI_STYLE.mutedInk }}>
+                                        <span className="block text-[14px]">{choice.label}</span>
+                                        <span className="mt-0.5 block text-[13px] font-semibold" style={{ color: UI_STYLE.mutedInk }}>
                                             {choice.detail}
                                         </span>
                                     </span>
@@ -4862,7 +4498,7 @@ const ActionsZone: React.FC<{
                             ))}
                         </div>
                     ) : (
-                        <div className="mt-2 border-[2px] px-2 py-2 text-[14px]" data-testid="qidahen-ma-shi-trade-map-first-hint" style={{ borderColor: UI_STYLE.mapGold, background: 'rgba(255, 241, 205, 0.08)', color: UI_STYLE.mapIvory, borderRadius: 3 }}>
+                        <div className="mt-2 rounded-[5px] border px-2.5 py-2 text-[13px]" data-testid="qidahen-ma-shi-trade-map-first-hint" style={{ borderColor: UI_STYLE.goldRimSoft, background: 'rgba(255, 241, 205, 0.08)', color: UI_STYLE.mapIvory }}>
                             {t('board.actions.maShiTrade.mapFirstHint', { defaultValue: '先点击地图上的建军地区，再选择建军数量。' })}
                         </div>
                     )}
@@ -4870,30 +4506,30 @@ const ActionsZone: React.FC<{
             ) : null}
             {khanEdictSelection ? (
                 <div
-                    className="mt-3 max-w-[420px] border-[3px] px-3 py-2 text-[13px] font-black leading-5"
+                    className="mt-2 max-w-[420px] rounded-[8px] border px-3.5 py-3 text-[13px] font-black leading-5"
                     data-testid="qidahen-khan-edict-selection"
-                    style={{ borderColor: UI_STYLE.mapInk, background: UI_SURFACE.mapPanel, color: UI_STYLE.mapIvory, boxShadow: `${UI_SURFACE.mapPanelShadow}, ${UI_SURFACE.mapPanelInset}`, borderRadius: 3 }}
+                    style={{ borderColor: UI_STYLE.goldRimSoft, background: UI_SURFACE.ebonyDrawer, color: UI_STYLE.mapIvory, boxShadow: '0 12px 26px rgba(10,6,3,0.46), inset 0 1px 0 rgba(255,236,196,0.14)' }}
                 >
-                    <div>{t('board.actions.khanEdict.title', { defaultValue: '大汗令箭' })}</div>
-                    <div className="mt-1 text-[14px]" style={{ color: UI_STYLE.mapGold }}>
+                    <div className="text-[16px] text-[#fff3d6]">{t('board.actions.khanEdict.title', { defaultValue: '大汗令箭' })}</div>
+                    <div className="mt-1 text-[13px]" style={{ color: '#e6cf9f' }}>
                         {t('board.actions.khanEdict.summary', {
                             sourceRegionName: khanEdictSelection.displayAnchorRegionName ?? t('board.actions.targetUnlocked', { defaultValue: '待选地区' }),
                             defaultValue: '选择执行效果',
                         })}
                     </div>
-                    <div className="mt-2 flex flex-col gap-2">
+                    <div className="mt-2.5 flex flex-col gap-2">
                         {khanEdictSelection.choices.map((choice) => (
                             <button
                                 key={choice.id}
                                 type="button"
                                 data-testid={`qidahen-khan-edict-choice-${choice.id}`}
-                                className="inline-flex min-h-[44px] items-start justify-between gap-3 border-[3px] px-3 py-2 text-left text-[14px] font-black transition hover:-translate-y-0.5 active:translate-y-0.5"
+                                className="inline-flex min-h-[44px] items-start justify-between gap-3 rounded-[5px] border px-3 py-2 text-left text-[14px] font-black transition hover:brightness-105"
                                 onClick={() => onResolveKhanEdictChoice(choice.id)}
-                                style={{ borderColor: UI_STYLE.mapInk, background: UI_SURFACE.paper, color: UI_STYLE.ink, boxShadow: UI_SURFACE.hardShadow, borderRadius: 3 }}
+                                style={{ borderColor: '#b59b73', background: UI_SURFACE.parchmentOption, color: UI_STYLE.ink }}
                             >
                                 <span className="min-w-0">
-                                    <span className="block text-[13px]">{choice.label}</span>
-                                    <span className="mt-1 block text-[14px]" style={{ color: UI_STYLE.mutedInk }}>
+                                    <span className="block text-[14px]">{choice.label}</span>
+                                    <span className="mt-0.5 block text-[13px] font-semibold" style={{ color: UI_STYLE.mutedInk }}>
                                         {choice.detail}
                                     </span>
                                 </span>
@@ -4904,19 +4540,19 @@ const ActionsZone: React.FC<{
             ) : null}
             {diplomacySelection ? (
                 <div
-                    className="mt-3 max-w-[420px] border-[3px] px-3 py-2 text-[13px] font-black leading-5"
+                    className="mt-2 max-w-[420px] rounded-[8px] border px-3.5 py-3 text-[13px] font-black leading-5"
                     data-testid="qidahen-diplomacy-selection"
-                    style={{ borderColor: UI_STYLE.mapInk, background: UI_SURFACE.mapPanel, color: UI_STYLE.mapIvory, boxShadow: `${UI_SURFACE.mapPanelShadow}, ${UI_SURFACE.mapPanelInset}`, borderRadius: 3 }}
+                    style={{ borderColor: UI_STYLE.goldRimSoft, background: UI_SURFACE.ebonyDrawer, color: UI_STYLE.mapIvory, boxShadow: '0 12px 26px rgba(10,6,3,0.46), inset 0 1px 0 rgba(255,236,196,0.14)' }}
                 >
-                    <div>{diplomacySelection.title}</div>
-                    <div className="mt-1 text-[14px]" style={{ color: UI_STYLE.mapGold }}>
+                    <div className="text-[16px] text-[#fff3d6]">{diplomacySelection.title}</div>
+                    <div className="mt-1 text-[13px]" style={{ color: '#e6cf9f' }}>
                         {t('board.actions.diplomacy.sourceSummary', {
                             sourceRegionName: diplomacySelection.displayAnchorRegionName ?? t('board.actions.targetUnlocked', { defaultValue: '待选地区' }),
                             hireRegionName: diplomacySelection.hireRegionName ?? t('board.actions.diplomacy.currentControlRegion', { defaultValue: '当前控制区' }),
                             defaultValue: '处理外交与雇佣',
                         })}
                     </div>
-                    <div className="mt-1 text-[14px]" style={{ color: UI_STYLE.mapGold }}>
+                    <div className="mt-1 text-[13px]" style={{ color: '#e6cf9f' }}>
                         {t('board.actions.diplomacy.resolvedSummary', {
                             resolved: diplomacySelection.resolvedSteps.length,
                             total: diplomacySelection.maxTargetCount,
@@ -4924,7 +4560,7 @@ const ActionsZone: React.FC<{
                             defaultValue: '已执行 {{resolved}}/{{total}} 次外交 · 还可继续 {{remaining}} 次',
                         })}
                     </div>
-                    <div className="mt-1 text-[14px]" style={{ color: UI_STYLE.mapGold }}>
+                    <div className="mt-1 text-[13px]" style={{ color: '#e6cf9f' }}>
                         {t('board.actions.diplomacy.targetSummary', {
                             targetHint: diplomacySelection.targetHint,
                             defaultValue: '在地图上点击外交目标；下方地区按钮仅作备用 · {{targetHint}}',
@@ -4932,9 +4568,9 @@ const ActionsZone: React.FC<{
                     </div>
                     {diplomacySelection.resolvedSteps.length > 0 ? (
                         <div
-                            className="mt-2 border-[2px] px-2 py-2 text-[14px] leading-4"
+                            className="mt-2 rounded-[5px] border px-2.5 py-2 text-[13px] leading-4"
                             data-testid="qidahen-diplomacy-history"
-                            style={{ borderColor: 'rgba(232,200,133,0.26)', background: 'rgba(17,11,7,0.22)', borderRadius: 3 }}
+                            style={{ borderColor: 'rgba(197,160,96,0.28)', background: 'rgba(17,11,7,0.28)' }}
                         >
                             {diplomacySelection.resolvedSteps.map((step) => (
                                 <div key={`${step.index}-${step.targetRegionId}`} className="mt-1 first:mt-0">
@@ -4971,19 +4607,19 @@ const ActionsZone: React.FC<{
                             );
                         })}
                     </div>
-                    <div className="mt-2 flex flex-col gap-2">
+                    <div className="mt-2.5 flex flex-col gap-2">
                         {diplomacySelection.choices.map((choice) => (
                             <button
                                 key={choice.id}
                                 type="button"
                                 data-testid={`qidahen-diplomacy-choice-${choice.id}`}
-                                className="inline-flex min-h-[44px] items-start justify-between gap-3 border-[3px] px-3 py-2 text-left text-[14px] font-black transition hover:-translate-y-0.5 active:translate-y-0.5"
+                                className="inline-flex min-h-[44px] items-start justify-between gap-3 rounded-[5px] border px-3 py-2 text-left text-[14px] font-black transition hover:brightness-105"
                                 onClick={() => onResolveDiplomacyChoice(choice.id)}
-                                style={{ borderColor: UI_STYLE.mapInk, background: UI_SURFACE.paper, color: UI_STYLE.ink, boxShadow: UI_SURFACE.hardShadow, borderRadius: 3 }}
+                                style={{ borderColor: '#b59b73', background: UI_SURFACE.parchmentOption, color: UI_STYLE.ink }}
                             >
                                 <span className="min-w-0">
-                                    <span className="block text-[13px]">{choice.label}</span>
-                                    <span className="mt-1 block text-[14px]" style={{ color: UI_STYLE.mutedInk }}>
+                                    <span className="block text-[14px]">{choice.label}</span>
+                                    <span className="mt-0.5 block text-[13px] font-semibold" style={{ color: UI_STYLE.mutedInk }}>
                                         {choice.detail}
                                     </span>
                                 </span>
@@ -4994,30 +4630,30 @@ const ActionsZone: React.FC<{
             ) : null}
             {driveTigerConsentSelection ? (
                 <div
-                    className="mt-3 max-w-[420px] border-[3px] px-3 py-2 text-[13px] font-black leading-5"
+                    className="mt-2 max-w-[420px] rounded-[8px] border px-3.5 py-3 text-[13px] font-black leading-5"
                     data-testid="qidahen-drive-tiger-consent-selection"
-                    style={{ borderColor: UI_STYLE.mapInk, background: UI_SURFACE.mapPanelSelected, color: UI_STYLE.mapIvory, boxShadow: `${UI_SURFACE.mapPanelShadow}, ${UI_SURFACE.mapPanelInset}`, borderRadius: 3 }}
+                    style={{ borderColor: UI_STYLE.goldRimSoft, background: UI_SURFACE.ebonyDrawer, color: UI_STYLE.mapIvory, boxShadow: '0 12px 26px rgba(10,6,3,0.46), inset 0 1px 0 rgba(255,236,196,0.14)' }}
                 >
-                    <div>{t('board.actions.driveTiger.title', { defaultValue: '驱虎吞狼' })}</div>
-                    <div className="mt-1 text-[14px]" style={{ color: '#f3d1a5' }}>
+                    <div className="text-[16px] text-[#fff3d6]">{t('board.actions.driveTiger.title', { defaultValue: '驱虎吞狼' })}</div>
+                    <div className="mt-1 text-[13px]" style={{ color: '#e6cf9f' }}>
                         {t('board.actions.driveTiger.summary', {
                             targetFactionName: driveTigerConsentSelection.targetFactionName,
                             defaultValue: '先问 {{targetFactionName}} 愿不愿听大明指挥；同意后抽 6 张牌，再由其出兵进攻。',
                         })}
                     </div>
-                    <div className="mt-2 flex flex-col gap-2">
+                    <div className="mt-2.5 flex flex-col gap-2">
                         {driveTigerConsentSelection.choices.map((choice) => (
                             <button
                                 key={choice.id}
                                 type="button"
                                 data-testid={`qidahen-drive-tiger-consent-choice-${choice.id}`}
-                                className="border-[3px] px-3 py-2 text-left text-[14px] font-black transition hover:-translate-y-0.5 active:translate-y-0.5"
+                                className="rounded-[5px] border px-3 py-2 text-left text-[14px] font-black transition hover:brightness-105"
                                 onClick={() => onResolveDriveTigerConsent(choice.id)}
-                                style={{ borderColor: UI_STYLE.mapInk, background: UI_SURFACE.paper, color: UI_STYLE.ink, boxShadow: UI_SURFACE.hardShadow, borderRadius: 3 }}
+                                style={{ borderColor: '#b59b73', background: UI_SURFACE.parchmentOption, color: UI_STYLE.ink }}
                             >
                                 <span className="block">
                                     {choice.label}
-                                    <span className="mt-1 block text-[14px]" style={{ color: UI_STYLE.mutedInk }}>
+                                    <span className="mt-0.5 block text-[13px] font-semibold" style={{ color: UI_STYLE.mutedInk }}>
                                         {choice.detail}
                                     </span>
                                 </span>
@@ -5028,12 +4664,12 @@ const ActionsZone: React.FC<{
             ) : null}
             {wheelDispatchSelection && !isQidahenWheelDispatchPaymentPending(core) ? (
                 <div
-                    className="mt-3 max-w-[420px] border-[3px] px-3 py-2 text-[13px] font-black leading-5"
+                    className="mt-2 max-w-[420px] rounded-[8px] border px-3.5 py-3 text-[13px] font-black leading-5"
                     data-testid="qidahen-wheel-dispatch-selection"
-                    style={{ borderColor: UI_STYLE.mapInk, background: UI_SURFACE.mapPanel, color: UI_STYLE.mapIvory, boxShadow: `${UI_SURFACE.mapPanelShadow}, ${UI_SURFACE.mapPanelInset}`, borderRadius: 3 }}
+                    style={{ borderColor: UI_STYLE.goldRimSoft, background: UI_SURFACE.ebonyDrawer, color: UI_STYLE.mapIvory, boxShadow: '0 12px 26px rgba(10,6,3,0.46), inset 0 1px 0 rgba(255,236,196,0.14)' }}
                 >
-                    <div>{wheelDispatchSelection.restriction}</div>
-                    <div className="mt-1 text-[14px]" style={{ color: UI_STYLE.mapGold }}>
+                    <div className="text-[15px] text-[#fff3d6]">{wheelDispatchSelection.restriction}</div>
+                    <div className="mt-1 text-[13px]" style={{ color: '#e6cf9f' }}>
                         {t('board.actions.wheelDispatch.summary', {
                             sourceRegionName: wheelDispatchSelection.displayAnchorRegionName,
                             count: wheelDispatchSelection.candidates.length,
@@ -5044,14 +4680,14 @@ const ActionsZone: React.FC<{
             ) : null}
             {pendingTargetAction ? (
                 <div
-                    className="mt-3 border px-4 py-4 text-[14px] font-black leading-6"
+                    className="mt-2 rounded-[8px] border px-4 py-3.5 text-[14px] font-black leading-6"
                     data-testid="qidahen-raid-intent"
-                    style={{ borderColor: UI_STYLE.mapInk, background: showBattleLineup ? "#39291e" : UI_SURFACE.mapPanelSelected, color: UI_STYLE.mapIvory, boxShadow: `${UI_SURFACE.mapPanelShadow}, ${UI_SURFACE.mapPanelInset}`, borderRadius: 3 }}
+                    style={{ borderColor: UI_STYLE.goldRim, background: UI_SURFACE.ebonyDrawer, color: UI_STYLE.mapIvory, boxShadow: '0 14px 28px rgba(10,6,3,0.5), inset 0 1px 0 rgba(255,236,196,0.16)' }}
                 >
                     {showBattlePreparation ? (
                         <QidahenBattlePreparation pending={pendingTargetAction} selectedTroops={pendingCommittedTroops} battlefield={showBattleLineup ? core : undefined} showSelectionHint={!pendingTargetAction.forceCommitments?.some(force => force.selectedSpecialPieceIds?.length) && (!isTutorialActive || tutorialStepId !== 'resolve-battle')} />
                     ) : (<>
-                    <div>
+                    <div className="text-[16px] text-[#fff3d6]">
                         {getQidahenFriendlyPendingTargetTitle(pendingTargetAction)}
                         <span className="sr-only">
                             {t('board.actions.pendingTarget.header', {
@@ -5062,7 +4698,7 @@ const ActionsZone: React.FC<{
                             })}
                         </span>
                     </div>
-                    <div className="mt-1 text-[14px]" style={{ color: '#f3d1a5' }}>
+                    <div className="mt-1 text-[13px] font-semibold" style={{ color: '#e6cf9f' }}>
                         {pendingTargetPreview?.resolutionHint}
                         {pendingTargetAction.defenderPayCost != null
                             ? t('board.actions.pendingTarget.defenderPayCost', {
@@ -5072,7 +4708,7 @@ const ActionsZone: React.FC<{
                             : ''}
                     </div>
                     {pendingTargetAction.actionId === 'raid' || pendingTargetAction.actionId === 'wheel-dispatch' || pendingTargetAction.actionId === 'drive-tiger' ? (
-                        <div className="mt-1 text-[14px]" style={{ color: '#f3d1a5' }}>
+                        <div className="mt-1 text-[13px] font-semibold" style={{ color: '#e6cf9f' }}>
                             {t('board.actions.pendingTarget.stats', {
                                 sourceAvailableTroops: pendingTargetAction.sourceAvailableTroops,
                                 committedTroops: pendingTargetPreview?.committedTroops,
@@ -5089,42 +4725,83 @@ const ActionsZone: React.FC<{
                     ) : null}
                     </>)}
                     {pendingTargetAction.resolvedBattleRolls && !battlePresentation.active ? <QidahenBattleReport battleRolls={pendingTargetAction.resolvedBattleRolls} /> : null}
+                    {selectedTacticCard && onPlaySelectedTacticCard && onClearSelectedTacticCard ? (
+                        <div
+                            className="mt-3 flex items-center justify-between gap-2 rounded-[6px] border px-3 py-2"
+                            data-testid="qidahen-tactic-card-selection-panel"
+                            data-ui-anchor="battle"
+                            style={{
+                                borderColor: UI_STYLE.goldRim,
+                                background: 'rgba(22,15,10,0.88)',
+                                color: UI_STYLE.mapIvory,
+                                boxShadow: 'inset 0 1px 0 rgba(255,236,196,0.12)',
+                            }}
+                        >
+                            <div className="min-w-0 flex-1 truncate text-[13px] font-black" data-testid="qidahen-selected-tactic-card-label" style={{ color: '#ffeab8' }}>
+                                {t('board.handInteraction.selectedTacticCard', {
+                                    card: selectedTacticCard.label,
+                                    defaultValue: '已选战术牌「{{card}}」',
+                                })}
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                                <button
+                                    type="button"
+                                    data-testid="qidahen-confirm-tactic-card"
+                                    data-tutorial-id="qidahen-confirm-tactic-card"
+                                    className="inline-flex min-h-[36px] items-center justify-center rounded-[5px] border px-3 text-[13px] font-black transition hover:brightness-110 active:translate-y-0.5"
+                                    onClick={() => onPlaySelectedTacticCard(selectedTacticCard.id)}
+                                    style={{ borderColor: UI_STYLE.cinnabarRim, background: UI_SURFACE.cinnabarCta, color: '#fff6e2' }}
+                                >
+                                    {t('board.handInteraction.confirmTacticCard', { defaultValue: '打出战术牌' })}
+                                </button>
+                                <button
+                                    type="button"
+                                    data-testid="qidahen-cancel-tactic-card"
+                                    className="inline-flex min-h-[36px] items-center justify-center rounded-[5px] border px-2.5 text-[12px] font-bold transition hover:brightness-110 active:translate-y-0.5"
+                                    onClick={onClearSelectedTacticCard}
+                                    style={{ borderColor: UI_STYLE.goldRimSoft, background: UI_SURFACE.ghostBronzeBtn, color: UI_STYLE.mapIvory }}
+                                >
+                                    {t('board.handInteraction.cancelTacticCard', { defaultValue: '取消' })}
+                                </button>
+                            </div>
+                        </div>
+                    ) : null}
                     {core.wuzhenChaohaSelection ? (
                         <div className="mt-2" data-testid="qidahen-wuzhen-chaoha-selection">
-                            <div className="mb-2 text-[14px]" style={{ color: '#f3d1a5' }}>
+                            <div className="mb-2 text-[13px]" style={{ color: '#e6cf9f' }}>
                                 {t('board.actions.wuzhenChaoha.hint', { defaultValue: '点击绿色步兵牌，指定其提前在炮兵阶段攻击。' })}
                             </div>
-                            <div className="mb-2 text-[14px]" data-testid="qidahen-wuzhen-chaoha-tech-bonus" style={{ color: '#f3d1a5' }}>
+                            <div className="mb-2 text-[13px]" data-testid="qidahen-wuzhen-chaoha-tech-bonus" style={{ color: '#e6cf9f' }}>
                                 {t('board.actions.wuzhenChaoha.techBonus', { count: core.wuzhenChaohaSelection.artilleryTechBonus })}
                             </div>
                             <button
                                 type="button"
                                 data-testid="qidahen-wuzhen-chaoha-cancel"
-                                className="inline-flex h-[38px] items-center justify-center border-[3px] px-3 text-[14px] font-black"
+                                className="inline-flex h-[38px] items-center justify-center rounded-[5px] border px-3 text-[13px] font-bold transition hover:brightness-110"
                                 onClick={onCancelWuzhenChaoha}
-                                style={{ borderColor: UI_STYLE.mapInk, background: UI_SURFACE.paper, color: UI_STYLE.ink, boxShadow: UI_SURFACE.hardShadow, borderRadius: 3 }}
+                                style={{ borderColor: UI_STYLE.goldRimSoft, background: UI_SURFACE.ghostBronzeBtn, color: UI_STYLE.mapIvory }}
                             >
                                 {t('board.actions.cancel', { defaultValue: '取消' })}
                             </button>
                         </div>
                     ) : core.instigateDefectionSelection ? (
                         <div className="mt-2" data-testid="qidahen-instigate-defection-selection">
-                            <div className="mb-2 text-[14px]" style={{ color: '#f3d1a5' }}>
+                            <div className="mb-2 text-[13px]" style={{ color: '#e6cf9f' }}>
                                 {t('board.actions.instigateDefection.hint', { defaultValue: '点击绿色兵牌选择要策反的敌方次级部队。' })}
                             </div>
                             <button
                                 type="button"
                                 data-testid="qidahen-instigate-defection-cancel"
-                                className="inline-flex h-[38px] items-center justify-center border-[3px] px-3 text-[14px] font-black transition hover:-translate-y-0.5 active:translate-y-0.5"
+                                className="inline-flex h-[38px] items-center justify-center rounded-[5px] border px-3 text-[13px] font-bold transition hover:brightness-110"
                                 onClick={onCancelInstigateDefection}
-                                style={{ borderColor: UI_STYLE.mapInk, background: UI_SURFACE.paper, color: UI_STYLE.ink, boxShadow: UI_SURFACE.hardShadow, borderRadius: 3 }}
+                                style={{ borderColor: UI_STYLE.goldRimSoft, background: UI_SURFACE.ghostBronzeBtn, color: UI_STYLE.mapIvory }}
                             >
                                 {t('board.actions.cancel', { defaultValue: '取消' })}
                             </button>
                         </div>
                     ) : core.pincerAdvanceSelection ? (
                         <div className="mt-2" data-testid="qidahen-pincer-advance-selection">
-                            <div className="mb-2 text-[14px]" style={{ color: '#f3d1a5' }}>
+                            <div className="mb-2 text-[13px]" style={{ color: '#e6cf9f' }}>
                                 {t('board.actions.pincerAdvance.hint', {
                                     selected: core.pincerAdvanceSelection.selectedChoiceIds.length,
                                     max: core.pincerAdvanceSelection.maxTroops,
@@ -5136,18 +4813,18 @@ const ActionsZone: React.FC<{
                                     type="button"
                                     data-testid="qidahen-pincer-advance-confirm"
                                     disabled={core.pincerAdvanceSelection.selectedChoiceIds.length === 0}
-                                    className="inline-flex h-[38px] items-center justify-center border-[3px] px-3 text-[14px] font-black transition enabled:hover:-translate-y-0.5 enabled:active:translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
+                                    className="inline-flex h-[38px] items-center justify-center rounded-[5px] border px-3 text-[13px] font-black transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
                                     onClick={onResolvePincerAdvance}
-                                    style={{ borderColor: UI_STYLE.mapInk, background: UI_SURFACE.paper, color: UI_STYLE.ink, boxShadow: UI_SURFACE.hardShadow, borderRadius: 3 }}
+                                    style={{ borderColor: UI_STYLE.cinnabarRim, background: UI_SURFACE.cinnabarCta, color: '#fff6e2' }}
                                 >
                                     {t('board.actions.pincerAdvance.confirm', { defaultValue: '确认增援' })}
                                 </button>
                                 <button
                                     type="button"
                                     data-testid="qidahen-pincer-advance-cancel"
-                                    className="inline-flex h-[38px] items-center justify-center border-[3px] px-3 text-[14px] font-black transition hover:-translate-y-0.5 active:translate-y-0.5"
+                                    className="inline-flex h-[38px] items-center justify-center rounded-[5px] border px-3 text-[13px] font-bold transition hover:brightness-110"
                                     onClick={onCancelPincerAdvance}
-                                    style={{ borderColor: UI_STYLE.mapInk, background: UI_SURFACE.paper, color: UI_STYLE.ink, boxShadow: UI_SURFACE.hardShadow, borderRadius: 3 }}
+                                    style={{ borderColor: UI_STYLE.goldRimSoft, background: UI_SURFACE.ghostBronzeBtn, color: UI_STYLE.mapIvory }}
                                 >
                                     {t('board.actions.cancel', { defaultValue: '取消' })}
                                 </button>
@@ -5155,32 +4832,32 @@ const ActionsZone: React.FC<{
                         </div>
                     ) : core.infantryCavalryCombinedSelection ? (
                         <div className="mt-2" data-testid="qidahen-infantry-cavalry-combined-selection">
-                            <div className="mb-2 text-[14px]" style={{ color: '#f3d1a5' }}>
+                            <div className="mb-2 text-[13px]" style={{ color: '#e6cf9f' }}>
                                 {t('board.actions.infantryCavalryCombined.hint', { defaultValue: '步骑联合：选择骑兵撤离，或让骑兵转入步兵阶段共同攻击。' })}
                             </div>
                             <div className="flex flex-wrap gap-2">
                                 <button
                                     type="button"
                                     data-testid="qidahen-infantry-cavalry-combined-withdraw"
-                                    className="inline-flex h-[38px] items-center justify-center border-[3px] px-3 text-[14px] font-black transition hover:-translate-y-0.5 active:translate-y-0.5"
+                                    className="inline-flex h-[38px] items-center justify-center rounded-[5px] border px-3 text-[13px] font-bold transition hover:brightness-110"
                                     onClick={() => onResolveInfantryCavalryCombined('withdraw-cavalry')}
-                                    style={{ borderColor: UI_STYLE.mapInk, background: UI_SURFACE.paper, color: UI_STYLE.ink, boxShadow: UI_SURFACE.hardShadow, borderRadius: 3 }}
+                                    style={{ borderColor: UI_STYLE.goldRimSoft, background: UI_SURFACE.ghostBronzeBtn, color: UI_STYLE.mapIvory }}
                                 >
                                     {t('board.actions.infantryCavalryCombined.withdraw', { defaultValue: '骑兵撤离' })}
                                 </button>
                                 <button
                                     type="button"
                                     data-testid="qidahen-infantry-cavalry-combined-joint-attack"
-                                    className="inline-flex h-[38px] items-center justify-center border-[3px] px-3 text-[14px] font-black transition hover:-translate-y-0.5 active:translate-y-0.5"
+                                    className="inline-flex h-[38px] items-center justify-center rounded-[5px] border px-3 text-[13px] font-black transition hover:brightness-110"
                                     onClick={() => onResolveInfantryCavalryCombined('joint-attack')}
-                                    style={{ borderColor: UI_STYLE.mapInk, background: UI_SURFACE.paper, color: UI_STYLE.ink, boxShadow: UI_SURFACE.hardShadow, borderRadius: 3 }}
+                                    style={{ borderColor: UI_STYLE.cinnabarRim, background: UI_SURFACE.cinnabarCta, color: '#fff6e2' }}
                                 >
                                     {t('board.actions.infantryCavalryCombined.jointAttack', { defaultValue: '步骑联合攻击' })}
                                 </button>
                             </div>
                         </div>
                     ) : (
-                        <div className="mt-2 flex flex-wrap gap-2">
+                        <div className="mt-2.5 flex flex-wrap gap-2">
                             {[...pendingTargetChoiceOptions].sort((a, b) => Number(b.id === 'fight') - Number(a.id === 'fight')).map((choice) => {
                                 const consequence = choice.id === 'rear-guard'
                                     ? '撤退时最多损失 1 个幸存部队'
@@ -5195,6 +4872,7 @@ const ActionsZone: React.FC<{
                                                     : choice.id === 'defender-sortie'
                                                         ? '守军出城进行野战'
                                                         : null;
+                                const isFight = choice.id === 'fight';
                                 return (
                                     <button
                                         key={choice.id}
@@ -5202,12 +4880,19 @@ const ActionsZone: React.FC<{
                                         data-testid={getPendingTargetChoiceTestId(choice.id)}
                                         data-tutorial-id={getPendingTargetChoiceTestId(choice.id)}
                                         disabled={!canRespondToBattle || (needsRaidTroopSelection && (choice.id === 'fight' || choice.id.startsWith('cavalry-plunder-')))}
-                                        className={`inline-flex min-h-[40px] items-center justify-center border px-3 py-2 text-left text-[14px] font-black transition disabled:cursor-not-allowed disabled:opacity-45 ${choice.id === 'fight' ? 'w-full min-h-[48px]' : consequence ? 'flex-col items-start' : ''}`}
+                                        className={`inline-flex min-h-[40px] items-center justify-center rounded-[5px] border px-3 py-2 text-left text-[14px] font-black transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45 ${isFight ? 'w-full min-h-[46px]' : consequence ? 'flex-col items-start' : ''}`}
                                         onClick={() => onResolvePendingAction(choice.value, 'highest-level', 'highest-level', pendingTargetAction.resolvedBattleRolls ? undefined : pendingCommittedTroops)}
-                                        style={{ minWidth: choice.id.startsWith('cavalry-plunder-') ? 0 : getPendingTargetChoiceMinWidth(choice.id), flex: choice.id.startsWith('cavalry-plunder-') ? '1 1 120px' : undefined, borderColor: choice.id === 'fight' ? '#f5d395' : UI_STYLE.mapInk, background: choice.id === 'fight' ? UI_STYLE.cinnabar : UI_SURFACE.paper, color: choice.id === 'fight' ? UI_STYLE.mapIvory : UI_STYLE.ink, borderRadius: 3 }}
+                                        style={{
+                                            minWidth: choice.id.startsWith('cavalry-plunder-') ? 0 : getPendingTargetChoiceMinWidth(choice.id),
+                                            flex: choice.id.startsWith('cavalry-plunder-') ? '1 1 120px' : undefined,
+                                            borderColor: isFight ? UI_STYLE.cinnabarRim : '#b59b73',
+                                            background: isFight ? UI_SURFACE.cinnabarCta : UI_SURFACE.parchmentOption,
+                                            color: isFight ? '#fff6e2' : UI_STYLE.ink,
+                                            boxShadow: isFight ? '0 4px 12px rgba(10,5,2,0.4)' : '0 2px 5px rgba(10,6,3,0.18)',
+                                        }}
                                     >
                                         <span>{getQidahenFriendlyPendingChoiceLabel(choice)}</span>
-                                        {consequence ? <span className="mt-0.5 text-[14px]" style={{ color: UI_STYLE.mutedInk }}>{consequence}</span> : null}
+                                        {consequence ? <span className="mt-0.5 text-[12px] font-semibold" style={{ color: UI_STYLE.mutedInk }}>{consequence}</span> : null}
                                     </button>
                                 );
                             })}
@@ -5217,20 +4902,20 @@ const ActionsZone: React.FC<{
             ) : null}
             {postBattleSelection && !battlePresentation.active ? (
                 <div
-                    className="mt-3 border-[3px] px-3 py-2 text-[14px] font-black leading-6"
+                    className="mt-2 rounded-[8px] border px-3.5 py-3 text-[14px] font-black leading-6"
                     data-testid="qidahen-post-battle-selection"
-                    style={{ borderColor: UI_STYLE.mapInk, background: "#39291e", color: UI_STYLE.mapIvory, boxShadow: `${UI_SURFACE.mapPanelShadow}, ${UI_SURFACE.mapPanelInset}`, borderRadius: 3 }}
+                    style={{ borderColor: UI_STYLE.goldRimSoft, background: UI_SURFACE.ebonyDrawer, color: UI_STYLE.mapIvory, boxShadow: '0 12px 26px rgba(10,6,3,0.46), inset 0 1px 0 rgba(255,236,196,0.14)' }}
                 >
-                    <div data-tutorial-id="qidahen-post-battle-result-header" data-testid="qidahen-post-battle-result-header">
+                    <div className="text-[16px] text-[#fff3d6]" data-tutorial-id="qidahen-post-battle-result-header" data-testid="qidahen-post-battle-result-header">
                         {getQidahenFriendlyPostBattleTitle(postBattleSelection)} · {postBattleSelection.sourceRegionName} → {postBattleSelection.targetRegionName}
                         <span className="sr-only">{postBattleSelection.title}</span>
                     </div>
                     {postBattleSelection.battleRollSummary && !postBattleSelection.battleRolls ? (
-                        <div className="mt-1 text-[14px]" style={{ color: '#ffe5b3' }} data-testid="qidahen-post-battle-roll-summary">
+                        <div className="mt-1 text-[13px]" style={{ color: '#ffe5b3' }} data-testid="qidahen-post-battle-roll-summary">
                             {normalizeQidahenBattleRollSummary(postBattleSelection.battleRollSummary)}
                         </div>
                     ) : null}
-                    <div className="mt-1 text-[14px]" style={{ color: '#f3d1a5' }} data-testid="qidahen-post-battle-result-summary">
+                    <div className="mt-1 text-[13px] font-semibold" style={{ color: '#e6cf9f' }} data-testid="qidahen-post-battle-result-summary">
                         {postBattleSelection.summary}
                     </div>
                     {postBattleMode == null ? (
@@ -5251,10 +4936,10 @@ const ActionsZone: React.FC<{
                                         type="button"
                                         data-testid={`qidahen-post-battle-mode-${mode}`}
                                         data-tutorial-id={mode === 'besiege' ? 'qidahen-post-battle-choice-entry' : undefined}
-                                        className="min-h-[52px] border-[3px] px-3 py-2 text-[13px] font-black transition hover:-translate-y-0.5 active:translate-y-0.5"
+                                        className="min-h-[46px] rounded-[5px] border px-3 py-2 text-[13px] font-black transition hover:brightness-105"
                                         onClick={() => setPostBattleMode(mode)}
-                                        style={{ borderColor: UI_STYLE.mapInk, background: UI_SURFACE.paper, color: UI_STYLE.ink, boxShadow: UI_SURFACE.hardShadow, borderRadius: 3 }}
-                                        >
+                                        style={{ borderColor: '#b59b73', background: UI_SURFACE.parchmentOption, color: UI_STYLE.ink }}
+                                    >
                                         <span className="block">{label}</span>
                                     </button>
                                 );
@@ -5272,20 +4957,20 @@ const ActionsZone: React.FC<{
                                 </div>
                                 <button
                                     type="button"
-                                    className="min-h-[44px] border-[2px] px-3 text-[14px] font-black"
+                                    className="min-h-[40px] rounded-[5px] border px-3 text-[13px] font-bold transition hover:brightness-110"
                                     onClick={() => {
                                         setPostBattleMode(null);
                                         setDraftPostBattleChoiceId(null);
                                     }}
-                                    style={{ borderColor: UI_STYLE.mapGold, color: UI_STYLE.mapIvory, borderRadius: 3 }}
+                                    style={{ borderColor: UI_STYLE.goldRimSoft, background: UI_SURFACE.ghostBronzeBtn, color: UI_STYLE.mapIvory }}
                                 >
                                     {t('board.actions.postBattle.back', { defaultValue: '返回' })}
                                 </button>
                             </div>
                             <div
-                                className="mb-2 text-[14px] leading-4"
+                                className="mb-2 text-[13px] leading-4"
                                 data-testid="qidahen-post-battle-scroll-hint"
-                                style={{ color: '#f3d1a5' }}
+                                style={{ color: '#e6cf9f' }}
                             >
                                 {t('board.actions.postBattle.scrollHint', { defaultValue: '滚动列表查看全部选项。' })}
                             </div>
@@ -5302,13 +4987,17 @@ const ActionsZone: React.FC<{
                                             aria-pressed={selected}
                                             data-testid={`qidahen-post-battle-choice-${choice.id}`}
                                             data-tutorial-id={choice.id === 'besiege' ? 'qidahen-post-battle-choice-entry' : undefined}
-                                            className="inline-flex min-h-[52px] shrink-0 items-start justify-between gap-3 border-[3px] px-3 py-2 text-left text-[14px] font-black transition hover:-translate-y-0.5 active:translate-y-0.5"
+                                            className="inline-flex min-h-[50px] shrink-0 items-start justify-between gap-3 rounded-[5px] border px-3 py-2 text-left text-[14px] font-black transition hover:brightness-105"
                                             onClick={() => setDraftPostBattleChoiceId(choice.id)}
-                                            style={{ borderColor: selected ? UI_STYLE.cinnabar : UI_STYLE.mapInk, background: selected ? UI_SURFACE.paperPressed : UI_SURFACE.paper, color: UI_STYLE.ink, boxShadow: UI_SURFACE.hardShadow, borderRadius: 3 }}
+                                            style={{
+                                                borderColor: selected ? UI_STYLE.cinnabarBright : '#b59b73',
+                                                background: selected ? UI_SURFACE.parchmentOptionSelected : UI_SURFACE.parchmentOption,
+                                                color: UI_STYLE.ink,
+                                            }}
                                         >
                                             <span className="min-w-0">
-                                                <span className="block text-[13px]">{choice.label}</span>
-                                                <span className="mt-1 block text-[14px]" style={{ color: UI_STYLE.mutedInk }}>
+                                                <span className="block text-[14px]">{choice.label}</span>
+                                                <span className="mt-0.5 block text-[13px] font-semibold" style={{ color: UI_STYLE.mutedInk }}>
                                                     {choice.detail}
                                                 </span>
                                             </span>
@@ -5320,13 +5009,13 @@ const ActionsZone: React.FC<{
                                 type="button"
                                 data-testid="qidahen-post-battle-confirm"
                                 disabled={!draftPostBattleChoice || !(isTutorialCommandAllowed?.(INTERACTION_COMMANDS.RESPOND, draftPostBattleChoice.id) ?? true)}
-                                className="mt-3 min-h-[44px] w-full border-[3px] px-4 text-[13px] font-black disabled:cursor-not-allowed disabled:opacity-80"
+                                className="mt-3 min-h-[44px] w-full rounded-[5px] border px-4 text-[14px] font-black transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
                                 onClick={() => {
                                     if (draftPostBattleChoice) {
                                         onResolvePostBattleDecision(draftPostBattleChoice.id);
                                     }
                             }}
-                            style={{ borderColor: UI_STYLE.mapInk, background: UI_STYLE.cinnabar, color: UI_STYLE.mapIvory, boxShadow: UI_SURFACE.hardShadow, borderRadius: 3 }}
+                            style={{ borderColor: UI_STYLE.cinnabarRim, background: UI_SURFACE.cinnabarCta, color: '#fff6e2', boxShadow: '0 4px 12px rgba(10,5,2,0.4)' }}
                         >
                                 {t('board.actions.postBattle.confirm', { defaultValue: '确认战后处理' })}
                             </button>
@@ -5339,8 +5028,22 @@ const ActionsZone: React.FC<{
             ) : null}
             </div>
             {showActionRail ? (
-                <div className="mt-3 shrink-0">
-                    <div className="flex flex-col items-end gap-2" data-testid="qidahen-action-rail">
+                <div
+                    className="mt-2 shrink-0 rounded-[8px] border p-2.5 backdrop-blur-md"
+                    style={{
+                        width: QIDAHEN_OPTION_B_GEOMETRY.lowerRightDock.buttonRailWidth,
+                        borderColor: 'rgba(197,160,96,0.4)',
+                        background: UI_SURFACE.lacquerPanel,
+                        boxShadow: '0 8px 30px rgba(0,0,0,0.72), inset 0 1px 1px rgba(197,160,96,0.28)',
+                    }}
+                >
+                    <div
+                        className="mb-2 border-b pb-1 text-center text-[11px] font-bold tracking-[0.16em]"
+                        style={{ color: '#c5a060', borderColor: 'rgba(197,160,96,0.25)' }}
+                    >
+                        {t('board.actions.commandRailTitle', { defaultValue: '军令枢要' })}
+                    </div>
+                    <div className="flex flex-col items-stretch gap-2" data-testid="qidahen-action-rail">
                         {visibleActionChoices.map((action) => (
                             <ActionButton
                                 key={action.id}
@@ -5411,7 +5114,7 @@ const HandCard: React.FC<{
     const selectedLift = multiSelectMode && selected
         ? multiSelectLift ?? 30
         : configuredSelectedLift ?? HAND_CARD_SELECTED_LIFT;
-    const exposedLift = height / 2;
+    const exposedLift = Math.round(height * 0.32);
     const clearLongPressTimer = React.useCallback(() => {
         if (longPressTimerRef.current != null) {
             window.clearTimeout(longPressTimerRef.current);
@@ -5479,8 +5182,8 @@ const HandCard: React.FC<{
                 width,
                 height,
                 '--qidahen-card-order': selected && !multiSelectMode ? totalCards + 12 : stackIndex + 1,
-                '--qidahen-card-rest-lift': `${selected ? exposedLift + selectedLift : singleRecommendation ? Math.min(height / 4, 48) : 0}px`,
-                '--qidahen-card-hover-lift': `${exposedLift + (!selected && singleRecommendation ? Math.min(height / 4, 48) : 0)}px`,
+                '--qidahen-card-rest-lift': `${selected ? exposedLift + selectedLift : singleRecommendation ? 20 : 0}px`,
+                '--qidahen-card-hover-lift': `${singleRecommendation && !selected ? 88 : exposedLift}px`,
                 '--qidahen-card-scale': selected ? HAND_CARD_SELECTED_SCALE : 1,
                 marginLeft: stackIndex === 0 ? 0 : overlapPx,
                 transformOrigin: 'bottom center',
@@ -5606,6 +5309,8 @@ const HandZone: React.FC<{
     onToggleHandLimitDiscardCard: (cardId: string) => void;
     onSelectSunYuanhuaTechCard: (cardId: string) => void;
     onSelectGaoDiDispatchCard: (cardId: string) => void;
+    selectedTacticCardId?: string | null;
+    onSelectTacticCard?: (cardId: string) => void;
     onPlayTacticCard: (cardId: string) => void;
     onPlayBattleResponseEventCard: (cardId: string) => void;
     onPreviewActionFromHandCard: (card: QidahenHandCard) => void;
@@ -5637,12 +5342,13 @@ const HandZone: React.FC<{
     onToggleHandLimitDiscardCard,
     onSelectSunYuanhuaTechCard,
     onSelectGaoDiDispatchCard,
+    selectedTacticCardId = null,
+    onSelectTacticCard,
     onPlayTacticCard,
     onPlayBattleResponseEventCard,
     onPreviewActionFromHandCard,
     onMagnifyCard,
 }) => {
-    const { t } = useTranslation('game-qidahen');
     const handDockRef = React.useRef<HTMLDivElement>(null);
     React.useLayoutEffect(() => {
         if (!guidedHandCardId) return;
@@ -5656,11 +5362,6 @@ const HandZone: React.FC<{
         if (cardRect.right > dockRect.right) dock.scrollLeft += (cardRect.right - dockRect.right) / scale + 4;
         else if (cardRect.left < dockRect.left) dock.scrollLeft -= (dockRect.left - cardRect.left) / scale + 4;
     }, [guidedHandCardId]);
-    const [selectedTacticCardId, setSelectedTacticCardId] = React.useState<string | null>(null);
-    const [tacticAnchor, setTacticAnchor] = React.useState<HTMLElement | null>(null);
-    React.useLayoutEffect(() => {
-        setTacticAnchor(selectedTacticCardId ? document.querySelector<HTMLElement>('[data-testid="qidahen-raid-intent"]') : null);
-    }, [selectedTacticCardId]);
     const currentFactionId = handLimitDiscardSelection?.factionId
         ?? (playerID == null ? (viewerFactionId ?? getCurrentFactionId(core)) : viewerFactionId);
     if (!currentFactionId) {
@@ -5668,9 +5369,8 @@ const HandZone: React.FC<{
     }
     const currentFaction = core.factions[currentFactionId];
     const currentHandCards = core.handCards.filter((card) => card.faction === currentFactionId);
-    const selectedTacticCard = currentHandCards.find((card) => card.id === selectedTacticCardId) ?? null;
     const handDockWidth = HAND_DOCK_WIDTH;
-    const handDockMaxWidth = 'calc(100% - 320px)';
+    const handDockMaxWidth = 'calc(100% - 392px)';
     const handCardWidth = CARD_DIMENSIONS.hand.width;
     const handCardHeight = CARD_DIMENSIONS.hand.height;
     const multiSelectMode = actionPaymentPreviewVisible || handLimitDiscardSelection != null || turnChoiceCardIds.length > 0;
@@ -5691,6 +5391,8 @@ const HandZone: React.FC<{
         || selectedTacticCardId === card.id
     );
     const dockBottomInset = 'var(--qidahen-mobile-bottom-inset, 0px)';
+    const deckInsetX = QIDAHEN_OPTION_B_GEOMETRY.bottomDock.deckInsetX;
+    const deckBottom = QIDAHEN_OPTION_B_GEOMETRY.bottomDock.deckBottom;
 
     return (
         <div
@@ -5701,60 +5403,12 @@ const HandZone: React.FC<{
                 bottom: dockBottomInset,
             }}
         >
-            {selectedTacticCard ? (
-                <QidahenHoverTip open anchor={tacticAnchor} placement="left" variant="panel" width={300}
-                    gap={10}
-                    avoidSelectors={['[data-testid="qidahen-hand-zone"]', '[data-testid="qidahen-raid-intent"]', '[data-testid="qidahen-player-float"]',
-                        '[data-qidahen-map-protected-token="true"]', '[data-qidahen-map-protected-population="true"]']}
-                    testId="qidahen-tactic-card-selection-panel" data-ui-anchor="battle">
-                <div
-                    className="pointer-events-auto flex items-center gap-2 border px-3 py-2"
-                    style={{
-                        borderColor: UI_STYLE.oldGold,
-                        background: UI_SURFACE.mapPanelSelected,
-                        color: UI_STYLE.mapIvory,
-                        boxShadow: `${UI_SURFACE.mapPanelShadow}, ${UI_SURFACE.mapPanelInset}`,
-                        borderRadius: 3,
-                    }}
-                >
-                    <div className="sr-only">
-                        <div className="truncate text-[13px] font-black leading-5" data-testid="qidahen-selected-tactic-card-label">
-                            {t('board.handInteraction.selectedTacticCard', {
-                                card: selectedTacticCard.label,
-                                defaultValue: '已选战术牌「{{card}}」',
-                            })}
-                        </div>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                        <button
-                            type="button"
-                            data-testid="qidahen-confirm-tactic-card"
-                            data-tutorial-id="qidahen-confirm-tactic-card"
-                            className="inline-flex min-h-[40px] min-w-[128px] items-center justify-center border-[3px] px-3 text-[13px] font-black transition hover:-translate-y-0.5 active:translate-y-0.5"
-                            onClick={() => onPlayTacticCard(selectedTacticCard.id)}
-                            style={{ borderColor: UI_STYLE.mapInk, background: UI_SURFACE.paper, color: UI_STYLE.ink, boxShadow: UI_SURFACE.hardShadow, borderRadius: 3 }}
-                        >
-                            {t('board.handInteraction.confirmTacticCard', { defaultValue: '打出战术牌' })}
-                        </button>
-                        <button
-                            type="button"
-                            data-testid="qidahen-cancel-tactic-card"
-                            className="inline-flex min-h-[40px] min-w-[88px] items-center justify-center border-[3px] px-3 text-[13px] font-black transition hover:-translate-y-0.5 active:translate-y-0.5"
-                            onClick={() => setSelectedTacticCardId(null)}
-                            style={{ borderColor: UI_STYLE.mapInk, background: UI_SURFACE.paper, color: UI_STYLE.ink, boxShadow: UI_SURFACE.hardShadow, borderRadius: 3 }}
-                        >
-                            {t('board.handInteraction.cancelTacticCard', { defaultValue: '取消' })}
-                        </button>
-                    </div>
-                </div>
-                </QidahenHoverTip>
-            ) : null}
             <div
-                className="pointer-events-auto absolute left-[44px]"
+                className="pointer-events-auto absolute"
                 data-testid="qidahen-draw-anchor"
                 style={maintenanceFortificationId === 'outer-wall'
-                    ? { bottom: 220, left: 'auto', right: 80, transform: 'scale(0.88)', transformOrigin: 'bottom right' }
-                    : { bottom: BOTTOM_DOCK_INSET, left: 'calc(44px - var(--qidahen-mobile-edge-pull, 0px))' }}
+                    ? { bottom: 238, left: 'auto', right: deckInsetX, transform: 'scale(0.88)', transformOrigin: 'bottom right' }
+                    : { bottom: deckBottom, left: `calc(${deckInsetX}px - var(--qidahen-mobile-edge-pull, 0px))` }}
             >
                 <DeckStack
                     src={CARD_BACK_BY_FACTION[currentFactionId]}
@@ -5771,7 +5425,7 @@ const HandZone: React.FC<{
                 data-ui-role="qidahen-hand-dock"
                 data-map-target-selection-active={mapTargetSelectionActive ? 'true' : undefined}
                 style={{
-                    bottom: -handCardHeight / 2,
+                    bottom: -Math.round(handCardHeight * 0.22),
                     transform: 'translateX(-50%)',
                     height: bottomDockHeight,
                     width: handDockWidth,
@@ -5855,7 +5509,7 @@ const HandZone: React.FC<{
                                     : selectableForBattleResponseEvent
                                         ? () => onPlayBattleResponseEventCard(card.id)
                                     : selectableForTactic
-                                        ? () => setSelectedTacticCardId((current) => (current === card.id ? null : card.id))
+                                        ? () => onSelectTacticCard?.(card.id)
                                     : selectableForDirectHandAction
                                         ? () => onPreviewActionFromHandCard(card)
                                     : selectableForActionPayment
@@ -5866,11 +5520,11 @@ const HandZone: React.FC<{
                     })}
                 </div>
             </div>
-            <QidahenHandScrollControls dockRef={handDockRef} width={handDockWidth} maxWidth={handDockMaxWidth} visibleHeight={handCardHeight / 2} />
+            <QidahenHandScrollControls dockRef={handDockRef} width={handDockWidth} maxWidth={handDockMaxWidth} visibleHeight={Math.round(handCardHeight * 0.78)} />
             <div
-                    className="absolute right-[44px]"
+                    className="pointer-events-auto absolute"
                     data-testid="qidahen-discard-anchor"
-                    style={{ bottom: BOTTOM_DOCK_INSET, right: 'calc(44px - var(--qidahen-mobile-edge-pull, 0px))' }}
+                    style={{ bottom: deckBottom, right: `calc(${deckInsetX}px - var(--qidahen-mobile-edge-pull, 0px))` }}
                 >
                     <DeckStack
                         src={ASSETS.coverCard}
@@ -6480,6 +6134,7 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
     const activeAutoFocusKeyRef = React.useRef<string | null>(null);
     const [magnifyTarget, setMagnifyTarget] = React.useState<QidahenMagnifyTarget | null>(null);
     const [selectedHandLimitCardIds, setSelectedHandLimitCardIds] = React.useState<string[]>(handLimitDiscardSelection?.selectedCardIds ?? []);
+    const [selectedTacticCardId, setSelectedTacticCardId] = React.useState<string | null>(null);
     const gaoDiSelectionKey = core.gaoDiDispatchSelection
         ? `${core.gaoDiDispatchSelection.sourceRegionId}:${core.gaoDiDispatchSelection.selectedCardId ?? ''}`
         : null;
@@ -6668,6 +6323,7 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
             return;
         }
         dispatch(QIDAHEN_COMMANDS.PLAY_TACTIC_CARD, { cardId });
+        setSelectedTacticCardId(null);
     }, [dispatch, isTutorialCommandAllowed]);
 
     const playBattleResponseEventCard = React.useCallback((cardId: string) => {
@@ -7366,7 +7022,7 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
     const dispatchRosterActive = turnInput.canAct && (turnInput.step === 'dispatch-troops' || turnInput.step === 'dispatch-target');
     const chronologyChoiceActive = turnInput.active && turnInput.step === 'chronology';
     const turnChoicePanel = turnInput.active ? <QidahenTurnChoicePanel input={turnInput} inline={chronologyChoiceActive}
-        dock={{ left: ACTIONS_DOCK_LEFT, top: ACTIONS_DOCK_TOP, width: ACTIONS_DOCK_WIDTH }} locale={locale}
+        dock={{ right: ACTIONS_DOCK_RIGHT, bottom: ACTIONS_DOCK_BOTTOM, width: ACTIONS_DOCK_WIDTH }} locale={locale}
         onInspect={(previewRef, title) => setMagnifyTarget({ previewRef, title, rawWidth: CARD_DIMENSIONS.hand.rawWidth, rawHeight: CARD_DIMENSIONS.hand.rawHeight })} /> : null;
     const battleParticipants = battlePresentation.participants;
     const battleRoster = React.useMemo(() => {
@@ -7547,10 +7203,12 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
             ) : null}
             <MapViewportControls
                 disabled={battlePresentation.active}
+                zoom={mapViewport.zoom}
                 onReset={() => updateManualMapViewport(DEFAULT_QIDAHEN_MAP_VIEWPORT)}
             />
-            <PlayerFloat
+            <QidahenTopBar
                 core={core}
+                factionTones={factionTone}
                 yearOpening={turnInput.yearOpening}
                 onInspectFaction={(factionId) => setDetailInspectTarget({ kind: 'faction', factionId })}
             />
@@ -7581,12 +7239,31 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
                 onSelectMove={selectWheelMove}
                 onExecuteMove={executeWheelMove}
             />
-            <KoreaZone core={core} locale={locale} />
-            <ChronologyZone cards={core.yearCards} locale={locale} onMagnify={setMagnifyTarget}>
+            <QidahenKoreaZone
+                koreaDeckCount={core.koreaDeckCount}
+                koreaDiscardCount={core.koreaDiscardCount}
+                koreaDiscardPreviewRef={core.koreaDiscardPreviewRef}
+                koreaCardBackSrc={ASSETS.koreaCard}
+                locale={locale}
+            />
+            <QidahenChronologyDrawer
+                cards={core.yearCards}
+                locale={locale}
+                forceExpanded={chronologyChoiceActive || turnInput.yearOpening || (isTutorialActive && (
+                    tutorialStep?.id === 'frontier-goal'
+                    || tutorialStep?.id === 'reveal-next-year'
+                    || tutorialStep?.id === 'new-order'
+                    || Boolean(tutorialStep?.highlightTarget?.startsWith('qidahen-year-card-slot-'))
+                ))}
+                onMagnify={setMagnifyTarget}
+            >
                 {chronologyChoiceActive ? turnChoicePanel : null}
-            </ChronologyZone>
-            <QidahenSkipHandAction input={turnInput} />
-            <QidahenHandActionControls input={turnInput} recommendedOptionIds={isTutorialActive ? tutorialStep?.allowedTargets : undefined} />
+            </QidahenChronologyDrawer>
+            <QidahenHandActionControls
+                input={turnInput}
+                recommendedOptionIds={isTutorialActive ? tutorialStep?.allowedTargets : undefined}
+                footer={<QidahenSkipHandAction input={turnInput} />}
+            />
             {!chronologyChoiceActive && !dispatchRosterActive ? turnChoicePanel : null}
             {dispatchRosterActive ? <QidahenDispatchRoster input={turnInput}
                 regionName={core.regions.find(region => region.id === turnInput.dispatchSourceRegionId)?.name ?? ''}
@@ -7651,6 +7328,9 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
                 pendingCommittedTroops={pendingCommittedTroops}
                 onSelectPendingCommittedTroops={setPendingCommittedTroops}
                 onResolvePendingAction={resolvePendingAction}
+                selectedTacticCard={pendingTargetAction ? (core.handCards.find((card) => card.id === selectedTacticCardId) ?? null) : null}
+                onPlaySelectedTacticCard={playTacticCard}
+                onClearSelectedTacticCard={() => setSelectedTacticCardId(null)}
                 onResolvePincerAdvance={resolvePincerAdvance}
                 onCancelPincerAdvance={cancelPincerAdvance}
                 onResolveInfantryCavalryCombined={resolveInfantryCavalryCombined}
@@ -7663,6 +7343,7 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
             /> : null}
             <QidahenHandInteractionTray
                 interaction={resolveQidahenHandInteraction(core, actionPaymentPreviewVisible, handLimitDiscardSelection, selectedHandLimitCardIds, turnInput)}
+                bottom={QIDAHEN_OPTION_B_GEOMETRY.bottomDock.handInteractionTrayBottom}
                 onResolveHandLimitDiscard={resolveHandLimitDiscard}
                 onConfirmSelectedAction={confirmSelectedAction}
                 onCancelSelectedActionPreview={cancelActionPaymentPreview}
@@ -7706,6 +7387,8 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
                 onToggleHandLimitDiscardCard={toggleHandLimitDiscardCard}
                 onSelectSunYuanhuaTechCard={selectSunYuanhuaTechCard}
                 onSelectGaoDiDispatchCard={selectGaoDiDispatchCard}
+                selectedTacticCardId={pendingTargetAction ? selectedTacticCardId : null}
+                onSelectTacticCard={(cardId) => setSelectedTacticCardId((current) => (current === cardId ? null : cardId))}
                 onPlayTacticCard={playTacticCard}
                 onPlayBattleResponseEventCard={playBattleResponseEventCard}
                 onPreviewActionFromHandCard={previewActionFromHandCard}

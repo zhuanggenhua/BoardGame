@@ -570,6 +570,7 @@ html[data-keyboard-visible="true"] .auth-modal-container {
 
     /* 小黑屋只收窄自身页面的滚动条，不改变其它游戏或全局默认样式。 */
     :is(html[data-game-id="betrayal"], body[data-game-id="betrayal"]) {
+        scrollbar-gutter: auto;
         scrollbar-width: thin;
         scrollbar-color: rgba(214, 191, 129, 0.36) transparent;
     }
@@ -1315,7 +1316,7 @@ html[data-game-id="betrayal"][data-betrayal-cinematic-stage="true"] [data-testid
 html[data-game-id="betrayal"][data-betrayal-cinematic-stage="true"] [data-testid^="fab-sheet-"],
 html[data-game-id="betrayal"][data-betrayal-cinematic-stage="true"] [data-testid^="fab-tooltip-"],
 html[data-game-id="betrayal"][data-betrayal-cinematic-stage="true"] [data-testid="debug-toggle-container"],
-html[data-game-id="betrayal"][data-betrayal-cinematic-stage="true"] [data-tutorial-step]:not([data-tutorial-step="haunt-hero-reader"], [data-tutorial-step="haunt-hero-reader-turn-page"]),
+html[data-game-id="betrayal"][data-betrayal-cinematic-stage="true"] [data-tutorial-step]:not([data-tutorial-step="haunt-hero-reader"], [data-tutorial-step="haunt-hero-reader-turn-page"], [data-tutorial-step="endgame-review"]),
 html[data-game-id="betrayal"][data-betrayal-cinematic-stage="true"] [data-testid="debug-panel"] {
     display: none !important;
 }

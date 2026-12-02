@@ -1,5 +1,6 @@
 import { fatePostBattleOpportunities } from './postBattleChoice';
 import { fateRidingChoiceOpportunities, fateRidingDrawOpportunities } from './ridingChoice';
+import { fateArmyChoiceOpportunities } from './armyChoice';
 import { fateChariotOpportunities } from './chariotChoice';
 import { fateInvestigationOpportunities } from './investigationChoice';
 import { fateFieldAttackOpportunities, fateRetainedBattlefieldAttacks } from './battlefieldAttacks';
@@ -42,12 +43,13 @@ export const FateDominationDomain: DomainCore<FateDominationCore, FateDomination
                 normalMoveCompleted: player.normalMoveCompleted ?? false,
                 defeatMarkers: Array.isArray(player.defeatMarkers) ? player.defeatMarkers : [],
                 eliminationProtectionUsed: player.eliminationProtectionUsed === true,
+                temporaryAttackIds: Array.isArray(player.temporaryAttackIds) ? player.temporaryAttackIds : [],
             }];
         })) as FateDominationCore['players'];
         const normalizedCore: FateDominationCore = {
             ...core,
             players,
-            battlefieldAttacks: fateRetainedBattlefieldAttacks(core.battlefieldAttacks, core.situation),
+            ...(core.battlefieldAttacks !== undefined ? { battlefieldAttacks: fateRetainedBattlefieldAttacks(core.battlefieldAttacks, core.situation) } : {}),
             phaseCompletedPlayerIds,
             initialAttackHandDealtPlayerIds: [...initialAttackHandDealtPlayerIds],
             ruleState: normalizeFateRuleState(core.ruleState),
@@ -137,6 +139,9 @@ export const FateDominationDomain: DomainCore<FateDominationCore, FateDomination
         if(timing.event?.type === 'FATE_POST_BATTLE_STARTED')return {opportunities:fatePostBattleOpportunities(timing.event,timing)};
         if (timing.event?.type === 'FATE_RIDING_CHOICE_REQUESTED') {
             return { opportunities: fateRidingChoiceOpportunities(timing.event, timing, state.core) };
+        }
+        if (timing.event?.type === 'FATE_ARMY_CHOICE_REQUESTED') {
+            return { opportunities: fateArmyChoiceOpportunities(timing.event, timing, state.core) };
         }
         if (timing.event?.type === 'ATTACKS_CONFIRMED') {
             return { opportunities: [...fateRidingDrawOpportunities(timing.event, timing, state.core, random), ...fateFieldAttackOpportunities(timing.event, timing, state.core)] };

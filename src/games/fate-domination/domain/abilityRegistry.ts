@@ -12,6 +12,8 @@ import {
 } from '../../../engine/primitives/ability';
 import type { Opportunity, TimingPoint } from '../../../engine/TimingOpportunity';
 import type { FateDominationCore, FateDominationEvent, LocationId, SkillDefinition } from './types';
+import { buildFateCopyProxyRecord, fateCopyCandidates } from './copyEffects';
+import { normalizeFateRuleState } from './mechanics';
 import type { FateAbilityPhase, FateRuleModifier } from './mechanics';
 import { createFateCopyRecord } from './mechanics';
 import { resolveFateMovement } from './movement';
@@ -61,6 +63,11 @@ export type FateAbilityEffect =
       type: 'copy-proxy';
       mode: 'effect-only' | 'ability-with-choice' | 'printed-card-proxy' | 'borrowed-ongoing';
       requiresCardChoice: boolean;
+    }
+  | {
+      type: 'create-temporary-attacks';
+      count: number;
+      allowedDefinitionIds: readonly string[];
     };
 
 export interface FateAbilityDefinition extends AbilityDef<FateAbilityEffect, FateAbilityTrigger> {
@@ -129,6 +136,7 @@ function buildDefinition(
 
 const knownDefinitions: Array<FateAbilityDefinition | undefined> = [
   buildDefinition('sc_iskandar_1', 'action', 'draw', [{ type: 'riding' }]),
+  buildDefinition('sc_iskandar_np', 'action', 'power', [{ type: 'create-temporary-attacks', count: 5, allowedDefinitionIds: ['cardB1', 'cardQ1'] }]),
   buildDefinition('sc_medusa_1', 'action', 'draw', [{ type: 'riding' }]),
   buildDefinition('sc_medusa_2', 'action', 'restriction', [{ type: 'pre-battle-defeat-without-special' }]),
   buildDefinition('sc_cu_1', 'battle', 'restriction', [{ type: 'direct-defeat-sole-opponent' }]),
@@ -360,25 +368,10 @@ fateAbilityExecutorRegistry.register('m_waver_s2', context => {
 for (const id of ['sc_lance_1', 'sc_lance_3']) {
   fateAbilityExecutorRegistry.register(id, (context) => {
     const effect = context.definition.effects.find((candidate): candidate is Extract<FateAbilityEffect, { type: 'copy-proxy' }> => candidate.type === 'copy-proxy');
-    if (!effect) return { events: [] };
-    if (!context.targetCardId) return { events: [], interaction: { kind: 'fate-copy-source', sourceId: context.sourceId, mode: effect.mode } };
-    const found = findCardInstance(context.core, context.targetCardId);
-    if (!found) return { events: [] };
-    const record = createFateCopyRecord({
-      id: `${context.playerId}:${context.sourceId}:proxy:${context.targetCardId}`,
-      sourceCardId: found.card.id,
-      proxyCardId: `${context.playerId}:proxy:${context.sourceId}:${found.card.id}`,
-      printedDefinitionId: found.card.definitionId,
-      source: { sourceId: found.card.id, effectId: context.definition.id },
-      copierId: context.playerId,
-      executorId: context.playerId,
-      ownerId: found.playerId,
-      controllerId: context.playerId,
-      holderId: context.playerId,
-      sourceControllerId: found.playerId,
-      originEventId: `${context.playerId}:${context.sourceId}:copy`,
-      duration: 'turn-end',
-    });
+    if (!effect || !context.targetCardId) return { events: [] };
+    const candidate = fateCopyCandidates(context.core, context.playerId, context.sourceId).find(item => item.cardId === context.targetCardId);
+    if (!candidate || !candidate.affordable) return { events: [] };
+    const record = buildFateCopyProxyRecord(context.core, context.playerId, context.sourceId, candidate);
     return {
       events: [{
         type: 'FATE_COPY_PROXY_CREATED',
@@ -441,7 +434,7 @@ export function resolveFateAbilityDefinition(skillId: string, phase?: string): F
   return (phase?fateAbilityRegistry.get(`${base}:${phase}`):undefined) ?? fateAbilityRegistry.get(base);
 }
 export function resolveFatePlayerAbility(core:FateDominationCore,playerId:string,sourceId:string):FateAbilityDefinition|undefined {
-  const source=resolveFateAbilitySource(core.players[playerId],sourceId);
+  const source=resolveFateAbilitySource(core.players[playerId],sourceId,normalizeFateRuleState(core.ruleState).copies);
   return source?resolveFateAbilityDefinition(source.definitionId,core.phase):undefined;
 }
 

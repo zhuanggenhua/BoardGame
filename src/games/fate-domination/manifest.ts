@@ -15,7 +15,7 @@ const entry: GameManifestEntry = {
     allowLocalMode: false,
     playerOptions: [3, 4, 5, 6, 7],
     bestPlayers: [3, 4],
-    tags: ['card_driven', 'tabletop', 'prototype'],
+    tags: ['card_driven', 'tabletop', 'prototype', 'american', 'wargame', 'mode-competitive'],
     mobileProfile: 'landscape-adapted',
     preferredOrientation: 'landscape',
     mobileLayoutPreset: 'map-shell',

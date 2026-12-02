@@ -10,6 +10,7 @@ const entry: GameManifestEntry = {
     category: 'abstract',
     playersKey: 'games.tictactoe.players',
     icon: '#',
+    tags: ['puzzle', 'mode-competitive'],
     cursorTheme: 'tictactoe-neon',
     allowLocalMode: true,
     mobileProfile: 'portrait-adapted',

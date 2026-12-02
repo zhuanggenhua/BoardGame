@@ -88,18 +88,37 @@ type BetrayalTranslator = ReturnType<typeof useTranslation>["t"];
 type TraitTrackRailDensity = "panel" | "detail" | "compact";
 type TraitOutcomePreviewMode = "damage" | "heal";
 
+export type TraitTrackDamageAllocationInline = {
+  active: boolean;
+  allowed: boolean;
+  locked: boolean;
+  phase: BetrayalCore["phase"];
+  stepCount: number;
+  canIncrement: boolean;
+  canDecrement: boolean;
+  onIncrement: () => void;
+  onDecrement: () => void;
+  testIdPrefix?: string;
+  criticalLabel?: string;
+  deathLabel?: string;
+};
+
 export function ExplorerTraitTrackRail({
   explorer,
   trait,
   locale,
   density = "panel",
   testIdPrefix = "betrayal-trait-track",
+  healPreview = false,
+  damageAllocation,
 }: {
   explorer: BetrayalExplorerSummary;
   trait: BetrayalTraitKey;
   locale: string;
   density?: TraitTrackRailDensity;
   testIdPrefix?: string;
+  healPreview?: boolean;
+  damageAllocation?: TraitTrackDamageAllocationInline;
 }) {
   const track = resolveExplorerTraitTrack(explorer, trait);
   const currentPosition = clampTraitTrackPosition(track);
@@ -108,6 +127,40 @@ export function ExplorerTraitTrackRail({
   const isCompact = density === "compact";
   const isDetail = density === "detail";
   const currentSlotIndex = Math.max(0, slots.indexOf(currentPosition));
+  const healTargetPosition = healPreview
+    ? currentPosition < track.startPosition
+      ? Math.min(track.startPosition, track.maxPosition)
+      : currentPosition
+    : currentPosition;
+  const isDamageInlineActive = Boolean(damageAllocation?.active);
+  const damageFloorPosition = isDamageInlineActive
+    ? resolveTraitDamageFloorPosition(track, damageAllocation!.phase)
+    : track.skullPosition;
+  const damageRequestedSteps = Math.max(0, damageAllocation?.stepCount ?? 0);
+  const damageTargetPosition = isDamageInlineActive
+    ? Math.max(damageFloorPosition, currentPosition - damageRequestedSteps)
+    : currentPosition;
+  const isHealStepChanged = Boolean(healPreview && healTargetPosition > currentPosition);
+  const isDamageStepChanged = Boolean(
+    isDamageInlineActive && damageTargetPosition < currentPosition,
+  );
+  const previewTargetPosition = isDamageInlineActive
+    ? damageTargetPosition
+    : healTargetPosition;
+  const previewTargetValue = resolveTraitTrackValueAtPosition(
+    track,
+    previewTargetPosition,
+  );
+  const previewStepCount = Math.abs(previewTargetPosition - currentPosition);
+  const damageDangerTag = isDamageStepChanged
+    ? damageTargetPosition === track.skullPosition
+      ? (damageAllocation?.deathLabel ?? "死亡")
+      : damageTargetPosition <= track.criticalPosition
+        ? (damageAllocation?.criticalLabel ?? "临界")
+        : null
+    : null;
+  const damageTestIdPrefix =
+    damageAllocation?.testIdPrefix ?? "betrayal-damage-allocation-trait";
   const railHeightClass = isCompact
     ? "h-[30px]"
     : isDetail
@@ -123,6 +176,13 @@ export function ExplorerTraitTrackRail({
     : isDetail
       ? "relative z-10 flex h-full w-full items-center justify-center text-[13px] leading-none tabular-nums"
       : "relative z-10 flex h-full w-full items-center justify-center text-[13px] leading-none tabular-nums";
+  const gridColumnsClass = isDamageInlineActive
+    ? "grid-cols-[4.75rem_minmax(0,1fr)_80px] text-[12px]"
+    : isCompact
+      ? "grid-cols-[42px_minmax(0,1fr)] text-[9px]"
+      : isDetail
+        ? "grid-cols-[76px_minmax(0,1fr)] text-[12px]"
+        : "grid-cols-[4.75rem_minmax(0,1fr)] text-[12px]";
 
   return (
     <div
@@ -136,27 +196,52 @@ export function ExplorerTraitTrackRail({
       data-trait-track-critical-position={track.criticalPosition}
       data-trait-track-skull-position={track.skullPosition}
       data-trait-track-value={currentValue}
-      className={`grid items-center gap-1.5 ${
-        isCompact
-          ? "grid-cols-[42px_minmax(0,1fr)] text-[9px]"
-          : isDetail
-            ? "grid-cols-[74px_minmax(0,1fr)] text-[12px]"
-            : "grid-cols-[4.5rem_minmax(0,1fr)] text-[12px]"
+      data-trait-preview-mode={
+        isDamageInlineActive ? "damage" : healPreview ? "heal" : undefined
+      }
+      data-trait-preview-current-position={
+        isDamageInlineActive || healPreview ? currentPosition : undefined
+      }
+      data-trait-preview-target-position={
+        isDamageInlineActive || healPreview ? previewTargetPosition : undefined
+      }
+      data-trait-preview-step-count={
+        isDamageInlineActive || healPreview ? previewStepCount : undefined
+      }
+      data-trait-preview-current-value={
+        isDamageInlineActive || healPreview ? currentValue : undefined
+      }
+      data-trait-preview-target-value={
+        isDamageInlineActive || healPreview ? previewTargetValue : undefined
+      }
+      data-trait-preview-locked={
+        isDamageInlineActive ? (damageAllocation?.locked ? "true" : "false") : undefined
+      }
+      className={`grid items-center gap-1.5 ${gridColumnsClass} ${
+        isDamageInlineActive && !damageAllocation?.allowed ? "opacity-50" : ""
       }`}
     >
       <span
-        className={`inline-flex h-full min-w-0 items-center gap-1.5 font-semibold leading-none ${TRAIT_TONE_CLASS[trait].text}`}
+        className={`inline-flex h-full min-w-0 items-center gap-1 font-semibold leading-none ${TRAIT_TONE_CLASS[trait].text}`}
       >
         {!isCompact ? (
           <OptimizedImage
             src={BETRAYAL_TRAIT_MARKER_ASSETS[trait]}
             locale={locale}
             alt=""
-            className={`${isDetail ? "h-[18px] w-[18px]" : "h-4 w-4"} shrink-0 object-contain opacity-86`}
+            className={`${isDetail ? "h-[18px] w-[18px]" : "h-3.5 w-3.5"} shrink-0 object-contain opacity-86`}
             draggable={false}
           />
         ) : null}
         <span className="whitespace-nowrap">{TRAIT_LABEL_LOCAL[trait]}</span>
+        {damageDangerTag ? (
+          <span
+            data-testid={`${damageTestIdPrefix}-${trait}-danger-tag`}
+            className="ml-auto shrink-0 rounded-[4px] border border-[rgba(229,115,104,0.65)] bg-[rgba(160,44,36,0.65)] px-1 py-0.5 text-[10px] font-bold leading-none text-[#ffd8d1]"
+          >
+            {damageDangerTag}
+          </span>
+        ) : null}
       </span>
       <div
         data-trait-track-rail="true"
@@ -178,6 +263,13 @@ export function ExplorerTraitTrackRail({
             const isCurrent = position === currentPosition;
             const isStart = position === track.startPosition;
             const isCritical = position === track.criticalPosition;
+            const isHealTarget = isHealStepChanged && position === healTargetPosition;
+            const isDamageTarget =
+              isDamageStepChanged && position === damageTargetPosition;
+            const isDamageTrail =
+              isDamageStepChanged &&
+              position > damageTargetPosition &&
+              position < currentPosition;
             const hasInternalDivider = slotIndex > 0;
             const slotValue = isSkull ? null : track.values[position];
             return (
@@ -188,6 +280,9 @@ export function ExplorerTraitTrackRail({
                 data-trait-track-current={isCurrent ? "true" : "false"}
                 data-trait-track-pointer={isCurrent ? "true" : undefined}
                 data-trait-track-pointer-shape={isCurrent ? "material-slot-highlight" : undefined}
+                data-trait-preview-target-slot={
+                  isHealTarget || isDamageTarget ? "true" : undefined
+                }
                 data-trait-track-start={isStart ? "true" : "false"}
                 data-trait-track-start-indicator={isStart ? "in-slot-green-band" : undefined}
                 data-trait-track-critical={isCritical ? "true" : "false"}
@@ -196,35 +291,51 @@ export function ExplorerTraitTrackRail({
                 data-trait-track-slot-boundary={hasInternalDivider ? "internal-divider" : "rail-start"}
                 data-trait-track-value={isSkull ? undefined : slotValue}
                 data-trait-track-color={
-                  isCurrent
-                    ? "current-green"
-                    : isSkull
-                      ? "death-red"
-                      : isCritical
-                        ? "critical-red"
-                        : isStart
-                          ? "start-green"
-                          : "neutral"
+                  isDamageTarget
+                    ? "damage-target-red"
+                    : isHealTarget
+                      ? "heal-target-green"
+                      : isCurrent
+                        ? "current-green"
+                        : isSkull
+                          ? "death-red"
+                          : isCritical
+                            ? "critical-red"
+                            : isStart
+                              ? "start-green"
+                              : "neutral"
                 }
                 title={`${TRAIT_LABEL_LOCAL[trait]} ${isSkull ? "死亡格（不是数值）" : slotValue}${isStart ? "，初始格" : ""}${isCurrent ? "，当前位置" : ""}`}
                 aria-label={`${TRAIT_LABEL_LOCAL[trait]} ${isSkull ? "死亡格，不是数值" : slotValue}${isStart ? "，初始格" : ""}${isCurrent ? "，当前位置" : ""}`}
-                className={`relative grid min-w-0 place-items-center text-center font-semibold leading-none ${
-                  isCurrent
-                    ? "bg-[#d4b45a] text-[#1a1408]"
-                    : isStart
-                      ? "bg-[#1c3d22] text-[#e7f3d4]"
-                      : isSkull
-                        ? "bg-[#2a1814] text-[#f0d0c4]"
-                        : isCritical
-                          ? "bg-[#3a2018] text-[#f0d0c4]"
-                          : "bg-transparent text-[rgba(238,220,176,0.88)]"
+                className={`relative grid min-w-0 place-items-center text-center font-semibold leading-none transition-colors ${
+                  isDamageTarget
+                    ? "z-10 bg-[#c94a3d] text-[#fff2ef] ring-2 ring-inset ring-[#ffb4a8] shadow-[0_0_12px_rgba(201,74,61,0.72)]"
+                    : isHealTarget
+                      ? "z-10 bg-[#48a767] text-[#ecffef] ring-2 ring-inset ring-[#bbf7cb] shadow-[0_0_12px_rgba(72,167,103,0.72)]"
+                      : isCurrent && (isHealStepChanged || isDamageStepChanged)
+                        ? "border border-[rgba(212,180,90,0.45)] bg-[rgba(212,180,90,0.16)] text-[rgba(238,220,176,0.58)] line-through"
+                        : isDamageTrail
+                          ? "bg-[rgba(201,74,61,0.24)] text-[#ffd0c7]"
+                          : isCurrent
+                            ? "bg-[#d4b45a] text-[#1a1408]"
+                            : isStart
+                              ? "bg-[#1c3d22] text-[#e7f3d4]"
+                              : isSkull
+                                ? "bg-[#2a1814] text-[#f0d0c4]"
+                                : isCritical
+                                  ? "bg-[#3a2018] text-[#f0d0c4]"
+                                  : "bg-transparent text-[rgba(238,220,176,0.88)]"
                 }`}
               >
                 {isSkull ? (
                   <>
                     <Skull
                       className={`${isCompact ? "h-3 w-3" : "h-4 w-4"} ${
-                        isCurrent ? "text-[#1a1408]" : "text-[#f0d0c4]"
+                        isDamageTarget
+                          ? "text-[#fff2ef]"
+                          : isCurrent
+                            ? "text-[#1a1408]"
+                            : "text-[#f0d0c4]"
                       }`}
                       aria-hidden="true"
                     />
@@ -244,6 +355,51 @@ export function ExplorerTraitTrackRail({
           })}
         </div>
       </div>
+      {isDamageInlineActive ? (
+        damageAllocation?.allowed ? (
+          <span
+            data-testid={`${damageTestIdPrefix}-${trait}-adjust-controls`}
+            className="pointer-events-auto inline-flex h-[28px] w-[80px] shrink-0 items-center justify-between overflow-hidden rounded-[6px] border border-[rgba(214,181,109,0.38)] bg-[rgba(12,14,13,0.90)]"
+          >
+            <button
+              type="button"
+              data-testid={`${damageTestIdPrefix}-${trait}-decrease`}
+              aria-label={`减少${TRAIT_LABEL_LOCAL[trait]}分配`}
+              disabled={!damageAllocation.canDecrement}
+              onClick={(event) => {
+                event.stopPropagation();
+                damageAllocation.onDecrement();
+              }}
+              className="grid h-full w-6 place-items-center text-[#f1d58d] transition hover:bg-[rgba(214,181,109,0.18)] disabled:cursor-not-allowed disabled:text-[rgba(214,181,109,0.28)]"
+            >
+              <Minus size={12} strokeWidth={2.5} aria-hidden="true" />
+            </button>
+            <span
+              data-testid={`${damageTestIdPrefix}-${trait}-selected-count`}
+              data-damage-selected-count={damageAllocation.stepCount}
+              className="grid h-full min-w-[26px] place-items-center border-x border-[rgba(214,181,109,0.22)] px-1 text-[13px] font-black tabular-nums text-[#fff4c7]"
+              aria-label={`${TRAIT_LABEL_LOCAL[trait]}已分配${damageAllocation.stepCount}`}
+            >
+              {damageAllocation.stepCount}
+            </span>
+            <button
+              type="button"
+              data-testid={`${damageTestIdPrefix}-${trait}-increase`}
+              aria-label={`增加${TRAIT_LABEL_LOCAL[trait]}分配`}
+              disabled={!damageAllocation.canIncrement}
+              onClick={(event) => {
+                event.stopPropagation();
+                damageAllocation.onIncrement();
+              }}
+              className="grid h-full w-6 place-items-center text-[#f1d58d] transition hover:bg-[rgba(214,181,109,0.18)] disabled:cursor-not-allowed disabled:text-[rgba(214,181,109,0.28)]"
+            >
+              <Plus size={12} strokeWidth={2.5} aria-hidden="true" />
+            </button>
+          </span>
+        ) : (
+          <span className="h-[28px] w-[80px] shrink-0" aria-hidden="true" />
+        )
+      ) : null}
     </div>
   );
 }

@@ -1,44 +1,93 @@
 package top.easyboardgame.app;
 
-import android.app.Activity;
+import android.content.res.Configuration;
+import android.graphics.Color;
 import android.os.Bundle;
-import android.view.View;
+import android.os.Handler;
+import android.os.Looper;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import androidx.appcompat.app.AppCompatActivity;
 
 /** 独立的外站浏览器，不向外站暴露平台的 Capacitor 桥。 */
-public class ExternalBrowserActivity extends Activity {
+public class ExternalBrowserActivity extends AppCompatActivity {
+    private final Handler windowHandler = new Handler(Looper.getMainLooper());
+    private final Runnable windowModeReapply = this::applyImmersiveWindow;
     private WebView webView;
-    private void applyFullscreen() {
-        getWindow().getDecorView().setSystemUiVisibility(
-            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION);
+
+    private void applyImmersiveWindow() {
+        ImmersiveWindowController.applyWindowMode(this, true, false);
     }
 
-    @Override public void onCreate(Bundle state) {
+    private void scheduleImmersiveReapply() {
+        ImmersiveWindowController.scheduleReapply(windowHandler, windowModeReapply, true);
+    }
+
+    @Override
+    public void onCreate(Bundle state) {
         super.onCreate(state);
-        applyFullscreen();
+        String preferredOrientation = getIntent().getStringExtra("orientation");
+        setRequestedOrientation(GameOrientationPolicy.resolveActivityOrientation(preferredOrientation));
+
         FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.BLACK);
         webView = new WebView(this);
         webView.getSettings().setJavaScriptEnabled(true);
         webView.getSettings().setDomStorageEnabled(true);
         webView.setWebViewClient(new WebViewClient());
         root.addView(webView, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
+
+        applyImmersiveWindow();
+        scheduleImmersiveReapply();
         webView.loadUrl(getIntent().getStringExtra("url"));
     }
 
-    @Override public void onWindowFocusChanged(boolean hasFocus) {
+    @Override
+    public void onResume() {
+        super.onResume();
+        applyImmersiveWindow();
+        scheduleImmersiveReapply();
+    }
+
+    @Override
+    public void onPause() {
+        ImmersiveWindowController.clearReapply(windowHandler, windowModeReapply);
+        super.onPause();
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        applyImmersiveWindow();
+        scheduleImmersiveReapply();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) applyFullscreen();
+        if (hasFocus) {
+            applyImmersiveWindow();
+            scheduleImmersiveReapply();
+        }
     }
 
-    @Override public void onBackPressed() {
-        if (webView.canGoBack()) webView.goBack(); else finish();
+    @Override
+    public void onBackPressed() {
+        if (webView != null && webView.canGoBack()) {
+            webView.goBack();
+        } else {
+            super.onBackPressed();
+        }
     }
 
-    @Override protected void onDestroy() {
-        webView.destroy();
+    @Override
+    protected void onDestroy() {
+        ImmersiveWindowController.clearReapply(windowHandler, windowModeReapply);
+        if (webView != null) {
+            webView.destroy();
+        }
         super.onDestroy();
     }
 }

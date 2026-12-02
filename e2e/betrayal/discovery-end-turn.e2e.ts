@@ -76,7 +76,7 @@ test.describe("山屋惊魂探索后结束回合", () => {
     await page.getByTestId("betrayal-room-ground-north").click();
     const placementPanel = page.getByTestId("betrayal-room-placement-panel");
     await expect(placementPanel).toBeVisible();
-    await expect(page.getByTestId("betrayal-room-placement-preview")).toBeVisible();
+    await expect(page.getByTestId("betrayal-room-placement-preview")).toHaveCount(0);
     await saveScreenshot(page, ORIENTATION_SCREENSHOT);
 
     await setHarnessRandomQueue(page, [0.01]);

@@ -97,6 +97,9 @@ export interface FateCopyRecord {
   sourceCardId?: string;
   proxyCardId: string;
   printedDefinitionId: string;
+  copyMode?: 'battle-copy' | 'glory-copy';
+  bonusPower?: number;
+  manaSpent?: number;
   context: CopyExecutionContext;
   duration?: FateRuleDuration;
 }
@@ -294,6 +297,9 @@ export function createFateCopyRecord(input: {
   sourceCardId?: string;
   proxyCardId: string;
   printedDefinitionId: string;
+  copyMode?: 'battle-copy' | 'glory-copy';
+  bonusPower?: number;
+  manaSpent?: number;
   source: CopySourceRef;
   copierId: PlayerId;
   executorId: PlayerId;
@@ -310,6 +316,9 @@ export function createFateCopyRecord(input: {
     sourceCardId: input.sourceCardId,
     proxyCardId: input.proxyCardId,
     printedDefinitionId: input.printedDefinitionId,
+    copyMode: input.copyMode,
+    bonusPower: input.bonusPower,
+    manaSpent: input.manaSpent,
     duration: input.duration,
     context: createCopyExecutionContext({
       mode: 'printed-card-proxy',

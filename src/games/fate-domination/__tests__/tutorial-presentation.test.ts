@@ -1,11 +1,11 @@
 import { expect, it } from 'vitest';
 import { DEFAULT_TUTORIAL_STATE } from '../../../engine/types';
-import { FATE_TUTORIAL_TABLE_PROTECTION, presentFateTutorial } from '../ui/tutorialPresentation';
+import { presentFateTutorial } from '../ui/tutorialPresentation';
 import { fateTutorialText, type FateTutorialCopy } from '../tutorialText';
 
 const closed = { inspection:null,detail:null,seal:false,discard:false,deck:false,movement:false,identity:false };
 const copy:FateTutorialCopy={passages:['masterDraw'],input:{text:'发动战略部署。',owner:'PLAY_SKILL'}};
-const tutorial={...DEFAULT_TUTORIAL_STATE,active:true,step:{id:'play-master',fateCopy:copy,content:fateTutorialText(copy),highlightTarget:'fate-self',avoidOverlapSelectors:FATE_TUTORIAL_TABLE_PROTECTION}};
+const tutorial={...DEFAULT_TUTORIAL_STATE,active:true,step:{id:'play-master',fateCopy:copy,content:fateTutorialText(copy),highlightTarget:'fate-self'}};
 it('演出期间隐藏教学并暂停自动步骤，退场后恢复同一步',()=>{
     const playing=presentFateTutorial(tutorial,{...closed,animationPlaying:true});
     expect(playing.pendingAnimationAdvance).toBe(true);
@@ -45,7 +45,6 @@ it('地图动作选择来源时保留当前提示，地点没有额外待确认�
     const choosing=presentFateTutorial(tutorial,{...closed,movement:true});
     expect(choosing.step?.content).toBe(tutorial.step.content);
     expect(choosing.step?.hideOverlay).not.toBe(true);
-    expect(choosing.step?.avoidOverlapSelectors).toContain('.fd-runtime-seat');
 });
 it('神威车轮已激活后只提示选择事件，不再要求重复点击牌',()=>{
     const copy:FateTutorialCopy={lessonId:'chariotTarget',passages:[],ability:{servantId:'servant-rider',skillId:'sc_iskandar_2'},input:{text:'点击已打出的“神威车轮”，再选地图上亮起的事件牌。',owner:'PLAY_SKILL'}};

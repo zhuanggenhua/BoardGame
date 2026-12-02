@@ -24,8 +24,19 @@ function fixture(t) {
     return { source, file, manifest, validate };
 }
 
-test('用户点名的 REVISE 原图可核查，不伪造产品 PASS', t => {
-    assert.deepEqual(fixture(t).validate(), { mode: 'source-review', mediaCount: 1, productAcceptance: 'not-claimed' });
+test('用户点名的 REVISE 原图可核查（允许专有名词），不伪造产品 PASS', t => {
+    const f = fixture(t);
+    f.manifest.media[0].description = '顶部 HUD 与大明 VP 数值原始截图待核对';
+    assert.deepEqual(f.validate(), { mode: 'source-review', mediaCount: 1, productAcceptance: 'not-claimed' });
+});
+test('拒绝原图核查使用英文散文、文件名或普通英文词作为 description', t => {
+    const f = fixture(t);
+    f.manifest.media[0].description = 'Raw before screenshot';
+    assert.throws(f.validate, /必须用中文/);
+    f.manifest.media[0].description = '顶部 HUD 状态 before';
+    assert.throws(f.validate, /只允许专有名词/);
+    f.manifest.media[0].description = '原始截图 00-frontier-goal.png';
+    assert.throws(f.validate, /不得包含文件名/);
 });
 test('拒绝以原图核查声明产品验收通过或省略用户请求', t => {
     const f = fixture(t);

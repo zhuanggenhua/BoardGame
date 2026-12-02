@@ -136,7 +136,7 @@ export function getPlayerPassiveAbilities(
 ): PassiveAbilityDef[] {
     const player = state.players[playerId];
     const passives = player?.passiveAbilities ?? [];
-    return player && (player.characterId === 'thor' || (player.tokens[TOKEN_IDS.ELECTROKINESIS] ?? 0) > 0)
+    return player && (player.characterId === 'thor' || (player.tokens?.[TOKEN_IDS.ELECTROKINESIS] ?? 0) > 0)
         ? [...passives, ELECTROKINESIS_PASSIVE]
         : passives;
 }

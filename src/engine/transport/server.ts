@@ -131,6 +131,7 @@ type OnlineAiExecutionTrace = OnlineAiRecoverySequenceExecutionTrace;
 const DEFAULT_ONLINE_AI_RECOVERY_TICK_MS = 500;
 const DEFAULT_ONLINE_AI_RECOVERY_TIMEOUT_MS = 8000;
 const DEFAULT_ONLINE_AI_RECOVERY_MAX_ADVANCE_STEPS = 16;
+const DEFAULT_ONLINE_AI_IMMEDIATE_MAX_ADVANCE_STEPS = 48;
 const DEFAULT_ONLINE_AI_RECOVERY_MAX_STEPS_PER_SLICE = 3;
 const DEFAULT_ONLINE_AI_RECOVERY_FAILURE_REPORT_THRESHOLD = 2;
 const DEFAULT_ONLINE_AI_RECOVERY_REPEATED_ATTEMPT_LIMIT = 3;
@@ -200,6 +201,7 @@ export interface GameTransportServerConfig {
     onlineAiRecoveryTickMs?: number;
     onlineAiRecoveryTimeoutMs?: number;
     onlineAiRecoveryMaxAdvanceSteps?: number;
+    onlineAiImmediateMaxAdvanceSteps?: number;
     onlineAiRecoveryMaxStepsPerSlice?: number;
     onlineAiRecoveryFeedbackCooldownMs?: number;
     onlineAiRecoveryFailureReportThreshold?: number;
@@ -241,6 +243,7 @@ export class GameTransportServer {
     private readonly onlineAiRecoveryTickMs: number;
     private readonly onlineAiRecoveryTimeoutMs: number;
     private readonly onlineAiRecoveryMaxAdvanceSteps: number;
+    private readonly onlineAiImmediateMaxAdvanceSteps: number;
     private readonly onlineAiRecoveryMaxStepsPerSlice: number;
     private readonly onlineAiRecoveryFailureReportThreshold: number;
     private readonly onlineAiRecoveryRepeatedAttemptLimit: number;
@@ -305,6 +308,9 @@ export class GameTransportServer {
         this.onlineAiRecoveryTickMs = config.onlineAiRecoveryTickMs ?? DEFAULT_ONLINE_AI_RECOVERY_TICK_MS;
         this.onlineAiRecoveryTimeoutMs = config.onlineAiRecoveryTimeoutMs ?? DEFAULT_ONLINE_AI_RECOVERY_TIMEOUT_MS;
         this.onlineAiRecoveryMaxAdvanceSteps = config.onlineAiRecoveryMaxAdvanceSteps ?? DEFAULT_ONLINE_AI_RECOVERY_MAX_ADVANCE_STEPS;
+        this.onlineAiImmediateMaxAdvanceSteps = config.onlineAiImmediateMaxAdvanceSteps
+            ?? config.onlineAiRecoveryMaxAdvanceSteps
+            ?? DEFAULT_ONLINE_AI_IMMEDIATE_MAX_ADVANCE_STEPS;
         this.onlineAiRecoveryMaxStepsPerSlice = (
             Number.isFinite(config.onlineAiRecoveryMaxStepsPerSlice)
             && (config.onlineAiRecoveryMaxStepsPerSlice ?? 0) > 0
@@ -1042,7 +1048,7 @@ export class GameTransportServer {
             },
         });
         this.onlineAiImmediateExecutionRunner = new OnlineAiImmediateExecutionRunner({
-            maxAdvanceSteps: this.onlineAiRecoveryMaxAdvanceSteps,
+            maxAdvanceSteps: this.onlineAiImmediateMaxAdvanceSteps,
             maxStepsPerSlice: this.onlineAiRecoveryMaxStepsPerSlice,
             hooks: {
                 createRoomRuntime: (match) => this.createMatchRoomRuntime(match),

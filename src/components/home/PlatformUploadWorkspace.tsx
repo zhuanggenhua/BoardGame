@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import { listGameSubmissions, saveGameSubmission, saveWebZipSubmission, submitGameSubmission, uploadSubmissionCover, uploadSubmissionRules, removeSubmissionRules, withdrawGameSubmission, type GameSubmissionDraft, type GameSubmissionRecord } from '../../api/game-submissions';
 import { updateOwnedGame, uploadOwnedCover, uploadOwnedRules, removeOwnedRules, createCreatorChangelog } from '../../api/external-games';
-import { MAX_RULES_FILE_BYTES, MAX_WEB_ZIP_BYTES, type ExternalGame } from '../../shared/externalGames';
+import { MAX_RULES_FILE_BYTES, MAX_WEB_ZIP_BYTES, type ExternalGame, type ExternalGameOrientation } from '../../shared/externalGames';
 import { useDocumentScrollLock } from '../../hooks/ui/useDocumentScrollLock';
 import { resolveUgcAssetUrl } from '../../lib/ugcAssetUrl';
 import { showModalDialog } from '../../lib/showModalDialog';
@@ -64,8 +64,12 @@ export function GameSubmissionForm({ record, ownedGame, onSaved, onDraftSaved, h
         const maxPlayers = form.get('maxPlayers') ? Number(form.get('maxPlayers')) : undefined;
         const authorProfileUrl = String(form.get('authorProfileUrl') ?? '').trim();
         const updateNotes = String(form.get('updateNotes') ?? '').trim();
+        const rawOrientation = String(form.get('preferredOrientation') ?? '');
+        const preferredOrientation: ExternalGameOrientation | undefined =
+            rawOrientation === 'landscape' || rawOrientation === 'portrait' ? rawOrientation : undefined;
         const data: GameSubmissionDraft = {
             gameMode: (form.get('gameMode') as GameMode) || undefined,
+            ...(preferredOrientation ? { preferredOrientation } : {}),
             name: String(form.get('name') ?? '').trim(), url: gameSource === 'zip' ? savedZip?.url ?? '' : url.trim(), category,
             minPlayers, maxPlayers, bestPlayers: form.getAll('bestPlayers').map(Number), ...(authorProfileUrl ? { authorProfileUrl } : {}),
             author: String(form.get('author') ?? '').trim(), description: String(form.get('description') ?? '').trim(), rules: source?.rules ?? '',
@@ -155,6 +159,11 @@ export function GameSubmissionForm({ record, ownedGame, onSaved, onDraftSaved, h
             </select></label>
             <label>{t('platform.uploadWorkspace.gameMode')}<select name="gameMode" defaultValue={source?.gameMode ?? ''}>
                 <option value="">{t('platform.uploadWorkspace.notProvided')}</option>{GAME_MODES.map(([id, label]) => <option key={id} value={id}>{t(`platform.gameModes.${id}`, { defaultValue: label })}</option>)}
+            </select></label>
+            <label>{t('platform.uploadWorkspace.orientation')}<select name="preferredOrientation" defaultValue={source?.preferredOrientation ?? ''}>
+                <option value="">{t('platform.uploadWorkspace.orientationAuto')}</option>
+                <option value="landscape">{t('platform.uploadWorkspace.orientationLandscape')}</option>
+                <option value="portrait">{t('platform.uploadWorkspace.orientationPortrait')}</option>
             </select></label>
             <fieldset className="platform-upload-players"><legend>{t('platform.uploadWorkspace.players')}</legend><div className="platform-player-range">
                 <select name="minPlayers" aria-label={t('platform.uploadWorkspace.minPlayers')} value={minPlayerChoice ?? ''} onChange={event => setMinPlayerChoice(event.target.value ? Number(event.target.value) : undefined)}><option value="">{t('platform.uploadWorkspace.notProvided')}</option>{Array.from({ length: 16 }, (_, i) => <option key={i + 1}>{i + 1}</option>)}</select>

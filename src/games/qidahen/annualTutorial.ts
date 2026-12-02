@@ -55,7 +55,7 @@ const info = (id: string, highlightTarget: string, extra: Partial<TutorialStep> 
 });
 const mapChoice = (id: string, fromStep: string, targets: string[], focusRegion = targets[0]) => choice(id, fromStep, targets, `qidahen-map-region-focus-${focusRegion}`, { position: 'right', highlightFrame: 'none', tooltipAnchorTarget: 'qidahen-map-region-focus-name',
     avoidOverlapSelectors: [...PROTECTED_UI, '[data-qidahen-map-candidate-protection="true"]', '[data-qidahen-candidate-object="true"]'] });
-const payChoice = (id: string, fromStep: string, targets: string[]) => choice(id, fromStep, targets, 'qidahen-hand-zone', { position: 'top' });
+const payChoice = (id: string, fromStep: string, targets: string[]) => choice(id, fromStep, targets, 'qidahen-hand-zone', { position: 'top', tooltipOffsetY: -64 });
 const moveStep = (id: string) => action(id, 'EXECUTE_WHEEL_MOVE', 'WHEEL_MOVE_EXECUTED', 'qidahen-action-wheel', { moveId: 'move-1-free' }, { position: 'right', highlightFrame: 'none' });
 const maintenance = (id: string, decision: 'maintain' | 'abandon') => choice(id, 'maintenance', [decision], `qidahen-turn-option-${decision}`);
 const repeatedOthers = (id: string, aiActions: TutorialAiAction[], equivalentStepIds: string[], reason: string): TutorialStep => ({
@@ -155,7 +155,7 @@ export const QIDAHEN_ANNUAL_TUTORIAL: TutorialManifest = {
         const anchored = { ...step, highlightTarget: target, tooltipAnchorTarget: handAnchor ?? step.tooltipAnchorTarget,
             // 读手牌时地图属于背景，只有同层手牌、支付控件和常驻HUD参与避让。
             ...(step.highlightTarget === 'qidahen-hand-zone' || step.id === 'upgrade-card'
-                ? { avoidOverlapSelectors: HUD_PROTECTION, tooltipMaxWidth: step.id === 'upgrade-card' ? 260 : 380, tooltipArrow: 'anchor' as const } : {}),
+                ? { avoidOverlapSelectors: HUD_PROTECTION, tooltipMaxWidth: step.id === 'upgrade-card' ? 260 : step.id === 'hand-limit' ? 300 : 380, tooltipArrow: 'anchor' as const } : {}),
         };
         const framed = step.highlightTarget === 'qidahen-hand-zone' || step.id === 'finish'
             ? { ...anchored, highlightFrame: 'none' as const } : anchored;

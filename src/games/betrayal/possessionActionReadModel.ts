@@ -157,8 +157,8 @@ export function resolveBetrayalPossessionSpecialActionStatus(
         reason = '神秘秒表的额外行动已经待结算。';
     } else if (usedThisTurn) {
         reason = '该持有物本回合已经使用。';
-    } else if (!availableAtTurnStart || receivedThisTurn) {
-        reason = '本回合新获得的持有物不能立刻使用。';
+    } else if (receivedThisTurn) {
+        reason = '本回合经交易或拾取获得的持有物不能在同回合使用。';
     } else if (effect) {
         reason = resolvePossessionUseCostUnavailableReason(explorer, effect, card?.name ?? sourceId);
     }
@@ -450,10 +450,6 @@ export function canUseRecentRollRerollItemForRecentRoll(core: BetrayalCore, play
         ? core.pendingEventRollResolution?.rollId === core.recentRoll.id
         : true;
     const receivedThisTurn = core.receivedCardIdsThisTurnByPlayerId[playerId] ?? [];
-    const existedAtRollWindowStart = core.recentRoll?.kind === 'roomEndTurnTraitCheck'
-        || core.recentRoll?.kind === 'deathPrevention'
-        ? !receivedThisTurn.includes(card?.id ?? '')
-        : core.turnStartInventoryCardIds.includes(card?.id ?? '');
     return Boolean(
         card
         && rule
@@ -462,7 +458,6 @@ export function canUseRecentRollRerollItemForRecentRoll(core: BetrayalCore, play
         && eventRollStillAwaitingFinalization
         && core.recentRoll.playerId === playerId
         && !core.recentRoll.consumedRabbitFootCardIds.includes(card.id)
-        && existedAtRollWindowStart
         && !receivedThisTurn.includes(card.id)
         && !core.usedCardIdsThisTurn.includes(card.id)
         && resolveRecentRollRerollSelectableDieIndices(core.recentRoll, card.id).length > 0,

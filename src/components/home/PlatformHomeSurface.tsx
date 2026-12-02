@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -65,10 +65,14 @@ export function PlatformHomeSurface({ brand, utility, mobileUtility, games, allG
     const location = useLocation();
     const toast = useToast();
     const [searchParams, setSearchParams] = useSearchParams();
+    const mainRef = useRef<HTMLElement>(null);
     const requestedSection = searchParams.get('section');
     const section: HomeSection = requestedSection === 'library' || requestedSection === 'upload' || requestedSection === 'profile'
         ? requestedSection : 'discover';
-    useLayoutEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); }, [section]);
+    useLayoutEffect(() => {
+        mainRef.current?.scrollTo({ top: 0, behavior: 'instant' });
+        window.scrollTo({ top: 0, behavior: 'instant' });
+    }, [section]);
     const setSection = (next: HomeSection) => setSearchParams(current => {
         const updated = new URLSearchParams(current);
         updated.delete('libraryGame');
@@ -95,8 +99,14 @@ export function PlatformHomeSurface({ brand, utility, mobileUtility, games, allG
         if (!isSandboxedWebGame(game) && (game.directLink || (embed && !embed.canEmbed))) {
             try { quickJumpUrl = parseExternalUrl(game.url).href; } catch { quickJumpUrl = undefined; }
         }
+        const playersKey = game.minPlayers != null
+            ? (game.maxPlayers != null && game.maxPlayers !== game.minPlayers
+                ? `${game.minPlayers}-${game.maxPlayers} ${t('common:game_details.people')}`
+                : `${game.minPlayers} ${t('common:game_details.people')}`)
+            : undefined;
         return {
-            id: game.gameId, titleKey: game.name, descriptionKey: game.description, category: game.category, gameMode: game.gameMode, minPlayers: game.minPlayers, maxPlayers: game.maxPlayers,
+            id: game.gameId, titleKey: game.name, descriptionKey: game.description, category: game.category, gameMode: game.gameMode, preferredOrientation: game.preferredOrientation, minPlayers: game.minPlayers, maxPlayers: game.maxPlayers,
+            ...(playersKey ? { playersKey } : {}),
             quickJumpUrl, external: true,
             thumbnail: <PlatformExternalCover name={game.name} coverUrl={game.coverUrl} />,
         };
@@ -140,11 +150,19 @@ export function PlatformHomeSurface({ brand, utility, mobileUtility, games, allG
         try {
             const previous = JSON.parse(raw) as { url?: unknown; scroll?: unknown };
             if (previous.url === location.pathname + location.search && typeof previous.scroll === 'number') {
-                window.requestAnimationFrame(() => window.scrollTo({ top: previous.scroll as number, behavior: 'instant' }));
+                window.requestAnimationFrame(() => {
+                    const target = mainRef.current && mainRef.current.scrollHeight > mainRef.current.clientHeight
+                        ? mainRef.current : window;
+                    target.scrollTo({ top: previous.scroll as number, behavior: 'instant' });
+                });
                 getSessionStorage()?.removeItem('bg-external-return');
             }
         } catch { /* 列表仍可浏览；只放弃不可用的本次滚动位置。 */ }
     }, [external.isPending, location.pathname, location.search]);
+    const currentScrollY = () => (
+        mainRef.current && mainRef.current.scrollHeight > mainRef.current.clientHeight
+            ? mainRef.current.scrollTop : window.scrollY
+    );
     const navigation = (mobile ? ['discover', 'library'] : ['discover', 'library', 'upload', 'profile']).map(id => ({ id, label: id === 'profile' ? t('auth:menu.profile') : t(`platform.${id}`) }));
     return <div className="platform-home">
         <header className="platform-home-header">
@@ -163,7 +181,7 @@ export function PlatformHomeSurface({ brand, utility, mobileUtility, games, allG
                 </div>}
             />
         </header>
-        <main className={`platform-home-main platform-home-main--${section}`}>
+        <main ref={mainRef} className={`platform-home-main platform-home-main--${section}`}>
             {section === 'discover' || section === 'library' ? <>
                 {section === 'library' && <aside className="platform-library-sidebar">
                     <button type="button" className="platform-library-home" onClick={onLibraryHome}>{t('platform.libraryHome', {defaultValue:'收藏库主页'})}</button>
@@ -209,12 +227,12 @@ export function PlatformHomeSurface({ brand, utility, mobileUtility, games, allG
                     onSubmissionFilterChange={filter => setSearchParams(current => { const next = new URLSearchParams(current); if (filter === 'all') next.delete('submissionFilter'); else next.set('submissionFilter', filter); return next; }, { replace: true })}
                     onTabChange={tab => setSearchParams(current => { const next = new URLSearchParams(current); next.set('tab', tab); next.delete('claimGame'); return next; })}
                     onOpenSubmission={submissionId => {
-                        writeSessionStorageItem('bg-submission-return', JSON.stringify({ userId: user?.id, filter: searchParams.get('submissionFilter') ?? 'all', scroll: window.scrollY }));
+                        writeSessionStorageItem('bg-submission-return', JSON.stringify({ userId: user?.id, filter: searchParams.get('submissionFilter') ?? 'all', scroll: currentScrollY() }));
                         setSearchParams(current => { const next = new URLSearchParams(current); next.set('section', 'upload'); next.set('fromProfile', '1'); if (submissionId) next.set('submission', submissionId); else next.delete('submission'); return next; });
                     }}
                     onOpenGame={(id, preview) => {
                         if (preview) {
-                            writeSessionStorageItem('bg-external-return', JSON.stringify({ url: location.pathname + location.search, scroll: window.scrollY }));
+                            writeSessionStorageItem('bg-external-return', JSON.stringify({ url: location.pathname + location.search, scroll: currentScrollY() }));
                             navigate(`/external/${encodeURIComponent(id)}?preview=1&from=${encodeURIComponent(location.pathname + location.search)}`);
                             return;
                         }

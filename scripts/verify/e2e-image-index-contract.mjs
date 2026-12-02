@@ -16,7 +16,15 @@ const GENERIC_DESCRIPTIONS = new Set([
     '承接上一主线步骤',
 ]);
 const CHINESE_CHARACTERS = /[\u3400-\u9fff]/g;
-const LATIN_LETTERS = /[A-Za-z]/;
+const ASCII_TOKEN_PATTERN = /[A-Za-z0-9._/-]*[A-Za-z][A-Za-z0-9._/-]*/g;
+const MEDIA_FILENAME_SUFFIX = /\.(?:png|jpe?g|webp|gif|bmp|mp4|webm|mov|m4v|mkv)$/i;
+const FORBIDDEN_ENGLISH_PROSE_WORDS = new Set([
+    'before', 'after', 'during', 'state', 'capture', 'captured', 'test', 'testing',
+    'desktop', 'mobile', 'screenshot', 'frame', 'step', 'pass', 'fail', 'failed',
+    'revise', 'hover', 'click', 'clicked', 'open', 'opened', 'close', 'closed',
+    'check', 'checked', 'verify', 'verified', 'image', 'video', 'initial', 'final',
+]);
+const ALLOWED_PROPER_NOUN_PATTERN = /^(?:[A-Z][A-Z0-9]{0,7}|[A-Z][A-Za-z0-9'’]{1,24})$/;
 export const FORBIDDEN_CROP_DIRECTORY_NAMES = new Set([
     '_diag',
     'crops',
@@ -52,21 +60,32 @@ const assertString = (value, label) => {
     }
 };
 
-const assertChineseDescription = (description, index) => {
+export const assertChineseDescription = (description, index, sourceLabel = 'E2E 证据索引') => {
     assertString(description, `第 ${index + 1} 条媒体的 description`);
     const trimmed = description.trim();
     const chineseCount = trimmed.match(CHINESE_CHARACTERS)?.length ?? 0;
     if (chineseCount < 4) {
-        throw new Error(`E2E 证据索引第 ${index + 1} 条 description 必须用中文描述画面（至少 4 个中文字符）`);
+        throw new Error(`${sourceLabel}第 ${index + 1} 条 description 必须用中文描述画面（至少 4 个中文字符）`);
     }
-    if (LATIN_LETTERS.test(trimmed)) {
-        throw new Error(`E2E 证据索引第 ${index + 1} 条 description 必须只使用中文描述，不得包含英文字母: ${trimmed}`);
+    const asciiTokens = trimmed.match(ASCII_TOKEN_PATTERN) ?? [];
+    let asciiLetterCount = 0;
+    for (const token of asciiTokens) {
+        if (MEDIA_FILENAME_SUFFIX.test(token) || token.includes('/') || token.includes('_') || /[A-Za-z0-9]+-[A-Za-z0-9-]+/.test(token)) {
+            throw new Error(`${sourceLabel}第 ${index + 1} 条 description 不得包含文件名或技术标识: ${trimmed}`);
+        }
+        if (FORBIDDEN_ENGLISH_PROSE_WORDS.has(token.toLowerCase()) || !ALLOWED_PROPER_NOUN_PATTERN.test(token)) {
+            throw new Error(`${sourceLabel}第 ${index + 1} 条 description 必须使用中文描述，仅只允许专有名词或大写缩写: ${trimmed}`);
+        }
+        asciiLetterCount += token.replace(/[^A-Za-z]/g, '').length;
+    }
+    if (asciiLetterCount > chineseCount) {
+        throw new Error(`${sourceLabel}第 ${index + 1} 条 description 必须用中文主导描述画面: ${trimmed}`);
     }
     if (GENERIC_DESCRIPTIONS.has(trimmed)) {
-        throw new Error(`E2E 证据索引第 ${index + 1} 条 description 不能是泛化说明: ${trimmed}`);
+        throw new Error(`${sourceLabel}第 ${index + 1} 条 description 不能是泛化说明: ${trimmed}`);
     }
     if (trimmed.includes('\n') || trimmed.includes('\r')) {
-        throw new Error(`E2E 证据索引第 ${index + 1} 条 description 必须是一句话`);
+        throw new Error(`${sourceLabel}第 ${index + 1} 条 description 必须是一句话`);
     }
 };
 

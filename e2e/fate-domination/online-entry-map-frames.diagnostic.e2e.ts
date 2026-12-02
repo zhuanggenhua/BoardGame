@@ -28,12 +28,12 @@ test('真实在线房选角完成后连续记录地图入场', async ({ page, co
         await page.screenshot({ path: join(frames, name) });
         timeline.push(await page.evaluate((name) => {
             const host = document.querySelector('[data-testid="fate-pixi-map-canvas-host"]');
-            const dock = document.querySelector('.fd-victory-dock');
+            const track = document.querySelector('[data-tutorial-id="fate-victory-track"]');
             const rect = (node: Element | null) => {
                 const box = node?.getBoundingClientRect();
                 return box ? { left: box.left, top: box.top, width: box.width, height: box.height } : null;
             };
-            return { name, at: performance.now(), mapStatus: host?.getAttribute('data-map-resource-status'), dock: rect(dock), identity: Boolean(document.querySelector('.fd-identity-setup')) };
+            return { name, at: performance.now(), mapStatus: host?.getAttribute('data-map-resource-status'), track: rect(track), identity: Boolean(document.querySelector('.fd-identity-setup')) };
         }, name));
         await page.waitForTimeout(70);
     }

@@ -1,4 +1,7 @@
 import type { ExternalRoomSetup } from './externalRoom';
+import type { GameOrientationPreference } from './gameManifest.types';
+
+export type ExternalGameOrientation = GameOrientationPreference;
 
 export const MAX_RULES_FILE_BYTES = 10 * 1024 * 1024;
 export const MAX_WEB_ZIP_BYTES = 32 * 1024 * 1024;
@@ -20,6 +23,7 @@ export interface ExternalGameFields {
     url: string;
     category: string;
     gameMode?: import('./gameCategories').GameMode;
+    preferredOrientation?: ExternalGameOrientation;
     bestPlayers?: number[];
     minPlayers?: number;
     maxPlayers?: number;

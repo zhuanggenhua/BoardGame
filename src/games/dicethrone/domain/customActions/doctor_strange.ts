@@ -15,7 +15,7 @@ export function registerDoctorStrangeCustomActions(): void {
                     : targetId,
             sourceId: sourceAbilityId, operation: String((action as EffectAction & { params?: Record<string, unknown> }).params?.operation),
         }, timestamp, sourceCommandType: 'ABILITY_EFFECT',
-    }], { categories: ['other', 'dice'] });
+    }], { categories: ['other'] });
 
     for (const operation of ['astral', 'tendrils', 'shield']) {
         registerBonusDiceSettlementHandler(`strange-${operation}`, ({ state: _state, settlement, timestamp }) => ({

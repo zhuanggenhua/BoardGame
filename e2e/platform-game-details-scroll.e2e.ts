@@ -56,10 +56,11 @@ test('桌面详情从头部滚动到末条房间，关闭保持可达并恢复�
         }
         await page.getByTestId('game-details-close-button').click();
         await expect(root).toHaveCount(0);
-        expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY)).not.toBe('hidden');
+        expect(await page.evaluate(() => getComputedStyle(document.querySelector('.platform-home-main')!).overflowY)).toBe('auto');
+        await page.setViewportSize({ width: 1463, height: 600 });
         await page.mouse.move(700, 450);
         await page.mouse.wheel(0, 700);
-        await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+        await expect.poll(() => page.locator('.platform-home-main').evaluate(el => el.scrollTop)).toBeGreaterThan(0);
     } finally { await fixture.close(); }
 });
 
@@ -88,16 +89,8 @@ test('手机详情触控可滚到末条房间及更新底部，关闭回到收�
     try {
         const scroller = page.locator('.platform-details-scroll');
         await page.evaluate(() => document.fonts.ready);
-        const heading = await page.locator('.platform-details-heading').evaluate(element => {
-            const title = element.querySelector('h2')!, author = element.querySelector('button')!;
-            const textCenter = (node: Element) => {
-                const range = document.createRange(); range.selectNodeContents(node);
-                const box = range.getBoundingClientRect(); return box.top + box.height / 2;
-            };
-            return { delta: Math.abs(textCenter(title) - textCenter(author)), authorHeight: author.getBoundingClientRect().height };
-        });
-        expect(heading.delta).toBeLessThanOrEqual(2);
-        expect(heading.authorHeight).toBeGreaterThanOrEqual(44);
+        const authorHeight = await page.locator('.platform-details-actions .platform-details-author button').evaluate(button => button.getBoundingClientRect().height);
+        expect(authorHeight).toBeGreaterThanOrEqual(44);
         await capture(page, '手机-收藏库选中游戏详情');
         const client = await context.newCDPSession(page);
         const swipe = async () => {
@@ -132,7 +125,7 @@ test('桌面收藏库详情更新为主栏，页面滚动到底可达', async ({
         await capture(page, '桌面-收藏库选中游戏更新');
         await page.mouse.move(left!.x + 60, left!.y + 60);
         await page.mouse.wheel(0, 1200);
-        await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+        await expect.poll(() => page.locator('.platform-home-main').evaluate(el => el.scrollTop)).toBeGreaterThan(0);
         await expect(updates.locator('.game-changelog-item').last()).toBeInViewport();
         await page.getByRole('button', { name: '收藏库', exact: true }).click();
         await expect(page.locator('.platform-catalog--library')).toBeVisible();

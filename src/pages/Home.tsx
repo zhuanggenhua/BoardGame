@@ -345,6 +345,7 @@ export const Home = ({ homeStyle = 'modern' }: HomeProps) => {
     const missingMatchConfirmRetryTimerRef = useRef<number | null>(null);
     const initialUrlModalCheckDoneRef = useRef(false);
     const gameModalNavigateAwayBridgeRef = useRef<() => void>(() => {});
+    const openAuthRef = useRef<(mode: 'login' | 'register') => void>(() => {});
     const loadedGameDetailsModalRef = useRef<GameDetailsModalComponent | null>(null);
 
     const ensureGameDetailsModalLoaded = useCallback(async () => {
@@ -377,7 +378,7 @@ export const Home = ({ homeStyle = 'modern' }: HomeProps) => {
                     if (!game) {
                         return (
                             <HomeModalErrorBoundary resetKey={gameId}>
-                                <ExternalGameDetails gameId={gameId} onClose={close} closeOnBackdrop={closeOnBackdrop} onRequireLogin={() => openAuth('login')} />
+                                <ExternalGameDetails gameId={gameId} onClose={close} closeOnBackdrop={closeOnBackdrop} onRequireLogin={() => openAuthRef.current('login')} />
                             </HomeModalErrorBoundary>
                         );
                     }
@@ -394,7 +395,7 @@ export const Home = ({ homeStyle = 'modern' }: HomeProps) => {
                                 descriptionKey={game.descriptionKey}
                                 thumbnail={game.thumbnail}
                                 favoriteControl={<PlatformFavoriteButton gameId={game.id} title={game.titleKey} />}
-                                likeControl={<PlatformLikeButton gameId={game.id} title={game.titleKey} onRequireLogin={() => openAuth('login')} />}
+                                likeControl={<PlatformLikeButton gameId={game.id} title={game.titleKey} onRequireLogin={() => openAuthRef.current('login')} />}
                                 closeOnBackdrop={closeOnBackdrop}
                                 disableEnterAnimation={homeStyle !== 'modern'}
                                 onNavigate={() => {
@@ -539,6 +540,7 @@ export const Home = ({ homeStyle = 'modern' }: HomeProps) => {
             ),
         });
     };
+    useEffect(() => { openAuthRef.current = openAuth; });
 
     // 检查是否有活跃对局（基于本地存储，跨游戏）
     useEffect(() => {

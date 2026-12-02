@@ -49,14 +49,14 @@ export function PlatformGameDetails<T extends string>({ presentation = 'modal', 
                 {playerOptions.map(count => <span key={count} className={bestPlayers.includes(count) ? 'is-best' : undefined}
                     title={bestPlayers.includes(count) ? t('common:game_details.best_recommendation') : undefined}>{count}</span>)}
             </div>
-            {author ? <div id={`${contentId}-author`} className="platform-details-author">{author}</div> : null}
             {counts.length > 0 && <p className="platform-details-mobile-players">{t('common:game_details.player_count')} {countLabel}</p>}
             </div>
             <div id={`${contentId}-description`} data-testid="game-details-description" className="platform-details-description"
                 role="region" aria-label={t('common:game_details.description', { defaultValue: '游戏介绍' })} tabIndex={0}>{description}</div>
             </div>
             <div className="platform-details-actions"><div className="platform-details-primary">{primaryActions}</div>
-            <div id={`${contentId}-secondary`} className="platform-details-secondary">{secondaryActions}</div></div>
+            <div id={`${contentId}-secondary`} className="platform-details-secondary">{secondaryActions}</div>
+            {author ? <div id={`${contentId}-author`} className="platform-details-author">{author}</div> : null}</div>
         </header>
         <div className="platform-details-main">
             <nav data-testid="game-details-tab-row" className="platform-details-tabs">

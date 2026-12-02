@@ -124,7 +124,7 @@ test.describe('山屋惊魂属性后果预览', () => {
         assertNoFatalFrontendErrors([{ label: 'betrayal-trait-outcome-damage', diagnostics }]);
     });
 
-    test('真实牌桌入口的急救包目标选择会预览治疗回绿色起点', async ({ page, context }) => {
+    test('真实牌桌入口的急救包目标选择会预览治疗恢复至初始值', async ({ page, context }) => {
         test.setTimeout(120000);
         const diagnostics = await openBetrayalBoard(
             page,
@@ -163,21 +163,22 @@ test.describe('山屋惊魂属性后果预览', () => {
         await expect(page.getByTestId('betrayal-inventory-medical-kit')).toBeVisible();
 
         await page.getByTestId('betrayal-inventory-medical-kit').click();
-        await expect(page.getByTestId('betrayal-inventory-target-player-selector')).toBeVisible();
+        await expect(page.getByTestId('betrayal-inventory-target-player-selector')).toHaveCount(0);
         await expect(page.getByTestId('betrayal-room-occupant-target-outline-hallway-1')).toHaveAttribute(
             'data-highlight-shape',
             'pentagon',
         );
         await clickBetrayalSceneFigure(page.getByTestId('betrayal-room-occupant-hallway-1'));
 
-        const healPreview = page.getByTestId('betrayal-inventory-heal-preview');
-        await expect(healPreview).toBeVisible();
-        await expect(healPreview).toHaveAttribute('data-player-id', '1');
+        const leftTraitCard = page.getByTestId('betrayal-current-traits');
+        await expect(leftTraitCard).toHaveAttribute('data-player-id', '1');
+        await expect(leftTraitCard).toHaveAttribute('data-heal-preview-active', 'true');
+        await expect(page.getByTestId('betrayal-observed-mode-tag')).toHaveText('治疗目标');
 
-        const mightPreview = page.getByTestId('betrayal-inventory-heal-preview-might');
-        await expect(mightPreview).toHaveAttribute('data-trait-preview-mode', 'heal');
-        await expect(mightPreview).toHaveAttribute('data-trait-preview-step-count', '1');
-        await expect(mightPreview).toHaveAttribute(
+        const mightTrack = page.getByTestId('betrayal-current-trait-track-might');
+        await expect(mightTrack).toHaveAttribute('data-trait-preview-mode', 'heal');
+        await expect(mightTrack).toHaveAttribute('data-trait-preview-step-count', '1');
+        await expect(mightTrack).toHaveAttribute(
             'data-trait-preview-target-position',
             String(
                 core.otherExplorers.find((explorer) => explorer.playerId === '1')!.traitTracks.might

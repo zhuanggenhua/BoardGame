@@ -15,7 +15,7 @@ const REQUIRED_TEST_IDS = [
     'data-qidahen-region-outline="true"',
     'data-qidahen-map-token-outlined="true"',
     'MAP_TOKEN_IDLE_OUTLINE',
-    'boxShadow: resolvedBoxShadow ?? (tokenScale < 1',
+    'const tokenOutline = resolvedBoxShadow ?? (isArmyToken ? stackOutline : idleOutline);',
     'data-testid="qidahen-shared-printed-runtime-switcher"',
     'data-testid={`qidahen-shared-printed-runtime-option-${region.id}`}',
     'data-testid="qidahen-runtime-region-graph"',
@@ -73,7 +73,7 @@ const REQUIRED_TEST_IDS = [
     'data-testid="qidahen-hand-zone"',
     'data-tutorial-id="qidahen-hand-zone"',
     'data-ui-role="qidahen-hand-dock"',
-    'testId="qidahen-tactic-card-selection-panel"',
+    'data-testid="qidahen-tactic-card-selection-panel"',
     'data-testid="qidahen-confirm-tactic-card"',
     'data-tutorial-id="qidahen-confirm-tactic-card"',
     'data-testid="qidahen-cancel-tactic-card"',
@@ -173,7 +173,10 @@ const mapPopulationLayerSource = readFileSync(resolve(__dirname, '..', 'ui', 'Qi
 const operationBannerSource = readFileSync(resolve(__dirname, '..', 'ui', 'QidahenOperationBanner.tsx'), 'utf-8');
 const handInteractionTraySource = readFileSync(resolve(__dirname, '..', 'ui', 'QidahenHandInteractionTray.tsx'), 'utf-8');
 const viewportControlsSource = readFileSync(resolve(__dirname, '..', 'ui', 'MapViewportControls.tsx'), 'utf-8');
-const combinedBoardSource = `${factionActionSource}\n${boardSource}\n${boardShellSource}\n${factionSelectionScreenSource}\n${inspectPanelSource}\n${operationBannerSource}\n${handInteractionTraySource}\n${viewportControlsSource}`;
+const topBarSource = readFileSync(resolve(__dirname, '..', 'ui', 'QidahenTopBar.tsx'), 'utf-8');
+const chronologyDrawerSource = readFileSync(resolve(__dirname, '..', 'ui', 'QidahenChronologyDrawer.tsx'), 'utf-8');
+const optionBLayoutSource = readFileSync(resolve(__dirname, '..', 'ui', 'hudOptionBLayout.ts'), 'utf-8');
+const combinedBoardSource = `${factionActionSource}\n${boardSource}\n${boardShellSource}\n${factionSelectionScreenSource}\n${inspectPanelSource}\n${operationBannerSource}\n${handInteractionTraySource}\n${viewportControlsSource}\n${topBarSource}\n${chronologyDrawerSource}\n${optionBLayoutSource}`;
 const cardAtlasSource = readFileSync(resolve(__dirname, '..', 'ui', 'cardAtlas.ts'), 'utf-8');
 const mapTokenSource = readFileSync(resolve(__dirname, '..', 'domain', 'mapTokens.ts'), 'utf-8');
 const typesSource = readFileSync(resolve(__dirname, '..', 'domain', 'types.ts'), 'utf-8');
@@ -357,9 +360,9 @@ describe('Qidahen Board 结构门禁', () => {
         expect(boardSource).toContain('data-tutorial-id="qidahen-action-wheel"');
         expect(boardSource).toContain('data-tutorial-id="qidahen-actions-zone"');
         expect(boardSource).toContain('data-tutorial-id="qidahen-hand-zone"');
-        expect(boardSource).toContain('data-tutorial-id="qidahen-player-float"');
-        expect(boardSource).toContain('data-tutorial-id="qidahen-chronology-zone"');
-        expect(boardSource).not.toContain('data-testid="qidahen-turn-banner"');
+        expect(topBarSource).toContain('data-tutorial-id="qidahen-player-float"');
+        expect(chronologyDrawerSource).toContain('data-tutorial-id="qidahen-chronology-zone"');
+        expect(combinedBoardSource).not.toContain('data-testid="qidahen-turn-banner"');
         expect(boardSource).toContain('data-tutorial-id={getQidahenHandCardTutorialTargetId(card)}');
     });
 
@@ -388,14 +391,14 @@ describe('Qidahen Board 结构门禁', () => {
         expect(boardSource).toContain("pendingTargetAction: QidahenCore['pendingTargetAction'];");
         expect(boardSource).toContain('pendingTargetAction={pendingTargetAction}');
         expect(boardSource).toContain('const [selectedTacticCardId, setSelectedTacticCardId] = React.useState<string | null>(null);');
-        expect(boardSource).toContain('const selectedTacticCard = currentHandCards.find((card) => card.id === selectedTacticCardId) ?? null;');
+        expect(boardSource).toContain('selectedTacticCard={pendingTargetAction ? (core.handCards.find((card) => card.id === selectedTacticCardId) ?? null) : null}');
         expect(boardSource).toContain('|| selectedTacticCardId === card.id');
-        expect(boardSource).toContain('testId="qidahen-tactic-card-selection-panel"');
+        expect(boardSource).toContain('data-testid="qidahen-tactic-card-selection-panel"');
         expect(boardSource).toContain('data-testid="qidahen-confirm-tactic-card"');
         expect(boardSource).toContain('data-tutorial-id="qidahen-confirm-tactic-card"');
-        expect(boardSource).toContain('onClick={() => onPlayTacticCard(selectedTacticCard.id)}');
+        expect(boardSource).toContain('onClick={() => onPlaySelectedTacticCard(selectedTacticCard.id)}');
         expect(boardSource).toContain('data-testid="qidahen-cancel-tactic-card"');
-        expect(boardSource).toContain('onClick={() => setSelectedTacticCardId(null)}');
+        expect(boardSource).toContain('onClick={onClearSelectedTacticCard}');
         expect(boardSource).toContain('if (!isTutorialCommandAllowed(QIDAHEN_COMMANDS.PLAY_TACTIC_CARD)) {');
         expect(boardSource).not.toContain('isTutorialTargetAllowed');
         expect(boardSource).toContain("pendingTargetAction?.attackerFactionId === card.faction");
@@ -404,7 +407,7 @@ describe('Qidahen Board 结构门禁', () => {
         expect(boardSource).toContain("? 'defender'");
         expect(boardSource).toContain('isQidahenFeignedRetreatCardPlayable(core, card)');
         expect(boardSource).toContain('|| isQidahenTacticCardPlayableForPendingBattle(');
-        expect(boardSource).toContain('? () => setSelectedTacticCardId((current) => (current === card.id ? null : card.id))');
+        expect(boardSource).toContain('? () => onSelectTacticCard?.(card.id)');
         expect(boardSource).not.toContain('? () => onPlayTacticCard(card.id)');
         expect(boardSource).not.toContain('const pendingTargetAction = core.pendingTargetAction;');
         expect(boardSource).not.toContain('&& core.pendingTargetAction.attackerFactionId === card.faction');
@@ -619,8 +622,8 @@ describe('Qidahen Board 结构门禁', () => {
         expect(hoverTipSource).toContain('pointer-events-none');
         expect(hoverTipSource).toContain("role={attributes.role ?? (variant === 'panel' ? 'group' : onClick ? 'button' : 'tooltip')}");
         expect(hoverTipSource).toContain('onPointerEnter={onPointerEnter}');
-        expect(boardSource).not.toContain('testId={`qidahen-player-inspect-tip-${faction.id}`}');
-        expect(boardSource).toContain('onClick={onInspect}');
+        expect(combinedBoardSource).not.toContain('testId={`qidahen-player-inspect-tip-${faction.id}`}');
+        expect(topBarSource).toContain('onClick={onInspect}');
         expect(boardSource).toContain('data-testid={`qidahen-wheel-sector-hit-${sector.id}`}');
         expect(boardSource).toContain('testId="qidahen-wheel-tip"');
         expect(boardSource).toContain('board.wheel.sectors.');
@@ -633,14 +636,12 @@ describe('Qidahen Board 结构门禁', () => {
     });
 
     it('朝鲜牌库在桌面端使用右侧小型 rail，禁止回到右上角大卡悬浮', () => {
-        const koreaZoneStart = boardSource.indexOf('const KoreaZone: React.FC<{');
-        const koreaZoneEnd = boardSource.indexOf('const ActionsZone: React.FC<{', koreaZoneStart);
-        const koreaZoneSource = boardSource.slice(koreaZoneStart, koreaZoneEnd);
+        const koreaZoneStart = topBarSource.indexOf('export const QidahenKoreaZone: React.FC<{');
+        const koreaZoneSource = topBarSource.slice(koreaZoneStart);
 
         expect(koreaZoneStart).toBeGreaterThanOrEqual(0);
-        expect(koreaZoneEnd).toBeGreaterThan(koreaZoneStart);
-        expect(boardSource).toContain('const KoreaRailItem: React.FC<{');
-        expect(boardSource).toContain('data-qidahen-korea-rail-item');
+        expect(topBarSource).toContain('const KoreaRailItem: React.FC<{');
+        expect(topBarSource).toContain('data-qidahen-korea-rail-item');
         expect(koreaZoneSource).toContain('data-ui-anchor="right-deck-slot"');
         expect(koreaZoneSource).toContain('data-qidahen-korea-zone-layout="desktop-rail"');
         expect(koreaZoneSource).toContain('<KoreaRailItem');
@@ -809,23 +810,24 @@ describe('Qidahen Board 结构门禁', () => {
         expect(boardSource).not.toContain('getAutoPaymentCardIds(state, command.payload.actionId)');
     });
 
-    it('右侧交互区必须保留固定动作栏与独立交互槽位，瞬时面板不得再把动作按钮往下挤', () => {
-        expect(boardSource).toContain('const ACTIONS_DOCK_WIDTH = 350;');
-        expect(boardSource).toContain('const ACTIONS_DOCK_HEIGHT = 470;');
+    it('右侧交互区必须锚定右下弃牌堆上方并配合折叠纪年抽屉让出中左舆图，瞬时面板不得挤压按钮', () => {
+        expect(boardSource).toContain('const ACTIONS_DOCK_WIDTH = 368;');
+        expect(boardSource).toContain('const ACTIONS_DOCK_BOTTOM = QIDAHEN_OPTION_B_GEOMETRY.lowerRightDock.bottom;');
         expect(boardSource).toContain('const ACTIONS_DOCK_LEFT = STAGE_WIDTH - ACTIONS_DOCK_RIGHT - ACTIONS_DOCK_WIDTH;');
+        expect(optionBLayoutSource).toContain('lowerRightDock: {');
+        expect(optionBLayoutSource).toContain('chronologyDrawer: {');
+        expect(chronologyDrawerSource).toContain('data-testid="qidahen-chronology-toggle"');
+        expect(boardSource).not.toContain('QidahenWheelCradle');
+        expect(boardSource).not.toContain('qidahen-wheel-cradle');
+        expect(factionActionSource).toContain('border-l-2 border-t-2 border-[#c5a060]');
         expect(boardShellSource).toContain("'--qidahen-mobile-edge-pull': `${metrics.mobileEdgePull}px`");
         expect(boardShellSource).toContain("'--qidahen-mobile-top-inset': `${metrics.mobileTopInset}px`");
-        expect(boardSource).toContain('MOBILE_LANDSCAPE_TOP_SAFE_INSET');
-        expect(boardSource).toContain('const MOBILE_LANDSCAPE_CHRONOLOGY_TOP = 670;');
-        expect(boardShellSource).toContain("mobileChronologyTop: 542,");
-        expect(boardShellSource).toContain("'--qidahen-mobile-chronology-top': `${metrics.mobileChronologyTop}px`,");
-        expect(boardSource).toContain("style={{ top: 'var(--qidahen-mobile-chronology-top, 542px)' }}");
         expect(boardSource).toContain('data-testid="qidahen-action-slot"');
-        expect(boardSource).toContain('height: wheelRecruitTrainProgress && wheelRecruitTrainProgress.phase');
-        expect(boardSource).toContain('className={`min-h-0 pr-1 ${wheelRecruitTrainProgress');
+        expect(boardSource).toContain('maxHeight: wheelRecruitTrainProgress && wheelRecruitTrainProgress.phase');
+        expect(boardSource).toContain('className={`min-h-0 max-h-full pr-1 ${wheelRecruitTrainProgress');
         expect(boardSource).toContain("'flex-none flex flex-col overflow-visible' : 'flex-1 overflow-y-auto'");
         expect(boardSource).toContain('width: showBattleLineup ? BATTLE_DOCK_WIDTH : suppressPassiveActionContext ? ACTIONS_DOCK_WIDTH + 12 : ACTIONS_DOCK_WIDTH,');
-        expect(boardSource).toContain('expandedSelectionPanel ? STAGE_HEIGHT - ACTIONS_DOCK_TOP - CARD_DIMENSIONS.deck.height - MOBILE_LANDSCAPE_BOTTOM_DOCK_INSET - 24 : ACTIONS_DOCK_HEIGHT');
+        expect(boardSource).toContain('STAGE_HEIGHT - QIDAHEN_OPTION_B_GEOMETRY.topBarHeight - ACTIONS_DOCK_BOTTOM - 24');
     });
 
     it('PC 右侧动作按钮必须保持桌面尺寸，禁止回到移动端式紧凑按钮', () => {
@@ -895,10 +897,10 @@ describe('Qidahen Board 结构门禁', () => {
     });
 
     it('势力条第二行只在有战败标记时公开人物，空人物计数不占常驻位', () => {
-        expect(boardSource).toContain('data-testid={`qidahen-character-markers-${faction.id}`}');
-        expect(boardSource).toContain('{characterSummary ? (');
-        expect(boardSource).not.toContain('board.player.characterCount');
-        expect(boardSource).not.toContain("defaultValue: '人物 {{count}}'");
+        expect(topBarSource).toContain('data-testid={`qidahen-character-markers-${faction.id}`}');
+        expect(topBarSource).toContain('{characterSummary ? (');
+        expect(topBarSource).not.toContain('board.player.characterCount');
+        expect(topBarSource).not.toContain("defaultValue: '人物 {{count}}'");
     });
 
     it('运行时人口读数落在地图区域锚点，零人口不显示，且不生成人口 token', () => {
@@ -1074,7 +1076,7 @@ describe('Qidahen Board 结构门禁', () => {
 
     it('策反必须复用敌方次级兵牌本体直选并显示绿色可选态', () => {
         expect(boardSource).toContain('const instigateDefectionTone = instigateDefectionSelectable');
-        expect(boardSource).toContain("boxShadow: '0 0 0 1.5px rgba(42, 109, 48, 0.9), 0 0 8px rgba(124, 244, 134, 0.5)'");
+        expect(boardSource).toContain("boxShadow: '0 0 0 2px rgba(116,174,122,0.88), 0 0 9px rgba(84,142,92,0.45)'");
         expect(boardSource).toContain("data-instigate-defection-selectable={instigateDefectionSelectable ? 'true' : undefined}");
         expect(boardSource).toContain(': instigateDefectionSelectable');
         expect(boardSource).toContain('onResolveInstigateDefection?.(token.id)');

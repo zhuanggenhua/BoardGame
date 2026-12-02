@@ -3,27 +3,16 @@ import { useTranslation } from "react-i18next";
 
 import { UI_Z_INDEX } from "../../core";
 import type {
-  BetrayalCore,
-  BetrayalExplorerSummary,
   BetrayalPendingDamageAllocationState,
-  BetrayalTraitKey,
 } from "./game";
 import { BetrayalConfirmButton } from "./confirmButtonSurface";
-import {
-  countSelectedDamageTrait,
-  resolveTraitDamageAssignableSteps,
-} from "./traitPresentation";
-import { ExplorerTraitOutcomePreview } from "./traitTrackSurface";
 
 type BetrayalDamageKind = BetrayalPendingDamageAllocationState["damageKind"];
 
 export interface BetrayalDamageAllocationSurfaceProps {
   allocation: BetrayalPendingDamageAllocationState;
-  explorer: BetrayalExplorerSummary;
   explorerName: string;
-  phase: BetrayalCore["phase"];
-  allowedTraits: BetrayalTraitKey[];
-  selectedTraits: BetrayalTraitKey[];
+  selectedTraitsCount: number;
   resolvedDamageKind: BetrayalDamageKind;
   reductionAmount: number;
   reductionSourceLabel: string;
@@ -32,10 +21,7 @@ export interface BetrayalDamageAllocationSurfaceProps {
   usesBrooch: boolean;
   canAct: boolean;
   ready: boolean;
-  locale: string;
   onToggleBrooch: () => void;
-  onAdjustTrait: (trait: BetrayalTraitKey, delta: -1 | 1) => void;
-  canIncrementTrait: (trait: BetrayalTraitKey) => boolean;
   onResolve: () => void;
 }
 
@@ -54,11 +40,8 @@ function resolveDamageKindLabel(
 
 export function BetrayalDamageAllocationSurface({
   allocation,
-  explorer,
   explorerName,
-  phase,
-  allowedTraits,
-  selectedTraits,
+  selectedTraitsCount,
   resolvedDamageKind,
   reductionAmount,
   reductionSourceLabel,
@@ -67,10 +50,7 @@ export function BetrayalDamageAllocationSurface({
   usesBrooch,
   canAct,
   ready,
-  locale,
   onToggleBrooch,
-  onAdjustTrait,
-  canIncrementTrait,
   onResolve,
 }: BetrayalDamageAllocationSurfaceProps) {
   const { t } = useTranslation("game-betrayal");
@@ -83,174 +63,130 @@ export function BetrayalDamageAllocationSurface({
   return (
     <div
       data-testid="betrayal-damage-allocation-backdrop"
-      className="pointer-events-auto absolute inset-0 flex items-center justify-center px-[320px] pb-[118px] pt-[112px]"
+      className="pointer-events-none absolute inset-0 flex flex-col items-center justify-between pb-3 pt-[78px]"
       style={{ zIndex: UI_Z_INDEX.overlayRaised + 170 }}
     >
-        <div
-          data-testid="betrayal-damage-allocation-panel"
-          data-player-id={allocation.playerId}
-          className={`grid w-full max-w-[860px] gap-4 border border-[rgba(214,181,109,0.38)] bg-[rgba(12,14,12,0.96)] p-5 text-[#f3e0a6] shadow-[0_26px_54px_rgba(0,0,0,0.58)] ${
-            ""
-          }`}
-        >
-          <div className="flex items-start justify-between gap-4">
-            <div className="grid gap-1">
-              <span className="text-[12px] font-bold uppercase tracking-[0.18em] text-[#f2d27f]">
-                {t("board.status.damageAllocationTitle")}
-              </span>
+      <div
+        data-testid="betrayal-damage-allocation-panel"
+        data-player-id={allocation.playerId}
+        className="pointer-events-auto flex max-w-[780px] flex-col items-center gap-1.5 rounded-[8px] border border-[rgba(229,115,104,0.48)] bg-[rgba(22,12,12,0.88)] px-4 py-2 text-[#f3e0a6] shadow-[0_14px_32px_rgba(0,0,0,0.48)] backdrop-blur-sm"
+      >
+        <div className="flex flex-wrap items-center justify-center gap-2 text-[13px] font-semibold">
+          <span className="font-bold text-[#ffb4a8]">
+            {t("board.status.damageAllocationTitle")}
+          </span>
+          {allocation.sourceTitle ? (
+            <>
+              <span className="text-[#8f6c66]" aria-hidden="true">·</span>
               <span
-                data-testid="betrayal-damage-allocation-amount"
-                className="text-[22px] font-black leading-tight text-[#fff4c7]"
+                data-testid="betrayal-damage-allocation-source"
+                data-visible-source-owner={
+                  sourceHasVisibleOwner ? "discovery-card" : "panel"
+                }
+                className="font-semibold text-[#ffd8d1]"
               >
-                {t("board.status.damageAllocationHeading", {
-                  amount: allocation.amount,
-                  kind: damageKindLabel,
-                })}
+                {allocation.sourceTitle}
               </span>
-              {allocation.sourceTitle ? (
-                <span
-                  data-testid="betrayal-damage-allocation-source"
-                  data-visible-source-owner={
-                    sourceHasVisibleOwner ? "discovery-card" : "panel"
-                  }
-                  className={
-                    sourceHasVisibleOwner
-                      ? "sr-only"
-                      : "text-[12px] font-semibold leading-snug text-[#d6c498]"
-                  }
-                >
-                  {sourceHasVisibleOwner
-                    ? allocation.sourceTitle
-                    : t("board.status.damageAllocationSource", {
-                        source: allocation.sourceTitle,
-                      })}
-                </span>
-              ) : null}
-            </div>
-            <div className="grid gap-1 text-right">
-              <span
-                data-testid="betrayal-damage-allocation-player"
-                className="text-[12px] font-semibold text-[#d6c498]"
-              >
-                {explorerName}
-              </span>
-            </div>
-          </div>
-
-          {reductionAmount > 0 ? (
-            <div
-              data-testid="betrayal-damage-allocation-reduction"
-              className="border border-[rgba(122,188,132,0.32)] bg-[rgba(42,82,48,0.24)] px-4 py-3 text-[12px] font-semibold leading-snug text-[#bce8b9]"
-            >
-              {t("board.status.damageAllocationReduction", {
-                originalAmount: allocation.originalAmount,
-                reducedAmount: allocation.amount,
-                reductionAmount,
-                kind: originalDamageKindLabel,
-                source: reductionSourceLabel,
-              })}
-            </div>
+            </>
           ) : null}
-
-          {canUseBrooch && allocation.damageReplacement ? (
-            <div
-              data-testid="betrayal-damage-allocation-brooch"
-              data-brooch-active={usesBrooch ? "true" : "false"}
-              className="grid gap-2 border border-[rgba(169,230,242,0.32)] bg-[rgba(33,67,73,0.28)] px-4 py-3"
-            >
-              <button
-                type="button"
-                data-testid="betrayal-damage-allocation-brooch-toggle"
-                data-brooch-active={usesBrooch ? "true" : "false"}
-                disabled={!canAct}
-                onClick={onToggleBrooch}
-                className={`inline-flex min-h-[42px] items-center justify-center border px-4 py-2 text-[13px] font-black tracking-[0.08em] transition ${
-                  usesBrooch
-                    ? "border-[#a9e6f2] bg-[#a9e6f2] text-[#10272d] shadow-[0_0_22px_rgba(116,202,224,0.36)]"
-                    : "border-[rgba(169,230,242,0.48)] bg-[rgba(12,14,12,0.38)] text-[#c6f3fb] hover:bg-[rgba(169,230,242,0.12)]"
-                } disabled:cursor-not-allowed disabled:border-[rgba(169,230,242,0.20)] disabled:bg-[rgba(12,14,12,0.22)] disabled:text-[rgba(198,243,251,0.42)]`}
-              >
-                {t(
-                  usesBrooch
-                    ? "board.status.damageAllocationBroochActive"
-                    : "board.status.damageAllocationBroochInactive",
-                  {
-                    cardName: allocation.damageReplacement.cardName,
-                  },
-                )}
-              </button>
-              <span
-                data-testid="betrayal-damage-allocation-brooch-note"
-                className="text-[12px] font-semibold leading-snug text-[#a9e6f2]"
-              >
-                {t("board.status.damageAllocationBroochNote")}
-              </span>
-            </div>
-          ) : null}
-
-          <div
-            data-testid="betrayal-damage-allocation-traits"
-            className="grid grid-cols-2 gap-2.5"
+          <span className="text-[#8f6c66]" aria-hidden="true">·</span>
+          <span
+            data-testid="betrayal-damage-allocation-amount"
+            className="text-[#ffd8d1]"
           >
-            {allowedTraits.map((trait) => {
-              const selectedDamageTraitCount = countSelectedDamageTrait(
-                selectedTraits,
-                trait,
-              );
-              const maxDamageTraitCount = resolveTraitDamageAssignableSteps(
-                explorer,
-                trait,
-                phase,
-              );
-              const isSelectedDamageTrait = selectedDamageTraitCount > 0;
-              const isDamageTraitDisabled =
-                !canAct ||
-                (!isSelectedDamageTrait &&
-                  (maxDamageTraitCount <= 0 ||
-                    selectedTraits.length >= allocation.amount));
-              return (
-                <ExplorerTraitOutcomePreview
-                  key={`pending-damage-preview-${trait}`}
-                  explorer={explorer}
-                  trait={trait}
-                  mode="damage"
-                  phase={phase}
-                  stepCount={selectedDamageTraitCount}
-                  locale={locale}
-                  t={t}
-                  testIdPrefix="betrayal-damage-allocation-trait"
-                  selected={isSelectedDamageTrait}
-                  disabled={isDamageTraitDisabled}
-                  selectedCount={selectedDamageTraitCount}
-                  locked={maxDamageTraitCount <= 0}
-                  onIncrement={() => onAdjustTrait(trait, 1)}
-                  onDecrement={() => onAdjustTrait(trait, -1)}
-                  canIncrement={canIncrementTrait(trait)}
-                  canDecrement={canAct && selectedDamageTraitCount > 0}
-                />
-              );
+            {t("board.status.damageAllocationRailGuide", {
+              amount: allocation.amount,
+              kind: damageKindLabel,
+            })}
+          </span>
+          <span className="text-[#8f6c66]" aria-hidden="true">·</span>
+          <span
+            data-testid="betrayal-damage-allocation-progress"
+            className="rounded-[4px] border border-[rgba(229,115,104,0.42)] bg-[rgba(120,34,30,0.42)] px-2 py-0.5 text-[12px] font-bold tabular-nums text-[#fff1ed]"
+          >
+            {t("board.status.damageAllocationAssignedProgress", {
+              assigned: selectedTraitsCount,
+              total: allocation.amount,
+            })}
+          </span>
+          <span
+            data-testid="betrayal-damage-allocation-player"
+            className="sr-only"
+          >
+            {explorerName}
+          </span>
+        </div>
+
+        {reductionAmount > 0 ? (
+          <div
+            data-testid="betrayal-damage-allocation-reduction"
+            className="rounded-[5px] border border-[rgba(122,188,132,0.32)] bg-[rgba(42,82,48,0.28)] px-3 py-1 text-[11px] font-semibold leading-snug text-[#bce8b9]"
+          >
+            {t("board.status.damageAllocationReduction", {
+              originalAmount: allocation.originalAmount,
+              reducedAmount: allocation.amount,
+              reductionAmount,
+              kind: originalDamageKindLabel,
+              source: reductionSourceLabel,
             })}
           </div>
+        ) : null}
 
+        {canUseBrooch && allocation.damageReplacement ? (
           <div
-            data-ui-role="shared-action-dock"
-            className="flex justify-center border-t border-[rgba(214,191,129,0.18)] pt-3"
+            data-testid="betrayal-damage-allocation-brooch"
+            data-brooch-active={usesBrooch ? "true" : "false"}
+            className="flex flex-wrap items-center justify-center gap-2 rounded-[6px] border border-[rgba(169,230,242,0.32)] bg-[rgba(33,67,73,0.34)] px-3 py-1.5"
           >
-            <BetrayalConfirmButton
+            <button
               type="button"
-              data-testid="betrayal-damage-allocation-confirm"
-              disabled={!ready || !canAct}
-              className="min-w-[132px] px-5 text-[14px] shadow-[0_10px_22px_rgba(0,0,0,0.34)]"
-              onClick={onResolve}
+              data-testid="betrayal-damage-allocation-brooch-toggle"
+              data-brooch-active={usesBrooch ? "true" : "false"}
+              disabled={!canAct}
+              onClick={onToggleBrooch}
+              className={`inline-flex min-h-[30px] items-center justify-center rounded-[5px] border px-3 py-1 text-[12px] font-bold tracking-[0.04em] transition ${
+                usesBrooch
+                  ? "border-[#a9e6f2] bg-[#a9e6f2] text-[#10272d] shadow-[0_0_16px_rgba(116,202,224,0.36)]"
+                  : "border-[rgba(169,230,242,0.48)] bg-[rgba(12,14,12,0.45)] text-[#c6f3fb] hover:bg-[rgba(169,230,242,0.14)]"
+              } disabled:cursor-not-allowed disabled:opacity-45`}
             >
               {t(
-                canAct
-                  ? "board.status.damageAllocationConfirm"
-                  : "board.status.damageAllocationWaiting",
+                usesBrooch
+                  ? "board.status.damageAllocationBroochActive"
+                  : "board.status.damageAllocationBroochInactive",
+                {
+                  cardName: allocation.damageReplacement.cardName,
+                },
               )}
-            </BetrayalConfirmButton>
+            </button>
+            <span
+              data-testid="betrayal-damage-allocation-brooch-note"
+              className="text-[11px] font-semibold text-[#a9e6f2]"
+            >
+              {t("board.status.damageAllocationBroochNote")}
+            </span>
           </div>
-        </div>
+        ) : null}
       </div>
+
+      <div
+        data-ui-role="shared-action-dock"
+        className="pointer-events-auto flex justify-center"
+      >
+        <BetrayalConfirmButton
+          type="button"
+          data-testid="betrayal-damage-allocation-confirm"
+          disabled={!ready || !canAct}
+          className="min-w-[144px] px-5 text-[14px] shadow-[0_10px_22px_rgba(0,0,0,0.44)]"
+          onClick={onResolve}
+        >
+          {t(
+            canAct
+              ? "board.status.damageAllocationConfirm"
+              : "board.status.damageAllocationWaiting",
+          )}
+        </BetrayalConfirmButton>
+      </div>
+    </div>
   );
 }

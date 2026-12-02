@@ -6,7 +6,6 @@ import { FATE_TUTORIAL_PASSAGES, fateTutorialText } from '../tutorialText';
 import { buildFateTutorialPlan } from '../tutorial';
 import {FATE_TUTORIAL_LESSONS} from '../tutorialLessons';
 import {FATE_ATTACK_BY_ID} from '../data';
-import {FATE_TUTORIAL_MAP_PROTECTION} from '../ui/tutorialPresentation';
 
 const normalize = (text:string) => text.replace(/\s+/g,'');
 it('首个规则行动之前先说明战争、战果和四阶段，不把终局判定当成开场',()=>{
@@ -22,18 +21,9 @@ it('首个规则行动之前先说明战争、战果和四阶段，不把终局�
     expect(steps.indexOf(opening)).toBeLessThan(steps.indexOf(overview));
     expect(steps.indexOf(overview)).toBeLessThan(preparation);
 });
-it('手牌课程始终保护实际卡牌、威力、身份和席位；地图关系课程另保护印刷读数',()=>{
+it('教学步骤不启用避让保护区选择器，一切遮挡直接无视',()=>{
     const steps=buildFateTutorialPlan().steps;
-    const dark=steps.find(step=>step.fateCopy?.lessonId==='battlefieldDarkAttack')!;
-    for(const selector of ['.fd-runtime-card','.fd-play-summary','.fd-self-dock','.fd-master-abilities','.fd-runtime-seat','.fd-runtime-map-card-hit','.fd-runtime-pawn'])expect(dark.avoidOverlapSelectors).toContain(selector);
-    const movement=steps.find(step=>step.fateCopy?.lessonId==='movement')!;
-    const source=steps.find(step=>step.fateCopy?.lessonId==='actionAbility')!;
-    expect(FATE_TUTORIAL_MAP_PROTECTION.length).toBeGreaterThan(0);
-    for(const selector of FATE_TUTORIAL_MAP_PROTECTION){
-        expect(dark.avoidOverlapSelectors).not.toContain(selector);
-        expect(movement.avoidOverlapSelectors).toContain(selector);
-        expect(source.avoidOverlapSelectors).toContain(selector);
-    }
+    expect(steps.every(step=>step.avoidOverlapSelectors===undefined)).toBe(true);
 });
 it('中文规则摘句能逐项在指定CHM原文转写中找到，不能以改写文案冒充摘句',()=>{
     for(const [id,passage] of Object.entries(FATE_TUTORIAL_PASSAGES)){
@@ -41,7 +31,16 @@ it('中文规则摘句能逐项在指定CHM原文转写中找到，不能以改�
         const source=readFileSync(resolve(dirname(fileURLToPath(import.meta.url)),'..',passage.source),'utf8');
         const raw='sourceQuote' in passage ? passage.sourceQuote : passage.quote;
         expect(normalize(source),id).toContain(normalize(raw));
-        if('transcription' in passage)expect(normalize(passage.quote)).toBe(normalize(passage.transcription==='normalize-punctuation' ? raw.replace('则不抽。）。','则不抽）。') : raw.replace(/\s*[（(][CDJK][）)]/g,'')));
+        if('transcription' in passage){
+            const expected = passage.transcription==='normalize-punctuation'
+                ? raw.replace('则不抽。）。','则不抽）。')
+                : passage.transcription==='append-period'
+                    ? `${raw}。`
+                    : passage.transcription==='omit-paper-and-append-period'
+                        ? `${raw.replace(/\s*[（(][C-EJK][）)]\s*/g,'')}。`
+                        : raw.replace(/\s*[（(][C-EJK][）)]\s*/g,'');
+            expect(normalize(passage.quote)).toBe(normalize(expected));
+        }
     }
 });
 

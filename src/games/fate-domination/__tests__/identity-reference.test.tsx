@@ -3,7 +3,7 @@ import {fireEvent,render,screen} from '@testing-library/react';
 import {expect,it,vi} from 'vitest';
 import {FateIdentitySetup} from '../ui/FateIdentitySetup';
 import {FATE_MASTER_REFERENCE_COMPONENTS} from '../data/masterReferenceComponents';
-import {FATE_MASTERS} from '../data';
+import {FATE_MASTERS, FATE_SERVANTS} from '../data';
 
 vi.mock('../../../components/common/media/OptimizedImage',()=>({OptimizedImage:({src,alt}:{src:string;alt:string})=><img src={src} alt={alt}/>}));
 
@@ -36,4 +36,19 @@ it('阅读凛的关联攻击、宝石正反面不提交身份，不改变角色�
     expect(screen.getByLabelText('从者技能牌').querySelectorAll('[data-reference-kind="servant-skill"]')).toHaveLength(3);
     expect(screen.queryByLabelText('御主关联组件')).toBeNull();
     expect(onSelect).not.toHaveBeenCalled();
+});
+
+it('仅第一批通过审计的 2 名御主与 5 名从者移除实施中标记，其余保持 in-progress', () => {
+    const graduatedMasters = FATE_MASTERS.filter(master => !master.implementationStatus).map(master => master.id).sort();
+    const graduatedServants = FATE_SERVANTS.filter(servant => !servant.implementationStatus).map(servant => servant.id).sort();
+    expect(graduatedMasters).toEqual(['m_kirei', 'm_waver']);
+    expect(graduatedServants).toEqual([
+        'servant-berserker',
+        'servant-cu-chulainn',
+        'servant-medusa',
+        'servant-rider',
+        'servant-saber',
+    ]);
+    expect(FATE_MASTERS.filter(master => master.implementationStatus === 'in-progress')).toHaveLength(11);
+    expect(FATE_SERVANTS.filter(servant => servant.implementationStatus === 'in-progress')).toHaveLength(9);
 });

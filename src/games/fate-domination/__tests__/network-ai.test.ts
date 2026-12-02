@@ -268,13 +268,13 @@ it('库·丘林从正式在线开局付费打出战斗续行，在同一行动�
 it.each([
     {
         seed: 'fate-ai-full-roster-25', saberId: '2', masterId: 'm_sakura', round: 10,
-        windPayments: [{ round: 10, mana: 7, other: 'sc_saber_1' }],
-        abilities: ['sc_saber_2', 'sc_saber_1'], powers: [['0', 3], ['1', 5], ['2', 9]], reward: 11,
+        windPayments: [{ round: 10, mana: 4, other: '2' }],
+        abilities: ['sc_saber_2'], powers: [['0', 3], ['1', 7], ['2', 10]], reward: 11,
     },
     {
         seed: 'fate-ai-full-roster-355', saberId: '1', masterId: 'm_iliya', round: 11,
         windPayments: [{ round: 1, mana: 8, other: 'sc_saber_np' }, { round: 11, mana: 10, other: 'sc_saber_np' }],
-        abilities: ['sc_saber_2', 'sc_saber_np'], powers: [['1', 28], ['0', 1]], reward: 9,
+        abilities: ['sc_saber_2', 'sc_saber_np'], powers: [['1', 27], ['0', 1]], reward: 8,
     },
 ])('阿尔托莉雅从正式在线开局实付风王结界费用，发动后按更新的威力结算（$seed）', async ({
     seed, saberId, masterId, round, windPayments, abilities, powers, reward,

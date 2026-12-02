@@ -24,5 +24,8 @@ describe('外站原生浏览器', () => {
         native.open.mockResolvedValue(undefined);
         await openExternalBrowser('https://queen-alice.onwardtool.com/');
         expect(native.open).toHaveBeenCalledWith({ url: 'https://queen-alice.onwardtool.com/' });
+
+        await openExternalBrowser('https://queen-alice.onwardtool.com/', 'portrait');
+        expect(native.open).toHaveBeenCalledWith({ url: 'https://queen-alice.onwardtool.com/', orientation: 'portrait' });
     });
 });

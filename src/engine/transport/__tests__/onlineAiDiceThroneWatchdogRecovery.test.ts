@@ -2482,4 +2482,65 @@ describe('online AI watchdog DiceThrone recovery', () => {
             resolutionSpy.mockRestore();
         }
     });
+
+    it('即时 AI 执行器默认预算允许单回合连续超过 16 步（避免在 dt:bonus-dice 等多步回合半途卡停）', async () => {
+        const io = new MockIO();
+        const storage = new InMemoryStorage();
+        await storage.createMatch('match-immediate-ai-beyond-16-steps', {
+            initialState: createOnlineAiRecoveryState({
+                activePlayerId: '1',
+                phase: 'main',
+            }),
+            metadata: createOnlineAiRecoveryMetadata({ gameName: 'dicethrone' }),
+        });
+
+        const server = new GameTransportServer({
+            io: io as unknown as any,
+            storage,
+            games: [createEngineConfigWithId('dicethrone')],
+            onlineAiRecoveryTickMs: 0,
+            onlineAiRecoveryTimeoutMs: 0,
+        });
+        const serverInternal = server as unknown as {
+            loadMatch: (matchID: string) => Promise<any>;
+            runOnlineAiImmediateExecution: (match: any, trigger: 'command-succeeded' | 'sync') => Promise<void>;
+            onlineAiImmediateExecutionRunner: { maxAdvanceSteps: number };
+        };
+        const match = await serverInternal.loadMatch('match-immediate-ai-beyond-16-steps');
+        expect(serverInternal.onlineAiImmediateExecutionRunner.maxAdvanceSteps).toBeGreaterThanOrEqual(48);
+
+        let steps = 0;
+        const resolutionSpy = vi.spyOn(aiModule, 'resolveNextAiDispatch').mockImplementation(async () => {
+            steps += 1;
+            if (steps <= 18) {
+                return {
+                    kind: 'action',
+                    resolution: {
+                        playerId: '1',
+                        action: {
+                            actionId: `step-${steps}`,
+                            kind: 'confirm-roll',
+                            label: `step-${steps}`,
+                            commands: [{ type: 'CONFIRM_ROLL', payload: {} }],
+                        },
+                        attemptKey: `immediate-step-${steps}`,
+                        source: 'local-ai',
+                    },
+                };
+            }
+            return { kind: 'idle', idleReason: 'no-action' };
+        });
+        const executeSpy = vi.spyOn(serverInternal as any, 'executeCommandInternal').mockImplementation(async (activeMatch: any) => {
+            activeMatch.stateID += 1;
+            return true;
+        });
+
+        try {
+            await serverInternal.runOnlineAiImmediateExecution(match, 'command-succeeded');
+            expect(executeSpy).toHaveBeenCalledTimes(18);
+        } finally {
+            executeSpy.mockRestore();
+            resolutionSpy.mockRestore();
+        }
+    });
 });

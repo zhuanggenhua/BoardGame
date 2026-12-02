@@ -44,8 +44,6 @@ const isRabbitFootAlreadyUsed = (core: Partial<BetrayalCore> | undefined): boole
 const isWaitingForEventRollConfirmation = (core: Partial<BetrayalCore> | undefined): boolean =>
     Boolean(core?.pendingEventRollResolution);
 
-const eventRollReadingRegions = ['[data-testid="betrayal-discovery-panel-main"]'];
-
 const stepHandlesPendingEventRoll = (step: TutorialStepSnapshot): boolean =>
     Boolean(
         step.allowedCommands?.includes(BETRAYAL_COMMANDS.FINALIZE_EVENT_ROLL)
@@ -210,7 +208,6 @@ const BETRAYAL_BASIC_SETUP_AND_TURN: TutorialManifest = {
             id: 'rotate-room-placement',
             content: 'game-betrayal:tutorial.basicSetup.steps.rotateRoomPlacement',
             highlightTarget: 'betrayal-room-placement-rotate-right',
-            avoidOverlapSelectors: ['[data-testid="betrayal-room-placement-panel"]'],
             position: 'right',
             requireAction: true,
             allowedCommands: [],
@@ -220,7 +217,6 @@ const BETRAYAL_BASIC_SETUP_AND_TURN: TutorialManifest = {
             id: 'confirm-room-placement',
             content: 'game-betrayal:tutorial.basicSetup.steps.confirmRoomPlacement',
             highlightTarget: 'betrayal-room-placement-confirm',
-            avoidOverlapSelectors: ['[data-testid="betrayal-room-placement-panel"]'],
             position: 'right',
             requireAction: true,
             allowedCommands: [BETRAYAL_COMMANDS.EXPLORE_ROOM],
@@ -249,8 +245,6 @@ const BETRAYAL_BASIC_SETUP_AND_TURN: TutorialManifest = {
             id: 'view-book',
             content: 'game-betrayal:tutorial.basicSetup.steps.viewBook',
             highlightTarget: 'betrayal-inventory-omen-book',
-            avoidOverlapSelectors: eventRollReadingRegions,
-            tooltipMaxWidth: 320,
             position: 'top',
             infoStep: true,
             viewAs: '0',
@@ -259,8 +253,6 @@ const BETRAYAL_BASIC_SETUP_AND_TURN: TutorialManifest = {
             id: 'use-book',
             content: 'game-betrayal:tutorial.basicSetup.steps.useBook',
             highlightTarget: 'betrayal-inventory-omen-book',
-            avoidOverlapSelectors: eventRollReadingRegions,
-            tooltipMaxWidth: 320,
             position: 'top',
             requireAction: true,
             allowedCommands: [BETRAYAL_COMMANDS.USE_POSSESSION],
@@ -273,8 +265,6 @@ const BETRAYAL_BASIC_SETUP_AND_TURN: TutorialManifest = {
             id: 'use-rabbit-foot',
             content: 'game-betrayal:tutorial.basicSetup.steps.useRabbitFoot',
             highlightTarget: 'betrayal-inventory-rope',
-            avoidOverlapSelectors: eventRollReadingRegions,
-            tooltipMaxWidth: 320,
             position: 'top',
             requireAction: true,
             allowedCommands: [
@@ -290,8 +280,6 @@ const BETRAYAL_BASIC_SETUP_AND_TURN: TutorialManifest = {
             id: 'rabbit-foot-result',
             content: 'game-betrayal:tutorial.basicSetup.steps.rabbitFootResult',
             highlightTarget: 'betrayal-discovery-continue',
-            avoidOverlapSelectors: eventRollReadingRegions,
-            tooltipMaxWidth: 320,
             position: 'top',
             requireAction: true,
             allowedCommands: [BETRAYAL_COMMANDS.FINALIZE_EVENT_ROLL],
@@ -410,10 +398,6 @@ const createBetrayalHeroReaderAndFirstObjectiveSteps = (
             ? 'game-betrayal:tutorial.hauntNaturalTrigger.steps.heroReaderGoal'
             : 'game-betrayal:tutorial.hauntNaturalTrigger.steps.heroReaderGoalOverview',
         highlightTarget: 'betrayal-scenario-book-section-title-special',
-        avoidOverlapSelectors: [
-            '[data-tutorial-protected-region="scenario-book"]',
-        ],
-        tooltipMaxWidth: 216,
         position: 'right',
         infoStep: true,
         viewAs: '0',
@@ -422,10 +406,6 @@ const createBetrayalHeroReaderAndFirstObjectiveSteps = (
         id: 'haunt-hero-reader-close',
         content: 'game-betrayal:tutorial.hauntNaturalTrigger.steps.heroReaderClose',
         highlightTarget: 'betrayal-scenario-reader-close',
-        avoidOverlapSelectors: [
-            '[data-tutorial-protected-region="scenario-book"]',
-        ],
-        tooltipMaxWidth: 216,
         position: 'right',
         requireAction: true,
         allowedCommands: [],
@@ -652,6 +632,7 @@ const BETRAYAL_HAUNT_NATURAL_TRIGGER_FLOW: TutorialManifest = {
 const BETRAYAL_TRADE_AND_AGREEMENT: TutorialManifest = {
     id: 'trade-and-agreement',
     numPlayers: 3,
+    playerId: '0',
     allowManualSkip: true,
     steps: [
         {
@@ -735,6 +716,7 @@ const BETRAYAL_TRADE_AND_AGREEMENT: TutorialManifest = {
             id: 'trade-review',
             content: 'game-betrayal:tutorial.tradeAndAgreement.steps.tradeReview',
             highlightTarget: 'betrayal-room-latest-feedback',
+            highlightFrame: 'none',
             position: 'center',
             infoStep: true,
             viewAs: '0',
@@ -794,7 +776,8 @@ const BETRAYAL_HAUNT_ACTIONS_AND_FINISH: TutorialManifest = {
             id: 'endgame-review',
             content: 'game-betrayal:tutorial.hauntActions.steps.endgameReview',
             highlightTarget: 'betrayal-endgame-screen',
-            position: 'center',
+            highlightFrame: 'none',
+            position: 'left',
             infoStep: true,
             viewAs: '0',
         },
@@ -993,7 +976,6 @@ const BETRAYAL_HERO_ATTACK_PATH: TutorialManifest = {
             content: 'game-betrayal:tutorial.heroAttackPath.steps.heroAttackObjective',
             highlightTarget: 'betrayal-open-scenario',
             position: 'left',
-            avoidOverlapSelectors: ['[data-testid="betrayal-scenario-reader-dialog"]'],
             requireAction: true,
             allowedCommands: [],
             viewAs: '0',
@@ -1140,12 +1122,6 @@ const BETRAYAL_MUMMY_TRAITOR_VICTORY_CHAIN: TutorialManifest = {
             highlightTarget: 'betrayal-endgame-outcome',
             highlightFrame: 'none',
             position: 'left',
-            avoidOverlapSelectors: [
-                '[data-testid="betrayal-endgame-result-report"]',
-                '[data-testid="betrayal-endgame-rematch"]',
-                '[data-testid="betrayal-endgame-lobby"]',
-                '[data-testid="betrayal-endgame-logs"]',
-            ],
             infoStep: true,
             viewAs: '2',
         },
@@ -1190,8 +1166,6 @@ const BETRAYAL_MUMMY_MONSTER_ACTIONS: TutorialManifest = {
             content: 'game-betrayal:tutorial.mummyMonsterActions.steps.monsterTurnStart',
             highlightTarget: 'betrayal-action-monsterTurnStart',
             position: 'top',
-            tooltipMaxWidth: 216,
-            avoidOverlapSelectors: ['[data-tutorial-protected-region="scenario-book"]'],
             requireAction: true,
             allowedCommands: [BETRAYAL_COMMANDS.RESOLVE_MONSTER_TURN_START],
             advanceOnEvents: [{ type: 'MONSTER_TURN_START_RESOLVED', match: { monsterId: 'mummy' } }],
@@ -1213,7 +1187,6 @@ const BETRAYAL_MUMMY_MONSTER_ACTIONS: TutorialManifest = {
             content: 'game-betrayal:tutorial.mummyMonsterActions.steps.monsterRollReview',
             highlightTarget: 'betrayal-roll-continue',
             position: 'left',
-            avoidOverlapSelectors: ['[data-testid="betrayal-recent-roll-result-stage"]'],
             requireAction: true,
             allowedCommands: [BETRAYAL_COMMANDS.ACKNOWLEDGE_RECENT_ROLL],
             advanceOnEvents: [{ type: 'RECENT_ROLL_ACKNOWLEDGED', match: { isFullyAcknowledged: true } }],
@@ -1247,7 +1220,6 @@ const BETRAYAL_MUMMY_MONSTER_ACTIONS: TutorialManifest = {
             highlightTarget: 'betrayal-mummy-carried-girl',
             highlightFrame: 'none',
             position: 'bottom',
-            avoidOverlapSelectors: ['[data-scene-figure-id="monster:mummy"]'],
             infoStep: true,
             viewAs: '2',
         },
@@ -1273,7 +1245,6 @@ const BETRAYAL_MUMMY_MONSTER_ACTIONS: TutorialManifest = {
             highlightTarget: 'betrayal-mummy-on-board',
             highlightFrame: 'none',
             position: 'top',
-            avoidOverlapSelectors: ['[data-testid="betrayal-room-grid"] [data-scene-figure-id]'],
             infoStep: true,
             viewAs: '2',
         },
@@ -1283,7 +1254,6 @@ const BETRAYAL_MUMMY_MONSTER_ACTIONS: TutorialManifest = {
             highlightTarget: 'betrayal-mummy-attack-target',
             highlightFrame: 'none',
             position: 'top',
-            avoidOverlapSelectors: ['[data-testid="betrayal-room-grid"] [data-scene-figure-id]'],
             requireAction: true,
             allowedCommands: [BETRAYAL_COMMANDS.MONSTER_ATTACK_HERO],
             randomPolicy: { mode: 'sequence', values: [3, 3, 3, 3, 3, 3, 3, 3, 1, 1, 1, 1], cursor: 0 },
@@ -1295,7 +1265,6 @@ const BETRAYAL_MUMMY_MONSTER_ACTIONS: TutorialManifest = {
             content: 'game-betrayal:tutorial.mummyMonsterActions.steps.attackRollReview',
             highlightTarget: 'betrayal-roll-continue',
             position: 'left',
-            avoidOverlapSelectors: ['[data-testid="betrayal-recent-roll-result-stage"]'],
             requireAction: true,
             allowedCommands: [BETRAYAL_COMMANDS.ACKNOWLEDGE_RECENT_ROLL],
             advanceOnEvents: [{ type: 'RECENT_ROLL_ACKNOWLEDGED', match: { isFullyAcknowledged: true } }],
@@ -1307,10 +1276,6 @@ const BETRAYAL_MUMMY_MONSTER_ACTIONS: TutorialManifest = {
             highlightTarget: 'betrayal-mummy-reward-steal-map',
             position: 'right',
             tooltipArrow: 'anchor',
-            avoidOverlapSelectors: [
-                '[data-testid="betrayal-mummy-reward-actions"]',
-                '[data-testid="betrayal-room-grid"] [data-scene-figure-id]',
-            ],
             requireAction: true,
             allowedCommands: [BETRAYAL_COMMANDS.RESOLVE_MUMMY_ATTACK_REWARD],
             advanceOnEvents: [{
@@ -1336,7 +1301,6 @@ const BETRAYAL_MUMMY_MONSTER_ACTIONS: TutorialManifest = {
             highlightTarget: 'betrayal-mummy-steal-result',
             highlightFrame: 'none',
             position: 'bottom',
-            avoidOverlapSelectors: ['[data-testid="betrayal-room-grid"] [data-scene-figure-id]'],
             infoStep: true,
             viewAs: '2',
         },
@@ -1369,8 +1333,6 @@ const BETRAYAL_TRAITOR_VIEW_PATH: TutorialManifest = {
             id: 'traitor-close-objective',
             content: 'game-betrayal:tutorial.traitorPath.steps.closeObjective',
             highlightTarget: 'betrayal-scenario-reader-close',
-            avoidOverlapSelectors: ['[data-tutorial-protected-region="scenario-book"]'],
-            tooltipMaxWidth: 216,
             position: 'right',
             requireAction: true,
             allowedCommands: [],

@@ -19,6 +19,10 @@ public class ExternalBrowserPlugin extends Plugin {
         }
         Intent intent = new Intent(getContext(), ExternalBrowserActivity.class);
         intent.putExtra("url", value);
+        String orientation = GameOrientationPolicy.normalizeOptionalOrientation(call.getString("orientation"));
+        if (orientation != null) {
+            intent.putExtra("orientation", orientation);
+        }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         getContext().startActivity(intent);
         call.resolve();

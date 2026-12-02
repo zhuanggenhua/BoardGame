@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { assertChineseDescription } from './e2e-image-index-contract.mjs';
 
 const sha256 = file => createHash('sha256').update(readFileSync(file)).digest('hex');
 
@@ -16,11 +17,12 @@ export function validateRequestedSourceReview({ manifestPath, imagePaths }) {
         throw new Error('原图核查清单必须覆盖本次全部媒体');
     }
     const expected = new Set(imagePaths.map(file => path.resolve(file)));
-    for (const item of manifest.media) {
+    for (const [index, item] of manifest.media.entries()) {
         if (typeof item.file !== 'string' || typeof item.source !== 'string'
             || typeof item.description !== 'string' || !item.description.trim()) {
             throw new Error('原图核查条目必须包含 file、source 和说明');
         }
+        assertChineseDescription(item.description, index, '原图核查');
         const file = path.resolve(path.dirname(manifestPath), item.file);
         if (!expected.delete(file)) throw new Error('原图核查存在重复或范围外媒体');
         const source = path.resolve(path.dirname(manifestPath), item.source);

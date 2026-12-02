@@ -9,6 +9,7 @@
 import type { GameEvent, MatchState, RandomFn } from '../../../engine/types';
 import type { EngineSystem, HookResult } from '../../../engine/systems/types';
 import { INTERACTION_EVENTS, queueInteraction, resolveInteraction } from '../../../engine/systems/InteractionSystem';
+import { getActiveResolutionFrame } from '../../../engine/systems/resolutionStack';
 import type {
     SmashUpCore,
     SmashUpEvent,
@@ -121,6 +122,13 @@ function shouldHoldExplicitOptionalPassSession(
     if ((afterEventsRound ?? 0) === 0) return false;
     const session = getSmashUpReactionSession(state);
     if (!session || session.phase !== 'optional') return false;
+    const frames = state.sys.resolution?.frames ?? [];
+    const activeFrame = getActiveResolutionFrame(state);
+    const sessionFrame = frames.find((frame) => frame.id === session.frameId);
+    if (activeFrame?.id !== session.frameId || sessionFrame?.status === 'suspended'
+        || frames.some((frame) => frame.parentFrameId === session.frameId)) {
+        return false;
+    }
     if ((session.passedPlayerIds?.length ?? 0) === 0) return false;
 
     const nonPassOptions = buildReactionOptions(state, session, timestamp, random)
@@ -383,7 +391,48 @@ export function createSmashUpEventSystem(): EngineSystem<SmashUpCore> {
                 return normalized;
             };
 
-            for (const event of events) {
+            const scheduledBodyCompletionInstanceIds = new Set<string>();
+            const completedBodyInstanceIdsThisRound = new Set<string>();
+            const maybeScheduleActionBodyCompletion = (
+                actionState: MatchState<SmashUpCore>,
+                origin: { instanceId: string; cardUid: string } | undefined,
+                emittedEvents: GameEvent[],
+                eventTimestamp: number,
+                remainingBatchEvents: readonly GameEvent[],
+            ) => {
+                if (!origin || scheduledBodyCompletionInstanceIds.has(origin.instanceId) || completedBodyInstanceIdsThisRound.has(origin.instanceId)) {
+                    return;
+                }
+                const continuesInEmitted = emittedEvents.some(nextEvent => {
+                    if (!isAbilityRuntimeContinuationEvent(nextEvent)) return false;
+                    const context = nextEvent.payload.continuation?.context as {
+                        cardUid?: string; actionResolutionInstanceId?: string; pending?: { cardUid?: string };
+                    } | undefined;
+                    const cardUid = context?.cardUid ?? context?.pending?.cardUid;
+                    return (!cardUid && !context?.actionResolutionInstanceId)
+                        || cardUid === origin.cardUid
+                        || context?.actionResolutionInstanceId === origin.instanceId;
+                });
+                const hasSiblingContinuation = [...remainingBatchEvents, ...nextEvents].some(candidate => {
+                    if (!isAbilityRuntimeContinuationEvent(candidate)) return false;
+                    const candidateOrigin = readActionBodyOrigin(candidate) ?? readActionEffectOrigin(candidate);
+                    return candidateOrigin?.instanceId === origin.instanceId;
+                });
+                if (continuesInEmitted || hasSiblingContinuation) {
+                    return;
+                }
+                const frame = actionState.sys.resolution?.frames.find(item => item.id === origin.instanceId);
+                const work = frame?.metadata?.actionWork;
+                if (Array.isArray(work) && work.some(item => item.id === 'body')
+                    && work.every(item => item.id === 'body' || item.id === 'runtime:children')) {
+                    scheduledBodyCompletionInstanceIds.add(origin.instanceId);
+                    emittedEvents.push(createActionInteractionCompletionEvent(actionState, origin.instanceId, eventTimestamp));
+                }
+            };
+
+            for (let eventIndex = 0; eventIndex < events.length; eventIndex++) {
+                const event = events[eventIndex];
+                const remainingBatchEvents = events.slice(eventIndex + 1);
                 const eventTimestamp = typeof event.timestamp === 'number' ? event.timestamp : 0;
                 latestTimestamp = Math.max(latestTimestamp, eventTimestamp);
 
@@ -427,25 +476,36 @@ export function createSmashUpEventSystem(): EngineSystem<SmashUpCore> {
                         } else {
                             newState = result.state;
                         }
-                        const completionOrigin = bodyActionOrigin ?? directActionOrigin;
-                        const continuesSameAction = completionOrigin && emittedEvents.some(nextEvent => {
-                            if (!isAbilityRuntimeContinuationEvent(nextEvent)) return false;
-                            const context = nextEvent.payload.continuation?.context as {
-                                cardUid?: string; actionResolutionInstanceId?: string; pending?: { cardUid?: string };
-                            } | undefined;
-                            const cardUid = context?.cardUid ?? context?.pending?.cardUid;
-                            return (!cardUid && !context?.actionResolutionInstanceId)
-                                || cardUid === completionOrigin.cardUid
-                                || context?.actionResolutionInstanceId === completionOrigin.instanceId;
-                        });
-                        if (completionOrigin && !continuesSameAction) {
-                            const frame = newState.sys.resolution?.frames.find(item => item.id === completionOrigin.instanceId);
-                            const work = frame?.metadata?.actionWork;
-                            if (Array.isArray(work) && work.some(item => item.id === 'body')
-                                && work.every(item => item.id === 'body' || item.id === 'runtime:children')) {
-                                emittedEvents.push(createActionInteractionCompletionEvent(newState as MatchState<SmashUpCore>, completionOrigin.instanceId, eventTimestamp));
+                        const filteredEmittedEvents: GameEvent[] = [];
+                        for (const item of emittedEvents) {
+                            if (item.type === SU_EVENT_TYPES.ACTION_RESOLUTION_WORK_UPDATED) {
+                                const payload = item.payload as { instanceId: string; opened: unknown[]; completed: string[] };
+                                if (payload.completed.includes('body')) {
+                                    if (completedBodyInstanceIdsThisRound.has(payload.instanceId)) {
+                                        const remainingCompleted = payload.completed.filter(id => id !== 'body');
+                                        if (remainingCompleted.length === 0 && payload.opened.length === 0) {
+                                            continue;
+                                        }
+                                        filteredEmittedEvents.push({
+                                            ...item,
+                                            payload: { ...payload, completed: remainingCompleted },
+                                        });
+                                        continue;
+                                    }
+                                    completedBodyInstanceIdsThisRound.add(payload.instanceId);
+                                }
                             }
+                            filteredEmittedEvents.push(item);
                         }
+                        emittedEvents = filteredEmittedEvents;
+                        const completionOrigin = bodyActionOrigin ?? directActionOrigin;
+                        maybeScheduleActionBodyCompletion(
+                            newState as MatchState<SmashUpCore>,
+                            completionOrigin,
+                            emittedEvents,
+                            eventTimestamp,
+                            remainingBatchEvents,
+                        );
                         nextEvents.push(...emittedEvents);
                     }
 
@@ -612,24 +672,15 @@ export function createSmashUpEventSystem(): EngineSystem<SmashUpCore> {
                                 );
 
                                 const directCompletionOrigin = directActionOrigin ?? bodyActionOrigin;
-                                const continuesSameAction = directCompletionOrigin && emittedEvents.some(event => {
-                                    if (!isAbilityRuntimeContinuationEvent(event)) return false;
-                                    const context = event.payload.continuation?.context as { cardUid?: string; actionResolutionInstanceId?: string } | undefined;
-                                    return (!context?.cardUid && !context?.actionResolutionInstanceId)
-                                        || context.cardUid === directCompletionOrigin.cardUid
-                                        || context?.actionResolutionInstanceId === directCompletionOrigin.instanceId;
-                                });
                                 const completionOrigin = payload.sourceId.startsWith('smashup_immediate_extra_')
-                                    ? actionOrigin : continuesSameAction ? undefined : directCompletionOrigin;
-                                if (completionOrigin) {
-                                    const actionState = newState as MatchState<SmashUpCore>;
-                                    const frame = actionState.sys.resolution?.frames.find(item => item.id === completionOrigin.instanceId);
-                                    const work = frame?.metadata?.actionWork;
-                                    if (Array.isArray(work) && work.some(item => item.id === 'body')
-                                        && work.every(item => item.id === 'body' || item.id === 'runtime:children')) {
-                                        emittedEvents.push(createActionInteractionCompletionEvent(actionState, completionOrigin.instanceId, eventTimestamp));
-                                    }
-                                }
+                                    ? actionOrigin : directCompletionOrigin;
+                                maybeScheduleActionBodyCompletion(
+                                    newState as MatchState<SmashUpCore>,
+                                    completionOrigin,
+                                    emittedEvents,
+                                    eventTimestamp,
+                                    remainingBatchEvents,
+                                );
 
                                 const replacementBaseDefId = getDeferredReplacementBaseDefIdFromBaseDeckReorderEvents(emittedEvents);
                                 if (replacementBaseDefId) {

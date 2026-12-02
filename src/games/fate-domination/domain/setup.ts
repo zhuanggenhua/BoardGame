@@ -55,6 +55,7 @@ const createPlayer = (
         hand: [],
         selectedAttackIds: [], selectedFaceDownIds: [], faceDownAttackIds: [], forcedRevealedHand: [],
         activeAttackIds: [],
+        temporaryAttackIds: [],
         discard: [],
         deck,
         hasPassedAction: false,

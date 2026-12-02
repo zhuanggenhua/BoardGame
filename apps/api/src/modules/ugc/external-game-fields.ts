@@ -1,10 +1,17 @@
 import { BadRequestException } from '@nestjs/common';
-import type { ExternalGameFields } from '../../../../../src/shared/externalGames';
+import type { ExternalGameFields, ExternalGameOrientation } from '../../../../../src/shared/externalGames';
 import { parseExternalUrl } from '../../../../../src/shared/externalGames';
 
-type GameFieldInput = Pick<ExternalGameFields, 'url'> & Partial<ExternalGameFields>;
+type EditableExternalDetailsInput = Partial<Omit<ExternalGameFields, 'preferredOrientation'>> & {
+    preferredOrientation?: ExternalGameOrientation | 'auto' | '';
+};
+type GameFieldInput = Pick<ExternalGameFields, 'url'> & EditableExternalDetailsInput;
 
-export function validateExternalDetails(data: Partial<ExternalGameFields>) {
+function normalizePreferredOrientation(value?: string): ExternalGameOrientation | undefined {
+    return value === 'landscape' || value === 'portrait' ? value : undefined;
+}
+
+export function validateExternalDetails(data: EditableExternalDetailsInput) {
     if ((data.minPlayers == null) !== (data.maxPlayers == null)) throw new BadRequestException('请同时填写最少和最多人数，或同时留空');
     if (data.minPlayers != null && data.maxPlayers != null && data.minPlayers > data.maxPlayers) throw new BadRequestException('最少人数不能大于最多人数');
     if (data.bestPlayers?.length && (data.minPlayers == null || data.maxPlayers == null || data.bestPlayers.some(n => n < data.minPlayers! || n > data.maxPlayers!))) throw new BadRequestException('最佳人数必须在支持人数范围内');
@@ -26,7 +33,7 @@ export function editableGameFields(data: GameFieldInput, webZipName?: string): E
     const fallbackName = webZipName?.replace(/\.zip$/i, '').trim() || new URL(data.url).hostname;
     return {
         name: data.name?.trim() || Array.from(fallbackName).slice(0, 100).join(''), url: data.url.trim(), category: data.category?.trim() || 'uncategorized',
-        gameMode: data.gameMode, bestPlayers: data.bestPlayers,
+        gameMode: data.gameMode, preferredOrientation: normalizePreferredOrientation(data.preferredOrientation), bestPlayers: data.bestPlayers,
         minPlayers: data.minPlayers ?? undefined, maxPlayers: data.maxPlayers ?? undefined, durationMinutes: data.durationMinutes ?? undefined,
         author: data.author?.trim() ?? '', authorProfileUrl: data.authorProfileUrl?.trim() ?? '',
         description: data.description?.trim() ?? '', rules: data.rules ?? '',
@@ -36,11 +43,11 @@ export function editableGameFields(data: GameFieldInput, webZipName?: string): E
 /** 清空可选字段时必须真的移除旧值，避免重新编辑后保留过期人数或时长。 */
 export function gameFieldsUpdate(data: GameFieldInput, webZipName?: string) {
     const fields = editableGameFields(data, webZipName);
-    const { minPlayers, maxPlayers, durationMinutes, gameMode, bestPlayers, ...required } = fields;
+    const { minPlayers, maxPlayers, durationMinutes, gameMode, preferredOrientation, bestPlayers, ...required } = fields;
     return {
-        $set: { ...required, ...(bestPlayers?.length ? { bestPlayers } : {}), ...(gameMode == null ? {} : { gameMode }), ...(minPlayers == null ? {} : { minPlayers }), ...(maxPlayers == null ? {} : { maxPlayers }),
+        $set: { ...required, ...(bestPlayers?.length ? { bestPlayers } : {}), ...(gameMode == null ? {} : { gameMode }), ...(preferredOrientation == null ? {} : { preferredOrientation }), ...(minPlayers == null ? {} : { minPlayers }), ...(maxPlayers == null ? {} : { maxPlayers }),
             ...(durationMinutes == null ? {} : { durationMinutes }) },
-        $unset: { ...(!bestPlayers?.length ? { bestPlayers: 1 } : {}), ...(gameMode == null ? { gameMode: 1 } : {}), ...(minPlayers == null ? { minPlayers: 1 } : {}), ...(maxPlayers == null ? { maxPlayers: 1 } : {}),
+        $unset: { ...(!bestPlayers?.length ? { bestPlayers: 1 } : {}), ...(gameMode == null ? { gameMode: 1 } : {}), ...(preferredOrientation == null ? { preferredOrientation: 1 } : {}), ...(minPlayers == null ? { minPlayers: 1 } : {}), ...(maxPlayers == null ? { maxPlayers: 1 } : {}),
             ...(durationMinutes == null ? { durationMinutes: 1 } : {}) },
     };
 }

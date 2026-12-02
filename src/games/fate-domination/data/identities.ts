@@ -2,6 +2,14 @@ import type { MasterDefinition, ServantDefinition } from '../domain/types';
 import { DEMO_MASTERS, DEMO_SERVANTS } from './demo-data';
 
 const masterAssets: Record<string, string> = { m_shirou_emiya: 'fate-domination/masters/emiya-shirou' };
+const IMPLEMENTED_MASTER_IDS = new Set(['m_waver', 'm_kirei']);
+const IMPLEMENTED_SERVANT_IDS = new Set([
+    'servant-saber',
+    'servant-cu-chulainn',
+    'servant-medusa',
+    'servant-rider',
+    'servant-berserker',
+]);
 const SELECTABLE_MASTER_NAMES = [
     '间桐雁夜', '间桐慎二', '卫宫士郎', '雨生龙之介', '远坂时臣', '伊莉雅斯菲尔',
     '间桐樱', '韦伯·维尔维特', '言峰绮礼', '肯尼斯', '间桐脏砚', '卫宫切嗣', '远坂凛',
@@ -19,7 +27,7 @@ export const FATE_MASTERS: MasterDefinition[] = SELECTABLE_MASTER_NAMES
     ascensionSkill: { ...master.ascensionSkill, id: `${master.id}:ascension` },
     assetPath: masterAssets[master.id] ?? `fate-domination/masters/${master.id}`,
     sourceStatus: 'verified',
-    implementationStatus: 'in-progress',
+    ...(IMPLEMENTED_MASTER_IDS.has(master.id) ? {} : { implementationStatus: 'in-progress' as const }),
     }));
 const SELECTABLE_SERVANT_NAMES = [
     '阿尔托莉雅·潘德拉贡', '赫拉克勒斯', '吉尔伽美什', '佐佐木小次郎', '美狄亚',
@@ -47,16 +55,19 @@ const servantIds: Record<string, string> = {
 export const FATE_SERVANTS: ServantDefinition[] = SELECTABLE_SERVANT_NAMES
     .map((name) => DEMO_SERVANTS.find((servant) => servant.trueName === name))
     .filter((servant): servant is (typeof DEMO_SERVANTS)[number] => Boolean(servant))
-    .map((servant) => ({
+    .map((servant) => {
+    const id = servantIds[servant.trueName] ?? `servant-${servant.trueName}`;
+    return {
     ...servant,
     deck: [...servant.deck],
     skillCards: servant.skillCards.map(skill => ({...skill, ...(skill.id === 'sc_emiya_2' ? {oncePerGame: true} : {})})),
-    id: servantIds[servant.trueName] ?? `servant-${servant.trueName}`,
+    id,
     name: servant.trueName,
-    assetPath: `fate-domination/servants/${servantIds[servant.trueName]}`,
+    assetPath: `fate-domination/servants/${id}`,
     skillAssetPaths: (servant.skillCards ?? []).map(skill => `fate-domination/skills/${skill.id}`),
     sourceStatus: 'verified',
-    implementationStatus: 'in-progress',
-    }));
+    ...(IMPLEMENTED_SERVANT_IDS.has(id) ? {} : { implementationStatus: 'in-progress' as const }),
+    };
+    });
 export const FATE_MASTER_BY_ID = Object.fromEntries(FATE_MASTERS.map((item) => [item.id, item])) as Record<string, MasterDefinition>;
 export const FATE_SERVANT_BY_ID = Object.fromEntries(FATE_SERVANTS.map((item) => [item.id, item])) as Record<string, ServantDefinition>;

@@ -25,7 +25,7 @@ const entry: GameManifestEntry = {
         showSetupOptions: false,
         preCreateSetupGate: true,
     },
-    tags: ['tactical', 'card_driven', 'spellcasting'],
+    tags: ['tactical', 'card_driven', 'spellcasting', 'american', 'card', 'mode-competitive'],
     bestPlayers: [2],
     ai: {
         capture: true,

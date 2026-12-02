@@ -1,7 +1,15 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 
+import type {
+  BetrayalInventoryCard,
+} from "./game";
 import type { BetrayalHelpingHandsTrollHandAttackOption } from "./hauntAttackRewardReadModel";
+import { BetrayalInventoryCardSurface } from "./inventoryCardSurface";
+import type {
+  BetrayalTraitAssetMap,
+  InventoryCardBackAssetMap,
+} from "./inventoryPresentation";
 
 export interface BetrayalAttackRewardCardSummary {
   id: string;
@@ -14,6 +22,17 @@ export interface BetrayalRewardActionSurfaceProps {
   defenderName?: string | null;
   onResolveDamage: () => void;
   onStealCard: (cardId: string) => void;
+}
+
+export interface BetrayalAttackRewardStealStripSurfaceProps {
+  cards: readonly BetrayalInventoryCard[];
+  defenderName: string;
+  stealTestIdPrefix: string;
+  deckAssets: InventoryCardBackAssetMap;
+  traitAssets: BetrayalTraitAssetMap;
+  locale: string;
+  onStealCard: (cardId: string) => void;
+  onPreview: (cardId: string) => void;
 }
 
 export interface BetrayalHelpingHandsTrollAttackActionsSurfaceProps {
@@ -30,44 +49,85 @@ function stopEventPropagation(event: React.MouseEvent<HTMLButtonElement>) {
   event.stopPropagation();
 }
 
-function resolveRewardPanelClassName() {
-  return "pointer-events-auto flex max-w-[760px] flex-wrap items-center justify-center gap-2 rounded-[8px] border border-[rgba(238,204,126,0.34)] bg-[rgba(18,17,13,0.66)] px-3 py-2 shadow-[0_12px_26px_rgba(0,0,0,0.24),0_0_18px_rgba(238,204,126,0.12)]";
-}
-
 function resolveDamageButtonClassName() {
-  return "min-h-[46px] rounded-[7px] border border-[#d7c16f] bg-[rgba(215,193,111,0.26)] px-5 py-2 text-[15px] font-black text-[#fff4ba] shadow-[0_0_18px_rgba(215,193,111,0.24)] transition hover:bg-[rgba(215,193,111,0.36)]";
+  return "min-h-[46px] rounded-[7px] border border-[rgba(229,115,104,0.72)] bg-[rgba(128,36,30,0.82)] px-5 py-2 text-[14px] font-black text-[#fff1ed] shadow-[0_0_20px_rgba(201,74,61,0.34)] transition hover:border-[#ffb4a8] hover:bg-[rgba(154,44,36,0.92)]";
 }
 
-function resolveStealButtonClassName() {
-  return "min-h-[46px] rounded-[7px] border border-[rgba(159,225,167,0.52)] bg-[rgba(40,63,50,0.38)] px-5 py-2 text-[15px] font-bold text-[#d9ffcf] transition hover:bg-[rgba(48,78,58,0.50)]";
+export function BetrayalAttackRewardStealStripSurface({
+  cards,
+  defenderName,
+  stealTestIdPrefix,
+  deckAssets,
+  traitAssets,
+  locale,
+  onStealCard,
+  onPreview,
+}: BetrayalAttackRewardStealStripSurfaceProps) {
+  const { t } = useTranslation("game-betrayal");
+  if (cards.length === 0) {
+    return null;
+  }
+
+  return (
+    <div
+      data-testid="betrayal-mummy-reward-defender-holdings"
+      className="pointer-events-auto flex max-w-[540px] flex-col justify-end border-l border-[rgba(201,163,94,0.34)] pl-3.5"
+    >
+      <div className="mb-1 flex h-[18px] items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#bbf7cb]">
+        <span>
+          {t("board.status.defenderHoldingsLabel", {
+            player: defenderName,
+          })}
+        </span>
+      </div>
+      <div className="flex flex-wrap items-end gap-2 pb-2 pt-1">
+        {cards.map((card, index) => (
+          <BetrayalInventoryCardSurface
+            key={`${stealTestIdPrefix}-${card.id}-${index}`}
+            item={card}
+            layout="compact"
+            testId={`${stealTestIdPrefix}-${card.id}`}
+            compactDenseNoFront={card.kind === "omen"}
+            showTurnStatus={false}
+            interactiveHighlight="green"
+            srOnlyLabel={t("board.status.mummyRewardSteal", {
+              card: card.name,
+            })}
+            deckAssets={deckAssets}
+            traitAssets={traitAssets}
+            locale={locale}
+            onSelect={() => onStealCard(card.id)}
+            onPreview={onPreview}
+          />
+        ))}
+      </div>
+    </div>
+  );
 }
 
 function RewardActionButtons({
   damage,
-  stealableCards,
   defenderName,
   onResolveDamage,
-  onStealCard,
   rewardKind,
   damageTestId,
-  stealTestIdPrefix,
-}: BetrayalRewardActionSurfaceProps & {
+}: Pick<
+  BetrayalRewardActionSurfaceProps,
+  "damage" | "defenderName" | "onResolveDamage"
+> & {
   rewardKind: "mummy" | "helpingHands";
   damageTestId: string;
-  stealTestIdPrefix: string;
 }) {
   const { t } = useTranslation("game-betrayal");
   const damageLabel =
     rewardKind === "mummy"
-      ? t("board.status.mummyRewardDamage", { damage })
-      : t("board.status.helpingHandsRewardDamage", { damage });
-  const buttons = (
+      ? t("board.status.mummyRewardDamagePrimary", { damage })
+      : t("board.status.helpingHandsRewardDamagePrimary", { damage });
+
+  return (
     <>
       {rewardKind === "mummy" && defenderName ? (
-        <span
-          data-testid="betrayal-mummy-reward-defender-holdings"
-          className="basis-full text-center text-[12px] font-semibold tracking-[0.04em] text-[#f1ddb0]"
-        >
+        <span className="sr-only">
           {t("board.status.mummyRewardDefenderHoldings", { player: defenderName })}
         </span>
       ) : null}
@@ -82,52 +142,27 @@ function RewardActionButtons({
       >
         {damageLabel}
       </button>
-      {stealableCards.map((card) => (
-        <button
-          key={card.id}
-          type="button"
-          onClick={(event) => {
-            stopEventPropagation(event);
-            onStealCard(card.id);
-          }}
-          data-testid={`${stealTestIdPrefix}-${card.id}`}
-          className={resolveStealButtonClassName()}
-        >
-          {rewardKind === "mummy"
-            ? t("board.status.mummyRewardSteal", { card: card.name })
-            : t("board.status.helpingHandsRewardSteal", { card: card.name })}
-        </button>
-      ))}
     </>
   );
-
-  return buttons;
 }
 
 export function BetrayalMummyRewardActionsSurface({
   damage,
-  stealableCards,
   defenderName,
   onResolveDamage,
-  onStealCard,
 }: BetrayalRewardActionSurfaceProps) {
   return (
     <div
-      data-testid={
-        "betrayal-mummy-reward-actions"
-      }
+      data-testid="betrayal-mummy-reward-actions"
       data-prompt-actions-for="betrayal-mummy-reward-banner"
-      className={resolveRewardPanelClassName()}
+      className="pointer-events-auto flex flex-wrap items-center justify-center gap-2"
     >
       <RewardActionButtons
         damage={damage}
-        stealableCards={stealableCards}
         defenderName={defenderName}
         onResolveDamage={onResolveDamage}
-        onStealCard={onStealCard}
         rewardKind="mummy"
         damageTestId="betrayal-mummy-reward-damage"
-        stealTestIdPrefix="betrayal-mummy-reward-steal"
       />
     </div>
   );
@@ -135,26 +170,19 @@ export function BetrayalMummyRewardActionsSurface({
 
 export function BetrayalHelpingHandsRewardActionsSurface({
   damage,
-  stealableCards,
   onResolveDamage,
-  onStealCard,
 }: BetrayalRewardActionSurfaceProps) {
   return (
     <div
-      data-testid={
-        "betrayal-helping-hands-reward-actions"
-      }
+      data-testid="betrayal-helping-hands-reward-actions"
       data-prompt-actions-for="betrayal-helping-hands-reward-banner"
-      className={resolveRewardPanelClassName()}
+      className="pointer-events-auto flex flex-wrap items-center justify-center gap-2"
     >
       <RewardActionButtons
         damage={damage}
-        stealableCards={stealableCards}
         onResolveDamage={onResolveDamage}
-        onStealCard={onStealCard}
         rewardKind="helpingHands"
         damageTestId="betrayal-helping-hands-reward-damage"
-        stealTestIdPrefix="betrayal-helping-hands-reward-steal"
       />
     </div>
   );

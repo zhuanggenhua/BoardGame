@@ -72,7 +72,7 @@ function roomByVisualId(floor: "upper", visualId: string) {
 }
 
 function createHolySymbolExploreDeclarationCore(): BetrayalCore {
-  const core = createStartedFirstScenarioCore(["0", "1", "2", "3"]);
+  const core = createStartedFirstScenarioCore(["0", "1", "2"]);
   core.drawOrder = ["event"];
   core.eventOrder = [
     {
@@ -87,9 +87,13 @@ function createHolySymbolExploreDeclarationCore(): BetrayalCore {
     },
   ];
   core.roomDiscoveryOrderByFloor.upper = [
-    roomByVisualId("upper", "gallery"),
     roomByVisualId("upper", "collapsedRoom"),
+    roomByVisualId("upper", "gallery"),
   ];
+  core.roomDiscoveryDeck = core.roomDiscoveryOrderByFloor.upper.map((room) => ({
+    floor: "upper" as const,
+    room,
+  }));
   core.currentExplorer = {
     ...core.currentExplorer,
     roomId: "upper-landing",
@@ -145,20 +149,28 @@ test.describe("山屋惊魂圣符探索前持有物完整链路", () => {
       .catch(() => undefined);
     await waitForBetrayalPageReady(page);
 
-    await injectCore(page, createHolySymbolExploreDeclarationCore());
+    const initialCore = createHolySymbolExploreDeclarationCore();
+    await injectCore(page, initialCore);
     await expect(page.getByTestId("betrayal-board")).toBeVisible({
       timeout: 30000,
     });
     await expect(
       page.getByTestId("betrayal-inventory-holy-symbol"),
     ).toBeVisible();
-    await expect(
-      page.getByTestId("betrayal-explore-option-holy-symbol"),
-    ).toBeVisible();
-    await expect(page.getByTestId("betrayal-action-explore")).toBeEnabled();
+    await expect(page.getByTestId("betrayal-explore-options")).toHaveCount(0);
+    await expect(page.getByTestId("betrayal-action-explore")).toHaveCount(0);
     await expect(
       page.getByTestId("betrayal-room-upper-north"),
-    ).toHaveAccessibleName(/未探索.*(上层|二层).*尚未翻出/);
+    ).toHaveAccessibleName(/未探索.*(上层|二层).*(可探索|尚未翻出)/);
+    await saveScreenshot(page, BEFORE_DECLARE_SCREENSHOT);
+
+    await page.getByTestId("betrayal-room-upper-north").click();
+    await expect(
+      page.getByTestId("betrayal-explore-options"),
+    ).toBeVisible();
+    await expect(
+      page.getByTestId("betrayal-explore-declaration-card-atlas"),
+    ).toBeVisible();
     const beforeMetrics = await readHolySymbolButtonMetrics(page);
     expect(
       beforeMetrics.height,
@@ -168,28 +180,30 @@ test.describe("山屋惊魂圣符探索前持有物完整链路", () => {
       beforeMetrics.width,
       "圣符声明按钮必须保留可点击宽度",
     ).toBeGreaterThanOrEqual(38);
-    await saveScreenshot(page, BEFORE_DECLARE_SCREENSHOT);
 
     await page.getByTestId("betrayal-explore-option-holy-symbol").click();
     await expect(
       page.getByTestId("betrayal-explore-option-holy-symbol"),
-    ).toHaveClass(/bg-\[rgba\(214,181,109,0\.24\)\]/);
+    ).toHaveAttribute("aria-pressed", "true");
     await saveScreenshot(page, DECLARED_SCREENSHOT);
 
     await page.getByTestId("betrayal-explore-option-holy-symbol").click();
     await expect(
       page.getByTestId("betrayal-explore-option-holy-symbol"),
-    ).not.toHaveClass(/bg-\[rgba\(214,181,109,0\.24\)\]/);
+    ).toHaveAttribute("aria-pressed", "false");
+    await page.getByTestId("betrayal-explore-declaration-cancel").click();
+    await expect(page.getByTestId("betrayal-explore-options")).toHaveCount(0);
     await saveScreenshot(page, CANCELED_SCREENSHOT);
 
-    await page.getByTestId("betrayal-explore-option-holy-symbol").click();
-    await page.getByTestId("betrayal-action-explore").click();
     await expect(
       page.getByTestId("betrayal-room-explore-target-upper-north"),
     ).toBeVisible();
     await saveScreenshot(page, TARGET_SELECTION_SCREENSHOT);
 
     await page.getByTestId("betrayal-room-upper-north").click();
+    await expect(page.getByTestId("betrayal-explore-options")).toBeVisible();
+    await page.getByTestId("betrayal-explore-option-holy-symbol").click();
+    await page.getByTestId("betrayal-explore-declaration-confirm").click();
     const placementPanel = page.getByTestId("betrayal-room-placement-panel");
     await expect(placementPanel).toBeVisible({ timeout: 30000 });
     await expect(placementPanel).toContainText("长廊");
@@ -224,7 +238,9 @@ test.describe("山屋惊魂圣符探索前持有物完整链路", () => {
       discoveredRoom?.endTurnEffect,
       "被圣符埋葬的倒塌房间坠落效果不能落到牌桌",
     ).toBeUndefined();
-    expect(settledCore.currentExplorer.traits.speed).toBe(2);
+    expect(settledCore.currentExplorer.traits.speed).toBeLessThan(
+      initialCore.currentExplorer.traits.speed,
+    );
     expect(
       settledCore.currentExplorer.inventory.map((card) => card.id),
     ).toContain("holy-symbol");

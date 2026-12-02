@@ -1618,4 +1618,70 @@ describe('奇异博士实施中状态与开局卡区', () => {
             effect.action?.type === 'custom' ? effect.action.params?.operation : effect.action?.type
         ))).toEqual(['wand', 'damage', 'wand-after-damage']);
     });
+
+    it('四人模式下防御方先结算独立 rollDie 卡牌后，秘术雷击 postDamage 法术释放仍应触发', () => {
+        const random = createQueuedRandom([
+            1, 2, 3, 4, 6, // 奇异博士进攻骰（小顺子）
+            5,             // targetingRoll = 5（由对手玩家 3 选择目标）
+            6,             // 脱离卡 bonus die = 6 (medal)
+            1, 3, 3, 4,    // 战术家反制措施防御骰
+        ]);
+        const runner = new GameTestRunner({
+            domain: DiceThroneDomain,
+            systems: testSystems,
+            playerIds: ['0', '1', '2', '3'],
+            random,
+            silent: true,
+        });
+        const result = runner.run({
+            name: '4p strange mystic bolt small after disengage rollDie',
+            setup: (playerIds, rng) => {
+                const core = DiceThroneDomain.setup(playerIds, rng);
+                const sys = createInitialSystemState(playerIds, testSystems, undefined);
+                let state: any = { sys, core };
+                for (const c of [
+                    { type: 'SELECT_CHARACTER', playerId: '0', payload: { characterId: 'doctor_strange' } },
+                    { type: 'SELECT_CHARACTER', playerId: '1', payload: { characterId: 'zhanshujia' } },
+                    { type: 'SELECT_CHARACTER', playerId: '2', payload: { characterId: 'cursed_pirate' } },
+                    { type: 'SELECT_CHARACTER', playerId: '3', payload: { characterId: 'barbarian' } },
+                    { type: 'PLAYER_READY', playerId: '1', payload: {} },
+                    { type: 'PLAYER_READY', playerId: '2', payload: {} },
+                    { type: 'PLAYER_READY', playerId: '3', payload: {} },
+                    { type: 'HOST_START_GAME', playerId: '0', payload: {} },
+                ]) {
+                    state = executePipeline({ domain: DiceThroneDomain, systems: testSystems }, state, { ...c, timestamp: 1 } as any, rng, playerIds).state;
+                }
+                const disengage = state.core.players['1'].deck.find((c: any) => c.id === 'card-zhanshujia-disengage')
+                    ?? state.core.players['1'].hand.find((c: any) => c.id === 'card-zhanshujia-disengage');
+                state.core.players['0'].hand = [];
+                state.core.players['1'].hand = disengage ? [disengage] : [];
+                state.core.players['2'].hand = [];
+                state.core.players['3'].hand = [];
+                return state;
+            },
+            commands: [
+                cmd('ADVANCE_PHASE', '0'),
+                cmd('ROLL_DICE', '0'),
+                cmd('CONFIRM_ROLL', '0'),
+                cmd('RESPONSE_PASS', '1'),
+                cmd('SELECT_ABILITY', '0', { abilityId: 'strange-mystic-bolt-small' }),
+                cmd('ADVANCE_PHASE', '0'),
+                cmd('ROLL_DICE', '0'),
+                cmd('CONFIRM_ROLL', '0'),
+                cmd('RESPONSE_PASS', '1'),
+                cmd('ADVANCE_PHASE', '0'),
+                cmd('SELECT_DEFENDER_TARGET', '3', { defenderId: '1' }),
+                cmd('PLAY_CARD', '1', { cardId: 'card-zhanshujia-disengage' }),
+                cmd('CONFIRM_ROLL', '1'),
+                cmd('ROLL_DICE', '1'),
+                cmd('CONFIRM_ROLL', '1'),
+                cmd('ADVANCE_PHASE', '1'),
+                cmd('SKIP_TOKEN_RESPONSE', '1'),
+            ],
+        });
+
+        expect(result.finalState.sys.eventStream.entries.map((e: any) => e.event.type)).toContain('STRANGE_OPERATION_REQUESTED');
+        expect(result.finalState.sys.interaction?.current?.kind).toBe('simple-choice');
+        expect(result.finalState.sys.interaction?.current?.playerId).toBe('0');
+    });
 });

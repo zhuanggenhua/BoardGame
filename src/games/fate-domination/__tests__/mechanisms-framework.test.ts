@@ -146,9 +146,12 @@ describe('Fate mechanism framework', () => {
 
   it('复制卡牌先建立选择合同，再以 proxy 事件落地', () => {
     const core = deployedCore();
+    core.phase = 'action';
     const skill = FATE_SERVANTS.find((servant) => servant.id === 'servant-berserker')?.skillCards?.find((item) => item.id === 'sc_lance_3');
     expect(skill).toBeDefined();
+    core.players['0'].skills.push({ ...skill!, id: 'sc_lance_3:0' });
     const cardId = core.players['0'].hand[0].id;
+    core.players['0'].activeAttackIds = [cardId];
     const opportunity = createFateCopyChoiceOpportunity({
       core,
       playerId: '0',
@@ -171,15 +174,15 @@ describe('Fate mechanism framework', () => {
     expect(result.events.map((event) => event.type)).toEqual(['FATE_COPY_PROXY_CREATED']);
   });
 
-  it('在线能力入口拒绝尚未接入结算的复制效果，保留魔力及使用次数', () => {
+  it('在线能力入口缺少复制目标时安全拒绝，保留魔力及使用次数', () => {
     const initial = adapter.setup(['0', '1', '2']);
     const core = deployedCore();
     const skill = FATE_SERVANTS.find(servant => servant.id === 'servant-berserker')!.skillCards!.find(card => card.id === 'sc_lance_1')!;
     const skillId = 'sc_lance_1:0';
-    const actor = {...core.players['0'], mana: 8, skills: [{...skill, id: skillId}], activeSkills: [skillId]};
+    const actor = {...core.players['0'], mana: 8, skills: [{...skill, id: skillId}], activeSkills: [skillId], activeAttackIds: [core.players['0'].hand[0].id]};
     const state = {...initial, core: {...core, phase: 'battle' as const, currentPlayerId: '0', players: {...core.players, '0': actor}}};
     const activation = command('PLAY_SKILL', '0', {skillId});
-    expect(FateDominationDomain.validate(state, activation)).toEqual({valid: false, error: 'abilityNotImplemented'});
+    expect(FateDominationDomain.validate(state, activation)).toEqual({valid: false, error: 'copyTargetRequired'});
     const result = executePipeline(
       {domain: FateDominationDomain, systems: engineConfig.systems},
       state, activation, createSeededRandom('fate-copy-guard'), ['0', '1', '2'],

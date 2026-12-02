@@ -1,6 +1,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import type { GameOrientationPreference } from '../../shared/gameManifest.types';
 
-const browser = registerPlugin<{ open(options: { url: string }): Promise<void> }>('ExternalBrowser');
+const browser = registerPlugin<{ open(options: { url: string; orientation?: GameOrientationPreference }): Promise<void> }>('ExternalBrowser');
 
 export function canOpenExternalBrowser(url: string): boolean {
     try {
@@ -10,6 +11,6 @@ export function canOpenExternalBrowser(url: string): boolean {
     } catch { return false; }
 }
 
-export function openExternalBrowser(url: string): Promise<void> {
-    return browser.open({ url });
+export function openExternalBrowser(url: string, preferredOrientation?: GameOrientationPreference): Promise<void> {
+    return browser.open(preferredOrientation ? { url, orientation: preferredOrientation } : { url });
 }

@@ -156,8 +156,10 @@
 
 .fd-play-power { color: #f5dc91; font-size: 18px; font-weight: 800; line-height: 1.35; }
 /* 用户要求放大可选手牌与技能，不改变上方已出/暂存排的原有尺寸。 */
-.fd-played-cards { --fd-hand-card-width: 120px; max-width: calc(var(--fd-hand-card-width) * 3); }
+.fd-played-cards { --fd-hand-card-width: 120px; max-width: calc(var(--fd-hand-card-width) * 3); padding-top: 28px; }
+.fd-played-cards[data-dense="true"] { --fd-hand-card-width: clamp(82px, 6.4vw, 108px); max-width: 100%; }
 .fd-played-cards.fd-hand-parallel { justify-content: flex-start; }
+.fd-skill-cards { padding-top: 28px; }
 .fd-hand-parallel {
     --fd-card-gap: min(8px, calc((100cqw - var(--fd-hand-card-width) * var(--card-count)) / max(1, var(--card-count) - 1)));
     justify-content: center;
@@ -232,6 +234,49 @@
 .fd-hand-mode[aria-pressed="true"] { background: #d2dccb; color: #14221b; }
 .fd-face-down-label { position: absolute; top: 4px; right: 4px; padding: 2px 5px; background: #152029ed; color: #fff; font-size: 12px; }
 .fd-runtime-card.is-riding-selected { outline: 2px solid #ffe08a; outline-offset: 1px; }
+.fd-runtime-card.is-copy-candidate { outline: 2px solid #67d7f0; outline-offset: 1px; cursor: pointer; }
+.fd-card-above-btn {
+    position: absolute;
+    bottom: calc(100% + 5px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 8;
+    min-width: 52px;
+    height: 23px;
+    padding: 0 9px;
+    border-radius: 3px;
+    border: 1px solid #eed38a;
+    background: rgba(26, 36, 31, 0.96);
+    color: #ffe8a6;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    box-shadow: 0 3px 8px #000a;
+    pointer-events: auto;
+    cursor: pointer;
+}
+.fd-card-above-btn:hover { background: rgba(58, 52, 26, 0.98); }
+.fd-card-above-btn.is-cancel { border-color: rgba(238, 211, 138, 0.65); background: rgba(16, 22, 24, 0.95); color: #e4dcc9; }
+.fd-card-above-note {
+    position: absolute;
+    bottom: calc(100% + 5px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 6;
+    padding: 1px 6px;
+    border-radius: 2px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+    background: rgba(12, 17, 18, 0.92);
+    color: #f0cf7b;
+    border: 1px solid rgba(238, 211, 138, 0.45);
+    box-shadow: 0 2px 6px #000a;
+    pointer-events: none;
+}
+.fd-card-above-note.is-cyan { color: #dbf8ff; border-color: rgba(103, 215, 240, 0.68); background: rgba(12, 34, 40, 0.94); }
+.fd-card-above-note.is-proxy { color: #fff2f4; border-color: rgba(239, 139, 152, 0.72); background: rgba(74, 24, 34, 0.94); }
 
 @media (max-width: 1023px) {
     .fd-runtime-table { --fd-hand-card-width: 108px; }

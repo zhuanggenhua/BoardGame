@@ -696,6 +696,7 @@ export function createResponseWindowSystem<TCore>(
             let recentClosedWindow: ResponseWindowState['current'] | undefined;
             let sawNonResponseWindowEventSinceClose = false;
             let dedupeFallbackClock = 0;
+            let lastEventTimestamp = 0;
             
             // 检查本轮事件中是否有 INTERACTION_EVENTS.RESOLVED
             // 如果有，说明本轮可能有更高优先级的游戏层系统
@@ -721,6 +722,7 @@ export function createResponseWindowSystem<TCore>(
             
             for (const event of events) {
                 const eventTimestamp = resolveEventTimestamp(event);
+                lastEventTimestamp = eventTimestamp;
                 const dedupeClock = eventTimestamp > 0 ? eventTimestamp : (dedupeFallbackClock += 1);
                 const isResponseWindowControlEvent =
                     event.type === RESPONSE_WINDOW_EVENTS.OPENED
@@ -849,128 +851,6 @@ export function createResponseWindowSystem<TCore>(
                     }
                 }
                 
-                // 交互锁定（状态驱动）：检测 sys.interaction.current 被清空后自动解锁并推进
-                // 同时处理两种情况：
-                // 1. 显式 interactionLock 配置（通过 requestEvent 锁定）
-                // 2. 通用交互阻塞（responseAdvanceEvents 检测到 interaction 存在时自动设置 pendingInteractionId）
-                //
-                // 注意：当本轮事件包含 INTERACTION_EVENTS.RESOLVED 时，不立即解锁，而是发出
-                // _CHECK_UNLOCK 内部事件，驱动下一轮 afterEvents 再检查。
-                // 原因：ResponseWindowSystem 可能先于游戏层系统执行，
-                // 后续游戏层系统可能在同一轮 afterEvents 中创建新的 interaction（如多步交互的第二步）。
-                // 等到下一轮时，若 sys.interaction.current 仍为 null，才真正解锁推进。
-                {
-                    const currentWindow = newState.sys.responseWindow?.current;
-                    const lockedInteractionWasConfirmed = currentWindow?.pendingInteractionId !== undefined
-                        && completedInteractionIds.has(currentWindow.pendingInteractionId);
-                    if (
-                        currentWindow
-                        && currentWindow.pendingInteractionId
-                        && (lockedInteractionWasConfirmed || !newState.sys.interaction.current)
-                    ) {
-                        // 【修复】检查本轮事件中是否有 ABILITY_FEEDBACK（交互失败）
-                        // 交互失败时，解锁但不推进，当前响应者继续响应
-                        const hasAbilityFeedback = hasInteractionFailureEvent(events);
-                        
-                        if (hasAbilityFeedback) {
-                            // 交互失败：先解锁。如果当前响应者已无可响应内容，则自动推进/关闭，避免循环卡死。
-                            const unlockedWindow = { ...currentWindow, pendingInteractionId: undefined };
-                            const currentResponderId = getCurrentResponderId(unlockedWindow);
-                            const canStillRespond = currentResponderId && hasRespondableContent
-                                ? hasRespondableContent(
-                                    newState.core as unknown,
-                                    currentResponderId,
-                                    unlockedWindow.windowType,
-                                    unlockedWindow.sourceId,
-                                    {
-                                        matchState: newState as MatchState<unknown>,
-                                        window: unlockedWindow,
-                                    },
-                                )
-                                : true;
-
-                            if (!canStillRespond && currentResponderId) {
-                                const nextWindow = skipToNextRespondableResponder(
-                                    newState,
-                                    advanceToNextResponder(unlockedWindow, currentResponderId, loopUntilAllPass),
-                                    hasRespondableContent,
-                                    loopUntilAllPass
-                                );
-
-                                if (nextWindow) {
-                                    newState = openResponseWindow(newState, nextWindow);
-                                    additionalEvents.push({
-                                        type: RESPONSE_WINDOW_EVENTS.RESPONDER_CHANGED,
-                                        payload: {
-                                            windowId: currentWindow.id,
-                                            previousResponderId: currentResponderId,
-                                            nextResponderId: getCurrentResponderId(nextWindow),
-                                        },
-                                        timestamp: eventTimestamp,
-                                    });
-                                } else {
-                                    newState = closeResponseWindow(newState);
-                                    additionalEvents.push({
-                                        type: RESPONSE_WINDOW_EVENTS.CLOSED,
-                                        payload: {
-                                            windowId: currentWindow.id,
-                                            allPassed: true,
-                                        },
-                                        timestamp: eventTimestamp,
-                                    });
-                                }
-                            } else {
-                                newState = writeResponseWindowCurrent(newState, unlockedWindow);
-                            }
-                        } else if (hasInteractionLockRequest) {
-                            // 同批事件中有交互锁定请求（如 INTERACTION_REQUESTED），但更高优先级的系统
-                            // 尚未执行，sys.interaction.current 还是空的。
-                            // 此时不能解锁，等下一轮 afterEvents 再检查。
-                            // 不做任何操作，等待交互被创建
-                        } else if (hasInteractionResolved) {
-                            // 本轮有 RESOLVED，推迟到下一轮检查（发出内部驱动事件）
-                            additionalEvents.push({
-                                type: RESPONSE_WINDOW_EVENTS._CHECK_UNLOCK,
-                                payload: {},
-                                timestamp: eventTimestamp,
-                            });
-                        } else {
-                            // 正常推进到下一个响应者
-                            const unlockedWindow = { ...currentWindow, pendingInteractionId: undefined };
-                            const currentResponderId = getCurrentResponderId(unlockedWindow);
-                            
-                            const nextWindow = skipToNextRespondableResponder(
-                                newState,
-                                advanceToNextResponder(unlockedWindow, currentResponderId!, loopUntilAllPass),
-                                hasRespondableContent,
-                                loopUntilAllPass
-                            );
-                            
-                            if (nextWindow) {
-                                newState = openResponseWindow(newState, nextWindow);
-                                additionalEvents.push({
-                                    type: RESPONSE_WINDOW_EVENTS.RESPONDER_CHANGED,
-                                    payload: {
-                                        windowId: currentWindow.id,
-                                        previousResponderId: currentResponderId,
-                                        nextResponderId: getCurrentResponderId(nextWindow),
-                                    },
-                                    timestamp: eventTimestamp,
-                                });
-                            } else {
-                                newState = closeResponseWindow(newState);
-                                additionalEvents.push({
-                                    type: RESPONSE_WINDOW_EVENTS.CLOSED,
-                                    payload: {
-                                        windowId: currentWindow.id,
-                                        allPassed: false,
-                                    },
-                                    timestamp: eventTimestamp,
-                                });
-                            }
-                        }
-                    }
-                }
                 
                 // _CHECK_UNLOCK：下一轮检查是否可以解锁（由上面的延迟逻辑触发）
                 if (event.type === RESPONSE_WINDOW_EVENTS._CHECK_UNLOCK) {
@@ -1136,7 +1016,130 @@ export function createResponseWindowSystem<TCore>(
                     break; // 每个事件最多匹配一个推进规则
                 }
             }
-            
+
+            // 交互锁定（状态驱动）：检测 sys.interaction.current 被清空后自动解锁并推进
+            // 同时处理两种情况：
+            // 1. 显式 interactionLock 配置（通过 requestEvent 锁定）
+            // 2. 通用交互阻塞（responseAdvanceEvents 检测到 interaction 存在时自动设置 pendingInteractionId）
+            //
+            // 注意：当本轮事件包含 INTERACTION_EVENTS.RESOLVED 时，不立即解锁，而是发出
+            // _CHECK_UNLOCK 内部事件，驱动下一轮 afterEvents 再检查。
+            // 原因：ResponseWindowSystem 可能先于游戏层系统执行，
+            // 后续游戏层系统可能在同一轮 afterEvents 中创建新的 interaction（如多步交互的第二步）。
+            // 等到下一轮时，若 sys.interaction.current 仍为 null，才真正解锁推进。
+            {
+            const currentWindow = newState.sys.responseWindow?.current;
+            const lockedInteractionWasConfirmed = currentWindow?.pendingInteractionId !== undefined
+                && completedInteractionIds.has(currentWindow.pendingInteractionId);
+            if (
+                currentWindow
+                && currentWindow.pendingInteractionId
+                && (lockedInteractionWasConfirmed || !newState.sys.interaction.current)
+            ) {
+                // 【修复】检查本轮事件中是否有 ABILITY_FEEDBACK（交互失败）
+                // 交互失败时，解锁但不推进，当前响应者继续响应
+                const hasAbilityFeedback = hasInteractionFailureEvent(events);
+
+                if (hasAbilityFeedback) {
+                    // 交互失败：先解锁。如果当前响应者已无可响应内容，则自动推进/关闭，避免循环卡死。
+                    const unlockedWindow = { ...currentWindow, pendingInteractionId: undefined };
+                    const currentResponderId = getCurrentResponderId(unlockedWindow);
+                    const canStillRespond = currentResponderId && hasRespondableContent
+                        ? hasRespondableContent(
+                            newState.core as unknown,
+                            currentResponderId,
+                            unlockedWindow.windowType,
+                            unlockedWindow.sourceId,
+                            {
+                                matchState: newState as MatchState<unknown>,
+                                window: unlockedWindow,
+                            },
+                        )
+                        : true;
+
+                    if (!canStillRespond && currentResponderId) {
+                        const nextWindow = skipToNextRespondableResponder(
+                            newState,
+                            advanceToNextResponder(unlockedWindow, currentResponderId, loopUntilAllPass),
+                            hasRespondableContent,
+                            loopUntilAllPass
+                        );
+
+                        if (nextWindow) {
+                            newState = openResponseWindow(newState, nextWindow);
+                            additionalEvents.push({
+                                type: RESPONSE_WINDOW_EVENTS.RESPONDER_CHANGED,
+                                payload: {
+                                    windowId: currentWindow.id,
+                                    previousResponderId: currentResponderId,
+                                    nextResponderId: getCurrentResponderId(nextWindow),
+                                },
+                                timestamp: lastEventTimestamp,
+                            });
+                        } else {
+                            newState = closeResponseWindow(newState);
+                            additionalEvents.push({
+                                type: RESPONSE_WINDOW_EVENTS.CLOSED,
+                                payload: {
+                                    windowId: currentWindow.id,
+                                    allPassed: true,
+                                },
+                                timestamp: lastEventTimestamp,
+                            });
+                        }
+                    } else {
+                        newState = writeResponseWindowCurrent(newState, unlockedWindow);
+                    }
+                } else if (hasInteractionLockRequest) {
+                    // 同批事件中有交互锁定请求（如 INTERACTION_REQUESTED），但更高优先级的系统
+                    // 尚未执行，sys.interaction.current 还是空的。
+                        // 此时不能解锁，等下一轮 afterEvents 再检查。
+                    // 不做任何操作，等待交互被创建
+                } else if (hasInteractionResolved) {
+                    // 本轮有 RESOLVED，推迟到下一轮检查（发出内部驱动事件）
+                    additionalEvents.push({
+                        type: RESPONSE_WINDOW_EVENTS._CHECK_UNLOCK,
+                        payload: {},
+                        timestamp: lastEventTimestamp,
+                    });
+                } else {
+                    // 正常推进到下一个响应者
+                    const unlockedWindow = { ...currentWindow, pendingInteractionId: undefined };
+                    const currentResponderId = getCurrentResponderId(unlockedWindow);
+
+                    const nextWindow = skipToNextRespondableResponder(
+                        newState,
+                        advanceToNextResponder(unlockedWindow, currentResponderId!, loopUntilAllPass),
+                        hasRespondableContent,
+                        loopUntilAllPass
+                    );
+
+                    if (nextWindow) {
+                        newState = openResponseWindow(newState, nextWindow);
+                        additionalEvents.push({
+                            type: RESPONSE_WINDOW_EVENTS.RESPONDER_CHANGED,
+                            payload: {
+                                windowId: currentWindow.id,
+                                previousResponderId: currentResponderId,
+                                nextResponderId: getCurrentResponderId(nextWindow),
+                            },
+                            timestamp: lastEventTimestamp,
+                        });
+                    } else {
+                        newState = closeResponseWindow(newState);
+                        additionalEvents.push({
+                            type: RESPONSE_WINDOW_EVENTS.CLOSED,
+                            payload: {
+                                windowId: currentWindow.id,
+                                allPassed: false,
+                            },
+                            timestamp: lastEventTimestamp,
+                        });
+                    }
+                }
+            }
+            }
+
             newState = syncActiveResolutionWithResponseWindow(newState);
 
             if (newState !== state || additionalEvents.length > 0) {

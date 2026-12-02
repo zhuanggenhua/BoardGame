@@ -8,10 +8,11 @@ import { FATE_BATTLE_LOCATION_ORDER } from './types';
 import type { FateDominationCommand, FateDominationCore, LocationId } from './types';
 import { canPlayAttack, movementFailureToError, resolveFateMovement } from './movement';
 import { canUseFateAbility } from './mechanics';
-import { resolveFateAbilityDefinition, resolveFatePlayerAbility } from './abilityRegistry';
+import { resolveFatePlayerAbility } from './abilityRegistry';
 import {resolveFateAttack,resolveFateAttackConfirmation,fateAttackManaCost,selectedFateAttackCost,hasLegalFateNormalPlay,canSelectFateAttack,hasAffordableFateFaceUpAttack} from './attackSelection';
 import { fateChariotTargets } from './chariotEvents';
 import { fateBattleOpponents } from './battleAwards';
+import { fateCopyCandidates } from './copyEffects';
 
 const ok = (): ValidationResult => ({ valid: true });
 const fail = (error: string): ValidationResult => ({ valid: false, error });
@@ -95,15 +96,30 @@ export function validate(state: MatchState<FateDominationCore>, command: FateDom
             // 战斗阶段能力在全员完成战斗操作、开始战力结算前都可发动。
             if (core.phase !== 'battle' && !isCurrentPlayer(core, command)) return fail('notYourTurn');
             const player=core.players[command.playerId];
-            const source=resolveFateAbilitySource(player,command.payload.skillId);
-            if(!source)return fail('unknownSkill');
-            const {skill}=source;
-            if(fateNoblePhantasmsForbidden(core.situation)&&skill.type?.includes('宝具'))return fail('noblePhantasmForbidden');
-            const definition=resolveFatePlayerAbility(core,player.id,skill.id);
-            // 复制注册项目前只描述候选合同，正式对局尚未执行复制及费用规则。
-            if(!definition || definition.effects.some(effect => effect.type === 'copy-proxy'))return fail('abilityNotImplemented');
-            if(!source.active)return fail('skillNotActive');
-            if(definition.masterForm && fateKireiForm(player)!==definition.masterForm)return fail('wrongMasterForm');
+            const source = resolveFateAbilitySource(player, command.payload.skillId, core.ruleState?.copies);
+            if (!source) return fail('unknownSkill');
+            const { skill } = source;
+            if (fateNoblePhantasmsForbidden(core.situation) && skill.type?.includes('宝具')) return fail('noblePhantasmForbidden');
+            const definition = resolveFatePlayerAbility(core, player.id, skill.id);
+            if (!definition) return fail('abilityNotImplemented');
+            if (!source.active) return fail('skillNotActive');
+            if (definition.effects.some(effect => effect.type === 'copy-proxy')) {
+                const baseId = skill.id.split(':')[0];
+                const isGlory = baseId === 'sc_lance_3';
+                if (isGlory && player.commandSpells < 1) return fail('noCommandSpells');
+                const copyUsageKey = isGlory ? fateAbilityUsageKey(skill.id, 'glory-copy') : fateAbilityUsageKey(skill.id, core.phase);
+                if (player.usedAbilityIds.includes(skill.id) || player.usedAbilityIds.includes(copyUsageKey)) return fail('abilityAlreadyUsed');
+                const abilityPhase = abilityPhaseFor(core.phase);
+                if (definition.trigger && abilityPhase && definition.trigger !== abilityPhase) return fail('wrongPhase');
+                if (abilityPhase && !canUseFateAbility(core, command.playerId, abilityPhase).valid) return fail('abilitySuppressed');
+                const candidates = fateCopyCandidates(core, player.id, skill.id);
+                if (!command.payload.targetCardId) return fail('copyTargetRequired');
+                const target = candidates.find(candidate => candidate.cardId === command.payload.targetCardId);
+                if (!target) return fail('copyTargetInvalid');
+                if (!target.affordable) return fail('notEnoughMana');
+                return ok();
+            }
+            if (definition.masterForm && fateKireiForm(player) !== definition.masterForm) return fail('wrongMasterForm');
             if(player.mana < (definition.activationCost??0))return fail('notEnoughMana');
             if(player.usedAbilityIds.includes(skill.id)||player.usedAbilityIds.includes(fateAbilityUsageKey(skill.id,core.phase)))return fail('abilityAlreadyUsed');
             const abilityPhase = abilityPhaseFor(core.phase);

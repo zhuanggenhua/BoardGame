@@ -15,16 +15,19 @@ export const ActionButton: React.FC<{
     const { t } = useTranslation('game-qidahen');
     const [tipOpen, setTipOpen] = React.useState(false);
     const [tipAnchor, setTipAnchor] = React.useState<Element | null>(null);
-    const borderColor = engaged ? UI_STYLE.cinnabar : focused ? UI_STYLE.mapGold : UI_STYLE.mapInk;
+    const borderColor = engaged ? '#dfba7a' : focused ? '#c5a060' : 'rgba(197,160,96,0.34)';
     const background = engaged
-        ? UI_SURFACE.mapOpenPanelSelected
+        ? UI_SURFACE.cinnabarStitchActive
         : focused
-            ? 'linear-gradient(180deg, rgba(239,213,157,0.86) 0%, rgba(203,162,91,0.76) 100%)'
-            : UI_SURFACE.mapOpenPanel;
-    const accentColor = engaged ? UI_STYLE.cinnabar : 'rgba(210,183,117,0.76)';
-    const glowShadow = focused && !engaged
-        ? ', 0 0 0 2px rgba(232,200,133,0.18)'
-        : '';
+            ? UI_SURFACE.commandRailBtnFocused
+            : '#1a120e';
+    const textColor = engaged ? '#f5ebd2' : focused ? '#dfba7a' : '#f5ebd2';
+    const dotColor = engaged ? '#f5ebd2' : focused ? '#dfba7a' : 'rgba(197,160,96,0.42)';
+    const glowShadow = engaged
+        ? '0 0 15px rgba(185,59,42,0.65), inset 0 1px 0 rgba(255,236,196,0.18)'
+        : focused
+            ? '0 0 0 1px rgba(197,160,96,0.28), 0 4px 12px rgba(0,0,0,0.45)'
+            : '0 4px 10px rgba(0,0,0,0.42), inset 0 1px 0 rgba(255,236,196,0.04)';
     const showTip = (target: Element) => {
         setTipAnchor(target);
         setTipOpen(true);
@@ -40,7 +43,7 @@ export const ActionButton: React.FC<{
                 data-qidahen-tutorial-recommended={recommended ? 'true' : undefined}
                 title={action.detail}
                 disabled={disabled}
-                className="qidahen-faction-action group relative inline-flex h-[48px] min-w-[132px] items-center justify-between gap-2 overflow-visible border-[2px] px-3.5 text-left text-[14px] font-black tracking-[0.02em] transition-[background-color,transform,box-shadow] duration-150 focus:outline-none focus-visible:ring-4 focus-visible:ring-[#9f3426]/30 disabled:cursor-not-allowed disabled:opacity-50"
+                className="qidahen-faction-action group relative inline-flex h-[48px] min-w-[132px] w-full items-center justify-between gap-2 overflow-visible rounded-[5px] border px-3.5 text-left text-[14px] font-semibold tracking-[0.12em] transition-all duration-150 hover:border-[#dfba7a] hover:bg-[#281b13] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#c5a060]/60 disabled:cursor-not-allowed disabled:opacity-45"
                 onClick={onClick}
                 onMouseEnter={(event) => showTip(event.currentTarget)}
                 onMouseLeave={hideTip}
@@ -49,16 +52,30 @@ export const ActionButton: React.FC<{
                 style={{
                     borderColor,
                     background,
-                    color: UI_STYLE.ink,
-                    boxShadow: `${UI_SURFACE.mapOpenPanelShadow}${glowShadow}`,
-                    borderRadius: 9,
-                    outline: recommended && !engaged ? '3px solid #fff8dc' : undefined,
+                    color: textColor,
+                    boxShadow: glowShadow,
+                    outline: recommended && !engaged ? '2px solid #f5ebd2' : undefined,
                     outlineOffset: 3,
                 }}
             >
-                <span className="pointer-events-none absolute inset-y-0 left-0 w-[5px]" style={{ background: accentColor }} />
-                <span className="pointer-events-none absolute inset-x-[14px] top-[3px] h-[1px]" style={{ background: 'rgba(232,200,133,0.3)' }} />
-                <span className="min-w-0 whitespace-nowrap">{action.label}</span>
+                {engaged ? (
+                    <>
+                        <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute -left-[2px] -top-[2px] h-[7px] w-[7px] border-l-2 border-t-2 border-[#c5a060]"
+                        />
+                        <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute -bottom-[2px] -right-[2px] h-[7px] w-[7px] border-b-2 border-r-2 border-[#c5a060]"
+                        />
+                    </>
+                ) : null}
+                <span className="min-w-0 whitespace-nowrap group-hover:text-[#dfba7a]">{action.label}</span>
+                <span
+                    aria-hidden="true"
+                    className={`shrink-0 rounded-full transition-colors ${engaged ? 'h-2 w-2 shadow-[0_0_6px_#f5ebd2]' : 'h-1.5 w-1.5 group-hover:bg-[#dfba7a]'}`}
+                    style={{ background: dotColor }}
+                />
             </button>
             <QidahenHoverTip
                 open={tipOpen && !disabled}

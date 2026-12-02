@@ -13,7 +13,7 @@ const entry: GameManifestEntry = {
     thumbnailPath: 'splendor/picture',
     allowLocalMode: false,
     playerOptions: [2, 3, 4],
-    tags: ['card_driven', 'tactical', 'engine_building'],
+    tags: ['card_driven', 'tactical', 'engine_building', 'euro', 'mode-competitive'],
     bestPlayers: [2, 3],
     setupOptions: {
         startingPlayerId: {

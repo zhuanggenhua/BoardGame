@@ -14,7 +14,9 @@ import { FATE_BATTLE_LOCATION_ORDER } from './types';
 import type { FateDominationCommand, FateDominationCore, FateDominationEvent, LocationId, PlayerState } from './types';
 import { resolveFateMovement } from './movement';
 import { executeFateAbility, resolveFatePlayerAbility } from './abilityRegistry';
+import { fateCopyCandidates, hasLancelotPassiveNoExternalReveal } from './copyEffects';
 import { fateRidingFrameId, fateRidingGeneration } from './ridingChoice';
+import { fateArmyFrameId } from './armyChoice';
 import { fateChariotFrameId } from './chariotChoice';
 import { prepareFateChariotDraw } from './chariotEvents';
 import { fateInvestigationFrameId } from './investigationChoice';
@@ -93,7 +95,7 @@ export function execute(state: MatchState<FateDominationCore>, command: FateDomi
                 ? [pass] : [...fatePreBattleDefeatEvents(core, meta), pass];
         }
         case 'PLAY_SKILL': {
-            const skill = resolveFateAbilitySource(core.players[command.playerId],command.payload.skillId)!.skill;
+            const skill = resolveFateAbilitySource(core.players[command.playerId],command.payload.skillId, normalizeFateRuleState(core.ruleState).copies)!.skill;
             const definition = resolveFatePlayerAbility(core,command.playerId,skill.id);
             if (!definition) {
                 return [{ type: 'FATE_ABILITY_UNIMPLEMENTED', payload: { playerId: command.playerId, skillId: skill.id }, ...meta }];
@@ -105,6 +107,17 @@ export function execute(state: MatchState<FateDominationCore>, command: FateDomi
                     payload: {
                         playerId: command.playerId, skillId: skill.id, round: core.round, generation,
                         frameId: fateRidingFrameId(core.round, command.playerId, skill.id, generation),
+                    },
+                    ...meta,
+                }];
+            }
+            if (definition.effects.some(effect => effect.type === 'create-temporary-attacks')) {
+                const generation = fateRidingGeneration(state.sys.eventStream.nextId, state.sys.undo.rollbackRevision ?? 0);
+                return [{
+                    type: 'FATE_ARMY_CHOICE_REQUESTED',
+                    payload: {
+                        playerId: command.playerId, skillId: skill.id, round: core.round, generation,
+                        frameId: fateArmyFrameId(core.round, command.playerId, skill.id, generation),
                     },
                     ...meta,
                 }];
@@ -123,6 +136,28 @@ export function execute(state: MatchState<FateDominationCore>, command: FateDomi
                 const generation=fateRidingGeneration(state.sys.eventStream.nextId,state.sys.undo.rollbackRevision??0);
                 return [{type:'FATE_ABILITY_USED',payload:{playerId:command.playerId,skillId:skill.id,usageKey:fateAbilityUsageKey(skill.id,core.phase),manaSpent:0},...meta},
                     {type:'FATE_INVESTIGATION_VIEWED',payload:{playerId:command.playerId,targetPlayerId,skillId:skill.id,round:core.round,generation,frameId:fateInvestigationFrameId(core.round,command.playerId,skill.id,generation),offered},...meta}];
+            }
+            if (definition.effects.some(effect => effect.type === 'copy-proxy')) {
+                const baseId = skill.id.split(':')[0];
+                const candidate = fateCopyCandidates(core, command.playerId, skill.id).find(item => item.cardId === command.payload.targetCardId);
+                const copyEvents = executeFateAbility({
+                    sourceId: skill.id, ownerId: command.playerId, playerId: command.playerId,
+                    timestamp: typeof command.timestamp === 'number' ? command.timestamp : 0,
+                    core, random, skill, targetCardId: command.payload.targetCardId,
+                }).events;
+                const isGlory = baseId === 'sc_lance_3';
+                const events: FateDominationEvent[] = [];
+                if (isGlory) events.push({ type: 'COMMAND_SPELL_USED', payload: { playerId: command.playerId, effect: 'copy' }, ...meta });
+                events.push({
+                    type: 'FATE_ABILITY_USED',
+                    payload: {
+                        playerId: command.playerId, skillId: skill.id,
+                        usageKey: isGlory ? fateAbilityUsageKey(skill.id, 'glory-copy') : fateAbilityUsageKey(skill.id, core.phase),
+                        manaSpent: candidate?.manaCost ?? 0,
+                    },
+                    ...meta,
+                });
+                return [...events, ...copyEvents];
             }
             const skillEvent: FateDominationEvent = { type: 'FATE_ABILITY_USED', payload: { playerId: command.playerId, skillId: skill.id, usageKey:fateAbilityUsageKey(skill.id,core.phase), manaSpent:resolveFatePlayerAbility(core,command.playerId,skill.id)?.activationCost??0 }, ...meta };
             const abilityEvents = executeFateAbility({
@@ -363,6 +398,25 @@ export function reduce(state: FateDominationCore, event: FateDominationEvent): F
             return {...state,players:{...state.players,[player.id]:{...player,mana:player.mana-(event.payload.manaSpent??0),usedAbilityIds:[...player.usedAbilityIds,event.payload.usageKey??event.payload.skillId]}}};
         }
         case 'FATE_RIDING_CHOICE_REQUESTED': return state;
+        case 'FATE_ARMY_CHOICE_REQUESTED': return state;
+        case 'FATE_TEMPORARY_ATTACKS_CREATED': {
+            const player = state.players[event.payload.playerId];
+            const createdIds = event.payload.cards.map(card => card.id);
+            return {
+                ...state,
+                players: {
+                    ...state.players,
+                    [player.id]: {
+                        ...player,
+                        hand: [...player.hand, ...event.payload.cards],
+                        activeAttackIds: [...player.activeAttackIds, ...createdIds],
+                        temporaryAttackIds: [...(player.temporaryAttackIds ?? []), ...createdIds],
+                        playedFaceUpAttackThisRound: true,
+                    },
+                },
+                actionNotice: `王之军势：创造并激活${createdIds.length}张临时基础攻击。`,
+            };
+        }
         case 'FATE_RIDING_CARDS_PLAYED': {
             const player = state.players[event.payload.playerId];
             return {
@@ -424,8 +478,21 @@ export function reduce(state: FateDominationCore, event: FateDominationEvent): F
             return { ...state, ruleState: addFateRuleModifier(normalizeFateRuleState(state.ruleState), event.payload.modifier) };
         case 'FATE_RULE_MODIFIER_REMOVED':
             return { ...state, ruleState: removeFateRuleModifier(normalizeFateRuleState(state.ruleState), event.payload.modifierId) };
-        case 'FATE_COPY_PROXY_CREATED':
-            return { ...state, ruleState: { ...normalizeFateRuleState(state.ruleState), copies: [...normalizeFateRuleState(state.ruleState).copies.filter((record) => record.id !== event.payload.record.id), event.payload.record] } };
+        case 'FATE_COPY_PROXY_CREATED': {
+            const record = event.payload.record;
+            const controller = state.players[record.context.controllerId];
+            const updatedPlayers = controller && record.copyMode === 'glory-copy'
+                ? {
+                    ...state.players,
+                    [controller.id]: {
+                        ...controller,
+                        activeSkills: controller.activeSkills.includes(record.proxyCardId) ? controller.activeSkills : [...controller.activeSkills, record.proxyCardId],
+                        revealedSkillIds: controller.revealedSkillIds.includes(record.proxyCardId) ? controller.revealedSkillIds : [...controller.revealedSkillIds, record.proxyCardId],
+                    },
+                }
+                : state.players;
+            return { ...state, players: updatedPlayers, ruleState: { ...normalizeFateRuleState(state.ruleState), copies: [...normalizeFateRuleState(state.ruleState).copies.filter((entry) => entry.id !== record.id), record] } };
+        }
         case 'FATE_BATTLE_RESOLUTION_STARTED':
             return {
                 ...state,
@@ -555,7 +622,7 @@ export function reduce(state: FateDominationCore, event: FateDominationEvent): F
             const player = state.players[event.payload.playerId];
             const attacks=event.payload.cardIds.filter(id=>resolveFateAttack(player,id)?.kind==='hand');
             const skills=event.payload.cardIds.filter(id=>resolveFateAttack(player,id)?.kind==='skill');
-            const revealsName=skills.some(id=>player.skills.find(skill=>skill.id===id)?.desc?.includes('【真名解放】'));
+            const revealsName=!hasLancelotPassiveNoExternalReveal(player) && skills.some(id=>player.skills.find(skill=>skill.id===id)?.desc?.includes('【真名解放】'));
             const playedPiercingSpear = skills.some(id => id.split(':')[0] === 'sc_cu_1');
             const updatedPlayer = { ...player, mana: player.mana - event.payload.manaSpent, selectedAttackIds: [], selectedFaceDownIds: [],
                 ...(hasFateSpecialAttack(player, event.payload.cardIds, event.payload.faceDownIds) && { playedSpecialAttackThisRound: true }),

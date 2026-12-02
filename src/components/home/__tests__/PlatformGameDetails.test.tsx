@@ -3,6 +3,7 @@ import React from 'react';
 import { fireEvent, render, screen, cleanup } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PlatformGameDetails } from '../PlatformGameDetails';
+import { HomeGameDetailsPresentation } from '../HomeGameDetailsPresentation';
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 afterEach(cleanup);
 describe('收藏详情内嵌承接', () => {
@@ -18,7 +19,7 @@ describe('收藏详情内嵌承接', () => {
         fireEvent.click(screen.getByRole('button', { name: '创建房间' })); expect(create).toHaveBeenCalledTimes(1);
         fireEvent.click(screen.getByTestId('game-details-close-button')); expect(close).toHaveBeenCalledTimes(1);
     });
-    it('人数和作者紧接在标题右侧，不占下方操作行', () => {
+    it('作者放回底部操作行右侧，不挤占头部人数栏', () => {
         render(<PlatformGameDetails title="王权骰铸" description="介绍" thumbnail={<span>封面</span>}
             playerOptions={[2, 3, 4]} bestPlayers={[2]} primaryActions={<button>创建房间</button>}
             secondaryActions={null} author={<button>电子化作者：佚名</button>} tabs={[{ id: 'lobby', label: '在线大厅' }]}
@@ -26,9 +27,32 @@ describe('收藏详情内嵌承接', () => {
         const heading = document.querySelector('.platform-details-heading');
         expect(heading?.textContent).toContain('王权骰铸');
         expect(heading?.querySelector('.platform-details-players')?.textContent).toBe('234');
-        expect(heading?.querySelector('.platform-details-author')?.textContent).toContain('电子化作者：佚名');
-        expect(document.querySelector('.platform-details-actions .platform-details-author')).toBeNull();
+        expect(heading?.querySelector('.platform-details-author')).toBeNull();
+        expect(document.querySelector('.platform-details-actions .platform-details-author')?.textContent).toContain('电子化作者：佚名');
         expect(screen.getByTestId('game-details-player-recommendation').textContent).toBe('234');
         expect(screen.queryByText(/common:game_details.recommended_players/)).toBeNull();
+    });
+
+    it('旧版 WebView/Safari 在 activeElement.matches(":focus-visible") 抛 SyntaxError 时详情弹窗仍可正常打开', () => {
+        const trigger = document.createElement('button');
+        document.body.appendChild(trigger);
+        trigger.focus();
+        const originalMatches = trigger.matches.bind(trigger);
+        trigger.matches = ((selector: string) => {
+            if (selector === ':focus-visible') {
+                throw new SyntaxError("Failed to execute 'matches' on 'Element': ':focus-visible' is not a valid selector.");
+            }
+            return originalMatches(selector);
+        }) as typeof trigger.matches;
+        try {
+            render(
+                <HomeGameDetailsPresentation presentation="modal" onClose={() => {}} containerClassName="test-modal">
+                    <div>详情内容</div>
+                </HomeGameDetailsPresentation>,
+            );
+            expect(screen.getByText('详情内容')).toBeTruthy();
+        } finally {
+            trigger.remove();
+        }
     });
 });

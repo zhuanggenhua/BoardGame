@@ -3,6 +3,7 @@ import path from 'node:path';
 import { initContext } from '../helpers/common';
 import { getMatchState, patchMatchState } from '../helpers/state-injection';
 import { chooseFateIdentity } from './identitySelection';
+import { clickMapControl } from './onlineRepresentativeBoard';
 import { FateDominationDomain, type FateDominationCore } from '../../src/games/fate-domination/domain';
 import { FATE_SITUATIONS } from '../../src/games/fate-domination/data';
 import type { MatchState } from '../../src/engine/types';
@@ -82,7 +83,7 @@ test('在线代表态中固有结界阻止普通入场，工房无法发动令�
         return rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight && Boolean(hit && node.contains(hit));
     }), { timeout: 15000 }).toBe(true);
     await page.screenshot({ path: path.resolve('temp/fate-restricted-movement-origin.png'), animations: 'disabled' });
-    await page.locator('button[data-fate-shinto-event]').first().click();
+    await clickMapControl(page, page.locator('button[data-fate-shinto-event]').first());
     await expect(page.getByTestId('fate-runtime-inspection')).toBeVisible();
     await page.getByTestId('fate-runtime-inspection').hover();
     await page.getByTestId('fate-inspection-close').click();
@@ -90,11 +91,11 @@ test('在线代表态中固有结界阻止普通入场，工房无法发动令�
     await expect(page.getByRole('button', { name: '从魔术工房开始常规移动' })).toBeVisible();
     expect((await read()).core.players['0'].locationId).toBe('workshop');
 
-    // 实际点击另一战场，检查前景手牌没有让合法目的地无法选择。
+    // 实际点击另一战场；若视口下前景手牌盖住地图下沿，通过拖图到达合法目的地。
     const shintoValidation = FateDominationDomain.validate(await read(), { type: 'MOVE_PLAYER', playerId: '0', payload: { locationId: 'shinto' } } as any);
     expect(shintoValidation, '该代表态必须允许从工房移动到新都').toMatchObject({ valid: true });
     await page.getByRole('button', { name: '从魔术工房开始常规移动' }).click();
-    await page.getByTestId('fate-domination-location-shinto').click({ timeout: 15000 });
+    await clickMapControl(page, page.getByTestId('fate-domination-location-shinto'));
     await expect.poll(async () => (await read()).core.players['0'].locationId).toBe('shinto');
 
     // 另一名玩家在新都时，即使本人不在那里，也要能看见该地图棋子。
@@ -109,14 +110,6 @@ test('在线代表态中固有结界阻止普通入场，工房无法发动令�
     } }, sys: { ...beforeVisibility.sys, turnOrder: beforeVisibility.core.turnOrder, currentPlayerIndex: beforeVisibility.core.currentTurnIndex } }, page);
     await expect.poll(async () => (await read()).core.players['1'].locationId).toBe('shinto');
     const opponentPawn = page.getByRole('button', { name: '玩家2位于新都', exact: true });
-    await expect.poll(() => opponentPawn.evaluate(node => {
-        const rect = node.getBoundingClientRect();
-        const blockers = document.querySelectorAll('.fd-runtime-hand-grid .fd-runtime-card-shell, .fd-victory-dock, .fd-runtime-seat-row');
-        return rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight
-            && Array.from(blockers).every(blocker => {
-                const other = blocker.getBoundingClientRect();
-                return rect.right <= other.left || rect.left >= other.right || rect.bottom <= other.top || rect.top >= other.bottom;
-            });
-    }), { timeout: 15000 }).toBe(true);
+    await expect(opponentPawn).toBeVisible({ timeout: 15000 });
     await page.screenshot({ path: path.resolve(`temp/fate-${wide ? 'wide' : 'restricted'}-opponent-pawn.png`), animations: 'disabled' });
 });

@@ -11,6 +11,8 @@
     "fieldAttackChoice": {"place":"Place on the battlefield","close":"Close this card"},
     "investigationChoice": {"label":"Investigate hand","prompt":"Choose a card to put on top of {{name}}'s deck","empty":"{{name}} has no cards in hand","card":"Return {{name}} to the top of the deck","keep":"Leave unchanged","done":"Done","target":"Investigate {{name}}","chooseTarget":"Choose a player to investigate"},
     "chariotChoice": {"label":"Choose Gordius Wheel event","prompt":"Choose an event for {{location}}","card":"Choose event {{name}}"},
+    "armyChoice": {"label":"Ionioi Hetairoi temporary attacks","title":"Ionioi Hetairoi · Create 5 temporary basic attacks","addCard":"Add {{name}}","decrease":"Decrease {{name}}","increase":"Increase {{name}}","cardCount":"{{count}}","cancel":"Cancel","confirm":"Activate {{count}}"},
+    "copyChoice": {"cancel":"Cancel","selfBonus":"+3 Power","gloryCost":"1 Seal · Cost {{from}}→{{to}}","copied":"Copied","copiedBonus":"Copied +3","selectTarget":"Copy {{name}}"},
     "board": {
       "cancelDeployment": "Cancel deployment",
       "cancelMovement": "Cancel movement",
@@ -98,6 +100,8 @@
         "decrease": "Mana cost reduced to {{current}}"
       },
       "residual": "Persistent",
+      "temporaryBadge": "Temp",
+      "aboveCancel": "Cancel",
       "skillAction": "{{action}} {{name}}",
       "skillCards": "Skill cards",
       "totalPower": "Total power"
@@ -278,6 +282,8 @@
     "riding": "Selected cards for Riding",
     "ridingPlayed": "Played additional attacks with Riding",
     "chariotResolved": "Replaced an event with Gordius Wheel",
+    "armyResolved": "Activated Ionioi Hetairoi to summon 5 temporary attacks",
+    "copyResolved": "Copied card: {{name}}",
     "investigationResolved": "Finished investigating",
     "restoreSeal": "Restored a Command Spell after battle",
     "fieldPlaced": "Placed an attack card on the battlefield",
@@ -351,6 +357,9 @@
     "skillNotActive": "Play this skill face up before activating it.",
     "soleBattleOpponentRequired": "You must share a battlefield with exactly one opponent.",
     "climaxRoundRequired": "You can only activate this ability in a climax round.",
+    "noCommandSpells": "No Command Seals remaining.",
+    "copyTargetRequired": "Choose a legal card to copy.",
+    "copyTargetInvalid": "That card cannot be copied by this ability.",
     "abilityNotImplemented": "This ability is not implemented yet.",
     "eventTargetRequired": "No event can be replaced here, or there are too few events to draw.",
     "investigationTargetRequired": "Choose a player to investigate.",

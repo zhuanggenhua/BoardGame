@@ -185,12 +185,13 @@ it('地图上的可访问对象与画布共用一个输入面，拖动阈值由�
  expect(latest.regionSelectionEnabled).toBe(false);
 });
 
-it('提供战力轨道的透明避让区域，教学提示不遮住正在讲解的临时信息',()=>{
+it('只保留战果轨道高亮锚点，不再布设避让保护区',()=>{
  const core=createReplayAdapter(FateDominationDomain,'map-battle-track-landmark').setup(['0','1','2']).core;
  render(<FateMapSurface core={core} locale="zh-CN" legalLocations={[]} onLocation={vi.fn()} onInspect={vi.fn()}/>);
  const landmark=document.querySelector<HTMLElement>('[data-tutorial-map-landmark="battle-track"]');
  expect(landmark).toBeTruthy();
  expect([landmark!.style.left,landmark!.style.top,landmark!.style.width,landmark!.style.height]).toEqual(['1438px','0px','489px','1179px']);
+ expect(document.querySelectorAll('.fd-runtime-map-landmark')).toHaveLength(1);
 });
 
 it('未开始移动时常规入口覆盖印刷费用箭头，选目标时移除入口并提供直接执行目标',()=>{
@@ -217,4 +218,21 @@ it('HUD交互状态变化不会重建地图观察或读取HUD安全边距',()=>{
  expect(resizeLifecycle.created).toBe(1);
  expect(resizeLifecycle.observed).toBe(1);
  expect(resizeLifecycle.disconnected).toBe(0);
+});
+
+it('地图相机与场地牌槽位无视前景手牌/HUD 遮挡，不因跨层重叠自动缩图或跳过槽位', () => {
+ const core = createReplayAdapter(FateDominationDomain, 'map-ignore-cross-layer').setup(['0', '1', '2']).core;
+ const servant = FATE_SERVANT_BY_ID['servant-gilles'];
+ const skill = servant.skillCards!.find(card => card.id === 'sc_gilles_np')!;
+ core.players['0'] = { ...core.players['0'], servantId: servant.id, skills: [skill], locationId: 'recon', deploymentSlot: null };
+ core.battlefieldAttacks = [{ playerId: '0', skillId: skill.id, locationId: 'shinto' }];
+ core.phase = 'outpost';
+ core.currentPlayerId = '0';
+ const shintoEvent = core.currentEvents.shinto[0];
+ const props = { core, viewerId: '0', locale: 'zh-CN', legalLocations: ['shinto'] as const, onLocation: vi.fn(), onInspect: vi.fn() };
+ const view = render(<div className="fd-runtime-table"><div className="fd-runtime-hand-grid"><div className="fd-runtime-card-shell"><button className="fd-runtime-card" /></div></div><FateMapSurface {...props}/></div>);
+ const basePose = cameraProps.mock.lastCall?.[0].viewport;
+ view.rerender(<div className="fd-runtime-table"><div className="fd-runtime-hand-grid"><div className="fd-runtime-card-shell"><button className="fd-runtime-card" /></div></div><FateMapSurface {...props} moving chariotTargetIds={shintoEvent ? [shintoEvent.id] : []}/></div>);
+ expect(cameraProps.mock.lastCall?.[0].viewport).toEqual(basePose);
+ expect(view.container.querySelector<HTMLButtonElement>('[data-fate-field-attack]')?.dataset.fateFieldSlot).toBe('1');
 });

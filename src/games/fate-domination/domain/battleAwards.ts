@@ -23,12 +23,17 @@ export function fatePostBattleScoreEvents(core: FateDominationCore, results: rea
         return player.activeSkills.flatMap(sourceId => {
             const used = player.usedAbilityIds.includes(fateAbilityUsageKey(sourceId, 'battle'));
             if (!used || !resolveFatePlayerAbility(core, playerId, sourceId)?.effects.some(effect => effect.type === 'post-battle-score-per-opponent')) return [];
+            const opponentDeductions = won
+                ? opponents.flatMap(id => {
+                    const loss = Math.min(Math.max(0, core.players[id].victoryPoints), opponents.length);
+                    return loss > 0 ? [{ playerId: id, amount: -loss }] : [];
+                })
+                : [];
             return [{
                 type: 'FATE_BATTLE_SCORE_ADJUSTED' as const,
                 payload: {
                     sourceId,
-                    changes: [{ playerId, amount: opponents.length },
-                        ...(won ? opponents.map(id => ({ playerId: id, amount: -opponents.length })) : [])],
+                    changes: [{ playerId, amount: opponents.length }, ...opponentDeductions],
                 },
                 ...meta,
             }];
@@ -40,7 +45,7 @@ export function applyFateBattleScoreAdjustment(core: FateDominationCore, event: 
     const players = { ...core.players };
     for (const { playerId, amount } of event.payload.changes) {
         const player = players[playerId];
-        players[playerId] = { ...player, victoryPoints: player.victoryPoints + amount };
+        players[playerId] = { ...player, victoryPoints: Math.max(0, player.victoryPoints + amount) };
     }
     return { ...core, players };
 }

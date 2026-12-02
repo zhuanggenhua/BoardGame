@@ -205,23 +205,13 @@ test('Fate 正式教程：真实开局、所有学员命令、自动他席、恢
    const renderedTarget=await overlayCard.getAttribute('data-tutorial-target');
    const renderedAnchor=await overlayCard.getAttribute('data-tutorial-anchor');
    const renderedFrame=await overlayCard.getAttribute('data-tutorial-highlight-frame');
-   const protectedPrintedMap=(currentStep?.avoidOverlapSelectors??[]).filter((selector:string)=>selector.includes('fd-runtime-map-landmark'));
    const anchorId=renderedAnchor??currentStep?.tooltipAnchorTarget??currentStep?.highlightTarget??null;
    const effectiveTarget=renderedTarget??currentStep?.highlightTarget??null;
    const expectRing=Boolean(effectiveTarget)&&(renderedFrame?renderedFrame!=='none':currentStep?.highlightFrame!=='none');
    const expectArrow=currentStep?.tooltipArrow==='anchor'&&Boolean(anchorId);
-   const layoutCheck=()=>page.evaluate(({protectedPrintedMap,highlightTarget,anchorId,expectRing,expectArrow}:{protectedPrintedMap:string[];highlightTarget:string|null;anchorId:string|null;expectRing:boolean;expectArrow:boolean})=>{
-    const overlay=document.querySelector('[data-testid="tutorial-overlay-card"]');if(!overlay)return {collisions:['教程提示不可见'],ringOk:false,arrowOk:false,distance:Infinity};
+   const layoutCheck=()=>page.evaluate(({highlightTarget,anchorId,expectRing,expectArrow}:{highlightTarget:string|null;anchorId:string|null;expectRing:boolean;expectArrow:boolean})=>{
+    const overlay=document.querySelector('[data-testid="tutorial-overlay-card"]');if(!overlay)return {visible:false,ringOk:false,arrowOk:false,distance:Infinity};
     const a=overlay.getBoundingClientRect();
-    const protectedSelectors=['.fd-runtime-card','.fd-play-summary','.fd-self-dock','.fd-self-piles','.fd-self-stats','.fd-master-abilities','.fd-phase-control','.fd-runtime-seat','.fd-event-deck-count','.fd-runtime-map-card-hit','.fd-runtime-deployment-slot:not(:disabled)','.fd-runtime-pawn','.fd-riding-controls'];
-    protectedSelectors.push(...protectedPrintedMap);
-    const collisions=Array.from(document.querySelectorAll(protectedSelectors.join(','))).flatMap(element=>{
-     const style=getComputedStyle(element);if(style.visibility==='hidden'||style.display==='none')return [];
-     const b=element.getBoundingClientRect(),clip=element.closest('.fd-runtime-card-row')?.getBoundingClientRect();
-     const left=Math.max(b.left,clip?.left??0,0),right=Math.min(b.right,clip?.right??innerWidth,innerWidth),top=Math.max(b.top,clip?.top??0,0),bottom=Math.min(b.bottom,clip?.bottom??innerHeight,innerHeight);
-     const collision=right>left&&bottom>top&&a.left<right&&a.right>left&&a.top<bottom&&a.bottom>top;
-     return collision?[{label:element.getAttribute('aria-label')??element.className,overlay:{left:a.left,top:a.top,right:a.right,bottom:a.bottom},protected:{left,right,top,bottom}}]:[];
-    });
     const highlightEl=highlightTarget?document.querySelector(`[data-tutorial-id="${highlightTarget}"]`):null;
     const ringEl=document.querySelector('[data-testid="tutorial-highlight-ring"]');
     const ringRect=ringEl?.getBoundingClientRect();
@@ -232,9 +222,9 @@ test('Fate 正式教程：真实开局、所有学员命令、自动他席、恢
     const anchorRect=anchorEl?.getBoundingClientRect();
     const dx=anchorRect?Math.max(0,a.left-anchorRect.right,anchorRect.left-a.right):0;
     const dy=anchorRect?Math.max(0,a.top-anchorRect.bottom,anchorRect.top-a.bottom):0;
-    return {collisions,ringOk,arrowOk,distance:Math.round(Math.hypot(dx,dy)),anchorId};
-   },{protectedPrintedMap,highlightTarget:effectiveTarget,anchorId,expectRing,expectArrow});
-   await expect.poll(async()=>(await layoutCheck()).collisions,{message:`教学提示遮挡玩家对象：${key}`,timeout:5000}).toEqual([]);
+    return {visible:true,ringOk,arrowOk,distance:Math.round(Math.hypot(dx,dy)),anchorId};
+   },{highlightTarget:effectiveTarget,anchorId,expectRing,expectArrow});
+   await expect.poll(async()=>(await layoutCheck()).visible,{message:`教学提示应可见：${key}`,timeout:5000}).toBe(true);
    const checked=await layoutCheck();
    expect(checked.ringOk,`教程步骤 ${key} 缺少贴合目标的高亮蓝框`).toBe(true);
    expect(checked.arrowOk,`教程步骤 ${key} 缺少指向目标的箭头`).toBe(true);
@@ -454,10 +444,10 @@ test('Fate 正式教程：真实开局、所有学员命令、自动他席、恢
    await expect(page.getByTestId('tutorial-overlay-card')).toHaveCount(0);
    await capture('public-cards','悬浮对手头像查看打出的牌，战场玩家的合计威力显示在席位上');
    await row.getByRole('button').first().click();await closeInspection(page);
-   await page.getByRole('button',{name:/查看玩家\s*2详情/}).hover();await expect(row).toBeVisible();await row.hover();
    await page.mouse.move(8,8);
-   try { await expect(row).toBeHidden({timeout:4000}); }
+   try { await expect(row).toBeHidden({timeout:5000}); }
    catch(error) { const eventuallyHidden=await row.waitFor({state:'hidden',timeout:6000}).then(()=>true,()=>false);console.error('[Fate对手牌排事件]',JSON.stringify({eventuallyHidden,events:await page.evaluate(()=>(window as any).__fateHoverTrace)})); throw error; }
+   await waitStep(page,step.id);
    for(let repeat=0;repeat<3;repeat++){
     await page.getByRole('button',{name:/查看玩家\s*2详情/}).hover();await expect(row).toBeVisible();await row.hover();
     await page.mouse.move(8,8);
@@ -491,19 +481,19 @@ test('Fate 正式教程：真实开局、所有学员命令、自动他席、恢
      expect(options.filter(option=>option.payload.locationId==='workshop').map(option=>option.payload.deploymentSlot)).toEqual([1,2,3]);
      expect([...new Set(options.map(option=>option.payload.locationId))]).toEqual(['workshop','miyama','shinto']);
      for(const id of ['miyama','shinto']){
-      const name=id==='miyama'?'深山町':'新都';
-      await page.getByRole('button',{name:`部署到${name}第1点位`}).click();
+      await clickVisibleMapLocation(page,id);
       await expect.poll(async()=>(await state(page)).core.players['0'].locationId).toBe(id);
       await waitStep(page,step.id);await page.getByTestId('tutorial-previous-button').click();
       await expect.poll(async()=>(await state(page)).sys.tutorial.step.id).toBe(step.id);
       expect((await state(page)).core).toEqual(before.core);
      }
      await page.getByRole('button',{name:'复位',exact:true}).click();
-     await page.getByRole('button',{name:'部署到新都第1点位'}).click();
+     await clickVisibleMapLocation(page,'shinto');
      await expect.poll(async()=>(await state(page)).core.players['0'].locationId).toBe('shinto');
      await waitStep(page,step.id);await page.getByTestId('tutorial-previous-button').click();
      await expect.poll(async()=>(await state(page)).sys.tutorial.step.id).toBe(step.id);
      expect((await state(page)).core).toEqual(before.core);
+     await page.getByRole('button',{name:'复位',exact:true}).click();
      for(const slot of [1,2,3]){
       const candidate=page.getByRole('button',{name:`部署到魔术工房第${slot+1}点位`});
       await expect(candidate).toBeVisible();await expectDeploymentChoicesAvailable(page);

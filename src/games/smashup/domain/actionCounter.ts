@@ -831,8 +831,18 @@ export function resolvePendingActionExecution(
     }
 
     if (subtype === 'special') {
+        const instanceId = `${pending.actionInstanceId}:${pending.actionPlayOrdinal}`;
+        const completeIfNoBodyExecuted = () => {
+            if (!pending.afterResolutionEvents?.length
+                && getResolutionFrameById(updatedState, instanceId)
+                && !events.some(event => event.type.startsWith('SYS_'))) {
+                events.push(createSynchronousActionBodyCompletionEvent(instanceId, now));
+            }
+        };
         const specialTiming = getActionLikeResponseWindowTiming(def);
         if (!specialTiming) {
+            appendAfterResolutionEvents();
+            completeIfNoBodyExecuted();
             return { state: updatedState, events };
         }
         if (
@@ -858,11 +868,20 @@ export function resolvePendingActionExecution(
                 } as SmashUpEvent);
             }
         }
+        let bodyExecutorRan = false;
         if (specialTiming === 'beforeScoring') {
-            runActionExecutor(resolveSpecial(pending.defId) ?? resolveOnPlay(pending.defId), targetBaseIndex);
+            const executor = resolveSpecial(pending.defId) ?? resolveOnPlay(pending.defId);
+            if (executor) {
+                runActionExecutor(executor, targetBaseIndex);
+                bodyExecutorRan = true;
+            }
         } else if (specialTiming === 'afterScoring') {
             if (reactionWindow?.windowType === 'afterScoring') {
-                runActionExecutor(resolveSpecial(pending.defId) ?? resolveOnPlay(pending.defId), targetBaseIndex);
+                const executor = resolveSpecial(pending.defId) ?? resolveOnPlay(pending.defId);
+                if (executor) {
+                    runActionExecutor(executor, targetBaseIndex);
+                    bodyExecutorRan = true;
+                }
             } else {
                 events.push({
                     type: SU_EVENTS.SPECIAL_AFTER_SCORING_ARMED,
@@ -877,6 +896,9 @@ export function resolvePendingActionExecution(
             }
         }
         appendAfterResolutionEvents();
+        if (!bodyExecutorRan) {
+            completeIfNoBodyExecuted();
+        }
         return { state: updatedState, events };
     }
 

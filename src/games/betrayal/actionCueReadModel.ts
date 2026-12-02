@@ -31,6 +31,7 @@ export type BetrayalRoomFocusState = {
   label: string;
   actionKind: "use";
   roomId: string | null;
+  commandType?: string | null;
 };
 
 export type BetrayalTradeStatusCueState = {
@@ -475,6 +476,7 @@ export function resolveBetrayalActionCueReadModel({
             label: hauntActionContext.label,
             actionKind: "use" as const,
             roomId: activeRoomId,
+            commandType: hauntActionContext.commandType,
           }
         : null;
   const isMummyWeddingRoomFocusAction =

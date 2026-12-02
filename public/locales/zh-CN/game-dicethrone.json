@@ -5340,9 +5340,9 @@
     },
     "counter": {
       "name": "反击",
-      "description": "防御投掷 3 个拳：造成 3 点伤害。",
+      "description": "防御投掷 3 骰：造成 1 × 拳伤害。",
       "effects": {
-        "damage3": "造成 3 点伤害"
+        "damageByFist": "造成 1 × 拳伤害"
       }
     },
     "spider-sense": {

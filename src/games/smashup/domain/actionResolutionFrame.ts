@@ -101,9 +101,8 @@ function findReleasableActionBody(state: MatchState<SmashUpCore>): { instanceId:
     const frames = state.sys.resolution?.frames ?? [];
     for (const reaction of frames) {
         if (reaction.ownerSystem !== 'smashup-reaction' || !reaction.parentFrameId) continue;
-        const parent = frames.find(frame => frame.id === reaction.parentFrameId);
-        if (parent?.kind !== ACTION_RESOLUTION_FRAME_KIND || !Array.isArray(parent.metadata?.actionWork)
-            || !parent.metadata.actionWork.some(item => item.id === 'body')) continue;
+        const parentBodyId = findPendingAncestorBody(state, reaction.id);
+        if (!parentBodyId) continue;
         const children = frames.filter(frame => frame.parentFrameId === reaction.id);
         if (children.length !== 1 || children[0].kind !== ACTION_RESOLUTION_FRAME_KIND) continue;
         const root = children[0];
@@ -123,7 +122,7 @@ function findReleasableActionBody(state: MatchState<SmashUpCore>): { instanceId:
             descendants.has(item.resolutionFrameId ?? '') || descendants.has(readActionResolutionOrigin(item.data)?.instanceId ?? '')
         ))) continue;
         if (descendants.has(state.sys.responseWindow?.current?.resolutionFrameId ?? '')) continue;
-        return { instanceId: root.id, reactionFrameId: reaction.id, parentFrameId: parent.id };
+        return { instanceId: root.id, reactionFrameId: reaction.id, parentFrameId: parentBodyId };
     }
     return undefined;
 }

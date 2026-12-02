@@ -141,7 +141,9 @@
       "armamentsInspect": "Armament details",
       "defeatMarkers": "Defeats ×{{count}}",
       "current": "Current turn",
-      "yearFirst": "First this year"
+      "yearFirst": "First this year",
+      "yearRoundBadge": "Year {{round}}",
+      "victoryGoalHint": "Prestige / Hegemony"
     },
     "map": {
       "tutorialRecommended": "Suggested",

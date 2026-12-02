@@ -111,6 +111,48 @@ export class ExternalGamesService implements OnModuleInit {
             const previous = oldSeedCovers[seed.gameId];
             await this.games.updateOne({ gameId: seed.gameId, url: seed.url, coverUrl: { $in: Array.isArray(previous) ? previous : [previous] } }, { $set: { coverUrl: seed.coverUrl } });
         }
+        // 为曾处于“未分类”或未补齐模式/人数的种子记录收敛补全真实分类、玩法模式、推荐人数与时长，不覆盖人工已修改的值。
+        const unverifiedRanges: Record<string, readonly [min: number, max: number, category?: string]> = {
+            'external-link-apocalypse': [2, 5],
+            'external-link-fantasy-exploration': [2, 4],
+            'external-link-pet-hunter': [2, 4, 'card'],
+            'external-link-alpine-lakes': [2, 4],
+            'external-link-detective': [1, 6],
+            'external-link-witchwildhunt': [2, 4],
+            'external-link-ihaf-lumeng-dragon': [2, 4],
+            'external-link-ihaf-dunhuang-nine-deer': [2, 4],
+            'external-link-ihaf-game-e22e513a': [3, 8],
+        };
+        for (const seed of EXTERNAL_GAME_SEEDS) {
+            await this.games.updateOne({ gameId: seed.gameId, category: 'uncategorized' }, { $set: { category: seed.category } });
+            await this.games.updateOne({
+                gameId: seed.gameId,
+                $or: [{ gameMode: { $exists: false } }, { gameMode: null }, { gameMode: '' }],
+            }, { $set: { gameMode: seed.gameMode } });
+            await this.games.updateOne({
+                gameId: seed.gameId,
+                $or: [{ minPlayers: { $exists: false } }, { minPlayers: null }],
+            }, { $set: { minPlayers: seed.minPlayers, maxPlayers: seed.maxPlayers } });
+            const previousRange = unverifiedRanges[seed.gameId];
+            if (previousRange) {
+                const [oldMin, oldMax, oldCategory] = previousRange;
+                await this.games.updateOne(
+                    { gameId: seed.gameId, minPlayers: oldMin, maxPlayers: oldMax },
+                    { $set: { minPlayers: seed.minPlayers, maxPlayers: seed.maxPlayers } },
+                );
+                if (oldCategory) {
+                    await this.games.updateOne({ gameId: seed.gameId, category: oldCategory }, { $set: { category: seed.category } });
+                }
+            }
+            await this.games.updateOne({
+                gameId: seed.gameId,
+                $or: [{ bestPlayers: { $exists: false } }, { bestPlayers: null }, { bestPlayers: { $size: 0 } }],
+            }, { $set: { bestPlayers: seed.bestPlayers } });
+            await this.games.updateOne({
+                gameId: seed.gameId,
+                $or: [{ durationMinutes: { $exists: false } }, { durationMinutes: null }],
+            }, { $set: { durationMinutes: seed.durationMinutes } });
+        }
     }
 
     private async project(records: ExternalGameDocument[]): Promise<ExternalGame[]> {
@@ -121,7 +163,7 @@ export class ExternalGamesService implements OnModuleInit {
         const names = new Map(users.map(user => [String(user._id), user.username]));
         const uploaders = new Map(submissions.map(submission => [submission.submissionId, names.get(submission.ownerId) ?? null]));
         return records.map(record => ({
-            gameId: record.gameId, name: record.name, url: record.url, category: record.category, gameMode: record.gameMode, webZipName: record.webZipName, directLink: record.directLink,
+            gameId: record.gameId, name: record.name, url: record.url, category: record.category, gameMode: record.gameMode, preferredOrientation: record.preferredOrientation, webZipName: record.webZipName, directLink: record.directLink,
             bestPlayers: record.bestPlayers, minPlayers: record.minPlayers, maxPlayers: record.maxPlayers, durationMinutes: record.durationMinutes,
             author: record.author, authorProfileUrl: record.authorProfileUrl, description: record.description,
             rules: record.rules, rulesDocument: record.rulesDocuments?.[0] ?? record.rulesDocument, rulesDocuments: record.rulesDocuments, coverUrl: record.coverUrl, published: record.published,

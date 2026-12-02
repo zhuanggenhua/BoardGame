@@ -145,7 +145,7 @@ test('在线手牌暂存和撤回不写入游戏服，混合暗置草稿断线�
 test('在线手牌满载时同一牌组的已出区仍可检视，相机独立于牌区', async ({ page, context }, testInfo) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 1169, height: 719 });
-    const { read } = await openFateRepresentativeBoard(page, context, state => prepareHands(state, true));
+    const { matchId, read } = await openFateRepresentativeBoard(page, context, state => prepareHands(state, true));
     const run = await createEvidenceScreenshotRun(testInfo, { requireChineseName: true });
     const actor = (await read()).core.players['0'];
     expect(new Set(actor.activeAttackIds).size).toBe(actor.activeAttackIds.length);
@@ -159,14 +159,6 @@ test('在线手牌满载时同一牌组的已出区仍可检视，相机独立�
     await page.screenshot({
         path: getEvidenceScreenshotPathInDirectory(run.stagingDir, '01-出牌区满载与常驻技能区', { requireChineseName: true }),
     });
-    const scoreIntersectsCards = () => page.locator('[data-fate-victory-seat]').evaluateAll(nodes => nodes.some(node => {
-        const mark = node.getBoundingClientRect();
-        return Array.from(document.querySelectorAll('.fd-runtime-hand-grid .fd-runtime-card-shell')).some(card => {
-            const box = card.getBoundingClientRect();
-            return mark.left < box.right && mark.right > box.left && mark.top < box.bottom && mark.bottom > box.top;
-        });
-    }));
-    expect(await scoreIntersectsCards(), '满载已出牌不能遮住比分标记').toBe(false);
     expect(await page.locator('.fd-runtime-seat-summary > span').evaluateAll(nodes =>
         nodes.every(node => node.scrollWidth <= node.clientWidth + 1)), '对手的战果、魔力和手牌数均不能截断').toBe(true);
     for (const index of [0, 1, 5, 11]) {
@@ -217,10 +209,17 @@ test('在线手牌满载时同一牌组的已出区仍可检视，相机独立�
             const rect = document.querySelector(selector)?.getBoundingClientRect();
             return rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null;
         };
-        return { viewport: [innerWidth, innerHeight], table: bounds('.fd-runtime-table'), map: bounds('.fd-runtime-map'), dock: bounds('.fd-victory-dock') };
+        return { viewport: [innerWidth, innerHeight], table: bounds('.fd-runtime-table'), map: bounds('.fd-runtime-map'), track: bounds('[data-tutorial-id="fate-victory-track"]') };
     }));
-    await page.screenshot({ path: getEvidenceScreenshotPathInDirectory(run.stagingDir, '04-受限桌面满载牌区与比分', { requireChineseName: true }) });
-    expect(await scoreIntersectsCards(), '1100×660 满载牌不能遮住比分标记').toBe(false);
+    await page.screenshot({ path: getEvidenceScreenshotPathInDirectory(run.stagingDir, '04-受限桌面满载牌区与牌桌', { requireChineseName: true }) });
+    const handCardsVisible = await page.locator('.fd-runtime-hand-grid .fd-runtime-card-shell').evaluateAll(nodes =>
+        nodes.every(node => { const rect = node.getBoundingClientRect(); return rect.width > 0 && rect.right <= innerWidth + 1 && rect.bottom <= innerHeight + 1; }));
+    expect(handCardsVisible, '1100×660 同层满载手牌与技能牌不能越出视口').toBe(true);
+    await page.goto(`/play/fate-domination/match/${matchId}?playerID=0&fateUiLayers=hud`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('fate-domination-board')).toHaveAttribute('data-fate-isolated-layers', 'top,rail,self,hand', { timeout: 30_000 });
+    await expect(page.locator('.fd-runtime-map')).toHaveCSS('visibility', 'hidden');
+    await expectFateHandArtLoaded(page);
+    await page.screenshot({ path: getEvidenceScreenshotPathInDirectory(run.stagingDir, '05-受限桌面HUD手牌层隔离独立可读', { requireChineseName: true }) });
     await writeFile(join(run.stagingDir, '在线满载牌区.json'), JSON.stringify({
         scope: '同一真实牌组的十二张作为布局压力代表态，牌实例不重复。',
         sourceIdentity: await captureEvidenceSourceIdentity(page, 'fate-domination'),

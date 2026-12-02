@@ -370,7 +370,7 @@ export function RecentRollPanel({
             : ""
         : openTable
           ? compactResult
-            ? "rounded-[12px] border-0 bg-[rgba(7,11,9,0.34)] shadow-none"
+            ? "rounded-[12px] border-0 bg-[rgba(5,9,7,0.72)] shadow-none"
             : "bg-transparent shadow-none"
           : "rounded-[12px] border border-[rgba(211,179,109,0.24)] bg-[rgba(9,10,8,0.72)] shadow-[0_8px_22px_rgba(0,0,0,0.28)]"
       }`}
@@ -664,6 +664,10 @@ export function StandardRecentRollOverlay({
   actorLabel = null,
   onDiceSettledChange,
   resultReadable = true,
+  backdropTestId = "betrayal-roll-result-backdrop",
+  contentTestId = "betrayal-roll-result-dock",
+  contentTutorialId,
+  zIndexClass = "z-40",
 }: {
   roll: BetrayalRecentRollState;
   canDismissByBackdrop: boolean;
@@ -674,6 +678,10 @@ export function StandardRecentRollOverlay({
   actorLabel?: string | null;
   onDiceSettledChange?: (rollId: string, settled: boolean) => void;
   resultReadable?: boolean;
+  backdropTestId?: string;
+  contentTestId?: string;
+  contentTutorialId?: string;
+  zIndexClass?: string;
 }) {
   const { t } = useTranslation("game-betrayal");
   const continueButton = (
@@ -689,28 +697,27 @@ export function StandardRecentRollOverlay({
   const dockedActionSlot = actionSlot ?? continueButton;
   const overlay = (
     <div
-      data-testid="betrayal-roll-result-backdrop"
+      data-testid={backdropTestId}
       data-backdrop-dismiss={canDismissByBackdrop ? "enabled" : "disabled"}
       data-render-layer="board-stage"
-      className="pointer-events-auto absolute inset-0 z-40"
+      className={`pointer-events-auto absolute inset-0 ${zIndexClass} flex items-center justify-center bg-[rgba(3,7,6,0.74)] px-4 py-12`}
       onClick={canDismissByBackdrop ? onDismiss : undefined}
     >
       <div
-        data-testid="betrayal-roll-result-dock"
-        className="pointer-events-auto absolute bottom-[106px] left-1/2 z-40 flex w-[min(700px,calc(100%-32px))] -translate-x-1/2 flex-col items-center gap-2"
+        data-testid={contentTestId}
+        data-tutorial-id={contentTutorialId}
+        className="pointer-events-auto flex w-[min(680px,calc(100%-32px))] flex-col items-center gap-3"
         onClick={(event) => event.stopPropagation()}
       >
         <RecentRollPanel
           roll={roll}
-          className="h-[min(44vh,390px)] min-h-[360px] w-[min(700px,100%)]"
-          diceClassName="min-h-[252px]"
+          className="h-[380px] min-h-[332px] w-[min(640px,100%)] shrink-0"
+          diceClassName="min-h-[244px]"
           rerollSelection={rerollSelection}
           openTable
-          compactResult
-          compactRowsClassName="grid-rows-[minmax(252px,1fr)_auto]"
-          resultStageClassName={roll.kind === "monsterMoveRoll"
-            ? "mt-3 w-[320px] max-w-full justify-self-center"
-            : "mt-3"}
+          compactResult={false}
+          denseResult={false}
+          denseResultPlacement="stacked"
           diceStyleProfile={BETRAYAL_HOUSE_DICE_STYLE_PROFILE}
           effectiveLocale={effectiveLocale}
           actorLabel={actorLabel}
@@ -720,7 +727,7 @@ export function StandardRecentRollOverlay({
         {resultReadable ? (
           <BetrayalDecisionActionDock
             testId="betrayal-roll-continue-dock"
-            className="pointer-events-auto mt-2 min-h-0 w-[min(700px,100%)] border-t-0 bg-transparent pt-0"
+            className="pointer-events-auto mt-1 min-h-0 w-[min(640px,100%)] border-t-0 bg-transparent pt-0"
           >
             {dockedActionSlot}
           </BetrayalDecisionActionDock>

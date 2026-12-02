@@ -93,3 +93,52 @@ it.each([
     expect(state.sys.actionLog.entries.filter(entry => entry.kind === 'FATE_BATTLE_SCORE_ADJUSTED').map(entry => entry.actorId))
         .toEqual(won ? playerIds : ['0']);
 });
+
+it('突穿死翔之枪扣除对手战果时最低封底为 0，不会扣成负数', () => {
+    const playerIds = ['0', '1', '2'];
+    const random = createSeededRandom('soaring-spear-floor');
+    const core = FateDominationDomain.setup(playerIds, random);
+    let state = { core, sys: createInitialSystemState(playerIds, engineConfig.systems, 'soaring-spear-floor') };
+    core.round = 11;
+    core.phase = 'battle';
+    core.currentPlayerId = '0';
+    core.turnOrder = playerIds;
+    core.situation = FATE_SITUATIONS.find(card => card.id === 'sit13')!;
+    core.currentEvents = { miyama: [], shinto: [] };
+    for (const location of Object.values(core.battlefield)) location.eventCards = [];
+    core.battlefield.miyama.playerIds = playerIds;
+    for (const [index, player] of Object.values(core.players).entries()) {
+        player.locationId = 'miyama';
+        player.masterId = ['m_waver', 'm_rin', 'm_iliya'][index];
+        player.victoryPoints = [3, 1, 0][index];
+    }
+    const lancer = core.players['0'];
+    lancer.servantId = 'servant-cu-chulainn';
+    lancer.isRevealed = true;
+    const printed = FATE_SERVANT_BY_ID[lancer.servantId].skillCards!.find(skill => skill.id === 'sc_cu_np')!;
+    const spear = { ...printed, id: `${printed.id}:2` };
+    lancer.skills = [spear];
+    lancer.activeSkills = [spear.id];
+
+    const submit = (command: Command) => {
+        const result = executePipeline({ domain: FateDominationDomain, systems: engineConfig.systems }, state, command, random, playerIds);
+        expect(result.success, result.error).toBe(true);
+        state = result.state;
+        return result.events;
+    };
+    submit({ type: 'PLAY_SKILL', playerId: '0', payload: { skillId: spear.id } });
+    for (const playerId of playerIds) submit({ type: 'ADVANCE_PHASE', playerId, payload: {} });
+    const finish = (['miyama', 'shinto', 'recon'] as const).flatMap(locationId =>
+        submit({ type: 'RESOLVE_LOCATION', playerId: state.core.currentPlayerId, payload: { locationId } }));
+
+    expect(finish.filter(event => event.type === 'FATE_BATTLE_SCORE_ADJUSTED')).toEqual([expect.objectContaining({
+        payload: {
+            sourceId: spear.id,
+            changes: [{ playerId: '0', amount: 2 }, { playerId: '1', amount: -1 }],
+        },
+    })]);
+    expect(state.core.players['1'].victoryPoints).toBe(0);
+    expect(state.core.players['2'].victoryPoints).toBe(0);
+    expect(state.sys.actionLog.entries.filter(entry => entry.kind === 'FATE_BATTLE_SCORE_ADJUSTED').map(entry => entry.actorId))
+        .toEqual(['0', '1']);
+});

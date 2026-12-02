@@ -1,3 +1,5 @@
+import { activeCopyRecordFor, copyRecordAttackDefinition } from './copyEffects';
+import type { FateCopyRecord } from './mechanics';
 import {canPlayAttack} from './movement';
 import { fateBattlefieldSkillIds, isFateResidualSkill, isFateTerritoryCreation } from './battlefieldAttacks';
 import {FATE_ATTACK_BY_ID, FATE_SERVANT_BY_ID} from '../data';
@@ -27,7 +29,7 @@ export function resolveFateAttackConfirmation(core:FateDominationCore, playerId:
 }
 
 /** One rule projection for normal attacks from either the hand or servant skill area. */
-type FateAttack = { kind: 'hand' | 'skill'; definition: AttackCardDefinition; skill?: SkillDefinition };
+type FateAttack = { kind: 'hand' | 'skill'; definition: AttackCardDefinition & { bonusPower?: number }; skill?: SkillDefinition };
 
 export function hasFateSpecialAttack(player: PlayerState, cardIds: readonly string[], faceDownIds: readonly string[] = []): boolean {
     return cardIds.some(id => !faceDownIds.includes(id)
@@ -40,7 +42,13 @@ export function fatePlayedSpecialAttackThisRound(player: PlayerState): boolean {
         [...player.activeAttackIds, ...player.activeSkills.filter(id => !isFateResidualSkill(id))], player.faceDownAttackIds);
 }
 
-export function resolveFateAttack(player: PlayerState, id: string): FateAttack | undefined {
+export function resolveFateAttack(player: PlayerState, id: string, copies?: readonly FateCopyRecord[]): FateAttack | undefined {
+    const copyRecord = activeCopyRecordFor(copies, id);
+    if (copyRecord) {
+        const copiedDef = copyRecordAttackDefinition(copyRecord, id);
+        const skill = player.skills.find(item => item.id === id);
+        if (copiedDef) return { kind: 'skill', skill, definition: copiedDef };
+    }
     const card=player.hand.find(card=>card.id===id);
     if(card) {
         const definition=FATE_ATTACK_BY_ID[card.definitionId];

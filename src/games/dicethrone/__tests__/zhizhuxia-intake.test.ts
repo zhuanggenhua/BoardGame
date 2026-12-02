@@ -375,4 +375,76 @@ describe('蜘蛛侠素材录入与规则合同', () => {
             requiresDefenseAbilityId: 'spider-sense',
         });
     });
+
+    it('反击 counter 应按防御投掷 3 骰结算 1 × 拳直接伤害，不再只投 0 骰显示五个 1', () => {
+        const queuedRolls = [
+            1, 4, 3, // 3 颗防御骰：两个拳 (1,3) + 一个蛛网 (4)
+        ];
+        const queuedRandom = {
+            ...fixedRandom,
+            d: (sides: number) => queuedRolls.shift() ?? fixedRandom.d(sides),
+        };
+        const baseState = createHeroMatchup('monk', 'zhizhuxia', (core) => {
+            core.players['0'].hand = [];
+            core.players['1'].hand = [];
+        })(['0', '1'], queuedRandom);
+
+        let state: any = {
+            ...baseState,
+            sys: {
+                ...baseState.sys,
+                phase: 'defensiveRoll',
+            },
+            core: {
+                ...baseState.core,
+                activePlayerId: '0',
+                rollLimit: 1,
+                rollCount: 0,
+                rollConfirmed: false,
+                pendingAttack: {
+                    attackerId: '0',
+                    defenderId: '1',
+                    sourceAbilityId: 'fist-technique-3',
+                    damage: 4,
+                    isDefendable: true,
+                    targetingSelectionPending: false,
+                    targetingSelectionResolved: true,
+                    preDefenseResolved: true,
+                    offensiveRollEndTokenResolved: true,
+                },
+            },
+        };
+
+        const runCmd = (type: string, playerId: string, payload: Record<string, unknown> = {}) => {
+            const out = executePipeline(
+                { domain: DiceThroneDomain, systems: testSystems },
+                state,
+                { type, playerId, payload, timestamp: Date.now() } as any,
+                queuedRandom,
+                ['0', '1'],
+            );
+            expect(out.success, `${type}: ${out.error ?? ''}`).toBe(true);
+            state = out.state;
+            return out;
+        };
+
+        runCmd('SELECT_ABILITY', '1', { abilityId: 'counter' });
+        expect(state.core.rollDiceCount).toBe(3);
+
+        const rolledOut = runCmd('ROLL_DICE', '1');
+        const rollEvent = rolledOut.events.find((event) => event.type === 'DICE_ROLLED') as any;
+        expect(rollEvent?.payload?.results).toEqual([1, 4, 3]);
+
+        runCmd('CONFIRM_ROLL', '1');
+        const advanceOut = runCmd('ADVANCE_PHASE', '1');
+        const counterDamage = advanceOut.events.find(
+            (event) => event.type === 'DAMAGE_DEALT' && (event.payload as any)?.sourceAbilityId === 'counter',
+        ) as any;
+        expect(counterDamage?.payload).toMatchObject({
+            targetId: '0',
+            amount: 2,
+            actualDamage: 2,
+            damageScope: 'direct',
+        });
+    });
 });

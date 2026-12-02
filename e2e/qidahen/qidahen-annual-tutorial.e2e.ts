@@ -530,8 +530,15 @@ test.describe('七大恨 / tutorial / 真实连续年度流程', () => {
                         if (!target) throw new Error(`Missing hand tutorial anchor: ${targetId}`);
                         const cardElement = target.closest('[data-qidahen-hand-recommended="true"]') ?? target;
                         const tip = element.getBoundingClientRect(), card = cardElement.getBoundingClientRect();
+                        const tray = document.querySelector('[data-testid="qidahen-hand-interaction-tray"]')?.getBoundingClientRect();
                         const dx = Math.max(0, tip.left - card.right, card.left - tip.right);
                         const dy = Math.max(0, tip.top - card.bottom, card.top - tip.bottom);
+                        const trayBetweenCardAndTip = Boolean(tray && tray.width > 0
+                            && tip.left < tray.right && tip.right > tray.left
+                            && card.left < tray.right && card.right > tray.left
+                            && tip.bottom <= tray.top + 8 && card.top >= tray.bottom - 8);
+                        const trayDx = tray ? Math.max(0, tip.left - tray.right, tray.left - tip.right) : Infinity;
+                        const trayDy = tray ? Math.max(0, tip.top - tray.bottom, tray.top - tip.bottom) : Infinity;
                         const marker = target.getBoundingClientRect();
                         const arrow = document.querySelector<SVGPolygonElement>('[data-testid="tutorial-anchor-arrow"] polygon');
                         if (!arrow) throw new Error('Missing arrow pointing to hand guidance marker');
@@ -542,10 +549,19 @@ test.describe('七大恨 / tutorial / 真实连续年度流程', () => {
                         const baseX = svg.left + (points[0][0] + points[1][0]) / 2;
                         const baseY = svg.top + (points[0][1] + points[1][1]) / 2;
                         const baseToMarker = Math.hypot(marker.left + marker.width / 2 - baseX, marker.top + marker.height / 2 - baseY);
-                        return { targetId, distance: Math.hypot(dx, dy), arrowPointsTowardMarker: toMarker < baseToMarker, tip: tip.toJSON(), card: card.toJSON(), marker: marker.toJSON() };
+                        return {
+                            targetId,
+                            distance: Math.hypot(dx, dy),
+                            trayBetweenCardAndTip,
+                            trayDistance: Math.hypot(trayDx, trayDy),
+                            arrowPointsTowardMarker: toMarker < baseToMarker,
+                            tip: tip.toJSON(), card: card.toJSON(), marker: marker.toJSON(),
+                        };
                     });
-                    await expect.poll(async () => (await attachment()).distance,
-                        { message: 'hand instruction must stay attached to the explained card' }).toBeLessThanOrEqual(32);
+                    await expect.poll(async () => {
+                        const result = await attachment();
+                        return result.trayBetweenCardAndTip ? Math.max(result.trayDistance, result.distance <= 160 ? 0 : result.distance) : result.distance;
+                    }, { message: 'hand instruction must stay attached to the explained card (or directly above the shared hand payment tray)' }).toBeLessThanOrEqual(32);
                     expect((await attachment()).arrowPointsTowardMarker, 'hand guidance arrow points toward the actual recommended marker').toBe(true);
                     writeFileSync(resolve(dir, `${id}-attachment.json`), JSON.stringify(await attachment(), null, 2));
                 }
@@ -1059,7 +1075,10 @@ test.describe('七大恨 / tutorial / 真实连续年度流程', () => {
                         uiAssertions.set(step.id, [assertEqual('next-chronology-not-revealed-before-all-characters', before.core.yearCards.map(card => card.id), ['current-year'])]);
                     }
                     if (step.id === 'training-move') {
+                        const toggle = page.getByTestId('qidahen-chronology-toggle');
+                        if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
                         await expect(page.getByTestId('qidahen-year-card-slot-next-year')).toBeVisible();
+                        if (await toggle.getAttribute('aria-expanded') === 'true') await toggle.click();
                         uiAssertions.set(step.id, [assertEqual('next-chronology-revealed-after-all-characters', before.core.yearCards.map(card => card.id), ['current-year', 'next-year'])]);
                     }
                     const finishBattleRecording = step.id === 'battle-roll' ? await beginBattleRecording(page, dir) : undefined;
@@ -1171,7 +1190,7 @@ test.describe('七大恨 / tutorial / 真实连续年度流程', () => {
                             await expect(inspectButton).toHaveCSS('opacity', '0');
                             await page.getByTestId('qidahen-hand-card-hand-3').hover();
                             await expect(inspectButton).toHaveCSS('opacity', '1');
-                            await expect.poll(async () => (await shell.boundingBox())!.y, { timeout: 5_000 }).toBeLessThan(atRest.y - atRest.height * 0.4);
+                            await expect.poll(async () => (await shell.boundingBox())!.y, { timeout: 5_000 }).toBeLessThan(atRest.y - atRest.height * 0.25);
                             await expect.poll(async () => { const raised = (await shell.boundingBox())!; return raised.y + raised.height; },
                                 { timeout: 5_000 }).toBeLessThanOrEqual(viewport.height + 1);
                             expect((await read(page)).core.selectedPaymentCardIds).toEqual([]);

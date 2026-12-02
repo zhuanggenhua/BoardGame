@@ -53,7 +53,7 @@ const entry: GameManifestEntry = {
             ),
         },
     },
-    tags: ['card_driven', 'tactical'],
+    tags: ['card_driven', 'tactical', 'euro', 'card', 'mode-competitive'],
     bestPlayers: [3],
     ai: {
         capture: true,

@@ -19,6 +19,7 @@ import {
 import { createGuestId, getGameServerBaseURL, initContext, seedMatchCredentials } from '../helpers/common';
 import { getMatchState, injectMatchState } from '../helpers/state-injection';
 import { buildMummyGoldenSteps, type MummyGoldenMoment } from './onlineMummyGoldenEvidence';
+import { createBetrayalDynamicEvidenceRecorder } from './betrayalDynamicEvidence';
 import { clickBetrayalSceneFigure, clickBetrayalSceneGirl, getBetrayalSceneFigurePoint, initBetrayalContext, resolveBetrayalEvidencePath, waitForBetrayalFloatingTextGone, waitForPhysicalDiceSettled, warmBetrayalFrontend } from './betrayalTestHelpers';
 
 function moveToFront<T>(records: T[], predicate: (record: T) => boolean): T[] {
@@ -169,11 +170,13 @@ test('木乃伊横行正式在线黄金链：三类发现、物品、交易、�
             const slot = resolveExplorableRoomSlots(core).find(room =>
                 room.floor === 'ground' && resolveNextRoomDiscoveryDeckKind(core, { roomId: room.id }) === kind);
             expect(slot, `当前席位有可探索的${kind}门位`).toBeDefined();
-            await active.getByTestId(`betrayal-room-${slot!.id}`).click();
+            const mapRoomButton = active.getByTestId(`betrayal-room-${slot!.id}`);
+            await mapRoomButton.click();
             await expect(active.getByTestId('betrayal-room-placement-panel')).toBeVisible();
+            await expect(active.getByTestId('betrayal-room-placement-preview')).toHaveCount(0);
             await snapshot(slotTitle, active);
             const rotate = active.getByTestId('betrayal-room-placement-rotate-right');
-            if (await rotate.isEnabled()) await rotate.click();
+            if (await rotate.isEnabled()) await mapRoomButton.click();
             const place = active.getByTestId('betrayal-room-placement-confirm');
             if (await place.isDisabled()) await active.getByTestId('betrayal-room-placement-rotate-left').click();
             await place.click();
@@ -330,7 +333,11 @@ test('木乃伊横行正式在线黄金链：三类发现、物品、交易、�
         await second.page.bringToFront();
         const secondUse = second.page.getByTestId('betrayal-action-use');
         await medicalKitCard.click();
-        await clickBetrayalSceneFigure(second.page.locator('button[data-scene-figure-id="player:0"]'));
+        await clickBetrayalSceneFigure(second.page.locator(`button[data-scene-figure-id="player:${host.id}"]`));
+        await expect(second.page.getByTestId('betrayal-current-traits')).toHaveAttribute('data-player-id', host.id);
+        await expect(second.page.getByTestId('betrayal-current-traits')).toHaveAttribute('data-heal-preview-active', 'true');
+        await expect(second.page.getByTestId('betrayal-observed-mode-tag')).toHaveText('治疗目标');
+        await expect(second.page.getByTestId(`betrayal-room-occupant-target-outline-${itemRoom}-0`)).toHaveAttribute('data-selected', 'true');
         await expect(secondUse).toBeEnabled();
         await snapshot('11-急救包选中同房治疗对象', second.page);
         const beforeHeal = explorer((await read()).core, host.id).traits.might;
@@ -420,20 +427,37 @@ test('木乃伊横行正式在线黄金链：三类发现、物品、交易、�
             core.monsters.find(monster => monster.id === mummyId)!.roomId = mummyRoom;
             core.scenarioRuntime.mummy!.girlRoomId = mummyRoom;
         }, chooseRollCursor(seed, [3], ([total]) => total === 1));
+        const recordDynamic = Boolean(process.env.BG_E2E_EVIDENCE_STAGE_ROOT?.trim()) || process.env.BETRAYAL_RECORD_DYNAMIC_EVIDENCE === 'true';
         const traitor = third.page;
+        const traitorDynamicRecorder = createBetrayalDynamicEvidenceRecorder({
+            stableDir: evidencePath('dynamic-recordings'),
+            page: traitor,
+            enabled: recordDynamic,
+            manifestFileName: '木乃伊动态验收-PASS.json',
+        });
+        const hostDamageRecorder = createBetrayalDynamicEvidenceRecorder({
+            stableDir: evidencePath('dynamic-host-damage'),
+            page,
+            enabled: recordDynamic,
+            manifestFileName: '受伤席伤害飘字-PASS.json',
+        });
         await traitor.bringToFront();
+        await traitorDynamicRecorder.start();
+        traitorDynamicRecorder.mark('mummy-move-start');
         await traitor.getByTestId('betrayal-action-monsterTurnStart').click();
         await traitor.getByTestId('betrayal-action-monsterMovementRoll').click();
         const mummyRoll = traitor.getByTestId('betrayal-recent-roll-panel');
         await waitForPhysicalDiceSettled(mummyRoll);
         await snapshot('19-木乃伊掷移动骰并公开结果', traitor);
         await continueRoll();
+        traitorDynamicRecorder.mark('mummy-move-end');
         const actor = (await read()).core.monsters.find(monster => monster.id === mummyId)!;
         const defender = explorer((await read()).core, host.id);
         const attackCursor = chooseRollCursor(seed, [actor.might, defender.traits.might],
             ([attack, defense]) => attack - defense === 2);
         await prepare('19', '固定攻击骰随机段以产生两点可分配伤害', '无', () => {}, attackCursor);
         await traitor.bringToFront();
+        traitorDynamicRecorder.mark('mummy-attack-start');
         await traitor.getByTestId('betrayal-action-monsterAttack').click();
         const mummyToken = traitor.locator(`button[data-scene-figure-id="monster:${mummyId}"]`);
         await clickBetrayalSceneFigure(mummyToken);
@@ -445,10 +469,15 @@ test('木乃伊横行正式在线黄金链：三类发现、物品、交易、�
         await snapshot('21-攻击席查看停稳的攻防骰', traitor);
         await continueRoll();
         await traitor.bringToFront();
-        await expect(traitor.getByTestId('betrayal-mummy-reward-banner')).toBeVisible();
+        await expect(traitor.getByTestId('betrayal-room-grid')).not.toHaveAttribute('data-combat-motion', 'attack', { timeout: 5000 });
+        await expect(traitor.getByTestId('betrayal-mummy-reward-damage')).toBeVisible();
+        await expect(traitor.getByTestId('betrayal-mummy-reward-defender-holdings')).toBeVisible();
         await snapshot('22-胜者可选择偷取或造成伤害', traitor);
         await traitor.getByTestId('betrayal-mummy-reward-damage').click();
+        traitorDynamicRecorder.mark('mummy-attack-end');
         await page.bringToFront();
+        await hostDamageRecorder.start();
+        hostDamageRecorder.mark('host-damage-start');
         await expect(page.getByTestId('betrayal-damage-allocation-panel')).toBeVisible();
         await snapshot('23-受伤席打开伤害分配', page);
         const allocation = (await read()).core.pendingDamageAllocation;
@@ -471,8 +500,11 @@ test('木乃伊横行正式在线黄金链：三类发现、物品、交易、�
         expect(Math.abs(headY - damageBox.y - damageBox.height / 2)).toBeLessThanOrEqual(36);
         await snapshot('24-受伤属性结算回到棋桌', page);
         await waitForBetrayalFloatingTextGone(page, 6000);
+        hostDamageRecorder.mark('host-damage-end');
+        await hostDamageRecorder.stop();
         await traitor.bringToFront();
         await waitForBetrayalFloatingTextGone(traitor, 6000);
+        traitorDynamicRecorder.mark('mummy-pickup-start');
         const girl = traitor.getByTestId(`betrayal-room-haunt-token-${mummyRoom}-mummy-girl-token`);
         const use = traitor.getByTestId('betrayal-action-use');
         await expect(girl).toHaveAttribute('data-token-status', 'placed');
@@ -520,6 +552,8 @@ test('木乃伊横行正式在线黄金链：三类发现、物品、交易、�
         await traitor.mouse.click(clickX, clickY);
         await expect(traitor.getByTestId('betrayal-room-grid')).toHaveAttribute('data-last-scene-pick', coffinRoom);
         await expect.poll(async () => (await read()).core.endgameResult?.outcome).toBe('traitor');
+        traitorDynamicRecorder.mark('mummy-coffin-end');
+        await traitorDynamicRecorder.stop();
         const terminal = await read();
         expect(terminal.sys.gameover).toBeTruthy();
         expect(terminal.core.endgameResult?.winners).toEqual([third.id]);
@@ -548,8 +582,37 @@ test('木乃伊横行正式在线黄金链：三类发现、物品、交易、�
                 expect(assertion.actual, `${step.id}：${assertion.name}`).toEqual(assertion.expected);
             }
         }
+        const traitorDynamicReport = await traitorDynamicRecorder.finalize({
+            testFile: 'e2e/betrayal/online-mummy-golden.e2e.ts',
+            testTitle: '木乃伊横行正式在线黄金链：三类发现、物品、交易、公开作祟、攻防、返棺和三席终局',
+            entry: `/play/betrayal/match/${matchId}?playerID=2`,
+            flowMode: 'representative-state',
+            playerActions: ['木乃伊掷移动骰', '选择木乃伊并攻击探索者0（攻防骰）', '拾取并向木乃伊交付女孩与圣符', '拖动平移并点击石棺房返棺'],
+            stateInjection: '使用正式随机种子分段与代表态完成木乃伊作祟战斗与返棺录制',
+            segments: [
+                { key: 'mummy-move-roll', label: '木乃伊掷移动骰', startMarker: 'mummy-move-start', endMarker: 'mummy-move-end', fileName: '33-动态-木乃伊移动掷骰.gif', evidence: ['木乃伊回合启动并投掷移动骰'] },
+                { key: 'mummy-attack-combat', label: '木乃伊攻击投骰与胜负选择', startMarker: 'mummy-attack-start', endMarker: 'mummy-attack-end', fileName: '34-动态-木乃伊攻击攻防骰.gif', evidence: ['点击木乃伊选目标、物理攻防骰滚动与伤害奖励选择'] },
+                { key: 'mummy-pickup-coffin', label: '拾取交付与返棺归位', startMarker: 'mummy-pickup-start', endMarker: 'mummy-coffin-end', fileName: '36-动态-拾取交付返棺触发结局.gif', evidence: ['缩放房间拾取女孩、交付木乃伊、圣符并拖拽点击石棺房'] },
+            ],
+            screenshots: snapshots.map(entry => entry.shot),
+            assertions: ['attackRoll 与 monsterMoveRoll 均采用开放透明桌面物理骰', '拾取交付返棺连续可交互且结局正确触发'],
+        });
+        const hostDamageReport = await hostDamageRecorder.finalize({
+            testFile: 'e2e/betrayal/online-mummy-golden.e2e.ts',
+            testTitle: '木乃伊横行受伤席伤害分配与飘字结算',
+            entry: `/play/betrayal/match/${matchId}?playerID=0`,
+            flowMode: 'representative-state',
+            playerActions: ['受伤席分配2点速度伤害并确认', '受击探索者头顶浮现飘字回桌'],
+            stateInjection: '紧接木乃伊攻击2点伤害奖励触发受伤席分配弹窗',
+            segments: [
+                { key: 'host-damage-allocation', label: '受伤席伤害分配与飘字结算', startMarker: 'host-damage-start', endMarker: 'host-damage-end', fileName: '35-动态-受伤席伤害分配与飘字结算.gif', evidence: ['探索者0分配速度伤害并播放头顶飘字结算'] },
+            ],
+            screenshots: snapshots.filter(entry => entry.id.startsWith('23') || entry.id.startsWith('24')).map(entry => entry.shot),
+            assertions: ['伤害分配确认后探索者头顶飘字正常浮现并回到棋桌'],
+        });
         await writeFile(matchEvidenceFile, JSON.stringify({
             matchId, browserContextId, goldenMode: 'state-injected', outcome: 'traitor', seatOutcomes, snapshots,
+            dynamicEvidence: { traitor: traitorDynamicReport, hostDamage: hostDamageReport },
             terminalStepId: steps.at(-1)!.id, steps, injections,
         }, null, 2));
     } finally {

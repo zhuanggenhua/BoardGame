@@ -1,0 +1,1255 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>命运支配开放设计当前工作稿</title>
+  <style>
+    :root {
+      --bg: #0f1415;
+      --ink: #111516;
+      --paper: #f7f0e2;
+      --muted: #b7ada0;
+      --gold: #eed38a;
+      --gold-strong: #f0cf7b;
+      --cyan: #67d7f0;
+      --red-btn: #a34e46;
+      --card-w: clamp(106px, 8.2vw, 134px);
+      --card-h: calc(var(--card-w) * 1.43);
+      --skill-w: clamp(92px, 7.2vw, 118px);
+      --played-w: clamp(82px, 6.2vw, 102px);
+      font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif;
+      color: var(--paper);
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); }
+    button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+    button:disabled { cursor: not-allowed; }
+
+    .fd-stage {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 42%, #192022 0%, #0d1112 75%);
+      user-select: none;
+    }
+
+    /* Map layer aligned to real Fate 1600x900 tabletop framing */
+    .fd-map-layer {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding-top: 2px;
+      z-index: 1;
+    }
+    .fd-map-frame {
+      position: relative;
+      width: min(92vw, calc(86vh * 1927 / 1179));
+      aspect-ratio: 1927 / 1179;
+      box-shadow: 0 12px 40px #000a;
+    }
+    .fd-map-board {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    .fd-map-card {
+      position: absolute;
+      width: 10.2%;
+      aspect-ratio: 63 / 88;
+      transform: translate(-50%, -50%);
+      border: 1px solid rgba(238, 211, 138, 0.55);
+      border-radius: 3px;
+      overflow: hidden;
+      background: #090b0b;
+      box-shadow: 0 6px 16px #000a;
+    }
+    .fd-map-card img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .fd-slot-sit { left: 29.8%; top: 17.5%; width: 10.6%; }
+    .fd-slot-ev-deck { left: 14.5%; top: 17.5%; width: 10.2%; }
+    .fd-slot-obj-deck { left: 14.5%; top: 49.5%; width: 10.2%; }
+    .fd-slot-ev-m1 { left: 29.8%; top: 49.5%; }
+    .fd-slot-ev-m2 { left: 41.2%; top: 49.5%; }
+    .fd-slot-ev-s1 { left: 29.8%; top: 81.8%; }
+    .fd-pile-count {
+      position: absolute;
+      right: 5px;
+      bottom: 5px;
+      min-width: 22px;
+      height: 22px;
+      padding: 0 6px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(9, 12, 13, 0.88);
+      border: 1px solid rgba(238, 211, 138, 0.7);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--paper);
+    }
+
+    /* Map pawns & location power callouts matching real runtime */
+    .fd-map-pawn {
+      position: absolute;
+      width: 3.1%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      border: 2px solid var(--gold);
+      box-shadow: 0 3px 10px #000c;
+      transform: translate(-50%, -50%);
+      object-fit: cover;
+      z-index: 4;
+    }
+    .fd-pawn-self-miyama { left: 66.2%; top: 44.5%; border-color: #f3cb6c; }
+    .fd-pawn-opp1-miyama { left: 66.2%; top: 53.5%; border-color: #79b8ff; }
+    .fd-pawn-opp2-ws { left: 66.2%; top: 13.5%; border-color: #e28973; }
+    .fd-map-vp {
+      position: absolute;
+      width: 2.3%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      border: 2px solid var(--gold);
+      box-shadow: 0 2px 6px #000b;
+      transform: translate(-50%, -50%);
+      object-fit: cover;
+      z-index: 4;
+    }
+
+    /* Top chrome matching runtime-table.css */
+    .fd-brand {
+      position: absolute;
+      left: 16px;
+      top: 12px;
+      z-index: 12;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      pointer-events: auto;
+    }
+    .fd-brand-copy { display: grid; gap: 1px; }
+    .fd-brand-copy small { font-size: 11px; color: var(--muted); }
+    .fd-brand-copy strong { font-size: 19px; color: var(--paper); letter-spacing: .04em; text-shadow: 0 2px 6px #000c; }
+    .fd-zoom-group {
+      display: inline-flex;
+      border: 1px solid rgba(238, 211, 138, 0.35);
+      background: rgba(14, 19, 20, 0.85);
+      border-radius: 3px;
+      overflow: hidden;
+      font-size: 11px;
+    }
+    .fd-zoom-group span, .fd-zoom-group button { padding: 4px 8px; border-left: 1px solid rgba(238, 211, 138, 0.2); }
+    .fd-zoom-group span { border-left: 0; color: var(--muted); }
+
+    .fd-round-bar {
+      position: absolute;
+      right: 16px;
+      top: 12px;
+      z-index: 12;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+    }
+    .fd-phase-pill {
+      padding: 4px 10px;
+      border: 1px solid rgba(238, 211, 138, 0.65);
+      background: rgba(14, 19, 20, 0.86);
+      color: var(--gold);
+      font-size: 13px;
+      border-radius: 3px;
+    }
+
+    /* Right opponent rail */
+    .fd-opp-rail {
+      position: absolute;
+      right: 16px;
+      top: 56px;
+      z-index: 12;
+      display: grid;
+      gap: 8px;
+      width: 224px;
+    }
+    .fd-opp-seat {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 10px;
+      background: rgba(16, 22, 23, 0.82);
+      border-left: 2px solid rgba(238, 211, 138, 0.55);
+      border-radius: 3px;
+      box-shadow: 0 4px 12px #0008;
+    }
+    .fd-opp-avatar {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      flex: 0 0 auto;
+    }
+    .fd-opp-master { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--gold); object-fit: cover; }
+    .fd-opp-servant { position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--gold); object-fit: cover; background: #14191a; }
+    .fd-opp-copy { display: grid; gap: 2px; min-width: 0; }
+    .fd-opp-copy b { font-size: 13px; color: var(--paper); display: flex; justify-content: space-between; gap: 6px; }
+    .fd-opp-copy b i { font-style: normal; color: var(--gold); font-size: 12px; }
+    .fd-opp-copy small { font-size: 11px; color: #cfc6b5; }
+    .fd-opp-seat.is-investigation-target {
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 2px rgba(103, 215, 240, 0.5), 0 0 18px rgba(103, 215, 240, 0.35);
+      background: rgba(20, 38, 44, 0.92);
+    }
+
+    /* Inline expanded opponent active cards during copy-source selection (direct object selection) */
+    .fd-opp-public-strip {
+      position: absolute;
+      right: 252px;
+      top: 56px;
+      z-index: 15;
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      padding: 32px 12px 10px;
+      background: rgba(13, 18, 20, 0.92);
+      border: 1px solid rgba(103, 215, 240, 0.55);
+      border-radius: 4px;
+      box-shadow: 0 10px 26px #000b;
+    }
+    .fd-opp-strip-label {
+      writing-mode: vertical-rl;
+      font-size: 11px;
+      color: var(--cyan);
+      letter-spacing: .12em;
+      align-self: center;
+    }
+
+    /* Bottom-left self dock matching runtime */
+    .fd-self-dock {
+      position: absolute;
+      left: 14px;
+      bottom: 12px;
+      z-index: 12;
+      display: grid;
+      gap: 6px;
+      width: 288px;
+    }
+    .fd-self-objects { display: flex; align-items: flex-end; gap: 10px; }
+    .fd-self-piles { display: flex; gap: 10px; font-size: 12px; color: var(--gold); }
+    .fd-pile-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 6px;
+      border-radius: 3px;
+      background: rgba(14, 19, 20, 0.8);
+      border: 1px solid rgba(238, 211, 138, 0.3);
+    }
+    .fd-self-seals {
+      position: relative;
+      width: 96px;
+      height: 52px;
+    }
+    .fd-self-seal {
+      position: absolute;
+      width: 56px;
+      aspect-ratio: 63 / 88;
+      border-radius: 3px;
+      border: 1px solid rgba(238, 211, 138, 0.65);
+      overflow: hidden;
+      box-shadow: 0 3px 8px #000b;
+    }
+    .fd-self-seal img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .fd-self-seal.is-spent { opacity: 0.25; filter: grayscale(1); }
+    .fd-self-seal.is-cost-hint {
+      box-shadow: 0 0 0 2px var(--cyan), 0 0 14px rgba(103, 215, 240, 0.6);
+    }
+
+    .fd-self-card {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      padding: 6px 8px;
+      background: rgba(13, 18, 19, 0.86);
+      border-left: 2px solid var(--gold);
+      border-radius: 3px;
+    }
+    .fd-self-ident { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+    .fd-self-avatar { position: relative; width: 52px; height: 52px; flex: 0 0 auto; }
+    .fd-self-avatar .fd-m { width: 42px; height: 42px; border-radius: 50%; border: 2px solid var(--gold); object-fit: cover; }
+    .fd-self-avatar .fd-s { position: absolute; right: 0; bottom: 0; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--gold); object-fit: cover; background: #14191a; }
+    .fd-self-copy { display: grid; gap: 2px; min-width: 0; }
+    .fd-self-copy strong { font-size: 13px; color: var(--gold); }
+    .fd-self-copy small { font-size: 11px; color: #d5cbb8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fd-self-stats { display: flex; gap: 10px; font-size: 12px; align-items: baseline; }
+    .fd-self-stats b { color: var(--gold-strong); font-size: 15px; }
+    .fd-mana-draft { color: var(--cyan); font-size: 11px; font-weight: 700; margin-left: 3px; }
+    .fd-master-abilities { display: grid; gap: 4px; width: 88px; flex: 0 0 auto; }
+    .fd-master-btn {
+      padding: 4px 6px;
+      font-size: 11px;
+      border-radius: 2px;
+      border: 1px solid rgba(238, 211, 138, 0.35);
+      background: rgba(20, 26, 27, 0.92);
+      color: var(--muted);
+      text-align: left;
+    }
+    .fd-master-btn.is-active {
+      border-color: var(--gold);
+      color: var(--gold-strong);
+      background: rgba(54, 43, 18, 0.9);
+      box-shadow: 0 0 10px rgba(238, 211, 138, 0.28);
+    }
+
+    /* Bottom hand + played area + skills matching runtime */
+    .fd-hand-grid {
+      position: absolute;
+      left: 312px;
+      right: 16px;
+      bottom: 8px;
+      z-index: 12;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 18px;
+      align-items: end;
+      pointer-events: none;
+    }
+    .fd-attack-column {
+      display: grid;
+      gap: 6px;
+      justify-items: start;
+      pointer-events: none;
+    }
+    .fd-played-wrap {
+      display: flex;
+      align-items: flex-end;
+      gap: 12px;
+      pointer-events: auto;
+    }
+    .fd-play-summary {
+      display: grid;
+      gap: 4px;
+      padding: 6px 10px;
+      background: rgba(11, 15, 16, 0.88);
+      border-left: 2px solid var(--gold);
+      border-radius: 2px;
+      min-width: 118px;
+    }
+    .fd-play-summary small { font-size: 11px; color: var(--muted); }
+    .fd-play-summary strong { font-size: 17px; color: var(--gold-strong); }
+    .fd-played-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      padding-top: 30px;
+      min-height: calc(var(--played-w) * 1.42 + 30px);
+    }
+    .fd-played-row.is-army-dense { gap: 5px; }
+    .fd-played-row.is-army-dense .fd-card { width: clamp(72px, 5.4vw, 88px); }
+
+    .fd-hand-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      pointer-events: auto;
+    }
+    .fd-skill-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      padding-top: 30px;
+      pointer-events: auto;
+    }
+
+    /* Card wrapper allowing clean button/meta STRICTLY ABOVE card without covering card artwork */
+    .fd-card-slot {
+      position: relative;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      flex: 0 0 auto;
+    }
+    .fd-card-above-btn {
+      position: absolute;
+      bottom: calc(100% + 6px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 6;
+      min-width: 54px;
+      height: 24px;
+      padding: 0 10px;
+      border-radius: 3px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      border: 1px solid var(--gold);
+      background: rgba(28, 36, 32, 0.96);
+      color: var(--gold-strong);
+      box-shadow: 0 3px 10px #000b;
+      transition: background 0.14s ease, transform 0.14s ease;
+    }
+    .fd-card-above-btn:hover {
+      background: rgba(58, 52, 26, 0.98);
+      transform: translateX(-50%) translateY(-1px);
+    }
+    .fd-card-above-btn.is-cancel {
+      border-color: rgba(238, 211, 138, 0.65);
+      background: rgba(16, 22, 24, 0.95);
+      color: #e4dcc9;
+    }
+    .fd-card-above-note {
+      position: absolute;
+      bottom: calc(100% + 5px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 5;
+      padding: 1px 6px;
+      border-radius: 2px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      background: rgba(12, 17, 18, 0.92);
+      color: var(--gold-strong);
+      border: 1px solid rgba(238, 211, 138, 0.45);
+      box-shadow: 0 2px 6px #000a;
+      pointer-events: none;
+    }
+    .fd-card-above-note.is-cyan {
+      color: #dbf8ff;
+      border-color: rgba(103, 215, 240, 0.68);
+      background: rgba(12, 34, 40, 0.94);
+    }
+    .fd-card-above-note.is-proxy {
+      color: #fff2f4;
+      border-color: rgba(239, 139, 152, 0.72);
+      background: rgba(74, 24, 34, 0.94);
+    }
+
+    /* Card component preserving authentic printed frame ratio (zero stickers inside card artwork) */
+    .fd-card {
+      position: relative;
+      width: var(--card-w);
+      aspect-ratio: 63 / 88;
+      border-radius: 4px;
+      overflow: hidden;
+      background: #090b0b;
+      box-shadow: 0 6px 16px #000b;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+      flex: 0 0 auto;
+    }
+    .fd-card.is-played-size { width: var(--played-w); }
+    .fd-card.is-skill-size { width: var(--skill-w); }
+    .fd-card img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+    /* Clean interactive border & lift states only */
+    .fd-card.is-available {
+      box-shadow: 0 0 0 1.5px rgba(238, 211, 138, 0.72), 0 6px 16px #000b;
+    }
+    .fd-card.is-available:hover { transform: translateY(-6px); }
+    .fd-card.is-triggering {
+      box-shadow: 0 0 0 2px var(--cyan), 0 0 18px rgba(103, 215, 240, 0.52);
+    }
+    .fd-card.is-selected {
+      box-shadow: 0 0 0 2.5px var(--gold-strong), 0 10px 22px rgba(240, 207, 123, 0.36);
+      transform: translateY(-10px);
+    }
+    .fd-card.is-copy-candidate {
+      box-shadow: 0 0 0 2px var(--cyan), 0 0 16px rgba(103, 215, 240, 0.55);
+      cursor: pointer;
+    }
+    .fd-card.is-copy-candidate:hover { transform: translateY(-5px); }
+    .fd-card.is-dimmed {
+      filter: grayscale(0.75) brightness(0.58);
+      cursor: not-allowed;
+    }
+
+    /* Right-bottom primary control dock matching runtime-table.css */
+    .fd-phase-control {
+      position: absolute;
+      right: 16px;
+      bottom: calc(var(--skill-w) * 1.43 + 46px);
+      z-index: 16;
+      display: grid;
+      justify-items: end;
+      gap: 6px;
+    }
+    .fd-action-hint {
+      padding: 4px 10px;
+      border-radius: 3px;
+      background: rgba(12, 18, 20, 0.92);
+      border: 1px solid rgba(103, 215, 240, 0.65);
+      color: #dbf8ff;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 4px 12px #0009;
+    }
+    .fd-action-buttons {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .fd-runtime-primary {
+      display: inline-grid;
+      place-items: center;
+      min-width: 132px;
+      min-height: 44px;
+      padding: 6px 14px;
+      border-radius: 3px;
+      border: 1px solid var(--gold);
+      background: var(--red-btn);
+      box-shadow: 0 3px 12px #0009;
+      color: #fff7e8;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .fd-runtime-primary:disabled { filter: grayscale(0.75); opacity: 0.45; }
+    .fd-runtime-secondary {
+      display: inline-grid;
+      place-items: center;
+      min-width: 68px;
+      min-height: 44px;
+      padding: 6px 12px;
+      border-radius: 3px;
+      border: 1px solid rgba(238, 211, 138, 0.48);
+      background: rgba(15, 21, 22, 0.92);
+      color: #dfd4be;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .fd-runtime-secondary:hover { border-color: var(--gold); color: var(--paper); }
+
+    /* Compact floating choice surface above played cards (Army of the King / Waver Investigate) */
+    .fd-choice-popover[hidden],
+    .fd-opp-public-strip[hidden] { display: none; }
+    .fd-choice-popover {
+      position: absolute;
+      left: 50%;
+      bottom: calc(var(--card-h) + var(--played-w) * 1.43 + 56px);
+      transform: translateX(-50%);
+      z-index: 20;
+      width: min(460px, 88vw);
+      padding: 14px 16px;
+      background: rgba(13, 18, 20, 0.96);
+      border: 1px solid rgba(238, 211, 138, 0.72);
+      border-radius: 4px;
+      box-shadow: 0 14px 36px #000d;
+      display: grid;
+      gap: 10px;
+    }
+    .fd-choice-head {
+      display: grid;
+      gap: 4px;
+    }
+    .fd-choice-head strong { font-size: 15px; color: var(--gold); }
+    .fd-choice-head span { font-size: 12px; color: var(--muted); }
+    .fd-army-cards {
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+      padding: 4px 0;
+    }
+    .fd-army-card-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .fd-army-card-btn {
+      width: 126px;
+      aspect-ratio: 63 / 88;
+      border-radius: 4px;
+      overflow: hidden;
+      border: 2px solid var(--gold);
+      box-shadow: 0 8px 22px #000b;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+    .fd-army-card-btn:hover { transform: translateY(-3px); box-shadow: 0 10px 26px rgba(238, 211, 138, 0.35); }
+    .fd-army-card-btn img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .fd-stepper { display: inline-flex; align-items: center; gap: 8px; }
+    .fd-step-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 2px;
+      border: 1px solid rgba(238, 211, 138, 0.55);
+      background: rgba(20, 26, 28, 0.92);
+      font-weight: 700;
+    }
+    .fd-step-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .fd-step-val { min-width: 34px; text-align: center; font-weight: 700; color: var(--gold-strong); font-size: 14px; }
+    .fd-preset-row { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
+
+    /* Waver investigation modal */
+    .fd-inv-cards { display: flex; gap: 10px; justify-content: center; }
+    .fd-inv-card {
+      width: 96px;
+      aspect-ratio: 63 / 88;
+      border-radius: 3px;
+      overflow: hidden;
+      border: 2px solid rgba(103, 215, 240, 0.65);
+      box-shadow: 0 6px 14px #000a;
+    }
+    .fd-inv-card img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+    /* Side card inspection preview matching Board.tsx fixed slot */
+    .fd-inspect-preview {
+      position: absolute;
+      left: 16px;
+      top: 86px;
+      z-index: 25;
+      width: 230px;
+      padding: 8px;
+      background: rgba(11, 15, 16, 0.95);
+      border: 1px solid rgba(238, 211, 138, 0.55);
+      border-radius: 4px;
+      box-shadow: 0 10px 28px #000c;
+      display: none;
+      gap: 6px;
+    }
+    .fd-inspect-preview.is-open { display: grid; }
+    .fd-inspect-preview img { width: 100%; border-radius: 3px; }
+    .fd-inspect-preview small { font-size: 11px; color: var(--gold); line-height: 1.4; }
+
+    /* Lightweight Open Design state switcher dock (hidden when ?clean=1 during export screenshots) */
+    .od-switcher {
+      position: absolute;
+      left: 50%;
+      top: 10px;
+      transform: translateX(-50%);
+      z-index: 40;
+      display: flex;
+      gap: 4px;
+      padding: 4px 6px;
+      border-radius: 4px;
+      background: rgba(9, 13, 14, 0.92);
+      border: 1px solid rgba(238, 211, 138, 0.45);
+      box-shadow: 0 6px 20px #000c;
+      font-size: 11px;
+    }
+    body.od-clean .od-switcher { display: none; }
+    .od-tab {
+      padding: 4px 8px;
+      border-radius: 2px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .od-tab[aria-pressed="true"] {
+      background: rgba(238, 211, 138, 0.22);
+      color: var(--gold-strong);
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <div class="fd-stage" id="fd-stage">
+    <nav class="od-switcher" id="od-switcher" aria-label="交互状态切换">
+      <button type="button" class="od-tab" data-state="riding-select">1. 骑乘选牌（单确认+取消）</button>
+      <button type="button" class="od-tab" data-state="riding-after">2. 骑乘后行动（使用急行）</button>
+      <button type="button" class="od-tab" data-state="army-choice">3. 王之军势属性分配</button>
+      <button type="button" class="od-tab" data-state="army-active">4. 王之军势5张临时牌</button>
+      <button type="button" class="od-tab" data-state="lancelot-copy-select">5. 无穷的武练直选复制源</button>
+      <button type="button" class="od-tab" data-state="lancelot-copy-active">6. 兰斯洛特复制生效代理态</button>
+      <button type="button" class="od-tab" data-state="lancelot-glory-select">7. 不为一己之荣光令咒复制</button>
+      <button type="button" class="od-tab" data-state="waver-investigate">8. 韦伯调查与绮礼核查</button>
+    </nav>
+
+    <!-- Map stage -->
+    <div class="fd-map-layer">
+      <div class="fd-map-frame">
+        <img class="fd-map-board" src="assets/fuyuki-city.webp" alt="冬木市地图">
+        <div class="fd-map-card fd-slot-sit"><img src="assets/situation-turning-point.webp" alt="局势：转机"></div>
+        <div class="fd-map-card fd-slot-ev-deck"><img src="assets/event-back.webp" alt="事件牌堆"><span class="fd-pile-count">5</span></div>
+        <div class="fd-map-card fd-slot-obj-deck"><img src="assets/event-back.webp" alt="事件区牌堆"><span class="fd-pile-count">12</span></div>
+        <div class="fd-map-card fd-slot-ev-m1"><img src="assets/event-fate-battle.webp" alt="深山町事件"></div>
+        <div class="fd-map-card fd-slot-ev-s1"><img src="assets/event-sanctuary.png" alt="新都事件"></div>
+        <img class="fd-map-pawn fd-pawn-self-miyama" id="pawn-self" src="assets/runtime/token-waver.png" alt="己方棋子">
+        <img class="fd-map-pawn fd-pawn-opp1-miyama" src="assets/runtime/token-kirei.png" alt="言峰绮礼棋子">
+        <img class="fd-map-pawn fd-pawn-opp2-ws" src="assets/runtime/token-rin.png" alt="远坂凛棋子">
+        <img class="fd-map-vp" style="left:75.5%;top:22%" src="assets/runtime/token-kirei.png" alt="战果标记">
+        <img class="fd-map-vp" style="left:75.5%;top:31%" src="assets/runtime/token-waver.png" alt="战果标记">
+      </div>
+    </div>
+
+    <!-- Top left brand & zoom -->
+    <div class="fd-brand">
+      <div class="fd-brand-copy"><small>命运支配</small><strong>命运支配</strong></div>
+      <div class="fd-zoom-group"><span>76%</span><button type="button" aria-label="复位">复位</button></div>
+    </div>
+
+    <!-- Top right round / phase -->
+    <div class="fd-round-bar">
+      <span id="round-text">第 3 回合</span>
+      <span class="fd-phase-pill" id="phase-text">行动</span>
+    </div>
+
+    <!-- Right opponent rail -->
+    <aside class="fd-opp-rail" id="opp-rail" aria-label="其他玩家"></aside>
+    <div class="fd-opp-public-strip" id="opp-public-strip" hidden></div>
+
+    <!-- Floating inspection preview on left -->
+    <div class="fd-inspect-preview" id="inspect-preview">
+      <img id="inspect-img" src="assets/runtime/sc_iskandar_1.png" alt="">
+      <small id="inspect-note"></small>
+    </div>
+
+    <!-- Bottom-left self dock -->
+    <aside class="fd-self-dock" id="self-dock"></aside>
+
+    <!-- Bottom attack hand + played area + skills -->
+    <div class="fd-hand-grid" id="hand-grid"></div>
+
+    <!-- Floating choice modal for Army of the King / Waver Investigate -->
+    <div class="fd-choice-popover" id="choice-popover" hidden></div>
+
+    <!-- Right-bottom phase control -->
+    <section class="fd-phase-control" id="phase-control" aria-label="回合操作"></section>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    if (params.get('clean') === '1') document.body.classList.add('od-clean');
+
+    const CARD_ASSETS = {
+      sc_iskandar_1: { src: 'assets/runtime/sc_iskandar_1.png', name: '骑乘', note: '打出时与基础攻击同出抽1；坐骑召唤-行动阶段：打出至多3张基本威力≤3的手牌。' },
+      sc_iskandar_2: { src: 'assets/runtime/sc_iskandar_2.png', name: '神威车轮', note: '行动阶段：弃置本地点1张事件并从新抽2张中选1张替换。' },
+      sc_iskandar_np: { src: 'assets/runtime/sc_iskandar_np.png', name: '王之军势', note: '【真名解放】行动阶段：创造并激活5张临时的威力2力量或迅捷基础攻击直至回合结束。' },
+      sc_lance_1: { src: 'assets/runtime/sc_lance_1.png', name: '无穷的武练', note: '战斗阶段：变为同战场任一激活非残留力量/迅捷攻击的复制；若为己方卡牌，威力+3。' },
+      sc_lance_2: { src: 'assets/runtime/sc_lance_2.png', name: '不为一己之荣光(被动)', note: '魔力＜8可打技能；令咒归0时真名解放。' },
+      sc_lance_3: { src: 'assets/runtime/sc_lance_3.png', name: '不为一己之荣光', note: '花费1令咒，回合结束前变为任一已展示非每局限一次技能/攻击的复制（消耗减半向下取整或-4）。' },
+      sc_saber_1: { src: 'assets/runtime/sc_saber_1.png', name: '对魔力', note: '战斗阶段：同战场对手魔术攻击威力归零。' },
+      sc_cu_1: { src: 'assets/runtime/sc_cu_1.png', name: '穿刺死棘之枪', note: '战斗阶段：若仅有一名同战场对手，令其败北（每次打出后后续消耗+2）。' },
+      rush: { src: 'assets/runtime/card-rush.png', name: '急行', note: '基础攻击（费用0 威力2）：行动阶段无视交战移动到下一地点。' },
+      swift_mid: { src: 'assets/runtime/card-swift-mid.png', name: '迅捷 3', note: '基础迅捷攻击（费用0 威力3）。' },
+      swift_low: { src: 'assets/runtime/card-swift-low.png', name: '迅捷 2', note: '基础迅捷攻击（费用0 威力2）。' },
+      magic_low: { src: 'assets/runtime/card-magic-low.png', name: '魔术 2', note: '基础魔术攻击（费用0 威力2）。' },
+      strength_low: { src: 'assets/runtime/card-strength-low.png', name: '力量 2', note: '基础力量攻击（费用0 威力2）。' },
+      strength_mid: { src: 'assets/runtime/card-strength-mid.png', name: '力量 3', note: '基础力量攻击（费用0 威力3）。' },
+      strength_high: { src: 'assets/runtime/card-strength-high.png', name: '力量 4', note: '基础力量攻击（费用0 威力4）。' },
+      luck: { src: 'assets/runtime/card-luck.png', name: '幸运', note: '战斗阶段：无视直接败北。' },
+      berserker_b9: { src: 'assets/runtime/berserker-strength-nine.png', name: '狂战重击 9', note: '兰斯洛特专属力量攻击（威力9）。' },
+    };
+
+    const preview = document.getElementById('inspect-preview');
+    const previewImg = document.getElementById('inspect-img');
+    const previewNote = document.getElementById('inspect-note');
+    const showPreview = (key, extra) => {
+      const c = CARD_ASSETS[key];
+      if (!c) return;
+      previewImg.src = c.src;
+      previewImg.alt = c.name;
+      previewNote.textContent = extra ? `${c.name} — ${extra}` : `${c.name} — ${c.note}`;
+      preview.classList.add('is-open');
+    };
+    const hidePreview = () => preview.classList.remove('is-open');
+
+    let currentState = params.get('state') || 'riding-select';
+    let ridingSelectedIds = ['h-rush', 'h-magic'];
+    let ridingActivated = true;
+    let armyStrengthCount = 3;
+
+    const STATES = {
+      'riding-select': {
+        round: '第 3 回合', phase: '行动',
+        masterName: '韦伯·维尔维特', servantName: '伊斯坎达尔', servantAvatar: 'assets/runtime/servant-rider.png',
+        masterAvatar: 'assets/runtime/token-waver.png', sealSrc: 'assets/runtime/seal-waver.png',
+        location: '深山町', mana: 7, manaDraft: 1, vp: 0, seals: 3, sealsHint: false,
+        masterAbilities: [
+          { label: '鉴识眼', active: false },
+          { label: '战略部署', active: false },
+          { label: '调查', active: false },
+        ],
+        opponents: [
+          { name: '言峰绮礼', tag: '执行者', avatar: 'assets/runtime/token-kirei.png', servant: 'assets/runtime/servant-saber.png', stats: '威力 6 · 战果 8 · 魔力 9 · 手牌 3' },
+          { name: '远坂凛', tag: '', avatar: 'assets/runtime/token-rin.png', servant: 'assets/runtime/back-servant.png', stats: '战果 0 · 魔力 11 · 手牌 1' },
+        ],
+        playedSummary: { count: 2, power: 15, label: '已打出 · 2', powerLabel: '合计威力 15' },
+        played: [
+          { key: 'swift_mid', state: 'normal' },
+          { key: 'sc_iskandar_1', state: 'triggering', aboveBtn: '取消', aboveBtnKind: 'cancel', actionId: 'toggle-riding' },
+        ],
+        hand: [
+          { id: 'h-s1', key: 'swift_low', power: 2, cost: 0 },
+          { id: 'h-luck', key: 'luck', power: 4, cost: 0 },
+          { id: 'h-sh', key: 'strength_high', power: 4, cost: 0 },
+          { id: 'h-rush', key: 'rush', power: 2, cost: 0 },
+          { id: 'h-magic', key: 'magic_low', power: 2, cost: 1 },
+        ],
+        skills: ['sc_iskandar_2', 'sc_iskandar_np'],
+        primary: { label: '确认攻击', enabled: true, action: 'confirm-riding' },
+      },
+      'riding-after': {
+        round: '第 3 回合', phase: '行动',
+        masterName: '韦伯·维尔维特', servantName: '伊斯坎达尔', servantAvatar: 'assets/runtime/servant-rider.png',
+        masterAvatar: 'assets/runtime/token-waver.png', sealSrc: 'assets/runtime/seal-waver.png',
+        location: '深山町', mana: 6, manaDraft: 0, vp: 0, seals: 3, sealsHint: false,
+        masterAbilities: [
+          { label: '鉴识眼', active: false },
+          { label: '战略部署', active: false },
+          { label: '调查', active: false },
+        ],
+        opponents: [
+          { name: '言峰绮礼', tag: '执行者', avatar: 'assets/runtime/token-kirei.png', servant: 'assets/runtime/servant-saber.png', stats: '威力 6 · 战果 8 · 魔力 9 · 手牌 3' },
+          { name: '远坂凛', tag: '', avatar: 'assets/runtime/token-rin.png', servant: 'assets/runtime/back-servant.png', stats: '战果 0 · 魔力 11 · 手牌 1' },
+        ],
+        playedSummary: { count: 4, power: 19, label: '已打出 · 4', powerLabel: '合计威力 19' },
+        played: [
+          { key: 'swift_mid', state: 'normal' },
+          { key: 'sc_iskandar_1', state: 'normal' },
+          { key: 'rush', state: 'available', aboveBtn: '发动', actionId: 'activate-rush' },
+          { key: 'magic_low', state: 'normal' },
+        ],
+        hand: [
+          { id: 'h-s1', key: 'swift_low', power: 2, cost: 0 },
+          { id: 'h-luck', key: 'luck', power: 4, cost: 0 },
+          { id: 'h-sh', key: 'strength_high', power: 4, cost: 0 },
+        ],
+        skills: ['sc_iskandar_2', 'sc_iskandar_np'],
+        primary: { label: '结束行动', enabled: true, action: 'none' },
+      },
+      'army-choice': {
+        round: '第 6 回合', phase: '行动',
+        masterName: '韦伯·维尔维特', servantName: '伊斯坎达尔', servantAvatar: 'assets/runtime/servant-rider.png',
+        masterAvatar: 'assets/runtime/token-waver.png', sealSrc: 'assets/runtime/seal-waver.png',
+        location: '深山町', mana: 4, manaDraft: 0, vp: 4, seals: 2, sealsHint: false,
+        masterAbilities: [
+          { label: '鉴识眼', active: false },
+          { label: '战略部署', active: false },
+          { label: '调查', active: false },
+        ],
+        opponents: [
+          { name: '言峰绮礼', tag: '执行者', avatar: 'assets/runtime/token-kirei.png', servant: 'assets/runtime/servant-saber.png', stats: '威力 8 · 战果 10 · 魔力 6 · 手牌 2' },
+          { name: '远坂凛', tag: '', avatar: 'assets/runtime/token-rin.png', servant: 'assets/runtime/back-servant.png', stats: '战果 2 · 魔力 9 · 手牌 3' },
+        ],
+        playedSummary: { count: 2, power: 7, label: '已打出 · 2', powerLabel: '合计威力 7' },
+        played: [
+          { key: 'strength_mid', state: 'normal' },
+          { key: 'sc_iskandar_np', state: 'triggering', aboveBtn: '取消', aboveBtnKind: 'cancel', actionId: 'cancel-army' },
+        ],
+        hand: [
+          { id: 'h-s1', key: 'swift_low', power: 2, cost: 0 },
+          { id: 'h-luck', key: 'luck', power: 4, cost: 0 },
+        ],
+        skills: ['sc_iskandar_1', 'sc_iskandar_2'],
+        choiceType: 'army',
+        primary: { label: '结束行动', enabled: false, action: 'none' },
+      },
+      'army-active': {
+        round: '第 6 回合', phase: '行动',
+        masterName: '韦伯·维尔维特', servantName: '伊斯坎达尔', servantAvatar: 'assets/runtime/servant-rider.png',
+        masterAvatar: 'assets/runtime/token-waver.png', sealSrc: 'assets/runtime/seal-waver.png',
+        location: '深山町', mana: 4, manaDraft: 0, vp: 4, seals: 2, sealsHint: false,
+        masterAbilities: [
+          { label: '鉴识眼', active: false },
+          { label: '战略部署', active: false },
+          { label: '调查', active: false },
+        ],
+        opponents: [
+          { name: '言峰绮礼', tag: '执行者', avatar: 'assets/runtime/token-kirei.png', servant: 'assets/runtime/servant-saber.png', stats: '威力 8 · 战果 10 · 魔力 6 · 手牌 2' },
+          { name: '远坂凛', tag: '', avatar: 'assets/runtime/token-rin.png', servant: 'assets/runtime/back-servant.png', stats: '战果 2 · 魔力 9 · 手牌 3' },
+        ],
+        playedSummary: { count: 7, power: 17, label: '已打出 · 7', powerLabel: '合计威力 17' },
+        playedDense: true,
+        played: [
+          { key: 'strength_mid', state: 'normal' },
+          { key: 'sc_iskandar_np', state: 'normal' },
+          { key: 'strength_low', state: 'normal', aboveNote: '临时' },
+          { key: 'strength_low', state: 'normal', aboveNote: '临时' },
+          { key: 'strength_low', state: 'normal', aboveNote: '临时' },
+          { key: 'swift_low', state: 'normal', aboveNote: '临时' },
+          { key: 'swift_low', state: 'normal', aboveNote: '临时' },
+        ],
+        hand: [
+          { id: 'h-s1', key: 'swift_low', power: 2, cost: 0 },
+          { id: 'h-luck', key: 'luck', power: 4, cost: 0 },
+        ],
+        skills: ['sc_iskandar_1', 'sc_iskandar_2'],
+        primary: { label: '结束行动', enabled: true, action: 'none' },
+      },
+      'lancelot-copy-select': {
+        round: '第 5 回合', phase: '战斗',
+        masterName: '间桐雁夜', servantName: '兰斯洛特', servantAvatar: 'assets/runtime/servant-berserker.png',
+        masterAvatar: 'assets/runtime/token-shinji.png', sealSrc: 'assets/runtime/seal-waver.png',
+        location: '深山町', mana: 5, manaDraft: 0, vp: 6, seals: 2, sealsHint: false,
+        masterAbilities: [{ label: '宿敌', active: false }, { label: '崩坏', active: false }],
+        opponents: [
+          { name: '言峰绮礼', tag: '监督者', avatar: 'assets/runtime/token-kirei.png', servant: 'assets/runtime/servant-saber.png', stats: '威力 7 · 战果 8 · 魔力 5 · 手牌 2' },
+          { name: '远坂凛', tag: '', avatar: 'assets/runtime/token-rin.png', servant: 'assets/runtime/servant-cu-chulainn.png', stats: '威力 5 · 战果 4 · 魔力 9 · 手牌 3' },
+        ],
+        oppPublicCards: [
+          { owner: '言峰绮礼(同场)', key: 'strength_high', aboveNote: '可复制', selectable: true },
+          { owner: '言峰绮礼(同场)', key: 'sc_saber_1', selectable: false },
+        ],
+        playedSummary: { count: 2, power: 12, label: '已打出 · 2', powerLabel: '合计威力 12' },
+        played: [
+          { key: 'berserker_b9', state: 'copy-candidate', aboveNote: '+3 威力', noteCls: 'is-cyan' },
+          { key: 'sc_lance_1', state: 'triggering', aboveBtn: '取消', aboveBtnKind: 'cancel', actionId: 'cancel-copy' },
+        ],
+        hand: [
+          { id: 'h-l1', key: 'luck', power: 4, cost: 0 },
+          { id: 'h-l2', key: 'swift_mid', power: 3, cost: 0 },
+        ],
+        skills: ['sc_lance_2', 'sc_lance_3'],
+        primary: { label: '完成战斗操作', enabled: false, action: 'none' },
+      },
+      'lancelot-copy-active': {
+        round: '第 5 回合', phase: '战斗',
+        masterName: '间桐雁夜', servantName: '兰斯洛特', servantAvatar: 'assets/runtime/servant-berserker.png',
+        masterAvatar: 'assets/runtime/token-shinji.png', sealSrc: 'assets/runtime/seal-waver.png',
+        location: '深山町', mana: 5, manaDraft: 0, vp: 6, seals: 2, sealsHint: false,
+        masterAbilities: [{ label: '宿敌', active: false }, { label: '崩坏', active: false }],
+        opponents: [
+          { name: '言峰绮礼', tag: '监督者', avatar: 'assets/runtime/token-kirei.png', servant: 'assets/runtime/servant-saber.png', stats: '威力 7 · 战果 8 · 魔力 5 · 手牌 2' },
+          { name: '远坂凛', tag: '', avatar: 'assets/runtime/token-rin.png', servant: 'assets/runtime/servant-cu-chulainn.png', stats: '威力 5 · 战果 4 · 魔力 9 · 手牌 3' },
+        ],
+        playedSummary: { count: 2, power: 24, label: '已打出 · 2', powerLabel: '合计威力 24' },
+        played: [
+          { key: 'berserker_b9', state: 'normal' },
+          { key: 'berserker_b9', state: 'normal', aboveNote: '复制 · 威+3', noteCls: 'is-proxy' },
+        ],
+        hand: [
+          { id: 'h-l1', key: 'luck', power: 4, cost: 0 },
+          { id: 'h-l2', key: 'swift_mid', power: 3, cost: 0 },
+        ],
+        skills: ['sc_lance_2', 'sc_lance_3'],
+        primary: { label: '完成战斗操作', enabled: true, action: 'none' },
+      },
+      'lancelot-glory-select': {
+        round: '第 5 回合', phase: '行动',
+        masterName: '间桐雁夜', servantName: '兰斯洛特', servantAvatar: 'assets/runtime/servant-berserker.png',
+        masterAvatar: 'assets/runtime/token-shinji.png', sealSrc: 'assets/runtime/seal-waver.png',
+        location: '深山町', mana: 6, manaDraft: 0, vp: 6, seals: 2, sealsHint: true,
+        masterAbilities: [{ label: '宿敌', active: false }, { label: '崩坏', active: false }],
+        opponents: [
+          { name: '言峰绮礼', tag: '监督者', avatar: 'assets/runtime/token-kirei.png', servant: 'assets/runtime/servant-saber.png', stats: '威力 4 · 战果 8 · 魔力 5 · 手牌 2' },
+          { name: '远坂凛', tag: '', avatar: 'assets/runtime/token-rin.png', servant: 'assets/runtime/servant-cu-chulainn.png', stats: '威力 6 · 战果 4 · 魔力 9 · 手牌 3' },
+        ],
+        oppPublicCards: [
+          { owner: '远坂凛(已展示)', key: 'sc_cu_1', aboveNote: '1令咒 · 费3→0', selectable: true },
+          { owner: '言峰绮礼(已展示)', key: 'sc_saber_1', aboveNote: '1令咒 · 费3→0', selectable: true },
+        ],
+        playedSummary: { count: 1, power: 3, label: '已打出 · 1', powerLabel: '合计威力 3' },
+        played: [
+          { key: 'sc_iskandar_2', state: 'copy-candidate', aboveNote: '1令咒 · 费4→0', noteCls: 'is-cyan' },
+        ],
+        hand: [
+          { id: 'h-l1', key: 'luck', power: 4, cost: 0 },
+          { id: 'h-l2', key: 'swift_mid', power: 3, cost: 0 },
+        ],
+        skills: ['sc_lance_1', 'sc_lance_2', { key: 'sc_lance_3', state: 'triggering', aboveBtn: '取消', aboveBtnKind: 'cancel', actionId: 'cancel-glory' }],
+        primary: { label: '结束行动', enabled: false, action: 'none' },
+      },
+      'waver-investigate': {
+        round: '第 4 回合', phase: '前哨',
+        masterName: '韦伯·维尔维特', servantName: '伊斯坎达尔', servantAvatar: 'assets/runtime/servant-rider.png',
+        masterAvatar: 'assets/runtime/token-waver.png', sealSrc: 'assets/runtime/seal-waver.png',
+        location: '深山町', mana: 5, manaDraft: 0, vp: 2, seals: 3, sealsHint: false,
+        masterAbilities: [
+          { label: '鉴识眼', active: false },
+          { label: '战略部署', active: true },
+          { label: '调查', active: true },
+        ],
+        opponents: [
+          { name: '言峰绮礼', tag: '监督者', avatar: 'assets/runtime/token-kirei.png', servant: 'assets/runtime/back-servant.png', stats: '战果 4 · 魔力 6 · 手牌 3', target: true },
+          { name: '远坂凛', tag: '', avatar: 'assets/runtime/token-rin.png', servant: 'assets/runtime/back-servant.png', stats: '战果 2 · 魔力 9 · 手牌 2' },
+        ],
+        playedSummary: { count: 0, power: 2, label: '', powerLabel: '' },
+        played: [],
+        hand: [
+          { id: 'h-w1', key: 'swift_mid', power: 3, cost: 0 },
+          { id: 'h-w2', key: 'rush', power: 2, cost: 0 },
+          { id: 'h-w3', key: 'magic_low', power: 2, cost: 0 },
+        ],
+        skills: ['sc_iskandar_1', 'sc_iskandar_2', 'sc_iskandar_np'],
+        choiceType: 'investigate',
+        primary: { label: '结束我的前哨阶段', enabled: false, action: 'none' },
+      },
+    };
+
+    function render() {
+      const s = STATES[currentState] || STATES['riding-select'];
+      document.querySelectorAll('.od-tab').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.state === currentState)));
+      document.getElementById('round-text').textContent = s.round;
+      document.getElementById('phase-text').textContent = s.phase;
+
+      // Render opponents
+      const oppRail = document.getElementById('opp-rail');
+      oppRail.innerHTML = s.opponents.map(opp => `
+        <article class="fd-opp-seat${opp.target ? ' is-investigation-target' : ''}">
+          <div class="fd-opp-avatar">
+            <img class="fd-opp-master" src="${opp.avatar}" alt="${opp.name}">
+            <img class="fd-opp-servant" src="${opp.servant}" alt="">
+          </div>
+          <div class="fd-opp-copy">
+            <b><span>${opp.name}</span>${opp.tag ? `<i>${opp.tag}</i>` : ''}</b>
+            <small>${opp.stats}</small>
+          </div>
+        </article>
+      `).join('');
+
+      // Inline opponent public cards strip for Lancelot copy-source selection (notes placed above card, never blocking artwork)
+      const oppStrip = document.getElementById('opp-public-strip');
+      if (s.oppPublicCards?.length) {
+        oppStrip.hidden = false;
+        oppStrip.innerHTML = `
+          <span class="fd-opp-strip-label">公开候选</span>
+          ${s.oppPublicCards.map(item => `
+            <div class="fd-card-slot">
+              ${item.aboveNote ? `<span class="fd-card-above-note is-cyan">${item.aboveNote}</span>` : ''}
+              <button type="button" class="fd-card is-played-size ${item.selectable ? 'is-copy-candidate' : 'is-dimmed'}"
+                data-copy-key="${item.key}" data-selectable="${item.selectable}"
+                onmouseenter="showPreview('${item.key}', '${item.owner}')"
+                onmouseleave="hidePreview()">
+                <img src="${CARD_ASSETS[item.key].src}" alt="${CARD_ASSETS[item.key].name}">
+              </button>
+            </div>
+          `).join('')}
+        `;
+        oppStrip.querySelectorAll('[data-selectable="true"]').forEach(btn => {
+          btn.onclick = () => { currentState = 'lancelot-copy-active'; render(); };
+        });
+      } else {
+        oppStrip.hidden = true;
+        oppStrip.innerHTML = '';
+      }
+
+      // Self dock
+      const isRidingActive = currentState === 'riding-select' && ridingActivated;
+      const draftCost = isRidingActive
+        ? ridingSelectedIds.reduce((sum, id) => sum + (s.hand.find(c => c.id === id)?.cost || 0), 0)
+        : s.manaDraft;
+      const shownMana = Math.max(0, s.mana - draftCost);
+      const selfDock = document.getElementById('self-dock');
+      selfDock.innerHTML = `
+        <div class="fd-self-objects">
+          <div class="fd-self-piles">
+            <button type="button" class="fd-pile-btn">抽牌 <b>5</b></button>
+            <button type="button" class="fd-pile-btn">弃牌 <b>4</b></button>
+          </div>
+          <div class="fd-self-seals" aria-label="令咒">
+            ${Array.from({ length: 3 }, (_, i) => `
+              <span class="fd-self-seal${i >= s.seals ? ' is-spent' : s.sealsHint && i === s.seals - 1 ? ' is-cost-hint' : ''}"
+                style="top:${(2 - i) * 3}px;left:${i * 15}px;z-index:${3 - i}">
+                <img src="${s.sealSrc}" alt="令咒">
+              </span>
+            `).join('')}
+          </div>
+        </div>
+        <div class="fd-self-card">
+          <div class="fd-self-ident">
+            <span class="fd-self-avatar">
+              <img class="fd-m" src="${s.masterAvatar}" alt="${s.masterName}">
+              <img class="fd-s" src="${s.servantAvatar}" alt="${s.servantName}">
+            </span>
+            <span class="fd-self-copy">
+              <strong>玩家 1</strong>
+              <small>${s.masterName} · ${s.servantName}</small>
+              <span class="fd-self-stats">
+                <span>魔力 <b>${shownMana}</b>${draftCost > 0 ? `<small class="fd-mana-draft">预计 -${draftCost}</small>` : ''}</span>
+                <span>战果 <b>${s.vp}</b></span>
+              </span>
+            </span>
+          </div>
+          <div class="fd-master-abilities">
+            ${s.masterAbilities.map(a => `<button type="button" class="fd-master-btn${a.active ? ' is-active' : ''}">${a.label}</button>`).join('')}
+          </div>
+        </div>
+      `;
+
+      // Hand & played & skill zones (clean artwork, above-card action buttons only)
+      const handGrid = document.getElementById('hand-grid');
+      const renderedPlayed = s.played.map(item => {
+        if (currentState === 'riding-select' && item.key === 'sc_iskandar_1') {
+          return {
+            ...item,
+            state: ridingActivated ? 'triggering' : 'available',
+            aboveBtn: ridingActivated ? '取消' : '发动',
+            aboveBtnKind: ridingActivated ? 'cancel' : 'activate',
+          };
+        }
+        return item;
+      });
+      handGrid.innerHTML = `
+        <section class="fd-attack-column">
+          <div class="fd-played-wrap">
+            ${(s.playedSummary.label || s.playedSummary.powerLabel) ? `
+              <div class="fd-play-summary">
+                ${s.playedSummary.label ? `<small>${s.playedSummary.label}</small>` : ''}
+                ${s.playedSummary.powerLabel ? `<strong>${s.playedSummary.powerLabel}</strong>` : ''}
+              </div>
+            ` : ''}
+            <div class="fd-played-row${s.playedDense ? ' is-army-dense' : ''}">
+              ${renderedPlayed.map(item => `
+                <div class="fd-card-slot">
+                  ${item.aboveBtn ? `<button type="button" class="fd-card-above-btn${item.aboveBtnKind === 'cancel' ? ' is-cancel' : ''}" data-above-action="${item.actionId || ''}">${item.aboveBtn}</button>` : ''}
+                  ${!item.aboveBtn && item.aboveNote ? `<span class="fd-card-above-note ${item.noteCls || ''}">${item.aboveNote}</span>` : ''}
+                  <button type="button" class="fd-card is-played-size ${item.state === 'triggering' ? 'is-triggering' : item.state === 'available' ? 'is-available' : item.state === 'copy-candidate' ? 'is-copy-candidate' : item.state === 'selected' ? 'is-selected' : ''}"
+                    data-played-key="${item.key}"
+                    onmouseenter="showPreview('${item.key}')" onmouseleave="hidePreview()">
+                    <img src="${CARD_ASSETS[item.key].src}" alt="${CARD_ASSETS[item.key].name}">
+                  </button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+          <div class="fd-hand-row">
+            ${s.hand.map(card => {
+              const info = CARD_ASSETS[card.key];
+              let cls = '';
+              if (isRidingActive) {
+                const eligible = card.power <= 3 && card.cost <= s.mana;
+                const picked = ridingSelectedIds.includes(card.id);
+                cls = picked ? 'is-selected' : eligible ? '' : 'is-dimmed';
+              }
+              return `
+                <div class="fd-card-slot">
+                  <button type="button" class="fd-card ${cls}" data-hand-id="${card.id}"
+                    onmouseenter="showPreview('${card.key}')" onmouseleave="hidePreview()">
+                    <img src="${info.src}" alt="${info.name}">
+                  </button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </section>
+        <section class="fd-skill-row">
+          ${s.skills.map(sk => {
+            const obj = typeof sk === 'string' ? { key: sk, state: 'normal' } : sk;
+            const info = CARD_ASSETS[obj.key];
+            return `
+              <div class="fd-card-slot">
+                ${obj.aboveBtn ? `<button type="button" class="fd-card-above-btn${obj.aboveBtnKind === 'cancel' ? ' is-cancel' : ''}" data-above-action="${obj.actionId || ''}">${obj.aboveBtn}</button>` : ''}
+                <button type="button" class="fd-card is-skill-size ${obj.state === 'triggering' ? 'is-triggering' : ''}"
+                  onmouseenter="showPreview('${obj.key}')" onmouseleave="hidePreview()">
+                  <img src="${info.src}" alt="${info.name}">
+                </button>
+              </div>
+            `;
+          }).join('')}
+        </section>
+      `;
+
+      // Interactive hooks inside prototype
+      handGrid.querySelectorAll('[data-above-action]').forEach(btn => {
+        btn.onclick = () => {
+          const act = btn.dataset.aboveAction;
+          if (act === 'toggle-riding') { ridingActivated = !ridingActivated; render(); }
+          else if (act === 'cancel-army') { currentState = 'army-active'; render(); }
+          else if (act === 'cancel-copy' || act === 'cancel-glory') { currentState = 'lancelot-copy-active'; render(); }
+        };
+      });
+      if (isRidingActive) {
+        handGrid.querySelectorAll('[data-hand-id]').forEach(btn => {
+          const card = s.hand.find(c => c.id === btn.dataset.handId);
+          if (!card || card.power > 3) return;
+          btn.onclick = () => {
+            if (ridingSelectedIds.includes(card.id)) ridingSelectedIds = ridingSelectedIds.filter(x => x !== card.id);
+            else if (ridingSelectedIds.length < 3) ridingSelectedIds = [...ridingSelectedIds, card.id];
+            render();
+          };
+        });
+      }
+      if (currentState === 'lancelot-copy-select') {
+        handGrid.querySelectorAll('[data-played-key="berserker_b9"]').forEach(btn => {
+          btn.onclick = () => { currentState = 'lancelot-copy-active'; render(); };
+        });
+      }
+
+      // Floating choice popover (Army of the King OR Waver Investigate)
+      const pop = document.getElementById('choice-popover');
+      if (s.choiceType === 'army') {
+        const agility = 5 - armyStrengthCount;
+        pop.hidden = false;
+        pop.innerHTML = `
+          <div class="fd-choice-head">
+            <strong>王之军势 · 创造 5 张临时基础攻击</strong>
+          </div>
+          <div class="fd-army-cards">
+            <div class="fd-army-card-col">
+              <button type="button" class="fd-army-card-btn" id="pick-str" onmouseenter="showPreview('strength_low')" onmouseleave="hidePreview()">
+                <img src="${CARD_ASSETS.strength_low.src}" alt="力量 2">
+              </button>
+              <div class="fd-stepper">
+                <button type="button" class="fd-step-btn" id="str-minus" ${armyStrengthCount <= 0 ? 'disabled' : ''}>−</button>
+                <span class="fd-step-val">${armyStrengthCount} 张</span>
+                <button type="button" class="fd-step-btn" id="str-plus" ${armyStrengthCount >= 5 ? 'disabled' : ''}>+</button>
+              </div>
+            </div>
+            <div class="fd-army-card-col">
+              <button type="button" class="fd-army-card-btn" id="pick-agi" onmouseenter="showPreview('swift_low')" onmouseleave="hidePreview()">
+                <img src="${CARD_ASSETS.swift_low.src}" alt="迅捷 2">
+              </button>
+              <div class="fd-stepper">
+                <button type="button" class="fd-step-btn" id="agi-minus" ${agility <= 0 ? 'disabled' : ''}>−</button>
+                <span class="fd-step-val">${agility} 张</span>
+                <button type="button" class="fd-step-btn" id="agi-plus" ${agility >= 5 ? 'disabled' : ''}>+</button>
+              </div>
+            </div>
+          </div>
+          <div class="fd-preset-row">
+            <button type="button" class="fd-runtime-secondary" id="army-cancel">取消</button>
+            <button type="button" class="fd-runtime-primary" id="army-confirm">激活 5 张</button>
+          </div>
+        `;
+        pop.querySelector('#pick-str').onclick = () => { if (armyStrengthCount < 5) { armyStrengthCount++; render(); } };
+        pop.querySelector('#pick-agi').onclick = () => { if (armyStrengthCount > 0) { armyStrengthCount--; render(); } };
+        pop.querySelector('#str-minus').onclick = () => { if (armyStrengthCount > 0) { armyStrengthCount--; render(); } };
+        pop.querySelector('#str-plus').onclick = () => { if (armyStrengthCount < 5) { armyStrengthCount++; render(); } };
+        pop.querySelector('#agi-minus').onclick = () => { if (armyStrengthCount < 5) { armyStrengthCount++; render(); } };
+        pop.querySelector('#agi-plus').onclick = () => { if (armyStrengthCount > 0) { armyStrengthCount--; render(); } };
+        pop.querySelector('#army-cancel').onclick = () => { currentState = 'army-active'; render(); };
+        pop.querySelector('#army-confirm').onclick = () => { currentState = 'army-active'; render(); };
+      } else if (s.choiceType === 'investigate') {
+        pop.hidden = false;
+        pop.innerHTML = `
+          <div class="fd-choice-head">
+            <strong>调查手牌 · 言峰绮礼</strong>
+            <span>点一张牌放回其牌库顶（若放回下回合不可调查）</span>
+          </div>
+          <div class="fd-inv-cards">
+            <button type="button" class="fd-inv-card" onmouseenter="showPreview('strength_high')" onmouseleave="hidePreview()"><img src="${CARD_ASSETS.strength_high.src}" alt="力量 4"></button>
+            <button type="button" class="fd-inv-card" onmouseenter="showPreview('rush')" onmouseleave="hidePreview()"><img src="${CARD_ASSETS.rush.src}" alt="急行"></button>
+            <button type="button" class="fd-inv-card" onmouseenter="showPreview('luck')" onmouseleave="hidePreview()"><img src="${CARD_ASSETS.luck.src}" alt="幸运"></button>
+          </div>
+          <div class="fd-preset-row">
+            <span></span>
+            <button type="button" class="fd-runtime-secondary">保留手牌（不放回）</button>
+          </div>
+        `;
+      } else {
+        pop.hidden = true;
+        pop.innerHTML = '';
+      }
+
+      // Bottom-right phase control (STRICT single primary button)
+      const phaseCtrl = document.getElementById('phase-control');
+      const primaryLabel = currentState === 'riding-select'
+        ? (ridingActivated ? '确认攻击' : '结束行动')
+        : s.primary.label;
+      const primaryEnabled = currentState === 'riding-select'
+        ? (!ridingActivated || ridingSelectedIds.length > 0)
+        : s.primary.enabled;
+      phaseCtrl.innerHTML = `
+        <div class="fd-action-buttons">
+          <button type="button" class="fd-runtime-primary" id="fd-btn-primary" ${primaryEnabled ? '' : 'disabled'}>${primaryLabel}</button>
+        </div>
+      `;
+      phaseCtrl.querySelector('#fd-btn-primary')?.addEventListener('click', () => {
+        if (currentState === 'riding-select' && ridingActivated) { currentState = 'riding-after'; render(); }
+      });
+    }
+
+    document.querySelectorAll('.od-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentState = btn.dataset.state;
+        render();
+      });
+    });
+
+    window.showPreview = showPreview;
+    window.hidePreview = hidePreview;
+    render();
+  </script>
+</body>
+</html>

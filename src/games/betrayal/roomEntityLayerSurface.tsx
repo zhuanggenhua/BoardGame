@@ -56,6 +56,7 @@ type RoomEntityLayerSurfaceProps = {
   monsters: readonly BetrayalMonsterSummary[];
   visibleGirlToken?: BetrayalHauntTokenInstanceSummary;
   sceneTutorialCommands?: readonly string[];
+  tutorialHighlightTarget?: string | null;
   selectedSceneMonsterMoveId?: string | null;
   hasGirlRoomSlot: boolean;
   canSelectRoom: boolean;
@@ -154,6 +155,7 @@ export function BetrayalRoomEntityLayerSurface({
   monsters,
   visibleGirlToken,
   sceneTutorialCommands,
+  tutorialHighlightTarget,
   selectedSceneMonsterMoveId,
   hasGirlRoomSlot,
   canSelectRoom,
@@ -341,7 +343,16 @@ export function BetrayalRoomEntityLayerSurface({
                 : isHeroAttackTargetingMode || canSelectTraitorTarget ? BETRAYAL_COMMANDS.HAUNT_ATTACK
                   : isTradeOrLootTargetSelectionActive ? BETRAYAL_COMMANDS.TRADE_POSSESSION
                     : BETRAYAL_COMMANDS.USE_POSSESSION;
-            const sceneHighlightAllowed = !sceneTutorialCommands || sceneTutorialCommands.includes(sceneCommand);
+            const isExplicitTutorialTarget = Boolean(
+              tutorialHighlightTarget &&
+                (tutorialHighlightTarget === `betrayal-room-occupant-${roomId}-${occupant.playerId}` ||
+                  (occupant.playerId === currentExplorerPlayerId &&
+                    tutorialHighlightTarget === "betrayal-current-explorer-token")),
+            );
+            const sceneHighlightAllowed =
+              !sceneTutorialCommands ||
+              sceneTutorialCommands.includes(sceneCommand) ||
+              isExplicitTutorialTarget;
             const tokenLabel = resolvePlayerName(
               occupant.playerId,
               occupant.displayName,
@@ -624,7 +635,8 @@ export function BetrayalRoomEntityLayerSurface({
             const sceneCommand = canSelectMonsterAttackMonster ? BETRAYAL_COMMANDS.MONSTER_ATTACK_HERO
               : canSelectMonsterMoveMonster ? BETRAYAL_COMMANDS.MOVE_MONSTER_TO_ROOM
                 : BETRAYAL_COMMANDS.USE_POSSESSION;
-            const sceneHighlightAllowed = !sceneTutorialCommands || sceneTutorialCommands.includes(sceneCommand);
+            const sceneHighlightAllowed =
+              !sceneTutorialCommands || sceneTutorialCommands.includes(sceneCommand);
             const monsterHighlightRelation = selectedMonsterAttackTargetPlayerId
               ? resolveMonsterRelationToExplorer(
                   monster.id,

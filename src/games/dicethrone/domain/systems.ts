@@ -1285,15 +1285,29 @@ export function createDiceThroneEventSystem(): EngineSystem<DiceThroneCore> {
                 // ---- INTERACTION_COMPLETED（兼容恢复）：显式 resolve ----
                 if (dtEvent.type === 'INTERACTION_COMPLETED') {
                     const payload = (dtEvent as DiceThroneEvent & {
-                        payload?: { interactionId?: unknown };
+                        payload?: { interactionId?: unknown; sourceCardId?: unknown };
                     }).payload;
                     const interactionId = typeof payload?.interactionId === 'string' ? payload.interactionId : null;
                     const current = newState.sys.interaction.current;
                     const pendingId = (current?.data as { id?: unknown } | undefined)?.id;
                     if (current?.kind === 'dt:card-interaction' && (!interactionId || current.id === interactionId || pendingId === interactionId)) {
                         statusInteractionCompleted = true;
+                        const completedInteractionId = current.id;
+                        const completedPlayerId = current.playerId;
+                        const sourceCardId = (current.data as { sourceCardId?: string; sourceId?: string } | undefined)?.sourceCardId
+                            ?? (current.data as { sourceId?: string } | undefined)?.sourceId
+                            ?? (typeof payload?.sourceCardId === 'string' ? payload.sourceCardId : undefined);
                         newState = syncCurrentChoiceAnchorWithInteraction(resolveInteraction(newState));
-                        resumeAttackEffects(current.id, dtEvent.timestamp);
+                        resumeAttackEffects(completedInteractionId, dtEvent.timestamp);
+                        nextEvents.push({
+                            type: INTERACTION_EVENTS.CONFIRMED,
+                            payload: {
+                                interactionId: completedInteractionId,
+                                playerId: completedPlayerId,
+                                sourceId: sourceCardId,
+                            },
+                            timestamp: dtEvent.timestamp,
+                        });
                     }
                 }
 

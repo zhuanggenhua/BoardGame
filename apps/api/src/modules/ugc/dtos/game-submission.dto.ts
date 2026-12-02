@@ -4,6 +4,7 @@ export class GameSubmissionDetailsDto {
     @IsOptional() @IsString() @MaxLength(100) name?: string;
     @IsOptional() @IsString() @MaxLength(40) @Matches(/^[^\p{Cc}]*$/u) category?: string;
     @IsOptional() @IsIn(['competitive', 'cooperative', 'mixed']) gameMode?: 'competitive' | 'cooperative' | 'mixed';
+    @IsOptional() @IsIn(['auto', 'landscape', 'portrait']) preferredOrientation?: 'auto' | 'landscape' | 'portrait';
     @IsOptional() @IsArray() @ArrayMaxSize(16) @ArrayUnique() @IsInt({ each: true }) @Min(1, { each: true }) @Max(16, { each: true }) bestPlayers?: number[];
     @IsOptional() @IsInt() @Min(1) @Max(100) minPlayers?: number;
     @IsOptional() @IsInt() @Min(1) @Max(100) maxPlayers?: number;

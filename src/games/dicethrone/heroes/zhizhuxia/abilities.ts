@@ -236,8 +236,8 @@ export const COUNTER: AbilityDef = {
     tags: ['defensive'],
     description: abilityText('counter', 'description'),
     sfxKey: ZHIZHUXIA_SFX_HEAVY,
-    trigger: { type: 'diceSet', faces: { [FACE.FIST]: 3 } },
-    effects: [damage(3, abilityEffectText('counter', 'damage3'), { damageScope: 'direct' })],
+    trigger: { type: 'phase', phaseId: 'defensiveRoll', diceCount: 3 },
+    effects: [custom('zhizhuxia-counter-defense', abilityEffectText('counter', 'damageByFist'), 'withDamage')],
 };
 
 export const SPIDER_SENSE: AbilityDef = {

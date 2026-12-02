@@ -14,13 +14,23 @@ interface HomeGameDetailsPresentationProps {
     skipEnterAnimation?: boolean;
 }
 
+function isActiveElementFocusVisible(): boolean {
+    if (typeof document === 'undefined') return false;
+    try {
+        return Boolean(document.activeElement?.matches?.(':focus-visible'));
+    } catch {
+        // 旧版 Safari / WebView 不支持 :focus-visible 选择器，调用 matches 会抛 SyntaxError
+        return false;
+    }
+}
+
 /** 详情承载沿用原弹窗；只有现代入口选择短促的桌面浮现 / 手机底部进退。 */
 export function HomeGameDetailsPresentation({ presentation, children, skipEnterAnimation, ...modalProps }: HomeGameDetailsPresentationProps) {
     const mobile = useMobileViewport();
     const reduced = useReducedMotion();
     const modern = resolveHomeEntryStyle() === 'modern';
     useDocumentScrollLock(modern && presentation === 'modal');
-    const [keyboardOpened] = useState(() => Boolean(document.activeElement?.matches(':focus-visible')));
+    const [keyboardOpened] = useState(isActiveElementFocusVisible);
     const keyboardInput = useRef(keyboardOpened);
     useEffect(() => {
         const keyboard = () => { keyboardInput.current = true; };

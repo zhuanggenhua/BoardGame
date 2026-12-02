@@ -12,7 +12,7 @@ const entry: GameManifestEntry = {
     thumbnailPath: 'summonerwars/thumbnails/cover',
     allowLocalMode: false,
     playerOptions: [2],
-    tags: ['tactical', 'card_driven', 'dice_driven'],
+    tags: ['tactical', 'card_driven', 'dice_driven', 'american', 'card', 'mode-competitive'],
     bestPlayers: [2],
     ai: {
         capture: true,

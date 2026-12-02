@@ -86,10 +86,32 @@ export const isMobileViewport = (width: number) => width <= MOBILE_MAX_VIEWPORT_
 
 export const isPortraitViewport = (width: number, height: number) => height > width;
 
+export type GameOrientationRouteTarget = {
+    kind: 'play' | 'external';
+    gameId: string;
+};
+
+const EXTERNAL_ROOM_LEGACY_SEGMENTS = new Set(['rooms', 'native-room']);
+
 export const extractGameIdFromPlayPath = (pathname: string) => {
     const segments = pathname.split('/').filter(Boolean);
     if (segments[0] !== 'play') return undefined;
     return segments[1];
+};
+
+export const extractGameOrientationRouteTarget = (pathname: string): GameOrientationRouteTarget | null => {
+    const segments = pathname.split('/').filter(Boolean);
+    if (segments[0] === 'play' && segments[1]) {
+        return { kind: 'play', gameId: segments[1] };
+    }
+    if (segments[0] === 'external' && segments[1] && !EXTERNAL_ROOM_LEGACY_SEGMENTS.has(segments[1])) {
+        try {
+            return { kind: 'external', gameId: decodeURIComponent(segments[1]) };
+        } catch {
+            return { kind: 'external', gameId: segments[1] };
+        }
+    }
+    return null;
 };
 
 const DEFAULT_LAYOUT_SUPPORTS = (property: string, value: string) => {

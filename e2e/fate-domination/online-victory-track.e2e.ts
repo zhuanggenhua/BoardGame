@@ -20,7 +20,7 @@ test(`在线${name}时在默认视角查看计分轨`, async ({ page, context, b
     await initContext(context, { skipImageGate: false });
     await startSourceSession(context, baseURL!);
     try {
-        const { read } = await openFateRepresentativeBoard(page, context, ({ core }) => {
+        const { matchId, read } = await openFateRepresentativeBoard(page, context, ({ core }) => {
             core.phase = 'preparation';
             core.round = eliminatedSeat === undefined ? 2 : 11;
             for (const [index, id] of core.playerIds.entries()) {
@@ -36,9 +36,27 @@ test(`在线${name}时在默认视角查看计分轨`, async ({ page, context, b
             });
         }, 7);
         const { stagingDir } = await createEvidenceScreenshotRun(testInfo, { requireChineseName: true });
+        await expect(page.getByTestId('fate-pixi-map-canvas-host')).toHaveAttribute('data-map-resource-status', 'ready');
+        // 全层正式界面核对常驻对手栏无裁切与截断。
+        for (const [width, height] of viewports) {
+            await page.setViewportSize({ width, height });
+            const clippedSeats = await page.locator('.fd-runtime-seat').evaluateAll(nodes => nodes.filter(node => {
+                const list = node.closest('.fd-runtime-seat-list')!.getBoundingClientRect();
+                const seat = node.getBoundingClientRect();
+                return seat.top < list.top - 1 || seat.bottom > list.bottom + 1;
+            }).map(node => node.getAttribute('data-tutorial-id')));
+            expect(clippedSeats, `${width}×${height} 所有对手席位应同时可见`).toEqual([]);
+            const clippedStats = await page.locator('.fd-runtime-seat-summary > span').evaluateAll(nodes =>
+                nodes.filter(node => node.scrollWidth > node.clientWidth + 1).map(node => ({ text: node.textContent, available: node.clientWidth, required: node.scrollWidth })));
+            expect(clippedStats, `${width}×${height} 对手的战果、魔力和手牌数均不能截断`).toEqual([]);
+        }
+
+        // 测试场景层与地图内 H 区计分轨本体时，临时隐藏非关联 HUD 与手牌层。
+        await page.goto(`/play/fate-domination/match/${matchId}?playerID=0&fateUiLayers=scene`, { waitUntil: 'domcontentloaded' });
+        await expect(page.getByTestId('fate-domination-board')).toHaveAttribute('data-fate-isolated-layers', 'scene', { timeout: 30_000 });
+        await expect(page.getByTestId('fate-pixi-map-canvas-host')).toHaveAttribute('data-map-resource-status', 'ready');
         const track = page.getByRole('group', { name: '棋盘战果表' });
         const markers = track.locator('[data-fate-victory-seat]');
-        await expect(page.getByTestId('fate-pixi-map-canvas-host')).toHaveAttribute('data-map-resource-status', 'ready');
         await expect(markers).toHaveCount(7);
         const state = (await read()).core;
         expect(state.playerIds.map(id => state.players[id].victoryPoints)).toEqual(points);
@@ -51,24 +69,21 @@ test(`在线${name}时在默认视角查看计分轨`, async ({ page, context, b
             await page.setViewportSize({ width, height });
             await page.getByRole('button', { name: '复位', exact: true }).click();
             await expect(markers.first()).toBeVisible();
-            const overlaps = await markers.evaluateAll(nodes => nodes.some(node => {
+            const hiddenForegroundOverlaps = await markers.evaluateAll(nodes => nodes.some(node => {
                 const mark = node.getBoundingClientRect();
                 return Array.from(document.querySelectorAll('.fd-runtime-hand-grid .fd-runtime-card-shell, .fd-runtime-seat-row, .fd-phase-control')).some(control => {
+                    if (getComputedStyle(control).visibility === 'hidden') return false;
                     const box = control.getBoundingClientRect();
                     return mark.left < box.right && mark.right > box.left && mark.top < box.bottom && mark.bottom > box.top;
                 });
             }));
-            await page.screenshot({ path: getEvidenceScreenshotPathInDirectory(stagingDir, `${width}×${height}-${name}默认视角`, { requireChineseName: true, format: 'png' }) });
-            expect(overlaps).toBe(false);
-            const clippedSeats = await page.locator('.fd-runtime-seat').evaluateAll(nodes => nodes.filter(node => {
-                const list = node.closest('.fd-runtime-seat-list')!.getBoundingClientRect();
-                const seat = node.getBoundingClientRect();
-                return seat.top < list.top - 1 || seat.bottom > list.bottom + 1;
-            }).map(node => node.getAttribute('data-tutorial-id')));
-            expect(clippedSeats, `${width}×${height} 所有对手席位应同时可见`).toEqual([]);
-            const clippedStats = await page.locator('.fd-runtime-seat-summary > span').evaluateAll(nodes =>
-                nodes.filter(node => node.scrollWidth > node.clientWidth + 1).map(node => ({ text: node.textContent, available: node.clientWidth, required: node.scrollWidth })));
-            expect(clippedStats, `${width}×${height} 对手的战果、魔力和手牌数均不能截断`).toEqual([]);
+            expect(hiddenForegroundOverlaps, `${width}×${height} 场景层隔离模式下不应保留可见前景遮挡`).toBe(false);
+            const inViewport = await markers.evaluateAll(nodes => nodes.every(node => {
+                const rect = node.getBoundingClientRect();
+                return rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth + 1 && rect.bottom <= innerHeight + 1;
+            }));
+            expect(inViewport, `${width}×${height} 场景层默认视图应完整展示 H 区所有计分标记`).toBe(true);
+            await page.screenshot({ path: getEvidenceScreenshotPathInDirectory(stagingDir, `${width}×${height}-${name}场景层隔离`, { requireChineseName: true, format: 'png' }) });
         }
         const defaultMarkerPosition = await markers.first().boundingBox();
         const zoomReadout = page.locator('.fd-runtime-camera-controls > span');
@@ -76,7 +91,7 @@ test(`在线${name}时在默认视角查看计分轨`, async ({ page, context, b
         await page.mouse.move(525, 160);
         await page.mouse.wheel(0, -210);
         await expect(zoomReadout).not.toHaveText(defaultZoom);
-        expect(await markers.first().boundingBox()).toEqual(defaultMarkerPosition);
+        expect(await markers.first().boundingBox()).not.toEqual(defaultMarkerPosition);
         await writeFile(join(stagingDir, 'source-identity.json'), JSON.stringify(await captureEvidenceSourceIdentity(page, 'fate-domination'), null, 2));
     } finally { await releaseSourceSession(context); }
 });

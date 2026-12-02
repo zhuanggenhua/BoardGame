@@ -1,5 +1,7 @@
 import type { ActionLogEntry, ActionLogSegment, Command, GameEvent, MatchState } from '../../engine/types';
 import { FATE_ATTACK_BY_ID, FATE_MASTERS } from './data';
+import { resolveFateAbilitySource } from './domain/abilitySource';
+import { resolveFatePrintedCard } from './domain/copyEffects';
 import { resolveFatePlayerAbility } from './domain/abilityRegistry';
 import { FATE_SMALL_GRAIL_SOURCE } from './domain/rules';
 import type { FateBattleScoreAdjustedEvent, FateDefeatDeclaredEvent, FateDefeatPreventedEvent, FateDominationCore, LocationId } from './domain/types';
@@ -26,6 +28,7 @@ function formatFateCommandLog({ command, state, events, afterEventsRound }: {
     const player = core.players[command.playerId];
     const skillId = typeof payload.skillId === 'string' ? payload.skillId : '';
     const ability = skillId ? resolveFatePlayerAbility(core, command.playerId, skillId) : undefined;
+    const rawAbility = !ability && skillId ? resolveFateAbilitySource(core.players[command.playerId], skillId, core.ruleState?.copies) : undefined;
     const masterName = FATE_MASTERS.find(master => master.id === payload.masterId)?.name;
     const locationId = typeof payload.locationId === 'string' ? payload.locationId as LocationId : undefined;
     const location = locationId && core.battlefield[locationId] ? `log.locations.${locationId}` : 'log.unknownLocation';
@@ -34,7 +37,7 @@ function formatFateCommandLog({ command, state, events, afterEventsRound }: {
     const cardName = handCard ? FATE_ATTACK_BY_ID[handCard.definitionId]?.name
         : cardId === core.situation.id ? core.situation.name : cardId === core.miyamaEvent.id ? core.miyamaEvent.name : undefined;
     const resolved = command.type === 'SYS_INTERACTION_RESPOND' ? events.find(event => [
-        'FATE_RIDING_CARDS_PLAYED', 'FATE_CHARIOT_RESOLVED', 'FATE_INVESTIGATION_RESOLVED',
+        'FATE_RIDING_CARDS_PLAYED', 'FATE_TEMPORARY_ATTACKS_CREATED', 'FATE_CHARIOT_RESOLVED', 'FATE_INVESTIGATION_RESOLVED',
         'FATE_POST_BATTLE_SEAL_CHOSEN', 'FATE_BATTLEFIELD_ATTACK_DECIDED',
     ].includes(event.type)) : undefined;
     const timestamp = typeof command.timestamp === 'number' ? command.timestamp : 0;
@@ -43,6 +46,7 @@ function formatFateCommandLog({ command, state, events, afterEventsRound }: {
         const result = resolved.payload as { cardIds?: string[]; restore?: boolean; placed?: boolean };
         const labels: Record<string, ActionLogSegment | undefined> = {
             FATE_RIDING_CARDS_PLAYED: result.cardIds?.length ? segment('ridingPlayed') : undefined,
+            FATE_TEMPORARY_ATTACKS_CREATED: segment('armyResolved'),
             FATE_CHARIOT_RESOLVED: segment('chariotResolved'),
             FATE_INVESTIGATION_RESOLVED: segment('investigationResolved'),
             FATE_POST_BATTLE_SEAL_CHOSEN: result.restore ? segment('restoreSeal') : undefined,
@@ -67,7 +71,15 @@ function formatFateCommandLog({ command, state, events, afterEventsRound }: {
         PASS_ACTION: segment(revealedHand ? 'passWithRevealedHand' : 'pass'),
         RESOLVE_LOCATION: segment('resolveLocation', { location }, ['location']),
         PLAY_SKILL: ability?.effects.some(effect => effect.type === 'riding') ? segment('riding')
-            : ability ? segment('playSkill', { name: ability.name }) : segment('playAbility'),
+            : events.some(event => event.type === 'FATE_COPY_PROXY_CREATED')
+                ? (() => {
+                    const copyEvent = events.find(event => event.type === 'FATE_COPY_PROXY_CREATED');
+                    const printedId = (copyEvent?.payload as { record?: { printedDefinitionId?: string } } | undefined)?.record?.printedDefinitionId ?? '';
+                    const name = resolveFatePrintedCard(printedId)?.name ?? ability?.name ?? '';
+                    return segment('copyResolved', { name });
+                })()
+                : ability ? segment('playSkill', { name: ability.name })
+                    : rawAbility ? segment('playSkill', { name: rawAbility.skill.name }) : segment('playAbility'),
         USE_COMMAND_SPELL: segment('commandSpell'),
     };
     const label = labels[command.type];

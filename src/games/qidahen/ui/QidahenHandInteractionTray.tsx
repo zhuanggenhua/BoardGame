@@ -2,11 +2,12 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { QIDAHEN_WHEEL_DISPATCH_PAYMENT_REQUIRED } from '../domain/wheelDispatchPayment';
 import type { QidahenHandInteractionView } from './handInteractionView';
+import { QIDAHEN_OPTION_B_GEOMETRY } from './hudOptionBLayout';
 import { UI_STYLE, UI_SURFACE } from './qidahenTheme';
-import { QidahenHoverTip } from './QidahenHoverTip';
 
 interface Props {
     interaction: QidahenHandInteractionView | null;
+    bottom?: number;
     onResolveHandLimitDiscard: () => void;
     onConfirmSelectedAction: () => void;
     onCancelSelectedActionPreview: () => void;
@@ -16,12 +17,11 @@ interface Props {
     onConfirmTurnChoice: () => void;
 }
 
-const BUTTON_CLASS = 'inline-flex min-h-[44px] min-w-[152px] items-center justify-center border-[3px] px-3 text-[14px] font-black transition hover:-translate-y-0.5 active:translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:translate-y-0';
+const BUTTON_CLASS = 'inline-flex min-h-[34px] min-w-[96px] items-center justify-center rounded-[5px] border px-3 text-[12.5px] font-black transition hover:brightness-110 active:translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50';
 
 /** 所有手牌确认共用同一个托盘；规则判定由只读投影和原命令入口负责。 */
-export const QidahenHandInteractionTray: React.FC<Props> = ({ interaction, ...actions }) => {
+export const QidahenHandInteractionTray: React.FC<Props> = ({ interaction, bottom, ...actions }) => {
     const { t } = useTranslation('game-qidahen');
-    const [anchor, setAnchor] = React.useState<HTMLDivElement | null>(null);
     if (!interaction) return null;
 
     let title: string;
@@ -128,46 +128,55 @@ export const QidahenHandInteractionTray: React.FC<Props> = ({ interaction, ...ac
     }
 
     const payment = 'selectedCardLabels' in interaction;
+    const trayBottom = bottom ?? QIDAHEN_OPTION_B_GEOMETRY.bottomDock.handInteractionTrayBottom;
     return (
-        <>
-        <div ref={setAnchor} aria-hidden="true" className="pointer-events-none absolute right-[80px] top-[276px] h-0 w-[350px]" />
-        <QidahenHoverTip
-            open anchor={anchor} placement="below" variant="panel" width={350} gap={0}
-            testId="qidahen-hand-interaction-tray"
+        <div
+            className="pointer-events-auto absolute left-1/2 z-[75] w-[640px] max-w-[calc(100%-400px)]"
+            data-testid="qidahen-hand-interaction-tray"
             data-hand-interaction-kind={interaction.kind}
             data-hand-interaction-action={interaction.kind === 'action' ? interaction.action.id : undefined}
+            style={{
+                bottom: `calc(${trayBottom}px + var(--qidahen-mobile-bottom-inset, 0px))`,
+                transform: 'translateX(-50%)',
+            }}
         >
             <div
-                className="pointer-events-auto flex flex-wrap items-center justify-between gap-4 border-[3px] px-4 py-3"
+                className="flex items-center justify-between gap-4 rounded-[8px] border px-4 py-2 backdrop-blur-md"
                 data-testid={panelTestId}
                 data-tutorial-id={interaction.kind === 'wheel-recruit-train' ? panelTestId : undefined}
                 data-ui-anchor="bottom-hand"
                 style={{
                     width: '100%',
-                    borderColor: payment ? UI_STYLE.oldGold : UI_STYLE.mapInk,
-                    background: UI_SURFACE.mapPanelSelected,
-                    color: UI_STYLE.mapIvory,
-                    boxShadow: `${UI_SURFACE.mapPanelShadow}, ${UI_SURFACE.mapPanelInset}`,
-                    borderRadius: 3,
+                    borderColor: payment ? 'rgba(197,160,96,0.52)' : 'rgba(197,160,96,0.4)',
+                    background: UI_SURFACE.lacquerPanel,
+                    color: '#f5ebd2',
+                    boxShadow: '0 8px 30px rgba(0,0,0,0.72), inset 0 1px 1px rgba(197,160,96,0.28)',
                 }}
             >
-                <div className="min-w-0 w-full">
-                    <div className="text-[14px] font-black leading-5">{title}</div>
-                    <div className="mt-1 text-[14px]" data-testid={statusTestId} style={{ color: payment ? UI_STYLE.mapGold : '#f3d1a5' }}>
-                        {status}
+                <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <span
+                            aria-hidden="true"
+                            className="inline-flex h-2.5 w-2.5 shrink-0 items-center justify-center rounded-full border border-[#dfba7a] bg-[#b93b2a]"
+                        />
+                        <span className="text-[13.5px] font-bold tracking-[0.04em]" style={{ color: '#dfba7a' }}>{title}</span>
+                        <span className="text-[12px]" style={{ color: 'rgba(122,94,48,0.85)' }}>·</span>
+                        <span className="text-[12.5px] font-semibold" data-testid={statusTestId} style={{ color: '#decaa3' }}>
+                            {status}
+                        </span>
                     </div>
                     {payment && interaction.selectedCardLabels.length > 0 ? (
-                        <div className="mt-1 text-[14px] font-black" data-testid={selectedCardsTestId} style={{ color: '#fff0b0' }}>
+                        <div className="mt-0.5 pl-4 text-[12px] font-bold" data-testid={selectedCardsTestId} style={{ color: '#dfba7a' }}>
                             {t('board.handInteraction.actionPaymentSelectedCards', {
                                 cards: interaction.selectedCardLabels.join('、'), defaultValue: '已选：{{cards}}',
                             })}
                         </div>
                     ) : null}
-                    {interaction.kind === 'turn-resolution' && interaction.selectedUnits.length > 0 ? <div className="mt-1 text-[14px]" data-testid="qidahen-turn-selected-unit-summary">
+                    {interaction.kind === 'turn-resolution' && interaction.selectedUnits.length > 0 ? <div className="mt-0.5 pl-4 text-[12px]" data-testid="qidahen-turn-selected-unit-summary" style={{ color: '#decaa3' }}>
                         {interaction.selectedUnits.map(unit => t('board.turnChoice.selectedUnit', unit)).join('、')}
                     </div> : null}
                     {interaction.kind === 'action' && interaction.action.id === 'raid' ? (
-                        <div className="mt-1 text-[14px]" data-testid="qidahen-action-payment-hint" style={{ color: '#f3d1a5' }}>
+                        <div className="mt-0.5 pl-4 text-[12px]" data-testid="qidahen-action-payment-hint" style={{ color: '#c5b188' }}>
                             {interaction.raidTarget
                                 ? t('board.handInteraction.raidPaymentTarget', {
                                     ...interaction.raidTarget, defaultValue: '目标：{{targetRegionName}} · {{resolutionHint}}',
@@ -178,31 +187,39 @@ export const QidahenHandInteractionTray: React.FC<Props> = ({ interaction, ...ac
                         </div>
                     ) : null}
                 </div>
-                <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-                    <button
-                        type="button"
-                        data-testid={confirmTestId}
-                        disabled={!interaction.canConfirm}
-                        className={BUTTON_CLASS}
-                        onClick={onConfirm}
-                        style={{ borderColor: UI_STYLE.mapInk, background: UI_SURFACE.paper, color: UI_STYLE.ink, boxShadow: UI_SURFACE.hardShadow, borderRadius: 3 }}
-                    >
-                        {confirmLabel}
-                    </button>
+                <div className="flex shrink-0 items-center justify-end gap-2">
                     {secondary ? (
                         <button
                             type="button"
                             data-testid={secondary.testId}
                             className={BUTTON_CLASS}
                             onClick={secondary.onClick}
-                            style={{ borderColor: UI_STYLE.mapGold, background: 'transparent', color: UI_STYLE.mapIvory, borderRadius: 3 }}
+                            style={{
+                                borderColor: 'rgba(197,160,96,0.34)',
+                                background: '#1f1712',
+                                color: '#c5b188',
+                            }}
                         >
                             {secondary.label}
                         </button>
                     ) : null}
+                    <button
+                        type="button"
+                        data-testid={confirmTestId}
+                        disabled={!interaction.canConfirm}
+                        className={BUTTON_CLASS}
+                        onClick={onConfirm}
+                        style={{
+                            borderColor: '#dfba7a',
+                            background: UI_SURFACE.cinnabarStitchActive,
+                            color: '#f5ebd2',
+                            boxShadow: '0 0 12px rgba(185,59,42,0.55), inset 0 1px 0 rgba(255,236,196,0.2)',
+                        }}
+                    >
+                        {confirmLabel}
+                    </button>
                 </div>
             </div>
-        </QidahenHoverTip>
-        </>
+        </div>
     );
 };

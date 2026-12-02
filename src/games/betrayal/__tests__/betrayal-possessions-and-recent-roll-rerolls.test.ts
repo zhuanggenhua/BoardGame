@@ -337,7 +337,7 @@ it('持有物特殊行动预算区分主动、被动、已用和本回合新获�
             canUse: false,
             availableAtTurnStart: false,
             receivedThisTurn: true,
-            reason: '本回合新获得的持有物不能立刻使用。',
+            reason: '本回合经交易或拾取获得的持有物不能在同回合使用。',
         });
     });
 

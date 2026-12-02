@@ -69,5 +69,8 @@ export function resolveAnnualDiplomacyTutorialStep(state: MatchState<QidahenCore
         tooltipAnchorTarget: region ? 'qidahen-map-region-focus-name' : undefined,
         tooltipMaxWidth: 248,
         recommendedTargets: region ? [region.id] : undefined,
-        avoidOverlapSelectors: [...(step.avoidOverlapSelectors ?? []), ...MAP_CANDIDATE_PROTECTION] };
+        avoidOverlapSelectors: data.step === 'diplomacy-targets'
+            ? [...(step.avoidOverlapSelectors ?? []), ...MAP_CANDIDATE_PROTECTION]
+            : (step.avoidOverlapSelectors ?? []),
+    };
 }

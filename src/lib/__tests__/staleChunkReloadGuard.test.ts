@@ -15,6 +15,7 @@ describe('staleChunkReloadGuard', () => {
         expect(isStaleChunkError('ChunkLoadError: Loading chunk 42 failed')).toBe(true);
         expect(isStaleChunkError('Importing a module script failed')).toBe(true);
         expect(isStaleChunkError(new Error('Expected a JavaScript module script but the server responded with text/html'))).toBe(true);
+        expect(isStaleChunkError(new Error('Unable to preload CSS for /assets/HomeEntry-TF-mCajh.css'))).toBe(true);
         expect(isStaleChunkError(new Error("'text/html' is not a valid JavaScript MIME type."))).toBe(true);
         const reactLazyDefaultError = new TypeError("Cannot read properties of undefined (reading 'default')");
         reactLazyDefaultError.stack = "TypeError: Cannot read properties of undefined (reading 'default')\n    at w (https://easyboardgame.top/assets/vendor-react-BClYuNVW.js:1:4646)";

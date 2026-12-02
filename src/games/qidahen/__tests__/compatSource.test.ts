@@ -414,7 +414,7 @@ describe('Qidahen compatibility source guards', () => {
         expect(board).toContain('bottom: dockBottomInset,');
         expect(board).toContain('data-testid="qidahen-hand-zone"');
         expect(board).toContain('data-ui-role="qidahen-hand-dock"');
-        expect(board).toContain("const handDockMaxWidth = 'calc(100% - 320px)';");
+        expect(board).toContain("const handDockMaxWidth = 'calc(100% - 392px)';");
         expect(board).toContain('maxWidth: handDockMaxWidth,');
     });
 
@@ -4939,7 +4939,7 @@ describe('Qidahen compatibility source guards', () => {
         expect(movementSource).not.toContain("import type { QidahenCore, QidahenFactionId, QidahenRegionSummary } from './types';");
         expect(movementSource).toContain("type QidahenRegionSummary = QidahenCore['regions'][number];");
         expect(boardSource).not.toContain('QidahenYearCardSlot,');
-        expect(boardSource).toContain("type QidahenYearCardSlot = QidahenCore['yearCards'][number];");
+        expect(readFileSync(resolve(TEST_DIR, '..', 'ui', 'QidahenChronologyDrawer.tsx'), 'utf8')).toContain("type QidahenYearCardSlot = QidahenCore['yearCards'][number];");
         expect(troopCompatSource).not.toContain("    QidahenPieceLocation,\n");
         expect(troopCompatSource).toContain("type QidahenPieceLocation = QidahenPiece['location'];");
     });

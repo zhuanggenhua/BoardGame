@@ -52,8 +52,52 @@ for (const mobile of [false, true]) {
             const lastBuiltinIndex = orderedIds.reduce((last, id, idx) => (!id.startsWith('external-') ? idx : last), -1);
             expect(lastBuiltinIndex).toBeGreaterThanOrEqual(0);
             expect(firstExternalIndex).toBeGreaterThan(lastBuiltinIndex);
+            // Steam 客户端风格：黑色顶栏占满视口宽度不切角，滚动仅发生在内容主区下方
+            const shellMetrics = await page.evaluate(() => {
+                const header = document.querySelector('.platform-home-header')!.getBoundingClientRect();
+                const main = document.querySelector('.platform-home-main')!;
+                const mainRect = main.getBoundingClientRect();
+                const htmlStyle = getComputedStyle(document.documentElement);
+                const mainStyle = getComputedStyle(main);
+                return {
+                    viewportWidth: window.innerWidth,
+                    headerWidth: header.width,
+                    mainTop: mainRect.top,
+                    headerBottom: header.bottom,
+                    htmlOverflowY: htmlStyle.overflowY,
+                    htmlGutter: htmlStyle.scrollbarGutter,
+                    mainOverflowY: mainStyle.overflowY,
+                    mainScrollable: main.scrollHeight > main.clientHeight,
+                };
+            });
+            expect(Math.abs(shellMetrics.headerWidth - shellMetrics.viewportWidth)).toBeLessThanOrEqual(1);
+            expect(shellMetrics.mainTop).toBeGreaterThanOrEqual(shellMetrics.headerBottom - 1);
+            expect(shellMetrics.htmlOverflowY).toBe('hidden');
+            expect(shellMetrics.htmlGutter).not.toContain('stable');
+            expect(shellMetrics.mainOverflowY).toBe('auto');
+            expect(shellMetrics.mainScrollable).toBe(true);
             await settleSlowExternalImages(page);
             await capture(page, `${tag}-首页目录与卡片常态`);
+
+            if (!mobile) {
+                for (const label of ['美式', '德式', '战棋', '卡牌', '抽象', '聚会', '解谜']) {
+                    await page.getByRole('button', { name: label, exact: true }).click();
+                    await expect(page.getByText('没有找到匹配的游戏')).toHaveCount(0);
+                    const ids = await page.locator('.platform-game-card').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-game-id') ?? ''));
+                    expect(ids.length, `分类「${label}」下应有可展示游戏`).toBeGreaterThan(0);
+                    const extIdx = ids.findIndex(id => id.startsWith('external-'));
+                    const builtinIdx = ids.reduce((last, id, idx) => (!id.startsWith('external-') ? idx : last), -1);
+                    if (extIdx !== -1 && builtinIdx !== -1) {
+                        expect(extIdx).toBeGreaterThan(builtinIdx);
+                    }
+                    if (label === '美式') {
+                        await expect(page.locator('[data-game-id="dicethrone"]')).toBeVisible();
+                        await settleSlowExternalImages(page, 3_500);
+                        await capture(page, '桌面-美式分类筛选结果');
+                    }
+                }
+                await page.getByRole('button', { name: '全部', exact: true }).click();
+            }
 
             // 2. 筛选外部游戏「天合小队」，检查 PC 悬浮显露 / 手机常驻显露与无遮挡几何
             const search = page.getByRole('searchbox', { name: '搜索游戏' }).filter({ visible: true });
@@ -136,6 +180,11 @@ for (const mobile of [false, true]) {
             const modal = page.getByTestId('game-details-modal-root');
             await expect(modal).toBeVisible();
             await expect(modal.getByRole('heading', { name: '天合小队' })).toBeVisible();
+            if (!mobile) {
+                await expect(modal.locator('.platform-details-players .is-best')).toHaveText(['2']);
+            } else {
+                await expect(modal.locator('.platform-details-mobile-players')).toContainText('2');
+            }
             await expect(modal.locator('iframe')).toHaveCount(0);
             await expect(modal.getByTestId('game-details-tab-about')).toHaveCount(0);
             await expect(modal.getByTestId('game-details-tab-changelog')).toBeVisible();
@@ -143,21 +192,23 @@ for (const mobile of [false, true]) {
             await expect(modal.locator('.platform-details-notice')).toContainText('第三方网站独立托管');
             await expect(modal.getByTestId('external-game-open-site')).toHaveAttribute('href', 'https://ihaf.ai/games/sky-team');
             await expect(modal.getByTestId('external-game-open-site')).toHaveAttribute('target', '_blank');
-            const modalFavBox = await modal.locator('.platform-details-favorite').boundingBox();
-            const modalLikeBox = await modal.locator('.platform-details-like').boundingBox();
-            const modalCloseBox = await modal.getByTestId('game-details-close-button').boundingBox();
-            const modalDescBox = await modal.getByTestId('game-details-description').boundingBox();
-            const modalAuthorInHeading = modal.locator('.platform-details-heading .platform-details-author');
-            await expect(modalAuthorInHeading).toBeVisible();
-            expect(modalFavBox).not.toBeNull();
-            expect(modalLikeBox).not.toBeNull();
-            expect(modalCloseBox).not.toBeNull();
-            expect(modalDescBox).not.toBeNull();
-            expect(Math.abs(modalFavBox!.x - modalCloseBox!.x)).toBeLessThanOrEqual(2);
-            expect(modalFavBox!.y).toBeGreaterThanOrEqual(modalCloseBox!.y + modalCloseBox!.height);
-            expect(Math.abs(modalLikeBox!.x - modalFavBox!.x)).toBeLessThanOrEqual(2);
-            expect(modalLikeBox!.y).toBeGreaterThanOrEqual(modalFavBox!.y + modalFavBox!.height);
-            expect(modalDescBox!.x + modalDescBox!.width).toBeLessThanOrEqual(modalFavBox!.x + 1);
+            const modalAuthorInActions = modal.locator('.platform-details-actions .platform-details-author');
+            await expect(modal.locator('.platform-details-heading .platform-details-author')).toHaveCount(0);
+            await expect(modalAuthorInActions).toBeVisible();
+            await expect.poll(async () => {
+                const close = await modal.getByTestId('game-details-close-button').boundingBox();
+                const fav = await modal.locator('.platform-details-favorite').boundingBox();
+                const like = await modal.locator('.platform-details-like').boundingBox();
+                const desc = await modal.getByTestId('game-details-description').boundingBox();
+                const author = await modalAuthorInActions.boundingBox();
+                if (!close || !fav || !like || !desc || !author) return false;
+                return Math.abs(fav.x - close.x) <= 2
+                    && fav.y >= close.y + close.height
+                    && Math.abs(like.x - fav.x) <= 2
+                    && like.y >= fav.y + fav.height
+                    && desc.x + desc.width <= fav.x + 1
+                    && author.x + author.width <= like.x + 1;
+            }).toBe(true);
             await settleSlowExternalImages(page, 3_500);
             await capture(page, `${tag}-点击卡片弹出详情弹窗`);
 
@@ -175,7 +226,7 @@ for (const mobile of [false, true]) {
             await expect(page.getByRole('dialog', { name: '天合小队' })).toBeVisible();
             await expect(page.locator('iframe')).toHaveCount(0);
 
-            // 6. 对照自有游戏「王权骰铸」弹窗：仅推荐 2 人高亮、作者紧接在人数右侧、点赞位于收藏正下方
+            // 6. 对照自有游戏「王权骰铸」弹窗：仅推荐 2 人高亮、作者回到操作行右侧、点赞位于收藏正下方
             await page.getByTestId('game-details-close-button').click();
             await expect(page.getByTestId('game-details-modal-root')).toHaveCount(0);
             await search.fill('');
@@ -185,23 +236,26 @@ for (const mobile of [false, true]) {
             await expect(builtinModal).toBeVisible();
             const bestTexts = await builtinModal.locator('.platform-details-players .is-best').allInnerTexts();
             expect(bestTexts).toEqual(['2']);
-            const bClose = await builtinModal.getByTestId('game-details-close-button').boundingBox();
-            const bFav = await builtinModal.locator('.platform-details-favorite').boundingBox();
-            const bLike = await builtinModal.locator('.platform-details-like').boundingBox();
-            const bPrimary = await builtinModal.locator('.platform-details-primary').boundingBox();
-            expect(Math.abs(bFav!.x - bClose!.x)).toBeLessThanOrEqual(2);
-            expect(bFav!.y).toBeGreaterThanOrEqual(bClose!.y + bClose!.height);
-            expect(Math.abs(bLike!.x - bFav!.x)).toBeLessThanOrEqual(2);
-            expect(bLike!.y).toBeGreaterThanOrEqual(bFav!.y + bFav!.height);
-            if (!mobile) {
-                const playersBox = await builtinModal.locator('.platform-details-players').boundingBox();
-                const authorBox = await builtinModal.locator('.platform-details-heading .platform-details-author').boundingBox();
-                expect(authorBox!.x).toBeGreaterThanOrEqual(playersBox!.x + playersBox!.width);
-            } else {
-                const primaryBtnBox = await builtinModal.locator('.platform-details-primary button').first().boundingBox();
-                expect(primaryBtnBox!.x + primaryBtnBox!.width).toBeLessThanOrEqual(bLike!.x + 1);
-                expect(bPrimary!.y).toBeGreaterThanOrEqual(0);
-            }
+            await expect(builtinModal.locator('.platform-details-heading .platform-details-author')).toHaveCount(0);
+            await expect(builtinModal.locator('.platform-details-actions .platform-details-author')).toBeVisible();
+            await expect.poll(async () => {
+                const close = await builtinModal.getByTestId('game-details-close-button').boundingBox();
+                const fav = await builtinModal.locator('.platform-details-favorite').boundingBox();
+                const like = await builtinModal.locator('.platform-details-like').boundingBox();
+                const author = await builtinModal.locator('.platform-details-actions .platform-details-author').boundingBox();
+                if (!close || !fav || !like || !author) return false;
+                const alignedRight = Math.abs(fav.x - close.x) <= 2
+                    && fav.y >= close.y + close.height
+                    && Math.abs(like.x - fav.x) <= 2
+                    && like.y >= fav.y + fav.height;
+                if (!alignedRight) return false;
+                if (!mobile) {
+                    const primaryBtn = await builtinModal.locator('.platform-details-primary button').first().boundingBox();
+                    return Boolean(primaryBtn && author.x >= primaryBtn.x + primaryBtn.width);
+                }
+                const primaryBtn = await builtinModal.locator('.platform-details-primary button').first().boundingBox();
+                return Boolean(primaryBtn && primaryBtn.x + primaryBtn.width <= like.x + 1 && author.x + author.width <= like.x + 1);
+            }).toBe(true);
             await settleSlowExternalImages(page, 3_500);
             await capture(page, `${tag}-自有游戏弹窗收藏点赞与作者位置`);
 

@@ -145,6 +145,8 @@ export interface PlayerState {
     piercingSpearPlays?: number;
     /** 调查选择放回牌库后，下一回合不能再使用调查。 */
     investigationBlockedRound?: number;
+    /** 本回合通过王之军势等创造并激活的临时卡牌实例ID；回合结束自动清除不进弃牌堆。 */
+    temporaryAttackIds?: string[];
     skills: SkillDefinition[];
 }
 
@@ -325,6 +327,8 @@ export type SkillPlayedEvent = GameEvent<'SKILL_PLAYED', { playerId: PlayerId; s
 export type FateAbilityUsedEvent = GameEvent<'FATE_ABILITY_USED', {playerId:PlayerId;skillId:string;usageKey?:string;manaSpent?:number}>;
 export type FateRidingChoiceRequestedEvent = GameEvent<'FATE_RIDING_CHOICE_REQUESTED', {playerId:PlayerId;skillId:string;round:number;generation:string;frameId:string}>;
 export type FateRidingCardsPlayedEvent = GameEvent<'FATE_RIDING_CARDS_PLAYED', {playerId:PlayerId;skillId:string;cardIds:string[];manaSpent:number}>;
+export type FateArmyChoiceRequestedEvent = GameEvent<'FATE_ARMY_CHOICE_REQUESTED', {playerId:PlayerId;skillId:string;round:number;generation:string;frameId:string}>;
+export type FateTemporaryAttacksCreatedEvent = GameEvent<'FATE_TEMPORARY_ATTACKS_CREATED', {playerId:PlayerId;skillId:string;cards:CardInstance[]}>;
 export type FateChariotDrawnEvent = GameEvent<'FATE_CHARIOT_DRAWN', {playerId:PlayerId;skillId:string;round:number;generation:string;frameId:string;locationId:'miyama'|'shinto';targetId:string;offered:EventCardDefinition[];deck:EventCardDefinition[];discard:EventCardDefinition[]}>;
 export type FateChariotResolvedEvent = GameEvent<'FATE_CHARIOT_RESOLVED', {playerId:PlayerId;locationId:'miyama'|'shinto';selected:EventCardDefinition;deck:EventCardDefinition[];discard:EventCardDefinition[]}>;
 export type FateInvestigationViewedEvent = GameEvent<'FATE_INVESTIGATION_VIEWED', {playerId:PlayerId;targetPlayerId:PlayerId;skillId:string;round:number;generation:string;frameId:string;offered:CardInstance[]}>;
@@ -376,7 +380,7 @@ export type FatePlayerEliminatedEvent = GameEvent<'FATE_PLAYER_ELIMINATED', {
     sourceId?: string;
 }>;
 
-export type CommandSpellUsedEvent = GameEvent<'COMMAND_SPELL_USED', { playerId: PlayerId; effect: 'mana' | 'battle' | 'move' }>;
+export type CommandSpellUsedEvent = GameEvent<'COMMAND_SPELL_USED', { playerId: PlayerId; effect: 'mana' | 'battle' | 'move' | 'copy' }>;
 
 export type FateDominationEvent =
     | GameEvent<'FATE_BATTLEFIELD_ATTACK_DECIDED', FateBattlefieldAttack & { placed: boolean }>
@@ -408,6 +412,8 @@ export type FateDominationEvent =
     | FateAbilityUsedEvent
     | FateRidingChoiceRequestedEvent
     | FateRidingCardsPlayedEvent
+    | FateArmyChoiceRequestedEvent
+    | FateTemporaryAttacksCreatedEvent
     | FateAbilityUnimplementedEvent
     | FateRuleModifierAttachedEvent
     | FateRuleModifierRemovedEvent

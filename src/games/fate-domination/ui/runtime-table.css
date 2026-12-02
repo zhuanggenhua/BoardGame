@@ -112,7 +112,7 @@
 .fd-self-pile-info { position:absolute; left:calc(100% + 12px); top:0; white-space:nowrap; z-index:30; background:#111a17f5; padding:10px; font-size:12px; }
 /* 技能上方的推进槽向内避让全局离开按钮，保留两者独立的点击区域。 */
 /* Anchored to the table, not the asynchronously sized skill-card zone. */
-.fd-phase-control { position:absolute; right:calc(var(--fd-hud-inline) + 64px); bottom:calc(var(--fd-hand-floor) + var(--fd-hand-card-width,120px) * 214 / 148 + 16px); z-index:25; display:flex; flex-direction:column; align-items:flex-end; gap:10px; width:max-content; max-width:240px; pointer-events:auto; }
+.fd-phase-control { position:absolute; right:calc(var(--fd-hud-inline) + 64px); bottom:calc(var(--fd-hand-floor) + var(--fd-hand-card-width,120px) * 214 / 148 + 36px); z-index:25; display:flex; flex-direction:column; align-items:flex-end; gap:10px; width:max-content; max-width:240px; pointer-events:auto; }
 .fd-phase-control .fd-runtime-primary { display:inline-grid; place-items:center; width:clamp(106px, 10vw, 158px); min-height:46px; padding:6px 10px; border-radius:3px; border:1px solid #eed38a; background:#a34e46; box-shadow:0 3px 12px #0008; color:#fff7e8; font-size:14px; font-weight:700; text-align:center; }
 .fd-phase-control .fd-runtime-primary:disabled { filter:grayscale(.7); opacity:.5; cursor:not-allowed; }
 .fd-phase-target-hint { padding:6px 8px; background:#121c19; color:#f1e4bb; font-size:13px; }
@@ -162,6 +162,10 @@
  .fd-phase-control { flex-direction:column; align-items:flex-end; gap:6px; }
 }
 
+.fd-copy-candidates { position:fixed; right:274px; top:88px; z-index:26; display:flex; align-items:flex-end; gap:10px; padding:28px 12px 10px; background:rgba(13,18,20,.92); border:1px solid rgba(103,215,240,.58); border-radius:4px; box-shadow:0 10px 26px #000b; pointer-events:auto; }
+.fd-copy-candidate-slot { position:relative; flex:0 0 112px; width:112px; }
+.fd-copy-candidate-slot > button:not(.fd-card-inspect) { width:100%; aspect-ratio:148/214; padding:0; border:0; background:transparent; cursor:pointer; outline:2px solid #67d7f0; outline-offset:1px; }
+.fd-copy-candidate-slot > button:not(.fd-card-inspect):hover { transform:translateY(-3px); outline-color:#bdf2ff; }
 @media(max-width:1023px) and (orientation:landscape) {
  .fd-runtime-table { min-height:0; height:100%; }
  .fd-runtime-table { --fd-hud-bottom:0px; }
@@ -186,3 +190,23 @@
 
 /* 淘汰贴在头像本体，仍能辨认原御主与隐藏从者。 */
 .fd-avatar-elimination { position:absolute; z-index:2; left:-3px; top:27px; width:76px; height:3px; background:#ed4d59; transform:rotate(-39deg); pointer-events:none; }
+
+/* 测试态层隔离：仅隐藏非关联层，保留正常布局计算；正常玩家路径不设置该属性。 */
+.fd-runtime-table[data-fate-hide-scene="true"] .fd-runtime-map,
+.fd-runtime-table[data-fate-hide-scene="true"] .fd-runtime-map *,
+.fd-runtime-table[data-fate-hide-top="true"] .fd-runtime-top,
+.fd-runtime-table[data-fate-hide-top="true"] .fd-runtime-top *,
+.fd-runtime-table[data-fate-hide-rail="true"] .fd-runtime-player-rail,
+.fd-runtime-table[data-fate-hide-rail="true"] .fd-runtime-player-rail *,
+.fd-runtime-table[data-fate-hide-self="true"] .fd-self-dock,
+.fd-runtime-table[data-fate-hide-self="true"] .fd-self-dock *,
+.fd-runtime-table[data-fate-hide-hand="true"] .fd-runtime-hand-grid,
+.fd-runtime-table[data-fate-hide-hand="true"] .fd-runtime-hand-grid *,
+.fd-runtime-table[data-fate-hide-hand="true"] .fd-phase-control,
+.fd-runtime-table[data-fate-hide-hand="true"] .fd-phase-control *,
+.fd-runtime-table[data-fate-hide-hand="true"] .fd-field-attack-choice,
+.fd-runtime-table[data-fate-hide-hand="true"] .fd-field-attack-choice * {
+ visibility:hidden !important;
+ opacity:0 !important;
+ pointer-events:none !important;
+}

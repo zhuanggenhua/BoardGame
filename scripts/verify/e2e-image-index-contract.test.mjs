@@ -66,20 +66,24 @@ const makeFixture = ({ descriptions, stages = ['前态', '中态', '后态'] }) 
     return { root, manifestPath };
 };
 
-test('最终 E2E 证据要求中文说明且具备前中后', () => {
-    const fixture = makeFixture({ descriptions: ['目标对象在前态可见', '真实交互窗口在中态可见', '结果对象在后态稳定可见'] });
+test('最终 E2E 证据要求以中文为主的画面说明（允许大明 VP / HUD 等专有名词）且具备前中后', () => {
+    const fixture = makeFixture({ descriptions: ['大明 VP 0 与顶部 HUD 在前态可见', '真实交互窗口在中态可见', '结果对象在后态稳定可见'] });
     const manifest = JSON.parse(readFileSync(fixture.manifestPath, 'utf8'));
     assert.doesNotThrow(() => validateE2EImageIndex({ manifest, manifestPath: fixture.manifestPath, projectRoot: fixture.root }));
 });
 
-test('英文、夹带英文字母或缺中态的索引不能通过最终 PASS', () => {
+test('英文散文、夹带非专有英文、文件名 slug 或缺中态的索引不能通过最终 PASS', () => {
     const english = makeFixture({ descriptions: ['Before state', 'During state', 'After state'] });
     const englishManifest = JSON.parse(readFileSync(english.manifestPath, 'utf8'));
     assert.throws(() => validateE2EImageIndex({ manifest: englishManifest, manifestPath: english.manifestPath, projectRoot: english.root }), /必须用中文/);
 
     const mixedLanguage = makeFixture({ descriptions: ['目标对象 before', '真实交互窗口在中态可见', '结果对象在后态稳定可见'] });
     const mixedLanguageManifest = JSON.parse(readFileSync(mixedLanguage.manifestPath, 'utf8'));
-    assert.throws(() => validateE2EImageIndex({ manifest: mixedLanguageManifest, manifestPath: mixedLanguage.manifestPath, projectRoot: mixedLanguage.root }), /不得包含英文字母/);
+    assert.throws(() => validateE2EImageIndex({ manifest: mixedLanguageManifest, manifestPath: mixedLanguage.manifestPath, projectRoot: mixedLanguage.root }), /只允许专有名词/);
+
+    const filenameSlug = makeFixture({ descriptions: ['前态截图 00-frontier-goal.png', '真实交互窗口在中态可见', '结果对象在后态稳定可见'] });
+    const filenameManifest = JSON.parse(readFileSync(filenameSlug.manifestPath, 'utf8'));
+    assert.throws(() => validateE2EImageIndex({ manifest: filenameManifest, manifestPath: filenameSlug.manifestPath, projectRoot: filenameSlug.root }), /不得包含文件名/);
 
     const missingMiddle = makeFixture({
         descriptions: ['前态目标对象可见', '后态结果对象稳定可见'],

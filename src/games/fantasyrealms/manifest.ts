@@ -19,7 +19,7 @@ const entry: GameManifestEntry = {
     playerOptions: [2, 3, 4, 5, 6],
     setupOptions: buildFantasyRealmsSetupOptions(),
     bestPlayers: [3, 4],
-    tags: ['card_driven', 'set_collection', 'fantasy'],
+    tags: ['card_driven', 'set_collection', 'fantasy', 'euro', 'mode-competitive'],
     mobileProfile: 'landscape-adapted',
     preferredOrientation: 'landscape',
     mobileLayoutPreset: 'board-shell',

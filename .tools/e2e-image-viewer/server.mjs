@@ -569,9 +569,11 @@ const findIndexFiles = (dirPath) => {
   // 当前目录的正式索引就是该图组真相，避免每次请求扫描整个游戏历史并阻塞健康检查。
   const canonicalIndex = path.join(dirPath, ".e2e-image-index.json");
   if (existsSync(canonicalIndex)) return [canonicalIndex];
+  const sourceReviewIndex = path.join(dirPath, "source-review-manifest.json");
+  if (existsSync(sourceReviewIndex)) return [sourceReviewIndex];
 
   const results = [];
-  const acceptedNames = new Set([".e2e-image-index.json", "image-index.json", "label-source-manifest.json"]);
+  const acceptedNames = new Set([".e2e-image-index.json", "source-review-manifest.json", "image-index.json", "label-source-manifest.json"]);
 
   const walk = (currentDir) => {
     if (results.length >= MAX_INDEX_FILES) return;

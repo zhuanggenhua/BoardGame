@@ -1,0 +1,54 @@
+{
+  "kind": "html",
+  "renderer": "html",
+  "exports": ["html"],
+  "title": "山屋惊魂交互重构设计稿（当前工作稿）",
+  "supportingFiles": [
+    "design-preflight.md"
+  ],
+  "metadata": {
+    "gameId": "betrayal",
+    "artifactKind": "open-design-artifact-candidate",
+    "humanReview": "pending-user-approval",
+    "implementationBlocked": true,
+    "currentArtifact": "index.html",
+    "currentExportDir": "test-results/evidence-screenshots/betrayal/open-design-current",
+    "states": [
+      {
+        "id": "explore",
+        "file": "01-日常探索与地图直选.png",
+        "title": "01 · 日常探索与地图直选"
+      },
+      {
+        "id": "heal",
+        "file": "02-使用物品选目标与轨道直映预览.png",
+        "title": "02 · 使用物品：地图直选目标与左侧轨道直接预览"
+      },
+      {
+        "id": "trade",
+        "file": "03-同房交易双栏贴底直选.png",
+        "title": "03 · 同房交易：己方持有区与对方牌排直接点选"
+      },
+      {
+        "id": "attack-weapon",
+        "file": "04-攻击目标与持有区武器直选.png",
+        "title": "04 · 攻击声明：持有区武器牌本体直选（含下回合可用标）"
+      },
+      {
+        "id": "attack-reward",
+        "file": "05-攻击胜出牌面直偷与伤害抉择.png",
+        "title": "05 · 攻击胜出：防守方牌面直接点击偷取或改伤"
+      },
+      {
+        "id": "damage",
+        "file": "06-伤害分配轨道内联直调.png",
+        "title": "06 · 伤害分配：左侧属性轨内联加减与落点直显"
+      },
+      {
+        "id": "explore-precheck",
+        "file": "07-探索前圣符神像就地声明.png",
+        "title": "07 · 探索前声明：开放牌桌可读大卡与单列选项"
+      }
+    ]
+  }
+}

@@ -69,6 +69,24 @@ function normalizeEvidencePath(value: string): string {
   return value.replace(/\\/g, "/");
 }
 
+function sampleGifFrames(
+  frames: readonly BetrayalDynamicEvidenceFrame[],
+  maxFrames = 48,
+): BetrayalDynamicEvidenceFrame[] {
+  if (frames.length <= maxFrames) {
+    return [...frames];
+  }
+  const indices = new Set<number>([0, frames.length - 1]);
+  const interiorCount = maxFrames - 2;
+  for (let slot = 1; slot <= interiorCount; slot += 1) {
+    const ratio = slot / (interiorCount + 1);
+    indices.add(Math.min(frames.length - 1, Math.max(0, Math.round(ratio * (frames.length - 1)))));
+  }
+  return [...indices]
+    .sort((left, right) => left - right)
+    .map((index) => frames[index]!);
+}
+
 async function writeAnimatedGif(
   frames: readonly BetrayalDynamicEvidenceFrame[],
   outputPath: string,
@@ -76,9 +94,10 @@ async function writeAnimatedGif(
   if (frames.length < 2) {
     throw new Error(`Betrayal 动态证据 GIF 至少需要两张真实过程帧：${outputPath}`);
   }
+  const sampledFrames = sampleGifFrames(frames);
 
   const resizedFrames = await Promise.all(
-    frames.map(async (frame) =>
+    sampledFrames.map(async (frame) =>
       sharp(frame.path)
         .resize({ width: 1280, withoutEnlargement: true })
         .removeAlpha()
@@ -113,17 +132,17 @@ async function writeAnimatedGif(
     frame.data.copy(stackedFrames, index * frame.data.length);
   });
 
-  const observedIntervalsMs = frames
+  const observedIntervalsMs = sampledFrames
     .slice(1)
     .map((frame, index) =>
-      Math.max(1, frame.capturedAtMs - frames[index]!.capturedAtMs),
+      Math.max(1, frame.capturedAtMs - sampledFrames[index]!.capturedAtMs),
     )
     .filter((value) => Number.isFinite(value));
   const fallbackDelayMs = observedIntervalsMs.length
     ? observedIntervalsMs[Math.floor(observedIntervalsMs.length / 2)]!
     : 100;
-  const frameDelaysMs = frames.map((frame, index) => {
-    const nextFrame = frames[index + 1];
+  const frameDelaysMs = sampledFrames.map((frame, index) => {
+    const nextFrame = sampledFrames[index + 1];
     const observedDelay = nextFrame
       ? nextFrame.capturedAtMs - frame.capturedAtMs
       : fallbackDelayMs;
@@ -144,8 +163,8 @@ async function writeAnimatedGif(
       loop: 0,
       delay: frameDelaysMs,
       colours: 256,
-      reuse: false,
-      effort: 7,
+      reuse: true,
+      effort: 4,
       dither: 0.35,
       keepDuplicateFrames: true,
     })
@@ -153,11 +172,11 @@ async function writeAnimatedGif(
 
   const metadata = await sharp(outputPath, { animated: true }).metadata();
   const pages = metadata.pages ?? 0;
-  if (pages !== frames.length || metadata.pageHeight !== height) {
+  if (pages !== sampledFrames.length || metadata.pageHeight !== height) {
     throw new Error(
       [
         "Betrayal 动态证据 GIF 没有保留真实采样帧",
-        `expectedPages=${frames.length}`,
+        `expectedPages=${sampledFrames.length}`,
         `actualPages=${pages}`,
         `pageHeight=${metadata.pageHeight ?? "unknown"}`,
       ].join("\n"),
@@ -188,8 +207,11 @@ async function moveStableDirectory(stagingDir: string, stableDir: string): Promi
 export function createBetrayalDynamicEvidenceRecorder(options: {
   stableDir: string;
   page?: Page;
+  enabled?: boolean;
+  manifestFileName?: string;
 }): BetrayalDynamicEvidenceRecorder {
-  const enabled = shouldRecord();
+  const enabled = options.enabled ?? shouldRecord();
+  const manifestFileName = options.manifestFileName ?? "外星几何-动态流畅性-PASS.json";
   const stableDir = options.stableDir;
   if (!enabled) {
     return {
@@ -372,7 +394,7 @@ export function createBetrayalDynamicEvidenceRecorder(options: {
     const absoluteScreenshotPaths = options.screenshots.map((screenshot) =>
       join(process.cwd(), screenshot),
     );
-    const manifestPath = join(stagingDir, "外星几何-动态流畅性-PASS.json");
+    const manifestPath = join(stagingDir, manifestFileName);
     const manifest = {
       verdict: "PASS",
       scope: "current-user-request",
@@ -437,7 +459,7 @@ export function createBetrayalDynamicEvidenceRecorder(options: {
     await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
     await moveStableDirectory(stagingDir, stableDir);
 
-    const promotedManifestPath = join(stableDir, "外星几何-动态流畅性-PASS.json");
+    const promotedManifestPath = join(stableDir, manifestFileName);
     const promotedMediaPaths = mediaPaths.map((path) => join(stableDir, path));
     return {
       manifestPath: promotedManifestPath,

@@ -11,6 +11,8 @@
     "fieldAttackChoice": {"place":"放置在战场","close":"关闭此牌"},
     "investigationChoice": {"label":"调查手牌","prompt":"点一张牌放回 {{name}} 的牌库顶","empty":"{{name}}没有手牌","card":"放回牌库顶 {{name}}","keep":"保留手牌","done":"完成","target":"调查 {{name}}","chooseTarget":"选择要调查的玩家"},
     "chariotChoice": {"label":"选择神威车轮事件","prompt":"选择一张事件牌放入{{location}}","card":"选择事件 {{name}}"},
+    "armyChoice": {"label":"王之军势临时基础攻击","title":"王之军势 · 创造 5 张临时基础攻击","addCard":"增加 {{name}}","decrease":"减少 {{name}}","increase":"增加 {{name}}","cardCount":"{{count}} 张","cancel":"取消","confirm":"激活 {{count}} 张"},
+    "copyChoice": {"cancel":"取消","selfBonus":"+3 威力","gloryCost":"1令咒 · 费{{from}}→{{to}}","copied":"复制","copiedBonus":"复制 · 威+3","selectTarget":"选择复制 {{name}}"},
     "board": {
       "cancelDeployment": "取消部署",
       "cancelMovement": "取消移动",
@@ -98,6 +100,8 @@
         "decrease": "魔力消耗降低至 {{current}}"
       },
       "residual": "残留",
+      "temporaryBadge": "临时",
+      "aboveCancel": "取消",
       "skillAction": "{{action}} {{name}}",
       "skillCards": "技能牌",
       "totalPower": "合计威力"
@@ -278,6 +282,8 @@
     "riding": "选择坐骑召唤手牌",
     "ridingPlayed": "通过骑乘追加攻击牌",
     "chariotResolved": "通过神威车轮替换事件牌",
+    "armyResolved": "发动王之军势，创造 5 张临时基础攻击",
+    "copyResolved": "复制卡牌效果：{{name}}",
     "investigationResolved": "结束调查",
     "restoreSeal": "战后恢复一枚令咒",
     "fieldPlaced": "将攻击牌放置于战场",
@@ -351,6 +357,9 @@
     "skillNotActive": "这张技能牌需要先明置打出，才能发动。",
     "soleBattleOpponentRequired": "同一战场恰有一名对手时才能发动。",
     "climaxRoundRequired": "只能在高潮回合发动。",
+    "noCommandSpells": "没有可用的令咒。",
+    "copyTargetRequired": "请选择要复制的合法卡牌。",
+    "copyTargetInvalid": "该卡牌不能作为本次复制目标。",
     "abilityNotImplemented": "该能力尚未实现。",
     "eventTargetRequired": "所在地点没有可替换的事件，或可抽取的事件牌不足。",
     "investigationTargetRequired": "请选择要调查的玩家。",

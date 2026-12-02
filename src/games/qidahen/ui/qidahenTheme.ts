@@ -21,6 +21,11 @@ export const UI_STYLE = {
     soot: '#1f1812',
     shadow: 'rgba(56,35,15,0.24)',
     shadowSoft: 'rgba(56,35,15,0.14)',
+    goldRim: '#c5a060',
+    goldRimSoft: 'rgba(197,160,96,0.42)',
+    ebonyInk: '#1b130c',
+    cinnabarBright: '#a93728',
+    cinnabarRim: '#f3d29b',
 } as const;
 
 export const UI_SURFACE = {
@@ -39,6 +44,31 @@ export const UI_SURFACE = {
     hardShadow: '0 4px 0 rgba(58,37,17,0.22), 0 12px 20px rgba(58,37,17,0.18)',
     inkInset: 'inset 0 0 0 1px rgba(255,245,218,0.52), inset 0 -2px 0 rgba(77,56,32,0.12), inset 0 1px 0 rgba(93,67,39,0.08)',
     inkLine: 'inset 0 0 0 1px rgba(49,35,21,0.18)',
+    imperialRibbon: [
+        'linear-gradient(180deg, rgba(44,31,20,0.94) 0%, rgba(24,17,11,0.92) 100%)',
+        'radial-gradient(circle at 18% 0%, rgba(210,183,117,0.14), transparent 48%)',
+    ].join(', '),
+    imperialChip: 'linear-gradient(180deg, rgba(58,42,27,0.72) 0%, rgba(33,23,15,0.76) 100%)',
+    imperialChipActive: [
+        'linear-gradient(180deg, rgba(114,42,30,0.92) 0%, rgba(62,25,18,0.94) 100%)',
+        'radial-gradient(circle at 14% 20%, rgba(243,210,155,0.16), transparent 46%)',
+    ].join(', '),
+    ebonyDrawer: [
+        'linear-gradient(180deg, rgba(42,30,20,0.96) 0%, rgba(23,16,11,0.95) 100%)',
+        'radial-gradient(circle at 16% 8%, rgba(210,183,117,0.14), transparent 42%)',
+    ].join(', '),
+    ebonyHeader: 'linear-gradient(180deg, rgba(54,38,24,0.98) 0%, rgba(34,24,16,0.98) 100%)',
+    parchmentOption: 'linear-gradient(180deg, rgba(249,240,214,0.97) 0%, rgba(232,213,170,0.96) 100%)',
+    parchmentOptionSelected: 'linear-gradient(180deg, rgba(243,210,151,0.98) 0%, rgba(216,174,104,0.96) 100%)',
+    cinnabarCta: [
+        'linear-gradient(180deg, #b44030 0%, #8e2c20 100%)',
+        'radial-gradient(circle at 20% 15%, rgba(255,222,168,0.16), transparent 42%)',
+    ].join(', '),
+    ghostBronzeBtn: 'linear-gradient(180deg, rgba(31,23,18,0.94) 0%, rgba(20,14,10,0.96) 100%)',
+    commandRailBtn: 'linear-gradient(180deg, rgba(28,19,14,0.96) 0%, rgba(20,13,9,0.98) 100%)',
+    commandRailBtnFocused: 'linear-gradient(180deg, rgba(56,39,24,0.96) 0%, rgba(34,23,14,0.98) 100%)',
+    cinnabarStitchActive: 'linear-gradient(180deg, #c14130 0%, #9b2d1f 100%)',
+    lacquerPanel: 'rgba(20, 12, 9, 0.94)',
     mapPanel: [
         'linear-gradient(180deg, rgba(56,39,24,0.88) 0%, rgba(28,20,13,0.82) 100%)',
         'radial-gradient(circle at 16% 12%, rgba(231,197,126,0.16), transparent 36%)',

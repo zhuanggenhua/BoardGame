@@ -1,0 +1,131 @@
+.fd-army-choice {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  z-index: 26;
+  display: grid;
+  gap: 12px;
+  padding: 14px 18px;
+  background: rgba(13, 18, 20, 0.94);
+  border: 1px solid rgba(238, 211, 138, 0.72);
+  border-radius: 4px;
+  box-shadow: 0 14px 36px #000d;
+  color: #f7e8bd;
+}
+
+.fd-army-choice-head strong {
+  display: block;
+  font-size: 15px;
+  color: #f0cf7b;
+}
+
+.fd-army-choice-cards {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+}
+
+.fd-army-choice-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.fd-army-card-shell {
+  position: relative;
+  width: clamp(118px, 11vw, 152px);
+}
+
+.fd-army-card-btn {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  outline: 2px solid #e5cc86;
+  outline-offset: 1px;
+  transition: transform 0.14s ease, outline-color 0.14s ease;
+}
+
+.fd-army-card-btn:hover,
+.fd-army-card-btn:focus-visible {
+  transform: translateY(-3px);
+  outline-color: #fff0b5;
+  outline-offset: 2px;
+}
+
+.fd-army-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fd-army-step-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 2px;
+  border: 1px solid rgba(238, 211, 138, 0.55);
+  background: rgba(20, 26, 28, 0.92);
+  color: #f4ebd8;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.fd-army-step-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.fd-army-step-count {
+  min-width: 38px;
+  text-align: center;
+  font-weight: 700;
+  color: #f0cf7b;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fd-army-choice-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.fd-army-cancel {
+  min-width: 68px;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 3px;
+  border: 1px solid rgba(238, 211, 138, 0.48);
+  background: rgba(15, 21, 22, 0.92);
+  color: #dfd4be;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fd-army-cancel:hover {
+  border-color: #eed38a;
+  color: #f4ebd8;
+}
+
+.fd-army-confirm {
+  min-width: 112px;
+  min-height: 40px;
+  padding: 6px 14px;
+  border-radius: 3px;
+  border: 1px solid #eed38a;
+  background: #a34e46;
+  color: #fff7e8;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.fd-army-confirm:disabled {
+  filter: grayscale(0.75);
+  opacity: 0.45;
+  cursor: not-allowed;
+}

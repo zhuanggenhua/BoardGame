@@ -2,6 +2,7 @@ import { createFateInformationBoundarySystem } from './domain/informationBoundar
 import type { LocalRuntimeControlResolver } from '../../engine/transport/followCurrentTurnPlayer';
 import { createFatePostBattleChoiceSystems, createFatePostBattleInteraction, isFatePostBattleChoice } from './domain/postBattleChoice';
 import { createFateRidingChoiceSystems, createFateRidingInteraction } from './domain/ridingChoice';
+import { createFateArmyChoiceSystems, createFateArmyInteraction } from './domain/armyChoice';
 import { createFateChariotChoiceSystems, createFateChariotInteraction } from './domain/chariotChoice';
 import { createFateInvestigationChoiceSystems, createFateInvestigationInteraction } from './domain/investigationChoice';
 import { createFateFieldAttackSystems, createFateFieldAttackInteraction } from './domain/battlefieldAttacks';
@@ -18,11 +19,13 @@ import { FATE_DOMINATION_COMMANDS } from './domain/types';
 import { FATE_LOG_COMMANDS, FATE_UNDO_COMMANDS, formatFateActionLog } from './actionLog';
 
 const [fateRidingChoiceGuard, fateRidingChoiceResolution] = createFateRidingChoiceSystems();
+const [fateArmyChoiceGuard, fateArmyChoiceResolution] = createFateArmyChoiceSystems();
 const [fateChariotGuard, fateChariotResolution] = createFateChariotChoiceSystems();
 const [fateInvestigationGuard, fateInvestigationResolution] = createFateInvestigationChoiceSystems();
 const systems = [
     ...createFateFieldAttackSystems(),
     fateRidingChoiceGuard,
+    fateArmyChoiceGuard,
     fateChariotGuard,
     fateInvestigationGuard,
     ...createBaseSystems<FateDominationCore>({
@@ -31,9 +34,10 @@ const systems = [
     }),
     ...createFatePostBattleChoiceSystems(),
     fateRidingChoiceResolution,
+    fateArmyChoiceResolution,
     fateChariotResolution,
     fateInvestigationResolution,
-    createTimingOpportunitySystem(FateDominationDomain, { choiceRequestInteraction: ({opportunity}) => createFateRidingInteraction(opportunity) ?? createFateChariotInteraction(opportunity) ?? createFateInvestigationInteraction(opportunity) ?? createFateFieldAttackInteraction(opportunity) ?? createFatePostBattleInteraction(opportunity) }),
+    createTimingOpportunitySystem(FateDominationDomain, { choiceRequestInteraction: ({opportunity}) => createFateRidingInteraction(opportunity) ?? createFateArmyInteraction(opportunity) ?? createFateChariotInteraction(opportunity) ?? createFateInvestigationInteraction(opportunity) ?? createFateFieldAttackInteraction(opportunity) ?? createFatePostBattleInteraction(opportunity) }),
     createFatePrivacySystem(),
     createFateInformationBoundarySystem(),
     createResolutionFrameSystem<FateDominationCore>({

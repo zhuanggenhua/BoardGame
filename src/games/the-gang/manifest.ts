@@ -14,7 +14,7 @@ const entry: GameManifestEntry = {
     allowLocalMode: false,
     playerOptions: [3, 4, 5, 6, 7, 8, 9, 10],
     bestPlayers: [4, 5, 6],
-    tags: ['card_driven', 'cooperative', 'poker'],
+    tags: ['card_driven', 'cooperative', 'poker', 'party', 'mode-cooperative'],
     mobileProfile: 'landscape-adapted',
     preferredOrientation: 'landscape',
     mobileLayoutPreset: 'board-shell',
