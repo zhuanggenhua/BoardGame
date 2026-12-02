@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialSystemState, createSeededRandom, executePipeline } from '../../../engine';
+import {
+    cancelPrompt,
+    createRespondToPromptCommand,
+    getCurrentInteractionSummary,
+    getPromptOptions,
+} from '../../../engine/testing/interactionTestFacade';
 import type { Command, MatchState } from '../../../engine/types';
 import { FATE_SERVANT_BY_ID } from '../data';
 import { DEMO_SITUATIONS } from '../data/demo-data';
@@ -68,18 +74,14 @@ describe('伊斯坎达尔王之军势 sc_iskandar_np', () => {
         const game = setupIskandarArmy('army-cancel-rollback');
         game.apply({ type: 'PLAY_SKILL', playerId: '0', payload: { skillId: game.armySkill.id } });
 
-        const interaction = game.state.sys.interaction.current;
-        expect(isFateArmyChoice(interaction)).toBe(true);
-        expect(interaction?.data.sourceId).toBe(FATE_ARMY_CHOICE);
-        expect(interaction?.data.options).toHaveLength(FATE_ARMY_COUNT + 1);
+        const summary = getCurrentInteractionSummary(game.state);
+        expect(isFateArmyChoice({ kind: summary.kind, data: { sourceId: summary.sourceId } } as never)).toBe(true);
+        expect(summary.sourceId).toBe(FATE_ARMY_CHOICE);
+        expect(getPromptOptions(game.state)).toHaveLength(FATE_ARMY_COUNT + 1);
         expect(game.state.core.players['0'].mana).toBe(10);
 
-        const cancel = game.apply({
-            type: 'SYS_INTERACTION_CANCEL',
-            playerId: '0',
-            payload: { interactionId: interaction!.id },
-        });
-        expect(cancel.state.sys.interaction.current).toBeUndefined();
+        const cancel = game.apply(cancelPrompt(game.state, { playerId: '0' }));
+        expect(getCurrentInteractionSummary(cancel.state).id).toBeUndefined();
         expect(cancel.state.core.players['0'].mana).toBe(10);
         expect(cancel.state.core.players['0'].usedAbilityIds).toEqual([]);
         expect(cancel.state.core.players['0'].temporaryAttackIds ?? []).toEqual([]);
@@ -88,13 +90,11 @@ describe('伊斯坎达尔王之军势 sc_iskandar_np', () => {
     it('确认创造 5 张临时基础攻击后，扣费、立刻激活、参与威力结算并在回合结束彻底消失', () => {
         const game = setupIskandarArmy('army-confirm-and-cleanup');
         game.apply({ type: 'PLAY_SKILL', playerId: '0', payload: { skillId: game.armySkill.id } });
-        const interactionId = game.state.sys.interaction.current!.id;
 
-        game.apply({
-            type: 'SYS_INTERACTION_RESPOND',
+        game.apply(createRespondToPromptCommand(game.state, {
             playerId: '0',
-            payload: { interactionId, optionId: '3' },
-        });
+            optionId: '3',
+        }));
 
         const actor = game.state.core.players['0'];
         expect(actor.mana).toBe(10);
