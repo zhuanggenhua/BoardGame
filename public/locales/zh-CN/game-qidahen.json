@@ -256,7 +256,11 @@
       "drawPile": "朝鲜牌库",
       "discardPile": "朝鲜弃牌"
     },
+    "chronology": {
+      "toggleLabel": "纪年卡 ({{count}})"
+    },
     "actions": {
+      "commandRailTitle": "军令枢要",
       "tooltipHeader": "功能说明",
       "tooltipCost": "花费 {{cost}}",
       "primaryStageTagWheel": "轮盘",

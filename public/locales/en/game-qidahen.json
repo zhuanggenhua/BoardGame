@@ -256,7 +256,11 @@
       "drawPile": "Korea draw pile",
       "discardPile": "Korea discard pile"
     },
+    "chronology": {
+      "toggleLabel": "Chronology ({{count}})"
+    },
     "actions": {
+      "commandRailTitle": "Command Rail",
       "tooltipHeader": "Action Details",
       "tooltipCost": "Cost {{cost}}",
       "primaryStageTagWheel": "Wheel Action",
