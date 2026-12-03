@@ -45,7 +45,7 @@ Web 内容更新默认走 `embedded + OTA / Live Update`。原生插件、权限
 - 运行时插件：`@capgo/capacitor-updater`。
 - 发布源：服务器素材主源 `official/app-updates/android/<channel>/...`。
 - Android OTA 采用非强制更新；自动检查后台准备，计划在下次启动生效，右下角手动检查可立即更新。
-- 更新取消后不得继续激活或重启；旧客户端过渡必须单独验证。
+- 更新取消后不得继续激活或重启。
 - 每次原生启动尽早调用 `notifyAppReady()`，避免插件回滚已下载 bundle。
 - 软件包与游戏素材的边界见 [asset-pipeline](../.spec/knowledge/standards/asset-pipeline.md#ota-与-android)。
 
