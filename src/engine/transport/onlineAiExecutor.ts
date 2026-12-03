@@ -43,6 +43,7 @@ type OnlineAiCommandSequenceMatch = {
     getRandomCursor: () => number;
     lastCommandPlayerId: string | null;
     lastBroadcastedViews: { clear: () => void };
+    lastBroadcastedStateIDs?: { clear: () => void };
     lastCommandFailureReason: string | null;
 };
 
@@ -89,6 +90,7 @@ export async function executeOnlineAiCommandSequence(args: {
         match.getRandomCursor = trackedRandom.getCursor;
         match.lastCommandPlayerId = snapshotLastCommandPlayerId;
         match.lastBroadcastedViews.clear();
+        match.lastBroadcastedStateIDs?.clear();
         await args.persistState({
             G: snapshotState,
             _stateID: snapshotStateID,

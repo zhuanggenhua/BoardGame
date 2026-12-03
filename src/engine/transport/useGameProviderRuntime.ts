@@ -67,17 +67,6 @@ function canDeferCommandWaitingForPreviousStep(type: string): boolean {
     return shouldSerializeCommand(type);
 }
 
-function resolveExpectedStateIDForSingleCommand(args: {
-    lastStateID: number | null;
-    precedingPendingCount: number;
-}): number | undefined {
-    if (typeof args.lastStateID !== 'number') {
-        return undefined;
-    }
-    // 前置版本只包括本次派发前已有的命令；当前命令尚未由服务端执行。
-    return args.lastStateID + args.precedingPendingCount;
-}
-
 type DeferredCommand = {
     type: string;
     payload: unknown;
@@ -89,6 +78,7 @@ type PendingTransportCommand = DeferredCommand & {
     commandId: string;
     sequence: number;
     timedOut?: boolean;
+    recoveryRequested?: boolean;
 };
 
 export function useGameProviderRuntime(args: {
@@ -135,6 +125,8 @@ export function useGameProviderRuntime(args: {
     const batcherRef = useRef<CommandBatcher | null>(null);
     const batchSeqRef = useRef(0);
     const lastConfirmedStateIDRef = useRef<number | null>(null);
+    // 已交给传输层的命令占用的下一个版本，不包括仍在批处理队列里的命令。
+    const nextTransportStateIDRef = useRef<number | null>(null);
     const commandDispatchBlockedUntilSyncRef = useRef(false);
     const inFlightSerializedCommandTypeRef = useRef<string | null>(null);
     const deferredSerializedCommandRef = useRef<DeferredCommand | null>(null);
@@ -220,6 +212,7 @@ export function useGameProviderRuntime(args: {
     }, []);
 
     const resetOptimisticProviderRuntime = useCallback((): boolean => {
+        nextTransportStateIDRef.current = null;
         optimisticEngineRef.current?.reset();
         setRollbackSignal((prev) => ({
             watermark: null,
@@ -238,6 +231,7 @@ export function useGameProviderRuntime(args: {
     }, []);
 
     const rollbackOptimisticRenderAndResync = useCallback(() => {
+        nextTransportStateIDRef.current = null;
         commandDispatchBlockedUntilSyncRef.current = true;
         inFlightSerializedCommandTypeRef.current = null;
         clearDeferredSerializedCommand();
@@ -257,17 +251,20 @@ export function useGameProviderRuntime(args: {
         if (!shouldRecoverFromRejectedCommandError(reason)) {
             return;
         }
+        for (const pending of pendingTransportCommandsRef.current.values()) pending.recoveryRequested = true;
+        nextTransportStateIDRef.current = null;
         commandDispatchBlockedUntilSyncRef.current = true;
         inFlightSerializedCommandTypeRef.current = null;
         resetOptimisticProviderRuntime();
-        // 命令过期属于明确的权威竞争：立即打断可能卡住的普通同步重试，
-        // 让 UI 尽快回到服务端最新状态，而不是再等一个同步超时周期。
-        requestProviderResync(true);
+        // 客户端可能已因同一错误发起同步，复用该请求。
+        requestProviderResync();
     }, [requestProviderResync, resetOptimisticProviderRuntime]);
 
     const handleCommandResult = useCallback((commandId: string, accepted: boolean) => {
-        pendingTransportCommandsRef.current.delete(commandId);
-        if (!accepted) {
+        const pending = pendingTransportCommandsRef.current.get(commandId);
+        if (!pendingTransportCommandsRef.current.delete(commandId)) return;
+        if (!accepted && !pending?.recoveryRequested) {
+            nextTransportStateIDRef.current = null;
             // Uncorrelated command failures are synchronized but never replayed.
             requestProviderResync(true);
         }
@@ -276,6 +273,7 @@ export function useGameProviderRuntime(args: {
     const handleCommandRejected = useCallback((commandId: string, reason: 'stale_state') => {
         const command = pendingTransportCommandsRef.current.get(commandId);
         if (!command) return;
+        nextTransportStateIDRef.current = null;
         pendingTransportCommandsRef.current.delete(commandId);
         if ((command.retryCount ?? 0) >= 1) {
             commandDispatchBlockedUntilSyncRef.current = true;
@@ -297,6 +295,7 @@ export function useGameProviderRuntime(args: {
         // Refresh authority, but wait for an explicit correlated stale rejection before replay.
         const pending = pendingTransportCommandsRef.current.get(commandId);
         if (pending) pending.timedOut = true;
+        nextTransportStateIDRef.current = null;
         requestProviderResync(true);
     }, [requestProviderResync]);
 
@@ -333,7 +332,14 @@ export function useGameProviderRuntime(args: {
             ? client.sendCommand(type, payload, { commandId })
             : client.sendCommand(type, payload, { expectedStateID, commandId });
         if (!sent) pending.delete(commandId);
+        else if (expectedStateID !== undefined) nextTransportStateIDRef.current = expectedStateID + 1;
         return sent;
+    }, []);
+
+    const getNextTransportStateID = useCallback((client: GameTransportClient): number | undefined => {
+        const stateID = client.lastReceivedStateID;
+        if (typeof stateID !== 'number') return undefined;
+        return Math.max(stateID, nextTransportStateIDRef.current ?? stateID);
     }, []);
 
     useEffect(() => {
@@ -383,11 +389,7 @@ export function useGameProviderRuntime(args: {
                 if (!client) return false;
                 if (commands.length === 1) {
                     const command = commands[0];
-                    const pendingCount = optimisticEngineRef.current?.getPendingCommandCount?.() ?? 0;
-                    const lastStateID = client.lastReceivedStateID;
-                    const expectedStateID = typeof lastStateID === 'number'
-                        ? lastStateID + Math.max(0, pendingCount - 1)
-                        : undefined;
+                    const expectedStateID = getNextTransportStateID(client);
                     const sent = sendCommandWithIdentity(client, command.type, command.payload, expectedStateID, true);
                     if (!sent) {
                         rollbackOptimisticRenderAndResync();
@@ -395,17 +397,14 @@ export function useGameProviderRuntime(args: {
                     return sent;
                 } else {
                     const batchId = `b-${++batchSeqRef.current}`;
-                    const pendingCount = optimisticEngineRef.current?.getPendingCommandCount?.() ?? 0;
-                    const lastStateID = client.lastReceivedStateID;
-                    const expectedStateID = typeof lastStateID === 'number'
-                        ? lastStateID + Math.max(0, pendingCount - commands.length)
-                        : undefined;
+                    const expectedStateID = getNextTransportStateID(client);
                     const sent = client.sendBatch(batchId, commands, undefined, (reason) => {
                         recoverFromRejectedCommand(reason);
                         if (baseShouldForwardOnlineBatchRejectionToError(reason, shouldSilentlyRetryOnlineAiBatchRejection)) {
                             onErrorRef.current?.(reason);
                         }
                     }, { expectedStateID });
+                    if (sent && expectedStateID !== undefined) nextTransportStateIDRef.current = expectedStateID + commands.length;
                     if (!sent) {
                         rollbackOptimisticRenderAndResync();
                     }
@@ -418,7 +417,7 @@ export function useGameProviderRuntime(args: {
             batcher.destroy();
             batcherRef.current = null;
         };
-    }, [latencyConfig, recoverFromRejectedCommand, rollbackOptimisticRenderAndResync, sendCommandWithIdentity]);
+    }, [getNextTransportStateID, latencyConfig, recoverFromRejectedCommand, rollbackOptimisticRenderAndResync, sendCommandWithIdentity]);
 
     useEffect(() => {
         const client = new GameTransportClient({
@@ -512,6 +511,7 @@ export function useGameProviderRuntime(args: {
                     resetOptimisticProviderRuntime();
                 }
                 if (!connected) {
+                    nextTransportStateIDRef.current = null;
                     setFeedbackMetadata({ scopeId: matchId });
                     commandDispatchBlockedUntilSyncRef.current = false;
                     inFlightSerializedCommandTypeRef.current = null;
@@ -521,8 +521,20 @@ export function useGameProviderRuntime(args: {
             },
             onError: (error) => {
                 if (clientRef.current !== client) return;
+                if (error === 'sync_timeout') {
+                    nextTransportStateIDRef.current = null;
+                    inFlightSerializedCommandTypeRef.current = null;
+                }
                 recoverFromRejectedCommand(error);
                 onErrorRef.current?.(error);
+            },
+            onSyncSettled: () => {
+                if (clientRef.current !== client) return;
+                nextTransportStateIDRef.current = null;
+                commandDispatchBlockedUntilSyncRef.current = false;
+                inFlightSerializedCommandTypeRef.current = null;
+                flushStaleRejectedCommands();
+                flushDeferredSerializedCommand();
             },
             onCommandRejected: (commandId, reason) => {
                 if (clientRef.current === client) handleCommandRejected(commandId, reason);
@@ -570,6 +582,7 @@ export function useGameProviderRuntime(args: {
                 commandDispatchBlockedUntilSyncRef.current = false;
                 inFlightSerializedCommandTypeRef.current = null;
                 lastConfirmedStateIDRef.current = null;
+                nextTransportStateIDRef.current = null;
                 clientRef.current = null;
             }
         };
@@ -581,31 +594,41 @@ export function useGameProviderRuntime(args: {
     }, [adminToken]);
 
     useEffect(() => {
-        return onAppVisible(() => {
+        let focusEvent = false;
+        const markFocusEvent = () => {
+            focusEvent = true;
+        };
+        const clearFocusEvent = () => { focusEvent = false; };
+        window.addEventListener('focus', markFocusEvent, true);
+        const unsubscribe = onAppVisible(() => {
             const client = clientRef.current;
             if (!client) return;
+            if (focusEvent && client.isConnected) return;
             clearDeferredSerializedCommand();
             resetOptimisticProviderRuntime();
             requestProviderResync(true);
         });
+        window.addEventListener('focus', clearFocusEvent);
+        return () => {
+            window.removeEventListener('focus', markFocusEvent, true);
+            window.removeEventListener('focus', clearFocusEvent);
+            unsubscribe();
+        };
     }, [clearDeferredSerializedCommand, requestProviderResync, resetOptimisticProviderRuntime]);
 
     const dispatch = useCallback((type: string, payload: unknown, recordFeedbackTrace = true, retryCount = 0): boolean => {
         if (isSpectator) {
             return false;
         }
-        if (commandDispatchBlockedUntilSyncRef.current) {
+        const client = clientRef.current;
+        if (commandDispatchBlockedUntilSyncRef.current || !client?.canSendCommand()) {
+            if (client && !client.isSyncInFlight) requestProviderResync(true);
             notifyCommandWaitingForPreviousStep();
             return false;
         }
         const engine = optimisticEngineRef.current;
         if (inFlightSerializedCommandTypeRef.current === type) {
             deferCommandWaitingForPreviousStep(type, payload);
-            return false;
-        }
-        const client = clientRef.current;
-        if (!client?.canSendCommand()) {
-            notifyCommandWaitingForPreviousStep();
             return false;
         }
         if (type === TRANSPORT_BATCH_COMMAND) {
@@ -625,12 +648,17 @@ export function useGameProviderRuntime(args: {
                 return false;
             }
             const batchId = `b-${++batchSeqRef.current}`;
-            const sent = client.sendBatch(batchId, commands, undefined, (reason) => {
+            const expectedStateID = getNextTransportStateID(client);
+            const onRejected = (reason: string) => {
                 recoverFromRejectedCommand(reason);
                 if (baseShouldForwardOnlineBatchRejectionToError(reason, shouldSilentlyRetryOnlineAiBatchRejection)) {
                     onErrorRef.current?.(reason);
                 }
-            });
+            };
+            const sent = expectedStateID === undefined
+                ? client.sendBatch(batchId, commands, undefined, onRejected)
+                : client.sendBatch(batchId, commands, undefined, onRejected, { expectedStateID });
+            if (sent && expectedStateID !== undefined) nextTransportStateIDRef.current = expectedStateID + commands.length;
             if (!sent && engine) {
                 rollbackOptimisticRenderAndResync();
             }
@@ -652,7 +680,6 @@ export function useGameProviderRuntime(args: {
             && canSendWhileOptimisticPending(type, pendingCompanionCommandTypes),
         );
         const serialized = shouldSerializeCommand(type);
-        const precedingPendingCount = engine?.getPendingCommandCount?.() ?? 0;
         let shouldSend = true;
         let wasPredicted = false;
         if (engine && !sendWithoutPrediction) {
@@ -684,11 +711,7 @@ export function useGameProviderRuntime(args: {
         if (batcher && !sendWithoutPrediction) {
             sent = batcher.enqueue(type, payload);
         } else {
-            const lastStateID = client.lastReceivedStateID;
-            const expectedStateID = resolveExpectedStateIDForSingleCommand({
-                lastStateID,
-                precedingPendingCount,
-            });
+            const expectedStateID = getNextTransportStateID(client);
             sent = sendCommandWithIdentity(client, type, payload, expectedStateID, recordFeedbackTrace, retryCount);
         }
         if (!sent && engine && !batcher) {
@@ -708,7 +731,7 @@ export function useGameProviderRuntime(args: {
             });
         }
         return sent;
-    }, [deferCommandWaitingForPreviousStep, isSpectator, notifyCommandWaitingForPreviousStep, pendingCompanionCommandTypes, playerId, recoverFromRejectedCommand, rollbackOptimisticRenderAndResync, sendCommandWithIdentity]);
+    }, [deferCommandWaitingForPreviousStep, getNextTransportStateID, isSpectator, notifyCommandWaitingForPreviousStep, pendingCompanionCommandTypes, playerId, recoverFromRejectedCommand, requestProviderResync, rollbackOptimisticRenderAndResync, sendCommandWithIdentity]);
 
     const adminDebugDispatch = useCallback((type: string, payload: unknown): boolean => {
         if (!adminDebugAvailable) return false;

@@ -139,3 +139,23 @@ BGA 这里会要求演示中的确切落点和旋转方向，方向合法但与�
 - 对用户原始的缩放召唤问题复看 `e2e-1795764642498-9qpg3z` 原速录像：点区后扣费和光效可见，灰狼落稳后旧召唤指令仍停留约两秒，玩家难以知道为何不能继续。源码将召唤 `durationScale` 设为 2.4，通用组件注明该倍率用于延长 E2E 过程帧；现恢复正常倍率 1，并在教程等待召唤时改为“召唤正在结算”，提示避开召唤特效。新增真实缩放点击后的等待状态检查；教程领域测试 8 项通过。修改后需重录并按真实时间复审，不以测试时间代替玩家响应。
 - 恢复正常召唤时长后的桌面跑次 `e2e-1795766217527-8x2hab` 完成真实入口至第二十二回合退场、刷新及对手行动，来源身份检查通过；缩放召唤的真实特效 / 进行中提示及传送专项检查均通过。独立抽帧以选择状态变化为近似起点，约 0.2 秒出现召唤光、约 0.8 秒出现灰狼、约 2.6 秒出现下一提示，棋盘未见明显额外平移；帧采样不等于连续播放，时长为近似值。媒体仍待独立审查与较矮窗口当前版本复测。
 - 本轮较矮窗口重跑在浏览器启动前等待资源超时：日志报告可用内存 4.99 GB，低于本轮设置的 11 GB 启动余量；另有并行 E2E。该值不是项目统一运行下限。本次未进入教程，不能作为当前版本通过或具体教学步骤失败；旧版本通过不代表当前版本。桌面跑次保留 48 张筛选截图和 182 步行为记录，关键画面已有局部复核，整组视觉与连续动作未完成审查。按用户要求在桌面端到端完成后停止追加工作。
+
+## 2026-12-02 新规范对齐与第 16 版整体验收收口
+
+- **源码身份与规范对齐**：核对 2026-11-27 跑次 `e2e-1795766217527-8x2hab` 的 `source-identity.json` 发现相对当前仓库已有 34 个文件变更，作废旧通过记录并按更新规范清理教程实现与测试：
+  - `src/games/mage-wars/tutorial.ts`：移除全部 19 处 `avoidOverlapSelectors` 与已失效 `hudReadingRegions`，保留 `highlightTarget`、`tooltipAnchorTarget` 与 `tooltipArrow: 'anchor'`。
+  - `src/games/mage-wars/__tests__/tutorial.test.ts`：将旧 `avoidOverlapSelectors` 期望替换为对全步骤及呈现态均不得出现 `avoidOverlapSelectors` 的断言（9 passed）。
+  - `src/games/mage-wars/__tests__/tutorial-start.test.ts`：对齐当前第 1 回合计划阶段起始状态（2 passed）。
+  - `src/games/mage-wars/__tests__/Board.fx.test.tsx`：对齐当前 `durationScale: '1'`（85 passed）。
+  - 聚焦单测（`.tmp/mw-r16-20261202-unit.log`）总计 3 files / 96 tests passed，`npm run typecheck -- --pretty false`（`.tmp/mw-r16-20261202-typecheck.log`）exit 0。
+  - `e2e/mage-wars/helpers/tutorialOpening.ts` 与 `e2e/mage-wars/mage-wars-tutorial.e2e.ts`：移除 `overlaps` / `expectNoOverlap` / `separate` 重叠阻断检查与硬编码额外截图列表，改由 `e2e/mage-wars/tutorial-capture-contract.json` 单一白名单锁死 43 个桌面独特界面态 + 5 个较矮窗口独特界面态（共 48 态）；为避开紧凑高度下 `spell-card-reading` 中央 520px 图例对 FAB 的物理拦截，将 `settings` 规则释义查验调整至 `plan-summon` 步执行。
+- **双端真实入口实跑同源通过**：
+  - 较矮窗口（1366×768，`PW_RECORD_VIDEO=true`）：`e2e-1796205371889-jb74xk` -> `1 passed (6.1m)`，124 步完整行为链，5 个合同独特状态，`video.webm` 时长 `06:03.72`（1600×900）。
+  - 桌面端（1920×1080，`PW_RECORD_VIDEO=true`）：`e2e-1796205795298-f6fui5` -> `1 passed (12.1m)`，182 步完整行为链，43 个合同独特状态，第 22 回合退场并刷新等待女祭司 AI 实际施放治疗后回归可操作界面，`video.webm` 时长 `12:04.44`（1600×900）。
+  - 复核两跑次与当前工作区全部 1079 个受控文件 `sourceRevision: 0583d96be8fb349fa2b0167747c43d3cb99a30e4769f8cdb59484900caa8d1ae` 零差异（mismatches: 0）。
+- **逐图原图审查与连续真实视频复核**：
+  - 逐一打开并核查较矮窗口 5 张原图及桌面端全部 43 张原图：全部 48 张关键画面清晰完整，未发现越界、裁切、缺图或错误文案，逐一判定 `PASS`。
+  - 使用 `ffmpeg` 按真实时间切出桌面端缩放召唤（第 115–133 秒）、较矮窗口缩放召唤（第 125–160 秒）与桌面端九头蛇传送（第 598–616 秒）三段连续 `.webm` 切片逐段回看：缩放 70% 下镜头稳定无额外平移，“召唤正在结算”在点击后立即替代旧指令并与蓝光门户特效同步，落定后无缝切回下一引导；九头蛇传送期间“九头蛇正在传送”清晰替代原提示，伴随紫色跃迁特效落至独角兽区域且无旧提示残留。
+- **验收包与契约校验**：
+  - 正式证据目录已归档于 `evidence/mage-wars/tutorial-course-r16-20261202/`（43 张桌面原图 + 5 张较矮窗口原图 + 1 段桌面完整录屏 + 双端行为链与源码身份 + `visual-review.json` / `visual-review-all.json` / `baseline-review.json` / `.e2e-image-index.json` / `focused-pass-manifest.json`），独立复审与基线留档于 `evidence/mage-wars/tutorial-course-review-20261202.json` 与 `evidence/mage-wars/mw-course-original-baseline-20261202.json`。
+  - 运行 `npm run verify:e2e-evidence -- evidence/mage-wars/tutorial-course-r16-20261202/focused-pass-manifest.json` 通过：`E2E 证据验收通过: 49 张媒体, 2 条行为证据链（媒体为独特界面状态）, 49 张逐图视觉审计, 0 张合同外媒体已显式登记`。

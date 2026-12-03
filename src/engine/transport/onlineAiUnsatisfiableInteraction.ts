@@ -11,12 +11,14 @@ const UNSATISFIABLE_INTERACTION_REASONS = new Set([
     'empty-options',
     'all-options-disabled',
     'min-selection-unreachable',
+    'no-legal-actions',
 ]);
 
 export type OnlineAiUnsatisfiableInteractionReason =
     | 'empty-options'
     | 'all-options-disabled'
-    | 'min-selection-unreachable';
+    | 'min-selection-unreachable'
+    | 'no-legal-actions';
 
 const isEmergencySkipOnlySelectability = (
     diagnostic: InteractionSelectabilityDiagnostic | null | undefined,

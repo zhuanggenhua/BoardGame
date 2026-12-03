@@ -6,7 +6,7 @@ const MIN_ZOOM = .55;
 const MAX_ZOOM = 2.4;
 const DRAG_THRESHOLD = 6;
 const INSPECT_HOLD_MS = 480;
-const INITIAL_BEARING = MathUtils.degToRad(9);
+const INITIAL_BEARING = 0;
 const INITIAL_TILT = MathUtils.degToRad(32);
 const DISTANCE = 1800;
 
@@ -146,14 +146,14 @@ export function createBetrayalRoomCamera(
     }
 
     function pointerDown(event: PointerEvent) {
-        if (!viewport.width || (event.button !== 0 && event.button !== 2)) return;
+        if (!viewport.width || (event.button !== 0 && event.button !== 1 && event.button !== 2)) return;
         const point = localPoint(event);
         const screen = new Vector2(event.clientX, event.clientY);
         cancelInspect();
         if (!pointers.size) {
             suppressClick = false;
             dragging = false;
-            rotating = event.button === 2;
+            rotating = event.button === 2 || event.button === 1 || (event.button === 0 && (event.shiftKey || event.altKey));
             if (event.pointerType === 'touch') {
                 const target = event.target;
                 inspectTimer = window.setTimeout(() => {
@@ -202,7 +202,7 @@ export function createBetrayalRoomCamera(
             zoomAt(from, to, Math.max(8, after.length()) / Math.max(8, before.length()), angle);
         } else if (rotating) {
             bearing -= screenDelta.x * .007;
-            tilt = MathUtils.clamp(tilt + screenDelta.y * .004, .12, .94);
+            tilt = MathUtils.clamp(tilt + screenDelta.y * .004, .02, 1.38);
         } else {
             pan(previous, next);
         }

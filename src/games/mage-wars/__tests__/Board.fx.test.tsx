@@ -1335,7 +1335,7 @@ describe('MageWarsBoard FX wiring', () => {
         expect(summonEffect.getAttribute('data-color')).toBe('blue');
         expect(summonEffect.getAttribute('data-origin-y')).toBe('0.9');
         expect(summonEffect.getAttribute('data-quality')).toBe('reduced');
-        expect(summonEffect.getAttribute('data-duration-scale')).toBe('2.4');
+        expect(summonEffect.getAttribute('data-duration-scale')).toBe('1');
         expect(summonEffect.getAttribute('data-visual-scale')).toBe('1');
         expect(host.style.overflow).toBe('visible');
         expect(screen.queryByTestId('mage-wars-fx-summon-halo')).toBeNull();

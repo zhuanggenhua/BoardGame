@@ -8,7 +8,7 @@ import { UI_STYLE, UI_SURFACE } from './qidahenTheme';
 
 type QidahenYearCardSlot = QidahenCore['yearCards'][number];
 
-const YEAR_CARD_DIM = { width: 154, height: 214, rawWidth: 476, rawHeight: 661 } as const;
+const YEAR_CARD_DIM = { width: 156, height: 218, rawWidth: 476, rawHeight: 661 } as const;
 
 const YearCardSlot: React.FC<{
     card: QidahenYearCardSlot;
@@ -85,8 +85,7 @@ export const QidahenChronologyDrawer: React.FC<{
                     boxShadow: '0 8px 24px rgba(0,0,0,0.52), inset 0 1px 0 rgba(255,236,196,0.1)',
                 }}
             >
-                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: '#b93b2a', boxShadow: '0 0 6px #b93b2a' }} />
-                <span className="whitespace-nowrap text-[12.5px] font-bold tracking-[0.06em]" style={{ color: '#f5ebd2' }}>
+                <span className="whitespace-nowrap text-[13.5px] font-bold tracking-[0.05em]" style={{ color: '#f5ebd2' }}>
                     {t('board.chronology.toggleLabel', {
                         count: cards.length,
                         defaultValue: '纪年卡 ({{count}})',
@@ -94,18 +93,18 @@ export const QidahenChronologyDrawer: React.FC<{
                 </span>
                 {primaryCard ? (
                     <span
-                        className="max-w-[144px] truncate border-l pl-2 text-[12px] font-medium"
+                        className="max-w-[168px] truncate border-l pl-2 text-[12.5px] font-medium"
                         style={{
                             borderColor: 'rgba(197,160,96,0.3)',
-                            color: 'rgba(197,160,96,0.88)',
+                            color: 'rgba(197,160,96,0.9)',
                         }}
                     >
                         {primaryCard.label}
                     </span>
                 ) : null}
                 {expanded
-                    ? <ChevronUp className="h-3.5 w-3.5 shrink-0 text-[#c5a060]" />
-                    : <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#c5a060]" />}
+                    ? <ChevronUp className="h-4 w-4 shrink-0 text-[#c5a060]" />
+                    : <ChevronDown className="h-4 w-4 shrink-0 text-[#c5a060]" />}
             </button>
             {expanded ? (
                 <div className="relative mt-1.5">

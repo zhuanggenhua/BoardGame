@@ -22,6 +22,7 @@ export type MatchRoomRegistryActiveMatch<CommandOptions = unknown> = {
     spectatorSockets: Set<string>;
     offlineTimers: Map<string, ReturnType<typeof setTimeout>>;
     lastBroadcastedViews: Map<string, unknown>;
+    lastBroadcastedStateIDs: Map<string, number>;
     lastCommandPlayerId: string | null;
     executing: boolean;
     unloaded: boolean;
@@ -152,6 +153,7 @@ export class MatchRoomRegistry<CommandOptions = unknown> {
             spectatorSockets: new Set(),
             offlineTimers: new Map(),
             lastBroadcastedViews: new Map(),
+            lastBroadcastedStateIDs: new Map(),
             executing: false,
             unloaded: false,
             commandQueue: [],

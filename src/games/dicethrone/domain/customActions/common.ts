@@ -227,7 +227,7 @@ function handleModifyDieAny1(ctx: CustomActionContext): DiceThroneEvent[] {
 }
 
 /** 改变任意2颗骰子的数值 */
-function handleModifyDieAny2({ attackerId, sourceAbilityId, timestamp, action, state }: CustomActionContext): DiceThroneEvent[] {
+export function buildModifyDieAny2Interaction({ attackerId, sourceAbilityId, timestamp, action, state }: CustomActionContext): DiceThroneEvent[] {
     const interaction: PendingInteraction = {
         id: `${sourceAbilityId}-${timestamp}`,
         playerId: attackerId,
@@ -243,6 +243,8 @@ function handleModifyDieAny2({ attackerId, sourceAbilityId, timestamp, action, s
     };
     return [{ type: 'INTERACTION_REQUESTED', payload: { interaction }, sourceCommandType: 'ABILITY_EFFECT', timestamp } as InteractionRequestedEvent];
 }
+
+const handleModifyDieAny2 = buildModifyDieAny2Interaction;
 
 /** 增/减1颗骰子数值1点 */
 function handleModifyDieAdjust1({ attackerId, sourceAbilityId, timestamp, action, state }: CustomActionContext): DiceThroneEvent[] {

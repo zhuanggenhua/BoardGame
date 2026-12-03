@@ -4706,8 +4706,11 @@ describe('Betrayal Board foundation', () => {
                 ? (() => {
                     const mightTrack = explorer.traitTracks.might;
                     const speedTrack = explorer.traitTracks.speed;
-                    const mightPosition = Math.max(mightTrack.criticalPosition, mightTrack.startPosition - 1);
-                    const speedPosition = Math.max(speedTrack.criticalPosition, speedTrack.startPosition - 1);
+                    const mightPosition = mightTrack.criticalPosition;
+                    const speedPosition = Math.min(
+                        speedTrack.startPosition - 1,
+                        Math.max(speedTrack.criticalPosition + 1, speedTrack.startPosition - 1),
+                    );
                     return {
                         ...explorer,
                         roomId: 'entrance-hall',
@@ -4750,24 +4753,36 @@ describe('Betrayal Board foundation', () => {
         expect(leftTraitCard).toHaveAttribute('data-player-id', '1');
         expect(leftTraitCard).toHaveAttribute('data-heal-preview-active', 'true');
         expect(screen.getByTestId('betrayal-observed-mode-tag')).toHaveTextContent('治疗目标');
+        const expectedMightHealSteps =
+            core.otherExplorers.find((explorer) => explorer.playerId === '1')!.traitTracks.might.startPosition
+            - core.otherExplorers.find((explorer) => explorer.playerId === '1')!.traitTracks.might.criticalPosition;
+        const mightTarget = core.otherExplorers.find((explorer) => explorer.playerId === '1')!;
+        const expectedMightGain =
+            mightTarget.traitTracks.might.values[mightTarget.traitTracks.might.startPosition]!
+            - mightTarget.traitTracks.might.values[mightTarget.traitTracks.might.criticalPosition]!;
         expect(screen.getByTestId('betrayal-current-trait-track-might')).toHaveAttribute('data-trait-preview-mode', 'heal');
-        expect(screen.getByTestId('betrayal-current-trait-track-might')).toHaveAttribute('data-trait-preview-step-count', '1');
+        expect(screen.getByTestId('betrayal-current-trait-track-might')).toHaveAttribute(
+            'data-trait-preview-step-count',
+            String(expectedMightHealSteps),
+        );
         expect(screen.getByTestId('betrayal-current-trait-track-might')).toHaveAttribute(
             'data-trait-preview-target-position',
-            String(core.otherExplorers.find((explorer) => explorer.playerId === '1')!.traitTracks.might.startPosition),
+            String(mightTarget.traitTracks.might.startPosition),
         );
+        expect(screen.getByTestId('betrayal-current-trait-track-speed')).toHaveAttribute('data-trait-preview-mode', 'heal');
+        expect(screen.getByTestId('betrayal-current-trait-track-speed')).toHaveAttribute('data-trait-preview-step-count', '0');
         fireEvent.click(screen.getByTestId('betrayal-action-use'));
 
         expect(screen.getByTestId('betrayal-room-latest-feedback')).toHaveTextContent('埋葬急救包');
-        expect(screen.getByTestId('betrayal-room-latest-feedback')).toHaveTextContent(`治疗${medicalKitTargetName}的力量和速度和知识和神志`);
+        expect(screen.getByTestId('betrayal-room-latest-feedback')).toHaveTextContent(`治疗${medicalKitTargetName}的所有濒死属性`);
         expect(screen.queryByTestId('betrayal-visible-feedback')).not.toBeInTheDocument();
         const targetFeedback = screen.getByTestId('betrayal-room-occupant-feedback-entrance-hall-1');
-        expect(targetFeedback).toHaveTextContent('+1 力量');
-        expect(targetFeedback).toHaveTextContent('+1 速度');
+        expect(targetFeedback).toHaveTextContent(`+${expectedMightGain} 力量`);
+        expect(targetFeedback).not.toHaveTextContent('速度');
         expect(targetFeedback).not.toHaveTextContent('治疗 +4');
         expect(targetFeedback).not.toHaveTextContent(' / ');
         expect(targetFeedback).toHaveClass('flex-col');
-        expect(targetFeedback.querySelectorAll(':scope > span')).toHaveLength(2);
+        expect(targetFeedback.querySelectorAll(':scope > span')).toHaveLength(1);
         expect(targetFeedback).toHaveAttribute('data-feedback-style', 'floating-text');
         expect(targetFeedback).toHaveAttribute('data-feedback-anchor', 'target-token');
         expect(screen.queryByTestId('betrayal-inventory-medical-kit')).not.toBeInTheDocument();
@@ -6182,6 +6197,8 @@ describe('Betrayal Board foundation', () => {
             const panel = screen.getByTestId('betrayal-discovery-panel');
             expect(panel).toBeInTheDocument();
             expect(panel).toBeVisible();
+            expect(screen.getByTestId('betrayal-discovery-card-front-atlas')).toBeInTheDocument();
+            expect(screen.queryByTestId('betrayal-discovery-visible-detail')).not.toBeInTheDocument();
             act(() => vi.advanceTimersToNextFrame());
             act(() => vi.advanceTimersToNextFrame());
             act(() => vi.advanceTimersByTime(2999));
@@ -6912,7 +6929,7 @@ describe('Betrayal Board foundation', () => {
         );
         expect(screen.getByTestId('betrayal-inventory-medical-kit-shell')).toHaveAttribute(
             'data-rules-summary',
-            expect.stringContaining('治疗力量和速度和知识和神志'),
+            expect.stringContaining('治疗所有濒死属性'),
         );
         expect(screen.getByTestId('betrayal-inventory-holy-water-shell')).toHaveAttribute(
             'data-rules-summary',

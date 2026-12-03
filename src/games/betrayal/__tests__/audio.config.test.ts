@@ -13,6 +13,8 @@ import {
     BETRAYAL_FOOTSTEP_SOUND_POOLS,
     BETRAYAL_FOOTSTEP_WOOD_KEYS,
     BETRAYAL_CONFIRM_EXPLORER_KEY,
+    BETRAYAL_DICE_MANY_ROLL_KEY,
+    BETRAYAL_DICE_ROLL_KEYS,
     BETRAYAL_END_TURN_KEY,
     BETRAYAL_EVENT_CHOICE_KEY,
     BETRAYAL_EXORCISE_FAILURE_KEY,
@@ -63,6 +65,8 @@ const configuredKeys = [
     BETRAYAL_USE_POSSESSION_KEY,
     BETRAYAL_USE_HOLY_WATER_POSSESSION_KEY,
     BETRAYAL_REROLL_KEY,
+    ...BETRAYAL_DICE_ROLL_KEYS,
+    BETRAYAL_DICE_MANY_ROLL_KEY,
     BETRAYAL_EVENT_CHOICE_KEY,
     BETRAYAL_ROOM_EFFECT_KEY,
     BETRAYAL_TRADE_KEY,
@@ -87,6 +91,7 @@ describe('山屋惊魂音频配置', () => {
         expect(resolveKey({ type: 'ROOM_EXPLORED', payload: { deckKind: 'omen', hauntTriggered: false } })).toBe(BETRAYAL_EXPLORE_OMEN_KEY);
         expect(resolveKey({ type: 'ROOM_EXPLORED', payload: { hauntTriggered: true } })).toBe(BETRAYAL_HAUNT_KEY);
         expect(resolveKey({ type: 'EVENT_CHOICE_RESOLVED', payload: { hauntTriggered: true } })).toBe(BETRAYAL_HAUNT_KEY);
+        expect(resolveKey({ type: 'EVENT_ROLLED' })).toBe(BETRAYAL_DICE_ROLL_KEYS[0]);
         expect(resolveKey({ type: 'HAUNT_ATTACK_RESOLVED' })).toBe(BETRAYAL_ATTACK_KEY);
     });
 
@@ -183,6 +188,11 @@ describe('山屋惊魂音频配置', () => {
         const criticalSounds = BETRAYAL_AUDIO_CONFIG.criticalSounds ?? [];
         expect(new Set(criticalSounds).size).toBe(criticalSounds.length);
         expect(criticalSounds).toContain(BETRAYAL_SCENARIO_PAGE_TURN_KEY);
+        expect(criticalSounds).toEqual(expect.arrayContaining([
+            ...BETRAYAL_DICE_ROLL_KEYS,
+            BETRAYAL_DICE_MANY_ROLL_KEY,
+            BETRAYAL_REROLL_KEY,
+        ]));
         expect(criticalSounds).toEqual(expect.arrayContaining(BETRAYAL_FOOTSTEP_KEYS));
         expect(BETRAYAL_AUDIO_CONFIG.warmSounds).toEqual(expect.arrayContaining([
             BETRAYAL_USE_HOLY_WATER_POSSESSION_KEY,

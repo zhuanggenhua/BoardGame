@@ -55,7 +55,7 @@ const info = (id: string, highlightTarget: string, extra: Partial<TutorialStep> 
 });
 const mapChoice = (id: string, fromStep: string, targets: string[], focusRegion = targets[0]) => choice(id, fromStep, targets, `qidahen-map-region-focus-${focusRegion}`, { position: 'right', highlightFrame: 'none', tooltipAnchorTarget: 'qidahen-map-region-focus-name',
     avoidOverlapSelectors: [...PROTECTED_UI, '[data-qidahen-map-candidate-protection="true"]', '[data-qidahen-candidate-object="true"]'] });
-const payChoice = (id: string, fromStep: string, targets: string[]) => choice(id, fromStep, targets, 'qidahen-hand-zone', { position: 'top', tooltipOffsetY: -64 });
+const payChoice = (id: string, fromStep: string, targets: string[]) => choice(id, fromStep, targets, 'qidahen-hand-zone', { position: 'top' });
 const moveStep = (id: string) => action(id, 'EXECUTE_WHEEL_MOVE', 'WHEEL_MOVE_EXECUTED', 'qidahen-action-wheel', { moveId: 'move-1-free' }, { position: 'right', highlightFrame: 'none' });
 const maintenance = (id: string, decision: 'maintain' | 'abandon') => choice(id, 'maintenance', [decision], `qidahen-turn-option-${decision}`);
 const repeatedOthers = (id: string, aiActions: TutorialAiAction[], equivalentStepIds: string[], reason: string): TutorialStep => ({

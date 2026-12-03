@@ -354,6 +354,54 @@ async function createTestEnv(options?: {
 // ============================================================================
 
 describe('Feature: incremental-state-sync (Server Integration)', () => {
+    it('连续前置版本的命令经真实服务端队列依次确认', async () => {
+        const { io, storage, server, matchID } = await createTestEnv();
+        const socket = await setupConnectedPlayer(server, io, storage, matchID, '0', 'ordered-commands');
+        socket.clearSent();
+        await Promise.all([
+            socket.clientEmit('command', matchID, 'TEST_CMD', { step: 1 }, 'cred-0', { expectedStateID: 0, commandId: 'first' }),
+            socket.clientEmit('command', matchID, 'TEST_CMD', { step: 2 }, 'cred-0', { expectedStateID: 1, commandId: 'second' }),
+        ]);
+        expect(hasEvent(socket, 'command:rejected')).toBe(false);
+        expect((await storage.fetch(matchID, { state: true })).state?._stateID).toBe(2);
+    });
+
+    it.each(['command', 'batch'])('不可见变化不发包，旧版本 %s 接受；可见变化后旧版本拒绝', async (kind) => {
+        const base = createMutableEngineConfig();
+        const engineConfig: GameEngineConfig = {
+            ...base,
+            domain: {
+                ...base.domain,
+                playerView: (core: any, playerId: string) => playerId === '0' && core.counter < 2 ? { ...core, counter: 0 } : core,
+            },
+            systems: [{ id: 'private-revision', name: 'private-revision', playerView: (state, playerId) => playerId === '0' ? { ...state.sys, revision: 0 } : state.sys }],
+        };
+        const { io, storage, server, matchID } = await createTestEnv({ engineConfig });
+        const observer = await setupConnectedPlayer(server, io, storage, matchID, '0', 'hidden-observer');
+        const actor = await setupConnectedPlayer(server, io, storage, matchID, '1', 'hidden-actor');
+        observer.clearSent();
+        await actor.clientEmit('command', matchID, 'TEST_CMD', {}, 'cred-1', { expectedStateID: 0 });
+        expect(observer.sent).toEqual([]);
+        observer.clearSent();
+        if (kind === 'command') {
+            await observer.clientEmit('command', matchID, 'TEST_CMD', {}, 'cred-0', { expectedStateID: 0, commandId: 'after-hidden' });
+        } else {
+            await observer.clientEmit('batch', matchID, 'batch-hidden', [{ type: 'TEST_CMD', payload: {} }], 'cred-0', { expectedStateID: 0 });
+        }
+        expect(hasEvent(observer, 'command:rejected')).toBe(false);
+        expect(hasEvent(observer, 'batch:rejected')).toBe(false);
+        expect((await storage.fetch(matchID, { state: true })).state?._stateID).toBe(2);
+        expect(hasEvent(observer, 'state:patch') || hasEvent(observer, 'state:update')).toBe(true);
+        observer.clearSent();
+        if (kind === 'command') {
+            await observer.clientEmit('command', matchID, 'TEST_CMD', {}, 'cred-0', { expectedStateID: 0, commandId: 'after-visible' });
+            expect(hasEvent(observer, 'command:rejected', args => args[2] === 'stale_state')).toBe(true);
+        } else {
+            await observer.clientEmit('batch', matchID, 'batch-stale', [{ type: 'TEST_CMD', payload: {} }], 'cred-0', { expectedStateID: 0 });
+            expect(hasEvent(observer, 'batch:rejected', args => args[2] === 'stale_state')).toBe(true);
+        }
+        expect((await storage.fetch(matchID, { state: true })).state?._stateID).toBe(2);
+    });
 
     /**
      * **Validates: Requirements 1.1, 1.3, 3.4, 8.4**

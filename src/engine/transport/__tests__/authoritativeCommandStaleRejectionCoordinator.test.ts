@@ -59,6 +59,13 @@ const baseArgs = (match = createMatch()) => ({
 });
 
 describe('AuthoritativeCommandStaleRejectionCoordinator', () => {
+    it('同一可见版本只允许真人沿用，AI 仍严格拒绝', async () => {
+        const match = { ...createMatch(), lastBroadcastedStateIDs: new Map([['1', 6]]) };
+        const harness = createHarness();
+        await expect(harness.coordinator.rejectIfStale({ ...baseArgs(match), seatControllerType: 'human' })).resolves.toEqual({ rejected: false });
+        await expect(harness.coordinator.rejectIfStale(baseArgs(match))).resolves.toEqual({ rejected: true });
+        expect(harness.recordedCircuit).toHaveLength(1);
+    });
     it('expectedStateID 未提供或等于当前权威 stateID 时不拒绝也不写失败状态', async () => {
         const match = createMatch();
         const harness = createHarness();

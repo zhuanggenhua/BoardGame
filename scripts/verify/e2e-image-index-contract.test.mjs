@@ -6,12 +6,12 @@ import path from 'node:path';
 import test from 'node:test';
 import { validateE2EImageIndex } from './e2e-image-index-contract.mjs';
 
-const makeFixture = ({ descriptions, stages = ['前态', '中态', '后态'] }) => {
+const makeFixture = ({ descriptions, stages = ['前态', '中态', '后态'], extensions = [] }) => {
     const root = mkdtempSync(path.join(os.tmpdir(), 'boardgame-e2e-contract-'));
     const evidenceDir = path.join(root, 'evidence');
     mkdirSync(evidenceDir, { recursive: true });
     const paths = stages.map((stage, index) => {
-        const fileName = `${index + 1}-${stage}.jpg`;
+        const fileName = `${index + 1}-${stage}${extensions[index] ?? '.jpg'}`;
         writeFileSync(path.join(evidenceDir, fileName), 'fixture');
         return fileName;
     });
@@ -635,4 +635,21 @@ test('含冒号的链与状态标识不能通过拼接碰撞借图', () => {
     f.index.media[0].uiStateId='hand';f.trace.uiStates[0].id='hand';
     addBehaviorChain(f,{chainId:'cast',uiStates:[{...f.trace.uiStates[0],id:'ui:hand'}]});f.save();
     assert.throws(f.validate,/缺少实质/);
+});
+test('静态图 description 拒绝模板前缀或超长小作文，但视频可保留长摘要', () => {
+    const prefixed = makeFixture({ descriptions: ['当前工作稿交互状态一：点击骑乘牌选牌', '真实交互窗口在中态可见', '结果对象在后态稳定可见'] });
+    assert.throws(() => validateE2EImageIndex({ manifest: JSON.parse(readFileSync(prefixed.manifestPath, 'utf8')), manifestPath: prefixed.manifestPath, projectRoot: prefixed.root }), /模板前缀/);
+
+    const verboseStatic = makeFixture({ descriptions: ['顶部手牌'.repeat(20), '真实交互窗口在中态可见', '结果对象在后态稳定可见'] });
+    assert.throws(() => validateE2EImageIndex({ manifest: JSON.parse(readFileSync(verboseStatic.manifestPath, 'utf8')), manifestPath: verboseStatic.manifestPath, projectRoot: verboseStatic.root }), /过长/);
+
+    const videoFixture = makeFixture({
+        descriptions: ['时间轴摘录'.repeat(16), '真实交互窗口在中态可见', '结果对象在后态稳定可见'],
+        extensions: ['.mp4', '.jpg', '.jpg'],
+    });
+    assert.doesNotThrow(() => validateE2EImageIndex({
+        manifest: JSON.parse(readFileSync(videoFixture.manifestPath, 'utf8')),
+        manifestPath: videoFixture.manifestPath,
+        projectRoot: videoFixture.root,
+    }));
 });

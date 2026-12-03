@@ -5,8 +5,10 @@ import { ARENA_ZONE_IDS, MAGE_IDS } from '../../src/games/mage-wars/domain/ids';
 import type { MageWarsCore } from '../../src/games/mage-wars/domain/types';
 import { getStandardStartingSpellbook, getStandardStartingSpellbookCount } from '../../src/games/mage-wars/domain/data/standardStartingSpellbooks';
 
-/** 真人计划法术，AI 必须独立计划；代表正式联机交接，不声称完整对局。 */
-test('法师战争在线真人计划后 AI 自主计划并进入行动阶段', async ({ browser }, testInfo) => {
+/** 双方计划顺序各测一次；代表正式联机交接，不声称完整对局。 */
+for (const aiFirst of [false, true]) test(
+    aiFirst ? '法师战争在线 AI 先计划后等待真人并进入行动阶段' : '法师战争在线真人计划后 AI 自主计划并进入行动阶段',
+    async ({ browser }, testInfo) => {
     test.setTimeout(180000);
     const context = await browser.newContext({ baseURL: testInfo.project.use.baseURL as string | undefined });
     const guestId = createGuestId('mage-wars-human-ai');
@@ -51,6 +53,15 @@ test('法师战争在线真人计划后 AI 自主计划并进入行动阶段', a
             await page.waitForTimeout(250);
         }
         await expect(board).toHaveAttribute('data-mage-wars-phase', 'planning');
+        if (aiFirst) {
+            await expect.poll(async () => {
+                const state = await getMatchState(matchID, page);
+                return (state.core as MageWarsCore).phaseReadyPlayerIds;
+            }, { timeout: 60000, message: 'AI 须先自行完成计划' }).toContain('1');
+            await expect(board).toHaveAttribute('data-mage-wars-phase', 'planning');
+            const beforeHuman = await getMatchState(matchID, page);
+            expect((beforeHuman.core as MageWarsCore).phaseReadyPlayerIds).not.toContain('0');
+        }
         await page.getByRole('button', { name: '生物', exact: true }).click();
         const creature = page.locator('[data-testid="mage-wars-desktop-spellbook-card"]:visible').first();
         await expect(creature).toBeEnabled();

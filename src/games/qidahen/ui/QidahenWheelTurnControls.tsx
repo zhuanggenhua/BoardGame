@@ -30,14 +30,14 @@ export function QidahenWheelTurnControls({ input, labelPoint, labelCount }: {
         }) : null}
         {hasFooterControls ? (
             <div
-                className="pointer-events-auto absolute left-1/2 top-full z-20 mt-2 flex w-[236px] flex-col gap-1.5"
+                className="pointer-events-auto absolute left-1/2 top-full z-20 mt-2 flex w-[240px] flex-col gap-1.5"
                 style={{ transform: 'translateX(-50%)' }}
             >
                 {input.season ? actions.map(option => (
                     <button key={option.id} type="button"
                         data-testid={`qidahen-turn-option-${option.id}`} data-tutorial-id={`qidahen-turn-option-${option.id}`}
                         disabled={!input.canAct || option.disabled} onClick={() => input.choose(option.id)}
-                        className="min-h-11 w-full whitespace-nowrap rounded-[6px] border px-3.5 text-[13px] font-bold tracking-[0.06em] backdrop-blur-md transition hover:brightness-115 disabled:opacity-40"
+                        className="min-h-10 w-full whitespace-nowrap rounded-[6px] border px-3.5 text-[13.5px] font-bold tracking-[0.05em] backdrop-blur-md transition hover:brightness-115 disabled:opacity-40"
                         style={{
                             borderColor: 'rgba(197,160,96,0.45)',
                             background: UI_SURFACE.lacquerPanel,
@@ -50,7 +50,7 @@ export function QidahenWheelTurnControls({ input, labelPoint, labelCount }: {
                 {finish ? (
                     <button type="button" data-testid="qidahen-turn-option-finish-slot" data-tutorial-id="qidahen-turn-option-finish-slot"
                         disabled={!input.canAct} onClick={() => input.choose(finish.id)}
-                        className="min-h-10 w-full whitespace-nowrap rounded-[6px] border px-3.5 text-[12.5px] font-semibold tracking-[0.04em] backdrop-blur-md transition hover:border-[#dfba7a] hover:text-[#f5ebd2] disabled:opacity-40"
+                        className="min-h-10 w-full whitespace-nowrap rounded-[6px] border px-3.5 text-[13px] font-semibold tracking-[0.04em] backdrop-blur-md transition hover:border-[#dfba7a] hover:text-[#f5ebd2] disabled:opacity-40"
                         style={{
                             borderColor: 'rgba(197,160,96,0.38)',
                             background: 'rgba(20,12,9,0.92)',

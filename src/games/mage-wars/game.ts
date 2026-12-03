@@ -50,6 +50,17 @@ const standardEngineConfig = createGameEngine<MageWarsCore, MageWarsCommand, Mag
 
 export const engineConfig = {
     ...standardEngineConfig,
+    onlineAiRecovery: {
+        activeTurnLegalActionOnlyPhases: ['planning'],
+        resolveCurrentPlayerId: ({ state, phase, fallbackPlayerId }: {
+            state: MatchState<MageWarsCore>; phase: string; fallbackPlayerId: string | null;
+        }) => {
+            if (phase !== 'planning') return state.core.phaseActorId ?? fallbackPlayerId;
+            const ready = state.core.phaseReadyPlayerIds ?? [];
+            if (fallbackPlayerId && !ready.includes(fallbackPlayerId)) return fallbackPlayerId;
+            return state.core.playerOrder.find((playerId) => !ready.includes(playerId)) ?? fallbackPlayerId;
+        },
+    },
     prepareLocalTutorialMatch: (state: MatchState<MageWarsCore>, playerIds: string[]) =>
         prepareMageWarsTutorialMatch(standardEngineConfig, state, playerIds),
 };

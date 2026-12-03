@@ -15,6 +15,7 @@ let latestModalEntry: null | {
 } = null;
 let latestLocalProviderProps: null | {
     seed: string;
+    playerId?: string;
     randomSeed?: string;
     numPlayers: number;
     setupData?: Record<string, unknown>;
@@ -35,6 +36,7 @@ const openModal = vi.fn((entry: NonNullable<typeof latestModalEntry>) => {
 });
 const closeModal = vi.fn();
 const gameClientDispatch = vi.hoisted(() => vi.fn());
+const debugState = vi.hoisted(() => ({ playerID: null as string | null }));
 
 vi.mock('react-i18next', async (importOriginal) => {
     const actual = await importOriginal<typeof import('react-i18next')>();
@@ -55,7 +57,7 @@ vi.mock('react-i18next', async (importOriginal) => {
 });
 
 vi.mock('../../contexts/DebugContext', () => ({
-    useDebug: () => ({ playerID: null }),
+    useDebug: () => debugState,
 }));
 
 vi.mock('../../contexts/ModalStackContext', () => ({
@@ -129,6 +131,7 @@ vi.mock('../../engine/transport/react', () => ({
     }),
     LocalGameProvider: (props: {
         seed: string;
+        playerId?: string;
     randomSeed?: string;
         numPlayers: number;
         setupData?: Record<string, unknown>;
@@ -149,6 +152,7 @@ vi.mock('../../engine/transport/react', () => ({
         }, [mountedSeed]);
         latestLocalProviderProps = {
             seed: props.seed,
+            playerId: props.playerId,
             randomSeed: props.randomSeed,
             numPlayers: props.numPlayers,
             setupData: props.setupData,
@@ -251,6 +255,7 @@ function persistProgressSnapshot(args: {
 
 describe('MatchRoomTutorialBoardRuntime 教程进度恢复', () => {
     beforeEach(() => {
+        debugState.playerID = null;
         window.localStorage.clear();
         latestModalEntry = null;
         latestLocalProviderProps = null;
@@ -260,6 +265,20 @@ describe('MatchRoomTutorialBoardRuntime 教程进度恢复', () => {
         openModal.mockClear();
         closeModal.mockClear();
         gameClientDispatch.mockClear();
+    });
+
+    it('进入两人教程时不沿用上个房间的第三席位，同时保留有效席位和课程指定席位', () => {
+        debugState.playerID = '2';
+        const { rerender } = render(<MemoryRouter><MatchRoomTutorialBoardRuntime runtime={runtime} /></MemoryRouter>);
+        expect(latestLocalProviderProps?.playerId).toBe('0');
+
+        debugState.playerID = '1';
+        rerender(<MemoryRouter><MatchRoomTutorialBoardRuntime runtime={runtime} /></MemoryRouter>);
+        expect(latestLocalProviderProps?.playerId).toBe('1');
+
+        const fixedRuntime = { ...runtime, tutorialManifest: { ...manifest, playerId: '0' } };
+        rerender(<MemoryRouter><MatchRoomTutorialBoardRuntime runtime={fixedRuntime} /></MemoryRouter>);
+        expect(latestLocalProviderProps?.playerId).toBe('0');
     });
 
     it('挂载教程局时把当前教程清单传给桥接层，供恢复态重新绑定白名单', async () => {

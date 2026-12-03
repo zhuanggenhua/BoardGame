@@ -260,7 +260,7 @@
       "toggleLabel": "Chronology ({{count}})"
     },
     "actions": {
-      "commandRailTitle": "Command Rail",
+      "commandRailTitle": "Faction Actions",
       "tooltipHeader": "Action Details",
       "tooltipCost": "Cost {{cost}}",
       "primaryStageTagWheel": "Wheel Action",

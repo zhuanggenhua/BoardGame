@@ -13,6 +13,8 @@ import {
     getBetrayalPossessionPreviewRef,
     getBetrayalRoomPreviewRef,
 } from './cardPreviewRef';
+import { EVENT_FRONT_FRAME_BY_TITLE } from './discoveryAtlas';
+import { resolvePossessionAtlasVisual } from './possessionAtlas';
 
 export const BETRAYAL_ACTION_LOG_ALLOWLIST = [
     BETRAYAL_COMMANDS.SELECT_EXPLORER,
@@ -174,6 +176,80 @@ const eventInteractiveParam = (
     previewRef: getBetrayalEventPreviewRef(eventName),
 });
 
+const isPreviewableEventTitle = (title: string | undefined): title is string => (
+    Boolean(title && typeof EVENT_FRONT_FRAME_BY_TITLE[title] === 'number')
+);
+
+const optionalEventInteractiveParams = (
+    eventTitle: string | undefined,
+    paramKey = 'event',
+): Record<string, ActionLogInteractiveParam> | undefined => (
+    isPreviewableEventTitle(eventTitle)
+        ? { [paramKey]: eventInteractiveParam(eventTitle) }
+        : undefined
+);
+
+const isPreviewablePossessionId = (cardId: string | undefined, cardName = ''): cardId is string => (
+    Boolean(cardId && resolvePossessionAtlasVisual({ id: cardId, name: cardName || cardId, kind: 'item' }))
+);
+
+const resolveSourceInteractiveParams = (
+    core: BetrayalCore,
+    source: string,
+): Record<string, ActionLogInteractiveParam> | undefined => {
+    if (isPreviewableEventTitle(source)) {
+        return { source: eventInteractiveParam(source) };
+    }
+    const matchingRoom = core.rooms.find((candidate) => candidate.name === source && candidate.visualId);
+    if (matchingRoom?.visualId) {
+        return { source: roomInteractiveParam(source, matchingRoom.visualId).room };
+    }
+    const allCards = [core.currentExplorer, ...core.otherExplorers].flatMap((explorer) => explorer.inventory);
+    const matchingCard = allCards.find((card) => card.name === source);
+    if (matchingCard && isPreviewablePossessionId(matchingCard.id, matchingCard.name)) {
+        return { source: possessionInteractiveParam(matchingCard.id, source) };
+    }
+    return undefined;
+};
+
+const numberArrayValue = (value: unknown): number[] => (
+    Array.isArray(value)
+        ? value.filter((item): item is number => typeof item === 'number' && Number.isFinite(item))
+        : []
+);
+
+const formatDiceFaces = (dice: readonly number[], passiveBonus = 0): string => {
+    const faces = dice.join(' / ');
+    if (!passiveBonus) {
+        return faces;
+    }
+    const signedBonus = passiveBonus > 0 ? `+${passiveBonus}` : String(passiveBonus);
+    return `${faces} (${signedBonus})`;
+};
+
+const buildHauntRollLogSegment = (
+    playerId: string,
+    hauntRoll: Record<string, unknown> | null,
+): ActionLogSegment | null => {
+    if (!hauntRoll) {
+        return null;
+    }
+    const dice = numberArrayValue(hauntRoll.dice);
+    const total = numberValue(hauntRoll.total) ?? dice.reduce((sum, pip) => sum + pip, 0);
+    const threshold = numberValue(hauntRoll.threshold);
+    if (dice.length === 0 || threshold === undefined) {
+        return null;
+    }
+    return i18nSeg(
+        hauntRoll.triggered === true ? 'actionLog.hauntRollTriggered' : 'actionLog.hauntRollSafe',
+        playerParams(playerId, {
+            dice: formatDiceFaces(dice),
+            total,
+            threshold,
+        }),
+    );
+};
+
 const playerParams = (
     playerId: string,
     params: Record<string, string | number> = {},
@@ -326,13 +402,26 @@ const buildRoomExploredEventEntries = (
     const rollLabel = stringValue(eventRoll?.rollLabel);
     const total = numberValue(eventRoll?.total);
     const result = stringValue(eventRoll?.label);
+    const eventDice = numberArrayValue(eventRoll?.dice);
+    const eventPassiveBonus = numberValue(eventRoll?.passiveBonus) ?? 0;
     if (rollLabel && total !== undefined && result) {
         entries.push(eventEntry(command, state, event, 'event-roll-result', [i18nSeg(
-            'actionLog.eventRollResult',
-            playerParams(command.playerId, { event: eventTitle, roll: rollLabel, total, result }),
+            eventDice.length > 0 ? 'actionLog.eventRollResult' : 'actionLog.eventRollResultSummary',
+            playerParams(command.playerId, {
+                event: eventTitle,
+                roll: rollLabel,
+                ...(eventDice.length > 0 ? { dice: formatDiceFaces(eventDice, eventPassiveBonus) } : {}),
+                total,
+                result,
+            }),
             undefined,
-            { event: eventInteractiveParam(eventTitle) },
+            optionalEventInteractiveParams(eventTitle),
         )]));
+    }
+
+    const hauntRollSegment = buildHauntRollLogSegment(command.playerId, asRecord(payload.hauntRoll));
+    if (hauntRollSegment) {
+        entries.push(eventEntry(command, state, event, 'haunt-roll', [hauntRollSegment]));
     }
 
     return entries;
@@ -361,6 +450,7 @@ const buildEventRolledDamageEntries = (
         return [];
     }
 
+    const eventInteractive = optionalEventInteractiveParams(recentRoll.sourceTitle);
     return rolledDamageResults.map((damage, index) => entry(command, state, [i18nSeg(
         damage.damageKind === 'physical'
             ? 'actionLog.eventRolledPhysicalDamageResult'
@@ -372,6 +462,8 @@ const buildEventRolledDamageEntries = (
             damageTotal: damage.total,
             appliedDamage: damage.appliedAmount,
         }),
+        undefined,
+        eventInteractive,
     )], `event-rolled-damage-${index}`));
 };
 
@@ -386,6 +478,7 @@ const buildDamageAllocationEntry = (
         return null;
     }
 
+    const core = state.core as BetrayalCore;
     const damageKind = stringValue(eventPayload.damageKind);
     const key = damageKind === 'physical'
         ? 'actionLog.resolvePhysicalDamageAllocationDetail'
@@ -403,7 +496,7 @@ const buildDamageAllocationEntry = (
         source,
         amount,
         traits: formatTraitList(traits),
-    }))]);
+    }), undefined, resolveSourceInteractiveParams(core, source))]);
 };
 
 export function formatBetrayalActionEntry({
@@ -457,12 +550,54 @@ export function formatBetrayalActionEntry({
                 )),
             ];
         }
-        case BETRAYAL_COMMANDS.USE_POSSESSION:
+        case BETRAYAL_COMMANDS.USE_POSSESSION: {
+            const possessionEvent = events.find((event) => event.type === 'POSSESSION_USED');
+            const eventPayload = asRecord(possessionEvent?.payload);
+            const cardId = stringValue(eventPayload?.cardId);
+            const cardName = stringValue(eventPayload?.cardName);
+            if (cardId && cardName) {
+                return entry(command, state, [i18nSeg(
+                    'actionLog.usePossessionDetail',
+                    playerParams(command.playerId, { card: cardName }),
+                    undefined,
+                    isPreviewablePossessionId(cardId, cardName)
+                        ? { card: possessionInteractiveParam(cardId, cardName) }
+                        : undefined,
+                )]);
+            }
             return entry(command, state, [i18nSeg('actionLog.usePossession', playerParams(command.playerId))]);
+        }
         case BETRAYAL_COMMANDS.USE_RABBIT_FOOT:
-            return entry(command, state, [i18nSeg('actionLog.useRabbitFoot', playerParams(command.playerId))]);
-        case BETRAYAL_COMMANDS.USE_ROLL_REROLL_ITEM:
-            return entry(command, state, [i18nSeg('actionLog.useRollRerollItem', playerParams(command.playerId))]);
+        case BETRAYAL_COMMANDS.USE_ROLL_REROLL_ITEM: {
+            const rerollEvent = events.find((event) => event.type === 'RABBIT_FOOT_USED');
+            const eventPayload = asRecord(rerollEvent?.payload);
+            const cardId = stringValue(eventPayload?.cardId);
+            const cardName = stringValue(eventPayload?.cardName);
+            const newPips = numberArrayValue(eventPayload?.newPips);
+            const recentRoll = core.recentRoll;
+            if (cardName && recentRoll && recentRoll.dice.length > 0 && newPips.length > 0) {
+                const total = recentRoll.dice.reduce((sum, pip) => sum + pip, 0) + recentRoll.passiveBonus;
+                return entry(command, state, [i18nSeg(
+                    'actionLog.useRerollDetail',
+                    playerParams(command.playerId, {
+                        card: cardName,
+                        newDice: formatDiceFaces(newPips),
+                        dice: formatDiceFaces(recentRoll.dice, recentRoll.passiveBonus),
+                        total,
+                    }),
+                    undefined,
+                    isPreviewablePossessionId(cardId, cardName)
+                        ? { card: possessionInteractiveParam(cardId, cardName) }
+                        : undefined,
+                )]);
+            }
+            return entry(command, state, [i18nSeg(
+                command.type === BETRAYAL_COMMANDS.USE_RABBIT_FOOT
+                    ? 'actionLog.useRabbitFoot'
+                    : 'actionLog.useRollRerollItem',
+                playerParams(command.playerId),
+            )]);
+        }
         case BETRAYAL_COMMANDS.ROLL_EVENT: {
             const recentRoll = core.recentRoll;
             const sourceTitle = stringValue(payload.sourceTitle);
@@ -478,20 +613,72 @@ export function formatBetrayalActionEntry({
             const rollLabel = recentRoll.rollLabel
                 || `投 ${recentRoll.dice.length} 颗骰子`;
             return entry(command, state, [i18nSeg(
-                'actionLog.eventRollResult',
+                recentRoll.dice.length > 0 ? 'actionLog.eventRollResult' : 'actionLog.eventRollResultSummary',
                 playerParams(command.playerId, {
                     event: recentRoll.sourceTitle,
                     roll: rollLabel,
+                    ...(recentRoll.dice.length > 0
+                        ? { dice: formatDiceFaces(recentRoll.dice, recentRoll.passiveBonus) }
+                        : {}),
                     total,
                     result: recentRoll.latestLabel,
                 }),
+                undefined,
+                optionalEventInteractiveParams(recentRoll.sourceTitle),
             )]);
         }
-        case BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE:
-            return entry(command, state, [i18nSeg('actionLog.resolveEventChoice', playerParams(command.playerId))]);
+        case BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE: {
+            const eventChoice = events.find((event) => event.type === 'EVENT_CHOICE_RESOLVED');
+            const choicePayload = asRecord(eventChoice?.payload);
+            const eventTitle = stringValue(choicePayload?.sourceTitle);
+            const eventRoll = asRecord(choicePayload?.eventRoll);
+            const rollLabel = stringValue(eventRoll?.rollLabel);
+            const total = numberValue(eventRoll?.total);
+            const result = stringValue(eventRoll?.label);
+            const eventDice = numberArrayValue(eventRoll?.dice);
+            const passiveBonus = numberValue(eventRoll?.passiveBonus) ?? 0;
+            const entries: ActionLogEntry[] = [
+                entry(
+                    command,
+                    state,
+                    [i18nSeg(
+                        'actionLog.resolveEventChoice',
+                        playerParams(command.playerId),
+                    )],
+                ),
+            ];
+            if (eventTitle && rollLabel && total !== undefined && result) {
+                entries.push(eventEntry(command, state, eventChoice!, 'choice-roll-result', [i18nSeg(
+                    eventDice.length > 0 ? 'actionLog.eventRollResult' : 'actionLog.eventRollResultSummary',
+                    playerParams(command.playerId, {
+                        event: eventTitle,
+                        roll: rollLabel,
+                        ...(eventDice.length > 0 ? { dice: formatDiceFaces(eventDice, passiveBonus) } : {}),
+                        total,
+                        result,
+                    }),
+                    undefined,
+                    optionalEventInteractiveParams(eventTitle),
+                )]));
+            }
+            const hauntRollSegment = buildHauntRollLogSegment(command.playerId, asRecord(choicePayload?.hauntRoll));
+            if (hauntRollSegment && eventChoice) {
+                entries.push(eventEntry(command, state, eventChoice, 'choice-haunt-roll', [hauntRollSegment]));
+            }
+            return entries.length === 1 ? entries[0] : entries;
+        }
         case BETRAYAL_COMMANDS.FINALIZE_EVENT_ROLL: {
+            const finalizedEvent = events.find((event) => event.type === 'EVENT_ROLL_FINALIZED');
+            const finalizedPayload = asRecord(finalizedEvent?.payload);
             const damageEntries = buildEventRolledDamageEntries(command, state, core);
-            return damageEntries.length > 0 ? damageEntries : null;
+            const hauntRollSegment = buildHauntRollLogSegment(command.playerId, asRecord(finalizedPayload?.hauntRoll));
+            const allEntries = [
+                ...damageEntries,
+                ...(hauntRollSegment && finalizedEvent
+                    ? [eventEntry(command, state, finalizedEvent, 'finalized-haunt-roll', [hauntRollSegment])]
+                    : []),
+            ];
+            return allEntries.length > 0 ? allEntries : null;
         }
         case BETRAYAL_COMMANDS.ACKNOWLEDGE_CARD_RESOLUTION:
         case BETRAYAL_COMMANDS.ACKNOWLEDGE_RECENT_ROLL:
@@ -526,6 +713,40 @@ export function formatBetrayalActionEntry({
             return buildDamageAllocationEntry(command, state, events)
                 ?? entry(command, state, [i18nSeg('actionLog.resolveDamageAllocation', playerParams(command.playerId))]);
         case BETRAYAL_COMMANDS.HAUNT_ATTACK: {
+            const attackEvent = events.find((event) => event.type === 'HAUNT_ATTACK_RESOLVED');
+            const attackPayload = asRecord(attackEvent?.payload);
+            const attackRoll = asRecord(attackPayload?.attackRoll);
+            const attackDice = numberArrayValue(attackRoll?.dice);
+            const attackBonus = numberValue(attackRoll?.passiveBonus) ?? 0;
+            const attackerRoll = numberValue(attackPayload?.attackerRoll);
+            const defenderRoll = numberValue(attackPayload?.defenderRoll);
+            if (attackDice.length > 0 && attackerRoll !== undefined && defenderRoll !== undefined) {
+                const weaponCardId = stringValue(attackPayload?.weaponCardId);
+                const weaponName = stringValue(attackPayload?.weaponName);
+                if (weaponName) {
+                    return entry(command, state, [i18nSeg(
+                        'actionLog.hauntAttackWithWeaponDetail',
+                        playerParams(command.playerId, {
+                            weapon: weaponName,
+                            dice: formatDiceFaces(attackDice, attackBonus),
+                            attackerRoll,
+                            defenderRoll,
+                        }),
+                        undefined,
+                        isPreviewablePossessionId(weaponCardId, weaponName)
+                            ? { weapon: possessionInteractiveParam(weaponCardId, weaponName) }
+                            : undefined,
+                    )]);
+                }
+                return entry(command, state, [i18nSeg(
+                    'actionLog.hauntAttackDetail',
+                    playerParams(command.playerId, {
+                        dice: formatDiceFaces(attackDice, attackBonus),
+                        attackerRoll,
+                        defenderRoll,
+                    }),
+                )]);
+            }
             const key = payload.target === 'traitor'
                 ? 'actionLog.attackTraitor'
                 : payload.target === 'jack-spirit'
@@ -539,12 +760,46 @@ export function formatBetrayalActionEntry({
             return entry(command, state, [i18nSeg('actionLog.resolveMonsterDamage', playerParams(command.playerId))]);
         case BETRAYAL_COMMANDS.RESOLVE_MONSTER_TURN_START:
             return entry(command, state, [i18nSeg('actionLog.resolveMonsterTurnStart', playerParams(command.playerId))]);
-        case BETRAYAL_COMMANDS.ROLL_MONSTER_MOVEMENT_GROUP:
+        case BETRAYAL_COMMANDS.ROLL_MONSTER_MOVEMENT_GROUP: {
+            const rollEvent = events.find((event) => event.type === 'MONSTER_MOVEMENT_GROUP_ROLLED');
+            const rollResult = asRecord(asRecord(rollEvent?.payload)?.result);
+            const monsterName = stringValue(rollResult?.monsterName);
+            const dice = numberArrayValue(rollResult?.dice);
+            const moveAllowance = numberValue(rollResult?.moveAllowance);
+            if (monsterName && dice.length > 0 && moveAllowance !== undefined) {
+                return entry(command, state, [i18nSeg(
+                    'actionLog.rollMonsterMovementGroupDetail',
+                    playerParams(command.playerId, {
+                        monster: monsterName,
+                        dice: formatDiceFaces(dice),
+                        moveAllowance,
+                    }),
+                )]);
+            }
             return entry(command, state, [i18nSeg('actionLog.rollMonsterMovementGroup', playerParams(command.playerId))]);
+        }
         case BETRAYAL_COMMANDS.MOVE_MONSTER_TO_ROOM:
             return entry(command, state, [i18nSeg('actionLog.moveMonster', playerParams(command.playerId))]);
-        case BETRAYAL_COMMANDS.MONSTER_ATTACK_HERO:
+        case BETRAYAL_COMMANDS.MONSTER_ATTACK_HERO: {
+            const monsterAttackEvent = events.find((event) => event.type === 'MONSTER_ATTACK_HERO_RESOLVED');
+            const attackPayload = asRecord(monsterAttackEvent?.payload);
+            const monsterName = stringValue(attackPayload?.monsterName);
+            const dice = numberArrayValue(attackPayload?.dice);
+            const monsterRoll = numberValue(attackPayload?.monsterRoll);
+            const heroRoll = numberValue(attackPayload?.heroRoll);
+            if (monsterName && dice.length > 0 && monsterRoll !== undefined && heroRoll !== undefined) {
+                return entry(command, state, [i18nSeg(
+                    'actionLog.monsterAttackHeroDetail',
+                    playerParams(command.playerId, {
+                        monster: monsterName,
+                        dice: formatDiceFaces(dice),
+                        monsterRoll,
+                        heroRoll,
+                    }),
+                )]);
+            }
             return entry(command, state, [i18nSeg('actionLog.monsterAttackHero', playerParams(command.playerId))]);
+        }
         case BETRAYAL_COMMANDS.PLAY_PEEKABOO:
             return entry(command, state, [i18nSeg('actionLog.playPeekaboo', playerParams(command.playerId))]);
         case BETRAYAL_COMMANDS.END_BLOOD_FROM_STONE_MONSTER_TURN:

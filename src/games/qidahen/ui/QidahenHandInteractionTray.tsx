@@ -17,7 +17,7 @@ interface Props {
     onConfirmTurnChoice: () => void;
 }
 
-const BUTTON_CLASS = 'inline-flex min-h-[34px] min-w-[96px] items-center justify-center rounded-[5px] border px-3 text-[12.5px] font-black transition hover:brightness-110 active:translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50';
+const BUTTON_CLASS = 'inline-flex min-h-[38px] min-w-[100px] items-center justify-center rounded-[5px] border px-3.5 text-[13px] font-black transition hover:brightness-110 active:translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50';
 
 /** 所有手牌确认共用同一个托盘；规则判定由只读投影和原命令入口负责。 */
 export const QidahenHandInteractionTray: React.FC<Props> = ({ interaction, bottom, ...actions }) => {
@@ -131,7 +131,7 @@ export const QidahenHandInteractionTray: React.FC<Props> = ({ interaction, botto
     const trayBottom = bottom ?? QIDAHEN_OPTION_B_GEOMETRY.bottomDock.handInteractionTrayBottom;
     return (
         <div
-            className="pointer-events-auto absolute left-1/2 z-[75] w-[640px] max-w-[calc(100%-400px)]"
+            className="pointer-events-auto absolute left-1/2 z-[75] w-[680px] max-w-[calc(100%-400px)]"
             data-testid="qidahen-hand-interaction-tray"
             data-hand-interaction-kind={interaction.kind}
             data-hand-interaction-action={interaction.kind === 'action' ? interaction.action.id : undefined}
@@ -155,18 +155,14 @@ export const QidahenHandInteractionTray: React.FC<Props> = ({ interaction, botto
             >
                 <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                        <span
-                            aria-hidden="true"
-                            className="inline-flex h-2.5 w-2.5 shrink-0 items-center justify-center rounded-full border border-[#dfba7a] bg-[#b93b2a]"
-                        />
-                        <span className="text-[13.5px] font-bold tracking-[0.04em]" style={{ color: '#dfba7a' }}>{title}</span>
-                        <span className="text-[12px]" style={{ color: 'rgba(122,94,48,0.85)' }}>·</span>
-                        <span className="text-[12.5px] font-semibold" data-testid={statusTestId} style={{ color: '#decaa3' }}>
+                        <span className="text-[14px] font-bold tracking-[0.04em]" style={{ color: '#dfba7a' }}>{title}</span>
+                        <span className="text-[12.5px]" style={{ color: 'rgba(122,94,48,0.85)' }}>·</span>
+                        <span className="text-[13px] font-semibold" data-testid={statusTestId} style={{ color: '#decaa3' }}>
                             {status}
                         </span>
                     </div>
                     {payment && interaction.selectedCardLabels.length > 0 ? (
-                        <div className="mt-0.5 pl-4 text-[12px] font-bold" data-testid={selectedCardsTestId} style={{ color: '#dfba7a' }}>
+                        <div className="mt-0.5 text-[12.5px] font-bold" data-testid={selectedCardsTestId} style={{ color: '#dfba7a' }}>
                             {t('board.handInteraction.actionPaymentSelectedCards', {
                                 cards: interaction.selectedCardLabels.join('、'), defaultValue: '已选：{{cards}}',
                             })}

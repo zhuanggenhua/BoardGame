@@ -268,6 +268,8 @@ describe('Feature: incremental-state-sync', () => {
     onCommandRejected?: (commandId: string, reason: 'stale_state') => void;
     onCommandResult?: (commandId: string, accepted: boolean) => void;
     onCommandAckTimeout?: (commandId: string) => void;
+    onSyncSettled?: () => void;
+    onError?: (error: string) => void;
   }) {
     const onStateUpdate = overrides?.onStateUpdate ?? vi.fn();
     const client = new GameTransportClient({
@@ -280,6 +282,8 @@ describe('Feature: incremental-state-sync', () => {
       onCommandRejected: overrides?.onCommandRejected,
       onCommandResult: overrides?.onCommandResult,
       onCommandAckTimeout: overrides?.onCommandAckTimeout,
+      onSyncSettled: overrides?.onSyncSettled,
+      onError: overrides?.onError,
     });
     client.connect();
     // 手动触发 connect 事件（mock 的 io() 不会自动触发）
@@ -308,6 +312,99 @@ describe('Feature: incremental-state-sync', () => {
   function simulatePatch(patches: Operation[], meta: { stateID: number; randomCursor: number; lastCommandPlayerId?: string }, matchPlayers = [{ id: 0 }]) {
     mockSocket.simulateEvent('state:patch', 'test-match', patches, matchPlayers, meta);
   }
+
+  describe('同步恢复', () => {
+    beforeEach(() => { mockSocket = new MockClientSocket(); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it('首次超时原连接重试，第二次超时重建连接，重新同步后可发送', () => {
+      vi.useFakeTimers();
+      const { client } = createConnectedClient();
+      simulateSync({ core: { value: 1 } }, [{ id: 0 }], 1);
+      const disconnect = vi.spyOn(mockSocket, 'disconnect').mockImplementation(() => {
+        mockSocket.connected = false;
+        mockSocket.simulateEvent('disconnect');
+        return mockSocket;
+      });
+      const connect = vi.spyOn(mockSocket, 'connect').mockImplementation(() => {
+        mockSocket.connected = true;
+        mockSocket.simulateEvent('connect');
+        return mockSocket;
+      });
+      client.resync({ force: true });
+      const syncCount = mockSocket.findEmitted('sync').length;
+      vi.advanceTimersByTime(5000);
+      expect(disconnect).not.toHaveBeenCalled();
+      expect(mockSocket.findEmitted('sync')).toHaveLength(syncCount + 1);
+      vi.advanceTimersByTime(5000);
+      expect(disconnect).toHaveBeenCalledOnce();
+      expect(connect).toHaveBeenCalledOnce();
+      expect(client.canSendCommand()).toBe(false);
+      simulateSync({ core: { value: 2 } }, [{ id: 0 }], 2);
+      expect(client.canSendCommand()).toBe(true);
+      client.disconnect();
+    });
+
+    it('超时耗尽和断开均释放同步占用，后续可以重新同步', () => {
+      vi.useFakeTimers();
+      const onError = vi.fn();
+      const { client } = createConnectedClient({ onError });
+      simulateSync({ core: {} }, [{ id: 0 }], 1);
+      vi.spyOn(mockSocket, 'disconnect').mockImplementation(() => {
+        mockSocket.connected = false;
+        mockSocket.simulateEvent('disconnect');
+        return mockSocket;
+      });
+      vi.spyOn(mockSocket, 'connect').mockImplementation(() => {
+        mockSocket.connected = true;
+        mockSocket.simulateEvent('connect');
+        return mockSocket;
+      });
+      client.resync({ force: true });
+      vi.advanceTimersByTime(35000);
+      expect(onError).toHaveBeenCalledWith('sync_timeout');
+      expect((client as any)._syncInFlight).toBe(false);
+      expect(client.canSendCommand()).toBe(false);
+      expect(client.sendCommand('NEXT', {})).toBe(false);
+      expect(client.sendBatch('batch', [{ type: 'NEXT', payload: {} }])).toBe(false);
+      client.resync();
+      simulateSync({ core: {} }, [{ id: 0 }], 2);
+      expect(client.canSendCommand()).toBe(true);
+      mockSocket.simulateEvent('disconnect');
+      expect((client as any)._syncInFlight).toBe(false);
+      expect((client as any)._syncTimer).toBeNull();
+      client.disconnect();
+    });
+
+    it('请求前过时的快照不能结束在途同步或取消超时', () => {
+      vi.useFakeTimers();
+      const onSyncSettled = vi.fn();
+      const { client } = createConnectedClient({ onSyncSettled });
+      simulateSync({ core: { value: 3 } }, [{ id: 0 }], 3);
+      client.resync({ force: true });
+      const syncCount = mockSocket.findEmitted('sync').length;
+      simulateSync({ core: { value: 2 } }, [{ id: 0 }], 2);
+      expect(onSyncSettled).not.toHaveBeenCalled();
+      expect(client.latestState).toEqual({ core: { value: 3 } });
+      expect(client.canSendCommand()).toBe(false);
+      vi.advanceTimersByTime(5000);
+      expect(mockSocket.findEmitted('sync')).toHaveLength(syncCount + 1);
+      client.disconnect();
+    });
+
+    it('请求之后被更新反超的快照正常结案但不覆盖新状态', () => {
+      const onSyncSettled = vi.fn();
+      const { client } = createConnectedClient({ onSyncSettled });
+      simulateSync({ core: { value: 3 } }, [{ id: 0 }], 3);
+      client.resync({ force: true });
+      simulatePatch([{ op: 'replace', path: '/core/value', value: 4 }], { stateID: 4, randomCursor: 0 });
+      simulateSync({ core: { value: 3 } }, [{ id: 0 }], 3);
+      expect(onSyncSettled).toHaveBeenCalledOnce();
+      expect(client.latestState).toEqual({ core: { value: 4 } });
+      expect(client.canSendCommand()).toBe(true);
+      client.disconnect();
+    });
+  });
 
   /**
    * **Validates: Requirements 6.2, 6.3**

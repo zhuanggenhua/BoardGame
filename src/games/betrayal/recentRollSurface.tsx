@@ -254,18 +254,23 @@ export function RecentRollPanel({
   const diceStagePromptLabel = rerollSelection?.promptLabel ?? "";
   const shouldShowDiceStagePrompt = Boolean(diceStagePromptLabel);
   const diceStageWithPrompt = (
-    <div className="grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)] overflow-visible">
-      {isRollStillRolling ? (
-        <div className="pointer-events-none mb-1 grid justify-items-center gap-0.5 px-2 py-0.5 drop-shadow-[0_2px_7px_rgba(0,0,0,0.72)]">
-          <div
-            data-testid="betrayal-recent-roll-rolling-label"
-            data-result-role="rolling-label"
-            className="text-[11px] font-semibold tracking-[0.08em] text-[#d8c38b]"
-          >
-            {roll.rollLabel ?? t("board.roll.fallbackLabel")}
-          </div>
+    <div className="grid h-full min-h-0 grid-rows-[auto_auto_minmax(0,1fr)] overflow-visible">
+      <div
+        aria-hidden={isRollStillRolling ? undefined : "true"}
+        className={`pointer-events-none mb-1 grid min-h-[20px] justify-items-center gap-0.5 px-2 py-0.5 ${
+          isRollStillRolling
+            ? "drop-shadow-[0_2px_7px_rgba(0,0,0,0.72)]"
+            : "invisible opacity-0"
+        }`}
+      >
+        <div
+          data-testid={isRollStillRolling ? "betrayal-recent-roll-rolling-label" : undefined}
+          data-result-role={isRollStillRolling ? "rolling-label" : undefined}
+          className="text-[11px] font-semibold tracking-[0.08em] text-[#d8c38b]"
+        >
+          {roll.rollLabel ?? t("board.roll.fallbackLabel")}
         </div>
-      ) : null}
+      </div>
       <div
         data-testid="betrayal-reroll-prompt-outside-dice"
         aria-hidden={shouldShowDiceStagePrompt ? undefined : "true"}
@@ -340,9 +345,9 @@ export function RecentRollPanel({
       </span>
     </div>
   ) : null;
-  const resultStage = isRollStillRolling ? null : (
+  const resultStage = (
     <div
-      data-testid="betrayal-recent-roll-result-stage"
+      data-testid={isRollStillRolling ? undefined : "betrayal-recent-roll-result-stage"}
       data-result-layout="split-primary-total"
       data-result-surface={
         openTable
@@ -351,7 +356,10 @@ export function RecentRollPanel({
             : "open-transparent"
           : "boxed"
       }
+      aria-hidden={isRollStillRolling ? "true" : undefined}
       className={`relative z-20 grid ${
+        isRollStillRolling ? "invisible pointer-events-none select-none" : ""
+      } ${
         denseResult
           ? openTableResultDocked
             ? "h-[92px] max-h-[92px] w-[220px] max-w-full justify-self-end gap-1.5 px-2 py-1 text-right"
@@ -459,7 +467,7 @@ export function RecentRollPanel({
         ) : null}
         {shouldShowPrimaryOutcome ? (
           <div
-            data-testid="betrayal-recent-roll-outcome"
+            data-testid={isRollStillRolling ? undefined : "betrayal-recent-roll-outcome"}
             data-result-role="outcome-primary"
             className={`max-w-full font-bold tracking-[0.03em] text-[#fff7c8] drop-shadow-[0_2px_8px_rgba(0,0,0,0.62)] ${
               denseResult
@@ -517,7 +525,7 @@ export function RecentRollPanel({
       </div>
       ) : null}
       <div
-        data-testid="betrayal-recent-roll-total"
+        data-testid={isRollStillRolling ? undefined : "betrayal-recent-roll-total"}
         data-result-emphasis="primary-total"
         className={`flex min-w-0 flex-col items-end gap-1 whitespace-nowrap text-right font-black tracking-[0.02em] text-[#fff0a3] drop-shadow-[0_3px_10px_rgba(0,0,0,0.72)] ${
           showResultCopy ? "border-l border-[rgba(211,179,109,0.20)]" : ""
@@ -534,13 +542,17 @@ export function RecentRollPanel({
       </div>
       {actionSlot ? (
         <div
-          className={`pointer-events-auto flex ${
+          className={`${isRollStillRolling ? "pointer-events-none" : "pointer-events-auto"} flex ${
             actionSlotBelowResult
               ? "col-span-full justify-center border-t border-[rgba(211,179,109,0.16)] pt-2"
               : "justify-end pl-1"
           }`}
         >
-          {actionSlot}
+          {isRollStillRolling ? (
+            <div aria-hidden="true" className="min-h-[42px] min-w-[168px]" />
+          ) : (
+            actionSlot
+          )}
         </div>
       ) : null}
     </div>

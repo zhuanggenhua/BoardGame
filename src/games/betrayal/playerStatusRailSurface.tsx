@@ -27,6 +27,7 @@ import {
   TRAIT_LABEL_LOCAL,
   TRAIT_VALUE_TEXT_CLASS,
 } from "./traitTrackSurface";
+import { resolveTraitHealTargetPosition } from "./traitTrackModel";
 
 const BETRAYAL_TRAIT_KEYS: BetrayalTraitKey[] = [
   "might",
@@ -56,6 +57,7 @@ type BetrayalObservedExplorerPanelSurfaceProps = {
   isMobileViewport: boolean;
   mode?: "heal" | "damage" | null;
   healPreviewTraits?: readonly BetrayalTraitKey[];
+  healPreviewOnlyCriticalTraits?: boolean;
   damageAllocation?: ObservedExplorerDamageAllocationConfig | null;
   isSelectableHealSelf?: boolean;
   onSelectPanelAsHealTarget?: () => void;
@@ -227,6 +229,7 @@ export function BetrayalObservedExplorerPanelSurface({
   isMobileViewport,
   mode = null,
   healPreviewTraits,
+  healPreviewOnlyCriticalTraits = false,
   damageAllocation = null,
   isSelectableHealSelf = false,
   onSelectPanelAsHealTarget,
@@ -268,16 +271,16 @@ export function BetrayalObservedExplorerPanelSurface({
               ? onSelectPanelAsHealTarget
               : undefined
           }
-          className={`flex items-center gap-2 rounded-[8px] px-2.5 py-1.5 ${
+          className={`flex items-center gap-2.5 rounded-[8px] border px-2.5 py-2 transition-colors ${
             isSelectableHealSelf && onSelectPanelAsHealTarget
-              ? "pointer-events-auto cursor-pointer ring-1 ring-[rgba(72,167,103,0.45)] hover:bg-[rgba(24,52,32,0.45)]"
+              ? "pointer-events-auto cursor-pointer ring-1 ring-[rgba(72,167,103,0.45)] hover:bg-[rgba(24,52,32,0.52)]"
               : ""
           } ${
             isDamageMode
-              ? "border-l-2 border-[#e57368] bg-[rgba(28,14,14,0.58)]"
+              ? "border-[rgba(229,115,104,0.58)] bg-[rgba(28,14,14,0.86)]"
               : isHealMode
-                ? "border-l-2 border-[#48a767] bg-[rgba(14,28,20,0.58)]"
-                : ""
+                ? "border-[rgba(72,167,103,0.58)] bg-[rgba(14,30,20,0.86)]"
+                : "border-[rgba(214,191,129,0.26)] bg-[rgba(11,15,13,0.84)]"
           }`}
           data-testid="betrayal-observed-explorer-panel"
           data-panel-asset={explorer.portraitAsset}
@@ -303,7 +306,7 @@ export function BetrayalObservedExplorerPanelSurface({
               ) : null}
               <div
                 data-testid="betrayal-hud-identity-name"
-                className="min-w-0 break-words text-[13px] font-semibold leading-[1.25] tracking-[0.02em] text-[#f1e8d4]"
+                className="min-w-0 break-words text-[13px] font-semibold leading-[1.25] tracking-[0.02em] text-[#f3e7c8]"
               >
                 {playerName}
               </div>
@@ -330,21 +333,15 @@ export function BetrayalObservedExplorerPanelSurface({
                 </button>
               ) : null}
             </div>
-            <div className="mt-0.5 break-words text-[11px] leading-[1.3] text-[#b7aa92]">
-              {roomName}
+            <div className="mt-0.5 truncate text-[11px] leading-[1.3] text-[#b7aa92]">
+              {explorer.displayName} · {roomName}
             </div>
           </div>
         </div>
 
         <div>
           <div
-            className={`relative overflow-hidden rounded-[10px] border px-2.5 py-2 shadow-[inset_0_0_0_1px_rgba(214,191,129,0.04)] transition-colors ${
-              isDamageMode
-                ? "border-[rgba(229,115,104,0.56)] bg-[rgba(24,14,14,0.72)]"
-                : isHealMode
-                  ? "border-[rgba(72,167,103,0.52)] bg-[rgba(14,28,20,0.68)]"
-                  : "border-[rgba(93,79,54,0.42)] bg-[rgba(13,17,15,0.52)]"
-            }`}
+            className="relative flex flex-col gap-1.5"
             data-testid="betrayal-current-traits"
             data-tutorial-id="betrayal-current-traits"
             data-player-id={explorer.playerId}
@@ -357,7 +354,7 @@ export function BetrayalObservedExplorerPanelSurface({
           >
             <div
               data-testid={isDamageMode ? "betrayal-damage-allocation-traits" : undefined}
-              className="grid gap-0.5"
+              className="grid gap-1.5"
             >
               {BETRAYAL_TRAIT_KEYS.map((trait) => {
                 const isAllowedForDamage = Boolean(
@@ -399,10 +396,28 @@ export function BetrayalObservedExplorerPanelSurface({
                       healPreviewTraits.length === 0 ||
                       healPreviewTraits.includes(trait)),
                 );
+                const healTargetPosition = isHealTraitActive
+                  ? resolveTraitHealTargetPosition(track, {
+                      onlyCriticalTraits: healPreviewOnlyCriticalTraits,
+                    })
+                  : currentPosition;
+                const isHealCardChanged = Boolean(
+                  isHealTraitActive && healTargetPosition > currentPosition,
+                );
+                const traitCardToneClass = isDamageMode
+                  ? isAllowedForDamage
+                    ? "border-[rgba(229,115,104,0.48)] bg-[rgba(26,14,14,0.74)]"
+                    : "border-[rgba(110,94,72,0.20)] bg-[rgba(10,12,11,0.52)]"
+                  : isHealCardChanged
+                    ? "border-[rgba(72,167,103,0.72)] bg-[rgba(16,40,26,0.62)] shadow-[0_0_12px_rgba(72,167,103,0.16)]"
+                    : isHealTraitActive
+                      ? "border-[rgba(72,167,103,0.34)] bg-[rgba(12,24,18,0.64)]"
+                      : "border-[rgba(214,191,129,0.18)] bg-[rgba(10,14,12,0.82)]";
                 return (
                   <div
                     key={trait}
                     data-testid={`betrayal-current-trait-row-${trait}`}
+                    className={`rounded-[7px] border px-2.5 py-1.5 transition-colors ${traitCardToneClass}`}
                   >
                     <div
                       data-testid={
@@ -455,6 +470,7 @@ export function BetrayalObservedExplorerPanelSurface({
                         locale={locale}
                         testIdPrefix="betrayal-current-trait-track"
                         healPreview={isHealTraitActive}
+                        healPreviewOnlyCriticalTraits={healPreviewOnlyCriticalTraits}
                         damageAllocation={
                           damageAllocation?.active
                             ? {
@@ -490,7 +506,7 @@ export function BetrayalObservedExplorerPanelSurface({
               <div
                 data-testid="betrayal-current-ability"
                 data-ability-display="expanded"
-                className="mt-2 border-t border-[rgba(96,80,54,0.34)] pt-2 text-[13px] leading-[1.45] tracking-[0.01em] text-[#d9ff97]"
+                className="mt-1 border-t border-[rgba(214,191,129,0.16)] px-1 pt-2 text-[12px] leading-[1.45] tracking-[0.01em] text-[#c8bda4]"
               >
                 {abilityContent}
               </div>

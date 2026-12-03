@@ -495,7 +495,12 @@ export const TutorialOverlay: React.FC = () => {
               );
             })()
           : false;
-        const adjustedCompactCandidates = compactCandidates.flatMap(candidate => {
+        const isAnchoredCompactStep = Boolean(currentStep.tooltipAnchorTarget && compactTargetBounds);
+        const adjustedCompactCandidates: Array<{
+          placement: string;
+          style: React.CSSProperties;
+          bounds: { left: number; top: number; right: number; bottom: number };
+        }> = compactCandidates.flatMap(candidate => {
           const horizontal = candidate.placement === 'top' || candidate.placement === 'bottom';
           const positions = protectedRegionRects.flatMap(bounds => horizontal
             ? [bounds.left - scaledWidth - protectedGap, bounds.right + protectedGap]
@@ -509,6 +514,44 @@ export const TutorialOverlay: React.FC = () => {
             };
           })];
         });
+        if (isAnchoredCompactStep && compactTargetBounds) {
+          const anchorGap = 12;
+          const anchoredAlignX = clampNumber(
+            (compactTargetBounds.left + compactTargetBounds.right - scaledWidth) / 2,
+            safeArea.left + compactPanel.edgeInset,
+            viewportWidth - safeArea.right - compactPanel.edgeInset - scaledWidth,
+          );
+          const anchoredAlignY = clampNumber(
+            (compactTargetBounds.top + compactTargetBounds.bottom - estimatedHeight) / 2,
+            safeArea.top + compactPanel.edgeInset,
+            viewportHeight - safeArea.bottom - compactPanel.edgeInset - estimatedHeight,
+          );
+          const anchoredSpecs: Array<{ placement: 'left' | 'right' | 'top' | 'bottom'; left: number; top: number }> = [
+            { placement: 'right', left: compactTargetBounds.right + anchorGap, top: anchoredAlignY },
+            { placement: 'left', left: compactTargetBounds.left - scaledWidth - anchorGap, top: anchoredAlignY },
+            { placement: 'top', left: anchoredAlignX, top: compactTargetBounds.top - estimatedHeight - anchorGap },
+            { placement: 'bottom', left: anchoredAlignX, top: compactTargetBounds.bottom + anchorGap },
+          ];
+          for (const spec of anchoredSpecs) {
+            const left = clampNumber(spec.left, safeArea.left + compactPanel.edgeInset, viewportWidth - safeArea.right - compactPanel.edgeInset - scaledWidth);
+            const top = clampNumber(spec.top, safeArea.top + compactPanel.edgeInset, viewportHeight - safeArea.bottom - compactPanel.edgeInset - estimatedHeight);
+            adjustedCompactCandidates.push({
+              placement: spec.placement,
+              style: {
+                position: 'fixed',
+                left,
+                top,
+                transform: `scale(${compactPanel.panelScale})`,
+                transformOrigin: 'left top',
+                width: compactPanel.panelWidth,
+                maxWidth: compactPanel.panelWidth,
+                zIndex: UI_Z_INDEX.tutorial,
+                maxHeight: compactPanel.panelMaxHeight,
+              },
+              bounds: { left, top, right: left + scaledWidth, bottom: top + estimatedHeight },
+            });
+          }
+        }
         const compactLefts = [...new Set(protectedRegionRects.flatMap(bounds => [bounds.left - scaledWidth - protectedGap, bounds.right + protectedGap]))];
         const compactTops = [...new Set(protectedRegionRects.flatMap(bounds => [bounds.top - estimatedHeight - protectedGap, bounds.bottom + protectedGap]))];
         for (const rawLeft of compactLefts) for (const rawTop of compactTops) {
@@ -537,6 +580,12 @@ export const TutorialOverlay: React.FC = () => {
                   compactTargetBounds,
                 )
               : 0;
+            const edgeDistance = compactTargetBounds
+              ? Math.hypot(
+                  Math.max(0, candidate.bounds.left - compactTargetBounds.right, compactTargetBounds.left - candidate.bounds.right),
+                  Math.max(0, candidate.bounds.top - compactTargetBounds.bottom, compactTargetBounds.top - candidate.bounds.bottom),
+                )
+              : 0;
             const preferencePenalty =
               preferredPlacement && candidate.placement !== preferredPlacement
                 ? 1
@@ -554,6 +603,7 @@ export const TutorialOverlay: React.FC = () => {
               protectedOverlap,
               lateralPenalty,
               axisClearance,
+              edgeDistance,
               preferencePenalty,
               centerDistancePenalty,
               index,
@@ -563,6 +613,15 @@ export const TutorialOverlay: React.FC = () => {
             if (a.protectedOverlap !== b.protectedOverlap)
               return a.protectedOverlap - b.protectedOverlap;
             if (a.overlap !== b.overlap) return a.overlap - b.overlap;
+            if (isAnchoredCompactStep) {
+              if (a.edgeDistance !== b.edgeDistance)
+                return a.edgeDistance - b.edgeDistance;
+              if (a.preferencePenalty !== b.preferencePenalty)
+                return a.preferencePenalty - b.preferencePenalty;
+              if (a.centerDistancePenalty !== b.centerDistancePenalty)
+                return a.centerDistancePenalty - b.centerDistancePenalty;
+              return a.index - b.index;
+            }
             if (a.lateralPenalty !== b.lateralPenalty)
               return a.lateralPenalty - b.lateralPenalty;
             if (a.axisClearance !== b.axisClearance)

@@ -2,8 +2,8 @@
 export const QIDAHEN_PRINTED_WHEEL = { x: 242, y: 214, radius: 140 } as const;
 
 export function getQidahenHudWheelPlacement() {
-    // 纯圆交互轮盘直接停靠在全宽顶栏正下方左上角，不再外包方形底座阻挡底图。
-    return { left: 18, top: 78, size: 328 } as const;
+    // 纯圆轮盘停靠在顶栏正下方左翼，保证扇区文字清楚可读的同时留出中左舆图。
+    return { left: 16, top: 78, size: 312 } as const;
 }
 
 export function getQidahenMapWheelPlacement(options: {

@@ -110,6 +110,9 @@ const TutorialLocalGameRuntime = ({
         ),
         [numPlayers, runtime.seatControllers, runtime.tutorialManifest],
     );
+    // 调试视角跨房间持久化，只能在当前教程的席位内沿用。
+    const tutorialPlayerId = runtime.tutorialManifest?.playerId
+        ?? (playerID !== null && Object.hasOwn(seatControllers, playerID) ? playerID : '0');
 
     useEffect(() => {
         if (!restorableProgress || !shouldAskResume) {
@@ -202,7 +205,7 @@ const TutorialLocalGameRuntime = ({
             numPlayers={numPlayers}
             seed={progressSeed}
             randomSeed={runtime.tutorialManifest?.randomSeed}
-            playerId={runtime.tutorialManifest?.playerId ?? playerID ?? '0'}
+            playerId={tutorialPlayerId}
             setupData={setupData}
             onCommandRejected={runtime.onCommandRejected}
             seatControllers={seatControllers}

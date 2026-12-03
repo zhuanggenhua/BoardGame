@@ -6,13 +6,12 @@ import { ActionButton } from './QidahenFactionActionButton';
 import { QIDAHEN_OPTION_B_GEOMETRY } from './hudOptionBLayout';
 import { UI_SURFACE } from './qidahenTheme';
 
-/** 势力行动本来就是抽象命令；统一锚定于右下角弃牌堆上方，复刻军令枢要微质感。 */
+/** 势力行动本来就是抽象命令；统一锚定于右下角弃牌堆上方，只保留干净清晰的行动按钮组。 */
 export function QidahenHandActionControls({ input, recommendedOptionIds = [], footer }: {
     input: ReturnType<typeof useQidahenTurnInput>;
     recommendedOptionIds?: readonly string[];
     footer?: React.ReactNode;
 }) {
-    const { t } = useTranslation('game-qidahen');
     if (!input.active || input.step !== 'menu' && input.step !== 'finish-hand') return null;
     const directOptions = input.handOptions.filter(option => !option.value.sourceHandCardId);
     if (directOptions.length === 0 && !footer) return null;
@@ -29,12 +28,6 @@ export function QidahenHandActionControls({ input, recommendedOptionIds = [], fo
             background: UI_SURFACE.lacquerPanel,
             boxShadow: '0 8px 30px rgba(0,0,0,0.72), inset 0 1px 1px rgba(197,160,96,0.28)',
         }}>
-        <div
-            className="border-b pb-1 text-center text-[11px] font-bold tracking-[0.16em]"
-            style={{ color: '#c5a060', borderColor: 'rgba(197,160,96,0.25)' }}
-        >
-            {t('board.actions.commandRailTitle', { defaultValue: '军令枢要' })}
-        </div>
         {footer}
         {directOptions.map(option => {
             const action = getActionChoiceById(option.value.actionId);

@@ -28,7 +28,13 @@ export const BETRAYAL_USE_POSSESSION_KEY =
 export const BETRAYAL_USE_HOLY_WATER_POSSESSION_KEY =
     'ambient.water_sound_fx_pack_vol.designed.water_ball_spell_small';
 export const BETRAYAL_REROLL_KEY =
-    'foley.analogue_gear_sound_fx_pack_vol.handling.watch_handling_b';
+    'dice.decks_and_cards_sound_fx_pack.dice_handling_001';
+export const BETRAYAL_DICE_ROLL_KEYS = [
+    'dice.decks_and_cards_sound_fx_pack.few_dice_roll_001',
+    'dice.decks_and_cards_sound_fx_pack.few_dice_roll_005',
+] as const satisfies readonly SoundKey[];
+export const BETRAYAL_DICE_MANY_ROLL_KEY =
+    'dice.decks_and_cards_sound_fx_pack.dice_roll_velvet_001';
 export const BETRAYAL_EVENT_CHOICE_KEY =
     'foley.analogue_gear_sound_fx_pack_vol.triggers.spring_button_d';
 export const BETRAYAL_ROOM_EFFECT_KEY =
@@ -158,6 +164,8 @@ export const BETRAYAL_AUDIO_CONFIG: GameAudioConfig = {
         BETRAYAL_START_SCENARIO_KEY,
         BETRAYAL_USE_POSSESSION_KEY,
         BETRAYAL_REROLL_KEY,
+        ...BETRAYAL_DICE_ROLL_KEYS,
+        BETRAYAL_DICE_MANY_ROLL_KEY,
         BETRAYAL_EVENT_CHOICE_KEY,
         BETRAYAL_ROOM_EFFECT_KEY,
         BETRAYAL_TRADE_KEY,
@@ -206,6 +214,8 @@ export const BETRAYAL_AUDIO_CONFIG: GameAudioConfig = {
                 return resolveExploreSound(event);
             case 'EVENT_CHOICE_RESOLVED':
                 return didTriggerHaunt(event) ? BETRAYAL_HAUNT_KEY : BETRAYAL_EVENT_CHOICE_KEY;
+            case 'EVENT_ROLLED':
+                return BETRAYAL_DICE_ROLL_KEYS[0];
             case 'POSSESSION_USED':
                 return resolvePossessionSound(event);
             case 'RABBIT_FOOT_USED':

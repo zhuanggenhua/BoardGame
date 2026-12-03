@@ -8,6 +8,7 @@
  */
 
 import type { Server as IOServer, Socket as IOSocket } from 'socket.io';
+import { isStatePreconditionSatisfied } from './visibleStatePrecondition';
 import type { MatchState, PlayerId } from '../types';
 import type {
     MatchStorage,
@@ -536,16 +537,7 @@ export class GameTransportServer {
         this.authoritativeCommandStaleRejectionCoordinator = new AuthoritativeCommandStaleRejectionCoordinator({
             hooks: {
                 recordOnlineAiCircuitFailure: (args) => this.recordOnlineAiCircuitFailure(args),
-                emitPlayerError: (match, playerId, reason) => {
-                    const sockets = match.connections.get(playerId);
-                    if (!sockets) {
-                        return;
-                    }
-                    const namespace = this.io.of('/game');
-                    for (const socketId of sockets) {
-                        namespace.to(socketId).emit('error', match.matchID, reason);
-                    }
-                },
+                emitPlayerError: (match, playerId, reason, commandId) => this.emitStaleCommandRejection(match, playerId, reason, commandId),
             },
         });
         this.authoritativeBatchCoordinator = new AuthoritativeBatchCoordinator({
@@ -567,6 +559,7 @@ export class GameTransportServer {
                     match.random = rebuilt.random;
                     match.getRandomCursor = rebuilt.getCursor;
                     match.lastBroadcastedViews.clear();
+                    match.lastBroadcastedStateIDs.clear();
                 },
                 persistRollbackState: (match, storedState) => (
                     this.storage.setState(match.matchID, storedState)
@@ -587,16 +580,7 @@ export class GameTransportServer {
                     this.resolveOnlineAiSeatControllerType(match, playerId)
                 ),
                 emitPlayerError: (match, playerId, reason, commandId) => {
-                    const sockets = match.connections.get(playerId);
-                    if (!sockets) return;
-                    const namespace = this.io.of('/game');
-                    for (const socketId of sockets) {
-                        if (commandId) {
-                            namespace.to(socketId).emit('command:rejected', match.matchID, commandId, reason);
-                        } else {
-                            namespace.to(socketId).emit('error', match.matchID, reason);
-                        }
-                    }
+                    this.emitStaleCommandRejection(match, playerId, reason, commandId);
                 },
                 admitOnlineAiCircuitCommand: (args) => this.onlineAiCircuitBreaker.admit(args),
                 recordOnlineAiCircuitFailure: (args) => this.recordOnlineAiCircuitFailure(args),
@@ -1105,6 +1089,7 @@ export class GameTransportServer {
                 buildRecoveryFingerprint: (match, candidate, progressMarker) => (
                     this.buildOnlineAiRecoveryFingerprint(match, candidate, progressMarker)
                 ),
+                getTracker: (matchId) => this.onlineAiRecoveryLedger.getTracker(matchId),
                 setTracker: (matchId, tracker) => {
                     this.onlineAiRecoveryLedger.setTracker(matchId, tracker);
                 },
@@ -1851,6 +1836,16 @@ export class GameTransportServer {
         });
     }
 
+    private emitStaleCommandRejection(match: ActiveMatch, playerId: string, reason: 'stale_state', commandId?: string): void {
+        const sockets = match.connections.get(playerId);
+        if (!sockets) return;
+        const namespace = this.io.of('/game');
+        for (const socketId of sockets) {
+            if (commandId) namespace.to(socketId).emit('command:rejected', match.matchID, commandId, reason);
+            else namespace.to(socketId).emit('error', match.matchID, reason);
+        }
+    }
+
     private async handleCommand(
         matchID: string,
         playerID: string,
@@ -1868,6 +1863,13 @@ export class GameTransportServer {
         if (
             typeof options?.expectedStateID === 'number'
             && options.expectedStateID < match.stateID
+            && !isStatePreconditionSatisfied({
+                expectedStateID: options.expectedStateID,
+                stateID: match.stateID,
+                playerId: playerID,
+                seatControllerType: this.resolveOnlineAiSeatControllerType(match, playerID),
+                lastBroadcastedStateIDs: match.lastBroadcastedStateIDs,
+            })
         ) {
             return this.executeCommandInternal(
                 match,

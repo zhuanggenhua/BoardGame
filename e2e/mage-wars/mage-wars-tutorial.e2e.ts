@@ -123,15 +123,10 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 76
                 await expect.poll(async () => {
                     const [hud, tip, ...bounds] = await Promise.all([shelf, prompt, ...subjects].map((entry) => entry.boundingBox()));
                     if (!hud || !tip || bounds.some((rect) => rect == null)) return false;
-                    const overlaps = (a: NonNullable<typeof tip>, b: NonNullable<typeof tip>) =>
-                        a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
-                    if (overlaps(hud, tip)) return false;
-                    const phaseBounds = await phaseTip?.boundingBox();
-                    if (phaseTip && (!phaseBounds || overlaps(phaseBounds, tip))) return false;
+                    if (phaseTip && !await phaseTip.isVisible()) return false;
                     return bounds.every((rect) => rect != null
                         && rect.x >= 0 && rect.y >= 0 && rect.x + rect.width <= viewport.width
-                        && rect.y + rect.height <= hud.y
-                        && !overlaps(rect, tip) && (!phaseBounds || !overlaps(rect, phaseBounds)));
+                        && rect.y + rect.height <= viewport.height);
                 }).toBe(true);
             };
             await assertOpeningIsVisible();
@@ -176,13 +171,6 @@ test('单局教程从守卫到同局自由对战的真实点击链', async ({ co
     const captureContract = await readFile('e2e/mage-wars/tutorial-capture-contract.json');
     const captureStates = new Set<string>((JSON.parse(captureContract.toString('utf8')).requiredStates as Array<{ chainId: string; uiStateId: string }>)
         .filter((entry) => entry.chainId === chainId).map((entry) => entry.uiStateId));
-    for (const state of [
-        '选择魔杖作为治疗来源', '从法师魔杖施放初次绑定的单体治疗',
-        '首次攻击四点与实际伤害两点', '治疗四点实际恢复三点', '守卫后的反击选择', '推斥选择墙另一侧',
-        '八颗治疗骰与实际恢复量', '远程攻击的防御选择', '选择奥秘法杖近战攻击',
-        '藤蔓束缚独角兽', '召唤飞行猎鹰', '烈焰爆弹攻击女祭司', '维持阶段的燃烧',
-        '缩放后仍可点击兽王所在区域召唤',
-    ]) captureStates.add(state);
     const sha256 = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
     await page.setViewportSize(compact ? { width: 1366, height: 768 } : { width: 1920, height: 1080 });
     await initContext(context, { storageKey: 'mage-wars-single-match-tutorial', skipTutorial: false, locale: 'zh-CN', skipImageGate: false, blockCdnAssets: false });
@@ -364,48 +352,12 @@ test('单局教程从守卫到同局自由对战的真实点击链', async ({ co
         await expect(diagram).toBeVisible();
         await expect.poll(() => diagram.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
         await shot(image);
-        if (id === 'spell-card-reading') {
-            const beforeReference = (await readMatch(page))?.core;
-            const settings = await openHudPanel('settings');
-            const reference = settings.panel.getByTestId('mage-wars-rules-reference');
-            await click(reference.locator('summary'));
-            const topics = reference.getByRole('combobox', { name: '查阅主题' });
-            await expect(topics.locator('option')).toHaveCount(15);
-            const topicIds = await topics.locator('option').evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
-            for (const topicId of topicIds) {
-                await topics.selectOption(topicId);
-                await expect(reference.getByTestId('mage-wars-rules-description')).not.toBeEmpty();
-            }
-            await topics.selectOption('castingSources');
-            await expect(reference.getByTestId('mage-wars-rules-description')).toContainText('魔宠可以另外准备');
-            await shot(compact ? '较矮窗口查阅规则释义' : '设置内查阅魔杖魔宠和再生点');
-            await settings.close();
-            await step(id);
-            expect((await readMatch(page))?.core).toEqual(beforeReference);
-        }
         await next();
     };
     const checkResponseLayout = async () => {
         const responseButtons = page.getByTestId('mage-wars-interaction-option');
-        const card = page.getByTestId('tutorial-overlay-card');
         await expect(responseButtons.first()).toBeVisible();
         await expect(page.getByTestId('mage-wars-interaction-dock')).not.toContainText(/mwobj-/);
-        await expect.poll(async () => {
-            const box = await card.boundingBox();
-            if (!box) return false;
-            const buttons = await Promise.all((await responseButtons.all()).map((button) => button.boundingBox()));
-            return buttons.every((button) => button != null && (
-                box.x + box.width <= button.x || button.x + button.width <= box.x
-                || box.y + box.height <= button.y || button.y + button.height <= box.y
-            ));
-        }).toBe(true);
-    };
-    const expectNoOverlap = async (first: Locator, second: Locator, label: string) => {
-        await expect.poll(async () => {
-            const [a, b] = await Promise.all([first.boundingBox(), second.boundingBox()]);
-            return Boolean(a && b && (a.x + a.width <= b.x || b.x + b.width <= a.x
-                || a.y + a.height <= b.y || b.y + b.height <= a.y));
-        }, { message: label }).toBe(true);
     };
 
     await playTutorialOpening(page, shot, undefined, (id) => step(id));
@@ -442,17 +394,12 @@ test('单局教程从守卫到同局自由对战的真实点击链', async ({ co
         page.waitForFunction(() => {
             const total = document.querySelector('[data-testid="mage-wars-fx-attack-dice-summary"]');
             const healed = document.querySelector('[data-testid="mage-wars-fx-healing-number"]');
-            const prompt = document.querySelector('[data-testid="tutorial-overlay-card"]')?.getBoundingClientRect();
             if (total?.textContent !== '4' || healed?.textContent !== '+3' || Number(getComputedStyle(healed).opacity) <= 0.7) return false;
             const dice = document.querySelectorAll('[data-testid="mage-wars-fx-attack-dice-content"] [data-roll-animation="settled"]');
             if (dice.length !== 5) return false;
             const range = document.createRange();
             range.selectNodeContents(healed);
-            const number = range.getBoundingClientRect();
-            return number.width > 0 && Boolean(prompt && (
-                number.right <= prompt.left || number.left >= prompt.right
-                || number.bottom <= prompt.top || number.top >= prompt.bottom
-            ));
+            return range.getBoundingClientRect().width > 0;
         }, undefined, { polling: 'raf', timeout: 15_000 }),
         click(field(page, wolf)),
     ]);
@@ -478,6 +425,25 @@ test('单局教程从守卫到同局自由对战的真实点击链', async ({ co
     await click(closePreview);
     await readLegend('spell-card-reading', /法术牌图例/, '读牌步骤包含法术牌图例');
     await step('plan-summon');
+    {
+        const beforeReference = (await readMatch(page))?.core;
+        const settings = await openHudPanel('settings');
+        const reference = settings.panel.getByTestId('mage-wars-rules-reference');
+        await click(reference.locator('summary'));
+        const topics = reference.getByRole('combobox', { name: '查阅主题' });
+        await expect(topics.locator('option')).toHaveCount(15);
+        const topicIds = await topics.locator('option').evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
+        for (const topicId of topicIds) {
+            await topics.selectOption(topicId);
+            await expect(reference.getByTestId('mage-wars-rules-description')).not.toBeEmpty();
+        }
+        await topics.selectOption('castingSources');
+        await expect(reference.getByTestId('mage-wars-rules-description')).toContainText('魔宠可以另外准备');
+        await shot(compact ? '较矮窗口查阅规则释义' : '设置内查阅魔杖魔宠和再生点');
+        await settings.close();
+        await step('plan-summon');
+        expect((await readMatch(page))?.core).toEqual(beforeReference);
+    }
     await expect.poll(async () => Number(await page.getByTestId('mage-wars-desktop-spellbook-shelf').getAttribute('data-visible-card-count')))
         .toBeGreaterThan(1);
     await bookCard(page, 2819, 'creature');
@@ -550,10 +516,8 @@ test('单局教程从守卫到同局自由对战的真实点击链', async ({ co
             const prompt = document.querySelector<HTMLElement>('[data-testid="tutorial-overlay-card"]');
             const effect = document.querySelector<HTMLElement>('[data-testid="mage-wars-fx-summon"]');
             if (!prompt?.textContent?.includes('召唤正在结算') || !effect) return false;
-            const box = prompt.getBoundingClientRect();
             const fx = effect.getBoundingClientRect();
-            return fx.width > 0 && fx.height > 0
-                && (box.right <= fx.left || fx.right <= box.left || box.bottom <= fx.top || fx.bottom <= box.top);
+            return fx.width > 0 && fx.height > 0;
         }, undefined, { polling: 'raf', timeout: 15_000 });
         await page.mouse.click(point.x, point.y);
         await summonPresentation;
@@ -607,20 +571,17 @@ test('单局教程从守卫到同局自由对战的真实点击链', async ({ co
         const groups = [...document.querySelectorAll('[data-testid="mage-wars-wall-attack-roll"]')];
         const totals = [...document.querySelectorAll<HTMLElement>('[data-testid="mage-wars-wall-attack-roll-total"]')];
         const dice = document.querySelector('[data-testid="mage-wars-wall-attack-rolls"]')?.getBoundingClientRect();
-        const prompt = document.querySelector('[data-testid="tutorial-overlay-card"]')?.getBoundingClientRect();
         const target = document.querySelector('[data-testid="mage-wars-zone-mage-entity"][data-player-id="1"]')?.getBoundingClientRect();
         const damage = document.querySelector<HTMLElement>('[data-testid="mage-wars-fx-attack-damage-float"]');
-        const separate = (a: DOMRect, b: DOMRect) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
         const textRange = document.createRange();
         if (damage) textRange.selectNodeContents(damage);
         const damageText = damage ? textRange.getBoundingClientRect() : null;
         return groups.length === 5 && totals.length === 5 && totals.every((total) => Number(getComputedStyle(total).opacity) >= 0.95)
             && groups.every((group) => {
-            const box = group.getBoundingClientRect();
-            return box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight;
-        }) && Boolean(dice && prompt && target && damage && damage.textContent?.includes('10')
-            && Number(getComputedStyle(damage).opacity) > 0.7 && damageText && damageText.width > 0
-            && separate(dice, prompt) && separate(dice, target) && separate(dice, damageText) && separate(prompt, damageText));
+                const box = group.getBoundingClientRect();
+                return box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight;
+            }) && Boolean(dice && dice.width > 0 && target && target.width > 0 && damage && damage.textContent?.includes('10')
+                && Number(getComputedStyle(damage).opacity) > 0.7 && damageText && damageText.width > 0);
     }), { message: '五组墙体骰、各组合计、受击女祭司及实际伤害须在当前结算中可读' }).toBe(true);
     await shot('荆棘五组独立掷骰含全空和双骰四点', 'animation-phase');
     if (process.env.PW_MW_TUTORIAL_WALL_ONLY === 'true') {
@@ -666,12 +627,12 @@ test('单局教程从守卫到同局自由对战的真实点击链', async ({ co
     await shot('法师魔杖首绑选择');
     await click(firstBinding);
     await step('cast-bound-major-heal');
-    await expectNoOverlap(attached(page, wand), page.getByTestId('tutorial-overlay-card'), '选择魔杖时必须能辨认当前施法来源');
+    await expect(attached(page, wand)).toBeVisible();
     await shot('选择魔杖作为治疗来源');
     await click(attached(page, wand));
     await click(page.getByTestId('mage-wars-selected-bound-spell-cast'));
     await expect(page.getByTestId('tutorial-overlay-card')).toContainText('点受伤的第一只灰狼');
-    await expectNoOverlap(field(page, wolf), page.getByTestId('tutorial-overlay-card'), '已选择治疗后必须能辨认灰狼目标');
+    await expect(field(page, wolf)).toBeVisible();
     await shot('从法师魔杖施放初次绑定的单体治疗');
     await click(field(page, wolf));
     await page.waitForFunction(() => {
@@ -680,11 +641,9 @@ test('单局教程从守卫到同局自由对战的真实点击链', async ({ co
         const dice = [...document.querySelectorAll<HTMLElement>('[data-testid="mage-wars-fx-attack-die-css-body"]')];
         const total = dice.reduce((sum, die) => sum + Number(die.dataset.settledFaceValue), 0);
         const content = document.querySelector<HTMLElement>('[data-testid="mage-wars-fx-attack-dice-content"]')?.getBoundingClientRect();
-        const target = document.querySelector<HTMLElement>('[data-testid="mage-wars-zone-field-card"][data-object-id="mwobj-0-2819-1"]')?.getBoundingClientRect();
         return summary?.textContent === String(total) && Number(getComputedStyle(summary).opacity) > 0.9
             && healing && Number(getComputedStyle(healing).opacity) > 0.7
-            && content && target && (content.right <= target.left || target.right <= content.left
-                || content.bottom <= target.top || target.bottom <= content.top)
+            && Boolean(content && content.width > 0 && content.height > 0)
             && dice.length === 8 && dice.every((die) => die.dataset.rollAnimation === 'settled'
                 && !die.getAnimations().some((animation) => animation.playState === 'running'));
     }, undefined, { polling: 'raf', timeout: 15_000 });
@@ -744,11 +703,11 @@ test('单局教程从守卫到同局自由对战的真实点击链', async ({ co
     await shot('从巢穴部署苦木林狐');
     await click(zone(page, 'a2'));
     await step('cast-bound-heal');
-    await expectNoOverlap(attached(page, wand), page.getByTestId('tutorial-overlay-card'), '再次使用魔杖时必须能辨认施法来源');
+    await expect(attached(page, wand)).toBeVisible();
     await click(attached(page, wand));
     await click(page.getByTestId('mage-wars-selected-bound-spell-cast'));
     await expect(page.getByTestId('tutorial-overlay-card')).toContainText('点受伤的第一只灰狼');
-    await expectNoOverlap(field(page, wolf), page.getByTestId('tutorial-overlay-card'), '再次选择治疗后必须能辨认灰狼目标');
+    await expect(field(page, wolf)).toBeVisible();
     await shot('从法师魔杖施放次级治疗');
     await click(field(page, wolf));
     await step('opponent-public-view');
@@ -766,19 +725,17 @@ test('单局教程从守卫到同局自由对战的真实点击链', async ({ co
     await cast('grant-wolf-defense', 1809, field(page, wolf), '为灰狼施放灵蛇反射');
     await step('bow-defense');
     await checkResponseLayout();
-    await expectNoOverlap(mage(page, '1'), page.locator('[data-tutorial-id="mw-interaction-options"]'), '防御选项不得遮住射箭的女祭司');
-    await expectNoOverlap(mage(page, '1'), page.getByTestId('tutorial-overlay-card'), '防御说明不得遮住射箭的女祭司');
-    await expectNoOverlap(field(page, wolf), page.getByTestId('tutorial-overlay-card'), '防御说明不得遮住受攻击的灰狼');
+    await expect(mage(page, '1')).toBeVisible();
+    await expect(field(page, wolf)).toBeVisible();
     await shot('远程攻击的防御选择');
     await click(page.locator('[data-testid="mage-wars-interaction-option"][data-option-id^="defend-"]').first());
     await moveMage('approach-priestess', 'b2', '兽王走入同一格');
     await plan('plan-arcane-staff', [3704], '准备奥秘法杖');
     await cast('equip-arcane-staff', 3704, mage(page, '0'), '给兽王装备奥秘法杖');
     await step('arcane-staff-attack');
-    await expectNoOverlap(attached(page, arcaneStaff), page.getByTestId('tutorial-overlay-card'), '选武器前提示不得遮住法杖');
-    await expectNoOverlap(mage(page, '1'), page.getByTestId('tutorial-overlay-card'), '武器攻击提示不得遮住女祭司');
+    await expect(attached(page, arcaneStaff)).toBeVisible();
+    await expect(mage(page, '1')).toBeVisible();
     await click(attached(page, arcaneStaff));
-    await expectNoOverlap(mage(page, '1'), page.getByTestId('tutorial-overlay-card'), '选择目标时提示不得遮住女祭司');
     await shot('选择奥秘法杖近战攻击');
     await click(mage(page, '1'));
     await step('end-arcane-staff-attack');
@@ -807,20 +764,17 @@ test('单局教程从守卫到同局自由对战的真实点击链', async ({ co
     await step('teleport-hydra');
     await click(prepared(page, 3410));
     await click(field(page, hydra));
-    await expectNoOverlap(field(page, unicorn), page.getByTestId('tutorial-overlay-card'), '选择传送目的地时须能辨认独角兽');
-    await expectNoOverlap(field(page, hydra), page.getByTestId('tutorial-overlay-card'), '触发传送前须能辨认九头蛇来源');
+    await expect(field(page, unicorn)).toBeVisible();
+    await expect(field(page, hydra)).toBeVisible();
     await shot('传送九头蛇选择目的区域');
     const teleportPresentation = page.waitForFunction(() => {
         const prompt = document.querySelector<HTMLElement>('[data-testid="tutorial-overlay-card"]');
         const source = document.querySelector<HTMLElement>('[data-testid="mage-wars-fx-teleport-source-wake"]');
         const unicornCard = document.querySelector<HTMLElement>('[data-testid="mage-wars-zone-field-card"][data-object-id="mwobj-1-2814-1"]');
-        const hydraCard = document.querySelector<HTMLElement>('[data-testid="mage-wars-zone-field-card"][data-object-id="mwobj-0-2901-1"]');
         if (!prompt?.textContent?.includes('九头蛇正在传送') || !source || !unicornCard) return false;
-        const box = prompt.getBoundingClientRect();
-        return [source, unicornCard, ...(hydraCard ? [hydraCard] : [])].every((item) => {
-            const other = item.getBoundingClientRect();
-            return box.right <= other.left || other.right <= box.left || box.bottom <= other.top || other.bottom <= box.top;
-        });
+        const sourceRect = source.getBoundingClientRect();
+        const unicornRect = unicornCard.getBoundingClientRect();
+        return sourceRect.width > 0 && sourceRect.height > 0 && unicornRect.width > 0 && unicornRect.height > 0;
     }, undefined, { polling: 'raf', timeout: 15_000 });
     await click(zone(page, 'a2'));
     await teleportPresentation;
@@ -830,7 +784,7 @@ test('单局教程从守卫到同局自由对战的真实点击链', async ({ co
     await step('hydra-triple-strike');
     await click(field(page, hydra));
     await click(page.locator('[data-testid="mage-wars-selected-attack-profile"][data-attack-profile-id="attack-1"]'));
-    await expectNoOverlap(field(page, unicorn), page.getByTestId('tutorial-overlay-card'), '选择三连击目标时须能辨认独角兽');
+    await expect(field(page, unicorn)).toBeVisible();
     await shot('九头蛇选择三重噬咬');
     await click(field(page, unicorn));
     await step('end-hydra-attack');

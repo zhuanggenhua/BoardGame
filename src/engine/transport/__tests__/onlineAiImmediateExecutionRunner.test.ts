@@ -11,6 +11,9 @@ import {
 import type { OnlineAiImmediateActionResult } from '../onlineAiExecutor';
 import type { OnlineAiLegalActionRecoveryResult } from '../onlineAiWatchdogSequenceHelpers';
 import type { OnlineAiWatchdogSeatController } from '../onlineAiWatchdogSeatControllers';
+import { OnlineAiRecoveryRuntimeLedger } from '../onlineAiRecoveryRuntimeLedger';
+import { OnlineAiRecoveryController } from '../onlineAiRecoveryController';
+import { OnlineAiCircuitBreaker } from '../onlineAiCircuitBreaker';
 
 type TestMatch = OnlineAiImmediateExecutionMatch;
 
@@ -106,6 +109,7 @@ function createHarness(options?: {
         executeImmediateAction: vi.fn(async () => createImmediateMiss()),
         resolveRecoveryCandidate: vi.fn(async () => options?.candidate ?? null),
         buildRecoveryFingerprint: vi.fn(() => 'fingerprint-1'),
+        getTracker: vi.fn(),
         setTracker: vi.fn(),
         tryRecoverWithLegalAction: vi.fn(async () => createLegalActionMiss()),
         runRecoverySequence: vi.fn(async () => undefined),
@@ -121,6 +125,54 @@ function createHarness(options?: {
 }
 
 describe('OnlineAiImmediateExecutionRunner', () => {
+    it('同一阻塞反复即时恢复失败时保留原失败计数，不能每次重置', async () => {
+        const { runner, hooks, match } = createHarness({ candidate: createCandidate() });
+        const ledger = new OnlineAiRecoveryRuntimeLedger();
+        vi.mocked(hooks.getTracker).mockImplementation(id => ledger.getTracker(id));
+        vi.mocked(hooks.setTracker).mockImplementation((id, tracker) => ledger.setTracker(id, tracker));
+        vi.mocked(hooks.runRecoverySequence).mockImplementation(async ({ tracker }) => { tracker.failureCount += 1; tracker.autoSubmittedAt = null; });
+        await runner.run(match, 'sync');
+        await runner.run(match, 'sync');
+        expect(ledger.getTracker(match.matchID)?.failureCount).toBe(2);
+    });
+    it('即时尝试无进展且不能强制恢复时，保留看门狗计时与重复失败记录', async () => {
+        const candidate = { ...createCandidate(), reason: 'active-turn-legal-only', legalActionOnly: true,
+            resolution: { ...createCandidate().resolution, action: { ...createCandidate().resolution.action, commands: [] } } } as ForceEndTurnStalledAiResolution;
+        const { runner, hooks, match } = createHarness({ candidate });
+        await runner.run(match, 'sync');
+        await runner.run(match, 'sync');
+        expect(hooks.clearRecoveryProgress).not.toHaveBeenCalled();
+        expect(hooks.setTracker).not.toHaveBeenCalled();
+        expect(hooks.runRecoverySequence).not.toHaveBeenCalled();
+    });
+
+    it('重复同步未推进时，既有超时计时仍触发看门狗恢复', async () => {
+        const candidate = { ...createCandidate(), reason: 'active-turn-legal-only', legalActionOnly: true,
+            resolution: { ...createCandidate().resolution, action: { ...createCandidate().resolution.action, commands: [] } } } as ForceEndTurnStalledAiResolution;
+        const { runner, hooks, match, seatControllers } = createHarness({ candidate });
+        const ledger = new OnlineAiRecoveryRuntimeLedger();
+        vi.mocked(hooks.clearRecoveryProgress).mockImplementation(id => ledger.clearRecoveryProgress(id));
+        vi.mocked(hooks.setTracker).mockImplementation((id, tracker) => ledger.setTracker(id, tracker));
+        const runRecoverySequence = vi.fn(async () => undefined);
+        const controller = new OnlineAiRecoveryController({
+            ledger, circuitBreaker: new OnlineAiCircuitBreaker(), repeatedAttemptLimit: 3,
+            hooks: {
+                getMatches: () => [match], pruneExpiredFeedbackCooldowns: vi.fn(),
+                buildSeatControllers: () => seatControllers, resolveCandidate: async () => candidate,
+                buildRecoveryFingerprint: () => 'fingerprint-1', resolveRecoveryTimeoutMs: () => 8000,
+                tryForceUnblockRepeatedRecovery: async () => ({ handled: false }),
+                reportRepeatedRecoverySuppressed: vi.fn(async () => undefined), runRecoverySequence,
+            },
+        });
+        await controller.runTick(1000);
+        await runner.run(match, 'sync');
+        await runner.run(match, 'sync');
+        expect(ledger.getTracker(match.matchID)?.firstSeenAt).toBe(1000);
+        await controller.runTick(8999);
+        expect(runRecoverySequence).not.toHaveBeenCalled();
+        await controller.runTick(9000);
+        expect(runRecoverySequence).toHaveBeenCalledTimes(1);
+    });
     it('耗时较长但没有执行动作时仍保留对局和失败原因，且不改变恢复选择', async () => {
         const { runner, hooks, match } = createHarness();
         vi.mocked(hooks.executeImmediateAction).mockResolvedValue({

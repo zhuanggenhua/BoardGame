@@ -175,6 +175,7 @@ const SAFE_FEEDBACK_REASON_CODES = new Set([
     'unsatisfiable-interaction-auto-skipped',
     'empty-options',
     'all-options-disabled',
+    'no-legal-actions',
     'no-enabled-options',
     'missing-visible-state',
     'response-window-stalled',
@@ -395,6 +396,7 @@ const SAFE_UNSATISFIABLE_REASONS = new Set([
     'empty-options',
     'all-options-disabled',
     'min-selection-unreachable',
+    'no-legal-actions',
 ]);
 
 const summarizeCount = (value: unknown): number | undefined => {

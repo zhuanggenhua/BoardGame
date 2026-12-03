@@ -414,7 +414,7 @@ describe('Qidahen compatibility source guards', () => {
         expect(board).toContain('bottom: dockBottomInset,');
         expect(board).toContain('data-testid="qidahen-hand-zone"');
         expect(board).toContain('data-ui-role="qidahen-hand-dock"');
-        expect(board).toContain("const handDockMaxWidth = 'calc(100% - 392px)';");
+        expect(board).toContain("const handDockMaxWidth = 'calc(100% - 364px)';");
         expect(board).toContain('maxWidth: handDockMaxWidth,');
     });
 

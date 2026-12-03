@@ -110,6 +110,12 @@ describe('GameTransportServer（command authority / manual AI control）', () =>
         expect(hasEvent(socket, 'error', (args) => args[1] === 'stale_state')).toBe(true);
         expect(executeSpy).toHaveBeenCalledTimes(1);
 
+        socket.sent.length = 0;
+        await socket.clientEmit('command', 'match-human-command-stale-state', 'TEST_CMD', {}, 'cred-0', { expectedStateID: 0, commandId: 'stale-command' });
+        expect(hasEvent(socket, 'command:rejected', (args) => args[1] === 'stale-command' && args[2] === 'stale_state')).toBe(true);
+        expect(hasEvent(socket, 'error')).toBe(false);
+        expect(executeSpy).toHaveBeenCalledTimes(1);
+
         const persisted = await storage.fetch('match-human-command-stale-state', { state: true });
         expect(persisted.state?._stateID).toBe(1);
     });

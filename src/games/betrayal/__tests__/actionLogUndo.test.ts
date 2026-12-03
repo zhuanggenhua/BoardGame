@@ -444,6 +444,7 @@ describe('小黑屋操作日志与撤回', () => {
                         playerId: '0',
                         event: '无线电广播',
                         roll: '投 2 颗骰子',
+                        dice: '2 / 2',
                         total: 4,
                         result: '获得 1 点知识',
                     },
@@ -598,6 +599,14 @@ describe('小黑屋操作日志与撤回', () => {
                 kind: BETRAYAL_COMMANDS.FINALIZE_EVENT_ROLL,
                 segments: [expect.objectContaining({
                     key: 'actionLog.eventRolledMentalDamageResult',
+                    interactiveParams: expect.objectContaining({
+                        event: expect.objectContaining({
+                            previewRef: expect.objectContaining({
+                                type: 'renderer',
+                                payload: { kind: 'event', title: '无线电广播' },
+                            }),
+                        }),
+                    }),
                     params: {
                         playerId: '0',
                         event: '无线电广播',
@@ -641,6 +650,14 @@ describe('小黑屋操作日志与撤回', () => {
                 kind: BETRAYAL_COMMANDS.RESOLVE_DAMAGE_ALLOCATION,
                 segments: [expect.objectContaining({
                     key: 'actionLog.resolveMentalDamageAllocationDetail',
+                    interactiveParams: expect.objectContaining({
+                        source: expect.objectContaining({
+                            previewRef: expect.objectContaining({
+                                type: 'renderer',
+                                payload: { kind: 'event', title: '无线电广播' },
+                            }),
+                        }),
+                    }),
                     params: {
                         playerId: '0',
                         source: '无线电广播',

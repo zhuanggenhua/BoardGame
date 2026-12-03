@@ -260,7 +260,7 @@
       "toggleLabel": "纪年卡 ({{count}})"
     },
     "actions": {
-      "commandRailTitle": "军令枢要",
+      "commandRailTitle": "势力行动",
       "tooltipHeader": "功能说明",
       "tooltipCost": "花费 {{cost}}",
       "primaryStageTagWheel": "轮盘",

@@ -57,6 +57,8 @@ vi.mock('../client', () => {
         }
 
         emitStateUpdate(state: unknown, players: unknown[] = [], meta?: unknown, randomMeta?: unknown): void {
+            const stateID = (meta as { stateID?: number } | undefined)?.stateID;
+            if (stateID !== undefined) this.lastReceivedStateID = stateID;
             this.config.onStateUpdate?.(state, players, meta, randomMeta);
         }
 
@@ -1405,7 +1407,7 @@ describe('GameProvider transport baseline', () => {
 
         expect(client.sendCommand).toHaveBeenCalledTimes(2);
         expect(mockEngine.processCommand).toHaveBeenCalledTimes(2);
-        expect(client.sendCommand).toHaveBeenLastCalledWith('ADVANCE_PHASE', { step: 2 }, expect.objectContaining({ expectedStateID: 1, commandId: expect.any(String) }));
+        expect(client.sendCommand).toHaveBeenLastCalledWith('ADVANCE_PHASE', { step: 2 }, expect.objectContaining({ expectedStateID: 2, commandId: expect.any(String) }));
         expect(screen.getByTestId('state').textContent).toContain('predicted-ai-turn');
 
         mockEngine.processCommand.mockClear();
@@ -1922,7 +1924,7 @@ describe('GameProvider transport baseline', () => {
         expect(client.sendCommand).toHaveBeenCalledTimes(2);
         expect(mockEngine.processCommand).toHaveBeenCalledTimes(2);
         expect(mockEngine.processCommand).toHaveBeenLastCalledWith('ADVANCE_PHASE', { step: 2 }, '0');
-        expect(client.sendCommand).toHaveBeenLastCalledWith('ADVANCE_PHASE', { step: 2 }, expect.objectContaining({ expectedStateID: 1, commandId: expect.any(String) }));
+        expect(client.sendCommand).toHaveBeenLastCalledWith('ADVANCE_PHASE', { step: 2 }, expect.objectContaining({ expectedStateID: 2, commandId: expect.any(String) }));
 
         act(() => {
             client.emitStateUpdate({
@@ -2128,6 +2130,7 @@ describe('GameProvider transport baseline', () => {
             ],
             undefined,
             expect.any(Function),
+            { expectedStateID: 1 },
         );
     });
 

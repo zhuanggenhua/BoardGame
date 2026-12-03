@@ -419,10 +419,10 @@ const WHEEL_LABEL_RADIUS = 126;
 const MAP_TOKEN_IDLE_OUTLINE = `0 0 0 1.5px ${UI_STYLE.mapIvory}, 0 0 0 3px ${UI_STYLE.mapInk}, 0 2px 6px ${UI_STYLE.shadow}`;
 
 const CARD_DIMENSIONS = {
-    deck: { width: 154, height: 214, rawWidth: 476, rawHeight: 660 },
+    deck: { width: 136, height: 190, rawWidth: 476, rawHeight: 660 },
     koreaRailThumbnail: { width: 38, height: 54, rawWidth: 476, rawHeight: 660 },
-    year: { width: 154, height: 214, rawWidth: 476, rawHeight: 661 },
-    hand: { width: 182, height: 251, rawWidth: 487, rawHeight: 672 },
+    year: { width: 156, height: 218, rawWidth: 476, rawHeight: 661 },
+    hand: { width: 164, height: 226, rawWidth: 487, rawHeight: 672 },
 } as const;
 
 const BOTTOM_DOCK_INSET = 0;
@@ -441,11 +441,11 @@ const QIDAHEN_BOARD_LAYOUT: QidahenBoardLayoutConfig = {
 const HAND_DOCK_WIDTH = 1310;
 const HAND_ROW_HORIZONTAL_PADDING = 16;
 const MOBILE_LANDSCAPE_VISIBLE_HAND_LIMIT = 6;
-const HAND_CARD_SELECTED_LIFT = 46;
+const HAND_CARD_SELECTED_LIFT = QIDAHEN_OPTION_B_GEOMETRY.bottomDock.handSelectedLift;
 const HAND_CARD_SELECTED_SCALE = 1.055;
 const QIDAHEN_STAGE_BG = '#c8a970';
 const BOTTOM_DOCK_HEIGHT = CARD_DIMENSIONS.hand.height + HAND_CARD_SELECTED_LIFT + 4;
-const ACTIONS_DOCK_WIDTH = 368;
+const ACTIONS_DOCK_WIDTH = QIDAHEN_OPTION_B_GEOMETRY.lowerRightDock.width;
 const BATTLE_DOCK_WIDTH = 518;
 const ACTIONS_DOCK_RIGHT = QIDAHEN_OPTION_B_GEOMETRY.lowerRightDock.right;
 
@@ -3394,7 +3394,7 @@ const DeckStack: React.FC<{
                 ) : null}
                 <div
                     data-qidahen-deck-label
-                    className="pointer-events-none absolute bottom-2 left-1.5 right-[50px] truncate rounded-[4px] border px-2 py-0.5 text-[11px] font-bold tracking-[0.04em]"
+                    className="pointer-events-none absolute bottom-2 left-2 right-[44px] truncate rounded-[4px] border px-2 py-0.5 text-[11.5px] font-bold tracking-[0.03em]"
                     style={{
                         color: tone === 'red' ? '#f4d0a0' : '#f5ebd2',
                         borderColor: tone === 'red' ? 'rgba(223,186,122,0.48)' : 'rgba(197,160,96,0.42)',
@@ -3405,7 +3405,7 @@ const DeckStack: React.FC<{
                     {label}
                 </div>
                 <div
-                    className="pointer-events-none absolute bottom-2 right-2 grid h-[36px] min-w-[36px] place-items-center rounded-full border px-1 text-[15px] font-bold tabular-nums"
+                    className="pointer-events-none absolute bottom-2 right-2 grid h-[34px] min-w-[34px] place-items-center rounded-full border px-1 text-[14px] font-bold tabular-nums"
                     style={{
                         borderColor: tone === 'red' ? '#dfba7a' : '#c5a060',
                         color: '#ffffff',
@@ -3579,7 +3579,7 @@ const WheelPanel: React.FC<{
                                 : candidateTarget && emphasized
                                     ? 'fill-[#fff6df]'
                                     : 'fill-[#241b14]';
-                        const labelFontSize = currentAction || primaryTarget || selectedTarget || activeTarget ? 16 : 14;
+                        const labelFontSize = currentAction || primaryTarget || selectedTarget || activeTarget ? 17 : 15;
                         const labelFontWeight = currentAction || primaryTarget || (candidateTarget && emphasized && primaryMove == null) ? 900 : 650;
                         return (
                             <g
@@ -3657,7 +3657,7 @@ const WheelPanel: React.FC<{
                         textAnchor="middle"
                         dominantBaseline="middle"
                         className="fill-[#241b14]"
-                        style={{ fontFamily: 'KaiTi, STKaiti, Songti SC, serif', fontSize: '12px', fontWeight: 700 }}
+                        style={{ fontFamily: 'KaiTi, STKaiti, Songti SC, serif', fontSize: '14px', fontWeight: 700 }}
                     >
                         {t('board.wheel.newYear', { defaultValue: '新年 >>>' })}
                     </text>
@@ -3667,14 +3667,14 @@ const WheelPanel: React.FC<{
                         textAnchor="middle"
                         dominantBaseline="middle"
                         className="fill-[#241b14]"
-                        style={{ fontFamily: 'KaiTi, STKaiti, Songti SC, serif', fontSize: '12px', fontWeight: 700 }}
+                        style={{ fontFamily: 'KaiTi, STKaiti, Songti SC, serif', fontSize: '14px', fontWeight: 700 }}
                     >
                         {t('board.wheel.midyear', { defaultValue: '年中' })}
                     </text>
                     <circle cx={WHEEL_CENTER} cy={WHEEL_CENTER} r={WHEEL_INNER_RADIUS - 6} fill="url(#qidahen-wheel-center-paper)" stroke="#24190f" strokeWidth="2" />
                     {hasSharedMoveDestination && !disabled ? (
                         <g data-testid="qidahen-wheel-overlap-legend" className="pointer-events-none" textAnchor="middle"
-                            fill="#241b14" fontSize="12" fontWeight="bold">
+                            fill="#241b14" fontSize="13" fontWeight="bold">
                             {moveChoices.map((choice, index) => <text key={choice.id} x={WHEEL_CENTER} y={WHEEL_CENTER - 18 + index * 19}>
                                 {t(choice.id === 'move-1-free' ? 'board.wheel.overlapFree'
                                     : choice.id === 'move-2-one-opponent' ? 'board.wheel.overlapOne' : 'board.wheel.overlapAll')}
@@ -5037,12 +5037,6 @@ const ActionsZone: React.FC<{
                         boxShadow: '0 8px 30px rgba(0,0,0,0.72), inset 0 1px 1px rgba(197,160,96,0.28)',
                     }}
                 >
-                    <div
-                        className="mb-2 border-b pb-1 text-center text-[11px] font-bold tracking-[0.16em]"
-                        style={{ color: '#c5a060', borderColor: 'rgba(197,160,96,0.25)' }}
-                    >
-                        {t('board.actions.commandRailTitle', { defaultValue: '军令枢要' })}
-                    </div>
                     <div className="flex flex-col items-stretch gap-2" data-testid="qidahen-action-rail">
                         {visibleActionChoices.map((action) => (
                             <ActionButton
@@ -5182,8 +5176,8 @@ const HandCard: React.FC<{
                 width,
                 height,
                 '--qidahen-card-order': selected && !multiSelectMode ? totalCards + 12 : stackIndex + 1,
-                '--qidahen-card-rest-lift': `${selected ? exposedLift + selectedLift : singleRecommendation ? 20 : 0}px`,
-                '--qidahen-card-hover-lift': `${singleRecommendation && !selected ? 88 : exposedLift}px`,
+                '--qidahen-card-rest-lift': `${selected ? exposedLift + selectedLift : singleRecommendation ? 16 : 0}px`,
+                '--qidahen-card-hover-lift': `${singleRecommendation && !selected ? 76 : exposedLift}px`,
                 '--qidahen-card-scale': selected ? HAND_CARD_SELECTED_SCALE : 1,
                 marginLeft: stackIndex === 0 ? 0 : overlapPx,
                 transformOrigin: 'bottom center',
@@ -5370,7 +5364,7 @@ const HandZone: React.FC<{
     const currentFaction = core.factions[currentFactionId];
     const currentHandCards = core.handCards.filter((card) => card.faction === currentFactionId);
     const handDockWidth = HAND_DOCK_WIDTH;
-    const handDockMaxWidth = 'calc(100% - 392px)';
+    const handDockMaxWidth = 'calc(100% - 364px)';
     const handCardWidth = CARD_DIMENSIONS.hand.width;
     const handCardHeight = CARD_DIMENSIONS.hand.height;
     const multiSelectMode = actionPaymentPreviewVisible || handLimitDiscardSelection != null || turnChoiceCardIds.length > 0;
@@ -5407,7 +5401,7 @@ const HandZone: React.FC<{
                 className="pointer-events-auto absolute"
                 data-testid="qidahen-draw-anchor"
                 style={maintenanceFortificationId === 'outer-wall'
-                    ? { bottom: 238, left: 'auto', right: deckInsetX, transform: 'scale(0.88)', transformOrigin: 'bottom right' }
+                    ? { bottom: 222, left: `calc(${deckInsetX}px - var(--qidahen-mobile-edge-pull, 0px))`, transform: 'scale(0.88)', transformOrigin: 'bottom left' }
                     : { bottom: deckBottom, left: `calc(${deckInsetX}px - var(--qidahen-mobile-edge-pull, 0px))` }}
             >
                 <DeckStack
@@ -5496,6 +5490,7 @@ const HandZone: React.FC<{
                                 height={handCardHeight}
                                 overlapPx={handCardOverlapPx}
                                 multiSelectMode={multiSelectMode}
+                                multiSelectLift={0}
                                 selectedLift={handCardSelectedLift}
                                 onMagnify={onMagnifyCard}
                                 onClick={selectingHandAction ? isInputAllowed(INTERACTION_COMMANDS.RESPOND) && card.status !== 'disabled' ? () => onChooseHandActionCard!(card.id) : undefined : !isInputAllowed(inputCommand, card.id) || restrictTutorialTargets && tutorialAllowedTargets?.length && !tutorialAllowedTargets.includes(card.id) && !tutorialAllowedTargets.includes(card.cardDefId ?? '') ? undefined : onSelectTurnChoiceCard

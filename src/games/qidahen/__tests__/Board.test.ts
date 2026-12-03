@@ -811,7 +811,7 @@ describe('Qidahen Board 结构门禁', () => {
     });
 
     it('右侧交互区必须锚定右下弃牌堆上方并配合折叠纪年抽屉让出中左舆图，瞬时面板不得挤压按钮', () => {
-        expect(boardSource).toContain('const ACTIONS_DOCK_WIDTH = 368;');
+        expect(boardSource).toContain('const ACTIONS_DOCK_WIDTH = QIDAHEN_OPTION_B_GEOMETRY.lowerRightDock.width;');
         expect(boardSource).toContain('const ACTIONS_DOCK_BOTTOM = QIDAHEN_OPTION_B_GEOMETRY.lowerRightDock.bottom;');
         expect(boardSource).toContain('const ACTIONS_DOCK_LEFT = STAGE_WIDTH - ACTIONS_DOCK_RIGHT - ACTIONS_DOCK_WIDTH;');
         expect(optionBLayoutSource).toContain('lowerRightDock: {');
@@ -819,7 +819,9 @@ describe('Qidahen Board 结构门禁', () => {
         expect(chronologyDrawerSource).toContain('data-testid="qidahen-chronology-toggle"');
         expect(boardSource).not.toContain('QidahenWheelCradle');
         expect(boardSource).not.toContain('qidahen-wheel-cradle');
-        expect(factionActionSource).toContain('border-l-2 border-t-2 border-[#c5a060]');
+        expect(boardSource).not.toContain('军令枢要');
+        expect(combinedBoardSource).not.toContain('军令枢要');
+        expect(factionActionSource).not.toContain('border-l-2 border-t-2');
         expect(boardShellSource).toContain("'--qidahen-mobile-edge-pull': `${metrics.mobileEdgePull}px`");
         expect(boardShellSource).toContain("'--qidahen-mobile-top-inset': `${metrics.mobileTopInset}px`");
         expect(boardSource).toContain('data-testid="qidahen-action-slot"');
@@ -834,7 +836,7 @@ describe('Qidahen Board 结构门禁', () => {
         const actionButtonSource = factionActionSource;
         expect(boardSource).toContain("from './ui/QidahenFactionActionButton'");
         expect(boardSource).toContain('<ActionButton');
-        expect(actionButtonSource).toContain('h-[48px] min-w-[132px]');
+        expect(actionButtonSource).toContain('h-[48px] min-w-[144px]');
         expect(actionButtonSource).toContain('px-3.5 text-left text-[14px]');
         expect(actionButtonSource).not.toContain('h-[38px] min-w-[104px]');
     });
@@ -916,7 +918,7 @@ describe('Qidahen Board 结构门禁', () => {
     });
 
     it('手牌区默认贴底紧凑展示，只有牌多时才允许轻度重叠并继续保留横向滚动', () => {
-        expect(boardSource).toMatch(/const HAND_CARD_SELECTED_LIFT = \d+;/);
+        expect(boardSource).toContain('const HAND_CARD_SELECTED_LIFT = QIDAHEN_OPTION_B_GEOMETRY.bottomDock.handSelectedLift;');
         expect(boardSource).toContain('const BOTTOM_DOCK_HEIGHT = CARD_DIMENSIONS.hand.height + HAND_CARD_SELECTED_LIFT + 4;');
         expect(boardSource).toContain('const HAND_DOCK_WIDTH = 1310;');
         expect(boardSource).toContain('const getQidahenHandCardOverlapPx = (');

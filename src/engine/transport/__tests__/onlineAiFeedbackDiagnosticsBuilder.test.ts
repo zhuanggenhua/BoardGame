@@ -58,6 +58,18 @@ const createBuilder = (): OnlineAiFeedbackDiagnosticsBuilder => new OnlineAiFeed
 });
 
 describe('OnlineAiFeedbackDiagnosticsBuilder', () => {
+    it('AI 因无合法动作取消多步交互时应上报，不把真人取消当成故障', async () => {
+        const builder = createBuilder();
+        const match = createMatch();
+        const args = {
+            match, playerId: '1', commandType: INTERACTION_COMMANDS.CANCEL,
+            event: { type: INTERACTION_EVENTS.CANCELLED, payload: { reason: 'no-legal-actions', interactionId: 'choice-empty' }, timestamp: 1 },
+            progressMarkerBefore: 'marker-before', preCommandSeatView: createState(),
+        } as const;
+        expect(await builder.buildUnsatisfiableInteractionFeedback({ ...args, seatControllerType: 'local-ai' }))
+            .toMatchObject({ incidentKind: 'unsatisfiable-interaction-auto-skipped', reason: 'no-legal-actions', status: 'open' });
+        expect(await builder.buildUnsatisfiableInteractionFeedback({ ...args, seatControllerType: 'human' })).toBeNull();
+    });
     it('buildRecoveryStateSnapshot 应附带游戏专属反馈诊断摘要', async () => {
         const builder = createBuilder();
         const baseMatch = createMatch();

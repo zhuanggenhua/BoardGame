@@ -15,6 +15,7 @@ import {
     getMageWarsSpellbookCardCount,
 } from '../domain/spellbook';
 import { engineConfig } from '../game';
+import { resolveForceAdvancePhaseAfterRecovery, resolveForceEndTurnForStalledAi } from '../../../engine/transport/onlineAiRecovery';
 import manifest from '../manifest';
 
 const PLAYER_IDS = ['0', '1'];
@@ -94,6 +95,45 @@ function sourceObject(
 }
 
 describe('mage-wars local AI support', () => {
+    it('在线计划阶段 AI 完成后等待真人，未完成时只恢复合法计划动作', () => {
+        const core = MageWarsDomain.setup(PLAYER_IDS, fixedRandom);
+        const controllers = { '0': { type: 'human' as const }, '1': { type: 'local-ai' as const } };
+        const state = stateFor({ ...core, currentPlayerId: '1', phaseActorId: '1', phaseReadyPlayerIds: ['1'] }, 'planning');
+        const candidate = (current: MatchState<MageWarsCore>) => resolveForceEndTurnForStalledAi({
+            sharedState: current, seatStates: {}, seatControllers: controllers, engineConfig,
+        });
+        expect(buildMageWarsAiLegalActions({ playerId: '1', state })).toEqual([]);
+        expect(candidate(state)).toBeNull();
+        const aiPending = { ...state, core: { ...state.core, phaseReadyPlayerIds: ['0'] } };
+        expect(buildMageWarsAiLegalActions({ playerId: '1', state: aiPending }).some(action => action.kind === 'plan-spells')).toBe(true);
+        expect(candidate(aiPending)).toMatchObject({ playerId: '1', reason: 'active-turn-legal-only', legalActionOnly: true });
+        const quickcast = { ...state, sys: { ...state.sys, phase: 'initiativeQuickcast' }, core: { ...state.core, phaseActorId: '0' } };
+        expect(candidate(quickcast)).toBeNull();
+        expect(resolveForceAdvancePhaseAfterRecovery({ authoritativeState: quickcast, seatControllers: controllers, playerId: '1', engineConfig })).toBeNull();
+        const aiQuickcast = { ...quickcast, core: { ...quickcast.core, currentPlayerId: '0', phaseActorId: '1' } };
+        expect(candidate(aiQuickcast)).toMatchObject({ playerId: '1', reason: 'active-turn' });
+    });
+
+    it('AI 实际提交计划后等待真人，真人提交后正常离开计划阶段', () => {
+        const initial = stateFor({ ...MageWarsDomain.setup(PLAYER_IDS, fixedRandom), currentPlayerId: '1', phaseActorId: '1' }, 'planning');
+        const runPlan = (state: MatchState<MageWarsCore>, playerId: string) => executePipeline(
+            { domain: engineConfig.domain, systems: engineConfig.systems, systemsConfig: engineConfig.systemsConfig },
+            state, { type: MAGE_WARS_COMMANDS.PLAN_SPELLS, playerId, payload: { spellCardIds: [] }, timestamp: 1 } as never,
+            fixedRandom, PLAYER_IDS,
+        );
+        const aiPlan = runPlan(initial, '1');
+        expect(aiPlan.success).toBe(true);
+        expect(aiPlan.state.sys.phase).toBe('planning');
+        expect(aiPlan.state.core.phaseReadyPlayerIds).toContain('1');
+        expect(resolveForceEndTurnForStalledAi({
+            sharedState: aiPlan.state, seatStates: {},
+            seatControllers: { '0': { type: 'human' }, '1': { type: 'local-ai' } }, engineConfig,
+        })).toBeNull();
+        const humanPlan = runPlan(aiPlan.state, '0');
+        expect(humanPlan.success).toBe(true);
+        expect(humanPlan.state.sys.phase).not.toBe('planning');
+    });
+
     it('manifest opens local AI and game registration exposes the runtime', () => {
         expect(manifest.ai).toMatchObject({
             capture: true,

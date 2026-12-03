@@ -140,8 +140,8 @@ test.describe('山屋惊魂属性后果预览', () => {
 
             const mightTrack = explorer.traitTracks.might;
             const speedTrack = explorer.traitTracks.speed;
-            const mightPosition = Math.max(mightTrack.criticalPosition, mightTrack.startPosition - 1);
-            const speedPosition = Math.max(speedTrack.criticalPosition, speedTrack.startPosition - 1);
+            const mightPosition = mightTrack.criticalPosition;
+            const speedPosition = Math.max(speedTrack.criticalPosition + 1, speedTrack.startPosition - 1);
 
             return {
                 ...explorer,
@@ -175,16 +175,20 @@ test.describe('山屋惊魂属性后果预览', () => {
         await expect(leftTraitCard).toHaveAttribute('data-heal-preview-active', 'true');
         await expect(page.getByTestId('betrayal-observed-mode-tag')).toHaveText('治疗目标');
 
+        const targetExplorer = core.otherExplorers.find((explorer) => explorer.playerId === '1')!;
+        const expectedMightSteps =
+            targetExplorer.traitTracks.might.startPosition
+            - targetExplorer.traitTracks.might.criticalPosition;
         const mightTrack = page.getByTestId('betrayal-current-trait-track-might');
         await expect(mightTrack).toHaveAttribute('data-trait-preview-mode', 'heal');
-        await expect(mightTrack).toHaveAttribute('data-trait-preview-step-count', '1');
+        await expect(mightTrack).toHaveAttribute('data-trait-preview-step-count', String(expectedMightSteps));
         await expect(mightTrack).toHaveAttribute(
             'data-trait-preview-target-position',
-            String(
-                core.otherExplorers.find((explorer) => explorer.playerId === '1')!.traitTracks.might
-                    .startPosition,
-            ),
+            String(targetExplorer.traitTracks.might.startPosition),
         );
+        const speedTrack = page.getByTestId('betrayal-current-trait-track-speed');
+        await expect(speedTrack).toHaveAttribute('data-trait-preview-mode', 'heal');
+        await expect(speedTrack).toHaveAttribute('data-trait-preview-step-count', '0');
 
         await saveScreenshot(page, HEAL_PREVIEW_SCREENSHOT);
 

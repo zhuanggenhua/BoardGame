@@ -198,8 +198,14 @@ export function BetrayalLatestDiscoverySurface({
     .replace(/[；;]\s*没有事件、物品或预兆发现牌[。.]?\s*$/, "")
     .replace(/^没有事件、物品或预兆发现牌[。.]?\s*$/, "")
     .trim();
+  const isPossessionCardReveal = Boolean(
+    shouldRenderCardFace &&
+      panelVisual &&
+      (discovery.kind === "item" || discovery.kind === "omen"),
+  );
   const shouldShowVisibleDiscoveryDetail = Boolean(
     displayedDiscoveryDetail &&
+      !isPossessionCardReveal &&
       !visibleProcessCard &&
       !(shouldShowRoll && recentRoll),
   );

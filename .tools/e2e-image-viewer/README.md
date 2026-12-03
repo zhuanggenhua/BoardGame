@@ -33,6 +33,12 @@ node scripts/verify/open-verified-image.mjs --dir "test-results/evidence-screens
 node scripts/verify/open-verified-image.mjs --dir "<已验收截图目录>" --no-open --export-static "<托管目录>" --public-base-url "https://example.com/evidence/task/"
 ```
 
+如需一键导出、原子上传到静态托管目录并校验远端文件 SHA-256，使用同一封装入口：
+
+```bash
+npm run verify:publish-viewer -- --dir "<截图目录>" --slug "<目录标识>" [--source-review]
+```
+
 导出直接复用 `web/index.html`、`web/app.js`、`web/styles.css`；仅把目录清单读取切到静态清单，索引、画布、缩放和平移、原图详情保持同一实现。导出的 `VIEWER_URL` 保留原目录 key。部署导出目录并验证网址可访问后才交付。目录里原有的 `OFFLINE_VIEWER_FILE` 只是简易离线页，不能冒充原版画布。
 
 ## 中文索引

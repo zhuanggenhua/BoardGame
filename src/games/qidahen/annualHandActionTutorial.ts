@@ -56,7 +56,7 @@ export function resolveAnnualHandActionTutorialStep(state: MatchState<QidahenCor
             const hudOnlyAvoidSelectors = step.avoidOverlapSelectors?.filter(selector =>
                 !selector.includes('map-') && !selector.includes('army-group') && !selector.includes('dispatch-group') && !selector.includes('fortification-context'));
             return { ...base, hideOverlay: false, content: `game-qidahen:tutorial.annual.steps.${key}`,
-                position: 'top', tooltipOffsetY: -64, highlightFrame: 'none', recommendedTargets: card ? [card.id] : undefined,
+                position: 'top', highlightFrame: 'none', recommendedTargets: card ? [card.id] : undefined,
                 avoidOverlapSelectors: hudOnlyAvoidSelectors,
                 highlightTarget: card ? `qidahen-hand-card-${card.id}` : 'qidahen-hand-zone',
                 tooltipAnchorTarget: card ? `qidahen-hand-guide-${card.id}` : 'qidahen-hand-zone', tooltipArrow: 'anchor' };

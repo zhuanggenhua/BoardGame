@@ -451,7 +451,6 @@ export function BetrayalRoomMapSurface({
     // 障碍标志使用 CC0 碎石模型，表达通路受阻而不绑定具体事件。
     // https://3dassets.dev/assets/sunken-city-and-underwater-ruins-rubble-pile-2bfa3df8
     for (const room of visibleRooms) {
-      if (room.discoveryReward) figures.set(`marker:discovery:${room.id}`, { id: "marker-card-deck" });
       // CC0 化学实验台：https://3dassets.dev/assets/research-and-crafting-progression-chemistry-test-stand-7be8c6ff
       if (visibleHauntTokensByRoomId.get(room.id)?.some(token => token.id === `dust-research-token-${room.id}`)) figures.set(`marker:research:${room.id}`, { id: "marker-research" });
       for (const token of visibleHauntTokensByRoomId.get(room.id) ?? []) {
@@ -557,17 +556,6 @@ export function BetrayalRoomMapSurface({
     const coffinRoom = visibleRooms.find(item =>
       visibleHauntTokensByRoomId.get(item.id)?.some(token => token.id === "mummy-sarcophagus"));
     const coffinRect = coffinRoom ? resolveRoomTileStyle(coffinRoom, roomCanvasLayout) : null;
-    // CC0 桌游牌堆：https://3dassets.dev/assets/tabletop-game-components-card-deck-b09a6dee
-    const discoveries: SceneMarker[] = visibleRooms.flatMap(room => {
-      if (!room.discoveryReward) return [];
-      const rect = resolveRoomTileStyle(room, roomCanvasLayout);
-      return [{ sprite: {
-        id: `marker:discovery:${room.id}`,
-        textureUrls: getRuntimeImageCandidateUrls(`betrayal/cards/back-${room.discoveryReward}`, locale),
-        x: rect.left + 10, y: rect.top + 80,
-        width: 42, height: 42, border: { color: 0xd8c477, width: 1 },
-      }, selectable: false }];
-    });
     const research: SceneMarker[] = visibleRooms.flatMap(room => {
       if (!visibleHauntTokensByRoomId.get(room.id)?.some(token => token.id === `dust-research-token-${room.id}`)) return [];
       const rect = resolveRoomTileStyle(room, roomCanvasLayout);
@@ -629,7 +617,7 @@ export function BetrayalRoomMapSurface({
     }] : [];
     const room = visibleRooms.find(item => item.id === girlRoomId);
     const girl = room && visibleHauntTokensByRoomId.get(room.id)?.find(token => token.id === "mummy-girl-token");
-    if (!room || !girl || girl.id === movingGirlTokenId) return [...discoveries, ...research, ...obstacles, ...passages, ...blessings, ...essences, ...coffin];
+    if (!room || !girl || girl.id === movingGirlTokenId) return [...research, ...obstacles, ...passages, ...blessings, ...essences, ...coffin];
     const ownerFigureId = girl.ownerPlayerId ? `player:${girl.ownerPlayerId}`
       : girl.status === "held-by-mummy" && mummyMonsterId ? `monster:${mummyMonsterId}` : undefined;
     const roomRect = resolveRoomTileStyle(room, roomCanvasLayout);
@@ -641,7 +629,7 @@ export function BetrayalRoomMapSurface({
     const size = attachment?.size ?? 56;
     const selectable = !girlTransfer && girl.status === "placed" && canPickUpMummyGirlRoomId === room.id &&
       (!sceneTutorialCommands || sceneTutorialCommands.includes(BETRAYAL_COMMANDS.PICK_UP_MUMMY_GIRL));
-    return [...discoveries, ...research, ...obstacles, ...passages, ...blessings, ...essences, ...coffin, {
+    return [...research, ...obstacles, ...passages, ...blessings, ...essences, ...coffin, {
       sprite: {
         id: "marker:mummy-girl",
         textureUrls: [mummyGirlGlyph],

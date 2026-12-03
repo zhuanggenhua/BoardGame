@@ -577,6 +577,7 @@ export const FabMenu = ({
     const layerZIndex = resolveFabLayerZIndex(zIndex);
 
     const hasAnyNotification = items.some((item) => item.active);
+    const hasActiveItem = isOpen && activeItem !== null;
     // 波纹/辉光颜色跟随"选中态"同色系，避免不明显
     const glowColor = isDark ? 'rgba(0, 243, 255, 0.55)' : 'rgba(140, 123, 100, 0.85)';
 
@@ -612,6 +613,7 @@ export const FabMenu = ({
             <FabButtonSlot
                 item={items[0]}
                 isActive={activeItemId === items[0].id && isOpen}
+                isHighlighted={!hasActiveItem || (activeItemId === items[0].id && isOpen)}
                 onClick={handleMainClick}
                 showGlow={!isOpen ? hasAnyNotification : Boolean(items[0].active)}
                 isMain={true}
@@ -780,6 +782,7 @@ const SatelliteList = ({
                                         key={item.id}
                                         item={item}
                                         isActive={activeId === item.id}
+                                        isHighlighted={activeId === item.id}
                                         onClick={() => onItemClick(item)}
                                         showGlow={Boolean(item.active) && activeId !== item.id}
                                         isMain={false}
@@ -814,6 +817,7 @@ const SatelliteList = ({
 const FabButtonSlot = ({
     item,
     isActive,
+    isHighlighted,
     onClick,
     showGlow,
     isMain,
@@ -862,6 +866,7 @@ const FabButtonSlot = ({
                 item={item}
                 onClick={onClick}
                 isActive={isActive}
+                isHighlighted={isHighlighted}
                 showGlow={showGlow}
                 isMain={isMain}
                 isDark={isDark}
@@ -1162,6 +1167,7 @@ const MenuButton = ({
     item,
     onClick,
     isActive,
+    isHighlighted,
     isMain,
     isDark,
     alignment,
@@ -1355,6 +1361,7 @@ const MenuButton = ({
                 {/* 移动端保留 44px 命中区，但缩小视觉圆球，避免遮挡主棋盘。 */}
                 <div
                     data-fab-visual-id={item.id}
+                    data-fab-highlighted={isHighlighted ? 'true' : undefined}
                     className={`
                         pointer-events-none flex items-center justify-center
                         rounded-full backdrop-blur-md border

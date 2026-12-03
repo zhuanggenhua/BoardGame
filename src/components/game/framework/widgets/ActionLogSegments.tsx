@@ -29,7 +29,9 @@ const I18nSegment: React.FC<{
     params?: Record<string, string | number>;
     paramI18nKeys?: string[];
     interactiveParams?: Record<string, ActionLogInteractiveParam>;
-}> = ({ ns, i18nKey, params, paramI18nKeys, interactiveParams }) => {
+    locale?: string;
+    maxDim?: number;
+}> = ({ ns, i18nKey, params, paramI18nKeys, interactiveParams, locale, maxDim }) => {
     const { t } = useTranslation(ns);
     // 先翻译 paramI18nKeys 中指定的参数值（它们本身是同 ns 下的 i18n key）
     const resolvedParams = { ...params };
@@ -66,7 +68,8 @@ const I18nSegment: React.FC<{
                             <CardPreviewTooltip
                                 key={`${paramKey}-${partIndex}-${pieceIndex}`}
                                 previewRef={interactiveParam.previewRef}
-                                locale={undefined}
+                                locale={locale}
+                                maxDim={maxDim}
                             >
                                 {targetText}
                             </CardPreviewTooltip>
@@ -194,6 +197,8 @@ export const ActionLogSegments: React.FC<ActionLogSegmentsProps> = ({
                             params={segment.params}
                             paramI18nKeys={segment.paramI18nKeys}
                             interactiveParams={segment.interactiveParams}
+                            locale={locale}
+                            maxDim={cardPreviewMaxDim}
                         />
                     );
                 }

@@ -257,6 +257,7 @@ input:focus-visible {
 }
 
 .index-list {
+  display: block;
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -285,15 +286,17 @@ input:focus-visible {
 }
 
 .index-item {
+  align-items: stretch;
   background: transparent;
   border: 1px solid transparent;
   border-radius: 6px;
   color: #dce5f2;
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  min-height: 0;
-  padding: 6px;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 4px;
+  min-height: 36px;
+  padding: 8px 10px;
   text-align: left;
   user-select: text;
   width: 100%;
@@ -313,7 +316,7 @@ input:focus-visible {
   display: block;
   font-size: 13px;
   font-weight: 600;
-  line-height: 1.35;
+  line-height: 1.4;
 }
 
 .index-item[data-path$=".gif" i] .index-item-title,
@@ -326,7 +329,7 @@ input:focus-visible {
   display: block;
   font-size: 12px;
   line-height: 1.45;
-  margin-top: 4px;
+  overflow-wrap: anywhere;
 }
 
 .viewport.dragging {

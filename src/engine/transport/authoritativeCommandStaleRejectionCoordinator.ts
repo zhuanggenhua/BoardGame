@@ -2,12 +2,14 @@ import logger from '../../../server/logger.js';
 import type { AuthoritativeCommandSeatControllerType } from './authoritativeCommandExecutor';
 import type { OnlineAiCircuitSnapshot, OnlineAiCircuitSource } from './onlineAiCircuitBreaker';
 import type { OnlineAiClientTransportDiagnostics } from './protocol';
+import { isStatePreconditionSatisfied } from './visibleStatePrecondition';
 
 export type AuthoritativeCommandStaleRejectionMatch = {
     matchID: string;
     gameId: string;
     engineConfig: { gameId: string };
     lastCommandFailureReason: string | null;
+    lastBroadcastedStateIDs?: ReadonlyMap<string, number>;
 };
 
 export type AuthoritativeCommandStaleRejectionHooks<TMatch extends AuthoritativeCommandStaleRejectionMatch> = {
@@ -69,7 +71,9 @@ export class AuthoritativeCommandStaleRejectionCoordinator<
     }): Promise<{ rejected: true } | { rejected: false }> {
         if (
             typeof args.expectedStateID !== 'number'
-            || args.expectedStateID === args.stateIdBefore
+            || isStatePreconditionSatisfied({ expectedStateID: args.expectedStateID, stateID: args.stateIdBefore,
+                playerId: args.playerId, seatControllerType: args.seatControllerType,
+                lastBroadcastedStateIDs: args.match.lastBroadcastedStateIDs })
         ) {
             return { rejected: false };
         }

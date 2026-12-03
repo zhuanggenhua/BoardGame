@@ -74,14 +74,39 @@ export function getMageWarsTutorialAttackSummary(entries: readonly EventStreamEn
     return null;
 }
 
+const TARGET_STAGE_CONTENT: Record<string, string> = {
+    'opening-summon-wolf': 'opening-summon-wolf-zone',
+    'opening-wolf-moves': 'opening-wolf-moves-zone',
+    'opening-wolf-retreats': 'opening-wolf-retreats-zone',
+    'pursue-unicorn': 'pursue-unicorn-zone',
+    'bite-unicorn': 'bite-unicorn-target',
+    'summon-second-wolf': 'choose-summon-zone',
+    'rouse-second-wolf': 'rouse-second-wolf-target',
+    'move-new-wolf': 'move-new-wolf-zone',
+    'move-for-wall': 'move-for-wall-zone',
+    'place-wall': 'place-wall-edge',
+    'move-for-push': 'move-for-push-zone',
+    'set-ward': 'set-ward-target',
+    'equip-armor': 'equip-armor-target',
+    'approach-cleric': 'approach-cleric-zone',
+    'cast-fountain': 'cast-fountain-target',
+    'grant-wolf-defense': 'grant-wolf-defense-target',
+    'approach-priestess': 'approach-priestess-zone',
+    'duel-18': 'duel-18-target',
+    'bind-unicorn': 'bind-unicorn-target',
+    'summon-falcon': 'summon-falcon-zone',
+    'burn-priestess': 'burn-priestess-target',
+    'summon-hydra': 'summon-hydra-zone',
+    'summon-familiar': 'summon-familiar-zone',
+};
+
 export function getMageWarsTutorialPresentation(
     step: TutorialStepSnapshot | null | undefined,
     { selectedObjectId, selectedMageId, selectedSpellCardId, plannedSpells, pendingAnimation, pendingWallEdgeId, pendingSpellTargetObjectId, selectedAttackProfileId, attackResultContent }: MageWarsTutorialSelection,
 ): TutorialStepSnapshot | undefined {
     if (step && attackResultContent && (step.id === 'opening-enemy-attack-result' || step.id === 'opening-end-attack')) {
         const target = step.id === 'opening-enemy-attack-result' ? wolf : unicorn;
-        return { ...step, content: attackResultContent, highlightTarget: field(target), tooltipAnchorTarget: field(target),
-            avoidOverlapSelectors: [`[data-testid="mage-wars-zone-field-card"][data-object-id="${target}"]`] };
+        return { ...step, content: attackResultContent, highlightTarget: field(target), tooltipAnchorTarget: field(target) };
     }
     if (step && pendingAnimation && [
         'opening-summon-wolf', 'summon-second-wolf', 'deploy-fox',
@@ -90,35 +115,24 @@ export function getMageWarsTutorialPresentation(
         return {
             ...step, content: text('observe-summon'), highlightTarget: undefined,
             tooltipAnchorTarget: 'mw-stage', tooltipArrow: undefined, hideActionHint: true,
-            avoidOverlapSelectors: ['[data-testid="mage-wars-fx-summon"]'],
         };
     }
     if (step?.id === 'teleport-hydra' && pendingAnimation) {
         return {
             ...step, content: text('observe-teleport'), highlightTarget: undefined,
             tooltipAnchorTarget: 'mw-stage', tooltipArrow: undefined, hideActionHint: true,
-            avoidOverlapSelectors: [
-                '[data-testid="mage-wars-fx-teleport-source-wake"]',
-                `[data-testid="mage-wars-zone-field-card"][data-object-id="${unicorn}"]`,
-                `[data-testid="mage-wars-zone-field-card"][data-object-id="${hydra}"]`,
-            ],
         };
     }
     if (step?.id === 'teleport-hydra' && pendingSpellTargetObjectId === hydra) {
         return {
             ...step, content: text('teleport-hydra-destination'), highlightTarget: zone('a2'),
             tooltipAnchorTarget: zone('a2'), tooltipArrow: 'anchor', hideActionHint: true,
-            avoidOverlapSelectors: [
-                `[data-testid="mage-wars-zone-field-card"][data-object-id="${unicorn}"]`,
-                `[data-testid="mage-wars-zone-field-card"][data-object-id="${hydra}"]`,
-            ],
         };
     }
     if (step?.id === 'hydra-triple-strike' && selectedObjectId === hydra && selectedAttackProfileId === 'attack-1' && !pendingAnimation) {
         return {
             ...step, content: text('hydra-select-target'), highlightTarget: field(unicorn),
             tooltipAnchorTarget: field(unicorn), tooltipArrow: 'anchor', hideActionHint: true,
-            avoidOverlapSelectors: [`[data-testid="mage-wars-zone-field-card"][data-object-id="${unicorn}"]`],
         };
     }
     if (step?.id === 'place-wall' && pendingWallEdgeId) {
@@ -138,10 +152,6 @@ export function getMageWarsTutorialPresentation(
             ...step,
             content: text('wall-rolls'),
             hideActionHint: true,
-            avoidOverlapSelectors: [
-                '[data-testid="mage-wars-wall-attack-rolls"]',
-                '[data-testid="mage-wars-zone-mage-entity"][data-player-id="1"]',
-            ],
         };
     }
     if ((step?.id === 'cast-bound-major-heal' || step?.id === 'cast-bound-heal') && !pendingAnimation) {
@@ -150,10 +160,9 @@ export function getMageWarsTutorialPresentation(
             return {
                 ...step, content: text('bound-heal-select-wolf'), highlightTarget: field(wolf),
                 tooltipAnchorTarget: field(wolf), tooltipArrow: 'anchor', hideActionHint: true,
-                avoidOverlapSelectors: [`[data-testid="mage-wars-zone-field-card"][data-object-id="${wolf}"]`],
             };
         }
-        return { ...step, avoidOverlapSelectors: [`[data-testid="mage-wars-attached-card"][data-object-id="${wand}"]`] };
+        return undefined;
     }
     if ((step?.id === 'heal-wolf' || step?.id === 'cast-bound-major-heal' || step?.id === 'cast-bound-heal') && pendingAnimation) {
         return {
@@ -161,15 +170,6 @@ export function getMageWarsTutorialPresentation(
             content: text('observe-healing-roll'),
             highlightTarget: field(wolf),
             hideActionHint: true,
-            avoidOverlapSelectors: [
-                '[data-testid="mage-wars-fx-healing-number"]',
-                '[data-testid="mage-wars-fx-attack-dice-content"]',
-                '[data-testid="mage-wars-fx-attack-dice-summary"]',
-                `[data-testid="mage-wars-zone-field-card"][data-object-id="${wolf}"]`,
-                '[data-tutorial-id="mw-self-hud"]',
-                '[data-tutorial-id="mw-phase-progress"]',
-                '[data-tutorial-id="mw-spellbook"]',
-            ],
         };
     }
     if (step?.id === 'opening-wolf-attacks' && pendingAnimation) {
@@ -177,11 +177,6 @@ export function getMageWarsTutorialPresentation(
             ...step,
             content: text('opening-observe-attack'),
             hideActionHint: true,
-            avoidOverlapSelectors: [
-                '[data-testid="mage-wars-fx-attack-dice-content"]',
-                '[data-testid="mage-wars-fx-attack-dice-summary"]',
-                `[data-tutorial-object-id="${field(unicorn)}"]`,
-            ],
         };
     }
     if (step?.id === 'opening-wolf-attacks' && selectedObjectId === wolf) {
@@ -225,11 +220,15 @@ export function getMageWarsTutorialPresentation(
         const isSpellTarget = selectedSpellCardId !== null && source === prepared(selectedSpellCardId);
         const isMoveTarget = (step.allowedCommands?.includes(commands.MOVE_MAGE) && selectedMageId !== null && source === mage(selectedMageId))
             || (step.allowedCommands?.includes(commands.MOVE_ARENA_OBJECT) && selectedObjectId !== null && source === field(selectedObjectId));
-        if (isSpellTarget || isMoveTarget) {
+        const isAttackTarget = (step.allowedCommands?.includes(commands.DECLARE_OBJECT_ATTACK) && selectedObjectId !== null && source === field(selectedObjectId))
+            || (step.allowedCommands?.includes(commands.DECLARE_ATTACK) && selectedMageId !== null && source === mage(selectedMageId));
+        if (isSpellTarget || isMoveTarget || isAttackTarget) {
+            const stageContentKey = TARGET_STAGE_CONTENT[step.id];
             return {
                 ...step,
-                content: step.id === 'summon-second-wolf' ? text('choose-summon-zone') : step.content,
+                content: stageContentKey ? text(stageContentKey) : step.content,
                 highlightTarget: destination,
+                tooltipAnchorTarget: destination,
                 tooltipArrow: 'anchor',
                 hideActionHint: true,
             };
@@ -270,11 +269,6 @@ const legend = (id: string, highlightTarget: string, src: string, key: string): 
     ...explain(id, highlightTarget),
     visual: { src, alt: `game-mage-wars:tutorial.visuals.${key}Alt`, caption: `game-mage-wars:tutorial.visuals.${key}Caption` },
 });
-const hudReadingRegions = [
-    '[data-testid="fab-menu"] button[data-fab-id]',
-    '[data-testid="fab-panel-settings"]',
-    '[data-testid="fab-panel-action-log"]',
-];
 const animated = (step: TutorialStepSnapshot): TutorialStepSnapshot => ({ ...step, waitForAnimation: true });
 const finishAction = (id: string, phase: string) => activation(
     id, 'mw-turn-end', FLOW_COMMANDS.ADVANCE_PHASE, events.PHASE_WINDOW_COMPLETED, { phase, playerId: '0' },
@@ -313,6 +307,7 @@ export const getMageWarsTutorialPlan = (stepId: string | undefined) => stepId ? 
 
 const dialogue: TutorialStepSnapshot[] = [
     explain('opening-goal', 'mw-board'),
+    legend('spell-card-reading', 'mw-spellbook', 'mage-wars/references/compressed/spell-card-legend', 'spellCardLegend'),
     plan('opening-plan-wolf', 2819),
     {
         ...explain('opening-inspect-wolf', prepared(2819)),
@@ -326,13 +321,7 @@ const dialogue: TutorialStepSnapshot[] = [
     link('opening-reach-priority', 1, 'initiativeQuickcast', '0'),
     finishAction('opening-pass-priority', 'initiativeQuickcast'),
     link('opening-reach-summon', 1, 'creatureAction', '0'),
-    animated({
-        ...cast('opening-summon-wolf', 2819, [zone('a3')], events.ARENA_OBJECT_SUMMONED),
-        avoidOverlapSelectors: [
-            '[data-tutorial-id="mw-self-hud"]',
-            '[data-testid="mage-wars-desktop-spellbook-shelf"]',
-        ],
-    }),
+    animated(cast('opening-summon-wolf', 2819, [zone('a3')], events.ARENA_OBJECT_SUMMONED)),
     opponent('opening-opponent-summon', [advance('0'), action(commands.CAST_SPELL, '1', {
         spellCardId: 2814, manaCost: 13, targetZoneId: 'd1',
     })], events.ARENA_OBJECT_SUMMONED, mage('1')),
@@ -343,17 +332,13 @@ const dialogue: TutorialStepSnapshot[] = [
         action(commands.MOVE_ARENA_OBJECT, '1', { objectId: unicorn, toZoneId: 'b1' }),
         advance('1'),
     ], events.PHASE_WINDOW_COMPLETED, field(unicorn), { phase: 'creatureAction', playerId: '1' }),
-    { ...targets(activation('opening-wolf-moves', field(wolf), commands.MOVE_ARENA_OBJECT, events.ARENA_OBJECT_MOVED,
-        { objectId: wolf, toZoneId: 'a2' }), field(wolf), zone('a2')), avoidOverlapSelectors: [
-        `[data-tutorial-object-id="${field(wolf)}"]`, '[data-tutorial-id="mw-self-hud"]',
-    ] },
+    targets(activation('opening-wolf-moves', field(wolf), commands.MOVE_ARENA_OBJECT, events.ARENA_OBJECT_MOVED,
+        { objectId: wolf, toZoneId: 'a2' }), field(wolf), zone('a2')),
     finishAction('opening-end-wolf', 'creatureAction'),
     explain('opening-explain-repeat', 'mw-phase-progress'),
     link('opening-round-three', 3, 'creatureAction', '0'),
-    { ...targets(activation('opening-wolf-retreats', field(wolf), commands.MOVE_ARENA_OBJECT, events.ARENA_OBJECT_MOVED,
-        { objectId: wolf, toZoneId: 'a3' }), field(wolf), zone('a3')), avoidOverlapSelectors: [
-        `[data-tutorial-object-id="${field(wolf)}"]`, '[data-tutorial-id="mw-self-hud"]',
-    ] },
+    targets(activation('opening-wolf-retreats', field(wolf), commands.MOVE_ARENA_OBJECT, events.ARENA_OBJECT_MOVED,
+        { objectId: wolf, toZoneId: 'a3' }), field(wolf), zone('a3')),
     finishAction('opening-end-retreat', 'creatureAction'),
     opponent('opening-unicorn-approaches', [
         action(commands.MOVE_ARENA_OBJECT, '1', { objectId: unicorn, toZoneId: 'a1' }),
@@ -372,12 +357,6 @@ const dialogue: TutorialStepSnapshot[] = [
     legend('attack-bar-reading', field(wolf), 'mage-wars/references/attack-bar-legend', 'attackBarLegend'),
     animated({ ...targets(activation('opening-wolf-attacks', field(wolf), commands.DECLARE_OBJECT_ATTACK,
         events.ARENA_OBJECT_ATTACK_DECLARED, { attackerObjectId: wolf }), field(wolf), field(unicorn)),
-        avoidOverlapSelectors: [
-            `[data-tutorial-object-id="${field(wolf)}"]`,
-            `[data-tutorial-object-id="${field(unicorn)}"]`,
-            '[data-tutorial-id="mw-self-hud"]',
-            '[data-testid="mage-wars-desktop-spellbook-shelf"]',
-        ],
         randomPolicy: { mode: 'sequence', values: [3, 3, 3, 3] } }),
     finishAction('opening-end-attack', 'creatureAction'),
     explain('opening-explain-five', 'mw-phase-progress'),
@@ -388,17 +367,7 @@ const dialogue: TutorialStepSnapshot[] = [
         action(commands.CREATURE_NO_ACTION, '0'), advance('0'),
         action(commands.CREATURE_NO_ACTION, '1'), advance('1'),
     ], events.PHASE_WINDOW_COMPLETED, mage('1'), { phase: 'creatureAction', playerId: '1' }),
-    {
-        ...targets(activation('guard-wolf', field(wolf), commands.GUARD, events.GUARD_GAINED, { targetObjectId: wolf }), field(wolf)),
-        avoidOverlapSelectors: [
-            `[data-tutorial-id="${mage(learner)}"]`,
-            `[data-tutorial-object-id="${field(unicorn)}"]`,
-            '[data-tutorial-id="mw-selected-unit-guard"]',
-            '[data-tutorial-id="mw-phase-progress"]',
-            '[data-tutorial-id="mw-spellbook"]',
-            '.mw-phase-tooltip',
-        ],
-    },
+    targets(activation('guard-wolf', field(wolf), commands.GUARD, events.GUARD_GAINED, { targetObjectId: wolf }), field(wolf)),
     animated({ ...cast('heal-wolf', 3402, [field(wolf)], events.SPELL_HEALING_ROLLED), randomPolicy: { mode: 'sequence', values: [2, 2, 2, 2, 1] } }),
     explain('healing-result', field(wolf)),
     animated(opponent('unicorn-attacks', [advance('0'), action(commands.DECLARE_OBJECT_ATTACK, '1', {
@@ -409,10 +378,6 @@ const dialogue: TutorialStepSnapshot[] = [
     activation('pass-final', 'mw-turn-end', FLOW_COMMANDS.ADVANCE_PHASE, events.TURN_ADVANCED),
     link('reach-round-six', 6, 'planning'),
     inspect('check-discard', 'mw-discard'),
-    {
-        ...legend('spell-card-reading', 'mw-spellbook', 'mage-wars/references/compressed/spell-card-legend', 'spellCardLegend'),
-        avoidOverlapSelectors: hudReadingRegions,
-    },
     plan('plan-summon', 2819, 3403),
     link('reach-deploy', 6, 'deployment', '0'),
     finishAction('pass-deploy', 'deployment'),
@@ -458,7 +423,7 @@ const dialogue: TutorialStepSnapshot[] = [
         events.ENCHANTMENT_RESPONSE_REQUIRED, field(wolf)),
     respond('pay-counter', 'mw.enchantment-response.reveal'),
     link('prepare-armor-round', 10, 'planning'),
-    { ...plan('plan-armor', 3711), avoidOverlapSelectors: hudReadingRegions },
+    plan('plan-armor', 3711),
     link('reach-armor-window', 10, 'initiativeQuickcast', '0', { '1': [2811] }),
     cast('equip-armor', 3711, [mage('0')]),
     opponent('opponent-summons-cleric', [advance('0'), action(commands.CAST_SPELL, '1', {
@@ -532,10 +497,7 @@ const dialogue: TutorialStepSnapshot[] = [
     opponent('bow-attacks', [action(commands.DECLARE_EQUIPMENT_ATTACK, '1', {
         equipmentObjectId: bow, attackProfileId: 'attack-0', targetObjectId: wolf,
     })], events.DEFENSE_AVAILABLE, field(wolf)),
-    animated({ ...respond('bow-defense', 'mw.defense.choice'), avoidOverlapSelectors: [
-        `[data-tutorial-object-id="${field(wolf)}"]`,
-        '[data-testid="mage-wars-zone-mage-entity"][data-player-id="1"]',
-    ] }),
+    animated(respond('bow-defense', 'mw.defense.choice')),
     link('reach-final-approach', 16, 'creatureAction', '0'),
     targets(activation('approach-priestess', mage('0'), commands.MOVE_MAGE, events.MAGE_MOVED, { playerId: '0', toZoneId: 'b2' }), mage('0'), zone('b2')),
     link('prepare-arcane-staff', 17, 'planning'),
@@ -543,16 +505,11 @@ const dialogue: TutorialStepSnapshot[] = [
     link('reach-arcane-staff-window', 17, 'initiativeQuickcast', '0'),
     cast('equip-arcane-staff', 3704, [mage('0')]),
     link('reach-duel-17', 17, 'creatureAction', '0'),
-    animated({ ...targets(
+    animated(targets(
         activation('arcane-staff-attack', field(arcaneStaff), commands.DECLARE_EQUIPMENT_ATTACK,
             events.ARENA_OBJECT_ATTACK_DECLARED, { attackerObjectId: arcaneStaff }),
         field(arcaneStaff), mage('1'),
-    ), avoidOverlapSelectors: [
-        '[data-testid="mage-wars-zone-mage-entity"][data-player-id="0"]',
-        '[data-testid="mage-wars-zone-mage-entity"][data-player-id="1"]',
-        `[data-tutorial-id="${field(arcaneStaff)}"]`,
-        '[data-testid="mage-wars-desktop-spellbook-shelf"]',
-    ] }),
+    )),
     finishAction('end-arcane-staff-attack', 'creatureAction'),
     link('reach-duel-18', 18, 'creatureAction', '0'),
     animated(targets(

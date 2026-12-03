@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { buildDrawnHandCards } from '../../src/games/qidahen/domain/handCardState';
+import { appendDrawnHandCards, drawFromFactionPile } from '../../src/games/qidahen/domain/handCardState';
 import type { QidahenCore } from '../../src/games/qidahen/domain/types';
 import type {} from '../../src/engine/testing/types';
 import type { Page } from '@playwright/test';
@@ -43,6 +43,68 @@ function compare(pc:Awaited<ReturnType<typeof capture>>, mobile:Awaited<ReturnTy
         expect(m.lineHeight,`${id} CSS line height in same design coordinates`).toBe(p.lineHeight);
     }
 }
+async function enterMingHandActionStage(page: Page, options: { enterAwaitHand?: boolean } = {}) {
+    const enterAwaitHand = options.enterAwaitHand ?? true;
+    for (let step = 0; step < 20; step += 1) {
+        if (enterAwaitHand) {
+            const recruit = page.getByTestId('qidahen-action-recruit');
+            if (await recruit.isVisible().catch(() => false)) {
+                return;
+            }
+        } else {
+            const mingWheelReady = await page.evaluate(() => {
+                const st = (window as Window & { __BG_TEST_HARNESS__?: { state?: { get?: () => { core: QidahenCore; sys?: { interaction?: { current?: unknown } } } } } }).__BG_TEST_HARNESS__?.state?.get?.();
+                return Boolean(st && st.core.currentPlayer === '0' && !st.sys?.interaction?.current);
+            }).catch(() => false);
+            if (mingWheelReady) return;
+        }
+        await page.evaluate(async (shouldEnterAwaitHand) => {
+            const harness = (window as Window & {
+                __BG_TEST_HARNESS__?: {
+                    state?: { get?: () => { core: QidahenCore; sys?: { interaction?: { current?: { playerId?: string; data?: { options?: Array<{ id: string; disabled?: boolean }> } } } } } };
+                    command?: { dispatch: (command: { type: string; playerId: string; payload: Record<string, unknown> }) => Promise<void> | void };
+                };
+            }).__BG_TEST_HARNESS__;
+            const snapshot = harness?.state?.get?.();
+            if (!harness?.command?.dispatch || !snapshot) return;
+            const currentPlayer = snapshot.core.currentPlayer;
+            const interaction = snapshot.sys?.interaction?.current;
+            if (!interaction) {
+                if (currentPlayer === '0' && !shouldEnterAwaitHand) return;
+                await harness.command.dispatch({ type: 'EXECUTE_WHEEL_MOVE', playerId: currentPlayer, payload: { moveId: 'move-1-free' } });
+                return;
+            }
+            const options = interaction.data?.options ?? [];
+            const preferred = currentPlayer === '0'
+                ? options.find((opt) => !opt.disabled && opt.id === 'finish-slot')
+                : options.find((opt) => !opt.disabled && (opt.id === 'finish-slot' || opt.id === 'skip-hand'));
+            const next = preferred ?? options.find((opt) => !opt.disabled);
+            if (next) {
+                await harness.command.dispatch({
+                    type: 'SYS_INTERACTION_RESPOND',
+                    playerId: interaction.playerId ?? currentPlayer,
+                    payload: { optionId: next.id },
+                });
+            }
+        }, enterAwaitHand);
+        await page.waitForTimeout(80);
+    }
+    if (enterAwaitHand) {
+        await expect(page.getByTestId('qidahen-action-recruit')).toBeVisible({ timeout: 10000 });
+    }
+}
+
+async function zoomInMapByWheel(page: Page, steps = 3) {
+    const mapBox = (await page.getByTestId('qidahen-map-layer').boundingBox())!;
+    const cx = mapBox.x + mapBox.width * 0.5;
+    const cy = mapBox.y + mapBox.height * 0.45;
+    await page.mouse.move(cx, cy);
+    for (let i = 0; i < steps; i += 1) {
+        await page.mouse.wheel(0, -180);
+        await page.waitForTimeout(80);
+    }
+}
+
 test('七大恨 PC 与手机同构等比：常态和支付选择',async ({page})=>{
     test.setTimeout(210000); mkdirSync(dir,{recursive:true});
     const runtime=listRuntimes().find((r: {scope: string})=>r.scope===process.env.PW_RUNTIME_SCOPE);
@@ -59,7 +121,8 @@ test('七大恨 PC 与手机同构等比：常态和支付选择',async ({page})
     await page.setViewportSize({width:740,height:342}); const small=await capture(page,'07-小屏手机常态'); compare(pc,small);
     await page.setViewportSize({width:936,height:432}); const phone=await capture(page,'02-手机常态'); compare(pc,phone);
     await page.setViewportSize({width:1920,height:1080});
-    await page.getByRole('button',{name:/征召军队/}).click();
+    await enterMingHandActionStage(page);
+    await page.getByTestId('qidahen-action-recruit').click();
     await expect(page.getByTestId('qidahen-action-payment-panel')).toBeVisible();
     await page.locator('button[data-qidahen-hand-card-touch-inspect="long-press"]').first().click();
     await expect(page.getByTestId('qidahen-action-payment-status')).toContainText('已选 1 / 1 张');
@@ -67,7 +130,7 @@ test('七大恨 PC 与手机同构等比：常态和支付选择',async ({page})
     await page.setViewportSize({width:936,height:432}); const phonePay=await capture(page,'04-手机支付',true); compare(pcPay,phonePay);
     await page.getByTestId('qidahen-action-payment-cancel').click();
     await expect(page.getByTestId('qidahen-action-payment-panel')).toHaveCount(0);
-    await page.getByTestId('qidahen-map-zoom-in').click();
+    await zoomInMapByWheel(page, 2);
     await page.getByTestId('qidahen-map-zoom-reset').click();
     assertNoFatalFrontendErrors([{label:'同构等比代表态',diagnostics}]);
     expect(hashes()).toEqual(before);
@@ -89,20 +152,23 @@ test.describe('手机触摸与多牌代表态', () => {
         await page.setViewportSize({width:936,height:432}); await page.goto(url,{waitUntil:'domcontentloaded'});
         await expect(page.getByTestId('qidahen-board')).toBeVisible({timeout:90000});
         const state=await page.evaluate(()=>window.__BG_TEST_HARNESS__!.state.get() as {core: QidahenCore});
-        state.core.handCards=buildDrawnHandCards(state.core as QidahenCore,'ming',5);
-        state.core.factions.ming.handCount+=5; state.core.factions.ming.drawPileCount-=5;
+        const drawn = drawFromFactionPile(state.core.factions, 'ming', 7);
+        state.core.factions = drawn.factions;
+        state.core.handCards = appendDrawnHandCards(state.core.handCards, drawn.cards, 'ming');
+        state.core.factions.ming.handCount += drawn.cards.length;
         await page.evaluate(value=>window.__BG_TEST_HARNESS__!.state.set(value),state);
         const hand=state.core.handCards.filter((card)=>card.faction==='ming');
-        expect(hand).toHaveLength(8);
+        expect(hand).toHaveLength(10);
         await page.setViewportSize({width:1920,height:1080});
-        await page.getByRole('button',{name:/征召军队/}).tap();
+        await enterMingHandActionStage(page);
+        await page.getByTestId('qidahen-action-recruit').click();
         const pcStress=await capture(page,'08-桌面八张支付压力态',true);
         await page.setViewportSize({width:936,height:432});
         const phoneStress=await capture(page,'05-手机八张支付压力态',true); compare(pcStress,phoneStress);
         await expect(page.getByTestId('qidahen-action-payment-panel')).toBeVisible();
         const zone=page.getByTestId('qidahen-hand-zone');
         const first=page.getByTestId(`qidahen-hand-card-${hand[0].id}`);
-        const last=page.getByTestId(`qidahen-hand-card-${hand[7].id}`);
+        const last=page.getByTestId(`qidahen-hand-card-${hand[9].id}`);
         const initial=await zone.evaluate((el)=>({left:el.scrollLeft,width:el.clientWidth,scrollWidth:el.scrollWidth}));
         const zb=await zone.boundingBox(); const fb=await first.boundingBox();
         writeFileSync(`${dir}/stress-initial.json`,JSON.stringify({injectedRepresentativeState:true,initial,zone:zb,first:fb},null,2));
@@ -117,7 +183,7 @@ test.describe('手机触摸与多牌代表态', () => {
         expect(endCard!.x+endCard!.width).toBeLessThanOrEqual(endZone!.x+endZone!.width+1);
         await last.tap();
         await expect(page.getByTestId('qidahen-action-payment-status')).toContainText('已选 1 / 1 张');
-        await page.getByTestId('qidahen-action-payment-cancel').tap();
+        await page.getByTestId('qidahen-action-payment-cancel').click();
         await expect(page.getByTestId('qidahen-action-payment-panel')).toHaveCount(0);
         assertNoFatalFrontendErrors([{label:'手机多牌代表态',diagnostics}]);
         expect(hashes()).toEqual(before);
@@ -137,6 +203,7 @@ test.describe('手机地图原交互可达性', () => {
         await page.addInitScript(()=>{window.__E2E_TEST_MODE__=true; (window as Window & {__BG_HIDE_DEBUG_PANEL__?: boolean}).__BG_HIDE_DEBUG_PANEL__=true;});
         await page.setViewportSize({width:936,height:432}); await page.goto(url,{waitUntil:'domcontentloaded'});
         await expect(page.locator('[data-qidahen-map-population]').first()).toBeVisible({timeout:90000});
+        await enterMingHandActionStage(page, { enterAwaitHand: false });
         const covered=await page.locator('[data-qidahen-map-population][data-population-placement="interior"]').evaluateAll(nodes=>{
             const hand=document.querySelector('[data-testid="qidahen-hand-zone"]')!.getBoundingClientRect();
             return nodes.map(el=>{const r=el.getBoundingClientRect();return {id:el.getAttribute('data-testid')!,x:r.x,y:r.y,width:r.width,height:r.height};})
@@ -150,7 +217,7 @@ test.describe('手机地图原交互可达性', () => {
         await captureEvidenceSourceIdentity(page, 'qidahen');
         const owner=page.locator('[data-map-zoom]').first();
         const initialZoom=Number(await owner.getAttribute('data-map-zoom'));
-        for(let i=0;i<3;i++) await page.getByTestId('qidahen-map-zoom-in').tap();
+        await zoomInMapByWheel(page, 3);
         await expect.poll(async()=>Number(await owner.getAttribute('data-map-zoom'))).toBeGreaterThan(initialZoom);
         const initialPan=await owner.getAttribute('data-map-pan-y');
         const touch=await page.context().newCDPSession(page);

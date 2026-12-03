@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { assertChineseDescription } from './e2e-image-index-contract.mjs';
+import { assertChineseDescription, isVideoMediaPath, MAX_STATIC_DESCRIPTION_LENGTH } from './e2e-image-index-contract.mjs';
 
 const sha256 = file => createHash('sha256').update(readFileSync(file)).digest('hex');
 
@@ -22,7 +22,9 @@ export function validateRequestedSourceReview({ manifestPath, imagePaths }) {
             || typeof item.description !== 'string' || !item.description.trim()) {
             throw new Error('原图核查条目必须包含 file、source 和说明');
         }
-        assertChineseDescription(item.description, index, '原图核查');
+        assertChineseDescription(item.description, index, '原图核查', {
+            maxLength: isVideoMediaPath(item.file) ? null : MAX_STATIC_DESCRIPTION_LENGTH,
+        });
         const file = path.resolve(path.dirname(manifestPath), item.file);
         if (!expected.delete(file)) throw new Error('原图核查存在重复或范围外媒体');
         const source = path.resolve(path.dirname(manifestPath), item.source);

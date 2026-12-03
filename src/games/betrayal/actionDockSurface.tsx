@@ -151,29 +151,24 @@ function resolveDesktopActionButtonClassName({
   isRoomEndTurnEffectAction: boolean;
 }) {
   if (isInventoryUseConfirmation) {
-    return "min-w-[132px] px-5 text-[14px] shadow-[0_10px_22px_rgba(0,0,0,0.34)]";
+    return "min-w-[132px] gap-2 px-5 text-[14px] shadow-[0_10px_22px_rgba(0,0,0,0.34)]";
   }
 
-  return `flex min-h-[48px] min-w-[80px] flex-col items-center justify-end gap-0.5 rounded-[5px] border-0 bg-transparent px-1.5 py-1 text-[13px] font-bold uppercase tracking-[0.08em] shadow-none transition ${
-    isHauntTargetCancelButton && isHauntTargetingMode ? "absolute" : ""
-  } ${
-    action.disabled
-      ? "cursor-not-allowed text-[#5f584d] opacity-55"
-      : isRoomEndTurnEffectAction
-        ? "text-[#ffd59a] underline decoration-[#f59e0b] decoration-2 underline-offset-4 hover:text-[#ffe6b8]"
-        : isRecommended
-          ? "text-[#f6ffc4] underline decoration-[#f2cc79] decoration-2 underline-offset-4 hover:text-[#fbffd2]"
-          : "text-[#ead8a8] hover:text-[#fff0ba]"
+  return `inline-flex min-h-[42px] min-w-[92px] items-center justify-center gap-1.5 rounded-[7px] border px-4 py-2 text-[13px] font-semibold tracking-[0.04em] transition ${
+    isHauntTargetCancelButton && isHauntTargetingMode
+      ? "border-[rgba(211,179,109,0.42)] bg-[rgba(14,18,16,0.90)] text-[#ead8a8] hover:border-[#eecc7e] hover:text-[#fff6d2]"
+      : action.disabled
+        ? "cursor-not-allowed border-[rgba(123,106,74,0.20)] bg-[rgba(12,15,13,0.58)] text-[#6a6255] opacity-65"
+        : isRoomEndTurnEffectAction
+          ? "border-[rgba(245,158,11,0.62)] bg-[rgba(48,26,12,0.90)] text-[#ffd59a] shadow-[0_8px_18px_rgba(0,0,0,0.32)] hover:border-[#fbbf24] hover:text-[#ffe6b8]"
+          : isRecommended
+            ? "border-[rgba(214,181,109,0.68)] bg-[rgba(36,30,18,0.92)] text-[#fff1b8] shadow-[0_10px_22px_rgba(0,0,0,0.36)] hover:border-[#f0d28a] hover:bg-[rgba(48,40,22,0.95)]"
+            : "border-[rgba(214,191,129,0.28)] bg-[rgba(12,16,14,0.88)] text-[#ead8a8] shadow-[0_8px_18px_rgba(0,0,0,0.30)] hover:border-[rgba(238,204,126,0.58)] hover:bg-[rgba(20,24,18,0.94)] hover:text-[#fff1bd]"
   }`;
 }
 
 function resolveBetrayalActionButtonStyle({
-  action,
-  isHauntTargetCancelButton,
-  isHauntTargetingMode,
   isInventoryUseConfirmation,
-  isRecommended,
-  isRoomEndTurnEffectAction,
 }: {
   action: ActionBarAction;
   isHauntTargetCancelButton: boolean;
@@ -186,29 +181,7 @@ function resolveBetrayalActionButtonStyle({
     return undefined;
   }
 
-  const textShadow = action.disabled
-    ? "none"
-    : isRoomEndTurnEffectAction
-      ? "0 1px 2px rgba(0,0,0,0.9), 0 0 16px rgba(245,158,11,0.52)"
-      : isRecommended
-        ? "0 1px 2px rgba(0,0,0,0.9), 0 0 14px rgba(238,244,168,0.48)"
-        : "0 1px 2px rgba(0,0,0,0.88), 0 0 8px rgba(234,216,168,0.28)";
-
-  return {
-    backgroundColor: "transparent",
-    backgroundImage: "none",
-    border: 0,
-    boxShadow: "none",
-    textShadow,
-    ...(isHauntTargetCancelButton && isHauntTargetingMode
-      ? {
-          bottom: 0,
-          left: "50%",
-          position: "absolute",
-          transform: "translateX(208px)",
-        }
-      : {}),
-  };
+  return undefined;
 }
 
 export function BetrayalActionDockSurface({
@@ -308,7 +281,7 @@ export function BetrayalActionDockSurface({
         };
         const content = (
           <>
-            <Icon size={20} />
+            <Icon size={15} strokeWidth={2.2} aria-hidden="true" />
             <span>{action.label}</span>
           </>
         );

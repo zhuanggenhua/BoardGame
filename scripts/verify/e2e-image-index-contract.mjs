@@ -18,6 +18,10 @@ const GENERIC_DESCRIPTIONS = new Set([
 const CHINESE_CHARACTERS = /[\u3400-\u9fff]/g;
 const ASCII_TOKEN_PATTERN = /[A-Za-z0-9._/-]*[A-Za-z][A-Za-z0-9._/-]*/g;
 const MEDIA_FILENAME_SUFFIX = /\.(?:png|jpe?g|webp|gif|bmp|mp4|webm|mov|m4v|mkv)$/i;
+const VIDEO_MEDIA_EXTENSIONS = new Set(['.mp4', '.webm', '.mov', '.m4v', '.mkv']);
+const VERBOSE_PREFIX_PATTERN = /^(?:当前工作稿(?:交互)?状态|交互状态|工作稿状态)[一二三四五六七八九十\d]*[:：]/;
+export const MAX_STATIC_DESCRIPTION_LENGTH = 72;
+export const isVideoMediaPath = (mediaPath) => VIDEO_MEDIA_EXTENSIONS.has(path.extname(String(mediaPath ?? '')).toLowerCase());
 const FORBIDDEN_ENGLISH_PROSE_WORDS = new Set([
     'before', 'after', 'during', 'state', 'capture', 'captured', 'test', 'testing',
     'desktop', 'mobile', 'screenshot', 'frame', 'step', 'pass', 'fail', 'failed',
@@ -60,12 +64,19 @@ const assertString = (value, label) => {
     }
 };
 
-export const assertChineseDescription = (description, index, sourceLabel = 'E2E 证据索引') => {
+export const assertChineseDescription = (description, index, sourceLabel = 'E2E 证据索引', { maxLength = null } = {}) => {
     assertString(description, `第 ${index + 1} 条媒体的 description`);
     const trimmed = description.trim();
     const chineseCount = trimmed.match(CHINESE_CHARACTERS)?.length ?? 0;
     if (chineseCount < 4) {
         throw new Error(`${sourceLabel}第 ${index + 1} 条 description 必须用中文描述画面（至少 4 个中文字符）`);
+    }
+    if (VERBOSE_PREFIX_PATTERN.test(trimmed)) {
+        throw new Error(`${sourceLabel}第 ${index + 1} 条 description 不得包含“当前工作稿/交互状态X：”等模板前缀: ${trimmed}`);
+    }
+    const charLength = [...trimmed].length;
+    if (maxLength !== null && charLength > maxLength) {
+        throw new Error(`${sourceLabel}第 ${index + 1} 条 description 过长（${charLength} > ${maxLength} 字），请精简为一句画面说明: ${trimmed}`);
     }
     const asciiTokens = trimmed.match(ASCII_TOKEN_PATTERN) ?? [];
     let asciiLetterCount = 0;
@@ -640,7 +651,9 @@ export const validateE2EImageIndex = ({ manifest, manifestPath, imagePaths = [],
     const chains = new Map();
     for (const [entryIndex, entry] of mediaEntries.entries()) {
         for (const field of REQUIRED_FIELDS) assertString(entry?.[field], `第 ${entryIndex + 1} 条媒体的 ${field}`);
-        assertChineseDescription(entry.description, entryIndex);
+        assertChineseDescription(entry.description, entryIndex, 'E2E 证据索引', {
+            maxLength: isVideoMediaPath(entry.path) ? null : MAX_STATIC_DESCRIPTION_LENGTH,
+        });
         if (entry.effectReference !== undefined) assertString(entry.effectReference, `第 ${entryIndex + 1} 条媒体的 effectReference`);
         if (visualOnly && entry.stage !== '独立代表态') throw new Error('纯视觉媒体必须明确为独立代表态');
         const resolvedPath = resolveMediaReference(entry.path, { projectRoot, manifestDir, indexDir });

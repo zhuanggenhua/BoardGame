@@ -87,6 +87,7 @@ function createMatch(): TransportStateProjectionMatch {
         connections: new Map([['0', new Set(['socket-0'])]]),
         spectatorSockets: new Set(),
         lastBroadcastedViews: new Map(),
+        lastBroadcastedStateIDs: new Map(),
         lastCommandPlayerId: null,
     };
 }
@@ -119,6 +120,7 @@ describe('TransportStateSynchronizer', () => {
         expect(match.lastBroadcastedViews.get('0')).toMatchObject({
             core: { publicValue: 'before', visibleTo: '0', privateHand: ['alpha'] },
         });
+        expect(match.lastBroadcastedStateIDs.get('0')).toBe(1);
     });
 
     it('broadcast 首次发送全量 update，后续基于基线发送 patch', () => {
@@ -145,9 +147,29 @@ describe('TransportStateSynchronizer', () => {
             socketId: 'socket-0',
             event: 'state:patch',
         });
+        expect(match.lastBroadcastedStateIDs.get('0')).toBe(2);
         expect(io.gameNamespace.sent[1].args[1]).toEqual(expect.arrayContaining([
             expect.objectContaining({ path: '/core/publicValue', value: 'after' }),
         ]));
+    });
+
+    it('空差异和无连接不推进可见版本，清理基线时同步清理版本', () => {
+        const io = new MockIO();
+        const synchronizer = new TransportStateSynchronizer(io as unknown as never);
+        const match = createMatch();
+        synchronizer.broadcast(match);
+        match.stateID = 2;
+        synchronizer.broadcast(match);
+        expect(io.gameNamespace.sent).toHaveLength(1);
+        expect(match.lastBroadcastedStateIDs.get('0')).toBe(1);
+        synchronizer.clearBaseline(match, '0');
+        expect(match.lastBroadcastedStateIDs.has('0')).toBe(false);
+        match.connections.get('0')!.clear();
+        synchronizer.broadcast(match);
+        expect(match.lastBroadcastedStateIDs.has('0')).toBe(false);
+        match.lastBroadcastedStateIDs.set('0', 1);
+        synchronizer.clearAllBaselines(match);
+        expect(match.lastBroadcastedStateIDs.size).toBe(0);
     });
 
     it('重连同步后的基线与权威状态隔离，并能正确发送后续变化', () => {

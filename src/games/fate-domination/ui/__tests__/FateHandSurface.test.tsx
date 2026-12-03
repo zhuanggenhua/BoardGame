@@ -224,3 +224,14 @@ it('点击骑乘来源取消选择后重开，不保留旧选牌',()=>{
  fireEvent.click(screen.getByRole('button',{name:'重开骑乘选择'}));
  expect(screen.getByRole('button',{name:`选择坐骑召唤 ${cardName}`})).toHaveAttribute('aria-pressed','false');
 });
+
+it('技能复制手牌攻击后通过 CardPreview 渲染原卡图，不再误走断图 OptimizedImage',()=>{
+ const player=preparePlayer('skill-copy-hand-attack-preview','servant-berserker');
+ const skill=player.skills.find(item=>item.id.startsWith('sc_lance_1'))!;
+ const activePlayer={...player,activeSkills:[skill.id]};
+ const copies=[{proxyCardId:skill.id,sourceCardId:'0:cardQ2:1',sourceOwnerId:'0',printedDefinitionId:'cardQ2',createdBySkillId:skill.id,bonusPower:3}];
+ render(<FateHandSurface power={6} player={activePlayer} skills={[{skill,assetPath:'fate-domination/servants/lancelot-s1',available:false}]} copies={copies} canSelect={false} onSelect={vi.fn()} onPlaySkill={vi.fn()} onInspect={vi.fn()}/>);
+ expect(screen.getByTestId('fate-played-cards').querySelector('[title="高速移动"]')).toBeTruthy();
+ expect(screen.getByText('复制 · 威+3')).toBeInTheDocument();
+ expect(screen.queryByRole('img',{name:'高速移动'})).toBeNull();
+});

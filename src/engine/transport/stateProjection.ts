@@ -18,6 +18,7 @@ export type TransportStateProjectionMatch = {
     connections: Map<string, Set<string>>;
     spectatorSockets: Set<string>;
     lastBroadcastedViews: Map<string, unknown>;
+    lastBroadcastedStateIDs: Map<string, number>;
     lastCommandPlayerId: string | null;
 };
 
@@ -147,7 +148,7 @@ export function buildTransportMatchPlayers(
 
 function emitStateToSockets(args: {
     io: IOServer;
-    match: Pick<TransportStateProjectionMatch, 'matchID' | 'lastBroadcastedViews'>;
+    match: Pick<TransportStateProjectionMatch, 'matchID' | 'lastBroadcastedViews' | 'lastBroadcastedStateIDs'>;
     viewState: unknown;
     cacheKey: string;
     sockets: Set<string>;
@@ -156,10 +157,12 @@ function emitStateToSockets(args: {
 }): void {
     const nsp = args.io.of('/game');
     const cached = args.match.lastBroadcastedViews.get(args.cacheKey);
+    let emitted = false;
 
     if (cached === undefined) {
         for (const socketId of args.sockets) {
             nsp.to(socketId).emit('state:update', args.match.matchID, args.viewState, args.matchPlayers, args.meta);
+            emitted = true;
         }
     } else {
         const diff = computeDiff(cached, args.viewState);
@@ -167,13 +170,17 @@ function emitStateToSockets(args: {
         if (diff.type === 'full') {
             for (const socketId of args.sockets) {
                 nsp.to(socketId).emit('state:update', args.match.matchID, args.viewState, args.matchPlayers, args.meta);
+                emitted = true;
             }
         } else if (diff.patches && diff.patches.length > 0) {
             for (const socketId of args.sockets) {
                 nsp.to(socketId).emit('state:patch', args.match.matchID, diff.patches, args.matchPlayers, args.meta);
+                emitted = true;
             }
         }
     }
+
+    if (emitted) args.match.lastBroadcastedStateIDs.set(args.cacheKey, args.meta.stateID);
 
     // 广播视图已由 stripStateForTransport 独立复制，可直接作为下一次差量基线。
     args.match.lastBroadcastedViews.set(args.cacheKey, args.viewState);

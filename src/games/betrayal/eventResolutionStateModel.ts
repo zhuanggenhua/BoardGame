@@ -40,6 +40,7 @@ import {
 } from './possessionEffects';
 import {
     isIntermediateAllTraitCheckEventRollResolution,
+    resolveActorEventCardResolutionRequiredPlayerIds,
     resolveEventRollResolutionRequiresAcknowledgement,
     resolveHumanAcknowledgementPlayerIds,
 } from './acknowledgementReadModel';
@@ -420,7 +421,7 @@ export function applyBetrayalEventChoiceResolvedState(
             ? []
             : createPendingCardResolutionQueue({
                 playerId: event.payload.playerId,
-                requiredPlayerIds: [event.payload.playerId],
+                requiredPlayerIds: resolveActorEventCardResolutionRequiredPlayerIds(core, event.payload.playerId),
                 roomId: core.currentExplorer.roomId,
                 timestamp: event.timestamp,
                 deckKind: 'event',
@@ -449,7 +450,7 @@ export function applyBetrayalEventChoiceResolvedState(
         ? []
         : createPendingCardResolutionQueue({
             playerId: event.payload.playerId,
-            requiredPlayerIds: [event.payload.playerId],
+            requiredPlayerIds: resolveActorEventCardResolutionRequiredPlayerIds(core, event.payload.playerId),
             roomId: core.currentExplorer.roomId,
             timestamp: event.timestamp,
             deckKind: 'event',
@@ -627,14 +628,17 @@ export function applyBetrayalEventRollFinalizedState(
         && event.payload.requiredPlayerIds.every((playerId) => (
             event.payload.acknowledgedPlayerIds.includes(playerId)
         ));
+    const eventTriggerPlayerId = event.payload.triggerPlayerId || event.payload.playerId;
+    const triggerControllerType = core.seatControllers?.[eventTriggerPlayerId]?.type;
+    const triggerPlayerIsAi = triggerControllerType === 'local-ai' || triggerControllerType === 'remote-ai';
     const eventEffectCardResolutionQueue =
         !eventRollWasSharedAcknowledgement
         && core.latestDiscovery?.kind === 'event'
         && core.latestDiscovery.title === event.payload.sourceTitle
-        && (core.latestDiscovery.resolutionSteps?.length ?? 0) > 0
+        && ((core.latestDiscovery.resolutionSteps?.length ?? 0) > 0 || triggerPlayerIsAi)
             ? createPendingCardResolutionQueue({
-                playerId: event.payload.triggerPlayerId || event.payload.playerId,
-                requiredPlayerIds: [event.payload.triggerPlayerId || event.payload.playerId],
+                playerId: eventTriggerPlayerId,
+                requiredPlayerIds: resolveActorEventCardResolutionRequiredPlayerIds(core, eventTriggerPlayerId),
                 roomId: core.currentExplorer.roomId,
                 timestamp: event.timestamp,
                 deckKind: 'event',
@@ -650,7 +654,6 @@ export function applyBetrayalEventRollFinalizedState(
         event.payload.sourceTitle,
         event.payload.playerId,
     );
-    const eventTriggerPlayerId = event.payload.triggerPlayerId || event.payload.playerId;
     const synced = syncCurrentExplorerProjection(core);
     const nextCore = {
         ...synced,

@@ -17,6 +17,7 @@ export type AuthoritativeCommandCommitMatch = {
     getRandomCursor: () => number;
     lastCommandPlayerId: string | null;
     lastBroadcastedViews: Map<string, unknown>;
+    lastBroadcastedStateIDs?: Map<string, number>;
     unloaded: boolean;
 };
 
@@ -52,6 +53,7 @@ export async function commitAuthoritativeCommandSuccess(
         match.getRandomCursor = rebuilt.getCursor;
         args.logRandomCursorRestored?.(restoredRandomCursor);
         match.lastBroadcastedViews.clear();
+        match.lastBroadcastedStateIDs?.clear();
     });
     match.state = consumed.state;
     const restoredRandomCursor = consumed.restoredCursor;

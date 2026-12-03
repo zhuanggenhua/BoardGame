@@ -5,6 +5,7 @@ import {
     vi,
 } from 'vitest';
 import { GameTransportServer } from '../server';
+import { buildOnlineAiRecoveryFeedbackRequestBody, type OnlineAiRecoveryFeedbackPayload } from '../transportFeedbackReporter';
 import type { GameEngineConfig } from '../engineConfig';
 import type { ChoiceRequest } from '../../ChoiceRequest';
 import { createInteractionSystem, createSimpleChoice, INTERACTION_COMMANDS } from '../../systems/InteractionSystem';
@@ -19,6 +20,44 @@ import {
 } from './helpers/serverTestHarness';
 
 describe('online AI unsatisfiable interaction recovery', () => {
+    it('AI 无合法动作取消改骰交互后，权威服务产生带原因的自动反馈', async () => {
+        const io = new MockIO();
+        const storage = new InMemoryStorage();
+        const feedbackReporter = vi.fn(async (_payload: OnlineAiRecoveryFeedbackPayload) => undefined);
+        await storage.createMatch('match-no-legal-actions-feedback', {
+            initialState: {
+                G: {
+                    core: { activePlayerId: '1', currentPlayerIndex: 1, turnOrder: ['0', '1'] },
+                    sys: {
+                        phase: 'defensiveRoll', turnNumber: 4, eventStream: { nextId: 1 },
+                        interaction: { current: {
+                            id: 'dice-modify', kind: 'multistep-choice', playerId: '1',
+                            data: { sourceId: 'action-shadow-manipulation', meta: { dtType: 'modifyDie' } },
+                        }, queue: [], isBlocked: false },
+                        responseWindow: { current: undefined },
+                    },
+                },
+                _stateID: 0, randomSeed: 'seed', randomCursor: 0,
+            },
+            metadata: createOnlineAiRecoveryMetadata(),
+        });
+        const server = new GameTransportServer({
+            io: io as unknown as any, storage, games: [createInteractiveEngineConfig()],
+            onlineAiFeedbackReporter: feedbackReporter,
+        });
+        const internal = server as unknown as {
+            loadMatch: (id: string) => Promise<any>;
+            executeCommandInternal: (match: any, playerId: string, type: string, payload: unknown) => Promise<boolean>;
+        };
+        const match = await internal.loadMatch('match-no-legal-actions-feedback');
+        expect(await internal.executeCommandInternal(match, '1', INTERACTION_COMMANDS.CANCEL,
+            { interactionId: 'dice-modify', reason: 'no-legal-actions' })).toBe(true);
+        expect(feedbackReporter).toHaveBeenCalledWith(expect.objectContaining({
+            incidentKind: 'unsatisfiable-interaction-auto-skipped', reason: 'no-legal-actions', status: 'open',
+        }));
+        const body = buildOnlineAiRecoveryFeedbackRequestBody(feedbackReporter.mock.calls[0][0]);
+        expect(body.content).toContain('no-legal-actions');
+    });
     it('AI 走无解交互 emergency skip 时，服务端应立即自动反馈', async () => {
         const io = new MockIO();
         const storage = new InMemoryStorage();

@@ -230,11 +230,31 @@ export function moveExplorerTraitSteps(
     syncExplorerTraitValue(explorer, trait);
 }
 
-export function healExplorerTraitToStart(explorer: BetrayalExplorerSummary, trait: BetrayalTraitKey): void {
+export function resolveTraitHealTargetPosition(
+    track: BetrayalTraitTrackState,
+    options?: { onlyCriticalTraits?: boolean },
+): number {
+    const currentPosition = Math.max(track.skullPosition, Math.min(track.maxPosition, track.position));
+    const isCriticalOrLower = currentPosition <= track.criticalPosition;
+    if (
+        currentPosition < track.startPosition
+        && (!options?.onlyCriticalTraits || isCriticalOrLower)
+    ) {
+        return Math.min(track.startPosition, track.maxPosition);
+    }
+    return currentPosition;
+}
+
+export function healExplorerTraitToStart(
+    explorer: BetrayalExplorerSummary,
+    trait: BetrayalTraitKey,
+    options?: { onlyCriticalTraits?: boolean },
+): void {
     normalizeExplorerTraitTracks(explorer);
     const track = explorer.traitTracks[trait];
-    if (track.position < track.startPosition) {
-        track.position = track.startPosition;
+    const targetPosition = resolveTraitHealTargetPosition(track, options);
+    if (targetPosition > track.position) {
+        track.position = targetPosition;
         syncExplorerTraitValue(explorer, trait);
     }
 }

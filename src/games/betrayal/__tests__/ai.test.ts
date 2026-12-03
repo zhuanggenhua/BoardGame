@@ -1346,11 +1346,17 @@ describe('小黑屋本地 AI', () => {
         const teammate = core.otherExplorers.find((explorer) => explorer.playerId === '1')!;
         const healthyTraits = { ...teammate.traits };
         teammate.roomId = core.currentExplorer.roomId;
+        teammate.traitTracks = {
+            might: { ...teammate.traitTracks.might, position: teammate.traitTracks.might.criticalPosition },
+            speed: { ...teammate.traitTracks.speed, position: teammate.traitTracks.speed.criticalPosition },
+            knowledge: { ...teammate.traitTracks.knowledge, position: teammate.traitTracks.knowledge.criticalPosition },
+            sanity: { ...teammate.traitTracks.sanity, position: teammate.traitTracks.sanity.criticalPosition },
+        };
         teammate.traits = {
-            might: Math.max(1, teammate.traits.might - 1),
-            speed: Math.max(1, teammate.traits.speed - 1),
-            knowledge: Math.max(1, teammate.traits.knowledge - 1),
-            sanity: Math.max(1, teammate.traits.sanity - 1),
+            might: teammate.traitTracks.might.values[teammate.traitTracks.might.criticalPosition]!,
+            speed: teammate.traitTracks.speed.values[teammate.traitTracks.speed.criticalPosition]!,
+            knowledge: teammate.traitTracks.knowledge.values[teammate.traitTracks.knowledge.criticalPosition]!,
+            sanity: teammate.traitTracks.sanity.values[teammate.traitTracks.sanity.criticalPosition]!,
         };
         core.currentExplorer.inventory = [{ id: 'medical-kit', name: '急救包', kind: 'item' }];
         core.currentExplorerInventory = [...core.currentExplorer.inventory];

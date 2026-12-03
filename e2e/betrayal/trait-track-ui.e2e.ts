@@ -182,6 +182,22 @@ test.describe('山屋惊魂属性轨 UI', () => {
         expect(currentSlotEdgeAlignment.firstTopInset).toBeLessThanOrEqual(2);
         expect(Math.abs(currentSlotEdgeAlignment.nextLeft - currentSlotEdgeAlignment.currentRight)).toBeLessThanOrEqual(1);
 
+        const labelStackAlignment = await speedTrack.evaluate((track) => {
+            const label = track.querySelector('[data-trait-track-label="true"]');
+            const rail = track.querySelector('[data-trait-track-segmented-rail="true"]');
+            if (!(label instanceof HTMLElement) || !(rail instanceof HTMLElement)) {
+                return { leftDelta: Number.POSITIVE_INFINITY, overlaps: true };
+            }
+            const lb = label.getBoundingClientRect();
+            const rb = rail.getBoundingClientRect();
+            return {
+                leftDelta: Math.abs(lb.left - rb.left),
+                overlaps: lb.bottom > rb.top + 0.5,
+            };
+        });
+        expect(labelStackAlignment.leftDelta).toBeLessThanOrEqual(2);
+        expect(labelStackAlignment.overlaps).toBe(false);
+
         const currentExplorerPanel = page.getByTestId('betrayal-observed-explorer-panel');
         await expect(currentExplorerPanel).toBeVisible();
         await expect(currentExplorerPanel).toHaveAttribute('data-player-id', '0');

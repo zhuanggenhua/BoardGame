@@ -53,21 +53,40 @@ export const QidahenTutorialRegionLabel: React.FC<Props> = ({ anchorRef, viewpor
                 }] : []),
             ];
             // 名称与兵牌同属地图阅读层，跟随当前实际兵牌寻找最近空位。
-            const candidates = [preferred, ...regionObjects.flatMap(box => [
-                { left: box.left, top: box.top - 6 }, { left: box.left, top: box.bottom + height + 6 },
-                { left: box.left - width - 6, top: box.top + height }, { left: box.right + 6, top: box.top + height },
-            ])].filter(point => point.left >= 4 && point.top - height >= 4
-                && point.left + width <= innerWidth - 4 && point.top <= innerHeight - 4
-                && obstacles.every(box => point.left + width + 4 <= box.left || point.left - 4 >= box.right
-                    || point.top + 4 <= box.top || point.top - height - 4 >= box.bottom));
+            const rawCandidates = [
+                preferred,
+                ...regionObjects.flatMap(box => {
+                    const cx = box.left + (box.width - width) / 2;
+                    return [
+                        { left: box.left, top: box.top - 6 },
+                        { left: cx, top: box.top - 6 },
+                        { left: box.left - width * 0.4, top: box.top - 8 },
+                        { left: box.left, top: box.bottom + height + 6 },
+                        { left: cx, top: box.bottom + height + 6 },
+                        { left: box.left - width - 6, top: box.top + height },
+                        { left: box.left - width - 6, top: box.bottom },
+                        { left: box.right + 6, top: box.top + height },
+                        { left: box.right + 6, top: box.bottom },
+                    ];
+                }),
+            ].filter(point => point.left >= 4 && point.top - height >= 4
+                && point.left + width <= innerWidth - 4 && point.top <= innerHeight - 4);
+            const overlapAreaFor = (point: { left: number; top: number }) => obstacles.reduce((area, box) => {
+                const ow = Math.max(0, Math.min(point.left + width + 4, box.right) - Math.max(point.left - 4, box.left));
+                const oh = Math.max(0, Math.min(point.top + 4, box.bottom) - Math.max(point.top - height - 4, box.top));
+                return area + ow * oh;
+            }, 0);
             const distanceToRegionObject = (point: { left: number; top: number }) => regionObjects.length
                 ? Math.min(...regionObjects.map(box => Math.hypot(
                     Math.max(0, point.left - box.right, box.left - point.left - width),
                     Math.max(0, point.top - height - box.bottom, box.top - point.top),
                 ))) : 0;
-            candidates.sort((a, b) => distanceToRegionObject(a) - distanceToRegionObject(b)
+            const clearCandidates = rawCandidates.filter(point => overlapAreaFor(point) === 0);
+            const pool = clearCandidates.length > 0 ? clearCandidates : rawCandidates;
+            pool.sort((a, b) => overlapAreaFor(a) - overlapAreaFor(b)
+                || distanceToRegionObject(a) - distanceToRegionObject(b)
                 || Math.hypot(a.left - preferred.left, a.top - preferred.top) - Math.hypot(b.left - preferred.left, b.top - preferred.top));
-            const next = candidates[0] ?? null;
+            const next = pool[0] ?? null;
             if (!next) { setPosition(null); return; }
             setPosition(current => current?.left === next.left && current.top === next.top ? current : next);
         };

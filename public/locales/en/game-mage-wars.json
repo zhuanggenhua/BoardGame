@@ -537,7 +537,7 @@
       "plan-familiar-spell": "Select Fellella and prepare Bear Strength for her. Her plan is separate from the Beastmaster's two slots.",
       "cast-familiar-spell": "Select Fellella and her Bear Strength, then the original wolf. Fellella pays the casting cost first; the mage pays the reveal cost and any shortfall.",
       "end-familiar-action": "Fellella used her own action to cast. End her action.",
-      "spell-card-reading": "Use the Fireball example to find cost, action, range and target. The action icon beside the cost tells you when you can cast the spell.",
+      "spell-card-reading": "Before preparing spells, use this universal spell-card diagram to spot mana cost, action icon, range, target, type, and effect text; all creatures and spells share these fields.",
       "attack-bar-reading": "Read the wolf’s attack bar. Its bite is a quick melee attack against a target in the same zone. The dice icons give the dice count. Additional effects are listed on the right.",
       "check-discard": "It’s time to plan for a new round. The Minor Heal you cast went to the discard pile and can’t be prepared again. Open the discard pile to see that copy.",
       "opponent-public-view": "The Priestess has shown her bow. Select her observe button to see her public information. You can see her discards and the number of prepared spells. Unrevealed cards stay private.",
@@ -619,7 +619,29 @@
       "cast-bound-major-heal": "Choose Mage Wand, then Cast, to use its bound Heal on your first wolf. It costs 9 mana and stays bound once cast.",
       "bound-heal-select-wolf": "The wand's healing spell is selected. Choose the wounded first wolf to pay its mana cost and cast; the spell stays bound to the wand.",
       "unicorn-bites-wolf": "The unicorn attacks your first wolf again. Watch how much damage it takes. Later you can use the wand’s Minor Heal.",
-      "opponent-prepares-spell": "The Priestess is preparing spells. Watch the public count in the upper right."
+      "opponent-prepares-spell": "The Priestess is preparing spells. Watch the public count in the upper right.",
+      "opening-summon-wolf-zone": "Timber Wolf is selected. Click your mage's highlighted zone below to summon it for 9 mana.",
+      "opening-wolf-moves-zone": "Timber Wolf is selected. Click the highlighted zone ahead to move it forward one zone.",
+      "opening-wolf-retreats-zone": "Timber Wolf is selected. Click your mage's highlighted zone below to retreat and guard him.",
+      "pursue-unicorn-zone": "Your first wolf is selected. Click the highlighted zone ahead containing the unicorn to pursue it.",
+      "bite-unicorn-target": "Timber Wolf is selected. Click the highlighted unicorn in the same zone to strike with Bite.",
+      "rouse-second-wolf-target": "Rouse the Beast is selected. Click the highlighted new wolf to flip its action marker active.",
+      "move-new-wolf-zone": "The new wolf is selected. Click the highlighted zone to the right to hold the flank.",
+      "move-for-wall-zone": "The Beastmaster is selected. Click the highlighted zone ahead to move within wall casting range.",
+      "place-wall-edge": "Wall of Thorns is selected. Click the highlighted central edge to place the first wall segment.",
+      "move-for-push-zone": "The Beastmaster is selected. Click the highlighted zone ahead to close in on the Priestess.",
+      "set-ward-target": "Nullify is selected. Click the first wolf to attach this face-down counter enchantment.",
+      "equip-armor-target": "Bearskin is selected. Click the Beastmaster to equip the armor.",
+      "approach-cleric-zone": "The Beastmaster is selected. Click the highlighted zone toward the cleric to move one step closer.",
+      "cast-fountain-target": "Geyser is selected. Click the cleric to cast the attack spell.",
+      "grant-wolf-defense-target": "Cobra Reflexes is selected. Click the first wolf to cast and reveal it.",
+      "approach-priestess-zone": "The Beastmaster is selected. Click the Priestess's highlighted zone to close in.",
+      "duel-18-target": "The Beastmaster is selected. Click the Priestess in the same zone to attack.",
+      "bind-unicorn-target": "Tanglevine is selected. Click the unicorn to restrain its movement for 5 mana.",
+      "summon-falcon-zone": "Thunderift Falcon is selected. Click the Beastmaster's highlighted zone to summon it.",
+      "burn-priestess-target": "Flameblast is selected. Click the Priestess in your zone to attack.",
+      "summon-hydra-zone": "Darkfenne Hydra is selected. Click the Beastmaster's highlighted zone to summon it for 16 mana.",
+      "summon-familiar-zone": "Fellella is selected. Click the Beastmaster's highlighted zone to summon her for 12 mana."
     },
     "outcome": {
       "mageAttackVictory": "The Priestess falls. You held your ground, found an opening, and landed the final blow with the Beastmaster.",
@@ -700,72 +722,6 @@
       "endSecondCreatureAction": "Guarding has spent Jungle Wolf's action. Click “End action” to enter Final Quickcast.",
       "opponentPassSecondFinalQuickcast": "The opponent passes Final Quickcast, so it is your turn to close the round.",
       "finish": "Tutorial complete. You have gone through a normal round flow and seen the wall and guard results."
-    }
-  },
-  "rulesReference": {
-    "title": "Rules reference",
-    "topicLabel": "Topic",
-    "topics": {
-      "arena": {
-        "title": "Mages and the arena",
-        "description": "You control a Level 6 Mage. If your Mage is defeated, you lose. The arena is divided into zones, with walls on their borders. Creatures, conjurations, walls, enchantments and equipment are objects. The owner brought the card to the game. The controller decides how to use it."
-      },
-      "rounds": {
-        "title": "Initiative and action markers",
-        "description": "Initiative alternates each round. A face-up action marker means the creature is ready to activate. Its available actions depend on its type and timing. Other markers on cards can track used abilities or limited uses."
-      },
-      "actions": {
-        "title": "Full actions and quick actions",
-        "description": "A creature can stay in its zone and take a full action, or move and then take a quick action. A second normal move is a quick action. Mages also have a separate quickcast marker, usable during quickcast phases and at the appropriate times around a friendly activation."
-      },
-      "movement": {
-        "title": "Movement and hindering",
-        "description": "A hindering enemy usually prevents a second move. Slow restricts actions after moving. Fast adds movement without ignoring hindering. Elusive lets a creature ignore hindering and guards. Pests do not hinder. Restrained prevents normal movement. A restrained guard may counterstrike but cannot protect its zone. Incapacitated also prevents attacking, casting, counterstriking and most defenses."
-      },
-      "walls": {
-        "title": "Walls, pushing and teleporting",
-        "description": "Walls may block line of sight and passage, or attack creatures crossing them. Climbing takes a full action and can still trigger a passage attack. A push against a wall that blocks passage or the arena boundary can cause an unavoidable three-dice attack. Teleporting bypasses objects between zones. Extending a wall costs extra mana and a second copy."
-      },
-      "spellbook": {
-        "title": "Spellbook and card restrictions",
-        "description": "Level and school affect training costs and may restrict targets or sources. Novice cards cost one spellbook point. Epic limits a card to one copy per spellbook. Legendary limits copies in play, while Unique limits copies you control. Zone Exclusive conjurations share a limit of one per zone. Mage Only spells must be cast by a Mage. Magebind raises the reveal cost on Mage targets."
-      },
-      "castingSources": {
-        "title": "Wands, familiars and spawnpoints",
-        "description": "A bound spell stays on the wand and may be cast from it once per round when the rules allow. A Mage prepares their own spells. A familiar may prepare a separate spell and cast it on its own action. A spawnpoint casts during deployment, spending its own mana before its controller pays the rest."
-      },
-      "enchantments": {
-        "title": "Hidden enchantments",
-        "description": "An enchantment may be placed face down. You know its identity, while rivals know only that it is there. Pay its reveal cost when it is revealed. Mandatory enchantments reveal at their specified timing and are lost if the cost cannot be paid. Countering stops a spell before it resolves. Objects already in play are removed when destroyed."
-      },
-      "targets": {
-        "title": "Range, guards and legal targets",
-        "description": "Melee usually targets the same zone. Ranged attacks have minimum and maximum ranges and require line of sight. Guards can intercept melee attacks, with exceptions such as Pests and Elusive attackers. Flying restricts targets. Reach allows melee attacks against Flying creatures in the same zone. Zone attacks affect objects in the target zone, excluding its border walls."
-      },
-      "attackDice": {
-        "title": "Attack dice and armor",
-        "description": "Aegis reduces attack dice using the highest applicable value, to a minimum of one die. Attack bonuses apply under the conditions stated on the card. Armor reduces normal damage and Piercing reduces effective armor. Critical damage passes through armor. Direct damage uses no attack dice and ignores armor."
-      },
-      "defense": {
-        "title": "Defense and multiple strikes",
-        "description": "A defense attempts to avoid an attack before it hits. Unavoidable attacks skip defenses. A hit can still roll zero damage. Damage barriers and melee counterstrikes resolve separately at their specified timing. Doublestrike, Triplestrike and Sweeping have distinct targeting rules. First-strike bonuses do not repeat. A canceled attack or spell stops resolving."
-      },
-      "creatures": {
-        "title": "Creature traits",
-        "description": "Living creatures can usually heal and may be affected by poison or psychic effects. Nonliving objects have Poison Immunity and Finite Life. Finite Life blocks healing and regeneration. Incorporeal usually counts only damage faces showing one. Ethereal attacks deal damage and additional effects normally. Uncontainable creatures cannot be Restrained."
-      },
-      "conditions": {
-        "title": "Conditions and the effect die",
-        "description": "The twelve-sided effect die also checks conditions and escape. During upkeep, roll one attack die for each Burn marker. A zero removes it. Rot deals direct damage during upkeep. Weak affects attacks, and Daze can make an attack miss. Stun and Sleep restrict actions. A sleeping creature that takes damage wakes and becomes Dazed. Cripple Restrains a creature, which can roll to escape at the end of its action. Burnproof prevents Burn."
-      },
-      "traits": {
-        "title": "Other abilities",
-        "description": "Taunt can determine the target of the next melee attack. Bloodthirsty creatures may be required to attack wounded Living enemies in their zone. Rage rises with damage and falls as the creature heals. Vampiric converts qualifying melee damage into healing. Traps trigger at their printed timing, and Mana Drain and Mana Transfer change mana when their conditions are met."
-      },
-      "upkeep": {
-        "title": "Upkeep and recovery",
-        "description": "Check who pays an upkeep cost and what is removed if they decline. Healing removes existing damage. Regeneration usually happens automatically during upkeep. To remove a condition early, check which spells or abilities can remove it and what they cost."
-      }
     }
   },
   "actionLog": {

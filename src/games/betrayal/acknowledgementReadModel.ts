@@ -65,6 +65,17 @@ export function resolveHumanAcknowledgementPlayerIds(core: PlayerRoster, fallbac
             : [...core.playerIds];
 }
 
+export function resolveActorEventCardResolutionRequiredPlayerIds(
+    core: PlayerRoster,
+    actorPlayerId: string,
+): string[] {
+    const controllerType = core.seatControllers?.[actorPlayerId]?.type;
+    if (controllerType === 'local-ai' || controllerType === 'remote-ai') {
+        return resolveHumanAcknowledgementPlayerIds(core, actorPlayerId);
+    }
+    return [actorPlayerId];
+}
+
 export function resolvePendingEventRollResolutionRequiredPlayerIds(
     core: PlayerRoster,
     resolution: BetrayalPendingEventRollResolutionState,

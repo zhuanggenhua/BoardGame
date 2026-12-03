@@ -6,7 +6,7 @@ import { DEMO_SITUATIONS } from '../data/demo-data';
 import { FateDominationDomain } from '../domain';
 import { emptyFateBattleResult } from '../domain/battleAwards';
 import type { FateDominationCore } from '../domain';
-import { buildFateCopyProxyRecord, fateCopyCandidates, gloryReducedManaCost, hasLancelotPassiveNoExternalReveal } from '../domain/copyEffects';
+import { buildFateCopyProxyRecord, canTriggerFateCopySkill, fateCopyCandidates, gloryReducedManaCost, hasLancelotPassiveNoExternalReveal } from '../domain/copyEffects';
 import { projectFatePlayerView } from '../domain/playerView';
 import { calculateFatePower } from '../domain/power';
 import { buildFateAiLegalActions } from '../ai';
@@ -243,5 +243,33 @@ describe('兰斯洛特技能体系（无穷的武练 / 不为一己之荣光 / �
         // 测试：低魔力时打技能牌仍合法（sc_lance_2 例外）且外部真名解放规则在 Lancelot 身上被禁止
         const proxyRecord = buildFateCopyProxyRecord(game.state.core, '0', game.glorySkill.id, target);
         expect(proxyRecord.copyMode).toBe('glory-copy');
+    });
+
+    it('客户端投影视图 projectFatePlayerView 下，兰斯洛特仍可识别对手公开出牌与已揭示技能（不泄露暗置手牌）', () => {
+        const game = setupLancelotGame('lance-client-view');
+        game.cu.hand.push({ id: 'cu-hidden', definitionId: 'cardB4' });
+        game.cu.activeAttackIds.push('cu-hidden');
+        game.cu.faceDownAttackIds = ['cu-hidden'];
+
+        const projectedActionCore = projectFatePlayerView(game.state.core, '0');
+        expect(canTriggerFateCopySkill(projectedActionCore, '0', game.glorySkill.id)).toBe(true);
+        const gloryIds = fateCopyCandidates(projectedActionCore, '0', game.glorySkill.id).map(c => c.cardId);
+        expect(gloryIds).toContain('cu-q2');
+        expect(gloryIds).toContain(game.cu.skills[0].id);
+        expect(gloryIds).not.toContain('cu-hidden');
+
+        game.state.core.phase = 'battle';
+        game.state.core.players['0'].activeSkills = [game.martialSkill.id];
+        const projectedBattleCore = projectFatePlayerView(game.state.core, '0');
+        expect(canTriggerFateCopySkill(projectedBattleCore, '0', game.martialSkill.id)).toBe(true);
+        const martialIds = fateCopyCandidates(projectedBattleCore, '0', game.martialSkill.id).map(c => c.cardId);
+        expect(martialIds).toContain('cu-q2');
+        expect(martialIds).toContain(game.cu.skills[0].id);
+        expect(martialIds).not.toContain('cu-hidden');
+
+        // 局势禁止宝具时，sc_lance_3（特殊/宝具）不可触发（不让 UI 误亮进入死胡同）
+        game.state.core.phase = 'action';
+        game.state.core.situation = DEMO_SITUATIONS.find(s => s.id === 'sit8')!;
+        expect(canTriggerFateCopySkill(game.state.core, '0', game.glorySkill.id)).toBe(false);
     });
 });

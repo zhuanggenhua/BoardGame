@@ -36,12 +36,14 @@ export class TransportStateSynchronizer {
         return this.stripForTransport(this.applyPlayerView(match,playerID), { stripEventStream: true });
     }
 
-    clearAllBaselines(match: Pick<TransportStateProjectionMatch, 'lastBroadcastedViews'>): void {
+    clearAllBaselines(match: Pick<TransportStateProjectionMatch, 'lastBroadcastedViews' | 'lastBroadcastedStateIDs'>): void {
         match.lastBroadcastedViews.clear();
+        match.lastBroadcastedStateIDs.clear();
     }
 
-    clearBaseline(match: Pick<TransportStateProjectionMatch, 'lastBroadcastedViews'>, playerID: string | null): void {
+    clearBaseline(match: Pick<TransportStateProjectionMatch, 'lastBroadcastedViews' | 'lastBroadcastedStateIDs'>, playerID: string | null): void {
         match.lastBroadcastedViews.delete(playerID ?? 'spectator');
+        match.lastBroadcastedStateIDs.delete(playerID ?? 'spectator');
     }
 
     syncSocket(args: {
@@ -61,6 +63,7 @@ export class TransportStateSynchronizer {
 
         // stripForTransport already returns an independent snapshot for the patch baseline.
         args.match.lastBroadcastedViews.set(args.playerID ?? 'spectator', viewState);
+        args.match.lastBroadcastedStateIDs.set(args.playerID ?? 'spectator', args.match.stateID);
     }
 
     broadcast(match: TransportStateProjectionMatch): void {

@@ -149,14 +149,18 @@ describe('Mage Wars single-match tutorial', () => {
             hideActionHint: true,
         });
     });
+    it('教学步骤与动态表现均不启用避让保护区选择器', () => {
+        expect(MageWarsTutorial.steps.every((step) => step.avoidOverlapSelectors === undefined)).toBe(true);
+        expect(MageWarsTutorial.steps.every((step) => step.compactAvoidOverlapSelectors === undefined)).toBe(true);
+    });
     it.each([['cast-bound-major-heal', 3408], ['cast-bound-heal', 3402]] as const)(
         '魔杖施法 %s 在选中治疗后提示选择受伤灰狼', (id, spellCardId) => {
             const step = MageWarsTutorial.steps.find((entry) => entry.id === id);
             const base = { selectedObjectId: null, selectedMageId: null, selectedSpellCardId: null, plannedSpells: [], pendingAnimation: false };
-            expect(getMageWarsTutorialPresentation(step, base)?.avoidOverlapSelectors).toContain(
-                `[data-testid="mage-wars-attached-card"][data-object-id="${wand}"]`,
-            );
-            expect(getMageWarsTutorialPresentation(step, { ...base, selectedSpellCardId: spellCardId })).toMatchObject({
+            expect(getMageWarsTutorialPresentation(step, base)).toBeUndefined();
+            const presentation = getMageWarsTutorialPresentation(step, { ...base, selectedSpellCardId: spellCardId });
+            expect(presentation?.avoidOverlapSelectors).toBeUndefined();
+            expect(presentation).toMatchObject({
                 content: 'game-mage-wars:tutorial.singleMatch.bound-heal-select-wolf',
                 highlightTarget: `mw-arena-object-${wolf}`,
             });
@@ -172,15 +176,54 @@ describe('Mage Wars single-match tutorial', () => {
         for (const id of ['opening-inspect-wolf', 'check-discard', 'opponent-public-view', 'back-to-self-view']) {
             expect(MageWarsTutorial.steps.find((step) => step.id === id)).toMatchObject({ requireAction: true, allowManualSkip: false });
         }
+        const spellReadingIndex = MageWarsTutorial.steps.findIndex((step) => step.id === 'spell-card-reading');
+        const openingPlanIndex = MageWarsTutorial.steps.findIndex((step) => step.id === 'opening-plan-wolf');
+        expect(spellReadingIndex).toBeGreaterThan(-1);
+        expect(spellReadingIndex).toBeLessThan(openingPlanIndex);
         const ids = MageWarsTutorial.steps.map(({ id }) => id);
         expect(new Set(ids).size).toBe(ids.length);
         for (const locale of ['zh-CN', 'en']) {
             const resources = JSON.parse(readFileSync(`public/locales/${locale}/game-mage-wars.json`, 'utf8'));
+            expect(resources.rulesReference).toBeUndefined();
             for (const step of MageWarsTutorial.steps) {
                 const content = step.content.split('.').at(-1)!;
                 expect(resources.tutorial.singleMatch[content], `${locale} ${step.id}`).toBeTruthy();
             }
+            for (const key of [
+                'opening-summon-wolf-zone', 'opening-wolf-moves-zone', 'opening-wolf-retreats-zone',
+                'pursue-unicorn-zone', 'bite-unicorn-target', 'rouse-second-wolf-target', 'move-new-wolf-zone',
+                'move-for-wall-zone', 'place-wall-edge', 'move-for-push-zone', 'set-ward-target',
+                'equip-armor-target', 'approach-cleric-zone', 'cast-fountain-target', 'grant-wolf-defense-target',
+                'approach-priestess-zone', 'duel-18-target', 'bind-unicorn-target', 'summon-falcon-zone',
+                'burn-priestess-target', 'summon-hydra-zone', 'summon-familiar-zone',
+            ]) {
+                expect(resources.tutorial.singleMatch[key], `${locale} ${key}`).toBeTruthy();
+            }
         }
+    });
+    it('选中移动或施法源后切换目标阶段文案与锚点，避免提示仍停留在先选源对象', () => {
+        const moveStep = MageWarsTutorial.steps.find((entry) => entry.id === 'opening-wolf-moves');
+        const movePresentation = getMageWarsTutorialPresentation(moveStep, {
+            selectedObjectId: wolf, selectedMageId: null, selectedSpellCardId: null, plannedSpells: [], pendingAnimation: false,
+        });
+        expect(movePresentation).toMatchObject({
+            content: 'game-mage-wars:tutorial.singleMatch.opening-wolf-moves-zone',
+            highlightTarget: 'mw-zone-a2',
+            tooltipAnchorTarget: 'mw-zone-a2',
+            tooltipArrow: 'anchor',
+            hideActionHint: true,
+        });
+        const summonStep = MageWarsTutorial.steps.find((entry) => entry.id === 'opening-summon-wolf');
+        const summonPresentation = getMageWarsTutorialPresentation(summonStep, {
+            selectedObjectId: null, selectedMageId: null, selectedSpellCardId: 2819, plannedSpells: [], pendingAnimation: false,
+        });
+        expect(summonPresentation).toMatchObject({
+            content: 'game-mage-wars:tutorial.singleMatch.opening-summon-wolf-zone',
+            highlightTarget: 'mw-zone-a3',
+            tooltipAnchorTarget: 'mw-zone-a3',
+            tooltipArrow: 'anchor',
+            hideActionHint: true,
+        });
     });
 
     it('waits on the healing effect and restores the fifth-round guard state on previous', () => {

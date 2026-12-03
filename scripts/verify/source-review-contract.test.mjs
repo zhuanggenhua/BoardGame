@@ -57,3 +57,10 @@ test('拒绝清单混入范围外图片', t => {
     f.manifest.media[0].file = f.source;
     assert.throws(f.validate, /范围外/);
 });
+test('拒绝原图核查静态图 description 使用模板前缀或超长长文', t => {
+    const f = fixture(t);
+    f.manifest.media[0].description = '当前工作稿交互状态一：点击骑乘牌选牌';
+    assert.throws(f.validate, /模板前缀/);
+    f.manifest.media[0].description = '顶部手牌'.repeat(20);
+    assert.throws(f.validate, /过长/);
+});

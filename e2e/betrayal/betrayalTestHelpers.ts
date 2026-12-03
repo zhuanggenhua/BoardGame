@@ -532,6 +532,10 @@ export const expectEventRollWorkbenchReadable = async (
     );
   }
   await expect(rollPanel, `${label}必须显示同源投骰面板`).toBeVisible();
+  await expect(
+    rollPanel.getByTestId("betrayal-recent-roll-result-stage"),
+    `${label}投骰结果区必须落地可见`,
+  ).toBeVisible({ timeout: 10000 });
 
   const metrics = await page.evaluate(() => {
     const rectOf = (selector: string) => {

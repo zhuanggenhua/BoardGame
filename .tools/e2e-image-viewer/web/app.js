@@ -573,6 +573,7 @@ const renderIndex = () => {
       const detail = document.createElement("span");
       detail.className = "index-item-description";
       detail.textContent = description;
+      detail.title = description;
       button.append(detail);
     }
 

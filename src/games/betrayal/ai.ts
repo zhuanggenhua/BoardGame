@@ -6,7 +6,7 @@ import {
     type LocalAiPolicy,
 } from '../../engine/ai';
 import type { Command, MatchState, PlayerId } from '../../engine/types';
-import type { BetrayalCore } from './game';
+import type { BetrayalCore, BetrayalExplorerSummary } from './game';
 import { BETRAYAL_COMMANDS } from './commands';
 import {
     BETRAYAL_EXPLORER_CATALOG,
@@ -36,6 +36,7 @@ interface BetrayalAiExplorer {
     displayName: string;
     roomId: string;
     traits: Record<BetrayalTraitKey, number>;
+    traitTracks?: BetrayalExplorerSummary['traitTracks'];
     inventory: BetrayalAiInventoryCard[];
 }
 
@@ -1236,12 +1237,23 @@ function buildTradeAgreementActions(
 function resolveExplorerTraitDeficit(
     explorer: BetrayalAiExplorer,
     traits: BetrayalTraitKey[],
+    onlyCriticalTraits = false,
 ): number {
     const template = BETRAYAL_EXPLORER_CATALOG.find((entry) => entry.explorerId === explorer.explorerId);
     if (!template) return 0;
-    return traits.reduce((total, trait) => (
-        total + Math.max(0, template.traits[trait] - explorer.traits[trait])
-    ), 0);
+    return traits.reduce((total, trait) => {
+        if (onlyCriticalTraits) {
+            const runtimeTrack = explorer.traitTracks?.[trait];
+            const isCritical = runtimeTrack
+                ? runtimeTrack.position <= runtimeTrack.criticalPosition && runtimeTrack.position < runtimeTrack.startPosition
+                : explorer.traits[trait] <= (template.traitTracks[trait].values[0] ?? 1)
+                    && explorer.traits[trait] < template.traits[trait];
+            if (!isCritical) {
+                return total;
+            }
+        }
+        return total + Math.max(0, template.traits[trait] - explorer.traits[trait]);
+    }, 0);
 }
 
 function resolveRelocationScore(
@@ -1343,7 +1355,7 @@ function buildPossessionActions(
                     )
                 ));
             for (const target of targets) {
-                const deficit = resolveExplorerTraitDeficit(target, effect.traits);
+                const deficit = resolveExplorerTraitDeficit(target, effect.traits, Boolean(effect.onlyCriticalTraits));
                 add({
                     card,
                     payload: { targetPlayerId: target.playerId },
@@ -1421,6 +1433,7 @@ function resolveCardHolderScore(
             return resolveExplorerTraitDeficit(
                 explorer,
                 ['might', 'speed', 'knowledge', 'sanity'],
+                true,
             ) * 10 + explorer.traits.speed;
         case 'holy-water':
             return resolveExplorerTraitDeficit(explorer, ['might', 'speed']) * 12;

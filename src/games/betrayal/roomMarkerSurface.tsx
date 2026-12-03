@@ -29,23 +29,6 @@ export function BetrayalRoomMarkerLayerSurface({
 
   return (
     <>
-      {discoveryReward ? (
-        <span
-          data-testid={`betrayal-room-discovery-card-${roomId}`}
-          data-discovery-kind={discoveryReward}
-          data-scene-marker-visual={`marker:discovery:${roomId}`}
-          className="sr-only"
-          title={`${discoveryReward === "event" ? "事件" : discoveryReward === "omen" ? "预兆" : "物品"}牌堆`}
-        >
-          <OptimizedImage
-            src={`betrayal/cards/back-${discoveryReward}`}
-            locale={locale}
-            alt=""
-            className="h-full w-full object-cover"
-            draggable={false}
-          />
-        </span>
-      ) : null}
       {hasMarker("obstacle") ? (
         <span
           data-testid={`betrayal-room-marker-${roomId}-obstacle`}

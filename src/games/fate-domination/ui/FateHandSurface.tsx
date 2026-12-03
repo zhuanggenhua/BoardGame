@@ -215,7 +215,9 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
                 } else onRejectCard?.(skill.id,faceDownMode);
             }}
         >
-            <OptimizedImage src={effectiveAsset} alt={effectiveName} className="fd-runtime-card-art"/>
+            {copiedPrinted?.kind === 'hand'
+                ? <CardPreview previewRef={fateCardPreview(effectiveAsset)} title={effectiveName} className="fd-runtime-card-art" style={{width: '100%'}}/>
+                : <OptimizedImage src={effectiveAsset} alt={effectiveName} className="fd-runtime-card-art"/>}
             {active && isFateResidualSkill(skill.id) && <span className="fd-card-residual">{t('ui.hand.residual')}</span>}
             {!active && costAdjustment(skill.id)}
         </motion.button>

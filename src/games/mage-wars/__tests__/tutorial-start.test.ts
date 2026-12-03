@@ -3,8 +3,10 @@ import { createInitialLocalProviderState, createLocalProviderRandom } from '../.
 import type { GameEngineConfig } from '../../../engine/transport/engineConfig';
 import type { DomainSetupContext, MatchState } from '../../../engine/types';
 import type { MageWarsCore } from '../domain';
+import { MAGE_IDS } from '../domain/ids';
+import { calculateMageWarsSpellbookBuildSummary } from '../domain/spellbookBuilder';
 import { engineConfig } from '../game';
-import { buildMageWarsTutorialSetupData, MAGE_WARS_TUTORIAL_UNICORN, MAGE_WARS_TUTORIAL_WOLF } from '../tutorialStart';
+import { buildMageWarsTutorialSetupData } from '../tutorialStart';
 
 function open(mode: DomainSetupContext['mode'], persistedState?: MatchState<MageWarsCore>) {
     const prepareLocalTutorialMatch = vi.fn(engineConfig.prepareLocalTutorialMatch);
@@ -21,22 +23,26 @@ function open(mode: DomainSetupContext['mode'], persistedState?: MatchState<Mage
 }
 
 describe('Mage Wars tutorial match start', () => {
-    it('loads one legal fifth-round guard decision before showing the board', () => {
+    it('loads one legal first-round planning start with 120-point spellbooks before showing the board', () => {
+        const setupData = buildMageWarsTutorialSetupData();
+        const bookSummary = calculateMageWarsSpellbookBuildSummary(
+            MAGE_IDS.BEASTMASTER_APPRENTICE,
+            setupData.mageWarsSeat0SpellbookEntries,
+        );
+        expect(bookSummary.pointsUsed).toBeLessThanOrEqual(120);
+
         const { state, prepareLocalTutorialMatch } = open('tutorial');
         expect(prepareLocalTutorialMatch).toHaveBeenCalledOnce();
-        expect(state.sys.phase).toBe('creatureAction');
-        expect(state.core.turnNumber).toBe(5);
+        expect(state.sys.phase).toBe('planning');
+        expect(state.core.turnNumber).toBe(1);
         expect(state.core.phaseActorId).toBe('0');
         expect(state.core.players['0']).toMatchObject({
-            mana: 51, mageZoneId: 'a3', actionReady: false, quickcastReady: true, preparedSpellCardIds: [3402],
+            mana: 20, mageZoneId: 'a3', actionReady: true, quickcastReady: true, preparedSpellCardIds: [],
         });
-        expect(state.core.players['1']).toMatchObject({ mana: 47, actionReady: false });
-        expect(state.core.objects[MAGE_WARS_TUTORIAL_WOLF]).toMatchObject({
-            damage: 3, zoneId: 'a3', actionReady: true, guarding: false,
+        expect(state.core.players['1']).toMatchObject({
+            mana: 20, mageZoneId: 'd1', actionReady: true, quickcastReady: true, preparedSpellCardIds: [],
         });
-        expect(state.core.objects[MAGE_WARS_TUTORIAL_UNICORN]).toMatchObject({
-            damage: 0, zoneId: 'a3', actionReady: true,
-        });
+        expect(Object.keys(state.core.objects)).toHaveLength(0);
         expect(state.sys.actionLog.entries).toEqual([]);
     });
 

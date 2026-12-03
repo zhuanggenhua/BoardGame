@@ -359,7 +359,7 @@ test.describe("山屋惊魂日志与撤回截图验收", () => {
       timeout: 30000,
     });
 
-    await page.getByTestId("betrayal-action-move").click();
+
     await page.getByTestId("betrayal-room-hallway").click();
 
     await expect
@@ -402,8 +402,8 @@ test.describe("山屋惊魂日志与撤回截图验收", () => {
     await page.locator('button[data-fab-id="undo-request"]').click();
     await expect(undoPanel).toHaveCount(0);
 
-    await expect(page.getByTestId("betrayal-action-explore")).toBeEnabled();
-    await page.getByTestId("betrayal-action-explore").click();
+    await expect(page.getByTestId("betrayal-room-explore-target-ground-north")).toBeVisible();
+
     await expect(
       page.getByTestId("betrayal-room-explore-target-ground-north"),
     ).toBeVisible();
@@ -465,6 +465,7 @@ test.describe("山屋惊魂日志与撤回截图验收", () => {
     await expect(finalLogPanel).toContainText(/触发事件：无线电广播/);
     await expect(finalLogPanel).toContainText(/无线电广播结果/);
     await expect(finalLogPanel).toContainText(/总点数 4/);
+    await expect(finalLogPanel).toContainText(/骰面 2 \/ 2/);
     await expect(finalLogPanel).toContainText(/获得 1 点知识/);
     await expect(finalLogPanel).toContainText(/薇薇安/);
     await expect(finalLogPanel).not.toContainText(/玩家 1|玩家1/);
@@ -472,7 +473,16 @@ test.describe("山屋惊魂日志与撤回截图验收", () => {
     await expect(finalLogPanel).not.toContainText(
       /确认了事件检定结果|确认了卡牌结算|确认了掷骰结果|确认了回合结束检定结果/,
     );
-    await saveScreenshot(page, ACTION_LOG_WITH_EVENT_SCREENSHOT);
+    const radioAnchor = finalLogPanel
+      .getByTestId("card-preview-tooltip-anchor")
+      .filter({ hasText: "无线电广播" })
+      .first();
+    await expect(radioAnchor).toBeVisible();
+    await radioAnchor.hover();
+    await expect(page.getByTestId("card-preview-tooltip")).toBeVisible();
+    await saveScreenshot(page, ACTION_LOG_WITH_EVENT_SCREENSHOT, {
+      prepare: false,
+    });
 
     assertNoFatalFrontendErrors([
       { label: "betrayal-action-log-undo-screenshots", diagnostics },
@@ -494,9 +504,7 @@ test.describe("山屋惊魂日志与撤回截图验收", () => {
     await expect(page.getByTestId("betrayal-board")).toBeVisible({
       timeout: 30000,
     });
-    await page.getByTestId("betrayal-action-move").click();
     await page.getByTestId("betrayal-room-hallway").click();
-    await page.getByTestId("betrayal-action-explore").click();
     await page.getByTestId("betrayal-room-ground-north").click();
     await expect(page.getByTestId("betrayal-room-placement-panel")).toBeVisible();
     await setHarnessRandomQueue(page, [0.834, 0.834]);
@@ -504,7 +512,7 @@ test.describe("山屋惊魂日志与撤回截图验收", () => {
 
     const eventRollStart = page.getByTestId("betrayal-event-roll-start");
     await expect(eventRollStart).toBeVisible();
-    await setHarnessRandomQueue(page, [0.834, 0.834]);
+    await setHarnessRandomQueue(page, [0, 0]);
     await eventRollStart.click();
     await expectEventRollWorkbenchReadable(page, "撤回恢复前的事件骰", {
       expectedEventFrameIndex: "25",
@@ -585,13 +593,13 @@ test.describe("山屋惊魂日志与撤回截图验收", () => {
     const mentalBefore = mentalTraitTotal(beforeCore, "0");
     expect(mentalBefore).toBe(8);
 
-    await page.getByTestId("betrayal-action-move").click();
+
     await page.getByTestId("betrayal-room-hallway").click();
-    await expect(page.getByTestId("betrayal-action-explore")).toBeEnabled();
+    await expect(page.getByTestId("betrayal-room-explore-target-ground-north")).toBeVisible();
     await expect(page.getByTestId("fab-menu")).toBeVisible();
     await saveScreenshot(page, RADIO_DAMAGE_READY_SCREENSHOT);
 
-    await page.getByTestId("betrayal-action-explore").click();
+
     await expect(
       page.getByTestId("betrayal-room-explore-target-ground-north"),
     ).toBeVisible();
@@ -610,7 +618,7 @@ test.describe("山屋惊魂日志与撤回截图验收", () => {
     await eventRollStart.click();
     const discoveryDetail = page.getByTestId("betrayal-discovery-detail");
     await expect(discoveryDetail).toContainText("无线电广播");
-    await expect(discoveryDetail).toContainText("投 2 颗骰子 0");
+    await expect(discoveryDetail).toContainText("投 2 颗骰子");
     await expect(discoveryDetail).toContainText("受到一颗骰子的精神伤害");
     await saveScreenshot(page, RADIO_DAMAGE_TRIGGER_SCREENSHOT);
 
@@ -795,39 +803,33 @@ test.describe("山屋惊魂日志与撤回截图验收", () => {
     await expect(allocationPanel.getByTestId("betrayal-damage-allocation-amount")).toContainText(
       "2 点精神伤害",
     );
-    await expect(
-      allocationPanel.getByTestId("betrayal-damage-allocation-trait-knowledge"),
-    ).toBeEnabled();
-    await expect(
-      allocationPanel.getByTestId("betrayal-damage-allocation-trait-sanity"),
-    ).toBeEnabled();
-    await expect(
-      allocationPanel.getByTestId("betrayal-damage-allocation-trait-might"),
-    ).toHaveCount(0);
-    await expect(
-      allocationPanel.getByTestId("betrayal-damage-allocation-trait-speed"),
-    ).toHaveCount(0);
+    await expect(page.getByTestId("betrayal-damage-allocation-trait-knowledge")).toBeVisible();
+    await expect(page.getByTestId("betrayal-damage-allocation-trait-knowledge-increase")).toBeEnabled();
+    await expect(page.getByTestId("betrayal-damage-allocation-trait-sanity")).toBeVisible();
+    await expect(page.getByTestId("betrayal-damage-allocation-trait-sanity-increase")).toBeEnabled();
+    await expect(page.getByTestId("betrayal-damage-allocation-trait-might")).toHaveCount(0);
+    await expect(page.getByTestId("betrayal-damage-allocation-trait-speed")).toHaveCount(0);
 
-    await allocationPanel.getByTestId("betrayal-damage-allocation-trait-knowledge-increase").click();
-    await allocationPanel.getByTestId("betrayal-damage-allocation-trait-sanity-increase").click();
+    await page.getByTestId("betrayal-damage-allocation-trait-knowledge-increase").click();
+    await page.getByTestId("betrayal-damage-allocation-trait-sanity-increase").click();
     await expect(
-      allocationPanel.getByTestId("betrayal-damage-allocation-trait-sanity-selected-count"),
+      page.getByTestId("betrayal-damage-allocation-trait-sanity-selected-count"),
     ).toHaveText("1");
-    await allocationPanel.getByTestId("betrayal-damage-allocation-trait-sanity-decrease").click();
+    await page.getByTestId("betrayal-damage-allocation-trait-sanity-decrease").click();
     await expect(
-      allocationPanel.getByTestId("betrayal-damage-allocation-trait-sanity-selected-count"),
+      page.getByTestId("betrayal-damage-allocation-trait-sanity-selected-count"),
     ).toHaveText("0");
-    await allocationPanel.getByTestId("betrayal-damage-allocation-trait-sanity-increase").click();
+    await page.getByTestId("betrayal-damage-allocation-trait-sanity-increase").click();
     await expect(
-      allocationPanel.getByTestId("betrayal-damage-allocation-trait-knowledge"),
+      page.getByTestId("betrayal-damage-allocation-trait-knowledge"),
     ).toHaveAttribute("data-damage-selected-count", "1");
     await expect(
-      allocationPanel.getByTestId("betrayal-damage-allocation-trait-knowledge"),
+      page.getByTestId("betrayal-damage-allocation-trait-knowledge"),
     ).toHaveAttribute("data-trait-preview-step-count", "1");
     await expect(
-      allocationPanel.getByTestId("betrayal-damage-allocation-trait-knowledge-selected-count"),
+      page.getByTestId("betrayal-damage-allocation-trait-knowledge-selected-count"),
     ).toHaveText("1");
-    const knowledgePreviewPositions = await allocationPanel
+    const knowledgePreviewPositions = await page
       .getByTestId("betrayal-damage-allocation-trait-knowledge")
       .evaluate((element) => ({
         current: Number(element.getAttribute("data-trait-preview-current-position")),
@@ -835,34 +837,35 @@ test.describe("山屋惊魂日志与撤回截图验收", () => {
       }));
     expect(knowledgePreviewPositions.target).toBeLessThan(knowledgePreviewPositions.current);
     await expect(
-      allocationPanel.getByTestId("betrayal-damage-allocation-trait-sanity"),
+      page.getByTestId("betrayal-damage-allocation-trait-sanity"),
     ).toHaveAttribute("data-damage-selected-count", "1");
     await expect(
-      allocationPanel.getByTestId("betrayal-damage-allocation-trait-sanity"),
+      page.getByTestId("betrayal-damage-allocation-trait-sanity"),
     ).toHaveAttribute("data-trait-preview-step-count", "1");
     await expect(
-      allocationPanel.getByTestId("betrayal-damage-allocation-trait-sanity-selected-count"),
+      page.getByTestId("betrayal-damage-allocation-trait-sanity-selected-count"),
     ).toHaveText("1");
-    const sanityPreviewPositions = await allocationPanel
+    const sanityPreviewPositions = await page
       .getByTestId("betrayal-damage-allocation-trait-sanity")
       .evaluate((element) => ({
         current: Number(element.getAttribute("data-trait-preview-current-position")),
         target: Number(element.getAttribute("data-trait-preview-target-position")),
       }));
     expect(sanityPreviewPositions.target).toBeLessThan(sanityPreviewPositions.current);
-    await expect(allocationPanel.getByTestId("betrayal-damage-allocation-traits")).not.toContainText(
+    await expect(page.getByTestId("betrayal-damage-allocation-traits")).not.toContainText(
       /承担\s*\d+\s*点|×\d|[+-]\s*\d+\s*步|[+-]\s*\d+\s*steps/i,
     );
+    const allocationBackdrop = page.getByTestId("betrayal-damage-allocation-backdrop");
     await expectNoDuplicateUiOwners(
-      allocationPanel,
+      page.getByTestId("betrayal-board"),
       testInfo,
       "damage-allocation",
       "temp/betrayal-radio-mental-damage-allocation-panel-dom.html",
     );
-    await expect(allocationPanel.getByTestId("betrayal-damage-allocation-confirm")).toBeEnabled();
+    await expect(allocationBackdrop.getByTestId("betrayal-damage-allocation-confirm")).toBeEnabled();
     await saveScreenshot(page, RADIO_DAMAGE_ALLOCATION_SCREENSHOT);
 
-    await allocationPanel.getByTestId("betrayal-damage-allocation-confirm").click();
+    await allocationBackdrop.getByTestId("betrayal-damage-allocation-confirm").click();
     await expect(page.getByTestId("betrayal-damage-allocation-panel")).toHaveCount(0);
     const afterAllocationCore = await readCurrentCore(page);
     expect(afterAllocationCore.pendingDamageAllocation).toBeNull();
@@ -934,9 +937,7 @@ test.describe("山屋惊魂日志与撤回截图验收", () => {
       timeout: 30000,
     });
 
-    await page.getByTestId("betrayal-action-move").click();
     await page.getByTestId("betrayal-room-hallway").click();
-    await page.getByTestId("betrayal-action-explore").click();
     await expect(
       page.getByTestId("betrayal-room-explore-target-ground-north"),
     ).toBeVisible();

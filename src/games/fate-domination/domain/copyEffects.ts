@@ -2,6 +2,7 @@ import { FATE_ATTACK_BY_ID, FATE_SERVANTS } from '../data';
 import { canUseFateAbility, createFateCopyRecord, hasDirectDefeatProtection, normalizeFateRuleState, type FateCopyRecord } from './mechanics';
 import { fateAbilityUsageKey } from './abilitySource';
 import { isFateResidualSkill } from './battlefieldAttacks';
+import { fateNoblePhantasmsForbidden } from './environmentRules';
 import type { AttackCardDefinition, FateDominationCore, PlayerState, SkillDefinition } from './types';
 
 export interface FatePrintedCardEntry {
@@ -114,6 +115,7 @@ function canActivateEndlessMartialArts(core: FateDominationCore, player: PlayerS
 function canActivateForSomeonesGlory(core: FateDominationCore, player: PlayerState, skillId: string): boolean {
     if (core.phase !== 'action' || core.battleResolution || core.currentPlayerId !== player.id) return false;
     if (player.commandSpells < 1) return false;
+    if (fateNoblePhantasmsForbidden(core.situation)) return false;
     if (!canUseFateAbility(core, player.id, 'action').valid) return false;
     const copyUsageKey = fateAbilityUsageKey(skillId, 'glory-copy');
     if (player.usedAbilityIds.includes(skillId) || player.usedAbilityIds.includes(copyUsageKey)) return false;
@@ -195,12 +197,40 @@ export function fateCopyCandidates(
         }
     };
 
+    const copies = normalizeFateRuleState(core.ruleState).copies;
+    const pushProjectedPublicCandidates = (candidateOwner: PlayerState, includeRevealed: boolean) => {
+        const publicView = candidateOwner.publicView;
+        if (!publicView) return;
+        for (const card of publicView.playedCards) {
+            if (card.definitionId === 'hidden') continue;
+            const proxy = activeCopyRecordFor(copies, card.id);
+            pushCandidate(candidateOwner, card.id, proxy?.printedDefinitionId ?? card.definitionId, 'active-attack');
+        }
+        for (const skill of publicView.playedSkills) {
+            const proxy = activeCopyRecordFor(copies, skill.id);
+            pushCandidate(candidateOwner, skill.id, proxy?.printedDefinitionId ?? skill.id.split(':')[0], 'active-skill');
+        }
+        if (!includeRevealed) return;
+        for (const skill of publicView.skillCards) {
+            if (!skill) continue;
+            const proxy = activeCopyRecordFor(copies, skill.id);
+            pushCandidate(candidateOwner, skill.id, proxy?.printedDefinitionId ?? skill.id.split(':')[0], 'revealed-skill');
+        }
+        for (const revealedCard of candidateOwner.forcedRevealedHand ?? []) {
+            pushCandidate(candidateOwner, revealedCard.id, revealedCard.definitionId, 'forced-hand');
+        }
+    };
+
     if (baseId === 'sc_lance_1') {
         if (!canActivateEndlessMartialArts(core, player, skillId)) return [];
         const locationId = player.locationId;
         for (const id of core.playerIds) {
             const candidateOwner = core.players[id];
             if (!candidateOwner || candidateOwner.eliminated || candidateOwner.locationId !== locationId) continue;
+            if (candidateOwner.publicView && candidateOwner.id !== playerId) {
+                pushProjectedPublicCandidates(candidateOwner, false);
+                continue;
+            }
             const faceDown = new Set(candidateOwner.faceDownAttackIds ?? []);
             for (const cardId of candidateOwner.activeAttackIds) {
                 if (faceDown.has(cardId)) continue;
@@ -220,6 +250,10 @@ export function fateCopyCandidates(
         for (const id of core.playerIds) {
             const candidateOwner = core.players[id];
             if (!candidateOwner || candidateOwner.eliminated) continue;
+            if (candidateOwner.publicView && candidateOwner.id !== playerId) {
+                pushProjectedPublicCandidates(candidateOwner, true);
+                continue;
+            }
             const faceDown = new Set(candidateOwner.faceDownAttackIds ?? []);
             for (const cardId of candidateOwner.activeAttackIds) {
                 if (faceDown.has(cardId)) continue;

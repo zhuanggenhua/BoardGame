@@ -18,12 +18,10 @@ import type {
     CardDiscardedEvent,
     DamageShieldGrantedEvent,
     TokenConsumedEvent,
-    PendingInteraction,
-    InteractionRequestedEvent,
 } from '../types';
 import { registerCustomActionHandler, createDisplayOnlySettlement, type CustomActionContext, createDiceThroneDamageCalculation as createDamageCalculation } from '../effects';
 import { registerBonusDiceSettlementHandler } from '../bonusDiceSettlement';
-import { resolveDiceOwnerId, resolveTargetOpponentDice } from './common';
+import { buildModifyDieAny1Interaction, buildModifyDieAny2Interaction } from './common';
 
 const FACE = SHADOW_THIEF_DICE_FACE_IDS;
 const SHADOW_DANCE_SETTLEMENT_ID = 'shadow-thief-shadow-dance';
@@ -176,27 +174,9 @@ function handleStealCpWithAmount({ targetId, attackerId, sourceAbilityId, state,
 }
 
 /** 暗影操控：改1骰；若有 Sneak 则改2骰 */
-function handleShadowManipulation({ attackerId, sourceAbilityId, state, timestamp, action }: CustomActionContext): DiceThroneEvent[] {
-    const sneakStacks = state.players[attackerId]?.tokens[TOKEN_IDS.SNEAK] ?? 0;
-    const selectCount = sneakStacks > 0 ? 2 : 1;
-    const interaction: PendingInteraction = {
-        id: `${sourceAbilityId}-${timestamp}`,
-        playerId: attackerId,
-        sourceCardId: sourceAbilityId,
-        type: 'modifyDie',
-        titleKey: selectCount === 2 ? 'interaction.selectDiceToChange' : 'interaction.selectDieToChange',
-        selectCount,
-        selected: [],
-        dieModifyConfig: { mode: 'any' },
-        diceOwnerId: resolveDiceOwnerId(state),
-        targetOpponentDice: resolveTargetOpponentDice(action, attackerId, state),
-    };
-    return [{
-        type: 'INTERACTION_REQUESTED',
-        payload: { interaction },
-        sourceCommandType: 'ABILITY_EFFECT',
-        timestamp,
-    } as InteractionRequestedEvent];
+function handleShadowManipulation(context: CustomActionContext): DiceThroneEvent[] {
+    const sneakStacks = context.state.players[context.attackerId]?.tokens[TOKEN_IDS.SNEAK] ?? 0;
+    return sneakStacks > 0 ? buildModifyDieAny2Interaction(context) : buildModifyDieAny1Interaction(context);
 }
 
 /** 肾击：造成等同CP的伤害 (Gain passed beforehand, so use current CP + bonus) 【已迁移到新伤害计算管线】 */

@@ -125,6 +125,7 @@ export type OnlineAiImmediateExecutionRunnerHooks<TMatch extends OnlineAiImmedia
         candidate: ForceEndTurnStalledAiResolution,
         progressMarker: string,
     ) => string;
+    getTracker: (matchId: string) => OnlineAiRecoveryTracker | undefined;
     setTracker: (matchId: string, tracker: OnlineAiRecoveryTracker) => void;
     tryRecoverWithLegalAction: (args: {
         match: TMatch;
@@ -272,15 +273,17 @@ export class OnlineAiImmediateExecutionRunner<TMatch extends OnlineAiImmediateEx
                 }
                 seenStepKeys.add(stepKey);
 
-                const tracker: OnlineAiRecoveryTracker = {
+                const previousTracker = this.hooks.getTracker(match.matchID);
+                const tracker: OnlineAiRecoveryTracker = previousTracker?.key === stepKey ? {
+                    ...previousTracker,
+                    autoSubmittedAt: Date.now(),
+                } : {
                     key: stepKey,
                     firstSeenAt: Date.now(),
                     autoSubmittedAt: Date.now(),
                     lastReportedFailureReason: null,
                     failureCount: 0,
                 };
-                this.hooks.setTracker(match.matchID, tracker);
-
                 const recoveryStepStateIdBefore = match.stateID;
                 const recoveryStepStartedAt = Date.now();
                 const actionRecovery = await this.hooks.tryRecoverWithLegalAction({
@@ -313,9 +316,9 @@ export class OnlineAiImmediateExecutionRunner<TMatch extends OnlineAiImmediateEx
                         commandFailureReason: actionRecovery.commandFailureReason,
                     });
                     if (!shouldRunForcedRecovery) {
-                        this.hooks.clearRecoveryProgress(match.matchID);
                         return;
                     }
+                    this.hooks.setTracker(match.matchID, tracker);
                     await this.hooks.runRecoverySequence({
                         match,
                         tracker,
@@ -325,6 +328,10 @@ export class OnlineAiImmediateExecutionRunner<TMatch extends OnlineAiImmediateEx
                         options: { reuseExecutionLock: true },
                     });
                     return;
+                }
+
+                if (!actionRecovery.resolved) {
+                    this.hooks.setTracker(match.matchID, tracker);
                 }
 
                 this.hooks.logExecutionTrace({

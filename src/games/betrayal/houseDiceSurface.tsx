@@ -1,6 +1,12 @@
 import React from "react";
 
 import type { DiceBoxStyleProfile } from "../../lib/dice-box-threejs/engine";
+import { playSound } from "../../lib/audio/useGameAudio";
+import {
+  BETRAYAL_DICE_MANY_ROLL_KEY,
+  BETRAYAL_DICE_ROLL_KEYS,
+  BETRAYAL_REROLL_KEY,
+} from "./audio.config";
 import { DiceBoxPhysicsSource } from "../../lib/dice-physics/DiceBoxPhysicsSource";
 import type {
   DicePhysicsHighlightState,
@@ -145,6 +151,24 @@ export function BetrayalHouseDice3DGroup({
     [],
   );
   const [physicsSettled, setPhysicsSettled] = React.useState(rollDice.length === 0);
+  const lastPlayedDiceMotionIdRef = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (diceMotion.type === "settled" || rollDice.length === 0) {
+      return;
+    }
+    const motionAudioId = `${diceMotion.type}:${diceMotion.id}`;
+    if (lastPlayedDiceMotionIdRef.current === motionAudioId) {
+      return;
+    }
+    lastPlayedDiceMotionIdRef.current = motionAudioId;
+    const key =
+      diceMotion.type === "reroll"
+        ? BETRAYAL_REROLL_KEY
+        : rollDice.length >= 5
+          ? BETRAYAL_DICE_MANY_ROLL_KEY
+          : BETRAYAL_DICE_ROLL_KEYS[rollDice.length % BETRAYAL_DICE_ROLL_KEYS.length];
+    playSound(key);
+  }, [diceMotion, rollDice.length]);
   React.useEffect(() => {
     setHasPhysicsState(false);
     setPhysicsStates([]);

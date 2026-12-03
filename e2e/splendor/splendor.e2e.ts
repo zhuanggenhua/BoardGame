@@ -685,6 +685,20 @@ test.describe('Splendor E2E', () => {
         await game.screenshot('splendor-mapping-tool', testInfo);
     });
 
+    test('Splendor：从较多席位房间进入教程时能正常打开并推进', async ({ page, game }) => {
+        const renderErrors: string[] = [];
+        page.on('pageerror', error => renderErrors.push(error.message));
+        await page.addInitScript(() => localStorage.setItem('debug_playerID', '2'));
+        await page.goto('/play/splendor/tutorial');
+        await expect(page.locator('[data-tutorial-step="intro"]')).toBeVisible({ timeout: 40000 });
+        await expect(page.locator('[data-tutorial-id="sp-market"]')).toBeVisible();
+        const state = await game.getState();
+        expect(Object.keys(state.core.players)).toEqual(['0', '1']);
+        await page.getByTestId('tutorial-next-button').click();
+        await expect(page.locator('[data-tutorial-step="goal"]')).toBeVisible();
+        expect(renderErrors.filter(message => message.includes('reservedCardIds'))).toEqual([]);
+    });
+
     test('Splendor：教程应覆盖购买 贵族与终局说明步骤', async ({ page, game }, testInfo) => {
         test.setTimeout(120000);
 

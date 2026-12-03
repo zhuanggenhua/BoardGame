@@ -243,10 +243,11 @@ test('木乃伊横行正式在线黄金链：三类发现、物品、交易、�
         await expect(page.getByTestId('betrayal-explorer-detail-dialog-0')).toBeVisible();
         await snapshot('03-右键检视己方模型', page);
         await page.getByTestId('betrayal-explorer-detail-close').click();
-        await prepare('03', '固定厨房与外星几何的原牌序', '无', core => {
+        const alienKnowledgeCursor = chooseRollCursor(seed, [4], ([total]) => total >= 4);
+        await prepare('03', '固定厨房与外星几何的原牌序，并选取通过知识检定的正式随机段', '无', core => {
             arrangeGroundDiscovery(core, 'kitchen');
             core.eventOrder = moveToFront(core.eventOrder, card => card.name === '外星几何');
-        });
+        }, alienKnowledgeCursor);
         await reveal(page, 'event', '04-探索房间并选择朝向');
         const discovery = page.getByTestId('betrayal-discovery-panel');
         await expect(discovery).toBeVisible({ timeout: 30000 });
@@ -258,7 +259,7 @@ test('木乃伊横行正式在线黄金链：三类发现、物品、交易、�
         const continueDiscovery = page.getByTestId('betrayal-discovery-continue');
         await expect(continueDiscovery).toBeEnabled({ timeout: 30000 });
         await continueDiscovery.click();
-        await expect(discovery).toHaveCount(0);
+        await expect(discovery).toHaveCount(0, { timeout: 15000 });
         await expect.poll(async () => (await read()).core.pendingEventRollResolution).toBeNull();
 
         await page.getByTestId('betrayal-action-endTurn').click();

@@ -27,6 +27,7 @@ export type PossessionUseActionEffectProfile = {
 } | {
     mode: 'healTraits';
     traits: BetrayalTraitKey[];
+    onlyCriticalTraits?: boolean;
     consumeOnUse: boolean;
     target: 'self' | 'selfOrSameRoomExplorer';
     recommendedAction: BetrayalRecommendedAction;
@@ -69,6 +70,7 @@ export const POSSESSION_USE_EFFECTS: Record<string, PossessionUseActionEffectPro
     'medical-kit': {
         mode: 'healTraits',
         traits: ['might', 'speed', 'knowledge', 'sanity'],
+        onlyCriticalTraits: true,
         consumeOnUse: true,
         target: 'selfOrSameRoomExplorer',
         recommendedAction: 'explore',
@@ -617,7 +619,9 @@ export function formatEffectLabel(effect: PossessionUseEffectProfile): string {
         return `下一次属性检定可用 ${effect.minTotal}-${effect.maxTotal} 的结果替代投骰`;
     }
     if (effect.mode === 'healTraits') {
-        return `治疗${effect.traits.map((trait) => BETRAYAL_TRAIT_LABEL[trait]).join('和')}`;
+        return effect.onlyCriticalTraits
+            ? '治疗所有濒死属性'
+            : `治疗${effect.traits.map((trait) => BETRAYAL_TRAIT_LABEL[trait]).join('和')}`;
     }
     if (effect.mode === 'placeExplorer') {
         return '放置到任一已发现板块';

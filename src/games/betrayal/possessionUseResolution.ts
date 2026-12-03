@@ -81,7 +81,7 @@ export function resolveBetrayalPossessionUsedPayload(
             case 'extraTurnAfterTurnEnd':
                 return `${actorName}埋葬${card.name}，本回合结束后再进行一轮行动`;
             case 'healTraits':
-                return `${actorName}埋葬${card.name}，治疗${targetExplorer?.displayName ?? actorName}的${effect.traits.map((trait) => TRAIT_LABEL[trait]).join('和')}`;
+                return `${actorName}埋葬${card.name}，治疗${targetExplorer?.displayName ?? actorName}的${effect.onlyCriticalTraits ? '所有濒死属性' : effect.traits.map((trait) => TRAIT_LABEL[trait]).join('和')}`;
             case 'placeExplorer':
                 return `${actorName}埋葬${card.name}，放置到${core.rooms.find((room) => room.id === payload.targetRoomId)?.name ?? '目标板块'}`;
             case 'moveOthersInRoom':

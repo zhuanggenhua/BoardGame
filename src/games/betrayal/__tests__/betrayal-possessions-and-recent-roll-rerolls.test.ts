@@ -1714,6 +1714,44 @@ it('急救包会埋葬并治疗当前探索者的所有濒死属性', () => {
         expect(core.activityLog[0]?.text).toContain('埋葬急救包');
     });
 
+it('急救包只治疗处于濒死格的属性，不治疗未达濒死的受损属性', () => {
+        let core = createStartedFirstScenarioCore();
+        core.currentExplorer = {
+            ...core.currentExplorer,
+            inventory: [{ id: 'medical-kit', name: '急救包', kind: 'item' }],
+        };
+        const mightTrack = core.currentExplorer.traitTracks.might;
+        const speedTrack = core.currentExplorer.traitTracks.speed;
+        const nonCriticalSpeedPos = Math.min(
+            speedTrack.startPosition - 1,
+            speedTrack.criticalPosition + 1,
+        );
+        core.currentExplorer = {
+            ...core.currentExplorer,
+            traits: {
+                ...core.currentExplorer.traits,
+                might: mightTrack.values[mightTrack.criticalPosition]!,
+                speed: speedTrack.values[nonCriticalSpeedPos]!,
+            },
+            traitTracks: {
+                ...core.currentExplorer.traitTracks,
+                might: { ...mightTrack, position: mightTrack.criticalPosition },
+                speed: { ...speedTrack, position: nonCriticalSpeedPos },
+            },
+        };
+        core.currentExplorerTraits = { ...core.currentExplorer.traits };
+        core.currentExplorerInventory = [...core.currentExplorer.inventory];
+        core.turnStartInventoryCardIds = ['medical-kit'];
+
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_POSSESSION, '0', {
+            cardId: 'medical-kit',
+            targetPlayerId: '0',
+        });
+
+        expect(core.currentExplorer.traitTracks.might.position).toBe(mightTrack.startPosition);
+        expect(core.currentExplorer.traitTracks.speed.position).toBe(nonCriticalSpeedPos);
+    });
+
 it('急救包可以治疗同板块另一位探索者并从当前探索者持有区移除', () => {
         let core = createStartedFirstScenarioCore();
         const targetPlayerId = core.otherExplorers[0]!.playerId;

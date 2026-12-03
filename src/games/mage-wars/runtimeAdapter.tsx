@@ -20,7 +20,6 @@ import {
     resolveMageWarsSpellbookEntriesForSeat,
 } from './roomSetup';
 import { MageWarsMageSelectionGate } from './ui/MageSelectionGate';
-import { MageWarsRulesReference } from './ui/RulesReference';
 import { buildMageWarsTutorialSetupData } from './tutorialStart';
 
 function buildSetupDataFromSearchParams(searchParams: URLSearchParams): Record<string, unknown> {
@@ -96,7 +95,6 @@ export function resolveMageWarsCreateRoomSetup({
 }
 
 export const mageWarsGameRuntimeAdapter: GameRuntimeAdapter = {
-    HudSettingsSection: MageWarsRulesReference,
     hudFabLayout: {
         position: 'top-left',
         storageKey: MAGE_WARS_GAME_HUD_FAB_STORAGE_KEY,

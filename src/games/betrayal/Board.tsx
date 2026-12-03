@@ -9,7 +9,6 @@ import {
 import { getEventStreamEntries } from "../../engine/systems/EventStreamSystem";
 import { Hourglass } from "lucide-react";
 import { BetrayalTurnIntroSurface, useBetrayalTurnIntro } from "./turnIntroSurface";
-import { RoomDiscoverySceneSurface, useRoomDiscoveryScene } from "./roomDiscoveryScene";
 import { useTranslation } from "react-i18next";
 import {
   useTutorial,
@@ -512,13 +511,6 @@ export default function BetrayalBoard({
     entries: getEventStreamEntries(G),
     rollbackRevision,
   });
-  const { scene: roomDiscoveryScene, complete: completeRoomDiscoveryScene } = useRoomDiscoveryScene({
-    core: baseCore,
-    entries: getEventStreamEntries(G),
-    rollbackRevision,
-    viewerPlayerId,
-    enabled: !gameMode?.isSpectator && (!isMultiplayer || playerID != null),
-  });
   const tutorialRuntimeSyncKey = React.useMemo(
     () =>
       buildBetrayalTutorialRuntimeSyncKey({
@@ -877,7 +869,8 @@ export default function BetrayalBoard({
   const previousExplorerTraitsRef = React.useRef<
     Map<string, Record<BetrayalTraitKey, number>> | null
   >(null);
-  const traitChangeFeedbackSequenceRef = React.useRef(0);
+  const traitChangeSequenceRef = React.useRef(0);
+  const traitChangeTimersRef = React.useRef<Map<string, number>>(new Map());
   const [traitChangeFeedbackByPlayerId, setTraitChangeFeedbackByPlayerId] =
     React.useState<
       Map<
@@ -885,6 +878,15 @@ export default function BetrayalBoard({
         { presentationKey: string; deltas: readonly BetrayalTraitDelta[] }
       >
     >(() => new Map());
+  React.useEffect(() => {
+    const timers = traitChangeTimersRef.current;
+    return () => {
+      for (const timer of timers.values()) {
+        window.clearTimeout(timer);
+      }
+      timers.clear();
+    };
+  }, []);
   React.useEffect(() => {
     const nextTraits = new Map(
       allExplorers.map((explorer) => [explorer.playerId, { ...explorer.traits }]),
@@ -907,9 +909,9 @@ export default function BetrayalBoard({
       if (deltas.length === 0) {
         continue;
       }
-      traitChangeFeedbackSequenceRef.current += 1;
+      traitChangeSequenceRef.current += 1;
       changes.set(explorer.playerId, {
-        presentationKey: `trait-change-${traitChangeFeedbackSequenceRef.current}-${explorer.playerId}`,
+        presentationKey: `trait-change-${traitChangeSequenceRef.current}-${explorer.playerId}`,
         deltas,
       });
     }
@@ -922,19 +924,34 @@ export default function BetrayalBoard({
       return undefined;
     }
 
-    setTraitChangeFeedbackByPlayerId(changes);
-    const timer = window.setTimeout(() => {
-      setTraitChangeFeedbackByPlayerId((current) => {
-        const next = new Map(current);
-        for (const [playerId, change] of changes) {
-          if (next.get(playerId)?.presentationKey === change.presentationKey) {
-            next.delete(playerId);
-          }
+    setTraitChangeFeedbackByPlayerId((current) => {
+      const next = new Map(current);
+      for (const [playerId, change] of changes) {
+        next.set(playerId, change);
+      }
+      return next;
+    });
+    for (const [playerId, change] of changes) {
+      const existingTimer = traitChangeTimersRef.current.get(playerId);
+      if (existingTimer !== undefined) {
+        window.clearTimeout(existingTimer);
+      }
+      const timer = window.setTimeout(() => {
+        if (traitChangeTimersRef.current.get(playerId) === timer) {
+          traitChangeTimersRef.current.delete(playerId);
         }
-        return next;
-      });
-    }, 2400);
-    return () => window.clearTimeout(timer);
+        setTraitChangeFeedbackByPlayerId((current) => {
+          if (current.get(playerId)?.presentationKey !== change.presentationKey) {
+            return current;
+          }
+          const next = new Map(current);
+          next.delete(playerId);
+          return next;
+        });
+      }, 2400);
+      traitChangeTimersRef.current.set(playerId, timer);
+    }
+    return undefined;
   }, [allExplorers]);
   const viewerExplorer =
     allExplorers.find((explorer) => explorer.playerId === viewerPlayerId) ??
@@ -1188,7 +1205,7 @@ export default function BetrayalBoard({
     if (
       !(
         shouldShowScenarioStartOpening ||
-        roomDiscoveryScene || turnIntroKey ||
+        turnIntroKey ||
         (scenarioReaderOpen && isReferenceScenarioOpeningStage)
       )
     ) {
@@ -1204,7 +1221,6 @@ export default function BetrayalBoard({
     isReferenceScenarioOpeningStage,
     scenarioReaderOpen,
     shouldShowScenarioStartOpening,
-    roomDiscoveryScene,
     turnIntroKey,
   ]);
 
@@ -1640,11 +1656,19 @@ export default function BetrayalBoard({
     currentPlayer: core.currentPlayer,
     currentExplorerFloor,
   });
+  const previousTurnCameraPlayerRef = React.useRef<string>(core.currentPlayer);
+  const isViewerActiveRoomTurn =
+    !gameMode?.isSpectator &&
+    (!isMultiplayer || playerID != null) &&
+    core.currentPlayer === viewerPlayerId &&
+    !resolveHelpingHandsMonsterTurnStatus(core).active &&
+    !resolveBloodFromStoneMonsterTurnStatus(core).active;
   const currentRoom = React.useMemo(
     () =>
-      core.rooms.find((room) => room.id === core.currentExplorer.roomId) ??
-      null,
-    [core.currentExplorer.roomId, core.rooms],
+      isViewerActiveRoomTurn
+        ? core.rooms.find((room) => room.id === viewerExplorer.roomId) ?? null
+        : null,
+    [core.rooms, isViewerActiveRoomTurn, viewerExplorer.roomId],
   );
   const roomEndTurnEffectHint = React.useMemo(
     () => resolveRoomEndTurnEffectHint(currentRoom, t),
@@ -1654,6 +1678,34 @@ export default function BetrayalBoard({
     () => resolveOccupiedRoomMapFloors(core),
     [core],
   );
+  React.useEffect(() => {
+    const previousPlayer = previousTurnCameraPlayerRef.current;
+    previousTurnCameraPlayerRef.current = core.currentPlayer;
+    if (
+      core.phase === "characterSelect" ||
+      previousPlayer === core.currentPlayer ||
+      core.currentPlayer !== viewerPlayerId ||
+      gameMode?.isSpectator ||
+      (isMultiplayer && playerID == null)
+    ) {
+      return;
+    }
+    observationReturnPlayerIdRef.current = null;
+    setObservedExplorerPlayerId(null);
+    focusRoomOnMap(viewerExplorer.roomId, {
+      mode: "explicit",
+      panTarget: `betrayal-explorer-figure-token-${viewerPlayerId}`,
+    });
+  }, [
+    core.currentPlayer,
+    core.phase,
+    focusRoomOnMap,
+    gameMode?.isSpectator,
+    isMultiplayer,
+    playerID,
+    viewerExplorer.roomId,
+    viewerPlayerId,
+  ]);
   React.useEffect(() => {
     const previousTarget = previousFloorFollowTargetRef.current;
     if (
@@ -1786,6 +1838,7 @@ export default function BetrayalBoard({
     selectedInventoryTargetPlayerId,
     selectedInventoryHealPreviewExplorer,
     selectedInventoryHealPreviewTraits,
+    selectedInventoryHealOnlyCriticalTraits,
     previewInventoryCard,
   } = inventoryDisplayReadModel;
   const visibleInventoryCardsDuringTransition = React.useMemo(() => {
@@ -3659,7 +3712,6 @@ export default function BetrayalBoard({
     shouldShowLatestDiscovery &&
       !shouldAutoReturnAfterLatestDiscovery &&
       !isRoomRevealActive &&
-      !roomDiscoveryScene &&
       !pendingEventChoice,
   );
   const latestDiscoverySurfacePresentationId =
@@ -3668,6 +3720,87 @@ export default function BetrayalBoard({
     shouldShowLatestDiscoverySurface &&
     !isVisualBusy &&
     latestDiscoveryPanelMountedId === latestDiscoveryPendingCardResolution?.id;
+  const blockingOtherEventFocus = React.useMemo<{
+    focusKey: string;
+    playerId: string;
+  } | null>(() => {
+    if (
+      core.phase === "characterSelect" ||
+      gameMode?.isSpectator ||
+      (isMultiplayer && playerID == null)
+    ) {
+      return null;
+    }
+    if (pendingEventChoice && pendingEventChoice.playerId !== viewerPlayerId) {
+      return {
+        focusKey: `event-choice:${pendingEventChoice.id}`,
+        playerId: pendingEventChoice.playerId,
+      };
+    }
+    if (
+      pendingLatestDiscoveryEventRollStart &&
+      pendingLatestDiscoveryEventRollStart.playerId !== viewerPlayerId
+    ) {
+      return {
+        focusKey: `event-roll-start:${pendingLatestDiscoveryEventRollStart.playerId}:${pendingLatestDiscoveryEventRollStart.roomId}:${pendingLatestDiscoveryEventRollStart.sourceTitle}`,
+        playerId: pendingLatestDiscoveryEventRollStart.playerId,
+      };
+    }
+    if (
+      core.pendingEventRollResolution &&
+      core.pendingEventRollResolution.playerId !== viewerPlayerId &&
+      shouldShowLatestDiscoverySurface
+    ) {
+      return {
+        focusKey: `event-roll-resolution:${core.pendingEventRollResolution.rollId}`,
+        playerId: core.pendingEventRollResolution.playerId,
+      };
+    }
+    if (
+      latestDiscoveryPendingCardResolution &&
+      latestDiscoveryPendingCardResolution.deckKind === "event" &&
+      latestDiscoveryPendingCardResolution.playerId !== viewerPlayerId &&
+      shouldShowLatestDiscoverySurface
+    ) {
+      return {
+        focusKey: `event-card-resolution:${latestDiscoveryPendingCardResolution.id}`,
+        playerId: latestDiscoveryPendingCardResolution.playerId,
+      };
+    }
+    return null;
+  }, [
+    core.pendingEventRollResolution,
+    core.phase,
+    gameMode?.isSpectator,
+    isMultiplayer,
+    latestDiscoveryPendingCardResolution,
+    pendingEventChoice,
+    pendingLatestDiscoveryEventRollStart,
+    playerID,
+    shouldShowLatestDiscoverySurface,
+    viewerPlayerId,
+  ]);
+  const lastFocusedOtherEventKeyRef = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!blockingOtherEventFocus) {
+      lastFocusedOtherEventKeyRef.current = null;
+      return;
+    }
+    if (lastFocusedOtherEventKeyRef.current === blockingOtherEventFocus.focusKey) {
+      return;
+    }
+    const ownerExplorer = allExplorers.find(
+      (explorer) => explorer.playerId === blockingOtherEventFocus.playerId,
+    );
+    if (!ownerExplorer) {
+      return;
+    }
+    lastFocusedOtherEventKeyRef.current = blockingOtherEventFocus.focusKey;
+    focusRoomOnMap(ownerExplorer.roomId, {
+      mode: "explicit",
+      panTarget: `betrayal-explorer-figure-token-${ownerExplorer.playerId}`,
+    });
+  }, [allExplorers, blockingOtherEventFocus, focusRoomOnMap]);
   const latestDiscoveryRerollSelection =
     canCurrentPlayerModifyLatestDiscoveryRoll
       ? recentRollRerollSelection
@@ -3712,7 +3845,11 @@ export default function BetrayalBoard({
     viewerHasAcknowledged: hasCurrentViewerAcknowledgedRecentRoll,
     canViewerAcknowledge: canCurrentViewerAcknowledgeRecentRoll,
   } = recentRollAcknowledgement;
-  const canDismissLatestDiscoveryByBackdrop = false;
+  const canDismissLatestDiscoveryByBackdrop =
+    latestDiscoveryIsStandaloneItemGain &&
+    !pendingDamageAllocation &&
+    latestDiscoverySurfaceCanBeAcknowledged &&
+    !isVisualBusy;
   const canDismissRecentRollByBackdrop = false;
   const shouldGateDamageAllocationBehindRecentRoll = Boolean(
     pendingDamageAllocation &&
@@ -3862,10 +3999,10 @@ export default function BetrayalBoard({
       const ownerRoom = ownerExplorer
         ? core.rooms.find((room) => room.id === ownerExplorer.roomId)
         : null;
-      if (ownerRoom) {
-        // 接收者可能在另一层地图；先切到接收者所在楼层，让真实 token
-        // 成为动画终点，而不是退回当前 viewer 的持有区。
+      if (pendingGain.ownerPlayerId === viewerPlayerId && ownerRoom) {
         setSelectedRoomMapFloor(ownerRoom.floor);
+      } else if (ownerRoom && ownerRoom.floor !== selectedRoomMapFloor) {
+        return false;
       }
       return beginBetrayalVisualTransition({
         kind: "possession-gain",
@@ -3886,7 +4023,9 @@ export default function BetrayalBoard({
       beginBetrayalVisualTransition,
       core.rooms,
       effectiveLocale,
+      selectedRoomMapFloor,
       t,
+      viewerPlayerId,
     ],
   );
   const handleDismissLatestDiscovery = React.useCallback(() => {
@@ -6659,11 +6798,7 @@ export default function BetrayalBoard({
           ].join(","),
         }}
       >
-        {roomDiscoveryScene && !shouldShowScenarioStartOpening && !isRoomRevealActive && !isVisualBusy ? (
-          <RoomDiscoverySceneSurface key={roomDiscoveryScene.id} scene={roomDiscoveryScene} locale={effectiveLocale}
-            discoveryLabel={t("board.discovery.roomSceneTitle")} skipLabel={t("board.discovery.skipRoomScene")} onComplete={completeRoomDiscoveryScene} />
-        ) : null}
-        {turnIntroKey && !roomDiscoveryScene && !shouldShowScenarioStartOpening && !isVisualBusy ? (
+        {turnIntroKey && !shouldShowScenarioStartOpening && !isVisualBusy ? (
           <BetrayalTurnIntroSurface
             key={turnIntroKey}
             title={t("board.turnIntro.title")}
@@ -6837,6 +6972,10 @@ export default function BetrayalBoard({
                   isLeftRailHealPreviewActive
                     ? selectedInventoryHealPreviewTraits
                     : undefined
+                }
+                healPreviewOnlyCriticalTraits={
+                  isLeftRailHealPreviewActive &&
+                  selectedInventoryHealOnlyCriticalTraits
                 }
                 damageAllocation={
                   isInlineDamageAllocationActive
@@ -7018,9 +7157,10 @@ export default function BetrayalBoard({
 
             <section
               className={`absolute inset-0 grid min-h-0 ${
-                shouldShowLatestDiscovery &&
-                !shouldAutoReturnAfterLatestDiscovery &&
-                !pendingEventChoice
+                (shouldShowLatestDiscovery &&
+                  !shouldAutoReturnAfterLatestDiscovery &&
+                  !pendingEventChoice) ||
+                Boolean(pendingEventChoice)
                   ? "z-[130] pointer-events-none"
                   : "z-10 pointer-events-auto"
               }`}
@@ -7120,7 +7260,12 @@ export default function BetrayalBoard({
                   isPossessionGainTransitionActive={
                     visualTransition?.kind === "possession-gain"
                   }
-                  onDismiss={handleDismissLatestDiscovery}
+                  onDismiss={
+                    canDismissLatestDiscoveryByBackdrop &&
+                    latestDiscoveryPendingCardResolution
+                      ? handleContinueLatestDiscovery
+                      : handleDismissLatestDiscovery
+                  }
                   onRollLatestDiscoveryEvent={handleRollLatestDiscoveryEvent}
                   onContinue={handleContinueLatestDiscovery}
                   onPanelMountedChange={setLatestDiscoveryPanelMountedId}
@@ -7198,7 +7343,7 @@ export default function BetrayalBoard({
                   />
                 ) : null}
 
-                {renderedEventChoice && !isRoomRevealActive && !roomDiscoveryScene ? (
+                {renderedEventChoice && !isRoomRevealActive ? (
                   <BetrayalEventChoiceSurface
                     choice={continuousTraitRoll?.terminal
                       ? { ...renderedEventChoice, acceptLabel: t("board.roll.backToBoard") }
@@ -7711,7 +7856,7 @@ export default function BetrayalBoard({
                     ) : null}
                     {!isMummyRewardChooserVisible &&
                     !isHelpingHandsRewardChooserVisible ? (
-                      <div className="pointer-events-auto relative flex min-h-[48px] w-full items-end justify-center gap-5">
+                      <div className="pointer-events-auto relative flex min-h-[48px] w-full items-end justify-center gap-3">
                         <BetrayalActionDockSurface
                           actions={mapObjectInteraction.dockActions}
                           phase={core.phase}

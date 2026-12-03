@@ -122,6 +122,15 @@ function createHarness(options?: {
 }
 
 describe('AuthoritativeBatchCoordinator', () => {
+    it('AI 批次即使匹配座位可见版本也须严格匹配全局版本', async () => {
+        const match = { ...createMatch(2), lastBroadcastedStateIDs: new Map([['0', 1]]) };
+        const harness = createHarness({ seatControllerType: 'local-ai' });
+        const result = await harness.execute({ match, playerId: '0', batchId: 'ai-stale',
+            commands: [{ type: 'A', payload: {} }], meta: { expectedStateID: 1 }, tracePrefix: 'test-batch' });
+        expect(result).toBe(false);
+        expect(harness.executed).toHaveLength(0);
+        expect(harness.rejected).toEqual([{ matchId: 'match-batch', batchId: 'ai-stale', reason: 'stale_state' }]);
+    });
     it('批量命令成功时只发送一次 confirmed，并返回权威状态', async () => {
         const match = createMatch();
         const harness = createHarness();

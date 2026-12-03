@@ -69,3 +69,38 @@ it('点击即时动作后收起悬浮菜单，避免遮挡随后打开的弹窗'
   await waitFor(() => expect(feedbackButton).not.toBeVisible());
   expect(menu).toBeVisible();
 });
+
+it('同时存在 chat 主球与 settings 卫星球时，任何时刻最多只有一个按钮高亮', async () => {
+  render(
+    <FabMenu
+      className="platform-global-fab"
+      isDark={false}
+      items={[
+        { id: 'chat', label: '聊天', icon: <span>聊</span>, content: <div>聊天面板</div> },
+        { id: 'settings', label: '设置', icon: <span>设</span>, content: <div>设置面板</div> },
+        { id: 'action-log', label: '日志', icon: <span>志</span>, content: <div>日志面板</div> },
+      ]}
+    />,
+  );
+
+  const menu = await screen.findByTestId('fab-menu');
+  const getHighlightedIds = () =>
+    Array.from(menu.querySelectorAll('[data-fab-visual-id][data-fab-highlighted="true"]'))
+      .map((el) => el.getAttribute('data-fab-visual-id'));
+
+  // 1. 初始收起：只有主球 chat 高亮
+  expect(getHighlightedIds()).toEqual(['chat']);
+
+  // 2. 点击主球展开并打开聊天面板：只有 chat 高亮，settings 不高亮
+  fireEvent.click(screen.getByRole('button', { name: '聊天' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: '设置' })).toBeVisible());
+  expect(getHighlightedIds()).toEqual(['chat']);
+
+  // 3. 点击设置卫星球打开设置面板：只有 settings 高亮，chat 取消高亮
+  fireEvent.click(screen.getByRole('button', { name: '设置' }));
+  await waitFor(() => expect(getHighlightedIds()).toEqual(['settings']));
+
+  // 4. 再次点击设置卫星球关闭面板：恢复只有主球 chat 高亮
+  fireEvent.click(screen.getByRole('button', { name: '设置' }));
+  await waitFor(() => expect(getHighlightedIds()).toEqual(['chat']));
+});

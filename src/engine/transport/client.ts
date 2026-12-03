@@ -59,6 +59,8 @@ export interface GameTransportClientConfig {
     /** 命令处理结果确认；超时不会自动重放命令。 */
     onCommandResult?: (commandId: string, accepted: boolean) => void;
     onCommandAckTimeout?: (commandId: string) => void;
+    /** 同步已结束，但较旧的快照未覆盖现有权威状态。 */
+    onSyncSettled?: () => void;
     onAdminDebugAccessChange?: (allowed: boolean) => void;
     /** 调试事件回调 */
     onDebugEvent?: (event: {
@@ -97,8 +99,11 @@ export class GameTransportClient {
     private _lastReceivedStateID: number | null = null;
     /** 正在等待全量权威状态；此期间禁止用旧 stateID 继续发命令。 */
     private _syncInFlight = false;
+    private _needsAuthoritativeSync = false;
+    private _syncRequestedMinStateID: number | null = null;
     private _syncTimer: ReturnType<typeof setTimeout> | null = null;
     private _syncRetries = 0;
+    private _syncReconnectAttempted = false;
     private _healthCheckTimer: ReturnType<typeof setInterval> | null = null;
     private _terminalError: string | null = null;
     private _lastStateEventKind: OnlineAiClientStateEventKind = 'none';
@@ -138,8 +143,11 @@ export class GameTransportClient {
         return Boolean(this.socket)
             && !this._destroyed
             && !this._syncInFlight
+            && !this._needsAuthoritativeSync
             && this._connectionState === 'connected';
     }
+
+    get isSyncInFlight(): boolean { return this._syncInFlight; }
 
     captureFeedbackReplay(request: FeedbackReplayCaptureRequest): Promise<FeedbackReplayCaptureResult> {
         if (!this.socket || this._destroyed || this._connectionState !== 'connected' || !this.config.playerID) {
@@ -281,6 +289,7 @@ export class GameTransportClient {
         socket.on('connect', () => {
             if (this._destroyed) return;
             this._terminalError = null;
+            if (!this._syncReconnectAttempted) this._syncRetries = 0;
             // 连接后立即发送 sync 请求
             this.sendSync('socket-connect');
             this.requestAdminDebugAccess();
@@ -294,15 +303,25 @@ export class GameTransportClient {
                 && this._lastReceivedStateID !== null
                 && syncMeta.stateID < this._lastReceivedStateID
             ) {
+                if (this._syncRequestedMinStateID !== null && syncMeta.stateID < this._syncRequestedMinStateID) return;
                 this.clearSyncTimer();
                 this._syncRetries = 0;
                 this._syncInFlight = false;
+                this._needsAuthoritativeSync = false;
+                this._syncRequestedMinStateID = null;
+                const wasConnected = this._connectionState === 'connected';
                 this._connectionState = 'connected';
+                this._syncReconnectAttempted = false;
+                if (!wasConnected) this.config.onConnectionChange?.(true);
+                this.config.onSyncSettled?.();
                 return;
             }
             this.clearSyncTimer();
             this._syncRetries = 0;
             this._syncInFlight = false;
+            this._needsAuthoritativeSync = false;
+            this._syncRequestedMinStateID = null;
+            this._syncReconnectAttempted = false;
             this._connectionState = 'connected';
             this._latestState = state;
             this._matchPlayers = matchPlayers;
@@ -441,17 +460,12 @@ export class GameTransportClient {
 
         socket.on('disconnect', () => {
             if (this._destroyed) return;
+            this.clearSyncTimer();
+            this._syncInFlight = false;
+            this._syncRequestedMinStateID = null;
             this._connectionState = 'disconnected';
             this.config.onAdminDebugAccessChange?.(false);
             this.config.onConnectionChange?.(false);
-        });
-
-        // socket.io 自动重连成功后重新 sync
-        socket.io.on('reconnect', () => {
-            if (this._destroyed || this._terminalError) return;
-            this._connectionState = 'connecting';
-            this._syncRetries = 0;
-            this.sendSync('socket-reconnect');
         });
 
         // 启动健康检查
@@ -465,7 +479,7 @@ export class GameTransportClient {
         dispatchContext?: Pick<CommandDispatchMeta, 'onlineAiAttemptKey' | 'expectedStateID' | 'commandId'>,
     ): boolean {
         if (!this.socket || this._destroyed) return false;
-        if (this._syncInFlight) {
+        if (this._syncInFlight || this._needsAuthoritativeSync) {
             console.warn('[GameTransportClient] 全量同步进行中，命令被延后丢弃', {
                 commandType,
                 matchID: this.config.matchID,
@@ -538,6 +552,7 @@ export class GameTransportClient {
             !this.socket
             || this._destroyed
             || this._syncInFlight
+            || this._needsAuthoritativeSync
             || this._connectionState !== 'connected'
         ) {
             return false;
@@ -567,7 +582,7 @@ export class GameTransportClient {
         request: import('./protocol').ManualSetupSelectionRequest,
         onResult?: (result: import('./protocol').ManualSetupSelectionResult) => void,
     ): boolean {
-        if (!this.socket || this._destroyed || this._syncInFlight || this._connectionState !== 'connected') {
+        if (!this.socket || this._destroyed || this._syncInFlight || this._needsAuthoritativeSync || this._connectionState !== 'connected') {
             return false;
         }
         this.socket.emit(
@@ -582,7 +597,7 @@ export class GameTransportClient {
 
     /** 请求服务端按当前权威状态立即恢复 / 强制收口 AI 阶段。 */
     requestForceEndAiPhase(onResult?: (result: ManualForceEndAiPhaseResult) => void): boolean {
-        if (!this.socket || this._destroyed || this._syncInFlight || this._connectionState !== 'connected') {
+        if (!this.socket || this._destroyed || this._syncInFlight || this._needsAuthoritativeSync || this._connectionState !== 'connected') {
             return false;
         }
         this.socket.emit(
@@ -622,7 +637,7 @@ export class GameTransportClient {
         dispatchContext?: Pick<BatchDispatchMeta, 'onlineAiAttemptKey' | 'expectedStateID'>,
     ): boolean {
         if (!this.socket || this._destroyed) return false;
-        if (this._syncInFlight) {
+        if (this._syncInFlight || this._needsAuthoritativeSync) {
             console.warn('[GameTransportClient] 全量同步进行中，批量命令被延后丢弃', {
                 batchId,
                 commandCount: commands.length,
@@ -697,6 +712,9 @@ export class GameTransportClient {
         for (const timer of this.commandAckTimers.values()) clearTimeout(timer);
         this.commandAckTimers.clear();
         this.clearSyncTimer();
+        this._syncInFlight = false;
+        this._syncRequestedMinStateID = null;
+        this._syncRetries = 0;
         this.clearHealthCheck();
         if (this.socket) {
             this.socket.removeAllListeners();
@@ -723,11 +741,13 @@ export class GameTransportClient {
      */
     resync(options?: { force?: boolean }): void {
         if (this._destroyed || this._terminalError || !this.socket) return;
+        if (this._syncInFlight && this._lastReceivedStateID !== null && !options?.force) return;
+        this._syncRetries = 0;
+        this._syncReconnectAttempted = false;
         if (this.socket.connected) {
             // 连接正常：直接发送 sync 获取最新状态
             // 命令拒绝已经触发同步时，合并上层 recovery 的重复 resync；
             // 初始同步尚未建立 stateID 基线时仍允许手动重发。
-            if (this._syncInFlight && this._lastReceivedStateID !== null && !options?.force) return;
             this.sendSync(options?.force ? 'forced-manual-resync' : 'manual-resync');
         } else {
             // 连接已断：强制重连（socket.io 可能因后台节流未及时重连）
@@ -743,6 +763,7 @@ export class GameTransportClient {
     private sendSync(reason: string): void {
         if (this._destroyed || this._terminalError || !this.socket?.connected) return;
         this._syncInFlight = true;
+        this._syncRequestedMinStateID = this._lastReceivedStateID;
         this._lastSyncRequestReason = reason;
         this._lastSyncRequestedAt = Date.now();
         this.clearSyncTimer();
@@ -770,10 +791,21 @@ export class GameTransportClient {
                 expectedStateID: this._lastReceivedStateID ?? null,
             });
             if (this._syncRetries <= GameTransportClient.SYNC_MAX_RETRIES) {
+                if (this._syncRetries === 2 && !this._syncReconnectAttempted && this.socket?.connected) {
+                    this._syncReconnectAttempted = true;
+                    this.socket.disconnect();
+                    this.socket.connect();
+                    return;
+                }
                 console.warn(`[GameTransport] sync 超时，重试 ${this._syncRetries}/${GameTransportClient.SYNC_MAX_RETRIES}`);
                 this.sendSync(`retry-after-timeout:${reason}`);
             } else {
                 console.error(`[GameTransport] sync 重试耗尽，matchID=${this.config.matchID}`);
+                this.clearSyncTimer();
+                this._syncInFlight = false;
+                this._syncRetries = 0;
+                this._syncReconnectAttempted = false;
+                this._needsAuthoritativeSync = true;
                 this.config.onError?.('sync_timeout');
             }
         }, GameTransportClient.SYNC_TIMEOUT_MS);
@@ -848,6 +880,7 @@ export class GameTransportClient {
         this._syncRetries = 0;
         this._connectionState = 'disconnected';
         this._syncInFlight = false;
+        this._syncRequestedMinStateID = null;
         this.config.onConnectionChange?.(false);
         if (this.socket) {
             this.socket.removeAllListeners();

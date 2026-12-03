@@ -225,10 +225,28 @@ test.describe('山屋惊魂作祟3灰尘主动持有牌玩家可见代表链', (
 
     test('治疗类主动牌从真实页面选择目标并按灰尘状态埋葬', async ({ page, context }) => {
         test.setTimeout(120000);
+        const dustHealCore = createDustActivePossessionRuntimeCore(['medical-kit']);
+        dustHealCore.otherExplorers = dustHealCore.otherExplorers.map((explorer) => {
+            if (explorer.playerId !== '0') {
+                return explorer;
+            }
+            const nextTraitTracks = { ...explorer.traitTracks };
+            const nextTraits = { ...explorer.traits };
+            for (const trait of ['might', 'speed', 'knowledge', 'sanity'] as const) {
+                const track = nextTraitTracks[trait];
+                nextTraitTracks[trait] = { ...track, position: track.criticalPosition };
+                nextTraits[trait] = track.values[track.criticalPosition] ?? 1;
+            }
+            return {
+                ...explorer,
+                traits: nextTraits,
+                traitTracks: nextTraitTracks,
+            };
+        });
         const diagnostics = await openDustActivePossessionBoard(
             page,
             context,
-            createDustActivePossessionRuntimeCore(['medical-kit']),
+            dustHealCore,
             'betrayal-the-dust-active-possession-ui-heal',
         );
 

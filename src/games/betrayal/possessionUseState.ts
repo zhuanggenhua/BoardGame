@@ -14,9 +14,10 @@ import {
 function healExplorerTraitsToStart(
     explorer: BetrayalCore['currentExplorer'],
     traits: BetrayalTraitKey[],
+    options?: { onlyCriticalTraits?: boolean },
 ): void {
     for (const trait of traits) {
-        healExplorerTraitToStart(explorer, trait);
+        healExplorerTraitToStart(explorer, trait, options);
     }
 }
 
@@ -48,7 +49,9 @@ export function applyBetrayalPossessionUsedState(
             ? core.otherExplorers.find((explorer) => explorer.playerId === payload.targetPlayerId)
             : core.currentExplorer;
         if (target) {
-            healExplorerTraitsToStart(target, payload.effect.traits);
+            healExplorerTraitsToStart(target, payload.effect.traits, {
+                onlyCriticalTraits: payload.effect.onlyCriticalTraits,
+            });
         }
         if (payload.effect.consumeOnUse) {
             core.currentExplorer.inventory = core.currentExplorer.inventory.filter((item) => item.id !== payload.cardId);

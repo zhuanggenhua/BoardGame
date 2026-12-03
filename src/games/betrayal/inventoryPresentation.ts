@@ -129,7 +129,9 @@ export function resolvePreviewUseEffectLabel(
     return "移动同板块其他角色到相邻板块";
   }
   if (profile.mode === "healTraits") {
-    return `治疗${profile.traits.map((trait) => t(`board.traits.${trait}`)).join("和")}`;
+    return profile.onlyCriticalTraits
+      ? "治疗所有濒死属性"
+      : `治疗${profile.traits.map((trait) => t(`board.traits.${trait}`)).join("和")}`;
   }
   if (profile.mode === "placeExplorer") {
     return "放置到已发现板块";
@@ -233,6 +235,7 @@ export type BetrayalInventoryDisplayReadModel = {
   selectedInventoryTargetPlayerId: string | null;
   selectedInventoryHealPreviewExplorer: BetrayalExplorerSummary | null;
   selectedInventoryHealPreviewTraits: BetrayalTraitKey[];
+  selectedInventoryHealOnlyCriticalTraits: boolean;
   previewInventoryCard: BetrayalInventoryCard | null;
 };
 
@@ -382,6 +385,10 @@ export function resolveBetrayalInventoryDisplayReadModel({
     selectedInventoryUseEffect?.mode === "healTraits"
       ? selectedInventoryUseEffect.traits
       : [];
+  const selectedInventoryHealOnlyCriticalTraits = Boolean(
+    selectedInventoryUseEffect?.mode === "healTraits" &&
+      selectedInventoryUseEffect.onlyCriticalTraits,
+  );
   const previewInventoryCard =
     [
       ...visibleInventoryCards,
@@ -408,6 +415,7 @@ export function resolveBetrayalInventoryDisplayReadModel({
     selectedInventoryTargetPlayerId: normalizedInventoryTargetPlayerId,
     selectedInventoryHealPreviewExplorer,
     selectedInventoryHealPreviewTraits,
+    selectedInventoryHealOnlyCriticalTraits,
     previewInventoryCard,
   };
 }

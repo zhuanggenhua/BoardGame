@@ -128,7 +128,7 @@ export const SHADOW_THIEF_CARDS: AbilityCard[] = [
         description: cardText('action-shadow-manipulation', 'description'),
         previewRef: { type: 'atlas', atlasId: DICETHRONE_CARD_ATLAS_IDS.SHADOW_THIEF, index: 9 },
         playCondition: { requireDiceExists: true, requireHasRolled: true },
-        effects: [{ description: cardText('action-shadow-manipulation', 'description'), action: { type: 'custom', target: 'self', customActionId: 'shadow_thief-shadow-manipulation' }, timing: 'immediate' }]
+        effects: [{ description: cardText('action-shadow-manipulation', 'description'), action: { type: 'custom', target: 'select', customActionId: 'shadow_thief-shadow-manipulation' }, timing: 'immediate' }]
     },
     // === 图集索引 10: 暗影之舞 II ===
     {

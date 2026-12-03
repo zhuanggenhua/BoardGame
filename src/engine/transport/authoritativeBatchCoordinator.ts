@@ -18,11 +18,13 @@ import {
 } from './onlineAiClientTransportDiagnostics';
 import type { BatchDispatchMeta, OnlineAiClientTransportDiagnostics } from './protocol';
 import type { StoredMatchState } from './storage';
+import { isStatePreconditionSatisfied } from './visibleStatePrecondition';
 
 export type AuthoritativeBatchCoordinatorMatch = AuthoritativeBatchMatch & {
     gameId: string;
     engineConfig: OnlineAiRecoveryEngineConfig;
     state: MatchState<unknown>;
+    lastBroadcastedStateIDs?: ReadonlyMap<string, number>;
 };
 
 export type AuthoritativeBatchCoordinatorHooks<
@@ -154,11 +156,13 @@ export class AuthoritativeBatchCoordinator<
             return false;
         }
         const { match } = args;
-        if (match.stateID === expectedStateID) {
+        const seatControllerType = this.hooks.resolveSeatControllerType(match, args.playerId);
+        if (isStatePreconditionSatisfied({ expectedStateID, stateID: match.stateID, playerId: args.playerId,
+            seatControllerType, lastBroadcastedStateIDs: match.lastBroadcastedStateIDs })) {
             return false;
         }
 
-        if (this.hooks.resolveSeatControllerType(match, args.playerId) !== 'human') {
+        if (seatControllerType !== 'human') {
             const admission = this.hooks.admitOnlineAiCircuitCommand({
                 matchId: match.matchID,
                 playerId: args.playerId,
