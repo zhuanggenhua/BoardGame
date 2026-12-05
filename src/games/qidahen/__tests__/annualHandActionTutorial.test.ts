@@ -63,7 +63,7 @@ function setup() {
     expect(reached).toBe(true);
     const manifest: TutorialManifest = {
         id: 'annual-hand-action-test', numPlayers: 3,
-        steps: [createAnnualDiplomacyTutorialStep([]), { id: 'done', content: 'done', infoStep: true }],
+        steps: [createAnnualDiplomacyTutorialStep(), { id: 'done', content: 'done', infoStep: true }],
         // 正式接线待完成：在此组合外交步骤与手牌动作解析器。
         stepValidator: (match, step) => {
             const current = match as MatchState<QidahenCore>;

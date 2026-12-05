@@ -99,6 +99,11 @@
         "increase": "Mana cost increased to {{current}}",
         "decrease": "Mana cost reduced to {{current}}"
       },
+      "power": {
+        "bonus": "Copy bonus +{{bonus}} power",
+        "increase": "Power increased to {{current}}",
+        "decrease": "Power reduced to {{current}}"
+      },
       "residual": "Persistent",
       "temporaryBadge": "Temp",
       "aboveCancel": "Cancel",

@@ -714,4 +714,195 @@ describe('小黑屋操作日志与撤回', () => {
         expect(state.sys.actionLog.entries).toHaveLength(1);
         expect(state.sys.undo.snapshots).toHaveLength(0);
     });
+
+    it('所有房间、交易、搜刮、事件选择与作祟道具日志均补全具体名称与卡图预览', () => {
+        const state = setupStartedScenarioState();
+        state.core.currentExplorer.inventory = [
+            { id: 'map', name: '地图', kind: 'item' },
+            { id: 'holy-symbol', name: '圣符', kind: 'omen' },
+        ];
+        state.core.otherExplorers[0].inventory = [
+            { id: 'medical-kit', name: '急救包', kind: 'item' },
+        ];
+
+        const entranceMove = formatBetrayalActionEntry({
+            command: {
+                type: BETRAYAL_COMMANDS.MOVE_TO_ROOM,
+                playerId: '0',
+                payload: { roomId: 'entrance-hall' },
+                timestamp: 1,
+            },
+            state,
+            events: [],
+        }) as { segments: Array<Record<string, unknown>> };
+        expect(entranceMove?.segments[0]).toMatchObject({
+            key: 'actionLog.moveToRoom',
+            interactiveParams: {
+                room: {
+                    text: '入口大厅',
+                    previewRef: {
+                        type: 'renderer',
+                        payload: { kind: 'room', visualId: 'startEntranceHall' },
+                    },
+                },
+            },
+        });
+
+        const choiceResult = formatBetrayalActionEntry({
+            command: {
+                type: BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE,
+                playerId: '0',
+                payload: { choiceIndex: 0 },
+                timestamp: 2,
+            },
+            state,
+            events: [{
+                type: 'EVENT_CHOICE_RESOLVED',
+                payload: { sourceTitle: '无线电广播' },
+                timestamp: 2,
+            }],
+        }) as { segments: Array<Record<string, unknown>> };
+        expect(choiceResult.segments[0]).toMatchObject({
+            key: 'actionLog.resolveEventChoiceDetail',
+            params: { playerId: '0', event: '无线电广播' },
+            interactiveParams: {
+                event: {
+                    previewRef: {
+                        type: 'renderer',
+                        payload: { kind: 'event', title: '无线电广播' },
+                    },
+                },
+            },
+        });
+
+        const tradeAccept = formatBetrayalActionEntry({
+            command: {
+                type: BETRAYAL_COMMANDS.RESOLVE_TRADE_AGREEMENT,
+                playerId: '1',
+                payload: { accept: true },
+                timestamp: 3,
+            },
+            state,
+            events: [{
+                type: 'POSSESSION_TRADED',
+                payload: {
+                    playerId: '0',
+                    targetPlayerId: '1',
+                    cardIds: ['map'],
+                    targetCardIds: ['medical-kit'],
+                },
+                timestamp: 3,
+            }],
+        }) as { segments: Array<Record<string, unknown>> };
+        expect(tradeAccept.segments[0]).toMatchObject({
+            key: 'actionLog.acceptTradeExchangeDetail',
+            params: {
+                playerId: '1',
+                targetPlayerId: '0',
+                giveCards: '地图',
+                takeCards: '急救包',
+            },
+            interactiveParams: {
+                giveCards: {
+                    previewRef: { payload: { kind: 'possession', cardId: 'map' } },
+                },
+                takeCards: {
+                    previewRef: { payload: { kind: 'possession', cardId: 'medical-kit' } },
+                },
+            },
+        });
+
+        const corpseLoot = formatBetrayalActionEntry({
+            command: {
+                type: BETRAYAL_COMMANDS.LOOT_CORPSE,
+                playerId: '0',
+                payload: { sourcePlayerId: '1', cardId: 'medical-kit' },
+                timestamp: 4,
+            },
+            state,
+            events: [{
+                type: 'CORPSE_LOOTED',
+                payload: { sourcePlayerId: '1', cardId: 'medical-kit' },
+                timestamp: 4,
+            }],
+        }) as { segments: Array<Record<string, unknown>> };
+        expect(corpseLoot.segments[0]).toMatchObject({
+            key: 'actionLog.lootCorpseDetail',
+            params: { playerId: '0', targetPlayerId: '1', card: '急救包' },
+            interactiveParams: {
+                card: {
+                    previewRef: { payload: { kind: 'possession', cardId: 'medical-kit' } },
+                },
+            },
+        });
+
+        const giveOmen = formatBetrayalActionEntry({
+            command: {
+                type: BETRAYAL_COMMANDS.GIVE_OMEN_TO_MUMMY,
+                playerId: '0',
+                payload: { cardId: 'holy-symbol' },
+                timestamp: 5,
+            },
+            state,
+            events: [{
+                type: 'MUMMY_OMEN_GIVEN',
+                payload: { cardId: 'holy-symbol', cardName: '圣符' },
+                timestamp: 5,
+            }],
+        }) as { segments: Array<Record<string, unknown>> };
+        expect(giveOmen.segments[0]).toMatchObject({
+            key: 'actionLog.giveOmenToMummyDetail',
+            params: { playerId: '0', card: '圣符' },
+            interactiveParams: {
+                card: {
+                    previewRef: { payload: { kind: 'possession', cardId: 'holy-symbol' } },
+                },
+            },
+        });
+
+        const mummySteal = formatBetrayalActionEntry({
+            command: {
+                type: BETRAYAL_COMMANDS.RESOLVE_MUMMY_ATTACK_REWARD,
+                playerId: '2',
+                payload: { choice: 'steal', cardId: 'map' },
+                timestamp: 6,
+            },
+            state,
+            events: [{
+                type: 'MUMMY_ATTACK_REWARD_RESOLVED',
+                payload: { choice: 'steal', stolenCardId: 'map', stolenCardName: '地图' },
+                timestamp: 6,
+            }],
+        }) as { segments: Array<Record<string, unknown>> };
+        expect(mummySteal.segments[0]).toMatchObject({
+            key: 'actionLog.resolveMummyAttackRewardStealDetail',
+            params: { playerId: '2', card: '地图' },
+            interactiveParams: {
+                card: {
+                    previewRef: { payload: { kind: 'possession', cardId: 'map' } },
+                },
+            },
+        });
+
+        const photo = formatBetrayalActionEntry({
+            command: {
+                type: BETRAYAL_COMMANDS.TAKE_PHOTO,
+                playerId: '0',
+                payload: { targetPlayerId: '1', trait: 'speed' },
+                timestamp: 7,
+            },
+            state,
+            events: [],
+        }) as { segments: Array<Record<string, unknown>> };
+        expect(photo.segments[0]).toMatchObject({
+            key: 'actionLog.takePhoto',
+            paramI18nKeys: ['card'],
+            params: { playerId: '0', card: 'actionLog.cameraCardName' },
+            interactiveParams: {
+                card: {
+                    previewRef: { payload: { kind: 'possession', cardId: 'camera' } },
+                },
+            },
+        });
+    });
 });

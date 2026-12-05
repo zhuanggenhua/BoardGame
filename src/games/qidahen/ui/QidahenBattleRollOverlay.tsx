@@ -1,7 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import type { QidahenBattleRolls } from '../domain/types';
-import { getQidahenAvailableMapFrames } from './mapRegionFocus';
 import { QidahenBattleRollSequence, type QidahenBattleActor } from './QidahenBattleRollSequence';
 import { QidahenBattleReport } from './QidahenBattleReport';
 import { useTranslation } from 'react-i18next';
@@ -10,12 +9,6 @@ import { routeArmyGroupConnector } from './armyGroupConnector';
 
 export type QidahenBattleDiceFrame = { left: number; top: number; width: number; height: number };
 /** 骰盘排座与地图取景共用常驻界面的实际占位。 */
-export const QIDAHEN_BATTLE_HUD_SELECTORS = [
-    '[data-testid="qidahen-player-float"]', '[data-testid^="qidahen-hand-card-shell-"]',
-    '[data-testid="qidahen-chronology-zone"]', '[data-testid="qidahen-korea-zone"]',
-    '[data-testid="qidahen-action-wheel"]', '[data-testid="qidahen-draw-anchor"]', '[data-testid="qidahen-discard-anchor"]',
-    '[data-testid="fab-menu"]', '[data-testid="qidahen-map-viewport-controls"]',
-];
 interface Props {
     rolls: QidahenBattleRolls;
     sourceName: string;
@@ -31,15 +24,8 @@ interface Props {
 }
 
 function measureReportFrame(): QidahenBattleDiceFrame {
-    const screen = { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
-    // 游戏应急HUD高于结算层，只为实际位于上层的入口留位。
-    const emergencyRects = [...document.querySelectorAll('[data-testid="fab-menu"]')]
-        .filter(element => Number(getComputedStyle(element).zIndex) > UI_Z_INDEX.modalContent)
-        .map(element => element.getBoundingClientRect()).filter(rect => rect.width > 0 && rect.height > 0);
-    const spaces = getQidahenAvailableMapFrames(screen, emergencyRects, 8);
-    spaces.sort((a, b) => b.width * b.height - a.width * a.height);
-    const chosen = spaces[0] ?? { left: 8, top: 8, width: Math.max(0, screen.width - 16), height: Math.max(0, screen.height - 16) };
-    return { ...chosen, width: Math.min(620, chosen.width) };
+    return { left: 8, top: 8, width: Math.max(0, Math.min(620, window.innerWidth - 16)),
+        height: Math.max(0, window.innerHeight - 16) };
 }
 
 function BattleLayoutReport({ rolls, attacker, defender, onComplete }: Pick<Props, 'rolls' | 'attacker' | 'defender' | 'onComplete'>) {
@@ -58,10 +44,8 @@ function BattleLayoutReport({ rolls, attacker, defender, onComplete }: Pick<Prop
     }, [bounds, rolls, t]);
     React.useLayoutEffect(() => {
         const measure = () => setBounds(measureReportFrame());
-        const observer = new MutationObserver(measure);
-        for (const element of document.querySelectorAll('[data-testid="fab-menu"]')) observer.observe(element, { attributes: true, attributeFilter: ['style'] });
         window.addEventListener('resize', measure);
-        return () => { observer.disconnect(); window.removeEventListener('resize', measure); };
+        return () => window.removeEventListener('resize', measure);
     }, []);
     return createPortal(<section role="alert" data-testid="qidahen-battle-layout-report"
         className="fixed flex flex-col overflow-hidden rounded-lg border border-amber-200 bg-[#4e2117] p-3 text-amber-50 [--spacing:4px]"
@@ -93,9 +77,6 @@ export function QidahenBattleRollOverlay({ onFrameChange, layoutReady, sourceReg
         // 本次表现改为战报后由玩家确认退出，窗口恢复不重新挂载并重播骰子。
         if (spaceUnavailable) return;
         const measure = () => {
-            const protectedRects = QIDAHEN_BATTLE_HUD_SELECTORS.flatMap(selector => [...document.querySelectorAll(selector)])
-                .map(element => element.getBoundingClientRect()).filter(rect => rect.width > 0 && rect.height > 0);
-            const screen = { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
             const regionIds = new Set([...document.querySelectorAll('[data-qidahen-battle-region-space]')]
                 .map(element => element.getAttribute('data-qidahen-battle-region-space')));
             // 人口此时不参与交战决策，不用它占满双方兵牌之间的投掷空地。
@@ -112,43 +93,22 @@ export function QidahenBattleRollOverlay({ onFrameChange, layoutReady, sourceReg
                 left: Math.min(...focusRects.map(rect => rect.left)), top: Math.min(...focusRects.map(rect => rect.top)),
                 right: Math.max(...focusRects.map(rect => rect.right)), bottom: Math.max(...focusRects.map(rect => rect.bottom)),
             } : null;
-            // 战场附近的人口标记与骰子属于同一阅读区域；不能只看静止帧，让运动中的骰子压住它。
-            const localPopulation = [...document.querySelectorAll('[data-qidahen-map-population-region]')]
-                .map(element => element.getBoundingClientRect()).filter(rect => rect.width > 0 && rect.height > 0 && battlefield && Math.hypot(
-                    Math.max(battlefield.left - rect.right, rect.left - battlefield.right, 0),
-                    Math.max(battlefield.top - rect.bottom, rect.top - battlefield.bottom, 0)) <= Math.min(screen.width, screen.height) * 0.24);
-            const spaces = getQidahenAvailableMapFrames(screen, [...protectedRects, ...regions, ...localPopulation], 8)
-                .filter(rect => rect.width >= 240 && rect.height >= 220);
-            const otherTokens = [...document.querySelectorAll('[data-qidahen-map-token-region], [data-qidahen-map-population-region]')]
-                .filter(element => element.hasAttribute('data-qidahen-map-population-region')
-                    || !regionIds.has(element.getAttribute('data-qidahen-map-token-region')))
-                .map(element => element.getBoundingClientRect()).filter(rect => rect.width > 0 && rect.height > 0);
-            const candidates = spaces.flatMap(space => {
-                const width = Math.min(420, space.width), height = Math.min(300, space.height);
-                const centerX = battlefield ? (battlefield.left + battlefield.right) / 2 : innerWidth / 2;
-                const centerY = battlefield ? (battlefield.top + battlefield.bottom) / 2 : innerHeight / 2;
-                const xs = [space.left, space.left + space.width - width, Math.max(space.left, Math.min(space.left + space.width - width, centerX - width / 2))];
-                const ys = [space.top, space.top + space.height - height, Math.max(space.top, Math.min(space.top + space.height - height, centerY - height / 2))];
-                return xs.flatMap(left => ys.map(top => {
-                const distance = battlefield ? Math.hypot(
-                    Math.max(battlefield.left - left - width, left - battlefield.right, 0),
-                    Math.max(battlefield.top - top - height, top - battlefield.bottom, 0)) : 0;
-                // 骰子可浮在地图上；标题和结果应避免盖住邻区可见兵牌和控制标记。
-                const labels = [{ left, top, right: left + width, bottom: top + 70 }, { left, top: top + height - 76, right: left + width, bottom: top + height }];
-                const overlap = (area: { left: number; right: number; top: number; bottom: number }) => otherTokens.reduce((total, token) => total + Math.max(0, Math.min(area.right, token.right) - Math.max(area.left, token.left)) * Math.max(0, Math.min(area.bottom, token.bottom) - Math.max(area.top, token.top)), 0);
-                const obstruction = labels.reduce((sum, label) => sum + overlap(label), 0) + overlap({ left, top, right: left + width, bottom: top + height }) * 0.2;
-                return { left, top, width, height, distance, obstruction };
-                }));
-            });
-            // 骰子优先贴近受击部队，同时为交战双方和上层界面留出空间。
-            candidates.sort((a, b) => a.obstruction - b.obstruction || a.distance - b.distance || b.width * b.height - a.width * a.height);
-            const chosen = candidates[0];
-            if (!chosen) {
+            const inset = 8;
+            const width = Math.min(420, window.innerWidth - inset * 2);
+            const height = Math.min(300, window.innerHeight - inset * 2);
+            if (width < 240 || height < 220) {
                 setFrame(null);
                 setSpaceUnavailable(true);
                 return;
             }
-            const { distance: _distance, obstruction: _obstruction, ...next } = chosen;
+            const centerX = battlefield ? (battlefield.left + battlefield.right) / 2 : window.innerWidth / 2;
+            const centerY = battlefield ? (battlefield.top + battlefield.bottom) / 2 : window.innerHeight / 2;
+            const next = {
+                left: Math.max(inset, Math.min(centerX - width / 2, window.innerWidth - inset - width)),
+                top: Math.max(inset, Math.min(centerY - height / 2, window.innerHeight - inset - height)),
+                width,
+                height,
+            };
             setFrame(current => current && current.left === next.left && current.top === next.top && current.width === next.width && current.height === next.height ? current : next);
         };
         measure();
@@ -163,9 +123,8 @@ export function QidahenBattleRollOverlay({ onFrameChange, layoutReady, sourceReg
         const mapContent = document.querySelector('[data-testid="qidahen-map-content"]');
         if (mapContent) mapTransformObserver.observe(mapContent, { attributes: true, attributeFilter: ['style'] });
         const resizeObserver = new ResizeObserver(scheduleMeasure);
-        for (const selector of ['[data-testid="qidahen-map-layer"]', '[data-testid="qidahen-player-float"]', '[data-testid="qidahen-hand-zone"]']) {
-            document.querySelectorAll(selector).forEach(element => resizeObserver.observe(element));
-        }
+        const mapLayer = document.querySelector('[data-testid="qidahen-map-layer"]');
+        if (mapLayer) resizeObserver.observe(mapLayer);
         window.addEventListener('resize', scheduleMeasure);
         document.addEventListener('scroll', scheduleMeasure, true);
         return () => {

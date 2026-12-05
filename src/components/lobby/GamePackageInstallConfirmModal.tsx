@@ -1,3 +1,4 @@
+import { PlatformButton, PlatformDialogShell } from '../common/ui';
 import { AlertTriangle, Download, HardDriveDownload, RefreshCw, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ModalBase } from '../common/overlays/ModalBase';
@@ -127,8 +128,9 @@ export const GamePackageInstallConfirmModal = ({
                 paddingLeft: isHomeV2Style ? 'max(0.5rem, env(safe-area-inset-left))' : 'max(1rem, env(safe-area-inset-left))',
             }}
         >
-            <section
+            <PlatformDialogShell
                 data-testid="game-details-mobile-package-install-confirm-modal"
+                data-platform-dialog={isHomeV2Style ? "package-install" : undefined}
                 className={isHomeV2Style
                     ? 'pointer-events-auto max-h-[calc(var(--runtime-viewport-height,100vh)-1rem)] w-full max-w-[min(25.5rem,calc(100vw-1.25rem))] overflow-y-auto rounded-[6px] border border-[#8e6140]/54 bg-[linear-gradient(180deg,#f6dfb8_0%,#ecc797_100%)] px-[18px] py-[14px] font-serif text-[#3f2718] shadow-[0_14px_28px_rgba(40,24,13,0.30),inset_0_1px_0_rgba(255,246,225,0.72)]'
                     : 'pointer-events-auto w-full max-w-[21rem] rounded-sm border border-parchment-card-border/50 bg-parchment-card-bg p-5 font-serif text-parchment-base-text shadow-parchment-card-hover'}
@@ -212,7 +214,7 @@ export const GamePackageInstallConfirmModal = ({
                 </p>
 
                 <div className={isHomeV2Style ? 'mt-3 flex items-center justify-end gap-2' : 'mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end'}>
-                    <button
+                    <PlatformButton variant="surface"
                         type="button"
                         onClick={() => {
                             void onClose();
@@ -221,9 +223,9 @@ export const GamePackageInstallConfirmModal = ({
                         className={isHomeV2Style ? 'inline-flex h-[31px] min-w-[66px] items-center justify-center rounded-[2px] border border-[#9d773f]/38 bg-[#fff4da]/70 px-3 text-[10px] font-bold tracking-[0.06em] text-[#4b2d1a] transition-colors hover:bg-[#f4dfb8]' : 'touch-target-min rounded-[4px] border border-parchment-card-border/50 bg-parchment-card-bg px-4 py-2 text-xs font-bold uppercase tracking-wider text-parchment-base-text transition-colors hover:bg-parchment-base-bg'}
                     >
                         {t('common:close')}
-                    </button>
+                    </PlatformButton>
                     {!isInstalled && (
-                        <button
+                        <PlatformButton variant="lime-3d"
                             type="button"
                             onClick={() => {
                                 if (isInProgress) {
@@ -248,10 +250,10 @@ export const GamePackageInstallConfirmModal = ({
                         >
                             <PrimaryIcon size={14} />
                             <span>{primaryActionLabel}</span>
-                        </button>
+                        </PlatformButton>
                     )}
                 </div>
-            </section>
+            </PlatformDialogShell>
         </ModalBase>
     );
 };

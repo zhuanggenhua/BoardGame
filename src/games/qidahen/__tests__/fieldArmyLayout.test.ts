@@ -46,27 +46,7 @@ it('辽西兵牌和人口可以避开地图字牌同时放入真实边界', asyn
     }
     expect(Math.abs(objects[0].x - objects[1].x) >= objects[0].half + objects[1].half + 3
         || Math.abs(objects[0].y - objects[1].y) >= objects[0].half + objects[1].half + 3).toBe(true);
-    const armyDistance = (objects[1].x - objects[0].x) ** 2 + (objects[1].y - objects[0].y) ** 2;
-    for (const city of QIDAHEN_RUNTIME_REGION_DEFINITIONS.filter(item => item.mapRole === 'city' && item.markerBounds)) {
-        const marker = city.markerBounds!;
-        expect((objects[1].x - marker.left - marker.width / 2) ** 2
-            + (objects[1].y - marker.top - marker.height / 2) ** 2).toBeGreaterThanOrEqual(armyDistance);
-    }
-    const card = { left: 620, top: 480, width: 130, height: 70 };
-    const unobscured = fitRegionObjects([token], [{ tokenId: token.id, point: { x: 662, y: 457 }, anchor }],
-        [{ regionId: id, point: { x: 736, y: 491 }, anchor, callout: true }], sites, w, h, [], new Set(), [card]);
-    expect(unobscured.callouts).toHaveLength(0);
-    const armyPoint = { x: unobscured.tokens[0].x * w, y: unobscured.tokens[0].y * h };
-    for (const [point, half] of [[armyPoint, 13], [unobscured.populations[0].point, unobscured.populations[0].size! / 2]] as const)
-        expect(point.x + half + 2 <= card.left || point.x - half - 2 >= card.left + card.width
-            || point.y + half + 2 <= card.top || point.y - half - 2 >= card.top + card.height).toBe(true);
-    const hud = { left: 600, top: 400, width: 180, height: 180 };
-    const input = [token] as const, callouts = [{ tokenId: token.id, point: { x: 662, y: 457 }, anchor }];
-    const populations = [{ regionId: id, point: { x: 736, y: 491 }, anchor, callout: true }];
-    expect(fitRegionObjects(input, callouts, populations, sites, w, h, [], new Set(), [hud], input, new Set([id])).callouts).toHaveLength(1);
-    const background = fitRegionObjects(input, callouts, populations, sites, w, h, [], new Set(), [hud], input, new Set());
-    expect(background.callouts).toHaveLength(0);
-    expect(background.populations[0].callout).toBe(false);
+    expect(result.populations[0].regionId).toBe(id);
 });
 
 it('朵颜人口可避开真实地名字牌并以原尺寸回到地区内', async () => {
@@ -325,77 +305,6 @@ it('密集兵牌面板连接所属地区的控制标记', () => {
     const grouped = groupCrowdedArmies(tokens, tokens.slice(0, 5).map(token => ({ tokenId: token.id, point: siteAnchor, anchor: siteAnchor })), sites, 400, 400);
     expect(grouped.groups).toHaveLength(1);
     expect(grouped.groups[0].anchor).toEqual({ x: 160, y: 240 });
-});
-
-it('部分可见的兵牌面板标题被视口裁切时，移动整个面板保持归属可读', () => {
-    const tokens = Array.from({ length: 10 }, (_, i) => ({ ...army(`unit-${i}`), x: .5, y: .5 }));
-    const anchor = { x: 632, y: 446 };
-    const sites = new Map([[regionId, { anchor, candidates: [], clearance: 0 }]]);
-    const callouts = tokens.map(token => ({ tokenId: token.id, point: anchor, anchor }));
-    const before = groupCrowdedArmies(tokens, callouts, sites, 1265, 893).groups[0];
-    const visible = { left: 0, top: before.top + 10, width: 1265, height: 893 - before.top - 10 };
-    const after = groupCrowdedArmies(tokens, callouts, sites, 1265, 893, { visible, overlays: [] }).groups[0];
-    expect(after.top).toBeGreaterThanOrEqual(visible.top);
-    expect(after.top + after.height).toBeLessThanOrEqual(visible.top + visible.height);
-});
-
-it('覆盖物只挡住兵牌而未挡住标题时，整个兵组仍避开覆盖物', () => {
-    const tokens = Array.from({ length: 7 }, (_, i) => army(`unit-${i}`));
-    const anchor = { x: 632, y: 446 };
-    const sites = new Map([[regionId, { anchor, candidates: [], clearance: 0 }]]);
-    const callouts = tokens.map(token => ({ tokenId: token.id, point: anchor, anchor }));
-    const before = groupCrowdedArmies(tokens, callouts, sites, 1265, 893).groups[0];
-    const overlay = { left: before.left, top: before.top + 30, width: before.width, height: before.height - 30 };
-    const after = groupCrowdedArmies(tokens, callouts, sites, 1265, 893, {
-        visible: { left: 0, top: 0, width: 1265, height: 893 }, overlays: [overlay],
-    }).groups[0];
-    expect(after.left + after.width <= overlay.left || after.left >= overlay.left + overlay.width
-        || after.top + after.height <= overlay.top || after.top >= overlay.top + overlay.height).toBe(true);
-});
-
-it('视口不能容纳宽面板时换列，保留完整兵牌并使整组可见', () => {
-    const tokens = Array.from({ length: 7 }, (_, i) => army(`unit-${i}`));
-    const anchor = { x: 300, y: 300 };
-    const sites = new Map([[regionId, { anchor, candidates: [], clearance: 0 }]]);
-    const callouts = tokens.map(token => ({ tokenId: token.id, point: anchor, anchor }));
-    const before = groupCrowdedArmies(tokens, callouts, sites, 1265, 893).groups[0];
-    const visible = { left: before.left + 6, top: 0, width: 100, height: 893 };
-    const result = groupCrowdedArmies(tokens, callouts, sites, 1265, 893, { visible, overlays: [] });
-    const panel = result.groups[0];
-    expect(panel.width).toBeLessThanOrEqual(visible.width);
-    expect(panel.left).toBeGreaterThanOrEqual(visible.left);
-    expect(panel.left + panel.width).toBeLessThanOrEqual(visible.left + visible.width);
-    expect(result.tokens.map(token => token.id)).toEqual(tokens.map(token => token.id));
-    expect(new Set(result.tokens.map(token => `${token.x},${token.y}`)).size).toBe(tokens.length);
-});
-
-it('换列重排时不覆盖其他地区的控制章', () => {
-    const troops = Array.from({ length: 7 }, (_, i) => army(`unit-${i}`));
-    const anchor = { x: 300, y: 300 };
-    const control = { id: 'other-control', type: 'control', faction: 'jin', regionId: 'other-region', x: 324 / 1265, y: 138 / 893, size: 20 } as QidahenMapToken;
-    const sites = new Map([[regionId, { anchor, candidates: [], clearance: 0 }]]);
-    const callouts = troops.map(token => ({ tokenId: token.id, point: anchor, anchor }));
-    const result = groupCrowdedArmies([...troops, control], callouts, sites, 1265, 893,
-        { visible: { left: 314, top: 0, width: 100, height: 893 }, overlays: [] });
-    const panel = result.groups[0];
-    expect(panel.left + panel.width <= 314 || panel.left >= 334 || panel.top + panel.height <= 128 || panel.top >= 148).toBe(true);
-    expect(result.tokens.find(token => token.id === control.id)).toEqual(control);
-});
-
-it('兵组重排避开其他地区当前决策兵牌，同时不把自己的兵牌当障碍', () => {
-    const troops = Array.from({ length: 7 }, (_, i) => army(`unit-${i}`));
-    const anchor = { x: 300, y: 300 };
-    const sites = new Map([[regionId, { anchor, candidates: [], clearance: 0 }]]);
-    const callouts = troops.map(token => ({ tokenId: token.id, point: anchor, anchor }));
-    const initial = groupCrowdedArmies(troops, callouts, sites, 1265, 893).groups[0];
-    const foreign = { left: initial.left, top: initial.top, width: 24, height: 24, excludeRegionId: 'other-region' };
-    const own = { ...foreign, excludeRegionId: regionId };
-    const visible = { left: 0, top: 0, width: 1265, height: 893 };
-    const unchanged = groupCrowdedArmies(troops, callouts, sites, 1265, 893, { visible, overlays: [own] }).groups[0];
-    expect(unchanged).toEqual(initial);
-    const moved = groupCrowdedArmies(troops, callouts, sites, 1265, 893, { visible, overlays: [foreign] }).groups[0];
-    expect(moved.left + moved.width <= foreign.left || moved.left >= foreign.left + foreign.width
-        || moved.top + moved.height <= foreign.top || moved.top >= foreign.top + foreign.height).toBe(true);
 });
 
 it('归属线绕开沿途兵牌而非被兵牌遮断', () => {

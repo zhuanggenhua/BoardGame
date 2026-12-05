@@ -16,6 +16,7 @@ import { readdirSync, readFileSync } from 'fs';
 import { join, relative } from 'path';
 import { createHash } from 'crypto';
 import type { Plugin } from 'vite';
+import { FROZEN_ASSET_METADATA } from '../scripts/infra/e2e-runtime-asset-metadata.mjs';
 
 const LOCALIZED_IMAGE_EXTENSIONS = new Set(['avif', 'webp', 'png', 'jpg', 'jpeg', 'gif', 'svg']);
 const MANIFEST_NAME = 'assets-manifest.json';
@@ -172,7 +173,10 @@ export default function assetHashPlugin(): Plugin {
         name: 'vite-asset-hash',
         config(_, { command }) {
             const assetsDir = join(process.cwd(), 'public', 'assets');
-            const manifestIndexes = scanManifestIndexes(assetsDir);
+            const manifestDir = command === 'serve' && process.env.PW_E2E_SOURCE_ORIGIN
+                ? join(process.cwd(), FROZEN_ASSET_METADATA)
+                : assetsDir;
+            const manifestIndexes = scanManifestIndexes(manifestDir);
             const localizedImageIndex = {
                 ...manifestIndexes.localizedImageIndex,
                 ...scanLocalizedImageIndex(assetsDir),

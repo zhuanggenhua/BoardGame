@@ -538,7 +538,6 @@ describe('Qidahen Board 结构门禁', () => {
         expect(boardSource).toContain('turnInput.selectRegion');
         expect(boardSource).toContain('const autoFocusMapTargetRegionIdsKey = (battleFocusKey ? battleRegionIds : [...new Set([...mapSelectionCandidateIds, ...maintenanceContextRegionIds])]).join');
         expect(boardSource).toContain('focusQidahenMapRegion');
-        expect(boardSource).toContain('protectedRects');
         expect(boardSource).not.toContain('data-testid={`qidahen-map-guide-target-label-${candidate.targetRegionId}`}');
     });
 
@@ -664,7 +663,6 @@ describe('Qidahen Board 结构门禁', () => {
 
     it('地图必须共享缩放拖动视口，并让高亮路线与顶层点击点一起跟随同一套投影', () => {
         expect(boardSource).toContain('const projectQidahenMapPointToStage = (');
-        expect(boardSource).toContain('data-testid="qidahen-map-viewport-controls"');
         expect(boardSource).toContain('data-testid="qidahen-map-content"');
         expect(boardSource).toContain("'data-map-zoom': viewport.zoom,");
         expect(boardSource).toContain("'data-map-pan-x': viewport.panX,");

@@ -63,7 +63,7 @@ describe('年度教程对手耗损交互', () => {
             if (data.step === 'upkeep' && data.upkeepTasks[data.upkeepIndex]?.factionId === 'jin') {
                 expect(recruited).toBe(true);
                 expect(data.upkeepTasks[data.upkeepIndex].required).toBe(2);
-                const slots = createAnnualSeasonTutorialSteps([]);
+                const slots = createAnnualSeasonTutorialSteps();
                 const manifest: TutorialManifest = {
                     id: 'annual-opponent-upkeep-test', numPlayers: 3,
                     steps: [...slots, { id: 'done', content: 'done', infoStep: true }],

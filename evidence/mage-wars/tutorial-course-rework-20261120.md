@@ -159,3 +159,19 @@ BGA 这里会要求演示中的确切落点和旋转方向，方向合法但与�
 - **验收包与契约校验**：
   - 正式证据目录已归档于 `evidence/mage-wars/tutorial-course-r16-20261202/`（43 张桌面原图 + 5 张较矮窗口原图 + 1 段桌面完整录屏 + 双端行为链与源码身份 + `visual-review.json` / `visual-review-all.json` / `baseline-review.json` / `.e2e-image-index.json` / `focused-pass-manifest.json`），独立复审与基线留档于 `evidence/mage-wars/tutorial-course-review-20261202.json` 与 `evidence/mage-wars/mw-course-original-baseline-20261202.json`。
   - 运行 `npm run verify:e2e-evidence -- evidence/mage-wars/tutorial-course-r16-20261202/focused-pass-manifest.json` 通过：`E2E 证据验收通过: 49 张媒体, 2 条行为证据链（媒体为独特界面状态）, 49 张逐图视觉审计, 0 张合同外媒体已显式登记`。
+
+## 2026-12-03 用户审图纠偏修复与再验收收口
+
+- **用户审图指出的 4 项问题及按确认方案修复**：
+  1. **动态聚焦点与提示文案同步**：为 `src/games/mage-wars/tutorial.ts` 中 `getMageWarsTutorialPresentation` 增加统一的 `TARGET_STAGE_CONTENT` 与 `isAttackTarget` 分发映射（覆盖 `opening-summon-wolf`、`opening-wolf-moves`、`opening-wolf-retreats`、`pursue-unicorn`、`bite-unicorn`、`rouse-second-wolf`、`move-new-wolf`、`move-for-wall`、`place-wall`、`move-for-push`、`set-ward`、`equip-armor`、`approach-cleric`、`cast-fountain`、`grant-wolf-defense`、`approach-priestess`、`duel-18`、`bind-unicorn`、`summon-falcon`、`burn-priestess`、`summon-hydra`、`summon-familiar`），选定源对象并切出目标区高亮/锚点时同步切换目标阶段引导文案，消除“聚焦框在前方空地而文案仍叫玩家选择灰狼”的自相矛盾。
+  2. **通用法术牌结构图解前置**：将 `spell-card-reading`（复用高清通用 `spell-card-legend`）从第 6 回合移至第 1 回合 `opening-goal` 之后、`opening-plan-wolf` 之前，更新中英文文案（`public/locales/zh-CN/game-mage-wars.json`、`public/locales/en/game-mage-wars.json`），让新玩家在选读灰狼前先认清费用、行动图标、范围、目标、类型与效果框。
+  3. **移除设置内「规则释义」UI**：删除 `src/games/mage-wars/ui/RulesReference.tsx` 与 `src/games/mage-wars/runtimeAdapter.tsx` 中的 `HudSettingsSection: MageWarsRulesReference` 挂载，并清理两套 locale 的 `rulesReference` 文案与 E2E 设置打开分支。
+  4. **补全 `20 -> 21` 跨回合过渡图组**：在 `e2e/mage-wars/tutorial-capture-contract.json` 中补回 `新灰狼觉醒后移动`、`准备荆棘墙与推斥`、`兽王移动至墙边施法范围`、`荆棘墙选择真实边界` 4 个桌面关键状态（桌面端共 46 态），并将紧凑视口首态替换为 `较矮窗口展示法术牌图例`（紧凑端共 5 态）。
+- **单测、类型检查与双端重录验证**：
+  - 聚焦单测（`.tmp/mw-r16-20261203-unit.log`）：3 files / 97 tests passed；`npm run typecheck -- --pretty false`（`.tmp/mw-r16-20261203-typecheck.log`）：exit 0。
+  - 较矮窗口聚焦链（`PW_MW_TUTORIAL_COMPACT=true` + `PW_MW_TUTORIAL_COMPACT_FOCUS=true` + `PW_RECORD_VIDEO=true`）：`e2e-1796268898167-mnk4a1` -> `1 passed (7.1m)`，122 步完整行为链，5 个独特状态。
+  - 桌面端完整链（`PW_RECORD_VIDEO=true`）：`e2e-1796269415207-5r9pn2` -> `1 passed (13.4m)`，180 步完整行为链，46 个独特状态，`video.webm`（`13:25.48`）。
+  - 两条跑次 `source-identity.json`（各 1079 个受控文件）经核对均为 `sourceRevision: 8a45020764d86dc7cf8dfc977f3dc12a1964dc001df470d9627d3e151f79b6c8`，与当前工作区零差异（`matchesWorkspace: true`, `changedFiles: []`）。
+- **逐图原图审查、视频回归与最终契约校验**：
+  - 逐一打开并核查较矮窗口 5 张与桌面端全部 46 张原图（共 51 张），聚焦框、图例与动态提示全部一致清晰，逐张判定 `PASS`；并复核 `5r9pn2` 缩放召唤（118–134s）与九头蛇传送（680–698s）连续 `.webm` 片段无退化。
+  - 更新 [tutorial-course-r16-20261202](file:///d:/gongzuo/webgame/BoardGame/evidence/mage-wars/tutorial-course-r16-20261202) 与审查/基线 JSON，再次运行 `npm run verify:e2e-evidence -- evidence/mage-wars/tutorial-course-r16-20261202/focused-pass-manifest.json` 通过：`E2E 证据验收通过: 52 张媒体, 2 条行为证据链（媒体为独特界面状态）, 52 张逐图视觉审计, 0 张合同外媒体已显式登记`。

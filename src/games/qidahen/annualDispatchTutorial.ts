@@ -77,27 +77,27 @@ export function validateAnnualDispatchTutorialStep(state: MatchState<QidahenCore
 }
 
 /** 对局只保留一个战斗节点，战术牌可选；开始战斗后等待真实骰子动画。 */
-export function createAnnualBattleTutorialSteps(avoidOverlapSelectors: string[]): TutorialStepSnapshot[] {
+export function createAnnualBattleTutorialSteps(): TutorialStepSnapshot[] {
     return [
         { id: 'defender-response', content: `${TEXT}defender-response-dynamic`, infoStep: true, highlightTarget: 'qidahen-raid-intent',
-            position: 'left', avoidOverlapSelectors, autoAdvanceAfterAi: false },
+            position: 'left', autoAdvanceAfterAi: false },
         { id: 'battle-roll', content: `${TEXT}battle-roll-dynamic`, requireAction: true, hideActionHint: true,
-            highlightTarget: 'qidahen-raid-intent', position: 'left', avoidOverlapSelectors,
+            highlightTarget: 'qidahen-raid-intent', position: 'left',
             allowedCommands: BATTLE_COMMANDS, advanceOnEvents: [{ type: 'SYS_INTERACTION_RESOLVED', match: { optionId: 'fight' } }, { type: 'QIDAHEN_BATTLE_ROLLED' }], waitForAnimation: true },
         { id: 'opponent-retreat', content: `${TEXT}opponent-retreat-dynamic`, infoStep: true, highlightTarget: 'qidahen-raid-intent',
-            position: 'left', avoidOverlapSelectors, autoAdvanceAfterAi: false },
+            position: 'left', autoAdvanceAfterAi: false },
         { id: 'player-retreat', content: `${TEXT}player-retreat`, requireAction: true, hideActionHint: true,
-            highlightTarget: 'qidahen-raid-intent', position: 'left', avoidOverlapSelectors, allowedCommands: [RESPONSE] },
+            highlightTarget: 'qidahen-raid-intent', position: 'left', allowedCommands: [RESPONSE] },
         { id: 'battle-roll-followup', content: `${TEXT}battle-roll-dynamic`, requireAction: true, hideActionHint: true,
-            highlightTarget: 'qidahen-raid-intent', position: 'left', avoidOverlapSelectors,
+            highlightTarget: 'qidahen-raid-intent', position: 'left',
             allowedCommands: BATTLE_COMMANDS, advanceOnEvents: [{ type: 'SYS_INTERACTION_RESOLVED', match: { optionId: 'fight' } }, { type: 'QIDAHEN_BATTLE_ROLLED' }], waitForAnimation: true },
         { id: 'opponent-retreat-followup', content: `${TEXT}opponent-retreat-dynamic`, infoStep: true, highlightTarget: 'qidahen-raid-intent',
-            position: 'left', avoidOverlapSelectors, autoAdvanceAfterAi: false },
+            position: 'left', autoAdvanceAfterAi: false },
         { id: 'player-retreat-followup', content: `${TEXT}player-retreat`, requireAction: true, hideActionHint: true,
-            highlightTarget: 'qidahen-raid-intent', position: 'left', avoidOverlapSelectors, allowedCommands: [RESPONSE] },
+            highlightTarget: 'qidahen-raid-intent', position: 'left', allowedCommands: [RESPONSE] },
         { id: 'occupy', content: `${TEXT}post-battle-dynamic`, requireAction: true, hideActionHint: true,
             highlightTarget: 'qidahen-post-battle-selection', position: 'left', compactTooltipWidth: 260,
-            avoidOverlapSelectors, allowedCommands: [RESPONSE, 'SELECT_REGION'] },
+            allowedCommands: [RESPONSE, 'SELECT_REGION'] },
     ];
 }
 
@@ -122,9 +122,6 @@ export function resolveAnnualDispatchTutorialStep(state: MatchState<QidahenCore>
             return { ...step, content: `${TEXT}dispatch-troops-dynamic`, allowedTargets: undefined, recommendedTargets: piece ? [piece.id] : undefined,
                 highlightTarget: QIDAHEN_DISPATCH_ROSTER_ID, highlightFrame: 'none', position: 'top', tooltipArrow: 'anchor',
                 tooltipAnchorTarget: QIDAHEN_DISPATCH_QUANTITY_ANCHOR_ID, tooltipMaxWidth: 240,
-                avoidOverlapSelectors: [...(step.avoidOverlapSelectors ?? []),
-                    `[data-testid="${QIDAHEN_DISPATCH_ROSTER_ID}"]`,
-                    '[data-qidahen-dispatch-source="true"] [data-testid^="qidahen-army-stack-count-"]'],
                 ...(step.id === 'dispatch-target' ? { advanceOnEvents: undefined } : {}) };
         }
         const regionId = candidates.find(candidate => candidate.id === 'city-region-7')?.id

@@ -6,7 +6,6 @@ import type { QidahenCore } from './domain/types';
 
 const STEP = 'opening-farm-cycle';
 const TEXT = 'game-qidahen:tutorial.annual.steps.';
-const MAP_PROTECTION = ['[data-qidahen-map-candidate-protection="true"]', '[data-qidahen-candidate-object="true"]'];
 const PHASES = ['menu', 'farm-target', 'reclaim-targets', 'await-hand', 'finish-hand'] as const;
 export type AnnualFarmPhase = typeof PHASES[number];
 
@@ -18,9 +17,9 @@ export function getAnnualFarmPhase(state: MatchState<QidahenCore>): AnnualFarmPh
 }
 
 /** 一张动态卡承接轮盘格，正式交互决定可选项与多选数量。 */
-export function createAnnualFarmTutorialStep(avoidOverlapSelectors: string[]): TutorialStepSnapshot {
+export function createAnnualFarmTutorialStep(): TutorialStepSnapshot {
     return { id: STEP, content: `${TEXT}farm-menu-initial`, requireAction: true, hideActionHint: true,
-        highlightFrame: 'none', highlightTarget: 'qidahen-action-wheel', position: 'right', avoidOverlapSelectors };
+        highlightFrame: 'none', highlightTarget: 'qidahen-action-wheel', position: 'right' };
 }
 
 export function validateAnnualFarmTutorialStep(state: MatchState<QidahenCore>, step: TutorialStepSnapshot): boolean | undefined {
@@ -62,6 +61,5 @@ export function resolveAnnualFarmTutorialStep(state: MatchState<QidahenCore>, st
         tooltipMaxWidth: 260,
         highlightTarget: region ? `qidahen-map-region-focus-${region.id}` : 'qidahen-turn-confirm',
         tooltipAnchorTarget: region ? 'qidahen-map-region-focus-name' : 'qidahen-turn-confirm',
-        recommendedTargets: region ? [region.id] : undefined,
-        avoidOverlapSelectors: [...(step.avoidOverlapSelectors ?? []), ...MAP_PROTECTION] };
+        recommendedTargets: region ? [region.id] : undefined };
 }

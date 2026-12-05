@@ -11,9 +11,7 @@ export function fitRegionObjects(
     populations: readonly PopulationPlacement[], sites: ReadonlyMap<string, PopulationSite>,
     width: number, height: number, reserved: readonly Rect[] = [],
     protectedTokenIds: ReadonlySet<string> = new Set(),
-    overlays: readonly (Rect & { excludeRegionId?: string })[] = [],
     collisionTokens: readonly QidahenMapToken[] = tokens,
-    overlayProtectedRegions?: ReadonlySet<string>,
 ): { tokens: readonly QidahenMapToken[]; callouts: readonly QidahenArmyCallout[]; populations: readonly PopulationPlacement[] } {
     let nextTokens = tokens.slice();
     let nextPopulations = populations.slice();
@@ -36,10 +34,6 @@ export function fitRegionObjects(
         const free = (point: { x: number; y: number }, half: number, margin: number) => rectangles.every(rect =>
             point.x + half + margin <= rect.left || point.x - half - margin >= rect.left + rect.width
             || point.y + half + margin <= rect.top || point.y - half - margin >= rect.top + rect.height)
-            && ((overlayProtectedRegions != null && !overlayProtectedRegions.has(population.regionId))
-                || overlays.filter(rect => rect.excludeRegionId !== population.regionId).every(rect =>
-                point.x + half + 2 <= rect.left || point.x - half - 2 >= rect.left + rect.width
-                || point.y + half + 2 <= rect.top || point.y - half - 2 >= rect.top + rect.height))
             && others.every(other => Math.abs(point.x - other.x) >= half + other.half + 2
                 || Math.abs(point.y - other.y) >= half + other.half + 2);
         let best: { army: { x: number; y: number }; population: { x: number; y: number }; size: number; score: number } | undefined;
@@ -88,8 +82,6 @@ export function fitRegionObjects(
             || point.x - half - 2 >= rect.left + rect.width || point.y + half + 2 <= rect.top || point.y - half - 2 >= rect.top + rect.height)
             && cityMarkers.every(rect => point.x + half + 6 <= rect.left || point.x - half - 6 >= rect.left + rect.width
                 || point.y + half + 6 <= rect.top || point.y - half - 6 >= rect.top + rect.height)
-            && ((overlayProtectedRegions != null && !overlayProtectedRegions.has(population.regionId)) || overlays.filter(rect => rect.excludeRegionId !== population.regionId).every(rect =>
-                point.x + half + 2 <= rect.left || point.x - half - 2 >= rect.left + rect.width || point.y + half + 2 <= rect.top || point.y - half - 2 >= rect.top + rect.height))
             && others.every(other => Math.abs(point.x - other.x) >= half + other.half + 5 || Math.abs(point.y - other.y) >= half + other.half + 5));
         const point = eligible.sort((a, b) => (a.x - site.anchor.x) ** 2 + (a.y - site.anchor.y) ** 2
             - ((b.x - site.anchor.x) ** 2 + (b.y - site.anchor.y) ** 2))[0];

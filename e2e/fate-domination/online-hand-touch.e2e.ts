@@ -1,5 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { initContext } from '../helpers/common';
+import { getGameServerBaseURL, initContext, seedMatchCredentials } from '../helpers/common';
 import { getMatchState, patchMatchState } from '../helpers/state-injection';
 import { createEvidenceScreenshotRun, getEvidenceScreenshotPathInDirectory, promoteEvidenceScreenshotRun } from '../framework/evidenceScreenshots';
 import { chooseFateIdentity } from './identitySelection';
@@ -8,15 +9,33 @@ import type { FateDominationCore } from '../../src/games/fate-domination/domain'
 
 async function enterFateOutpost(page: Page, context: BrowserContext) {
     await initContext(context, { skipImageGate: false });
-    await page.goto('/');
-    await page.locator('[data-game-id="fate-domination"] .platform-game-open').first().click();
-    await page.getByTestId('game-details-open-create-room').first().click();
-    const room = page.getByTestId('create-room-modal').last();
-    await room.getByRole('button', { name: '3人', exact: true }).click();
-    await room.getByRole('button', { name: /^加入 AI/ }).click();
-    await room.getByTestId('create-room-confirm-button').click();
-    await page.waitForURL(/\/play\/fate-domination\/match\/[^/?]+\?playerID=0/);
-    const matchId = decodeURIComponent(new URL(page.url()).pathname.split('/').at(-1)!);
+    // 本用例从在线选角开始，桌面与触控共用正式建房前置。
+    const guestId = `fate-touch-${randomUUID()}`;
+    const rooms = `${getGameServerBaseURL()}/games/fate-domination`;
+    const created = await context.request.post(`${rooms}/create`, { data: {
+        numPlayers: 3, playerName: '真人玩家', setupData: {
+            ownerKey: `guest:${guestId}`, ownerType: 'guest', guestId, enableAi: true,
+            seatControllers: { '0': { type: 'human' }, '1': { type: 'local-ai' }, '2': { type: 'local-ai' } },
+        },
+    } });
+    expect(created.ok()).toBe(true);
+    const { matchID: matchId, ownerCredentials } = await created.json() as { matchID: string; ownerCredentials: string };
+    expect(ownerCredentials).toBeTruthy();
+    await seedMatchCredentials(context, 'fate-domination', matchId, '0', ownerCredentials);
+    const aiCredentials: Record<string, string> = {};
+    for (const playerID of ['1', '2']) {
+        const response = await context.request.post(`${rooms}/${matchId}/claim-seat`, { data: { playerID, guestId, playerName: `AI 玩家 ${playerID}` } });
+        expect(response.ok()).toBe(true);
+        aiCredentials[playerID] = (await response.json()).playerCredentials;
+        expect(aiCredentials[playerID]).toBeTruthy();
+    }
+    await context.addInitScript(({ matchId: id, guestId: guest, aiCredentials: credentials }) => {
+        localStorage.setItem('guest_id', guest);
+        document.cookie = `bg_guest_id=${encodeURIComponent(guest)}; path=/; SameSite=Lax`;
+        localStorage.setItem(`match_ai_creds_${id}`, JSON.stringify(credentials));
+    }, { matchId, guestId, aiCredentials });
+    await page.goto(`/play/fate-domination/match/${matchId}?playerID=0`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('tab', { name: '御主', exact: true })).toBeVisible({ timeout: 45000 });
     const read = async () => await getMatchState(matchId, page) as MatchState<FateDominationCore>;
     await chooseFateIdentity(page, 'master', 'm_waver');
     await chooseFateIdentity(page, 'servant', 'servant-rider');
@@ -27,6 +46,7 @@ async function enterFateOutpost(page: Page, context: BrowserContext) {
 }
 
 test('受限桌面在线房：空手牌保留正式牌区，玩家详情不重复显示即时威力', async ({ page, context }, testInfo) => {
+    test.setTimeout(90000);
     await page.setViewportSize({ width: 1169, height: 719 });
     const { matchId, read } = await enterFateOutpost(page, context);
     const run = await createEvidenceScreenshotRun(testInfo, { requireChineseName: true, subdir: '在线代表态诊断' });
@@ -76,6 +96,7 @@ test('受限桌面在线房：空手牌保留正式牌区，玩家详情不重�
 test.describe('在线触控检视', () => {
     test.use({ viewport: { width: 936, height: 432 }, screen: { width: 936, height: 432 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
     test('真实长按、抬手和关闭不提前提交攻击', async ({ page, context }, testInfo) => {
+        test.setTimeout(90000);
         const { read } = await enterFateOutpost(page, context);
         const before = (await read()).core.players['0'];
         const hand = page.locator('[data-card-zone="hand"]').first();

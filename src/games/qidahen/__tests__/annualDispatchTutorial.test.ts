@@ -67,12 +67,12 @@ describe('年度教程按正式调度和战斗状态分支', () => {
 
     it('友方调度或全灭后无战斗状态时跳过战斗与战后步骤', () => {
         const { state } = fixture();
-        for (const step of createAnnualBattleTutorialSteps([])) expect(validateAnnualDispatchTutorialStep(state, step), step.id).toBe(false);
+        for (const step of createAnnualBattleTutorialSteps()) expect(validateAnnualDispatchTutorialStep(state, step), step.id).toBe(false);
     });
 
     it('对手应战与撤退只响应当前对手真实候选，玩家撤退交给玩家', () => {
         const { state } = fixture();
-        const steps = createAnnualBattleTutorialSteps([]);
+        const steps = createAnnualBattleTutorialSteps();
         const defender = steps.find(step => step.id === 'defender-response')!;
         const opponent = steps.find(step => step.id === 'opponent-retreat')!;
         const player = steps.find(step => step.id === 'player-retreat')!;
@@ -91,7 +91,7 @@ describe('年度教程按正式调度和战斗状态分支', () => {
 
     it('战术可选且战斗开始后等待动画；战后允许真实占领和撤回选项', () => {
         const { state } = fixture();
-        const steps = createAnnualBattleTutorialSteps([]);
+        const steps = createAnnualBattleTutorialSteps();
         const roll = steps.find(step => step.id === 'battle-roll')!;
         battle(state, 'tactics'); state.core.handCards = [];
         expect(validateAnnualDispatchTutorialStep(state, roll)).toBe(true);
@@ -168,7 +168,7 @@ it.each(['friendly', 'enemy', 'destroyed', 'no-dice', 'legacy-destroyed', 'legac
         : [mode.includes('no-dice') ? pieces.find(piece => piece.troopKind === 'artillery')! : pieces[0]];
     choose(chosenPieces.map(piece => piece.id));
     const target: TutorialStepSnapshot = { id: 'dispatch-target', content: 'target', requireAction: true, allowedCommands: [INTERACTION_COMMANDS.RESPOND] };
-    const manifest = { id: 'dispatch-pipeline-test', steps: [target, ...createAnnualBattleTutorialSteps([]), { id: 'done', content: 'done', infoStep: true }],
+    const manifest = { id: 'dispatch-pipeline-test', steps: [target, ...createAnnualBattleTutorialSteps(), { id: 'done', content: 'done', infoStep: true }],
         stepValidator: (match: MatchState<unknown>, step: TutorialStepSnapshot) => validateAnnualDispatchTutorialStep(match as MatchState<QidahenCore>, step) ?? true,
         resolveStep: (match: MatchState<unknown>, step: TutorialStepSnapshot) => resolveAnnualDispatchTutorialStep(match as MatchState<QidahenCore>, step) };
     send('SYS_TUTORIAL_START', { manifest }, '0');

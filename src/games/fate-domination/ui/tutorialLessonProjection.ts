@@ -47,9 +47,9 @@ export function describeFateTutorialAction(state: MatchState<FateDominationCore>
             const goal:FateLessonId = skill?.isMasterSkill ? 'masterAbility' : payload.targetCardId ? 'chariotTarget'
                 : String(payload.skillId).startsWith('sc_iskandar_1') ? 'riding' : 'actionAbility';
             const masterInput=player.masterId==='m_waver' && String(payload.skillId).split(':')[0]==='s3' ? `点击“调查”，再点亮起的玩家 ${Number(payload.targetPlayerId)+1} 头像。` : `点击“${skill?.name}”，为本轮攻击补充手牌。`;
-            const input = payload.targetCardId && skill ? `点击已打出的“${skill.name}”，再选地图上亮起的事件牌。`
-                : skill?.isMasterSkill ? masterInput : goal === 'riding' ? '点击已打出的“骑乘”，发动坐骑召唤。'
-                    : attack && location ? `点击已打出的“${resolveFateAttack(player,attack.id)?.definition.name}”，前往${location}。` : undefined;
+            const input = payload.targetCardId && skill ? `点击已打出的“${skill.name}”上方的「发动」，再选地图上亮起的事件牌。`
+                : skill?.isMasterSkill ? masterInput : goal === 'riding' ? '点击已打出的“骑乘”上方的「发动」，发动坐骑召唤。'
+                    : attack && location ? `点击已打出的“${resolveFateAttack(player,attack.id)?.definition.name}”上方的「发动」，前往${location}。` : undefined;
             const described=lesson(goal, input, skill?.isMasterSkill ? `fate-master-ability-${String(payload.skillId)}` : `fate-card-${String(payload.skillId)}`);
             // 行动能力不一定涉及移动，移动成本只属于急行这张卡的课程。
             if (goal === 'actionAbility' && attack?.definitionId !== 'cardSurveil') described.fateCopy.passages = [];

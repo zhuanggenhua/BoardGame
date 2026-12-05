@@ -76,7 +76,7 @@ const I18nSegment: React.FC<{
                         ) : (
                             <span
                                 key={`${paramKey}-${partIndex}-${pieceIndex}`}
-                                className="cursor-help underline decoration-dotted decoration-1 underline-offset-2"
+                                className="cursor-help border-b border-dashed border-current/75 hover:border-solid hover:border-current transition-colors"
                                 title={label}
                                 aria-label={label}
                             >

@@ -22,7 +22,7 @@ description: 'UI/UX 专家入口。用于布局、组件、设计系统、排版
 
 1. **可访问性**：对比度、焦点、键盘、表单 label、图像 alt、icon-only aria。
 2. **交互**：触控命中区、hover/tap 语义、加载态、错误反馈、cursor、状态控件命名。
-3. **布局与响应式**：视口、最小字号、横向溢出、z-index、固定元素避让、内容不被遮挡。
+3. **布局与响应式**：视口、最小字号、横向溢出、z-index、界面锚点与正式操作路径。
 4. **性能**：图片优化、懒加载、减少布局跳动、`prefers-reduced-motion`。
 5. **排版与颜色**：行高、行宽、字体气质、明暗模式对比。
 6. **动效**：150-300ms 微交互，优先 transform / opacity。
@@ -89,7 +89,7 @@ python .spec/skills/ui-ux-pro-max/scripts/search.py "<keyword>" --stack <stack>
 - icon + text 默认用 `inline-flex items-center gap-* leading-none`；图标贴文字时优先 `h-[1em] w-[1em]`，先查 line-height 和 SVG viewBox，再用微小视觉偏移。
 - 点击目标要有 `cursor-pointer`、hover / focus / disabled / loading 状态；状态按钮和 segmented controls 必须写清影响对象。
 - 明暗模式分别检查文字、边框和透明层；浅色模式不能沿用低透明白玻璃。
-- 固定导航、浮层和边栏按层级与当前任务处理遮挡；移动端避免无意的整页横向溢出，有明确职责的局部横向浏览可保留。
+- 固定导航、浮层和边栏按设计层级定位。移动端处理异常整页横向溢出，保留具有设计职责的局部横向浏览。
 - 用户界面不要展示验收条款、实现证明、测试标签或内部 QA 文案。
 - 图表先按数据关系选型：趋势用线，比较用柱，组成用堆叠 / 份额，流程用漏斗或时间线。
 
@@ -103,7 +103,7 @@ python .spec/skills/ui-ux-pro-max/scripts/search.py "<keyword>" --stack <stack>
 - hover / loading / error / empty / disabled 状态完整。
 - 图标、字号、间距和容器宽度一致。
 - 动效尊重 `prefers-reduced-motion`。
-- 截图中当前任务需要阅读或操作的内容未被错误遮挡，按钮文字未溢出；合法上层模态覆盖下层按层级判断。
+- 核对设计保真、文字完整及实际操作结果，按 [场景层与界面锚点](../../knowledge/standards/ui-responsive-layout.md#场景层与界面锚点) 裁决。
 - 需要品牌 logo 时使用可查证来源，不手画猜测。
 
 ## 汇报

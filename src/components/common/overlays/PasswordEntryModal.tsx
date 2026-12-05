@@ -1,3 +1,4 @@
+import { PlatformButton, PlatformDialogShell } from '../ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnimatePresence } from 'framer-motion';
@@ -53,7 +54,7 @@ export const PasswordEntryModal = ({
                         paddingLeft: 'max(1rem, var(--safe-area-left))',
                     }}
                 >
-                    <div
+                    <PlatformDialogShell
                         data-testid="room-password-modal"
                         data-platform-dialog="password"
                         className="bg-parchment-card-bg border border-parchment-card-border/50 shadow-parchment-card-hover rounded-sm w-full max-w-[20rem] sm:max-w-sm max-h-[var(--modal-max-height,var(--runtime-modal-max-height))] overflow-hidden text-center font-serif pointer-events-auto flex flex-col"
@@ -85,23 +86,23 @@ export const PasswordEntryModal = ({
                         </div>
 
                         <div className="shrink-0 flex items-center justify-center gap-3 border-t border-parchment-card-border/20 px-6 py-4 bg-parchment-card-bg">
-                            <button
+                            <PlatformButton variant="surface"
                                 onClick={handleClose}
                                 disabled={isLoading}
                                 className="px-4 py-2 text-xs sm:text-sm font-bold uppercase tracking-wider border border-parchment-card-border/50 text-parchment-base-text bg-parchment-card-bg hover:bg-parchment-base-bg transition-colors rounded-[4px]"
                             >
                                 {t('actions.cancel', 'Cancel')}
-                            </button>
-                            <button
+                            </PlatformButton>
+                            <PlatformButton variant="lime-3d"
                                 data-testid="room-password-confirm"
                                 onClick={handleConfirm}
                                 disabled={isLoading || !password.trim()}
                                 className="px-4 py-2 text-xs sm:text-sm font-bold uppercase tracking-wider bg-parchment-base-text text-parchment-card-bg hover:bg-parchment-brown transition-colors rounded-[4px] disabled:opacity-50"
                             >
                                 {isLoading ? t('button.processing') : t('actions.confirm', 'Confirm')}
-                            </button>
+                            </PlatformButton>
                         </div>
-                    </div>
+                    </PlatformDialogShell>
                 </ModalBase>
             )}
         </AnimatePresence>

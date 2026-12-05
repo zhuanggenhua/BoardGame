@@ -8,10 +8,42 @@ import { getMatchState, injectMatchState } from '../helpers/state-injection';
 
 export type FateState = MatchState<FateDominationCore>;
 
+export async function panFateMap(page: Page, dx: number, dy: number) {
+    const dragStart = await page.evaluate(({ dx, dy }) => {
+        const map = document.querySelector<HTMLElement>('.fd-runtime-map');
+        if (!map) return null;
+        const r = map.getBoundingClientRect();
+        let firstAvailable: { x: number; y: number } | null = null;
+        const minX = Math.max(80, r.left + 80), maxX = Math.min(innerWidth - 80, r.right - 80);
+        const minY = Math.max(80, r.top + 80), maxY = Math.min(innerHeight - 80, r.bottom - 80);
+        for (let y = minY; y < maxY; y += 36) {
+            for (let x = minX; x < maxX; x += 36) {
+                const hit = document.elementFromPoint(x, y);
+                if (hit && map.contains(hit) && !hit.closest('button, .fd-runtime-card, .fd-runtime-pawn, .fd-runtime-seat, .fd-self-dock')) {
+                    firstAvailable ??= { x, y };
+                    if (x + dx >= 24 && x + dx <= innerWidth - 24 && y + dy >= 24 && y + dy <= innerHeight - 24) {
+                        return { x, y, vw: innerWidth, vh: innerHeight };
+                    }
+                }
+            }
+        }
+        return firstAvailable && { ...firstAvailable, vw: innerWidth, vh: innerHeight };
+    }, { dx, dy });
+    if (!dragStart) return false;
+    await page.mouse.move(dragStart.x, dragStart.y);
+    await page.mouse.down();
+    const endX = Math.max(24, Math.min(dragStart.vw - 24, dragStart.x + dx));
+    const endY = Math.max(24, Math.min(dragStart.vh - 24, dragStart.y + dy));
+    await page.mouse.move(endX, endY, { steps: 16 });
+    await page.mouse.up();
+    return true;
+}
+
 /** 按真实玩家路径点击地图元素；若当前视口被前景手牌/HUD 覆盖，先拖动开放地图显露后再点击。 */
 export async function clickMapControl(page: Page, target: Locator) {
     await expect(target).toBeVisible({ timeout: 15000 });
-    const findHitOffset = () => target.evaluate(element => {
+    await expect(target).toBeEnabled();
+    const findHitPoint = () => target.evaluate(element => {
         const rect = element.getBoundingClientRect();
         if (rect.width <= 0 || rect.height <= 0) return null;
         for (const ry of [.5, .25, .75, .15, .85]) {
@@ -21,49 +53,27 @@ export async function clickMapControl(page: Page, target: Locator) {
                 if (vx < 2 || vy < 2 || vx > innerWidth - 2 || vy > innerHeight - 2) continue;
                 const hit = document.elementFromPoint(vx, vy);
                 if (hit === element || Boolean(hit && element.contains(hit))) {
-                    return { x: rect.width * rx, y: rect.height * ry };
+                    return { x: vx, y: vy };
                 }
             }
         }
         return null;
     });
-    let offset = await findHitOffset();
-    const panMap = async (dx: number, dy: number) => {
-        const dragStart = await page.evaluate(() => {
-            const map = document.querySelector<HTMLElement>('.fd-runtime-map');
-            if (!map) return null;
-            const r = map.getBoundingClientRect();
-            for (let y = Math.max(80, r.top + 80); y < Math.min(innerHeight - 80, r.bottom - 80); y += 36) {
-                for (let x = Math.max(80, r.left + 80); x < Math.min(innerWidth - 80, r.right - 80); x += 36) {
-                    const hit = document.elementFromPoint(x, y);
-                    if (hit && map.contains(hit) && !hit.closest('button, .fd-runtime-card, .fd-runtime-pawn, .fd-runtime-seat, .fd-self-dock')) {
-                        return { x, y, vw: innerWidth, vh: innerHeight };
-                    }
-                }
-            }
-            return null;
-        });
-        if (!dragStart) return false;
-        await page.mouse.move(dragStart.x, dragStart.y);
-        await page.mouse.down();
-        await page.mouse.move(Math.max(24, Math.min(dragStart.vw - 24, dragStart.x + dx)), Math.max(24, Math.min(dragStart.vh - 24, dragStart.y + dy)), { steps: 16 });
-        await page.mouse.up();
-        return true;
-    };
-    if (!offset) {
+    let point = await findHitPoint();
+    if (!point) {
         const box = await target.boundingBox();
         const vp = await page.evaluate(() => ({ vw: innerWidth, vh: innerHeight }));
         const cx = box ? box.x + box.width / 2 : vp.vw / 2;
         const cy = box ? box.y + box.height / 2 : vp.vh / 2;
         const dy = cy < vp.vh / 2 ? 220 : -240;
         const dx = cx < vp.vw * .35 ? 200 : cx > vp.vw * .55 ? -220 : 0;
-        await panMap(dx, dy);
-        offset = await findHitOffset();
-        if (!offset) {
-            await panMap(cx > vp.vw * .5 ? -260 : 260, dy);
-            offset = await findHitOffset();
+        await panFateMap(page, dx, dy);
+        point = await findHitPoint();
+        if (!point) {
+            await panFateMap(page, cx > vp.vw * .5 ? -260 : 260, dy);
+            point = await findHitPoint();
         }
-        if (!offset) {
+        if (!point) {
             const wheelSpot = await page.evaluate(() => {
                 const map = document.querySelector<HTMLElement>('.fd-runtime-map');
                 if (!map) return null;
@@ -79,13 +89,19 @@ export async function clickMapControl(page: Page, target: Locator) {
                 await page.mouse.move(wheelSpot.x, wheelSpot.y);
                 await page.mouse.wheel(0, -400);
                 const updated = await target.boundingBox();
-                if (updated) await panMap((vp.vw * .5) - (updated.x + updated.width / 2), (vp.vh * .4) - (updated.y + updated.height / 2));
-                offset = await findHitOffset();
+                if (updated) await panFateMap(page, (vp.vw * .5) - (updated.x + updated.width / 2), (vp.vh * .4) - (updated.y + updated.height / 2));
+                point = await findHitPoint();
             }
         }
     }
-    expect(offset, '拖动地图后仍未找到未受阻的地图点击点').not.toBeNull();
-    await target.click({ position: offset!, timeout: 8000 });
+    expect(point, '拖动地图后仍未找到未受阻的地图点击点').not.toBeNull();
+    // 命中检测给出视口坐标。locator.click 的局部坐标从内边距开始，会给贴近手牌的点再加边框偏移。
+    await page.mouse.move(point!.x, point!.y);
+    await expect.poll(() => target.evaluate((element, { x, y }) => {
+        const hit = document.elementFromPoint(x, y);
+        return hit === element || Boolean(hit && element.contains(hit));
+    }, point!), { message: '鼠标移到地图点击点后，该点仍须命中目标' }).toBe(true);
+    await page.mouse.click(point!.x, point!.y);
 }
 
 /** 正式联网房间只在入场前设定代表态，入场后的操作和读数走真实页面、游戏服。 */

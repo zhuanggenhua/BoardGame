@@ -1,3 +1,4 @@
+import { PlatformChip } from '../common/ui';
 import { useMemo } from 'react';
 import type { TFunction } from 'i18next';
 import type { GameManifestEntry } from '../../shared/gameManifest.types';
@@ -103,7 +104,7 @@ export function SetupOptionsFields({
                                         const selected = option.value === selectedValue;
                                         const optionLabel = resolveSetupLabel(option.labelKey);
                                         return (
-                                            <button
+                                            <PlatformChip
                                                 key={option.value}
                                                 type="button"
                                                 onClick={() => updateSelectField(fieldKey, option.value)}
@@ -116,7 +117,7 @@ export function SetupOptionsFields({
                                                 }`}
                                             >
                                                 <span>{optionLabel}</span>
-                                            </button>
+                                            </PlatformChip>
                                         );
                                     })}
                                 </div>
@@ -165,7 +166,7 @@ export function SetupOptionsFields({
                                 const optionLabel = resolveSetupLabel(option.labelKey);
 
                                 return (
-                                    <button
+                                    <PlatformChip
                                         key={option.value}
                                         type="button"
                                         onClick={() => toggleMultiSelectFieldValue(fieldKey, option.value)}
@@ -181,7 +182,7 @@ export function SetupOptionsFields({
                                         }`}
                                     >
                                         <span>{optionLabel}</span>
-                                    </button>
+                                    </PlatformChip>
                                 );
                             })}
                         </div>

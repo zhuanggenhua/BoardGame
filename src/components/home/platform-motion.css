@@ -25,10 +25,10 @@ html[data-home-entry-style="modern"] :is(.platform-details-close, [data-platform
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
  .platform-game-card:hover .platform-game-surface { transform: translateY(-6px) scale(1.05); box-shadow: 0 0 0 3px #d5ff00, 7px 10px 0 #000; }
  .platform-game-card:has(.platform-game-open:active) .platform-game-surface { transform: translateY(-1px) scale(1.01); box-shadow: 0 0 0 3px #d5ff00, 2px 3px 0 #000; }
- .platform-catalog-filters button:hover { background: #d5ff00; transform: translate(-2px, -2px); box-shadow: 4px 4px #000; }
- .platform-navigation button:hover, .platform-menu-close:hover, .platform-menu-trigger:hover { transform: translate(-2px, -2px); box-shadow: 4px 4px #ff008a; }
- html[data-home-entry-style="modern"] .platform-details-primary button:enabled:hover,
- html[data-home-entry-style="modern"] .platform-details-secondary button:enabled:hover { transform: translate(-2px, -3px); box-shadow: 7px 8px #000; }
+ .platform-catalog-filters button:hover { background: #d5ff00; border-color: #111214; box-shadow: 1px 1px 0px #111214; }
+ .platform-menu-close:hover, .platform-menu-trigger:hover { transform: translate(-1px, -1px); box-shadow: 2px 2px #d5ff00; }
+ html[data-home-entry-style="modern"] .platform-details-primary button:enabled:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0px #0b0c0e; }
+ html[data-home-entry-style="modern"] .platform-details-secondary button:enabled:hover { transform: translate(-1px, -1px); box-shadow: 2px 2px 0px #0b0c0e; }
  html[data-home-entry-style="modern"] :is(.platform-details-close, [data-platform-dialog] .platform-dialog-close):enabled:hover { background: #ff008a; color: #111; transform: translate(-2px, -2px); box-shadow: 4px 4px #111; }
  html[data-home-entry-style="modern"] .author-support-trigger:hover { transform: translateY(-3px) scale(1.04); }
  .platform-catalog-filters button:active:not(:focus-visible), .platform-navigation button:active:not(:focus-visible), .platform-menu-trigger:active:not(:focus-visible),

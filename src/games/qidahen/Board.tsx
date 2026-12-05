@@ -45,7 +45,6 @@ import { QidahenBattlePreparation } from './ui/QidahenBattlePreparation';
 import { QidahenBattleArena } from './ui/QidahenBattleArena';
 import { QidahenDispatchRoster } from './ui/QidahenDispatchRoster';
 import { QidahenArmyStackFaces } from './ui/QidahenArmyBlock';
-import { QIDAHEN_BATTLE_HUD_SELECTORS } from './ui/QidahenBattleRollOverlay';
 import { QidahenBattleReport } from './ui/QidahenBattleReport';
 import { useQidahenBattlePresentation } from './ui/useQidahenBattlePresentation';
 import { OptimizedImage } from '../../components/common/media/OptimizedImage';
@@ -91,7 +90,7 @@ import { layoutQidahenControlMarkers } from './ui/controlMarkerLayout';
 import { buildQidahenPopulationSites } from './ui/populationLayout';
 import { getArmyMapBounds, getArmyScreenScale, getArmyStackExtension, layoutQidahenFieldArmies, packExpandedArmiesWithinRegions } from './ui/fieldArmyLayout';
 import { fitRegionObjects } from './ui/regionObjectLayout';
-import { stackFieldArmies, groupCrowdedArmies, layoutOverflowArmyStacks, type ArmyGroupView } from './ui/armyGroupLayout';
+import { stackFieldArmies, groupCrowdedArmies, layoutOverflowArmyStacks } from './ui/armyGroupLayout';
 import { useOverflowArmyDialog } from './ui/useOverflowArmyDialog';
 import { QidahenOperationBanner } from './ui/QidahenOperationBanner';
 import { QidahenHandInteractionTray } from './ui/QidahenHandInteractionTray';
@@ -956,7 +955,6 @@ const MapToken: React.FC<{
     expandBeforeSelection?: boolean;
     inspectionView?: boolean;
     regionTitle?: string;
-    layoutProtected?: boolean;
     candidateRegion?: boolean;
     dispatchSource?: boolean;
     unitLevel?: number;
@@ -985,7 +983,6 @@ const MapToken: React.FC<{
     expandBeforeSelection = false,
     inspectionView = false,
     regionTitle,
-    layoutProtected = false,
     candidateRegion = false,
     dispatchSource = false,
     unitLevel,
@@ -1102,7 +1099,6 @@ const MapToken: React.FC<{
             data-qidahen-map-token-faction={token.faction}
             data-qidahen-map-token-region={token.regionId}
             data-qidahen-map-piece-id={token.pieceId}
-            data-qidahen-map-protected-token={layoutProtected ? "true" : undefined}
             data-qidahen-candidate-object={candidateRegion ? 'true' : undefined}
             data-qidahen-dispatch-source={dispatchSource ? 'true' : undefined}
             data-qidahen-map-token-troop-kind={isArmyToken ? token.troopKind : undefined}
@@ -1359,65 +1355,24 @@ const MapSceneLayer: React.FC<{
     const selectedRegionAnchorRef = React.useRef<HTMLDivElement>(null);
     const overlayCanvasRef = React.useRef<HTMLCanvasElement>(null);
     const resultFeedbackCanvasRef = React.useRef<HTMLCanvasElement>(null);
-    const resultFeedbackLabelRef = React.useRef<HTMLDivElement>(null);
     const hitmapRef = React.useRef<Uint8ClampedArray | null>(null);
     const runtimeRegionIdByPixelRef = React.useRef<Array<string | null> | null>(null);
     const lastSeasonSummaryRegionSnapshotRef = React.useRef<Map<string, number> | null>(null);
     const lastSeasonSummaryIdRef = React.useRef<string | null>(null);
     const [runtimeRegionOwnership, setRuntimeRegionOwnership] = React.useState<Array<string | null> | null>(null);
-    const [armyGroupView, setArmyGroupView] = React.useState<ArmyGroupView | null>(null);
     const [mapBaseScreenScale, setMapBaseScreenScale] = React.useState(MAP_COVER_SCALE);
     React.useLayoutEffect(() => {
         const measure = () => {
             const map = document.querySelector('[data-testid="qidahen-map-content"]')?.getBoundingClientRect();
-            const layer = document.querySelector('[data-testid="qidahen-map-layer"]')?.getBoundingClientRect();
-            if (!map || !layer || map.width <= 0 || map.height <= 0) return;
+            if (!map || map.width <= 0 || map.height <= 0) return;
             const baseScale = map.width / QIDAHEN_MAP_WIDTH / viewport.zoom;
             setMapBaseScreenScale(current => Math.abs(current - baseScale) < 0.0001 ? current : baseScale);
-            const toMap = (rect: { left: number; top: number; right: number; bottom: number }) => ({
-                left: (rect.left - map.left) * QIDAHEN_MAP_WIDTH / map.width,
-                top: (rect.top - map.top) * QIDAHEN_MAP_HEIGHT / map.height,
-                width: (rect.right - rect.left) * QIDAHEN_MAP_WIDTH / map.width,
-                height: (rect.bottom - rect.top) * QIDAHEN_MAP_HEIGHT / map.height,
-            });
-            const visible = toMap({ left: Math.max(0, layer.left), top: Math.max(0, layer.top),
-                right: Math.min(innerWidth, layer.right), bottom: Math.min(innerHeight, layer.bottom) });
-            const overlaySelectors = ['qidahen-player-float', 'qidahen-action-wheel', 'qidahen-hand-zone',
-                'qidahen-action-rail', 'qidahen-korea-zone', 'qidahen-chronology-zone', 'qidahen-draw-anchor',
-                'qidahen-discard-anchor', 'qidahen-wheel-recruit-train-selection'];
-            // 提示锚在兵牌上时由提示层避让对象，避免面板和提示互相追逐。
-            if (!tutorialMapTokenFocusId) overlaySelectors.push('tutorial-overlay-card');
-            const expandTrainingSelectionRect = (element: Element) => {
-                const rect = element.getBoundingClientRect();
-                if (rect.width <= 0 || rect.height <= 0) return null;
-                if (element.getAttribute('data-testid') === 'qidahen-wheel-recruit-train-selection') {
-                    return new DOMRect(rect.left - 28, rect.top - 28, rect.width + 56, rect.height + 56);
-                }
-                return rect;
-            };
-            const overlays = [...document.querySelectorAll(overlaySelectors.map(id => `[data-testid="${id}"]`).join(', '))]
-                .map(expandTrainingSelectionRect).filter((rect): rect is DOMRect => rect !== null).map(toMap);
-            // 手牌容器包含大片透明区；地图对象只避让实际露出的牌，而不是整个容器。
-            const preciseSelectors = overlaySelectors.filter(id => id !== 'qidahen-hand-zone')
-                .map(id => `[data-testid="${id}"]`).concat('[data-testid^="qidahen-hand-card-shell-"]');
-            const preciseOverlays = [...document.querySelectorAll(preciseSelectors.join(', '))]
-                .map(expandTrainingSelectionRect).filter((rect): rect is DOMRect => rect !== null).map(toMap);
-            // 当前决策兵牌和推荐标签属于对应地区；别的地区面板不得盖住它们，自己的面板不能把它们当障碍。
-            const protectedOverlays = Array.from(document.querySelectorAll('[data-testid="qidahen-map-tutorial-recommendation"], [data-qidahen-map-protected-token="true"]')).flatMap(element => {
-                const rect = element.getBoundingClientRect();
-                const regionId = element.closest('[data-qidahen-map-token-region]')?.getAttribute('data-qidahen-map-token-region');
-                return rect.width > 0 && rect.height > 0 && regionId ? [{ ...toMap(rect), excludeRegionId: regionId }] : [];
-            });
-            overlays.push(...protectedOverlays);
-            preciseOverlays.push(...protectedOverlays);
-            const next = { visible, overlays, preciseOverlays };
-            setArmyGroupView(current => JSON.stringify(current) === JSON.stringify(next) ? current : next);
         };
         measure();
         const frame = requestAnimationFrame(measure);
         window.addEventListener('resize', measure);
         return () => { cancelAnimationFrame(frame); window.removeEventListener('resize', measure); };
-    }, [viewport.zoom, viewport.panX, viewport.panY, tutorialStepId, tutorialMapTokenFocusId, core.wheelRecruitTrainProgress?.phase]);
+    }, [viewport.zoom]);
     const interiorSites = React.useMemo(() => runtimeRegionOwnership
         ? buildQidahenPopulationSites(runtimeRegionOwnership, QIDAHEN_MAP_WIDTH, QIDAHEN_MAP_HEIGHT, QIDAHEN_MAP_REGION_GEOMETRY)
         : new Map(), [runtimeRegionOwnership]);
@@ -1546,7 +1501,7 @@ const MapSceneLayer: React.FC<{
     const overflowTokenIds = React.useMemo(() => new Set(packedArmies.tokens.filter(token => token.regionId
         && overflowRegionSet.has(token.regionId) && compactedArmies.stackSizes.has(token.id)).map(token => token.id)),
         [packedArmies.tokens, overflowRegionSet, compactedArmies.stackSizes]);
-    const visibleBaseArmyLayout = React.useMemo(() => {
+    const armyLayout = React.useMemo(() => {
         const overflow = layoutOverflowArmyStacks(packedArmies.tokens, overflowTokenIds, interiorSites,
             QIDAHEN_MAP_WIDTH, QIDAHEN_MAP_HEIGHT, stackAccessoryTokenIds);
         const unresolved = new Set(overflow.unresolvedRegionIds);
@@ -1555,21 +1510,8 @@ const MapSceneLayer: React.FC<{
         const visibleIds = new Set(visible.map(token => token.id));
         const callouts = packedArmies.callouts.filter(callout => visibleIds.has(callout.tokenId)
             && (!overflowTokenIds.has(callout.tokenId) || unresolved.has(originalTokens.get(callout.tokenId)?.regionId ?? '')));
-        return groupCrowdedArmies(visible, callouts, interiorSites, QIDAHEN_MAP_WIDTH, QIDAHEN_MAP_HEIGHT, null, stackAccessoryTokenIds);
+        return groupCrowdedArmies(visible, callouts, interiorSites, QIDAHEN_MAP_WIDTH, QIDAHEN_MAP_HEIGHT, stackAccessoryTokenIds);
     }, [packedArmies.tokens, overflowTokenIds, interiorSites, packedArmies.callouts, stackAccessoryTokenIds]);
-    const protectedMapRegionIdsKey = [...mapSelectionCandidateIds, ...battleProtectedRegionIds].join('|');
-    const armyLayout = React.useMemo(() => {
-        if (!armyGroupView) return visibleBaseArmyLayout;
-        const overlap = (a: { left: number; top: number; width: number; height: number }, b: { left: number; top: number; width: number; height: number }) =>
-            a.left < b.left + b.width && a.left + a.width > b.left && a.top < b.top + b.height && a.top + a.height > b.top;
-        const needsReflow = visibleBaseArmyLayout.groups.some(group => {
-            const view = armyGroupView.visible;
-            const visible = group.left >= view.left && group.top >= view.top && group.left + group.width <= view.left + view.width && group.top + group.height <= view.top + view.height;
-            return overlap(group, view) && (!visible || armyGroupView.overlays.some(rect => rect.excludeRegionId !== group.regionId && overlap(group, rect)));
-        });
-        return needsReflow ? groupCrowdedArmies(visibleBaseArmyLayout.tokens, visibleBaseArmyLayout.callouts, interiorSites, QIDAHEN_MAP_WIDTH, QIDAHEN_MAP_HEIGHT,
-            { ...armyGroupView, protectedRegionIds: protectedMapRegionIdsKey.split('|').filter(Boolean) }, stackAccessoryTokenIds) : visibleBaseArmyLayout;
-    }, [armyGroupView, visibleBaseArmyLayout, interiorSites, protectedMapRegionIdsKey, stackAccessoryTokenIds]);
     const baseMapTokens = armyLayout.tokens;
     const populationReservedAreas = React.useMemo(() => [
         ...armyLayout.groups,
@@ -1596,11 +1538,8 @@ const MapSceneLayer: React.FC<{
     const regionObjectLayout = React.useMemo(() => fitRegionObjects(baseMapTokens, armyLayout.callouts, basePopulationPlacements,
         interiorSites, QIDAHEN_MAP_WIDTH, QIDAHEN_MAP_HEIGHT, populationReservedAreas,
         new Set([...stackAccessoryTokenIds, ...populationObstacles.filter((token, index) => token.size !== baseMapTokens[index].size).map(token => token.id)]),
-        armyGroupView?.preciseOverlays ?? [], populationObstacles,
-        new Set([...mapSelectionCandidateIds.flatMap(expandRuntimeRegionIds), ...battleProtectedRegionIds, ...expandedRegions,
-            ...(tutorialRegionFocus ? [tutorialRegionFocus.regionId] : []), ...(core.explicitRegionId ? [core.explicitRegionId] : [])])),
-        [baseMapTokens, armyLayout.callouts, basePopulationPlacements, interiorSites, populationReservedAreas, populationObstacles, armyGroupView, stackAccessoryTokenIds,
-            mapSelectionCandidateIds, battleProtectedRegionIds, expandedRegions, tutorialRegionFocus, core.explicitRegionId, expandRuntimeRegionIds]);
+        populationObstacles),
+        [baseMapTokens, armyLayout.callouts, basePopulationPlacements, interiorSites, populationReservedAreas, populationObstacles, stackAccessoryTokenIds]);
     const mapTokens = regionObjectLayout.tokens;
     const populationPlacements = regionObjectLayout.populations;
     const [hoveredRegionId, setHoveredRegionId] = React.useState<string | null>(null);
@@ -1719,34 +1658,6 @@ const MapSceneLayer: React.FC<{
 
     const battleRegionIdsKey = battleProtectedRegionIds.join('|');
     const mapFocusCandidateIdsKey = [...new Set([...mapSelectionCandidateIds, ...contextRegionIds])].join('|');
-    // 教程卡只避开当前合法地区蒙版内的实际面积，避免整张地图或地区外接矩形成为障碍。
-    const candidateProtectionRects = React.useMemo(() => {
-        // 外交候选横跨大半张地图；保留候选标记可辨可点，但不能把所有土地都当成提示禁区。
-        if (!tutorialStepId || tutorialStepId === 'diplomacy-target' || !runtimeRegionOwnership || mapSelectionCandidateIds.length === 0) return [];
-        const allowed = new Set(mapSelectionCandidateIds.flatMap(expandRuntimeRegionIds));
-        const result: Array<{ x: number; y: number; width: number; height: number }> = [];
-        const size = 12;
-        // 逐像素检查候选蒙版，再按行合并相邻网格；边界不会因采样遗漏而被提示卡压住。
-        for (let y = 0; y < QIDAHEN_MAP_HEIGHT; y += size) {
-            let start = -1;
-            const height = Math.min(size, QIDAHEN_MAP_HEIGHT - y);
-            for (let x = 0; x <= QIDAHEN_MAP_WIDTH; x += size) {
-                const width = Math.min(size, QIDAHEN_MAP_WIDTH - x);
-                let occupied = false;
-                for (let py = y; !occupied && py < y + height; py++) {
-                    for (let px = x; px < x + width; px++) {
-                        const regionId = runtimeRegionOwnership[py * QIDAHEN_MAP_WIDTH + px];
-                        if (regionId && allowed.has(regionId)) { occupied = true; break; }
-                    }
-                }
-                if (occupied && start < 0) start = x;
-                if (!occupied && start >= 0) { result.push({ x: start, y, width: x - start, height }); start = -1; }
-            }
-            if (start >= 0) result.push({ x: start, y, width: QIDAHEN_MAP_WIDTH - start, height });
-        }
-        return result;
-    }, [tutorialStepId, runtimeRegionOwnership, mapSelectionCandidateIds, expandRuntimeRegionIds]);
-    // 同一正式命中蒙版提供布局范围，提示不能只避开被推荐的地区。
     const layoutRegionBounds = React.useMemo(() => runtimeRegionOwnership
         ? [...new Set([battleRegionIdsKey, mapFocusCandidateIdsKey].join('|').split('|').filter(Boolean))].flatMap(regionId => {
             const bounds = getQidahenRuntimeRegionBounds(runtimeRegionOwnership, QIDAHEN_MAP_WIDTH, QIDAHEN_MAP_HEIGHT, expandRuntimeRegionIds(regionId));
@@ -1963,26 +1874,6 @@ const MapSceneLayer: React.FC<{
         );
     }, [activeResultFeedback?.regionId, runtimeRegionOwnership, maskVersion]);
 
-    React.useLayoutEffect(() => {
-        const label = resultFeedbackLabelRef.current;
-        if (!label) return;
-        const avoidPlayerRail = () => {
-            label.style.top = '-92px';
-            const labelRect = label.getBoundingClientRect();
-            const railRect = document.querySelector('[data-testid="qidahen-player-float"]')?.getBoundingClientRect();
-            if (!railRect || label.offsetHeight <= 0) return;
-            const overlaps = labelRect.left < railRect.right && labelRect.right > railRect.left
-                && labelRect.top < railRect.bottom && labelRect.bottom > railRect.top;
-            if (overlaps) {
-                const scale = labelRect.height / label.offsetHeight;
-                label.style.top = `${-92 + (railRect.bottom + 8 - labelRect.top) / scale}px`;
-            }
-        };
-        avoidPlayerRail();
-        window.addEventListener('resize', avoidPlayerRail);
-        return () => window.removeEventListener('resize', avoidPlayerRail);
-    }, [activeResultFeedback?.resultId, viewport.zoom, viewport.panX, viewport.panY]);
-
     const selectedRegion = core.explicitRegionId
         ? core.regions.find((region) => region.id === core.explicitRegionId)
         : undefined;
@@ -2027,13 +1918,19 @@ const MapSceneLayer: React.FC<{
     }), [viewport.panX, viewport.panY, viewport.zoom]);
 
     const handleControlledViewportChange = React.useCallback((nextViewport: ZoomPanViewportState) => {
-        setHoveredRegionId(null);
-        onViewportChange(clampManualMapViewport({
+        const clampedNext = clampManualMapViewport({
             zoom: nextViewport.zoomLevel,
             panX: nextViewport.position.x,
             panY: nextViewport.position.y,
-        }));
-    }, [onViewportChange]);
+        });
+        if (
+            Math.abs(clampedNext.zoom - viewport.zoom) >= 0.005
+            || Math.hypot(clampedNext.panX - viewport.panX, clampedNext.panY - viewport.panY) >= 1
+        ) {
+            setHoveredRegionId(null);
+        }
+        onViewportChange(clampedNext);
+    }, [onViewportChange, viewport.panX, viewport.panY, viewport.zoom]);
 
     const handlePixiViewportChange = React.useCallback((nextViewport: MapViewportState) => {
         setHoveredRegionId(null);
@@ -2640,10 +2537,6 @@ const MapSceneLayer: React.FC<{
                             expandBeforeSelection={!individual && !!token.regionId && overflowRegionSet.has(token.regionId)
                                 && !(choosingDispatchSource && mapSelectionCandidateIds.includes(token.regionId))}
                             unitLevel={(token.pieceId ? piecesById.get(token.pieceId)?.level : undefined) ?? turnUnitLevels?.get(token.id)}
-                            layoutProtected={pendingCommittedSelectable || formalPieceSelected || grantPardonSourceSelectable || grantPardonSourceSelected
-                                || pincerAdvanceChoice != null || instigateDefectionChoice != null || wuzhenChaohaChoice != null
-                                || (token.regionId != null && (currentMapReadingRegionIds.includes(token.regionId)
-                                    || (token.type === 'control' && mapSelectionCandidateIds.some(id => expandRuntimeRegionIds(id).includes(token.regionId!)))))}
                             revealFront={shouldRevealQidahenMapArmyToken(token, currentFactionId, revealedBattleRegionIds)}
                             tutorialRecommended={formalPieceSelectable && token.pieceId != null && tutorialRecommendedPieceIds.includes(token.pieceId)}
                             regionChoice={token.regionId && (armyLayout.callouts.some(callout => callout.tokenId === token.id)
@@ -2930,9 +2823,6 @@ const MapSceneLayer: React.FC<{
                             vectorEffect="non-scaling-stroke" />
                     </svg>;
                 }) : null}
-                {candidateProtectionRects.map(({ x, y, width, height }) => <div key={`${x}-${y}`} aria-hidden="true"
-                    data-qidahen-map-candidate-protection="true" className="pointer-events-none absolute"
-                     style={{ left: x, top: y, width, height }} />)}
                 {layoutRegionBounds.map(({ regionId, bounds }) => (
                     <div key={regionId} data-testid={`qidahen-map-region-space-${regionId}`}
                         data-qidahen-battle-region-space={battleProtectedRegionIds.includes(regionId) ? regionId : undefined}
@@ -2942,10 +2832,10 @@ const MapSceneLayer: React.FC<{
                             : tutorialRegionFocus && turnSelectedRegionId === regionId && tutorialRegionFocus.regionId !== regionId ? selectedRegionAnchorRef : undefined}
                         className="pointer-events-none absolute" style={bounds} aria-hidden="true">
                         {regionId === core.postBattleSelection?.targetRuntimeRegionId ? <QidahenTutorialRegionLabel
-                            anchorRef={postBattleRegionAnchorRef} objects={mapTokens} viewport={viewport} regionId={regionId}
+                            anchorRef={postBattleRegionAnchorRef} viewport={viewport} regionId={regionId}
                             name={core.postBattleSelection.targetRegionName} /> : null}
                         {tutorialRegionFocus && turnSelectedRegionId === regionId && tutorialRegionFocus.regionId !== regionId
-                            ? <QidahenTutorialRegionLabel anchorRef={selectedRegionAnchorRef} objects={mapTokens} viewport={viewport} regionId={regionId}
+                            ? <QidahenTutorialRegionLabel anchorRef={selectedRegionAnchorRef} viewport={viewport} regionId={regionId}
                                 testId="qidahen-map-selected-region-name" name={t('board.map.selectedRegion', { region: core.regions.find(region => region.id === regionId)?.name ?? '' })} /> : null}
                     </div>
                 ))}
@@ -2962,7 +2852,6 @@ const MapSceneLayer: React.FC<{
                     >
                         <QidahenTutorialRegionLabel
                             anchorRef={tutorialRegionAnchorRef}
-                            objects={mapTokens}
                             viewport={viewport}
                             regionId={tutorialRegionFocus.regionId}
                             visuallyHidden={turnDispatchSourceRegionId === tutorialRegionFocus.regionId}
@@ -3051,7 +2940,6 @@ const MapSceneLayer: React.FC<{
                             {showStandardMapResultFeedback ? <div
                                 className="pointer-events-none absolute left-1/2 top-[-92px] -translate-x-1/2 whitespace-nowrap rounded border-[3px] border-[#fff0b0] bg-[rgba(61,35,13,0.94)] px-3 py-2 text-[15px] font-black tracking-wide text-[#fff4c9] shadow-[0_4px_14px_rgba(42,23,6,0.72)]"
                                 data-testid="qidahen-map-result-feedback-text"
-                                ref={resultFeedbackLabelRef}
                             >
                                 {core.actionWheelPosition === 'wheel-military-farm' ? `+${troopDelta}` : t('board.map.regionTroopChange', {
                                     regionName: resultRegion.name,
@@ -3218,7 +3106,11 @@ const MapSceneLayer: React.FC<{
                     data-tutorial-id={tutorialMapTargetRegionId ? 'qidahen-map-target-song-jin' : undefined}
                     onPointerMove={handlePointerMove}
                     onPointerLeave={(event) => {
-                        if (event.pointerType === 'mouse' && !regionTipHoverLockRef.current) {
+                        if (
+                            event.pointerType === 'mouse'
+                            && !regionTipHoverLockRef.current
+                            && !(event.relatedTarget instanceof Element && event.relatedTarget.closest('[data-testid="qidahen-map-region-tip"]'))
+                        ) {
                             setHoveredRegionId(null);
                         }
                     }}
@@ -3969,7 +3861,7 @@ const ActionsZone: React.FC<{
     onReturnToWheel?: () => void;
     isTutorialCommandAllowed?: (commandType: string, targetId?: string) => boolean;
 }> = ({ core, canRespondToBattle, battlePresentation, primaryStageMode, isTutorialActive, tutorialStepId, tutorialInfoStepActive, tutorialHighlightTarget, tutorialAllowedTargets, tutorialRecommendedTargets, tutorialHighlightsSeasonSummary, actionPaymentPreviewVisible, handLimitDiscardSelection, internalDispatchSelection, recruitSelection, grantPardonSelection, maShiTradeSelection, khanEdictSelection, diplomacySelection, driveTigerConsentSelection,  wheelDispatchSelection, pendingTargetAction, postBattleSelection, onExecuteAction, onSelectRegion, onResolveRecruitChoice, onResolveGrantPardonChoice, selectedGaoDiChoiceId, onResolveGaoDiDispatch, selectedInternalDispatchChoiceId, onResolveInternalDispatch, onClearInternalDispatchChoice, onResolveMaShiTradeChoice, onResolveKhanEdictChoice, onResolveDiplomacyChoice, onResolveDriveTigerConsent,    pendingCommittedTroops, onSelectPendingCommittedTroops, onResolvePendingAction, selectedTacticCard = null, onPlaySelectedTacticCard, onClearSelectedTacticCard, onResolvePincerAdvance, onCancelPincerAdvance, onResolveInfantryCavalryCombined, onCancelInstigateDefection, onCancelWuzhenChaoha, onResolvePostBattleDecision, onResolveWheelRecruitTrainChoice, onReturnToWheel, isTutorialCommandAllowed }) => {
-    const { animationComplete, isPendingAnimation, previousStep } = useTutorial();
+    const { animationComplete, isPendingAnimation } = useTutorial();
     React.useEffect(() => {
         if (isPendingAnimation && battlePresentation.rolls && !battlePresentation.active) animationComplete();
     }, [isPendingAnimation, battlePresentation.active, battlePresentation.rolls, animationComplete]);
@@ -4180,11 +4072,6 @@ const ActionsZone: React.FC<{
             ) : null}
             <QidahenRecruitTrainingPanel core={core} onChoose={onResolveWheelRecruitTrainChoice}
                 recommendedChoiceId={isTutorialActive ? tutorialAllowedTargets?.[0] : undefined}
-                onTutorialPrevious={isTutorialActive && tutorialStepId === 'training-practice'
-                    && (core.wheelRecruitTrainProgress?.phase === 'choose-action'
-                        || core.wheelRecruitTrainProgress?.phase === 'choose-recruit-target'
-                        || core.wheelRecruitTrainProgress?.phase === 'choose-training-target'
-                        || core.wheelRecruitTrainProgress?.phase === 'extra-training-target') ? previousStep : undefined}
                 canChoose={id => isTutorialCommandAllowed?.(QIDAHEN_COMMANDS.RESOLVE_WHEEL_RECRUIT_TRAIN_CHOICE, id) ?? true} />
             {!hasMilitaryFarmMapFeedback && !hideWheelRecruitTrainSummary && (!isTutorialActive || tutorialHighlightsSeasonSummary) && (!suppressPassiveActionContext || tutorialHighlightsSeasonSummary) && (!tutorialInfoStepActive || tutorialHighlightsSeasonSummary) && core.lastSeasonSummary ? (
                 <div
@@ -5283,7 +5170,6 @@ const HandZone: React.FC<{
     playerID: string | null;
     locale?: string;
     mapTargetSelectionActive?: boolean;
-    maintenanceFortificationId?: string | null;
     guidedHandCardId?: string | null;
     actionPaymentPreviewVisible: boolean;
     selectedPaymentCardIds: string[];
@@ -5316,7 +5202,6 @@ const HandZone: React.FC<{
     playerID,
     locale,
     mapTargetSelectionActive = false,
-    maintenanceFortificationId = null,
     guidedHandCardId,
     actionPaymentPreviewVisible,
     selectedPaymentCardIds,
@@ -5400,9 +5285,7 @@ const HandZone: React.FC<{
             <div
                 className="pointer-events-auto absolute"
                 data-testid="qidahen-draw-anchor"
-                style={maintenanceFortificationId === 'outer-wall'
-                    ? { bottom: 222, left: `calc(${deckInsetX}px - var(--qidahen-mobile-edge-pull, 0px))`, transform: 'scale(0.88)', transformOrigin: 'bottom left' }
-                    : { bottom: deckBottom, left: `calc(${deckInsetX}px - var(--qidahen-mobile-edge-pull, 0px))` }}
+                style={{ bottom: deckBottom, left: `calc(${deckInsetX}px - var(--qidahen-mobile-edge-pull, 0px))` }}
             >
                 <DeckStack
                     src={CARD_BACK_BY_FACTION[currentFactionId]}
@@ -6904,34 +6787,12 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
         if (focusKey && mapFocusBounds?.focusKey !== focusKey) {
             return;
         }
-        // 战斗镜头只需保护当前参战信息和最高层入口；手牌、轮盘等非当前决策不应阻止地图取景。
-        const selectors = turnInput.maintenanceFortificationId && getQidahenFortificationGeometry(turnInput.maintenanceFortificationId) ? [
-            '[data-testid="qidahen-player-float"]', '[data-testid^="qidahen-hand-card-shell-"]',
-            '[data-testid="qidahen-turn-choice"]', '[data-testid="tutorial-overlay-card"]',
-            '[data-testid="qidahen-action-wheel"]', '[data-testid="qidahen-map-viewport-controls"]',
-            '[data-testid="fab-menu"]', '[data-testid="qidahen-draw-anchor"]', '[data-testid="qidahen-discard-anchor"]',
-            '[data-testid="qidahen-chronology-zone"]', '[data-testid="qidahen-korea-zone"]',
-        ] : battlePresentation.active ? QIDAHEN_BATTLE_HUD_SELECTORS.filter(selector =>
-            selector === '[data-testid="qidahen-player-float"]' || selector === '[data-testid="fab-menu"]'
-            || selector === '[data-testid^="qidahen-hand-card-shell-"]') : [
-            '[data-testid="qidahen-player-float"]', '[data-testid="qidahen-hand-zone"]',
-            '[data-testid="qidahen-hand-interaction-tray"] > div', '[data-testid="qidahen-action-slot"] > *', '[data-testid="qidahen-turn-choice"]',
-            '[data-testid="qidahen-dispatch-roster"]',
-            '[data-testid="qidahen-action-wheel"]', '[data-testid="qidahen-map-viewport-controls"]',
-            '[data-ui-role="qidahen-hand-magnify-viewport"]', '[data-testid="fab-menu"]',
-            '[data-testid="qidahen-draw-anchor"]', '[data-testid="qidahen-discard-anchor"]',
-            '[data-testid="qidahen-chronology-zone"]',
-            '[data-testid="qidahen-korea-zone"]',
-        ];
         const fitViewport = () => {
             if (!battlePresentation.active && manuallyAdjustedScopeRef.current === manualViewportScope) return;
-            const hudRects = selectors.flatMap(selector => Array.from(document.querySelectorAll(selector)))
-                .map(element => element.getBoundingClientRect()).filter(rect => rect.width > 0 && rect.height > 0);
-            // 实体选择不抢回玩家镜头；同层遮挡真实变化时仍须重新取景。
-            const requestKey = JSON.stringify({ target: autoFocusMapTargetKey, width: window.innerWidth,
-                height: window.innerHeight,
-                unitChoice: turnInput.pieceIds.length > 0,
-                bounds: mapFocusBounds, hud: hudRects.map(rect => [rect.left, rect.top, rect.width, rect.height]) });
+            const requestKey = JSON.stringify({
+                target: autoFocusMapTargetKey, width: window.innerWidth, height: window.innerHeight,
+                unitChoice: turnInput.pieceIds.length > 0, bounds: mapFocusBounds,
+            });
             if (activeAutoFocusKeyRef.current === requestKey) return;
             let viewport: QidahenMapViewport | null = null;
             if (mapFocusBounds) {
@@ -6939,8 +6800,6 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
                 if (!mapRect || mapRect.width <= 0 || mapRect.height <= 0) return;
                 const scaleX = STAGE_WIDTH / mapRect.width;
                 const scaleY = STAGE_HEIGHT / mapRect.height;
-                const protectedRects = hudRects.map(rect => ({ left: (rect.left - mapRect.left) * scaleX, top: (rect.top - mapRect.top) * scaleY,
-                        width: rect.width * scaleX, height: rect.height * scaleY }));
                 const focusOptions = { region: mapFocusBounds,
                     visibleRect: {
                         left: Math.max(0, -mapRect.left) * scaleX, top: Math.max(0, -mapRect.top) * scaleY,
@@ -6948,7 +6807,6 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
                         height: (Math.min(window.innerHeight, mapRect.bottom) - Math.max(0, mapRect.top)) * scaleY,
                     },
                     mapOrigin: { x: MAP_COVER_LEFT, y: MAP_COVER_TOP }, mapScale: MAP_COVER_SCALE,
-                    protectedRects: core.postBattleSelection && !battlePresentation.active ? [] : protectedRects,
                     padding: 8 * Math.max(scaleX, scaleY), reservedLabelHeight: 24 * scaleY,
                     preferredZoom: turnInput.step !== 'dispatch-troops' && turnInput.pieceIds.length > 0 ? Math.max(3.35, selectionEntryMapZoom.current)
                         : tutorialStep?.content?.endsWith('farm-target-dynamic') ? 1.6
@@ -6961,7 +6819,7 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
                 const wall = getQidahenFortificationGeometry(turnInput.maintenanceFortificationId);
                 viewport = wall ? focusQidahenMapPolyline({ ...focusOptions, points: wall.points, mapPadding: { x: 12, y: 20 } })
                     : focusQidahenMapRegion(focusOptions);
-                // 靠地图边缘的大地区不能整片避开 HUD 时，以真实点击锚点及其控制章取景。
+                // 大地区无法完整入镜时，以真实点击锚点及其控制章取景。
                 if (!viewport && tutorialRegionFocus) {
                     const point = getQidahenRuntimeRegionAnchorTargetPoint(tutorialRegionFocus.regionId);
                     if (point) viewport = focusQidahenMapRegion({ ...focusOptions,
@@ -6986,26 +6844,16 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
         fitViewport();
         if (!focusKey) return;
         const observer = new ResizeObserver(fitViewport);
-        for (const selector of ['[data-testid="qidahen-map-layer"]', ...selectors]) {
-            document.querySelectorAll(selector).forEach(element => observer.observe(element));
-        }
+        const mapLayer = document.querySelector('[data-testid="qidahen-map-layer"]');
+        if (mapLayer) observer.observe(mapLayer);
         let resizeFrame = 0;
         const fitAfterResize = () => {
             cancelAnimationFrame(resizeFrame);
             resizeFrame = requestAnimationFrame(fitViewport);
         };
-        // 支付托盘通过portal随当前事务挂载；必须纳入同层取景，不能只观察旧节点。
-        const hudObserver = new MutationObserver(records => {
-            const changedHud = records.some(record => [...record.addedNodes, ...record.removedNodes].some(node => node instanceof Element
-                && selectors.some(selector => node.matches(selector) || node.querySelector(selector))));
-            if (!changedHud) return;
-            for (const selector of selectors) document.querySelectorAll(selector).forEach(element => observer.observe(element));
-            fitAfterResize();
-        });
-        hudObserver.observe(document.body, { childList: true, subtree: true });
         window.addEventListener('resize', fitAfterResize);
         return () => {
-            observer.disconnect(); hudObserver.disconnect();
+            observer.disconnect();
             window.removeEventListener('resize', fitAfterResize);
             cancelAnimationFrame(resizeFrame);
         };
@@ -7362,7 +7210,6 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
                 playerID={playerID}
                 locale={locale}
                 mapTargetSelectionActive={mapTargetSelectionActive}
-                maintenanceFortificationId={turnInput.maintenanceFortificationId}
                 guidedHandCardId={isTutorialActive ? core.handCards.find(card => matchesQidahenTutorialHandCard(card, tutorialStep?.recommendedTargets ?? tutorialStep?.allowedTargets))?.id ?? null : null}
                 actionPaymentPreviewVisible={actionPaymentPreviewVisible}
                 selectedPaymentCardIds={core.selectedPaymentCardIds}

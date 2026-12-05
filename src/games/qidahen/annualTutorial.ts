@@ -22,39 +22,22 @@ const SELF_EXPLANATORY_INPUTS = new Set([
 const response = (optionId: string, playerId: string): TutorialAiAction => ({ commandType: SYS, playerId, payload: { optionId }, waitForBoardSyncAfter: true });
 const freeMove = (playerId: string): TutorialAiAction => ({ commandType: 'EXECUTE_WHEEL_MOVE', playerId, payload: { moveId: 'move-1-free' }, waitForBoardSyncAfter: true });
 const emptyTurn = (playerId: string): TutorialAiAction[] => [freeMove(playerId), response('finish-slot', playerId), response('skip-hand', playerId)];
-// 同层界面负责固定阅读与输入，地图中的无关单位不参与其空间排布。
-const HUD_PROTECTION = ['[data-testid="qidahen-faction-actions"]', '[data-testid="qidahen-action-slot"] > *', '[data-testid="qidahen-turn-choice"]', '[data-testid^="qidahen-hand-card-shell-"]', '[data-qidahen-hand-scroll-face]', '[data-fab-id="chat"]',
-    '[data-testid="qidahen-hand-interaction-tray"]', '[data-testid="qidahen-confirm-tactic-card"]', '[data-testid="qidahen-post-battle-selection"]',
-    '[data-testid="qidahen-player-float"]', '[data-testid="qidahen-action-wheel"]',
-    '[data-testid="qidahen-chronology-zone"]', '[data-testid="qidahen-korea-zone"]',
-    '[data-testid="qidahen-draw-anchor"]', '[data-testid="qidahen-discard-anchor"]', '[data-testid="qidahen-tactic-card-selection-panel"]'];
-// 仅保留正式UI已标记的当前来源、目标、全部候选、交战与维护上下文。
-const CURRENT_MAP_TASK_PROTECTION = ['[data-qidahen-map-protected-token="true"]', '[data-qidahen-map-protected-population="true"]',
-    '[data-pending-committed-selectable="true"] [data-qidahen-dispatch-group-controls="true"]',
-    '[data-testid="qidahen-map-tutorial-recommendation"]', '[data-qidahen-army-group-region]', '[data-testid="qidahen-map-region-focus-name"]', '[data-qidahen-map-context-space]', '[data-qidahen-fortification-context]'];
-const PROTECTED_UI = [...HUD_PROTECTION, ...CURRENT_MAP_TASK_PROTECTION];
-
 const action = (id: string, command: string, event: string, highlightTarget: string, match?: Record<string, unknown>, extra: Partial<TutorialStep> = {}): TutorialStep => ({
     id, content: `game-qidahen:tutorial.annual.steps.${id}`, requireAction: true, hideActionHint: true,
     highlightTarget, position: 'left', tooltipMaxWidth: 310,
-    avoidOverlapSelectors: PROTECTED_UI,
     allowedCommands: [command], advanceOnEvents: [{ type: event, ...(match ? { match } : {}) }], ...extra,
 });
 const choice = (id: string, fromStep: string, targets: string[], highlightTarget = 'qidahen-turn-confirm', extra: Partial<TutorialStep> = {}) => action(
     id, SYS, turnFact, highlightTarget, { fromStep }, { allowedTargets: targets, ...extra },
 );
-// 当前盘面行动只保护真实候选与标记；无效扇区和盘面纹理不把说明推到远处。
-const WHEEL_ACTION_PROTECTION = [...PROTECTED_UI.filter(selector => selector !== '[data-testid="qidahen-action-wheel"]'),
-    '[data-testid="qidahen-action-wheel"] [data-testid^="qidahen-turn-option-"]', '[data-testid="qidahen-wheel-current-marker"]', '[data-qidahen-wheel-current-label="true"]'];
 const wheelChoice = (id: string, optionId: string) => choice(id, 'menu', [optionId], `qidahen-turn-option-${optionId}`, {
-    position: 'top', tooltipAnchorTarget: `qidahen-turn-option-${optionId}`, avoidOverlapSelectors: WHEEL_ACTION_PROTECTION,
+    position: 'top', tooltipAnchorTarget: `qidahen-turn-option-${optionId}`,
 });
 const info = (id: string, highlightTarget: string, extra: Partial<TutorialStep> = {}): TutorialStep => ({
     id, content: `game-qidahen:tutorial.annual.steps.${id}`, infoStep: true, highlightTarget, position: 'left', tooltipMaxWidth: 320,
-    avoidOverlapSelectors: PROTECTED_UI, ...extra,
+    ...extra,
 });
-const mapChoice = (id: string, fromStep: string, targets: string[], focusRegion = targets[0]) => choice(id, fromStep, targets, `qidahen-map-region-focus-${focusRegion}`, { position: 'right', highlightFrame: 'none', tooltipAnchorTarget: 'qidahen-map-region-focus-name',
-    avoidOverlapSelectors: [...PROTECTED_UI, '[data-qidahen-map-candidate-protection="true"]', '[data-qidahen-candidate-object="true"]'] });
+const mapChoice = (id: string, fromStep: string, targets: string[], focusRegion = targets[0]) => choice(id, fromStep, targets, `qidahen-map-region-focus-${focusRegion}`, { position: 'right', highlightFrame: 'none', tooltipAnchorTarget: 'qidahen-map-region-focus-name' });
 const payChoice = (id: string, fromStep: string, targets: string[]) => choice(id, fromStep, targets, 'qidahen-hand-zone', { position: 'top' });
 const moveStep = (id: string) => action(id, 'EXECUTE_WHEEL_MOVE', 'WHEEL_MOVE_EXECUTED', 'qidahen-action-wheel', { moveId: 'move-1-free' }, { position: 'right', highlightFrame: 'none' });
 const maintenance = (id: string, decision: 'maintain' | 'abandon') => choice(id, 'maintenance', [decision], `qidahen-turn-option-${decision}`);
@@ -80,10 +63,10 @@ export const QIDAHEN_ANNUAL_TUTORIAL: TutorialManifest = {
         { id: 'opening-opponents', content: '', aiActions: [...emptyTurn('1'), ...emptyTurn('2')],
             hiddenAutomation: { kind: 'setup-precondition', reason: '首张教学卡前，蒙古与后金依正式顺位完成其回合；不改写当前玩家或轮盘。' } },
         info('frontier-goal', 'qidahen-chronology-zone', { position: 'right', highlightFrame: 'none' }),
-        info('frontier-target', 'qidahen-map-region-focus-city-region-7', { position: 'right', highlightFrame: 'none', tooltipAnchorTarget: 'qidahen-map-region-focus-name', tooltipMaxWidth: 260, avoidOverlapSelectors: [...PROTECTED_UI, '[data-tutorial-id="qidahen-map-region-focus-city-region-7"]'] }),
+        info('frontier-target', 'qidahen-map-region-focus-city-region-7', { position: 'right', highlightFrame: 'none', tooltipAnchorTarget: 'qidahen-map-region-focus-name', tooltipMaxWidth: 260 }),
         moveStep('opening-move'),
-        createAnnualFarmTutorialStep(PROTECTED_UI),
-        info('midyear', 'qidahen-wheel-sector-label-wheel-midyear', { position: 'right', tooltipAnchorTarget: 'qidahen-wheel-sector-label-wheel-midyear', avoidOverlapSelectors: PROTECTED_UI, highlightFrame: 'none', aiDelayMs: 1000, aiActions: [...emptyTurn('1'), freeMove('2'), response('finish-slot', '2'), response('skip-hand', '2')], autoAdvanceAfterAi: false }),
+        createAnnualFarmTutorialStep(),
+        info('midyear', 'qidahen-wheel-sector-label-wheel-midyear', { position: 'right', tooltipAnchorTarget: 'qidahen-wheel-sector-label-wheel-midyear', highlightFrame: 'none', aiDelayMs: 1000, aiActions: [...emptyTurn('1'), freeMove('2'), response('finish-slot', '2'), response('skip-hand', '2')], autoAdvanceAfterAi: false }),
         action('hand-limit', SYS, 'SYS_INTERACTION_RESOLVED', 'qidahen-hand-zone', { sourceId: 'qidahen:hand-limit-discard' }, {
             position: 'top', allowedTargets: ['hand-1', 'deck-ming-5', 'deck-ming-6', 'deck-ming-7', 'deck-ming-8', 'deck-ming-9'],
         }),
@@ -97,18 +80,15 @@ export const QIDAHEN_ANNUAL_TUTORIAL: TutorialManifest = {
         { ...mapChoice('dispatch-troops', 'dispatch-troops', [...sourceInfantry, sourceArtillery], 'city-region-15'),
             advanceOnEvents: [{ type: turnFact, match: { fromStep: 'dispatch-troops', factKind: 'select-dispatch-troops' } }],
             position: 'top', tooltipMaxWidth: 380,
-            avoidOverlapSelectors: [...PROTECTED_UI, '[data-testid="qidahen-map-population-city-region-7"]', '[data-testid="qidahen-map-population-city-region-9"]'],
             tooltipArrow: 'anchor',
             tooltipAnchorTarget: `qidahen-map-token-city-region-15-army-${sourceInfantry[1]}` },
-        { ...mapChoice('dispatch-target', 'dispatch-target', ['city-region-7']), position: 'left', tooltipMaxWidth: 205,
-            avoidOverlapSelectors: [...PROTECTED_UI, '[data-testid="qidahen-dispatch-roster"]', '[data-qidahen-map-candidate-protection="true"]',
-                '[data-qidahen-candidate-object="true"]', '[data-tutorial-id="qidahen-map-region-focus-city-region-7"]'] },
-        ...createAnnualBattleTutorialSteps(PROTECTED_UI),
+        { ...mapChoice('dispatch-target', 'dispatch-target', ['city-region-7']), position: 'left', tooltipMaxWidth: 205, },
+        ...createAnnualBattleTutorialSteps(),
         choice('battle-finish', 'menu', ['finish-slot'], 'qidahen-turn-option-finish-slot'),
         repeatedOthers('opponent-round', [...emptyTurn('1'), ...emptyTurn('2')], ['midyear'], '重复已经观察的对手免费移动及放弃可选行动；本批没有新季节结算，不额外要求阅读轮到谁的播报。'),
         moveStep('diplomacy-move'),
-        createAnnualDiplomacyTutorialStep(PROTECTED_UI),
-        info('new-year', 'qidahen-wheel-sector-label-wheel-new-year', { position: 'right', tooltipAnchorTarget: 'qidahen-wheel-sector-label-wheel-new-year', avoidOverlapSelectors: PROTECTED_UI, highlightFrame: 'none', aiDelayMs: 1000, aiActions: [freeMove('1'), response('finish-slot', '1')], autoAdvanceAfterAi: false }),
+        createAnnualDiplomacyTutorialStep(),
+        info('new-year', 'qidahen-wheel-sector-label-wheel-new-year', { position: 'right', tooltipAnchorTarget: 'qidahen-wheel-sector-label-wheel-new-year', highlightFrame: 'none', aiDelayMs: 1000, aiActions: [freeMove('1'), response('finish-slot', '1')], autoAdvanceAfterAi: false }),
         maintenance('maintain-shanhai', 'maintain'),
         payChoice('maintenance-first-card', 'maintenance-payment', ['deck-ming-13']),
         payChoice('maintenance-second-card', 'maintenance-payment', ['deck-ming-14']),
@@ -116,10 +96,9 @@ export const QIDAHEN_ANNUAL_TUTORIAL: TutorialManifest = {
         maintenance('abandon-ningyuan', 'abandon'),
         maintenance('abandon-inner-wall', 'abandon'),
         maintenance('abandon-outer-wall', 'abandon'),
-        ...createAnnualSeasonTutorialSteps(PROTECTED_UI),
+        ...createAnnualSeasonTutorialSteps(),
         choice('claim-year', 'chronology', ['claim'], 'qidahen-year-card-slot-current-year', {
             position: 'right', tooltipAnchorTarget: 'qidahen-turn-choice',
-            avoidOverlapSelectors: PROTECTED_UI,
         }),
         ...createAnnualChronologyOpponentSteps(),
         createAnnualChronologyPaymentStep(),
@@ -141,7 +120,6 @@ export const QIDAHEN_ANNUAL_TUTORIAL: TutorialManifest = {
         action('training-payment-confirm', 'CONFIRM_WHEEL_RECRUIT_TRAIN_PAYMENT', 'WHEEL_RECRUIT_TRAIN_PAYMENT_RESOLVED', 'qidahen-wheel-recruit-train-payment-confirm'),
         { id: 'training-practice', content: 'game-qidahen:tutorial.annual.steps.training-practice-action', requireAction: true,
             hideActionHint: true, highlightFrame: 'none', position: 'right', tooltipMaxWidth: 310,
-            avoidOverlapSelectors: [...PROTECTED_UI, '[data-qidahen-map-candidate-protection="true"]', '[data-qidahen-candidate-object="true"]'],
             allowedCommands: ['RESOLVE_WHEEL_RECRUIT_TRAIN_CHOICE', 'SELECT_PAYMENT_CARD', 'CONFIRM_WHEEL_RECRUIT_TRAIN_PAYMENT'] },
         choice('training-slot-finish', 'menu', ['finish-slot'], 'qidahen-turn-option-finish-slot'),
         choice('training-round-finish', 'finish-hand', ['skip-hand'], 'qidahen-turn-option-skip-hand'),
@@ -153,9 +131,8 @@ export const QIDAHEN_ANNUAL_TUTORIAL: TutorialManifest = {
             ? `qidahen-hand-guide-${step.allowedTargets[0]}`
             : step.id === 'upgrade-card' ? 'qidahen-hand-guide-deck-ming-4' : undefined;
         const anchored = { ...step, highlightTarget: target, tooltipAnchorTarget: handAnchor ?? step.tooltipAnchorTarget,
-            // 读手牌时地图属于背景，只有同层手牌、支付控件和常驻HUD参与避让。
             ...(step.highlightTarget === 'qidahen-hand-zone' || step.id === 'upgrade-card'
-                ? { avoidOverlapSelectors: HUD_PROTECTION, tooltipMaxWidth: step.id === 'upgrade-card' ? 260 : step.id === 'hand-limit' ? 300 : 380, tooltipArrow: 'anchor' as const } : {}),
+                ? { tooltipMaxWidth: step.id === 'upgrade-card' ? 260 : step.id === 'hand-limit' ? 300 : 380, tooltipArrow: 'anchor' as const } : {}),
         };
         const framed = step.highlightTarget === 'qidahen-hand-zone' || step.id === 'finish'
             ? { ...anchored, highlightFrame: 'none' as const } : anchored;

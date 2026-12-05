@@ -13,7 +13,7 @@ const CHRONOLOGY_OPPONENT_PREFIX = 'season-chronology-opponent-';
  * 一个玩家步骤可承接连续地区和分次支付；切换到对手时才进入自动步骤。
  * 空槽由 stepValidator 跳过，不预先猜测各地区是否产生耗损。
  */
-export function createAnnualSeasonTutorialSteps(avoidOverlapSelectors: string[]): TutorialStepSnapshot[] {
+export function createAnnualSeasonTutorialSteps(): TutorialStepSnapshot[] {
     const steps: TutorialStepSnapshot[] = [];
     for (let index = 1; index <= 4; index++) {
         steps.push({
@@ -21,7 +21,6 @@ export function createAnnualSeasonTutorialSteps(avoidOverlapSelectors: string[])
             content: index === 1 ? 'game-qidahen:tutorial.annual.steps.season-upkeep' : '',
             ...(index === 1 ? {} : { hideOverlay: true }),
             requireAction: true, hideActionHint: true, highlightFrame: 'none', position: 'right',
-            avoidOverlapSelectors: [...avoidOverlapSelectors, '[data-qidahen-map-candidate-protection="true"]', '[data-qidahen-candidate-object="true"]'],
             allowedCommands: [RESPONSE],
         });
         steps.push({

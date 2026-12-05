@@ -99,6 +99,11 @@
         "increase": "魔力消耗提高至 {{current}}",
         "decrease": "魔力消耗降低至 {{current}}"
       },
+      "power": {
+        "bonus": "复制额外 +{{bonus}} 威力",
+        "increase": "当前威力提高至 {{current}}",
+        "decrease": "当前威力降低至 {{current}}"
+      },
       "residual": "残留",
       "temporaryBadge": "临时",
       "aboveCancel": "取消",

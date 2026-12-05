@@ -1,8 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { isFileServingAllowed } from 'vite';
 import postcss from 'postcss';
 import { captureSourceIdentity, createSourceSessionTracker, hashSourceIdentity, sourceIdentityMatches } from '../scripts/infra/e2e-source-identity.mjs';
+import { resolveFrozenAssetMetadata } from '../scripts/infra/e2e-runtime-asset-metadata.mjs';
 
 const STYLE_FILE_PATTERN = /\.(?:css|scss|sass|less|styl|stylus)$/;
 
@@ -100,6 +102,28 @@ export function e2eSourceIdentityPlugin(enabled = true) {
                         };
                         response.setHeader('Content-Type', 'application/json');
                         response.end(JSON.stringify({ ...identity, graphs: [graph], revision: hashSourceIdentity(identity) }));
+                        return;
+                    }
+                    const metadata = process.env.PW_E2E_SOURCE_ORIGIN
+                        && resolveFrozenAssetMetadata(root, url.pathname);
+                    if (metadata && (request.method === 'GET' || request.method === 'HEAD')) {
+                        let content;
+                        try {
+                            content = await fs.promises.readFile(metadata);
+                        } catch (error) {
+                            if (error.code !== 'ENOENT') throw error;
+                            response.statusCode = 404;
+                            response.end();
+                            return;
+                        }
+                        if (typeof session === 'string') {
+                            const hash = createHash('sha256').update(content).digest('hex');
+                            sessions.record(session, bootstrap);
+                            sessions.record(session, { files: [{ path: metadata, hash }] });
+                        }
+                        response.setHeader('Content-Type', 'application/json; charset=utf-8');
+                        response.setHeader('Cache-Control', 'no-cache');
+                        response.end(request.method === 'HEAD' ? undefined : content);
                         return;
                     }
                     if (typeof session !== 'string') { next(); return; }

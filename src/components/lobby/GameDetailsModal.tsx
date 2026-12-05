@@ -1,10 +1,15 @@
+import { PlatformButton } from '../common/ui';
 import { useRef, useState, useEffect, useMemo, useCallback, useEffectEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
-import { AlertTriangle, Download, HardDriveDownload, Info, LoaderCircle, RefreshCw, TableProperties, X } from 'lucide-react';
+import { AlertTriangle, Download, HardDriveDownload, Info, LoaderCircle, Plus, RefreshCw, Search, TableProperties, X } from 'lucide-react';
 import * as matchApi from '../../services/matchApi';
-import { getLocalMatchPreferences, updateLocalMatchPreferences } from '../../api/user-settings';
+import { getLocalMatchPreferences, updateLocalMatchPreferences, type RecentGameMode } from '../../api/user-settings';
+import { fetchReviewStats } from '../../api/review';
+import { getGameChangelogs } from '../../api/game-changelogs';
+import { GAME_CATEGORY_LABELS } from '../../shared/gameCategories';
+import { useMobileViewport } from '../../hooks/ui/useMobileViewport';
 import { useAuth } from '../../contexts/AuthContext';
 import { lobbySocket, type LobbyMatch } from '../../services/lobbySocket';
 import { claimSeat, exitMatch, getOwnerActiveMatch, setOwnerActiveMatch, clearOwnerActiveMatch, isOwnerActiveMatchSuppressed, suppressOwnerActiveMatch, clearMatchCredentials, readStoredMatchCredentials, listStoredMatchCredentials, getLatestStoredMatchCredentials, pruneStoredMatchCredentials, persistAiSeatCredentials, persistMatchCredentials, isMatchNotFoundError } from '../../hooks/match/useMatchStatus';
@@ -78,6 +83,8 @@ interface GameDetailsModalProps {
     onNavigate?: () => void;
     /** 首页 lazy 弹窗从骨架接管时跳过首次透明入场，避免交接空帧 */
     disableEnterAnimation?: boolean;
+    /** 记录最近游玩模式，驱动首页轮播 */
+    onRecordPlay?: (mode?: RecentGameMode) => void;
 }
 
 type PendingRoomAction = {
@@ -123,9 +130,12 @@ const formatInstalledPackageVersionForTitle = (value: string | undefined): strin
     return normalized.length > 8 ? `${normalized.slice(0, 8)}…` : normalized;
 };
 
-export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern', favoriteControl, likeControl, isOpen, onClose, gameId, titleKey, descriptionKey, thumbnail, closeOnBackdrop, onNavigate, disableEnterAnimation }: GameDetailsModalProps) => {
+export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern', favoriteControl, likeControl, isOpen, onClose, gameId, titleKey, descriptionKey, thumbnail, closeOnBackdrop, onNavigate, disableEnterAnimation, onRecordPlay }: GameDetailsModalProps) => {
     const navigate = useNavigate();
     const modalRef = useRef<HTMLDivElement>(null);
+    const roomSearchInputRef = useRef<HTMLInputElement>(null);
+    const [mobileRoomSearchOpen, setMobileRoomSearchOpen] = useState(false);
+    const isMobileDetails = useMobileViewport();
     const activeMatchCheckRef = useRef<string | null>(null);
     const { user, token } = useAuth();
     const { t, i18n } = useTranslation(['lobby', 'common']);
@@ -183,6 +193,14 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
         }
         : packageInstallCardState;
     const shouldShowMobilePackageCard = isPackageManagedMobileGame;
+    const [reviewTotal, setReviewTotal] = useState<number | null>(null);
+    const [hasChangelogUpdates, setHasChangelogUpdates] = useState(false);
+    const [preferAiQuickStart, setPreferAiQuickStart] = useState(false);
+    const supportsAiEntry = Boolean(gameManifest?.ai?.localAi || gameManifest?.ai?.remoteAi);
+    const supportsLocalEntry = gameManifest?.allowLocalMode === true;
+    const categoryLabel = gameManifest?.category
+        ? t(`common:category.${gameManifest.category}`, { defaultValue: GAME_CATEGORY_LABELS[gameManifest.category] ?? gameManifest.category })
+        : undefined;
     const [isMobilePackageCardExpanded, setIsMobilePackageCardExpanded] = useState(false);
     const shouldAutoExpandMobilePackageCard = hasMobilePackageUpdateAvailable
         || isAppUpdateRequiredForMobileGame
@@ -190,7 +208,7 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
         || packageInstallCardState.status === 'manifest'
         || packageInstallCardState.status === 'downloading'
         || packageInstallCardState.status === 'verifying';
-    const detailTabs = useMemo(() => ([
+    const baseDetailTabs = useMemo(() => ([
         {
             id: 'lobby' as const,
             label: t('tabs.lobby'),
@@ -212,6 +230,34 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
             mobileLabel: t('tabs.leaderboardCompact', { defaultValue: t('tabs.leaderboard') }),
         },
     ]), [t]);
+
+    useEffect(() => {
+        if (!isOpen) {
+            return;
+        }
+        let cancelled = false;
+        void fetchReviewStats(normalizedGameId)
+            .then(stats => {
+                if (!cancelled && typeof stats?.total === 'number') {
+                    setReviewTotal(stats.total);
+                }
+            })
+            .catch(() => {
+                if (!cancelled) setReviewTotal(null);
+            });
+        void getGameChangelogs(normalizedGameId)
+            .then(items => {
+                if (!cancelled) {
+                    setHasChangelogUpdates(Array.isArray(items) && items.length > 0);
+                }
+            })
+            .catch(() => {
+                if (!cancelled) setHasChangelogUpdates(false);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [isOpen, normalizedGameId]);
 
     useEffect(() => {
         if (!isOpen) {
@@ -740,7 +786,13 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
         pendingPackageInstall,
     ]);
 
+    const handleLocalPlay = () => {
+        onRecordPlay?.('local');
+        onNavigate?.();
+        navigate(`/play/${gameId}/local`);
+    };
     const handleTutorial = () => {
+        onRecordPlay?.('tutorial');
         void ensureGameCriticalImageResolverLoaded(gameId).catch(() => {
             // 具体失败链路由加载器日志记录，这里保持教程入口可继续跳转。
         });
@@ -813,8 +865,9 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
         setLocalStorageTick((t) => t + 1);
     };
 
-    const openCreateRoomModal = async () => {
+    const openCreateRoomModal = async (preferAi = false) => {
         if (isPreparingCreateRoom) return;
+        setPreferAiQuickStart(preferAi);
         const namespace = `game-${gameId}`;
         setIsPreparingCreateRoom(true);
         void ensureGameCriticalImageResolverLoaded(gameId).catch((error: unknown) => {
@@ -881,6 +934,7 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
         // 通知大厅刷新，确保其他玩家能看到房间状态更新
         lobbySocket.requestRefresh(normalizedGameId);
         if (options?.navigateOnSuccess !== false) {
+            onRecordPlay?.('online');
             void prefetchOnlineMatchRoute().catch(() => {
                 // 失败不阻塞进房
             });
@@ -1211,6 +1265,7 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
                 void prefetchOnlineMatchRoute().catch(() => {
                     // 失败不阻塞进房
                 });
+                onRecordPlay?.(enableAi ? 'ai' : 'online');
                 onNavigate?.();
                 navigate(`/play/${gameId}/match/${matchID}?playerID=0`);
                 shouldPreserveLoading = true;
@@ -1944,7 +1999,7 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
         return true;
     };
 
-    const handleOpenCreateRoom = async () => {
+    const handleOpenCreateRoom = async (preferAi = false) => {
         if (isPreparingCreateRoom || isLoading) return;
 
         if (activeMatch?.matchID) {
@@ -1961,7 +2016,7 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
             }
         }
 
-        await openCreateRoomModal();
+        await openCreateRoomModal(preferAi);
     };
 
     useEffect(() => {
@@ -1987,6 +2042,19 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
     }, [activeMatch, isOpen, toast]);
 
     const PendingSetupGate = pendingCreateRoomSetupGate?.Gate;
+
+    const detailTabs = useMemo(() => baseDetailTabs.map(tab => {
+        if (tab.id === 'lobby') {
+            return { ...tab, badge: <span className="platform-details-tab-count">{roomItems.length}</span> };
+        }
+        if (tab.id === 'changelog' && hasChangelogUpdates) {
+            return { ...tab, badge: <span className="platform-details-tab-dot" aria-hidden="true" /> };
+        }
+        if (tab.id === 'reviews' && typeof reviewTotal === 'number') {
+            return { ...tab, badge: <span className="platform-details-tab-reviews">({reviewTotal})</span> };
+        }
+        return tab;
+    }), [baseDetailTabs, hasChangelogUpdates, reviewTotal, roomItems.length]);
 
     return (
         <>
@@ -2270,20 +2338,70 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
             </ModalBase>
             ) : (
             <GameDetailsPresentation presentation={presentation} onClose={onClose} closeOnBackdrop={closeOnBackdrop} containerClassName="p-0 home-game-details-layer" skipEnterAnimation={disableEnterAnimation}>
-                <PlatformGameDetails presentation={presentation} rootRef={modalRef} title={gameDisplayName} description={gameDescription}
-                    thumbnail={thumbnail} playerOptions={gameManifest?.playerOptions ?? []} bestPlayers={gameManifest?.bestPlayers ?? []}
+                <PlatformGameDetails
+                    presentation={presentation}
+                    rootRef={modalRef}
+                    title={gameDisplayName}
+                    categoryLabel={categoryLabel}
+                    description={gameDescription}
+                    thumbnail={thumbnail}
+                    playerOptions={gameManifest?.playerOptions ?? []}
+                    bestPlayers={gameManifest?.bestPlayers ?? []}
                     installedVersion={shouldShowInstalledPackageVersionBadge ? installedPackageVersionLabel : undefined}
-                    onClose={onClose} tabs={detailTabs} selectedTab={activeTab} onTab={setActiveTab}
+                    onlineCount={rooms.reduce((sum, room) => sum + room.players.filter(player => player.isAi !== true && player.isConnected === true).length, 0)}
+                    waitingRoomCount={roomItems.filter(room => !room.isFull).length}
+                    onClose={onClose}
+                    tabs={detailTabs}
+                    selectedTab={activeTab}
+                    onTab={setActiveTab}
                     primaryActions={<RoomPrimaryActions compact activeMatch={activeMatch} isActionLoading={isLoading || isPreparingCreateRoom}
-                        onJoinRoom={handleJoinRoom} onAction={handleAction} onForceExitLocal={handleForceExitLocal} onOpenCreateRoom={handleOpenCreateRoom} />}
+                        onJoinRoom={handleJoinRoom} onAction={handleAction} onForceExitLocal={handleForceExitLocal} onOpenCreateRoom={() => void handleOpenCreateRoom(false)} />}
+                    quickLaunchActions={<>
+                        {supportsAiEntry && (
+                            <PlatformButton variant="surface" type="button" className="platform-details-quick-btn is-ai" onClick={() => void handleOpenCreateRoom(true)}>
+                                <span className="platform-details-ai-dot" aria-hidden="true" />
+                                {t('platform.details.playAi', { defaultValue: '对战 AI' })}
+                            </PlatformButton>
+                        )}
+                        {supportsLocalEntry && (
+                            <PlatformButton variant="surface" type="button" className="platform-details-quick-btn" onClick={handleLocalPlay}>
+                                {t('platform.details.playLocal', { defaultValue: '同屏本地' })}
+                            </PlatformButton>
+                        )}
+                        {hasTutorialEntry && <PlatformButton variant="surface" type="button" className="platform-details-tutorial platform-details-quick-btn" onClick={handleTutorial}>{t('actions.tutorial')}</PlatformButton>}
+                        <GameRulesButton gameId={normalizedGameId} title={gameDisplayName} />
+                    </>}
                     secondaryActions={<>
                         {favoriteControl}
                         {likeControl}
-                        <GameDetailsDesktopAssets gameId={gameId} />
-                        <GameRulesButton gameId={normalizedGameId} title={gameDisplayName} />
-                        {hasTutorialEntry && <button type="button" className="platform-details-tutorial" onClick={handleTutorial}>{t('actions.tutorial')}</button>}
-                        {hasConfigReview && <button type="button" className="platform-details-config" data-testid="game-details-config-review-button" onClick={handleConfigReview}>{t('actions.configReview')}</button>}
                     </>}
+                    utilityActions={(hasConfigReview || !isMobileDetails) ? <>
+                        <GameDetailsDesktopAssets gameId={gameId} />
+                        {hasConfigReview && <button type="button" className="platform-details-config" data-testid="game-details-config-review-button" onClick={handleConfigReview}>{t('actions.configReview')}</button>}
+                    </> : undefined}
+                    stickyFooter={isMobileDetails && presentation === 'modal' && !activeMatch ? <>
+                        <button
+                            type="button"
+                            className="platform-details-find-room"
+                            onClick={() => {
+                                setActiveTab('lobby');
+                                setMobileRoomSearchOpen(true);
+                                requestAnimationFrame(() => roomSearchInputRef.current?.focus());
+                            }}
+                        >
+                            <Search size={14} aria-hidden="true" />
+                            <span>{t('platform.details.findRoomAction', { defaultValue: '找房号' })}</span>
+                        </button>
+                        <button
+                            type="button"
+                            className="platform-details-sticky-create"
+                            disabled={isLoading || isPreparingCreateRoom}
+                            onClick={() => void handleOpenCreateRoom(false)}
+                        >
+                            <Plus size={16} strokeWidth={2.5} aria-hidden="true" />
+                            <span>{t('actions.createRoom')}</span>
+                        </button>
+                    </> : undefined}
                     author={<ExternalGameAuthor author={gameAuthorName} gameId={normalizedGameId} gameName={gameDisplayName} isOwner={false}
                         onManageWorks={() => { onNavigate?.(); navigate('/?section=profile&tab=works'); }} />}
                     overlayControls={<>
@@ -2355,6 +2473,10 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
                         {activeTab === 'lobby' && (
                             <RoomList
                                 showPrimaryActions={false}
+                                enableFilters
+                                mobileSearchOpen={mobileRoomSearchOpen}
+                                roomSearchInputRef={roomSearchInputRef}
+                                onRefresh={() => lobbySocket.requestRefresh(normalizedGameId)}
                                 roomItems={roomItems}
                                 gameManifest={gameManifest}
                                 gameTranslationNamespace={`game-${normalizedGameId}`}
@@ -2370,7 +2492,7 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
                                 onJoinRequest={handleJoinRequest}
                                 onAction={handleAction}
                                 onForceExitLocal={handleForceExitLocal}
-                                onOpenCreateRoom={handleOpenCreateRoom}
+                                onOpenCreateRoom={() => void handleOpenCreateRoom(false)}
                                 onSpectate={handleSpectate}
                             />
                         )}
@@ -2399,10 +2521,14 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
                 <CreateRoomModal
                     visualStyle={homeStyle === 'classic' ? 'classic' : 'default'}
                     isOpen={showCreateRoomModal}
-                    onClose={() => setShowCreateRoomModal(false)}
+                    onClose={() => {
+                        setShowCreateRoomModal(false);
+                        setPreferAiQuickStart(false);
+                    }}
                     onConfirm={handleCreateRoom}
                     gameManifest={gameManifest}
                     initialPreferences={initialCreateRoomPreferences}
+                    defaultEnableAi={preferAiQuickStart}
                     isLoading={isLoading}
                 />
             )}

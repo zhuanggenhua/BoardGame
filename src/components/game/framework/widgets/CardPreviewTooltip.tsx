@@ -116,7 +116,7 @@ export const CardPreviewTooltip: React.FC<CardPreviewTooltipProps> = ({
             {/* 可 hover 预览、可点击放大的卡牌名称 */}
             <span
                 ref={anchorRef}
-                className="underline decoration-dotted decoration-current/45 hover:decoration-current cursor-zoom-in transition-colors"
+                className="border-b border-dashed border-current/75 hover:border-solid hover:border-current cursor-zoom-in transition-colors"
                 data-testid="card-preview-tooltip-anchor"
                 onMouseEnter={() => {
                     setIsHovered(true);

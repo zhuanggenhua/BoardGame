@@ -1,3 +1,4 @@
+import { PlatformButton, PlatformDialogShell, PlatformIconButton } from '../common/ui';
 import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Info } from 'lucide-react';
@@ -32,7 +33,7 @@ export function GameAuthorInfo({ authorName, actions, triggerContent, triggerCla
         </button>
         {open && createPortal(
             <ModalBase onClose={close} closeOnBackdrop containerClassName="p-4 sm:p-8">
-                <div data-platform-dialog="author" data-testid="game-details-author-modal"
+                <PlatformDialogShell data-platform-dialog="author" data-testid="game-details-author-modal"
                     className="pointer-events-auto w-[min(92vw,24rem)] rounded-[8px] border border-parchment-card-border/30 bg-parchment-card-bg p-5 text-parchment-base-text shadow-parchment-card-hover">
                     <div className="flex items-start justify-between gap-4">
                         <div className="min-w-0">
@@ -42,17 +43,17 @@ export function GameAuthorInfo({ authorName, actions, triggerContent, triggerCla
                             </div>
                             <h3 className="mt-3 text-xl font-bold leading-tight">{authorName}</h3>
                         </div>
-                        <button type="button" onClick={close}
+                        <PlatformIconButton type="button" onClick={close}
                             className="platform-dialog-close rounded-full p-1.5 text-parchment-light-text transition-colors hover:bg-parchment-base-bg hover:text-parchment-base-text cursor-pointer"
                             title={t('authorInfo.close')}>
                             <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                             </svg>
-                        </button>
+                        </PlatformIconButton>
                     </div>
                     <p className="platform-author-placeholder mt-3 text-sm leading-6 text-parchment-light-text">{t('authorInfo.hint')}</p>
                     {actionNodes ? <div className="platform-author-actions mt-4 grid gap-2">{actionNodes}</div> : null}
-                </div>
+                </PlatformDialogShell>
             </ModalBase>,
             document.body,
         )}
@@ -95,8 +96,8 @@ export function ExternalGameAuthor({ author, uploaderName, authorProfileUrl, gam
             </p>}
             {authorProfileUrl && <a className="platform-author-profile-link" href={authorProfileUrl} target="_blank" rel="noopener noreferrer">{authorProfileUrl}</a>}
             {isOwner
-                ? <button type="button" className={actionClassName} onClick={() => { close(); onManageWorks(); }}>{t('authorInfo.manageWorks')}</button>
-                : <button type="button" className={`${actionClassName} platform-author-action--claim`} onClick={() => { close(); setClaimOpen(true); }}>{t('authorInfo.claim')}</button>}
+                ? <PlatformButton type="button" className={actionClassName} onClick={() => { close(); onManageWorks(); }}>{t('authorInfo.manageWorks')}</PlatformButton>
+                : <PlatformButton variant="lime-3d" type="button" className={`${actionClassName} platform-author-action--claim`} onClick={() => { close(); setClaimOpen(true); }}>{t('authorInfo.claim')}</PlatformButton>}
         </>} />
         {overlay && createPortal(overlay, document.body)}
     </>;

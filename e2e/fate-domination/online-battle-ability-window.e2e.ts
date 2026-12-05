@@ -104,9 +104,8 @@ test('在线战斗已完成操作的席位可发动幸运，战力结算开始�
             await expect.poll(() => (other.latestState as FateState | undefined)?.core.currentPlayerId).toBe('2');
             expect(other.sendCommand('ADVANCE_PHASE', {})).toBe(true);
             await expect.poll(async () => (await read()).core.battleResolution?.step).toBe('locations');
-            await expect(counterMagic).toBeDisabled();
-            await counterMagic.click({ force: true });
-            await expect(page.getByText('已开始结算战力，不能再发动战斗能力。', { exact: true })).toBeVisible();
+            // 结算收起卡面上方的发动入口，非法提交由穿刺死棘之枪的规则回归覆盖。
+            await expect(counterMagic).toHaveCount(0);
             expect((await read()).core.players['0'].usedAbilityIds).toEqual([fateAbilityUsageKey(luckyId, 'battle')]);
             await capture('02-战力结算开始后不可发动');
             const source = await captureEvidenceSourceIdentity(page, 'fate-domination');

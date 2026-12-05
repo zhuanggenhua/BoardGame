@@ -3276,6 +3276,14 @@ export function buildDiceThroneAiLegalActions(args: {
         }
 
         const current = state.sys.interaction?.current as EngineInteractionDescriptor | undefined;
+        const responseWindow = state.sys.responseWindow?.current;
+        if (
+            current?.kind === 'dt:bonus-dice'
+            && responseWindow
+            && responseWindow.responderQueue[responseWindow.currentResponderIndex] !== args.playerId
+        ) {
+            return [];
+        }
         if (current?.playerId === args.playerId) {
             return [buildEmergencyInteractionCancelAction(current.id, 'no-legal-actions')];
         }

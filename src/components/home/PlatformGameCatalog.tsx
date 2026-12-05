@@ -13,6 +13,7 @@ interface PlatformGameCatalogProps {
     onQueryChange?: (query: string) => void;
     showSearch?: boolean;
     filters?: ReactNode;
+    filterPanel?: ReactNode;
     beforeGames?: ReactNode;
     games: readonly PlatformCatalogGame[];
     favoriteIds: ReadonlySet<string>;
@@ -30,7 +31,7 @@ interface PlatformGameCatalogProps {
 }
 
 /** Registry-backed cards. Collection data and room navigation remain caller-owned. */
-export function PlatformGameCatalog({ heading, filters, beforeGames, games, favoriteIds, mode, onOpen, onQuickJump, onFavorite, onIntent, playerCountsByGame, hasPlayerCounts = false, favoritePending = false, query: controlledQuery, onQueryChange, showSearch = true, likeCounts, likedIds, onLike }: PlatformGameCatalogProps) {
+export function PlatformGameCatalog({ heading, filters, filterPanel, beforeGames, games, favoriteIds, mode, onOpen, onQuickJump, onFavorite, onIntent, playerCountsByGame, hasPlayerCounts = false, favoritePending = false, query: controlledQuery, onQueryChange, showSearch = true, likeCounts, likedIds, onLike }: PlatformGameCatalogProps) {
     const { t } = useTranslation(['lobby', 'common']);
     const mobile = useMobileViewport();
     const [queries, setQueries] = useState({ discover: '', library: '' });
@@ -59,6 +60,7 @@ export function PlatformGameCatalog({ heading, filters, beforeGames, games, favo
             </select>}
         </div>
         </div>
+        {filterPanel}
         <div className="platform-game-grid">
             {visibleGames.map(game => <PlatformGameCard key={game.id} game={game} mode={mode}
                 favorite={favoriteIds.has(game.id)} favoritePending={favoritePending}

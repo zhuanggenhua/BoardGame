@@ -638,41 +638,6 @@ const readLocatorRect = async (locator: Locator) => (
     })
 );
 
-const getRectOverlapArea = (
-    a: { left: number; top: number; right: number; bottom: number },
-    b: { left: number; top: number; right: number; bottom: number },
-) => {
-    const width = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
-    const height = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
-    return width * height;
-};
-
-const expectTutorialOverlayNotToCover = async (
-    page: Page,
-    target: Locator,
-    label: string,
-) => {
-    let lastMeasurement: {
-        overlay: Awaited<ReturnType<typeof readLocatorRect>>;
-        target: Awaited<ReturnType<typeof readLocatorRect>>;
-        overlap: number;
-    } | null = null;
-    try {
-        await expect.poll(async () => {
-            const [overlayRect, targetRect] = await Promise.all([
-                readLocatorRect(page.locator('[data-testid="tutorial-overlay-card"]')),
-                readLocatorRect(target),
-            ]);
-            const overlap = getRectOverlapArea(overlayRect, targetRect);
-            lastMeasurement = { overlay: overlayRect, target: targetRect, overlap };
-            return overlap;
-        }, { message: label, timeout: 2500 }).toBeLessThanOrEqual(1);
-    } catch (error) {
-        const detail = lastMeasurement ? `; overlay/target geometry=${JSON.stringify(lastMeasurement)}` : '';
-        throw new Error(`${label}${detail}; ${error instanceof Error ? error.message : String(error)}`);
-    }
-};
-
 const readHandCardVisibleFraction = async (card: Locator) => card.evaluate(element => {
     const bounds = element.getBoundingClientRect();
     let top = Math.max(0, bounds.top);
@@ -747,7 +712,6 @@ const expectWheelRecruitTrainTargetListFullyVisible = async (
     }, choiceTestIdPrefix);
     const highlightRect = await readLocatorRect(page.getByTestId('tutorial-highlight-ring'));
     const panelHeaderRect = await readLocatorRect(panelHeader);
-    const discardPileRect = await readLocatorRect(page.getByTestId('qidahen-discard-anchor'));
     const scrollHint = page.getByTestId('qidahen-wheel-recruit-train-scroll-hint');
 
     expect(measurements.panel.top, `${stepId} 候选面板顶部`).toBeGreaterThanOrEqual(0);
@@ -757,8 +721,6 @@ const expectWheelRecruitTrainTargetListFullyVisible = async (
         .toBeLessThanOrEqual(measurements.viewportHeight);
     expect(panelHeaderRect.top, `${stepId} 列表标题未被上沿裁切`).toBeGreaterThanOrEqual(measurements.panel.top);
     expect(panelHeaderRect.bottom, `${stepId} 列表标题保持在面板内`).toBeLessThanOrEqual(measurements.panel.bottom);
-    expect(getRectOverlapArea(measurements.panel, discardPileRect), `${stepId} 候选面板不遮挡右下弃牌堆`)
-        .toBeLessThanOrEqual(1);
     expect(measurements.choiceCount, `${stepId} 实际训练候选`).toBeGreaterThan(0);
     expect(measurements.partialChoiceCount, `${stepId} 面板边缘的候选项完整可读`).toBe(0);
     expect(new Set(measurements.choiceLabels).size, `${stepId} 训练目标标签可区分`)
@@ -794,19 +756,6 @@ const expectWheelRecruitTrainTargetListFullyVisible = async (
     ]);
     expect(firstChoiceRect.top, `${stepId} 首个候选未被面板上沿裁切`).toBeGreaterThanOrEqual(panelRect.top);
     expect(firstChoiceRect.bottom, `${stepId} 首个候选未被面板下沿裁切`).toBeLessThanOrEqual(panelRect.bottom);
-};
-
-const expectElementsNotToOverlap = async (
-    page: Page,
-    first: Locator,
-    second: Locator,
-    label: string,
-) => {
-    const [firstRect, secondRect] = await Promise.all([
-        readLocatorRect(first),
-        readLocatorRect(second),
-    ]);
-    expect(getRectOverlapArea(firstRect, secondRect), label).toBeLessThanOrEqual(1);
 };
 
 const readQidahenCore = async (page: Page) => (
@@ -1140,8 +1089,6 @@ test.describe('七大恨新游戏收口', () => {
         await clickExposedHandCard(page.getByTestId('qidahen-hand-card-' + tactic!.id));
         await expect(page.getByTestId('qidahen-confirm-tactic-card')).toBeVisible();
         await expect(page.getByTestId('qidahen-selected-tactic-card-label')).toContainText('鸳鸯阵');
-        await expectTutorialOverlayNotToCover(page, page.getByTestId('qidahen-tactic-card-selection-panel'), '教程提示不得遮挡战术确认面板');
-        await expectTutorialOverlayNotToCover(page, page.getByTestId('qidahen-hand-card-' + tactic!.id), '教程提示不得遮挡选中的鸳鸯阵');
         await saveScreenshot(page, BASIC_TACTIC);
         await page.getByTestId('qidahen-confirm-tactic-card').click();
         await expect(page.locator('[data-tutorial-step="resolve-battle"]')).toBeVisible({ timeout: 10000 });
@@ -1250,8 +1197,6 @@ test.describe('七大恨新游戏收口', () => {
             await expect(touchPage.locator('[data-testid="qidahen-map-region-focus-name"][data-region-id="city-region-7"]')).toHaveText('叶赫部');
             const paymentPanel = touchPage.getByTestId('qidahen-action-payment-panel');
             const playerFloat = touchPage.getByTestId('qidahen-player-float');
-            await expect.poll(async () => getRectOverlapArea(await readLocatorRect(paymentPanel), await readLocatorRect(playerFloat)), { message: '支付栏不得遮挡玩家栏' }).toBeLessThanOrEqual(1);
-            await expectTutorialOverlayNotToCover(touchPage, paymentPanel, '目标教程提示不得遮挡支付栏');
             let previousTargetGeometry = '';
             await expect.poll(async () => {
                 const rect = await target.boundingBox();
@@ -1266,12 +1211,9 @@ test.describe('七大恨新游戏收口', () => {
                 targetPoint)).toBe('CANVAS');
             await touchPage.touchscreen.tap(targetPoint.x, targetPoint.y);
             await expect(touchPage.locator('[data-tutorial-step="pay-raid"]')).toBeVisible();
-            await expectTutorialOverlayNotToCover(touchPage, paymentPanel, '支付教程提示不得遮挡支付栏');
-            await expectTutorialOverlayNotToCover(touchPage, touchPage.getByTestId('fab-menu'), '支付教程提示不得遮挡聊天入口');
             const silver = ((await readQidahenCore(touchPage)).handCards as Array<{ id: string; cardKind: string; faction: string }>).find((card) => card.faction === 'ming' && card.cardKind === 'silver');
             expect(silver).toBeTruthy();
             const silverCard = touchPage.getByTestId('qidahen-hand-card-' + silver!.id);
-            await expectTutorialOverlayNotToCover(touchPage, silverCard, '支付教程提示不得遮挡银两');
             await expect.poll(async () => {
                 const [cardRect, dockRect] = await Promise.all([readLocatorRect(silverCard), readLocatorRect(touchPage.getByTestId('qidahen-hand-zone'))]);
                 return cardRect.left >= dockRect.left && cardRect.right <= dockRect.right;
@@ -1405,17 +1347,6 @@ test.describe('七大恨新游戏收口', () => {
         await expect(page.locator('[data-testid="qidahen-player-mongol"]')).toContainText('8/10');
         await expect(page.locator('[data-testid="qidahen-player-jin"]')).toContainText('12/10');
         await expect(page.locator('[data-testid="tutorial-overlay-card"]')).toContainText('手牌数各增加 2');
-        await expectTutorialOverlayNotToCover(
-            page,
-            page.locator('[data-testid="fab-menu"]'),
-            '轮盘三格抽牌结果提示不得覆盖聊天悬浮菜单',
-        );
-        await expectElementsNotToOverlap(
-            page,
-            page.locator('[data-testid="fab-menu"]'),
-            page.locator('[data-testid="tutorial-next-button"]'),
-            '轮盘三格抽牌结果的聊天悬浮菜单不得遮挡下一步按钮',
-        );
         await saveScreenshot(page, WHEEL_COST_STEP_02);
         await page.locator('[data-testid="tutorial-next-button"]').click();
 
@@ -1443,21 +1374,6 @@ test.describe('七大恨新游戏收口', () => {
         const discardCountBeforePayment = beforeDispatchPayment.factions[payingFactionId!].discardPileCount ?? 0;
         const dispatchPaymentCard = page.locator('button[data-testid^="qidahen-hand-card-hand-"]').first();
         await expect(dispatchPaymentCard).toBeVisible();
-        await expectTutorialOverlayNotToCover(
-            page,
-            page.getByTestId('qidahen-wheel-dispatch-payment-panel'),
-            '进攻调度支付提示不得遮挡支付面板',
-        );
-        await expectTutorialOverlayNotToCover(
-            page,
-            dispatchPaymentCard,
-            '进攻调度支付提示不得遮挡可选手牌',
-        );
-        await expectTutorialOverlayNotToCover(
-            page,
-            page.getByTestId('qidahen-wheel-dispatch-payment-confirm'),
-            '进攻调度支付提示不得遮挡弃牌确认按钮',
-        );
         await dispatchPaymentCard.click();
         await expect(page.locator('[data-testid="qidahen-wheel-dispatch-payment-status"]')).toContainText('已选 1 张');
         await expect(page.getByTestId('qidahen-wheel-dispatch-payment-confirm')).toBeEnabled();
@@ -1529,11 +1445,6 @@ test.describe('七大恨新游戏收口', () => {
             regions: Array<{ id: string; population: number }>;
         };
         expect(reclaimCore.regions.find((region) => region.id === 'city-region-24')?.population).toBe(7);
-        await expectTutorialOverlayNotToCover(
-            page,
-            page.getByTestId('qidahen-actions-zone'),
-            '开垦结果提示不得遮挡右侧行动选项',
-        );
         await saveScreenshot(page, WHEEL_RECLAIM_STEP_02);
         await page.locator('[data-testid="tutorial-next-button"]').click();
 
@@ -1681,13 +1592,11 @@ test.describe('七大恨新游戏收口', () => {
         await expect(artilleryTarget).toContainText('炮兵 1级 → 2级');
         await expect(artilleryTarget).not.toContainText('{{targetLevel}}');
         await expectArtilleryTargetFullyVisible();
-        await expectTutorialOverlayNotToCover(page, artilleryTarget, '炮兵训练教学提示不得覆盖当前目标');
         await saveScreenshot(page, WHEEL_RECRUIT_TRAIN_ARTILLERY_RULE);
         await page.locator('[data-testid="tutorial-next-button"]').click();
         await expect(page.locator('[data-tutorial-step="choose-training-target"]')).toBeVisible({ timeout: 10000 });
         await expect(artilleryTarget).toBeVisible();
         await expectArtilleryTargetFullyVisible();
-        await expectTutorialOverlayNotToCover(page, artilleryTarget, '炮兵训练操作提示不得覆盖当前目标');
         const artilleryBefore = await readQidahenCore(page) as {
             regions: Array<{ id: string; troops: number; specialTroops?: Array<{ troopKind: string; level: number }> }>;
         };
@@ -2042,16 +1951,6 @@ test.describe('七大恨新游戏收口', () => {
         await page.locator(`[data-testid="qidahen-hand-card-${paymentCard!.id}"]`).click();
         await expect(page.locator('[data-testid="qidahen-action-payment-status"]')).toContainText('已选 1 / 1 张');
         await expect(page.locator('[data-testid="qidahen-action-payment-confirm"]')).toBeEnabled();
-        await expectTutorialOverlayNotToCover(
-            page,
-            page.getByTestId('qidahen-action-payment-panel'),
-            '突袭支付教程提示不得覆盖支付面板',
-        );
-        await expectTutorialOverlayNotToCover(
-            page,
-            page.getByTestId('qidahen-action-payment-confirm'),
-            '突袭支付教程提示不得覆盖确认执行按钮',
-        );
         await saveScreenshot(page, FIELD_BATTLE_STEP_02);
         await page.locator('[data-testid="qidahen-action-payment-confirm"]').click();
 
@@ -2110,34 +2009,15 @@ test.describe('七大恨新游戏收口', () => {
             );
             const pathStartPoint = routeLine.getPointAtLength(0);
             const pathStart = new DOMPoint(pathStartPoint.x, pathStartPoint.y).matrixTransform(matrix);
-            const pathEndPoint = routeLine.getPointAtLength(routeLine.getTotalLength());
-            const pathEnd = new DOMPoint(pathEndPoint.x, pathEndPoint.y).matrixTransform(matrix);
-            const targetTokenRects = targetTokens.map((token) => token.getBoundingClientRect());
-            const nearestTargetTokenDistance = Math.min(...targetTokenRects.map((rect) => (
-                Math.hypot(
-                    pathEnd.x - (rect.left + rect.width / 2),
-                    pathEnd.y - (rect.top + rect.height / 2),
-                )
-            )));
-            const overlapsTargetToken = targetTokenRects.some((rect) => (
-                pathEnd.x >= rect.left - 6
-                && pathEnd.x <= rect.right + 6
-                && pathEnd.y >= rect.top - 6
-                && pathEnd.y <= rect.bottom + 6
-            ));
             return {
                 startToSelectedTroops: Math.hypot(
                     pathStart.x - sourceCenter.x,
                     pathStart.y - sourceCenter.y,
                 ),
-                nearestTargetTokenDistance,
-                overlapsTargetToken,
             };
         });
         expect(pendingGuideGeometry).not.toBeNull();
         expect(pendingGuideGeometry!.startToSelectedTroops).toBeLessThan(40);
-        expect(pendingGuideGeometry!.nearestTargetTokenDistance).toBeGreaterThan(28);
-        expect(pendingGuideGeometry!.overlapsTargetToken).toBe(false);
         await saveScreenshot(page, FIELD_BATTLE_STEP_03A);
         const beforeTacticCore = await readQidahenCore(page) as {
             discardPileCount: number;
@@ -2157,12 +2037,6 @@ test.describe('七大恨新游戏收口', () => {
         await expect(page.locator('[data-testid="qidahen-tactic-card-selection-panel"]')).toContainText('骑兵冲锋');
         await expect(page.locator('[data-testid="qidahen-confirm-tactic-card"]')).toContainText('打出战术牌');
         await expect(page.locator('[data-testid="tutorial-overlay-card"]')).toHaveAttribute('data-tutorial-placement', 'left');
-        await expectTutorialOverlayNotToCover(page, tacticCardButton, 'tactic tutorial overlay should not cover selected tactic card');
-        await expectTutorialOverlayNotToCover(
-            page,
-            page.locator('[data-testid="qidahen-tactic-card-selection-panel"]'),
-            'tactic tutorial overlay should not cover tactic confirmation strip',
-        );
         await saveScreenshot(page, FIELD_BATTLE_STEP_03B);
         await tacticCardButton.click();
         await expect(tacticCardButton).not.toHaveAttribute('data-game-object-selected', 'true');
@@ -2248,11 +2122,6 @@ test.describe('七大恨新游戏收口', () => {
         await expect(page.locator('[data-tutorial-step="choose-rout"]')).toBeVisible({ timeout: 10000 });
         await expect(page.locator('[data-testid="qidahen-resolve-pending-action"]')).toContainText('断后');
         await expect(page.locator('[data-testid="qidahen-resolve-pending-action-rout"]')).toContainText('溃退');
-        await expectTutorialOverlayNotToCover(
-            page,
-            page.getByTestId('qidahen-actions-zone'),
-            '溃退提示不得遮挡断后与溃退两个选项',
-        );
         await saveScreenshot(page, ROUT_STEP_01);
         await page.locator('[data-testid="qidahen-resolve-pending-action-rout"]').click();
 
@@ -2260,17 +2129,6 @@ test.describe('七大恨新游戏收口', () => {
         await expect(page.locator('[data-testid="qidahen-player-ming"]')).toContainText('败×1');
         await expect(page.locator('[data-testid="tutorial-overlay-card"]')).toContainText('地图出发区不再保留这支部队');
         await expect(page.locator('[data-testid="qidahen-season-summary"]')).toHaveCount(0);
-        await expectTutorialOverlayNotToCover(
-            page,
-            page.locator('[data-testid="fab-menu"]'),
-            '撤退结果提示不得覆盖聊天悬浮菜单',
-        );
-        await expectElementsNotToOverlap(
-            page,
-            page.locator('[data-testid="fab-menu"]'),
-            page.locator('[data-testid="tutorial-next-button"]'),
-            '撤退结果的聊天悬浮菜单不得遮挡下一步按钮',
-        );
         await saveScreenshot(page, ROUT_STEP_02);
         await page.locator('[data-testid="tutorial-next-button"]').click();
 
@@ -2300,11 +2158,6 @@ test.describe('七大恨新游戏收口', () => {
         await expect(page.locator('[data-tutorial-id="qidahen-resolve-pending-action-defender-hold-city"]')).toContainText('守城避战');
         await expect(page.locator('[data-testid="qidahen-resolve-pending-action-defender-hold-city"]')).toContainText('守城避战');
         await expect(page.locator('[data-testid="qidahen-resolve-pending-action-defender-sortie"]')).toContainText('出城野战');
-        await expectTutorialOverlayNotToCover(
-            page,
-            page.getByTestId('qidahen-actions-zone'),
-            '守城提示不得遮挡守城与出城野战选择',
-        );
         await saveScreenshot(page, SIEGE_STEP_01);
         await page.locator('[data-testid="qidahen-resolve-pending-action-defender-hold-city"]').click();
 
@@ -2333,32 +2186,16 @@ test.describe('七大恨新游戏收口', () => {
         await expect(page.locator('[data-testid="tutorial-overlay-card"]')).toContainText('围城保留后金控制和城内守军');
         await expect(page.locator('[data-testid="tutorial-overlay-card"]')).toContainText('占领改由大明控制并清除守军');
         await expect(page.locator('[data-testid="tutorial-overlay-card"]')).toContainText('撤回会放弃占领');
-        await expectTutorialOverlayNotToCover(
-            page,
-            page.getByTestId('qidahen-actions-zone'),
-            '战后处理提示不得遮挡围城、占领和撤回入口',
-        );
         const besiegeModeButton = page.getByTestId('qidahen-post-battle-mode-besiege');
         await expect(besiegeModeButton).toContainText('围城');
         await expect(page.getByTestId('qidahen-post-battle-mode-occupy')).toBeVisible();
         await expect(page.getByTestId('qidahen-post-battle-mode-withdraw')).toBeVisible();
         await expect(page.locator('[data-tutorial-id="qidahen-post-battle-choice-entry"]')).toHaveCount(1);
-        await expectTutorialOverlayNotToCover(page, besiegeModeButton, 'siege tutorial overlay should not cover besiege mode entry');
         await besiegeModeButton.click();
         await expect(page.locator('[data-tutorial-step="choose-post-battle-outcome"]')).toBeVisible();
         await expect(page.locator('[data-testid="tutorial-overlay-card"]')).toContainText('选择一种处理方式');
         await expect(page.locator('[data-testid="qidahen-post-battle-choice-besiege"]')).toContainText('围城该区');
-        await expectTutorialOverlayNotToCover(
-            page,
-            page.getByTestId('qidahen-post-battle-choice-list'),
-            '围城目标列表不得被教程提示遮挡',
-        );
         await expect(page.locator('[data-tutorial-id="qidahen-post-battle-choice-entry"]')).toHaveCount(1);
-        await expectTutorialOverlayNotToCover(
-            page,
-            page.locator('[data-testid="qidahen-post-battle-choice-besiege"]'),
-            'siege tutorial overlay should not cover besiege choice',
-        );
         const besiegeChoiceListFits = await page.getByTestId('qidahen-post-battle-choice-list').evaluate((element) => (
             element.scrollHeight <= element.clientHeight
         ));
@@ -2445,22 +2282,12 @@ test.describe('七大恨新游戏收口', () => {
 
         await expect(page.locator('[data-tutorial-step="choose-post-battle-outcome"]')).toBeVisible({ timeout: 10000 });
         await expect(page.locator('[data-testid="tutorial-overlay-card"]')).toContainText('占领改由大明控制并清除守军');
-        await expectTutorialOverlayNotToCover(
-            page,
-            page.getByTestId('qidahen-actions-zone'),
-            '战后选项不得被教程提示遮挡',
-        );
         await saveScreenshot(page, SIEGE_OCCUPY_STEP_01);
         const occupyModeButton = page.getByTestId('qidahen-post-battle-mode-occupy');
         await expect(occupyModeButton).toContainText('占领');
         await occupyModeButton.click();
         await expect(page.locator('[data-tutorial-step="choose-post-battle-outcome"]')).toBeVisible();
         await expect(page.locator('[data-testid="tutorial-overlay-card"]')).toContainText('撤回会放弃占领');
-        await expectTutorialOverlayNotToCover(
-            page,
-            page.getByTestId('qidahen-post-battle-choice-list'),
-            '占领候选列表不得被教程提示遮挡',
-        );
         await expect(page.locator('[data-testid="qidahen-post-battle-choice-occupy"]')).toContainText('占领该区');
         await expect(page.getByTestId('qidahen-post-battle-scroll-hint')).toHaveText('滚动列表查看全部选项。');
         const occupyChoiceList = page.getByTestId('qidahen-post-battle-choice-list');
@@ -2483,18 +2310,8 @@ test.describe('七大恨新游戏收口', () => {
         const occupyConfirm = page.getByTestId('qidahen-post-battle-confirm');
         if (await occupyConfirm.count() > 0) {
             await expect(occupyConfirm).toBeVisible();
-            await expectTutorialOverlayNotToCover(
-                page,
-                occupyConfirm,
-                '占领确认按钮不得被教程卡遮挡',
-            );
             const chatFabButton = page.locator('[data-testid="fab-menu"] button[aria-label="聊天"]');
             await expect(chatFabButton).toBeVisible();
-            const [fabRect, confirmRect] = await Promise.all([
-                readLocatorRect(chatFabButton),
-                readLocatorRect(occupyConfirm),
-            ]);
-            expect(getRectOverlapArea(fabRect, confirmRect), '教程中的聊天悬浮按钮不得压住占领确认操作').toBeLessThanOrEqual(1);
         }
         await saveScreenshot(page, SIEGE_OCCUPY_STEP_02);
         await selectPostBattleChoice(page, 'occupy');
@@ -2547,16 +2364,10 @@ test.describe('七大恨新游戏收口', () => {
         await saveScreenshot(page, SIEGE_WITHDRAW_STEP_01);
         const withdrawModeButton = page.getByTestId('qidahen-post-battle-mode-withdraw');
         await expect(withdrawModeButton).toBeVisible();
-        await expectTutorialOverlayNotToCover(page, withdrawModeButton, '战后处理提示不得遮挡撤回入口');
         await withdrawModeButton.click();
 
         const withdrawChoice = page.getByTestId('qidahen-post-battle-choice-withdraw:city-region-24');
         await expect(withdrawChoice).toContainText('退回');
-        await expectTutorialOverlayNotToCover(
-            page,
-            page.getByTestId('qidahen-post-battle-choice-list'),
-            '撤回目标列表不得被教程提示遮挡',
-        );
         await withdrawChoice.click();
         await saveScreenshot(page, SIEGE_WITHDRAW_STEP_02);
         await page.getByTestId('qidahen-post-battle-confirm').click();

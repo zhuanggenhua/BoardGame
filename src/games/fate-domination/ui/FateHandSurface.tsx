@@ -19,11 +19,17 @@ import {useTranslation} from 'react-i18next';
 
 const inspectSize = 'clamp(18px, calc(var(--fd-hand-card-width) - var(--fd-card-overlap, 0px) - 8px), 32px)';
 
+export type FateCardAbilityAction = {
+    id: string;
+    label: string;
+};
+
 export type FateSkillCardView = {
     skill: SkillDefinition;
     assetPath: string;
     available: boolean;
     abilityAvailable?: boolean;
+    abilityActions?: readonly FateCardAbilityAction[];
 };
 
 interface Props {
@@ -40,6 +46,8 @@ interface Props {
     onReject?: (reason:string)=>void;
     onPlaySkill: (id: string) => void;
     canPlayAbility?: (id: string) => boolean;
+    getAbilityActions?: (cardId: string) => readonly FateCardAbilityAction[];
+    getCardPower?: (cardId: string, faceDown?: boolean) => { base: number; current: number } | undefined;
     copies?: readonly FateCopyRecord[];
     activeTriggerId?: string | null;
     onCancelTrigger?: () => void;
@@ -65,7 +73,7 @@ interface Props {
 }
 
 /** The attack and skill hands stay separate; played cards remain direct card objects. */
-export function FateHandSurface({player, round, power, skills, canSelect, canSelectCard, onSelect, onRejectCard, onReject, onPlaySkill, canPlayAbility, copies, activeTriggerId, onCancelTrigger, copyChoice, onInspect, onDismissHoverInspection, shouldSuppressFocusPreview, ridingChoice, requestedCardId, rollbackRevision = 0}: Props) {
+export function FateHandSurface({player, round, power, skills, canSelect, canSelectCard, onSelect, onRejectCard, onReject, onPlaySkill, canPlayAbility, getAbilityActions, getCardPower, copies, activeTriggerId, onCancelTrigger, copyChoice, onInspect, onDismissHoverInspection, shouldSuppressFocusPreview, ridingChoice, requestedCardId, rollbackRevision = 0}: Props) {
     const { t } = useTranslation('game-fate-domination');
     const interactionScope = JSON.stringify([player.id, canSelect, ridingChoice?.interactionId ?? null, ridingChoice?.round ?? null, rollbackRevision]);
     const [faceDownState, setFaceDownState] = useState<{scope: string; value: boolean}>({scope: '', value: false});
@@ -137,7 +145,82 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
         </span>;
     };
 
-    const renderSkill = ({skill, assetPath, available, abilityAvailable}: FateSkillCardView, active = false, stagedSkill = false) => {
+    const powerAdjustment = (id: string, faceDown = false, copyCandidate?: FateCopyCandidate) => {
+        if (faceDown) return null;
+        if (copyCandidate && copyCandidate.bonusPower > 0) {
+            const label = t('ui.hand.power.bonus', { bonus: copyCandidate.bonusPower });
+            return <span className="fd-card-power-adjustment" data-power-change="bonus" aria-label={label} title={label}>
+                <span className="fd-card-power-value" aria-hidden="true">+{copyCandidate.bonusPower}</span>
+            </span>;
+        }
+        const attack = resolveFateAttack(player, id, copies);
+        if (!attack) return null;
+        const computed = getCardPower?.(id, faceDown);
+        const base = computed?.base ?? attack.definition.basePower;
+        const current = computed?.current ?? (attack.definition.basePower + (attack.definition.bonusPower ?? 0));
+        if (current === base) return null;
+        const direction = current > base ? 'increase' : 'decrease';
+        const label = t(`ui.hand.power.${direction}`, { current });
+        return <span className="fd-card-power-adjustment" data-power-change={direction} aria-label={label} title={label}>
+            <span className="fd-card-power-value" aria-hidden="true">
+                <span className="fd-card-power-direction">{direction === 'increase' ? '↑' : '↓'}</span>
+                {current}
+            </span>
+        </span>;
+    };
+
+    const resolveAboveActions = (
+        cardId: string,
+        enabled: boolean,
+        abilityAvailable?: boolean,
+        explicitActions?: readonly FateCardAbilityAction[],
+    ): readonly FateCardAbilityAction[] => {
+        if (!enabled) return [];
+        const configured = explicitActions ?? getAbilityActions?.(cardId);
+        if (configured && configured.length > 0) return configured;
+        return abilityAvailable ? [{ id: cardId, label: t('ui.hand.actions.activate') }] : [];
+    };
+
+    const renderAboveOverlay = ({
+        cancel,
+        actions,
+        note,
+        cardName,
+        actionKey,
+        focusKey,
+        focusOnFirstAction,
+    }: {
+        cancel?: { ariaLabel: string; onClick: () => void };
+        actions: readonly FateCardAbilityAction[];
+        note?: { label: string; cls: string };
+        cardName: string;
+        actionKey: 'ui.hand.skillAction' | 'ui.hand.attackAction';
+        focusKey: string;
+        focusOnFirstAction: boolean;
+    }) => {
+        if (cancel) {
+            return <div className="fd-card-above-actions">
+                <button type="button" className="fd-card-above-btn is-cancel" aria-label={cancel.ariaLabel} onClick={cancel.onClick}>
+                    {t('ui.hand.aboveCancel')}
+                </button>
+            </div>;
+        }
+        if (actions.length > 0) {
+            return <div className="fd-card-above-actions">
+                {actions.map((action, index) => <button
+                    key={action.id}
+                    type="button"
+                    className="fd-card-above-btn"
+                    data-focus-card={focusOnFirstAction && index === 0 ? focusKey : undefined}
+                    aria-label={t(actionKey, { action: action.label, name: cardName })}
+                    onClick={() => onPlaySkill(action.id)}
+                >{action.label}</button>)}
+            </div>;
+        }
+        return note ? <span className={`fd-card-above-note ${note.cls}`}>{note.label}</span> : null;
+    };
+
+    const renderSkill = ({skill, assetPath, available, abilityAvailable, abilityActions}: FateSkillCardView, active = false, stagedSkill = false) => {
         const proxyRecord = activeCopyRecordFor(copies, skill.id);
         const copiedPrinted = proxyRecord ? resolveFatePrintedCard(proxyRecord.printedDefinitionId) : undefined;
         const effectiveAsset = copiedPrinted?.assetPath ?? assetPath;
@@ -146,49 +229,45 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
         const isCopySource = copyChoice?.skillId === skill.id;
         const isOtherTrigger = Boolean(activeTriggerId && activeTriggerId === skill.id);
         const showAboveCancel = isRidingSource || isCopySource || isOtherTrigger;
-        const showAboveActivate = !showAboveCancel && !ridingChoice && !copyChoice && Boolean(abilityAvailable)
-            && (active || skill.id.split(':')[0] === 'sc_lance_3');
+        const canShowActions = !showAboveCancel && !ridingChoice && !copyChoice && (active || skill.id.split(':')[0] === 'sc_lance_3');
+        const aboveActions = resolveAboveActions(skill.id, canShowActions, abilityAvailable, abilityActions);
         const copyCandidate = copyChoice?.candidatesById.get(skill.id);
         const isCopyCandidate = Boolean(copyCandidate?.affordable);
-        const aboveNote = !showAboveCancel && !showAboveActivate
+        const aboveNote = !showAboveCancel && aboveActions.length === 0
             ? (copyCandidate
-                ? (copyCandidate.bonusPower > 0
-                    ? { label: t('ui.copyChoice.selfBonus'), cls: 'is-cyan' }
-                    : (copyCandidate.manaCost > 0 || copyCandidate.originalCost > 0)
-                        ? { label: t('ui.copyChoice.gloryCost', { from: copyCandidate.originalCost, to: copyCandidate.manaCost }), cls: 'is-cyan' }
-                        : undefined)
+                ? ((copyCandidate.bonusPower <= 0 && (copyCandidate.manaCost > 0 || copyCandidate.originalCost > 0))
+                    ? { label: t('ui.copyChoice.gloryCost', { from: copyCandidate.originalCost, to: copyCandidate.manaCost }), cls: 'is-cyan' }
+                    : undefined)
                 : proxyRecord
-                    ? { label: proxyRecord.bonusPower ? t('ui.copyChoice.copiedBonus') : t('ui.copyChoice.copied'), cls: 'is-proxy' }
+                    ? { label: t('ui.copyChoice.copied'), cls: 'is-proxy' }
                     : undefined)
             : undefined;
-        const focusOnAboveBtn = showAboveActivate && active;
+        const focusOnAboveBtn = aboveActions.length > 0 && active;
         const cardAriaLabel = isCopyCandidate
             ? t('ui.copyChoice.selectTarget', { name: effectiveName })
-            : showAboveCancel || showAboveActivate
+            : showAboveCancel || aboveActions.length > 0
                 ? t('ui.hand.skillAction', { action: t('ui.hand.actions.inspect'), name: effectiveName })
                 : t('ui.hand.skillAction', { action: stagedSkill ? t('ui.hand.actions.retract') : active ? t('ui.hand.actions.inspect') : t('ui.hand.actions.select'), name: effectiveName });
         return (
         <div key={skill.id} className="fd-runtime-card-shell group">
-        {showAboveCancel && <button
-            type="button"
-            className="fd-card-above-btn is-cancel"
-            aria-label={isRidingSource ? t('ui.hand.cancelRide') : t('ui.copyChoice.cancel')}
-            onClick={() => isRidingSource ? ridingChoice!.onCancel() : isCopySource ? copyChoice!.onCancel() : onCancelTrigger?.()}
-        >{t('ui.hand.aboveCancel')}</button>}
-        {showAboveActivate && <button
-            type="button"
-            className="fd-card-above-btn"
-            data-focus-card={focusOnAboveBtn ? `skill-${player.id}-${skill.id}` : undefined}
-            aria-label={t('ui.hand.skillAction', { action: t('ui.hand.actions.activate'), name: effectiveName })}
-            onClick={() => onPlaySkill(skill.id)}
-        >{t('ui.hand.actions.activate')}</button>}
-        {aboveNote && <span className={`fd-card-above-note ${aboveNote.cls}`}>{aboveNote.label}</span>}
+        {renderAboveOverlay({
+            cancel: showAboveCancel ? {
+                ariaLabel: isRidingSource ? t('ui.hand.cancelRide') : t('ui.copyChoice.cancel'),
+                onClick: () => isRidingSource ? ridingChoice!.onCancel() : isCopySource ? copyChoice!.onCancel() : onCancelTrigger?.(),
+            } : undefined,
+            actions: aboveActions,
+            note: aboveNote,
+            cardName: effectiveName,
+            actionKey: 'ui.hand.skillAction',
+            focusKey: `skill-${player.id}-${skill.id}`,
+            focusOnFirstAction: focusOnAboveBtn,
+        })}
         <motion.button
             layout="position"
             layoutId={`fate-skill-${player.id}-${skill.id}`}
             key={skill.id}
             type="button"
-            className={`fd-runtime-card${requestedCardId===skill.id?' is-requested':''}${stagedSkill ? ' is-staged' : isCopyCandidate ? ' is-copy-candidate' : showAboveCancel || showAboveActivate ? ' is-available' : ''}`}
+            className={`fd-runtime-card${requestedCardId===skill.id?' is-requested':''}${stagedSkill ? ' is-staged' : isCopyCandidate ? ' is-copy-candidate' : showAboveCancel || aboveActions.length > 0 ? ' is-available' : ''}`}
             aria-label={cardAriaLabel}
             aria-disabled={ridingChoice ? !isRidingSource : copyChoice ? (!isCopySource && !isCopyCandidate) : (active ? false : !stagedSkill&&(!available||faceDownMode))}
             data-focus-card={focusOnAboveBtn ? undefined : `skill-${player.id}-${skill.id}`}
@@ -209,7 +288,7 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
                 if (copyChoice) { if (isCopySource) copyChoice.onCancel(); return; }
                 if (ridingChoice) {if(isRidingSource) ridingChoice.onCancel();else onReject?.(t('feedback.ridingOnlyAttacks'));return;}
                 if (active) {
-                    if (abilityAvailable) onPlaySkill(skill.id);else onRejectCard?.(skill.id,false,true);
+                    onInspect(effectiveAsset, effectiveName, true);
                 } else if (stagedSkill || (available&&!faceDownMode)) {
                     onSelect(skill.id);
                 } else onRejectCard?.(skill.id,faceDownMode);
@@ -220,6 +299,7 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
                 : <OptimizedImage src={effectiveAsset} alt={effectiveName} className="fd-runtime-card-art"/>}
             {active && isFateResidualSkill(skill.id) && <span className="fd-card-residual">{t('ui.hand.residual')}</span>}
             {!active && costAdjustment(skill.id)}
+            {powerAdjustment(skill.id, false, copyCandidate)}
         </motion.button>
         <CardInspectButton ariaLabel={t('ui.hand.enlargeCard',{name:effectiveName})} sourceCardId={skill.id} onInspect={()=>onInspect(effectiveAsset,effectiveName,true)} buttonSize={inspectSize} variant="filled" className="fd-card-inspect"/>
         </div>
@@ -234,15 +314,13 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
         const copyCandidate = copyChoice?.candidatesById.get(card.id);
         const isCopyCandidate = Boolean(copyCandidate?.affordable);
         const showAboveCancel = Boolean(activeTriggerId && activeTriggerId === card.id);
-        const showAboveActivate = !showAboveCancel && committed && abilityAvailable && !ridingChoice && !copyChoice;
+        const aboveActions = resolveAboveActions(card.id, !showAboveCancel && committed && !ridingChoice && !copyChoice, abilityAvailable);
         const isTemporary = committed && tempAttackIds.has(card.id);
-        const aboveNote = !showAboveCancel && !showAboveActivate
+        const aboveNote = !showAboveCancel && aboveActions.length === 0
             ? (copyCandidate
-                ? (copyCandidate.bonusPower > 0
-                    ? { label: t('ui.copyChoice.selfBonus'), cls: 'is-cyan' }
-                    : (copyCandidate.manaCost > 0 || copyCandidate.originalCost > 0)
-                        ? { label: t('ui.copyChoice.gloryCost', { from: copyCandidate.originalCost, to: copyCandidate.manaCost }), cls: 'is-cyan' }
-                        : undefined)
+                ? ((copyCandidate.bonusPower <= 0 && (copyCandidate.manaCost > 0 || copyCandidate.originalCost > 0))
+                    ? { label: t('ui.copyChoice.gloryCost', { from: copyCandidate.originalCost, to: copyCandidate.manaCost }), cls: 'is-cyan' }
+                    : undefined)
                 : isTemporary
                     ? { label: t('ui.hand.temporaryBadge'), cls: '' }
                     : undefined)
@@ -256,37 +334,38 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
                         : t('ui.hand.actions.select');
         const ridingCardCost = fateAttackManaCost(player, card.id) ?? Infinity;
         const faceDown = isStaged ? Boolean(player.selectedFaceDownIds?.includes(card.id)) : faceDownMode && !ridingChoice;
+        const isFaceDown = committed ? Boolean((player.faceDownAttackIds ?? []).includes(card.id)) : faceDown;
         const adjustment = !committed ? costAdjustment(card.id, faceDown) : null;
+        const powerBadge = powerAdjustment(card.id, isFaceDown, copyCandidate);
         const canToggleRiding = Boolean(ridingChoice && ridingCandidateIds.has(card.id) && (ridingSelected
             || (ridingSelection.length < 3 && ridingCost + ridingCardCost <= player.mana)));
         const selectable = ridingChoice ? canToggleRiding : copyChoice ? isCopyCandidate : canSelect && (canSelectCard?.(card.id, faceDownMode) ?? true);
+        const focusOnAboveBtn = aboveActions.length > 0;
         return (
             <div key={card.id} className="fd-runtime-card-shell group">
-            {showAboveCancel && <button
-                type="button"
-                className="fd-card-above-btn is-cancel"
-                aria-label={t('ui.copyChoice.cancel')}
-                onClick={() => onCancelTrigger?.()}
-            >{t('ui.hand.aboveCancel')}</button>}
-            {showAboveActivate && <button
-                type="button"
-                className="fd-card-above-btn"
-                data-focus-card={`attack-${player.id}-${card.id}`}
-                aria-label={t('ui.hand.attackAction', { action: t('ui.hand.actions.activate'), name: definition.name })}
-                onClick={() => onPlaySkill(card.id)}
-            >{t('ui.hand.actions.activate')}</button>}
-            {aboveNote && <span className={`fd-card-above-note ${aboveNote.cls}`}>{aboveNote.label}</span>}
+            {renderAboveOverlay({
+                cancel: showAboveCancel ? {
+                    ariaLabel: t('ui.copyChoice.cancel'),
+                    onClick: () => onCancelTrigger?.(),
+                } : undefined,
+                actions: aboveActions,
+                note: aboveNote,
+                cardName: definition.name,
+                actionKey: 'ui.hand.attackAction',
+                focusKey: `attack-${player.id}-${card.id}`,
+                focusOnFirstAction: focusOnAboveBtn,
+            })}
             <motion.button
                 layout="position"
                 layoutId={`fate-card-${card.id}`}
                 key={card.id}
                 type="button"
-                className={`fd-runtime-card${requestedCardId === card.id ? ' is-requested' : ''}${isStaged ? ' is-staged' : ridingSelected ? ' is-riding-selected' : isCopyCandidate ? ' is-copy-candidate' : !ridingChoice && !copyChoice && abilityAvailable ? ' is-available' : ''}`}
+                className={`fd-runtime-card${requestedCardId === card.id ? ' is-requested' : ''}${isStaged ? ' is-staged' : ridingSelected ? ' is-riding-selected' : isCopyCandidate ? ' is-copy-candidate' : !ridingChoice && !copyChoice && aboveActions.length > 0 ? ' is-available' : ''}`}
                 initial={{opacity: 0, y: 14}}
                 animate={{opacity: 1, y: 0}}
                 exit={{opacity: 0, y: -28}}
                 transition={{duration: .2}}
-                data-focus-card={showAboveActivate ? undefined : `attack-${player.id}-${card.id}`}
+                data-focus-card={focusOnAboveBtn ? undefined : `attack-${player.id}-${card.id}`}
                 data-tutorial-id={`fate-card-${card.id}`}
                 data-card-id={card.id}
                 data-card-zone={isStaged ? 'staged' : committed ? 'active' : 'hand'}
@@ -311,8 +390,7 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
                         return;
                     }
                     if (committed) {
-                        if (abilityAvailable) onPlaySkill(card.id);
-                        else onInspect(definition.assetPath, definition.name, true);
+                        onInspect(definition.assetPath, definition.name, true);
                     } else if (isStaged || selectable) {
                         onSelect(card.id, faceDownMode || undefined);
                     } else onRejectCard?.(card.id,faceDownMode);
@@ -321,6 +399,7 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
             >
                 <CardPreview previewRef={fateCardPreview(definition.assetPath)} title={definition.name} className="fd-runtime-card-art" style={{width: '100%'}}/>
                 {adjustment}
+                {powerBadge}
                 {((player.faceDownAttackIds ?? []).includes(card.id) || (player.selectedFaceDownIds ?? []).includes(card.id)) && <span className="fd-face-down-label">{t('ui.hand.faceDown')}</span>}
             </motion.button>
             <CardInspectButton ariaLabel={t('ui.hand.enlargeCard',{name:definition.name})} sourceCardId={card.id} onInspect={()=>onInspect(definition.assetPath,definition.name,true)} buttonSize={inspectSize} variant="filled" className="fd-card-inspect"/>

@@ -5,6 +5,7 @@
   "reviewFile": "visual-review.json",
   "requiredStates": [
     { "chainId": "tutorial-desktop", "uiStateId": "开局认识双方与胜利目标", "viewport": "desktop", "reason": "真实入口的双方身份和胜利目标" },
+    { "chainId": "tutorial-desktop", "uiStateId": "读牌步骤包含法术牌图例", "viewport": "desktop", "reason": "首次选牌前先展示通用法术牌字段图例" },
     { "chainId": "tutorial-desktop", "uiStateId": "准备丛林灰狼", "viewport": "desktop", "reason": "首次从法术书选择法术" },
     { "chainId": "tutorial-desktop", "uiStateId": "选择召唤区域", "viewport": "desktop", "reason": "首次选择召唤目标" },
     { "chainId": "tutorial-desktop", "uiStateId": "灰狼第一次移动", "viewport": "desktop", "reason": "首次操作生物移动" },
@@ -18,12 +19,14 @@
     { "chainId": "tutorial-desktop", "uiStateId": "悬浮放大卡上才显示关闭", "viewport": "desktop", "reason": "悬浮后原位出现关闭" },
     { "chainId": "tutorial-desktop", "uiStateId": "治疗骰总和四与灰狼飘字加三", "viewport": "desktop", "reason": "分别呈现骰面合计与实际恢复" },
     { "chainId": "tutorial-desktop", "uiStateId": "守卫后的反击选择", "viewport": "desktop", "reason": "守卫遇袭后弹出反击或放弃响应选项" },
-    { "chainId": "tutorial-desktop", "uiStateId": "读牌步骤包含法术牌图例", "viewport": "desktop", "reason": "恢复用户指出缺失的图例" },
     { "chainId": "tutorial-desktop", "uiStateId": "准备召唤与觉醒", "viewport": "desktop", "reason": "两张实际法术同屏时解释完整与快速施法标记" },
-    { "chainId": "tutorial-desktop", "uiStateId": "设置内查阅魔杖魔宠和再生点", "viewport": "desktop", "reason": "同局可回看规则释义并返回当前计划进度" },
     { "chainId": "tutorial-desktop", "uiStateId": "近战步骤包含攻击条图例", "viewport": "desktop", "reason": "活用狼的攻击前说明进攻标记" },
     { "chainId": "tutorial-desktop", "uiStateId": "缩放后仍可点击兽王所在区域召唤", "viewport": "desktop", "reason": "当前镜头下的实际召唤目标" },
     { "chainId": "tutorial-desktop", "uiStateId": "对新灰狼施放兽性觉醒", "viewport": "desktop", "reason": "召唤完成后仍保持当前镜头" },
+    { "chainId": "tutorial-desktop", "uiStateId": "新灰狼觉醒后移动", "viewport": "desktop", "reason": "新灰狼唤醒后移至侧翼区域，衔接到后续建墙" },
+    { "chainId": "tutorial-desktop", "uiStateId": "准备荆棘墙与推斥", "viewport": "desktop", "reason": "第七回合计划阶段同时准备荆棘之墙与原力推斥" },
+    { "chainId": "tutorial-desktop", "uiStateId": "兽王移动至墙边施法范围", "viewport": "desktop", "reason": "兽王前移至中央邻区进入放墙范围" },
+    { "chainId": "tutorial-desktop", "uiStateId": "荆棘墙选择真实边界", "viewport": "desktop", "reason": "选中荆棘之墙并先放置第一条中央边界" },
     { "chainId": "tutorial-desktop", "uiStateId": "选择灰狼放弃一个完整行动", "viewport": "desktop", "reason": "真实放弃未用的生物行动，区别于结束已经行动的生物" },
     { "chainId": "tutorial-desktop", "uiStateId": "读到重复交接说明后推进至第八回合", "viewport": "desktop", "reason": "通过可读提示解释略过重复交接" },
     { "chainId": "tutorial-desktop", "uiStateId": "选择荆棘墙延伸的相接边界", "viewport": "desktop", "reason": "选择墙体延伸时辨认相接边界和当前提示" },
@@ -49,7 +52,7 @@
     { "chainId": "tutorial-desktop", "uiStateId": "对手行动后回到可操作界面", "viewport": "desktop", "reason": "对手正式行动后玩家可继续操作；对手行动由事件与录屏证明" },
     { "chainId": "tutorial-compact", "uiStateId": "较矮窗口恢复同一局和未确认计划草稿", "viewport": "desktop", "reason": "恢复入口保留真实状态和草稿且计划位可读" },
     { "chainId": "tutorial-compact", "uiStateId": "较矮窗口从第十五回合恢复巢穴计划", "viewport": "desktop", "reason": "累积步骤和回合后仍恢复同局、巢穴落点和当前计划" },
-    { "chainId": "tutorial-compact", "uiStateId": "较矮窗口查阅规则释义", "viewport": "desktop", "reason": "较矮窗口内设置入口与规则释义可操作并返回计划" },
+    { "chainId": "tutorial-compact", "uiStateId": "较矮窗口展示法术牌图例", "viewport": "desktop", "reason": "较矮窗口选牌前展示通用法术牌图例与操作按钮空间" },
     { "chainId": "tutorial-compact", "uiStateId": "紧凑窗口法力失效提示与付费按钮分开", "viewport": "desktop", "reason": "原操作在较矮桌面窗口仍无新遮挡" },
     { "chainId": "tutorial-compact", "uiStateId": "较矮窗口回看真实反制结果", "viewport": "desktop", "reason": "较矮窗口可查阅日志并返回原对局" }
   ]

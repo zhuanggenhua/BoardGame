@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { BrowserContext, Page } from '@playwright/test';
 import { findRuntimeById, listRuntimes } from '../../scripts/infra/e2e-runtime-registry.js';
 import { hashSourceIdentity, selectFrontendEvidenceIdentity, selectRuntimeSourceIdentity, sourceIdentityMatches } from '../../scripts/infra/e2e-source-identity.mjs';
+import { findUnsealedRuntimeInputs } from '../../scripts/infra/e2e-runtime-source-snapshot.mjs';
 
 const releases = new WeakMap<BrowserContext, () => Promise<void>>();
 
@@ -36,12 +37,13 @@ export async function captureEvidenceSourceIdentity(page: Page, gameId: string) 
     const backend = selectRuntimeSourceIdentity(runtime.sourceIdentity, gameId);
     if (!backend?.files?.length) throw new Error('服务缺少可验证的构建依赖图，需要更新测试服务');
     const identity = { files: [...targetFrontend.files, ...backend.files] };
-    if (!sourceIdentityMatches(identity)) {
-        const changed = identity.files.filter(file => !sourceIdentityMatches({ files: [file] })).map(file => file.path);
+    const unsealed = runtime.sourceSnapshot ? findUnsealedRuntimeInputs(identity, runtime.sourceSnapshot) : [];
+    if (unsealed.length || !sourceIdentityMatches(identity)) {
+        const changed = [...unsealed, ...identity.files.filter(file => !sourceIdentityMatches({ files: [file] })).map(file => file.path)];
         throw new Error(`本链实际依赖已改变：${[...new Set(changed)].join(', ')}`);
     }
     return {
-        sourceRevision: hashSourceIdentity(identity),
+        sourceRevision: hashSourceIdentity(identity, runtime.sourceSnapshot?.root),
         sourceIdentity: identity,
         frontendSourceIdentity: targetFrontend,
         backendSourceIdentity: backend,

@@ -1,3 +1,4 @@
+import { PlatformChip } from '../common/ui';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -60,7 +61,7 @@ export function PlatformProfile({ favoriteCount, onLogin, tab = 'overview', subm
                 ['overview', t('platform.profile.overview')],
                 ['submissions', t('platform.profile.submissions')],
                 ['works', t('platform.profile.works')],
-            ].map(([id, label]) => <button key={id} type="button" aria-current={activeTab === id ? 'page' : undefined} onClick={() => onTabChange(id)}>{label}</button>)}
+            ].map(([id, label]) => <PlatformChip key={id} type="button" aria-current={activeTab === id ? 'page' : undefined} onClick={() => onTabChange(id)}>{label}</PlatformChip>)}
         </nav>
         <section className="platform-profile-feed" data-testid="profile-plays">
             {activeTab === 'overview' && <><h2>{t('social:matchHistory.title')}</h2><MatchHistoryList />

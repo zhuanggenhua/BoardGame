@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { appendFileSync } from 'node:fs';
 import { GameTransportClient } from '../../src/engine/transport/client';
-import { initContext, getGameServerBaseURL, joinMatchViaAPI } from '../helpers/common';
+import { initContext, getGameServerBaseURL, joinMatchViaAPI, seedMatchCredentials } from '../helpers/common';
 import { getMatchState } from '../helpers/state-injection';
 import { startSourceSession, captureEvidenceSourceIdentity, releaseSourceSession } from '../framework/sourceIdentity';
 import { chooseFateIdentity, waitForFateServantReferences } from './identitySelection';
@@ -38,33 +38,24 @@ test(`同一正式联网房间双浏览器使用已完成角色完成全流程�
     const server = getGameServerBaseURL();
     const guest = `fate-golden-dual-${Date.now()}`;
 
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await page.locator('[data-game-id="fate-domination"] .platform-game-open').first().click();
-    await page.getByTestId('game-details-open-create-room').first().click();
-    const room = page.getByTestId('create-room-modal').last();
-    await room.getByRole('button', { name: '3人', exact: true }).click();
-    const createResponse = page.waitForResponse(response => response.url().endsWith('/games/fate-domination/create') && response.request().method() === 'POST');
-    await room.getByTestId('create-room-confirm-button').click();
-    const response = await createResponse;
-    expect(response.ok()).toBe(true);
-    const created = await response.json();
-    const matchId = created.matchID as string;
-    await page.waitForURL(new RegExp(`/play/fate-domination/match/${matchId}\\?playerID=0`), { timeout: 45000 });
+    // 用正式房间 API 建立三席，黄金链从两个真实在线选角页面开始。
+    const response = await context.request.post(`${server}/games/fate-domination/create`, { data: {
+        numPlayers: 3, playerName: '第一席', setupData: { guestId: guest, ownerKey: `guest:${guest}`, ownerType: 'guest' },
+    } });
+    expect(response.ok(), '正式创建三人在线房').toBe(true);
+    const { matchID: matchId, ownerCredentials: firstKey } = await response.json() as { matchID: string; ownerCredentials: string };
+    expect(firstKey, '第一席房主凭据').toBeTruthy();
+    await seedMatchCredentials(context, 'fate-domination', matchId, '0', firstKey);
+    const firstRoute = `/play/fate-domination/match/${matchId}?playerID=0`;
+    await page.goto(firstRoute, { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveURL(new URL(firstRoute, baseURL).href);
 
-    const credential = async (target: typeof page) => target.evaluate(id => {
-        const raw = localStorage.getItem(`match_creds_${id}`);
-        return raw ? (JSON.parse(raw) as { credentials?: string }).credentials : undefined;
-    }, matchId);
-    await expect.poll(() => credential(page), { timeout: 15000 }).toBeTruthy();
-    const firstKey = (await credential(page))!;
-
-    await second.goto('/', { waitUntil: 'domcontentloaded' });
-    await second.locator('[data-game-id="fate-domination"] .platform-game-open').first().click();
-    await expect(second.getByTestId(`room-list-join-${matchId}`)).toBeVisible({ timeout: 30000 });
-    await second.getByTestId(`room-list-join-${matchId}`).click();
-    await second.waitForURL(new RegExp(`/play/fate-domination/match/${matchId}\\?playerID=1`), { timeout: 45000 });
-    await expect.poll(() => credential(second), { timeout: 15000 }).toBeTruthy();
-    const secondKey = (await credential(second))!;
+    const secondKey = await joinMatchViaAPI(second, 'fate-domination', matchId, '1', '第二席', `${guest}-second`);
+    expect(secondKey, '第二席正式入房凭据').toBeTruthy();
+    await seedMatchCredentials(secondContext, 'fate-domination', matchId, '1', secondKey!);
+    const secondRoute = `/play/fate-domination/match/${matchId}?playerID=1`;
+    await second.goto(secondRoute, { waitUntil: 'domcontentloaded' });
+    await expect(second).toHaveURL(new URL(secondRoute, baseURL).href);
 
     const thirdKey = await joinMatchViaAPI(page, 'fate-domination', matchId, '2', '第三席', `${guest}-third`);
     expect(thirdKey).toBeTruthy();
@@ -73,7 +64,7 @@ test(`同一正式联网房间双浏览器使用已完成角色完成全流程�
 
     const observedEvents = new Map<number, any>();
     const readFor = async (playerId: '0' | '1') => {
-        const key = playerId === '0' ? firstKey : secondKey;
+        const key = playerId === '0' ? firstKey : secondKey!;
         const state = await getMatchState(matchId, undefined, { playerId, credentials: key }) as any;
         for (const entry of state.sys.eventStream?.entries ?? []) observedEvents.set(entry.id, entry);
         return state;
@@ -728,7 +719,7 @@ test(`同一正式联网房间双浏览器使用已完成角色完成全流程�
             const rushAfterRide = afterRideState.core.players['0'].hand.find((c: { id: string; definitionId: string }) => selectedExtraIds.includes(c.id) && c.definitionId === 'cardSurveil');
             const rushTarget = rushAfterRide ? (['miyama', 'shinto', 'recon', 'workshop'] as const).find(loc => FateDominationDomain.validate(afterRideState, { type: 'PLAY_SKILL', playerId: '0', payload: { skillId: rushAfterRide.id, targetLocationId: loc } } as any).valid) : undefined;
             if (rushAfterRide && rushTarget) {
-                await page.locator(`[data-card-zone="active"][data-card-id="${rushAfterRide.id}"]`).click({ position: { x: 12, y: 70 } });
+                await page.locator(`.fd-runtime-card-shell:has([data-card-zone="active"][data-card-id="${rushAfterRide.id}"]) .fd-card-above-btn`).click();
                 await clickMapControl(page, rushTarget === 'recon' ? page.getByTestId('fate-domination-location-recon').getByText('侦察', { exact: true }) : page.getByTestId(`fate-domination-location-${rushTarget}`));
                 await expect.poll(async () => (await read()).core.players['0'].locationId).toBe(rushTarget);
             }
@@ -1002,10 +993,10 @@ test(`同一正式联网房间双浏览器使用已完成角色完成全流程�
 
         const traceFile = path.join(run.stagingDir, 'behavior-trace.json');
         const identity = await captureEvidenceSourceIdentity(page, 'fate-domination');
-        await captureEvidenceSourceIdentity(second, 'fate-domination');
+        const secondarySourceIdentity = await captureEvidenceSourceIdentity(second, 'fate-domination');
         await writeFile(traceFile, JSON.stringify({
             gameId: 'fate-domination', evidenceCategory, chainId, captureContract, browserContexts,
-            sourceRun: run.runId, ...identity, sourceStatus: 'verified', status: 'PASS', outcome,
+            sourceRun: run.runId, ...identity, secondarySourceIdentity, sourceStatus: 'verified', status: 'PASS', outcome,
             terminalStepId: 'terminal', matchId, visualStatus: 'pending', actionCoverage: 'complete',
             fixtureBoundary: { kind: 'natural-flow', injections: [] }, serverEventsObserved,
             steps: actionSteps, uiStates, unlinkedStates, shots,

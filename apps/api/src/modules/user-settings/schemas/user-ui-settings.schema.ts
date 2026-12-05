@@ -5,6 +5,8 @@ export type UserUISettingsDocument = HydratedDocument<UserUISettings>;
 
 @Schema({ timestamps: true })
 export class UserUISettings {
+    @Prop({ type: [Object], default: [] })
+    recentGames!: Array<{ gameId: string; mode?: 'online' | 'local' | 'ai' | 'tutorial' | 'external'; lastPlayedAt: string }>;
     @Prop({ type: 'ObjectId', ref: 'User', required: true })
     userId!: Types.ObjectId;
 

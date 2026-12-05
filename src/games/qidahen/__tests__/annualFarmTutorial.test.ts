@@ -33,7 +33,7 @@ function opening() {
     const emptyTurn = () => { send('EXECUTE_WHEEL_MOVE', { moveId: 'move-1-free' }); choose('finish-slot'); choose('skip-hand'); };
     emptyTurn(); emptyTurn();
     send('EXECUTE_WHEEL_MOVE', { moveId: 'move-1-free' });
-    const step = createAnnualFarmTutorialStep([]);
+    const step = createAnnualFarmTutorialStep();
     const manifest = { id: 'annual-farm-test', steps: [step, { id: 'done', content: 'done', infoStep: true }],
         stepValidator: (match: MatchState<unknown>, item: TutorialStepSnapshot) => validateAnnualFarmTutorialStep(match as MatchState<QidahenCore>, item) ?? true,
         resolveStep: (match: MatchState<unknown>, item: TutorialStepSnapshot) => resolveAnnualFarmTutorialStep(match as MatchState<QidahenCore>, item) };

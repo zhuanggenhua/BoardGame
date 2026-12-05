@@ -302,7 +302,9 @@ export const OperationGuideButton = ({
     const { t } = useTranslation('game');
     const { openModal, closeModal } = useModalStack();
     const modalIdRef = useRef<string | null>(null);
-    const label = String(t('hud.actions.operationGuide'));
+    const label = visualStyle === 'platform'
+        ? String(t('hud.actions.guideShort', { defaultValue: '指南' }))
+        : String(t('hud.actions.operationGuide'));
     const resolvedIconSize = iconSize ?? (variant === 'book' ? 18 : 16);
     const variantClassName = variant === 'book'
         ? 'group flex h-full w-full items-center justify-end border-0 bg-transparent p-0 font-serif font-bold text-[#2f2116] transition-colors hover:text-[#6d3d20] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e1c36c]/70'

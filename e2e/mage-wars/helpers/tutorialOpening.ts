@@ -7,6 +7,7 @@ export async function playTutorialOpening(
     capture: (name: string, change?: string) => Promise<void> = async () => {},
     act: Act = async (locator) => { await locator.click({ timeout: 15_000 }); },
     recordStep: (id: string) => Promise<void> = async () => {},
+    spellLegendImage = '读牌步骤包含法术牌图例',
 ) {
     const wolf = page.locator('[data-testid="mage-wars-zone-field-card"][data-object-id="mwobj-0-2819-1"]');
     const unicorn = page.locator('[data-testid="mage-wars-zone-field-card"][data-object-id="mwobj-1-2814-1"]');
@@ -26,6 +27,12 @@ export async function playTutorialOpening(
         await act(card);
     };
     await step('opening-goal', '开局认识双方与胜利目标');
+    await act(page.getByTestId('tutorial-next-button'));
+    await step('spell-card-reading');
+    const spellLegend = page.getByRole('img', { name: /法术牌图例|Spell-card legend/i });
+    await expect(spellLegend).toBeVisible();
+    await expect.poll(() => spellLegend.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
+    await capture(spellLegendImage);
     await act(page.getByTestId('tutorial-next-button'));
     await step('opening-plan-wolf');
     await choose(2819, 'creature');
@@ -64,6 +71,7 @@ export async function playTutorialOpening(
     await act(page.getByTestId('tutorial-next-button'));
     await step('opening-wolf-moves');
     await act(wolf);
+    await expect(page.getByTestId('tutorial-overlay-card')).toContainText('灰狼已选中');
     await capture('灰狼第一次移动');
     await act(page.getByTestId('mage-wars-arena-zone-a2'));
     await step('opening-end-wolf');

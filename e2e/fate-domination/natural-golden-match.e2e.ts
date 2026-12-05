@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
-import { attachPageDiagnostics, assertNoFatalFrontendErrors, initContext } from '../helpers/common';
+import { attachPageDiagnostics, assertNoFatalFrontendErrors, getGameServerBaseURL, initContext, seedMatchCredentials } from '../helpers/common';
 import { getMatchState } from '../helpers/state-injection';
 import { createEvidenceScreenshotRun, promoteEvidenceScreenshotRun, type EvidenceScreenshotIndexEntry } from '../framework/evidenceScreenshots';
 import { captureEvidenceSourceIdentity, startSourceSession } from '../framework/sourceIdentity';
@@ -13,7 +13,7 @@ import { fateAttackManaCost, resolveFateAttack } from '../../src/games/fate-domi
 import { fateRidingCandidates } from '../../src/games/fate-domination/domain/ridingChoice';
 import { validate } from '../../src/games/fate-domination/domain/commands';
 import { sampleFateMapMotion } from './mapContinuityEvidence';
-import { clickMapControl } from './onlineRepresentativeBoard';
+import { clickMapControl, panFateMap } from './onlineRepresentativeBoard';
 import type { FateDominationCore } from '../../src/games/fate-domination/domain';
 
 type State = MatchState<FateDominationCore>;
@@ -74,15 +74,33 @@ test('真实在线房自选御主从者与正式电脑对局至圣杯战争结�
     }, null, 2);
     await writeFile(path.join(run.stagingDir, 'capture-contract.json'), captureContract);
     const browserContextId = randomUUID();
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await page.locator('[data-game-id="fate-domination"] .platform-game-open').first().click({ timeout: 45000 });
-    await page.getByTestId('game-details-open-create-room').first().click({ timeout: 25000 });
-    const room = page.getByTestId('create-room-modal').last();
-    await room.getByRole('button', { name: '3人', exact: true }).click();
-    await room.getByRole('button', { name: /^加入 AI/ }).click();
-    await room.getByTestId('create-room-confirm-button').click();
+    // 正式建房只负责建立席位，玩家从在线选角开始完成全部对局动作。
+    const guestId = `fate-natural-${randomUUID()}`;
+    const rooms = `${getGameServerBaseURL()}/games/fate-domination`;
+    const created = await context.request.post(`${rooms}/create`, { data: {
+        numPlayers: 3, playerName: '真人玩家', setupData: {
+            ownerKey: `guest:${guestId}`, ownerType: 'guest', guestId, enableAi: true,
+            seatControllers: { '0': { type: 'human' }, '1': { type: 'local-ai' }, '2': { type: 'local-ai' } },
+        },
+    } });
+    expect(created.ok(), '正式创建三人在线房间').toBe(true);
+    const { matchID: matchId, ownerCredentials } = await created.json() as { matchID: string; ownerCredentials: string };
+    expect(ownerCredentials, '真人房主凭据').toBeTruthy();
+    await seedMatchCredentials(context, 'fate-domination', matchId, '0', ownerCredentials);
+    const aiCredentials: Record<string, string> = {};
+    for (const seat of ['1', '2']) {
+        const claimed = await context.request.post(`${rooms}/${matchId}/claim-seat`, { data: { playerID: seat, guestId, playerName: `AI 玩家 ${seat}` } });
+        expect(claimed.ok(), `正式认领 AI 席 ${seat}`).toBe(true);
+        aiCredentials[seat] = (await claimed.json()).playerCredentials;
+        expect(aiCredentials[seat]).toBeTruthy();
+    }
+    await context.addInitScript(({ matchId: id, guestId: guest, aiCredentials: credentials }) => {
+        localStorage.setItem('guest_id', guest);
+        document.cookie = `bg_guest_id=${encodeURIComponent(guest)}; path=/; SameSite=Lax`;
+        localStorage.setItem(`match_ai_creds_${id}`, JSON.stringify(credentials));
+    }, { matchId, guestId, aiCredentials });
+    await page.goto(`/play/fate-domination/match/${matchId}?playerID=0`, { waitUntil: 'domcontentloaded' });
     await page.waitForURL(/\/play\/fate-domination\/match\/[^/?]+\?playerID=0/, { timeout: 45000 });
-    const matchId = decodeURIComponent(new URL(page.url()).pathname.split('/').at(-1)!);
     expect(matchId).toBeTruthy();
     const read = async () => await getMatchState(matchId, page) as State;
     const primary = page.getByTestId('fate-domination-primary-action');
@@ -239,10 +257,30 @@ test('真实在线房自选御主从者与正式电脑对局至圣杯战争结�
                         await expect.poll(() => projection.evaluate(node => node.getBoundingClientRect().height)).toBeGreaterThan(bounds.height * .82);
                     });
                     const openDeployments = board.locator('button.fd-runtime-deployment-slot:not(:disabled)');
-                    await expect.poll(() => openDeployments.evaluateAll(nodes => nodes.every(node => {
+                    await expect(openDeployments.first()).toBeVisible();
+                    const readDeploymentCenters = () => openDeployments.evaluateAll(nodes => nodes.map(node => {
                         const rect = node.getBoundingClientRect();
-                        return document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === node;
-                    }))).toBe(true);
+                        const x = rect.x + rect.width / 2;
+                        const y = rect.y + rect.height / 2;
+                        const hit = document.elementFromPoint(x, y);
+                        return {
+                            slot: node.getAttribute('aria-label'),
+                            center: [Math.round(x), Math.round(y)],
+                            hit: hit?.getAttribute('aria-label') ?? hit?.getAttribute('class') ?? null,
+                            reached: hit === node || Boolean(hit && node.contains(hit)),
+                        };
+                    }));
+                    const resetCenters = await readDeploymentCenters();
+                    if (resetCenters.some(slot => !slot.reached)) {
+                        // 默认镜头允许手牌覆盖地图下沿。通过普通拖图露出部署区，再验证每个槽的中心。
+                        expect(await panFateMap(page, 0, -110), '部署前应能从地图空白处向上拖动').toBe(true);
+                    }
+                    await expect.poll(async () => (await readDeploymentCenters()).map(({ slot, reached }) => ({ slot, reached })), {
+                        message: '沿正常地图操作显露后，每个合法部署槽中心都必须命中该槽',
+                    }).toEqual(resetCenters.map(({ slot }) => ({ slot, reached: true })));
+                    await writeFile(path.join(run.stagingDir, 'deployment-center-hits.json'), JSON.stringify({
+                        reset: resetCenters, ready: await readDeploymentCenters(),
+                    }, null, 2));
                     await mark('deployment-targets', '确认组合、起手牌入手，电脑完成准备后显示合法部署点', [
                         check('御主从者确认', [actor.masterId, actor.servantId], ['m_waver', 'servant-rider']),
                         check('尚未部署', Boolean(actor.locationId), false),
@@ -250,7 +288,7 @@ test('真实在线房自选御主从者与正式电脑对局至圣杯战争结�
                     ], ['前哨合法部署点与起手牌', 'target-highlight']);
                 }
                 const destination = await target.getAttribute('data-fate-destination');
-                await target.click();
+                await clickMapControl(page, target);
                 await expect.poll(async () => (await read()).core.players['0'].locationId).toBe(destination);
                 if (!seen.has('deploy')) {
                     const ability = page.getByRole('button', { name: '发动战略部署' });
@@ -425,7 +463,7 @@ test('真实在线房自选御主从者与正式电脑对局至圣杯战争结�
             }
             if (core.phase==='action' && actor.normalAttackPlayed && actor.locationId==='shinto' && !seen.has('chariot') && seen.has('riding')) {
                 const chariot=page.getByRole('button',{name:'发动 神威车轮',exact:true});
-                if(await chariot.isVisible() && await chariot.getAttribute('aria-disabled')==='false'){
+                if(await chariot.isVisible() && await chariot.isEnabled()){
                     chariotOriginalZoom=await board.locator('.fd-runtime-camera-controls span').textContent();
                     const mapOverlay = board.locator('.fd-runtime-map-overlay');
                     chariotOriginalTransform = await mapOverlay.evaluate(node => getComputedStyle(node).transform);
@@ -433,7 +471,7 @@ test('真实在线房自选御主从者与正式电脑对局至圣杯战争结�
                     const target=page.locator('.fd-runtime-map-card-hit.is-chariot-target').first();
                     await expect(target).toBeVisible();
                     await mark('chariot-target','点击已打出的神威车轮并选择所在地点的事件',[check('选择前事件尚未弃置',(await read()).core.currentEvents[actor.locationId as 'miyama'|'shinto'].length,core.currentEvents[actor.locationId as 'miyama'|'shinto'].length)],['神威车轮选择所在地点事件','target-highlight']);
-                    await target.click();
+                    await clickMapControl(page, target);
                     const choice=page.getByTestId('fate-chariot-choice');await expect(choice).toBeVisible();
                     const candidates=choice.getByRole('button',{name:/^选择事件 /});
                     await expect(candidates).toHaveCount(2);
@@ -502,10 +540,10 @@ test('真实在线房自选御主从者与正式电脑对局至圣杯战争结�
                 const destinations = (['workshop','miyama','shinto','recon'] as const).filter(locationId => rush && validate(state, {type:'PLAY_SKILL',playerId:'0',payload:{skillId:rush.id,targetLocationId:locationId}}).valid);
                 if (rush && destinations.length) {
                     const source = board.locator(`[data-card-zone="active"][data-card-id="${rush.id}"]`);
+                    const activateBtn = board.locator(`.fd-runtime-card-shell:has([data-card-zone="active"][data-card-id="${rush.id}"]) .fd-card-above-btn`);
                     await expect(source).toHaveClass(/is-available/);
-                    await source.hover({position:{x:10,y:70}});
-                    // 从当前悬浮的可见牌面直接点击；密集叠牌时中心可能属于相邻牌的命中区。
-                    await source.click({position:{x:10,y:70}});
+                    await expect(activateBtn).toBeVisible();
+                    await activateBtn.click();
                     const destination = destinations[0];
                     if (destination === 'shinto' && core.currentEvents.shinto.length > 0) {
                         const shintoEventCards = page.locator('.fd-runtime-map-overlay button[data-fate-shinto-event]');

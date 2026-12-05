@@ -7,14 +7,13 @@ import type { QidahenCore } from './domain/types';
 const STEP_ID = 'diplomacy-cycle';
 const RESPONSE = 'SYS_INTERACTION_RESPOND';
 const TEXT = 'game-qidahen:tutorial.annual.steps.';
-const MAP_CANDIDATE_PROTECTION = ['[data-qidahen-map-candidate-protection="true"]', '[data-qidahen-candidate-object="true"]'];
 
 /** 一个连续步骤承接同一轮盘格的外交、雇佣和结束；候选由当前正式请求决定。 */
-export function createAnnualDiplomacyTutorialStep(avoidOverlapSelectors: string[]): TutorialStepSnapshot {
+export function createAnnualDiplomacyTutorialStep(): TutorialStepSnapshot {
     return {
         id: STEP_ID, content: `${TEXT}diplomacy-menu-dynamic`, requireAction: true,
         hideActionHint: true, highlightFrame: 'none', position: 'right',
-        highlightTarget: 'qidahen-action-wheel', avoidOverlapSelectors,
+        highlightTarget: 'qidahen-action-wheel',
         allowedCommands: [RESPONSE],
     };
 }
@@ -69,8 +68,5 @@ export function resolveAnnualDiplomacyTutorialStep(state: MatchState<QidahenCore
         tooltipAnchorTarget: region ? 'qidahen-map-region-focus-name' : undefined,
         tooltipMaxWidth: 248,
         recommendedTargets: region ? [region.id] : undefined,
-        avoidOverlapSelectors: data.step === 'diplomacy-targets'
-            ? [...(step.avoidOverlapSelectors ?? []), ...MAP_CANDIDATE_PROTECTION]
-            : (step.avoidOverlapSelectors ?? []),
     };
 }

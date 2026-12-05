@@ -60,7 +60,7 @@ function reachDiplomacySlot() {
         else throw new Error(`Unexpected turn step: ${data.step}`);
     }
     expect(reached).toBe(true);
-    const step = createAnnualDiplomacyTutorialStep([]);
+    const step = createAnnualDiplomacyTutorialStep();
     const manifest: TutorialManifest = {
         id: 'annual-diplomacy-cycle-test', numPlayers: 3, steps: [step, { id: 'done', content: 'done', infoStep: true }],
         stepValidator: (match, current) => validateAnnualDiplomacyTutorialStep(match as MatchState<QidahenCore>, current) ?? true,

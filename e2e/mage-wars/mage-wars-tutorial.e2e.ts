@@ -346,21 +346,13 @@ test('单局教程从守卫到同局自由对战的真实点击链', async ({ co
             await expect(panel).toBeHidden();
         } };
     };
-    const readLegend = async (id: string, alt: RegExp, image: string) => {
-        await step(id);
-        const diagram = page.getByRole('img', { name: alt });
-        await expect(diagram).toBeVisible();
-        await expect.poll(() => diagram.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
-        await shot(image);
-        await next();
-    };
     const checkResponseLayout = async () => {
         const responseButtons = page.getByTestId('mage-wars-interaction-option');
         await expect(responseButtons.first()).toBeVisible();
         await expect(page.getByTestId('mage-wars-interaction-dock')).not.toContainText(/mwobj-/);
     };
 
-    await playTutorialOpening(page, shot, undefined, (id) => step(id));
+    await playTutorialOpening(page, shot, undefined, (id) => step(id), compact ? '较矮窗口展示法术牌图例' : '读牌步骤包含法术牌图例');
     await step('guard-wolf', '第五回合守卫');
     await expect.poll(async () => (await readMatch(page))?.core?.turnNumber).toBe(5);
     await expect.poll(async () => (await readMatch(page))?.core?.objects[wolf]?.damage).toBe(3);
@@ -423,27 +415,7 @@ test('单局教程从守卫到同局自由对战的真实点击链', async ({ co
     await shot('弃牌堆可打开用过的次级治疗');
     await preview.hover();
     await click(closePreview);
-    await readLegend('spell-card-reading', /法术牌图例/, '读牌步骤包含法术牌图例');
     await step('plan-summon');
-    {
-        const beforeReference = (await readMatch(page))?.core;
-        const settings = await openHudPanel('settings');
-        const reference = settings.panel.getByTestId('mage-wars-rules-reference');
-        await click(reference.locator('summary'));
-        const topics = reference.getByRole('combobox', { name: '查阅主题' });
-        await expect(topics.locator('option')).toHaveCount(15);
-        const topicIds = await topics.locator('option').evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
-        for (const topicId of topicIds) {
-            await topics.selectOption(topicId);
-            await expect(reference.getByTestId('mage-wars-rules-description')).not.toBeEmpty();
-        }
-        await topics.selectOption('castingSources');
-        await expect(reference.getByTestId('mage-wars-rules-description')).toContainText('魔宠可以另外准备');
-        await shot(compact ? '较矮窗口查阅规则释义' : '设置内查阅魔杖魔宠和再生点');
-        await settings.close();
-        await step('plan-summon');
-        expect((await readMatch(page))?.core).toEqual(beforeReference);
-    }
     await expect.poll(async () => Number(await page.getByTestId('mage-wars-desktop-spellbook-shelf').getAttribute('data-visible-card-count')))
         .toBeGreaterThan(1);
     await bookCard(page, 2819, 'creature');

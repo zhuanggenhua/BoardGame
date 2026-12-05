@@ -34,3 +34,16 @@ for (const [key, value] of fallbackValues) {
         process.env[key] = value;
     }
 }
+
+const sourceOrigin = process.env.PW_E2E_SOURCE_ORIGIN;
+if (sourceOrigin) {
+    for (const key of ['LOCALES_DIR', 'LAYOUT_DATA_DIR', 'DICETHRONE_ABILITY_LAYOUT_PATH', 'UI_SCENE_ROOT_PATH', 'VITE_CONFIG_FILE']) {
+        const value = process.env[key]?.trim();
+        if (!value) continue;
+        const original = path.resolve(sourceOrigin, value);
+        const relative = path.relative(sourceOrigin, original);
+        if (relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative)) {
+            process.env[key] = path.resolve(process.cwd(), relative);
+        }
+    }
+}

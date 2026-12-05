@@ -1,3 +1,4 @@
+import { PlatformButton } from '../common/ui';
 import { useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -45,22 +46,22 @@ export function MySubmissions({ token, userId, onOpen, filter = 'all', onFilterC
         approved: t('platform.uploadWorkspace.status.approved'),
         rejected: t('platform.uploadWorkspace.status.rejected'),
     };
-    return <section className="creator-center"><header className="creator-heading"><h2>{t('platform.creatorCenter.submissions.title')}</h2>{!empty && <button type="button" className="creator-primary" onClick={() => onOpen()}>＋ {t('platform.creatorCenter.submissions.submit')}</button>}</header>
+    return <section className="creator-center"><header className="creator-heading"><h2>{t('platform.creatorCenter.submissions.title')}</h2>{!empty && <PlatformButton variant="lime-3d" type="button" className="creator-primary" onClick={() => onOpen()}>＋ {t('platform.creatorCenter.submissions.submit')}</PlatformButton>}</header>
         <label className="creator-filter">{t('platform.creatorCenter.submissions.filter')}<select value={filter} onChange={event => onFilterChange(event.target.value)}><option value="all">{t('platform.creatorCenter.submissions.all')}</option>{Object.entries(statusLabels).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
         {records.isPending && <p role="status">{t('platform.creatorCenter.submissions.loading')}</p>}
-        {records.isError && <p role="alert">{t('platform.creatorCenter.submissions.loadFailed')} <button type="button" onClick={() => void records.refetch()}>{t('platform.retry')}</button></p>}
-        {empty && <div className="creator-empty"><strong>{t('platform.creatorCenter.submissions.emptyTitle')}</strong><p>{t('platform.creatorCenter.submissions.emptyDescription')}</p><button type="button" className="creator-primary" onClick={() => onOpen()}>＋ {t('platform.creatorCenter.submissions.submit')}</button></div>}
+        {records.isError && <p role="alert">{t('platform.creatorCenter.submissions.loadFailed')} <PlatformButton type="button" onClick={() => void records.refetch()}>{t('platform.retry')}</PlatformButton></p>}
+        {empty && <div className="creator-empty"><strong>{t('platform.creatorCenter.submissions.emptyTitle')}</strong><p>{t('platform.creatorCenter.submissions.emptyDescription')}</p><PlatformButton variant="lime-3d" type="button" className="creator-primary" onClick={() => onOpen()}>＋ {t('platform.creatorCenter.submissions.submit')}</PlatformButton></div>}
         {unlistError && <p role="alert">{unlistError}</p>}
         <div className="creator-list">{items.map(record => <article className="creator-row" key={record.submissionId}>
             {record.coverUrl ? <img className="creator-thumb" src={resolveUgcAssetUrl(record.coverUrl)} alt="" /> : <span className="creator-thumb creator-thumb-placeholder">{record.name.slice(0, 1)}</span>}
             <div className="creator-row-main"><strong>{record.name}</strong><span className="creator-row-meta"><span className={`creator-status is-${record.status}`}>{record.deletionPendingAt ? t('platform.creatorCenter.submissions.deletionPending') : record.status === 'approved' && !record.gameId ? t('platform.creatorCenter.submissions.processing') : record.status === 'approved' && record.gameId && publishedGames.isSuccess && !publishedGames.data.items.some(game => game.gameId === record.gameId) ? t('platform.creatorCenter.submissions.unlisted') : statusLabels[record.status]}</span><span>{t('platform.creatorCenter.updatedAt', { date: new Date(record.updatedAt).toLocaleDateString() })}</span></span>{record.reviewComment && <small>{record.reviewComment}</small>}</div>
-            <div className="creator-row-actions"><button type="button" disabled={Boolean(record.deletionPendingAt)} onClick={() => onOpen(record.submissionId)}>{record.status === 'pending' ? t('platform.creatorCenter.submissions.view') : t('platform.creatorCenter.submissions.edit')}</button>
-                {!record.deletionPendingAt && record.gameId && publishedGames.isSuccess && publishedGames.data.items.some(game => game.gameId === record.gameId) && <button type="button" disabled={Boolean(unlistingId)} onClick={async () => {
+            <div className="creator-row-actions"><PlatformButton type="button" disabled={Boolean(record.deletionPendingAt)} onClick={() => onOpen(record.submissionId)}>{record.status === 'pending' ? t('platform.creatorCenter.submissions.view') : t('platform.creatorCenter.submissions.edit')}</PlatformButton>
+                {!record.deletionPendingAt && record.gameId && publishedGames.isSuccess && publishedGames.data.items.some(game => game.gameId === record.gameId) && <PlatformButton type="button" disabled={Boolean(unlistingId)} onClick={async () => {
                     setUnlistingId(record.submissionId); setUnlistError('');
                     try { await unpublishGameSubmission(token, record.submissionId); await Promise.all([client.invalidateQueries({ queryKey: ['external-games'] }), client.invalidateQueries({ queryKey: ['external-game', record.gameId] })]); }
                     catch (error) { setUnlistError(error instanceof Error ? error.message : t('platform.creatorCenter.submissions.unlistFailed')); }
                     finally { setUnlistingId(''); }
-                }}>{t('platform.creatorCenter.submissions.unlist')}</button>}
+                }}>{t('platform.creatorCenter.submissions.unlist')}</PlatformButton>}
                 <SubmissionDeleteAction record={record} token={token} userId={userId} />
             </div>
         </article>)}</div>
@@ -74,18 +75,18 @@ export function MyWorks({ token, userId, onOpenGame }: { token: string; userId: 
     const [editingId, setEditingId] = useState('');
     const game = games.data?.items.find(item => item.gameId === editingId);
     const empty = games.isSuccess && !games.data.items.length;
-    if (game) return <section className="creator-center"><button type="button" onClick={() => setEditingId('')}>← {t('platform.creatorCenter.works.back')}</button><GameSubmissionForm key={game.gameId} ownedGame={game} onSaved={() => {
+    if (game) return <section className="creator-center"><PlatformButton type="button" onClick={() => setEditingId('')}>← {t('platform.creatorCenter.works.back')}</PlatformButton><GameSubmissionForm key={game.gameId} ownedGame={game} onSaved={() => {
         setEditingId(''); void client.invalidateQueries({ queryKey: ['owned-external-games', userId] });
         void client.invalidateQueries({ queryKey: ['external-games'] }); void client.invalidateQueries({ queryKey: ['external-game', game.gameId] });
     }} /></section>;
     return <section className="creator-center"><header className="creator-heading"><h2>{t('platform.creatorCenter.works.title')}</h2></header>
         {games.isPending && <p role="status">{t('platform.creatorCenter.works.loading')}</p>}
-        {games.isError && <p role="alert">{t('platform.creatorCenter.works.loadFailed')} <button type="button" onClick={() => void games.refetch()}>{t('platform.retry')}</button></p>}
+        {games.isError && <p role="alert">{t('platform.creatorCenter.works.loadFailed')} <PlatformButton type="button" onClick={() => void games.refetch()}>{t('platform.retry')}</PlatformButton></p>}
         {empty && <div className="creator-empty"><strong>{t('platform.creatorCenter.works.emptyTitle')}</strong><p>{t('platform.creatorCenter.works.emptyDescription')}</p></div>}
         <div className="creator-list">{games.data?.items.map(item => <article className="creator-row" key={item.gameId}>
             {item.coverUrl ? <img className="creator-thumb" src={resolveUgcAssetUrl(item.coverUrl)} alt="" /> : <span className="creator-thumb creator-thumb-placeholder">{item.name.slice(0, 1)}</span>}
             <div className="creator-row-main"><strong>{item.name}</strong><span className="creator-row-meta"><span className={`creator-status ${item.published ? 'is-approved' : 'is-draft'}`}>{item.published ? t('platform.creatorCenter.works.published') : t('platform.creatorCenter.works.unpublished')}</span><span>{item.author}</span></span></div>
-            <div className="creator-row-actions"><button type="button" onClick={() => setEditingId(item.gameId)}>{t('platform.creatorCenter.works.edit')}</button><button type="button" onClick={() => onOpenGame(item.gameId, true)}>{t('platform.creatorCenter.works.preview')}</button></div>
+            <div className="creator-row-actions"><PlatformButton type="button" onClick={() => setEditingId(item.gameId)}>{t('platform.creatorCenter.works.edit')}</PlatformButton><PlatformButton type="button" onClick={() => onOpenGame(item.gameId, true)}>{t('platform.creatorCenter.works.preview')}</PlatformButton></div>
         </article>)}</div>
     </section>;
 }
@@ -95,9 +96,9 @@ export function PrivateEvidence({ token, claimId, admin = false }: { token: stri
     const [url, setUrl] = useState('');
     const [error, setError] = useState('');
     useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
-    return <div className="creator-evidence">{url ? <><img src={url} alt={t('platform.creatorCenter.claim.evidenceAlt')} /><button type="button" onClick={() => setUrl('')}>{t('platform.creatorCenter.claim.hideEvidence')}</button></> : <button type="button" onClick={async () => {
+    return <div className="creator-evidence">{url ? <><img src={url} alt={t('platform.creatorCenter.claim.evidenceAlt')} /><PlatformButton type="button" onClick={() => setUrl('')}>{t('platform.creatorCenter.claim.hideEvidence')}</PlatformButton></> : <PlatformButton type="button" onClick={async () => {
         setError(''); try { setUrl(URL.createObjectURL(await getClaimEvidence(token, claimId, admin))); } catch (cause) { setError(cause instanceof Error ? cause.message : t('platform.creatorCenter.claim.evidenceLoadFailed')); }
-    }}>{t('platform.creatorCenter.claim.viewEvidence')}</button>}{error && <p role="alert">{error}</p>}</div>;
+    }}>{t('platform.creatorCenter.claim.viewEvidence')}</PlatformButton>}{error && <p role="alert">{error}</p>}</div>;
 }
 
 function CreatorClaimForm({ claim, token, gameId, gameName, profileUrl = '', onSaved }: {
@@ -185,23 +186,23 @@ function CreatorClaimForm({ claim, token, gameId, gameName, profileUrl = '', onS
                 <span>{t('platform.creatorCenter.claim.evidence')}</span>
                 <input ref={evidenceInput} type="file" hidden aria-label={t('platform.creatorCenter.claim.evidenceUpload')} accept="image/png,image/jpeg,image/webp,image/avif"
                     onChange={event => { const selected = event.target.files?.[0]; if (selected) selectEvidence(selected); }} />
-                <button type="button" className={`platform-cover-picker${preview ? ' has-preview' : ''}`} disabled={locked} onClick={() => evidenceInput.current?.click()}>
+                <PlatformButton type="button" className={`platform-cover-picker${preview ? ' has-preview' : ''}`} disabled={locked} onClick={() => evidenceInput.current?.click()}>
                     {preview && <img src={preview} alt={t('platform.creatorCenter.claim.evidencePreviewAlt')} onError={() => { setPreview(''); setError(t('platform.creatorCenter.claim.previewFailed')); }} />}
                     <span>{t('platform.creatorCenter.claim.evidenceUpload')}</span>
                     <small className="platform-cover-drag-hint">{t('platform.uploadWorkspace.dropCover')}</small>
-                </button>
+                </PlatformButton>
                 <small>{t('platform.creatorCenter.claim.evidenceRequirement')}</small>
             </div>
             <label className="creator-claim-explanation">{t('platform.creatorCenter.claim.relationship')}<textarea name="explanation" maxLength={4000} placeholder={t('platform.creatorCenter.claim.relationshipPlaceholder')} defaultValue={claim?.explanation} readOnly={Boolean(claim)} /></label>
         </fieldset>
         {error && <p role="alert">{error}</p>}
-        {pending ? <button type="button" disabled={busy} onClick={async () => {
+        {pending ? <PlatformButton type="button" disabled={busy} onClick={async () => {
             setBusy(true); setError('');
             try { await withdrawCreatorClaim(token, claim.claimId); onSaved(); }
             catch (cause) { setError(cause instanceof Error ? cause.message : '撤回失败'); } finally { setBusy(false); }
-        }}>{t('platform.creatorCenter.claim.withdraw')}</button> : <div className="platform-upload-actions">
-            <button type="submit" value="draft" disabled={busy}>{t('platform.creatorCenter.claim.saveDraft')}</button>
-            <button className="platform-submit" type="submit" value="submit" disabled={busy}>{busy ? t('platform.creatorCenter.claim.submitting') : t('platform.creatorCenter.claim.submitReview')}</button>
+        }}>{t('platform.creatorCenter.claim.withdraw')}</PlatformButton> : <div className="platform-upload-actions">
+            <PlatformButton type="submit" value="draft" disabled={busy}>{t('platform.creatorCenter.claim.saveDraft')}</PlatformButton>
+            <PlatformButton variant="lime-3d" className="platform-submit" type="submit" value="submit" disabled={busy}>{busy ? t('platform.creatorCenter.claim.submitting') : t('platform.creatorCenter.claim.submitReview')}</PlatformButton>
         </div>}
     </form>;
 }
@@ -218,9 +219,9 @@ export function CreatorClaimPanel({ token, userId, gameId, gameName, profileUrl 
     const refresh = () => { void client.invalidateQueries({ queryKey: ['creator-claims', userId] }); void client.invalidateQueries({ queryKey: ['owned-external-games', userId] }); };
     return <section className="creator-claim-overlay" data-testid="creator-claim-panel" style={{ zIndex: UI_Z_INDEX.modalContent }}>
         <div className="creator-claim-sheet">
-            <button type="button" className="platform-upload-back" onClick={onClose}>← {t('platform.creatorCenter.claim.backToGame')}</button>
+            <PlatformButton type="button" className="platform-upload-back" onClick={onClose}>← {t('platform.creatorCenter.claim.backToGame')}</PlatformButton>
             {claims.isPending && <p role="status">{t('platform.creatorCenter.claim.loading')}</p>}
-            {claims.isError && <p role="alert">{t('platform.creatorCenter.claim.loadFailed')} <button type="button" onClick={() => void claims.refetch()}>{t('platform.retry')}</button></p>}
+            {claims.isError && <p role="alert">{t('platform.creatorCenter.claim.loadFailed')} <PlatformButton type="button" onClick={() => void claims.refetch()}>{t('platform.retry')}</PlatformButton></p>}
             {claims.isSuccess && <>
                 {!active && previous && <p role="status">{t('platform.creatorCenter.claim.previousRejected', { comment: previous.reviewComment ? `：${previous.reviewComment}` : '' })}</p>}
                 <CreatorClaimForm key={active?.claimId ?? 'new'} claim={active} token={token} gameId={gameId} gameName={gameName} profileUrl={profileUrl} onSaved={refresh} />

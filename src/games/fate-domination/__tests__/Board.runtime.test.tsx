@@ -468,7 +468,7 @@ it('已激活移动技能点击合法目的地直接提交技能目标',()=>{
  expect(dispatch).toHaveBeenCalledExactlyOnceWith('PLAY_SKILL',{skillId:'sc_cu_2',targetLocationId:'recon'});
 });
 
-it('已打出攻击牌的非移动能力仍直接派发本张实例，不打开移动选择',()=>{
+it('已打出攻击牌本体点击只打开检视；通过上方发动按钮直接派发非移动能力，不打开移动选择',()=>{
  const G=preparedBoardState('active-card-ability', ['0','1','2']);
  G.core.phase='action';
  const actor=G.core.players['0'];actor.locationId='miyama';actor.mana=8;
@@ -479,6 +479,10 @@ it('已打出攻击牌的非移动能力仍直接派发本张实例，不打开�
  const dispatch=vi.fn();
  render(<FateDominationBoard {...({G,dispatch,playerID:'0',isMultiplayer:true,matchData:[]} as never)}/>);
  fireEvent.click(screen.getByTestId('fate-play-area').querySelector('[data-card-zone="active"]')!);
+ expect(dispatch).not.toHaveBeenCalled();
+ expect(screen.getByRole('dialog',{name:'远隔操作卡牌检视'})).toBeTruthy();
+ fireEvent.click(screen.getByRole('button',{name:'关闭远隔操作大图'}));
+ fireEvent.click(screen.getByRole('button',{name:'发动 远隔操作'}));
  expect(dispatch).toHaveBeenCalledExactlyOnceWith('PLAY_SKILL',{skillId:'remote-instance-0'});
  expect(screen.queryByRole('button',{name:'取消移动'})).toBeNull();
 });

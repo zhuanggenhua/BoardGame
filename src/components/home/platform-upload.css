@@ -1,5 +1,5 @@
 .platform-upload-workspace { display: grid; grid-template-columns: 280px minmax(0, 1fr); min-height: 100%; color:var(--platform-night-text,#000); background:var(--platform-night-surface,#fff); }
-.platform-upload-list { border-right: 3px solid #000; background:var(--platform-night-surface,#fff); }
+.platform-upload-list { border-right: 1px solid var(--platform-night-border,#d8d8d0); background:var(--platform-night-surface,#fff); }
 .platform-upload-list button { display: flex; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; padding: 12px; border-bottom: 1px solid #ccc; text-align: left; cursor: pointer; }
 .platform-upload-list button[aria-current="page"] { background:#000; color: #fff; }
 .platform-upload-form { padding: 24px; min-width: 0; }
@@ -27,11 +27,11 @@
 .platform-upload-fields input[type="checkbox"] { width: 20px; min-height: 20px; }
 .platform-upload-actions { display: flex; flex-wrap: wrap; align-items: stretch; gap: 16px; margin-top: 24px; }
 .platform-upload-actions > button:not(.platform-submit), .platform-upload-withdraw {
-    min-height: 48px; padding: 10px 24px; border: 3px solid #000; background:var(--platform-night-surface,#fff); font-weight: 800; box-shadow: 5px 5px #000;
+    min-height: 48px; padding: 10px 24px; border: 1px solid var(--platform-night-border,#d8d8d0); border-radius: 3px; background:var(--platform-night-surface,#fff); color:var(--platform-night-text,#0b0c0e); font-weight: 800;
 }
-.platform-upload-back { min-height: 48px; padding: 8px 16px; border: 3px solid #000; background:var(--platform-night-surface,#fff); font-weight: 800; margin: 16px 24px 0; }
+.platform-upload-back { min-height: 48px; padding: 8px 16px; border: 1px solid var(--platform-night-border,#d8d8d0); border-radius: 4px; background:var(--platform-night-surface,#fff); font-weight: 800; margin: 16px 24px 0; }
 .platform-upload-fields label, .platform-upload-fields fieldset { display: flex; flex-direction: column; gap: 8px; min-width: 0; font-weight: 700; }
-.platform-upload-fields input, .platform-upload-fields textarea, .platform-upload-fields select { width: 100%; min-height: 44px; padding: 10px; border: 3px solid #000; background:var(--platform-night-surface,#fff); color:var(--platform-night-text,#000); font-weight: 400; border-radius: 0; }
+.platform-upload-fields input, .platform-upload-fields textarea, .platform-upload-fields select { width: 100%; min-height: 44px; padding: 10px; border: 1px solid var(--platform-night-border,#d8d8d0); border-radius: 4px; background:var(--platform-night-surface,#fff); color:var(--platform-night-text,#000); font-weight: 400; border-radius: 0; }
 .platform-upload-fields small { font-size: 12px; font-weight: 400; }
 .platform-upload-fields textarea { min-height: 160px; resize: vertical; }
 .platform-submission-form .platform-upload-fields { margin: 0; }
@@ -83,19 +83,19 @@
 .platform-cover-help { margin: 12px 0 0; font-size: 12px; line-height: 1.6; font-weight: 400; color:var(--platform-night-muted,#555); }
 .platform-cover-file-name { margin: 10px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 400; }
 .platform-cover-upload [role="alert"] { margin: 12px 0 0; font-size: 13px; line-height: 1.5; }
-.platform-submit, .platform-upload-login button { min-height: 48px; background: #ff008a; color: white; border: 3px solid #000; box-shadow: 5px 5px #000; padding: 10px 24px; margin-top: 24px; font-weight: 800; cursor: pointer; }
+.platform-submit, .platform-upload-login button { min-height: 48px; background: #d5ff00; color: #0b0c0e; border: 2px solid #0b0c0e; border-radius: 3px; box-shadow: 2px 2px 0 #0b0c0e; padding: 10px 24px; margin-top: 24px; font-weight: 800; cursor: pointer; }
 .platform-upload-actions .platform-submit { margin-top: 0; }
 .platform-submission-form .platform-upload-actions > button { cursor: pointer; transition: transform 120ms ease, box-shadow 120ms ease; }
-.platform-submission-form .platform-upload-actions > button:hover:not(:disabled) { transform: translate(-2px, -2px); box-shadow: 7px 7px #111; }
-.platform-submission-form .platform-upload-actions > button:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: 2px 2px #111; }
+.platform-submission-form .platform-upload-actions > button:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 #0b0c0e; }
+.platform-submission-form .platform-upload-actions > button:active:not(:disabled) { transform: translate(1px, 1px); box-shadow: none; }
 .platform-submission-form .platform-upload-actions > button:focus-visible { outline: 3px solid #ff008a; outline-offset: 4px; }
 .platform-submission-form .platform-upload-actions > button:disabled { cursor: wait; }
 .platform-upload-withdraw { margin-top: 24px; cursor: pointer; }
 .platform-upload-withdraw:focus-visible { outline: 3px solid #ff008a; outline-offset: 4px; }
-.platform-profile .platform-upload-form .platform-submit { background: #ff008a; color: #fff; border: 3px solid #000; }
+.platform-profile .platform-upload-form .platform-submit { background: #d5ff00; color: #0b0c0e; border: 2px solid #0b0c0e; border-radius: 3px; }
 .platform-submit:disabled { opacity: .6; cursor: wait; }
 .platform-upload-form [role="alert"] { color:var(--platform-night-error,#9d003b); }
-.platform-upload-list-toggle { display: none; flex: 0 0 auto; min-height: 44px; padding: 8px 16px; border: 3px solid #000; background: #d5ff00; font-weight: 800; }
+.platform-upload-list-toggle { display: none; flex: 0 0 auto; min-height: 44px; padding: 8px 16px; border: 2px solid #0b0c0e; border-radius: 3px; box-shadow: 2px 2px 0 #0b0c0e; background: #d5ff00; font-weight: 800; }
 .platform-upload-login { padding: 32px; }
 @media (min-width: 1024px) and (max-width: 1279px) {
     .platform-submission-form { padding-inline: 24px; }
@@ -131,7 +131,7 @@
 .platform-upload-drawer::backdrop { background:rgba(0,0,0,.55); }
 .platform-upload-drawer + .backdrop { background:rgba(0,0,0,.55); }
 .platform-upload-drawer-panel { min-height:100%; padding:16px; }
-.platform-upload-drawer header { display:flex; align-items:center; justify-content:space-between; gap:12px; border-bottom:3px solid #000; margin-bottom:12px; }
+.platform-upload-drawer header { display:flex; align-items:center; justify-content:space-between; gap:12px; border-bottom:1px solid var(--platform-night-border,#d8d8d0); margin-bottom:12px; }
 .platform-upload-drawer h2 { font-size:22px; font-weight:800; }
 .platform-upload-drawer button { min-height:44px; padding:10px; border-bottom:1px solid #ccc; background:var(--platform-night-surface,#fff); text-align:left; }
 .platform-upload-drawer header button { width:44px; font-size:26px; text-align:center; border:2px solid #000; margin-bottom:8px; }

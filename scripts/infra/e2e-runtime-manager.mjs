@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { E2E_SINGLE_WORKER_PORTS } from './e2e-port-config.js';
 import {
@@ -25,6 +26,8 @@ import {
 import { startSingleWorkerRuntime } from './single-worker-runtime.js';
 import { withE2ELocalAssetEnv } from './e2e-local-assets-env.mjs';
 import { getFrontendSourceHash, readRuntimeSourceIdentity, sourceIdentityMatches, selectRuntimeSourceIdentity } from './e2e-source-identity.mjs';
+import { acquireRuntimeSourceSnapshot, findUnsealedRuntimeInputs, snapshotMatchesWorkspace } from './e2e-runtime-source-snapshot.mjs';
+import { getTestApiTokenFilePath, resolveSharedTestApiToken } from '../../src/server/testApiToken.ts';
 
 const TMP_DIR = path.join(process.cwd(), '.tmp');
 const RUNTIME_READY_TIMEOUT_MS = Number.parseInt(process.env.PW_SERVICE_READY_TIMEOUT_MS || '420000', 10);
@@ -346,7 +349,7 @@ async function ensureSingleWorkerRuntimeUnlocked(options, plan) {
     const target = options.target ?? '';
     const targetGameId = target.replaceAll('\\', '/').match(/^e2e\/([^/]+)\//)?.[1];
     const serverRuntime = process.env.PW_SERVER_RUNTIME || 'bundle';
-    const frontendSourceHash = getFrontendSourceHash(process.cwd());
+    const freezeSource = process.env.PW_SERVER_WATCH !== 'true' && serverRuntime !== 'prebuilt';
     const currentWorktreeRoot = getWorktreeRoot(process.cwd());
 
     pruneStaleRuntimes(process.cwd(), { killOrphans: true, logger });
@@ -364,7 +367,8 @@ async function ensureSingleWorkerRuntimeUnlocked(options, plan) {
     if (existingRuntime) {
         const inspected = await inspectManagedRuntime({ runtimeId: existingRuntime.runtimeId });
         if (inspected?.health?.ready && inspected.serverRuntime === serverRuntime
-            && inspected.frontendSourceHash === frontendSourceHash
+            && inspected.frontendSourceHash === getFrontendSourceHash(process.cwd())
+            && (!freezeSource || await snapshotMatchesWorkspace(inspected.sourceSnapshot))
             && sourceIdentityMatches(selectRuntimeSourceIdentity(inspected.sourceIdentity, targetGameId))) {
             const consumerPids = [...new Set([...(inspected.consumerPids ?? []).filter(isPidAlive), Number(process.env.PW_E2E_CLIENT_PID || process.pid)])];
             touchRuntime(inspected.scope, { consumerPids });
@@ -402,12 +406,27 @@ async function ensureSingleWorkerRuntimeUnlocked(options, plan) {
     let controller = null;
     let provisionalRuntime = null;
     let directSourceIdentity = null;
+    let sourceSnapshot = null;
 
     try {
-        directSourceIdentity = serverRuntime !== 'bundle' ? readRuntimeSourceIdentity({ runtime: serverRuntime }) : null;
+        sourceSnapshot = freezeSource ? await acquireRuntimeSourceSnapshot() : null;
+        const sourceRoot = sourceSnapshot?.root ?? process.cwd();
+        const frontendSourceHash = getFrontendSourceHash(sourceRoot);
+        const token = sourceSnapshot ? resolveSharedTestApiToken(process.env) : null;
+        const testApiEnv = sourceSnapshot ? {
+            TEST_API_TOKEN_FILE: getTestApiTokenFilePath(process.env),
+            ...(token ? { TEST_API_TOKEN: token } : {}),
+            VITE_CACHE_DIR: path.join(sourceRoot, 'node_modules', '.vite',
+                'bg-e2e-' + createHash('sha256').update(sourceRoot).digest('hex').slice(0, 16)),
+            PW_E2E_SOURCE_ORIGIN: process.cwd(),
+        } : {};
+        directSourceIdentity = serverRuntime !== 'bundle'
+            ? readRuntimeSourceIdentity({ runtime: serverRuntime, cwd: sourceRoot })
+            : null;
         controller = await startSingleWorkerRuntime({
             env: withE2ELocalAssetEnv({
                 ...process.env,
+                ...testApiEnv,
                 PW_RUNTIME_SCOPE: plan.scope,
                 PW_TEST_TARGET: target,
                 PW_BOOTSTRAP_LOG_FILE: logFile,
@@ -431,6 +450,8 @@ async function ensureSingleWorkerRuntimeUnlocked(options, plan) {
             sessionId: process.env.PW_E2E_SESSION_ID?.trim() || '',
             entrypoint: process.env.PW_E2E_ENTRYPOINT?.trim() || '',
             commandSource: process.env.PW_E2E_COMMAND_SOURCE?.trim() || '',
+            sourceRoot,
+            sourceSnapshotLease: sourceSnapshot?.lease,
         });
 
         provisionalRuntime = upsertRuntime({
@@ -445,6 +466,11 @@ async function ensureSingleWorkerRuntimeUnlocked(options, plan) {
             consumerPids: [Number(process.env.PW_E2E_CLIENT_PID || process.pid)],
             serverRuntime,
             frontendSourceHash,
+            sourceSnapshot: sourceSnapshot && {
+                root: sourceSnapshot.root,
+                sealFile: sourceSnapshot.sealFile,
+                sealHash: sourceSnapshot.sealHash,
+            },
             servicePids: controller.getServicePids(),
             pids: [process.pid, ...controller.getServicePids()],
             bootstrapLogFiles: [logFile],
@@ -471,9 +497,16 @@ async function ensureSingleWorkerRuntimeUnlocked(options, plan) {
         const sourceIdentity = directSourceIdentity ?? readRuntimeSourceIdentity({
             runtime: serverRuntime,
             bundleRoot: controller.bundleRoot,
+            cwd: sourceRoot,
         });
-        if (!sourceIdentityMatches(selectRuntimeSourceIdentity(sourceIdentity, targetGameId))) throw new Error('服务启动期间目标依赖发生变化，请按当前源码重新启动。');
-        if (frontendSourceHash !== getFrontendSourceHash(process.cwd())) throw new Error('前端启动配置在服务启动期间发生变化，请按当前配置重新启动。');
+        const selectedIdentity = selectRuntimeSourceIdentity(sourceIdentity, targetGameId);
+        if (!sourceIdentityMatches(selectedIdentity)
+            || (sourceSnapshot && findUnsealedRuntimeInputs(selectedIdentity, sourceSnapshot).length)) {
+            throw new Error('服务启动期间目标依赖发生变化，请按当前源码重新启动。');
+        }
+        if (frontendSourceHash !== getFrontendSourceHash(sourceRoot)) {
+            throw new Error('前端启动配置在服务启动期间发生变化，请按当前配置重新启动。');
+        }
         touchRuntime(plan.scope, { sourceIdentity });
         logger.log?.(`✅ E2E runtime 已就绪: ${formatRuntimeSummary(readyRuntime)}`);
 
@@ -487,6 +520,8 @@ async function ensureSingleWorkerRuntimeUnlocked(options, plan) {
         if (controller) {
             await controller.stop('runtime startup failed');
             await waitForPortsFree(Object.values(ports ?? {}), RUNTIME_STOP_TIMEOUT_MS);
+        } else {
+            sourceSnapshot?.lease.releaseBeforeSpawn();
         }
         await releaseReservedPortsForScope(plan.scope, process.cwd(), process.pid);
         if (provisionalRuntime?.runtimeId) {

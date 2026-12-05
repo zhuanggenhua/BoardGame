@@ -49,7 +49,7 @@ export function PlatformGameCard({ game, mode, favorite, favoritePending, onOpen
     const quickJumpLabel = t('platform.externalGamePage.quickJumpLabel', { name: title, defaultValue: `快速跳转：${title}` });
     const quickJumpText = t('platform.externalGamePage.quickJump', { defaultValue: '快速跳转' });
     const nativeQuickJump = Boolean(quickJumpUrl && canOpenExternalBrowser(quickJumpUrl));
-    return <article className={`platform-game-card${mode === 'discover' && (visiblePlayerCounts || external) ? ' has-presence' : ''}${quickJumpUrl ? ' has-quick-jump' : ''}`} data-game-id={game.id} data-pressed={mobile && pressed || undefined}>
+    return <article className={`platform-game-card${(visiblePlayerCounts || external) ? ' has-presence' : ''}${quickJumpUrl ? ' has-quick-jump' : ''}`} data-game-id={game.id} data-pressed={mobile && pressed || undefined}>
         {onLike && <div className="platform-game-like-wrap"><button type="button" className="platform-game-like" aria-pressed={liked} aria-label={`${liked ? '取消点赞' : '点赞'}：${title}`} onClick={() => onLike(game.id, !liked)}><ThumbsUp size={16} aria-hidden="true" /><span className="platform-game-like-count">{likeCount}</span></button></div>}
         <div className="platform-game-surface">
             <button type="button" className="platform-game-open" aria-label={title}
@@ -69,8 +69,9 @@ export function PlatformGameCard({ game, mode, favorite, favoritePending, onOpen
             </button>
             <span className="platform-game-copy">
                 <strong aria-hidden="true" title={title}>{title}</strong>
-                {mode === 'discover' && external && <span className="platform-game-presence">{t('platform.externalGamePage.externalGame')}</span>}
-                {mode === 'discover' && visiblePlayerCounts && <span className="platform-game-presence" aria-label={t('homeV2.gamePresence.label', { online: visiblePlayerCounts.online, waiting: visiblePlayerCounts.waiting })}>
+                {mode === 'library' && meta ? <small className="platform-game-library-meta">{meta}</small> : null}
+                {external && <span className="platform-game-presence">{t('platform.externalGamePage.externalGame')}</span>}
+                {visiblePlayerCounts && <span className="platform-game-presence" aria-label={t('homeV2.gamePresence.label', { online: visiblePlayerCounts.online, waiting: visiblePlayerCounts.waiting })}>
                     <span>{t('homeV2.gamePresence.online', { count: visiblePlayerCounts.online })}</span>
                     <span>{t('homeV2.gamePresence.waiting', { count: visiblePlayerCounts.waiting })}</span>
                 </span>}

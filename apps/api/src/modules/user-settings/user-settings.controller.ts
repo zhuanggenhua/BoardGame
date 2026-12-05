@@ -5,6 +5,7 @@ import { JwtAuthGuard } from '../../shared/guards/jwt-auth.guard';
 import { createRequestI18n } from '../../shared/i18n';
 import { UpdateAudioSettingsDto, UpdateSmashUpPreferenceDto } from './dtos/audio-settings.dto';
 import { UpdateFavoriteGameDto } from './dtos/library-settings.dto';
+import { UpdateRecentGameDto } from './dtos/recent-games.dto';
 import { UserSettingsService } from './user-settings.service';
 
 @Controller('auth/user-settings')
@@ -93,6 +94,21 @@ export class UserSettingsController {
     async getLibrary(@CurrentUser() currentUser: { userId: string } | null, @Res() res: Response) {
         if (!currentUser?.userId) return res.status(401).json({ error: 'Unauthorized' });
         return res.json({ gameIds: await this.userSettingsService.getFavoriteGames(currentUser.userId) });
+    }
+
+    @UseGuards(JwtAuthGuard)
+    @Get('recent-games')
+    async getRecentGames(@CurrentUser() currentUser: { userId: string } | null, @Res() res: Response) {
+        if (!currentUser?.userId) return res.status(401).json({ error: 'Unauthorized' });
+        return res.json({ games: await this.userSettingsService.getRecentGames(currentUser.userId) });
+    }
+
+    @UseGuards(JwtAuthGuard)
+    @UsePipes(new ValidationPipe({ whitelist: true, transform: true, expectedType: UpdateRecentGameDto }))
+    @Put('recent-games')
+    async updateRecentGames(@CurrentUser() currentUser: { userId: string } | null, @Body() body: UpdateRecentGameDto, @Res() res: Response) {
+        if (!currentUser?.userId) return res.status(401).json({ error: 'Unauthorized' });
+        return res.json({ games: await this.userSettingsService.recordRecentGame(currentUser.userId, body.gameId, body.mode) });
     }
 
     @UseGuards(JwtAuthGuard)

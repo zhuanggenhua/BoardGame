@@ -1,3 +1,4 @@
+import { PlatformButton, PlatformDialogShell } from '../common/ui';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
@@ -196,7 +197,7 @@ export const AccountSettingsModal = ({ isOpen, onClose, closeOnBackdrop }: Accou
                 paddingLeft: 'max(1rem, var(--safe-area-left))',
             }}
         >
-            <div
+            <PlatformDialogShell
                 className="bg-parchment-card-bg pointer-events-auto w-full max-w-[420px] max-h-[var(--modal-max-height,var(--runtime-modal-max-height))] overflow-y-auto shadow-parchment-card-hover border border-parchment-card-border/50 p-6 sm:p-8 relative rounded-sm font-serif"
                 data-testid="account-settings-modal"
                 data-platform-dialog="account"
@@ -223,9 +224,9 @@ export const AccountSettingsModal = ({ isOpen, onClose, closeOnBackdrop }: Accou
                                 <User size={14} className="text-parchment-light-text" />
                             </div>
                         )}
-                            <button onClick={handleOpenAvatar} className={actionBtnClass}>
+                            <PlatformButton onClick={handleOpenAvatar} className={actionBtnClass}>
                                 {t('account.nickname.edit')}
-                            </button>
+                            </PlatformButton>
                     </div>
                 </div>
 
@@ -245,9 +246,9 @@ export const AccountSettingsModal = ({ isOpen, onClose, closeOnBackdrop }: Accou
                                     <Check size={14} />
                                 </span>
                             )}
-                            <button onClick={handleStartEditName} className={actionBtnClass} data-testid="account-settings-edit-nickname">
+                            <PlatformButton onClick={handleStartEditName} className={actionBtnClass} data-testid="account-settings-edit-nickname">
                                 {t('account.nickname.edit')}
-                            </button>
+                            </PlatformButton>
                         </div>
                     ) : (
                         <div className="flex w-full items-center gap-2 sm:w-auto">
@@ -262,7 +263,7 @@ export const AccountSettingsModal = ({ isOpen, onClose, closeOnBackdrop }: Accou
                                 onKeyDown={(e) => { if (e.key === 'Enter') void handleSaveName(); if (e.key === 'Escape') handleCancelEditName(); }}
                                 data-testid="account-settings-nickname-input"
                             />
-                            <button
+                            <PlatformButton
                                 onClick={() => void handleSaveName()}
                                 disabled={nameSaving}
                                 className="p-1 text-green-600 hover:text-green-700 transition-colors cursor-pointer disabled:opacity-50"
@@ -270,14 +271,14 @@ export const AccountSettingsModal = ({ isOpen, onClose, closeOnBackdrop }: Accou
                                 data-testid="account-settings-save-nickname"
                             >
                                 <Check size={16} />
-                            </button>
-                            <button
+                            </PlatformButton>
+                            <PlatformButton
                                 onClick={handleCancelEditName}
                                 className="p-1 text-parchment-light-text hover:text-red-500 transition-colors cursor-pointer"
                                 aria-label={t('account.nickname.cancel')}
                             >
                                 <X size={16} />
-                            </button>
+                            </PlatformButton>
                         </div>
                     )}
                 </div>
@@ -306,9 +307,9 @@ export const AccountSettingsModal = ({ isOpen, onClose, closeOnBackdrop }: Accou
                         ) : (
                             <span className="text-xs text-parchment-light-text italic">{t('account.email.unbound')}</span>
                         )}
-                        <button onClick={handleOpenEmail} className={actionBtnClass} data-testid="account-settings-open-email">
+                        <PlatformButton onClick={handleOpenEmail} className={actionBtnClass} data-testid="account-settings-open-email">
                             {user.email ? t('account.email.change') : t('account.email.bind')}
-                        </button>
+                        </PlatformButton>
                     </div>
                 </div>
 
@@ -328,9 +329,9 @@ export const AccountSettingsModal = ({ isOpen, onClose, closeOnBackdrop }: Accou
                                     <Check size={14} />
                                 </span>
                             )}
-                            <button onClick={handleStartEditPassword} className={actionBtnClass} data-testid="account-settings-edit-password">
+                            <PlatformButton onClick={handleStartEditPassword} className={actionBtnClass} data-testid="account-settings-edit-password">
                                 {t('account.password.change')}
-                            </button>
+                            </PlatformButton>
                         </div>
                     ) : (
                         <div data-account-edit-password className="w-full mt-3 space-y-3">
@@ -370,19 +371,19 @@ export const AccountSettingsModal = ({ isOpen, onClose, closeOnBackdrop }: Accou
                                 <div className="text-xs text-red-500">{passwordError}</div>
                             )}
                             <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
-                                <button
+                                <PlatformButton
                                     onClick={handleCancelEditPassword}
                                     className="px-3 py-1.5 text-xs font-bold uppercase tracking-wider border border-parchment-card-border/50 text-parchment-base-text bg-parchment-card-bg hover:bg-parchment-base-bg transition-colors rounded-[4px] cursor-pointer"
                                 >
                                     {t('account.password.cancel')}
-                                </button>
-                                <button
+                                </PlatformButton>
+                                <PlatformButton
                                     onClick={() => void handleSavePassword()}
                                     disabled={passwordSaving}
                                     className="px-3 py-1.5 text-xs font-bold uppercase tracking-wider bg-parchment-base-text text-parchment-card-bg hover:bg-parchment-brown transition-colors rounded-[4px] cursor-pointer disabled:opacity-50"
                                 >
                                     {passwordSaving ? t('account.password.saving') : t('account.password.save')}
-                                </button>
+                                </PlatformButton>
                             </div>
                         </div>
                     )}
@@ -390,14 +391,14 @@ export const AccountSettingsModal = ({ isOpen, onClose, closeOnBackdrop }: Accou
 
                 {/* 关闭按钮 */}
                 <div className="mt-6 text-center">
-                    <button
+                    <PlatformButton
                         onClick={onClose}
                         className="px-6 py-2 text-xs font-bold uppercase tracking-wider border border-parchment-card-border/50 text-parchment-base-text bg-parchment-card-bg hover:bg-parchment-base-bg transition-colors rounded-[4px] cursor-pointer"
                     >
                         {t('account.close')}
-                    </button>
+                    </PlatformButton>
                 </div>
-            </div>
+            </PlatformDialogShell>
         </ModalBase>
     );
 };

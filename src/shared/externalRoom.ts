@@ -27,6 +27,11 @@ export interface ExternalRoomListing {
     native?: boolean;
 }
 
+export interface ExternalWaitingRoomListing extends ExternalRoomListing {
+    gameId: string;
+    title: string;
+}
+
 export interface ExternalRoomPlayer {
     seatId: string;
     displayName: string;

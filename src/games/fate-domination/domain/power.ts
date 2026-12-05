@@ -1,9 +1,29 @@
 import { isFateFieldAttack } from './battlefieldAttacks';
-import type { FateDominationCore } from './types';
+import type { AttackCardDefinition, FateDominationCore } from './types';
 import {resolveFateAttack} from './attackSelection';
 import {fateDeploymentTerrain} from './deployment';
 import { normalizeFateRuleState, resolveFatePowerValue } from './mechanics';
 import { fateSituationAttackBonus, fateEventBasePower, fateEventAttackBonus, fateEventTerrain, fateEnvironmentTotalBonus } from './environmentRules';
+
+/** Authoritative single-card attack power after copy bonus, situation, events, and attack modifiers. */
+export const calculateFateAttackCardPower = (
+    core: FateDominationCore,
+    playerId: string,
+    definition: AttackCardDefinition & { bonusPower?: number },
+): number => {
+    const player = core.players[playerId];
+    const location = player.locationId ? core.battlefield[player.locationId] : undefined;
+    const events = location?.eventCards ?? [];
+    const base = fateEventBasePower(events, definition.basePower);
+    const type = definition.type ?? '';
+    const value = base + (definition.bonusPower ?? 0) + fateSituationAttackBonus(core.situation, type, player.locationId) + fateEventAttackBonus(events, type, base);
+    return resolveFatePowerValue(core, value, {
+        selector: 'attack',
+        actorId: playerId,
+        locationId: player.locationId ?? 'workshop',
+        attackTypes: [definition.type ?? definition.name],
+    }).value;
+};
 
 export const calculateFatePower = (core: FateDominationCore, playerId: string, cardIds: string[]) => {
     const player = core.players[playerId];
@@ -19,18 +39,7 @@ export const calculateFatePower = (core: FateDominationCore, playerId: string, c
     const attackTypes = selected.map((card) => card!.type ?? card!.name);
     const location = player.locationId ? core.battlefield[player.locationId] : undefined;
     const events = location?.eventCards ?? [];
-    const basePowers = selected.map((card) => {
-        const base = fateEventBasePower(events, card!.basePower);
-        const type = card!.type ?? '';
-        const value = base + (card!.bonusPower ?? 0) + fateSituationAttackBonus(core.situation, type, player.locationId) + fateEventAttackBonus(events, type, base);
-        const result = resolveFatePowerValue(core, value, {
-            selector: 'attack',
-            actorId: playerId,
-            locationId: player.locationId ?? 'workshop',
-            attackTypes: [card!.type ?? card!.name],
-        });
-        return result.value;
-    });
+    const basePowers = selected.map((card) => calculateFateAttackCardPower(core, playerId, card!));
     const base = basePowers.reduce((sum, power) => sum + power, 0);
     const terrain = player.locationId
         ? resolveFatePowerValue(core, fateEventTerrain(events, fateDeploymentTerrain(player)), {

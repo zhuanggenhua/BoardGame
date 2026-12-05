@@ -225,13 +225,137 @@ it('点击骑乘来源取消选择后重开，不保留旧选牌',()=>{
  expect(screen.getByRole('button',{name:`选择坐骑召唤 ${cardName}`})).toHaveAttribute('aria-pressed','false');
 });
 
-it('技能复制手牌攻击后通过 CardPreview 渲染原卡图，不再误走断图 OptimizedImage',()=>{
+it('技能复制手牌攻击后通过 CardPreview 渲染原卡图，加威力直接贴卡面且上方仅保留干净复制标记',()=>{
  const player=preparePlayer('skill-copy-hand-attack-preview','servant-berserker');
  const skill=player.skills.find(item=>item.id.startsWith('sc_lance_1'))!;
  const activePlayer={...player,activeSkills:[skill.id]};
  const copies=[{proxyCardId:skill.id,sourceCardId:'0:cardQ2:1',sourceOwnerId:'0',printedDefinitionId:'cardQ2',createdBySkillId:skill.id,bonusPower:3}];
- render(<FateHandSurface power={6} player={activePlayer} skills={[{skill,assetPath:'fate-domination/servants/lancelot-s1',available:false}]} copies={copies} canSelect={false} onSelect={vi.fn()} onPlaySkill={vi.fn()} onInspect={vi.fn()}/>);
+ const {container}=render(<FateHandSurface power={6} player={activePlayer} skills={[{skill,assetPath:'fate-domination/servants/lancelot-s1',available:false}]} copies={copies} canSelect={false} onSelect={vi.fn()} onPlaySkill={vi.fn()} onInspect={vi.fn()}/>);
  expect(screen.getByTestId('fate-played-cards').querySelector('[title="高速移动"]')).toBeTruthy();
- expect(screen.getByText('复制 · 威+3')).toBeInTheDocument();
+ expect(screen.getByText('复制')).toBeInTheDocument();
+ expect(screen.queryByText(/威\+3/)).toBeNull();
+ const powerOverlay=container.querySelector('.fd-card-power-adjustment');
+ expect(powerOverlay).toHaveAttribute('data-power-change','increase');
+ expect(powerOverlay?.textContent).toBe('↑6');
  expect(screen.queryByRole('img',{name:'高速移动'})).toBeNull();
+});
+
+it('点击已打出的攻击牌与已激活技能卡面本体直接放大检视，不再误触发发动效果',()=>{
+ const core=preparedHandCore('click-active-inspects-only');
+ const cardDef=FATE_ATTACK_BY_ID.cardPreparation;
+ const player={...core.players['0'],hand:[{id:'prep-1',definitionId:'cardPreparation'}],activeAttackIds:['prep-1'],activeSkills:['skill-active-1','skill-passive-1']};
+ const skills=[
+  {skill:{id:'skill-active-1',name:'可发动技能'},assetPath:'skill-1',available:false,abilityAvailable:true},
+  {skill:{id:'skill-passive-1',name:'无主动技能'},assetPath:'skill-2',available:false,abilityAvailable:false},
+ ];
+ const onPlaySkill=vi.fn(),onInspect=vi.fn(),onRejectCard=vi.fn();
+ const {container}=render(<FateHandSurface power={0} player={player} skills={skills} canSelect={false} onSelect={vi.fn()} onPlaySkill={onPlaySkill} canPlayAbility={id=>id==='prep-1'} onInspect={onInspect} onRejectCard={onRejectCard}/>);
+
+ fireEvent.click(container.querySelector('[data-card-zone="active"][data-card-id="prep-1"]')!);
+ expect(onInspect).toHaveBeenLastCalledWith(cardDef.assetPath,cardDef.name,true);
+ expect(onPlaySkill).not.toHaveBeenCalled();
+
+ fireEvent.click(container.querySelector('[data-tutorial-id="fate-card-skill-active-1"]')!);
+ expect(onInspect).toHaveBeenLastCalledWith('skill-1','可发动技能',true);
+ expect(onPlaySkill).not.toHaveBeenCalled();
+
+ fireEvent.click(container.querySelector('[data-tutorial-id="fate-card-skill-passive-1"]')!);
+ expect(onInspect).toHaveBeenLastCalledWith('skill-2','无主动技能',true);
+ expect(onPlaySkill).not.toHaveBeenCalled();
+ expect(onRejectCard).not.toHaveBeenCalled();
+});
+
+it('支持单张卡牌上方多效果按钮选择，并各自派发对应效果 id',()=>{
+ const core=preparedHandCore('multi-effect-above-buttons');
+ const player={...core.players['0'],hand:[{id:'atk-multi',definitionId:'cardPreparation'}],activeAttackIds:['atk-multi'],activeSkills:['skill-multi']};
+ const skills=[{
+  skill:{id:'skill-multi',name:'双效果技能'},
+  assetPath:'skill-multi',
+  available:false,
+  abilityActions:[
+   {id:'skill-multi:effect-a',label:'效果甲'},
+   {id:'skill-multi:effect-b',label:'效果乙'},
+  ],
+ }];
+ const onPlaySkill=vi.fn(),onInspect=vi.fn();
+ const {container}=render(<FateHandSurface
+  power={0}
+  player={player}
+  skills={skills}
+  canSelect={false}
+  onSelect={vi.fn()}
+  onPlaySkill={onPlaySkill}
+  getAbilityActions={id=>id==='atk-multi'?[{id:'atk-multi:action',label:'地利翻倍'},{id:'atk-multi:battle',label:'战果+2'}]:[]}
+  onInspect={onInspect}
+ />);
+
+ const actionGroups=container.querySelectorAll('.fd-card-above-actions');
+ expect(actionGroups).toHaveLength(2);
+ fireEvent.click(screen.getByRole('button',{name:'效果甲 双效果技能'}));
+ fireEvent.click(screen.getByRole('button',{name:'效果乙 双效果技能'}));
+ fireEvent.click(screen.getByRole('button',{name:'地利翻倍 远隔操作'}));
+ fireEvent.click(screen.getByRole('button',{name:'战果+2 远隔操作'}));
+ expect(onPlaySkill.mock.calls).toEqual([
+  ['skill-multi:effect-a'],
+  ['skill-multi:effect-b'],
+  ['atk-multi:action'],
+  ['atk-multi:battle'],
+ ]);
+ expect(onInspect).not.toHaveBeenCalled();
+});
+
+it('卡面威力格按增减与复制加成直接贴卡面渲染，暗置牌不显示威力覆盖',()=>{
+ const core=preparedHandCore('card-face-power-overlays');
+ const player={
+  ...core.players['0'],
+  hand:[
+   {id:'buffed-card',definitionId:'cardB1'},
+   {id:'debuffed-card',definitionId:'cardA2'},
+   {id:'facedown-card',definitionId:'cardQ1'},
+  ],
+  activeAttackIds:['buffed-card','debuffed-card','facedown-card'],
+  faceDownAttackIds:['facedown-card'],
+ };
+ const powerMap=new Map<string,{base:number;current:number}>([
+  ['buffed-card',{base:2,current:5}],
+  ['debuffed-card',{base:3,current:0}],
+ ]);
+ const props={
+  power:5,
+  player,
+  skills:[],
+  canSelect:false,
+  onSelect:vi.fn(),
+  onPlaySkill:vi.fn(),
+  onInspect:vi.fn(),
+  getCardPower:(id:string,faceDown?:boolean)=>faceDown?undefined:powerMap.get(id),
+ };
+ const view=render(<FateHandSurface {...props}/>);
+ const buffed=view.container.querySelector('[data-card-id="buffed-card"] .fd-card-power-adjustment')!;
+ expect(buffed).toHaveAttribute('data-power-change','increase');
+ expect(buffed.textContent).toBe('↑5');
+ const debuffed=view.container.querySelector('[data-card-id="debuffed-card"] .fd-card-power-adjustment')!;
+ expect(debuffed).toHaveAttribute('data-power-change','decrease');
+ expect(debuffed.textContent).toBe('↓0');
+ expect(view.container.querySelector('[data-card-id="facedown-card"] .fd-card-power-adjustment')).toBeNull();
+
+ const candidatesById=new Map([
+  ['buffed-card',{
+   cardId:'buffed-card',
+   ownerId:'0',
+   definitionId:'cardB1',
+   printed:{id:'cardB1',name:'追击',assetPath:FATE_ATTACK_BY_ID.cardB1.assetPath,manaCost:0,basePower:2,type:'力量',kind:'hand' as const},
+   selfControlled:true,
+   originalCost:0,
+   manaCost:0,
+   bonusPower:3,
+   affordable:true,
+   sourceZone:'active-attack' as const,
+  }],
+ ]);
+ view.rerender(<FateHandSurface {...props} copyChoice={{skillId:'sc_lance_1:0',candidatesById,onSelectTarget:vi.fn(),onCancel:vi.fn()}}/>);
+ const bonus=view.container.querySelector('[data-card-id="buffed-card"] .fd-card-power-adjustment')!;
+ expect(bonus).toHaveAttribute('data-power-change','bonus');
+ expect(bonus.textContent).toBe('+3');
+ expect(screen.queryByText('+3 威力')).toBeNull();
 });

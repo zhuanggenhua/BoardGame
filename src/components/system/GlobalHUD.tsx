@@ -316,6 +316,7 @@ export const GlobalHUD = ({ feedbackGameOptions = [] }: GlobalHUDProps) => {
                 className={isHomeEntryRoute(location.pathname) ? 'platform-global-fab' : undefined}
                 key={`global-hud-${location.pathname}`}
                 isDark={false}
+                variant={isHomeEntryRoute(location.pathname) ? 'platform' : 'classic'}
                 items={items}
                 position="bottom-right"
                 movePanelsWithMenu={isHomeEntryRoute(location.pathname)}

@@ -6,7 +6,7 @@ import './platform-navigation.css';
 import { showModalDialog } from '../../lib/showModalDialog';
 
 interface PlatformNavigationProps {
-    items: readonly { id: string; label: string }[];
+    items: readonly { id: string; label: string; icon?: ReactNode }[];
     selected: string;
     onSelect: (id: string) => void;
     menuLabel: string;
@@ -50,7 +50,10 @@ export function PlatformNavigation({ items, selected, onSelect, menuLabel, close
         <nav className="platform-navigation" aria-label={menuLabel}>
             {items.map(item => <button key={item.id} type="button"
                 aria-current={selected === item.id ? 'page' : undefined}
-                onClick={() => onSelect(item.id)}>{item.label}</button>)}
+                onClick={() => onSelect(item.id)}>
+                {item.icon ? <span className="platform-nav-icon" aria-hidden="true">{item.icon}</span> : null}
+                <span>{item.label}</span>
+            </button>)}
         </nav>
         <div className="platform-header-actions">
             <div className="platform-desktop-utility">{utility}</div>

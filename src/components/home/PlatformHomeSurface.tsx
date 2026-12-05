@@ -2,7 +2,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { PlatformGameFilter } from './PlatformGameFilter';
+import { Bookmark, Compass, LayoutGrid, PlusCircle, Search, User } from 'lucide-react';
+import { PlatformGameFilterPanel, PlatformGameFilterTrigger } from './PlatformGameFilter';
+import { PlatformDiscoverHero } from './PlatformDiscoverHero';
 import type { GameConfig } from '../../config/games.config';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
@@ -16,14 +18,17 @@ import { PlatformProfile } from './PlatformProfile';
 import { PlatformLibraryNews } from './PlatformLibraryNews';
 import { PlatformExternalCover } from './PlatformExternalCover';
 import { useMobileViewport } from '../../hooks/ui/useMobileViewport';
+import { isExternalGameId } from '../../shared/externalGames';
 import { useGameLibrary } from './useGameLibrary';
 import { resolveGameDisplayName } from '../lobby/gameDetailsContent';
-import { getExternalPlayTotals, listExternalGames, recordExternalDiscoveryView } from '../../api/external-games';
+import { getExternalPlayTotals, listExternalGames, listWaitingExternalRooms, recordExternalDiscoveryView } from '../../api/external-games';
 import { getSessionStorage, readSessionStorageItem, writeSessionStorageItem } from '../../lib/browserStorage';
 import { isSandboxedWebGame, parseExternalUrl, resolveExternalEmbed } from '../../shared/externalGames';
 import { getGameLikes, setGameLike } from '../../api/game-likes';
 import { sortDiscoveryGames } from './sortDiscoveryGames';
 import type { LobbyGamePlayerCounts } from '../../hooks/useLobbyStats';
+import type { LobbyMatch } from '../../services/lobbySocket';
+import type { RecentGameEntry, RecentGameMode } from '../../api/user-settings';
 import './platform-home.css';
 import './platform-motion.css';
 import './platform-secondary-dialogs.css';
@@ -49,13 +54,17 @@ interface PlatformHomeSurfaceProps {
     playerCountsByGame?: Readonly<Record<string, LobbyGamePlayerCounts>>;
     hasPlayerCounts?: boolean;
     durationByGameId?: Readonly<Record<string, number>>;
+    lobbyMatches?: readonly LobbyMatch[];
+    recentGames?: readonly RecentGameEntry[];
+    onRecordRecentPlay?: (gameId: string, mode?: RecentGameMode) => void;
 }
 
 /** The platform's view composition; game rules and room operations stay outside this owner. */
-export function PlatformHomeSurface({ brand, utility, mobileUtility, games, allGames, category, onCategory, onOpenGame, onOpenLibraryGame, onLibraryHome, libraryDetails, onGameIntent, onLogin, onRegister, onLogout, activeMatch, playerCountsByGame, hasPlayerCounts = false, durationByGameId = {} }: PlatformHomeSurfaceProps) {
+export function PlatformHomeSurface({ brand, utility, mobileUtility, games, allGames, category, onCategory, onOpenGame, onOpenLibraryGame, onLibraryHome, libraryDetails, onGameIntent, onLogin, onRegister, onLogout, activeMatch, playerCountsByGame, hasPlayerCounts = false, durationByGameId = {}, lobbyMatches = [], recentGames = [], onRecordRecentPlay }: PlatformHomeSurfaceProps) {
     const { t } = useTranslation(['lobby', 'auth']);
     const [gameMode, setGameMode] = useState<GameMode | ''>('');
     const [playerFilter, setPlayerFilter] = useState<number | null>(null);
+    const [filterOpen, setFilterOpen] = useState(false);
     const [pendingLikes, setPendingLikes] = useState<Set<string>>(() => new Set());
     const { user, token } = useAuth();
     const queryClient = useQueryClient();
@@ -82,6 +91,13 @@ export function PlatformHomeSurface({ brand, utility, mobileUtility, games, allG
     });
     const library = useGameLibrary();
     const external = useQuery({ queryKey: ['external-games'], queryFn: listExternalGames, staleTime: 30_000 });
+    const waitingExternalRooms = useQuery({
+        queryKey: ['external-waiting-rooms'],
+        queryFn: listWaitingExternalRooms,
+        staleTime: 15_000,
+        refetchInterval: 30_000,
+        enabled: section === 'discover',
+    });
     const mobile = useMobileViewport();
     const libraryQuery = searchParams.get('libraryQuery') ?? '';
     const discoverQuery = searchParams.get('search') ?? '';
@@ -163,7 +179,17 @@ export function PlatformHomeSurface({ brand, utility, mobileUtility, games, allG
         mainRef.current && mainRef.current.scrollHeight > mainRef.current.clientHeight
             ? mainRef.current.scrollTop : window.scrollY
     );
-    const navigation = (mobile ? ['discover', 'library'] : ['discover', 'library', 'upload', 'profile']).map(id => ({ id, label: id === 'profile' ? t('auth:menu.profile') : t(`platform.${id}`) }));
+    const mobileNavIcons: Record<HomeSection, ReactNode> = {
+        discover: <Compass size={18} strokeWidth={2.1} />,
+        library: <Bookmark size={18} strokeWidth={2.1} />,
+        upload: <PlusCircle size={18} strokeWidth={2.1} />,
+        profile: <User size={18} strokeWidth={2.1} />,
+    };
+    const navigation = (['discover', 'library', 'upload', 'profile'] as const).map(id => ({
+        id,
+        label: id === 'profile' ? t('auth:menu.profile') : t(`platform.${id}`),
+        icon: mobile ? mobileNavIcons[id] : undefined,
+    }));
     return <div className="platform-home">
         <header className="platform-home-header">
             <div className="platform-home-brand">{brand}</div>
@@ -184,12 +210,54 @@ export function PlatformHomeSurface({ brand, utility, mobileUtility, games, allG
         <main ref={mainRef} className={`platform-home-main platform-home-main--${section}`}>
             {section === 'discover' || section === 'library' ? <>
                 {section === 'library' && <aside className="platform-library-sidebar">
-                    <button type="button" className="platform-library-home" onClick={onLibraryHome}>{t('platform.libraryHome', {defaultValue:'收藏库主页'})}</button>
-                    <label className="platform-library-search"><span className="sr-only">{t('platform.search', {defaultValue:'搜索游戏'})}</span><input type="search" value={libraryQuery} placeholder={t('platform.search', {defaultValue:'搜索游戏'})} onChange={event => setLibraryQuery(event.target.value)}/></label>
+                    <button
+                        type="button"
+                        className="platform-library-home"
+                        aria-current={!searchParams.get('libraryGame') ? 'page' : undefined}
+                        onClick={onLibraryHome}
+                    >
+                        <LayoutGrid size={16} aria-hidden="true" />
+                        <span>{t('platform.libraryHome', { defaultValue: '收藏库主页' })}</span>
+                        <small className="platform-library-home-count">
+                            {t('platform.libraryCount', { count: favorites.length, defaultValue: `${favorites.length} 款` })}
+                        </small>
+                    </button>
+                    <label className="platform-library-search">
+                        <Search size={14} aria-hidden="true" />
+                        <span className="sr-only">{t('platform.search', { defaultValue: '搜索游戏' })}</span>
+                        <input
+                            type="search"
+                            value={libraryQuery}
+                            placeholder={t('platform.search', { defaultValue: '搜索游戏' })}
+                            onChange={event => setLibraryQuery(event.target.value)}
+                        />
+                    </label>
+                    <div className="platform-library-quick-label">
+                        {t('platform.libraryQuickJump', { count: filteredFavorites.length, defaultValue: `快捷直达 · ${filteredFavorites.length}` })}
+                    </div>
                     <div className="platform-library-list">
-                    {filteredFavorites.map(game => <button type="button" key={game.id} aria-current={searchParams.get('libraryGame') === game.id ? 'page' : undefined} onClick={() => openGame(game.id, true)}>
-                        <span className="platform-library-thumb">{game.thumbnail}</span><strong>{resolveGameDisplayName(game, t)}</strong>
-                    </button>)}
+                        {filteredFavorites.map(game => {
+                            const rowCounts = !isExternalGameId(game.id) ? playerCountsByGame?.[game.id.toLowerCase()] : undefined;
+                            return (
+                                <button
+                                    type="button"
+                                    key={game.id}
+                                    aria-current={searchParams.get('libraryGame') === game.id ? 'page' : undefined}
+                                    onClick={() => openGame(game.id, true)}
+                                >
+                                    <span className="platform-library-thumb">{game.thumbnail}</span>
+                                    <span className="platform-library-item-copy">
+                                        <strong>{resolveGameDisplayName(game, t)}</strong>
+                                        {rowCounts && (
+                                            <small className="platform-library-item-presence">
+                                                <span className="platform-library-item-dot" aria-hidden="true" />
+                                                {t('homeV2.gamePresence.online', { count: rowCounts.online })}
+                                            </small>
+                                        )}
+                                    </span>
+                                </button>
+                            );
+                        })}
                     </div>
                 </aside>}
                 <div className={`platform-home-directory${section === 'library' && libraryDetails && !mobile ? ' is-detail' : ''}`}>
@@ -199,12 +267,44 @@ export function PlatformHomeSurface({ brand, utility, mobileUtility, games, allG
                     {external.isError && <p role="alert">{t('platform.externalGamePage.directoryLoadFailed')} <button type="button" onClick={() => void external.refetch()}>{t('platform.retry')}</button></p>}
                     {likes.isError && <p role="alert">{t('externalLeaderboard.likesFailed')} <button type="button" onClick={() => void likes.refetch()}>{t('platform.retry')}</button></p>}
                     {section === 'library' && library.isLoading ? <p role="status">{t('platform.loadingLibrary')}</p> : <PlatformGameCatalog
-                        heading={t(`platform.${section}`)}
+                        heading={section === 'discover' ? <>{t('platform.discover')} <small>· {modeCards.length}</small></> : t(`platform.${section}`)}
                         query={section === 'library' ? libraryQuery : discoverQuery}
                         onQueryChange={section === 'library' ? setLibraryQuery : value => setQuery('search', value)}
                         showSearch={section !== 'library' || mobile}
-                        beforeGames={section === 'library' ? <PlatformLibraryNews games={favorites} /> : undefined}
-                        filters={section === 'discover' ? <><CategoryPills variant="platform" activeCategory={category} onSelect={onCategory} /><PlatformGameFilter category={category} mode={gameMode} count={playerFilter} onApply={(nextCategory, mode, count) => { onCategory(nextCategory); setGameMode(mode); setPlayerFilter(count); }} /></> : undefined}
+                        beforeGames={section === 'discover' ? (
+                            <PlatformDiscoverHero
+                                allCards={allCards}
+                                popularCards={modeCards}
+                                recentGames={recentGames}
+                                lobbyMatches={lobbyMatches}
+                                externalWaitingRooms={waitingExternalRooms.data?.rooms ?? []}
+                                playerCountsByGame={playerCountsByGame}
+                                onOpenGame={id => openGame(id)}
+                            />
+                        ) : section === 'library' ? <PlatformLibraryNews games={favorites} /> : undefined}
+                        filters={section === 'discover' ? <>
+                            <CategoryPills variant="platform" activeCategory={category} onSelect={onCategory} />
+                            <PlatformGameFilterTrigger
+                                open={filterOpen}
+                                mode={gameMode}
+                                count={playerFilter}
+                                onToggle={() => setFilterOpen(current => !current)}
+                            />
+                        </> : undefined}
+                        filterPanel={section === 'discover' && filterOpen ? (
+                            <PlatformGameFilterPanel
+                                mode={gameMode}
+                                count={playerFilter}
+                                matchedCount={modeCards.length}
+                                onModeChange={setGameMode}
+                                onCountChange={setPlayerFilter}
+                                onClear={() => {
+                                    setGameMode('');
+                                    setPlayerFilter(null);
+                                }}
+                                onClose={() => setFilterOpen(false)}
+                            />
+                        ) : undefined}
                         games={section === 'library' ? allCards : modeCards} mode={section} favoriteIds={favoriteIds} favoritePending={library.isSaving}
                         likeCounts={likes.data?.counts} likedIds={new Set(likes.data?.liked ?? [])} onLike={likes.data ? (id, liked) => {
                             if (!token) { onLogin(); return; }
@@ -213,7 +313,10 @@ export function PlatformHomeSurface({ brand, utility, mobileUtility, games, allG
                             void setGameLike(token, id, liked).then(() => queryClient.invalidateQueries({ queryKey: ['game-likes'] })).catch(error => toast.error(error instanceof Error ? error.message : '点赞失败')).finally(() => setPendingLikes(current => { const next = new Set(current); next.delete(id); return next; }));
                         } : undefined}
                         playerCountsByGame={playerCountsByGame} hasPlayerCounts={hasPlayerCounts}
-                        onOpen={id => openGame(id, section === 'library')} onQuickJump={id => recordDiscoveryView(id, section === 'library')} onIntent={id => { if (!externalGames.some(game => game.gameId === id)) onGameIntent(id); }} onFavorite={(gameId, favorite) => {
+                        onOpen={id => openGame(id, section === 'library')} onQuickJump={id => {
+                            recordDiscoveryView(id, section === 'library');
+                            onRecordRecentPlay?.(id, 'external');
+                        }} onIntent={id => { if (!externalGames.some(game => game.gameId === id)) onGameIntent(id); }} onFavorite={(gameId, favorite) => {
                             void library.setFavorite({ gameId, favorite }).catch(error => toast.error(error instanceof Error ? error.message : t('platform.favoriteError')));
                         }} />}
                   </div>

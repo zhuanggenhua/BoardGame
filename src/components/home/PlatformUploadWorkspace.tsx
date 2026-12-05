@@ -1,3 +1,4 @@
+import { PlatformButton } from '../common/ui';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -112,13 +113,13 @@ export function GameSubmissionForm({ record, ownedGame, onSaved, onDraftSaved, h
         <header className="platform-upload-form-heading"><div className="platform-upload-title"><h2>{source ? source.name : t('platform.uploadWorkspace.title')}</h2>{!ownedGame && <RoomSdkGuideLink />}</div>{headerAction}</header>
         <p>{ownedGame ? t('platform.uploadWorkspace.editDescription') : t('platform.uploadWorkspace.description')}</p>
         {record && <p role="status">{t(statusLabelKeys[record.status])}{record.reviewComment ? ` · ${record.reviewComment}` : ''}</p>}
-        {record?.status === 'pending' && <button type="button" disabled={busy} onClick={async () => {
+        {record?.status === 'pending' && <PlatformButton type="button" disabled={busy} onClick={async () => {
             if (!token) return;
             setBusy(true); setError('');
             try { await submitGameSubmission(token, record.submissionId); await onSaved(record.submissionId); }
             catch (cause) { setError(cause instanceof Error ? cause.message : t('platform.uploadWorkspace.submitFailed')); }
             finally { setBusy(false); }
-        }}>{t('platform.uploadWorkspace.submit')}</button>}
+        }}>{t('platform.uploadWorkspace.submit')}</PlatformButton>}
         <fieldset disabled={record?.status === 'pending' || busy} className="platform-upload-fields">
             <section className="platform-upload-section platform-upload-basic">
             <h3>{t('platform.uploadWorkspace.basicInformation')}</h3>
@@ -201,13 +202,13 @@ export function GameSubmissionForm({ record, ownedGame, onSaved, onDraftSaved, h
             {ownedGame && <label className="platform-upload-published"><input type="checkbox" name="published" defaultChecked={ownedGame.published} /> {t('platform.uploadWorkspace.publishInDiscovery')}</label>}
         </fieldset>
         {error && <p role="alert">{error}</p>}
-        {record?.status === 'pending' ? <button type="button" className="platform-upload-withdraw" disabled={busy} onClick={async () => {
+        {record?.status === 'pending' ? <PlatformButton type="button" className="platform-upload-withdraw" disabled={busy} onClick={async () => {
             if (!token) return; setBusy(true); setError('');
             try { await withdrawGameSubmission(token, record.submissionId); await onSaved(record.submissionId); }
             catch (cause) { setError(cause instanceof Error ? cause.message : t('platform.uploadWorkspace.withdrawFailed')); } finally { setBusy(false); }
-        }}>{t('platform.uploadWorkspace.withdraw')}</button> : <div className="platform-upload-actions">
-            {!ownedGame && <button type="submit" value="draft" disabled={busy}>{t('platform.uploadWorkspace.saveDraft')}</button>}
-            <button className="platform-submit" type="submit" value="submit" disabled={busy}>{busy ? t('platform.uploadWorkspace.submitting') : ownedGame ? t('platform.uploadWorkspace.saveWork') : t('platform.uploadWorkspace.submit')}</button>
+        }}>{t('platform.uploadWorkspace.withdraw')}</PlatformButton> : <div className="platform-upload-actions">
+            {!ownedGame && <PlatformButton type="submit" value="draft" disabled={busy}>{t('platform.uploadWorkspace.saveDraft')}</PlatformButton>}
+            <PlatformButton variant="lime-3d" className="platform-submit" type="submit" value="submit" disabled={busy}>{busy ? t('platform.uploadWorkspace.submitting') : ownedGame ? t('platform.uploadWorkspace.saveWork') : t('platform.uploadWorkspace.submit')}</PlatformButton>
         </div>}
     </form>;
 }
@@ -235,29 +236,29 @@ export function PlatformUploadWorkspace({ onLogin, submissionId: selectedId, onS
     if (!user) return <section className="platform-upload-login">
         <div className="platform-upload-title"><h2>{t('platform.uploadWorkspace.title')}</h2><RoomSdkGuideLink /></div>
         <p>{t('platform.uploadWorkspace.loginPrompt')}</p>
-        <button type="button" onClick={onLogin}>{t('platform.profile.login')}</button>
+        <PlatformButton type="button" onClick={onLogin}>{t('platform.profile.login')}</PlatformButton>
     </section>;
     const selected = records.data?.items.find(record => record.submissionId === selectedId);
     const select = (id?: string) => { if (id !== selectedId) setEditorRevision(value => value + 1); onSelectSubmission(id); setShowList(false); };
     const listContent = <>
-        <button type="button" onClick={() => select(undefined)}>{t('platform.uploadWorkspace.title')}</button>
-        {records.data?.items.map(record => <button key={record.submissionId} type="button" aria-current={record.submissionId === selectedId ? 'page' : undefined}
-            onClick={() => select(record.submissionId)}>{record.name}<small>{t(statusLabelKeys[record.status])}</small></button>)}
+        <PlatformButton type="button" onClick={() => select(undefined)}>{t('platform.uploadWorkspace.title')}</PlatformButton>
+        {records.data?.items.map(record => <PlatformButton key={record.submissionId} type="button" aria-current={record.submissionId === selectedId ? 'page' : undefined}
+            onClick={() => select(record.submissionId)}>{record.name}<small>{t(statusLabelKeys[record.status])}</small></PlatformButton>)}
         {records.isPending && <p role="status">{t('platform.uploadWorkspace.loading')}</p>}
         {records.isSuccess && records.data.items.length === 0 && <p className="platform-upload-empty" role="status">{t('platform.uploadWorkspace.empty')}</p>}
-        {records.error && (!selectedId || showList) && <p role="alert">{t('platform.uploadWorkspace.loadFailed')}<button type="button" onClick={() => void records.refetch()}>{t('platform.retry')}</button></p>}
+        {records.error && (!selectedId || showList) && <p role="alert">{t('platform.uploadWorkspace.loadFailed')}<PlatformButton type="button" onClick={() => void records.refetch()}>{t('platform.retry')}</PlatformButton></p>}
     </>;
     return <section className="platform-upload-workspace">
         <aside className="platform-upload-list">{listContent}</aside>
         <dialog ref={listDialog} className="platform-upload-drawer" aria-label={t('platform.uploadWorkspace.list')} onCancel={() => setShowList(false)} onClose={() => setShowList(false)} onClick={event => {
             if (event.target === event.currentTarget) setShowList(false);
         }}>
-            {showList && <div className="platform-upload-drawer-panel"><header><h2>{t('platform.uploadWorkspace.list')}</h2><button type="button" aria-label={t('platform.uploadWorkspace.closeList')} onClick={() => setShowList(false)}>×</button></header>{listContent}</div>}
+            {showList && <div className="platform-upload-drawer-panel"><header><h2>{t('platform.uploadWorkspace.list')}</h2><PlatformButton type="button" aria-label={t('platform.uploadWorkspace.closeList')} onClick={() => setShowList(false)}>×</PlatformButton></header>{listContent}</div>}
         </dialog>
-        <div>{onBack && <button type="button" className="platform-upload-back" onClick={onBack}>← {t('platform.uploadWorkspace.backToSubmissions')}</button>}
+        <div>{onBack && <PlatformButton type="button" className="platform-upload-back" onClick={onBack}>← {t('platform.uploadWorkspace.backToSubmissions')}</PlatformButton>}
         {selectedId && !selected && records.isPending ? <p role="status">{t('platform.uploadWorkspace.loadingSelected')}</p>
-            : selectedId && !selected && records.isError ? <p role="alert">{t('platform.uploadWorkspace.loadFailed')} <button type="button" onClick={() => void records.refetch()}>{t('platform.retry')}</button></p>
-            : selectedId && !selected && records.isSuccess ? <p role="alert">{t('platform.uploadWorkspace.submissionNotFound')} <button type="button" onClick={() => select(undefined)}>{t('platform.uploadWorkspace.newSubmission')}</button></p>
+            : selectedId && !selected && records.isError ? <p role="alert">{t('platform.uploadWorkspace.loadFailed')} <PlatformButton type="button" onClick={() => void records.refetch()}>{t('platform.retry')}</PlatformButton></p>
+            : selectedId && !selected && records.isSuccess ? <p role="alert">{t('platform.uploadWorkspace.submissionNotFound')} <PlatformButton type="button" onClick={() => select(undefined)}>{t('platform.uploadWorkspace.newSubmission')}</PlatformButton></p>
             : <GameSubmissionForm key={editorRevision} record={selected} onDraftSaved={async saved => {
                 await client.cancelQueries({ queryKey });
                 client.setQueryData<{ items: GameSubmissionRecord[] }>(queryKey, previous => ({ items: [saved, ...(previous?.items ?? []).filter(item => item.submissionId !== saved.submissionId)] }));
@@ -267,7 +268,7 @@ export function PlatformUploadWorkspace({ onLogin, submissionId: selectedId, onS
         }} headerAction={<div className="platform-upload-header-actions">
             {selected && token && <SubmissionDeleteAction record={selected} token={token} userId={user.id}
                 className="platform-upload-delete" onDeleted={() => select(undefined)} />}
-            <button className="platform-upload-list-toggle" type="button" aria-expanded={showList} onClick={() => setShowList(true)}>{t('platform.uploadWorkspace.list')}</button>
+            <PlatformButton className="platform-upload-list-toggle" type="button" aria-expanded={showList} onClick={() => setShowList(true)}>{t('platform.uploadWorkspace.list')}</PlatformButton>
         </div>} />}
         </div>
     </section>;

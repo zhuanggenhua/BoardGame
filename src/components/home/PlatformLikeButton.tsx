@@ -1,3 +1,4 @@
+import { PlatformButton } from '../common/ui';
 import { useState } from 'react';
 import { ThumbsUp } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -33,7 +34,7 @@ export function PlatformLikeButton({ gameId, title, onRequireLogin }: { gameId: 
             .finally(() => setPending(false));
     };
 
-    return <button
+    return <PlatformButton variant="surface"
         type="button"
         className="platform-details-like"
         aria-pressed={liked}
@@ -43,5 +44,5 @@ export function PlatformLikeButton({ gameId, title, onRequireLogin }: { gameId: 
     >
         <ThumbsUp size={15} aria-hidden="true" />
         <span className="platform-details-like-count">{count}</span>
-    </button>;
+    </PlatformButton>;
 }

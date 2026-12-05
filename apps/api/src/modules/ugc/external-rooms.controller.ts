@@ -30,6 +30,11 @@ export class ExternalRoomsController {
         return this.rooms.getEntry(roomId);
     }
 
+    @Get('waiting')
+    waiting() {
+        return this.rooms.listWaiting();
+    }
+
     @Get(':id')
     get(@CurrentUser() user: { userId: string } | null, @Headers('x-external-room-guest') guest: string | undefined, @Param('id') roomId: string) {
         return this.rooms.get(roomId, roomOwner(user, guest));

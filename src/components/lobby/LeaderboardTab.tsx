@@ -25,16 +25,16 @@ export const LeaderboardTab = ({ leaderboardData, error, modern = false }: Leade
                     {t('leaderboard.title')}
                 </h4>}
                 {error ? (
-                    <div className="rounded-[6px] border border-dashed border-[#e5e0d0] bg-[#f8f4eb]/70 px-4 py-8 text-center">
+                    <div className={`rounded-[6px] border border-dashed px-4 py-8 text-center ${modern ? "border-[#d8d8d0] bg-[#f4f4f0]" : "border-[#e5e0d0] bg-[#f8f4eb]/70"}`}>
                         <p className="text-sm italic text-[#8c7b64]">{t('leaderboard.error')}</p>
                     </div>
                 ) : !leaderboardData ? (
-                    <div className="flex h-40 flex-col items-center justify-center gap-3 rounded-[6px] border border-dashed border-[#e5e0d0] bg-[#f8f4eb]/70">
-                        <div className="h-8 w-8 animate-spin rounded-full border-2 border-parchment-brown/20 border-t-parchment-brown" />
+                    <div className={`flex h-40 flex-col items-center justify-center gap-3 rounded-[6px] border border-dashed ${modern ? "border-[#d8d8d0] bg-[#f4f4f0]" : "border-[#e5e0d0] bg-[#f8f4eb]/70"}`}>
+                        <div className={`h-8 w-8 animate-spin rounded-full border-2 ${modern ? "border-[#0b0c0e]/20 border-t-[#0b0c0e]" : "border-parchment-brown/20 border-t-parchment-brown"}`} />
                         <p className="text-xs italic tracking-wider text-[#8c7b64]">{t('leaderboard.loading')}</p>
                     </div>
                 ) : leaderboardData.leaderboard.length === 0 ? (
-                    <div className="rounded-[6px] border border-dashed border-[#e5e0d0] bg-[#f8f4eb]/70 px-4 py-8 text-center">
+                    <div className={`rounded-[6px] border border-dashed px-4 py-8 text-center ${modern ? "border-[#d8d8d0] bg-[#f4f4f0]" : "border-[#e5e0d0] bg-[#f8f4eb]/70"}`}>
                         <p className="text-sm italic text-[#433422]/60">{t('leaderboard.empty')}</p>
                     </div>
                 ) : (

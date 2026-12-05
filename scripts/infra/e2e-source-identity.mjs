@@ -55,7 +55,7 @@ export function getFrontendSourceHash(cwd = process.cwd(), env = process.env) {
 
     const identity = captureSourceIdentity(inputs, cwd);
     identity.files.push({ path: '<frontend-runtime-environment>', hash: environmentHash.digest('hex') });
-    return hashSourceIdentity(identity);
+    return hashSourceIdentity(identity, cwd);
 }
 
 /**
@@ -66,10 +66,13 @@ export function selectFrontendEvidenceIdentity(identity, gameId) {
     return selectGraphEvidenceIdentity(identity, gameId, { includePublicResources: true });
 }
 
-export function hashSourceIdentity(identity) {
+export function hashSourceIdentity(identity, sourceRoot) {
     const hash = createHash('sha256');
     for (const file of [...identity.files].sort((a, b) => a.path.localeCompare(b.path))) {
-        hash.update(file.path).update('\0').update(file.hash).update('\0');
+        const name = sourceRoot && path.isAbsolute(file.path)
+            ? path.relative(sourceRoot, file.path).replaceAll('\\', '/')
+            : file.path;
+        hash.update(name).update('\0').update(file.hash).update('\0');
     }
     return hash.digest('hex');
 }

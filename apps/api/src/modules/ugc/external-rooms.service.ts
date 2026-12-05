@@ -4,7 +4,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import type { Model } from 'mongoose';
 import { hasControlCharacters } from '../../../../../src/shared/externalGames';
-import { EXTERNAL_ROOM_PASSWORD_REQUIRED, externalRoomPlayerLimits, externalRoomRosterKey, MAX_EXTERNAL_SIGNAL_LENGTH, type ExternalRoomListing, type ExternalRoomView } from '../../../../../src/shared/externalRoom';
+import { EXTERNAL_ROOM_PASSWORD_REQUIRED, externalRoomPlayerLimits, externalRoomRosterKey, MAX_EXTERNAL_SIGNAL_LENGTH, type ExternalRoomListing, type ExternalRoomView, type ExternalWaitingRoomListing } from '../../../../../src/shared/externalRoom';
 import { User, type UserDocument } from '../auth/schemas/user.schema';
 import { ExternalGamesService } from './external-games.service';
 import { resolveExternalRoomSettings } from './external-room-setup';
@@ -12,6 +12,11 @@ import { ExternalRoomRecord, type ExternalRoomDocument } from './schemas/externa
 
 const expiry = () => new Date(Date.now() + 6 * 60 * 60 * 1000);
 const liveRoomExpiry = () => new Date(Date.now() + 60_000);
+
+function roomSummary(room: Pick<ExternalRoomRecord, 'roomId' | 'roomName' | 'members' | 'capacity' | 'native'>) {
+    return { roomId: room.roomId, roomName: room.roomName, hostName: room.members[0].displayName,
+        occupied: room.members.length, capacity: room.capacity, native: room.native };
+}
 
 @Injectable()
 export class ExternalRoomsService {
@@ -57,10 +62,26 @@ export class ExternalRoomsService {
         if (!await this.games.canListNativeRooms(gameId)) return { rooms: [] };
         const rooms = await this.records.find({ gameId, started: false, expiresAt: { $gt: new Date() } })
             .select('roomId roomName members.displayName capacity native passwordHash').sort({ _id: -1 }).limit(40).lean();
-        return { rooms: rooms.map(({ roomId, roomName, members, capacity, native, passwordHash }) => ({
-            roomId, roomName, hostName: members[0].displayName, playerNames: members.map(member => member.displayName),
-            occupied: members.length, capacity, native, isLocked: Boolean(passwordHash),
+        return { rooms: rooms.map(room => ({
+            ...roomSummary(room), playerNames: room.members.map(member => member.displayName), isLocked: Boolean(room.passwordHash),
         })) };
+    }
+
+    async listWaiting(limit = 20): Promise<{ rooms: ExternalWaitingRoomListing[] }> {
+        const eligible = {
+            started: false,
+            expiresAt: { $gt: new Date() },
+            $or: [{ passwordHash: { $exists: false } }, { passwordHash: null }, { passwordHash: '' }],
+            'members.0': { $exists: true },
+            $expr: { $lt: [{ $size: { $ifNull: ['$members', []] } }, '$capacity'] },
+        };
+        const gameIds = await this.records.distinct('gameId', eligible);
+        const published = await this.games.filterPublishedGameIds(gameIds);
+        if (!published.size) return { rooms: [] };
+        const rooms = await this.records.find({ ...eligible, gameId: { $in: [...published] } })
+            .select('roomId roomName gameId title members.displayName capacity native')
+            .sort({ expiresAt: -1 }).limit(limit).lean();
+        return { rooms: rooms.map(room => ({ ...roomSummary(room), gameId: room.gameId, title: room.title })) };
     }
 
     async join(roomId: string, userId: string, native: boolean, password?: unknown) {

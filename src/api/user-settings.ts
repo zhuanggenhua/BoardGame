@@ -160,3 +160,46 @@ export const updateLocalMatchPreferences = async (
     const payload = await response.json() as { settings: LocalMatchPreferences };
     return payload.settings;
 };
+
+
+// ============================================================================
+// 最近游玩游戏同步
+// ============================================================================
+
+export type RecentGameMode = 'online' | 'local' | 'ai' | 'tutorial' | 'external';
+export type RecentGameEntry = { gameId: string; mode?: RecentGameMode; lastPlayedAt: string };
+
+export const getRecentGames = async (token: string): Promise<RecentGameEntry[]> => {
+    const response = await fetch(`${AUTH_API_URL}/user-settings/recent-games`, {
+        method: 'GET',
+        headers: buildAuthHeaders(token),
+    });
+
+    if (!response.ok) {
+        const error = await response.json().catch(() => ({ error: '获取最近游玩失败' }));
+        throw new Error(error.error || '获取最近游玩失败');
+    }
+
+    const payload = await response.json() as { games?: RecentGameEntry[] };
+    return Array.isArray(payload.games) ? payload.games : [];
+};
+
+export const recordRecentGame = async (
+    token: string,
+    gameId: string,
+    mode?: RecentGameMode,
+): Promise<RecentGameEntry[]> => {
+    const response = await fetch(`${AUTH_API_URL}/user-settings/recent-games`, {
+        method: 'PUT',
+        headers: buildAuthHeaders(token),
+        body: JSON.stringify(mode ? { gameId, mode } : { gameId }),
+    });
+
+    if (!response.ok) {
+        const error = await response.json().catch(() => ({ error: '保存最近游玩失败' }));
+        throw new Error(error.error || '保存最近游玩失败');
+    }
+
+    const payload = await response.json() as { games?: RecentGameEntry[] };
+    return Array.isArray(payload.games) ? payload.games : [];
+};

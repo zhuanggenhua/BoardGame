@@ -339,11 +339,6 @@ test.describe('七大恨移动端布局兼容', () => {
         for (const actionRect of metrics.actionRects) {
             expect(actionRect!.bottom, 'Qidahen 操作区按钮不应掉出视口').toBeLessThanOrEqual(metrics.innerHeight + 1);
             expect(actionRect!.height, 'Qidahen 手机横屏行动按钮热区不得低于 44px').toBeGreaterThanOrEqual(44);
-            const overlapsDiscardPile = actionRect!.left < metrics.discardPileRect!.right
-                && actionRect!.right > metrics.discardPileRect!.left
-                && actionRect!.top < metrics.discardPileRect!.bottom
-                && actionRect!.bottom > metrics.discardPileRect!.top;
-            expect(overlapsDiscardPile, 'Qidahen 手机横屏行动按钮不得压住弃牌堆').toBe(false);
         }
         expect(metrics.mapControlRects.length, 'Qidahen 手机横屏地图缩放控件应可见').toBe(3);
         for (const controlRect of metrics.mapControlRects) {

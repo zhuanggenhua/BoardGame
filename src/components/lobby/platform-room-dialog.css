@@ -1,47 +1,102 @@
 /* Approved platform sheet: shared form behavior remains in CreateRoomModal. */
 .platform-room-dialog {
     position: fixed; inset: 0; margin: auto; padding: 0;
-    width: min(640px, calc(100vw - 32px)); max-width: none;
-    color: #000; background: #fff; border: 4px solid #000; border-radius: 0;
-    box-shadow: 12px 12px 0 #ff008a; font-family: Arial, 'Microsoft YaHei', sans-serif;
+    width: min(560px, calc(100vw - 32px)); max-width: none;
+    max-height: min(760px, calc(var(--runtime-viewport-height, 100dvh) - 32px));
+    color: var(--platform-night-text, #0b0c0e);
+    background: var(--platform-night-surface, #fff);
+    border: 1.5px solid var(--platform-night-border, #0b0c0e);
+    border-radius: 6px;
+    box-shadow: 0 24px 56px rgba(11, 12, 14, 0.28);
+    font-family: Arial, 'Microsoft YaHei', sans-serif;
     overflow: hidden; pointer-events: auto;
 }
 .platform-room-dialog[open] { display: flex; flex-direction: column; }
-.platform-room-dialog::backdrop { background: rgb(0 0 0 / .55); }
-.platform-room-dialog + .backdrop { background: rgb(0 0 0 / .55); }
-.platform-room-heading { flex-shrink: 0; padding: 28px 76px 18px 24px; }
-.platform-room-title { margin: 0; color: #000; font-size: 28px; line-height: 1.25; font-weight: 900; }
+.platform-room-dialog::backdrop { background: rgba(11, 12, 14, 0.56); backdrop-filter: blur(2px); }
+.platform-room-dialog + .backdrop { background: rgba(11, 12, 14, 0.56); backdrop-filter: blur(2px); }
+.platform-room-heading {
+    flex-shrink: 0;
+    padding: 20px 64px 16px 24px;
+    border-bottom: 1px solid var(--platform-night-border, #e5e5de);
+}
+.platform-room-title { margin: 0; color: var(--platform-night-text, #0b0c0e); font-size: 22px; line-height: 1.25; font-weight: 800; }
 .platform-room-close {
-    position: absolute; right: 12px; top: 12px; z-index: 2;
-    width: 44px; height: 44px; border: 3px solid #000; background: #fff;
-    color: #000; box-shadow: 3px 3px 0 #ff008a; font: inherit; font-size: 28px; cursor: pointer;
+    position: absolute; right: 14px; top: 14px; z-index: 2;
+    width: 36px; height: 36px;
+    display: inline-grid; place-items: center;
+    border: 1.5px solid var(--platform-night-border, #0b0c0e);
+    border-radius: 4px;
+    background: var(--platform-night-surface, #fff);
+    color: var(--platform-night-text, #0b0c0e);
+    font: inherit; font-size: 22px; line-height: 1; cursor: pointer;
 }
-.platform-room-content { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 24px 20px; }
+.platform-room-close:hover { background: #0b0c0e; color: #fff; }
+.platform-room-content {
+    min-height: 0; flex: 1;
+    overflow-y: auto; overscroll-behavior: contain;
+    padding: 18px 24px 24px;
+}
 .platform-room-content input:not([type="checkbox"]), .platform-room-content select {
-    min-height: 44px; border: 3px solid #000; border-radius: 0;
-    background: #fff; color: #000; font-size: 16px;
+    min-height: 40px;
+    border: 1px solid var(--platform-night-border, #d8d8d0);
+    border-radius: 4px;
+    background: var(--platform-night-surface, #fff);
+    color: var(--platform-night-text, #0b0c0e);
+    font-size: 14px;
 }
-.platform-room-content input::placeholder { color: #666; opacity: 1; }
-.platform-room-content label { color: #000; font-weight: 800; }
+.platform-room-content input:not([type="checkbox"]):focus, .platform-room-content select:focus {
+    border-color: #0b0c0e;
+    outline: 2px solid #d5ff00;
+    outline-offset: 1px;
+}
+.platform-room-content input::placeholder { color: #8c9199; opacity: 1; }
+.platform-room-content label { color: var(--platform-night-text, #0b0c0e); font-weight: 700; }
 .platform-room-content .platform-room-ai { padding: 0; border: 0; border-radius: 0; background: transparent; }
 .platform-room-content button[aria-pressed] {
-    min-height: 44px; min-width: 44px; border: 3px solid #000; border-radius: 0;
-    color: #000; background: #fff; font-weight: 800;
+    min-height: 38px; min-width: 44px;
+    border: 1px solid var(--platform-night-border, #d8d8d0);
+    border-radius: 4px;
+    color: var(--platform-night-text, #0b0c0e);
+    background: var(--platform-night-surface, #fff);
+    font-weight: 700;
 }
-.platform-room-content button[aria-pressed="true"] { background: #d5ff00; }
-.platform-room-content [data-testid="create-room-password-toggle"] { min-width: 44px; min-height: 44px; color: #000; }
-.platform-room-footer { display: flex; justify-content: center; flex-shrink: 0; padding: 16px 24px 24px; background: #fff; }
+.platform-room-content button[aria-pressed="true"] {
+    background: #d5ff00;
+    border: 1.5px solid #0b0c0e;
+    color: #0b0c0e;
+    font-weight: 800;
+    box-shadow: 1px 1px 0 #111214;
+}
+.platform-room-content [data-testid="create-room-password-toggle"] { min-width: 40px; min-height: 40px; color: var(--platform-night-text, #0b0c0e); }
+.platform-room-footer {
+    display: flex; justify-content: center; flex-shrink: 0;
+    padding: 14px 24px 18px;
+    border-top: 1px solid var(--platform-night-border, #e5e5de);
+    background: var(--platform-night-page, #f4f4f0);
+}
 .platform-room-footer [data-testid="create-room-confirm-button"] {
-    flex: none; width: 72%; max-width: 320px; min-height: 52px;
-    border: 4px solid #000; border-radius: 0; color: #fff; background: #ff008a;
-    box-shadow: 6px 6px 0 #000; font-size: 18px; font-weight: 900;
+    flex: none; width: 100%; max-width: 360px; min-height: 44px;
+    border: 2px solid #0b0c0e; border-radius: 3px;
+    color: #0b0c0e; background: #d5ff00;
+    box-shadow: 2px 2px 0 #0b0c0e; font-size: 15px; font-weight: 800;
+    cursor: pointer;
 }
-.platform-room-dialog button:focus-visible, .platform-room-dialog input:focus-visible, .platform-room-dialog select:focus-visible { outline: 3px solid #00b8d9; outline-offset: 2px; }
+.platform-room-footer [data-testid="create-room-confirm-button"]:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 #0b0c0e; }
+.platform-room-footer [data-testid="create-room-confirm-button"]:active:not(:disabled) { transform: translate(1px, 1px); box-shadow: none; }
+.platform-room-dialog button:focus-visible, .platform-room-dialog input:focus-visible, .platform-room-dialog select:focus-visible { outline: 2px solid #0b0c0e; outline-offset: 2px; }
 .platform-room-dialog button:disabled { opacity: .5; cursor: not-allowed; }
 @media(max-width: 1023px) {
-    .platform-room-dialog { width: calc(100vw - 32px); box-shadow: 6px 6px 0 #ff008a; }
-    .platform-room-heading { padding: 22px 66px 16px 16px; }
-    .platform-room-title { font-size: 24px; }
-    .platform-room-content { padding: 0 16px 16px; }
-    .platform-room-footer { padding: 12px 16px 20px; }
+    .platform-room-dialog { width: calc(100vw - 24px); max-height: calc(var(--runtime-viewport-height, 100dvh) - 24px); }
+    .platform-room-heading { padding: 16px 56px 14px 16px; }
+    .platform-room-title { font-size: 20px; }
+    .platform-room-content { padding: 14px 16px 20px; }
+    .platform-room-footer { padding: 12px 16px 16px; }
 }
+
+html[data-home-entry-style="modern"] :is(.platform-room-dialog, .platform-room-home-v2) .platform-ui-chip[aria-pressed="true"] { background: #d5ff00; color: #0b0c0e; border-color: #0b0c0e; box-shadow: 1px 1px 0 #111214; }
+html[data-home-entry-style="modern"] :is(.platform-room-dialog, .platform-room-home-v2) select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%230b0c0e' d='M2 4l4 4 4-4z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px; }
+
+html[data-home-entry-style="modern"] .platform-room-home-v2 { background: var(--platform-night-surface,#fff); color:var(--platform-night-text,#0b0c0e); border:1.5px solid #0b0c0e; border-radius:6px; box-shadow:0 24px 56px rgba(11,12,14,.28); }
+html[data-home-entry-style="modern"] .platform-room-home-v2 button[aria-pressed="true"] { background:#d5ff00; color:#0b0c0e; border:1px solid #0b0c0e; box-shadow:1px 1px 0 #111214; }
+html[data-home-entry-style="modern"] .platform-room-home-v2 button[aria-pressed="false"] { background:var(--platform-night-surface,#fff); color:var(--platform-night-text,#0b0c0e); border:1px solid var(--platform-night-border,#d8d8d0); }
+html[data-home-entry-style="modern"] .platform-room-home-v2 input:not([type="checkbox"]) { background:var(--platform-night-surface,#fff); color:var(--platform-night-text,#0b0c0e); border:1px solid var(--platform-night-border,#d8d8d0); }

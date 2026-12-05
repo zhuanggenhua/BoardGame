@@ -136,16 +136,42 @@ const i18nSeg = (
     ...(interactiveParams ? { interactiveParams } : {}),
 });
 
+const resolveRoomPreviewVisualId = (
+    roomId: unknown,
+    visualId: unknown,
+): string | undefined => {
+    if (typeof visualId !== 'string' || !visualId) {
+        return undefined;
+    }
+    if (visualId === 'startTriple') {
+        if (roomId === 'entrance-hall') {
+            return 'startEntranceHall';
+        }
+        if (roomId === 'grand-staircase') {
+            return 'startGroundFloorStaircase';
+        }
+    }
+    return visualId;
+};
+
 const roomNameOf = (core: BetrayalCore, roomId: unknown) => (
     typeof roomId === 'string'
         ? core.rooms.find((room) => room.id === roomId)?.name
         : undefined
 );
 
-const roomVisualIdOf = (core: BetrayalCore, roomId: unknown) => (
-    typeof roomId === 'string'
-        ? core.rooms.find((room) => room.id === roomId)?.visualId
-        : undefined
+const roomVisualIdOf = (core: BetrayalCore, roomId: unknown) => {
+    if (typeof roomId !== 'string') {
+        return undefined;
+    }
+    const room = core.rooms.find((candidate) => candidate.id === roomId);
+    return resolveRoomPreviewVisualId(room?.id, room?.visualId);
+};
+
+const explorerRoomIdOf = (core: BetrayalCore, playerId: string): string | undefined => (
+    [core.currentExplorer, ...core.otherExplorers]
+        .find((explorer) => explorer.playerId === playerId)
+        ?.roomId ?? core.currentExplorer.roomId
 );
 
 const roomInteractiveParam = (
@@ -193,6 +219,17 @@ const isPreviewablePossessionId = (cardId: string | undefined, cardName = ''): c
     Boolean(cardId && resolvePossessionAtlasVisual({ id: cardId, name: cardName || cardId, kind: 'item' }))
 );
 
+const allKnownCardsOf = (core: BetrayalCore) => [
+    ...[core.currentExplorer, ...core.otherExplorers].flatMap((explorer) => explorer.inventory),
+    ...(core.scenarioRuntime?.mummy?.mummyCarriedCards ?? []),
+    ...(core.possessionOrderByKind?.item ?? []),
+    ...(core.possessionOrderByKind?.omen ?? []),
+];
+
+const resolveKnownCardName = (core: BetrayalCore, cardId: string): string | undefined => (
+    allKnownCardsOf(core).find((card) => card.id === cardId)?.name
+);
+
 const resolveSourceInteractiveParams = (
     core: BetrayalCore,
     source: string,
@@ -201,15 +238,73 @@ const resolveSourceInteractiveParams = (
         return { source: eventInteractiveParam(source) };
     }
     const matchingRoom = core.rooms.find((candidate) => candidate.name === source && candidate.visualId);
-    if (matchingRoom?.visualId) {
-        return { source: roomInteractiveParam(source, matchingRoom.visualId).room };
+    const matchingRoomVisualId = resolveRoomPreviewVisualId(matchingRoom?.id, matchingRoom?.visualId);
+    if (matchingRoomVisualId) {
+        return { source: roomInteractiveParam(source, matchingRoomVisualId).room };
     }
-    const allCards = [core.currentExplorer, ...core.otherExplorers].flatMap((explorer) => explorer.inventory);
-    const matchingCard = allCards.find((card) => card.name === source);
+    const matchingCard = allKnownCardsOf(core).find((card) => card.name === source);
     if (matchingCard && isPreviewablePossessionId(matchingCard.id, matchingCard.name)) {
         return { source: possessionInteractiveParam(matchingCard.id, source) };
     }
     return undefined;
+};
+
+const stringArrayValue = (value: unknown): string[] => (
+    Array.isArray(value)
+        ? value.filter((item): item is string => typeof item === 'string' && Boolean(item))
+        : []
+);
+
+const buildCardListInteractive = (
+    core: BetrayalCore,
+    cardIds: string[],
+    paramKey: string,
+): {
+    label?: string;
+    interactive?: Record<string, ActionLogInteractiveParam>;
+} => {
+    const resolved = cardIds
+        .map((id) => ({ id, name: resolveKnownCardName(core, id) }))
+        .filter((item): item is { id: string; name: string } => Boolean(item.name));
+    if (resolved.length === 0) {
+        return {};
+    }
+    const label = resolved.map((item) => item.name).join('、');
+    const interactiveEntries = resolved
+        .filter((item) => isPreviewablePossessionId(item.id, item.name))
+        .map((item) => [
+            item.name === label ? paramKey : item.name,
+            possessionInteractiveParam(item.id, item.name),
+        ] as const);
+    return {
+        label,
+        interactive: interactiveEntries.length > 0 ? Object.fromEntries(interactiveEntries) : undefined,
+    };
+};
+
+const buildAttackStealRewardEntry = (
+    command: Command,
+    state: MatchState<unknown>,
+    events: GameEvent[],
+    eventType: string,
+    detailKey: string,
+    fallbackKey: string,
+): ActionLogEntry => {
+    const rewardEvent = events.find((event) => event.type === eventType);
+    const rewardPayload = asRecord(rewardEvent?.payload);
+    const cardId = stringValue(rewardPayload?.stolenCardId);
+    const cardName = stringValue(rewardPayload?.stolenCardName);
+    if (cardId && cardName) {
+        return entry(command, state, [i18nSeg(
+            detailKey,
+            playerParams(command.playerId, { card: cardName }),
+            undefined,
+            isPreviewablePossessionId(cardId, cardName)
+                ? { card: possessionInteractiveParam(cardId, cardName) }
+                : undefined,
+        )]);
+    }
+    return entry(command, state, [i18nSeg(fallbackKey, playerParams(command.playerId))]);
 };
 
 const numberArrayValue = (value: unknown): number[] => (
@@ -343,7 +438,7 @@ const buildRoomExploredEventEntries = (
 
     const room = asRecord(payload.room);
     const roomName = stringValue(room?.name);
-    const roomVisualId = stringValue(room?.visualId);
+    const roomVisualId = resolveRoomPreviewVisualId(room?.id ?? payload.roomId, stringValue(room?.visualId));
     const roomParams: Record<string, string | number> = roomName ? { room: roomName } : {};
     const roomInteractive = roomName ? roomInteractiveParam(roomName, roomVisualId) : undefined;
     const discovery = asRecord(payload.discovery);
@@ -524,24 +619,31 @@ export function formatBetrayalActionEntry({
             return entry(command, state, [i18nSeg('actionLog.confirmExplorer', playerParams(command.playerId))]);
         case BETRAYAL_COMMANDS.MOVE_TO_ROOM: {
             const room = roomNameOf(core, payload.roomId);
+            const roomVisualId = roomVisualIdOf(core, payload.roomId);
             return entry(command, state, [i18nSeg(
                 room ? 'actionLog.moveToRoom' : 'actionLog.move',
                 room ? playerParams(command.playerId, { room }) : playerParams(command.playerId),
                 undefined,
-                room ? roomInteractiveParam(room, typeof payload.roomId === 'string' ? core.rooms.find((candidate) => candidate.id === payload.roomId)?.visualId : undefined) : undefined,
+                room ? roomInteractiveParam(room, roomVisualId) : undefined,
             )]);
         }
         case BETRAYAL_COMMANDS.EXPLORE_ROOM: {
             const roomId = typeof payload.roomId === 'string'
                 ? payload.roomId
-                : core.currentExplorer.roomId;
-            const room = roomNameOf(core, roomId);
+                : explorerRoomIdOf(core, command.playerId);
+            const exploredEvent = events.find((event) => event.type === 'ROOM_EXPLORED');
+            const exploredRoom = asRecord(asRecord(exploredEvent?.payload)?.room);
+            const room = stringValue(exploredRoom?.name) ?? roomNameOf(core, roomId);
+            const roomVisualId = resolveRoomPreviewVisualId(
+                roomId,
+                stringValue(exploredRoom?.visualId) ?? roomVisualIdOf(core, roomId),
+            );
             return [
                 entry(command, state, [i18nSeg(
                     room ? 'actionLog.exploreRoom' : 'actionLog.explore',
                     room ? playerParams(command.playerId, { room }) : playerParams(command.playerId),
                     undefined,
-                    room ? roomInteractiveParam(room, typeof roomId === 'string' ? core.rooms.find((candidate) => candidate.id === roomId)?.visualId : undefined) : undefined,
+                    room ? roomInteractiveParam(room, roomVisualId) : undefined,
                 )]),
                 ...events.flatMap((event) => buildRoomExploredEventEntries(
                     command,
@@ -642,8 +744,12 @@ export function formatBetrayalActionEntry({
                     command,
                     state,
                     [i18nSeg(
-                        'actionLog.resolveEventChoice',
-                        playerParams(command.playerId),
+                        eventTitle ? 'actionLog.resolveEventChoiceDetail' : 'actionLog.resolveEventChoice',
+                        eventTitle
+                            ? playerParams(command.playerId, { event: eventTitle })
+                            : playerParams(command.playerId),
+                        undefined,
+                        optionalEventInteractiveParams(eventTitle),
                     )],
                 ),
             ];
@@ -684,27 +790,116 @@ export function formatBetrayalActionEntry({
         case BETRAYAL_COMMANDS.ACKNOWLEDGE_RECENT_ROLL:
             return null;
         case BETRAYAL_COMMANDS.USE_ROOM_EFFECT: {
-            const room = roomNameOf(core, core.currentExplorer.roomId);
+            const actorRoomId = explorerRoomIdOf(core, command.playerId);
+            const room = roomNameOf(core, actorRoomId);
             return entry(command, state, [i18nSeg(
                 room ? 'actionLog.useRoomEffectAt' : 'actionLog.useRoomEffect',
                 room ? playerParams(command.playerId, { room }) : playerParams(command.playerId),
                 undefined,
-                room ? roomInteractiveParam(room, roomVisualIdOf(core, core.currentExplorer.roomId)) : undefined,
+                room ? roomInteractiveParam(room, roomVisualIdOf(core, actorRoomId)) : undefined,
             )]);
         }
-        case BETRAYAL_COMMANDS.TRADE_POSSESSION:
+        case BETRAYAL_COMMANDS.TRADE_POSSESSION: {
+            const tradeEvent = events.find((event) => event.type === 'POSSESSION_TRADE_REQUESTED');
+            const tradePayload = asRecord(tradeEvent?.payload);
+            const targetPlayerId = stringValue(tradePayload?.targetPlayerId)
+                ?? (typeof payload.targetPlayerId === 'string' ? payload.targetPlayerId : '?');
+            const giveCardIds = stringArrayValue(tradePayload?.cardIds);
+            const takeCardIds = stringArrayValue(tradePayload?.targetCardIds);
+            const give = buildCardListInteractive(core, giveCardIds, 'giveCards');
+            const take = buildCardListInteractive(core, takeCardIds, 'takeCards');
+            if (give.label && take.label) {
+                return entry(command, state, [i18nSeg(
+                    'actionLog.tradeRequestExchange',
+                    playerParams(command.playerId, {
+                        targetPlayerId,
+                        giveCards: give.label,
+                        takeCards: take.label,
+                    }),
+                    undefined,
+                    { ...(give.interactive ?? {}), ...(take.interactive ?? {}) },
+                )]);
+            }
+            if (give.label) {
+                return entry(command, state, [i18nSeg(
+                    'actionLog.tradeRequestCard',
+                    playerParams(command.playerId, { targetPlayerId, giveCards: give.label }),
+                    undefined,
+                    give.interactive,
+                )]);
+            }
+            if (take.label) {
+                return entry(command, state, [i18nSeg(
+                    'actionLog.tradeRequestForTargetCard',
+                    playerParams(command.playerId, { targetPlayerId, takeCards: take.label }),
+                    undefined,
+                    take.interactive,
+                )]);
+            }
             return entry(command, state, [i18nSeg('actionLog.tradeRequest', playerParams(command.playerId, {
-                targetPlayerId: typeof payload.targetPlayerId === 'string' ? payload.targetPlayerId : '?',
+                targetPlayerId,
             }))]);
-        case BETRAYAL_COMMANDS.RESOLVE_TRADE_AGREEMENT:
-            return entry(command, state, [i18nSeg(
-                payload.accept === false
-                    ? 'actionLog.declineTrade'
-                    : 'actionLog.acceptTrade',
-                playerParams(command.playerId),
-            )]);
-        case BETRAYAL_COMMANDS.LOOT_CORPSE:
+        }
+        case BETRAYAL_COMMANDS.RESOLVE_TRADE_AGREEMENT: {
+            if (payload.accept === false) {
+                return entry(command, state, [i18nSeg('actionLog.declineTrade', playerParams(command.playerId))]);
+            }
+            const tradedEvent = events.find((event) => event.type === 'POSSESSION_TRADED');
+            const tradedPayload = asRecord(tradedEvent?.payload);
+            const requesterPlayerId = stringValue(tradedPayload?.playerId);
+            const giveCardIds = stringArrayValue(tradedPayload?.cardIds);
+            const takeCardIds = stringArrayValue(tradedPayload?.targetCardIds);
+            if (requesterPlayerId && (giveCardIds.length > 0 || takeCardIds.length > 0)) {
+                const give = buildCardListInteractive(core, giveCardIds, giveCardIds.length > 0 && takeCardIds.length > 0 ? 'giveCards' : 'cards');
+                const take = buildCardListInteractive(core, takeCardIds, giveCardIds.length > 0 && takeCardIds.length > 0 ? 'takeCards' : 'cards');
+                if (give.label && take.label) {
+                    return entry(command, state, [i18nSeg(
+                        'actionLog.acceptTradeExchangeDetail',
+                        playerParams(command.playerId, {
+                            targetPlayerId: requesterPlayerId,
+                            giveCards: give.label,
+                            takeCards: take.label,
+                        }),
+                        undefined,
+                        { ...(give.interactive ?? {}), ...(take.interactive ?? {}) },
+                    )]);
+                }
+                const singleSide = give.label ? give : take;
+                if (singleSide.label) {
+                    return entry(command, state, [i18nSeg(
+                        'actionLog.acceptTradeDetail',
+                        playerParams(command.playerId, {
+                            targetPlayerId: requesterPlayerId,
+                            cards: singleSide.label,
+                        }),
+                        undefined,
+                        singleSide.interactive,
+                    )]);
+                }
+            }
+            return entry(command, state, [i18nSeg('actionLog.acceptTrade', playerParams(command.playerId))]);
+        }
+        case BETRAYAL_COMMANDS.LOOT_CORPSE: {
+            const lootEvent = events.find((event) => event.type === 'CORPSE_LOOTED');
+            const lootPayload = asRecord(lootEvent?.payload);
+            const sourcePlayerId = stringValue(lootPayload?.sourcePlayerId);
+            const cardId = stringValue(lootPayload?.cardId);
+            const cardName = cardId ? resolveKnownCardName(core, cardId) : undefined;
+            if (sourcePlayerId && cardId && cardName) {
+                return entry(command, state, [i18nSeg(
+                    'actionLog.lootCorpseDetail',
+                    playerParams(command.playerId, {
+                        targetPlayerId: sourcePlayerId,
+                        card: cardName,
+                    }),
+                    undefined,
+                    isPreviewablePossessionId(cardId, cardName)
+                        ? { card: possessionInteractiveParam(cardId, cardName) }
+                        : undefined,
+                )]);
+            }
             return entry(command, state, [i18nSeg('actionLog.lootCorpse', playerParams(command.playerId))]);
+        }
         case BETRAYAL_COMMANDS.END_TURN:
             return entry(command, state, [i18nSeg('actionLog.endTurn', playerParams(command.playerId))]);
         case BETRAYAL_COMMANDS.ACKNOWLEDGE_TURN_END_ROLL:
@@ -816,12 +1011,16 @@ export function formatBetrayalActionEntry({
                 playerParams(command.playerId),
             )]);
         case BETRAYAL_COMMANDS.RESOLVE_HELPING_HANDS_ATTACK_REWARD:
-            return entry(command, state, [i18nSeg(
-                payload.choice === 'steal'
-                    ? 'actionLog.resolveTrollHandAttackRewardSteal'
-                    : 'actionLog.resolveTrollHandAttackRewardDamage',
-                playerParams(command.playerId),
-            )]);
+            return payload.choice === 'steal'
+                ? buildAttackStealRewardEntry(
+                    command,
+                    state,
+                    events,
+                    'HELPING_HANDS_ATTACK_REWARD_RESOLVED',
+                    'actionLog.resolveTrollHandAttackRewardStealDetail',
+                    'actionLog.resolveTrollHandAttackRewardSteal',
+                )
+                : entry(command, state, [i18nSeg('actionLog.resolveTrollHandAttackRewardDamage', playerParams(command.playerId))]);
         case BETRAYAL_COMMANDS.END_HELPING_HANDS_MONSTER_TURN:
             return entry(command, state, [i18nSeg('actionLog.endTrollHandMonsterTurn', playerParams(command.playerId))]);
         case BETRAYAL_COMMANDS.LEARN_ABOUT_JACK:
@@ -837,18 +1036,38 @@ export function formatBetrayalActionEntry({
         case BETRAYAL_COMMANDS.BANISH_MUMMY:
             return entry(command, state, [i18nSeg('actionLog.banishMummy', playerParams(command.playerId))]);
         case BETRAYAL_COMMANDS.RESOLVE_MUMMY_ATTACK_REWARD:
-            return entry(command, state, [i18nSeg(
-                payload.choice === 'steal'
-                    ? 'actionLog.resolveMummyAttackRewardSteal'
-                    : 'actionLog.resolveMummyAttackRewardDamage',
-                playerParams(command.playerId),
-            )]);
+            return payload.choice === 'steal'
+                ? buildAttackStealRewardEntry(
+                    command,
+                    state,
+                    events,
+                    'MUMMY_ATTACK_REWARD_RESOLVED',
+                    'actionLog.resolveMummyAttackRewardStealDetail',
+                    'actionLog.resolveMummyAttackRewardSteal',
+                )
+                : entry(command, state, [i18nSeg('actionLog.resolveMummyAttackRewardDamage', playerParams(command.playerId))]);
         case BETRAYAL_COMMANDS.PICK_UP_MUMMY_GIRL:
             return entry(command, state, [i18nSeg('actionLog.pickUpMummyGirl', playerParams(command.playerId))]);
         case BETRAYAL_COMMANDS.GIVE_GIRL_TO_MUMMY:
             return entry(command, state, [i18nSeg('actionLog.giveGirlToMummy', playerParams(command.playerId))]);
-        case BETRAYAL_COMMANDS.GIVE_OMEN_TO_MUMMY:
+        case BETRAYAL_COMMANDS.GIVE_OMEN_TO_MUMMY: {
+            const omenEvent = events.find((event) => event.type === 'MUMMY_OMEN_GIVEN');
+            const omenPayload = asRecord(omenEvent?.payload);
+            const cardId = stringValue(omenPayload?.cardId) ?? stringValue(payload.cardId);
+            const cardName = stringValue(omenPayload?.cardName)
+                ?? (cardId ? resolveKnownCardName(core, cardId) : undefined);
+            if (cardId && cardName) {
+                return entry(command, state, [i18nSeg(
+                    'actionLog.giveOmenToMummyDetail',
+                    playerParams(command.playerId, { card: cardName }),
+                    undefined,
+                    isPreviewablePossessionId(cardId, cardName)
+                        ? { card: possessionInteractiveParam(cardId, cardName) }
+                        : undefined,
+                )]);
+            }
             return entry(command, state, [i18nSeg('actionLog.giveOmenToMummy', playerParams(command.playerId))]);
+        }
         case BETRAYAL_COMMANDS.SEARCH_FOR_CURE:
             return entry(command, state, [i18nSeg('actionLog.searchForCure', playerParams(command.playerId))]);
         case BETRAYAL_COMMANDS.CURE_THE_DUST:
@@ -863,9 +1082,19 @@ export function formatBetrayalActionEntry({
                 playerParams(command.playerId),
             )]);
         case BETRAYAL_COMMANDS.TAKE_PHOTO:
-            return entry(command, state, [i18nSeg('actionLog.takePhoto', playerParams(command.playerId))]);
+            return entry(command, state, [i18nSeg(
+                'actionLog.takePhoto',
+                playerParams(command.playerId, { card: 'actionLog.cameraCardName' }),
+                ['card'],
+                { card: possessionInteractiveParam('camera', '魔法相机') },
+            )]);
         case BETRAYAL_COMMANDS.SMASH_MAGIC_CAMERA:
-            return entry(command, state, [i18nSeg('actionLog.smashMagicCamera', playerParams(command.playerId))]);
+            return entry(command, state, [i18nSeg(
+                'actionLog.smashMagicCamera',
+                playerParams(command.playerId, { card: 'actionLog.cameraCardName' }),
+                ['card'],
+                { card: possessionInteractiveParam('camera', '魔法相机') },
+            )]);
         case BETRAYAL_COMMANDS.PHANTOM_PHOTOGRAPHER_ATTACK:
             return entry(command, state, [i18nSeg('actionLog.phantomPhotographerAttack', playerParams(command.playerId))]);
         case BETRAYAL_COMMANDS.GIVE_MIRROR_HINT:

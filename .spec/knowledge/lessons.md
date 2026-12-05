@@ -49,7 +49,7 @@ metadata:
 - 日期：2026-12-01
 - 现象：用户要求“设计为主、不管避让、全面重改”后，先后清除了交易退回区偏移与阶段条偏移，但仍漏掉 `healPreviewInSidebar` 侧栏分流、`tableActionCueSurface` 偏右漂移，以及随后的 `StandardRecentRollOverlay`（木乃伊移动骰盘）同构 `left-1/2 -translate-x-1/2` 偏右与 `tutorial.ts` 残留 `avoidOverlapSelectors`。
 - 根因：把验收当成“解决上次截图看到的问题”，只改和只看用户点名的那一处，没有以“全部界面与截图是否逐类符合设计规范”为主语，也未对全模块执行同类避让分支与同构居中定位代码全扫。
-- 规避：先按设计规范建立区域基准与同类代码全扫清单，清除全部残余避让分支、侧栏分流、`avoidOverlapSelectors` 与同构漂移定位，再对每种独立浮层/骰盘/提示条打开对应最新原图对照规范验收。canonical 在 [`ui-change-gates`](standards/ui-change-gates.md)「布局与空间」与 [`ui-audit-loop`](../skills/ui-audit-loop/SKILL.md)。
+- 规避：先按设计规范建立区域基准与同类代码全扫清单，清除全部残余避让分支、侧栏分流、`avoidOverlapSelectors` 与同构漂移定位，再对每种独立浮层/骰盘/提示条打开对应最新原图对照规范验收。项目遮挡原则见 [场景层与界面锚点](standards/ui-responsive-layout.md#场景层与界面锚点)。
 - 来源：用户纠偏（连续指出“还在避让”“为什么不做中间”“验收看的不是问题而是有没有符合设计规范”）
 
 ### 点名参考图必须打开该文件本体，同产品另一张图不算看图

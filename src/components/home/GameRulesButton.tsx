@@ -1,3 +1,4 @@
+import { PlatformButton } from '../common/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Capacitor } from '@capacitor/core';
@@ -21,12 +22,12 @@ export function GameRulesButton({ gameId, title, document, documents, text }: { 
     };
     const pdf = gameId ? nativePdf[gameId.toLowerCase()] : undefined;
     if (!document && !documents?.length && !text && !load && !pdf) return null;
-    return <><button type="button" data-testid="game-rules-open" onClick={() => {
+    return <><PlatformButton variant="surface" type="button" data-testid="game-rules-open" onClick={() => {
         setError(false);
         if (documents?.length) setSources(documents.map(item => ({ url: item.url, name: item.name })));
         else if (document) setSources([{ url: document.url, name: document.name }]);
         else if (pdf) setSources(pdf);
         else if (text) setSources([{ text }]);
         else if (load) void load().then(result => setSources([{ text: result.default }])).catch(() => setError(true));
-    }}>{t('platform.gameRules.open')}</button>{error && <span role="alert">{t('platform.gameRules.loadFailedShort')}</span>}{sources && <GameRulesReader title={title} sources={sources} onClose={() => setSources(undefined)} />}</>;
+    }}>{t('platform.gameRules.open')}</PlatformButton>{error && <span role="alert">{t('platform.gameRules.loadFailedShort')}</span>}{sources && <GameRulesReader title={title} sources={sources} onClose={() => setSources(undefined)} />}</>;
 }

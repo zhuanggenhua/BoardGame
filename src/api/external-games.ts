@@ -1,7 +1,7 @@
 import { UGC_API_URL } from '../config/server';
 import type { CreatorClaim, ExternalGame, ExternalGameFields, ExternalPlayHistory, GameRulesDocument } from '../shared/externalGames';
 import type { GameSubmissionRecord } from './game-submissions';
-import type { ExternalRoomListing, ExternalRoomSettings, ExternalRoomView } from '../shared/externalRoom';
+import type { ExternalRoomListing, ExternalRoomSettings, ExternalRoomView, ExternalWaitingRoomListing } from '../shared/externalRoom';
 
 export const createCreatorChangelog = (token: string, gameId: string, title: string, content: string) =>
     request<{ id: string }>(`/creator-changelogs/${encodeURIComponent(gameId)}`, { token, method: 'POST', data: { gameId, title, content } });
@@ -64,6 +64,8 @@ export const recordExternalDiscoveryView = (token: string, gameId: string) =>
 type NativeRoomIdentity = ExternalRoomIdentity;
 export const listExternalRooms = (gameId: string) =>
     request<{ rooms: ExternalRoomListing[] }>(`/external-rooms?gameId=${id(gameId)}`);
+export const listWaitingExternalRooms = () =>
+    request<{ rooms: ExternalWaitingRoomListing[] }>('/external-rooms/waiting');
 export const publishNativeExternalRoom = (identity: NativeRoomIdentity, gameId: string, capacity: number, nativeName: string, expectedEntry: string) =>
     request<ExternalRoomView>('/external-rooms', { ...identity, method: 'POST', data: { gameId, capacity, nativeName, expectedEntry } });
 export const joinNativeExternalRoom = (identity: NativeRoomIdentity, roomId: string) =>

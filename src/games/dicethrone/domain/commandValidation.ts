@@ -75,6 +75,7 @@ import { canReceiveTransferredStatus, canRemoveStatusFromPlayer, canTransferStat
 import { isDirectDiceInterferenceActor } from './responseWindowGuards';
 import { canUseDejaVuCore } from './doctorStrange/rules';
 import { findCurrentRollDie, getCurrentRollDice, isCurrentBonusRollSettlement, resolveCurrentRollContext } from './rollContext';
+import { areTeammates } from './rollContextPolicy';
 import { isPendingDamageResponseBonusSettlement } from './damageSummary';
 import { getUsableActiveRollToken } from './activeRollTokens';
 import { getActionBlockedByStunLikeStatus } from './statusActionBlocking';
@@ -270,7 +271,7 @@ const validateDieInteraction = (
     if (
         interaction.diceOwnerId
         && interaction.targetOpponentDice !== true
-        && interaction.diceOwnerId !== playerId
+        && !areTeammates(state, interaction.diceOwnerId, playerId)
         && !isAttackSnapshotDie
     ) {
         return fail('invalid_die_selection');

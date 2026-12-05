@@ -1,7 +1,7 @@
 import './platform-language.css';
 import { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronDown } from 'lucide-react';
+import { Globe } from 'lucide-react';
 import { LANGUAGE_OPTIONS } from '../../../lib/i18n/types';
 import clsx from 'clsx';
 import { UI_Z_INDEX } from '../../../core';
@@ -66,8 +66,9 @@ export const LanguageSwitcher = ({ className = '', visualStyle = 'classic' }: La
                 )}
                 title={currentOption.label}
             >
+                {isPlatform ? <Globe aria-hidden="true" size={14} /> : null}
                 <span>{isPlatform ? currentOption.label : t('language.label')}</span>
-                {isPlatform ? <ChevronDown aria-hidden="true" size={14} /> : <span className="underline-center" />}
+                {isPlatform ? null : <span className="underline-center" />}
             </button>
 
             {isOpen && (isPlatform

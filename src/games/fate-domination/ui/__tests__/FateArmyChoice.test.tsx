@@ -2,7 +2,7 @@ import '../../__tests__/helpers/i18n';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { createReplayAdapter } from '../../../../engine/adapter';
-import { FATE_SERVANTS } from '../../data';
+import { FATE_SERVANTS, FATE_SITUATIONS } from '../../data';
 import { FateDominationDomain } from '../../domain';
 import { fateCopyCandidates } from '../../domain/copyEffects';
 import { FateArmyChoice } from '../FateArmyChoice';
@@ -53,6 +53,8 @@ describe('王之军势与兰斯洛特直接选卡交互 UI', () => {
     it('兰斯洛特不为己之荣光可在待激活技能上方直接点发动，并在手牌区直接高亮目标并标出省费角标', () => {
         const adapter = createReplayAdapter(FateDominationDomain, 'lancelot-copy-ui');
         const state = adapter.setup(['0', '1', '2']);
+        // 固定允许发动宝具的境遇，让用例聚焦兰斯洛特的复制交互。
+        state.core.situation = FATE_SITUATIONS.find(situation => situation.id === 'sit1')!;
         const berserker = FATE_SERVANTS.find(s => s.id === 'servant-berserker')!;
         const actor = state.core.players['0'];
         actor.servantId = berserker.id;

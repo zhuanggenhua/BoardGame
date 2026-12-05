@@ -192,6 +192,12 @@ export class ExternalGamesService implements OnModuleInit {
     async canListNativeRooms(gameId: string) {
         return Boolean(await this.games.exists({ gameId, published: true }));
     }
+    async filterPublishedGameIds(gameIds: string[]): Promise<Set<string>> {
+        const ids = [...new Set(gameIds)];
+        if (!ids.length) return new Set();
+        const records = await this.games.find({ gameId: { $in: ids }, published: true }).select('gameId').lean();
+        return new Set(records.map(record => record.gameId));
+    }
     async get(gameId: string): Promise<ExternalGame> {
         const record = await this.games.findOne({ gameId, published: true });
         if (!record) throw new NotFoundException('游戏不存在或尚未公开');

@@ -1,49 +1,44 @@
 .platform-catalog { min-width: 0; }
-.platform-catalog-header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "title filters tools"; gap: 16px; margin-bottom: 16px; align-items: center; }
-.platform-catalog-title { grid-area: title; font-size: 24px; font-weight: 800; margin: 0; }
-.platform-catalog-filters { grid-area: filters; justify-self: end; min-width: 0; display: flex; align-items: flex-start; gap: 8px; }
-.platform-catalog-filters > div { min-width: 0; }
-.platform-filter-trigger { display: grid; place-items: center; width: 44px; height: 44px; flex: none; padding: 0 !important; background: var(--platform-night-surface, #fff); }
-.platform-filter-trigger[data-active="true"] { background: #d5ff00; }
-.platform-filter-drawer { position: fixed; inset: 0 0 0 auto; margin: 0; width: min(420px, 100vw); height: 100dvh; max-width: none; max-height: none; border: 0; border-left: 3px solid #000; padding: 0; background: var(--platform-night-surface, #fff); color: var(--platform-night-text, #000); }
-.platform-filter-drawer::backdrop, .platform-filter-drawer + .backdrop { background: rgba(0,0,0,.55); }
-.platform-filter-drawer[open] { display: flex; flex-direction: column; }
-.platform-filter-drawer header { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px; border-bottom: 3px solid #000; }
-.platform-filter-drawer h2 { margin: 0; font-size: 22px; font-weight: 800; }
-.platform-filter-drawer header button { display: grid; place-items: center; width: 44px; height: 44px; border: 2px solid #000; }
-.platform-filter-body { overflow-y: auto; flex: 1; padding: 20px; }
-.platform-filter-body section + section { margin-top: 24px; }
-.platform-filter-body h3 { font-size: 16px; font-weight: 800; margin: 0 0 12px; }
-.platform-filter-modes, .platform-filter-counts { display: flex; flex-wrap: wrap; gap: 8px; }
-.platform-filter-modes button, .platform-filter-counts button { min-height: 44px; border: 2px solid #aaa; background: var(--platform-night-page, #f3f3f3); color: var(--platform-night-text, #111); font-weight: 800; }
-.platform-filter-modes button { padding: 0 16px; }
-.platform-catalog-filters .platform-filter-counts button { display: grid; place-items: center; box-sizing: border-box; width: 44px; height: 44px; padding: 0; line-height: 1; }
-.platform-catalog-filters .platform-filter-modes button { text-align: center; }
-.platform-filter-modes button[aria-pressed="true"], .platform-filter-counts button[aria-pressed="true"] { background: #d5ff00; color: #243000; border-color: #6c8200; }
-.platform-filter-drawer footer { display: flex; gap: 12px; padding: 16px 20px calc(16px + env(safe-area-inset-bottom)); border-top: 2px solid #000; }
-.platform-filter-drawer footer button { flex: 1; min-height: 48px; border: 3px solid #000; background: #fff; color: #000; font-weight: 800; }
-.platform-filter-drawer footer button:last-child { background: #ff008a; color: #fff; }
-@media (max-width: 1023px) { .platform-filter-drawer { inset: auto 0 0; width: 100%; height: min(75dvh, 620px); border: 0; border-top: 3px solid #000; } }
-.platform-category-list { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; }
-.platform-catalog-filters button { min-height: 44px; border: 3px solid #000; color:var(--platform-night-text,#000); font: inherit; font-weight: 800; padding: 8px 16px; }
-.platform-catalog-filters button[aria-pressed="true"] { background: #d5ff00; }
-.platform-catalog-tools { grid-area: tools; width: 280px; max-width: 100%; display: flex; gap: 8px; min-width: 0; }
+.platform-catalog-header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "title filters tools"; gap: 14px; margin-bottom: 14px; align-items: center; }
+.platform-catalog-title { grid-area: title; font-size: 20px; font-weight: 800; margin: 0; display: flex; align-items: baseline; gap: 6px; }
+.platform-catalog-title small { font-size: 13px; font-weight: 700; color: var(--platform-night-muted, #6b7280); }
+.platform-catalog-filters { grid-area: filters; justify-self: start; min-width: 0; display: flex; align-items: center; flex-wrap: nowrap; gap: 8px; }
+.platform-catalog-filters > div { width: auto; flex: 0 1 auto; min-width: 0; }
+.platform-filter-trigger { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; flex: none; padding: 0 12px !important; border: 1px solid var(--platform-night-border, #d8d8d0); border-radius: 4px; background: var(--platform-night-surface, #fff); color: var(--platform-night-text, #0b0c0e); font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.platform-filter-trigger[data-active="true"] { background: #d5ff00; border-color: #0b0c0e; color: #0b0c0e; font-weight: 800; }
+.platform-inline-filter { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px 20px; margin-bottom: 18px; padding: 14px 18px; border: 1px solid var(--platform-night-border, #0b0c0e); border-radius: 4px; background: var(--platform-night-surface, #fff); color: var(--platform-night-text, #0b0c0e); }
+.platform-inline-filter-rows { display: flex; flex-direction: column; gap: 10px; min-width: 0; flex: 1 1 560px; }
+.platform-inline-filter-group { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.platform-inline-filter-label { min-width: 58px; font-size: 12px; font-weight: 800; color: var(--platform-night-muted, #6b7280); }
+.platform-filter-modes, .platform-filter-counts { display: flex; flex-wrap: wrap; gap: 6px; }
+.platform-filter-modes button, .platform-filter-counts button { min-height: 34px; border: 1px solid var(--platform-night-border, #d8d8d0); border-radius: 4px; background: var(--platform-night-page, #f4f4f0); color: var(--platform-night-text, #0b0c0e); font-size: 12px; font-weight: 700; cursor: pointer; }
+.platform-filter-modes button { padding: 0 12px; }
+.platform-filter-counts button { display: grid; place-items: center; box-sizing: border-box; min-width: 34px; height: 34px; padding: 0 8px; line-height: 1; }
+.platform-filter-modes button[aria-pressed="true"], .platform-filter-counts button[aria-pressed="true"] { background: #d5ff00; color: #0b0c0e; border-color: #0b0c0e; font-weight: 800; }
+.platform-inline-filter-actions { display: flex; align-items: center; gap: 8px; flex: none; margin-left: auto; }
+.platform-inline-filter-count { font-size: 12px; font-weight: 700; color: var(--platform-night-muted, #6b7280); margin-right: 4px; }
+.platform-inline-filter-actions button { min-height: 34px; padding: 0 12px; border-radius: 4px; font-size: 12px; font-weight: 800; cursor: pointer; }
+.platform-inline-filter-actions .is-clear { border: 1px solid var(--platform-night-border, #0b0c0e); background: var(--platform-night-surface, #fff); color: var(--platform-night-text, #0b0c0e); }
+.platform-inline-filter-actions .is-collapse { border: 1px solid #0b0c0e; background: #0b0c0e; color: #fff; }
+.platform-category-list { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start; gap:6px; }
+.platform-catalog-filters button:not(.platform-filter-trigger) { min-height: 36px; border: 1px solid var(--platform-night-border, #d8d8d0); border-radius: 4px; background: var(--platform-night-surface, #fff); color:var(--platform-night-text,#0b0c0e); font: inherit; font-size: 13px; font-weight: 700; padding: 6px 12px; cursor: pointer; }
+.platform-catalog-filters button[aria-pressed="true"] { background: #d5ff00; border-color: #111214; color: #111214; font-weight: 700; box-shadow: 1px 1px 0px #111214; }
+.platform-catalog-tools { grid-area: tools; width: 260px; max-width: 100%; display: flex; gap: 8px; min-width: 0; }
 .platform-catalog-tools label { flex: 1; min-width: 0; }
-.platform-catalog-tools input, .platform-catalog-tools select { min-height: 44px; border: 3px solid #000; border-radius: 0; background:var(--platform-night-surface,#fff); padding: 8px; color:var(--platform-night-text,#000); font: inherit; }
+.platform-catalog-tools input, .platform-catalog-tools select { min-height: 36px; border: 1px solid var(--platform-night-border, #d8d8d0); border-radius: 4px; background:var(--platform-night-surface,#fff); padding: 6px 10px; color:var(--platform-night-text,#0b0c0e); font: inherit; font-size: 13px; }
 .platform-catalog-tools input { width: 100%; }
 .platform-catalog--library .platform-catalog-tools { width:auto; }
-.platform-catalog-title small { font-size:14px; font-weight:400; }
 .platform-catalog--library .platform-catalog-header { grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"title tools"; }
 .platform-catalog-tools select { max-width: 112px; min-width: 0; }
 .platform-game-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-    gap: 16px;
+    gap: 14px;
     align-items: start;
     overflow: visible;
 }
-.platform-game-card { min-width: 0; position: relative; z-index: 1; background:#111; color: white; overflow: visible; }
-.platform-game-card:hover, .platform-game-card:focus-within { z-index: 12; }
+.platform-game-card { min-width: 0; position: relative; z-index: 1; border: 1px solid var(--platform-night-border, #d8d8d0); border-radius: 4px; background:#14161a; color: white; overflow: hidden; transition: border-color 150ms ease, transform 150ms ease; }
+.platform-game-card:hover, .platform-game-card:focus-within { z-index: 12; border-color: #0b0c0e; }
 .platform-game-like-wrap { position: absolute; z-index: 4; top: 8px; left: 8px; visibility: hidden; }
 .platform-game-like { display: flex; align-items: center; gap: 3px; width: max-content; min-width: 36px; height: 36px; padding: 0 9px; border: 0; border-radius: 0; box-shadow: none; background: transparent; color: var(--platform-night-text, #fff); cursor: pointer; }
 .platform-game-like svg, .platform-game-like-count { filter: drop-shadow(0 1px 2px #000); }
@@ -61,7 +56,7 @@
 /* 横版原图在竖卡中聚焦建筑，游戏名由卡片标题保留。 */
 body .platform-game-art .betrayal-game-thumbnail img { object-fit: cover; object-position: 8% center; }
 .platform-external-art { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px; background: #30343a; color: #b7bbc0; font-size: 13px; font-weight: 600; }
-.platform-game-copy { position: absolute; inset: auto 0 0; z-index: 2; display: block; padding: 32px 8px 8px; background: linear-gradient(transparent, rgb(0 0 0 / .92)); pointer-events:none; transition: opacity 180ms ease; }
+.platform-game-copy { position: absolute; inset: auto 0 0; z-index: 2; display: block; padding: 36px 9px 9px; background: linear-gradient(180deg, transparent 0%, rgba(11, 12, 14, 0.72) 55%, rgba(11, 12, 14, 0.94) 100%); pointer-events:none; transition: opacity 180ms ease; }
 .platform-game-copy strong { display: block; overflow-wrap: anywhere; }
 .platform-game-veil { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding: 14px; background: linear-gradient(180deg, transparent 0%, rgb(0 0 0 / .12) 35%, rgb(0 0 0 / .88) 100%); color:var(--platform-night-text,#fff); opacity: 0; pointer-events: none; transition: opacity 180ms ease; }
 .platform-game-veil strong { display: block; font-size: 16px; line-height: 1.25; overflow-wrap: anywhere; }
@@ -72,7 +67,20 @@ body .platform-game-art .betrayal-game-thumbnail img { object-fit: cover; object
 .platform-game-favorite-marker { position: absolute; top: 12px; right: 12px; z-index: 3; color: #d5ff00; pointer-events: none; }
 .platform-game-card.has-presence .platform-game-copy { display:flex; align-items:center; gap:6px; }
 .platform-game-card.has-presence .platform-game-copy strong { flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-.platform-game-presence { display:flex; flex:none; align-items:center; gap:6px; color:#fff; font-size:11px; font-weight:700; line-height:1.2; white-space:nowrap; }
+.platform-game-presence { display:flex; flex:none; align-items:center; gap:6px; color:rgba(255,255,255,0.78); font-size:11px; font-weight:700; line-height:1.2; white-space:nowrap; }
+.platform-game-library-meta { display: none; }
+/* Library white architectural game cards (absorbs Stitch 08) */
+.platform-catalog--library .platform-game-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+.platform-catalog--library .platform-game-card { border: 1px solid #d8d8d0; border-radius: 8px; background: #ffffff; color: #0b0c0e; }
+.platform-catalog--library .platform-game-surface { background: #ffffff; display: flex; flex-direction: column; }
+.platform-catalog--library .platform-game-veil { display: none; }
+.platform-catalog--library .platform-game-copy { position: static; padding: 12px 14px; background: #ffffff; color: #0b0c0e; border-top: 1px solid #ecece6; display: flex !important; flex-direction: column; align-items: flex-start !important; gap: 4px; opacity: 1 !important; }
+.platform-catalog--library .platform-game-copy strong { font-size: 15px; font-weight: 800; color: #0b0c0e; width: 100%; }
+.platform-catalog--library .platform-game-library-meta { display: block; font-size: 12px; color: #6b7280; font-weight: 600; }
+.platform-catalog--library .platform-game-presence { color: #166534; font-size: 11px; font-weight: 700; padding-top: 4px; gap: 8px; }
+.platform-catalog--library .platform-game-presence::before { content: ''; width: 6px; height: 6px; border-radius: 999px; background: #16a34a; }
+.platform-catalog--library .platform-game-favorite { visibility: visible; opacity: 1; pointer-events: auto; width: 28px; height: 28px; top: 10px; right: 10px; border-radius: 4px; background: #d5ff00; border: 1.5px solid #0b0c0e; color: #0b0c0e; }
+.platform-catalog--library .platform-game-favorite svg { filter: none; width: 15px; height: 15px; }
 .platform-game-favorite svg, .platform-game-favorite-marker svg { filter: drop-shadow(0 1px 2px #000); }
 .platform-game-favorite svg { width: 18px; height: 18px; display: block; fill: none; }
 .platform-game-favorite[aria-pressed="true"] svg { fill: currentColor; }
@@ -139,10 +147,12 @@ body .platform-game-art .betrayal-game-thumbnail img { object-fit: cover; object
     .platform-catalog-tools, .platform-catalog--library .platform-catalog-tools { grid-area: tools; width: 100%; }
     .platform-catalog-tools input, .platform-catalog-tools select { font-size: 13px; padding-inline: 6px; }
     .platform-catalog-tools select { width: 104px; flex-shrink: 0; }
-    .platform-catalog-filters { grid-area: filters; width: 100%; }
-    .platform-catalog-filters > div > div { flex-wrap: nowrap; justify-content: flex-start; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding: 0 0 4px; gap: 8px; }
+    .platform-catalog-filters { grid-area: filters; width: 100%; flex-wrap: nowrap; align-items: center; }
+    .platform-catalog-filters > div { flex: 1 1 auto; min-width: 0; }
+    .platform-catalog-filters > div > div { flex-wrap: nowrap; justify-content: flex-start; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding: 0 12px 2px 0; gap: 6px; -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%); mask-image: linear-gradient(to right, #000 88%, transparent 100%); }
     .platform-catalog-filters > div > div::-webkit-scrollbar { display: none; }
-    .platform-catalog-filters button { flex-shrink: 0; padding: 8px 12px; }
+    .platform-catalog-filters button { flex-shrink: 0; padding: 6px 10px; }
+    .platform-inline-filter { padding: 12px 14px; }
     .platform-catalog--library .platform-catalog-header { grid-template-columns:auto minmax(0,1fr); grid-template-areas: "title tools"; }
     .platform-catalog--library .platform-catalog-title { font-size:18px; }
     .platform-catalog--library .platform-catalog-tools select { width:auto; min-width:76px; max-width:104px; }
@@ -150,8 +160,9 @@ body .platform-game-art .betrayal-game-thumbnail img { object-fit: cover; object
     .platform-game-card.has-presence .platform-game-copy { flex-direction:column; align-items:flex-start; gap:2px; }
     .platform-game-card.has-presence .platform-game-copy strong { flex:none; max-width:100%; overflow:visible; white-space:normal; text-overflow:clip; }
     .platform-game-presence { gap:4px; }
-    .platform-catalog--library .platform-game-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-    .platform-catalog--library .platform-game-copy { font-size: 12px; padding: 24px 6px 6px; }
+    .platform-catalog--library .platform-game-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .platform-catalog--library .platform-game-copy { padding: 8px 10px; }
+    .platform-catalog--library .platform-game-copy strong { font-size: 13px; }
     .platform-game-card[data-pressed="true"] .platform-game-surface { transform: scale(.96); }
 }
 @media (hover: none) {

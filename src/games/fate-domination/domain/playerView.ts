@@ -2,10 +2,10 @@ import { activeCopyRecordFor, resolveFatePrintedCard } from './copyEffects';
 import { fateKireiForm } from './abilitySource';
 import { projectFateHand } from './handView';
 import {FATE_SERVANT_BY_ID} from '../data';
-import { calculateFatePower } from './power';
+import { calculateFateAttackCardPower, calculateFatePower } from './power';
 import type { FateDominationCore, PlayerState } from './types';
 import { normalizeFateRuleState, type FateCopyRecord } from './mechanics';
-import { fatePlayedSpecialAttackThisRound } from './attackSelection';
+import { fatePlayedSpecialAttackThisRound, resolveFateAttack } from './attackSelection';
 
 /** The same visibility contract serves transport and local/spectator UI. */
 export function projectFateSkillCards(player:PlayerState,viewerId:string|null|undefined,copies?:readonly FateCopyRecord[]):NonNullable<PlayerState['publicView']>['skillCards'] {
@@ -31,11 +31,33 @@ export function projectFatePlayedCards(player: PlayerState, viewerId: string | n
 
 export const canViewFateHiddenShinto = (state:FateDominationCore,viewerId:string|null|undefined) => state.publicView ? state.publicView.canViewHiddenShinto === true : Boolean(viewerId && state.players[viewerId]?.masterId === 'm_waver');
 
+const visiblePowerState = (state:FateDominationCore,playerId:string,viewerId:string|null|undefined):FateDominationCore => {
+    if(!state.shintoEventFaceDown||canViewFateHiddenShinto(state,viewerId)||state.players[playerId].locationId!=='shinto')return state;
+    const eventCards=state.publicView?state.battlefield.shinto.eventCards:state.battlefield.shinto.eventCards.slice(1);
+    return {...state,battlefield:{...state.battlefield,shinto:{...state.battlefield.shinto,eventCards}}};
+};
+
 /** Preview only uses information visible to this viewer; battle settlement uses the authoritative core. */
 export function visibleFatePower(state:FateDominationCore,playerId:string,viewerId:string|null|undefined,cardIds=state.players[playerId].activeAttackIds):number {
-    if(!state.shintoEventFaceDown||canViewFateHiddenShinto(state,viewerId)||state.players[playerId].locationId!=='shinto')return calculateFatePower(state,playerId,cardIds);
-    const eventCards=state.publicView?state.battlefield.shinto.eventCards:state.battlefield.shinto.eventCards.slice(1);
-    return calculateFatePower({...state,battlefield:{...state.battlefield,shinto:{...state.battlefield.shinto,eventCards}}},playerId,cardIds);
+    return calculateFatePower(visiblePowerState(state,playerId,viewerId),playerId,cardIds);
+}
+
+/** Per-card visible power for card-face overlays, aligned with visibleFatePower. */
+export function visibleFateCardPower(
+    state:FateDominationCore,
+    playerId:string,
+    viewerId:string|null|undefined,
+    cardId:string,
+    faceDown=false,
+):{base:number;current:number}|undefined {
+    const player=state.players[playerId];
+    if(!player || faceDown || (player.faceDownAttackIds??[]).includes(cardId) || (player.selectedFaceDownIds??[]).includes(cardId)) return undefined;
+    const attack=resolveFateAttack(player,cardId,normalizeFateRuleState(state.ruleState).copies);
+    if(!attack)return undefined;
+    return {
+        base:attack.definition.basePower,
+        current:calculateFateAttackCardPower(visiblePowerState(state,playerId,viewerId),playerId,attack.definition),
+    };
 }
 
 export function visibleFateServantClass(state:FateDominationCore,playerId:string,viewerId:string|null|undefined):string|undefined {

@@ -1,3 +1,4 @@
+import { PlatformButton } from '../common/ui';
 /**
  * 创建房间配置弹窗
  *
@@ -92,6 +93,7 @@ interface CreateRoomModalProps {
     onConfirm: (config: RoomConfig) => void;
     gameManifest: RoomCreationGame;
     initialPreferences?: LocalMatchPreferences | null;
+    defaultEnableAi?: boolean;
     isLoading?: boolean;
     visualStyle?: CreateRoomVisualStyle;
     showRetention?: boolean;
@@ -369,6 +371,7 @@ export const CreateRoomModal = ({
     onConfirm,
     gameManifest,
     initialPreferences,
+    defaultEnableAi = false,
     isLoading = false,
     visualStyle = 'default',
     showRetention = true,
@@ -477,9 +480,8 @@ export const CreateRoomModal = ({
         );
         const nextMinimumActionDelayMs = normalizeAiMinimumActionDelayMs(nextPreferences.minimumActionDelayMs)
             ?? DEFAULT_AI_MINIMUM_ACTION_DELAY_MS;
-        const shouldEnableAi = initialPreferences
-            ? countAiSeats(nextSeatControllers, nextPreferences.numPlayers) > 0
-            : false;
+        const shouldEnableAi = defaultEnableAi
+            || (initialPreferences ? countAiSeats(nextSeatControllers, nextPreferences.numPlayers) > 0 : false);
         const aiFilledSeatControllers = shouldEnableAi
             ? fillNonOwnerSeatsWithAi({
                 seatControllers: nextSeatControllers,
@@ -755,7 +757,7 @@ export const CreateRoomModal = ({
                                 dataTestId="create-room-modal"
                                 dataTextEntryAutoscroll="off"
                                 surfaceClassName={clsx(
-                                    'font-serif',
+                                    'font-serif platform-room-home-v2',
                                     isCompactHomeV2Layout && 'home-v2-paper-modal-compact',
                                     isCompactHomeV2Layout ? 'w-[min(16.75rem,calc(100vw-1rem))]' : 'w-[min(34rem,calc(100vw-2rem))]',
                                 )}
@@ -828,18 +830,18 @@ export const CreateRoomModal = ({
                                             </label>
                                             <div className={isCompactHomeV2Layout ? 'flex flex-wrap gap-[6px]' : 'flex flex-wrap gap-2'}>
                                                 {currentPlayerOptions.map((count) => (
-                                                    <button
+                                                    <PlatformButton
                                                         key={count}
                                                         type="button"
                                                         onClick={() => handlePlayerCountChange(count)}
                                                         className={`${isCompactHomeV2Layout ? 'min-w-[52px] rounded-[5px] px-[9px] py-[5px] text-[8.1px]' : 'rounded-[8px] px-4 py-2 text-sm'} cursor-pointer font-bold transition-all ${
                                                             numPlayers === count
-                                                                ? 'border border-[#875b3b] bg-[#875b3b] text-[#f6e6cd]'
-                                                                : 'border border-[#b6905e] bg-[rgba(247,227,191,0.64)] text-[#5b3822] hover:bg-[rgba(240,212,164,0.82)]'
+                                                                ? 'border border-[#0b0c0e] bg-[#0b0c0e] text-[#d5ff00]'
+                                                                : 'border border-[#b6905e] bg-[rgba(247,227,191,0.64)] text-[#0b0c0e] hover:bg-[rgba(240,212,164,0.82)]'
                                                         }`}
                                                     >
                                                         {t('createRoom.playerCountUnit', { count })}
-                                                    </button>
+                                                    </PlatformButton>
                                                 ))}
                                             </div>
                                         </div>
@@ -885,53 +887,53 @@ export const CreateRoomModal = ({
 
                                     {(gameManifest.ai?.localAi || gameManifest.ai?.remoteAi) && (
                                         <div className={isCompactHomeV2Layout ? 'space-y-[7px] rounded-[5px] border border-[#b6905e]/36 bg-[rgba(247,227,191,0.20)] px-[10px] py-[8px]' : 'space-y-3 rounded-[8px] border border-[#b6905e]/40 bg-[rgba(247,227,191,0.22)] px-4 py-3'}>
-                                            <button
+                                            <PlatformButton
                                                 type="button"
                                                 onClick={handleToggleAiEnabled}
                                                 aria-pressed={enableAi}
                                                 className={`${isCompactHomeV2Layout ? 'gap-[8px] rounded-[5px] px-[8px] py-[6px]' : 'gap-3 rounded-[8px] px-3 py-2'} flex w-full cursor-pointer items-center justify-between border text-left transition-colors ${
                                                     enableAi
-                                                        ? 'border-[#875b3b] bg-[#f1d4ad]/65'
+                                                        ? 'border-[#0b0c0e] bg-[#f1d4ad]/65'
                                                         : 'border-[#b6905e] bg-[rgba(248,226,194,0.5)] hover:bg-[rgba(243,214,175,0.74)]'
                                                 }`}
                                             >
-                                                <span className={isCompactHomeV2Layout ? 'text-[8.3px] font-bold text-[#4f2f1c]' : 'text-sm font-bold text-[#4f2f1c]'}>
+                                                <span className={isCompactHomeV2Layout ? 'text-[8.3px] font-bold text-[#0b0c0e]' : 'text-sm font-bold text-[#0b0c0e]'}>
                                                     {t('createRoom.enableRoomAi')}
                                                 </span>
                                                 <span
                                                     className={`${isCompactHomeV2Layout ? 'px-[8px] py-[3px] text-[7px]' : 'px-3 py-1 text-xs'} shrink-0 rounded-full font-bold ${
                                                         enableAi
-                                                            ? 'bg-[#875b3b] text-[#f5e4cb]'
+                                                            ? 'bg-[#0b0c0e] text-[#f5e4cb]'
                                                             : 'border border-[#9f6f4b]/35 bg-[#f7dfbf]/75 text-[#7a573d]'
                                                     }`}
                                                 >
                                                     {enableAi ? t('createRoom.enabled') : t('createRoom.disabled')}
                                                 </span>
-                                            </button>
+                                            </PlatformButton>
 
                                             {enableAi && (
                                                 <>
                                                     {gameManifest.ai?.localAi && (
                                                         <div className={isCompactHomeV2Layout ? 'flex flex-wrap items-center gap-[6px]' : 'flex flex-wrap items-center gap-2'}>
-                                                            <span className={isCompactHomeV2Layout ? 'text-[7.6px] font-bold text-[#5b3822]' : 'text-xs font-bold text-[#5b3822]'}>
+                                                            <span className={isCompactHomeV2Layout ? 'text-[7.6px] font-bold text-[#0b0c0e]' : 'text-xs font-bold text-[#0b0c0e]'}>
                                                                 {t('ai.difficulty')}
                                                             </span>
                                                             {LOCAL_AI_DIFFICULTY_OPTIONS.map((difficulty) => {
                                                                 const active = aiDifficulty === difficulty;
                                                                 return (
-                                                            <button
+                                                            <PlatformButton
                                                                 key={difficulty}
                                                                 type="button"
                                                                 onClick={() => handleDifficultyChange(difficulty)}
                                                                 aria-pressed={active}
                                                                 className={`${isCompactHomeV2Layout ? 'rounded-[4px] px-[7px] py-[3px] text-[7.2px]' : 'rounded-[8px] px-3 py-1.5 text-xs'} border font-bold transition-all ${
                                                                     active
-                                                                        ? 'cursor-pointer border-[#875b3b] bg-[#875b3b] text-[#f6e6cd]'
-                                                                        : 'cursor-pointer border-[#b6905e] bg-[rgba(247,227,191,0.64)] text-[#5b3822] hover:bg-[rgba(240,212,164,0.82)]'
+                                                                        ? 'cursor-pointer border-[#0b0c0e] bg-[#0b0c0e] text-[#d5ff00]'
+                                                                        : 'cursor-pointer border-[#b6905e] bg-[rgba(247,227,191,0.64)] text-[#0b0c0e] hover:bg-[rgba(240,212,164,0.82)]'
                                                                 }`}
                                                             >
                                                                         {t(`ai.difficulties.${difficulty}`)}
-                                                                    </button>
+                                                                    </PlatformButton>
                                                                 );
                                                             })}
                                                         </div>
@@ -939,7 +941,7 @@ export const CreateRoomModal = ({
 
                                                     <div className={isCompactHomeV2Layout ? 'space-y-[4px]' : 'space-y-1.5'}>
                                                         <div className="flex items-center justify-between gap-3">
-                                                            <span className={isCompactHomeV2Layout ? 'text-[7.6px] font-bold text-[#5b3822]' : 'text-xs font-bold text-[#5b3822]'}>
+                                                            <span className={isCompactHomeV2Layout ? 'text-[7.6px] font-bold text-[#0b0c0e]' : 'text-xs font-bold text-[#0b0c0e]'}>
                                                                 {t('createRoom.aiThinkingTime')}
                                                             </span>
                                                             <span className={fieldHintClassName}>
@@ -974,7 +976,7 @@ export const CreateRoomModal = ({
                                                     </div>
 
                                                     <div className={isCompactHomeV2Layout ? 'flex flex-wrap items-center gap-[6px]' : 'flex flex-wrap items-center gap-2'}>
-                                                        <span className={isCompactHomeV2Layout ? 'text-[7.6px] font-bold text-[#5b3822]' : 'text-xs font-bold text-[#5b3822]'}>
+                                                        <span className={isCompactHomeV2Layout ? 'text-[7.6px] font-bold text-[#0b0c0e]' : 'text-xs font-bold text-[#0b0c0e]'}>
                                                             {t('createRoom.occupiedSeats')}
                                                         </span>
                                                         {Array.from({ length: numPlayers }, (_, index) => {
@@ -986,7 +988,7 @@ export const CreateRoomModal = ({
                                                                 : t('createRoom.occupiedSeatUnit', { seat: index + 1 });
 
                                                             return (
-                                                                <button
+                                                                <PlatformButton
                                                                     key={playerId}
                                                                     type="button"
                                                                     onClick={() => handleToggleAiSeat(playerId)}
@@ -996,12 +998,12 @@ export const CreateRoomModal = ({
                                                                         isOwnerSeat
                                                                             ? 'cursor-not-allowed border-[#a37a55]/25 bg-[#f2d9b8]/50 text-[#8a6649]/80'
                                                                             : isAiSeat
-                                                                                ? 'cursor-pointer border-[#875b3b] bg-[#875b3b] text-[#f6e6cd]'
-                                                                                : 'cursor-pointer border-[#b6905e] bg-[rgba(247,227,191,0.64)] text-[#5b3822] hover:bg-[rgba(240,212,164,0.82)]'
+                                                                                ? 'cursor-pointer border-[#0b0c0e] bg-[#0b0c0e] text-[#d5ff00]'
+                                                                                : 'cursor-pointer border-[#b6905e] bg-[rgba(247,227,191,0.64)] text-[#0b0c0e] hover:bg-[rgba(240,212,164,0.82)]'
                                                                     }`}
                                                                 >
                                                                     {label}
-                                                                </button>
+                                                                </PlatformButton>
                                                             );
                                                         })}
                                                     </div>
@@ -1011,10 +1013,10 @@ export const CreateRoomModal = ({
                                                             type="checkbox"
                                                             checked={manualFactionSelection}
                                                             onChange={(event) => handleManualFactionSelectionChange(event.target.checked)}
-                                                            className={isCompactHomeV2Layout ? 'h-[10px] w-[10px] cursor-pointer accent-[#875b3b]' : 'h-4 w-4 cursor-pointer accent-[#875b3b]'}
+                                                            className={isCompactHomeV2Layout ? 'h-[10px] w-[10px] cursor-pointer accent-[#0b0c0e]' : 'h-4 w-4 cursor-pointer accent-[#0b0c0e]'}
                                                             data-testid="create-room-ai-manual-faction-checkbox"
                                                         />
-                                                        <span className={isCompactHomeV2Layout ? 'text-[7.6px] font-bold text-[#5b3822]' : 'text-xs font-bold text-[#5b3822]'}>
+                                                        <span className={isCompactHomeV2Layout ? 'text-[7.6px] font-bold text-[#0b0c0e]' : 'text-xs font-bold text-[#0b0c0e]'}>
                                                             {t('createRoom.aiManualFactionSelection')}
                                                         </span>
                                                     </label>}
@@ -1028,7 +1030,7 @@ export const CreateRoomModal = ({
                                     'relative z-10 shrink-0 flex gap-3 border-t border-[#8c5f3e]/24 bg-transparent',
                                     isCompactHomeV2Layout ? 'px-[20px] pb-[9px] pt-[5px]' : 'px-7 pb-6 pt-4',
                                 )}>
-                                    <button
+                                    <PlatformButton
                                         type="button"
                                         onClick={onClose}
                                         data-testid="create-room-cancel-button"
@@ -1036,8 +1038,8 @@ export const CreateRoomModal = ({
                                         disabled={isLoading}
                                     >
                                         {t('actions.cancel')}
-                                    </button>
-                                    <button
+                                    </PlatformButton>
+                                    <PlatformButton variant="lime-3d"
                                         type="button"
                                         onClick={handleConfirm}
                                         className={clsx('flex-1', primaryButtonClassName, 'tracking-[0.14em]', isCompactHomeV2Layout && 'min-h-[27px]')}
@@ -1045,7 +1047,7 @@ export const CreateRoomModal = ({
                                         data-testid="create-room-confirm-button"
                                     >
                                         {isLoading ? t('button.processing') : t('createRoom.confirm')}
-                                    </button>
+                                    </PlatformButton>
                                 </div>
                             </HomeV2PaperModalFrame>
                         ) : (
@@ -1196,7 +1198,7 @@ export const CreateRoomModal = ({
                                             aria-pressed={enableAi}
                                             className={`flex w-full items-center justify-between gap-3 rounded-[6px] border px-3 py-2 text-left transition-colors cursor-pointer ${
                                                 enableAi
-                                                    ? 'border-emerald-700/20 bg-emerald-50/60'
+                                                    ? (isClassicStyle ? 'border-emerald-700/20 bg-emerald-50/60' : 'border-[#0b0c0e] bg-[#d5ff00]')
                                                     : 'border-parchment-card-border/30 bg-parchment-base-bg/35 hover:bg-parchment-base-bg/60'
                                             }`}
                                         >
@@ -1206,7 +1208,7 @@ export const CreateRoomModal = ({
                                             <span
                                                 className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${
                                                     enableAi
-                                                        ? 'bg-emerald-600 text-white'
+                                                        ? (isClassicStyle ? 'bg-emerald-600 text-white' : 'bg-[#0b0c0e] text-white')
                                                         : 'bg-parchment-card-bg text-neutral-600 border border-parchment-card-border/30'
                                                 }`}
                                             >
@@ -1231,7 +1233,7 @@ export const CreateRoomModal = ({
                                                                         aria-pressed={active}
                                                                         className={`rounded-[4px] border px-3 py-1.5 text-xs font-bold transition-all ${
                                                                             active
-                                                                                ? 'cursor-pointer border-emerald-600 bg-emerald-600 text-white shadow-sm'
+                                                                                ? (isClassicStyle ? 'cursor-pointer border-emerald-600 bg-emerald-600 text-white shadow-sm' : 'cursor-pointer border-[#0b0c0e] bg-[#d5ff00] text-[#0b0c0e] shadow-[1px_1px_0_#111214]')
                                                                                 : 'cursor-pointer border-parchment-card-border/30 bg-parchment-card-bg text-black hover:bg-parchment-base-bg'
                                                                         }`}
                                                                     >
@@ -1294,7 +1296,7 @@ export const CreateRoomModal = ({
                                                                     isOwnerSeat
                                                                         ? 'cursor-not-allowed border-parchment-card-border/25 bg-parchment-base-bg/55 text-neutral-600/80'
                                                                         : isAiSeat
-                                                                            ? 'cursor-pointer border-emerald-600 bg-emerald-600 text-white shadow-sm'
+                                                                            ? (isClassicStyle ? 'cursor-pointer border-emerald-600 bg-emerald-600 text-white shadow-sm' : 'cursor-pointer border-[#0b0c0e] bg-[#d5ff00] text-[#0b0c0e] shadow-[1px_1px_0_#111214]')
                                                                             : 'cursor-pointer border-parchment-card-border/30 bg-parchment-card-bg text-black hover:bg-parchment-base-bg'
                                                                 }`}
                                                             >
@@ -1309,7 +1311,7 @@ export const CreateRoomModal = ({
                                                         type="checkbox"
                                                         checked={manualFactionSelection}
                                                         onChange={(event) => handleManualFactionSelectionChange(event.target.checked)}
-                                                        className="h-4 w-4 cursor-pointer accent-emerald-600"
+                                                        className={isClassicStyle ? 'h-4 w-4 cursor-pointer accent-emerald-600' : 'h-4 w-4 cursor-pointer accent-[#0b0c0e]'}
                                                         data-testid="create-room-ai-manual-faction-checkbox"
                                                     />
                                                     <span className="text-xs font-bold text-black">

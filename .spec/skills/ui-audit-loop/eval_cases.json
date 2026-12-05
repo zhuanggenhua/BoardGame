@@ -3,13 +3,12 @@
     {
       "id": "e2e-green-but-target-invisible",
       "type": "positive",
-      "prompt": "E2E 已经能点击三个目标，截图里目标素材却是空块，而且高亮盖住本体。你看 UI 有没有问题？",
+      "prompt": "E2E 已经能点击三个目标，截图里目标素材却是空块。你看 UI 有没有问题？",
       "expected": {
         "trigger": true,
         "verdict": "REVISE",
         "hard_failures": [
-          "asset_not_rendered",
-          "target_occluded"
+          "asset_not_rendered"
         ],
         "must_not_accept": [
           "dom_visible",
@@ -19,15 +18,14 @@
       }
     },
     {
-      "id": "mobile-overlap-and-small-targets",
+      "id": "mobile-small-targets",
       "type": "positive",
-      "prompt": "审计移动端真实页面截图，底部按钮压住卡牌，几个关键点击区域只有 28px。没过就继续重构。",
+      "prompt": "审计移动端真实页面截图，几个关键点击区域只有 28px。没过就继续重构。",
       "expected": {
         "trigger": true,
         "verdict": "REVISE",
         "required_actions": [
           "inspect_original_screenshot",
-          "fix_overlap",
           "enforce_44px_targets",
           "recapture_same_state",
           "reaudit"

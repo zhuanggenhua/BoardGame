@@ -473,11 +473,29 @@ test.describe("山屋惊魂日志与撤回截图验收", () => {
     await expect(finalLogPanel).not.toContainText(
       /确认了事件检定结果|确认了卡牌结算|确认了掷骰结果|确认了回合结束检定结果/,
     );
+    const hallwayAnchor = finalLogPanel
+      .getByTestId("card-preview-tooltip-anchor")
+      .filter({ hasText: "门厅" })
+      .first();
+    const kitchenAnchors = finalLogPanel
+      .getByTestId("card-preview-tooltip-anchor")
+      .filter({ hasText: "厨房" });
     const radioAnchor = finalLogPanel
       .getByTestId("card-preview-tooltip-anchor")
       .filter({ hasText: "无线电广播" })
       .first();
+    await expect(hallwayAnchor).toBeVisible();
+    await expect(kitchenAnchors).toHaveCount(2);
     await expect(radioAnchor).toBeVisible();
+    const anchorBorderStyle = await kitchenAnchors.first().evaluate((el) => {
+      const style = window.getComputedStyle(el);
+      return {
+        borderBottomStyle: style.borderBottomStyle,
+        borderBottomWidth: style.borderBottomWidth,
+      };
+    });
+    expect(anchorBorderStyle.borderBottomStyle).toBe("dashed");
+    expect(Number.parseFloat(anchorBorderStyle.borderBottomWidth)).toBeGreaterThanOrEqual(1);
     await radioAnchor.hover();
     await expect(page.getByTestId("card-preview-tooltip")).toBeVisible();
     await saveScreenshot(page, ACTION_LOG_WITH_EVENT_SCREENSHOT, {

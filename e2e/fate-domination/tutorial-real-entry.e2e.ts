@@ -11,6 +11,8 @@ import {chooseFateIdentity} from './identitySelection';
 import {expectFateHandArtLoaded} from './handVisibility';
 
 test.use({viewport:{width:1920,height:1080}});
+const tutorialChainId='fate-tutorial-natural-11-rounds';
+const tutorialCaptureContractPath='e2e/fate-domination/tutorial-capture-contract.json';
 const backendRequests = new WeakMap<BrowserContext, Set<string>>();
 function recordBackendRequests(context:BrowserContext){
  const paths=new Set<string>();backendRequests.set(context,paths);
@@ -148,7 +150,20 @@ test('Fate 正式教程：真实开局、所有学员命令、自动他席、恢
  await startFreshTutorialSession(context,`${testInfo.testId}-${testInfo.retry}`);
  const diagnostics=attachPageDiagnostics(page),run=await createEvidenceScreenshotRun(testInfo,{requireChineseName:true}),directory=run.stagingDir;
  await mkdir(directory,{recursive:true});
+ const contractBytes=readFileSync(tutorialCaptureContractPath);
+ const captureContract=JSON.parse(contractBytes.toString('utf8')) as {requiredStates:Array<{uiStateId:string}>};
+ const captureContractHash=createHash('sha256').update(contractBytes).digest('hex');
+ await writeFile(path.join(directory,'capture-contract.json'),contractBytes);
  const trace:any[]=[],media:any[]=[],seen=new Set<string>(),seenHashes=new Map<string,string>();
+ const auxiliaryScreens:Record<string,{contract:string;reason:string}>={
+  'navigation-zoomed':{contract:'地图命中诊断',reason:'刻意拖到对手头像下，验证正常层级发生遮挡'},
+  'navigation-pan-recovery':{contract:'地图命中诊断',reason:'对照拖回后本人棋子的命中恢复'},
+  'cards-wide-desktop':{contract:'宽屏压力检查',reason:'额外视口用于核对手牌区折行'},
+  'inspection-constrained':{contract:'受限桌面压力检查',reason:'额外视口用于核对放大卡面'},
+  'after-completion':{contract:'课后在线房',reason:'课程终局后进入的新对局'},
+  'identity-constrained':{contract:'课后在线房',reason:'新对局受限桌面下的选角和资料滚动'},
+  'identity-tokiomi':{contract:'课后在线房',reason:'新对局的时臣关联卡与道具容量'},
+ };
  // 完整操作与选图分开：正文逐步核对，截图只保留决定、模式变化及结果的必要连接。
  const lessonCaptures:Record<string,string>={
   overview:'认识战果与每回合四个阶段',
@@ -182,7 +197,7 @@ test('Fate 正式教程：真实开局、所有学员命令、自动他席、恢
  screenshotStates.add('chariot-target');screenshotStates.add('chariot-offered');
 
  screenshotStates.add('dark-mode');screenshotStates.add('dark-draft');
- const capture=async(key:string,name:string,description=name,role:'main-flow'|'auxiliary-detail'='main-flow')=>{
+ const capture=async(key:string,name:string,description=name,effectReference?:string)=>{
   if(!screenshotStates.has(key)||seen.has(key))return;
   // 教学截图要看清当前操作对象；保留真实演出并等待其自然退场。
   await expect(page.getByTestId('fate-fgo-noble').or(page.getByTestId('fate-fgo-battle'))).toHaveCount(0,{timeout:60000});
@@ -235,7 +250,11 @@ test('Fate 正式教程：真实开局、所有学员命令、自动他席、恢
    }
   }
   if(['draft','dark-mode','dark-draft','riding','movement-cancel'].includes(key))await expectFateHandArtLoaded(page);
-  const file=path.join(directory,String(media.length+1).padStart(2,'0')+'-'+name+'.png');
+   const auxiliary=auxiliaryScreens[key];
+   const mediaDirectory=auxiliary?path.join(path.dirname(directory),`${run.runId}-内部截图`):directory;
+   await mkdir(mediaDirectory,{recursive:true});
+   const file=path.join(mediaDirectory,String(media.length+1).padStart(2,'0')+'-'+name+'.png');
+   const {width,height}=page.viewportSize()!;
   const beforeCapture=await snapshot(page);
   await page.screenshot({path:file,animations:'disabled'});
   seen.add(key);
@@ -252,7 +271,7 @@ test('Fate 正式教程：真实开局、所有学员命令、自动他席、恢
   }
   seenHashes.set(sha256,key);
   trace.push({id:stepId,action:name,before:beforeCapture,after:current,assertions:[{name:'capture-round-and-situation-stable',actual:captureStable,expected:true}]});
-  media.push({key,path:file,stepId,sha256,description,role});
+   media.push({key,path:file,stepId,sha256,description,effectReference,auxiliary,viewportSize:`${width}x${height}`});
  };
  await page.goto(baseURL+'/play/fate-domination/tutorial',{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>(window as any).__BG_TEST_HARNESS__?.state?.isRegistered?.(),undefined,{timeout:30000});
@@ -378,13 +397,13 @@ test('Fate 正式教程：真实开局、所有学员命令、自动他席、恢
    });
    console.log('[Fate缩放后棋子命中]',JSON.stringify(targetHitTest));
    expect(targetHitTest.find(point=>point.x===.5&&point.y===.5)?.hitTarget,'必须先在真实输入中复现棋子中心被席位遮挡').toBe(false);
-   await capture('navigation-zoomed','诊断-主动拖动导致目标被对手头像遮挡','诊断：将本人棋子拖至对手头像下，中心点击被头像截获','auxiliary-detail');
+   await capture('navigation-zoomed','诊断-主动拖动导致目标被对手头像遮挡','诊断：将本人棋子拖至对手头像下，中心点击被头像截获');
    trace.push({id:'map-camera-gesture',action:'在地图画布上缩放并将本人棋子拖至对手头像下，随后拖回并复位',before:{...cameraBeforeSnapshot,visible:{...cameraBeforeSnapshot.visible,camera:cameraBefore}},after:{...cameraAfterSnapshot,visible:{...cameraAfterSnapshot.visible,camera:cameraAfter,gesturePoint,targetHitTest}},assertions:[{name:'zoom-indicator-changed',actual:cameraAfter.zoom!==cameraBefore.zoom,expected:true},{name:'map-transform-changed',actual:cameraAfter.transform!==cameraBefore.transform,expected:true}]});
    const recoveryPoint=await findSafeMapGesturePoint(page);
    await page.mouse.move(recoveryPoint.x,recoveryPoint.y);await page.mouse.down();await page.mouse.move(recoveryPoint.x-300,recoveryPoint.y,{steps:12});await page.mouse.up();
    const recoveredPawn=page.getByRole('button',{name:/玩家1位于/});
    await expect.poll(()=>recoveredPawn.evaluate(pawn=>{const r=pawn.getBoundingClientRect();const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!hit&&pawn.contains(hit);}),{message:'手动拖回地图后，本人棋子中心必须重新可点击'}).toBe(true);
-   await capture('navigation-pan-recovery','诊断-拖回地图后本人棋子重新可点击','诊断：从头像遮挡状态拖回，棋子中心重新可点击','auxiliary-detail');
+   await capture('navigation-pan-recovery','诊断-拖回地图后本人棋子重新可点击','诊断：从头像遮挡状态拖回，棋子中心重新可点击');
    await page.getByRole('button',{name:'复位',exact:true}).click();
    await expect.poll(async()=>(await readCamera()).zoom,{message:'复位应恢复本视口的默认缩放比例'}).toBe(cameraBefore.zoom);
    await capture('navigation-reset','复位地图后继续选择棋子');
@@ -522,18 +541,35 @@ test('Fate 正式教程：真实开局、所有学员命令、自动他席、恢
       expect(alternative).toBeTruthy();
       await page.getByRole('button',{name:`部署到魔术工房第${alternative.payload.deploymentSlot+1}点位`}).click();
       await expect.poll(async()=>(await state(page)).core.players['0'].locationId).toBe('workshop');
-      await waitStep(page,step.id);
+       await expect.poll(async()=>(await state(page)).sys.tutorial.step?.fateCommand,{
+        message:'替代部署后的自动行动完成后，应进入学员的战场结算提示',timeout:20000,
+       }).toMatchObject({type:'RESOLVE_LOCATION',payload:{locationId:payload.locationId}});
       const alternativeStep=(await state(page)).sys.tutorial.step;
-      if(alternativeStep.fateCommand?.type==='RESOLVE_LOCATION' && alternativeStep.fateCommand.payload.locationId!=='workshop'){
        await expect(page.getByTestId('tutorial-overlay-card')).toContainText('你不在');
        await expect(page.getByTestId('tutorial-overlay-card')).toContainText('仍需结算这个战场');
        await capture('battle-other-location','选择工房后仍需结算其他战场，说明与返回入口可见');
-      }
-      await page.getByTestId('tutorial-previous-button').click();
+       const previous=page.getByTestId('tutorial-previous-button');
+       await expect(previous).toBeVisible();
+       await expect(previous).toBeEnabled();
+       const readPreviousCenter=()=>previous.evaluate(button=>{
+        const rect=button.getBoundingClientRect();
+        const x=rect.left+rect.width/2,y=rect.top+rect.height/2;
+        const hit=document.elementFromPoint(x,y);
+        return {x,y,reached:hit===button||Boolean(hit&&button.contains(hit)),
+         hit:hit?.getAttribute('data-testid')??hit?.getAttribute('class')??null};
+       });
+       await expect.poll(readPreviousCenter,{message:'替代部署后的教程卡上，「上一步」中心必须实际接收点击'}).toMatchObject({reached:true});
+       const center=await readPreviousCenter();
+       expect(center.reached).toBe(true);
+       // 提示卡固定在视口内。按实际命中点发送鼠标输入，无需 Playwright 先滚动元素。
+       await page.mouse.click(center.x,center.y);
       await expect.poll(async()=>(await state(page)).sys.tutorial.step.id).toBe(step.id);
       expect((await state(page)).core).toEqual(before.core);
       expect((await state(page)).sys.tutorial.step.fateCommandOptions).toEqual(step.fateCommandOptions);
       await expect(page.getByTestId('fate-domination-location-'+payload.locationId)).toHaveAttribute('data-tutorial-blocked','false');
+       await writeFile(path.join(run.stagingDir,'deployment-branch-back-click.json'),JSON.stringify({
+        reachedStep:alternativeStep.id,center,restoredStep:step.id,
+       },null,2));
       laterDeploymentBranched=true;
      }
      await clickVisibleMapLocation(page,payload.locationId,async()=>{deploymentMapPanned=true;await capture('deployment-map-pan','拖动地图显露本次具体部署点位');});
@@ -586,7 +622,7 @@ test('Fate 正式教程：真实开局、所有学员命令、自动他席、恢
       await capture('investigation-target','点击调查后，选择亮起的玩家头像查看手牌');
       await target.click();
      }
-    }else await page.locator(quoted(payload.skillId)).click();
+    }else await page.locator(`.fd-runtime-card-shell:has([data-tutorial-id="fate-card-${payload.skillId}"]) .fd-card-above-btn`).first().click();
     if(payload.targetCardId){
      const location=before.core.players['0'].locationId;
      const event=before.core.currentEvents[location].find((card:{id:string;name:string})=>card.id===payload.targetCardId);
@@ -597,7 +633,7 @@ test('Fate 正式教程：真实开局、所有学员命令、自动他席、恢
      await expect(target).toHaveCount(1);
      await expect(target).toHaveAccessibleName(`选择事件 ${event.name}`);
      expect((await state(page)).core.currentEvents[location]).toEqual(before.core.currentEvents[location]);
-     await capture('chariot-target','神威车轮卡牌激活后，选择地图上亮起的事件', step.content);
+     await capture('chariot-target','神威车轮卡牌激活后，选择地图上亮起的事件','神威车轮点亮地图上可选的事件',step.content);
      await target.click();
     }
     if(payload.targetLocationId)await clickVisibleMapLocation(page,payload.targetLocationId);
@@ -741,11 +777,34 @@ test('Fate 正式教程：真实开局、所有学员命令、自动他席、恢
  trace.push({id:'after-completion',action:'教程退场后正式选角仍能作出新决定',before:beforeCompletion,after:await snapshot(page),assertions:[{name:'new-master-and-servant-choice-accepted',actual:true,expected:true}]});
  await assertNoFatalFrontendErrors([{label:'fate-tutorial',diagnostics}]);
  if(deploymentMapPanned)expect(seen.has('deployment-map-pan'),'真实发生的部署拖图必须有独立画面，不能被截图白名单静默漏掉').toBe(true);
+ const mainMedia=media.filter(item=>!item.auxiliary);
+ const capturedStates=new Set(mainMedia.map(item=>item.key));
+ expect(captureContract.requiredStates.filter(item=>!capturedStates.has(item.uiStateId)),'教程缺少必要界面原图').toEqual([]);
  const sourceIdentity=await captureEvidenceSourceIdentity(page,'fate-domination');
  const {sourceRevision}=sourceIdentity;
+ const evidencePath=(item:{path:string;auxiliary?:unknown})=>item.auxiliary?item.path:path.join(run.stableDir,path.basename(item.path));
+ const outOfScopeMedia=media.filter(item=>item.auxiliary).map(item=>({
+  path:evidencePath(item),chainId:tutorialChainId,uiStateId:item.key,...item.auxiliary,
+ }));
  await writeFile(path.join(directory,'source-identity.json'),JSON.stringify(sourceIdentity,null,2));
- await writeFile(path.join(directory,'behavior-trace.json'),JSON.stringify({gameId:'fate-domination',evidenceCategory:'tutorial',sourceRevision,sourceRun:run.runId,chainId:'fate-tutorial-natural-11-rounds',status:'PASS',visualStatus:'pending',outcome:'固定身份从中文规则课程自然十一轮至终局；可选UI、刷新、随机回退、合法偏离、退出与正式再来一局均通过',browserContextId:'single-tutorial-context',steps:trace,uiStates:media.map(item=>({id:item.key,stepId:item.stepId,change:'panel',viewport:'desktop',viewportSize:item.key==='cards-wide-desktop'?'2560x1225':item.key==='inspection-constrained'?'936x432':item.key==='identity-constrained'?'1366x768':'1920x1080',sha256:item.sha256})),media:media.map(item=>({...item,path:path.join(run.stableDir,path.basename(item.path))})),terminal:{expected:true,actual:true,visible:true,visibleVerifiedBeforeRematch:true}},null,2));
- await promoteEvidenceScreenshotRun(run,{gameId:'fate-domination',evidenceCategory:'tutorial',capturePolicy:'distinct-ui-state',media:media.map((item,index)=>({path:path.relative(process.cwd(),path.join(run.stableDir,path.basename(item.path))).replace(/\\/g,'/'),chainId:'fate-tutorial-natural-11-rounds',chainStep:index+1,stage:'独特界面态',role:item.role,transition:item.description,uiStateId:item.key,uiChange:'panel',uiChangeReason:item.description,behaviorStepId:item.stepId,sourceRevision,description:item.description,viewport:'desktop',viewportSize:item.key==='cards-wide-desktop'?'2560x1225':item.key==='inspection-constrained'?'936x432':item.key==='identity-constrained'?'1366x768':'1920x1080',requirements:item.role==='auxiliary-detail'?['手动拖图遮挡与恢复的诊断']:['中文原句教学、未部署开场、正式选角界面、随对局呈现的自然操作']}))});
+ await writeFile(path.join(directory,'behavior-trace.json'),JSON.stringify({
+  gameId:'fate-domination',evidenceCategory:'tutorial',sourceRevision,sourceRun:run.runId,chainId:tutorialChainId,
+  captureContract:{sha256:captureContractHash},status:'PASS',visualStatus:'pending',
+  outcome:'固定身份从中文规则课程自然十一轮至终局，覆盖可选界面、刷新、随机回退、合法偏离和后续正式对局',
+  browserContextId:'single-tutorial-context',steps:trace,outOfScopeMedia,
+  uiStates:media.map(item=>({id:item.key,stepId:item.stepId,change:'panel',viewport:'desktop',viewportSize:item.viewportSize,sha256:item.sha256})),
+  media:media.map(item=>({...item,path:evidencePath(item)})),terminal:{expected:true,actual:true,visible:true,visibleVerifiedBeforeRematch:true},
+ },null,2));
+ const stableDirectory=await promoteEvidenceScreenshotRun(run,{
+  version:2,gameId:'fate-domination',evidenceCategory:'tutorial',capturePolicy:'distinct-ui-state',
+  media:mainMedia.map((item,index)=>({
+   path:path.relative(process.cwd(),evidencePath(item)).replace(/\\/g,'/'),chainId:tutorialChainId,chainStep:index+1,
+   stage:'独特界面态',role:'main-flow',transition:item.description,uiStateId:item.key,uiChange:'panel',
+   uiChangeReason:item.description,behaviorStepId:item.stepId,sourceRevision,description:item.description,effectReference:item.effectReference,
+   viewport:'desktop',viewportSize:item.viewportSize,requirements:['从正式教程开局经过规则操作抵达终局'],
+  })),
+ });
+ console.log(`Fate tutorial evidence: ${stableDirectory}`);
 });
 
 test('教程中途从正式菜单退出，进入普通对局后教程状态与门禁不污染新决策',async({page,context,baseURL},testInfo)=>{

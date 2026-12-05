@@ -47,6 +47,7 @@ interface FabMenuProps {
     position?: FabMenuPosition;
     initialOffset?: { left?: number; top?: number };
     isDark?: boolean;
+    variant?: 'classic' | 'platform';
     /** 覆盖悬浮球整体层级（默认 UI_Z_INDEX.hud） */
     zIndex?: number;
     /** 可选的位置存储键；游戏内特殊布局可用独立键，避免共享位置挡住主操作区。 */
@@ -150,6 +151,7 @@ export const FabMenu = ({
     position: initialPosition = 'bottom-right',
     initialOffset,
     isDark = true,
+    variant = 'classic',
     zIndex = UI_Z_INDEX.hud,
     storageKey = HUD_FAB_POSITION_KEY,
     legacyOffsetStorageKey = HUD_FAB_LEGACY_OFFSET_KEY,
@@ -576,10 +578,15 @@ export const FabMenu = ({
     const satellitesToRender = resolveFabSatellitesToRender(items.slice(1));
     const layerZIndex = resolveFabLayerZIndex(zIndex);
 
+    const isPlatform = variant === 'platform';
     const hasAnyNotification = items.some((item) => item.active);
     const hasActiveItem = isOpen && activeItem !== null;
     // 波纹/辉光颜色跟随"选中态"同色系，避免不明显
-    const glowColor = isDark ? 'rgba(0, 243, 255, 0.55)' : 'rgba(140, 123, 100, 0.85)';
+    const glowColor = isPlatform
+        ? 'rgba(213, 255, 0, 0.45)'
+        : isDark
+            ? 'rgba(0, 243, 255, 0.55)'
+            : 'rgba(140, 123, 100, 0.85)';
 
     const fabMenu = (
         <FabGroupDragContext.Provider value={movePanelsWithMenu ? { controls: groupDragControls, x: dragX, y: dragY, move: moveGroup } : null}>
@@ -618,6 +625,7 @@ export const FabMenu = ({
                 showGlow={!isOpen ? hasAnyNotification : Boolean(items[0].active)}
                 isMain={true}
                 isDark={isDark}
+                isPlatform={isPlatform}
                 alignment={renderAlignment}
                 tooltipPortalRoot={tooltipPortalRoot}
                 glowColor={glowColor}
@@ -647,6 +655,7 @@ export const FabMenu = ({
                 onItemClick={handleSatelliteClick}
                 alignment={renderAlignment}
                 isDark={isDark}
+                isPlatform={isPlatform}
                 tooltipPortalRoot={tooltipPortalRoot}
                 glowColor={glowColor}
                 isDragging={isDragging}
@@ -707,6 +716,7 @@ const SatelliteList = ({
     onItemClick,
     alignment,
     isDark,
+    isPlatform,
     tooltipPortalRoot,
     glowColor,
     isDragging,
@@ -787,6 +797,7 @@ const SatelliteList = ({
                                         showGlow={Boolean(item.active) && activeId !== item.id}
                                         isMain={false}
                                         isDark={isDark}
+                                        isPlatform={isPlatform}
                                         alignment={alignment}
                                         tooltipPortalRoot={tooltipPortalRoot}
                                         glowColor={glowColor}
@@ -822,6 +833,7 @@ const FabButtonSlot = ({
     showGlow,
     isMain,
     isDark,
+    isPlatform,
     alignment,
     tooltipPortalRoot,
     glowColor,
@@ -848,6 +860,7 @@ const FabButtonSlot = ({
                 isActive={isActive}
                 alignment={alignment}
                 isDark={isDark}
+                isPlatform={isPlatform}
                 anchorPosition={panelAnchorPosition}
                 anchorRect={anchorRect}
                 buttonSize={buttonSize}
@@ -870,6 +883,7 @@ const FabButtonSlot = ({
                 showGlow={showGlow}
                 isMain={isMain}
                 isDark={isDark}
+                isPlatform={isPlatform}
                 alignment={alignment}
                 tooltipPortalRoot={tooltipPortalRoot}
                 layerZIndex={layerZIndex}
@@ -891,6 +905,7 @@ const Panel = ({
     isActive,
     alignment,
     isDark,
+    isPlatform,
     anchorPosition,
     anchorRect,
     referenceRect,
@@ -1078,10 +1093,12 @@ const Panel = ({
                 >
                     <div
                         className={`
-                            overflow-hidden rounded-[22px] border shadow-2xl
-                            ${isDark
-                                ? 'border-white/10 bg-black/95 text-white shadow-black/70'
-                                : 'border-[#d3ccba] bg-[#fcfbf9]/98 text-[#433422] shadow-[#433422]/20'}
+                            overflow-hidden border shadow-2xl
+                            ${isPlatform
+                                ? 'rounded-[8px] border-[#0b0c0e] border-l-[3px] border-l-[#d5ff00] bg-white text-[#0b0c0e] shadow-black/30'
+                                : isDark
+                                    ? 'rounded-[22px] border-white/10 bg-black/95 text-white shadow-black/70'
+                                    : 'rounded-[22px] border-[#d3ccba] bg-[#fcfbf9]/98 text-[#433422] shadow-[#433422]/20'}
                         `}
                         data-fab-panel-interactive="true"
                         data-testid={`fab-panel-${item.id}`}
@@ -1133,8 +1150,12 @@ const Panel = ({
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.95 }}
                     className={`
-                        absolute p-4 max-md:p-3 rounded-xl shadow-2xl backdrop-blur-xl border-l-[3px]
-                        ${isDark ? "bg-black/95 border-white/20 border-l-neon-blue text-white" : "bg-[#fcfbf9]/95 border-[#d3ccba] border-l-[#8c7b64] text-[#433422]"}
+                        absolute p-4 max-md:p-3 shadow-2xl backdrop-blur-xl border-l-[3px]
+                        ${isPlatform
+                            ? 'rounded-[8px] bg-white border border-[#0b0c0e] border-l-[#d5ff00] text-[#0b0c0e]'
+                            : isDark
+                                ? 'rounded-xl bg-black/95 border-white/20 border-l-neon-blue text-white'
+                                : 'rounded-xl bg-[#fcfbf9]/95 border-[#d3ccba] border-l-[#8c7b64] text-[#433422]'}
                         overflow-y-auto overflow-x-hidden custom-scrollbar
                     `}
                     style={{
@@ -1170,6 +1191,7 @@ const MenuButton = ({
     isHighlighted,
     isMain,
     isDark,
+    isPlatform,
     alignment,
     tooltipPortalRoot,
     layerZIndex,
@@ -1243,13 +1265,19 @@ const MenuButton = ({
     const floatingMaxWidth = isMobileViewport ? 'min(220px, 56vw)' : 'min(360px, 70vw)';
     const gap = 8; // tooltip/preview 与按钮边缘的间隙
 
-    const activeStyle = isActive
-        ? isDark
-            ? 'bg-neon-blue text-black border-neon-blue shadow-neon-blue/50 ring-2 ring-white/20'
-            : 'bg-[#8c7b64] text-white border-[#8c7b64] shadow-lg'
-        : isDark
-            ? "bg-black/90 border border-white/20 text-white shadow-xl shadow-black/50"
-            : "bg-white border border-[#d3ccba] text-[#433422] shadow-xl shadow-[#433422]/10";
+    const activeStyle = isPlatform
+        ? isActive
+            ? 'bg-[#d5ff00] text-[#0b0c0e] border-[1.5px] border-[#0b0c0e] shadow-[0_8px_20px_rgba(11,12,14,0.28)]'
+            : isMain
+                ? 'bg-[#0b0c0e] text-[#d5ff00] border-[1.5px] border-[#d5ff00] shadow-[0_10px_24px_rgba(11,12,14,0.34)]'
+                : 'bg-[#0b0c0e] text-white border border-white/25 hover:border-[#d5ff00] hover:text-[#d5ff00] shadow-lg'
+        : isActive
+            ? isDark
+                ? 'bg-neon-blue text-black border-neon-blue shadow-neon-blue/50 ring-2 ring-white/20'
+                : 'bg-[#8c7b64] text-white border-[#8c7b64] shadow-lg'
+            : isDark
+                ? "bg-black/90 border border-white/20 text-white shadow-xl shadow-black/50"
+                : "bg-white border border-[#d3ccba] text-[#433422] shadow-xl shadow-[#433422]/10";
 
     return (
         <PulseGlow
@@ -1302,8 +1330,12 @@ const MenuButton = ({
                                     exit={{ opacity: 0, x: tooltipSide === 'right' ? 10 : -10, scale: 0.9 }}
                                     data-testid={`fab-tooltip-${item.id}`}
                                     className={`
-                                        pointer-events-none overflow-hidden text-ellipsis whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold
-                                        ${isDark ? 'bg-black text-white border border-white/20 shadow-lg shadow-black/50' : 'bg-white text-[#433422] border border-[#d3ccba] shadow-xl'}
+                                        pointer-events-none overflow-hidden text-ellipsis whitespace-nowrap px-3 py-1.5 text-xs font-bold
+                                        ${isPlatform
+                                            ? 'rounded-[6px] bg-[#0b0c0e] text-white border border-[#d5ff00]/60 shadow-lg'
+                                            : isDark
+                                                ? 'rounded-lg bg-black text-white border border-white/20 shadow-lg shadow-black/50'
+                                                : 'rounded-lg bg-white text-[#433422] border border-[#d3ccba] shadow-xl'}
                                     `}
                                     style={{
                                         position: 'fixed',
@@ -1332,9 +1364,13 @@ const MenuButton = ({
                                     exit={{ opacity: 0, x: previewSide === 'right' ? 8 : -8 }}
                                     data-testid={`fab-preview-${item.id}`}
                                     className={`
-                                        pointer-events-none px-3 py-2 rounded-lg text-xs font-medium
+                                        pointer-events-none px-3 py-2 text-xs font-medium
                                         overflow-hidden text-ellipsis whitespace-nowrap
-                                        ${isDark ? 'bg-black/90 text-white border border-white/20 shadow-lg shadow-black/50' : 'bg-white text-[#433422] border border-[#d3ccba] shadow-xl'}
+                                        ${isPlatform
+                                            ? 'rounded-[6px] bg-[#0b0c0e] text-white border border-[#d5ff00]/60 shadow-lg'
+                                            : isDark
+                                                ? 'rounded-lg bg-black/90 text-white border border-white/20 shadow-lg shadow-black/50'
+                                                : 'rounded-lg bg-white text-[#433422] border border-[#d3ccba] shadow-xl'}
                                     `}
                                     style={{
                                         position: 'fixed',
@@ -1366,7 +1402,7 @@ const MenuButton = ({
                         pointer-events-none flex items-center justify-center
                         rounded-full backdrop-blur-md border
                         ${activeStyle}
-                        ${item.color || ''}
+                        ${isPlatform ? '' : (item.color || '')}
                         shadow-lg transition-shadow duration-300 hover:shadow-xl
                     `}
                     style={{

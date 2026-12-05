@@ -37,7 +37,6 @@ export function resolveAnnualHandActionTutorialStep(state: MatchState<QidahenCor
                 content: `game-qidahen:tutorial.annual.steps.${selected ? 'hand-recruit-choice' : 'hand-recruit-region'}`,
                 recommendedTargets: selected && recommended ? [recommended.id] : regionId ? [regionId] : undefined,
                 highlightFrame: 'none', tooltipMaxWidth: 260,
-                avoidOverlapSelectors: [...(step.avoidOverlapSelectors ?? []), '[data-qidahen-map-candidate-protection="true"]', '[data-qidahen-candidate-object="true"]'],
                 highlightTarget: regionId ? `qidahen-map-region-focus-${regionId}` : 'qidahen-map-layer',
                 tooltipAnchorTarget: selected && recommended ? `qidahen-recruit-choice-${recommended.id}` : 'qidahen-map-region-focus-name' };
         }
@@ -53,11 +52,8 @@ export function resolveAnnualHandActionTutorialStep(state: MatchState<QidahenCor
             const payable = state.core.handCards.filter(card => card.faction === 'ming' && card.status !== 'disabled'
                 && !state.core.selectedPaymentCardIds.includes(card.id));
             const card = payable.find(item => item.cardKind === 'silver') ?? payable[0];
-            const hudOnlyAvoidSelectors = step.avoidOverlapSelectors?.filter(selector =>
-                !selector.includes('map-') && !selector.includes('army-group') && !selector.includes('dispatch-group') && !selector.includes('fortification-context'));
             return { ...base, hideOverlay: false, content: `game-qidahen:tutorial.annual.steps.${key}`,
                 position: 'top', highlightFrame: 'none', recommendedTargets: card ? [card.id] : undefined,
-                avoidOverlapSelectors: hudOnlyAvoidSelectors,
                 highlightTarget: card ? `qidahen-hand-card-${card.id}` : 'qidahen-hand-zone',
                 tooltipAnchorTarget: card ? `qidahen-hand-guide-${card.id}` : 'qidahen-hand-zone', tooltipArrow: 'anchor' };
         }

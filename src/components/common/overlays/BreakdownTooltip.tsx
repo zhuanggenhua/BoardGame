@@ -114,7 +114,7 @@ export const BreakdownTooltip: React.FC<BreakdownTooltipProps> = ({
         <span className="relative inline">
             <span
                 ref={anchorRef}
-                className="underline decoration-dotted decoration-white/40 underline-offset-2 hover:decoration-white/80 cursor-help transition-colors"
+                className="border-b border-dashed border-current/75 hover:border-solid hover:border-current cursor-help transition-colors"
                 onMouseEnter={() => {
                     setIsHovered(true);
                     updateAnchorRect();

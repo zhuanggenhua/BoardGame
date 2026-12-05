@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFile } from 'node:child_process';
 import { DEV_SERVER_PORTS, E2E_SINGLE_WORKER_PORTS } from './e2e-port-config.js';
 import { createDevRuntimeEnv } from './dev-port-runtime.js';
 import { assertSafeE2EServerMode, resolveUseDevServers } from './e2e-mode-config.js';
@@ -12,7 +13,7 @@ import {
   spawnTsLoaderEntry,
   spawnTsxEntry,
 } from './e2e-server-launcher.js';
-import { killPid, startRuntimeHeartbeat } from './e2e-runtime-registry.js';
+import { startRuntimeHeartbeat } from './e2e-runtime-registry.js';
 
 function resolvePort(value, fallback) {
   const port = Number.parseInt(String(value ?? '').trim(), 10);
@@ -26,6 +27,15 @@ function normalizeScopeSegment(scope) {
 
 function getScopedBundleRoot(runtimeScope) {
   return path.join('temp', 'dev-bundles', 'e2e-single', normalizeScopeSegment(runtimeScope));
+}
+
+function terminateService(child, killTree) {
+  if (process.platform === 'win32' && killTree && child.pid) {
+    return new Promise(resolve => {
+      execFile('taskkill.exe', ['/F', '/T', '/PID', String(child.pid)], { windowsHide: true }, () => resolve());
+    });
+  }
+  child.kill();
 }
 
 export function createRuntimeLogWriter(logFile, logger) {
@@ -116,6 +126,9 @@ export async function startSingleWorkerRuntime(options = {}) {
   const logger = options.logger ?? console;
   const logFile = options.logFile?.trim() || '';
   const childStdio = options.childStdio ?? (logFile ? ['ignore', 'pipe', 'pipe'] : 'inherit');
+  const sourceRoot = options.sourceRoot ?? process.cwd();
+  const sourceSnapshotLease = options.sourceSnapshotLease;
+  const spawnOptions = { stdio: childStdio, cwd: sourceRoot };
   const context = resolveSingleWorkerRuntimeContext(env, {
     runtimeMode: options.runtimeMode,
     runtimeScope: options.runtimeScope,
@@ -181,13 +194,13 @@ export async function startSingleWorkerRuntime(options = {}) {
     );
   }
 
-  let scopedBundleRoot = getScopedBundleRoot(runtimeScope);
+  let scopedBundleRoot = path.resolve(sourceRoot, getScopedBundleRoot(runtimeScope));
   // 只有本次隔离运行自己生成的目录才随服务一起回收。共享和预构建产物有独立生命周期。
   let ownedBundleRoot;
   if (runtimeMode === 'isolated-single' && !(usePrebuiltRuntime || useTsxRuntime || useTsLoaderRuntime)) {
     const parent = path.dirname(path.resolve(scopedBundleRoot));
     fs.mkdirSync(parent, { recursive: true });
-    const expected = path.join(fs.realpathSync.native(process.cwd()), 'temp', 'dev-bundles', 'e2e-single');
+    const expected = path.join(fs.realpathSync.native(sourceRoot), 'temp', 'dev-bundles', 'e2e-single');
     if (fs.realpathSync.native(parent) !== expected) throw new Error('隔离 E2E 输出目录不能是链接。');
     ownedBundleRoot = fs.mkdtempSync(path.join(expected, path.basename(scopedBundleRoot) + '-'));
     scopedBundleRoot = ownedBundleRoot;
@@ -198,99 +211,68 @@ export async function startSingleWorkerRuntime(options = {}) {
     E2E_PROXY_QUIET: 'true',
   });
 
-  const frontend = spawnNodeScript('scripts/infra/vite-with-logging.js', runtimeEnv, [
-    '--host',
-    '127.0.0.1',
-    '--port',
-    String(ports.frontend),
-    '--configLoader',
-    env.VITE_CONFIG_LOADER || 'native',
-  ], {
-    stdio: childStdio,
-  });
-
-  const gameServerEnv = {
-    ...runtimeEnv,
-    NODE_ENV: 'test',
-    USE_PERSISTENT_STORAGE: env.USE_PERSISTENT_STORAGE === 'true' ? 'true' : 'false',
+  const managedServices = [];
+  const killTree = Boolean(ownedBundleRoot || sourceSnapshotLease);
+  const addService = (label, child) => {
+    const closed = new Promise(resolve => child.once('close', resolve));
+    managedServices.push({ label, child, closed });
+    runtimeLog.pipeChildOutput(child);
+  };
+  const launchBackend = ({ label, entry, tsconfig, outfile, prebuilt, env: backendEnv }) => {
+    if (useTsxRuntime) return spawnTsxEntry({ entry, tsconfig, env: backendEnv, spawnOptions });
+    if (useTsLoaderRuntime) return spawnTsLoaderEntry({ entry, tsconfig, env: backendEnv, spawnOptions });
+    if (usePrebuiltRuntime) return spawnNodeScript(prebuilt, backendEnv, [], spawnOptions);
+    return spawnBundleRunner({
+      label, entry, tsconfig, outfile: path.join(scopedBundleRoot, outfile),
+      watch: bundleWatchEnabled, env: backendEnv, spawnOptions,
+    });
   };
 
-  const gameServer = useTsxRuntime
-    ? spawnTsxEntry({
+  try {
+    sourceSnapshotLease?.arm();
+    addService('前端服务', spawnNodeScript('scripts/infra/vite-with-logging.js', runtimeEnv, [
+      '--host', '127.0.0.1',
+      '--port', String(ports.frontend),
+      '--configLoader', env.VITE_CONFIG_LOADER || 'native',
+    ], spawnOptions));
+    addService('游戏服务', launchBackend({
+      label: 'e2e-game-single',
       entry: 'server.ts',
       tsconfig: 'tsconfig.server.json',
-      env: gameServerEnv,
-      spawnOptions: { stdio: childStdio },
-    })
-    : useTsLoaderRuntime
-      ? spawnTsLoaderEntry({
-        entry: 'server.ts',
-        tsconfig: 'tsconfig.server.json',
-        env: gameServerEnv,
-        spawnOptions: { stdio: childStdio },
-      })
-      : usePrebuiltRuntime
-        ? spawnNodeScript(prebuiltGameEntry, gameServerEnv, [], {
-          stdio: childStdio,
-        })
-        : spawnBundleRunner({
-          label: 'e2e-game-single',
-          entry: 'server.ts',
-          outfile: path.join(scopedBundleRoot, 'game', 'server.mjs'),
-          tsconfig: 'tsconfig.server.json',
-          watch: bundleWatchEnabled,
-          env: gameServerEnv,
-          spawnOptions: { stdio: childStdio },
-        });
-
-  const apiServerEnv = {
-    ...runtimeEnv,
-    NODE_ENV: 'test',
-  };
-
-  const apiServer = useTsxRuntime
-    ? spawnTsxEntry({
+      outfile: 'game/server.mjs',
+      prebuilt: prebuiltGameEntry,
+      env: {
+        ...runtimeEnv,
+        NODE_ENV: 'test',
+        USE_PERSISTENT_STORAGE: env.USE_PERSISTENT_STORAGE === 'true' ? 'true' : 'false',
+      },
+    }));
+    addService('API 服务', launchBackend({
+      label: 'e2e-api-single',
       entry: 'apps/api/src/main.ts',
       tsconfig: 'apps/api/tsconfig.json',
-      env: apiServerEnv,
-      spawnOptions: { stdio: childStdio },
-    })
-    : useTsLoaderRuntime
-      ? spawnTsLoaderEntry({
-        entry: 'apps/api/src/main.ts',
-        tsconfig: 'apps/api/tsconfig.json',
-        env: apiServerEnv,
-        spawnOptions: { stdio: childStdio },
-      })
-      : usePrebuiltRuntime
-        ? spawnNodeScript(prebuiltApiEntry, apiServerEnv, [], {
-          stdio: childStdio,
-        })
-        : spawnBundleRunner({
-          label: 'e2e-api-single',
-          entry: 'apps/api/src/main.ts',
-          outfile: path.join(scopedBundleRoot, 'api', 'main.mjs'),
-          tsconfig: 'apps/api/tsconfig.json',
-          watch: bundleWatchEnabled,
-          env: apiServerEnv,
-          spawnOptions: { stdio: childStdio },
-        });
-
-  const managedServices = [
-    { label: '前端服务', child: frontend },
-    { label: '游戏服务', child: gameServer },
-    { label: 'API 服务', child: apiServer },
-  ];
-
-  for (const service of managedServices) {
-    runtimeLog.pipeChildOutput(service.child);
+      outfile: 'api/main.mjs',
+      prebuilt: prebuiltApiEntry,
+      env: { ...runtimeEnv, NODE_ENV: 'test' },
+    }));
+    sourceSnapshotLease?.recordPids(
+      managedServices.map(service => service.child.pid).filter(Number.isInteger), Object.values(ports),
+    );
+  } catch (error) {
+    const stoppedServices = await Promise.allSettled(managedServices.map(async service => {
+      service.child.on('error', () => {});
+      await terminateService(service.child, killTree);
+      await service.closed;
+    }));
+    if (sourceSnapshotLease && stoppedServices.every(result => result.status === 'fulfilled')
+      && await waitForPortsFree(Object.values(ports), 2500)) sourceSnapshotLease.release();
+    runtimeLog.close();
+    throw error;
   }
 
   let stopped = false;
   let stopPromise;
-  const servicesClosed = Promise.all(managedServices.map(
-    ({ child }) => new Promise(resolve => child.once('close', resolve)),
-  ));
+  const servicesClosed = Promise.all(managedServices.map(service => service.closed));
   let rejectFailure;
   const failurePromise = new Promise((_, reject) => {
     rejectFailure = reject;
@@ -326,28 +308,25 @@ export async function startSingleWorkerRuntime(options = {}) {
     if (reason) {
       runtimeLog.writeLine(`  原因: ${reason}`);
     }
-    for (const service of managedServices) {
+    const terminating = managedServices.map(service => {
       runtimeLog.writeLine(`  - ${service.label} pid=${service.child.pid ?? 'unknown'}`);
       try {
-        if (ownedBundleRoot && service.child.pid && process.platform === 'win32') {
-          killPid(service.child.pid);
-        } else {
-          service.child.kill();
-        }
+        return terminateService(service.child, killTree);
       } catch {
         // ignore
       }
-    }
+    });
     runtimeLog.close();
-    stopPromise = servicesClosed.then(async () => {
-      if (!ownedBundleRoot) return;
+    stopPromise = Promise.all([servicesClosed, ...terminating]).then(async () => {
+      if (!ownedBundleRoot && !sourceSnapshotLease) return;
       try {
-        if (await waitForPortsFree(Object.values(ports), 2500) && fs.existsSync(ownedBundleRoot)
-          && fs.realpathSync.native(ownedBundleRoot) === ownedBundleRoot) {
+        if (!await waitForPortsFree(Object.values(ports), 2500)) return;
+        sourceSnapshotLease?.release();
+        if (ownedBundleRoot && fs.existsSync(ownedBundleRoot) && fs.realpathSync.native(ownedBundleRoot) === ownedBundleRoot) {
           await fs.promises.rm(ownedBundleRoot, { recursive: true, force: true, maxRetries: 3 });
         }
       } catch (error) {
-        logger.warn('未能回收隔离 E2E 产物 %s：%s', ownedBundleRoot, error.message);
+        logger.warn('未能回收 E2E 运行目录 %s：%s', ownedBundleRoot ?? sourceRoot, error.message);
       }
     });
     return stopPromise;

@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "gameId": "fate-domination",
+  "evidenceCategory": "tutorial",
+  "reviewFile": "required-review.json",
+  "reviewerKind": "primary-agent",
+  "requiredStates": [
+    { "chainId": "fate-tutorial-natural-11-rounds", "uiStateId": "intro", "viewport": "desktop", "reason": "以固定身份进入课程并看到未部署的牌桌" },
+    { "chainId": "fate-tutorial-natural-11-rounds", "uiStateId": "lesson-deploymentChoice", "viewport": "desktop", "reason": "提示和合法部署点位同时出现，保留同画面的首张原图" },
+    { "chainId": "fate-tutorial-natural-11-rounds", "uiStateId": "draft", "viewport": "desktop", "reason": "手牌选择后回显草稿并允许撤回" },
+    { "chainId": "fate-tutorial-natural-11-rounds", "uiStateId": "riding", "viewport": "desktop", "reason": "骑乘的当前候选、选择反馈和预计费用" },
+    { "chainId": "fate-tutorial-natural-11-rounds", "uiStateId": "effect-move-result", "viewport": "desktop", "reason": "从已出区发动急行后本人抵达目标战场" },
+    { "chainId": "fate-tutorial-natural-11-rounds", "uiStateId": "chariot-target", "viewport": "desktop", "reason": "从已出区发动神威车轮后，正式事件候选可选" },
+    { "chainId": "fate-tutorial-natural-11-rounds", "uiStateId": "chariot-offered", "viewport": "desktop", "reason": "两张新事件出现，玩家选择后承接战场替换" },
+    { "chainId": "fate-tutorial-natural-11-rounds", "uiStateId": "terminal", "viewport": "desktop", "reason": "教程十一轮结束后出现正式胜负结果" }
+  ]
+}

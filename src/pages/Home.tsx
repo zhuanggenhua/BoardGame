@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import { LogIn } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { Category } from '../components/layout/CategoryPills';
@@ -40,6 +41,7 @@ import clsx from 'clsx';
 import * as matchApi from '../services/matchApi';
 import { SEO } from '../components/common/SEO';
 import { useLobbyStats } from '../hooks/useLobbyStats';
+import { useRecentGames } from '../hooks/useRecentGames';
 import { useGamePopularityRanking } from '../hooks/useGamePopularityRanking';
 import { useLobbyMatchPresence } from '../hooks/useLobbyMatchPresence';
 import { useGlobalCursor } from '../core/cursor/useGlobalCursor';
@@ -248,7 +250,8 @@ export const Home = ({ homeStyle = 'modern' }: HomeProps) => {
     const forceExitModalIdRef = useRef<string | null>(null);
 
     // Monitoring & Stats
-    const { mostPopularGameId, hasSnapshot: hasLobbySnapshot, playerCountsByGame } = useLobbyStats();
+    const { matches: lobbyMatches, mostPopularGameId, hasSnapshot: hasLobbySnapshot, playerCountsByGame } = useLobbyStats();
+    const { recentGames, recordPlay } = useRecentGames();
     const gamePopularityRanking = useGamePopularityRanking();
 
     const { user, token, logout } = useAuth();
@@ -398,6 +401,7 @@ export const Home = ({ homeStyle = 'modern' }: HomeProps) => {
                                 likeControl={<PlatformLikeButton gameId={game.id} title={game.titleKey} onRequireLogin={() => openAuthRef.current('login')} />}
                                 closeOnBackdrop={closeOnBackdrop}
                                 disableEnterAnimation={homeStyle !== 'modern'}
+                                onRecordPlay={(mode) => recordPlay(game.id, mode)}
                                 onNavigate={() => {
                                     gameModalNavigateAwayBridgeRef.current();
                                     close();
@@ -408,7 +412,7 @@ export const Home = ({ homeStyle = 'modern' }: HomeProps) => {
                     );
                 },
             };
-        }, [homeStyle]),
+        }, [homeStyle, recordPlay]),
     });
     const activeGameModalId = gameUrlModal.paramValue;
 
@@ -754,6 +758,7 @@ export const Home = ({ homeStyle = 'modern' }: HomeProps) => {
 
         // 有凭证：直接进入
         if (myMatchRole.credentials) {
+            recordPlay(gameId, 'online');
             void prefetchOnlineMatchRoute().catch(() => {
                 // 失败不阻塞进房
             });
@@ -1032,7 +1037,66 @@ export const Home = ({ homeStyle = 'modern' }: HomeProps) => {
         };
     }, [closeModal]);
 
+    const activeMatchGame = activeMatch ? getGameById(activeMatch.gameName) : undefined;
+    const activeMatchGameTitle = activeMatch
+        ? (activeMatchGame ? t(activeMatchGame.titleKey) : activeMatch.gameName)
+        : '';
+
     const activeMatchCard = activeMatch ? (
+        homeStyle === 'modern' ? (
+            <div
+                data-testid="home-active-match-card"
+                className="pointer-events-auto flex w-full max-w-[calc(100vw-1.5rem)] items-center justify-between gap-3 rounded-[6px] border-2 border-[#d5ff00] bg-[#0b0c0e] px-4 py-2.5 text-white shadow-[0_12px_32px_rgba(0,0,0,0.45),0_0_0_1px_rgba(255,0,138,0.3)] sm:max-w-[672px] sm:gap-5 sm:px-5 sm:py-3"
+            >
+                <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+                    <span className="relative inline-flex h-2.5 w-2.5 shrink-0 items-center justify-center" aria-hidden="true">
+                        <span className="absolute h-2.5 w-2.5 rounded-full bg-[#d5ff00] opacity-75 animate-ping" />
+                        <span className="relative h-2.5 w-2.5 rounded-full bg-[#d5ff00]" />
+                        <span className="absolute -right-0.5 -top-0.5 h-1 w-1 rounded-full bg-[#ff008a]" />
+                    </span>
+                    <span className="shrink-0 text-xs font-extrabold text-[#d5ff00] sm:text-sm">
+                        {t('lobby:home.activeMatch.runningShort', { defaultValue: '进行中' })}
+                    </span>
+                    <span className="hidden h-3.5 w-px shrink-0 bg-white/15 sm:inline-block" aria-hidden="true" />
+                    <span className="truncate text-xs font-extrabold text-white sm:text-sm">
+                        {activeMatchGameTitle}
+                    </span>
+                    <span className="shrink-0 rounded border border-white/10 bg-[#1d2026] px-2 py-0.5 font-mono text-[11px] font-bold text-[#9ca3af]">
+                        #{activeMatch.matchID.slice(0, 4).toUpperCase()}
+                    </span>
+                    <span
+                        className={clsx(
+                            'hidden truncate text-xs text-[#9ca3af] sm:inline',
+                            activeMatch.players.some(p => p.name) ? 'opacity-100' : 'opacity-60 italic',
+                        )}
+                    >
+                        · {t('lobby:home.activeMatch.players', { count: activePlayerCount })}
+                    </span>
+                </div>
+                <div
+                    data-testid="home-active-match-actions"
+                    className="flex shrink-0 flex-row items-center gap-2"
+                >
+                    {myMatchRole?.credentials && (
+                        <button
+                            onClick={handleDestroyOrLeave}
+                            data-testid="home-active-match-leave"
+                            data-action-tone={myMatchRole.playerID === '0' ? 'danger' : 'warning'}
+                            className="min-h-9 shrink-0 cursor-pointer rounded-[6px] border border-white/15 bg-white/[0.06] px-3 py-1 text-xs font-bold text-[#9ca3af] transition-colors hover:border-[#ffc1c6] hover:bg-[#961428] hover:text-white"
+                        >
+                            {myMatchRole.playerID === '0' ? t('lobby:actions.destroy') : t('lobby:actions.leave')}
+                        </button>
+                    )}
+                    <button
+                        onClick={handleReconnect}
+                        className="inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-[6px] bg-[#d5ff00] px-4 py-1 text-xs font-extrabold text-[#0b0c0e] transition-colors hover:bg-[#e5ff54]"
+                    >
+                        <span>{t('lobby:actions.reconnectEnter')}</span>
+                        <LogIn size={14} aria-hidden="true" />
+                    </button>
+                </div>
+            </div>
+        ) : (
         <div
             data-testid="home-active-match-card"
             className="pointer-events-auto flex w-fit max-w-[calc(100vw-1.5rem)] flex-col gap-2 rounded-[10px] border border-parchment-brown bg-parchment-base-text/98 px-3 py-2.5 text-parchment-card-bg shadow-xl backdrop-blur-sm sm:max-w-[min(46rem,calc(100vw-2rem))] sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5 sm:py-3"
@@ -1083,6 +1147,7 @@ export const Home = ({ homeStyle = 'modern' }: HomeProps) => {
                 </button>
             </div>
         </div>
+        )
     ) : null;
 
     const libraryGameId = searchParams.get('libraryGame');
@@ -1154,12 +1219,16 @@ export const Home = ({ homeStyle = 'modern' }: HomeProps) => {
                 mobileUtility={close => <><OperationGuideButton visualStyle="platform" onOpen={close} surface={isNativeMobileRuntime() ? 'app' : 'web'} dataTestId="home-operation-guide-entry" /><AboutButton /><AuthorSupportButton /><LanguageSwitcher visualStyle="platform" className="platform-language-control" /></>}
                 games={filteredGames} allGames={getGamesByCategory('All')} category={activeCategory} onCategory={setActiveCategory}
                 durationByGameId={gamePopularityRanking.durationByGameId}
+                lobbyMatches={lobbyMatches}
+                recentGames={recentGames}
+                onRecordRecentPlay={recordPlay}
                 onOpenGame={handleGameClick} onGameIntent={handleGameIntent}
                 onOpenLibraryGame={openLibraryGame} playerCountsByGame={playerCountsByGame} hasPlayerCounts={hasLobbySnapshot}
                 libraryDetails={!isMobileHome && searchParams.get('section') === 'library' && libraryGame ? <HomeModalErrorBoundary resetKey={libraryGame.id}>
                     <Suspense fallback={<p role="status">{t('platform.loading')}</p>}>
                         <LazyGameDetailsModal key={libraryGame.id} isOpen presentation="inline" onClose={closeLibraryDetails}
                             gameId={libraryGame.id} titleKey={libraryGame.titleKey} descriptionKey={libraryGame.descriptionKey} thumbnail={libraryGame.thumbnail}
+                            onRecordPlay={(mode) => recordPlay(libraryGame.id, mode)}
                             favoriteControl={<PlatformFavoriteButton gameId={libraryGame.id} title={libraryGame.titleKey} />}
                             likeControl={<PlatformLikeButton gameId={libraryGame.id} title={libraryGame.titleKey} onRequireLogin={() => openAuth('login')} />} />
                     </Suspense>

@@ -2,6 +2,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Injectable } from '@nestjs/common';
 import type { Model } from 'mongoose';
 import type { AudioSettingsPayload } from './dtos/audio-settings.dto';
+import type { RecentGameEntry, RecentGameMode } from './dtos/recent-games.dto';
 import { UserAudioSettings, type UserAudioSettingsDocument } from './schemas/user-audio-settings.schema';
 import { UserUISettings, type UserUISettingsDocument } from './schemas/user-ui-settings.schema';
 
@@ -43,6 +44,33 @@ export class UserSettingsService {
     async getFavoriteGames(userId: string): Promise<string[]> {
         const doc = await this.uiSettingsModel.findOne({ userId });
         return doc?.favoriteGameIds ?? [];
+    }
+
+    async getRecentGames(userId: string): Promise<RecentGameEntry[]> {
+        const doc = await this.uiSettingsModel.findOne({ userId }).lean();
+        return normalizeRecentGames(doc?.recentGames);
+    }
+
+    async recordRecentGame(userId: string, gameId: string, mode?: RecentGameMode): Promise<RecentGameEntry[]> {
+        for (;;) {
+            const previous = await this.uiSettingsModel.findOne({ userId }).lean();
+            const recentGames: RecentGameEntry[] = [
+                { gameId, ...(mode ? { mode } : {}), lastPlayedAt: new Date().toISOString() },
+                ...normalizeRecentGames(previous?.recentGames).filter(game => game.gameId !== gameId),
+            ].slice(0, 12);
+            // Compare only the history so concurrent writes to other settings can proceed independently.
+            try {
+                const doc = await this.uiSettingsModel.findOneAndUpdate(
+                    { userId, recentGames: { $eq: previous?.recentGames ?? null } },
+                    { $set: { recentGames }, $setOnInsert: { userId } },
+                    { upsert: !previous, new: true },
+                );
+                if (doc) return normalizeRecentGames(doc.recentGames);
+            } catch (error) {
+                // Another request can create the account's settings between the read and the first upsert.
+                if (previous || (error as { code?: number }).code !== 11000) throw error;
+            }
+        }
     }
 
     async setFavoriteGame(userId: string, gameId: string, favorite: boolean): Promise<string[]> {
@@ -178,6 +206,24 @@ export class UserSettingsService {
             { upsert: true }
         );
     }
+}
+
+function normalizeRecentGames(input: unknown): RecentGameEntry[] {
+    if (!Array.isArray(input)) return [];
+    const modes: RecentGameMode[] = ['online', 'local', 'ai', 'tutorial', 'external'];
+    const entries: RecentGameEntry[] = [];
+    for (const item of input) {
+        if (!item || typeof item.gameId !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(item.gameId)
+            || typeof item.lastPlayedAt !== 'string' || !Number.isFinite(Date.parse(item.lastPlayedAt))) continue;
+        entries.push({ gameId: item.gameId, ...(modes.includes(item.mode) ? { mode: item.mode as RecentGameMode } : {}), lastPlayedAt: item.lastPlayedAt });
+    }
+    entries.sort((a, b) => Date.parse(b.lastPlayedAt) - Date.parse(a.lastPlayedAt));
+    const seen = new Set<string>();
+    return entries.filter(entry => {
+        if (seen.has(entry.gameId)) return false;
+        seen.add(entry.gameId);
+        return true;
+    }).slice(0, 12);
 }
 
 function normalizeBgmSelections(

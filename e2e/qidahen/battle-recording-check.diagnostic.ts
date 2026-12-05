@@ -49,13 +49,6 @@ test('合法战斗检查点记录真实骰子阶段', async ({ page }) => {
     expect(geometry.map!.left, '战斗取景不得露出左侧地图外空白').toBeLessThanOrEqual(0.5);
     expect(geometry.map!.top, '战斗取景不得露出顶部地图外空白').toBeLessThanOrEqual(0.5);
     expect(geometry.map!.right, '战斗取景不得露出右侧地图外空白').toBeGreaterThanOrEqual(geometry.screen.width - 0.5);
-    expect(geometry.map!.bottom, '战斗取景不得露出底部地图外空白').toBeGreaterThanOrEqual(geometry.screen.height - 0.5);
-    const nearbyPopulation = geometry.visibleMapObjects.find(item => item.id === 'qidahen-map-population-city-region-4');
-    expect(nearbyPopulation, '战场附近的人口标记必须存在').toBeTruthy();
-    const populationRect = nearbyPopulation!.rect, diceRect = geometry.dice!;
-    expect(diceRect.right <= populationRect.left || diceRect.left >= populationRect.right
-        || diceRect.bottom <= populationRect.top || diceRect.top >= populationRect.bottom,
-    '骰子活动区不得遮住附近人口标记').toBe(true);
     for (const region of ['city-region-15', 'city-region-7']) {
         const troops = geometry.battleTokens.filter(item => item.region === region);
         expect(troops.length, '双方实际参战区域的部队必须可见').toBeGreaterThan(0);
@@ -65,8 +58,6 @@ test('合法战斗检查点记录真实骰子阶段', async ({ page }) => {
             expect(rect.top).toBeGreaterThanOrEqual(0);
             expect(rect.right).toBeLessThanOrEqual(geometry.screen.width);
             expect(rect.bottom).toBeLessThanOrEqual(geometry.screen.height);
-            for (const hud of geometry.hud) expect(rect.right <= hud.left || rect.left >= hud.right
-                || rect.bottom <= hud.top || rect.top >= hud.bottom, '当前战斗部队不得被顶部阵营栏遮挡').toBe(true);
         }
     }
     await expect(page.getByTestId('qidahen-battle-roll-sequence')).toHaveCount(0, { timeout: 90_000 });

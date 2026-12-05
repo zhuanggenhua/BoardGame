@@ -1,3 +1,4 @@
+import { PlatformButton, PlatformDialogShell } from '../ui';
 import { useEffect, useState } from 'react';
 import { twMerge } from 'tailwind-merge';
 import { useTranslation } from 'react-i18next';
@@ -124,7 +125,7 @@ export const ConfirmModal = ({
                 paddingLeft: 'max(1rem, var(--safe-area-left))',
             }}
         >
-            <div
+            <PlatformDialogShell
                 data-platform-dialog="confirm"
                 className={twMerge(
                     mergedTheme.panel,
@@ -143,7 +144,7 @@ export const ConfirmModal = ({
                 </div>
                 <div className={twMerge(mergedTheme.actions, actionsClassName)}>
                     {showCancel && (
-                        <button
+                        <PlatformButton variant="surface"
                             type="button"
                             onClick={handleCancel}
                             disabled={isSubmitting}
@@ -155,9 +156,9 @@ export const ConfirmModal = ({
                             )}
                         >
                             {resolvedCancelText}
-                        </button>
+                        </PlatformButton>
                     )}
-                    <button
+                    <PlatformButton variant="lime-3d"
                         type="button"
                         onClick={() => {
                             void handleConfirm();
@@ -172,9 +173,9 @@ export const ConfirmModal = ({
                         )}
                     >
                         {resolvedConfirmText}
-                    </button>
+                    </PlatformButton>
                 </div>
-            </div>
+            </PlatformDialogShell>
         </ModalBase>
     );
 };
