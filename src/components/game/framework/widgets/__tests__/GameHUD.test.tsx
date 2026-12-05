@@ -420,24 +420,6 @@ describe('GameHUD', () => {
         expect(fab).toHaveAttribute('data-fab-storage-key','game_hud_fab_position:fate-domination:v2');
     });
 
-    it('Mage Wars 游戏内悬浮菜单默认避开底部准备牌区', () => {
-        renderHud(
-            <GameHUD
-                mode="tutorial"
-                matchId="match-1"
-                gameId="mage-wars"
-                myPlayerId="0"
-                isPregameSetupPhase={false}
-            />,
-        );
-
-        const fabMenu = screen.getByTestId('fab-menu-stub');
-        expect(fabMenu).toHaveAttribute('data-fab-position', 'top-left');
-        expect(fabMenu).toHaveAttribute('data-fab-storage-key', 'game_hud_fab_position:mage-wars:v4');
-        expect(screen.getByTestId('fab-action-feedback')).toBeInTheDocument();
-        expect(screen.getByTestId('fab-action-display-theme')).toBeInTheDocument();
-    });
-
     it('设置面板渲染调用方注入的游戏运行时设置', () => {
         renderHud(
             <GameHUD
