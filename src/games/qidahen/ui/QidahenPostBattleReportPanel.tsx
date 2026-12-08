@@ -124,7 +124,7 @@ export function QidahenPostBattleReportPanel({ selection, attackerName, onResolv
                                     placeholder={false}
                                 />
                             ) : (
-                                <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-[#8f744c] bg-[#2a1f15] text-[12px] font-black text-[#e6cf9f]">守</span>
+                                <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-[#8f744c] bg-[#2a1f15] text-[12px] font-black text-[#e6cf9f]">{t('releaseUi.defenderMark')}</span>
                             )}
                         </div>
                     </div>
@@ -176,7 +176,7 @@ export function QidahenPostBattleReportPanel({ selection, attackerName, onResolv
                                                     />
                                                 ) : null}
                                                 <span className="whitespace-nowrap text-[11px] font-bold text-[#f3e1b9]">
-                                                    {TROOP_KIND_LABEL[group.troopKind]} {group.level}级{group.count > 1 ? ` ×${group.count}` : ''}
+                                                    {t('releaseUi.troopLevel', { troop: TROOP_KIND_LABEL[group.troopKind], level: group.level })}{group.count > 1 ? ` ×${group.count}` : ''}
                                                 </span>
                                             </div>
                                         ))}
@@ -208,7 +208,7 @@ export function QidahenPostBattleReportPanel({ selection, attackerName, onResolv
                                 style={{ background: UI_SURFACE.parchmentOption, color: UI_STYLE.ink, boxShadow: '0 2px 6px rgba(10,6,3,0.28)' }}
                             >
                                 <strong className="block text-[15px] font-black">
-                                    {t(`board.actions.postBattle.mode${item === 'occupy' ? 'Occupy' : item === 'besiege' ? 'Besiege' : 'Withdraw'}`)}
+                                    {item === 'occupy' ? t('board.actions.postBattle.modeOccupy') : item === 'besiege' ? t('board.actions.postBattle.modeBesiege') : t('board.actions.postBattle.modeWithdraw')}
                                 </strong>
                                 <small className="mt-1 block text-[12px] font-semibold leading-4" style={{ color: UI_STYLE.mutedInk }}>
                                     {descriptions[item]}

@@ -5,7 +5,7 @@
   },
   "combatModelError": {"message": "The card animation could not be displayed. The action has resolved.", "retry": "Retry animation", "close": "Close"},
   "title": "Betrayal at House on the Hill",
-  "mirrorHint": { "received": "Mirror hint", "given": "The hint has been given. Continue with the monsters' turn." },
+  "mirrorHint": { "received": "Mirror hint", "given": "The hint has been given. Continue with the monsters' turn.", "secret": "Mirror secret: {{trait}} / {{omen}} / {{room}}. You can only give hints using event cards.", "event": "Event card", "eventLabel": "Mirror hint event card", "target": "Target", "targetLabel": "Mirror hint target", "select": "Choose", "give": "Give mirror hint", "currentRoom": "Break the curse · Current room: {{room}}", "unknownRoom": "Unknown room", "trait": "Trait", "traitLabel": "Curse trait", "omen": "Omen", "omenLabel": "Curse omen", "break": "Break the curse" },
   "description": "A 3-6 player horror exploration board game. Enter a growing haunted house, explore rooms, find items and omens, then survive the haunt by following the scenario goals.",
   "configReview": {
     "back": "Back",

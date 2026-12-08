@@ -1,4 +1,5 @@
 {
+  "releaseUi": { "defenderMark": "D", "troopLevel": "{{troop}} Lv. {{level}}" },
   "title": "Seven Hatreds",
   "description": "An asymmetric three-faction historical strategy game about card resources, action wheel tempo, area control, and multi-step battles for political dominance in Northeast Asia.",
   "players": "3 Players",
@@ -544,6 +545,9 @@
       "selectedSupport": "Selected {{cards}} cards and {{units}} troops",
       "selectedTroops": "Selected {{units}} troops",
       "chooseDispatchTarget": "Choose destination",
+      "dispatchChooseDestination": "Choose a destination to see route restrictions",
+      "dispatchCavalryOnly": "Only cavalry can reach this distant destination",
+      "confirmDispatchRoute": "Confirm dispatch · To {{target}}",
       "dispatchCommitted": "{{units}} units moving",
       "dispatchSelectionCount": "{{units}} selected · Limit {{limit}}",
       "dispatchQuantityLabel": "Units to send: {{unit}}",

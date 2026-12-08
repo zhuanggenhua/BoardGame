@@ -47,23 +47,23 @@ export function BetrayalMirrorHauntSurface({
 
   return (
     <section data-testid="betrayal-mirror-haunt" className="pointer-events-auto max-w-[620px] rounded border border-[#a99470] bg-[#101915] p-2 text-sm text-[#eee4c9]">
-      {secret ? <div data-testid="betrayal-mirror-secret">镜中秘密：{TRAIT_LABEL_LOCAL[secret.trait]} / {secret.omenName} / {secret.roomName}。镜中沉默，只能用事件牌提示。</div> : null}
+      {secret ? <div data-testid="betrayal-mirror-secret">{t('mirrorHint.secret', { trait: TRAIT_LABEL_LOCAL[secret.trait], omen: secret.omenName, room: secret.roomName })}</div> : null}
       {receivedHints.length > 0 ? <div className="max-h-32 overflow-y-auto">{receivedHints.map((hint, index) => <div key={`${hint.turnNumber}-${hint.eventName}-${index}`} data-testid="betrayal-mirror-received-hint">
         {t('mirrorHint.received')}：<CardPreviewTooltip previewRef={getBetrayalEventPreviewRef(hint.eventName)} locale={i18n.resolvedLanguage ?? i18n.language}>{hint.eventName}</CardPreviewTooltip>
         <p>{hint.eventText}</p>
       </div>)}</div> : null}
       {isCurrent && isRevealer ? <div className="flex flex-wrap items-center gap-2">
-        <label>事件牌 <select aria-label="镜中提示事件牌" value={eventName} onChange={(event) => setEventName(event.target.value)} className={selectClass}><option value="">请选择</option>{core.eventOrder.map((event, index) => <option key={`${event.name}-${index}`} value={event.name}>{event.name}</option>)}</select></label>
-        <label>目标 <select aria-label="镜中提示目标" value={targetPlayerId} onChange={(event) => setTargetPlayerId(event.target.value)} className={selectClass}><option value="">请选择</option>{livingHeroes.map((hero) => <option key={hero.playerId} value={hero.playerId}>{hero.displayName}</option>)}</select></label>
-        <button type="button" disabled={!canHint} onClick={() => onHint(eventName, targetPlayerId)}>给予镜中提示</button>
+        <label>{t('mirrorHint.event')} <select aria-label={t('mirrorHint.eventLabel')} value={eventName} onChange={(event) => setEventName(event.target.value)} className={selectClass}><option value="">{t('mirrorHint.select')}</option>{core.eventOrder.map((event, index) => <option key={`${event.name}-${index}`} value={event.name}>{event.name}</option>)}</select></label>
+        <label>{t('mirrorHint.target')} <select aria-label={t('mirrorHint.targetLabel')} value={targetPlayerId} onChange={(event) => setTargetPlayerId(event.target.value)} className={selectClass}><option value="">{t('mirrorHint.select')}</option>{livingHeroes.map((hero) => <option key={hero.playerId} value={hero.playerId}>{hero.displayName}</option>)}</select></label>
+        <button type="button" disabled={!canHint} onClick={() => onHint(eventName, targetPlayerId)}>{t('mirrorHint.give')}</button>
         {hintUsed ? <span role="status">{t('mirrorHint.given')}</span> : null}
         {eventName ? <p className="w-full">{core.eventOrder.find((event) => event.name === eventName)?.description}</p> : null}
       </div> : null}
       {isCurrent && !isRevealer ? <div className="flex flex-wrap items-center gap-2">
-        <span>破咒 · 当前房间：{room?.name ?? '未知房间'}</span>
-        <label>属性 <select aria-label="破咒属性" value={trait} onChange={(event) => setTrait(event.target.value as BetrayalTraitKey | '')} className={selectClass}><option value="">请选择</option>{(['might', 'speed', 'sanity', 'knowledge'] as const).map((item) => <option key={item} value={item}>{TRAIT_LABEL_LOCAL[item]}</option>)}</select></label>
-        <label>预兆 <select aria-label="破咒预兆" value={omenId} onChange={(event) => setOmenId(event.target.value)} className={selectClass}><option value="">请选择</option>{omens.map((omen) => <option key={omen.id} value={omen.id}>{omen.name}</option>)}</select></label>
-        <button type="button" disabled={!canBreak} onClick={() => { if (trait) onBreakCurse(trait, omenId); }}>破咒</button>
+        <span>{t('mirrorHint.currentRoom', { room: room?.name ?? t('mirrorHint.unknownRoom') })}</span>
+        <label>{t('mirrorHint.trait')} <select aria-label={t('mirrorHint.traitLabel')} value={trait} onChange={(event) => setTrait(event.target.value as BetrayalTraitKey | '')} className={selectClass}><option value="">{t('mirrorHint.select')}</option>{(['might', 'speed', 'sanity', 'knowledge'] as const).map((item) => <option key={item} value={item}>{TRAIT_LABEL_LOCAL[item]}</option>)}</select></label>
+        <label>{t('mirrorHint.omen')} <select aria-label={t('mirrorHint.omenLabel')} value={omenId} onChange={(event) => setOmenId(event.target.value)} className={selectClass}><option value="">{t('mirrorHint.select')}</option>{omens.map((omen) => <option key={omen.id} value={omen.id}>{omen.name}</option>)}</select></label>
+        <button type="button" disabled={!canBreak} onClick={() => { if (trait) onBreakCurse(trait, omenId); }}>{t('mirrorHint.break')}</button>
       </div> : null}
     </section>
   );

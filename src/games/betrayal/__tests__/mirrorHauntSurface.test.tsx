@@ -1,6 +1,9 @@
 /* @vitest-environment happy-dom */
 import React from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render as renderUi, screen } from '@testing-library/react';
+import i18next from 'i18next';
+import { I18nextProvider, initReactI18next } from 'react-i18next';
+import betrayalZh from '../../../../public/locales/zh-CN/game-betrayal.json';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BetrayalMirrorHauntSurface } from '../mirrorHauntSurface';
 import { BETRAYAL_COMMANDS } from '../commands';
@@ -8,6 +11,9 @@ import { applyBetrayalCommand } from '../testing/firstScenarioTestUtils';
 import { activateTestExplorer, BetrayalDomain, prepareMirrorCurseBreaker, triggerUponReflectionHaunt, type BetrayalCore } from './helpers/firstScenarioRuntimeHarness';
 
 afterEach(cleanup);
+const testI18n = i18next.createInstance();
+await testI18n.use(initReactI18next).init({ lng: 'zh-CN', resources: { 'zh-CN': { 'game-betrayal': betrayalZh } }, initImmediate: false });
+const render = (element: React.ReactElement) => renderUi(element, { wrapper: ({ children }) => <I18nextProvider i18n={testI18n}>{children}</I18nextProvider> });
 
 describe('镜中作祟页面操作', () => {
   it('只给揭秘者显示秘密并可将牌交给存活英雄', () => {

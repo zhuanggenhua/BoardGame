@@ -212,7 +212,7 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
                     type="button"
                     className="fd-card-above-btn"
                     data-focus-card={focusOnFirstAction && index === 0 ? focusKey : undefined}
-                    aria-label={t(actionKey, { action: action.label, name: cardName })}
+                    aria-label={actionKey === 'ui.hand.skillAction' ? t('ui.hand.skillAction', { action: action.label, name: cardName }) : t('ui.hand.attackAction', { action: action.label, name: cardName })}
                     onClick={() => onPlaySkill(action.id)}
                 >{action.label}</button>)}
             </div>;

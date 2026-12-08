@@ -1,4 +1,5 @@
 import type { PromptOption } from '../../../engine/systems/InteractionSystem';
+import { useTranslation } from 'react-i18next';
 import { CardPreview } from '../../../components/common/media/CardPreview';
 import type { CardPreviewRef } from '../../../core';
 import type { MageWarsCore } from '../domain';
@@ -21,6 +22,7 @@ export function InteractionCardComparison({ core, titleKey, titleParams, options
     titleParams?: Record<string, string | number>;
     options: PromptOption[];
 }) {
+    const { t } = useTranslation('game-mage-wars');
     const isDefense = titleKey === 'interaction.defense.title';
     const isCounterstrike = titleKey === 'interaction.counterstrike.title';
     const isResponse = titleKey === 'interaction.enchantmentResponse.title';
@@ -70,7 +72,7 @@ export function InteractionCardComparison({ core, titleKey, titleParams, options
                     </span>
                 ) : null}
             </div>
-            <span className="text-xs font-black tracking-wide text-amber-300">{isResponse ? '触发响应' : 'VS'}</span>
+            <span className="text-xs font-black tracking-wide text-amber-300">{isResponse ? t('releaseUi.responseTriggered') : 'VS'}</span>
             <div className="flex items-center gap-2">
                 {selectedProfiles.length ? selectedProfiles.map((profile) => {
                     const sourceId = profile.sourceObjectId ? core.objects[profile.sourceObjectId]?.sourceSpellCardId : defender?.sourceSpellCardId;

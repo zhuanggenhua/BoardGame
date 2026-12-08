@@ -1,4 +1,5 @@
 {
+  "releaseUi": { "responseTriggered": "Response triggered", "counterTriggered": "{{name}} · Counter triggered", "countered": "{{name}} · Countered" },
   "title": "Mage Wars",
   "description": "A 2-player spell tactics game. This foundation locks the formal arena, mage state, spellbook zones, walls, guarding, and event-driven spell FX contract.",
   "players": "2 players",

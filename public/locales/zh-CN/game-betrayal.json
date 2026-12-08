@@ -5,7 +5,7 @@
   },
   "combatModelError": {"message": "卡牌动效无法显示，行动结果已生效。", "retry": "重试动效", "close": "关闭"},
   "title": "山屋惊魂",
-  "mirrorHint": { "received": "镜中提示", "given": "本回合提示已给出，请继续怪物回合。" },
+  "mirrorHint": { "received": "镜中提示", "given": "本回合提示已给出，请继续怪物回合。", "secret": "镜中秘密：{{trait}} / {{omen}} / {{room}}。镜中沉默，只能用事件牌提示。", "event": "事件牌", "eventLabel": "镜中提示事件牌", "target": "目标", "targetLabel": "镜中提示目标", "select": "请选择", "give": "给予镜中提示", "currentRoom": "破咒 · 当前房间：{{room}}", "unknownRoom": "未知房间", "trait": "属性", "traitLabel": "破咒属性", "omen": "预兆", "omenLabel": "破咒预兆", "break": "破咒" },
   "description": "3-6 人恐怖探索桌游。进入不断扩张的山屋，探索房间、获得物品和预兆，并在作祟开始后按剧本目标求生。",
   "configReview": {
     "back": "返回",

@@ -1,5 +1,6 @@
 {
   "title": "法师战争",
+  "releaseUi": { "responseTriggered": "触发响应", "counterTriggered": "{{name}} · 反制触发", "countered": "{{name}} · 已被反制" },
     "description": "双人法术战棋。首轮基础流程覆盖法师状态、法术书、墙体、守卫与事件驱动特效。",
   "players": "2 人",
   "arena": {
