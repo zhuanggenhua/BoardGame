@@ -15,7 +15,7 @@ const distCommonDir = path.join(distAssetsDir, 'common');
 const publicI18nDir = path.join(publicAssetsDir, 'i18n');
 const publicCommonDir = path.join(publicAssetsDir, 'common');
 const COMMON_ASSET_DIR_NAMES_TO_REMOVE = ['images', 'logos', 'audio'];
-export const WEB_LEGACY_GAME_ASSET_DIR_NAMES_TO_REMOVE = ['betrayal', 'rules', 'smashup', 'splendor'];
+export const WEB_LEGACY_GAME_ASSET_DIR_NAMES_TO_REMOVE = ['betrayal', 'rules', 'smashup', 'splendor', 'unmatched'];
 export const CLOUDFLARE_PAGES_MAX_FILE_BYTES = 25 * 1024 * 1024;
 export const DIST_I18N_JSON_RETAIN_RELATIVE_PATHS = [
   'assets-manifest.json',
