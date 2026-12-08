@@ -1073,6 +1073,33 @@ export function getRuntimeImageCandidateUrls(src: string, locale: string): strin
     return orderImageCandidatesByRuntimeState(src, locale, getLocalizedImageCandidateUrls(src, locale));
 }
 
+/** 为非 React 界面创建使用统一候选链的图片。 */
+export function createAssetImageElement(src: string, locale = 'zh-CN'): HTMLImageElement {
+    const image = document.createElement('img');
+    const primary = getOptimizedImageUrls(src).webp;
+    const candidates = isPassthroughSource(src) ? [primary] : getAssetCandidateUrls(stripKnownAssetPrefixes(primary));
+    let index = 0;
+    image.addEventListener('error', () => {
+        const failed = candidates[index];
+        if (failed) markImageCandidateFailed(src, locale, failed);
+        index += 1;
+        if (index < candidates.length) image.src = candidates[index];
+        else image.dispatchEvent(new Event('asseterror'));
+    });
+    if (candidates[0]) image.src = candidates[0];
+    return image;
+}
+
+export function loadAssetImage(src: string, timeoutMs = 15000): Promise<HTMLImageElement> {
+    return new Promise((resolve, reject) => {
+        const image = createAssetImageElement(src);
+        const timer = setTimeout(() => reject(new Error(`图片加载超时: ${src}`)), timeoutMs);
+        image.addEventListener('load', () => { clearTimeout(timer); resolve(image); }, { once: true });
+        image.addEventListener('asseterror', () => { clearTimeout(timer); reject(new Error(`图片加载失败: ${src}`)); }, { once: true });
+        if (image.complete && image.naturalWidth > 0) { clearTimeout(timer); resolve(image); }
+    });
+}
+
 export function markImageCandidateFailed(src: string, locale: string | undefined, candidateUrl: string): void {
     if (!candidateUrl) return;
     rememberImageCandidateFailure(src, locale, candidateUrl);

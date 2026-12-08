@@ -1,4 +1,5 @@
 import { resolveUnmatchedImages } from './asset-urls.mjs';
+import { loadAssetImage } from '../../../core/AssetLoader';
 import { challenges, challengeConfig, challengeUnlocked, completeChallenge } from '../domain/engine/engine/challenges.mjs';
 import { tutorialConfig } from '../domain/engine/engine/tutorial.mjs';
 import { localeEntries } from './locale-entries.mjs';
@@ -152,13 +153,7 @@ export function createFrontEndController({
     resolveUnmatchedImages('/assets/unmatched/extracted-ui/global/frm_DialogEdge_Shadow.png'),
     resolveUnmatchedImages('/assets/unmatched/extracted-ui/global/btn_Checkbox_Up.png'),
     resolveUnmatchedImages('/assets/unmatched/extracted-ui/global/btn_Checkbox_Shadow.png'),
-  ].map(src => new Promise((resolve, reject) => {
-    const image = new Image();
-    const timer = window.setTimeout(() => reject(new Error(`online frame timed out: ${src}`)), 15000);
-    image.onload = () => { window.clearTimeout(timer); resolve(); };
-    image.onerror = () => { window.clearTimeout(timer); reject(new Error(`online frame failed: ${src}`)); };
-    image.src = src;
-  })));
+  ].map(src => loadAssetImage(src)));
   const nativeLabel = (key, fallback) => Object.hasOwn(localeEntries.ui, key)
     ? escapeHtml(t(key))
     : fallback ? escapeHtml(t(fallback)) : '';

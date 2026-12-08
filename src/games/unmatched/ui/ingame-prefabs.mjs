@@ -1,10 +1,10 @@
 import { resolveUnmatchedImages } from './asset-urls.mjs';
+import { createAssetImageElement } from '../../../core/AssetLoader';
 export const sprite = name => resolveUnmatchedImages(`/assets/unmatched/ui-sprites/${name}.png`);
 export const extracted = (group, name) => resolveUnmatchedImages(`/assets/unmatched/extracted-ui/${group}/${name}.png`);
 
 export function image(src, className, alt = '') {
-  const node = document.createElement('img');
-  node.src = src;
+  const node = createAssetImageElement(src);
   node.className = className;
   node.alt = alt;
   node.draggable = false;

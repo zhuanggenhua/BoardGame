@@ -1,6 +1,6 @@
 import { resolveUnmatchedImages } from './asset-urls.mjs';
 import { playbackSpeed } from './runtime-settings.mjs';
-import { loadAssetFromCandidates } from '../../../core/AssetLoader';
+import { createAssetImageElement, loadAssetFromCandidates } from '../../../core/AssetLoader';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as THREE from 'three';
@@ -14,10 +14,9 @@ const IDLE_MODEL_HEROES = new Set([
 export function mountHeroStage(host, hero) {
   const modelHero = hero === 'JekyllAndHyde' ? 'DrJekyll' : hero;
   if (!IDLE_MODEL_HEROES.has(modelHero)) {
-    const portrait = document.createElement('img');
+    const portrait = createAssetImageElement(resolveUnmatchedImages(`/assets/unmatched/avatars/avatar_HUD_${hero}.png`));
     portrait.className = 'u-hero-stage-fallback';
     portrait.alt = '';
-    portrait.src = resolveUnmatchedImages(`/assets/unmatched/avatars/avatar_HUD_${hero}.png`);
     host.append(portrait);
     return () => portrait.remove();
   }
