@@ -1,3 +1,4 @@
+import { PlatformButton } from '../common/ui';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -31,7 +32,7 @@ export function SubmissionDeleteAction({ record, token, userId, className, onDel
     });
     const label = t(record.deletionPendingAt ? 'platform.creatorCenter.submissions.retryDeletion' : 'platform.creatorCenter.submissions.delete');
     return <>
-        <button type="button" className={className} onClick={() => { remove.reset(); setOpen(true); }}>{label}</button>
+        <PlatformButton variant="danger" type="button" className={className} onClick={() => { remove.reset(); setOpen(true); }}>{label}</PlatformButton>
         {open && <ConfirmModal title={label} confirmText={label} isLoading={remove.isPending}
             description={remove.error?.message || t(record.gameId ? 'platform.creatorCenter.submissions.deletePublishedConfirm' : 'platform.creatorCenter.submissions.deleteConfirm', { name: record.name })}
             onCancel={() => setOpen(false)} onConfirm={() => remove.mutate()} />}

@@ -200,11 +200,23 @@ describe('Betrayal UX fixes regression suite', () => {
     );
 
     const anchor = screen.getByTestId('card-preview-tooltip-anchor');
-    expect(anchor.className).toContain('decoration-current/45');
-    expect(anchor.className).not.toContain('decoration-white/40');
+    expect(anchor).toHaveClass('border-b', 'border-dashed', 'border-current/75');
+    expect(anchor.className).not.toContain('border-white');
 
     fireEvent.mouseEnter(anchor);
     expect(screen.getByTestId('card-preview-tooltip')).toBeInTheDocument();
+  });
+
+  it('天使之羽替代总点时不渲染假骰子并允许结果继续', () => {
+    const onSettled = vi.fn();
+    render(<RecentRollPanel roll={{
+      id: 'feather-replacement', kind: 'eventTraitCheck', playerId: '0', sourceTitle: '摇曳灯光',
+      dice: [4], passiveBonus: 0, totalWasReplaced: true, latestLabel: '无事发生', consumedRabbitFootCardIds: [],
+    }} onDiceSettledChange={onSettled} />);
+    expect(screen.queryByTestId('betrayal-house-dice-3d-group')).not.toBeInTheDocument();
+    expect(screen.getByTestId('betrayal-replaced-roll-notice')).toBeInTheDocument();
+    expect(onSettled).toHaveBeenCalledWith(expect.any(String), true);
+    expect(audioSpies.playSound).not.toHaveBeenCalled();
   });
 
   it('骰子仍在滚动时保留结果区布局占位并隐藏可交互按钮与结果文案，且触发掷骰/重掷音效', () => {

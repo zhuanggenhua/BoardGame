@@ -356,6 +356,9 @@ export type BetrayalEvent =
         dieIndices?: number[];
         newPips?: number[];
         mentalDamageAfterReroll?: number;
+        mirrorCurseReroll?: { successRoll: boolean; combinationCorrect: boolean };
+        dustRerollSwap?: BetrayalDustSicknessSwapResult;
+        peekabooRerollDamageDice?: number[];
         eventRerollEffect?: UseEffectProfile;
         eventRerollDeathPrevention?: BetrayalPendingEventRollResolutionState['deathPrevention'];
         eventRerollHaunt?: Omit<BetrayalPendingEventRollResolutionState, 'rollId' | 'playerId' | 'sourceTitle' | 'effect' | 'requiredPlayerIds' | 'acknowledgedPlayerIds' | 'nextPendingEventChoice' | 'deathPrevention' | 'hauntRoll'>;
@@ -638,14 +641,20 @@ export type BetrayalEvent =
     | GameEvent<typeof EVENTS.JACK_LEARNED, {
         playerId: string;
         grantedToPlayerId: string | null;
+        eligiblePlayerId: string;
         rollTotal: number;
+        dice: number[];
+        passiveBonus: number;
         success: boolean;
         logText: string;
     }>
     | GameEvent<typeof EVENTS.EXORCISM_STUDIED, {
         playerId: string;
         roomId: string;
+        circleFromIndex?: number;
         rollTotal: number;
+        dice: number[];
+        passiveBonus: number;
         success: boolean;
         logText: string;
     }>
@@ -785,6 +794,8 @@ export type BetrayalEvent =
         damageToHero?: number;
         defeatedPlayerId?: string;
         dice: number[];
+        heroDice?: number[];
+        roomBlessingExtraDice?: number;
         logText: string;
     }>
     | GameEvent<typeof EVENTS.BLOOD_FROM_STONE_PEEKABOO_RESOLVED, {

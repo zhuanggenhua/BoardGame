@@ -1,3 +1,5 @@
+import { PlatformIconButton } from './ui';
+import './overlays/platform-media-viewer.css';
 import { useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
@@ -45,13 +47,13 @@ export default function ImageLightbox({ src, alt, onClose }: ImageLightboxProps)
                     style={{ zIndex: UI_Z_INDEX.magnify }}
                     onClick={onClose}
                 >
-                    <button
+                    <PlatformIconButton
                         onClick={onClose}
-                        className="absolute top-4 right-4 p-2 text-white/70 hover:text-white bg-white/10 hover:bg-white/20 rounded-full transition-colors"
+                        className="platform-image-lightbox-close absolute top-4 right-4 p-2 text-white/70 hover:text-white bg-white/10 hover:bg-white/20 rounded-full transition-colors"
                         aria-label={t('imageLightbox.closePreview')}
                     >
                         <X size={20} />
-                    </button>
+                    </PlatformIconButton>
                     <motion.img
                         initial={{ scale: 0.9, opacity: 0 }}
                         animate={{ scale: 1, opacity: 1 }}
@@ -59,7 +61,7 @@ export default function ImageLightbox({ src, alt, onClose }: ImageLightboxProps)
                         transition={{ duration: 0.15 }}
                         src={src}
                         alt={resolvedAlt}
-                        className="max-w-[90vw] max-h-[90vh] object-contain rounded-lg shadow-2xl cursor-default"
+                        className="max-w-[90vw] max-h-[90vh] object-contain shadow-2xl cursor-default"
                         onClick={(e) => e.stopPropagation()}
                     />
                 </motion.div>

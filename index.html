@@ -71,7 +71,7 @@
         </footer>
       </div>
     </noscript>
-    <!-- 路由感知的加载占位：首页用羊皮纸风格，游戏页用黑底光点 -->
+    <!-- Vite 入口之前先为平台冷启动建立主题，局内沿用自己的加载占位。 -->
     <div id="initial-loader"></div>
     <script>
       (function(){
@@ -79,6 +79,21 @@
         if (!el) return;
         var p = location.pathname;
         var isGame = p.indexOf('/play/') === 0;
+        // 与 platformRouteThemeState.ts 的路由排除项保持一致。
+        var isPlatform = !/^\/(?:(?:play|local|tutorial|dev)(?:\/|$)|fate-domination-dev\/index\.html$|admin\/(?!(?:feedback|matches)\/?$).)/i.test(p);
+        if (isPlatform) {
+          var theme = 'light';
+          try {
+            if (localStorage.getItem('system_display_theme') === 'night') theme = 'night';
+          } catch (error) {
+            // 禁用存储时使用日间平台主题。
+          }
+          document.documentElement.dataset.homeEntryStyle = 'modern';
+          document.body.dataset.homeEntryStyle = 'modern';
+          document.documentElement.dataset.systemDisplayTheme = theme;
+          document.body.dataset.systemDisplayTheme = theme;
+          document.documentElement.style.colorScheme = theme === 'night' ? 'dark' : 'light';
+        }
         function readOnlineMatchRoute() {
           var match = /^\/play\/([^/?#]+)\/match\/([^/?#]+)/.exec(location.pathname);
           if (!match) return null;
@@ -148,6 +163,14 @@
           var current = document.getElementById('initial-loader');
           if (!current || current.getAttribute('data-bg-friendly-screen') === 'true') return;
           current.setAttribute('data-bg-friendly-screen', 'true');
+          if (isPlatform) {
+            current.className = 'platform-initial-loader platform-bootstrap-error';
+            current.innerHTML = '<div role="alert"><h1>页面没有正常显示</h1><p>页面加载未完成，请刷新重试；如果问题持续，请关闭当前标签页后重新打开。</p><button type="button" data-action="reload">刷新重试</button></div>';
+            current.querySelector('[data-action="reload"]').addEventListener('click', function() {
+              location.reload();
+            });
+            return;
+          }
           current.style.cssText = 'position:fixed;inset:0;z-index:9999;background:radial-gradient(circle at top, rgba(214,173,96,0.14), transparent 36%),linear-gradient(180deg,#0d0905 0%,#130d07 46%,#060403 100%);display:flex;align-items:center;justify-content:center;padding:20px;color:#f8e7bf;font-family:system-ui,sans-serif';
           current.innerHTML = ''
             + '<div style="width:min(100%,400px);border:1px solid rgba(255,231,191,0.14);background:rgba(22,16,8,0.94);border-radius:20px;padding:24px;text-align:center;box-shadow:0 30px 100px rgba(0,0,0,0.55);backdrop-filter:blur(12px)">'
@@ -183,13 +206,33 @@
               showFriendlyFallback();
             }
           }, 10000);
+        } else if (isPlatform) {
+          el.className = 'platform-initial-loader';
+          el.innerHTML = '<div role="status"><span aria-hidden="true"></span><strong>易桌游</strong><small>加载中…</small></div>';
         } else {
           el.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#f5f0e8;display:flex;align-items:center;justify-content:center;font-family:serif';
           el.innerHTML = '<div style="text-align:center"><svg viewBox="0 0 24 24" fill="#433422" aria-hidden="true" width="48" height="48" style="opacity:0.7;margin:0 auto 16px;display:block"><path d="M4 4h16v16H4V4zm2 2v4h4V6H6zm6 0v4h4V6h-4zm6 0v4h4V6h-4zM6 12v4h4v-4H6zm6 0v4h4v-4h-4zm6 0v4h4v-4h-4zM6 18v4h4v-4H6zm6 0v4h4v-4h-4zm6 0v4h4v-4h-4z"/></svg><div style="font-size:1.5rem;color:#2c2216;letter-spacing:0.1em;font-weight:bold">易桌游</div><div style="font-size:0.75rem;color:#8b7355;letter-spacing:0.2em;margin-top:8px">加载中…</div></div>';
         }
       })();
     </script>
-    <style>@keyframes il-breath{0%,100%{opacity:.4;transform:scale(.8)}50%{opacity:1;transform:scale(1.2)}}</style>
+    <style>
+      @keyframes il-breath{0%,100%{opacity:.4;transform:scale(.8)}50%{opacity:1;transform:scale(1.2)}}
+      .platform-initial-loader{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:var(--platform-ui-surface,#fff);color:var(--platform-ui-text,#0b0c0e);font-family:system-ui,sans-serif}
+      html[data-system-display-theme="night"] .platform-initial-loader{background:var(--platform-ui-surface,#222529);color:var(--platform-ui-text,#f1f2f4)}
+      .platform-initial-loader [role="status"]{display:grid;justify-items:center;gap:.5rem}
+      .platform-initial-loader span{width:1.5rem;height:1.5rem;border:2px solid #0b0c0e;background:#d5ff00;box-shadow:3px 3px 0 #0b0c0e}
+      .platform-initial-loader strong{font-size:1.5rem}
+      .platform-bootstrap-error{padding:1rem}
+      .platform-bootstrap-error [role="alert"]{width:min(100%,25rem);padding:1.5rem;border:2px solid #0b0c0e;box-shadow:4px 4px 0 #0b0c0e;line-height:1.5}
+      html[data-system-display-theme="night"] .platform-bootstrap-error [role="alert"]{border-color:#8a929d}
+      .platform-bootstrap-error h1{font-size:1.25rem;margin:0;font-weight:700}
+      .platform-bootstrap-error button{min-height:44px;padding:.5rem .75rem;border:2px solid #0b0c0e;background:#d5ff00;color:#0b0c0e;font:inherit;font-weight:700;box-shadow:2px 2px 0 #0b0c0e;cursor:pointer}
+      html[data-system-display-theme="night"] .platform-bootstrap-error button{border-color:#aeb7c2}
+      .platform-bootstrap-error button:hover{background:#c6ee00}
+      .platform-bootstrap-error button:active{background:#b6db00;box-shadow:none}
+      .platform-bootstrap-error button:focus-visible{outline:3px solid var(--platform-ui-focus,#9d0057);outline-offset:2px}
+      html[data-system-display-theme="night"] .platform-bootstrap-error button:focus-visible{outline-color:#d5ff00}
+    </style>
   </div>
   <div id="hud-root"></div>
   <div id="modal-root"></div>

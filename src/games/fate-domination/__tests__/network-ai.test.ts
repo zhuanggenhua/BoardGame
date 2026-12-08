@@ -58,6 +58,25 @@ async function networkAi(seed:string,controllers:Record<string,AiSeatController>
 }
 const controllers:Record<string,AiSeatController>={'0':{type:'human'},'1':{type:'local-ai',minimumActionDelayMs:0},'2':{type:'local-ai',minimumActionDelayMs:0}};
 
+it('真实服务端 AI 用配置延时依次结束战斗并自动结算三个地点后换轮', async () => {
+    const minimumActionDelayMs = 150;
+    await networkAi('fate-online-battle-pacing', {
+        '0': { type: 'local-ai', minimumActionDelayMs }, '1': { type: 'local-ai', minimumActionDelayMs }, '2': { type: 'local-ai', minimumActionDelayMs },
+    }, state => {
+        Object.assign(state.core, { phase: 'battle', currentPlayerId: '0', phaseCompletedPlayerIds: [] });
+        return state;
+    }, async ({ read }) => {
+        await expect.poll(async () => (await read()).core.round, { timeout: 10_000 }).toBe(2);
+        const entries = (await read()).sys.eventStream.entries;
+        const turns = entries.filter(({ event }) => ['FATE_PHASE_PLAYER_FINISHED', 'FATE_BATTLE_RESOLUTION_STARTED'].includes(event.type));
+        expect(turns.map(({ event }) => event.type)).toEqual(['FATE_PHASE_PLAYER_FINISHED', 'FATE_PHASE_PLAYER_FINISHED', 'FATE_BATTLE_RESOLUTION_STARTED']);
+        for (let i = 1; i < turns.length; i++) {
+            expect(turns[i].event.timestamp - turns[i - 1].event.timestamp).toBeGreaterThanOrEqual(minimumActionDelayMs - 15);
+        }
+        expect(entries.filter(({ event }) => event.type === 'LOCATION_RESOLVED')).toHaveLength(3);
+    });
+});
+
 it('正式游戏服 AI 响应海魔放置选择并交还行动权', async () => {
     await networkAi('field-attack-ai-response', { '0': { type: 'human' }, '1': controllers['1'], '2': { type: 'human' } }, (state, random) => {
         const { core } = state;
@@ -127,6 +146,39 @@ it.each([
     });
 }, 30_000);
 
+function prepareFixtureIdentities(
+    state: State,
+    random: RandomFn,
+    identities: ReadonlyArray<readonly [string, string]>,
+    extraRandomSteps = 0,
+) {
+    for (let index = 0; index < extraRandomSteps; index++) random.random();
+    for (const playerId of state.core.turnOrder) {
+        const [masterId, servantId] = identities[Number(playerId)];
+        const result = executePipeline({ domain: FateDominationDomain, systems: engineConfig.systems }, state, {
+            type: 'ADVANCE_PHASE', playerId, payload: { identities: { masterId, servantId } },
+        }, random, ids);
+        expect(result.success, result.error).toBe(true);
+        state = result.state;
+    }
+    return state;
+}
+
+const shirouSaber = ['m_shirou_emiya', 'servant-saber'] as const;
+const shirouRider = ['m_shirou_emiya', 'servant-rider'] as const;
+// 固定旧回归的身份与首轮随机游标，使能力覆盖独立于正式开房的候选池。
+const abilityFixtureRosters: Record<string, ReadonlyArray<readonly [string, string]>> = {
+    'fate-ai-full-roster-168': [shirouSaber, ['m_tokiomi', 'servant-medusa'], ['m_ryuunosuke', 'servant-cu-chulainn']],
+    'fate-ai-full-roster-160': [shirouSaber, ['m_rin', 'servant-medusa'], ['m_iliya', 'servant-cu-chulainn']],
+    'fate-ai-full-roster-536': [shirouSaber, ['m_kayneth', 'servant-cu-chulainn'], ['m_rin', 'servant-hassan']],
+    'fate-ai-full-roster-25': [shirouRider, ['m_kariya', 'servant-archer'], ['m_sakura', 'servant-saber']],
+    'fate-ai-full-roster-355': [shirouRider, ['m_iliya', 'servant-saber'], ['m_sakura', 'servant-caster']],
+};
+
+function prepareAbilityFixtureRoster(seed: string) {
+    return (state: State, random: RandomFn) => prepareFixtureIdentities(state, random, abilityFixtureRosters[seed], 25);
+}
+
 async function finishNetworkFateMatch({ read, stateId, send, client }: NetworkFateMatch, clientId: string, observe?: (state: State) => void) {
     for (let humanCommands = 0; humanCommands < 200; humanCommands++) {
         await expect.poll(async () => {
@@ -137,6 +189,12 @@ async function finishNetworkFateMatch({ read, stateId, send, client }: NetworkFa
         const state = await read();
         observe?.(state);
         if (state.sys.gameover) return state;
+        if (state.core.phase === 'preparation' && state.core.round === 1 && !state.core.phaseCompletedPlayerIds?.includes(clientId)) {
+            const takenServants = new Set(ids.filter(id => id !== clientId).map(id => state.core.players[id].servantId));
+            const servantId = FATE_SERVANTS.find(servant => !takenServants.has(servant.id))!.id;
+            await send('ADVANCE_PHASE', { identities: { masterId: 'm_shirou_emiya', servantId } });
+            continue;
+        }
         await expect.poll(() => client.lastReceivedStateID, { timeout: 10_000 }).toBe(await stateId());
         const visibleState = client.latestState as State;
         const legalActions = buildFateAiLegalActions({ state: visibleState, playerId: clientId });
@@ -150,12 +208,17 @@ async function finishNetworkFateMatch({ read, stateId, send, client }: NetworkFa
     throw new Error('在线测试在 200 次玩家指令内未达到终局');
 }
 
-it.each([false, true])('正式在线房从完整目录为 AI 分配身份，锁定后不重复且暗置从者保密（真人抢先选择同一身份=%s）', async collision => {
+it.each([false, true])('正式在线房只为 AI 分配已实施身份，确认后不重复且暗置从者保密（真人抢先选择同一从者=%s）', async collision => {
     await networkAi('fate-ai-full-roster-181', controllers, undefined, async ({ read, stateId, send, client }) => {
         const initial = (await read()).core;
-        expect([initial.players['1'].servantId, initial.players['2'].servantId]).toEqual(['servant-medusa', 'servant-cu-chulainn']);
-        const owner = collision ? initial.players['1'] : initial.players['0'];
-        const identities = { masterId: owner.masterId, servantId: owner.servantId };
+        const aiPlayers = [initial.players['1'], initial.players['2']];
+        for (const player of aiPlayers) {
+            expect(FATE_MASTERS.find(master => master.id === player.masterId)?.implementationStatus).toBeUndefined();
+            expect(FATE_SERVANTS.find(servant => servant.id === player.servantId)?.implementationStatus).toBeUndefined();
+        }
+        const servantId = collision ? aiPlayers[0].servantId
+            : FATE_SERVANTS.find(servant => aiPlayers.every(player => player.servantId !== servant.id))!.id;
+        const identities = { masterId: 'm_shirou_emiya', servantId };
         await send('ADVANCE_PHASE', { identities });
         await expect.poll(async () => (await read()).core.phase, { timeout: 15_000 }).toBe('outpost');
         const prepared = (await read()).core;
@@ -163,8 +226,10 @@ it.each([false, true])('正式在线房从完整目录为 AI 分配身份，锁�
             expect(new Set(ids.map(id => prepared.players[id][field])).size).toBe(ids.length);
         }
         expect(prepared.players['0']).toMatchObject(identities);
-        expect(prepared.players['2'].servantId).toBe('servant-cu-chulainn');
-        if (!collision) expect(prepared.players['1'].servantId).toBe('servant-medusa');
+        if (!collision) expect(prepared.players['1'].servantId).toBe(aiPlayers[0].servantId);
+        for (const id of ['1', '2']) {
+            expect(FATE_SERVANTS.find(servant => servant.id === prepared.players[id].servantId)?.implementationStatus).toBeUndefined();
+        }
         for (const id of ids) {
             const player = prepared.players[id];
             expect(player.hand).toHaveLength(3);
@@ -189,14 +254,14 @@ it('真实Socket.IO中两个服务端AI与真人席自然多轮至终局，不�
   const rounds=new Set<number>();
   const terminal=await finishNetworkFateMatch(match,'0',state=>{rounds.add(state.core.round);});
   expect(terminal.sys.gameover).toBeTruthy();expect(rounds.size).toBeGreaterThan(1);
- });
+ }, { useLobbySetup: true });
 },60000);
 
 it.each([
     { seed: 'fate-ai-full-roster-168', medusaAbility: 'sc_medusa_np' },
     { seed: 'fate-ai-full-roster-160', medusaAbility: 'sc_medusa_2' },
-])('美杜莎与库·丘林从在线建房自动分配走到终局，实际发动 $medusaAbility 和枪兵宝具', async ({ seed, medusaAbility }) => {
-    await networkAi(seed, controllers, undefined, async match => {
+])('美杜莎与库·丘林在指定身份的在线对局打到终局，实际发动 $medusaAbility 和枪兵宝具', async ({ seed, medusaAbility }) => {
+    await networkAi(seed, controllers, prepareAbilityFixtureRoster(seed), async match => {
         const setup = (await match.read()).core;
         expect([setup.players['1'].servantId, setup.players['2'].servantId]).toEqual(['servant-medusa', 'servant-cu-chulainn']);
         const events = new Map<number, FateDominationEvent>();
@@ -229,15 +294,17 @@ it.each([
             expect(defeats.some(({ payload }) => payload.playerId === '0' && payload.sourceId.startsWith('sc_medusa_2:'))).toBe(true);
             const rides = committed.filter((event): event is FateRidingCardsPlayedEvent => event.type === 'FATE_RIDING_CARDS_PLAYED');
             const paid = rides.find(({ payload }) => payload.playerId === '1' && payload.skillId.startsWith('sc_medusa_1:'));
-            const rush = setup.players['1'].deck.find(card => card.definitionId === 'cardSurveil')!;
+            const medusa = setup.players['1'];
+            const rush = [...medusa.hand, ...medusa.deck].find(card => card.definitionId === 'cardSurveil')!;
             expect(paid?.payload).toMatchObject({ manaSpent: 1, cardIds: expect.arrayContaining([rush.id]) });
             expect(paid?.payload.cardIds).toHaveLength(3);
         }
-    }, { useLobbySetup: true });
+    });
 }, 60_000);
 
-it('库·丘林从正式在线开局付费打出战斗续行，在同一行动阶段免额外费用移至新都', async () => {
-    await networkAi('fate-ai-full-roster-536', controllers, undefined, async match => {
+it('库·丘林从指定身份的在线开局付费打出战斗续行，在同一行动阶段免额外费用移至新都', async () => {
+    const seed = 'fate-ai-full-roster-536';
+    await networkAi(seed, controllers, prepareAbilityFixtureRoster(seed), async match => {
         const lancer = (await match.read()).core.players['1'];
         expect(lancer.servantId).toBe('servant-cu-chulainn');
         const skillId = lancer.skills.find(skill => skill.id.startsWith('sc_cu_2:'))!.id;
@@ -262,7 +329,7 @@ it('库·丘林从正式在线开局付费打出战斗续行，在同一行动�
         expect(committed[movement]).toMatchObject({ payload: { manaSpent: 0, mode: 'effect' } });
         expect(terminal.core.round).toBe(11);
         expect(terminal.core.gameResult?.winner).toBe(lancer.id);
-    }, { useLobbySetup: true });
+    });
 }, 60_000);
 
 it.each([
@@ -276,14 +343,13 @@ it.each([
         windPayments: [{ round: 1, mana: 8, other: 'sc_saber_np' }, { round: 11, mana: 10, other: 'sc_saber_np' }],
         abilities: ['sc_saber_2', 'sc_saber_np'], powers: [['1', 27], ['0', 1]], reward: 8,
     },
-])('阿尔托莉雅从正式在线开局实付风王结界费用，发动后按更新的威力结算（$seed）', async ({
+])('阿尔托莉雅从指定身份的在线开局实付风王结界费用，发动后按更新的威力结算（$seed）', async ({
     seed, saberId, masterId, round, windPayments, abilities, powers, reward,
 }) => {
-    await networkAi(seed, controllers, undefined, async match => {
+    await networkAi(seed, controllers, prepareAbilityFixtureRoster(seed), async match => {
         const { core } = await match.read();
-        expect(core.players[saberId]).toMatchObject({ masterId, servantId: 'servant-saber', hand: [], isRevealed: false });
+        expect(core.players[saberId]).toMatchObject({ masterId, servantId: 'servant-saber', isRevealed: false });
         expect((match.client.latestState as State).core.players[saberId].servantId).toBe('');
-        await match.send('ADVANCE_PHASE', { identities: { masterId: core.players['0'].masterId, servantId: 'servant-rider' } });
 
         const committed = new Map<number, { round: number; event: FateDominationEvent }>();
         let eventRound = 1;
@@ -313,7 +379,7 @@ it.each([
         expect(terminal.core.round).toBe(11);
         expect(terminal.core.gameResult).toMatchObject({ winner: saberId, victoryCondition: 'excalibur' });
         expect((match.client.latestState as State).core.players[saberId].servantId).toBe('servant-saber');
-    }, { useLobbySetup: true });
+    });
 }, 60_000);
 
 it.each([
@@ -324,7 +390,9 @@ it.each([
     const clientId = '1';
     await networkAi(seed, {
         [saberId]: controllers['1'], [clientId]: controllers['0'], '2': controllers['2'],
-    }, undefined, async match => {
+    }, (state, random) => prepareFixtureIdentities(state, random, [
+        shirouSaber, ['m_shinji', 'servant-heracles'], ['m_kariya', 'servant-gilgamesh'],
+    ]), async match => {
         const initial = await match.read();
         const saber = initial.core.players[saberId];
         expect(saber.servantId).toBe('servant-saber');
@@ -575,7 +643,6 @@ it('真实联网E12先等待真人，再由AI选择自己选项，全部完成�
   state.core.eventDeck=FATE_EVENTS.filter(card=>![objective.id,other.id].includes(card.id));state.core.eventDiscard=[];state.core.eventDeckCount=state.core.eventDeck.length;
   const apply=(command:Command)=>{const result=executePipeline({domain:FateDominationDomain,systems:engineConfig.systems},state,command,random,ids);expect(result.success,result.error).toBe(true);state=result.state;};
   for(const playerId of ids)apply({type:'ADVANCE_PHASE',playerId,payload:{}});
-  for(const locationId of ['miyama','shinto','recon'])apply({type:'RESOLVE_LOCATION',playerId:state.core.currentPlayerId,payload:{locationId}});
   return state;
  },async({read,send})=>{
   const before=await read();const beforePrompt=getCurrentInteractionSummary(before);expect(beforePrompt.playerId).toBe('0');

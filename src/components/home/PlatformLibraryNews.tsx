@@ -1,5 +1,7 @@
 import { useQueries } from '@tanstack/react-query';
+import { motion, useReducedMotion } from 'framer-motion';
 import { useEffect, useId, useRef, useState } from 'react';
+import { PLATFORM_EASE } from '../common/ui/motion';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, X } from 'lucide-react';
 import type { GameConfig } from '../../config/games.config';
@@ -23,6 +25,7 @@ function extractNewsSummary(content: string): string {
 export function PlatformLibraryNews({ games }: { games: readonly GameConfig[] }) {
     const { t, i18n } = useTranslation('lobby');
     const mobile = useMobileViewport();
+    const reduced = useReducedMotion();
     const [expandedOverride, setExpanded] = useState<boolean | null>(null);
     const expanded = expandedOverride ?? !mobile;
     const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -77,12 +80,12 @@ export function PlatformLibraryNews({ games }: { games: readonly GameConfig[] })
             </div>
             <div className="platform-library-news-controls">
                 {expanded && items.length > 1 && <nav aria-label={t('platform.newsNavigation', { defaultValue: '切换动态' })}>
-                    <button type="button" aria-label={t('platform.previousNews', { defaultValue: '上一条动态' })} onClick={() => shift(-1)}><ChevronLeft size={16}/></button>
-                    <button type="button" aria-label={t('platform.nextNews', { defaultValue: '下一条动态' })} onClick={() => shift(1)}><ChevronRight size={16}/></button>
+                    <button type="button" className="platform-ui-btn platform-ui-btn--surface platform-ui-close" aria-label={t('platform.previousNews', { defaultValue: '上一条动态' })} onClick={() => shift(-1)}><ChevronLeft size={16}/></button>
+                    <button type="button" className="platform-ui-btn platform-ui-btn--surface platform-ui-close" aria-label={t('platform.nextNews', { defaultValue: '下一条动态' })} onClick={() => shift(1)}><ChevronRight size={16}/></button>
                 </nav>}
                 <button
                     type="button"
-                    className="platform-library-news-toggle"
+                    className="platform-ui-btn platform-ui-btn--surface platform-library-news-toggle"
                     aria-label={newsLabel}
                     aria-expanded={expanded}
                     aria-controls={`${contentId}-track`}
@@ -97,9 +100,14 @@ export function PlatformLibraryNews({ games }: { games: readonly GameConfig[] })
                 </button>
             </div>
         </div>
-        {expanded && <div className="platform-library-news-body">
+        {expanded && <motion.div
+            className="platform-library-news-body"
+            initial={reduced ? false : { opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: reduced ? 0.01 : 0.2, ease: PLATFORM_EASE }}
+        >
             {pendingNames && <p role="status">{t('platform.newsLoadingGames', { games: pendingNames, defaultValue: `正在加载：${pendingNames}` })}</p>}
-            {failedNames && <p role="alert">{t('platform.newsFailedGames', { games: failedNames, defaultValue: `未能加载动态：${failedNames}` })} <button type="button" onClick={() => {
+            {failedNames && <p role="alert">{t('platform.newsFailedGames', { games: failedNames, defaultValue: `未能加载动态：${failedNames}` })} <button type="button" className="platform-ui-btn platform-ui-btn--surface" onClick={() => {
                 for (const result of results) if (result.isError) void result.refetch();
             }}>{t('platform.retry', { defaultValue: '重试' })}</button></p>}
             {!items.length && results.every(result => result.isSuccess) && <p className="platform-library-news-empty">{t('leaderboard.changelogEmpty')}</p>}
@@ -129,10 +137,10 @@ export function PlatformLibraryNews({ games }: { games: readonly GameConfig[] })
                     );
                 })}
             </div>
-        </div>}
+        </motion.div>}
         <dialog aria-labelledby={`${contentId}-title`} ref={dialog} className="platform-news-dialog" onCancel={() => setSelectedId(null)} onClose={() => setSelectedId(null)} onClick={event => { if (event.target === event.currentTarget) { dialog.current?.close(); setSelectedId(null); } }}>
             {selected && <div className="platform-news-dialog-panel">
-                <header><div>{!selected.title.toLocaleLowerCase().includes(resolveGameDisplayName(selected.game, t).toLocaleLowerCase()) && <small>{resolveGameDisplayName(selected.game, t)}</small>}<h2 id={`${contentId}-title`}>{selected.title}</h2></div><button type="button" aria-label={t('platform.closeNews', { defaultValue: '关闭动态详情' })} onClick={() => { dialog.current?.close(); setSelectedId(null); }}><X size={22}/></button></header>
+                <header><div>{!selected.title.toLocaleLowerCase().includes(resolveGameDisplayName(selected.game, t).toLocaleLowerCase()) && <small>{resolveGameDisplayName(selected.game, t)}</small>}<h2 id={`${contentId}-title`}>{selected.title}</h2></div><button type="button" className="platform-ui-btn platform-ui-btn--surface platform-ui-close" aria-label={t('platform.closeNews', { defaultValue: '关闭动态详情' })} onClick={() => { dialog.current?.close(); setSelectedId(null); }}><X size={22}/></button></header>
                 <div className="platform-news-dialog-content"><GameChangelogContent content={selected.content}/></div>
             </div>}
         </dialog>

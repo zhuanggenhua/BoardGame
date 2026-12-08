@@ -90,7 +90,11 @@ function prepareSeatedPlayers(core: FateDominationCore, opponentId: string) {
 function prepareBattle({ core }: FateState, attacker = '0', opponentId = 'servant-medusa') {
   prepareSeatedPlayers(core, opponentId);
   core.phase = 'battle';
-  core.battleResolution = { frameId: 'fate-fgo-evidence', round: core.round, locationIds: ['miyama', 'shinto', 'recon'], resolvedLocationIds: [], step: 'locations' };
+  core.turnOrder = ['2', '0', '1'];
+  core.phaseCompletedPlayerIds = ['2', '1'];
+  core.currentPlayerId = '0';
+  core.currentTurnIndex = 1;
+  delete core.battleResolution;
   const player = core.players[attacker];
   const card = player.deck.find(item => item.definitionId === 'cardB1')!;
   player.hand = [card];
@@ -120,13 +124,13 @@ test('代表态真实地点结算播放胜者攻击和对手受击，结算不�
   await expect(battle).toBeHidden({ timeout: 15000 });
   await page.screenshot({ path: testInfo.outputPath('战斗后.png') });
   const after = await fgoEvidenceSnapshot(page, read);
-  expect(after.authoritative.resolvedLocations).toContain('miyama');
-  await writeFgoEvidence(page, testInfo, { chainId: 'saber-medusa', action: '点击牌桌主操作结算深山町',
-    outcome: '胜者攻击与对手受击演出播放后退场，行动入口保持可用', before, after,
+  expect((await read()).core.round).toBe(2);
+  await writeFgoEvidence(page, testInfo, { chainId: 'saber-medusa', action: '点击牌桌主操作结束战斗并自动结算深山町',
+    outcome: '胜者攻击与对手受击演出播放后自动进入下一轮，行动入口保持可用', before, after,
     assertions: [{ name: '演出出现', actual: during.visible.battleVisible, expected: true },
       { name: '演出退场', actual: after.visible.battleVisible, expected: false },
       { name: '行动仍可用', actual: during.visible.actionEnabled, expected: true },
-      { name: '地点已结算', actual: after.authoritative.resolvedLocations.includes('miyama'), expected: true }],
+      { name: '已进入下一轮准备', actual: after.authoritative.phase, expected: 'preparation' }],
     screenshots: [{ file: '战斗前.png', id: 'saber-medusa-before', change: 'interaction-mode' },
       { file: '战斗过程.png', id: 'saber-medusa-motion', change: 'animation-phase' },
       { file: '战斗后.png', id: 'saber-medusa-after', change: 'interaction-mode' }] });
@@ -142,7 +146,7 @@ test('素材下载尚未响应时，代表态地点结算仍能继续', async ({
   const action = page.getByTestId('fate-domination-primary-action');
   await expect(action).toBeEnabled();
   await action.click();
-  await expect.poll(async () => (await read()).core.resolvedLocations.includes('miyama')).toBe(true);
+  await expect.poll(async () => (await read()).core.round).toBe(2);
   await expect(action).toBeEnabled();
   await expect(page.getByTestId('fate-fgo-battle')).toHaveCount(0);
   await Promise.all(pending.map(route => route.abort().catch(() => {})));
@@ -188,19 +192,18 @@ for (const attacker of [
   const during = await fgoEvidenceSnapshot(page, read);
   await expect(battle.locator('.fd-fgo-battle-canvas canvas')).toHaveCount(1);
   await expectBattleAligned(page);
-  await expect.poll(async () => (await read()).core.resolvedResults
-    .find(result => result.playerId === '1' && result.locationId === 'miyama')?.status).toBe('representative-win');
   await expect(battle.locator('canvas[data-fgo-fx="hit-spark"]')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath(`${attacker.name}攻击过程.png`) });
   await expect(action).toBeEnabled();
   await expect(battle).toBeHidden({ timeout: 15000 });
   await page.screenshot({ path: testInfo.outputPath(`${attacker.name}战斗后.png`) });
   const after = await fgoEvidenceSnapshot(page, read);
-  await writeFgoEvidence(page, testInfo, { chainId: attacker.chainId, action: `点击牌桌主操作结算${attacker.name}胜出的地点`,
-    outcome: `${attacker.name}攻击与对手受击演出播放后退场`, before, after,
+  expect((await read()).core.round).toBe(2);
+  await writeFgoEvidence(page, testInfo, { chainId: attacker.chainId, action: `点击牌桌主操作结束战斗并自动结算${attacker.name}胜出的地点`,
+    outcome: `${attacker.name}攻击与对手受击演出播放后自动退场并进入第 2 回合`, before, after,
     assertions: [{ name: '演出出现', actual: during.visible.battleVisible, expected: true },
       { name: '演出退场', actual: after.visible.battleVisible, expected: false },
-      { name: '地点已结算', actual: after.authoritative.resolvedLocations.includes('miyama'), expected: true }],
+      { name: '已进入下一轮准备', actual: after.authoritative.phase, expected: 'preparation' }],
     screenshots: [{ file: `${attacker.name}攻击过程.png`, id: `${attacker.chainId}-motion`, change: 'animation-phase' },
       { file: `${attacker.name}战斗后.png`, id: `${attacker.chainId}-after`, change: 'interaction-mode' }] });
 });
@@ -269,17 +272,12 @@ for (const skip of [false, true]) test(skip ? '代表态可跳过宝具并继续
       await expect.poll(() => (client.latestState as FateState | undefined)?.core.currentPlayerId).toBe(playerID);
       expect(client.sendCommand('ADVANCE_PHASE', {})).toBe(true);
     }
-    const activeNoble = skill.and(page.locator('[data-card-zone="active-skill"]'));
-    await activeNoble.click();
+    await skill.click();
     await expect.poll(async () => (await read()).core.players['0'].usedAbilityIds).toContain(fateAbilityUsageKey(nobleId, 'battle'));
-    await expect(activeNoble).toBeDisabled();
     await action.click();
-    await expect.poll(async () => (await read()).core.battleResolution?.step).toBe('locations');
   } finally {
     peers.forEach(client => client.disconnect());
   }
-  await expect(action).toBeEnabled();
-  await action.click();
   await expect(noble).toBeVisible({ timeout: 15000 });
   await expect(noble.locator('canvas')).toHaveCount(1);
   if (skip) {
@@ -288,17 +286,12 @@ for (const skip of [false, true]) test(skip ? '代表态可跳过宝具并继续
     await page.screenshot({ path: testInfo.outputPath('宝具跳过入口.png') });
     await noble.getByRole('button', { name: /^(跳过|Skip)$/ }).click();
     await expect(noble).toBeHidden();
-    await expect(action).toBeEnabled();
-    await expect(action).toHaveAccessibleName(/结算新都|Resolve Shinto/i);
-    await action.click();
-    await expect(action).toHaveAccessibleName(/结算侦察|Resolve Recon/i);
-    await action.click();
     await expect.poll(async () => (await read()).core.gameResult?.winner).toBe('0');
     const final = (await read()).core.gameResult!;
     expect(final.scores?.['0']).toBeLessThan(final.scores?.['1'] ?? 0);
     expect(final.victoryCondition).toBe('excalibur');
     const result = page.getByRole('region', { name: '圣杯战争结果' });
-    await expect(result.getByText('「誓约胜利之剑」生效，赢得第 11 天的战斗即可获胜。', { exact: true })).toBeVisible();
+    await expect(result.getByText('「誓约胜利之剑」生效，赢得第 11 天的战斗即可获胜。', { exact: true })).toBeVisible({ timeout: 30000 });
     expect(await playedSounds()).toEqual([]);
     await page.screenshot({ path: testInfo.outputPath('第十一天宝具获胜终局.png') });
     return;
@@ -315,7 +308,7 @@ for (const skip of [false, true]) test(skip ? '代表态可跳过宝具并继续
   expect(presentation.height / presentation.viewportHeight).toBeGreaterThan(0.95);
   expect(presentation.pointerEvents).toBe('none');
   expect(presentation.alpha).toBe(true);
-  await expect(action).toBeEnabled();
+  await expect.poll(async () => (await read()).core.round).toBe(10);
   await waitForNobleTime(page, 2.5);
   expect(await playedSounds()).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('宝具释放过程.png') });
@@ -331,12 +324,12 @@ for (const skip of [false, true]) test(skip ? '代表态可跳过宝具并继续
   expect(await playedSounds()).toEqual([beamCue]);
   await page.screenshot({ path: testInfo.outputPath('宝具演出后.png') });
   const after = await fgoEvidenceSnapshot(page, read);
-  await writeFgoEvidence(page, testInfo, { chainId: 'saber-noble', action: '确认攻击，战斗阶段发动誓约胜利之剑并结算深山町',
-    outcome: '誓约胜利之剑演出播放后退场，行动入口保持可用', before, after,
+  await writeFgoEvidence(page, testInfo, { chainId: 'saber-noble', action: '确认攻击，战斗阶段发动誓约胜利之剑并结束战斗自动结算',
+    outcome: '誓约胜利之剑演出播放时权威回合已推进且不拦截操作，退场后继续下一轮', before, after,
     assertions: [{ name: '宝具出现', actual: during.visible.nobleVisible, expected: true },
       { name: '宝具退场', actual: after.visible.nobleVisible, expected: false },
       { name: '地点演出退场', actual: after.visible.battleVisible, expected: false },
-      { name: '行动仍可用', actual: during.visible.actionEnabled, expected: true }],
+      { name: '不等待演出已推进', actual: during.authoritative.phase, expected: 'preparation' }],
     screenshots: [{ file: '宝具确认前.png', id: 'saber-noble-before', change: 'interaction-mode' },
       { file: '宝具释放过程.png', id: 'saber-noble-release', change: 'animation-phase' },
       { file: '宝具光束过程.png', id: 'saber-noble-beam', change: 'animation-phase' },

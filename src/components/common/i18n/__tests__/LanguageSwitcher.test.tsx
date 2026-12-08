@@ -18,7 +18,8 @@ describe('平台语言切换', () => {
         expect(menu?.querySelector('.underline-center')).toBeNull();
         expect(screen.getByRole('button', { name: 'English' })).toBeTruthy();
         expect(screen.getByRole('button', { name: '中文' }).getAttribute('aria-pressed')).toBe('true');
-        expect(screen.getByRole('button', { name: '中文' }).textContent).toContain('✓');
+        expect(menu?.querySelectorAll('.platform-language-selected')).toHaveLength(1);
+        expect(screen.getByRole('button', { name: '中文' }).querySelector('.platform-language-selected')).toHaveTextContent('✓');
     });
 
     it('经典入口仍显示语言标签', () => {

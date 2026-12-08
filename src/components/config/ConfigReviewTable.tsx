@@ -1,3 +1,4 @@
+import './platform-config-review.css';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, MoveHorizontal, PencilLine, Search, Send, Trash2 } from 'lucide-react';
 import { FeedbackModal } from '../system/FeedbackModal';
@@ -160,13 +161,13 @@ function ConfigEditableCell<TRow extends ConfigReviewBaseRow, TFieldKey extends 
   }, [isEditing]);
 
   if (!applicable) {
-    return <span className="block min-h-[30px] text-[#9b7a5e]/55">—</span>;
+    return <span className="block min-h-[30px] text-[var(--platform-ui-text)]">—</span>;
   }
 
   if (definition.editable === false) {
     return (
       <span
-        className={pendingEdit ? 'font-semibold text-[#7b2f12]' : 'text-[#3f2718]'}
+        className={pendingEdit ? 'font-semibold text-[var(--platform-ui-text)]' : 'text-[var(--platform-ui-text)]'}
         title={definition.valueKind}
       >
         {displayText || labels.emptyCell}
@@ -187,8 +188,8 @@ function ConfigEditableCell<TRow extends ConfigReviewBaseRow, TFieldKey extends 
         value={draft}
         aria-label={fieldKey}
         className={[
-          'h-8 w-full rounded-[4px] border bg-[#fffaf0] px-2 text-[11px] font-semibold text-[#301a0e] outline-none focus:ring-2 focus:ring-[#6b4328]/20',
-          pendingEdit?.error ? 'border-red-700 text-red-800 ring-1 ring-red-700/25' : 'border-[#8f6642]/35',
+          'h-8 w-full rounded-[4px] border bg-[var(--platform-ui-surface)] px-2 text-[11px] font-semibold text-[var(--platform-ui-text)] outline-none focus:ring-2 focus:ring-[#6b4328]/20',
+          pendingEdit?.error ? 'border-red-700 text-red-800 ring-1 ring-red-700/25' : 'border-[var(--platform-ui-control-border)]',
         ].join(' ')}
         placeholder={labels.emptyCell}
         title={editText || labels.emptyCell}
@@ -215,8 +216,8 @@ function ConfigEditableCell<TRow extends ConfigReviewBaseRow, TFieldKey extends 
       type="button"
       className={[
         'group flex min-h-[30px] w-full items-center justify-between gap-1 rounded-[4px] px-1.5 text-left text-[11px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b4328]/25',
-        pendingEdit?.error ? 'bg-red-100 text-red-800' : pendingEdit ? 'bg-[#e4c27d]/45 text-[#301a0e]' : 'text-[#3f2718]',
-        'hover:bg-[#efe0bd]',
+        pendingEdit?.error ? 'bg-red-100 text-red-800' : pendingEdit ? 'config-review-pending' : 'text-[var(--platform-ui-text)]',
+        'hover:bg-[var(--platform-ui-surface)]',
       ].join(' ')}
       title={pendingEdit?.error ?? `${displayText || labels.emptyCell} · ${labels.rawValueLabel}: ${currentDisplayText || labels.emptyCell} · ${labels.cellEditHint}`}
       aria-label={`${fieldKey}：${labels.cellEditHint}`}
@@ -233,7 +234,7 @@ function ConfigEditableCell<TRow extends ConfigReviewBaseRow, TFieldKey extends 
       }}
       data-testid={testId}
     >
-      <span className={['block min-w-0 whitespace-pre-wrap break-words', displayText ? '' : 'text-[#9b7a5e]/58'].join(' ')}>
+      <span className={['block min-w-0 whitespace-pre-wrap break-words', displayText ? '' : 'text-[var(--platform-ui-text)]'].join(' ')}>
         {displayText || labels.emptyCell}
       </span>
       {pendingEdit ? <PencilLine aria-hidden="true" className="h-3 w-3 shrink-0 opacity-70" /> : null}
@@ -350,14 +351,14 @@ export function ConfigReviewTable<TRow extends ConfigReviewBaseRow, TFieldKey ex
   const minTableWidth = columns.reduce((total, column) => total + (column.minWidth ?? (column.key === 'image' ? 70 : 112)), 0);
 
   return (
-    <main className="h-screen overflow-hidden bg-[#1d130c] bg-[radial-gradient(circle_at_top_left,_rgba(190,137,75,0.24),_transparent_34%),linear-gradient(180deg,_#2b1b11_0%,_#120c08_100%)] px-[clamp(12px,2.1vw,30px)] py-[clamp(12px,1.8vw,24px)] font-serif text-[#3f2718]">
-      <div className="mx-auto flex h-[calc(100vh-48px)] min-w-0 max-w-[1760px] flex-col rounded-[10px] border border-[#8f6642]/52 bg-[#ead8b8] shadow-[0_28px_80px_rgba(0,0,0,0.42)]">
-        <header className="border-b border-[#8f6642]/32 bg-[#f3e5ca] px-[clamp(14px,2vw,28px)] py-2.5">
+    <main className="config-review-page h-screen overflow-hidden bg-[var(--platform-ui-surface)]  px-[clamp(12px,2.1vw,30px)] py-[clamp(12px,1.8vw,24px)] font-sans text-[var(--platform-ui-text)]">
+      <div className="mx-auto flex h-[calc(100vh-48px)] min-w-0 max-w-[1760px] flex-col rounded-[10px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] shadow-[0_28px_80px_rgba(0,0,0,0.42)]">
+        <header className="border-b border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] px-[clamp(14px,2vw,28px)] py-2.5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 flex-wrap items-center gap-3">
               <button
                 type="button"
-                className="inline-flex min-h-[34px] items-center gap-2 rounded-[4px] border border-[#8f6642]/42 bg-[#4b2c18] px-3 text-xs font-bold text-[#f1dab3] transition hover:text-[#fff0ce]"
+                className="inline-flex min-h-[34px] items-center gap-2 rounded-[4px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] px-3 text-xs font-bold text-[var(--platform-ui-text)] transition hover:text-[var(--platform-ui-text)]"
                 onClick={onBack}
                 data-testid={`${testIdPrefix}-back-button`}
               >
@@ -365,29 +366,29 @@ export function ConfigReviewTable<TRow extends ConfigReviewBaseRow, TFieldKey ex
                 {labels.back}
               </button>
               <div className="min-w-0">
-                <h1 className="text-[clamp(24px,2.8vw,38px)] font-bold leading-none text-[#301a0e]">{title}</h1>
-                {description ? <p className="mt-1 max-w-4xl text-xs leading-5 text-[#6d4d34]">{description}</p> : null}
+                <h1 className="text-[clamp(24px,2.8vw,38px)] font-bold leading-none text-[var(--platform-ui-text)]">{title}</h1>
+                {description ? <p className="mt-1 max-w-4xl text-xs leading-5 text-[var(--platform-ui-text)]">{description}</p> : null}
               </div>
             </div>
-            <div className="text-right text-xs font-semibold leading-5 text-[#6d4d34]" title={configVersion}>
+            <div className="text-right text-xs font-semibold leading-5 text-[var(--platform-ui-text)]" title={configVersion}>
               {formatVersion(configVersion)} · {searchedRows.length}/{rows.length}
             </div>
           </div>
 
           <div className="mt-2 grid min-w-0 gap-2 xl:grid-cols-[minmax(260px,1fr)_auto]">
             <label className="relative block">
-              <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7b5a40]" />
+              <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--platform-ui-text)]" />
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                className="h-10 w-full rounded-[4px] border border-[#8f6642]/40 bg-[#fff6df] pl-10 pr-3 text-sm font-semibold text-[#301a0e] outline-none placeholder:text-[#8a6444]/70 focus:ring-2 focus:ring-[#6b4328]/20"
+                className="h-10 w-full rounded-[4px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] pl-10 pr-3 text-sm font-semibold text-[var(--platform-ui-text)] outline-none placeholder:text-[var(--platform-ui-text)] focus:ring-2 focus:ring-[#6b4328]/20"
                 placeholder={labels.searchPlaceholder}
                 data-testid={`${testIdPrefix}-search`}
               />
             </label>
             <div className="flex w-full min-w-0 flex-wrap items-center justify-start gap-2 xl:w-auto xl:justify-end">
               <div className="max-w-full shrink-0">{filters}</div>
-              <span className="max-w-full px-1 text-xs font-semibold leading-5 text-[#4b2c18] sm:whitespace-nowrap" data-testid={`${testIdPrefix}-pending-count`}>
+              <span className="max-w-full px-1 text-xs font-semibold leading-5 text-[var(--platform-ui-text)] sm:whitespace-nowrap" data-testid={`${testIdPrefix}-pending-count`}>
                 {labels.pendingCount(pendingEditList.length)}
               </span>
               {invalidEditCount > 0 ? (
@@ -398,7 +399,7 @@ export function ConfigReviewTable<TRow extends ConfigReviewBaseRow, TFieldKey ex
               <button
                 type="button"
                 disabled={pendingEditList.length === 0}
-                className="inline-flex min-h-[34px] items-center gap-1 rounded-[4px] border border-[#8f6642]/38 bg-[#fff7df] px-2.5 text-xs font-bold text-[#4b2c18] transition hover:bg-[#f9edcf] disabled:cursor-not-allowed disabled:opacity-45"
+                className="inline-flex min-h-[34px] items-center gap-1 rounded-[4px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] px-2.5 text-xs font-bold text-[var(--platform-ui-text)] transition hover:bg-[var(--platform-ui-surface)] disabled:cursor-not-allowed disabled:opacity-45"
                 onClick={() => setPendingEdits({})}
                 data-testid={`${testIdPrefix}-clear-edits`}
               >
@@ -408,7 +409,7 @@ export function ConfigReviewTable<TRow extends ConfigReviewBaseRow, TFieldKey ex
               <button
                 type="button"
                 disabled={validPendingEdits.length === 0 || invalidEditCount > 0}
-                className="inline-flex min-h-[34px] items-center gap-2 rounded-[4px] border border-[#3f2718]/45 bg-[#4b2c18] px-3 text-xs font-bold text-[#f5ddb4] shadow-[0_3px_8px_rgba(75,44,24,0.18)] transition hover:bg-[#321c0e] disabled:cursor-not-allowed disabled:opacity-45"
+                className="inline-flex min-h-[34px] items-center gap-2 rounded-[4px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] px-3 text-xs font-bold text-[var(--platform-ui-text)] shadow-[0_3px_8px_rgba(75,44,24,0.18)] transition hover:bg-[var(--platform-ui-surface)] disabled:cursor-not-allowed disabled:opacity-45"
                 onClick={() => setIsFeedbackOpen(true)}
                 data-testid={`${testIdPrefix}-submit-edits`}
               >
@@ -422,30 +423,30 @@ export function ConfigReviewTable<TRow extends ConfigReviewBaseRow, TFieldKey ex
         <section className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-[clamp(8px,1.2vw,16px)]">
           {leadingContent}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] bg-[#fff1cf]/62 px-3 py-1.5 text-xs font-semibold text-[#5e3d27]">
-            <span className="inline-flex items-center gap-2 text-[#4b2c18]" data-testid={`${testIdPrefix}-horizontal-scroll-hint`}>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] bg-[var(--platform-ui-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--platform-ui-text)]">
+            <span className="inline-flex items-center gap-2 text-[var(--platform-ui-text)]" data-testid={`${testIdPrefix}-horizontal-scroll-hint`}>
               <MoveHorizontal aria-hidden="true" className="h-4 w-4" />
               {labels.horizontalScrollPrimary}
             </span>
-            <span className="text-[#7b5a40]">{labels.horizontalScrollSecondary}</span>
+            <span className="text-[var(--platform-ui-text)]">{labels.horizontalScrollSecondary}</span>
           </div>
 
           <div className="relative min-h-0 flex-1">
             <div
               ref={tableScrollerRef}
-              style={{ scrollbarGutter: 'stable both-edges', scrollbarWidth: 'auto', scrollbarColor: '#6b4328 #ead8b8' }}
-              className="h-full min-h-0 overflow-x-scroll overflow-y-auto rounded-[8px] border border-[#8f6642]/35 bg-[#fff3d7] shadow-inner"
+              style={{ scrollbarGutter: 'stable both-edges', scrollbarWidth: 'auto', scrollbarColor: 'var(--platform-ui-control-border) var(--platform-ui-surface)' }}
+              className="h-full min-h-0 overflow-x-scroll overflow-y-auto rounded-[8px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] shadow-inner"
               data-testid={`${testIdPrefix}-table`}
             >
               <table className="w-full border-separate border-spacing-0 text-left text-xs" style={{ minWidth: minTableWidth }}>
-                <thead className="sticky top-0 z-10 bg-[#3f2718] text-[#f3e3c3] shadow-[0_2px_0_rgba(0,0,0,0.12)]">
+                <thead className="sticky top-0 z-10 bg-[var(--platform-ui-surface)] text-[var(--platform-ui-text)] shadow-[0_2px_0_rgba(0,0,0,0.12)]">
                   <tr>
                     {columns.map((column) => (
                       <th
                         key={column.key}
                         className={[
                           'whitespace-nowrap px-2 py-2 text-[11px] font-bold uppercase tracking-[0.08em]',
-                          column.sticky ? 'sticky left-0 z-[12] bg-[#3f2718] shadow-[2px_0_0_rgba(143,102,66,0.18)]' : '',
+                          column.sticky ? 'sticky left-0 z-[12] bg-[var(--platform-ui-surface)] shadow-[2px_0_0_rgba(143,102,66,0.18)]' : '',
                           column.widthClass ?? '',
                         ].join(' ')}
                         style={column.minWidth ? { minWidth: column.minWidth, width: column.minWidth } : undefined}
@@ -457,7 +458,7 @@ export function ConfigReviewTable<TRow extends ConfigReviewBaseRow, TFieldKey ex
                 </thead>
                 <tbody>
                   {pagedRows.map((row, rowIndex) => {
-                    const rowBackgroundClass = (pageStartIndex + rowIndex) % 2 === 0 ? 'bg-[#fff9e9]' : 'bg-[#f7e6c6]';
+                    const rowBackgroundClass = (pageStartIndex + rowIndex) % 2 === 0 ? 'bg-[var(--platform-ui-surface)]' : 'bg-[var(--platform-ui-surface)]';
                     return (
                       <tr key={row.rowId}>
                         {columns.map((column) => {
@@ -502,7 +503,7 @@ export function ConfigReviewTable<TRow extends ConfigReviewBaseRow, TFieldKey ex
                             <td
                               key={`${row.rowId}:${column.key}`}
                               className={[
-                                'border-t border-[#8f6642]/18 px-2 py-0.5 align-middle',
+                                'border-t border-[var(--platform-ui-control-border)] px-2 py-0.5 align-middle',
                                 rowBackgroundClass,
                                 column.sticky ? 'sticky left-0 z-[2] shadow-[2px_0_0_rgba(143,102,66,0.18)]' : '',
                                 column.widthClass ?? '',
@@ -519,10 +520,10 @@ export function ConfigReviewTable<TRow extends ConfigReviewBaseRow, TFieldKey ex
                 </tbody>
               </table>
             </div>
-            <div aria-hidden="true" className="pointer-events-none absolute bottom-2 right-[1px] top-2 w-10 rounded-r-[8px] bg-gradient-to-l from-[#fff3d7] via-[#fff3d7]/80 to-transparent" />
+            <div aria-hidden="true" className="pointer-events-none absolute bottom-2 right-[1px] top-2 w-10 rounded-r-[8px] bg-gradient-to-l from-[var(--platform-ui-surface)] via-[var(--platform-ui-surface)] to-transparent" />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#8f6642]/24 bg-[#f8e8c3]/82 px-3 py-2 text-xs font-semibold text-[#5e3d27]" data-testid={`${testIdPrefix}-pagination`}>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] px-3 py-2 text-xs font-semibold text-[var(--platform-ui-text)]" data-testid={`${testIdPrefix}-pagination`}>
             <span data-testid={`${testIdPrefix}-visible-range`}>{labels.visibleRange(pageRangeStart, pageRangeEnd, searchedRows.length)}</span>
             <div className="flex flex-wrap items-center gap-2">
               <label className="flex items-center gap-1">
@@ -530,20 +531,20 @@ export function ConfigReviewTable<TRow extends ConfigReviewBaseRow, TFieldKey ex
                 <select
                   value={pageSize}
                   onChange={(event) => setPageSize(Number(event.target.value))}
-                  className="h-8 rounded-[4px] border border-[#8f6642]/35 bg-[#fff6df] px-2 text-xs font-bold text-[#301a0e] outline-none focus:ring-2 focus:ring-[#6b4328]/20"
+                  className="h-8 rounded-[4px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] px-2 text-xs font-bold text-[var(--platform-ui-text)] outline-none focus:ring-2 focus:ring-[#6b4328]/20"
                   data-testid={`${testIdPrefix}-page-size`}
                 >
                   {pageSizeOptions.map((option) => <option key={option} value={option}>{option}</option>)}
                 </select>
               </label>
-              <span className="rounded-[4px] border border-[#8f6642]/22 bg-[#fff6df] px-2 py-1 text-[#301a0e]" data-testid={`${testIdPrefix}-page-status`}>
+              <span className="rounded-[4px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] px-2 py-1 text-[var(--platform-ui-text)]" data-testid={`${testIdPrefix}-page-status`}>
                 {labels.pageStatus(safeCurrentPage, totalPages)}
               </span>
               <button
                 type="button"
                 disabled={safeCurrentPage <= 1}
                 onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
-                className="min-h-[32px] rounded-[4px] border border-[#8f6642]/38 bg-[#fff7df] px-2.5 text-[#4b2c18] transition hover:bg-[#f9edcf] disabled:cursor-not-allowed disabled:opacity-45"
+                className="min-h-[32px] rounded-[4px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] px-2.5 text-[var(--platform-ui-text)] transition hover:bg-[var(--platform-ui-surface)] disabled:cursor-not-allowed disabled:opacity-45"
                 data-testid={`${testIdPrefix}-prev-page`}
               >
                 {labels.previousPage}
@@ -552,14 +553,14 @@ export function ConfigReviewTable<TRow extends ConfigReviewBaseRow, TFieldKey ex
                 type="button"
                 disabled={safeCurrentPage >= totalPages}
                 onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
-                className="min-h-[32px] rounded-[4px] border border-[#8f6642]/38 bg-[#fff7df] px-2.5 text-[#4b2c18] transition hover:bg-[#f9edcf] disabled:cursor-not-allowed disabled:opacity-45"
+                className="min-h-[32px] rounded-[4px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] px-2.5 text-[var(--platform-ui-text)] transition hover:bg-[var(--platform-ui-surface)] disabled:cursor-not-allowed disabled:opacity-45"
                 data-testid={`${testIdPrefix}-next-page`}
               >
                 {labels.nextPage}
               </button>
             </div>
           </div>
-          {footerNotice ? <div className="rounded-[6px] border border-[#8f6642]/24 bg-[#f8e8c3]/82 px-3 py-2 text-xs leading-5 text-[#6b4b35]">{footerNotice}</div> : null}
+          {footerNotice ? <div className="rounded-[6px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] px-3 py-2 text-xs leading-5 text-[var(--platform-ui-text)]">{footerNotice}</div> : null}
         </section>
       </div>
 

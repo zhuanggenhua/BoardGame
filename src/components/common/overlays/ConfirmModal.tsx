@@ -1,5 +1,5 @@
 import { PlatformButton, PlatformDialogShell } from '../ui';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { twMerge } from 'tailwind-merge';
 import { useTranslation } from 'react-i18next';
 import { ModalBase } from './ModalBase';
@@ -28,6 +28,7 @@ interface ConfirmModalProps {
     onCancel: () => void;
     isLoading?: boolean;
     tone?: ConfirmTone;
+    variant?: 'lime-3d' | 'danger';
     theme?: Partial<ConfirmModalTheme>;
     closeOnBackdrop?: boolean;
     overlayClassName?: string;
@@ -70,6 +71,7 @@ export const ConfirmModal = ({
     onCancel,
     isLoading = false,
     tone = 'warm',
+    variant = 'lime-3d',
     theme,
     closeOnBackdrop,
     overlayClassName,
@@ -83,10 +85,40 @@ export const ConfirmModal = ({
 }: ConfirmModalProps) => {
     const { t } = useTranslation('common');
     const [isSubmitting, setIsSubmitting] = useState(isLoading);
+    const dialogRef = useRef<HTMLDivElement>(null);
+    const titleId = useId();
+    const descriptionId = useId();
 
     useEffect(() => {
         setIsSubmitting(isLoading);
     }, [isLoading]);
+
+    useEffect(() => {
+        const dialog = dialogRef.current;
+        if (!dialog?.closest('html[data-home-entry-style="modern"]')) return;
+
+        const previousFocus = document.activeElement;
+        (dialog.querySelector<HTMLButtonElement>('button:not(:disabled)') ?? dialog).focus();
+        return () => {
+            if (previousFocus instanceof HTMLElement && previousFocus.isConnected
+                && (dialog.contains(document.activeElement) || document.activeElement === document.body)) {
+                previousFocus.focus();
+            }
+        };
+    }, []);
+
+    const keepTabInDialog = (event: KeyboardEvent<HTMLDivElement>) => {
+        const dialog = event.currentTarget;
+        if (event.key !== 'Tab' || !dialog.closest('html[data-home-entry-style="modern"]')) return;
+
+        const buttons = dialog.querySelectorAll<HTMLButtonElement>('button:not(:disabled)');
+        const first = buttons[0];
+        const last = buttons[buttons.length - 1];
+        if (document.activeElement === dialog || document.activeElement === (event.shiftKey ? first : last)) {
+            event.preventDefault();
+            (event.shiftKey ? last ?? dialog : first ?? dialog).focus();
+        }
+    };
 
     const mergedTheme = {
         ...themeByTone[tone],
@@ -102,6 +134,8 @@ export const ConfirmModal = ({
 
     const handleConfirm = async () => {
         if (isSubmitting) return;
+        const dialog = dialogRef.current;
+        if (dialog?.closest('html[data-home-entry-style="modern"]')) dialog.focus({ preventScroll: true });
         setIsSubmitting(true);
         try {
             await onConfirm();
@@ -126,18 +160,26 @@ export const ConfirmModal = ({
             }}
         >
             <PlatformDialogShell
+                ref={dialogRef}
                 data-platform-dialog="confirm"
+                role={variant === 'danger' ? 'alertdialog' : 'dialog'}
+                aria-labelledby={titleId}
+                aria-describedby={descriptionId}
+                tabIndex={-1}
+                onKeyDown={keepTabInDialog}
                 className={twMerge(
                     mergedTheme.panel,
                     panelClassName
                 )}
             >
                 <div
+                    id={titleId}
                     className={twMerge(mergedTheme.title, titleClassName)}
                 >
                     {title}
                 </div>
                 <div
+                    id={descriptionId}
                     className={twMerge(mergedTheme.description, descriptionClassName)}
                 >
                     {description}
@@ -158,7 +200,7 @@ export const ConfirmModal = ({
                             {resolvedCancelText}
                         </PlatformButton>
                     )}
-                    <PlatformButton variant="lime-3d"
+                    <PlatformButton variant={variant}
                         type="button"
                         onClick={() => {
                             void handleConfirm();

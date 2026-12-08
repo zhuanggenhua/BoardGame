@@ -7,8 +7,7 @@ import { useGameMode } from '../../contexts/GameModeContext';
 import { useMatchRoomExit } from '../../contexts/MatchRoomExitContext';
 import { useEndgame } from '../../hooks/game/useEndgame';
 import { RematchActions } from '../../components/game/framework/widgets/RematchActions';
-import { EndgameOverlay } from '../../components/game/framework/widgets/EndgameOverlay';
-import { FantasyRealmsEndgameContent, FantasyRealmsRematchButton } from './ui/EndgameContent';
+import { FantasyRealmsRematchButton, resolveFantasyRealmsEndgameOutcome } from './ui/EndgameContent';
 import type { GameBoardProps } from '../../engine/transport/protocol';
 import { DEFAULT_TUTORIAL_STATE, type TutorialState, type TutorialStepSnapshot } from '../../engine/types';
 import { MagnifyOverlay } from '../../components/common/overlays/MagnifyOverlay';
@@ -210,6 +209,7 @@ function useFantasyRealmsEndgameScoreSequence(
     finalScore: number,
     scoringOptions?: Parameters<typeof evaluateFantasyRealmsScore>[2],
     selections?: FantasyRealmsScoreSelections,
+    playerKey?: string | null,
 ): EndgameScoreSequenceState {
     const steps = React.useMemo(
         () => (enabled ? buildFantasyRealmsEndgameScoreSteps(hand, discardPile, finalScore, scoringOptions, selections) : []),
@@ -217,9 +217,9 @@ function useFantasyRealmsEndgameScoreSequence(
     );
     const sequenceSignature = React.useMemo(
         () => (enabled
-            ? `${finalScore}:${steps.map((step) => `${step.key}:${step.delta}`).join('|')}`
+            ? `${playerKey ?? 'none'}:${finalScore}:${steps.map((step) => `${step.key}:${step.delta}`).join('|')}`
             : 'disabled'),
-        [enabled, finalScore, steps],
+        [enabled, finalScore, playerKey, steps],
     );
     const lastPlayedSignatureRef = React.useRef<string | null>(null);
     const [displayTotal, setDisplayTotal] = React.useState(finalScore);
@@ -1266,10 +1266,11 @@ export default function FantasyRealmsBoard({ G, dispatch, matchData, playerID, i
         endgameDisplayStanding?.score ?? 0,
         endgameScoringOptions,
         displayedPlayerId ? core.settlement?.selections[displayedPlayerId] : undefined,
+        displayedPlayerId,
     );
     const activeEndgameScoreStep = endgameScoreSequence.activeStep;
 
-    // 计分动画播完后再展示计分签，重赛操作复用通用投票和重置链路。
+    // 重赛与终局结果直接内联在牌桌右侧终局排行面板，不弹出遮挡牌桌的结算弹窗。
     const matchRoomExit = useMatchRoomExit();
     const { overlayProps: endgameProps } = useEndgame({
         result: gameOver,
@@ -1278,6 +1279,14 @@ export default function FantasyRealmsBoard({ G, dispatch, matchData, playerID, i
         matchData,
         isMultiplayer,
     });
+    const endgameOutcome = resolveFantasyRealmsEndgameOutcome(gameOver, playerID);
+    const endgameOutcomeLabel = endgameOutcome === 'draw'
+        ? tCommon('endgame.draw')
+        : endgameOutcome === 'victory'
+            ? tCommon('endgame.victory')
+            : endgameOutcome === 'defeat'
+                ? tCommon('endgame.defeat')
+                : tCommon('endgame.gameOver');
     const handleEndgameBackToLobby = React.useCallback(() => {
         if (matchRoomExit?.exitToLobby) {
             void matchRoomExit.exitToLobby();
@@ -1293,7 +1302,7 @@ export default function FantasyRealmsBoard({ G, dispatch, matchData, playerID, i
                 playerID={playerID ?? null}
                 onBackToLobby={handleEndgameBackToLobby}
                 renderButton={(button) => <FantasyRealmsRematchButton {...button} />}
-                className="flex-wrap justify-center"
+                className="flex-wrap"
             />
         );
     React.useEffect(() => {
@@ -1393,6 +1402,13 @@ export default function FantasyRealmsBoard({ G, dispatch, matchData, playerID, i
             <div className="fr-live-endgame-rail" aria-label={t('progress.finalStandings')}>
                 <div className="fr-live-endgame-rail-header">
                     <div className="fr-live-endgame-rail-title">{t('progress.finalStandings')}</div>
+                    <span
+                        className="fr-endgame__outcome"
+                        data-testid="fantasyrealms-endgame-title"
+                        data-outcome={endgameOutcome}
+                    >
+                        {endgameOutcomeLabel}
+                    </span>
                 </div>
                 <div className="fr-live-endgame-rail-list">
                     {finalStandings.map((player, index) => {
@@ -1403,7 +1419,11 @@ export default function FantasyRealmsBoard({ G, dispatch, matchData, playerID, i
                                 key={player.id}
                                 type="button"
                                 className={`fr-live-endgame-rank-button fr-live-endgame-rank-button--${rankTone}${isReviewed ? ' fr-live-endgame-rank-button--active' : ''}${player.isWinner ? ' fr-live-endgame-rank-button--winner' : ''}`}
-                                onClick={() => setReviewPlayerId(player.id)}
+                                onClick={() => {
+                                    setHoveredEndgameCardId(null);
+                                    setSelectedEndgameCardId(null);
+                                    setReviewPlayerId(player.id);
+                                }}
                                 aria-pressed={isReviewed}
                                 data-testid={`fantasyrealms-endgame-rank-${player.id}`}
                                 data-rank-tone={rankTone}
@@ -1436,6 +1456,9 @@ export default function FantasyRealmsBoard({ G, dispatch, matchData, playerID, i
                         {t('zone.hand.reviewTitle', { player: reviewedStanding.name })}
                     </div>
                 ) : null}
+                <div className="fr-live-endgame-actions">
+                    {endgameActions}
+                </div>
             </div>
         </div>
     ) : null;
@@ -2419,11 +2442,13 @@ export default function FantasyRealmsBoard({ G, dispatch, matchData, playerID, i
                     box-shadow: none;
                 }
                 .fr-live-endgame-rail-header {
-                    display: grid;
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
                     gap: 8px;
                 }
                 .fr-live-score-strip--gameover .fr-live-endgame-rail-header {
-                    gap: 0;
+                    gap: 8px;
                 }
                 .fr-live-endgame-rail-title {
                     display: flex;
@@ -4801,17 +4826,6 @@ export default function FantasyRealmsBoard({ G, dispatch, matchData, playerID, i
                     {magnifiedCard ? <FantasyRealmsCard card={magnifiedCard} t={t} locale={locale} /> : null}
                 </div>
             </MagnifyOverlay>
-            <EndgameOverlay
-                {...endgameProps}
-                isGameOver={isGameOver && !endgameScoreSequence.isRunning}
-                renderContent={(contentProps) => (
-                    <FantasyRealmsEndgameContent {...contentProps} standings={finalStandings} actions={endgameActions} />
-                )}
-                renderActions={() => null}
-                backdropClassName="bg-[#071a15]/62 backdrop-blur-sm"
-                contentWrapperClassName="max-w-[34rem]"
-                scrollMode="content"
-            />
             </div>
         </UndoProvider>
     );

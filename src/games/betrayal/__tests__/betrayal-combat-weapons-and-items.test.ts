@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resolveBetrayalMonsterStatuses } from '../monsterReadModel';
+import { createDustHauntCore, createHelpingHandsHauntCore } from '../testing/firstScenarioTestUtils';
 import {
     applyBetrayalCommand,
     createBetrayalCommand,
@@ -19,6 +20,7 @@ import {
     setTestExplorerInventory,
     setNextDiscoverySymbolRoomsForAllFloors,
     setTestTraitTrack,
+    setDiscoveredTestRoom,
     traitTrackPosition,
     traitTrackPositionTotal,
     physicalTraitTotal,
@@ -29,7 +31,7 @@ import {
 
 describe('Betrayal first scenario runtime - combat weapons and items', () => {
 it('英雄攻击叛徒时应按对攻差值造成 physical damage，平手无伤害，Knowledge of Jack 只在此时加成', () => {
-        let tieCore = createFirstScenarioHauntCore();
+        let tieCore = createCrimsonJackHauntCore();
         tieCore = applyBetrayalCommand(tieCore, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'upper-landing' });
         tieCore = applyBetrayalCommand(tieCore, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'grand-staircase' });
         tieCore = applyBetrayalCommand(tieCore, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'basement-landing' });
@@ -56,7 +58,7 @@ it('英雄攻击叛徒时应按对攻差值造成 physical damage，平手无伤
         );
         expect(secondAttackSameTurn).toMatchObject({ valid: false, error: '本回合已经攻击过。' });
 
-        let bonusCore = createFirstScenarioHauntCore();
+        let bonusCore = createCrimsonJackHauntCore();
         bonusCore.scenarioRuntime.knowledgeOfJackPlayerIds = ['0'];
         bonusCore = applyBetrayalCommand(bonusCore, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'upper-landing' });
         bonusCore = applyBetrayalCommand(bonusCore, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'grand-staircase' });
@@ -89,7 +91,7 @@ it('英雄攻击叛徒时应按对攻差值造成 physical damage，平手无伤
     });
 
 it('致死普通攻击先等待受伤方分配伤害，确认后才释放杰克之灵', () => {
-        let core = createFirstScenarioHauntCore();
+        let core = createCrimsonJackHauntCore();
         core.scenarioRuntime.knowledgeOfJackPlayerIds = ['0'];
         core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'upper-landing' });
         core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'grand-staircase' });
@@ -638,6 +640,17 @@ it('枪可攻击视线内目标，十字弓只能攻击同板块或相邻板块�
             expect(crossbowLineOfSightOnlyAttack.error).toContain('相邻板块');
         }
 
+        core.rooms = core.rooms.map((room) => room.id === 'hallway' || room.id === 'basement-landing'
+            ? { ...room, markerTokens: ['secretPassage'] } : room);
+        actor.roomId = 'hallway';
+        traitor.roomId = 'basement-landing';
+        expect(BetrayalDomain.validate(
+            { core, sys: {} as never },
+            createBetrayalCommand(BETRAYAL_COMMANDS.HAUNT_ATTACK, '0', { target: 'traitor', weaponCardId: 'crossbow' }),
+        ).valid).toBe(false);
+        actor.roomId = 'grand-staircase';
+        traitor.roomId = 'entrance-hall';
+
         core = applyBetrayalCommand(
             core,
             BETRAYAL_COMMANDS.HAUNT_ATTACK,
@@ -784,6 +797,17 @@ it('炸药只能选择当前或相邻的已发现板块', () => {
         actor.roomId = 'grand-staircase';
         core.activeRoomId = 'grand-staircase';
         setTestExplorerInventory(core, '0', [{ id: 'dynamite', name: '炸药', kind: 'item' }]);
+        core.rooms = core.rooms.map((room) => room.id === 'hallway' || room.id === 'basement-landing'
+            ? { ...room, markerTokens: ['secretPassage'] } : room);
+        actor.roomId = 'hallway';
+
+        expect(BetrayalDomain.validate(
+            { core, sys: {} as never },
+            createBetrayalCommand(BETRAYAL_COMMANDS.HAUNT_ATTACK, '0', {
+                target: 'dynamite-room', weaponCardId: 'dynamite', targetRoomId: 'basement-landing',
+            }),
+        ).valid).toBe(false);
+        actor.roomId = 'grand-staircase';
 
         const sameRoomAttack = BetrayalDomain.validate(
             { core, sys: {} as never },
@@ -904,6 +928,126 @@ it('炸药让目标板块每名探索者分别速度检定，失败者进入 4 �
         expect(core.activityLog[0]?.text).toContain('速度检定失败');
     });
 
+it('炸药同一板块同时结算探索者和怪物的速度检定', () => {
+        let core = createDustHauntCore();
+        activateTestExplorer(core, '0');
+        findTestExplorer(core, '0').roomId = 'hallway';
+        findTestExplorer(core, '1').roomId = 'hallway';
+        findTestExplorer(core, '2').roomId = 'entrance-hall';
+        core.activeRoomId = 'hallway';
+        setTestExplorerInventory(core, '0', [{ id: 'dynamite', name: '炸药', kind: 'item' }]);
+        setTestTraitTrack(core, '0', 'speed', [2], 0, 0);
+        setTestTraitTrack(core, '1', 'speed', [2], 0, 0);
+        core.monsters = [createBetrayalMonsterFromDefinition('dust-feverish-patient', 'dynamite-mixed', 'hallway', { speed: 2 })];
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.HAUNT_ATTACK, '0',
+            { target: 'dynamite-room', weaponCardId: 'dynamite', targetRoomId: 'hallway' },
+            100, createBetrayalScriptedRandom(3, 3, 1, 1, 1, 1));
+        expect(core.pendingDamageAllocation).toMatchObject({ playerId: '1', sourceTitle: '炸药', amount: 4 });
+        expect(resolveBetrayalMonsterStatuses(core).find((status) => status.monsterId === 'dynamite-mixed')).toMatchObject({ status: 'stunned' });
+        expect(core.currentExplorer.inventory.some((card) => card.id === 'dynamite')).toBe(false);
+    });
+it('援手中炸药同时击中两人时，先处理全部伤害再判断独胜', () => {
+        let core = createHelpingHandsHauntCore();
+        activateTestExplorer(core, '0');
+        findTestExplorer(core, '0').roomId = 'hallway';
+        findTestExplorer(core, '1').roomId = 'hallway';
+        core.activeRoomId = 'hallway';
+        core.scenarioRuntime.deadExplorerPlayerIds = ['2'];
+        setTestExplorerInventory(core, '0', [{ id: 'dynamite', name: '炸药', kind: 'item' }]);
+        setTestExplorerInventory(core, '1', [{ id: 'strange-amulet', name: '奇异护符', kind: 'item' }]);
+        for (const playerId of ['0', '1']) {
+            setTestTraitTrack(core, playerId, 'speed', [1], 0, 0);
+            setTestTraitTrack(core, playerId, 'might', [1, 2, 3, 4], 3, 3);
+        }
+        setTestTraitTrack(core, '1', 'might', [1, 2, 3, 4, 5, 6], 5, 5);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.HAUNT_ATTACK, '0',
+            { target: 'dynamite-room', weaponCardId: 'dynamite', targetRoomId: 'hallway' },
+            100, createBetrayalScriptedRandom(1, 1));
+        expect(core.pendingDamageAllocation?.playerId).toBe('0');
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_DAMAGE_ALLOCATION, '0',
+            { traits: ['might', 'might', 'might', 'might'] });
+        expect(core.endgameResult).toBeNull();
+        expect(core.pendingDamageAllocation?.playerId).toBe('1');
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_DAMAGE_ALLOCATION, '1',
+            { traits: ['might', 'might', 'might', 'might'] });
+        expect(core.endgameResult).toMatchObject({ outcome: 'solo', winners: ['1'] });
+    });
+it('炸药队列中灰尘叛徒死亡后立即变为狂热病患，再处理下一人伤害', () => {
+        let core = createDustHauntCore();
+        activateTestExplorer(core, '0');
+        findTestExplorer(core, '0').roomId = 'hallway';
+        findTestExplorer(core, '1').roomId = 'hallway';
+        core.activeRoomId = 'hallway';
+        core.scenarioRuntime.deadExplorerPlayerIds = ['2'];
+        core.scenarioRuntime.dust!.permanentTraitorPlayerIds = ['0'];
+        setTestExplorerInventory(core, '0', [{ id: 'dynamite', name: '炸药', kind: 'item' }]);
+        for (const playerId of ['0', '1']) {
+            setTestTraitTrack(core, playerId, 'speed', [1], 0, 0);
+            setTestTraitTrack(core, playerId, 'might', [1, 2, 3, 4], 3, 3);
+        }
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.HAUNT_ATTACK, '0',
+            { target: 'dynamite-room', weaponCardId: 'dynamite', targetRoomId: 'hallway' },
+            100, createBetrayalScriptedRandom(1, 1));
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_DAMAGE_ALLOCATION, '0',
+            { traits: ['might', 'might', 'might', 'might'] });
+        expect(core.pendingDamageAllocation?.playerId).toBe('1');
+        expect(core.scenarioRuntime.dust?.feverishPlayerIds).toContain('0');
+        expect(core.monsters.some((monster) => monster.id === 'feverish-0')).toBe(true);
+    });
+it.each([true, false])('炸药伤害队列中头骨重投=%s 后再交给下一名受伤者', (reroll) => {
+        let core = createHelpingHandsHauntCore();
+        activateTestExplorer(core, '0');
+        findTestExplorer(core, '0').roomId = 'hallway';
+        findTestExplorer(core, '1').roomId = 'hallway';
+        core.activeRoomId = 'hallway';
+        core.scenarioRuntime.deadExplorerPlayerIds = ['2'];
+        setTestExplorerInventory(core, '0', [
+            { id: 'dynamite', name: '炸药', kind: 'item' }, { id: 'skull', name: '头骨', kind: 'omen' },
+            { id: 'rope', name: '兔脚', kind: 'item' },
+        ]);
+        setTestExplorerInventory(core, '1', [{ id: 'strange-amulet', name: '奇异护符', kind: 'item' }]);
+        for (const playerId of ['0', '1']) {
+            setTestTraitTrack(core, playerId, 'speed', [1], 0, 0);
+            setTestTraitTrack(core, playerId, 'might', [1, 2, 3, 4], 3, 3);
+        }
+        setTestTraitTrack(core, '1', 'might', [1, 2, 3, 4, 5, 6], 5, 5);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.HAUNT_ATTACK, '0',
+            { target: 'dynamite-room', weaponCardId: 'dynamite', targetRoomId: 'hallway' },
+            100, createBetrayalScriptedRandom(1, 1));
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_DAMAGE_ALLOCATION, '0',
+            { traits: ['might', 'might', 'might', 'might'] }, 101, createBetrayalScriptedRandom(3, 1, 1));
+        expect(core.endgameResult).toBeNull();
+        expect(core.recentRoll?.kind).toBe('deathPrevention');
+        expect(core.activePlayerId).toBe('0');
+        expect(core.pendingDamageAllocation).toBeNull();
+        if (reroll) core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '0',
+            { cardId: 'rope', dieIndex: 1 }, 102, createBetrayalScriptedRandom(3));
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.ACKNOWLEDGE_RECENT_ROLL, '0', {});
+        expect(core.scenarioRuntime.deadExplorerPlayerIds.includes('0')).toBe(!reroll);
+        expect(core.pendingDamageAllocation?.playerId).toBe('1');
+        expect(core.activePlayerId).toBe('1');
+        expect(core.scenarioRuntime.pendingHelpingHandsDefeat).toBe(false);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_DAMAGE_ALLOCATION, '1',
+            { traits: ['might', 'might', 'might', 'might'] });
+        if (reroll) expect(core.endgameResult).toBeNull();
+        else expect(core.endgameResult).toMatchObject({ outcome: 'solo', winners: ['1'] });
+        expect(core.pendingDamageAllocation).toBeNull();
+    });
+it('炸药命中木乃伊时遵守速度攻击无效的剧本规则', () => {
+        let core = createFirstScenarioHauntCore();
+        activateTestExplorer(core, '0');
+        const mummyId = core.scenarioRuntime.mummy!.mummyMonsterId;
+        const mummy = core.monsters.find((monster) => monster.id === mummyId)!;
+        mummy.roomId = core.currentExplorer.roomId;
+        setTestExplorerInventory(core, '0', [{ id: 'dynamite', name: '炸药', kind: 'item' }]);
+        setTestTraitTrack(core, '0', 'speed', [4], 0, 0);
+        for (const explorer of core.otherExplorers) explorer.roomId = 'upper-landing';
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.HAUNT_ATTACK, '0', {
+            target: 'dynamite-room', weaponCardId: 'dynamite', targetRoomId: core.currentExplorer.roomId,
+        }, 100, createBetrayalScriptedRandom(3, 3, 3, 3, 1, 1, 1));
+        expect(resolveBetrayalMonsterStatuses(core).find((status) => status.monsterId === mummyId)?.status).toBe('active');
+    });
+
 it('炸药命中目标板块怪物时会按怪物速度检定失败走受伤结算', () => {
         let core = createCrimsonJackHauntCore();
         activateTestExplorer(core, '0');
@@ -986,6 +1130,51 @@ it('神秘秒表在作祟后埋葬并让当前玩家结束回合后再行动一�
         expect(core.usedCardIdsThisTurn).toEqual([]);
         expect(core.turnStartInventoryCardIds).not.toContain('mysterious-stopwatch');
         expect(core.activityLog.some((entry) => entry.text.includes('神秘秒表生效'))).toBe(true);
+    });
+
+it('神秘秒表额外回合先结算牙齿项链，再把行动交回同一玩家', () => {
+        let core = createCrimsonJackHauntCore();
+        activateTestExplorer(core, '0');
+        setTestExplorerInventory(core, '0', [
+            { id: 'mysterious-stopwatch', name: '神秘秒表', kind: 'item' },
+            { id: 'tooth-necklace', name: '牙齿项链', kind: 'item' },
+        ]);
+        setTestTraitTrack(core, '0', 'might', [1, 2, 3], 0, 1);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_POSSESSION, '0', { cardId: 'mysterious-stopwatch' });
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.END_TURN, '0', {});
+        expect(core.pendingEventChoice?.sourceTitle).toBe('牙齿项链');
+        expect(core.pendingExtraTurnAfterCurrentTurn?.playerId).toBe('0');
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0', { trait: 'might' });
+        expect(core.pendingEventChoice).toBeNull();
+        expect(core.currentPlayer).toBe('0');
+        expect(core.pendingExtraTurnAfterCurrentTurn).toBeNull();
+        expect(traitTrackPosition(core, '0', 'might')).toBe(1);
+        expect(core.currentExplorer.inventory.some((card) => card.id === 'mysterious-stopwatch')).toBe(false);
+    });
+
+it('火炉房伤害、牙齿项链与秒表额外回合依次收口', () => {
+        let core = createCrimsonJackHauntCore();
+        activateTestExplorer(core, '0');
+        setDiscoveredTestRoom(core, 'ground-north', { name: '火炉房', visualId: 'furnaceRoom', endTurnEffect: 'physicalDamage1' });
+        core.currentExplorer.roomId = 'ground-north';
+        core.activeRoomId = 'ground-north';
+        setTestExplorerInventory(core, '0', [
+            { id: 'mysterious-stopwatch', name: '神秘秒表', kind: 'item' },
+            { id: 'tooth-necklace', name: '牙齿项链', kind: 'item' },
+        ]);
+        setTestTraitTrack(core, '0', 'might', [1, 2, 3], 0, 1);
+        setTestTraitTrack(core, '0', 'speed', [1, 2, 3, 4], 2, 2);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_POSSESSION, '0', { cardId: 'mysterious-stopwatch' });
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.END_TURN, '0', {});
+        expect(core.pendingEventChoice?.sourceTitle).toBe('牙齿项链');
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0', { trait: 'might' });
+        expect(traitTrackPosition(core, '0', 'might')).toBe(1);
+        expect(core.pendingDamageAllocation).toMatchObject({ sourceTitle: '火炉房', damageKind: 'physical', amount: 1 });
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_DAMAGE_ALLOCATION, '0', { traits: ['speed'] });
+        expect(core.pendingDamageAllocation).toBeNull();
+        expect(core.currentPlayer).toBe('0');
+        expect(core.pendingExtraTurnAfterCurrentTurn).toBeNull();
+        expect(traitTrackPosition(core, '0', 'speed')).toBe(1);
     });
 
 it('神秘秒表未使用时作祟回合结束仍正常交接', () => {

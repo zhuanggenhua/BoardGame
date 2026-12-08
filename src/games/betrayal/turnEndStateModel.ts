@@ -116,6 +116,8 @@ function createRoomEndTurnRecentRoll(
         trait: 'speed',
         dice: [...effect.speedRollDice],
         passiveBonus: effect.speedRollPassiveBonus ?? 0,
+        totalWasReplaced: effect.speedRollTotalWasReplaced,
+        roomBlessingExtraDice: effect.roomBlessingExtraDice,
         latestLabel: effect.destinationRoomId
             ? '坠落到地下室起始点'
             : '没有坠落',

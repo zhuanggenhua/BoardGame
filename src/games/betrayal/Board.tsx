@@ -1,4 +1,5 @@
 import { useSceneCombatMotion } from "./useSceneCombatMotion";
+import { BetrayalMirrorHauntSurface } from "./mirrorHauntSurface";
 import { useReducedMotionPreference } from "../../hooks/ui/useReducedMotionPreference";
 import { useBetrayalAmbience } from './useBetrayalAmbience';
 import React from "react";
@@ -801,9 +802,10 @@ export default function BetrayalBoard({
   ]);
   const isExorciseRollReview =
     displayBaseCore.recentRoll?.kind === "hauntActionTraitCheck" &&
-    (displayBaseCore.recentRoll.sourceTitle === "驱魔" ||
+    (((displayBaseCore.recentRoll.sourceTitle === "驱魔" ||
       displayBaseCore.recentRoll.sourceTitle === "驱逐木乃伊") &&
-    displayBaseCore.recentRoll.trait === "sanity" &&
+      displayBaseCore.recentRoll.trait === "sanity") ||
+      (displayBaseCore.phase === "endgame" && displayBaseCore.recentRoll.sourceTitle === "破咒")) &&
     confirmedExorciseRollId !== displayBaseCore.recentRoll.id;
   const isEndgameExorciseRollReview =
     displayBaseCore.phase === "endgame" && isExorciseRollReview;
@@ -1939,6 +1941,7 @@ export default function BetrayalBoard({
     pendingEventChoiceIsEventSymbolSkip,
     pendingEventTraitChoices,
     selectedEventTrait,
+    pendingEventPreviewEffect,
     pendingEventTargetRooms,
     selectedEventTargetRoomId,
     pendingEventDamageChoice,
@@ -3025,6 +3028,26 @@ export default function BetrayalBoard({
     hauntActionContext && "disabledReason" in hauntActionContext
       ? (hauntActionContext.disabledReason ?? null)
       : null;
+  const [selectedJackKnowledgeTarget, setSelectedJackKnowledgeTarget] = React.useState<string | null>(null);
+  const jackKnowledgeTargets = hauntActionContext?.actionKind === "use"
+    && hauntActionContext.commandType === BETRAYAL_COMMANDS.LEARN_ABOUT_JACK
+    ? allExplorers.filter((explorer) => explorer.playerId !== core.scenarioRuntime.traitorPlayerId
+      && !core.scenarioRuntime.deadExplorerPlayerIds.includes(explorer.playerId)
+      && !core.scenarioRuntime.knowledgeOfJackPlayerIds.includes(explorer.playerId))
+    : [];
+  const effectiveJackKnowledgeTarget = jackKnowledgeTargets.find((explorer) => explorer.playerId === selectedJackKnowledgeTarget)
+    ?? jackKnowledgeTargets[0] ?? null;
+  const [selectedJackCircleSource, setSelectedJackCircleSource] = React.useState<string | null>(null);
+  const jackCircleSources = hauntActionContext?.actionKind === "use"
+    && hauntActionContext.commandType === BETRAYAL_COMMANDS.STUDY_EXORCISM
+    ? [
+      ...(core.scenarioRuntime.exorcismCircleRoomIds.length < 2 ? [{ value: "new", label: t("board.status.jackCircleNew") }] : []),
+      ...core.scenarioRuntime.exorcismCircleRoomIds.map((roomId, index) => ({
+        value: String(index), label: t("board.status.jackCircleMove", { room: core.rooms.find((room) => room.id === roomId)?.name ?? roomId }),
+      })),
+    ] : [];
+  const effectiveJackCircleSource = jackCircleSources.find((source) => source.value === selectedJackCircleSource)
+    ?? jackCircleSources[0] ?? null;
   const dustHauntTraitSelector = React.useMemo(
     () => resolveBetrayalDustHauntTraitSelector(hauntActionContext),
     [hauntActionContext],
@@ -3251,26 +3274,35 @@ export default function BetrayalBoard({
     const effectIds = new Set(
       (actor?.inventory ?? []).map((card) => resolveInventoryEffectId(card.id)),
     );
+    const labels: string[] = [];
+    if (roll.roomBlessingExtraDice) {
+      labels.push(t("board.roll.modifierAppliedBlessing", { count: roll.roomBlessingExtraDice }));
+    }
     if (roll.passiveBonus > 0) {
-      return `加值 +${roll.passiveBonus}`;
+      labels.push(`加值 +${roll.passiveBonus}`);
+      return labels.join("；");
     }
     const usedCardIds = new Set(core.usedCardIdsThisTurn);
     if (effectIds.has("flashlight")) {
-      return t("board.roll.modifierAppliedFlashlight");
+      labels.push(t("board.roll.modifierAppliedFlashlight"));
+      return labels.join("；");
     }
     if (effectIds.has("lantern")) {
-      return t("board.roll.modifierAppliedLantern");
+      labels.push(t("board.roll.modifierAppliedLantern"));
+      return labels.join("；");
     }
     if (effectIds.has("camera") && roll.trait === "knowledge") {
-      return t("board.roll.modifierAppliedCamera");
+      labels.push(t("board.roll.modifierAppliedCamera"));
+      return labels.join("；");
     }
     if (
       usedCardIds.has("omen-book") &&
       (roll.trait === "knowledge" || roll.trait === "sanity")
     ) {
-      return t("board.roll.modifierAppliedBook");
+      labels.push(t("board.roll.modifierAppliedBook"));
+      return labels.join("；");
     }
-    return null;
+    return labels.length ? labels.join("；") : null;
   }, [core.currentExplorer, core.otherExplorers, core.usedCardIdsThisTurn, latestDiscoveryRecentRoll, t]);
   const latestDiscoveryModifierEffectSources = React.useMemo(() => {
     const roll = latestDiscoveryRecentRoll;
@@ -3282,6 +3314,7 @@ export default function BetrayalBoard({
       (actor?.inventory ?? []).map((card) => resolveInventoryEffectId(card.id)),
     );
     const sources: string[] = [];
+    if (roll.roomBlessingExtraDice) sources.push("祝福");
     if (effectIds.has("flashlight")) sources.push("手电筒");
     if (effectIds.has("lantern")) sources.push("灯笼");
     if (effectIds.has("camera") && roll.trait === "knowledge") sources.push("魔法相机");
@@ -5330,7 +5363,11 @@ export default function BetrayalBoard({
       const dispatchHauntAction = () =>
         dispatch(
           hauntActionContext.commandType,
-          hauntActionContext.payload ?? {},
+          hauntActionContext.commandType === BETRAYAL_COMMANDS.LEARN_ABOUT_JACK && effectiveJackKnowledgeTarget
+            ? { ...hauntActionContext.payload, targetPlayerId: effectiveJackKnowledgeTarget.playerId }
+            : hauntActionContext.commandType === BETRAYAL_COMMANDS.STUDY_EXORCISM && effectiveJackCircleSource
+              ? { ...hauntActionContext.payload, circleFromIndex: effectiveJackCircleSource.value === "new" ? undefined : Number(effectiveJackCircleSource.value) }
+              : (hauntActionContext.payload ?? {}),
         );
       const visualPlan = resolveBetrayalHauntUseVisualPlan(
         core,
@@ -6948,7 +6985,9 @@ export default function BetrayalBoard({
             >
               <section
                 data-testid="betrayal-left-status-rail"
-                className={`pointer-events-none absolute left-3 top-3 z-40 grid max-h-[calc(1080px-1.5rem)] w-[320px] min-h-0 content-start gap-2 overflow-visible ${
+                className={`pointer-events-none absolute left-3 top-3 grid max-h-[calc(1080px-1.5rem)] w-[320px] min-h-0 content-start gap-2 overflow-visible ${
+                  isInlineDamageAllocationActive ? "z-[140]" : "z-40"
+                } ${
                   activeHauntTargetGuide ? "opacity-[0.72]" : ""
                 }`}
               >
@@ -7275,6 +7314,7 @@ export default function BetrayalBoard({
                 <BetrayalRecentRollReviewSurface
                   roll={core.recentRoll}
                   visible={shouldShowRecentRollReview && !continuousTraitRoll}
+                  isMobileViewport={useViewportAnchoredHud}
                   isExorciseRollReview={isExorciseRollReview}
                   isEndgameExorciseRollReview={isEndgameExorciseRollReview}
                   canDismissByBackdrop={canDismissRecentRollByBackdrop}
@@ -7354,6 +7394,7 @@ export default function BetrayalBoard({
                     rollActionSlot={rollModifierActionSlot}
                     isEventSymbolSkip={pendingEventChoiceIsEventSymbolSkip}
                     awaitsMapTargetClick={pendingEventAwaitsMapTargetClick}
+                    targetInstructionEffect={pendingEventPreviewEffect}
                     hasMapTargetRooms={pendingEventTargetRooms.length > 0}
                     hasResultPanel={pendingEventChoiceHasResultPanel}
                     latestDiscoveryVisual={latestDiscoveryVisual}
@@ -7403,6 +7444,10 @@ export default function BetrayalBoard({
                       : null
                   }
                   dustHauntTraitSelector={dustHauntTraitSelector}
+                  jackKnowledgeTargets={jackKnowledgeTargets}
+                  selectedJackKnowledgeTargetPlayerId={effectiveJackKnowledgeTarget?.playerId ?? null}
+                  jackCircleSources={jackCircleSources}
+                  selectedJackCircleSource={effectiveJackCircleSource?.value ?? null}
                   inventoryTargetRooms={
                     selectedInventoryUseEffectMode === "placeExplorer"
                       ? inventoryTargetRooms
@@ -7430,6 +7475,8 @@ export default function BetrayalBoard({
                     selectedMaskTargetRoomIdsByTokenId
                   }
                   onSelectDustHauntTrait={handleSelectDustHauntTrait}
+                  onSelectJackKnowledgeTarget={setSelectedJackKnowledgeTarget}
+                  onSelectJackCircleSource={setSelectedJackCircleSource}
                   onSelectInventoryReplacementRollTotal={
                     handleSelectInventoryReplacementRollTotal
                   }
@@ -7744,7 +7791,7 @@ export default function BetrayalBoard({
                 />
 
                 {core.phase !== "endgame" &&
-                visibleActionItems.length > 0 &&
+                (visibleActionItems.length > 0 || Boolean(viewerPlayerId && core.scenarioRuntime.uponReflection?.hintedEvents.some((hint) => hint.targetPlayerId === viewerPlayerId))) &&
                 !isEndgameExorciseRollReview &&
                 !renderedEventChoice &&
                 !isInlineDamageAllocationActive &&
@@ -7758,6 +7805,14 @@ export default function BetrayalBoard({
                       data-testid="betrayal-action-rail"
                       className="pointer-events-none absolute inset-x-0 bottom-1 z-50 flex flex-col items-center justify-end gap-0.5"
                     >
+                    <BetrayalMirrorHauntSurface
+                      core={core}
+                      viewerPlayerId={isEndgameSpectator ? null : viewerPlayerId}
+                      explorers={allExplorers}
+                      canAct={!isVisualBusy && !hasPendingMapDecision && !shouldPauseHauntBoardActions}
+                      onHint={(eventName, targetPlayerId) => dispatchCommand(BETRAYAL_COMMANDS.GIVE_MIRROR_HINT, { eventName, targetPlayerId })}
+                      onBreakCurse={(trait, omenId) => dispatchCommand(BETRAYAL_COMMANDS.BREAK_MIRROR_CURSE, { trait, omenId })}
+                    />
                     {isMummyRewardChooserVisible ? (
                       <BetrayalMummyRewardActionsSurface
                         damage={mummyPendingReward!.damageToHero}

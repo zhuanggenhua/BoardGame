@@ -259,7 +259,7 @@ describe('小黑屋操作日志与撤回', () => {
         state = runCommand(state, {
             type: BETRAYAL_COMMANDS.PROPOSE_SCENARIO_CARD,
             playerId: '0',
-            payload: { candidateId: 'friends-forever' },
+            payload: { candidateId: 'blood-from-a-stone' },
             timestamp: 10,
         });
         state = runCommand(state, {
@@ -269,7 +269,7 @@ describe('小黑屋操作日志与撤回', () => {
             timestamp: 11,
         });
 
-        expect(state.core.scenarioCardConfirmations['0']).toBe('friends-forever');
+        expect(state.core.scenarioCardConfirmations['0']).toBe('blood-from-a-stone');
         expect(state.core.activityLog.some((entry) => entry.text.includes('确认剧本卡'))).toBe(false);
         expect(state.sys.actionLog.entries.some((entry) => entry.kind === BETRAYAL_COMMANDS.CONFIRM_SCENARIO_CARD)).toBe(false);
     });

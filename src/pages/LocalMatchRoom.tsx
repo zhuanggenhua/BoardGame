@@ -202,7 +202,7 @@ export const LocalMatchRoom = () => {
     }, [toast, i18n, gameId]);
 
     if (!gameConfig) {
-        return <div className="text-white">{t('matchRoom.noGame')}</div>;
+        return <div data-platform-prematch-surface="true" className="platform-prematch-page game-page-viewport flex items-center justify-center"><div className="platform-prematch-card p-6">{t('matchRoom.noGame')}</div></div>;
     }
 
     if (gameNamespaceError) {
@@ -228,11 +228,11 @@ export const LocalMatchRoom = () => {
     }
 
     if (!isGameNamespaceReady) {
-        return <LoadingScreen description={t('matchRoom.preparingMatch')} progressText={t('matchRoom.loadingProgress.loadingGameModule')} />;
+        return <LoadingScreen platform description={t('matchRoom.preparingMatch')} progressText={t('matchRoom.loadingProgress.loadingGameModule')} />;
     }
 
     if (!isGameImplementationReady) {
-        return <LoadingScreen description={t('matchRoom.preparingMatch')} progressText={t('matchRoom.loadingProgress.loadingGameModule')} />;
+        return <LoadingScreen platform description={t('matchRoom.preparingMatch')} progressText={t('matchRoom.loadingProgress.loadingGameModule')} />;
     }
 
     return (
@@ -258,15 +258,17 @@ export const LocalMatchRoom = () => {
                                             />
                                         ) : (
                                             <>
-                                                <Suspense fallback={null}>
-                                                <LocalGameHUD
-                                                        mode="local"
-                                                        gameId={gameId}
-                                                        hudPlacement={resolveGameHudPlacement(gameConfig)}
-                                                        localModeLabel={hasAiSeat ? t('actions.playAi') : t('actions.singleDevice')}
-                                                        {...gameHudRuntimeProps}
-                                                    />
-                                                </Suspense>
+                                                {!gameConfig?.pageShell?.hidePlatformHud && (
+                                                    <Suspense fallback={null}>
+                                                    <LocalGameHUD
+                                                            mode="local"
+                                                            gameId={gameId}
+                                                            hudPlacement={resolveGameHudPlacement(gameConfig)}
+                                                            localModeLabel={hasAiSeat ? t('actions.playAi') : t('actions.singleDevice')}
+                                                            {...gameHudRuntimeProps}
+                                                        />
+                                                    </Suspense>
+                                                )}
                                                 <LocalGameProvider
                                                     key={`local:${gameId ?? 'unknown'}:${gameSeed}:${localPlayerCount}:${localSetupKey}`}
                                                     config={engineConfig}

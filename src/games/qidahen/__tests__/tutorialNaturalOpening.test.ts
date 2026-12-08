@@ -66,10 +66,10 @@ describe('正式入门同源的正常对局选择分支', () => {
         game.choose('dispatch');
         game.choose(game.state.core.handCards.find(card => card.faction === 'ming')!.id);
         game.choose('city-region-15');
+        game.choose('city-region-7');
         const pieces = getQidahenDispatchSourcePieces(game.state.core, 'ming', 'city-region-15');
         const selected = [...pieces.filter(piece => piece.troopKind === 'cavalry').slice(0, cavalryCount), ...pieces.filter(piece => piece.troopKind === 'artillery')].map(piece => piece.id);
         game.choose(selected);
-        game.choose('city-region-7');
         const beforeDice = game.diceCalls;
         expect(game.attempt('RESOLVE_PENDING_ACTION', {}, '0').success).toBe(false);
         expect(game.diceCalls).toBe(beforeDice);

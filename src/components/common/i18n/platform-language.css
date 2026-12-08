@@ -17,10 +17,10 @@
     min-width: 160px;
     margin: 0;
     padding: 0;
-    background: #fff;
-    color: #111;
-    border: 3px solid #111;
-    box-shadow: 4px 4px 0 #d5ff00;
+    background: var(--platform-ui-surface);
+    color: var(--platform-ui-text);
+    border: 2px solid var(--platform-night-border, var(--platform-ui-frame));
+    box-shadow: 4px 4px 0 var(--platform-ui-lime);
 }
 [data-language-style="platform"] .platform-language-menu button {
     display: flex;
@@ -31,17 +31,28 @@
     min-height: 44px;
     padding: 8px 16px;
     border: 0;
-    background: #fff;
-    color: #111;
+    background: transparent;
+    color: inherit;
     font: 700 14px/1.4 Arial, 'Microsoft YaHei', sans-serif;
     text-align: left;
     cursor: pointer;
 }
-[data-language-style="platform"] .platform-language-menu button[aria-pressed="true"],
+[data-language-style="platform"] .platform-language-menu button + button {
+    border-top: 1px solid var(--platform-ui-control-border);
+}
 [data-language-style="platform"] .platform-language-menu button:hover {
-    background: #d5ff00;
+    background: var(--platform-ui-hover);
+}
+.platform-language-selected {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border: 1px solid var(--platform-ui-ink);
+    background: var(--platform-ui-lime);
+    color: var(--platform-ui-ink);
 }
 [data-language-style="platform"] .platform-language-menu button:focus-visible {
-    outline: 3px solid #ff008a;
+    outline: 3px solid var(--platform-ui-focus);
     outline-offset: -3px;
 }

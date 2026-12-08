@@ -1,4 +1,5 @@
 import {expect,it} from 'vitest';
+import { fateFixturePreparation } from './fixtures/openingIdentities';
 import {createInitialSystemState,createSeededRandom,executePipeline} from '../../../engine';
 import {FateDominationDomain} from '../domain';
 import {engineConfig} from '../game';
@@ -26,7 +27,7 @@ it('真人部署建立撤回点，电脑部署只进入操作日志', () => {
         expect(result.success, String(result.error ?? type)).toBe(true);
         state = result.state;
     };
-    for (const id of ids) send('ADVANCE_PHASE', id);
+    for (const id of ids) send('ADVANCE_PHASE', id, fateFixturePreparation(id));
     send('DEPLOY_MASTER', '0', { locationId: 'workshop' });
     expect(state.sys.undo.snapshots).toHaveLength(1);
     send('ADVANCE_PHASE', '0');

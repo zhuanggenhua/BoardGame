@@ -1,0 +1,15 @@
+html[data-home-entry-style="modern"] .platform-leaderboard-state {
+    border: 1px solid var(--platform-ui-control-border);
+    border-radius: 0;
+    color: var(--platform-ui-muted);
+    background: var(--platform-ui-surface);
+}
+html[data-home-entry-style="modern"] .platform-leaderboard-state p { color: var(--platform-ui-muted); font-style: normal; }
+html[data-home-entry-style="modern"] .platform-leaderboard-state .animate-spin { border-color: var(--platform-ui-control-border); border-top-color: var(--platform-ui-text); }
+html[data-home-entry-style="modern"] .platform-leaderboard-row { border-color: var(--platform-ui-control-border); }
+html[data-home-entry-style="modern"] .platform-leaderboard-rank { border: 1px solid var(--platform-ui-control-border); border-radius: 0; color: var(--platform-ui-text); background: var(--platform-ui-surface); }
+html[data-home-entry-style="modern"] .platform-leaderboard-name,
+html[data-home-entry-style="modern"] .platform-leaderboard-value { color: var(--platform-ui-text); }
+html[data-home-entry-style="modern"] .platform-leaderboard-subtitle,
+html[data-home-entry-style="modern"] .platform-leaderboard-detail { color: var(--platform-ui-muted); }
+html[data-home-entry-style="modern"] [data-platform-dialog="ranking-info"] { border-color: var(--platform-ui-frame); color: var(--platform-ui-text); background: var(--platform-ui-surface); }

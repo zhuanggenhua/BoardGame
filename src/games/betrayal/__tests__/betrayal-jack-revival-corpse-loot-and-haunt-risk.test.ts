@@ -6,7 +6,7 @@ import {
     createBetrayalScriptedRandom,
     createCorpseLootReadyCore,
     createExchangeReadyCore,
-    createFirstScenarioHauntCore,
+    createCrimsonJackHauntCore,
     createJackSpiritReviveReadyCore,
     createJackSpiritPostReviveAttackReadyCore,
     createStartedFirstScenarioCore,
@@ -33,7 +33,7 @@ import {
 
 describe('Betrayal first scenario runtime - jack revival, corpse loot, and haunt risk', () => {
 it('死叛徒回合攻击英雄时应按 Jack’s Spirit 的房间和数值行动', () => {
-        let core = createFirstScenarioHauntCore();
+        let core = createCrimsonJackHauntCore();
         core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'upper-landing' });
         core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'grand-staircase' });
         core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'basement-landing' });
@@ -117,7 +117,7 @@ it('死叛徒回合攻击英雄时应按 Jack’s Spirit 的房间和数值行�
     });
 
 it('英雄持有 Knowledge of Jack 时，被 Jack’s Spirit 攻击也应获得 +2 防御加成', () => {
-        let withoutBonus = createFirstScenarioHauntCore();
+        let withoutBonus = createCrimsonJackHauntCore();
         withoutBonus = applyBetrayalCommand(withoutBonus, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'upper-landing' });
         withoutBonus = applyBetrayalCommand(withoutBonus, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'grand-staircase' });
         withoutBonus = applyBetrayalCommand(withoutBonus, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'basement-landing' });
@@ -164,7 +164,7 @@ it('英雄持有 Knowledge of Jack 时，被 Jack’s Spirit 攻击也应获得 
         );
         const noBonusHeroPositionAfter = traitTrackPositionTotal(withoutBonus, '0', ['might', 'speed']);
 
-        let withBonus = createFirstScenarioHauntCore();
+        let withBonus = createCrimsonJackHauntCore();
         withBonus = applyBetrayalCommand(withBonus, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'upper-landing' });
         withBonus = applyBetrayalCommand(withBonus, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'grand-staircase' });
         withBonus = applyBetrayalCommand(withBonus, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'basement-landing' });
@@ -219,7 +219,7 @@ it('英雄持有 Knowledge of Jack 时，被 Jack’s Spirit 攻击也应获得 
     });
 
 it('Jack’s Spirit 回到尸体房间后，应在怪物回合开始时复活叛徒并移除 spirit', () => {
-        let core = createFirstScenarioHauntCore();
+        let core = createCrimsonJackHauntCore();
         core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'upper-landing' });
         core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'grand-staircase' });
         core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'basement-landing' });

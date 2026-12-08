@@ -381,7 +381,10 @@ export const Home = ({ homeStyle = 'modern' }: HomeProps) => {
                     if (!game) {
                         return (
                             <HomeModalErrorBoundary resetKey={gameId}>
-                                <ExternalGameDetails gameId={gameId} onClose={close} closeOnBackdrop={closeOnBackdrop} onRequireLogin={() => openAuthRef.current('login')} />
+                                <ExternalGameDetails gameId={gameId} onClose={close} closeOnBackdrop={closeOnBackdrop} onRequireLogin={() => openAuthRef.current('login')} onNavigate={() => {
+                                    gameModalNavigateAwayBridgeRef.current();
+                                    close();
+                                }} />
                             </HomeModalErrorBoundary>
                         );
                     }

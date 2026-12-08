@@ -56,6 +56,12 @@ export type GameRuntimeLocalSetupGateProps = {
     onConfirm: (setup: GameRuntimeLocalSetupResult) => void;
 };
 
+export type GameStandaloneHomeProps = {
+    gameId: string;
+    returnToPath: string;
+    onExitToLobby: () => void;
+};
+
 export type GameRuntimeAdapter = {
     PageProvider?: ComponentType<GameRuntimePageProviderProps>;
     hudFabLayout?: GameHudFabLayout;
@@ -67,6 +73,7 @@ export type GameRuntimeAdapter = {
     LocalSetupGate?: ComponentType<GameRuntimeLocalSetupGateProps>;
     resolveCreateRoomSetup?: (context: GameRuntimeCreateRoomSetupContext) => GameRuntimeLocalSetupResult | null;
     CreateRoomSetupGate?: ComponentType<GameRuntimeLocalSetupGateProps>;
+    StandaloneHome?: ComponentType<GameStandaloneHomeProps>;
 };
 
 function DefaultGamePageRuntimeProvider({ children }: GameRuntimePageProviderProps) {

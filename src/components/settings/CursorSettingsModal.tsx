@@ -12,6 +12,8 @@ import { useState, useMemo, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, MousePointer2, RefreshCw, X } from 'lucide-react';
 import { ModalBase } from '../common/overlays/ModalBase';
+import { PlatformChip, PlatformIconButton } from '../common/ui';
+import './platform-cursor.css';
 import { ensureCursorRegistryLoaded, isCursorRegistryLoaded } from '../../core/cursor/ensureCursorRegistryLoaded';
 import {
     getCursorTheme,
@@ -107,9 +109,9 @@ function VariantPickerModal({
                     <span className="font-bold text-sm text-parchment-base-text">
                         {gameLabel} - {t('cursor.changeVariant')}
                     </span>
-                    <button onClick={onClose} aria-label={t('common:close')} className="platform-dialog-close text-parchment-light-text hover:text-parchment-base-text transition-colors cursor-pointer">
+                    <PlatformIconButton onClick={onClose} aria-label={t('common:close')} className="platform-dialog-close text-parchment-light-text hover:text-parchment-base-text transition-colors cursor-pointer">
                         <X size={16} />
-                    </button>
+                    </PlatformIconButton>
                 </div>
 
                 <div className="platform-cursor-variant-scroll"><div className="platform-cursor-variant-table">
@@ -133,6 +135,7 @@ function VariantPickerModal({
                             <button
                                 key={variant.id}
                                 onClick={() => { onSelect(variant.id); onClose(); }}
+                                aria-pressed={isActive}
                                 className={`
                                     platform-cursor-variant-row w-full flex items-center py-2 px-3 rounded-md transition-all cursor-pointer
                                     ${isActive
@@ -297,10 +300,10 @@ export const CursorSettingsModal = ({ isOpen, onClose, closeOnBackdrop }: Cursor
                             <RefreshCw size={14} />
                             {t('cursor.change')}
                         </button>
-                        <button type="button" onClick={onClose} aria-label={t('common:close')}
+                        <PlatformIconButton type="button" onClick={onClose} aria-label={t('common:close')}
                             className="platform-dialog-close flex items-center justify-center w-11 h-11 text-parchment-base-text cursor-pointer">
                             <X size={18} />
-                        </button>
+                        </PlatformIconButton>
                         </div>
                     </div>
 
@@ -354,8 +357,9 @@ export const CursorSettingsModal = ({ isOpen, onClose, closeOnBackdrop }: Cursor
                     <div className="platform-cursor-footer px-5 pb-5 pt-2 border-t border-parchment-card-border/30 flex items-center justify-between gap-3 text-xs">
                         {/* 左侧：高对比 + 覆盖范围 */}
                         <div className="flex items-center gap-2">
-                            <button
+                            <PlatformChip
                                 onClick={handleHighContrastToggle}
+                                aria-pressed={preference.highContrast}
                                 className={`
                                     px-2.5 py-1 rounded text-xs font-bold transition-all cursor-pointer
                                     ${preference.highContrast
@@ -365,7 +369,7 @@ export const CursorSettingsModal = ({ isOpen, onClose, closeOnBackdrop }: Cursor
                                 `}
                             >
                                 {t('cursor.highContrast')}
-                            </button>
+                            </PlatformChip>
                             <span className="w-px h-3 bg-parchment-card-border/40" />
                             <span className="text-parchment-light-text">{t('cursor.scope')}:</span>
                             <ScopeRadio value="home" current={preference.overrideScope} label={t('cursor.scopeHome')} onChange={handleScopeChange} />
@@ -429,7 +433,8 @@ function CursorCard({
     return (
         <button
             onClick={onSelect}
-            className={`
+            aria-pressed={isPending}
+            className={`platform-cursor-theme
                 relative flex flex-col items-center gap-1.5 p-2.5 rounded-lg border-2 transition-all cursor-pointer
                 ${isPending
                     ? 'border-parchment-brown bg-parchment-brown/10 shadow-sm'

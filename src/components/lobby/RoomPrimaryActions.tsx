@@ -26,7 +26,7 @@ export function RoomPrimaryActions({ compact = false, activeMatch, isActionLoadi
                         <div className="flex flex-wrap justify-center gap-2">
                             <button
                                 onClick={() => onJoinRoom(activeMatch.matchID, activeMatch.gameName)}
-                                className="px-4 py-1.5 bg-parchment-card-border text-parchment-card-bg text-xs font-bold rounded hover:bg-parchment-brown transition-colors cursor-pointer uppercase tracking-wider"
+                                className="platform-ui-btn platform-ui-btn--surface px-4 py-1.5 bg-parchment-card-border text-parchment-card-bg text-xs font-bold rounded hover:bg-parchment-brown transition-colors cursor-pointer uppercase tracking-wider"
                             >
                                 {t('activeMatch.return', { id: activeMatch.matchID.slice(0, 4) })}
                             </button>
@@ -38,7 +38,7 @@ export function RoomPrimaryActions({ compact = false, activeMatch, isActionLoadi
                                     }}
                                     data-action-tone={activeMatch.isHost ? 'danger' : 'warning'}
                                     className={clsx(
-                                        "px-3 py-1.5 rounded-[4px] text-[10px] font-bold transition-all cursor-pointer uppercase tracking-wider border",
+                                        "platform-ui-btn platform-ui-btn--surface px-3 py-1.5 rounded-[4px] text-[10px] font-bold transition-all cursor-pointer uppercase tracking-wider border",
                                         activeMatch.isHost
                                             ? "bg-red-50 text-red-600 border-red-200 hover:bg-red-100"
                                             : "bg-orange-50 text-orange-600 border-orange-200 hover:bg-orange-100"
@@ -50,7 +50,7 @@ export function RoomPrimaryActions({ compact = false, activeMatch, isActionLoadi
                             {!activeMatch.canReconnect && (
                                 <button
                                     onClick={() => onForceExitLocal(activeMatch.matchID)}
-                                    className="px-3 py-1.5 rounded-[4px] text-[10px] font-bold transition-all cursor-pointer uppercase tracking-wider border bg-white/70 text-parchment-base-text border-parchment-card-border/60 hover:bg-white"
+                                    className="platform-ui-btn platform-ui-btn--surface px-3 py-1.5 rounded-[4px] text-[10px] font-bold transition-all cursor-pointer uppercase tracking-wider border bg-white/70 text-parchment-base-text border-parchment-card-border/60 hover:bg-white"
                                     title={t('actions.forceExitHint')}
                                 >
                                     {t('actions.forceExit')}

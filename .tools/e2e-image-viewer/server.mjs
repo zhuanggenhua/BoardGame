@@ -660,8 +660,9 @@ const readMediaIndex = (dirPath) => {
       if (!matchedPath) continue;
 
       const fileName = path.basename(matchedPath);
-      const label = rawItem.label ?? rawItem.title ?? rawItem.name ?? "";
       const rawDescription = rawItem.description ?? rawItem.transition ?? rawItem.note ?? "";
+      const transitionLabel = rawItem.description && typeof rawItem.transition === "string" ? rawItem.transition : "";
+      const label = rawItem.label ?? rawItem.title ?? rawItem.name ?? transitionLabel ?? "";
       if (!label && !rawDescription) continue;
 
       // Canonical evidence indexes may intentionally provide one player-facing
@@ -941,7 +942,7 @@ const writeOfflineViewerFile = (dirPath) => {
     p { margin: 0; color: #9ca3af; font-size: 13px; }
     main { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); padding: 20px; }
     figure { margin: 0; padding: 12px; background: #1f2937; border: 1px solid #374151; border-radius: 12px; }
-    img { display: block; width: 100%; height: auto; border-radius: 8px; background: #030712; }
+    img, video { display: block; width: 100%; height: auto; border-radius: 8px; background: #030712; }
     figcaption { padding-top: 10px; }
     strong { display: block; font-size: 15px; }
     span { display: block; margin-top: 4px; color: #9ca3af; font-size: 13px; line-height: 1.5; }
@@ -963,9 +964,16 @@ const writeOfflineViewerFile = (dirPath) => {
     } else {
       for (const item of items) {
         const figure = document.createElement("figure");
-        const image = document.createElement("img");
-        image.alt = item.displayTitle;
-        image.src = "./" + encodeURIComponent(item.relativePath) + "?updated=" + cacheBust;
+        const media = item.kind === "video" ? document.createElement("video") : document.createElement("img");
+        if (item.kind === "video") {
+          media.controls = true;
+          media.preload = "metadata";
+          media.playsInline = true;
+          media.setAttribute("aria-label", item.displayTitle);
+        } else {
+          media.alt = item.displayTitle;
+        }
+        media.src = "./" + encodeURIComponent(item.relativePath) + "?updated=" + cacheBust;
         const caption = document.createElement("figcaption");
         const label = document.createElement("strong");
         label.textContent = item.displayTitle;
@@ -984,7 +992,7 @@ const writeOfflineViewerFile = (dirPath) => {
           details.append(summary, source);
           caption.append(details);
         }
-        figure.append(image, caption);
+        figure.append(media, caption);
         gallery.append(figure);
       }
     }

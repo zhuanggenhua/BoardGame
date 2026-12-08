@@ -35,6 +35,7 @@ export interface QidahenTurnResolutionData {
     action?: QidahenWheelSubaction;
     hireExecutions: number;
     sourceRegionId?: string;
+    targetRegionId?: string;
     selectedPieceIds?: string[];
     diplomacyRegionIds: string[];
     maintenanceIndex: number;
@@ -78,7 +79,7 @@ export type QidahenTurnResolutionFact =
     | { kind: 'hire'; regionId: string; troops: number }
     | { kind: 'pay-dispatch'; cardIds: string[] }
     | { kind: 'select-dispatch-source'; regionId: string }
-    | { kind: 'select-dispatch-troops'; pieceIds: string[] }
+    | { kind: 'select-dispatch-target'; regionId: string }
     | { kind: 'dispatch'; regionId: string; sourceRegionId: string; pieceIds: string[] }
     | { kind: 'recruit-train' }
     | { kind: 'midyear-income' }

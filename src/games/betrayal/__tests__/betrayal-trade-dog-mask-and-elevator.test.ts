@@ -485,6 +485,13 @@ it('面具每回合一次，会把同板块其他探险者和怪物移动到已�
         core.currentExplorerInventory = [...core.currentExplorer.inventory];
         core.turnStartInventoryCardIds = ['mask'];
 
+        core.rooms = core.rooms.map((room) => room.id === 'entrance-hall' || room.id === 'basement-landing'
+            ? { ...room, markerTokens: ['secretPassage'] } : room);
+        expect(BetrayalDomain.validate(
+            { core, sys: {} as never },
+            createBetrayalCommand(BETRAYAL_COMMANDS.USE_POSSESSION, '0', { cardId: 'mask', targetRoomId: 'basement-landing' }),
+        ).valid).toBe(false);
+
         const undiscoveredTarget = BetrayalDomain.validate(
             { core, sys: {} as never },
             createBetrayalCommand(BETRAYAL_COMMANDS.USE_POSSESSION, '0', {
@@ -690,5 +697,104 @@ it('兔脚可以重掷神秘电梯刚投过的一颗骰子并重算楼层', () =
         expect(core.rooms.find((room) => room.id === 'upper-north')?.floor).toBe('ground');
         expect(core.currentExplorer.roomId).toBe('upper-north');
         expect(core.usedCardIdsThisTurn).toContain('rope');
+    });
+
+    it('神秘电梯按 0-1/2/3/4 点分别映射地下室/一层/二层/任一楼层，并在目标楼层无未探索槽位时停在原地且可被兔脚重掷', () => {
+        const floorOutcomes: Array<{ dice: [number, number]; expectedTotal: number; expectedFloor: 'basement' | 'ground' | 'upper' }> = [
+            { dice: [1, 1], expectedTotal: 0, expectedFloor: 'basement' },
+            { dice: [2, 1], expectedTotal: 1, expectedFloor: 'basement' },
+            { dice: [2, 2], expectedTotal: 2, expectedFloor: 'ground' },
+            { dice: [3, 2], expectedTotal: 3, expectedFloor: 'upper' },
+            { dice: [3, 3], expectedTotal: 4, expectedFloor: 'upper' },
+        ];
+        for (const outcome of floorOutcomes) {
+            let core = createMysticElevatorRoomEffectReadyCore();
+            core.turnEndedByDiscovery = false;
+            core.movesRemaining = 2;
+            core = acknowledgeAnyPendingCardResolutions(core);
+            core = applyBetrayalCommand(
+                core,
+                BETRAYAL_COMMANDS.USE_ROOM_EFFECT,
+                '0',
+                {},
+                100,
+                createBetrayalScriptedRandom(...outcome.dice),
+            );
+            expect(core.recentRoll?.kind).toBe('mysticElevator');
+            expect(core.recentRoll?.dice.reduce((sum, pip) => sum + pip, 0)).toBe(outcome.expectedTotal);
+            expect(core.rooms.find((room) => room.id === 'upper-north')?.floor).toBe(outcome.expectedFloor);
+        }
+
+        let noSlotCore = createMysticElevatorRoomEffectReadyCore();
+        noSlotCore.turnEndedByDiscovery = false;
+        noSlotCore.movesRemaining = 2;
+        setTestExplorerInventory(noSlotCore, '0', [
+            { id: 'rope', name: '兔脚', kind: 'item' },
+            ...noSlotCore.currentExplorer.inventory,
+        ]);
+        noSlotCore.turnStartInventoryCardIds = ['rope'];
+        noSlotCore.rooms = noSlotCore.rooms.filter(
+            (room) => !(room.state === 'unexplored' && room.floor === 'basement'),
+        );
+        noSlotCore = acknowledgeAnyPendingCardResolutions(noSlotCore);
+
+        noSlotCore = applyBetrayalCommand(
+            noSlotCore,
+            BETRAYAL_COMMANDS.USE_ROOM_EFFECT,
+            '0',
+            {},
+            110,
+            createBetrayalScriptedRandom(1, 1),
+        );
+        expect(noSlotCore.scenarioRuntime.usedRoomEffectIdsThisTurn).toContain('mysticElevator');
+        expect(noSlotCore.recentRoll?.kind).toBe('mysticElevator');
+        expect(noSlotCore.recentRoll?.latestLabel).toContain('无未探索槽位');
+        expect(noSlotCore.rooms.find((room) => room.id === 'upper-north')?.floor).toBe('upper');
+        expect(noSlotCore.activityLog[0]?.text).toContain('停留在原地');
+
+        noSlotCore = applyBetrayalCommand(
+            noSlotCore,
+            BETRAYAL_COMMANDS.USE_RABBIT_FOOT,
+            '0',
+            { cardId: 'rope', dieIndex: 1 },
+            111,
+            createBetrayalScriptedRandom(3),
+        );
+        expect(noSlotCore.recentRoll?.dice).toEqual([0, 2]);
+        expect(noSlotCore.rooms.find((room) => room.id === 'upper-north')?.floor).toBe('ground');
+        expect(noSlotCore.recentRoll?.latestLabel).toContain('移动到');
+
+        let revertCore = createMysticElevatorRoomEffectReadyCore();
+        revertCore.turnEndedByDiscovery = false;
+        revertCore.movesRemaining = 2;
+        setTestExplorerInventory(revertCore, '0', [
+            { id: 'rope', name: '兔脚', kind: 'item' },
+            ...revertCore.currentExplorer.inventory,
+        ]);
+        revertCore.turnStartInventoryCardIds = ['rope'];
+        revertCore.rooms = revertCore.rooms.filter(
+            (room) => !(room.state === 'unexplored' && room.floor === 'basement'),
+        );
+        revertCore = acknowledgeAnyPendingCardResolutions(revertCore);
+        revertCore = applyBetrayalCommand(
+            revertCore,
+            BETRAYAL_COMMANDS.USE_ROOM_EFFECT,
+            '0',
+            {},
+            120,
+            createBetrayalScriptedRandom(3, 1),
+        );
+        expect(revertCore.rooms.find((room) => room.id === 'upper-north')?.floor).toBe('ground');
+
+        revertCore = applyBetrayalCommand(
+            revertCore,
+            BETRAYAL_COMMANDS.USE_RABBIT_FOOT,
+            '0',
+            { cardId: 'rope', dieIndex: 0 },
+            121,
+            createBetrayalScriptedRandom(1),
+        );
+        expect(revertCore.rooms.find((room) => room.id === 'upper-north')?.floor).toBe('upper');
+        expect(revertCore.recentRoll?.latestLabel).toContain('无未探索槽位');
     });
 });

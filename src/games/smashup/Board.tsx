@@ -5685,6 +5685,7 @@ const SmashUpBoard: FC<Props> = ({ G, dispatch, playerID: rawPlayerID, reset, ma
                 {/* 自定义结束页面（计分轨风格） */}
                 <EndgameOverlay
                     {...endgameProps}
+                    collapsedBarClassName="top-[max(0.75rem,var(--safe-area-top,0px))] justify-center px-4"
                     renderContent={(props) => (
                         <SmashUpEndgameContent
                             {...props}

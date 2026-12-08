@@ -1,0 +1,1593 @@
+{
+  "seed": 1,
+  "history": [
+    {
+      "playerId": "P1",
+      "choice": {
+        "optionId": "big"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "maneuver"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_hero_1",
+        "spaceId": "space_9"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_sk_5",
+        "spaceId": "space_8"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "confirmManeuver"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "attack",
+        "cardId": "P1_card_19",
+        "attackerId": "P1_hero_1",
+        "defenderId": "P2_sk_38"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "cardId": "P2_card_66"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P2_sk_39",
+        "spaceId": "space_10"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P2_sk_40",
+        "spaceId": "space_11"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "confirm": true
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "attack",
+        "cardId": "P2_card_57",
+        "attackerId": "P2_sk_39",
+        "defenderId": "P1_hero_1"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "cardId": "P1_card_30"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "selectedIds": [
+          "P2_sk_39"
+        ]
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P2_sk_39",
+        "spaceId": "space_12"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P2_sk_39",
+        "spaceId": "space_13"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "maneuver"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P2_sk_39",
+        "spaceId": "space_10"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P2_hero_36",
+        "spaceId": "space_17"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P2_sk_40",
+        "spaceId": "space_12"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "confirmManeuver"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "confirm": true
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "attack",
+        "cardId": "P1_card_11",
+        "attackerId": "P1_hero_1",
+        "defenderId": "P2_sk_39"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "cardId": "P2_card_52"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "attack",
+        "cardId": "P1_card_21",
+        "attackerId": "P1_hero_1",
+        "defenderId": "P2_sk_39"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "cardId": "P2_card_59"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "selectedIds": [
+          "P1_hero_1"
+        ]
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_hero_1",
+        "spaceId": "space_10"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "confirm": true
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "selectedIds": [],
+        "skip": true
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "attack",
+        "cardId": "P2_card_54",
+        "attackerId": "P2_hero_36",
+        "defenderId": "P1_hero_1"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "cardId": "P1_card_18"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_hero_1",
+        "spaceId": "space_9"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_sk_5",
+        "spaceId": "space_7"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "attack",
+        "cardId": "P2_card_51",
+        "attackerId": "P2_hero_36",
+        "defenderId": "P1_sk_5"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "cardId": null
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "confirm": true
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "maneuver"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_hero_1",
+        "spaceId": "space_18"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_sk_5",
+        "spaceId": "space_9"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "confirmManeuver"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "attack",
+        "cardId": "P1_card_7",
+        "attackerId": "P1_hero_1",
+        "defenderId": "P2_hero_36"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "cardId": "P2_card_55"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "confirm": true
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "attack",
+        "cardId": "P2_card_64",
+        "attackerId": "P2_hero_36",
+        "defenderId": "P1_hero_1"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "cardId": "P1_card_17"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "selectedIds": [],
+        "skip": true
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "selectedIds": [
+          "draw",
+          "recover"
+        ]
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "attack",
+        "cardId": "P2_card_60",
+        "attackerId": "P2_hero_36",
+        "defenderId": "P1_hero_1"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "cardId": "P1_card_29"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "confirm": true
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "attack",
+        "cardId": "P1_card_14",
+        "attackerId": "P1_hero_1",
+        "defenderId": "P2_hero_36"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "cardId": null
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "attack",
+        "cardId": "P1_card_10",
+        "attackerId": "P1_hero_1",
+        "defenderId": "P2_hero_36"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "cardId": null
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "confirm": true
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "attack",
+        "cardId": "P2_card_56",
+        "attackerId": "P2_hero_36",
+        "defenderId": "P1_hero_1"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "cardId": null
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "selectedIds": [],
+        "skip": true
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "maneuver"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P2_sk_40",
+        "spaceId": "space_10"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P2_hero_36",
+        "spaceId": "space_16"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "confirmManeuver"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "confirm": true
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "maneuver"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_hero_1",
+        "spaceId": "space_17"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_sk_5",
+        "spaceId": "space_8"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "confirmManeuver"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "attack",
+        "cardId": "P1_card_34",
+        "attackerId": "P1_hero_1",
+        "defenderId": "P2_hero_36"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "cardId": null
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "selectedIds": [
+          "P2_card_70"
+        ]
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "confirm": true
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "selectedIds": [],
+        "skip": true
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "attack",
+        "cardId": "P2_card_48",
+        "attackerId": "P2_hero_36",
+        "defenderId": "P1_hero_1"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "cardId": "P1_card_28"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "maneuver"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P2_sk_40",
+        "spaceId": "space_9"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P2_hero_36",
+        "spaceId": "space_15"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "confirmManeuver"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "confirm": true
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "maneuver"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_hero_1",
+        "spaceId": "space_16"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_sk_5",
+        "spaceId": "space_7"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "confirmManeuver"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "attack",
+        "cardId": "P1_card_9",
+        "attackerId": "P1_hero_1",
+        "defenderId": "P2_hero_36"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "cardId": "P2_card_41"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P2_hero_36",
+        "spaceId": "space_14"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_hero_1",
+        "spaceId": "space_15"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "confirm": true
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "selectedIds": [],
+        "skip": true
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "maneuver"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P2_sk_40",
+        "spaceId": "space_8"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P2_hero_36",
+        "spaceId": "space_13"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "confirmManeuver"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "maneuver"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P2_hero_36",
+        "spaceId": "space_14"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P2_sk_40",
+        "spaceId": "space_9"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "confirmManeuver"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "confirm": true
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "maneuver"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_sk_5",
+        "spaceId": "space_8"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_hero_1",
+        "spaceId": "space_16"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "confirmManeuver"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "maneuver"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_hero_1",
+        "spaceId": "space_15"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_sk_5",
+        "spaceId": "space_7"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "confirmManeuver"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "confirm": true
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "selectedIds": [],
+        "skip": true
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "attack",
+        "cardId": "P2_card_62",
+        "attackerId": "P2_hero_36",
+        "defenderId": "P1_hero_1"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "cardId": "P1_card_12"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_hero_1",
+        "spaceId": "space_16"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "attack",
+        "cardId": "P2_card_42",
+        "attackerId": "P2_hero_36",
+        "defenderId": "P1_hero_1"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "cardId": "P1_card_8"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "confirm": true
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "maneuver"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_hero_1",
+        "spaceId": "space_15"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_sk_5",
+        "spaceId": "space_8"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "confirmManeuver"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "maneuver"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_hero_1",
+        "spaceId": "space_16"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_sk_5",
+        "spaceId": "space_7"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "confirmManeuver"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "confirm": true
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "selectedIds": [],
+        "skip": true
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "maneuver"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P2_hero_36",
+        "spaceId": "space_15"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P2_sk_40",
+        "spaceId": "space_8"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "confirmManeuver"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "attack",
+        "cardId": "P2_card_50",
+        "attackerId": "P2_sk_40",
+        "defenderId": "P1_sk_5"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "cardId": null
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "confirm": true
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "attack",
+        "cardId": "P1_card_27",
+        "attackerId": "P1_hero_1",
+        "defenderId": "P2_hero_36"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "cardId": null
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_hero_1",
+        "spaceId": "space_17"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_sk_5",
+        "spaceId": "space_6"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "maneuver"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_hero_1",
+        "spaceId": "space_16"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_sk_5",
+        "spaceId": "space_7"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "confirmManeuver"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "confirm": true
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "maneuver"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P2_sk_40",
+        "spaceId": "space_17"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P2_hero_36",
+        "spaceId": "space_14"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "confirmManeuver"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "maneuver"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P2_hero_36",
+        "spaceId": "space_15"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P2_sk_40",
+        "spaceId": "space_8"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "confirmManeuver"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "confirm": true
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "maneuver"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_hero_1",
+        "spaceId": "space_17"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_sk_5",
+        "spaceId": "space_6"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "confirmManeuver"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "maneuver"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_hero_1",
+        "spaceId": "space_16"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_sk_5",
+        "spaceId": "space_7"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "confirmManeuver"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "confirm": true
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "attack",
+        "cardId": "P2_card_43",
+        "attackerId": "P2_sk_40",
+        "defenderId": "P1_sk_5"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "cardId": null
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "attack",
+        "cardId": "P2_card_45",
+        "attackerId": "P2_sk_40",
+        "defenderId": "P1_sk_5"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "cardId": null
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "selectedIds": [
+          "P1_card_16"
+        ]
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "confirm": true
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "attack",
+        "cardId": "P1_card_22",
+        "attackerId": "P1_sk_5",
+        "defenderId": "P2_sk_40"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "cardId": "P2_card_49"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P2_sk_40",
+        "spaceId": "space_9"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "maneuver"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_hero_1",
+        "spaceId": "space_18"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_sk_5",
+        "spaceId": "space_8"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "confirmManeuver"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "confirm": true
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "maneuver"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P2_hero_36",
+        "spaceId": "space_17"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P2_sk_40",
+        "spaceId": "space_10"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "confirmManeuver"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "maneuver"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P2_sk_40",
+        "spaceId": "space_9"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P2_hero_36",
+        "spaceId": "space_16"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "confirmManeuver"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "confirm": true
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "attack",
+        "cardId": "P1_card_33",
+        "attackerId": "P1_hero_1",
+        "defenderId": "P2_sk_40"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "cardId": "P2_card_44"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "maneuver"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_hero_1",
+        "spaceId": "space_17"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_sk_5",
+        "spaceId": "space_18"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "confirmManeuver"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "confirm": true
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "selectedIds": [],
+        "skip": true
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "attack",
+        "cardId": "P2_card_58",
+        "attackerId": "P2_hero_36",
+        "defenderId": "P1_hero_1"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "cardId": "P1_card_26"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "maneuver"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P2_hero_36",
+        "spaceId": "space_15"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "confirmManeuver"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "confirm": true
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "maneuver"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_hero_1",
+        "spaceId": "space_16"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_sk_5",
+        "spaceId": "space_17"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "confirmManeuver"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "attack",
+        "cardId": "P1_card_13",
+        "attackerId": "P1_hero_1",
+        "defenderId": "P2_hero_36"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "cardId": "P2_card_47"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "confirm": true
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "maneuver"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P2_hero_36",
+        "spaceId": "space_14"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "confirmManeuver"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "maneuver"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P2_hero_36",
+        "spaceId": "space_15"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "confirmManeuver"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "confirm": true
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "maneuver"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_hero_1",
+        "spaceId": "space_18"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P1_sk_5",
+        "spaceId": "space_16"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "confirmManeuver"
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "attack",
+        "cardId": "P1_card_31",
+        "attackerId": "P1_sk_5",
+        "defenderId": "P2_hero_36"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "cardId": null
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "confirm": true
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "maneuver"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P2_hero_36",
+        "spaceId": "space_14"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "confirmManeuver"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "maneuver"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "moveFighter",
+        "fighterId": "P2_hero_36",
+        "spaceId": "space_15"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "kind": "confirmManeuver"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "confirm": true
+      }
+    },
+    {
+      "playerId": "P1",
+      "choice": {
+        "kind": "attack",
+        "cardId": "P1_card_32",
+        "attackerId": "P1_sk_5",
+        "defenderId": "P2_hero_36"
+      }
+    },
+    {
+      "playerId": "P2",
+      "choice": {
+        "cardId": null
+      }
+    }
+  ]
+}

@@ -260,6 +260,7 @@ export type BetrayalUseEffectSeed =
         mode: 'drawPossession';
         kind: BetrayalInventoryKind;
         drawnCard?: BetrayalInventorySeed;
+        deckEmpty?: boolean;
         recommendedAction: BetrayalRecommendedAction;
     }
     | {
@@ -279,6 +280,7 @@ export type BetrayalUseEffectSeed =
         targetRoomScope:
             | 'anyDiscovered'
             | 'upperDiscovered'
+            | 'upperOrGroundDiscovered'
             | 'groundDiscovered'
             | 'basementDiscovered'
             | 'groundOrBasementDiscovered'
@@ -321,6 +323,7 @@ export type BetrayalUseEffectSeed =
     | {
         mode: 'placeSecretPassageToken';
         targetRoomScope?: 'anyOtherDiscovered' | 'groundDiscovered' | 'basementDiscovered';
+        noEligibleRoom?: boolean;
         targetRoomId?: string;
         targetRoomName?: string;
         recommendedAction: BetrayalRecommendedAction;
@@ -423,11 +426,10 @@ export interface BetrayalEventSeed {
 }
 
 // 当前可进入正式运行链的作祟号；这不是“50 个作祟完整完成”的口径。
-export const BETRAYAL_RUNTIME_SUPPORTED_HAUNT_CARD_NUMBERS = [1, 3, 5, 12, 33] as const;
+export const BETRAYAL_RUNTIME_SUPPORTED_HAUNT_CARD_NUMBERS = [1, 3, 5, 7, 12, 33] as const;
 export const BETRAYAL_IMPLEMENTED_HAUNT_CARD_NUMBERS = BETRAYAL_RUNTIME_SUPPORTED_HAUNT_CARD_NUMBERS;
 const BETRAYAL_OPTIONAL_HAUNT_ROLL_RUNTIME_CARD_NUMBERS = [
     ...BETRAYAL_RUNTIME_SUPPORTED_HAUNT_CARD_NUMBERS,
-    7,
 ] as const;
 
 export function isBetrayalHauntRuntimeSupported(hauntCardNumber: number): boolean {
@@ -615,7 +617,7 @@ export const BETRAYAL_SCENARIO_CARD_CANDIDATES: readonly BetrayalScenarioCardCan
         hauntNumber: 7,
         summary: '怪异的镜子让宅邸变得不可靠。英雄需要寻找正确组合，破解镜中的诅咒。',
         summaryEn: 'The Eerie Mirror makes the house untrustworthy. Heroes must find the right combination and break the mirror curse.',
-        implementationStatus: 'contract-pending',
+        implementationStatus: 'runtime-supported',
         sourcePath: 'docs/games/betrayal/haunts/07-upon-reflection.md',
     },
 ] as const;
@@ -1701,17 +1703,17 @@ export const BETRAYAL_DISCOVERY_POOLS = {
                 trait: 'knowledge',
                 branches: [
                     {
-                        min: 5,
-                        label: '放置到上层起始板块',
+                        min: 6,
+                        label: '放置到任意上层或地面层板块',
                         effect: {
                             mode: 'placeExplorerInDiscoveredRoomByFloor',
-                            targetRoomScope: 'upperDiscovered',
+                            targetRoomScope: 'upperOrGroundDiscovered',
                             recommendedAction: 'explore',
                         },
                     },
                     {
-                        min: 3,
-                        label: '放置到地面层起始板块',
+                        min: 4,
+                        label: '放置到任意地面层板块',
                         effect: {
                             mode: 'placeExplorerInDiscoveredRoomByFloor',
                             targetRoomScope: 'groundDiscovered',
@@ -1722,8 +1724,9 @@ export const BETRAYAL_DISCOVERY_POOLS = {
                         min: 0,
                         label: '放置到地下室起始板块',
                         effect: {
-                            mode: 'placeExplorerInDiscoveredRoomByFloor',
-                            targetRoomScope: 'basementDiscovered',
+                            mode: 'placeExplorerInFloorStartingRoom',
+                            floor: 'basement',
+                            roomName: '地下室起始板块',
                             recommendedAction: 'endTurn',
                         },
                     },

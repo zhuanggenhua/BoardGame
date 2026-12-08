@@ -145,6 +145,9 @@ test('活动对象只允许压缩媒体和直接运行时对象', () => {
     assert.equal(isPublishableActiveObjectKey('official/game/audio/raw.mp3'), false);
     assert.equal(isPublishableActiveObjectKey('official/game/cards/card.webp'), false);
     assert.equal(isPublishableActiveObjectKey('official/game/cards/compressed/card.webp'), true);
+    assert.equal(isPublishableActiveObjectKey('official/game/models/hero.glb'), true);
+    assert.equal(isPublishableActiveObjectKey('official/game/models/hero-backup.glb'), false);
+    assert.equal(isPublishableActiveObjectKey('official/game/models/hero.blend'), false);
     assert.equal(isPublishableActiveObjectKey('official/common/audio/compressed/click.ogg'), true);
     assert.equal(isPublishableActiveObjectKey('official/common/images/noise.svg'), true);
     assert.equal(isPublishableActiveObjectKey('official/app-updates/android/stable/bundles/v1.zip'), true);

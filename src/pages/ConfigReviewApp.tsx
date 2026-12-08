@@ -3,6 +3,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { AuthProvider } from '../contexts/AuthContext';
 import { ToastProvider } from '../contexts/ToastContext';
 import { GlobalErrorBoundary } from '../components/system/GlobalErrorBoundary';
+import { PlatformRouteTheme } from '../components/system/PlatformRouteTheme';
 import { installGlobalErrorContextCapture } from '../lib/feedback/errorContext';
 import { ConfigReviewRoutes } from './ConfigReviewRoutes';
 
@@ -16,14 +17,15 @@ function ConfigReviewContent() {
 
 export default function ConfigReviewApp() {
   return (
-    <GlobalErrorBoundary>
-      <ToastProvider>
-        <AuthProvider>
-          <BrowserRouter>
+    <BrowserRouter>
+      <PlatformRouteTheme />
+      <GlobalErrorBoundary>
+        <ToastProvider>
+          <AuthProvider>
             <ConfigReviewContent />
-          </BrowserRouter>
-        </AuthProvider>
-      </ToastProvider>
-    </GlobalErrorBoundary>
+          </AuthProvider>
+        </ToastProvider>
+      </GlobalErrorBoundary>
+    </BrowserRouter>
   );
 }

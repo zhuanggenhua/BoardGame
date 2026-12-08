@@ -4372,7 +4372,7 @@ test.describe('山屋惊魂木乃伊横行怪物行动真实入口', () => {
         test.setTimeout(120000);
         await initBetrayalContext(context);
         const requests: string[] = [];
-        page.on('request', request => { if (/\/betrayal-models\/item-.*\.glb/.test(request.url())) requests.push(request.url()); });
+        page.on('request', request => { if (/\/betrayal\/models\/item-.*\.glb/.test(request.url())) requests.push(request.url()); });
         const fixture = await setupDynamiteSteal(page, context);
         await performDynamiteSteal(page, context, fixture);
         const card = page.getByTestId('betrayal-steal-card-flight');

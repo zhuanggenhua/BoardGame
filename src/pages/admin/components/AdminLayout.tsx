@@ -1,3 +1,4 @@
+import './platform-public-admin.css';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { Suspense, useEffect } from 'react';
 import { motion } from 'framer-motion';
@@ -65,6 +66,7 @@ export default function AdminLayout() {
         closeAll();
     }, [closeAll]);
 
+    const isPublicPage = /^\/admin\/(feedback|matches)\/?$/.test(location.pathname);
     const isDeveloper = user?.role === 'developer';
     const isViewer = !user || user.role === 'user';
     const navItems = isDeveloper ? DEVELOPER_NAV_ITEMS : (isViewer ? VIEWER_NAV_ITEMS : ADMIN_NAV_ITEMS);
@@ -82,8 +84,8 @@ export default function AdminLayout() {
     };
 
     return (
-        <div className="h-screen w-full overflow-hidden bg-zinc-50 font-sans text-zinc-900 flex">
-            <aside className={cn('z-20 flex w-72 flex-shrink-0 flex-col bg-zinc-950 text-zinc-400 shadow-xl', ['/admin/creator-review', '/admin/feedback'].includes(location.pathname) && 'hidden md:flex')}>
+        <div className={cn("h-screen w-full overflow-hidden bg-zinc-50 font-sans text-zinc-900 flex", isPublicPage && "platform-public-admin")}>
+            <aside className={cn('z-20 flex w-72 flex-shrink-0 flex-col bg-zinc-950 text-zinc-400 shadow-xl', (['/admin/creator-review', '/admin/feedback'].includes(location.pathname) || isPublicPage) && 'hidden md:flex')}>
                 <div className="flex-shrink-0 p-6">
                     <div className="flex items-center gap-3 px-2">
                         <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 shadow-lg shadow-indigo-500/20">

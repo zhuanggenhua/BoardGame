@@ -119,7 +119,7 @@ export const ModalBase = memo(({
                 exit="exit"
                 onClick={closeOnBackdrop ? onClose : undefined}
                 className={clsx(
-                    'fixed inset-0 bg-black/50 backdrop-blur-sm',
+                    'platform-modal-scrim fixed inset-0 bg-black/50 backdrop-blur-sm',
                     overlayClassName
                 )}
                 style={{ willChange: 'opacity', ...resolvedOverlayStyle }}
@@ -131,6 +131,7 @@ export const ModalBase = memo(({
                 animate="animate"
                 exit="exit"
                 className={clsx(
+                    'platform-modal-content',
                     baseContainerClassName,
                     containerClassName
                 )}

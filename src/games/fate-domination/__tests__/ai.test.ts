@@ -1,7 +1,10 @@
 import { expect, it } from 'vitest';
+import { fateFixtureOpening, fateFixturePreparation } from './fixtures/openingIdentities';
 import { createInitialSystemState, createSeededRandom, executePipeline } from '../../../engine';
 import { applyPlayerViewToState } from '../../../engine/ai/playerView';
 import type { AiDecisionContext } from '../../../engine/ai';
+import { resolveLocalAiActionVisibility } from '../../../engine/ai/actionVisibility';
+import { resolveLocalAiActionDelayPlan } from '../../../engine/ai/actionDelay';
 import type { MatchState } from '../../../engine/types';
 import { FateDominationDomain } from '../domain';
 import type { FateDominationCore } from '../domain';
@@ -34,6 +37,23 @@ function context(state: MatchState<FateDominationCore>, playerId: string): AiDec
         legalActions: buildFateAiLegalActions({ state: visibleState, playerId }), rulesVersion: null, decisionBudgetMs: 5000, source: 'local',
         difficulty: { level: 'normal', searchDepth: 1, shortlistSize: 8, simulationBudgetMs: 50, randomness: 0, beliefSampleCount: 1, evaluatorProfile: 'basic' } };
 }
+
+it('AI 战斗确认与最后顺位自动触发结算在正常调度中都使用可见延时', () => {
+    const game = match('fate-ai-battle-pacing');
+    Object.assign(game.state.core, { phase: 'battle', currentPlayerId: '0' });
+    const steps = [
+        ['0', 'ADVANCE_PHASE'], ['1', 'ADVANCE_PHASE'], ['2', 'ADVANCE_PHASE'],
+    ];
+    for (const [playerId, commandType] of steps) {
+        const action = context(game.state, playerId).legalActions.find(item => item.commands[0]?.type === commandType);
+        expect(action, `${playerId}: ${commandType}`).toBeDefined();
+        const actionVisibility = resolveLocalAiActionVisibility(action!);
+        expect(resolveLocalAiActionDelayPlan({ controller: { type: 'local-ai', minimumActionDelayMs: 1000 }, actionVisibility, now: 0 })
+            .remainingDelayMs).toBe(1000);
+        game.send(commandType, playerId, action!.commands[0].payload);
+    }
+    expect(game.state.core.round).toBe(2);
+});
 
 it('小圣杯的可用回魔计入 AI 出牌收益，满魔和末回合不虚增收益', () => {
     const game = match('fate-ai-small-grail');
@@ -129,7 +149,7 @@ it.each([
     { mana: 2, canFund: false },
 ])('末日可用魔力 $mana 时，只为实际能打出的更强攻击消耗令咒', ({ mana, canFund }) => {
     const game = match('fate-ai-final-seal');
-    for (const id of ids) game.send('ADVANCE_PHASE', id);
+    for (const id of ids) game.send('ADVANCE_PHASE', id, fateFixtureOpening[id]);
     for (const id of ids) {
         game.send('DEPLOY_MASTER', id, { locationId: 'miyama' });
         game.send('ADVANCE_PHASE', id);
@@ -173,7 +193,7 @@ it.each([false, true])('在魔术工房确认攻击时，只为能带入战斗�
     } else {
         game.send('ADVANCE_PHASE', '0');
     }
-    for (const id of ['1', '2']) game.send('ADVANCE_PHASE', id);
+    for (const id of ['1', '2']) game.send('ADVANCE_PHASE', id, fateFixturePreparation(id));
     for (const id of ids) {
         game.send('DEPLOY_MASTER', id, { locationId: id === '0' ? 'workshop' : 'miyama' });
         game.send('ADVANCE_PHASE', id);
@@ -294,8 +314,9 @@ it.each([true, false])('美杜莎按实际可追加的手牌价值决定是否�
     expect(getCurrentInteractionSummary(game.state).id).toBeUndefined();
 });
 
-it.each(['fate-ai-natural-1', 'fate-ai-natural-2', 'fate-ai-natural-3'])('三席使用各自私有视图自然推进至终局，无非法动作或重复选择：%s', seed => {
+it.each(['fate-ai-natural-1', 'fate-ai-natural-2', 'fate-ai-natural-3'])('指定角色后三席使用各自私有视图推进至终局，无非法动作或重复选择：%s', seed => {
     const game = match(seed);
+    for (const id of ids) game.send('ADVANCE_PHASE', id, fateFixtureOpening[id]);
     const rounds = new Set<number>();
     let count = 0;
     while (!game.state.sys.gameover && count++ < 900) {
@@ -315,7 +336,7 @@ it.each(['fate-ai-natural-1', 'fate-ai-natural-2', 'fate-ai-natural-3'])('三席
 
 it('合法但零收益的消耗能力不会优先于正式结束行动', () => {
     const game = match('fate-ai-zero-benefit');
-    for (const id of ids) game.send('ADVANCE_PHASE', id);
+    for (const id of ids) game.send('ADVANCE_PHASE', id, fateFixtureOpening[id]);
     for (const id of ids) { game.send('DEPLOY_MASTER', id, { locationId: 'miyama' }); game.send('ADVANCE_PHASE', id); }
     const player = game.state.core.players['0'];
     player.normalAttackPlayed = true;
@@ -363,7 +384,6 @@ it.each([
     expect(chosen.type).toBe(expected > 0 ? 'PLAY_SKILL' : 'ADVANCE_PHASE');
     if (chosen.type === 'PLAY_SKILL') game.send(chosen.type, '0', chosen.payload);
     for (const id of ids) game.send('ADVANCE_PHASE', id);
-    for (const locationId of ['miyama', 'shinto', 'recon']) game.send('RESOLVE_LOCATION', '2', { locationId });
     expect(game.state.core.players['0'].victoryPoints).toBe(expected);
     if (rivalCard === 'cardB1') expect(game.state.core.players['1'].victoryPoints).toBe(1);
 });

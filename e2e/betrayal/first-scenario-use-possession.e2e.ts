@@ -254,8 +254,7 @@ async function assertMaskUseReady(page: Page) {
     const metrics = await readMaskChainState(page);
     expect(metrics.mask, '使用前必须看得到面具本体').not.toBeNull();
     expect(metrics.mask!.width, '面具必须保持真实牌面宽度，不能退成小文字选项').toBeGreaterThanOrEqual(58);
-    expect(metrics.useButton, '使用按钮必须存在于真实动作区').not.toBeNull();
-    expect(metrics.useButtonDisabled, '未选面具和目标房间前，使用按钮应禁用').toBe(true);
+    expect(metrics.useButton === null || metrics.useButtonDisabled, '未选面具和目标房间前不能使用').toBe(true);
     expect(metrics.selectedName, '使用前不能已有选中物品').toBe('');
 }
 
@@ -668,7 +667,10 @@ test.describe('山屋惊魂首剧本物品使用交互', () => {
         await page.goto('/play/betrayal', { waitUntil: 'commit', timeout: 30000 });
         await page.waitForLoadState('domcontentloaded', { timeout: 5000 }).catch(() => undefined);
         await waitForBetrayalPageReady(page);
-        await injectCore(page, createMaskMoveReadyRuntimeCore());
+        const maskCore = createMaskMoveReadyRuntimeCore();
+        maskCore.rooms = maskCore.rooms.map((room) => room.id === 'hallway' || room.id === 'basement-landing'
+            ? { ...room, markerTokens: ['secretPassage'] } : room);
+        await injectCore(page, maskCore);
         await expect(page.getByTestId('betrayal-board')).toBeVisible({ timeout: 30000 });
         await waitForMaskAtlas(page);
         await assertMaskUseReady(page);
@@ -676,6 +678,7 @@ test.describe('山屋惊魂首剧本物品使用交互', () => {
 
         await page.getByTestId('betrayal-inventory-mask').click();
         await assertMaskSelectedNeedsTarget(page);
+        await expect(page.getByTestId('betrayal-room-mask-target-card-highlight-basement-landing')).toHaveCount(0);
         await saveScreenshot(page, MASK_SELECTED_SCREENSHOT);
 
         await clickBetrayalSceneFigure(page.getByTestId('betrayal-room-occupant-hallway-1'));

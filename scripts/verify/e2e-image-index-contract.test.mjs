@@ -653,3 +653,16 @@ test('静态图 description 拒绝模板前缀或超长小作文，但视频可�
         projectRoot: videoFixture.root,
     }));
 });
+
+test('用户可见标题 transition/label 为英文时不能通过最终 PASS，防止看图器退化显示英文', () => {
+    const f = makeFixture({ descriptions: ['大明 VP 0 与顶部 HUD 在前态可见', '真实交互窗口在中态可见', '结果对象在后态稳定可见'] });
+    const indexPath = path.join(f.root, 'evidence', '.e2e-image-index.json');
+    const idx = JSON.parse(readFileSync(indexPath, 'utf8'));
+    idx.media[0].transition = 'before battle clip';
+    writeFileSync(indexPath, JSON.stringify(idx, null, 2));
+    assert.throws(() => validateE2EImageIndex({
+        manifest: JSON.parse(readFileSync(f.manifestPath, 'utf8')),
+        manifestPath: f.manifestPath,
+        projectRoot: f.root,
+    }), /transition 必须用中文描述/);
+});

@@ -9,6 +9,7 @@ import {
 import {
     buildFactionSelectionIdentitySet,
     isSmashUpDiyFaction,
+    isSmashUpFactionSelectionIdentityImplementationInProgress,
     normalizeFactionSelectionId,
     SMASHUP_FACTION_IDS,
 } from './ids';
@@ -162,6 +163,24 @@ export function getSmashUpSelectableFactionIds(
     ));
 }
 
+export function getSmashUpImplementedFactionIds(
+    enabledExpansions: readonly string[] = DEFAULT_EXPANSIONS,
+    includedFactionIds?: readonly string[],
+): string[] {
+    return getSmashUpSelectableFactionIds(enabledExpansions, includedFactionIds)
+        .filter(factionId => !isSmashUpFactionSelectionIdentityImplementationInProgress(factionId));
+}
+
+function shuffleImplementedFactionIdentities(random: RandomFn, enabledExpansions: readonly string[], includedFactionIds?: readonly string[]) {
+    const seen = new Set<string>();
+    return random.shuffle(getSmashUpImplementedFactionIds(enabledExpansions, includedFactionIds)).filter(factionId => {
+        const identity = normalizeFactionSelectionId(factionId);
+        if (seen.has(identity)) return false;
+        seen.add(identity);
+        return true;
+    });
+}
+
 export function buildSmashUpPlayerCandidatePools(
     playerIds: readonly PlayerId[],
     candidatePoolSize: number,
@@ -169,22 +188,13 @@ export function buildSmashUpPlayerCandidatePools(
     enabledExpansions: readonly string[] = DEFAULT_EXPANSIONS,
     includedFactionIds?: readonly string[],
 ): Record<PlayerId, string[]> {
-    const candidates = getSmashUpSelectableFactionIds(enabledExpansions, includedFactionIds);
-    const shuffledCandidates = random.shuffle(candidates);
+    const shuffledCandidates = shuffleImplementedFactionIdentities(random, enabledExpansions, includedFactionIds);
+    const poolSize = Math.min(candidatePoolSize, shuffledCandidates.length);
     const pools: Record<PlayerId, string[]> = {};
     let cursor = 0;
 
     for (const playerId of playerIds) {
-        const pool: string[] = [];
-        const used = new Set<string>();
-        while (pool.length < candidatePoolSize && used.size < shuffledCandidates.length) {
-            const factionId = shuffledCandidates[cursor % shuffledCandidates.length];
-            cursor += 1;
-            if (!factionId || used.has(factionId)) continue;
-            used.add(factionId);
-            pool.push(factionId);
-        }
-        pools[playerId] = pool;
+        pools[playerId] = Array.from({ length: poolSize }, () => shuffledCandidates[cursor++ % shuffledCandidates.length]);
     }
 
     return pools;
@@ -198,19 +208,7 @@ export function buildSmashUpSharedCandidatePool(
     includedFactionIds?: readonly string[],
 ): string[] {
     const targetSize = Math.max(playerIds.length * candidatePoolSize, playerIds.length * 2);
-    const shuffledCandidates = random.shuffle(getSmashUpSelectableFactionIds(enabledExpansions, includedFactionIds));
-    const pool: string[] = [];
-    const usedIdentities = new Set<string>();
-
-    for (const factionId of shuffledCandidates) {
-        const identity = normalizeFactionSelectionId(factionId);
-        if (usedIdentities.has(identity)) continue;
-        usedIdentities.add(identity);
-        pool.push(factionId);
-        if (pool.length >= targetSize) break;
-    }
-
-    return pool;
+    return shuffleImplementedFactionIdentities(random, enabledExpansions, includedFactionIds).slice(0, targetSize);
 }
 
 export function getSmashUpNextDraftPlayerIndex(
@@ -318,7 +316,7 @@ export function getSmashUpSelectableFactionCandidatesForPlayer(core: SmashUpCore
     if (!selection) return [];
 
     const enabledExpansions = core.enabledExpansions ?? DEFAULT_EXPANSIONS;
-    const selectableFactionIds = getSmashUpSelectableFactionIds(enabledExpansions, core.includedFactionIds);
+    const selectableFactionIds = getSmashUpImplementedFactionIds(enabledExpansions, core.includedFactionIds);
     const selectableIdentities = buildFactionSelectionIdentitySet(selectableFactionIds);
     const mode = selection.mode ?? core.factionSelectionMode ?? 'snakeDraft';
     const candidatePool = mode === 'individualPools'
@@ -338,6 +336,7 @@ export function getSmashUpSelectableFactionCandidatesForPlayer(core: SmashUpCore
         const identity = normalizeFactionSelectionId(factionId);
         if (!identity || resultIdentities.has(identity)) continue;
         if (!selectableIdentities.has(identity)) continue;
+        if (isSmashUpFactionSelectionIdentityImplementationInProgress(factionId)) continue;
         if (takenFactionIdentities.has(identity)) continue;
         if (bannedFactionIdentities.has(identity)) continue;
 
@@ -354,7 +353,7 @@ export function canSmashUpPlayerSelectRandomFaction(core: SmashUpCore, playerId:
 
     const candidates = getSmashUpSelectableFactionCandidatesForPlayer(core, playerId);
     if (candidates.length === 0) {
-        return { valid: false, error: '没有可随机选择的派系' };
+        return { valid: false, error: '没有可随机选择的已实施派系' };
     }
 
     return { valid: true };

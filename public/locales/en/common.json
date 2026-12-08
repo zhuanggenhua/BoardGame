@@ -76,7 +76,11 @@
     "victorySubtitle": "Congratulations, you won!",
     "defeat": "Defeat",
     "defeatSubtitle": "Better luck next time!",
-    "gameOver": "Game Over"
+    "gameOver": "Game Over",
+    "hideOverlay": "Hide Modal",
+    "hideOverlayAria": "Hide settlement modal to inspect the board",
+    "showOverlay": "Show Modal",
+    "showOverlayAria": "Expand settlement modal"
   },
   "accept": "Accept",
   "reject": "Reject",

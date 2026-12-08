@@ -11,14 +11,6 @@ const SYS = 'SYS_INTERACTION_RESPOND';
 const turnFact = 'TURN_RESOLUTION_APPLIED';
 const sourceInfantry = [1, 2].map(index => `ming-recruit-regular-infantry-lv2__compat__${index}`);
 const sourceArtillery = 'ming-post-sarhu-1619-liaobei-regular-artillery-lv1__compat__1';
-const SELF_EXPLANATORY_INPUTS = new Set([
-    'recruit-confirm', 'farm-target', 'opening-finish', 'upgrade-confirm', 'battle-finish',
-    'hire-payment', 'diplomacy-round-finish', 'maintenance-first-card', 'maintenance-second-card',
-    'abandon-ningyuan', 'abandon-outer-wall', 'upkeep-hanseong',
-    'chronology-first-card', 'chronology-second-card', 'chronology-third-card', 'training-payment-confirm', 'training-kind',
-    'training-slot-finish', 'training-round-finish', 'training-second-kind', 'training-third-kind',
-    'training-third-target',
-]);
 const response = (optionId: string, playerId: string): TutorialAiAction => ({ commandType: SYS, playerId, payload: { optionId }, waitForBoardSyncAfter: true });
 const freeMove = (playerId: string): TutorialAiAction => ({ commandType: 'EXECUTE_WHEEL_MOVE', playerId, payload: { moveId: 'move-1-free' }, waitForBoardSyncAfter: true });
 const emptyTurn = (playerId: string): TutorialAiAction[] => [freeMove(playerId), response('finish-slot', playerId), response('skip-hand', playerId)];
@@ -77,12 +69,12 @@ export const QIDAHEN_ANNUAL_TUTORIAL: TutorialManifest = {
         wheelChoice('dispatch-action', 'dispatch'),
         payChoice('dispatch-payment', 'dispatch-payment', ['deck-ming-11']),
         { ...mapChoice('dispatch-source', 'dispatch-source', ['city-region-15']), position: 'bottom', tooltipMaxWidth: 220, tooltipArrow: 'anchor' },
+        { ...mapChoice('dispatch-target', 'dispatch-target', ['city-region-7']), position: 'left', tooltipMaxWidth: 205, },
         { ...mapChoice('dispatch-troops', 'dispatch-troops', [...sourceInfantry, sourceArtillery], 'city-region-15'),
-            advanceOnEvents: [{ type: turnFact, match: { fromStep: 'dispatch-troops', factKind: 'select-dispatch-troops' } }],
+            advanceOnEvents: [{ type: turnFact, match: { fromStep: 'dispatch-troops', factKind: 'dispatch' } }],
             position: 'top', tooltipMaxWidth: 380,
             tooltipArrow: 'anchor',
             tooltipAnchorTarget: `qidahen-map-token-city-region-15-army-${sourceInfantry[1]}` },
-        { ...mapChoice('dispatch-target', 'dispatch-target', ['city-region-7']), position: 'left', tooltipMaxWidth: 205, },
         ...createAnnualBattleTutorialSteps(),
         choice('battle-finish', 'menu', ['finish-slot'], 'qidahen-turn-option-finish-slot'),
         repeatedOthers('opponent-round', [...emptyTurn('1'), ...emptyTurn('2')], ['midyear'], '重复已经观察的对手免费移动及放弃可选行动；本批没有新季节结算，不额外要求阅读轮到谁的播报。'),
@@ -103,7 +95,11 @@ export const QIDAHEN_ANNUAL_TUTORIAL: TutorialManifest = {
         ...createAnnualChronologyOpponentSteps(),
         createAnnualChronologyPaymentStep(),
         info('new-order', 'qidahen-chronology-zone', { aiActions: [response('mongol-gunchu-ketuji', '1')], autoAdvanceAfterAi: false }),
-        choice('year-character', 'year-characters', ['ming-yang-gao'], 'qidahen-turn-option-ming-yang-gao'),
+        choice('year-character', 'year-characters', ['ming-yang-gao'], 'qidahen-turn-option-ming-yang-gao', {
+            tooltipAnchorTarget: 'qidahen-turn-choice',
+            tooltipMaxWidth: 290,
+            tooltipOffsetY: -40,
+        }),
         { ...repeatedOthers('year-ready', [response('jin-daisan', '2'), response('skip-hand', '1'), ...emptyTurn('1')], ['new-order', 'midyear'], '后金依同一新纪年资格出人物，随后蒙古依已说明的新顺位正常走完回合。'), branch: 'normal' },
         { ...info('year-ready-recovery', 'qidahen-action-wheel', { position: 'right', aiActions: [response('jin-daisan', '2'), response('skip-hand', '1'),
             { commandType: 'EXECUTE_WHEEL_MOVE', playerId: '1', payload: { moveId: 'move-2-one-opponent', opponentFactionId: 'ming' }, waitForBoardSyncAfter: true }, response('finish-slot', '1'), response('skip-hand', '1')], autoAdvanceAfterAi: false }), branch: 'recovery' },
@@ -136,6 +132,6 @@ export const QIDAHEN_ANNUAL_TUTORIAL: TutorialManifest = {
         };
         const framed = step.highlightTarget === 'qidahen-hand-zone' || step.id === 'finish'
             ? { ...anchored, highlightFrame: 'none' as const } : anchored;
-        return SELF_EXPLANATORY_INPUTS.has(step.id) ? { ...framed, content: '', hideOverlay: true } : framed;
+        return framed;
     }),
 };

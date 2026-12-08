@@ -1600,6 +1600,7 @@ it('灰尘非叛徒头骨失败后兔脚仍失败会保留尸体遗物并允许�
         expect(core.scenarioRuntime.dust?.feverishPlayerIds).not.toContain('1');
         expect(findTestExplorer(core, '1').inventory.map((card) => card.id)).toEqual(['skull', 'rope', 'map']);
 
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.ACKNOWLEDGE_RECENT_ROLL, '1', {});
         activateTestExplorer(core, '2');
         core.currentExplorer.roomId = 'hallway';
         core.activeRoomId = 'hallway';

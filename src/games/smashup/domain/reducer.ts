@@ -120,11 +120,13 @@ import {
     buildSmashUpSetupBasesForSelectedFactions,
     getSmashUpDraftTurnOrder,
     getSmashUpFactionsPerPlayer,
+    getSmashUpImplementedFactionIds,
     getSmashUpSelectableFactionCandidatesForPlayer,
     getSmashUpSelectableFactionIds,
 } from './pregameDraft';
 import {
     buildFactionSelectionIdentitySet,
+    isSmashUpFactionSelectionIdentityImplementationInProgress,
     normalizeFactionSelectionId,
 } from './ids';
 
@@ -150,6 +152,8 @@ function completeSmashUpFactionSelectionsForSetup(
         core.includedFactionIds,
     );
     const selectableIdentities = buildFactionSelectionIdentitySet(selectableFactionIds);
+    const implementedFactionIds = getSmashUpImplementedFactionIds(core.enabledExpansions, core.includedFactionIds);
+    const implementedIdentities = buildFactionSelectionIdentitySet(implementedFactionIds);
     const completedSelections: Record<PlayerId, string[]> = {};
     const takenIdentities = new Set<string>();
 
@@ -176,20 +180,21 @@ function completeSmashUpFactionSelectionsForSetup(
             : selection?.sharedCandidatePool ?? [];
         const candidatePool = configuredCandidatePool.length > 0
             ? configuredCandidatePool
-            : selectableFactionIds;
+            : implementedFactionIds;
         const shuffledCandidates = random.shuffle(candidatePool);
 
         for (const factionId of shuffledCandidates) {
             if (typeof factionId !== 'string' || factionId.length === 0) continue;
             const identity = normalizeFactionSelectionId(factionId);
-            if (!identity || !selectableIdentities.has(identity) || takenIdentities.has(identity)) continue;
+            if (!identity || !implementedIdentities.has(identity) || takenIdentities.has(identity)) continue;
+            if (isSmashUpFactionSelectionIdentityImplementationInProgress(factionId)) continue;
             currentSelections.push(factionId);
             takenIdentities.add(identity);
             if (currentSelections.length >= requiredFactionCount) break;
         }
 
         if (currentSelections.length < requiredFactionCount) {
-            throw new Error(`派系选择补齐失败：玩家 ${playerId} 需要 ${requiredFactionCount} 个可用派系`);
+            throw new Error(`派系选择补齐失败：玩家 ${playerId} 需要 ${requiredFactionCount} 个可用派系，已实施候选不足`);
         }
     }
 

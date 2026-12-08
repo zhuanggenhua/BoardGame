@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fateFixtureOpening } from './fixtures/openingIdentities';
 import { createReplayAdapter } from '../../../engine/adapter';
 import { createInitialSystemState, createSeededRandom, executePipeline } from '../../../engine';
 import { FateDominationDomain } from '../domain';
@@ -16,7 +17,7 @@ const command = (type: string, playerId: string, payload: unknown) => ({ type, p
 
 function deployedCore(): FateDominationCore {
   let state = adapter.setup(['0', '1', '2']);
-  for (const id of state.core.turnOrder) state = adapter.execute(state, command('ADVANCE_PHASE', id, {})).state;
+  for (const id of state.core.turnOrder) state = adapter.execute(state, command('ADVANCE_PHASE', id, fateFixtureOpening[id])).state;
   state = adapter.execute(state, command('DEPLOY_MASTER', '0', { locationId: 'miyama' })).state;
   state = adapter.execute(state, command('ADVANCE_PHASE', '0', {})).state;
   state = adapter.execute(state, command('DEPLOY_MASTER', '1', { locationId: 'miyama' })).state;
@@ -312,20 +313,8 @@ describe('Fate mechanism framework', () => {
     );
     expect(result.success).toBe(true);
     expect(result.events.some((event) => event.type === 'FATE_BATTLE_RESOLUTION_STARTED')).toBe(true);
-    expect(result.state.sys.resolution?.activeFrameId).toBe('fate:battle:1');
-
-    let resolvedState = result.state;
-    for (const locationId of FATE_BATTLE_LOCATION_ORDER) {
-      const locationResult = executePipeline(
-        { domain: FateDominationDomain, systems: engineConfig.systems },
-        resolvedState,
-        command('RESOLVE_LOCATION', '0', { locationId }),
-        createSeededRandom(`fate-frame-location-${locationId}`),
-        ['0', '1', '2'],
-      );
-      expect(locationResult.success).toBe(true);
-      resolvedState = locationResult.state;
-    }
+    expect(result.events.filter((event) => event.type === 'LOCATION_RESOLVED')).toHaveLength(FATE_BATTLE_LOCATION_ORDER.length);
+    const resolvedState = result.state;
     expect(resolvedState.core.phase).toBe('preparation');
     expect(resolvedState.sys.resolution).toBeUndefined();
   });

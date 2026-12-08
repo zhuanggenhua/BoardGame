@@ -156,6 +156,7 @@ export function BetrayalInventoryRailSurface({
             }}
             disabled={!weaponStatus.canUse}
             data-testid={`betrayal-attack-weapon-${item.id}`}
+            aria-pressed={isSelectedWeapon}
             title={weaponStatus.reason ?? item.name}
             className={`pointer-events-auto absolute left-1.5 top-1.5 z-30 rounded-[4px] border px-1.5 py-0.5 text-[10px] font-bold leading-none transition disabled:cursor-not-allowed ${
               isSelectedWeapon

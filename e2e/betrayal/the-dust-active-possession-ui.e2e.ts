@@ -341,6 +341,8 @@ test.describe('山屋惊魂作祟3灰尘主动持有牌玩家可见代表链', (
             await selectCard(page, cardId);
             await expect(page.getByTestId('betrayal-inventory-target-room-selector')).toBeVisible();
             await expect(page.getByTestId('betrayal-action-use')).toBeDisabled();
+            await expect(page.getByTestId('betrayal-action-disabled-reason-visible')).toContainText('请选择已发现的目标板块');
+            await expect(page.locator('[data-testid^="betrayal-room-"][data-room-state="unexplored"]').first()).toHaveAttribute('title', '该板块尚未发现，不能作为目标。');
             await page.getByTestId('betrayal-room-entrance-hall').click();
             await expect(page.getByTestId('betrayal-inventory-target-room-entrance-hall')).toContainText('入口大厅');
             await expect(page.getByTestId('betrayal-action-use')).toBeEnabled();

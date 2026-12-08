@@ -1,0 +1,2212 @@
+{
+  "playerHUD_Backer_Timer_InvisibleMan": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Timer_InvisibleMan.png",
+    "w": 383,
+    "h": 34
+  },
+  "avatar_HUD_InvisibleMan": {
+    "file": "assets/ui-sprites/avatar_HUD_InvisibleMan.png",
+    "w": 349,
+    "h": 382
+  },
+  "Opponent_CardBack_InvisibleMan": {
+    "file": "assets/ui-sprites/Opponent_CardBack_InvisibleMan.png",
+    "w": 80,
+    "h": 111
+  },
+  "frm_HeroStats_InvisibleMan": {
+    "file": "assets/ui-sprites/frm_HeroStats_InvisibleMan.png",
+    "w": 374,
+    "h": 143
+  },
+  "frm_HeroBanner_End_InvisibleMan": {
+    "file": "assets/ui-sprites/frm_HeroBanner_End_InvisibleMan.png",
+    "w": 75,
+    "h": 48
+  },
+  "playerHUD_Emblem_Fog_InvisibleMan": {
+    "file": "assets/ui-sprites/playerHUD_Emblem_Fog_InvisibleMan.png",
+    "w": 160,
+    "h": 160
+  },
+  "frm_HeroBannerHeart_InvisibleMan": {
+    "file": "assets/ui-sprites/frm_HeroBannerHeart_InvisibleMan.png",
+    "w": 233,
+    "h": 130
+  },
+  "playerHUD_Emblem_Backer_InvisibleMan": {
+    "file": "assets/ui-sprites/playerHUD_Emblem_Backer_InvisibleMan.png",
+    "w": 160,
+    "h": 164
+  },
+  "playerHUD_Tracker_InvisibleMan": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_InvisibleMan.png",
+    "w": 123,
+    "h": 52
+  },
+  "playerHUD_Emblem_Vanished_InvisibleMan": {
+    "file": "assets/ui-sprites/playerHUD_Emblem_Vanished_InvisibleMan.png",
+    "w": 160,
+    "h": 160
+  },
+  "frm_HeroBanner_InvisibleMan": {
+    "file": "assets/ui-sprites/frm_HeroBanner_InvisibleMan.png",
+    "w": 256,
+    "h": 48
+  },
+  "playerHUD_Backer_Phone_InvisibleMan": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Phone_InvisibleMan.png",
+    "w": 223,
+    "h": 206
+  },
+  "playerHUD_Backer_InvisibleMan": {
+    "file": "assets/ui-sprites/playerHUD_Backer_InvisibleMan.png",
+    "w": 529,
+    "h": 159
+  },
+  "playerHUD_Tracker_EdgeMask_InvisibleMan": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_EdgeMask_InvisibleMan.png",
+    "w": 42,
+    "h": 51
+  },
+  "playerHUD_Tracker_Backer_InvisibleMan": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_Backer_InvisibleMan.png",
+    "w": 64,
+    "h": 64
+  },
+  "avatarColor_InvisibleMan": {
+    "file": "assets/ui-sprites/avatarColor_InvisibleMan.png",
+    "w": 470,
+    "h": 185
+  },
+  "frm_HeroBanner_Tile_InvisibleMan": {
+    "file": "assets/ui-sprites/frm_HeroBanner_Tile_InvisibleMan.png",
+    "w": 197,
+    "h": 48
+  },
+  "frm_HeroBanner_Beowulf": {
+    "file": "assets/ui-sprites/frm_HeroBanner_Beowulf.png",
+    "w": 256,
+    "h": 48
+  },
+  "frm_HeroBanner_Tile_Beowulf": {
+    "file": "assets/ui-sprites/frm_HeroBanner_Tile_Beowulf.png",
+    "w": 197,
+    "h": 48
+  },
+  "playerHUD_Tracker_Beowulf": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_Beowulf.png",
+    "w": 123,
+    "h": 52
+  },
+  "frm_HeroBannerHeart_Beowulf": {
+    "file": "assets/ui-sprites/frm_HeroBannerHeart_Beowulf.png",
+    "w": 233,
+    "h": 130
+  },
+  "playerHUD_Backer_Phone_Beowulf": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Phone_Beowulf.png",
+    "w": 223,
+    "h": 206
+  },
+  "playerHUD_Backer_Beowulf": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Beowulf.png",
+    "w": 529,
+    "h": 159
+  },
+  "playerHUD_Emblem_Backer_Beowulf": {
+    "file": "assets/ui-sprites/playerHUD_Emblem_Backer_Beowulf.png",
+    "w": 160,
+    "h": 164
+  },
+  "avatar_HUD_Beowulf": {
+    "file": "assets/ui-sprites/avatar_HUD_Beowulf.png",
+    "w": 349,
+    "h": 382
+  },
+  "avatarColor_Beowulf": {
+    "file": "assets/ui-sprites/avatarColor_Beowulf.png",
+    "w": 470,
+    "h": 185
+  },
+  "frm_HeroBanner_End_Beowulf": {
+    "file": "assets/ui-sprites/frm_HeroBanner_End_Beowulf.png",
+    "w": 75,
+    "h": 48
+  },
+  "frm_HeroStats_Beowulf": {
+    "file": "assets/ui-sprites/frm_HeroStats_Beowulf.png",
+    "w": 374,
+    "h": 143
+  },
+  "Opponent_CardBack_Beowulf": {
+    "file": "assets/ui-sprites/Opponent_CardBack_Beowulf.png",
+    "w": 80,
+    "h": 111
+  },
+  "avatar_HUD_Wiglaf": {
+    "file": "assets/ui-sprites/avatar_HUD_Wiglaf.png",
+    "w": 349,
+    "h": 382
+  },
+  "playerHUD_Tracker_EdgeMask_Beowulf": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_EdgeMask_Beowulf.png",
+    "w": 42,
+    "h": 51
+  },
+  "playerHUD_Tracker_Backer_Beowulf": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_Backer_Beowulf.png",
+    "w": 64,
+    "h": 64
+  },
+  "frm_HeroStats_Wiglaf": {
+    "file": "assets/ui-sprites/frm_HeroStats_Wiglaf.png",
+    "w": 374,
+    "h": 143
+  },
+  "frm_HeroBanner_Wiglaf": {
+    "file": "assets/ui-sprites/frm_HeroBanner_Wiglaf.png",
+    "w": 256,
+    "h": 48
+  },
+  "playerHUD_Backer_Timer_Beowulf": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Timer_Beowulf.png",
+    "w": 383,
+    "h": 34
+  },
+  "frm_TabActive_AdvancedInfoXtendLeft_Footer": {
+    "file": "assets/ui-sprites/frm_TabActive_AdvancedInfoXtendLeft_Footer.png",
+    "w": 390,
+    "h": 37
+  },
+  "frm_TabActive_AdvancedInfoHand_Footer": {
+    "file": "assets/ui-sprites/frm_TabActive_AdvancedInfoHand_Footer.png",
+    "w": 1920,
+    "h": 37
+  },
+  "frm_TabActive_AdvancedInfoHero_Footer": {
+    "file": "assets/ui-sprites/frm_TabActive_AdvancedInfoHero_Footer.png",
+    "w": 1920,
+    "h": 37
+  },
+  "frm_TabActive_AdvancedInfoDiscard_Footer": {
+    "file": "assets/ui-sprites/frm_TabActive_AdvancedInfoDiscard_Footer.png",
+    "w": 1920,
+    "h": 37
+  },
+  "frm_TabActive_AdvancedInfoXtendLeft": {
+    "file": "assets/ui-sprites/frm_TabActive_AdvancedInfoXtendLeft.png",
+    "w": 392,
+    "h": 41
+  },
+  "frm_TabActive_AdvancedInfoXtendRight": {
+    "file": "assets/ui-sprites/frm_TabActive_AdvancedInfoXtendRight.png",
+    "w": 391,
+    "h": 41
+  },
+  "frm_TabActive_AdvancedInfoHero": {
+    "file": "assets/ui-sprites/frm_TabActive_AdvancedInfoHero.png",
+    "w": 1920,
+    "h": 42
+  },
+  "frm_TabActive_ExtendHeaderLeft": {
+    "file": "assets/ui-sprites/frm_TabActive_ExtendHeaderLeft.png",
+    "w": 700,
+    "h": 40
+  },
+  "frm_TabActive_AdvancedInfoXtendRight_Footer": {
+    "file": "assets/ui-sprites/frm_TabActive_AdvancedInfoXtendRight_Footer.png",
+    "w": 390,
+    "h": 37
+  },
+  "frm_TabActive_AdvancedInfoDeck": {
+    "file": "assets/ui-sprites/frm_TabActive_AdvancedInfoDeck.png",
+    "w": 1920,
+    "h": 42
+  },
+  "frm_TabActive_AdvancedInfoHand": {
+    "file": "assets/ui-sprites/frm_TabActive_AdvancedInfoHand.png",
+    "w": 1920,
+    "h": 42
+  },
+  "frm_TabActive_AdvancedInfoDiscard": {
+    "file": "assets/ui-sprites/frm_TabActive_AdvancedInfoDiscard.png",
+    "w": 1920,
+    "h": 42
+  },
+  "frm_TabActive_AdvancedInfoDeck_Footer": {
+    "file": "assets/ui-sprites/frm_TabActive_AdvancedInfoDeck_Footer.png",
+    "w": 1920,
+    "h": 37
+  },
+  "btn_SelectEntity_Up": {
+    "file": "assets/ui-sprites/btn_SelectEntity_Up.png",
+    "w": 270,
+    "h": 120
+  },
+  "btn_SelectEntity_FighterMode_Up": {
+    "file": "assets/ui-sprites/btn_SelectEntity_FighterMode_Up.png",
+    "w": 270,
+    "h": 120
+  },
+  "btn_SelectEntity_FighterMode_Over": {
+    "file": "assets/ui-sprites/btn_SelectEntity_FighterMode_Over.png",
+    "w": 270,
+    "h": 120
+  },
+  "btn_SelectEntity_Over": {
+    "file": "assets/ui-sprites/btn_SelectEntity_Over.png",
+    "w": 296,
+    "h": 132
+  },
+  "btn_SelectEntity_SelectedArrow": {
+    "file": "assets/ui-sprites/btn_SelectEntity_SelectedArrow.png",
+    "w": 74,
+    "h": 22
+  },
+  "btn_SelectEntity_Selected": {
+    "file": "assets/ui-sprites/btn_SelectEntity_Selected.png",
+    "w": 296,
+    "h": 160
+  },
+  "frm_Prompt": {
+    "file": "assets/ui-sprites/frm_Prompt.png",
+    "w": 1510,
+    "h": 108
+  },
+  "btn_SelectEntity_Shadow": {
+    "file": "assets/ui-sprites/btn_SelectEntity_Shadow.png",
+    "w": 50,
+    "h": 50
+  },
+  "frm_SelectionPrompt_Subheader": {
+    "file": "assets/ui-sprites/frm_SelectionPrompt_Subheader.png",
+    "w": 730,
+    "h": 43
+  },
+  "frm_DialogTexture_Mask": {
+    "file": "assets/ui-sprites/frm_DialogTexture_Mask.png",
+    "w": 1024,
+    "h": 342
+  },
+  "frm_HeroBanner_KingArthur": {
+    "file": "assets/ui-sprites/frm_HeroBanner_KingArthur.png",
+    "w": 256,
+    "h": 48
+  },
+  "playerHUD_Tracker_KingArthur": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_KingArthur.png",
+    "w": 123,
+    "h": 52
+  },
+  "playerHUD_Backer_KingArthur": {
+    "file": "assets/ui-sprites/playerHUD_Backer_KingArthur.png",
+    "w": 529,
+    "h": 159
+  },
+  "avatar_HUD_KingArthur": {
+    "file": "assets/ui-sprites/avatar_HUD_KingArthur.png",
+    "w": 349,
+    "h": 382
+  },
+  "playerHUD_Backer_Phone_KingArthur": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Phone_KingArthur.png",
+    "w": 223,
+    "h": 206
+  },
+  "playerHUD_Backer_Timer_KingArthur": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Timer_KingArthur.png",
+    "w": 383,
+    "h": 34
+  },
+  "frm_HeroStats_KingArthur": {
+    "file": "assets/ui-sprites/frm_HeroStats_KingArthur.png",
+    "w": 374,
+    "h": 143
+  },
+  "avatarColor_KingArthur": {
+    "file": "assets/ui-sprites/avatarColor_KingArthur.png",
+    "w": 470,
+    "h": 185
+  },
+  "Opponent_CardBack_KingArthur": {
+    "file": "assets/ui-sprites/Opponent_CardBack_KingArthur.png",
+    "w": 80,
+    "h": 111
+  },
+  "playerHUD_Tracker_Backer_KingArthur": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_Backer_KingArthur.png",
+    "w": 64,
+    "h": 64
+  },
+  "avatar_HUD_Merlin": {
+    "file": "assets/ui-sprites/avatar_HUD_Merlin.png",
+    "w": 349,
+    "h": 382
+  },
+  "frm_HeroBanner_End_KingArthur": {
+    "file": "assets/ui-sprites/frm_HeroBanner_End_KingArthur.png",
+    "w": 75,
+    "h": 48
+  },
+  "playerHUD_Tracker_EdgeMask_KingArthur": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_EdgeMask_KingArthur.png",
+    "w": 42,
+    "h": 51
+  },
+  "frm_HeroBanner_Tile_KingArthur": {
+    "file": "assets/ui-sprites/frm_HeroBanner_Tile_KingArthur.png",
+    "w": 197,
+    "h": 48
+  },
+  "frm_HeroBanner_Merlin": {
+    "file": "assets/ui-sprites/frm_HeroBanner_Merlin.png",
+    "w": 256,
+    "h": 48
+  },
+  "frm_HeroBannerHeart_KingArthur": {
+    "file": "assets/ui-sprites/frm_HeroBannerHeart_KingArthur.png",
+    "w": 233,
+    "h": 130
+  },
+  "playerHUD_Emblem_Backer_KingArthur": {
+    "file": "assets/ui-sprites/playerHUD_Emblem_Backer_KingArthur.png",
+    "w": 160,
+    "h": 164
+  },
+  "frm_HeroStats_Merlin": {
+    "file": "assets/ui-sprites/frm_HeroStats_Merlin.png",
+    "w": 374,
+    "h": 143
+  },
+  "playerHUD_Backer_LittleRed": {
+    "file": "assets/ui-sprites/playerHUD_Backer_LittleRed.png",
+    "w": 529,
+    "h": 159
+  },
+  "frm_HeroBannerHeart_LittleRed": {
+    "file": "assets/ui-sprites/frm_HeroBannerHeart_LittleRed.png",
+    "w": 233,
+    "h": 130
+  },
+  "frm_HeroBanner_LittleRed": {
+    "file": "assets/ui-sprites/frm_HeroBanner_LittleRed.png",
+    "w": 256,
+    "h": 48
+  },
+  "playerHUD_Emblem_Backer_LittleRed": {
+    "file": "assets/ui-sprites/playerHUD_Emblem_Backer_LittleRed.png",
+    "w": 160,
+    "h": 164
+  },
+  "Opponent_CardBack_LittleRed": {
+    "file": "assets/ui-sprites/Opponent_CardBack_LittleRed.png",
+    "w": 80,
+    "h": 111
+  },
+  "playerHUD_Backer_Timer_LittleRed": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Timer_LittleRed.png",
+    "w": 383,
+    "h": 34
+  },
+  "frm_HeroBanner_TheHuntsman": {
+    "file": "assets/ui-sprites/frm_HeroBanner_TheHuntsman.png",
+    "w": 256,
+    "h": 48
+  },
+  "avatar_HUD_LittleRed": {
+    "file": "assets/ui-sprites/avatar_HUD_LittleRed.png",
+    "w": 349,
+    "h": 382
+  },
+  "playerHUD_Tracker_Backer_LittleRed": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_Backer_LittleRed.png",
+    "w": 64,
+    "h": 64
+  },
+  "avatarColor_LittleRed": {
+    "file": "assets/ui-sprites/avatarColor_LittleRed.png",
+    "w": 470,
+    "h": 185
+  },
+  "avatar_HUD_Huntsman": {
+    "file": "assets/ui-sprites/avatar_HUD_Huntsman.png",
+    "w": 349,
+    "h": 382
+  },
+  "playerHUD_Backer_Phone_LittleRed": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Phone_LittleRed.png",
+    "w": 223,
+    "h": 206
+  },
+  "playerHUD_Tracker_EdgeMask_LittleRed": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_EdgeMask_LittleRed.png",
+    "w": 42,
+    "h": 51
+  },
+  "frm_HeroStats_LittleRed": {
+    "file": "assets/ui-sprites/frm_HeroStats_LittleRed.png",
+    "w": 374,
+    "h": 143
+  },
+  "frm_HeroBanner_End_LittleRed": {
+    "file": "assets/ui-sprites/frm_HeroBanner_End_LittleRed.png",
+    "w": 75,
+    "h": 48
+  },
+  "frm_HeroStats_TheHuntsman": {
+    "file": "assets/ui-sprites/frm_HeroStats_TheHuntsman.png",
+    "w": 374,
+    "h": 143
+  },
+  "playerHUD_Tracker_LittleRed": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_LittleRed.png",
+    "w": 123,
+    "h": 52
+  },
+  "frm_HeroBanner_Tile_LittleRed": {
+    "file": "assets/ui-sprites/frm_HeroBanner_Tile_LittleRed.png",
+    "w": 197,
+    "h": 48
+  },
+  "Opponent_CardBack_MuhammadAli": {
+    "file": "assets/ui-sprites/Opponent_CardBack_MuhammadAli.png",
+    "w": 80,
+    "h": 111
+  },
+  "playerHUD_Tracker_MuhammadAli": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_MuhammadAli.png",
+    "w": 123,
+    "h": 52
+  },
+  "playerHUD_Tracker_EdgeMask_MuhammadAli": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_EdgeMask_MuhammadAli.png",
+    "w": 42,
+    "h": 51
+  },
+  "playerHUD_Backer_Timer_MuhammadAli": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Timer_MuhammadAli.png",
+    "w": 383,
+    "h": 34
+  },
+  "frm_HeroBanner_End_MuhammadAli": {
+    "file": "assets/ui-sprites/frm_HeroBanner_End_MuhammadAli.png",
+    "w": 75,
+    "h": 48
+  },
+  "playerHUD_Backer_Phone_MuhammadAli": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Phone_MuhammadAli.png",
+    "w": 223,
+    "h": 206
+  },
+  "playerHUD_Backer_MuhammadAli": {
+    "file": "assets/ui-sprites/playerHUD_Backer_MuhammadAli.png",
+    "w": 529,
+    "h": 159
+  },
+  "frm_HeroStats_MuhammadAli": {
+    "file": "assets/ui-sprites/frm_HeroStats_MuhammadAli.png",
+    "w": 374,
+    "h": 143
+  },
+  "avatarColor_MuhammadAli": {
+    "file": "assets/ui-sprites/avatarColor_MuhammadAli.png",
+    "w": 470,
+    "h": 185
+  },
+  "playerHUD_Tracker_Backer_MuhammadAli": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_Backer_MuhammadAli.png",
+    "w": 64,
+    "h": 64
+  },
+  "avatar_HUD_MuhammadAli": {
+    "file": "assets/ui-sprites/avatar_HUD_MuhammadAli.png",
+    "w": 349,
+    "h": 382
+  },
+  "frm_HeroBannerHeart_MuhammadAli": {
+    "file": "assets/ui-sprites/frm_HeroBannerHeart_MuhammadAli.png",
+    "w": 233,
+    "h": 130
+  },
+  "frm_HeroBanner_MuhammadAli": {
+    "file": "assets/ui-sprites/frm_HeroBanner_MuhammadAli.png",
+    "w": 256,
+    "h": 48
+  },
+  "playerHUD_Emblem_Backer_MuhammadAli": {
+    "file": "assets/ui-sprites/playerHUD_Emblem_Backer_MuhammadAli.png",
+    "w": 160,
+    "h": 164
+  },
+  "frm_HeroBanner_Tile_MuhammadAli": {
+    "file": "assets/ui-sprites/frm_HeroBanner_Tile_MuhammadAli.png",
+    "w": 197,
+    "h": 48
+  },
+  "icon_DrawDeck_Glow": {
+    "file": "assets/ui-sprites/icon_DrawDeck_Glow.png",
+    "w": 180,
+    "h": 149
+  },
+  "icon_DrawDeck": {
+    "file": "assets/ui-sprites/icon_DrawDeck.png",
+    "w": 112,
+    "h": 77
+  },
+  "Icon_Player_Friend_Filled": {
+    "file": "assets/ui-sprites/Icon_Player_Friend_Filled.png",
+    "w": 34,
+    "h": 41
+  },
+  "icon_ArrowUp": {
+    "file": "assets/ui-sprites/icon_ArrowUp.png",
+    "w": 38,
+    "h": 33
+  },
+  "Icon_ArrowRightSkip": {
+    "file": "assets/ui-sprites/Icon_ArrowRightSkip.png",
+    "w": 33,
+    "h": 34
+  },
+  "icon_ActionLog": {
+    "file": "assets/ui-sprites/icon_ActionLog.png",
+    "w": 94,
+    "h": 91
+  },
+  "icon_ActionLog_Bullet": {
+    "file": "assets/ui-sprites/icon_ActionLog_Bullet.png",
+    "w": 8,
+    "h": 8
+  },
+  "icon_ArrowDown": {
+    "file": "assets/ui-sprites/icon_ArrowDown.png",
+    "w": 38,
+    "h": 33
+  },
+  "Icon_Player_CPU": {
+    "file": "assets/ui-sprites/Icon_Player_CPU.png",
+    "w": 34,
+    "h": 41
+  },
+  "icon_Health": {
+    "file": "assets/ui-sprites/icon_Health.png",
+    "w": 32,
+    "h": 32
+  },
+  "icon_Hand": {
+    "file": "assets/ui-sprites/icon_Hand.png",
+    "w": 101,
+    "h": 79
+  },
+  "Icon_Player_Friend_Empty": {
+    "file": "assets/ui-sprites/Icon_Player_Friend_Empty.png",
+    "w": 34,
+    "h": 41
+  },
+  "icon_Undo": {
+    "file": "assets/ui-sprites/icon_Undo.png",
+    "w": 41,
+    "h": 35
+  },
+  "Icon_Inprogress": {
+    "file": "assets/ui-sprites/Icon_Inprogress.png",
+    "w": 173,
+    "h": 176
+  },
+  "icon_Move": {
+    "file": "assets/ui-sprites/icon_Move.png",
+    "w": 67,
+    "h": 93
+  },
+  "Icon_GRM": {
+    "file": "assets/ui-sprites/Icon_GRM.png",
+    "w": 224,
+    "h": 256
+  },
+  "Icon_Player_Human_Filled": {
+    "file": "assets/ui-sprites/Icon_Player_Human_Filled.png",
+    "w": 34,
+    "h": 41
+  },
+  "Icon_Player_Human_Empty": {
+    "file": "assets/ui-sprites/Icon_Player_Human_Empty.png",
+    "w": 34,
+    "h": 41
+  },
+  "icon_Health_Large": {
+    "file": "assets/ui-sprites/icon_Health_Large.png",
+    "w": 80,
+    "h": 74
+  },
+  "Ranged": {
+    "file": "assets/ui-sprites/Ranged.png",
+    "w": 76,
+    "h": 48
+  },
+  "controllerHighlight_Space": {
+    "file": "assets/ui-sprites/controllerHighlight_Space.png",
+    "w": 481,
+    "h": 475
+  },
+  "Melee": {
+    "file": "assets/ui-sprites/Melee.png",
+    "w": 76,
+    "h": 48
+  },
+  "playerHUD_Tracker_Slot": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_Slot.png",
+    "w": 64,
+    "h": 64
+  },
+  "frm_MinimizeBase": {
+    "file": "assets/ui-sprites/frm_MinimizeBase.png",
+    "w": 179,
+    "h": 54
+  },
+  "playerHUD_Tracker_Icon_Combat": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_Icon_Combat.png",
+    "w": 64,
+    "h": 64
+  },
+  "frm_IntegerValue": {
+    "file": "assets/ui-sprites/frm_IntegerValue.png",
+    "w": 110,
+    "h": 76
+  },
+  "frm_combat_Defender": {
+    "file": "assets/ui-sprites/frm_combat_Defender.png",
+    "w": 623,
+    "h": 134
+  },
+  "playerHUD_Health_Black": {
+    "file": "assets/ui-sprites/playerHUD_Health_Black.png",
+    "w": 135,
+    "h": 125
+  },
+  "playerHUD_Tracker_SlotBridge": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_SlotBridge.png",
+    "w": 11,
+    "h": 14
+  },
+  "frm_ActionLog_InnerShadowTexture": {
+    "file": "assets/ui-sprites/frm_ActionLog_InnerShadowTexture.png",
+    "w": 643,
+    "h": 961
+  },
+  "btn_Advance_Disabled": {
+    "file": "assets/ui-sprites/btn_Advance_Disabled.png",
+    "w": 120,
+    "h": 88
+  },
+  "playerHUD_Tracker_Mask": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_Mask.png",
+    "w": 118,
+    "h": 50
+  },
+  "btn_Advance_Shadow": {
+    "file": "assets/ui-sprites/btn_Advance_Shadow.png",
+    "w": 120,
+    "h": 88
+  },
+  "btn_Advance_Check": {
+    "file": "assets/ui-sprites/btn_Advance_Check.png",
+    "w": 65,
+    "h": 51
+  },
+  "frm_combat_Defender_Number": {
+    "file": "assets/ui-sprites/frm_combat_Defender_Number.png",
+    "w": 286,
+    "h": 106
+  },
+  "btn_AdvanceEnd_Up": {
+    "file": "assets/ui-sprites/btn_AdvanceEnd_Up.png",
+    "w": 120,
+    "h": 88
+  },
+  "btn_Undo_Over": {
+    "file": "assets/ui-sprites/btn_Undo_Over.png",
+    "w": 74,
+    "h": 64
+  },
+  "frm_ActionLog_ShadowTexture": {
+    "file": "assets/ui-sprites/frm_ActionLog_ShadowTexture.png",
+    "w": 538,
+    "h": 835
+  },
+  "btn_Advance_Up": {
+    "file": "assets/ui-sprites/btn_Advance_Up.png",
+    "w": 120,
+    "h": 88
+  },
+  "playerHUD_Tracker_Icon_Ring": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_Icon_Ring.png",
+    "w": 90,
+    "h": 90
+  },
+  "frm_Backer_Hand": {
+    "file": "assets/ui-sprites/frm_Backer_Hand.png",
+    "w": 144,
+    "h": 32
+  },
+  "frm_ActionLog_Thumbnail_Frame": {
+    "file": "assets/ui-sprites/frm_ActionLog_Thumbnail_Frame.png",
+    "w": 32,
+    "h": 32
+  },
+  "frm_combat_Attacker_Number_Shadow": {
+    "file": "assets/ui-sprites/frm_combat_Attacker_Number_Shadow.png",
+    "w": 789,
+    "h": 103
+  },
+  "btn_ControllerHighlight_BtnAdvance": {
+    "file": "assets/ui-sprites/btn_ControllerHighlight_BtnAdvance.png",
+    "w": 137,
+    "h": 124
+  },
+  "frm_CardSlot": {
+    "file": "assets/ui-sprites/frm_CardSlot.png",
+    "w": 328,
+    "h": 458
+  },
+  "frm_ActionLog_Hero_Mask": {
+    "file": "assets/ui-sprites/frm_ActionLog_Hero_Mask.png",
+    "w": 51,
+    "h": 51
+  },
+  "btn_AdvanceEnd_Over": {
+    "file": "assets/ui-sprites/btn_AdvanceEnd_Over.png",
+    "w": 120,
+    "h": 88
+  },
+  "playerHUD_Tracker_Icon_Scheme": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_Icon_Scheme.png",
+    "w": 64,
+    "h": 64
+  },
+  "btn_Advance_Over": {
+    "file": "assets/ui-sprites/btn_Advance_Over.png",
+    "w": 120,
+    "h": 88
+  },
+  "playerHUD_Backer_Texture": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Texture.png",
+    "w": 739,
+    "h": 480
+  },
+  "btn_Undo_Disabled": {
+    "file": "assets/ui-sprites/btn_Undo_Disabled.png",
+    "w": 74,
+    "h": 64
+  },
+  "frm_combat_Attacker": {
+    "file": "assets/ui-sprites/frm_combat_Attacker.png",
+    "w": 814,
+    "h": 164
+  },
+  "frm_combat_Attacker_Number": {
+    "file": "assets/ui-sprites/frm_combat_Attacker_Number.png",
+    "w": 333,
+    "h": 112
+  },
+  "playerHUD_SelectionButton_Backer": {
+    "file": "assets/ui-sprites/playerHUD_SelectionButton_Backer.png",
+    "w": 214,
+    "h": 112
+  },
+  "btn_Undo_Up": {
+    "file": "assets/ui-sprites/btn_Undo_Up.png",
+    "w": 74,
+    "h": 64
+  },
+  "playerHUD_Tracker_Icon_Maneuver": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_Icon_Maneuver.png",
+    "w": 64,
+    "h": 64
+  },
+  "frm_Backer_Discard": {
+    "file": "assets/ui-sprites/frm_Backer_Discard.png",
+    "w": 145,
+    "h": 32
+  },
+  "frm_ActionLog_Hero_Frame": {
+    "file": "assets/ui-sprites/frm_ActionLog_Hero_Frame.png",
+    "w": 57,
+    "h": 61
+  },
+  "playerHUD_TurnOrderBacker": {
+    "file": "assets/ui-sprites/playerHUD_TurnOrderBacker.png",
+    "w": 40,
+    "h": 36
+  },
+  "frm_CombatResults": {
+    "file": "assets/ui-sprites/frm_CombatResults.png",
+    "w": 484,
+    "h": 104
+  },
+  "playerHUD_Health_White": {
+    "file": "assets/ui-sprites/playerHUD_Health_White.png",
+    "w": 135,
+    "h": 125
+  },
+  "btn_AdvanceEnd_Disabled": {
+    "file": "assets/ui-sprites/btn_AdvanceEnd_Disabled.png",
+    "w": 120,
+    "h": 88
+  },
+  "frm_HeroBanner_Range": {
+    "file": "assets/ui-sprites/frm_HeroBanner_Range.png",
+    "w": 132,
+    "h": 48
+  },
+  "icon_Sword": {
+    "file": "assets/ui-sprites/icon_Sword.png",
+    "w": 64,
+    "h": 247
+  },
+  "btn_InputField_Shadow": {
+    "file": "assets/ui-sprites/btn_InputField_Shadow.png",
+    "w": 66,
+    "h": 52
+  },
+  "btn_Icon_Disabled": {
+    "file": "assets/ui-sprites/btn_Icon_Disabled.png",
+    "w": 74,
+    "h": 64
+  },
+  "btn_ControllerHighlight_Large": {
+    "file": "assets/ui-sprites/btn_ControllerHighlight_Large.png",
+    "w": 692,
+    "h": 128
+  },
+  "Icon_ArrowRight": {
+    "file": "assets/ui-sprites/Icon_ArrowRight.png",
+    "w": 33,
+    "h": 38
+  },
+  "frm_DialogEdgeMask_Phone": {
+    "file": "assets/ui-sprites/frm_DialogEdgeMask_Phone.png",
+    "w": 187,
+    "h": 121
+  },
+  "btn_Dropdown_Disabled": {
+    "file": "assets/ui-sprites/btn_Dropdown_Disabled.png",
+    "w": 66,
+    "h": 52
+  },
+  "btn_ControllerHighlight_Challenge": {
+    "file": "assets/ui-sprites/btn_ControllerHighlight_Challenge.png",
+    "w": 610,
+    "h": 166
+  },
+  "btn_Close_Shadow": {
+    "file": "assets/ui-sprites/btn_Close_Shadow.png",
+    "w": 84,
+    "h": 88
+  },
+  "btn_Dropdown_Over-Phone": {
+    "file": "assets/ui-sprites/btn_Dropdown_Over-Phone.png",
+    "w": 89,
+    "h": 70
+  },
+  "btn_Close_Disabled": {
+    "file": "assets/ui-sprites/btn_Close_Disabled.png",
+    "w": 84,
+    "h": 88
+  },
+  "btn_Default_Over-Phone": {
+    "file": "assets/ui-sprites/btn_Default_Over-Phone.png",
+    "w": 96,
+    "h": 96
+  },
+  "btn_Icon_Up": {
+    "file": "assets/ui-sprites/btn_Icon_Up.png",
+    "w": 74,
+    "h": 64
+  },
+  "frm_DialogEdgeMask": {
+    "file": "assets/ui-sprites/frm_DialogEdgeMask.png",
+    "w": 124,
+    "h": 80
+  },
+  "btn_Back_Over": {
+    "file": "assets/ui-sprites/btn_Back_Over.png",
+    "w": 102,
+    "h": 86
+  },
+  "btn_Default_Disabled-Phone": {
+    "file": "assets/ui-sprites/btn_Default_Disabled-Phone.png",
+    "w": 96,
+    "h": 96
+  },
+  "btn_Icon_Over-Phone": {
+    "file": "assets/ui-sprites/btn_Icon_Over-Phone.png",
+    "w": 111,
+    "h": 96
+  },
+  "btn_ArrowRight_Up-Phone": {
+    "file": "assets/ui-sprites/btn_ArrowRight_Up-Phone.png",
+    "w": 118,
+    "h": 100
+  },
+  "btn_Icon_Up-Phone": {
+    "file": "assets/ui-sprites/btn_Icon_Up-Phone.png",
+    "w": 111,
+    "h": 96
+  },
+  "btn_ControllerHighlight_Small": {
+    "file": "assets/ui-sprites/btn_ControllerHighlight_Small.png",
+    "w": 128,
+    "h": 126
+  },
+  "icon_Notification": {
+    "file": "assets/ui-sprites/icon_Notification.png",
+    "w": 64,
+    "h": 64
+  },
+  "btn_Default_Shadow-Phone": {
+    "file": "assets/ui-sprites/btn_Default_Shadow-Phone.png",
+    "w": 96,
+    "h": 96
+  },
+  "btn_Default_Over": {
+    "file": "assets/ui-sprites/btn_Default_Over.png",
+    "w": 80,
+    "h": 80
+  },
+  "btn_Default_Design2": {
+    "file": "assets/ui-sprites/btn_Default_Design2.png",
+    "w": 27,
+    "h": 23
+  },
+  "btn_InputField_Disabled": {
+    "file": "assets/ui-sprites/btn_InputField_Disabled.png",
+    "w": 66,
+    "h": 52
+  },
+  "btn_ArrowRight_Shadow-Phone": {
+    "file": "assets/ui-sprites/btn_ArrowRight_Shadow-Phone.png",
+    "w": 118,
+    "h": 100
+  },
+  "Icon_ExclamationPoint": {
+    "file": "assets/ui-sprites/Icon_ExclamationPoint.png",
+    "w": 64,
+    "h": 58
+  },
+  "Icon_CheckMark": {
+    "file": "assets/ui-sprites/Icon_CheckMark.png",
+    "w": 43,
+    "h": 34
+  },
+  "btn_Tab_Up": {
+    "file": "assets/ui-sprites/btn_Tab_Up.png",
+    "w": 298,
+    "h": 80
+  },
+  "btn_Dropdown_Shadow": {
+    "file": "assets/ui-sprites/btn_Dropdown_Shadow.png",
+    "w": 66,
+    "h": 52
+  },
+  "btn_Icon_Continue": {
+    "file": "assets/ui-sprites/btn_Icon_Continue.png",
+    "w": 92,
+    "h": 98
+  },
+  "Icon_ArrowLeft": {
+    "file": "assets/ui-sprites/Icon_ArrowLeft.png",
+    "w": 33,
+    "h": 38
+  },
+  "frm_DialogEdgeHeader_Phone": {
+    "file": "assets/ui-sprites/frm_DialogEdgeHeader_Phone.png",
+    "w": 192,
+    "h": 132
+  },
+  "btn_ControllerHighlight_Entity": {
+    "file": "assets/ui-sprites/btn_ControllerHighlight_Entity.png",
+    "w": 340,
+    "h": 171
+  },
+  "btn_Back_Up": {
+    "file": "assets/ui-sprites/btn_Back_Up.png",
+    "w": 102,
+    "h": 86
+  },
+  "btn_Back_Shadow": {
+    "file": "assets/ui-sprites/btn_Back_Shadow.png",
+    "w": 102,
+    "h": 86
+  },
+  "btn_InputField_Shadow-Phone": {
+    "file": "assets/ui-sprites/btn_InputField_Shadow-Phone.png",
+    "w": 89,
+    "h": 70
+  },
+  "btn_Dropdown_Up-Phone": {
+    "file": "assets/ui-sprites/btn_Dropdown_Up-Phone.png",
+    "w": 89,
+    "h": 70
+  },
+  "btn_ControllerHighlight_BtnArrow": {
+    "file": "assets/ui-sprites/btn_ControllerHighlight_BtnArrow.png",
+    "w": 118,
+    "h": 101
+  },
+  "btn_Checkbox_Up": {
+    "file": "assets/ui-sprites/btn_Checkbox_Up.png",
+    "w": 60,
+    "h": 52
+  },
+  "btn_Dropdown_Over": {
+    "file": "assets/ui-sprites/btn_Dropdown_Over.png",
+    "w": 66,
+    "h": 52
+  },
+  "btn_ControllerHighlight_Default": {
+    "file": "assets/ui-sprites/btn_ControllerHighlight_Default.png",
+    "w": 307,
+    "h": 94
+  },
+  "frm_DialogEdgeHeader": {
+    "file": "assets/ui-sprites/frm_DialogEdgeHeader.png",
+    "w": 124,
+    "h": 80
+  },
+  "frm_ScrollBacker": {
+    "file": "assets/ui-sprites/frm_ScrollBacker.png",
+    "w": 46,
+    "h": 46
+  },
+  "btn_InputField_Disabled-Phone": {
+    "file": "assets/ui-sprites/btn_InputField_Disabled-Phone.png",
+    "w": 89,
+    "h": 70
+  },
+  "frm_DialogEdge_Shadow": {
+    "file": "assets/ui-sprites/frm_DialogEdge_Shadow.png",
+    "w": 124,
+    "h": 80
+  },
+  "btn_Checkbox_Over": {
+    "file": "assets/ui-sprites/btn_Checkbox_Over.png",
+    "w": 60,
+    "h": 52
+  },
+  "btn_Tab_On": {
+    "file": "assets/ui-sprites/btn_Tab_On.png",
+    "w": 306,
+    "h": 90
+  },
+  "btn_Icon_Shadow": {
+    "file": "assets/ui-sprites/btn_Icon_Shadow.png",
+    "w": 74,
+    "h": 64
+  },
+  "frm_Slider": {
+    "file": "assets/ui-sprites/frm_Slider.png",
+    "w": 18,
+    "h": 66
+  },
+  "btn_ControllerHighlight_Avatar": {
+    "file": "assets/ui-sprites/btn_ControllerHighlight_Avatar.png",
+    "w": 346,
+    "h": 340
+  },
+  "btn_Checkbox_Check": {
+    "file": "assets/ui-sprites/btn_Checkbox_Check.png",
+    "w": 43,
+    "h": 34
+  },
+  "btn_Back_Disabled": {
+    "file": "assets/ui-sprites/btn_Back_Disabled.png",
+    "w": 102,
+    "h": 86
+  },
+  "btn_Tab_Over": {
+    "file": "assets/ui-sprites/btn_Tab_Over.png",
+    "w": 298,
+    "h": 80
+  },
+  "btn_Icon_Over": {
+    "file": "assets/ui-sprites/btn_Icon_Over.png",
+    "w": 74,
+    "h": 64
+  },
+  "btn_Dropdown_Shadow-Phone": {
+    "file": "assets/ui-sprites/btn_Dropdown_Shadow-Phone.png",
+    "w": 89,
+    "h": 70
+  },
+  "btn_Dropdown_Disabled-Phone": {
+    "file": "assets/ui-sprites/btn_Dropdown_Disabled-Phone.png",
+    "w": 89,
+    "h": 70
+  },
+  "btn_Dropdown_Up": {
+    "file": "assets/ui-sprites/btn_Dropdown_Up.png",
+    "w": 66,
+    "h": 52
+  },
+  "btn_InputField_Up": {
+    "file": "assets/ui-sprites/btn_InputField_Up.png",
+    "w": 66,
+    "h": 52
+  },
+  "btn_SliderHandle": {
+    "file": "assets/ui-sprites/btn_SliderHandle.png",
+    "w": 18,
+    "h": 66
+  },
+  "btn_Icon_Shadow-Phone": {
+    "file": "assets/ui-sprites/btn_Icon_Shadow-Phone.png",
+    "w": 111,
+    "h": 96
+  },
+  "frm_Tooltip": {
+    "file": "assets/ui-sprites/frm_Tooltip.png",
+    "w": 106,
+    "h": 106
+  },
+  "btn_ControllerHighlight_BtnIcon": {
+    "file": "assets/ui-sprites/btn_ControllerHighlight_BtnIcon.png",
+    "w": 101,
+    "h": 100
+  },
+  "btn_Icon_Selected": {
+    "file": "assets/ui-sprites/btn_Icon_Selected.png",
+    "w": 108,
+    "h": 94
+  },
+  "btn_ArrowRight_Over-Phone": {
+    "file": "assets/ui-sprites/btn_ArrowRight_Over-Phone.png",
+    "w": 118,
+    "h": 100
+  },
+  "btn_ArrowRight_Disabled": {
+    "file": "assets/ui-sprites/btn_ArrowRight_Disabled.png",
+    "w": 92,
+    "h": 78
+  },
+  "btn_ControllerHighlight_Input": {
+    "file": "assets/ui-sprites/btn_ControllerHighlight_Input.png",
+    "w": 488,
+    "h": 78
+  },
+  "btn_Default_Up": {
+    "file": "assets/ui-sprites/btn_Default_Up.png",
+    "w": 80,
+    "h": 80
+  },
+  "btn_Checkbox_Shadow": {
+    "file": "assets/ui-sprites/btn_Checkbox_Shadow.png",
+    "w": 60,
+    "h": 52
+  },
+  "btn_Default_Up-Phone": {
+    "file": "assets/ui-sprites/btn_Default_Up-Phone.png",
+    "w": 96,
+    "h": 96
+  },
+  "btn_Default_Shadow": {
+    "file": "assets/ui-sprites/btn_Default_Shadow.png",
+    "w": 80,
+    "h": 80
+  },
+  "frm_DialogEdge_Shadow_Phone": {
+    "file": "assets/ui-sprites/frm_DialogEdge_Shadow_Phone.png",
+    "w": 187,
+    "h": 121
+  },
+  "btn_Default_Disabled": {
+    "file": "assets/ui-sprites/btn_Default_Disabled.png",
+    "w": 80,
+    "h": 80
+  },
+  "btn_InputField_Over": {
+    "file": "assets/ui-sprites/btn_InputField_Over.png",
+    "w": 66,
+    "h": 52
+  },
+  "icon_Locked": {
+    "file": "assets/ui-sprites/icon_Locked.png",
+    "w": 56,
+    "h": 76
+  },
+  "btn_InputField_Over-Phone": {
+    "file": "assets/ui-sprites/btn_InputField_Over-Phone.png",
+    "w": 89,
+    "h": 70
+  },
+  "btn_ControllerHighlight": {
+    "file": "assets/ui-sprites/btn_ControllerHighlight.png",
+    "w": 256,
+    "h": 256
+  },
+  "btn_Dropdown_Arrow": {
+    "file": "assets/ui-sprites/btn_Dropdown_Arrow.png",
+    "w": 19,
+    "h": 22
+  },
+  "btn_ArrowRight_Over": {
+    "file": "assets/ui-sprites/btn_ArrowRight_Over.png",
+    "w": 92,
+    "h": 78
+  },
+  "btn_ControllerHighlight_DropDown": {
+    "file": "assets/ui-sprites/btn_ControllerHighlight_DropDown.png",
+    "w": 492,
+    "h": 78
+  },
+  "btn_ControllerHighlight_HeroSelection": {
+    "file": "assets/ui-sprites/btn_ControllerHighlight_HeroSelection.png",
+    "w": 160,
+    "h": 189
+  },
+  "btn_InputField_Up-Phone": {
+    "file": "assets/ui-sprites/btn_InputField_Up-Phone.png",
+    "w": 89,
+    "h": 70
+  },
+  "frm_DialogEdge": {
+    "file": "assets/ui-sprites/frm_DialogEdge.png",
+    "w": 124,
+    "h": 80
+  },
+  "btn_TextBacker": {
+    "file": "assets/ui-sprites/btn_TextBacker.png",
+    "w": 351,
+    "h": 82
+  },
+  "btn_Close_Up": {
+    "file": "assets/ui-sprites/btn_Close_Up.png",
+    "w": 84,
+    "h": 88
+  },
+  "btn_ArrowRight_Shadow": {
+    "file": "assets/ui-sprites/btn_ArrowRight_Shadow.png",
+    "w": 92,
+    "h": 78
+  },
+  "btn_ArrowRight_Disabled-Phone": {
+    "file": "assets/ui-sprites/btn_ArrowRight_Disabled-Phone.png",
+    "w": 118,
+    "h": 100
+  },
+  "btn_Close_Over": {
+    "file": "assets/ui-sprites/btn_Close_Over.png",
+    "w": 84,
+    "h": 88
+  },
+  "btn_Icon_Disabled-Phone": {
+    "file": "assets/ui-sprites/btn_Icon_Disabled-Phone.png",
+    "w": 111,
+    "h": 96
+  },
+  "btn_Checkbox_Disabled": {
+    "file": "assets/ui-sprites/btn_Checkbox_Disabled.png",
+    "w": 60,
+    "h": 52
+  },
+  "btn_Default_Design": {
+    "file": "assets/ui-sprites/btn_Default_Design.png",
+    "w": 18,
+    "h": 52
+  },
+  "btn_ArrowRight_Up": {
+    "file": "assets/ui-sprites/btn_ArrowRight_Up.png",
+    "w": 92,
+    "h": 78
+  },
+  "frm_HeroStats_Bigfoot": {
+    "file": "assets/ui-sprites/frm_HeroStats_Bigfoot.png",
+    "w": 374,
+    "h": 143
+  },
+  "playerHUD_Tracker_Backer_Bigfoot": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_Backer_Bigfoot.png",
+    "w": 64,
+    "h": 64
+  },
+  "playerHUD_Backer_Phone_Bigfoot": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Phone_Bigfoot.png",
+    "w": 223,
+    "h": 206
+  },
+  "frm_HeroStats_TheJackalope": {
+    "file": "assets/ui-sprites/frm_HeroStats_TheJackalope.png",
+    "w": 374,
+    "h": 143
+  },
+  "playerHUD_Backer_Timer_Bigfoot": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Timer_Bigfoot.png",
+    "w": 383,
+    "h": 34
+  },
+  "playerHUD_Emblem_Backer_Bigfoot": {
+    "file": "assets/ui-sprites/playerHUD_Emblem_Backer_Bigfoot.png",
+    "w": 160,
+    "h": 164
+  },
+  "frm_HeroBanner_End_Bigfoot": {
+    "file": "assets/ui-sprites/frm_HeroBanner_End_Bigfoot.png",
+    "w": 75,
+    "h": 48
+  },
+  "avatar_HUD_TheJackolope": {
+    "file": "assets/ui-sprites/avatar_HUD_TheJackolope.png",
+    "w": 349,
+    "h": 382
+  },
+  "avatar_HUD_Bigfoot": {
+    "file": "assets/ui-sprites/avatar_HUD_Bigfoot.png",
+    "w": 349,
+    "h": 382
+  },
+  "frm_HeroBanner_TheJackalope": {
+    "file": "assets/ui-sprites/frm_HeroBanner_TheJackalope.png",
+    "w": 256,
+    "h": 48
+  },
+  "frm_HeroBannerHeart_Bigfoot": {
+    "file": "assets/ui-sprites/frm_HeroBannerHeart_Bigfoot.png",
+    "w": 233,
+    "h": 130
+  },
+  "frm_HeroBanner_Bigfoot": {
+    "file": "assets/ui-sprites/frm_HeroBanner_Bigfoot.png",
+    "w": 256,
+    "h": 48
+  },
+  "playerHUD_Backer_Bigfoot": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Bigfoot.png",
+    "w": 529,
+    "h": 159
+  },
+  "avatarColor_Bigfoot": {
+    "file": "assets/ui-sprites/avatarColor_Bigfoot.png",
+    "w": 470,
+    "h": 185
+  },
+  "frm_HeroBanner_Tile_Bigfoot": {
+    "file": "assets/ui-sprites/frm_HeroBanner_Tile_Bigfoot.png",
+    "w": 197,
+    "h": 48
+  },
+  "playerHUD_Tracker_EdgeMask_Bigfoot": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_EdgeMask_Bigfoot.png",
+    "w": 42,
+    "h": 51
+  },
+  "playerHUD_Tracker_Bigfoot": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_Bigfoot.png",
+    "w": 123,
+    "h": 52
+  },
+  "Opponent_CardBack_Bigfoot": {
+    "file": "assets/ui-sprites/Opponent_CardBack_Bigfoot.png",
+    "w": 80,
+    "h": 111
+  },
+  "Opponent_CardBack_Sinbad": {
+    "file": "assets/ui-sprites/Opponent_CardBack_Sinbad.png",
+    "w": 80,
+    "h": 111
+  },
+  "playerHUD_Emblem_Backer_Sinbad": {
+    "file": "assets/ui-sprites/playerHUD_Emblem_Backer_Sinbad.png",
+    "w": 160,
+    "h": 164
+  },
+  "avatar_HUD_ThePorter": {
+    "file": "assets/ui-sprites/avatar_HUD_ThePorter.png",
+    "w": 349,
+    "h": 382
+  },
+  "playerHUD_Tracker_Sinbad": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_Sinbad.png",
+    "w": 123,
+    "h": 52
+  },
+  "frm_HeroBanner_Sinbad": {
+    "file": "assets/ui-sprites/frm_HeroBanner_Sinbad.png",
+    "w": 256,
+    "h": 48
+  },
+  "playerHUD_Tracker_Backer_Sinbad": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_Backer_Sinbad.png",
+    "w": 64,
+    "h": 64
+  },
+  "frm_HeroBanner_ThePorter": {
+    "file": "assets/ui-sprites/frm_HeroBanner_ThePorter.png",
+    "w": 256,
+    "h": 48
+  },
+  "playerHUD_Backer_Sinbad": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Sinbad.png",
+    "w": 529,
+    "h": 159
+  },
+  "frm_HeroBanner_End_Sinbad": {
+    "file": "assets/ui-sprites/frm_HeroBanner_End_Sinbad.png",
+    "w": 75,
+    "h": 48
+  },
+  "playerHUD_Tracker_EdgeMask_Sinbad": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_EdgeMask_Sinbad.png",
+    "w": 42,
+    "h": 51
+  },
+  "frm_HeroBanner_Tile_Sinbad": {
+    "file": "assets/ui-sprites/frm_HeroBanner_Tile_Sinbad.png",
+    "w": 197,
+    "h": 48
+  },
+  "frm_HeroStats_ThePorter": {
+    "file": "assets/ui-sprites/frm_HeroStats_ThePorter.png",
+    "w": 374,
+    "h": 143
+  },
+  "frm_HeroStats_Sinbad": {
+    "file": "assets/ui-sprites/frm_HeroStats_Sinbad.png",
+    "w": 374,
+    "h": 143
+  },
+  "avatarColor_Sinbad": {
+    "file": "assets/ui-sprites/avatarColor_Sinbad.png",
+    "w": 470,
+    "h": 185
+  },
+  "frm_HeroBannerHeart_Sinbad": {
+    "file": "assets/ui-sprites/frm_HeroBannerHeart_Sinbad.png",
+    "w": 233,
+    "h": 130
+  },
+  "playerHUD_Backer_Timer_Sinbad": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Timer_Sinbad.png",
+    "w": 383,
+    "h": 34
+  },
+  "playerHUD_Backer_Phone_Sinbad": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Phone_Sinbad.png",
+    "w": 223,
+    "h": 206
+  },
+  "avatar_HUD_Sinbad": {
+    "file": "assets/ui-sprites/avatar_HUD_Sinbad.png",
+    "w": 349,
+    "h": 382
+  },
+  "avatar_HUD_Outlaw": {
+    "file": "assets/ui-sprites/avatar_HUD_Outlaw.png",
+    "w": 349,
+    "h": 382
+  },
+  "frm_HeroBanner_Outlaw": {
+    "file": "assets/ui-sprites/frm_HeroBanner_Outlaw.png",
+    "w": 256,
+    "h": 48
+  },
+  "playerHUD_Tracker_Backer_RobinHood": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_Backer_RobinHood.png",
+    "w": 64,
+    "h": 64
+  },
+  "frm_HeroBanner_End_RobinHood": {
+    "file": "assets/ui-sprites/frm_HeroBanner_End_RobinHood.png",
+    "w": 75,
+    "h": 48
+  },
+  "frm_HeroBanner_RobinHood": {
+    "file": "assets/ui-sprites/frm_HeroBanner_RobinHood.png",
+    "w": 256,
+    "h": 48
+  },
+  "playerHUD_Tracker_EdgeMask_RobinHood": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_EdgeMask_RobinHood.png",
+    "w": 42,
+    "h": 51
+  },
+  "frm_HeroStats_Outlaw": {
+    "file": "assets/ui-sprites/frm_HeroStats_Outlaw.png",
+    "w": 374,
+    "h": 143
+  },
+  "Opponent_CardBack_RobinHood": {
+    "file": "assets/ui-sprites/Opponent_CardBack_RobinHood.png",
+    "w": 80,
+    "h": 111
+  },
+  "playerHUD_Backer_RobinHood": {
+    "file": "assets/ui-sprites/playerHUD_Backer_RobinHood.png",
+    "w": 529,
+    "h": 159
+  },
+  "avatar_HUD_RobinHood": {
+    "file": "assets/ui-sprites/avatar_HUD_RobinHood.png",
+    "w": 349,
+    "h": 382
+  },
+  "playerHUD_Emblem_Backer_RobinHood": {
+    "file": "assets/ui-sprites/playerHUD_Emblem_Backer_RobinHood.png",
+    "w": 160,
+    "h": 164
+  },
+  "avatarColor_RobinHood": {
+    "file": "assets/ui-sprites/avatarColor_RobinHood.png",
+    "w": 470,
+    "h": 185
+  },
+  "playerHUD_Backer_Phone_RobinHood": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Phone_RobinHood.png",
+    "w": 223,
+    "h": 206
+  },
+  "playerHUD_Backer_Timer_RobinHood": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Timer_RobinHood.png",
+    "w": 383,
+    "h": 34
+  },
+  "frm_HeroBannerHeart_RobinHood": {
+    "file": "assets/ui-sprites/frm_HeroBannerHeart_RobinHood.png",
+    "w": 233,
+    "h": 130
+  },
+  "frm_HeroBanner_Tile_RobinHood": {
+    "file": "assets/ui-sprites/frm_HeroBanner_Tile_RobinHood.png",
+    "w": 197,
+    "h": 48
+  },
+  "playerHUD_Tracker_RobinHood": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_RobinHood.png",
+    "w": 123,
+    "h": 52
+  },
+  "frm_HeroStats_RobinHood": {
+    "file": "assets/ui-sprites/frm_HeroStats_RobinHood.png",
+    "w": 374,
+    "h": 143
+  },
+  "playerHUD_Tracker_Backer_Alice": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_Backer_Alice.png",
+    "w": 64,
+    "h": 64
+  },
+  "avatar_HUD_TheJabberwock": {
+    "file": "assets/ui-sprites/avatar_HUD_TheJabberwock.png",
+    "w": 349,
+    "h": 382
+  },
+  "playerHUD_Backer_Alice": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Alice.png",
+    "w": 529,
+    "h": 159
+  },
+  "playerHUD_Backer_Timer_Alice": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Timer_Alice.png",
+    "w": 383,
+    "h": 34
+  },
+  "frm_HeroBanner_Tile_Alice": {
+    "file": "assets/ui-sprites/frm_HeroBanner_Tile_Alice.png",
+    "w": 197,
+    "h": 48
+  },
+  "avatar_HUD_Alice": {
+    "file": "assets/ui-sprites/avatar_HUD_Alice.png",
+    "w": 349,
+    "h": 382
+  },
+  "frm_HeroBanner_TheJabberwock": {
+    "file": "assets/ui-sprites/frm_HeroBanner_TheJabberwock.png",
+    "w": 256,
+    "h": 48
+  },
+  "Opponent_CardBack_Alice": {
+    "file": "assets/ui-sprites/Opponent_CardBack_Alice.png",
+    "w": 80,
+    "h": 111
+  },
+  "avatarColor_Alice": {
+    "file": "assets/ui-sprites/avatarColor_Alice.png",
+    "w": 470,
+    "h": 185
+  },
+  "frm_HeroStats_Alice": {
+    "file": "assets/ui-sprites/frm_HeroStats_Alice.png",
+    "w": 374,
+    "h": 143
+  },
+  "frm_HeroBannerHeart_Alice": {
+    "file": "assets/ui-sprites/frm_HeroBannerHeart_Alice.png",
+    "w": 233,
+    "h": 130
+  },
+  "frm_HeroStats_TheJabberwock": {
+    "file": "assets/ui-sprites/frm_HeroStats_TheJabberwock.png",
+    "w": 374,
+    "h": 143
+  },
+  "frm_HeroBanner_Alice": {
+    "file": "assets/ui-sprites/frm_HeroBanner_Alice.png",
+    "w": 256,
+    "h": 48
+  },
+  "playerHUD_Emblem_Backer_Alice": {
+    "file": "assets/ui-sprites/playerHUD_Emblem_Backer_Alice.png",
+    "w": 160,
+    "h": 164
+  },
+  "frm_HeroBanner_End_Alice": {
+    "file": "assets/ui-sprites/frm_HeroBanner_End_Alice.png",
+    "w": 75,
+    "h": 48
+  },
+  "playerHUD_Tracker_EdgeMask_Alice": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_EdgeMask_Alice.png",
+    "w": 42,
+    "h": 51
+  },
+  "playerHUD_Backer_Phone_Alice": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Phone_Alice.png",
+    "w": 223,
+    "h": 206
+  },
+  "playerHUD_Tracker_Alice": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_Alice.png",
+    "w": 123,
+    "h": 52
+  },
+  "frm_HeroBanner_End_JekyllAndHyde": {
+    "file": "assets/ui-sprites/frm_HeroBanner_End_JekyllAndHyde.png",
+    "w": 75,
+    "h": 48
+  },
+  "playerHUD_Backer_Timer_JekyllAndHyde": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Timer_JekyllAndHyde.png",
+    "w": 383,
+    "h": 34
+  },
+  "frm_HeroStats_MrHyde": {
+    "file": "assets/ui-sprites/frm_HeroStats_MrHyde.png",
+    "w": 374,
+    "h": 143
+  },
+  "playerHUD_Emblem_Backer_JekyllAndHyde": {
+    "file": "assets/ui-sprites/playerHUD_Emblem_Backer_JekyllAndHyde.png",
+    "w": 160,
+    "h": 164
+  },
+  "playerHUD_Tracker_EdgeMask_JekyllAndHyde": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_EdgeMask_JekyllAndHyde.png",
+    "w": 42,
+    "h": 51
+  },
+  "playerHUD_Tracker_Backer_JekyllAndHyde": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_Backer_JekyllAndHyde.png",
+    "w": 64,
+    "h": 64
+  },
+  "frm_HeroStats_DrJekyll": {
+    "file": "assets/ui-sprites/frm_HeroStats_DrJekyll.png",
+    "w": 374,
+    "h": 143
+  },
+  "avatar_HUD_JekyllAndHyde": {
+    "file": "assets/ui-sprites/avatar_HUD_JekyllAndHyde.png",
+    "w": 349,
+    "h": 382
+  },
+  "frm_HeroStats_JekyllAndHyde": {
+    "file": "assets/ui-sprites/frm_HeroStats_JekyllAndHyde.png",
+    "w": 374,
+    "h": 143
+  },
+  "playerHUD_Tracker_JekyllAndHyde": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_JekyllAndHyde.png",
+    "w": 123,
+    "h": 52
+  },
+  "playerHUD_Backer_Phone_JekyllAndHyde": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Phone_JekyllAndHyde.png",
+    "w": 223,
+    "h": 206
+  },
+  "frm_HeroBanner_JekyllAndHyde": {
+    "file": "assets/ui-sprites/frm_HeroBanner_JekyllAndHyde.png",
+    "w": 256,
+    "h": 48
+  },
+  "Opponent_CardBack_MrHyde": {
+    "file": "assets/ui-sprites/Opponent_CardBack_MrHyde.png",
+    "w": 80,
+    "h": 111
+  },
+  "frm_HeroBanner_Tile_JekyllAndHyde": {
+    "file": "assets/ui-sprites/frm_HeroBanner_Tile_JekyllAndHyde.png",
+    "w": 197,
+    "h": 48
+  },
+  "avatarColor_JekyllAndHyde": {
+    "file": "assets/ui-sprites/avatarColor_JekyllAndHyde.png",
+    "w": 470,
+    "h": 185
+  },
+  "frm_HeroBannerHeart_JekyllAndHyde": {
+    "file": "assets/ui-sprites/frm_HeroBannerHeart_JekyllAndHyde.png",
+    "w": 233,
+    "h": 130
+  },
+  "Opponent_CardBack_JekyllAndHyde": {
+    "file": "assets/ui-sprites/Opponent_CardBack_JekyllAndHyde.png",
+    "w": 80,
+    "h": 111
+  },
+  "playerHUD_Backer_JekyllAndHyde": {
+    "file": "assets/ui-sprites/playerHUD_Backer_JekyllAndHyde.png",
+    "w": 529,
+    "h": 159
+  },
+  "Opponent_CardBack_DrJekyll": {
+    "file": "assets/ui-sprites/Opponent_CardBack_DrJekyll.png",
+    "w": 80,
+    "h": 111
+  },
+  "frm_HeroBanner_Dracula": {
+    "file": "assets/ui-sprites/frm_HeroBanner_Dracula.png",
+    "w": 256,
+    "h": 48
+  },
+  "avatar_HUD_Dracula": {
+    "file": "assets/ui-sprites/avatar_HUD_Dracula.png",
+    "w": 349,
+    "h": 382
+  },
+  "frm_HeroStats_Sister_2": {
+    "file": "assets/ui-sprites/frm_HeroStats_Sister_2.png",
+    "w": 374,
+    "h": 143
+  },
+  "playerHUD_Backer_Phone_Dracula": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Phone_Dracula.png",
+    "w": 223,
+    "h": 206
+  },
+  "playerHUD_Backer_Timer_Dracula": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Timer_Dracula.png",
+    "w": 383,
+    "h": 34
+  },
+  "playerHUD_Tracker_EdgeMask_Dracula": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_EdgeMask_Dracula.png",
+    "w": 42,
+    "h": 51
+  },
+  "frm_HeroBanner_Sister": {
+    "file": "assets/ui-sprites/frm_HeroBanner_Sister.png",
+    "w": 256,
+    "h": 48
+  },
+  "frm_HeroBanner_Tile_Dracula": {
+    "file": "assets/ui-sprites/frm_HeroBanner_Tile_Dracula.png",
+    "w": 197,
+    "h": 48
+  },
+  "playerHUD_Tracker_Dracula": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_Dracula.png",
+    "w": 123,
+    "h": 52
+  },
+  "avatar_HUD_Sister1": {
+    "file": "assets/ui-sprites/avatar_HUD_Sister1.png",
+    "w": 349,
+    "h": 382
+  },
+  "playerHUD_Tracker_Backer_Dracula": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_Backer_Dracula.png",
+    "w": 64,
+    "h": 64
+  },
+  "playerHUD_Backer_Dracula": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Dracula.png",
+    "w": 529,
+    "h": 159
+  },
+  "frm_HeroBanner_End_Dracula": {
+    "file": "assets/ui-sprites/frm_HeroBanner_End_Dracula.png",
+    "w": 75,
+    "h": 48
+  },
+  "avatar_HUD_Sister2": {
+    "file": "assets/ui-sprites/avatar_HUD_Sister2.png",
+    "w": 349,
+    "h": 382
+  },
+  "Opponent_CardBack_Dracula": {
+    "file": "assets/ui-sprites/Opponent_CardBack_Dracula.png",
+    "w": 80,
+    "h": 111
+  },
+  "frm_HeroStats_Sister": {
+    "file": "assets/ui-sprites/frm_HeroStats_Sister.png",
+    "w": 374,
+    "h": 143
+  },
+  "avatar_HUD_Sister3": {
+    "file": "assets/ui-sprites/avatar_HUD_Sister3.png",
+    "w": 349,
+    "h": 382
+  },
+  "frm_HeroStats_Sister_0": {
+    "file": "assets/ui-sprites/frm_HeroStats_Sister_0.png",
+    "w": 374,
+    "h": 143
+  },
+  "playerHUD_Emblem_Backer_Dracula": {
+    "file": "assets/ui-sprites/playerHUD_Emblem_Backer_Dracula.png",
+    "w": 160,
+    "h": 164
+  },
+  "avatarColor_Dracula": {
+    "file": "assets/ui-sprites/avatarColor_Dracula.png",
+    "w": 470,
+    "h": 185
+  },
+  "frm_HeroBannerHeart_Dracula": {
+    "file": "assets/ui-sprites/frm_HeroBannerHeart_Dracula.png",
+    "w": 233,
+    "h": 130
+  },
+  "frm_HeroStats_Sister_1": {
+    "file": "assets/ui-sprites/frm_HeroStats_Sister_1.png",
+    "w": 374,
+    "h": 143
+  },
+  "frm_HeroStats_Dracula": {
+    "file": "assets/ui-sprites/frm_HeroStats_Dracula.png",
+    "w": 374,
+    "h": 143
+  },
+  "avatar_HUD_SherlockHolmes": {
+    "file": "assets/ui-sprites/avatar_HUD_SherlockHolmes.png",
+    "w": 349,
+    "h": 382
+  },
+  "playerHUD_Tracker_SherlockHolmes": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_SherlockHolmes.png",
+    "w": 123,
+    "h": 52
+  },
+  "frm_HeroBanner_Tile_SherlockHolmes": {
+    "file": "assets/ui-sprites/frm_HeroBanner_Tile_SherlockHolmes.png",
+    "w": 197,
+    "h": 48
+  },
+  "Opponent_CardBack_SherlockHolmes": {
+    "file": "assets/ui-sprites/Opponent_CardBack_SherlockHolmes.png",
+    "w": 80,
+    "h": 111
+  },
+  "frm_HeroBannerHeart_SherlockHolmes": {
+    "file": "assets/ui-sprites/frm_HeroBannerHeart_SherlockHolmes.png",
+    "w": 233,
+    "h": 130
+  },
+  "frm_HeroBanner_End_SherlockHolmes": {
+    "file": "assets/ui-sprites/frm_HeroBanner_End_SherlockHolmes.png",
+    "w": 75,
+    "h": 48
+  },
+  "playerHUD_Backer_SherlockHolmes": {
+    "file": "assets/ui-sprites/playerHUD_Backer_SherlockHolmes.png",
+    "w": 529,
+    "h": 159
+  },
+  "playerHUD_Backer_Phone_SherlockHolmes": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Phone_SherlockHolmes.png",
+    "w": 223,
+    "h": 206
+  },
+  "frm_HeroStats_DrWatson": {
+    "file": "assets/ui-sprites/frm_HeroStats_DrWatson.png",
+    "w": 374,
+    "h": 143
+  },
+  "avatar_HUD_DrWatson": {
+    "file": "assets/ui-sprites/avatar_HUD_DrWatson.png",
+    "w": 349,
+    "h": 382
+  },
+  "playerHUD_Tracker_Backer_SherlockHolmes": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_Backer_SherlockHolmes.png",
+    "w": 64,
+    "h": 64
+  },
+  "frm_HeroBanner_DrWatson": {
+    "file": "assets/ui-sprites/frm_HeroBanner_DrWatson.png",
+    "w": 256,
+    "h": 48
+  },
+  "frm_HeroBanner_SherlockHolmes": {
+    "file": "assets/ui-sprites/frm_HeroBanner_SherlockHolmes.png",
+    "w": 256,
+    "h": 48
+  },
+  "playerHUD_Backer_Timer_SherlockHolmes": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Timer_SherlockHolmes.png",
+    "w": 383,
+    "h": 34
+  },
+  "frm_HeroStats_SherlockHolmes": {
+    "file": "assets/ui-sprites/frm_HeroStats_SherlockHolmes.png",
+    "w": 374,
+    "h": 143
+  },
+  "playerHUD_Tracker_EdgeMask_SherlockHolmes": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_EdgeMask_SherlockHolmes.png",
+    "w": 42,
+    "h": 51
+  },
+  "playerHUD_Emblem_Backer_SherlockHolmes": {
+    "file": "assets/ui-sprites/playerHUD_Emblem_Backer_SherlockHolmes.png",
+    "w": 160,
+    "h": 164
+  },
+  "avatarColor_SherlockHolmes": {
+    "file": "assets/ui-sprites/avatarColor_SherlockHolmes.png",
+    "w": 470,
+    "h": 185
+  },
+  "frm_Stinger_Stroke01": {
+    "file": "assets/ui-sprites/frm_Stinger_Stroke01.png",
+    "w": 893,
+    "h": 149
+  },
+  "frm_StingerSplatter03": {
+    "file": "assets/ui-sprites/frm_StingerSplatter03.png",
+    "w": 996,
+    "h": 585
+  },
+  "frm_StingerSplatter_Right": {
+    "file": "assets/ui-sprites/frm_StingerSplatter_Right.png",
+    "w": 771,
+    "h": 604
+  },
+  "frm_StingerSplatter01": {
+    "file": "assets/ui-sprites/frm_StingerSplatter01.png",
+    "w": 817,
+    "h": 536
+  },
+  "frm_StingerSplatter04": {
+    "file": "assets/ui-sprites/frm_StingerSplatter04.png",
+    "w": 1378,
+    "h": 604
+  },
+  "frm_StingerSplatter_Left": {
+    "file": "assets/ui-sprites/frm_StingerSplatter_Left.png",
+    "w": 889,
+    "h": 564
+  },
+  "frm_Stinger_Stroke04": {
+    "file": "assets/ui-sprites/frm_Stinger_Stroke04.png",
+    "w": 781,
+    "h": 149
+  },
+  "frm_Stinger_Stroke02": {
+    "file": "assets/ui-sprites/frm_Stinger_Stroke02.png",
+    "w": 781,
+    "h": 149
+  },
+  "frm_StingerSplatter02": {
+    "file": "assets/ui-sprites/frm_StingerSplatter02.png",
+    "w": 817,
+    "h": 536
+  },
+  "frm_Stinger_Avatar2": {
+    "file": "assets/ui-sprites/frm_Stinger_Avatar2.png",
+    "w": 160,
+    "h": 81
+  },
+  "frm_Stinger_AvatarMask": {
+    "file": "assets/ui-sprites/frm_Stinger_AvatarMask.png",
+    "w": 81,
+    "h": 80
+  },
+  "frm_PassAndPlayMask": {
+    "file": "assets/ui-sprites/frm_PassAndPlayMask.png",
+    "w": 1044,
+    "h": 981
+  },
+  "frm_StingerSplatter05": {
+    "file": "assets/ui-sprites/frm_StingerSplatter05.png",
+    "w": 1378,
+    "h": 604
+  },
+  "frm_Stinger_AvatarMask2": {
+    "file": "assets/ui-sprites/frm_Stinger_AvatarMask2.png",
+    "w": 160,
+    "h": 80
+  },
+  "frm_Stinger_Avatar": {
+    "file": "assets/ui-sprites/frm_Stinger_Avatar.png",
+    "w": 81,
+    "h": 81
+  },
+  "frm_Stinger_Stroke03": {
+    "file": "assets/ui-sprites/frm_Stinger_Stroke03.png",
+    "w": 781,
+    "h": 149
+  },
+  "frm_HeroBanner_Harpy": {
+    "file": "assets/ui-sprites/frm_HeroBanner_Harpy.png",
+    "w": 256,
+    "h": 48
+  },
+  "frm_HeroBanner_End_Medusa": {
+    "file": "assets/ui-sprites/frm_HeroBanner_End_Medusa.png",
+    "w": 75,
+    "h": 48
+  },
+  "playerHUD_Backer_Medusa": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Medusa.png",
+    "w": 529,
+    "h": 159
+  },
+  "playerHUD_Emblem_Backer_Medusa": {
+    "file": "assets/ui-sprites/playerHUD_Emblem_Backer_Medusa.png",
+    "w": 160,
+    "h": 164
+  },
+  "avatar_HUD_Phone_Medusa": {
+    "file": "assets/ui-sprites/avatar_HUD_Phone_Medusa.png",
+    "w": 96,
+    "h": 243
+  },
+  "playerHUD_Backer_Phone_Medusa": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Phone_Medusa.png",
+    "w": 223,
+    "h": 206
+  },
+  "frm_HeroStats_Harpy": {
+    "file": "assets/ui-sprites/frm_HeroStats_Harpy.png",
+    "w": 374,
+    "h": 143
+  },
+  "frm_HeroBannerHeart_Medusa": {
+    "file": "assets/ui-sprites/frm_HeroBannerHeart_Medusa.png",
+    "w": 233,
+    "h": 130
+  },
+  "frm_HeroStats_Medusa": {
+    "file": "assets/ui-sprites/frm_HeroStats_Medusa.png",
+    "w": 374,
+    "h": 143
+  },
+  "playerHUD_Backer_Timer_Medusa": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Timer_Medusa.png",
+    "w": 383,
+    "h": 34
+  },
+  "avatarColor_Medusa": {
+    "file": "assets/ui-sprites/avatarColor_Medusa.png",
+    "w": 470,
+    "h": 185
+  },
+  "playerHUD_Tracker_Backer_Medusa": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_Backer_Medusa.png",
+    "w": 64,
+    "h": 64
+  },
+  "playerHUD_Tracker_Medusa": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_Medusa.png",
+    "w": 123,
+    "h": 52
+  },
+  "frm_HeroBanner_Tile_Medusa": {
+    "file": "assets/ui-sprites/frm_HeroBanner_Tile_Medusa.png",
+    "w": 197,
+    "h": 48
+  },
+  "playerHUD_Tracker_EdgeMask_Medusa": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_EdgeMask_Medusa.png",
+    "w": 42,
+    "h": 51
+  },
+  "frm_HeroBanner_Medusa": {
+    "file": "assets/ui-sprites/frm_HeroBanner_Medusa.png",
+    "w": 256,
+    "h": 48
+  },
+  "playerHUD_Backer_Timer_BruceLee": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Timer_BruceLee.png",
+    "w": 383,
+    "h": 34
+  },
+  "playerHUD_Emblem_Backer_BruceLee": {
+    "file": "assets/ui-sprites/playerHUD_Emblem_Backer_BruceLee.png",
+    "w": 160,
+    "h": 164
+  },
+  "playerHUD_Backer_BruceLee": {
+    "file": "assets/ui-sprites/playerHUD_Backer_BruceLee.png",
+    "w": 529,
+    "h": 159
+  },
+  "playerHUD_Tracker_BruceLee": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_BruceLee.png",
+    "w": 123,
+    "h": 52
+  },
+  "avatarColor_BruceLee": {
+    "file": "assets/ui-sprites/avatarColor_BruceLee.png",
+    "w": 470,
+    "h": 185
+  },
+  "frm_HeroBanner_Tile_BruceLee": {
+    "file": "assets/ui-sprites/frm_HeroBanner_Tile_BruceLee.png",
+    "w": 197,
+    "h": 48
+  },
+  "playerHUD_Tracker_EdgeMask_BruceLee": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_EdgeMask_BruceLee.png",
+    "w": 42,
+    "h": 51
+  },
+  "playerHUD_Tracker_Backer_BruceLee": {
+    "file": "assets/ui-sprites/playerHUD_Tracker_Backer_BruceLee.png",
+    "w": 64,
+    "h": 64
+  },
+  "frm_HeroBanner_End_BruceLee": {
+    "file": "assets/ui-sprites/frm_HeroBanner_End_BruceLee.png",
+    "w": 75,
+    "h": 48
+  },
+  "playerHUD_Backer_Phone_BruceLee": {
+    "file": "assets/ui-sprites/playerHUD_Backer_Phone_BruceLee.png",
+    "w": 223,
+    "h": 206
+  },
+  "frm_HeroStats_BruceLee": {
+    "file": "assets/ui-sprites/frm_HeroStats_BruceLee.png",
+    "w": 374,
+    "h": 143
+  },
+  "avatar_HUD_Phone_BruceLee": {
+    "file": "assets/ui-sprites/avatar_HUD_Phone_BruceLee.png",
+    "w": 96,
+    "h": 243
+  },
+  "frm_HeroBanner_BruceLee": {
+    "file": "assets/ui-sprites/frm_HeroBanner_BruceLee.png",
+    "w": 256,
+    "h": 48
+  },
+  "frm_HeroBannerHeart_BruceLee": {
+    "file": "assets/ui-sprites/frm_HeroBannerHeart_BruceLee.png",
+    "w": 233,
+    "h": 130
+  }
+}

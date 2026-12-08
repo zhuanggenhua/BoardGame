@@ -14,13 +14,14 @@ import type {FateDominationCommand, FateDominationCore} from '../domain';
 import {engineConfig} from '../game';
 import {FATE_ATTACK_BY_ID, FATE_MASTERS, FATE_SERVANTS, FATE_SITUATIONS} from '../data';
 import {createFateAttackDeck} from '../domain/setup';
+import { fateFixtureOpening, fateFixturePreparation } from './fixtures/openingIdentities';
 
 type State = MatchState<FateDominationCore>;
 const ids = ['0', '1', '2'];
 
 it('真实网络保留明确选择的同值部署点位，并拒绝已占用点位',async()=>{
     await withNetworkMatch(async match=>{
-        for(const id of ids)await match.send(id,'ADVANCE_PHASE');
+        for(const id of ids)await match.send(id,'ADVANCE_PHASE',fateFixturePreparation(id));
         await match.send('0','DEPLOY_MASTER',{locationId:'workshop',deploymentSlot:0});
         await match.send('0','ADVANCE_PHASE');
         const before=(await match.state()).core.players['1'].mana;
@@ -112,7 +113,10 @@ it('真实三客户端网络自然推进十一轮，私有手牌裁剪与权威�
             phases.add(core.phase); rounds.add(core.round);
             let type: FateDominationCommand['type'];
             let payload: object = {};
-            if (core.phase === 'preparation') type = 'ADVANCE_PHASE';
+            if (core.phase === 'preparation') {
+                type = 'ADVANCE_PHASE';
+                if (core.round === 1) payload = fateFixtureOpening[playerId];
+            }
             else if (core.phase === 'outpost') {
                 type = player.locationId ? 'ADVANCE_PHASE' : 'DEPLOY_MASTER';
                 if (type === 'DEPLOY_MASTER') payload = {locationId: 'miyama'};
@@ -154,7 +158,7 @@ it('真实三客户端网络自然推进十一轮，私有手牌裁剪与权威�
 
 it('真实网络拒绝越权、过期、重复确认；暗置实例不泄露，重连恢复同一权威状态', async () => {
     await withNetworkMatch(async ({clients, errors, state, send}) => {
-        for (const id of ids) await send(id, 'ADVANCE_PHASE');
+        for (const id of ids) await send(id, 'ADVANCE_PHASE', fateFixturePreparation(id));
         for (const id of ids) {await send(id, 'DEPLOY_MASTER', {locationId: 'workshop'}); await send(id, 'ADVANCE_PHASE');}
         const before = await state();
         const cards = before.core.players['0'].hand.slice(0, 2).map(card => card.id);
@@ -194,7 +198,7 @@ it('真实网络骑乘与常规两张出牌隔离，拒绝第四张并确认三�
     await withNetworkMatch(async ({clients, errors, state, send}) => {
         await send('0', 'SELECT_MASTER', {masterId: 'm_waver'});
         await send('0', 'SELECT_SERVANT', {servantId: 'servant-rider'});
-        for (const id of ids) await send(id, 'ADVANCE_PHASE');
+        for (const id of ids) await send(id, 'ADVANCE_PHASE', fateFixturePreparation(id));
         for (const id of ids) {
             await send(id, 'DEPLOY_MASTER', {locationId: 'workshop'});
             if (id === '0') await send('0', 'PLAY_SKILL', {skillId: (await state()).core.players['0'].skills.find(skill => skill.isMasterSkill && skill.name === '战略部署')!.id});

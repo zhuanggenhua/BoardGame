@@ -1,0 +1,4062 @@
+{
+  "source": {
+    "package": "Unmatched_2.3.1.504",
+    "scope": "静态正常路径的卡组成员与卡类引用的本地化键；不代表玩法已验证",
+    "evidence_sha256": {
+      "verified-deck-data-static.json": "2345c53124536cd44d43a51d4ccdfb782086c49e1773f723b30833ee9ca515ad",
+      "deck-machine-crosscheck.json": "5ed1202210f33e9957bf583848ee6cd2abc116cf855dae22ee6eab8fc898feda",
+      "card-localization-evidence.json": "c12ae677b6d765ad94be86596591a2b55bd2bf941974e3fd2f52cc8d0d388c06"
+    }
+  },
+  "decks": [
+    {
+      "id": "AliceDeck",
+      "cards": [
+        {
+          "id": "ImLateImLate",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.Alice.Cards.ImLateImLate",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.imlateimlate.title": {
+              "zh_CN": "要迟到了，要迟到了",
+              "en_US": "I'm Late, I'm Late"
+            },
+            "action.imlateimlate.combatafter": {
+              "zh_CN": "将爱丽丝移动最多5格。\\n变换爱丽丝的尺寸。",
+              "en_US": "Move Alice up to 5 spaces.\\nChange size."
+            }
+          }
+        },
+        {
+          "id": "Feint_Alice",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.Alice.Cards.Feint_Alice",
+          "localization": {
+            "action.feint.combatimmediate": {
+              "zh_CN": "取消对手卡牌上的所有效果。",
+              "en_US": "Cancel all effects on your opponent’s card."
+            },
+            "card.actiontiming.immediately": {
+              "zh_CN": "",
+              "en_US": "IMMEDIATELY: {0}"
+            },
+            "action.feint.title": {
+              "zh_CN": "声东击西",
+              "en_US": "Feint"
+            }
+          }
+        },
+        {
+          "id": "Regroup_Alice",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.Alice.Cards.Regroup_Alice",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.regroup.combatafter": {
+              "zh_CN": "摸取1张卡。如果你赢得本次战斗，改为摸取2张卡。",
+              "en_US": "Draw 1 card. If you won the combat, draw 2 cards instead."
+            },
+            "action.regroup.title": {
+              "zh_CN": "重新部署",
+              "en_US": "Regroup"
+            }
+          }
+        },
+        {
+          "id": "DrinkMe",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.Alice.Cards.DrinkMe",
+          "localization": {
+            "action.drinkme.title": {
+              "zh_CN": "把我喝掉",
+              "en_US": "Drink Me"
+            },
+            "action.drinkme.scheme": {
+              "zh_CN": "摸取2张卡。\\n变换爱丽丝的尺寸。",
+              "en_US": "Draw 2 cards.\\nChange size."
+            }
+          }
+        },
+        {
+          "id": "EatMe",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.Alice.Cards.EatMe",
+          "localization": {
+            "action.eatme.scheme": {
+              "zh_CN": "将爱丽丝移动最多3格。\\n变换爱丽丝的尺寸。",
+              "en_US": "Move Alice up to 3 spaces.\\nChange size."
+            },
+            "action.eatme.title": {
+              "zh_CN": "把我吃掉",
+              "en_US": "Eat Me"
+            }
+          }
+        },
+        {
+          "id": "LookingGlass",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.Alice.Cards.LookingGlass",
+          "localization": {
+            "action.lookingglass.title": {
+              "zh_CN": "神奇魔镜",
+              "en_US": "Looking Glass"
+            },
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.lookingglass.combatafter": {
+              "zh_CN": "从以下选择2个不同的效果执行：<br>► 摸取2张卡；<br>► 爱丽丝恢复3点生命值；<br>► 将爱丽丝放到另一格上。",
+              "en_US": "Choose two different effects:<br>► draw 2 cards<br>► Alice recovers 3 health<br>► place Alice in any other space"
+            }
+          }
+        },
+        {
+          "id": "MadasaHatter",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.Alice.Cards.MadasaHatter",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.madasahatter.combatafter": {
+              "zh_CN": "将你的每名斗士各移动最多2格。\\n变换爱丽丝的尺寸。",
+              "en_US": "Move each of your fighters up to 2 spaces.\\nChange size."
+            },
+            "action.madasahatter.title": {
+              "zh_CN": "像疯帽匠一样癫狂",
+              "en_US": "Mad as a Hatter"
+            }
+          }
+        },
+        {
+          "id": "ManxomeFoe",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.Alice.Cards.ManxomeFoe",
+          "localization": {
+            "action.manxomefoe.title": {
+              "zh_CN": "来自锁孔的敌人",
+              "en_US": "Manxome Foe"
+            },
+            "action.manxomefoe.combatduring": {
+              "zh_CN": "弃置你牌库顶部的1张卡。将那张卡的增益值增加到本卡的数值上。",
+              "en_US": "Discard the top card of your deck. Add its BOOST value to this card's value."
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "MomentousShift_Alice",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.Alice.Cards.MomentousShift_Alice",
+          "localization": {
+            "action.momentousshift.combatduring": {
+              "zh_CN": "如果你的斗士位于与本回合开始时不同的格子上，则本卡的数值改为5。",
+              "en_US": "If your fighter started this turn in a different space, this card's value is 5 instead."
+            },
+            "action.momentousshift.title": {
+              "zh_CN": "巨变",
+              "en_US": "Momentous Shift"
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "Skirmish_Alice",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.Alice.Cards.Skirmish_Alice",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.skirmish.title": {
+              "zh_CN": "小规模冲突",
+              "en_US": "Skirmish"
+            },
+            "action.skirmish.combatafter": {
+              "zh_CN": "如果你赢得本次战斗，选择参与本次战斗的一名斗士，将其移动最多2格。",
+              "en_US": "If you won the combat, move a fighter in the combat up to 2 spaces."
+            }
+          }
+        },
+        {
+          "id": "ClawsThatCatch",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.Alice.Cards.ClawsThatCatch",
+          "localization": {
+            "action.clawsthatcatch.combatduring": {
+              "zh_CN": "如果对手斗士是英雄，则本卡的数值改为5。",
+              "en_US": "If the opposing fighter is a hero, this card's value is 5 instead."
+            },
+            "action.clawsthatcatch.title": {
+              "zh_CN": "捕获利爪",
+              "en_US": "Claws That Catch"
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "JawsThatBite",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.Alice.Cards.JawsThatBite",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.jawsthatbite.combatafter": {
+              "zh_CN": "对与炸脖龙相邻的任意一名斗士造成2点伤害。",
+              "en_US": "Deal 2 damage to any one fighter adjacent to the Jabberwock."
+            },
+            "action.jawsthatbite.title": {
+              "zh_CN": "尖牙撕咬",
+              "en_US": "Jaws That Bite"
+            }
+          }
+        },
+        {
+          "id": "OFrabjousDay",
+          "count": 1,
+          "original_type": "duel.canis.data.Heroes.Alice.Cards.OFrabjousDay",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.ofrabjousday.title": {
+              "zh_CN": "多么愉快的日子！",
+              "en_US": "O Frabjous Day!"
+            },
+            "action.ofrabjousday.combatafter": {
+              "zh_CN": "变换爱丽丝的尺寸。",
+              "en_US": "Change size."
+            }
+          }
+        },
+        {
+          "id": "SnickerSnack",
+          "count": 1,
+          "original_type": "duel.canis.data.Heroes.Alice.Cards.SnickerSnack",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.snickersnack.title": {
+              "zh_CN": "一刀两断",
+              "en_US": "Snicker-Snack"
+            },
+            "action.snickersnack.combatafter": {
+              "zh_CN": "如果你赢得本次战斗，查看对手的全部手牌，然后从中选择1张弃置。",
+              "en_US": "If you won the combat, look at the opponent's hand and choose 1 card for them to discard."
+            }
+          }
+        },
+        {
+          "id": "TheOtherSideoftheMushroom",
+          "count": 1,
+          "original_type": "duel.canis.data.Heroes.Alice.Cards.TheOtherSideoftheMushroom",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.theothersideofthemushroom.title": {
+              "zh_CN": "蘑菇的另一面",
+              "en_US": "The Other Side of the Mushroom"
+            },
+            "action.theothersideofthemushroom.combatafter": {
+              "zh_CN": "将爱丽丝移动最多3格。\\n变换爱丽丝的尺寸。",
+              "en_US": "Move Alice up to 3 spaces.\\nChange size."
+            }
+          }
+        }
+      ],
+      "constructionOrder": [
+        "ImLateImLate",
+        "Feint_Alice",
+        "Regroup_Alice",
+        "ImLateImLate",
+        "Feint_Alice",
+        "Regroup_Alice",
+        "ImLateImLate",
+        "Feint_Alice",
+        "Regroup_Alice",
+        "DrinkMe",
+        "EatMe",
+        "LookingGlass",
+        "MadasaHatter",
+        "ManxomeFoe",
+        "MomentousShift_Alice",
+        "Skirmish_Alice",
+        "ClawsThatCatch",
+        "JawsThatBite",
+        "DrinkMe",
+        "EatMe",
+        "LookingGlass",
+        "MadasaHatter",
+        "ManxomeFoe",
+        "MomentousShift_Alice",
+        "Skirmish_Alice",
+        "ClawsThatCatch",
+        "JawsThatBite",
+        "OFrabjousDay",
+        "SnickerSnack",
+        "TheOtherSideoftheMushroom"
+      ]
+    },
+    {
+      "id": "BeowulfDeck",
+      "cards": [
+        {
+          "id": "TheEqualofGrendel",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.Beowulf.Cards.TheEqualofGrendel",
+          "localization": {
+            "card.actiontiming.immediately": {
+              "zh_CN": "",
+              "en_US": "IMMEDIATELY: {0}"
+            },
+            "action.theequalofgrendel.title": {
+              "zh_CN": "格伦德尔之敌",
+              "en_US": "The Equal of Grendel"
+            },
+            "action.theequalofgrendel.combatimmediate": {
+              "zh_CN": "你可以花费2点怒气值，对你的对手造成等同于其卡牌上印刷的攻击值或防御值的伤害。",
+              "en_US": "You may spend 2 Rage to deal damage to the opposing fighter equal to the printed value of their card."
+            }
+          }
+        },
+        {
+          "id": "TheWarKing",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.Beowulf.Cards.TheWarKing",
+          "localization": {
+            "action.thewarking.combatduring": {
+              "zh_CN": "花费任意怒气值。每花费1点怒气值，此卡的攻击值或防御值+2。",
+              "en_US": "Spend any amount of Rage. This card's value is +2 for each Rage spent."
+            },
+            "action.thewarking.title": {
+              "zh_CN": "战王之王",
+              "en_US": "The War-King"
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "VigorandCourage",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.Beowulf.Cards.VigorandCourage",
+          "localization": {
+            "action.vigorandcourage.title": {
+              "zh_CN": "勇气与魄力",
+              "en_US": "Vigor and Courage"
+            },
+            "action.vigorandcourage.scheme": {
+              "zh_CN": "选择一名对手。该对手随机弃置1张手牌。你获得等同于那张卡上的增益值点数的怒气值。",
+              "en_US": "Choose an opponent. They discard 1 random card. Gain Rage equal to its BOOST value."
+            }
+          }
+        },
+        {
+          "id": "FatalStruggle",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.Beowulf.Cards.FatalStruggle",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.fatalstruggle.title": {
+              "zh_CN": "宿命之战",
+              "en_US": "Fatal Struggle"
+            },
+            "action.fatalstruggle.combatafter": {
+              "zh_CN": "如果你赢得本次战斗，你摸取2张卡。如果你的对手赢得本次战斗，则该对手摸取2张卡。",
+              "en_US": "If you won the combat, draw 2 cards. If you lost the combat, your opponent draws 2 cards."
+            }
+          }
+        },
+        {
+          "id": "Feint_Beowulf",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.Beowulf.Cards.Feint_Beowulf",
+          "localization": {
+            "action.feint.combatimmediate": {
+              "zh_CN": "取消对手卡牌上的所有效果。",
+              "en_US": "Cancel all effects on your opponent’s card."
+            },
+            "card.actiontiming.immediately": {
+              "zh_CN": "",
+              "en_US": "IMMEDIATELY: {0}"
+            },
+            "action.feint.title": {
+              "zh_CN": "声东击西",
+              "en_US": "Feint"
+            }
+          }
+        },
+        {
+          "id": "Skirmish_Beowulf",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.Beowulf.Cards.Skirmish_Beowulf",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.skirmish.title": {
+              "zh_CN": "小规模冲突",
+              "en_US": "Skirmish"
+            },
+            "action.skirmish.combatafter": {
+              "zh_CN": "如果你赢得本次战斗，选择参与本次战斗的一名斗士，将其移动最多2格。",
+              "en_US": "If you won the combat, move a fighter in the combat up to 2 spaces."
+            }
+          }
+        },
+        {
+          "id": "EpicPoem",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.Beowulf.Cards.EpicPoem",
+          "localization": {
+            "action.epicpoem.combatduring": {
+              "zh_CN": "你每有1点怒气值，将此卡的攻击值+1。\\n<i>（结算此效果时你无需花费怒气值）</i>",
+              "en_US": "This card's value is +1 for each Rage you have. (You do not spend Rage for this effect.)"
+            },
+            "card.actiontiming.immediately": {
+              "zh_CN": "",
+              "en_US": "IMMEDIATELY: {0}"
+            },
+            "action.epicpoem.title": {
+              "zh_CN": "传奇史诗",
+              "en_US": "Epic Poem"
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            },
+            "action.epicpoem.combatimmediate": {
+              "zh_CN": "获得1点怒气值。",
+              "en_US": "Gain 1 Rage."
+            }
+          }
+        },
+        {
+          "id": "GoldenDrinkingHorn",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.Beowulf.Cards.GoldenDrinkingHorn",
+          "localization": {
+            "action.goldendrinkinghorn.title": {
+              "zh_CN": "黄金角杯",
+              "en_US": "Golden Drinking Horn"
+            },
+            "action.goldendrinkinghorn.scheme": {
+              "zh_CN": "花费任意怒气值。每花费1点怒气值，从以下选择1个不同的效果执行：<br>► 摸取 2 张卡<br>► 将贝奥武夫移动最多 4 格<br>► 贝奥武夫恢复 2 点生命值",
+              "en_US": "Spend any amount of Rage. Choose a different effect for each Rage spent:\\n► draw 2 cards\\n► move Beowulf up to 4 spaces\\n► Beowulf recovers 2 health"
+            }
+          }
+        },
+        {
+          "id": "NoContestExpecteth",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.Beowulf.Cards.NoContestExpecteth",
+          "localization": {
+            "action.nocontestexpecteth.title": {
+              "zh_CN": "毫无悬念",
+              "en_US": "No Contest Expecteth"
+            },
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.nocontestexpecteth.combatafter": {
+              "zh_CN": "如果你攻击了一个伙伴并赢得本次战斗，你可以花费3点怒气值，直接将该伙伴击败。",
+              "en_US": "If you attacked a sidekick and won the combat, you may spend 3 Rage to defeat that sidekick."
+            }
+          }
+        },
+        {
+          "id": "TheAncientHeirloom",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.Beowulf.Cards.TheAncientHeirloom",
+          "localization": {
+            "action.theancientheirloom.cardeffect": {
+              "zh_CN": "此卡的效果无法被取消。",
+              "en_US": "This card's effects cannot be canceled."
+            },
+            "action.theancientheirloom.title": {
+              "zh_CN": "遗古之剑",
+              "en_US": "The Ancient Heirloom"
+            },
+            "action.theancientheirloom.combatduring": {
+              "zh_CN": "你可以花费2点怒气值将此卡的攻击值改为5点。\\n你可以花费1点怒气值来增益此卡。\\n<i>（你可以同时执行以上效果。）</i>",
+              "en_US": "You may spend 2 Rage to make this card's value 5 instead. You may spend 1 Rage to BOOST this attack. (You may do both)."
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "HotfortheBattle",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.Beowulf.Cards.HotfortheBattle",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.hotforthebattle.title": {
+              "zh_CN": "战欲高涨",
+              "en_US": "Hot for the Battle"
+            },
+            "action.hotforthebattle.combatafter": {
+              "zh_CN": "你可以将维格拉夫与贝奥武夫交换位置。",
+              "en_US": "Wiglaf may swap spaces with Beowulf."
+            }
+          }
+        },
+        {
+          "id": "RemnantofValor",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.Beowulf.Cards.RemnantofValor",
+          "localization": {
+            "action.remnantofvalor.title": {
+              "zh_CN": "英雄之侧",
+              "en_US": "Remnant of Valor"
+            },
+            "action.remnantofvalor.scheme": {
+              "zh_CN": "维格拉夫对所有与其相邻的斗士各造成1点伤害。如果贝奥武夫因此效果受伤，则你立即执行1个行动。",
+              "en_US": "Wiglaf deals 1 damage to each adjacent fighter. If Beowulf was dealt damage this way, gain 1 action."
+            }
+          }
+        }
+      ],
+      "constructionOrder": [
+        "TheEqualofGrendel",
+        "TheWarKing",
+        "VigorandCourage",
+        "FatalStruggle",
+        "Feint_Beowulf",
+        "Skirmish_Beowulf",
+        "TheEqualofGrendel",
+        "TheWarKing",
+        "VigorandCourage",
+        "FatalStruggle",
+        "Feint_Beowulf",
+        "Skirmish_Beowulf",
+        "TheEqualofGrendel",
+        "TheWarKing",
+        "VigorandCourage",
+        "FatalStruggle",
+        "Feint_Beowulf",
+        "Skirmish_Beowulf",
+        "EpicPoem",
+        "GoldenDrinkingHorn",
+        "NoContestExpecteth",
+        "TheAncientHeirloom",
+        "HotfortheBattle",
+        "RemnantofValor",
+        "EpicPoem",
+        "GoldenDrinkingHorn",
+        "NoContestExpecteth",
+        "TheAncientHeirloom",
+        "HotfortheBattle",
+        "RemnantofValor"
+      ]
+    },
+    {
+      "id": "BigfootDeck",
+      "cards": [
+        {
+          "id": "LargerthanLife",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.Bigfoot.Cards.LargerthanLife",
+          "localization": {
+            "action.largerthanlife.title": {
+              "zh_CN": "",
+              "en_US": "Larger than Life"
+            }
+          }
+        },
+        {
+          "id": "Savagery",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.Bigfoot.Cards.Savagery",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.savagery.combatafter": {
+              "zh_CN": "",
+              "en_US": "If you won the combat, deal 1 damage to each fighter adjacent to Bigfoot."
+            },
+            "action.savagery.title": {
+              "zh_CN": "",
+              "en_US": "Savagery"
+            }
+          }
+        },
+        {
+          "id": "Feint_Bigfoot",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.Bigfoot.Cards.Feint_Bigfoot",
+          "localization": {
+            "action.feint.combatimmediate": {
+              "zh_CN": "取消对手卡牌上的所有效果。",
+              "en_US": "Cancel all effects on your opponent’s card."
+            },
+            "card.actiontiming.immediately": {
+              "zh_CN": "",
+              "en_US": "IMMEDIATELY: {0}"
+            },
+            "action.feint.title": {
+              "zh_CN": "声东击西",
+              "en_US": "Feint"
+            }
+          }
+        },
+        {
+          "id": "Hoax",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.Bigfoot.Cards.Hoax",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.hoax.combatafter": {
+              "zh_CN": "",
+              "en_US": "Move your fighter up to 5 spaces. You may move that fighter through spaces containing opposing fighters."
+            },
+            "action.hoax.title": {
+              "zh_CN": "",
+              "en_US": "Hoax"
+            }
+          }
+        },
+        {
+          "id": "MomentousShift_Bigfoot",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.Bigfoot.Cards.MomentousShift_Bigfoot",
+          "localization": {
+            "action.momentousshift.combatduring": {
+              "zh_CN": "如果你的斗士位于与本回合开始时不同的格子上，则本卡的数值改为5。",
+              "en_US": "If your fighter started this turn in a different space, this card's value is 5 instead."
+            },
+            "action.momentousshift.title": {
+              "zh_CN": "巨变",
+              "en_US": "Momentous Shift"
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "Regroup_Bigfoot",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.Bigfoot.Cards.Regroup_Bigfoot",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.regroup.combatafter": {
+              "zh_CN": "摸取1张卡。如果你赢得本次战斗，改为摸取2张卡。",
+              "en_US": "Draw 1 card. If you won the combat, draw 2 cards instead."
+            },
+            "action.regroup.title": {
+              "zh_CN": "重新部署",
+              "en_US": "Regroup"
+            }
+          }
+        },
+        {
+          "id": "Skirmish_Bigfoot",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.Bigfoot.Cards.Skirmish_Bigfoot",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.skirmish.title": {
+              "zh_CN": "小规模冲突",
+              "en_US": "Skirmish"
+            },
+            "action.skirmish.combatafter": {
+              "zh_CN": "如果你赢得本次战斗，选择参与本次战斗的一名斗士，将其移动最多2格。",
+              "en_US": "If you won the combat, move a fighter in the combat up to 2 spaces."
+            }
+          }
+        },
+        {
+          "id": "JackalopeHorns",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.Bigfoot.Cards.JackalopeHorns",
+          "localization": {
+            "action.jackalopehorns.title": {
+              "zh_CN": "",
+              "en_US": "Jackalope Horns"
+            },
+            "action.jackalopehorns.scheme": {
+              "zh_CN": "",
+              "en_US": "Move the Jackalope up to 5 spaces. You may move the Jackalope through spaces containing opposing fighters.\\nThen deal 2 damage to any one fighter adjacent to the Jackalope."
+            }
+          }
+        },
+        {
+          "id": "CrashThroughtheTrees",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.Bigfoot.Cards.CrashThroughtheTrees",
+          "localization": {
+            "action.crashthroughthetrees.scheme": {
+              "zh_CN": "",
+              "en_US": "Move Bigfoot up to 5 spaces. You may move Bigfoot through spaces containing opposing fighters."
+            },
+            "action.crashthroughthetrees.title": {
+              "zh_CN": "",
+              "en_US": "Crash Through the Trees"
+            }
+          }
+        },
+        {
+          "id": "Disengage",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.Bigfoot.Cards.Disengage",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.disengage.combatafter": {
+              "zh_CN": "",
+              "en_US": "Place your fighter in any other space in your zone."
+            },
+            "action.disengage.title": {
+              "zh_CN": "",
+              "en_US": "Disengage"
+            }
+          }
+        },
+        {
+          "id": "ItsJustYourImagination",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.Bigfoot.Cards.ItsJustYourImagination",
+          "localization": {
+            "card.actiontiming.immediately": {
+              "zh_CN": "",
+              "en_US": "IMMEDIATELY: {0}"
+            },
+            "action.itsjustyourimagination.title": {
+              "zh_CN": "",
+              "en_US": "It's Just Your Imagination"
+            },
+            "action.itsjustyourimagination.combatimmediate": {
+              "zh_CN": "取消对手卡牌上的所有效果。",
+              "en_US": "Cancel all effects on your opponent's card."
+            }
+          }
+        }
+      ],
+      "constructionOrder": [
+        "LargerthanLife",
+        "Savagery",
+        "Feint_Bigfoot",
+        "Hoax",
+        "MomentousShift_Bigfoot",
+        "Regroup_Bigfoot",
+        "Skirmish_Bigfoot",
+        "JackalopeHorns",
+        "LargerthanLife",
+        "Savagery",
+        "Feint_Bigfoot",
+        "Hoax",
+        "MomentousShift_Bigfoot",
+        "Regroup_Bigfoot",
+        "Skirmish_Bigfoot",
+        "JackalopeHorns",
+        "LargerthanLife",
+        "Savagery",
+        "Feint_Bigfoot",
+        "Hoax",
+        "MomentousShift_Bigfoot",
+        "Regroup_Bigfoot",
+        "Skirmish_Bigfoot",
+        "JackalopeHorns",
+        "CrashThroughtheTrees",
+        "Disengage",
+        "ItsJustYourImagination",
+        "CrashThroughtheTrees",
+        "Disengage",
+        "ItsJustYourImagination"
+      ]
+    },
+    {
+      "id": "BruceLeeDeck",
+      "cards": [
+        {
+          "id": "HooWhaaaaaa",
+          "count": 1,
+          "original_type": "duel.canis.data.Heroes.BruceLee.Cards.HooWhaaaaaa",
+          "localization": {
+            "action.hoowhaaaaaa.title": {
+              "zh_CN": "“啊打！！！”",
+              "en_US": "\"Hoo! Whaaaaaa!\""
+            },
+            "action.hoowhaaaaaa.scheme": {
+              "zh_CN": "将你弃牌堆中的1张截拳道卡拿回手中。\\n额外执行1个行动。",
+              "en_US": "Choose a Jeet Kune Do card in your discard pile and add it to your hand.\\nGain 1 action."
+            }
+          }
+        },
+        {
+          "id": "BeLikeWater",
+          "count": 4,
+          "original_type": "duel.canis.data.Heroes.BruceLee.Cards.BeLikeWater",
+          "localization": {
+            "action.belikewater.combatafter": {
+              "zh_CN": "将你弃牌堆中的1张截拳道卡拿回手中。",
+              "en_US": "Choose a Jeet Kune Do card in your discard pile and add it to your hand."
+            },
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.belikewater.title": {
+              "zh_CN": "行如水",
+              "en_US": "Be Like Water"
+            }
+          }
+        },
+        {
+          "id": "BringItOn",
+          "count": 1,
+          "original_type": "duel.canis.data.Heroes.BruceLee.Cards.BringItOn",
+          "localization": {
+            "action.bringiton.scheme": {
+              "zh_CN": "选择李小龙所在区域内的一名对手斗士，并将所选斗士放到李小龙的相邻格。\\n额外执行1个行动。",
+              "en_US": "Choose an opposing fighter in your zone. Place them in any space adjacent to you.\\nGain 1 action."
+            },
+            "action.bringiton.title": {
+              "zh_CN": "放马过来",
+              "en_US": "Bring It On"
+            }
+          }
+        },
+        {
+          "id": "JeetKuneDoCorkscrewFingerFan",
+          "count": 1,
+          "original_type": "duel.canis.data.Heroes.BruceLee.Cards.JeetKuneDoCorkscrewFingerFan",
+          "localization": {
+            "action.jeetkunedocorkscrewfingerfan.combatafter": {
+              "zh_CN": "对对手斗士造成1点伤害。\\n你额外执行1个行动。",
+              "en_US": "Deal 1 damage to the opposing fighter.\\nGain 1 action."
+            },
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.jeetkunedocorkscrewfingerfan.title": {
+              "zh_CN": "截拳道：戳指",
+              "en_US": "Jeet Kune Do: Corkscrew Finger Fan"
+            }
+          }
+        },
+        {
+          "id": "JeetKuneDoDownwardSideKick",
+          "count": 1,
+          "original_type": "duel.canis.data.Heroes.BruceLee.Cards.JeetKuneDoDownwardSideKick",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.jeetkunedodownwardsidekick.title": {
+              "zh_CN": "截拳道：低位侧踢",
+              "en_US": "Jeet Kune Do: Downward Side Kick"
+            },
+            "action.jeetkunedodownwardsidekick.combatafter": {
+              "zh_CN": "你的对手随机弃置1张手牌。\\n你额外执行1个行动。",
+              "en_US": "Your opponent discards 1 random card.\\nGain 1 action."
+            }
+          }
+        },
+        {
+          "id": "JeetKuneDoHighStraightLead",
+          "count": 1,
+          "original_type": "duel.canis.data.Heroes.BruceLee.Cards.JeetKuneDoHighStraightLead",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.jeetkunedohighstraightlead.combatafter": {
+              "zh_CN": "额外执行1个行动。",
+              "en_US": "Gain 1 action."
+            },
+            "action.jeetkunedohighstraightlead.combatduring": {
+              "zh_CN": "如果参与本次战斗的任意斗士，位于与本回合开始时不同的格子上，则本卡的数值改为5。",
+              "en_US": "If either fighter started the turn in a different space, the value of this card is 5 instead."
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            },
+            "action.jeetkunedohighstraightlead.title": {
+              "zh_CN": "截拳道：高位直拳",
+              "en_US": "Jeet Kune Do: High Straight Lead"
+            }
+          }
+        },
+        {
+          "id": "JeetKuneDoInterceptingFist",
+          "count": 1,
+          "original_type": "duel.canis.data.Heroes.BruceLee.Cards.JeetKuneDoInterceptingFist",
+          "localization": {
+            "action.jeetkunedointerceptingfist.combatimmediate": {
+              "zh_CN": "取消对手卡牌上的所有效果。",
+              "en_US": "Cancel all effects on your opponent's card."
+            },
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.jeetkunedointerceptingfist.combatafter": {
+              "zh_CN": "额外执行1个行动。",
+              "en_US": "Gain 1 action."
+            },
+            "card.actiontiming.immediately": {
+              "zh_CN": "",
+              "en_US": "IMMEDIATELY: {0}"
+            },
+            "action.jeetkunedointerceptingfist.title": {
+              "zh_CN": "截拳道：截拳",
+              "en_US": "Jeet Kune Do: Intercepting Fist"
+            }
+          }
+        },
+        {
+          "id": "JeetKuneDoShortLeadHook",
+          "count": 1,
+          "original_type": "duel.canis.data.Heroes.BruceLee.Cards.JeetKuneDoShortLeadHook",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.jeetkunedoshortleadhook.title": {
+              "zh_CN": "截拳道：前手勾拳",
+              "en_US": "Jeet Kune Do: Short Lead Hook"
+            },
+            "action.jeetkunedoshortleadhook.combatafter": {
+              "zh_CN": "李小龙可以与对手斗士交换位置。\\n你额外执行1个行动。",
+              "en_US": "You may change places with the opposing fighter.\\nGain 1 action."
+            }
+          }
+        },
+        {
+          "id": "JeetKuneDoWristLock",
+          "count": 1,
+          "original_type": "duel.canis.data.Heroes.BruceLee.Cards.JeetKuneDoWristLock",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.jeetkunedowristlock.title": {
+              "zh_CN": "截拳道：腕锁",
+              "en_US": "Jeet Kune Do: Wrist Lock"
+            },
+            "action.jeetkunedowristlock.combatafter": {
+              "zh_CN": "摸取1张卡。\\n额外执行1个行动。",
+              "en_US": "Draw a card.\\nGain 1 action."
+            }
+          }
+        },
+        {
+          "id": "LittleDragon",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.BruceLee.Cards.LittleDragon",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.littledragon.title": {
+              "zh_CN": "小龙",
+              "en_US": "Little Dragon"
+            },
+            "action.littledragon.combatafter": {
+              "zh_CN": "摸取2张卡。",
+              "en_US": "Draw 2 cards."
+            },
+            "action.littledragon.combatduring": {
+              "zh_CN": "如果你没有手牌，则本卡的数值改为6。",
+              "en_US": "If your hand is empty, the value of this card is 6 instead."
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "Nunchaku",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.BruceLee.Cards.Nunchaku",
+          "localization": {
+            "action.nunchaku.scheme": {
+              "zh_CN": "本回合中，李小龙的攻击值+1。\\n额外执行1个行动。",
+              "en_US": "All of your attacks this turn are +1 value.\\nGain 1 action."
+            },
+            "action.nunchaku.title": {
+              "zh_CN": "双节棍",
+              "en_US": "Nunchaku"
+            }
+          }
+        },
+        {
+          "id": "OneInchPunch",
+          "count": 1,
+          "original_type": "duel.canis.data.Heroes.BruceLee.Cards.OneInchPunch",
+          "localization": {
+            "action.oneinchpunch.scheme": {
+              "zh_CN": "对一名相邻斗士造成2点伤害。如果该伤害击败了那名斗士，则将本卡拿回你的手中。",
+              "en_US": "Deal 2 damage to an adjacent fighter. If this defeats that fighter, return this card to your hand instead of discarding it."
+            },
+            "action.oneinchpunch.title": {
+              "zh_CN": "寸拳",
+              "en_US": "One-Inch Punch"
+            }
+          }
+        },
+        {
+          "id": "TasteofBlood",
+          "count": 1,
+          "original_type": "duel.canis.data.Heroes.BruceLee.Cards.TasteofBlood",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.tasteofblood.title": {
+              "zh_CN": "渴血战意",
+              "en_US": "Taste of Blood"
+            },
+            "action.tasteofblood.combatafter": {
+              "zh_CN": "如果李小龙的生命值小于等于5，则摸取3张卡。",
+              "en_US": "If Bruce Lee has 5 or less health, draw 3 cards."
+            }
+          }
+        },
+        {
+          "id": "MomentousShift_BruceLee",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.BruceLee.Cards.MomentousShift_BruceLee",
+          "localization": {
+            "action.momentousshift.combatduring": {
+              "zh_CN": "如果你的斗士位于与本回合开始时不同的格子上，则本卡的数值改为5。",
+              "en_US": "If your fighter started this turn in a different space, this card's value is 5 instead."
+            },
+            "action.momentousshift.title": {
+              "zh_CN": "巨变",
+              "en_US": "Momentous Shift"
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "Regroup_BruceLee",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.BruceLee.Cards.Regroup_BruceLee",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.regroup.combatafter": {
+              "zh_CN": "摸取1张卡。如果你赢得本次战斗，改为摸取2张卡。",
+              "en_US": "Draw 1 card. If you won the combat, draw 2 cards instead."
+            },
+            "action.regroup.title": {
+              "zh_CN": "重新部署",
+              "en_US": "Regroup"
+            }
+          }
+        },
+        {
+          "id": "Skirmish_BruceLee",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.BruceLee.Cards.Skirmish_BruceLee",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.skirmish.title": {
+              "zh_CN": "小规模冲突",
+              "en_US": "Skirmish"
+            },
+            "action.skirmish.combatafter": {
+              "zh_CN": "如果你赢得本次战斗，选择参与本次战斗的一名斗士，将其移动最多2格。",
+              "en_US": "If you won the combat, move a fighter in the combat up to 2 spaces."
+            }
+          }
+        },
+        {
+          "id": "Feint_BruceLee",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.BruceLee.Cards.Feint_BruceLee",
+          "localization": {
+            "action.feint.combatimmediate": {
+              "zh_CN": "取消对手卡牌上的所有效果。",
+              "en_US": "Cancel all effects on your opponent’s card."
+            },
+            "card.actiontiming.immediately": {
+              "zh_CN": "",
+              "en_US": "IMMEDIATELY: {0}"
+            },
+            "action.feint.title": {
+              "zh_CN": "声东击西",
+              "en_US": "Feint"
+            }
+          }
+        }
+      ],
+      "constructionOrder": [
+        "HooWhaaaaaa",
+        "BeLikeWater",
+        "BeLikeWater",
+        "BeLikeWater",
+        "BeLikeWater",
+        "BringItOn",
+        "JeetKuneDoCorkscrewFingerFan",
+        "JeetKuneDoDownwardSideKick",
+        "JeetKuneDoHighStraightLead",
+        "JeetKuneDoInterceptingFist",
+        "JeetKuneDoShortLeadHook",
+        "JeetKuneDoWristLock",
+        "LittleDragon",
+        "LittleDragon",
+        "Nunchaku",
+        "Nunchaku",
+        "OneInchPunch",
+        "TasteofBlood",
+        "MomentousShift_BruceLee",
+        "Regroup_BruceLee",
+        "Skirmish_BruceLee",
+        "Feint_BruceLee",
+        "MomentousShift_BruceLee",
+        "Regroup_BruceLee",
+        "Skirmish_BruceLee",
+        "Feint_BruceLee",
+        "MomentousShift_BruceLee",
+        "Regroup_BruceLee",
+        "Skirmish_BruceLee",
+        "Feint_BruceLee"
+      ]
+    },
+    {
+      "id": "DraculaDeck",
+      "cards": [
+        {
+          "id": "Dash_Dracula",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.Dracula.Cards.Dash_Dracula",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.dash.title": {
+              "zh_CN": "疾驰",
+              "en_US": "Dash"
+            },
+            "action.dash.combatafter": {
+              "zh_CN": "将你的斗士移动最多3格。",
+              "en_US": "Move your fighter up to 3 spaces."
+            }
+          }
+        },
+        {
+          "id": "Feint_Dracula",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.Dracula.Cards.Feint_Dracula",
+          "localization": {
+            "action.feint.combatimmediate": {
+              "zh_CN": "取消对手卡牌上的所有效果。",
+              "en_US": "Cancel all effects on your opponent’s card."
+            },
+            "card.actiontiming.immediately": {
+              "zh_CN": "",
+              "en_US": "IMMEDIATELY: {0}"
+            },
+            "action.feint.title": {
+              "zh_CN": "声东击西",
+              "en_US": "Feint"
+            }
+          }
+        },
+        {
+          "id": "RaveningSeduction",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.Dracula.Cards.RaveningSeduction",
+          "localization": {
+            "action.raveningseduction.scheme": {
+              "zh_CN": "将任意一名斗士移动最多2格。移动后，每有一名三姐妹与被移动的斗士相邻，就对该斗士造成1点伤害。",
+              "en_US": "Move any fighter up to 2 spaces. After moving, deal 1 damage to the moved fighter for each Sister adjacent to them."
+            },
+            "action.raveningseduction.title": {
+              "zh_CN": "贪婪的诱惑",
+              "en_US": "Ravening Seduction"
+            }
+          }
+        },
+        {
+          "id": "ThirstForSustenance",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.Dracula.Cards.ThirstForSustenance",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.thirstforsustenance.combatafter": {
+              "zh_CN": "如果你赢得本次战斗，将德古拉放到与对手斗士相邻的任意一个空格上。",
+              "en_US": "If you won the combat, place Dracula in any space adjacent to the opposing fighter."
+            },
+            "action.thirstforsustenance.title": {
+              "zh_CN": "渴望鲜血",
+              "en_US": "Thirst For Sustenance"
+            }
+          }
+        },
+        {
+          "id": "Ambush_Dracula",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.Dracula.Cards.Ambush_Dracula",
+          "localization": {
+            "action.ambush.title": {
+              "zh_CN": "伏击",
+              "en_US": "Ambush"
+            },
+            "action.ambush.combatduring": {
+              "zh_CN": "你的对手随机弃置1张手牌。将其增益值增加到本卡的数值上。",
+              "en_US": "Your opponent discards 1 random card. Add its BOOST value to this card's value."
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "Exploit_Dracula",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.Dracula.Cards.Exploit_Dracula",
+          "localization": {
+            "action.exploit.combatafter": {
+              "zh_CN": "摸取1张卡。",
+              "en_US": "Draw 1 card."
+            },
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.exploit.title": {
+              "zh_CN": "物尽其用",
+              "en_US": "Exploit"
+            }
+          }
+        },
+        {
+          "id": "BaptismofBlood",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.Dracula.Cards.BaptismofBlood",
+          "localization": {
+            "action.baptismofblood.scheme": {
+              "zh_CN": "恢复2点生命值。 \\n将一名被击败的三姐妹（如有）放到德古拉所在区域内的任意一个空格上。",
+              "en_US": "Recover 2 health. \\nPlace a defeated Sister in any space in Dracula's zone."
+            },
+            "action.baptismofblood.title": {
+              "zh_CN": "鲜血洗礼",
+              "en_US": "Baptism of Blood"
+            }
+          }
+        },
+        {
+          "id": "Beastform",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.Dracula.Cards.Beastform",
+          "localization": {
+            "action.beastform.combatduring": {
+              "zh_CN": "你可以弃置任意数量的手牌。每弃置1张卡，本卡的数值就+1。",
+              "en_US": "You may discard any number of cards from your hand. This card's value is +1 for each card you discard."
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            },
+            "action.beastform.title": {
+              "zh_CN": "兽形术",
+              "en_US": "Beastform"
+            }
+          }
+        },
+        {
+          "id": "DoMyBidding",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.Dracula.Cards.DoMyBidding",
+          "localization": {
+            "card.actiontiming.immediately": {
+              "zh_CN": "",
+              "en_US": "IMMEDIATELY: {0}"
+            },
+            "action.domybidding.combatimmediate": {
+              "zh_CN": "将对手的攻击卡放回其手牌。查看对手的手牌，选择其中1张攻击卡（包括万能卡），对手打出所选卡牌。<i>（可以选择刚才放回的那张卡。）</i>",
+              "en_US": "Return your opponent's attack card to their hand. Look at their hand and choose an attack or versatile card for them to play. <i>(It may be the same card.)</i>"
+            },
+            "action.domybidding.title": {
+              "zh_CN": "为我所为",
+              "en_US": "Do My Bidding"
+            }
+          }
+        },
+        {
+          "id": "FeedingFrenzy",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.Dracula.Cards.FeedingFrenzy",
+          "localization": {
+            "action.feedingfrenzy.combatduring": {
+              "zh_CN": "每有一名三姐妹与对手的斗士位于同一区域内，本卡的数值就+1。",
+              "en_US": "This card's value is +1 for each Sister in the same zone as the opposing fighter."
+            },
+            "action.feedingfrenzy.title": {
+              "zh_CN": "似食狂暴",
+              "en_US": "Feeding Frenzy"
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "LookIntoMyEyes",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.Dracula.Cards.LookIntoMyEyes",
+          "localization": {
+            "action.lookintomyeyes.combatduring": {
+              "zh_CN": "将对手攻击卡上的增益值，增加到本卡的数值上。",
+              "en_US": "Add the BOOST value from your opponent's attack card to the value of this card."
+            },
+            "action.lookintomyeyes.title": {
+              "zh_CN": "看着我的眼睛",
+              "en_US": "Look Into My Eyes"
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "Mistform",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.Dracula.Cards.Mistform",
+          "localization": {
+            "action.mistform.scheme": {
+              "zh_CN": "将德古拉放到任意一个空格上。\\n额外执行1个行动。",
+              "en_US": "Place Dracula in any space.\\nGain 1 action."
+            },
+            "action.mistform.title": {
+              "zh_CN": "雾形术",
+              "en_US": "Mistform"
+            }
+          }
+        },
+        {
+          "id": "PreyUpon",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.Dracula.Cards.PreyUpon",
+          "localization": {
+            "action.preyupon.scheme": {
+              "zh_CN": "对与德古拉相邻的每名对手斗士各造成1点伤害，每造成1点伤害，德古拉就恢复1点生命值。",
+              "en_US": "Deal 1 damage to all opposing fighters adjacent to Dracula. Dracula recovers 1 health for each damage dealt."
+            },
+            "action.preyupon.title": {
+              "zh_CN": "折磨",
+              "en_US": "Prey Upon"
+            }
+          }
+        }
+      ],
+      "constructionOrder": [
+        "Dash_Dracula",
+        "Feint_Dracula",
+        "RaveningSeduction",
+        "ThirstForSustenance",
+        "Dash_Dracula",
+        "Feint_Dracula",
+        "RaveningSeduction",
+        "ThirstForSustenance",
+        "Dash_Dracula",
+        "Feint_Dracula",
+        "RaveningSeduction",
+        "ThirstForSustenance",
+        "Ambush_Dracula",
+        "Exploit_Dracula",
+        "BaptismofBlood",
+        "Beastform",
+        "DoMyBidding",
+        "FeedingFrenzy",
+        "LookIntoMyEyes",
+        "Mistform",
+        "PreyUpon",
+        "Ambush_Dracula",
+        "Exploit_Dracula",
+        "BaptismofBlood",
+        "Beastform",
+        "DoMyBidding",
+        "FeedingFrenzy",
+        "LookIntoMyEyes",
+        "Mistform",
+        "PreyUpon"
+      ]
+    },
+    {
+      "id": "InvisibleManDeck",
+      "cards": [
+        {
+          "id": "CovertPreparation",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.InvisibleMan.Cards.CovertPreparation",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.covertpreparation.combatafter": {
+              "zh_CN": "摸取1张卡。\\n将1个迷雾指示物移动最多2格，然后你的对手将另一个迷雾指示物移动最多2格。",
+              "en_US": "Draw 1 card.\\nMove a fog up to 2 spaces, then your opponent moves a different fog up to 2 spaces."
+            },
+            "action.covertpreparation.title": {
+              "zh_CN": "转换准备",
+              "en_US": "Covert Preparation"
+            }
+          }
+        },
+        {
+          "id": "SlipAway",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.InvisibleMan.Cards.SlipAway",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.slipaway.title": {
+              "zh_CN": "悄然离开",
+              "en_US": "Slip Away"
+            },
+            "action.slipaway.combatafter": {
+              "zh_CN": "将1个迷雾指示物移动到一个没有斗士的格子上，然后将隐形人放到那个格子上。",
+              "en_US": "Move a fog to any empty space, then place Invisible Man on that space."
+            }
+          }
+        },
+        {
+          "id": "CodedNotes",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.InvisibleMan.Cards.CodedNotes",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.codednotes.title": {
+              "zh_CN": "加密笔记",
+              "en_US": "Coded Notes"
+            },
+            "action.codednotes.combatafter": {
+              "zh_CN": "摸取3张卡，然后从你的手牌中选择2张卡，按照任意顺序将其放回你的牌库顶部。",
+              "en_US": "Draw 3 cards, then choose 2 cards from your hand and put them on top of your deck in any order."
+            }
+          }
+        },
+        {
+          "id": "Confound",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.InvisibleMan.Cards.Confound",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.confound.title": {
+              "zh_CN": "混淆视听",
+              "en_US": "Confound"
+            },
+            "action.confound.combatafter": {
+              "zh_CN": "你的对手可以弃置1张手牌。如果没有这样做，则你可以将所有迷雾指示物各移动到其他任意格子上。",
+              "en_US": "Your opponent may choose to discard 1 card. If they do not, you place each fog in any space."
+            }
+          }
+        },
+        {
+          "id": "DreamingofRevenge",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.InvisibleMan.Cards.DreamingofRevenge",
+          "localization": {
+            "action.dreamingofrevenge.title": {
+              "zh_CN": "雪耻之梦",
+              "en_US": "Dreaming of Revenge"
+            },
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.dreamingofrevenge.combatafter": {
+              "zh_CN": "如果隐形人位于一个带有迷雾指示物的格子上，则所有位于带有迷雾指示物的格子上的对手斗士，各受到1点伤害。",
+              "en_US": "If Invisible Man is on a space with fog, all opposing fighters on spaces with fog take 1 damage."
+            }
+          }
+        },
+        {
+          "id": "EmergeFromMist",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.InvisibleMan.Cards.EmergeFromMist",
+          "localization": {
+            "action.emergefrommist.combatduring": {
+              "zh_CN": "如果本回合开始时隐形人位于一个带有迷雾指示物的格子上，则本卡的数值改为5。",
+              "en_US": "If Invisible Man started this turn on a space with fog, this card's value is 5 instead."
+            },
+            "action.emergefrommist.title": {
+              "zh_CN": "雾隐雾现",
+              "en_US": "Emerge From Mist"
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "ImpossibleToSee",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.InvisibleMan.Cards.ImpossibleToSee",
+          "localization": {
+            "card.actiontiming.immediately": {
+              "zh_CN": "",
+              "en_US": "IMMEDIATELY: {0}"
+            },
+            "action.impossibletosee.combatimmediate": {
+              "zh_CN": "对手卡牌的数值改为0，且不能被任何卡牌效果改变。<i>（对手卡牌的效果依然生效。）</i>",
+              "en_US": "The value of your opponent's attack or defense is 0 and cannot be changed by card effects."
+            },
+            "action.impossibletosee.title": {
+              "zh_CN": "渺无影踪",
+              "en_US": "Impossible To See"
+            }
+          }
+        },
+        {
+          "id": "IntoThinAir",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.InvisibleMan.Cards.IntoThinAir",
+          "localization": {
+            "action.intothinair.title": {
+              "zh_CN": "入烟入雾",
+              "en_US": "Into Thin Air"
+            },
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.intothinair.combatafter": {
+              "zh_CN": "将隐形人移动最多1格。\\n然后你的对手将1个迷雾指示物移动最多3格。",
+              "en_US": "Move Invisible Man up to 1 space. Your opponent then moves a fog up to 3 spaces."
+            }
+          }
+        },
+        {
+          "id": "Lurking",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.InvisibleMan.Cards.Lurking",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.lurking.combatafter": {
+              "zh_CN": "摸取1张卡，从以下效果中选择1个执行：\\n► 将隐形人移动到一个带有迷雾指示物的格子上。\\n► 将1个迷雾指示物移动最多3格。",
+              "en_US": "Draw 1 card and choose 1 effect:\\n► move Invisible Man to a space with fog\\n► move a fog up to 3 spaces"
+            },
+            "action.lurking.title": {
+              "zh_CN": "潜伏在暗",
+              "en_US": "Lurking"
+            }
+          }
+        },
+        {
+          "id": "ReignofTerror",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.InvisibleMan.Cards.ReignofTerror",
+          "localization": {
+            "action.reignofterror.title": {
+              "zh_CN": "恐惧支配",
+              "en_US": "Reign of Terror"
+            },
+            "action.reignofterror.scheme": {
+              "zh_CN": "如果隐形人位于一个带有迷雾指示物的格子上，则对任意一名对手斗士造成2点伤害。",
+              "en_US": "If Invisible Man is on a space with fog, deal 2 damage to an opposing fighter."
+            }
+          }
+        },
+        {
+          "id": "RollingFog",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.InvisibleMan.Cards.RollingFog",
+          "localization": {
+            "action.rollingfog.title": {
+              "zh_CN": "旋烟转雾",
+              "en_US": "Rolling Fog"
+            },
+            "action.rollingfog.scheme": {
+              "zh_CN": "将1个迷雾指示物移动到另一个格子上。\\n额外执行1个行动。",
+              "en_US": "Move a fog to any space.\\nGain 1 action."
+            }
+          }
+        },
+        {
+          "id": "StepLightly",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.InvisibleMan.Cards.StepLightly",
+          "localization": {
+            "action.steplightly.scheme": {
+              "zh_CN": "对与你相邻的一名斗士造成1点伤害。如果隐形人位于一个带有迷雾指示物的格子上，改为造成3点伤害。\\n然后你的对手将1个迷雾指示物移动最多2格。",
+              "en_US": "Deal 1 damage to one adjacent fighter. If Invisible Man is on a space with fog, deal 3 damage instead.\\nYour opponent then moves a fog up to 2 spaces."
+            },
+            "action.steplightly.title": {
+              "zh_CN": "步履轻盈",
+              "en_US": "Step Lightly"
+            }
+          }
+        },
+        {
+          "id": "SurpriseAttack",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.InvisibleMan.Cards.SurpriseAttack",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "card.actiontiming.immediately": {
+              "zh_CN": "",
+              "en_US": "IMMEDIATELY: {0}"
+            },
+            "action.surpriseattack.title": {
+              "zh_CN": "突然袭击",
+              "en_US": "Surprise Attack"
+            },
+            "action.surpriseattack.combatimmediate": {
+              "zh_CN": "取消对手卡牌上的所有效果。",
+              "en_US": "Cancel all effects on your opponent's card."
+            },
+            "action.surpriseattack.combatafter": {
+              "zh_CN": "如果隐形人位于一个带有迷雾指示物的格子上，将那个迷雾指示物移动到另一个格子上。",
+              "en_US": "If Invisible Man is on a space with fog, move it to another space."
+            }
+          }
+        },
+        {
+          "id": "Vanish",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.InvisibleMan.Cards.Vanish",
+          "localization": {
+            "action.vanish.scheme": {
+              "zh_CN": "恢复1点生命值。将隐形人从战场上移除。\\n在你的下个回合开始时，将隐形人放到任意一个空格上。\\n<i>（如果你的第一个行动为打出本卡，则结算完本卡后立即结束你的回合。）</i>",
+              "en_US": "Remove Invisible Man from the board. Recover 1 health.\\nAt the start of your next turn, place Invisible Man in any space.\\n<i>(If you played this as your first action, end your turn.)</i>"
+            },
+            "action.vanish.title": {
+              "zh_CN": "凭空消失",
+              "en_US": "Vanish"
+            }
+          }
+        }
+      ],
+      "constructionOrder": [
+        "CovertPreparation",
+        "SlipAway",
+        "CovertPreparation",
+        "SlipAway",
+        "CovertPreparation",
+        "SlipAway",
+        "CodedNotes",
+        "Confound",
+        "DreamingofRevenge",
+        "EmergeFromMist",
+        "ImpossibleToSee",
+        "IntoThinAir",
+        "Lurking",
+        "ReignofTerror",
+        "RollingFog",
+        "StepLightly",
+        "SurpriseAttack",
+        "Vanish",
+        "CodedNotes",
+        "Confound",
+        "DreamingofRevenge",
+        "EmergeFromMist",
+        "ImpossibleToSee",
+        "IntoThinAir",
+        "Lurking",
+        "ReignofTerror",
+        "RollingFog",
+        "StepLightly",
+        "SurpriseAttack",
+        "Vanish"
+      ]
+    },
+    {
+      "id": "JekyllAndHydeDeck",
+      "cards": [
+        {
+          "id": "Feint_JekyllAndHyde",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.JekyllAndHyde.Cards.Feint_JekyllAndHyde",
+          "localization": {
+            "action.feint.combatimmediate": {
+              "zh_CN": "取消对手卡牌上的所有效果。",
+              "en_US": "Cancel all effects on your opponent’s card."
+            },
+            "card.actiontiming.immediately": {
+              "zh_CN": "",
+              "en_US": "IMMEDIATELY: {0}"
+            },
+            "action.feint.title": {
+              "zh_CN": "声东击西",
+              "en_US": "Feint"
+            }
+          }
+        },
+        {
+          "id": "Skirmish_JekyllAndHyde",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.JekyllAndHyde.Cards.Skirmish_JekyllAndHyde",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.skirmish.title": {
+              "zh_CN": "小规模冲突",
+              "en_US": "Skirmish"
+            },
+            "action.skirmish.combatafter": {
+              "zh_CN": "如果你赢得本次战斗，选择参与本次战斗的一名斗士，将其移动最多2格。",
+              "en_US": "If you won the combat, move a fighter in the combat up to 2 spaces."
+            }
+          }
+        },
+        {
+          "id": "SuccumbtoCompulsion",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.JekyllAndHyde.Cards.SuccumbtoCompulsion",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.succumbtocompulsion.title": {
+              "zh_CN": "无法抑制的冲动",
+              "en_US": "Succumb to Compulsion"
+            },
+            "action.succumbtocompulsion.combatafter": {
+              "zh_CN": "将杰基尔博士移动最多2格。\\n转换成海德先生。",
+              "en_US": "Move up to 2 spaces.\\nTransform to Mr. Hyde."
+            }
+          }
+        },
+        {
+          "id": "PureEvil",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.JekyllAndHyde.Cards.PureEvil",
+          "localization": {
+            "action.pureevil.scheme": {
+              "zh_CN": "将海德先生放到其所在区域内的任意一个空格上。\\n然后海德先生对所有与其相邻的斗士各造成2点伤害。",
+              "en_US": "Place Mr. Hyde in any space in his zone.\\nMr. Hyde deals 2 damage to all adjacent fighters."
+            },
+            "action.pureevil.title": {
+              "zh_CN": "纯粹的邪恶",
+              "en_US": "Pure Evil"
+            }
+          }
+        },
+        {
+          "id": "DualityofMan",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.JekyllAndHyde.Cards.DualityofMan",
+          "localization": {
+            "action.dualityofman.title": {
+              "zh_CN": "人的两面性",
+              "en_US": "Duality of Man"
+            },
+            "action.dualityofman.combatduring": {
+              "zh_CN": "如果当前人格是杰基尔博士且本卡被用于防御，则本卡的数值改为6。如果当前人格是海德先生且本卡被用于攻击，则本卡的数值改为6。",
+              "en_US": "If you are Dr. Jekyll and playing this card to defend, this card's value is 6 instead. If you are Mr. Hyde and playing this card to attack, this card's value is 6 instead."
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "CalmingResearch",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.JekyllAndHyde.Cards.CalmingResearch",
+          "localization": {
+            "action.calmingresearch.scheme": {
+              "zh_CN": "恢复2点生命值。\\n摸取最多3张卡。从中选择1张加入你的手牌，将未被选择的卡按照任意顺序放回你的牌库底部。",
+              "en_US": "Recover 2 health.\\nDraw up to 3 cards. Keep one and put any others on the bottom of your deck in any order."
+            },
+            "action.calmingresearch.title": {
+              "zh_CN": "静心研究",
+              "en_US": "Calming Research"
+            }
+          }
+        },
+        {
+          "id": "DistractedTriage",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.JekyllAndHyde.Cards.DistractedTriage",
+          "localization": {
+            "action.distractedtriage.combatafter": {
+              "zh_CN": "如果你赢得本次战斗，恢复2点生命值。",
+              "en_US": "If you won the combat, recover 2 health."
+            },
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.distractedtriage.title": {
+              "zh_CN": "错乱的验伤",
+              "en_US": "Distracted Triage"
+            }
+          }
+        },
+        {
+          "id": "ScientificMethod",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.JekyllAndHyde.Cards.ScientificMethod",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.scientificmethod.title": {
+              "zh_CN": "科学手段",
+              "en_US": "Scientific Method"
+            },
+            "action.scientificmethod.combatafter": {
+              "zh_CN": "本次战斗中你每受到1点伤害，就摸取1张卡。",
+              "en_US": "Draw a number of cards equal to the damage you were dealt."
+            }
+          }
+        },
+        {
+          "id": "WithHaste",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.JekyllAndHyde.Cards.WithHaste",
+          "localization": {
+            "action.withhaste.title": {
+              "zh_CN": "驾轻就熟！",
+              "en_US": "With Haste!"
+            },
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.withhaste.combatafter": {
+              "zh_CN": "将杰基尔博士移动最多4格。",
+              "en_US": "Move Dr. Jekyll up to 4 spaces."
+            }
+          }
+        },
+        {
+          "id": "ForeverHyde",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.JekyllAndHyde.Cards.ForeverHyde",
+          "localization": {
+            "action.foreverhyde.title": {
+              "zh_CN": "我就是海德",
+              "en_US": "Forever Hyde"
+            },
+            "action.foreverhyde.combatduring": {
+              "zh_CN": "你可以从手牌中弃置任意数量适用斗士为杰基尔博士的行动卡。每弃置1张卡，本卡的数值就+2。",
+              "en_US": "You may discard\\nDr. Jekyll cards. Add +2 to this card's value for each card discarded."
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "MadnessRelents",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.JekyllAndHyde.Cards.MadnessRelents",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.madnessrelents.title": {
+              "zh_CN": "癫狂消逝",
+              "en_US": "Madness Relents"
+            },
+            "action.madnessrelents.combatafter": {
+              "zh_CN": "转换成杰基尔博士。",
+              "en_US": "Transform to\\nDr. Jekyll."
+            }
+          }
+        },
+        {
+          "id": "RecoilingBlow",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.JekyllAndHyde.Cards.RecoilingBlow",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.recoilingblow.title": {
+              "zh_CN": "绕后打击",
+              "en_US": "Recoiling Blow"
+            },
+            "action.recoilingblow.combatafter": {
+              "zh_CN": "将海德先生放到其所在区域内的任意一个空格上。\\n转换成杰基尔博士。",
+              "en_US": "Place Mr. Hyde in any space in his zone.\\nTransform to Dr. Jekyll."
+            }
+          }
+        },
+        {
+          "id": "StrangeCase",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.JekyllAndHyde.Cards.StrangeCase",
+          "localization": {
+            "action.strangecase.scheme": {
+              "zh_CN": "展示你牌库顶部的1张卡。对与自己相邻的任意一名斗士造成等同于那张卡增益值的伤害。将那张卡加入你的手牌。",
+              "en_US": "Reveal the top card of your deck. Deal damage equal to its BOOST value to one adjacent fighter. Put the card in your hand."
+            },
+            "action.strangecase.title": {
+              "zh_CN": "异常状况",
+              "en_US": "Strange Case"
+            }
+          }
+        }
+      ],
+      "constructionOrder": [
+        "Feint_JekyllAndHyde",
+        "Skirmish_JekyllAndHyde",
+        "SuccumbtoCompulsion",
+        "PureEvil",
+        "Feint_JekyllAndHyde",
+        "Skirmish_JekyllAndHyde",
+        "SuccumbtoCompulsion",
+        "PureEvil",
+        "Feint_JekyllAndHyde",
+        "Skirmish_JekyllAndHyde",
+        "SuccumbtoCompulsion",
+        "PureEvil",
+        "DualityofMan",
+        "CalmingResearch",
+        "DistractedTriage",
+        "ScientificMethod",
+        "WithHaste",
+        "ForeverHyde",
+        "MadnessRelents",
+        "RecoilingBlow",
+        "StrangeCase",
+        "DualityofMan",
+        "CalmingResearch",
+        "DistractedTriage",
+        "ScientificMethod",
+        "WithHaste",
+        "ForeverHyde",
+        "MadnessRelents",
+        "RecoilingBlow",
+        "StrangeCase"
+      ]
+    },
+    {
+      "id": "KingArthurDeck",
+      "cards": [
+        {
+          "id": "Feint_KingArthur",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.KingArthur.Cards.Feint_KingArthur",
+          "localization": {
+            "action.feint.combatimmediate": {
+              "zh_CN": "取消对手卡牌上的所有效果。",
+              "en_US": "Cancel all effects on your opponent’s card."
+            },
+            "card.actiontiming.immediately": {
+              "zh_CN": "",
+              "en_US": "IMMEDIATELY: {0}"
+            },
+            "action.feint.title": {
+              "zh_CN": "声东击西",
+              "en_US": "Feint"
+            }
+          }
+        },
+        {
+          "id": "MomentousShift_KingArthur",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.KingArthur.Cards.MomentousShift_KingArthur",
+          "localization": {
+            "action.momentousshift.combatduring": {
+              "zh_CN": "如果你的斗士位于与本回合开始时不同的格子上，则本卡的数值改为5。",
+              "en_US": "If your fighter started this turn in a different space, this card's value is 5 instead."
+            },
+            "action.momentousshift.title": {
+              "zh_CN": "巨变",
+              "en_US": "Momentous Shift"
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "Regroup_KingArthur",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.KingArthur.Cards.Regroup_KingArthur",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.regroup.combatafter": {
+              "zh_CN": "摸取1张卡。如果你赢得本次战斗，改为摸取2张卡。",
+              "en_US": "Draw 1 card. If you won the combat, draw 2 cards instead."
+            },
+            "action.regroup.title": {
+              "zh_CN": "重新部署",
+              "en_US": "Regroup"
+            }
+          }
+        },
+        {
+          "id": "Skirmish_KingArthur",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.KingArthur.Cards.Skirmish_KingArthur",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.skirmish.title": {
+              "zh_CN": "小规模冲突",
+              "en_US": "Skirmish"
+            },
+            "action.skirmish.combatafter": {
+              "zh_CN": "如果你赢得本次战斗，选择参与本次战斗的一名斗士，将其移动最多2格。",
+              "en_US": "If you won the combat, move a fighter in the combat up to 2 spaces."
+            }
+          }
+        },
+        {
+          "id": "NobleSacrifice",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.KingArthur.Cards.NobleSacrifice",
+          "localization": {
+            "action.noblesacrifice.combatduring": {
+              "zh_CN": "你可以增益本次攻击。<i>（可以在亚瑟王的特殊能力基础上额外增益一次。）</i>",
+              "en_US": "You may boost this attack. <i>(This is in addition to any boost from King Arthur's special ability.)</i>"
+            },
+            "action.noblesacrifice.title": {
+              "zh_CN": "崇高牺牲",
+              "en_US": "Noble Sacrifice"
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "SwiftStrike",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.KingArthur.Cards.SwiftStrike",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.swiftstrike.combatafter": {
+              "zh_CN": "将你的斗士移动最多4格。",
+              "en_US": "Move your fighter up to 4 spaces."
+            },
+            "action.swiftstrike.title": {
+              "zh_CN": "迅捷一击",
+              "en_US": "Swift Strike"
+            }
+          }
+        },
+        {
+          "id": "DivineIntervention",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.KingArthur.Cards.DivineIntervention",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.divineintervention.title": {
+              "zh_CN": "神圣干预",
+              "en_US": "Divine Intervention"
+            },
+            "action.divineintervention.combatafter": {
+              "zh_CN": "将亚瑟王移动最多5格。",
+              "en_US": "Move King Arthur up to 5 spaces."
+            }
+          }
+        },
+        {
+          "id": "Bewilderment_Merlin",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.KingArthur.Cards.Bewilderment_Merlin",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.bewilderment.combatduring": {
+              "zh_CN": "防止所有伤害。",
+              "en_US": "Prevent all combat damage."
+            },
+            "action.bewilderment.title": {
+              "zh_CN": "故弄玄虚",
+              "en_US": "Bewilderment"
+            },
+            "action.bewilderment.combatafter": {
+              "zh_CN": "你可以将梅林放到任意一个空格上。",
+              "en_US": "You may place your fighter in any space."
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "CommandtheStorms",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.KingArthur.Cards.CommandtheStorms",
+          "localization": {
+            "action.commandthestorms.title": {
+              "zh_CN": "号令风暴",
+              "en_US": "Command the Storms"
+            },
+            "action.commandthestorms.scheme": {
+              "zh_CN": "将每名斗士各移动最多3格。<i>（包括所有对手的斗士。）</i>",
+              "en_US": "Move each fighter up to 3 spaces. <i>(This includes opposing fighters.)</i>"
+            }
+          }
+        },
+        {
+          "id": "Excalibur",
+          "count": 1,
+          "original_type": "duel.canis.data.Heroes.KingArthur.Cards.Excalibur",
+          "localization": {
+            "action.excalibur.title": {
+              "zh_CN": "亚瑟神剑",
+              "en_US": "Excalibur"
+            }
+          }
+        },
+        {
+          "id": "TheAidofMorgana",
+          "count": 1,
+          "original_type": "duel.canis.data.Heroes.KingArthur.Cards.TheAidofMorgana",
+          "localization": {
+            "action.theaidofmorgana.combatafter": {
+              "zh_CN": "摸取2张卡。",
+              "en_US": "Draw 2 cards."
+            },
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.theaidofmorgana.title": {
+              "zh_CN": "莫甘娜的帮助",
+              "en_US": "The Aid of Morgana"
+            }
+          }
+        },
+        {
+          "id": "TheHolyGrail",
+          "count": 1,
+          "original_type": "duel.canis.data.Heroes.KingArthur.Cards.TheHolyGrail",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.theholygrail.title": {
+              "zh_CN": "圣杯",
+              "en_US": "The Holy Grail"
+            },
+            "action.theholygrail.combatafter": {
+              "zh_CN": "如果亚瑟王的生命值小于等于4点且未被击败，将其生命值设置为8点。",
+              "en_US": "If King Arthur has 4 or less health but is not defeated, set his health to 8."
+            }
+          }
+        },
+        {
+          "id": "TheLadyoftheLake",
+          "count": 1,
+          "original_type": "duel.canis.data.Heroes.KingArthur.Cards.TheLadyoftheLake",
+          "localization": {
+            "action.theladyofthelake.scheme": {
+              "zh_CN": "在你的牌库与弃牌堆中搜索卡牌“亚瑟神剑”，将其加入你的手牌。如果你搜索了牌库，混洗牌库。",
+              "en_US": "Search your deck and discard pile for the Excalibur card. Add it to your hand. If you searched your deck, shuffle it."
+            },
+            "action.theladyofthelake.title": {
+              "zh_CN": "湖之仙女",
+              "en_US": "The Lady of the Lake"
+            }
+          }
+        },
+        {
+          "id": "AidTheChosenOne",
+          "count": 1,
+          "original_type": "duel.canis.data.Heroes.KingArthur.Cards.AidTheChosenOne",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.aidthechosenone.title": {
+              "zh_CN": "帮助被选中的人",
+              "en_US": "Aid The Chosen One"
+            },
+            "action.aidthechosenone.combatafter": {
+              "zh_CN": "如果你赢得本次战斗，摸取2张卡。",
+              "en_US": "If you won the combat, draw 2 cards."
+            }
+          }
+        },
+        {
+          "id": "Prophecy_KingArthur",
+          "count": 1,
+          "original_type": "duel.canis.data.Heroes.KingArthur.Cards.Prophecy_KingArthur",
+          "localization": {
+            "action.prophecy.title": {
+              "zh_CN": "预言",
+              "en_US": "Prophecy"
+            },
+            "action.prophecy.scheme": {
+              "zh_CN": "查看你牌库顶部的4张卡。将其中2张加入你的手牌，将其余2张以任意顺序放回你的牌库顶。",
+              "en_US": "Look at the top 4 cards of your deck. Put 2 of them in your hand and the other 2 back on top of your deck in any order."
+            }
+          }
+        },
+        {
+          "id": "RestlessSpirits",
+          "count": 1,
+          "original_type": "duel.canis.data.Heroes.KingArthur.Cards.RestlessSpirits",
+          "localization": {
+            "action.restlessspirits.title": {
+              "zh_CN": "不安情绪",
+              "en_US": "Restless Spirits"
+            },
+            "action.restlessspirits.scheme": {
+              "zh_CN": "选择梅林所在区域内的任意一个格子。对该格以及一个相邻格上所有对手的斗士各造成2点伤害。如果以这种方式击败了至少一名斗士，摸取1张卡。",
+              "en_US": "Choose any space in Merlin's zone. Deal 2 damage to each opposing fighter in that space and in one adjacent space.\\nIf at least one fighter is defeated this way, draw 1 card."
+            }
+          }
+        }
+      ],
+      "constructionOrder": [
+        "Feint_KingArthur",
+        "MomentousShift_KingArthur",
+        "Regroup_KingArthur",
+        "Skirmish_KingArthur",
+        "NobleSacrifice",
+        "Feint_KingArthur",
+        "MomentousShift_KingArthur",
+        "Regroup_KingArthur",
+        "Skirmish_KingArthur",
+        "NobleSacrifice",
+        "Feint_KingArthur",
+        "MomentousShift_KingArthur",
+        "Regroup_KingArthur",
+        "Skirmish_KingArthur",
+        "NobleSacrifice",
+        "SwiftStrike",
+        "DivineIntervention",
+        "Bewilderment_Merlin",
+        "CommandtheStorms",
+        "SwiftStrike",
+        "DivineIntervention",
+        "Bewilderment_Merlin",
+        "CommandtheStorms",
+        "Excalibur",
+        "TheAidofMorgana",
+        "TheHolyGrail",
+        "TheLadyoftheLake",
+        "AidTheChosenOne",
+        "Prophecy_KingArthur",
+        "RestlessSpirits"
+      ]
+    },
+    {
+      "id": "LittleRedDeck",
+      "cards": [
+        {
+          "id": "WhatsThatInMyBasket",
+          "count": 4,
+          "original_type": "duel.canis.data.Heroes.LittleRed.Cards.WhatsThatInMyBasket",
+          "localization": {
+            "action.whatsthatinmybasket.cardeffect": {
+              "zh_CN": "（<sprite name=\"WildBasket\"> 视为任意一种符号）",
+              "en_US": "(<sprite name=\"WildBasket\"> counts as any one symbol.)"
+            },
+            "action.whatsthatinmybasket.title": {
+              "zh_CN": "篮子里有什么东西?",
+              "en_US": "What's That In My Basket?"
+            }
+          }
+        },
+        {
+          "id": "StonesintheBelly",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.LittleRed.Cards.StonesintheBelly",
+          "localization": {
+            "action.stonesinthebelly.combatduring": {
+              "zh_CN": "你的对手随机弃置1张手牌。将那张卡的增益值加到此卡的攻击值或防御值上。",
+              "en_US": "Your opponent discards 1 random card. Add its BOOST value to this card's value."
+            },
+            "card.actiontiming.duringcombat.blade": {
+              "zh_CN": "",
+              "en_US": "<sprite name=\"Knife\"> DURING COMBAT: {0}"
+            },
+            "action.stonesinthebelly.title": {
+              "zh_CN": "石头塞进肚子",
+              "en_US": "Stones in the Belly"
+            }
+          }
+        },
+        {
+          "id": "TheWolfsSkin",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.LittleRed.Cards.TheWolfsSkin",
+          "localization": {
+            "action.thewolfsskin.title": {
+              "zh_CN": "狼皮",
+              "en_US": "The Wolf's Skin"
+            },
+            "card.actiontiming.aftercombat.pelt": {
+              "zh_CN": "",
+              "en_US": "<sprite name=\"Pelt\"> AFTER COMBAT: {0}"
+            },
+            "action.thewolfsskin.combatafter": {
+              "zh_CN": "摸取2张卡。",
+              "en_US": "Draw 2 cards."
+            }
+          }
+        },
+        {
+          "id": "IntotheWoods_A",
+          "count": 1,
+          "original_type": "duel.canis.data.Heroes.LittleRed.Cards.IntotheWoods_A",
+          "localization": {
+            "action.intothewoods.title": {
+              "zh_CN": "走进森林",
+              "en_US": "Into the Woods"
+            },
+            "action.intothewoods.scheme": {
+              "zh_CN": "将小红帽移动最多3格。\\n额外执行1个行动。",
+              "en_US": "Move Little Red up to 3 spaces.\\nGain 1 action."
+            }
+          }
+        },
+        {
+          "id": "IntotheWoods_B",
+          "count": 1,
+          "original_type": "duel.canis.data.Heroes.LittleRed.Cards.IntotheWoods_B",
+          "localization": {
+            "action.intothewoods.title": {
+              "zh_CN": "走进森林",
+              "en_US": "Into the Woods"
+            },
+            "action.intothewoods.scheme": {
+              "zh_CN": "将小红帽移动最多3格。\\n额外执行1个行动。",
+              "en_US": "Move Little Red up to 3 spaces.\\nGain 1 action."
+            }
+          }
+        },
+        {
+          "id": "IntotheWoods_C",
+          "count": 1,
+          "original_type": "duel.canis.data.Heroes.LittleRed.Cards.IntotheWoods_C",
+          "localization": {
+            "action.intothewoods.title": {
+              "zh_CN": "走进森林",
+              "en_US": "Into the Woods"
+            },
+            "action.intothewoods.scheme": {
+              "zh_CN": "将小红帽移动最多3格。\\n额外执行1个行动。",
+              "en_US": "Move Little Red up to 3 spaces.\\nGain 1 action."
+            }
+          }
+        },
+        {
+          "id": "LongHaveISoughtYou",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.LittleRed.Cards.LongHaveISoughtYou",
+          "localization": {
+            "action.longhaveisoughtyou.combatduring": {
+              "zh_CN": "如果猎人与本次战斗的对手相邻，则此卡的攻击值改为6点。",
+              "en_US": "If the Huntsman is adjacent to the opposing fighter, the value of this card is 6 instead."
+            },
+            "action.longhaveisoughtyou.title": {
+              "zh_CN": "我找你很久了",
+              "en_US": "Long Have I Sought You"
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "OnceUponaTime",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.LittleRed.Cards.OnceUponaTime",
+          "localization": {
+            "action.onceuponatime.title": {
+              "zh_CN": "很久很久以前",
+              "en_US": "Once Upon a Time"
+            },
+            "action.onceuponatime.combatafter": {
+              "zh_CN": "对本次战斗中对手的斗士造成3点伤害。",
+              "en_US": "Deal 3 damage to the opposing fighter."
+            },
+            "card.actiontiming.aftercombat.blade": {
+              "zh_CN": "",
+              "en_US": "<sprite name=\"Knife\"> AFTER COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "NeverLeavethePath",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.LittleRed.Cards.NeverLeavethePath",
+          "localization": {
+            "action.neverleavethepath.scheme": {
+              "zh_CN": "<sprite name=\"Pelt\"> 将小红帽移动到任何一个空格上。额外执行1个行动。\\n<sprite name=\"Knife\"> 对与小红帽位于同一个区域中的所有对手的斗士各造成2点伤害。\\n<sprite name=\"Wolfsbane\"> 摸取3张卡。",
+              "en_US": "<sprite name=\"Pelt\"> Place Little Red in any space. Gain 1 action.\\n<sprite name=\"Knife\"> Deal 2 damage to each opposing fighter in Little Red's zone.\\n<sprite name=\"Wolfsbane\"> Draw 3 cards."
+            },
+            "action.neverleavethepath.title": {
+              "zh_CN": "不要离开大路",
+              "en_US": "Never Leave the Path"
+            }
+          }
+        },
+        {
+          "id": "WhataTerribleBigMouthYouHave",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.LittleRed.Cards.WhataTerribleBigMouthYouHave",
+          "localization": {
+            "action.whataterriblebigmouthyouhave.combatafter": {
+              "zh_CN": "对你的对手造成等同于其卡牌上印刷的攻击值的伤害。",
+              "en_US": "Deal damage to the opposing fighter equal to the printed value of their card."
+            },
+            "card.actiontiming.aftercombat.pelt": {
+              "zh_CN": "",
+              "en_US": "<sprite name=\"Pelt\"> AFTER COMBAT: {0}"
+            },
+            "action.whataterriblebigmouthyouhave.title": {
+              "zh_CN": "你的嘴巴真吓人呀",
+              "en_US": "What a Terrible Big Mouth You Have"
+            }
+          }
+        },
+        {
+          "id": "WhatBigEarsYouHave",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.LittleRed.Cards.WhatBigEarsYouHave",
+          "localization": {
+            "action.whatbigearsyouhave.title": {
+              "zh_CN": "你的耳朵真大呀",
+              "en_US": "What Big Ears You Have"
+            },
+            "action.whatbigearsyouhave.cardeffect": {
+              "zh_CN": "<sprite name=\"Knife\"> 你可以将此卡当作防御卡打出。",
+              "en_US": "<sprite name=\"Knife\"> You may play this card as a defense card."
+            }
+          }
+        },
+        {
+          "id": "WhatBigEyesYouHave",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.LittleRed.Cards.WhatBigEyesYouHave",
+          "localization": {
+            "action.whatbigeyesyouhave.title": {
+              "zh_CN": "你的眼睛真大呀",
+              "en_US": "What Big Eyes You Have"
+            },
+            "card.actiontiming.immediately": {
+              "zh_CN": "",
+              "en_US": "IMMEDIATELY: {0}"
+            },
+            "action.whatbigeyesyouhave.combatimmediate": {
+              "zh_CN": "取消你的对手的卡牌上的所有效果。\\n <sprite name=\"Wolfsbane\"> 额外忽视你的对手的卡牌上的攻击值或防御值。",
+              "en_US": "Cancel all effects on your opponent's card.\\n <sprite name=\"Wolfsbane\"> Also ignore the value of your opponent's card."
+            }
+          }
+        },
+        {
+          "id": "WhatLargeHandsYouHave",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.LittleRed.Cards.WhatLargeHandsYouHave",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.whatlargehandsyouhave.title": {
+              "zh_CN": "你的手真大呀",
+              "en_US": "What Large Hands You Have"
+            },
+            "action.whatlargehandsyouhave.combatafter": {
+              "zh_CN": "你可以将此卡拿回自己手中。\\n<sprite name=\"Wolfsbane\"> 改为你可以将你弃牌堆顶部的那张卡拿回自己手中。",
+              "en_US": "You may return this card to your hand.\\n<sprite name=\"Wolfsbane\"> Instead, you may return the top card of your discard pile to your hand."
+            }
+          }
+        },
+        {
+          "id": "AGrimmTale",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.LittleRed.Cards.AGrimmTale",
+          "localization": {
+            "action.agrimmtale.title": {
+              "zh_CN": "格林童话",
+              "en_US": "A Grimm Tale"
+            },
+            "action.agrimmtale.scheme": {
+              "zh_CN": "小红帽恢复2点生命值。\\n<sprite name=\"Pelt\"> 改为小红帽恢复4点生命值。",
+              "en_US": "Little Red recovers 2 health.\\n<sprite name=\"Pelt\"> Little Red recovers 4 health instead."
+            }
+          }
+        }
+      ],
+      "constructionOrder": [
+        "WhatsThatInMyBasket",
+        "WhatsThatInMyBasket",
+        "WhatsThatInMyBasket",
+        "WhatsThatInMyBasket",
+        "StonesintheBelly",
+        "TheWolfsSkin",
+        "IntotheWoods_A",
+        "IntotheWoods_B",
+        "IntotheWoods_C",
+        "LongHaveISoughtYou",
+        "StonesintheBelly",
+        "TheWolfsSkin",
+        "LongHaveISoughtYou",
+        "StonesintheBelly",
+        "TheWolfsSkin",
+        "LongHaveISoughtYou",
+        "OnceUponaTime",
+        "NeverLeavethePath",
+        "WhataTerribleBigMouthYouHave",
+        "WhatBigEarsYouHave",
+        "WhatBigEyesYouHave",
+        "WhatLargeHandsYouHave",
+        "AGrimmTale",
+        "OnceUponaTime",
+        "NeverLeavethePath",
+        "WhataTerribleBigMouthYouHave",
+        "WhatBigEarsYouHave",
+        "WhatBigEyesYouHave",
+        "WhatLargeHandsYouHave",
+        "AGrimmTale"
+      ]
+    },
+    {
+      "id": "MedusaDeck",
+      "cards": [
+        {
+          "id": "Dash_Medusa",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.Medusa.Cards.Dash_Medusa",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.dash.title": {
+              "zh_CN": "疾驰",
+              "en_US": "Dash"
+            },
+            "action.dash.combatafter": {
+              "zh_CN": "将你的斗士移动最多3格。",
+              "en_US": "Move your fighter up to 3 spaces."
+            }
+          }
+        },
+        {
+          "id": "Feint_Medusa",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.Medusa.Cards.Feint_Medusa",
+          "localization": {
+            "action.feint.combatimmediate": {
+              "zh_CN": "取消对手卡牌上的所有效果。",
+              "en_US": "Cancel all effects on your opponent’s card."
+            },
+            "card.actiontiming.immediately": {
+              "zh_CN": "",
+              "en_US": "IMMEDIATELY: {0}"
+            },
+            "action.feint.title": {
+              "zh_CN": "声东击西",
+              "en_US": "Feint"
+            }
+          }
+        },
+        {
+          "id": "Regroup_Medusa",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.Medusa.Cards.Regroup_Medusa",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.regroup.combatafter": {
+              "zh_CN": "摸取1张卡。如果你赢得本次战斗，改为摸取2张卡。",
+              "en_US": "Draw 1 card. If you won the combat, draw 2 cards instead."
+            },
+            "action.regroup.title": {
+              "zh_CN": "重新部署",
+              "en_US": "Regroup"
+            }
+          }
+        },
+        {
+          "id": "Snipe",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.Medusa.Cards.Snipe",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.snipe.combatafter": {
+              "zh_CN": "摸取1张卡。",
+              "en_US": "Draw 1 card."
+            },
+            "action.snipe.title": {
+              "zh_CN": "狙击",
+              "en_US": "Snipe"
+            }
+          }
+        },
+        {
+          "id": "ClutchingClaws",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.Medusa.Cards.ClutchingClaws",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.clutchingclaws.combatafter": {
+              "zh_CN": "你的对手弃置1张手牌。",
+              "en_US": "Your opponent discards 1 card."
+            },
+            "action.clutchingclaws.title": {
+              "zh_CN": "碎骨之爪",
+              "en_US": "Clutching Claws"
+            }
+          }
+        },
+        {
+          "id": "GazeofStone",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.Medusa.Cards.GazeofStone",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.gazeofstone.combatafter": {
+              "zh_CN": "如果你赢得本次战斗，则对对手的斗士造成8点伤害。",
+              "en_US": "If you won the combat, deal 8 damage to the opposing fighter."
+            },
+            "action.gazeofstone.title": {
+              "zh_CN": "石化凝视",
+              "en_US": "Gaze of Stone"
+            }
+          }
+        },
+        {
+          "id": "HissandSlither",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.Medusa.Cards.HissandSlither",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.hissandslither.title": {
+              "zh_CN": "蛇语蛇行",
+              "en_US": "Hiss and Slither"
+            },
+            "action.hissandslither.combatafter": {
+              "zh_CN": "你的对手弃置1张手牌。",
+              "en_US": "Your opponent discards 1 card."
+            }
+          }
+        },
+        {
+          "id": "SecondShot",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.Medusa.Cards.SecondShot",
+          "localization": {
+            "action.secondshot.combatduring": {
+              "zh_CN": "你可以增益本次攻击。",
+              "en_US": "You may BOOST this attack."
+            },
+            "action.secondshot.title": {
+              "zh_CN": "二次射击",
+              "en_US": "Second Shot"
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "WingedFrenzy",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.Medusa.Cards.WingedFrenzy",
+          "localization": {
+            "action.wingedfrenzy.scheme": {
+              "zh_CN": "将你的每名斗士各移动最多3格。本次移动中，他们可以穿越被对手斗士占据的格子。然后，将一名被击败的鹰身女妖（如有）放到美杜莎所在区域内的任意一个空格上。",
+              "en_US": "Move each of your fighters up to 3 spaces. You may move them through spaces containing opposing fighters. Then, return a defeated Harpy (if any) to any space in Medusa's zone."
+            },
+            "action.wingedfrenzy.title": {
+              "zh_CN": "狂乱之翼",
+              "en_US": "Winged Frenzy"
+            }
+          }
+        },
+        {
+          "id": "TheHoundsofMightyZeus",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.Medusa.Cards.TheHoundsofMightyZeus",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.thehoundsofmightyzeus.title": {
+              "zh_CN": "宙斯之犬",
+              "en_US": "The Hounds of Mighty Zeus"
+            },
+            "action.thehoundsofmightyzeus.combatafter": {
+              "zh_CN": "将每名鹰身女妖各移动最多3格。",
+              "en_US": "Move each Harpy up to 3 spaces."
+            }
+          }
+        },
+        {
+          "id": "AMomentaryGlance_Medusa",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.Medusa.Cards.AMomentaryGlance_Medusa",
+          "localization": {
+            "action.amomentaryglance.title": {
+              "zh_CN": "惊艳一瞥",
+              "en_US": "A Momentary Glance"
+            },
+            "action.amomentaryglance.scheme": {
+              "zh_CN": "对与美杜莎位于同一区域内的任意一名斗士造成2点伤害。",
+              "en_US": "Deal 2 damage to any one fighter in Medusa's zone."
+            }
+          }
+        }
+      ],
+      "constructionOrder": [
+        "Dash_Medusa",
+        "Feint_Medusa",
+        "Regroup_Medusa",
+        "Snipe",
+        "ClutchingClaws",
+        "GazeofStone",
+        "HissandSlither",
+        "SecondShot",
+        "Dash_Medusa",
+        "Feint_Medusa",
+        "Regroup_Medusa",
+        "Snipe",
+        "ClutchingClaws",
+        "GazeofStone",
+        "HissandSlither",
+        "SecondShot",
+        "Dash_Medusa",
+        "Feint_Medusa",
+        "Regroup_Medusa",
+        "Snipe",
+        "ClutchingClaws",
+        "GazeofStone",
+        "HissandSlither",
+        "SecondShot",
+        "WingedFrenzy",
+        "TheHoundsofMightyZeus",
+        "AMomentaryGlance_Medusa",
+        "WingedFrenzy",
+        "TheHoundsofMightyZeus",
+        "AMomentaryGlance_Medusa"
+      ]
+    },
+    {
+      "id": "MuhammadAliDeck",
+      "cards": [
+        {
+          "id": "Jab",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.MuhammadAli.Cards.Jab",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.jab.title": {
+              "zh_CN": "前手直拳",
+              "en_US": "Jab"
+            },
+            "action.jab.combatafter": {
+              "zh_CN": "摸取1张卡。\\n额外执行1个行动。\\n<sprite name=\"Float\"> 将你的斗士移动最多2格。",
+              "en_US": "Draw 1 card.\\nGain 1 action.\\nIf you're floating, move your fighter up to 2 spaces."
+            }
+          }
+        },
+        {
+          "id": "TheGreatest",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.MuhammadAli.Cards.TheGreatest",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.thegreatest.combatafter": {
+              "zh_CN": "如果你在本回合中造成了至少6点战斗伤害，则额外执行2个行动。",
+              "en_US": "If you dealt 6 or more combat damage this turn, gain 2 actions."
+            },
+            "action.thegreatest.title": {
+              "zh_CN": "最强者",
+              "en_US": "The Greatest"
+            }
+          }
+        },
+        {
+          "id": "CloseandClinch",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.MuhammadAli.Cards.CloseandClinch",
+          "localization": {
+            "card.actiontiming.immediately": {
+              "zh_CN": "",
+              "en_US": "IMMEDIATELY: {0}"
+            },
+            "action.closeandclinch.title": {
+              "zh_CN": "近身缠抱",
+              "en_US": "Close and Clinch"
+            },
+            "action.closeandclinch.combatimmediate": {
+              "zh_CN": "将阿里放到对手斗士的相邻格。本回合中，双方斗士都不能离开其所在的格子。",
+              "en_US": "Place Ali adjacent to the opposing fighter. Neither fighter can leave their space this turn."
+            }
+          }
+        },
+        {
+          "id": "FancyFootwork",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.MuhammadAli.Cards.FancyFootwork",
+          "localization": {
+            "action.fancyfootwork.title": {
+              "zh_CN": "花哨的步法",
+              "en_US": "Fancy Footwork"
+            },
+            "card.actiontiming.immediately": {
+              "zh_CN": "",
+              "en_US": "IMMEDIATELY: {0}"
+            },
+            "action.fancyfootwork.combatimmediate": {
+              "zh_CN": "将阿里移动最多1格。",
+              "en_US": "Move Ali up to 1 space."
+            },
+            "action.fancyfootwork.combatduring": {
+              "zh_CN": "如果阿里与对手斗士不在同一区域，则无视对手卡牌的数值。",
+              "en_US": "If Ali shares no zones with the opposing fighter, ignore the value of the opponent's card."
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "MomentousShift_MuhammadAli",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.MuhammadAli.Cards.MomentousShift_MuhammadAli",
+          "localization": {
+            "action.momentousshift.combatduring": {
+              "zh_CN": "如果你的斗士位于与本回合开始时不同的格子上，则本卡的数值改为5。",
+              "en_US": "If your fighter started this turn in a different space, this card's value is 5 instead."
+            },
+            "action.momentousshift.title": {
+              "zh_CN": "巨变",
+              "en_US": "Momentous Shift"
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "AnswertheBell",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.MuhammadAli.Cards.AnswertheBell",
+          "localization": {
+            "action.answerthebell.title": {
+              "zh_CN": "还能再战",
+              "en_US": "Answer the Bell"
+            },
+            "action.answerthebell.scheme": {
+              "zh_CN": "将阿里移动最多3格。\\n阿里恢复2点生命值。\\n额外执行1个行动。",
+              "en_US": "Move Ali up to 3 spaces.\\nAli recovers 2 health.\\nGain 1 action."
+            }
+          }
+        },
+        {
+          "id": "LouisvilleLip",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.MuhammadAli.Cards.LouisvilleLip",
+          "localization": {
+            "action.louisvillelip.scheme": {
+              "zh_CN": "阿里恢复1点生命值。\\n摸取2张卡。\\n如果你在本回合中赢得过战斗，则每位对手各随机弃置1张手牌。",
+              "en_US": "Ali recovers 1 health.\\nDraw 2 cards.\\nIf you won a combat this turn, each opponent discards 1 random card."
+            },
+            "action.louisvillelip.title": {
+              "zh_CN": "路易斯维尔大话王",
+              "en_US": "Louisville Lip"
+            }
+          }
+        },
+        {
+          "id": "StrongerThantheSkill",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.MuhammadAli.Cards.StrongerThantheSkill",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.strongerthantheskill.combatafter": {
+              "zh_CN": "查看对手的手牌。如果你赢得本次战斗，则将其中1张混洗回对手的牌库。",
+              "en_US": "Look at your opponent's hand. If you won the combat, shuffle one of their cards into their deck."
+            },
+            "action.strongerthantheskill.title": {
+              "zh_CN": "比技巧更强",
+              "en_US": "Stronger Than the Skill"
+            }
+          }
+        },
+        {
+          "id": "AliShuffle",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.MuhammadAli.Cards.AliShuffle",
+          "localization": {
+            "action.alishuffle.combatduring": {
+              "zh_CN": "<sprite name=\"Float\"> 你可以增益本次攻击。",
+              "en_US": "If you're floating, you may BOOST this card."
+            },
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.alishuffle.title": {
+              "zh_CN": "蝴蝶步",
+              "en_US": "Ali Shuffle"
+            },
+            "action.alishuffle.combatafter": {
+              "zh_CN": "如果你赢得本次战斗，则将你弃牌堆中的1张非计谋卡洗回你的牌库。",
+              "en_US": "If you won the combat, shuffle a non-scheme card from your discard pile into your deck."
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "ChampionoftheWorld",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.MuhammadAli.Cards.ChampionoftheWorld",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.championoftheworld.title": {
+              "zh_CN": "世界冠军",
+              "en_US": "Champion of the World"
+            },
+            "action.championoftheworld.combatafter": {
+              "zh_CN": "将参与本次战斗的一名斗士移动最多2格。\\n<sprite name=\"Float\"> 你摸取1张卡。",
+              "en_US": "Move a fighter in the combat up to 2 spaces.\\nIf you're floating, draw 1 card."
+            }
+          }
+        },
+        {
+          "id": "StickandMove",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.MuhammadAli.Cards.StickandMove",
+          "localization": {
+            "action.stickandmove.combatafter": {
+              "zh_CN": "<size=75%>对一名相邻斗士造成1点伤害。</size>",
+              "en_US": "<size=75%>Deal 1 damage to an adjacent fighter.</size>"
+            },
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.stickandmove.combatduring": {
+              "zh_CN": "<size=75%><sprite name=\"Float\"> 对手卡牌的数值改为其印刷值，且不能被改变。</size>",
+              "en_US": "<size=75%>If you're floating, the value of your opponent's card becomes its printed value and cannot change.</size>"
+            },
+            "action.stickandmove.title": {
+              "zh_CN": "移动出击",
+              "en_US": "Stick and Move"
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "RopeaDope",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.MuhammadAli.Cards.RopeaDope",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.ropeadope.title": {
+              "zh_CN": "倚绳战术",
+              "en_US": "Rope-a-Dope"
+            },
+            "action.ropeadope.combatafter": {
+              "zh_CN": "<sprite name=\"Float\"> 如果你没有赢得本次战斗，阿里恢复3点生命值。",
+              "en_US": "If you're floating, and if you lost the combat, Ali recovers 3 health."
+            }
+          }
+        },
+        {
+          "id": "HardtobeHumble",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.MuhammadAli.Cards.HardtobeHumble",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.hardtobehumble.title": {
+              "zh_CN": "难以自谦",
+              "en_US": "Hard to be Humble"
+            },
+            "action.hardtobehumble.combatafter": {
+              "zh_CN": "将阿里移动最多2格。",
+              "en_US": "Move Ali up to 2 spaces."
+            },
+            "action.hardtobehumble.combatduring": {
+              "zh_CN": "<sprite name=\"Float\"> 查看对手的手牌。",
+              "en_US": "If you're floating, look at your opponent's hand."
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        }
+      ],
+      "constructionOrder": [
+        "Jab",
+        "Jab",
+        "TheGreatest",
+        "TheGreatest",
+        "CloseandClinch",
+        "CloseandClinch",
+        "CloseandClinch",
+        "FancyFootwork",
+        "FancyFootwork",
+        "MomentousShift_MuhammadAli",
+        "MomentousShift_MuhammadAli",
+        "AnswertheBell",
+        "AnswertheBell",
+        "LouisvilleLip",
+        "LouisvilleLip",
+        "StrongerThantheSkill",
+        "StrongerThantheSkill",
+        "AliShuffle",
+        "AliShuffle",
+        "AliShuffle",
+        "ChampionoftheWorld",
+        "ChampionoftheWorld",
+        "StickandMove",
+        "StickandMove",
+        "StickandMove",
+        "RopeaDope",
+        "RopeaDope",
+        "HardtobeHumble",
+        "HardtobeHumble",
+        "HardtobeHumble"
+      ]
+    },
+    {
+      "id": "RobinHoodDeck",
+      "cards": [
+        {
+          "id": "HighwayRobbery",
+          "count": 4,
+          "original_type": "duel.canis.data.Heroes.RobinHood.Cards.HighwayRobbery",
+          "localization": {
+            "action.highwayrobbery.combatimmediate": {
+              "zh_CN": "",
+              "en_US": "Cancel all effects on your opponent's card and ignore its defense value."
+            },
+            "card.actiontiming.immediately": {
+              "zh_CN": "",
+              "en_US": "IMMEDIATELY: {0}"
+            },
+            "action.highwayrobbery.title": {
+              "zh_CN": "",
+              "en_US": "Highway Robbery"
+            }
+          }
+        },
+        {
+          "id": "Feint_RobinHood",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.RobinHood.Cards.Feint_RobinHood",
+          "localization": {
+            "action.feint.combatimmediate": {
+              "zh_CN": "取消对手卡牌上的所有效果。",
+              "en_US": "Cancel all effects on your opponent’s card."
+            },
+            "card.actiontiming.immediately": {
+              "zh_CN": "",
+              "en_US": "IMMEDIATELY: {0}"
+            },
+            "action.feint.title": {
+              "zh_CN": "声东击西",
+              "en_US": "Feint"
+            }
+          }
+        },
+        {
+          "id": "Regroup_RobinHood",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.RobinHood.Cards.Regroup_RobinHood",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.regroup.combatafter": {
+              "zh_CN": "摸取1张卡。如果你赢得本次战斗，改为摸取2张卡。",
+              "en_US": "Draw 1 card. If you won the combat, draw 2 cards instead."
+            },
+            "action.regroup.title": {
+              "zh_CN": "重新部署",
+              "en_US": "Regroup"
+            }
+          }
+        },
+        {
+          "id": "Snark",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.RobinHood.Cards.Snark",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.snark.title": {
+              "zh_CN": "",
+              "en_US": "Snark"
+            },
+            "action.snark.combatafter": {
+              "zh_CN": "",
+              "en_US": "If your fighter is adjacent to the opposing fighter, draw 1 card."
+            }
+          }
+        },
+        {
+          "id": "WilyFighting_RobinHood",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.RobinHood.Cards.WilyFighting_RobinHood",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.wilyfighting.combatafter": {
+              "zh_CN": "",
+              "en_US": "Deal 1 damage to each opposing fighter adjacent to your fighter."
+            },
+            "action.wilyfighting.title": {
+              "zh_CN": "",
+              "en_US": "Wily Fighting"
+            }
+          }
+        },
+        {
+          "id": "AHuntersEye",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.RobinHood.Cards.AHuntersEye",
+          "localization": {
+            "action.ahunterseye.title": {
+              "zh_CN": "",
+              "en_US": "A Hunter's Eye"
+            }
+          }
+        },
+        {
+          "id": "StealfromtheRich",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.RobinHood.Cards.StealfromtheRich",
+          "localization": {
+            "action.stealfromtherich.title": {
+              "zh_CN": "",
+              "en_US": "Steal from the Rich"
+            },
+            "action.stealfromtherich.scheme": {
+              "zh_CN": "",
+              "en_US": "Draw 1 card, then choose an opponent. They may choose to discard 1 card. If they do not, draw 1 more card."
+            }
+          }
+        },
+        {
+          "id": "Ambush_RobinHood",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.RobinHood.Cards.Ambush_RobinHood",
+          "localization": {
+            "action.ambush.title": {
+              "zh_CN": "伏击",
+              "en_US": "Ambush"
+            },
+            "action.ambush.combatduring": {
+              "zh_CN": "你的对手随机弃置1张手牌。将其增益值增加到本卡的数值上。",
+              "en_US": "Your opponent discards 1 random card. Add its BOOST value to this card's value."
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "DefendersofSherwood",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.RobinHood.Cards.DefendersofSherwood",
+          "localization": {
+            "action.defendersofsherwood.title": {
+              "zh_CN": "",
+              "en_US": "Defenders of Sherwood"
+            },
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.defendersofsherwood.combatafter": {
+              "zh_CN": "",
+              "en_US": "Draw 1 card. Return a defeated Outlaw (if any) to any space in Robin Hood's zone."
+            }
+          }
+        },
+        {
+          "id": "DisarmingShot",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.RobinHood.Cards.DisarmingShot",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.disarmingshot.title": {
+              "zh_CN": "",
+              "en_US": "Disarming Shot"
+            },
+            "action.disarmingshot.combatafter": {
+              "zh_CN": "",
+              "en_US": "Draw a number of cards equal to the amount of damage dealt to the opposing fighter."
+            }
+          }
+        },
+        {
+          "id": "PiercingShot_RobinHood",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.RobinHood.Cards.PiercingShot_RobinHood",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.piercingshot.combatafter": {
+              "zh_CN": "摸取2张卡。",
+              "en_US": "Draw 2 cards."
+            },
+            "action.piercingshot.title": {
+              "zh_CN": "",
+              "en_US": "Piercing Shot"
+            }
+          }
+        }
+      ],
+      "constructionOrder": [
+        "HighwayRobbery",
+        "HighwayRobbery",
+        "HighwayRobbery",
+        "HighwayRobbery",
+        "Feint_RobinHood",
+        "Regroup_RobinHood",
+        "Snark",
+        "WilyFighting_RobinHood",
+        "AHuntersEye",
+        "StealfromtheRich",
+        "Feint_RobinHood",
+        "Regroup_RobinHood",
+        "Snark",
+        "WilyFighting_RobinHood",
+        "AHuntersEye",
+        "StealfromtheRich",
+        "Feint_RobinHood",
+        "Regroup_RobinHood",
+        "Snark",
+        "WilyFighting_RobinHood",
+        "AHuntersEye",
+        "StealfromtheRich",
+        "Ambush_RobinHood",
+        "DefendersofSherwood",
+        "DisarmingShot",
+        "PiercingShot_RobinHood",
+        "Ambush_RobinHood",
+        "DefendersofSherwood",
+        "DisarmingShot",
+        "PiercingShot_RobinHood"
+      ]
+    },
+    {
+      "id": "SherlockHolmesDeck",
+      "cards": [
+        {
+          "id": "Feint_SherlockHolmes",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.SherlockHolmes.Cards.Feint_SherlockHolmes",
+          "localization": {
+            "action.feint.combatimmediate": {
+              "zh_CN": "取消对手卡牌上的所有效果。",
+              "en_US": "Cancel all effects on your opponent’s card."
+            },
+            "card.actiontiming.immediately": {
+              "zh_CN": "",
+              "en_US": "IMMEDIATELY: {0}"
+            },
+            "action.feint.title": {
+              "zh_CN": "声东击西",
+              "en_US": "Feint"
+            }
+          }
+        },
+        {
+          "id": "ConfirmSuspicion",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.SherlockHolmes.Cards.ConfirmSuspicion",
+          "localization": {
+            "action.confirmsuspicion.title": {
+              "zh_CN": "验证怀疑",
+              "en_US": "Confirm Suspicion"
+            },
+            "action.confirmsuspicion.scheme": {
+              "zh_CN": "选择一位对手并声明一个数字。该对手必须弃置1张数值为该数字的手牌。然后该对手的一名英雄受到等于弃置卡牌的增益值的伤害。\\n如果该对手没有符合该条件的手牌，则必须改为向你展示其手牌。",
+              "en_US": "Choose an opponent and name a value. They choose and discard a card with that attack or defense value. Their hero takes damage equal to the BOOST value of the discarded card. If they do not discard a card, they reveal their hand instead."
+            }
+          }
+        },
+        {
+          "id": "Counterpunch",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.SherlockHolmes.Cards.Counterpunch",
+          "localization": {
+            "action.counterpunch.title": {
+              "zh_CN": "回击一拳",
+              "en_US": "Counterpunch"
+            },
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.counterpunch.combatafter": {
+              "zh_CN": "如果福尔摩斯与对手斗士相邻，对那名斗士造成2点伤害。",
+              "en_US": "If Sherlock Holmes is adjacent to the opposing fighter, deal 2 damage to the opposing fighter."
+            }
+          }
+        },
+        {
+          "id": "DeduceStrategy",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.SherlockHolmes.Cards.DeduceStrategy",
+          "localization": {
+            "action.deducestrategy.combatduring": {
+              "zh_CN": "你可以将对手卡牌的印刷值与增益值互换。<i>（如果那张卡没有增益值，则将其增益值视作0点。）</i>",
+              "en_US": "You may change the printed value of the opponent's card to its BOOST value. <i>(If a card does not have a BOOST value, it is treated as 0.)</i>"
+            },
+            "action.deducestrategy.title": {
+              "zh_CN": "推断策略",
+              "en_US": "Deduce Strategy"
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "EducationNeverEnds",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.SherlockHolmes.Cards.EducationNeverEnds",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.educationneverends.title": {
+              "zh_CN": "学无止境",
+              "en_US": "Education Never Ends"
+            },
+            "action.educationneverends.combatafter": {
+              "zh_CN": "如果你赢得本次战斗，则对手摸取1张卡。如果你未赢得本次战斗，则你摸取2张卡。",
+              "en_US": "If you won the combat, your opponent draws 1 card. If you lost the combat, draw 2 cards."
+            }
+          }
+        },
+        {
+          "id": "StudyMethods",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.SherlockHolmes.Cards.StudyMethods",
+          "localization": {
+            "action.studymethods.title": {
+              "zh_CN": "弱点的研究",
+              "en_US": "Study Methods"
+            },
+            "action.studymethods.combatafter": {
+              "zh_CN": "如果你赢得本次战斗，则查看对手的全部手牌。",
+              "en_US": "If you won the combat, look at your opponent's hand."
+            },
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "AdministerAid",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.SherlockHolmes.Cards.AdministerAid",
+          "localization": {
+            "action.administeraid.scheme": {
+              "zh_CN": "将华生医生放到与福尔摩斯相邻的空格上。\\n福尔摩斯恢复1点生命值。摸取1张卡。",
+              "en_US": "Place Dr. Watson in a space adjacent to Holmes.\\nHolmes recovers 1 health.\\nDraw 1 card."
+            },
+            "action.administeraid.title": {
+              "zh_CN": "施行急救",
+              "en_US": "Administer Aid"
+            }
+          }
+        },
+        {
+          "id": "FixedPointinaChangingAge",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.SherlockHolmes.Cards.FixedPointinaChangingAge",
+          "localization": {
+            "action.fixedpointinachangingage.combatafter": {
+              "zh_CN": "如果华生医生与福尔摩斯相邻，则他们各恢复1点生命值。",
+              "en_US": "If Dr. Watson is adjacent to Sherlock Holmes, they each recover 1 health."
+            },
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.fixedpointinachangingage.title": {
+              "zh_CN": "多变的时代里固定不变的时刻",
+              "en_US": "Fixed Point in a Changing Age"
+            }
+          }
+        },
+        {
+          "id": "ServiceRevolver",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.SherlockHolmes.Cards.ServiceRevolver",
+          "localization": {
+            "action.servicerevolver.title": {
+              "zh_CN": "左轮手枪",
+              "en_US": "Service Revolver"
+            }
+          }
+        },
+        {
+          "id": "Elementary",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.SherlockHolmes.Cards.Elementary",
+          "localization": {
+            "action.elementary.title": {
+              "zh_CN": "演绎法",
+              "en_US": "Elementary"
+            },
+            "action.elementary.combatduring": {
+              "zh_CN": "<size=75%>如果你刚才的预测正确，取消对手卡牌上的所有效果，并且无视其攻击值。</size>",
+              "en_US": "<size=75%>If you predicted the correct value, cancel all effects on your opponent's card and ignore its attack value.</size>"
+            },
+            "action.elementary.cardeffect": {
+              "zh_CN": "<size=75%>正面朝上打出本卡。预测对手卡牌的印刷值。</size>",
+              "en_US": "<size=75%>Play this card face up. Predict the printed attack value of the opponent's card. </size>"
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "EliminatetheImpossible",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.SherlockHolmes.Cards.EliminatetheImpossible",
+          "localization": {
+            "action.eliminatetheimpossible.scheme": {
+              "zh_CN": "选择一位对手。查看其手牌，并从中选择1张弃置。",
+              "en_US": "Choose an opponent. Look at their hand and choose 1 card for them to discard."
+            },
+            "action.eliminatetheimpossible.title": {
+              "zh_CN": "排除一切不可能",
+              "en_US": "Eliminate the Impossible"
+            }
+          }
+        },
+        {
+          "id": "MasterofDisguise",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.SherlockHolmes.Cards.MasterofDisguise",
+          "localization": {
+            "action.masterofdisguise.title": {
+              "zh_CN": "扮装高手",
+              "en_US": "Master of Disguise"
+            },
+            "action.masterofdisguise.scheme": {
+              "zh_CN": "选择一位对手。将福尔摩斯与该对手的一名英雄互换位置。对那名英雄造成1点伤害。",
+              "en_US": "Choose an opponent. Sherlock Holmes swaps spaces with their hero. Deal 1 damage to that hero."
+            }
+          }
+        },
+        {
+          "id": "TheGameisAfoot",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.SherlockHolmes.Cards.TheGameisAfoot",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.thegameisafoot.combatafter": {
+              "zh_CN": "将福尔摩斯移动最多3格。",
+              "en_US": "Move Sherlock Holmes up to 3 spaces."
+            },
+            "action.thegameisafoot.title": {
+              "zh_CN": "好戏开场",
+              "en_US": "The Game is Afoot"
+            }
+          }
+        }
+      ],
+      "constructionOrder": [
+        "Feint_SherlockHolmes",
+        "ConfirmSuspicion",
+        "Counterpunch",
+        "DeduceStrategy",
+        "Feint_SherlockHolmes",
+        "ConfirmSuspicion",
+        "Counterpunch",
+        "DeduceStrategy",
+        "Feint_SherlockHolmes",
+        "ConfirmSuspicion",
+        "Counterpunch",
+        "DeduceStrategy",
+        "EducationNeverEnds",
+        "StudyMethods",
+        "AdministerAid",
+        "FixedPointinaChangingAge",
+        "ServiceRevolver",
+        "Elementary",
+        "EliminatetheImpossible",
+        "MasterofDisguise",
+        "TheGameisAfoot",
+        "EducationNeverEnds",
+        "StudyMethods",
+        "AdministerAid",
+        "FixedPointinaChangingAge",
+        "ServiceRevolver",
+        "Elementary",
+        "EliminatetheImpossible",
+        "MasterofDisguise",
+        "TheGameisAfoot"
+      ]
+    },
+    {
+      "id": "SinbadDeck",
+      "cards": [
+        {
+          "id": "ToilandDanger",
+          "count": 4,
+          "original_type": "duel.canis.data.Heroes.Sinbad.Cards.ToilandDanger",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.toilanddanger.combatafter": {
+              "zh_CN": "将辛巴达移动最多3格。",
+              "en_US": "Move Sinbad up to 3 spaces."
+            },
+            "action.toilanddanger.title": {
+              "zh_CN": "艰辛与危险",
+              "en_US": "Toil and Danger"
+            }
+          }
+        },
+        {
+          "id": "Feint_Sinbad",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.Sinbad.Cards.Feint_Sinbad",
+          "localization": {
+            "action.feint.combatimmediate": {
+              "zh_CN": "取消对手卡牌上的所有效果。",
+              "en_US": "Cancel all effects on your opponent’s card."
+            },
+            "card.actiontiming.immediately": {
+              "zh_CN": "",
+              "en_US": "IMMEDIATELY: {0}"
+            },
+            "action.feint.title": {
+              "zh_CN": "声东击西",
+              "en_US": "Feint"
+            }
+          }
+        },
+        {
+          "id": "MomentousShift_Sinbad",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.Sinbad.Cards.MomentousShift_Sinbad",
+          "localization": {
+            "action.momentousshift.combatduring": {
+              "zh_CN": "如果你的斗士位于与本回合开始时不同的格子上，则本卡的数值改为5。",
+              "en_US": "If your fighter started this turn in a different space, this card's value is 5 instead."
+            },
+            "action.momentousshift.title": {
+              "zh_CN": "巨变",
+              "en_US": "Momentous Shift"
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "Regroup_Sinbad",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.Sinbad.Cards.Regroup_Sinbad",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.regroup.combatafter": {
+              "zh_CN": "摸取1张卡。如果你赢得本次战斗，改为摸取2张卡。",
+              "en_US": "Draw 1 card. If you won the combat, draw 2 cards instead."
+            },
+            "action.regroup.title": {
+              "zh_CN": "重新部署",
+              "en_US": "Regroup"
+            }
+          }
+        },
+        {
+          "id": "ByFortuneandFate",
+          "count": 3,
+          "original_type": "duel.canis.data.Heroes.Sinbad.Cards.ByFortuneandFate",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.byfortuneandfate.title": {
+              "zh_CN": "命中注定",
+              "en_US": "By Fortune and Fate"
+            },
+            "action.byfortuneandfate.combatafter": {
+              "zh_CN": "摸取2张卡。",
+              "en_US": "Draw 2 cards."
+            }
+          }
+        },
+        {
+          "id": "LeapAway",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.Sinbad.Cards.LeapAway",
+          "localization": {
+            "action.leapaway.combatafter": {
+              "zh_CN": "如果你赢得本次战斗，选择本次战斗中的任意一名斗士，将其移动最多4格。",
+              "en_US": "If you won the combat, choose one of the fighters in the combat and move them up to 4 spaces."
+            },
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.leapaway.title": {
+              "zh_CN": "一跃而起",
+              "en_US": "Leap Away"
+            }
+          }
+        },
+        {
+          "id": "Exploit_Sinbad",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.Sinbad.Cards.Exploit_Sinbad",
+          "localization": {
+            "action.exploit.combatafter": {
+              "zh_CN": "摸取1张卡。",
+              "en_US": "Draw 1 card."
+            },
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.exploit.title": {
+              "zh_CN": "物尽其用",
+              "en_US": "Exploit"
+            }
+          }
+        },
+        {
+          "id": "RichesBeyondCompare",
+          "count": 2,
+          "original_type": "duel.canis.data.Heroes.Sinbad.Cards.RichesBeyondCompare",
+          "localization": {
+            "action.richesbeyondcompare.scheme": {
+              "zh_CN": "摸取3张卡。",
+              "en_US": "Draw 3 cards."
+            },
+            "action.richesbeyondcompare.title": {
+              "zh_CN": "无价之宝",
+              "en_US": "Riches Beyond Compare"
+            }
+          }
+        },
+        {
+          "id": "CommandingImpact",
+          "count": 1,
+          "original_type": "duel.canis.data.Heroes.Sinbad.Cards.CommandingImpact",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.commandingimpact.combatafter": {
+              "zh_CN": "摸取1张卡。",
+              "en_US": "Draw 1 card."
+            },
+            "action.commandingimpact.title": {
+              "zh_CN": "听从指挥",
+              "en_US": "Commanding Impact"
+            }
+          }
+        },
+        {
+          "id": "VoyageHome",
+          "count": 1,
+          "original_type": "duel.canis.data.Heroes.Sinbad.Cards.VoyageHome",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.voyagehome.combatduring": {
+              "zh_CN": "你的弃牌堆中每有一张航行卡，本卡的数值就+1。",
+              "en_US": "This card's value is +1 for each other VOYAGE card in your discard pile."
+            },
+            "action.voyagehome.title": {
+              "zh_CN": "向着温暖的家航行",
+              "en_US": "Voyage Home"
+            },
+            "action.voyagehome.combatafter": {
+              "zh_CN": "<size=75%>将你弃牌堆中的所有其他航行卡找出并加入你的手牌。</size>",
+              "en_US": "<size=75%>Take all other VOYAGE cards from your discard pile and add them to your hand.</size>"
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "VoyagetotheCannibalswiththeRootofMadness",
+          "count": 1,
+          "original_type": "duel.canis.data.Heroes.Sinbad.Cards.VoyagetotheCannibalswiththeRootofMadness",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.voyagetothecannibalswiththerootofmadness.title": {
+              "zh_CN": "向着疯狂食人族航行",
+              "en_US": "Voyage to the Cannibals with the Root of Madness"
+            },
+            "action.voyagetothecannibalswiththerootofmadness.combatduring": {
+              "zh_CN": "你的弃牌堆中每有1张航行卡，本卡的数值就+1。",
+              "en_US": "This card's value is +1 for each other VOYAGE card in your discard pile."
+            },
+            "action.voyagetothecannibalswiththerootofmadness.combatafter": {
+              "zh_CN": "<size=75%>将辛巴达移动最多2格。</size>",
+              "en_US": "<size=75%>You may move Sinbad up to 2 spaces.</size>"
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "VoyagetotheCityoftheKingofSerendib",
+          "count": 1,
+          "original_type": "duel.canis.data.Heroes.Sinbad.Cards.VoyagetotheCityoftheKingofSerendib",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.voyagetothecityofthekingofserendib.combatduring": {
+              "zh_CN": "你的弃牌堆中每有1张航行卡，本卡的数值就+1。",
+              "en_US": "This card's value is +1 for each other VOYAGE card in your discard pile."
+            },
+            "action.voyagetothecityofthekingofserendib.title": {
+              "zh_CN": "向着斯伦迪布国王的城市航行",
+              "en_US": "Voyage to the City of the King of Serendib"
+            },
+            "action.voyagetothecityofthekingofserendib.combatafter": {
+              "zh_CN": "摸取1张卡。",
+              "en_US": "Draw 1 card."
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "VoyagetotheCityoftheManEatingApes",
+          "count": 1,
+          "original_type": "duel.canis.data.Heroes.Sinbad.Cards.VoyagetotheCityoftheManEatingApes",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.voyagetothecityofthemaneatingapes.title": {
+              "zh_CN": "向着食人猿之邦航行",
+              "en_US": "Voyage to the City of the Man-Eating Apes"
+            },
+            "action.voyagetothecityofthemaneatingapes.combatduring": {
+              "zh_CN": "你的弃牌堆中每有1张航行卡，本卡的数值就+1。",
+              "en_US": "This card's value is +1 for each other VOYAGE card in your discard pile."
+            },
+            "action.voyagetothecityofthemaneatingapes.combatafter": {
+              "zh_CN": "对对手的斗士造成2点伤害。",
+              "en_US": "Deal 2 damage to the opposing fighter."
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "VoyagetotheCreaturewithEyesLikeCoalsofFire",
+          "count": 1,
+          "original_type": "duel.canis.data.Heroes.Sinbad.Cards.VoyagetotheCreaturewithEyesLikeCoalsofFire",
+          "localization": {
+            "action.voyagetothecreaturewitheyeslikecoalsoffire.title": {
+              "zh_CN": "向着拥有火烧眼的生物航行",
+              "en_US": "Voyage to the Creature with Eyes Like Coals of Fire"
+            },
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.voyagetothecreaturewitheyeslikecoalsoffire.combatafter": {
+              "zh_CN": "你的对手随机弃置1张手牌。",
+              "en_US": "Your opponent discards 1 random card."
+            },
+            "action.voyagetothecreaturewitheyeslikecoalsoffire.combatduring": {
+              "zh_CN": "你的弃牌堆中每有1张航行卡，本卡的数值就+1。",
+              "en_US": "This card's value is +1 for each other VOYAGE card in your discard pile."
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "VoyagetotheIslandthatWasaWhale",
+          "count": 1,
+          "original_type": "duel.canis.data.Heroes.Sinbad.Cards.VoyagetotheIslandthatWasaWhale",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.voyagetotheislandthatwasawhale.combatduring": {
+              "zh_CN": "你的弃牌堆中每有1张航行卡，本卡的数值就+1。",
+              "en_US": "This card's value is +1 for each other VOYAGE card in your discard pile."
+            },
+            "action.voyagetotheislandthatwasawhale.combatafter": {
+              "zh_CN": "辛巴达恢复2点生命值。",
+              "en_US": "Sinbad recovers 2 health."
+            },
+            "action.voyagetotheislandthatwasawhale.title": {
+              "zh_CN": "向着鲸尸岛屿航行",
+              "en_US": "Voyage to the Island that Was a Whale"
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        },
+        {
+          "id": "VoyagetotheValleyoftheGiantSnakes",
+          "count": 1,
+          "original_type": "duel.canis.data.Heroes.Sinbad.Cards.VoyagetotheValleyoftheGiantSnakes",
+          "localization": {
+            "card.actiontiming.aftercombat": {
+              "zh_CN": "",
+              "en_US": "AFTER COMBAT: {0}"
+            },
+            "action.voyagetothevalleyofthegiantsnakes.combatafter": {
+              "zh_CN": "查看你对手的手牌。",
+              "en_US": "Look at your opponent's hand."
+            },
+            "action.voyagetothevalleyofthegiantsnakes.title": {
+              "zh_CN": "向着巨蛇峡谷航行",
+              "en_US": "Voyage to the Valley of the Giant Snakes"
+            },
+            "action.voyagetothevalleyofthegiantsnakes.combatduring": {
+              "zh_CN": "你的弃牌堆中每有1张航行卡，本卡的数值就+1。",
+              "en_US": "This card's value is +1 for each other VOYAGE card in your discard pile."
+            },
+            "card.actiontiming.duringcombat": {
+              "zh_CN": "",
+              "en_US": "DURING COMBAT: {0}"
+            }
+          }
+        }
+      ],
+      "constructionOrder": [
+        "ToilandDanger",
+        "ToilandDanger",
+        "ToilandDanger",
+        "ToilandDanger",
+        "Feint_Sinbad",
+        "MomentousShift_Sinbad",
+        "Regroup_Sinbad",
+        "ByFortuneandFate",
+        "Feint_Sinbad",
+        "MomentousShift_Sinbad",
+        "Regroup_Sinbad",
+        "ByFortuneandFate",
+        "Feint_Sinbad",
+        "MomentousShift_Sinbad",
+        "Regroup_Sinbad",
+        "ByFortuneandFate",
+        "LeapAway",
+        "Exploit_Sinbad",
+        "RichesBeyondCompare",
+        "LeapAway",
+        "Exploit_Sinbad",
+        "RichesBeyondCompare",
+        "CommandingImpact",
+        "VoyageHome",
+        "VoyagetotheCannibalswiththeRootofMadness",
+        "VoyagetotheCityoftheKingofSerendib",
+        "VoyagetotheCityoftheManEatingApes",
+        "VoyagetotheCreaturewithEyesLikeCoalsofFire",
+        "VoyagetotheIslandthatWasaWhale",
+        "VoyagetotheValleyoftheGiantSnakes"
+      ]
+    }
+  ]
+}

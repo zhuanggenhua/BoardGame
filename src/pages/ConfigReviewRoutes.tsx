@@ -1,5 +1,5 @@
 import React from 'react';
-import { useTranslation } from 'react-i18next';
+import { LoadingScreen } from '../components/system/LoadingScreen';
 import { Route, Routes } from 'react-router-dom';
 import {
   CONFIG_REVIEW_GAME_IDS,
@@ -44,15 +44,7 @@ export const CONFIG_REVIEW_PAGE_ROUTES = CONFIG_REVIEW_GAME_IDS.map((gameId) => 
   Component: CONFIG_REVIEW_PAGE_BY_GAME_ID[gameId],
 }));
 
-const ConfigReviewRouteLoading = () => {
-  const { t } = useTranslation('common');
-
-  return (
-    <main className="flex min-h-screen items-center justify-center bg-[#1d130c] font-serif text-[#f3e3c3]">
-      {t('loading')}
-    </main>
-  );
-};
+const ConfigReviewRouteLoading = () => <LoadingScreen platform />;
 
 export function ConfigReviewRoutePage({ Component }: { Component: ConfigReviewPageComponent }) {
   return (
@@ -65,13 +57,9 @@ export function ConfigReviewRoutePage({ Component }: { Component: ConfigReviewPa
 export function ConfigReviewRoutes() {
   return (
     <Routes>
-      {CONFIG_REVIEW_PAGE_ROUTES.map(({ gameId, path, Component }) => (
-        <Route
-          key={gameId}
-          path={`${path}/*`}
-          element={<ConfigReviewRoutePage Component={Component} />}
-        />
-      ))}
+      {CONFIG_REVIEW_PAGE_ROUTES.flatMap(({ gameId, path, Component }) => [path, `/config-review/${gameId}`].map((route) => (
+        <Route key={route} path={`${route}/*`} element={<ConfigReviewRoutePage Component={Component} />} />
+      )))}
     </Routes>
   );
 }

@@ -12,13 +12,16 @@
 .platform-profile h2 { font-size: 18px; font-weight: 800; margin-bottom: 14px; border-bottom: 1px solid var(--platform-night-border, #e2e2da); padding-bottom: 8px; }
 .platform-profile-identity form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; min-width: 0; }
 .platform-profile-identity label { display: flex; flex-direction: column; gap: 6px; min-width: 0; max-width: 100%; }
-.platform-profile-identity input { min-height: 40px; padding: 8px 10px; width: 100%; max-width: 100%; border: 1px solid var(--platform-night-border, #d8d8d0); border-radius: 4px; background:var(--platform-night-surface,#fff); }
-.platform-profile button, .platform-profile-login button { min-height: 38px; border: 1px solid var(--platform-night-border, #d8d8d0); border-radius: 4px; padding: 7px 14px; font-size: 13px; font-weight: 700; background:var(--platform-night-surface,#fff); cursor: pointer; }
+.platform-profile-identity input { min-height: 40px; padding: 8px 10px; width: 100%; max-width: 100%; border: 1px solid var(--platform-ui-control-border, #656c73); border-radius: 4px; background:var(--platform-night-surface,#fff); }
+.platform-profile button, .platform-profile-login button { min-height: 38px; border: 1px solid var(--platform-ui-control-border, #656c73); border-radius: 4px; padding: 7px 14px; font-size: 13px; font-weight: 700; background:var(--platform-night-surface,#fff); cursor: pointer; }
 .platform-profile button:hover, .platform-profile-login button:hover { border-color: #0b0c0e; }
 .platform-profile-feed { grid-area: feed; min-width: 0; }
 .platform-profile-tabs { grid-area: tabs; display: flex; gap: 8px; min-width: 0; overflow-x: auto; padding-bottom: 10px; border-bottom: 1px solid var(--platform-night-border, #e2e2da); }
-.platform-profile .platform-profile-tabs button { flex: 0 0 auto; white-space: nowrap; }
+.platform-profile .platform-profile-tabs button { position: relative; isolation: isolate; overflow: hidden; flex: 0 0 auto; white-space: nowrap; }
 .platform-profile .platform-profile-tabs button[aria-current="page"] { background: #d5ff00; border: 1.5px solid #0b0c0e; color: #0b0c0e; font-weight: 800; box-shadow: 1px 1px 0 #111214; }
+.platform-profile .platform-profile-tabs button[aria-current="page"]:has(.platform-profile-tab-pill) { background: transparent; border-color: #0b0c0e; }
+.platform-profile-tab-pill { position: absolute; inset: 0; z-index: 0; background: #d5ff00; pointer-events: none; }
+.platform-profile-tab-label { position: relative; z-index: 1; }
 .platform-external-history { margin-top: 24px; }
 .platform-external-history-row { display: flex; justify-content: space-between; gap: 12px; width: 100%; text-align: left; margin-bottom: 8px; }
 .platform-external-history-row span { color:var(--platform-night-muted,#555); font-weight: 400; }

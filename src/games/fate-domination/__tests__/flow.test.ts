@@ -10,6 +10,7 @@ import { FATE_ATTACK_BY_ID } from '../data/cards';
 import { createInitialSystemState, executePipeline } from '../../../engine';
 import { applyPlayerViewToState } from '../../../engine/ai/playerView';
 import type { RandomFn } from '../../../engine/types';
+import { fateFixturePreparation } from './fixtures/openingIdentities';
 
 const adapter = createReplayAdapter(FateDominationDomain, 'fate-domination-foundation-test');
 
@@ -24,7 +25,7 @@ const apply = (state: MatchState<FateDominationCore>, nextCommand: FateDominatio
 
 const deployAllPlayers = (state: MatchState<FateDominationCore>) => {
     let next = state;
-    for (const id of next.core.turnOrder) next = apply(next, command('ADVANCE_PHASE', id, {}));
+    for (const id of next.core.turnOrder) next = apply(next, command('ADVANCE_PHASE', id, fateFixturePreparation(id)));
     next = apply(next, command('DEPLOY_MASTER', '0', { locationId: 'miyama' }));
     next = apply(next, command('ADVANCE_PHASE', '0', {}));
     next = apply(next, command('DEPLOY_MASTER', '1', { locationId: 'workshop' }));
@@ -64,11 +65,11 @@ describe('Fate/Domination foundation domain', () => {
         expect(first.core.players['0'].hand).toHaveLength(0);
         expect(first.core.players['0'].deck).toHaveLength(12);
         expect(first.core.players['0'].deck.map(card => card.definitionId)).toEqual(saberDeck);
-        const shirou = FATE_MASTERS.find((master) => master.name === '卫宫士郎');
-        expect(first.core.players['0'].masterId).toBe(shirou?.id);
-        expect(first.core.players['0'].mana).toBe((shirou?.initMana ?? 4) + first.core.situation.printedMana);
+        const defaultMaster = FATE_MASTERS.find(master => master.id === first.core.players['0'].masterId)!;
+        expect(defaultMaster.implementationStatus).toBeUndefined();
+        expect(first.core.players['0'].mana).toBe((defaultMaster.initMana ?? 4) + first.core.situation.printedMana);
         expect(first.core.players['0'].skills.map((skill) => skill.name)).toEqual([
-            ...(shirou?.skills ?? []),
+            ...(defaultMaster.skills ?? []),
             ...(FATE_SERVANTS.find((servant) => servant.id === 'servant-saber')?.skillCards ?? []),
         ].map((skill) => skill.name));
         expect(engineConfig.gameId).toBe('fate-domination');
@@ -105,7 +106,7 @@ describe('Fate/Domination foundation domain', () => {
 
     it('正式选角一次提交两个身份，按所选从者发牌并拒绝非法组合或重复提交', () => {
         const initial = adapter.setup(['0', '1', '2']);
-        const identities = { masterId: 'm_waver', servantId: 'servant-rider' };
+        const identities = { masterId: 'm_kirei', servantId: 'servant-rider' };
         const confirm = command('ADVANCE_PHASE', '0', { identities });
         const invalid = command('ADVANCE_PHASE', '0', { identities: { ...identities, servantId: 'unknown' } });
         expect(FateDominationDomain.validate(initial, invalid)).toEqual({ valid: false, error: 'unknownServant' });
@@ -135,7 +136,7 @@ describe('Fate/Domination foundation domain', () => {
         expect(player.servantId).not.toBe(servantId);
         expect([...player.hand, ...player.deck].map(card => card.definitionId).sort())
             .toEqual([...FATE_SERVANTS.find(servant => servant.id === player.servantId)!.deck].sort());
-        state = apply(state, command('ADVANCE_PHASE', '2', {}));
+        state = apply(state, command('ADVANCE_PHASE', '2', fateFixturePreparation('2')));
         expect(new Set(Object.values(state.core.players).map(seat => seat.masterId)).size).toBe(3);
         expect(new Set(Object.values(state.core.players).map(seat => seat.servantId)).size).toBe(3);
     });
@@ -158,7 +159,7 @@ describe('Fate/Domination foundation domain', () => {
         expect(state.core.phase).toBe('preparation');
         expect(state.core.players['1'].hand).toHaveLength(3);
         expect(state.core.phaseCompletedPlayerIds).toEqual(['0','1']);
-        state = apply(state, command('ADVANCE_PHASE','2',{}));
+        state = apply(state, command('ADVANCE_PHASE','2',fateFixturePreparation('2')));
         expect(state.core.phase).toBe('outpost');
         expect(state.core.players['2'].hand).toHaveLength(3);
         expect(state.core.phaseCompletedPlayerIds).toEqual([]);
@@ -336,7 +337,7 @@ describe('Fate/Domination foundation domain', () => {
 
         for (const playerId of ids) {
             const cursorBeforeDeal = randomCursor;
-            const result = applyChecked(command('ADVANCE_PHASE',playerId,{}));
+            const result = applyChecked(command('ADVANCE_PHASE',playerId,fateFixturePreparation(playerId)));
             expect(randomCursor - cursorBeforeDeal).toBe(11);
             expect(shuffleSizes.at(-1)).toBe(12);
             expect(result.events.map(event => event.type)).toContain('INITIAL_ATTACK_HAND_DEALT');
@@ -353,7 +354,7 @@ describe('Fate/Domination foundation domain', () => {
     it('只允许在部署阶段选择地点，并在地点容量与玩家资源上留下领域结果', () => {
         let state = adapter.setup(['0', '1', '2']);
         expect(FateDominationDomain.validate(state, command('DEPLOY_MASTER', '0', { locationId: 'miyama' })).error).toBe('wrongPhase');
-        for (const id of state.core.turnOrder) state = apply(state, command('ADVANCE_PHASE', id, {}));
+        for (const id of state.core.turnOrder) state = apply(state, command('ADVANCE_PHASE', id, fateFixturePreparation(id)));
         expect(FateDominationDomain.validate(state, command('DEPLOY_MASTER', '0', { locationId: 'miyama' })).valid).toBe(true);
         const manaBeforeDeployment=state.core.players['0'].mana;
         state = apply(state, command('DEPLOY_MASTER', '0', { locationId: 'miyama' }));
@@ -395,7 +396,7 @@ describe('Fate/Domination foundation domain', () => {
 
     it('检视公开或自己的卡牌不改变核心状态', () => {
         let state = adapter.setup(['0', '1', '2']);
-        for (const playerId of state.core.turnOrder) state = apply(state, command('ADVANCE_PHASE', playerId, {}));
+        for (const playerId of state.core.turnOrder) state = apply(state, command('ADVANCE_PHASE', playerId, fateFixturePreparation(playerId)));
         const cardId = state.core.players['0'].hand[0].id;
         expect(FateDominationDomain.validate(state, command('INSPECT_CARD', '0', { cardId })).valid).toBe(true);
         const inspected = adapter.execute(state, command('INSPECT_CARD', '0', { cardId })).state;
@@ -408,11 +409,6 @@ describe('Fate/Domination foundation domain', () => {
         state = confirmFirstTwoCards(state, '1');
         state = confirmFirstTwoCards(state, '2');
         for (const id of state.core.turnOrder) state = apply(state, command('ADVANCE_PHASE', id, {}));
-        expect(state.core.phase).toBe('battle');
-        expect(state.core.battleResolution?.step).toBe('locations');
-        for (const locationId of FATE_BATTLE_LOCATION_ORDER) {
-            state = apply(state, command('RESOLVE_LOCATION', '2', { locationId }));
-        }
         expect(state.core.players['2'].victoryPoints).toBeGreaterThan(0);
         expect(state.core.round).toBe(2);
         expect(state.core.phase).toBe('preparation');

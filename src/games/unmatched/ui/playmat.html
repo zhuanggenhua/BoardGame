@@ -1,0 +1,97 @@
+  <section id="frontend-root" class="frontend-root" aria-label="Main Menu"></section>
+  <main class="playmat-root hidden">
+    <canvas id="playmat-3d-canvas" aria-hidden="true"></canvas>
+    <p id="status-banner" role="status">正在加载...</p>
+    <div class="system-buttons">
+      <button id="open-setup-btn" class="hex-icon-btn prefab-button" data-family="Icon" data-title-key="ui.settings" title="切换战场 / 英雄 / 新对局">
+        <img src="/assets/unmatched/ui-sprites/icon_Settings.png" class="hex-fg-icon" alt="" />
+      </button>
+      <button id="toggle-drawer-btn" class="hex-icon-btn prefab-button" data-family="Icon" aria-controls="side-drawer" aria-expanded="false" data-title-key="ui.log" title="战报日志">
+        <img src="/assets/unmatched/ui-sprites/icon_ActionLog.png" class="hex-fg-icon" data-alt-key="ui.log" alt="日志" />
+      </button>
+    </div>
+
+    <!-- 右上角对手 HUD 面板（菱形徽章 + 斜切阵营条 + 卡背扇区） -->
+    <section id="opponent-hud" class="opponent-hud"></section>
+
+    <div class="top-messages">
+      <section id="prompt-banner" class="prompt-banner hidden" data-prefab="view_SelectionPrompt" aria-labelledby="action-title">
+        <div class="prompt-banner-header" aria-live="polite">
+          <div id="action-title" class="prompt-banner-title"></div>
+          <div id="action-sub" class="prompt-banner-sub hidden"></div>
+        </div>
+      </section>
+      <div id="action-controls" class="context-actions"></div>
+      <div id="combat-results-banner" class="combat-results-banner hidden"></div>
+    </div>
+
+    <!-- 3D 棋盘与投影定位点 -->
+    <section class="board-stage">
+      <div class="board-3d-wrap">
+        <div class="board-frame">
+          <svg id="board-svg" viewBox="0 0 1536 1014" xmlns="http://www.w3.org/2000/svg"></svg>
+          <span class="projection-anchor" aria-hidden="true"></span>
+          <span class="projection-anchor projection-right" aria-hidden="true"></span>
+          <span class="projection-anchor projection-right projection-bottom" aria-hidden="true"></span>
+          <span class="projection-anchor projection-bottom" aria-hidden="true"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 回合开始短暂中央星芒提示（不阻挡操作） -->
+    <div id="turn-stinger" class="turn-stinger hidden" aria-hidden="true"></div>
+
+    <!-- 3D 战斗揭示面板（左右手牌区） -->
+    <div id="combat-clash" class="combat-panel hidden"></div>
+    <div id="animation-input-lock" class="animation-input-lock hidden" aria-hidden="true"></div>
+
+    <!-- 左下角玩家 HUD 面板（水墨大立绘 + 斜切条 + 血量心 + 贴边双行动点 + 撤销/返回） -->
+    <section id="self-hud" class="self-hud"></section>
+
+    <!-- 底部中央微压边扇形手牌区（InHand 模式凸显整幅插画，悬停放大看完整规则） -->
+    <section class="hand-dock" data-prefab="HandHolder">
+      <div id="hand-list" class="hand-fan"></div>
+    </section>
+
+    <button id="maneuver-deck" class="maneuver-deck hidden" data-prefab="DeckPile" type="button">
+      <img id="maneuver-card-back" class="maneuver-card-back" alt="" />
+      <img class="maneuver-icon" src="/assets/unmatched/ui-sprites/playerHUD_Tracker_Icon_Maneuver.png" alt="" />
+    </button>
+    <section class="action-corner" data-prefab="SelectionButtons">
+      <img class="advance-bg" src="/assets/unmatched/extracted-ui/hud/playerHUD_SelectionButton_Backer.png" alt="" />
+      <button id="cancel-attack-orb" class="hud-undo-btn prefab-button hidden" data-family="Undo" type="button">
+        <img class="prefab-button-icon" src="/assets/unmatched/ui-sprites/icon_Undo.png" alt="" />
+      </button>
+      <button id="primary-hex-btn" class="advance-hex-btn prefab-button hidden" data-family="Advance" type="button" title="确认 / 结束">
+        <img id="primary-hex-icon" src="/assets/unmatched/ui-sprites/btn_Advance_Check.png" class="advance-check" alt="" />
+        <span id="primary-hex-label" class="advance-label"></span>
+      </button>
+      <button id="end-turn-btn" class="advance-hex-btn prefab-button hidden" data-family="AdvanceEnd" type="button">
+        <img src="/assets/unmatched/ui-sprites/Icon_ArrowRight.png" class="advance-check" alt="" />
+        <span class="advance-label"></span>
+      </button>
+    </section>
+
+    <!-- 悬停卡牌高清放大预览 -->
+    <div id="card-zoom" class="card-zoom hidden" data-prefab="widget_CardMozContainer"></div>
+
+    <!-- 右侧可折叠 scroll_ActionLog_Panel -->
+    <aside id="side-drawer" class="side-drawer action-log-panel hidden" data-prefab="scroll_ActionLog_Panel">
+      <div class="al-panel-shadow" aria-hidden="true"></div>
+      <div class="al-panel-backer" aria-hidden="true">
+        <div class="al-panel-texture"></div>
+        <div class="al-panel-inner-shadow"></div>
+      </div>
+      <div class="al-panel-frame" aria-hidden="true"></div>
+      <div class="drawer-head al-header">
+        <span class="al-header-title" data-text-key="log.actionLogTitle">对局日志</span>
+        <button id="close-drawer-btn" class="al-close-btn prefab-button" data-family="Close" data-title-key="button.close" title="关闭">✕</button>
+      </div>
+        <div id="log-box" class="log-box al-scroll-content" tabindex="0"></div>
+      <input class="al-slider" type="range" min="0" max="0" value="0" data-title-key="ui.log" hidden />
+    </aside>
+
+    <div id="tutorial-effects" aria-hidden="true"></div>
+    <div id="event-stingers" aria-hidden="true"></div>
+    <dialog id="pass-to-player" class="handoff-curtain"></dialog>
+  </main>

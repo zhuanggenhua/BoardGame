@@ -1,3 +1,4 @@
+import '../external/platform-external-status.css';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -30,19 +31,20 @@ interface ExternalGameDetailsProps {
     closeOnBackdrop?: boolean;
     presentation?: 'modal' | 'inline';
     onRequireLogin?: () => void;
+    onNavigate?: () => void;
 }
 
 function ExternalLeaderboard({ gameId }: { gameId: string }) {
     const { t } = useTranslation('lobby');
     const query = useQuery({ queryKey: ['external-leaderboard', gameId], queryFn: () => getExternalLeaderboard(gameId) });
-    if (query.isPending) return <p role="status">{t('externalLeaderboard.loading')}</p>;
-    if (query.isError) return <p role="alert">{t('externalLeaderboard.failed')}</p>;
-    if (!query.data.leaderboard.length) return <p>{t('externalLeaderboard.empty')}</p>;
+    if (query.isPending) return <p className="platform-external-status" role="status">{t('externalLeaderboard.loading')}</p>;
+    if (query.isError) return <p className="platform-external-status" role="alert">{t('externalLeaderboard.failed')}</p>;
+    if (!query.data.leaderboard.length) return <p className="platform-external-status">{t('externalLeaderboard.empty')}</p>;
     return <div className="space-y-1">{query.data.leaderboard.map((row, index) => <LeaderboardRow key={`${row.name}-${index}`} index={index} name={row.name} value={t('externalLeaderboard.bestScore', { score: row.score })} detail={t('externalLeaderboard.games', { count: row.games })} />)}</div>;
 }
 
 /** 外部游戏详情复用平台抽屉，支持房间的游戏优先展示建房入口。 */
-export function ExternalGameDetails({ gameId, onClose, closeOnBackdrop = true, presentation = 'modal', onRequireLogin }: ExternalGameDetailsProps) {
+export function ExternalGameDetails({ gameId, onClose, closeOnBackdrop = true, presentation = 'modal', onRequireLogin, onNavigate }: ExternalGameDetailsProps) {
     const { t } = useTranslation('lobby');
     const navigate = useNavigate();
     const { user } = useAuth();
@@ -59,6 +61,7 @@ export function ExternalGameDetails({ gameId, onClose, closeOnBackdrop = true, p
         const scroller = document.querySelector('.platform-home-main');
         const scroll = scroller && scroller.scrollHeight > scroller.clientHeight ? scroller.scrollTop : window.scrollY;
         writeSessionStorageItem('bg-external-return', JSON.stringify({ url: from, scroll }));
+        onNavigate?.();
         navigate(`/external/${encodeURIComponent(gameId)}?from=${encodeURIComponent(from)}`);
     };
     const thumbnail = item && <PlatformExternalCover name={item.name} coverUrl={item.coverUrl} />;
@@ -92,7 +95,7 @@ export function ExternalGameDetails({ gameId, onClose, closeOnBackdrop = true, p
                 </>}
                 author={<ExternalGameAuthor author={item.author} authorProfileUrl={item.authorProfileUrl} gameId={item.gameId} gameName={item.name}
                     uploaderName={item.uploaderName} isOwner={Boolean(user && item.ownerUserId === user.id)}
-                    onManageWorks={() => navigate('/?section=profile&tab=works')} />}>
+                    onManageWorks={() => { onNavigate?.(); navigate('/?section=profile&tab=works'); }} />}>
                 {embed?.restricted && !nativeBrowser && <p className="platform-details-notice" role="status">{item.embedReason || t(embed.externalOnly ? 'platform.externalGamePage.externalSiteOnly' : 'platform.externalGamePage.embedRestricted')}</p>}
                 {embed && !embed.safeHttps && <p className="platform-details-notice">{t('platform.externalGamePage.insecureHttp')}</p>}
                 {embed?.sameOrigin && <p className="platform-details-notice">{t('platform.externalGamePage.sameOrigin')}</p>}

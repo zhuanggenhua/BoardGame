@@ -1,0 +1,50 @@
+{
+  "Alice": {
+    "AttackBlocked": 0.0,
+    "DealDamage": 0.497942358
+  },
+  "Beowulf": {
+    "AttackBlocked": 0.231481478,
+    "DealDamage": 0.4906664
+  },
+  "Bigfoot": {
+    "AttackBlocked": 0.0,
+    "DealDamage": 0.6291111
+  },
+  "Dracula": {
+    "AttackBlocked": 0.06635803,
+    "DealDamage": 0.324
+  },
+  "DrJekyll": {
+    "AttackBlocked": 0.0,
+    "DealDamage": 0.353909463
+  },
+  "InvisibleMan": {
+    "AttackBlocked": 0.0,
+    "DealDamage": 0.330666542
+  },
+  "KingArthur": {
+    "AttackBlocked": 0.6937586,
+    "DealDamage": 0.927777767
+  },
+  "LittleRed": {
+    "AttackBlocked": 0.402864575,
+    "DealDamage": 0.6245614
+  },
+  "Medusa": {
+    "AttackBlocked": 0.0,
+    "DealDamage": 0.650666237
+  },
+  "RobinHood": {
+    "AttackBlocked": 0.0,
+    "DealDamage": 0.3039999
+  },
+  "SherlockHolmes": {
+    "AttackBlocked": 0.0,
+    "DealDamage": 0.237213224
+  },
+  "Sinbad": {
+    "AttackBlocked": 0.4166667,
+    "DealDamage": 0.6595608
+  }
+}

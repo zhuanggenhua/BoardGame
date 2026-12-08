@@ -53,7 +53,7 @@ export const SystemNotificationView = ({ kind = 'system' }: { kind?: 'system' | 
                                 data-testid={`system-notification-card-${n._id}`}
                                 data-pinned={n.pinned ? 'true' : 'false'}
                                 className={[
-                                    'relative overflow-hidden rounded-lg border p-4 shadow-sm transition-colors',
+                                    'platform-notification-card relative overflow-hidden rounded-lg border p-4 shadow-sm transition-colors',
                                     n.pinned
                                         ? 'border-amber-300/70 bg-[linear-gradient(180deg,rgba(255,251,235,0.98)_0%,rgba(255,247,220,0.95)_100%)] shadow-[0_10px_24px_rgba(180,120,30,0.12)]'
                                         : 'border-parchment-card-border/20 bg-white',
@@ -62,7 +62,7 @@ export const SystemNotificationView = ({ kind = 'system' }: { kind?: 'system' | 
                                 {n.pinned && (
                                     <div
                                         aria-hidden="true"
-                                        className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-[linear-gradient(90deg,rgba(245,158,11,0)_0%,rgba(245,158,11,0.9)_18%,rgba(217,119,6,0.95)_82%,rgba(217,119,6,0)_100%)]"
+                                        className="platform-notification-stripe pointer-events-none absolute inset-x-0 top-0 h-1 bg-[linear-gradient(90deg,rgba(245,158,11,0)_0%,rgba(245,158,11,0.9)_18%,rgba(217,119,6,0.95)_82%,rgba(217,119,6,0)_100%)]"
                                     />
                                 )}
                                 <div className="flex items-start gap-2">
@@ -70,7 +70,7 @@ export const SystemNotificationView = ({ kind = 'system' }: { kind?: 'system' | 
                                     {n.pinned && (
                                         <span
                                             data-testid={`system-notification-pinned-badge-${n._id}`}
-                                            className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800"
+                                            className="platform-notification-pin inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800"
                                         >
                                             <Pin size={11} />
                                             {t('notification.pinnedBadge')}

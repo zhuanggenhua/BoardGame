@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ImagePlus, Images, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { ModalBase } from '../common/overlays/ModalBase';
+import { PlatformIconButton } from '../common/ui';
 import { AVATAR_PRESETS, DEFAULT_AVATAR_URL } from '../../lib/avatarPresets';
 import './avatar-update.css';
 import { useAuthModalSession } from '../../hooks/ui/useAuthModalSession';
@@ -168,8 +169,8 @@ export const AvatarUpdateModal = ({ isOpen, onClose, closeOnBackdrop }: AvatarUp
         >
             <div data-platform-dialog="avatar" data-avatar-step={step} className="bg-parchment-card-bg pointer-events-auto w-full max-w-[420px] max-h-[var(--modal-max-height,var(--runtime-modal-max-height))] overflow-y-auto shadow-parchment-card-hover border border-parchment-card-border/50 p-6 sm:p-8 relative rounded-sm font-serif">
                 {isModernHome && <>
-                    {step !== 'select' && step !== 'saving' && <button type="button" className="avatar-step-back" aria-label={t('common:back')} onClick={resetForm}><ChevronLeft size={20} /></button>}
-                    <button type="button" className="platform-dialog-close avatar-modal-close" aria-label={t('common:close')} onClick={handleClose}><X size={20} /></button>
+                    {step !== 'select' && step !== 'saving' && <PlatformIconButton className="avatar-step-back" aria-label={t('common:back')} onClick={resetForm}><ChevronLeft size={20} /></PlatformIconButton>}
+                    <PlatformIconButton className="platform-dialog-close avatar-modal-close" aria-label={t('common:close')} onClick={handleClose}><X size={20} /></PlatformIconButton>
                 </>}
                 {/* 标题 */}
                 <div className="text-center mb-5">
@@ -185,7 +186,7 @@ export const AvatarUpdateModal = ({ isOpen, onClose, closeOnBackdrop }: AvatarUp
                 </div>}
 
                 {error && (
-                    <div role="alert" className="bg-red-50 border border-red-100 text-red-600 text-xs px-3 py-2 mb-4 text-center rounded">
+                    <div role="alert" className="platform-account-error bg-red-50 border border-red-100 text-red-600 text-xs px-3 py-2 mb-4 text-center rounded">
                         {error}
                     </div>
                 )}

@@ -76,7 +76,11 @@
     "victorySubtitle": "恭喜你赢得了比赛！",
     "defeat": "失败",
     "defeatSubtitle": "再接再厉！",
-    "gameOver": "游戏结束"
+    "gameOver": "游戏结束",
+    "hideOverlay": "隐藏弹窗",
+    "hideOverlayAria": "隐藏结算弹窗以查看棋盘",
+    "showOverlay": "展开弹窗",
+    "showOverlayAria": "展开结算弹窗"
   },
   "accept": "接受",
   "reject": "拒绝",

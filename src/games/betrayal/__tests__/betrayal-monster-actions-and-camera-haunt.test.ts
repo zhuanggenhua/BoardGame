@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resolveBetrayalMonsterStatuses } from '../monsterReadModel';
+import { createPendingDamageAllocation } from '../damageResolutionModel';
 import {
     acknowledgePendingCardResolutions,
     applyBetrayalCommand,
@@ -19,6 +20,8 @@ import {
     traitTrackPosition,
     traitTrackPositionTotal,
     repeatTraitsForPendingDamage,
+    resolvePendingDamageForTest,
+    acknowledgeRecentRollForAllPlayers,
     createMagicCameraHauntCore,
     createHelpingHandsHauntCore,
     createHelpingHandsExplorerAttackCore,
@@ -636,6 +639,45 @@ it('说“茄子”！跳过作祟检定仍按事件失败分支抽物品', () =
         expect(core.turnEndedByDiscovery).toBe(true);
     });
 
+it.each([false, true])('兔脚重投拍照时重算本质与属性（最初成功：%s）', (initialSuccess) => {
+    let core = createMagicCameraHauntCore('1');
+    activateTestExplorer(core, '1');
+    core.currentExplorer.roomId = 'hallway';
+    core.activeRoomId = 'hallway';
+    core.otherExplorers = core.otherExplorers.map((explorer) => explorer.playerId === '0' ? { ...explorer, roomId: 'hallway' } : explorer);
+    core.currentExplorer.inventory.push({ id: 'rope', name: '兔脚', kind: 'item' });
+    core.currentExplorerInventory = [...core.currentExplorer.inventory];
+    core.turnStartInventoryCardIds.push('rope');
+    setTestTraitTrack(core, '1', 'speed', [3], 0, 0);
+    const mightBefore = core.currentExplorer.traits.might;
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.TAKE_PHOTO, '1', { targetPlayerId: '0', trait: 'might' }, 100,
+        createBetrayalScriptedRandom(3, 3, initialSuccess ? 3 : 1));
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '1',
+        { cardId: 'rope', dieIndex: 2 }, 101, createBetrayalScriptedRandom(initialSuccess ? 1 : 3));
+    expect(core.scenarioRuntime.magicCamera?.capturedEssencePlayerIds.includes('0')).toBe(!initialSuccess);
+    expect(core.currentExplorer.traits.might).toBe(mightBefore + (initialSuccess ? 0 : 1));
+});
+
+it.each([
+    { id: 'scary-doll', name: '恐怖玩偶', dice: [3, 3, 3] },
+    { id: 'lucky-coin', name: '幸运硬币', dice: [3] },
+])('$name 重投拍照成功后夺取本质', ({ id, name, dice }) => {
+    let core = createMagicCameraHauntCore('1');
+    activateTestExplorer(core, '1');
+    core.currentExplorer.roomId = 'hallway';
+    core.activeRoomId = 'hallway';
+    core.otherExplorers = core.otherExplorers.map((explorer) => explorer.playerId === '0' ? { ...explorer, roomId: 'hallway' } : explorer);
+    core.currentExplorer.inventory.push({ id, name, kind: 'item' });
+    core.currentExplorerInventory = [...core.currentExplorer.inventory];
+    core.turnStartInventoryCardIds.push(id);
+    setTestTraitTrack(core, '1', 'speed', [3], 0, 0);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.TAKE_PHOTO, '1', { targetPlayerId: '0', trait: 'might' }, 100,
+        createBetrayalScriptedRandom(3, 3, 1));
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_ROLL_REROLL_ITEM, '1',
+        { cardId: id, dieIndex: 2 }, 101, createBetrayalScriptedRandom(...dice));
+    expect(core.scenarioRuntime.magicCamera?.capturedEssencePlayerIds).toContain('0');
+});
+
 it('魔法相机剧本拍照成功会夺取英雄本质并提升叛徒属性', () => {
         let core = createMagicCameraHauntCore('1');
         activateTestExplorer(core, '1');
@@ -664,6 +706,121 @@ it('魔法相机剧本拍照成功会夺取英雄本质并提升叛徒属性', (
         expect(findTestExplorer(core, '1').traits.might).toBe(mightBefore + 1);
         expect(core.recentRoll?.latestLabel).toBe('夺取本质');
     });
+
+it('兔脚重投砸毁魔法相机失败的神志检定后可摧毁相机', () => {
+    let core = createMagicCameraHauntCore('1');
+    core.currentExplorer.roomId = 'hallway';
+    core.activeRoomId = 'hallway';
+    core.otherExplorers = core.otherExplorers.map((explorer) => explorer.playerId === '1' ? { ...explorer, roomId: 'hallway' } : explorer);
+    core.currentExplorer.inventory.push({ id: 'rope', name: '兔脚', kind: 'item' });
+    core.currentExplorerInventory = [...core.currentExplorer.inventory];
+    core.turnStartInventoryCardIds.push('rope');
+    setTestTraitTrack(core, '2', 'sanity', [3], 0, 0);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.SMASH_MAGIC_CAMERA, '2', {}, 100,
+        createBetrayalScriptedRandom(3, 3, 1));
+    expect(core.scenarioRuntime.magicCamera?.cameraDestroyed).toBe(false);
+    const view = BetrayalDomain.playerView!(core, '2');
+    view.recentRoll!.magicCameraBefore!.cards[0]!.card.name = '测试副本';
+    expect(core.recentRoll!.magicCameraBefore!.cards[0]!.card.name).not.toBe('测试副本');
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '2',
+        { cardId: 'rope', dieIndex: 2 }, 101, createBetrayalScriptedRandom(3));
+    expect(core.scenarioRuntime.magicCamera?.cameraDestroyed).toBe(true);
+});
+
+it.each([
+    { id: 'scary-doll', name: '恐怖玩偶', dice: [3, 3, 3] },
+    { id: 'lucky-coin', name: '幸运硬币', dice: [3] },
+])('$name 重投砸毁相机的属性检定后更新相机状态', ({ id, name, dice }) => {
+    let core = createMagicCameraHauntCore('1');
+    core.currentExplorer.roomId = 'hallway';
+    core.activeRoomId = 'hallway';
+    core.otherExplorers = core.otherExplorers.map((explorer) => explorer.playerId === '1' ? { ...explorer, roomId: 'hallway' } : explorer);
+    core.currentExplorer.inventory.push({ id, name, kind: 'item' });
+    core.currentExplorerInventory = [...core.currentExplorer.inventory];
+    core.turnStartInventoryCardIds.push(id);
+    setTestTraitTrack(core, '2', 'sanity', [3], 0, 0);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.SMASH_MAGIC_CAMERA, '2', {}, 100,
+        createBetrayalScriptedRandom(3, 3, 1));
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_ROLL_REROLL_ITEM, '2',
+        { cardId: id, dieIndex: 2 }, 101, createBetrayalScriptedRandom(...dice));
+    expect(core.scenarioRuntime.magicCamera?.cameraDestroyed).toBe(true);
+});
+
+it('幸运硬币砸毁相机并达胜利条件时先分配剩余空白造成的伤害', () => {
+    let core = createMagicCameraHauntCore('1');
+    const camera = core.scenarioRuntime.magicCamera!;
+    camera.killedPhantomPhotographerIds = [...camera.phantomPhotographerIds];
+    core.monsters = core.monsters.filter((monster) => !camera.phantomPhotographerIds.includes(monster.id));
+    core.currentExplorer.roomId = 'hallway';
+    core.activeRoomId = 'hallway';
+    core.otherExplorers = core.otherExplorers.map((explorer) => explorer.playerId === '1' ? { ...explorer, roomId: 'hallway' } : explorer);
+    core.currentExplorer.inventory.push({ id: 'lucky-coin', name: '幸运硬币', kind: 'item' });
+    core.currentExplorerInventory = [...core.currentExplorer.inventory];
+    core.turnStartInventoryCardIds.push('lucky-coin');
+    setTestTraitTrack(core, '2', 'sanity', [4], 0, 0);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.SMASH_MAGIC_CAMERA, '2', {}, 100,
+        createBetrayalScriptedRandom(3, 3, 1, 1));
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_ROLL_REROLL_ITEM, '2',
+        { cardId: 'lucky-coin', dieIndex: 2 }, 101, createBetrayalScriptedRandom(3, 1));
+    expect(core.pendingDamageAllocation).toMatchObject({ sourceTitle: '幸运硬币', amount: 1 });
+    expect(core.phase).toBe('haunt');
+    core = resolvePendingDamageForTest(core, ['knowledge']);
+    expect(core.endgameResult).toMatchObject({ hauntId: 'magic-camera', outcome: 'survivors' });
+});
+
+it.each([true, false])('相机胜利前头骨保护与兔脚结算最后英雄（重投：%s）', (reroll) => {
+    let core = createMagicCameraHauntCore('1');
+    const camera = core.scenarioRuntime.magicCamera!;
+    camera.killedPhantomPhotographerIds = [...camera.phantomPhotographerIds];
+    core.monsters = core.monsters.filter((monster) => !camera.phantomPhotographerIds.includes(monster.id));
+    core.scenarioRuntime.deadExplorerPlayerIds = ['0'];
+    core.currentExplorer.roomId = 'hallway';
+    core.activeRoomId = 'hallway';
+    core.otherExplorers = core.otherExplorers.map((explorer) => explorer.playerId === '1' ? { ...explorer, roomId: 'hallway' } : explorer);
+    core.currentExplorer.inventory.push(
+        { id: 'lucky-coin', name: '幸运硬币', kind: 'item' },
+        { id: 'rope', name: '兔脚', kind: 'item' },
+        { id: 'skull', name: '头骨', kind: 'omen' },
+    );
+    core.currentExplorerInventory = [...core.currentExplorer.inventory];
+    core.turnStartInventoryCardIds.push('lucky-coin', 'rope', 'skull');
+    setTestTraitTrack(core, '2', 'sanity', [4], 0, 0);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.SMASH_MAGIC_CAMERA, '2', {}, 100,
+        createBetrayalScriptedRandom(3, 3, 1, 1));
+    setTestTraitTrack(core, '2', 'knowledge', [1], 0, 0);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_ROLL_REROLL_ITEM, '2',
+        { cardId: 'lucky-coin', dieIndex: 2 }, 101, createBetrayalScriptedRandom(3, 1));
+    core = resolvePendingDamageForTest(core, ['knowledge'], 102, [3, 1, 1]);
+    expect(core.phase).toBe('haunt');
+    expect(core.recentRoll?.kind).toBe('deathPrevention');
+    if (reroll) {
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '2',
+            { cardId: 'rope', dieIndex: 1 }, 103, createBetrayalScriptedRandom(3));
+    }
+    core = acknowledgeRecentRollForAllPlayers(core);
+    expect(core.endgameResult).toMatchObject({ hauntId: 'magic-camera', outcome: reroll ? 'survivors' : 'traitor' });
+});
+
+it('兔脚将砸毁相机的成功检定重投失败时恢复原持有人和相机', () => {
+    let core = createMagicCameraHauntCore('1');
+    core.currentExplorer.roomId = 'hallway';
+    core.activeRoomId = 'hallway';
+    core.otherExplorers = core.otherExplorers.map((explorer) => explorer.playerId === '1' ? { ...explorer, roomId: 'hallway' } : explorer);
+    core.currentExplorer.inventory.push({ id: 'rope', name: '兔脚', kind: 'item' });
+    core.currentExplorerInventory = [...core.currentExplorer.inventory];
+    core.turnStartInventoryCardIds.push('rope');
+    setTestTraitTrack(core, '2', 'sanity', [3], 0, 0);
+    const holder = core.scenarioRuntime.magicCamera!.cameraHolderPlayerId!;
+    const originalInventory = findTestExplorer(core, holder).inventory.map((card) => card.id);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.SMASH_MAGIC_CAMERA, '2', {}, 100,
+        createBetrayalScriptedRandom(3, 3, 3));
+    expect(core.scenarioRuntime.magicCamera?.cameraDestroyed).toBe(true);
+    expect(core.phase).toBe('haunt');
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '2',
+        { cardId: 'rope', dieIndex: 2 }, 101, createBetrayalScriptedRandom(1));
+    expect(core.scenarioRuntime.magicCamera).toMatchObject({ cameraDestroyed: false, cameraHolderPlayerId: holder });
+    expect(findTestExplorer(core, holder).inventory.map((card) => card.id)).toEqual(originalInventory);
+});
 
 it('魔法相机剧本 Smash the Magic Camera 成功且摄影师全灭时英雄胜利', () => {
         let core = createMagicCameraHauntCore('1');
@@ -1690,12 +1847,214 @@ it('怪物动作槽读模型会先要求掷移动骰，掷完后才开放移动�
         });
     });
 
+it('相机作祟最后英雄因事件伤害死亡后由叛徒获胜', () => {
+    let core = createMagicCameraHauntCore('1');
+    activateTestExplorer(core, '1');
+    const hero = findTestExplorer(core, '2');
+    setTestTraitTrack(core, '2', 'sanity', [1], 0, 0);
+    core.scenarioRuntime.deadExplorerPlayerIds = ['0'];
+    core.pendingDamageAllocation = createPendingDamageAllocation({
+        id: 'event-mental-damage-2', explorer: hero, sourceTitle: '事件精神伤害',
+        damageKind: 'mental', amount: 1, allowSkull: true,
+    });
+    core.activePlayerId = '2';
+    core = resolvePendingDamageForTest(core, ['sanity']);
+    expect(core.endgameResult).toMatchObject({ hauntId: 'magic-camera', outcome: 'traitor' });
+});
+
+it.each([true, false])('相机作祟事件伤害的最后英雄先完成头骨保护（救回：%s）', (reroll) => {
+    let core = createMagicCameraHauntCore('1');
+    activateTestExplorer(core, '1');
+    const hero = findTestExplorer(core, '2');
+    hero.inventory.push({ id: 'skull', name: '头骨', kind: 'omen' }, { id: 'rope', name: '兔脚', kind: 'item' });
+    setTestTraitTrack(core, '2', 'sanity', [1], 0, 0);
+    core.scenarioRuntime.deadExplorerPlayerIds = ['0'];
+    core.pendingDamageAllocation = createPendingDamageAllocation({
+        id: 'event-mental-damage-2', explorer: hero, sourceTitle: '事件精神伤害',
+        damageKind: 'mental', amount: 1, allowSkull: true,
+    });
+    core.activePlayerId = '2';
+    core = resolvePendingDamageForTest(core, ['sanity'], 100, [3, 1, 1]);
+    expect(core.phase).toBe('haunt');
+    expect(core.recentRoll?.kind).toBe('deathPrevention');
+    if (reroll) {
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '2',
+            { cardId: 'rope', dieIndex: 1 }, 101, createBetrayalScriptedRandom(3));
+    }
+    core = acknowledgeRecentRollForAllPlayers(core);
+    expect(core.phase).toBe(reroll ? 'haunt' : 'endgame');
+    if (!reroll) expect(core.endgameResult).toMatchObject({ hauntId: 'magic-camera', outcome: 'traitor' });
+});
+
+it('普通英雄不能命令幻影摄影师攻击', () => {
+    const core = createMagicCameraHauntCore('1');
+    activateTestExplorer(core, '0');
+    const monsterId = core.scenarioRuntime.magicCamera!.phantomPhotographerIds[0]!;
+    const hero = findTestExplorer(core, '2');
+    core.monsters = core.monsters.map((monster) => monster.id === monsterId ? { ...monster, roomId: hero.roomId } : monster);
+    expect(BetrayalDomain.validate({ core, sys: {} as never }, createBetrayalCommand(
+        BETRAYAL_COMMANDS.PHANTOM_PHOTOGRAPHER_ATTACK, '0', { monsterId, targetPlayerId: '2' },
+    ))).toMatchObject({ valid: false });
+});
+
+it('幻影摄影师精神攻击由受害英雄分配伤害后才改变属性', () => {
+    let core = createMagicCameraHauntCore('1');
+    activateTestExplorer(core, '1');
+    const monsterId = core.scenarioRuntime.magicCamera!.phantomPhotographerIds[0]!;
+    const hero = findTestExplorer(core, '2');
+    setTestTraitTrack(core, '2', 'sanity', Array(10).fill(4), 7, 7);
+    setTestTraitTrack(core, '2', 'knowledge', Array(10).fill(4), 7, 7);
+    const otherMonsterId = core.scenarioRuntime.magicCamera!.phantomPhotographerIds[1]!;
+    core.monsters = core.monsters.map((monster) => monster.id === monsterId || monster.id === otherMonsterId
+        ? { ...monster, roomId: hero.roomId, sanity: 6 } : monster);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.PHANTOM_PHOTOGRAPHER_ATTACK, '1',
+        { monsterId, targetPlayerId: '2' }, 100, createBetrayalScriptedRandom(3, 3, 1, 1, 1, 1, 1, 1, 1, 1));
+    expect(core.pendingDamageAllocation).toMatchObject({ playerId: '2', damageKind: 'mental', amount: 4 });
+    expect(traitTrackPosition(core, '2', 'knowledge')).toBe(7);
+    core = resolvePendingDamageForTest(core, ['knowledge', 'knowledge', 'sanity', 'sanity']);
+    expect(traitTrackPosition(core, '2', 'knowledge')).toBe(5);
+    expect(traitTrackPosition(core, '2', 'sanity')).toBe(5);
+    expect(core.activePlayerId).toBe('2');
+    core = acknowledgeRecentRollForAllPlayers(core);
+    expect(core.activePlayerId).toBeNull();
+    expect(BetrayalDomain.validate({ core, sys: {} as never }, createBetrayalCommand(
+        BETRAYAL_COMMANDS.PHANTOM_PHOTOGRAPHER_ATTACK, '1', { monsterId, targetPlayerId: '2' },
+    ))).toMatchObject({ valid: false });
+    expect(BetrayalDomain.validate({ core, sys: {} as never }, createBetrayalCommand(
+        BETRAYAL_COMMANDS.PHANTOM_PHOTOGRAPHER_ATTACK, '1', { monsterId: otherMonsterId, targetPlayerId: '2' },
+    ))).toMatchObject({ valid: true });
+});
+
+it('幻影摄影师精神攻击应用头戴耳机减伤', () => {
+    let core = createMagicCameraHauntCore('1');
+    activateTestExplorer(core, '1');
+    const monsterId = core.scenarioRuntime.magicCamera!.phantomPhotographerIds[0]!;
+    const hero = findTestExplorer(core, '2');
+    hero.inventory.push({ id: 'radio', name: '头戴耳机', kind: 'item' }, { id: 'rope', name: '兔脚', kind: 'item' });
+    setTestTraitTrack(core, '2', 'sanity', Array(10).fill(4), 7, 7);
+    setTestTraitTrack(core, '2', 'knowledge', Array(10).fill(4), 7, 7);
+    core.monsters = core.monsters.map((monster) => monster.id === monsterId
+        ? { ...monster, roomId: hero.roomId, sanity: 6 } : monster);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.PHANTOM_PHOTOGRAPHER_ATTACK, '1',
+        { monsterId, targetPlayerId: '2' }, 100, createBetrayalScriptedRandom(3, 3, 1, 1, 1, 1, 1, 1, 1, 1));
+    expect(core.pendingDamageAllocation).toMatchObject({ originalAmount: 4, amount: 3, damageKind: 'mental' });
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '2',
+        { cardId: 'rope', dieIndex: 0 }, 101, createBetrayalScriptedRandom(3));
+    expect(core.pendingDamageAllocation).toMatchObject({ originalAmount: 2, amount: 1, damageKind: 'mental' });
+});
+
+it('胸针可将幻影摄影师精神伤害改为通用伤害', () => {
+    let core = createMagicCameraHauntCore('1');
+    activateTestExplorer(core, '1');
+    const monsterId = core.scenarioRuntime.magicCamera!.phantomPhotographerIds[0]!;
+    const hero = findTestExplorer(core, '2');
+    hero.inventory.push({ id: 'brooch', name: '胸针', kind: 'item' });
+    for (const trait of ['might', 'speed', 'knowledge', 'sanity'] as const) {
+        setTestTraitTrack(core, '2', trait, Array(10).fill(4), 7, 7);
+    }
+    core.monsters = core.monsters.map((monster) => monster.id === monsterId
+        ? { ...monster, roomId: hero.roomId, sanity: 6 } : monster);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.PHANTOM_PHOTOGRAPHER_ATTACK, '1',
+        { monsterId, targetPlayerId: '2' }, 100, createBetrayalScriptedRandom(3, 3, 1, 1, 1, 1, 1, 1, 1, 1));
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_DAMAGE_ALLOCATION, '2',
+        { traits: ['might', 'might', 'speed', 'speed'], useBrooch: true });
+    expect(traitTrackPosition(core, '2', 'might')).toBe(5);
+    expect(traitTrackPosition(core, '2', 'speed')).toBe(5);
+    expect(traitTrackPosition(core, '2', 'sanity')).toBe(7);
+});
+
+it('幻影摄影师攻击中英雄可用兔脚重投自己的防御骰并更新待分配伤害', () => {
+    let core = createMagicCameraHauntCore('1');
+    activateTestExplorer(core, '1');
+    const monsterId = core.scenarioRuntime.magicCamera!.phantomPhotographerIds[0]!;
+    const hero = findTestExplorer(core, '2');
+    hero.inventory.push({ id: 'rope', name: '兔脚', kind: 'item' });
+    setTestTraitTrack(core, '2', 'sanity', Array(10).fill(4), 7, 7);
+    setTestTraitTrack(core, '2', 'knowledge', Array(10).fill(4), 7, 7);
+    core.monsters = core.monsters.map((monster) => monster.id === monsterId
+        ? { ...monster, roomId: hero.roomId, sanity: 6 } : monster);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.PHANTOM_PHOTOGRAPHER_ATTACK, '1',
+        { monsterId, targetPlayerId: '2' }, 100, createBetrayalScriptedRandom(3, 3, 1, 1, 1, 1, 1, 1, 1, 1));
+    expect(core.recentRoll?.dice).toEqual([0, 0, 0, 0]);
+    expect(core.pendingDamageAllocation?.amount).toBe(4);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '2',
+        { cardId: 'rope', dieIndex: 0 }, 101, createBetrayalScriptedRandom(3));
+    expect(core.pendingDamageAllocation?.amount).toBe(2);
+    expect(core.recentRoll?.dice).toEqual([2, 0, 0, 0]);
+});
+
+it('英雄重投防御骰胜出后击晕幻影摄影师并释放行动焦点', () => {
+    let core = createMagicCameraHauntCore('1');
+    activateTestExplorer(core, '1');
+    const monsterId = core.scenarioRuntime.magicCamera!.phantomPhotographerIds[0]!;
+    const hero = findTestExplorer(core, '2');
+    hero.inventory.push({ id: 'rope', name: '兔脚', kind: 'item' });
+    setTestTraitTrack(core, '2', 'sanity', Array(10).fill(4), 7, 7);
+    core.monsters = core.monsters.map((monster) => monster.id === monsterId
+        ? { ...monster, roomId: hero.roomId, sanity: 6 } : monster);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.PHANTOM_PHOTOGRAPHER_ATTACK, '1',
+        { monsterId, targetPlayerId: '2' }, 100, createBetrayalScriptedRandom(3, 1, 1, 1, 1, 1, 2, 1, 1, 1));
+    expect(core.pendingDamageAllocation?.amount).toBe(1);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '2',
+        { cardId: 'rope', dieIndex: 1 }, 101, createBetrayalScriptedRandom(3));
+    expect(core.pendingDamageAllocation).toBeNull();
+    expect(resolveBetrayalMonsterStatuses(core).find((status) => status.monsterId === monsterId)?.status).toBe('stunned');
+    core = acknowledgeRecentRollForAllPlayers(core);
+    expect(core.activePlayerId).toBeNull();
+});
+
+it('英雄重投防御骰由胜转败会撤销眩晕并生成精神伤害', () => {
+    let core = createMagicCameraHauntCore('1');
+    activateTestExplorer(core, '1');
+    const monsterId = core.scenarioRuntime.magicCamera!.phantomPhotographerIds[0]!;
+    const hero = findTestExplorer(core, '2');
+    hero.inventory.push({ id: 'rope', name: '兔脚', kind: 'item' });
+    setTestTraitTrack(core, '2', 'sanity', Array(10).fill(4), 7, 7);
+    core.monsters = core.monsters.map((monster) => monster.id === monsterId
+        ? { ...monster, roomId: hero.roomId, sanity: 6 } : monster);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.PHANTOM_PHOTOGRAPHER_ATTACK, '1',
+        { monsterId, targetPlayerId: '2' }, 100, createBetrayalScriptedRandom(3, 1, 1, 1, 1, 1, 3, 2, 1, 1));
+    expect(resolveBetrayalMonsterStatuses(core).find((status) => status.monsterId === monsterId)?.status).toBe('stunned');
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '2',
+        { cardId: 'rope', dieIndex: 0 }, 101, createBetrayalScriptedRandom(1));
+    expect(resolveBetrayalMonsterStatuses(core).find((status) => status.monsterId === monsterId)?.status).toBe('active');
+    expect(core.pendingDamageAllocation).toMatchObject({ playerId: '2', damageKind: 'mental', amount: 1 });
+});
+
+it.each([true, false])('幻影摄影师击倒最后英雄时先完成头骨和兔脚（救回：%s）', (reroll) => {
+    let core = createMagicCameraHauntCore('1');
+    activateTestExplorer(core, '1');
+    const monsterId = core.scenarioRuntime.magicCamera!.phantomPhotographerIds[0]!;
+    const hero = findTestExplorer(core, '2');
+    hero.inventory.push({ id: 'rope', name: '兔脚', kind: 'item' }, { id: 'skull', name: '头骨', kind: 'omen' });
+    setTestTraitTrack(core, '2', 'sanity', [1], 0, 0);
+    setTestTraitTrack(core, '2', 'knowledge', [1], 0, 0);
+    core.scenarioRuntime.deadExplorerPlayerIds = ['0'];
+    core.monsters = core.monsters.map((monster) => monster.id === monsterId
+        ? { ...monster, roomId: hero.roomId, sanity: 6 } : monster);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.PHANTOM_PHOTOGRAPHER_ATTACK, '1',
+        { monsterId, targetPlayerId: '2' }, 100, createBetrayalScriptedRandom(3, 1, 1, 1, 1, 1, 1));
+    core = resolvePendingDamageForTest(core, ['sanity', 'knowledge'], 101, [3, 1, 1]);
+    expect(core.recentRoll?.kind).toBe('deathPrevention');
+    expect(core.phase).toBe('haunt');
+    if (reroll) {
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '2',
+            { cardId: 'rope', dieIndex: 1 }, 102, createBetrayalScriptedRandom(3));
+    }
+    expect(core.scenarioRuntime.magicCamera?.pendingCameraDefeat).toBe(true);
+    expect(core.activePlayerId).toBe('2');
+    core = acknowledgeRecentRollForAllPlayers(core);
+    expect(core.phase).toBe(reroll ? 'haunt' : 'endgame');
+    if (!reroll) expect(core.endgameResult).toMatchObject({ hauntId: 'magic-camera', outcome: 'traitor' });
+    else expect(core.activePlayerId).toBeNull();
+});
+
 it('魔法相机剧本幻影摄影师视线攻击可击倒全部英雄并让叛徒胜利', () => {
         let core = createMagicCameraHauntCore('1');
         activateTestExplorer(core, '1');
         const monsterId = core.scenarioRuntime.magicCamera!.phantomPhotographerIds[0]!;
         const hero = findTestExplorer(core, '2');
-        hero.traits.sanity = 2;
+        setTestTraitTrack(core, '2', 'sanity', [1], 0, 0);
         core.currentExplorerTraits = { ...core.currentExplorer.traits };
         core.scenarioRuntime.deadExplorerPlayerIds = ['0'];
         core.monsters = core.monsters.map((monster) => (
@@ -1712,6 +2071,9 @@ it('魔法相机剧本幻影摄影师视线攻击可击倒全部英雄并让叛�
             100,
             createBetrayalScriptedRandom(3, 3, 3, 3, 3, 3, 1, 1),
         );
+
+        expect(core.phase).toBe('haunt');
+        core = resolvePendingDamageForTest(core, repeatTraitsForPendingDamage(core, ['sanity', 'knowledge']));
 
         expect(core.phase).toBe('endgame');
         expect(core.endgameResult?.hauntId).toBe('magic-camera');

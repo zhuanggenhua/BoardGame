@@ -6,7 +6,7 @@ import type {
     BetrayalRoomNode,
 } from './game';
 import type { BetrayalRoomDiscoveryTemplate } from './scenarioConfig';
-import { rollTraitCheckWithDice } from './traitRollModel';
+import { resolveRoomBlessingExtraDice, rollNonCombatTraitCheckWithDice } from './traitRollModel';
 import {
     canUseBetrayalTraitorPowers,
     isBetrayalDamagingRoomEndTurnEffect,
@@ -23,6 +23,8 @@ export interface BetrayalRoomEndTurnEffectResult {
     speedRoll?: number;
     speedRollDice?: number[];
     speedRollPassiveBonus?: number;
+    speedRollTotalWasReplaced?: boolean;
+    roomBlessingExtraDice?: number;
     physicalDamage?: number;
     ignoredByTraitorPower?: boolean;
 }
@@ -73,7 +75,9 @@ export function resolveEndTurnRoomEffect(
         };
     }
 
-    const speedRoll = rollTraitCheckWithDice(random, core.currentExplorer, 'speed', core);
+    const speedRollTotalWasReplaced = core.nextNonCombatTraitRollTotalReplacement?.playerId === core.currentExplorer.playerId;
+    const roomBlessingExtraDice = speedRollTotalWasReplaced ? 0 : resolveRoomBlessingExtraDice(core, core.currentExplorer);
+    const speedRoll = rollNonCombatTraitCheckWithDice(random, core, core.currentExplorer, 'speed');
     if (speedRoll.total >= 5) {
         return {
             kind: effect,
@@ -83,6 +87,8 @@ export function resolveEndTurnRoomEffect(
             speedRoll: speedRoll.total,
             speedRollDice: speedRoll.dice,
             speedRollPassiveBonus: speedRoll.passiveBonus,
+            speedRollTotalWasReplaced,
+            roomBlessingExtraDice,
         };
     }
 
@@ -95,6 +101,8 @@ export function resolveEndTurnRoomEffect(
         speedRoll: speedRoll.total,
         speedRollDice: speedRoll.dice,
         speedRollPassiveBonus: speedRoll.passiveBonus,
+        speedRollTotalWasReplaced,
+        roomBlessingExtraDice,
         physicalDamage: ignoreDamagingEffect ? undefined : rollBetrayalPip(random),
         ignoredByTraitorPower: ignoreDamagingEffect,
     };

@@ -6,6 +6,8 @@ import { useAuth } from '../../contexts/AuthContext';
 import { AUTH_API_URL } from '../../config/server';
 import { getGameById } from '../../config/games.config';
 import { resolveGameDisplayName } from '../lobby/gameDetailsContent';
+import { PlatformButton } from '../common/ui';
+import './platform-history.css';
 
 interface MatchHistoryEntry {
     id: string;
@@ -33,14 +35,14 @@ export function MatchHistoryList() {
 
     if (history.isPending) return <p role="status">{t('social:matchHistory.loading')}</p>;
     if (history.isError) return <div role="alert" className="platform-history-error">
-        {t('social:matchHistory.loadFailed')} <button type="button" className="underline underline-offset-2" onClick={() => void history.refetch()}>{t('lobby:platform.retry')}</button>
+        {t('social:matchHistory.loadFailed')} <PlatformButton className="underline underline-offset-2" onClick={() => void history.refetch()}>{t('lobby:platform.retry')}</PlatformButton>
     </div>;
     if (history.data.length === 0) return <div className="text-center text-parchment-light-text py-12 italic">{t('social:matchHistory.empty')}</div>;
 
     return <>
         {history.data.map(match => {
             const game = getGameById(match.gameId);
-            return <div key={match.id} data-testid="match-history-row" data-match-id={match.id} className="bg-white border border-parchment-card-border/20 rounded p-4 flex items-center justify-between shadow-sm">
+            return <div key={match.id} data-testid="match-history-row" data-match-id={match.id} data-result={match.result} className="bg-white border border-parchment-card-border/20 rounded p-4 flex items-center justify-between shadow-sm">
                 <div className="flex items-center gap-4">
                     <div className={clsx(
                         'w-10 h-10 rounded-full flex items-center justify-center font-bold text-white',

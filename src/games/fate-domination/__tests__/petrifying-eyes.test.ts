@@ -150,16 +150,16 @@ it('石化败北后仍可发动已打出的战斗能力，但败北者不参与�
     expect(calculateFatePower(state.core, '0', state.core.players['0'].activeAttackIds))
         .toBe(powerBefore - FATE_ATTACK_BY_ID.cardB1.basePower);
     expect(state.core.players['1'].defeatMarkers).toHaveLength(1);
-    for (let i = 0; i < playerIds.length && !state.core.battleResolution; i++) {
-        submit({ type: 'ADVANCE_PHASE', playerId: state.core.currentPlayerId, payload: {} });
-    }
-    expect(state.core.battleResolution).toBeDefined();
     const initialScore = state.core.players['0'].victoryPoints;
-    submit({ type: 'RESOLVE_LOCATION', playerId: state.core.currentPlayerId, payload: { locationId: 'miyama' } });
-    const miyama = state.core.resolvedResults.filter(result => result.locationId === 'miyama');
+    let battleEvents: ReturnType<typeof submit> = [];
+    for (let i = 0; i < playerIds.length && state.core.round === 1; i++) {
+        battleEvents = submit({ type: 'ADVANCE_PHASE', playerId: state.core.currentPlayerId, payload: {} });
+    }
+    const miyamaEvent = battleEvents.find((event): event is Extract<typeof event, { type: 'LOCATION_RESOLVED' }> =>
+        event.type === 'LOCATION_RESOLVED' && (event.payload as { locationId?: string }).locationId === 'miyama');
+    const miyama = (miyamaEvent?.payload as { results: Array<{ playerId: string; status: string; totalVictoryPoints: number }> }).results;
     expect(miyama).toContainEqual(expect.objectContaining({ playerId: '0', status: 'representative-win' }));
     expect(miyama.some(result => result.playerId === '1')).toBe(false);
-    for (const locationId of FATE_BATTLE_LOCATION_ORDER.slice(1)) submit({ type: 'RESOLVE_LOCATION', playerId: state.core.currentPlayerId, payload: { locationId } });
     expect(state.core.players['0'].victoryPoints).toBe(initialScore + miyama[0].totalVictoryPoints);
     expect(state.core.players['1'].defeatMarkers).toEqual([]);
 });

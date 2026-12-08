@@ -43,11 +43,11 @@ export function GameDetailsDesktopAssets({ gameId }: { gameId: string }) {
       void getFgoAssetSize().then(setSize).catch(error => setSizeError(error instanceof Error ? error.message : String(error))).finally(() => setLoadingSize(false));
     }}
       disabled={current.status === 'downloading' || loadingSize} title={current.error || label}
-      className="inline-flex min-h-10 items-center justify-center gap-2 rounded border border-[#8d6a46]/60 px-3 text-sm font-semibold text-[#4d301e] hover:bg-[#e9d5b6] disabled:opacity-70">
+      className="platform-ui-btn platform-ui-btn--surface inline-flex min-h-10 items-center justify-center gap-2 rounded border border-[#8d6a46]/60 px-3 text-sm font-semibold text-[#4d301e] hover:bg-[#e9d5b6] disabled:opacity-70">
       <Download size={16} aria-hidden="true" />{label}
     </button>
-    {current.status === 'failed' && <span role="alert" className="max-w-60 text-xs text-red-800">{current.error}</span>}
-    {sizeError && <span role="alert" className="max-w-60 text-xs text-red-800">{sizeError}</span>}
+    {current.status === 'failed' && <span role="alert" className="max-w-60 text-xs text-[var(--platform-ui-error,#991b1b)]">{current.error}</span>}
+    {sizeError && <span role="alert" className="max-w-60 text-xs text-[var(--platform-ui-error,#991b1b)]">{sizeError}</span>}
     {size !== null && <ConfirmModal title={t('packageManager.desktopFgoConfirmTitle')}
       description={t('packageManager.desktopFgoConfirmDescription', { size: (size / 1024 / 1024).toFixed(1) })}
       confirmText={t('packageManager.desktopFgoConfirmButton')}

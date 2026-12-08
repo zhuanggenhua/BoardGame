@@ -24,6 +24,26 @@ const runProbe = (runnerPath, cwd, env) => new Promise((resolve, reject) => {
     child.once('close', (code) => resolve({ code, stdout, stderr }));
 });
 
+test('资源发布检查包含运行时模型并排除模型源工程', async () => {
+    const workspace = mkdtempSync(path.join(tmpdir(), 'boardgame-upload-model-'));
+    try {
+        const assetDir = path.join(workspace, 'public', 'assets', 'game', 'models');
+        mkdirSync(assetDir, { recursive: true });
+        writeFileSync(path.join(assetDir, 'hero.glb'), 'model');
+        writeFileSync(path.join(assetDir, 'hero.blend'), 'source');
+        writeFileSync(path.join(assetDir, 'hero-backup.glb'), 'backup');
+        const runner = path.join(workspace, 'run.mjs');
+        writeFileSync(runner, "process.argv.push('--check', '--asset-prefix', 'game/models');\nawait import(" + JSON.stringify(pathToFileURL(uploadScriptPath).href) + ");\n");
+        const result = await runProbe(runner, workspace, { ...process.env, NODE_ENV: 'test' });
+        assert.equal(result.code, 0, result.stderr);
+        assert.match(result.stdout, /official\/game\/models\/hero\.glb/);
+        assert.doesNotMatch(result.stdout, /hero\.blend/);
+        assert.doesNotMatch(result.stdout, /hero-backup\.glb/);
+    } finally {
+        rmSync(workspace, { recursive: true, force: true });
+    }
+});
+
 test('upload CLI loads ignored env config, keeps process overrides, and diagnoses missing token without printing values', async () => {
     const workspace = mkdtempSync(path.join(tmpdir(), 'boardgame-upload-env-'));
     const assetDir = path.join(workspace, 'public', 'assets', 'i18n', 'zh-CN', 'env-check');

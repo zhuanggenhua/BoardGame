@@ -28,7 +28,8 @@ function setup(masterId: string) {
     const peerMasterId = masterId === 'm_waver' ? 'm_kirei' : 'm_waver';
     state = adapter.execute(state, { type: 'SELECT_MASTER', playerId: '1', payload: { masterId: peerMasterId } }).state;
     for (const playerId of ['0', '1', '2'])
-        state = adapter.execute(state, { type: 'ADVANCE_PHASE', playerId, payload: {} }).state;
+        state = adapter.execute(state, { type: 'ADVANCE_PHASE', playerId, payload: playerId === '2'
+            ? { identities: { masterId: 'm_kariya', servantId: 'servant-gilgamesh' } } : {} }).state;
     state.core.players['0'].mana = 0;
     state = adapter.execute(state, { type: 'DEPLOY_MASTER', playerId: '0', payload: { locationId: 'workshop' } }).state;
     return { adapter, state };

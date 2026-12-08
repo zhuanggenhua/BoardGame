@@ -4,7 +4,7 @@ import { FATE_SERVANT_BY_ID, FATE_SITUATIONS } from '../data';
 import { createFateAttackDeck, FateDominationDomain, type FateDominationCore } from '../domain';
 import { fateAttackManaCost } from '../domain/attackSelection';
 import { fateLocationResults } from '../domain/battleAwards';
-import { FATE_BATTLE_LOCATION_ORDER, type FateDominationCommand } from '../domain/types';
+import { type FateDominationCommand } from '../domain/types';
 import { engineConfig } from '../game';
 import { buildFateAiLegalActions } from '../ai';
 
@@ -93,9 +93,10 @@ it('只有当前席能结束战斗操作；最后一席结束后关停所有战�
     expect(execute(state, { type: 'ADVANCE_PHASE', playerId: '0', payload: {} })).toMatchObject({ success: false, error: 'notYourTurn' });
     const started = execute(state, { type: 'ADVANCE_PHASE', playerId: '2', payload: {} });
     expect(started.success).toBe(true);
-    expect(started.state.core.battleResolution?.step).toBe('locations');
+    expect(started.state.core.phase).toBe('preparation');
+    expect(started.state.core.round).toBe(2);
     const late = execute(started.state, activate);
-    expect(late).toMatchObject({ success: false, error: 'battleAlreadyResolving', events: [] });
+    expect(late).toMatchObject({ success: false, events: [] });
     expect(late.state.core.players['0'].usedAbilityIds).toEqual([]);
     expect(late.state.core.players['1'].defeatMarkers).toEqual([]);
     expect(buildFateAiLegalActions({ playerId: '0', state: started.state })).toEqual([]);
@@ -146,9 +147,6 @@ it('穿刺死棘之枪同局跨轮重新可用，每次确认后永久增加下�
     submit(activate);
     expect(state.core.players['1'].defeatMarkers).toHaveLength(1);
     advanceCurrent();
-    for (const locationId of FATE_BATTLE_LOCATION_ORDER) {
-        submit({ type: 'RESOLVE_LOCATION', playerId: state.core.currentPlayerId, payload: { locationId } });
-    }
     expect(state.core).toMatchObject({ phase: 'preparation', round: 5 });
     expect(state.core.players['1'].defeatMarkers).toEqual([]);
     expect(state.core.players['0']).toMatchObject({ activeSkills: [], usedAbilityIds: [], piercingSpearPlays: 1 });

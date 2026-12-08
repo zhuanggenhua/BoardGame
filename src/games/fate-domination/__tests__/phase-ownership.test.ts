@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { fateFixturePreparation } from './fixtures/openingIdentities';
 import { createReplayAdapter } from '../../../engine/adapter';
 import { FateDominationDomain } from '../domain';
 import type { FateDominationCommand } from '../domain';
@@ -13,7 +14,7 @@ it('准备逐人确认，部署行动战斗沿同一顺位，全员结束战斗�
     for (const id of ['0', '1', '2']) {
         expect(state.core.phase).toBe('preparation');
         expect(state.core.currentPlayerId).toBe(id);
-        apply({ type: 'ADVANCE_PHASE', playerId: id, payload: {} });
+        apply({ type: 'ADVANCE_PHASE', playerId: id, payload: fateFixturePreparation(id) });
     }
     for (const id of ['0', '1', '2']) {
         apply({ type: 'DEPLOY_MASTER', playerId: id, payload: { locationId: 'workshop' } });
@@ -30,7 +31,9 @@ it('准备逐人确认，部署行动战斗沿同一顺位，全员结束战斗�
         expect(FateDominationDomain.validate(state, { type: 'RESOLVE_LOCATION', playerId: id, payload: { locationId: 'miyama' } }).valid).toBe(false);
         apply({ type: 'ADVANCE_PHASE', playerId: id, payload: {} });
     }
-    expect(state.core.battleResolution?.step).toBe('locations');
+    expect(state.core.round).toBe(2);
+    expect(state.core.phase).toBe('preparation');
+    expect(state.core.battleResolution).toBeUndefined();
 });
 it('下轮顺位按上一轮顺位旋转而非获胜者，部署沿该顺位', () => {
     let state = adapter.setup(['0', '1', '2']);

@@ -112,9 +112,10 @@ function NobleMotion({ onComplete }: { onComplete: () => void }) {
   </div>;
 }
 
-export function FateFgoEffects({ state, viewerId, battleAnchors, onPlaybackChange }: {
-  state: MatchState<FateDominationCore>; viewerId: string | null; battleAnchors?: Partial<Record<LocationId, HTMLDivElement>>; onPlaybackChange?: (playing: boolean) => void;
+export function FateFgoEffects({ state, displayCore, viewerId, battleAnchors, onPlaybackChange }: {
+  state: MatchState<FateDominationCore>; displayCore?: FateDominationCore; viewerId: string | null; battleAnchors?: Partial<Record<LocationId, HTMLDivElement>>; onPlaybackChange?: (playing: boolean, activeLocationId: LocationId | 'noble' | null) => void;
 }) {
+  const sequenceCore = displayCore ?? state.core;
   const selectedPlayer = viewerId ? state.core.players[viewerId] : undefined;
   const selected = selectedPlayer?.servantId;
   const selectedRevealed = selectedPlayer?.isRevealed;
@@ -140,7 +141,7 @@ export function FateFgoEffects({ state, viewerId, battleAnchors, onPlaybackChang
   }, [selected, selectedRevealed]);
   useEffect(() => {
     const result = consumeNew();
-    const sequences = result.entries.flatMap(entry => fateFgoSequencesFor(entry, state.core));
+    const sequences = result.entries.flatMap(entry => fateFgoSequencesFor(entry, sequenceCore));
     if (sequences.length || result.didReset || result.didOptimisticRollback) {
       setQueue(current => {
         const lastValid = result.didReset ? (entries.at(-1)?.id ?? -1)
@@ -150,11 +151,12 @@ export function FateFgoEffects({ state, viewerId, battleAnchors, onPlaybackChang
         return [...retained, ...sequences];
       });
     }
-  }, [entries, consumeNew, state.core, rollback.watermark]);
+  }, [entries, consumeNew, sequenceCore, rollback.watermark]);
   const finish = useCallback(() => setQueue(current => current.slice(1)), []);
   const active = queue[0];
   const battleAnchor = active?.kind === 'battle' ? battleAnchors?.[active.locationId] : undefined;
-  React.useLayoutEffect(() => { onPlaybackChange?.(Boolean(active)); }, [active, onPlaybackChange]);
+  const activeLocation = active ? (active.kind === 'battle' ? active.locationId : 'noble') : null;
+  React.useLayoutEffect(() => { onPlaybackChange?.(Boolean(active), activeLocation); }, [active, activeLocation, onPlaybackChange]);
   useEffect(() => {
     if (active?.kind === 'battle' && !battleAnchor) finish();
   }, [active, battleAnchor, finish]);

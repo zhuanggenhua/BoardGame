@@ -1,6 +1,8 @@
 import type { RandomFn } from '../../engine/types';
 import { BETRAYAL_COMMANDS } from './commands';
-import { rollBetrayalPip } from './diceRules';
+import { rollBetrayalDicePips, rollBetrayalPip } from './diceRules';
+import { resolveDustSicknessSwap } from './dustHauntRules';
+import { resolveNextLivingPlayerIdInTurnOrder } from './turnOrderReadModel';
 import { resolveEventDamageDeathPrevention } from './eventEffectResolutionModel';
 import {
     materializeEventEffect,
@@ -73,6 +75,35 @@ export function resolveBetrayalRecentRollRerollPayload(
         : undefined;
     const rerolledEventTotal = nextDice.reduce((sum, pip) => sum + pip, 0)
         + (core.recentRoll?.passiveBonus ?? 0);
+    const dustBefore = core.recentRoll?.dustActionBefore;
+    const dustThreshold = core.recentRoll?.sourceTitle === '寻找解药' ? 5 : 13;
+    const dustLeftPlayerId = dustBefore && rerolledEventTotal < dustThreshold
+        ? resolveNextLivingPlayerIdInTurnOrder(core, command.playerId) : null;
+    const dustRerollSwap = dustBefore && dustLeftPlayerId
+        ? dustBefore.swap ?? resolveDustSicknessSwap(dustBefore.dust, command.playerId, dustLeftPlayerId, random) ?? undefined
+        : undefined;
+    const peekabooBefore = core.recentRoll?.peekabooBefore;
+    const peekabooRerollDamageDice = peekabooBefore && rerolledEventTotal < 4
+        ? peekabooBefore.damageDice ?? rollBetrayalDicePips(random, 2) : undefined;
+    const mirrorRuntime = core.scenarioRuntime.uponReflection;
+    const mirrorAttempt = mirrorRuntime?.breakAttempts.at(-1);
+    const mirrorSecret = mirrorRuntime?.secretCombination;
+    const isMirrorCurseRoll = core.recentRoll?.kind === 'hauntActionTraitCheck'
+        && core.recentRoll.sourceTitle === '破咒'
+        && mirrorAttempt?.playerId === command.playerId;
+    if (isMirrorCurseRoll && (!mirrorSecret || !mirrorAttempt)) {
+        throw new Error('破咒重投结算缺少服务端秘密组合或行动记录。');
+    }
+    const mirrorRoom = mirrorAttempt ? core.rooms.find((room) => room.id === mirrorAttempt.roomId) : undefined;
+    const mirrorCurseReroll = isMirrorCurseRoll && mirrorSecret && mirrorAttempt ? {
+        successRoll: rerolledEventTotal >= 5,
+        combinationCorrect: Boolean(rerolledEventTotal >= 5
+            && mirrorAttempt.trait === mirrorSecret.trait
+            && (mirrorAttempt.omenId === mirrorSecret.omenId || mirrorAttempt.omenName === mirrorSecret.omenName)
+            && mirrorRoom
+            && (mirrorRoom.id === mirrorSecret.roomId || mirrorRoom.name === mirrorSecret.roomName
+                || (mirrorSecret.roomVisualId && mirrorRoom.visualId === mirrorSecret.roomVisualId))),
+    } : undefined;
     const rerollHauntTriggered = pendingHauntRoll
         ? rerolledEventTotal >= pendingHauntRoll.threshold
         : false;
@@ -125,7 +156,7 @@ export function resolveBetrayalRecentRollRerollPayload(
             random,
             core.currentExplorer,
             core,
-            { materializeRandomResults: !eventRerollMustStayPending },
+            { materializeRandomResults: !eventRerollMustStayPending, drawDeckBeforeEffect: core.recentRoll?.eventEffectSnapshot?.possessionOrderByKindBeforeEffect },
         )
         : undefined;
     const rerollSummary = rule.mode === 'single-die'
@@ -146,6 +177,9 @@ export function resolveBetrayalRecentRollRerollPayload(
         dieIndices,
         newPips,
         mentalDamageAfterReroll: mentalDamageAfterReroll || undefined,
+        mirrorCurseReroll,
+        dustRerollSwap,
+        peekabooRerollDamageDice,
         eventRerollEffect,
         eventRerollDeathPrevention: eventRerollEffect && !eventRerollMustStayPending
             ? resolveEventDamageDeathPrevention(core, eventRerollEffect, random)

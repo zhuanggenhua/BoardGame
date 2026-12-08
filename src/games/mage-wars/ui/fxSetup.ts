@@ -1,9 +1,16 @@
 import { FxRegistry } from '../../../engine/fx';
 import { MW_FX } from './fxCues';
-import { AttackImpactRenderer, DamageImpactRenderer, HealingImpactRenderer, MovementRenderer, SpellPushRenderer, SpellTeleportRenderer, SummonRenderer } from './fxRenderers';
+import { AttackImpactRenderer, DamageImpactRenderer, DefenseRollRenderer, HealingImpactRenderer, MovementRenderer, SpellPushRenderer, SpellTeleportRenderer, SummonRenderer } from './fxRenderers';
+import { SpellCounteredRenderer } from './SpellCounteredRenderer';
 
 function createRegistry(): FxRegistry {
     const registry = new FxRegistry();
+
+    registry.register(MW_FX.SPELL_COUNTERED, SpellCounteredRenderer, {
+        timeoutMs: 2600,
+        maxConcurrent: 2,
+        budget: { areaPolicy: 'cell', estimatedCost: 'low', maxDpr: 1.25, reducedMaxDpr: 1 },
+    });
 
     registry.register(MW_FX.SUMMON, SummonRenderer, {
         timeoutMs: 4200,
@@ -77,6 +84,18 @@ function createRegistry(): FxRegistry {
     registry.register(MW_FX.HEALING_IMPACT, HealingImpactRenderer, {
         timeoutMs: 5600,
         maxConcurrent: 4,
+        debounceMs: 20,
+        budget: {
+            areaPolicy: 'cell',
+            estimatedCost: 'low',
+            maxDpr: 1.25,
+            reducedMaxDpr: 1,
+        },
+    });
+
+    registry.register(MW_FX.DEFENSE_ROLL, DefenseRollRenderer, {
+        timeoutMs: 3600,
+        maxConcurrent: 2,
         debounceMs: 20,
         budget: {
             areaPolicy: 'cell',

@@ -393,7 +393,7 @@ export function canSmashMagicCamera(core: BetrayalCore, actor: BetrayalExplorerS
 export function canBreakMirrorCurse(core: BetrayalCore, actor: BetrayalExplorerSummary): boolean {
     return Boolean(
         isUponReflectionHaunt(core)
-        && core.scenarioRuntime.uponReflection?.secretCombination
+        && core.scenarioRuntime.uponReflection
         && actor.playerId !== core.scenarioRuntime.hauntRevealerPlayerId
         && !core.scenarioRuntime.deadExplorerPlayerIds.includes(actor.playerId)
         && actor.inventory.some((card) => card.kind === 'omen')

@@ -23,7 +23,8 @@ export interface BetrayalRoomEnterEffectResult {
     roomName: string;
     rollTotal: number;
     dice: number[];
-    destinationRoomId: string;
+    stayedPut?: boolean;
+    destinationRoomId: string | null;
     destinationRoomName: string;
     destinationFloor: BetrayalRoomFloor;
 }
@@ -55,6 +56,19 @@ function resolveMysticElevatorAllowedFloors(rollTotal: number): BetrayalRoomFloo
     return ['basement'];
 }
 
+function resolveMysticElevatorTargetFloorLabel(rollTotal: number): string {
+    if (rollTotal >= 4) {
+        return '任一楼层';
+    }
+    if (rollTotal === 3) {
+        return '二层';
+    }
+    if (rollTotal === 2) {
+        return '一层';
+    }
+    return '地下室';
+}
+
 export function resolveMysticElevatorDestination(
     core: BetrayalCore,
     rollTotal: number,
@@ -83,7 +97,18 @@ export function resolveMysticElevatorEffect(
     const roll = rollMysticElevatorWithDice(random);
     const destination = resolveMysticElevatorDestination(core, roll.total);
     if (!destination) {
-        return null;
+        return {
+            kind: 'mysticElevator',
+            playerId: core.currentExplorer.playerId,
+            roomId: currentRoom.id,
+            roomName: currentRoom.name,
+            rollTotal: roll.total,
+            dice: roll.dice,
+            stayedPut: true,
+            destinationRoomId: null,
+            destinationRoomName: currentRoom.name,
+            destinationFloor: currentRoom.floor,
+        };
     }
     return {
         kind: 'mysticElevator',
@@ -92,6 +117,7 @@ export function resolveMysticElevatorEffect(
         roomName: currentRoom.name,
         rollTotal: roll.total,
         dice: roll.dice,
+        stayedPut: false,
         destinationRoomId: destination.id,
         destinationRoomName: destination.name,
         destinationFloor: destination.floor,
@@ -110,7 +136,9 @@ export function createBetrayalRoomEffectUsedPayload(
     return {
         playerId,
         effect,
-        logText: `${core.currentExplorer.displayName}启动神秘电梯，投出 ${effect.rollTotal}，电梯移动到${effect.destinationRoomName}`,
+        logText: effect.stayedPut
+            ? `${core.currentExplorer.displayName}启动神秘电梯，投出 ${effect.rollTotal}，${resolveMysticElevatorTargetFloorLabel(effect.rollTotal)}已无未探索槽位，电梯停留在原地`
+            : `${core.currentExplorer.displayName}启动神秘电梯，投出 ${effect.rollTotal}，电梯移动到${effect.destinationRoomName}`,
     };
 }
 
@@ -141,6 +169,9 @@ export function moveMysticElevatorRoom(
     rooms: BetrayalRoomNode[],
     effect: BetrayalRoomEnterEffectResult,
 ): BetrayalRoomNode[] {
+    if (effect.stayedPut || !effect.destinationRoomId) {
+        return rooms;
+    }
     const destinationSlot = rooms.find((room) => room.id === effect.destinationRoomId);
     const elevator = rooms.find((room) => room.id === effect.roomId);
     if (!destinationSlot || !elevator) {
@@ -191,7 +222,9 @@ export function applyBetrayalRoomEffectUsedState(
         return false;
     }
     const roomsBeforeRoll = core.rooms.map(cloneBetrayalRoom);
-    core.rooms = moveMysticElevatorRoom(core.rooms, payload.effect);
+    core.rooms = payload.effect.stayedPut || !payload.effect.destinationRoomId
+        ? roomsBeforeRoll
+        : moveMysticElevatorRoom(core.rooms, payload.effect);
     core.currentExplorer.roomId = payload.effect.roomId;
     core.scenarioRuntime.usedRoomEffectIdsThisTurn = Array.from(new Set([
         ...core.scenarioRuntime.usedRoomEffectIdsThisTurn,
@@ -204,7 +237,9 @@ export function applyBetrayalRoomEffectUsedState(
         sourceTitle: payload.effect.roomName,
         dice: [...payload.effect.dice],
         passiveBonus: 0,
-        latestLabel: `移动到${payload.effect.destinationRoomName}`,
+        latestLabel: payload.effect.stayedPut
+            ? `${resolveMysticElevatorTargetFloorLabel(payload.effect.rollTotal)}无未探索槽位（停留原地）`
+            : `移动到${payload.effect.destinationRoomName}`,
         roomId: payload.effect.roomId,
         roomsBeforeRoll,
         consumedRabbitFootCardIds: [],
@@ -225,28 +260,42 @@ export function applyBetrayalMysticElevatorRecentRollRerollState(
     const roomsBeforeRoll = recentRoll.roomsBeforeRoll?.map(cloneBetrayalRoom);
     const roomId = recentRoll.roomId ?? core.currentExplorer.roomId;
     const roomBeforeRoll = roomsBeforeRoll?.find((room) => room.id === roomId);
-    const destination = roomsBeforeRoll
-        ? resolveMysticElevatorDestination({ ...core, rooms: roomsBeforeRoll }, nextTotal)
-        : null;
-    if (!roomsBeforeRoll || !roomBeforeRoll || !destination) {
+    if (!roomsBeforeRoll || !roomBeforeRoll) {
         return false;
     }
-    const nextEffect: BetrayalRoomEnterEffectResult = {
-        kind: 'mysticElevator',
-        playerId: recentRoll.playerId,
-        roomId,
-        roomName: roomBeforeRoll.name,
-        rollTotal: nextTotal,
-        dice: [...nextRoll.dice],
-        destinationRoomId: destination.id,
-        destinationRoomName: destination.name,
-        destinationFloor: destination.floor,
-    };
-    core.rooms = moveMysticElevatorRoom(roomsBeforeRoll, nextEffect);
+    const destination = resolveMysticElevatorDestination({ ...core, rooms: roomsBeforeRoll }, nextTotal);
+    const nextEffect: BetrayalRoomEnterEffectResult = destination
+        ? {
+            kind: 'mysticElevator',
+            playerId: recentRoll.playerId,
+            roomId,
+            roomName: roomBeforeRoll.name,
+            rollTotal: nextTotal,
+            dice: [...nextRoll.dice],
+            stayedPut: false,
+            destinationRoomId: destination.id,
+            destinationRoomName: destination.name,
+            destinationFloor: destination.floor,
+        }
+        : {
+            kind: 'mysticElevator',
+            playerId: recentRoll.playerId,
+            roomId,
+            roomName: roomBeforeRoll.name,
+            rollTotal: nextTotal,
+            dice: [...nextRoll.dice],
+            stayedPut: true,
+            destinationRoomId: null,
+            destinationRoomName: roomBeforeRoll.name,
+            destinationFloor: roomBeforeRoll.floor,
+        };
+    core.rooms = destination ? moveMysticElevatorRoom(roomsBeforeRoll, nextEffect) : roomsBeforeRoll;
     core.currentExplorer.roomId = roomId;
     core.recentRoll = {
         ...nextRoll,
-        latestLabel: `移动到${destination.name}`,
+        latestLabel: destination
+            ? `移动到${destination.name}`
+            : `${resolveMysticElevatorTargetFloorLabel(nextTotal)}无未探索槽位（停留原地）`,
         roomsBeforeRoll,
     };
     core.usedCardIdsThisTurn = [...core.usedCardIdsThisTurn, cardId];

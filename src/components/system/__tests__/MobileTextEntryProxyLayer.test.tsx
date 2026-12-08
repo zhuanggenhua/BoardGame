@@ -374,6 +374,38 @@ describe('MobileTextEntryProxyLayer', () => {
         expect(proxyInput.style.backgroundColor).toBe('rgba(255, 248, 240, 0.98)');
     });
 
+    it('夜间平台代理从透明包装层后取得源面板的背景和输入文字颜色', async () => {
+        const root = document.documentElement;
+        root.dataset.homeEntryStyle = 'modern';
+        root.dataset.systemDisplayTheme = 'night';
+        const panel = document.createElement('div');
+        panel.style.backgroundColor = '#222529';
+        const input = document.createElement('input');
+        input.style.backgroundColor = 'transparent';
+        input.style.color = '#f1f2f4';
+        const wrapper = document.createElement('div');
+        wrapper.style.backgroundColor = 'rgba(0, 0, 0, .2)';
+        wrapper.appendChild(input);
+        panel.appendChild(wrapper);
+        document.body.appendChild(panel);
+
+        try {
+            render(<MobileTextEntryProxyLayer />);
+            await act(async () => {
+                input.focus();
+                fireEvent.focusIn(input);
+                await vi.advanceTimersByTimeAsync(60);
+            });
+
+            const proxy = screen.getByTestId('mobile-text-entry-proxy-input');
+            expect(proxy.style.backgroundColor).toBe('rgb(34, 37, 41)');
+            expect(proxy.style.color).toBe('rgb(241, 242, 244)');
+        } finally {
+            delete root.dataset.homeEntryStyle;
+            delete root.dataset.systemDisplayTheme;
+        }
+    });
+
     it('单行非表单代理输入默认使用 done enterKeyHint', async () => {
         const modalRoot = document.getElementById('modal-root');
         if (!modalRoot) throw new Error('missing modal root');

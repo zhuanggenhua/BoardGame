@@ -5,7 +5,7 @@ import { GameModeProvider, type GameMode } from '../../../contexts/GameModeConte
 import { ToastProvider, useToast } from '../../../contexts/ToastContext';
 import { TutorialProvider } from '../../../contexts/TutorialContext';
 import { EventStreamRollbackContext, type EventStreamRollbackValue } from '../../../engine/hooks/EventStreamRollbackContext';
-import { resetFxFrameClockForTests, type FxAnchorSnapshot, type FxBus, type FxEvent } from '../../../engine/fx';
+import { resetFxFrameClockForTests, useFxBus, type FxAnchorSnapshot, type FxBus, type FxEvent } from '../../../engine/fx';
 import { createInitialSystemState } from '../../../engine/pipeline';
 import { FLOW_COMMANDS } from '../../../engine/systems/FlowSystem';
 import type { GameBoardProps } from '../../../engine/transport/protocol';
@@ -36,9 +36,10 @@ import {
 } from '../ui/fxRenderers';
 import { ATTACK_DIE_SETTLED_TILT, ATTACK_DIE_SETTLED_TRANSFORM } from '../ui/attackDieGeometry';
 import { mageWarsFxRegistry } from '../ui/fxSetup';
+import { mapMageWarsEventToFx } from '../ui/eventFxMapper';
 import { MW_FX } from '../ui/fxCues';
 import { MAGE_WARS_FX_TIMING } from '../ui/fxTuning';
-import { MAGE_WARS_ARENA_FX_SURFACE_ID, useMageWarsGameEvents } from '../ui/useGameEvents';
+import { MAGE_WARS_ARENA_FX_SURFACE_ID, mageWarsObjectDamageKey, useMageWarsGameEvents } from '../ui/useGameEvents';
 
 vi.mock('react-i18next', () => ({
     initReactI18next: { type: '3rdParty', init: vi.fn() },
@@ -429,6 +430,60 @@ function createRecordingFxBus(ids: string[]): FxBus {
 }
 
 describe('MageWarsBoard FX wiring', () => {
+    it('maps a countered spell to both revealed card identities', () => {
+        const core = MageWarsDomain.setup(['0', '1'], fixedRandom);
+        const instruction = mapMageWarsEventToFx({
+            id: 1,
+            event: {
+                type: MAGE_WARS_EVENTS.SPELL_COUNTERED,
+                timestamp: 1,
+                payload: { responseCardId: 1901, responseObjectId: 'nullify', spellCardId: 3411, spellOwnerId: '1', manaCost: 5 },
+            },
+        }, core);
+        expect(instruction?.cue).toBe(MW_FX.SPELL_COUNTERED);
+        expect(instruction?.params).toMatchObject({ responseCardId: 1901, spellCardId: 3411 });
+        expect(mageWarsFxRegistry.resolve(MW_FX.SPELL_COUNTERED)).toBeDefined();
+    });
+    it('plays three strikes in sequence and releases their damage one strike at a time', async () => {
+        vi.useFakeTimers();
+        try {
+            const base = MageWarsDomain.setup(['0', '1'], fixedRandom);
+            const hydra = creatureObject('hydra-sequence', '0', 2906, '九头蛇', ARENA_ZONE_IDS.A2);
+            const target = creatureObject('hydra-target', '1', 2909, '目标', ARENA_ZONE_IDS.B2);
+            const before: MageWarsCore = { ...base, objects: { [hydra.id]: hydra, [target.id]: target } };
+            const after: MageWarsCore = { ...before, objects: { ...before.objects, [target.id]: { ...target, damage: 6 } } };
+            const entries = [1, 2, 3].flatMap((damage, index) => [
+                { id: index * 2 + 1, event: { type: MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_DECLARED, timestamp: 10, payload: {
+                    ownerId: '0', attackerObjectId: hydra.id, attackProfileId: 'attack-1', targetObjectId: target.id,
+                    targetZoneId: ARENA_ZONE_IDS.B2, diceResults: [damage], baseDamage: damage, strikeIndex: index, strikeCount: 3,
+                } } },
+                { id: index * 2 + 2, event: { type: 'DAMAGE_DEALT', timestamp: 10, payload: { targetId: target.id, amount: damage, actualDamage: damage } } },
+            ]);
+            const { result, rerender } = renderHook(({ currentG }) => {
+                const bus = useFxBus(mageWarsFxRegistry);
+                const visuals = useMageWarsGameEvents({ G: currentG, fxBus: bus });
+                return { bus, visuals };
+            }, { initialProps: { currentG: boardProps(before).G } });
+            act(() => rerender({ currentG: boardProps(after, '0', { eventStream: { entries, maxEntries: 200, nextId: 7 } }).G }));
+            await act(async () => {});
+            const key = mageWarsObjectDamageKey(target.id);
+            for (let index = 0; index < 3; index += 1) {
+                const effect = result.current.bus.getSnapshot?.().find((item) => item.cue === MW_FX.ATTACK_IMPACT);
+                expect(effect?.params?.strikeIndex).toBe(index);
+                act(() => result.current.visuals.onEffectImpact(effect!.id));
+                expect(result.current.visuals.damageBuffer.get(key, 6)).toBe([1, 3, 6][index]);
+                act(() => {
+                    result.current.visuals.onEffectComplete(effect!.id);
+                    result.current.bus.removeEffect(effect!.id);
+                    vi.advanceTimersByTime(300);
+                });
+            }
+            expect(result.current.bus.getSnapshot?.().filter((item) => item.cue === MW_FX.ATTACK_IMPACT)).toHaveLength(0);
+        } finally {
+            vi.useRealTimers();
+            resetFxFrameClockForTests();
+        }
+    });
     it.each([
         { type: MAGE_WARS_EVENTS.ATTACK_DECLARED, payload: { attackerId: '0', defenderId: '1', diceResults: [2, 2], baseDamage: 4 } },
         { type: MAGE_WARS_EVENTS.SPELL_ATTACK_ROLLED, payload: { playerId: '0', targetPlayerId: '1', spellCardId: 1710, diceResults: [2, 2], baseDamage: 4 } },
@@ -1400,7 +1455,6 @@ describe('MageWarsBoard FX wiring', () => {
             expect(attackDice.getAttribute('data-placement')).toBe('screen-center');
             expect(attackDice.getAttribute('data-overlay-layer')).toBe('screen');
             expect(attackDice.className).toContain('fixed');
-            expect(attackDice.className).toContain('inset-0');
             expect(attackDice.className).toContain('items-center');
             expect(attackDice.className).toContain('justify-center');
             expect(attackDice.className).not.toContain('absolute');
@@ -1497,12 +1551,7 @@ describe('MageWarsBoard FX wiring', () => {
             expect(attackDice.getAttribute('data-placement')).toBe('screen-center');
             expect(attackDice.getAttribute('data-overlay-layer')).toBe('screen');
             expect(attackDice.className).toContain('fixed');
-            expect(attackDice.className).toContain('inset-0');
             expect(attackDice.parentElement).toBe(document.body);
-            expect(attackDice.style.left).toBe('');
-            expect(attackDice.style.top).toBe('');
-            expect(attackDice.style.width).toBe('');
-            expect(attackDice.style.height).toBe('');
         } finally {
             view.unmount();
             viewport.remove();
@@ -1565,14 +1614,9 @@ describe('MageWarsBoard FX wiring', () => {
             expect(attackDice.getAttribute('data-placement')).toBe('screen-center');
             expect(attackDice.getAttribute('data-overlay-layer')).toBe('screen');
             expect(attackDice.className).toContain('fixed');
-            expect(attackDice.className).toContain('inset-0');
             expect(attackDice.className).toContain('items-center');
             expect(attackDice.className).toContain('justify-center');
             expect(attackDice.parentElement).toBe(document.body);
-            expect(attackDice.style.left).toBe('');
-            expect(attackDice.style.top).toBe('');
-            expect(attackDice.style.width).toBe('');
-            expect(attackDice.style.height).toBe('');
         } finally {
             view.unmount();
             viewport.remove();
@@ -1617,7 +1661,6 @@ describe('MageWarsBoard FX wiring', () => {
             expect(attackDice.getAttribute('data-placement')).toBe('screen-center');
             expect(attackDice.getAttribute('data-overlay-layer')).toBe('screen');
             expect(attackDice.className).toContain('fixed');
-            expect(attackDice.className).toContain('inset-0');
             expect(screen.getByTestId('mage-wars-fx-attack-dice-title')).toHaveTextContent(
                 rangeKind === 'melee' ? '近战攻击' : '远程攻击',
             );
@@ -1830,7 +1873,6 @@ describe('MageWarsBoard FX wiring', () => {
             expect(attackDice.getAttribute('data-placement')).toBe('screen-center');
             expect(attackDice.getAttribute('data-overlay-layer')).toBe('screen');
             expect(attackDice.className).toContain('fixed');
-            expect(attackDice.className).toContain('inset-0');
             expect(screen.getByTestId('mage-wars-fx-attack-dice-title')).toHaveTextContent('治疗');
             const healSummary = screen.getByTestId('mage-wars-fx-attack-dice-summary');
             expect(healSummary).toHaveAttribute('data-contrast', 'opaque');

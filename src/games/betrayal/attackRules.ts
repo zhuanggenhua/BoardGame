@@ -449,7 +449,7 @@ export function isAttackTargetInWeaponRange(
     return isBetrayalRoomInLineOfSight(core, actorRoomId, targetRoomId);
   }
   if (weaponEffect?.rangeKind === "same-or-adjacent-room") {
-    return resolveConnectedRoomIds(core.rooms, actorRoomId).has(targetRoomId);
+    return resolveConnectedRoomIds(core.rooms, actorRoomId, { includeSecretPassages: false }).has(targetRoomId);
   }
   return false;
 }
@@ -459,7 +459,7 @@ export function isDynamiteTargetRoom(
   actorRoomId: string,
   targetRoomId: string,
 ): boolean {
-  return actorRoomId === targetRoomId || resolveConnectedRoomIds(core.rooms, actorRoomId).has(targetRoomId);
+  return actorRoomId === targetRoomId || resolveConnectedRoomIds(core.rooms, actorRoomId, { includeSecretPassages: false }).has(targetRoomId);
 }
 
 export function resolveBetrayalAttackTargetPlayerIds(

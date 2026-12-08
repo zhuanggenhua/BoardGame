@@ -19,8 +19,9 @@ function buildMatchRoomOnlineOverlayBridgesModel(args: {
     gameId?: string;
     connection: MatchRoomOnlineConnectionStageAdapter;
     overlays: MatchRoomOnlineStageAdapter['overlays'];
+    hidePlatformHud?: boolean;
 }): MatchRoomOnlineOverlayBridgesModel {
-    const { matchId, gameId, connection, overlays } = args;
+    const { matchId, gameId, connection, overlays, hidePlatformHud } = args;
     const debug = overlays.debug;
 
     return {
@@ -42,7 +43,7 @@ function buildMatchRoomOnlineOverlayBridgesModel(args: {
                 matchStatusLoading: debug.matchStatusLoading,
             },
         },
-        hud: overlays.hud,
+        hud: hidePlatformHud ? null : overlays.hud,
     };
 }
 
@@ -138,12 +139,14 @@ export function buildMatchRoomOnlineBoardRuntimeModel(args: {
     matchId?: string;
     stage: MatchRoomOnlineStageAdapter;
     tLobby: MatchRoomLobbyTranslator;
+    hidePlatformHud?: boolean;
 }): MatchRoomOnlineBoardRuntimeModel | null {
     const {
         gameId,
         matchId,
         stage,
         tLobby,
+        hidePlatformHud,
     } = args;
 
     if (!stage.board || !matchId) {
@@ -169,6 +172,7 @@ export function buildMatchRoomOnlineBoardRuntimeModel(args: {
             gameId,
             connection: stage.connection,
             overlays: stage.overlays,
+            hidePlatformHud,
         }),
         seatBridge,
     };

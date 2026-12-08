@@ -1,0 +1,59 @@
+.platform-audio-controls {
+    border-color: var(--platform-ui-control-border);
+    color: var(--platform-ui-text);
+}
+
+.platform-audio-controls :is(span, svg, button, .audio-track-summary > div) {
+    color: var(--platform-ui-text);
+}
+
+.platform-audio-controls input[type='range'] {
+    height: 8px;
+    border: 1px solid var(--platform-ui-control-border);
+    border-radius: 0;
+    background: var(--platform-ui-hover);
+    accent-color: var(--platform-ui-lime);
+}
+
+.platform-audio-controls input[type='range']::-webkit-slider-thumb {
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    border: 2px solid var(--platform-ui-ink);
+    border-radius: 0;
+    background: var(--platform-ui-lime);
+}
+
+.platform-audio-controls input[type='range']::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--platform-ui-ink);
+    border-radius: 0;
+    background: var(--platform-ui-lime);
+}
+
+.platform-audio-controls .audio-now-playing,
+.platform-audio-controls .max-h-\[200px\] {
+    border: 1px solid var(--platform-ui-control-border);
+    border-radius: 0;
+    background: var(--platform-ui-surface);
+}
+
+.platform-audio-controls button {
+    border-radius: 0;
+    color: var(--platform-ui-text);
+    background: transparent;
+}
+
+.platform-audio-controls button:not(:disabled):is(:hover, :focus-visible) {
+    background: var(--platform-ui-hover);
+}
+
+.platform-audio-controls button:is([aria-pressed='true'], [data-playing='true']) {
+    color: var(--platform-ui-ink);
+    background: var(--platform-ui-lime);
+}
+
+.platform-audio-controls button:is([aria-pressed='true'], [data-playing='true']) :is(span, svg) {
+    color: var(--platform-ui-ink);
+}

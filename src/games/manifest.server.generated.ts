@@ -25,6 +25,8 @@ import manifest10 from './the-gang/manifest';
 import { engineConfig as engineConfig10 } from './the-gang/game';
 import manifest11 from './tictactoe/manifest';
 import { engineConfig as engineConfig11 } from './tictactoe/game';
+import manifest12 from './unmatched/manifest';
+import { engineConfig as engineConfig12 } from './unmatched/game';
 
 const entry0: GameServerManifestEntry = {
     manifest: manifest0,
@@ -86,6 +88,11 @@ const entry11: GameServerManifestEntry = {
     engineConfig: engineConfig11,
 };
 
+const entry12: GameServerManifestEntry = {
+    manifest: manifest12,
+    engineConfig: engineConfig12,
+};
+
 export const GAME_SERVER_MANIFEST: GameServerManifestEntry[] = [
     entry0,
     entry1,
@@ -99,6 +106,7 @@ export const GAME_SERVER_MANIFEST: GameServerManifestEntry[] = [
     entry9,
     entry10,
     entry11,
+    entry12,
 ];
 
 export const GAME_SERVER_MANIFEST_BY_ID: Record<string, GameServerManifestEntry> = Object.fromEntries(

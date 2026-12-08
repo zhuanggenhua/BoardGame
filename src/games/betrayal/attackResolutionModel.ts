@@ -104,20 +104,22 @@ export function resolveBetrayalHauntAttackCommandEvents(
                             dice,
                             total,
                             passed,
-                            monsterDamageOutcome: passed
+                            monsterDamageOutcome: passed && core.scenarioRuntime.mummy?.mummyMonsterId !== monster.id
                                 ? null
                                 : resolveBetrayalMonsterDamageOutcome(core, monster.id, {
                                     damageAmount: 4,
                                     damageTrait: 'speed',
+                                    sourceKind: 'dynamite',
                                 }),
                         };
                     });
                 const failedExplorerNames = explorerRolls.filter((roll) => !roll.passed).map((roll) => roll.displayName);
-                const failedMonsterNames = monsterRolls.filter((roll) => !roll.passed).map((roll) => roll.monsterName);
+                const failedMonsterNames = monsterRolls.filter((roll) => !roll.passed && roll.monsterDamageOutcome?.kind !== 'resisted').map((roll) => roll.monsterName);
+                const resistedNames = monsterRolls.filter((roll) => roll.monsterDamageOutcome?.kind === 'resisted').map((roll) => roll.monsterName);
                 const failedNames = [...failedExplorerNames, ...failedMonsterNames];
-                const resultText = failedNames.length > 0
+                const resultText = (failedNames.length > 0
                     ? `${failedNames.join('、')}速度检定失败，需承受 4 点物理伤害`
-                    : '所有人速度检定均为 4+，无人受伤';
+                    : '无人受到炸药伤害') + (resistedNames.length ? `；${resistedNames.join('、')}不受炸药伤害` : '');
                 return [{
                     type: 'DYNAMITE_ATTACK_RESOLVED',
                     payload: {

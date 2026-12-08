@@ -296,7 +296,7 @@ function ConfigCardPreviewButton({
     return <div className="flex h-[36px] w-[56px] items-center justify-center rounded-[3px] border border-red-700/45 bg-red-950/20 text-red-900" title={missingLabel}><ImageOff aria-hidden="true" className="h-4 w-4" /></div>;
   }
   return (
-    <button type="button" className="group relative h-[36px] w-[56px] overflow-hidden rounded-[3px] border border-[#8f6642]/42 bg-[#2c1d14] shadow-[0_3px_8px_rgba(63,38,20,0.12)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3f2718]/40" onClick={() => onMagnify(row)} data-testid="summonerwars-config-card-preview" aria-label={magnifyLabel} title={magnifyLabel}>
+    <button type="button" className="group relative h-[36px] w-[56px] overflow-hidden rounded-[3px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] shadow-[0_3px_8px_rgba(63,38,20,0.12)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3f2718]/40" onClick={() => onMagnify(row)} data-testid="summonerwars-config-card-preview" aria-label={magnifyLabel} title={magnifyLabel}>
       <CardPreview previewRef={row.previewRef} className="h-full w-full" title={row.name} />
       <span className="absolute inset-0 flex items-center justify-center bg-black/0 text-white opacity-0 transition group-hover:bg-black/30 group-hover:opacity-100"><Maximize2 aria-hidden="true" className="h-4 w-4" /></span>
     </button>
@@ -368,11 +368,11 @@ export const SummonerWarsConfigReview = () => {
         onBack={() => navigate('/')}
         filters={(
           <>
-            <select value={factionFilter} onChange={(event) => setFactionFilter(event.target.value)} className="h-10 rounded-[4px] border border-[#8f6642]/40 bg-[#fff6df] px-3 text-sm font-bold text-[#301a0e] outline-none focus:ring-2 focus:ring-[#6b4328]/20" data-testid="summonerwars-config-faction-filter">
+            <select value={factionFilter} onChange={(event) => setFactionFilter(event.target.value)} className="h-10 rounded-[4px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] px-3 text-sm font-bold text-[var(--platform-ui-text)] outline-none focus:ring-2 focus:ring-[#6b4328]/20" data-testid="summonerwars-config-faction-filter">
               <option value="all">{t('configReview.filters.allFactions')}</option>
               {FACTION_CATALOG.filter((faction) => faction.selectable !== false).map((faction) => <option key={faction.id} value={faction.id}>{t(`factions.${faction.id}`)}</option>)}
             </select>
-            <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value as 'all' | SummonerWarsConfigReviewType)} className="h-10 rounded-[4px] border border-[#8f6642]/40 bg-[#fff6df] px-3 text-sm font-bold text-[#301a0e] outline-none focus:ring-2 focus:ring-[#6b4328]/20" data-testid="summonerwars-config-type-filter">
+            <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value as 'all' | SummonerWarsConfigReviewType)} className="h-10 rounded-[4px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] px-3 text-sm font-bold text-[var(--platform-ui-text)] outline-none focus:ring-2 focus:ring-[#6b4328]/20" data-testid="summonerwars-config-type-filter">
               {TYPE_FILTERS.map((type) => <option key={type} value={type}>{t(`configReview.types.${type}`)}</option>)}
             </select>
           </>

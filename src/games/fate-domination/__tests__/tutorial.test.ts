@@ -213,7 +213,7 @@ it.each(['workshop','shinto'])('后续手动部署到 %s 后沿真实局面完�
                 if(state.sys.tutorial.step?.id===pending.id)send('SYS_TUTORIAL_NEXT',{reason:pending.autoAdvanceAfterAi===false?'manual':'auto'});
             }
             expect(state.sys.tutorial.step?.hideOverlay, `${target} 分支自动步骤后应显示可回退教程: ${JSON.stringify(state.sys.tutorial.step)}`).not.toBe(true);
-            if(target==='workshop') expect(state.sys.tutorial.step?.content).toBe('你不在深山町，仍需结算这个战场。');
+            if(target==='workshop') expect(state.sys.tutorial.step?.content).toContain('结束战斗阶段后，将按深山町、新都、侦察顺序自动结算战力与战果。');
             send('SYS_TUTORIAL_PREVIOUS',{});
             expect(state.sys.tutorial.step?.id).toBe(step.id);
             expect(state.core.players['0'].locationId).toBeNull();

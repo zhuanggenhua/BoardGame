@@ -24,6 +24,7 @@ import type { AiDifficultyLevel, AiSeatController } from '../../engine/ai';
 import {
     DEFAULT_AI_MINIMUM_ACTION_DELAY_MS,
     DEFAULT_LOCAL_AI_DIFFICULTY,
+    getAiSeatIds,
     isManualSetupSelectionEnabledForSeat,
     normalizeAiMinimumActionDelayMs,
     createDefaultLocalMatchPreferences,
@@ -155,20 +156,23 @@ function fillNonOwnerSeatsWithAi(args: {
     onlyMissingSeats?: boolean;
 }): Record<string, AiSeatController> {
     const nextControllers = forceHumanOwnerSeat({ ...args.seatControllers });
+    const maxAiSeats = args.gameManifest.ai?.maxAiSeats ?? args.numPlayers - 1;
+    const existingAiSeats = new Set(getAiSeatIds(nextControllers)
+        .filter(id => Number(id) < args.numPlayers).slice(0, maxAiSeats));
     for (let index = 1; index < args.numPlayers; index += 1) {
         const playerId = String(index);
         const currentController = nextControllers[playerId];
-        if (args.onlyMissingSeats && currentController) {
+        if (existingAiSeats.has(playerId)) continue;
+        if (existingAiSeats.size >= maxAiSeats) {
+            nextControllers[playerId] = { type: 'human' };
             continue;
         }
-        nextControllers[playerId] = currentController?.type && currentController.type !== 'human'
-            ? currentController
-            : getEnabledAiController(
-                args.gameManifest,
-                args.difficulty,
-                args.manualFactionSelection,
-                args.minimumActionDelayMs,
-            );
+        if (args.onlyMissingSeats && currentController?.type === 'human') {
+            continue;
+        }
+        const controller = getEnabledAiController(args.gameManifest, args.difficulty, args.manualFactionSelection, args.minimumActionDelayMs);
+        nextControllers[playerId] = controller;
+        if (controller.type !== 'human') existingAiSeats.add(playerId);
     }
     return nextControllers;
 }
@@ -441,6 +445,7 @@ export const CreateRoomModal = ({
     const [aiMinimumActionDelayMs, setAiMinimumActionDelayMs] = useState(DEFAULT_AI_MINIMUM_ACTION_DELAY_MS);
     const [manualFactionSelection, setManualFactionSelection] = useState(false);
     const [seatControllers, setSeatControllers] = useState<Record<string, AiSeatController>>({});
+    const atAiLimit = countAiSeats(seatControllers, numPlayers) >= (gameManifest.ai?.maxAiSeats ?? numPlayers - 1);
     const [setupSelections, setSetupSelections] = useState<GameSetupSelections>(() => defaultSetupSelections);
 
     const currentPlayerOptions = useMemo(
@@ -630,6 +635,9 @@ export const CreateRoomModal = ({
         setSeatControllers((current) => {
             const nextControllers = forceHumanOwnerSeat({ ...current });
             const currentController = nextControllers[playerId];
+            if (currentController?.type === 'human' && countAiSeats(nextControllers, numPlayers) >= (gameManifest.ai?.maxAiSeats ?? numPlayers - 1)) {
+                return current;
+            }
             nextControllers[playerId] = currentController?.type === 'human'
                 ? getEnabledAiController(
                     gameManifest,
@@ -992,7 +1000,7 @@ export const CreateRoomModal = ({
                                                                     key={playerId}
                                                                     type="button"
                                                                     onClick={() => handleToggleAiSeat(playerId)}
-                                                                    disabled={isOwnerSeat}
+                                                                    disabled={isOwnerSeat || (!isAiSeat && atAiLimit)}
                                                                     aria-pressed={isOwnerSeat ? false : isAiSeat}
                                                                     className={`${isCompactHomeV2Layout ? 'rounded-[4px] px-[7px] py-[3px] text-[7.2px]' : 'rounded-[8px] px-3 py-1.5 text-xs'} border font-bold transition-all ${
                                                                         isOwnerSeat
@@ -1075,7 +1083,7 @@ export const CreateRoomModal = ({
                                     <div className="absolute bottom-2 left-2 h-3 w-3 border-b border-l border-parchment-card-border/60" />
                                     <div className="absolute bottom-2 right-2 h-3 w-3 border-b border-r border-parchment-card-border/60" />
                                 </>}
-                                {!isClassicStyle && <button type="button" className="platform-room-close" onClick={onClose}
+                                {!isClassicStyle && <button type="button" className="platform-room-close platform-ui-btn platform-ui-btn--surface" onClick={onClose}
                                     disabled={isLoading} aria-label={t('actions.cancel')} data-testid="create-room-cancel-button">×</button>
                                 }
                             <div className={isClassicStyle ? 'relative z-10 shrink-0 p-6 pb-4' : 'platform-room-heading'}>
@@ -1142,7 +1150,7 @@ export const CreateRoomModal = ({
                                                     type="button"
                                                     onClick={() => handlePlayerCountChange(count)}
                                                     aria-pressed={numPlayers === count}
-                                                    className={`cursor-pointer rounded-[6px] px-4 py-2 text-sm font-bold transition-all ${
+                                                    className={`platform-ui-chip cursor-pointer rounded-[6px] px-4 py-2 text-sm font-bold transition-all ${
                                                         numPlayers === count
                                                             ? 'bg-parchment-base-text text-parchment-card-bg border border-parchment-base-text'
                                                             : 'bg-parchment-card-bg text-black border border-parchment-card-border/30 hover:bg-parchment-base-bg'
@@ -1196,7 +1204,7 @@ export const CreateRoomModal = ({
                                             type="button"
                                             onClick={handleToggleAiEnabled}
                                             aria-pressed={enableAi}
-                                            className={`flex w-full items-center justify-between gap-3 rounded-[6px] border px-3 py-2 text-left transition-colors cursor-pointer ${
+                                            className={`platform-ui-chip flex w-full items-center justify-between gap-3 rounded-[6px] border px-3 py-2 text-left transition-colors cursor-pointer ${
                                                 enableAi
                                                     ? (isClassicStyle ? 'border-emerald-700/20 bg-emerald-50/60' : 'border-[#0b0c0e] bg-[#d5ff00]')
                                                     : 'border-parchment-card-border/30 bg-parchment-base-bg/35 hover:bg-parchment-base-bg/60'
@@ -1231,7 +1239,7 @@ export const CreateRoomModal = ({
                                                                     type="button"
                                                                     onClick={() => handleDifficultyChange(difficulty)}
                                                                         aria-pressed={active}
-                                                                        className={`rounded-[4px] border px-3 py-1.5 text-xs font-bold transition-all ${
+                                                                        className={`platform-ui-chip rounded-[4px] border px-3 py-1.5 text-xs font-bold transition-all ${
                                                                             active
                                                                                 ? (isClassicStyle ? 'cursor-pointer border-emerald-600 bg-emerald-600 text-white shadow-sm' : 'cursor-pointer border-[#0b0c0e] bg-[#d5ff00] text-[#0b0c0e] shadow-[1px_1px_0_#111214]')
                                                                                 : 'cursor-pointer border-parchment-card-border/30 bg-parchment-card-bg text-black hover:bg-parchment-base-bg'
@@ -1290,9 +1298,9 @@ export const CreateRoomModal = ({
                                                                 key={playerId}
                                                                 type="button"
                                                                 onClick={() => handleToggleAiSeat(playerId)}
-                                                                disabled={isOwnerSeat}
+                                                                disabled={isOwnerSeat || (!isAiSeat && atAiLimit)}
                                                                 aria-pressed={isOwnerSeat ? false : isAiSeat}
-                                                                className={`rounded-[4px] border px-3 py-1.5 text-xs font-bold transition-all ${
+                                                                className={`platform-ui-chip rounded-[4px] border px-3 py-1.5 text-xs font-bold transition-all ${
                                                                     isOwnerSeat
                                                                         ? 'cursor-not-allowed border-parchment-card-border/25 bg-parchment-base-bg/55 text-neutral-600/80'
                                                                         : isAiSeat
@@ -1332,7 +1340,7 @@ export const CreateRoomModal = ({
                                 <button
                                     type="button"
                                     onClick={handleConfirm}
-                                    className="flex-1 cursor-pointer rounded-[6px] bg-parchment-base-text px-4 py-2.5 font-bold text-parchment-card-bg transition-all hover:bg-parchment-brown disabled:opacity-50"
+                                    className="platform-ui-btn platform-ui-btn--lime-3d flex-1 cursor-pointer rounded-[6px] bg-parchment-base-text px-4 py-2.5 font-bold text-parchment-card-bg transition-all hover:bg-parchment-brown disabled:opacity-50"
                                     disabled={isLoading}
                                     data-testid="create-room-confirm-button"
                                 >

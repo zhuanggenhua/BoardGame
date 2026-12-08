@@ -5,9 +5,8 @@ import { useModalStack } from '../../contexts/ModalStackContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { FabMenu, type FabAction } from './FabMenu';
-import '../home/platform-display-theme.css';
 import { PlatformAudioSettings } from './PlatformAudioSettings';
-import { isHomeEntryRoute } from '../../lib/homeV2Routing';
+import { isPlatformUiRoute } from './platformRouteThemeState';
 import { MessageSquare, Settings, MessageSquareWarning, Maximize, Minimize, Download, RefreshCw, Moon, Sun } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import type { AndroidLiveUpdateActivityState } from '../../lib/mobile/androidLiveUpdates';
@@ -63,6 +62,7 @@ export const GlobalHUD = ({ feedbackGameOptions = [] }: GlobalHUDProps) => {
     // 根据路由判断主题
     const isGamePage = location.pathname.startsWith('/play/');
     const shouldHideHud = shouldHideOnRoute(location.pathname);
+    const isPlatformRoute = isPlatformUiRoute(location.pathname);
 
     const isDark = displayTheme === 'night';
 
@@ -184,8 +184,8 @@ export const GlobalHUD = ({ feedbackGameOptions = [] }: GlobalHUDProps) => {
 
 
     useEffect(() => {
-        applySystemDisplayThemeToDocument(displayTheme);
-    }, [displayTheme]);
+        if (!isPlatformRoute) applySystemDisplayThemeToDocument(displayTheme);
+    }, [displayTheme, isPlatformRoute]);
 
     useEffect(() => {
         return subscribeSystemDisplayThemeChange((nextTheme) => {
@@ -223,7 +223,7 @@ export const GlobalHUD = ({ feedbackGameOptions = [] }: GlobalHUDProps) => {
             if (event.key !== 'Escape') return;
             event.preventDefault(); event.stopPropagation(); closeSettings();
         }}>
-            <PlatformAudioSettings isDark={false}/>
+            <PlatformAudioSettings isDark={isPlatformRoute && isDark}/>
         </div>;
         }
 
@@ -313,13 +313,13 @@ export const GlobalHUD = ({ feedbackGameOptions = [] }: GlobalHUDProps) => {
     return (
         <>
             <FabMenu
-                className={isHomeEntryRoute(location.pathname) ? 'platform-global-fab' : undefined}
+                className={isPlatformRoute ? 'platform-global-fab' : undefined}
                 key={`global-hud-${location.pathname}`}
-                isDark={false}
-                variant={isHomeEntryRoute(location.pathname) ? 'platform' : 'classic'}
+                isDark={isPlatformRoute && isDark}
+                variant={isPlatformRoute ? 'platform' : 'classic'}
                 items={items}
                 position="bottom-right"
-                movePanelsWithMenu={isHomeEntryRoute(location.pathname)}
+                movePanelsWithMenu={isPlatformRoute}
                 zIndex={GLOBAL_HUD_FAB_Z_INDEX}
             />
 

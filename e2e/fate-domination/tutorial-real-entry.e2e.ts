@@ -542,12 +542,11 @@ test('Fate 正式教程：真实开局、所有学员命令、自动他席、恢
       await page.getByRole('button',{name:`部署到魔术工房第${alternative.payload.deploymentSlot+1}点位`}).click();
       await expect.poll(async()=>(await state(page)).core.players['0'].locationId).toBe('workshop');
        await expect.poll(async()=>(await state(page)).sys.tutorial.step?.fateCommand,{
-        message:'替代部署后的自动行动完成后，应进入学员的战场结算提示',timeout:20000,
-       }).toMatchObject({type:'RESOLVE_LOCATION',payload:{locationId:payload.locationId}});
+        message:'替代部署后的自动行动完成后，应进入学员的自动战场结算提示',timeout:20000,
+       }).toMatchObject({type:'ADVANCE_PHASE',payload:{}});
       const alternativeStep=(await state(page)).sys.tutorial.step;
-       await expect(page.getByTestId('tutorial-overlay-card')).toContainText('你不在');
-       await expect(page.getByTestId('tutorial-overlay-card')).toContainText('仍需结算这个战场');
-       await capture('battle-other-location','选择工房后仍需结算其他战场，说明与返回入口可见');
+       await expect(page.getByTestId('tutorial-overlay-card')).toContainText('结束战斗阶段后，将按深山町、新都、侦察顺序自动结算战力与战果');
+       await capture('battle-other-location','选择工房后自动结算其他战场，说明与返回入口可见');
        const previous=page.getByTestId('tutorial-previous-button');
        await expect(previous).toBeVisible();
        await expect(previous).toBeEnabled();

@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { ExternalLink, Star, ThumbsUp } from 'lucide-react';
+import { PLATFORM_POP_SPRING } from '../common/ui/motion';
 import type { GameConfig } from '../../config/games.config';
 import { useCoarsePointer } from '../../hooks/ui/useCoarsePointer';
 import { useMobileViewport } from '../../hooks/ui/useMobileViewport';
@@ -37,6 +39,7 @@ export function PlatformGameCard({ game, mode, favorite, favoritePending, onOpen
     const { t } = useTranslation(['lobby', 'common']);
     const mobile = useMobileViewport();
     const coarse = useCoarsePointer();
+    const reduced = useReducedMotion();
     const [pressed, setPressed] = useState(false);
     const title = resolveGameDisplayName(game, t);
     const description = resolveGameDescription(game, t);
@@ -50,7 +53,7 @@ export function PlatformGameCard({ game, mode, favorite, favoritePending, onOpen
     const quickJumpText = t('platform.externalGamePage.quickJump', { defaultValue: '快速跳转' });
     const nativeQuickJump = Boolean(quickJumpUrl && canOpenExternalBrowser(quickJumpUrl));
     return <article className={`platform-game-card${(visiblePlayerCounts || external) ? ' has-presence' : ''}${quickJumpUrl ? ' has-quick-jump' : ''}`} data-game-id={game.id} data-pressed={mobile && pressed || undefined}>
-        {onLike && <div className="platform-game-like-wrap"><button type="button" className="platform-game-like" aria-pressed={liked} aria-label={`${liked ? '取消点赞' : '点赞'}：${title}`} onClick={() => onLike(game.id, !liked)}><ThumbsUp size={16} aria-hidden="true" /><span className="platform-game-like-count">{likeCount}</span></button></div>}
+        {onLike && <div className="platform-game-like-wrap"><button type="button" className="platform-game-like" aria-pressed={liked} aria-label={`${liked ? '取消点赞' : '点赞'}：${title}`} onClick={() => onLike(game.id, !liked)}><motion.span className="inline-flex items-center" initial={false} animate={reduced ? undefined : liked ? { scale: [1, 1.28, 0.94, 1], rotate: [0, -8, 4, 0] } : { scale: 1, rotate: 0 }} transition={PLATFORM_POP_SPRING}><ThumbsUp size={16} aria-hidden="true" /></motion.span><span className="platform-game-like-count">{likeCount}</span></button></div>}
         <div className="platform-game-surface">
             <button type="button" className="platform-game-open" aria-label={title}
                 onPointerDown={event => {
@@ -88,7 +91,9 @@ export function PlatformGameCard({ game, mode, favorite, favoritePending, onOpen
             {mode === 'discover' && !coarse && <button type="button" className="platform-game-favorite" disabled={favoritePending} aria-pressed={favorite}
                 aria-label={t(favorite ? 'platform.removeFavorite' : 'platform.addFavorite', { game: title, defaultValue: favorite ? `移出收藏：${title}` : `收藏：${title}` })}
                 onClick={() => onFavorite(game.id, !favorite)}>
-                <Star aria-hidden="true" size={18} fill={favorite ? 'currentColor' : 'none'} />
+                <motion.span className="inline-flex items-center" initial={false} animate={reduced ? undefined : favorite ? { scale: [1, 1.32, 0.92, 1], rotate: [0, -10, 6, 0] } : { scale: 1, rotate: 0 }} transition={PLATFORM_POP_SPRING}>
+                    <Star aria-hidden="true" size={18} fill={favorite ? 'currentColor' : 'none'} />
+                </motion.span>
             </button>}
             {mode === 'discover' && coarse && favorite && <span className="platform-game-favorite-marker" aria-label={t('platform.favorited', { defaultValue: '已收藏' })}>
                 <Star aria-hidden="true" size={22} fill="currentColor" />

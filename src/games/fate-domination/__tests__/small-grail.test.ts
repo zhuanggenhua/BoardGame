@@ -3,7 +3,6 @@ import { createInitialSystemState, createSeededRandom, executePipeline } from '.
 import type { Command } from '../../../engine/types';
 import { FATE_MASTER_BY_ID, FATE_SERVANT_BY_ID, FATE_SITUATIONS } from '../data';
 import { FateDominationDomain } from '../domain';
-import { FATE_BATTLE_LOCATION_ORDER } from '../domain/types';
 import { engineConfig } from '../game';
 
 function playRound(faceDownIds: string[], mana = 5, closedSkill = false, useSeal = false) {
@@ -35,15 +34,11 @@ function playRound(faceDownIds: string[], mana = 5, closedSkill = false, useSeal
     if (closedSkill) expect(state.core.players['0'].activeSkills).not.toContain('sc_gilles_np:0');
     if (useSeal) submit({ type: 'USE_COMMAND_SPELL', playerId: '0', payload: { effect: 'mana' } });
     submit({ type: 'PASS_ACTION', playerId: '0', payload: {} });
-    for (let i = 0; i < playerIds.length && !state.core.battleResolution; i++) {
-        submit({ type: 'ADVANCE_PHASE', playerId: state.core.currentPlayerId, payload: {} });
-    }
-    expect(state.core.battleResolution).toBeDefined();
-    for (const locationId of FATE_BATTLE_LOCATION_ORDER.slice(0, -1)) {
-        submit({ type: 'RESOLVE_LOCATION', playerId: state.core.currentPlayerId, payload: { locationId } });
-    }
     const before = state.core.players['0'].mana;
-    const events = submit({ type: 'RESOLVE_LOCATION', playerId: state.core.currentPlayerId, payload: { locationId: 'recon' } });
+    let events: ReturnType<typeof submit> = [];
+    for (let i = 0; i < playerIds.length && state.core.round === 1; i++) {
+        events = submit({ type: 'ADVANCE_PHASE', playerId: state.core.currentPlayerId, payload: {} });
+    }
     return { before, after: state.core.players['0'].mana, nextSituationMana: state.core.situation.printedMana ?? 0, events, state };
 }
 

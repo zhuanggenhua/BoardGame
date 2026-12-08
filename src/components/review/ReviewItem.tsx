@@ -45,8 +45,8 @@ export const ReviewItem = ({ review, isMine, onDelete }: ReviewItemProps) => {
                     {isMine && onDelete && (
                         <button
                             onClick={onDelete}
-                            className="p-1 text-parchment-light-text/30 hover:text-red-500/70 transition-colors"
-                            title={t('form.delete')}
+                            className="platform-ui-btn platform-ui-btn--surface p-1 text-parchment-light-text/30 hover:text-red-500/70 transition-colors"
+                            title={t('form.delete')} aria-label={t('form.delete')}
                         >
                             <Trash2 size={12} />
                         </button>

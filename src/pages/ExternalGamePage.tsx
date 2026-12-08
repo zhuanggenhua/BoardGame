@@ -15,6 +15,7 @@ import { NativeExternalRoomGame } from '../components/external/NativeExternalRoo
 import { ExternalRoomSession } from '../components/external/ExternalRoomSession';
 import { NativeExternalRoomSession } from '../components/external/NativeExternalRoomSession';
 import { GameHUD } from '../components/game/framework/widgets/GameHUD';
+import { PlatformButton } from '../components/common/ui';
 import './external-game-page.css';
 
 function safeReturnPath(value: string | null) {
@@ -80,7 +81,7 @@ function ExternalGameLaunch() {
         navigate(returnPath);
     };
     if (!liveSession && (game.isPending || (item?.webZipName && game.isSuccess && !ready))) return <main className="external-game-message" role="status">{t('platform.externalGamePage.loading')}</main>;
-    if ((!liveSession && game.isError) || !item) return <main className="external-game-message"><p role="alert">{t('platform.externalGamePage.loadFailed', { message: game.error instanceof Error ? game.error.message : t('platform.retry') })}</p><button onClick={() => void game.refetch()}>{t('platform.retry')}</button><button onClick={leave}>{t('platform.externalGamePage.back')}</button></main>;
+    if ((!liveSession && game.isError) || !item) return <main className="external-game-message"><p role="alert">{t('platform.externalGamePage.loadFailed', { message: game.error instanceof Error ? game.error.message : t('platform.retry') })}</p><PlatformButton onClick={() => void game.refetch()}>{t('platform.retry')}</PlatformButton><PlatformButton onClick={leave}>{t('platform.externalGamePage.back')}</PlatformButton></main>;
     if (!preview && !canEmbed) return <main className="external-game-message" role="status">{t('platform.externalGamePage.openingDetails')}</main>;
     return <main className="external-page">
         {!playing && <div className="external-details">

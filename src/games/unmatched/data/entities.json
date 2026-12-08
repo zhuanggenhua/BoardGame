@@ -1,0 +1,295 @@
+{
+  "entities": [
+    {
+      "originalType": "duel.canis.data.Heroes.Beowulf.Beowulf",
+      "attributes": {
+        "Health": 17,
+        "Move": 2,
+        "Copies": 1,
+        "Set": 203,
+        "EntityType": 2,
+        "AttackType": 1
+      }
+    },
+    {
+      "originalType": "duel.canis.data.Heroes.Beowulf.Wiglaf",
+      "attributes": {
+        "Health": 9,
+        "Move": 2,
+        "Copies": 1,
+        "Set": 203,
+        "EntityType": 3,
+        "AttackType": 1
+      }
+    },
+    {
+      "originalType": "duel.canis.data.Heroes.Alice.Alice",
+      "attributes": {
+        "Health": 13,
+        "Move": 2,
+        "Copies": 1,
+        "Set": 201,
+        "EntityType": 2,
+        "AttackType": 1
+      }
+    },
+    {
+      "originalType": "duel.canis.data.Heroes.Alice.TheJabberwock",
+      "attributes": {
+        "Health": 8,
+        "Move": 2,
+        "Copies": 1,
+        "Set": 201,
+        "EntityType": 3,
+        "AttackType": 1
+      }
+    },
+    {
+      "originalType": "duel.canis.data.Heroes.SherlockHolmes.ClueToken",
+      "attributes": {
+        "Set": 3,
+        "EntityType": 8
+      }
+    },
+    {
+      "originalType": "duel.canis.data.Heroes.SherlockHolmes.DrWatson",
+      "attributes": {
+        "Health": 8,
+        "Move": 2,
+        "Copies": 1,
+        "Set": 223,
+        "EntityType": 3,
+        "AttackType": 2
+      }
+    },
+    {
+      "originalType": "duel.canis.data.Heroes.SherlockHolmes.SherlockHolmes",
+      "attributes": {
+        "Health": 16,
+        "Move": 2,
+        "Copies": 1,
+        "Set": 223,
+        "EntityType": 2,
+        "AttackType": 1
+      }
+    },
+    {
+      "originalType": "duel.canis.data.Heroes.Sinbad.Sinbad",
+      "attributes": {
+        "Health": 15,
+        "Move": 2,
+        "Copies": 1,
+        "Set": 224,
+        "EntityType": 2,
+        "AttackType": 1
+      }
+    },
+    {
+      "originalType": "duel.canis.data.Heroes.Sinbad.ThePorter",
+      "attributes": {
+        "Health": 6,
+        "Move": 2,
+        "Copies": 1,
+        "Set": 224,
+        "EntityType": 3,
+        "AttackType": 1
+      }
+    },
+    {
+      "originalType": "duel.canis.data.Heroes.RobinHood.Outlaw",
+      "attributes": {
+        "Health": 1,
+        "Move": 2,
+        "Copies": 4,
+        "Set": 222,
+        "EntityType": 3,
+        "AttackType": 1
+      }
+    },
+    {
+      "originalType": "duel.canis.data.Heroes.RobinHood.RobinHood",
+      "attributes": {
+        "Health": 13,
+        "Move": 2,
+        "Copies": 1,
+        "Set": 222,
+        "EntityType": 2,
+        "AttackType": 2
+      }
+    },
+    {
+      "originalType": "duel.canis.data.Heroes.MuhammadAli.MuhammadAli",
+      "attributes": {
+        "Health": 16,
+        "Move": 3,
+        "Copies": 1,
+        "Set": 218,
+        "EntityType": 2,
+        "AttackType": 1
+      }
+    },
+    {
+      "originalType": "duel.canis.data.Heroes.Medusa.Harpy",
+      "attributes": {
+        "Health": 1,
+        "Move": 3,
+        "Copies": 3,
+        "Set": 217,
+        "EntityType": 3,
+        "AttackType": 1
+      }
+    },
+    {
+      "originalType": "duel.canis.data.Heroes.Medusa.Medusa",
+      "attributes": {
+        "Health": 16,
+        "Move": 3,
+        "Copies": 1,
+        "Set": 217,
+        "EntityType": 2,
+        "AttackType": 2
+      }
+    },
+    {
+      "originalType": "duel.canis.data.Heroes.LittleRed.LittleRed",
+      "attributes": {
+        "Health": 14,
+        "Move": 2,
+        "Copies": 1,
+        "Set": 216,
+        "EntityType": 2,
+        "AttackType": 1
+      }
+    },
+    {
+      "originalType": "duel.canis.data.Heroes.LittleRed.TheHuntsman",
+      "attributes": {
+        "Health": 9,
+        "Move": 2,
+        "Copies": 1,
+        "Set": 216,
+        "EntityType": 3,
+        "AttackType": 2
+      }
+    },
+    {
+      "originalType": "duel.canis.data.Heroes.KingArthur.KingArthur",
+      "attributes": {
+        "Health": 18,
+        "Move": 2,
+        "Copies": 1,
+        "Set": 215,
+        "EntityType": 2,
+        "AttackType": 1
+      }
+    },
+    {
+      "originalType": "duel.canis.data.Heroes.KingArthur.Merlin",
+      "attributes": {
+        "Health": 7,
+        "Move": 2,
+        "Copies": 1,
+        "Set": 215,
+        "EntityType": 3,
+        "AttackType": 2
+      }
+    },
+    {
+      "originalType": "duel.canis.data.Heroes.JekyllAndHyde.DrJekyll",
+      "attributes": {
+        "Health": 16,
+        "Move": 2,
+        "Copies": 1,
+        "Set": 207,
+        "EntityType": 2,
+        "AttackType": 1
+      }
+    },
+    {
+      "originalType": "duel.canis.data.Heroes.JekyllAndHyde.MrHyde",
+      "attributes": {
+        "Health": 16,
+        "Move": 2,
+        "Copies": 1,
+        "Set": 207,
+        "EntityType": 2,
+        "AttackType": 1
+      }
+    },
+    {
+      "originalType": "duel.canis.data.Heroes.InvisibleMan.InvisibleMan",
+      "attributes": {
+        "Health": 15,
+        "Move": 2,
+        "Copies": 1,
+        "Set": 213,
+        "EntityType": 2,
+        "AttackType": 1
+      }
+    },
+    {
+      "originalType": "duel.canis.data.Heroes.Dracula.Dracula",
+      "attributes": {
+        "Health": 13,
+        "Move": 2,
+        "Copies": 1,
+        "Set": 208,
+        "EntityType": 2,
+        "AttackType": 1
+      }
+    },
+    {
+      "originalType": "duel.canis.data.Heroes.Dracula.Sister",
+      "attributes": {
+        "Health": 1,
+        "Move": 2,
+        "Copies": 3,
+        "Set": 208,
+        "EntityType": 3,
+        "AttackType": 1
+      }
+    },
+    {
+      "originalType": "duel.canis.data.Heroes.BruceLee.BruceLee",
+      "attributes": {
+        "Health": 14,
+        "Move": 3,
+        "Copies": 1,
+        "Set": 206,
+        "EntityType": 2,
+        "AttackType": 1
+      }
+    },
+    {
+      "originalType": "duel.canis.data.Heroes.Bigfoot.Bigfoot",
+      "attributes": {
+        "Health": 16,
+        "Move": 3,
+        "Copies": 1,
+        "Set": 204,
+        "EntityType": 2,
+        "AttackType": 1
+      }
+    },
+    {
+      "originalType": "duel.canis.data.Heroes.Bigfoot.TheJackalope",
+      "attributes": {
+        "Health": 6,
+        "Move": 3,
+        "Copies": 1,
+        "Set": 204,
+        "EntityType": 3,
+        "AttackType": 1
+      }
+    }
+  ],
+  "sourceSha256": {
+    "unit-native-int-candidates.json": "c383d8650715bf815eb6bcd58883055aba9d3b7bd56787f12194cc8c3aa14b03",
+    "unit-int-pseudo-comparison.json": "5aff8e67f33e0b2af46c4ba3c4c9034993a8cad4aed782122e7c552f80ace7b4",
+    "unit-native-enum-candidates.json": "0358eef6aa7d0a7e4f4a70f7163aff28c75e9d57624fabca1e17a829897dc5e6",
+    "unit-enum-pseudo-comparison.json": "44e416cabd6315b7ec283b09067a6569be67b36bf7550292740a49ac7cffb413",
+    "units-expanded-verification.json": "0f1d41cfee7cb191351d6b73e58b70140a8f15f3d9952bac04167761d3fd167e",
+    "static-attribute-fields.json": "d0db03177e414244a93c4c5e6fa64b373da27d46b023540cccb280720466d159",
+    "fighter-field-verification.json": "94b2a63eff9de35ed0ae4b76ab31dcb195de015ad3f1eff1bbf0657442fa748d"
+  }
+}

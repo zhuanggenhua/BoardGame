@@ -81,7 +81,7 @@ export const LanguageSwitcher = ({ className = '', visualStyle = 'classic' }: La
                             onClick={() => handleLanguageChange(option.code)}
                         >
                             <span>{option.label}</span>
-                            {currentLanguage === option.code ? <span aria-hidden="true">✓</span> : null}
+                            {currentLanguage === option.code ? <span className="platform-language-selected" aria-hidden="true">✓</span> : null}
                         </button>
                     ))}
                 </div>

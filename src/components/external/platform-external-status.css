@@ -1,0 +1,2 @@
+.platform-external-status { padding: 12px; border: 1px solid var(--platform-ui-control-border, #656c73); background: var(--platform-ui-surface, #fff); color: var(--platform-ui-text, #0b0c0e); line-height: 1.5; }
+.platform-external-status[role="alert"] { color: var(--platform-ui-error, #a51b32); }

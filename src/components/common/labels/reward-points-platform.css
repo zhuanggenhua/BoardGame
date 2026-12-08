@@ -1,0 +1,8 @@
+html[data-home-entry-style="modern"] :is(.user-menu--platform, .my-feedback-dialog) .platform-reward-points {
+    color: var(--platform-ui-ink);
+    background: var(--platform-ui-lime);
+    border: 1px solid var(--platform-ui-frame);
+    border-radius: 3px;
+    box-shadow: 2px 2px 0 var(--platform-ui-frame);
+}
+html[data-home-entry-style="modern"] :is(.user-menu--platform, .my-feedback-dialog) .platform-reward-points svg { color: var(--platform-ui-ink); }

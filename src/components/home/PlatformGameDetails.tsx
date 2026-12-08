@@ -1,4 +1,6 @@
 import { PlatformIconButton } from '../common/ui';
+import { PLATFORM_SPRING, getTabPanelMotion } from '../common/ui/motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { useId, type ReactNode, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
@@ -22,7 +24,6 @@ interface PlatformGameDetailsProps<T extends string> {
     bestPlayers: readonly number[];
     installedVersion?: string;
     onlineCount?: number;
-    waitingRoomCount?: number;
     primaryActions: ReactNode;
     quickLaunchActions?: ReactNode;
     secondaryActions: ReactNode;
@@ -49,7 +50,6 @@ export function PlatformGameDetails<T extends string>({
     bestPlayers,
     installedVersion,
     onlineCount,
-    waitingRoomCount,
     primaryActions,
     quickLaunchActions,
     secondaryActions,
@@ -64,7 +64,9 @@ export function PlatformGameDetails<T extends string>({
     children,
 }: PlatformGameDetailsProps<T>) {
     const { t } = useTranslation(['lobby', 'common']);
+    const reduced = useReducedMotion();
     const contentId = useId();
+    const tabMotion = getTabPanelMotion(reduced);
     const modal = presentation === 'modal';
 
     return (
@@ -110,24 +112,7 @@ export function PlatformGameDetails<T extends string>({
                                     </h2>
                                     {categoryLabel && <span className="platform-details-category">{categoryLabel}</span>}
                                 </div>
-                                {(typeof onlineCount === 'number' || typeof waitingRoomCount === 'number') && (
-                                    <div className="platform-details-live-stat">
-                                        {typeof onlineCount === 'number' && (
-                                            <span>
-                                                <span className="platform-details-online-dot" aria-hidden="true" />
-                                                {t('lobby:platform.details.onlineCountShort', { count: onlineCount, defaultValue: `${onlineCount} 在线` })}
-                                            </span>
-                                        )}
-                                        {typeof onlineCount === 'number' && typeof waitingRoomCount === 'number' && (
-                                            <span className="platform-details-live-sep" aria-hidden="true">/</span>
-                                        )}
-                                        {typeof waitingRoomCount === 'number' && (
-                                            <span>
-                                                {t('lobby:platform.details.waitingRoomsShort', { count: waitingRoomCount, defaultValue: `${waitingRoomCount} 房间等待中` })}
-                                            </span>
-                                        )}
-                                    </div>
-                                )}
+                                {author ? <div id={`${contentId}-author`} className="platform-details-author">{author}</div> : null}
                             </div>
                             <div
                                 data-testid="game-details-player-recommendation"
@@ -162,10 +147,9 @@ export function PlatformGameDetails<T extends string>({
                     <div className="platform-details-actions">
                         <div className="platform-details-primary">{primaryActions}</div>
                         {quickLaunchActions && <div className="platform-details-quick-launch">{quickLaunchActions}</div>}
-                        {(author || utilityActions) ? (
+                        {utilityActions ? (
                             <div className="platform-details-footer-meta">
-                                {author ? <div id={`${contentId}-author`} className="platform-details-author">{author}</div> : null}
-                                {utilityActions ? <div className="platform-details-utility">{utilityActions}</div> : null}
+                                <div className="platform-details-utility">{utilityActions}</div>
                             </div>
                         ) : null}
                     </div>
@@ -173,19 +157,30 @@ export function PlatformGameDetails<T extends string>({
                 <div className="platform-details-main">
                     <nav data-testid="game-details-tab-row" className="platform-details-tabs">
                         <div className="platform-details-tab-list">
-                            {tabs.map(tab => (
-                                <button
-                                    key={tab.id}
-                                    type="button"
-                                    data-testid={`game-details-tab-${tab.id}`}
-                                    aria-current={selectedTab === tab.id ? 'page' : undefined}
-                                    onClick={() => onTab(tab.id)}
-                                >
-                                    <span className="platform-details-tab-desktop">{tab.label}</span>
-                                    <span className="platform-details-tab-mobile">{tab.mobileLabel ?? tab.label}</span>
-                                    {tab.badge}
-                                </button>
-                            ))}
+                            {tabs.map(tab => {
+                                const active = selectedTab === tab.id;
+                                return (
+                                    <button
+                                        key={tab.id}
+                                        type="button"
+                                        data-testid={`game-details-tab-${tab.id}`}
+                                        aria-current={active ? 'page' : undefined}
+                                        onClick={() => onTab(tab.id)}
+                                    >
+                                        <span className="platform-details-tab-desktop">{tab.label}</span>
+                                        <span className="platform-details-tab-mobile">{tab.mobileLabel ?? tab.label}</span>
+                                        {tab.badge}
+                                        {active && !reduced ? (
+                                            <motion.span
+                                                layoutId={`details-tab-bar-${contentId}`}
+                                                className="platform-details-tab-bar"
+                                                transition={PLATFORM_SPRING}
+                                                aria-hidden="true"
+                                            />
+                                        ) : null}
+                                    </button>
+                                );
+                            })}
                         </div>
                         {typeof onlineCount === 'number' && (
                             <span className="platform-details-online-pill">
@@ -194,7 +189,15 @@ export function PlatformGameDetails<T extends string>({
                             </span>
                         )}
                     </nav>
-                    <div className="platform-details-content">{children}</div>
+                    <motion.div
+                        key={selectedTab}
+                        className="platform-details-content"
+                        initial={tabMotion.initial}
+                        animate={tabMotion.animate}
+                        transition={tabMotion.transition}
+                    >
+                        {children}
+                    </motion.div>
                 </div>
             </div>
             {stickyFooter && <footer className="platform-details-sticky-footer">{stickyFooter}</footer>}

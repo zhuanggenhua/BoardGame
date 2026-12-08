@@ -1,7 +1,9 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Menu, X } from 'lucide-react';
 import { useDocumentScrollLock } from '../../hooks/ui/useDocumentScrollLock';
 import { useMobileViewport } from '../../hooks/ui/useMobileViewport';
+import { PLATFORM_SPRING } from '../common/ui/motion';
 import './platform-navigation.css';
 import { showModalDialog } from '../../lib/showModalDialog';
 
@@ -22,6 +24,7 @@ export function PlatformNavigation({ items, selected, onSelect, menuLabel, close
     const dialog = useRef<HTMLDialogElement>(null);
     const trigger = useRef<HTMLButtonElement>(null);
     const mobile = useMobileViewport();
+    const reduced = useReducedMotion();
     const [open, setOpen] = useState(false);
     const [instantMotion, setInstantMotion] = useState(false);
     useDocumentScrollLock(open && mobile);
@@ -48,17 +51,36 @@ export function PlatformNavigation({ items, selected, onSelect, menuLabel, close
     };
     return <>
         <nav className="platform-navigation" aria-label={menuLabel}>
-            {items.map(item => <button key={item.id} type="button"
-                aria-current={selected === item.id ? 'page' : undefined}
-                onClick={() => onSelect(item.id)}>
-                {item.icon ? <span className="platform-nav-icon" aria-hidden="true">{item.icon}</span> : null}
-                <span>{item.label}</span>
-            </button>)}
+            {items.map(item => {
+                const active = selected === item.id;
+                return <button key={item.id} type="button" className="platform-ui-chip"
+                    aria-current={active ? 'page' : undefined}
+                    onClick={() => onSelect(item.id)}>
+                    {active && !reduced && !mobile ? (
+                        <motion.span
+                            layoutId="platform-desktop-nav-pill"
+                            className="platform-nav-pill"
+                            transition={PLATFORM_SPRING}
+                            aria-hidden="true"
+                        />
+                    ) : null}
+                    {active && !reduced && mobile ? (
+                        <motion.span
+                            layoutId="platform-mobile-nav-indicator"
+                            className="platform-mobile-nav-indicator"
+                            transition={PLATFORM_SPRING}
+                            aria-hidden="true"
+                        />
+                    ) : null}
+                    {item.icon ? <span className="platform-nav-icon" aria-hidden="true">{item.icon}</span> : null}
+                    <span className="platform-nav-label">{item.label}</span>
+                </button>;
+            })}
         </nav>
         <div className="platform-header-actions">
             <div className="platform-desktop-utility">{utility}</div>
             {account}
-            {mobile && <button ref={trigger} type="button" className="platform-menu-trigger" aria-label={menuLabel}
+            {mobile && <button ref={trigger} type="button" className="platform-ui-btn platform-ui-btn--surface platform-ui-close platform-menu-trigger" aria-label={menuLabel}
                 aria-haspopup="dialog" aria-expanded={open} onClick={event => {
                     setInstantMotion(event.detail === 0);
                     setOpen(true);
@@ -71,7 +93,7 @@ export function PlatformNavigation({ items, selected, onSelect, menuLabel, close
             <section className="platform-menu-content">
                 <header className="platform-menu-header">
                     <h2 className="platform-menu-title">{menuLabel}</h2>
-                    <button type="button" className="platform-menu-close" aria-label={closeLabel} onClick={event => close(event.detail === 0)}>
+                    <button type="button" className="platform-ui-btn platform-ui-btn--surface platform-ui-close platform-menu-close" aria-label={closeLabel} onClick={event => close(event.detail === 0)}>
                         <X aria-hidden="true" size={22} />
                     </button>
                 </header>

@@ -125,6 +125,12 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
                     writeScreenBounds(marker, bounds);
                 }
                 for (const [id, button] of controls) {
+                    if (button.dataset.sceneRoomId && button.dataset.sceneHighlight && button.dataset.sceneHighlight !== 'passive'
+                        && import.meta.env.VITE_E2E_LOCAL_ASSETS_ONLY === 'true') {
+                        const point = scene.getRoomHitPoint(id);
+                        if (point) button.dataset.threeHitPoint = JSON.stringify([(point.x + 1) / 2, (1 - point.y) / 2]);
+                        else delete button.dataset.threeHitPoint;
+                    }
                     if (!button.dataset.sceneFigureId) continue;
                     writeScreenBounds(button, scene.getFigureScreenBounds(id));
                     if (import.meta.env.VITE_E2E_LOCAL_ASSETS_ONLY !== 'true') continue;

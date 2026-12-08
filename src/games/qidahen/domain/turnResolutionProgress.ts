@@ -33,7 +33,11 @@ export function advanceQidahenTurnResolutionData(core: QidahenCore, data: Qidahe
         case 'choose-hand': return { ...data, step: 'await-hand', handReturnStep: fromStep === 'finish-hand' ? 'complete' : 'menu' };
         case 'skip-hand': return { ...data, step: 'complete' };
         case 'choose-action': return { ...data, action: fact.action, step: ({ reclaim: 'reclaim-targets', 'military-farm': 'farm-target', diplomacy: 'diplomacy-targets', hire: 'hire-payment', dispatch: 'dispatch-payment', 'play-character': 'slot-character', 'recruit-train': 'await-child' } as const)[fact.action] };
-        case 'cancel-selection': return { ...data, step: fromStep === 'dispatch-target' ? 'dispatch-troops' : fromStep === 'dispatch-troops' ? 'dispatch-source' : 'menu' };
+        case 'cancel-selection': return fromStep === 'dispatch-troops'
+            ? { ...data, step: 'dispatch-target', selectedPieceIds: [] }
+            : fromStep === 'dispatch-target'
+                ? { ...data, step: 'dispatch-source', sourceRegionId: undefined, targetRegionId: undefined, selectedPieceIds: [] }
+                : { ...data, step: 'menu' };
         case 'finish-slot': return { ...data, step: data.season === 'midyear' ? 'midyear-income' : data.season === 'new-year' ? 'tribute' : 'complete' };
         case 'reclaim':
         case 'military-farm': return completeSubaction(data);
@@ -46,8 +50,8 @@ export function advanceQidahenTurnResolutionData(core: QidahenCore, data: Qidahe
         case 'pay-hire': return { ...data, step: 'hire-target' };
         case 'hire': return completeSubaction({ ...data, hireExecutions: data.hireExecutions + 1 });
         case 'pay-dispatch': return { ...data, step: 'dispatch-source' };
-        case 'select-dispatch-source': return { ...data, sourceRegionId: fact.regionId, selectedPieceIds: [], step: 'dispatch-troops' };
-        case 'select-dispatch-troops': return { ...data, selectedPieceIds: fact.pieceIds, step: 'dispatch-target' };
+        case 'select-dispatch-source': return { ...data, sourceRegionId: fact.regionId, targetRegionId: undefined, selectedPieceIds: [], step: 'dispatch-target' };
+        case 'select-dispatch-target': return { ...data, targetRegionId: fact.regionId, selectedPieceIds: [], step: 'dispatch-troops' };
         case 'dispatch': return core.pendingTargetAction ? { ...data, step: 'await-child' } : completeSubaction(data);
         case 'midyear-income': return { ...data, step: 'income-bonus', incomeBonusIndex: 0, incomeBonusTasks: incomeBonusTasks(core) };
         case 'income-bonus': return { ...data, step: 'income-bonus', incomeBonusIndex: data.incomeBonusIndex + 1 };

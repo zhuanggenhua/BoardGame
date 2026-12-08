@@ -5,18 +5,13 @@
     align-items: center;
     min-height: 44px;
     padding: 8px 12px;
-    border: 1px solid var(--platform-night-border,#d8d8d0);
-    border-radius: 3px;
-    background: #fff;
-    color: #111;
     font: inherit;
     font-weight: 700;
     text-align: left;
     text-decoration: none;
     cursor: pointer;
 }
-.platform-author-action--claim { background: #d5ff00; }
-.creator-claim-overlay { position: fixed; inset: 0; overflow: auto; background: #f3f3f3; color: #000; }
+.creator-claim-overlay { position: fixed; inset: 0; overflow: auto; background: var(--platform-ui-surface, #f3f3f3); color: var(--platform-ui-text, #000); }
 html[data-home-entry-style="modern"] .creator-claim-overlay { font: 14px/1.6 Arial, 'Microsoft YaHei', sans-serif; }
 .creator-claim-sheet { width: min(1100px, 100%); margin: 0 auto; }
 .creator-claim-overlay .platform-upload-back { display: inline-flex; align-items: center; margin: 16px 24px 0; }
@@ -24,28 +19,28 @@ html[data-home-entry-style="modern"] .creator-claim-overlay { font: 14px/1.6 Ari
 .creator-claim-target { font-weight: 700; }
 .creator-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 16px; }
 .platform-profile .creator-heading h2 { margin: 0; border: 0; padding: 0; }
-.creator-empty p, .creator-row-main small { color: #555; line-height: 1.6; }
+.creator-empty p, .creator-row-main small { color: var(--platform-ui-muted, #555); line-height: 1.6; }
 .platform-profile .creator-primary, .creator-primary { background: #d5ff00; color: #0b0c0e; border: 2px solid #0b0c0e; border-radius: 3px; box-shadow: 2px 2px 0 #0b0c0e; font-weight: 800; min-height: 44px; padding: 8px 16px; }
 .creator-filter { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; font-weight: 700; }
-.creator-filter select { min-height: 44px; padding: 8px; border: 1px solid var(--platform-night-border,#d8d8d0); background: var(--platform-night-surface,#fff); color:var(--platform-night-text,#0b0c0e); border-radius: 4px; }
+.creator-filter select { min-height: 44px; padding: 8px; border: 1px solid var(--platform-ui-control-border, #656c73); background: var(--platform-night-surface,#fff); color:var(--platform-night-text,#0b0c0e); border-radius: 4px; }
 .creator-filter select { width: auto; min-width: 120px; }
 .creator-list { display: grid; gap: 12px; }
-.creator-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 14px; border: 1px solid var(--platform-night-border,#d8d8d0); border-radius: 6px; background: var(--platform-night-surface,#fff); }
+.creator-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 14px; border: 1px solid var(--platform-ui-control-border, #656c73); border-radius: 6px; background: var(--platform-night-surface,#fff); }
 .creator-thumb { width: 56px; height: 72px; object-fit: cover; border: 2px solid #000; }
 .creator-thumb-placeholder { display: grid; place-items: center; background: #d5ff00; font-weight: 900; font-size: 24px; }
 .creator-row-main { display: grid; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
 .creator-row-main strong { font-size: 18px; }
-.creator-row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: #555; }
+.creator-row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--platform-ui-muted, #555); }
 .creator-status { display: inline-flex; align-items: center; min-height: 24px; padding: 2px 8px; border: 2px solid #000; font-size: 12px; font-weight: 800; color: #000; }
 .creator-status.is-pending { background: #fff2c7; }
 .creator-status.is-approved { background: #d5ff00; }
 .creator-status.is-rejected { background: #ffd0e0; }
-.creator-status.is-draft { background: #f1f1f1; }
+.creator-status.is-draft { background: var(--platform-ui-input, #f1f1f1); color: var(--platform-ui-text, #111); border-color: var(--platform-ui-control-border, #888); }
 .creator-row-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .creator-row-actions button, .creator-center > button, .creator-evidence button {
-    min-height: 44px; padding: 8px 16px; border: 1px solid var(--platform-night-border,#d8d8d0); border-radius: 3px; background: var(--platform-night-surface,#fff); color: var(--platform-night-text,#0b0c0e); font-weight: 800;
+    min-height: 44px; padding: 8px 16px; border: 1px solid var(--platform-ui-control-border, #656c73); border-radius: 3px; background: var(--platform-night-surface,#fff); color: var(--platform-night-text,#0b0c0e); font-weight: 800;
 }
-.creator-empty { display: grid; gap: 12px; justify-items: start; padding: 24px; background: #fff; border: 3px dashed #000; }
+.creator-empty { display: grid; gap: 12px; justify-items: start; padding: 24px; background: var(--platform-ui-surface, #fff); border: 3px dashed var(--platform-ui-control-border, #888); }
 .creator-empty .creator-primary { justify-self: start; }
 .creator-claim-overlay .creator-claim-explanation { grid-column: 1 / -1; }
 .creator-code { margin: 0; }
@@ -66,3 +61,11 @@ html[data-home-entry-style="modern"] .creator-claim-overlay { font: 14px/1.6 Ari
     .creator-filter { flex-wrap: wrap; }
     .creator-filter select { flex: 1; min-width: 0; }
 }
+
+html[data-home-entry-style="modern"] .creator-claim-overlay :is(input:not([type="file"]), textarea, select) { background: var(--platform-ui-input, #f1f1f1); color: var(--platform-ui-text, #111); border-color: var(--platform-ui-control-border, #888); }
+
+html[data-home-entry-style="modern"] .creator-status.is-pending { background: var(--platform-ui-input); color: var(--platform-ui-text); border-color: var(--platform-ui-control-border); }
+html[data-home-entry-style="modern"] .creator-status.is-rejected { background: var(--platform-ui-input); color: var(--platform-ui-error); border-color: var(--platform-ui-control-border); }
+
+html[data-home-entry-style="modern"] .creator-thumb-placeholder { color: var(--platform-ui-ink); }
+html[data-home-entry-style="modern"] .creator-claim-overlay .platform-ui-btn:not(.platform-ui-btn--lime-3d) { border-color: var(--platform-ui-control-border); color: var(--platform-ui-text); background: var(--platform-ui-surface); }

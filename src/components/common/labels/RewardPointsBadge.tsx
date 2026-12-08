@@ -1,5 +1,6 @@
 import type { SVGProps } from 'react';
 import { cn } from '../../../lib/utils';
+import './reward-points-platform.css';
 
 export interface RewardPointsStarIconProps extends SVGProps<SVGSVGElement> {
     title?: string;
@@ -53,7 +54,7 @@ export function RewardPointsBadge({
     return (
         <span
             className={cn(
-                'inline-flex items-center gap-1 leading-none rounded-full border border-amber-300/70 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900 shadow-[0_1px_0_rgba(120,53,15,0.08)]',
+                'platform-reward-points inline-flex items-center gap-1 leading-none rounded-full border border-amber-300/70 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900 shadow-[0_1px_0_rgba(120,53,15,0.08)]',
                 className,
             )}
             data-testid="reward-points-badge"

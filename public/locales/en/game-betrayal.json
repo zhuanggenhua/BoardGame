@@ -5,6 +5,7 @@
   },
   "combatModelError": {"message": "The card animation could not be displayed. The action has resolved.", "retry": "Retry animation", "close": "Close"},
   "title": "Betrayal at House on the Hill",
+  "mirrorHint": { "received": "Mirror hint", "given": "The hint has been given. Continue with the monsters' turn." },
   "description": "A 3-6 player horror exploration board game. Enter a growing haunted house, explore rooms, find items and omens, then survive the haunt by following the scenario goals.",
   "configReview": {
     "back": "Back",
@@ -189,6 +190,7 @@
       "scenarioHauntNumber": "Haunt {{number}}",
       "scenarioImplemented": "Playable",
       "scenarioContractPending": "Unavailable",
+      "scenarioEventOnly": "Event triggered",
       "scenarioProposed": "Proposed",
       "scenarioConfirmed": "Confirmed",
       "scenarioNeedsConfirmation": "Confirm scenario card",
@@ -230,7 +232,9 @@
       "hauntStatusWin": "Prevails",
       "completedStamp": "Complete",
       "endingNarrationLabel": "Ending Reading",
-      "continueToReport": "View Result Report"
+      "continueToReport": "View Result Report",
+      "hideOverlay": "Hide Modal",
+      "showOverlay": "Show Summary"
     },
     "hud": {
       "phaseLabel": "Phase",
@@ -373,6 +377,10 @@
       "focusMoveMode": "Only left: {{room}}",
       "focusTradeTarget": "Trade with: {{player}}",
       "focusLearnAboutJack": "Study Jack",
+      "jackKnowledgeTarget": "On success, give the clue to",
+      "jackCircleSource": "On success, use circle",
+      "jackCircleNew": "Unplaced circle",
+      "jackCircleMove": "Move: {{room}}",
       "focusStudyExorcism": "Study circle",
       "focusExorciseJack": "Exorcise Jack",
       "focusStudyMummyName": "Find the mummy's true name",
@@ -508,6 +516,8 @@
       "cardNoActiveEffect": "Passive effect, cannot be used",
       "cardCannotUseNow": "Cannot use now",
       "cardNeedsTarget": "Choose a target first",
+      "cardNeedsDiscoveredRoom": "Choose a discovered tile",
+      "cardNeedsAdjacentRoom": "Choose a discovered adjacent tile",
       "roomEffectUsedThisTurn": "This room effect was used this turn",
       "roomEffectDiscoveryEnded": "Turn ended after discovery",
       "roomEffectWrongPhase": "Not available in this phase",
@@ -837,7 +847,9 @@
           "monsterLabel": "Mirror Being",
           "monster": "A Mirror Being has Might 4, Speed 3, Sanity 6, and Knowledge 4. It moves toward the nearest explorer through discovered rooms. If it ends movement in the same room as an explorer, it attacks with Sanity and deals only Knowledge or Sanity damage.",
           "endingSurvivorsLabel": "Ending",
-          "endingSurvivors": "The mirror curse is broken. The surviving explorers escape the house."
+          "endingSurvivors": "The mirror curse is broken. The surviving explorers escape the house.",
+          "endingHauntLabel": "Defeat",
+          "endingHaunt": "The final assault draws you and your friends into the Mirror Realm, trapped forever."
         }
       }
     },
@@ -922,7 +934,7 @@
       "traitorEventSkipDescription": "Do not draw an Event card for this exploration",
       "mask": "Mask",
       "eventItemChoice": "Choose Item",
-      "noEventItemChoices": "No eligible items",
+      "noEventItemChoices": "No eligible items; choose the other option to continue",
       "rollTotalReplacement": "Replacement total",
       "held": "Holding"
     },
@@ -952,6 +964,9 @@
       "obstacle": "Obstacle",
       "secretPassage": "Secret Passage",
       "blessing": "Blessing",
+      "invalidDynamiteTarget": "Dynamite can target only the current or an adjacent discovered tile.",
+      "invalidEventTarget": "This tile does not meet the event's region or adjacency requirement.",
+      "targetNotDiscovered": "This tile has not been discovered and cannot be targeted.",
       "placementTitle": "Place New Room",
       "placementSubtitle": "Choose room orientation",
       "entryDoor": "Entry",
@@ -1068,6 +1083,13 @@
       "reviewResult": "Review result",
       "confirmationProgress": "Players confirmed {{confirmed}}/{{total}}",
       "eventSymbolSkipPrompt": "A room with an event symbol has been revealed; choose to skip the event or draw an event card.",
+      "targetAdjacentRoom": "Choose a discovered adjacent tile; secret passages do not make tiles adjacent.",
+      "targetSecretPassageRoom": "Choose another discovered tile on an allowed floor without a secret passage.",
+      "noEligibleTargetRoom": "No eligible tile is available; continue resolving the remaining effects.",
+      "targetDifferentFloor": "Choose a discovered tile in another region.",
+      "targetSameFloor": "Choose a discovered tile in the current region.",
+      "targetRequiredOrFloors": "Choose the Conservatory if discovered; otherwise choose a discovered ground floor or basement tile.",
+      "targetDiscoveredRoom": "Choose a discovered tile allowed by the event.",
       "rollEvent": "Roll Event"
     },
     "roll": {
@@ -1093,6 +1115,10 @@
       "eventDamageEffectItem": "Deal {{applied}} {{kind}}",
       "eventDamageResult": "Damage dice {{rolls}}; total {{total}}; dealt {{applied}} {{kind}}",
       "attackComparison": "Attack total {{attacker}} / defense total {{defender}}",
+      "replacementNotice": "Angel Feather replaces the roll: {{value}}",
+      "replacementSubtotal": "Replacement result {{value}}",
+      "replacementDetail": "Replacement result {{subtotal}} | bonus {{bonus}} | total {{total}}",
+      "opponentComparison": "Your total {{current}} / opponent total {{opponent}}",
       "attackComparisonWithExtraDice": "Attack total {{attacker}} / defense total {{defender}} (defense +{{extraDice}} die)",
       "backToBoard": "Back to Board",
       "allTraitCheckTitle": "All Trait Checks",
@@ -1101,6 +1127,7 @@
       "diceFaces": "Dice faces {{value}}",
       "cancelModifier": "Cancel",
       "confirmModifier": "Use {{card}}"
+      ,"modifierAppliedBlessing": "Blessing: +{{count}} check die"
       ,"modifierAppliedFlashlight": "Flashlight applied: +2 dice to this event trait check"
       ,"modifierAppliedLantern": "Lantern applied: +2 dice to this event trait check"
       ,"modifierAppliedCamera": "Magic Camera applied: this Knowledge check uses Sanity"

@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { fateFixturePreparation } from './fixtures/openingIdentities';
 import { createInitialSystemState, createSeededRandom, executePipeline } from '../../../engine';
 import { FateDominationDomain } from '../domain';
 import { engineConfig } from '../game';
@@ -12,7 +13,7 @@ it('韦伯看到抽牌后不能退款撤销；之后的部署仍能撤回到抽�
     const run = (command: Command) => executePipeline({ domain: FateDominationDomain, systems: engineConfig.systems }, state, command, random, ids);
     const apply = (command: Command) => { const result = run(command); expect(result.success, command.type).toBe(true); state = result.state; };
     apply({ type: 'SELECT_MASTER', playerId: '0', payload: { masterId: 'm_waver' } });
-    for (const playerId of ids) apply({ type: 'ADVANCE_PHASE', playerId, payload: {} });
+    for (const playerId of ids) apply({ type: 'ADVANCE_PHASE', playerId, payload: fateFixturePreparation(playerId) });
     state.core.players['0'].mana = 4;
     const count = state.core.players['0'].hand.length;
     const skillId = state.core.players['0'].skills.find(skill => skill.name === '战略部署')!.id;
@@ -43,7 +44,7 @@ it('最后一人结束前哨揭示新都事件后，不能退回隐藏事件前'
  const ids=['0','1','2'];const random=createSeededRandom('hidden-event-barrier');
  let state:MatchState<FateDominationCore>={core:FateDominationDomain.setup(ids,random),sys:createInitialSystemState(ids,engineConfig.systems,'local:hidden-event-barrier')};
  const apply=(command:Command)=>{const result=executePipeline({domain:FateDominationDomain,systems:engineConfig.systems},state,command,random,ids);expect(result.success).toBe(true);state=result.state;};
- for(const playerId of ids)apply({type:'ADVANCE_PHASE',playerId,payload:{}});
+ for(const playerId of ids)apply({type:'ADVANCE_PHASE',playerId,payload:fateFixturePreparation(playerId)});
  for(const playerId of ids){apply({type:'DEPLOY_MASTER',playerId,payload:{locationId:'workshop'}});if(playerId==='2'){expect(state.core.shintoEventFaceDown).toBe(true);expect(state.sys.undo.snapshots.length).toBeGreaterThan(0);}apply({type:'ADVANCE_PHASE',playerId,payload:{}});}
  expect(state.core.phase).toBe('action');expect(state.core.shintoEventFaceDown).toBe(false);expect(state.sys.undo.snapshots).toEqual([]);
 });

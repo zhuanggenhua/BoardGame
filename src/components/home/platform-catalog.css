@@ -1,31 +1,31 @@
 .platform-catalog { min-width: 0; }
 .platform-catalog-header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "title filters tools"; gap: 14px; margin-bottom: 14px; align-items: center; }
 .platform-catalog-title { grid-area: title; font-size: 20px; font-weight: 800; margin: 0; display: flex; align-items: baseline; gap: 6px; }
-.platform-catalog-title small { font-size: 13px; font-weight: 700; color: var(--platform-night-muted, #6b7280); }
+.platform-catalog-title small { font-size: 13px; font-weight: 700; color: var(--platform-ui-muted); }
 .platform-catalog-filters { grid-area: filters; justify-self: start; min-width: 0; display: flex; align-items: center; flex-wrap: nowrap; gap: 8px; }
 .platform-catalog-filters > div { width: auto; flex: 0 1 auto; min-width: 0; }
-.platform-filter-trigger { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; flex: none; padding: 0 12px !important; border: 1px solid var(--platform-night-border, #d8d8d0); border-radius: 4px; background: var(--platform-night-surface, #fff); color: var(--platform-night-text, #0b0c0e); font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.platform-filter-trigger { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; flex: none; padding: 0 12px !important; border: 1px solid var(--platform-ui-control-border); border-radius: 4px; background: var(--platform-night-surface, #fff); color: var(--platform-night-text, #0b0c0e); font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .platform-filter-trigger[data-active="true"] { background: #d5ff00; border-color: #0b0c0e; color: #0b0c0e; font-weight: 800; }
 .platform-inline-filter { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px 20px; margin-bottom: 18px; padding: 14px 18px; border: 1px solid var(--platform-night-border, #0b0c0e); border-radius: 4px; background: var(--platform-night-surface, #fff); color: var(--platform-night-text, #0b0c0e); }
 .platform-inline-filter-rows { display: flex; flex-direction: column; gap: 10px; min-width: 0; flex: 1 1 560px; }
 .platform-inline-filter-group { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
-.platform-inline-filter-label { min-width: 58px; font-size: 12px; font-weight: 800; color: var(--platform-night-muted, #6b7280); }
+.platform-inline-filter-label { min-width: 58px; font-size: 12px; font-weight: 800; color: var(--platform-ui-muted); }
 .platform-filter-modes, .platform-filter-counts { display: flex; flex-wrap: wrap; gap: 6px; }
-.platform-filter-modes button, .platform-filter-counts button { min-height: 34px; border: 1px solid var(--platform-night-border, #d8d8d0); border-radius: 4px; background: var(--platform-night-page, #f4f4f0); color: var(--platform-night-text, #0b0c0e); font-size: 12px; font-weight: 700; cursor: pointer; }
+.platform-filter-modes button, .platform-filter-counts button { min-height: 34px; border: 1px solid var(--platform-ui-control-border); border-radius: 4px; background: var(--platform-ui-surface); color: var(--platform-night-text, #0b0c0e); font-size: 12px; font-weight: 700; cursor: pointer; }
 .platform-filter-modes button { padding: 0 12px; }
 .platform-filter-counts button { display: grid; place-items: center; box-sizing: border-box; min-width: 34px; height: 34px; padding: 0 8px; line-height: 1; }
 .platform-filter-modes button[aria-pressed="true"], .platform-filter-counts button[aria-pressed="true"] { background: #d5ff00; color: #0b0c0e; border-color: #0b0c0e; font-weight: 800; }
 .platform-inline-filter-actions { display: flex; align-items: center; gap: 8px; flex: none; margin-left: auto; }
-.platform-inline-filter-count { font-size: 12px; font-weight: 700; color: var(--platform-night-muted, #6b7280); margin-right: 4px; }
+.platform-inline-filter-count { font-size: 12px; font-weight: 700; color: var(--platform-ui-muted); margin-right: 4px; }
 .platform-inline-filter-actions button { min-height: 34px; padding: 0 12px; border-radius: 4px; font-size: 12px; font-weight: 800; cursor: pointer; }
 .platform-inline-filter-actions .is-clear { border: 1px solid var(--platform-night-border, #0b0c0e); background: var(--platform-night-surface, #fff); color: var(--platform-night-text, #0b0c0e); }
-.platform-inline-filter-actions .is-collapse { border: 1px solid #0b0c0e; background: #0b0c0e; color: #fff; }
+.platform-inline-filter-actions .is-collapse { border: 1px solid var(--platform-ui-control-border); background: #0b0c0e; color: #fff; }
 .platform-category-list { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start; gap:6px; }
-.platform-catalog-filters button:not(.platform-filter-trigger) { min-height: 36px; border: 1px solid var(--platform-night-border, #d8d8d0); border-radius: 4px; background: var(--platform-night-surface, #fff); color:var(--platform-night-text,#0b0c0e); font: inherit; font-size: 13px; font-weight: 700; padding: 6px 12px; cursor: pointer; }
+.platform-catalog-filters button:not(.platform-filter-trigger) { min-height: 36px; border: 1px solid var(--platform-ui-control-border); border-radius: 4px; background: var(--platform-night-surface, #fff); color:var(--platform-night-text,#0b0c0e); font: inherit; font-size: 13px; font-weight: 700; padding: 6px 12px; cursor: pointer; }
 .platform-catalog-filters button[aria-pressed="true"] { background: #d5ff00; border-color: #111214; color: #111214; font-weight: 700; box-shadow: 1px 1px 0px #111214; }
 .platform-catalog-tools { grid-area: tools; width: 260px; max-width: 100%; display: flex; gap: 8px; min-width: 0; }
 .platform-catalog-tools label { flex: 1; min-width: 0; }
-.platform-catalog-tools input, .platform-catalog-tools select { min-height: 36px; border: 1px solid var(--platform-night-border, #d8d8d0); border-radius: 4px; background:var(--platform-night-surface,#fff); padding: 6px 10px; color:var(--platform-night-text,#0b0c0e); font: inherit; font-size: 13px; }
+.platform-catalog-tools input, .platform-catalog-tools select { min-height: 36px; border: 1px solid var(--platform-ui-control-border); border-radius: 4px; background:var(--platform-night-surface,#fff); padding: 6px 10px; color:var(--platform-night-text,#0b0c0e); font: inherit; font-size: 13px; }
 .platform-catalog-tools input { width: 100%; }
 .platform-catalog--library .platform-catalog-tools { width:auto; }
 .platform-catalog--library .platform-catalog-header { grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"title tools"; }
@@ -37,7 +37,7 @@
     align-items: start;
     overflow: visible;
 }
-.platform-game-card { min-width: 0; position: relative; z-index: 1; border: 1px solid var(--platform-night-border, #d8d8d0); border-radius: 4px; background:#14161a; color: white; overflow: hidden; transition: border-color 150ms ease, transform 150ms ease; }
+.platform-game-card { min-width: 0; position: relative; z-index: 1; border: 1px solid var(--platform-ui-control-border); border-radius: 4px; background:#14161a; color: white; overflow: hidden; transition: border-color 150ms ease, transform 150ms ease; }
 .platform-game-card:hover, .platform-game-card:focus-within { z-index: 12; border-color: #0b0c0e; }
 .platform-game-like-wrap { position: absolute; z-index: 4; top: 8px; left: 8px; visibility: hidden; }
 .platform-game-like { display: flex; align-items: center; gap: 3px; width: max-content; min-width: 36px; height: 36px; padding: 0 9px; border: 0; border-radius: 0; box-shadow: none; background: transparent; color: var(--platform-night-text, #fff); cursor: pointer; }
@@ -71,11 +71,11 @@ body .platform-game-art .betrayal-game-thumbnail img { object-fit: cover; object
 .platform-game-library-meta { display: none; }
 /* Library white architectural game cards (absorbs Stitch 08) */
 .platform-catalog--library .platform-game-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
-.platform-catalog--library .platform-game-card { border: 1px solid #d8d8d0; border-radius: 8px; background: #ffffff; color: #0b0c0e; }
-.platform-catalog--library .platform-game-surface { background: #ffffff; display: flex; flex-direction: column; }
+.platform-catalog--library .platform-game-card { border: 1px solid var(--platform-ui-control-border); border-radius: 8px; background: var(--platform-ui-surface); color: var(--platform-ui-text); }
+.platform-catalog--library .platform-game-surface { background: var(--platform-ui-surface); display: flex; flex-direction: column; }
 .platform-catalog--library .platform-game-veil { display: none; }
-.platform-catalog--library .platform-game-copy { position: static; padding: 12px 14px; background: #ffffff; color: #0b0c0e; border-top: 1px solid #ecece6; display: flex !important; flex-direction: column; align-items: flex-start !important; gap: 4px; opacity: 1 !important; }
-.platform-catalog--library .platform-game-copy strong { font-size: 15px; font-weight: 800; color: #0b0c0e; width: 100%; }
+.platform-catalog--library .platform-game-copy { position: static; padding: 12px 14px; background: var(--platform-ui-surface); color: var(--platform-ui-text); border-top: 1px solid var(--platform-ui-control-border); display: flex !important; flex-direction: column; align-items: flex-start !important; gap: 4px; opacity: 1 !important; }
+.platform-catalog--library .platform-game-copy strong { font-size: 15px; font-weight: 800; color: var(--platform-ui-text); width: 100%; }
 .platform-catalog--library .platform-game-library-meta { display: block; font-size: 12px; color: #6b7280; font-weight: 600; }
 .platform-catalog--library .platform-game-presence { color: #166534; font-size: 11px; font-weight: 700; padding-top: 4px; gap: 8px; }
 .platform-catalog--library .platform-game-presence::before { content: ''; width: 6px; height: 6px; border-radius: 999px; background: #16a34a; }

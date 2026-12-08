@@ -87,6 +87,9 @@
         "war": "战争"
       },
       "games": {
+        "unmatched": {
+          "summary": "选择传奇英雄，在不对称对决中运用卡牌与走位战胜对手。"
+        },
         "cardia": {
           "summary": "在卡牌与魔法的世界中，构筑你的卡组，赢得荣耀。"
         },
@@ -393,6 +396,7 @@
     "confirmHint": "若当前清单支持差量更新，实际下载会按设备已有文件减少；进度以设备下载结果为准。",
     "modalHint": "下载完成后会自动校验并切换到本地已安装资源。",
     "confirmAction": "确认下载",
+    "updateAction": "更新游戏包",
     "totalSize": "完整包大小",
     "modulePack": "代码包",
     "assetPack": "素材包",
@@ -533,6 +537,11 @@
     "description": "经典策略游戏。连成 3 个符号即可获胜。"
   },
   "games": {
+    "unmatched": {
+      "title": "无双对决",
+      "description": "选择传奇英雄，运用独特牌组和战术走位击败对手。",
+      "players": "2 人"
+    },
     "betrayal": {
       "title": "山屋惊魂",
       "description": "3-6 人恐怖探索桌游。逐间探索神秘宅邸，遭遇事件、收集物品与预兆；作祟降临后，各自面对新的目标与危机。",
@@ -2609,6 +2618,7 @@
       "findRoomPlaceholder": "找房号或房名...",
       "findRoomAction": "找房号",
       "stickyCreateRoom": "+ 创建房间",
+      "clearRoomSearch": "清除搜索",
       "refreshRooms": "刷新房间列表",
       "statusWaiting": "等待加入",
       "statusLocked": "密码房",

@@ -1,5 +1,6 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
+import { HudPortal, UI_Z_INDEX } from "../../core";
 import type { DiceBoxStyleProfile } from "../../lib/dice-box-threejs/engine";
 import type { BetrayalRecentRollState } from "./game";
 import { BetrayalConfirmButton } from "./confirmButtonSurface";
@@ -7,11 +8,18 @@ import { BetrayalDecisionActionDock } from "./decisionActionDockSurface";
 import {
   BETRAYAL_HOUSE_DICE_STYLE_PROFILE,
 } from "./houseDicePresentation";
+
+const BETRAYAL_HOUSE_DICE_MOBILE_STYLE_PROFILE = {
+  ...BETRAYAL_HOUSE_DICE_STYLE_PROFILE,
+  baseScale: 104,
+  projectedLayoutMargin: 14,
+  projectedLayoutMinGap: 10,
+};
 import {
   BetrayalHouseDice3DGroup,
   type RecentRollRerollSelection,
 } from "./houseDiceSurface";
-import { resolveRecentRollTotal, buildRollThresholdRanges } from "./recentRollPresentation";
+import { resolveRecentRollTotal, buildRollThresholdRanges, buildRecentRollDisplayKey } from "./recentRollPresentation";
 
 export function RecentRollPanel({
   roll,
@@ -40,6 +48,7 @@ export function RecentRollPanel({
   actorLabel = null,
   modifierEffectLabel = null,
   modifierEffectSources = null,
+  mobileSideBySide = false,
   resultReadable = true,
   actionSlot = null,
   onDiceSettledChange,
@@ -70,6 +79,7 @@ export function RecentRollPanel({
   actorLabel?: string | null;
   modifierEffectLabel?: string | null;
   modifierEffectSources?: string | null;
+  mobileSideBySide?: boolean;
   resultReadable?: boolean;
   actionSlot?: React.ReactNode;
   onDiceSettledChange?: (rollId: string, settled: boolean) => void;
@@ -88,7 +98,9 @@ export function RecentRollPanel({
           extraDice: roll.attack.defenderDefenseExtraDice ?? 0,
         },
       )
-    : null;
+    : roll.opponentRollTotal !== undefined
+      ? t("board.roll.opponentComparison", { current: baseRollTotal, opponent: roll.opponentRollTotal })
+      : null;
   const eventDamageResults =
     roll.kind === "eventRolledDamage"
       ? roll.eventRolledDamageResults ?? []
@@ -139,7 +151,8 @@ export function RecentRollPanel({
   const visibleRollTotal = showEventDamageDiceStage
     ? eventDamageDiceSubtotal
     : baseRollTotal;
-  const rollDetailText = t("board.roll.detail", {
+  const rollDetailText = t(roll.totalWasReplaced && !showEventDamageDiceStage
+    ? "board.roll.replacementDetail" : "board.roll.detail", {
     subtotal: visibleDiceSubtotal,
     bonus: visibleBonusLabel,
     total: visibleRollTotal,
@@ -224,6 +237,8 @@ export function RecentRollPanel({
   const diceSubtotalLabel = t(
     showEventDamageDiceStage
       ? "board.roll.eventDamageDiceSubtotal"
+      : roll.totalWasReplaced
+        ? "board.roll.replacementSubtotal"
       : "board.roll.diceSubtotal",
     {
       value: visibleDiceSubtotal,
@@ -236,7 +251,17 @@ export function RecentRollPanel({
       .slice(0, 80) || "roll";
   const canvasTestId = `betrayal-house-dice-box-canvas-${safeRollId}`;
 
-  const diceStage = (
+  const showsReplacement = Boolean(roll.totalWasReplaced && !showEventDamageDiceStage);
+  const replacementRollKey = buildRecentRollDisplayKey(diceStageRoll) ?? diceStageRoll.id;
+  React.useEffect(() => {
+    if (showsReplacement) onDiceSettledChange?.(replacementRollKey, true);
+  }, [showsReplacement, replacementRollKey, onDiceSettledChange]);
+
+  const diceStage = showsReplacement ? (
+    <div data-testid="betrayal-replaced-roll-notice" className="flex h-full w-full items-center justify-center text-center text-[#f3e0a6]">
+      {t("board.roll.replacementNotice", { value: diceSubtotal })}
+    </div>
+  ) : (
     <BetrayalHouseDice3DGroup
       roll={diceStageRoll}
       locale={effectiveLocale}
@@ -253,7 +278,40 @@ export function RecentRollPanel({
   const isRollStillRolling = !resultReadable;
   const diceStagePromptLabel = rerollSelection?.promptLabel ?? "";
   const shouldShowDiceStagePrompt = Boolean(diceStagePromptLabel);
-  const diceStageWithPrompt = (
+  const diceStageWithPrompt = mobileSideBySide ? (
+    <div className="relative h-full min-h-[212px] min-w-0 overflow-visible">
+      <div className="pointer-events-none absolute inset-x-0 top-1 z-20 flex flex-col items-center gap-0.5">
+        <div
+          aria-hidden={isRollStillRolling ? undefined : "true"}
+          className={`pointer-events-none px-2 py-0.5 ${
+            isRollStillRolling
+              ? "drop-shadow-[0_2px_7px_rgba(0,0,0,0.72)]"
+              : "hidden"
+          }`}
+        >
+          <div
+            data-testid={isRollStillRolling ? "betrayal-recent-roll-rolling-label" : undefined}
+            data-result-role={isRollStillRolling ? "rolling-label" : undefined}
+            className="text-[11px] font-semibold tracking-[0.08em] text-[#d8c38b]"
+          >
+            {roll.rollLabel ?? t("board.roll.fallbackLabel")}
+          </div>
+        </div>
+        <div
+          data-testid="betrayal-reroll-prompt-outside-dice"
+          aria-hidden={shouldShowDiceStagePrompt ? undefined : "true"}
+          className={
+            shouldShowDiceStagePrompt
+              ? "pointer-events-none px-2 py-0.5 text-[11px] font-semibold tracking-[0.14em] text-[#f7e6ab] drop-shadow-[0_2px_7px_rgba(0,0,0,0.72)]"
+              : "pointer-events-none h-0 overflow-hidden p-0 text-[0px] leading-none opacity-0"
+          }
+        >
+          {diceStagePromptLabel}
+        </div>
+      </div>
+      {diceStage}
+    </div>
+  ) : (
     <div className="grid h-full min-h-0 grid-rows-[auto_auto_minmax(0,1fr)] overflow-visible">
       <div
         aria-hidden={isRollStillRolling ? undefined : "true"}
@@ -597,13 +655,18 @@ export function RecentRollPanel({
       }
       className={`pointer-events-none relative ${
         openTable ? "overflow-visible rounded-none" : "overflow-hidden rounded-[20px]"
-      } ${denseResult ? "min-h-[236px]" : "min-h-[260px]"} text-[#f3e0a6] ${
+      } ${mobileSideBySide ? "min-h-[212px]" : denseResult ? "min-h-[236px]" : "min-h-[260px]"} text-[#f3e0a6] ${
         openTable
           ? "bg-transparent p-0 shadow-none"
           : "border border-[rgba(211,179,109,0.42)] bg-[linear-gradient(180deg,rgba(22,18,12,0.96),rgba(9,12,10,0.94))] p-3 shadow-[0_14px_34px_rgba(0,0,0,0.38)]"
       } ${className}`}
     >
-      {denseResult ? (
+      {mobileSideBySide ? (
+        <div className="relative z-10 grid h-full min-h-[212px] grid-cols-[292px_minmax(220px,248px)] items-center gap-0">
+          {diceStageWithPrompt}
+          {resultStage}
+        </div>
+      ) : denseResult ? (
         openTable && denseResultPlacement === "floatingSide" ? (
           <div className="relative z-10 h-full min-h-[236px] overflow-visible">
             <div
@@ -676,6 +739,7 @@ export function StandardRecentRollOverlay({
   actorLabel = null,
   onDiceSettledChange,
   resultReadable = true,
+  isMobileViewport = false,
   backdropTestId = "betrayal-roll-result-backdrop",
   contentTestId = "betrayal-roll-result-dock",
   contentTutorialId,
@@ -690,6 +754,7 @@ export function StandardRecentRollOverlay({
   actorLabel?: string | null;
   onDiceSettledChange?: (rollId: string, settled: boolean) => void;
   resultReadable?: boolean;
+  isMobileViewport?: boolean;
   backdropTestId?: string;
   contentTestId?: string;
   contentTutorialId?: string;
@@ -700,13 +765,56 @@ export function StandardRecentRollOverlay({
     <BetrayalConfirmButton
       type="button"
       data-testid="betrayal-roll-continue"
-      className="pointer-events-auto min-w-[168px] max-w-full shrink-0 shadow-[0_10px_22px_rgba(0,0,0,0.34)]"
+      className={`pointer-events-auto ${isMobileViewport ? "w-full min-w-0" : "min-w-[168px]"} max-w-full shrink-0 shadow-[0_10px_22px_rgba(0,0,0,0.34)]`}
       onClick={onDismiss}
     >
       {t("board.roll.backToBoard")}
     </BetrayalConfirmButton>
   );
   const dockedActionSlot = actionSlot ?? continueButton;
+  if (isMobileViewport) {
+    return (
+      <HudPortal>
+        <div
+          data-testid={backdropTestId}
+          data-backdrop-dismiss={canDismissByBackdrop ? "enabled" : "disabled"}
+          data-render-layer="viewport-portal"
+          className="pointer-events-auto fixed inset-0 flex items-center justify-center bg-[rgba(3,7,6,0.74)] px-3 py-2"
+          style={{ zIndex: UI_Z_INDEX.overlayRaised + 160 }}
+          onClick={canDismissByBackdrop ? onDismiss : undefined}
+        >
+          <div
+            data-testid={contentTestId}
+            data-tutorial-id={contentTutorialId}
+            className="pointer-events-auto flex items-center justify-center"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <RecentRollPanel
+              roll={roll}
+              mobileSideBySide
+              className="h-[218px] min-h-0 w-fit max-w-[90vw] shrink-0"
+              diceClassName="min-h-[212px]"
+              resultStageClassName="min-h-0 w-full gap-1.5 px-2.5 py-2"
+              rerollSelection={rerollSelection}
+              openTable
+              compactResult={false}
+              denseResult={false}
+              denseResultPlacement="stacked"
+              diceStyleProfile={BETRAYAL_HOUSE_DICE_MOBILE_STYLE_PROFILE}
+              effectiveLocale={effectiveLocale}
+              actorLabel={actorLabel}
+              modifierEffectLabel={roll.roomBlessingExtraDice
+                ? t("board.roll.modifierAppliedBlessing", { count: roll.roomBlessingExtraDice })
+                : null}
+              resultReadable={resultReadable}
+              actionSlot={resultReadable ? dockedActionSlot : null}
+              onDiceSettledChange={onDiceSettledChange}
+            />
+          </div>
+        </div>
+      </HudPortal>
+    );
+  }
   const overlay = (
     <div
       data-testid={backdropTestId}
@@ -733,6 +841,9 @@ export function StandardRecentRollOverlay({
           diceStyleProfile={BETRAYAL_HOUSE_DICE_STYLE_PROFILE}
           effectiveLocale={effectiveLocale}
           actorLabel={actorLabel}
+          modifierEffectLabel={roll.roomBlessingExtraDice
+            ? t("board.roll.modifierAppliedBlessing", { count: roll.roomBlessingExtraDice })
+            : null}
           resultReadable={resultReadable}
           onDiceSettledChange={onDiceSettledChange}
         />

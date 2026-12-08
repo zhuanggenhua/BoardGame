@@ -1,0 +1,510 @@
+{
+  "scope": "22 项角色能力与对应 24 个英雄/随从实体已完成源码核对、引擎执行、测试与追踪更新。",
+  "entities": [
+    {
+      "type": "duel.canis.data.Heroes.Beowulf.Beowulf",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Beowulf.Abilities.RagingAbility1",
+        "duel.canis.data.Heroes.Beowulf.Abilities.RagingAbility2"
+      ],
+      "evidence": "unit-pseudocode\\Unit_Beowulf_393377c.c",
+      "complete": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.Beowulf.Wiglaf",
+      "abilityTypeReads": [],
+      "evidence": "unit-pseudocode\\Unit_Wiglaf_3934b24.c",
+      "complete": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.Alice.Alice",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Alice.Abilities.AliceSetupAbility",
+        "duel.canis.data.Heroes.Alice.Abilities.AliceSmallAbility",
+        "duel.canis.data.Heroes.Alice.Abilities.AliceBigAbility"
+      ],
+      "evidence": "unit-pseudocode\\Unit_Alice_3942cb4.c",
+      "complete": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.Alice.TheJabberwock",
+      "abilityTypeReads": [],
+      "evidence": "unit-pseudocode\\Unit_TheJabberwock_3944138.c",
+      "complete": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.SherlockHolmes.ClueToken",
+      "abilityTypeReads": [],
+      "evidence": "unit-pseudocode\\Unit_ClueToken_3a67a88.c",
+      "complete": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.SherlockHolmes.DrWatson",
+      "abilityTypeReads": [],
+      "evidence": "unit-pseudocode\\Unit_DrWatson_3a67e58.c",
+      "complete": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.SherlockHolmes.SherlockHolmes",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.SherlockHolmes.Abilities.DeductiveAbility"
+      ],
+      "evidence": "unit-pseudocode\\Unit_SherlockHolmes_3a68378.c",
+      "complete": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.Sinbad.Sinbad",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Sinbad.Abilities.SevenVoyagesAbility"
+      ],
+      "evidence": "unit-pseudocode\\Unit_Sinbad_3a77660.c",
+      "complete": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.Sinbad.ThePorter",
+      "abilityTypeReads": [],
+      "evidence": "unit-pseudocode\\Unit_ThePorter_3a789cc.c",
+      "complete": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.RobinHood.Outlaw",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.RobinHood.Abilities.HitAndRunAbilityV2"
+      ],
+      "evidence": "unit-pseudocode\\Unit_Outlaw_3a98d28.c",
+      "complete": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.RobinHood.RobinHood",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.RobinHood.Abilities.HitAndRunAbilityV2"
+      ],
+      "evidence": "unit-pseudocode\\Unit_RobinHood_3a9935c.c",
+      "complete": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.MuhammadAli.MuhammadAli",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.MuhammadAli.Abilities.ABeautifulSwingSetupAbility",
+        "duel.canis.data.Heroes.MuhammadAli.Abilities.ABeautifulSwingChangeAbility",
+        "duel.canis.data.Heroes.MuhammadAli.Abilities.StingAbility"
+      ],
+      "evidence": "unit-pseudocode\\Unit_MuhammadAli_3aa4de0.c",
+      "complete": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.Medusa.Harpy",
+      "abilityTypeReads": [],
+      "evidence": "unit-pseudocode\\Unit_Harpy_3ab38d0.c",
+      "complete": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.Medusa.Medusa",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Medusa.Abilities.KillerGazeAbility"
+      ],
+      "evidence": "unit-pseudocode\\Unit_Medusa_3ab3df0.c",
+      "complete": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.LittleRed.LittleRed",
+      "abilityTypeReads": [],
+      "evidence": "unit-pseudocode\\Unit_LittleRed_3abe684.c",
+      "complete": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.LittleRed.TheHuntsman",
+      "abilityTypeReads": [],
+      "evidence": "unit-pseudocode\\Unit_TheHuntsman_3abf8c4.c",
+      "complete": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.KingArthur.KingArthur",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.KingArthur.Abilities.ConvictionAttackAbility",
+        "duel.canis.data.Heroes.KingArthur.Abilities.ConvictionBoostAbility"
+      ],
+      "evidence": "unit-pseudocode\\Unit_KingArthur_3acd4b4.c",
+      "complete": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.KingArthur.Merlin",
+      "abilityTypeReads": [],
+      "evidence": "unit-pseudocode\\Unit_Merlin_3ace8ac.c",
+      "complete": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.JekyllAndHyde.DrJekyll",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.JekyllAndHyde.Abilities.StartTurnChooseBecomeAbility",
+        "duel.canis.data.Heroes.Shared.Abilities.TheSerumManeuverAbility"
+      ],
+      "evidence": "unit-pseudocode\\Unit_DrJekyll_3adb43c.c",
+      "complete": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.JekyllAndHyde.MrHyde",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.JekyllAndHyde.Abilities.StartTurnChooseBecomeAbility",
+        "duel.canis.data.Heroes.Shared.Abilities.TheSerumManeuverAbility"
+      ],
+      "evidence": "unit-pseudocode\\Unit_MrHyde_3adc8ac.c",
+      "complete": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.InvisibleMan.InvisibleMan",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.InvisibleMan.Abilities.InTheMistSetupAbility",
+        "duel.canis.data.Heroes.InvisibleMan.Abilities.InTheMistAbility1",
+        "duel.canis.data.Heroes.InvisibleMan.Abilities.InTheMistAbility2"
+      ],
+      "evidence": "unit-pseudocode\\Unit_InvisibleMan_3aecb54.c",
+      "complete": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.Dracula.Dracula",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Dracula.Abilities.BloodthirstyAbility"
+      ],
+      "evidence": "unit-pseudocode\\Unit_Dracula_3aff990.c",
+      "complete": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.Dracula.Sister",
+      "abilityTypeReads": [],
+      "evidence": "unit-pseudocode\\Unit_Sister_3b00d8c.c",
+      "complete": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.BruceLee.BruceLee",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.BruceLee.Abilities.FleetFootAbility"
+      ],
+      "evidence": "unit-pseudocode\\Unit_BruceLee_3b0eeb0.c",
+      "complete": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.Bigfoot.Bigfoot",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Bigfoot.Abilities.LonerByNatureAbility"
+      ],
+      "evidence": "unit-pseudocode\\Unit_Bigfoot_3b1f0ac.c",
+      "complete": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.Bigfoot.TheJackalope",
+      "abilityTypeReads": [],
+      "evidence": "unit-pseudocode\\Unit_TheJackalope_3b20438.c",
+      "complete": true
+    }
+  ],
+  "abilities": [
+    {
+      "type": "duel.canis.data.Heroes.Alice.Abilities.AliceBigAbility",
+      "staticIntAttributes": {
+        "AttackDefenseValue": 2
+      },
+      "scriptTypeReferences": [
+        "duel.canis.scripts.fighters.AliceBigScript"
+      ],
+      "evidence": "hero-ability-pseudocode/HeroAbility_394d814.c",
+      "scriptEvidence": [
+        "hero-script-pseudocode/HeroScript_3a3c7a0.c",
+        "hero-script-pseudocode/HeroScript_3a3c8e8.c"
+      ],
+      "executable": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.Alice.Abilities.AliceSetupAbility",
+      "staticIntAttributes": {},
+      "scriptTypeReferences": [
+        "duel.canis.scripts.fighters.AliceSetupScript"
+      ],
+      "evidence": "hero-ability-pseudocode/HeroAbility_394db44.c",
+      "scriptEvidence": [
+        "hero-script-pseudocode/HeroScript_3a3cbe4.c",
+        "hero-script-pseudocode/HeroScript_3a3cd2c.c"
+      ],
+      "executable": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.Alice.Abilities.AliceSmallAbility",
+      "staticIntAttributes": {
+        "AttackDefenseValue": 1
+      },
+      "scriptTypeReferences": [
+        "duel.canis.scripts.fighters.AliceSmallScript"
+      ],
+      "evidence": "hero-ability-pseudocode/HeroAbility_394de18.c",
+      "scriptEvidence": [
+        "hero-script-pseudocode/HeroScript_3a3d118.c",
+        "hero-script-pseudocode/HeroScript_3a3d260.c"
+      ],
+      "executable": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.Beowulf.Abilities.RagingAbility1",
+      "staticIntAttributes": {},
+      "scriptTypeReferences": [
+        "duel.canis.scripts.fighters.Raging1Script"
+      ],
+      "evidence": "hero-ability-pseudocode/HeroAbility_393e330.c",
+      "scriptEvidence": [
+        "hero-script-pseudocode/HeroScript_3a41fe8.c",
+        "hero-script-pseudocode/HeroScript_3a42130.c"
+      ],
+      "executable": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.Beowulf.Abilities.RagingAbility2",
+      "staticIntAttributes": {},
+      "scriptTypeReferences": [
+        "duel.canis.scripts.fighters.Raging2Script"
+      ],
+      "evidence": "hero-ability-pseudocode/HeroAbility_393e5cc.c",
+      "scriptEvidence": [
+        "hero-script-pseudocode/HeroScript_3a422b0.c",
+        "hero-script-pseudocode/HeroScript_3a423f8.c"
+      ],
+      "executable": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.Bigfoot.Abilities.LonerByNatureAbility",
+      "staticIntAttributes": {
+        "DrawAmount": 1
+      },
+      "scriptTypeReferences": [
+        "duel.canis.scripts.fighters.LonerByNatureScript"
+      ],
+      "evidence": "hero-ability-pseudocode/HeroAbility_3930cdc.c",
+      "scriptEvidence": [
+        "hero-script-pseudocode/HeroScript_3a41980.c",
+        "hero-script-pseudocode/HeroScript_3a41ac8.c"
+      ],
+      "executable": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.BruceLee.Abilities.FleetFootAbility",
+      "staticIntAttributes": {
+        "Move": 1
+      },
+      "scriptTypeReferences": [
+        "duel.canis.scripts.fighters.FleetFootScript"
+      ],
+      "evidence": "hero-ability-pseudocode/HeroAbility_3b1a9b0.c",
+      "scriptEvidence": [
+        "hero-script-pseudocode/HeroScript_3a3fb74.c",
+        "hero-script-pseudocode/HeroScript_3a3fcbc.c"
+      ],
+      "executable": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.Dracula.Abilities.BloodthirstyAbility",
+      "staticIntAttributes": {
+        "DamageAmount": 1,
+        "DrawAmount": 1
+      },
+      "scriptTypeReferences": [
+        "duel.canis.scripts.fighters.BloodthirstyScript"
+      ],
+      "evidence": "hero-ability-pseudocode/HeroAbility_3b09320.c",
+      "scriptEvidence": [
+        "hero-script-pseudocode/HeroScript_3a3d568.c",
+        "hero-script-pseudocode/HeroScript_3a3d7b4.c"
+      ],
+      "executable": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.InvisibleMan.Abilities.InTheMistAbility1",
+      "staticIntAttributes": {
+        "AttackDefenseValue": 1
+      },
+      "scriptTypeReferences": [
+        "duel.canis.scripts.fighters.InTheMist1Script"
+      ],
+      "evidence": "hero-ability-pseudocode/HeroAbility_3af72a0.c",
+      "scriptEvidence": [
+        "hero-script-pseudocode/HeroScript_3a40814.c",
+        "hero-script-pseudocode/HeroScript_3a4095c.c"
+      ],
+      "executable": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.InvisibleMan.Abilities.InTheMistAbility2",
+      "staticIntAttributes": {},
+      "scriptTypeReferences": [
+        "duel.canis.scripts.fighters.InTheMist2Script"
+      ],
+      "evidence": "hero-ability-pseudocode/HeroAbility_3af7584.c",
+      "scriptEvidence": [
+        "hero-script-pseudocode/HeroScript_3a40c00.c",
+        "hero-script-pseudocode/HeroScript_3a40d48.c"
+      ],
+      "executable": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.InvisibleMan.Abilities.InTheMistSetupAbility",
+      "staticIntAttributes": {},
+      "scriptTypeReferences": [
+        "duel.canis.scripts.fighters.InTheMistSetupScript"
+      ],
+      "evidence": "hero-ability-pseudocode/HeroAbility_3af77d4.c",
+      "scriptEvidence": [
+        "hero-script-pseudocode/HeroScript_3a40f64.c",
+        "hero-script-pseudocode/HeroScript_3a410ac.c"
+      ],
+      "executable": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.JekyllAndHyde.Abilities.StartTurnChooseBecomeAbility",
+      "staticIntAttributes": {},
+      "scriptTypeReferences": [
+        "duel.canis.scripts.fighters.StartTurnChooseBecomeScript"
+      ],
+      "evidence": "hero-ability-pseudocode/HeroAbility_3ae7398.c",
+      "scriptEvidence": [
+        "hero-script-pseudocode/HeroScript_3a433e4.c",
+        "hero-script-pseudocode/HeroScript_3a4352c.c"
+      ],
+      "executable": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.KingArthur.Abilities.ConvictionAttackAbility",
+      "staticIntAttributes": {},
+      "scriptTypeReferences": [
+        "duel.canis.scripts.fighters.ConvictionAttackScript"
+      ],
+      "evidence": "hero-ability-pseudocode/HeroAbility_3ad8044.c",
+      "scriptEvidence": [
+        "hero-script-pseudocode/HeroScript_3a3e038.c",
+        "hero-script-pseudocode/HeroScript_3a3e180.c"
+      ],
+      "executable": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.KingArthur.Abilities.ConvictionBoostAbility",
+      "staticIntAttributes": {},
+      "scriptTypeReferences": [
+        "duel.canis.scripts.fighters.ConvictionBoostScript"
+      ],
+      "evidence": "hero-ability-pseudocode/HeroAbility_3ad82e0.c",
+      "scriptEvidence": [
+        "hero-script-pseudocode/HeroScript_3a3ea24.c",
+        "hero-script-pseudocode/HeroScript_3a3eaf8.c"
+      ],
+      "executable": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.Medusa.Abilities.KillerGazeAbility",
+      "staticIntAttributes": {
+        "DamageAmount": 1
+      },
+      "scriptTypeReferences": [
+        "duel.canis.scripts.fighters.KillerGazeScript"
+      ],
+      "evidence": "hero-ability-pseudocode/HeroAbility_3abc618.c",
+      "scriptEvidence": [
+        "hero-script-pseudocode/HeroScript_3a41568.c",
+        "hero-script-pseudocode/HeroScript_3a416b0.c"
+      ],
+      "executable": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.MuhammadAli.Abilities.ABeautifulSwingChangeAbility",
+      "staticIntAttributes": {},
+      "scriptTypeReferences": [
+        "duel.canis.scripts.actions.ABeautifulSwingChangeScript"
+      ],
+      "evidence": "hero-ability-pseudocode/HeroAbility_3aae42c.c",
+      "scriptEvidence": [
+        "hero-script-pseudocode/HeroScript_392d774.c",
+        "hero-script-pseudocode/HeroScript_392d8bc.c"
+      ],
+      "executable": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.MuhammadAli.Abilities.ABeautifulSwingSetupAbility",
+      "staticIntAttributes": {},
+      "scriptTypeReferences": [
+        "duel.canis.scripts.fighters.ABeautifulSwingSetupScript"
+      ],
+      "evidence": "hero-ability-pseudocode/HeroAbility_3aae67c.c",
+      "scriptEvidence": [
+        "hero-script-pseudocode/HeroScript_3a3c488.c",
+        "hero-script-pseudocode/HeroScript_3a3c5d0.c"
+      ],
+      "executable": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.MuhammadAli.Abilities.StingAbility",
+      "staticIntAttributes": {
+        "AttackDefenseValue": 2
+      },
+      "scriptTypeReferences": [
+        "duel.canis.scripts.fighters.StingScript"
+      ],
+      "evidence": "hero-ability-pseudocode/HeroAbility_3ab0a54.c",
+      "scriptEvidence": [
+        "hero-script-pseudocode/HeroScript_3a43d4c.c",
+        "hero-script-pseudocode/HeroScript_3a43e94.c"
+      ],
+      "executable": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.RobinHood.Abilities.HitAndRunAbilityV2",
+      "staticIntAttributes": {
+        "Move": 2
+      },
+      "scriptTypeReferences": [
+        "duel.canis.scripts.fighters.HitAndRunScriptV2"
+      ],
+      "evidence": "hero-ability-pseudocode/HeroAbility_3aa23e0.c",
+      "scriptEvidence": [
+        "hero-script-pseudocode/HeroScript_3a403d0.c",
+        "hero-script-pseudocode/HeroScript_3a40518.c"
+      ],
+      "executable": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.Shared.Abilities.TheSerumManeuverAbility",
+      "staticIntAttributes": {
+        "DamageAmount": 1
+      },
+      "scriptTypeReferences": [
+        "duel.canis.scripts.actions.TheSerumManeuverScript"
+      ],
+      "evidence": "hero-ability-pseudocode/HeroAbility_3a9401c.c",
+      "scriptEvidence": [
+        "hero-script-pseudocode/HeroScript_3a3986c.c",
+        "hero-script-pseudocode/HeroScript_3a399b4.c"
+      ],
+      "executable": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.SherlockHolmes.Abilities.DeductiveAbility",
+      "staticIntAttributes": {},
+      "scriptTypeReferences": [
+        "duel.canis.scripts.fighters.DeductiveScript"
+      ],
+      "evidence": "hero-ability-pseudocode/HeroAbility_3a725d4.c",
+      "scriptEvidence": [
+        "hero-script-pseudocode/HeroScript_3a3f310.c",
+        "hero-script-pseudocode/HeroScript_3a3f458.c"
+      ],
+      "executable": true
+    },
+    {
+      "type": "duel.canis.data.Heroes.Sinbad.Abilities.SevenVoyagesAbility",
+      "staticIntAttributes": {},
+      "scriptTypeReferences": [
+        "duel.canis.scripts.fighters.SevenVoyagesScript"
+      ],
+      "evidence": "hero-ability-pseudocode/HeroAbility_3a81dbc.c",
+      "scriptEvidence": [
+        "hero-script-pseudocode/HeroScript_3a4296c.c",
+        "hero-script-pseudocode/HeroScript_3a42ab4.c"
+      ],
+      "executable": true
+    }
+  ]
+}

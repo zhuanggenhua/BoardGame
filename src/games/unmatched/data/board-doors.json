@@ -1,0 +1,107 @@
+{
+  "scope": "棋盘构造函数直接构造的门；初始化状态和其他动态来源需另行核验。",
+  "boards": [
+    {
+      "board": "Yukon",
+      "doors": []
+    },
+    {
+      "board": "TsingShanMonastery",
+      "doors": []
+    },
+    {
+      "board": "ThrillaInManila",
+      "doors": []
+    },
+    {
+      "board": "TWrecks",
+      "doors": []
+    },
+    {
+      "board": "SplashPaddock",
+      "doors": []
+    },
+    {
+      "board": "Soho",
+      "doors": []
+    },
+    {
+      "board": "SherwoodForest",
+      "doors": []
+    },
+    {
+      "board": "Sarpedon",
+      "doors": []
+    },
+    {
+      "board": "Heorot",
+      "doors": [
+        {
+          "edges": [
+            {
+              "edge": [
+                5,
+                28
+              ],
+              "callsite": "0x3974098"
+            },
+            {
+              "edge": [
+                5,
+                29
+              ],
+              "callsite": "0x39740e8"
+            }
+          ],
+          "constructorCallsite": "0x397414c"
+        },
+        {
+          "edges": [
+            {
+              "edge": [
+                10,
+                24
+              ],
+              "callsite": "0x3974210"
+            },
+            {
+              "edge": [
+                10,
+                25
+              ],
+              "callsite": "0x3974260"
+            }
+          ],
+          "constructorCallsite": "0x39742ac"
+        },
+        {
+          "edges": [
+            {
+              "edge": [
+                19,
+                20
+              ],
+              "callsite": "0x3974384"
+            },
+            {
+              "edge": [
+                19,
+                27
+              ],
+              "callsite": "0x39743d4"
+            }
+          ],
+          "constructorCallsite": "0x3974420"
+        }
+      ]
+    },
+    {
+      "board": "BaskervilleManor",
+      "doors": []
+    },
+    {
+      "board": "Marmoreal",
+      "doors": []
+    }
+  ]
+}

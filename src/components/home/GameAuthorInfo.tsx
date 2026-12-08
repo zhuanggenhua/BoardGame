@@ -81,7 +81,7 @@ export function ExternalGameAuthor({ author, uploaderName, authorProfileUrl, gam
             ? <CreatorClaimPanel token={token} userId={user.id} gameId={gameId} gameName={gameName} profileUrl={authorProfileUrl} onClose={() => setClaimOpen(false)} />
             : <section className="creator-claim-overlay" data-testid="creator-claim-panel" style={{ zIndex: UI_Z_INDEX.modalContent }}>
                 <div className="creator-claim-sheet">
-                    <button type="button" className="platform-upload-back" onClick={() => setClaimOpen(false)}>← {t('platform.creatorCenter.claim.backToGame')}</button>
+                    <PlatformButton type="button" className="platform-upload-back" onClick={() => setClaimOpen(false)}>← {t('platform.creatorCenter.claim.backToGame')}</PlatformButton>
                     <section className="platform-upload-login">
                         <h2>{t('platform.creatorCenter.claim.title')}</h2>
                         <p>{t('platform.creatorCenter.claim.loginPrompt')}</p>

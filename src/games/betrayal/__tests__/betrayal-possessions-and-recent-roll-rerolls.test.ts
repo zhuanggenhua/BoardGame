@@ -6,6 +6,7 @@ import {
 import { resolveBetrayalHauntSpecialActionStatus } from '../hauntSpecialActionReadModel';
 import {
     acknowledgePendingCardResolutions,
+    acknowledgeRecentRollForAllPlayers,
     applyBetrayalCommand,
     BETRAYAL_FIXED_RANDOM,
     createBetrayalCommand,
@@ -44,6 +45,218 @@ import {
 } from './helpers/firstScenarioRuntimeHarness';
 
 describe('Betrayal first scenario runtime - possessions and recent-roll rerolls', () => {
+it('调查杰克允许选择未掌握线索的存活英雄，并拒绝叛徒作为目标', () => {
+        let core = createFirstScenarioReadyToLearnAboutJackCore();
+        expect(BetrayalDomain.validate({ core, sys: {} as never },
+            createBetrayalCommand(BETRAYAL_COMMANDS.LEARN_ABOUT_JACK, '0', { targetPlayerId: '2' })).valid).toBe(false);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.LEARN_ABOUT_JACK, '0', { targetPlayerId: '1' }, 100,
+            createBetrayalScriptedRandom(3, 3, 3, 3));
+        expect(core.scenarioRuntime.knowledgeOfJackPlayerIds).toEqual(['1']);
+    });
+it('调查杰克重投成功仍将线索交给玩家所选队友', () => {
+        let core = createFirstScenarioReadyToLearnAboutJackCore();
+        setTestTraitTrack(core, '0', 'knowledge', [3], 0, 0);
+        core.currentExplorer.inventory = [{ id: 'rope', name: '兔脚', kind: 'item' }];
+        core.currentExplorerInventory = [...core.currentExplorer.inventory];
+        core.turnStartInventoryCardIds = ['rope'];
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.LEARN_ABOUT_JACK, '0', { targetPlayerId: '1' }, 100,
+            createBetrayalScriptedRandom(1, 3, 3));
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '0',
+            { cardId: 'rope', dieIndex: 0 }, 101, createBetrayalScriptedRandom(3));
+        expect(core.scenarioRuntime.knowledgeOfJackPlayerIds).toEqual(['1']);
+    });
+it('研究驱魔失败的精神伤害可由头戴耳机减免并由玩家分配', () => {
+        let core = createFirstScenarioReadyToStudyExorcismCore();
+        setTestTraitTrack(core, '0', 'knowledge', [3], 0, 0);
+        core.currentExplorer.inventory = [{ id: 'radio', name: '头戴耳机', kind: 'item' }];
+        core.currentExplorerInventory = [...core.currentExplorer.inventory];
+        core.turnStartInventoryCardIds = ['radio'];
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.STUDY_EXORCISM, '0', {}, 100,
+            createBetrayalScriptedRandom(1, 1, 1));
+        expect(core.recentRoll).toMatchObject({ sourceTitle: '研究驱魔', dice: [0, 0, 0] });
+        expect(core.pendingDamageAllocation).toMatchObject({ sourceTitle: '研究驱魔', damageKind: 'mental', originalAmount: 2, amount: 1 });
+    });
+it('研究驱魔可选择移动哪一枚已有法阵，并拒绝不存在的来源', () => {
+        let core = createFirstScenarioReadyToStudyExorcismCore();
+        core.scenarioRuntime.exorcismCircleRoomIds = ['entrance-hall', 'hallway'];
+        setTestTraitTrack(core, '0', 'knowledge', [3], 0, 0);
+        expect(BetrayalDomain.validate({ core, sys: {} as never },
+            createBetrayalCommand(BETRAYAL_COMMANDS.STUDY_EXORCISM, '0', { circleFromIndex: 2 })).valid).toBe(false);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.STUDY_EXORCISM, '0', { circleFromIndex: 1 }, 100,
+            createBetrayalScriptedRandom(3, 3, 3));
+        expect(core.scenarioRuntime.exorcismCircleRoomIds).toEqual(['entrance-hall', core.currentExplorer.roomId]);
+    });
+it('研究驱魔只有一枚已放置法阵时可以选择移动它而非用新法阵', () => {
+        let core = createFirstScenarioReadyToStudyExorcismCore();
+        core.scenarioRuntime.exorcismCircleRoomIds = ['entrance-hall'];
+        setTestTraitTrack(core, '0', 'knowledge', [3], 0, 0);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.STUDY_EXORCISM, '0', { circleFromIndex: 0 }, 100,
+            createBetrayalScriptedRandom(3, 3, 3));
+        expect(core.scenarioRuntime.exorcismCircleRoomIds).toEqual([core.currentExplorer.roomId]);
+    });
+it('研究驱魔重投成功时仍移动玩家所选法阵', () => {
+        let core = createFirstScenarioReadyToStudyExorcismCore();
+        core.scenarioRuntime.exorcismCircleRoomIds = ['entrance-hall', 'hallway'];
+        setTestTraitTrack(core, '0', 'knowledge', [3], 0, 0);
+        core.currentExplorer.inventory = [{ id: 'rope', name: '兔脚', kind: 'item' }];
+        core.currentExplorerInventory = [...core.currentExplorer.inventory];
+        core.turnStartInventoryCardIds = ['rope'];
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.STUDY_EXORCISM, '0', { circleFromIndex: 1 }, 100,
+            createBetrayalScriptedRandom(1, 3, 3));
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '0',
+            { cardId: 'rope', dieIndex: 0 }, 101, createBetrayalScriptedRandom(3));
+        expect(core.scenarioRuntime.exorcismCircleRoomIds).toEqual(['entrance-hall', core.currentExplorer.roomId]);
+    });
+it('研究驱魔失败后兔脚重投成功取消精神伤害并放置法阵', () => {
+        let core = createFirstScenarioReadyToStudyExorcismCore();
+        setTestTraitTrack(core, '0', 'knowledge', [3], 0, 0);
+        core.currentExplorer.inventory = [{ id: 'radio', name: '头戴耳机', kind: 'item' }, { id: 'rope', name: '兔脚', kind: 'item' }];
+        core.currentExplorerInventory = [...core.currentExplorer.inventory];
+        core.turnStartInventoryCardIds = ['radio', 'rope'];
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.STUDY_EXORCISM, '0', {}, 100,
+            createBetrayalScriptedRandom(1, 3, 3));
+        expect(core.pendingDamageAllocation?.amount).toBe(1);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '0',
+            { cardId: 'rope', dieIndex: 0 }, 101, createBetrayalScriptedRandom(3));
+        expect(core.pendingDamageAllocation).toBeNull();
+        expect(core.scenarioRuntime.exorcismCircleRoomIds).toContain(core.currentExplorer.roomId);
+    });
+it('研究驱魔伤害击败最后英雄后进入叛徒终局', () => {
+        let core = createFirstScenarioReadyToStudyExorcismCore();
+        core.scenarioRuntime.deadExplorerPlayerIds = ['1'];
+        setTestTraitTrack(core, '0', 'knowledge', [3], 0, 0);
+        setTestTraitTrack(core, '0', 'sanity', [1], 0, 0);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.STUDY_EXORCISM, '0', {}, 100,
+            createBetrayalScriptedRandom(1, 1, 1));
+        core = resolvePendingDamageForTest(core, ['knowledge', 'sanity']);
+        expect(core.scenarioRuntime.deadExplorerPlayerIds).toContain('0');
+        expect(core.endgameResult?.outcome).toBe('traitor');
+    });
+it('研究驱魔击败最后英雄时先允许兔脚重投头骨保护', () => {
+        let core = createFirstScenarioReadyToStudyExorcismCore();
+        core.scenarioRuntime.deadExplorerPlayerIds = ['1'];
+        setTestTraitTrack(core, '0', 'knowledge', [3], 0, 0);
+        setTestTraitTrack(core, '0', 'sanity', [1], 0, 0);
+        core.currentExplorer.inventory = [
+            { id: 'radio', name: '头戴耳机', kind: 'item' },
+            { id: 'skull', name: '头骨', kind: 'omen' },
+            { id: 'rope', name: '兔脚', kind: 'item' },
+        ];
+        core.currentExplorerInventory = [...core.currentExplorer.inventory];
+        core.turnStartInventoryCardIds = ['radio', 'skull', 'rope'];
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.STUDY_EXORCISM, '0', {}, 100,
+            createBetrayalScriptedRandom(1, 1, 1));
+        core = resolvePendingDamageForTest(core, ['sanity'], 101, [3, 1, 1]);
+        expect(core.endgameResult).toBeNull();
+        expect(core.recentRoll?.kind).toBe('deathPrevention');
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '0',
+            { cardId: 'rope', dieIndex: 1 }, 102, createBetrayalScriptedRandom(3));
+        expect(core.scenarioRuntime.deadExplorerPlayerIds).not.toContain('0');
+        core = acknowledgeRecentRollForAllPlayers(core);
+        expect(core.endgameResult).toBeNull();
+    });
+it('研究驱魔击败最后英雄且头骨保护失败确认后叛徒获胜', () => {
+        let core = createFirstScenarioReadyToStudyExorcismCore();
+        core.scenarioRuntime.deadExplorerPlayerIds = ['1'];
+        setTestTraitTrack(core, '0', 'knowledge', [3], 0, 0);
+        setTestTraitTrack(core, '0', 'sanity', [1], 0, 0);
+        core.currentExplorer.inventory = [
+            { id: 'radio', name: '头戴耳机', kind: 'item' },
+            { id: 'skull', name: '头骨', kind: 'omen' },
+        ];
+        core.currentExplorerInventory = [...core.currentExplorer.inventory];
+        core.turnStartInventoryCardIds = ['radio', 'skull'];
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.STUDY_EXORCISM, '0', {}, 100,
+            createBetrayalScriptedRandom(1, 1, 1));
+        core = resolvePendingDamageForTest(core, ['sanity'], 101, [3, 1, 1]);
+        expect(core.endgameResult).toBeNull();
+        core = acknowledgeRecentRollForAllPlayers(core);
+        expect(core.endgameResult?.outcome).toBe('traitor');
+    });
+it('研究驱魔成功后恐怖玩偶重投失败恢复原法阵并产生精神伤害', () => {
+        let core = createFirstScenarioReadyToStudyExorcismCore();
+        setTestTraitTrack(core, '0', 'knowledge', [3], 0, 0);
+        core.currentExplorer.inventory = [{ id: 'scary-doll', name: '恐怖玩偶', kind: 'item' }];
+        core.currentExplorerInventory = [...core.currentExplorer.inventory];
+        core.turnStartInventoryCardIds = ['scary-doll'];
+        const before = [...core.scenarioRuntime.exorcismCircleRoomIds];
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.STUDY_EXORCISM, '0', {}, 100,
+            createBetrayalScriptedRandom(3, 3, 3));
+        expect(core.scenarioRuntime.exorcismCircleRoomIds).toContain(core.currentExplorer.roomId);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_ROLL_REROLL_ITEM, '0',
+            { cardId: 'scary-doll', dieIndex: 0 }, 101, createBetrayalScriptedRandom(1, 1, 1));
+        expect(core.scenarioRuntime.exorcismCircleRoomIds).toEqual(before);
+        expect(core.pendingDamageAllocation).toMatchObject({ sourceTitle: '研究驱魔', damageKind: 'mental', amount: 2 });
+    });
+it('幸运硬币重投研究驱魔仍失败时分别处理硬币与研究造成的精神伤害', () => {
+        let core = createFirstScenarioReadyToStudyExorcismCore();
+        setTestTraitTrack(core, '0', 'knowledge', [3], 0, 0);
+        core.currentExplorer.inventory = [{ id: 'lucky-coin', name: '幸运硬币', kind: 'item' }];
+        core.currentExplorerInventory = [...core.currentExplorer.inventory];
+        core.turnStartInventoryCardIds = ['lucky-coin'];
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.STUDY_EXORCISM, '0', {}, 100,
+            createBetrayalScriptedRandom(1, 1, 1));
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_ROLL_REROLL_ITEM, '0',
+            { cardId: 'lucky-coin', dieIndex: 0 }, 101, createBetrayalScriptedRandom(3, 1, 1));
+        expect(core.pendingDamageAllocation).toMatchObject({ sourceTitle: '幸运硬币', amount: 2,
+            nextDamageAllocations: [expect.objectContaining({ sourceTitle: '研究驱魔', amount: 2 })] });
+    });
+it('了解杰克的知识检定展示真实骰子，并在兔脚重投后按最终结果发放知识', () => {
+        let core = createFirstScenarioReadyToLearnAboutJackCore();
+        core.currentExplorer.inventory = [{ id: 'rope', name: '兔脚', kind: 'item' }];
+        core.currentExplorerInventory = [...core.currentExplorer.inventory];
+        core.turnStartInventoryCardIds = ['rope'];
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.LEARN_ABOUT_JACK, '0', {}, 100,
+            createBetrayalScriptedRandom(1, 3, 3));
+        expect(core.recentRoll).toMatchObject({ sourceTitle: '了解杰克', dice: [0, 2, 2, 0] });
+        expect(core.scenarioRuntime.knowledgeOfJackPlayerIds).not.toContain('0');
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '0',
+            { cardId: 'rope', dieIndex: 0 }, 101, createBetrayalScriptedRandom(3));
+        expect(core.scenarioRuntime.knowledgeOfJackPlayerIds).toContain('0');
+        expect(core.recentRoll?.latestLabel).toContain('获得杰克知识');
+    });
+it('恐怖玩偶重投了解杰克失败时回滚本次获得的知识，保留原有知识', () => {
+        let core = createFirstScenarioReadyToLearnAboutJackCore();
+        core.scenarioRuntime.knowledgeOfJackPlayerIds = ['1'];
+        core.currentExplorer.inventory = [{ id: 'scary-doll', name: '恐怖玩偶', kind: 'item' }];
+        core.currentExplorerInventory = [...core.currentExplorer.inventory];
+        core.turnStartInventoryCardIds = ['scary-doll'];
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.LEARN_ABOUT_JACK, '0', {}, 100,
+            createBetrayalScriptedRandom(3, 3, 3, 1));
+        expect(core.scenarioRuntime.knowledgeOfJackPlayerIds).toEqual(['1', '0']);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_ROLL_REROLL_ITEM, '0',
+            { cardId: 'scary-doll', dieIndex: 0 }, 101, createBetrayalScriptedRandom(1, 1, 1, 1));
+        expect(core.scenarioRuntime.knowledgeOfJackPlayerIds).toEqual(['1']);
+        expect(core.recentRoll?.latestLabel).toBe('未取得杰克知识');
+    });
+it('幸运硬币重投了解杰克后按最终结果发放知识并结算空白精神伤害', () => {
+        let core = createFirstScenarioReadyToLearnAboutJackCore();
+        core.currentExplorer.inventory = [{ id: 'lucky-coin', name: '幸运硬币', kind: 'item' }];
+        core.currentExplorerInventory = [...core.currentExplorer.inventory];
+        core.turnStartInventoryCardIds = ['lucky-coin'];
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.LEARN_ABOUT_JACK, '0', {}, 100,
+            createBetrayalScriptedRandom(3, 3, 1, 1));
+        expect(core.scenarioRuntime.knowledgeOfJackPlayerIds).not.toContain('0');
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_ROLL_REROLL_ITEM, '0',
+            { cardId: 'lucky-coin', dieIndex: 2 }, 101, createBetrayalScriptedRandom(3, 1));
+        expect(core.scenarioRuntime.knowledgeOfJackPlayerIds).toContain('0');
+        expect(core.pendingDamageAllocation).toMatchObject({ playerId: '0', damageKind: 'mental', amount: 1 });
+    });
+it('了解杰克时幸运硬币伤害击败最后英雄会进入叛徒终局', () => {
+        let core = createFirstScenarioReadyToLearnAboutJackCore();
+        core.scenarioRuntime.deadExplorerPlayerIds = ['1'];
+        setTestTraitTrack(core, '0', 'knowledge', [3], 0, 0);
+        setTestTraitTrack(core, '0', 'sanity', [1], 0, 0);
+        core.currentExplorer.inventory = [{ id: 'lucky-coin', name: '幸运硬币', kind: 'item' }];
+        core.currentExplorerInventory = [...core.currentExplorer.inventory];
+        core.turnStartInventoryCardIds = ['lucky-coin'];
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.LEARN_ABOUT_JACK, '0', {}, 100,
+            createBetrayalScriptedRandom(1, 3, 3));
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_ROLL_REROLL_ITEM, '0',
+            { cardId: 'lucky-coin', dieIndex: 0 }, 101, createBetrayalScriptedRandom(1));
+        core = resolvePendingDamageForTest(core, ['sanity']);
+        expect(core.endgameResult?.outcome).toBe('traitor');
+    });
 it('物品发现默认只由获得者确认，不按未来能力扩大确认范围', () => {
         const core = createStartedFirstScenarioCore();
         const baseEvent = {
@@ -1538,6 +1751,8 @@ it('头戴耳机会把承受的精神伤害降低 1 点', () => {
         );
 
         expect(core.scenarioRuntime.exorcismCircleRoomIds).toEqual([]);
+        expect(core.pendingDamageAllocation).toMatchObject({ sourceTitle: '研究驱魔', amount: 1 });
+        core = resolvePendingDamageForTest(core, ['sanity']);
         expect(traitTrackPositionTotal(core, '0', ['knowledge', 'sanity'])).toBe(mentalPositionBeforeStudy - 1);
     });
 

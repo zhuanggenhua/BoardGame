@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Info } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import { isHomeEntryRoute, resolveHomeEntryStyle } from '../../lib/homeV2Routing';
+import { PlatformDialogShell } from '../common/ui';
 import './author-support.css';
 
 const LazyAboutModal = lazy(() => import('./AboutModal').then(module => ({ default: module.AboutModal })));
@@ -33,7 +34,7 @@ export function AboutButton() {
             onFocus={() => setOpen(true)} onClick={() => { if (pinned) close(); else { setOpen(true); setPinned(true); } }}>
             <Info size={16} aria-hidden="true" />{t('hud.actions.about')}
         </button>
-        {open && <Suspense fallback={<div className="about-popover about-popover-loading" role="status">{t('common:loading', { defaultValue: '加载中…' })}</div>}>
+        {open && <Suspense fallback={<PlatformDialogShell className="about-popover about-popover-loading" role="status">{t('common:loading', { defaultValue: '加载中…' })}</PlatformDialogShell>}>
             <LazyAboutModal id={id} presentation="popover" onClose={close} showSponsors={showSponsors} />
         </Suspense>}
     </div>;

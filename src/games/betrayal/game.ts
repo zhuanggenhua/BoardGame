@@ -1,5 +1,6 @@
 import { resolveBetrayalLocalRuntimeControlledPlayerId } from './localRuntimeControl';
 import { createBaseSystems, createGameEngine } from '../../engine';
+import { createBetrayalMirrorPrivacySystem, redactMirrorSecrets } from './mirrorPrivacy';
 import { registerGameAiRuntime } from '../../engine/ai';
 import type { AiSeatController } from '../../engine/ai/types';
 import { registerCriticalImageResolver } from '../../core';
@@ -37,6 +38,7 @@ import {
 import {
     applyBetrayalExorcismStudiedState,
     applyBetrayalJackExorcisedState,
+    applyPendingJackExorcismDamage,
     applyBetrayalJackLearnedState,
 } from './crimsonJackHauntStateModel';
 import {
@@ -138,7 +140,6 @@ import {
     rollDeathPrevention,
     validateBetrayalDamageAllocationResolution,
     wouldExplorerDieFromAttackDamage,
-    wouldExplorerDieFromMentalDamage,
 } from './damageResolutionModel';
 import { applyBetrayalDamageAllocationAftermathState } from './damageAftermathStateModel';
 import {
@@ -160,6 +161,7 @@ import {
     type BetrayalHauntSetupQueueEntry,
 } from './hauntSetupModel';
 import {
+    cloneDustRuntimeState,
     cloneUponReflectionRuntimeState,
 } from './hauntRuntimeSetupModel';
 import {
@@ -167,9 +169,21 @@ import {
     type BetrayalHauntTraitorResolution,
 } from './hauntTraitorResolutionModel';
 import {
+    createMummyEndgameResult,
     findMummyWeddingOmenCard,
 } from './mummyHauntRules';
 import {
+    createBetrayalCrimsonJackHeroVictoryResult,
+    createBetrayalCrimsonJackTraitorVictoryResult,
+    createDustSurvivorVictoryResult,
+    createUponReflectionEndgameResult,
+    resolveBloodFromStoneHauntVictoryResult,
+    resolveBloodFromStoneHeroVictoryResult,
+    resolveEventHauntDefeat,
+    resolveDustTraitorVictoryResult,
+    resolveHelpingHandsSoloVictoryResult,
+    resolveMagicCameraHeroVictoryResult,
+    resolveMagicCameraTraitorVictoryResult,
     resolveMummyTraitorVictoryResult,
 } from './hauntVictoryModel';
 import {
@@ -204,7 +218,9 @@ import {
 } from './hauntScenarioReadModel';
 import {
     createInitialMonsterTurnRuntimeState,
+    cloneMonsterTurnRuntimeState,
     canPlayerControlStandardMonsterTurn,
+    resolveBetrayalMonsterActionPanel,
     resolveBloodFromStoneMonsterTurnStatus,
     resolveHelpingHandsMonsterTurnStatus,
     resolveMagicCameraPhantomAttackTargets,
@@ -266,10 +282,10 @@ import { resolveBetrayalRoomExploredPayload } from './roomDiscoveryEventModel';
 import { readBetrayalScenarioId } from './roomSetup';
 import { canUseBetrayalTraitorPowers } from './traitorPowerRules';
 import {
-    rollNonCombatTraitCheck,
     rollNonCombatTraitCheckWithDice,
     rollTrait,
     rollTraitCheckWithDice,
+    resolveRoomBlessingExtraDice,
 } from './traitRollModel';
 import {
     BETRAYAL_SCENARIO_CARD_IDS,
@@ -376,6 +392,7 @@ import {
     resolvePendingAttackRollConfirmationPlayerId,
     resolveAttackWeaponEffect,
     resolveDynamiteInventoryCard,
+    resolveDefenseExtraDiceWhenAttacked,
 } from './attackRules';
 import { resolveBetrayalHauntAttackCommandEvents } from './attackResolutionModel';
 import {
@@ -672,6 +689,7 @@ interface BetrayalSourceEventRollState {
     rollLabel?: string;
     dice: number[];
     passiveBonus: number;
+    roomBlessingExtraDice?: number;
     total: number;
     latestLabel: string;
 }
@@ -686,6 +704,36 @@ export interface BetrayalRecentRollState {
     rollLabel?: string;
     dice: number[];
     passiveBonus: number;
+    roomBlessingExtraDice?: number;
+    resultMustBeAcknowledged?: boolean;
+    mummyProgressBefore?: { knowledgeTokenCount: number; trueNameFound: boolean; banishmentSpellLearned: boolean };
+    jackKnowledgeBefore?: { playerIds: string[]; eligiblePlayerId: string };
+    jackStudyBefore?: { roomIds: string[]; roomId: string; circleFromIndex?: number; damageAmount?: number };
+    dustActionBefore?: { dust: BetrayalDustRuntimeState; roomId: string; swap?: BetrayalDustSicknessSwapResult };
+    peekabooBefore?: {
+        monsters: BetrayalMonsterSummary[];
+        monsterStatusesById: Record<string, BetrayalMonsterStatusKind>;
+        monsterTurn: BetrayalMonsterTurnRuntimeState;
+        sameRoomMonsterId: string;
+        lineOfSightMonsterId: string;
+        damageDice?: number[];
+    };
+    totalWasReplaced?: boolean;
+    opponentRollTotal?: number;
+    phantomDefense?: { monsterId: string; previousStatus?: BetrayalMonsterStatusKind; wasStunned: boolean };
+    magicCameraBefore?: {
+        cameraDestroyed: boolean;
+        cameraHolderPlayerId: string | null;
+        cards: { playerId: string; index: number; card: BetrayalInventoryCard }[];
+    };
+    magicCameraPhotoBefore?: {
+        targetPlayerId: string;
+        rewardTrait: BetrayalTraitKey;
+        heroEssencePlayerIds: string[];
+        capturedEssencePlayerIds: string[];
+        traitValue: number;
+        traitTrack: BetrayalExplorerSummary['traitTracks'][BetrayalTraitKey];
+    };
     requiredPlayerIds?: string[];
     acknowledgedPlayerIds?: string[];
     branchThresholds?: { min: number; label: string; effect: UseEffectProfile }[];
@@ -749,6 +797,7 @@ export interface BetrayalRecentRollState {
         scenarioRuntimeBeforeDefeat: BetrayalScenarioRuntimeStatus;
         monstersBeforeDefeat: BetrayalMonsterSummary[];
         releasedJackSpiritRoomId?: string;
+        queuedDamageAllocation?: BetrayalPendingDamageAllocationState;
         nextPlayerId?: string;
         monsterMovementRoll?: BetrayalMonsterMovementRollResult | null;
         turnLogText?: string;
@@ -866,6 +915,7 @@ export interface BetrayalPendingEventChoiceState {
     deferredTurnEnd?: BetrayalTurnEndedPayload;
     allTraitCheckProgress?: {
         results: BetrayalAllTraitCheckResult[];
+        sourceEffect?: Extract<UseEffectProfile, { mode: 'allTraitChecks' }>;
     };
 }
 
@@ -973,6 +1023,7 @@ export interface BetrayalDustRuntimeState {
     researchRoomIds: string[];
     exchangedSicknessThisTurnPlayerIds: string[];
     feverishPlayerIds: string[];
+    pendingRerollVictory?: 'survivors' | 'traitor';
     pendingSicknessExchange?: {
         id: string;
         requesterPlayerId: string;
@@ -988,6 +1039,8 @@ export interface BetrayalMagicCameraRuntimeState {
     phantomPhotographerIds: string[];
     killedPhantomPhotographerIds: string[];
     stunnedPhantomPhotographerIds: string[];
+    pendingSmashVictory?: boolean;
+    pendingCameraDefeat?: boolean;
 }
 
 export interface BetrayalMummyRuntimeState {
@@ -1063,6 +1116,7 @@ export interface BetrayalUponReflectionRuntimeState {
     secretCombination: BetrayalUponReflectionSecretCombination | null;
     breakAttempts: BetrayalUponReflectionBreakAttempt[];
     hintedEvents: BetrayalUponReflectionHintedEvent[];
+    pendingCurseVictory?: boolean;
 }
 
 export interface BetrayalScenarioRuntimeStatus {
@@ -1096,6 +1150,15 @@ export interface BetrayalScenarioRuntimeStatus {
     monsterStatusesById: Record<string, BetrayalMonsterStatusKind>;
     monsterTurn: BetrayalMonsterTurnRuntimeState;
     bloodFromStone?: BetrayalBloodFromStoneMonsterTurnRuntimeState;
+    pendingPeekabooVictory?: boolean;
+    pendingJackDefeat?: boolean;
+    pendingMummyDefeat?: boolean;
+    pendingMirrorDefeat?: boolean;
+    pendingStoneDefeat?: boolean;
+    pendingHelpingHandsDefeat?: boolean;
+    pendingQueuedDamageOutcome?: boolean;
+    pendingJackExorcism?: { outcome: 'success' | 'failure'; playerId: string };
+    pendingEventDeathOutcome?: boolean;
     bloodFromStoneTurnStartVisibleStoneCherubIdsByPlayerId: Record<string, string[]>;
     bloodFromStoneNewLineOfSightDamagePlayerIdsThisTurn: string[];
     dust?: BetrayalDustRuntimeState;
@@ -1302,6 +1365,36 @@ function cloneCore(core: BetrayalCore): BetrayalCore {
             ? {
                 ...core.recentRoll,
                 dice: [...core.recentRoll.dice],
+                mummyProgressBefore: core.recentRoll.mummyProgressBefore
+                    ? { ...core.recentRoll.mummyProgressBefore } : undefined,
+                jackKnowledgeBefore: core.recentRoll.jackKnowledgeBefore
+                    ? { ...core.recentRoll.jackKnowledgeBefore, playerIds: [...core.recentRoll.jackKnowledgeBefore.playerIds] } : undefined,
+                jackStudyBefore: core.recentRoll.jackStudyBefore
+                    ? { ...core.recentRoll.jackStudyBefore, roomIds: [...core.recentRoll.jackStudyBefore.roomIds] } : undefined,
+                dustActionBefore: core.recentRoll.dustActionBefore
+                    ? { ...core.recentRoll.dustActionBefore, dust: cloneDustRuntimeState(core.recentRoll.dustActionBefore.dust),
+                        swap: core.recentRoll.dustActionBefore.swap ? { ...core.recentRoll.dustActionBefore.swap } : undefined } : undefined,
+                peekabooBefore: core.recentRoll.peekabooBefore
+                    ? { ...core.recentRoll.peekabooBefore, monsters: core.recentRoll.peekabooBefore.monsters.map(cloneMonster),
+                        monsterStatusesById: { ...core.recentRoll.peekabooBefore.monsterStatusesById },
+                        monsterTurn: cloneMonsterTurnRuntimeState(core.recentRoll.peekabooBefore.monsterTurn),
+                        damageDice: core.recentRoll.peekabooBefore.damageDice ? [...core.recentRoll.peekabooBefore.damageDice] : undefined } : undefined,
+                phantomDefense: core.recentRoll.phantomDefense
+                    ? { ...core.recentRoll.phantomDefense } : undefined,
+                magicCameraBefore: core.recentRoll.magicCameraBefore
+                    ? { ...core.recentRoll.magicCameraBefore, cards: core.recentRoll.magicCameraBefore.cards.map((entry) => ({
+                        ...entry, card: cloneInventoryCard(entry.card),
+                    })) } : undefined,
+                magicCameraPhotoBefore: core.recentRoll.magicCameraPhotoBefore
+                    ? {
+                        ...core.recentRoll.magicCameraPhotoBefore,
+                        heroEssencePlayerIds: [...core.recentRoll.magicCameraPhotoBefore.heroEssencePlayerIds],
+                        capturedEssencePlayerIds: [...core.recentRoll.magicCameraPhotoBefore.capturedEssencePlayerIds],
+                        traitTrack: {
+                            ...core.recentRoll.magicCameraPhotoBefore.traitTrack,
+                            values: [...core.recentRoll.magicCameraPhotoBefore.traitTrack.values],
+                        },
+                    } : undefined,
                 requiredPlayerIds: core.recentRoll.requiredPlayerIds
                     ? [...core.recentRoll.requiredPlayerIds]
                     : undefined,
@@ -1347,6 +1440,8 @@ function cloneCore(core: BetrayalCore): BetrayalCore {
                 deathPrevention: core.recentRoll.deathPrevention
                     ? {
                         ...core.recentRoll.deathPrevention,
+                        queuedDamageAllocation: core.recentRoll.deathPrevention.queuedDamageAllocation
+                            ? clonePendingDamageAllocation(core.recentRoll.deathPrevention.queuedDamageAllocation) : undefined,
                         damageTraits: core.recentRoll.deathPrevention.damageTraits
                             ? [...core.recentRoll.deathPrevention.damageTraits]
                             : undefined,
@@ -1752,6 +1847,7 @@ function maskDustRuntimeForPlayer(
 
 function createBetrayalPlayerView(state: BetrayalCore, viewingPlayerId: PlayerId): BetrayalCore {
     const view = cloneCore(state);
+    if (view.recentRoll?.dustActionBefore) view.recentRoll.dustActionBefore = undefined;
     if (view.scenarioRuntime.dust) {
         view.scenarioRuntime.dust = maskDustRuntimeForPlayer(view.scenarioRuntime.dust, viewingPlayerId);
     }
@@ -1771,7 +1867,7 @@ function createBetrayalPlayerView(state: BetrayalCore, viewingPlayerId: PlayerId
             viewingPlayerId,
         );
     }
-    return view;
+    return redactMirrorSecrets(view, viewingPlayerId);
 }
 
 function createInitialRoomLayout(seeds: BetrayalRoomSeed[]): BetrayalRoomNode[] {
@@ -2254,7 +2350,16 @@ function validateHauntAction(state: MatchState<BetrayalCore>, command: BetrayalC
         })
         : null;
     if (recentRollRerollValidation) {
-        if (core.pendingDamageAllocation && !isPendingDamageAllocationForAttackRoll(core)) {
+        const pendingPhantomDefense = core.pendingDamageAllocation?.sourceTitle === '幻影摄影师攻击'
+            && core.recentRoll?.sourceTitle === '幻影摄影师攻击'
+            && core.pendingDamageAllocation.playerId === core.recentRoll.playerId;
+        const pendingPeekaboo = core.pendingDamageAllocation?.sourceTitle === '玩躲猫猫'
+            && core.recentRoll?.sourceTitle === '玩躲猫猫'
+            && core.pendingDamageAllocation.playerId === core.recentRoll.playerId;
+        const pendingJackStudy = core.pendingDamageAllocation?.sourceTitle === '研究驱魔'
+            && core.recentRoll?.sourceTitle === '研究驱魔'
+            && core.pendingDamageAllocation.playerId === core.recentRoll.playerId;
+        if (core.pendingDamageAllocation && !isPendingDamageAllocationForAttackRoll(core) && !pendingPhantomDefense && !pendingPeekaboo && !pendingJackStudy) {
             return { valid: false, error: '请先分配当前伤害。' };
         }
         return recentRollRerollValidation;
@@ -2300,6 +2405,9 @@ function validateHauntAction(state: MatchState<BetrayalCore>, command: BetrayalC
     const recentRollAcknowledgement = validateRecentRollAcknowledgement(core, command);
     if (recentRollAcknowledgement?.valid) {
         return recentRollAcknowledgement;
+    }
+    if (core.recentRoll?.resultMustBeAcknowledged || core.recentRoll?.kind === 'deathPrevention') {
+        return { valid: false, error: '请先确认或重投当前检定结果。' };
     }
     if ((core.pendingCardResolutionQueue ?? []).length > 0) {
         return { valid: false, error: '请先确认当前翻牌结算。' };
@@ -2349,7 +2457,20 @@ function validateHauntAction(state: MatchState<BetrayalCore>, command: BetrayalC
     const isTraitor = core.scenarioRuntime.traitorPlayerId === command.playerId;
     const isDead = core.scenarioRuntime.deadExplorerPlayerIds.includes(command.playerId);
     if (isStandardMonsterTurnCommand && !canPlayerControlStandardMonsterTurn(core, command.playerId)) {
+        if (isUponReflectionHaunt(core) && core.scenarioRuntime.uponReflection?.revealerPlayerId === command.playerId) {
+            return { valid: false, error: '请先选择事件牌给存活英雄提示。' };
+        }
         return { valid: false, error: '只有当前叛徒能执行普通怪物回合动作。' };
+    }
+
+    if (isUponReflectionHaunt(core) && core.scenarioRuntime.uponReflection?.revealerPlayerId === command.playerId
+        && (command.type === BETRAYAL_COMMANDS.MOVE_TO_ROOM
+            || command.type === BETRAYAL_COMMANDS.EXPLORE_ROOM
+            || command.type === BETRAYAL_COMMANDS.USE_POSSESSION
+            || command.type === BETRAYAL_COMMANDS.USE_ROOM_EFFECT
+            || command.type === BETRAYAL_COMMANDS.TRADE_POSSESSION
+            || command.type === BETRAYAL_COMMANDS.LOOT_CORPSE)) {
+        return { valid: false, error: '揭秘者被困镜中，不能执行探索者行动。' };
     }
 
     if (command.type === BETRAYAL_COMMANDS.HAUNT_ATTACK && core.usedCardIdsThisTurn.includes('haunt-attack')) {
@@ -2455,6 +2576,14 @@ function validateHauntAction(state: MatchState<BetrayalCore>, command: BetrayalC
         case BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE:
             return validatePreHauntAction(state, command);
         case BETRAYAL_COMMANDS.END_TURN:
+            if (isUponReflectionHaunt(core) && core.scenarioRuntime.uponReflection?.revealerPlayerId === actor.playerId) {
+                if (!canPlayerControlStandardMonsterTurn(core, actor.playerId)) {
+                    return { valid: false, error: '请先选择事件牌给存活英雄提示。' };
+                }
+                if (resolveBetrayalMonsterActionPanel(core).slots.some((slot) => slot.enabled)) {
+                    return { valid: false, error: '请先完成镜中怪物的回合。' };
+                }
+            }
             return hasPendingControlledMonsterTurnStart(core)
                 ? { valid: false, error: '请先处理被击晕怪物的回合开始步骤。' }
                 : { valid: true };
@@ -2595,6 +2724,9 @@ function validateHauntAction(state: MatchState<BetrayalCore>, command: BetrayalC
             if (core.scenarioRuntime.magicCamera?.stunnedPhantomPhotographerIds.includes(monster.id)) {
                 return { valid: false, error: '该幻影摄影师已被眩晕，当前不能攻击。' };
             }
+            if (core.scenarioRuntime.monsterTurn.attackedMonsterIdsThisTurn.includes(monster.id)) {
+                return { valid: false, error: '该怪物本回合已经攻击过。' };
+            }
             if (!target || target.playerId === core.scenarioRuntime.traitorPlayerId) {
                 return { valid: false, error: '幻影摄影师必须选择一名英雄。' };
             }
@@ -2639,7 +2771,7 @@ function validateHauntAction(state: MatchState<BetrayalCore>, command: BetrayalC
             const target = command.payload.targetPlayerId
                 ? findExplorerByPlayerId(core, command.payload.targetPlayerId)
                 : null;
-            if (!target || core.scenarioRuntime.deadExplorerPlayerIds.includes(target.playerId)) {
+            if (!target || target.playerId === uponReflection.revealerPlayerId || core.scenarioRuntime.deadExplorerPlayerIds.includes(target.playerId)) {
                 return { valid: false, error: '镜中提示必须交给一名存活玩家。' };
             }
             if (!command.payload.eventName?.trim()) {
@@ -2655,8 +2787,8 @@ function validateHauntAction(state: MatchState<BetrayalCore>, command: BetrayalC
         }
         case BETRAYAL_COMMANDS.BREAK_MIRROR_CURSE: {
             const uponReflection = core.scenarioRuntime.uponReflection;
-            if (!isUponReflectionHaunt(core) || !uponReflection?.secretCombination) {
-                return { valid: false, error: '当前不是怪异的镜子作祟，或秘密组合尚未记录。' };
+            if (!isUponReflectionHaunt(core) || !uponReflection) {
+                return { valid: false, error: '当前不是怪异的镜子作祟。' };
             }
             if (actor.playerId === uponReflection.revealerPlayerId) {
                 return { valid: false, error: '作祟揭秘者被困镜中，不能执行破咒。' };
@@ -3005,13 +3137,16 @@ function validateHauntAction(state: MatchState<BetrayalCore>, command: BetrayalC
             if (!isBetrayalLibraryRoom(core.rooms.find((room) => room.id === actor.roomId))) {
                 return { valid: false, error: '必须在图书馆才能调查杰克。' };
             }
-            const livingHeroWithoutKnowledge = getAllExplorers(core).some((explorer) => (
+            const eligibleHeroes = getAllExplorers(core).filter((explorer) => (
                 explorer.playerId !== core.scenarioRuntime.traitorPlayerId
                 && !core.scenarioRuntime.deadExplorerPlayerIds.includes(explorer.playerId)
                 && !core.scenarioRuntime.knowledgeOfJackPlayerIds.includes(explorer.playerId)
             ));
-            if (!livingHeroWithoutKnowledge) {
+            if (eligibleHeroes.length === 0) {
                 return { valid: false, error: '所有存活英雄都已经掌握杰克线索。' };
+            }
+            if (command.payload.targetPlayerId && !eligibleHeroes.some((explorer) => explorer.playerId === command.payload.targetPlayerId)) {
+                return { valid: false, error: '必须选择尚未掌握杰克线索的存活英雄。' };
             }
             const actionBudget = validateHauntSpecialActionBudget(core, 'learn-about-jack', actor);
             if (actionBudget) {
@@ -3022,6 +3157,11 @@ function validateHauntAction(state: MatchState<BetrayalCore>, command: BetrayalC
         case BETRAYAL_COMMANDS.STUDY_EXORCISM:
             if (isTraitor || isDead) {
                 return { valid: false, error: '只有存活英雄能研究驱魔法阵。' };
+            }
+            if (command.payload.circleFromIndex !== undefined
+                && (!Number.isInteger(command.payload.circleFromIndex) || command.payload.circleFromIndex < 0
+                    || command.payload.circleFromIndex >= core.scenarioRuntime.exorcismCircleRoomIds.length)) {
+                return { valid: false, error: '请选择一枚已放置的驱魔法阵。' };
             }
             if (core.rooms.find((room) => room.id === actor.roomId)?.discoveryReward !== 'event') {
                 return { valid: false, error: '必须在带有事件标记的房间才能研究驱魔法阵。' };
@@ -3177,9 +3317,12 @@ function validateCommand(state: MatchState<BetrayalCore>, command: BetrayalComma
             if (!isBetrayalScenarioCardId(command.payload.candidateId)) {
                 return { valid: false, error: '未知剧本卡。' };
             }
-            return core.scenarioCandidateIds.includes(command.payload.candidateId)
+            if (!core.scenarioCandidateIds.includes(command.payload.candidateId)) {
+                return { valid: false, error: '该剧本卡不在本局候选池。' };
+            }
+            return resolveImplementedScenarioIdForCard(command.payload.candidateId)
                 ? { valid: true }
-                : { valid: false, error: '该剧本卡不在本局候选池。' };
+                : { valid: false, error: '这个剧本暂不可选。' };
         case BETRAYAL_COMMANDS.CONFIRM_SCENARIO_CARD:
             if (core.phase !== 'characterSelect') return { valid: false, error: '当前不在角色选择阶段。' };
             if (!core.selectedExplorerByPlayerId[command.playerId]) {
@@ -3187,6 +3330,9 @@ function validateCommand(state: MatchState<BetrayalCore>, command: BetrayalComma
             }
             if (!core.scenarioCandidateIds.includes(core.proposedScenarioCardId)) {
                 return { valid: false, error: '当前剧本卡不在本局候选池。' };
+            }
+            if (!resolveImplementedScenarioIdForCard(core.proposedScenarioCardId)) {
+                return { valid: false, error: '这个剧本暂不可选。' };
             }
             return { valid: true };
         case BETRAYAL_COMMANDS.START_SCENARIO:
@@ -3739,20 +3885,25 @@ function executeCommand(state: MatchState<BetrayalCore>, command: BetrayalComman
             }
             const dice = rollBetrayalDicePips(random, monster.sanity ?? 6);
             const monsterRoll = dice.reduce((sum, pip) => sum + pip, 0);
-            const heroRoll = rollTrait(random, target.traits.sanity);
+            const roomBlessingExtraDice = resolveRoomBlessingExtraDice(core, target);
+            const heroDice = rollBetrayalDicePips(random, target.traits.sanity
+                + resolveDefenseExtraDiceWhenAttacked(target) + roomBlessingExtraDice);
+            const heroRoll = heroDice.reduce((sum, pip) => sum + pip, 0);
             const damageToHero = Math.max(0, monsterRoll - heroRoll);
-            const defeated = wouldExplorerDieFromMentalDamage(target, damageToHero);
             return [nowEvent(EVENTS.PHANTOM_PHOTOGRAPHER_ATTACK_RESOLVED, {
                 monsterId: monster.id,
                 targetPlayerId: target.playerId,
                 monsterRoll,
                 heroRoll,
+                heroDice,
+                roomBlessingExtraDice,
                 damageToHero: damageToHero || undefined,
-                defeatedPlayerId: defeated ? target.playerId : undefined,
                 dice,
                 logText: damageToHero > 0
                     ? `幻影摄影师用闪光攻击${target.displayName}，造成 ${damageToHero} 点精神伤害`
-                    : `幻影摄影师拍向${target.displayName}，但没造成精神伤害`,
+                    : heroRoll > monsterRoll
+                        ? `${target.displayName}防御成功，击晕了幻影摄影师`
+                        : `幻影摄影师拍向${target.displayName}，但没造成精神伤害`,
             }, timestamp)];
         }
         case BETRAYAL_COMMANDS.PLAY_PEEKABOO: {
@@ -3811,7 +3962,10 @@ function executeCommand(state: MatchState<BetrayalCore>, command: BetrayalComman
             const trait = command.payload.trait!;
             const selectedOmen = resolveUponReflectionOmenSelection(actor, command.payload);
             const secret = core.scenarioRuntime.uponReflection?.secretCombination;
-            if (!selectedOmen || !secret) {
+            if (!secret) {
+                throw new Error('破咒结算缺少服务端秘密组合。');
+            }
+            if (!selectedOmen) {
                 return [];
             }
             const roomId = resolveControlledRoomId(core, actor);
@@ -3847,19 +4001,24 @@ function executeCommand(state: MatchState<BetrayalCore>, command: BetrayalComman
         }
         case BETRAYAL_COMMANDS.LEARN_ABOUT_JACK: {
             const actor = core.currentExplorer;
-            const rollTotal = rollNonCombatTraitCheck(random, core, actor, 'knowledge');
-            const grantedToExplorer = rollTotal >= 5
-                ? getAllExplorers(core).find((explorer) => (
+            const roll = rollNonCombatTraitCheckWithDice(random, core, actor, 'knowledge');
+            const rollTotal = roll.total;
+            const eligibleHeroes = getAllExplorers(core).filter((explorer) => (
                     explorer.playerId !== core.scenarioRuntime.traitorPlayerId
                     && !core.scenarioRuntime.deadExplorerPlayerIds.includes(explorer.playerId)
                     && !core.scenarioRuntime.knowledgeOfJackPlayerIds.includes(explorer.playerId)
-                )) ?? actor
-                : null;
+                ));
+            const eligibleExplorer = eligibleHeroes.find((explorer) => explorer.playerId === command.payload.targetPlayerId)
+                ?? eligibleHeroes[0] ?? actor;
+            const grantedToExplorer = rollTotal >= 5 ? eligibleExplorer : null;
             const grantedToPlayerId = grantedToExplorer?.playerId ?? null;
             return [nowEvent(EVENTS.JACK_LEARNED, {
                 playerId: command.playerId,
                 grantedToPlayerId,
+                eligiblePlayerId: eligibleExplorer.playerId,
                 rollTotal,
+                dice: roll.dice,
+                passiveBonus: roll.passiveBonus,
                 success: rollTotal >= 5,
                 logText: rollTotal >= 5
                     ? `${actor.displayName}在图书馆查到了 Crimson Jack 的线索，交给${grantedToExplorer?.displayName ?? actor.displayName}`
@@ -3868,11 +4027,15 @@ function executeCommand(state: MatchState<BetrayalCore>, command: BetrayalComman
         }
         case BETRAYAL_COMMANDS.STUDY_EXORCISM: {
             const actor = core.currentExplorer;
-            const rollTotal = rollNonCombatTraitCheck(random, core, actor, 'knowledge');
+            const roll = rollNonCombatTraitCheckWithDice(random, core, actor, 'knowledge');
+            const rollTotal = roll.total;
             return [nowEvent(EVENTS.EXORCISM_STUDIED, {
                 playerId: command.playerId,
                 roomId: actor.roomId,
+                circleFromIndex: command.payload.circleFromIndex,
                 rollTotal,
+                dice: roll.dice,
+                passiveBonus: roll.passiveBonus,
                 success: rollTotal >= 5,
                 logText: rollTotal >= 5
                     ? `${actor.displayName}布置了一处驱魔法阵`
@@ -4134,10 +4297,13 @@ function reduceEvent(state: BetrayalCore, event: BetrayalEvent): BetrayalCore {
             return resolution.core;
         }
         case EVENTS.EVENT_ROLLED: {
-            return applyBetrayalEventRolledState(core, event).core;
+            const resolution = applyBetrayalEventRolledState(core, event);
+            if (resolution.scenarioCompletedResult) return reduceScenarioCompletionStateResolution(resolution, event.timestamp);
+            return resolution.core;
         }
         case EVENTS.EVENT_ROLL_FINALIZED: {
             const resolution = applyBetrayalEventRollFinalizedState(core, event);
+            if (resolution.scenarioCompletedResult) return reduceScenarioCompletionStateResolution(resolution, event.timestamp);
             if (resolution.hauntTriggeredPayload) {
                 return reduceEvent(resolution.core, nowEvent(EVENTS.HAUNT_TRIGGERED, resolution.hauntTriggeredPayload, event.timestamp));
             }
@@ -4355,6 +4521,31 @@ function reduceEvent(state: BetrayalCore, event: BetrayalEvent): BetrayalCore {
             if (core.recentRoll?.id !== event.payload.rollId) {
                 return core;
             }
+            const completesDeathPrevention = event.payload.isFullyAcknowledged && core.recentRoll.kind === 'deathPrevention';
+            const queuedDamageAllocation = event.payload.isFullyAcknowledged
+                ? core.recentRoll.deathPrevention?.queuedDamageAllocation : undefined;
+            const completesMirrorCurse = event.payload.isFullyAcknowledged
+                && core.recentRoll.kind === 'deathPrevention'
+                && core.scenarioRuntime.uponReflection?.pendingCurseVictory;
+            const completesCameraSmash = event.payload.isFullyAcknowledged
+                && core.recentRoll.kind === 'deathPrevention'
+                && core.scenarioRuntime.magicCamera?.pendingSmashVictory;
+            const completesCameraDefeat = event.payload.isFullyAcknowledged
+                && core.recentRoll.kind === 'deathPrevention'
+                && core.scenarioRuntime.magicCamera?.pendingCameraDefeat;
+            const completesPhantomDefense = event.payload.isFullyAcknowledged
+                && core.recentRoll.sourceTitle === '幻影摄影师攻击';
+            const completesDustVictory = event.payload.isFullyAcknowledged
+                ? core.scenarioRuntime.dust?.pendingRerollVictory : undefined;
+            const completesPeekabooVictory = event.payload.isFullyAcknowledged && core.scenarioRuntime.pendingPeekabooVictory;
+            const completesJackDefeat = event.payload.isFullyAcknowledged && core.scenarioRuntime.pendingJackDefeat;
+            const completesMummyDefeat = event.payload.isFullyAcknowledged && core.scenarioRuntime.pendingMummyDefeat;
+            const completesMirrorDefeat = event.payload.isFullyAcknowledged && core.scenarioRuntime.pendingMirrorDefeat;
+            const completesStoneDefeat = event.payload.isFullyAcknowledged && core.scenarioRuntime.pendingStoneDefeat;
+            const completesHelpingHandsDefeat = event.payload.isFullyAcknowledged && core.scenarioRuntime.pendingHelpingHandsDefeat;
+            const completesQueuedDamageOutcome = event.payload.isFullyAcknowledged && core.scenarioRuntime.pendingQueuedDamageOutcome;
+            const completesJackExorcism = event.payload.isFullyAcknowledged ? core.scenarioRuntime.pendingJackExorcism : undefined;
+            const completesEventDeath = event.payload.isFullyAcknowledged && core.scenarioRuntime.pendingEventDeathOutcome;
             core.recentRoll = event.payload.isFullyAcknowledged
                 ? null
                 : {
@@ -4363,6 +4554,121 @@ function reduceEvent(state: BetrayalCore, event: BetrayalEvent): BetrayalCore {
                     acknowledgedPlayerIds: [...event.payload.acknowledgedPlayerIds],
                 };
             const synced = syncCurrentExplorerProjection(core);
+            if (queuedDamageAllocation) {
+                synced.scenarioRuntime.pendingHelpingHandsDefeat = false;
+                synced.scenarioRuntime.pendingStoneDefeat = false;
+                synced.scenarioRuntime.pendingMirrorDefeat = false;
+                synced.scenarioRuntime.pendingMummyDefeat = false;
+                synced.scenarioRuntime.pendingJackDefeat = false;
+                synced.scenarioRuntime.pendingEventDeathOutcome = false;
+                if (synced.scenarioRuntime.magicCamera) synced.scenarioRuntime.magicCamera.pendingCameraDefeat = false;
+                synced.pendingDamageAllocation = clonePendingDamageAllocation(queuedDamageAllocation);
+                synced.activePlayerId = queuedDamageAllocation.playerId;
+                return synced;
+            }
+            if (completesDeathPrevention) synced.activePlayerId = null;
+            if (completesQueuedDamageOutcome) {
+                synced.scenarioRuntime.pendingQueuedDamageOutcome = false;
+                const scenarioCompletedResult = resolveEventHauntDefeat(synced);
+                if (scenarioCompletedResult) return reduceScenarioCompletionStateResolution({ core: synced, scenarioCompletedResult }, event.timestamp);
+            }
+            if (completesHelpingHandsDefeat) {
+                synced.scenarioRuntime.pendingHelpingHandsDefeat = false;
+                synced.activePlayerId = null;
+                const scenarioCompletedResult = resolveHelpingHandsSoloVictoryResult(synced);
+                if (scenarioCompletedResult) return reduceScenarioCompletionStateResolution({ core: synced, scenarioCompletedResult }, event.timestamp);
+            }
+            if (completesStoneDefeat) {
+                synced.scenarioRuntime.pendingStoneDefeat = false;
+                synced.activePlayerId = null;
+                const scenarioCompletedResult = resolveBloodFromStoneHauntVictoryResult(synced);
+                if (scenarioCompletedResult) return reduceScenarioCompletionStateResolution({ core: synced, scenarioCompletedResult }, event.timestamp);
+            }
+            if (completesMirrorDefeat && synced.scenarioRuntime.uponReflection) {
+                synced.scenarioRuntime.pendingMirrorDefeat = false;
+                synced.activePlayerId = null;
+                const revealerId = synced.scenarioRuntime.uponReflection.revealerPlayerId;
+                const hasLivingHero = getAllExplorers(synced).some((explorer) => explorer.playerId !== revealerId
+                    && !synced.scenarioRuntime.deadExplorerPlayerIds.includes(explorer.playerId));
+                if (!hasLivingHero) return reduceScenarioCompletionStateResolution({
+                    core: synced, scenarioCompletedResult: createUponReflectionEndgameResult(synced, 'haunt'),
+                }, event.timestamp);
+            }
+            if (completesMummyDefeat) {
+                synced.scenarioRuntime.pendingMummyDefeat = false;
+                const hasLivingHero = getAllExplorers(synced).some((explorer) => (
+                    explorer.playerId !== synced.scenarioRuntime.traitorPlayerId
+                    && !synced.scenarioRuntime.deadExplorerPlayerIds.includes(explorer.playerId)
+                ));
+                if (!hasLivingHero) return reduceScenarioCompletionStateResolution({
+                    core: synced, scenarioCompletedResult: createMummyEndgameResult(synced, 'traitor'),
+                }, event.timestamp);
+            }
+            if (completesEventDeath) {
+                synced.scenarioRuntime.pendingEventDeathOutcome = false;
+                const scenarioCompletedResult = resolveEventHauntDefeat(synced);
+                if (scenarioCompletedResult) return reduceScenarioCompletionStateResolution({ core: synced, scenarioCompletedResult }, event.timestamp);
+            }
+            if (completesJackDefeat) {
+                synced.scenarioRuntime.pendingJackDefeat = false;
+                const hasLivingHero = getAllExplorers(synced).some((explorer) => (
+                    explorer.playerId !== synced.scenarioRuntime.traitorPlayerId
+                    && !synced.scenarioRuntime.deadExplorerPlayerIds.includes(explorer.playerId)
+                ));
+                if (!hasLivingHero) return reduceScenarioCompletionStateResolution({
+                    core: synced, scenarioCompletedResult: createBetrayalCrimsonJackTraitorVictoryResult(synced),
+                }, event.timestamp);
+            }
+            if (completesJackExorcism) {
+                synced.scenarioRuntime.pendingJackExorcism = undefined;
+                if (completesJackExorcism.outcome === 'success') {
+                    return reduceScenarioCompletionStateResolution({
+                        core: synced, scenarioCompletedResult: createBetrayalCrimsonJackHeroVictoryResult(synced),
+                    }, event.timestamp);
+                }
+                return applyPendingJackExorcismDamage(synced, event.timestamp);
+            }
+            if (completesPeekabooVictory) {
+                synced.scenarioRuntime.pendingPeekabooVictory = false;
+                const scenarioCompletedResult = resolveBloodFromStoneHauntVictoryResult(synced)
+                    ?? resolveBloodFromStoneHeroVictoryResult(synced);
+                if (scenarioCompletedResult) return reduceScenarioCompletionStateResolution({ core: synced, scenarioCompletedResult }, event.timestamp);
+            }
+            if (completesDustVictory) {
+                if (synced.scenarioRuntime.dust) synced.scenarioRuntime.dust.pendingRerollVictory = undefined;
+                const scenarioCompletedResult = resolveDustTraitorVictoryResult(synced)
+                    ?? (completesDustVictory === 'survivors' ? createDustSurvivorVictoryResult(synced) : null);
+                if (scenarioCompletedResult) return reduceScenarioCompletionStateResolution({ core: synced, scenarioCompletedResult }, event.timestamp);
+            }
+            if (completesPhantomDefense && !synced.pendingDamageAllocation) synced.activePlayerId = null;
+            if (completesMirrorCurse && synced.scenarioRuntime.uponReflection) {
+                const revealerId = synced.scenarioRuntime.uponReflection.revealerPlayerId;
+                const hasLivingHero = getAllExplorers(synced).some((explorer) => (
+                    explorer.playerId !== revealerId
+                    && !synced.scenarioRuntime.deadExplorerPlayerIds.includes(explorer.playerId)
+                ));
+                synced.scenarioRuntime.uponReflection.pendingCurseVictory = false;
+                return reduceScenarioCompletionStateResolution({
+                    core: synced,
+                    scenarioCompletedResult: createUponReflectionEndgameResult(synced, hasLivingHero ? 'survivors' : 'haunt'),
+                }, event.timestamp);
+            }
+            if (completesCameraSmash && synced.scenarioRuntime.magicCamera) {
+                synced.scenarioRuntime.magicCamera.pendingSmashVictory = false;
+                const scenarioCompletedResult = resolveMagicCameraTraitorVictoryResult(synced)
+                    ?? resolveMagicCameraHeroVictoryResult(synced);
+                if (scenarioCompletedResult) {
+                    return reduceScenarioCompletionStateResolution({ core: synced, scenarioCompletedResult }, event.timestamp);
+                }
+            }
+            if (completesCameraDefeat && synced.scenarioRuntime.magicCamera) {
+                synced.scenarioRuntime.magicCamera.pendingCameraDefeat = false;
+                synced.activePlayerId = null;
+                const scenarioCompletedResult = resolveMagicCameraTraitorVictoryResult(synced);
+                if (scenarioCompletedResult) {
+                    return reduceScenarioCompletionStateResolution({ core: synced, scenarioCompletedResult }, event.timestamp);
+                }
+            }
             return {
                 ...synced,
                 recommendedAction: resolveRecommendedAction(synced),
@@ -4500,6 +4806,7 @@ export const BetrayalDomain: DomainCore<BetrayalCore, BetrayalCommand, BetrayalE
     execute: executeCommand,
     reduce: reduceEvent,
     playerView: createBetrayalPlayerView,
+    spectatorView: (state) => createBetrayalPlayerView(state, ''),
     isGameOver: (state) => {
         if (state.phase !== 'endgame' || !state.endgameResult) {
             return undefined;
@@ -4667,6 +4974,7 @@ const systems = [
             snapshotCommandAllowlist: BETRAYAL_UNDO_ALLOWLIST,
         },
     }),
+    createBetrayalMirrorPrivacySystem(),
     createCheatSystem<BetrayalCore>(),
 ];
 

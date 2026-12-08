@@ -26,7 +26,7 @@ const SHARED_AUDIO_PACK_GAME_ID = 'common-audio';
 const SHARED_AUDIO_PREFIX = 'common/audio/';
 const COMPRESSED_DIR_NAME = 'compressed';
 const COMPRESSED_EXTENSIONS = new Set(['.webp', '.ogg']);
-const DIRECT_ASSET_EXTENSIONS = new Set(['.json', '.svg']);
+const DIRECT_ASSET_EXTENSIONS = new Set(['.json', '.svg', '.glb']);
 const SOURCE_ASSET_EXTENSIONS = new Set([
     '.png',
     '.jpg',
@@ -430,6 +430,8 @@ const resolveAssetObjectContentType = (relativePath) => {
             return 'application/json';
         case '.svg':
             return 'image/svg+xml';
+        case '.glb':
+            return 'model/gltf-binary';
         case '.webp':
             return 'image/webp';
         case '.ogg':

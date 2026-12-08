@@ -3,9 +3,56 @@
  --platform-ease-out: cubic-bezier(.23, 1, .32, 1);
  --platform-ease-drawer: cubic-bezier(.32, .72, 0, 1);
 }
-.platform-navigation button { position: relative; isolation: isolate; transition: color 120ms, background-color 120ms; }
-.platform-game-surface { transform-origin: center; transition: transform 180ms var(--platform-ease-out), box-shadow 180ms var(--platform-ease-out); }
-.platform-game-favorite { transition: background-color 160ms, color 160ms, opacity 120ms ease; }
+.platform-navigation button { position: relative; isolation: isolate; transition: color 140ms ease, background-color 140ms ease; }
+.platform-game-surface { transform-origin: center; transition: transform 220ms var(--platform-ease-out), box-shadow 220ms var(--platform-ease-out), border-color 180ms ease; }
+.platform-game-art img { transition: transform 340ms var(--platform-ease-out); }
+.platform-game-favorite { transition: transform 160ms var(--platform-ease-out), background-color 160ms, color 160ms, opacity 120ms ease; }
+@keyframes platform-beacon-ring {
+    0% { transform: scale(1); opacity: 0.68; }
+    72% { transform: scale(2.4); opacity: 0; }
+    100% { transform: scale(2.4); opacity: 0; }
+}
+.platform-hero-badge-dot,
+.platform-waiting-dot,
+.platform-details-online-dot,
+.platform-details-ai-dot {
+    position: relative;
+}
+.platform-hero-badge-dot::after,
+.platform-waiting-dot::after,
+.platform-details-online-dot::after,
+.platform-details-ai-dot::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: currentColor;
+    background-color: inherit;
+    pointer-events: none;
+    animation: platform-beacon-ring 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.platform-hero-cta svg,
+.platform-library-news-more svg { transition: transform 160ms var(--platform-ease-out); }
+.platform-hero-cta:hover svg,
+.platform-library-news-card:hover .platform-library-news-more svg { transform: translateX(3px); }
+.platform-library-news-art img { transition: transform 320ms var(--platform-ease-out); }
+.platform-library-news-card:hover .platform-library-news-art img { transform: scale(1.05); }
+.platform-library-news-card:hover { box-shadow: 0 10px 24px rgba(11, 12, 14, 0.08); }
+.platform-filter-trigger svg { transition: transform 220ms var(--platform-ease-out); }
+.platform-filter-trigger[aria-expanded="true"] svg { transform: rotate(90deg); }
+.platform-waiting-row { transition: background-color 160ms ease, border-color 160ms ease; }
+.platform-waiting-accent { transition: height 180ms var(--platform-ease-out), transform 180ms var(--platform-ease-out); }
+.platform-waiting-row:hover { background: var(--platform-ui-hover); }
+.platform-waiting-row:hover .platform-waiting-accent { height: 20px; }
+.platform-details-content [data-testid^="room-list-item-"] { transition: transform 160ms var(--platform-ease-out), border-color 160ms ease, box-shadow 160ms var(--platform-ease-out), background-color 160ms ease; }
+.platform-details-content [data-testid^="room-list-item-"] .platform-room-index { transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease; }
+.platform-details-content [data-testid^="room-list-item-"]:hover { border-color: #0b0c0e; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(11, 12, 14, 0.07); }
+.platform-details-content [data-testid^="room-list-item-"]:hover .platform-room-index { background: #d5ff00; border-color: #0b0c0e; color: #0b0c0e; }
+.platform-room-refresh svg { transition: transform 280ms var(--platform-ease-out); }
+.platform-room-refresh:hover svg { transform: rotate(90deg); }
+.platform-room-refresh:active svg { transform: rotate(180deg); }
+.platform-details-cover img { transition: transform 280ms var(--platform-ease-out); }
+.platform-details-cover:hover img { transform: scale(1.04); }
 .platform-catalog-filters button, .platform-navigation button, .platform-menu-trigger, .platform-menu-close,
 html[data-home-entry-style="modern"] .platform-details-primary button,
 html[data-home-entry-style="modern"] .platform-details-secondary button,
@@ -23,8 +70,11 @@ html[data-home-entry-style="modern"] :is(.platform-details-close, [data-platform
 .platform-game-card:has(.platform-game-open:active) .platform-game-surface { transform: scale(.98); }
 .platform-game-card[data-pressed] .platform-game-surface { transform: scale(.96); }
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
- .platform-game-card:hover .platform-game-surface { transform: translateY(-6px) scale(1.05); box-shadow: 0 0 0 3px #d5ff00, 7px 10px 0 #000; }
- .platform-game-card:has(.platform-game-open:active) .platform-game-surface { transform: translateY(-1px) scale(1.01); box-shadow: 0 0 0 3px #d5ff00, 2px 3px 0 #000; }
+ .platform-game-card:hover .platform-game-surface { transform: translateY(-5px) scale(1.02); box-shadow: 0 0 0 2.5px #d5ff00, 6px 9px 0 #0b0c0e; }
+ .platform-game-card:hover .platform-game-art img { transform: scale(1.06); }
+ .platform-catalog--library .platform-game-card:hover { transform: translateY(-4px); box-shadow: 0 12px 24px rgba(11, 12, 14, 0.1); border-color: #0b0c0e; }
+ .platform-catalog--library .platform-game-card:hover .platform-game-surface { transform: none; box-shadow: none; }
+ .platform-game-card:has(.platform-game-open:active) .platform-game-surface { transform: translateY(-1px) scale(1.01); box-shadow: 0 0 0 2.5px #d5ff00, 2px 3px 0 #0b0c0e; }
  .platform-catalog-filters button:hover { background: #d5ff00; border-color: #111214; box-shadow: 1px 1px 0px #111214; }
  .platform-menu-close:hover, .platform-menu-trigger:hover { transform: translate(-1px, -1px); box-shadow: 2px 2px #d5ff00; }
  html[data-home-entry-style="modern"] .platform-details-primary button:enabled:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0px #0b0c0e; }
@@ -62,12 +112,21 @@ html[data-home-entry-style="modern"] .author-support-popover { opacity:1; transf
 @starting-style { html[data-home-entry-style="modern"] .author-support-popover { opacity:0; transform:translateY(-8px) scale(.95); } }
 html[data-home-entry-style="modern"] .author-support:has(.author-support-trigger:focus-visible) .author-support-popover { transition:none; }
 @media (prefers-reduced-motion: reduce) {
- .platform-game-surface, .platform-game-open, .platform-catalog-filters button,
- .platform-navigation button, .platform-menu-trigger, .platform-menu-close,
+ .platform-game-surface, .platform-game-open, .platform-game-art img, .platform-library-news-art img,
+ .platform-catalog-filters button, .platform-navigation button, .platform-menu-trigger, .platform-menu-close,
+ .platform-hero-cta svg, .platform-library-news-more svg, .platform-filter-trigger svg,
+ .platform-waiting-row, .platform-waiting-accent, .platform-room-refresh svg, .platform-details-cover img,
+ .platform-details-content [data-testid^="room-list-item-"],
+ html[data-home-entry-style="modern"] .platform-ui-btn,
+ html[data-home-entry-style="modern"] .platform-ui-chip,
  html[data-home-entry-style="modern"] .platform-details-primary button,
  html[data-home-entry-style="modern"] .platform-details-secondary button,
  html[data-home-entry-style="modern"] :is(.platform-details-close, [data-platform-dialog] .platform-dialog-close),
- html[data-home-entry-style="modern"] .author-support-trigger { transform: none !important; }
+ html[data-home-entry-style="modern"] .author-support-trigger { transform: none !important; transition: none !important; }
+ .platform-hero-badge-dot::after,
+ .platform-waiting-dot::after,
+ .platform-details-online-dot::after,
+ .platform-details-ai-dot::after { animation: none; display: none; }
  .platform-menu-dialog, .platform-menu-dialog[open] { transform: none; transition: opacity 120ms var(--platform-ease-out), display 120ms allow-discrete, overlay 120ms allow-discrete; }
  @starting-style { .platform-menu-dialog[open] { opacity: 0; transform: none; } }
  .platform-navigation button::after { transform: none; }

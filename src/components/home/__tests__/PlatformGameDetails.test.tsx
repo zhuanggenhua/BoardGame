@@ -19,16 +19,19 @@ describe('收藏详情内嵌承接', () => {
         fireEvent.click(screen.getByRole('button', { name: '创建房间' })); expect(create).toHaveBeenCalledTimes(1);
         fireEvent.click(screen.getByTestId('game-details-close-button')); expect(close).toHaveBeenCalledTimes(1);
     });
-    it('作者放回底部操作行右侧，不挤占头部人数栏', () => {
+    it('作者收纳到左上角标题区，不独占底部操作行且不重复展示在线人数', () => {
         render(<PlatformGameDetails title="王权骰铸" description="介绍" thumbnail={<span>封面</span>}
-            playerOptions={[2, 3, 4]} bestPlayers={[2]} primaryActions={<button>创建房间</button>}
+            playerOptions={[2, 3, 4]} bestPlayers={[2]} onlineCount={5} primaryActions={<button>创建房间</button>}
             secondaryActions={null} author={<button>电子化作者：佚名</button>} tabs={[{ id: 'lobby', label: '在线大厅' }]}
             selectedTab="lobby" onTab={() => {}} onClose={() => {}}>房间列表</PlatformGameDetails>);
         const heading = document.querySelector('.platform-details-heading');
         expect(heading?.textContent).toContain('王权骰铸');
         expect(heading?.querySelector('.platform-details-players')?.textContent).toBe('234');
-        expect(heading?.querySelector('.platform-details-author')).toBeNull();
-        expect(document.querySelector('.platform-details-actions .platform-details-author')?.textContent).toContain('电子化作者：佚名');
+        expect(heading?.querySelector('.platform-details-title-wrap .platform-details-author')?.textContent).toContain('电子化作者：佚名');
+        expect(document.querySelector('.platform-details-actions .platform-details-author')).toBeNull();
+        expect(document.querySelector('.platform-details-footer-meta')).toBeNull();
+        expect(document.querySelector('.platform-details-live-stat')).toBeNull();
+        expect(document.querySelectorAll('.platform-details-online-pill')).toHaveLength(1);
         expect(screen.getByTestId('game-details-player-recommendation').textContent).toBe('234');
         expect(screen.queryByText(/common:game_details.recommended_players/)).toBeNull();
     });

@@ -4,7 +4,7 @@ import { hasActiveCharacter } from './characterPresenceAccessors';
 import { getQidahenDirectActionIdForHandCard } from './handCardIdentity';
 import { getQidahenPopulationCap } from './populationRules';
 import { getQidahenFarmTargets, getQidahenHireTargets, getQidahenWheelDiplomacyTargets, getQidahenWheelSlotActions } from './wheelSlotActions';
-import { getQidahenDispatchDraftTargets, getQidahenDispatchSourcePieces, getQidahenDispatchSourceRegionIds } from './wheelDispatchDraft';
+import { getQidahenDispatchDraftTargets, getQidahenDispatchSourcePieces, getQidahenDispatchSourceRegionIds, getQidahenDispatchTargetCandidatesForSource } from './wheelDispatchDraft';
 import { getQidahenCharacterCommittedTroopLimit } from './pendingBattleCommittedTroops';
 import { canMaintainQidahenFortification, getQidahenFortificationMaintenanceCost, getQidahenUpkeepForce } from './seasonTasks';
 import { expandSpecialTroopStacksToCompatPieces } from './troopCompat';
@@ -29,7 +29,7 @@ export function isQidahenTurnChoiceSelectionValid(core: QidahenCore, data: Qidah
         || ids.some(id => !choice.candidates.some(candidate => candidate.id === id && !candidate.disabled))) return false;
     if (data.step !== 'dispatch-troops') return true;
     if (ids.includes('back')) return ids.length === 1;
-    return getQidahenDispatchDraftTargets(core, data.factionId, data.sourceRegionId!, ids).length > 0;
+    return getQidahenDispatchDraftTargets(core, data.factionId, data.sourceRegionId!, ids).some(target => target.regionId === data.targetRegionId);
 }
 
 const LABELS = { reclaim: '开垦', 'military-farm': '军屯', diplomacy: '外交', hire: '雇佣', dispatch: '调度／进攻', 'play-character': '打出人物', 'recruit-train': '征兵／训练' };
@@ -92,17 +92,18 @@ export function buildQidahenTurnChoice(core: QidahenCore, data: QidahenTurnResol
         case 'dispatch-troops': return {
             title: '选择出动部队', factionId, min: 1, max: getQidahenCharacterCommittedTroopLimit(core, factionId, 'wheel-dispatch') ?? 6,
             candidates: [
-                ...getQidahenDispatchSourcePieces(core, factionId, data.sourceRegionId!).map(piece => ({ id: piece.id, label: `${piece.label} · 等级${piece.level}`, value: piece.id })),
-                option('back', '更换出兵地区', { kind: 'cancel-selection' }),
+                ...getQidahenDispatchSourcePieces(core, factionId, data.sourceRegionId!).map(piece => ({ id: piece.id, label: `${piece.label} · 等级${piece.level}`, value: piece.id,
+                    disabled: !getQidahenDispatchDraftTargets(core, factionId, data.sourceRegionId!, [piece.id]).some(target => target.regionId === data.targetRegionId) })),
+                option('back', '更换目的地', { kind: 'cancel-selection' }),
             ],
-            resolve: ids => ids[0] === 'back' ? { kind: 'cancel-selection' } : { kind: 'select-dispatch-troops', pieceIds: ids },
+            resolve: ids => ids[0] === 'back' ? { kind: 'cancel-selection' } : { kind: 'dispatch', sourceRegionId: data.sourceRegionId!, regionId: data.targetRegionId!, pieceIds: ids },
         };
         case 'dispatch-target': {
-            const targets = getQidahenDispatchDraftTargets(core, factionId, data.sourceRegionId!, data.selectedPieceIds!);
+            const targets = getQidahenDispatchTargetCandidatesForSource(core, factionId, data.sourceRegionId!);
             return button('选择目标', [
-                ...targets.map(target => option(target.regionId, core.regions.find(region => region.id === target.regionId)!.name,
-                    { kind: 'dispatch', regionId: target.regionId, sourceRegionId: data.sourceRegionId!, pieceIds: data.selectedPieceIds! })),
-                option('back', '重新选择部队', { kind: 'cancel-selection' }),
+                ...targets.map(target => option(target.regionId, `${core.regions.find(region => region.id === target.regionId)!.name} · ${target.friendly ? '友方调度' : `${target.boundaryLabel} · 宽度${target.battleWidth}`}${target.unitCap != null ? ` · 总限${target.unitCap}` : ''}${target.cavalryOnly ? ' · 仅骑兵' : ''}`,
+                    { kind: 'select-dispatch-target', regionId: target.regionId })),
+                option('back', '更换出兵地区', { kind: 'cancel-selection' }),
             ]);
         }
         case 'slot-character':

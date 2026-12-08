@@ -1,0 +1,104 @@
+{
+  "states": {
+    "AttackStates": {
+      "ChooseAttacker": 0,
+      "EmitStinger": 1,
+      "EmitAttackEvent": 2,
+      "StageToActive": 3,
+      "ApplyPassiveAttackBonuses": 4,
+      "EmitPostAttackEvent": 5,
+      "BeginCombat": 6,
+      "ResolveCombat": 7
+    },
+    "ChooseHeroesStates": {
+      "StageHeroes": 0,
+      "HidePlayerInfo": 1,
+      "HideOpponentInfo": 2,
+      "SelectHero": 3,
+      "Cleanup": 4,
+      "ShowPlayerInfo": 5,
+      "ShowOpponentInfo": 6
+    },
+    "CombatStates": {
+      "ResolvePreDefense": 0,
+      "BeginChooseDefense": 1,
+      "ResolveChooseDefense": 2,
+      "ResolvePostDefense": 3,
+      "ApplyPassiveDefenseBonuses": 4,
+      "RevealCombatCards": 5,
+      "LogCombatAttack": 6,
+      "LogCombatDefend": 7,
+      "LogCombatNoDefend": 8,
+      "BeginDefenderImmediate": 9,
+      "ResolveDefenderImmediate": 10,
+      "BeginAttackerImmediate": 11,
+      "ResolveAttackerImmediate": 12,
+      "BeginDefenderDuringCombat": 13,
+      "ResolveDefenderDuringCombat": 14,
+      "BeginAttackerDuringCombat": 15,
+      "ResolveAttackerDuringCombat": 16,
+      "DealCombatDamage": 17,
+      "BeginDefenderAfterCombat": 18,
+      "ResolveDefenderAfterCombat": 19,
+      "BeginAttackerAfterCombat": 20,
+      "ResolveAttackerAfterCombat": 21,
+      "Cleanup": 22,
+      "PostCombat": 23
+    },
+    "ManeuverStates": {
+      "Initialize": 0,
+      "EmitPreEvent": 1,
+      "DrawCard": 2,
+      "DefaultFirst": 3,
+      "Resolve": 4,
+      "Confirm": 5,
+      "Cleanup": 6
+    },
+    "MoveStates": {
+      "Initialize": 0,
+      "LogMoveFail": 1,
+      "Default": 2,
+      "Resolve": 3,
+      "Confirm": 4,
+      "Cleanup": 5
+    },
+    "PlayerTurnStates": {
+      "PrePlayerTurn": 0,
+      "TakeActions": 100,
+      "ResolveAction": 200,
+      "PostResolveAction": 300,
+      "ConfirmEndTurn": 400,
+      "PostPlayerTurn": 500,
+      "CleanupPlayerTurn": 600
+    },
+    "SchemeStates": {
+      "PlayToActive": 0,
+      "ResolveEffects": 10,
+      "Cleanup": 20
+    },
+    "SetupStates": {
+      "EmitSerializedGameState": 0,
+      "SerializedGameStateEvent": 1,
+      "ChooseHero": 2,
+      "LogHeader": 3,
+      "DrawStartingHands": 4,
+      "SetupHeroes": 5,
+      "EmitHeroEvent": 6,
+      "SetCurrentPlayer": 7,
+      "Setup_Sidekick_SpaceText": 8,
+      "EmitSidekickEvent": 9,
+      "CompletePlayerSetup": 10,
+      "Cleanup": 11
+    }
+  },
+  "sourceSha256": {
+    "AttackStates.cs": "28a8841bb6c37925a6c24fd35619a8e01625ee62042fd5d1e1c85a78480884d3",
+    "ChooseHeroesStates.cs": "f9fd90cd2cf694373423173e408469baaa2eca2ba1d5fc938a7e4f0748d8c328",
+    "CombatStates.cs": "e2a24faa54f721b583619e11ee95af037acd2de00abe53f667ce23369e564318",
+    "ManeuverStates.cs": "daa4a60641d7a2dc71093a8be8ffea61afa8c086e06583092cdd123fa4d12902",
+    "MoveStates.cs": "e254a0a8b0b66fe27ce7f82a06b568603ac433eb53de35a14aa2025b57196f88",
+    "PlayerTurnStates.cs": "f42b14c3f1205e976dc4d4d58cc33c78b0253c5fd6d715fa14b1bd283e5b0ada",
+    "SchemeStates.cs": "59a14843a063b1a26fc9facdda9d9e78f7d5e0189ee86fecf32bf1533a699332",
+    "SetupStates.cs": "fda46f67ad3d38a8633caca51ec5938a5964bd4d723545d4d81a9e3b61604ab8"
+  }
+}

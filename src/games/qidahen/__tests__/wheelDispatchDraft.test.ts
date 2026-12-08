@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialCore } from '../domain/initialCoreSetup';
-import { applyQidahenFriendlyDispatch, getQidahenDispatchDraftTargets, getQidahenDispatchSourcePieces, getQidahenDispatchSourceRegionIds } from '../domain/wheelDispatchDraft';
+import { applyQidahenFriendlyDispatch, getQidahenDispatchDraftTargets, getQidahenDispatchSourcePieces, getQidahenDispatchSourceRegionIds, getQidahenDispatchTargetCandidatesForSource } from '../domain/wheelDispatchDraft';
 import { getQidahenPopulationCap } from '../domain/populationRules';
 
 describe('轮盘调度按来源、具体部队、真实目标形成命令', () => {
@@ -23,6 +23,8 @@ describe('轮盘调度按来源、具体部队、真实目标形成命令', () =
         expect(yehe?.passage.battleWidth).toBe(2);
         expect(pieces.filter(piece => piece.troopKind === 'artillery')).toHaveLength(1);
         expect(pieces.filter(piece => piece.troopKind !== 'artillery')).toHaveLength(2);
+        const candidate = getQidahenDispatchTargetCandidatesForSource(core, 'ming', sourceId).find(target => target.regionId === yehe?.regionId);
+        expect(candidate).toMatchObject({ battleWidth: 2, cavalryOnly: false, friendly: false });
     });
     it('友方调度转移已选实体，未选部队留原地，总数与身份守恒', () => {
         const core = createInitialCore(['0', '1', '2'], 'post-sarhu-1619', true);

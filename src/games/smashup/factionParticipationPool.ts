@@ -1,6 +1,7 @@
 import {
     buildFactionSelectionIdentitySet,
     isSmashUpDiyFaction,
+    isSmashUpFactionSelectionIdentityImplementationInProgress,
     normalizeFactionSelectionId,
     SMASHUP_FACTION_IDS,
 } from './domain/ids';
@@ -254,7 +255,7 @@ export function isSmashUpFactionAvailableForParticipation(
         && getFactionCards(factionId).length > 0;
 }
 
-export function getSmashUpDefaultIncludedFactionIds(
+function getSmashUpParticipationIdentityIds(
     enabledExpansions: readonly string[] = DEFAULT_ENABLED_EXPANSIONS,
 ): string[] {
     const identities: string[] = [];
@@ -267,6 +268,11 @@ export function getSmashUpDefaultIncludedFactionIds(
         identities.push(identity);
     }
     return identities;
+}
+
+export function getSmashUpDefaultIncludedFactionIds(enabledExpansions: readonly string[] = DEFAULT_ENABLED_EXPANSIONS): string[] {
+    return getSmashUpParticipationIdentityIds(enabledExpansions)
+        .filter(id => !isSmashUpFactionSelectionIdentityImplementationInProgress(id));
 }
 
 export function getSmashUpFactionParticipationGroups(
@@ -292,13 +298,10 @@ export function normalizeSmashUpIncludedFactionIds(
         return defaultIncludedFactionIds;
     }
 
-    const availableIdentities = new Set(defaultIncludedFactionIds);
     const rawIdentities = buildFactionSelectionIdentitySet(
         rawValue.filter((value): value is string => typeof value === 'string'),
     );
-    const normalized = defaultIncludedFactionIds.filter((factionId) => (
-        availableIdentities.has(factionId) && rawIdentities.has(factionId)
-    ));
+    const normalized = getSmashUpParticipationIdentityIds(enabledExpansions).filter(id => rawIdentities.has(id));
 
     if (normalized.length < (options.minFactionCount ?? 1)) {
         return defaultIncludedFactionIds;

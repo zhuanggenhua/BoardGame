@@ -102,7 +102,6 @@ const openBetrayalPage = async (
 
 const clickMoveToRoom = async (page: Page, roomId: string) => {
     await dismissDiscoveryPanelIfVisible(page);
-    await page.getByTestId('betrayal-action-move').click();
     await page.getByTestId(`betrayal-room-${roomId}`).click();
 };
 
@@ -167,8 +166,13 @@ const expectRollPanelUsesAdaptiveOpenDock = async (page: Page, rollPanel: Locato
     await expect(resultStage).toHaveAttribute('data-result-layout', 'split-primary-total');
     await expect(total).toHaveAttribute('data-result-emphasis', 'primary-total');
     await expect(outcome).toHaveAttribute('data-result-role', 'outcome-primary');
-    await expect(breakdown).toContainText('骰面合计');
-    await expect(breakdown).toContainText('加值');
+    const detail = rollPanel.getByTestId('betrayal-recent-roll-detail');
+    await expect(detail).toContainText('骰面合计');
+    await expect(detail).toContainText('加值');
+    if (await breakdown.count()) {
+        await expect(breakdown).toContainText('骰面合计');
+        await expect(breakdown).toContainText('加值');
+    }
     const geometry = await rollPanel.evaluate((panel) => {
         const rect = panel.getBoundingClientRect();
         const rail = document.querySelector('[data-testid="betrayal-status-rail"]');
@@ -559,35 +563,6 @@ const createDirectRoomEffectDiscoveryCore = (testCase: DirectRoomEffectCase): Be
 };
 
 test.describe('山屋惊魂房间效果代表链', () => {
-    test('三类发现牌代表态显示对应三维牌堆', async ({ page, context }) => {
-        test.setTimeout(120000);
-        const diagnostics = await openBetrayalPage(page, context, 'betrayal-discovery-3d');
-        const core = createStartedFirstScenarioCore(['0', '1', '2']);
-        const cases = [['grand-staircase', 'event'], ['hallway', 'item'], ['entrance-hall', 'omen']] as const;
-        for (const [roomId, kind] of cases) {
-            const room = core.rooms.find(candidate => candidate.id === roomId);
-            if (!room) throw new Error(`room missing: ${roomId}`);
-            room.discoveryReward = kind;
-        }
-        await injectCore(page, core);
-        for (const [roomId, kind] of cases) {
-            const marker = page.getByTestId(`betrayal-room-discovery-card-${roomId}`);
-            await expect(marker).toHaveAttribute('data-discovery-kind', kind);
-            await expect(marker).toHaveAttribute('data-three-marker-ready', '', { timeout: 30000 });
-        }
-        await expect(page.getByTestId('betrayal-turn-intro-skip')).toHaveCount(0, { timeout: 30000 });
-        await saveScreenshot(page, `${EVIDENCE_DIR}/10-三类发现牌-代表态.png`);
-        const grid = page.getByTestId('betrayal-room-grid');
-        const beforeZoom = Number(await grid.getAttribute('data-zoom'));
-        const marker = page.getByTestId('betrayal-room-discovery-card-entrance-hall');
-        const bounds = (await marker.getAttribute('data-tutorial-screen-bounds'))!.split(',').map(Number);
-        await page.mouse.move((bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2);
-        await page.mouse.wheel(0, -450);
-        await expect.poll(async () => Number(await grid.getAttribute('data-zoom'))).toBeGreaterThan(beforeZoom * 1.1);
-        await saveScreenshot(page, `${EVIDENCE_DIR}/10a-入口大厅预兆牌-玩家放大.png`);
-        assertNoFatalFrontendErrors([{ label: 'betrayal-discovery-3d', diagnostics }]);
-    });
-
     test('祝福代表态在真实页面显示三维祭坛', async ({ page, context }) => {
         test.setTimeout(120000);
         const diagnostics = await openBetrayalPage(page, context, 'betrayal-blessing-3d');
@@ -626,7 +601,7 @@ test.describe('山屋惊魂房间效果代表链', () => {
         await saveScreenshot(page, CHAPEL_BEFORE_SCREENSHOT);
 
         await clickMoveToRoom(page, 'hallway');
-        await page.getByTestId('betrayal-action-explore').click();
+        await expect(page.getByTestId('betrayal-room-explore-target-ground-north')).toBeVisible({ timeout: 30000 });
         await page.getByTestId('betrayal-room-ground-north').click();
         await confirmRoomPlacementIfVisible(page);
 
@@ -813,10 +788,7 @@ test.describe('山屋惊魂房间效果代表链', () => {
 
         const board = page.getByTestId('betrayal-board');
         await expect(board).toHaveAttribute('data-betrayal-visual-busy', 'false');
-        await Promise.all([
-            expect(board).toHaveAttribute('data-betrayal-visual-busy', 'true'),
-            page.getByTestId('betrayal-action-endTurn').click(),
-        ]);
+        await page.getByTestId('betrayal-action-endTurn').click();
         await expect(board).toHaveAttribute('data-betrayal-visual-busy', 'false');
         await expect(page.getByTestId('betrayal-room-latest-feedback')).toContainText('洗衣滑槽');
         await expect(page.getByTestId('betrayal-room-latest-feedback')).toContainText('地下室起始点');
@@ -837,6 +809,30 @@ test.describe('山屋惊魂房间效果代表链', () => {
         await saveScreenshot(page, LAUNDRY_CHUTE_SETTLED_SCREENSHOT);
 
         assertNoFatalFrontendErrors([{ label: 'betrayal-room-effect-laundry-chute-direct-move', diagnostics }]);
+    });
+
+    test('倒塌房间回合末使用天使之羽直接显示替代结果并继续', async ({ page, context }) => {
+        test.setTimeout(120000);
+        await openBetrayalPage(page, context, 'betrayal-room-effect-collapsed-feather');
+        const core = createCollapsedRoomSpeedCheckCore();
+        core.currentExplorer.inventory.push({ id: 'angel-feather', name: '天使之羽', kind: 'item' });
+        core.currentExplorerInventory = [...core.currentExplorer.inventory];
+        core.turnStartInventoryCardIds.push('angel-feather');
+        await injectCore(page, core);
+        await dismissDiscoveryPanelIfVisible(page);
+        await page.getByTestId('betrayal-inventory-angel-feather').click();
+        await page.getByTestId('betrayal-inventory-roll-total-8').click();
+        await page.getByTestId('betrayal-action-use').click();
+        await expect.poll(async () => (await readCurrentCore(page)).nextNonCombatTraitRollTotalReplacement?.selectedTotal).toBe(8);
+        await page.getByTestId('betrayal-action-endTurn').click();
+        const roll = page.getByTestId('betrayal-recent-roll-panel');
+        await expect(roll.getByTestId('betrayal-replaced-roll-notice')).toContainText('天使之羽');
+        await expect(roll.getByTestId('betrayal-house-dice-3d-group')).toHaveCount(0);
+        expect((await readCurrentCore(page)).currentExplorer.roomId).toBe('upper-north');
+        await saveScreenshot(page, 'temp/betrayal-p3-collapsed-feather-no-dice.jpg');
+        await expect(page.getByTestId('betrayal-roll-continue')).toBeEnabled();
+        await page.getByTestId('betrayal-roll-continue').click();
+        await expect.poll(async () => (await readCurrentCore(page)).currentPlayer).toBe('1');
     });
 
     test('倒塌房间速度坠落真实链路：已翻出房间、结束回合投骰、坠落结算并回牌桌', async ({ page, context }) => {

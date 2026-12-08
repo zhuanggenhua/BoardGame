@@ -26,9 +26,9 @@ it('重连同步清除尚未结束的演出，避免旧画面继续覆盖新状�
   const view = render(draw([], 0));
   view.rerender(draw([{ id: 1, event: { type: 'LOCATION_RESOLVED', payload: { locationId: 'miyama', results: [], noblePlayerIds: ['0'] } } }], 0));
   expect(screen.getByTestId('fate-fgo-noble')).toBeTruthy();
-  expect(playback).toHaveBeenLastCalledWith(true);
+  expect(playback).toHaveBeenLastCalledWith(true, 'noble');
   view.rerender(draw([], 1));
   expect(screen.queryByTestId('fate-fgo-noble')).toBeNull();
-  expect(playback).toHaveBeenLastCalledWith(false);
+  expect(playback).toHaveBeenLastCalledWith(false, null);
   expect(destroy).toHaveBeenCalledOnce();
 });

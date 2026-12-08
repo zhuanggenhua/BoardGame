@@ -4,7 +4,7 @@
 
  */
 
-import type { DomainCore, GameEvent, GameOverResult, PlayerId, RandomFn, MatchState, PostProcessSystemEventsOptions } from '../../../engine/types';
+import { GameSetupError, type DomainCore, type GameEvent, type GameOverResult, type PlayerId, type RandomFn, type MatchState, type PostProcessSystemEventsOptions } from '../../../engine/types';
 import { createEntityId } from '../../../engine/primitives';
 import { createInitialSystemState } from '../../../engine/pipeline';
 import { createSimpleChoice, queueInteraction, type PromptOption } from '../../../engine/systems/InteractionSystem';
@@ -104,10 +104,12 @@ import { getMunchkinSpecialCardDescriptor, isMunchkinUndeadMonster } from '../da
  import {
     buildSmashUpPlayerCandidatePools,
     buildSmashUpSharedCandidatePool,
+    getSmashUpImplementedFactionIds,
     getSmashUpInitialFactionSelectionPhase,
     getSmashUpSelectableFactionIds,
     resolveSmashUpSupportedBanPolicy,
  } from './pregameDraft';
+import { buildFactionSelectionIdentitySet } from './ids';
 import { drawCards, resolveLiveBaseIndex } from './utils';
 import {
     countMadnessCardsForPlayer,
@@ -2212,8 +2214,19 @@ function setup(playerIds: PlayerId[], random: RandomFn, setupData?: Record<strin
     const playTurnOrder = firstPlayerPolicy === 'nextSeatPlaysFirst' && initialTurnOrder.length > 1
         ? [...initialTurnOrder.slice(1), initialTurnOrder[0]]
         : [...initialTurnOrder];
-    const effectiveCandidatePoolSize = factionCandidatePoolSize
-        ?? getSmashUpSelectableFactionIds(enabledExpansions, includedFactionIds).length;
+    const usesExplicitSharedDraftPool = (
+        hasPregameDraftSetupField(setupData, 'factionSelectionMode')
+        || hasPregameDraftSetupField(setupData, 'factionCandidatePoolSize')
+        || hasPregameDraftSetupField(setupData, 'banPolicy')
+        || hasPregameDraftSetupField(setupData, 'smashupIncludedFactionIds')
+    ) && (factionSelectionMode === 'snakeDraft' || factionSelectionMode === 'straightDraft');
+    const buildsCandidatePools = factionSelectionMode === 'individualPools' || usesExplicitSharedDraftPool;
+    const implementedFactionIds = getSmashUpImplementedFactionIds(enabledExpansions, includedFactionIds);
+    const requiredFactionCount = initialTurnOrder.length * 2;
+    if (buildsCandidatePools && buildFactionSelectionIdentitySet(implementedFactionIds).size < requiredFactionCount) {
+        throw new GameSetupError(`已实施派系不足：当前选秀需要 ${requiredFactionCount} 个不同派系。`);
+    }
+    const effectiveCandidatePoolSize = factionCandidatePoolSize ?? implementedFactionIds.length;
     const playerCandidatePools = factionSelectionMode === 'individualPools'
         ? buildSmashUpPlayerCandidatePools(
             initialTurnOrder,
@@ -2223,14 +2236,10 @@ function setup(playerIds: PlayerId[], random: RandomFn, setupData?: Record<strin
             includedFactionIds,
         )
         : {};
-    const usesExplicitSharedDraftPool = (
-        hasPregameDraftSetupField(setupData, 'factionSelectionMode')
-        || hasPregameDraftSetupField(setupData, 'factionCandidatePoolSize')
-        || hasPregameDraftSetupField(setupData, 'banPolicy')
-        || hasPregameDraftSetupField(setupData, 'smashupIncludedFactionIds')
-    );
+    if (Object.values(playerCandidatePools).some(pool => pool.length < 2)) {
+        throw new GameSetupError('每个席位至少需要两个不同的已实施派系候选。');
+    }
     const sharedCandidatePool = usesExplicitSharedDraftPool
-    && (factionSelectionMode === 'snakeDraft' || factionSelectionMode === 'straightDraft')
         ? buildSmashUpSharedCandidatePool(
             initialTurnOrder,
             effectiveCandidatePoolSize,
@@ -2239,7 +2248,8 @@ function setup(playerIds: PlayerId[], random: RandomFn, setupData?: Record<strin
             includedFactionIds,
         )
         : [];
-    const availableFactionIdsForBanPolicy = getSmashUpSelectableFactionIds(enabledExpansions, includedFactionIds);
+    const availableFactionIdsForBanPolicy = usesExplicitSharedDraftPool
+        ? sharedCandidatePool : getSmashUpSelectableFactionIds(enabledExpansions, includedFactionIds);
     const resolvedBanPolicy = resolveSmashUpSupportedBanPolicy(
         banPolicy ?? 'none',
         factionSelectionMode,

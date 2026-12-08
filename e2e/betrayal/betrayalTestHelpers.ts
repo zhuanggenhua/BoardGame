@@ -75,7 +75,8 @@ export async function clickBetrayalSceneFigure(figure: Locator) {
     return;
   }
   const point = await getBetrayalSceneFigurePoint(figure);
-  const id = (await figure.getAttribute("data-scene-figure-id"))!;
+  const id = (await figure.getAttribute("data-scene-figure-id")) ?? (await figure.getAttribute("data-scene-room-id"));
+  if (!id) throw new Error("场景目标缺少房间或角色标识。");
   const previousPick = Number(await grid.getAttribute("data-scene-pick-sequence"));
   const hitStack = await page.evaluate(({ x, y }) => document.elementsFromPoint(x, y).slice(0, 6)
     .map(element => ({ tag: element.tagName, testId: element.getAttribute("data-testid"),

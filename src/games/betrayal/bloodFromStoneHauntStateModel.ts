@@ -1,5 +1,6 @@
 import {
     appendActivity,
+    cloneMonster,
     syncCurrentExplorerProjection,
 } from './coreStateModel';
 import { createBetrayalMonsterFromDefinition } from './domain/monsterDefinitions';
@@ -10,7 +11,9 @@ import { resolveHauntSetupQueueWithEntryStatus } from './hauntSetupModel';
 import { isBloodFromStoneHaunt } from './hauntScenarioReadModel';
 import { resolveBloodFromStoneHeroVictoryResult } from './hauntVictoryModel';
 import { removeBloodFromStoneStoneCherubs } from './monsterReadModel';
-import { clearNextNonCombatTraitRollReplacementsForPlayer } from './possessionActionReadModel';
+import { canUseRecentRollRerollItemForRecentRoll, clearNextNonCombatTraitRollReplacementsForPlayer } from './possessionActionReadModel';
+import { cloneMonsterTurnRuntimeState } from './monsterActionReadModel';
+import { resolveRoomBlessingExtraDice } from './traitRollModel';
 import type {
     BetrayalCore,
     BetrayalEndgameResult,
@@ -33,6 +36,8 @@ export function applyBetrayalBloodFromStonePeekabooResolvedState(
     if (!actor || !isBloodFromStoneHaunt(core)) {
         return { core };
     }
+    const totalWasReplaced = core.nextNonCombatTraitRollTotalReplacement?.playerId === event.payload.playerId;
+    const roomBlessingExtraDice = totalWasReplaced ? 0 : resolveRoomBlessingExtraDice(core, actor);
     core.usedCardIdsThisTurn = [...core.usedCardIdsThisTurn, 'play-peekaboo'];
     clearNextNonCombatTraitRollReplacementsForPlayer(core, event.payload.playerId);
     core.recentRoll = {
@@ -40,6 +45,16 @@ export function applyBetrayalBloodFromStonePeekabooResolvedState(
         kind: 'hauntActionTraitCheck',
         playerId: event.payload.playerId,
         sourceTitle: '玩躲猫猫',
+        totalWasReplaced,
+        roomBlessingExtraDice,
+        peekabooBefore: {
+            monsters: core.monsters.map(cloneMonster),
+            monsterStatusesById: { ...core.scenarioRuntime.monsterStatusesById },
+            monsterTurn: cloneMonsterTurnRuntimeState(core.scenarioRuntime.monsterTurn),
+            sameRoomMonsterId: event.payload.sameRoomMonsterId,
+            lineOfSightMonsterId: event.payload.lineOfSightMonsterId,
+            damageDice: event.payload.damageDice ? [...event.payload.damageDice] : undefined,
+        },
         trait: 'knowledge',
         rollLabel: '知识检定',
         dice: [...event.payload.dice],
@@ -54,6 +69,11 @@ export function applyBetrayalBloodFromStonePeekabooResolvedState(
         ]);
         const scenarioCompletedResult = resolveBloodFromStoneHeroVictoryResult(core);
         if (scenarioCompletedResult) {
+            if (actor.inventory.some((card) => canUseRecentRollRerollItemForRecentRoll(core, actor.playerId, card.id))) {
+                core.scenarioRuntime.pendingPeekabooVictory = true;
+                core.recentRoll.resultMustBeAcknowledged = true;
+                return { core };
+            }
             return { core, scenarioCompletedResult };
         }
         const synced = syncCurrentExplorerProjection(core);

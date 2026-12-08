@@ -36,7 +36,6 @@ function battleFixture(round = 1, seals = 2, withLeylines = false, smallGrail = 
     const run = (command: Command) => executePipeline({ domain: FateDominationDomain, systems: engineConfig.systems }, state, command, random, ids);
     const apply = (command: Command) => { const result = run(command); expect(result.success, command.type).toBe(true); state = result.state; return result; };
     for (const playerId of ids) apply({ type: 'ADVANCE_PHASE', playerId, payload: {} });
-    for (const locationId of ['miyama', 'shinto', 'recon']) apply({ type: 'RESOLVE_LOCATION', playerId: state.core.currentPlayerId, payload: { locationId } });
     return { get state() { return state; }, run, apply };
 }
 

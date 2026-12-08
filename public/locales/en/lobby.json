@@ -87,6 +87,9 @@
         "war": "War"
       },
       "games": {
+        "unmatched": {
+          "summary": "Choose a legendary hero and defeat your opponent with cards and positioning."
+        },
         "cardia": {
           "summary": "Build your deck in a magical card world and fight for glory."
         },
@@ -393,6 +396,7 @@
     "confirmHint": "When the manifest supports incremental updates, the device downloads only missing files. Live progress comes from the device result.",
     "modalHint": "After the download completes, the app verifies the package and switches to local installed resources.",
     "confirmAction": "Confirm Download",
+    "updateAction": "Update game package",
     "totalSize": "Full Package Size",
     "modulePack": "Code Pack",
     "assetPack": "Asset Pack",
@@ -533,6 +537,11 @@
     "description": "Classic strategy play. Connect three symbols to win."
   },
   "games": {
+    "unmatched": {
+      "title": "Unmatched",
+      "description": "Choose a legendary hero and outmaneuver your opponent with a unique deck.",
+      "players": "2 Players"
+    },
     "betrayal": {
       "title": "Betrayal at House on the Hill",
       "description": "A horror exploration game for 3–6 players. Discover rooms, encounter events, and collect items and omens. When the haunt begins, face new goals and dangers.",
@@ -2600,6 +2609,7 @@
       "findRoomPlaceholder": "Room code or name...",
       "findRoomAction": "Find room",
       "stickyCreateRoom": "+ Create Room",
+      "clearRoomSearch": "Clear search",
       "refreshRooms": "Refresh rooms",
       "statusWaiting": "Open",
       "statusLocked": "Password",

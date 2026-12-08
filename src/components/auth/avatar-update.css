@@ -36,6 +36,14 @@ html[data-home-entry-style="modern"] .avatar-source-actions button { display:fle
 html[data-home-entry-style="modern"] .avatar-source-actions button + button { border-top:1px solid #ddd; }
 html[data-home-entry-style="modern"] .avatar-source-actions button span { flex:1; }
 html[data-home-entry-style="modern"] .avatar-source-actions button:hover { background:#f3ffd0; }
+html[data-home-entry-style="modern"] [data-platform-dialog="avatar"] .avatar-modal-title { color:var(--platform-ui-text); }
+html[data-home-entry-style="modern"] [data-platform-dialog="avatar"] .platform-account-error { color:var(--platform-ui-error); background:var(--platform-ui-input); border-color:var(--platform-ui-error); }
+html[data-home-entry-style="modern"] [data-platform-dialog="avatar"] :is(.avatar-crop-hint,.avatar-file-hint) { color:var(--platform-ui-muted); }
+html[data-home-entry-style="modern"] [data-platform-dialog="avatar"] .avatar-source-actions { border-color:var(--platform-ui-control-border); }
+html[data-home-entry-style="modern"] [data-platform-dialog="avatar"] .avatar-source-actions button + button { border-color:var(--platform-ui-control-border); }
+html[data-home-entry-style="modern"] [data-platform-dialog="avatar"] .avatar-source-actions button:hover { background:var(--platform-ui-hover); }
+html[data-home-entry-style="modern"] [data-platform-dialog="avatar"] .avatar-presets button[aria-pressed="true"] { color:var(--platform-ui-ink); background:var(--platform-ui-lime); border-color:var(--platform-ui-frame); }
+html[data-home-entry-style="modern"] [data-platform-dialog="avatar"] .avatar-file-picker { color:var(--platform-ui-ink); }
 html[data-home-entry-style="modern"] .avatar-source-actions button:focus-visible, html[data-home-entry-style="modern"] .avatar-modal-close:focus-visible, html[data-home-entry-style="modern"] .avatar-step-back:focus-visible { outline:3px solid #ff008a; outline-offset:2px; }
 @media (max-width: 639px) {
     html[data-home-entry-style="modern"] .avatar-crop-hint-desktop { display: none; }

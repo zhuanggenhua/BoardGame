@@ -107,6 +107,8 @@ export interface GameManifestPageShell {
      * 页面壳层只读取这个通用运行时合同，不按具体游戏 ID 分支。
      */
     keepBoardMountedOnPlayerViewChange?: boolean;
+    /** 游戏自带完整内置菜单 / 设置 / 退出控制时设为 true，页面壳层不再叠加通用 GameHUD 悬浮球。 */
+    hidePlatformHud?: boolean;
     tutorialCatalogTheme?: {
         className?: string;
         chapterAccents?: string[];
@@ -123,6 +125,8 @@ export interface GameManifestAiSupport {
     /** 是否存在可由真人替 AI 完成的开局派系 / 角色选择。 */
     manualSetupSelection?: boolean;
     defaultLocalAiSeats?: 'first-opponent' | 'all-opponents';
+    /** 已实施角色池等开局规则可支持的最大 AI 席位数。 */
+    maxAiSeats?: number;
 }
 
 export type GameStatusTag = 'under_construction';
@@ -143,6 +147,8 @@ export interface GameManifestEntry {
     thumbnailPath?: string;
     /** 是否开放本地同屏入口，默认关闭。 */
     allowLocalMode?: boolean;
+    /** 游戏自带独立主菜单 / 大厅主页入口时开放“开始游戏”与 /play/:id/home，默认关闭。 */
+    standaloneHome?: boolean;
     playerOptions?: number[];
     tags?: string[];
     bestPlayers?: number[];

@@ -23,6 +23,7 @@ import {
 import { BetrayalDecisionActionDock } from "./decisionActionDockSurface";
 import { BetrayalChoiceOptionButton } from "./choiceOptionSurface";
 import { RecentRollPanel } from "./recentRollSurface";
+import { resolveEventTargetInstructionKey } from "./eventChoicePreview";
 import {
   ExplorerTraitOutcomePreview,
   TRAIT_CHOICE_TONE_CLASS,
@@ -49,6 +50,7 @@ export function BetrayalEventChoiceSurface({
   rollActionSlot,
   isEventSymbolSkip,
   awaitsMapTargetClick,
+  targetInstructionEffect = null,
   hasMapTargetRooms,
   latestDiscoveryVisual,
   roll,
@@ -83,6 +85,7 @@ export function BetrayalEventChoiceSurface({
   rollActionSlot?: React.ReactNode;
   isEventSymbolSkip: boolean;
   awaitsMapTargetClick: boolean;
+  targetInstructionEffect?: UseEffectProfile | null;
   hasMapTargetRooms: boolean;
   hasResultPanel: boolean;
   latestDiscoveryVisual: BetrayalDiscoveryAtlasVisual | BetrayalPossessionAtlasVisual | null;
@@ -112,6 +115,7 @@ export function BetrayalEventChoiceSurface({
   onResolve: (accept: boolean) => void;
 }) {
   const { t } = useTranslation(["game-betrayal", "common"]);
+  const targetInstructionKey = resolveEventTargetInstructionKey(targetInstructionEffect);
   const isTraitCheckSelection = choice.effect.mode === "allTraitChecks";
   const visibleTraitChoices = isTraitCheckSelection
     ? (["might", "speed", "knowledge", "sanity"] as BetrayalTraitKey[]).filter(
@@ -176,6 +180,11 @@ export function BetrayalEventChoiceSurface({
             data-testid="betrayal-event-choice-action-group"
             className={`flex min-h-0 min-w-0 w-full flex-col gap-3 ${isMobileViewport ? "" : "max-w-[680px] justify-self-start justify-center"}`}
           >
+            {targetInstructionKey && (awaitsMapTargetClick || !hasMapTargetRooms) ? (
+              <p data-testid="betrayal-event-target-instruction" className="rounded border border-[#b8a47d] bg-[#101915] px-3 py-2 text-sm font-semibold text-[#fff4d8]">
+                {t(hasMapTargetRooms ? targetInstructionKey : "board.discovery.noEligibleTargetRoom")}
+              </p>
+            ) : null}
             {allTraitCheck && !(roll && (isTraitCheckSelection || isResolvingTraitRoll)) ? (
               <div
                 data-testid="betrayal-event-choice-all-trait-check"

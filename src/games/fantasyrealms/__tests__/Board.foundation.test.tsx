@@ -3151,5 +3151,83 @@ describe('FantasyRealms Board foundation', () => {
             vi.useRealTimers();
         }
     });
+
+    it('终局不弹出遮挡牌桌的结算弹窗，可直接在右侧终局排行切换他家手牌并点击再来一局', async () => {
+        const originalMatchMedia = window.matchMedia;
+        window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+            matches: query === '(prefers-reduced-motion: reduce)',
+            media: query,
+            onchange: null,
+            addListener: vi.fn(),
+            removeListener: vi.fn(),
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
+            dispatchEvent: vi.fn(),
+        })) as typeof window.matchMedia;
+        const reset = vi.fn();
+        try {
+            await withViewportAsync(1280, 720, async () => {
+                render(
+                    <Board
+                        G={{
+                            core: makeCore({
+                                playerIds: ['0', '1'],
+                                players: {
+                                    '0': {
+                                        id: '0',
+                                        name: '玩家1',
+                                        hand: HAND_CARDS.slice(0, 4).map((card) => ({ ...card })),
+                                        score: 42,
+                                        scoreBreakdown: [],
+                                    },
+                                    '1': {
+                                        id: '1',
+                                        name: '玩家2',
+                                        hand: HAND_CARDS.slice(2, 7).map((card) => ({ ...card })),
+                                        score: 55,
+                                        scoreBreakdown: [],
+                                    },
+                                } as any,
+                            }),
+                            sys: {
+                                gameover: {
+                                    winner: '1',
+                                    scores: { '0': 42, '1': 55 },
+                                    winners: ['1'],
+                                },
+                            },
+                        } as any}
+                        dispatch={() => {}}
+                        reset={reset}
+                        playerID="0"
+                        matchData={[
+                            { id: 0, name: '测试玩家', isConnected: true },
+                            { id: 1, name: '第二玩家', isConnected: true },
+                        ]}
+                        isConnected
+                    />,
+                );
+
+                expect(screen.queryByTestId('endgame-overlay')).not.toBeInTheDocument();
+                expect(screen.getByTestId('fantasyrealms-endgame-title')).toHaveAttribute('data-outcome', 'defeat');
+                expect(screen.getByTestId('fantasyrealms-endgame-reviewed-player')).toHaveTextContent('测试玩家的终局手牌');
+
+                fireEvent.click(screen.getByTestId('fantasyrealms-endgame-rank-1'));
+
+                expect(screen.getByTestId('fantasyrealms-endgame-reviewed-player')).toHaveTextContent('第二玩家的终局手牌');
+                expect(screen.getByTestId('fantasyrealms-hand-row')).toHaveAttribute('data-visible-count', '5');
+
+                const handRow = screen.getByTestId('fantasyrealms-hand-row');
+                const firstHandButton = within(handRow).getAllByRole('button')[0]!;
+                fireEvent.mouseEnter(firstHandButton);
+                expect(screen.getByTestId('fantasyrealms-endgame-card-delta')).toHaveTextContent(/[+-]\d+/);
+
+                fireEvent.click(screen.getByTestId('fantasyrealms-endgame-playAgain'));
+                expect(reset).toHaveBeenCalledTimes(1);
+            });
+        } finally {
+            window.matchMedia = originalMatchMedia;
+        }
+    });
 });
 

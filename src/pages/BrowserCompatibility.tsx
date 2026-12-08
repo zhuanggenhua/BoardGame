@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import './browser-compatibility-fallback.css';
 import { AlertTriangle, ArrowLeft, RefreshCcw, Smartphone } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -12,19 +13,19 @@ interface BrowserCompatibilityPageProps {
 }
 
 const PAGE_COLORS = {
-    panel: 'rgba(252, 251, 249, 0.92)',
-    panelBorder: '#c8b69e',
-    text: '#433422',
-    muted: '#7e6d58',
-    accent: '#4a3b2a',
-    danger: '#8b0000',
+    panel: 'var(--platform-ui-surface, #fff)',
+    panelBorder: 'var(--platform-ui-control-border, #656c73)',
+    text: 'var(--platform-ui-text, #0b0c0e)',
+    muted: 'var(--platform-ui-muted, #515860)',
+    accent: 'var(--platform-ui-text, #0b0c0e)',
+    danger: 'var(--platform-ui-error, #a51b32)',
 };
 
 const pageStyle: CSSProperties = {
     minHeight: 'var(--runtime-viewport-height, 100vh)',
     padding: 'calc(env(safe-area-inset-top) + 24px) 20px calc(env(safe-area-inset-bottom) + 24px)',
     background:
-        'radial-gradient(circle at top, rgba(212, 175, 55, 0.18), transparent 32%), linear-gradient(180deg, #fbf7ee 0%, #f4ecd8 100%)',
+        'var(--platform-ui-input, #f6f7f3)',
     color: PAGE_COLORS.text,
     display: 'flex',
     alignItems: 'center',
@@ -39,12 +40,12 @@ const panelStyle: CSSProperties = {
     maxWidth: '760px',
     maxHeight: 'calc(var(--runtime-viewport-height, 100vh) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 48px)',
     padding: 'clamp(18px, 4vw, 28px)',
-    borderRadius: '24px',
+    borderRadius: '0',
     border: `1px solid ${PAGE_COLORS.panelBorder}`,
     background: PAGE_COLORS.panel,
-    boxShadow: '0 24px 60px rgba(67, 52, 34, 0.12)',
-    backdropFilter: 'blur(10px)',
-    WebkitBackdropFilter: 'blur(10px)',
+    boxShadow: 'none',
+    backdropFilter: 'none',
+    WebkitBackdropFilter: 'none',
     position: 'relative',
     zIndex: 1,
     boxSizing: 'border-box',
@@ -64,7 +65,7 @@ const actionsWrapperStyle: CSSProperties = {
     flexShrink: 0,
     marginTop: '16px',
     paddingTop: '16px',
-    borderTop: '1px solid rgba(74, 59, 42, 0.08)',
+    borderTop: '1px solid var(--platform-ui-control-border, #656c73)',
     background: PAGE_COLORS.panel,
 };
 
@@ -73,9 +74,9 @@ const badgeStyle: CSSProperties = {
     alignItems: 'center',
     gap: '8px',
     padding: '7px 12px',
-    borderRadius: '999px',
-    border: '1px solid rgba(74, 59, 42, 0.14)',
-    background: 'rgba(74, 59, 42, 0.06)',
+    borderRadius: '2px',
+    border: '1px solid var(--platform-ui-control-border, #656c73)',
+    background: 'var(--platform-ui-input, #f6f7f3)',
     color: PAGE_COLORS.accent,
     fontSize: '13px',
     fontWeight: 700,
@@ -84,7 +85,7 @@ const badgeStyle: CSSProperties = {
 
 const buttonBaseStyle: CSSProperties = {
     minHeight: '44px',
-    borderRadius: '14px',
+    borderRadius: '2px',
     border: '1px solid transparent',
     padding: '12px 16px',
     fontSize: '15px',
@@ -98,22 +99,24 @@ const buttonBaseStyle: CSSProperties = {
 
 const primaryButtonStyle: CSSProperties = {
     ...buttonBaseStyle,
-    background: PAGE_COLORS.accent,
-    color: '#f4ecd8',
+    background: '#d5ff00',
+    color: '#0b0c0e',
+    border: '1px solid #0b0c0e',
+    borderColor: 'var(--platform-ui-control-border, #0b0c0e)',
 };
 
 const secondaryButtonStyle: CSSProperties = {
     ...buttonBaseStyle,
-    background: '#ffffff',
+    background: PAGE_COLORS.panel,
     color: PAGE_COLORS.text,
-    borderColor: 'rgba(74, 59, 42, 0.18)',
+    borderColor: PAGE_COLORS.panelBorder,
 };
 
 const ghostButtonStyle: CSSProperties = {
     ...buttonBaseStyle,
     background: 'transparent',
     color: PAGE_COLORS.muted,
-    borderColor: 'rgba(74, 59, 42, 0.12)',
+    borderColor: PAGE_COLORS.panelBorder,
 };
 
 const reasonKeyMap: Record<BrowserCompatibilityReason, string> = {
@@ -138,23 +141,11 @@ export const BrowserCompatibilityPage = ({
         : report.browserName;
 
     return (
-        <div data-bg-friendly-screen="true" style={pageStyle}>
+        <div className="browser-compatibility-fallback" data-bg-friendly-screen="true" data-platform-prematch-surface="true" style={pageStyle}>
             <SEO
                 title={t('compatibility.seoTitle')}
                 description={t('compatibility.seoDescription')}
                 noIndex
-            />
-
-            <div
-                aria-hidden="true"
-                style={{
-                    position: 'absolute',
-                    inset: 0,
-                    backgroundImage:
-                        'radial-gradient(circle at center, rgba(212, 175, 55, 0.12) 1px, transparent 1px)',
-                    backgroundSize: '26px 26px',
-                    opacity: 0.45,
-                }}
             />
 
             <section style={panelStyle}>
@@ -164,7 +155,7 @@ export const BrowserCompatibilityPage = ({
                             <Smartphone size={14} />
                             {contextLabel}
                         </span>
-                        <span style={{ ...badgeStyle, color: PAGE_COLORS.danger, background: 'rgba(139, 0, 0, 0.06)' }}>
+                        <span style={{ ...badgeStyle, color: PAGE_COLORS.danger, background: 'var(--platform-ui-input, #f6f7f3)' }}>
                             <AlertTriangle size={14} />
                             {t('compatibility.badge')}
                         </span>
@@ -174,9 +165,9 @@ export const BrowserCompatibilityPage = ({
                         style={{
                             marginBottom: '18px',
                             padding: '12px 14px',
-                            borderRadius: '14px',
-                            background: 'rgba(74, 59, 42, 0.05)',
-                            border: '1px solid rgba(74, 59, 42, 0.08)',
+                            borderRadius: '2px',
+                            background: 'var(--platform-ui-input, #f6f7f3)',
+                            border: '1px solid var(--platform-ui-control-border, #656c73)',
                             display: 'grid',
                             gap: '6px',
                         }}
@@ -194,8 +185,8 @@ export const BrowserCompatibilityPage = ({
                             style={{
                                 width: 'clamp(48px, 14vw, 56px)',
                                 height: 'clamp(48px, 14vw, 56px)',
-                                borderRadius: '18px',
-                                background: 'rgba(212, 175, 55, 0.18)',
+                                borderRadius: '2px',
+                                background: 'var(--platform-ui-input, #f6f7f3)',
                                 color: PAGE_COLORS.accent,
                                 display: 'flex',
                                 alignItems: 'center',
@@ -219,9 +210,9 @@ export const BrowserCompatibilityPage = ({
                         style={{
                             marginBottom: '18px',
                             padding: '16px 18px',
-                            borderRadius: '18px',
-                            background: 'rgba(255, 255, 255, 0.72)',
-                            border: '1px solid rgba(200, 182, 158, 0.9)',
+                            borderRadius: '2px',
+                            background: 'var(--platform-ui-input, #f6f7f3)',
+                            border: '1px solid var(--platform-ui-control-border, #656c73)',
                         }}
                     >
                         <div style={{ fontSize: '14px', fontWeight: 700, color: PAGE_COLORS.accent, marginBottom: '8px' }}>
@@ -238,9 +229,9 @@ export const BrowserCompatibilityPage = ({
                         style={{
                             marginBottom: '8px',
                             padding: '16px 18px',
-                            borderRadius: '18px',
-                            background: 'rgba(74, 59, 42, 0.05)',
-                            border: '1px solid rgba(74, 59, 42, 0.1)',
+                            borderRadius: '2px',
+                            background: 'var(--platform-ui-input, #f6f7f3)',
+                            border: '1px solid var(--platform-ui-control-border, #656c73)',
                         }}
                     >
                         <div style={{ fontSize: '14px', fontWeight: 700, color: PAGE_COLORS.accent, marginBottom: '8px' }}>

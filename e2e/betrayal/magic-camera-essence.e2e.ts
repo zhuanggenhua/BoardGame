@@ -2,6 +2,86 @@ import { expect, test } from '@playwright/test';
 import { assertNoFatalFrontendErrors, attachPageDiagnostics } from '../helpers/common';
 import { createMagicCameraHauntRuntimeCore, initBetrayalContext, warmBetrayalFrontend } from './betrayalTestHelpers';
 import { openBetrayalOnlineRepresentative } from './onlineRepresentative';
+import { BETRAYAL_COMMANDS } from '../../src/games/betrayal/commands';
+import { createPendingDamageAllocation } from '../../src/games/betrayal/damageResolutionModel';
+import { applyBetrayalCommand, createBetrayalScriptedRandom } from '../../src/games/betrayal/testing/firstScenarioTestUtils';
+import { saveScreenshot, waitForPhysicalDiceSettled } from './betrayalTestHelpers';
+
+test('相机作祟最后英雄在线分配事件伤害后叛徒获胜', async ({ page, context }) => {
+    test.setTimeout(120000);
+    await initBetrayalContext(context);
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await warmBetrayalFrontend(context);
+    const room = await openBetrayalOnlineRepresentative(page, context, '2');
+    const core = createMagicCameraHauntRuntimeCore('1');
+    const explorers = [core.currentExplorer, ...core.otherExplorers];
+    core.currentExplorer = explorers.find((explorer) => explorer.playerId === '1')!;
+    core.otherExplorers = explorers.filter((explorer) => explorer.playerId !== '1');
+    core.currentPlayer = '1';
+    core.activePlayerId = '2';
+    core.scenarioRuntime.deadExplorerPlayerIds = ['0'];
+    const hero = core.otherExplorers.find((explorer) => explorer.playerId === '2')!;
+    hero.traitTracks.sanity = { ...hero.traitTracks.sanity, values: [1], position: 0 };
+    hero.traits.sanity = 1;
+    core.pendingDamageAllocation = createPendingDamageAllocation({
+        id: 'event-mental-damage-2', explorer: hero, sourceTitle: '事件精神伤害',
+        damageKind: 'mental', amount: 1, allowSkull: true,
+    });
+    await room.setCore(core);
+    await expect(page.getByTestId('betrayal-damage-allocation-panel')).toBeVisible({ timeout: 30000 });
+    await page.getByTestId('betrayal-damage-allocation-trait-sanity-increase').click();
+    await page.getByTestId('betrayal-damage-allocation-confirm').click();
+    await expect(page.getByTestId('betrayal-endgame-screen')).toBeVisible({ timeout: 30000 });
+    await saveScreenshot(page, 'temp/betrayal-p3-camera-event-defeat.jpg');
+});
+
+test('幻影摄影师攻击后在线英雄重投防御并分配精神伤害', async ({ page, context }) => {
+    test.setTimeout(120000);
+    await initBetrayalContext(context);
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await warmBetrayalFrontend(context);
+    const room = await openBetrayalOnlineRepresentative(page, context, '2');
+    let core = createMagicCameraHauntRuntimeCore('1');
+    const explorers = [core.currentExplorer, ...core.otherExplorers];
+    core.currentExplorer = explorers.find((explorer) => explorer.playerId === '1')!;
+    core.otherExplorers = explorers.filter((explorer) => explorer.playerId !== '1');
+    core.currentPlayer = '1';
+    core.activePlayerId = null;
+    const hero = core.otherExplorers.find((explorer) => explorer.playerId === '2')!;
+    hero.inventory.push({ id: 'rope', name: '兔脚', kind: 'item' });
+    for (const trait of ['sanity', 'knowledge'] as const) {
+        hero.traitTracks[trait] = { ...hero.traitTracks[trait], values: Array(10).fill(4), position: 7 };
+        hero.traits[trait] = 4;
+    }
+    const monsterId = core.scenarioRuntime.magicCamera!.phantomPhotographerIds[0]!;
+    core.monsters = core.monsters.map((monster) => monster.id === monsterId
+        ? { ...monster, roomId: hero.roomId, sanity: 6 } : monster);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.PHANTOM_PHOTOGRAPHER_ATTACK, '1',
+        { monsterId, targetPlayerId: '2' }, 100, createBetrayalScriptedRandom(3, 3, 1, 1, 1, 1, 1, 1, 1, 1));
+    expect(core.pendingDamageAllocation).toMatchObject({ playerId: '2', amount: 4, damageKind: 'mental' });
+    await room.setCore(core);
+    const roll = page.getByTestId('betrayal-recent-roll-panel');
+    await expect(roll).toContainText('神志防御', { timeout: 30000 });
+    await expect(roll).toContainText('对方总点 4');
+    await waitForPhysicalDiceSettled(roll);
+    await page.getByTestId('betrayal-inventory-rope').click();
+    await page.getByTestId('betrayal-house-dice-reroll-target-0').click();
+    await page.getByTestId('betrayal-roll-modifier-confirm').click();
+    const readCore = () => page.evaluate(() => (window as any).__BG_TEST_HARNESS__.state.get().core);
+    await expect.poll(async () => (await readCore()).recentRoll?.consumedRabbitFootCardIds).toContain('rope');
+    const current = await readCore();
+    const rolled = current.recentRoll.dice.reduce((sum: number, pip: number) => sum + pip, 0);
+    expect(current.pendingDamageAllocation.amount).toBe(4 - rolled);
+    for (let index = 0; index < current.pendingDamageAllocation.amount; index += 1) {
+        await page.getByTestId('betrayal-damage-allocation-trait-knowledge-increase').click();
+    }
+    await saveScreenshot(page, 'temp/betrayal-p3-phantom-online-damage.jpg');
+    await page.getByTestId('betrayal-damage-allocation-confirm').click();
+    await expect.poll(async () => (await readCore()).pendingDamageAllocation).toBeNull();
+    await expect.poll(async () => (await readCore()).activePlayerId).toBe('2');
+    await page.getByTestId('betrayal-roll-continue').click();
+    await expect.poll(async () => (await readCore()).activePlayerId).toBeNull();
+});
 
 test('segment：魔法相机本质跟随英雄且拍走后从场景消失', async ({ page, context }) => {
     test.setTimeout(120000);

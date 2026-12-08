@@ -1,15 +1,8 @@
 import type { MasterDefinition, ServantDefinition } from '../domain/types';
 import { DEMO_MASTERS, DEMO_SERVANTS } from './demo-data';
+import { IMPLEMENTED_MASTER_IDS, IMPLEMENTED_SERVANT_IDS } from './identityImplementation';
 
 const masterAssets: Record<string, string> = { m_shirou_emiya: 'fate-domination/masters/emiya-shirou' };
-const IMPLEMENTED_MASTER_IDS = new Set(['m_waver', 'm_kirei']);
-const IMPLEMENTED_SERVANT_IDS = new Set([
-    'servant-saber',
-    'servant-cu-chulainn',
-    'servant-medusa',
-    'servant-rider',
-    'servant-berserker',
-]);
 const SELECTABLE_MASTER_NAMES = [
     '间桐雁夜', '间桐慎二', '卫宫士郎', '雨生龙之介', '远坂时臣', '伊莉雅斯菲尔',
     '间桐樱', '韦伯·维尔维特', '言峰绮礼', '肯尼斯', '间桐脏砚', '卫宫切嗣', '远坂凛',

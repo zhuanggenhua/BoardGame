@@ -5,8 +5,11 @@ import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
 import { ADMIN_API_URL } from '../../config/server';
 import { useAuth } from '../../contexts/AuthContext';
+import { useModalStack } from '../../contexts/ModalStackContext';
 import { useToast } from '../../contexts/ToastContext';
 import { RewardPointsBadge } from '../common/labels/RewardPointsBadge';
+import { ConfirmModal } from '../common/overlays/ConfirmModal';
+import { PlatformButton, PlatformIconButton } from '../common/ui';
 import { useAuthModalSession } from '../../hooks/ui/useAuthModalSession';
 import { getGameById } from '../../config/games.config';
 import { resolveGameDisplayName } from '../lobby/gameDetailsContent';
@@ -86,6 +89,7 @@ const formatFeedbackTime = (value: string) => {
 export const MyFeedbackModal = ({ isOpen, onClose }: MyFeedbackModalProps) => {
     useAuthModalSession(isOpen, onClose);
     const { token } = useAuth();
+    const { openModal } = useModalStack();
     const { success, error } = useToast();
     const { t } = useTranslation(['lobby', 'auth', 'admin']);
     const tokenRef = useRef(token);
@@ -237,10 +241,6 @@ export const MyFeedbackModal = ({ isOpen, onClose }: MyFeedbackModalProps) => {
             error(t('admin:feedback.messages.deleteFailed'));
             return;
         }
-        if (!window.confirm(t('admin:feedback.confirm.delete'))) {
-            return;
-        }
-
         setDeletingIds((prev) => {
             const next = new Set(prev);
             next.add(id);
@@ -279,6 +279,21 @@ export const MyFeedbackModal = ({ isOpen, onClose }: MyFeedbackModalProps) => {
         }
     }, [error, success, t, token]);
 
+    const confirmDelete = (id: string) => {
+        openModal({
+            closeOnBackdrop: false,
+            closeOnEsc: false,
+            render: ({ close }) => <ConfirmModal
+                title={t('admin:feedback.actions.delete')}
+                description={t('admin:feedback.confirm.delete')}
+                confirmText={t('admin:feedback.actions.delete')}
+                variant="danger"
+                onCancel={close}
+                onConfirm={async () => { await deleteItem(id); close(); }}
+            />,
+        });
+    };
+
     if (!isOpen) return null;
 
     return (
@@ -315,10 +330,10 @@ export const MyFeedbackModal = ({ isOpen, onClose }: MyFeedbackModalProps) => {
                         <p>{t('auth:menu.myFeedbackSubtitle')}</p>
                     </div></div>
                     <div className="my-feedback-toolbar">
-                        <button type="button" onClick={() => setRefreshVersion(version => version + 1)} disabled={loading}>
-                            <RefreshCw aria-hidden="true" size={18} className={clsx(loading && 'animate-spin')} />{t('admin:feedback.refresh')}
-                        </button>
-                        <button type="button" className="my-feedback-close" onClick={onClose} aria-label={t('common:button.close')}><X size={22} /></button>
+                        <PlatformIconButton onClick={() => setRefreshVersion(version => version + 1)} disabled={loading} aria-label={t('admin:feedback.refresh')} title={t('admin:feedback.refresh')}>
+                            <RefreshCw aria-hidden="true" size={18} className={clsx(loading && 'animate-spin')} />
+                        </PlatformIconButton>
+                        <PlatformIconButton className="my-feedback-close" onClick={onClose} aria-label={t('common:button.close')}><X size={22} /></PlatformIconButton>
                     </div>
                 </header>
                 <div ref={scrollBody} className="my-feedback-body">
@@ -358,7 +373,7 @@ export const MyFeedbackModal = ({ isOpen, onClose }: MyFeedbackModalProps) => {
                                     </div>
                                 </div>
                                 <button type="button" className="my-feedback-delete" data-testid="my-feedback-delete" aria-label={t('auth:menu.feedbackDeleteLabel')}
-                                    title={t('admin:feedback.actions.delete')} onClick={() => void deleteItem(item._id)} disabled={deletingIds.has(item._id)}>
+                                    title={t('admin:feedback.actions.delete')} onClick={() => confirmDelete(item._id)} disabled={deletingIds.has(item._id)}>
                                     <Trash2 size={17} aria-hidden="true" />
                                 </button>
                             </article>;
@@ -367,13 +382,13 @@ export const MyFeedbackModal = ({ isOpen, onClose }: MyFeedbackModalProps) => {
                 <footer className="my-feedback-footer">
                     <span>{t('auth:menu.feedbackTotal', { count: total })}</span>
                     <nav aria-label={t('auth:menu.feedbackPagination')}>
-                        <button type="button" disabled={loading || page <= 1} onClick={() => setPage(value => value - 1)}>
+                        <PlatformButton disabled={loading || page <= 1} onClick={() => setPage(value => value - 1)}>
                             <ChevronLeft size={17} aria-hidden="true" /><span>{t('auth:menu.feedbackPrevious')}</span>
-                        </button>
+                        </PlatformButton>
                         <span aria-live="polite">{t('auth:menu.feedbackPage', { page, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)) })}</span>
-                        <button type="button" disabled={loading || page >= Math.ceil(total / PAGE_SIZE)} onClick={() => setPage(value => value + 1)}>
+                        <PlatformButton disabled={loading || page >= Math.ceil(total / PAGE_SIZE)} onClick={() => setPage(value => value + 1)}>
                             <span>{t('auth:menu.feedbackNext')}</span><ChevronRight size={17} aria-hidden="true" />
-                        </button>
+                        </PlatformButton>
                     </nav>
                 </footer>
             </motion.div>

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { RecentGameEntry } from '../../api/user-settings';
@@ -7,6 +8,7 @@ import type { LobbyMatch } from '../../services/lobbySocket';
 import type { ExternalWaitingRoomListing } from '../../shared/externalRoom';
 import { isExternalGameId } from '../../shared/externalGames';
 import { resolveGameDescription, resolveGameDisplayName } from '../lobby/gameDetailsContent';
+import { getHeroSlideTransition, PLATFORM_EASE } from '../common/ui/motion';
 import type { PlatformCatalogGame } from './PlatformGameCard';
 import './platform-discover-hero.css';
 
@@ -65,7 +67,8 @@ export function PlatformDiscoverHero({
     onJoinWaitingRoom,
 }: PlatformDiscoverHeroProps) {
     const { t } = useTranslation(['lobby', 'common']);
-    const [activeIndex, setActiveIndex] = useState(0);
+    const reduced = useReducedMotion();
+    const [[activeIndex, slideDirection], setSlideState] = useState<[number, number]>([0, 0]);
 
     const cardById = useMemo(() => {
         const map = new Map<string, PlatformCatalogGame>();
@@ -156,7 +159,11 @@ export function PlatformDiscoverHero({
 
     const stepSlide = (delta: number) => {
         if (slides.length <= 1) return;
-        setActiveIndex(current => (current + delta + slides.length) % slides.length);
+        setSlideState(([current]) => [(current + delta + slides.length) % slides.length, delta]);
+    };
+
+    const goToSlide = (targetIndex: number) => {
+        setSlideState(([current]) => [targetIndex, targetIndex >= current ? 1 : -1]);
     };
 
     const handleJoinWaiting = (item: HeroWaitingItem) => {
@@ -168,12 +175,21 @@ export function PlatformDiscoverHero({
         onOpenGame(item.gameId);
     };
 
+    const slideMotion = getHeroSlideTransition(slideDirection, reduced);
+
     return (
         <section className="platform-discover-hero" aria-label={t('platform.hero.recentPlayed', { defaultValue: '最近游玩' })}>
             <div className="platform-hero-carousel" data-testid="home-recent-carousel">
-                <div className="platform-hero-backdrop" aria-hidden="true">
+                <motion.div
+                    key={`bg-${slideCard.id}`}
+                    className="platform-hero-backdrop"
+                    aria-hidden="true"
+                    initial={reduced || slideDirection === 0 ? false : { opacity: 0.25, scale: 1.04 }}
+                    animate={{ opacity: 0.78, scale: 1 }}
+                    transition={{ duration: reduced ? 0.01 : 0.36, ease: PLATFORM_EASE }}
+                >
                     {slideCard.thumbnail}
-                </div>
+                </motion.div>
                 <div className="platform-hero-grid-lines" aria-hidden="true" />
                 <div className="platform-hero-body">
                     <div className="platform-hero-top">
@@ -185,7 +201,7 @@ export function PlatformDiscoverHero({
                             <div className="platform-hero-controls">
                                 <button
                                     type="button"
-                                    className="platform-hero-arrow"
+                                    className="platform-ui-btn platform-ui-btn--surface platform-ui-close platform-hero-arrow"
                                     aria-label={t('platform.hero.prevSlide', { defaultValue: '上一个游戏' })}
                                     onClick={() => stepSlide(-1)}
                                 >
@@ -200,13 +216,13 @@ export function PlatformDiscoverHero({
                                             aria-selected={index === safeIndex}
                                             aria-label={resolveGameDisplayName(slide.card, t)}
                                             className="platform-hero-dot"
-                                            onClick={() => setActiveIndex(index)}
+                                            onClick={() => goToSlide(index)}
                                         />
                                     ))}
                                 </div>
                                 <button
                                     type="button"
-                                    className="platform-hero-arrow"
+                                    className="platform-ui-btn platform-ui-btn--surface platform-ui-close platform-hero-arrow"
                                     aria-label={t('platform.hero.nextSlide', { defaultValue: '下一个游戏' })}
                                     onClick={() => stepSlide(1)}
                                 >
@@ -215,10 +231,16 @@ export function PlatformDiscoverHero({
                             </div>
                         )}
                     </div>
-                    <div className="platform-hero-copy">
+                    <motion.div
+                        key={`copy-${slideCard.id}`}
+                        className="platform-hero-copy"
+                        initial={slideDirection === 0 ? false : slideMotion.initial}
+                        animate={slideMotion.animate}
+                        transition={slideMotion.transition}
+                    >
                         <h2>{slideTitle}</h2>
                         {slideDescription && <p>{slideDescription}</p>}
-                    </div>
+                    </motion.div>
                     <div className="platform-hero-footer">
                         <div className="platform-hero-metrics">
                             {slideExternal ? (

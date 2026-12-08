@@ -1,0 +1,466 @@
+import { runtimeSettings } from './runtime-settings.mjs';
+import * as THREE from 'three';
+import { reflectZGeometry, reflectZTransform } from './scene-coordinates.mjs';
+import sceneManifest from '../data/playmat-scene-web.json';
+import { loadAssetFromCandidates } from '../../../core/AssetLoader';
+
+const manifestUrl = new URL('/assets/unmatched/', globalThis.location?.origin ?? 'http://localhost');
+const resolveSceneAsset = (file, url) => new URL(file.replace(/^(?:\.\.\/|\.\/)?assets\//, '/assets/unmatched/'), url);
+const fromUnity = ([x, y, z]) => new THREE.Vector3(x, y, -z);
+const observedPoint = ({ x, y, z }) => fromUnity([x, y, z]);
+
+function channelValues(channel, size) {
+  if (!channel?.dimension) return undefined;
+  return channel.values.filter((_, index) => index % channel.dimension < size);
+}
+
+export function createPlaymatGeometry(data) {
+  const { positions, indices, normals } = reflectZGeometry({
+    positions: data.positions,
+    indices: data.triangles,
+    normals: channelValues(data.normals, 3),
+  });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  if (normals) geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  else geometry.computeVertexNormals();
+  const uv = channelValues(data.uv?.[0], 2);
+  if (uv) geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  if (data.colors?.dimension) {
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(data.colors.values, data.colors.dimension));
+  }
+  return geometry;
+}
+
+export function playmatWorldMatrix(instance) {
+  const matrix = new THREE.Matrix4();
+  if (instance.coordinateSpace === 'scene-world') return matrix;
+  if (instance.coordinateSpace !== 'object-local') {
+    throw new Error(`Unknown playmat coordinate space: ${instance.coordinateSpace}`);
+  }
+  const local = new THREE.Matrix4();
+  for (const { position, rotation, scale } of instance.transformChain) {
+    local.compose(new THREE.Vector3(...position), new THREE.Quaternion(...rotation).normalize(), new THREE.Vector3(...scale));
+    matrix.multiply(local);
+  }
+  return matrix.fromArray(reflectZTransform(matrix.elements));
+}
+
+function createMaterial(source, textures) {
+  const floats = new Map(source.floats.map(({ name, values }) => [name, values[0]]));
+  const map = materialTexture(source, '_Diffuse', textures);
+  const detail = materialTexture(source, '_Detailmap', textures);
+  // Unity CullMode 为 Off、Front、Back，Three.js 的 side 则指定要绘制的面。
+  const sides = [THREE.DoubleSide, THREE.BackSide, THREE.FrontSide];
+  const [r, g, b, opacity] = source.baseColor;
+  const material = new THREE.MeshStandardMaterial({
+    name: source.name,
+    color: new THREE.Color(r, g, b),
+    opacity,
+    roughness: 1 - (floats.get('_Smoothness') ?? floats.get('_Glossiness') ?? 0),
+    metalness: floats.get('_Metallic') ?? 0,
+    side: sides[floats.get('_Cull') ?? 2],
+    map,
+  });
+  const tint = source.colors._Tint;
+  if (tint) {
+    const isRock = source.originalShader === 'Shader Graphs/Lit_vertcolor';
+    const linearTint = new THREE.Color(...tint.slice(0, 3));
+    detail?.updateMatrix();
+    material.customProgramCacheKey = () => `${source.originalShader}:${Boolean(detail)}`;
+    material.onBeforeCompile = shader => {
+      shader.uniforms.playmatTint = { value: linearTint };
+      shader.fragmentShader = shader.fragmentShader.replace('#include <map_pars_fragment>',
+        '#include <map_pars_fragment>\nuniform vec3 playmatTint;');
+      // 已导出参数，不含 Shader Graph 节点。保留 Three.js 的线性顶点色调制与原图透明度。
+      if (isRock) {
+        shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>',
+          'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), playmatTint);\n#include <map_fragment>');
+      } else {
+        shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>',
+          '#include <color_fragment>\ndiffuseColor.rgb *= playmatTint;');
+      }
+      if (detail) {
+        shader.uniforms.playmatDetail = { value: detail };
+        shader.uniforms.playmatDetailTransform = { value: detail.matrix };
+        shader.vertexShader = shader.vertexShader.replace('#include <uv_pars_vertex>',
+          '#include <uv_pars_vertex>\nuniform mat3 playmatDetailTransform;\nvarying vec2 vPlaymatDetailUv;');
+        shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>',
+          '#include <uv_vertex>\nvPlaymatDetailUv = (playmatDetailTransform * vec3(uv, 1.0)).xy;');
+        shader.fragmentShader = shader.fragmentShader.replace('#include <map_pars_fragment>',
+          '#include <map_pars_fragment>\nuniform sampler2D playmatDetail;\nvarying vec2 vPlaymatDetailUv;');
+        shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>',
+          '#include <map_fragment>\ndiffuseColor.rgb *= 2.0 * texture2D(playmatDetail, vPlaymatDetailUv).rgb;');
+      }
+    };
+  }
+  return material;
+}
+
+function materialTexture(source, name, textures) {
+  const slot = source.textureSlots.find(({ slot, texture }) => slot === name && texture);
+  if (!slot) return null;
+  const map = textures.get(slot.texture).clone();
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.fromArray(slot.scale);
+  map.offset.fromArray(slot.offset);
+  map.needsUpdate = true;
+  return map;
+}
+
+function addLighting(scene, source, ambient, bounds) {
+  scene.add(new THREE.HemisphereLight(new THREE.Color(...ambient.sky),
+    new THREE.Color(...ambient.ground), ambient.intensity));
+  if (!source?.enabled) return;
+  const light = new THREE.DirectionalLight(new THREE.Color(...source.color.slice(0, 3)), source.intensity);
+  const position = fromUnity(source.worldPosition);
+  const direction = fromUnity(source.worldDirection).normalize();
+  light.position.copy(position);
+  light.target.position.copy(position).add(direction);
+  light.castShadow = source.shadows.type !== 0;
+  if (light.castShadow) {
+    const { strength, bias, normalBias, nearPlane } = source.shadows;
+    const shadow = light.shadow;
+    shadow.intensity = strength;
+    // Unity 的偏移与阴影 texel 尺度相关，Three.js 使用归一化深度和世界距离。
+    const size = 1024;
+    shadow.mapSize.set(size, size);
+    light.updateMatrixWorld();
+    light.target.updateMatrixWorld();
+    shadow.updateMatrices(light);
+    const lightBounds = bounds.clone().applyMatrix4(shadow.camera.matrixWorldInverse);
+    const span = lightBounds.getSize(new THREE.Vector3());
+    const pushBack = Math.max(0, lightBounds.max.z + nearPlane + 1);
+    light.position.addScaledVector(direction, -pushBack);
+    light.target.position.addScaledVector(direction, -pushBack);
+    Object.assign(shadow.camera, {
+      left: lightBounds.min.x - 1, right: lightBounds.max.x + 1,
+      bottom: lightBounds.min.y - 1, top: lightBounds.max.y + 1,
+      near: nearPlane, far: -lightBounds.min.z + pushBack + 1,
+    });
+    shadow.bias = -bias / size;
+    shadow.normalBias = normalBias * Math.max(span.x, span.y) / size;
+    shadow.camera.updateProjectionMatrix();
+    shadow.autoUpdate = false;
+    shadow.needsUpdate = true;
+  }
+  scene.add(light, light.target);
+}
+
+export async function loadPlaymatScene({ url = manifestUrl, readJson = fetchJson,
+  readTexture = file => new THREE.TextureLoader().loadAsync(file.href) } = {}) {
+  const manifest = url === manifestUrl ? sceneManifest : await readJson(url);
+  const readSceneAsset = (file, read, image = false) => {
+    if (url !== manifestUrl) return read(resolveSceneAsset(file, url));
+    let path = file.replace(/^(?:\.\.\/|\.\/)?assets\//, 'unmatched/');
+    if (image) path = path.replace(/([^/]+)\.(?:png|jpe?g)$/i, 'compressed/$1.webp');
+    return loadAssetFromCandidates(path, candidate => read(new URL(candidate, globalThis.location?.origin ?? 'http://localhost')));
+  };
+  const convention = manifest.coordinateConvention;
+  if (convention?.quaternionOrder !== 'xyzw' || convention.transformOrder !== 'parent-to-child local TRS') {
+    throw new Error('Unsupported playmat transform convention');
+  }
+  const files = [...new Set(manifest.instances.map(({ geometry }) => geometry.url))];
+  const { camera: cameraSettings, fog, ambient, skybox } = manifest.renderSettings;
+  const [geometryEntries, textureEntries, panorama] = await Promise.all([
+    Promise.all(files.map(async file => [file, createPlaymatGeometry(await readSceneAsset(file, readJson))])),
+    Promise.all(Object.entries(manifest.textures).map(async ([name, { url: file }]) =>
+      [name, await readSceneAsset(file, readTexture, true)])),
+    readSceneAsset(skybox.url, readTexture, true),
+  ]);
+  const geometries = new Map(geometryEntries);
+  const textures = new Map(textureEntries);
+  const materials = new Map(manifest.materials.map(source => [source.key, createMaterial(source, textures)]));
+  const scene = new THREE.Scene();
+  panorama.colorSpace = THREE.SRGBColorSpace;
+  panorama.mapping = THREE.EquirectangularReflectionMapping;
+  scene.background = panorama;
+  scene.backgroundIntensity = skybox.exposure;
+  scene.fog = new THREE.Fog(new THREE.Color(...fog.color), fog.near, fog.far);
+  const meshes = new THREE.Group();
+  meshes.name = 'Playmat environment';
+  for (const instance of manifest.instances) {
+    const geometry = geometries.get(instance.geometry.url);
+    const [key] = instance.materialKeys;
+    const material = materials.get(key);
+    if (geometry.hasAttribute('color')) material.vertexColors = true;
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = instance.name;
+    // 桌面场景很小。统一提交完整网格，由 GPU 在校准后的投影空间裁切。
+    mesh.frustumCulled = false;
+    mesh.matrixAutoUpdate = false;
+    mesh.matrix.copy(playmatWorldMatrix(instance));
+    mesh.matrixWorldNeedsUpdate = true;
+    mesh.visible = instance.enabled;
+    mesh.castShadow = Boolean(instance.castShadows);
+    mesh.receiveShadow = instance.receiveShadows;
+    if (instance.castShadows === 2) material.shadowSide = THREE.DoubleSide;
+    meshes.add(mesh);
+  }
+  scene.add(meshes);
+  const bounds = new THREE.Box3().setFromObject(meshes, true);
+  addLighting(scene, manifest.directionalLight, ambient, bounds);
+  return { scene, meshes, bounds, boards: manifest.boards, geometries, materials, textures, cameraSettings,
+    stats: Object.freeze({ meshes: meshes.children.length, geometries: geometries.size,
+      materials: materials.size, textures: textures.size }) };
+}
+
+async function fetchJson(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url.pathname}: HTTP ${response.status}`);
+  return response.json();
+}
+
+// 把单位正方形映射到指定四角，顺序为左上、右上、右下、左下。
+function quadProjection([a, b, c, d]) {
+  const dx = a.x - b.x + c.x - d.x, dy = a.y - b.y + c.y - d.y;
+  const ux = b.x - c.x, uy = b.y - c.y, vx = d.x - c.x, vy = d.y - c.y;
+  const det = ux * vy - uy * vx;
+  const u = (dx * vy - dy * vx) / det, v = (ux * dy - uy * dx) / det;
+  return new THREE.Matrix4().set(
+    b.x * (1 + u) - a.x, d.x * (1 + v) - a.x, 0, a.x,
+    b.y * (1 + u) - a.y, d.y * (1 + v) - a.y, 0, a.y,
+    0, 0, 1, 0,
+    u, v, 0, 1,
+  );
+}
+
+function boardPlane(board, boardAspect = 1536 / 1014) {
+  const alignment = board?.alignment;
+  if (alignment?.boardArtPlaneWorldCorners) return alignment.boardArtPlaneWorldCorners.map(fromUnity);
+  const art = alignment?.boardArtPlaneWorldBounds;
+  // 未校准的棋盘用网页默认铺面尺寸，避免把远处地板也纳入相机取景。
+  const halfWidth = 12;
+  const halfDepth = halfWidth / boardAspect;
+  const min = art ? fromUnity(art.min) : new THREE.Vector3(-halfWidth, 0, -halfDepth);
+  const max = art ? fromUnity(art.max) : new THREE.Vector3(halfWidth, 0, halfDepth);
+  const back = Math.min(min.z, max.z), front = Math.max(min.z, max.z);
+  const y = alignment?.spacePlaneY ?? min.y;
+  return [[min.x, y, back], [max.x, y, back], [max.x, y, front], [min.x, y, front]]
+    .map(point => new THREE.Vector3(...point));
+}
+
+export function syncPlaymatCamera(camera, { board, boardAspect, width, height, corners }) {
+  const plane = boardPlane(board, boardAspect);
+  const candidate = board?.cameraCandidate?.observation;
+  camera.aspect = width / height;
+  if (candidate) {
+    camera.fov = candidate.virtualFieldOfView;
+    camera.position.copy(observedPoint(candidate.cameraPosition));
+    camera.lookAt(observedPoint(candidate.targetPosition));
+  } else {
+    camera.fov = 40;
+    const footprint = new THREE.Box3().setFromPoints(plane);
+    const center = footprint.getCenter(new THREE.Vector3());
+    const size = footprint.getSize(new THREE.Vector3());
+    const halfFrame = Math.hypot(size.x / Math.min(1, camera.aspect), size.z) / 2;
+    const distance = halfFrame / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.15;
+    const pitch = THREE.MathUtils.degToRad(55);
+    const direction = new THREE.Vector3(0, Math.sin(pitch), Math.cos(pitch));
+    camera.position.copy(center).addScaledVector(direction, distance);
+    camera.lookAt(center);
+  }
+  camera.updateMatrixWorld();
+  camera.updateProjectionMatrix();
+  if (corners) {
+    // 先用候选相机投影世界平面，再校准到现有 SVG 投影；四角跟随拖拽和视口实时变化。
+    const source = quadProjection(plane.map(point => point.project(camera)));
+    const target = quadProjection(corners.map(({ x, y }) => ({ x: 2 * x / width - 1, y: 1 - 2 * y / height })));
+    const adjustment = target.multiply(source.invert());
+    // 保持 w - z 的符号与原投影一致，使远裁切和同一视线上的深度顺序不变。
+    const clip = adjustment.elements;
+    clip[2] = clip[3];
+    clip[6] = clip[7];
+    clip[14] = clip[15] - 1;
+    camera.projectionMatrix.premultiply(adjustment);
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+  }
+  return candidate ? 'candidate' : 'fitted';
+}
+
+// ManualCameraZoomInputHandler (1715), DuelManualCameraPanInputHandler (1469)
+// 和 ManualVirtualCamera 的 PositionComposer (1653)。
+const defaultZoom = { min: 7, max: 17, start: 13.5 };
+const zoomSpeed = 24, zoomSmoothing = 10, panSpeed = 5, panDamping = 1;
+
+export function createPlaymatCameraControls(camera) {
+  const origin = new THREE.Vector3(), forward = new THREE.Vector3();
+  const goalPan = new THREE.Vector3(), shownPan = new THREE.Vector3();
+  let goalZoom, shownZoom, zoom, width, height, plane, panBounds, corners, distance, mode;
+
+  function pose(pan, radius) {
+    camera.position.copy(origin).add(pan).addScaledVector(forward, distance * (1 - radius / zoom.start));
+    camera.updateMatrixWorld();
+  }
+
+  function pointOnPlane(view, x, y) {
+    const ray = new THREE.Vector3(x, y, 0).unproject(view).sub(view.position);
+    return view.position.clone().addScaledVector(ray, (plane[0].y - view.position.y) / ray.y);
+  }
+
+  function constrain() {
+    const saved = camera.position.clone();
+    pose(new THREE.Vector3(), goalZoom);
+    // 原碰撞盒可用时以两个视口采样点限制平移。采样位置是浏览器适配值。
+    const a = pointOnPlane(camera, -0.5, 0.35), b = pointOnPlane(camera, 0.5, -0.35);
+    for (const axis of ['x', 'z']) {
+      const min = Math.min(0, panBounds.min[axis] - Math.min(a[axis], b[axis]));
+      const max = Math.max(0, panBounds.max[axis] - Math.max(a[axis], b[axis]));
+      goalPan[axis] = THREE.MathUtils.clamp(goalPan[axis], min, max);
+    }
+    camera.position.copy(saved);
+    camera.updateMatrixWorld();
+  }
+
+  function resize(view, reset) {
+    const { board, boardAspect, width: w, height: h } = view;
+    width = w;
+    height = h;
+    corners = view.corners;
+    plane = boardPlane(board, boardAspect);
+    mode = syncPlaymatCamera(camera, view);
+    origin.copy(camera.position);
+    camera.getWorldDirection(forward);
+    const observation = board?.cameraCandidate?.observation;
+    const target = observation ? observedPoint(observation.targetPosition) : plane[0].clone().lerp(plane[2], 0.5);
+    distance = origin.distanceTo(target);
+    const box = board?.alignment?.cameraColliderWorldBounds;
+    panBounds = box ? new THREE.Box3().setFromPoints([fromUnity(box.min), fromUnity(box.max)])
+      : new THREE.Box3().setFromPoints(plane);
+    const overrides = board?.alignment?.zoomOverrides;
+    zoom = { min: overrides?.min ?? defaultZoom.min, max: overrides?.max ?? defaultZoom.max,
+      start: overrides?.start ?? defaultZoom.start };
+    if (reset || shownZoom === undefined) {
+      goalZoom = shownZoom = zoom.start;
+      goalPan.set(0, 0, 0);
+      shownPan.copy(goalPan);
+    }
+    constrain();
+    pose(shownPan, shownZoom);
+  }
+
+  function beginPan(x, y) {
+    const view = camera.clone();
+    const oldPan = shownPan.clone();
+    const worldPoint = (clientX, clientY) => pointOnPlane(view, 2 * clientX / width - 1, 1 - 2 * clientY / height);
+    const start = worldPoint(x, y);
+    return (clientX, clientY) => {
+      goalPan.copy(oldPan).add(start).sub(worldPoint(clientX, clientY));
+      goalPan.y = 0;
+      constrain();
+    };
+  }
+
+  function wheel(pixels) {
+    // 一格鼠标滚轮换算为一个 60 Hz 输入采样，保留触控板的小增量。
+    goalZoom = THREE.MathUtils.clamp(goalZoom + pixels / 120 * zoomSpeed / 60, zoom.min, zoom.max);
+    constrain();
+  }
+
+  function advance(seconds) {
+    const blend = Math.min(1, seconds * zoomSmoothing);
+    shownZoom += (goalZoom - shownZoom) * blend;
+    shownPan.lerp(goalPan, 1 - Math.exp(-seconds * panSpeed / panDamping));
+    const zooming = Math.abs(shownZoom - goalZoom) > 0.0001;
+    const panning = shownPan.distanceToSquared(goalPan) > 1e-8;
+    if (!zooming) shownZoom = goalZoom;
+    if (!panning) shownPan.copy(goalPan);
+    pose(shownPan, shownZoom);
+    return zooming || panning;
+  }
+
+  function projectBoard() {
+    return plane.map(point => {
+      const { x, y } = point.clone().project(camera);
+      return { x: (x + 1) * width / 2, y: (1 - y) * height / 2 };
+    });
+  }
+
+  function projectionTransform(projected) {
+    if (shownZoom === zoom.start && shownPan.lengthSq() === 0) return '';
+    const matrix = quadProjection(projected).multiply(quadProjection(corners).invert());
+    return `matrix3d(${matrix.elements.join(',')})`;
+  }
+
+  function stats() {
+    return { cameraMode: mode, zoom: shownZoom, pan: [shownPan.x, shownPan.z] };
+  }
+
+  return { resize, beginPan, wheel, advance, projectBoard, projectionTransform, stats };
+}
+
+export async function mountPlaymatScene(canvas) {
+  const context = canvas.getContext('webgl2', { alpha: true, antialias: true });
+  if (!context) return null;
+  const renderer = new THREE.WebGLRenderer({ canvas, context });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = runtimeSettings().shadows;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  let playmat;
+  try {
+    playmat = await loadPlaymatScene();
+  } catch (error) {
+    renderer.dispose();
+    throw error;
+  }
+  const { near, far } = playmat.cameraSettings;
+  const camera = new THREE.PerspectiveCamera(40, 1, near, far);
+  const controls = createPlaymatCameraControls(camera);
+  let frame, viewport;
+  let lastWidth = 0, lastHeight = 0, lastRatio = 0;
+  let previousBoard, lastFrameTime;
+  let stats = playmat.stats;
+
+  function render(time) {
+    renderer.shadowMap.enabled = runtimeSettings().shadows;
+    frame = undefined;
+    const { boardId, width, height, applyBoardTransform } = viewport;
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    if (width !== lastWidth || height !== lastHeight || pixelRatio !== lastRatio) {
+      renderer.setDrawingBufferSize(width, height, pixelRatio);
+      lastWidth = width; lastHeight = height; lastRatio = pixelRatio;
+    }
+    const moving = controls.advance(lastFrameTime === undefined ? 1 / 60 : Math.min((time - lastFrameTime) / 1000, 0.05));
+    lastFrameTime = moving ? time : undefined;
+    const corners = controls.projectBoard();
+    applyBoardTransform(controls.projectionTransform(corners));
+    renderer.render(playmat.scene, camera);
+    stats = { ...playmat.stats, ...controls.stats(), boardId, corners, calls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles, width: canvas.width, height: canvas.height };
+    canvas.dataset.playmatStats = JSON.stringify(stats);
+    if (moving) schedule();
+  }
+
+  function schedule() {
+    frame ??= requestAnimationFrame(render);
+  }
+
+  function update(nextViewport) {
+    viewport = nextViewport;
+    const { boardId, boardAspect, width, height, corners, reset } = viewport;
+    controls.resize({ board: playmat.boards[boardId], boardAspect, width, height, corners }, reset || boardId !== previousBoard);
+    previousBoard = boardId;
+    schedule();
+  }
+
+  return {
+    update,
+    dispose() {
+      if (frame) cancelAnimationFrame(frame);
+      for (const geometry of playmat.geometries.values()) geometry.dispose();
+      for (const material of playmat.materials.values()) material.dispose();
+      for (const texture of playmat.textures.values()) texture.dispose();
+      playmat.scene.background?.dispose?.();
+      renderer.dispose();
+      renderer.forceContextLoss();
+    },
+    beginPan(x, y) {
+      const drag = controls.beginPan(x, y);
+      return (nextX, nextY) => { drag(nextX, nextY); schedule(); };
+    },
+    wheel(pixels) { controls.wheel(pixels); schedule(); },
+    getStats: () => ({ ...stats }),
+  };
+}

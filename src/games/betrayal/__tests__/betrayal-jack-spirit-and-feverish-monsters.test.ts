@@ -4,7 +4,6 @@ import {
     createBetrayalCommand,
     createBetrayalScriptedRandom,
     createCrimsonJackHauntCore,
-    createFirstScenarioHauntCore,
     createDustFeverishAttackReadyCore,
     createDustFeverishNaturalMonsterTurnBeforeRollCore,
     createJackSpiritNaturalMonsterTurnBeforeRollCore,
@@ -48,7 +47,7 @@ it('Stalk the Prey 只能在未攻击且本回合未用过时发动一次，并�
         );
         expect(secondStalkValidation.valid).toBe(false);
 
-        let afterAttackCore = createFirstScenarioHauntCore();
+        let afterAttackCore = createCrimsonJackHauntCore();
         afterAttackCore.currentPlayer = '2';
         const traitor = afterAttackCore.otherExplorers.find((explorer) => explorer.playerId === '2')!;
         const hero = afterAttackCore.currentExplorer;
@@ -77,7 +76,7 @@ it('Stalk the Prey 只能在未攻击且本回合未用过时发动一次，并�
     });
 
 it('叛徒死亡后轮到其回合时，应改为操控杰克之灵按相邻房间移动', () => {
-        let core = createFirstScenarioHauntCore();
+        let core = createCrimsonJackHauntCore();
 
         core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'upper-landing' });
         core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'grand-staircase' });
@@ -380,6 +379,9 @@ it('当前运行持有牌全集在狂热病患怪物攻击击倒非叛徒后都�
             expect(core.monsters.find((monster) => monster.id === 'feverish-1'), card.name).toBeUndefined();
             expect(deadNonTraitor.inventory.map((inventoryCard) => inventoryCard.id), card.name).toEqual([card.id]);
 
+            if (core.recentRoll?.kind === 'deathPrevention') {
+                core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.ACKNOWLEDGE_RECENT_ROLL, '1', {});
+            }
             activateTestExplorer(core, '2');
             core.currentExplorer.roomId = 'hallway';
             core.activeRoomId = 'hallway';

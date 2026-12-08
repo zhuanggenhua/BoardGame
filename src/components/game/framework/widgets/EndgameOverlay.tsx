@@ -3,12 +3,13 @@
  * 
  * 在游戏结束（gameover）时触发显示，提供"再来一局"和"返回大厅"等操作。
  * 使用 Portal 固定到页面，不依赖 Board 布局。
- * 支持插槽式自定义内容和按钮区域。
+ * 支持插槽式自定义内容和按钮区域，以及隐藏/展开遮罩以便复盘棋盘。
  */
 
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
+import { Eye, EyeOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDeferredRender } from '../../../../hooks/ui/useDeferredRender';
 import { useMatchRoomExit } from '../../../../contexts/MatchRoomExitContext';
@@ -103,6 +104,10 @@ export interface EndgameOverlayProps {
     contentWrapperClassName?: string;
     /** 结束层滚动模式：默认不滚；长内容游戏可显式开启内容区或整层滚动 */
     scrollMode?: EndgameOverlayScrollMode;
+    /** 是否允许玩家暂时隐藏结算弹窗以复盘棋盘（默认 true） */
+    allowCollapse?: boolean;
+    /** 折叠后悬浮展开条的附加定位样式（默认右上角） */
+    collapsedBarClassName?: string;
 }
 
 /**
@@ -191,8 +196,12 @@ export function EndgameOverlay({
     backdropClassName = 'bg-black/60 backdrop-blur-sm',
     contentWrapperClassName,
     scrollMode = 'none',
+    allowCollapse = true,
+    collapsedBarClassName = 'top-[max(0.75rem,var(--safe-area-top,0px))] justify-end px-[max(4.75rem,calc(var(--safe-area-right,0px)+4.75rem))]',
 }: EndgameOverlayProps): React.ReactElement | null {
+    const { t } = useTranslation('common');
     const [shouldShow, setShouldShow] = useState(false);
+    const [isCollapsed, setIsCollapsed] = useState(false);
     const [frozenResult, setFrozenResult] = useState<GameOverResult | undefined>(undefined);
     const contentReady = useDeferredRender(shouldShow);
     const prevGameOverRef = useRef(false);
@@ -203,6 +212,7 @@ export function EndgameOverlay({
     useEffect(() => {
         if (isGameOver && !prevGameOverRef.current) {
             setShouldShow(true);
+            setIsCollapsed(false);
             setFrozenResult(result);
         }
         prevGameOverRef.current = isGameOver;
@@ -212,6 +222,7 @@ export function EndgameOverlay({
     useEffect(() => {
         if (!isGameOver) {
             setShouldShow(false);
+            setIsCollapsed(false);
             setFrozenResult(undefined);
         }
     }, [isGameOver]);
@@ -236,10 +247,11 @@ export function EndgameOverlay({
         isSpectator: gameMode?.isSpectator === true,
     });
     const scrollClassNames = getEndgameOverlayScrollClassNames(scrollMode);
+    const effectiveCollapsed = allowCollapse && isCollapsed;
 
     const overlayContent = (
         <AnimatePresence>
-            {shouldShow && (
+            {shouldShow && !effectiveCollapsed && (
                 <motion.div
                     key="endgame-overlay"
                     data-testid="endgame-overlay"
@@ -258,7 +270,7 @@ export function EndgameOverlay({
                     <VictoryParticles active={showVictoryParticles} className="fixed z-0" />
 
                     <div
-                        className="relative z-10 flex min-h-full w-full items-center justify-center px-4 py-[max(1rem,var(--safe-area-top,0px))] pb-[max(1rem,var(--safe-area-bottom,0px))]"
+                        className="relative z-10 flex min-h-full w-full flex-col items-center justify-center gap-2.5 px-4 py-[max(0.75rem,var(--safe-area-top,0px))] pb-[max(0.75rem,var(--safe-area-bottom,0px))]"
                     >
                         <motion.div
                             data-testid="endgame-overlay-content"
@@ -267,7 +279,9 @@ export function EndgameOverlay({
                             exit={{ scale: 0.9, y: 20, opacity: 0 }}
                             transition={{ type: 'spring', stiffness: 300, damping: 25 }}
                             className={cn(
-                                'relative flex max-h-[var(--runtime-modal-max-height,calc(100dvh-2rem))] w-full max-w-md flex-col items-center pointer-events-auto',
+                                allowCollapse
+                                    ? 'relative flex max-h-[calc(var(--runtime-modal-max-height,calc(100dvh-2rem))-3rem)] w-full max-w-md flex-col items-center pointer-events-auto'
+                                    : 'relative flex max-h-[var(--runtime-modal-max-height,calc(100dvh-2rem))] w-full max-w-md flex-col items-center pointer-events-auto',
                                 scrollClassNames.content,
                                 contentWrapperClassName,
                             )}
@@ -284,7 +298,44 @@ export function EndgameOverlay({
                                 : <RematchActions {...actionsProps} />
                             )}
                         </motion.div>
+
+                        {allowCollapse && contentReady && (
+                            <button
+                                type="button"
+                                data-testid="endgame-overlay-collapse"
+                                aria-label={t('endgame.hideOverlayAria')}
+                                onClick={() => setIsCollapsed(true)}
+                                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 bg-black/55 px-4 py-1.5 text-xs font-semibold text-white/90 shadow-lg backdrop-blur-md transition hover:border-white/45 hover:bg-black/75 whitespace-nowrap cursor-pointer pointer-events-auto"
+                            >
+                                <EyeOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                <span>{t('endgame.hideOverlay')}</span>
+                            </button>
+                        )}
                     </div>
+                </motion.div>
+            )}
+
+            {shouldShow && effectiveCollapsed && (
+                <motion.div
+                    key="endgame-overlay-collapsed"
+                    data-testid="endgame-overlay-collapsed-bar"
+                    initial={{ opacity: 0, y: -8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.18 }}
+                    className={`fixed inset-x-0 flex pointer-events-none ${collapsedBarClassName}`}
+                    style={{ zIndex: UI_Z_INDEX.overlayRaised }}
+                >
+                    <button
+                        type="button"
+                        data-testid="endgame-overlay-expand"
+                        aria-label={t('endgame.showOverlayAria')}
+                        onClick={() => setIsCollapsed(false)}
+                        className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-amber-300/45 bg-slate-950/90 px-3.5 py-2 text-xs font-bold text-amber-200 shadow-lg backdrop-blur-md transition hover:border-amber-300/80 hover:bg-slate-900 whitespace-nowrap cursor-pointer"
+                    >
+                        <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>{t('endgame.showOverlay')}</span>
+                    </button>
                 </motion.div>
             )}
         </AnimatePresence>

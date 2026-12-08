@@ -6,7 +6,7 @@ import type {
   BetrayalTraitKey,
   PossessionUseEffectProfile,
 } from "./game";
-import { resolveMoveTargetRooms } from "./movementReadModel";
+import { resolveConnectedRoomIds } from "./roomMapModel";
 import {
   canUseBookForPendingEventRoll,
   canUseRecentRollRerollItemForRecentRoll,
@@ -494,6 +494,8 @@ export function resolveBetrayalSelectedInventoryUseState({
     selectedCardSpecialActionStatus,
     blockedBySpecialActionStatus,
     missingTarget,
+    needsPlaceRoom,
+    needsTargetRoom,
     needsReplacementRollTotal,
     selectedInventoryReplacementRollTotal,
   });
@@ -550,7 +552,8 @@ export function resolveBetrayalInventoryRoomTargetReadModel({
   activeMaskTargetTokenId: string | null;
   resolvePlayerName: (playerId: string, displayName: string) => string;
 }): BetrayalInventoryRoomTargetReadModel {
-  const maskTargetRooms = resolveMoveTargetRooms(core);
+  const adjacentRoomIds = resolveConnectedRoomIds(core.rooms, core.currentExplorer.roomId, { includeSecretPassages: false });
+  const maskTargetRooms = core.rooms.filter((room) => room.state === "discovered" && adjacentRoomIds.has(room.id));
   const inventoryTargetRooms = core.rooms.filter(
     (room) => room.state === "discovered",
   );
@@ -677,6 +680,8 @@ function resolveSelectedInventoryUseDisabledReason({
   selectedCardSpecialActionStatus,
   blockedBySpecialActionStatus,
   missingTarget,
+  needsPlaceRoom,
+  needsTargetRoom,
   needsReplacementRollTotal,
   selectedInventoryReplacementRollTotal,
 }: {
@@ -685,6 +690,8 @@ function resolveSelectedInventoryUseDisabledReason({
   selectedCardSpecialActionStatus: BetrayalPossessionSpecialActionStatus | null;
   blockedBySpecialActionStatus: boolean;
   missingTarget: boolean;
+  needsPlaceRoom: boolean;
+  needsTargetRoom: boolean;
   needsReplacementRollTotal: boolean;
   selectedInventoryReplacementRollTotal: number | null;
 }): string | null {
@@ -707,6 +714,8 @@ function resolveSelectedInventoryUseDisabledReason({
     );
   }
   if (missingTarget) {
+    if (needsPlaceRoom) return t("board.status.cardNeedsDiscoveredRoom");
+    if (needsTargetRoom) return t("board.status.cardNeedsAdjacentRoom");
     if (
       needsReplacementRollTotal &&
       selectedInventoryReplacementRollTotal === null

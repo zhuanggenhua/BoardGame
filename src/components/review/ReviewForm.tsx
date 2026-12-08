@@ -52,7 +52,7 @@ export const ReviewForm = ({ onSubmit, initialData, isSubmitting }: ReviewFormPr
     return (
         <form
             onSubmit={handleSubmit}
-            className="bg-parchment-card-bg border border-parchment-card-border/50 rounded flex h-full min-h-0 flex-col overflow-hidden"
+            className="platform-review-form bg-parchment-card-bg border border-parchment-card-border/50 rounded flex h-full min-h-0 flex-col overflow-hidden"
         >
             <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-4">
                 <div className="flex flex-col gap-2">
@@ -61,7 +61,7 @@ export const ReviewForm = ({ onSubmit, initialData, isSubmitting }: ReviewFormPr
                         {[1, 2, 3, 4, 5].map(value => <button key={value} type="button" role="radio"
                             aria-checked={starRating === value} aria-label={t('form.stars', { value })}
                             onClick={() => setStarRating(value)}
-                            className="p-2 text-amber-600 hover:text-amber-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+                            className="platform-ui-chip p-2 text-amber-600 hover:text-amber-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                             <Star size={28} aria-hidden="true" fill={starRating !== null && value <= starRating ? 'currentColor' : 'none'} />
                         </button>)}
                     </div>
@@ -72,7 +72,7 @@ export const ReviewForm = ({ onSubmit, initialData, isSubmitting }: ReviewFormPr
                         value={content}
                         onChange={(e) => setContent(e.target.value)}
                         placeholder={t('form.placeholder')}
-                        className="w-full min-h-[100px] p-3 rounded border border-parchment-card-border/50 bg-white text-parchment-base-text placeholder:text-parchment-base-text/30 focus:outline-none focus:border-parchment-base-text focus:ring-1 focus:ring-parchment-base-text/20 resize-y font-serif text-base sm:text-sm"
+                        className="platform-ui-input w-full min-h-[100px] p-3 rounded border border-parchment-card-border/50 bg-white text-parchment-base-text placeholder:text-parchment-base-text/30 focus:outline-none focus:border-parchment-base-text focus:ring-1 focus:ring-parchment-base-text/20 resize-y font-serif text-base sm:text-sm"
                         maxLength={500}
                     />
                     <div className="flex justify-between items-center text-xs text-[#433422]/50">
@@ -86,7 +86,7 @@ export const ReviewForm = ({ onSubmit, initialData, isSubmitting }: ReviewFormPr
                 <button
                     type="submit"
                     disabled={isSubmitting || starRating === null}
-                    className="px-6 py-2.5 bg-parchment-base-text text-parchment-card-bg font-bold rounded shadow-sm hover:bg-parchment-brown transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                    className="platform-ui-btn platform-ui-btn--lime-3d px-6 py-2.5 bg-parchment-base-text text-parchment-card-bg font-bold rounded shadow-sm hover:bg-parchment-brown transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                 >
                     {isSubmitting && <Loader2 className="animate-spin" size={16} />}
                     {initialData ? t('form.update') : t('form.submit')}

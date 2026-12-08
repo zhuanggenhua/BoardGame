@@ -8591,7 +8591,7 @@ test.describe('Mage Wars formal online runtime', () => {
                         timeout: 5_000,
                     }).toBe(true);
                     await expect(targetWallEdge).toHaveAttribute('data-wall-object', 'true', { timeout: 3_000 });
-                    const targetWallCardPreview = targetWallEdge.getByTestId('mage-wars-wall-card-preview');
+                    const targetWallCardPreview = match.hostPage.getByTestId(`mage-wars-wall-visual-${wallEdgeId}`).getByTestId('mage-wars-wall-card-preview');
                     await expect(targetWallCardPreview).toBeVisible({ timeout: 3_000 });
                     await expect(targetWallCardPreview).toHaveAttribute('data-source-card-id', String(wallSpellCardId));
                     await expect(targetWallCardPreview).toHaveAttribute('data-wall-visual', 'spell-card');
@@ -10934,8 +10934,9 @@ test.describe('Mage Wars formal online runtime', () => {
                 timeout: 5_000,
             }).toBe(true);
             await expect(targetEdge).toHaveAttribute('data-wall-object', 'true', { timeout: 3_000 });
-            await expect(targetEdge.getByTestId('mage-wars-wall-object')).toBeVisible({ timeout: 3_000 });
-            const wallCardPreview = targetEdge.getByTestId('mage-wars-wall-card-preview');
+            const wallVisual = match.hostPage.getByTestId(`mage-wars-wall-visual-${wallEdgeId}`);
+            await expect(wallVisual.getByTestId('mage-wars-wall-object')).toBeVisible({ timeout: 3_000 });
+            const wallCardPreview = wallVisual.getByTestId('mage-wars-wall-card-preview');
             await expect(wallCardPreview).toBeVisible({ timeout: 3_000 });
             await expect(wallCardPreview).toHaveAttribute('data-source-card-id', String(wallSpellCardId));
             await expect(wallCardPreview).toHaveAttribute('data-wall-visual', 'spell-card');

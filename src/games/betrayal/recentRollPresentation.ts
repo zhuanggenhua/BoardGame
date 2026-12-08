@@ -6,6 +6,7 @@ import type {
   BetrayalRecentRollState,
 } from "./game";
 import {
+  resolveAcknowledgeableRecentRoll,
   resolvePendingEventRollResolutionRequiredPlayerIds,
   resolveRecentRollAcknowledgedPlayerIds,
   resolveRecentRollRequiredPlayerIds,
@@ -150,7 +151,8 @@ export function resolveRecentRollAcknowledgementPresentation(
   );
   const hasAcknowledgement = Boolean(
     core.recentRoll &&
-      isAcknowledgeableRecentRollDisplay(core.recentRoll) &&
+      (isAcknowledgeableRecentRollDisplay(core.recentRoll) ||
+        (core.recentRoll.kind === 'deathPrevention' && Boolean(resolveAcknowledgeableRecentRoll(core)))) &&
       recentRollDecisionPlayerIds.has(core.recentRoll.playerId),
   );
   const requiredPlayerIds =

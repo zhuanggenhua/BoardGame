@@ -41,6 +41,7 @@
         "noMessages": "No messages yet",
         "emptyValue": "--",
         "tooLong": "Message cannot exceed {{count}} characters",
+        "send": "Send",
         "sendFailed": "Failed to send, please try again"
     },
     "modal": {

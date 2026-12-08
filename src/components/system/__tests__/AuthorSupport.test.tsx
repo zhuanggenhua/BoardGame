@@ -15,7 +15,11 @@ describe('支持作者入口', () => {
         const button = screen.getByRole('button', { name: '支持作者' });
         expect(screen.queryByRole('img')).toBeNull();
         fireEvent.mouseEnter(button.parentElement!);
-        expect(screen.getAllByRole('img').map(image => image.getAttribute('src'))).toEqual(['/logos/weixin.jpg', '/logos/zhifubao.jpg']);
+        const codes = screen.getAllByRole('img');
+        expect(codes.map(image => image.getAttribute('src'))).toEqual(['/logos/weixin.jpg', '/logos/zhifubao.jpg']);
+        for (const code of codes) expect(code.parentElement).toHaveClass('author-support-code');
+        expect(screen.getByRole('region', { name: '支持作者' })).toHaveClass('platform-ui-dialog');
+        expect(screen.getByRole('button', { name: '关闭赞助说明' })).toHaveClass('platform-ui-close');
         fireEvent.mouseLeave(button.parentElement!);
         expect(button).toHaveAttribute('aria-expanded', 'false');
         fireEvent.click(button);

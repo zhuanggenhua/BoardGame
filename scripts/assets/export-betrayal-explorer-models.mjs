@@ -15,7 +15,7 @@ const { values } = parseArgs({ options: {
     triangles: { type: 'string' },
     'output-dir': { type: 'string' },
 } });
-const destination = values['output-dir'] ? resolve(values['output-dir']) : fileURLToPath(new URL('../../public/betrayal-models/', import.meta.url));
+const destination = values['output-dir'] ? resolve(values['output-dir']) : fileURLToPath(new URL('../../public/assets/betrayal/models/', import.meta.url));
 const budget = values.triangles === undefined ? defaultTriangleBudget : Number(values.triangles);
 if (!Number.isSafeInteger(budget) || budget < 0) throw new Error('Expected a non-negative triangle budget');
 const explorerIds = [

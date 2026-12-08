@@ -295,7 +295,7 @@ function ConfigPreviewButton({
   if (!row.previewRef) {
     return (
       <div
-        className="flex h-[42px] w-[56px] items-center justify-center rounded-[5px] border border-[#8f6642]/24 bg-[#ead8b8]/70 text-[#7b5a40]"
+        className="flex h-[42px] w-[56px] items-center justify-center rounded-[5px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] text-[var(--platform-ui-text)]"
         title={missingLabel}
       >
         <ImageOff aria-hidden="true" className="h-4 w-4" />
@@ -306,7 +306,7 @@ function ConfigPreviewButton({
   return (
     <button
       type="button"
-      className="group relative h-[42px] w-[56px] overflow-hidden rounded-[5px] border border-[#6f4b32]/30 bg-[#ead8b8] shadow-[0_2px_5px_rgba(63,39,24,0.12)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3f2718]/40"
+      className="group relative h-[42px] w-[56px] overflow-hidden rounded-[5px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] shadow-[0_2px_5px_rgba(63,39,24,0.12)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3f2718]/40"
       onClick={() => onMagnify(row)}
       aria-label={magnifyLabel}
       title={magnifyLabel}
@@ -339,7 +339,7 @@ function ConfigFactionIconButton({
   if (!faction) {
     return (
       <div
-        className="flex h-[42px] w-[56px] items-center justify-center rounded-[5px] border border-[#8f6642]/24 bg-[#ead8b8]/70 text-[#7b5a40]"
+        className="flex h-[42px] w-[56px] items-center justify-center rounded-[5px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] text-[var(--platform-ui-text)]"
         title={label}
       >
         <Layers3 aria-hidden="true" className="h-4 w-4" />
@@ -350,7 +350,7 @@ function ConfigFactionIconButton({
   return (
     <button
       type="button"
-      className="group flex h-[42px] w-[56px] items-center justify-center rounded-[5px] border bg-[#fff6df] shadow-[0_2px_5px_rgba(63,39,24,0.12)] transition hover:-translate-y-0.5 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3f2718]/40"
+      className="group flex h-[42px] w-[56px] items-center justify-center rounded-[5px] border bg-[var(--platform-ui-surface)] shadow-[0_2px_5px_rgba(63,39,24,0.12)] transition hover:-translate-y-0.5 hover:bg-[var(--platform-ui-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3f2718]/40"
       style={{ borderColor: `${faction.color}66`, color: faction.color }}
       onClick={() => onSelect(row.objectId)}
       aria-label={label}
@@ -380,7 +380,7 @@ function FactionGrid({
   onSelectFaction: (factionId: string) => void;
 }) {
   return (
-    <div className="max-h-[202px] overflow-y-auto rounded-[8px] border border-[#8f6642]/28 bg-[#fff0cd]/72 p-2" data-testid="smashup-config-faction-grid">
+    <div className="max-h-[202px] overflow-y-auto rounded-[8px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] p-2" data-testid="smashup-config-faction-grid">
       <div className="grid grid-cols-[repeat(auto-fill,minmax(154px,1fr))] gap-2">
         {factionRows.map((row) => {
           const faction = factionMetaById.get(row.objectId);
@@ -393,7 +393,7 @@ function FactionGrid({
               key={row.rowId}
               type="button"
               className={[
-                'group flex min-h-[64px] items-center gap-2 rounded-[6px] border bg-[#fff8e8] px-2.5 py-2 text-left shadow-[0_2px_7px_rgba(63,39,24,0.08)] transition hover:-translate-y-0.5 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3f2718]/35',
+                'group flex min-h-[64px] items-center gap-2 rounded-[6px] border bg-[var(--platform-ui-surface)] px-2.5 py-2 text-left shadow-[0_2px_7px_rgba(63,39,24,0.08)] transition hover:-translate-y-0.5 hover:bg-[var(--platform-ui-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3f2718]/35',
                 selected ? 'ring-2 ring-[#3f2718]/28' : '',
               ].join(' ')}
               style={{ borderColor: faction ? `${faction.color}${selected ? 'cc' : '55'}` : undefined }}
@@ -407,11 +407,11 @@ function FactionGrid({
                 {faction ? <FactionIcon faction={faction} className="h-7 w-7" size={30} /> : <Layers3 aria-hidden="true" className="h-5 w-5" />}
               </span>
               <span className="min-w-0">
-                <span className="block truncate text-[13px] font-bold text-[#301a0e]">{displayName}</span>
-                <span className="mt-0.5 block text-[11px] font-semibold text-[#6d4d34]">
+                <span className="block truncate text-[13px] font-bold text-[var(--platform-ui-text)]">{displayName}</span>
+                <span className="mt-0.5 block text-[11px] font-semibold text-[var(--platform-ui-text)]">
                   {tr(translate, 'configReview.factionGrid.stats', '{{cards}} 张卡牌 · {{bases}} 个基地', stats)}
                 </span>
-                <span className="mt-0.5 block truncate text-[10px] text-[#8a6444]">
+                <span className="mt-0.5 block truncate text-[10px] text-[var(--platform-ui-text)]">
                   {formatCellDisplayValue(row, 'implementationStatus', row.implementationStatus, factionMetaById, translate, language)}
                 </span>
               </span>
@@ -574,7 +574,7 @@ export const SmashUpConfigReview = () => {
               type="button"
               className={[
                 'h-10 rounded-[4px] border px-3 text-sm font-bold transition',
-                !selectedFactionId ? 'border-[#3f2718]/45 bg-[#4b2c18] text-[#f5ddb4]' : 'border-[#8f6642]/40 bg-[#fff6df] text-[#301a0e] hover:bg-[#fffdf4]',
+                !selectedFactionId ? 'config-review-selected' : 'border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] text-[var(--platform-ui-text)] hover:bg-[var(--platform-ui-surface)]',
               ].join(' ')}
               onClick={() => {
                 setSelectedFactionId(null);
@@ -588,7 +588,7 @@ export const SmashUpConfigReview = () => {
               type="button"
               className={[
                 'h-10 rounded-[4px] border px-3 text-sm font-bold transition',
-                selectedFactionId === ALL_CONTENT_FILTER ? 'border-[#3f2718]/45 bg-[#4b2c18] text-[#f5ddb4]' : 'border-[#8f6642]/40 bg-[#fff6df] text-[#301a0e] hover:bg-[#fffdf4]',
+                selectedFactionId === ALL_CONTENT_FILTER ? 'config-review-selected' : 'border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] text-[var(--platform-ui-text)] hover:bg-[var(--platform-ui-surface)]',
               ].join(' ')}
               onClick={() => setSelectedFactionId(ALL_CONTENT_FILTER)}
               data-testid="smashup-config-show-all-content"
@@ -599,7 +599,7 @@ export const SmashUpConfigReview = () => {
               value={typeFilter}
               disabled={!selectedFactionId}
               onChange={(event) => setTypeFilter(event.target.value as ContentTypeFilter)}
-              className="h-10 rounded-[4px] border border-[#8f6642]/40 bg-[#fff6df] px-3 text-sm font-bold text-[#301a0e] outline-none transition focus:ring-2 focus:ring-[#6b4328]/20 disabled:cursor-not-allowed disabled:opacity-55"
+              className="h-10 rounded-[4px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] px-3 text-sm font-bold text-[var(--platform-ui-text)] outline-none transition focus:ring-2 focus:ring-[#6b4328]/20 disabled:cursor-not-allowed disabled:opacity-55"
               data-testid="smashup-config-type-filter"
             >
               {CONTENT_TYPE_FILTERS.map((type) => (

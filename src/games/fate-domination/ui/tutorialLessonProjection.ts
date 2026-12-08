@@ -24,10 +24,20 @@ export function describeFateTutorialAction(state: MatchState<FateDominationCore>
         return { ...base, target, fateCopy, content: fateTutorialText(fateCopy) };
     };
     switch (command.type) {
-        case 'ADVANCE_PHASE':
-            return core.phase === 'outpost' && command.playerId === '0'
-                ? lesson('phaseOrder', '手牌已经准备好。接下来前往战场争夺事件战果。')
-                : lesson(core.phase === 'preparation' ? 'preparation' : core.phase === 'battle' ? 'battle' : 'phaseOrder');
+        case 'ADVANCE_PHASE': {
+            if (core.phase === 'outpost' && command.playerId === '0') {
+                return lesson('phaseOrder', '手牌已经准备好。接下来前往战场争夺事件战果。');
+            }
+            if (core.phase === 'battle') {
+                const isLastBattlePlayer = !core.turnOrder.some(
+                    (id) => !core.players[id].eliminated && id !== command.playerId && !(core.phaseCompletedPlayerIds ?? []).includes(id),
+                );
+                return isLastBattlePlayer
+                    ? { ...lesson('settlement', command.playerId === '0' ? '结束战斗阶段后，将按深山町、新都、侦察顺序自动结算战力与战果。' : undefined), family: `${base.family}-settlement` }
+                    : lesson('battle');
+            }
+            return lesson(core.phase === 'preparation' ? 'preparation' : 'phaseOrder');
+        }
         case 'SELECT_MASTER':
         case 'SELECT_SERVANT': return lesson('phaseOrder');
         case 'DEPLOY_MASTER': return {...lesson(place==='workshop'?'deployment':'battleDeployment', place==='miyama'?'深山町的地利可在战斗结算时增加威力。':`这次选择${location}的空位。`, `fate-deployment-${place}`),family:`${base.family}-${place==='workshop'?'workshop':'battlefield'}`};

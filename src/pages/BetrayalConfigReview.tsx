@@ -296,7 +296,7 @@ function RoomTilePreviewImage({ visual, name, visualId, locale, className = '' }
       data-asset-src={visual.image}
       data-atlas-frame-index={visual.frameIndex}
       data-visual-id={visualId}
-      className={`relative overflow-hidden rounded-[6px] border border-[#5a3720]/35 bg-[#1d130c] shadow-inner ${className}`}
+      className={`relative overflow-hidden rounded-[6px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] shadow-inner ${className}`}
       style={{ aspectRatio: imageStyle.aspectRatio }}
     >
       <OptimizedImage
@@ -330,7 +330,7 @@ function ExplorerAssetPreview({
 }) {
   if (!panelAsset && !tokenAsset) {
     return (
-      <div className="flex h-[64px] w-[152px] items-center justify-center rounded-[6px] border border-[#8f6642]/30 bg-[#ead8b8]/60 text-[#8f6642]">
+      <div className="flex h-[64px] w-[152px] items-center justify-center rounded-[6px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] text-[var(--platform-ui-text)]">
         <ImageOff aria-hidden="true" className="h-4 w-4" />
       </div>
     );
@@ -345,7 +345,7 @@ function ExplorerAssetPreview({
     >
       <button
         type="button"
-        className="group relative overflow-hidden rounded-[6px] border border-[#5a3720]/35 bg-[#1d130c] text-left outline-none transition hover:ring-2 hover:ring-[#c08a45] focus-visible:ring-2 focus-visible:ring-[#c08a45]"
+        className="group relative overflow-hidden rounded-[6px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] text-left outline-none transition hover:ring-2 hover:ring-[#c08a45] focus-visible:ring-2 focus-visible:ring-[#c08a45]"
         title={t('configReview.assets.selectPanelTitle', { asset: panelAsset })}
         aria-label={t('configReview.assets.selectPanelAria', { explorer: row.displayName })}
         data-testid="betrayal-config-explorer-asset-panel-button"
@@ -359,14 +359,14 @@ function ExplorerAssetPreview({
             draggable={false}
             className="h-full w-full object-contain"
           />
-        ) : <ImageOff aria-hidden="true" className="m-auto h-4 w-4 text-[#8f6642]" />}
-        <span className="pointer-events-none absolute bottom-0 left-0 right-0 bg-black/55 px-1 py-0.5 text-center text-[9px] font-bold text-[#f6deb4]">
+        ) : <ImageOff aria-hidden="true" className="m-auto h-4 w-4 text-[var(--platform-ui-text)]" />}
+        <span className="pointer-events-none absolute bottom-0 left-0 right-0 bg-black/55 px-1 py-0.5 text-center text-[9px] font-bold text-[var(--platform-ui-text)]">
           {t('configReview.assets.panelShortLabel')}
         </span>
       </button>
       <button
         type="button"
-        className="group relative overflow-hidden rounded-[6px] border border-[#5a3720]/35 bg-[#1d130c] text-left outline-none transition hover:ring-2 hover:ring-[#c08a45] focus-visible:ring-2 focus-visible:ring-[#c08a45]"
+        className="group relative overflow-hidden rounded-[6px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] text-left outline-none transition hover:ring-2 hover:ring-[#c08a45] focus-visible:ring-2 focus-visible:ring-[#c08a45]"
         title={t('configReview.assets.selectTokenTitle', { asset: tokenAsset })}
         aria-label={t('configReview.assets.selectTokenAria', { explorer: row.displayName })}
         data-testid="betrayal-config-explorer-asset-token-button"
@@ -380,8 +380,8 @@ function ExplorerAssetPreview({
             draggable={false}
             className="h-full w-full object-contain"
           />
-        ) : <ImageOff aria-hidden="true" className="m-auto h-4 w-4 text-[#8f6642]" />}
-        <span className="pointer-events-none absolute bottom-0 left-0 right-0 bg-black/55 px-1 py-0.5 text-center text-[9px] font-bold text-[#f6deb4]">
+        ) : <ImageOff aria-hidden="true" className="m-auto h-4 w-4 text-[var(--platform-ui-text)]" />}
+        <span className="pointer-events-none absolute bottom-0 left-0 right-0 bg-black/55 px-1 py-0.5 text-center text-[9px] font-bold text-[var(--platform-ui-text)]">
           {t('configReview.assets.tokenShortLabel')}
         </span>
       </button>
@@ -412,7 +412,7 @@ function AssetPickerFieldCell({
   return (
     <button
       type="button"
-      className="group flex min-h-[42px] w-full items-center gap-2 rounded-[5px] px-1.5 py-1 text-left text-[11px] font-semibold text-[#3f2718] transition hover:bg-[#efe0bd] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b4328]/25"
+      className="group flex min-h-[42px] w-full items-center gap-2 rounded-[5px] px-1.5 py-1 text-left text-[11px] font-semibold text-[var(--platform-ui-text)] transition hover:bg-[var(--platform-ui-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b4328]/25"
       title={t('configReview.assets.pickerCellTitle', { label: fieldLabel, displayValue, assetPath: assetPathSuffix })}
       aria-label={t('configReview.assets.pickerCellAria', { explorer: row.displayName, label: fieldLabel })}
       data-testid={`betrayal-config-asset-picker-cell-${fieldKey}`}
@@ -420,7 +420,7 @@ function AssetPickerFieldCell({
       data-display-value={displayValue}
       onClick={onOpen}
     >
-      <span className="relative h-8 w-8 shrink-0 overflow-hidden rounded-[4px] border border-[#5a3720]/30 bg-[#1d130c]">
+      <span className="relative h-8 w-8 shrink-0 overflow-hidden rounded-[4px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)]">
         {value ? (
           <OptimizedImage
             src={value}
@@ -429,10 +429,10 @@ function AssetPickerFieldCell({
             draggable={false}
             className="h-full w-full object-contain"
           />
-        ) : <ImageOff aria-hidden="true" className="m-auto h-4 w-4 text-[#8f6642]" />}
+        ) : <ImageOff aria-hidden="true" className="m-auto h-4 w-4 text-[var(--platform-ui-text)]" />}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[10px] font-bold text-[#7b5a40]">{t('configReview.assets.pickerCellLabel', { label: fieldLabel })}</span>
+        <span className="block text-[10px] font-bold text-[var(--platform-ui-text)]">{t('configReview.assets.pickerCellLabel', { label: fieldLabel })}</span>
         <span className="block break-words">{displayValue}</span>
       </span>
     </button>
@@ -450,11 +450,11 @@ function AssetTraceCell({
 }) {
   return (
     <span
-      className="block min-h-[34px] rounded-[5px] px-1.5 py-1 text-[11px] font-semibold leading-4 text-[#3f2718]"
+      className="block min-h-[34px] rounded-[5px] px-1.5 py-1 text-[11px] font-semibold leading-4 text-[var(--platform-ui-text)]"
       title={rawValue || t('configReview.assets.unconfigured')}
       data-asset={rawValue}
     >
-      <span className="block text-[10px] font-bold text-[#7b5a40]">{t('configReview.assets.traceLabel')}</span>
+      <span className="block text-[10px] font-bold text-[var(--platform-ui-text)]">{t('configReview.assets.traceLabel')}</span>
       <span className="block break-words">{displayValue}</span>
     </span>
   );
@@ -481,15 +481,15 @@ function AssetPickerOverlay({
       aria-modal="true"
       data-testid="betrayal-config-asset-picker"
     >
-      <div className="flex max-h-[86vh] w-[min(92vw,1120px)] flex-col overflow-hidden rounded-[12px] border border-[#8f6642]/55 bg-[#f2dfb8] text-[#301a0e] shadow-2xl">
-        <div className="flex items-start justify-between gap-4 border-b border-[#8f6642]/35 bg-[#3f2718] px-4 py-3 text-[#f3e3c3]">
+      <div className="flex max-h-[86vh] w-[min(92vw,1120px)] flex-col overflow-hidden rounded-[12px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] text-[var(--platform-ui-text)] shadow-2xl">
+        <div className="flex items-start justify-between gap-4 border-b border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] px-4 py-3 text-[var(--platform-ui-text)]">
           <div>
             <div className="text-lg font-bold" data-testid="betrayal-config-asset-picker-title">
               {t('configReview.assets.overlayTitle', { explorer: picker.rowDisplayName, label: picker.fieldLabel })}
             </div>
-            <div className="mt-2 flex min-h-[34px] items-center gap-2 text-xs text-[#d9bd8c]">
+            <div className="mt-2 flex min-h-[34px] items-center gap-2 text-xs text-[var(--platform-ui-text)]">
               {picker.currentValue ? (
-                <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-[4px] border border-[#d9bd8c]/45 bg-[#1d130c]">
+                <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-[4px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)]">
                   <OptimizedImage
                     src={picker.currentValue}
                     locale={locale}
@@ -499,7 +499,7 @@ function AssetPickerOverlay({
                   />
                 </span>
               ) : null}
-              <span className="font-bold text-[#fff1cf]">
+              <span className="font-bold text-[var(--platform-ui-text)]">
                 {isTokenPicker
                   ? t('configReview.assets.currentToken')
                   : t('configReview.assets.currentSelection', { displayName: currentDisplayName })}
@@ -508,7 +508,7 @@ function AssetPickerOverlay({
           </div>
           <button
             type="button"
-            className="rounded-full p-2 text-[#f3e3c3]/70 transition hover:bg-white/10 hover:text-[#fff7df] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f3e3c3]/45"
+            className="rounded-full p-2 text-[var(--platform-ui-text)] transition hover:bg-[var(--platform-ui-hover)]/10 hover:text-[var(--platform-ui-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f3e3c3]/45"
             aria-label={t('configReview.assets.closePicker')}
             data-testid="betrayal-config-asset-picker-close"
             onClick={onClose}
@@ -516,7 +516,7 @@ function AssetPickerOverlay({
             <X aria-hidden="true" className="h-5 w-5" />
           </button>
         </div>
-        <div className="border-b border-[#8f6642]/20 bg-[#fff1cf] px-4 py-2 text-xs font-semibold text-[#5e3d27]">
+        <div className="border-b border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] px-4 py-2 text-xs font-semibold text-[var(--platform-ui-text)]">
           {isTokenPicker ? t('configReview.assets.tokenPickerHint') : t('configReview.assets.assetPickerHint')}
         </div>
         <div
@@ -536,9 +536,9 @@ function AssetPickerOverlay({
                 type="button"
                 className={[
                   isTokenPicker
-                    ? 'relative flex aspect-square items-center justify-center rounded-[8px] border bg-[#1d130c] p-2 shadow-sm transition hover:border-[#d19b58] hover:bg-[#25170e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b4328]/35'
-                    : 'flex min-h-[164px] flex-col gap-2 rounded-[8px] border bg-[#fff8e6] p-2 text-left shadow-sm transition hover:border-[#9d6a35] hover:bg-[#fff1cf] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b4328]/35',
-                  isSelected ? 'border-[#5f351a] ring-2 ring-[#5f351a]/25' : 'border-[#8f6642]/28',
+                    ? 'relative flex aspect-square items-center justify-center rounded-[8px] border bg-[var(--platform-ui-surface)] p-2 shadow-sm transition hover:border-[var(--platform-ui-control-border)] hover:bg-[var(--platform-ui-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b4328]/35'
+                    : 'flex min-h-[164px] flex-col gap-2 rounded-[8px] border bg-[var(--platform-ui-surface)] p-2 text-left shadow-sm transition hover:border-[var(--platform-ui-control-border)] hover:bg-[var(--platform-ui-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b4328]/35',
+                  isSelected ? 'border-[var(--platform-ui-control-border)] ring-2 ring-[#5f351a]/25' : 'border-[var(--platform-ui-control-border)]',
                 ].join(' ')}
                 title={t('configReview.assets.candidateTitle', { label: candidate.label, asset: candidate.asset, sourceFile: candidate.sourceFile })}
                 aria-label={t('configReview.assets.candidateAria', { fieldLabel: picker.fieldLabel, label: candidate.label })}
@@ -551,7 +551,7 @@ function AssetPickerOverlay({
                 }}
               >
                 <span className={[
-                  'flex items-center justify-center rounded-[6px] border border-[#5a3720]/25 bg-[#1d130c]',
+                  'flex items-center justify-center rounded-[6px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)]',
                   isTokenPicker ? 'h-full w-full' : 'h-20',
                 ].join(' ')}>
                   <OptimizedImage
@@ -564,12 +564,12 @@ function AssetPickerOverlay({
                 </span>
                 {!isTokenPicker ? (
                   <>
-                    <span className="text-xs font-bold text-[#3f2718]">{candidate.label}</span>
-                    {isSelected ? <span className="mt-auto rounded-[4px] bg-[#5f351a] px-2 py-1 text-center text-[10px] font-bold text-[#fff4d5]">{t('configReview.assets.currentSelectionBadge')}</span> : null}
+                    <span className="text-xs font-bold text-[var(--platform-ui-text)]">{candidate.label}</span>
+                    {isSelected ? <span className="mt-auto rounded-[4px] bg-[var(--platform-ui-surface)] px-2 py-1 text-center text-[10px] font-bold text-[var(--platform-ui-text)]">{t('configReview.assets.currentSelectionBadge')}</span> : null}
                   </>
                 ) : null}
                 {isTokenPicker && isSelected ? (
-                  <span className="pointer-events-none absolute bottom-1 left-1 right-1 rounded-[4px] bg-[#5f351a]/92 px-1 py-0.5 text-center text-[10px] font-bold text-[#fff4d5]">
+                  <span className="pointer-events-none absolute bottom-1 left-1 right-1 rounded-[4px] bg-[var(--platform-ui-surface)] px-1 py-0.5 text-center text-[10px] font-bold text-[var(--platform-ui-text)]">
                     {t('configReview.assets.currentBadge')}
                   </span>
                 ) : null}
@@ -647,7 +647,7 @@ export const BetrayalConfigReview = () => {
       description={t('configReview.description', { source: 'scenarioConfig.ts' })}
       onBack={() => navigate(-1)}
       filters={(
-        <select className="h-10 rounded-[4px] border border-[#8f6642]/40 bg-[#fff6df] px-3 text-sm font-bold text-[#301a0e] outline-none focus:ring-2 focus:ring-[#6b4328]/20" value={typeFilter} onChange={(event) => setTypeFilter(event.target.value as 'all' | BetrayalConfigReviewType)} data-testid="betrayal-config-type-filter">
+        <select className="h-10 rounded-[4px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] px-3 text-sm font-bold text-[var(--platform-ui-text)] outline-none focus:ring-2 focus:ring-[#6b4328]/20" value={typeFilter} onChange={(event) => setTypeFilter(event.target.value as 'all' | BetrayalConfigReviewType)} data-testid="betrayal-config-type-filter">
           {TYPE_FILTERS.map((filter) => <option key={filter} value={filter}>{TYPE_FILTER_LABELS[filter]}</option>)}
         </select>
       )}
@@ -703,7 +703,7 @@ export const BetrayalConfigReview = () => {
         }
         const target = resolveRoomPreviewTarget(row);
         if (!target) {
-          return <div className="flex h-[58px] w-[74px] items-center justify-center rounded-[6px] border border-[#8f6642]/30 bg-[#ead8b8]/60 text-[#8f6642]" title={t('configReview.material.noPreview')}><ImageOff aria-hidden="true" className="h-4 w-4" /></div>;
+          return <div className="flex h-[58px] w-[74px] items-center justify-center rounded-[6px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] text-[var(--platform-ui-text)]" title={t('configReview.material.noPreview')}><ImageOff aria-hidden="true" className="h-4 w-4" /></div>;
         }
         return (
           <button
@@ -715,7 +715,7 @@ export const BetrayalConfigReview = () => {
             onClick={() => setMagnifiedRoom(target)}
           >
             <RoomTilePreviewImage {...target} locale={locale} className="h-full w-full" />
-            <span className="pointer-events-none absolute bottom-0 right-0 rounded-tl-[5px] bg-[#2c1a10]/85 p-0.5 text-[#f6deb4] opacity-90 transition group-hover:opacity-100">
+            <span className="pointer-events-none absolute bottom-0 right-0 rounded-tl-[5px] bg-[var(--platform-ui-surface)] p-0.5 text-[var(--platform-ui-text)] opacity-90 transition group-hover:opacity-100">
               <Maximize2 aria-hidden="true" className="h-3.5 w-3.5" />
             </span>
           </button>
@@ -744,11 +744,11 @@ export const BetrayalConfigReview = () => {
     <AssetPickerOverlay picker={assetPicker} locale={locale} t={t} onClose={() => setAssetPicker(null)} />
     <MagnifyOverlay isOpen={Boolean(magnifiedRoom)} onClose={() => setMagnifiedRoom(null)} closeLabel={t('configReview.material.closePreview')} overlayClassName="bg-black/55" overlayTestId="betrayal-config-room-magnify">
       {magnifiedRoom ? (
-        <div className="flex max-h-[88vh] w-[min(88vw,760px)] flex-col gap-3 rounded-[14px] bg-[#2a1a10] p-4 text-[#f7e6c6] shadow-2xl">
+        <div className="flex max-h-[88vh] w-[min(88vw,760px)] flex-col gap-3 rounded-[14px] bg-[var(--platform-ui-surface)] p-4 text-[var(--platform-ui-text)] shadow-2xl">
           <div className="flex items-center justify-between gap-4">
             <div>
               <div className="text-xl font-bold">{magnifiedRoom.name}</div>
-              <div className="text-xs text-[#d9bd8c]">{t('configReview.material.previewMetadata', { visualId: magnifiedRoom.visualId, frameIndex: magnifiedRoom.visual.frameIndex })}</div>
+              <div className="text-xs text-[var(--platform-ui-text)]">{t('configReview.material.previewMetadata', { visualId: magnifiedRoom.visualId, frameIndex: magnifiedRoom.visual.frameIndex })}</div>
             </div>
           </div>
           <RoomTilePreviewImage {...magnifiedRoom} locale={locale} className="mx-auto max-h-[76vh] w-full" />

@@ -46,6 +46,39 @@ export function mapMageWarsEventToFx(
 ): MageWarsFxInstruction | null {
     const event = entry.event as MageWarsEvent;
 
+    if (event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_DEFENSE_ROLLED || event.type === MAGE_WARS_EVENTS.MAGE_DEFENSE_ROLLED) {
+        const defender = event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_DEFENSE_ROLLED
+            ? { cell: resolveObjectCell(core, event.payload.defenderObjectId), ref: { defenderObjectId: event.payload.defenderObjectId } }
+            : { cell: resolvePlayerCell(core, event.payload.defenderId), ref: { defenderId: event.payload.defenderId } };
+        if (!defender.cell) return null;
+        return {
+            sourceEventId: entry.id,
+            cue: MW_FX.DEFENSE_ROLL,
+            ctx: { cell: defender.cell, intensity: event.payload.success ? 'strong' : 'normal' },
+            params: {
+                rawEffectDieResult: event.payload.rawEffectDieResult,
+                effectDieResult: event.payload.modifiedEffectDieResult,
+                defenseMinRoll: event.payload.defenseMinRoll,
+                defenseSuccess: event.payload.success,
+                ...defender.ref,
+            },
+        };
+    }
+
+    if (event.type === MAGE_WARS_EVENTS.SPELL_COUNTERED) {
+        const cell = resolvePlayerCell(core, event.payload.spellOwnerId);
+        if (!cell) return null;
+        return {
+            sourceEventId: entry.id,
+            cue: MW_FX.SPELL_COUNTERED,
+            ctx: { cell },
+            params: {
+                responseCardId: event.payload.responseCardId,
+                spellCardId: event.payload.spellCardId,
+            },
+        };
+    }
+
     if (event.type === MAGE_WARS_EVENTS.SPELL_CAST_RESOLVED) {
         return null;
     }
@@ -122,6 +155,8 @@ export function mapMageWarsEventToFx(
                 targetPlayerId: payload.targetPlayerId,
                 targetObjectId: payload.targetObjectId,
                 attackProfileId: payload.attackProfileId,
+                strikeIndex: payload.strikeIndex,
+                strikeCount: payload.strikeCount,
                 rangeKind: getMageWarsObjectAttackProfile(
                     core.objects[payload.attackerObjectId],
                     payload.attackProfileId,

@@ -11,7 +11,7 @@ import {
     setExplorerTraitsToDeathsDoor,
 } from './damageResolutionModel';
 import { cloneScenarioRuntimeStatus } from './coreStateModel';
-import { applyDustEventEffectDeathIfNeeded } from './deathStateReadModel';
+import { applyEventEffectDeathIfNeeded } from './deathStateReadModel';
 import { rollBetrayalDicePips } from './diceRules';
 import {
     cloneExplorerSummary,
@@ -139,6 +139,7 @@ export function cloneSourceEventRollFromRecentRoll(
         rollLabel: recentRoll.rollLabel,
         dice: [...recentRoll.dice],
         passiveBonus: recentRoll.passiveBonus,
+        roomBlessingExtraDice: recentRoll.roomBlessingExtraDice,
         total: resolveRecentRollTotal(recentRoll),
         latestLabel: recentRoll.latestLabel,
     };
@@ -504,7 +505,7 @@ export function applyImmediateEventDeathPreventionIfNeeded(
             setExplorerTraitsToDeathsDoor(protectedExplorer);
         }
     } else {
-        applyDustEventEffectDeathIfNeeded(core);
+        applyEventEffectDeathIfNeeded(core);
     }
 }
 
@@ -533,6 +534,7 @@ export function applyEventEffect(
         return nextSnapshot;
     }
     if (effect.mode === 'placeSecretPassageToken') {
+        if (effect.targetRoomScope && !effect.targetRoomId) return nextSnapshot;
         const roomId = effect.targetRoomId ?? core.currentExplorer.roomId;
         const room = core.rooms.find((item) => item.id === roomId);
         if (room) {
@@ -680,6 +682,9 @@ export function applyEventEffect(
         return nextSnapshot;
     }
     if (effect.mode === 'drawPossession') {
+        if (!effect.drawnCard && core.possessionOrderByKind[effect.kind].length === 0) {
+            return nextSnapshot;
+        }
         const drawnCard = effect.drawnCard
             ? cloneInventoryCard(effect.drawnCard)
             : createDrawnCard(core, effect.kind);

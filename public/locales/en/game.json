@@ -356,6 +356,7 @@
     }
   },
   "audio": {
+    "masterVolume": "Master Volume",
     "bgmVolume": "Music Volume",
     "sfxVolume": "SFX Volume",
     "nowPlaying": "Now Playing",

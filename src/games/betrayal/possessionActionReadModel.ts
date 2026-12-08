@@ -238,7 +238,7 @@ export function validateBetrayalPossessionSpecialActionCommand(
         const hasOtherTargets = targetTokenIds.length > 0;
         const requestedRoomIds = targetTokenIds.map((tokenId) => targetRoomIdsByTokenId[tokenId] ?? targetRoomId);
         const hasTargetForEveryToken = requestedRoomIds.every(Boolean);
-        const connectedRoomIds = currentRoom ? resolveConnectedRoomIds(core.rooms, currentRoom.id) : new Set<string>();
+        const connectedRoomIds = currentRoom ? resolveConnectedRoomIds(core.rooms, currentRoom.id, { includeSecretPassages: false }) : new Set<string>();
         const allTargetsValid = requestedRoomIds.every((roomId) => (
             Boolean(roomId)
             && core.rooms.some((room) => (
@@ -373,10 +373,15 @@ export function resolveRecentRollRerollItemRule(cardId: string): RecentRollRerol
 
 function isRecentTraitCheckRoll(recentRoll: BetrayalRecentRollState): boolean {
     return recentRoll.kind === 'eventTraitCheck'
-        || recentRoll.kind === 'roomEndTurnTraitCheck';
+        || recentRoll.kind === 'roomEndTurnTraitCheck'
+        || (recentRoll.kind === 'hauntActionTraitCheck'
+            && ['破咒', '寻找木乃伊真名', '学习驱逐法术', '砸毁魔法相机', '拍照', '了解杰克', '研究驱魔', '驱魔', '寻找解药', '治愈灰尘', '玩躲猫猫'].includes(recentRoll.sourceTitle));
 }
 
 function recentRollAllowsRerollItem(recentRoll: BetrayalRecentRollState, rule: RecentRollRerollItemRule): boolean {
+    if (recentRoll.totalWasReplaced) {
+        return false;
+    }
     if (recentRoll.kind === 'eventRolledDamage') {
         return false;
     }
@@ -450,12 +455,22 @@ export function canUseRecentRollRerollItemForRecentRoll(core: BetrayalCore, play
         ? core.pendingEventRollResolution?.rollId === core.recentRoll.id
         : true;
     const receivedThisTurn = core.receivedCardIdsThisTurnByPlayerId[playerId] ?? [];
+    const peekabooDamageAlreadySettled = core.recentRoll?.sourceTitle === '玩躲猫猫'
+        && (core.recentRoll.peekabooBefore?.damageDice?.reduce((sum, pip) => sum + pip, 0) ?? 0) > 0
+        && core.recentRoll.latestLabel === '一般伤害'
+        && core.pendingDamageAllocation?.sourceTitle !== '玩躲猫猫';
+    const jackStudyDamageAlreadySettled = core.recentRoll?.sourceTitle === '研究驱魔'
+        && core.recentRoll.latestLabel === '研究失败'
+        && (core.recentRoll.jackStudyBefore?.damageAmount ?? 0) > 0
+        && core.pendingDamageAllocation?.sourceTitle !== '研究驱魔';
     return Boolean(
         card
         && rule
         && core.recentRoll
         && recentRollAllowsRerollItem(core.recentRoll, rule)
         && eventRollStillAwaitingFinalization
+        && !peekabooDamageAlreadySettled
+        && !jackStudyDamageAlreadySettled
         && core.recentRoll.playerId === playerId
         && !core.recentRoll.consumedRabbitFootCardIds.includes(card.id)
         && !receivedThisTurn.includes(card.id)

@@ -1003,7 +1003,12 @@ export function BetrayalRoomMapSurface({
                     : undefined
                 }
                 title={
-                  isDynamiteTargetRoom ? `炸药目标：${room.name}` : moveTargetTitle
+                  isDynamiteTargetRoom ? `炸药目标：${room.name}`
+                    : isDynamiteRoomTargetingMode ? t("board.rooms.invalidDynamiteTarget")
+                    : pendingEventTargetRooms.length > 0 && !isEventChoiceTargetRoom
+                      ? t(room.state === "discovered" ? "board.rooms.invalidEventTarget" : "board.rooms.targetNotDiscovered")
+                      : selectedInventoryUseEffectMode === "placeExplorer" && !isInventoryTargetRoom
+                        ? t("board.rooms.targetNotDiscovered") : moveTargetTitle
                 }
                 className="pointer-events-auto relative h-full w-full overflow-visible rounded-[4px] border p-0 text-left transition duration-200 disabled:cursor-default"
                 style={{

@@ -784,6 +784,9 @@ export type EventCommitResult<TEvent extends GameEvent = GameEvent> =
 
 /** Runtime context for domain setup; local providers pass it explicitly because
  * React mode effects run after the provider's initial state is constructed. */
+/** 玩家可通过调整开局选项解决的配置错误。 */
+export class GameSetupError extends Error {}
+
 export type DomainSetupContext = {
     mode: 'local' | 'online' | 'tutorial' | 'test';
 };

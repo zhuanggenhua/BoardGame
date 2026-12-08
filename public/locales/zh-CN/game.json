@@ -356,6 +356,7 @@
     }
   },
   "audio": {
+    "masterVolume": "主音量",
     "bgmVolume": "音乐音量",
     "sfxVolume": "音效音量",
     "nowPlaying": "正在播放",

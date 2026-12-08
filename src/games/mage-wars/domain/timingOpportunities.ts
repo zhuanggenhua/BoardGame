@@ -3642,6 +3642,12 @@ TimingOpportunitySystemConfig<MageWarsTimingOpportunityChoiceValue, MageWarsCore
                         responseCardName: typeof opportunity.metadata?.responseCardName === 'string'
                             ? opportunity.metadata.responseCardName
                             : '响应结界',
+                        responseCardId: context.responseCardId,
+                        ...('spellCardId' in context ? { spellCardId: context.spellCardId } : {}),
+                        ...(context.kind === 'attack-reversal' ? {
+                            attackerObjectId: context.attackerObjectId,
+                            incomingAttackProfileId: context.attackProfileId,
+                        } : {}),
                     },
                     targetType: 'button',
                     autoResolveIfSingle: false,

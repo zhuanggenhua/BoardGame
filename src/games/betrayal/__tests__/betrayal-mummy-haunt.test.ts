@@ -47,8 +47,34 @@ import {
 } from '../monsterActionReadModel';
 import { resolveBetrayalHauntTokenInstances } from '../hauntTokenModel';
 import { resolveBetrayalNumberTracks } from '../hauntProgress';
+import { createPendingDamageAllocation } from '../damageResolutionModel';
+import { resolvePendingDamageForTest } from './helpers/firstScenarioRuntimeHarness';
 
 describe('Betrayal first scenario runtime - mummy haunt', () => {
+it('木乃伊叛徒头骨重投仍失败时不会错误释放杰克之灵', () => {
+        let core = createFirstScenarioHauntCore();
+        const traitor = core.scenarioRuntime.traitorPlayerId!;
+        setTestExplorerInventory(core, traitor, [
+            { id: 'skull', name: '头骨', kind: 'omen' }, { id: 'rope', name: '兔脚', kind: 'item' },
+        ]);
+        setTestTraitTrack(core, traitor, 'might', [1], 0, 0);
+        core.pendingDamageAllocation = createPendingDamageAllocation({
+            id: 'mummy-traitor-skull', explorer: findTestExplorer(core, traitor), sourceTitle: '事件伤害',
+            damageKind: 'physical', amount: 1, allowSkull: true,
+        });
+        core.activePlayerId = traitor;
+        core = resolvePendingDamageForTest(core, ['might'], 100, [3, 1, 1]);
+        expect(core.activePlayerId).toBe(traitor);
+        expect(BetrayalDomain.validate({ core, sys: {} as never },
+            createBetrayalCommand(BETRAYAL_COMMANDS.END_TURN, core.currentPlayer, {})).valid).toBe(false);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, traitor,
+            { cardId: 'rope', dieIndex: 0 }, 101, createBetrayalScriptedRandom(1));
+        expect(core.scenarioRuntime.deadExplorerPlayerIds).toContain(traitor);
+        expect(core.scenarioRuntime.jackSpiritReleased).toBe(false);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.ACKNOWLEDGE_RECENT_ROLL, traitor, {});
+        expect(core.recentRoll).toBeNull();
+        expect(core.activePlayerId).toBeNull();
+    });
 it('木乃伊横行作祟揭示读模型先列公开介绍和设置，再分开阅读秘密目标', () => {
         const core = createFirstScenarioHauntCore();
         const protocol = resolveBetrayalHauntRevealProtocol(core);
@@ -370,6 +396,94 @@ it('木乃伊受普通正数伤害时按通用怪物规则击晕但不触发英�
         });
         expect(core.activityLog.some((entry) => entry.text.includes('击晕木乃伊'))).toBe(true);
     });
+
+it('木乃伊真名检定记录所在房间祝福加骰', () => {
+    let core = createFirstScenarioHauntCore();
+    placeActiveTestExplorerInRoom(core, '0', 'upper-west');
+    core.rooms = core.rooms.map((room) => room.id === 'upper-west'
+        ? { ...room, markerTokens: [...(room.markerTokens ?? []), 'blessing'] } : room);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.STUDY_MUMMY_NAME, '0', {}, 100,
+        createBetrayalScriptedRandom(1, 1, 1, 1, 1, 1));
+    expect(core.recentRoll?.roomBlessingExtraDice).toBe(1);
+});
+
+it('天使之羽替代木乃伊真名检定时不能重投不存在的骰子', () => {
+    let core = createFirstScenarioHauntCore();
+    setTestExplorerInventory(core, '0', [...core.currentExplorer.inventory, { id: 'rope', name: '兔脚', kind: 'item' }]);
+    placeActiveTestExplorerInRoom(core, '0', 'upper-west');
+    core.nextNonCombatTraitRollTotalReplacement = { playerId: '0', sourceCardId: 'angel-feather', sourceCardName: '天使之羽', selectedTotal: 4 };
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.STUDY_MUMMY_NAME, '0', {});
+    expect(core.recentRoll?.totalWasReplaced).toBe(true);
+    expect(BetrayalDomain.validate({ core, sys: {} as never }, createBetrayalCommand(
+        BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '0', { cardId: 'rope', dieIndex: 0 },
+    )).valid).toBe(false);
+});
+
+it('兔脚重投找木乃伊真名的知识检定会更新知识标记', () => {
+    let core = createFirstScenarioHauntCore();
+    const inventory = [...core.currentExplorer.inventory, { id: 'rope', name: '兔脚', kind: 'item' as const }];
+    setTestExplorerInventory(core, '0', inventory);
+    setTestTraitTrack(core, '0', 'knowledge', [3], 0, 0);
+    placeActiveTestExplorerInRoom(core, '0', 'upper-west');
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.STUDY_MUMMY_NAME, '0', {}, 100,
+        createBetrayalScriptedRandom(3, 3, 1));
+    expect(core.scenarioRuntime.mummy?.trueNameFound).toBe(false);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '0',
+        { cardId: 'rope', dieIndex: 2 }, 101, createBetrayalScriptedRandom(3));
+    expect(core.scenarioRuntime.mummy).toMatchObject({ trueNameFound: true, knowledgeTokenCount: 1 });
+    expect(core.recentRoll?.dice).toEqual([2, 2, 2]);
+});
+
+it('重投找真名失败时回滚本次获得的知识标记', () => {
+    let core = createFirstScenarioHauntCore();
+    setTestExplorerInventory(core, '0', [...core.currentExplorer.inventory, { id: 'rope', name: '兔脚', kind: 'item' }]);
+    setTestTraitTrack(core, '0', 'knowledge', [3], 0, 0);
+    placeActiveTestExplorerInRoom(core, '0', 'upper-west');
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.STUDY_MUMMY_NAME, '0', {}, 100,
+        createBetrayalScriptedRandom(3, 3, 3));
+    expect(core.scenarioRuntime.mummy?.trueNameFound).toBe(true);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '0',
+        { cardId: 'rope', dieIndex: 2 }, 101, createBetrayalScriptedRandom(1));
+    expect(core.scenarioRuntime.mummy).toMatchObject({
+        trueNameFound: false,
+        knowledgeTokenCount: 0,
+    });
+    expect(core.recentRoll?.latestLabel).toBe('未取得知识标记');
+});
+
+it('恐怖玩偶重投学习驱逐法术时保留真名并更新第二枚知识标记', () => {
+    let core = createFirstScenarioHauntCore();
+    core.scenarioRuntime.mummy!.trueNameFound = true;
+    core.scenarioRuntime.mummy!.knowledgeTokenCount = 1;
+    setTestExplorerInventory(core, '0', [...core.currentExplorer.inventory, { id: 'scary-doll', name: '恐怖玩偶', kind: 'item' }]);
+    setTestTraitTrack(core, '0', 'knowledge', [3], 0, 0);
+    placeActiveTestExplorerInRoom(core, '0', 'upper-west');
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.LEARN_MUMMY_BANISHMENT, '0', {}, 100,
+        createBetrayalScriptedRandom(3, 3, 1));
+    expect(core.scenarioRuntime.mummy?.banishmentSpellLearned).toBe(false);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_ROLL_REROLL_ITEM, '0',
+        { cardId: 'scary-doll', dieIndex: 2 }, 101, createBetrayalScriptedRandom(3, 3, 3));
+    expect(core.scenarioRuntime.mummy).toMatchObject({
+        trueNameFound: true, knowledgeTokenCount: 2, banishmentSpellLearned: true,
+    });
+});
+
+it('兔脚重投驱逐木乃伊的神志对抗后可让英雄获胜', () => {
+    let core = createFirstScenarioHauntCore();
+    const mummy = core.scenarioRuntime.mummy!;
+    mummy.trueNameFound = true;
+    mummy.banishmentSpellLearned = true;
+    mummy.knowledgeTokenCount = 2;
+    setTestExplorerInventory(core, '0', [...core.currentExplorer.inventory, { id: 'rope', name: '兔脚', kind: 'item' }]);
+    setTestTraitTrack(core, '0', 'sanity', [3], 0, 0);
+    placeActiveTestExplorerInRoom(core, '0', mummy.sarcophagusRoomId);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.BANISH_MUMMY, '0', {}, 100,
+        createBetrayalScriptedRandom(3, 1, 1, 3, 1, 1, 1, 1));
+    expect(core.phase).toBe('haunt');
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '0',
+        { cardId: 'rope', dieIndex: 1 }, 101, createBetrayalScriptedRandom(3));
+    expect(core.endgameResult).toMatchObject({ hauntId: 'mummy-rampage', outcome: 'survivors' });
+});
 
 it('木乃伊横行英雄线可找真名、学驱逐法术并同房驱逐木乃伊', () => {
         let core = createFirstScenarioHauntCore();

@@ -60,9 +60,7 @@ it.each([
     const use = submit({ type: 'PLAY_SKILL', playerId: '0', payload: { skillId: spear.id } });
     expect(use.some(event => event.type === 'FATE_BATTLE_SCORE_ADJUSTED')).toBe(false);
     expect(state.core.players['0'].victoryPoints).toBe(initialScores[0]);
-    for (const playerId of playerIds) submit({ type: 'ADVANCE_PHASE', playerId, payload: {} });
-    const finish = (['miyama', 'shinto', 'recon'] as const).flatMap(locationId =>
-        submit({ type: 'RESOLVE_LOCATION', playerId: state.core.currentPlayerId, payload: { locationId } }));
+    const finish = playerIds.flatMap(playerId => submit({ type: 'ADVANCE_PHASE', playerId, payload: {} }));
     if (withChoice) {
         expect(state.core.battleResolution?.step).toBe('after-battle');
         expect(state.core.players['0'].victoryPoints).toBe(initialScores[0]);
@@ -82,6 +80,12 @@ it.each([
         + (id === '0' ? 2 : won ? -2 : 0),
     ]));
     expect(Object.fromEntries(playerIds.map(id => [id, state.core.players[id].victoryPoints]))).toEqual(scores);
+    expect(finish.find(event => event.type === 'BATTLE_RESOLVED')?.payload).toMatchObject({
+        scoreChanges: Object.fromEntries(playerIds.map((id, index) => [id, {
+            previousTotal: initialScores[index], adjustmentDelta: id === '0' ? 2 : won ? -2 : 0,
+            delta: scores[id] - initialScores[index], total: scores[id],
+        }])),
+    });
     if (round === 10) {
         expect(state.core).toMatchObject({ phase: 'preparation', round: 11 });
         expect(playerIds.filter(id => state.core.players[id].eliminated)).toEqual(['2']);
@@ -127,9 +131,7 @@ it('突穿死翔之枪扣除对手战果时最低封底为 0，不会扣成负�
         return result.events;
     };
     submit({ type: 'PLAY_SKILL', playerId: '0', payload: { skillId: spear.id } });
-    for (const playerId of playerIds) submit({ type: 'ADVANCE_PHASE', playerId, payload: {} });
-    const finish = (['miyama', 'shinto', 'recon'] as const).flatMap(locationId =>
-        submit({ type: 'RESOLVE_LOCATION', playerId: state.core.currentPlayerId, payload: { locationId } }));
+    const finish = playerIds.flatMap(playerId => submit({ type: 'ADVANCE_PHASE', playerId, payload: {} }));
 
     expect(finish.filter(event => event.type === 'FATE_BATTLE_SCORE_ADJUSTED')).toEqual([expect.objectContaining({
         payload: {

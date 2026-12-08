@@ -1,0 +1,1452 @@
+{
+  "Marmoreal": {
+    "radius": 71.922,
+    "spaces": {
+      "22": {
+        "u": 0.761155,
+        "v": 0.290436,
+        "image": "./assets/board-spaces/Marmoreal/T_board_Marmoreal_circles2-1-0.png"
+      },
+      "17": {
+        "u": 0.375146,
+        "v": 0.721743,
+        "image": "./assets/board-spaces/Marmoreal/T_board_Marmoreal_circles-1-2.png"
+      },
+      "7": {
+        "u": 0.114714,
+        "v": 0.26586,
+        "image": "./assets/board-spaces/Marmoreal/T_board_Marmoreal_circles2-1-2.png"
+      },
+      "15": {
+        "u": 0.784089,
+        "v": 0.648197,
+        "image": "./assets/board-spaces/Marmoreal/T_board_Marmoreal_circles-0-2.png"
+      },
+      "23": {
+        "u": 0.709863,
+        "v": 0.435578,
+        "image": "./assets/board-spaces/Marmoreal/T_board_Marmoreal_circles2-1-0.png"
+      },
+      "2": {
+        "u": 0.630246,
+        "v": 0.083957,
+        "image": "./assets/board-spaces/Marmoreal/T_board_Marmoreal_circles-0-0.png"
+      },
+      "19": {
+        "u": 0.878572,
+        "v": 0.568477,
+        "image": "./assets/board-spaces/Marmoreal/T_board_Marmoreal_circles-0-2.png"
+      },
+      "4": {
+        "u": 0.384623,
+        "v": 0.083946,
+        "image": "./assets/board-spaces/Marmoreal/T_board_Marmoreal_circles-0-0.png"
+      },
+      "12": {
+        "u": 0.448017,
+        "v": 0.879164,
+        "image": "./assets/board-spaces/Marmoreal/T_board_Marmoreal_circles2-0-0.png"
+      },
+      "5": {
+        "u": 0.264516,
+        "v": 0.08394,
+        "image": "./assets/board-spaces/Marmoreal/T_board_Marmoreal_circles-0-0.png"
+      },
+      "14": {
+        "u": 0.719298,
+        "v": 0.824005,
+        "image": "./assets/board-spaces/Marmoreal/T_board_Marmoreal_circles2-0-1.png"
+      },
+      "11": {
+        "u": 0.314408,
+        "v": 0.889366,
+        "image": "./assets/board-spaces/Marmoreal/T_board_Marmoreal_circles-1-1.png"
+      },
+      "9": {
+        "u": 0.12819,
+        "v": 0.59906,
+        "image": "./assets/board-spaces/Marmoreal/T_board_Marmoreal_circles2-2-0.png"
+      },
+      "6": {
+        "u": 0.140363,
+        "v": 0.102331,
+        "image": "./assets/board-spaces/Marmoreal/T_board_Marmoreal_circles2-2-1.png"
+      },
+      "29": {
+        "u": 0.234816,
+        "v": 0.288354,
+        "image": "./assets/board-spaces/Marmoreal/T_board_Marmoreal_circles2-1-1.png"
+      },
+      "28": {
+        "u": 0.296887,
+        "v": 0.433496,
+        "image": "./assets/board-spaces/Marmoreal/T_board_Marmoreal_circles2-1-0.png"
+      },
+      "30": {
+        "u": 0.36437,
+        "v": 0.300628,
+        "image": "./assets/board-spaces/Marmoreal/T_board_Marmoreal_circles2-1-0.png"
+      },
+      "8": {
+        "u": 0.114704,
+        "v": 0.435524,
+        "image": "./assets/board-spaces/Marmoreal/T_board_Marmoreal_circles2-2-0.png"
+      },
+      "21": {
+        "u": 0.88128,
+        "v": 0.21276,
+        "image": "./assets/board-spaces/Marmoreal/T_board_Marmoreal_circles-1-0.png"
+      },
+      "20": {
+        "u": 0.881275,
+        "v": 0.400839,
+        "image": "./assets/board-spaces/Marmoreal/T_board_Marmoreal_circles2-0-2.png"
+      },
+      "3": {
+        "u": 0.500683,
+        "v": 0.133012,
+        "image": "./assets/board-spaces/Marmoreal/T_board_Marmoreal_circles2-2-2.png"
+      },
+      "25": {
+        "u": 0.589742,
+        "v": 0.494851,
+        "image": "./assets/board-spaces/Marmoreal/T_board_Marmoreal_circles-2-0.png"
+      },
+      "10": {
+        "u": 0.183505,
+        "v": 0.846418,
+        "image": "./assets/board-spaces/Marmoreal/T_board_Marmoreal_circles-1-1.png"
+      },
+      "26": {
+        "u": 0.503363,
+        "v": 0.595013,
+        "image": "./assets/board-spaces/Marmoreal/T_board_Marmoreal_circles-2-0.png"
+      },
+      "27": {
+        "u": 0.412945,
+        "v": 0.498922,
+        "image": "./assets/board-spaces/Marmoreal/T_board_Marmoreal_circles-2-0.png"
+      },
+      "18": {
+        "u": 0.242896,
+        "v": 0.615426,
+        "image": "./assets/board-spaces/Marmoreal/T_board_Marmoreal_circles-0-1.png"
+      },
+      "31": {
+        "u": 0.500674,
+        "v": 0.357877,
+        "image": "./assets/board-spaces/Marmoreal/T_board_Marmoreal_circles2-1-0.png"
+      },
+      "16": {
+        "u": 0.618076,
+        "v": 0.723818,
+        "image": "./assets/board-spaces/Marmoreal/T_board_Marmoreal_circles-1-2.png"
+      },
+      "24": {
+        "u": 0.632938,
+        "v": 0.304737,
+        "image": "./assets/board-spaces/Marmoreal/T_board_Marmoreal_circles2-1-0.png"
+      },
+      "1": {
+        "u": 0.757113,
+        "v": 0.079875,
+        "image": "./assets/board-spaces/Marmoreal/T_board_Marmoreal_circles-0-0.png"
+      },
+      "13": {
+        "u": 0.558686,
+        "v": 0.891446,
+        "image": "./assets/board-spaces/Marmoreal/T_board_Marmoreal_circles2-0-0.png"
+      }
+    }
+  },
+  "Sarpedon": {
+    "radius": 69.096,
+    "spaces": {
+      "28": {
+        "u": 0.615701,
+        "v": 0.883712,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-1-0.png"
+      },
+      "31": {
+        "u": 0.835982,
+        "v": 0.16843,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-2-1.png"
+      },
+      "27": {
+        "u": 0.518927,
+        "v": 0.806024,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-1-0.png"
+      },
+      "36": {
+        "u": 0.866959,
+        "v": 0.708242,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-1-1.png"
+      },
+      "2": {
+        "u": 0.180251,
+        "v": 0.098696,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-1-2.png"
+      },
+      "1": {
+        "u": 0.06597,
+        "v": 0.136545,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-1-2.png"
+      },
+      "37": {
+        "u": 0.853548,
+        "v": 0.859685,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-1-1.png"
+      },
+      "18": {
+        "u": 0.665393,
+        "v": 0.327775,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-2-0.png"
+      },
+      "11": {
+        "u": 0.259509,
+        "v": 0.477266,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-0-2.png"
+      },
+      "29": {
+        "u": 0.633166,
+        "v": 0.726261,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-1-0.png"
+      },
+      "21": {
+        "u": 0.329401,
+        "v": 0.604795,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-0-1.png"
+      },
+      "30": {
+        "u": 0.776897,
+        "v": 0.305854,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-2-1.png"
+      },
+      "20": {
+        "u": 0.739297,
+        "v": 0.453264,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-0-0.png"
+      },
+      "33": {
+        "u": 0.939418,
+        "v": 0.279951,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-1-1.png"
+      },
+      "19": {
+        "u": 0.400657,
+        "v": 0.459305,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-0-1.png"
+      },
+      "35": {
+        "u": 0.939479,
+        "v": 0.594659,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-1-1.png"
+      },
+      "24": {
+        "u": 0.192218,
+        "v": 0.883913,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-1-0.png"
+      },
+      "9": {
+        "u": 0.06051,
+        "v": 0.491258,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-0-2.png"
+      },
+      "26": {
+        "u": 0.434247,
+        "v": 0.712383,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-1-0.png"
+      },
+      "17": {
+        "u": 0.572681,
+        "v": 0.242128,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-2-0.png"
+      },
+      "6": {
+        "u": 0.165436,
+        "v": 0.256092,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-1-2.png"
+      },
+      "3": {
+        "u": 0.279715,
+        "v": 0.154481,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-1-2.png"
+      },
+      "15": {
+        "u": 0.509528,
+        "v": 0.114648,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-2-0.png"
+      },
+      "38": {
+        "u": 0.75009,
+        "v": 0.895606,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-1-1.png"
+      },
+      "8": {
+        "u": 0.360348,
+        "v": 0.281982,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-1-2.png"
+      },
+      "34": {
+        "u": 0.931389,
+        "v": 0.435302,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-1-1.png"
+      },
+      "32": {
+        "u": 0.934013,
+        "v": 0.106702,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-2-1.png"
+      },
+      "14": {
+        "u": 0.072542,
+        "v": 0.804219,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-0-2.png"
+      },
+      "7": {
+        "u": 0.25953,
+        "v": 0.317853,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-1-2.png"
+      },
+      "22": {
+        "u": 0.676159,
+        "v": 0.582778,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-0-0.png"
+      },
+      "23": {
+        "u": 0.791708,
+        "v": 0.586731,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-1-0.png"
+      },
+      "13": {
+        "u": 0.166695,
+        "v": 0.728426,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-0-2.png"
+      },
+      "25": {
+        "u": 0.282328,
+        "v": 0.758283,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-1-0.png"
+      },
+      "12": {
+        "u": 0.064509,
+        "v": 0.644738,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-0-2.png"
+      },
+      "4": {
+        "u": 0.381867,
+        "v": 0.100699,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-1-2.png"
+      },
+      "5": {
+        "u": 0.063242,
+        "v": 0.303922,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-1-2.png"
+      },
+      "16": {
+        "u": 0.474585,
+        "v": 0.307872,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-2-0.png"
+      },
+      "10": {
+        "u": 0.158659,
+        "v": 0.551029,
+        "image": "./assets/board-spaces/Sarpedon/Map_Sarpedon_circles-0-2.png"
+      }
+    }
+  },
+  "Heorot": {
+    "radius": 74.304,
+    "spaces": {
+      "6": {
+        "u": 0.103092,
+        "v": 0.32935,
+        "image": "./assets/board-spaces/Heorot/T_board_Heorot_circles2-0-0.png"
+      },
+      "5": {
+        "u": 0.058598,
+        "v": 0.496789,
+        "image": "./assets/board-spaces/Heorot/T_board_Heorot_circles2-0-1.png"
+      },
+      "26": {
+        "u": 0.529441,
+        "v": 0.498969,
+        "image": "./assets/board-spaces/Heorot/T_board_Heorot_circles2-1-0.png"
+      },
+      "15": {
+        "u": 0.960073,
+        "v": 0.592475,
+        "image": "./assets/board-spaces/Heorot/T_board_Heorot_circles-1-1.png"
+      },
+      "29": {
+        "u": 0.245212,
+        "v": 0.40981,
+        "image": "./assets/board-spaces/Heorot/T_board_Heorot_circles2-0-1.png"
+      },
+      "30": {
+        "u": 0.345702,
+        "v": 0.512014,
+        "image": "./assets/board-spaces/Heorot/T_board_Heorot_circles-0-2.png"
+      },
+      "17": {
+        "u": 0.838091,
+        "v": 0.820799,
+        "image": "./assets/board-spaces/Heorot/T_board_Heorot_circles-1-1.png"
+      },
+      "21": {
+        "u": 0.69308,
+        "v": 0.498971,
+        "image": "./assets/board-spaces/Heorot/T_board_Heorot_circles-1-0.png"
+      },
+      "12": {
+        "u": 0.829409,
+        "v": 0.181512,
+        "image": "./assets/board-spaces/Heorot/T_board_Heorot_circles-1-1.png"
+      },
+      "20": {
+        "u": 0.639984,
+        "v": 0.65336,
+        "image": "./assets/board-spaces/Heorot/T_board_Heorot_circles-1-0.png"
+      },
+      "23": {
+        "u": 0.827998,
+        "v": 0.407646,
+        "image": "./assets/board-spaces/Heorot/T_board_Heorot_circles2-2-0.png"
+      },
+      "28": {
+        "u": 0.242351,
+        "v": 0.594646,
+        "image": "./assets/board-spaces/Heorot/T_board_Heorot_circles2-0-1.png"
+      },
+      "27": {
+        "u": 0.436147,
+        "v": 0.640313,
+        "image": "./assets/board-spaces/Heorot/T_board_Heorot_circles2-1-0.png"
+      },
+      "4": {
+        "u": 0.103107,
+        "v": 0.670757,
+        "image": "./assets/board-spaces/Heorot/T_board_Heorot_circles2-0-2.png"
+      },
+      "13": {
+        "u": 0.954285,
+        "v": 0.205434,
+        "image": "./assets/board-spaces/Heorot/T_board_Heorot_circles-1-1.png"
+      },
+      "9": {
+        "u": 0.358598,
+        "v": 0.153228,
+        "image": "./assets/board-spaces/Heorot/T_board_Heorot_circles-0-0.png"
+      },
+      "18": {
+        "u": 0.704598,
+        "v": 0.849071,
+        "image": "./assets/board-spaces/Heorot/T_board_Heorot_circles2-1-2.png"
+      },
+      "8": {
+        "u": 0.222229,
+        "v": 0.151049,
+        "image": "./assets/board-spaces/Heorot/T_board_Heorot_circles-0-0.png"
+      },
+      "10": {
+        "u": 0.542331,
+        "v": 0.151061,
+        "image": "./assets/board-spaces/Heorot/T_board_Heorot_circles2-1-1.png"
+      },
+      "7": {
+        "u": 0.070068,
+        "v": 0.155392,
+        "image": "./assets/board-spaces/Heorot/T_board_Heorot_circles2-0-0.png"
+      },
+      "19": {
+        "u": 0.545261,
+        "v": 0.851248,
+        "image": "./assets/board-spaces/Heorot/T_board_Heorot_circles2-1-1.png"
+      },
+      "3": {
+        "u": 0.058612,
+        "v": 0.838207,
+        "image": "./assets/board-spaces/Heorot/T_board_Heorot_circles2-0-2.png"
+      },
+      "22": {
+        "u": 0.83663,
+        "v": 0.585951,
+        "image": "./assets/board-spaces/Heorot/T_board_Heorot_circles2-2-0.png"
+      },
+      "1": {
+        "u": 0.364387,
+        "v": 0.851251,
+        "image": "./assets/board-spaces/Heorot/T_board_Heorot_circles-0-1.png"
+      },
+      "11": {
+        "u": 0.70453,
+        "v": 0.153241,
+        "image": "./assets/board-spaces/Heorot/T_board_Heorot_circles2-1-2.png"
+      },
+      "2": {
+        "u": 0.193557,
+        "v": 0.849079,
+        "image": "./assets/board-spaces/Heorot/T_board_Heorot_circles-0-1.png"
+      },
+      "16": {
+        "u": 0.961531,
+        "v": 0.78383,
+        "image": "./assets/board-spaces/Heorot/T_board_Heorot_circles-1-1.png"
+      },
+      "24": {
+        "u": 0.637085,
+        "v": 0.351107,
+        "image": "./assets/board-spaces/Heorot/T_board_Heorot_circles-1-0.png"
+      },
+      "25": {
+        "u": 0.440432,
+        "v": 0.353277,
+        "image": "./assets/board-spaces/Heorot/T_board_Heorot_circles2-1-0.png"
+      },
+      "14": {
+        "u": 0.955743,
+        "v": 0.396776,
+        "image": "./assets/board-spaces/Heorot/T_board_Heorot_circles-1-1.png"
+      }
+    }
+  },
+  "TsingShanMonastery": {
+    "radius": 74.273,
+    "spaces": {
+      "12": {
+        "u": 0.895284,
+        "v": 0.486548,
+        "image": "./assets/board-spaces/TsingShanMonastery/T_board_TsingShanMonastery_circles-1-1.png"
+      },
+      "10": {
+        "u": 0.928764,
+        "v": 0.657558,
+        "image": "./assets/board-spaces/TsingShanMonastery/T_board_TsingShanMonastery_circles2-1-1.png"
+      },
+      "20": {
+        "u": 0.493779,
+        "v": 0.161434,
+        "image": "./assets/board-spaces/TsingShanMonastery/T_board_TsingShanMonastery_circles-0-2.png"
+      },
+      "18": {
+        "u": 0.702914,
+        "v": 0.613204,
+        "image": "./assets/board-spaces/TsingShanMonastery/T_board_TsingShanMonastery_circles-1-2.png"
+      },
+      "27": {
+        "u": 0.210846,
+        "v": 0.62583,
+        "image": "./assets/board-spaces/TsingShanMonastery/T_board_TsingShanMonastery_circles-0-0.png"
+      },
+      "15": {
+        "u": 0.780935,
+        "v": 0.16355,
+        "image": "./assets/board-spaces/TsingShanMonastery/T_board_TsingShanMonastery_circles2-1-0.png"
+      },
+      "3": {
+        "u": 0.079823,
+        "v": 0.537158,
+        "image": "./assets/board-spaces/TsingShanMonastery/T_board_TsingShanMonastery_circles2-0-0.png"
+      },
+      "21": {
+        "u": 0.3523,
+        "v": 0.151933,
+        "image": "./assets/board-spaces/TsingShanMonastery/T_board_TsingShanMonastery_circles-0-2.png"
+      },
+      "4": {
+        "u": 0.150916,
+        "v": 0.775709,
+        "image": "./assets/board-spaces/TsingShanMonastery/T_board_TsingShanMonastery_circles2-0-0.png"
+      },
+      "2": {
+        "u": 0.093757,
+        "v": 0.355622,
+        "image": "./assets/board-spaces/TsingShanMonastery/T_board_TsingShanMonastery_circles2-0-0.png"
+      },
+      "24": {
+        "u": 0.336282,
+        "v": 0.355633,
+        "image": "./assets/board-spaces/TsingShanMonastery/T_board_TsingShanMonastery_circles2-0-1.png"
+      },
+      "26": {
+        "u": 0.242898,
+        "v": 0.459064,
+        "image": "./assets/board-spaces/TsingShanMonastery/T_board_TsingShanMonastery_circles-0-0.png"
+      },
+      "5": {
+        "u": 0.325155,
+        "v": 0.817949,
+        "image": "./assets/board-spaces/TsingShanMonastery/T_board_TsingShanMonastery_circles2-0-2.png"
+      },
+      "29": {
+        "u": 0.45617,
+        "v": 0.54774,
+        "image": "./assets/board-spaces/TsingShanMonastery/T_board_TsingShanMonastery_circles-1-0.png"
+      },
+      "8": {
+        "u": 0.739181,
+        "v": 0.832774,
+        "image": "./assets/board-spaces/TsingShanMonastery/T_board_TsingShanMonastery_circles-1-2.png"
+      },
+      "25": {
+        "u": 0.23174,
+        "v": 0.279636,
+        "image": "./assets/board-spaces/TsingShanMonastery/T_board_TsingShanMonastery_circles2-0-0.png"
+      },
+      "30": {
+        "u": 0.523091,
+        "v": 0.691301,
+        "image": "./assets/board-spaces/TsingShanMonastery/T_board_TsingShanMonastery_circles-1-0.png"
+      },
+      "28": {
+        "u": 0.346051,
+        "v": 0.568843,
+        "image": "./assets/board-spaces/TsingShanMonastery/T_board_TsingShanMonastery_circles2-0-2.png"
+      },
+      "16": {
+        "u": 0.799076,
+        "v": 0.334543,
+        "image": "./assets/board-spaces/TsingShanMonastery/T_board_TsingShanMonastery_circles-1-1.png"
+      },
+      "22": {
+        "u": 0.45755,
+        "v": 0.345084,
+        "image": "./assets/board-spaces/TsingShanMonastery/T_board_TsingShanMonastery_circles-0-2.png"
+      },
+      "6": {
+        "u": 0.449218,
+        "v": 0.820074,
+        "image": "./assets/board-spaces/TsingShanMonastery/T_board_TsingShanMonastery_circles-1-0.png"
+      },
+      "7": {
+        "u": 0.594197,
+        "v": 0.828535,
+        "image": "./assets/board-spaces/TsingShanMonastery/T_board_TsingShanMonastery_circles-1-0.png"
+      },
+      "17": {
+        "u": 0.69035,
+        "v": 0.429536,
+        "image": "./assets/board-spaces/TsingShanMonastery/T_board_TsingShanMonastery_circles2-1-2.png"
+      },
+      "14": {
+        "u": 0.909186,
+        "v": 0.155108,
+        "image": "./assets/board-spaces/TsingShanMonastery/T_board_TsingShanMonastery_circles-1-1.png"
+      },
+      "11": {
+        "u": 0.810267,
+        "v": 0.701884,
+        "image": "./assets/board-spaces/TsingShanMonastery/T_board_TsingShanMonastery_circles-1-2.png"
+      },
+      "23": {
+        "u": 0.577435,
+        "v": 0.41053,
+        "image": "./assets/board-spaces/TsingShanMonastery/T_board_TsingShanMonastery_circles-0-2.png"
+      },
+      "19": {
+        "u": 0.641537,
+        "v": 0.165659,
+        "image": "./assets/board-spaces/TsingShanMonastery/T_board_TsingShanMonastery_circles-0-2.png"
+      },
+      "13": {
+        "u": 0.927331,
+        "v": 0.332437,
+        "image": "./assets/board-spaces/TsingShanMonastery/T_board_TsingShanMonastery_circles-1-1.png"
+      },
+      "9": {
+        "u": 0.895324,
+        "v": 0.826458,
+        "image": "./assets/board-spaces/TsingShanMonastery/T_board_TsingShanMonastery_circles-1-2.png"
+      },
+      "1": {
+        "u": 0.118839,
+        "v": 0.16776,
+        "image": "./assets/board-spaces/TsingShanMonastery/T_board_TsingShanMonastery_circles-0-1.png"
+      }
+    }
+  },
+  "BaskervilleManor": {
+    "radius": 71.827,
+    "spaces": {
+      "32": {
+        "u": 0.210759,
+        "v": 0.515233,
+        "image": "./assets/board-spaces/BaskervilleManor/T_board_Baskerville_circles-0-1.png"
+      },
+      "25": {
+        "u": 0.558414,
+        "v": 0.481556,
+        "image": "./assets/board-spaces/BaskervilleManor/T_board_Baskerville_circles-1-2.png"
+      },
+      "16": {
+        "u": 0.633956,
+        "v": 0.794596,
+        "image": "./assets/board-spaces/BaskervilleManor/T_board_Baskerville_circles-0-2.png"
+      },
+      "9": {
+        "u": 0.927358,
+        "v": 0.139835,
+        "image": "./assets/board-spaces/BaskervilleManor/T_board_Baskerville_circles-1-0.png"
+      },
+      "6": {
+        "u": 0.51189,
+        "v": 0.241164,
+        "image": "./assets/board-spaces/BaskervilleManor/T_board_Baskerville_circles-1-1.png"
+      },
+      "17": {
+        "u": 0.544787,
+        "v": 0.90297,
+        "image": "./assets/board-spaces/BaskervilleManor/T_board_Baskerville_circles-0-2.png"
+      },
+      "29": {
+        "u": 0.064393,
+        "v": 0.313778,
+        "image": "./assets/board-spaces/BaskervilleManor/T_board_Baskerville_circles-0-0.png"
+      },
+      "18": {
+        "u": 0.425966,
+        "v": 0.88858,
+        "image": "./assets/board-spaces/BaskervilleManor/T_board_Baskerville_circles-0-2.png"
+      },
+      "8": {
+        "u": 0.792223,
+        "v": 0.127575,
+        "image": "./assets/board-spaces/BaskervilleManor/T_board_Baskerville_circles-1-0.png"
+      },
+      "20": {
+        "u": 0.211337,
+        "v": 0.902767,
+        "image": "./assets/board-spaces/BaskervilleManor/T_board_Baskerville_circles-0-2.png"
+      },
+      "23": {
+        "u": 0.458458,
+        "v": 0.571543,
+        "image": "./assets/board-spaces/BaskervilleManor/T_board_Baskerville_circles-1-2.png"
+      },
+      "21": {
+        "u": 0.156042,
+        "v": 0.763683,
+        "image": "./assets/board-spaces/BaskervilleManor/T_board_Baskerville_circles2-1-1.png"
+      },
+      "30": {
+        "u": 0.181788,
+        "v": 0.332188,
+        "image": "./assets/board-spaces/BaskervilleManor/T_board_Baskerville_circles-0-0.png"
+      },
+      "19": {
+        "u": 0.319325,
+        "v": 0.857839,
+        "image": "./assets/board-spaces/BaskervilleManor/T_board_Baskerville_circles-0-2.png"
+      },
+      "2": {
+        "u": 0.210191,
+        "v": 0.086756,
+        "image": "./assets/board-spaces/BaskervilleManor/T_board_Baskerville_circles-0-0.png"
+      },
+      "24": {
+        "u": 0.498914,
+        "v": 0.759753,
+        "image": "./assets/board-spaces/BaskervilleManor/T_board_Baskerville_circles2-1-0.png"
+      },
+      "11": {
+        "u": 0.84617,
+        "v": 0.448869,
+        "image": "./assets/board-spaces/BaskervilleManor/T_board_Baskerville_circles-2-0.png"
+      },
+      "5": {
+        "u": 0.579451,
+        "v": 0.126584,
+        "image": "./assets/board-spaces/BaskervilleManor/T_board_Baskerville_circles-1-1.png"
+      },
+      "10": {
+        "u": 0.857042,
+        "v": 0.260593,
+        "image": "./assets/board-spaces/BaskervilleManor/T_board_Baskerville_circles-1-0.png"
+      },
+      "13": {
+        "u": 0.935253,
+        "v": 0.780422,
+        "image": "./assets/board-spaces/BaskervilleManor/T_board_Baskerville_circles2-0-2.png"
+      },
+      "14": {
+        "u": 0.856834,
+        "v": 0.899067,
+        "image": "./assets/board-spaces/BaskervilleManor/T_board_Baskerville_circles-0-2.png"
+      },
+      "12": {
+        "u": 0.920458,
+        "v": 0.567581,
+        "image": "./assets/board-spaces/BaskervilleManor/T_board_Baskerville_circles-2-0.png"
+      },
+      "7": {
+        "u": 0.688152,
+        "v": 0.252412,
+        "image": "./assets/board-spaces/BaskervilleManor/T_board_Baskerville_circles2-0-0.png"
+      },
+      "4": {
+        "u": 0.387696,
+        "v": 0.122522,
+        "image": "./assets/board-spaces/BaskervilleManor/T_board_Baskerville_circles-1-1.png"
+      },
+      "26": {
+        "u": 0.686707,
+        "v": 0.561378,
+        "image": "./assets/board-spaces/BaskervilleManor/T_board_Baskerville_circles2-0-1.png"
+      },
+      "3": {
+        "u": 0.284385,
+        "v": 0.258559,
+        "image": "./assets/board-spaces/BaskervilleManor/T_board_Baskerville_circles2-2-1.png"
+      },
+      "1": {
+        "u": 0.076577,
+        "v": 0.139953,
+        "image": "./assets/board-spaces/BaskervilleManor/T_board_Baskerville_circles-0-0.png"
+      },
+      "15": {
+        "u": 0.763635,
+        "v": 0.804891,
+        "image": "./assets/board-spaces/BaskervilleManor/T_board_Baskerville_circles-0-2.png"
+      },
+      "28": {
+        "u": 0.09402,
+        "v": 0.559171,
+        "image": "./assets/board-spaces/BaskervilleManor/T_board_Baskerville_circles-0-1.png"
+      },
+      "27": {
+        "u": 0.798828,
+        "v": 0.602334,
+        "image": "./assets/board-spaces/BaskervilleManor/T_board_Baskerville_circles-2-0.png"
+      },
+      "31": {
+        "u": 0.320783,
+        "v": 0.444693,
+        "image": "./assets/board-spaces/BaskervilleManor/T_board_Baskerville_circles2-2-0.png"
+      },
+      "22": {
+        "u": 0.323421,
+        "v": 0.679906,
+        "image": "./assets/board-spaces/BaskervilleManor/T_board_Baskerville_circles2-1-2.png"
+      }
+    }
+  },
+  "ThrillaInManila": {
+    "radius": 74.87,
+    "spaces": {
+      "14": {
+        "u": 0.694444,
+        "v": 0.170174,
+        "image": "./assets/board-spaces/ThrillaInManila/T_board_ThrillaInManila_circles2-0-1.png"
+      },
+      "15": {
+        "u": 0.751538,
+        "v": 0.404901,
+        "image": "./assets/board-spaces/ThrillaInManila/T_board_ThrillaInManila_circles-1-1.png"
+      },
+      "2": {
+        "u": 0.067905,
+        "v": 0.382281,
+        "image": "./assets/board-spaces/ThrillaInManila/T_board_ThrillaInManila_circles-2-1.png"
+      },
+      "26": {
+        "u": 0.235081,
+        "v": 0.359625,
+        "image": "./assets/board-spaces/ThrillaInManila/T_board_ThrillaInManila_circles-2-0.png"
+      },
+      "7": {
+        "u": 0.68905,
+        "v": 0.763084,
+        "image": "./assets/board-spaces/ThrillaInManila/T_board_ThrillaInManila_circles-1-0.png"
+      },
+      "16": {
+        "u": 0.778724,
+        "v": 0.623112,
+        "image": "./assets/board-spaces/ThrillaInManila/T_board_ThrillaInManila_circles-1-1.png"
+      },
+      "8": {
+        "u": 0.805905,
+        "v": 0.816584,
+        "image": "./assets/board-spaces/ThrillaInManila/T_board_ThrillaInManila_circles2-0-2.png"
+      },
+      "4": {
+        "u": 0.176765,
+        "v": 0.800179,
+        "image": "./assets/board-spaces/ThrillaInManila/T_board_ThrillaInManila_circles-2-1.png"
+      },
+      "3": {
+        "u": 0.057131,
+        "v": 0.670511,
+        "image": "./assets/board-spaces/ThrillaInManila/T_board_ThrillaInManila_circles-0-1.png"
+      },
+      "22": {
+        "u": 0.413194,
+        "v": 0.693126,
+        "image": "./assets/board-spaces/ThrillaInManila/T_board_ThrillaInManila_circles-0-0.png"
+      },
+      "30": {
+        "u": 0.394097,
+        "v": 0.332852,
+        "image": "./assets/board-spaces/ThrillaInManila/T_board_ThrillaInManila_circles-0-0.png"
+      },
+      "13": {
+        "u": 0.80861,
+        "v": 0.182528,
+        "image": "./assets/board-spaces/ThrillaInManila/T_board_ThrillaInManila_circles2-1-0.png"
+      },
+      "1": {
+        "u": 0.065127,
+        "v": 0.207249,
+        "image": "./assets/board-spaces/ThrillaInManila/T_board_ThrillaInManila_circles-0-1.png"
+      },
+      "24": {
+        "u": 0.244665,
+        "v": 0.62315,
+        "image": "./assets/board-spaces/ThrillaInManila/T_board_ThrillaInManila_circles-2-0.png"
+      },
+      "23": {
+        "u": 0.376465,
+        "v": 0.511975,
+        "image": "./assets/board-spaces/ThrillaInManila/T_board_ThrillaInManila_circles-0-0.png"
+      },
+      "20": {
+        "u": 0.50827,
+        "v": 0.374028,
+        "image": "./assets/board-spaces/ThrillaInManila/T_board_ThrillaInManila_circles-0-0.png"
+      },
+      "17": {
+        "u": 0.623813,
+        "v": 0.610773,
+        "image": "./assets/board-spaces/ThrillaInManila/T_board_ThrillaInManila_circles-0-0.png"
+      },
+      "27": {
+        "u": 0.205133,
+        "v": 0.194891,
+        "image": "./assets/board-spaces/ThrillaInManila/T_board_ThrillaInManila_circles2-0-0.png"
+      },
+      "12": {
+        "u": 0.918692,
+        "v": 0.252536,
+        "image": "./assets/board-spaces/ThrillaInManila/T_board_ThrillaInManila_circles-0-2.png"
+      },
+      "6": {
+        "u": 0.536865,
+        "v": 0.775447,
+        "image": "./assets/board-spaces/ThrillaInManila/T_board_ThrillaInManila_circles-1-0.png"
+      },
+      "5": {
+        "u": 0.331687,
+        "v": 0.824863,
+        "image": "./assets/board-spaces/ThrillaInManila/T_board_ThrillaInManila_circles-2-2.png"
+      },
+      "21": {
+        "u": 0.505579,
+        "v": 0.5552,
+        "image": "./assets/board-spaces/ThrillaInManila/T_board_ThrillaInManila_circles-0-0.png"
+      },
+      "28": {
+        "u": 0.324749,
+        "v": 0.196949,
+        "image": "./assets/board-spaces/ThrillaInManila/T_board_ThrillaInManila_circles-1-2.png"
+      },
+      "11": {
+        "u": 0.873843,
+        "v": 0.423425,
+        "image": "./assets/board-spaces/ThrillaInManila/T_board_ThrillaInManila_circles2-1-0.png"
+      },
+      "25": {
+        "u": 0.15086,
+        "v": 0.520223,
+        "image": "./assets/board-spaces/ThrillaInManila/T_board_ThrillaInManila_circles-2-1.png"
+      },
+      "9": {
+        "u": 0.929546,
+        "v": 0.79805,
+        "image": "./assets/board-spaces/ThrillaInManila/T_board_ThrillaInManila_circles-0-2.png"
+      },
+      "29": {
+        "u": 0.483774,
+        "v": 0.172236,
+        "image": "./assets/board-spaces/ThrillaInManila/T_board_ThrillaInManila_circles-1-2.png"
+      },
+      "18": {
+        "u": 0.629231,
+        "v": 0.427553,
+        "image": "./assets/board-spaces/ThrillaInManila/T_board_ThrillaInManila_circles-0-0.png"
+      },
+      "10": {
+        "u": 0.915964,
+        "v": 0.612811,
+        "image": "./assets/board-spaces/ThrillaInManila/T_board_ThrillaInManila_circles2-1-0.png"
+      },
+      "19": {
+        "u": 0.599313,
+        "v": 0.252543,
+        "image": "./assets/board-spaces/ThrillaInManila/T_board_ThrillaInManila_circles-0-0.png"
+      }
+    }
+  },
+  "Soho": {
+    "radius": 72.227,
+    "spaces": {
+      "18": {
+        "u": 0.33329,
+        "v": 0.534495,
+        "image": "./assets/board-spaces/Soho/T_board_Soho_circles-0-0.png"
+      },
+      "11": {
+        "u": 0.623251,
+        "v": 0.349765,
+        "image": "./assets/board-spaces/Soho/T_board_Soho_circles_splits-0-2.png"
+      },
+      "10": {
+        "u": 0.750589,
+        "v": 0.425675,
+        "image": "./assets/board-spaces/Soho/T_board_Soho_circles_splits-2-0.png"
+      },
+      "2": {
+        "u": 0.186977,
+        "v": 0.105583,
+        "image": "./assets/board-spaces/Soho/T_board_Soho_circles-0-1.png"
+      },
+      "24": {
+        "u": 0.768152,
+        "v": 0.881201,
+        "image": "./assets/board-spaces/Soho/T_board_Soho_circles_splits-2-2.png"
+      },
+      "28": {
+        "u": 0.35088,
+        "v": 0.854627,
+        "image": "./assets/board-spaces/Soho/T_board_Soho_circles_splits-2-1.png"
+      },
+      "26": {
+        "u": 0.559526,
+        "v": 0.883304,
+        "image": "./assets/board-spaces/Soho/T_board_Soho_circles_splits-2-2.png"
+      },
+      "5": {
+        "u": 0.556889,
+        "v": 0.093254,
+        "image": "./assets/board-spaces/Soho/T_board_Soho_circles-1-0.png"
+      },
+      "22": {
+        "u": 0.944288,
+        "v": 0.524141,
+        "image": "./assets/board-spaces/Soho/T_board_Soho_circles-1-2.png"
+      },
+      "27": {
+        "u": 0.468765,
+        "v": 0.743788,
+        "image": "./assets/board-spaces/Soho/T_board_Soho_circles-0-2.png"
+      },
+      "14": {
+        "u": 0.218127,
+        "v": 0.349808,
+        "image": "./assets/board-spaces/Soho/T_board_Soho_circles_splits-0-1.png"
+      },
+      "15": {
+        "u": 0.06093,
+        "v": 0.386768,
+        "image": "./assets/board-spaces/Soho/T_board_Soho_circles-1-1.png"
+      },
+      "19": {
+        "u": 0.617817,
+        "v": 0.50367,
+        "image": "./assets/board-spaces/Soho/T_board_Soho_circles_splits-1-1.png"
+      },
+      "1": {
+        "u": 0.067724,
+        "v": 0.101483,
+        "image": "./assets/board-spaces/Soho/T_board_Soho_circles-0-1.png"
+      },
+      "13": {
+        "u": 0.36989,
+        "v": 0.341583,
+        "image": "./assets/board-spaces/Soho/T_board_Soho_circles_splits-0-1.png"
+      },
+      "8": {
+        "u": 0.938919,
+        "v": 0.099394,
+        "image": "./assets/board-spaces/Soho/T_board_Soho_circles_splits-1-0.png"
+      },
+      "21": {
+        "u": 0.940204,
+        "v": 0.704704,
+        "image": "./assets/board-spaces/Soho/T_board_Soho_circles-1-2.png"
+      },
+      "9": {
+        "u": 0.900959,
+        "v": 0.372306,
+        "image": "./assets/board-spaces/Soho/T_board_Soho_circles-1-2.png"
+      },
+      "7": {
+        "u": 0.81023,
+        "v": 0.087087,
+        "image": "./assets/board-spaces/Soho/T_board_Soho_circles_splits-1-0.png"
+      },
+      "25": {
+        "u": 0.708561,
+        "v": 0.739633,
+        "image": "./assets/board-spaces/Soho/T_board_Soho_circles-2-0.png"
+      },
+      "23": {
+        "u": 0.904966,
+        "v": 0.875012,
+        "image": "./assets/board-spaces/Soho/T_board_Soho_circles-2-0.png"
+      },
+      "12": {
+        "u": 0.490474,
+        "v": 0.38877,
+        "image": "./assets/board-spaces/Soho/T_board_Soho_circles-1-1.png"
+      },
+      "20": {
+        "u": 0.819662,
+        "v": 0.559043,
+        "image": "./assets/board-spaces/Soho/T_board_Soho_circles_splits-1-2.png"
+      },
+      "17": {
+        "u": 0.203206,
+        "v": 0.565299,
+        "image": "./assets/board-spaces/Soho/T_board_Soho_circles-0-0.png"
+      },
+      "16": {
+        "u": 0.071751,
+        "v": 0.713087,
+        "image": "./assets/board-spaces/Soho/T_board_Soho_circles-0-2.png"
+      },
+      "29": {
+        "u": 0.182859,
+        "v": 0.862875,
+        "image": "./assets/board-spaces/Soho/T_board_Soho_circles_splits-2-1.png"
+      },
+      "4": {
+        "u": 0.424108,
+        "v": 0.10352,
+        "image": "./assets/board-spaces/Soho/T_board_Soho_circles_splits-0-0.png"
+      },
+      "6": {
+        "u": 0.674757,
+        "v": 0.099405,
+        "image": "./assets/board-spaces/Soho/T_board_Soho_circles-1-0.png"
+      },
+      "3": {
+        "u": 0.300803,
+        "v": 0.109682,
+        "image": "./assets/board-spaces/Soho/T_board_Soho_circles-0-1.png"
+      }
+    }
+  },
+  "SherwoodForest": {
+    "radius": 73.183,
+    "spaces": {
+      "9": {
+        "u": 0.92461,
+        "v": 0.462898,
+        "image": "./assets/board-spaces/SherwoodForest/T_board_SherwoodForest_circles2-2-1.png"
+      },
+      "10": {
+        "u": 0.909558,
+        "v": 0.637073,
+        "image": "./assets/board-spaces/SherwoodForest/T_board_SherwoodForest_circles2-0-2.png"
+      },
+      "15": {
+        "u": 0.501586,
+        "v": 0.840288,
+        "image": "./assets/board-spaces/SherwoodForest/T_board_SherwoodForest_circles-1-2.png"
+      },
+      "12": {
+        "u": 0.795931,
+        "v": 0.664029,
+        "image": "./assets/board-spaces/SherwoodForest/T_board_SherwoodForest_circles-1-2.png"
+      },
+      "13": {
+        "u": 0.734331,
+        "v": 0.82162,
+        "image": "./assets/board-spaces/SherwoodForest/T_board_SherwoodForest_circles-1-2.png"
+      },
+      "27": {
+        "u": 0.676816,
+        "v": 0.469114,
+        "image": "./assets/board-spaces/SherwoodForest/T_board_SherwoodForest_circles-1-0.png"
+      },
+      "22": {
+        "u": 0.255123,
+        "v": 0.46496,
+        "image": "./assets/board-spaces/SherwoodForest/T_board_SherwoodForest_circles-0-0.png"
+      },
+      "25": {
+        "u": 0.58783,
+        "v": 0.58316,
+        "image": "./assets/board-spaces/SherwoodForest/T_board_SherwoodForest_circles-2-0.png"
+      },
+      "28": {
+        "u": 0.575501,
+        "v": 0.402758,
+        "image": "./assets/board-spaces/SherwoodForest/T_board_SherwoodForest_circles-1-0.png"
+      },
+      "11": {
+        "u": 0.857543,
+        "v": 0.807103,
+        "image": "./assets/board-spaces/SherwoodForest/T_board_SherwoodForest_circles2-0-2.png"
+      },
+      "8": {
+        "u": 0.869843,
+        "v": 0.309457,
+        "image": "./assets/board-spaces/SherwoodForest/T_board_SherwoodForest_circles2-2-1.png"
+      },
+      "21": {
+        "u": 0.160645,
+        "v": 0.384084,
+        "image": "./assets/board-spaces/SherwoodForest/T_board_SherwoodForest_circles2-1-1.png"
+      },
+      "7": {
+        "u": 0.750738,
+        "v": 0.311526,
+        "image": "./assets/board-spaces/SherwoodForest/T_board_SherwoodForest_circles-0-2.png"
+      },
+      "26": {
+        "u": 0.687775,
+        "v": 0.628779,
+        "image": "./assets/board-spaces/SherwoodForest/T_board_SherwoodForest_circles-2-0.png"
+      },
+      "23": {
+        "u": 0.360552,
+        "v": 0.516802,
+        "image": "./assets/board-spaces/SherwoodForest/T_board_SherwoodForest_circles-0-0.png"
+      },
+      "2": {
+        "u": 0.330417,
+        "v": 0.174652,
+        "image": "./assets/board-spaces/SherwoodForest/T_board_SherwoodForest_circles-0-1.png"
+      },
+      "18": {
+        "u": 0.156551,
+        "v": 0.773938,
+        "image": "./assets/board-spaces/SherwoodForest/T_board_SherwoodForest_circles-1-1.png"
+      },
+      "5": {
+        "u": 0.675434,
+        "v": 0.172596,
+        "image": "./assets/board-spaces/SherwoodForest/T_board_SherwoodForest_circles2-2-0.png"
+      },
+      "6": {
+        "u": 0.801386,
+        "v": 0.164308,
+        "image": "./assets/board-spaces/SherwoodForest/T_board_SherwoodForest_circles-2-1.png"
+      },
+      "29": {
+        "u": 0.485136,
+        "v": 0.309443,
+        "image": "./assets/board-spaces/SherwoodForest/T_board_SherwoodForest_circles-1-0.png"
+      },
+      "16": {
+        "u": 0.379732,
+        "v": 0.829923,
+        "image": "./assets/board-spaces/SherwoodForest/T_board_SherwoodForest_circles-1-2.png"
+      },
+      "24": {
+        "u": 0.472823,
+        "v": 0.53754,
+        "image": "./assets/board-spaces/SherwoodForest/T_board_SherwoodForest_circles2-1-0.png"
+      },
+      "3": {
+        "u": 0.442687,
+        "v": 0.162216,
+        "image": "./assets/board-spaces/SherwoodForest/T_board_SherwoodForest_circles2-1-2.png"
+      },
+      "19": {
+        "u": 0.071654,
+        "v": 0.661959,
+        "image": "./assets/board-spaces/SherwoodForest/T_board_SherwoodForest_circles-1-1.png"
+      },
+      "14": {
+        "u": 0.615222,
+        "v": 0.831991,
+        "image": "./assets/board-spaces/SherwoodForest/T_board_SherwoodForest_circles-1-2.png"
+      },
+      "1": {
+        "u": 0.2113,
+        "v": 0.238929,
+        "image": "./assets/board-spaces/SherwoodForest/T_board_SherwoodForest_circles2-0-0.png"
+      },
+      "30": {
+        "u": 0.444077,
+        "v": 0.697209,
+        "image": "./assets/board-spaces/SherwoodForest/T_board_SherwoodForest_circles-1-2.png"
+      },
+      "20": {
+        "u": 0.077125,
+        "v": 0.496062,
+        "image": "./assets/board-spaces/SherwoodForest/T_board_SherwoodForest_circles-1-1.png"
+      },
+      "4": {
+        "u": 0.560431,
+        "v": 0.158075,
+        "image": "./assets/board-spaces/SherwoodForest/T_board_SherwoodForest_circles2-2-0.png"
+      },
+      "17": {
+        "u": 0.26472,
+        "v": 0.811262,
+        "image": "./assets/board-spaces/SherwoodForest/T_board_SherwoodForest_circles2-0-1.png"
+      }
+    }
+  },
+  "Yukon": {
+    "radius": 78.429,
+    "spaces": {
+      "20": {
+        "u": 0.773077,
+        "v": 0.81029,
+        "image": "./assets/board-spaces/Yukon/T_board_Yukon_circles-0-2.png"
+      },
+      "18": {
+        "u": 0.470031,
+        "v": 0.843823,
+        "image": "./assets/board-spaces/Yukon/T_board_Yukon_circles-2-0.png"
+      },
+      "27": {
+        "u": 0.482495,
+        "v": 0.529431,
+        "image": "./assets/board-spaces/Yukon/T_board_Yukon_circles2-1-2.png"
+      },
+      "9": {
+        "u": 0.373188,
+        "v": 0.173121,
+        "image": "./assets/board-spaces/Yukon/T_board_Yukon_circles-1-2.png"
+      },
+      "28": {
+        "u": 0.604267,
+        "v": 0.533626,
+        "image": "./assets/board-spaces/Yukon/T_board_Yukon_circles-0-2.png"
+      },
+      "6": {
+        "u": 0.814597,
+        "v": 0.495906,
+        "image": "./assets/board-spaces/Yukon/T_board_Yukon_circles-1-0.png"
+      },
+      "14": {
+        "u": 0.056272,
+        "v": 0.653085,
+        "image": "./assets/board-spaces/Yukon/T_board_Yukon_circles2-0-2.png"
+      },
+      "17": {
+        "u": 0.351023,
+        "v": 0.848015,
+        "image": "./assets/board-spaces/Yukon/T_board_Yukon_circles-2-0.png"
+      },
+      "29": {
+        "u": 0.54477,
+        "v": 0.365952,
+        "image": "./assets/board-spaces/Yukon/T_board_Yukon_circles-0-2.png"
+      },
+      "7": {
+        "u": 0.74403,
+        "v": 0.342904,
+        "image": "./assets/board-spaces/Yukon/T_board_Yukon_circles-1-0.png"
+      },
+      "30": {
+        "u": 0.428533,
+        "v": 0.34918,
+        "image": "./assets/board-spaces/Yukon/T_board_Yukon_circles2-1-2.png"
+      },
+      "21": {
+        "u": 0.69144,
+        "v": 0.669863,
+        "image": "./assets/board-spaces/Yukon/T_board_Yukon_circles-0-2.png"
+      },
+      "11": {
+        "u": 0.139323,
+        "v": 0.181493,
+        "image": "./assets/board-spaces/Yukon/T_board_Yukon_circles-0-1.png"
+      },
+      "15": {
+        "u": 0.111621,
+        "v": 0.803998,
+        "image": "./assets/board-spaces/Yukon/T_board_Yukon_circles2-1-0.png"
+      },
+      "13": {
+        "u": 0.043825,
+        "v": 0.472829,
+        "image": "./assets/board-spaces/Yukon/T_board_Yukon_circles2-0-2.png"
+      },
+      "16": {
+        "u": 0.227862,
+        "v": 0.848014,
+        "image": "./assets/board-spaces/Yukon/T_board_Yukon_circles-2-0.png"
+      },
+      "25": {
+        "u": 0.229259,
+        "v": 0.516849,
+        "image": "./assets/board-spaces/Yukon/T_board_Yukon_circles-0-0.png"
+      },
+      "26": {
+        "u": 0.35242,
+        "v": 0.493797,
+        "image": "./assets/board-spaces/Yukon/T_board_Yukon_circles-0-0.png"
+      },
+      "3": {
+        "u": 0.912845,
+        "v": 0.261173,
+        "image": "./assets/board-spaces/Yukon/T_board_Yukon_circles-1-1.png"
+      },
+      "8": {
+        "u": 0.499111,
+        "v": 0.19199,
+        "image": "./assets/board-spaces/Yukon/T_board_Yukon_circles2-0-0.png"
+      },
+      "10": {
+        "u": 0.251414,
+        "v": 0.16054,
+        "image": "./assets/board-spaces/Yukon/T_board_Yukon_circles2-0-1.png"
+      },
+      "2": {
+        "u": 0.802151,
+        "v": 0.17943,
+        "image": "./assets/board-spaces/Yukon/T_board_Yukon_circles-1-1.png"
+      },
+      "5": {
+        "u": 0.907302,
+        "v": 0.623756,
+        "image": "./assets/board-spaces/Yukon/T_board_Yukon_circles2-1-1.png"
+      },
+      "23": {
+        "u": 0.391161,
+        "v": 0.648898,
+        "image": "./assets/board-spaces/Yukon/T_board_Yukon_circles-0-0.png"
+      },
+      "22": {
+        "u": 0.540609,
+        "v": 0.697107,
+        "image": "./assets/board-spaces/Yukon/T_board_Yukon_circles2-1-2.png"
+      },
+      "31": {
+        "u": 0.302609,
+        "v": 0.313545,
+        "image": "./assets/board-spaces/Yukon/T_board_Yukon_circles-1-2.png"
+      },
+      "12": {
+        "u": 0.05352,
+        "v": 0.292575,
+        "image": "./assets/board-spaces/Yukon/T_board_Yukon_circles-0-1.png"
+      },
+      "1": {
+        "u": 0.619499,
+        "v": 0.166846,
+        "image": "./assets/board-spaces/Yukon/T_board_Yukon_circles2-0-0.png"
+      },
+      "4": {
+        "u": 0.943283,
+        "v": 0.435129,
+        "image": "./assets/board-spaces/Yukon/T_board_Yukon_circles-1-1.png"
+      },
+      "19": {
+        "u": 0.636085,
+        "v": 0.833344,
+        "image": "./assets/board-spaces/Yukon/T_board_Yukon_circles-0-2.png"
+      },
+      "24": {
+        "u": 0.269384,
+        "v": 0.680336,
+        "image": "./assets/board-spaces/Yukon/T_board_Yukon_circles-0-0.png"
+      }
+    }
+  }
+}

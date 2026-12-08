@@ -101,9 +101,22 @@ describe('OperationGuideButton', () => {
         render(<OperationGuideButton surface="web" visualStyle="platform" dataTestId="platform-guide-entry" />);
         fireEvent.click(screen.getByTestId('platform-guide-entry'));
         render(<>{capturedModalEntry?.render({close:vi.fn(),closeOnBackdrop:true})}</>);
-        expect(screen.getByTestId('operation-guide-modal')).toHaveAttribute('data-visual-style','platform');
-        fireEvent.click(screen.getByTestId('operation-guide-real-screenshot-long-press-zoom-trigger'));
-        expect(screen.getByTestId('operation-guide-image-viewer')).toBeInTheDocument();
+        expect(screen.getByTestId('operation-guide-modal')).toHaveAttribute('data-visual-style', 'platform');
+        expect(screen.getByTestId('operation-guide-modal')).toHaveClass('platform-ui-dialog');
+        expect(screen.getByTestId('operation-guide-close')).toHaveClass('platform-ui-close');
+        const thumbnail = screen.getByTestId('operation-guide-real-screenshot-long-press-zoom-trigger');
+        expect(thumbnail).toHaveClass('platform-guide-zoom-trigger');
+        fireEvent.click(thumbnail);
+        const viewer = screen.getByTestId('operation-guide-image-viewer');
+        expect(viewer).toHaveAttribute('data-visual-style', 'platform');
+        expect(screen.getByTestId('operation-guide-image-viewer-close')).toHaveClass('platform-ui-close');
+        const size = screen.getByTestId('operation-guide-image-viewer-size');
+        expect(size).toHaveClass('platform-ui-btn--surface');
+        fireEvent.click(size);
+        expect(size).toHaveClass('platform-ui-btn--lime-bevel');
+        fireEvent.click(viewer);
+        expect(viewer).not.toBeInTheDocument();
+        expect(thumbnail).toHaveFocus();
     });
 
     it('从右上角按钮打开居中图解弹窗，并且不把操作指南列为悬浮球功能', () => {

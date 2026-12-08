@@ -15,7 +15,7 @@ describe('Home compatibility source guards', () => {
 
         const platformCss = readFileSync(resolve(TEST_DIR, '..', '..', 'components', 'home', 'platform-home.css'), 'utf8');
         expect(home).toContain('<PlatformHomeSurface');
-        expect(platformCss).toContain('min-height: var(--runtime-viewport-height, 100vh)');
+        expect(platformCss).toContain('height: var(--runtime-viewport-height, 100vh)');
         expect(home).not.toContain('min-h-[100dvh]');
     });
 

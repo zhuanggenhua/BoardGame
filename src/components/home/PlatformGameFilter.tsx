@@ -1,3 +1,4 @@
+import { PlatformButton, PlatformChip } from '../common/ui';
 import { SlidersHorizontal } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { GAME_MODES, type GameMode } from '../../shared/gameCategories';
@@ -15,7 +16,7 @@ export function PlatformGameFilterTrigger({ open, mode, count, onToggle }: Platf
     const { t } = useTranslation('lobby');
     const activeCount = (mode ? 1 : 0) + (count ? 1 : 0);
     return (
-        <button
+        <PlatformButton
             type="button"
             className="platform-filter-trigger"
             aria-label={t('platform.gameFilter.open')}
@@ -29,7 +30,7 @@ export function PlatformGameFilterTrigger({ open, mode, count, onToggle }: Platf
                     ? t('platform.gameFilter.activeOpen', { count: activeCount, defaultValue: `高级筛选 · ${activeCount}` })
                     : t('platform.gameFilter.open', { defaultValue: '高级筛选' })}
             </span>
-        </button>
+        </PlatformButton>
     );
 }
 
@@ -64,22 +65,22 @@ export function PlatformGameFilterPanel({
                 <div className="platform-inline-filter-group">
                     <span className="platform-inline-filter-label">{t('platform.gameFilter.mode')}</span>
                     <div className="platform-filter-modes" role="group" aria-label={t('platform.gameFilter.mode')}>
-                        <button
+                        <PlatformChip
                             type="button"
                             aria-pressed={mode === ''}
                             onClick={() => onModeChange('')}
                         >
                             {t('platform.gameFilter.unlimited', { defaultValue: '不限' })}
-                        </button>
+                        </PlatformChip>
                         {GAME_MODES.map(([id, label]) => (
-                            <button
+                            <PlatformChip
                                 key={id}
                                 type="button"
                                 aria-pressed={mode === id}
                                 onClick={() => onModeChange(mode === id ? '' : id)}
                             >
                                 {t(`platform.gameModes.${id}`, { defaultValue: label })}
-                            </button>
+                            </PlatformChip>
                         ))}
                     </div>
                 </div>
@@ -87,16 +88,16 @@ export function PlatformGameFilterPanel({
                 <div className="platform-inline-filter-group">
                     <span className="platform-inline-filter-label">{t('platform.gameFilter.players')}</span>
                     <div className="platform-filter-counts" role="group" aria-label={t('platform.gameFilter.playersAria')}>
-                        <button
+                        <PlatformChip
                             type="button"
                             className="is-unlimited"
                             aria-pressed={count === null}
                             onClick={() => onCountChange(null)}
                         >
                             {t('platform.gameFilter.unlimited', { defaultValue: '不限' })}
-                        </button>
+                        </PlatformChip>
                         {Array.from({ length: 12 }, (_, i) => i + 1).map(n => (
-                            <button
+                            <PlatformChip
                                 key={n}
                                 type="button"
                                 aria-label={t(n === 1 ? 'platform.gameFilter.playerCountOne' : 'platform.gameFilter.playerCountMany', { count: n })}
@@ -104,7 +105,7 @@ export function PlatformGameFilterPanel({
                                 onClick={() => onCountChange(count === n ? null : n)}
                             >
                                 {n}
-                            </button>
+                            </PlatformChip>
                         ))}
                     </div>
                 </div>
@@ -114,12 +115,12 @@ export function PlatformGameFilterPanel({
                 <span className="platform-inline-filter-count">
                     {t('platform.gameFilter.matchCount', { count: matchedCount, defaultValue: `匹配 ${matchedCount} 款` })}
                 </span>
-                <button type="button" className="is-clear" onClick={onClear}>
+                <PlatformButton type="button" className="is-clear" onClick={onClear}>
                     {t('platform.gameFilter.clear')}
-                </button>
-                <button type="button" className="is-collapse" onClick={onClose}>
+                </PlatformButton>
+                <PlatformButton type="button" className="is-collapse" onClick={onClose}>
                     {t('platform.gameFilter.collapse', { defaultValue: '收起' })}
-                </button>
+                </PlatformButton>
             </div>
         </section>
     );

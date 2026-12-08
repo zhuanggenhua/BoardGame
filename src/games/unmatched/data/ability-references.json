@@ -1,0 +1,2535 @@
+{
+  "cards": [
+    {
+      "id": "CrashThroughtheTrees",
+      "originalType": "duel.canis.data.Heroes.Bigfoot.Cards.CrashThroughtheTrees",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.SpecialMoveSchemeAbility"
+      ]
+    },
+    {
+      "id": "Disengage",
+      "originalType": "duel.canis.data.Heroes.Bigfoot.Cards.Disengage",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Bigfoot.Abilities.DisengageAbility"
+      ]
+    },
+    {
+      "id": "Feint_Bigfoot",
+      "originalType": "duel.canis.data.Heroes.Bigfoot.Cards.Feint_Bigfoot",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.CancelAbility"
+      ]
+    },
+    {
+      "id": "Hoax",
+      "originalType": "duel.canis.data.Heroes.Bigfoot.Cards.Hoax",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Bigfoot.Abilities.SpecialMoveAfterAbility"
+      ]
+    },
+    {
+      "id": "ItsJustYourImagination",
+      "originalType": "duel.canis.data.Heroes.Bigfoot.Cards.ItsJustYourImagination",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.CancelAbility"
+      ]
+    },
+    {
+      "id": "JackalopeHorns",
+      "originalType": "duel.canis.data.Heroes.Bigfoot.Cards.JackalopeHorns",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.SpecialMoveSchemeAbility",
+        "duel.canis.data.Heroes.Bigfoot.Abilities.JackalopeHornsAbility"
+      ]
+    },
+    {
+      "id": "LargerthanLife",
+      "originalType": "duel.canis.data.Heroes.Bigfoot.Cards.LargerthanLife",
+      "abilityTypeReads": []
+    },
+    {
+      "id": "MomentousShift_Bigfoot",
+      "originalType": "duel.canis.data.Heroes.Bigfoot.Cards.MomentousShift_Bigfoot",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.MomentousShiftAbility"
+      ]
+    },
+    {
+      "id": "Regroup_Bigfoot",
+      "originalType": "duel.canis.data.Heroes.Bigfoot.Cards.Regroup_Bigfoot",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.RegroupAbility"
+      ]
+    },
+    {
+      "id": "Savagery",
+      "originalType": "duel.canis.data.Heroes.Bigfoot.Cards.Savagery",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Bigfoot.Abilities.VictorDamageAdjacentAbility"
+      ]
+    },
+    {
+      "id": "Skirmish_Bigfoot",
+      "originalType": "duel.canis.data.Heroes.Bigfoot.Cards.Skirmish_Bigfoot",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.VictoryMoveCombatant2Ability"
+      ]
+    },
+    {
+      "id": "BeLikeWater",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.BeLikeWater",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.BruceLee.Abilities.BeLikeWaterAbility"
+      ]
+    },
+    {
+      "id": "BringItOn",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.BringItOn",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.Gain1ActionSchemeAbility",
+        "duel.canis.data.Heroes.BruceLee.Abilities.BringItOnAbility"
+      ]
+    },
+    {
+      "id": "Feint_BruceLee",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.Feint_BruceLee",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.CancelAbility"
+      ]
+    },
+    {
+      "id": "HooWhaaaaaa",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.HooWhaaaaaa",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.Gain1ActionSchemeAbility",
+        "duel.canis.data.Heroes.BruceLee.Abilities.HooWhaAbility"
+      ]
+    },
+    {
+      "id": "JeetKuneDoCorkscrewFingerFan",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.JeetKuneDoCorkscrewFingerFan",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.Gain1ActionAfterAbility",
+        "duel.canis.data.Heroes.BruceLee.Abilities.Damage1OpposingAfterAbility"
+      ]
+    },
+    {
+      "id": "JeetKuneDoDownwardSideKick",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.JeetKuneDoDownwardSideKick",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.Gain1ActionAfterAbility",
+        "duel.canis.data.Heroes.Shared.Abilities.Discard1RandomAfterAbility"
+      ]
+    },
+    {
+      "id": "JeetKuneDoHighStraightLead",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.JeetKuneDoHighStraightLead",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.Gain1ActionAfterAbility",
+        "duel.canis.data.Heroes.BruceLee.Abilities.HighStraightAbility"
+      ]
+    },
+    {
+      "id": "JeetKuneDoInterceptingFist",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.JeetKuneDoInterceptingFist",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.Gain1ActionAfterAbility",
+        "duel.canis.data.Heroes.Shared.Abilities.CancelAbility"
+      ]
+    },
+    {
+      "id": "JeetKuneDoShortLeadHook",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.JeetKuneDoShortLeadHook",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.Gain1ActionAfterAbility",
+        "duel.canis.data.Heroes.BruceLee.Abilities.ShortLeadHookAbility"
+      ]
+    },
+    {
+      "id": "JeetKuneDoWristLock",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.JeetKuneDoWristLock",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.Gain1ActionAfterAbility",
+        "duel.canis.data.Heroes.Shared.Abilities.Draw1AfterAbility"
+      ]
+    },
+    {
+      "id": "LittleDragon",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.LittleDragon",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.BruceLee.Abilities.LittleDragonAbility",
+        "duel.canis.data.Heroes.Shared.Abilities.Draw2AfterAbility"
+      ]
+    },
+    {
+      "id": "MomentousShift_BruceLee",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.MomentousShift_BruceLee",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.MomentousShiftAbility"
+      ]
+    },
+    {
+      "id": "Nunchaku",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.Nunchaku",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.Gain1ActionSchemeAbility",
+        "duel.canis.data.Heroes.BruceLee.Abilities.NunchakuAbility"
+      ]
+    },
+    {
+      "id": "OneInchPunch",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.OneInchPunch",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.BruceLee.Abilities.OneInchPunchAbility"
+      ]
+    },
+    {
+      "id": "Regroup_BruceLee",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.Regroup_BruceLee",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.RegroupAbility"
+      ]
+    },
+    {
+      "id": "Skirmish_BruceLee",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.Skirmish_BruceLee",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.VictoryMoveCombatant2Ability"
+      ]
+    },
+    {
+      "id": "TasteofBlood",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.TasteofBlood",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.BruceLee.Abilities.TasteOfBloodAbility"
+      ]
+    },
+    {
+      "id": "AdministerAid",
+      "originalType": "duel.canis.data.Heroes.SherlockHolmes.Cards.AdministerAid",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.SherlockHolmes.Abilities.AdministerAidAbility",
+        "duel.canis.data.Heroes.Shared.Abilities.Draw1SchemeAbility",
+        "duel.canis.data.Heroes.Shared.Abilities.Recover1SchemeAbility"
+      ]
+    },
+    {
+      "id": "ByFortuneandFate",
+      "originalType": "duel.canis.data.Heroes.Sinbad.Cards.ByFortuneandFate",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.Draw2AfterAbility"
+      ]
+    },
+    {
+      "id": "CommandingImpact",
+      "originalType": "duel.canis.data.Heroes.Sinbad.Cards.CommandingImpact",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.Draw1AfterAbility"
+      ]
+    },
+    {
+      "id": "ConfirmSuspicion",
+      "originalType": "duel.canis.data.Heroes.SherlockHolmes.Cards.ConfirmSuspicion",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.SherlockHolmes.Abilities.ConfirmSuspicionAbility"
+      ]
+    },
+    {
+      "id": "Counterpunch",
+      "originalType": "duel.canis.data.Heroes.SherlockHolmes.Cards.Counterpunch",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.SherlockHolmes.Abilities.CounterpunchAbility"
+      ]
+    },
+    {
+      "id": "DeduceStrategy",
+      "originalType": "duel.canis.data.Heroes.SherlockHolmes.Cards.DeduceStrategy",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.SherlockHolmes.Abilities.DeduceStrategyAbility"
+      ]
+    },
+    {
+      "id": "EducationNeverEnds",
+      "originalType": "duel.canis.data.Heroes.SherlockHolmes.Cards.EducationNeverEnds",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.SherlockHolmes.Abilities.OpponentLoserDraw1Ability",
+        "duel.canis.data.Heroes.SherlockHolmes.Abilities.LoserDraw2Ability"
+      ]
+    },
+    {
+      "id": "Elementary",
+      "originalType": "duel.canis.data.Heroes.SherlockHolmes.Cards.Elementary",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.SherlockHolmes.Abilities.ElementaryAbility1",
+        "duel.canis.data.Heroes.SherlockHolmes.Abilities.ElementaryAbility2"
+      ]
+    },
+    {
+      "id": "EliminatetheImpossible",
+      "originalType": "duel.canis.data.Heroes.SherlockHolmes.Cards.EliminatetheImpossible",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.SherlockHolmes.Abilities.DiscardSchemeAbility"
+      ]
+    },
+    {
+      "id": "EpicPoem",
+      "originalType": "duel.canis.data.Heroes.Beowulf.Cards.EpicPoem",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Beowulf.Abilities.GainRageImmAbility",
+        "duel.canis.data.Heroes.Beowulf.Abilities.EpicPoemAbility"
+      ]
+    },
+    {
+      "id": "Exploit_Sinbad",
+      "originalType": "duel.canis.data.Heroes.Sinbad.Cards.Exploit_Sinbad",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.Draw1AfterAbility"
+      ]
+    },
+    {
+      "id": "FatalStruggle",
+      "originalType": "duel.canis.data.Heroes.Beowulf.Cards.FatalStruggle",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.VictorDraw2Ability",
+        "duel.canis.data.Heroes.Beowulf.Abilities.LoserOpponentDraw2Ability"
+      ]
+    },
+    {
+      "id": "Feint_Beowulf",
+      "originalType": "duel.canis.data.Heroes.Beowulf.Cards.Feint_Beowulf",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.CancelAbility"
+      ]
+    },
+    {
+      "id": "Feint_SherlockHolmes",
+      "originalType": "duel.canis.data.Heroes.SherlockHolmes.Cards.Feint_SherlockHolmes",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.CancelAbility"
+      ]
+    },
+    {
+      "id": "Feint_Sinbad",
+      "originalType": "duel.canis.data.Heroes.Sinbad.Cards.Feint_Sinbad",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.CancelAbility"
+      ]
+    },
+    {
+      "id": "FixedPointinaChangingAge",
+      "originalType": "duel.canis.data.Heroes.SherlockHolmes.Cards.FixedPointinaChangingAge",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.SherlockHolmes.Abilities.FixedPointChangingAgeAbility"
+      ]
+    },
+    {
+      "id": "GoldenDrinkingHorn",
+      "originalType": "duel.canis.data.Heroes.Beowulf.Cards.GoldenDrinkingHorn",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Beowulf.Abilities.GoldenDrinkingHornAbility"
+      ]
+    },
+    {
+      "id": "HotfortheBattle",
+      "originalType": "duel.canis.data.Heroes.Beowulf.Cards.HotfortheBattle",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Beowulf.Abilities.HotForBattleAbility"
+      ]
+    },
+    {
+      "id": "LeapAway",
+      "originalType": "duel.canis.data.Heroes.Sinbad.Cards.LeapAway",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Sinbad.Abilities.VictoryMoveCombatant4Ability"
+      ]
+    },
+    {
+      "id": "MasterofDisguise",
+      "originalType": "duel.canis.data.Heroes.SherlockHolmes.Cards.MasterofDisguise",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.SherlockHolmes.Abilities.MasterOfDisguiseAbility"
+      ]
+    },
+    {
+      "id": "NoContestExpecteth",
+      "originalType": "duel.canis.data.Heroes.Beowulf.Cards.NoContestExpecteth",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Beowulf.Abilities.NoContestExpectethAbility"
+      ]
+    },
+    {
+      "id": "RemnantofValor",
+      "originalType": "duel.canis.data.Heroes.Beowulf.Cards.RemnantofValor",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Beowulf.Abilities.RemnantOfValorAbility"
+      ]
+    },
+    {
+      "id": "ServiceRevolver",
+      "originalType": "duel.canis.data.Heroes.SherlockHolmes.Cards.ServiceRevolver",
+      "abilityTypeReads": []
+    },
+    {
+      "id": "Skirmish_Beowulf",
+      "originalType": "duel.canis.data.Heroes.Beowulf.Cards.Skirmish_Beowulf",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.VictoryMoveCombatant2Ability"
+      ]
+    },
+    {
+      "id": "StudyMethods",
+      "originalType": "duel.canis.data.Heroes.SherlockHolmes.Cards.StudyMethods",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.SherlockHolmes.Abilities.VictorPeekAbility"
+      ]
+    },
+    {
+      "id": "TheAncientHeirloom",
+      "originalType": "duel.canis.data.Heroes.Beowulf.Cards.TheAncientHeirloom",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Beowulf.Abilities.AncientHeirloomAbility"
+      ]
+    },
+    {
+      "id": "TheEqualofGrendel",
+      "originalType": "duel.canis.data.Heroes.Beowulf.Cards.TheEqualofGrendel",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Beowulf.Abilities.EqualOfGrendelAbility"
+      ]
+    },
+    {
+      "id": "TheGameisAfoot",
+      "originalType": "duel.canis.data.Heroes.SherlockHolmes.Cards.TheGameisAfoot",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.MoveFighter3AfterAbility"
+      ]
+    },
+    {
+      "id": "TheWarKing",
+      "originalType": "duel.canis.data.Heroes.Beowulf.Cards.TheWarKing",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Beowulf.Abilities.TheWarKingAbility"
+      ]
+    },
+    {
+      "id": "VigorandCourage",
+      "originalType": "duel.canis.data.Heroes.Beowulf.Cards.VigorandCourage",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Beowulf.Abilities.VigorAndCourageAbility"
+      ]
+    },
+    {
+      "id": "Ambush_Dracula",
+      "originalType": "duel.canis.data.Heroes.Dracula.Cards.Ambush_Dracula",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.AmbushAbility"
+      ]
+    },
+    {
+      "id": "BaptismofBlood",
+      "originalType": "duel.canis.data.Heroes.Dracula.Cards.BaptismofBlood",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.Recover2SchemeAbility",
+        "duel.canis.data.Heroes.Dracula.Abilities.ResurrectSisterSchemeAbility"
+      ]
+    },
+    {
+      "id": "Beastform",
+      "originalType": "duel.canis.data.Heroes.Dracula.Cards.Beastform",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Dracula.Abilities.BeastformAbility"
+      ]
+    },
+    {
+      "id": "Dash_Dracula",
+      "originalType": "duel.canis.data.Heroes.Dracula.Cards.Dash_Dracula",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.MoveFighter3AfterAbility"
+      ]
+    },
+    {
+      "id": "DoMyBidding",
+      "originalType": "duel.canis.data.Heroes.Dracula.Cards.DoMyBidding",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Dracula.Abilities.DoMyBiddingAbility"
+      ]
+    },
+    {
+      "id": "Exploit_Dracula",
+      "originalType": "duel.canis.data.Heroes.Dracula.Cards.Exploit_Dracula",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.Draw1AfterAbility"
+      ]
+    },
+    {
+      "id": "FeedingFrenzy",
+      "originalType": "duel.canis.data.Heroes.Dracula.Cards.FeedingFrenzy",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Dracula.Abilities.FeedingFrenzyAbility"
+      ]
+    },
+    {
+      "id": "Feint_Dracula",
+      "originalType": "duel.canis.data.Heroes.Dracula.Cards.Feint_Dracula",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.CancelAbility"
+      ]
+    },
+    {
+      "id": "LookIntoMyEyes",
+      "originalType": "duel.canis.data.Heroes.Dracula.Cards.LookIntoMyEyes",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Dracula.Abilities.LookIntoMyEyesAbility"
+      ]
+    },
+    {
+      "id": "Mistform",
+      "originalType": "duel.canis.data.Heroes.Dracula.Cards.Mistform",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Dracula.Abilities.PlaceHeroSchemeAbility",
+        "duel.canis.data.Heroes.Shared.Abilities.Gain1ActionSchemeAbility"
+      ]
+    },
+    {
+      "id": "PreyUpon",
+      "originalType": "duel.canis.data.Heroes.Dracula.Cards.PreyUpon",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Dracula.Abilities.PreyUponAbility"
+      ]
+    },
+    {
+      "id": "RaveningSeduction",
+      "originalType": "duel.canis.data.Heroes.Dracula.Cards.RaveningSeduction",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Dracula.Abilities.RaveningSeductionAbility"
+      ]
+    },
+    {
+      "id": "ThirstForSustenance",
+      "originalType": "duel.canis.data.Heroes.Dracula.Cards.ThirstForSustenance",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Dracula.Abilities.ThirstForSustenanceAbility"
+      ]
+    },
+    {
+      "id": "CodedNotes",
+      "originalType": "duel.canis.data.Heroes.InvisibleMan.Cards.CodedNotes",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.InvisibleMan.Abilities.Draw3AfterAbility",
+        "duel.canis.data.Heroes.InvisibleMan.Abilities.PutOnTopAbility"
+      ]
+    },
+    {
+      "id": "Confound",
+      "originalType": "duel.canis.data.Heroes.InvisibleMan.Cards.Confound",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.InvisibleMan.Abilities.ConfoundAbility"
+      ]
+    },
+    {
+      "id": "CovertPreparation",
+      "originalType": "duel.canis.data.Heroes.InvisibleMan.Cards.CovertPreparation",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.Draw1AfterAbility",
+        "duel.canis.data.Heroes.InvisibleMan.Abilities.CovertPreparationAbility"
+      ]
+    },
+    {
+      "id": "DreamingofRevenge",
+      "originalType": "duel.canis.data.Heroes.InvisibleMan.Cards.DreamingofRevenge",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.InvisibleMan.Abilities.DreamingOfRevengeAbility"
+      ]
+    },
+    {
+      "id": "EmergeFromMist",
+      "originalType": "duel.canis.data.Heroes.InvisibleMan.Cards.EmergeFromMist",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.InvisibleMan.Abilities.EmergeFromMistAbility"
+      ]
+    },
+    {
+      "id": "ImpossibleToSee",
+      "originalType": "duel.canis.data.Heroes.InvisibleMan.Cards.ImpossibleToSee",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.InvisibleMan.Abilities.ImpossibleToSeeAbility"
+      ]
+    },
+    {
+      "id": "IntoThinAir",
+      "originalType": "duel.canis.data.Heroes.InvisibleMan.Cards.IntoThinAir",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.InvisibleMan.Abilities.MoveFighter1AfterAbility",
+        "duel.canis.data.Heroes.InvisibleMan.Abilities.OpponentMoveFogAfterAbility"
+      ]
+    },
+    {
+      "id": "Lurking",
+      "originalType": "duel.canis.data.Heroes.InvisibleMan.Cards.Lurking",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.Draw1AfterAbility",
+        "duel.canis.data.Heroes.InvisibleMan.Abilities.LurkingAbility"
+      ]
+    },
+    {
+      "id": "ReignofTerror",
+      "originalType": "duel.canis.data.Heroes.InvisibleMan.Cards.ReignofTerror",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.InvisibleMan.Abilities.ReignOfTerrorAbility"
+      ]
+    },
+    {
+      "id": "RollingFog",
+      "originalType": "duel.canis.data.Heroes.InvisibleMan.Cards.RollingFog",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.InvisibleMan.Abilities.RollingFogAbility",
+        "duel.canis.data.Heroes.Shared.Abilities.Gain1ActionAfterAbility"
+      ]
+    },
+    {
+      "id": "SlipAway",
+      "originalType": "duel.canis.data.Heroes.InvisibleMan.Cards.SlipAway",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.InvisibleMan.Abilities.SlipAwayAbility"
+      ]
+    },
+    {
+      "id": "StepLightly",
+      "originalType": "duel.canis.data.Heroes.InvisibleMan.Cards.StepLightly",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.InvisibleMan.Abilities.StepLightlyAbility"
+      ]
+    },
+    {
+      "id": "SurpriseAttack",
+      "originalType": "duel.canis.data.Heroes.InvisibleMan.Cards.SurpriseAttack",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.CancelAbility",
+        "duel.canis.data.Heroes.InvisibleMan.Abilities.SurpriseAttackAbility"
+      ]
+    },
+    {
+      "id": "Vanish",
+      "originalType": "duel.canis.data.Heroes.InvisibleMan.Cards.Vanish",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.Recover1SchemeAbility",
+        "duel.canis.data.Heroes.InvisibleMan.Abilities.VanishAbility1",
+        "duel.canis.data.Heroes.InvisibleMan.Abilities.VanishAbility2",
+        "duel.canis.data.Heroes.InvisibleMan.Abilities.VanishAbility3"
+      ]
+    },
+    {
+      "id": "CalmingResearch",
+      "originalType": "duel.canis.data.Heroes.JekyllAndHyde.Cards.CalmingResearch",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.Recover2SchemeAbility",
+        "duel.canis.data.Heroes.JekyllAndHyde.Abilities.CalmingResearchAbility"
+      ]
+    },
+    {
+      "id": "DistractedTriage",
+      "originalType": "duel.canis.data.Heroes.JekyllAndHyde.Cards.DistractedTriage",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.JekyllAndHyde.Abilities.VictorRecoverAbility"
+      ]
+    },
+    {
+      "id": "DualityofMan",
+      "originalType": "duel.canis.data.Heroes.JekyllAndHyde.Cards.DualityofMan",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.JekyllAndHyde.Abilities.DualityOfManAbility1",
+        "duel.canis.data.Heroes.JekyllAndHyde.Abilities.DualityOfManAbility2"
+      ]
+    },
+    {
+      "id": "Feint_JekyllAndHyde",
+      "originalType": "duel.canis.data.Heroes.JekyllAndHyde.Cards.Feint_JekyllAndHyde",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.CancelAbility"
+      ]
+    },
+    {
+      "id": "ForeverHyde",
+      "originalType": "duel.canis.data.Heroes.JekyllAndHyde.Cards.ForeverHyde",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.JekyllAndHyde.Abilities.ForeverHydeAbility"
+      ]
+    },
+    {
+      "id": "MadnessRelents",
+      "originalType": "duel.canis.data.Heroes.JekyllAndHyde.Cards.MadnessRelents",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.JekyllAndHyde.Abilities.ToggleBecomeAfterAbility"
+      ]
+    },
+    {
+      "id": "PureEvil",
+      "originalType": "duel.canis.data.Heroes.JekyllAndHyde.Cards.PureEvil",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.JekyllAndHyde.Abilities.TPAndDamageSchemeAbility"
+      ]
+    },
+    {
+      "id": "RecoilingBlow",
+      "originalType": "duel.canis.data.Heroes.JekyllAndHyde.Cards.RecoilingBlow",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.JekyllAndHyde.Abilities.PlaceAfterAbility",
+        "duel.canis.data.Heroes.JekyllAndHyde.Abilities.ToggleBecomeAfterAbility"
+      ]
+    },
+    {
+      "id": "ScientificMethod",
+      "originalType": "duel.canis.data.Heroes.JekyllAndHyde.Cards.ScientificMethod",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.JekyllAndHyde.Abilities.ScientificMethodAbility"
+      ]
+    },
+    {
+      "id": "Skirmish_JekyllAndHyde",
+      "originalType": "duel.canis.data.Heroes.JekyllAndHyde.Cards.Skirmish_JekyllAndHyde",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.VictoryMoveCombatant2Ability"
+      ]
+    },
+    {
+      "id": "StrangeCase",
+      "originalType": "duel.canis.data.Heroes.JekyllAndHyde.Cards.StrangeCase",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.JekyllAndHyde.Abilities.StrangeCaseAbility"
+      ]
+    },
+    {
+      "id": "SuccumbtoCompulsion",
+      "originalType": "duel.canis.data.Heroes.JekyllAndHyde.Cards.SuccumbtoCompulsion",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.MoveFighter2AfterAbility",
+        "duel.canis.data.Heroes.JekyllAndHyde.Abilities.ToggleBecomeAfterAbility"
+      ]
+    },
+    {
+      "id": "WithHaste",
+      "originalType": "duel.canis.data.Heroes.JekyllAndHyde.Cards.WithHaste",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.MoveFighter4AfterAbility"
+      ]
+    },
+    {
+      "id": "AidTheChosenOne",
+      "originalType": "duel.canis.data.Heroes.KingArthur.Cards.AidTheChosenOne",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.VictorDraw2Ability"
+      ]
+    },
+    {
+      "id": "Bewilderment_Merlin",
+      "originalType": "duel.canis.data.Heroes.KingArthur.Cards.Bewilderment_Merlin",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.PreventDamageAbility",
+        "duel.canis.data.Heroes.Shared.Abilities.TeleportAfterAbility"
+      ]
+    },
+    {
+      "id": "CommandtheStorms",
+      "originalType": "duel.canis.data.Heroes.KingArthur.Cards.CommandtheStorms",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.KingArthur.Abilities.MoveAllSchemeAbility"
+      ]
+    },
+    {
+      "id": "DivineIntervention",
+      "originalType": "duel.canis.data.Heroes.KingArthur.Cards.DivineIntervention",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.MoveFighter5AfterAbility"
+      ]
+    },
+    {
+      "id": "Excalibur",
+      "originalType": "duel.canis.data.Heroes.KingArthur.Cards.Excalibur",
+      "abilityTypeReads": []
+    },
+    {
+      "id": "Feint_KingArthur",
+      "originalType": "duel.canis.data.Heroes.KingArthur.Cards.Feint_KingArthur",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.CancelAbility"
+      ]
+    },
+    {
+      "id": "MomentousShift_KingArthur",
+      "originalType": "duel.canis.data.Heroes.KingArthur.Cards.MomentousShift_KingArthur",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.MomentousShiftAbility"
+      ]
+    },
+    {
+      "id": "NobleSacrifice",
+      "originalType": "duel.canis.data.Heroes.KingArthur.Cards.NobleSacrifice",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.BoostAttackAbility"
+      ]
+    },
+    {
+      "id": "Prophecy_KingArthur",
+      "originalType": "duel.canis.data.Heroes.KingArthur.Cards.Prophecy_KingArthur",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.ProphecyAbility"
+      ]
+    },
+    {
+      "id": "Regroup_KingArthur",
+      "originalType": "duel.canis.data.Heroes.KingArthur.Cards.Regroup_KingArthur",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.RegroupAbility"
+      ]
+    },
+    {
+      "id": "RestlessSpirits",
+      "originalType": "duel.canis.data.Heroes.KingArthur.Cards.RestlessSpirits",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.KingArthur.Abilities.RestlessSpiritsAbility"
+      ]
+    },
+    {
+      "id": "Skirmish_KingArthur",
+      "originalType": "duel.canis.data.Heroes.KingArthur.Cards.Skirmish_KingArthur",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.VictoryMoveCombatant2Ability"
+      ]
+    },
+    {
+      "id": "SwiftStrike",
+      "originalType": "duel.canis.data.Heroes.KingArthur.Cards.SwiftStrike",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.MoveFighter4AfterAbility"
+      ]
+    },
+    {
+      "id": "TheAidofMorgana",
+      "originalType": "duel.canis.data.Heroes.KingArthur.Cards.TheAidofMorgana",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.Draw2AfterAbility"
+      ]
+    },
+    {
+      "id": "TheHolyGrail",
+      "originalType": "duel.canis.data.Heroes.KingArthur.Cards.TheHolyGrail",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.KingArthur.Abilities.TheHolyGrailAbility"
+      ]
+    },
+    {
+      "id": "TheLadyoftheLake",
+      "originalType": "duel.canis.data.Heroes.KingArthur.Cards.TheLadyoftheLake",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.KingArthur.Abilities.LadyLakeAbility"
+      ]
+    },
+    {
+      "id": "AGrimmTale",
+      "originalType": "duel.canis.data.Heroes.LittleRed.Cards.AGrimmTale",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.LittleRed.Abilities.AGrimmTaleAbility"
+      ]
+    },
+    {
+      "id": "IntotheWoods_A",
+      "originalType": "duel.canis.data.Heroes.LittleRed.Cards.IntotheWoods_A",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.MoveHero3SchemeAbility",
+        "duel.canis.data.Heroes.Shared.Abilities.Gain1ActionSchemeAbility"
+      ]
+    },
+    {
+      "id": "IntotheWoods_B",
+      "originalType": "duel.canis.data.Heroes.LittleRed.Cards.IntotheWoods_B",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.MoveHero3SchemeAbility",
+        "duel.canis.data.Heroes.Shared.Abilities.Gain1ActionSchemeAbility"
+      ]
+    },
+    {
+      "id": "IntotheWoods_C",
+      "originalType": "duel.canis.data.Heroes.LittleRed.Cards.IntotheWoods_C",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.MoveHero3SchemeAbility",
+        "duel.canis.data.Heroes.Shared.Abilities.Gain1ActionSchemeAbility"
+      ]
+    },
+    {
+      "id": "LongHaveISoughtYou",
+      "originalType": "duel.canis.data.Heroes.LittleRed.Cards.LongHaveISoughtYou",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.LittleRed.Abilities.LongHaveISoughtYouAbility"
+      ]
+    },
+    {
+      "id": "NeverLeavethePath",
+      "originalType": "duel.canis.data.Heroes.LittleRed.Cards.NeverLeavethePath",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.LittleRed.Abilities.NeverLeaveThePathAbility"
+      ]
+    },
+    {
+      "id": "OnceUponaTime",
+      "originalType": "duel.canis.data.Heroes.LittleRed.Cards.OnceUponaTime",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.LittleRed.Abilities.OnceUponATimeAbility"
+      ]
+    },
+    {
+      "id": "StonesintheBelly",
+      "originalType": "duel.canis.data.Heroes.LittleRed.Cards.StonesintheBelly",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.LittleRed.Abilities.StonesInTheBellyAbility"
+      ]
+    },
+    {
+      "id": "TheWolfsSkin",
+      "originalType": "duel.canis.data.Heroes.LittleRed.Cards.TheWolfsSkin",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.LittleRed.Abilities.TheWolfsSkinAbility"
+      ]
+    },
+    {
+      "id": "WhataTerribleBigMouthYouHave",
+      "originalType": "duel.canis.data.Heroes.LittleRed.Cards.WhataTerribleBigMouthYouHave",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.LittleRed.Abilities.BigMouthAbility"
+      ]
+    },
+    {
+      "id": "WhatBigEarsYouHave",
+      "originalType": "duel.canis.data.Heroes.LittleRed.Cards.WhatBigEarsYouHave",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.LittleRed.Abilities.BigEarsAbility"
+      ]
+    },
+    {
+      "id": "WhatBigEyesYouHave",
+      "originalType": "duel.canis.data.Heroes.LittleRed.Cards.WhatBigEyesYouHave",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.CancelAbility",
+        "duel.canis.data.Heroes.LittleRed.Abilities.BigEyesAbility"
+      ]
+    },
+    {
+      "id": "WhatLargeHandsYouHave",
+      "originalType": "duel.canis.data.Heroes.LittleRed.Cards.WhatLargeHandsYouHave",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.LittleRed.Abilities.LargeHandsAbility"
+      ]
+    },
+    {
+      "id": "WhatsThatInMyBasket",
+      "originalType": "duel.canis.data.Heroes.LittleRed.Cards.WhatsThatInMyBasket",
+      "abilityTypeReads": []
+    },
+    {
+      "id": "AMomentaryGlance_Medusa",
+      "originalType": "duel.canis.data.Heroes.Medusa.Cards.AMomentaryGlance_Medusa",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.Damage2AnyRangeSchemeAbility"
+      ]
+    },
+    {
+      "id": "ClutchingClaws",
+      "originalType": "duel.canis.data.Heroes.Medusa.Cards.ClutchingClaws",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.Discard1AfterAbility"
+      ]
+    },
+    {
+      "id": "Dash_Medusa",
+      "originalType": "duel.canis.data.Heroes.Medusa.Cards.Dash_Medusa",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.MoveFighter3AfterAbility"
+      ]
+    },
+    {
+      "id": "Feint_Medusa",
+      "originalType": "duel.canis.data.Heroes.Medusa.Cards.Feint_Medusa",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.CancelAbility"
+      ]
+    },
+    {
+      "id": "GazeofStone",
+      "originalType": "duel.canis.data.Heroes.Medusa.Cards.GazeofStone",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Medusa.Abilities.VictorDamage8Ability"
+      ]
+    },
+    {
+      "id": "HissandSlither",
+      "originalType": "duel.canis.data.Heroes.Medusa.Cards.HissandSlither",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.Discard1AfterAbility"
+      ]
+    },
+    {
+      "id": "Regroup_Medusa",
+      "originalType": "duel.canis.data.Heroes.Medusa.Cards.Regroup_Medusa",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.RegroupAbility"
+      ]
+    },
+    {
+      "id": "SecondShot",
+      "originalType": "duel.canis.data.Heroes.Medusa.Cards.SecondShot",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.BoostAttackAbility"
+      ]
+    },
+    {
+      "id": "Snipe",
+      "originalType": "duel.canis.data.Heroes.Medusa.Cards.Snipe",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.Draw1AfterAbility"
+      ]
+    },
+    {
+      "id": "TheHoundsofMightyZeus",
+      "originalType": "duel.canis.data.Heroes.Medusa.Cards.TheHoundsofMightyZeus",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Medusa.Abilities.MoveSidekicksAfterAbility"
+      ]
+    },
+    {
+      "id": "WingedFrenzy",
+      "originalType": "duel.canis.data.Heroes.Medusa.Cards.WingedFrenzy",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Medusa.Abilities.SpecialWingedFrenzyAbility",
+        "duel.canis.data.Heroes.Medusa.Abilities.ResurrectHarpySchemeAbility"
+      ]
+    },
+    {
+      "id": "AliShuffle",
+      "originalType": "duel.canis.data.Heroes.MuhammadAli.Cards.AliShuffle",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.MuhammadAli.Abilities.JabAbility",
+        "duel.canis.data.Heroes.MuhammadAli.Abilities.AliShuffleFloatAbility"
+      ]
+    },
+    {
+      "id": "AnswertheBell",
+      "originalType": "duel.canis.data.Heroes.MuhammadAli.Cards.AnswertheBell",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.MoveHero3SchemeAbility",
+        "duel.canis.data.Heroes.Shared.Abilities.Recover2SchemeAbility",
+        "duel.canis.data.Heroes.Shared.Abilities.Gain1ActionSchemeAbility"
+      ]
+    },
+    {
+      "id": "ChampionoftheWorld",
+      "originalType": "duel.canis.data.Heroes.MuhammadAli.Cards.ChampionoftheWorld",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.MoveCombatant2AfterAbility",
+        "duel.canis.data.Heroes.MuhammadAli.Abilities.ChampionOfWorldFloatAbility"
+      ]
+    },
+    {
+      "id": "CloseandClinch",
+      "originalType": "duel.canis.data.Heroes.MuhammadAli.Cards.CloseandClinch",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.MuhammadAli.Abilities.CloseAndClinchAbility"
+      ]
+    },
+    {
+      "id": "FancyFootwork",
+      "originalType": "duel.canis.data.Heroes.MuhammadAli.Cards.FancyFootwork",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.MuhammadAli.Abilities.MoveFighterImmAbility",
+        "duel.canis.data.Heroes.MuhammadAli.Abilities.FancyFootworkAbility"
+      ]
+    },
+    {
+      "id": "HardtobeHumble",
+      "originalType": "duel.canis.data.Heroes.MuhammadAli.Cards.HardtobeHumble",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.MoveFighter2AfterAbility",
+        "duel.canis.data.Heroes.MuhammadAli.Abilities.HardToBeHumbleFloatAbility"
+      ]
+    },
+    {
+      "id": "Jab",
+      "originalType": "duel.canis.data.Heroes.MuhammadAli.Cards.Jab",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.Draw1AfterAbility",
+        "duel.canis.data.Heroes.Shared.Abilities.Gain1ActionAfterAbility",
+        "duel.canis.data.Heroes.MuhammadAli.Abilities.JabFloatAbility"
+      ]
+    },
+    {
+      "id": "LouisvilleLip",
+      "originalType": "duel.canis.data.Heroes.MuhammadAli.Cards.LouisvilleLip",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.Recover1SchemeAbility",
+        "duel.canis.data.Heroes.Shared.Abilities.Draw2SchemeAbility",
+        "duel.canis.data.Heroes.MuhammadAli.Abilities.IfVictorAllOpponentsDiscardAbility"
+      ]
+    },
+    {
+      "id": "MomentousShift_MuhammadAli",
+      "originalType": "duel.canis.data.Heroes.MuhammadAli.Cards.MomentousShift_MuhammadAli",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.MomentousShiftAbility"
+      ]
+    },
+    {
+      "id": "RopeaDope",
+      "originalType": "duel.canis.data.Heroes.MuhammadAli.Cards.RopeaDope",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.MuhammadAli.Abilities.RopeADopeFloatAbility"
+      ]
+    },
+    {
+      "id": "StickandMove",
+      "originalType": "duel.canis.data.Heroes.MuhammadAli.Cards.StickandMove",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.MuhammadAli.Abilities.Damage1AdjacentAfterAbility",
+        "duel.canis.data.Heroes.MuhammadAli.Abilities.StickAndMoveFloatAbility"
+      ]
+    },
+    {
+      "id": "StrongerThantheSkill",
+      "originalType": "duel.canis.data.Heroes.MuhammadAli.Cards.StrongerThantheSkill",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.MuhammadAli.Abilities.DefeatPeekAfterAbility",
+        "duel.canis.data.Heroes.MuhammadAli.Abilities.StrongerThanSkillAbility"
+      ]
+    },
+    {
+      "id": "TheGreatest",
+      "originalType": "duel.canis.data.Heroes.MuhammadAli.Cards.TheGreatest",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.MuhammadAli.Abilities.TheGreatestAbility"
+      ]
+    },
+    {
+      "id": "AHuntersEye",
+      "originalType": "duel.canis.data.Heroes.RobinHood.Cards.AHuntersEye",
+      "abilityTypeReads": []
+    },
+    {
+      "id": "Ambush_RobinHood",
+      "originalType": "duel.canis.data.Heroes.RobinHood.Cards.Ambush_RobinHood",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.AmbushAbility"
+      ]
+    },
+    {
+      "id": "DefendersofSherwood",
+      "originalType": "duel.canis.data.Heroes.RobinHood.Cards.DefendersofSherwood",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.Draw1AfterAbility",
+        "duel.canis.data.Heroes.RobinHood.Abilities.ResurrectAfterAbility"
+      ]
+    },
+    {
+      "id": "DisarmingShot",
+      "originalType": "duel.canis.data.Heroes.RobinHood.Cards.DisarmingShot",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.RobinHood.Abilities.DisarmingShotAbility"
+      ]
+    },
+    {
+      "id": "Feint_RobinHood",
+      "originalType": "duel.canis.data.Heroes.RobinHood.Cards.Feint_RobinHood",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.CancelAbility"
+      ]
+    },
+    {
+      "id": "HighwayRobbery",
+      "originalType": "duel.canis.data.Heroes.RobinHood.Cards.HighwayRobbery",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.CancelAbility",
+        "duel.canis.data.Heroes.RobinHood.Abilities.IgnoreImmAbility"
+      ]
+    },
+    {
+      "id": "PiercingShot_RobinHood",
+      "originalType": "duel.canis.data.Heroes.RobinHood.Cards.PiercingShot_RobinHood",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.Draw2AfterAbility"
+      ]
+    },
+    {
+      "id": "Regroup_RobinHood",
+      "originalType": "duel.canis.data.Heroes.RobinHood.Cards.Regroup_RobinHood",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.RegroupAbility"
+      ]
+    },
+    {
+      "id": "Snark",
+      "originalType": "duel.canis.data.Heroes.RobinHood.Cards.Snark",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.RobinHood.Abilities.SnarkAbility"
+      ]
+    },
+    {
+      "id": "StealfromtheRich",
+      "originalType": "duel.canis.data.Heroes.RobinHood.Cards.StealfromtheRich",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.Draw1SchemeAbility",
+        "duel.canis.data.Heroes.RobinHood.Abilities.StealFromRichAbility"
+      ]
+    },
+    {
+      "id": "WilyFighting_RobinHood",
+      "originalType": "duel.canis.data.Heroes.RobinHood.Cards.WilyFighting_RobinHood",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.Damage1AllAdjacentAfterAbility"
+      ]
+    },
+    {
+      "id": "MomentousShift_Sinbad",
+      "originalType": "duel.canis.data.Heroes.Sinbad.Cards.MomentousShift_Sinbad",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.MomentousShiftAbility"
+      ]
+    },
+    {
+      "id": "Regroup_Sinbad",
+      "originalType": "duel.canis.data.Heroes.Sinbad.Cards.Regroup_Sinbad",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.RegroupAbility"
+      ]
+    },
+    {
+      "id": "RichesBeyondCompare",
+      "originalType": "duel.canis.data.Heroes.Sinbad.Cards.RichesBeyondCompare",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Sinbad.Abilities.Draw3SchemeAbility"
+      ]
+    },
+    {
+      "id": "ToilandDanger",
+      "originalType": "duel.canis.data.Heroes.Sinbad.Cards.ToilandDanger",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.MoveFighter3AfterAbility"
+      ]
+    },
+    {
+      "id": "VoyageHome",
+      "originalType": "duel.canis.data.Heroes.Sinbad.Cards.VoyageHome",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.ModifyValueForDiscardedSubtypeAbility",
+        "duel.canis.data.Heroes.Sinbad.Abilities.RecallAllSubtypeAbility"
+      ]
+    },
+    {
+      "id": "VoyagetotheCannibalswiththeRootofMadness",
+      "originalType": "duel.canis.data.Heroes.Sinbad.Cards.VoyagetotheCannibalswiththeRootofMadness",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.ModifyValueForDiscardedSubtypeAbility",
+        "duel.canis.data.Heroes.Shared.Abilities.MoveFighter2AfterAbility"
+      ]
+    },
+    {
+      "id": "VoyagetotheCityoftheKingofSerendib",
+      "originalType": "duel.canis.data.Heroes.Sinbad.Cards.VoyagetotheCityoftheKingofSerendib",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.ModifyValueForDiscardedSubtypeAbility",
+        "duel.canis.data.Heroes.Shared.Abilities.Draw1AfterAbility"
+      ]
+    },
+    {
+      "id": "VoyagetotheCityoftheManEatingApes",
+      "originalType": "duel.canis.data.Heroes.Sinbad.Cards.VoyagetotheCityoftheManEatingApes",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.ModifyValueForDiscardedSubtypeAbility",
+        "duel.canis.data.Heroes.Sinbad.Abilities.Damage2OpposingAfterAbility"
+      ]
+    },
+    {
+      "id": "VoyagetotheCreaturewithEyesLikeCoalsofFire",
+      "originalType": "duel.canis.data.Heroes.Sinbad.Cards.VoyagetotheCreaturewithEyesLikeCoalsofFire",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.ModifyValueForDiscardedSubtypeAbility",
+        "duel.canis.data.Heroes.Shared.Abilities.Discard1RandomAfterAbility"
+      ]
+    },
+    {
+      "id": "VoyagetotheIslandthatWasaWhale",
+      "originalType": "duel.canis.data.Heroes.Sinbad.Cards.VoyagetotheIslandthatWasaWhale",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.ModifyValueForDiscardedSubtypeAbility",
+        "duel.canis.data.Heroes.Sinbad.Abilities.Recover2AfterAbility"
+      ]
+    },
+    {
+      "id": "VoyagetotheValleyoftheGiantSnakes",
+      "originalType": "duel.canis.data.Heroes.Sinbad.Cards.VoyagetotheValleyoftheGiantSnakes",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.ModifyValueForDiscardedSubtypeAbility",
+        "duel.canis.data.Heroes.Shared.Abilities.PeekAfterAbility"
+      ]
+    },
+    {
+      "id": "ClawsThatCatch",
+      "originalType": "duel.canis.data.Heroes.Alice.Cards.ClawsThatCatch",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Alice.Abilities.SetValueVsHeroDuringAbility"
+      ]
+    },
+    {
+      "id": "DrinkMe",
+      "originalType": "duel.canis.data.Heroes.Alice.Cards.DrinkMe",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.Draw2SchemeAbility",
+        "duel.canis.data.Heroes.Shared.Abilities.ToggleSizeSchemeAbility"
+      ]
+    },
+    {
+      "id": "EatMe",
+      "originalType": "duel.canis.data.Heroes.Alice.Cards.EatMe",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.MoveHero3SchemeAbility",
+        "duel.canis.data.Heroes.Shared.Abilities.ToggleSizeSchemeAbility"
+      ]
+    },
+    {
+      "id": "Feint_Alice",
+      "originalType": "duel.canis.data.Heroes.Alice.Cards.Feint_Alice",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.CancelAbility"
+      ]
+    },
+    {
+      "id": "ImLateImLate",
+      "originalType": "duel.canis.data.Heroes.Alice.Cards.ImLateImLate",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.MoveFighter5AfterAbility",
+        "duel.canis.data.Heroes.Shared.Abilities.ToggleSizeAfterAbility"
+      ]
+    },
+    {
+      "id": "JawsThatBite",
+      "originalType": "duel.canis.data.Heroes.Alice.Cards.JawsThatBite",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Alice.Abilities.Damage2AdjacentAfterAbility"
+      ]
+    },
+    {
+      "id": "LookingGlass",
+      "originalType": "duel.canis.data.Heroes.Alice.Cards.LookingGlass",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Alice.Abilities.LookingGlassAbility"
+      ]
+    },
+    {
+      "id": "MadasaHatter",
+      "originalType": "duel.canis.data.Heroes.Alice.Cards.MadasaHatter",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Alice.Abilities.MoveFightersAfterAbility",
+        "duel.canis.data.Heroes.Shared.Abilities.ToggleSizeAfterAbility"
+      ]
+    },
+    {
+      "id": "ManxomeFoe",
+      "originalType": "duel.canis.data.Heroes.Alice.Cards.ManxomeFoe",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Alice.Abilities.MillToBoostAbility"
+      ]
+    },
+    {
+      "id": "MomentousShift_Alice",
+      "originalType": "duel.canis.data.Heroes.Alice.Cards.MomentousShift_Alice",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.MomentousShiftAbility"
+      ]
+    },
+    {
+      "id": "OFrabjousDay",
+      "originalType": "duel.canis.data.Heroes.Alice.Cards.OFrabjousDay",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.ToggleSizeAfterAbility"
+      ]
+    },
+    {
+      "id": "Regroup_Alice",
+      "originalType": "duel.canis.data.Heroes.Alice.Cards.Regroup_Alice",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.RegroupAbility"
+      ]
+    },
+    {
+      "id": "Skirmish_Alice",
+      "originalType": "duel.canis.data.Heroes.Alice.Cards.Skirmish_Alice",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.VictoryMoveCombatant2Ability"
+      ]
+    },
+    {
+      "id": "SnickerSnack",
+      "originalType": "duel.canis.data.Heroes.Alice.Cards.SnickerSnack",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Alice.Abilities.VictorChooseDiscardAbility"
+      ]
+    },
+    {
+      "id": "TheOtherSideoftheMushroom",
+      "originalType": "duel.canis.data.Heroes.Alice.Cards.TheOtherSideoftheMushroom",
+      "abilityTypeReads": [
+        "duel.canis.data.Heroes.Shared.Abilities.MoveFighter3AfterAbility",
+        "duel.canis.data.Heroes.Shared.Abilities.ToggleSizeAfterAbility"
+      ]
+    }
+  ],
+  "abilityScriptTypeReferences": {
+    "duel.canis.data.Heroes.Alice.Abilities.Damage2AdjacentAfterAbility": [
+      "duel.canis.scripts.actions.DamageAdjacentAfterScript"
+    ],
+    "duel.canis.data.Heroes.Alice.Abilities.LookingGlassAbility": [
+      "duel.canis.scripts.actions.LookingGlassScript"
+    ],
+    "duel.canis.data.Heroes.Alice.Abilities.MillToBoostAbility": [
+      "duel.canis.scripts.actions.MillToBoostScript"
+    ],
+    "duel.canis.data.Heroes.Alice.Abilities.MoveFightersAfterAbility": [
+      "duel.canis.scripts.actions.MoveFightersAfterScript"
+    ],
+    "duel.canis.data.Heroes.Alice.Abilities.SetValueVsHeroDuringAbility": [
+      "duel.canis.scripts.actions.SetValueVsHeroDuringScript"
+    ],
+    "duel.canis.data.Heroes.Alice.Abilities.VictorChooseDiscardAbility": [
+      "duel.canis.scripts.actions.VictorChooseDiscardScript"
+    ],
+    "duel.canis.data.Heroes.Beowulf.Abilities.AncientHeirloomAbility": [
+      "duel.canis.scripts.actions.AncientHeirloomScript"
+    ],
+    "duel.canis.data.Heroes.Beowulf.Abilities.EpicPoemAbility": [
+      "duel.canis.scripts.actions.EpicPoemScript"
+    ],
+    "duel.canis.data.Heroes.Beowulf.Abilities.EqualOfGrendelAbility": [
+      "duel.canis.scripts.actions.EqualOfGrendelScript"
+    ],
+    "duel.canis.data.Heroes.Beowulf.Abilities.GainRageImmAbility": [
+      "duel.canis.scripts.actions.GainRageImmScript"
+    ],
+    "duel.canis.data.Heroes.Beowulf.Abilities.GoldenDrinkingHornAbility": [
+      "duel.canis.scripts.actions.GoldenDrinkingHornScript"
+    ],
+    "duel.canis.data.Heroes.Beowulf.Abilities.HotForBattleAbility": [
+      "duel.canis.scripts.actions.HotForBattleScript"
+    ],
+    "duel.canis.data.Heroes.Beowulf.Abilities.LoserOpponentDraw2Ability": [
+      "duel.canis.scripts.actions.LoserOpponentDrawScript"
+    ],
+    "duel.canis.data.Heroes.Beowulf.Abilities.NoContestExpectethAbility": [
+      "duel.canis.scripts.actions.NoContestExpectethScript"
+    ],
+    "duel.canis.data.Heroes.Beowulf.Abilities.RemnantOfValorAbility": [
+      "duel.canis.scripts.actions.RemnantOfValorScript"
+    ],
+    "duel.canis.data.Heroes.Beowulf.Abilities.TheWarKingAbility": [
+      "duel.canis.scripts.actions.TheWarKingScript"
+    ],
+    "duel.canis.data.Heroes.Beowulf.Abilities.VigorAndCourageAbility": [
+      "duel.canis.scripts.actions.VigorAndCourageScript"
+    ],
+    "duel.canis.data.Heroes.Bigfoot.Abilities.DisengageAbility": [
+      "duel.canis.scripts.actions.DisengageScript"
+    ],
+    "duel.canis.data.Heroes.Bigfoot.Abilities.JackalopeHornsAbility": [
+      "duel.canis.scripts.actions.JackalopeHornsScript"
+    ],
+    "duel.canis.data.Heroes.Bigfoot.Abilities.SpecialMoveAfterAbility": [
+      "duel.canis.scripts.actions.MoveFighterAfterScript"
+    ],
+    "duel.canis.data.Heroes.Bigfoot.Abilities.VictorDamageAdjacentAbility": [
+      "duel.canis.scripts.actions.VictorDamageAdjacentScript"
+    ],
+    "duel.canis.data.Heroes.BruceLee.Abilities.BeLikeWaterAbility": [
+      "duel.canis.scripts.actions.BeLikeWaterScript"
+    ],
+    "duel.canis.data.Heroes.BruceLee.Abilities.BringItOnAbility": [
+      "duel.canis.scripts.actions.BringItOnScript"
+    ],
+    "duel.canis.data.Heroes.BruceLee.Abilities.Damage1OpposingAfterAbility": [
+      "duel.canis.scripts.actions.DamageOpposingAfterScript"
+    ],
+    "duel.canis.data.Heroes.BruceLee.Abilities.HighStraightAbility": [
+      "duel.canis.scripts.actions.HighStraightScript"
+    ],
+    "duel.canis.data.Heroes.BruceLee.Abilities.HooWhaAbility": [
+      "duel.canis.scripts.actions.HooWhaScript"
+    ],
+    "duel.canis.data.Heroes.BruceLee.Abilities.LittleDragonAbility": [
+      "duel.canis.scripts.actions.LittleDragonScript"
+    ],
+    "duel.canis.data.Heroes.BruceLee.Abilities.NunchakuAbility": [
+      "duel.canis.scripts.actions.NunchakuScript"
+    ],
+    "duel.canis.data.Heroes.BruceLee.Abilities.OneInchPunchAbility": [
+      "duel.canis.scripts.actions.OneInchPunchScript"
+    ],
+    "duel.canis.data.Heroes.BruceLee.Abilities.ShortLeadHookAbility": [
+      "duel.canis.scripts.actions.ShortLeadHookScript"
+    ],
+    "duel.canis.data.Heroes.BruceLee.Abilities.TasteOfBloodAbility": [
+      "duel.canis.scripts.actions.TasteOfBloodScript"
+    ],
+    "duel.canis.data.Heroes.Dracula.Abilities.BeastformAbility": [
+      "duel.canis.scripts.actions.BeastformScript"
+    ],
+    "duel.canis.data.Heroes.Dracula.Abilities.DoMyBiddingAbility": [
+      "duel.canis.scripts.actions.DoMyBiddingScript"
+    ],
+    "duel.canis.data.Heroes.Dracula.Abilities.FeedingFrenzyAbility": [
+      "duel.canis.scripts.actions.FeedingFrenzyScript"
+    ],
+    "duel.canis.data.Heroes.Dracula.Abilities.LookIntoMyEyesAbility": [
+      "duel.canis.scripts.actions.LookIntoMyEyesScript"
+    ],
+    "duel.canis.data.Heroes.Dracula.Abilities.PlaceHeroSchemeAbility": [
+      "duel.canis.scripts.actions.PlaceHeroSchemeScript"
+    ],
+    "duel.canis.data.Heroes.Dracula.Abilities.PreyUponAbility": [
+      "duel.canis.scripts.actions.PreyUponScript"
+    ],
+    "duel.canis.data.Heroes.Dracula.Abilities.RaveningSeductionAbility": [
+      "duel.canis.scripts.actions.RaveningSeductionScript"
+    ],
+    "duel.canis.data.Heroes.Dracula.Abilities.ResurrectSisterSchemeAbility": [
+      "duel.canis.scripts.actions.ResurrectSchemeScript"
+    ],
+    "duel.canis.data.Heroes.Dracula.Abilities.ThirstForSustenanceAbility": [
+      "duel.canis.scripts.actions.ThirstForSustenanceScript"
+    ],
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.ConfoundAbility": [
+      "duel.canis.scripts.actions.ConfoundScript"
+    ],
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.CovertPreparationAbility": [
+      "duel.canis.scripts.actions.CovertPreparationScript"
+    ],
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.Draw3AfterAbility": [
+      "duel.canis.scripts.actions.DrawAfterScript"
+    ],
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.DreamingOfRevengeAbility": [
+      "duel.canis.scripts.actions.DreamingOfRevengeScript"
+    ],
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.EmergeFromMistAbility": [
+      "duel.canis.scripts.actions.EmergeFromMistScript"
+    ],
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.ImpossibleToSeeAbility": [
+      "duel.canis.scripts.actions.ImpossibleToSeeScript"
+    ],
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.LurkingAbility": [
+      "duel.canis.scripts.actions.LurkingScript"
+    ],
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.MoveFighter1AfterAbility": [
+      "duel.canis.scripts.actions.MoveFighterAfterScript"
+    ],
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.OpponentMoveFogAfterAbility": [
+      "duel.canis.scripts.actions.OpponentMoveFogAfterScript"
+    ],
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.PutOnTopAbility": [
+      "duel.canis.scripts.actions.PutOnTopScript"
+    ],
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.ReignOfTerrorAbility": [
+      "duel.canis.scripts.actions.ReignOfTerrorScript"
+    ],
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.RollingFogAbility": [
+      "duel.canis.scripts.actions.RollingFogScript"
+    ],
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.SlipAwayAbility": [
+      "duel.canis.scripts.actions.SlipAwayScript"
+    ],
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.StepLightlyAbility": [
+      "duel.canis.scripts.actions.StepLightlyScript"
+    ],
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.SurpriseAttackAbility": [
+      "duel.canis.scripts.actions.SurpriseAttackScript"
+    ],
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.VanishAbility1": [
+      "duel.canis.scripts.actions.Vanish1Script"
+    ],
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.VanishAbility2": [
+      "duel.canis.scripts.actions.Vanish2Script"
+    ],
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.VanishAbility3": [
+      "duel.canis.scripts.actions.Vanish3Script"
+    ],
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.CalmingResearchAbility": [
+      "duel.canis.scripts.actions.CalmingResearchScript"
+    ],
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.DualityOfManAbility1": [
+      "duel.canis.scripts.actions.SetValueIfJekyllDefendsScript"
+    ],
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.DualityOfManAbility2": [
+      "duel.canis.scripts.actions.SetValueIfHydeAttacksScript"
+    ],
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.ForeverHydeAbility": [
+      "duel.canis.scripts.actions.DiscardJekyllCardsForBonusScript"
+    ],
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.PlaceAfterAbility": [
+      "duel.canis.scripts.actions.PlaceAfterScript"
+    ],
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.ScientificMethodAbility": [
+      "duel.canis.scripts.actions.ScientificMethodScript"
+    ],
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.StrangeCaseAbility": [
+      "duel.canis.scripts.actions.StrangeCaseScript"
+    ],
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.TPAndDamageSchemeAbility": [
+      "duel.canis.scripts.actions.TPAndDamageSchemeScript"
+    ],
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.ToggleBecomeAfterAbility": [
+      "duel.canis.scripts.actions.ToggleBecomeAfterScript"
+    ],
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.VictorRecoverAbility": [
+      "duel.canis.scripts.actions.VictorRecoverScript"
+    ],
+    "duel.canis.data.Heroes.KingArthur.Abilities.LadyLakeAbility": [
+      "duel.canis.scripts.actions.LadyLakeScript"
+    ],
+    "duel.canis.data.Heroes.KingArthur.Abilities.MoveAllSchemeAbility": [
+      "duel.canis.scripts.actions.MoveAllSchemeScript"
+    ],
+    "duel.canis.data.Heroes.KingArthur.Abilities.RestlessSpiritsAbility": [
+      "duel.canis.scripts.actions.RestlessSpiritsScript"
+    ],
+    "duel.canis.data.Heroes.KingArthur.Abilities.TheHolyGrailAbility": [
+      "duel.canis.scripts.actions.TheHolyGrailScript"
+    ],
+    "duel.canis.data.Heroes.LittleRed.Abilities.AGrimmTaleAbility": [
+      "duel.canis.scripts.actions.AGrimmTaleScript"
+    ],
+    "duel.canis.data.Heroes.LittleRed.Abilities.BigEarsAbility": [
+      "duel.canis.scripts.actions.BigEarsScript"
+    ],
+    "duel.canis.data.Heroes.LittleRed.Abilities.BigEyesAbility": [
+      "duel.canis.scripts.actions.BigEyesScript"
+    ],
+    "duel.canis.data.Heroes.LittleRed.Abilities.BigMouthAbility": [
+      "duel.canis.scripts.actions.BigMouthScript"
+    ],
+    "duel.canis.data.Heroes.LittleRed.Abilities.LargeHandsAbility": [
+      "duel.canis.scripts.actions.LargeHandsScript"
+    ],
+    "duel.canis.data.Heroes.LittleRed.Abilities.LongHaveISoughtYouAbility": [
+      "duel.canis.scripts.actions.LongHaveISoughtYouScript"
+    ],
+    "duel.canis.data.Heroes.LittleRed.Abilities.NeverLeaveThePathAbility": [
+      "duel.canis.scripts.actions.NeverLeaveThePathScript"
+    ],
+    "duel.canis.data.Heroes.LittleRed.Abilities.OnceUponATimeAbility": [
+      "duel.canis.scripts.actions.OnceUponATimeScript"
+    ],
+    "duel.canis.data.Heroes.LittleRed.Abilities.StonesInTheBellyAbility": [
+      "duel.canis.scripts.actions.StonesInTheBellyScript"
+    ],
+    "duel.canis.data.Heroes.LittleRed.Abilities.TheWolfsSkinAbility": [
+      "duel.canis.scripts.actions.TheWolfsSkinScript"
+    ],
+    "duel.canis.data.Heroes.Medusa.Abilities.MoveSidekicksAfterAbility": [
+      "duel.canis.scripts.actions.MoveSidekicksAfterScript"
+    ],
+    "duel.canis.data.Heroes.Medusa.Abilities.ResurrectHarpySchemeAbility": [
+      "duel.canis.scripts.actions.ResurrectSchemeScript"
+    ],
+    "duel.canis.data.Heroes.Medusa.Abilities.SpecialWingedFrenzyAbility": [
+      "duel.canis.scripts.actions.SpecialWingedFrenzyScript"
+    ],
+    "duel.canis.data.Heroes.Medusa.Abilities.VictorDamage8Ability": [
+      "duel.canis.scripts.actions.VictorDamageScript"
+    ],
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.AliShuffleFloatAbility": [
+      "duel.canis.scripts.actions.AliShuffleFloatScript"
+    ],
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.ChampionOfWorldFloatAbility": [
+      "duel.canis.scripts.actions.ChampionOfWorldFloatScript"
+    ],
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.CloseAndClinchAbility": [
+      "duel.canis.scripts.actions.CloseAndClinchScript"
+    ],
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.Damage1AdjacentAfterAbility": [
+      "duel.canis.scripts.actions.DamageAdjacentAfterScript"
+    ],
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.DefeatPeekAfterAbility": [
+      "duel.canis.scripts.actions.DefeatPeekAfterScript"
+    ],
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.FancyFootworkAbility": [
+      "duel.canis.scripts.actions.FancyFootworkScript"
+    ],
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.HardToBeHumbleFloatAbility": [
+      "duel.canis.scripts.actions.HardToBeHumbleFloatScript"
+    ],
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.IfVictorAllOpponentsDiscardAbility": [
+      "duel.canis.scripts.actions.LouisvilleLipScript"
+    ],
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.JabAbility": [
+      "duel.canis.scripts.actions.VictorDiscardToDeckScript"
+    ],
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.JabFloatAbility": [
+      "duel.canis.scripts.actions.JabFloatScript"
+    ],
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.MoveFighterImmAbility": [
+      "duel.canis.scripts.actions.MoveFighterImmScript"
+    ],
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.RopeADopeFloatAbility": [
+      "duel.canis.scripts.actions.RopeADopeFloatScript"
+    ],
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.StickAndMoveFloatAbility": [
+      "duel.canis.scripts.actions.StickAndMoveFloatScript"
+    ],
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.StrongerThanSkillAbility": [
+      "duel.canis.scripts.actions.VictorChooseShuffleIntoDeckScript"
+    ],
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.TheGreatestAbility": [
+      "duel.canis.scripts.actions.TheGreatestScript"
+    ],
+    "duel.canis.data.Heroes.RobinHood.Abilities.DisarmingShotAbility": [
+      "duel.canis.scripts.actions.DisarmingShotScript"
+    ],
+    "duel.canis.data.Heroes.RobinHood.Abilities.IgnoreImmAbility": [
+      "duel.canis.scripts.actions.IgnoreImmScript"
+    ],
+    "duel.canis.data.Heroes.RobinHood.Abilities.ResurrectAfterAbility": [
+      "duel.canis.scripts.actions.ResurrectAfterScript"
+    ],
+    "duel.canis.data.Heroes.RobinHood.Abilities.SnarkAbility": [
+      "duel.canis.scripts.actions.SnarkScript"
+    ],
+    "duel.canis.data.Heroes.RobinHood.Abilities.StealFromRichAbility": [
+      "duel.canis.scripts.actions.StealFromRichScript"
+    ],
+    "duel.canis.data.Heroes.Shared.Abilities.AmbushAbility": [
+      "duel.canis.scripts.actions.AmbushScript"
+    ],
+    "duel.canis.data.Heroes.Shared.Abilities.BoostAttackAbility": [
+      "duel.canis.scripts.actions.BoostAttackScript"
+    ],
+    "duel.canis.data.Heroes.Shared.Abilities.CancelAbility": [
+      "duel.canis.scripts.actions.CancelScript"
+    ],
+    "duel.canis.data.Heroes.Shared.Abilities.Damage1AllAdjacentAfterAbility": [
+      "duel.canis.scripts.actions.DamageAllAdjacentAfterScript"
+    ],
+    "duel.canis.data.Heroes.Shared.Abilities.Damage2AnyRangeSchemeAbility": [
+      "duel.canis.scripts.actions.DamageAnyRangeSchemeScript"
+    ],
+    "duel.canis.data.Heroes.Shared.Abilities.Discard1AfterAbility": [
+      "duel.canis.scripts.actions.DiscardAfterScript"
+    ],
+    "duel.canis.data.Heroes.Shared.Abilities.Discard1RandomAfterAbility": [
+      "duel.canis.scripts.actions.DiscardRandomAfterScript"
+    ],
+    "duel.canis.data.Heroes.Shared.Abilities.Draw1AfterAbility": [
+      "duel.canis.scripts.actions.DrawAfterScript"
+    ],
+    "duel.canis.data.Heroes.Shared.Abilities.Draw1SchemeAbility": [
+      "duel.canis.scripts.actions.DrawSchemeScript"
+    ],
+    "duel.canis.data.Heroes.Shared.Abilities.Draw2AfterAbility": [
+      "duel.canis.scripts.actions.DrawAfterScript"
+    ],
+    "duel.canis.data.Heroes.Shared.Abilities.Draw2SchemeAbility": [
+      "duel.canis.scripts.actions.DrawSchemeScript"
+    ],
+    "duel.canis.data.Heroes.Shared.Abilities.Gain1ActionAfterAbility": [
+      "duel.canis.scripts.actions.GainActionAfterScript"
+    ],
+    "duel.canis.data.Heroes.Shared.Abilities.Gain1ActionSchemeAbility": [
+      "duel.canis.scripts.actions.GainActionSchemeScript"
+    ],
+    "duel.canis.data.Heroes.Shared.Abilities.ModifyValueForDiscardedSubtypeAbility": [
+      "duel.canis.scripts.actions.ModifyValueForDiscardedSubtypeScript"
+    ],
+    "duel.canis.data.Heroes.Shared.Abilities.MomentousShiftAbility": [
+      "duel.canis.scripts.actions.MomentousShiftScript"
+    ],
+    "duel.canis.data.Heroes.Shared.Abilities.MoveCombatant2AfterAbility": [
+      "duel.canis.scripts.actions.MoveCombatantAfterScript"
+    ],
+    "duel.canis.data.Heroes.Shared.Abilities.MoveFighter2AfterAbility": [
+      "duel.canis.scripts.actions.MoveFighterAfterScript"
+    ],
+    "duel.canis.data.Heroes.Shared.Abilities.MoveFighter3AfterAbility": [
+      "duel.canis.scripts.actions.MoveFighterAfterScript"
+    ],
+    "duel.canis.data.Heroes.Shared.Abilities.MoveFighter4AfterAbility": [
+      "duel.canis.scripts.actions.MoveFighterAfterScript"
+    ],
+    "duel.canis.data.Heroes.Shared.Abilities.MoveFighter5AfterAbility": [
+      "duel.canis.scripts.actions.MoveFighterAfterScript"
+    ],
+    "duel.canis.data.Heroes.Shared.Abilities.MoveHero3SchemeAbility": [
+      "duel.canis.scripts.actions.MoveHeroSchemeScript"
+    ],
+    "duel.canis.data.Heroes.Shared.Abilities.PeekAfterAbility": [
+      "duel.canis.scripts.actions.PeekAfterScript"
+    ],
+    "duel.canis.data.Heroes.Shared.Abilities.PreventDamageAbility": [
+      "duel.canis.scripts.actions.PreventDamageScript"
+    ],
+    "duel.canis.data.Heroes.Shared.Abilities.ProphecyAbility": [
+      "duel.canis.scripts.actions.ProphecyScript"
+    ],
+    "duel.canis.data.Heroes.Shared.Abilities.Recover1SchemeAbility": [
+      "duel.canis.scripts.actions.RecoverSchemeScript"
+    ],
+    "duel.canis.data.Heroes.Shared.Abilities.Recover2SchemeAbility": [
+      "duel.canis.scripts.actions.RecoverSchemeScript"
+    ],
+    "duel.canis.data.Heroes.Shared.Abilities.RegroupAbility": [
+      "duel.canis.scripts.actions.RegroupScript"
+    ],
+    "duel.canis.data.Heroes.Shared.Abilities.SpecialMoveSchemeAbility": [
+      "duel.canis.scripts.actions.MoveFighterSchemeScript"
+    ],
+    "duel.canis.data.Heroes.Shared.Abilities.TeleportAfterAbility": [
+      "duel.canis.scripts.actions.TeleportAfterScript"
+    ],
+    "duel.canis.data.Heroes.Shared.Abilities.ToggleSizeAfterAbility": [
+      "duel.canis.scripts.actions.ToggleSizeAfterScript"
+    ],
+    "duel.canis.data.Heroes.Shared.Abilities.ToggleSizeSchemeAbility": [
+      "duel.canis.scripts.actions.ToggleSizeSchemeScript"
+    ],
+    "duel.canis.data.Heroes.Shared.Abilities.VictorDraw2Ability": [
+      "duel.canis.scripts.actions.VictorDrawScript"
+    ],
+    "duel.canis.data.Heroes.Shared.Abilities.VictoryMoveCombatant2Ability": [
+      "duel.canis.scripts.actions.VictoryMoveCombatantScript"
+    ],
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.AdministerAidAbility": [
+      "duel.canis.scripts.actions.AdministerAidScript"
+    ],
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.ConfirmSuspicionAbility": [
+      "duel.canis.scripts.actions.ConfirmSuspicionScript"
+    ],
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.CounterpunchAbility": [
+      "duel.canis.scripts.actions.CounterpunchScript"
+    ],
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.DeduceStrategyAbility": [
+      "duel.canis.scripts.actions.DeduceStrategyScript"
+    ],
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.DiscardSchemeAbility": [
+      "duel.canis.scripts.actions.DiscardSchemeScript"
+    ],
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.ElementaryAbility1": [
+      "duel.canis.scripts.actions.Elementary1Script"
+    ],
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.ElementaryAbility2": [
+      "duel.canis.scripts.actions.Elementary2Script"
+    ],
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.FixedPointChangingAgeAbility": [
+      "duel.canis.scripts.actions.FixedPointChangingAgeScript"
+    ],
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.LoserDraw2Ability": [
+      "duel.canis.scripts.actions.LoserDrawScript"
+    ],
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.MasterOfDisguiseAbility": [
+      "duel.canis.scripts.actions.MasterOfDisguiseScript"
+    ],
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.OpponentLoserDraw1Ability": [
+      "duel.canis.scripts.actions.OpponentLoserDrawScript"
+    ],
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.VictorPeekAbility": [
+      "duel.canis.scripts.actions.VictorPeekScript"
+    ],
+    "duel.canis.data.Heroes.Sinbad.Abilities.Damage2OpposingAfterAbility": [
+      "duel.canis.scripts.actions.DamageOpposingAfterScript"
+    ],
+    "duel.canis.data.Heroes.Sinbad.Abilities.Draw3SchemeAbility": [
+      "duel.canis.scripts.actions.DrawSchemeScript"
+    ],
+    "duel.canis.data.Heroes.Sinbad.Abilities.RecallAllSubtypeAbility": [
+      "duel.canis.scripts.actions.RecallAllSubtypeScript"
+    ],
+    "duel.canis.data.Heroes.Sinbad.Abilities.Recover2AfterAbility": [
+      "duel.canis.scripts.actions.RecoverAfterScript"
+    ],
+    "duel.canis.data.Heroes.Sinbad.Abilities.VictoryMoveCombatant4Ability": [
+      "duel.canis.scripts.actions.VictoryMoveCombatantScript"
+    ]
+  },
+  "abilityStaticIntAttributes": {
+    "duel.canis.data.Heroes.Alice.Abilities.Damage2AdjacentAfterAbility": {
+      "DamageAmount": 2
+    },
+    "duel.canis.data.Heroes.Alice.Abilities.LookingGlassAbility": {
+      "DrawAmount": 2,
+      "RecoverAmount": 3
+    },
+    "duel.canis.data.Heroes.Alice.Abilities.MillToBoostAbility": {},
+    "duel.canis.data.Heroes.Alice.Abilities.MoveFightersAfterAbility": {
+      "Move": 2
+    },
+    "duel.canis.data.Heroes.Alice.Abilities.SetValueVsHeroDuringAbility": {},
+    "duel.canis.data.Heroes.Alice.Abilities.VictorChooseDiscardAbility": {
+      "DiscardAmount": 1
+    },
+    "duel.canis.data.Heroes.Beowulf.Abilities.AncientHeirloomAbility": {
+      "AttackDefenseValue": 5
+    },
+    "duel.canis.data.Heroes.Beowulf.Abilities.EpicPoemAbility": {
+      "AttackDefenseValue": 1
+    },
+    "duel.canis.data.Heroes.Beowulf.Abilities.EqualOfGrendelAbility": {},
+    "duel.canis.data.Heroes.Beowulf.Abilities.GainRageImmAbility": {},
+    "duel.canis.data.Heroes.Beowulf.Abilities.GoldenDrinkingHornAbility": {
+      "Move": 4,
+      "DrawAmount": 2,
+      "RecoverAmount": 2
+    },
+    "duel.canis.data.Heroes.Beowulf.Abilities.HotForBattleAbility": {},
+    "duel.canis.data.Heroes.Beowulf.Abilities.LoserOpponentDraw2Ability": {
+      "DrawAmount": 2
+    },
+    "duel.canis.data.Heroes.Beowulf.Abilities.NoContestExpectethAbility": {},
+    "duel.canis.data.Heroes.Beowulf.Abilities.RemnantOfValorAbility": {
+      "DamageAmount": 1,
+      "ActionsAmount": 1
+    },
+    "duel.canis.data.Heroes.Beowulf.Abilities.TheWarKingAbility": {},
+    "duel.canis.data.Heroes.Beowulf.Abilities.VigorAndCourageAbility": {},
+    "duel.canis.data.Heroes.Bigfoot.Abilities.DisengageAbility": {},
+    "duel.canis.data.Heroes.Bigfoot.Abilities.JackalopeHornsAbility": {
+      "DamageAmount": 2
+    },
+    "duel.canis.data.Heroes.Bigfoot.Abilities.SpecialMoveAfterAbility": {
+      "Move": 5
+    },
+    "duel.canis.data.Heroes.Bigfoot.Abilities.VictorDamageAdjacentAbility": {
+      "DamageAmount": 1
+    },
+    "duel.canis.data.Heroes.BruceLee.Abilities.BeLikeWaterAbility": {},
+    "duel.canis.data.Heroes.BruceLee.Abilities.BringItOnAbility": {},
+    "duel.canis.data.Heroes.BruceLee.Abilities.Damage1OpposingAfterAbility": {
+      "DamageAmount": 1
+    },
+    "duel.canis.data.Heroes.BruceLee.Abilities.HighStraightAbility": {
+      "AttackDefenseValue": 5
+    },
+    "duel.canis.data.Heroes.BruceLee.Abilities.HooWhaAbility": {},
+    "duel.canis.data.Heroes.BruceLee.Abilities.LittleDragonAbility": {
+      "AttackDefenseValue": 6
+    },
+    "duel.canis.data.Heroes.BruceLee.Abilities.NunchakuAbility": {
+      "AttackDefenseValue": 1
+    },
+    "duel.canis.data.Heroes.BruceLee.Abilities.OneInchPunchAbility": {
+      "DamageAmount": 2
+    },
+    "duel.canis.data.Heroes.BruceLee.Abilities.ShortLeadHookAbility": {},
+    "duel.canis.data.Heroes.BruceLee.Abilities.TasteOfBloodAbility": {
+      "DrawAmount": 3
+    },
+    "duel.canis.data.Heroes.Dracula.Abilities.BeastformAbility": {
+      "AttackDefenseValue": 1
+    },
+    "duel.canis.data.Heroes.Dracula.Abilities.DoMyBiddingAbility": {},
+    "duel.canis.data.Heroes.Dracula.Abilities.FeedingFrenzyAbility": {
+      "AttackDefenseValue": 1
+    },
+    "duel.canis.data.Heroes.Dracula.Abilities.LookIntoMyEyesAbility": {},
+    "duel.canis.data.Heroes.Dracula.Abilities.PlaceHeroSchemeAbility": {},
+    "duel.canis.data.Heroes.Dracula.Abilities.PreyUponAbility": {
+      "DamageAmount": 1,
+      "RecoverAmount": 1
+    },
+    "duel.canis.data.Heroes.Dracula.Abilities.RaveningSeductionAbility": {
+      "Move": 2
+    },
+    "duel.canis.data.Heroes.Dracula.Abilities.ResurrectSisterSchemeAbility": {},
+    "duel.canis.data.Heroes.Dracula.Abilities.ThirstForSustenanceAbility": {},
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.ConfoundAbility": {
+      "DiscardAmount": 1
+    },
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.CovertPreparationAbility": {
+      "Move": 2
+    },
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.Draw3AfterAbility": {
+      "DrawAmount": 3
+    },
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.DreamingOfRevengeAbility": {
+      "DamageAmount": 1
+    },
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.EmergeFromMistAbility": {},
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.ImpossibleToSeeAbility": {},
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.LurkingAbility": {
+      "Move": 3
+    },
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.MoveFighter1AfterAbility": {
+      "Move": 1
+    },
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.OpponentMoveFogAfterAbility": {
+      "Move": 3
+    },
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.PutOnTopAbility": {
+      "DiscardAmount": 2
+    },
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.ReignOfTerrorAbility": {
+      "DamageAmount": 2
+    },
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.RollingFogAbility": {},
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.SlipAwayAbility": {},
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.StepLightlyAbility": {
+      "Move": 2
+    },
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.SurpriseAttackAbility": {},
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.VanishAbility1": {},
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.VanishAbility2": {},
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.VanishAbility3": {},
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.CalmingResearchAbility": {},
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.DualityOfManAbility1": {},
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.DualityOfManAbility2": {},
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.ForeverHydeAbility": {},
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.PlaceAfterAbility": {},
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.ScientificMethodAbility": {},
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.StrangeCaseAbility": {},
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.TPAndDamageSchemeAbility": {},
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.ToggleBecomeAfterAbility": {},
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.VictorRecoverAbility": {
+      "RecoverAmount": 2
+    },
+    "duel.canis.data.Heroes.KingArthur.Abilities.LadyLakeAbility": {},
+    "duel.canis.data.Heroes.KingArthur.Abilities.MoveAllSchemeAbility": {
+      "Move": 3
+    },
+    "duel.canis.data.Heroes.KingArthur.Abilities.RestlessSpiritsAbility": {
+      "DamageAmount": 2,
+      "DrawAmount": 1
+    },
+    "duel.canis.data.Heroes.KingArthur.Abilities.TheHolyGrailAbility": {
+      "RecoverAmount": 8
+    },
+    "duel.canis.data.Heroes.LittleRed.Abilities.AGrimmTaleAbility": {
+      "RecoverAmount": 2
+    },
+    "duel.canis.data.Heroes.LittleRed.Abilities.BigEarsAbility": {},
+    "duel.canis.data.Heroes.LittleRed.Abilities.BigEyesAbility": {},
+    "duel.canis.data.Heroes.LittleRed.Abilities.BigMouthAbility": {},
+    "duel.canis.data.Heroes.LittleRed.Abilities.LargeHandsAbility": {},
+    "duel.canis.data.Heroes.LittleRed.Abilities.LongHaveISoughtYouAbility": {
+      "AttackDefenseValue": 6
+    },
+    "duel.canis.data.Heroes.LittleRed.Abilities.NeverLeaveThePathAbility": {
+      "DamageAmount": 2,
+      "DrawAmount": 3,
+      "ActionsAmount": 1
+    },
+    "duel.canis.data.Heroes.LittleRed.Abilities.OnceUponATimeAbility": {
+      "DamageAmount": 3
+    },
+    "duel.canis.data.Heroes.LittleRed.Abilities.StonesInTheBellyAbility": {
+      "DiscardAmount": 1
+    },
+    "duel.canis.data.Heroes.LittleRed.Abilities.TheWolfsSkinAbility": {
+      "DrawAmount": 2
+    },
+    "duel.canis.data.Heroes.Medusa.Abilities.MoveSidekicksAfterAbility": {
+      "Move": 3
+    },
+    "duel.canis.data.Heroes.Medusa.Abilities.ResurrectHarpySchemeAbility": {},
+    "duel.canis.data.Heroes.Medusa.Abilities.SpecialWingedFrenzyAbility": {
+      "Move": 3
+    },
+    "duel.canis.data.Heroes.Medusa.Abilities.VictorDamage8Ability": {
+      "DamageAmount": 8
+    },
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.AliShuffleFloatAbility": {},
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.ChampionOfWorldFloatAbility": {
+      "DrawAmount": 1
+    },
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.CloseAndClinchAbility": {},
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.Damage1AdjacentAfterAbility": {
+      "DamageAmount": 1
+    },
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.DefeatPeekAfterAbility": {},
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.FancyFootworkAbility": {},
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.HardToBeHumbleFloatAbility": {},
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.IfVictorAllOpponentsDiscardAbility": {
+      "DiscardAmount": 1
+    },
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.JabAbility": {},
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.JabFloatAbility": {
+      "Move": 2
+    },
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.MoveFighterImmAbility": {
+      "Move": 1
+    },
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.RopeADopeFloatAbility": {
+      "RecoverAmount": 3
+    },
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.StickAndMoveFloatAbility": {},
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.StrongerThanSkillAbility": {},
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.TheGreatestAbility": {
+      "ActionsAmount": 2
+    },
+    "duel.canis.data.Heroes.RobinHood.Abilities.DisarmingShotAbility": {},
+    "duel.canis.data.Heroes.RobinHood.Abilities.IgnoreImmAbility": {},
+    "duel.canis.data.Heroes.RobinHood.Abilities.ResurrectAfterAbility": {},
+    "duel.canis.data.Heroes.RobinHood.Abilities.SnarkAbility": {
+      "DrawAmount": 1
+    },
+    "duel.canis.data.Heroes.RobinHood.Abilities.StealFromRichAbility": {
+      "DrawAmount": 1,
+      "DiscardAmount": 1
+    },
+    "duel.canis.data.Heroes.Shared.Abilities.AmbushAbility": {
+      "DiscardAmount": 1
+    },
+    "duel.canis.data.Heroes.Shared.Abilities.BoostAttackAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.CancelAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.Damage1AllAdjacentAfterAbility": {
+      "DamageAmount": 1
+    },
+    "duel.canis.data.Heroes.Shared.Abilities.Damage2AnyRangeSchemeAbility": {
+      "DamageAmount": 2
+    },
+    "duel.canis.data.Heroes.Shared.Abilities.Discard1AfterAbility": {
+      "DiscardAmount": 1
+    },
+    "duel.canis.data.Heroes.Shared.Abilities.Discard1RandomAfterAbility": {
+      "DiscardAmount": 1
+    },
+    "duel.canis.data.Heroes.Shared.Abilities.Draw1AfterAbility": {
+      "DrawAmount": 1
+    },
+    "duel.canis.data.Heroes.Shared.Abilities.Draw1SchemeAbility": {
+      "DrawAmount": 1
+    },
+    "duel.canis.data.Heroes.Shared.Abilities.Draw2AfterAbility": {
+      "DrawAmount": 2
+    },
+    "duel.canis.data.Heroes.Shared.Abilities.Draw2SchemeAbility": {
+      "DrawAmount": 2
+    },
+    "duel.canis.data.Heroes.Shared.Abilities.Gain1ActionAfterAbility": {
+      "ActionsAmount": 1
+    },
+    "duel.canis.data.Heroes.Shared.Abilities.Gain1ActionSchemeAbility": {
+      "ActionsAmount": 1
+    },
+    "duel.canis.data.Heroes.Shared.Abilities.ModifyValueForDiscardedSubtypeAbility": {
+      "AttackDefenseValue": 1
+    },
+    "duel.canis.data.Heroes.Shared.Abilities.MomentousShiftAbility": {
+      "AttackDefenseValue": 5
+    },
+    "duel.canis.data.Heroes.Shared.Abilities.MoveCombatant2AfterAbility": {
+      "Move": 2
+    },
+    "duel.canis.data.Heroes.Shared.Abilities.MoveFighter2AfterAbility": {
+      "Move": 2
+    },
+    "duel.canis.data.Heroes.Shared.Abilities.MoveFighter3AfterAbility": {
+      "Move": 3
+    },
+    "duel.canis.data.Heroes.Shared.Abilities.MoveFighter4AfterAbility": {
+      "Move": 4
+    },
+    "duel.canis.data.Heroes.Shared.Abilities.MoveFighter5AfterAbility": {
+      "Move": 5
+    },
+    "duel.canis.data.Heroes.Shared.Abilities.MoveHero3SchemeAbility": {
+      "Move": 3
+    },
+    "duel.canis.data.Heroes.Shared.Abilities.PeekAfterAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.PreventDamageAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.ProphecyAbility": {
+      "DrawAmount": 4,
+      "DiscardAmount": 2
+    },
+    "duel.canis.data.Heroes.Shared.Abilities.Recover1SchemeAbility": {
+      "RecoverAmount": 1
+    },
+    "duel.canis.data.Heroes.Shared.Abilities.Recover2SchemeAbility": {
+      "RecoverAmount": 2
+    },
+    "duel.canis.data.Heroes.Shared.Abilities.RegroupAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.SpecialMoveSchemeAbility": {
+      "Move": 5
+    },
+    "duel.canis.data.Heroes.Shared.Abilities.TeleportAfterAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.ToggleSizeAfterAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.ToggleSizeSchemeAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.VictorDraw2Ability": {
+      "DrawAmount": 2
+    },
+    "duel.canis.data.Heroes.Shared.Abilities.VictoryMoveCombatant2Ability": {
+      "Move": 2
+    },
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.AdministerAidAbility": {},
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.ConfirmSuspicionAbility": {},
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.CounterpunchAbility": {
+      "DamageAmount": 2
+    },
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.DeduceStrategyAbility": {},
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.DiscardSchemeAbility": {
+      "DiscardAmount": 1
+    },
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.ElementaryAbility1": {},
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.ElementaryAbility2": {},
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.FixedPointChangingAgeAbility": {
+      "RecoverAmount": 1
+    },
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.LoserDraw2Ability": {
+      "DrawAmount": 2
+    },
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.MasterOfDisguiseAbility": {
+      "DamageAmount": 1
+    },
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.OpponentLoserDraw1Ability": {
+      "DrawAmount": 1
+    },
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.VictorPeekAbility": {},
+    "duel.canis.data.Heroes.Sinbad.Abilities.Damage2OpposingAfterAbility": {
+      "DamageAmount": 2
+    },
+    "duel.canis.data.Heroes.Sinbad.Abilities.Draw3SchemeAbility": {
+      "DrawAmount": 3
+    },
+    "duel.canis.data.Heroes.Sinbad.Abilities.RecallAllSubtypeAbility": {},
+    "duel.canis.data.Heroes.Sinbad.Abilities.Recover2AfterAbility": {
+      "RecoverAmount": 2
+    },
+    "duel.canis.data.Heroes.Sinbad.Abilities.VictoryMoveCombatant4Ability": {
+      "Move": 4
+    }
+  },
+  "abilityStaticBoolAttributes": {
+    "duel.canis.data.Heroes.Alice.Abilities.Damage2AdjacentAfterAbility": {},
+    "duel.canis.data.Heroes.Alice.Abilities.LookingGlassAbility": {},
+    "duel.canis.data.Heroes.Alice.Abilities.MillToBoostAbility": {},
+    "duel.canis.data.Heroes.Alice.Abilities.MoveFightersAfterAbility": {},
+    "duel.canis.data.Heroes.Alice.Abilities.SetValueVsHeroDuringAbility": {},
+    "duel.canis.data.Heroes.Alice.Abilities.VictorChooseDiscardAbility": {},
+    "duel.canis.data.Heroes.Beowulf.Abilities.AncientHeirloomAbility": {},
+    "duel.canis.data.Heroes.Beowulf.Abilities.EpicPoemAbility": {},
+    "duel.canis.data.Heroes.Beowulf.Abilities.EqualOfGrendelAbility": {},
+    "duel.canis.data.Heroes.Beowulf.Abilities.GainRageImmAbility": {},
+    "duel.canis.data.Heroes.Beowulf.Abilities.GoldenDrinkingHornAbility": {},
+    "duel.canis.data.Heroes.Beowulf.Abilities.HotForBattleAbility": {},
+    "duel.canis.data.Heroes.Beowulf.Abilities.LoserOpponentDraw2Ability": {},
+    "duel.canis.data.Heroes.Beowulf.Abilities.NoContestExpectethAbility": {},
+    "duel.canis.data.Heroes.Beowulf.Abilities.RemnantOfValorAbility": {},
+    "duel.canis.data.Heroes.Beowulf.Abilities.TheWarKingAbility": {},
+    "duel.canis.data.Heroes.Beowulf.Abilities.VigorAndCourageAbility": {},
+    "duel.canis.data.Heroes.Bigfoot.Abilities.DisengageAbility": {},
+    "duel.canis.data.Heroes.Bigfoot.Abilities.JackalopeHornsAbility": {},
+    "duel.canis.data.Heroes.Bigfoot.Abilities.SpecialMoveAfterAbility": {
+      "MovesThroughEnemies": true
+    },
+    "duel.canis.data.Heroes.Bigfoot.Abilities.VictorDamageAdjacentAbility": {},
+    "duel.canis.data.Heroes.BruceLee.Abilities.BeLikeWaterAbility": {},
+    "duel.canis.data.Heroes.BruceLee.Abilities.BringItOnAbility": {},
+    "duel.canis.data.Heroes.BruceLee.Abilities.Damage1OpposingAfterAbility": {},
+    "duel.canis.data.Heroes.BruceLee.Abilities.HighStraightAbility": {},
+    "duel.canis.data.Heroes.BruceLee.Abilities.HooWhaAbility": {},
+    "duel.canis.data.Heroes.BruceLee.Abilities.LittleDragonAbility": {},
+    "duel.canis.data.Heroes.BruceLee.Abilities.NunchakuAbility": {},
+    "duel.canis.data.Heroes.BruceLee.Abilities.OneInchPunchAbility": {},
+    "duel.canis.data.Heroes.BruceLee.Abilities.ShortLeadHookAbility": {},
+    "duel.canis.data.Heroes.BruceLee.Abilities.TasteOfBloodAbility": {},
+    "duel.canis.data.Heroes.Dracula.Abilities.BeastformAbility": {},
+    "duel.canis.data.Heroes.Dracula.Abilities.DoMyBiddingAbility": {},
+    "duel.canis.data.Heroes.Dracula.Abilities.FeedingFrenzyAbility": {},
+    "duel.canis.data.Heroes.Dracula.Abilities.LookIntoMyEyesAbility": {},
+    "duel.canis.data.Heroes.Dracula.Abilities.PlaceHeroSchemeAbility": {},
+    "duel.canis.data.Heroes.Dracula.Abilities.PreyUponAbility": {},
+    "duel.canis.data.Heroes.Dracula.Abilities.RaveningSeductionAbility": {},
+    "duel.canis.data.Heroes.Dracula.Abilities.ResurrectSisterSchemeAbility": {},
+    "duel.canis.data.Heroes.Dracula.Abilities.ThirstForSustenanceAbility": {},
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.ConfoundAbility": {},
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.CovertPreparationAbility": {},
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.Draw3AfterAbility": {},
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.DreamingOfRevengeAbility": {},
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.EmergeFromMistAbility": {},
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.ImpossibleToSeeAbility": {},
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.LurkingAbility": {},
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.MoveFighter1AfterAbility": {},
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.OpponentMoveFogAfterAbility": {},
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.PutOnTopAbility": {},
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.ReignOfTerrorAbility": {},
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.RollingFogAbility": {},
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.SlipAwayAbility": {},
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.StepLightlyAbility": {},
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.SurpriseAttackAbility": {},
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.VanishAbility1": {},
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.VanishAbility2": {},
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.VanishAbility3": {},
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.CalmingResearchAbility": {},
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.DualityOfManAbility1": {},
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.DualityOfManAbility2": {},
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.ForeverHydeAbility": {},
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.PlaceAfterAbility": {},
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.ScientificMethodAbility": {},
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.StrangeCaseAbility": {},
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.TPAndDamageSchemeAbility": {},
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.ToggleBecomeAfterAbility": {},
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.VictorRecoverAbility": {},
+    "duel.canis.data.Heroes.KingArthur.Abilities.LadyLakeAbility": {},
+    "duel.canis.data.Heroes.KingArthur.Abilities.MoveAllSchemeAbility": {},
+    "duel.canis.data.Heroes.KingArthur.Abilities.RestlessSpiritsAbility": {},
+    "duel.canis.data.Heroes.KingArthur.Abilities.TheHolyGrailAbility": {},
+    "duel.canis.data.Heroes.LittleRed.Abilities.AGrimmTaleAbility": {},
+    "duel.canis.data.Heroes.LittleRed.Abilities.BigEarsAbility": {},
+    "duel.canis.data.Heroes.LittleRed.Abilities.BigEyesAbility": {},
+    "duel.canis.data.Heroes.LittleRed.Abilities.BigMouthAbility": {},
+    "duel.canis.data.Heroes.LittleRed.Abilities.LargeHandsAbility": {},
+    "duel.canis.data.Heroes.LittleRed.Abilities.LongHaveISoughtYouAbility": {},
+    "duel.canis.data.Heroes.LittleRed.Abilities.NeverLeaveThePathAbility": {},
+    "duel.canis.data.Heroes.LittleRed.Abilities.OnceUponATimeAbility": {},
+    "duel.canis.data.Heroes.LittleRed.Abilities.StonesInTheBellyAbility": {},
+    "duel.canis.data.Heroes.LittleRed.Abilities.TheWolfsSkinAbility": {},
+    "duel.canis.data.Heroes.Medusa.Abilities.MoveSidekicksAfterAbility": {},
+    "duel.canis.data.Heroes.Medusa.Abilities.ResurrectHarpySchemeAbility": {},
+    "duel.canis.data.Heroes.Medusa.Abilities.SpecialWingedFrenzyAbility": {
+      "MovesThroughEnemies": true
+    },
+    "duel.canis.data.Heroes.Medusa.Abilities.VictorDamage8Ability": {},
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.AliShuffleFloatAbility": {},
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.ChampionOfWorldFloatAbility": {},
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.CloseAndClinchAbility": {},
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.Damage1AdjacentAfterAbility": {},
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.DefeatPeekAfterAbility": {},
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.FancyFootworkAbility": {},
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.HardToBeHumbleFloatAbility": {},
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.IfVictorAllOpponentsDiscardAbility": {},
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.JabAbility": {},
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.JabFloatAbility": {},
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.MoveFighterImmAbility": {},
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.RopeADopeFloatAbility": {},
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.StickAndMoveFloatAbility": {},
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.StrongerThanSkillAbility": {},
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.TheGreatestAbility": {},
+    "duel.canis.data.Heroes.RobinHood.Abilities.DisarmingShotAbility": {},
+    "duel.canis.data.Heroes.RobinHood.Abilities.IgnoreImmAbility": {},
+    "duel.canis.data.Heroes.RobinHood.Abilities.ResurrectAfterAbility": {},
+    "duel.canis.data.Heroes.RobinHood.Abilities.SnarkAbility": {},
+    "duel.canis.data.Heroes.RobinHood.Abilities.StealFromRichAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.AmbushAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.BoostAttackAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.CancelAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.Damage1AllAdjacentAfterAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.Damage2AnyRangeSchemeAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.Discard1AfterAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.Discard1RandomAfterAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.Draw1AfterAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.Draw1SchemeAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.Draw2AfterAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.Draw2SchemeAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.Gain1ActionAfterAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.Gain1ActionSchemeAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.ModifyValueForDiscardedSubtypeAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.MomentousShiftAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.MoveCombatant2AfterAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.MoveFighter2AfterAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.MoveFighter3AfterAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.MoveFighter4AfterAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.MoveFighter5AfterAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.MoveHero3SchemeAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.PeekAfterAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.PreventDamageAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.ProphecyAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.Recover1SchemeAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.Recover2SchemeAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.RegroupAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.SpecialMoveSchemeAbility": {
+      "MovesThroughEnemies": true
+    },
+    "duel.canis.data.Heroes.Shared.Abilities.TeleportAfterAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.ToggleSizeAfterAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.ToggleSizeSchemeAbility": {},
+    "duel.canis.data.Heroes.Shared.Abilities.VictorDraw2Ability": {},
+    "duel.canis.data.Heroes.Shared.Abilities.VictoryMoveCombatant2Ability": {},
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.AdministerAidAbility": {},
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.ConfirmSuspicionAbility": {},
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.CounterpunchAbility": {},
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.DeduceStrategyAbility": {},
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.DiscardSchemeAbility": {},
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.ElementaryAbility1": {},
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.ElementaryAbility2": {},
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.FixedPointChangingAgeAbility": {},
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.LoserDraw2Ability": {},
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.MasterOfDisguiseAbility": {},
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.OpponentLoserDraw1Ability": {},
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.VictorPeekAbility": {},
+    "duel.canis.data.Heroes.Sinbad.Abilities.Damage2OpposingAfterAbility": {},
+    "duel.canis.data.Heroes.Sinbad.Abilities.Draw3SchemeAbility": {},
+    "duel.canis.data.Heroes.Sinbad.Abilities.RecallAllSubtypeAbility": {},
+    "duel.canis.data.Heroes.Sinbad.Abilities.Recover2AfterAbility": {},
+    "duel.canis.data.Heroes.Sinbad.Abilities.VictoryMoveCombatant4Ability": {}
+  },
+  "sourceSha256": {
+    "card-ability-native-candidates.json": "a92bb35bcb0c27ed382472577829329ec96bb0fb0a090a295e2d0001387430c2",
+    "card-ability-pseudo-comparison.json": "623717e0a0b261de0d7f814ee39d11c5b38bb0dea9e09967462d3bc43565002d",
+    "ability-field-verification.json": "db99f8c86d1e4691bcb492f2bcd8bf133a2378d877189f60e23c1c4fe93a39f2",
+    "ability-script-type-references.json": "a332f90803724150e48ad4b8295663ae9b8dad8ffa058c4a3c2ada1c8e7e8bc6",
+    "abilities-initial-verification.json": "5a77ac526d4a4c53306d0668d998e0b74e2edd2c0c7c531c7512d3efec9ff6b7",
+    "abilities-expanded-verification.json": "06b4bea5e7fb034d1e4213d642cd1bb38a72c7a8abcbb049e07e86cd7fd61f57",
+    "abilities-alice-verification.json": "23078042f302a807b929a5227accb7160b4af9522c68d9fb75f9474dd87a85e8",
+    "abilities-alice-tail-verification.json": "aa588e7e95ee9e1f7fc54166545a3cf05c82f8ee58e1d35d85a02742c3ed6c6a",
+    "ability-native-int-candidates.json": "a63e13ea392bc876a0eadef40f718b716563e48e3d9926268fab72fccd568d75",
+    "ability-int-pseudo-comparison.json": "0dd9002b02b770e68399e8e6361544cb918ddc1d7fb55f2bf533ef29646fe930",
+    "static-attribute-fields.json": "d0db03177e414244a93c4c5e6fa64b373da27d46b023540cccb280720466d159",
+    "ability-native-bool-candidates.json": "416a06dc65c9ffee55bd1b26b5f88038629209c574c76bd0b67de9c2f9f2d54d",
+    "ability-bool-pseudo-comparison.json": "519a54bcfe81466cbdcfda3d23dc64f7b13b861060997461dabc699a4c7cf88f"
+  },
+  "abilityMetadataSha256": {
+    "duel.canis.data.Heroes.Alice.Abilities.Damage2AdjacentAfterAbility": "c4e274075e1f1bb327fa55a7ab7e31ce6731e29f1107c24af5e9418fba2e57a8",
+    "duel.canis.data.Heroes.Alice.Abilities.LookingGlassAbility": "4f8d550ba25de2024132d2c85780b1ea1bc5edf433ad2569d8246b8a1ffda5ae",
+    "duel.canis.data.Heroes.Alice.Abilities.MillToBoostAbility": "8f5e9ee14e400af0ce6fbaffb171bcf04f09512beea273744700d53fdc953008",
+    "duel.canis.data.Heroes.Alice.Abilities.MoveFightersAfterAbility": "039bc8567f1536da1b7083ced3ebb8df96843fca105caa36d63db0bdf131709b",
+    "duel.canis.data.Heroes.Alice.Abilities.SetValueVsHeroDuringAbility": "9ad75db2340542c282b0a8131d60b6ca566b5edec35b86941f8eb31be1914cea",
+    "duel.canis.data.Heroes.Alice.Abilities.VictorChooseDiscardAbility": "4a5afac4c13945dd78f47cea0957ba502d0ea50c717203450e247ae5ce7d5739",
+    "duel.canis.data.Heroes.Beowulf.Abilities.AncientHeirloomAbility": "9583e59ab15c193eb7965c64b58457e65969efbc3dfe3b8cbfd90a9af4eb03e5",
+    "duel.canis.data.Heroes.Beowulf.Abilities.EpicPoemAbility": "e7de21ec2f9a4885581c9651d36432a93221a157b3bcd49bac8a946e324830f3",
+    "duel.canis.data.Heroes.Beowulf.Abilities.EqualOfGrendelAbility": "1d3223f1e63a54dd3033a6717b4604cb372c201435484c02c11fcd0f78b0bdbe",
+    "duel.canis.data.Heroes.Beowulf.Abilities.GainRageImmAbility": "b94f2fa82b07dc3e8cd251e2846d08b33e8384d68d4aee3002b450db8b8be3e4",
+    "duel.canis.data.Heroes.Beowulf.Abilities.GoldenDrinkingHornAbility": "490e76f46fa7f156aac7e12d7246d8c4c691f5117cfaf7bd79cf4cb780ebec93",
+    "duel.canis.data.Heroes.Beowulf.Abilities.HotForBattleAbility": "fe66ad6f21091501ae5e7cdd6f79673e16edbd9666fd28c9d2c2840ef7ee1323",
+    "duel.canis.data.Heroes.Beowulf.Abilities.LoserOpponentDraw2Ability": "84f7682be4174baef2090ebd21b2d23a6f67ed72e4a0b5b6dba5c888c96e933d",
+    "duel.canis.data.Heroes.Beowulf.Abilities.NoContestExpectethAbility": "6c7c9de69097fcdae7b63929243af939ec39e8c80298e2cb67a9ad2a31fa426c",
+    "duel.canis.data.Heroes.Beowulf.Abilities.RemnantOfValorAbility": "c9ceddfbc76e8fda0677c871cf9e2e58eb4ac5e702643a611200be4e08d2c5d8",
+    "duel.canis.data.Heroes.Beowulf.Abilities.TheWarKingAbility": "26f30549cb83d2a8e91acf69192a511a518f419e0a52a039e9f934b5233a42fb",
+    "duel.canis.data.Heroes.Beowulf.Abilities.VigorAndCourageAbility": "97c56c625c4adaae76069aeae11a0355087d133f7cc5f5385af40dcf313990d2",
+    "duel.canis.data.Heroes.Bigfoot.Abilities.DisengageAbility": "ab3ecc778368b25339594f529195bd4ab306ec82fd65fdc5a3e76c626408fc82",
+    "duel.canis.data.Heroes.Bigfoot.Abilities.JackalopeHornsAbility": "6acac099a9e4da323b4439af8c26a1355bbe2fd5b5469797c0c2b6f44a3fd600",
+    "duel.canis.data.Heroes.Bigfoot.Abilities.SpecialMoveAfterAbility": "d1959f82894b624ab579e68107e4547f36db5c8607e94c09c13f5bf74336a77f",
+    "duel.canis.data.Heroes.Bigfoot.Abilities.VictorDamageAdjacentAbility": "ba036abb4cf575253c4d457953f2b6ea545a20a58aca5af1e284dc2c1a4bc3ec",
+    "duel.canis.data.Heroes.BruceLee.Abilities.BeLikeWaterAbility": "ece4efb7d8079153a4cd3ba8f1af74d2d8ddd9b5cd485e8e8b58b63ca313eb6c",
+    "duel.canis.data.Heroes.BruceLee.Abilities.BringItOnAbility": "b23808ac2322c219bb38a3883e2aae74fffe8d04f8b973fd3742adafbd409f6e",
+    "duel.canis.data.Heroes.BruceLee.Abilities.Damage1OpposingAfterAbility": "2854390c0368a8346157646e60bb71cc73204014924db32d19cd099d16e54aab",
+    "duel.canis.data.Heroes.BruceLee.Abilities.HighStraightAbility": "7e9a497e6afd7371da79c9a2fd55b2d76da3b04c7b7a326aae3f7c11f4e1bc2f",
+    "duel.canis.data.Heroes.BruceLee.Abilities.HooWhaAbility": "ea176dac31705d8866d50545a13a4c12d3a017ade287ad272a5f67a0220c346a",
+    "duel.canis.data.Heroes.BruceLee.Abilities.LittleDragonAbility": "48409ab9dd506606097c0a9aa377876946f9fca34ca7b8a5c154a546161e83ff",
+    "duel.canis.data.Heroes.BruceLee.Abilities.NunchakuAbility": "86cc92ef529f492177eb8582b37165d16a13cc0873b0be442724e4ccf86b814e",
+    "duel.canis.data.Heroes.BruceLee.Abilities.OneInchPunchAbility": "9b2b4c6b76e0931aee3721a018f984304c999ae56a35c07e25f89655651e0bec",
+    "duel.canis.data.Heroes.BruceLee.Abilities.ShortLeadHookAbility": "6764adea114ed74486772fd3e004c85c2568e4fbd1e5df7b8ac47421eea0c16d",
+    "duel.canis.data.Heroes.BruceLee.Abilities.TasteOfBloodAbility": "35e0eab79177f241b0fbc577645f4efd719fe7afb8ca589fb41cd88cb4a182f7",
+    "duel.canis.data.Heroes.Dracula.Abilities.BeastformAbility": "3258f5cf44755cdc0a192a5040d3b9b10309acff0bae0c6c7f8fc4804e6f079f",
+    "duel.canis.data.Heroes.Dracula.Abilities.DoMyBiddingAbility": "409304bfa030cf3bb71c3b7204723997575442e32bd578b2c841d4aab2b86904",
+    "duel.canis.data.Heroes.Dracula.Abilities.FeedingFrenzyAbility": "4c5fa78b01d01b27f847bf64a5b4ab972b66bb6439c4603d7830bb6d791044a5",
+    "duel.canis.data.Heroes.Dracula.Abilities.LookIntoMyEyesAbility": "f5835c637f8494f9da5d051d0a7bed0fbf66c8957b1bdd7b308da41875e43ef1",
+    "duel.canis.data.Heroes.Dracula.Abilities.PlaceHeroSchemeAbility": "de953b44da7aa44e0be0be82d4039e4999cac7fb086d72d3e75e12362c5f23dd",
+    "duel.canis.data.Heroes.Dracula.Abilities.PreyUponAbility": "1ad74f3ae53c0e7cddb1e623f8f31c51fd279602e1a1c67fdafc809ad9ff4ee7",
+    "duel.canis.data.Heroes.Dracula.Abilities.RaveningSeductionAbility": "b2571e2284a9f234d2dc2d9822eb89e6ad4e69ba75d57407cdd53988964d871a",
+    "duel.canis.data.Heroes.Dracula.Abilities.ResurrectSisterSchemeAbility": "d1b06e285d9b12455bb4148767c30a62c39f47cdee09e4c3b8e0a7e1596c9dec",
+    "duel.canis.data.Heroes.Dracula.Abilities.ThirstForSustenanceAbility": "afb2095eab56dc239f82852beda0ff43b536282c8a9efa6ac241c5c935f5e0c5",
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.ConfoundAbility": "32c568c7151beec0a34634bd39319e0f42850519a201ed141891754e76ae2e34",
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.CovertPreparationAbility": "8fa9a8b0c2f1b4051ea45f517aa48bde62af3c635faa994b2240455b03ccb3d0",
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.Draw3AfterAbility": "2fc18114141fcaf2779f5d79b5a411b46d1212ea31b4ca03afa63ae3d1db4ae7",
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.DreamingOfRevengeAbility": "5416ae9869ec71b66827d81b33f3dc0879c56ae409d5fede996d5c84e5e8765b",
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.EmergeFromMistAbility": "c0b818a1713f403851baf772b9e26069a322c7661007d4f125a11909f5aaf057",
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.ImpossibleToSeeAbility": "1d37bb517aba887ae18d8e3c28dfca252d77ee25c306ac6f2e6ab9989693c22f",
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.LurkingAbility": "211da04875799cb879954f02bb4a4622ad68418a5b8b66a0fc88c7c0797e6e55",
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.MoveFighter1AfterAbility": "8753cbb0fe2772eb33ca92093f8f5580985eb366b21375fce46737ff0b622e96",
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.OpponentMoveFogAfterAbility": "84483376906229c10c03d8d82b0be8cfdf0aa5c88a8f6640493875d2a910ca36",
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.PutOnTopAbility": "80f9ffb85f8d9e2fb5447d0f62fe3b246d20126ff753e2654b909663226e1f59",
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.ReignOfTerrorAbility": "f1fd40816c4851011f7c8297b13715f4cd6a7a6c3e35ecbf5287726001183e6a",
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.RollingFogAbility": "c54b0dd694d18abeb9d19d14a3efe2f1bc5541f56a70faf2f1514aa496b20f3c",
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.SlipAwayAbility": "dc35840d7d60d0b3aee668bb86ee0782776776c128f316bb163940a030806558",
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.StepLightlyAbility": "76074ef1a9a006a063de0d09c204a3dbadabce999cbcc6f1befe2dd5e20e6bc4",
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.SurpriseAttackAbility": "c03cdaf93e9efffd6dc65f5c79e040ff18ab87027c569973fe1167240759aade",
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.VanishAbility1": "4e51acaffb1c1f4279f32c246dabf776df3bc1de75984b94b867e3a666639cd9",
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.VanishAbility2": "2814e548913a9e11b698ec8642885dc92b7a4afa65b24ce0fd6b5354339822e6",
+    "duel.canis.data.Heroes.InvisibleMan.Abilities.VanishAbility3": "04d6e22463eb853326b513ef2c86154d57c6e0019a9e2c7bc86b760681e3c652",
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.CalmingResearchAbility": "c39db42a30cee33484ae8b5d4467cd2ad32ea198a3ef9fbe8ee204a49d4f2a6e",
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.DualityOfManAbility1": "ab1342a7805e0b3687f7748164b2f8ffe9e072976648a338266e61bd9325ccfc",
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.DualityOfManAbility2": "4ec0557646404e504019ee1116238fe44f25a09590351f34b233bc6192ca4e79",
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.ForeverHydeAbility": "5d78c1326c81701e13d71ab50382e406284225e0083e0bd54c8d87001181941e",
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.PlaceAfterAbility": "dfdd8f285dde52e24d7d10c7bb7f3333b092b1b4779b4dfcb896df04834e8c47",
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.ScientificMethodAbility": "07cc63a6e8383912dd60b269b8fb19e9c459b5b24490502fae578bfab5d5e947",
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.StrangeCaseAbility": "21047f09e8550e7d98d1725908b4c8b6ef039d46978bd5c5d0903e01374bacb6",
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.TPAndDamageSchemeAbility": "ddd622ebeb1536a7f58fb435f45ed012004dd1e4a0c155fbab1e7e0d7de74b46",
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.ToggleBecomeAfterAbility": "aab3365916e85d46cfc6726589e73f5dd68632e1e4e14533cfd880251af813a7",
+    "duel.canis.data.Heroes.JekyllAndHyde.Abilities.VictorRecoverAbility": "d693a335c1c162e0c27eabb5482b2d2e8c61fbdec68487b0f2ab2947560e0e1b",
+    "duel.canis.data.Heroes.KingArthur.Abilities.LadyLakeAbility": "670bc47f16ea7896dba1d6331afb08da304e6071a21335a6c6408d248e207833",
+    "duel.canis.data.Heroes.KingArthur.Abilities.MoveAllSchemeAbility": "cd7c3f9f6f2db3a14dcc200b8ddcd061525b4b7acc0455804e34e757aa8815ca",
+    "duel.canis.data.Heroes.KingArthur.Abilities.RestlessSpiritsAbility": "57a90489763bfa56548f3ec40881c42813e36ec63f073dbba733171635dd69a0",
+    "duel.canis.data.Heroes.KingArthur.Abilities.TheHolyGrailAbility": "45e9017e1d60fe1f53a9430b55bec9c66826341b50e293fe536e7d35bf25fd27",
+    "duel.canis.data.Heroes.LittleRed.Abilities.AGrimmTaleAbility": "a8938fb33bf20a073461d0be04344b06085b379639aa1b5cbdaa9398a9da599b",
+    "duel.canis.data.Heroes.LittleRed.Abilities.BigEarsAbility": "6ba143f6cfd602c629a5facc90dc6f39de625bfcc386991f3d9317949104ea95",
+    "duel.canis.data.Heroes.LittleRed.Abilities.BigEyesAbility": "449bf271879b639f030ac62150afb0001f5d3a9b4c02523df6ab209b0ca7ea94",
+    "duel.canis.data.Heroes.LittleRed.Abilities.BigMouthAbility": "e1dc7801bda238ee2c2a3c412b3cf84bba99db12f674dccb0d77e6f59adfd38b",
+    "duel.canis.data.Heroes.LittleRed.Abilities.LargeHandsAbility": "390f2cb501a7e0c87608c25c99dcbb63bc4f1fbe0e67dac3ff5e289a3c7a62ea",
+    "duel.canis.data.Heroes.LittleRed.Abilities.LongHaveISoughtYouAbility": "d703a9570c47026901a42770adca8bdb1dfbb67aed0155f4946e406a9ebe5d93",
+    "duel.canis.data.Heroes.LittleRed.Abilities.NeverLeaveThePathAbility": "a37ca791e89b0216a1af76afcb41c9676d981cad3874cb374b38d9a07068aa04",
+    "duel.canis.data.Heroes.LittleRed.Abilities.OnceUponATimeAbility": "2386d0bd906e31bea82a08df1b04e466478d0735e9ca04a8efea7611cd23d275",
+    "duel.canis.data.Heroes.LittleRed.Abilities.StonesInTheBellyAbility": "3220525fb326d9cbde4d09d4e586941fabd6501604394d57e0a1faaadeb9e786",
+    "duel.canis.data.Heroes.LittleRed.Abilities.TheWolfsSkinAbility": "d3a40f2afaad627bd053dfc63df1c0a98c835bdc59c2aa7eed2dc36fdd398de4",
+    "duel.canis.data.Heroes.Medusa.Abilities.MoveSidekicksAfterAbility": "8bc01bb906776bf853d9d6bc681d38d3feb65b85a64a3f3f855dd72b18f18e7c",
+    "duel.canis.data.Heroes.Medusa.Abilities.ResurrectHarpySchemeAbility": "e5adb8e03eab12c1bd86c9b43730a9452f99df42354852eff7e37bfa2db4688e",
+    "duel.canis.data.Heroes.Medusa.Abilities.SpecialWingedFrenzyAbility": "ff8a6862d873757236500bc94b05615623ed9e6d014125b8de073e1a0383727d",
+    "duel.canis.data.Heroes.Medusa.Abilities.VictorDamage8Ability": "e502facb5016e2755d314f57cdc244bdc40621b2b3d35ff6774cdb2db3f7174d",
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.AliShuffleFloatAbility": "6cabd02057c9a71324208ae36835a028bd2ca1791520c5e9546fadb04ccc1393",
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.ChampionOfWorldFloatAbility": "519b82f0a16e12271190786532b56fba279d555f4fb05ec3e85dec4e65028ce2",
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.CloseAndClinchAbility": "0ee75d0f9e6dcb158a432022ea4b876b8bc324542757937c722bc4e0e1eb9bf3",
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.Damage1AdjacentAfterAbility": "18ed343eeff549822f3cf0f1776eacdb266aa58d63ee502724c77c88fc881ee8",
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.DefeatPeekAfterAbility": "f30a33ef5f725a74490701b2263a4005f3f0cb352db0f55db46f611da5e0988a",
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.FancyFootworkAbility": "1e9cd8b39b146539b06ddad2000e1b0eb9904ef7b38be3bc11bf64386bc48c89",
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.HardToBeHumbleFloatAbility": "2c7de85b7b891b0130f95fb9dcf0a6553980c9a532b6dfe6c9adbe3ba516f235",
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.IfVictorAllOpponentsDiscardAbility": "9ac8b05e9b53e202c14fd68429664c4189c2b47f2af9cf25c558f8a45c02efbf",
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.JabAbility": "7aebb08c04d227e111f3be40c498891c6552cb516cdeb84d1e8c6e810835482f",
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.JabFloatAbility": "0737430a4471115fcb14a3a1831c22631be5eb24dbfde2c2f9ef048309c46c54",
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.MoveFighterImmAbility": "77bb7605df9fcd995c1a8b508bba1b9908573285d3a17b6e24d39088e45bc33b",
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.RopeADopeFloatAbility": "be1e182c37bae1b99125dbd7f8d23663b62bcbfce9a84a4edcd1865bc81bc95f",
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.StickAndMoveFloatAbility": "58b32683b739a8c0ae973f4fae2a0f0b037a104d434168bb877bab4d1d4517e5",
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.StrongerThanSkillAbility": "72332d9fea0600cad015cba29f2124c789c6dd8c422d781f3be334b6900b164a",
+    "duel.canis.data.Heroes.MuhammadAli.Abilities.TheGreatestAbility": "1a1db34432a7cc8ceb9767dff18c3bcefa9524afb0f83afb47d06cf343b1cad6",
+    "duel.canis.data.Heroes.RobinHood.Abilities.DisarmingShotAbility": "0bb2b43a0e46cd84101c1dbf22f13ff8182e4f31b9a6490aaa69b6113d80bad5",
+    "duel.canis.data.Heroes.RobinHood.Abilities.IgnoreImmAbility": "1090d8568c62d9d7aa73dfe99138bd1edc6ff4f47fee43cedc8cd707b4051f31",
+    "duel.canis.data.Heroes.RobinHood.Abilities.ResurrectAfterAbility": "6817bf88dd065c03f271cc7fe686db5139148012cc905804fba6b465d41130ed",
+    "duel.canis.data.Heroes.RobinHood.Abilities.SnarkAbility": "82f0e0f6afd88afeec0357e9939e2c43b9332a296d9710b738138eb4d2117f85",
+    "duel.canis.data.Heroes.RobinHood.Abilities.StealFromRichAbility": "febb57f1759b00804671c45beaa009775e6bd2338656f251c05e3e044df505a3",
+    "duel.canis.data.Heroes.Shared.Abilities.AmbushAbility": "032eceaace81e2d52cbdb23d3eeffab1c9b66294b7cb10821adf00a7b1a6e0a6",
+    "duel.canis.data.Heroes.Shared.Abilities.BoostAttackAbility": "f83f43763fb25127b767cf72da02b490bf30112e542a9cd132dc0838a34e062e",
+    "duel.canis.data.Heroes.Shared.Abilities.CancelAbility": "f1e833ce42e367c4c753a08505a6f0d01d41f38d66b8e3e327656bf275a29cb8",
+    "duel.canis.data.Heroes.Shared.Abilities.Damage1AllAdjacentAfterAbility": "f4553d97e9dfd2654687b7563ac38e410770f2b73843c71dbbf9d59c2fffcf8f",
+    "duel.canis.data.Heroes.Shared.Abilities.Damage2AnyRangeSchemeAbility": "8ab03c7fe30661bb7231bc981c6277ecaa2bd0d5140db81589bf95c56685267c",
+    "duel.canis.data.Heroes.Shared.Abilities.Discard1AfterAbility": "9fb71e798418dae72c83ef62973bb19e11516abd2d3edb8f8617e69561aca3ee",
+    "duel.canis.data.Heroes.Shared.Abilities.Discard1RandomAfterAbility": "5b563eea4b1f2b3e89a7964694647c27a514b44e91e95be515c272e8bba6d23e",
+    "duel.canis.data.Heroes.Shared.Abilities.Draw1AfterAbility": "9b156a08059d57cc5ef0d6fafadf5422b8a5c9853dd577ed7a2d94e6ee0ff2b4",
+    "duel.canis.data.Heroes.Shared.Abilities.Draw1SchemeAbility": "efa8d148cb3aa169f95dd72b37ac947d9cc4af893bdfc7ac3e8a91c609e9f29e",
+    "duel.canis.data.Heroes.Shared.Abilities.Draw2AfterAbility": "c462cf7b8c5ab1cce3ea94c752ba1578fde127f049cb30aeadb3710c9d96403d",
+    "duel.canis.data.Heroes.Shared.Abilities.Draw2SchemeAbility": "6b8aae06a12335366152206215c2019d5fe8959bf51a7426d295c7f97c0456f4",
+    "duel.canis.data.Heroes.Shared.Abilities.Gain1ActionAfterAbility": "4bcc4a7599f40c3988da8ce5ef2cb719b2544c4f4e299766f0da935506838086",
+    "duel.canis.data.Heroes.Shared.Abilities.Gain1ActionSchemeAbility": "bec636531d408c33048809011eeb319b1d2ef3da17e1400799a469fa7c094633",
+    "duel.canis.data.Heroes.Shared.Abilities.ModifyValueForDiscardedSubtypeAbility": "dfd221a1ca503a53d31f8c435e36a44e446ccacab31d02ac63c2caf1e34538df",
+    "duel.canis.data.Heroes.Shared.Abilities.MomentousShiftAbility": "b9faa9ada69eb25d360b15dfb2eb1756f8cf14c2fcbc80f7fada0255dce215ea",
+    "duel.canis.data.Heroes.Shared.Abilities.MoveCombatant2AfterAbility": "7ce28f6989cfc3871d9aca5406482ef6f5e6d728678c2952d751aaf6f563837a",
+    "duel.canis.data.Heroes.Shared.Abilities.MoveFighter2AfterAbility": "42e6b58216ecfe4023a2ad03c616fdeca90bf19021f0cde6c711d7196b8395b5",
+    "duel.canis.data.Heroes.Shared.Abilities.MoveFighter3AfterAbility": "788ff4e74838a1e7d1071118599aa113540ad3a676eb10587769675503342996",
+    "duel.canis.data.Heroes.Shared.Abilities.MoveFighter4AfterAbility": "4dd09ce235a6026b2dc0946685bcfd433a56d93906d5e5f841ee5ab16eaf86d6",
+    "duel.canis.data.Heroes.Shared.Abilities.MoveFighter5AfterAbility": "6ab9ef967b7ca4b021efc65399f60332f730663b8b46ca9974ee344e8d2d855e",
+    "duel.canis.data.Heroes.Shared.Abilities.MoveHero3SchemeAbility": "e6541de59874c9d6735481f8441ddfe5525947f14f413f32e4d5a542e498b4a5",
+    "duel.canis.data.Heroes.Shared.Abilities.PeekAfterAbility": "64790fb093b8a5876180fa6504db7af14197a7ee8d374c18367409e4899e5389",
+    "duel.canis.data.Heroes.Shared.Abilities.PreventDamageAbility": "4d55ab3d9c41c825e1fd4e53e81fe4cac7029c25b27ded9116213b708e7f947c",
+    "duel.canis.data.Heroes.Shared.Abilities.ProphecyAbility": "4a3659c0521a6bf6ec7da1d3cafe3d1c3a55dc36b3ff0c72b17e8b8286fcf6d6",
+    "duel.canis.data.Heroes.Shared.Abilities.Recover1SchemeAbility": "d8f2855e5080425b9371742ba147d5001af29fd75e736213796e898c7f1ae8b4",
+    "duel.canis.data.Heroes.Shared.Abilities.Recover2SchemeAbility": "5b1e2e8e8a83d568b20c0ff78b4e0501ddd5aedf20668018b6ebc35022648afb",
+    "duel.canis.data.Heroes.Shared.Abilities.RegroupAbility": "e611e36061a6a07086a51c304dec787f49b8a1e69c79da8932c7c32ab9248270",
+    "duel.canis.data.Heroes.Shared.Abilities.SpecialMoveSchemeAbility": "dc67a214c109119e4f5c0910f320004fe202fff491b26b93ac22e4a4be5acc8e",
+    "duel.canis.data.Heroes.Shared.Abilities.TeleportAfterAbility": "6732a44c3e545fa8c687d82efa7f6ff0a74045eceebb29f46406e8337cef9418",
+    "duel.canis.data.Heroes.Shared.Abilities.ToggleSizeAfterAbility": "943747af4eaa6e1c569baaa48902666b1046169b9f4a8dcfcfbcc475965c87b4",
+    "duel.canis.data.Heroes.Shared.Abilities.ToggleSizeSchemeAbility": "1a49552c06134dffda7e26e88f05205613c08c7303dc06ee03cca5cd5882dc8c",
+    "duel.canis.data.Heroes.Shared.Abilities.VictorDraw2Ability": "e67ddbb4f5ccaefaab81ad9f4d9c640969a7f56540645442c4132fe61600e75b",
+    "duel.canis.data.Heroes.Shared.Abilities.VictoryMoveCombatant2Ability": "4e22c5524bde99aa5e7e364e121a226382bace014e16b357298f3e76a3104f24",
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.AdministerAidAbility": "09229b399d9109e62f18ef6d01224d5dd717419acabe3793e2bc50193bcf7d35",
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.ConfirmSuspicionAbility": "4624dc5b2dd63a0fb54b02b03db9134ce23355f6de17a0d7bb10caea699afcfa",
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.CounterpunchAbility": "ce06be195c5dc692e9b7e8be31c2762d8e8178b24f4636f66114da3dca297b58",
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.DeduceStrategyAbility": "ecf2d55b5f4c94f96110b2f4db6b0d3e98d94edb8d2357d7b77fe0f205d4e7a1",
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.DiscardSchemeAbility": "5b3bf9101bacd3ed3481dfb591f30947b30b2b8f1a933470c7b622a94a8f9911",
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.ElementaryAbility1": "3642a6052fe74b2ce0c68fe5775a78d78a1f685419bbb59866002b3bfd9859bd",
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.ElementaryAbility2": "8269b8590763caf3af5b71defa154cd49eb17bb657cc521949c5daf4ce1da453",
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.FixedPointChangingAgeAbility": "4d8b02894e993aca2edf64cebe8ae2677c6cb9a789ca7f21a4fed904e2dfde93",
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.LoserDraw2Ability": "ea40b6a2f8efd35a777d29e1e0390a039038d12cc012f66e715934946f89dffb",
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.MasterOfDisguiseAbility": "05a033ee6d1137d6f0c07866d2afbbac5ad79e4e23396832676d69ea8cdcad84",
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.OpponentLoserDraw1Ability": "ca080d3ab2e1dee708df826724d3ca53da06e3fa18e195af3c281fd666ed90dd",
+    "duel.canis.data.Heroes.SherlockHolmes.Abilities.VictorPeekAbility": "0f77f3ab8ad735bf8a9c2b5077abafb92882d0550ea5ace2dd1c9c4b9f0ad32d",
+    "duel.canis.data.Heroes.Sinbad.Abilities.Damage2OpposingAfterAbility": "af02fb42bae434cfaccaf11086338f0c01fa1773df470b61d8c7607c4a40b3aa",
+    "duel.canis.data.Heroes.Sinbad.Abilities.Draw3SchemeAbility": "2a64f2ad6ce0ef5267873b27c45b4fb58745b622279c4b1890cf29c463fbc45a",
+    "duel.canis.data.Heroes.Sinbad.Abilities.RecallAllSubtypeAbility": "4ceee0435ccd5cf55e825d729f73564bc865c8560abccc619e79d5a7ce50e035",
+    "duel.canis.data.Heroes.Sinbad.Abilities.Recover2AfterAbility": "6b664c4b2bb6debbe02f1dd3066dff9996e6dd63126b4107d80c4cfd9bddc2c8",
+    "duel.canis.data.Heroes.Sinbad.Abilities.VictoryMoveCombatant4Ability": "a772639db3fa2b76513e7da017b9b8b510c8c207a74bc5a49a7223a8b4bad936"
+  }
+}

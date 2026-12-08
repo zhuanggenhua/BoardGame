@@ -1,0 +1,98 @@
+{
+  "scope": "仅原棋盘构造函数显式设置 true 的线段；其他情况不作推断。",
+  "boards": [
+    {
+      "board": "Yukon",
+      "explicitTrue": []
+    },
+    {
+      "board": "TsingShanMonastery",
+      "explicitTrue": []
+    },
+    {
+      "board": "ThrillaInManila",
+      "explicitTrue": []
+    },
+    {
+      "board": "TWrecks",
+      "explicitTrue": []
+    },
+    {
+      "board": "SplashPaddock",
+      "explicitTrue": []
+    },
+    {
+      "board": "Soho",
+      "explicitTrue": []
+    },
+    {
+      "board": "SherwoodForest",
+      "explicitTrue": []
+    },
+    {
+      "board": "Sarpedon",
+      "explicitTrue": []
+    },
+    {
+      "board": "Heorot",
+      "explicitTrue": []
+    },
+    {
+      "board": "BaskervilleManor",
+      "explicitTrue": [
+        {
+          "edge": [
+            1,
+            9
+          ],
+          "lineCallsite": "0x3977104",
+          "value": true
+        },
+        {
+          "edge": [
+            1,
+            20
+          ],
+          "lineCallsite": "0x3977170",
+          "value": true
+        },
+        {
+          "edge": [
+            1,
+            25
+          ],
+          "lineCallsite": "0x39771dc",
+          "value": true
+        },
+        {
+          "edge": [
+            9,
+            20
+          ],
+          "lineCallsite": "0x39776a8",
+          "value": true
+        },
+        {
+          "edge": [
+            9,
+            25
+          ],
+          "lineCallsite": "0x3977714",
+          "value": true
+        },
+        {
+          "edge": [
+            20,
+            25
+          ],
+          "lineCallsite": "0x3977d70",
+          "value": true
+        }
+      ]
+    },
+    {
+      "board": "Marmoreal",
+      "explicitTrue": []
+    }
+  ]
+}

@@ -64,39 +64,39 @@ const assertString = (value, label) => {
     }
 };
 
-export const assertChineseDescription = (description, index, sourceLabel = 'E2E 证据索引', { maxLength = null } = {}) => {
-    assertString(description, `第 ${index + 1} 条媒体的 description`);
+export const assertChineseDescription = (description, index, sourceLabel = 'E2E 证据索引', { maxLength = null, minChineseChars = 4, fieldName = 'description' } = {}) => {
+    assertString(description, `第 ${index + 1} 条媒体的 ${fieldName}`);
     const trimmed = description.trim();
     const chineseCount = trimmed.match(CHINESE_CHARACTERS)?.length ?? 0;
-    if (chineseCount < 4) {
-        throw new Error(`${sourceLabel}第 ${index + 1} 条 description 必须用中文描述画面（至少 4 个中文字符）`);
+    if (chineseCount < minChineseChars) {
+        throw new Error(`${sourceLabel}第 ${index + 1} 条 ${fieldName} 必须用中文描述画面（至少 ${minChineseChars} 个中文字符）`);
     }
     if (VERBOSE_PREFIX_PATTERN.test(trimmed)) {
-        throw new Error(`${sourceLabel}第 ${index + 1} 条 description 不得包含“当前工作稿/交互状态X：”等模板前缀: ${trimmed}`);
+        throw new Error(`${sourceLabel}第 ${index + 1} 条 ${fieldName} 不得包含“当前工作稿/交互状态X：”等模板前缀: ${trimmed}`);
     }
     const charLength = [...trimmed].length;
     if (maxLength !== null && charLength > maxLength) {
-        throw new Error(`${sourceLabel}第 ${index + 1} 条 description 过长（${charLength} > ${maxLength} 字），请精简为一句画面说明: ${trimmed}`);
+        throw new Error(`${sourceLabel}第 ${index + 1} 条 ${fieldName} 过长（${charLength} > ${maxLength} 字），请精简为一句画面说明: ${trimmed}`);
     }
     const asciiTokens = trimmed.match(ASCII_TOKEN_PATTERN) ?? [];
     let asciiLetterCount = 0;
     for (const token of asciiTokens) {
         if (MEDIA_FILENAME_SUFFIX.test(token) || token.includes('/') || token.includes('_') || /[A-Za-z0-9]+-[A-Za-z0-9-]+/.test(token)) {
-            throw new Error(`${sourceLabel}第 ${index + 1} 条 description 不得包含文件名或技术标识: ${trimmed}`);
+            throw new Error(`${sourceLabel}第 ${index + 1} 条 ${fieldName} 不得包含文件名或技术标识: ${trimmed}`);
         }
         if (FORBIDDEN_ENGLISH_PROSE_WORDS.has(token.toLowerCase()) || !ALLOWED_PROPER_NOUN_PATTERN.test(token)) {
-            throw new Error(`${sourceLabel}第 ${index + 1} 条 description 必须使用中文描述，仅只允许专有名词或大写缩写: ${trimmed}`);
+            throw new Error(`${sourceLabel}第 ${index + 1} 条 ${fieldName} 必须使用中文描述，仅只允许专有名词或大写缩写: ${trimmed}`);
         }
         asciiLetterCount += token.replace(/[^A-Za-z]/g, '').length;
     }
     if (asciiLetterCount > chineseCount) {
-        throw new Error(`${sourceLabel}第 ${index + 1} 条 description 必须用中文主导描述画面: ${trimmed}`);
+        throw new Error(`${sourceLabel}第 ${index + 1} 条 ${fieldName} 必须用中文主导描述画面: ${trimmed}`);
     }
     if (GENERIC_DESCRIPTIONS.has(trimmed)) {
-        throw new Error(`${sourceLabel}第 ${index + 1} 条 description 不能是泛化说明: ${trimmed}`);
+        throw new Error(`${sourceLabel}第 ${index + 1} 条 ${fieldName} 不能是泛化说明: ${trimmed}`);
     }
     if (trimmed.includes('\n') || trimmed.includes('\r')) {
-        throw new Error(`${sourceLabel}第 ${index + 1} 条 description 必须是一句话`);
+        throw new Error(`${sourceLabel}第 ${index + 1} 条 ${fieldName} 必须是一句话`);
     }
 };
 
@@ -653,6 +653,10 @@ export const validateE2EImageIndex = ({ manifest, manifestPath, imagePaths = [],
         for (const field of REQUIRED_FIELDS) assertString(entry?.[field], `第 ${entryIndex + 1} 条媒体的 ${field}`);
         assertChineseDescription(entry.description, entryIndex, 'E2E 证据索引', {
             maxLength: isVideoMediaPath(entry.path) ? null : MAX_STATIC_DESCRIPTION_LENGTH,
+        });
+        assertChineseDescription(entry.label ?? entry.title ?? entry.transition, entryIndex, 'E2E 证据索引', {
+            minChineseChars: 2,
+            fieldName: entry.label ? 'label' : entry.title ? 'title' : 'transition',
         });
         if (entry.effectReference !== undefined) assertString(entry.effectReference, `第 ${entryIndex + 1} 条媒体的 effectReference`);
         if (visualOnly && entry.stage !== '独立代表态') throw new Error('纯视觉媒体必须明确为独立代表态');

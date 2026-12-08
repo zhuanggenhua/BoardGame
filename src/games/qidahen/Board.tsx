@@ -46,6 +46,7 @@ import { QidahenBattleArena } from './ui/QidahenBattleArena';
 import { QidahenDispatchRoster } from './ui/QidahenDispatchRoster';
 import { QidahenArmyStackFaces } from './ui/QidahenArmyBlock';
 import { QidahenBattleReport } from './ui/QidahenBattleReport';
+import { QidahenPostBattleReportPanel } from './ui/QidahenPostBattleReportPanel';
 import { useQidahenBattlePresentation } from './ui/useQidahenBattlePresentation';
 import { OptimizedImage } from '../../components/common/media/OptimizedImage';
 import { getCardAtlasSource } from '../../components/common/media/cardAtlasRegistry';
@@ -734,15 +735,6 @@ const getQidahenForegroundActionChoice = (
     return null;
 };
 
-const normalizeQidahenBattleRollSummary = (summary?: string | null): string | null => {
-    if (!summary) {
-        return null;
-    }
-    return summary
-        .replace(/^[^：]+：/, '掷骰结果：')
-        .replace(/。$/, '');
-};
-
 const getQidahenFriendlyPendingTargetTitle = (pendingTargetAction: QidahenCore['pendingTargetAction']): string => {
     if (!pendingTargetAction) {
         return '';
@@ -785,12 +777,6 @@ const getQidahenFriendlyPendingChoiceLabel = (choice: { id: string; label: strin
     }
     return choice.label;
 };
-
-const getQidahenFriendlyPostBattleTitle = (postBattleSelection: QidahenPostBattleSelection): string => (
-    postBattleSelection.targetKind === 'siege-attacker'
-        ? '解围后进驻'
-        : '战后选择'
-);
 
 const describeAnnularSlice = (center: number, innerRadius: number, outerRadius: number, startAngle: number, endAngle: number) => {
     const outerStart = polarToPoint(center, outerRadius, startAngle);
@@ -3901,21 +3887,7 @@ const ActionsZone: React.FC<{
     const selectedInternalDispatchCandidate = internalDispatchSelection?.candidates.find(
         (candidate) => candidate.id === selectedInternalDispatchChoiceId,
     ) ?? null;
-    const postBattleSelectionKey = postBattleSelection
-        ? `${postBattleSelection.actionId}:${postBattleSelection.targetRuntimeRegionId}`
-        : null;
     const expandedSelectionPanel = postBattleSelection != null;
-    const [postBattleMode, setPostBattleMode] = React.useState<NonNullable<QidahenCore['postBattleSelection']>['choices'][number]['mode'] | null>(null);
-    const [draftPostBattleChoiceId, setDraftPostBattleChoiceId] = React.useState<string | null>(null);
-    const postBattleModeChoices = postBattleMode
-        ? postBattleSelection?.choices.filter((choice) => choice.mode === postBattleMode) ?? []
-        : [];
-    const draftPostBattleChoice = postBattleSelection?.choices.find((choice) => choice.id === draftPostBattleChoiceId) ?? null;
-
-    React.useEffect(() => {
-        setPostBattleMode(null);
-        setDraftPostBattleChoiceId(null);
-    }, [postBattleSelectionKey, postBattleSelection]);
     const factionStageActiveSelection = core.gaoDiDispatchSelection != null
         || internalDispatchSelection != null
         || recruitSelection != null
@@ -4787,132 +4759,9 @@ const ActionsZone: React.FC<{
                     )}
                 </div>
             ) : null}
-            {postBattleSelection && !battlePresentation.active ? (
-                <div
-                    className="mt-2 rounded-[8px] border px-3.5 py-3 text-[14px] font-black leading-6"
-                    data-testid="qidahen-post-battle-selection"
-                    style={{ borderColor: UI_STYLE.goldRimSoft, background: UI_SURFACE.ebonyDrawer, color: UI_STYLE.mapIvory, boxShadow: '0 12px 26px rgba(10,6,3,0.46), inset 0 1px 0 rgba(255,236,196,0.14)' }}
-                >
-                    <div className="text-[16px] text-[#fff3d6]" data-tutorial-id="qidahen-post-battle-result-header" data-testid="qidahen-post-battle-result-header">
-                        {getQidahenFriendlyPostBattleTitle(postBattleSelection)} · {postBattleSelection.sourceRegionName} → {postBattleSelection.targetRegionName}
-                        <span className="sr-only">{postBattleSelection.title}</span>
-                    </div>
-                    {postBattleSelection.battleRollSummary && !postBattleSelection.battleRolls ? (
-                        <div className="mt-1 text-[13px]" style={{ color: '#ffe5b3' }} data-testid="qidahen-post-battle-roll-summary">
-                            {normalizeQidahenBattleRollSummary(postBattleSelection.battleRollSummary)}
-                        </div>
-                    ) : null}
-                    <div className="mt-1 text-[13px] font-semibold" style={{ color: '#e6cf9f' }} data-testid="qidahen-post-battle-result-summary">
-                        {postBattleSelection.summary}
-                    </div>
-                    {postBattleMode == null ? (
-                        <div className="mt-3 grid grid-cols-3 gap-2" data-testid="qidahen-post-battle-mode-selection">
-                            {(['occupy', 'besiege', 'withdraw'] as const).map((mode) => {
-                                const choiceCount = postBattleSelection.choices.filter((choice) => choice.mode === mode).length;
-                                if (choiceCount === 0) {
-                                    return null;
-                                }
-                                const label = mode === 'occupy'
-                                    ? t('board.actions.postBattle.modeOccupy', { defaultValue: '占领' })
-                                    : mode === 'besiege'
-                                        ? t('board.actions.postBattle.modeBesiege', { defaultValue: '围城' })
-                                        : t('board.actions.postBattle.modeWithdraw', { defaultValue: '撤回' });
-                                return (
-                                    <button
-                                        key={mode}
-                                        type="button"
-                                        data-testid={`qidahen-post-battle-mode-${mode}`}
-                                        data-tutorial-id={mode === 'besiege' ? 'qidahen-post-battle-choice-entry' : undefined}
-                                        className="min-h-[46px] rounded-[5px] border px-3 py-2 text-[13px] font-black transition hover:brightness-105"
-                                        onClick={() => setPostBattleMode(mode)}
-                                        style={{ borderColor: '#b59b73', background: UI_SURFACE.parchmentOption, color: UI_STYLE.ink }}
-                                    >
-                                        <span className="block">{label}</span>
-                                    </button>
-                                );
-                            })}
-                        </div>
-                    ) : (
-                        <div className="mt-3" data-testid={`qidahen-post-battle-mode-options-${postBattleMode}`}>
-                            <div className="mb-2 flex items-center justify-between gap-3">
-                                <div className="text-[14px]" style={{ color: UI_STYLE.mapGold }}>
-                                    {postBattleMode === 'occupy'
-                                        ? t('board.actions.postBattle.occupyTitle', { defaultValue: '占领方式' })
-                                        : postBattleMode === 'besiege'
-                                            ? t('board.actions.postBattle.besiegeTitle', { defaultValue: '围城方式' })
-                                            : t('board.actions.postBattle.withdrawTitle', { defaultValue: '撤回路线' })}
-                                </div>
-                                <button
-                                    type="button"
-                                    className="min-h-[40px] rounded-[5px] border px-3 text-[13px] font-bold transition hover:brightness-110"
-                                    onClick={() => {
-                                        setPostBattleMode(null);
-                                        setDraftPostBattleChoiceId(null);
-                                    }}
-                                    style={{ borderColor: UI_STYLE.goldRimSoft, background: UI_SURFACE.ghostBronzeBtn, color: UI_STYLE.mapIvory }}
-                                >
-                                    {t('board.actions.postBattle.back', { defaultValue: '返回' })}
-                                </button>
-                            </div>
-                            <div
-                                className="mb-2 text-[13px] leading-4"
-                                data-testid="qidahen-post-battle-scroll-hint"
-                                style={{ color: '#e6cf9f' }}
-                            >
-                                {t('board.actions.postBattle.scrollHint', { defaultValue: '滚动列表查看全部选项。' })}
-                            </div>
-                            <div
-                                className="flex max-h-[640px] flex-col gap-2 overflow-y-auto pr-1"
-                                data-testid="qidahen-post-battle-choice-list"
-                            >
-                                {postBattleModeChoices.map((choice) => {
-                                    const selected = choice.id === draftPostBattleChoiceId;
-                                    return (
-                                        <button
-                                            key={choice.id}
-                                            type="button"
-                                            aria-pressed={selected}
-                                            data-testid={`qidahen-post-battle-choice-${choice.id}`}
-                                            data-tutorial-id={choice.id === 'besiege' ? 'qidahen-post-battle-choice-entry' : undefined}
-                                            className="inline-flex min-h-[50px] shrink-0 items-start justify-between gap-3 rounded-[5px] border px-3 py-2 text-left text-[14px] font-black transition hover:brightness-105"
-                                            onClick={() => setDraftPostBattleChoiceId(choice.id)}
-                                            style={{
-                                                borderColor: selected ? UI_STYLE.cinnabarBright : '#b59b73',
-                                                background: selected ? UI_SURFACE.parchmentOptionSelected : UI_SURFACE.parchmentOption,
-                                                color: UI_STYLE.ink,
-                                            }}
-                                        >
-                                            <span className="min-w-0">
-                                                <span className="block text-[14px]">{choice.label}</span>
-                                                <span className="mt-0.5 block text-[13px] font-semibold" style={{ color: UI_STYLE.mutedInk }}>
-                                                    {choice.detail}
-                                                </span>
-                                            </span>
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                            <button
-                                type="button"
-                                data-testid="qidahen-post-battle-confirm"
-                                disabled={!draftPostBattleChoice || !(isTutorialCommandAllowed?.(INTERACTION_COMMANDS.RESPOND, draftPostBattleChoice.id) ?? true)}
-                                className="mt-3 min-h-[44px] w-full rounded-[5px] border px-4 text-[14px] font-black transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
-                                onClick={() => {
-                                    if (draftPostBattleChoice) {
-                                        onResolvePostBattleDecision(draftPostBattleChoice.id);
-                                    }
-                            }}
-                            style={{ borderColor: UI_STYLE.cinnabarRim, background: UI_SURFACE.cinnabarCta, color: '#fff6e2', boxShadow: '0 4px 12px rgba(10,5,2,0.4)' }}
-                        >
-                                {t('board.actions.postBattle.confirm', { defaultValue: '确认战后处理' })}
-                            </button>
-                        </div>
-                    )}
-                    {postBattleSelection.battleRolls && postBattleMode == null ? (
-                        <QidahenBattleReport battleRolls={postBattleSelection.battleRolls} />
-                    ) : null}
-                </div>
-            ) : null}
+            {postBattleSelection && !battlePresentation.active ? <QidahenPostBattleReportPanel
+                selection={postBattleSelection} attackerName={core.factions[postBattleSelection.attackerFactionId].name}
+                onResolve={onResolvePostBattleDecision} isAllowed={choiceId => isTutorialCommandAllowed?.(INTERACTION_COMMANDS.RESPOND, choiceId) ?? true} /> : null}
             </div>
             {showActionRail ? (
                 <div
@@ -7236,7 +7085,10 @@ export const QidahenBoard: React.FC<Props> = ({ G, dispatch, locale, playerID, i
                 onPreviewActionFromHandCard={previewActionFromHandCard}
                 onMagnifyCard={setMagnifyTarget}
             />
-            <EndgameOverlay {...endgameProps} />
+            <EndgameOverlay
+                {...endgameProps}
+                collapsedBarClassName="justify-center top-[max(3.75rem,calc(var(--safe-area-top,0px)+3.75rem))] px-4"
+            />
             <QidahenCardMagnifyOverlay target={magnifyTarget} locale={locale} onClose={() => setMagnifyTarget(null)} />
             {debugPanel}
                     </>

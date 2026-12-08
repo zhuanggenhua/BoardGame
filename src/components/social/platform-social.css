@@ -1,0 +1,30 @@
+html[data-home-entry-style="modern"] [data-platform-dialog="social"] .platform-chat-bubble {
+    color: var(--platform-ui-text); background: var(--platform-ui-input); border: 1px solid var(--platform-ui-control-border); border-radius: 3px;
+}
+html[data-home-entry-style="modern"] [data-platform-dialog="social"] .platform-chat-bubble[data-chat-own] {
+    color: var(--platform-ui-ink); background: var(--platform-ui-lime); border-color: var(--platform-ui-frame);
+}
+html[data-home-entry-style="modern"] [data-platform-dialog="social"] .platform-chat-compose { background: var(--platform-ui-surface); border-color: var(--platform-ui-control-border); }
+html[data-home-entry-style="modern"] [data-platform-dialog="social"] .platform-chat-compose input { color: var(--platform-ui-text); background: var(--platform-ui-input); border-color: var(--platform-ui-control-border); border-radius: 3px; }
+html[data-home-entry-style="modern"] [data-platform-dialog="social"] .platform-chat-compose button { color: var(--platform-ui-ink); background: var(--platform-ui-lime); border: 1px solid var(--platform-ui-frame); border-radius: 3px; }
+html[data-home-entry-style="modern"] [data-platform-dialog="social"] .platform-notification-card { color: var(--platform-ui-text); background: var(--platform-ui-surface); border: 1px solid var(--platform-ui-control-border); border-radius: 3px; box-shadow: var(--platform-ui-shadow); }
+html[data-home-entry-style="modern"] [data-platform-dialog="social"] .platform-notification-stripe { display: none; }
+html[data-home-entry-style="modern"] [data-platform-dialog="social"] .platform-notification-pin { color: var(--platform-ui-ink); background: var(--platform-ui-lime); border: 1px solid var(--platform-ui-frame); border-radius: 3px; }
+html[data-home-entry-style="modern"] [data-platform-dialog="social"] .platform-friend-list button.platform-friend-row:hover {
+    background-color: var(--platform-ui-hover);
+    border-radius: 3px;
+}
+html[data-home-entry-style="modern"] [data-platform-dialog="social"] .platform-friend-list button[aria-pressed="true"],
+html[data-home-entry-style="modern"] [data-platform-dialog="social"] .platform-friend-list button.platform-friend-row[aria-current="true"],
+html[data-home-entry-style="modern"] [data-platform-dialog="social"] .platform-friend-list button.platform-friend-row[aria-current="true"]:hover {
+    color: var(--platform-ui-ink);
+    background: var(--platform-ui-lime);
+    background-color: var(--platform-ui-lime);
+    border: 1px solid var(--platform-ui-frame);
+    border-radius: 3px;
+}
+html[data-home-entry-style="modern"] [data-platform-dialog="social"] .platform-friend-list button.platform-friend-row[aria-current="true"] :is(.text-parchment-base-text,.text-parchment-light-text) { color: var(--platform-ui-ink); }
+html[data-home-entry-style="modern"] [data-platform-dialog="social"] .platform-friend-list .bg-indigo-100 { color: var(--platform-ui-ink); background: var(--platform-ui-lime); }
+html[data-home-entry-style="modern"] [data-platform-dialog="social"] .platform-friend-list input { color: var(--platform-ui-text); background: var(--platform-ui-input); border-color: var(--platform-ui-control-border); }
+html[data-home-entry-style="modern"] [data-platform-dialog="social"] .platform-friend-list .bg-white { color:var(--platform-ui-text); background:var(--platform-ui-surface); border-color:var(--platform-ui-control-border); }
+html[data-home-entry-style="modern"] [data-platform-dialog="social"] .platform-friend-list button:focus-visible { outline: 3px solid var(--platform-ui-focus); outline-offset: 2px; }

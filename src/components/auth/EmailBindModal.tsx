@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import { ModalBase } from '../common/overlays/ModalBase';
+import { PlatformButton, PlatformDialogShell } from '../common/ui';
+import './platform-account.css';
 import { useAuthModalSession } from '../../hooks/ui/useAuthModalSession';
 
 interface EmailBindModalProps {
@@ -97,7 +99,7 @@ export const EmailBindModal = ({ isOpen, onClose, closeOnBackdrop }: EmailBindMo
                 paddingLeft: 'max(1rem, var(--safe-area-left))',
             }}
         >
-            <div
+            <PlatformDialogShell
                 className="bg-parchment-card-bg pointer-events-auto w-full max-w-[340px] sm:max-w-sm max-h-[var(--modal-max-height,var(--runtime-modal-max-height))] overflow-y-auto shadow-parchment-card-hover border border-parchment-card-border/50 p-6 sm:p-8 relative rounded-sm"
                 data-testid="email-bind-modal"
                 data-platform-dialog="email"
@@ -123,7 +125,7 @@ export const EmailBindModal = ({ isOpen, onClose, closeOnBackdrop }: EmailBindMo
 
                 {/* 错误提示 */}
                 {error && (
-                    <div className="bg-red-50 border border-red-100 text-red-600 text-sm px-4 py-2 mb-6 font-serif text-center rounded-sm">
+                    <div role="alert" className="platform-account-error bg-red-50 border border-red-100 text-red-600 text-sm px-4 py-2 mb-6 font-serif text-center rounded-sm">
                         {error}
                     </div>
                 )}
@@ -148,14 +150,14 @@ export const EmailBindModal = ({ isOpen, onClose, closeOnBackdrop }: EmailBindMo
                             />
                         </div>
 
-                        <button
+                        <PlatformButton variant="lime-3d"
                             onClick={handleSendCode}
                             disabled={isLoading}
                             className="w-full py-3 bg-parchment-base-text hover:bg-parchment-brown text-parchment-card-bg font-bold text-sm uppercase tracking-widest shadow-lg hover:shadow-xl transition-all active:transform active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed mt-4 cursor-pointer"
                             data-testid="email-bind-send-code"
                         >
                             {isLoading ? t('email.button.sending') : t('email.button.sendCode')}
-                        </button>
+                        </PlatformButton>
                     </div>
                 )}
 
@@ -185,17 +187,17 @@ export const EmailBindModal = ({ isOpen, onClose, closeOnBackdrop }: EmailBindMo
                             />
                         </div>
 
-                        <button
+                        <PlatformButton variant="lime-3d"
                             onClick={handleVerify}
                             disabled={isLoading || code.length !== 6}
                             className="w-full py-3 bg-parchment-base-text hover:bg-parchment-brown text-parchment-card-bg font-bold text-sm uppercase tracking-widest shadow-lg hover:shadow-xl transition-all active:transform active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed mt-4 cursor-pointer"
                             data-testid="email-bind-confirm-button"
                         >
                             {isLoading ? t('email.button.verifying') : t('email.button.confirm')}
-                        </button>
+                        </PlatformButton>
 
                         <div className="text-center">
-                            <button
+                            <PlatformButton variant="surface"
                                 onClick={handleResend}
                                 disabled={countdown > 0}
                                 className="text-sm text-parchment-light-text hover:text-parchment-base-text transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
@@ -203,21 +205,21 @@ export const EmailBindModal = ({ isOpen, onClose, closeOnBackdrop }: EmailBindMo
                                 {countdown > 0
                                     ? t('email.button.resendCountdown', { count: countdown })
                                     : t('email.button.resend')}
-                            </button>
+                            </PlatformButton>
                         </div>
                     </div>
                 )}
 
                 {/* 取消按钮 */}
                 <div className="mt-6 text-center">
-                    <button
+                    <PlatformButton variant="surface"
                         onClick={onClose}
                         className="text-sm text-parchment-light-text hover:text-parchment-base-text underline decoration-1 underline-offset-4 transition-colors cursor-pointer font-serif italic"
                     >
                         {t('common:button.cancel')}
-                    </button>
+                    </PlatformButton>
                 </div>
-            </div>
+            </PlatformDialogShell>
         </ModalBase>
     );
 };

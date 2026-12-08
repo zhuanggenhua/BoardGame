@@ -13,7 +13,7 @@
  */
 
 import { createHash } from 'crypto';
-import { existsSync, readFileSync, readdirSync, statSync } from 'fs';
+import { createReadStream, existsSync, readFileSync, readdirSync, statSync } from 'fs';
 import { extname, join, relative, resolve, sep } from 'path';
 import mime from 'mime-types';
 import dotenv from 'dotenv';
@@ -32,7 +32,8 @@ dotenv.config({
 
 const COMPRESSED_EXTS = new Set(['.ogg', '.webp']);
 const COMPRESSED_DIR_NAME = 'compressed';
-const DIRECT_ASSET_EXTS = new Set(['.svg']);
+const DIRECT_ASSET_EXTS = new Set(['.svg', '.glb']);
+const TEMPORARY_ASSET_NAME_PATTERN = /(^|[/._ -])(?:temp|tmp|bak|backup|old|copy|副本|临时|测试|test)([/._ -]|$)/i;
 const PACKAGE_RUNTIME_CONFIG_EXTS = new Set(['.json']);
 const AUDIO_DIR_NAMES = new Set(['sfx', 'bgm']);
 const CACHE_CONTROL_MEDIA = 'public, max-age=31536000, immutable';
@@ -306,6 +307,7 @@ function getFilesFromScanRoot(scanRoot) {
 
 function shouldUpload(filePath, relativePath, packageManagedGames) {
   const ext = extname(filePath).toLowerCase();
+  if (ext === '.glb' && TEMPORARY_ASSET_NAME_PATTERN.test(relativePath.replace(/\\/g, '/'))) return false;
   if (DIRECT_ASSET_EXTS.has(ext)) {
     return true;
   }
@@ -322,12 +324,14 @@ function shouldUpload(filePath, relativePath, packageManagedGames) {
   return parts.includes(COMPRESSED_DIR_NAME) && COMPRESSED_EXTS.has(ext);
 }
 
-function computeMD5(buffer) {
-  return createHash('md5').update(buffer).digest('hex');
-}
-
-function computeSHA256(buffer) {
-  return createHash('sha256').update(buffer).digest('hex');
+async function hashFile(file) {
+  const md5 = createHash('md5');
+  const sha256 = createHash('sha256');
+  for await (const chunk of createReadStream(file)) {
+    md5.update(chunk);
+    sha256.update(chunk);
+  }
+  return { md5: md5.digest('hex'), sha256: sha256.digest('hex') };
 }
 
 async function main() {
@@ -381,14 +385,14 @@ async function main() {
   for (const file of files) {
     const relativePath = relative(assetsDir, file);
     const serverKey = `official/${relativePath.replace(/\\/g, '/')}`;
-    const fileContent = readFileSync(file);
-    const sha256 = computeSHA256(fileContent);
+    const size = statSync(file).size;
+    const { md5, sha256 } = await hashFile(file);
     const remoteObject = remoteInventory?.get(serverKey);
     if (
       !forceUpload
       && !listExplicitCheckMatches
       && remoteObject
-      && remoteObject.size === fileContent.length
+      && remoteObject.size === size
       && remoteObject.sha256 === sha256
     ) {
       skippedUnchanged += 1;
@@ -396,12 +400,12 @@ async function main() {
     }
     uploadPlan.push({
       key: serverKey,
-      body: fileContent,
-      size: fileContent.length,
+      body: () => createReadStream(file),
+      size,
       contentType: mime.lookup(file) || 'application/octet-stream',
       cacheControl: CACHE_CONTROL_MEDIA,
       relativePath,
-      md5: computeMD5(fileContent),
+      md5,
       sha256,
       packageManagedGameId: resolvePackageManagedGameId(relativePath, packageManagedGames),
     });

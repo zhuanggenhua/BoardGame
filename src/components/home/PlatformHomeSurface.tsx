@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { PLATFORM_EASE, getFloatingBarVariants } from '../common/ui/motion';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Bookmark, Compass, LayoutGrid, PlusCircle, Search, User } from 'lucide-react';
@@ -31,7 +33,6 @@ import type { LobbyMatch } from '../../services/lobbySocket';
 import type { RecentGameEntry, RecentGameMode } from '../../api/user-settings';
 import './platform-home.css';
 import './platform-motion.css';
-import './platform-secondary-dialogs.css';
 
 type HomeSection = 'discover' | 'library' | 'upload' | 'profile';
 interface PlatformHomeSurfaceProps {
@@ -62,6 +63,7 @@ interface PlatformHomeSurfaceProps {
 /** The platform's view composition; game rules and room operations stay outside this owner. */
 export function PlatformHomeSurface({ brand, utility, mobileUtility, games, allGames, category, onCategory, onOpenGame, onOpenLibraryGame, onLibraryHome, libraryDetails, onGameIntent, onLogin, onRegister, onLogout, activeMatch, playerCountsByGame, hasPlayerCounts = false, durationByGameId = {}, lobbyMatches = [], recentGames = [], onRecordRecentPlay }: PlatformHomeSurfaceProps) {
     const { t } = useTranslation(['lobby', 'auth']);
+    const reduced = useReducedMotion();
     const [gameMode, setGameMode] = useState<GameMode | ''>('');
     const [playerFilter, setPlayerFilter] = useState<number | null>(null);
     const [filterOpen, setFilterOpen] = useState(false);
@@ -195,14 +197,14 @@ export function PlatformHomeSurface({ brand, utility, mobileUtility, games, allG
             <div className="platform-home-brand">{brand}</div>
             <PlatformNavigation items={navigation} selected={section} onSelect={id => setSection(id as HomeSection)}
                 menuLabel={t('platform.menu')} closeLabel={t('platform.closeMenu')} utility={utility} mobileUtility={mobileUtility}
-                drawerContent={close => <>{(['upload', 'profile'] as const).map(id => <button key={id} type="button" className="platform-secondary-entry" onClick={() => {
+                drawerContent={close => <>{(['upload', 'profile'] as const).map(id => <button key={id} type="button" className="platform-ui-btn platform-ui-btn--surface platform-secondary-entry" onClick={() => {
                     setSection(id);
                     close();
                 }}>{id === 'profile' ? t('auth:menu.profile') : t(`platform.${id}`)}</button>)}</>}
                 account={<div className="platform-home-account">
                 {user ? <UserMenu variant="platform" onLogout={onLogout} /> : <>
-                    <button type="button" onClick={onLogin}>{t('auth:menu.login')}</button>
-                    <button type="button" onClick={onRegister}>{t('auth:menu.register')}</button>
+                    <button type="button" className="platform-ui-btn platform-ui-btn--surface" onClick={onLogin}>{t('auth:menu.login')}</button>
+                    <button type="button" className="platform-ui-btn platform-ui-btn--surface" onClick={onRegister}>{t('auth:menu.register')}</button>
                 </>}
                 </div>}
             />
@@ -263,7 +265,7 @@ export function PlatformHomeSurface({ brand, utility, mobileUtility, games, allG
                 <div className={`platform-home-directory${section === 'library' && libraryDetails && !mobile ? ' is-detail' : ''}`}>
                   {section === 'library' && libraryDetails}
                   <div hidden={section === 'library' && Boolean(libraryDetails) && !mobile}>
-                    {library.error && <p role="alert">{t('platform.librarySyncError')} <button type="button" onClick={() => void library.retry()}>{t('platform.retry')}</button></p>}
+                    {library.error && <p role="alert">{t('platform.librarySyncError')} <button type="button" className="platform-ui-btn platform-ui-btn--surface" onClick={() => void library.retry()}>{t('platform.retry')}</button></p>}
                     {external.isError && <p role="alert">{t('platform.externalGamePage.directoryLoadFailed')} <button type="button" onClick={() => void external.refetch()}>{t('platform.retry')}</button></p>}
                     {likes.isError && <p role="alert">{t('externalLeaderboard.likesFailed')} <button type="button" onClick={() => void likes.refetch()}>{t('platform.retry')}</button></p>}
                     {section === 'library' && library.isLoading ? <p role="status">{t('platform.loadingLibrary')}</p> : <PlatformGameCatalog
@@ -291,20 +293,33 @@ export function PlatformHomeSurface({ brand, utility, mobileUtility, games, allG
                                 onToggle={() => setFilterOpen(current => !current)}
                             />
                         </> : undefined}
-                        filterPanel={section === 'discover' && filterOpen ? (
-                            <PlatformGameFilterPanel
-                                mode={gameMode}
-                                count={playerFilter}
-                                matchedCount={modeCards.length}
-                                onModeChange={setGameMode}
-                                onCountChange={setPlayerFilter}
-                                onClear={() => {
-                                    setGameMode('');
-                                    setPlayerFilter(null);
-                                }}
-                                onClose={() => setFilterOpen(false)}
-                            />
-                        ) : undefined}
+                        filterPanel={(
+                            <AnimatePresence initial={false}>
+                                {section === 'discover' && filterOpen ? (
+                                    <motion.div
+                                        key="discover-inline-filter"
+                                        initial={reduced ? { opacity: 1 } : { opacity: 0, height: 0, y: -6 }}
+                                        animate={{ opacity: 1, height: 'auto', y: 0 }}
+                                        exit={reduced ? { opacity: 0 } : { opacity: 0, height: 0, y: -6 }}
+                                        transition={{ duration: reduced ? 0.05 : 0.22, ease: PLATFORM_EASE }}
+                                        style={{ overflow: 'hidden' }}
+                                    >
+                                        <PlatformGameFilterPanel
+                                            mode={gameMode}
+                                            count={playerFilter}
+                                            matchedCount={modeCards.length}
+                                            onModeChange={setGameMode}
+                                            onCountChange={setPlayerFilter}
+                                            onClear={() => {
+                                                setGameMode('');
+                                                setPlayerFilter(null);
+                                            }}
+                                            onClose={() => setFilterOpen(false)}
+                                        />
+                                    </motion.div>
+                                ) : null}
+                            </AnimatePresence>
+                        )}
                         games={section === 'library' ? allCards : modeCards} mode={section} favoriteIds={favoriteIds} favoritePending={library.isSaving}
                         likeCounts={likes.data?.counts} likedIds={new Set(likes.data?.liked ?? [])} onLike={likes.data ? (id, liked) => {
                             if (!token) { onLogin(); return; }
@@ -342,6 +357,20 @@ export function PlatformHomeSurface({ brand, utility, mobileUtility, games, allG
                         onOpenGame(id);
                     }} />}
         </main>
-        {activeMatch && <div className="platform-active-match" data-testid="home-active-match-banner">{activeMatch}</div>}
+        <AnimatePresence>
+            {activeMatch ? (
+                <motion.div
+                    key="platform-active-match-banner"
+                    className="platform-active-match"
+                    data-testid="home-active-match-banner"
+                    variants={getFloatingBarVariants(reduced)}
+                    initial="initial"
+                    animate="animate"
+                    exit="exit"
+                >
+                    {activeMatch}
+                </motion.div>
+            ) : null}
+        </AnimatePresence>
     </div>;
 }

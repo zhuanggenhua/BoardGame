@@ -4,6 +4,7 @@ import {
 } from './coreStateModel';
 import { findExplorerByPlayerId } from './explorerReadModel';
 import { createMummyEndgameResult } from './mummyHauntRules';
+import { resolveRoomBlessingExtraDice } from './traitRollModel';
 import { clearNextNonCombatTraitRollReplacementsForPlayer } from './possessionActionReadModel';
 import { resolveRecommendedAction } from './recommendedActionReadModel';
 import { resolveMummyTraitorVictoryResult } from './hauntVictoryModel';
@@ -33,6 +34,15 @@ export function applyBetrayalMummyNameStudiedState(
     if (!mummy) {
         return core;
     }
+    const mummyProgressBefore = {
+        knowledgeTokenCount: mummy.knowledgeTokenCount,
+        trueNameFound: mummy.trueNameFound,
+        banishmentSpellLearned: mummy.banishmentSpellLearned,
+    };
+    const actor = findExplorerByPlayerId(core, event.payload.playerId);
+    const totalWasReplaced = core.nextNonCombatTraitRollTotalReplacement?.playerId === event.payload.playerId;
+    const roomBlessingExtraDice = actor && core.nextNonCombatTraitRollTotalReplacement?.playerId !== actor.playerId
+        ? resolveRoomBlessingExtraDice(core, actor) : 0;
     if (event.payload.success) {
         mummy.knowledgeTokenCount = Math.max(mummy.knowledgeTokenCount, 1);
         mummy.trueNameFound = true;
@@ -47,6 +57,9 @@ export function applyBetrayalMummyNameStudiedState(
         kind: 'hauntActionTraitCheck',
         playerId: event.payload.playerId,
         sourceTitle: '寻找木乃伊真名',
+        mummyProgressBefore,
+        roomBlessingExtraDice,
+        totalWasReplaced,
         trait: 'knowledge',
         rollLabel: '知识检定',
         dice: [...event.payload.dice],
@@ -70,6 +83,15 @@ export function applyBetrayalMummyBanishmentLearnedState(
     if (!mummy) {
         return core;
     }
+    const mummyProgressBefore = {
+        knowledgeTokenCount: mummy.knowledgeTokenCount,
+        trueNameFound: mummy.trueNameFound,
+        banishmentSpellLearned: mummy.banishmentSpellLearned,
+    };
+    const actor = findExplorerByPlayerId(core, event.payload.playerId);
+    const totalWasReplaced = core.nextNonCombatTraitRollTotalReplacement?.playerId === event.payload.playerId;
+    const roomBlessingExtraDice = actor && core.nextNonCombatTraitRollTotalReplacement?.playerId !== actor.playerId
+        ? resolveRoomBlessingExtraDice(core, actor) : 0;
     if (event.payload.success) {
         mummy.knowledgeTokenCount = Math.max(mummy.knowledgeTokenCount, 2);
         mummy.banishmentSpellLearned = true;
@@ -84,6 +106,9 @@ export function applyBetrayalMummyBanishmentLearnedState(
         kind: 'hauntActionTraitCheck',
         playerId: event.payload.playerId,
         sourceTitle: '学习驱逐法术',
+        mummyProgressBefore,
+        roomBlessingExtraDice,
+        totalWasReplaced,
         trait: 'knowledge',
         rollLabel: '知识检定',
         dice: [...event.payload.dice],
@@ -103,6 +128,7 @@ export function applyBetrayalMummyBanishedState(
     core: BetrayalCore,
     event: MummyBanishedEvent,
 ): BetrayalMummyHauntStateResolution {
+    const actor = findExplorerByPlayerId(core, event.payload.playerId);
     core.usedCardIdsThisTurn = Array.from(new Set([
         ...core.usedCardIdsThisTurn,
         'banish-mummy',
@@ -112,6 +138,8 @@ export function applyBetrayalMummyBanishedState(
         kind: 'hauntActionTraitCheck',
         playerId: event.payload.playerId,
         sourceTitle: '驱逐木乃伊',
+        opponentRollTotal: event.payload.mummyRoll,
+        roomBlessingExtraDice: actor ? resolveRoomBlessingExtraDice(core, actor) : 0,
         trait: 'sanity',
         rollLabel: '神志对抗',
         dice: [...event.payload.heroDice],

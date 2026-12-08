@@ -2,8 +2,7 @@ import {
     appendActivity,
     syncCurrentExplorerProjection,
 } from './coreStateModel';
-import { applyMentalDamage } from './damageResolutionModel';
-import { markDeadExplorer } from './deathStateReadModel';
+import { createPendingDamageAllocation } from './damageResolutionModel';
 import {
     findExplorerByPlayerId,
     getAllExplorers,
@@ -11,10 +10,12 @@ import {
 import { removeMagicCameraFromExplorer } from './hauntRuntimeSetupModel';
 import {
     resolveMagicCameraHeroVictoryResult,
-    resolveMagicCameraTraitorVictoryResult,
 } from './hauntVictoryModel';
+import { applyBetrayalMonsterDamageOutcome, resolveBetrayalMonsterDamageOutcome } from './monsterReadModel';
 import { clearNextNonCombatTraitRollReplacementsForPlayer } from './possessionActionReadModel';
-import { moveExplorerTraitSteps } from './traitTrackModel';
+import { resolveInventoryEffectId } from './possessionEffects';
+import { cloneTraitTracks, moveExplorerTraitSteps } from './traitTrackModel';
+import { resolveRoomBlessingExtraDice } from './traitRollModel';
 import type {
     BetrayalCore,
     BetrayalEndgameResult,
@@ -39,6 +40,17 @@ export function applyBetrayalPhotoTakenState(
     if (!magicCamera || !actor) {
         return core;
     }
+    const photoBefore = {
+        targetPlayerId: event.payload.targetPlayerId,
+        rewardTrait: event.payload.trait,
+        heroEssencePlayerIds: [...magicCamera.heroEssencePlayerIds],
+        capturedEssencePlayerIds: [...magicCamera.capturedEssencePlayerIds],
+        traitValue: actor.traits[event.payload.trait],
+        traitTrack: cloneTraitTracks(actor.traitTracks)[event.payload.trait],
+    };
+    const roomBlessingExtraDice = core.nextNonCombatTraitRollTotalReplacement?.playerId !== actor.playerId
+        ? resolveRoomBlessingExtraDice(core, actor) : 0;
+    const totalWasReplaced = core.nextNonCombatTraitRollTotalReplacement?.playerId === actor.playerId;
     core.usedCardIdsThisTurn = [...core.usedCardIdsThisTurn, 'take-photo'];
     clearNextNonCombatTraitRollReplacementsForPlayer(core, event.payload.playerId);
     core.recentRoll = {
@@ -46,6 +58,9 @@ export function applyBetrayalPhotoTakenState(
         kind: 'hauntActionTraitCheck',
         playerId: event.payload.playerId,
         sourceTitle: '拍照',
+        magicCameraPhotoBefore: photoBefore,
+        roomBlessingExtraDice,
+        totalWasReplaced,
         trait: 'speed',
         rollLabel: '速度检定',
         dice: [...event.payload.dice],
@@ -78,6 +93,17 @@ export function applyBetrayalMagicCameraSmashedState(
     if (!magicCamera) {
         return { core };
     }
+    const magicCameraBefore = {
+        cameraDestroyed: magicCamera.cameraDestroyed,
+        cameraHolderPlayerId: magicCamera.cameraHolderPlayerId,
+        cards: getAllExplorers(core).flatMap((explorer) => explorer.inventory.flatMap((card, index) => (
+            resolveInventoryEffectId(card.id) === 'camera'
+                ? [{ playerId: explorer.playerId, index, card: { ...card } }] : []
+        ))),
+    };
+    const actor = findExplorerByPlayerId(core, event.payload.playerId);
+    const totalWasReplaced = core.nextNonCombatTraitRollTotalReplacement?.playerId === event.payload.playerId;
+    const roomBlessingExtraDice = actor && !totalWasReplaced ? resolveRoomBlessingExtraDice(core, actor) : 0;
     core.usedCardIdsThisTurn = [...core.usedCardIdsThisTurn, 'smash-magic-camera'];
     clearNextNonCombatTraitRollReplacementsForPlayer(core, event.payload.playerId);
     core.recentRoll = {
@@ -85,6 +111,9 @@ export function applyBetrayalMagicCameraSmashedState(
         kind: 'hauntActionTraitCheck',
         playerId: event.payload.playerId,
         sourceTitle: '砸毁魔法相机',
+        magicCameraBefore,
+        totalWasReplaced,
+        roomBlessingExtraDice,
         trait: 'sanity',
         rollLabel: '神志检定',
         dice: [...event.payload.dice],
@@ -120,33 +149,51 @@ export function applyBetrayalPhantomPhotographerAttackResolvedState(
     if (!magicCamera || !target) {
         return { core };
     }
-    if (event.payload.damageToHero) {
-        applyMentalDamage(target, event.payload.damageToHero, { allowSkull: true });
+    core.scenarioRuntime.monsterTurn.attackedMonsterIdsThisTurn = Array.from(new Set([
+        ...core.scenarioRuntime.monsterTurn.attackedMonsterIdsThisTurn,
+        event.payload.monsterId,
+    ]));
+    const previousStatus = core.scenarioRuntime.monsterStatusesById?.[event.payload.monsterId];
+    const wasStunned = magicCamera.stunnedPhantomPhotographerIds.includes(event.payload.monsterId);
+    const damageToMonster = Math.max(0, event.payload.heroRoll - event.payload.monsterRoll);
+    if (damageToMonster > 0) {
+        const outcome = resolveBetrayalMonsterDamageOutcome(core, event.payload.monsterId, {
+            damageAmount: damageToMonster, damageTrait: 'sanity',
+        });
+        if (outcome) applyBetrayalMonsterDamageOutcome(core, outcome);
     }
-    if (event.payload.defeatedPlayerId) {
-        markDeadExplorer(core, event.payload.defeatedPlayerId);
-    }
+    const pendingDamageAllocation = event.payload.damageToHero
+        ? createPendingDamageAllocation({
+            id: `phantom-attack-damage-${event.payload.targetPlayerId}-${event.timestamp}`,
+            explorer: target,
+            sourceTitle: '幻影摄影师攻击',
+            damageKind: 'mental',
+            amount: event.payload.damageToHero,
+            allowSkull: true,
+        }) : null;
     core.recentRoll = {
         id: `${event.payload.monsterId}-phantom-attack-${event.timestamp}`,
         kind: 'hauntActionTraitCheck',
         playerId: event.payload.targetPlayerId,
         sourceTitle: '幻影摄影师攻击',
         trait: 'sanity',
-        rollLabel: '神志攻击',
-        dice: [...event.payload.dice],
+        rollLabel: '神志防御',
+        dice: [...(event.payload.heroDice ?? [])],
         passiveBonus: 0,
-        latestLabel: event.payload.damageToHero ? `精神伤害 ${event.payload.damageToHero}` : '未造成伤害',
+        roomBlessingExtraDice: event.payload.roomBlessingExtraDice,
+        opponentRollTotal: event.payload.monsterRoll,
+        phantomDefense: { monsterId: event.payload.monsterId, previousStatus, wasStunned },
+        latestLabel: event.payload.damageToHero ? `精神伤害 ${event.payload.damageToHero}`
+            : damageToMonster > 0 ? '击晕幻影摄影师' : '未造成伤害',
         consumedRabbitFootCardIds: [],
     };
-    const scenarioCompletedResult = resolveMagicCameraTraitorVictoryResult(core);
-    if (scenarioCompletedResult) {
-        return { core, scenarioCompletedResult };
-    }
     const synced = syncCurrentExplorerProjection(core);
     return {
         core: {
             ...synced,
-            recommendedAction: 'move',
+            pendingDamageAllocation,
+            activePlayerId: event.payload.targetPlayerId,
+            recommendedAction: pendingDamageAllocation ? 'endTurn' : 'move',
             activityLog: appendActivity(synced, event.payload.logText, event.payload.damageToHero ? 'warning' : 'neutral'),
         },
     };

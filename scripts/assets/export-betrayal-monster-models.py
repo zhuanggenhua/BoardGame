@@ -8,7 +8,7 @@ import bpy
 from mathutils import Vector
 
 
-OUTPUT = Path(__file__).resolve().parents[2] / "public" / "betrayal-models"
+OUTPUT = Path(__file__).resolve().parents[2] / "public" / "assets" / "betrayal" / "models"
 OUTPUT.mkdir(exist_ok=True)
 
 

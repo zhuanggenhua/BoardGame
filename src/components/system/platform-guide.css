@@ -1,23 +1,60 @@
-/* Platform override only; in-game guide consumers retain their own visual language. */
-[data-testid="operation-guide-modal"][data-visual-style="platform"] {
- border: 3px solid #111; border-radius: 0; background: #fff; color: #111;
- box-shadow: 8px 8px 0 #dfff00; font-family: Arial,"Microsoft YaHei",sans-serif;
- max-height: calc(100dvh - 64px);
+/* Platform styles are opt-in so classic and in-game guides retain their presentation. */
+html[data-home-entry-style="modern"] :is(.platform-guide-dialog, .platform-guide-viewer-shell).platform-ui-dialog {
+    border: 2px solid var(--platform-guide-border);
+    border-radius: 0;
+    box-shadow: 6px 6px 0 var(--platform-ui-lime);
+    font-family: Arial, "Microsoft YaHei", sans-serif;
 }
-[data-testid="operation-guide-modal"][data-visual-style="platform"] > header {
- align-items: center; background: #fff; color: #111; border-bottom: 2px solid #111;
+
+.platform-guide-dialog,
+.platform-guide-viewer {
+    --platform-guide-border: var(--platform-ui-ink);
 }
-[data-testid="operation-guide-modal"][data-visual-style="platform"] [data-testid="operation-guide-close"] {
- border: 0; border-radius: 0; background: #f0f0f0; color: #111;
+
+.platform-guide-dialog { max-height: calc(100dvh - 64px); }
+.platform-guide-header { align-items: center; border-bottom: 2px solid var(--platform-guide-border); }
+.platform-guide-dialog figure { border: 2px solid var(--platform-guide-border); border-radius: 0; background: var(--platform-ui-input); }
+.platform-guide-zoom-badge { border: 2px solid var(--platform-ui-ink); background: var(--platform-ui-lime); color: var(--platform-ui-ink); }
+.platform-guide-zoom-trigger:focus-visible,
+.platform-guide-viewer-image-frame:focus-visible {
+    outline: 3px solid var(--platform-ui-focus);
+    outline-offset: -3px;
 }
-[data-testid="operation-guide-modal"][data-visual-style="platform"] figure { border-radius: 0; background: #f0f0f0; }
-@media (max-width: 640px) {
- [data-testid="operation-guide-modal"][data-visual-style="platform"] {
-  position: fixed; inset: 0; width: 100%; height: 100dvh; max-height: 100dvh; border: 0; box-shadow: none;
- }
- [data-testid="operation-guide-modal"][data-visual-style="platform"] > header { padding-top: max(16px,env(safe-area-inset-top)); }
+
+.platform-guide-dialog .platform-guide-close,
+.platform-guide-viewer .platform-guide-close {
+    border: 2px solid var(--platform-guide-border);
+    border-radius: 0;
 }
 
 .platform-guide-intro { display: grid; gap: 14px; margin-bottom: 16px; padding: 4px; }
 .platform-guide-intro h3 { margin: 0 0 4px; font-size: 16px; font-weight: 800; }
-.platform-guide-intro p { margin: 0; font-size: 14px; line-height: 1.6; color: #444; }
+.platform-guide-intro p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--platform-ui-muted); }
+
+.platform-guide-viewer { background: var(--platform-ui-scrim); }
+.platform-guide-viewer-shell { max-height: calc(100dvh - 3rem); padding: 12px; }
+.platform-guide-viewer-toolbar { gap: 12px; padding-bottom: 12px; border-bottom: 2px solid var(--platform-guide-border); }
+.platform-guide-viewer .platform-guide-size {
+    min-height: 44px;
+    border-radius: 0;
+    transition-property: transform, box-shadow;
+}
+.platform-guide-viewer-hint { margin: 8px 0 0; color: var(--platform-ui-muted); font-size: 14px; }
+.platform-guide-viewer-image-frame { min-height: 0; margin-top: 12px; border: 2px solid var(--platform-guide-border); background: var(--platform-ui-input); }
+.platform-guide-viewer-image { display: block; width: 100%; max-height: calc(100dvh - 10rem); object-fit: contain; }
+
+@media (max-width: 640px) {
+    html[data-home-entry-style="modern"] .platform-guide-dialog.platform-ui-dialog {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100dvh;
+        max-height: 100dvh;
+        border: 0;
+        box-shadow: none;
+    }
+    .platform-guide-header { padding-top: max(16px, env(safe-area-inset-top)); }
+    .platform-guide-dialog [data-testid="operation-guide-scroll-body"] {
+        padding-bottom: max(12px, env(safe-area-inset-bottom));
+    }
+}

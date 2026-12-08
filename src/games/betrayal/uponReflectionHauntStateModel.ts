@@ -4,6 +4,8 @@ import {
 } from './coreStateModel';
 import { removeEventCardForUponReflectionHint } from './eventDeckModel';
 import { createUponReflectionEndgameResult } from './hauntVictoryModel';
+import { findExplorerByPlayerId } from './explorerReadModel';
+import { resolveRoomBlessingExtraDice } from './traitRollModel';
 import { clearNextNonCombatTraitRollReplacementsForPlayer } from './possessionActionReadModel';
 import { BETRAYAL_TRAIT_LABEL as TRAIT_LABEL } from './possessionEffects';
 import type {
@@ -61,6 +63,10 @@ export function applyBetrayalUponReflectionCurseBreakAttemptedState(
     if (!uponReflection) {
         return { core };
     }
+    const actor = findExplorerByPlayerId(core, event.payload.playerId);
+    const totalWasReplaced = core.nextNonCombatTraitRollTotalReplacement?.playerId === event.payload.playerId;
+    const roomBlessingExtraDice = actor && core.nextNonCombatTraitRollTotalReplacement?.playerId !== actor.playerId
+        ? resolveRoomBlessingExtraDice(core, actor) : 0;
     core.usedCardIdsThisTurn = Array.from(new Set([
         ...core.usedCardIdsThisTurn,
         'break-mirror-curse',
@@ -87,6 +93,8 @@ export function applyBetrayalUponReflectionCurseBreakAttemptedState(
         kind: 'hauntActionTraitCheck',
         playerId: event.payload.playerId,
         sourceTitle: '破咒',
+        roomBlessingExtraDice,
+        totalWasReplaced,
         trait: event.payload.trait,
         rollLabel: `${TRAIT_LABEL[event.payload.trait]}检定`,
         dice: [...event.payload.dice],

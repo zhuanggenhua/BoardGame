@@ -41,6 +41,7 @@ export interface AiSupportProfile {
     /** 是否存在可由真人替 AI 完成的开局派系 / 角色选择。 */
     manualSetupSelection?: boolean;
     defaultLocalAiSeats?: 'first-opponent' | 'all-opponents';
+    maxAiSeats?: number;
 }
 
 export type AiDifficultyLevel = 'easy' | 'normal' | 'hard' | 'expert';

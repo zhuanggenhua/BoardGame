@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ToastProvider, useToast } from '../../contexts/ToastContext';
 import { ToastItem } from '../common/feedback/ToastItem';
@@ -42,6 +42,49 @@ const ToastHarness = ({
         </>
     );
 };
+
+const TimedToastHarness = () => {
+    const toasts = useToast();
+    return (
+        <>
+            <button onClick={() => toasts.error(
+                { kind: 'i18n', ns: 'common', key: 'toast.error' },
+                undefined,
+                { ttlMs: 1000, actions: [{ label: 'Action' }] },
+            )}>Show error</button>
+            {toasts.toasts.map((toast) => <ToastItem key={toast.id} toast={toast} />)}
+        </>
+    );
+};
+
+it('announces a translated error and resumes its remaining TTL after both hover and focus end', () => {
+    vi.useFakeTimers();
+    try {
+        render(<ToastProvider><TimedToastHarness /></ToastProvider>);
+        const trigger = screen.getByRole('button', { name: 'Show error' });
+        fireEvent.click(trigger);
+        const alert = screen.getByRole('alert');
+        expect(alert).toHaveTextContent('toast.error');
+        const item = alert.closest('[data-platform-toast-surface]')!;
+        const action = screen.getByRole('button', { name: 'Action' });
+
+        act(() => vi.advanceTimersByTime(300));
+        fireEvent.pointerEnter(item);
+        fireEvent.focus(action);
+        act(() => vi.advanceTimersByTime(1000));
+        fireEvent.pointerLeave(item);
+        act(() => vi.advanceTimersByTime(1000));
+        expect(alert).toBeInTheDocument();
+
+        fireEvent.blur(action, { relatedTarget: trigger });
+        act(() => vi.advanceTimersByTime(699));
+        expect(alert).toBeInTheDocument();
+        act(() => vi.advanceTimersByTime(1));
+        expect(alert).not.toBeInTheDocument();
+    } finally {
+        vi.useRealTimers();
+    }
+});
 
 const RewardToastHarness = () => {
     const toast = useToast();
@@ -111,5 +154,22 @@ describe('ToastItem actions', () => {
 
         expect(screen.getByText('反馈成功')).toBeInTheDocument();
         expect(screen.getByTestId('reward-points-badge')).toHaveTextContent('+1');
+    });
+
+    it('marks data-has-header based on whether title or actions are present', () => {
+        render(
+            <ToastProvider>
+                <RewardToastHarness />
+                <ToastHarness actionSpy={vi.fn()} />
+            </ToastProvider>,
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'show reward toast' }));
+        const surfaces = document.querySelectorAll('[data-platform-toast-surface]');
+        expect((surfaces[0] as HTMLElement).dataset.hasHeader).toBe('false');
+
+        fireEvent.click(screen.getByRole('button', { name: 'show toast' }));
+        const updatedSurfaces = document.querySelectorAll('[data-platform-toast-surface]');
+        expect((updatedSurfaces[1] as HTMLElement).dataset.hasHeader).toBe('true');
     });
 });

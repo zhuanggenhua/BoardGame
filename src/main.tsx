@@ -3,6 +3,9 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './lib/structuredClonePolyfill';
 import './index.css';
+import './components/common/ui/platform-ui.css';
+import './components/home/platform-display-theme.css';
+import './components/home/platform-secondary-dialogs.css';
 import { i18nInitPromise } from './lib/i18n';
 import { SENTRY_DSN } from './config/server';
 import { installVitePreloadRecovery, isStaleChunkError, reloadForStaleChunkOnce } from './lib/staleChunkReloadGuard';
@@ -10,6 +13,7 @@ import { isNativeMobileRuntime } from './lib/mobile/mobileRuntime';
 import { notifyMobileBundleReady } from './lib/mobile/mobileLiveUpdates';
 import { createNativeMobileFeatureInitializer } from './lib/mobile/mobileStartup';
 import { isConfigReviewPath } from './config/gameConfigReviewRoutes';
+import { applyPlatformRouteTheme, isPlatformUiRoute } from './components/system/platformRouteThemeState';
 
 const STALE_CHUNK_BOOTSTRAP_WINDOW_MS = 8000;
 const bootstrapStartedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -110,6 +114,7 @@ if (isNativeMobileRuntime()) {
 
 const rootElement = document.getElementById('root');
 if (rootElement) {
+  applyPlatformRouteTheme(isPlatformUiRoute(window.location.pathname));
   const loadApp = isConfigReviewPath(window.location.pathname)
     ? import('./pages/ConfigReviewApp')
     : import('./App.tsx');

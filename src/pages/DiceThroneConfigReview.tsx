@@ -178,14 +178,14 @@ function fieldWidthClass(fieldKey: DiceThroneConfigReviewFieldKey): string {
 }
 
 function ConfigCardPreviewButton({ row, onMagnify, missingLabel, magnifyLabel }: { row: DiceThroneConfigReviewRow; onMagnify: (row: DiceThroneConfigReviewRow) => void; missingLabel: string; magnifyLabel: string }) {
-  if (!row.previewRef) return <div className="flex h-[42px] w-[42px] items-center justify-center rounded-[5px] border border-[#8f6642]/24 bg-[#ead8b8]/70 text-[#7b5a40]" title={missingLabel}><ImageOff aria-hidden="true" className="h-4 w-4" /></div>;
-  return <button type="button" className="group relative h-[42px] w-[42px] overflow-hidden rounded-[5px] border border-[#6f4b32]/30 bg-[#ead8b8] shadow-[0_2px_5px_rgba(63,39,24,0.12)]" onClick={() => onMagnify(row)} aria-label={magnifyLabel} data-testid="dicethrone-config-card-preview"><CardPreview previewRef={row.previewRef} className="h-full w-full object-cover" title={row.name} /><span className="absolute inset-0 flex items-center justify-center bg-black/0 text-white opacity-0 transition group-hover:bg-black/25 group-hover:opacity-100"><Maximize2 aria-hidden="true" className="h-4 w-4" /></span></button>;
+  if (!row.previewRef) return <div className="flex h-[42px] w-[42px] items-center justify-center rounded-[5px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] text-[var(--platform-ui-text)]" title={missingLabel}><ImageOff aria-hidden="true" className="h-4 w-4" /></div>;
+  return <button type="button" className="group relative h-[42px] w-[42px] overflow-hidden rounded-[5px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] shadow-[0_2px_5px_rgba(63,39,24,0.12)]" onClick={() => onMagnify(row)} aria-label={magnifyLabel} data-testid="dicethrone-config-card-preview"><CardPreview previewRef={row.previewRef} className="h-full w-full object-cover" title={row.name} /><span className="absolute inset-0 flex items-center justify-center bg-black/0 text-white opacity-0 transition group-hover:bg-black/25 group-hover:opacity-100"><Maximize2 aria-hidden="true" className="h-4 w-4" /></span></button>;
 }
 
 function AudioPreviewButton({ sfxKey, entry, isPlaying, isLoading, previewLabel, stopLabel, loadingLabel, missingLabel, onPreview }: { sfxKey: string; entry?: AudioRegistryEntry; isPlaying: boolean; isLoading: boolean; previewLabel: string; stopLabel: string; loadingLabel: string; missingLabel: string; onPreview: (sfxKey: string) => void }) {
   const disabled = !entry;
   const title = disabled ? missingLabel : isLoading ? loadingLabel : isPlaying ? stopLabel : previewLabel;
-  return <button type="button" disabled={disabled} onClick={() => onPreview(sfxKey)} className={['inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] border text-[#4b2c18] transition', disabled ? 'cursor-not-allowed border-[#8f6642]/18 bg-[#ead8b8]/60 opacity-45' : 'border-[#8f6642]/38 bg-[#fff7df] hover:bg-[#f5dfaf]', isPlaying ? 'border-[#3f2718]/45 bg-[#4b2c18] text-[#f5ddb4] hover:bg-[#321c0e]' : ''].join(' ')} title={title} aria-label={title} data-testid="dicethrone-config-audio-preview">{isLoading ? <LoaderCircle aria-hidden="true" className="h-3.5 w-3.5 animate-spin" /> : isPlaying ? <Square aria-hidden="true" className="h-3.5 w-3.5" /> : <Volume2 aria-hidden="true" className="h-3.5 w-3.5" />}</button>;
+  return <button type="button" disabled={disabled} onClick={() => onPreview(sfxKey)} className={['inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] border text-[var(--platform-ui-text)] transition', disabled ? 'cursor-not-allowed border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] opacity-45' : 'border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] hover:bg-[var(--platform-ui-surface)]', isPlaying ? 'config-review-selected' : ''].join(' ')} title={title} aria-label={title} data-testid="dicethrone-config-audio-preview">{isLoading ? <LoaderCircle aria-hidden="true" className="h-3.5 w-3.5 animate-spin" /> : isPlaying ? <Square aria-hidden="true" className="h-3.5 w-3.5" /> : <Volume2 aria-hidden="true" className="h-3.5 w-3.5" />}</button>;
 }
 
 export const DiceThroneConfigReview = () => {
@@ -321,11 +321,11 @@ export const DiceThroneConfigReview = () => {
         onBack={() => navigate('/')}
         filters={(
           <>
-            <select value={characterFilter} onChange={(event) => setCharacterFilter(event.target.value)} className="h-10 rounded-[4px] border border-[#8f6642]/40 bg-[#fff6df] px-3 text-sm font-bold text-[#301a0e] outline-none focus:ring-2 focus:ring-[#6b4328]/20" data-testid="dicethrone-config-character-filter">
+            <select value={characterFilter} onChange={(event) => setCharacterFilter(event.target.value)} className="h-10 rounded-[4px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] px-3 text-sm font-bold text-[var(--platform-ui-text)] outline-none focus:ring-2 focus:ring-[#6b4328]/20" data-testid="dicethrone-config-character-filter">
               <option value="all">{t('configReview.filters.allCharacters')}</option>
               {characterOptions.map((characterId) => <option key={characterId} value={characterId}>{t(`characters.${characterId}`)}</option>)}
             </select>
-            <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value as 'all' | DiceThroneConfigReviewType)} className="h-10 rounded-[4px] border border-[#8f6642]/40 bg-[#fff6df] px-3 text-sm font-bold text-[#301a0e] outline-none focus:ring-2 focus:ring-[#6b4328]/20" data-testid="dicethrone-config-type-filter">
+            <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value as 'all' | DiceThroneConfigReviewType)} className="h-10 rounded-[4px] border border-[var(--platform-ui-control-border)] bg-[var(--platform-ui-surface)] px-3 text-sm font-bold text-[var(--platform-ui-text)] outline-none focus:ring-2 focus:ring-[#6b4328]/20" data-testid="dicethrone-config-type-filter">
               {TYPE_FILTERS.map((type) => <option key={type} value={type}>{t(`configReview.types.${type}`)}</option>)}
             </select>
           </>

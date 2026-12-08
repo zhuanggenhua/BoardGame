@@ -1,6 +1,6 @@
 import { fateKireiForm, resolveFateAbilitySource, fateAbilityUsageKey } from './abilitySource';
 import { legalFateDeploymentSlots } from './deployment';
-import { fateIdentityTaken } from './setup';
+import { fateIdentityTaken, getFateIdentityCapacityError, resolveAvailableFateIdentities } from './setup';
 import { fateLateClimax, fateNoblePhantasmsForbidden, fateSituationClosesLocation } from './environmentRules';
 import type { MatchState, ValidationResult } from '../../../engine/types';
 import { FATE_ATTACK_BY_ID, FATE_MASTERS, FATE_SERVANT_BY_ID } from '../data';
@@ -208,7 +208,17 @@ export function validate(state: MatchState<FateDominationCore>, command: FateDom
                 if (fateIdentityTaken(core, command.playerId, 'masterId', identities.masterId)) return fail('masterTaken');
                 if (fateIdentityTaken(core, command.playerId, 'servantId', identities.servantId)) return fail('servantTaken');
             }
-            if (core.phase === 'preparation') return ok();
+            if (core.phase === 'preparation') {
+                const player = core.players[command.playerId];
+                const identityAlreadyDealt = core.initialAttackHandDealtPlayerIds?.includes(player.id) || player.hand.length > 0;
+                if (core.round === 1 && !identityAlreadyDealt && !core.phaseCompletedPlayerIds?.includes(player.id)) {
+                    const aiSeatIds = state.sys.undo.aiSeatIds ?? [];
+                    const identities = command.payload?.identities ?? resolveAvailableFateIdentities(core, player.id, aiSeatIds);
+                    const error = getFateIdentityCapacityError(core, player.id, identities, aiSeatIds);
+                    if (error) return fail(error);
+                }
+                return ok();
+            }
             if (core.phase === 'outpost') {
                 return core.players[command.playerId].locationId ? ok() : fail('deploymentRequired');
             }

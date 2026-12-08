@@ -2,11 +2,29 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import net from 'node:net';
 import { test } from 'node:test';
 import { captureSourceIdentity, sourceIdentityMatches, getFrontendSourceHash, createSourceSessionTracker, selectRuntimeSourceIdentity, selectFrontendEvidenceIdentity } from './e2e-source-identity.mjs';
 import { buildSync } from 'esbuild';
 import { createServer } from 'vite';
 import { e2eSourceIdentityPlugin, getActualModuleImports } from '../../vite-plugins/e2e-source-identity.mjs';
+
+test('样式模块再次收到 JS 包装时仍按源 CSS 收集导入', async () => {
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'source-css-wrapper-'));
+    try {
+        fs.writeFileSync(path.join(cwd, 'index.html'), '<html></html>');
+        const css = path.join(cwd, 'entry.css');
+        const dependency = path.join(cwd, 'colors.css');
+        fs.writeFileSync(css, '@import "./colors.css";');
+        fs.writeFileSync(dependency, 'body { color: red; }');
+        const plugin = e2eSourceIdentityPlugin();
+        plugin.configResolved({ root: cwd, publicDir: cwd, configFileDependencies: [] });
+        const imports = [];
+        const context = { resolve: async specifier => { imports.push(specifier); return { id: dependency }; } };
+        await plugin.transform.call(context, 'export default "body { color: red; }";', `${css}?inline`);
+        assert.deepEqual(imports, ['./colors.css']);
+    } finally { fs.rmSync(cwd, { recursive: true, force: true }); }
+});
 
 test('后端输入改变或删除即失效，未打包的 UI 改动不会令服务失效', () => {
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'source-identity-test-'));
@@ -216,6 +234,14 @@ test('同端口并发会话只采集各自响应，模块变更可按请求刷�
         const sharedSettings = path.join(cwd, 'src/components/home/HomeStyleSettings.js');
         fs.mkdirSync(path.dirname(sharedSettings), { recursive: true });
         fs.writeFileSync(sharedSettings, 'export const setting="old";');
+        const port = await new Promise((resolve, reject) => {
+            const listener = net.createServer();
+            listener.once('error', reject);
+            listener.listen(0, '127.0.0.1', () => {
+                const selected = listener.address().port;
+                listener.close(error => error ? reject(error) : resolve(selected));
+            });
+        });
         server = await createServer({ root: cwd, configFile: false, plugins: [e2eSourceIdentityPlugin(), {
             name: 'test-content-generated-css',
             enforce: 'pre',
@@ -234,7 +260,7 @@ test('同端口并发会话只采集各自响应，模块变更可按请求刷�
                 }
             },
         }],
-            server: { host: '127.0.0.1', port: 0, hmr: false, watch: null }, logLevel: 'silent' });
+            server: { host: '127.0.0.1', port, strictPort: true, hmr: false, watch: null }, logLevel: 'silent' });
         await server.listen();
         const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
         const get = (session, url) => fetch(origin + url, { headers: { 'x-e2e-source-session': session,

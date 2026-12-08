@@ -114,6 +114,8 @@ export interface PlayerState {
     id: PlayerId;
     masterId: string;
     servantId: string;
+    /** 独立选角命令明确选中的身份，首轮确认时与系统预览区分。 */
+    manualIdentitySelection?: Partial<Record<'masterId' | 'servantId', true>>;
     locationId: LocationId | null;
     deploymentSlot: number | null;
     secondaryDeploymentSlot?: number;
@@ -176,6 +178,33 @@ export interface BattleResult {
     totalVictoryPoints: number;
     commandSpellVictoryPoints?: number;
     status: 'representative-win' | 'recon' | 'deferred';
+}
+
+export interface FatePublicBattleLocationSnapshot {
+    outcome: 'win' | 'tie' | 'recon' | 'no-winner';
+    winnerPlayerIds: PlayerId[];
+    eventCardIds: string[];
+    battlefieldAttacks: FateBattlefieldAttack[];
+    participants: Array<{
+        playerId: PlayerId;
+        masterId: string;
+        servantId?: string;
+        deploymentSlot: number | null;
+        secondaryDeploymentSlot?: number;
+        defeated: boolean;
+        /** 未参与战力比较时为 null。 */
+        power: number | null;
+        playedCards: CardInstance[];
+        playedSkills: NonNullable<PlayerState['publicView']>['playedSkills'];
+    }>;
+}
+
+export interface FateBattleScoreChange {
+    previousTotal: number;
+    locationDelta: number;
+    adjustmentDelta: number;
+    delta: number;
+    total: number;
 }
 
 export interface PendingChoice {
@@ -299,7 +328,20 @@ export type AttacksConfirmedEvent = GameEvent<'ATTACKS_CONFIRMED', { playerId: P
 export type CardInspectedEvent = GameEvent<'CARD_INSPECTED', { playerId: PlayerId; cardId: string }>;
 export type PhasePlayerFinishedEvent = GameEvent<'FATE_PHASE_PLAYER_FINISHED', { playerId: PlayerId; nextPlayerId: PlayerId }>;
 export type PhaseAdvancedEvent = GameEvent<'PHASE_ADVANCED', { phase: FatePhase; round: number; currentPlayerId: PlayerId }>;
-export type BattleResolvedEvent = GameEvent<'BATTLE_RESOLVED', { result: BattleResult; nextRound: number; gameResult?: FateGameResult; recycledAttackDecks?: Record<PlayerId, CardInstance[]>; recycledEventDeck?: EventCardDefinition[]; eventDraw?: { drawn: EventCardDefinition[]; deck: EventCardDefinition[]; discard: EventCardDefinition[] } }>;
+export type BattleResolvedEvent = GameEvent<'BATTLE_RESOLVED', {
+    result: BattleResult;
+    nextRound: number;
+    /** 旧回放可能只保存代表性结果及下一轮。 */
+    round?: number;
+    frameId?: string;
+    locationIds?: LocationId[];
+    results?: BattleResult[];
+    scoreChanges?: Record<PlayerId, FateBattleScoreChange>;
+    gameResult?: FateGameResult;
+    recycledAttackDecks?: Record<PlayerId, CardInstance[]>;
+    recycledEventDeck?: EventCardDefinition[];
+    eventDraw?: { drawn: EventCardDefinition[]; deck: EventCardDefinition[]; discard: EventCardDefinition[] };
+}>;
 export type BattleResolutionStartedEvent = GameEvent<'FATE_BATTLE_RESOLUTION_STARTED', {
     frameId: string;
     round: number;
@@ -322,7 +364,15 @@ export type PlayerMovedEvent = GameEvent<'PLAYER_MOVED', {
     };
 }>;
 export type ActionPassedEvent = GameEvent<'ACTION_PASSED', { playerId: PlayerId; revealHand?: true }>;
-export type LocationResolvedEvent = GameEvent<'LOCATION_RESOLVED', { locationId: LocationId; results: BattleResult[]; noblePlayerIds?: PlayerId[] }>;
+export type LocationResolvedEvent = GameEvent<'LOCATION_RESOLVED', {
+    locationId: LocationId;
+    results: BattleResult[];
+    noblePlayerIds?: PlayerId[];
+    /** 旧回放可能缺少战区快照。 */
+    round?: number;
+    frameId?: string;
+    snapshot?: FatePublicBattleLocationSnapshot;
+}>;
 export type SkillPlayedEvent = GameEvent<'SKILL_PLAYED', { playerId: PlayerId; skillId: string; manaSpent: number; targetPlayerId?: PlayerId; targetLocationId?: LocationId; targetCardId?: string }>;
 export type FateAbilityUsedEvent = GameEvent<'FATE_ABILITY_USED', {playerId:PlayerId;skillId:string;usageKey?:string;manaSpent?:number}>;
 export type FateRidingChoiceRequestedEvent = GameEvent<'FATE_RIDING_CHOICE_REQUESTED', {playerId:PlayerId;skillId:string;round:number;generation:string;frameId:string}>;

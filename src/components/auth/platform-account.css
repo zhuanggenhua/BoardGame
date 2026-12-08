@@ -1,0 +1,3 @@
+html[data-home-entry-style="modern"] [data-platform-dialog="email"] > .absolute { display: none; }
+html[data-home-entry-style="modern"] [data-platform-dialog="email"] .text-center > .h-px { display: none; }
+html[data-home-entry-style="modern"] :is([data-platform-dialog="email"], [data-platform-dialog="account"], [data-platform-dialog="avatar"]) .platform-account-error { color: var(--platform-ui-error); background: var(--platform-ui-input); border: 1px solid var(--platform-ui-error); border-radius: 3px; }

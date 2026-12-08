@@ -207,6 +207,59 @@ const readMummyHeroState = async (page: Parameters<typeof injectCore>[0]): Promi
     });
 
 test.describe('山屋惊魂木乃伊横行英雄行动真实入口', () => {
+    test('英雄用兔脚重投驱逐对抗后获胜', async ({ page, context }) => {
+        test.setTimeout(120000);
+        await initBetrayalContext(context);
+        const fixture = createMummyHeroActionCore('banish');
+        const rabbit = { id: 'rope', name: '兔脚', kind: 'item' as const };
+        fixture.core.currentExplorer.inventory.push(rabbit);
+        fixture.core.currentExplorerInventory.push({ ...rabbit });
+        fixture.core.turnStartInventoryCardIds.push(rabbit.id);
+        setTraitTrack(fixture.core, fixture.heroId, 'sanity', [3], 0);
+        syncCurrentExplorerProjection(fixture.core);
+        await page.setViewportSize({ width: 1600, height: 900 });
+        await warmBetrayalFrontend(context);
+        await openBetrayalAsHero(page);
+        await injectCore(page, fixture.core);
+        await setHarnessRandomQueue(page, [0.99, 0, 0, 0.99, 0, 0, 0, 0]);
+        await page.getByTestId('betrayal-action-use').click();
+        const roll = page.getByTestId('betrayal-recent-roll-panel');
+        await expect(roll).toContainText('驱逐失败');
+        await waitForPhysicalDiceSettled(roll);
+        await page.getByTestId('betrayal-inventory-rope').click();
+        await page.getByTestId('betrayal-house-dice-reroll-target-1').click();
+        await setHarnessRandomQueue(page, [0.99]);
+        await page.getByTestId('betrayal-roll-modifier-confirm').click();
+        await expect.poll(() => readMummyHeroState(page)).toMatchObject({ endgameOutcome: 'survivors' });
+        await saveScreenshot(page, 'temp/betrayal-p3-mummy-banish-rabbit.jpg');
+    });
+
+    test('英雄用兔脚重投真名检定后获得知识标记', async ({ page, context }) => {
+        test.setTimeout(120000);
+        await initBetrayalContext(context);
+        const fixture = createMummyHeroActionCore('study-name');
+        const rabbit = { id: 'rope', name: '兔脚', kind: 'item' as const };
+        fixture.core.currentExplorer.inventory.push(rabbit);
+        fixture.core.currentExplorerInventory.push({ ...rabbit });
+        fixture.core.turnStartInventoryCardIds.push(rabbit.id);
+        await page.setViewportSize({ width: 1600, height: 900 });
+        await warmBetrayalFrontend(context);
+        await openBetrayalAsHero(page);
+        await injectCore(page, fixture.core);
+        await setHarnessRandomQueue(page, [0.99, 0.99, 0, 0]);
+        await page.getByTestId('betrayal-action-use').click();
+        const roll = page.getByTestId('betrayal-recent-roll-panel');
+        await expect(roll).toContainText('未取得知识标记');
+        await waitForPhysicalDiceSettled(roll);
+        await page.getByTestId('betrayal-inventory-rope').click();
+        await page.getByTestId('betrayal-house-dice-reroll-target-2').click();
+        await setHarnessRandomQueue(page, [0.99]);
+        await page.getByTestId('betrayal-roll-modifier-confirm').click();
+        await expect.poll(() => readMummyHeroState(page)).toMatchObject({ knowledgeTokenCount: 1, trueNameFound: true });
+        await expect(roll).toContainText('取得第 1 枚知识标记');
+        await saveScreenshot(page, 'temp/betrayal-p3-mummy-name-rabbit.jpg');
+    });
+
     test('英雄可从真实牌桌入口寻找真名并取得第 1 枚知识标记', async ({ page, context }) => {
         test.setTimeout(120000);
         await initBetrayalContext(context);

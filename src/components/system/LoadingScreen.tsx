@@ -1,10 +1,12 @@
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import { LoadingArcaneAether } from './LoadingVariants';
+import { LoadingArcaneAether, PlatformLoadingIndicator } from './LoadingVariants';
 import clsx from 'clsx';
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { UI_Z_INDEX } from '../../core';
+import '../common/ui/platform-ui.css';
+import './platform-prematch.css';
 
 // 全局计数器：追踪当前存活的 LoadingScreen 实例数
 let globalLoadingScreenCount = 0;
@@ -16,6 +18,7 @@ interface LoadingScreenProps {
     description?: string;
     progressText?: string;
     fullScreen?: boolean;
+    platform?: boolean;
     anchor?: 'viewport' | 'container';
     className?: string;
     titleClassName?: string;
@@ -34,6 +37,7 @@ export const LoadingScreen = ({
     description,
     progressText,
     fullScreen = true,
+    platform = false,
     anchor = 'viewport',
     className,
     titleClassName,
@@ -105,6 +109,18 @@ export const LoadingScreen = ({
             ? 'fixed inset-0 h-[var(--runtime-viewport-height,100vh)] w-[var(--runtime-viewport-width,100vw)]'
             : 'absolute inset-0 h-full w-full max-h-full max-w-full')
         : 'relative h-full w-full min-h-0';
+
+    if (platform) {
+        return <div data-platform-prematch-surface="true" data-testid="loading-screen" data-loading-anchor={anchor}
+            className={clsx(layoutClassName, 'platform-prematch-loading', className)} style={{ zIndex: UI_Z_INDEX.loading }}>
+            <div className="platform-prematch-loading-content" role="status">
+                <PlatformLoadingIndicator />
+                {title && <h2 className={titleClassName}>{title}</h2>}
+                <p className={descriptionClassName} style={descriptionStyle}>{description || t('matchRoom.loadingResources')}</p>
+                {progressText && <p data-testid="loading-screen-progress">{progressText}</p>}
+            </div>
+        </div>;
+    }
 
     return (
         <AnimatePresence>

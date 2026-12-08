@@ -33,7 +33,7 @@ import {
     resolveHauntFirstPlayerResolutionForTrigger,
     resolveHauntTraitorResolutionForTrigger,
 } from './hauntTraitorResolutionModel';
-import { resolveDustTraitorVictoryResult } from './hauntVictoryModel';
+import { resolveEventHauntDefeat } from './hauntVictoryModel';
 import {
     cloneUseEffect,
     type UseEffectProfile,
@@ -46,7 +46,7 @@ import {
 } from './acknowledgementReadModel';
 import { resolveRecommendedAction } from './recommendedActionReadModel';
 import { BETRAYAL_SCENARIO_CONFIGS } from './scenarioConfig';
-import { consumeNextNonCombatTraitReplacementAfterTraitRoll } from './traitRollModel';
+import { consumeNextNonCombatTraitReplacementAfterTraitRoll, resolveRoomBlessingExtraDice } from './traitRollModel';
 import type {
     BetrayalCore,
     BetrayalEndgameResult,
@@ -124,12 +124,15 @@ function eventEffectHasDeferredRandomResult(effect: UseEffectProfile | undefined
 }
 
 function createEventRecentRoll(
+    core: BetrayalCore,
     rollId: string,
     playerId: string,
     sourceTitle: string,
     eventDescription: string | undefined,
     eventRoll: EventRollPayload,
 ): BetrayalRecentRollState {
+    const actor = [core.currentExplorer, ...core.otherExplorers].find((explorer) => explorer.playerId === playerId);
+    const usedReplacement = core.nextNonCombatTraitRollTotalReplacement?.playerId === playerId;
     return {
         id: rollId,
         kind: eventRoll.kind === 'dice' ? 'eventDiceRoll' : 'eventTraitCheck',
@@ -140,6 +143,9 @@ function createEventRecentRoll(
         rollLabel: eventRoll.rollLabel,
         dice: [...(eventRoll.dice ?? [])],
         passiveBonus: eventRoll.passiveBonus ?? 0,
+        roomBlessingExtraDice: eventRoll.kind !== 'dice' && actor && !usedReplacement
+            ? resolveRoomBlessingExtraDice(core, actor) : 0,
+        totalWasReplaced: eventRoll.kind !== 'dice' && usedReplacement,
         branchThresholds: cloneEventRollBranchThresholds(eventRoll),
         latestLabel: eventRoll.label,
         consumedRabbitFootCardIds: [],
@@ -384,6 +390,7 @@ export function applyBetrayalEventChoiceResolvedState(
         : null;
     core.recentRoll = event.payload.eventRoll?.dice?.length && event.payload.eventRoll.branchThresholds
         ? createEventRecentRoll(
+            core,
             buildEventChoiceRecentRollId(event),
             event.payload.playerId,
             event.payload.sourceTitle,
@@ -471,7 +478,7 @@ export function applyBetrayalEventChoiceResolvedState(
     };
     const dustCompletedAfterEventChoice = pendingDamageAllocationAfterEventChoice
         ? null
-        : resolveDustTraitorVictoryResult(nextCore);
+        : resolveEventHauntDefeat(nextCore);
     if (dustCompletedAfterEventChoice) {
         return {
             core: nextCore,
@@ -497,6 +504,7 @@ export function applyBetrayalEventRolledState(
     }
     const eventRoll = event.payload.eventRoll;
     core.recentRoll = createEventRecentRoll(
+        core,
         event.payload.rollId,
         event.payload.playerId,
         event.payload.sourceTitle,
@@ -541,6 +549,8 @@ export function applyBetrayalEventRolledState(
         core.turnEndedByDiscovery = true;
         const pendingDamageAllocationAfterEventRoll = core.pendingDamageAllocation;
         const synced = syncCurrentExplorerProjection(core);
+        const scenarioCompletedResult = pendingDamageAllocationAfterEventRoll
+            ? null : resolveEventHauntDefeat(synced);
         return {
             core: {
                 ...synced,
@@ -548,6 +558,7 @@ export function applyBetrayalEventRolledState(
                 activePlayerId: pendingDamageAllocationAfterEventRoll?.playerId ?? synced.activePlayerId,
                 activityLog: appendActivity(synced, event.payload.logText, event.payload.discovery.tone),
             },
+            scenarioCompletedResult: scenarioCompletedResult ?? undefined,
         };
     }
     if (event.payload.eventEffect || event.payload.nextPendingEventChoice) {
@@ -661,6 +672,9 @@ export function applyBetrayalEventRollFinalizedState(
         activePlayerId: pendingRolledDamageAllocation?.playerId ?? synced.activePlayerId,
         activityLog: appendActivity(synced, event.payload.logText, 'accent'),
     };
+    const scenarioCompletedResult = pendingRolledDamageAllocation
+        ? null : resolveEventHauntDefeat(nextCore);
+    if (scenarioCompletedResult) return { core: nextCore, scenarioCompletedResult };
     if (event.payload.hauntTriggered) {
         return {
             core: nextCore,

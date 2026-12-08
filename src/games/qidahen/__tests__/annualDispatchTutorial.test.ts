@@ -54,12 +54,12 @@ describe('年度教程按正式调度和战斗状态分支', () => {
         const back = resolveAnnualDispatchTutorialStep(state, mapStep('dispatch-target'));
         expect(back.content).toContain('dispatch-troops-dynamic');
         expect(back.advanceOnEvents).toBeUndefined();
-        expect(validateAnnualDispatchTutorialStep(state, mapStep('dispatch-target'))).toBe(true);
+        expect(validateAnnualDispatchTutorialStep(state, mapStep('dispatch-target'))).toBe(false);
         data.step = 'dispatch-target';
         data.selectedPieceIds = [getQidahenDispatchSourcePieces(state.core, 'ming', 'city-region-15')[0].id];
         const target = resolveAnnualDispatchTutorialStep(state, mapStep('dispatch-target'));
         expect(target.allowedTargets).toBeUndefined();
-        expect(target.advanceOnEvents).toBeUndefined();
+        expect(target.advanceOnEvents).toEqual(mapStep('dispatch-target').advanceOnEvents);
         expect(target.highlightTarget).toMatch(/^qidahen-map-region-focus-/);
         data.step = 'menu';
         expect(validateAnnualDispatchTutorialStep(state, mapStep('dispatch-target'))).toBe(false);
@@ -166,20 +166,20 @@ it.each(['friendly', 'enemy', 'destroyed', 'no-dice', 'legacy-destroyed', 'legac
     const chosenPieces = mode === 'win'
         ? ['cavalry', 'infantry', 'artillery'].map(kind => pieces.find(piece => piece.troopKind === kind)!)
         : [mode.includes('no-dice') ? pieces.find(piece => piece.troopKind === 'artillery')! : pieces[0]];
-    choose(chosenPieces.map(piece => piece.id));
-    const target: TutorialStepSnapshot = { id: 'dispatch-target', content: 'target', requireAction: true, allowedCommands: [INTERACTION_COMMANDS.RESPOND] };
-    const manifest = { id: 'dispatch-pipeline-test', steps: [target, ...createAnnualBattleTutorialSteps(), { id: 'done', content: 'done', infoStep: true }],
+    const target: TutorialStepSnapshot = { id: 'dispatch-target', content: 'target', requireAction: true, allowedCommands: [INTERACTION_COMMANDS.RESPOND], advanceOnEvents: [{ type: 'TURN_RESOLUTION_APPLIED', match: { fromStep: 'dispatch-target', factKind: 'select-dispatch-target' } }] };
+    const troops: TutorialStepSnapshot = { id: 'dispatch-troops', content: 'troops', requireAction: true, allowedCommands: [INTERACTION_COMMANDS.RESPOND], advanceOnEvents: [{ type: 'TURN_RESOLUTION_APPLIED', match: { fromStep: 'dispatch-troops', factKind: 'dispatch' } }] };
+    const manifest = { id: 'dispatch-pipeline-test', steps: [target, troops, ...createAnnualBattleTutorialSteps(), { id: 'done', content: 'done', infoStep: true }],
         stepValidator: (match: MatchState<unknown>, step: TutorialStepSnapshot) => validateAnnualDispatchTutorialStep(match as MatchState<QidahenCore>, step) ?? true,
         resolveStep: (match: MatchState<unknown>, step: TutorialStepSnapshot) => resolveAnnualDispatchTutorialStep(match as MatchState<QidahenCore>, step) };
     send('SYS_TUTORIAL_START', { manifest }, '0');
-    choose('back');
-    expect(state.sys.tutorial.step?.id).toBe('dispatch-target');
-    expect(state.sys.tutorial.step?.content).toContain('dispatch-troops-dynamic');
-    choose(chosenPieces.map(piece => piece.id));
-    expect(state.sys.tutorial.step?.content).toContain('dispatch-target-dynamic');
     const targetId = mode === 'friendly' ? 'city-region-15-liaodong' : 'city-region-7';
     expect(getPromptOptions(state).map(option => option.id)).toContain(targetId);
     choose(targetId);
+    expect(state.sys.tutorial.step?.id).toBe('dispatch-troops');
+    choose('back');
+    expect(state.sys.tutorial.step?.content).toContain('dispatch-target-dynamic');
+    choose(targetId);
+    choose(chosenPieces.map(piece => piece.id));
     if (mode === 'friendly') {
         expect(state.core.pendingTargetAction).toBeNull();
         expect(state.core.postBattleSelection).toBeNull();

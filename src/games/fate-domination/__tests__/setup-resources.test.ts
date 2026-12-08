@@ -2,9 +2,58 @@ import { fateSituationEventCounts } from '../domain/environmentRules';
 import { expect, it } from 'vitest';
 import { createReplayAdapter } from '../../../engine/adapter';
 import { FateDominationDomain } from '../domain';
-import { FATE_MASTER_BY_ID, FATE_EVENTS } from '../data';
+import { FATE_MASTER_BY_ID, FATE_SERVANT_BY_ID, FATE_EVENTS } from '../data';
+import { createSeededRandom, executePipeline } from '../../../engine';
+import { setUndoAiSeatIds } from '../../../engine/systems/UndoSystem';
 
 const adapter = createReplayAdapter(FateDominationDomain, 'setup-resources');
+
+it('真人默认预览与 AI 初始候选都来自已实施身份池', () => {
+    const ids = ['0', '1', '2'];
+    const core = FateDominationDomain.setup(ids, createSeededRandom('implemented-identities'), {
+        seatControllers: { '0': { type: 'human' }, '1': { type: 'local-ai' }, '2': { type: 'local-ai' } },
+    });
+    for (const player of Object.values(core.players)) {
+        expect(FATE_MASTER_BY_ID[player.masterId].implementationStatus).toBeUndefined();
+        expect(FATE_SERVANT_BY_ID[player.servantId].implementationStatus).toBeUndefined();
+    }
+    expect(core.players['1'].masterId).not.toBe(core.players['2'].masterId);
+});
+
+it('配置超过已实施且不可重复的御主数量时拒绝建局', () => {
+    const ids = ['0', '1', '2', '3'];
+    const seatControllers = Object.fromEntries(ids.slice(1).map(id => [id, { type: 'local-ai' }]));
+    expect(() => FateDominationDomain.setup(ids, createSeededRandom('too-many-ai'), { seatControllers }))
+        .toThrow('已实施的御主不足');
+});
+
+it('自动准备耗尽已实施御主后拒绝继续，手动选角仍可提交未被占用的角色', () => {
+    const ids = ['0', '1', '2'];
+    const random = createSeededRandom('implemented-master-exhausted');
+    let state = adapter.setup(ids);
+    const advance = (playerId: string, payload: { identities?: { masterId: string; servantId: string } }) => executePipeline(
+        { domain: FateDominationDomain, systems: [] }, state, { type: 'ADVANCE_PHASE', playerId, payload }, random, ids,
+    );
+    for (const [playerId, masterId, servantId] of [['0', 'm_waver', 'servant-saber'], ['1', 'm_kirei', 'servant-rider']]) {
+        const result = advance(playerId, { identities: { masterId, servantId } });
+        expect(result.success, result.error).toBe(true);
+        state = result.state;
+    }
+    const unavailable = advance('2', {});
+    expect(unavailable.error).toBe('implementedMasterUnavailable');
+    const manual = advance('2', { identities: { masterId: 'm_zouken', servantId: 'servant-medusa' } });
+    expect(manual.success, manual.error).toBe(true);
+    expect(manual.state.core.phase).toBe('outpost');
+});
+
+it('两个 AI 席尚未确认时，真人仍可明确选角，且不能占用 AI 所需的最后一名已实施御主', () => {
+    const ids = ['0', '1', '2'];
+    const state = setUndoAiSeatIds(adapter.setup(ids), ['1', '2']);
+    const command = { type: 'ADVANCE_PHASE', playerId: '0', payload: { identities: { masterId: 'm_waver', servantId: 'servant-saber' } } } as const;
+    expect(FateDominationDomain.validate(state, command)).toMatchObject({ valid: false, error: 'implementedMasterReservedForAi' });
+    const manual = { ...command, payload: { identities: { masterId: 'm_shirou_emiya', servantId: 'servant-saber' } } };
+    expect(FateDominationDomain.validate(state, manual)).toMatchObject({ valid: true });
+});
 it('首轮局势魔力在初始值之后发放，切换御主不会漏发或重复发放', () => {
     let state = adapter.setup(['0', '1', '2']);
     const bonus = state.core.situation.printedMana;

@@ -5,7 +5,7 @@ import {
 } from './acknowledgementReadModel';
 import { cloneBetrayalRoomEndTurnEffectResult } from './roomEndTurnEffectModel';
 import { cloneMonsterMovementRollResult } from './monsterActionReadModel';
-import { cloneUseEffect } from './possessionEffects';
+import { cloneUseEffect, type UseEffectProfile } from './possessionEffects';
 import type { BetrayalDustEndTurnResult } from './dustHauntRules';
 import type {
     BetrayalCore,
@@ -305,6 +305,9 @@ export function clonePendingEventChoice(
                     ...result,
                     dice: [...result.dice],
                 })),
+                sourceEffect: pending.allTraitCheckProgress.sourceEffect
+                    ? cloneUseEffect(pending.allTraitCheckProgress.sourceEffect) as Extract<UseEffectProfile, { mode: 'allTraitChecks' }>
+                    : undefined,
             }
             : undefined,
         deferredTurnEnd: pending.deferredTurnEnd

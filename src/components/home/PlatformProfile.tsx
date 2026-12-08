@@ -1,4 +1,6 @@
-import { PlatformChip } from '../common/ui';
+import { PlatformButton, PlatformChip } from '../common/ui';
+import { PLATFORM_SPRING, getTabPanelMotion } from '../common/ui/motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -22,6 +24,8 @@ export function PlatformProfile({ favoriteCount, onLogin, tab = 'overview', subm
     const { user, token, updateUsername } = useAuth();
     const { openModal } = useModalStack();
     const { t } = useTranslation(['lobby', 'common', 'social']);
+    const reduced = useReducedMotion();
+    const tabMotion = getTabPanelMotion(reduced);
     const [editing, setEditing] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
@@ -51,8 +55,8 @@ export function PlatformProfile({ favoriteCount, onLogin, tab = 'overview', subm
                 catch (cause) { setError(cause instanceof Error ? cause.message : t('platform.profile.saveFailed')); } finally { setBusy(false); }
             }}>
                 <label>{t('platform.profile.nickname')}<input name="name" defaultValue={user.username} required maxLength={30} /></label>
-                <button type="submit" disabled={busy}>{busy ? t('platform.profile.saving') : t('platform.profile.save')}</button>
-                <button type="button" disabled={busy} onClick={() => setEditing(false)}>{t('platform.profile.cancel')}</button>
+                <PlatformButton type="submit" disabled={busy}>{busy ? t('platform.profile.saving') : t('platform.profile.save')}</PlatformButton>
+                <PlatformButton type="button" disabled={busy} onClick={() => setEditing(false)}>{t('platform.profile.cancel')}</PlatformButton>
             </form> : <div><h1>{user.username}</h1><p>{t('platform.profile.online')}</p></div>}
             {error && <p role="alert">{error}</p>}
         </header>
@@ -61,9 +65,29 @@ export function PlatformProfile({ favoriteCount, onLogin, tab = 'overview', subm
                 ['overview', t('platform.profile.overview')],
                 ['submissions', t('platform.profile.submissions')],
                 ['works', t('platform.profile.works')],
-            ].map(([id, label]) => <PlatformChip key={id} type="button" aria-current={activeTab === id ? 'page' : undefined} onClick={() => onTabChange(id)}>{label}</PlatformChip>)}
+            ].map(([id, label]) => {
+                const active = activeTab === id;
+                return <PlatformChip key={id} type="button" aria-current={active ? 'page' : undefined} onClick={() => onTabChange(id)}>
+                    {active && !reduced ? (
+                        <motion.span
+                            layoutId="platform-profile-tab-pill"
+                            className="platform-profile-tab-pill"
+                            transition={PLATFORM_SPRING}
+                            aria-hidden="true"
+                        />
+                    ) : null}
+                    <span className="platform-profile-tab-label">{label}</span>
+                </PlatformChip>;
+            })}
         </nav>
-        <section className="platform-profile-feed" data-testid="profile-plays">
+        <motion.section
+            key={activeTab}
+            className="platform-profile-feed"
+            data-testid="profile-plays"
+            initial={tabMotion.initial}
+            animate={tabMotion.animate}
+            transition={tabMotion.transition}
+        >
             {activeTab === 'overview' && <><h2>{t('social:matchHistory.title')}</h2><MatchHistoryList />
                 <div className="platform-external-history"><h2>{t('platform.profile.externalHistory')}</h2>
                     {history.isPending && <p role="status">{t('platform.profile.loadingExternalHistory')}</p>}
@@ -73,9 +97,9 @@ export function PlatformProfile({ favoriteCount, onLogin, tab = 'overview', subm
                 </div></>}
             {activeTab === 'submissions' && token && <MySubmissions token={token} userId={user.id} onOpen={onOpenSubmission} filter={submissionFilter} onFilterChange={onSubmissionFilterChange} />}
             {activeTab === 'works' && token && <MyWorks token={token} userId={user.id} onOpenGame={onOpenGame} />}
-        </section>
+        </motion.section>
         <aside className="platform-profile-stats" data-testid="profile-rail">
-            {!editing && <button type="button" onClick={() => setEditing(true)}>{t('platform.profile.editProfile')}</button>}
+            {!editing && <PlatformButton type="button" onClick={() => setEditing(true)}>{t('platform.profile.editProfile')}</PlatformButton>}
             {activity.isError && <p role="alert">{t('platform.profile.activityLoadFailed')} <button type="button" onClick={() => void activity.refetch()}>{t('platform.retry')}</button></p>}
             <dl><div><dt>{t('platform.profile.externalLinkTime')}</dt><dd>{typeof history.data?.totalSeconds === 'number' ? t('platform.profile.minutes', { minutes: Math.floor(history.data.totalSeconds / 60) }) : '—'}</dd></div><div><dt>{t('platform.profile.plays')}</dt><dd>{activity.data?.totalPlays ?? '—'}</dd></div><div><dt>{t('platform.profile.favorites')}</dt><dd>{favoriteCount}</dd></div></dl>
         </aside>

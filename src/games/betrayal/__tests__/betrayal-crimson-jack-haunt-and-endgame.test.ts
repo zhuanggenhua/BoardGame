@@ -26,6 +26,8 @@ import {
     traitTrackPositionTotal,
     physicalTraitTotal,
     acknowledgeAnyPendingCardResolutions,
+    acknowledgeRecentRollForAllPlayers,
+    resolvePendingDamageForTest,
     setDiscoveredTestRoom,
     placeActiveTestExplorerInRoom,
     createOpenFrontierHauntTestCore,
@@ -34,7 +36,204 @@ import {
 import { resolveBetrayalEndgameReadModel } from '../endgameReadModel';
 import { resolveBetrayalTraitorPowerStatus } from '../traitorPowerReadModel';
 
+function resolveFailedExorcismDamage(core: BetrayalCore): BetrayalCore {
+    let next = acknowledgeRecentRollForAllPlayers(core);
+    for (let index = 0; index < core.playerIds.length && next.pendingDamageAllocation; index += 1) {
+        expect(next.pendingDamageAllocation).toMatchObject({ sourceTitle: '驱魔', damageKind: 'physical', amount: 1 });
+        next = resolvePendingDamageForTest(next, ['might']);
+    }
+    expect(next.pendingDamageAllocation).toBeNull();
+    return next;
+}
+
 describe('Betrayal first scenario runtime - crimson jack haunt and endgame', () => {
+it('驱魔失败后兔脚重投成功，确认结果才进入英雄终局', () => {
+        let core = createFirstScenarioReadyToExorciseCore();
+        core.scenarioRuntime.exorcismCircleRoomIds = [];
+        setTestTraitTrack(core, '0', 'sanity', [4], 0, 0);
+        core.currentExplorer.inventory = [{ id: 'rope', name: '兔脚', kind: 'item' }];
+        core.currentExplorerInventory = [...core.currentExplorer.inventory];
+        core.turnStartInventoryCardIds = ['rope'];
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.EXORCISE_JACK, '0', {}, 100,
+            createBetrayalScriptedRandom(3, 3, 3, 1));
+        expect(core.recentRoll?.latestLabel).toBe('驱魔失败');
+        expect(core.pendingDamageAllocation).toBeNull();
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '0',
+            { cardId: 'rope', dieIndex: 3 }, 101, createBetrayalScriptedRandom(3));
+        expect(core.recentRoll?.latestLabel).toBe('驱魔成功');
+        expect(core.endgameResult).toBeNull();
+        core = acknowledgeRecentRollForAllPlayers(core);
+        expect(core.endgameResult?.outcome).toBe('survivors');
+    });
+it('驱魔成功后恐怖玩偶重投失败，确认结果后分配全体身体伤害', () => {
+        let core = createFirstScenarioReadyToExorciseCore();
+        core.scenarioRuntime.exorcismCircleRoomIds = [];
+        setTestTraitTrack(core, '0', 'sanity', [4], 0, 0);
+        core.currentExplorer.inventory = [{ id: 'scary-doll', name: '恐怖玩偶', kind: 'item' }];
+        core.currentExplorerInventory = [...core.currentExplorer.inventory];
+        core.turnStartInventoryCardIds = ['scary-doll'];
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.EXORCISE_JACK, '0', {}, 100,
+            createBetrayalScriptedRandom(3, 3, 3, 3));
+        expect(core.endgameResult).toBeNull();
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_ROLL_REROLL_ITEM, '0',
+            { cardId: 'scary-doll', dieIndex: 0 }, 101, createBetrayalScriptedRandom(1, 1, 1, 1));
+        expect(core.recentRoll?.latestLabel).toBe('驱魔失败');
+        core = acknowledgeRecentRollForAllPlayers(core);
+        expect(core.pendingDamageAllocation).toMatchObject({ sourceTitle: '驱魔', playerId: '0', amount: 1,
+            nextDamageAllocations: [expect.objectContaining({ sourceTitle: '驱魔', amount: 1 })] });
+    });
+it('幸运硬币驱魔重投仍失败时先处理空白精神伤害，再确认并结算全体身体伤害', () => {
+        let core = createFirstScenarioReadyToExorciseCore();
+        core.scenarioRuntime.exorcismCircleRoomIds = [];
+        setTestTraitTrack(core, '0', 'sanity', [4, 4, 4, 4], 2, 2);
+        core.currentExplorer.inventory = [{ id: 'lucky-coin', name: '幸运硬币', kind: 'item' }];
+        core.currentExplorerInventory = [...core.currentExplorer.inventory];
+        core.turnStartInventoryCardIds = ['lucky-coin'];
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.EXORCISE_JACK, '0', {}, 100,
+            createBetrayalScriptedRandom(3, 3, 1, 1));
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_ROLL_REROLL_ITEM, '0',
+            { cardId: 'lucky-coin', dieIndex: 2 }, 101, createBetrayalScriptedRandom(3, 1));
+        expect(core.pendingDamageAllocation).toMatchObject({ sourceTitle: '幸运硬币', damageKind: 'mental', amount: 1 });
+        core = resolvePendingDamageForTest(core, ['sanity']);
+        expect(core.pendingDamageAllocation).toBeNull();
+        expect(core.recentRoll?.latestLabel).toBe('驱魔失败');
+        core = acknowledgeRecentRollForAllPlayers(core);
+        expect(core.pendingDamageAllocation).toMatchObject({ sourceTitle: '驱魔', damageKind: 'physical', amount: 1 });
+    });
+it('幸运硬币击败驱魔者后仍让其他英雄结算失败反扑', () => {
+        let core = createFirstScenarioReadyToExorciseCore();
+        core.scenarioRuntime.exorcismCircleRoomIds = [];
+        setTestTraitTrack(core, '0', 'sanity', [4], 0, 0);
+        core.currentExplorer.inventory = [{ id: 'lucky-coin', name: '幸运硬币', kind: 'item' }];
+        core.currentExplorerInventory = [...core.currentExplorer.inventory];
+        core.turnStartInventoryCardIds = ['lucky-coin'];
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.EXORCISE_JACK, '0', {}, 100,
+            createBetrayalScriptedRandom(3, 3, 1, 1));
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_ROLL_REROLL_ITEM, '0',
+            { cardId: 'lucky-coin', dieIndex: 2 }, 101, createBetrayalScriptedRandom(3, 1));
+        core = resolvePendingDamageForTest(core, ['sanity']);
+        expect(core.scenarioRuntime.deadExplorerPlayerIds).toContain('0');
+        expect(core.endgameResult).toBeNull();
+        expect(core.pendingDamageAllocation).toMatchObject({ sourceTitle: '驱魔', playerId: '1', amount: 1 });
+    });
+it('驱魔者头骨保护失败确认后继续让其他英雄分配反扑伤害', () => {
+        let core = createFirstScenarioReadyToExorciseCore();
+        core.scenarioRuntime.exorcismCircleRoomIds = [];
+        setTestTraitTrack(core, '0', 'sanity', [4], 0, 0);
+        core.currentExplorer.inventory = [
+            { id: 'lucky-coin', name: '幸运硬币', kind: 'item' },
+            { id: 'skull', name: '头骨', kind: 'omen' },
+        ];
+        core.currentExplorerInventory = [...core.currentExplorer.inventory];
+        core.turnStartInventoryCardIds = ['lucky-coin', 'skull'];
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.EXORCISE_JACK, '0', {}, 100,
+            createBetrayalScriptedRandom(3, 3, 1, 1));
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_ROLL_REROLL_ITEM, '0',
+            { cardId: 'lucky-coin', dieIndex: 2 }, 101, createBetrayalScriptedRandom(3, 1));
+        core = resolvePendingDamageForTest(core, ['sanity'], 102, [3, 1, 1]);
+        expect(core.recentRoll?.kind).toBe('deathPrevention');
+        expect(core.endgameResult).toBeNull();
+        core = acknowledgeRecentRollForAllPlayers(core);
+        expect(core.pendingDamageAllocation).toMatchObject({ sourceTitle: '驱魔', playerId: '1', amount: 1 });
+    });
+it('幸运硬币重投驱魔成功并触发头骨时，可先用兔脚救回最后英雄再获胜', () => {
+        let core = createFirstScenarioReadyToExorciseCore();
+        core.scenarioRuntime.deadExplorerPlayerIds = ['1'];
+        core.scenarioRuntime.exorcismCircleRoomIds = [];
+        setTestTraitTrack(core, '0', 'sanity', [5], 0, 0);
+        core.currentExplorer.inventory = [
+            { id: 'lucky-coin', name: '幸运硬币', kind: 'item' },
+            { id: 'skull', name: '头骨', kind: 'omen' },
+            { id: 'rope', name: '兔脚', kind: 'item' },
+        ];
+        core.currentExplorerInventory = [...core.currentExplorer.inventory];
+        core.turnStartInventoryCardIds = ['lucky-coin', 'skull', 'rope'];
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.EXORCISE_JACK, '0', {}, 100,
+            createBetrayalScriptedRandom(3, 3, 3, 1, 1));
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_ROLL_REROLL_ITEM, '0',
+            { cardId: 'lucky-coin', dieIndex: 3 }, 101, createBetrayalScriptedRandom(3, 1));
+        expect(core.pendingDamageAllocation).toMatchObject({ sourceTitle: '幸运硬币', amount: 1 });
+        core = resolvePendingDamageForTest(core, ['sanity'], 102, [3, 1, 1]);
+        expect(core.endgameResult).toBeNull();
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '0',
+            { cardId: 'rope', dieIndex: 1 }, 103, createBetrayalScriptedRandom(3));
+        core = acknowledgeRecentRollForAllPlayers(core);
+        expect(core.endgameResult?.outcome).toBe('survivors');
+    });
+it('驱魔失败的全体身体伤害逐人分配，盔甲抵消持有者的 1 点', () => {
+        let core = createFirstScenarioReadyToExorciseCore();
+        const actorId = core.currentExplorer.playerId;
+        const teammateId = core.otherExplorers.find((explorer) => explorer.playerId !== core.scenarioRuntime.traitorPlayerId)!.playerId;
+        core.currentExplorer.inventory = [{ id: 'armor', name: '盔甲', kind: 'omen' }];
+        core.currentExplorerInventory = [...core.currentExplorer.inventory];
+        const actorBefore = physicalTraitTotal(core, actorId);
+        const teammateBefore = physicalTraitTotal(core, teammateId);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.EXORCISE_JACK, actorId, {}, 100,
+            createBetrayalScriptedRandom(1, 1, 1, 1));
+        expect(core.pendingDamageAllocation).toBeNull();
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.ACKNOWLEDGE_RECENT_ROLL, actorId, {});
+        expect(core.pendingDamageAllocation).toMatchObject({ sourceTitle: '驱魔', playerId: teammateId, damageKind: 'physical', amount: 1 });
+        expect(physicalTraitTotal(core, actorId)).toBe(actorBefore);
+        expect(physicalTraitTotal(core, teammateId)).toBe(teammateBefore);
+    });
+it('驱魔反扑造成身体伤害后触发奇异护符', () => {
+        let core = createFirstScenarioReadyToExorciseCore();
+        core.scenarioRuntime.exorcismCircleRoomIds = [];
+        setTestTraitTrack(core, '0', 'sanity', [1, 2, 3, 4, 5], 2, 2);
+        core.currentExplorer.inventory = [{ id: 'strange-amulet', name: '奇异护符', kind: 'item' }];
+        core.currentExplorerInventory = [...core.currentExplorer.inventory];
+        core.turnStartInventoryCardIds = ['strange-amulet'];
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.EXORCISE_JACK, '0', {}, 100,
+            createBetrayalScriptedRandom(1, 1, 1));
+        core = acknowledgeRecentRollForAllPlayers(core);
+        core = resolvePendingDamageForTest(core, ['might']);
+        expect(findTestExplorer(core, '0').traitTracks.sanity.position).toBe(3);
+    });
+it('胸针把驱魔反扑转成精神伤害后不触发奇异护符', () => {
+        let core = createFirstScenarioReadyToExorciseCore();
+        core.scenarioRuntime.exorcismCircleRoomIds = [];
+        setTestTraitTrack(core, '0', 'sanity', [1, 2, 3, 4, 5], 2, 2);
+        core.currentExplorer.inventory = [
+            { id: 'strange-amulet', name: '奇异护符', kind: 'item' },
+            { id: 'brooch', name: '胸针', kind: 'item' },
+        ];
+        core.currentExplorerInventory = [...core.currentExplorer.inventory];
+        core.turnStartInventoryCardIds = ['strange-amulet', 'brooch'];
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.EXORCISE_JACK, '0', {}, 100,
+            createBetrayalScriptedRandom(1, 1, 1));
+        core = acknowledgeRecentRollForAllPlayers(core);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_DAMAGE_ALLOCATION, '0', { traits: ['sanity'], useBrooch: true });
+        expect(findTestExplorer(core, '0').traitTracks.sanity.position).toBe(1);
+    });
+it('神秘秒表额外回合等待驱魔伤害与牙齿项链依次结算', () => {
+        let core = createFirstScenarioReadyToExorciseCore();
+        core.scenarioRuntime.exorcismCircleRoomIds = [];
+        core.currentExplorer.inventory = [
+            { id: 'mysterious-stopwatch', name: '神秘秒表', kind: 'item' },
+            { id: 'tooth-necklace', name: '牙齿项链', kind: 'item' },
+        ];
+        core.currentExplorerInventory = [...core.currentExplorer.inventory];
+        core.turnStartInventoryCardIds = ['mysterious-stopwatch', 'tooth-necklace'];
+        setTestTraitTrack(core, '0', 'might', [1, 2, 3], 0, 1);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_POSSESSION, '0', { cardId: 'mysterious-stopwatch' });
+        const previousTurn = core.turnNumber;
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.EXORCISE_JACK, '0', {}, 100,
+            createBetrayalScriptedRandom(1, 1, 1, 1));
+        expect(BetrayalDomain.validate({ core, sys: {} as never }, createBetrayalCommand(BETRAYAL_COMMANDS.END_TURN, '0', {})).valid).toBe(false);
+        core = acknowledgeRecentRollForAllPlayers(core);
+        expect(core.pendingDamageAllocation?.sourceTitle).toBe('驱魔');
+        expect(BetrayalDomain.validate({ core, sys: {} as never }, createBetrayalCommand(BETRAYAL_COMMANDS.END_TURN, '0', {})).valid).toBe(false);
+        for (let index = 0; index < core.playerIds.length && core.pendingDamageAllocation; index += 1) {
+            core = resolvePendingDamageForTest(core, ['speed']);
+        }
+        expect(core.pendingDamageAllocation).toBeNull();
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.END_TURN, '0', {});
+        expect(core.pendingEventChoice?.sourceTitle).toBe('牙齿项链');
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0', { trait: 'might' });
+        expect(findTestExplorer(core, '0').traitTracks.might.position).toBe(1);
+        expect(core.currentPlayer).toBe('0');
+        expect(core.turnNumber).toBe(previousTurn + 1);
+    });
 it('首剧本起跑位就是真实运行时，不再保留手工结算口', () => {
         const core = createStartedFirstScenarioCore();
 
@@ -509,6 +708,8 @@ it('图书馆、驱魔法阵和驱魔失败都按真实投骰与伤害结算', (
         const mentalPositionsBeforeStudy = traitTrackPositionTotal(core, '0', ['sanity', 'knowledge']);
         core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.STUDY_EXORCISM, '0', {}, 100, hauntActionRandom);
         expect(core.scenarioRuntime.exorcismCircleRoomIds).toEqual([]);
+        expect(core.pendingDamageAllocation).toMatchObject({ sourceTitle: '研究驱魔', amount: 2 });
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_DAMAGE_ALLOCATION, '0', { traits: ['sanity', 'sanity'] });
         expect(traitTrackPositionTotal(core, '0', ['sanity', 'knowledge'])).toBe(mentalPositionsBeforeStudy - 2);
 
         core.scenarioRuntime.exorcismCircleRoomIds = ['ground-north', 'upper-west'];
@@ -524,6 +725,8 @@ it('图书馆、驱魔法阵和驱魔失败都按真实投骰与伤害结算', (
         expect(exorciseWithoutCirclesValidation.valid).toBe(true);
 
         core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.EXORCISE_JACK, '0', {}, 100, hauntActionRandom);
+        expect(core.recentRoll?.latestLabel).toBe('驱魔失败');
+        core = resolveFailedExorcismDamage(core);
         const teammateAfter = core.otherExplorers.find((explorer) => explorer.playerId === '1');
 
         expect(core.phase).toBe('haunt');
@@ -555,10 +758,11 @@ it('最终驱魔失败只让每名存活英雄各承受 1 点身体伤害且不�
             100,
             createBetrayalScriptedRandom(1, 1, 1, 1),
         );
+        expect(core.recentRoll?.latestLabel).toBe('驱魔失败');
+        core = resolveFailedExorcismDamage(core);
 
         expect(core.phase).toBe('haunt');
         expect(core.endgameResult).toBeNull();
-        expect(core.recentRoll?.latestLabel).toBe('驱魔失败');
         expect(physicalTraitTotal(core, actorId)).toBe(actorPhysicalBefore - 1);
         expect(physicalTraitTotal(core, teammateId)).toBe(teammatePhysicalBefore - 1);
         expect(physicalTraitTotal(core, traitorId)).toBe(traitorPhysicalBefore);
@@ -590,6 +794,7 @@ it('最终驱魔失败只会让被 1 点身体伤害打到死亡边界的英雄�
             100,
             createBetrayalScriptedRandom(1, 1, 1, 1),
         );
+        core = resolveFailedExorcismDamage(core);
 
         expect(core.phase).toBe('haunt');
         expect(core.endgameResult).toBeNull();
@@ -624,6 +829,7 @@ it('最终驱魔失败导致全部英雄到死亡边界时才进入叛徒终局'
             100,
             createBetrayalScriptedRandom(1, 1, 1, 1),
         );
+        core = resolveFailedExorcismDamage(core);
 
         expect(core.phase).toBe('endgame');
         expect(core.endgameResult?.outcome).toBe('traitor');

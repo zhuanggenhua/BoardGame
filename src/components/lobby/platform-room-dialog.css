@@ -100,3 +100,24 @@ html[data-home-entry-style="modern"] .platform-room-home-v2 { background: var(--
 html[data-home-entry-style="modern"] .platform-room-home-v2 button[aria-pressed="true"] { background:#d5ff00; color:#0b0c0e; border:1px solid #0b0c0e; box-shadow:1px 1px 0 #111214; }
 html[data-home-entry-style="modern"] .platform-room-home-v2 button[aria-pressed="false"] { background:var(--platform-night-surface,#fff); color:var(--platform-night-text,#0b0c0e); border:1px solid var(--platform-night-border,#d8d8d0); }
 html[data-home-entry-style="modern"] .platform-room-home-v2 input:not([type="checkbox"]) { background:var(--platform-night-surface,#fff); color:var(--platform-night-text,#0b0c0e); border:1px solid var(--platform-night-border,#d8d8d0); }
+
+/* Modern room setup inherits the platform palette; classic uses its own shell. */
+.platform-room-dialog { color:var(--platform-ui-text, #0b0c0e); background:var(--platform-ui-surface, #fff); border-color:var(--platform-ui-frame, #0b0c0e); }
+.platform-room-dialog :is(.platform-room-heading, .platform-room-footer) { border-color:var(--platform-ui-control-border, #656c73); background:var(--platform-ui-surface, #fff); }
+.platform-room-dialog :is(.platform-room-title, .platform-room-content label, .platform-room-content .text-black) { color:var(--platform-ui-text, #0b0c0e); }
+.platform-room-dialog .platform-room-content :is(.text-neutral-600, .text-parchment-light-text) { color:var(--platform-ui-muted, #515860); }
+.platform-room-dialog .platform-room-content :is(input:not([type="checkbox"]):not([type="range"]), select) { border-color:var(--platform-ui-control-border, #656c73); background:var(--platform-ui-input, #f6f7f3); color:var(--platform-ui-text, #0b0c0e); }
+.platform-room-dialog .platform-room-content input::placeholder { color:var(--platform-ui-muted, #515860); }
+.platform-room-dialog .platform-room-content :is(input[type="range"], input[type="checkbox"]) { accent-color:var(--platform-ui-text, #0b0c0e); }
+.platform-room-dialog .platform-room-content button[aria-pressed] { border-color:var(--platform-ui-control-border, #656c73); background:var(--platform-ui-surface, #fff); color:var(--platform-ui-text, #0b0c0e); }
+.platform-room-dialog .platform-room-content button[aria-pressed="true"] { border-color:var(--platform-ui-frame, #0b0c0e); background:var(--platform-ui-lime, #d5ff00); color:var(--platform-ui-ink, #0b0c0e); }
+.platform-room-dialog .platform-room-content button[aria-pressed="true"] span { color:inherit; }
+.platform-room-dialog .platform-room-content button:disabled { color:var(--platform-ui-muted, #515860); background:var(--platform-ui-input, #f6f7f3); opacity:1; }
+.platform-room-dialog .platform-room-content label:has(input[type="checkbox"]) { border-color:var(--platform-ui-control-border, #656c73); background:var(--platform-ui-input, #f6f7f3); }
+.platform-room-dialog :is(button, input, select):focus-visible { outline-color:var(--platform-ui-focus, #9d0057); }
+.platform-room-dialog .platform-room-content button[aria-pressed="true"] > span[class*="rounded-full"] { background:transparent; border-color:currentColor; color:inherit; }
+.platform-room-dialog .platform-room-content select { appearance:auto; background-image:none; }
+.platform-room-dialog .platform-room-content input[type="range"] { min-height:initial; border:0; background:transparent; }
+html[data-system-display-theme="night"] .platform-room-dialog .platform-room-content button[aria-pressed="true"],
+html[data-system-display-theme="night"] .platform-room-dialog .platform-room-footer [data-testid="create-room-confirm-button"] { border-color:var(--platform-ui-control-border); }
+html[data-system-display-theme="night"] .platform-room-dialog .platform-room-close { border-color:var(--platform-ui-control-border); }

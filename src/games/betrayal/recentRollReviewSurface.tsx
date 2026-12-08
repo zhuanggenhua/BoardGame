@@ -20,6 +20,7 @@ type BetrayalRecentRollReviewSurfaceProps = {
   onConfirmExorciseRollReview: () => void;
   onDiceSettledChange: (rollId: string, settled: boolean) => void;
   resultReadable?: boolean;
+  isMobileViewport?: boolean;
 };
 
 export function BetrayalRecentRollReviewSurface({
@@ -36,6 +37,7 @@ export function BetrayalRecentRollReviewSurface({
   onConfirmExorciseRollReview,
   onDiceSettledChange,
   resultReadable = true,
+  isMobileViewport = false,
 }: BetrayalRecentRollReviewSurfaceProps) {
   const { t } = useTranslation("game-betrayal");
 
@@ -55,6 +57,7 @@ export function BetrayalRecentRollReviewSurface({
         actorLabel={actorLabel}
         onDiceSettledChange={onDiceSettledChange}
         resultReadable={resultReadable}
+        isMobileViewport={isMobileViewport}
       />
     );
   }
@@ -69,6 +72,7 @@ export function BetrayalRecentRollReviewSurface({
       actorLabel={actorLabel}
       onDiceSettledChange={onDiceSettledChange}
       resultReadable={resultReadable}
+      isMobileViewport={isMobileViewport}
       backdropTestId="betrayal-roll-review-backdrop"
       contentTestId={
         isExorciseRollReview

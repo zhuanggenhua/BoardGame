@@ -116,8 +116,28 @@ const isTransparentColor = (value: string | null | undefined) => {
     const normalized = value.trim().toLowerCase();
     return normalized === ''
         || normalized === 'transparent'
-        || normalized === 'rgba(0, 0, 0, 0)'
-        || normalized === 'rgba(0,0,0,0)';
+        || /(?:,|\/)\s*0(?:\.0+)?%?\s*\)$/.test(normalized) && (/^rgba\(/.test(normalized) || normalized.includes('/'));
+};
+
+const resolveTransparentProxyColors = (target: HTMLElement, color: string) => {
+    if (!target.closest('html[data-home-entry-style="modern"]')) {
+        return { backgroundColor: DEFAULT_PROXY_BACKGROUND, color };
+    }
+
+    for (let ancestor = target.parentElement; ancestor && ancestor !== document.body; ancestor = ancestor.parentElement) {
+        const { backgroundColor } = window.getComputedStyle(ancestor);
+        // Translucent layers have a different backdrop once detached into the proxy portal.
+        const alpha = backgroundColor.match(/^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)$/)?.[1]
+            ?? backgroundColor.match(/\/\s*([\d.]+%?)\s*\)$/)?.[1];
+        if (!isTransparentColor(backgroundColor) && (alpha === undefined || alpha === '1' || alpha === '100%')) {
+            return { backgroundColor, color };
+        }
+    }
+
+    return {
+        backgroundColor: 'var(--platform-ui-surface, Canvas)',
+        color: 'var(--platform-ui-text, CanvasText)',
+    };
 };
 
 const getOwningForm = (target: HTMLElement | null) => {
@@ -195,6 +215,10 @@ const buildProxyState = (target: HTMLElement): ProxyState => {
     const multiline = tagName === 'textarea' || target.getAttribute('contenteditable') !== null || target.isContentEditable;
     const input = tagName === 'input' ? target as HTMLInputElement : null;
     const computed = window.getComputedStyle(target);
+    const transparentBackground = isTransparentColor(computed.backgroundColor);
+    const colors = transparentBackground
+        ? resolveTransparentProxyColors(target, computed.color)
+        : { background: computed.background, backgroundColor: computed.backgroundColor, color: computed.color };
 
     return {
         target,
@@ -218,9 +242,7 @@ const buildProxyState = (target: HTMLElement): ProxyState => {
             borderWidth: computed.borderWidth,
             borderStyle: computed.borderStyle,
             borderColor: computed.borderColor,
-            background: isTransparentColor(computed.backgroundColor) ? DEFAULT_PROXY_BACKGROUND : computed.background,
-            backgroundColor: isTransparentColor(computed.backgroundColor) ? DEFAULT_PROXY_BACKGROUND : computed.backgroundColor,
-            color: computed.color,
+            ...colors,
             font: computed.font,
             letterSpacing: computed.letterSpacing,
             lineHeight: computed.lineHeight,

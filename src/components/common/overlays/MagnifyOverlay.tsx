@@ -1,3 +1,5 @@
+import { PlatformIconButton } from '../ui';
+import './platform-media-viewer.css';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
@@ -51,7 +53,7 @@ export const MagnifyOverlay = ({
   // 移除 backdrop-blur 以减少渲染开销
   const overlay = (
     <div
-      className={`fixed inset-0 bg-black/30 flex items-center justify-center p-8 transition-opacity duration-75 ${overlayClassName}`}
+      className={`platform-media-overlay fixed inset-0 bg-black/30 flex items-center justify-center p-8 transition-opacity duration-75 ${overlayClassName}`}
       style={{
         zIndex,
         opacity: isOpen ? 1 : 0,
@@ -83,7 +85,7 @@ export const MagnifyOverlay = ({
         >
           {children}
           {isOpen && (
-            <button
+            <PlatformIconButton
               type="button"
               data-magnify-interactive={interactive ? "true" : "false"}
               data-testid={overlayTestId ? `${overlayTestId}-close` : undefined}
@@ -93,7 +95,7 @@ export const MagnifyOverlay = ({
               title={closeLabel ?? t("close")}
             >
               <X aria-hidden="true" className="h-5 w-5" strokeWidth={2.5} />
-            </button>
+            </PlatformIconButton>
           )}
         </div>
       </div>

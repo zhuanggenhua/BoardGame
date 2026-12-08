@@ -1,6 +1,8 @@
 /* @vitest-environment happy-dom */
 import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
 import { Home } from '../Home';
 import { MaintenancePage } from '../Maintenance';
 import packageJson from '../../../package.json';
@@ -89,13 +91,19 @@ const originalCss = globalThis.CSS;
 const originalUserAgent = navigator.userAgent;
 const currentAppVersionLabel = packageJson.version.replace(/^v/i, '').split('-')[0] || packageJson.version.replace(/^v/i, '');
 
-vi.mock('../../lib/logger', () => ({
-    logger: {
-        error: (...args: unknown[]) => mockLoggerError(...args),
-    },
-}));
+vi.mock('../../lib/logger', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('../../lib/logger')>();
+    return {
+        ...actual,
+        logger: {
+            ...actual.logger,
+            error: (...args: unknown[]) => mockLoggerError(...args),
+        },
+    };
+});
 
-vi.mock('react-router-dom', () => ({
+vi.mock('react-router-dom', async (importOriginal) => ({
+    ...await importOriginal<typeof import('react-router-dom')>(),
     useNavigate: () => mockNavigate,
     useSearchParams: () => [new URLSearchParams(), mockSetSearchParams],
 }));
@@ -1386,6 +1394,17 @@ describe('resolveFollowCurrentTurnPlayerId', () => {
 });
 
 describe('Home missing match confirmation', () => {
+    function renderHome() {
+        const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        return render(<Home />, {
+            wrapper: ({ children }) => (
+                <QueryClientProvider client={client}>
+                    <MemoryRouter>{children}</MemoryRouter>
+                </QueryClientProvider>
+            ),
+        });
+    }
+
     beforeEach(() => {
         cleanup();
         nativeAndroidRuntimeState.value = false;
@@ -1447,7 +1466,7 @@ describe('Home missing match confirmation', () => {
             })
             .mockRejectedValueOnce({ status: 404, message: 'Match not found' });
 
-        const view = render(<Home />);
+        const view = renderHome();
 
         await waitFor(() => {
             expect(mockGetMatch).toHaveBeenCalledTimes(1);
@@ -1510,7 +1529,7 @@ describe('Home missing match confirmation', () => {
             .mockImplementationOnce(() => pendingMissingCheck)
             .mockRejectedValueOnce({ status: 404, message: 'Match not found' });
 
-        const view = render(<Home />);
+        const view = renderHome();
 
         await waitFor(() => {
             expect(mockGetMatch).toHaveBeenCalledTimes(1);

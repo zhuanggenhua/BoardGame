@@ -51,6 +51,7 @@ export function cloneDustRuntimeState(dust: BetrayalDustRuntimeState): BetrayalD
         researchRoomIds: [...dust.researchRoomIds],
         exchangedSicknessThisTurnPlayerIds: [...dust.exchangedSicknessThisTurnPlayerIds],
         feverishPlayerIds: [...dust.feverishPlayerIds],
+        pendingRerollVictory: dust.pendingRerollVictory,
         pendingSicknessExchange: dust.pendingSicknessExchange
             ? { ...dust.pendingSicknessExchange }
             : undefined,
@@ -68,6 +69,8 @@ export function cloneMagicCameraRuntimeState(
         phantomPhotographerIds: [...magicCamera.phantomPhotographerIds],
         killedPhantomPhotographerIds: [...magicCamera.killedPhantomPhotographerIds],
         stunnedPhantomPhotographerIds: [...magicCamera.stunnedPhantomPhotographerIds],
+        pendingSmashVictory: magicCamera.pendingSmashVictory,
+        pendingCameraDefeat: magicCamera.pendingCameraDefeat,
     };
 }
 
@@ -123,6 +126,7 @@ export function cloneUponReflectionRuntimeState(
             dice: [...attempt.dice],
         })),
         hintedEvents: uponReflection.hintedEvents.map((hintedEvent) => ({ ...hintedEvent })),
+        pendingCurseVictory: uponReflection.pendingCurseVictory,
     };
 }
 
@@ -456,9 +460,9 @@ export function createUponReflectionRuntimeState(
             trait,
             omenId: resolveInventoryEffectId(omen.id),
             omenName: omen.name,
-            roomId: matchingDiscoveredRoom?.id ?? fallbackRoom?.id ?? null,
+            roomId: matchingDiscoveredRoom?.id ?? (bottomRoomEntry ? null : fallbackRoom?.id ?? null),
             roomName: bottomRoomEntry?.room.name ?? fallbackRoom?.name ?? '未知房间',
-            roomVisualId: bottomRoomEntry?.room.visualId ?? fallbackRoom?.visualId,
+            roomVisualId: bottomRoomEntry ? bottomRoomEntry.room.visualId : fallbackRoom?.visualId,
         },
         breakAttempts: [],
         hintedEvents: [],

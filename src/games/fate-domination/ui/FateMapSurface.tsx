@@ -1,5 +1,5 @@
 import { canViewFateHiddenShinto, projectFateSkillCards } from '../domain/playerView';
-import { constrainFateTableCamera, fitFateTableCamera, resizeFateTableCamera } from './tableCameraLayout';
+import { constrainFateTableCamera, fitFateTableCamera, focusFateTableRegion, interpolateFateTableCamera, resizeFateTableCamera } from './tableCameraLayout';
 import React from 'react';
 import { OptimizedImage } from '../../../components/common/media/OptimizedImage';
 import { CardInspectButton } from '../../../components/common/overlays/CardInspectButton';
@@ -13,6 +13,9 @@ import { projectFatePlayer } from './playerPresentation';
 import {legalFateDeploymentSlots,nextFateDeploymentSlot} from '../domain/deployment';
 import {useTranslation} from 'react-i18next';
 import { FateVictoryTrack } from './FateVictoryTrack';
+import { FateMapClashFx } from './FateMapClashFx';
+import type { FateBattlePresentationStep } from './useFateBattlePresentation';
+import type { BattleWeapon } from '../fgo-runtime/fgoBattleWeapon';
 import { FATE_BOARD_SIZE, FATE_VICTORY_TRACK_LEFT, FATE_DEPLOYMENT_SLOTS as DEPLOYMENT_SLOTS, FATE_MAP_ROOMS as ROOMS, fateFieldAttackFallbackBounds, fateFieldAttackSlots, fatePawnPosition } from './fateMapGeometry';
 const { width: WIDTH, height: HEIGHT } = FATE_BOARD_SIZE;
 // Printed E movement-cost/arrow rectangles, measured on the original Fuyuki board.
@@ -36,11 +39,14 @@ interface Props {
     canUseLocation?: (id:LocationId,slot?:number|null)=>boolean;
     onInspect: (assetPath: string, name: string) => void;
     onBattleAnchorChange?: (locationId: LocationId, element: HTMLDivElement | null) => void;
+    resolvingLocationId?: LocationId | null;
+    battleStep?: FateBattlePresentationStep | null;
+    fgoAnimationPlaying?: boolean;
     chariotTargetIds?: readonly string[];
     onChariotTarget?: (id:string)=>boolean;
 }
 /** Shared Pixi camera owns world transforms. Accessible controls consume that displayed pose. */
-export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocation, canUseLocation=()=>true, onInspect, movablePlayerId, moving, onPawn, movementOrigin, onBattleAnchorChange, chariotTargetIds=[], onChariotTarget }: Props) {
+export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocation, canUseLocation=()=>true, onInspect, movablePlayerId, moving, onPawn, movementOrigin, onBattleAnchorChange, resolvingLocationId=null, battleStep=null, fgoAnimationPlaying=false, chariotTargetIds=[], onChariotTarget }: Props) {
     const { t } = useTranslation('game-fate-domination');
     const targetInspection=useTouchLongPress<string,{asset:string;name:string}>({enabled:true,durationMs:500,moveCancelPx:10,clickBlockMs:500,onLongPress:(_id,card)=>onInspect(card.asset,card.name)});
     const canInspectHiddenShinto=canViewFateHiddenShinto(core,viewerId);
@@ -77,10 +83,93 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
     }, [observeCamera]);
     const constrainViewport = React.useCallback((next: MapViewportState) => constrainFateTableCamera(next, defaultViewWidth, size.h, mapWidth, HEIGHT), [defaultViewWidth, size.h, mapWidth]);
     const previousFit = React.useRef<MapViewportState | null>(null);
+    const preBattlePoseRef = React.useRef<MapViewportState | null>(null);
+    const manualBattleCameraRef = React.useRef(false);
+    const cameraTweenRafRef = React.useRef<number | null>(null);
+    const cancelCameraTween = React.useCallback(() => {
+        if (cameraTweenRafRef.current !== null) {
+            window.cancelAnimationFrame(cameraTweenRafRef.current);
+            cameraTweenRafRef.current = null;
+        }
+    }, []);
+    const glideCameraTo = React.useCallback((target: MapViewportState) => {
+        cancelCameraTween();
+        const startPose = livePose.current;
+        const panDelta = Math.abs(startPose.panX - target.panX) + Math.abs(startPose.panY - target.panY);
+        const zoomDelta = Math.abs(startPose.zoom - target.zoom);
+        if (panDelta < 0.5 && zoomDelta < 0.005) {
+            requestCamera(target);
+            return;
+        }
+        const startedAt = performance.now();
+        const durationMs = 420;
+        const step = (now: number) => {
+            const progress = Math.min(1, (now - startedAt) / durationMs);
+            requestCamera(constrainViewport(interpolateFateTableCamera(startPose, target, progress)));
+            if (progress < 1) {
+                cameraTweenRafRef.current = window.requestAnimationFrame(step);
+            } else {
+                cameraTweenRafRef.current = null;
+            }
+        };
+        cameraTweenRafRef.current = window.requestAnimationFrame(step);
+    }, [cancelCameraTween, constrainViewport, requestCamera]);
+    const handleManualBattleCamera = React.useCallback(() => {
+        if (!battleStep) return;
+        manualBattleCameraRef.current = true;
+        preBattlePoseRef.current = null;
+        cancelCameraTween();
+    }, [battleStep, cancelCameraTween]);
     const reset = React.useCallback(() => {
         if (!size.w || !size.h) return;
+        cancelCameraTween();
+        preBattlePoseRef.current = null;
         requestCamera(defaultPose);
-    }, [size, requestCamera, defaultPose]);
+    }, [size, cancelCameraTween, requestCamera, defaultPose]);
+    React.useEffect(() => cancelCameraTween, [cancelCameraTween]);
+    React.useEffect(() => {
+        if (battleStep) {
+            if (preBattlePoseRef.current === null) {
+                preBattlePoseRef.current = livePose.current;
+                manualBattleCameraRef.current = false;
+            }
+            if (!size.w || !size.h || manualBattleCameraRef.current) return;
+            if (battleStep.kind === 'location') {
+                const rect = ROOMS[battleStep.locationId];
+                if (!rect) return;
+                const target = focusFateTableRegion(
+                    rect,
+                    defaultViewWidth,
+                    size.h,
+                    mapWidth,
+                    HEIGHT,
+                    battleStep.locationId === 'recon'
+                        ? { maxZoomMultiplier: 1.52, widthCoverage: 0.65, heightCoverage: 0.65, horizontalBias: 0.5 }
+                        : { maxZoomMultiplier: 1.44, widthCoverage: 0.7, heightCoverage: 0.72, horizontalBias: 0.38, verticalBias: battleStep.locationId === 'shinto' ? 0.5 : 0.47 },
+                );
+                glideCameraTo(target);
+                return;
+            }
+            const trackTarget = focusFateTableRegion(
+                { x: 1120, y: 80, w: WIDTH - 1120, h: 1020 },
+                defaultViewWidth,
+                size.h,
+                mapWidth,
+                HEIGHT,
+                { maxZoomMultiplier: 1.18, widthCoverage: 0.62, heightCoverage: 0.88, horizontalBias: 0.5, verticalBias: 0.48 },
+            );
+            glideCameraTo(trackTarget);
+            return;
+        }
+        if (preBattlePoseRef.current !== null) {
+            const restorePose = constrainViewport(preBattlePoseRef.current);
+            preBattlePoseRef.current = null;
+            manualBattleCameraRef.current = false;
+            if (size.w && size.h) {
+                glideCameraTo(restorePose);
+            }
+        }
+    }, [battleStep, size.w, size.h, defaultViewWidth, mapWidth, constrainViewport, glideCameraTo]);
     React.useLayoutEffect(() => {
         if (!host) return;
         const measure = () => setSize({ w: host.clientWidth, h: host.clientHeight });
@@ -150,15 +239,66 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
         { id: 'board', textureUrls: getRuntimeImageCandidateUrls('fate-domination/board/fuyuki-city', locale), x: 0, y: 0, width: WIDTH, height: HEIGHT },
         ...cards.map(card => ({ id: `${card.id}:${card.assetPath}`, textureUrls: getRuntimeImageCandidateUrls(card.assetPath, locale), x: card.x, y: card.y, width: card.w, height: card.h, imageFit: 'contain' as const })),
     ], [cards, locale]);
-    return <div className="fd-runtime-map" data-tutorial-id="fate-map" ref={setHost}>
-        <PixiMapSceneHost inputElement={host} sprites={sprites} mapWidth={mapWidth} mapHeight={HEIGHT} viewport={pose} viewportRevision={revision} onViewportChange={observeCamera} constrainViewport={constrainViewport} onDisplayViewportChange={project} onResourceStateChange={state => setMapResourceStatus(state.status)} presentationVersion={cardPresentationVersion} onPresentationReady={onCardsPresented} minimumZoom={.25} maximumZoom={2.5} inertiaEnabled={false} interactive regionSelectionEnabled={false} canvasTestId="fate-pixi-map-canvas" ariaLabel="冬木市地图，可拖动和缩放"/>
+    const cameraFocus = battleStep?.kind === 'location'
+        ? battleStep.locationId
+        : battleStep?.kind === 'round-transition'
+            ? 'victory-track'
+            : 'default';
+    return <div className="fd-runtime-map" data-tutorial-id="fate-map" data-camera-focus={cameraFocus} ref={setHost}>
+        <PixiMapSceneHost inputElement={host} sprites={sprites} mapWidth={mapWidth} mapHeight={HEIGHT} viewport={pose} viewportRevision={revision} onViewportChange={observeCamera} onManualCameraInteraction={handleManualBattleCamera} constrainViewport={constrainViewport} onDisplayViewportChange={project} onResourceStateChange={state => setMapResourceStatus(state.status)} presentationVersion={cardPresentationVersion} onPresentationReady={onCardsPresented} minimumZoom={.25} maximumZoom={2.5} inertiaEnabled={false} interactive regionSelectionEnabled={false} canvasTestId="fate-pixi-map-canvas" ariaLabel="冬木市地图，可拖动和缩放"/>
         <div ref={overlay} className="fd-runtime-map-overlay" data-moving={moving ? 'true' : undefined} style={{ width: mapWidth, height: HEIGHT }}>
             {changedCardMasks.map(card => <span key={`${card.x}:${card.y}:${card.w}:${card.h}`} className="fd-map-card-transition-mask" data-fate-card-loading aria-hidden="true" style={{left:card.x,top:card.y,width:card.w,height:card.h}}/>)}
             {(['miyama', 'shinto'] as const).map(id => <div key={`battle-${id}`} ref={id === 'miyama' ? miyamaAnchor : shintoAnchor}
                 className="fd-fgo-battle-anchor" data-testid={`fate-fgo-anchor-${id}`}
                 style={{ left: ROOMS[id].x, top: ROOMS[id].y, width: ROOMS[id].w, height: ROOMS[id].h }} />)}
+            {(() => {
+                const activeLocationId = battleStep?.kind === 'location' ? battleStep.locationId : resolvingLocationId;
+                if (!activeLocationId || !ROOMS[activeLocationId]) return null;
+                const rect = ROOMS[activeLocationId];
+                const locStep = battleStep?.kind === 'location' && battleStep.locationId === activeLocationId ? battleStep : null;
+                const participants = locStep?.snapshot.participants ?? [];
+                const winnerIds = new Set(locStep?.snapshot.winnerPlayerIds ?? []);
+                const attacker = participants.find(p => !p.defeated && winnerIds.has(p.playerId)) ?? participants[0];
+                const defender = participants.find(p => p.playerId !== attacker?.playerId && (!winnerIds.has(p.playerId) || p.defeated))
+                    ?? participants.find(p => p.playerId !== attacker?.playerId);
+                let clashFx: React.ReactNode = null;
+                if (locStep && !fgoAnimationPlaying && attacker && defender && participants.length >= 2) {
+                    const fromPos = fatePawnPosition(core, activeLocationId, attacker.playerId);
+                    const toPos = fatePawnPosition(core, activeLocationId, defender.playerId);
+                    const servantId = attacker.servantId ?? '';
+                    const weapon: BattleWeapon = servantId === 'servant-cu-chulainn'
+                        ? 'spear'
+                        : servantId === 'servant-medusa'
+                            ? 'daggers'
+                            : 'sword';
+                    const shape = weapon === 'spear' ? 'thrust' : 'slash';
+                    clashFx = <FateMapClashFx
+                        key={locStep.id}
+                        from={{ x: ((fromPos.x - rect.x) / rect.w) * 100, y: ((fromPos.y - rect.y) / rect.h) * 100 }}
+                        to={{ x: ((toPos.x - rect.x) / rect.w) * 100, y: ((toPos.y - rect.y) / rect.h) * 100 }}
+                        weapon={weapon}
+                        shape={shape}
+                    />;
+                }
+                const roomLabel = t(`log.locations.${activeLocationId}`);
+                return <div
+                    className="fd-map-resolving-highlight"
+                    data-testid={`fate-resolving-location-${activeLocationId}`}
+                    style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
+                    aria-hidden="true"
+                >
+                    <span className="fd-map-room-banner" data-testid="fate-map-battle-banner">
+                        {t(activeLocationId === 'recon' ? 'ui.battlePresentation.reconTitle' : 'ui.battlePresentation.clashTitle', { location: roomLabel })}
+                    </span>
+                    {clashFx}
+                </div>;
+            })()}
             <span aria-hidden="true" data-tutorial-id="fate-victory-track" data-tutorial-map-landmark="battle-track" className="fd-runtime-map-landmark" style={VICTORY_TRACK_ANCHOR}/>
-            <FateVictoryTrack playerIds={core.playerIds} players={core.players}/>
+            <FateVictoryTrack
+                playerIds={core.playerIds}
+                players={core.players}
+                scoreChanges={battleStep?.kind === 'round-transition' ? battleStep.scoreChanges : null}
+            />
             {movementOrigin && !moving && MOVEMENT_EXITS[movementOrigin] && <button type="button" className="fd-runtime-movement-exit" aria-label={`从${core.battlefield[movementOrigin].label}开始常规移动`} onClick={onPawn} style={{left:MOVEMENT_EXITS[movementOrigin]!.x,top:MOVEMENT_EXITS[movementOrigin]!.y,width:MOVEMENT_EXITS[movementOrigin]!.w,height:MOVEMENT_EXITS[movementOrigin]!.h}}/>}
             {Object.entries(ROOMS).map(([key, rect]) => {
             const id = key as LocationId;
@@ -199,13 +339,71 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
                         const onTerrain = inBattlefield && deploymentSlot !== null;
                         const secondTerrain = secondaryDeploymentSlot === undefined ? undefined : DEPLOYMENT_SLOTS[id]?.[secondaryDeploymentSlot];
                         const token = fateTokenAsset(masterId);
+                        const locStep = battleStep?.kind === 'location' && battleStep.locationId === id ? battleStep : null;
+                        const locParticipants = locStep?.snapshot.participants ?? [];
+                        const participant = locParticipants.find(item => item.playerId === playerId);
+                        const locResult = locStep?.results.find(item => item.playerId === playerId);
+                        const locWinners = new Set(locStep?.snapshot.winnerPlayerIds ?? []);
+                        const isBattleWinner = Boolean(participant && !participant.defeated && (locWinners.has(playerId) || locResult?.status === 'recon'));
+                        const gainedVp = locResult?.totalVictoryPoints ?? 0;
+                        let battleRoleClass = '';
+                        const battleStyle: React.CSSProperties = { left: pawnX, top: pawnY };
+                        if (locStep && !fgoAnimationPlaying && participant) {
+                            if (locParticipants.length >= 2) {
+                                if (locStep.snapshot.outcome === 'tie') {
+                                    const coords = locParticipants.map(item => fatePawnPosition(core, id, item.playerId));
+                                    const cx = coords.reduce((sum, pt) => sum + pt.x, 0) / coords.length;
+                                    const cy = coords.reduce((sum, pt) => sum + pt.y, 0) / coords.length;
+                                    battleRoleClass = ' is-battle-tie';
+                                    Object.assign(battleStyle, {
+                                        '--fd-clash-dx': `${(cx - pawnX) * 0.45}px`,
+                                        '--fd-clash-dy': `${(cy - pawnY) * 0.45}px`,
+                                    });
+                                } else if (isBattleWinner) {
+                                    const foes = locParticipants.filter(item => item.playerId !== playerId && (!locWinners.has(item.playerId) || item.defeated));
+                                    const target = foes[0] ?? locParticipants.find(item => item.playerId !== playerId);
+                                    if (target) {
+                                        const targetPos = fatePawnPosition(core, id, target.playerId);
+                                        battleRoleClass = ' is-battle-attacker';
+                                        Object.assign(battleStyle, {
+                                            '--fd-clash-dx': `${(targetPos.x - pawnX) * 0.72}px`,
+                                            '--fd-clash-dy': `${(targetPos.y - pawnY) * 0.72}px`,
+                                        });
+                                    }
+                                } else {
+                                    battleRoleClass = ' is-battle-victim';
+                                }
+                            } else if (isBattleWinner || gainedVp > 0) {
+                                battleRoleClass = ' is-battle-conquer';
+                            }
+                        }
                         return <React.Fragment key={playerId}>
-                            <button type="button" data-fate-drag-source={playerId===movablePlayerId?playerId:undefined} data-tutorial-id={`fate-pawn-${playerId}`} className="fd-runtime-pawn" disabled={playerId !== movablePlayerId} aria-pressed={playerId === movablePlayerId && moving} onClick={onPawn} style={{ left: pawnX, top: pawnY }} aria-label={`玩家${Number(playerId) + 1}位于${core.battlefield[id].label}`} aria-description={defeated ? t('ui.map.defeated') : undefined}>
+                            <button type="button" data-fate-drag-source={playerId===movablePlayerId?playerId:undefined} data-tutorial-id={`fate-pawn-${playerId}`} className={`fd-runtime-pawn${battleRoleClass}`} disabled={playerId !== movablePlayerId} aria-pressed={playerId === movablePlayerId && moving} onClick={onPawn} style={battleStyle} aria-label={`玩家${Number(playerId) + 1}位于${core.battlefield[id].label}`} aria-description={defeated ? t('ui.map.defeated') : undefined}>
                                 <OptimizedImage draggable={false} src={token} alt={`玩家${Number(playerId)+1}棋子`} />
                                 {(inBattlefield || defeated) && <span className={`fd-pawn-power ${onTerrain ? 'is-right' : 'is-left'}${defeated ? ' is-defeated' : ''}`} aria-label={defeated ? undefined : `威力 ${power}`}>
                                     {defeated ? t('ui.map.defeated') : power}
                                 </span>}
                             </button>
+                            {locStep && gainedVp > 0 && (
+                                <span
+                                    className={`fd-map-vp-burst${fgoAnimationPlaying ? ' is-fgo-vp-burst' : ''}`}
+                                    data-testid={`fate-map-vp-burst-${playerId}`}
+                                    style={{ left: pawnX, top: pawnY - 58 }}
+                                    aria-hidden="true"
+                                >
+                                    {`${!fgoAnimationPlaying && isBattleWinner ? `${t('ui.battlePresentation.winnerBadge')} · ` : ''}${t('ui.battlePresentation.vpDelta', { delta: `+${gainedVp}` })}`}
+                                </span>
+                            )}
+                            {locStep && !fgoAnimationPlaying && participant && locParticipants.length >= 2 && locStep.snapshot.outcome !== 'tie' && !isBattleWinner && (
+                                <span
+                                    className="fd-map-outcome-badge is-defeated"
+                                    data-testid={`fate-map-defeated-${playerId}`}
+                                    style={{ left: pawnX, top: pawnY + 46 }}
+                                    aria-hidden="true"
+                                >
+                                    {t('ui.battlePresentation.defeatedBadge')}
+                                </span>
+                            )}
                             {secondTerrain && <span role="img" className="fd-runtime-pawn fd-terrain-claim" data-fate-terrain-owner={playerId}
                                 aria-label={t('ui.map.terrainClaim', { seat: Number(playerId) + 1, location: core.battlefield[id].label })}
                                 style={{ left: secondTerrain.pawnX, top: secondTerrain.pawnY }}>

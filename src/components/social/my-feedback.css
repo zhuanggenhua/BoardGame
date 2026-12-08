@@ -32,6 +32,13 @@
 .my-feedback-footer button { display:inline-flex; align-items:center; justify-content:center; gap:4px; min-height:44px; min-width:44px; padding:6px; border:0; color:inherit; background:transparent; font-size:13px; }
 .my-feedback-dialog button:disabled { opacity:.4; cursor:not-allowed; }
 .my-feedback-dialog button:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+html[data-home-entry-style="modern"] .my-feedback-dialog { color:var(--platform-ui-text); background:var(--platform-ui-surface); border:2px solid var(--platform-ui-frame); border-radius:3px; box-shadow:var(--platform-ui-shadow); }
+html[data-home-entry-style="modern"] .my-feedback-dialog :is(.my-feedback-header,.my-feedback-row,.my-feedback-footer) { border-color:var(--platform-ui-control-border); }
+html[data-home-entry-style="modern"] .my-feedback-dialog :is(.my-feedback-heading p,.my-feedback-meta,.my-feedback-result,.my-feedback-empty,.my-feedback-footer) { color:var(--platform-ui-muted); }
+html[data-home-entry-style="modern"] .my-feedback-toolbar .platform-ui-btn,
+html[data-home-entry-style="modern"] .my-feedback-footer .platform-ui-btn { color:var(--platform-ui-text); background:var(--platform-ui-surface); border:1px solid var(--platform-ui-control-border); border-radius:3px; }
+html[data-home-entry-style="modern"] .my-feedback-dialog :is(.my-feedback-expand,.my-feedback-delete):hover { background:var(--platform-ui-hover); }
+html[data-home-entry-style="modern"] .my-feedback-status { color:var(--platform-ui-text); background:var(--platform-ui-input); border:1px solid var(--platform-ui-control-border); border-radius:3px; }
 @media (max-width:600px) {
  .my-feedback-header { padding:16px; gap:8px; }
  .my-feedback-heading { gap:8px; }

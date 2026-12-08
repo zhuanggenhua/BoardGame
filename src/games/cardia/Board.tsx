@@ -1030,7 +1030,12 @@ export const CardiaBoard: React.FC<Props> = ({ G, dispatch, playerID, reset, mat
                     interactive={isTouchLikeDevice}
                 />
                 
-                {isGameOver && <EndgameOverlay {...endgameProps} />}
+                {isGameOver && (
+                    <EndgameOverlay
+                        {...endgameProps}
+                        collapsedBarClassName="justify-center top-[max(3.75rem,calc(var(--safe-area-top,0px)+3.75rem))] px-4"
+                    />
+                )}
                 <GameDebugPanel
                     G={G}
                     dispatch={dispatch}

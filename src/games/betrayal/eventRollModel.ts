@@ -11,6 +11,7 @@ import type {
 import {
     BETRAYAL_TRAIT_LABEL as TRAIT_LABEL,
     cloneUseEffect,
+    effectAllowsRoomTargetChoice,
     eventEffectNeedsPendingEventChoice,
     formatEffectLabel,
     type UseEffectProfile,
@@ -26,6 +27,7 @@ import {
 
 export type MaterializeEventEffectOptions = {
     materializeRandomResults?: boolean;
+    drawDeckBeforeEffect?: BetrayalCore['possessionOrderByKind'];
 };
 
 export interface BetrayalEventRollPayload {
@@ -94,6 +96,13 @@ export function materializeEventEffect(
     options: MaterializeEventEffectOptions = {},
 ): UseEffectProfile {
     const materializeRandomResults = options.materializeRandomResults ?? true;
+    if (effect.mode === 'drawPossession') {
+        const deck = options.drawDeckBeforeEffect ?? core?.possessionOrderByKind;
+        return { ...effect, deckEmpty: !effect.drawnCard && deck ? deck[effect.kind].length === 0 : false };
+    }
+    if (effect.mode === 'placeSecretPassageToken' && effect.targetRoomScope && !effect.targetRoomId && core) {
+        return { ...effect, noEligibleRoom: !core.rooms.some((room) => effectAllowsRoomTargetChoice(core, effect, room.id)) };
+    }
     if (effect.mode === 'compound') {
         return {
             ...effect,

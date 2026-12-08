@@ -221,9 +221,9 @@ describe('真实管线的轮盘落点与季节事务', () => {
         const available = getQidahenDispatchSourcePieces(state.core, 'ming', 'city-region-15');
         const selected = [...available.filter(piece => piece.id.startsWith('ming-recruit-regular-infantry-lv2')).slice(0, 2), ...available.filter(piece => piece.troopKind === 'artillery').slice(0, 1)].map(piece => piece.id);
         expect(selected.slice(0, 2)).toEqual([1, 2].map(index => `ming-recruit-regular-infantry-lv2__compat__${index}`));
-        state = choose(state, selected);
         expect(options(state).map(option => option.id)).toContain('city-region-7');
         state = choose(state, 'city-region-7');
+        state = choose(state, selected);
         expect(state.core.pendingTargetAction?.sourceRegionId).toBe('city-region-15');
         expect(state.core.pendingTargetAction?.forceCommitments?.[0].selectedSpecialPieceIds).toEqual(selected);
         expect(state.core.pendingTargetAction?.committedTroops).toBe(3);

@@ -8,7 +8,8 @@ export const isActiveRootKey = (key) => (
 
 const SOURCE_ASSET_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'mp3', 'wav']);
 const RUNTIME_MEDIA_EXTENSIONS = new Set(['webp', 'ogg']);
-const DIRECT_RUNTIME_EXTENSIONS = new Set(['svg', 'json', 'zip', 'apk']);
+const DIRECT_RUNTIME_EXTENSIONS = new Set(['svg', 'json', 'glb', 'zip', 'apk']);
+const TEMPORARY_ASSET_NAME_PATTERN = /(^|[/._ -])(?:temp|tmp|bak|backup|old|copy|副本|临时|测试|test)([/._ -]|$)/i;
 
 const hasSafePathSegments = (value) => {
     const segments = value.split('/');
@@ -35,6 +36,7 @@ export const isPublishableActiveObjectKey = (key) => {
     if (!normalized) return false;
 
     const extension = getOfficialObjectExtension(normalized);
+    if (extension === 'glb' && TEMPORARY_ASSET_NAME_PATTERN.test(normalized)) return false;
     if (SOURCE_ASSET_EXTENSIONS.has(extension)) return false;
     if (RUNTIME_MEDIA_EXTENSIONS.has(extension)) {
         return normalized.split('/').includes('compressed');

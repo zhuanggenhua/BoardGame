@@ -26,6 +26,25 @@ const props = (): React.ComponentProps<typeof BetrayalEventChoiceSurface> => ({
 afterEach(cleanup);
 
 describe('event choice behavior', () => {
+    it('shows the target rule while choosing a room on the map', () => {
+        const input = props();
+        input.awaitsMapTargetClick = true;
+        input.hasMapTargetRooms = true;
+        input.targetInstructionEffect = { mode: 'placeExplorerInAdjacentRoom', recommendedAction: 'explore' };
+        render(<BetrayalEventChoiceSurface {...input} />);
+        expect(screen.getByTestId('betrayal-event-target-instruction').textContent).toBe('board.discovery.targetAdjacentRoom');
+    });
+    it('offers the decline path when no item qualifies', () => {
+        const input = props();
+        input.choice = { sourceTitle: '轮到约拿了', declineLabel: '不弃置物品', effect: { mode: 'optionalItemEffect' } } as any;
+        input.hasItemChoice = true;
+        input.canDecline = true;
+        render(<BetrayalEventChoiceSurface {...input} />);
+        expect(screen.getByText('board.inventory.noEventItemChoices')).toBeTruthy();
+        expect((screen.getByTestId('betrayal-event-choice-confirm') as HTMLButtonElement).disabled).toBe(true);
+        fireEvent.click(screen.getByTestId('betrayal-event-choice-decline'));
+        expect(input.onResolve).toHaveBeenCalledWith(false);
+    });
     it('keeps reward selection local until the player confirms it', () => {
         const input = props();
         input.ready = true;

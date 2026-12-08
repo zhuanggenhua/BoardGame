@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import './classic-feedback.css';
+import './platform-feedback.css';
+import { PlatformButton, PlatformChip, PlatformIconButton } from '../common/ui';
 import { X, MessageSquareWarning, Send, Loader2, AlertTriangle, Lightbulb, HelpCircle, Image as ImageIcon, Trash2, Camera } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
@@ -731,13 +733,13 @@ export const FeedbackModal = ({
                             <p className="text-xs text-parchment-cream/70">{t('hud.feedback.subtitle')}</p>
                         </div>
                     </div>
-                    <button
+                    <PlatformIconButton
                         onClick={onClose}
                         aria-label={t('common:close')}
                         className="platform-dialog-close p-2 text-parchment-cream/60 hover:text-parchment-cream hover:bg-white/10 rounded-full transition-colors"
                     >
                         <X size={20} />
-                    </button>
+                    </PlatformIconButton>
                 </div>
 
                 <form onSubmit={handleSubmit} className="flex flex-col min-h-0 flex-1">
@@ -837,9 +839,10 @@ export const FeedbackModal = ({
                             <label className={fieldLabelClassName}>{t('hud.feedback.typeLabel')}</label>
                             <div className="flex bg-parchment-card-bg p-1 rounded-lg border border-parchment-brown/20" data-testid="feedback-type-group">
                                 {Object.values(FeedbackType).map((typeValue) => (
-                                    <button
+                                    <PlatformChip
                                         key={typeValue}
                                         type="button"
+                                        aria-pressed={type === typeValue}
                                         onClick={() => setType(typeValue)}
                                         className={cn(
                                             'flex-1 flex items-center justify-center rounded-md font-bold transition-all',
@@ -851,7 +854,7 @@ export const FeedbackModal = ({
                                     >
                                         {getTypeIcon(typeValue)}
                                         <span>{t(FEEDBACK_TYPE_LABEL_KEYS[typeValue])}</span>
-                                    </button>
+                                    </PlatformChip>
                                 ))}
                             </div>
                         </div>
@@ -901,7 +904,7 @@ export const FeedbackModal = ({
                         </div>
                         {isInGame && (
                             <div className="mt-2 flex flex-wrap items-center gap-2">
-                                <button
+                                <PlatformButton
                                     type="button"
                                     onClick={() => void handleCaptureScreenshot()}
                                     disabled={screenshotStatus === 'capturing'}
@@ -914,7 +917,7 @@ export const FeedbackModal = ({
                                     {screenshotStatus === 'capturing'
                                         ? t('hud.feedback.screenshotCapturing')
                                         : t('hud.feedback.screenshotButton')}
-                                </button>
+                                </PlatformButton>
                                 {screenshotStatus === 'failed' && (
                                     <span role="status" className="text-xs text-red-700">
                                         {t('hud.feedback.screenshotFailed')}
@@ -935,14 +938,15 @@ export const FeedbackModal = ({
                                 data-testid="feedback-image-preview"
                             >
                                 <img src={pastedImage} alt={t('hud.feedback.imageAlt')} className="w-full h-auto max-h-48 object-contain bg-black/5" />
-                                <button
+                                <PlatformIconButton
                                     type="button"
                                     onClick={clearImage}
                                     className="absolute top-2 right-2 p-1.5 bg-red-500 text-white rounded-full opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity shadow-md hover:bg-red-600"
                                     title={t('hud.feedback.deleteImage')}
+                                    aria-label={t('hud.feedback.deleteImage')}
                                 >
                                     <Trash2 size={14} />
-                                </button>
+                                </PlatformIconButton>
                                 <div className="absolute bottom-2 left-2 px-2 py-1 bg-black/50 text-white text-[10px] rounded backdrop-blur-sm">
                                     {t('hud.feedback.imageAdded')}
                                 </div>
@@ -1008,14 +1012,14 @@ export const FeedbackModal = ({
                         'border-t border-parchment-brown/10 flex justify-end shrink-0 bg-parchment-base-bg',
                         isCompactLandscape ? 'px-4 py-2.5' : 'px-6 py-4',
                     )}>
-                        <button
+                        <PlatformButton variant="lime-3d"
                             type="submit"
                             disabled={!canSubmit}
                             className="flex items-center gap-2 px-6 py-2 bg-parchment-brown hover:bg-parchment-brown/90 text-parchment-cream rounded-lg font-bold text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-md hover:shadow-lg"
                         >
                             {submitting ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
                             {t('hud.feedback.submit')}
-                        </button>
+                        </PlatformButton>
                     </div>
                 </form>
             </motion.div>

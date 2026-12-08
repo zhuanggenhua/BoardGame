@@ -243,10 +243,9 @@ export function CharacterSelectScreen({
   );
   const primaryActionDisabled =
     isReady &&
-    scenarioCardConfirmed &&
-    (!scenarioReadyForStart ||
-      !proposedScenarioIsPlayable ||
-      scenarioCardConfirmationSettling);
+    (!proposedScenarioIsPlayable ||
+      (scenarioCardConfirmed &&
+        (!scenarioReadyForStart || scenarioCardConfirmationSettling)));
   const primaryActionLabel = !isReady
     ? t("board.characterSelect.confirm")
     : !scenarioCardConfirmed
@@ -848,8 +847,8 @@ export function CharacterSelectScreen({
                     const isConfirmed =
                       core.scenarioCardConfirmations[viewerPlayerId] ===
                       candidate.id;
-                    const isPlayable =
-                      candidate.implementationStatus !== "contract-pending";
+                    const isPlayable = Boolean(candidate.implementedScenarioId);
+                    const isEventOnly = candidate.implementationStatus === "runtime-supported" && !isPlayable;
                     const candidateTitle = formatScenarioCardTitle(
                       candidate,
                       effectiveLocale,
@@ -863,6 +862,8 @@ export function CharacterSelectScreen({
                           candidate.implementationStatus
                         }
                         aria-pressed={isProposed}
+                        disabled={!isPlayable}
+                        title={!isPlayable ? t(isEventOnly ? "board.characterSelect.scenarioEventOnly" : "board.characterSelect.scenarioContractPending") : undefined}
                         onClick={() => handleScenarioCardPropose(candidate.id)}
                         className={`group relative w-full border p-3 text-left shadow-[inset_0_0_0_1px_rgba(255,240,184,0.08)] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e2c57e] ${
                           isProposed
@@ -897,9 +898,7 @@ export function CharacterSelectScreen({
                             >
                               {isPlayable
                                 ? t("board.characterSelect.scenarioImplemented")
-                                : t(
-                                    "board.characterSelect.scenarioContractPending",
-                                  )}
+                                : t(isEventOnly ? "board.characterSelect.scenarioEventOnly" : "board.characterSelect.scenarioContractPending")}
                             </span>
                           </div>
                         </div>
@@ -950,14 +949,14 @@ export function CharacterSelectScreen({
                   <button
                     type="button"
                     data-testid="betrayal-scenario-select-current"
-                    disabled={!isReady}
+                    disabled={!isReady || !proposedScenarioIsPlayable}
                     onClick={(event) => {
                       event.stopPropagation();
                       onConfirmScenarioCard();
                       handleScenarioDialogClose(event);
                     }}
                     className={`inline-flex min-h-[44px] w-full items-center justify-center whitespace-nowrap border px-3 py-2 text-[16px] font-semibold leading-tight tracking-[0.04em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b5ef42] ${
-                      isReady
+                      isReady && proposedScenarioIsPlayable
                         ? "cursor-pointer border-[rgba(181,239,66,0.44)] bg-[rgba(32,52,18,0.68)] text-[#dfff8f] hover:border-[#b5ef42]"
                         : "cursor-not-allowed border-[rgba(114,101,78,0.28)] bg-[rgba(18,18,16,0.58)] text-[#8f8065]"
                     }`}

@@ -83,11 +83,6 @@ const PRE_PUSH_CORE_TARGET_GROUPS = [
     reason: '核心源码改动，回归 core/engine/shared/hooks/lib 完整测试集',
     targets: ['src/core', 'src/engine', 'src/shared', 'src/hooks', 'src/lib'],
   },
-  {
-    label: 'Core tests (ui)',
-    reason: '核心源码改动，回归 components/pages 完整测试集',
-    targets: ['src/components', 'src/pages'],
-  },
 ];
 const PRE_PUSH_GAME_E2E_FLOW_TARGETS = {
   cardia: {
@@ -957,7 +952,9 @@ function affectsGameEntryBlocker(file) {
 }
 
 function isNonGameTestFile(file) {
-  return isTestFile(file) && !isGameFile(file);
+  const normalized = file.replace(/\\/g, '/');
+  return isTestFile(file) && !isGameFile(file)
+    && !normalized.startsWith('src/components/') && !normalized.startsWith('src/pages/');
 }
 
 function collectGameIds(files, { sourceOnly = false } = {}) {

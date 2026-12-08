@@ -68,6 +68,9 @@ test('服务器素材发布会在同一 release 内刷新已有 channel 的 Dice
             'official/i18n/zh-CN/dicethrone/images/tianshi/status-icons-atlas.json',
             '{"frames":[]}\n',
         );
+        const modelBody = Buffer.from('runtime-model');
+        writeFile(releaseDir, 'official/dicethrone/models/hero.glb', modelBody);
+        writeFile(releaseDir, 'official/dicethrone/models/hero.blend', 'source');
         for (const channel of ['stable', 'edge']) {
             writeFile(
                 releaseDir,
@@ -120,6 +123,10 @@ test('服务器素材发布会在同一 release 内刷新已有 channel 的 Dice
             assert.ok(fileIndex.files.some((entry) => (
                 entry.path === 'i18n/zh-CN/dicethrone/images/tianshi/status-icons-atlas.json'
             )));
+            const model = fileIndex.files.find((entry) => entry.path === 'dicethrone/models/hero.glb');
+            assert.equal(model?.hash, sha256(modelBody));
+            assert.equal(model?.size, modelBody.length);
+            assert.ok(!fileIndex.files.some((entry) => entry.path.endsWith('.blend')));
         }
     } finally {
         rmSync(tempRoot, { recursive: true, force: true });

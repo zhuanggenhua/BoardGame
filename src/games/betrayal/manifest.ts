@@ -54,6 +54,12 @@ const entry: GameManifestEntry = {
         referenceHeight: DESKTOP_REFERENCE_VIEWPORT.height,
     },
     shellTargets: ['pwa', 'app-webview', 'mini-program-webview'],
+    mobileDelivery: {
+        mode: 'package-managed',
+        runtimeChannel: 'edge',
+        modulePackId: 'betrayal',
+        assetPackId: 'betrayal',
+    },
     pageShell: {
         keepBoardMountedOnPlayerViewChange: true,
         tutorialCatalogTheme: {

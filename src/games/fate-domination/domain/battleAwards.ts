@@ -1,8 +1,9 @@
-import type { BattleResult, FateBattleScoreAdjustedEvent, FateDominationCore, FateGameResult, LocationId, PlayerState } from './types';
+import type { BattleResult, FateBattleScoreAdjustedEvent, FateDominationCore, FateGameResult, FatePublicBattleLocationSnapshot, LocationId, PlayerState } from './types';
 import { calculateFatePower } from './power';
 import { normalizeFateRuleState } from './mechanics';
 import { fateAbilityUsageKey } from './abilitySource';
 import { resolveFatePlayerAbility } from './abilityRegistry';
+import { projectFatePlayedCards, projectFateSkillCards } from './playerView';
 
 export function fateBattleOpponents(core: FateDominationCore, playerId: string): string[] {
     const location = core.players[playerId]?.locationId;
@@ -75,6 +76,42 @@ export function fateLocationResults(core: FateDominationCore, locationId: Locati
             status: locationId === 'recon' ? 'recon' : won ? 'representative-win' : 'deferred',
         };
     });
+}
+
+export function buildFatePublicLocationSnapshot(
+    core: FateDominationCore,
+    locationId: LocationId,
+    results: readonly BattleResult[],
+): FatePublicBattleLocationSnapshot {
+    const location = core.battlefield[locationId];
+    const resultsByPlayer = new Map(results.map(result => [result.playerId, result]));
+    const winnerPlayerIds = results.filter(result => result.status === 'representative-win').map(result => result.playerId);
+    const outcome = winnerPlayerIds.length > 1 ? 'tie' : winnerPlayerIds.length === 1 ? 'win'
+        : results.some(result => result.status === 'recon') ? 'recon' : 'no-winner';
+    const copies = normalizeFateRuleState(core.ruleState).copies;
+    const eventCards = location.eventCards.length || locationId === 'workshop' || locationId === 'recon'
+        ? location.eventCards : core.currentEvents[locationId];
+    return {
+        outcome,
+        winnerPlayerIds,
+        eventCardIds: (locationId === 'shinto' && core.shintoEventFaceDown ? eventCards.slice(1) : eventCards).map(card => card.id),
+        battlefieldAttacks: (core.battlefieldAttacks ?? []).filter(attack => attack.locationId === locationId),
+        participants: location.playerIds.filter(id => !core.players[id].eliminated).map(playerId => {
+            const player = core.players[playerId];
+            return {
+                playerId,
+                masterId: player.masterId,
+                ...(player.isRevealed ? { servantId: player.servantId } : {}),
+                deploymentSlot: player.deploymentSlot,
+                secondaryDeploymentSlot: player.secondaryDeploymentSlot,
+                defeated: player.defeatMarkers.length > 0,
+                power: resultsByPlayer.get(playerId)?.power ?? null,
+                playedCards: projectFatePlayedCards(player, null),
+                playedSkills: projectFateSkillCards(player, null, copies).flatMap(card => card
+                    && player.activeSkills.includes(card.id) && !player.faceDownAttackIds?.includes(card.id) ? [card] : []),
+            };
+        }),
+    };
 }
 
 export function fateFinalResult(core: FateDominationCore, results: BattleResult[]): FateGameResult {

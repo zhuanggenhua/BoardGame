@@ -87,17 +87,17 @@ test.describe('FantasyRealms 真实棋盘终局重赛', () => {
             await injectGameover(page, { winners: ['0'] });
             expect(await readGameover(page)).toMatchObject({ winners: ['0'] });
 
-            // 真实 Board 内的遮罩（不是独立页）
-            const overlay = page.getByTestId('endgame-overlay');
-            await expect(overlay).toBeVisible({ timeout: 20000 });
-
-            // 游戏自身的羊皮纸内容插槽
-            await expect(page.getByTestId('fantasyrealms-endgame-content')).toBeVisible({ timeout: 10000 });
-            await expect(page.getByTestId('fantasyrealms-endgame-title')).toBeVisible();
-            // 通用重赛操作区（投票/单机按钮由框架提供）
+            // 无全屏弹窗遮挡，直接在右侧终局面板展示胜负结果、玩家切换与重赛按钮
+            await expect(page.getByTestId('endgame-overlay')).toHaveCount(0);
+            await expect(page.getByTestId('fantasyrealms-live-endgame')).toBeVisible({ timeout: 20000 });
+            await expect(page.getByTestId('fantasyrealms-endgame-title')).toHaveAttribute('data-outcome', 'victory');
             await expect(page.getByTestId('rematch-actions')).toBeVisible();
 
-            const victoryShot = getEvidenceScreenshotPath(testInfo, '幻想国度-真实棋盘终局遮罩');
+            // 可直接在排行切换查看对手手牌
+            await page.getByTestId('fantasyrealms-endgame-rank-1').click();
+            await expect(page.getByTestId('fantasyrealms-endgame-rank-1')).toHaveAttribute('aria-pressed', 'true');
+
+            const victoryShot = getEvidenceScreenshotPath(testInfo, '幻想国度-内联终局复盘面板');
             await mkdir(dirname(victoryShot), { recursive: true });
             await page.screenshot({ path: victoryShot, fullPage: false });
 
@@ -111,7 +111,7 @@ test.describe('FantasyRealms 真实棋盘终局重赛', () => {
                 return !state?.sys?.gameover;
             }, { timeout: 20000 });
 
-            await expect(page.getByTestId('endgame-overlay')).toHaveCount(0, { timeout: 10000 });
+            await expect(page.getByTestId('fantasyrealms-live-endgame')).toHaveCount(0, { timeout: 10000 });
             await expect(page.getByTestId('fantasyrealms-live-table')).toBeVisible({ timeout: 15000 });
 
             const rematchShot = getEvidenceScreenshotPath(testInfo, '幻想国度-再来一局后回到对局');
@@ -122,7 +122,7 @@ test.describe('FantasyRealms 真实棋盘终局重赛', () => {
         }
     });
 
-    test('平局时终局遮罩显示平局文案', async ({ browser }, testInfo) => {
+    test('平局时终局面板显示平局标签', async ({ browser }, testInfo) => {
         test.setTimeout(90000);
         const baseURL = testInfo.project.use.baseURL as string | undefined;
         const context = await browser.newContext({ reducedMotion: 'reduce' });
@@ -137,8 +137,9 @@ test.describe('FantasyRealms 真实棋盘终局重赛', () => {
             await openFantasyRealmsLocal(page, baseURL);
             await injectGameover(page, { draw: true });
 
-            await expect(page.getByTestId('endgame-overlay')).toBeVisible({ timeout: 20000 });
-            await expect(page.getByTestId('fantasyrealms-endgame-content')).toBeVisible({ timeout: 10000 });
+            await expect(page.getByTestId('endgame-overlay')).toHaveCount(0);
+            await expect(page.getByTestId('fantasyrealms-live-endgame')).toBeVisible({ timeout: 20000 });
+            await expect(page.getByTestId('fantasyrealms-endgame-title')).toHaveAttribute('data-outcome', 'draw');
 
             const drawShot = getEvidenceScreenshotPath(testInfo, '幻想国度-真实棋盘平局');
             await mkdir(dirname(drawShot), { recursive: true });

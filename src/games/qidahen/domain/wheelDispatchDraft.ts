@@ -41,6 +41,39 @@ export function getQidahenDispatchDraftTargets(core: QidahenCore, factionId: Qid
         });
 }
 
+/** 目的地候选来自至少一支真实部队的合法路线；优先采用步炮可用路线。 */
+export function getQidahenDispatchTargetCandidatesForSource(core: QidahenCore, factionId: QidahenFactionId, sourceRegionId: string) {
+    type Target = ReturnType<typeof getQidahenDispatchDraftTargets>[number];
+    const candidates = new Map<string, { target: Target; nonCavalry: boolean }>();
+    const infantryAttacks = findQidahenReachableRuntimeRegions(core, sourceRegionId, factionId, 1, { movementProfileId: 'infantry' });
+    const infantryDispatches = findQidahenReachableRuntimeRegions(core, sourceRegionId, factionId, 2, {
+        movementProfileId: 'dispatch-infantry', allowEndOnNonFriendly: false,
+    });
+    const infantryReachable = new Set(infantryAttacks.map(target => target.regionId));
+    for (const target of infantryDispatches) {
+        if (target.pathRegionIds.every(id => core.regions.find(region => region.id === id)?.controller === factionId)) infantryReachable.add(target.regionId);
+    }
+    for (const piece of getQidahenDispatchSourcePieces(core, factionId, sourceRegionId)) {
+        const nonCavalry = piece.troopKind !== 'cavalry';
+        for (const target of getQidahenDispatchDraftTargets(core, factionId, sourceRegionId, [piece.id])) {
+            const previous = candidates.get(target.regionId);
+            if (!previous || (nonCavalry && !previous.nonCavalry)) candidates.set(target.regionId, { target, nonCavalry });
+        }
+    }
+    return [...candidates.values()].map(({ target }) => ({
+        ...target,
+        cavalryOnly: !infantryReachable.has(target.regionId),
+        battleWidth: target.passage.battleWidth,
+        unitCap: target.passage.unitCap,
+        boundaryLabel: target.passage.boundaryLabel,
+    }));
+}
+
+export function getQidahenDispatchTroopsConstraint(core: QidahenCore, factionId: QidahenFactionId, sourceRegionId: string, targetRegionId: string) {
+    return getQidahenDispatchTargetCandidatesForSource(core, factionId, sourceRegionId)
+        .find(target => target.regionId === targetRegionId);
+}
+
 export function getQidahenDispatchSourceRegionIds(core: QidahenCore, factionId: QidahenFactionId): string[] {
     return core.regions.filter(region => !region.isLogicalRegion && getQidahenDispatchSourcePieces(core, factionId, region.id)
         .some(piece => getQidahenDispatchDraftTargets(core, factionId, region.id, [piece.id]).length > 0)).map(region => region.id);

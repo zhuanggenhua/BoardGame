@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import Markdown from 'react-markdown';
 import { useTranslation } from 'react-i18next';
 import { PdfRulesViewer } from './PdfRulesViewer';
+import { PlatformIconButton } from '../common/ui';
 import './game-rules-reader.css';
 
 type RulesSource = { text: string } | { url: string; name: string };
@@ -25,7 +26,7 @@ export function GameRulesReader({ title, sources, onClose }: { title: string; so
     }, [source, isPdf]);
     return createPortal(<div className="rules-reader-backdrop" onClick={onClose}>
         <section className="rules-reader" role="dialog" aria-modal="true" aria-label={t('platform.gameRules.dialogLabel', { title })} onClick={event => event.stopPropagation()}>
-            <header><strong>{t('platform.gameRules.heading', { title })}</strong>{sources.length > 1 && <select aria-label={t('platform.gameRules.chooseFile')} value={selected} onChange={event => { setSelected(Number(event.target.value)); setLoadedText(''); setError(false); }}>{sources.map((item, index) => <option key={index} value={index}>{'name' in item ? item.name : t('platform.gameRules.fileOption')}</option>)}</select>}<button type="button" onClick={onClose} aria-label={t('platform.gameRules.close')}>×</button></header>
+            <header><strong>{t('platform.gameRules.heading', { title })}</strong>{sources.length > 1 && <select aria-label={t('platform.gameRules.chooseFile')} value={selected} onChange={event => { setSelected(Number(event.target.value)); setLoadedText(''); setError(false); }}>{sources.map((item, index) => <option key={index} value={index}>{'name' in item ? item.name : t('platform.gameRules.fileOption')}</option>)}</select>}<PlatformIconButton onClick={onClose} aria-label={t('platform.gameRules.close')}>×</PlatformIconButton></header>
             {isPdf && 'url' in source ? <PdfRulesViewer key={source.url} url={source.url} />
                 : <article key={selected} className="rules-reader-text">{error ? t('platform.gameRules.loadFailed') : <Markdown skipHtml>{text}</Markdown>}</article>}
         </section>

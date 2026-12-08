@@ -1,0 +1,3 @@
+html[data-home-entry-style="modern"] .magnify-overlay-close, html[data-home-entry-style="modern"] .platform-image-lightbox-close { width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--platform-ui-control-border, #656c73); border-radius: 3px; background: var(--platform-ui-surface, #fff); color: var(--platform-ui-text, #0b0c0e); backdrop-filter: none; }
+html[data-home-entry-style="modern"] .platform-media-overlay { background: rgba(0, 0, 0, .85); }
+html[data-home-entry-style="modern"] .magnify-overlay-close, html[data-home-entry-style="modern"] .platform-image-lightbox-close { border: 2px solid #fff; background: #18181b; color: #fff; }

@@ -5,6 +5,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { Send, Gamepad2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
+import { PlatformIconButton } from '../common/ui';
 import type { Message } from '../../services/social.types';
 import { socialSocket, SOCIAL_EVENTS, normalizeNewMessagePayload, type NewMessagePayload } from '../../services/socialSocket';
 import { MAX_CHAT_LENGTH } from '../../shared/chat';
@@ -146,7 +147,7 @@ export const ChatWindow = ({ targetUserId, inviteData }: ChatWindowProps) => {
     const isOnline = friend?.online || conversation?.online || false;
 
     return (
-        <div ref={containerRef} className="flex h-full min-h-0 flex-col overflow-hidden bg-parchment-card-bg">
+        <div ref={containerRef} className="platform-chat flex h-full min-h-0 flex-col overflow-hidden bg-parchment-card-bg">
             {/* 顶部栏：不要挤压消息区域，把“房间/用户名”信息独立出来并控制高度 */}
             <div className="shrink-0 border-b border-parchment-card-border/30 bg-parchment-base-bg shadow-sm z-10">
                 <div className="h-14 flex items-center px-4">
@@ -207,7 +208,7 @@ export const ChatWindow = ({ targetUserId, inviteData }: ChatWindowProps) => {
                                     {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                 </div>
                             )}
-                            <div className={clsx("max-w-[80%] rounded-lg p-3 text-sm shadow-sm",
+                            <div data-chat-own={isMe || undefined} className={clsx("platform-chat-bubble max-w-[80%] rounded-lg p-3 text-sm shadow-sm",
                                 isMe ? "self-end bg-parchment-base-text text-parchment-card-bg rounded-br-none" : "self-start bg-white border border-parchment-card-border/30 text-parchment-base-text rounded-bl-none"
                             )}>
                                 {msg.type === 'invite' ? (
@@ -226,7 +227,7 @@ export const ChatWindow = ({ targetUserId, inviteData }: ChatWindowProps) => {
             </div>
 
             {/* 输入区 */}
-            <div className="shrink-0 p-3 bg-white border-t border-parchment-card-border/30">
+            <div className="platform-chat-compose shrink-0 p-3 bg-white border-t border-parchment-card-border/30">
                 <form onSubmit={handleSend} className="relative flex items-center gap-2">
                     <input
                         value={inputValue}
@@ -237,13 +238,14 @@ export const ChatWindow = ({ targetUserId, inviteData }: ChatWindowProps) => {
                         disabled={sending}
                         className="flex-1 bg-parchment-base-bg border border-parchment-card-border/40 rounded-full pl-4 pr-10 py-2.5 text-base sm:text-sm focus:outline-none focus:border-parchment-base-text transition-colors disabled:opacity-60"
                     />
-                    <button
+                    <PlatformIconButton
                         type="submit"
+                        aria-label={t('social:chat.send', { defaultValue: '发送' })}
                         disabled={!inputValue.trim() || sending}
                         className="absolute right-2 p-1.5 bg-parchment-base-text text-parchment-card-bg rounded-full hover:bg-parchment-brown disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                     >
                         <Send size={14} />
-                    </button>
+                    </PlatformIconButton>
                 </form>
                 {inputValue.length >= MAX_CHAT_LENGTH * 0.8 && (
                     <div className="text-right text-[10px] text-parchment-light-text mt-1 pr-1">

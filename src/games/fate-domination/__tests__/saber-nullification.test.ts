@@ -49,9 +49,6 @@ it.each([
     expect(power('3')).toBe(initial['3']);
 
     for (const playerId of ids) submit({ type: 'ADVANCE_PHASE', playerId, payload: {} });
-    for (const locationId of ['miyama', 'shinto', 'recon'] as const) {
-        submit({ type: 'RESOLVE_LOCATION', playerId: state.core.currentPlayerId, payload: { locationId } });
-    }
     expect(state.core.phase).toBe('preparation');
     expect(state.core.ruleState.modifiers).toHaveLength(0);
 });

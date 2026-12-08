@@ -376,6 +376,7 @@ export function useMageWarsGameEvents({ G, fxBus, resolveFxAnchorSnapshot }: Use
     const relocatingFxMapRef = useRef(new Map<string, string>());
     const scheduledHeldFxRef = useRef(new Set<FxFrameSubscription>());
     const scheduledMeleeCleanupRef = useRef(new Set<FxFrameSubscription>());
+    const sequenceIdsRef = useRef(new Map<string, string>());
     const previousCoreRef = useRef(G.core);
     const anchorSnapshotCacheRef = useRef(new Map<string, FxAnchorSnapshot>());
     const damageBuffer = useVisualStateBuffer();
@@ -394,6 +395,8 @@ export function useMageWarsGameEvents({ G, fxBus, resolveFxAnchorSnapshot }: Use
     }, [fxBus]);
 
     useLayoutEffect(() => () => {
+        for (const id of sequenceIdsRef.current.values()) fxBusRef.current.cancelSequence(id);
+        sequenceIdsRef.current.clear();
         for (const cancel of scheduledHeldFxRef.current) {
             cancel();
         }
@@ -423,6 +426,8 @@ export function useMageWarsGameEvents({ G, fxBus, resolveFxAnchorSnapshot }: Use
         const consumedTypes: string[] = [];
         const fxCues: string[] = [];
         if (didReset || didOptimisticRollback) {
+            for (const id of sequenceIdsRef.current.values()) fxBusRef.current.cancelSequence(id);
+            sequenceIdsRef.current.clear();
             for (const cancel of scheduledHeldFxRef.current) {
                 cancel();
             }
@@ -494,6 +499,20 @@ export function useMageWarsGameEvents({ G, fxBus, resolveFxAnchorSnapshot }: Use
         }
         const presentedWallPassages = new Set<string>();
         const damageByTarget = wallRollsByPassage.size > 0 ? collectDamageByTarget(events) : undefined;
+        const strikeKey = (event: MageWarsEvent): string | undefined => {
+            if (event.type !== MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_DECLARED || (event.payload.strikeCount ?? 0) < 2) return undefined;
+            return JSON.stringify([event.timestamp, event.payload.attackerObjectId, event.payload.attackProfileId, event.payload.targetPlayerId, event.payload.targetObjectId]);
+        };
+        const strikeCounts = new Map<string, number>();
+        for (const event of events) {
+            const key = strikeKey(event);
+            if (key) strikeCounts.set(key, (strikeCounts.get(key) ?? 0) + 1);
+        }
+        const strikeGroups = new Map<string, Array<{
+            instruction: NonNullable<ReturnType<typeof mapMageWarsEventToFx>>;
+            releaseKeys: string[];
+            heldObjectIds: string[];
+        }>>();
 
         const pushFxInstruction = (
             instruction: ReturnType<typeof mapMageWarsEventToFx>,
@@ -595,6 +614,13 @@ export function useMageWarsGameEvents({ G, fxBus, resolveFxAnchorSnapshot }: Use
             return fxId;
         };
 
+        const standaloneInstructions: Array<{
+            instruction: NonNullable<ReturnType<typeof mapMageWarsEventToFx>>;
+            releaseKeys: string[];
+            heldObjectIds: string[];
+            entryId: number;
+            eventType: MageWarsEvent['type'];
+        }> = [];
         for (const [entryIndex, entry] of newEntries.entries()) {
             const event = entry.event as MageWarsEvent;
             if (event.type === 'DAMAGE_DEALT' && drivenDamageTargetIds.has(event.payload.targetId)) {
@@ -642,25 +668,123 @@ export function useMageWarsGameEvents({ G, fxBus, resolveFxAnchorSnapshot }: Use
             fxCues.push(instruction.cue);
             const releaseKeys = getDamageReleaseKeysForEvent(event, damageTargets.targetKeys, drivenDamageTargetIds);
             const heldObjectIds = getHeldObjectIdsForEvent(event, heldObjectCandidates);
-            if (heldObjectIds.length > 0) {
-                const holdOwnerId = `mage-wars:pending-fx:${entry.id}:${event.type}`;
-                visualEntityBuffer.hold(
-                    holdOwnerId,
-                    heldObjectIds
-                        .map((objectId) => {
-                            const snapshot = heldObjectCandidates.get(objectId);
-                            return snapshot ? { id: objectId, snapshot } : null;
-                        })
-                        .filter((item): item is { id: string; snapshot: MageWarsArenaObjectState } => item != null),
-                );
+            const groupKey = strikeKey(event);
+            if (groupKey && (strikeCounts.get(groupKey) ?? 0) > 1) {
+                const resolved = resolveInstructionSnapshots(instruction, resolveFxAnchorSnapshot, previousAnchorSnapshots);
+                if (resolved) {
+                    const group = strikeGroups.get(groupKey) ?? [];
+                    group.push({ instruction: resolved, releaseKeys, heldObjectIds });
+                    strikeGroups.set(groupKey, group);
+                }
+                continue;
+            }
+            standaloneInstructions.push({ instruction, releaseKeys, heldObjectIds, entryId: entry.id, eventType: event.type });
+        }
+        const hasDefenseAndAttack = standaloneInstructions.some((item) => item.instruction.cue === MW_FX.DEFENSE_ROLL)
+            && standaloneInstructions.some((item) => item.instruction.cue === MW_FX.ATTACK_IMPACT);
+        if (hasDefenseAndAttack) {
+            const owner = `mage-wars:defense-seq:${latestEntryId ?? Date.now()}`;
+            const heldIds = [...new Set(standaloneInstructions.flatMap((item) => item.heldObjectIds))];
+            if (heldIds.length) {
+                visualEntityBuffer.hold(owner, heldIds.flatMap((id) => {
+                    const snapshot = heldObjectCandidates.get(id);
+                    return snapshot ? [{ id, snapshot }] : [];
+                }));
+            }
+            const steps = standaloneInstructions.flatMap((item) => {
+                const resolved = resolveInstructionSnapshots(item.instruction, resolveFxAnchorSnapshot, previousAnchorSnapshots);
+                if (!resolved) return [];
+                const params = resolved.params ?? {};
+                return [{
+                    cue: resolved.cue,
+                    ctx: resolved.ctx,
+                    params: {
+                        ...params,
+                        mwSequence: { values: [], releaseKeys: item.releaseKeys, last: item === standaloneInstructions[standaloneInstructions.length - 1], owner },
+                    },
+                }];
+            });
+            const id = steps.length > 0 ? fxBusRef.current.pushSequence(steps) : null;
+            if (id) sequenceIdsRef.current.set(owner, id);
+            else {
+                visualEntityBuffer.releaseOwner(owner);
+                damageBuffer.release(standaloneInstructions.flatMap((item) => item.releaseKeys));
+            }
+        } else {
+            for (const item of standaloneInstructions) {
+                if (item.heldObjectIds.length > 0) {
+                    const holdOwnerId = `mage-wars:pending-fx:${item.entryId}:${item.eventType}`;
+                    visualEntityBuffer.hold(
+                        holdOwnerId,
+                        item.heldObjectIds
+                            .map((objectId) => {
+                                const snapshot = heldObjectCandidates.get(objectId);
+                                return snapshot ? { id: objectId, snapshot } : null;
+                            })
+                            .filter((entry): entry is { id: string; snapshot: MageWarsArenaObjectState } => entry != null),
+                    );
+                    const cancel = scheduleFxFrameCallback(32, () => {
+                        scheduledHeldFxRef.current.delete(cancel);
+                        pushFxInstruction(item.instruction, item.releaseKeys, holdOwnerId);
+                    });
+                    scheduledHeldFxRef.current.add(cancel);
+                } else {
+                    pushFxInstruction(item.instruction, item.releaseKeys);
+                }
+            }
+        }
+        for (const [groupKey, group] of strikeGroups) {
+            const owner = `mage-wars:sequence:${groupKey}`;
+            const heldIds = [...new Set(group.flatMap((item) => item.heldObjectIds))];
+            if (heldIds.length) {
+                visualEntityBuffer.hold(owner, heldIds.flatMap((id) => {
+                    const snapshot = heldObjectCandidates.get(id);
+                    return snapshot ? [{ id, snapshot }] : [];
+                }));
+            }
+            const cumulative = new Map(damageTargets.entries.map(({ key, value }) => [key, value]));
+            const steps = group.map(({ instruction, releaseKeys }, index) => {
+                const params = instruction.params ?? {};
+                const sourceObjectId = typeof params.sourceObjectId === 'string' ? params.sourceObjectId : undefined;
+                const targetObjectId = typeof params.targetObjectId === 'string' ? params.targetObjectId : undefined;
+                const sourceSnapshot = isFxAnchorSnapshot(params.sourceSnapshot) ? params.sourceSnapshot : null;
+                const targetSnapshot = isFxAnchorSnapshot(params.targetSnapshot) ? params.targetSnapshot : null;
+                const amount = typeof params.damageAmount === 'number' ? params.damageAmount : 0;
+                const values = releaseKeys.map((key) => {
+                    const value = (cumulative.get(key) ?? 0) + amount;
+                    cumulative.set(key, value);
+                    return { key, value };
+                });
+                return {
+                    cue: instruction.cue,
+                    ctx: instruction.ctx,
+                    delayAfter: index < group.length - 1 ? 260 : 0,
+                    params: {
+                        ...params,
+                        mwSequence: { values, releaseKeys, last: index === group.length - 1, owner },
+                        onStrikeStart: () => {
+                            if (sourceObjectId && targetObjectId && sourceSnapshot && targetSnapshot) {
+                                setMeleeAttack({ attackEventId: instruction.sourceEventId, sourceObjectId, targetObjectId, sourceSnapshot, targetSnapshot });
+                            }
+                        },
+                    },
+                };
+            });
+            const start = () => {
+                const id = fxBusRef.current.pushSequence(steps);
+                if (id) sequenceIdsRef.current.set(owner, id);
+                else {
+                    visualEntityBuffer.releaseOwner(owner);
+                    damageBuffer.release(group.flatMap((item) => item.releaseKeys));
+                }
+            };
+            if (heldIds.length) {
                 const cancel = scheduleFxFrameCallback(32, () => {
                     scheduledHeldFxRef.current.delete(cancel);
-                    pushFxInstruction(instruction, releaseKeys, holdOwnerId);
+                    start();
                 });
                 scheduledHeldFxRef.current.add(cancel);
-            } else {
-                pushFxInstruction(instruction, releaseKeys);
-            }
+            } else start();
         }
         const nextDebug = {
             eventCount: entries.length,
@@ -691,6 +815,13 @@ export function useMageWarsGameEvents({ G, fxBus, resolveFxAnchorSnapshot }: Use
     }, [G.core, damageBuffer, visualEntityBuffer, entries.length, latestEntryId, consumeNew, getCursor, entries, resolveFxAnchorSnapshot]);
 
     const onEffectImpact = useCallback((id: string) => {
+        const event = (fxBusRef.current.getSnapshot?.() ?? fxBusRef.current.activeEffects).find((item) => item.id === id);
+        const sequence = event?.params?.mwSequence as { values: Array<{ key: string; value: number }>; releaseKeys: string[]; last: boolean } | undefined;
+        if (sequence) {
+            if (sequence.last) damageBuffer.release(sequence.releaseKeys);
+            else damageBuffer.freezeBatch(sequence.values);
+            return;
+        }
         const releaseKeys = fxImpactMapRef.current.get(id);
         if (!releaseKeys) return;
         damageBuffer.release(releaseKeys);
@@ -698,6 +829,15 @@ export function useMageWarsGameEvents({ G, fxBus, resolveFxAnchorSnapshot }: Use
     }, [damageBuffer]);
 
     const onEffectComplete = useCallback((id: string) => {
+        const event = (fxBusRef.current.getSnapshot?.() ?? fxBusRef.current.activeEffects).find((item) => item.id === id);
+        const sequence = event?.params?.mwSequence as { last: boolean; owner: string } | undefined;
+        if (sequence) {
+            setMeleeAttack(null);
+            if (sequence.last) {
+                visualEntityBuffer.releaseOwner(sequence.owner);
+                sequenceIdsRef.current.delete(sequence.owner);
+            }
+        }
         fxImpactMapRef.current.delete(id);
         visualEntityBuffer.releaseOwner(id);
         const sourceObjectId = meleeFxSourceMapRef.current.get(id);

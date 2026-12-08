@@ -125,6 +125,7 @@ export function getDefaultSeatController(
         playerIndex > 0
         && numPlayers > 1
         && aiSupport?.localAi
+        && playerIndex <= (aiSupport.maxAiSeats ?? numPlayers - 1)
         && (aiSupport.defaultLocalAiSeats === 'all-opponents' || playerIndex === 1)
     ) {
         return { type: 'local-ai', difficulty: DEFAULT_LOCAL_AI_DIFFICULTY };

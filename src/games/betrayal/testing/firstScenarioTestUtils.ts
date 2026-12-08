@@ -1748,6 +1748,8 @@ export function playFirstScenarioToSurvivorVictory(): BetrayalCore {
     100,
     createBetrayalScriptedRandom(3, 3, 3, 3),
   );
+  core = resolvePendingDamageAllocation(core);
+  if (core.recentRoll) core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.ACKNOWLEDGE_RECENT_ROLL, "0", {});
   core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.END_TURN, "0", {});
 
   core = applyBetrayalCommand(
@@ -1886,6 +1888,8 @@ export function createFirstScenarioReadyToExorciseCore(): BetrayalCore {
     100,
     hauntProgressRandom,
   );
+  core = resolvePendingDamageAllocation(core);
+  if (core.recentRoll) core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.ACKNOWLEDGE_RECENT_ROLL, "0", {});
   core.currentExplorer.roomId = "basement-landing";
   core.activeRoomId = "basement-landing";
 

@@ -2,14 +2,12 @@ import { expect, it } from 'vitest';
 import { createReplayAdapter } from '../../../engine/adapter';
 import { FateDominationDomain } from '../domain';
 import { projectFatePlayerView } from '../domain/playerView';
+import { fateFixtureOpening } from './fixtures/openingIdentities';
 const setupWithInitialHands = (seed: string) => {
  const adapter=createReplayAdapter(FateDominationDomain,seed);
  let state=adapter.setup(['0','1','2']);
  for(const playerId of ['0','1','2']){
-  const identity=state.core.players[playerId];
-  state=adapter.execute(state,{type:'SELECT_MASTER',playerId,payload:{masterId:identity.masterId}}).state;
-  state=adapter.execute(state,{type:'SELECT_SERVANT',playerId,payload:{servantId:identity.servantId}}).state;
-  state=adapter.execute(state,{type:'ADVANCE_PHASE',playerId,payload:{}}).state;
+  state=adapter.execute(state,{type:'ADVANCE_PHASE',playerId,payload:fateFixtureOpening[playerId]}).state;
   expect(state.core.players[playerId].hand).toHaveLength(3);
  }
  expect(state.core.phase).toBe('outpost');
@@ -47,7 +45,9 @@ it('对手抽屉沿用正式打出顺序，暂选不提前泄露或减少公开�
  expect(view.selectedAttackIds).toEqual([]);
 });
 it('基础暗置事件遮罩、额外明置事件公开，普通视角拿不到事件库牌序', () => {
- const core=createReplayAdapter(FateDominationDomain,'hidden-event-zones').setup(['0','1','2']).core;
+ const adapter=createReplayAdapter(FateDominationDomain,'hidden-event-zones');
+ const state=adapter.setup(['0','1','2']);
+ const core=adapter.execute(state,{type:'SELECT_MASTER',playerId:'0',payload:{masterId:'m_shirou_emiya'}}).state.core;
  core.battlefield.shinto.eventCards=[...core.currentEvents.shinto];
  for(const viewer of ['0','1',null]) {
   const view=projectFatePlayerView(core,viewer);

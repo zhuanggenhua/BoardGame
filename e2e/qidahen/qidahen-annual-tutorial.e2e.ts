@@ -318,7 +318,7 @@ async function clickDispatchSourceStack(page: Page, regionId: string) {
         .filter({ has: page.locator('[data-qidahen-army-stack-layers="true"]') }).first();
     await expect(sourceStack.getByTestId(/^qidahen-army-stack-count-/)).toBeVisible();
     await sourceStack.click();
-    await expect(page.getByTestId('qidahen-dispatch-roster')).toHaveAttribute('data-dispatch-step', 'dispatch-troops');
+    await expect(page.getByTestId('qidahen-dispatch-roster')).toHaveAttribute('data-dispatch-step', 'dispatch-target');
 }
 
 function annualDynamicTargets(snapshot: Snapshot): string[] {
@@ -508,12 +508,12 @@ test.describe('七大恨 / tutorial / 真实连续年度流程', () => {
                 if (id === 'dispatch-source') await expect(page.getByTestId('qidahen-turn-choice')).toHaveCount(0);
                 if (id === 'dispatch-target') {
                     const panel = page.getByTestId('qidahen-dispatch-roster');
-                    await expect(panel.getByTestId('qidahen-battle-roster-attacker').locator('[data-piece-ids]')).not.toHaveCount(0);
+                    await expect(panel.getByRole('button', { name: /叶赫部/ }).first()).toBeVisible();
                     await expect(page.locator('[data-pending-committed-selected="true"]')).toHaveCount(0);
                     await expect(panel.getByTestId('qidahen-turn-option-back')).toBeEnabled();
                     if (suffix) {
                         await expect(panel.getByTestId('qidahen-turn-confirm')).toBeEnabled();
-                        await expect(panel.getByTestId('qidahen-turn-confirm')).toHaveText('确认前往叶赫部');
+                        await expect(panel.getByTestId('qidahen-turn-confirm')).toContainText('确认前往叶赫部');
                     } else await expect(panel.getByTestId('qidahen-turn-confirm')).toHaveCount(0);
                 }
                 if (id === 'tactic-card') {
@@ -801,7 +801,7 @@ test.describe('七大恨 / tutorial / 真实连续年度流程', () => {
                     if ((viewport.name === 'desktop' ? KEY_STATES : MOBILE_STATES).has(step.id)) await capture(step.id);
                     if (step.id === 'opening-farm-cycle') {
                         if (step.content.endsWith('reclaim-target-dynamic')) {
-                            await expect(page.getByText('人形旁的数字是当地人口', { exact: false })).toBeVisible();
+                            await expect(page.getByText('地区上人形图标旁的数值就是当前人口', { exact: false })).toBeVisible();
                             await expect(page.getByTestId('qidahen-map-population-city-region-15-liaodong')).toBeVisible();
                         }
                         const captureId = step.content.endsWith('farm-target-dynamic') ? 'farm-target'
@@ -874,16 +874,12 @@ test.describe('七大恨 / tutorial / 真实连续年度流程', () => {
                         const summary = await page.getByTestId('qidahen-post-battle-result-summary').innerText();
                         expect(summary.match(/幸存\s*\d+/g), 'the survivor result has one visible owner').toHaveLength(1);
                         const report = page.getByTestId('qidahen-battle-report');
-                        await expect(report).not.toHaveAttribute('open', '');
-                        await expect(page.getByTestId('qidahen-post-battle-dice-summary')).not.toBeVisible();
+                        await expect(report).toHaveAttribute('data-report-mode', 'expanded');
                         await expect(page.getByTestId('qidahen-post-battle-mode-occupy')).not.toContainText('种结果');
                         const coreBeforeReport = (await read(page)).core;
-                        await report.locator('summary').click();
                         await expect(page.getByTestId('qidahen-post-battle-dice-summary')).toBeVisible();
                         await expect(page.getByTestId('qidahen-post-battle-dice-summary')).not.toContainText('未掷骰');
                         await capture(step.id, '-report');
-                        await report.locator('summary').click();
-                        await expect(page.getByTestId('qidahen-post-battle-dice-summary')).not.toBeVisible();
                         expect((await read(page)).core, '只读战报不改变对局').toEqual(coreBeforeReport);
                     }
                     if (step.id === 'recruit-payment' || (step.id === 'opening-farm-cycle' && step.content.endsWith('hand-recruit-rule') && openingHandStage === 0)) {
@@ -934,8 +930,10 @@ test.describe('七大恨 / tutorial / 真实连续年度流程', () => {
                         if (viewport.name === 'desktop' && step.id === 'dispatch-troops') {
                             const roster = page.getByTestId('qidahen-dispatch-roster');
                             await roster.getByTestId('qidahen-turn-option-back').click();
-                            await expect(roster).toHaveCount(0);
-                            await clickDispatchSourceStack(page, 'city-region-15');
+                            await expect(roster).toHaveAttribute('data-dispatch-step', 'dispatch-target');
+                            await clickRegion(page, 'city-region-7');
+                            await roster.getByTestId('qidahen-turn-confirm').click();
+                            await expect(roster).toHaveAttribute('data-dispatch-step', 'dispatch-troops');
                             expect((await read(page)).tutorial.step?.id).toBe('dispatch-troops');
                             const group = roster.locator('[data-piece-ids*=" "]').first();
                             const amount = group.getByRole('spinbutton');
@@ -949,18 +947,10 @@ test.describe('七大恨 / tutorial / 真实连续年度流程', () => {
                         }
                         if (viewport.name === 'desktop' && step.id === 'dispatch-target') {
                             const roster = page.getByTestId('qidahen-dispatch-roster');
-                            const beforeBack = await roster.locator('[data-selected-piece-ids]').evaluateAll(units =>
-                                units.flatMap(unit => (unit.getAttribute('data-selected-piece-ids') ?? '').split(' ').filter(Boolean)).sort());
-                            await clickRegion(page, targets[0]);
-                            await expect(roster.getByTestId('qidahen-turn-confirm')).toBeEnabled();
                             await roster.getByTestId('qidahen-turn-option-back').click();
-                            await expect(roster).toHaveAttribute('data-dispatch-step', 'dispatch-troops');
-                            expect(await roster.locator('[data-selected-piece-ids]').evaluateAll(units =>
-                                units.flatMap(unit => (unit.getAttribute('data-selected-piece-ids') ?? '').split(' ').filter(Boolean)).sort())).toEqual(beforeBack);
-                            await capture('dispatch-reselect', '', step.id);
-                            await roster.getByTestId('qidahen-turn-confirm').click();
+                            await expect(roster).toHaveCount(0);
+                            await clickDispatchSourceStack(page, 'city-region-15');
                             await expect(roster).toHaveAttribute('data-dispatch-step', 'dispatch-target');
-                            await expect(roster.getByTestId('qidahen-turn-confirm')).toHaveCount(0);
                         }
                         if (step.id === 'battle-roll' && before.core.handCards.some(card => card.id === 'hand-2')) {
                             await capture('tactic-card', '', step.id);

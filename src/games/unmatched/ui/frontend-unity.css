@@ -1,0 +1,994 @@
+/* ==========================================================================
+   Unmatched 1:1 Unity CanvasScaler (1920x1080) & Prefab Exact Styling
+   ========================================================================== */
+.unmatched-board-root .frontend-root {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  background: #000000;
+  color: #f2e6db;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.unmatched-board-root .frontend-root.fe-playmat-modal {
+  background: transparent !important;
+}
+
+.unmatched-board-root .u-stage {
+  position: relative;
+  width: 1920px;
+  height: 1080px;
+  flex-shrink: 0;
+  transform: scale(var(--fe-scale, 1));
+  transform-origin: center center;
+  overflow: visible;
+}
+/* 防止全局 Tailwind Preflight img { max-width: 100%; height: auto } 挤压跨容器 1920px 纹理 */
+.unmatched-board-root .u-stage img {
+  max-width: none;
+}
+.unmatched-board-root :where(.frontend-root) button {
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+  font-size: inherit;
+}
+.unmatched-board-root :where(.frontend-root) button:disabled {
+  opacity: 1;
+}
+
+.unmatched-board-root .u-backdrop-default {
+  position: absolute;
+  left: -500px;
+  top: 0;
+  width: 2920px;
+  height: 1080px;
+  pointer-events: none;
+  z-index: 0;
+}
+.unmatched-board-root .u-backdrop-tile {
+  position: absolute;
+  inset: 0;
+  background: url('/assets/unmatched/extracted-ui/global/frm_BackdropTile.png') repeat;
+  opacity: 0.72;
+}
+.unmatched-board-root .u-backdrop-blood {
+  position: absolute;
+  inset: 0;
+  background: url('/assets/unmatched/extracted-ui/global/frm_BackdropTileBlood.png') center / cover no-repeat;
+  opacity: 0.25;
+}
+.unmatched-board-root .u-gradient-left {
+  position: absolute;
+  left: 500px;
+  top: 0;
+  width: 512px;
+  height: 1080px;
+  object-fit: fill;
+}
+.unmatched-board-root .u-gradient-right {
+  position: absolute;
+  left: 1908px;
+  top: 0;
+  width: 512px;
+  height: 1080px;
+  object-fit: fill;
+  transform: scaleX(-1);
+}
+
+.unmatched-board-root .u-click-shield {
+  position: absolute;
+  left: -500px;
+  top: -500px;
+  width: 2920px;
+  height: 2080px;
+  background: rgba(0, 0, 0, 0.86);
+  z-index: 30;
+}
+
+/* Header & TitleBacker (644,0 632x128) */
+.unmatched-board-root .u-header {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 100px;
+  z-index: 32;
+  pointer-events: none;
+}
+.unmatched-board-root .u-topbar {
+  position: absolute;
+  left: -500px;
+  top: 0;
+  width: 2920px;
+  height: 100px;
+}
+.unmatched-board-root .u-topbar-dark {
+  position: absolute;
+  inset: 0;
+  background: #000000;
+}
+.unmatched-board-root .u-topbar-light {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 5px;
+  background: #f2e6db;
+}
+.unmatched-board-root .u-title-backer {
+  position: absolute;
+  left: 644px;
+  top: 0;
+  width: 632px;
+  height: 128px;
+}
+.unmatched-board-root .u-title-backer .u-dialog-shadow,
+.unmatched-board-root .u-title-backer .u-dialog-edge {
+  border-width: 18px 24px;
+}
+.unmatched-board-root .u-title-backer .u-dialog-edge {
+  border-image: url('/assets/unmatched/extracted-ui/global/frm_DialogEdge.png') 20 stretch;
+}
+.unmatched-board-root .u-title-text {
+  position: absolute;
+  left: 26px;
+  top: 12px;
+  width: 580px;
+  height: 76px;
+  margin: 0;
+  padding: 0 22px;
+  display: grid;
+  place-items: center;
+  z-index: 5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 48px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+  text-transform: uppercase;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+}
+
+/* Footer (BottomBar [-500, 1020, 2920x60]) */
+.unmatched-board-root .u-footer-bar {
+  position: absolute;
+  left: -500px;
+  top: 1020px;
+  width: 2920px;
+  height: 60px;
+  z-index: 15;
+  pointer-events: none;
+}
+.unmatched-board-root .u-footer-dark {
+  position: absolute;
+  inset: 0;
+  background: #000000;
+}
+.unmatched-board-root .u-footer-light {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 3px;
+  background: #f2e6db;
+}
+
+/* Shared 9-Slice Dialog Frame (Shadow + Clipped Tiled Texture + frm_DialogEdgeHeader) */
+.unmatched-board-root .u-dialog-modal {
+  position: absolute;
+  z-index: 35;
+}
+.unmatched-board-root .u-dialog-shadow {
+  position: absolute;
+  left: 3px;
+  top: 5px;
+  width: 100%;
+  height: 100%;
+  border-style: solid;
+  border-width: 42px 24px 36px 24px;
+  border-image: url('/assets/unmatched/extracted-ui/global/frm_DialogEdge_Shadow.png') 42 24 36 24 fill stretch;
+  pointer-events: none;
+}
+.unmatched-board-root .u-dialog-tex {
+  position: absolute;
+  inset: 5px;
+  clip-path: polygon(
+    14px 0, calc(100% - 14px) 0,
+    100% 14px, 100% calc(100% - 14px),
+    calc(100% - 14px) 100%, 14px 100%,
+    0 calc(100% - 14px), 0 14px
+  );
+}
+.unmatched-board-root .u-tex-tile { background: #14171d url('/assets/unmatched/extracted-ui/global/frm_TileTexture.png') repeat; }
+.unmatched-board-root .u-tex-grey { background: #181a1f url('/assets/unmatched/extracted-ui/global/frm_DialogTexture_Grey.png') repeat; }
+.unmatched-board-root .u-tex-blue { background: #131c29 url('/assets/unmatched/extracted-ui/global/frm_DialogTexture_Blue.png') repeat; }
+.unmatched-board-root .u-tex-red { background: #261414 url('/assets/unmatched/extracted-ui/global/frm_DialogTexture_Red.png') repeat; }
+.unmatched-board-root .u-dialog-edge {
+  position: absolute;
+  inset: 0;
+  border-style: solid;
+  border-width: 42px 24px 36px 24px;
+  border-image: url('/assets/unmatched/extracted-ui/global/frm_DialogEdgeHeader.png') 42 24 36 24 stretch;
+  pointer-events: none;
+}
+.unmatched-board-root .u-dialog-inner {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+.unmatched-board-root .u-dlg-head {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  top: 4px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  font-size: 26px;
+  font-weight: 800;
+  color: #f2e6db;
+}
+
+/* Shared Back / Close / Hex Icon / Default Buttons */
+.unmatched-board-root .u-btn-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+}
+.unmatched-board-root .u-btn-shadow-abs {
+  transform: translate(3px, 5px);
+}
+.unmatched-board-root .u-btn-over {
+  opacity: 0;
+  transition: opacity .12s ease;
+}
+.unmatched-board-root .u-back-btn, .unmatched-board-root .u-close-btn, .unmatched-board-root .u-hex-icon-btn {
+  position: absolute;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  z-index: 40;
+}
+.unmatched-board-root .u-back-btn {
+  width: 102px;
+  height: 86px;
+}
+.unmatched-board-root .u-back-design {
+  position: absolute;
+  left: 37.5px;
+  top: 31.5px;
+  width: 27px;
+  height: 23px;
+  opacity: 0;
+  pointer-events: none;
+}
+.unmatched-board-root .u-back-btn:hover .u-btn-over, .unmatched-board-root .u-close-btn:hover .u-btn-over, .unmatched-board-root .u-hex-icon-btn:hover .u-btn-over {
+  opacity: 1;
+}
+.unmatched-board-root .u-hex-icon-btn {
+  position: relative;
+  width: 48px;
+  height: 48px;
+}
+.unmatched-board-root .u-hex-shadow { transform: translate(4px, 4px); }
+.unmatched-board-root .u-hex-icon-fg {
+  position: relative;
+  z-index: 2;
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  display: block;
+}
+
+.unmatched-board-root .u-default-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  z-index: 25;
+}
+.unmatched-board-root .u-default-shadow {
+  position: absolute;
+  inset: 0;
+  transform: translate(3px, 5px);
+  border-style: solid;
+  border-width: 0;
+  border-image: url('/assets/unmatched/extracted-ui/global/btn_Default_Shadow.png') 39 17 39 17 fill stretch;
+  border-image-width: 31px 17px;
+  pointer-events: none;
+}
+.unmatched-board-root [data-prefab="EditButton"] .u-default-shadow { display: none; }
+.unmatched-board-root .u-default-face {
+  position: absolute;
+  inset: 0;
+  border-style: solid;
+  border-width: 0;
+  border-image-width: 31px 24px;
+  border-image-repeat: stretch;
+  pointer-events: none;
+}
+.unmatched-board-root .u-btn-default-skin {
+  --btn-up: url('/assets/unmatched/extracted-ui/global/btn_Default_Up.png');
+  --btn-over: url('/assets/unmatched/extracted-ui/global/btn_Default_Over.png');
+  --btn-disabled: url('/assets/unmatched/extracted-ui/global/btn_Default_Disabled.png');
+}
+.unmatched-board-root .u-btn-blue {
+  --btn-up: url('/assets/unmatched/extracted-ui/online_config/btn_DefaultBlue_Up.png');
+  --btn-over: url('/assets/unmatched/extracted-ui/online_config/btn_DefaultBlue_Over.png');
+  --btn-disabled: url('/assets/unmatched/extracted-ui/online_config/btn_DefaultBlue_Disabled.png');
+}
+.unmatched-board-root .u-btn-yellow {
+  --btn-up: url('/assets/unmatched/extracted-ui/online_config/btn_DefaultYellow_Up.png');
+  --btn-over: url('/assets/unmatched/extracted-ui/online_config/btn_DefaultYellow_Over.png');
+  --btn-disabled: url('/assets/unmatched/extracted-ui/online_config/btn_DefaultYellow_Disabled.png');
+}
+.unmatched-board-root .u-default-up, .unmatched-board-root .u-default-down { background: var(--btn-up) center / 100% 100%; border-image-source: var(--btn-up); border-image-slice: 39 24 39 24 fill; }
+.unmatched-board-root .u-default-over { background: var(--btn-over) center / 100% 100%; border-image-source: var(--btn-over); border-image-slice: 39 22 39 22 fill; border-image-width: 31px 22px; }
+.unmatched-board-root .u-default-disabled { background: var(--btn-disabled) center / 100% 100%; border-image-source: var(--btn-disabled); border-image-slice: 39 22 39 22 fill; border-image-width: 31px 22px; }
+.unmatched-board-root .u-default-over, .unmatched-board-root .u-default-down, .unmatched-board-root .u-default-disabled { visibility: hidden; }
+.unmatched-board-root .u-default-btn:is(:hover, :focus-visible):not(:disabled) .u-default-over, .unmatched-board-root .u-default-btn:active:not(:disabled) .u-default-down, .unmatched-board-root .u-default-btn:disabled .u-default-disabled { visibility: visible; }
+.unmatched-board-root .u-default-btn:disabled .u-default-shadow { opacity: 0.35; }
+.unmatched-board-root .u-default-btn:disabled .u-default-label { color: rgba(242, 230, 219, 0.45); }
+.unmatched-board-root .u-default-btn:disabled :is(.u-default-design-l, .u-default-design-r) { opacity: 0.32; }
+.unmatched-board-root .u-default-design-l, .unmatched-board-root .u-default-design-r {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 42px;
+  pointer-events: none;
+  opacity: 0.72;
+}
+.unmatched-board-root .u-default-design-l { left: 16px; }
+.unmatched-board-root .u-default-design-r { right: 16px; transform: translateY(-50%) scaleX(-1); }
+.unmatched-board-root .u-default-label {
+  position: relative;
+  z-index: 2;
+  color: #f2e6db;
+  font-weight: 800;
+  padding: 0 38px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.unmatched-board-root .u-default-btn:disabled { cursor: default; }
+
+/* prompt_Landing (8432f0e2a40ef4fc8fb17f7ed37c27f2.bundle) */
+.unmatched-board-root .u-landing-chars {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  overflow: hidden;
+}
+.unmatched-board-root .u-rot-img {
+  position: absolute;
+  object-fit: contain;
+  pointer-events: none;
+}
+.unmatched-board-root .u-landing-logo {
+  position: absolute;
+  left: 159.5px;
+  top: -92px;
+  width: 373px;
+  height: 340px;
+  z-index: 25;
+  pointer-events: none;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.85));
+}
+.unmatched-board-root .u-landing-nav {
+  position: absolute;
+  left: 146px;
+  top: 315px;
+  width: 400px;
+  height: 450px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 0;
+  z-index: 12;
+}
+.unmatched-board-root .u-landing-quit {
+  position: absolute !important;
+  left: 146px;
+  top: 795px;
+  z-index: 12;
+}
+.unmatched-board-root .u-landing-nav-btn {
+  position: relative;
+  width: 400px;
+  height: 90px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.unmatched-board-root .u-landing-nav-backer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 400px;
+  height: 90px;
+  object-fit: fill;
+  opacity: 0;
+  transition: opacity .12s ease;
+  pointer-events: none;
+}
+.unmatched-board-root .u-landing-nav-text {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  z-index: 2;
+  width: 400px;
+  text-align: center;
+  font-size: 42px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #f2e6db;
+  text-shadow: 0 3px 10px rgba(0, 0, 0, 0.92);
+  transition: color .12s ease;
+}
+.unmatched-board-root .u-landing-nav-btn:hover .u-landing-nav-backer,
+.unmatched-board-root .u-landing-nav-btn:focus-visible .u-landing-nav-backer {
+  opacity: 1;
+}
+.unmatched-board-root .u-landing-nav-text:not([data-prefab="Text_Up"]) { visibility: hidden; }
+.unmatched-board-root .u-landing-nav-btn:is(:hover, :focus-visible, :active) [data-prefab="Text_Up"] { visibility: hidden; }
+.unmatched-board-root .u-landing-nav-btn:is(:hover, :focus-visible) [data-prefab="Text_Over"], .unmatched-board-root .u-landing-nav-btn:active [data-prefab="Text_Down"] { visibility: visible; color: #0e0e0e; text-shadow: none; }
+.unmatched-board-root .u-landing-nav-btn:active [data-prefab="Text_Over"] { visibility: hidden; }
+.unmatched-board-root .u-topright-menu {
+  position: absolute;
+  left: 1512px;
+  top: 20px;
+  width: 384px;
+  height: 48px;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 3px;
+  z-index: 28;
+}
+/* BottomLeftContent is right-aligned by its HorizontalLayoutGroup. */
+.unmatched-board-root .u-bottom-right-user {
+  position: absolute;
+  right: 21px;
+  bottom: 0;
+  width: 600px;
+  height: 60px;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 26px;
+  z-index: 28;
+}
+.unmatched-board-root .u-username { color: #fff; font-size: 28px; }
+.unmatched-board-root .u-grm-icon { width: 100px; height: 100px; object-fit: contain; }
+.unmatched-board-root .u-letterbox { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.unmatched-board-root .u-letterbox-top, .unmatched-board-root .u-letterbox-bottom { position: absolute; left: 0; width: 1920px; background: #000; }
+.unmatched-board-root .u-letterbox-top { top: 0; height: 100px; }
+.unmatched-board-root .u-letterbox-bottom { bottom: 0; height: 60px; }
+.unmatched-board-root .u-letterbox-dark { position: absolute; inset: 0; background: #000; }
+.unmatched-board-root .u-letterbox-bottom .u-letterbox-dark { left: -910px; width: 3740px; }
+.unmatched-board-root .u-letterbox-light { position: absolute; left: 0; width: 100%; height: 3px; background: #f2e6db; }
+.unmatched-board-root .u-letterbox-top .u-letterbox-light { bottom: 0; }
+.unmatched-board-root .u-letterbox-bottom .u-letterbox-light { top: 0; }
+
+/* Shared prefab controls (9-slice 保持 66x52 左右斜边 1:1 锐利) */
+.unmatched-board-root .u-native-select, .unmatched-board-root .u-native-input {
+  width: 294px;
+  height: 52px;
+  border: 1px solid transparent;
+  color: #f2e6db;
+  font: inherit;
+  padding: 0 22px 0 16px;
+  background: transparent;
+  border-image: url('/assets/unmatched/extracted-ui/global/btn_InputField_Up.png') 25 14 25 4 fill stretch;
+  border-image-width: 25px 14px 25px 4px;
+}
+.unmatched-board-root .u-native-select {
+  appearance: none;
+  padding: 0 46px 0 16px;
+  background: url('/assets/unmatched/extracted-ui/global/btn_Dropdown_Arrow.png') right 16px center / 19px 22px no-repeat;
+  border-image: url('/assets/unmatched/extracted-ui/global/btn_Dropdown_Up.png') 25 24 25 4 fill stretch;
+  border-image-width: 25px 24px 25px 4px;
+}
+.unmatched-board-root .u-native-select:is(:hover, :focus-visible):not(:disabled) {
+  border-image-source: url('/assets/unmatched/extracted-ui/global/btn_Dropdown_Over.png');
+}
+.unmatched-board-root .u-native-select option { background: #241918; }
+.unmatched-board-root .u-native-input:focus-visible { border-image-source: url('/assets/unmatched/extracted-ui/global/btn_InputField_Over.png'); outline: none; }
+.unmatched-board-root .u-native-input:disabled { border-image-source: url('/assets/unmatched/extracted-ui/global/btn_InputField_Disabled.png'); color: rgba(242, 230, 219, 0.52); }
+.unmatched-board-root .u-native-select:disabled { border-image-source: url('/assets/unmatched/extracted-ui/global/btn_Dropdown_Disabled.png'); color: rgba(242, 230, 219, 0.65); }
+.unmatched-board-root .u-config-row:has(> .u-native-select), .unmatched-board-root .u-set-row:has(> .u-native-select) {
+  position: relative;
+}
+.unmatched-board-root .u-config-row:has(> .u-native-select)::after, .unmatched-board-root .u-set-row:has(> .u-native-select)::after {
+  content: "";
+  position: absolute;
+  right: 36px;
+  top: 50%;
+  width: 19px;
+  height: 22px;
+  transform: translateY(-50%);
+  background: url('/assets/unmatched/extracted-ui/global/btn_Dropdown_Arrow.png') center / contain no-repeat;
+  pointer-events: none;
+}
+.unmatched-board-root .u-config-row:has(> .u-native-select:disabled)::after, .unmatched-board-root .u-set-row:has(> .u-native-select:disabled)::after {
+  opacity: 0.45;
+}
+.unmatched-board-root .u-native-checkbox { position: relative; display: inline-block; width: 60px; height: 52px; flex: none; }
+.unmatched-board-root .u-native-checkbox > input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.unmatched-board-root .u-native-checkbox > span { position: absolute; inset: 0; pointer-events: none; background-size: 100% 100%; }
+.unmatched-board-root .u-native-checkbox > [data-prefab="Shadow"] { background-image: url('/assets/unmatched/extracted-ui/global/btn_Checkbox_Shadow.png'); transform: translate(4px, 4px); }
+.unmatched-board-root .u-native-checkbox > [data-prefab="Up"] { background-image: url('/assets/unmatched/extracted-ui/global/btn_Checkbox_Up.png'); }
+.unmatched-board-root .u-native-checkbox > [data-prefab="Over"] { background-image: url('/assets/unmatched/extracted-ui/global/btn_Checkbox_Over.png'); opacity: 0; }
+.unmatched-board-root .u-native-checkbox > [data-prefab="Checkmark"] { background-image: url('/assets/unmatched/extracted-ui/global/btn_Checkbox_Check.png'); opacity: 0; }
+.unmatched-board-root .u-native-checkbox > [data-prefab="Disabled"] { background-image: url('/assets/unmatched/extracted-ui/global/btn_Checkbox_Disabled.png'); opacity: 0; }
+.unmatched-board-root .u-native-checkbox > input:is(:hover, :focus-visible) ~ [data-prefab="Over"], .unmatched-board-root .u-native-checkbox > input:checked ~ [data-prefab="Checkmark"], .unmatched-board-root .u-native-checkbox > input:disabled ~ [data-prefab="Disabled"] { opacity: 1; }
+.unmatched-board-root .u-native-scrollbar {
+  appearance: none;
+  position: absolute;
+  left: 954px;
+  top: 39px;
+  width: 16px;
+  height: 622px;
+  writing-mode: vertical-lr;
+  margin: 0;
+  background: url('/assets/unmatched/extracted-ui/global/frm_Slider.png') center / 100% 100%;
+}
+.unmatched-board-root .u-native-scrollbar::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 66px;
+  background: url('/assets/unmatched/extracted-ui/global/btn_SliderHandle.png') center / 100% 100%;
+}
+.unmatched-board-root .u-native-scrollbar::-moz-range-thumb {
+  border: 0;
+  width: 18px;
+  height: 66px;
+  background: url('/assets/unmatched/extracted-ui/global/btn_SliderHandle.png') center / 100% 100%;
+}
+.unmatched-board-root .u-default-label:has(img) { padding: 0; }
+.unmatched-board-root .u-default-label img { width: 48px; height: 48px; object-fit: contain; display: block; }
+.unmatched-board-root .u-default-btn:has(.u-default-label img) :is(.u-default-design-l, .u-default-design-r) { display: none; }
+.unmatched-board-root .u-default-btn:focus-visible::after, .unmatched-board-root .u-hex-icon-btn:focus-visible::after, .unmatched-board-root .u-back-btn:focus-visible::after, .unmatched-board-root .u-close-btn:focus-visible::after, .unmatched-board-root .u-landing-nav-btn:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: -12px;
+  pointer-events: none;
+  background: url('/assets/unmatched/extracted-ui/global/btn_ControllerHighlight_Default.png') center / 100% 100%;
+}
+.unmatched-board-root .u-hex-icon-btn:focus-visible::after { background-image: url('/assets/unmatched/extracted-ui/global/btn_ControllerHighlight_BtnIcon.png'); }
+.unmatched-board-root .u-landing-nav-btn:focus-visible::after { background-image: url('/assets/unmatched/extracted-ui/global/btn_ControllerHighlight_Large.png'); }
+.unmatched-board-root .u-back-btn:focus-visible .u-btn-over, .unmatched-board-root .u-close-btn:focus-visible .u-btn-over, .unmatched-board-root .u-hex-icon-btn:focus-visible .u-btn-over { opacity: 1; }
+
+/* prompt_Tutorial_Select */
+.unmatched-board-root .u-tut-scrollview {
+  position: absolute; inset: 39px 76px 39px 30px; overflow: auto;
+  scrollbar-width: none; padding: 13px 0; display: flex; flex-direction: column; gap: 20px;
+}
+.unmatched-board-root .u-tut-entry {
+  position: relative; width: 596px; min-height: 150px; flex: none; overflow: hidden;
+  color: #f2e6db; background: none; border: 0; text-align: left; padding: 0; cursor: pointer;
+}
+.unmatched-board-root .u-tut-state { position: absolute; inset: 0; pointer-events: none; }
+.unmatched-board-root .u-tut-up, .unmatched-board-root .u-tut-over, .unmatched-board-root .u-tut-down { border: 0 solid transparent; border-image-slice: 39 24 39 24 fill; border-image-width: 39px 24px; border-image-repeat: stretch; }
+.unmatched-board-root .u-tut-up { border-image-source: url('/assets/unmatched/extracted-ui/global/btn_Default_Up.png'); }
+.unmatched-board-root .u-tut-over { border-image-source: url('/assets/unmatched/extracted-ui/global/btn_Default_Over.png'); opacity: 0; }
+.unmatched-board-root .u-tut-down { border-image-source: url('/assets/unmatched/extracted-ui/global/btn_Default_Up.png'); opacity: 0; }
+.unmatched-board-root .u-tut-entry:is(:hover, :focus-visible) .u-tut-over, .unmatched-board-root .u-tut-entry:active .u-tut-down { opacity: 1; }
+.unmatched-board-root .u-tut-avatar { position: absolute; left: 24px; top: 13px; width: 124px; height: 124px; object-fit: contain; }
+.unmatched-board-root .u-tut-meta { position: absolute; left: 162px; right: 55px; top: 12px; bottom: 12px; display: flex; flex-direction: column; justify-content: center; }
+.unmatched-board-root .u-tut-title { font-size: 36px; line-height: 1.15; }
+.unmatched-board-root .u-tut-break { width: 381px; height: 2px; margin: 2.75px 0 0; background: #cbb8a6; }
+.unmatched-board-root .u-tut-sub { font-size: 26px; line-height: 1.2; overflow-wrap: anywhere; }
+.unmatched-board-root .u-tut-done { position: absolute; width: 64px; height: 64px; left: 517px; top: 28px; }
+.unmatched-board-root .u-tut-separator { position: relative; display: grid; place-items: center; min-height: 56px; font-size: 30px; }
+.unmatched-board-root .u-tut-sep-bg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.unmatched-board-root .u-tut-separator span { z-index: 1; }
+.unmatched-board-root .u-tut-advanced { padding: 0 24px 28px; font-size: 22px; line-height: 1.25; }
+.unmatched-board-root .u-tut-advanced p { margin: 0 0 7px; }
+
+/* prompt_SinglePlayer_Select */
+.unmatched-board-root .u-sp-card { position: absolute; width: 324px; height: 680px; border: 0; padding: 0; background: none; cursor: pointer; z-index: 12; }
+.unmatched-board-root .u-sp-shadow, .unmatched-board-root .u-sp-masked, .unmatched-board-root .u-sp-frame { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.unmatched-board-root .u-sp-shadow, .unmatched-board-root .u-sp-state { border: 0 solid transparent; pointer-events: none; }
+.unmatched-board-root .u-sp-shadow { transform: translate(3px, 5px); border-image: url('/assets/unmatched/extracted-ui/global/btn_Default_Shadow.png') 39 17 39 17 fill stretch; border-image-width: 39px 17px; }
+.unmatched-board-root .u-sp-state { position: absolute; inset: 0; opacity: 0; border-image-width: 39px 22px; }
+.unmatched-board-root .u-sp-state[data-prefab="Over"] { border-image: url('/assets/unmatched/extracted-ui/global/btn_Default_Over.png') 39 22 39 22 stretch; border-image-width: 39px 22px; }
+.unmatched-board-root .u-sp-state[data-prefab="Down"] { border-image: url('/assets/unmatched/extracted-ui/global/btn_Default_Up.png') 39 24 39 24 stretch; border-image-width: 39px 24px; }
+.unmatched-board-root .u-sp-card:is(:hover, :focus-visible) .u-sp-state[data-prefab="Over"], .unmatched-board-root .u-sp-card:active .u-sp-state[data-prefab="Down"] { opacity: 1; }
+.unmatched-board-root .u-sp-masked { mask: url('/assets/unmatched/extracted-ui/local_play/frm_LocalPlayButtonMask.png') center / 100% 100% no-repeat; }
+.unmatched-board-root .u-sp-art { position: absolute; left: 6px; top: 1px; width: 312px; height: 642px; }
+.unmatched-board-root .u-sp-title-backer { position: absolute; left: 0; bottom: 52px; width: 324px; height: 68px; background: #000; }
+.unmatched-board-root .u-sp-label { position: absolute; left: 0; bottom: 52px; width: 324px; height: 68px; display: grid; place-items: center; font-size: 36px; color: #f2e6db; }
+.unmatched-board-root [data-prefab^="P_ui_SinglePlayerButton"] > .u-sp-label { left: 14.1px; width: 286.8px; }
+.unmatched-board-root .u-sp-design-l, .unmatched-board-root .u-sp-design-r { position: absolute; bottom: 65px; width: 18px; height: 42px; pointer-events: none; }
+.unmatched-board-root .u-sp-design-l { left: 24px; }
+.unmatched-board-root .u-sp-design-r { right: 42px; transform: scaleX(-1); }
+.unmatched-board-root .u-sp-glow { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+.unmatched-board-root .u-sp-card:is(:hover, :focus-visible, :active) .u-sp-glow { opacity: 1; }
+.unmatched-board-root .u-sp-glow img { position: absolute; height: 100%; width: 6px; }
+.unmatched-board-root .u-sp-glow img:nth-child(1) { left: 20px; width: 10px; }
+.unmatched-board-root .u-sp-glow img:nth-child(2) { left: 36px; }
+.unmatched-board-root .u-sp-glow img:nth-child(3) { left: 286px; width: 10px; }
+.unmatched-board-root .u-sp-glow img:nth-child(4) { left: 276px; }
+.unmatched-board-root .u-sp-glow img:nth-child(5) { left: 266px; }
+
+/* prompt_OnlinePlay_Select and shared scroll_Chat_Panel */
+.unmatched-board-root .u-stage:has(.u-online-browser) > .u-header { z-index: 11; }
+.unmatched-board-root .u-online-browser { position: absolute; left: 53px; top: 199px; width: 1266px; height: 754px; z-index: 12; }
+.unmatched-board-root .u-online-browser::before, .unmatched-board-root .u-online-browser::after { content: ""; position: absolute; left: 0; width: 100%; height: 5px; background: #f2e6db; }
+.unmatched-board-root .u-online-browser::before { top: -5px; }
+.unmatched-board-root .u-online-browser::after { top: 100%; }
+.unmatched-board-root .u-online-tab-bg { position: absolute; left: -53px; top: -187px; width: 1920px; height: 125px; pointer-events: none; z-index: 1; }
+.unmatched-board-root .u-online-tab-btn, .unmatched-board-root .u-stats-tab-btn {
+  border: 0; background: url('/assets/unmatched/extracted-ui/global/btn_Tab_Up.png') center / 100% 100% no-repeat;
+  width: 306px; height: 90px; padding: 14px 20px 10px; color: #d5c6b8; font-size: 32px; font-weight: 800; line-height: 1.1; cursor: pointer;
+}
+.unmatched-board-root .u-online-tab-btn:hover, .unmatched-board-root .u-stats-tab-btn:hover { background-image: url('/assets/unmatched/extracted-ui/global/btn_Tab_Over.png'); }
+.unmatched-board-root .u-online-tab-btn.active, .unmatched-board-root .u-stats-tab-btn.active { background-image: url('/assets/unmatched/extracted-ui/global/btn_Tab_On.png'); color: #ffffff; }
+.unmatched-board-root .u-online-browser > .u-online-tab-btn { position: absolute; top: -189px; z-index: 2; }
+.unmatched-board-root .u-tab-left { left: 319.5px; }
+.unmatched-board-root .u-tab-right { left: 635.5px; }
+.unmatched-board-root .u-online-pw-filter { position: absolute; left: 975px; top: -174px; height: 52px; display: inline-flex; align-items: center; gap: 10px; z-index: 2; }
+.unmatched-board-root .u-online-pw-icon { width: 22px; height: 30px; object-fit: contain; pointer-events: none; }
+.unmatched-board-root .u-online-pw-label { font-size: 21px; font-weight: 700; color: #d5c6b8; white-space: nowrap; }
+.unmatched-board-root .u-online-headers, .unmatched-board-root .u-online-row {
+  display: grid; grid-template-columns: 160px 210px 140px 140px 110px 270px 190px; padding: 0 15px; align-items: center;
+}
+.unmatched-board-root .u-online-headers { position: absolute; left: 0; top: -51px; width: 1250px; height: 40px; font-size: 21px; text-align: center; }
+.unmatched-board-root .u-online-headers > span:first-child { white-space: nowrap; font-size: 18px; }
+.unmatched-board-root .u-online-scroll {
+  position: absolute; inset: 0; padding: 10px 8px; overflow-y: auto; scrollbar-color: #ac9a85 #1d1815;
+  border: 0 solid transparent;
+  border-image: url('/assets/unmatched/extracted-ui/global/frm_ScrollBacker.png') 8 11 8 11 fill stretch;
+  border-image-width: 8px 11px;
+}
+.unmatched-board-root .u-online-row {
+  position: relative; width: 100%; min-height: 62px; margin: 0 0 2px; border: 0;
+  background: url('/assets/unmatched/extracted-ui/online_config/row_Dark.png') center / 100% 100%;
+  color: inherit; font: inherit; font-size: 24px; cursor: pointer;
+}
+.unmatched-board-root .u-online-row > span { z-index: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.unmatched-board-root .u-online-row img:not(.u-online-row-state) { width: 32px; height: 32px; object-fit: contain; vertical-align: middle; margin: 0 auto; }
+.unmatched-board-root .u-online-row-state { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; }
+.unmatched-board-root .u-online-row:is(.selected, :focus-visible, :hover) .u-online-row-state { opacity: .28; }
+.unmatched-board-root .u-online-empty { text-align: center; padding: 48px; font-size: 28px; color: #d5c6b8; }
+.unmatched-board-root .u-online-scroll.paginated { bottom: 68px; }
+.unmatched-board-root .u-online-pagination { position: absolute; right: 30px; top: 686px; width: 200px; height: 60px; display: grid; grid-template-columns: 60px 80px 60px; place-items: center; font-size: 23px; }
+.unmatched-board-root .u-page-icon { width: 60px; height: 60px; display: grid; place-items: center; border: 0; cursor: pointer; background: url('/assets/unmatched/extracted-ui/global/btn_Icon_Up.png') center / 100% 100%; }
+.unmatched-board-root .u-page-icon:hover { background-image: url('/assets/unmatched/extracted-ui/global/btn_Icon_Over.png'); }
+.unmatched-board-root .u-page-icon:disabled { cursor: default; background-image: url('/assets/unmatched/extracted-ui/global/btn_Icon_Disabled.png'); }
+.unmatched-board-root .u-page-icon img { width: 34px; height: 34px; object-fit: contain; }
+.unmatched-board-root .u-online-footer-tex { position: absolute; left: -53px; top: 781px; width: 1920px; height: 40px; pointer-events: none; }
+.unmatched-board-root .u-online-err { position: absolute; left: 0; bottom: 18px; font-size: 21px; color: #ffd8cf; }
+.unmatched-board-root .u-chat-panel { position: absolute; z-index: 13; }
+.unmatched-board-root .u-chat-head { position: absolute; inset: 9px 15px auto; text-align: center; font-size: 28px; }
+.unmatched-board-root .u-chat-log { position: absolute; inset: 52px 16px 86px; overflow-y: auto; scrollbar-color: #ac9a85 #1d1815; }
+.unmatched-board-root .u-chat-line {
+  min-height: 46px; padding: 5px 12px; font-size: 22px; overflow-wrap: anywhere;
+  background: url('/assets/unmatched/extracted-ui/online_config/row_Dark.png') center / 100% 100%;
+}
+.unmatched-board-root .u-chat-line strong { margin-right: 8px; }
+.unmatched-board-root .u-chat-input-bar { position: absolute; inset: auto 12px 10px; height: 78px; display: flex; align-items: center; gap: 8px; }
+.unmatched-board-root .u-chat-input { height: 52px; flex: 1; min-width: 0; font-size: 22px; }
+.unmatched-board-root .u-chat-send-btn { width: 92px; height: 78px; flex: none; border: 0; cursor: pointer; background: url('/assets/unmatched/extracted-ui/global/btn_ArrowRight_Up.png') center / 100% 100%; }
+.unmatched-board-root .u-chat-send-btn:hover { background-image: url('/assets/unmatched/extracted-ui/global/btn_ArrowRight_Over.png'); }
+.unmatched-board-root .u-chat-send-btn:disabled { cursor: default; background-image: url('/assets/unmatched/extracted-ui/global/btn_ArrowRight_Disabled.png'); }
+
+/* CreateGameOffline, CreateGameOnline and CreateGamePassAndPlay */
+.unmatched-board-root .u-setup-left { position: absolute; top: 148px; left: 164px; width: 676px; z-index: 12; }
+.unmatched-board-root .u-setup-rows, .unmatched-board-root [data-prefab="OnlineSettings"] { display: grid; gap: 10px; }
+.unmatched-board-root .u-config-row {
+  min-height: 54px; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 24px;
+  background: url('/assets/unmatched/extracted-ui/game_config/frm_GameConfigRow.png') center / 100% 100% no-repeat;
+}
+.unmatched-board-root .u-setup-rows .u-config-row > :only-child { margin-left: auto; }
+.unmatched-board-root .u-stage [hidden] { display: none !important; }
+.unmatched-board-root .u-config-row > img { width: 32px; height: 32px; }
+.unmatched-board-root .u-map-preview-frame, .unmatched-board-root .u-wfp-map { position: relative; height: 536px; margin-top: 22px; }
+.unmatched-board-root .u-map-preview-art { position: absolute; inset: 14px 16px; width: calc(100% - 32px); height: calc(100% - 28px); object-fit: cover; border-radius: 26px; }
+.unmatched-board-root .u-map-preview-border {
+  position: absolute; inset: 0; box-sizing: border-box; pointer-events: none;
+  border: 20px solid transparent;
+  border-image: url('/assets/unmatched/extracted-ui/game_config/frm_MapBorder_Cover.png') 18 stretch;
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.72));
+}
+.unmatched-board-root .u-cfg-mech-val {
+  position: absolute; left: 50%; top: -18px; transform: translateX(-50%);
+  padding: 4px 18px; border-radius: 4px; background: rgba(16, 14, 13, 0.92);
+  border: 1px solid rgba(242, 230, 219, 0.35); font-size: 21px; white-space: nowrap; text-align: center;
+}
+.unmatched-board-root .u-setup-right { position: absolute; inset: 0; z-index: 12; pointer-events: none; }
+.unmatched-board-root .u-player-entry-layout { position: absolute; left: 936px; top: 129.5px; width: 836px; height: 833px; display: grid; align-content: start; justify-items: end; padding-top: 216px; gap: 36px; }
+.unmatched-board-root .u-cfg-player-card { position: relative; width: 716px; height: 184px; pointer-events: auto; z-index: 3; }
+.unmatched-board-root .u-cfg-player-frame, .unmatched-board-root .u-cfg-avatar-frame { position: absolute; inset: 0; pointer-events: none; }
+.unmatched-board-root .u-cfg-flag-base, .unmatched-board-root .u-cfg-flag-art { position: absolute; inset: 0; width: 716px; height: 184px; }
+.unmatched-board-root .u-cfg-slot-sidekick { position: absolute; left: 216px; top: 44px; width: 100px; height: 100px; object-fit: contain; z-index: 2; }
+.unmatched-board-root .u-cfg-slot-type { position: absolute; left: 326px; top: 48px; width: 76px; height: 88px; padding: 0; border: 0; background: none; color: #f2e6db; opacity: 1; cursor: pointer; pointer-events: auto; z-index: 3; }
+.unmatched-board-root .u-cfg-slot-type:disabled { cursor: default; pointer-events: none; opacity: 1; color: #f2e6db; }
+.unmatched-board-root .u-cfg-slot-type img { width: 100%; height: 100%; object-fit: contain; }
+.unmatched-board-root .u-cfg-slot-type span { position: absolute; left: 88px; top: -6px; width: 230px; height: 36px; font-size: 26px; font-weight: 700; color: #f2e6db; text-align: left; line-height: 36px; white-space: nowrap; }
+.unmatched-board-root .u-cfg-player-card:has(.u-cfg-hero-name) .u-cfg-slot-type span { top: -2px; }
+.unmatched-board-root .u-cfg-hero-name { position: absolute; left: 414px; top: 88px; width: 224px; height: 42px; font-size: 34px; font-weight: 800; line-height: 42px; color: #ffffff; z-index: 3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.unmatched-board-root .u-cfg-arrow { position: absolute; top: 68px; width: 52px; height: 46px; padding: 0; border: 0; background-size: 100% 100%; cursor: pointer; z-index: 4; }
+.unmatched-board-root button.u-cfg-arrow, .unmatched-board-root button.u-cfg-slot-type { background-color: transparent; background-repeat: no-repeat; border-radius: 0; }
+.unmatched-board-root .u-cfg-slot-type span, .unmatched-board-root .u-cfg-hero-name, .unmatched-board-root .u-cfg-mech-val { text-shadow: 0 2px 6px rgba(0, 0, 0, 0.96), 0 0 3px #000; }
+.unmatched-board-root .u-cfg-prev { left: -24px; background-image: url('/assets/unmatched/extracted-ui/game_config/btn_ArrowLeft_Up.png'); }
+.unmatched-board-root .u-cfg-prev:is(:hover, :focus-visible) { background-image: url('/assets/unmatched/extracted-ui/game_config/btn_ArrowLeft_Over.png'); }
+.unmatched-board-root .u-cfg-next { left: 644px; background-image: url('/assets/unmatched/extracted-ui/global/btn_ArrowRight_Up.png'); }
+.unmatched-board-root .u-cfg-next:is(:hover, :focus-visible) { background-image: url('/assets/unmatched/extracted-ui/global/btn_ArrowRight_Over.png'); }
+.unmatched-board-root .u-cfg-vs-center { position: absolute; left: 8px; top: 348px; width: 377px; height: 139px; z-index: 2; pointer-events: none; }
+.unmatched-board-root .u-cfg-player-card .u-default-face { border: 0; background-size: 100% 100%; }
+.unmatched-board-root .u-cfg-player-card .u-default-up, .unmatched-board-root .u-cfg-player-card .u-default-down { background-image: url('/assets/unmatched/extracted-ui/global/btn_Icon_Up.png'); }
+.unmatched-board-root .u-cfg-player-card .u-default-over { background-image: url('/assets/unmatched/extracted-ui/global/btn_Icon_Over.png'); }
+
+/* Prompt_WaitingForPlayers */
+.unmatched-board-root .u-wfp-content { position: absolute; left: 36px; top: 100px; display: flex; gap: 28px; z-index: 12; }
+.unmatched-board-root .u-wfp-players { position: relative; display: flex; gap: 26px; }
+.unmatched-board-root .u-wfp-slot { position: relative; width: 313px; height: 876px; }
+.unmatched-board-root .u-wfp-banner-mask { position: absolute; inset: 0; mask: url('/assets/unmatched/extracted-ui/game_config/mask_BannerSingle.png') center / 100% 100%; }
+.unmatched-board-root .u-wfp-avatar { width: 100%; height: 100%; object-fit: cover; }
+.unmatched-board-root .u-wfp-backer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.unmatched-board-root .u-wfp-header-wrap { position: absolute; top: 34px; left: -4px; width: 321px; height: 52px; display: grid; place-items: center; }
+.unmatched-board-root .u-wfp-header { position: absolute; inset: 0; width: 100%; height: 100%; }
+.unmatched-board-root .u-wfp-header-title { position: relative; font-size: 26px; text-align: center; color: #fff; text-shadow: 0 2px 4px #000; }
+.unmatched-board-root .u-wfp-player-name { position: absolute; top: 84px; left: 5px; width: 303px; height: 46px; background-size: 100% 100%; text-align: center; font-size: 26px; }
+.unmatched-board-root .u-wfp-vs { width: 76px; height: 130px; position: absolute; top: 378px; left: 288px; pointer-events: none; z-index: 2; }
+.unmatched-board-root .u-wfp-config { position: relative; width: 512px; padding-top: 86px; }
+.unmatched-board-root .u-wfp-map { height: 337px; }
+.unmatched-board-root .u-wfp-reminder { font-size: 24px; }
+.unmatched-board-root .u-wfp-sidekick { position: absolute; left: 38px; top: 660px; width: 84px; display: flex; align-items: center; gap: 6px; font-size: 24px; }
+.unmatched-board-root .u-wfp-sidekick img { width: 56px; height: 56px; object-fit: contain; }
+.unmatched-board-root .u-wfp-sidekick span { color: #fff; font-weight: 800; text-shadow: 0 2px 4px #000; }
+.unmatched-board-root .u-wfp-footer { position: absolute; right: 84px; bottom: 22px; display: flex; gap: 16px; z-index: 25; }
+
+/* prompt_ConfigurePlayer */
+.unmatched-board-root .u-cfg-hero-list {
+  position: absolute; left: 76.8px; top: 203px; width: 652.8px; height: 694px; padding: 16px 20px 8px 12px;
+  display: grid; grid-template-columns: repeat(auto-fill, 178px); grid-auto-rows: 208px;
+  gap: 24px 12px; justify-content: end; overflow-y: auto; box-sizing: border-box; z-index: 17;
+}
+.unmatched-board-root .u-hero-tile { position: relative; width: 178px; height: 208px; border: 0; padding: 0; background: none; cursor: pointer; }
+.unmatched-board-root .u-hero-tile img { position: absolute; inset: 0; width: 178px; height: 208px; pointer-events: none; }
+.unmatched-board-root .u-tile-icon { object-fit: cover; mask: url('/assets/unmatched/extracted-ui/game_config/frm_PlayerList_Mask.png') center / 100% 100%; }
+.unmatched-board-root .u-hero-tile img.u-tile-sel { inset: -12px; width: 202px; height: 232px; }
+.unmatched-board-root .u-cfg-hero-area { position: absolute; left: 745px; top: 61.9px; width: 900px; height: 896.2px; pointer-events: none; }
+.unmatched-board-root .u-hero-backer { position: absolute; left: -34px; top: 4px; width: 900px; height: 864px; z-index: 14; }
+.unmatched-board-root .u-hero-header-img { position: absolute; left: 121px; top: 52px; width: 578px; height: 72px; z-index: 16; }
+.unmatched-board-root .u-hero-header-title { position: absolute; left: 211px; top: 62px; width: 398px; height: 47px; font-size: 44px; line-height: 47px; text-align: center; z-index: 16; }
+.unmatched-board-root .u-hero-stats-panel { position: absolute; left: 33px; top: 57px; width: 154px; height: 274px; z-index: 16; }
+.unmatched-board-root .u-stats-backer-img, .unmatched-board-root .u-sk-panel-bg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.unmatched-board-root .u-hero-fighting { position: absolute; left: 30px; top: 30px; width: 94px; height: 44px; object-fit: contain; }
+.unmatched-board-root .u-hero-health, .unmatched-board-root .u-sk-hp { position: absolute; left: 37px; top: 84.1px; width: 80px; height: 74px; display: grid; place-items: center; font-size: 42px; }
+.unmatched-board-root .u-hero-health img, .unmatched-board-root .u-sk-hp img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.unmatched-board-root .u-hero-health span, .unmatched-board-root .u-sk-hp span { position: relative; color: #14110e; font-weight: 800; }
+.unmatched-board-root .u-hero-move { position: absolute; left: 37px; top: 161.1px; display: flex; align-items: center; gap: 8px; font-size: 47px; }
+.unmatched-board-root .u-hero-move img { width: 44px; height: 62px; object-fit: contain; }
+.unmatched-board-root .u-hero-deck-preview { position: absolute; left: 667px; top: 135px; width: 158px; height: 220px;  z-index: 16; }
+.unmatched-board-root .u-hero-deck-preview button { pointer-events: auto; }
+.unmatched-board-root .u-deck-cardback { width: 158px; height: 220px; }
+.unmatched-board-root .u-hero-sidekick-panel { position: absolute; left: 563px; top: 388px; width: 366px; height: 215px;  z-index: 16; }
+.unmatched-board-root .u-sk-header { position: relative; width: 366px; height: 46px; display: grid; place-items: center; font-size: 30px; }
+.unmatched-board-root .u-sk-header img { position: absolute; width: 100%; height: 100%; }
+.unmatched-board-root .u-sk-header span { position: relative; }
+.unmatched-board-root .u-sk-frame { position: absolute; left: 42px; top: 45.4px; width: 126px; height: 166px; }
+.unmatched-board-root .u-sk-token { position: absolute; left: 137px; top: 0; width: 126px; height: 166px; object-fit: contain; }
+.unmatched-board-root .u-sk-hp { left: 23px; top: 73px; }
+.unmatched-board-root .u-hero-ability-panel { position: absolute; left: 12.98px; top: 784.2px; width: 780.39px; height: 192px;  z-index: 16; }
+.unmatched-board-root .u-ability-splatter, .unmatched-board-root .u-ability-backer-img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.unmatched-board-root .u-ability-avatar { position: absolute; left: 55.02px; top: 15px; width: 160px; height: 162px; }
+.unmatched-board-root .u-ability-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.unmatched-board-root .u-ability-avatar img[data-prefab="HeroIcon"] { inset: 19px; top: 20px; width: 122px; height: 122px; }
+.unmatched-board-root .u-ability-text { position: absolute; left: 224px; right: 28px; top: 15px; bottom: 12px; font-size: 26px; overflow: auto; pointer-events: auto; }
+.unmatched-board-root .u-hero-rotator-stage { position: absolute; left: 992.96px; top: 190px; width: 456.08px; height: 700px; z-index: 15; }
+.unmatched-board-root .u-hero-rotator-stage canvas, .unmatched-board-root .u-hero-stage-results canvas { width: 100%; height: 100%; display: block; }
+
+/* prompt_ChallengesSelect and prompt_DeckView */
+.unmatched-board-root .u-chal-selector { position: absolute; left: 307px; top: 118px; width: 350px; z-index: 14; font-size: 26px; }
+.unmatched-board-root .u-chal-selector select { width: 100%; }
+.unmatched-board-root .u-chal-selector::after { content: ''; position: absolute; right: 16px; top: 15px; width: 19px; height: 22px; background: url('/assets/unmatched/extracted-ui/global/btn_Dropdown_Arrow.png') center / contain no-repeat; pointer-events: none; }
+.unmatched-board-root .u-chal-list {
+  position: absolute; left: 80px; top: 198px; width: 680px; height: 750px; overflow: auto; padding: 12px;
+  background: url('/assets/unmatched/extracted-ui/challenges/frm_ChallengeList_Backer.png') center / 100% 100%; z-index: 12;
+}
+.unmatched-board-root .u-chal-item { width: 100%; min-height: 62px; border: 0 solid transparent; background: none; color: inherit; cursor: pointer; font-size: 26px; }
+.unmatched-board-root .u-chal-item:is(.selected, :hover) {
+  border-left: 4px solid #f2e6db;
+  border-bottom: 1px solid rgba(242, 230, 219, 0.35);
+  background: linear-gradient(90deg, rgba(242, 230, 219, 0.18), rgba(242, 230, 219, 0.03));
+}
+.unmatched-board-root .u-chal-item-meta { display: flex; align-items: center; justify-content: space-between; padding: 0 26px; }
+.unmatched-board-root .u-chal-check { width: 40px; height: 40px; object-fit: contain; }
+.unmatched-board-root .u-chal-detail { position: absolute; left: 830px; top: 50px; width: 1090px; height: 1020px; pointer-events: none; }
+.unmatched-board-root .u-chal-banner-wrap { position: absolute; inset: 0; }
+.unmatched-board-root .u-chal-hero-banner { width: 1020px; height: 1020px; mask: url('/assets/unmatched/extracted-ui/challenges/challengeImageMask.png') center / 100% 100%; }
+.unmatched-board-root .u-chal-diff-tabs { display: flex; gap: 10px; position: absolute; top: 112px; left: 360px; pointer-events: auto; }
+.unmatched-board-root .u-chal-diff-btn {
+  width: 260px; height: 70px; border: 0 solid transparent; background: transparent; color: #f2e6db; font-size: 26px; font-weight: 800; cursor: pointer;
+  border-image-source: url('/assets/unmatched/extracted-ui/challenges/btn_ChallengesNormal_Up.png');
+  border-image-slice: 39 22 39 22 fill; border-image-width: 34px 22px; border-image-repeat: stretch;
+}
+.unmatched-board-root .u-chal-diff-btn:hover, .unmatched-board-root .u-chal-diff-btn.active {
+  border-image-source: url('/assets/unmatched/extracted-ui/challenges/btn_ChallengesNormal_Over.png');
+  border-image-slice: 40 22 39 22 fill;
+}
+.unmatched-board-root .u-chal-diff-btn:last-child {
+  border-image-source: url('/assets/unmatched/extracted-ui/challenges/btn_ChallengesHeroic_Up.png');
+  border-image-slice: 39 22 39 22 fill;
+}
+.unmatched-board-root .u-chal-diff-btn:last-child:is(:hover, .active) {
+  border-image-source: url('/assets/unmatched/extracted-ui/challenges/btn_ChallengesHeroic_Over.png');
+}
+.unmatched-board-root .u-chal-title { position: absolute; left: 220px; top: 425px; width: 646px; text-align: center; font-size: 42px; background: url('/assets/unmatched/extracted-ui/challenges/frm_ChallengeName_Backer.png') center / 100% 100%; }
+.unmatched-board-root .u-chal-flavor { position: absolute; left: 220px; top: 535px; width: 646px; font-size: 25px; text-align: center; }
+.unmatched-board-root .u-chal-names { position: absolute; left: 185px; top: 610px; display: grid; grid-template-columns: repeat(3, 240px); gap: 2px; font-size: 23px; text-align: center; }
+.unmatched-board-root .u-chal-rules { position: absolute; left: 170px; top: 666px; width: 744px; height: 245px; padding: 32px; overflow: auto; scrollbar-width: none; pointer-events: auto; font-size: 25px; }
+.unmatched-board-root .u-chal-rules::-webkit-scrollbar { display: none; }
+.unmatched-board-root .u-chal-rules[data-difficulty="normal"] { background: url('/assets/unmatched/extracted-ui/challenges/frm_ChallengeDescription_Normal.png') center / 100% 100%; }
+.unmatched-board-root .u-chal-rules[data-difficulty="heroic"] { background: url('/assets/unmatched/extracted-ui/challenges/frm_ChallengeDescription_Heroic.png') center / 100% 100%; }
+.unmatched-board-root .u-deck-scroll { position: absolute; left: 234px; top: 104.5px; width: 1440px; height: 892px; overflow: auto; z-index: 12; }
+.unmatched-board-root .u-deck-grid { display: grid; grid-template-columns: repeat(4, 324px); grid-auto-rows: 458px; gap: 20px; padding: 20px; width: max-content; margin: 0 auto; }
+.unmatched-board-root .fe-deck-card-slot > :first-child { width: 324px; height: 458px; border-width: 4px; border-radius: 14px; }
+.unmatched-board-root .fe-deck-card-slot .u-card-corner { width: 46px; padding: 6px 4px 16px; gap: 3px; }
+.unmatched-board-root .fe-deck-card-slot .u-card-corner img { width: 24px; height: 24px; }
+.unmatched-board-root .fe-deck-card-slot .u-card-val { font-size: 26px; }
+.unmatched-board-root .fe-deck-card-slot .u-card-boost { top: 8px; right: 8px; width: 34px; height: 34px; font-size: 16px; border-width: 2px; }
+.unmatched-board-root .fe-deck-card-slot .u-card-body { position: relative; z-index: 3; background: transparent; border-top: 0; padding: 14px 18px; gap: 6px; }
+.unmatched-board-root .fe-deck-card-slot .u-card-title { font-size: 20px; }
+.unmatched-board-root .fe-deck-card-slot .u-card-fighter { font-size: 14px; }
+.unmatched-board-root .fe-deck-card-slot .u-card-text { font-size: 16px; line-height: 1.38; -webkit-line-clamp: 6; }
+.unmatched-board-root .u-deck-footer-ornament { position: absolute; left: 0; top: 983px; width: 1920px; height: 37px; }
+.unmatched-board-root .u-deck-footer-extend { position: absolute; top: 983px; height: 37px; }
+.unmatched-board-root .u-deck-footer-left { right: 100%; }
+.unmatched-board-root .u-deck-footer-right { left: 100%; }
+
+/* prompt_GameResults */
+.unmatched-board-root .frontend-root.fe-results-over-board { background: transparent; pointer-events: none; }
+.unmatched-board-root .fe-results-over-board button { pointer-events: auto; }
+.unmatched-board-root .u-results-1v1 { position: absolute; inset: 0; z-index: 10; pointer-events: none; }
+.unmatched-board-root .u-stage:has(.u-results-1v1) .u-title-text { font-size: 38px; }
+.unmatched-board-root .u-result-col { position: absolute; top: 0; bottom: 0; width: 580px; }
+.unmatched-board-root .u-result-winner { left: 358px; }
+.unmatched-board-root .u-result-loser { left: 974px; }
+.unmatched-board-root .u-result-frame { position: absolute; inset: 0; }
+.unmatched-board-root .u-result-banner-mask {
+  position: absolute; left: 80px; bottom: -40px; width: 340px; height: 900px;
+  mask: url('/assets/unmatched/extracted-ui/stinger/frm_Stinger_Stroke03.png') center / 100% 100%;
+}
+.unmatched-board-root .u-result-portrait { position: absolute; left: -13px; top: -62px; width: 366px; height: 1024px; }
+.unmatched-board-root .u-result-loser .u-result-portrait { filter: brightness(.3302); }
+.unmatched-board-root .u-result-glow { position: absolute; left: 56.73px; top: 85px; width: 426.54px; height: 750px; filter: sepia(1) saturate(5) hue-rotate(155deg); opacity: .502; }
+.unmatched-board-root .u-hero-stage-results { position: absolute; left: 140px; top: 210px; width: 390px; height: 650px; }
+.unmatched-board-root .u-result-plate { position: absolute; left: calc(50% - 20px); top: 751px; width: 706px; height: 112px; transform: translateX(-50%); display: grid; align-items: center; text-align: center; }
+.unmatched-board-root .u-result-loser .u-result-plate { top: 752px; width: 550px; height: 110px; }
+.unmatched-board-root .u-result-name-banner { position: absolute; inset: 0; width: 100%; height: 100%; }
+.unmatched-board-root .u-result-slash { position: absolute; inset: -16px 0 0; width: 100%; height: 130px; }
+.unmatched-board-root .u-result-heart { position: absolute; left: 0; width: 86px; height: 86px; display: grid; place-items: center; font-size: 40px; color: #16110e; }
+.unmatched-board-root .u-result-heart img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.unmatched-board-root .u-result-heart span, .unmatched-board-root .u-result-title, .unmatched-board-root .u-result-hero { position: relative; }
+.unmatched-board-root .u-result-title { font-size: 38px; }
+.unmatched-board-root .u-result-hero { font-size: 28px; }
+.unmatched-board-root .u-result-winner .u-result-title, .unmatched-board-root .u-result-winner .u-result-hero { color: #14110e; font-weight: 800; }
+
+/* prompt_Settings and prompt_Settings_Playmat */
+.unmatched-board-root .u-settings-modal { position: absolute; left: 351px; top: 190px; width: 1218px; height: 700px; z-index: 36; }
+.unmatched-board-root .u-settings-backer { position: absolute; inset: 86px 0 0; }
+.unmatched-board-root .u-settings-backer .u-dialog-tex { mask: none; }
+.unmatched-board-root .u-settings-edge { position: absolute; inset: 0; box-sizing: border-box; border: 50px solid transparent; border-image: url('/assets/unmatched/extracted-ui/settings/frm_SettingsEdge.png') 50 50 50 48 stretch; pointer-events: none; }
+.unmatched-board-root .u-settings-tabs { position: absolute; left: 32px; top: 0; width: 1150px; height: 87px; display: flex; gap: 10px; z-index: 3; }
+.unmatched-board-root .u-settings-tab-btn {
+  width: 280px; height: 87px; border: 0; background: url('/assets/unmatched/extracted-ui/settings/btn_TabSettings_Up.png') center / 100% 100%;
+  color: #b3a9a1; font-size: 28px; font-weight: 800; cursor: pointer;
+}
+.unmatched-board-root .u-settings-tab-btn:hover { background-image: url('/assets/unmatched/extracted-ui/settings/btn_TabSettings_Over.png'); }
+.unmatched-board-root .u-settings-tab-btn.active { background-image: url('/assets/unmatched/extracted-ui/settings/btn_TabSettings_On.png'); color: white; }
+.unmatched-board-root .u-settings-page { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.unmatched-board-root .u-settings-active-tex, .unmatched-board-root .u-settings-footer-tex { position: absolute; left: 6px; width: 1202px; object-fit: fill; }
+.unmatched-board-root .u-settings-active-tex { top: 5px; height: 120px; }
+.unmatched-board-root .u-settings-footer-tex { top: 650px; height: 36px; }
+.unmatched-board-root .u-settings-body {
+  position: absolute; left: 120px; top: 140px; width: 978px; height: 460px;
+  display: flex; flex-direction: column; gap: 16px; pointer-events: auto; overflow-y: auto;
+}
+.unmatched-board-root .u-set-row { display: flex; justify-content: space-between; align-items: center; font-size: 28px; min-height: 56px; }
+.unmatched-board-root .u-settings-audio { overflow: visible; gap: 20px; }
+.unmatched-board-root .u-volume-setting { position: relative; margin-left: 214px; width: 550px; height: 94px; flex: none; font-size: 28px; text-align: center; }
+.unmatched-board-root .u-volume-setting > label:first-child { display: block; }
+.unmatched-board-root .u-audio-slider { appearance: none; width: 550px; height: 18px; margin: 0; background: url('/assets/unmatched/extracted-ui/settings/frm_SliderAudio.png') center / 100% 100%; }
+.unmatched-board-root .u-volume-setting > .u-audio-slider { position: absolute; left: 0; top: 62px; }
+.unmatched-board-root .u-audio-slider::-webkit-slider-thumb {
+  appearance: none; width: 46px; height: 92px; cursor: pointer;
+  background: url('/assets/unmatched/extracted-ui/settings/btn_SliderAudioHandle.png') center / 100% 100%;
+}
+.unmatched-board-root .u-audio-slider::-moz-range-thumb {
+  border: 0; width: 46px; height: 92px; cursor: pointer;
+  background: url('/assets/unmatched/extracted-ui/settings/btn_SliderAudioHandle.png') center / 100% 100%;
+}
+.unmatched-board-root .u-audio-slider:disabled { opacity: .55; }
+.unmatched-board-root .u-volume-mute { position: absolute; top: 45px; left: -82px; }
+.unmatched-board-root .u-volume-mute > [data-prefab="Checkmark"] { background-image: url('/assets/unmatched/extracted-ui/settings/btn_Checkbox_Mute.png'); }
+.unmatched-board-root .u-volume-mute > [data-prefab="Up"] { background-image: url('/assets/unmatched/extracted-ui/settings/btn_Checkbox_Volume.png'); }
+.unmatched-board-root .u-set-actions-row { display: flex; gap: 18px; flex-wrap: wrap; }
+.unmatched-board-root .u-client-ver { position: absolute; left: 0; top: 979px; width: 400px; height: 50px; font-size: 30px; color: #d8c8b3; z-index: 36; }
+
+/* prompt_PlayerStats */
+.unmatched-board-root .u-stats-fullscreen, .unmatched-board-root .u-shop-fullscreen { position: absolute; inset: 0; z-index: 38; background: #000; }
+.unmatched-board-root .u-stage:has(> .u-stats-fullscreen, > .u-shop-fullscreen) > .u-header, .unmatched-board-root :is(.u-stats-fullscreen, .u-shop-fullscreen) .u-header { display: none; }
+.unmatched-board-root .u-stats-fullscreen .u-header, .unmatched-board-root .u-shop-fullscreen .u-header { z-index: 11; }
+.unmatched-board-root .u-stats-tabs { position: absolute; top: 0; left: 0; width: 1920px; height: 105px; z-index: 34; pointer-events: none; }
+.unmatched-board-root .u-stats-tab-btn { position: absolute; top: 10px; pointer-events: auto; font-size: 32px; }
+.unmatched-board-root .u-stats-tab-btn:nth-child(1) { left: 477.5px; }
+.unmatched-board-root .u-stats-tab-btn:nth-child(2) { left: 806.5px; }
+.unmatched-board-root .u-stats-tab-btn:nth-child(3) { left: 1135.5px; }
+.unmatched-board-root .u-stats-body { position: absolute; inset: 0; pointer-events: none; z-index: 12; }
+.unmatched-board-root .u-stats-tab-banner { position: absolute; left: 0; top: 12px; width: 1920px; height: 128px; }
+.unmatched-board-root .u-stats-footer-banner { position: absolute; left: 0; top: 980px; width: 1920px; height: 40px; }
+.unmatched-board-root .u-stats-scroll { position: absolute; inset: 145px 53px 100px; overflow-y: auto; pointer-events: auto; }
+.unmatched-board-root .u-stats-overview { display: flex; gap: 50px; align-items: flex-start; }
+.unmatched-board-root .u-stats-favorites { display: flex; gap: 28px; width: 739px; }
+.unmatched-board-root .u-stats-favorites > div { flex: 1; text-align: center; }
+.unmatched-board-root .u-stat-subheader { font-size: 28px; font-weight: 800; color: #fff; text-shadow: 0 2px 3px #000; min-height: 54px; display: flex; align-items: center; justify-content: center; padding: 4px 16px; background: #281413 url('/assets/unmatched/extracted-ui/stats/frm_SubHeader.png') center / 100% 100%; background-blend-mode: multiply; }
+.unmatched-board-root .u-fav-hero { display: grid; justify-items: center; font-size: 24px; }
+.unmatched-board-root .u-fav-hero img, .unmatched-board-root .u-stat-map { width: 210px; height: 155px; object-fit: contain; }
+.unmatched-board-root .u-stat-totals { position: absolute; left: 789px; top: 0; width: 682px; }
+.unmatched-board-root .u-stat-native-row { height: 54px; display: grid; grid-template-columns: 1fr repeat(3, 100px); align-items: center; justify-items: center; font-size: 26px; background: url('/assets/unmatched/extracted-ui/stats/frm_StatsRow_4.png') center / 100% 100%; }
+.unmatched-board-root .u-stat-survival { position: absolute; left: 789px; top: 257px; width: 952px; height: 54px; background: url('/assets/unmatched/extracted-ui/stats/frm_StatsRow_5.png') center / 100% 100%; }
+.unmatched-board-root .u-stat-fighter-totals { position: absolute; left: 789px; top: 294px; width: 502px; }
+.unmatched-board-root .u-stat-fighter-totals > div { height: 54px; display: flex; align-items: center; justify-content: space-between; padding: 0 36px 0 22px; font-size: 28px; background: url('/assets/unmatched/extracted-ui/stats/frm_StatsRow_2.png') center / 100% 100%; }
+.unmatched-board-root .u-stats-hero-grid { position: absolute; left: 1330px; top: 294px; width: 484px; display: grid; grid-template-columns: repeat(auto-fill, 154px); gap: 12px; }
+.unmatched-board-root .u-stats-hero-chip { position: relative; width: 170px; height: 152px; text-align: center; }
+.unmatched-board-root .u-stats-hero-chip img { width: 100%; height: 100%; object-fit: contain; }
+.unmatched-board-root .u-stats-hero-chip [data-prefab="WinRate"] { position: absolute; inset: auto 0 0; background: url('/assets/unmatched/extracted-ui/stats/frm_StatsRow_1.png') center / 100% 100%; font-size: 22px; }
+.unmatched-board-root .u-history-entry { width: 1814px; min-height: 124px; display: grid; grid-template-columns: 360px 340px 1fr 240px; align-items: center; text-align: center; background: url('/assets/unmatched/extracted-ui/online_config/row_Dark.png') center / 100% 100%; font-size: 27px; }
+.unmatched-board-root .u-history-entry img { width: 160px; height: 120px; object-fit: contain; margin: auto; }
+.unmatched-board-root .u-stats-empty, .unmatched-board-root .u-friends-help { padding: 30px; font-size: 26px; line-height: 1.4; }
+.unmatched-board-root .u-achievement-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.unmatched-board-root .u-achievement { min-height: 105px; padding: 20px 40px; display: flex; align-items: center; justify-content: space-between; font-size: 26px; background: url('/assets/unmatched/extracted-ui/stats/frm_Achievements.png') center / 100% 100%; }
+.unmatched-board-root .u-achievement.unlocked { background-image: linear-gradient(#efca242e, #efca242e), url('/assets/unmatched/extracted-ui/stats/frm_Achievements.png'); border: 8px solid transparent; border-image: url('/assets/unmatched/extracted-ui/stats/frm_AchievementsHL.png') 8 fill / 8px stretch; }
+
+/* Rules, FriendsList, Shop, Direbytes and ConfirmOrDeny */
+.unmatched-board-root .u-rules-contents { position: absolute; left: 100px; top: 64.7px; width: 400px; height: 437.73px; display: grid; align-content: start; gap: 18px; }
+.unmatched-board-root .u-friends-body { position: absolute; left: 16px; top: 70px; width: 568px; height: 640px; overflow: auto; }
+.unmatched-board-root .u-friend-entry { width: 516px; height: 72px; margin: 4px auto; background: url('/assets/unmatched/extracted-ui/global/frm_FriendEntry.png') center / 100% 100%; }
+.unmatched-board-root .u-friends-chat-anchor { position: absolute; left: 815px; top: 120px; width: 450px; height: 790px; }
+.unmatched-board-root .u-friends-foot { position: absolute; left: 30px; top: 730px; width: 540px; height: 80px; display: flex; align-items: center; gap: 10px; font-size: 20px; }
+.unmatched-board-root .u-friends-foot input { flex: 1; min-width: 0; }
+.unmatched-board-root .u-friends-foot .u-default-label { padding: 0; }
+.unmatched-board-root .u-shop-active { position: absolute; left: 0; top: 12px; width: 1920px; height: 125px; z-index: 12; pointer-events: none; }
+.unmatched-board-root .u-shop-tabs { position: absolute; left: 372.5px; top: 10px; width: 640px; height: 90px; display: flex; align-items: center; gap: 10px; z-index: 34; }
+.unmatched-board-root .u-shop-tabs button { font-size: 32px; }
+.unmatched-board-root .u-shop-body { position: absolute; inset: 152px 80px 96px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; overflow-y: auto; align-content: start; }
+.unmatched-board-root .u-shop-item { min-width: 0; height: 556px; position: relative; text-align: center; font-size: 22px; }
+.unmatched-board-root .u-shop-item[data-prefab^="shopItem_Featured"] { width: 536px; height: 807px; }
+.unmatched-board-root .u-shop-item .u-shop-frame { position: absolute; inset: 0; width: 100%; height: 100%; }
+.unmatched-board-root .u-shop-content { position: relative; padding: 24px 18px; }
+.unmatched-board-root .u-shop-heroes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 14px 0; }
+.unmatched-board-root .u-shop-heroes img { width: 100%; height: 104px; object-fit: contain; }
+.unmatched-board-root .u-shop-map-list { grid-column: 1 / -1; text-align: center; font-size: 23px; margin-top: 4px; }
+.unmatched-board-root .u-shop-map-list > div { display: grid; grid-template-columns: repeat(9, 1fr); gap: 10px; margin-top: 8px; }
+.unmatched-board-root .u-shop-map-list figure { margin: 0; }
+.unmatched-board-root .u-shop-map-list img { width: 100%; height: 96px; object-fit: contain; }
+.unmatched-board-root .u-direbytes-body { position: absolute; left: 30px; top: 40px; width: 856px; height: 540px; overflow: auto; }
+.unmatched-board-root .u-no-alert { position: absolute; left: 124.8px; top: 239.55px; width: 606.4px; height: 120.9px; text-align: center; font-size: 30px; }
+.unmatched-board-root .u-direbytes-divider { position: absolute; left: 6px; top: 580px; width: 904px; height: 3px; background: #baa597; }
+.unmatched-board-root .u-confirm-header { position: absolute; left: 24px; top: 0; width: 752px; height: 38px; font-size: 34px; text-align: center; }
+.unmatched-board-root .u-confirm-body { position: absolute; left: 30px; top: 42px; width: 740px; height: 208px; display: grid; place-items: center; text-align: center; font-size: 30px; }
+.unmatched-board-root .u-password-form { position: absolute; left: 666px; top: 994px; display: flex; align-items: center; gap: 16px; font-size: 23px; z-index: 26; }

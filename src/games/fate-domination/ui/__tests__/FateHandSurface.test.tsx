@@ -5,6 +5,7 @@ import {createReplayAdapter} from '../../../../engine/adapter';
 import {FateDominationDomain} from '../../domain';
 import {FATE_ATTACK_BY_ID} from '../../data';
 import {FateHandSurface} from '../FateHandSurface';
+import { fateFixtureOpening } from '../../__tests__/fixtures/openingIdentities';
 
 vi.mock('react-i18next', async () => {
  const {createInstance}=await import('i18next');
@@ -54,7 +55,7 @@ const preparedHandCore = (seed: string, servantId?: string) => {
  const adapter=createReplayAdapter(FateDominationDomain,seed);
  let state=adapter.setup(['0','1','2']);
  for(const playerId of ['0','1','2']) {
-  const identity=state.core.players[playerId];
+  const identity=fateFixtureOpening[playerId].identities;
   state=adapter.execute(state,{type:'SELECT_MASTER',playerId,payload:{masterId:identity.masterId}}).state;
   state=adapter.execute(state,{type:'SELECT_SERVANT',playerId,payload:{servantId:playerId==='0' && servantId ? servantId : identity.servantId}}).state;
   state=adapter.execute(state,{type:'ADVANCE_PHASE',playerId,payload:{}}).state;

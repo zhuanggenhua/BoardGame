@@ -114,12 +114,12 @@ export const GameDetailsChangelogSection = ({ gameId }: GameDetailsChangelogSect
                                         {item.title}
                                     </h4>
                                     {item.versionLabel && !changelogTitleIncludesVersion(item.title, item.versionLabel) ? (
-                                        <span className="rounded-full border border-parchment-card-border/40 bg-parchment-base-bg/60 px-2 py-0.5 text-[11px] font-medium text-parchment-light-text">
+                                        <span className="game-changelog-version rounded-full border border-parchment-card-border/40 bg-parchment-base-bg/60 px-2 py-0.5 text-[11px] font-medium text-parchment-light-text">
                                             {item.versionLabel}
                                         </span>
                                     ) : null}
                                     {item.pinned ? (
-                                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
+                                        <span className="game-changelog-pinned inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
                                             <Pin size={12} />
                                             {t('changelog.pinned')}
                                         </span>

@@ -52,7 +52,7 @@ export function buildFateTutorialPlan(seed=FATE_TUTORIAL_SEED, openingDeployment
         if(initializeIdentity){ setupActions.push({commandType:command.type,payload:command.payload,playerId:command.playerId});return; }
         // 阶段和牌源变化本身不构成新教学；他席普通动作由正式牌桌连续呈现。
         const learner = command.playerId === '0';
-        const ordinaryOpponentAction = !learner && !['PLAY_SKILL','USE_COMMAND_SPELL','RESOLVE_LOCATION'].includes(command.type) && phaseBefore !== 'preparation';
+        const ordinaryOpponentAction = !learner && !['PLAY_SKILL','USE_COMMAND_SPELL'].includes(command.type) && phaseBefore !== 'preparation';
         if (ordinaryOpponentAction) { text.fateCopy.passages=[]; text.fateCopy.input=undefined; }
         const key = `${learner?'learner':'opponent'}-${text.family}`;
         const id = `play-${commands.length}`;
@@ -81,13 +81,9 @@ export function buildFateTutorialPlan(seed=FATE_TUTORIAL_SEED, openingDeployment
             }
         }
         const manual = command.playerId === '0' && (!equivalent || forceManual);
-        if (manual && !text.content && command.type === 'RESOLVE_LOCATION') {
-            const locationId = (command.payload as { locationId: keyof FateDominationCore['battlefield'] }).locationId;
-            if (locationBefore !== locationId) {
-                const location = state.core.battlefield[locationId].label;
-                text.fateCopy.input = { text: `你不在${location}，仍需结算这个战场。`, owner: command.type };
-                text.content = fateTutorialText(text.fateCopy);
-            }
+        if (manual && !text.content && command.type === 'ADVANCE_PHASE' && phaseBefore === 'battle' && !['miyama', 'shinto'].includes(locationBefore ?? '')) {
+            text.fateCopy.input = { text: '你不在战场，结束战斗后仍会自动按序结算深山町与新都。', owner: command.type };
+            text.content = fateTutorialText(text.fateCopy);
         }
         const { interactionId: _interactionId, ...response } = command.payload as Record<string, unknown>;
         const authoredPayload = command.type === 'SYS_INTERACTION_RESPOND' || command.type === 'SYS_INTERACTION_CANCEL' ? response : command.payload;
@@ -114,7 +110,7 @@ export function buildFateTutorialPlan(seed=FATE_TUTORIAL_SEED, openingDeployment
                 step.highlightTarget = `fate-pawn-${command.playerId}`;
                 delete step.highlightFrame;
             } else if (command.type !== 'DEPLOY_MASTER') {
-                step.highlightTarget = command.type === 'RESOLVE_LOCATION' ? 'fate-phase' : `fate-player-${command.playerId}`;
+                step.highlightTarget = `fate-player-${command.playerId}`;
                 delete step.highlightFrame;
             }
         }

@@ -111,7 +111,7 @@ export function getAttackDieResultFace(result: number, critical?: boolean): Atta
  * The net paints hit1 on its side; decorative cube faces keep `glyphRotateDeg`.
  */
 export function getAttackDieTileUprightRotateDeg(kind: AttackDieFaceKind): number {
-    if (kind === 'hit1') return 270;
+    if (kind === 'hit1') return 90;
     if (kind === 'burst') return 90;
     return 0;
 }

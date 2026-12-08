@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useModalStack, type ModalEntry } from '../../contexts/ModalStackContext';
 
@@ -46,8 +46,15 @@ export function useUrlModal({ paramKey, enabled = true, reopenNonce, getModalCon
     const suppressedCloseIdsRef = useRef<Set<string>>(new Set());
     // 标记是否正在进行路由导航（用于区分关闭原因）
     const isNavigatingRef = useRef(false);
+    // 记录已触发离开当前路由的参数值，避免 transition/Suspense 挂起期间被重新打开
+    const navigatingAwayValueRef = useRef<string | null>(null);
 
     const paramValue = searchParams.get(paramKey);
+    const latestParamValueRef = useRef<string | null>(paramValue);
+
+    useLayoutEffect(() => {
+        latestParamValueRef.current = paramValue;
+    }, [paramValue]);
 
     const setManagedModalId = useCallback((nextModalId: string | null) => {
         modalIdRef.current = nextModalId;
@@ -74,6 +81,10 @@ export function useUrlModal({ paramKey, enabled = true, reopenNonce, getModalCon
     // 用户主动关闭弹窗时清理 URL
     const handleModalClose = useCallback((modalId: string) => {
         if (suppressedCloseIdsRef.current.delete(modalId)) {
+            if (modalIdRef.current === modalId) {
+                setManagedModalId(null);
+                boundValueRef.current = null;
+            }
             return;
         }
 
@@ -109,10 +120,15 @@ export function useUrlModal({ paramKey, enabled = true, reopenNonce, getModalCon
                 closeManagedModal(modalIdRef.current);
             }
             closingValueRef.current = null;
+            navigatingAwayValueRef.current = null;
             return;
         }
 
-        if (closingValueRef.current === paramValue) {
+        if (navigatingAwayValueRef.current && navigatingAwayValueRef.current !== paramValue) {
+            navigatingAwayValueRef.current = null;
+        }
+
+        if (closingValueRef.current === paramValue || navigatingAwayValueRef.current === paramValue) {
             return;
         }
 
@@ -142,6 +158,7 @@ export function useUrlModal({ paramKey, enabled = true, reopenNonce, getModalCon
         }
 
         closingValueRef.current = null;
+        navigatingAwayValueRef.current = null;
         boundValueRef.current = paramValue;
         const modalId = createUrlModalId(paramKey);
         const openedModalId = openModal({
@@ -223,6 +240,7 @@ export function useUrlModal({ paramKey, enabled = true, reopenNonce, getModalCon
     // 提供给调用方的导航辅助函数（稳定引用，可安全用于 render 闭包）
     const navigateAwayRef = useRef(() => {
         isNavigatingRef.current = true;
+        navigatingAwayValueRef.current = boundValueRef.current ?? latestParamValueRef.current;
         // closeModal 的 onClose 可能在下一次 React 提交后才执行。
         if (modalIdRef.current) suppressedCloseIdsRef.current.add(modalIdRef.current);
         queueMicrotask(() => {

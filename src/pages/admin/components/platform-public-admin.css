@@ -1,0 +1,16 @@
+.platform-public-admin { --tw-border-style: solid; }
+.platform-public-admin, .platform-public-admin main { background: var(--platform-ui-input, #f6f7f3); color: var(--platform-ui-text, #0b0c0e); }
+.platform-public-admin aside { background: var(--platform-ui-surface, #fff); color: var(--platform-ui-muted, #515860); border-right: 1px solid var(--platform-ui-control-border, #656c73); }
+.platform-public-admin aside h1, .platform-public-admin aside p, .platform-public-admin aside a, .platform-public-admin aside svg { color: var(--platform-ui-text, #0b0c0e); }
+.platform-public-admin aside [class*="bg-zinc-9"], .platform-public-admin aside [class*="bg-zinc-8"] { background: var(--platform-ui-input, #f6f7f3); }
+.platform-public-admin main [class~="bg-white"], .platform-public-admin main [class~="bg-zinc-50"], .platform-public-admin main [class~="bg-zinc-100"] { background-color: var(--platform-ui-surface, #fff); }
+.platform-public-admin main [class~="text-zinc-900"], .platform-public-admin main [class~="text-zinc-800"], .platform-public-admin main [class~="text-zinc-700"], .platform-public-admin main [class~="text-zinc-600"], .platform-public-admin main [class~="text-zinc-500"], .platform-public-admin main [class~="text-zinc-400"] { color: var(--platform-ui-text, #0b0c0e); }
+.platform-public-admin main [class~="border-zinc-200"], .platform-public-admin main [class~="border-zinc-100"], .platform-public-admin main [class~="border-zinc-300"] { border-color: var(--platform-ui-control-border, #656c73); }
+.platform-public-admin main input, .platform-public-admin main select, .platform-public-admin main textarea { background-color: var(--platform-ui-surface, #fff); color: var(--platform-ui-text, #0b0c0e); border-color: var(--platform-ui-control-border, #656c73); }
+.platform-public-admin main button:focus-visible, .platform-public-admin a:focus-visible { outline: 2px solid var(--platform-ui-focus, #9d0057); outline-offset: 2px; }
+.platform-public-admin main button:not(:disabled), .platform-public-admin main input:not(:disabled), .platform-public-admin main select:not(:disabled), .platform-public-admin main textarea:not(:disabled) { border: 1px solid var(--platform-ui-control-border, #656c73); }
+.platform-public-admin main [class~="text-zinc-300"] { color: var(--platform-ui-muted, #515860); }
+.platform-public-admin main button.platform-image-lightbox-close:not(:disabled) { border: 2px solid #fff; }
+.platform-public-admin main [class*="bg-zinc-50/"], .platform-public-admin main [class*="bg-zinc-100/"], .platform-public-admin main [class*="bg-white/"] { background-color: var(--platform-ui-surface, #fff); }
+.platform-public-admin aside [class*="bg-gradient-to-br"] { background: #d5ff00; box-shadow: none; }
+.platform-public-admin aside [class*="bg-gradient-to-br"] span { color: #0b0c0e; }

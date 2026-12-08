@@ -77,7 +77,10 @@ export function e2eSourceIdentityPlugin(enabled = true) {
                             await visit(absolute, fs.readFileSync(absolute, 'utf8'));
                         }
                     };
-                    await visit(file, _code);
+                    // CSS 的 JS 包装可能再次进入 transform；解析原始样式以保留真实导入。
+                    const cssSource = /^\s*export\s+default\b/.test(_code)
+                        ? fs.readFileSync(file, 'utf8') : _code;
+                    await visit(file, cssSource);
                     // 只记录真实样式导入；Tailwind @source 的扫描观察文件不是 CSS 导入。
                     inlineStyles.set(path.resolve(file), captureSourceIdentity([...dependencies], root));
                 }

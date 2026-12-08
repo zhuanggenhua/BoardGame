@@ -821,6 +821,81 @@ it('器械库无发现符号时不会再按旧运行时顺序抽下一张物品�
         expect(core.possessionOrderByKind.item.map((card) => card.name)).toEqual(['手电筒', '急救包']);
     });
 
+it('倒塌房间回合末检定记录所在房间祝福加骰', () => {
+    let core = createStartedFirstScenarioCore();
+    core.roomDiscoveryOrderByFloor.upper = [
+        BETRAYAL_DISCOVERY_POOLS.roomDiscoveryByFloor.upper.find((room) => room.visualId === 'collapsedRoom')!,
+    ];
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'hallway' });
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'grand-staircase' });
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'upper-landing' });
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.EXPLORE_ROOM, '0', { roomId: 'upper-north' });
+    core = acknowledgeAnyPendingCardResolutions(core);
+    setTestTraitTrack(core, '0', 'speed', [3], 0, 0);
+    core.rooms = core.rooms.map((room) => room.id === 'upper-north' ? { ...room, markerTokens: ['blessing'] } : room);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.END_TURN, '0', {}, 100, createBetrayalScriptedRandom(3, 3, 3, 3));
+    expect(core.recentRoll?.dice).toHaveLength(4);
+    expect(core.recentRoll?.roomBlessingExtraDice).toBe(1);
+});
+
+it('书本替代属性对倒塌房间回合末检定生效', () => {
+    let core = createStartedFirstScenarioCore();
+    core.roomDiscoveryOrderByFloor.upper = [
+        BETRAYAL_DISCOVERY_POOLS.roomDiscoveryByFloor.upper.find((room) => room.visualId === 'collapsedRoom')!,
+    ];
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'hallway' });
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'grand-staircase' });
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'upper-landing' });
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.EXPLORE_ROOM, '0', { roomId: 'upper-north' });
+    core = acknowledgeAnyPendingCardResolutions(core);
+    setTestTraitTrack(core, '0', 'speed', [1], 0, 0);
+    setTestTraitTrack(core, '0', 'knowledge', [5], 0, 0);
+    core.nextNonCombatTraitReplacement = { playerId: '0', sourceCardId: 'omen-book', replacementTrait: 'knowledge' };
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.END_TURN, '0', {}, 100, createBetrayalScriptedRandom(3, 3, 3, 1, 1));
+    expect(core.currentExplorer.roomId).toBe('upper-north');
+    expect(core.recentRoll?.dice).toHaveLength(5);
+});
+
+it('天使之羽替代倒塌房间回合末速度检定并阻止重投假骰', () => {
+    let core = createStartedFirstScenarioCore();
+    core.roomDiscoveryOrderByFloor.upper = [
+        BETRAYAL_DISCOVERY_POOLS.roomDiscoveryByFloor.upper.find((room) => room.visualId === 'collapsedRoom')!,
+    ];
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'hallway' });
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'grand-staircase' });
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'upper-landing' });
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.EXPLORE_ROOM, '0', { roomId: 'upper-north' });
+    core = acknowledgeAnyPendingCardResolutions(core);
+    core.currentExplorer.inventory.push({ id: 'rope', name: '兔脚', kind: 'item' });
+    core.currentExplorerInventory = [...core.currentExplorer.inventory];
+    core.turnStartInventoryCardIds.push('rope');
+    core.nextNonCombatTraitRollTotalReplacement = { playerId: '0', sourceCardId: 'angel-feather', sourceCardName: '天使之羽', selectedTotal: 8 };
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.END_TURN, '0', {}, 100, createBetrayalScriptedRandom(1, 1, 1, 1));
+    expect(core.currentExplorer.roomId).toBe('upper-north');
+    expect(core.recentRoll).toMatchObject({ kind: 'roomEndTurnTraitCheck', dice: [8], totalWasReplaced: true });
+    expect(BetrayalDomain.validate({ core, sys: {} as never }, createBetrayalCommand(
+        BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '0', { cardId: 'rope', dieIndex: 0 },
+    )).valid).toBe(false);
+});
+
+it('天使之羽选择低点时倒塌房间仍正常坠落并分配伤害', () => {
+    let core = createStartedFirstScenarioCore();
+    core.roomDiscoveryOrderByFloor.upper = [
+        BETRAYAL_DISCOVERY_POOLS.roomDiscoveryByFloor.upper.find((room) => room.visualId === 'collapsedRoom')!,
+    ];
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'hallway' });
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'grand-staircase' });
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'upper-landing' });
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.EXPLORE_ROOM, '0', { roomId: 'upper-north' });
+    core = acknowledgeAnyPendingCardResolutions(core);
+    core.nextNonCombatTraitRollTotalReplacement = { playerId: '0', sourceCardId: 'angel-feather', sourceCardName: '天使之羽', selectedTotal: 4 };
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.END_TURN, '0', {}, 100, createBetrayalScriptedRandom(3));
+    expect(core.currentExplorer.roomId).toBe('basement-landing');
+    expect(core.recentRoll).toMatchObject({ kind: 'roomEndTurnTraitCheck', dice: [4], totalWasReplaced: true });
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.ACKNOWLEDGE_TURN_END_ROLL, '0', {});
+    expect(core.pendingDamageAllocation).toMatchObject({ sourceTitle: '倒塌房间', damageKind: 'physical', amount: 2 });
+});
+
 it('倒塌房间结束回合速度检定失败时坠落并承受物理伤害', () => {
         let core = createStartedFirstScenarioCore();
         core.roomDiscoveryOrderByFloor.upper = [
@@ -1212,5 +1287,134 @@ it('狗和面具会让倒塌房间速度检定结果 +1', () => {
             expect(core.currentPlayer).toBe('0');
             expect(core.recentRoll?.roomEndTurn?.nextPlayerId).toBe('1');
         }
+    });
+
+    it('器械库在物品牌堆为空或全是非武器牌时会展示无可用武器反馈并埋葬已翻非武器牌', () => {
+        let emptyCore = createStartedFirstScenarioCore();
+        emptyCore.roomDiscoveryOrderByFloor.ground = [
+            BETRAYAL_DISCOVERY_POOLS.roomDiscoveryByFloor.ground.find((room) => room.visualId === 'armory')!,
+        ];
+        emptyCore.possessionOrderByKind.item = [];
+        emptyCore.deckCounts.item = 0;
+
+        emptyCore = applyBetrayalCommand(emptyCore, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'hallway' });
+        emptyCore = applyBetrayalCommand(emptyCore, BETRAYAL_COMMANDS.EXPLORE_ROOM, '0', { roomId: 'ground-north' });
+
+        expect(emptyCore.latestDiscovery?.title).toBe('器械库');
+        expect(emptyCore.latestDiscovery?.summary).toBe('房间文字已结算');
+        expect(emptyCore.latestDiscovery?.detail).toContain('器械库未找到武器：物品牌堆中没有可用武器');
+        expect(emptyCore.latestDiscovery?.resolutionSteps?.map((step) => step.text)).toEqual([
+            '房间效果：器械库，物品牌堆中没有可用武器',
+        ]);
+
+        let nonWeaponCore = createStartedFirstScenarioCore();
+        nonWeaponCore.roomDiscoveryOrderByFloor.ground = [
+            BETRAYAL_DISCOVERY_POOLS.roomDiscoveryByFloor.ground.find((room) => room.visualId === 'armory')!,
+        ];
+        nonWeaponCore.possessionOrderByKind.item = [
+            BETRAYAL_DISCOVERY_POOLS.possessions.item.find((card) => card.id === 'medical-kit')!,
+            BETRAYAL_DISCOVERY_POOLS.possessions.item.find((card) => card.id === 'flashlight')!,
+        ];
+        nonWeaponCore.deckCounts.item = 2;
+
+        nonWeaponCore = applyBetrayalCommand(nonWeaponCore, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'hallway' });
+        nonWeaponCore = applyBetrayalCommand(nonWeaponCore, BETRAYAL_COMMANDS.EXPLORE_ROOM, '0', { roomId: 'ground-north' });
+
+        expect(nonWeaponCore.deckCounts.item).toBe(2);
+        expect(nonWeaponCore.latestDiscovery?.detail).toContain('展示后埋葬急救包、手电筒');
+        expect(nonWeaponCore.latestDiscovery?.detail).toContain('器械库未找到武器：物品牌堆中没有可用武器');
+        expect(nonWeaponCore.latestDiscovery?.resolutionSteps?.map((step) => step.text)).toEqual([
+            '房间效果：器械库，物品牌堆中没有可用武器',
+            '展示后埋葬急救包',
+            '展示后埋葬手电筒',
+        ]);
+    });
+
+    it('属性上限房间（礼拜堂/书房/图书馆/体育馆/储物间）达到轨顶时封顶且再次进入不再重复加值', () => {
+        const cases = [
+            { floor: 'ground' as const, visualId: 'chapel', slot: 'ground-north', trait: 'sanity' as const },
+            { floor: 'upper' as const, visualId: 'library', slot: 'upper-north', trait: 'knowledge' as const },
+            { floor: 'upper' as const, visualId: 'study', slot: 'upper-north', trait: 'knowledge' as const },
+            { floor: 'upper' as const, visualId: 'gymnasium', slot: 'upper-north', trait: 'speed' as const },
+            { floor: 'basement' as const, visualId: 'larder', slot: 'basement-east', trait: 'might' as const },
+        ];
+        for (const testCase of cases) {
+            let core = createStartedFirstScenarioCore();
+            core.roomDiscoveryOrderByFloor[testCase.floor] = [
+                BETRAYAL_DISCOVERY_POOLS.roomDiscoveryByFloor[testCase.floor].find((room) => room.visualId === testCase.visualId)!,
+            ];
+            const maxPos = 6;
+            core.eventOrder = [
+                { name: '空白风声', effect: { mode: 'none', recommendedAction: 'explore' } },
+            ];
+            setTestTraitTrack(core, '0', testCase.trait, [0, 1, 2, 3, 4, 5, 6], maxPos);
+
+            core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'hallway' });
+            if (testCase.floor === 'upper') {
+                core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'grand-staircase' });
+                core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'upper-landing' });
+            } else if (testCase.floor === 'basement') {
+                core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'grand-staircase' });
+                core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'basement-landing' });
+            }
+            core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.EXPLORE_ROOM, '0', { roomId: testCase.slot });
+            expect(traitTrackPosition(core, '0', testCase.trait)).toBe(maxPos);
+
+            core = acknowledgeAnyPendingCardResolutions(core);
+            const loweredPos = 4;
+            setTestTraitTrack(core, '0', testCase.trait, [0, 1, 2, 3, 4, 5, 6], loweredPos);
+            core.turnEndedByDiscovery = false;
+            core.movesRemaining = 3;
+            const neighborId = testCase.floor === 'ground'
+                ? 'hallway'
+                : testCase.floor === 'upper'
+                    ? 'upper-landing'
+                    : 'basement-landing';
+            core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: neighborId });
+            core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: testCase.slot });
+            expect(traitTrackPosition(core, '0', testCase.trait)).toBe(loweredPos);
+        }
+    });
+
+    it('离开带障碍物标记的房间经由秘密通道同样消耗 2 点移动', () => {
+        let core = createStartedFirstScenarioCore();
+        core.roomDiscoveryOrderByFloor.basement = [
+            BETRAYAL_DISCOVERY_POOLS.roomDiscoveryByFloor.basement.find((room) => room.visualId === 'junkRoom')!,
+        ];
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'hallway' });
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'grand-staircase' });
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'basement-landing' });
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.EXPLORE_ROOM, '0', { roomId: 'basement-east' });
+        core = acknowledgeAnyPendingCardResolutions(core);
+        core = {
+            ...core,
+            turnEndedByDiscovery: false,
+            rooms: core.rooms.map((room) => {
+                if (room.id === 'basement-east') {
+                    return {
+                        ...room,
+                        markerTokens: Array.from(new Set([...(room.markerTokens ?? []), 'secretPassage'])),
+                    };
+                }
+                if (room.id === 'entrance-hall') {
+                    return {
+                        ...room,
+                        markerTokens: Array.from(new Set([...(room.markerTokens ?? []), 'secretPassage'])),
+                    };
+                }
+                return room;
+            }),
+            movesRemaining: 1,
+        };
+        expect(resolveBetrayalMoveCost(core)).toBe(2);
+        expect(BetrayalDomain.validate(
+            { core, sys: {} as never },
+            createBetrayalCommand(BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'entrance-hall' }),
+        ).valid).toBe(false);
+
+        core = { ...core, movesRemaining: 2 };
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'entrance-hall' });
+        expect(core.currentExplorer.roomId).toBe('entrance-hall');
+        expect(core.movesRemaining).toBe(0);
     });
 });

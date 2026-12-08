@@ -8,14 +8,12 @@ import { FateDominationBoard } from '../Board';
 import {fateTokenAsset} from '../data/identityArtwork';
 import {FATE_MASTERS,FATE_SERVANTS} from '../data';
 import {validate} from '../domain/commands';
+import { fateFixtureOpening } from './fixtures/openingIdentities';
 const preparedBoardState = (seed: string, playerIds = ['0', '1', '2']) => {
     const adapter = createReplayAdapter(FateDominationDomain, seed);
     let state = adapter.setup(playerIds);
     for (const playerId of playerIds) {
-        const identity = state.core.players[playerId];
-        state = adapter.execute(state, { type: 'SELECT_MASTER', playerId, payload: { masterId: identity.masterId } }).state;
-        state = adapter.execute(state, { type: 'SELECT_SERVANT', playerId, payload: { servantId: identity.servantId } }).state;
-        state = adapter.execute(state, { type: 'ADVANCE_PHASE', playerId, payload: {} }).state;
+        state = adapter.execute(state, { type: 'ADVANCE_PHASE', playerId, payload: fateFixtureOpening[playerId] }).state;
         expect(state.core.players[playerId].hand).toHaveLength(3);
     }
     expect(state.core.phase).toBe('outpost');
@@ -98,13 +96,13 @@ it('首轮已完成准备的玩家收起选角弹窗，未准备的玩家仍可�
  fireEvent.click(screen.getByRole('button',{name:'从者',exact:true}));
  expect(screen.getByRole('tab',{name:'从者'}).getAttribute('aria-selected')).toBe('true');
  expect((screen.getByTestId('fate-domination-primary-action') as HTMLButtonElement).disabled).toBe(true);
- fireEvent.click(screen.getByTestId(`fate-setup-servant-${FATE_SERVANTS[0].id}`));
+ fireEvent.click(screen.getByTestId(`fate-setup-servant-${FATE_SERVANTS[1].id}`));
  expect(dispatch).not.toHaveBeenCalledWith('SELECT_SERVANT',expect.anything());
  expect((screen.getByTestId('fate-domination-primary-action') as HTMLButtonElement).disabled).toBe(true);
  const ready = {...G,core:{...G.core,currentPlayerId:'1'}};
  rerender(<FateDominationBoard {...({...base,G:ready,playerID:'1'} as never)}/>);
  fireEvent.click(screen.getByTestId('fate-domination-primary-action'));
- expect(dispatch).toHaveBeenCalledWith('ADVANCE_PHASE',{identities:{masterId:FATE_MASTERS[0].id,servantId:FATE_SERVANTS[0].id}});
+ expect(dispatch).toHaveBeenCalledWith('ADVANCE_PHASE',{identities:{masterId:FATE_MASTERS[0].id,servantId:FATE_SERVANTS[1].id}});
 });
 
 it('骑乘由 Board 从技能入口接入内联手牌事务，并在待选时锁住阶段/地图动作', () => {

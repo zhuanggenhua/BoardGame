@@ -4,6 +4,8 @@ import {
     buildLocalizedImageSet,
     clearGameAssetBaseOverrides,
     getLocalAssetPath,
+    getAssetCandidateUrls,
+    loadAssetFromCandidates,
     getLocalizedLocalAssetPath,
     getLocalizedImageCandidateUrls,
     getLocalizedImageUrls,
@@ -133,6 +135,26 @@ afterEach(() => {
 
         expect(getLocalizedLocalAssetPath('dicethrone/images/cursed/status-icons-atlas.json', 'zh-CN'))
             .toBe('http://localhost/_capacitor_file_/data/user/0/top.easyboardgame.app/files/game-packages/dicethrone/current/assets/i18n/zh-CN/dicethrone/images/cursed/status-icons-atlas.json?v=atlas5678');
+    });
+
+    it('模型优先使用已安装游戏包，缺失时使用正式远程资源', () => {
+        setAssetsBaseUrl('https://assets.easyboardgame.top/official');
+        setGameAssetBaseOverride('unmatched', 'http://localhost/_capacitor_file_/installed/assets');
+        expect(getAssetCandidateUrls('unmatched/models/Alice.glb')).toEqual([
+            'http://localhost/_capacitor_file_/installed/assets/unmatched/models/Alice.glb',
+            'https://assets.easyboardgame.top/official/unmatched/models/Alice.glb',
+        ]);
+    });
+
+    it('已安装模型缺失时按顺序读取远程模型', async () => {
+        setAssetsBaseUrl('https://assets.easyboardgame.top/official');
+        setGameAssetBaseOverride('unmatched', 'http://localhost/_capacitor_file_/installed/assets');
+        const load = vi.fn(async (url: string) => {
+            if (url.includes('_capacitor_file_')) throw new Error('本地不存在');
+            return 'remote-model';
+        });
+        expect(await loadAssetFromCandidates('unmatched/models/Alice.glb', load)).toBe('remote-model');
+        expect(load.mock.calls.map(([url]) => url)).toEqual(getAssetCandidateUrls('unmatched/models/Alice.glb'));
     });
 
     it('public 根目录字体与 logo 资源也会附加内容 hash', () => {

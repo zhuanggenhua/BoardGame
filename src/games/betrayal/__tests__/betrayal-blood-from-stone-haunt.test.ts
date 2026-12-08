@@ -7,6 +7,7 @@ import {
 import { resolveMoveTargetRooms } from '../movementReadModel';
 import {
     applyBetrayalCommand,
+    acknowledgeRecentRollForAllPlayers,
     createBetrayalCommand,
     createBetrayalScriptedRandom,
     createFirstScenarioHauntCore,
@@ -22,6 +23,7 @@ import {
     setTestTraitTrack,
     setHighCapacityGeneralDamageTracks,
     repeatTraitsForPendingDamage,
+    resolvePendingDamageForTest,
     createFeverishControlReadyCore,
     createMagicCameraHauntCore,
     createHelpingHandsHauntCore,
@@ -37,7 +39,117 @@ import {
     resolveBloodFromStoneMonsterTurnEndPreview,
 } from '../monsterActionReadModel';
 
+function createPeekabooRerollCore(cardId: string, cardName: string, includeSpared = true) {
+    const core = createFirstScenarioHauntCore();
+    core.scenarioRuntime.hauntCardNumber = 5;
+    core.scenarioRuntime.traitorPlayerId = null;
+    core.scenarioRuntime.deadExplorerPlayerIds = [];
+    activateTestExplorer(core, '0');
+    core.currentExplorer.roomId = 'entrance-hall';
+    core.activeRoomId = 'entrance-hall';
+    core.currentExplorerRoomId = 'entrance-hall';
+    setHighCapacityGeneralDamageTracks(core, '0');
+    setTestTraitTrack(core, '0', 'knowledge', [3], 0, 0);
+    core.currentExplorer.inventory = [{ id: cardId, name: cardName, kind: 'item' }];
+    core.currentExplorerInventory = [...core.currentExplorer.inventory];
+    core.turnStartInventoryCardIds = [cardId];
+    core.monsters = [
+        createBetrayalMonsterFromDefinition('blood-from-stone-stone-cherub', 'same', 'entrance-hall'),
+        createBetrayalMonsterFromDefinition('blood-from-stone-stone-cherub', 'sight', 'hallway'),
+        ...(includeSpared ? [createBetrayalMonsterFromDefinition('blood-from-stone-stone-cherub', 'spared', 'basement-landing')] : []),
+    ];
+    return core;
+}
+
 describe('Betrayal first scenario runtime - blood from stone haunt', () => {
+it('躲猫猫成功后恐怖玩偶重投失败会恢复石像并生成伤害', () => {
+        let core = createPeekabooRerollCore('scary-doll', '恐怖玩偶');
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.PLAY_PEEKABOO, '0',
+            { sameRoomMonsterId: 'same', lineOfSightMonsterId: 'sight' }, 100, createBetrayalScriptedRandom(3, 3, 3));
+        expect(core.monsters.map((monster) => monster.id)).toEqual(['spared']);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_ROLL_REROLL_ITEM, '0',
+            { cardId: 'scary-doll', dieIndex: 0 }, 101, createBetrayalScriptedRandom(1, 1, 1, 3, 3));
+        expect(core.monsters.map((monster) => monster.id)).toEqual(['same', 'sight', 'spared']);
+        expect(core.pendingDamageAllocation).toMatchObject({ sourceTitle: '玩躲猫猫', damageKind: 'general', amount: 4 });
+    });
+it('幸运硬币重投躲猫猫仍失败时先结算空白精神伤害，再分配躲猫猫伤害', () => {
+        let core = createPeekabooRerollCore('lucky-coin', '幸运硬币');
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.PLAY_PEEKABOO, '0',
+            { sameRoomMonsterId: 'same', lineOfSightMonsterId: 'sight' }, 100, createBetrayalScriptedRandom(1, 1, 1, 3, 3));
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_ROLL_REROLL_ITEM, '0',
+            { cardId: 'lucky-coin', dieIndex: 0 }, 101, createBetrayalScriptedRandom(3, 1, 1));
+        expect(core.pendingDamageAllocation).toMatchObject({ sourceTitle: '幸运硬币', damageKind: 'mental', amount: 2,
+            nextDamageAllocations: [expect.objectContaining({ sourceTitle: '玩躲猫猫', damageKind: 'general', amount: 4 })] });
+        core = resolvePendingDamageForTest(core, ['sanity', 'sanity']);
+        expect(core.pendingDamageAllocation).toMatchObject({ sourceTitle: '玩躲猫猫', damageKind: 'general', amount: 4 });
+    });
+it('移除最后石像且仍可重投时必须确认结果后才宣布英雄获胜', () => {
+        let core = createPeekabooRerollCore('rope', '兔脚', false);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.PLAY_PEEKABOO, '0',
+            { sameRoomMonsterId: 'same', lineOfSightMonsterId: 'sight' }, 100, createBetrayalScriptedRandom(3, 3, 3));
+        expect(core.endgameResult).toBeNull();
+        expect(BetrayalDomain.validate({ core, sys: {} as never }, createBetrayalCommand(BETRAYAL_COMMANDS.END_TURN, '0', {})).valid).toBe(false);
+        core = acknowledgeRecentRollForAllPlayers(core);
+        expect(core.endgameResult?.outcome).toBe('survivors');
+    });
+it('最后石像移除后的重投失败会取消待定胜利并恢复石像', () => {
+        let core = createPeekabooRerollCore('scary-doll', '恐怖玩偶', false);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.PLAY_PEEKABOO, '0',
+            { sameRoomMonsterId: 'same', lineOfSightMonsterId: 'sight' }, 100, createBetrayalScriptedRandom(3, 3, 3));
+        expect(core.scenarioRuntime.pendingPeekabooVictory).toBe(true);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_ROLL_REROLL_ITEM, '0',
+            { cardId: 'scary-doll', dieIndex: 0 }, 101, createBetrayalScriptedRandom(1, 1, 1, 3, 3));
+        expect(core.endgameResult).toBeNull();
+        expect(core.scenarioRuntime.pendingPeekabooVictory).toBe(false);
+        expect(core.monsters.map((monster) => monster.id)).toEqual(['same', 'sight']);
+        expect(core.pendingDamageAllocation).toMatchObject({ sourceTitle: '玩躲猫猫', amount: 4 });
+    });
+it('幸运硬币重投移除最后石像后先处理精神伤害与头骨保护再获胜', () => {
+        let core = createPeekabooRerollCore('lucky-coin', '幸运硬币', false);
+        core.currentExplorer.inventory.push({ id: 'skull', name: '头骨', kind: 'omen' });
+        core.currentExplorerInventory = [...core.currentExplorer.inventory];
+        core.turnStartInventoryCardIds.push('skull');
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.PLAY_PEEKABOO, '0',
+            { sameRoomMonsterId: 'same', lineOfSightMonsterId: 'sight' }, 100, createBetrayalScriptedRandom(1, 3, 1, 3, 3));
+        setTestTraitTrack(core, '0', 'sanity', [1], 0, 0);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_ROLL_REROLL_ITEM, '0',
+            { cardId: 'lucky-coin', dieIndex: 0 }, 101, createBetrayalScriptedRandom(3, 1));
+        expect(core.endgameResult).toBeNull();
+        expect(core.pendingDamageAllocation).toMatchObject({ sourceTitle: '幸运硬币', amount: 1 });
+        core = resolvePendingDamageForTest(core, ['sanity'], 102, [3, 3, 1]);
+        expect(core.endgameResult).toBeNull();
+        expect(core.recentRoll?.kind).toBe('deathPrevention');
+        core = acknowledgeRecentRollForAllPlayers(core);
+        expect(core.endgameResult?.outcome).toBe('survivors');
+    });
+it('躲猫猫失败后可在分配伤害前用兔脚重投，成功则取消伤害并移除选中的石像', () => {
+        let core = createFirstScenarioHauntCore();
+        core.scenarioRuntime.hauntCardNumber = 5;
+        core.scenarioRuntime.traitorPlayerId = null;
+        core.scenarioRuntime.deadExplorerPlayerIds = [];
+        activateTestExplorer(core, '0');
+        core.currentExplorer.roomId = 'entrance-hall';
+        core.activeRoomId = 'entrance-hall';
+        core.currentExplorerRoomId = 'entrance-hall';
+        setTestTraitTrack(core, '0', 'knowledge', [3], 0, 0);
+        core.currentExplorer.inventory = [{ id: 'rope', name: '兔脚', kind: 'item' }];
+        core.currentExplorerInventory = [...core.currentExplorer.inventory];
+        core.turnStartInventoryCardIds = ['rope'];
+        core.monsters = [
+            createBetrayalMonsterFromDefinition('blood-from-stone-stone-cherub', 'same', 'entrance-hall'),
+            createBetrayalMonsterFromDefinition('blood-from-stone-stone-cherub', 'sight', 'hallway'),
+            createBetrayalMonsterFromDefinition('blood-from-stone-stone-cherub', 'spared', 'basement-landing'),
+        ];
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.PLAY_PEEKABOO, '0',
+            { sameRoomMonsterId: 'same', lineOfSightMonsterId: 'sight' }, 100,
+            createBetrayalScriptedRandom(1, 3, 1, 3, 3));
+        expect(core.pendingDamageAllocation?.sourceTitle).toBe('玩躲猫猫');
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '0',
+            { cardId: 'rope', dieIndex: 0 }, 101, createBetrayalScriptedRandom(3));
+        expect(core.pendingDamageAllocation).toBeNull();
+        expect(core.monsters.map((monster) => monster.id)).toEqual(['spared']);
+        expect(core.recentRoll?.latestLabel).toBe('移除石像小天使');
+    });
 it('官方怪物定义会驱动石像小天使的固定属性、不可攻击、不会攻击和视线内不移动口径', () => {
         const definition = getBetrayalMonsterDefinition('blood-from-stone-stone-cherub');
         expect(definition).toMatchObject({

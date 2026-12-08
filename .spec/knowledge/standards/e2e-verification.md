@@ -8,6 +8,8 @@ metadata:
 
 # E2E 与截图验收规范
 
+**测试范围以 [testing-tdd](testing-tdd.md) 为准。** 本文涉及 UI 外观、布局、位置、尺寸、文案或组件结构的检查仅用于真实页面检查、截图和人工验收，不要求新增或运行 UI 自动化测试，也不构成自动化发布阻断条件；自动化断言只覆盖游戏逻辑。下文对 UI 的测试、E2E、断言和覆盖要求均按此边界理解。
+
 本文件规定真实浏览器 E2E 和截图证据如何证明玩家可用合同。它不替代规则录入、素材 intake、UI 图面审计或用户开图；图面审计回到 [`ui-change-gates`](ui-change-gates.md) 与项目 [`ui-audit-loop`](../../skills/ui-audit-loop/SKILL.md)，用户开图回到 [`show-image-to-user`](../../skills/show-image-to-user/SKILL.md)。连续动效的真实录制和 GIF 证据执行项目 [`e2e-animation-evidence`](../../skills/e2e-animation-evidence/SKILL.md)，本文件只保留入口、状态注入和证据资格边界。
 
 ## 按任务分段阅读

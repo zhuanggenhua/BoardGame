@@ -51,6 +51,9 @@ import Thumbnail14 from './the-gang/thumbnail';
 import manifest15 from './tictactoe/manifest';
 import Thumbnail15 from './tictactoe/thumbnail';
 
+import manifest16 from './unmatched/manifest';
+import Thumbnail16 from './unmatched/thumbnail';
+
 const loadRuntime3 = async (): Promise<GameClientRuntimeModule> => {
     const [gameModule, boardModule] = await Promise.all([
         import('./betrayal/game'),
@@ -325,6 +328,32 @@ const loadTutorial15 = async () => {
     return tutorialModule.default;
 };
 
+const loadRuntime16 = async (): Promise<GameClientRuntimeModule> => {
+    const [gameModule, boardModule, latencyModule, runtimeAdapterModule] = await Promise.all([
+        import('./unmatched/game'),
+        import('./unmatched/Board'),
+        import('./unmatched/latencyConfig'),
+        import('./unmatched/runtimeAdapter'),
+    ]);
+    return {
+        engineConfig: gameModule.engineConfig,
+        board: requireLazyModuleExport(boardModule, 'default', './unmatched/Board'),
+        audioConfig: gameModule.audioConfig,
+        latencyConfig: latencyModule.unmatchedLatencyConfig,
+        runtimeAdapter: runtimeAdapterModule.unmatchedGameRuntimeAdapter,
+    };
+};
+
+const loadTutorial16 = async () => {
+    const tutorialModule = await import('./unmatched/tutorial');
+    return tutorialModule.default;
+};
+
+const loadCriticalImageResolver16 = async () => {
+    const resolverModule = await import('./unmatched/criticalImageResolver');
+    return resolverModule.default ?? resolverModule.unmatchedCriticalImageResolver;
+};
+
 const entry0: GameClientManifestEntry = {
     manifest: manifest0,
     thumbnail: <Thumbnail0 />,
@@ -440,6 +469,14 @@ const entry15: GameClientManifestEntry = {
     loadTutorial: loadTutorial15,
 };
 
+const entry16: GameClientManifestEntry = {
+    manifest: manifest16,
+    thumbnail: <Thumbnail16 />,
+    loadRuntime: loadRuntime16,
+    loadTutorial: loadTutorial16,
+    loadCriticalImageResolver: loadCriticalImageResolver16,
+};
+
 export const GAME_CLIENT_MANIFEST: GameClientManifestEntry[] = [
     entry0,
     entry1,
@@ -457,6 +494,7 @@ export const GAME_CLIENT_MANIFEST: GameClientManifestEntry[] = [
     entry13,
     entry14,
     entry15,
+    entry16,
 ];
 
 export const GAME_CLIENT_MANIFEST_BY_ID: Record<string, GameClientManifestEntry> = Object.fromEntries(

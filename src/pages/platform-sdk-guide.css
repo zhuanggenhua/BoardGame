@@ -1,0 +1,4 @@
+.platform-sdk-guide { background: var(--platform-ui-input, #f6f7f3); color: var(--platform-ui-text, #0b0c0e); }
+.platform-sdk-guide article { background: var(--platform-ui-surface, #fff); border: 1px solid var(--platform-ui-control-border, #656c73); padding: 24px; }
+.platform-sdk-guide pre, .platform-sdk-guide p code, .platform-sdk-guide li code { background: var(--platform-ui-input, #f6f7f3); }
+.platform-sdk-guide pre { overflow-x: auto; }

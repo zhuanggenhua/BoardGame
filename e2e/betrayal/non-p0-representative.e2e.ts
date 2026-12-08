@@ -788,6 +788,7 @@ const createPhantomPhotographerLineOfSightAttackCore = () => {
     }
 
     let core = createStartedFirstScenarioCore(['0', '1', '2']);
+    setNextE2EDiscoveryRoom(core, 'ground', 'kitchen');
     core.drawOrder = ['event'];
     core.eventOrder = [eventCard];
     core.currentExplorer = removeMagicCameraFromE2EExplorer(core.currentExplorer);
@@ -1231,7 +1232,7 @@ test.describe('山屋惊魂非 P0 发布级代表链', () => {
         await saveScreenshot(page, CROSSBOW_ADJACENT_ATTACK_READY_SCREENSHOT);
 
         await page.getByTestId('betrayal-attack-weapon-crossbow').click();
-        await expect(page.getByTestId('betrayal-attack-weapon-crossbow')).toHaveClass(/underline/);
+        await expect(page.getByTestId('betrayal-attack-weapon-crossbow')).toHaveAttribute('aria-pressed', 'true');
         await expect(page.getByTestId('betrayal-line-of-sight-overlay')).toHaveCount(0);
         await saveScreenshot(page, CROSSBOW_ADJACENT_ATTACK_SELECTED_SCREENSHOT);
         await enterAttackTargeting(page);
@@ -1245,9 +1246,15 @@ test.describe('山屋惊魂非 P0 发布级代表链', () => {
         await page.mouse.wheel(0, -450);
         await setHarnessRandomQueue(page, [0.5, 0.5, 0, 0, 0, 0]);
         await clickBetrayalSceneFigure(traitorToken);
-        await expect(page.getByTestId('betrayal-room-grid')).toHaveAttribute('data-combat-motion', 'attack');
         await expect(page.getByTestId('betrayal-recent-roll-panel')).toBeVisible();
         expect((await readWeaponAttackState(page)).recentRoll?.attack?.weaponCardId).toBe('crossbow');
+        await waitForPhysicalDiceSettled(page.getByTestId('betrayal-recent-roll-panel'));
+        const rollContinue = page.getByTestId('betrayal-roll-continue');
+        await expect(rollContinue).toBeEnabled();
+        await Promise.all([
+            expect(page.getByTestId('betrayal-room-grid')).toHaveAttribute('data-combat-motion', 'attack'),
+            rollContinue.click(),
+        ]);
 
         assertNoFatalFrontendErrors([{ label: 'betrayal-non-p0-crossbow-adjacent-attack', diagnostics }]);
     });
@@ -1511,6 +1518,10 @@ test.describe('山屋惊魂非 P0 发布级代表链', () => {
         const diagnostics = await openBetrayalPage(page, context, 'betrayal-non-p0-dynamite-room-attack');
 
         const injectedCore = createDynamiteRoomAttackCore();
+        const mummyId = injectedCore.scenarioRuntime.mummy!.mummyMonsterId;
+        injectedCore.monsters = injectedCore.monsters.map((monster) => monster.id === mummyId ? { ...monster, roomId: 'hallway' } : monster);
+        injectedCore.rooms = injectedCore.rooms.map((room) => room.id === 'grand-staircase' || room.id === 'entrance-hall'
+            ? { ...room, markerTokens: ['secretPassage'] } : room);
         const traitorPlayerId = resolveRequiredTraitorPlayerId(injectedCore);
         expect(injectedCore.currentExplorer.inventory.map((card) => card.id)).toEqual(['dynamite']);
         await injectCore(page, injectedCore);
@@ -1535,8 +1546,11 @@ test.describe('山屋惊魂非 P0 发布级代表链', () => {
         await expect(page.getByTestId('betrayal-room-dynamite-target-card-highlight-grand-staircase')).toBeVisible();
         await expect(page.getByTestId('betrayal-room-dynamite-target-card-highlight-hallway')).toBeVisible();
         await expect(page.getByTestId('betrayal-room-entrance-hall')).not.toHaveAttribute('data-direct-action', 'dynamite-room');
+        await expect(page.getByTestId('betrayal-room-entrance-hall')).toHaveAttribute('title', '炸药只能选择当前或相邻的已发现板块。');
         await expect(page.getByTestId('betrayal-room-hallway')).toHaveAttribute('data-direct-action', 'dynamite-room');
         await expect(page.getByTestId('betrayal-room-hallway')).toHaveAttribute('data-direct-target', 'true');
+        await expect(page.getByTestId('betrayal-room-dynamite-target-card-highlight-entrance-hall')).toHaveCount(0);
+        await expect(page.getByTestId('betrayal-room-entrance-hall')).not.toHaveAttribute('data-direct-action', 'dynamite-room');
         await expect(page.getByTestId(`betrayal-room-occupant-target-outline-hallway-${traitorPlayerId}`)).toHaveCount(0);
         await saveScreenshot(page, DYNAMITE_ROOM_ATTACK_TARGET_SCREENSHOT);
 
@@ -1545,6 +1559,12 @@ test.describe('山屋惊魂非 P0 发布级代表链', () => {
 
         await expect(page.getByTestId('betrayal-room-latest-feedback')).toContainText('使用炸药攻击');
         await expect(page.getByTestId('betrayal-room-latest-feedback')).toContainText('速度检定失败');
+        await expect(page.getByTestId('betrayal-room-latest-feedback')).toContainText('木乃伊不受炸药伤害');
+        const mummyStatus = await page.evaluate((id) => {
+            const state = (window as Window & { __BG_TEST_HARNESS__?: { state?: { get?: () => { core: BetrayalCore } } } }).__BG_TEST_HARNESS__?.state?.get?.();
+            return state?.core.scenarioRuntime.monsterStatusesById?.[id] ?? 'active';
+        }, mummyId);
+        expect(mummyStatus).toBe('active');
         await expect(page.getByTestId('betrayal-inventory-dynamite')).toHaveCount(0);
         await expect(page.getByTestId('betrayal-room-dynamite-target-card-highlight-hallway')).toHaveCount(0);
         await expect(page.getByTestId('betrayal-damage-allocation-panel')).toBeVisible();
@@ -1569,7 +1589,7 @@ test.describe('山屋惊魂非 P0 发布级代表链', () => {
 
         const mightDamage = page.getByTestId('betrayal-damage-allocation-trait-might');
         for (let index = 0; index < 4; index += 1) {
-            await mightDamage.click();
+            await page.getByTestId('betrayal-damage-allocation-trait-might-increase').click({ timeout: 15000 });
         }
         await expect(mightDamage).toHaveAttribute('data-damage-selected-count', '4');
         await expect(page.getByTestId('betrayal-damage-allocation-confirm')).toBeEnabled();
@@ -1631,7 +1651,7 @@ test.describe('山屋惊魂非 P0 发布级代表链', () => {
 
         await monsterAttackAction.click();
         await expect(monsterAttackAction).toContainText('取消攻击');
-        await expect(page.getByTestId('betrayal-action-cue')).toContainText('幻影摄影师');
+        await expect(page.getByTestId('betrayal-action-cue')).toContainText('先点发动攻击的怪物');
         await expect(phantomPhotographerToken).toHaveAttribute('data-direct-target', 'true');
         await clickBetrayalSceneFigure(phantomPhotographerToken);
         await expect(targetHeroToken).toHaveAttribute('data-direct-target', 'true');
@@ -1656,16 +1676,17 @@ test.describe('山屋惊魂非 P0 发布级代表链', () => {
         const attackRollPanel = page.getByTestId('betrayal-recent-roll-panel');
         await expect(attackRollPanel).toBeVisible();
         await expect(attackRollPanel).toContainText('幻影摄影师攻击');
-        await expect(attackRollPanel).toContainText('神志攻击');
-        await expect(page.getByTestId('betrayal-house-dice-3d-group')).toHaveAttribute('data-dice-count', '6');
+        await expect(attackRollPanel).toContainText('神志防御');
+        await expect(page.getByTestId('betrayal-house-dice-3d-group')).toHaveAttribute('data-dice-count', '1');
         await expectVisiblePhysicalDiceBox(attackRollPanel);
         await waitForPhysicalDiceSettled(attackRollPanel);
-        await expectPhysicalDiceSeparated(attackRollPanel, { minDiceCount: 6 });
+        await expectPhysicalDiceSeparated(attackRollPanel, { minDiceCount: 1, minNormalizedCenterDistance: 0, minNormalizedCenterSpan: 0 });
         await saveScreenshot(page, PHANTOM_PHOTOGRAPHER_DICE_SCREENSHOT);
 
         const afterAttack = await readPhantomPhotographerAttackState(page);
         expect(afterAttack.recentRoll?.kind).toBe('hauntActionTraitCheck');
-        expect(afterAttack.targetHero?.traits.sanity).toBeLessThan(1);
+        expect(afterAttack.targetHero?.traits.sanity).toBe(1);
+        expect(afterAttack.pendingDamageAllocation).toMatchObject({ playerId: '2', damageKind: 'mental' });
 
         assertNoFatalFrontendErrors([{ label: 'betrayal-non-p0-phantom-photographer-line-of-sight', diagnostics }]);
     });
@@ -2326,6 +2347,7 @@ const readPhantomPhotographerAttackState = async (page: Page) => page.evaluate((
                 kind: string;
                 monsterMovementRoll?: unknown;
             };
+            pendingDamageAllocation: { playerId: string; damageKind: string } | null;
         } } } };
     }).__BG_TEST_HARNESS__?.state?.get?.()?.core;
     if (!core) {
@@ -2346,5 +2368,6 @@ const readPhantomPhotographerAttackState = async (page: Page) => page.evaluate((
             core.scenarioRuntime.magicCamera?.phantomPhotographerIds.includes(monster.id)
         )),
         recentRoll: core.recentRoll,
+        pendingDamageAllocation: core.pendingDamageAllocation,
     };
 });

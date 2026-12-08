@@ -14,6 +14,8 @@ import {
 } from '../engine/transport/react';
 import type { GameEngineConfig } from '../engine/transport/engineConfig';
 import type { LatencyOptimizationConfig } from '../engine/transport/latency/types';
+import { PlatformButton } from '../components/common/ui';
+import '../components/system/platform-prematch.css';
 import { ConnectionLoadingScreen } from '../components/system/ConnectionLoadingScreen';
 import { HudPortal } from '../core';
 import { useModalStack } from '../contexts/ModalStackContext';
@@ -98,7 +100,7 @@ export type MatchRoomOnlineDebugBridgeModel = MatchRoomOnlineRuntimeDebugBridgeP
 
 export type MatchRoomOnlineOverlayBridgesModel = {
     debug: MatchRoomOnlineDebugBridgeModel;
-    hud: MatchRoomOnlineHudBridgeProps;
+    hud: MatchRoomOnlineHudBridgeProps | null;
 };
 
 export type MatchRoomOnlineSeatBridgeModel = {
@@ -160,12 +162,12 @@ const OnlineRoomConnectionLoading = ({
 
         return (
             <HudPortal>
-                <div className="fixed inset-0 flex items-center justify-center bg-black px-6 text-center">
-                    <div className="max-w-md">
-                        <div className="text-white/85 text-xl font-semibold mb-3">{tLobbyConnection(titleKey)}</div>
-                        <div className="text-white/60 text-sm leading-6 mb-6">{tLobbyConnection(descriptionKey)}</div>
+                <div data-platform-prematch-surface="true" className="platform-prematch-page fixed inset-0 flex items-center justify-center px-6 text-center">
+                    <div className="platform-prematch-card max-w-md p-6">
+                        <div className="text-xl font-semibold mb-3">{tLobbyConnection(titleKey)}</div>
+                        <div className="platform-prematch-muted text-sm leading-6 mb-6">{tLobbyConnection(descriptionKey)}</div>
                         <div className="flex items-center justify-center gap-4">
-                            <button
+                            <PlatformButton
                                 onClick={() => {
                                     if (onRetry) {
                                         onRetry();
@@ -173,11 +175,11 @@ const OnlineRoomConnectionLoading = ({
                                     }
                                     navigate(0);
                                 }}
-                                className="px-5 py-2 rounded-lg bg-amber-600/80 hover:bg-amber-500/90 text-white text-sm font-medium transition-colors"
+                                variant="lime-3d" className="px-5 py-2 text-sm font-medium"
                             >
                                 {tLobbyConnection('matchRoom.connectionTimeout.retry')}
-                            </button>
-                            <button
+                            </PlatformButton>
+                            <PlatformButton
                                 onClick={() => {
                                     navigateBackToLobbyWithModalCleanup({
                                         navigate,
@@ -185,10 +187,10 @@ const OnlineRoomConnectionLoading = ({
                                         gameId,
                                     });
                                 }}
-                                className="px-5 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white/70 text-sm transition-colors"
+                                className="px-5 py-2 text-sm"
                             >
                                 {tLobbyConnection('matchRoom.connectionTimeout.backToLobby')}
-                            </button>
+                            </PlatformButton>
                         </div>
                     </div>
                 </div>
@@ -309,7 +311,7 @@ const MatchRoomOnlineOverlayBridges = ({
     return (
         <>
             <MatchRoomOnlineRuntimeDebugBridge debug={overlays.debug} />
-            <OnlineGameHudBridge {...overlays.hud} />
+            {overlays.hud ? <OnlineGameHudBridge {...overlays.hud} /> : null}
         </>
     );
 };

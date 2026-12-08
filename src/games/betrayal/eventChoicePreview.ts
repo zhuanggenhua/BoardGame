@@ -6,7 +6,7 @@ import type {
   UseEffectProfile,
 } from "./game";
 import type { BetrayalAttackWeaponCardStatus } from "./attackRules";
-import { resolveInventoryEffectId } from "./possessionEffects";
+import { effectAllowsAdjacentRoomChoice, resolveInventoryEffectId } from "./possessionEffects";
 import { isBetrayalOptionalHauntRollRuntimeSupported } from "./scenarioConfig";
 import { pruneSelectedDamageTraits } from "./traitPresentation";
 
@@ -92,6 +92,9 @@ export function resolveEventTargetRooms(
         if (effect.targetRoomScope === "upperDiscovered") {
           return room.floor === "upper";
         }
+        if (effect.targetRoomScope === "upperOrGroundDiscovered") {
+          return room.floor === "upper" || room.floor === "ground";
+        }
         if (effect.targetRoomScope === "groundDiscovered") {
           return room.floor === "ground";
         }
@@ -112,21 +115,7 @@ export function resolveEventTargetRooms(
     );
   }
   if (effect.mode === "placeExplorerInAdjacentRoom") {
-    const currentRoom = core.rooms.find(
-      (room) => room.id === core.currentExplorer.roomId,
-    );
-    if (!currentRoom) {
-      return [];
-    }
-    const connectedRoomIds = new Set(currentRoom.connectedRoomIds);
-    for (const doorway of currentRoom.doorways) {
-      if (doorway.connectsToRoomId) {
-        connectedRoomIds.add(doorway.connectsToRoomId);
-      }
-    }
-    return core.rooms.filter(
-      (room) => room.state === "discovered" && connectedRoomIds.has(room.id),
-    );
+    return core.rooms.filter((room) => effectAllowsAdjacentRoomChoice(core, room.id));
   }
   if (effect.mode === "placeSecretPassageToken") {
     if (!effect.targetRoomScope) {
@@ -146,6 +135,25 @@ export function resolveEventTargetRooms(
     );
   }
   return [];
+}
+
+/** 返回当前房间目标规则的文案键，供玩家理解哪些板块可选。 */
+export function resolveEventTargetInstructionKey(effect: UseEffectProfile | null): string | null {
+  if (!effect) return null;
+  if (effect.mode === "compound") {
+    for (const child of effect.effects) {
+      const key = resolveEventTargetInstructionKey(child);
+      if (key) return key;
+    }
+    return null;
+  }
+  if (effect.mode === "placeExplorerInAdjacentRoom") return "board.discovery.targetAdjacentRoom";
+  if (effect.mode === "placeSecretPassageToken" && effect.targetRoomScope) return "board.discovery.targetSecretPassageRoom";
+  if (effect.mode !== "placeExplorerInDiscoveredRoomByFloor") return null;
+  if (effect.requiredIfDiscoveredVisualIds?.length) return "board.discovery.targetRequiredOrFloors";
+  if (effect.targetRoomScope === "differentFloorDiscovered") return "board.discovery.targetDifferentFloor";
+  if (effect.targetRoomScope === "sameFloorDiscovered") return "board.discovery.targetSameFloor";
+  return "board.discovery.targetDiscoveredRoom";
 }
 
 export function resolveEventGeneralDamageChoice(

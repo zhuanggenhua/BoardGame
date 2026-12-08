@@ -1,4 +1,5 @@
 import { expect,it } from 'vitest';
+import { fateFixturePreparation } from './fixtures/openingIdentities';
 import { createReplayAdapter } from '../../../engine/adapter';
 import { FateDominationDomain } from '../domain';
 import { calculateFatePower } from '../domain/power';
@@ -46,7 +47,7 @@ it('没有从者的绮礼是执行者，不继续获知其他隐藏职阶',()=>{
 });
 it('前哨部署不会结束个人阶段，韦伯可用部署所得魔力抽牌后明确结束',()=>{
  let state=adapter.setup(['0','1','2']);state=adapter.execute(state,{type:'SELECT_MASTER',playerId:'0',payload:{masterId:'m_waver'}}).state;
- for(const playerId of ['0','1','2'])state=adapter.execute(state,{type:'ADVANCE_PHASE',playerId,payload:{}}).state;
+ for(const playerId of ['0','1','2'])state=adapter.execute(state,{type:'ADVANCE_PHASE',playerId,payload:fateFixturePreparation(playerId)}).state;
  state.core.players['0'].mana=0;
  expect(FateDominationDomain.validate(state,{type:'ADVANCE_PHASE',playerId:'0',payload:{}}).valid).toBe(false);
  state=adapter.execute(state,{type:'DEPLOY_MASTER',playerId:'0',payload:{locationId:'workshop'}}).state;

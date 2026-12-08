@@ -41,10 +41,10 @@ export function PdfRulesViewer({ url }: { url: string }) {
         return () => { disposed = true; render?.cancel(); };
     }, [document, page, zoom]);
     return <><nav className="rules-pdf-tools" aria-label={t('platform.gameRules.pdfTools')}>
-        <button type="button" disabled={page <= 1} onClick={() => setPage(value => value - 1)}>{t('platform.gameRules.pdfPrevious')}</button>
+        <button className="platform-ui-btn platform-ui-btn--surface" type="button" disabled={page <= 1} onClick={() => setPage(value => value - 1)}>{t('platform.gameRules.pdfPrevious')}</button>
         <span>{t('platform.gameRules.pdfPage', { page, total: document?.numPages ?? '…' })}</span>
-        <button type="button" disabled={!document || page >= document.numPages} onClick={() => setPage(value => value + 1)}>{t('platform.gameRules.pdfNext')}</button>
-        <button type="button" disabled={zoom <= .6} onClick={() => setZoom(value => Math.max(.6, value - .2))}>{t('platform.gameRules.pdfZoomOut')}</button>
-        <button type="button" disabled={zoom >= 2} onClick={() => setZoom(value => Math.min(2, value + .2))}>{t('platform.gameRules.pdfZoomIn')}</button>
+        <button className="platform-ui-btn platform-ui-btn--surface" type="button" disabled={!document || page >= document.numPages} onClick={() => setPage(value => value + 1)}>{t('platform.gameRules.pdfNext')}</button>
+        <button className="platform-ui-btn platform-ui-btn--surface" type="button" disabled={zoom <= .6} onClick={() => setZoom(value => Math.max(.6, value - .2))}>{t('platform.gameRules.pdfZoomOut')}</button>
+        <button className="platform-ui-btn platform-ui-btn--surface" type="button" disabled={zoom >= 2} onClick={() => setZoom(value => Math.min(2, value + .2))}>{t('platform.gameRules.pdfZoomIn')}</button>
     </nav><div className="rules-pdf-page">{error ? <p role="alert">{t('platform.gameRules.pdfLoadFailed')}</p> : <canvas ref={canvas} aria-label={t('platform.gameRules.pdfPageLabel', { page })} />}</div></>;
 }

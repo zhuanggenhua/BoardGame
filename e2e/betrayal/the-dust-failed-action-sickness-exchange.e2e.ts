@@ -10,6 +10,7 @@ import {
     saveScreenshot,
     setHarnessRandomQueue,
     waitForBetrayalPageReady,
+    waitForPhysicalDiceSettled,
     warmBetrayalFrontend,
 } from './betrayalTestHelpers';
 
@@ -111,6 +112,71 @@ const dismissHauntRevealCueIfVisible = async (page: Page) => {
 };
 
 test.describe('山屋惊魂作祟3灰尘失败行动疾病交换', () => {
+    test('寻找解药失败后兔脚改判成功并恢复交换前疾病标记', async ({ page, context }) => {
+        test.setTimeout(120000);
+        await initBetrayalContext(context);
+        await page.setViewportSize({ width: 1600, height: 900 });
+        await warmBetrayalFrontend(context);
+        await page.goto(TEST_URL, { waitUntil: 'domcontentloaded' });
+        await waitForBetrayalPageReady(page);
+        const core = createDustFailedActionSicknessExchangeRuntimeCore();
+        const rabbit = { id: 'rope', name: '兔脚', kind: 'item' as const };
+        core.currentExplorer.inventory.push(rabbit);
+        core.currentExplorerInventory.push({ ...rabbit });
+        core.turnStartInventoryCardIds.push(rabbit.id);
+        await injectCore(page, core);
+        await dismissHauntRevealCueIfVisible(page);
+        await setHarnessRandomQueue(page, [0, 0.99, 0.99, 0, 0]);
+        await page.getByTestId('betrayal-action-use').click();
+        const roll = page.getByTestId('betrayal-recent-roll-panel');
+        await expect(roll).toContainText('交换疾病标记');
+        await expect.poll(() => readDustFailedActionExchangeState(page)).toMatchObject({
+            sicknessValuesByPlayerId: { '1': [1, 5, 6], '3': [4, 10, 11] },
+        });
+        await waitForPhysicalDiceSettled(roll);
+        await page.getByTestId('betrayal-inventory-rope').click();
+        await page.getByTestId('betrayal-house-dice-reroll-target-0').click();
+        await setHarnessRandomQueue(page, [0.99]);
+        await page.getByTestId('betrayal-roll-modifier-confirm').click();
+        await expect(roll).toContainText('放置研究标记');
+        await expect.poll(() => readDustFailedActionExchangeState(page)).toMatchObject({
+            sicknessValuesByPlayerId: { '1': [4, 5, 6], '3': [1, 10, 11] },
+            permanentTraitorPlayerIds: ['3'],
+        });
+        await saveScreenshot(page, 'temp/betrayal-p3-dust-search-rabbit.jpg');
+    });
+    test('全员感染待定终局必须先处理兔脚重投', async ({ page, context }) => {
+        test.setTimeout(120000);
+        await initBetrayalContext(context);
+        await page.setViewportSize({ width: 1600, height: 900 });
+        await warmBetrayalFrontend(context);
+        await page.goto(TEST_URL, { waitUntil: 'domcontentloaded' });
+        await waitForBetrayalPageReady(page);
+        const core = createDustFailedActionSicknessExchangeRuntimeCore();
+        core.scenarioRuntime.deadExplorerPlayerIds = ['0', '2'];
+        const rabbit = { id: 'rope', name: '兔脚', kind: 'item' as const };
+        core.currentExplorer.inventory.push(rabbit);
+        core.currentExplorerInventory.push({ ...rabbit });
+        core.turnStartInventoryCardIds.push(rabbit.id);
+        await injectCore(page, core);
+        await dismissHauntRevealCueIfVisible(page);
+        await setHarnessRandomQueue(page, [0, 0.99, 0.99, 0, 0]);
+        await page.getByTestId('betrayal-action-use').click();
+        const roll = page.getByTestId('betrayal-recent-roll-panel');
+        await expect(roll).toContainText('交换疾病标记');
+        await expect(page.getByTestId('betrayal-endgame-screen')).toHaveCount(0);
+        await waitForPhysicalDiceSettled(roll);
+        await page.getByTestId('betrayal-inventory-rope').click();
+        await page.getByTestId('betrayal-house-dice-reroll-target-0').click();
+        await setHarnessRandomQueue(page, [0.99]);
+        await page.getByTestId('betrayal-roll-modifier-confirm').click();
+        await expect(roll).toContainText('放置研究标记');
+        await expect.poll(() => readDustFailedActionExchangeState(page)).toMatchObject({
+            phase: 'haunt', endgameResult: null, permanentTraitorPlayerIds: ['3'],
+            sicknessValuesByPlayerId: { '1': [4, 5, 6], '3': [1, 10, 11] },
+        });
+        await saveScreenshot(page, 'temp/betrayal-p3-dust-terminal-rabbit.jpg');
+    });
     test('寻找解药失败会与左侧存活玩家交换疾病，并让结束回合跳过灰尘冲动伤害', async ({ page, context }) => {
         test.setTimeout(120000);
         await initBetrayalContext(context);
@@ -172,7 +238,7 @@ test.describe('山屋惊魂作祟3灰尘失败行动疾病交换', () => {
         });
         await saveScreenshot(page, AFTER_SEARCH_SCREENSHOT);
 
-        await page.getByRole('button', { name: '返回牌桌' }).click();
+        await page.getByTestId('betrayal-roll-continue').click();
         await expect(page.getByTestId('betrayal-dust-progress-strip')).toContainText('你的疾病1 / 5 / 6');
         await expect(page.getByTestId('betrayal-dust-progress-strip')).toContainText('永久感染是');
         await page.getByTestId('betrayal-action-endTurn').click();
@@ -229,7 +295,9 @@ test.describe('山屋惊魂作祟3灰尘失败行动疾病交换', () => {
 
         const endgameScreen = page.getByTestId('betrayal-endgame-screen');
         await expect(endgameScreen).toBeVisible({ timeout: 30000 });
-        await expect(endgameScreen).toContainText('灰尘');
+        await expect(endgameScreen).toContainText('狂热病患');
+        await page.getByTestId('betrayal-endgame-ending-continue').click();
+        await expect(page.getByTestId('betrayal-endgame-result-report')).toBeVisible();
         await expect(endgameScreen).toContainText('叛徒得逞');
         await expect.poll(() => readDustFailedActionExchangeState(page)).toMatchObject({
             phase: 'endgame',
@@ -284,7 +352,9 @@ test.describe('山屋惊魂作祟3灰尘失败行动疾病交换', () => {
 
         const endgameScreen = page.getByTestId('betrayal-endgame-screen');
         await expect(endgameScreen).toBeVisible({ timeout: 30000 });
-        await expect(endgameScreen).toContainText('灰尘');
+        await expect(endgameScreen).toContainText('狂热病患');
+        await page.getByTestId('betrayal-endgame-ending-continue').click();
+        await expect(page.getByTestId('betrayal-endgame-result-report')).toBeVisible();
         await expect(endgameScreen).toContainText('叛徒得逞');
         await expect.poll(() => readDustFailedActionExchangeState(page)).toMatchObject({
             phase: 'endgame',

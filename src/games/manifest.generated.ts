@@ -17,6 +17,7 @@ import entry12 from './splendor/manifest';
 import entry13 from './summonerwars/manifest';
 import entry14 from './the-gang/manifest';
 import entry15 from './tictactoe/manifest';
+import entry16 from './unmatched/manifest';
 
 export const GAME_MANIFEST: GameManifestEntry[] = [
     entry0,
@@ -35,6 +36,7 @@ export const GAME_MANIFEST: GameManifestEntry[] = [
     entry13,
     entry14,
     entry15,
+    entry16,
 ];
 
 export const GAME_MANIFEST_BY_ID: Record<string, GameManifestEntry> = Object.fromEntries(

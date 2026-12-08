@@ -220,11 +220,10 @@ test.describe('反馈 UI E2E', () => {
             fullPage: true,
         });
 
-        page.once('dialog', async (dialog) => {
-            expect(dialog.message()).toContain('确定删除这条反馈');
-            await dialog.accept();
-        });
         await myFeedbackModal.getByTestId('my-feedback-delete').click();
+        const confirmDialog = page.locator('[data-platform-dialog="confirm"]');
+        await expect(confirmDialog).toContainText('确定删除这条反馈');
+        await confirmDialog.getByRole('button', { name: /删除|确认/ }).click();
         await expect(myFeedbackModal.locator('[data-testid="my-feedback-item"][data-feedback-id="my_feedback_1"]')).toHaveCount(0);
         await expect(myFeedbackModal).toContainText('你还没有提交过反馈');
     });
@@ -299,11 +298,10 @@ test.describe('反馈 UI E2E', () => {
         expect(requestedPages.at(-1)).toBe(2);
         await page.screenshot({ path: `${SCREENSHOT_DIR}/04-my-feedback-server-page-two.png`, fullPage: true });
 
-        page.once('dialog', async (dialog) => {
-            expect(dialog.message()).toContain('确定删除这条反馈');
-            await dialog.accept();
-        });
         await modal.getByTestId('my-feedback-delete').click();
+        const confirmDialog = page.locator('[data-platform-dialog="confirm"]');
+        await expect(confirmDialog).toContainText('确定删除这条反馈');
+        await confirmDialog.getByRole('button', { name: /删除|确认/ }).click();
         await expect(modal).toContainText('分页反馈1');
         await expect(modal).toContainText('第 1 / 1 页');
         expect(requestedPages.slice(-2)).toEqual([2, 1]);
@@ -356,7 +354,7 @@ test.describe('反馈 UI E2E', () => {
         await feedbackModal.getByPlaceholder(/请描述问题或建议/).fill('反馈成功积分样式验证');
         await feedbackModal.getByRole('button', { name: '提交反馈' }).click();
 
-        await expect(page.getByText('反馈成功')).toBeVisible();
+        await expect(page.getByText('反馈已提交，感谢支持！')).toBeVisible();
         await expect(page.locator('[data-testid="reward-points-badge"]', { hasText: '+1' }).last()).toBeVisible();
         await expect(page.getByTestId('user-menu-trigger').getByTestId('reward-points-badge')).toHaveText('4');
 

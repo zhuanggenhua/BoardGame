@@ -14,7 +14,7 @@ type PlayerRoster = Pick<BetrayalCore, 'playerIds'> & {
 type RecentRollDecisionCore = PlayerRoster & Pick<
     BetrayalCore,
     'activePlayerId' | 'currentPlayer' | 'recentRoll'
->;
+> & Partial<Pick<BetrayalCore, 'scenarioRuntime'>>;
 
 type RoomExploredCardResolutionEvent = {
     payload: {
@@ -262,7 +262,7 @@ export function resolvePendingTurnEndRoll(
 }
 
 export function resolveAcknowledgeableRecentRoll(
-    core: Pick<BetrayalCore, 'activePlayerId' | 'currentPlayer' | 'recentRoll'>,
+    core: Pick<BetrayalCore, 'activePlayerId' | 'currentPlayer' | 'recentRoll'> & Partial<Pick<BetrayalCore, 'scenarioRuntime'>>,
 ): BetrayalRecentRollState | null {
     const recentRoll = core.recentRoll;
     const currentDecisionPlayerIds = new Set(
@@ -284,6 +284,9 @@ export function resolveAcknowledgeableRecentRoll(
         'hauntActionTraitCheck',
         'monsterMoveRoll',
     ];
+    if (recentRoll.kind === 'deathPrevention') {
+        return recentRoll;
+    }
     if (!acknowledgeableKinds.includes(recentRoll.kind)) {
         return null;
     }

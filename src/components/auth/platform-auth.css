@@ -11,7 +11,7 @@
 .platform-auth form { font-family: inherit; }
 .platform-auth form > div { padding-left: 28px; padding-right: 28px; }
 .platform-auth form label { color: #333; font: 700 13px/1.5 Arial, 'Microsoft YaHei', sans-serif; letter-spacing: 0; }
-.platform-auth .auth-form-input { min-height: 48px; padding: 10px 12px; color: #111; background: #f4f4f4; border: 1px solid #d8d8d0; border-radius: 4px; font: 400 16px/1.5 Arial, 'Microsoft YaHei', sans-serif; caret-color: #111; }
+.platform-auth .auth-form-input { min-height: 48px; padding: 10px 12px; color: #111; background: #f4f4f4; border: 1px solid var(--platform-ui-control-border, #656c73); border-radius: 4px; font: 400 16px/1.5 Arial, 'Microsoft YaHei', sans-serif; caret-color: #111; }
 .platform-auth .auth-form-input::placeholder { color: #767676; opacity: 1; }
 .platform-auth .auth-form-input:focus { border-color: #111; background: #fff; outline: 2px solid #d5ff00; outline-offset: 1px; }
 .classic-auth { border: 1px solid #e5e0d0; }
@@ -35,3 +35,16 @@
 .platform-auth [data-testid="auth-register-send-code"], .platform-auth [data-testid="auth-reset-send-code"] { min-height: 48px; padding: 10px 12px; border: 2px solid #111; background: #fff; color: #111; font: 700 13px/1.5 Arial, 'Microsoft YaHei', sans-serif; border-radius: 3px; white-space: nowrap; }
 .platform-auth [data-testid="auth-register-send-code"]:disabled, .platform-auth [data-testid="auth-reset-send-code"]:disabled { color: #666; border-color: #bbb; background: #eee; }
 .platform-auth form button:has(svg) { color: #444; }
+
+html[data-home-entry-style="modern"][data-system-display-theme="night"] .platform-auth {
+ color: var(--platform-ui-text); background: var(--platform-ui-surface); border-color: var(--platform-ui-control-border); box-shadow: var(--platform-ui-shadow);
+}
+html[data-home-entry-style="modern"][data-system-display-theme="night"] .platform-auth :is(.platform-auth-brand, .platform-auth-tabs button) { color: var(--platform-ui-muted); }
+html[data-home-entry-style="modern"][data-system-display-theme="night"] .platform-auth .auth-form-input::placeholder { color: var(--platform-ui-muted); }
+html[data-home-entry-style="modern"][data-system-display-theme="night"] .platform-auth :is(form label, .platform-auth-back, [data-testid="auth-login-forgot-button"], form button:has(svg)) { color: var(--platform-ui-text); }
+html[data-home-entry-style="modern"][data-system-display-theme="night"] .platform-auth-tabs { border-color: var(--platform-ui-control-border); }
+html[data-home-entry-style="modern"][data-system-display-theme="night"] .platform-auth-tabs button[aria-current] { color: var(--platform-ui-text); border-color: var(--platform-ui-lime); }
+html[data-home-entry-style="modern"][data-system-display-theme="night"] .platform-auth .auth-form-input { color: var(--platform-ui-text); background: var(--platform-ui-input); border-color: var(--platform-ui-control-border); caret-color: var(--platform-ui-text); }
+html[data-home-entry-style="modern"][data-system-display-theme="night"] .platform-auth .auth-form-input:focus { outline-color: var(--platform-ui-focus); }
+html[data-home-entry-style="modern"][data-system-display-theme="night"] .platform-auth :is(.platform-auth-close, [data-testid="auth-register-send-code"], [data-testid="auth-reset-send-code"]) { color: var(--platform-ui-text); background: var(--platform-ui-input); border-color: var(--platform-ui-control-border); }
+html[data-home-entry-style="modern"] .platform-auth [role="alert"] { color:var(--platform-ui-error); background:var(--platform-ui-input); border:1px solid var(--platform-ui-error); }

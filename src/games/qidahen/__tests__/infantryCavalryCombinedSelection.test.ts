@@ -31,7 +31,7 @@ const DEFENDER_BY_ATTACKER: Record<QidahenFactionId, QidahenFactionId> = {
 };
 
 const buildCore = (attackerFactionId: QidahenFactionId = 'ming'): QidahenCore => {
-    const core = QidahenDomain.setup(['0', '1', '2'], () => 0.5);
+    const core = QidahenDomain.setup(['0', '1', '2'], fixedRandom);
     const attackerCard = core.handCards.find((card) => card.faction === attackerFactionId);
     if (!attackerCard) {
         throw new Error(`测试需要${FACTION_LABELS[attackerFactionId]}手牌`);

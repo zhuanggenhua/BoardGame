@@ -7,7 +7,7 @@ import {
   clickBetrayalSceneFigure,
   getBetrayalSceneFigurePoint,
   createFirstScenarioReadyToLearnAboutJackRuntimeCore,
-  createFirstScenarioReadyToExorciseRuntimeCore,
+  createCrimsonJackReadyToExorciseRuntimeCore,
   createFirstScenarioReadyToStudyExorcismRuntimeCore,
   createHeroAttackTraitorReadyRuntimeCore,
   createTradeReadyRuntimeCore,
@@ -677,6 +677,57 @@ test.describe("山屋惊魂首剧本核心交互补充", () => {
     ]);
   });
 
+  test("调查杰克失败后可用兔脚重投并获得线索", async ({ page, context }) => {
+    test.setTimeout(120000);
+    await openBetrayalBoard(page, context);
+    const core = clearBlockingResultLayer(createFirstScenarioReadyToLearnAboutJackRuntimeCore());
+    const rabbit = { id: "rope", name: "兔脚", kind: "item" as const };
+    core.currentExplorer.inventory.push(rabbit);
+    core.currentExplorerInventory.push({ ...rabbit });
+    core.turnStartInventoryCardIds.push(rabbit.id);
+    await injectCore(page, core);
+    if (await page.getByTestId("betrayal-turn-intro-skip").isVisible()) {
+      await page.getByTestId("betrayal-turn-intro-skip").click();
+    }
+    await setHarnessRandomQueue(page, [0.99, 0, 0, 0, 0, 0]);
+    await page.getByTestId("betrayal-action-use").click();
+    const roll = page.getByTestId("betrayal-recent-roll-panel");
+    await expect(roll).toContainText("未取得杰克知识");
+    await waitForPhysicalDiceSettled(roll);
+    await page.getByTestId("betrayal-inventory-rope").click();
+    await page.getByTestId("betrayal-house-dice-reroll-target-2").click();
+    await setHarnessRandomQueue(page, [0.99]);
+    await page.getByTestId("betrayal-roll-modifier-confirm").click();
+    await expect(roll).toContainText("获得杰克知识");
+    await expect.poll(() => page.evaluate(() => {
+      const holder = window as typeof window & { __BG_TEST_HARNESS__?: { state?: { get?: () => {
+        core?: { scenarioRuntime?: { knowledgeOfJackPlayerIds?: string[] } }
+      } } } };
+      return holder.__BG_TEST_HARNESS__?.state?.get?.()?.core?.scenarioRuntime?.knowledgeOfJackPlayerIds ?? [];
+    })).toContain("0");
+    await saveScreenshot(page, "temp/betrayal-p3-jack-learn-rabbit.jpg");
+  });
+
+  test("调查杰克前可选择由哪名存活英雄获得线索", async ({ page, context }) => {
+    test.setTimeout(120000);
+    await openBetrayalBoard(page, context);
+    await injectCore(page, clearBlockingResultLayer(createFirstScenarioReadyToLearnAboutJackRuntimeCore()));
+    if (await page.getByTestId("betrayal-turn-intro-skip").isVisible()) await page.getByTestId("betrayal-turn-intro-skip").click();
+    const target = page.getByTestId("betrayal-jack-knowledge-target");
+    await expect(target.locator("option")).toHaveCount(2);
+    await target.selectOption("1");
+    await setHarnessRandomQueue(page, [0.99, 0.99, 0.99, 0.99, 0.99, 0.99]);
+    await page.getByTestId("betrayal-action-use").click();
+    await expect(page.getByTestId("betrayal-recent-roll-panel")).toContainText("获得杰克知识");
+    await expect.poll(() => page.evaluate(() => {
+      const holder = window as typeof window & { __BG_TEST_HARNESS__?: { state?: { get?: () => {
+        core?: { scenarioRuntime?: { knowledgeOfJackPlayerIds?: string[] } }
+      } } } };
+      return holder.__BG_TEST_HARNESS__?.state?.get?.()?.core?.scenarioRuntime?.knowledgeOfJackPlayerIds ?? [];
+    })).toEqual(["1"]);
+    await saveScreenshot(page, "temp/betrayal-p3-jack-target-teammate.jpg");
+  });
+
   test("真实页面可调查杰克并获得线索", async ({ page, context }) => {
     test.setTimeout(120000);
     const diagnostics = attachPageDiagnostics(
@@ -691,6 +742,9 @@ test.describe("山屋惊魂首剧本核心交互补充", () => {
         createFirstScenarioReadyToLearnAboutJackRuntimeCore(),
       ),
     );
+    if (await page.getByTestId("betrayal-turn-intro-skip").isVisible()) {
+      await page.getByTestId("betrayal-turn-intro-skip").click();
+    }
     await expect(page.getByTestId("betrayal-board")).toBeVisible({
       timeout: 30000,
     });
@@ -707,12 +761,15 @@ test.describe("山屋惊魂首剧本核心交互补充", () => {
       "data-direct-target",
       "true",
     );
+    await expect(page.getByTestId("betrayal-room-upper-west")).toHaveAttribute("data-direct-action", "room-focus");
+    await expect(page.getByTestId("betrayal-room-upper-west")).not.toHaveAttribute("data-scene-action-blocked");
     await expect(
       page.getByTestId("betrayal-room-focus-card-highlight-upper-west"),
     ).toHaveAttribute("data-highlight-shape", "room");
     await saveScreenshot(page, LEARN_READY_SCREENSHOT);
     await setHarnessRandomQueue(page, [0.99, 0.99, 0.99, 0.99]);
-    await page.getByTestId("betrayal-room-upper-west").click();
+    await expect(page.getByTestId("betrayal-board")).toHaveAttribute("data-betrayal-visual-busy", "false");
+    await clickBetrayalSceneFigure(page.getByTestId("betrayal-room-upper-west"));
     await expect(
       page.getByTestId("betrayal-room-latest-feedback"),
     ).toContainText(/Crimson Jack|线索|查到/);
@@ -740,6 +797,9 @@ test.describe("山屋惊魂首剧本核心交互补充", () => {
     core.scenarioRuntime.knowledgeOfJackPlayerIds = ["0"];
     core.usedCardIdsThisTurn = [];
     await injectCore(page, core);
+    if (await page.getByTestId("betrayal-turn-intro-skip").isVisible()) {
+      await page.getByTestId("betrayal-turn-intro-skip").click();
+    }
     await expect(page.getByTestId("betrayal-board")).toBeVisible({
       timeout: 30000,
     });
@@ -782,7 +842,7 @@ test.describe("山屋惊魂首剧本核心交互补充", () => {
     await saveScreenshot(page, LEARN_TEAMMATE_READY_SCREENSHOT);
 
     await setHarnessRandomQueue(page, [0.99, 0.99, 0.99, 0.99]);
-    await page.getByTestId("betrayal-room-upper-west").click();
+    await clickBetrayalSceneFigure(page.getByTestId("betrayal-room-upper-west"));
     await expect(
       page.getByTestId("betrayal-room-latest-feedback"),
     ).toContainText(/Crimson Jack|线索|交给|丽贝卡/);
@@ -819,6 +879,67 @@ test.describe("山屋惊魂首剧本核心交互补充", () => {
     ]);
   });
 
+  test("研究驱魔时可选择移动指定的已有法阵", async ({ page, context }) => {
+    test.setTimeout(120000);
+    await openBetrayalBoard(page, context);
+    const core = clearBlockingResultLayer(createFirstScenarioReadyToStudyExorcismRuntimeCore());
+    core.scenarioRuntime.exorcismCircleRoomIds = ["entrance-hall", "hallway"];
+    await injectCore(page, core);
+    if (await page.getByTestId("betrayal-turn-intro-skip").isVisible()) await page.getByTestId("betrayal-turn-intro-skip").click();
+    const source = page.getByTestId("betrayal-jack-circle-source");
+    await expect(source.locator("option")).toHaveCount(2);
+    await source.selectOption("1");
+    await setHarnessRandomQueue(page, [0.99, 0.99, 0.99, 0.99, 0.99, 0.99]);
+    await page.getByTestId("betrayal-action-use").click();
+    await expect(page.getByTestId("betrayal-recent-roll-panel")).toContainText("放置驱魔法阵");
+    await expect.poll(() => page.evaluate(() => {
+      const holder = window as typeof window & { __BG_TEST_HARNESS__?: { state?: { get?: () => {
+        core?: { scenarioRuntime?: { exorcismCircleRoomIds?: string[] } }
+      } } } };
+      return holder.__BG_TEST_HARNESS__?.state?.get?.()?.core?.scenarioRuntime?.exorcismCircleRoomIds ?? [];
+    })).toEqual(["entrance-hall", "ground-north"]);
+    await saveScreenshot(page, "temp/betrayal-p3-jack-circle-move.jpg");
+  });
+
+  test("研究驱魔失败时耳机减伤，兔脚重投成功后取消伤害", async ({ page, context }) => {
+    test.setTimeout(120000);
+    await openBetrayalBoard(page, context);
+    const core = clearBlockingResultLayer(createFirstScenarioReadyToStudyExorcismRuntimeCore());
+    core.currentExplorer.traitTracks.knowledge = {
+      trackId: "jack-study-e2e", values: [3], position: 0, startPosition: 0, criticalPosition: 0, skullPosition: -1, maxPosition: 0,
+    };
+    core.currentExplorer.traits.knowledge = 3;
+    core.currentExplorerTraits = { ...core.currentExplorer.traits };
+    core.currentExplorer.inventory = [
+      { id: "radio", name: "头戴耳机", kind: "item" },
+      { id: "rope", name: "兔脚", kind: "item" },
+    ];
+    core.currentExplorerInventory = [...core.currentExplorer.inventory];
+    core.turnStartInventoryCardIds = ["radio", "rope"];
+    await injectCore(page, core);
+    if (await page.getByTestId("betrayal-turn-intro-skip").isVisible()) await page.getByTestId("betrayal-turn-intro-skip").click();
+    await setHarnessRandomQueue(page, [0, 0.99, 0.99]);
+    await page.getByTestId("betrayal-action-use").click();
+    const roll = page.getByTestId("betrayal-recent-roll-panel");
+    await expect(roll).toContainText("研究失败");
+    const damage = page.getByTestId("betrayal-damage-allocation-panel");
+    await expect(damage).toBeVisible();
+    await expect.poll(() => page.evaluate(() => {
+      const holder = window as typeof window & { __BG_TEST_HARNESS__?: { state?: { get?: () => {
+        core?: { pendingDamageAllocation?: { sourceTitle?: string; originalAmount?: number; amount?: number } }
+      } } } };
+      return holder.__BG_TEST_HARNESS__?.state?.get?.()?.core?.pendingDamageAllocation;
+    })).toMatchObject({ sourceTitle: "研究驱魔", originalAmount: 2, amount: 1 });
+    await waitForPhysicalDiceSettled(roll);
+    await page.getByTestId("betrayal-inventory-rope").click();
+    await page.getByTestId("betrayal-house-dice-reroll-target-0").click();
+    await setHarnessRandomQueue(page, [0.99]);
+    await page.getByTestId("betrayal-roll-modifier-confirm").click();
+    await expect(roll).toContainText("放置驱魔法阵");
+    await expect(damage).toHaveCount(0);
+    await saveScreenshot(page, "temp/betrayal-p3-jack-study-rabbit.jpg");
+  });
+
   test("真实页面可研究驱魔法阵", async ({ page, context }) => {
     test.setTimeout(120000);
     const diagnostics = attachPageDiagnostics(
@@ -833,6 +954,7 @@ test.describe("山屋惊魂首剧本核心交互补充", () => {
         createFirstScenarioReadyToStudyExorcismRuntimeCore(),
       ),
     );
+    if (await page.getByTestId("betrayal-turn-intro-skip").isVisible()) await page.getByTestId("betrayal-turn-intro-skip").click();
     await expect(page.getByTestId("betrayal-board")).toBeVisible({
       timeout: 30000,
     });
@@ -845,19 +967,25 @@ test.describe("山屋惊魂首剧本核心交互补充", () => {
     await expect(
       page.getByTestId("betrayal-room-focus-target"),
     ).toHaveAttribute("data-role", "status");
-    await expect(page.getByTestId("betrayal-room-upper-north")).toHaveAttribute(
+    await expect(page.getByTestId("betrayal-room-ground-north")).toHaveAttribute(
       "data-direct-target",
       "true",
     );
     await expect(
-      page.getByTestId("betrayal-room-focus-card-highlight-upper-north"),
+      page.getByTestId("betrayal-room-focus-card-highlight-ground-north"),
     ).toHaveAttribute("data-highlight-shape", "room");
     await saveScreenshot(page, STUDY_READY_SCREENSHOT);
     await setHarnessRandomQueue(page, [0.99, 0.99, 0.99, 0.99]);
-    await page.getByTestId("betrayal-room-upper-north").click();
+    await clickBetrayalSceneFigure(page.getByTestId("betrayal-room-ground-north"));
     await expect(
       page.getByTestId("betrayal-room-latest-feedback"),
     ).toContainText(/法阵|驱魔|研究/);
+    await expect.poll(() => page.evaluate(() => {
+      const holder = window as typeof window & { __BG_TEST_HARNESS__?: { state?: { get?: () => {
+        core?: { scenarioRuntime?: { exorcismCircleRoomIds?: string[] } }
+      } } } };
+      return holder.__BG_TEST_HARNESS__?.state?.get?.()?.core?.scenarioRuntime?.exorcismCircleRoomIds ?? [];
+    })).toContain("ground-north");
     await saveScreenshot(page, STUDY_DONE_SCREENSHOT);
 
     assertNoFatalFrontendErrors([
@@ -866,6 +994,41 @@ test.describe("山屋惊魂首剧本核心交互补充", () => {
         diagnostics,
       },
     ]);
+  });
+
+  test("驱魔失败后兔脚重投成功，确认骰盘进入英雄终局", async ({ page, context }) => {
+    test.setTimeout(120000);
+    await openBetrayalBoard(page, context);
+    const core = createCrimsonJackReadyToExorciseRuntimeCore();
+    core.scenarioRuntime.exorcismCircleRoomIds = [];
+    core.currentExplorer.traitTracks.sanity = {
+      trackId: "jack-exorcise-e2e", values: [4], position: 0, startPosition: 0, criticalPosition: 0, skullPosition: -1, maxPosition: 0,
+    };
+    core.currentExplorer.traits.sanity = 4;
+    core.currentExplorerTraits = { ...core.currentExplorer.traits };
+    core.currentExplorer.inventory = [{ id: "rope", name: "兔脚", kind: "item" }];
+    core.currentExplorerInventory = [...core.currentExplorer.inventory];
+    core.turnStartInventoryCardIds = ["rope"];
+    await injectCore(page, core);
+    if (await page.getByTestId("betrayal-turn-intro-skip").isVisible()) await page.getByTestId("betrayal-turn-intro-skip").click();
+    await setHarnessRandomQueue(page, [0.99, 0.99, 0.99, 0]);
+    await page.getByTestId("betrayal-action-use").click();
+    const roll = page.getByTestId("betrayal-recent-roll-panel");
+    await expect(roll).toContainText("驱魔失败");
+    await expect(page.getByTestId("betrayal-room-latest-feedback")).toContainText(/驱魔失败|反扑/);
+    await expect(page.getByTestId("betrayal-damage-allocation-panel")).toHaveCount(0);
+    await waitForPhysicalDiceSettled(roll);
+    await page.getByTestId("betrayal-inventory-rope").click();
+    await page.getByTestId("betrayal-house-dice-reroll-target-3").click();
+    await setHarnessRandomQueue(page, [0.99]);
+    await page.getByTestId("betrayal-roll-modifier-confirm").click();
+    await expect(roll).toContainText("驱魔成功");
+    await saveScreenshot(page, "temp/betrayal-p3-jack-exorcise-rabbit.jpg");
+    await page.getByTestId("betrayal-roll-continue").click();
+    await expect(page.getByTestId("betrayal-endgame-screen")).toBeVisible();
+    await page.getByTestId("betrayal-endgame-ending-continue").click();
+    await expect(page.getByTestId("betrayal-endgame-result-report")).toContainText("幸存者逃脱");
+    await saveScreenshot(page, "temp/betrayal-p3-jack-exorcise-win.jpg");
   });
 
   test("真实页面允许没有法阵时尝试驱魔并结算失败反扑", async ({
@@ -879,11 +1042,12 @@ test.describe("山屋惊魂首剧本核心交互补充", () => {
     );
 
     await openBetrayalBoard(page, context);
-    const core = createFirstScenarioReadyToExorciseRuntimeCore();
+    const core = createCrimsonJackReadyToExorciseRuntimeCore();
     core.scenarioRuntime.exorcismCircleRoomIds = [];
     core.currentExplorer.traits.sanity = 1;
     core.currentExplorerTraits = { ...core.currentExplorer.traits };
     await injectCore(page, core);
+    if (await page.getByTestId("betrayal-turn-intro-skip").isVisible()) await page.getByTestId("betrayal-turn-intro-skip").click();
     await expect(page.getByTestId("betrayal-board")).toBeVisible({
       timeout: 30000,
     });
@@ -905,10 +1069,15 @@ test.describe("山屋惊魂首剧本核心交互补充", () => {
     await saveScreenshot(page, EXORCISE_NO_CIRCLE_READY_SCREENSHOT);
 
     await setHarnessRandomQueue(page, [0.01]);
-    await page.getByTestId("betrayal-room-basement-landing").click();
-    await expect(
-      page.getByTestId("betrayal-room-latest-feedback"),
-    ).toContainText(/驱魔失败|反扑/);
+    await clickBetrayalSceneFigure(page.getByTestId("betrayal-room-basement-landing"));
+    const roll = page.getByTestId("betrayal-recent-roll-panel");
+    await expect(roll).toContainText("驱魔失败");
+    await expect(page.getByTestId("betrayal-room-latest-feedback")).toContainText(/驱魔失败|反扑/);
+    await waitForPhysicalDiceSettled(roll);
+    await page.getByTestId("betrayal-roll-continue").click();
+    await expect(page.getByTestId("betrayal-damage-allocation-panel")).toBeVisible();
+    await page.getByTestId("betrayal-damage-allocation-trait-might-increase").click();
+    await page.getByTestId("betrayal-damage-allocation-confirm").click();
     await saveScreenshot(page, EXORCISE_NO_CIRCLE_DONE_SCREENSHOT);
 
     assertNoFatalFrontendErrors([

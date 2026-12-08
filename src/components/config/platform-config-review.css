@@ -1,0 +1,6 @@
+.config-review-page { --tw-border-style: solid; }
+.config-review-page { background: var(--platform-ui-input, #f6f7f3); color: var(--platform-ui-text, #0b0c0e); }
+.config-review-page button:focus-visible, .config-review-page input:focus-visible, .config-review-page select:focus-visible { outline: 2px solid var(--platform-ui-focus, #9d0057); outline-offset: 2px; }
+.config-review-page button:not(:disabled):hover { background-color: var(--platform-ui-hover, #f2f3eb); }
+.config-review-page .config-review-selected, .config-review-page .config-review-selected:not(:disabled):hover { background: #d5ff00; color: #0b0c0e; border-color: var(--platform-ui-control-border, #656c73); }
+.config-review-page .config-review-pending { background: var(--platform-ui-hover, #f2f3eb); box-shadow: inset 3px 0 #8a7100; }

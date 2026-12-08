@@ -72,7 +72,7 @@ export function buildTutorialHudModel(args: {
     pageRuntime: MatchRoomPageRuntimeModel;
 }): MatchRoomTutorialHudModel | null {
     const { gameId, matchId, pageIdentity, pageRuntime } = args;
-    if (!pageIdentity.isTutorialRoute) {
+    if (!pageIdentity.isTutorialRoute || pageIdentity.gameConfig?.pageShell?.hidePlatformHud) {
         return null;
     }
 
@@ -148,6 +148,7 @@ export function buildOnlineStageModel(args: {
             matchId,
             stage,
             tLobby,
+            hidePlatformHud: Boolean(pageIdentity.gameConfig?.pageShell?.hidePlatformHud),
         }),
     };
 }

@@ -31,6 +31,7 @@ import { HOME_V2_PREVIEW_PATH } from './lib/homeV2Routing';
 import { GAME_MANIFEST, GAME_MANIFEST_BY_ID } from './games/manifest';
 import { AdminShellSkeleton } from './pages/admin/components/AdminSkeletons';
 import { GlobalHUD } from './components/system/GlobalHUD';
+import { PlatformRouteTheme } from './components/system/PlatformRouteTheme';
 import { CONFIG_REVIEW_PAGE_ROUTES, ConfigReviewRoutePage } from './pages/ConfigReviewRoutes';
 import { useOnlineMatchRouteMissingGuard } from './pages/useOnlineMatchRouteMissingGuard';
 import { PcAltObjectMagnifier } from './components/system/PcAltObjectMagnifier';
@@ -42,6 +43,7 @@ const EXTERNAL_ROOM_SDK_GUIDE_PATH = '/developers/external-room-sdk';
 // 页面级懒加载：首页是默认入口，保留同步加载避免首屏闪出路由级 loading 文案
 const MatchRoom = React.lazy(() => import('./pages/MatchRoomWithAudio'));
 const LocalMatchRoom = React.lazy(() => import('./pages/LocalMatchRoomWithAudio'));
+const StandaloneGameHomePage = React.lazy(() => import('./pages/StandaloneGameHomePage'));
 const TestMatchRoom = React.lazy(() => import('./pages/TestMatchRoomWithAudio'));
 const LazyNotFound = React.lazy(() => import('./pages/NotFound').then(m => ({ default: m.NotFound })));
 const LazyMaintenancePage = React.lazy(() => import('./pages/Maintenance').then(m => ({ default: m.MaintenancePage })));
@@ -93,6 +95,18 @@ const LocalMatchRoomRoute = ({ fallback }: { fallback: React.ReactNode }) => {
   return (
     <React.Suspense fallback={fallback}>
       <LocalMatchRoom />
+    </React.Suspense>
+  );
+};
+
+const StandaloneGameHomeRoute = ({ fallback }: { fallback: React.ReactNode }) => {
+  const { gameId } = useParams();
+  const game = gameId ? GAME_MANIFEST_BY_ID[gameId] : undefined;
+  if (!game?.enabled || game.standaloneHome !== true) return <Navigate to="/" replace />;
+
+  return (
+    <React.Suspense fallback={fallback}>
+      <StandaloneGameHomePage />
     </React.Suspense>
   );
 };
@@ -181,7 +195,7 @@ const AppRouteChrome = ({
 }) => {
   const location = useLocation();
   const isPlayRoute = location.pathname.startsWith('/play/');
-  const isSdkGuideRoute = Boolean(matchPath(EXTERNAL_ROOM_SDK_GUIDE_PATH, location.pathname));
+  const isSdkGuideRoute = Boolean(matchPath(EXTERNAL_ROOM_SDK_GUIDE_PATH, location.pathname) || matchPath('/docs/external-room-sdk', location.pathname));
 
   return (
     <>
@@ -289,7 +303,6 @@ const AppContent = () => {
         <InteractionGuardProvider>
           <DebugProvider>
             <TutorialProvider>
-              <BrowserRouter>
                 <BrowserCompatibilityGate>
                 <MobileOrientationGuard
                   resolveGameMobileEntry={resolveBuiltInGameMobileEntry}
@@ -316,13 +329,14 @@ const AppContent = () => {
                     <Route
                       path="/"
                       element={(
-                        <React.Suspense fallback={<LoadingScreen description="正在加载首页" />}>
+                        <React.Suspense fallback={<LoadingScreen platform description="正在加载首页" />}>
                           <LazyHomeEntry />
                         </React.Suspense>
                       )}
                     />
-                    <Route path="/external/:gameId" element={<React.Suspense fallback={playRouteFallback}><ExternalGamePage /></React.Suspense>} />
-                    <Route path={EXTERNAL_ROOM_SDK_GUIDE_PATH} element={<React.Suspense fallback={playRouteFallback}><ExternalRoomSdkGuidePage /></React.Suspense>} />
+                    <Route path="/external/:gameId" element={<React.Suspense fallback={<LoadingScreen platform />}><ExternalGamePage /></React.Suspense>} />
+                    <Route path={EXTERNAL_ROOM_SDK_GUIDE_PATH} element={<React.Suspense fallback={<LoadingScreen platform />}><ExternalRoomSdkGuidePage /></React.Suspense>} />
+                    <Route path="/docs/external-room-sdk" element={<React.Suspense fallback={<LoadingScreen platform />}><ExternalRoomSdkGuidePage /></React.Suspense>} />
                     <Route path="/external/rooms/:roomId" element={<React.Suspense fallback={null}><LegacyExternalRoomRedirect /></React.Suspense>} />
                     <Route path="/external/native-room/:roomId" element={<React.Suspense fallback={null}><LegacyExternalRoomRedirect /></React.Suspense>} />
                     <Route
@@ -334,6 +348,10 @@ const AppContent = () => {
                     <Route
                       path="/play/:gameId/local"
                       element={<LocalMatchRoomRoute fallback={playRouteFallback} />}
+                    />
+                    <Route
+                      path="/play/:gameId/home"
+                      element={<StandaloneGameHomeRoute fallback={playRouteFallback} />}
                     />
                     {/* 旧直链只用于显式启动了测试环境的开发浏览器。 */}
                     <Route
@@ -469,7 +487,6 @@ const AppContent = () => {
                     />
                 </MobileOrientationGuard>
                 </BrowserCompatibilityGate>
-              </BrowserRouter>
             </TutorialProvider>
           </DebugProvider>
         </InteractionGuardProvider>
@@ -481,15 +498,18 @@ const AppContent = () => {
 const App = () => {
   return (
     <QueryClientProvider client={queryClient}>
-      <GlobalErrorBoundary>
-        <ToastProvider>
-          <ModalStackProvider>
-            <AuthProvider>
-              <AppContent />
-            </AuthProvider>
-          </ModalStackProvider>
-        </ToastProvider>
-      </GlobalErrorBoundary>
+      <BrowserRouter>
+        <PlatformRouteTheme />
+        <GlobalErrorBoundary>
+          <ToastProvider>
+            <ModalStackProvider>
+              <AuthProvider>
+                <AppContent />
+              </AuthProvider>
+            </ModalStackProvider>
+          </ToastProvider>
+        </GlobalErrorBoundary>
+      </BrowserRouter>
     </QueryClientProvider>
   );
 };

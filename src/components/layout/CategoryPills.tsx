@@ -25,7 +25,7 @@ export const CategoryPills = ({ activeCategory, onSelect, variant = 'classic' }:
                             data-category={category}
                             aria-pressed={isActive}
                             onClick={() => onSelect(category)}
-                            className={variant === 'platform' ? 'platform-category-button' : `
+                            className={variant === 'platform' ? 'platform-ui-chip platform-category-button' : `
                                 group relative inline-flex h-8 items-center text-sm tracking-wide transition-colors duration-300 cursor-pointer whitespace-nowrap px-2 sm:px-3
                                 ${isActive ? 'text-parchment-base-text font-bold' : 'text-parchment-light-text hover:text-parchment-base-text'}
                             `}

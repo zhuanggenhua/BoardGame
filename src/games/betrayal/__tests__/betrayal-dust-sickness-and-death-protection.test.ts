@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { createInitialSystemState } from '../../../engine';
+import { applyPlayerViewToState } from '../../../engine/ai/playerView';
+import { engineConfig } from '../game';
 import {
     applyBetrayalCommand,
+    acknowledgeRecentRollForAllPlayers,
     createBetrayalCommand,
     createBetrayalScriptedRandom,
     BETRAYAL_COMMANDS,
@@ -18,6 +22,7 @@ import {
     collectRuntimePossessionCardNames,
     createDustHauntCore,
     placeCurrentExplorerInDustResearchRoom,
+    resolvePendingDamageForTest,
     seedDustFailedActionExchangeTokens,
     seedDustControlImpulsesTokens,
     type BetrayalCore,
@@ -27,6 +32,152 @@ import { resolveBetrayalEndgameReadModel } from '../endgameReadModel';
 import { resolveBetrayalHauntTokenInstances } from '../hauntTokenModel';
 
 describe('Betrayal first scenario runtime - dust sickness and death protection', () => {
+it('寻找解药失败后兔脚改为成功时恢复疾病标记并放置研究标记', () => {
+        let core = placeCurrentExplorerInDustResearchRoom(createDustHauntCore(['0', '1', '2', '3']), 'omen');
+        activateTestExplorer(core, '1');
+        seedDustFailedActionExchangeTokens(core);
+        setTestExplorerTraits(core, '1', { knowledge: 3 });
+        core.currentExplorer.inventory = [{ id: 'rope', name: '兔脚', kind: 'item' }];
+        core.currentExplorerInventory = [...core.currentExplorer.inventory];
+        core.turnStartInventoryCardIds = ['rope'];
+        const before = structuredClone(core.scenarioRuntime.dust!.sicknessTokensByPlayerId);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.SEARCH_FOR_CURE, '1', { trait: 'knowledge' }, 100,
+            createBetrayalScriptedRandom(1, 3, 3, 1, 1));
+        expect(core.scenarioRuntime.dust!.sicknessTokensByPlayerId).not.toEqual(before);
+        const sys = createInitialSystemState(core.playerIds, engineConfig.systems, engineConfig.systemsConfig);
+        const view = applyPlayerViewToState(engineConfig, { core, sys }, '0');
+        expect(view.core.recentRoll?.dustActionBefore).toBeUndefined();
+        expect(view.core.scenarioRuntime.dust!.sicknessTokensByPlayerId['1'].every((token) => token.value === null)).toBe(true);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '1',
+            { cardId: 'rope', dieIndex: 0 }, 101, createBetrayalScriptedRandom(3));
+        expect(core.scenarioRuntime.dust!.sicknessTokensByPlayerId).toEqual(before);
+        expect(core.scenarioRuntime.dust!.researchRoomIds).toContain(core.currentExplorer.roomId);
+        expect(core.recentRoll?.latestLabel).toBe('放置研究标记');
+    });
+it('治愈灰尘成功时有可用兔脚先等待确认，确认后英雄获胜', () => {
+        let core = placeCurrentExplorerInDustResearchRoom(createDustHauntCore(['0', '1', '2', '3']), 'omen');
+        activateTestExplorer(core, '1');
+        seedDustFailedActionExchangeTokens(core);
+        core.scenarioRuntime.dust!.researchRoomIds = ['ground-north', 'hallway'];
+        setTestExplorerTraits(core, '1', { knowledge: 5 });
+        core.currentExplorer.inventory = [{ id: 'rope', name: '兔脚', kind: 'item' }];
+        core.currentExplorerInventory = [...core.currentExplorer.inventory];
+        core.turnStartInventoryCardIds = ['rope'];
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.CURE_THE_DUST, '1', { trait: 'knowledge' }, 100,
+            createBetrayalScriptedRandom(3, 3, 3, 3, 3));
+        expect(core.endgameResult).toBeNull();
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.ACKNOWLEDGE_RECENT_ROLL, '1', {});
+        expect(core.endgameResult?.outcome).toBe('survivors');
+    });
+it('恐怖玩偶把寻找解药成功重投为失败时移除本次研究标记并执行随机交换', () => {
+        let core = placeCurrentExplorerInDustResearchRoom(createDustHauntCore(['0', '1', '2', '3']), 'omen');
+        activateTestExplorer(core, '1');
+        seedDustFailedActionExchangeTokens(core);
+        setTestExplorerTraits(core, '1', { knowledge: 3 });
+        core.currentExplorer.inventory = [{ id: 'scary-doll', name: '恐怖玩偶', kind: 'item' }];
+        core.currentExplorerInventory = [...core.currentExplorer.inventory];
+        core.turnStartInventoryCardIds = ['scary-doll'];
+        const before = structuredClone(core.scenarioRuntime.dust!.sicknessTokensByPlayerId);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.SEARCH_FOR_CURE, '1', { trait: 'knowledge' }, 100,
+            createBetrayalScriptedRandom(3, 3, 3));
+        expect(core.scenarioRuntime.dust!.researchRoomIds).toContain(core.currentExplorer.roomId);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_ROLL_REROLL_ITEM, '1',
+            { cardId: 'scary-doll', dieIndex: 0 }, 101, createBetrayalScriptedRandom(1, 1, 1, 1, 1));
+        expect(core.scenarioRuntime.dust!.researchRoomIds).not.toContain(core.currentExplorer.roomId);
+        expect(core.scenarioRuntime.dust!.sicknessTokensByPlayerId).not.toEqual(before);
+        expect(core.recentRoll?.latestLabel).toBe('交换疾病标记');
+    });
+it('失败交换导致全员感染时允许兔脚先重投，成功后撤销感染与待定终局', () => {
+        let core = placeCurrentExplorerInDustResearchRoom(createDustHauntCore(['0', '1', '2', '3']), 'omen');
+        activateTestExplorer(core, '1');
+        seedDustFailedActionExchangeTokens(core);
+        core.scenarioRuntime.deadExplorerPlayerIds = ['0', '2'];
+        setTestExplorerTraits(core, '1', { knowledge: 3 });
+        core.currentExplorer.inventory = [{ id: 'rope', name: '兔脚', kind: 'item' }];
+        core.currentExplorerInventory = [...core.currentExplorer.inventory];
+        core.turnStartInventoryCardIds = ['rope'];
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.SEARCH_FOR_CURE, '1', { trait: 'knowledge' }, 100,
+            createBetrayalScriptedRandom(1, 3, 3, 1, 1));
+        expect(core.endgameResult).toBeNull();
+        expect(core.scenarioRuntime.dust?.pendingRerollVictory).toBe('traitor');
+        expect(BetrayalDomain.validate({ core, sys: {} as never },
+            createBetrayalCommand(BETRAYAL_COMMANDS.END_TURN, '1', {})).valid).toBe(false);
+        const sys = createInitialSystemState(core.playerIds, engineConfig.systems, engineConfig.systemsConfig);
+        const view = applyPlayerViewToState(engineConfig, { core, sys }, '1');
+        expect(BetrayalDomain.validate(view, createBetrayalCommand(BETRAYAL_COMMANDS.END_TURN, '1', {})).valid).toBe(false);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '1',
+            { cardId: 'rope', dieIndex: 0 }, 101, createBetrayalScriptedRandom(3));
+        expect(core.endgameResult).toBeNull();
+        expect(core.scenarioRuntime.dust?.pendingRerollVictory).toBeUndefined();
+        expect(core.scenarioRuntime.dust?.permanentTraitorPlayerIds).toEqual(['3']);
+        expect(core.scenarioRuntime.dust?.researchRoomIds).toContain(core.currentExplorer.roomId);
+    });
+it('幸运硬币重投治愈灰尘成功后先分配剩余空白的精神伤害，再进入英雄终局', () => {
+        let core = placeCurrentExplorerInDustResearchRoom(createDustHauntCore(['0', '1', '2', '3']), 'omen');
+        activateTestExplorer(core, '1');
+        seedDustFailedActionExchangeTokens(core);
+        core.scenarioRuntime.dust!.researchRoomIds = ['ground-north', 'hallway', 'upper-landing'];
+        setTestExplorerTraits(core, '1', { knowledge: 5 });
+        core.currentExplorer.inventory = [{ id: 'lucky-coin', name: '幸运硬币', kind: 'item' }];
+        core.currentExplorerInventory = [...core.currentExplorer.inventory];
+        core.turnStartInventoryCardIds = ['lucky-coin'];
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.CURE_THE_DUST, '1', { trait: 'knowledge' }, 100,
+            createBetrayalScriptedRandom(3, 3, 3, 1, 1, 1, 1));
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_ROLL_REROLL_ITEM, '1',
+            { cardId: 'lucky-coin', dieIndex: 3 }, 101, createBetrayalScriptedRandom(3, 1));
+        expect(core.endgameResult).toBeNull();
+        expect(core.pendingDamageAllocation).toMatchObject({ playerId: '1', damageKind: 'mental', amount: 1 });
+        core = resolvePendingDamageForTest(core, ['sanity']);
+        expect(core.endgameResult?.outcome).toBe('survivors');
+    });
+it('幸运硬币治愈成功触发头骨时先确认死亡保护再结算终局', () => {
+        let core = placeCurrentExplorerInDustResearchRoom(createDustHauntCore(['0', '1', '2', '3']), 'omen');
+        activateTestExplorer(core, '1');
+        seedDustFailedActionExchangeTokens(core);
+        core.scenarioRuntime.dust!.researchRoomIds = ['ground-north', 'hallway', 'upper-landing'];
+        setTestExplorerTraits(core, '1', { knowledge: 5 });
+        core.currentExplorer.inventory = [{ id: 'lucky-coin', name: '幸运硬币', kind: 'item' }, { id: 'skull', name: '头骨', kind: 'omen' }];
+        core.currentExplorerInventory = [...core.currentExplorer.inventory];
+        core.turnStartInventoryCardIds = ['lucky-coin', 'skull'];
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.CURE_THE_DUST, '1', { trait: 'knowledge' }, 100,
+            createBetrayalScriptedRandom(3, 3, 3, 1, 1, 1, 1));
+        setTestTraitTrack(core, '1', 'sanity', [1], 0, 0);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_ROLL_REROLL_ITEM, '1',
+            { cardId: 'lucky-coin', dieIndex: 3 }, 101, createBetrayalScriptedRandom(3, 1));
+        core = resolvePendingDamageForTest(core, ['sanity'], 102, [3, 3, 1]);
+        expect(core.endgameResult).toBeNull();
+        expect(core.recentRoll?.kind).toBe('deathPrevention');
+        core = acknowledgeRecentRollForAllPlayers(core);
+        expect(core.endgameResult?.outcome).toBe('survivors');
+    });
+it('最后未感染英雄可用兔脚重投头骨保护，再完成待定治愈胜利', () => {
+        let core = placeCurrentExplorerInDustResearchRoom(createDustHauntCore(['0', '1', '2', '3']), 'omen');
+        activateTestExplorer(core, '1');
+        seedDustFailedActionExchangeTokens(core);
+        core.scenarioRuntime.deadExplorerPlayerIds = ['0', '2'];
+        core.scenarioRuntime.dust!.researchRoomIds = ['ground-north', 'hallway', 'upper-landing'];
+        setTestExplorerTraits(core, '1', { knowledge: 5 });
+        core.currentExplorer.inventory = [
+            { id: 'lucky-coin', name: '幸运硬币', kind: 'item' },
+            { id: 'skull', name: '头骨', kind: 'omen' },
+            { id: 'rope', name: '兔脚', kind: 'item' },
+        ];
+        core.currentExplorerInventory = [...core.currentExplorer.inventory];
+        core.turnStartInventoryCardIds = ['lucky-coin', 'skull', 'rope'];
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.CURE_THE_DUST, '1', { trait: 'knowledge' }, 100,
+            createBetrayalScriptedRandom(3, 3, 3, 1, 1, 1, 1));
+        setTestTraitTrack(core, '1', 'sanity', [1], 0, 0);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_ROLL_REROLL_ITEM, '1',
+            { cardId: 'lucky-coin', dieIndex: 3 }, 101, createBetrayalScriptedRandom(3, 1));
+        core = resolvePendingDamageForTest(core, ['sanity'], 102, [3, 1, 1]);
+        expect(core.endgameResult).toBeNull();
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '1',
+            { cardId: 'rope', dieIndex: 1 }, 103, createBetrayalScriptedRandom(3));
+        expect(core.endgameResult).toBeNull();
+        expect(core.scenarioRuntime.deadExplorerPlayerIds).not.toContain('1');
+        core = acknowledgeRecentRollForAllPlayers(core);
+        expect(core.endgameResult?.outcome).toBe('survivors');
+    });
 it('灰尘剧本治愈灰尘失败会按研究加值计算并与左侧存活玩家交换疾病标记', () => {
         let core = placeCurrentExplorerInDustResearchRoom(createDustHauntCore(['0', '1', '2', '3']), 'omen');
         activateTestExplorer(core, '1');
@@ -1566,6 +1717,7 @@ it('灰尘主动持有牌已用后，兔脚回滚会保留已用交易限制，�
             reason: '本回合已经使用过的持有物不能交易。',
         });
 
+        protectedCore = applyBetrayalCommand(protectedCore, BETRAYAL_COMMANDS.ACKNOWLEDGE_RECENT_ROLL, '1', {});
         const tradeUsedBookAfterRollback = BetrayalDomain.validate(
             { core: protectedCore, sys: {} as never },
             createBetrayalCommand(BETRAYAL_COMMANDS.TRADE_POSSESSION, '1', {
@@ -1698,6 +1850,7 @@ it('灰尘埋葬型主动牌已用后，兔脚回滚死亡不会恢复已埋葬�
             canTrade: false,
             reason: '当前探索者没有这件持有物。',
         });
+        protectedCore = applyBetrayalCommand(protectedCore, BETRAYAL_COMMANDS.ACKNOWLEDGE_RECENT_ROLL, '1', {});
         const reuseMapAfterRollback = BetrayalDomain.validate(
             { core: protectedCore, sys: {} as never },
             createBetrayalCommand(BETRAYAL_COMMANDS.USE_POSSESSION, '1', {
@@ -1905,6 +2058,7 @@ it.each([
         expect(resolveBetrayalHauntTokenInstances(protectedCore).map((token) => token.id)).not.toContain('corpse-1');
         const protectedInventoryIds = findTestExplorer(protectedCore, '1').inventory.map((card) => card.id);
         expect(protectedInventoryIds).toEqual(expect.arrayContaining(['skull', 'rope']));
+        protectedCore = applyBetrayalCommand(protectedCore, BETRAYAL_COMMANDS.ACKNOWLEDGE_RECENT_ROLL, '1', {});
         if (cardCase.retainedAfterUse) {
             expect(protectedInventoryIds, cardCase.cardName).toContain(cardCase.cardId);
             expect(resolveBetrayalTradeCardStatus(protectedCore, cardCase.cardId)).toMatchObject({

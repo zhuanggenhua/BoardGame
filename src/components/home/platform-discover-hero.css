@@ -107,7 +107,7 @@
     place-items: center;
     width: 30px;
     height: 30px;
-    border: 1px solid rgba(255, 255, 255, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.8);
     border-radius: 4px;
     background: rgba(255, 255, 255, 0.08);
     color: #ffffff;
@@ -322,11 +322,11 @@
     padding: 2px 8px;
     border: 0;
     border-radius: 4px;
-    background: #f3f4f6;
+    background: var(--platform-ui-input);
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 11px;
     font-weight: 700;
-    color: #6b7280;
+    color: var(--platform-ui-muted);
 }
 
 .platform-waiting-join {
@@ -353,7 +353,7 @@
     margin: 0;
     font-size: 12px;
     line-height: 1.5;
-    color: var(--platform-night-muted, #9ca3af);
+    color: var(--platform-ui-muted);
 }
 
 .platform-waiting-hint {

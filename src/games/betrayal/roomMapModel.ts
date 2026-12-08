@@ -568,6 +568,7 @@ function resolveFixedLinkTargetRoomId(
 export function resolveConnectedRoomIds(
   rooms: BetrayalRoomNode[],
   roomId: string,
+  options: { includeSecretPassages?: boolean } = {},
 ): Set<string> {
   const room = rooms.find((item) => item.id === roomId);
   if (!room) {
@@ -579,6 +580,7 @@ export function resolveConnectedRoomIds(
       .filter((targetRoomId): targetRoomId is string => Boolean(targetRoomId)),
   );
   if (
+    options.includeSecretPassages !== false &&
     room.state === "discovered" &&
     room.markerTokens?.includes("secretPassage")
   ) {
@@ -619,7 +621,7 @@ export function resolveDynamiteTargetRooms(
   if (!currentRoom || currentRoom.state !== "discovered") {
     return [];
   }
-  const connectedIds = resolveConnectedRoomIds(core.rooms, currentRoom.id);
+  const connectedIds = resolveConnectedRoomIds(core.rooms, currentRoom.id, { includeSecretPassages: false });
   return core.rooms.filter(
     (room) =>
       room.state === "discovered" &&

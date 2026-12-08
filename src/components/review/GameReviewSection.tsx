@@ -9,6 +9,8 @@ import { useToast } from '../../contexts/ToastContext';
 import { useModalStack } from '../../contexts/ModalStackContext';
 import { ModalBase } from '../common/overlays/ModalBase';
 import { X } from 'lucide-react';
+import { PlatformDialogShell, PlatformIconButton } from '../common/ui';
+import './platform-review.css';
 
 export const GameReviews = ({ gameId }: { gameId: string }) => {
     const { t } = useTranslation(['review', 'common']);
@@ -45,15 +47,15 @@ export const GameReviews = ({ gameId }: { gameId: string }) => {
             closeOnBackdrop: true,
             render: ({ close }) => (
                 <ModalBase onClose={close} preserveKeyboardLayout>
-                    <div data-platform-dialog="review" className="bg-parchment-card-bg w-full max-w-lg max-h-[var(--modal-max-height,var(--runtime-modal-max-height))] rounded-sm shadow-parchment-card border border-parchment-card-border/30 overflow-hidden pointer-events-auto flex flex-col">
+                    <PlatformDialogShell data-platform-dialog="review" className="bg-parchment-card-bg w-full max-w-lg max-h-[var(--modal-max-height,var(--runtime-modal-max-height))] rounded-sm shadow-parchment-card border border-parchment-card-border/30 overflow-hidden pointer-events-auto flex flex-col">
                         {/* 弹窗头部 */}
                         <div className="shrink-0 flex items-center justify-between px-4 py-4 sm:px-6 border-b border-parchment-card-border/10">
                             <span className="text-lg font-bold text-parchment-base-text uppercase tracking-widest">
                                 {myReview ? t('form.editTitle') : t('form.newTitle')}
                             </span>
-                            <button onClick={close} aria-label={t('common:close')} className="platform-dialog-close p-1 hover:bg-parchment-base-bg rounded-full text-parchment-light-text transition-colors">
+                            <PlatformIconButton onClick={close} aria-label={t('common:close')}>
                                 <X size={20} />
-                            </button>
+                            </PlatformIconButton>
                         </div>
 
                         {/* 弹窗内容 */}
@@ -73,7 +75,7 @@ export const GameReviews = ({ gameId }: { gameId: string }) => {
                                 initialData={myReview ? { starRating: myReview.starRating, content: myReview.content } : undefined}
                             />
                         </div>
-                    </div>
+                    </PlatformDialogShell>
                 </ModalBase>
             )
         });
@@ -91,7 +93,7 @@ export const GameReviews = ({ gameId }: { gameId: string }) => {
     });
 
     return (
-        <div className="flex flex-col gap-2.5 h-full px-0.5">
+        <div data-platform-review className="flex flex-col gap-2.5 h-full px-0.5">
             {/* 顶部紧凑统计区 */}
             <div className="platform-review-summary shrink-0 flex flex-col gap-2">
                 {stats ? (
@@ -107,7 +109,7 @@ export const GameReviews = ({ gameId }: { gameId: string }) => {
                             {user && (
                                 <button
                                     onClick={handleOpenReviewModal}
-                                    className="flex items-center gap-1.5 px-3 py-1 text-[11px] font-bold text-parchment-card-bg bg-parchment-brown hover:bg-parchment-brown/80 rounded transition-colors uppercase tracking-widest shadow-sm"
+                                    className="platform-ui-btn platform-ui-btn--lime-3d flex items-center gap-1.5 px-3 py-1 text-[11px] font-bold text-parchment-card-bg bg-parchment-brown hover:bg-parchment-brown/80 rounded transition-colors uppercase tracking-widest shadow-sm"
                                 >
                                     {myReview ? t('form.edit') : t('form.writeReview')}
                                 </button>

@@ -1,0 +1,34 @@
+import type { Snapshot, UnmatchedCore } from '../domain/core-types';
+interface Config { boardId: string; decks: string[]; bot: boolean; challenge?: { slug: string; difficulty?: string } }
+interface Callbacks {
+    choice: (choice: Record<string, unknown>) => void;
+    configure: (config: Config) => void;
+    start: (config: Config) => void;
+    resign: () => void;
+    exit: () => void;
+    reset: () => void;
+    onlineHero: (hero: string | undefined) => void;
+    onlineStart: () => void;
+    tutorialNext: (complete: boolean) => void;
+    initialScreen?: string;
+    locale?: string;
+    onlineClient?: EventTarget | null;
+    returnMainMenu?: () => void;
+    enterLanding?: () => void;
+    startTutorial?: () => void;
+    quitLanding?: () => void;
+    reconnectActiveMatch?: (matchId: string) => void;
+    openFeedback?: () => void;
+}
+export function mountUnmatchedUi(root: HTMLElement, callbacks: Callbacks): {
+    update(state: {
+        core: UnmatchedCore;
+        snapshot: Snapshot | null;
+        viewer: '0' | '1' | 'spectator';
+        isMultiplayer: boolean;
+        matchId?: string;
+        locale: string;
+        playerNames?: string[] | null;
+    }): void;
+    dispose(): void;
+};

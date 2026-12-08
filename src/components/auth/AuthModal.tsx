@@ -1,4 +1,4 @@
-import { PlatformButton, PlatformChip, PlatformIconButton } from '../common/ui';
+import { PlatformButton, PlatformChip, PlatformDialogShell, PlatformIconButton } from '../common/ui';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
@@ -816,8 +816,9 @@ export const AuthModal = ({
         </HomeV2PaperModalFrame>
     ) : null;
 
+    const AuthSurface = isPlatformStyle ? PlatformDialogShell : 'div';
     const legacyAuthSurface = (
-        <div
+        <AuthSurface
             className={clsx(
                 'pointer-events-auto relative flex flex-col overflow-hidden border',
                 isPlatformStyle && 'platform-auth',
@@ -890,6 +891,7 @@ export const AuthModal = ({
                         <motion.div
                             initial={{ opacity: 0, y: -10 }}
                             animate={{ opacity: 1, y: 0 }}
+                            role="alert"
                             className={clsx('font-serif text-center', embedded ? 'mb-4 rounded-[10px] border border-[#d4ab90] bg-[rgba(164,78,48,0.08)] px-3 py-2 text-[11px] text-[#8d4f35]' : 'mb-6 border border-red-100 bg-red-50 px-4 py-2 text-sm text-red-600')}
                         >
                             {error}
@@ -1140,7 +1142,7 @@ export const AuthModal = ({
                 </div>
 
                 <div className={clsx('shrink-0', embedded ? 'border-t-0 bg-transparent px-0 py-4' : 'bg-transparent px-6 pb-6 pt-4 sm:px-10 sm:pb-8')}>
-                    <button
+                    <PlatformButton variant="lime-3d"
                         type="submit"
                         disabled={isLoading}
                         className={clsx(
@@ -1154,7 +1156,7 @@ export const AuthModal = ({
                         {isLoading
                             ? t('button.processing')
                             : t(mode === 'login' ? 'login.submit' : mode === 'register' ? 'register.submit' : 'reset.submit')}
-                    </button>
+                    </PlatformButton>
 
                     {showModeSwitchFooter && !isPlatformStyle ? (
                         <div className="mt-5 flex flex-col items-center gap-4 text-sm font-serif italic">
@@ -1186,7 +1188,7 @@ export const AuthModal = ({
                     ) : null}
                 </div>
             </form>
-        </div>
+        </AuthSurface>
     );
 
     const authSurface = homeV2AuthSurface ?? legacyAuthSurface;

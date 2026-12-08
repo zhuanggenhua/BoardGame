@@ -68,6 +68,8 @@ import {
 } from './gameHudModel';
 
 interface GameHUDProps {
+    /** 复用同一撤回交互，但不暴露其余平台操作。 */
+    undoOnly?: boolean;
     mode: 'local' | 'online' | 'tutorial' | 'test' | 'external';
     matchId?: string;
     gameId?: string;
@@ -118,6 +120,7 @@ interface GameHUDProps {
 const EMPTY_EMOTES: readonly EmoteDefinition[] = [];
 
 export const GameHUD = ({
+    undoOnly = false,
     mode,
     matchId,
     gameId: _gameId,
@@ -1000,10 +1003,11 @@ export const GameHUD = ({
             )}
             <SeatEmoteOverlay events={seatEmoteEvents} resolveEmote={resolveHudEmote} />
 
-            <FabMenu
-                className={isExternal ? 'platform-global-fab external-game-fab' : 'platform-global-fab'}
+            {(!undoOnly || items.some(item => item.id.startsWith('undo-'))) && <FabMenu
+                className={undoOnly ? 'game-undo-only-hud' : isExternal ? 'platform-global-fab external-game-fab' : 'platform-global-fab'}
+                closeOnOutsideClick={undoOnly}
                 isDark={false}
-                items={isExternal
+                items={undoOnly ? items.filter(item => item.id.startsWith('undo-')) : isExternal
                     ? [...(externalRoomAction ? [externalRoomAction] : []), ...items.filter(item => item.id === 'exit' || item.id === 'social' || item.id === 'feedback')]
                     : items}
                 position={fabMenuPosition}
@@ -1016,11 +1020,11 @@ export const GameHUD = ({
                     : _gameId === 'fate-domination'
                         ? { left: 64, top: -120 }
                         : undefined)}
-                zIndex={GAME_HUD_FAB_Z_INDEX}
+                zIndex={undoOnly ? 15 : GAME_HUD_FAB_Z_INDEX}
                 storageKey={fabMenuStorageKey}
                 legacyOffsetStorageKey={fabMenuLegacyOffsetStorageKey}
                 hudPlacement={hudPlacement}
-            />
+            />}
 
             {showFeedback && (
                 <FeedbackModal

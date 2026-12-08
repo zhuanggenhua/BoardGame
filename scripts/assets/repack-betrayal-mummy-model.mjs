@@ -127,5 +127,5 @@ binHeader.writeUInt32LE(byteLength);
 binHeader.write('BIN\0', 4);
 
 const result = Buffer.concat([header, json, jsonPadding, binHeader, ...packed]);
-await writeFile(values.output ?? new URL('../../public/betrayal-models/monster-mummy.glb', import.meta.url), result);
+await writeFile(values.output ?? new URL('../../public/assets/betrayal/models/monster-mummy.glb', import.meta.url), result);
 console.log(`木乃伊 GLB ${triangles} triangles, ${original.length} → ${result.length} bytes`);

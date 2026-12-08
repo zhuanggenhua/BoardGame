@@ -1,10 +1,13 @@
 import { fateSituationEventCounts, distributeFateRoundEvents } from './environmentRules';
 import { capFateMana } from './rules';
 import { getAiSeatIds } from '../../../engine/ai/seatControllers';
-import type { RandomFn, PlayerId } from '../../../engine/types';
+import { GameSetupError, type RandomFn, type PlayerId } from '../../../engine/types';
 import { FATE_ATTACK_CARDS, FATE_EVENTS, FATE_SERVANTS, FATE_SITUATIONS, FATE_MASTERS } from '../data';
 import type { BattlefieldState, CardInstance, FateDominationCore, LocationId, PlayerState } from './types';
 import { createInitialFateRuleState } from './mechanics';
+
+const implementedMasters = FATE_MASTERS.filter(master => master.implementationStatus === undefined);
+const implementedServants = FATE_SERVANTS.filter(servant => servant.implementationStatus === undefined);
 
 export const createFateAttackDeck = (playerId: PlayerId, servantId: string): CardInstance[] => {
     const servant = FATE_SERVANTS.find((item) => item.id === servantId);
@@ -18,13 +21,41 @@ export function fateIdentityTaken(core: FateDominationCore, playerId: PlayerId, 
         && (core.initialAttackHandDealtPlayerIds?.includes(id) || core.phaseCompletedPlayerIds?.includes(id)));
 }
 
-export function resolveAvailableFateIdentities(core: FateDominationCore, playerId: PlayerId) {
-    const player = core.players[playerId];
-    const masterId = fateIdentityTaken(core, playerId, 'masterId', player.masterId)
-        ? FATE_MASTERS.find(master => !fateIdentityTaken(core, playerId, 'masterId', master.id))!.id : player.masterId;
-    const servantId = fateIdentityTaken(core, playerId, 'servantId', player.servantId)
-        ? FATE_SERVANTS.find(servant => !fateIdentityTaken(core, playerId, 'servantId', servant.id))!.id : player.servantId;
-    return { masterId, servantId };
+function availableFateIdentityIds(core: FateDominationCore, playerId: PlayerId, kind: 'masterId' | 'servantId') {
+    const catalog = kind === 'masterId' ? implementedMasters : implementedServants;
+    return catalog.map(identity => identity.id).filter(id => !fateIdentityTaken(core, playerId, kind, id));
+}
+
+export function resolveAvailableFateIdentities(core: FateDominationCore, playerId: PlayerId, aiSeatIds: readonly PlayerId[] = []) {
+    const { masterId, servantId, manualIdentitySelection } = core.players[playerId];
+    const masters = availableFateIdentityIds(core, playerId, 'masterId');
+    const servants = availableFateIdentityIds(core, playerId, 'servantId');
+    const manualChoice = aiSeatIds.includes(playerId) ? undefined : manualIdentitySelection;
+    return {
+        masterId: masters.includes(masterId) || (manualChoice?.masterId && !fateIdentityTaken(core, playerId, 'masterId', masterId)) ? masterId : masters[0],
+        servantId: servants.includes(servantId) || (manualChoice?.servantId && !fateIdentityTaken(core, playerId, 'servantId', servantId)) ? servantId : servants[0],
+    };
+}
+
+/** 真人选角须为尚未确认的 AI 席保留足够的已实施身份。 */
+export function getFateIdentityCapacityError(
+    core: FateDominationCore,
+    playerId: PlayerId,
+    identities: { masterId?: string; servantId?: string },
+    aiSeatIds: readonly PlayerId[],
+) {
+    if (!identities.masterId) return 'implementedMasterUnavailable';
+    if (!identities.servantId) return 'implementedServantUnavailable';
+    if (aiSeatIds.includes(playerId)) return undefined;
+
+    const confirmed = new Set([...(core.initialAttackHandDealtPlayerIds ?? []), ...(core.phaseCompletedPlayerIds ?? [])]);
+    const pendingAiCount = aiSeatIds.filter(id => core.players[id] && !core.players[id].eliminated && !confirmed.has(id)).length;
+    if (pendingAiCount === 0) return undefined;
+    const remainingMasters = availableFateIdentityIds(core, playerId, 'masterId').filter(id => id !== identities.masterId);
+    const remainingServants = availableFateIdentityIds(core, playerId, 'servantId').filter(id => id !== identities.servantId);
+    if (remainingMasters.length < pendingAiCount) return 'implementedMasterReservedForAi';
+    if (remainingServants.length < pendingAiCount) return 'implementedServantReservedForAi';
+    return undefined;
 }
 
 const createBattlefield = (): Record<LocationId, BattlefieldState> => ({
@@ -37,10 +68,8 @@ const createBattlefield = (): Record<LocationId, BattlefieldState> => ({
 const createPlayer = (
     playerId: PlayerId,
     index: number,
-    master = index === 0
-        ? (FATE_MASTERS.find((item) => item.name === '卫宫士郎') ?? FATE_MASTERS[0])
-        : FATE_MASTERS[index % FATE_MASTERS.length],
-    servant = index === 0 ? (FATE_SERVANTS.find((item) => item.id === 'servant-saber') ?? FATE_SERVANTS[0]) : FATE_SERVANTS[index % FATE_SERVANTS.length],
+    master = implementedMasters[index % implementedMasters.length],
+    servant = implementedServants[index % implementedServants.length],
 ): PlayerState => {
     const deck = createFateAttackDeck(playerId, servant.id);
     return {
@@ -109,8 +138,10 @@ export function createInitialFateDominationCore(playerIds: PlayerId[], random: R
         ? getAiSeatIds(seatControllers as Record<string, { type?: unknown } | undefined>) : [];
     const aiSeats = normalizedPlayerIds.filter(id => configuredAiSeats.includes(id));
     // 在游戏服用同一随机源挑选 AI 初始候选；先确认的座位仍由正式准备命令锁定。
-    const aiMasters = aiSeats.length ? random.shuffle([...FATE_MASTERS]) : [];
-    const aiServants = aiSeats.length ? random.shuffle([...FATE_SERVANTS]) : [];
+    if (aiSeats.length > implementedMasters.length) throw new GameSetupError('Fate/Domination 已实施的御主不足，请减少 AI 席位。');
+    if (aiSeats.length > implementedServants.length) throw new GameSetupError('Fate/Domination 已实施的从者不足，请减少 AI 席位。');
+    const aiMasters = aiSeats.length ? random.shuffle([...implementedMasters]) : [];
+    const aiServants = aiSeats.length ? random.shuffle([...implementedServants]) : [];
     const players = Object.fromEntries(normalizedPlayerIds.map((playerId, index) => {
         const aiIndex = aiSeats.indexOf(playerId);
         return [playerId, createPlayer(playerId, index, aiMasters[aiIndex], aiServants[aiIndex])];

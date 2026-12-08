@@ -5,9 +5,12 @@ import {
 } from './explorerReadModel';
 import {
     isBloodFromStoneHaunt,
+    isCrimsonJackHaunt,
     isDustHaunt,
     isHelpingHandsHaunt,
     isMagicCameraHaunt,
+    isMummyHaunt,
+    isUponReflectionHaunt,
     resolveHelpingHandsControllerPlayerId,
     resolveLivingHeroExplorers,
 } from './hauntScenarioReadModel';
@@ -44,6 +47,29 @@ export function createBetrayalCrimsonJackTraitorVictoryResult(core: BetrayalCore
             eventsDrawn: countDrawnCards(core, 'event'),
         },
     };
+}
+
+export function resolveEventHauntDefeat(core: BetrayalCore): BetrayalEndgameResult | null {
+    if (core.phase !== 'haunt') return null;
+    if (core.recentRoll?.kind === 'deathPrevention') {
+        core.scenarioRuntime.pendingEventDeathOutcome = true;
+        return null;
+    }
+    if (isDustHaunt(core)) return resolveDustTraitorVictoryResult(core);
+    if (isBloodFromStoneHaunt(core)) return resolveBloodFromStoneHauntVictoryResult(core);
+    if (isMagicCameraHaunt(core)) return resolveMagicCameraTraitorVictoryResult(core);
+    if (isHelpingHandsHaunt(core)) return resolveHelpingHandsSoloVictoryResult(core);
+    const antagonist = isUponReflectionHaunt(core)
+        ? core.scenarioRuntime.uponReflection?.revealerPlayerId : core.scenarioRuntime.traitorPlayerId;
+    const livingHero = getAllExplorers(core).some((explorer) => (
+        explorer.playerId !== antagonist
+        && !core.scenarioRuntime.deadExplorerPlayerIds.includes(explorer.playerId)
+    ));
+    if (livingHero) return null;
+    if (isCrimsonJackHaunt(core)) return createBetrayalCrimsonJackTraitorVictoryResult(core);
+    if (isMummyHaunt(core)) return createMummyEndgameResult(core, 'traitor');
+    if (isUponReflectionHaunt(core)) return createUponReflectionEndgameResult(core, 'haunt');
+    return null;
 }
 
 export function createBetrayalCrimsonJackHeroVictoryResult(core: BetrayalCore): BetrayalEndgameResult {
@@ -186,9 +212,9 @@ export function resolveHelpingHandsSoloVictoryResult(core: BetrayalCore): Betray
 
 export function createUponReflectionEndgameResult(
     core: BetrayalCore,
-    outcome: 'survivors',
+    outcome: 'survivors' | 'haunt',
 ): BetrayalEndgameResult {
-    const winners = getAllExplorers(core)
+    const winners = outcome === 'haunt' ? [] : getAllExplorers(core)
         .filter((explorer) => !core.scenarioRuntime.deadExplorerPlayerIds.includes(explorer.playerId))
         .map((explorer) => explorer.playerId);
     const scenario = BETRAYAL_SCENARIO_CONFIGS[core.scenarioId];

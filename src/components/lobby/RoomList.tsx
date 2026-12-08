@@ -1,7 +1,7 @@
 import { useMemo, useState, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
-import { Eye, Lock, RefreshCw, Search } from 'lucide-react';
+import { Eye, Lock, RefreshCw, Search, X } from 'lucide-react';
 import { RoomPrimaryActions, type RoomPrimaryActionsProps } from './RoomPrimaryActions';
 import { RoomPlayerName } from './RoomPlayerName';
 import { resolveRoomExpansionLabel, resolveRoomScenarioLabel, resolveRoomScenarioPendingLabel, type RoomItem } from './roomActions';
@@ -99,6 +99,7 @@ export const RoomList = (props: RoomListProps) => {
                         ] as const).map(([key, label, count]) => (
                             <button
                                 key={key}
+                                className="platform-ui-chip"
                                 type="button"
                                 aria-pressed={statusFilter === key}
                                 onClick={() => setStatusFilter(key)}
@@ -119,10 +120,13 @@ export const RoomList = (props: RoomListProps) => {
                                 onChange={event => setRoomQuery(event.target.value)}
                             />
                         </label>
+                        {roomQuery && <button type="button" className="platform-room-refresh platform-ui-btn platform-ui-btn--surface"
+                            aria-label={t('platform.details.clearRoomSearch', { defaultValue: '清除搜索' })}
+                            onClick={() => setRoomQuery('')}><X size={14} aria-hidden="true" /></button>}
                         {onRefresh && (
                             <button
                                 type="button"
-                                className="platform-room-refresh"
+                                className="platform-room-refresh platform-ui-btn platform-ui-btn--surface"
                                 aria-label={t('platform.details.refreshRooms', { defaultValue: '刷新房间列表' })}
                                 onClick={onRefresh}
                             >
@@ -136,10 +140,10 @@ export const RoomList = (props: RoomListProps) => {
             {/* 房间列表 */}
             <div className="flex-1 overflow-y-auto space-y-2 pr-2 custom-scrollbar">
                 {connectionError ? (
-                    <div role="alert" className="flex min-h-40 flex-col items-center justify-center gap-3 rounded-[6px] border border-parchment-card-border/30 p-4 text-center text-parchment-base-text">
+                    <div role="alert" className="platform-room-list-state flex min-h-40 flex-col items-center justify-center gap-3 rounded-[6px] border border-parchment-card-border/30 p-4 text-center text-parchment-base-text">
                         <p>{t('error.serviceUnavailable.title')}</p>
                         {onRetryConnection && <button type="button" onClick={onRetryConnection}
-                            className="rounded border border-parchment-brown px-4 py-2 font-bold hover:bg-parchment-base-bg focus-visible:outline focus-visible:outline-2">
+                            className="platform-ui-btn platform-ui-btn--surface rounded border border-parchment-brown px-4 py-2 font-bold hover:bg-parchment-base-bg focus-visible:outline focus-visible:outline-2">
                             {t('platform.retry')}
                         </button>}
                     </div>
@@ -147,7 +151,7 @@ export const RoomList = (props: RoomListProps) => {
                     <div
                         role="status"
                         aria-live="polite"
-                        className="flex h-40 flex-col items-center justify-center gap-3 rounded-[6px] border border-dashed border-parchment-card-border/30 bg-parchment-base-bg/35"
+                        className="platform-room-list-state flex h-40 flex-col items-center justify-center gap-3 rounded-[6px] border border-dashed border-parchment-card-border/30 bg-parchment-base-bg/35"
                     >
                         <div className="h-8 w-8 animate-spin rounded-full border-2 border-parchment-brown/20 border-t-parchment-brown" />
                         <p className="text-xs italic tracking-wider text-parchment-light-text">
@@ -316,7 +320,7 @@ export const RoomList = (props: RoomListProps) => {
                                             onSpectate?.(room.matchID);
                                         }}
                                         className={enableFilters
-                                            ? "platform-room-spectate-btn"
+                                            ? "platform-room-spectate-btn platform-ui-btn platform-ui-btn--surface"
                                             : "inline-flex h-11 w-11 items-center justify-center p-0 rounded-[4px] text-parchment-light-text hover:text-parchment-base-text hover:bg-parchment-base-bg transition-all cursor-pointer border border-parchment-card-border/30"}
                                         title={t('actions.spectate')}
                                         aria-label={t('actions.spectate')}
@@ -341,7 +345,7 @@ export const RoomList = (props: RoomListProps) => {
                                         onClick={() => onJoinRequest(room.matchID, room.gameName)}
                                         disabled={(room.isFull && !room.canReconnect) || (room.isEmptyRoom && !room.isOwnerRoom)}
                                         className={clsx(
-                                            "px-3 py-1.5 rounded-[4px] text-[10px] font-bold transition-all cursor-pointer uppercase tracking-wider",
+                                            "platform-ui-btn platform-ui-btn--surface px-3 py-1.5 rounded-[4px] text-[10px] font-bold transition-all cursor-pointer uppercase tracking-wider",
                                             room.canReconnect
                                                 ? "bg-[#c0a080] text-white hover:bg-[#a08060]"
                                                 : (room.isFull || (room.isEmptyRoom && !room.isOwnerRoom))

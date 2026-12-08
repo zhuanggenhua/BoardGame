@@ -75,7 +75,7 @@ async function expectSceneMove(page: Page, grid: ReturnType<Page['getByTestId']>
 
 test('人物模型请求失败时保留三维对象和可操作入口', async ({ page, context }) => {
     test.setTimeout(180000);
-    await context.route('**/betrayal-models/isa-valencia.glb', route => route.abort());
+    await context.route('**/betrayal/models/isa-valencia.glb*', route => route.abort());
     const { grid } = await openMatch(page, context, true, 2);
     await expect(grid.getByRole('alert')).toContainText('棋子模型加载失败');
     await expect(grid.getByRole('button', { name: '重新加载' })).toBeVisible();
@@ -83,7 +83,7 @@ test('人物模型请求失败时保留三维对象和可操作入口', async ({
     await clickBetrayalSceneFigure(figure);
     await expect(figure).toHaveAttribute('data-three-model', '');
     await saveScreenshot(page, `${staging}/模型加载失败.png`);
-    await context.unroute('**/betrayal-models/isa-valencia.glb');
+    await context.unroute('**/betrayal/models/isa-valencia.glb*');
     await grid.getByRole('button', { name: '重新加载' }).click();
     await expect(grid.getByRole('alert')).toHaveCount(0);
     await expect(grid).toHaveAttribute('data-visible-explorer-models', '3', { timeout: 30000 });
@@ -230,7 +230,7 @@ test.describe('手机横屏', () => {
 test('怪物模型加载失败仍可选择并移动', async ({ page, context }) => {
     test.setTimeout(180000);
     await initBetrayalContext(context);
-    await context.route('**/betrayal-models/monster-mummy.glb', route => route.abort());
+    await context.route('**/betrayal/models/monster-mummy.glb*', route => route.abort());
     let core = createMummyMonsterMoveReadyTutorialCore();
     const mummyId = core.scenarioRuntime.mummy!.mummyMonsterId;
     core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_MONSTER_TURN_START, core.currentPlayer, { monsterId: mummyId });

@@ -1,0 +1,6 @@
+{
+  "title": "无双对决",
+  "phases": { "configure": "准备", "playing": "对决中", "gameover": "对局结束" },
+  "actionLog": { "heroSelected": "选择了英雄", "configUpdated": "更新了对局设置", "matchStarted": "开始了对局", "choiceApplied": "完成了一次选择", "resigned": "认输" },
+  "tutorial": { "steps": { "opening": "认识你的英雄和手牌。", "maneuver": "执行机动。", "movement": "移动你的角色。", "attack": "选择攻击牌与目标。", "defense": "选择防御牌。" } }
+}

@@ -1,0 +1,443 @@
+{
+  "id": "Marmoreal",
+  "spaces": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31
+  ],
+  "lines": [
+    [
+      1,
+      2
+    ],
+    [
+      1,
+      21
+    ],
+    [
+      2,
+      3
+    ],
+    [
+      3,
+      4
+    ],
+    [
+      3,
+      31
+    ],
+    [
+      4,
+      5
+    ],
+    [
+      5,
+      6
+    ],
+    [
+      6,
+      7
+    ],
+    [
+      7,
+      8
+    ],
+    [
+      7,
+      29
+    ],
+    [
+      8,
+      9
+    ],
+    [
+      9,
+      10
+    ],
+    [
+      9,
+      18
+    ],
+    [
+      10,
+      11
+    ],
+    [
+      11,
+      12
+    ],
+    [
+      12,
+      13
+    ],
+    [
+      12,
+      26
+    ],
+    [
+      13,
+      14
+    ],
+    [
+      13,
+      26
+    ],
+    [
+      14,
+      15
+    ],
+    [
+      15,
+      16
+    ],
+    [
+      15,
+      19
+    ],
+    [
+      16,
+      17
+    ],
+    [
+      17,
+      18
+    ],
+    [
+      19,
+      20
+    ],
+    [
+      20,
+      21
+    ],
+    [
+      20,
+      23
+    ],
+    [
+      21,
+      22
+    ],
+    [
+      22,
+      23
+    ],
+    [
+      22,
+      24
+    ],
+    [
+      23,
+      24
+    ],
+    [
+      23,
+      25
+    ],
+    [
+      24,
+      25
+    ],
+    [
+      24,
+      31
+    ],
+    [
+      25,
+      26
+    ],
+    [
+      26,
+      27
+    ],
+    [
+      27,
+      28
+    ],
+    [
+      27,
+      30
+    ],
+    [
+      28,
+      29
+    ],
+    [
+      28,
+      30
+    ],
+    [
+      29,
+      30
+    ],
+    [
+      30,
+      31
+    ]
+  ],
+  "zones": [
+    {
+      "index": 1,
+      "zones": [
+        "Gray"
+      ]
+    },
+    {
+      "index": 2,
+      "zones": [
+        "Gray"
+      ]
+    },
+    {
+      "index": 3,
+      "zones": [
+        "Gray",
+        "Blue",
+        "Green"
+      ]
+    },
+    {
+      "index": 4,
+      "zones": [
+        "Gray"
+      ]
+    },
+    {
+      "index": 5,
+      "zones": [
+        "Gray"
+      ]
+    },
+    {
+      "index": 6,
+      "zones": [
+        "Gray",
+        "Yellow"
+      ]
+    },
+    {
+      "index": 7,
+      "zones": [
+        "Yellow",
+        "Red",
+        "Green"
+      ]
+    },
+    {
+      "index": 8,
+      "zones": [
+        "Yellow",
+        "Red"
+      ]
+    },
+    {
+      "index": 9,
+      "zones": [
+        "Yellow",
+        "Red"
+      ]
+    },
+    {
+      "index": 10,
+      "zones": [
+        "Brown"
+      ]
+    },
+    {
+      "index": 11,
+      "zones": [
+        "Brown"
+      ]
+    },
+    {
+      "index": 12,
+      "zones": [
+        "Brown",
+        "Purple"
+      ]
+    },
+    {
+      "index": 13,
+      "zones": [
+        "Brown",
+        "Purple"
+      ]
+    },
+    {
+      "index": 14,
+      "zones": [
+        "Brown",
+        "Violet"
+      ]
+    },
+    {
+      "index": 15,
+      "zones": [
+        "Violet"
+      ]
+    },
+    {
+      "index": 16,
+      "zones": [
+        "Brown",
+        "Blue",
+        "Green"
+      ]
+    },
+    {
+      "index": 17,
+      "zones": [
+        "Brown",
+        "Blue",
+        "Green"
+      ]
+    },
+    {
+      "index": 18,
+      "zones": [
+        "Red"
+      ]
+    },
+    {
+      "index": 19,
+      "zones": [
+        "Violet"
+      ]
+    },
+    {
+      "index": 20,
+      "zones": [
+        "Violet",
+        "Blue"
+      ]
+    },
+    {
+      "index": 21,
+      "zones": [
+        "Blue"
+      ]
+    },
+    {
+      "index": 22,
+      "zones": [
+        "Blue",
+        "Green"
+      ]
+    },
+    {
+      "index": 23,
+      "zones": [
+        "Blue",
+        "Green"
+      ]
+    },
+    {
+      "index": 24,
+      "zones": [
+        "Blue",
+        "Green"
+      ]
+    },
+    {
+      "index": 25,
+      "zones": [
+        "Purple",
+        "Blue",
+        "Green"
+      ]
+    },
+    {
+      "index": 26,
+      "zones": [
+        "Purple",
+        "Blue",
+        "Green"
+      ]
+    },
+    {
+      "index": 27,
+      "zones": [
+        "Purple",
+        "Blue",
+        "Green"
+      ]
+    },
+    {
+      "index": 28,
+      "zones": [
+        "Blue",
+        "Green"
+      ]
+    },
+    {
+      "index": 29,
+      "zones": [
+        "Yellow",
+        "Green"
+      ]
+    },
+    {
+      "index": 30,
+      "zones": [
+        "Blue",
+        "Green"
+      ]
+    },
+    {
+      "index": 31,
+      "zones": [
+        "Blue",
+        "Green"
+      ]
+    }
+  ],
+  "explicitStartPlayer": [
+    {
+      "index": 4,
+      "startPlayer": 3
+    },
+    {
+      "index": 8,
+      "startPlayer": 1
+    },
+    {
+      "index": 14,
+      "startPlayer": 2
+    },
+    {
+      "index": 22,
+      "startPlayer": 4
+    }
+  ],
+  "evidenceSha256": "1ce5a5201ca8622bd4a95aabfcb8a36d986f60f4a4064deb7deaf5d2a41dbdcc",
+  "zoneEvidenceSha256": "97fb7835648c4eb182844478d73fdf3dc2407f9ac123abd964c93a818a1e158d",
+  "startEvidenceSha256": "ff9b993faf6c78d60b400d4c816236bb31d629efc30c0cce83d68fadb18d105b"
+}

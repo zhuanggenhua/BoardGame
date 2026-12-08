@@ -2,7 +2,7 @@ import { afterFateLocationResolved, fateResidualDeploymentRewards, isFateFieldAt
 import { prepareFatePostBattleEvents } from './postBattleChoice';
 import { resolveFateAbilitySource, fateAbilityUsageKey } from './abilitySource';
 import { reduceFateRound } from './roundLifecycle';
-import { applyFateBattleScoreAdjustment, fateExcaliburWasInvoked, fateLocationResults } from './battleAwards';
+import { applyFateBattleScoreAdjustment, buildFatePublicLocationSnapshot, fateExcaliburWasInvoked, fateLocationResults } from './battleAwards';
 import {nextFateDeploymentSlot,fateDeploymentManaGain,fateOccupiedDeploymentSlots} from './deployment';
 import {hasFateSpecialAttack,resolveFateAttack,resolveFateAttackConfirmation,selectedFateAttackCost} from './attackSelection';
 import { fatePreBattleDefeatEvents } from './preBattleEffects';
@@ -11,7 +11,7 @@ import { calculateFatePower } from './power';
 import type { RandomFn, MatchState } from '../../../engine/types';
 import { FATE_MASTER_BY_ID, FATE_SERVANT_BY_ID } from '../data';
 import { FATE_BATTLE_LOCATION_ORDER } from './types';
-import type { FateDominationCommand, FateDominationCore, FateDominationEvent, LocationId, PlayerState } from './types';
+import type { BattleResult, FateDominationCommand, FateDominationCore, FateDominationEvent, LocationId, PlayerState } from './types';
 import { resolveFateMovement } from './movement';
 import { executeFateAbility, resolveFatePlayerAbility } from './abilityRegistry';
 import { fateCopyCandidates, hasLancelotPassiveNoExternalReveal } from './copyEffects';
@@ -194,7 +194,14 @@ export function execute(state: MatchState<FateDominationCore>, command: FateDomi
                 const player = core.players[result.playerId];
                 return player.isRevealed && fateExcaliburWasInvoked(player);
             }).map(result => result.playerId);
-            const events: FateDominationEvent[] = [{ type: 'LOCATION_RESOLVED', payload: { locationId, results, noblePlayerIds }, ...meta }];
+            const events: FateDominationEvent[] = [{
+                type: 'LOCATION_RESOLVED',
+                payload: {
+                    locationId, results, noblePlayerIds, round: core.round, frameId: core.battleResolution?.frameId,
+                    snapshot: buildFatePublicLocationSnapshot(core, locationId, results),
+                },
+                ...meta,
+            }];
             const projectedResults = [...core.resolvedResults, ...results];
             const resolvedCount = core.resolvedLocations.includes(locationId)
                 ? core.resolvedLocations.length
@@ -210,7 +217,8 @@ export function execute(state: MatchState<FateDominationCore>, command: FateDomi
                 const initialHandAlreadyDealt = (core.initialAttackHandDealtPlayerIds ?? []).includes(command.playerId)
                     || (Array.isArray(player?.hand) && player.hand.length > 0);
                 if (!initialHandAlreadyDealt) {
-                    const identities = command.payload?.identities ?? resolveAvailableFateIdentities(core, command.playerId);
+                    const identities = command.payload?.identities ?? resolveAvailableFateIdentities(core, command.playerId, state.sys?.undo?.aiSeatIds);
+                    if (!identities.masterId || !identities.servantId) throw new Error('Fate preparation reached execute without available identities');
                     if (identities.masterId !== player.masterId)
                         events.push({ type: 'MASTER_SELECTED', payload: { playerId: command.playerId, masterId: identities.masterId }, ...meta });
                     if (identities.servantId !== player.servantId)
@@ -228,15 +236,55 @@ export function execute(state: MatchState<FateDominationCore>, command: FateDomi
             }
             if (core.phase === 'battle') {
                 if (!core.battleResolution) {
-                    return [{
-                        type: 'FATE_BATTLE_RESOLUTION_STARTED',
-                        payload: {
-                            frameId: `fate:battle:${core.round}`,
+                    const frameId = `fate:battle:${core.round}`;
+                    const locationEvents: FateDominationEvent[] = [];
+                    const allResults: BattleResult[] = [...core.resolvedResults];
+                    for (const locationId of FATE_BATTLE_LOCATION_ORDER) {
+                        if (core.resolvedLocations.includes(locationId)) continue;
+                        const results = fateLocationResults(core, locationId);
+                        const noblePlayerIds = results.filter(result => {
+                            const player = core.players[result.playerId];
+                            return player.isRevealed && fateExcaliburWasInvoked(player);
+                        }).map(result => result.playerId);
+                        allResults.push(...results);
+                        locationEvents.push({
+                            type: 'LOCATION_RESOLVED',
+                            payload: {
+                                locationId,
+                                results,
+                                noblePlayerIds,
+                                round: core.round,
+                                frameId,
+                                snapshot: buildFatePublicLocationSnapshot(core, locationId, results),
+                            },
+                            ...meta,
+                        });
+                    }
+                    const battleCore: FateDominationCore = {
+                        ...core,
+                        battleResolution: {
+                            frameId,
                             round: core.round,
                             locationIds: [...FATE_BATTLE_LOCATION_ORDER],
+                            resolvedLocationIds: [...FATE_BATTLE_LOCATION_ORDER],
+                            step: 'awards',
                         },
-                        ...meta,
-                    }];
+                        resolvedLocations: [...FATE_BATTLE_LOCATION_ORDER],
+                        resolvedResults: allResults,
+                    };
+                    return [
+                        {
+                            type: 'FATE_BATTLE_RESOLUTION_STARTED',
+                            payload: {
+                                frameId,
+                                round: core.round,
+                                locationIds: [...FATE_BATTLE_LOCATION_ORDER],
+                            },
+                            ...meta,
+                        },
+                        ...locationEvents,
+                        ...prepareFatePostBattleEvents(battleCore, allResults, random, meta),
+                    ];
                 }
                 if (core.battleResolution.step !== 'awards') return [];
                 return prepareFatePostBattleEvents(core,core.resolvedResults,random,meta);
@@ -269,7 +317,29 @@ export function reduce(state: FateDominationCore, event: FateDominationEvent): F
                     : player.revealedSkillIds,
             } } };
         }
-        case 'MASTER_SELECTED': { const player = state.players[event.payload.playerId]; const master = FATE_MASTER_BY_ID[event.payload.masterId]; if (!master) return state; const skills = [...(master.skills ?? []), ...(FATE_SERVANT_BY_ID[player.servantId]?.skillCards ?? [])].map((skill, index) => ({ ...skill, id: `${skill.id ?? skill.name}:${index}` })); return { ...state, players: { ...state.players, [event.payload.playerId]: { ...player, masterId: event.payload.masterId, mana: capFateMana(master.id, (master.initMana ?? 4) + state.situation.printedMana), commandSpells: master.initialCommandSpells ?? 3, skills, activeSkills: [] } } }; }
+        case 'MASTER_SELECTED': {
+            const player = state.players[event.payload.playerId];
+            const master = FATE_MASTER_BY_ID[event.payload.masterId];
+            if (!master) return state;
+            const skills = [...(master.skills ?? []), ...(FATE_SERVANT_BY_ID[player.servantId]?.skillCards ?? [])]
+                .map((skill, index) => ({ ...skill, id: `${skill.id ?? skill.name}:${index}` }));
+            return {
+                ...state,
+                players: {
+                    ...state.players,
+                    [player.id]: {
+                        ...player,
+                        masterId: master.id,
+                        manualIdentitySelection: event.sourceCommandType === 'SELECT_MASTER'
+                            ? { ...player.manualIdentitySelection, masterId: true } : player.manualIdentitySelection,
+                        mana: capFateMana(master.id, (master.initMana ?? 4) + state.situation.printedMana),
+                        commandSpells: master.initialCommandSpells ?? 3,
+                        skills,
+                        activeSkills: [],
+                    },
+                },
+            };
+        }
         case 'SERVANT_SELECTED': {
             const player = state.players[event.payload.playerId];
             const servant = FATE_SERVANT_BY_ID[event.payload.servantId];
@@ -287,6 +357,8 @@ export function reduce(state: FateDominationCore, event: FateDominationEvent): F
                     [event.payload.playerId]: {
                         ...player,
                         servantId: event.payload.servantId,
+                        manualIdentitySelection: !hasLegacyDeck && event.sourceCommandType === 'SELECT_SERVANT'
+                            ? { ...player.manualIdentitySelection, servantId: true } : player.manualIdentitySelection,
                         hand: hasLegacyDeck ? deck.slice(0, FATE_DEFAULT_HAND_LIMIT) : [],
                         deck: hasLegacyDeck ? deck.slice(FATE_DEFAULT_HAND_LIMIT) : deck,
                         skills,
@@ -308,6 +380,7 @@ export function reduce(state: FateDominationCore, event: FateDominationEvent): F
                     ...state.players,
                     [player.id]: {
                         ...player,
+                        manualIdentitySelection: undefined,
                         hand: event.payload.deck.slice(0, FATE_DEFAULT_HAND_LIMIT),
                         deck: event.payload.deck.slice(FATE_DEFAULT_HAND_LIMIT),
                     },

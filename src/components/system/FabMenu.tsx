@@ -55,6 +55,7 @@ interface FabMenuProps {
     legacyOffsetStorageKey?: string;
     hudPlacement?: 'in-shell' | 'portal';
     movePanelsWithMenu?: boolean;
+    closeOnOutsideClick?: boolean;
 }
 
 const FabGroupDragContext = createContext<{
@@ -157,6 +158,7 @@ export const FabMenu = ({
     legacyOffsetStorageKey = HUD_FAB_LEGACY_OFFSET_KEY,
     hudPlacement,
     movePanelsWithMenu = false,
+    closeOnOutsideClick = false,
 }: FabMenuProps) => {
     // 响应式尺寸
     const viewport = useRuntimeViewport();
@@ -428,15 +430,16 @@ export const FabMenu = ({
             if (!isOpen) return;
             if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
                 const target = event.target as HTMLElement;
-                if (target.closest('[role="dialog"]')) return;
-                if (activeItemId === null) {
+                if (closeOnOutsideClick && target.closest('[data-fab-panel-interactive]')) return;
+                if (!closeOnOutsideClick && target.closest('[role="dialog"]')) return;
+                if (closeOnOutsideClick || activeItemId === null) {
                     setIsOpen(false);
                 }
             }
         };
         if (isOpen) document.addEventListener('mousedown', handleClickOutside);
         return () => document.removeEventListener('mousedown', handleClickOutside);
-    }, [activeItemId, isOpen]);
+    }, [activeItemId, isOpen, closeOnOutsideClick]);
 
     useEffect(() => {
         if (!fabPosition || layoutViewportWidth <= 0 || layoutViewportHeight <= 0) return;
@@ -999,7 +1002,7 @@ const Panel = ({
     const panelHeading = (
         <div data-fab-panel-heading tabIndex={isMobileSheetPanel ? -1 : 0}
             aria-label={isMobileSheetPanel ? undefined : String(t('hud.actions.movePanel', { title: item.label }))}
-            className={isMobileSheetPanel ? 'mb-2 truncate border-b border-white/10 pb-2 text-[10px] font-bold uppercase tracking-wider opacity-70' : 'mb-2 flex min-h-11 touch-none select-none items-center truncate border-b border-white/10 pb-2 text-xs font-bold tracking-wider opacity-80 cursor-grab active:cursor-grabbing'}
+            className={`${isMobileSheetPanel ? 'mb-2 truncate border-b pb-2 text-[10px] font-bold uppercase tracking-wider' : 'mb-2 flex min-h-11 touch-none select-none items-center truncate border-b pb-2 text-xs font-bold tracking-wider cursor-grab active:cursor-grabbing'} ${isPlatform ? 'border-[var(--platform-ui-control-border)]' : isMobileSheetPanel ? 'border-white/10 opacity-70' : 'border-white/10 opacity-80'}`}
             onPointerDown={event => {
                 if (isMobileSheetPanel || event.button !== 0) return;
                 if (groupDrag) {
@@ -1065,7 +1068,7 @@ const Panel = ({
         return createPortal(
             <>
                 <div
-                    className="fixed inset-0 bg-black/55 backdrop-blur-[2px]"
+                    className={`fixed inset-0 bg-black/55 ${isPlatform ? '' : 'backdrop-blur-[2px]'}`}
                     style={{ zIndex: layerZIndex.sheetBackdrop }}
                     onClick={(event) => {
                         event.stopPropagation();
@@ -1093,18 +1096,18 @@ const Panel = ({
                 >
                     <div
                         className={`
-                            overflow-hidden border shadow-2xl
+                            overflow-hidden border
                             ${isPlatform
-                                ? 'rounded-[8px] border-[#0b0c0e] border-l-[3px] border-l-[#d5ff00] bg-white text-[#0b0c0e] shadow-black/30'
+                                ? 'platform-fab-panel rounded-none border-2 border-[var(--platform-ui-frame)] bg-[var(--platform-ui-surface)] text-[var(--platform-ui-text)] shadow-[4px_4px_0_var(--platform-ui-lime)]'
                                 : isDark
-                                    ? 'rounded-[22px] border-white/10 bg-black/95 text-white shadow-black/70'
-                                    : 'rounded-[22px] border-[#d3ccba] bg-[#fcfbf9]/98 text-[#433422] shadow-[#433422]/20'}
+                                    ? 'rounded-[22px] border-white/10 bg-black/95 text-white shadow-2xl shadow-black/70'
+                                    : 'rounded-[22px] border-[#d3ccba] bg-[#fcfbf9]/98 text-[#433422] shadow-2xl shadow-[#433422]/20'}
                         `}
                         data-fab-panel-interactive="true"
                         data-testid={`fab-panel-${item.id}`}
                     >
                         <div className="px-4 pt-4">
-                            <div data-fab-panel-heading className="truncate border-b border-white/10 pb-2 text-[11px] font-bold uppercase tracking-[0.22em] opacity-70">
+                            <div data-fab-panel-heading className={`truncate border-b pb-2 text-[11px] font-bold uppercase tracking-[0.22em] ${isPlatform ? 'border-[var(--platform-ui-control-border)]' : 'border-white/10 opacity-70'}`}>
                                 {item.label}
                             </div>
                         </div>
@@ -1150,12 +1153,12 @@ const Panel = ({
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.95 }}
                     className={`
-                        absolute p-4 max-md:p-3 shadow-2xl backdrop-blur-xl border-l-[3px]
+                        absolute p-4 max-md:p-3 border-l-[3px]
                         ${isPlatform
-                            ? 'rounded-[8px] bg-white border border-[#0b0c0e] border-l-[#d5ff00] text-[#0b0c0e]'
+                            ? 'platform-fab-panel rounded-none border-2 border-[var(--platform-ui-frame)] bg-[var(--platform-ui-surface)] text-[var(--platform-ui-text)] shadow-[4px_4px_0_var(--platform-ui-lime)]'
                             : isDark
-                                ? 'rounded-xl bg-black/95 border-white/20 border-l-neon-blue text-white'
-                                : 'rounded-xl bg-[#fcfbf9]/95 border-[#d3ccba] border-l-[#8c7b64] text-[#433422]'}
+                                ? 'rounded-xl bg-black/95 border-white/20 border-l-neon-blue text-white shadow-2xl backdrop-blur-xl'
+                                : 'rounded-xl bg-[#fcfbf9]/95 border-[#d3ccba] border-l-[#8c7b64] text-[#433422] shadow-2xl backdrop-blur-xl'}
                         overflow-y-auto overflow-x-hidden custom-scrollbar
                     `}
                     style={{

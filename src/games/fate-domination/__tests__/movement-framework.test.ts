@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fateFixturePreparation } from './fixtures/openingIdentities';
 import { createReplayAdapter } from '../../../engine/adapter';
 import type { MatchState } from '../../../engine/types';
 import { FATE_ATTACK_CARDS } from '../data/cards';
@@ -19,7 +20,7 @@ const apply = (state: MatchState<FateDominationCore>, nextCommand: FateDominatio
 
 const deployedState = () => {
     let state = adapter.setup(['0', '1', '2']);
-    for (const id of state.core.turnOrder) state = apply(state, command('ADVANCE_PHASE', id, {}));
+    for (const id of state.core.turnOrder) state = apply(state, command('ADVANCE_PHASE', id, fateFixturePreparation(id)));
     state = apply(state, command('DEPLOY_MASTER', '0', { locationId: 'miyama' }));
     state = apply(state, command('ADVANCE_PHASE', '0', {}));
     state = apply(state, command('DEPLOY_MASTER', '1', { locationId: 'workshop' }));

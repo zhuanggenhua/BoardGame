@@ -6,6 +6,8 @@ import { X, ChevronLeft } from 'lucide-react';
 import { motion } from 'framer-motion';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
+import './platform-social.css';
+import { PlatformIconButton } from '../common/ui';
 import { FRIENDS_CHAT_DETAIL_CONTENT_CLASS } from './layoutContracts';
 import { GAME_FEEDBACK_NOTIFICATION_ID, SYSTEM_NOTIFICATION_ID } from './constants';
 import { useAuthModalSession } from '../../hooks/ui/useAuthModalSession';
@@ -69,13 +71,13 @@ export const FriendsChatModal = ({ isOpen, onClose, inviteData, initialFriendId 
                 style={{ height: 'min(600px, var(--modal-max-height, var(--runtime-modal-max-height)))' }}
             >
                 {/* 关闭按钮 */}
-                <button
+                <PlatformIconButton
                     onClick={onClose}
                     aria-label={t('common:close')}
                     className="platform-dialog-close absolute top-4 right-4 z-20 p-2 rounded-full bg-parchment-card-bg/80 hover:bg-parchment-base-bg transition-colors"
                 >
                     <X size={20} className="text-parchment-base-text" />
-                </button>
+                </PlatformIconButton>
 
                 {/* 左侧区域：好友列表 */}
                 <div className={clsx(
@@ -109,12 +111,13 @@ export const FriendsChatModal = ({ isOpen, onClose, inviteData, initialFriendId 
                         <>
                             {/* 移动端返回按钮 */}
                             <div className="md:hidden h-14 border-b border-parchment-card-border/30 flex items-center px-2 bg-parchment-base-bg">
-                                <button
+                                <PlatformIconButton
                                     onClick={() => setSelectedFriendId(null)}
+                                    aria-label={t('common:back')}
                                     className="p-2 hover:bg-parchment-card-border/20 rounded-full"
                                 >
                                     <ChevronLeft size={20} className="text-parchment-base-text" />
-                                </button>
+                                </PlatformIconButton>
                                 <span className="font-bold text-parchment-base-text ml-2">{t('common:back')}</span>
                             </div>
                             <div className={FRIENDS_CHAT_DETAIL_CONTENT_CLASS}>

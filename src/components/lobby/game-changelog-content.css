@@ -11,3 +11,19 @@
 .game-changelog-content pre { overflow-x: auto; padding: 8px; background: #0000000a; }
 .game-changelog-content img { max-width: 100%; height: auto; }
 .game-changelog-content blockquote { border-left: 3px solid currentColor; margin: 8px 0; padding-left: 10px; }
+
+/* Option A details: keep markdown and status text readable in both themes. */
+html[data-home-entry-style="modern"] .platform-game-details .game-changelog-item {
+    border-color: var(--platform-ui-control-border);
+    border-radius: 0;
+    color: var(--platform-ui-text);
+    background: var(--platform-ui-surface);
+}
+html[data-home-entry-style="modern"] .platform-game-details .game-changelog-item h4,
+html[data-home-entry-style="modern"] .platform-game-details .game-changelog-body { color: var(--platform-ui-text); }
+html[data-home-entry-style="modern"] .platform-game-details :is(.game-changelog-date, .game-changelog-state p) { color: var(--platform-ui-muted); font-style: normal; }
+html[data-home-entry-style="modern"] .platform-game-details .game-changelog-state { border-color: var(--platform-ui-control-border); border-radius: 0; background: var(--platform-ui-surface); }
+html[data-home-entry-style="modern"] .platform-game-details .game-changelog-state .animate-spin { border-color: var(--platform-ui-control-border); border-top-color: var(--platform-ui-text); }
+html[data-home-entry-style="modern"] .platform-game-details :is(.game-changelog-version, .game-changelog-pinned) { border: 1px solid var(--platform-ui-control-border); border-radius: 0; color: var(--platform-ui-text); background: var(--platform-ui-input); }
+html[data-home-entry-style="modern"] .platform-game-details .game-changelog-content :is(pre, code) { color: var(--platform-ui-text); background: var(--platform-ui-input); }
+html[data-home-entry-style="modern"] .platform-game-details .game-changelog-pinned { background:var(--platform-ui-lime); color:var(--platform-ui-ink); border-color:var(--platform-ui-frame); }

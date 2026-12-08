@@ -1,0 +1,52 @@
+{
+  "MrHyde": {
+    "duration": 2.0,
+    "trigger": 0.0166666675,
+    "prefab": "K_Defeat_MrHyde"
+  },
+  "Sidekick": {
+    "duration": 1.01666665,
+    "trigger": 0.0166666675,
+    "prefab": "K_Defeat_Sidekick"
+  },
+  "Bigfoot": {
+    "duration": 3.75,
+    "trigger": 0.0166666675,
+    "prefab": "K_Defeat_Bigfoot"
+  },
+  "Dracula": {
+    "duration": 3.08333325,
+    "trigger": 0.0166666675,
+    "prefab": "K_Defeat_Dracula"
+  },
+  "DrJekyll": {
+    "duration": 2.0,
+    "trigger": 0.0166666675,
+    "prefab": "K_Defeat_DrJekyll"
+  },
+  "default": {
+    "duration": 3.25,
+    "trigger": 0.0166666675,
+    "prefab": "K_Defeat"
+  },
+  "BruceLee": {
+    "duration": 3.76666665,
+    "trigger": 0.0166666675,
+    "prefab": "K_Defeat_BruceLee"
+  },
+  "LittleRed": {
+    "duration": 2.75,
+    "trigger": 0.0166666675,
+    "prefab": "K_Defeat_LittleRed"
+  },
+  "Beowulf": {
+    "duration": 2.75,
+    "trigger": 0.0166666675,
+    "prefab": "K_Defeat_Beowulf"
+  },
+  "Alice": {
+    "duration": 2.0,
+    "trigger": 0.0166666675,
+    "prefab": "K_Defeat_Alice"
+  }
+}

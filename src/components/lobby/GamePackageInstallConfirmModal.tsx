@@ -23,7 +23,7 @@ interface GamePackageInstallConfirmModalProps {
     onCancel: () => void | Promise<void>;
     isLoading?: boolean;
     closeOnBackdrop?: boolean;
-    visualStyle?: 'default' | 'home-v2';
+    visualStyle?: 'default' | 'home-v2' | 'platform';
 }
 
 export const GamePackageInstallConfirmModal = ({
@@ -43,7 +43,8 @@ export const GamePackageInstallConfirmModal = ({
     visualStyle = 'default',
 }: GamePackageInstallConfirmModalProps) => {
     const { t } = useTranslation('lobby');
-    const isHomeV2Style = visualStyle === 'home-v2';
+    const isPlatformStyle = visualStyle === 'platform';
+    const isHomeV2Style = visualStyle === 'home-v2' || isPlatformStyle;
     const sizeUnknownLabel = t('packageManager.sizeUnknown');
     const packageItems = [
         {
@@ -119,7 +120,7 @@ export const GamePackageInstallConfirmModal = ({
             onClose={onClose}
             closeOnBackdrop={closeOnBackdrop}
             visualStyle={isHomeV2Style ? 'home-v2' : 'default'}
-            overlayClassName={isHomeV2Style ? 'bg-[rgba(24,14,8,0.58)] backdrop-blur-[1px]' : 'bg-[#2b2114]/30'}
+            overlayClassName={isPlatformStyle ? 'bg-[var(--platform-ui-scrim)]' : isHomeV2Style ? 'bg-[rgba(24,14,8,0.58)] backdrop-blur-[1px]' : 'bg-[#2b2114]/30'}
             containerClassName={isHomeV2Style ? 'p-[10px]' : 'p-4 sm:p-6'}
             containerStyle={{
                 paddingTop: isHomeV2Style ? 'max(0.5rem, env(safe-area-inset-top))' : 'max(1rem, env(safe-area-inset-top))',
@@ -130,6 +131,7 @@ export const GamePackageInstallConfirmModal = ({
         >
             <PlatformDialogShell
                 data-testid="game-details-mobile-package-install-confirm-modal"
+                data-status={state.status}
                 data-platform-dialog={isHomeV2Style ? "package-install" : undefined}
                 className={isHomeV2Style
                     ? 'pointer-events-auto max-h-[calc(var(--runtime-viewport-height,100vh)-1rem)] w-full max-w-[min(25.5rem,calc(100vw-1.25rem))] overflow-y-auto rounded-[6px] border border-[#8e6140]/54 bg-[linear-gradient(180deg,#f6dfb8_0%,#ecc797_100%)] px-[18px] py-[14px] font-serif text-[#3f2718] shadow-[0_14px_28px_rgba(40,24,13,0.30),inset_0_1px_0_rgba(255,246,225,0.72)]'
@@ -159,7 +161,7 @@ export const GamePackageInstallConfirmModal = ({
                                 {formatPackageBytes(totalBytes, sizeUnknownLabel)}
                             </p>
                         </div>
-                        <div className={isHomeV2Style ? 'rounded-[3px] border border-[#9d773f]/28 bg-[#fff9ea]/70 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.08em] text-[#7a6248]' : 'rounded-full border border-parchment-card-border/30 bg-parchment-card-bg px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-parchment-light-text'}>
+                        <div className={isHomeV2Style ? 'platform-package-mode rounded-[3px] border border-[#9d773f]/28 bg-[#fff9ea]/70 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.08em] text-[#7a6248]' : 'platform-package-mode rounded-full border border-parchment-card-border/30 bg-parchment-card-bg px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-parchment-light-text'}>
                             {t('packageManager.mode')}
                         </div>
                     </div>
@@ -225,7 +227,7 @@ export const GamePackageInstallConfirmModal = ({
                         {t('common:close')}
                     </PlatformButton>
                     {!isInstalled && (
-                        <PlatformButton variant="lime-3d"
+                        <PlatformButton variant={isInProgress && isPlatformStyle ? 'danger' : 'lime-3d'}
                             type="button"
                             onClick={() => {
                                 if (isInProgress) {

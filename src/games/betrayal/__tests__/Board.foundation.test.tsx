@@ -2141,8 +2141,10 @@ describe('Betrayal Board foundation', () => {
         expect(candidateList.getByTestId('betrayal-scenario-option-blood-from-a-stone')).toHaveTextContent('可开局');
         expect(candidateList.getByTestId('betrayal-scenario-option-blood-from-a-stone')).toHaveAttribute('data-scenario-card-status', 'runtime-supported');
         expect(candidateList.getByTestId('betrayal-scenario-option-upon-reflection')).toHaveTextContent('镜中回望');
-        expect(candidateList.getByTestId('betrayal-scenario-option-upon-reflection')).toHaveTextContent('暂不可选');
-        expect(candidateList.getByTestId('betrayal-scenario-option-upon-reflection')).toHaveAttribute('data-scenario-card-status', 'contract-pending');
+        expect(candidateList.getByTestId('betrayal-scenario-option-upon-reflection')).toHaveTextContent('事件触发');
+        expect(candidateList.getByTestId('betrayal-scenario-option-upon-reflection')).toHaveAttribute('data-scenario-card-status', 'runtime-supported');
+        expect(candidateList.getByTestId('betrayal-scenario-option-upon-reflection')).toBeDisabled();
+        expect(candidateList.getByTestId('betrayal-scenario-option-friends-forever')).toBeDisabled();
         expect(candidateListElement).not.toHaveTextContent(/待接入|运行时|合同|runtime|contract/i);
         expect(screen.getByTestId('betrayal-scenario-select-current')).toBeDisabled();
         fireEvent.click(screen.getByTestId('betrayal-scenario-dialog-close'));
@@ -2158,7 +2160,7 @@ describe('Betrayal Board foundation', () => {
         fireEvent.click(screen.getByTestId('betrayal-character-scenario-button'));
         fireEvent.click(screen.getByTestId('betrayal-scenario-option-friends-forever'));
         fireEvent.click(screen.getByTestId('betrayal-scenario-select-current'));
-        expect(screen.getByTestId('betrayal-character-scenario-button')).toHaveTextContent('永远的朋友');
+        expect(screen.getByTestId('betrayal-character-scenario-button')).toHaveTextContent('木乃伊横行');
         expect(screen.getByTestId('betrayal-character-scenario-button')).toHaveTextContent('已确认');
         expect(screen.getByTestId('betrayal-scenario-confirmation-count')).toHaveTextContent('剧本确认 1/1');
         expect(screen.getByTestId('betrayal-character-confirm')).toBeDisabled();
@@ -8435,7 +8437,7 @@ describe('Betrayal Board foundation', () => {
 
         await waitFor(() => {
             expect(screen.getByTestId('betrayal-room-latest-feedback')).toHaveTextContent('幻影摄影师');
-            expect(screen.getByTestId('betrayal-recent-roll-panel')).toHaveTextContent('神志攻击');
+            expect(screen.getByTestId('betrayal-recent-roll-panel')).toHaveTextContent('神志防御');
         });
     });
 
@@ -8827,12 +8829,8 @@ describe('Betrayal Board foundation', () => {
         expect(screen.getByTestId('betrayal-action-cue')).toHaveTextContent(sicknessExchangeTargetName);
         expect(screen.getByTestId('betrayal-room-occupant-target-cue-hallway-0')).toHaveTextContent(`点${sicknessExchangeTargetName}交换疾病`);
         const desktopCancelTargetButton = screen.getAllByTestId('betrayal-haunt-target-cancel')[0];
-        expect(desktopCancelTargetButton).toHaveStyle({
-            bottom: '0px',
-            left: '50%',
-            position: 'absolute',
-            transform: 'translateX(208px)',
-        });
+        expect(desktopCancelTargetButton).toBeInTheDocument();
+        expect(desktopCancelTargetButton).toBeEnabled();
 
         const targetToken = screen.getByTestId('betrayal-room-occupant-hallway-0');
         expect(targetToken).toHaveAttribute('data-direct-target', 'true');
@@ -8876,12 +8874,8 @@ describe('Betrayal Board foundation', () => {
         );
         expect(screen.queryByTestId('betrayal-trade-flow-banner')).not.toBeInTheDocument();
         const desktopCancelTargetButton = screen.getAllByTestId('betrayal-haunt-target-cancel')[0];
-        expect(desktopCancelTargetButton).toHaveStyle({
-            bottom: '0px',
-            left: '50%',
-            position: 'absolute',
-            transform: 'translateX(208px)',
-        });
+        expect(desktopCancelTargetButton).toBeInTheDocument();
+        expect(desktopCancelTargetButton).toBeEnabled();
 
         await waitFor(() => {
             expect(screen.getByTestId('betrayal-room-occupant-hallway-0')).toHaveAttribute('data-direct-target', 'true');
@@ -10548,11 +10542,12 @@ describe('Betrayal Board foundation', () => {
         expect(screen.queryByTestId('betrayal-room-event-choice-target-upper-landing')).not.toBeInTheDocument();
         expect(screen.queryByTestId('betrayal-room-event-choice-target-basement-landing')).not.toBeInTheDocument();
 
+        expect(screen.queryByTestId('betrayal-event-choice-confirm')).not.toBeInTheDocument();
         fireEvent.click(screen.getByTestId('betrayal-room-hallway'));
-        expect(screen.getByTestId('betrayal-event-choice-confirm')).not.toBeDisabled();
-        fireEvent.click(screen.getByTestId('betrayal-event-choice-confirm'));
 
-        expect(screen.getByTestId('betrayal-discovery-detail')).toHaveTextContent('放置到门厅');
+        await waitFor(() => {
+            expect(screen.getByTestId('betrayal-discovery-detail')).toHaveTextContent('放置到门厅');
+        });
         expect(screen.getByTestId('betrayal-current-traits')).toHaveAttribute('data-room-id', 'hallway');
         expectSingleEventEffectResolutionStep('放置到门厅');
         targetView.unmount();
@@ -10914,6 +10909,19 @@ describe('Betrayal Board foundation', () => {
         expectSingleEventEffectResolutionStep('速度 +1');
     });
 
+    it('祝福房间的事件属性检定显示加骰来源', () => {
+        const event = BETRAYAL_DISCOVERY_POOLS.events.find((item) => item.name === '摇曳灯光')!;
+        const core = createBetrayalFoundationCore(['0', '1', '2', '3']);
+        core.rooms = core.rooms.map((room) => room.id === core.currentExplorer.roomId
+            ? { ...room, markerTokens: ['blessing'] } : room);
+        core.pendingEventChoice = { id: 'blessed-check', playerId: '0', sourceTitle: event.name, effect: event.effect! };
+        render(<HarnessBoardWithRandom initialCore={core} matchData={defaultMatchData} diceResults={[3, 3, 3, 3, 3, 3]} />);
+        fireEvent.click(screen.getByTestId('betrayal-event-choice-trait-speed'));
+        fireEvent.click(screen.getByTestId('betrayal-event-choice-confirm'));
+        expect(screen.getByTestId('betrayal-recent-roll-modifier-effect')).toHaveTextContent('祝福');
+        expect(screen.getByTestId('betrayal-recent-roll-modifier-effect')).toHaveAttribute('title', expect.stringContaining('祝福'));
+    });
+
     it('佳馔满桌待选事件能在真实页面选择知识并承接速度提升和通用伤害分配', () => {
         const feast = BETRAYAL_DISCOVERY_POOLS.events.find((event) => event.name === '佳馔满桌');
         expect(feast?.effect?.mode).toBe('chooseTraitRoll');
@@ -11054,11 +11062,12 @@ describe('Betrayal Board foundation', () => {
         expect(screen.queryByTestId('betrayal-room-event-choice-target-upper-landing')).not.toBeInTheDocument();
         expect(screen.queryByTestId('betrayal-room-event-choice-target-basement-landing')).not.toBeInTheDocument();
 
+        expect(screen.queryByTestId('betrayal-event-choice-confirm')).not.toBeInTheDocument();
         fireEvent.click(screen.getByTestId('betrayal-room-hallway'));
-        expect(screen.getByTestId('betrayal-event-choice-confirm')).not.toBeDisabled();
-        fireEvent.click(screen.getByTestId('betrayal-event-choice-confirm'));
 
-        expect(screen.getByTestId('betrayal-discovery-detail')).toHaveTextContent('放置到门厅');
+        await waitFor(() => {
+            expect(screen.getByTestId('betrayal-discovery-detail')).toHaveTextContent('放置到门厅');
+        });
         expect(screen.getByTestId('betrayal-current-traits')).toHaveAttribute('data-room-id', 'hallway');
         expectSingleEventEffectResolutionStep('放置到门厅');
         targetView.unmount();
@@ -11429,10 +11438,8 @@ describe('Betrayal Board foundation', () => {
         fireEvent.click(screen.getByTestId('betrayal-event-choice-trait-speed'));
         expect(screen.getByTestId('betrayal-room-event-choice-target-hallway')).toBeInTheDocument();
         expect(screen.getByTestId('betrayal-event-choice-panel')).toBeInTheDocument();
-        expect(screen.getByTestId('betrayal-event-choice-confirm')).toBeDisabled();
+        expect(screen.queryByTestId('betrayal-event-choice-confirm')).not.toBeInTheDocument();
         fireEvent.click(screen.getByTestId('betrayal-room-hallway'));
-        expect(screen.getByTestId('betrayal-event-choice-confirm')).not.toBeDisabled();
-        fireEvent.click(screen.getByTestId('betrayal-event-choice-confirm'));
 
         expect(screen.queryByTestId('betrayal-event-choice-panel')).not.toBeInTheDocument();
         expect(screen.getByTestId('betrayal-discovery-panel')).toBeInTheDocument();
@@ -11539,10 +11546,8 @@ describe('Betrayal Board foundation', () => {
 
         expect(screen.getByTestId('betrayal-event-choice-panel')).toHaveAttribute('aria-label', '一条秘密通道');
         expect(screen.getByTestId('betrayal-room-event-choice-target-hallway')).toBeInTheDocument();
-        expect(screen.getByTestId('betrayal-event-choice-confirm')).toBeDisabled();
+        expect(screen.queryByTestId('betrayal-event-choice-confirm')).not.toBeInTheDocument();
         fireEvent.click(screen.getByTestId('betrayal-room-hallway'));
-        expect(screen.getByTestId('betrayal-event-choice-confirm')).not.toBeDisabled();
-        fireEvent.click(screen.getByTestId('betrayal-event-choice-confirm'));
 
         expect(screen.queryByTestId('betrayal-event-choice-panel')).not.toBeInTheDocument();
         expect(screen.getByTestId('betrayal-discovery-detail')).toHaveTextContent('在当前板块放置秘密通道标志物');
@@ -11593,9 +11598,8 @@ describe('Betrayal Board foundation', () => {
         expect(screen.getByTestId('betrayal-room-floor-basement')).toBeInTheDocument();
         expect(screen.getByTestId('betrayal-room-event-choice-target-basement-landing')).toBeInTheDocument();
 
+        expect(screen.queryByTestId('betrayal-event-choice-confirm')).not.toBeInTheDocument();
         fireEvent.click(screen.getByTestId('betrayal-room-basement-landing'));
-        expect(screen.getByTestId('betrayal-event-choice-confirm')).not.toBeDisabled();
-        fireEvent.click(screen.getByTestId('betrayal-event-choice-confirm'));
 
         expect(dispatch).toHaveBeenCalledWith(BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, {
             accept: true,

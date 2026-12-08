@@ -82,8 +82,8 @@ function AttackDiceFeedback({
     visibleDurationMs,
     kind,
     wallRolls,
-    sourceAnchorId,
-    targetAnchorId,
+    strikeIndex,
+    strikeCount,
 }: {
     diceResults: number[];
     diceCritical?: boolean[];
@@ -92,59 +92,43 @@ function AttackDiceFeedback({
     visibleDurationMs: number;
     kind: 'melee' | 'ranged' | 'heal';
     wallRolls?: AttackDiceGroup[];
+    strikeIndex?: number;
+    strikeCount?: number;
     sourceAnchorId?: string;
     targetAnchorId?: string;
 }) {
     const { t } = useTranslation('game-mage-wars');
     const reducedMotion = useReducedMotion() === true;
-    const contentRef = useRef<HTMLDivElement>(null);
-    const [offset, setOffset] = React.useState({ x: 0, y: 0 });
+    const [safeBox, setSafeBox] = React.useState(() => ({
+        left: 16,
+        top: 72,
+        bottom: typeof window === 'undefined' ? 600 : window.innerHeight - 12,
+        width: typeof window === 'undefined' ? 800 : window.innerWidth - 32,
+    }));
     useLayoutEffect(() => {
-        let frame = 0;
-        let currentX = 0;
-        let currentY = 0;
         const update = () => {
-            const content = contentRef.current;
-            if (!content) {
-                frame = requestAnimationFrame(update);
-                return;
-            }
-            const bounds = content.getBoundingClientRect();
-            const anchorIds = [sourceAnchorId, targetAnchorId].filter((id): id is string => Boolean(id));
-            const protectedRects = anchorIds.flatMap((id) => {
-                const escaped = id.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-                const element = document.querySelector(`[data-object-id="${escaped}"], [data-testid="mage-wars-zone-mage-entity"][data-player-id="${escaped}"]`);
-                return element ? [element.getBoundingClientRect()] : [];
-            });
-            const overlaps = (dx: number, dy: number) => protectedRects.some((rect) => bounds.left + dx < rect.right
-                && bounds.right + dx > rect.left && bounds.top + dy < rect.bottom && bounds.bottom + dy > rect.top);
-            // 入场缩放会持续改变实际屏幕矩形，每帧先把骰组收回视口。
-            const fitX = bounds.left < 12 ? 12 - bounds.left : bounds.right > window.innerWidth - 12 ? window.innerWidth - 12 - bounds.right : 0;
-            const fitY = bounds.top < 12 ? 12 - bounds.top : bounds.bottom > window.innerHeight - 12 ? window.innerHeight - 12 - bounds.bottom : 0;
-            if (Math.abs(fitX) > 1 || Math.abs(fitY) > 1) {
-                currentX += fitX;
-                currentY += fitY;
-                setOffset({ x: currentX, y: currentY });
-            } else if (protectedRects.length && overlaps(0, 0)) {
-                const left = Math.min(...protectedRects.map((rect) => rect.left)) - bounds.right - 32;
-                const right = Math.max(...protectedRects.map((rect) => rect.right)) - bounds.left + 32;
-                const top = Math.min(...protectedRects.map((rect) => rect.top)) - bounds.bottom - 32;
-                const bottom = Math.max(...protectedRects.map((rect) => rect.bottom)) - bounds.top + 32;
-                const candidates = [{ x: left, y: 0 }, { x: right, y: 0 }, { x: 0, y: top }, { x: 0, y: bottom }]
-                    .filter(({ x, y }) => bounds.left + x >= 12 && bounds.right + x <= window.innerWidth - 12
-                        && bounds.top + y >= 12 && bounds.bottom + y <= window.innerHeight - 12 && !overlaps(x, y));
-                if (candidates.length) {
-                    const best = candidates.sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))[0];
-                    currentX += best.x;
-                    currentY += best.y;
-                    setOffset({ x: currentX, y: currentY });
-                }
-            }
-            frame = requestAnimationFrame(update);
+            const arena = document.querySelector('[data-testid="mage-wars-arena-stage"]')?.getBoundingClientRect();
+            const bottomGrid = document.querySelector('[data-testid="mage-wars-bottom-viewport-grid"]')?.getBoundingClientRect();
+            const left = Math.max(16, (arena?.left ?? 16) + 8);
+            const right = Math.min(window.innerWidth - 16, (arena?.right ?? window.innerWidth - 16) - 8);
+            const top = Math.max((arena?.top ?? 60) + 12, 72);
+            const bottom = Math.min((bottomGrid?.top ?? window.innerHeight) - 12, window.innerHeight - 12);
+            setSafeBox({ left, top, bottom, width: Math.max(0, right - left) });
         };
-        frame = requestAnimationFrame(update);
-        return () => cancelAnimationFrame(frame);
-    }, [sourceAnchorId, targetAnchorId, diceResults.length]);
+        update();
+        window.addEventListener('resize', update);
+        window.addEventListener('scroll', update, true);
+        const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
+        for (const selector of ['[data-testid="mage-wars-arena-stage"]', '[data-testid="mage-wars-bottom-viewport-grid"]']) {
+            const element = document.querySelector(selector);
+            if (element) observer?.observe(element);
+        }
+        return () => {
+            window.removeEventListener('resize', update);
+            window.removeEventListener('scroll', update, true);
+            observer?.disconnect();
+        };
+    }, []);
     if (diceResults.length === 0 && effectDieResult === undefined) return null;
 
     const titleKey = wallRolls ? 'diceResult.wallPassage' : kind === 'heal'
@@ -153,6 +137,17 @@ function AttackDiceFeedback({
             ? 'diceResult.rangedAttack'
             : 'diceResult.meleeAttack';
     const resultAmount = diceResults.reduce((sum, result) => sum + result, 0);
+    const groupCount = wallRolls?.length ?? 1;
+    const columns = wallRolls ? Math.min(groupCount, safeBox.width < 500 ? 2 : 3) : 1;
+    const rows = Math.ceil(groupCount / columns);
+    const maxGroupDice = wallRolls ? Math.max(...wallRolls.map((roll) => roll.results.length), 1) : Math.max(diceResults.length, 1);
+    const safeHeight = Math.max(0, safeBox.bottom - safeBox.top);
+    const dieSize = Math.max(12, Math.min(
+        wallRolls ? 40 : 56,
+        (safeBox.width - columns * 28 - 32) / (columns * maxGroupDice),
+        (safeHeight - 64 - rows * 40) / rows,
+        (typeof window === 'undefined' ? 40 : window.innerWidth * (wallRolls ? 0.022 : 0.032)),
+    ));
     // Cobblestone stills captured mid-tumble; SW `text-red-400` + 0.8s fade
     // reads as translucent. Keep the sum fully opaque with a dark outline.
     const resultColor = kind === 'heal'
@@ -163,10 +158,14 @@ function AttackDiceFeedback({
 
     const overlay = (
         <motion.div
-            className="pointer-events-none fixed inset-0 flex items-center justify-center"
+            className="pointer-events-none fixed flex items-center justify-center"
             style={{
                 zIndex: UI_Z_INDEX.overlayRaised,
                 isolation: 'isolate',
+                left: safeBox.left,
+                width: safeBox.width,
+                top: safeBox.top,
+                height: safeHeight,
             }}
             data-testid="mage-wars-fx-attack-dice"
             data-placement="screen-center"
@@ -178,16 +177,20 @@ function AttackDiceFeedback({
             exit={{ opacity: 0, scale: 0.8, y: -20 }}
             transition={{ duration: 0.3, ease: 'easeOut' }}
         >
-            <div ref={contentRef} className="flex flex-col items-center gap-[0.8vw]" style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}>
+            <div className="flex max-h-full max-w-full flex-col items-center gap-2 rounded-xl border border-amber-300/50 bg-gradient-to-b from-stone-800/95 to-stone-950/95 px-3 py-2 shadow-[0_10px_32px_rgba(0,0,0,0.7)]"
+                style={{ '--attack-die-size': `${dieSize}px` } as React.CSSProperties}>
                 {wallRolls ? (
-                    <div className="flex max-w-[90vw] flex-wrap justify-center gap-3" data-testid="mage-wars-wall-attack-rolls">
+                    <>
+                    <div className="text-sm font-black tracking-wider text-amber-100" data-testid="mage-wars-fx-attack-dice-title">{t(titleKey)}</div>
+                    <div className="grid max-w-full gap-2" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }} data-testid="mage-wars-wall-attack-rolls">
                         {wallRolls.map((roll, index) => (
                             <div
                                 key={index}
-                                className="grid justify-items-center gap-2 rounded border border-amber-200/45 bg-stone-950/90 px-3 py-2 text-amber-100"
+                                className="grid justify-items-center gap-1 rounded border border-amber-200/45 bg-stone-950/90 px-2 py-1 text-amber-100"
                                 data-testid="mage-wars-wall-attack-roll"
                             >
-                                <div className="flex gap-2">
+                                <span className="text-xs font-bold">{index + 1}</span>
+                                <div className="flex gap-1">
                                     {roll.results.map((result, dieIndex) => (
                                         <AttackDie key={dieIndex} result={result} index={dieIndex} critical={roll.critical?.[dieIndex]} />
                                     ))}
@@ -200,13 +203,14 @@ function AttackDiceFeedback({
                             </div>
                         ))}
                     </div>
+                    </>
                 ) : <>
                 <div
                     className="text-center text-[1.3vw] font-black tracking-wider text-white"
                     style={{ textShadow: '0 0 1vw rgba(255,255,255,0.3)' }}
                     data-testid="mage-wars-fx-attack-dice-title"
                 >
-                    {t(titleKey)}
+                    {t(titleKey)}{strikeCount && strikeCount > 1 ? ` · ${(strikeIndex ?? 0) + 1} / ${strikeCount}` : ''}
                 </div>
                 <div
                     className="flex max-w-[min(90vw,42rem)] flex-wrap items-center justify-center gap-[1.2vw]"
@@ -242,6 +246,60 @@ function AttackDiceFeedback({
     if (typeof document === 'undefined') return overlay;
     return createPortal(overlay, document.body);
 }
+
+export const DefenseRollRenderer: React.FC<FxRendererProps> = ({ event, onImpact, onComplete }) => {
+    const { t } = useTranslation('game-mage-wars');
+    const reducedMotion = useReducedMotion() === true;
+    const rawResult = typeof event.params?.rawEffectDieResult === 'number' ? event.params.rawEffectDieResult : undefined;
+    const resolvedResult = typeof event.params?.effectDieResult === 'number' ? event.params.effectDieResult : rawResult;
+    const minRoll = typeof event.params?.defenseMinRoll === 'number' ? event.params.defenseMinRoll : undefined;
+    const success = event.params?.defenseSuccess === true;
+    const revealMs = reducedMotion ? 0 : MAGE_WARS_FX_TIMING.diceResultRollMs;
+    const visibleMs = Math.max(2600, revealMs + 1650);
+    useTimedImpactAndComplete(event.ctx.cell, onImpact, onComplete, revealMs, visibleMs);
+    const [safeRect, setSafeRect] = React.useState({ left: 16, width: typeof window === 'undefined' ? 800 : window.innerWidth - 32, top: 88 });
+    useLayoutEffect(() => {
+        const update = () => {
+            const bottomGrid = document.querySelector('[data-testid="mage-wars-bottom-viewport-grid"]')?.getBoundingClientRect();
+            const arena = document.querySelector('[data-testid="mage-wars-arena-stage"]')?.getBoundingClientRect();
+            const left = Math.max(16, (arena?.left ?? 16) + 8);
+            const right = Math.min(window.innerWidth - 16, (arena?.right ?? window.innerWidth - 16) - 8);
+            const top = Math.max((arena?.top ?? 60) + 12, 72);
+            const bottom = Math.min((bottomGrid?.top ?? window.innerHeight) - 12, window.innerHeight - 12);
+            setSafeRect({ left, width: Math.max(0, right - left), top: Math.max(top, top + (bottom - top) * 0.25) });
+        };
+        update();
+    }, []);
+    if (resolvedResult === undefined) return null;
+    const overlay = (
+        <motion.div
+            className="pointer-events-none fixed flex justify-center px-4"
+            style={{ left: safeRect.left, width: safeRect.width, top: safeRect.top, zIndex: UI_Z_INDEX.overlayRaised }}
+            data-testid="mage-wars-fx-defense-roll"
+            initial={{ opacity: 0, scale: 0.85 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.85 }}
+            transition={{ duration: 0.25 }}
+        >
+            <div className="flex flex-col items-center gap-2 rounded-xl border border-cyan-300/55 bg-gradient-to-b from-stone-800/95 to-stone-950/95 px-4 py-3 shadow-[0_10px_32px_rgba(0,0,0,0.7)]">
+                <div className="text-sm font-black tracking-wide text-cyan-100" data-testid="mage-wars-fx-defense-roll-title">
+                    {t('diceResult.defenseTitle', { minRoll: minRoll ?? '?' })}
+                </div>
+                <EffectDie result={rawResult ?? resolvedResult} resolvedResult={resolvedResult} />
+                <motion.div
+                    initial={{ opacity: reducedMotion ? 1 : 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ delay: revealMs / 1000, duration: 0.15 }}
+                    className={success ? 'text-sm font-black text-emerald-300' : 'text-sm font-black text-amber-300'}
+                    data-testid="mage-wars-fx-defense-roll-outcome"
+                >
+                    {t(success ? 'diceResult.defenseSuccess' : 'diceResult.defenseFail', { result: resolvedResult })}
+                </motion.div>
+            </div>
+        </motion.div>
+    );
+    return typeof document === 'undefined' ? overlay : createPortal(overlay, document.body);
+};
 
 function useStableComplete(onComplete?: () => void): () => void {
     const ref = useRef(onComplete ?? (() => undefined));
@@ -1030,6 +1088,12 @@ export const AttackImpactRenderer: React.FC<FxRendererProps> = ({
     const sourceSnapshot = readFxAnchorSnapshot(event.params?.sourceSnapshot ?? event.ctx.sourceSnapshot);
     const targetSnapshot = readFxAnchorSnapshot(event.params?.targetSnapshot ?? event.ctx.targetSnapshot);
     const wallRolls = event.params?.wallRolls as AttackDiceGroup[] | undefined;
+    const strikeIndex = typeof event.params?.strikeIndex === 'number' ? event.params.strikeIndex : undefined;
+    const strikeCount = typeof event.params?.strikeCount === 'number' ? event.params.strikeCount : undefined;
+    const onStrikeStart = event.params?.onStrikeStart;
+    useLayoutEffect(() => {
+        if (typeof onStrikeStart === 'function') onStrikeStart();
+    }, [onStrikeStart]);
     const rangeKind = event.params?.rangeKind === 'melee' || wallRolls ? 'melee' : 'ranged';
 
     const damage = (event.params?.damageAmount as number | undefined) ?? 1;
@@ -1148,6 +1212,8 @@ export const AttackImpactRenderer: React.FC<FxRendererProps> = ({
                     visibleDurationMs={visibleDurationMs}
                     kind="melee"
                     wallRolls={wallRolls}
+                    strikeIndex={strikeIndex}
+                    strikeCount={strikeCount}
                     sourceAnchorId={sourceAnchorId ?? undefined}
                     targetAnchorId={targetAnchorId ?? undefined}
                 />

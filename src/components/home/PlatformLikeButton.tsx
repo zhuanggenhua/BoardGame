@@ -1,4 +1,6 @@
 import { PlatformButton } from '../common/ui';
+import { PLATFORM_POP_SPRING } from '../common/ui/motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { useState } from 'react';
 import { ThumbsUp } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -9,6 +11,7 @@ import { getGameLikes, setGameLike } from '../../api/game-likes';
 /** 复用全局点赞查询缓存，使首页卡片与详情弹窗保持实时同步。 */
 export function PlatformLikeButton({ gameId, title, onRequireLogin }: { gameId: string; title: string; onRequireLogin?: () => void }) {
     const { user, token } = useAuth();
+    const reduced = useReducedMotion();
     const toast = useToast();
     const queryClient = useQueryClient();
     const [pending, setPending] = useState(false);
@@ -42,7 +45,14 @@ export function PlatformLikeButton({ gameId, title, onRequireLogin }: { gameId: 
         aria-label={`${liked ? '取消点赞' : '点赞'}：${title}（${count}）`}
         onClick={handleClick}
     >
-        <ThumbsUp size={15} aria-hidden="true" />
+        <motion.span
+            className="inline-flex items-center"
+            initial={false}
+            animate={reduced ? undefined : liked ? { scale: [1, 1.3, 0.92, 1], rotate: [0, -8, 4, 0] } : { scale: 1, rotate: 0 }}
+            transition={PLATFORM_POP_SPRING}
+        >
+            <ThumbsUp size={15} aria-hidden="true" />
+        </motion.span>
         <span className="platform-details-like-count">{count}</span>
     </PlatformButton>;
 }

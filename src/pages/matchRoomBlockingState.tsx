@@ -1,5 +1,7 @@
 import { LoadingScreen } from '../components/system/LoadingScreen';
 import { GameNamespaceLoadError } from '../components/system/GameNamespaceLoadError';
+import { PlatformButton } from '../components/common/ui';
+import '../components/system/platform-prematch.css';
 import { HudPortal } from '../core';
 import type {
     MatchRoomBlockingReadyState,
@@ -33,7 +35,7 @@ export const MatchRoomBlockingGate = ({
         case 'loading':
             return (
                 <HudPortal>
-                    <LoadingScreen
+                    <LoadingScreen platform
                         description={state.description}
                         progressText={state.progressText}
                     />
@@ -42,7 +44,7 @@ export const MatchRoomBlockingGate = ({
         case 'autojoin-loading':
             return (
                 <HudPortal>
-                    <LoadingScreen
+                    <LoadingScreen platform
                         description={state.description}
                         progressText={state.progressText}
                     />
@@ -50,15 +52,15 @@ export const MatchRoomBlockingGate = ({
             );
         case 'autojoin-error':
             return (
-                <div className="w-full game-page-viewport bg-black flex items-center justify-center">
-                    <div className="text-center">
-                        <div className="text-white/60 text-lg mb-4">{state.message}</div>
-                        <button
+                <div data-platform-prematch-surface="true" className="platform-prematch-page w-full game-page-viewport flex items-center justify-center">
+                    <div className="platform-prematch-card p-6 text-center">
+                        <div className="platform-prematch-muted text-lg mb-4">{state.message}</div>
+                        <PlatformButton
                             onClick={() => state.onBack()}
-                            className="px-6 py-2 bg-white/10 hover:bg-white/20 text-white rounded-lg transition-colors"
+                            className="px-6 py-2"
                         >
                             {state.backLabel}
-                        </button>
+                        </PlatformButton>
                     </div>
                 </div>
             );

@@ -86,15 +86,20 @@ const runIndexBootstrapHarness = async ({
     };
     const initialLoader = {
         style: { cssText: '' },
+        className: '',
         innerHTML: '',
+        getAttribute: vi.fn(),
         setAttribute: vi.fn(),
-        querySelector: vi.fn(),
+        querySelector: vi.fn(() => ({ addEventListener: vi.fn() })),
     };
     const documentMock = {
+        documentElement: { dataset: {}, style: {} },
+        body: { dataset: {} },
         getElementById: vi.fn((id: string) => (id === 'initial-loader' ? initialLoader : null)),
     };
     const windowMock = {
         setTimeout: vi.fn(),
+        addEventListener: vi.fn(),
     };
     const fetchMock = vi.fn(() => {
         if (fetchRejects) return Promise.reject(new Error('network down'));
@@ -109,6 +114,7 @@ const runIndexBootstrapHarness = async ({
 
     return {
         fetchMock,
+        documentMock,
         initialLoader,
         localStorageMock,
         locationMock,
@@ -309,6 +315,26 @@ describe('GamePageRescueGate helpers', () => {
 });
 
 describe('Index bootstrap missing match guard', () => {
+    it('访客公开反馈冷启动和模块加载失败都使用现代夜间主题', async () => {
+        const { documentMock, fetchMock, initialLoader, windowMock } = await runIndexBootstrapHarness({
+            pathname: '/admin/feedback',
+            initialStorage: { system_display_theme: 'night' },
+        });
+
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(documentMock.documentElement.dataset).toMatchObject({
+            homeEntryStyle: 'modern',
+            systemDisplayTheme: 'night',
+        });
+        expect(documentMock.body.dataset).toEqual(documentMock.documentElement.dataset);
+        expect(initialLoader.className).toBe('platform-initial-loader');
+        const bootstrapFailed = windowMock.addEventListener.mock.calls.find(([event]) => event === 'bg:bootstrap-failed')?.[1];
+        expect(bootstrapFailed).toBeTypeOf('function');
+        bootstrapFailed();
+        expect(initialLoader.className).toContain('platform-bootstrap-error');
+        expect(initialLoader.innerHTML).toContain('data-action="reload"');
+    });
+
     it('React 启动前确认在线房间 404 时会清理本地对局记录并返回对应大厅', async () => {
         const result = await runIndexBootstrapHarness({
             pathname: '/play/dicethrone/match/VN_Zn4ofCG2',

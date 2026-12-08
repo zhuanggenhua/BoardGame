@@ -1,0 +1,6 @@
+{
+  "title": "Unmatched",
+  "phases": { "configure": "Setup", "playing": "In progress", "gameover": "Game over" },
+  "actionLog": { "heroSelected": "selected a hero", "configUpdated": "updated the match settings", "matchStarted": "started the match", "choiceApplied": "made a choice", "resigned": "resigned" },
+  "tutorial": { "steps": { "opening": "Meet your hero and hand.", "maneuver": "Perform a maneuver.", "movement": "Move your fighters.", "attack": "Choose an attack card and target.", "defense": "Choose a defense card." } }
+}

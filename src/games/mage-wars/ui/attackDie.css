@@ -1,7 +1,6 @@
 .mage-wars-attack-die {
-    --attack-die-size: 4vw;
-    width: 4vw;
-    height: 4vw;
+    width: var(--attack-die-size, clamp(36px, 3.2vw, 56px));
+    height: var(--attack-die-size, clamp(36px, 3.2vw, 56px));
     perspective: 800px;
     overflow: visible;
 }

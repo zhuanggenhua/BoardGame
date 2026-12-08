@@ -1,5 +1,5 @@
 import React from "react";
-import { BookOpen, ChevronRight, Footprints, House, RotateCcw, Search } from "lucide-react";
+import { BookOpen, ChevronRight, Eye, EyeOff, Footprints, House, RotateCcw, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { OptimizedImage } from "../../components/common/media/OptimizedImage";
 import type { MatchPlayerInfo } from "../../engine/transport/protocol";
@@ -132,16 +132,19 @@ export function EndgameScreen({
   const endgameNarrationIdentity = `${endgameDossier.id}:${result?.outcome ?? "unknown"}:${result?.traitorPlayerId ?? "none"}`;
   const [endingNarrationOpen, setEndingNarrationOpen] =
     React.useState(true);
+  const [isCollapsed, setIsCollapsed] =
+    React.useState(false);
 
   React.useEffect(() => {
     setEndingNarrationOpen(true);
+    setIsCollapsed(false);
   }, [endgameNarrationIdentity]);
 
   React.useEffect(() => {
     if (typeof document === "undefined") {
       return undefined;
     }
-    if (!endingNarrationOpen) {
+    if (!endingNarrationOpen || isCollapsed) {
       return undefined;
     }
     const root = document.documentElement;
@@ -150,7 +153,26 @@ export function EndgameScreen({
     return () => {
       root.removeAttribute(attrName);
     };
-  }, [endingNarrationOpen]);
+  }, [endingNarrationOpen, isCollapsed]);
+
+  if (isCollapsed) {
+    return (
+      <div
+        data-testid="betrayal-endgame-collapsed-bar"
+        className="pointer-events-none fixed inset-x-0 top-3 z-[240] flex justify-end pr-[4.75rem]"
+      >
+        <button
+          type="button"
+          data-testid="endgame-overlay-expand"
+          onClick={() => setIsCollapsed(false)}
+          className="pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full border border-[#ddb774]/75 bg-[#0d1714]/92 px-4 py-2 text-xs font-bold tracking-wider text-[#f3e6c9] shadow-[0_12px_28px_rgba(0,0,0,0.48)] backdrop-blur-md transition hover:border-[#f2cf82] hover:bg-[#14231e]"
+        >
+          <Eye size={16} aria-hidden="true" />
+          <span>{t("board.endgame.showOverlay")}</span>
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -182,16 +204,28 @@ export function EndgameScreen({
             variant={endgameNarrationVariant}
             presentation="stage"
             actionSlot={
-              <button
-                type="button"
-                data-testid="betrayal-endgame-ending-continue"
-                onClick={() => setEndingNarrationOpen(false)}
-                style={{ ...REPORT_ACTION_SIZE, minWidth: "max(168px, " + REPORT_ACTION_SIZE.minWidth + ")" }}
-                className="inline-flex items-center justify-center gap-2 border border-[rgba(242,207,130,0.42)] bg-[rgba(8,10,9,0.82)] px-6 font-black uppercase tracking-[0.14em] text-[#f5e6c7] shadow-[0_16px_38px_rgba(0,0,0,0.58)] transition hover:border-[#f2cf82] hover:bg-[rgba(18,20,16,0.92)]"
-              >
-                {t("board.endgame.continueToReport")}
-                <ChevronRight size={16} aria-hidden="true" />
-              </button>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  data-testid="endgame-overlay-collapse"
+                  onClick={() => setIsCollapsed(true)}
+                  style={REPORT_ACTION_SIZE}
+                  className={REPORT_SECONDARY_ACTION_CLASS}
+                >
+                  <EyeOff style={REPORT_ACTION_ICON_STYLE} aria-hidden="true" />
+                  <span>{t("board.endgame.hideOverlay")}</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="betrayal-endgame-ending-continue"
+                  onClick={() => setEndingNarrationOpen(false)}
+                  style={{ ...REPORT_ACTION_SIZE, minWidth: "max(168px, " + REPORT_ACTION_SIZE.minWidth + ")" }}
+                  className="inline-flex items-center justify-center gap-2 border border-[rgba(242,207,130,0.42)] bg-[rgba(8,10,9,0.82)] px-6 font-black uppercase tracking-[0.14em] text-[#f5e6c7] shadow-[0_16px_38px_rgba(0,0,0,0.58)] transition hover:border-[#f2cf82] hover:bg-[rgba(18,20,16,0.92)]"
+                >
+                  {t("board.endgame.continueToReport")}
+                  <ChevronRight size={16} aria-hidden="true" />
+                </button>
+              </div>
             }
             className="h-full min-h-full w-full"
           />
@@ -577,12 +611,25 @@ export function EndgameScreen({
                   <button
                     type="button"
                     data-testid="betrayal-endgame-logs"
-                    onClick={() => setEndingNarrationOpen(true)}
+                    onClick={() => {
+                      setIsCollapsed(false);
+                      setEndingNarrationOpen(true);
+                    }}
                     style={REPORT_ACTION_SIZE}
                     className={REPORT_SECONDARY_ACTION_CLASS}
                   >
                     <BookOpen style={REPORT_ACTION_ICON_STYLE} aria-hidden="true" />
                     <span>{t("board.endgame.logs")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="endgame-overlay-collapse"
+                    onClick={() => setIsCollapsed(true)}
+                    style={REPORT_ACTION_SIZE}
+                    className={REPORT_SECONDARY_ACTION_CLASS}
+                  >
+                    <EyeOff style={REPORT_ACTION_ICON_STYLE} aria-hidden="true" />
+                    <span>{t("board.endgame.hideOverlay")}</span>
                   </button>
                 </div>
                 {rematch?.hint ? (

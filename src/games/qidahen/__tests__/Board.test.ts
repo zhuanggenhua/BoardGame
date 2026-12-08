@@ -58,7 +58,7 @@ const REQUIRED_TEST_IDS = [
     'data-testid="qidahen-raid-intent"',
     'data-testid="qidahen-post-battle-selection"',
     '<QidahenBattleReport',
-    'data-testid={`qidahen-post-battle-choice-${choice.id}`}',
+    'data-testid={`qidahen-post-battle-choice-${item.id}`}',
     'data-testid="qidahen-wheel-dispatch-selection"',
     'data-testid="qidahen-actions-zone"',
     'data-tutorial-id="qidahen-actions-zone"',
@@ -176,7 +176,8 @@ const viewportControlsSource = readFileSync(resolve(__dirname, '..', 'ui', 'MapV
 const topBarSource = readFileSync(resolve(__dirname, '..', 'ui', 'QidahenTopBar.tsx'), 'utf-8');
 const chronologyDrawerSource = readFileSync(resolve(__dirname, '..', 'ui', 'QidahenChronologyDrawer.tsx'), 'utf-8');
 const optionBLayoutSource = readFileSync(resolve(__dirname, '..', 'ui', 'hudOptionBLayout.ts'), 'utf-8');
-const combinedBoardSource = `${factionActionSource}\n${boardSource}\n${boardShellSource}\n${factionSelectionScreenSource}\n${inspectPanelSource}\n${operationBannerSource}\n${handInteractionTraySource}\n${viewportControlsSource}\n${topBarSource}\n${chronologyDrawerSource}\n${optionBLayoutSource}`;
+const postBattleReportSource = readFileSync(resolve(__dirname, '..', 'ui', 'QidahenPostBattleReportPanel.tsx'), 'utf-8');
+const combinedBoardSource = `${factionActionSource}\n${boardSource}\n${boardShellSource}\n${factionSelectionScreenSource}\n${inspectPanelSource}\n${operationBannerSource}\n${handInteractionTraySource}\n${viewportControlsSource}\n${topBarSource}\n${chronologyDrawerSource}\n${optionBLayoutSource}\n${postBattleReportSource}`;
 const cardAtlasSource = readFileSync(resolve(__dirname, '..', 'ui', 'cardAtlas.ts'), 'utf-8');
 const mapTokenSource = readFileSync(resolve(__dirname, '..', 'domain', 'mapTokens.ts'), 'utf-8');
 const typesSource = readFileSync(resolve(__dirname, '..', 'domain', 'types.ts'), 'utf-8');
@@ -655,9 +656,9 @@ describe('Qidahen Board 结构门禁', () => {
         expect(boardSource).not.toContain('const QidahenBattleRollDiceSummary');
         expect(boardSource).not.toContain('Dice3D');
         expect(boardSource).not.toContain('data-testid="dice-3d"');
-        expect(boardSource).toContain('{postBattleSelection.battleRolls && postBattleMode == null ? (');
-        expect(boardSource).toContain('<QidahenBattleReport battleRolls={postBattleSelection.battleRolls} />');
-        expect(boardSource).toContain('{postBattleSelection.summary}');
+        expect(boardSource).toContain('<QidahenPostBattleReportPanel');
+        expect(postBattleReportSource).toContain('<QidahenBattleReport battleRolls={rolls} compact />');
+        expect(postBattleReportSource).toContain('{selection.summary}');
         expect(boardSource).not.toContain("defaultValue: '{{summary}} · 幸存 {{survivingTroops}}'");
     });
 

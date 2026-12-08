@@ -47,7 +47,7 @@ describe('mage wars attack die cube net', () => {
         expect(getAttackDieSettledTransform(0)).toBe('rotateX(0deg) rotateY(0deg)');
         expect(ATTACK_DIE_SETTLED_POSE).toBe('none');
         expect(ATTACK_DIE_SETTLED_TILT).toBe('camera-front');
-        expect(getAttackDieTileUprightRotateDeg('hit1')).toBe(270);
+        expect(getAttackDieTileUprightRotateDeg('hit1')).toBe(90);
         expect(getAttackDieTileUprightRotateDeg('hit2')).toBe(0);
         expect(getAttackDieTileUprightRotateDeg('burst')).toBe(90);
         expect(getAttackDieTileUprightRotateDeg('blank')).toBe(0);

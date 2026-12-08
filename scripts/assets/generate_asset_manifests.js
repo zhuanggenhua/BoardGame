@@ -31,6 +31,7 @@ const MIME_BY_EXT = {
     mp4: 'video/mp4',
     webm: 'video/webm',
     json: 'application/json',
+    glb: 'model/gltf-binary',
 };
 
 const toPosixPath = (value) => value.split(path.sep).join('/');

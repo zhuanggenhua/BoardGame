@@ -4,6 +4,8 @@ import { fateTutorialAllows, fateTutorialExpected } from './ui/tutorialContract'
 import { fateTutorialAbilitySource, presentFateTutorial } from './ui/tutorialPresentation';
 import { FateIdentitySetup } from './ui/FateIdentitySetup';
 import { FateFgoEffects } from './ui/FateFgoEffects';
+import { FateBattlePresentation } from './ui/FateBattlePresentation';
+import { useFateBattlePresentation } from './ui/useFateBattlePresentation';
 import { UI_Z_INDEX } from '../../core/ui/zIndex';
 import { useFateDeploymentInteraction } from './ui/useFateDeploymentInteraction';
 import {useFateMapDrag} from './ui/useFateMapDrag';
@@ -37,7 +39,6 @@ import type { GameBoardProps } from '../../engine/transport/protocol';
 import type { MatchState } from '../../engine/types';
 import { UndoProvider } from '../../contexts/UndoContext';
 import { FATE_SERVANT_BY_ID } from './data';
-import { FATE_BATTLE_LOCATION_ORDER } from './domain';
 import type { FateDominationCommandMap, FateDominationCommand, FateDominationCore, LocationId } from './domain';
 import { calculateFatePower } from './domain/power';
 import { validate } from './domain/commands';
@@ -101,10 +102,23 @@ export const FateDominationBoard: React.FC<Props> = ({ G, dispatch, playerID, ma
     const [masterAbilityTip,setMasterAbilityTip]=useState(false);
     const [inspection, setInspection] = useState<Inspection | null>(null);
     const [fgoBattleAnchors, setFgoBattleAnchors] = useState<Partial<Record<LocationId, HTMLDivElement>>>({});
-    const [fgoAnimationPlaying, setFgoAnimationPlaying] = useState(false);
+    const [fgoPlayback, setFgoPlayback] = useState<{ playing: boolean; locationId: LocationId | 'noble' | null }>({
+        playing: false,
+        locationId: null,
+    });
+    const fgoAnimationPlaying = fgoPlayback.playing;
+    const handleFgoPlaybackChange = React.useCallback((playing: boolean, locationId: LocationId | 'noble' | null = null) => {
+        setFgoPlayback({ playing, locationId });
+    }, []);
     const registerFgoBattleAnchor = React.useCallback((locationId: LocationId, element: HTMLDivElement | null) => {
         setFgoBattleAnchors(current => current[locationId] === element ? current : { ...current, [locationId]: element ?? undefined });
     }, []);
+    const battlePresentation = useFateBattlePresentation(G, {
+        fgoAnimationPlaying,
+        fgoActiveLocationId: fgoPlayback.locationId,
+        enabled: !G.sys.tutorial.active && !resolveFateLayerIsolation()?.hideModal,
+    });
+    const displayCore = battlePresentation.displayCore;
     const movement = useFateMovementInteraction(attackDraft.state, actorId);
     const deployment = useFateDeploymentInteraction(attackDraft.state, actorId);
     const [usingSeal, setUsingSeal] = useState(false);
@@ -271,14 +285,11 @@ export const FateDominationBoard: React.FC<Props> = ({ G, dispatch, playerID, ma
         if(!actor?.selectedAttackIds.includes(cardId)&&G.sys.tutorial.active&&(expectedTutorialCommand?.type!=='CONFIRM_ATTACK'||(!(expectedTutorialCommand.payload.cardIds as string[]).includes(cardId)||(expectedTutorialCommand.payload.faceDownIds as string[]).includes(cardId)!==Boolean(faceDown)))){rejectTutorial();return;}
         setChariotIntent(null);setInvestigationIntent(null);setCopyIntent(null);movement.cancel();attackDraft.toggle(cardId,faceDown);
     };
-    const nextLocation = FATE_BATTLE_LOCATION_ORDER.find(id => !core.resolvedLocations.includes(id));
     const phasePrimary: FateDominationCommand = core.phase === 'action'
         ? actor?.selectedAttackIds.length
             ? { type: 'CONFIRM_ATTACK', playerId: actorId ?? '', payload: attackDraft.payload }
             : { type: 'PASS_ACTION', playerId: actorId ?? '', payload: {} }
-        : core.phase === 'battle' && core.battleResolution?.step === 'locations' && nextLocation
-            ? { type: 'RESOLVE_LOCATION', playerId: actorId ?? '', payload: { locationId: nextLocation } }
-            : { type: 'ADVANCE_PHASE', playerId: actorId ?? '', payload: {} };
+        : { type: 'ADVANCE_PHASE', playerId: actorId ?? '', payload: {} };
     const primary = phasePrimary;
     const chariotTargetIds = chariotIntent && actorId
         ? chariotTargets(actorId, chariotIntent).filter(targetCardId => fateTutorialAllows(G.sys.tutorial, 'PLAY_SKILL', { skillId: chariotIntent, targetCardId }))
@@ -303,12 +314,21 @@ export const FateDominationBoard: React.FC<Props> = ({ G, dispatch, playerID, ma
             : core.phase === 'preparation' ? t('ui.board.finishPreparation')
                 : core.phase === 'outpost'
                     ? !actor?.locationId ? t('ui.board.selectDeploymentSpace') : t('ui.board.endOutpost')
-                    : primary.type === 'RESOLVE_LOCATION' && nextLocation ? t('ui.board.resolveLocation', { location: core.battlefield[nextLocation].label })
-                        : core.phase === 'battle'
-                            ? core.battleResolution?.step === 'after-battle' ? t('ui.board.waitPostBattleChoice') : core.battleResolution ? t('ui.board.finishBattleResolution') : t('ui.board.endBattle')
-                            : t('ui.board.continue');
-    const primaryEnabled = Boolean((!isMultiplayer || isConnected!==false) && actorId && current && core.phase !== 'complete' && (ownRidingChoice ? ridingIds.length <= 3 && ridingIds.every(id=>ridingChoice!.data.options.some(option=>option.id===id)) && ridingCost <= (actor?.mana ?? -1) : !interactionBlocked && !movement.intent && !chariotIntent && !investigationIntent && !copyIntent && (primary.type==='CONFIRM_ATTACK' ? attackDraft.canConfirm : validate(attackDraft.state, primary).valid)));
+                    : core.phase === 'battle'
+                        ? core.battleResolution?.step === 'after-battle' ? t('ui.board.waitPostBattleChoice') : core.battleResolution ? t('ui.board.finishBattleResolution') : t('ui.board.endBattle')
+                        : t('ui.board.continue');
     const selectingIdentity = !G.sys.tutorial.active && core.phase === 'preparation' && core.round === 1 && Boolean(actor) && !(actorId && (core.phaseCompletedPlayerIds ?? []).includes(actorId));
+    const primaryEnabled = Boolean((!isMultiplayer || isConnected!==false) && actorId && current && core.phase !== 'complete' && (ownRidingChoice ? ridingIds.length <= 3 && ridingIds.every(id=>ridingChoice!.data.options.some(option=>option.id===id)) && ridingCost <= (actor?.mana ?? -1) : !interactionBlocked && !movement.intent && !chariotIntent && !investigationIntent && !copyIntent && (selectingIdentity || (primary.type==='CONFIRM_ATTACK' ? attackDraft.canConfirm : validate(attackDraft.state, primary).valid))));
+    const confirmIdentities = (identities: { masterId: string; servantId: string }) => {
+        if (!actorId) return;
+        const payload = { identities };
+        const result = validate(attackDraft.state, { type: 'ADVANCE_PHASE', playerId: actorId, payload });
+        if (!result.valid) {
+            reject(t(`error.${result.error}`, { defaultValue: t('feedback.unavailable') }));
+            return;
+        }
+        send('ADVANCE_PHASE', payload);
+    };
     const layerIsolation = resolveFateLayerIsolation();
     const hideModalLayer = Boolean(layerIsolation?.hideModal);
     const phaseControl = (
@@ -320,18 +340,18 @@ export const FateDominationBoard: React.FC<Props> = ({ G, dispatch, playerID, ma
    </section>
     );
     return <UndoProvider value={{ G: G as MatchState<unknown>, dispatch: send, playerID, isGameOver: core.phase === 'complete', isLocalMode: !isMultiplayer }}>
-  <div className="fd-runtime-table" {...(layerIsolation?.dataAttributes ?? {})} data-testid="fate-domination-board" data-played-count={playedCardCount} data-dragging-pawn={mapDrag.point?'true':undefined} onPointerDownCapture={mapDrag.onPointerDownCapture} onClickCapture={mapDrag.onClickCapture}>
-   {!hideModalLayer && <FateFgoEffects state={G} viewerId={actorId} battleAnchors={fgoBattleAnchors} onPlaybackChange={setFgoAnimationPlaying}/>}
+  <div className="fd-runtime-table" {...(layerIsolation?.dataAttributes ?? {})} data-testid="fate-domination-board" data-played-count={playedCardCount} data-dragging-pawn={mapDrag.point?'true':undefined} data-battle-presenting={battlePresentation.active || fgoAnimationPlaying ? 'true' : undefined} onPointerDownCapture={mapDrag.onPointerDownCapture} onClickCapture={mapDrag.onClickCapture}>
+   {!hideModalLayer && <FateFgoEffects state={G} displayCore={displayCore} viewerId={actorId} battleAnchors={fgoBattleAnchors} onPlaybackChange={handleFgoPlaybackChange}/>}
    {selectingIdentity && actor ? (!hideModalLayer ? <FateIdentitySetup key={actor.id} masterId={actor.masterId} servantId={actor.servantId}
     available={(kind,id) => kind === 'master'
       ? !fateIdentityTaken(core,actor.id,'masterId',id) && validate(attackDraft.state,{type:'SELECT_MASTER',playerId:actor.id,payload:{masterId:id}}).valid
       : validate(attackDraft.state,{type:'SELECT_SERVANT',playerId:actor.id,payload:{servantId:id}}).valid}
-    onInspect={(asset,name) => inspect(asset,name,true,'detail')} onConfirm={identities=>send('ADVANCE_PHASE',{identities})} confirmEnabled={primaryEnabled}/> : null)
+    onInspect={(asset,name) => inspect(asset,name,true,'detail')} onConfirm={confirmIdentities} confirmEnabled={primaryEnabled}/> : null)
     : <>
-   <FateMapSurface core={core} viewerId={actorId} locale={i18n.language} legalLocations={targets} canUseLocation={(id,slot)=>{const command=movement.intent?movement.commandFor(id):deployment.commandFor(id,slot);return Boolean(command&&fateTutorialAllows(G.sys.tutorial,command.type,command.payload));}} movablePlayerId={!interactionBlocked && (movement.normalAvailable||movement.intent) ? actorId : null} moving={Boolean(movement.intent && !interactionBlocked)} movementOrigin={!interactionBlocked && movement.normalAvailable ? actor?.locationId : null} onPawn={() => {if(interactionBlocked)return;setInspection(null); if(movement.intent)movement.cancel();else beginNormalMovement();}} onInspect={(asset,name) => inspect(asset,name,true,'map')} onLocation={executeLocation} onBattleAnchorChange={registerFgoBattleAnchor} chariotTargetIds={chariotTargetIds} onChariotTarget={targetCardId=>{if(!chariotIntent||!send('PLAY_SKILL',{skillId:chariotIntent,targetCardId}))return false;setChariotIntent(null);return true;}}/>
+   <FateMapSurface core={displayCore} viewerId={actorId} locale={i18n.language} legalLocations={targets} canUseLocation={(id,slot)=>{const command=movement.intent?movement.commandFor(id):deployment.commandFor(id,slot);return Boolean(command&&fateTutorialAllows(G.sys.tutorial,command.type,command.payload));}} movablePlayerId={!interactionBlocked && (movement.normalAvailable||movement.intent) ? actorId : null} moving={Boolean(movement.intent && !interactionBlocked)} movementOrigin={!interactionBlocked && movement.normalAvailable ? actor?.locationId : null} onPawn={() => {if(interactionBlocked)return;setInspection(null); if(movement.intent)movement.cancel();else beginNormalMovement();}} onInspect={(asset,name) => inspect(asset,name,true,'map')} onLocation={executeLocation} onBattleAnchorChange={registerFgoBattleAnchor} resolvingLocationId={battlePresentation.resolvingLocationId} battleStep={battlePresentation.activeStep} fgoAnimationPlaying={fgoAnimationPlaying} chariotTargetIds={chariotTargetIds} onChariotTarget={targetCardId=>{if(!chariotIntent||!send('PLAY_SKILL',{skillId:chariotIntent,targetCardId}))return false;setChariotIntent(null);return true;}}/>
    {!hideModalLayer && mapDrag.point&&actor&&createPortal(<div className="fd-pawn-drag-ghost" style={{left:mapDrag.point.x,top:mapDrag.point.y}}><OptimizedImage src={fateTokenAsset(actor.masterId)} alt=""/></div>,document.body)}
-   <header className="fd-runtime-top"><div><small>{t('brand')}</small><h1>{t('title')}</h1></div><div className="fd-runtime-round">{t('ui.board.roundNumber', { round: core.round })} <span>{t(`phases.${core.phase}`)}</span></div></header>
-   <FatePlayerRail core={core} viewerId={actorId} selectedId={selectedSeat} nameFor={nameFor} onSelect={setSelectedSeat} onDetail={id => { setInspection(null); setDetail(id); setSelectedSeat(id); }} onInspect={(asset,name) => inspect(asset,name,true,'opponent')} investigationTargets={investigationTargetIds} onInvestigateTarget={selectInvestigationTarget} copyCandidates={copyCandidates} onSelectCopyTarget={selectCopyTarget}/>
+   <header className="fd-runtime-top"><div><small>{t('brand')}</small><h1>{t('title')}</h1></div><div className={`fd-runtime-round${battlePresentation.activeStep?.kind === 'round-transition' ? ' is-round-transitioning' : ''}`}>{t('ui.board.roundNumber', { round: displayCore.round })} <span>{t(`phases.${displayCore.phase}`)}</span></div></header>
+   <FatePlayerRail core={displayCore} viewerId={actorId} selectedId={selectedSeat} nameFor={nameFor} onSelect={setSelectedSeat} onDetail={id => { setInspection(null); setDetail(id); setSelectedSeat(id); }} onInspect={(asset,name) => inspect(asset,name,true,'opponent')} investigationTargets={investigationTargetIds} onInvestigateTarget={selectInvestigationTarget} copyCandidates={copyCandidates} onSelectCopyTarget={selectCopyTarget}/>
    {actor && actorId && <FateSelfDock core={core} playerId={actorId} name={nameFor(actorId)} draftManaCost={ownRidingChoice ? ridingCost : selectedFateAttackCost(actor,core.round)} canActivateAbility={id=>abilityAvailable(actorId,id)} onActivateAbility={activateAbility} onAbilityTipChange={setMasterAbilityTip} pileInfo={pile && (pile === 'deck' || !actor.discard.length) ? `${pile === 'deck' ? '抽牌堆' : '弃牌堆'}剩余 ${pile === 'deck' ? (actor.publicView?.deckCount ?? actor.deck.length) : actor.discard.length} 张` : undefined} sealEnabled={!interactionBlocked && current && core.phase === 'action' && actor.commandSpells > 0} investigationTarget={investigationTargetIds?.includes(actorId)} onDetail={() => {if(investigationIntent){selectInvestigationTarget(actorId);return;}if(investigationChoice)return;setInspection(null);setDetail(actorId);}} onSeal={() => {if(interactionBlocked)return;setInspection(null);setChariotIntent(null);setInvestigationIntent(null);setCopyIntent(null);movement.cancel();setUsingSeal(true);}} onPile={value => {setInspection(null);setPile(previous => previous === value ? null : value);}}/>}
    {!hideModalLayer && pile === 'discard' && actor && actor.discard.length > 0 && <FateDiscardInspection cards={actor.discard} onClose={()=>setPile(null)} onInspect={(asset,name) => inspect(asset,name,true,'discard')}/>}
    {actor && <FateHandSurface round={core.round} requestedCardId={fateTutorialAbilitySource(G.sys.tutorial)} rollbackRevision={G.sys.undo.rollbackRevision} player={actor} power={visibleFatePower(core, actor.id, actorId, [...new Set([...actor.activeAttackIds, ...actor.selectedAttackIds])])} skills={skillCards(actorId!)} canSelect={attackDraft.eligible} canSelectCard={attackDraft.canSelect} onSelect={selectCard} onRejectCard={rejectCard} onReject={reject} canPlayAbility={sourceId=>abilityAvailable(actor.id,sourceId)} getCardPower={(cardId, faceDown) => visibleFateCardPower(core, actor.id, actorId, cardId, faceDown)} onPlaySkill={activateAbility} copies={core.ruleState?.copies} activeTriggerId={armyChoice?.playerId === actorId ? armyChoice.data.fateContext.skillId : chariotIntent} onCancelTrigger={() => { if (armyChoice && armyChoice.playerId === actorId) send('SYS_INTERACTION_CANCEL', { interactionId: armyChoice.id }); else setChariotIntent(null); }} copyChoice={copyIntent ? { skillId: copyIntent, candidatesById: copyCandidateMap, onSelectTarget: selectCopyTarget, onCancel: () => setCopyIntent(null) } : undefined} onInspect={(asset, name, pinned = false) => inspect(asset, name, pinned)} onDismissHoverInspection={dismissHoverInspection} shouldSuppressFocusPreview={() => suppressRestoredFocusPreview.current} ridingChoice={ownRidingChoice && ridingChoice ? {
@@ -354,7 +374,8 @@ export const FateDominationBoard: React.FC<Props> = ({ G, dispatch, playerID, ma
     </button>)}
    </section>}
    {!selectingIdentity && chariotChoice?.playerId !== actorId && investigationChoice?.playerId !== actorId && fieldChoice?.playerId !== actorId && armyChoice?.playerId !== actorId && phaseControl}
-   {!hideModalLayer && postBattleChoice && <FatePostBattleChoice rollbackRevision={G.sys.undo.rollbackRevision} interaction={postBattleChoice} viewerId={actorId} onConfirm={(interactionId,optionId)=>send('SYS_INTERACTION_RESPOND',{interactionId,optionId})}/>}
+   {!hideModalLayer && <FateBattlePresentation step={battlePresentation.activeStep} fgoAnimationPlaying={fgoAnimationPlaying} onSkip={battlePresentation.skip}/>}
+   {!hideModalLayer && !battlePresentation.active && postBattleChoice && <FatePostBattleChoice rollbackRevision={G.sys.undo.rollbackRevision} interaction={postBattleChoice} viewerId={actorId} onConfirm={(interactionId,optionId)=>send('SYS_INTERACTION_RESPOND',{interactionId,optionId})}/>}
    {!hideModalLayer && detail && <FatePlayerDetail core={core} playerId={detail} viewerId={actorId} servantBack="fate-domination/backs/servant" skillBack="fate-domination/backs/skill" onPlayer={setDetail} onClose={() => { setDetail(null); setInspection(null); }} onInspect={(asset,name) => inspect(asset,name,true,'detail')}/>}
    {!hideModalLayer && usingSeal && actorId && <FateCommandSpellChoice core={core} playerId={actorId}
     isLegal={payload => !interactionBlocked && validate(attackDraft.state, {type: 'USE_COMMAND_SPELL', playerId: actorId, payload}).valid}
@@ -370,7 +391,7 @@ export const FateDominationBoard: React.FC<Props> = ({ G, dispatch, playerID, ma
      {inspection.pinned && <button ref={inspectionCloseButton} type="button" className="fd-inspection-close" data-testid="fate-inspection-close" aria-label={`关闭${inspection.name}大图`} onClick={event => {event.stopPropagation();dismissInspection();}}><X className="board-shell-fixed-icon" size={20}/></button>}
     </div>
    </div>, document.body)}
-   {!hideModalLayer && <FateEndgame {...endgameProps} nameFor={nameFor} victoryCondition={core.gameResult?.victoryCondition}/>}
+   {!hideModalLayer && !battlePresentation.active && <FateEndgame {...endgameProps} nameFor={nameFor} victoryCondition={core.gameResult?.victoryCondition}/>}
   </div>
  </UndoProvider>;
 };

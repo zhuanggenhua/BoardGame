@@ -1,4 +1,4 @@
-import { useRef, useEffect, useState, useCallback } from 'react';
+import { useRef, useEffect, useState, useCallback, useId } from 'react';
 import { X, Github, MessageCircle, Coffee } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
@@ -6,6 +6,7 @@ import { createParticle, parseColorToRgb, type Particle } from '../common/animat
 import { useToast } from '../../contexts/ToastContext';
 import { SPONSOR_API_URL } from '../../config/server';
 import { UI_Z_INDEX } from '../../core';
+import { PlatformButton, PlatformDialogShell, PlatformIconButton } from '../common/ui';
 
 interface AboutModalProps {
     onClose: () => void;
@@ -25,9 +26,11 @@ interface SponsorItem {
 const ROW_HEIGHT = 48;
 const PAGE_SIZE = 50;
 const OVERSCAN = 6;
+const AnimatedAboutShell = motion.create(PlatformDialogShell);
 
 export const AboutModal = ({ onClose, showSponsors = true, presentation = 'modal', id }: AboutModalProps) => {
     const { t } = useTranslation('game');
+    const titleId = useId();
     const { success, error } = useToast();
     const backdropRef = useRef<HTMLDivElement>(null);
     const scrollRef = useRef<HTMLDivElement>(null);
@@ -305,7 +308,7 @@ export const AboutModal = ({ onClose, showSponsors = true, presentation = 'modal
         element.addEventListener('scroll', handleScroll);
         handleScroll();
         return () => element.removeEventListener('scroll', handleScroll);
-    }, [containerHeight, loadMoreSponsors, sponsors.length, updateStartIndex]);
+    }, [containerHeight, loadMoreSponsors, sponsorHasMore, sponsors.length, updateStartIndex]);
 
     // 自动轮播逻辑
     useEffect(() => {
@@ -358,35 +361,36 @@ export const AboutModal = ({ onClose, showSponsors = true, presentation = 'modal
             id={id}
             ref={backdropRef}
             onClick={handleBackdropClick}
-            className={presentation === 'popover' ? 'about-popover font-serif' : 'fixed inset-0 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 font-serif'}
+            className={presentation === 'popover' ? 'about-popover font-serif' : 'platform-about-backdrop fixed inset-0 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 font-serif'}
             style={presentation === 'modal' ? { zIndex: UI_Z_INDEX.modalContent } : undefined}
         >
-            <motion.div
+            <AnimatedAboutShell
                 initial={{ opacity: 0, scale: 0.95, y: 20 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 20 }}
                 className="bg-parchment-base-bg rounded-xl shadow-2xl w-full max-w-md overflow-hidden border-2 border-parchment-brown/30 flex flex-col max-h-[90vh]"
                 data-platform-dialog="about"
+                role={presentation === 'modal' ? 'dialog' : 'region'}
+                aria-modal={presentation === 'modal' || undefined}
+                aria-labelledby={titleId}
             >
-                {/* 布局规范：h-14 紧凑页眉 */}
-                <div className="relative h-14 bg-parchment-brown flex items-center justify-center overflow-hidden border-b border-parchment-gold/20 shrink-0">
-                    <div className="absolute inset-0 opacity-10 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-parchment-gold via-transparent to-transparent" />
-                    <h2 className="relative text-lg font-bold tracking-widest text-parchment-cream drop-shadow-md">{t('hud.about.title')}</h2>
-                    <button onClick={onClose} aria-label={t('common:close')} className="platform-dialog-close absolute right-4 p-2 text-parchment-cream/60 hover:text-parchment-cream transition-colors">
+                <div className="platform-about-header relative h-14 bg-parchment-brown flex items-center justify-center border-b border-parchment-gold/20 shrink-0">
+                    <h2 id={titleId} className="text-lg font-bold tracking-widest text-parchment-cream">{t('hud.about.title')}</h2>
+                    <PlatformIconButton onClick={onClose} aria-label={t('common:close')} className="platform-about-close absolute right-4 p-2 text-parchment-cream/60 hover:text-parchment-cream transition-colors">
                         <X size={18} />
-                    </button>
+                    </PlatformIconButton>
                 </div>
 
-                <div className="p-4 space-y-4 overflow-y-auto scrollbar-thin">
+                <div className="min-h-0 flex-1 p-4 space-y-4 overflow-y-auto scrollbar-thin">
                     {/* 布局规范：GitHub & QQ 双列并排 */}
                     <div className="grid grid-cols-2 gap-3">
                         <a
                             href={gitUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="flex items-center gap-3 p-3 rounded-xl bg-parchment-card-bg hover:bg-white/80 border border-parchment-brown/10 transition-all group shadow-sm"
+                            className="platform-about-action flex items-center gap-3 p-3 rounded-xl bg-parchment-card-bg hover:bg-white/80 border border-parchment-brown/10 transition-all shadow-sm"
                         >
-                            <div className="p-2 bg-parchment-base-bg rounded-lg text-parchment-base-text border border-parchment-brown/10 shrink-0">
+                            <div className="platform-about-action-icon p-2 bg-parchment-base-bg rounded-lg text-parchment-base-text border border-parchment-brown/10 shrink-0">
                                 <Github size={20} />
                             </div>
                             <div className="min-w-0">
@@ -395,22 +399,22 @@ export const AboutModal = ({ onClose, showSponsors = true, presentation = 'modal
                             </div>
                         </a>
 
-                        <button
+                        <PlatformButton
                             type="button"
                             onClick={handleCopyQq}
-                            className="flex items-center gap-3 p-3 rounded-xl bg-parchment-card-bg hover:bg-white/80 border border-parchment-brown/10 transition-all group shadow-sm text-left"
+                            className="platform-about-action flex items-center gap-3 p-3 rounded-xl bg-parchment-card-bg hover:bg-white/80 border border-parchment-brown/10 transition-all shadow-sm text-left"
                         >
-                            <div className="p-2 bg-parchment-base-bg rounded-lg text-[#0099FF] border border-parchment-brown/10 shrink-0">
+                            <div className="platform-about-action-icon p-2 bg-parchment-base-bg rounded-lg text-[#0099FF] border border-parchment-brown/10 shrink-0">
                                 <MessageCircle size={20} />
                             </div>
                             <div className="min-w-0">
                                 <h3 className="font-bold text-xs text-parchment-base-text truncate">{t('hud.about.qqTitle')}</h3>
                                 <p className="text-[10px] text-parchment-light-text truncate font-mono">{qqGroup}</p>
                             </div>
-                        </button>
+                        </PlatformButton>
                     </div>
 
-                    <details className="rounded-xl border border-parchment-brown/10 bg-parchment-card-bg p-3 text-parchment-base-text" data-testid="about-asset-credits">
+                    <details className="platform-about-credits rounded-xl border border-parchment-brown/10 bg-parchment-card-bg p-3 text-parchment-base-text" data-testid="about-asset-credits">
                         <summary className="cursor-pointer text-xs font-bold">{t('hud.about.assetCredits')}</summary>
                         <p className="mt-2 text-xs leading-relaxed">
                             {t('hud.about.betrayalCreditPrefix')}{' '}
@@ -420,7 +424,7 @@ export const AboutModal = ({ onClose, showSponsors = true, presentation = 'modal
                         </p>
                     </details>
 
-                    {showSponsors && <div className="pt-4 border-t border-parchment-brown/10 space-y-4">
+                    {showSponsors && <div className="platform-about-sponsor-section pt-4 border-t border-parchment-brown/10 space-y-4">
                         {/* Sponsor Area - Bottom */}
                         <div
                             className="platform-about-sponsors relative rounded-xl overflow-hidden border border-parchment-gold/30 bg-parchment-brown/5 shadow-inner h-40"
@@ -452,14 +456,14 @@ export const AboutModal = ({ onClose, showSponsors = true, presentation = 'modal
                                                     className="flex items-center justify-center w-full"
                                                     style={{ position: 'absolute', top: itemIndex * ROW_HEIGHT, height: ROW_HEIGHT, left: 0, right: 0 }}
                                                 >
-                                                    <div className="text-sm font-bold text-parchment-brown/80 flex items-center gap-3 bg-parchment-base-bg/60 px-4 py-1.5 rounded-full backdrop-blur-sm shadow-sm border border-parchment-gold/20 hover:bg-parchment-base-bg/90 transition-colors cursor-default max-w-max">
+                                                    <div className="platform-about-sponsor-row text-sm font-bold text-parchment-brown/80 flex items-center gap-3 bg-parchment-base-bg/60 px-4 py-1.5 rounded-full backdrop-blur-sm shadow-sm border border-parchment-gold/20 hover:bg-parchment-base-bg/90 transition-colors cursor-default max-w-max">
                                                         <div className="flex items-center gap-2">
                                                             <Coffee size={12} className="text-parchment-gold" />
                                                             <div className="flex flex-col">
                                                                 <span>{sponsor.name}</span>
                                                             </div>
                                                         </div>
-                                                        <div className="w-[1px] h-3 bg-parchment-brown/20" />
+                                                        <div className="platform-about-sponsor-divider w-[1px] h-3 bg-parchment-brown/20" />
                                                         <span className="font-mono text-parchment-gold text-xs">¥{sponsor.amount}</span>
                                                     </div>
                                                 </div>
@@ -468,18 +472,18 @@ export const AboutModal = ({ onClose, showSponsors = true, presentation = 'modal
                                     </div>
                                 )}
                                 {sponsorLoading && sponsors.length > 0 && (
-                                    <div className="absolute bottom-2 left-1/2 -translate-x-1/2 text-[10px] text-parchment-light-text/80 bg-parchment-base-bg/80 px-2 py-0.5 rounded-full">
+                                    <div className="platform-about-sponsor-loading absolute bottom-2 left-1/2 -translate-x-1/2 text-[10px] text-parchment-light-text/80 bg-parchment-base-bg/80 px-2 py-0.5 rounded-full">
                                         {t('hud.about.loadMore')}
                                     </div>
                                 )}
                             </div>
 
-                            <div className="absolute top-0 left-0 right-0 h-6 bg-gradient-to-b from-parchment-base-bg/10 to-transparent z-10 pointer-events-none" />
-                            <div className="absolute bottom-0 left-0 right-0 h-6 bg-gradient-to-t from-parchment-base-bg/10 to-transparent z-10 pointer-events-none" />
+                            <div className="platform-about-sponsor-fade absolute top-0 left-0 right-0 h-6 bg-gradient-to-b from-parchment-base-bg/10 to-transparent z-10 pointer-events-none" />
+                            <div className="platform-about-sponsor-fade absolute bottom-0 left-0 right-0 h-6 bg-gradient-to-t from-parchment-base-bg/10 to-transparent z-10 pointer-events-none" />
                         </div>
                     </div>}
                 </div>
-            </motion.div>
+            </AnimatedAboutShell>
         </div>
     );
 };

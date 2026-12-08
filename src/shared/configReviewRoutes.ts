@@ -15,6 +15,7 @@ export function getGameConfigReviewPath(gameId: string): string {
 export function isConfigReviewPath(pathname: string): boolean {
   return CONFIG_REVIEW_GAME_IDS.some((gameId) => {
     const route = getGameConfigReviewPath(gameId);
-    return pathname === route || pathname.startsWith(`${route}/`);
+    const alias = `/config-review/${gameId}`;
+    return pathname === route || pathname.startsWith(`${route}/`) || pathname === alias || pathname.startsWith(`${alias}/`);
   });
 }

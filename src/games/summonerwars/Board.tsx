@@ -1670,7 +1670,7 @@ export const SummonerWarsBoard: React.FC<Props> = ({
               />
 
               {/* 结束页面遮罩（视觉序列进行中延迟显示，确保死亡动画播完） */}
-              <EndgameOverlay {...endgameProps} isGameOver={!!isGameOver && !isVisualBusy} />
+              <EndgameOverlay {...endgameProps} isGameOver={!!isGameOver && !isVisualBusy} collapsedBarClassName="justify-end top-[max(3.75rem,calc(var(--safe-area-top,0px)+3.75rem))] px-[max(1rem,var(--safe-area-right,0px))]" />
 
               {/* 调试面板 */}
               {debugPanel}

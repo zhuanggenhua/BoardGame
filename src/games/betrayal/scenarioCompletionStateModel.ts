@@ -20,7 +20,9 @@ function resolveScenarioCompletedLog(core: BetrayalCore, result: BetrayalEndgame
             : '木乃伊完成婚礼，或所有英雄都已倒下';
     }
     if (result.hauntId === 'upon-reflection') {
-        return '英雄破除镜中诅咒，作祟揭秘者回到现实';
+        return result.outcome === 'survivors'
+            ? '英雄破除镜中诅咒，作祟揭秘者回到现实'
+            : '所有英雄倒下，被困镜中的探索者无法获救';
     }
     return BETRAYAL_SCENARIO_CONFIGS[core.scenarioId].logs.scenarioCompleted;
 }

@@ -63,8 +63,8 @@ export type BetrayalCommandMap = {
     [BETRAYAL_COMMANDS.MOVE_HELPING_HANDS_TROLL_HAND]: { monsterId?: string; roomId?: string };
     [BETRAYAL_COMMANDS.HELPING_HANDS_TROLL_HAND_ATTACK]: BetrayalHelpingHandsTrollHandAttackCommandPayload;
     [BETRAYAL_COMMANDS.END_HELPING_HANDS_MONSTER_TURN]: Record<string, never>;
-    [BETRAYAL_COMMANDS.LEARN_ABOUT_JACK]: Record<string, never>;
-    [BETRAYAL_COMMANDS.STUDY_EXORCISM]: Record<string, never>;
+    [BETRAYAL_COMMANDS.LEARN_ABOUT_JACK]: { targetPlayerId?: string };
+    [BETRAYAL_COMMANDS.STUDY_EXORCISM]: { circleFromIndex?: number };
     [BETRAYAL_COMMANDS.EXORCISE_JACK]: Record<string, never>;
     [BETRAYAL_COMMANDS.STUDY_MUMMY_NAME]: Record<string, never>;
     [BETRAYAL_COMMANDS.LEARN_MUMMY_BANISHMENT]: Record<string, never>;

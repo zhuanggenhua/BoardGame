@@ -87,7 +87,9 @@
 .fd-runtime-seal-destinations { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }.fd-runtime-seal-destinations button { padding: 10px 16px; min-height: 44px; border: 1px solid #a98c4c; }
 .fd-runtime-seal-choice footer { display: flex; justify-content: flex-end; margin-top: 20px; }.fd-runtime-seal-choice footer button { min-height: 46px; padding: 10px 30px; background: #d6bd79; color: #131a14; font-weight: 800; }
 
-.fd-self-dock { position:absolute; left:var(--fd-hud-inline); bottom:var(--fd-hud-bottom); z-index:25; width:126px; }
+.fd-self-dock { position:absolute; left:var(--fd-hud-inline); bottom:var(--fd-hud-bottom); z-index:25; width:126px; transition:transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease; }
+.fd-runtime-table[data-battle-presenting="true"] .fd-self-dock { transform:translateY(calc(100% + 40px)); opacity:0; pointer-events:none; }
+.fd-runtime-table[data-battle-presenting="true"] .fd-self-dock * { pointer-events:none; }
 .fd-self-objects { display:flex; flex-direction:column; align-items:flex-start; gap:12px; margin-bottom:10px; }
 .fd-self-piles { position:relative; display:flex; flex-direction:row; gap:8px; }
 .fd-self-piles button { display:flex; align-items:center; gap:8px; min-width:54px; min-height:40px; color:#ead9a7; background:#111a17e8; border-radius:6px; padding:6px; }

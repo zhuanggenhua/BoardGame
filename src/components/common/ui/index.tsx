@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, HTMLAttributes } from 'react';
+import type { ButtonHTMLAttributes, ComponentPropsWithRef } from 'react';
 import './platform-ui.css';
 
 type ButtonVariant = 'lime-3d' | 'lime-bevel' | 'obsidian' | 'surface' | 'ghost-dark' | 'danger';
@@ -16,6 +16,6 @@ export function PlatformIconButton({ className = '', ...props }: ButtonHTMLAttri
     return <PlatformButton variant="surface" className={`platform-ui-close ${className}`} {...props} />;
 }
 
-export function PlatformDialogShell({ className = '', ...props }: HTMLAttributes<HTMLDivElement>) {
+export function PlatformDialogShell({ className = '', ...props }: ComponentPropsWithRef<'div'>) {
     return <div className={`platform-ui-dialog ${className}`} {...props} />;
 }

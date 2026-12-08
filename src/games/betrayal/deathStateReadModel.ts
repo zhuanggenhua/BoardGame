@@ -6,6 +6,7 @@ import {
 } from './explorerReadModel';
 import { createBetrayalMonsterFromDefinition } from './domain/monsterDefinitions';
 import {
+    isCrimsonJackHaunt,
     isDustHaunt,
     resolveJackSpiritSpawnRoomId,
 } from './hauntScenarioReadModel';
@@ -205,12 +206,16 @@ export function addFeverishMonsterForPlayer(core: BetrayalCore, playerId: string
     ];
 }
 
-export function applyDustEventEffectDeathIfNeeded(core: BetrayalCore): void {
-    if (!isDustHaunt(core) || !isExplorerDead(core.currentExplorer)) {
+export function applyEventEffectDeathIfNeeded(core: BetrayalCore): void {
+    if (core.phase !== 'haunt' || !isExplorerDead(core.currentExplorer)) {
         return;
     }
-    markDeadExplorer(core, core.currentExplorer.playerId);
-    if (core.scenarioRuntime.dust?.permanentTraitorPlayerIds.includes(core.currentExplorer.playerId)) {
+    if (isCrimsonJackHaunt(core) && core.scenarioRuntime.traitorPlayerId === core.currentExplorer.playerId) {
+        releaseJackSpiritForDeadTraitor(core, core.currentExplorer.playerId, core.currentExplorer.roomId);
+    } else {
+        markDeadExplorer(core, core.currentExplorer.playerId);
+    }
+    if (isDustHaunt(core) && core.scenarioRuntime.dust?.permanentTraitorPlayerIds.includes(core.currentExplorer.playerId)) {
         addFeverishMonsterForPlayer(core, core.currentExplorer.playerId);
     }
 }

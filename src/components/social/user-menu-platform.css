@@ -7,9 +7,11 @@
 .platform-account-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .platform-account-name { max-width: 120px; overflow: hidden; text-overflow: ellipsis; font-weight: 700; color: #fff; }
 .platform-account-dot { position: absolute; right: 2px; top: 2px; width: 7px; height: 7px; border-radius: 50%; background: #ff008a; }
-.user-menu--platform [data-user-menu-panel] { width: 240px; max-width: calc(100vw - 24px); border: 2px solid #0b0c0e; border-radius: 6px; background: #fff; box-shadow: 0 14px 32px rgba(11, 12, 14, 0.24); color: #0b0c0e; }
-.user-menu--platform [data-user-menu-panel] > button { min-height: 44px; color: #0b0c0e; border-radius: 0; }
-.user-menu--platform [data-user-menu-panel] > button:hover { background: #d5ff00; }
+.user-menu--platform [data-user-menu-panel] { width: 240px; max-width: calc(100vw - 24px); border: 2px solid var(--platform-ui-frame); border-radius: 3px; background: var(--platform-ui-surface); box-shadow: var(--platform-ui-shadow); color: var(--platform-ui-text); }
+.user-menu--platform [data-user-menu-panel] > button { min-height: 44px; color: var(--platform-ui-text); border-radius: 0; }
+.user-menu--platform [data-user-menu-panel] > button:hover { background: var(--platform-ui-hover); }
+.user-menu--platform [data-user-menu-panel] > button:focus-visible { outline: 3px solid var(--platform-ui-focus); outline-offset: -3px; }
+.user-menu--platform [data-user-menu-panel] > :not(button) { border-color: var(--platform-ui-control-border); }
 @media (max-width: 1023px) {
   .platform-account-name, .platform-account-points, .platform-account-notifications > span:not(.platform-account-dot) { display: none; }
   .platform-account-trigger, .platform-account-notifications { width: 44px; padding: 6px; }

@@ -1,5 +1,6 @@
 import { AlertTriangle, Download, HardDriveDownload, LoaderCircle, RefreshCw, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { PlatformButton } from '../common/ui';
 import {
     hasUsableInstalledGamePackageVersion,
     type GamePackageCardState,
@@ -25,7 +26,7 @@ interface GameDetailsMobilePackageCardProps {
     onCollapse?: () => void;
     presentation?: 'install' | 'update-required';
     requiredAppVersion?: string;
-    visualStyle?: 'default' | 'home-v2';
+    visualStyle?: 'default' | 'home-v2' | 'platform';
     className?: string;
 }
 
@@ -155,6 +156,7 @@ export const GameDetailsMobilePackageCard = ({
     onUpdateApp,
     onRetry,
     onUninstall,
+    onCancel,
     failedActionLabel,
     onCollapse,
     presentation = 'install',
@@ -187,9 +189,11 @@ export const GameDetailsMobilePackageCard = ({
         : state.manifestSource === 'remote'
             ? t('packageManager.packageSyncCompleted')
             : t('packageManager.packageSyncFailed');
-    const showProgressAction = isInProgress && typeof onCollapse === 'function';
+    const isPlatformStyle = visualStyle === 'platform';
+    const PackageAction = isPlatformStyle ? PlatformButton : 'button';
+    const showProgressAction = isInProgress && (isPlatformStyle ? typeof onCancel === 'function' : typeof onCollapse === 'function');
     const actionHandler = showProgressAction
-        ? onCollapse
+        ? (isPlatformStyle ? onCancel : onCollapse)
         : presentation === 'update-required'
             ? (onUpdateApp ?? onInstall)
             : state.status === 'failed'
@@ -198,7 +202,7 @@ export const GameDetailsMobilePackageCard = ({
                 ? onUninstall
                 : onInstall;
     const actionLabel = showProgressAction
-        ? t('common:close')
+        ? t(isPlatformStyle ? 'packageManager.cancelAction' : 'common:close')
         : statusMeta.actionLabel;
     const badgeLabel = presentation === 'update-required'
         ? t('packageManager.updateRequiredBadge')
@@ -212,6 +216,7 @@ export const GameDetailsMobilePackageCard = ({
         <section
             data-testid="game-details-mobile-package-card"
             data-status={state.status}
+            data-platform-package-card={isPlatformStyle || undefined}
             className={[
                 isHomeV2Style
                     ? 'pointer-events-auto w-full rounded-[4px] border border-[#a5743c]/58 bg-[linear-gradient(180deg,_rgba(246,224,190,0.99)_0%,_rgba(235,203,159,0.99)_100%)] px-3 py-2 font-serif text-[#3f2718] shadow-[0_7px_14px_rgba(55,34,18,0.14),inset_0_1px_0_rgba(255,246,225,0.56)]'
@@ -329,9 +334,15 @@ export const GameDetailsMobilePackageCard = ({
                     )}
 
                     {actionLabel && (
-                        <div className={isHomeV2Style ? 'mt-2' : 'mt-3'}>
-                            <button
+                        <div className={isHomeV2Style ? 'mt-2 flex flex-wrap items-center gap-2' : 'mt-3 flex flex-wrap items-center gap-2'}>
+                            {isPlatformStyle && state.status === 'installed' && state.isUpdateAvailable && presentation !== 'update-required' && (
+                                <PlatformButton variant="lime-3d" onClick={onInstall} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold">
+                                    <Download size={13} /><span>{t('packageManager.updateAction')}</span>
+                                </PlatformButton>
+                            )}
+                            <PackageAction
                                 type="button"
+                                {...(isPlatformStyle ? { variant: isInProgress || state.status === 'installed' ? 'danger' as const : 'lime-3d' as const } : {})}
                                 onClick={actionHandler}
                                 className={[
                                     isHomeV2Style ? 'inline-flex cursor-pointer items-center gap-1.5 rounded-[2px] px-2.5 py-1.5 text-[10px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2' : 'inline-flex cursor-pointer items-center gap-2 rounded-[4px] px-3 py-1.5 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2',
@@ -354,7 +365,7 @@ export const GameDetailsMobilePackageCard = ({
                                             ? <Trash2 size={13} />
                                             : <Download size={13} />}
                                 <span>{actionLabel}</span>
-                            </button>
+                            </PackageAction>
                         </div>
                     )}
                 </div>

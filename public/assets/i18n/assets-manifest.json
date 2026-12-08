@@ -3829,6 +3829,15 @@
         }
       }
     },
+    "en/unmatched/thumbnails/compressed/cover": {
+      "variants": {
+        "webp": {
+          "sha256": "ba70243cf13ed478af6e9203700975a9234a94294196bc215a38985b2114bf3e",
+          "bytes": 65652,
+          "mime": "image/webp"
+        }
+      }
+    },
     "zh-CN/betrayal/cards/back-event": {
       "variants": {
         "png": {
@@ -25152,6 +25161,15 @@
           "sha256": "9c7b5fdee4de1c811e3fdb86db195953aba22024ba4d4794ed16fcf5dbf4bbdd",
           "bytes": 295968,
           "mime": "image/png"
+        }
+      }
+    },
+    "zh-CN/unmatched/thumbnails/compressed/cover": {
+      "variants": {
+        "webp": {
+          "sha256": "ba70243cf13ed478af6e9203700975a9234a94294196bc215a38985b2114bf3e",
+          "bytes": 65652,
+          "mime": "image/webp"
         }
       }
     }

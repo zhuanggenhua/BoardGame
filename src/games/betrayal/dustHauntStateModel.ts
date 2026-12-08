@@ -8,8 +8,10 @@ import {
     createDustSurvivorVictoryResult,
     resolveDustTraitorVictoryResult,
 } from './hauntVictoryModel';
-import { clearNextNonCombatTraitRollReplacementsForPlayer } from './possessionActionReadModel';
+import { canUseRecentRollRerollItemForRecentRoll, clearNextNonCombatTraitRollReplacementsForPlayer } from './possessionActionReadModel';
 import { BETRAYAL_TRAIT_LABEL as TRAIT_LABEL } from './possessionEffects';
+import { findExplorerByPlayerId } from './explorerReadModel';
+import { resolveRoomBlessingExtraDice } from './traitRollModel';
 import type {
     BetrayalCore,
     BetrayalEndgameResult,
@@ -34,6 +36,10 @@ export function applyBetrayalDustSearchResolvedState(
     if (!dust) {
         return { core };
     }
+    const actor = findExplorerByPlayerId(core, event.payload.playerId);
+    const totalWasReplaced = core.nextNonCombatTraitRollTotalReplacement?.playerId === event.payload.playerId;
+    const roomBlessingExtraDice = actor && !totalWasReplaced ? resolveRoomBlessingExtraDice(core, actor) : 0;
+    const dustActionBefore = { dust: cloneDustRuntimeState(dust), roomId: event.payload.roomId, swap: event.payload.swap };
     if (event.payload.success) {
         dust.researchRoomIds = Array.from(new Set([
             ...dust.researchRoomIds,
@@ -49,6 +55,9 @@ export function applyBetrayalDustSearchResolvedState(
         kind: 'hauntActionTraitCheck',
         playerId: event.payload.playerId,
         sourceTitle: '寻找解药',
+        totalWasReplaced,
+        roomBlessingExtraDice,
+        dustActionBefore,
         trait: event.payload.trait,
         rollLabel: `${TRAIT_LABEL[event.payload.trait]}检定`,
         dice: [...event.payload.dice],
@@ -58,6 +67,11 @@ export function applyBetrayalDustSearchResolvedState(
     };
     const scenarioCompletedResult = resolveDustTraitorVictoryResult(core);
     if (scenarioCompletedResult) {
+        if (actor?.inventory.some((card) => canUseRecentRollRerollItemForRecentRoll(core, actor.playerId, card.id))) {
+            dust.pendingRerollVictory = 'traitor';
+            core.recentRoll.resultMustBeAcknowledged = true;
+            return { core };
+        }
         return { core, scenarioCompletedResult };
     }
     const synced = syncCurrentExplorerProjection(core);
@@ -78,6 +92,10 @@ export function applyBetrayalDustCureResolvedState(
     if (!dust) {
         return { core };
     }
+    const actor = findExplorerByPlayerId(core, event.payload.playerId);
+    const totalWasReplaced = core.nextNonCombatTraitRollTotalReplacement?.playerId === event.payload.playerId;
+    const roomBlessingExtraDice = actor && !totalWasReplaced ? resolveRoomBlessingExtraDice(core, actor) : 0;
+    const dustActionBefore = { dust: cloneDustRuntimeState(dust), roomId: event.payload.roomId, swap: event.payload.swap };
     core.usedCardIdsThisTurn = [...core.usedCardIdsThisTurn, 'cure-the-dust'];
     clearNextNonCombatTraitRollReplacementsForPlayer(core, event.payload.playerId);
     core.recentRoll = {
@@ -85,6 +103,9 @@ export function applyBetrayalDustCureResolvedState(
         kind: 'hauntActionTraitCheck',
         playerId: event.payload.playerId,
         sourceTitle: '治愈灰尘',
+        totalWasReplaced,
+        roomBlessingExtraDice,
+        dustActionBefore,
         trait: event.payload.trait,
         rollLabel: `${TRAIT_LABEL[event.payload.trait]}检定`,
         dice: [...event.payload.dice],
@@ -93,6 +114,11 @@ export function applyBetrayalDustCureResolvedState(
         consumedRabbitFootCardIds: [],
     };
     if (event.payload.success) {
+        if (actor?.inventory.some((card) => canUseRecentRollRerollItemForRecentRoll(core, actor.playerId, card.id))) {
+            dust.pendingRerollVictory = 'survivors';
+            core.recentRoll.resultMustBeAcknowledged = true;
+            return { core };
+        }
         return {
             core,
             scenarioCompletedResult: createDustSurvivorVictoryResult(core),
@@ -103,6 +129,11 @@ export function applyBetrayalDustCureResolvedState(
     }
     const scenarioCompletedResult = resolveDustTraitorVictoryResult(core);
     if (scenarioCompletedResult) {
+        if (actor?.inventory.some((card) => canUseRecentRollRerollItemForRecentRoll(core, actor.playerId, card.id))) {
+            dust.pendingRerollVictory = 'traitor';
+            core.recentRoll.resultMustBeAcknowledged = true;
+            return { core };
+        }
         return { core, scenarioCompletedResult };
     }
     const synced = syncCurrentExplorerProjection(core);

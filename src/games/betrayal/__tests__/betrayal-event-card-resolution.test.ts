@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { canBreakMirrorCurse } from '../hauntSpecialActionReadModel';
 import { resolveMoveTargetRooms } from '../movementReadModel';
+import { createHelpingHandsHauntCore, createMagicCameraHauntCore, createMummyReadyToBanishCore } from '../testing/firstScenarioTestUtils';
 import { resolveExplorableRoomSlots } from '../roomDiscoveryModel';
 import {
     acknowledgePendingCardResolutions,
+    acknowledgeAnyPendingCardResolutions,
+    acknowledgeRecentRollForAllPlayers,
     applyBetrayalCommand,
     createBetrayalCommand,
     createBetrayalScriptedRandom,
@@ -18,6 +22,7 @@ import {
     discoverTestRoom,
     setTestExplorerInventory,
     setTestOmenInventoryForHauntRoll,
+    setTestRoomDiscoveryDeck,
     setNextDiscoverySymbolRoomsForAllFloors,
     setTestTraitTrack,
     setHighCapacityGeneralDamageTracks,
@@ -45,8 +50,418 @@ import {
     resolveBetrayalNormalMonsterAttackTargets,
 } from '../monsterActionReadModel';
 import { resolveBetrayalHauntTokenInstances } from '../hauntTokenModel';
+import { resolveEventTargetRooms } from '../eventChoicePreview';
+import { effectAllowsAdjacentRoomChoice } from '../possessionEffects';
 
 describe('Betrayal first scenario runtime - event card resolution', () => {
+it('赤红杰克作祟中一罐器官直接降低属性击败最后英雄时进入叛徒终局', () => {
+        const core = exploreConfiguredEventByName('一罐器官', [1, 1, 1, 1], (draft) => {
+            draft.phase = 'haunt';
+            draft.scenarioRuntime.hauntTriggered = true;
+            draft.scenarioRuntime.hauntCardNumber = 1;
+            draft.scenarioRuntime.hauntScenarioCardId = 'crimson-jack-returns';
+            draft.scenarioRuntime.traitorPlayerId = '2';
+            draft.scenarioRuntime.deadExplorerPlayerIds = ['1'];
+            setTestTraitTrack(draft, '0', 'might', [1], 0, 0);
+            setTestTraitTrack(draft, '0', 'sanity', [1], 0, 0);
+        });
+        expect(core.pendingEventRollResolution).toBeNull();
+        expect(core.latestDiscovery?.detail).toContain('力量 -1');
+        expect(core.currentExplorer.traitTracks.might.position).toBe(-1);
+        expect(core.scenarioRuntime.deadExplorerPlayerIds).toContain('0');
+        expect(core.scenarioRuntime.hauntCardNumber).toBe(1);
+        expect(core.scenarioRuntime.hauntScenarioCardId).toBe('crimson-jack-returns');
+        expect(core.pendingDamageAllocation).toBeNull();
+        expect(core.endgameResult?.outcome).toBe('traitor');
+    });
+it('一罐器官击败赤红杰克最后英雄时先允许兔脚重投头骨保护', () => {
+        let core = exploreConfiguredEventByName('一罐器官', [1, 3, 1, 1], (draft) => {
+            draft.phase = 'haunt';
+            draft.scenarioRuntime.hauntTriggered = true;
+            draft.scenarioRuntime.hauntCardNumber = 1;
+            draft.scenarioRuntime.hauntScenarioCardId = 'crimson-jack-returns';
+            draft.scenarioRuntime.traitorPlayerId = '2';
+            draft.scenarioRuntime.deadExplorerPlayerIds = ['1'];
+            setTestTraitTrack(draft, '0', 'might', [1], 0, 0);
+            setTestTraitTrack(draft, '0', 'sanity', [1], 0, 0);
+            setTestExplorerInventory(draft, '0', [
+                { id: 'skull', name: '头骨', kind: 'omen' },
+                { id: 'rope', name: '兔脚', kind: 'item' },
+            ]);
+        });
+        expect(core.endgameResult).toBeNull();
+        expect(core.recentRoll?.kind).toBe('deathPrevention');
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '0',
+            { cardId: 'rope', dieIndex: 1 }, 101, createBetrayalScriptedRandom(3));
+        expect(core.scenarioRuntime.deadExplorerPlayerIds).not.toContain('0');
+        core = acknowledgeRecentRollForAllPlayers(core);
+        expect(core.endgameResult).toBeNull();
+    });
+it('一罐器官击败最后英雄且头骨保护失败确认后叛徒获胜', () => {
+        let core = exploreConfiguredEventByName('一罐器官', [1, 3, 1, 1], (draft) => {
+            draft.phase = 'haunt';
+            draft.scenarioRuntime.hauntTriggered = true;
+            draft.scenarioRuntime.hauntCardNumber = 1;
+            draft.scenarioRuntime.hauntScenarioCardId = 'crimson-jack-returns';
+            draft.scenarioRuntime.traitorPlayerId = '2';
+            draft.scenarioRuntime.deadExplorerPlayerIds = ['1'];
+            setTestTraitTrack(draft, '0', 'might', [1], 0, 0);
+            setTestTraitTrack(draft, '0', 'sanity', [1], 0, 0);
+            setTestExplorerInventory(draft, '0', [{ id: 'skull', name: '头骨', kind: 'omen' }]);
+        });
+        expect(core.endgameResult).toBeNull();
+        expect(core.recentRoll?.kind).toBe('deathPrevention');
+        core = acknowledgeRecentRollForAllPlayers(core);
+        expect(core.endgameResult?.outcome).toBe('traitor');
+    });
+it('赤红杰克叛徒因一罐器官直接失去属性死亡时释放杰克之灵', () => {
+        let core = exploreConfiguredEventByName('一罐器官', [1, 1, 1, 1], (draft) => {
+            draft.phase = 'haunt';
+            draft.scenarioRuntime.hauntTriggered = true;
+            draft.scenarioRuntime.hauntCardNumber = 1;
+            draft.scenarioRuntime.hauntScenarioCardId = 'crimson-jack-returns';
+            draft.scenarioRuntime.traitorPlayerId = '0';
+            setTestTraitTrack(draft, '0', 'might', [1], 0, 0);
+            setTestTraitTrack(draft, '0', 'sanity', [1], 0, 0);
+        });
+        expect(core.pendingEventChoice?.sourceKind).toBe('event-symbol-skip');
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0', { accept: false }, 101,
+            createBetrayalScriptedRandom(1, 1, 1, 1));
+        expect(core.latestDiscovery?.detail).toContain('力量 -1');
+        expect(core.currentExplorer.traitTracks.might.position).toBe(-1);
+        expect(core.scenarioRuntime.deadExplorerPlayerIds).toContain('0');
+        expect(core.scenarioRuntime.jackSpiritReleased).toBe(true);
+        expect(core.monsters.some((monster) => monster.id === 'jack-spirit')).toBe(true);
+        expect(core.endgameResult).toBeNull();
+    });
+it('顽石之血最后英雄因事件直接降低属性死亡时作祟获胜', () => {
+        const core = exploreConfiguredEventByName('一罐器官', [1, 1, 1, 1], (draft) => {
+            draft.phase = 'haunt';
+            draft.scenarioRuntime.hauntTriggered = true;
+            draft.scenarioRuntime.hauntCardNumber = 5;
+            draft.scenarioRuntime.traitorPlayerId = null;
+            draft.scenarioRuntime.deadExplorerPlayerIds = ['1', '2'];
+            setTestTraitTrack(draft, '0', 'might', [1], 0, 0);
+            setTestTraitTrack(draft, '0', 'sanity', [1], 0, 0);
+        });
+        expect(core.scenarioRuntime.deadExplorerPlayerIds).toContain('0');
+        expect(core.endgameResult?.outcome).toBe('haunt');
+    });
+it('援手中事件击败倒数第二名探索者后，唯一持有奇异护符的幸存者获胜', () => {
+        const template = createHelpingHandsHauntCore();
+        const core = exploreConfiguredEventByName('一罐器官', [1, 1, 1, 1], (draft) => {
+            draft.phase = 'haunt';
+            draft.scenarioRuntime.hauntTriggered = true;
+            draft.scenarioRuntime.hauntCardNumber = 12;
+            draft.scenarioRuntime.hauntScenarioCardId = template.scenarioRuntime.hauntScenarioCardId;
+            draft.scenarioRuntime.traitorPlayerId = null;
+            draft.scenarioRuntime.deadExplorerPlayerIds = ['2'];
+            draft.scenarioRuntime.helpingHands = template.scenarioRuntime.helpingHands;
+            setTestExplorerInventory(draft, '1', [{ id: 'strange-amulet', name: '奇异护符', kind: 'item' }]);
+            setTestTraitTrack(draft, '0', 'might', [1], 0, 0);
+            setTestTraitTrack(draft, '0', 'sanity', [1], 0, 0);
+        });
+        expect(core.scenarioRuntime.deadExplorerPlayerIds).toContain('0');
+        expect(core.endgameResult).toMatchObject({ outcome: 'solo', winners: ['1'] });
+    });
+it('援手中断手伤害击败倒数第二名探索者后由护符持有人独胜', () => {
+        const template = createHelpingHandsHauntCore();
+        let core = exploreConfiguredEventByName('断手', [], (draft) => {
+            draft.phase = 'haunt';
+            draft.scenarioRuntime.hauntTriggered = true;
+            draft.scenarioRuntime.hauntCardNumber = 12;
+            draft.scenarioRuntime.traitorPlayerId = null;
+            draft.scenarioRuntime.deadExplorerPlayerIds = ['2'];
+            draft.scenarioRuntime.helpingHands = template.scenarioRuntime.helpingHands;
+            setTestExplorerInventory(draft, '1', [{ id: 'strange-amulet', name: '奇异护符', kind: 'item' }]);
+            setTestTraitTrack(draft, '0', 'might', [1], 0, 0);
+            setTestExplorerInventory(draft, '0', [{ id: 'armor', name: '盔甲', kind: 'omen' }]);
+        });
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0', { accept: true });
+        core = resolvePendingDamageForTest(core, ['might']);
+        expect(core.endgameResult).toMatchObject({ outcome: 'solo', winners: ['1'] });
+    });
+it.each([true, false])('援手中断手头骨保护重投=%s 后再判定独胜', (reroll) => {
+        const template = createHelpingHandsHauntCore();
+        let core = exploreConfiguredEventByName('断手', [], (draft) => {
+            draft.phase = 'haunt';
+            draft.scenarioRuntime.hauntTriggered = true;
+            draft.scenarioRuntime.hauntCardNumber = 12;
+            draft.scenarioRuntime.traitorPlayerId = null;
+            draft.scenarioRuntime.deadExplorerPlayerIds = ['2'];
+            draft.scenarioRuntime.helpingHands = template.scenarioRuntime.helpingHands;
+            draft.possessionOrderByKind.item = [];
+            draft.deckCounts.item = 0;
+            setTestExplorerInventory(draft, '1', [{ id: 'strange-amulet', name: '奇异护符', kind: 'item' }]);
+            setTestTraitTrack(draft, '0', 'might', [1], 0, 0);
+            setTestExplorerInventory(draft, '0', [
+                { id: 'armor', name: '盔甲', kind: 'omen' },
+                { id: 'skull', name: '头骨', kind: 'omen' }, { id: 'rope', name: '兔脚', kind: 'item' },
+            ]);
+        });
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0', { accept: true });
+        core = resolvePendingDamageForTest(core, ['might'], 101, [3, 1, 1]);
+        expect(core.endgameResult).toBeNull();
+        if (reroll) core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '0',
+            { cardId: 'rope', dieIndex: 1 }, 102, createBetrayalScriptedRandom(3));
+        core = acknowledgeAnyPendingCardResolutions(core);
+        core = acknowledgeRecentRollForAllPlayers(core);
+        if (reroll) expect(core.endgameResult).toBeNull();
+        else expect(core.endgameResult).toMatchObject({ outcome: 'solo', winners: ['1'] });
+    });
+it.each(['magic-camera', 'mummy'] as const)('%s 最后英雄因事件直接降低属性死亡时叛徒获胜', (scenario) => {
+        const template = scenario === 'magic-camera' ? createMagicCameraHauntCore('2') : createMummyReadyToBanishCore();
+        const core = exploreConfiguredEventByName('一罐器官', [1, 1, 1, 1], (draft) => {
+            draft.phase = 'haunt';
+            draft.scenarioRuntime.hauntTriggered = true;
+            draft.scenarioRuntime.hauntCardNumber = scenario === 'magic-camera' ? 33 : 1;
+            draft.scenarioRuntime.hauntScenarioCardId = template.scenarioRuntime.hauntScenarioCardId;
+            draft.scenarioRuntime.traitorPlayerId = '2';
+            draft.scenarioRuntime.deadExplorerPlayerIds = ['1'];
+            draft.scenarioRuntime.magicCamera = template.scenarioRuntime.magicCamera;
+            draft.scenarioRuntime.mummy = template.scenarioRuntime.mummy;
+            setTestTraitTrack(draft, '0', 'might', [1], 0, 0);
+            setTestTraitTrack(draft, '0', 'sanity', [1], 0, 0);
+        });
+        expect(core.scenarioRuntime.deadExplorerPlayerIds).toContain('0');
+        expect(core.endgameResult?.outcome).toBe('traitor');
+    });
+it.each(['magic-camera', 'mummy'] as const)('%s 事件击败最后英雄时可重投头骨保护', (scenario) => {
+        const template = scenario === 'magic-camera' ? createMagicCameraHauntCore('2') : createMummyReadyToBanishCore();
+        let core = exploreConfiguredEventByName('一罐器官', [1, 3, 1, 1], (draft) => {
+            draft.phase = 'haunt';
+            draft.scenarioRuntime.hauntTriggered = true;
+            draft.scenarioRuntime.hauntCardNumber = scenario === 'magic-camera' ? 33 : 1;
+            draft.scenarioRuntime.hauntScenarioCardId = template.scenarioRuntime.hauntScenarioCardId;
+            draft.scenarioRuntime.traitorPlayerId = '2';
+            draft.scenarioRuntime.deadExplorerPlayerIds = ['1'];
+            draft.scenarioRuntime.magicCamera = template.scenarioRuntime.magicCamera;
+            draft.scenarioRuntime.mummy = template.scenarioRuntime.mummy;
+            setTestTraitTrack(draft, '0', 'might', [1], 0, 0);
+            setTestTraitTrack(draft, '0', 'sanity', [1], 0, 0);
+            setTestExplorerInventory(draft, '0', [
+                { id: 'skull', name: '头骨', kind: 'omen' }, { id: 'rope', name: '兔脚', kind: 'item' },
+            ]);
+        });
+        expect(core.endgameResult).toBeNull();
+        expect(core.recentRoll?.kind).toBe('deathPrevention');
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '0',
+            { cardId: 'rope', dieIndex: 1 }, 101, createBetrayalScriptedRandom(3));
+        core = acknowledgeRecentRollForAllPlayers(core);
+        expect(core.scenarioRuntime.deadExplorerPlayerIds).not.toContain('0');
+        expect(core.endgameResult).toBeNull();
+    });
+it('顽石之血事件击败最后英雄时头骨可由兔脚救回', () => {
+        let core = exploreConfiguredEventByName('一罐器官', [1, 3, 1, 1], (draft) => {
+            draft.phase = 'haunt';
+            draft.scenarioRuntime.hauntTriggered = true;
+            draft.scenarioRuntime.hauntCardNumber = 5;
+            draft.scenarioRuntime.traitorPlayerId = null;
+            draft.scenarioRuntime.deadExplorerPlayerIds = ['1', '2'];
+            setTestTraitTrack(draft, '0', 'might', [1], 0, 0);
+            setTestTraitTrack(draft, '0', 'sanity', [1], 0, 0);
+            setTestExplorerInventory(draft, '0', [
+                { id: 'skull', name: '头骨', kind: 'omen' }, { id: 'rope', name: '兔脚', kind: 'item' },
+            ]);
+        });
+        expect(core.endgameResult).toBeNull();
+        expect(core.recentRoll?.kind).toBe('deathPrevention');
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '0',
+            { cardId: 'rope', dieIndex: 1 }, 101, createBetrayalScriptedRandom(3));
+        core = acknowledgeRecentRollForAllPlayers(core);
+        expect(core.scenarioRuntime.deadExplorerPlayerIds).not.toContain('0');
+        expect(core.endgameResult).toBeNull();
+    });
+it.each([true, false])('顽石之血断手头骨保护重投=%s 后才判定终局', (reroll) => {
+        let core = exploreConfiguredEventByName('断手', [], (draft) => {
+            draft.phase = 'haunt';
+            draft.scenarioRuntime.hauntTriggered = true;
+            draft.scenarioRuntime.hauntCardNumber = 5;
+            draft.scenarioRuntime.traitorPlayerId = null;
+            draft.scenarioRuntime.deadExplorerPlayerIds = ['1', '2'];
+            setTestTraitTrack(draft, '0', 'might', [1], 0, 0);
+            setTestExplorerInventory(draft, '0', [
+                { id: 'armor', name: '盔甲', kind: 'omen' },
+                { id: 'skull', name: '头骨', kind: 'omen' }, { id: 'rope', name: '兔脚', kind: 'item' },
+            ]);
+        });
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0', { accept: true });
+        core = resolvePendingDamageForTest(core, ['might'], 101, [3, 1, 1]);
+        expect(core.endgameResult).toBeNull();
+        if (reroll) core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '0',
+            { cardId: 'rope', dieIndex: 1 }, 102, createBetrayalScriptedRandom(3));
+        core = acknowledgeRecentRollForAllPlayers(core);
+        if (reroll) {
+            expect(core.scenarioRuntime.deadExplorerPlayerIds).not.toContain('0');
+            expect(core.endgameResult).toBeNull();
+        } else {
+            expect(core.endgameResult?.outcome).toBe('haunt');
+        }
+    });
+it('断手伤害先经过盔甲，胸针转精神后不触发奇异护符', () => {
+        let core = exploreConfiguredEventByName('断手', [], (draft) => {
+            setTestExplorerInventory(draft, '0', [
+                { id: 'armor', name: '盔甲', kind: 'omen' },
+                { id: 'brooch', name: '胸针', kind: 'item' },
+                { id: 'strange-amulet', name: '奇异护符', kind: 'item' },
+            ]);
+            setTestTraitTrack(draft, '0', 'sanity', [1, 2, 3, 4, 5], 2, 2);
+        });
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0', { accept: true });
+        expect(core.pendingDamageAllocation).toMatchObject({ sourceTitle: '断手', damageKind: 'physical', originalAmount: 2, amount: 1 });
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_DAMAGE_ALLOCATION, '0', { traits: ['sanity'], useBrooch: true });
+        expect(findTestExplorer(core, '0').traitTracks.sanity.position).toBe(1);
+    });
+it('木乃伊作祟最后英雄因断手身体伤害死亡时叛徒获胜', () => {
+        const template = createMummyReadyToBanishCore();
+        let core = exploreConfiguredEventByName('断手', [], (draft) => {
+            draft.phase = 'haunt';
+            draft.scenarioRuntime.hauntTriggered = true;
+            draft.scenarioRuntime.hauntCardNumber = 1;
+            draft.scenarioRuntime.hauntScenarioCardId = 'mummy-rampage';
+            draft.scenarioRuntime.traitorPlayerId = '2';
+            draft.scenarioRuntime.deadExplorerPlayerIds = ['1'];
+            draft.scenarioRuntime.mummy = template.scenarioRuntime.mummy;
+            setTestTraitTrack(draft, '0', 'might', [1], 0, 0);
+            setTestTraitTrack(draft, '0', 'speed', [1], 0, 0);
+        });
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0', { accept: true });
+        core = resolvePendingDamageForTest(core, ['might', 'speed']);
+        expect(core.endgameResult?.outcome).toBe('traitor');
+    });
+it('木乃伊作祟断手击败最后英雄时先允许重投头骨保护', () => {
+        const template = createMummyReadyToBanishCore();
+        let core = exploreConfiguredEventByName('断手', [], (draft) => {
+            draft.phase = 'haunt';
+            draft.scenarioRuntime.hauntTriggered = true;
+            draft.scenarioRuntime.hauntCardNumber = 1;
+            draft.scenarioRuntime.hauntScenarioCardId = 'mummy-rampage';
+            draft.scenarioRuntime.traitorPlayerId = '2';
+            draft.scenarioRuntime.deadExplorerPlayerIds = ['1'];
+            draft.scenarioRuntime.mummy = template.scenarioRuntime.mummy;
+            setTestTraitTrack(draft, '0', 'might', [1], 0, 0);
+            setTestExplorerInventory(draft, '0', [
+                { id: 'armor', name: '盔甲', kind: 'omen' },
+                { id: 'skull', name: '头骨', kind: 'omen' },
+                { id: 'rope', name: '兔脚', kind: 'item' },
+            ]);
+        });
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0', { accept: true });
+        core = resolvePendingDamageForTest(core, ['might'], 101, [3, 1, 1]);
+        expect(core.endgameResult).toBeNull();
+        expect(core.recentRoll?.kind).toBe('deathPrevention');
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '0',
+            { cardId: 'rope', dieIndex: 1 }, 102, createBetrayalScriptedRandom(3));
+        core = acknowledgeRecentRollForAllPlayers(core);
+        expect(core.scenarioRuntime.deadExplorerPlayerIds).not.toContain('0');
+        expect(core.endgameResult).toBeNull();
+    });
+it('木乃伊作祟断手头骨保护失败并确认后叛徒获胜', () => {
+        const template = createMummyReadyToBanishCore();
+        let core = exploreConfiguredEventByName('断手', [], (draft) => {
+            draft.phase = 'haunt';
+            draft.scenarioRuntime.hauntTriggered = true;
+            draft.scenarioRuntime.hauntCardNumber = 1;
+            draft.scenarioRuntime.hauntScenarioCardId = 'mummy-rampage';
+            draft.scenarioRuntime.traitorPlayerId = '2';
+            draft.scenarioRuntime.deadExplorerPlayerIds = ['1'];
+            draft.scenarioRuntime.mummy = template.scenarioRuntime.mummy;
+            setTestTraitTrack(draft, '0', 'might', [1], 0, 0);
+            setTestExplorerInventory(draft, '0', [
+                { id: 'armor', name: '盔甲', kind: 'omen' }, { id: 'skull', name: '头骨', kind: 'omen' },
+            ]);
+        });
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0', { accept: true });
+        core = resolvePendingDamageForTest(core, ['might'], 101, [3, 1, 1]);
+        expect(core.endgameResult).toBeNull();
+        core = acknowledgeRecentRollForAllPlayers(core);
+        expect(core.endgameResult?.outcome).toBe('traitor');
+    });
+it('事件结算后掩埋到牌堆底部，抽完一轮仍可继续抽取', () => {
+        let core = createStartedFirstScenarioCore();
+        core.drawOrder = ['event'];
+        core.eventOrder = ['片刻希望', '技术难点'].map((name) => BETRAYAL_DISCOVERY_POOLS.events.find((event) => event.name === name)!);
+        core.deckCounts.event = core.eventOrder.length;
+        setTestRoomDiscoveryDeck(core, ['kitchen', 'diningRoom'].map((visualId) => ({
+            floor: 'ground' as const,
+            room: BETRAYAL_DISCOVERY_POOLS.roomDiscoveryByFloor.ground.find((room) => room.visualId === visualId)!,
+        })));
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'hallway' });
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.EXPLORE_ROOM, '0', { roomId: 'ground-north' });
+        expect(core.latestDiscovery?.title).toBe('片刻希望');
+        expect(core.eventOrder.map((event) => event.name)).toEqual(['技术难点', '片刻希望']);
+        core = acknowledgePendingCardResolutions(core);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.END_TURN, '0', {});
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '1', { roomId: 'hallway' });
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.EXPLORE_ROOM, '1', { roomId: 'ground-south' });
+        expect(core.latestDiscovery?.title).toBe('技术难点');
+        expect(core.eventOrder.map((event) => event.name)).toEqual(['片刻希望', '技术难点']);
+        expect(core.deckCounts.event).toBe(2);
+    });
+it('秘密通道事件没有可放第二枚标志的地下室时继续结算属性损失', () => {
+        let core = exploreConfiguredEventByNameFromRoom('一条秘密通道', 'basement-landing', 'basement-east', [1, 1, 1, 1], (draft) => {
+            draft.rooms = draft.rooms.map((room) => room.id === 'basement-landing'
+                ? { ...room, markerTokens: ['secretPassage'] } : room);
+        });
+        const before = traitTrackPosition(core, '0', 'sanity');
+        expect(resolveEventTargetRooms(core, core.pendingEventChoice!.effect)).toHaveLength(0);
+        expect(BetrayalDomain.validate({ core, sys: {} as never }, createBetrayalCommand(
+            BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0', { targetRoomId: 'basement-east' },
+        )).valid).toBe(false);
+        expect(BetrayalDomain.validate({ core, sys: {} as never }, createBetrayalCommand(
+            BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0', { accept: true },
+        )).valid).toBe(true);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0', { accept: true });
+        expect(core.pendingEventChoice).toBeNull();
+        expect(core.rooms.find((room) => room.id === 'basement-east')?.markerTokens).toContain('secretPassage');
+        expect(traitTrackPosition(core, '0', 'sanity')).toBe(before - 1);
+        expect(core.latestDiscovery?.detail).toContain('没有符合条件的目标板块');
+    });
+it('地狱蝙蝠没有相邻已发现板块时可留在原地继续结算', () => {
+        let core = exploreConfiguredEventByName('地狱蝙蝠', [3, 3, 3, 3]);
+        const originalRoomId = core.currentExplorer.roomId;
+        const room = core.rooms.find((item) => item.id === originalRoomId)!;
+        room.connectedRoomIds = [];
+        room.doorways = room.doorways.map((doorway) => ({ ...doorway, connectsToRoomId: undefined }));
+        expect(resolveEventTargetRooms(core, { mode: 'placeExplorerInAdjacentRoom', recommendedAction: 'explore' })).toEqual([]);
+        expect(BetrayalDomain.validate({ core, sys: {} as never },
+            createBetrayalCommand(BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0', { targetRoomId: 'hallway' })).valid).toBe(false);
+        expect(BetrayalDomain.validate({ core, sys: {} as never },
+            createBetrayalCommand(BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0', {})).valid).toBe(true);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0', {});
+        expect(core.pendingEventChoice).toBeNull();
+        expect(core.currentExplorer.roomId).toBe(originalRoomId);
+        expect(core.latestDiscovery?.detail).toContain('没有可选的相邻板块');
+    });
+it('地狱蝙蝠不能把跨区域秘密通道当作相邻板块', () => {
+        const core = createStartedFirstScenarioCore();
+        core.rooms = core.rooms.map((room) => room.id === core.currentExplorer.roomId || room.id === 'basement-landing'
+            ? { ...room, markerTokens: ['secretPassage'] } : room);
+        expect(effectAllowsAdjacentRoomChoice(core, 'basement-landing')).toBe(false);
+        expect(resolveEventTargetRooms(core, { mode: 'placeExplorerInAdjacentRoom', recommendedAction: 'explore' }).map((room) => room.id))
+            .not.toContain('basement-landing');
+    });
+it.each(['不可能的房间', '一罐器官', '断手'])('%s 在物品牌堆为空时仍完成其他事件效果', (eventName) => {
+        let core = exploreConfiguredEventByName(eventName, [3, 3, 3, 3], (draft) => {
+            draft.possessionOrderByKind.item = [];
+            draft.deckCounts.item = 0;
+        });
+        const inventoryBefore = core.currentExplorer.inventory.length;
+        if (eventName === '断手') {
+            core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0', { accept: true });
+            expect(core.pendingDamageAllocation).toMatchObject({ sourceTitle: '断手', damageKind: 'physical', originalAmount: 2 });
+        }
+        expect(core.currentExplorer.inventory).toHaveLength(inventoryBefore);
+        expect(core.possessionOrderByKind.item).toHaveLength(0);
+        expect(core.deckCounts.item).toBe(0);
+        expect(core.latestDiscovery?.detail).toContain('物品牌堆已空');
+        if (eventName === '断手') {
+            const before = traitTrackPositionTotal(core, '0', ['might', 'speed']);
+            core = resolvePendingDamageForTest(core, repeatTraitsForPendingDamage(core, ['might', 'speed']));
+            expect(traitTrackPositionTotal(core, '0', ['might', 'speed'])).toBe(before - 2);
+            expect(core.pendingDamageAllocation).toBeNull();
+        }
+    });
 it('最深的壁橱按官方锁定文本执行抽物品、精神伤害和地下室放置分支', () => {
         let core = createStartedFirstScenarioCore();
         core.drawOrder = ['event'];
@@ -158,7 +573,7 @@ it('最深的壁橱按官方锁定文本执行抽物品、精神伤害和地下�
         expect(core.pendingDamageAllocation).toBeNull();
     });
 
-it('嘎吱的木门按官方锁定文本执行知识检定和楼层起始点放置', () => {
+it('嘎吱的木门按官方锁定文本执行知识检定和落点选择', () => {
         let core = createStartedFirstScenarioCore();
         core.drawOrder = ['event'];
         setNextDiscoverySymbolRoomsForAllFloors(core, 'event');
@@ -183,12 +598,12 @@ it('嘎吱的木门按官方锁定文本执行知识检定和楼层起始点放�
 
         expect(core.latestDiscovery?.title).toBe('嘎吱的木门');
         expect(core.latestDiscovery?.detail).toContain('知识检定 6');
-        expect(core.latestDiscovery?.detail).toContain('放置到上层起始板块');
+        expect(core.latestDiscovery?.detail).toContain('放置到任意上层或地面层板块');
         expect(core.currentExplorer.roomId).toBe('ground-north');
         expect(core.pendingEventChoice?.sourceTitle).toBe('嘎吱的木门');
         expect(core.pendingEventChoice?.effect).toMatchObject({
             mode: 'placeExplorerInDiscoveredRoomByFloor',
-            targetRoomScope: 'upperDiscovered',
+            targetRoomScope: 'upperOrGroundDiscovered',
         });
         core = applyBetrayalCommand(
             core,
@@ -223,7 +638,7 @@ it('嘎吱的木门按官方锁定文本执行知识检定和楼层起始点放�
         );
 
         expect(core.latestDiscovery?.detail).toContain('知识检定 4');
-        expect(core.latestDiscovery?.detail).toContain('放置到地面层起始板块');
+        expect(core.latestDiscovery?.detail).toContain('放置到任意地面层板块');
         expect(core.currentExplorer.roomId).toBe('ground-north');
         expect(core.pendingEventChoice?.sourceTitle).toBe('嘎吱的木门');
         core = applyBetrayalCommand(
@@ -260,18 +675,36 @@ it('嘎吱的木门按官方锁定文本执行知识检定和楼层起始点放�
 
         expect(core.latestDiscovery?.detail).toContain('知识检定 0');
         expect(core.latestDiscovery?.detail).toContain('放置到地下室起始板块');
-        expect(core.currentExplorer.roomId).toBe('ground-north');
-        expect(core.pendingEventChoice?.sourceTitle).toBe('嘎吱的木门');
-        core = applyBetrayalCommand(
-            core,
-            BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE,
-            '0',
-            { targetRoomId: 'basement-landing' },
-        );
+        expect(core.pendingEventChoice).toBeFalsy();
         expect(core.currentExplorer.roomId).toBe('basement-landing');
         expect(core.activeRoomId).toBe('basement-landing');
         expect(core.turnEndedByDiscovery).toBe(true);
     });
+
+it.each([
+    { dice: [3, 2, 1, 1], total: 3, scope: null },
+    { dice: [3, 3, 2, 1], total: 5, scope: 'groundDiscovered' },
+    { dice: [3, 3, 2, 2], total: 6, scope: 'upperOrGroundDiscovered' },
+])('嘎吱的木门检定 $total 按牌面边界确定落点', ({ dice, total, scope }) => {
+    let core = createStartedFirstScenarioCore();
+    core.drawOrder = ['event'];
+    setNextDiscoverySymbolRoomsForAllFloors(core, 'event');
+    core.eventOrder = [BETRAYAL_DISCOVERY_POOLS.events.find((event) => event.name === '嘎吱的木门')!];
+    core.currentExplorer = { ...core.currentExplorer, traits: { ...core.currentExplorer.traits, knowledge: 4 }, inventory: [] };
+    core.currentExplorerTraits = { ...core.currentExplorer.traits };
+    core.currentExplorerInventory = [];
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'hallway' });
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.EXPLORE_ROOM, '0', { roomId: 'ground-north' }, 100, createBetrayalScriptedRandom(...dice));
+    expect(core.latestDiscovery?.detail).toContain(`知识检定 ${total}`);
+    if (scope === null) {
+        expect(core.pendingEventChoice).toBeFalsy();
+        expect(core.currentExplorer.roomId).toBe('basement-landing');
+    } else {
+        expect(core.pendingEventChoice?.effect).toMatchObject({ targetRoomScope: scope });
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0', { targetRoomId: 'hallway' });
+        expect(core.currentExplorer.roomId).toBe('hallway');
+    }
+});
 
 it('脑状食品按官方锁定文本执行力量检定三档、属性选择和通用伤害分配', () => {
         let core = createStartedFirstScenarioCore();
@@ -683,6 +1116,25 @@ it('上古旧宅按官方锁定文本选择速度或力量检定、目标板块�
         expect(core.pendingDamageAllocation).toBeNull();
         expect(core.turnEndedByDiscovery).toBe(true);
         core = acknowledgeSingleEventEffectResolution(core, '上古旧宅', '精神伤害');
+    });
+
+it.each(['might', 'speed', 'knowledge', 'sanity'] as const)('吊死鬼仅扣除未通过的 %s 属性', (failedTrait) => {
+        let core = exploreConfiguredEventByName('吊死鬼', [], (draft) => {
+            setTestExplorerInventory(draft, '0', []);
+            for (const trait of ['might', 'speed', 'knowledge', 'sanity'] as const) {
+                setTestTraitTrack(draft, '0', trait, [1, 2, 2, 3, 4], 3);
+            }
+        });
+        const before = { ...core.currentExplorer.traits };
+        for (const trait of ['might', 'speed', 'knowledge', 'sanity'] as const) {
+            core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0', { trait }, 100,
+                createBetrayalScriptedRandom(...(trait === failedTrait ? [1, 1, 1] : [3, 3, 3])));
+        }
+        expect(core.pendingEventChoice).toBeNull();
+        for (const trait of ['might', 'speed', 'knowledge', 'sanity'] as const) {
+            expect(core.currentExplorer.traits[trait]).toBe(before[trait] - (trait === failedTrait ? 1 : 0));
+        }
+        expect(core.turnEndedByDiscovery).toBe(true);
     });
 
 it('吊死鬼按官方锁定文本执行四项属性连续检定', () => {
@@ -1425,6 +1877,7 @@ it('镜中怪物普通攻击按神志结算精神伤害', () => {
         let core = triggerUponReflectionHaunt();
         const revealerPlayerId = core.scenarioRuntime.uponReflection!.revealerPlayerId;
         activateTestExplorer(core, revealerPlayerId);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.GIVE_MIRROR_HINT, revealerPlayerId, { eventName: core.eventOrder[0]!.name, targetPlayerId: '1' });
         const mirrorBeing = core.monsters.find((monster) => monster.definitionId === 'upon-reflection-mirror-being');
         expect(mirrorBeing).toBeDefined();
         const targetHeroId = '1';
@@ -1481,6 +1934,58 @@ it('镜中怪物普通攻击按神志结算精神伤害', () => {
         expect(traitTrackPositionTotal(core, targetHeroId, ['knowledge', 'sanity'])).toBeLessThan(heroMentalPositionBefore);
     });
 
+it('镜中怪物击倒最后一名英雄时以作祟获胜结束', () => {
+        let core = triggerUponReflectionHaunt();
+        activateTestExplorer(core, '0');
+        core.scenarioRuntime.deadExplorerPlayerIds = core.playerIds.filter((id) => id !== '0' && id !== '1');
+        const monster = core.monsters.find((item) => item.definitionId === 'upon-reflection-mirror-being')!;
+        setTestExplorerRoom(core, '1', monster.roomId);
+        setHighCapacityGeneralDamageTracks(core, '1');
+        setTestTraitTrack(core, '1', 'sanity', [1], 0, 0);
+        core.eventOrder = [{ name: '阴影扑面', description: '提示' }];
+        core.deckCounts.event = 1;
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.GIVE_MIRROR_HINT, '0', { eventName: '阴影扑面', targetPlayerId: '1' });
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MONSTER_ATTACK_HERO, '0', {
+            monsterId: monster.id, targetPlayerId: '1',
+        }, 100, createBetrayalScriptedRandom(3, 3, 3, 3, 3, 3, 1));
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.ACKNOWLEDGE_RECENT_ROLL, '0', {});
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_DAMAGE_ALLOCATION, '1', {
+            traits: repeatTraitsForPendingDamage(core, ['sanity', 'knowledge']),
+        });
+        expect(core.endgameResult).toMatchObject({ hauntId: 'upon-reflection', outcome: 'haunt', winners: [] });
+        expect(core.phase).toBe('endgame');
+    });
+    it.each([true, false])('镜中怪物击倒最后英雄触发头骨后重投=%s 时再判定终局', (reroll) => {
+        let core = triggerUponReflectionHaunt();
+        activateTestExplorer(core, '0');
+        core.scenarioRuntime.deadExplorerPlayerIds = core.playerIds.filter((id) => id !== '0' && id !== '1');
+        const monster = core.monsters.find((item) => item.definitionId === 'upon-reflection-mirror-being')!;
+        setTestExplorerRoom(core, '1', monster.roomId);
+        setHighCapacityGeneralDamageTracks(core, '1');
+        setTestTraitTrack(core, '1', 'sanity', [1], 0, 0);
+        setTestExplorerInventory(core, '1', [
+            { id: 'skull', name: '头骨', kind: 'omen' }, { id: 'rope', name: '兔脚', kind: 'item' },
+        ]);
+        core.eventOrder = [{ name: '阴影扑面', description: '提示' }];
+        core.deckCounts.event = 1;
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.GIVE_MIRROR_HINT, '0', { eventName: '阴影扑面', targetPlayerId: '1' });
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MONSTER_ATTACK_HERO, '0',
+            { monsterId: monster.id, targetPlayerId: '1' }, 100, createBetrayalScriptedRandom(3, 1, 1, 1, 1, 1, 1));
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.ACKNOWLEDGE_RECENT_ROLL, '0', {});
+        core = resolvePendingDamageForTest(core, ['sanity', 'knowledge'], 101, [3, 1, 1]);
+        expect(core.endgameResult).toBeNull();
+        expect(core.recentRoll?.kind).toBe('deathPrevention');
+        if (reroll) core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '1',
+            { cardId: 'rope', dieIndex: 1 }, 102, createBetrayalScriptedRandom(3));
+        core = acknowledgeRecentRollForAllPlayers(core);
+        if (reroll) {
+            expect(core.scenarioRuntime.deadExplorerPlayerIds).not.toContain('1');
+            expect(core.endgameResult).toBeNull();
+        } else {
+            expect(core.endgameResult).toMatchObject({ hauntId: 'upon-reflection', outcome: 'haunt' });
+        }
+    });
+
 it('镜中怪物移动目标只允许朝最近探索者缩短距离', () => {
         const core = triggerUponReflectionHaunt();
         const mirrorBeing = core.monsters.find((monster) => monster.definitionId === 'upon-reflection-mirror-being');
@@ -1513,6 +2018,7 @@ it('镜中怪物最近距离平手时允许作祟揭秘者选择任一等距路�
         let core = triggerUponReflectionHaunt();
         const revealerPlayerId = core.scenarioRuntime.uponReflection!.revealerPlayerId;
         activateTestExplorer(core, revealerPlayerId);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.GIVE_MIRROR_HINT, revealerPlayerId, { eventName: core.eventOrder[0]!.name, targetPlayerId: '1' });
         const mirrorBeing = core.monsters.find((monster) => monster.definitionId === 'upon-reflection-mirror-being');
         expect(mirrorBeing).toBeDefined();
         discoverTestRoom(core, 'ground-east', '东侧测试房间');
@@ -1584,6 +2090,7 @@ it('镜中怪物已同房时不允许离开最近探索者所在房间', () => {
 
 it('怪异的镜子秘密组合只对作祟揭秘者可见', () => {
         const core = triggerUponReflectionHaunt();
+        prepareMirrorCurseBreaker(core);
 
         const revealerView = BetrayalDomain.playerView?.(core, '0') as BetrayalCore;
         const heroView = BetrayalDomain.playerView?.(core, '1') as BetrayalCore;
@@ -1592,6 +2099,34 @@ it('怪异的镜子秘密组合只对作祟揭秘者可见', () => {
             .toEqual(core.scenarioRuntime.uponReflection?.secretCombination);
         expect(heroView.scenarioRuntime.uponReflection?.secretCombination).toBeNull();
         expect(heroView.scenarioRuntime.uponReflection?.revealerPlayerId).toBe('0');
+        expect(canBreakMirrorCurse(heroView, heroView.currentExplorer)).toBe(true);
+    });
+
+it('怪异的镜子未发现的秘密房间不会把其他已发现房间当成答案', () => {
+        let core = exploreConfiguredEventByName('怪异的镜子', [], setTestOmenInventoryForHauntRoll);
+        const undiscovered = BETRAYAL_DISCOVERY_POOLS.roomDiscoveryByFloor.ground.map((room) => ({ floor: 'ground' as const, room })).filter((entry) => !core.rooms.some((room) => (
+                room.state === 'discovered' && (room.name === entry.room.name || (entry.room.visualId && room.visualId === entry.room.visualId))
+        )));
+        expect(undiscovered.length).toBeGreaterThan(1);
+        setTestRoomDiscoveryDeck(core, undiscovered);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0', { accept: true }, 100, createBetrayalScriptedRandom(3, 3, 2, 2));
+        core = acknowledgeAnyPendingCardResolutions(core);
+        const secret = core.scenarioRuntime.uponReflection?.secretCombination;
+        expect(secret).toBeTruthy();
+        expect(core.rooms.some((room) => room.state === 'discovered' && room.name === secret!.roomName)).toBe(false);
+        const room = core.rooms.find((candidate) => candidate.id === secret!.roomId);
+        if (room) {
+            expect(room.name === secret!.roomName || Boolean(secret!.roomVisualId && room.visualId === secret!.roomVisualId)).toBe(true);
+        }
+        activateTestExplorer(core, '1');
+        setTestExplorerRoom(core, '1', 'entrance-hall');
+        setTestExplorerInventory(core, '1', [{ id: secret!.omenId, name: secret!.omenName, kind: 'omen' }]);
+        setTestTraitTrack(core, '1', secret!.trait, [5, 5, 5, 5, 5], 2, 2);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.BREAK_MIRROR_CURSE, '1', {
+            trait: secret!.trait, omenId: secret!.omenId,
+        }, 100, createBetrayalScriptedRandom(3, 3, 3, 3, 3));
+        expect(core.endgameResult).toBeNull();
+        expect(core.recentRoll?.latestLabel).toBe('组合不正确');
     });
 
 it('怪异的镜子作祟中探索事件符号房间不抽事件且不结束回合', () => {
@@ -1693,6 +2228,33 @@ it('非作祟揭秘者不能使用镜中提示', () => {
             valid: false,
             error: '只有作祟揭秘者能给出镜中提示。',
         });
+    });
+
+it('镜中提示不能交给被困镜中的揭秘者本人', () => {
+        const core = triggerUponReflectionHaunt();
+        activateTestExplorer(core, '0');
+        core.eventOrder = [{ name: '阴影扑面', description: '阴影扑向你。' }];
+        core.deckCounts.event = 1;
+        expect(BetrayalDomain.validate(
+            { core, sys: {} as never },
+            createBetrayalCommand(BETRAYAL_COMMANDS.GIVE_MIRROR_HINT, '0', {
+                eventName: '阴影扑面', targetPlayerId: '0',
+            }),
+        )).toMatchObject({ valid: false, error: '镜中提示必须交给一名存活玩家。' });
+    });
+
+it('揭秘者须先给事件牌提示，再执行镜中怪物回合', () => {
+        let core = triggerUponReflectionHaunt();
+        activateTestExplorer(core, '0');
+        core.eventOrder = [{ name: '阴影扑面', description: '测试提示。' }];
+        core.deckCounts.event = 1;
+        const monsterId = core.monsters.find((monster) => monster.definitionId === 'upon-reflection-mirror-being')!.id;
+        const action = createBetrayalCommand(BETRAYAL_COMMANDS.RESOLVE_MONSTER_TURN_START, '0', { monsterId });
+        expect(BetrayalDomain.validate({ core, sys: {} as never }, action).valid).toBe(false);
+        expect(BetrayalDomain.validate({ core, sys: {} as never }, createBetrayalCommand(BETRAYAL_COMMANDS.END_TURN, '0', {})).valid).toBe(false);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.GIVE_MIRROR_HINT, '0', { eventName: '阴影扑面', targetPlayerId: '1' });
+        expect(BetrayalDomain.validate({ core, sys: {} as never }, action).valid).toBe(true);
+        expect(BetrayalDomain.validate({ core, sys: {} as never }, createBetrayalCommand(BETRAYAL_COMMANDS.END_TURN, '0', {})).valid).toBe(false);
     });
 
 it('镜中提示不能选择不存在的事件牌，且同回合只能给一次提示', () => {
@@ -1835,6 +2397,201 @@ it('破咒 5+ 且 Trait/Omen/Room 全中会让英雄赢得怪异的镜子', () =
         expect(core.recentRoll?.latestLabel).toBe('破咒成功');
         expect(core.activityLog.map((entry) => entry.text).join(' ')).toContain('英雄破除镜中诅咒');
     });
+
+it('镜中破咒属性检定记录房间祝福提供的额外骰子', () => {
+    let core = triggerUponReflectionHaunt();
+    const attempt = prepareMirrorCurseBreaker(core);
+    core.rooms = core.rooms.map((room) => room.id === core.currentExplorer.roomId
+        ? { ...room, markerTokens: [...(room.markerTokens ?? []), 'blessing'] }
+        : room);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.BREAK_MIRROR_CURSE, '1',
+        { trait: attempt.trait, omenId: attempt.omenId }, 100, createBetrayalScriptedRandom(1, 1, 1, 1, 1, 1));
+    expect(core.recentRoll?.dice).toHaveLength(6);
+    expect(core.recentRoll?.roomBlessingExtraDice).toBe(1);
+});
+
+it('天使之羽替代破咒总点时不错误显示祝福加骰', () => {
+    let core = triggerUponReflectionHaunt();
+    const attempt = prepareMirrorCurseBreaker(core);
+    setTestExplorerInventory(core, '1', [
+        { id: attempt.omenId, name: attempt.omenName, kind: 'omen' },
+        { id: 'rope', name: '兔脚', kind: 'item' },
+    ]);
+    core.rooms = core.rooms.map((room) => room.id === core.currentExplorer.roomId
+        ? { ...room, markerTokens: [...(room.markerTokens ?? []), 'blessing'] } : room);
+    core.nextNonCombatTraitRollTotalReplacement = { playerId: '1', sourceCardId: 'angel-feather', sourceCardName: '天使之羽', selectedTotal: 4 };
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.BREAK_MIRROR_CURSE, '1', { trait: attempt.trait, omenId: attempt.omenId });
+    expect(core.recentRoll?.dice).toEqual([4]);
+    expect(core.recentRoll?.roomBlessingExtraDice).toBe(0);
+    expect(BetrayalDomain.validate({ core, sys: {} as never }, createBetrayalCommand(
+        BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '1', { cardId: 'rope', dieIndex: 0 },
+    )).valid).toBe(false);
+});
+
+it('兔脚重投破咒骰后须按新总点数重新结算正确组合', () => {
+    let core = triggerUponReflectionHaunt();
+    const attempt = prepareMirrorCurseBreaker(core);
+    setTestExplorerInventory(core, '1', [
+        { id: attempt.omenId, name: attempt.omenName, kind: 'omen' },
+        { id: 'rope', name: '兔脚', kind: 'item' },
+    ]);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.BREAK_MIRROR_CURSE, '1',
+        { trait: attempt.trait, omenId: attempt.omenId }, 100, createBetrayalScriptedRandom(3, 3, 1, 1, 1));
+    expect(core.recentRoll?.dice).toEqual([2, 2, 0, 0, 0]);
+    expect(core.phase).toBe('haunt');
+    expect(BetrayalDomain.validate({ core, sys: {} as never }, createBetrayalCommand(
+        BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '1', { cardId: 'rope', dieIndex: 2 },
+    ))).toMatchObject({ valid: true });
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '1',
+        { cardId: 'rope', dieIndex: 2 }, 101, createBetrayalScriptedRandom(3));
+    expect(core.recentRoll?.dice).toEqual([2, 2, 2, 0, 0]);
+    expect(core.recentRoll?.latestLabel).toBe('破咒成功');
+    expect(core.endgameResult).toMatchObject({ hauntId: 'upon-reflection', outcome: 'survivors' });
+});
+
+it.each([
+    { cardId: 'scary-doll', name: '恐怖玩偶', random: [3, 3, 3, 3, 3] },
+    { cardId: 'lucky-coin', name: '幸运硬币', random: [3, 3, 3] },
+])('$name 可重投破咒属性检定并按新结果结算', ({ cardId, name, random }) => {
+    let core = triggerUponReflectionHaunt();
+    const attempt = prepareMirrorCurseBreaker(core);
+    setTestExplorerInventory(core, '1', [
+        { id: attempt.omenId, name: attempt.omenName, kind: 'omen' },
+        { id: cardId, name, kind: 'item' },
+    ]);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.BREAK_MIRROR_CURSE, '1',
+        { trait: attempt.trait, omenId: attempt.omenId }, 100, createBetrayalScriptedRandom(3, 3, 1, 1, 1));
+    expect(BetrayalDomain.validate({ core, sys: {} as never }, createBetrayalCommand(
+        BETRAYAL_COMMANDS.USE_ROLL_REROLL_ITEM, '1', { cardId, dieIndex: 2 },
+    ))).toMatchObject({ valid: true });
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_ROLL_REROLL_ITEM, '1',
+        { cardId, dieIndex: 2 }, 101, createBetrayalScriptedRandom(...random));
+    expect(core.recentRoll?.latestLabel).toBe('破咒成功');
+    expect(core.endgameResult).toMatchObject({ hauntId: 'upon-reflection', outcome: 'survivors' });
+});
+
+it('幸运硬币重投破咒成功但仍有空白时先处理精神伤害', () => {
+    let core = triggerUponReflectionHaunt();
+    const attempt = prepareMirrorCurseBreaker(core);
+    setTestExplorerInventory(core, '1', [
+        { id: attempt.omenId, name: attempt.omenName, kind: 'omen' },
+        { id: 'lucky-coin', name: '幸运硬币', kind: 'item' },
+    ]);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.BREAK_MIRROR_CURSE, '1',
+        { trait: attempt.trait, omenId: attempt.omenId }, 100, createBetrayalScriptedRandom(3, 3, 1, 1, 1));
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_ROLL_REROLL_ITEM, '1',
+        { cardId: 'lucky-coin', dieIndex: 2 }, 101, createBetrayalScriptedRandom(3, 1, 1));
+    expect(core.pendingDamageAllocation).toMatchObject({ sourceTitle: '幸运硬币', amount: 2, damageKind: 'mental' });
+    expect(core.phase).toBe('haunt');
+    core = resolvePendingDamageForTest(core, ['knowledge', 'sanity']);
+    expect(core.pendingDamageAllocation).toBeNull();
+    expect(core.endgameResult).toMatchObject({ hauntId: 'upon-reflection', outcome: 'survivors' });
+});
+
+it('头戴耳机抵消幸运硬币的破咒重投伤害后仍能获胜', () => {
+    let core = triggerUponReflectionHaunt();
+    const attempt = prepareMirrorCurseBreaker(core);
+    setTestExplorerInventory(core, '1', [
+        { id: attempt.omenId, name: attempt.omenName, kind: 'omen' },
+        { id: 'lucky-coin', name: '幸运硬币', kind: 'item' },
+        { id: 'radio', name: '头戴耳机', kind: 'item' },
+    ]);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.BREAK_MIRROR_CURSE, '1',
+        { trait: attempt.trait, omenId: attempt.omenId }, 100, createBetrayalScriptedRandom(3, 3, 1, 1, 1));
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_ROLL_REROLL_ITEM, '1',
+        { cardId: 'lucky-coin', dieIndex: 2 }, 101, createBetrayalScriptedRandom(3, 3, 1));
+    expect(core.pendingDamageAllocation).toBeNull();
+    expect(core.endgameResult).toMatchObject({ hauntId: 'upon-reflection', outcome: 'survivors' });
+});
+
+it('幸运硬币精神伤害触发头骨保护后仍能完成破咒终局', () => {
+    let core = triggerUponReflectionHaunt();
+    const attempt = prepareMirrorCurseBreaker(core);
+    setTestExplorerInventory(core, '1', [
+        { id: attempt.omenId, name: attempt.omenName, kind: 'omen' },
+        { id: 'skull', name: '头骨', kind: 'omen' },
+        { id: 'lucky-coin', name: '幸运硬币', kind: 'item' },
+    ]);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.BREAK_MIRROR_CURSE, '1',
+        { trait: attempt.trait, omenId: attempt.omenId }, 100, createBetrayalScriptedRandom(3, 3, 1, 1, 1));
+    setTestTraitTrack(core, '1', 'sanity', [1], 0, 0);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_ROLL_REROLL_ITEM, '1',
+        { cardId: 'lucky-coin', dieIndex: 2 }, 101, createBetrayalScriptedRandom(3, 3, 1));
+    expect(core.pendingDamageAllocation?.amount).toBe(1);
+    core = resolvePendingDamageForTest(core, ['sanity'], 102, [3, 3, 1]);
+    expect(core.scenarioRuntime.deadExplorerPlayerIds).not.toContain('1');
+    expect(core.recentRoll?.kind).toBe('deathPrevention');
+    core = acknowledgeRecentRollForAllPlayers(core);
+    expect(core.endgameResult).toMatchObject({ hauntId: 'upon-reflection', outcome: 'survivors' });
+});
+
+it('最后英雄以兔脚重投头骨成功后完成待结算的破咒胜利', () => {
+    let core = triggerUponReflectionHaunt();
+    const attempt = prepareMirrorCurseBreaker(core);
+    core.scenarioRuntime.deadExplorerPlayerIds = ['2'];
+    setTestExplorerInventory(core, '1', [
+        { id: attempt.omenId, name: attempt.omenName, kind: 'omen' },
+        { id: 'skull', name: '头骨', kind: 'omen' },
+        { id: 'lucky-coin', name: '幸运硬币', kind: 'item' },
+        { id: 'rope', name: '兔脚', kind: 'item' },
+    ]);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.BREAK_MIRROR_CURSE, '1',
+        { trait: attempt.trait, omenId: attempt.omenId }, 100, createBetrayalScriptedRandom(3, 3, 1, 1, 1));
+    setTestTraitTrack(core, '1', 'sanity', [1], 0, 0);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_ROLL_REROLL_ITEM, '1',
+        { cardId: 'lucky-coin', dieIndex: 2 }, 101, createBetrayalScriptedRandom(3, 3, 1));
+    core = resolvePendingDamageForTest(core, ['sanity'], 102, [3, 1, 1]);
+    expect(core.recentRoll?.kind).toBe('deathPrevention');
+    expect(core.phase).toBe('haunt');
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '1',
+        { cardId: 'rope', dieIndex: 1 }, 103, createBetrayalScriptedRandom(3));
+    expect(core.scenarioRuntime.deadExplorerPlayerIds).not.toContain('1');
+    core = acknowledgeRecentRollForAllPlayers(core);
+    expect(core.endgameResult).toMatchObject({ hauntId: 'upon-reflection', outcome: 'survivors' });
+});
+
+it('最后英雄头骨保护失败并确认后作祟获胜', () => {
+    let core = triggerUponReflectionHaunt();
+    const attempt = prepareMirrorCurseBreaker(core);
+    core.scenarioRuntime.deadExplorerPlayerIds = ['2'];
+    setTestExplorerInventory(core, '1', [
+        { id: attempt.omenId, name: attempt.omenName, kind: 'omen' },
+        { id: 'skull', name: '头骨', kind: 'omen' },
+        { id: 'lucky-coin', name: '幸运硬币', kind: 'item' },
+    ]);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.BREAK_MIRROR_CURSE, '1',
+        { trait: attempt.trait, omenId: attempt.omenId }, 100, createBetrayalScriptedRandom(3, 3, 1, 1, 1));
+    setTestTraitTrack(core, '1', 'sanity', [1], 0, 0);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_ROLL_REROLL_ITEM, '1',
+        { cardId: 'lucky-coin', dieIndex: 2 }, 101, createBetrayalScriptedRandom(3, 3, 1));
+    core = resolvePendingDamageForTest(core, ['sanity'], 102, [3, 1, 1]);
+    expect(core.phase).toBe('haunt');
+    core = acknowledgeRecentRollForAllPlayers(core);
+    expect(core.endgameResult).toMatchObject({ hauntId: 'upon-reflection', outcome: 'haunt' });
+});
+
+it('兔脚将错误破咒组合重投至 5 点后只反馈组合错误', () => {
+    let core = triggerUponReflectionHaunt();
+    const secret = core.scenarioRuntime.uponReflection!.secretCombination!;
+    const wrongTrait = (['might', 'speed', 'knowledge', 'sanity'] as BetrayalTraitKey[])
+        .find((trait) => trait !== secret.trait)!;
+    const attempt = prepareMirrorCurseBreaker(core, '1', wrongTrait);
+    setTestExplorerInventory(core, '1', [
+        { id: attempt.omenId, name: attempt.omenName, kind: 'omen' },
+        { id: 'rope', name: '兔脚', kind: 'item' },
+    ]);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.BREAK_MIRROR_CURSE, '1',
+        { trait: wrongTrait, omenId: attempt.omenId }, 100, createBetrayalScriptedRandom(3, 3, 1, 1, 1));
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '1',
+        { cardId: 'rope', dieIndex: 2 }, 101, createBetrayalScriptedRandom(3));
+    expect(core.recentRoll?.latestLabel).toBe('组合不正确');
+    expect(core.scenarioRuntime.uponReflection?.breakAttempts.at(-1)).toMatchObject({
+        rollTotal: 6, successRoll: true, combinationCorrect: false,
+    });
+    expect(core.endgameResult).toBeNull();
+    expect(core.recentRoll?.latestLabel).not.toContain(secret.roomName);
+    expect(core.recentRoll?.latestLabel).not.toContain(secret.omenName);
+});
 
 it('作祟揭秘者不能执行破咒', () => {
         const core = triggerUponReflectionHaunt();
@@ -2311,6 +3068,23 @@ it('新增配置事件的失败伤害分支会写入物理或精神伤害状态'
         expect(core.pendingDamageAllocation).toBeNull();
     });
 
+it('着火的人物理和精神伤害分别应用盔甲与头戴耳机', () => {
+        let core = exploreConfiguredEventByName('着火的人', [1, 3, 2], (draft) => {
+            setTestExplorerInventory(draft, '0', [
+                { id: 'armor', name: '盔甲', kind: 'omen' },
+                { id: 'radio', name: '头戴耳机', kind: 'item' },
+            ]);
+            setTestTraitTrack(draft, '0', 'sanity', [1, 1, 1, 1, 1], 3, 3);
+        });
+        const physical = traitTrackPositionTotal(core, '0', ['might', 'speed']);
+        const mental = traitTrackPositionTotal(core, '0', ['knowledge', 'sanity']);
+        expect(core.pendingDamageAllocation).toMatchObject({ sourceTitle: '着火的人', damageKind: 'physical', originalAmount: 2, amount: 1 });
+        core = resolvePendingDamageForTest(core, repeatTraitsForPendingDamage(core, ['might', 'speed']));
+        expect(core.pendingDamageAllocation).toBeNull();
+        expect(traitTrackPositionTotal(core, '0', ['might', 'speed'])).toBe(physical - 1);
+        expect(traitTrackPositionTotal(core, '0', ['knowledge', 'sanity'])).toBe(mental);
+    });
+
 it('轮到约拿了、片刻希望和游魂完成物品选择与祝福骰结算', () => {
         const removeItemFromDeck = (targetCore: BetrayalCore, cardId: string) => {
             targetCore.possessionOrderByKind.item = targetCore.possessionOrderByKind.item.filter(
@@ -2393,6 +3167,7 @@ it('轮到约拿了、片刻希望和游魂完成物品选择与祝福骰结算'
         expect(core.pendingEventChoice).toBeNull();
         expect(core.recentRoll?.kind).toBe('eventRolledDamage');
         expect(core.recentRoll?.sourceEventRoll?.dice).toHaveLength(3);
+        expect(core.recentRoll?.sourceEventRoll?.roomBlessingExtraDice).toBe(1);
         expect(core.recentRoll?.sourceEventRoll?.passiveBonus).toBe(0);
         core = acknowledgeSingleEventEffectResolution(core, '摇曳灯光', '速度检定');
 
@@ -2461,6 +3236,60 @@ it('轮到约拿了、片刻希望和游魂完成物品选择与祝福骰结算'
         expect(traitTrackPosition(core, '0', 'might')).toBe(spiritMightBefore - 1);
         expect(core.latestDiscovery?.detail).toContain('通用伤害 1（力量）');
         core = acknowledgeSingleEventEffectResolution(core, '游魂', '通用伤害 1（力量）');
+    });
+
+it('轮到约拿了没有非武器物品时仍可拒绝并结算精神伤害', () => {
+        let core = exploreConfiguredEventByName('轮到约拿了', [], (draft) => {
+            setTestExplorerInventory(draft, '0', [{ id: 'hunting-knife', name: '砍刀', kind: 'item' }]);
+        });
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0', { accept: false }, 100, createBetrayalScriptedRandom(3));
+        expect(core.pendingEventChoice).toBeNull();
+        expect(core.pendingDamageAllocation).toMatchObject({ damageKind: 'mental', sourceTitle: '轮到约拿了' });
+        expect(core.currentExplorer.inventory.map((card) => card.id)).toEqual(['hunting-knife']);
+    });
+
+it('事件属性检定保留祝福加骰的来源', () => {
+        let core = exploreConfiguredEventByName('摇曳灯光', [], (draft) => {
+            setTestExplorerInventory(draft, '0', []);
+            setTestTraitTrack(draft, '0', 'speed', [1, 2, 3, 4, 5], 1, 1);
+        });
+        core.rooms = core.rooms.map((room) => room.id === core.currentExplorer.roomId
+            ? { ...room, markerTokens: ['blessing'] } : room);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0', { trait: 'speed' }, 100, createBetrayalScriptedRandom(3, 3, 3));
+        expect(core.recentRoll?.dice).toHaveLength(3);
+        expect(core.recentRoll?.roomBlessingExtraDice).toBe(1);
+    });
+
+it('天使之羽替代检定总点时不宣称祝福加骰', () => {
+        let core = exploreConfiguredEventByName('摇曳灯光', [], (draft) => {
+            setTestExplorerInventory(draft, '0', [{ id: 'rope', name: '兔脚', kind: 'item' }]);
+        });
+        core.rooms = core.rooms.map((room) => room.id === core.currentExplorer.roomId
+            ? { ...room, markerTokens: ['blessing'] } : room);
+        core.nextNonCombatTraitRollTotalReplacement = { playerId: '0', sourceCardId: 'angel-feather', sourceCardName: '天使之羽', selectedTotal: 6 };
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0', { trait: 'speed' });
+        expect(core.recentRoll?.dice).toEqual([6]);
+        expect(core.recentRoll?.roomBlessingExtraDice).toBe(0);
+        expect(BetrayalDomain.validate({ core, sys: {} as never }, createBetrayalCommand(
+            BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '0', { cardId: 'rope', dieIndex: 0 },
+        )).valid).toBe(false);
+    });
+
+it('祝福房间的事件检定经兔脚重掷后仍保留加骰来源', () => {
+        let core = exploreConfiguredEventByName('摇曳灯光', [], (draft) => {
+            setTestExplorerInventory(draft, '0', [{ id: 'rope', name: '兔脚', kind: 'item' }]);
+            setTestTraitTrack(draft, '0', 'speed', [1, 2, 3, 4, 5], 1, 1);
+        });
+        core.rooms = core.rooms.map((room) => room.id === core.currentExplorer.roomId
+            ? { ...room, markerTokens: ['blessing'] } : room);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0', { trait: 'speed' }, 100,
+            createBetrayalScriptedRandom(1, 1, 1), false);
+        expect(core.recentRoll?.dice).toEqual([0, 0, 0]);
+        expect(core.recentRoll?.roomBlessingExtraDice).toBe(1);
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '0', { cardId: 'rope', dieIndex: 0 }, 101,
+            createBetrayalScriptedRandom(3), false);
+        expect(core.recentRoll?.dice).toEqual([2, 0, 0]);
+        expect(core.recentRoll?.roomBlessingExtraDice).toBe(1);
     });
 
 it('盔甲和头戴耳机不会阻挡通用伤害', () => {

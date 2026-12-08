@@ -232,6 +232,7 @@ const HAUNT_DOSSIERS: Record<HauntDossierId, HauntDossier> = {
       createHauntSection("uponReflection", "special", "border-[#a16c24]"),
       createHauntSection("uponReflection", "monster", "border-[#684b87]"),
       createHauntSection("uponReflection", "endingSurvivors", "border-[#8f5a22]"),
+      createHauntSection("uponReflection", "endingHaunt", "border-[#8f5a22]"),
     ],
   },
 };

@@ -94,4 +94,24 @@ describe('山屋惊魂终局操作', () => {
         fireEvent.click(screen.getByTestId('betrayal-endgame-lobby'));
         expect(onBackToLobby).toHaveBeenCalledTimes(1);
     });
+
+    it('支持在结局朗读与战报弹窗阶段隐藏查看棋盘并重新展开', () => {
+        renderScreen();
+
+        expect(screen.getByTestId('betrayal-endgame-ending-stage')).toBeInTheDocument();
+        fireEvent.click(screen.getByTestId('endgame-overlay-collapse'));
+        expect(screen.queryByTestId('betrayal-endgame-screen')).toBeNull();
+        expect(screen.getByTestId('betrayal-endgame-collapsed-bar').className).toContain('pointer-events-none');
+
+        fireEvent.click(screen.getByTestId('endgame-overlay-expand'));
+        expect(screen.getByTestId('betrayal-endgame-ending-stage')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByTestId('betrayal-endgame-ending-continue'));
+        expect(screen.getByTestId('betrayal-endgame-result-report')).toBeInTheDocument();
+        fireEvent.click(screen.getByTestId('endgame-overlay-collapse'));
+        expect(screen.queryByTestId('betrayal-endgame-screen')).toBeNull();
+
+        fireEvent.click(screen.getByTestId('endgame-overlay-expand'));
+        expect(screen.getByTestId('betrayal-endgame-result-report')).toBeInTheDocument();
+    });
 });

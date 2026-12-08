@@ -19,6 +19,7 @@ import clsx from 'clsx';
 
 interface AudioControlSectionProps {
     isDark?: boolean;
+    visualStyle?: 'game' | 'platform';
 }
 
 /**
@@ -55,6 +56,7 @@ const TrackItem = memo(({ trackKey, name, isPlaying, isDark, onSelect }: {
     return (
         <button
             onClick={() => onSelect(trackKey)}
+            data-playing={isPlaying || undefined}
             className={clsx(
                 'w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left transition-colors',
                 isPlaying
@@ -83,11 +85,13 @@ const TrackItem = memo(({ trackKey, name, isPlaying, isDark, onSelect }: {
 });
 TrackItem.displayName = 'TrackItem';
 
-export const AudioControlSection = ({ isDark = true }: AudioControlSectionProps) => {
+export const AudioControlSection = ({ isDark = true, visualStyle = 'game' }: AudioControlSectionProps) => {
     const { t } = useTranslation('game');
     const {
         muted,
         toggleMute,
+        masterVolume,
+        setMasterVolume,
         sfxVolume,
         setSfxVolume,
         bgmVolume,
@@ -143,9 +147,21 @@ export const AudioControlSection = ({ isDark = true }: AudioControlSectionProps)
     const listBgClass = isDark ? 'bg-black/30' : 'bg-white/60';
 
     return (
-        <div className={clsx('space-y-4 pt-2 border-t', borderClass)}>
+        <div className={clsx('space-y-4 pt-2 border-t', borderClass, visualStyle === 'platform' && 'platform-audio-controls')}>
             {/* 音量滑块 */}
             <div className="space-y-3">
+                {visualStyle === 'platform' && (
+                    <div className="space-y-1.5">
+                        <div className={clsx('flex items-center justify-between text-[10px] uppercase tracking-wider font-bold', labelClass)}>
+                            <span>{t('audio.masterVolume')}</span>
+                            <span>{Math.round(masterVolume * 100)}%</span>
+                        </div>
+                        <input type="range" min="0" max="1" step="0.01" value={masterVolume}
+                            aria-label={t('audio.masterVolume')}
+                            onChange={(e) => setMasterVolume(parseFloat(e.target.value))}
+                            className={clsx('w-full h-1 rounded-full appearance-none cursor-pointer transition-colors', sliderClass)} />
+                    </div>
+                )}
                 <div className="space-y-1.5">
                     <div className={clsx('flex items-center justify-between text-[10px] uppercase tracking-wider font-bold', labelClass)}>
                         <div className="flex items-center gap-1.5">
@@ -160,6 +176,7 @@ export const AudioControlSection = ({ isDark = true }: AudioControlSectionProps)
                         max="1"
                         step="0.01"
                         value={bgmVolume}
+                        aria-label={t('audio.bgmVolume')}
                         onChange={(e) => setBgmVolume(parseFloat(e.target.value))}
                         className={clsx('w-full h-1 rounded-full appearance-none cursor-pointer accent-indigo-400 transition-colors', sliderClass)}
                     />
@@ -179,6 +196,7 @@ export const AudioControlSection = ({ isDark = true }: AudioControlSectionProps)
                         max="1"
                         step="0.01"
                         value={sfxVolume}
+                        aria-label={t('audio.sfxVolume')}
                         onChange={(e) => setSfxVolume(parseFloat(e.target.value))}
                         className={clsx('w-full h-1 rounded-full appearance-none cursor-pointer accent-emerald-400 transition-colors', sliderClass)}
                     />
@@ -208,6 +226,7 @@ export const AudioControlSection = ({ isDark = true }: AudioControlSectionProps)
                 <div className="audio-transport-controls flex items-center gap-1">
                     <button
                         onClick={toggleMute}
+                        aria-pressed={muted}
                         className={clsx('p-1.5 rounded-lg transition-all', muted ? 'bg-red-500/20 text-red-400' : iconMutedClass)}
                         title={muted ? t('audio.unmute') : t('audio.mute')}
                     >

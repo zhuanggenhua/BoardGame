@@ -25,6 +25,7 @@ import {
     saveScreenshot,
     setHarnessRandomQueue,
     waitForBetrayalPageReady,
+    waitForPhysicalDiceSettled,
     warmBetrayalFrontend,
 } from './betrayalTestHelpers';
 
@@ -1193,6 +1194,41 @@ test.describe('山屋惊魂石像小天使怪物定义真实入口', () => {
         assertNoFatalFrontendErrors([{ label: 'betrayal-stone-cherub-multi-hero-gaze', diagnostics }]);
     });
 
+    test('躲猫猫失败待分配伤害时兔脚可重投并取消伤害', async ({ page, context }) => {
+        test.setTimeout(120000);
+        await initBetrayalContext(context);
+        const core = createStoneCherubPeekabooCore();
+        const rabbit = { id: 'rope', name: '兔脚', kind: 'item' as const };
+        core.currentExplorer.inventory.push(rabbit);
+        core.currentExplorerInventory.push({ ...rabbit });
+        core.turnStartInventoryCardIds.push(rabbit.id);
+        await page.setViewportSize({ width: 1600, height: 900 });
+        await warmBetrayalFrontend(context);
+        await page.goto(HUMAN_PLAYER_TEST_URL, { waitUntil: 'domcontentloaded' });
+        await waitForBetrayalPageReady(page);
+        await injectCore(page, core);
+        const closeReveal = page.getByTestId('betrayal-haunt-reveal-close');
+        if (await closeReveal.isVisible()) await closeReveal.click();
+        const same = page.getByTestId(`betrayal-room-monster-${HERO_LINE_OF_SIGHT_ROOM_ID}-${PEEKABOO_SAME_ROOM_CHERUB_ID}`);
+        const sight = page.getByTestId(`betrayal-room-monster-${STONE_CHERUB_STOP_ROOM_ID}-${PEEKABOO_LINE_OF_SIGHT_CHERUB_ID}`);
+        await page.getByTestId('betrayal-action-use').click();
+        await clickBetrayalSceneFigure(same);
+        await setHarnessRandomQueue(page, [0, 0.99, 0.99]);
+        await clickBetrayalSceneFigure(sight);
+        const roll = page.getByTestId('betrayal-recent-roll-panel');
+        await expect(roll).toContainText('一般伤害');
+        await expect(page.getByTestId('betrayal-damage-allocation-panel')).toBeVisible();
+        await waitForPhysicalDiceSettled(roll);
+        await page.getByTestId('betrayal-inventory-rope').click();
+        await page.getByTestId('betrayal-house-dice-reroll-target-0').click();
+        await setHarnessRandomQueue(page, [0.99]);
+        await page.getByTestId('betrayal-roll-modifier-confirm').click();
+        await expect(roll).toContainText('移除石像小天使');
+        await expect(page.getByTestId('betrayal-damage-allocation-panel')).toHaveCount(0);
+        await expect.poll(() => readStoneCherubState(page)).toMatchObject({ monsterIds: [PEEKABOO_SPARED_CHERUB_ID] });
+        await saveScreenshot(page, 'temp/betrayal-p3-peekaboo-rabbit.jpg');
+    });
+
     test('英雄玩躲猫猫时必须在真实牌桌点同房与视线内两只石像小天使，成功后移除这两只', async ({ page, context }) => {
         test.setTimeout(120000);
         await initBetrayalContext(context);
@@ -1251,7 +1287,7 @@ test.describe('山屋惊魂石像小天使怪物定义真实入口', () => {
         await saveScreenshot(page, PEEKABOO_LINE_OF_SIGHT_SCREENSHOT);
 
         await setHarnessRandomQueue(page, [0.99]);
-        await lineOfSightCherub.click();
+        await clickBetrayalSceneFigure(lineOfSightCherub);
         const rollPanel = page.getByTestId('betrayal-recent-roll-panel');
         await expect(rollPanel).toBeVisible();
         await expect(rollPanel).toContainText('玩躲猫猫');
@@ -1290,11 +1326,11 @@ test.describe('山屋惊魂石像小天使怪物定义真实入口', () => {
 
         const lineOfSightCherub = await selectPeekabooStoneCherubs(page);
         await setHarnessRandomQueue(page, [0.99]);
-        await lineOfSightCherub.click();
-        await expect(page.getByTestId('betrayal-recent-roll-panel')).toContainText('移除石像小天使');
+        await clickBetrayalSceneFigure(lineOfSightCherub);
         await expect.poll(() => readStoneCherubState(page)).toMatchObject({
             phase: 'endgame',
             monsterIds: [],
+            recentRollTitle: '玩躲猫猫',
             endgameResult: {
                 hauntId: 'blood-from-a-stone',
                 hauntTitle: '顽石之血',
@@ -1307,7 +1343,9 @@ test.describe('山屋惊魂石像小天使怪物定义真实入口', () => {
 
         const endgameScreen = page.getByTestId('betrayal-endgame-screen');
         await expect(endgameScreen).toBeVisible({ timeout: 30000 });
-        await expect(endgameScreen).toContainText('顽石之血');
+        await expect(endgameScreen).toContainText('最后两只石像小天使');
+        await page.getByTestId('betrayal-endgame-ending-continue').click();
+        await expect(page.getByTestId('betrayal-endgame-result-report')).toBeVisible();
         await expect(endgameScreen.getByRole('main').getByText('幸存者逃脱', { exact: true }).first()).toBeVisible();
         await expect(endgameScreen).toContainText('胜利');
         await expect(endgameScreen).not.toContainText('叛徒得逞');
@@ -1341,7 +1379,7 @@ test.describe('山屋惊魂石像小天使怪物定义真实入口', () => {
 
         const lineOfSightCherub = await selectPeekabooStoneCherubs(page);
         await setHarnessRandomQueue(page, [0, 0.99, 0.99]);
-        await lineOfSightCherub.click();
+        await clickBetrayalSceneFigure(lineOfSightCherub);
         await expect(page.getByTestId('betrayal-recent-roll-panel')).toContainText('一般伤害');
 
         const damagePanel = page.getByTestId('betrayal-damage-allocation-panel');
@@ -1375,7 +1413,9 @@ test.describe('山屋惊魂石像小天使怪物定义真实入口', () => {
                 traitorPlayerId: '',
             },
         });
-        await expect(endgameScreen).toContainText('顽石之血');
+        await expect(endgameScreen).toContainText('最后一名英雄倒下');
+        await page.getByTestId('betrayal-endgame-ending-continue').click();
+        await expect(page.getByTestId('betrayal-endgame-result-report')).toBeVisible();
         await expect(endgameScreen).toContainText('作祟吞没探索者');
         await expect(endgameScreen.getByRole('main').getByText('作祟', { exact: true }).first()).toBeVisible();
         await expect(endgameScreen).not.toContainText('叛徒得逞');

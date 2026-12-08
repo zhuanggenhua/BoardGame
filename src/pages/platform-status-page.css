@@ -1,0 +1,10 @@
+.platform-status-page { display: grid; place-items: center; padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom)); background: var(--platform-ui-input, #f6f7f3); color: var(--platform-ui-text, #0b0c0e); font-family: sans-serif; }
+.platform-status-card { width: min(100%, 480px); display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding: 32px; background: var(--platform-ui-surface, #fff); border: 1px solid var(--platform-ui-control-border, #656c73); }
+.platform-status-card h1 { font-size: clamp(1.6rem, 5vw, 2.25rem); font-weight: 800; line-height: 1.2; }
+.platform-status-card p { line-height: 1.6; }
+.platform-status-card .platform-status-code { font-size: 3rem; font-weight: 900; line-height: 1; }
+.platform-status-card .platform-ui-btn { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; font-weight: 700; }
+.platform-status-card small { color: var(--platform-ui-muted, #515860); }
+.platform-status-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.platform-status-error { max-width: 100%; max-height: 10rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--platform-ui-error, #a51b32); }
+html[data-system-display-theme="night"] .platform-status-card .platform-ui-btn--lime-3d { --control-border: var(--platform-ui-control-border, #8a929d); }

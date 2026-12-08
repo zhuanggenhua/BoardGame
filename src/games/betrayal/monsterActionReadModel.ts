@@ -782,6 +782,13 @@ export function canPlayerControlStandardMonsterTurn(core: BetrayalCore, playerId
         || (
             isUponReflectionHaunt(core)
             && core.scenarioRuntime.uponReflection?.revealerPlayerId === playerId
+            && (
+                core.deckCounts.event <= 0
+                || core.eventOrder.length === 0
+                || core.scenarioRuntime.uponReflection.hintedEvents.some((hint) => (
+                    hint.revealerPlayerId === playerId && hint.turnNumber === core.turnNumber
+                ))
+            )
         )
         || (
             Boolean(core.scenarioRuntime.traitorPlayerId)

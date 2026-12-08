@@ -394,7 +394,7 @@ export function effectAllowsRoomTargetChoice(core: BetrayalCore, effect: UseEffe
     if (!targetRoom || targetRoom.state !== 'discovered') {
         return false;
     }
-    if (effect.mode === 'placeSecretPassageToken' && targetRoom.markerTokens?.includes('secretPassage')) {
+    if (effect.mode === 'placeSecretPassageToken' && (targetRoom.id === core.currentExplorer.roomId || targetRoom.markerTokens?.includes('secretPassage'))) {
         return false;
     }
     const requiredIfDiscoveredVisualIds = effect.mode === 'placeExplorerInDiscoveredRoomByFloor'
@@ -413,6 +413,9 @@ export function effectAllowsRoomTargetChoice(core: BetrayalCore, effect: UseEffe
     }
     if (effect.targetRoomScope === 'upperDiscovered') {
         return targetRoom.floor === 'upper';
+    }
+    if (effect.targetRoomScope === 'upperOrGroundDiscovered') {
+        return targetRoom.floor === 'upper' || targetRoom.floor === 'ground';
     }
     if (effect.targetRoomScope === 'anyOtherDiscovered') {
         return targetRoom.id !== core.currentExplorer.roomId;
@@ -442,7 +445,7 @@ export function effectAllowsAdjacentRoomChoice(core: BetrayalCore, targetRoomId:
     if (!currentRoom || !targetRoom || targetRoom.state !== 'discovered') {
         return false;
     }
-    return resolveConnectedRoomIds(core.rooms, currentRoom.id).has(targetRoom.id);
+    return resolveConnectedRoomIds(core.rooms, currentRoom.id, { includeSecretPassages: false }).has(targetRoom.id);
 }
 
 export function effectAllowsGeneralDamageTraits(
@@ -519,6 +522,10 @@ export function applyAdjacentRoomChoiceToEffect(
     ) {
         const targetRoom = core.rooms.find((room) => room.id === targetRoomId)!;
         return { ...effect, targetRoomId, targetRoomName: targetRoom.name };
+    }
+    if (effect.mode === 'placeExplorerInAdjacentRoom' && !targetRoomId
+        && !core.rooms.some((room) => effectAllowsAdjacentRoomChoice(core, room.id))) {
+        return { ...effect, targetRoomName: '原地（没有可选的相邻板块）' };
     }
     return effect;
 }
@@ -642,6 +649,7 @@ export function formatEffectLabel(effect: PossessionUseEffectProfile): string {
         return '放置障碍物';
     }
     if (effect.mode === 'placeSecretPassageToken') {
+        if (effect.noEligibleRoom) return '没有符合条件的目标板块，无法放置第二枚秘密通道标志物';
         return `在${effect.targetRoomName ?? '当前板块'}放置秘密通道标志物`;
     }
     if (effect.mode === 'placeBlessingToken') {
@@ -654,7 +662,8 @@ export function formatEffectLabel(effect: PossessionUseEffectProfile): string {
         return `受到 ${effect.amount} 点${effect.damageKind === 'physical' ? '物理' : '精神'}伤害`;
     }
     if (effect.mode === 'drawPossession') {
-        return `抽取一张${effect.kind === 'item' ? '物品' : '预兆'}卡`;
+        const kindLabel = effect.kind === 'item' ? '物品' : '预兆';
+        return effect.deckEmpty ? `${kindLabel}牌堆已空，无法抽取` : `抽取一张${kindLabel}卡`;
     }
     if (effect.mode === 'chosenTrait') {
         const trait = effect.chosenTrait ?? effect.allowedTraits[0];
@@ -680,6 +689,7 @@ export function formatEffectLabel(effect: PossessionUseEffectProfile): string {
         const scopeLabelByTarget = {
             anyDiscovered: '任意已发现板块',
             upperDiscovered: '任意上层板块',
+            upperOrGroundDiscovered: '任意上层或地面层板块',
             groundDiscovered: '任意地面层板块',
             basementDiscovered: '任意地下室板块',
             groundOrBasementDiscovered: '任意地面层或地下室板块',

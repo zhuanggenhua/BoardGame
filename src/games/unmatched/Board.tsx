@@ -1,0 +1,149 @@
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useTutorial, useTutorialBridge } from '../../contexts/TutorialContext';
+import { UndoProvider } from '../../contexts/UndoContext';
+import { clearMatchCredentials, clearOwnerActiveMatch, exitMatch, readStoredMatchCredentials, suppressOwnerActiveMatch } from '../../hooks/match/useMatchStatus';
+import { lobbySocket } from '../../services/lobbySocket';
+import { useGameAudio } from '../../lib/audio/useGameAudio';
+import type { GameBoardProps } from '../../engine/transport/protocol';
+import { buildUnmatchedAiLegalActions } from './ai';
+import { UNMATCHED_AUDIO_CONFIG } from './audio.config';
+import { playUnmatchedEffect } from './audio-runtime';
+import { FeedbackModal } from '../../components/system/FeedbackModal';
+import { GameHUD } from '../../components/game/framework/widgets/GameHUD';
+import type { UnmatchedCore } from './domain/core-types';
+import { mountUnmatchedUi } from './ui/app.mjs';
+
+export default function Board(props: GameBoardProps<UnmatchedCore>) {
+    const { G, dispatch, playerID, isMultiplayer, matchData } = props;
+    const { i18n } = useTranslation('game-unmatched');
+    const { matchId } = useParams();
+    const navigate = useNavigate();
+    const matchIdRef = useRef(matchId);
+    matchIdRef.current = matchId;
+    const tutorial = useTutorial();
+    useTutorialBridge(G.sys.tutorial, dispatch);
+    const host = useRef<HTMLDivElement>(null);
+    const [feedbackOpen, setFeedbackOpen] = useState(false);
+    const controller = useRef<ReturnType<typeof mountUnmatchedUi> | null>(null);
+    const current = useRef(props);
+    current.current = props;
+    const tutorialRef = useRef(tutorial);
+    tutorialRef.current = tutorial;
+
+    useEffect(() => {
+        if (!host.current) return;
+        const sendConfig = (config: { boardId: string; decks: string[]; bot: boolean; challenge?: { slug: string; difficulty?: string } }) => {
+            const { G: state, dispatch: send, playerID: player, isMultiplayer: online } = current.current;
+            const core = state.core;
+            if (core.phase !== 'configure') return;
+            const own = online ? (player === '1' ? '1' : '0') : '0';
+            if (!online || own === '0') {
+                const challengeId = config.challenge?.slug ?? null;
+                if (config.boardId !== core.boardId || config.bot !== core.seats[1].isBot || challengeId !== core.challengeId || (config.challenge?.difficulty && config.challenge.difficulty !== core.challengeDifficulty)) {
+                    send('UNMATCHED_UPDATE_CONFIG', { boardId: config.boardId, p2Bot: config.bot, challengeId, challengeDifficulty: config.challenge?.difficulty === 'heroic' ? 'heroic' : 'normal' });
+                }
+            }
+            for (const seat of ['0', '1'] as const) {
+                if ((online && seat !== own) || (config.challenge && seat === '1')) continue;
+                const hero = config.decks[Number(seat)];
+                if (hero && hero !== core.seats[Number(seat)].hero) send('UNMATCHED_SELECT_HERO', { hero, seatId: seat });
+            }
+        };
+        let pendingRelease: { matchId: string; playerId: string; credentials: string } | null = null;
+        const exitToGameHome = () => {
+            const activeMatchId = matchIdRef.current;
+            const { isMultiplayer: online, G: state } = current.current;
+            const shouldReleaseOnlineSeat = Boolean(
+                online
+                && activeMatchId
+                && (state.core.phase === 'configure' || state.core.phase === 'gameover'),
+            );
+            const stored = shouldReleaseOnlineSeat && activeMatchId
+                ? readStoredMatchCredentials(activeMatchId)
+                : null;
+            if (shouldReleaseOnlineSeat && activeMatchId) {
+                clearMatchCredentials(activeMatchId);
+                clearOwnerActiveMatch(activeMatchId);
+                suppressOwnerActiveMatch(activeMatchId);
+                if (stored?.credentials && stored.playerID) {
+                    pendingRelease = {
+                        matchId: activeMatchId,
+                        playerId: stored.playerID,
+                        credentials: stored.credentials,
+                    };
+                }
+            }
+            controller.current?.dispose();
+            controller.current = null;
+            // 先卸载 MatchRoom 再延迟释放线上座位，避免房间消失触发 MatchRoom 的“房间已销毁回大厅”重跳覆盖游戏主页。
+            navigate('/play/unmatched/home', { replace: true });
+        };
+        controller.current = mountUnmatchedUi(host.current, {
+            openFeedback: () => setFeedbackOpen(true),
+            choice: choice => current.current.dispatch('UNMATCHED_SUBMIT_CHOICE', { choice }),
+            configure: sendConfig,
+            start: config => { sendConfig(config); current.current.dispatch('UNMATCHED_START_MATCH', {}); },
+            resign: () => current.current.dispatch('UNMATCHED_RESIGN', {}),
+            exit: exitToGameHome,
+            returnMainMenu: () => { controller.current?.dispose(); controller.current = null; navigate('/play/unmatched/home'); },
+            enterLanding: () => { controller.current?.dispose(); controller.current = null; navigate('/play/unmatched/home'); },
+            startTutorial: () => {
+                controller.current?.dispose();
+                controller.current = null;
+                navigate('/play/unmatched/tutorial?returnTo=%2Fplay%2Funmatched%2Fhome');
+            },
+            quitLanding: () => { controller.current?.dispose(); controller.current = null; navigate('/'); },
+            reset: () => current.current.reset?.(),
+            onlineHero: hero => { if (hero) current.current.dispatch('UNMATCHED_SELECT_HERO', { hero }); },
+            onlineStart: () => current.current.dispatch('UNMATCHED_START_MATCH', {}),
+            tutorialNext: complete => {
+                const step = current.current.G.sys.tutorial?.step?.id;
+                if (step === 'opening') tutorialRef.current.nextStep();
+                else if (complete && step === 'unity-completion') tutorialRef.current.nextStep('auto');
+            },
+        });
+        return () => {
+            controller.current?.dispose();
+            controller.current = null;
+            if (pendingRelease) {
+                const release = pendingRelease;
+                pendingRelease = null;
+                window.setTimeout(() => {
+                    void exitMatch('unmatched', release.matchId, release.playerId, release.credentials, release.playerId === '0')
+                        .catch(() => {})
+                        .finally(() => {
+                            lobbySocket.requestRefresh('unmatched');
+                        });
+                }, 50);
+            }
+        };
+    }, []);
+
+    const core = G.core;
+    useGameAudio({ config: UNMATCHED_AUDIO_CONFIG, gameId: 'unmatched', G: core,
+        ctx: { currentPlayer: core.activeSeatId, phase: core.phase }, eventEntries: G.sys.eventStream.entries, playEffect: playUnmatchedEffect });
+    const viewer = isMultiplayer
+        ? (playerID === '0' || playerID === '1' ? playerID : 'spectator')
+        : (core.tutorial || core.seats[1].isBot ? '0' : (core.activeSeatId ?? '0'));
+    useEffect(() => {
+        const playerNames = matchData?.map(player => player.name ?? '') ?? null;
+        controller.current?.update({ core, snapshot: core.views[viewer], viewer, isMultiplayer: !!isMultiplayer, matchId, locale: i18n.language, playerNames });
+    }, [core, viewer, isMultiplayer, matchId, i18n.language, matchData]);
+
+    useEffect(() => {
+        if (isMultiplayer || !core.tutorial || core.phase !== 'playing' || core.activeSeatId !== '1' || playerID !== '1') return;
+        const action = buildUnmatchedAiLegalActions({ playerId: '1', state: G })[0];
+        const command = action?.commands[0];
+        if (!command || command.type !== 'UNMATCHED_SUBMIT_CHOICE') return;
+        const timer = window.setTimeout(() => dispatch(command.type, command.payload), 500);
+        return () => window.clearTimeout(timer);
+    }, [G, core, dispatch, isMultiplayer, playerID]);
+
+    return <UndoProvider value={{ G, dispatch, playerID, isGameOver: core.phase === 'gameover', isLocalMode: !isMultiplayer }}>
+        <div ref={host} className="unmatched-board-root" />
+        {core.phase === 'playing' && !core.tutorial && <GameHUD undoOnly mode={isMultiplayer ? 'online' : 'local'} gameId="unmatched" myPlayerId={playerID} matchId={matchId} />}
+        {feedbackOpen && <FeedbackModal onClose={() => setFeedbackOpen(false)} />}
+    </UndoProvider>;
+}

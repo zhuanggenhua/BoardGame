@@ -116,12 +116,34 @@ export function finishFateRoundEvents(core:FateDominationCore,results:BattleResu
     const nextRound=core.round+1;
     const scoreEvents = fatePostBattleScoreEvents(core, results, meta);
     const withScoreEffects = scoreEvents.reduce(applyFateBattleScoreAdjustment, core);
+    const scoreChanges = Object.fromEntries(core.playerIds.map(playerId => {
+        const previousTotal = core.players[playerId].victoryPoints;
+        const adjustedTotal = withScoreEffects.players[playerId].victoryPoints;
+        const locationDelta = awards.filter(award => award.playerId === playerId)
+            .reduce((sum, award) => sum + award.totalVictoryPoints, 0);
+        const total = adjustedTotal + locationDelta;
+        return [playerId, { previousTotal, locationDelta, adjustmentDelta: adjustedTotal - previousTotal, delta: total - previousTotal, total }];
+    }));
     const roundEndManaGains = core.turnOrder.flatMap(playerId => fateRoundEndManaRewards(core, playerId)
         .map(reward => ({ type: 'FATE_MANA_GAINED' as const, payload: { playerId, ...reward }, ...meta })));
     return [
         ...scoreEvents,
         ...fateEliminationCandidatesForRound(withScoreEffects,awards).map(playerId=>({type:'FATE_ELIMINATION_REQUESTED' as const,payload:{playerId,reason:'round-cut' as const},...meta})),
         ...roundEndManaGains,
-        {type:'BATTLE_RESOLVED',payload:{result:awards[0]??emptyFateBattleResult(core.currentPlayerId),nextRound,...prepareFateDeckRecycling(core,random),gameResult:nextRound>11?fateFinalResult(withScoreEffects,awards):undefined},...meta},
+        {
+            type: 'BATTLE_RESOLVED',
+            payload: {
+                result: awards[0] ?? emptyFateBattleResult(core.currentPlayerId),
+                round: core.round,
+                nextRound,
+                frameId: core.battleResolution?.frameId,
+                locationIds: core.battleResolution?.locationIds ?? core.resolvedLocations,
+                results,
+                scoreChanges,
+                ...prepareFateDeckRecycling(core, random),
+                gameResult: nextRound > 11 ? fateFinalResult(withScoreEffects, awards) : undefined,
+            },
+            ...meta,
+        },
     ];
 }

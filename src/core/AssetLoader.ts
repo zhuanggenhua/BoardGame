@@ -1515,6 +1515,29 @@ export function assetsPath(path: string): string {
     return resolveVersionedAssetUrl(`${assetsBaseUrl}/${trimmed}`);
 }
 
+/** 非图片资源优先使用已安装游戏包或当前环境资源，失败时再尝试正式远端。 */
+export function getAssetCandidateUrls(path: string): string[] {
+    if (!isString(path) || !path) return [];
+    if (isPassthroughSource(path)) return [path];
+    const primary = assetsPath(path);
+    const relative = stripKnownAssetPrefixes(splitUrlParts(path).path);
+    const urls = [primary];
+    if (isCapacitorFileAssetUrl(primary)) urls.push(stripVersionParam(primary));
+    if (!shouldUseOnlyLocalAssetsInE2E()) {
+        const remote = /^https?:\/\//i.test(assetsBaseUrl) ? assetsBaseUrl : DEFAULT_ASSETS_BASE_URL;
+        urls.push(resolveVersionedRemoteAssetUrl(`${remote}/${relative}`, relative));
+    }
+    return [...new Set(urls.filter(Boolean))];
+}
+
+export async function loadAssetFromCandidates<T>(path: string, load: (url: string) => Promise<T>): Promise<T> {
+    const errors: unknown[] = [];
+    for (const url of getAssetCandidateUrls(path)) {
+        try { return await load(url); } catch (error) { errors.push(error); }
+    }
+    throw new AggregateError(errors, `无法加载资源: ${path}`);
+}
+
 /**
  * 获取优化图片 URL（webp）
  * 用于 <img> src

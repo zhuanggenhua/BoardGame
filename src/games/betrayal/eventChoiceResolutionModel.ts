@@ -225,13 +225,17 @@ export function validateBetrayalEventChoiceResolution(
         }
         if (
             effectNeedsAdjacentRoomChoice(selectedEffect)
-            && (!payload.targetRoomId || !effectAllowsAdjacentRoomChoice(core, payload.targetRoomId))
+            && (payload.targetRoomId
+                ? !effectAllowsAdjacentRoomChoice(core, payload.targetRoomId)
+                : core.rooms.some((room) => effectAllowsAdjacentRoomChoice(core, room.id)))
         ) {
             return { valid: false, error: '该事件必须选择一个已发现的相邻板块。' };
         }
         if (
             effectNeedsRoomTargetChoice(selectedEffect)
-            && (!payload.targetRoomId || !effectAllowsRoomTargetChoice(core, selectedEffect, payload.targetRoomId))
+            && (payload.targetRoomId
+                ? !effectAllowsRoomTargetChoice(core, selectedEffect, payload.targetRoomId)
+                : core.rooms.some((room) => effectAllowsRoomTargetChoice(core, selectedEffect, room.id)))
         ) {
             return { valid: false, error: '该事件必须选择一个有效目标板块。' };
         }
@@ -259,13 +263,17 @@ export function validateBetrayalEventChoiceResolution(
     }
     if (
         effectNeedsAdjacentRoomChoice(pending.effect)
-        && (!payload.targetRoomId || !effectAllowsAdjacentRoomChoice(core, payload.targetRoomId))
+        && (payload.targetRoomId
+            ? !effectAllowsAdjacentRoomChoice(core, payload.targetRoomId)
+            : core.rooms.some((room) => effectAllowsAdjacentRoomChoice(core, room.id)))
     ) {
         return { valid: false, error: '该事件必须选择一个已发现的相邻板块。' };
     }
     if (
         effectNeedsRoomTargetChoice(pending.effect)
-        && (!payload.targetRoomId || !effectAllowsRoomTargetChoice(core, pending.effect, payload.targetRoomId))
+        && (payload.targetRoomId
+            ? !effectAllowsRoomTargetChoice(core, pending.effect, payload.targetRoomId)
+            : core.rooms.some((room) => effectAllowsRoomTargetChoice(core, pending.effect, room.id)))
     ) {
         return { valid: false, error: '该事件必须选择一个有效目标板块。' };
     }
@@ -825,13 +833,17 @@ export function resolveBetrayalEventChoiceResolvedPayload(
             passiveBonus: rollResult.passiveBonus,
             passed: rollResult.total >= pending.effect.passMin,
         };
+        const sourceAllTraitEffect = cloneUseEffect(
+            pending.allTraitCheckProgress?.sourceEffect ?? pending.effect,
+        ) as Extract<UseEffectProfile, { mode: 'allTraitChecks' }>;
+        sourceAllTraitEffect.results = undefined;
         const previousResults = pending.allTraitCheckProgress?.results ?? [];
         const results = [...previousResults, currentResult];
         const remainingTraits = pending.effect.traits.filter((trait) => trait !== selectedTrait);
         const allPassed = results.every((result) => result.passed);
         const finalEffect = {
-            ...cloneUseEffect(pending.effect),
-            traits: [...pending.effect.traits],
+            ...cloneUseEffect(sourceAllTraitEffect),
+            traits: [...sourceAllTraitEffect.traits],
             results,
         } as Extract<UseEffectProfile, { mode: 'allTraitChecks' }>;
         const nextPendingEventChoice = remainingTraits.length > 0
@@ -843,14 +855,20 @@ export function resolveBetrayalEventChoiceResolvedPayload(
                     traits: remainingTraits,
                     results: undefined,
                 } as Extract<UseEffectProfile, { mode: 'allTraitChecks' }>,
-                allTraitCheckProgress: { results },
+                allTraitCheckProgress: {
+                    results,
+                    sourceEffect: cloneUseEffect(sourceAllTraitEffect) as Extract<UseEffectProfile, { mode: 'allTraitChecks' }>,
+                },
             }
             : allPassed && eventEffectNeedsPendingEventChoice(finalEffect.allPassEffect)
                 ? {
                     ...pending,
                     id: `${pending.id}-reward-${timestamp}`,
                     effect: cloneUseEffect(finalEffect.allPassEffect),
-                    allTraitCheckProgress: { results },
+                    allTraitCheckProgress: {
+                        results,
+                        sourceEffect: cloneUseEffect(sourceAllTraitEffect) as Extract<UseEffectProfile, { mode: 'allTraitChecks' }>,
+                    },
                 }
                 : undefined;
         const eventEffect = nextPendingEventChoice ? undefined : finalEffect;

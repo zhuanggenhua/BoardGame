@@ -1,0 +1,2261 @@
+{
+  "cards": [
+    {
+      "id": "CrashThroughtheTrees",
+      "originalType": "duel.canis.data.Heroes.Bigfoot.Cards.CrashThroughtheTrees",
+      "attributes": {
+        "Copies": 2,
+        "BoostValue": 3,
+        "Set": 204,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Bigfoot.Bigfoot"
+    },
+    {
+      "id": "Disengage",
+      "originalType": "duel.canis.data.Heroes.Bigfoot.Cards.Disengage",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 4,
+        "BoostValue": 2,
+        "Set": 204,
+        "EntityType": 4
+      }
+    },
+    {
+      "id": "Feint_Bigfoot",
+      "originalType": "duel.canis.data.Heroes.Bigfoot.Cards.Feint_Bigfoot",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 2,
+        "BoostValue": 2,
+        "Set": 204,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "Hoax",
+      "originalType": "duel.canis.data.Heroes.Bigfoot.Cards.Hoax",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 4,
+        "BoostValue": 2,
+        "Set": 204,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "ItsJustYourImagination",
+      "originalType": "duel.canis.data.Heroes.Bigfoot.Cards.ItsJustYourImagination",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 3,
+        "BoostValue": 3,
+        "Set": 204,
+        "EntityType": 5
+      }
+    },
+    {
+      "id": "JackalopeHorns",
+      "originalType": "duel.canis.data.Heroes.Bigfoot.Cards.JackalopeHorns",
+      "attributes": {
+        "Copies": 3,
+        "BoostValue": 2,
+        "Set": 204,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Bigfoot.TheJackalope"
+    },
+    {
+      "id": "LargerthanLife",
+      "originalType": "duel.canis.data.Heroes.Bigfoot.Cards.LargerthanLife",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 6,
+        "BoostValue": 3,
+        "Set": 204,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Bigfoot.Bigfoot"
+    },
+    {
+      "id": "MomentousShift_Bigfoot",
+      "originalType": "duel.canis.data.Heroes.Bigfoot.Cards.MomentousShift_Bigfoot",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 3,
+        "BoostValue": 1,
+        "Set": 204,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "Regroup_Bigfoot",
+      "originalType": "duel.canis.data.Heroes.Bigfoot.Cards.Regroup_Bigfoot",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 1,
+        "BoostValue": 2,
+        "Set": 204,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "Savagery",
+      "originalType": "duel.canis.data.Heroes.Bigfoot.Cards.Savagery",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 4,
+        "BoostValue": 3,
+        "Set": 204,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Bigfoot.Bigfoot"
+    },
+    {
+      "id": "Skirmish_Bigfoot",
+      "originalType": "duel.canis.data.Heroes.Bigfoot.Cards.Skirmish_Bigfoot",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 4,
+        "BoostValue": 1,
+        "Set": 204,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "BeLikeWater",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.BeLikeWater",
+      "attributes": {
+        "Copies": 4,
+        "AttackDefenseValue": 3,
+        "BoostValue": 4,
+        "Set": 206,
+        "EntityType": 5
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.BruceLee.BruceLee"
+    },
+    {
+      "id": "BringItOn",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.BringItOn",
+      "attributes": {
+        "Copies": 1,
+        "BoostValue": 3,
+        "Set": 206,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.BruceLee.BruceLee"
+    },
+    {
+      "id": "Feint_BruceLee",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.Feint_BruceLee",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 2,
+        "BoostValue": 2,
+        "Set": 206,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "HooWhaaaaaa",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.HooWhaaaaaa",
+      "attributes": {
+        "Copies": 1,
+        "BoostValue": 3,
+        "Set": 206,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.BruceLee.BruceLee"
+    },
+    {
+      "id": "JeetKuneDoCorkscrewFingerFan",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.JeetKuneDoCorkscrewFingerFan",
+      "attributes": {
+        "Copies": 1,
+        "AttackDefenseValue": 3,
+        "BoostValue": 2,
+        "Set": 206,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.BruceLee.BruceLee"
+    },
+    {
+      "id": "JeetKuneDoDownwardSideKick",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.JeetKuneDoDownwardSideKick",
+      "attributes": {
+        "Copies": 1,
+        "AttackDefenseValue": 3,
+        "BoostValue": 2,
+        "Set": 206,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.BruceLee.BruceLee"
+    },
+    {
+      "id": "JeetKuneDoHighStraightLead",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.JeetKuneDoHighStraightLead",
+      "attributes": {
+        "Copies": 1,
+        "AttackDefenseValue": 3,
+        "BoostValue": 3,
+        "Set": 206,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.BruceLee.BruceLee"
+    },
+    {
+      "id": "JeetKuneDoInterceptingFist",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.JeetKuneDoInterceptingFist",
+      "attributes": {
+        "Copies": 1,
+        "AttackDefenseValue": 3,
+        "BoostValue": 2,
+        "Set": 206,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.BruceLee.BruceLee"
+    },
+    {
+      "id": "JeetKuneDoShortLeadHook",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.JeetKuneDoShortLeadHook",
+      "attributes": {
+        "Copies": 1,
+        "AttackDefenseValue": 3,
+        "BoostValue": 3,
+        "Set": 206,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.BruceLee.BruceLee"
+    },
+    {
+      "id": "JeetKuneDoWristLock",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.JeetKuneDoWristLock",
+      "attributes": {
+        "Copies": 1,
+        "AttackDefenseValue": 3,
+        "BoostValue": 2,
+        "Set": 206,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.BruceLee.BruceLee"
+    },
+    {
+      "id": "LittleDragon",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.LittleDragon",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 2,
+        "BoostValue": 3,
+        "Set": 206,
+        "EntityType": 6
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.BruceLee.BruceLee"
+    },
+    {
+      "id": "MomentousShift_BruceLee",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.MomentousShift_BruceLee",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 3,
+        "BoostValue": 1,
+        "Set": 206,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "Nunchaku",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.Nunchaku",
+      "attributes": {
+        "Copies": 2,
+        "BoostValue": 3,
+        "Set": 206,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.BruceLee.BruceLee"
+    },
+    {
+      "id": "OneInchPunch",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.OneInchPunch",
+      "attributes": {
+        "Copies": 1,
+        "BoostValue": 3,
+        "Set": 206,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.BruceLee.BruceLee"
+    },
+    {
+      "id": "Regroup_BruceLee",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.Regroup_BruceLee",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 1,
+        "BoostValue": 2,
+        "Set": 206,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "Skirmish_BruceLee",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.Skirmish_BruceLee",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 4,
+        "BoostValue": 1,
+        "Set": 206,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "TasteofBlood",
+      "originalType": "duel.canis.data.Heroes.BruceLee.Cards.TasteofBlood",
+      "attributes": {
+        "Copies": 1,
+        "AttackDefenseValue": 3,
+        "BoostValue": 3,
+        "Set": 206,
+        "EntityType": 5
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.BruceLee.BruceLee"
+    },
+    {
+      "id": "AdministerAid",
+      "originalType": "duel.canis.data.Heroes.SherlockHolmes.Cards.AdministerAid",
+      "attributes": {
+        "Copies": 2,
+        "BoostValue": 2,
+        "Set": 223,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.SherlockHolmes.DrWatson"
+    },
+    {
+      "id": "ByFortuneandFate",
+      "originalType": "duel.canis.data.Heroes.Sinbad.Cards.ByFortuneandFate",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 3,
+        "BoostValue": 1,
+        "Set": 224,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Sinbad.ThePorter"
+    },
+    {
+      "id": "CommandingImpact",
+      "originalType": "duel.canis.data.Heroes.Sinbad.Cards.CommandingImpact",
+      "attributes": {
+        "Copies": 1,
+        "AttackDefenseValue": 5,
+        "BoostValue": 2,
+        "Set": 224,
+        "EntityType": 4
+      }
+    },
+    {
+      "id": "ConfirmSuspicion",
+      "originalType": "duel.canis.data.Heroes.SherlockHolmes.Cards.ConfirmSuspicion",
+      "attributes": {
+        "Copies": 3,
+        "BoostValue": 1,
+        "Set": 223,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.SherlockHolmes.SherlockHolmes"
+    },
+    {
+      "id": "Counterpunch",
+      "originalType": "duel.canis.data.Heroes.SherlockHolmes.Cards.Counterpunch",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 3,
+        "BoostValue": 1,
+        "Set": 223,
+        "EntityType": 6
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.SherlockHolmes.SherlockHolmes"
+    },
+    {
+      "id": "DeduceStrategy",
+      "originalType": "duel.canis.data.Heroes.SherlockHolmes.Cards.DeduceStrategy",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 3,
+        "BoostValue": 1,
+        "Set": 223,
+        "EntityType": 6
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.SherlockHolmes.SherlockHolmes"
+    },
+    {
+      "id": "EducationNeverEnds",
+      "originalType": "duel.canis.data.Heroes.SherlockHolmes.Cards.EducationNeverEnds",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 3,
+        "BoostValue": 1,
+        "Set": 223,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "Elementary",
+      "originalType": "duel.canis.data.Heroes.SherlockHolmes.Cards.Elementary",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 3,
+        "BoostValue": 3,
+        "Set": 223,
+        "EntityType": 5
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.SherlockHolmes.SherlockHolmes"
+    },
+    {
+      "id": "EliminatetheImpossible",
+      "originalType": "duel.canis.data.Heroes.SherlockHolmes.Cards.EliminatetheImpossible",
+      "attributes": {
+        "Copies": 2,
+        "BoostValue": 2,
+        "Set": 223,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.SherlockHolmes.SherlockHolmes"
+    },
+    {
+      "id": "EpicPoem",
+      "originalType": "duel.canis.data.Heroes.Beowulf.Cards.EpicPoem",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 2,
+        "BoostValue": 2,
+        "Set": 203,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Beowulf.Beowulf"
+    },
+    {
+      "id": "Exploit_Sinbad",
+      "originalType": "duel.canis.data.Heroes.Sinbad.Cards.Exploit_Sinbad",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 4,
+        "BoostValue": 1,
+        "Set": 224,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "FatalStruggle",
+      "originalType": "duel.canis.data.Heroes.Beowulf.Cards.FatalStruggle",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 4,
+        "BoostValue": 2,
+        "Set": 203,
+        "EntityType": 4
+      }
+    },
+    {
+      "id": "Feint_Beowulf",
+      "originalType": "duel.canis.data.Heroes.Beowulf.Cards.Feint_Beowulf",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 2,
+        "BoostValue": 1,
+        "Set": 203,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "Feint_SherlockHolmes",
+      "originalType": "duel.canis.data.Heroes.SherlockHolmes.Cards.Feint_SherlockHolmes",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 2,
+        "BoostValue": 1,
+        "Set": 223,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "Feint_Sinbad",
+      "originalType": "duel.canis.data.Heroes.Sinbad.Cards.Feint_Sinbad",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 2,
+        "BoostValue": 1,
+        "Set": 224,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "FixedPointinaChangingAge",
+      "originalType": "duel.canis.data.Heroes.SherlockHolmes.Cards.FixedPointinaChangingAge",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 3,
+        "BoostValue": 1,
+        "Set": 223,
+        "EntityType": 6
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.SherlockHolmes.DrWatson"
+    },
+    {
+      "id": "GoldenDrinkingHorn",
+      "originalType": "duel.canis.data.Heroes.Beowulf.Cards.GoldenDrinkingHorn",
+      "attributes": {
+        "Copies": 2,
+        "BoostValue": 3,
+        "Set": 203,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Beowulf.Beowulf"
+    },
+    {
+      "id": "HotfortheBattle",
+      "originalType": "duel.canis.data.Heroes.Beowulf.Cards.HotfortheBattle",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 3,
+        "BoostValue": 3,
+        "Set": 203,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Beowulf.Wiglaf"
+    },
+    {
+      "id": "LeapAway",
+      "originalType": "duel.canis.data.Heroes.Sinbad.Cards.LeapAway",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 4,
+        "BoostValue": 1,
+        "Set": 224,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "MasterofDisguise",
+      "originalType": "duel.canis.data.Heroes.SherlockHolmes.Cards.MasterofDisguise",
+      "attributes": {
+        "Copies": 2,
+        "BoostValue": 2,
+        "Set": 223,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.SherlockHolmes.SherlockHolmes"
+    },
+    {
+      "id": "NoContestExpecteth",
+      "originalType": "duel.canis.data.Heroes.Beowulf.Cards.NoContestExpecteth",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 3,
+        "BoostValue": 3,
+        "Set": 203,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Beowulf.Beowulf"
+    },
+    {
+      "id": "RemnantofValor",
+      "originalType": "duel.canis.data.Heroes.Beowulf.Cards.RemnantofValor",
+      "attributes": {
+        "Copies": 2,
+        "BoostValue": 2,
+        "Set": 203,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Beowulf.Wiglaf"
+    },
+    {
+      "id": "ServiceRevolver",
+      "originalType": "duel.canis.data.Heroes.SherlockHolmes.Cards.ServiceRevolver",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 5,
+        "BoostValue": 3,
+        "Set": 223,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.SherlockHolmes.DrWatson"
+    },
+    {
+      "id": "Skirmish_Beowulf",
+      "originalType": "duel.canis.data.Heroes.Beowulf.Cards.Skirmish_Beowulf",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 4,
+        "BoostValue": 1,
+        "Set": 203,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "StudyMethods",
+      "originalType": "duel.canis.data.Heroes.SherlockHolmes.Cards.StudyMethods",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 3,
+        "BoostValue": 2,
+        "Set": 223,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "TheAncientHeirloom",
+      "originalType": "duel.canis.data.Heroes.Beowulf.Cards.TheAncientHeirloom",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 3,
+        "BoostValue": 1,
+        "Uncancellable": true,
+        "Set": 203,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Beowulf.Beowulf"
+    },
+    {
+      "id": "TheEqualofGrendel",
+      "originalType": "duel.canis.data.Heroes.Beowulf.Cards.TheEqualofGrendel",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 3,
+        "BoostValue": 1,
+        "Set": 203,
+        "EntityType": 5
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Beowulf.Beowulf"
+    },
+    {
+      "id": "TheGameisAfoot",
+      "originalType": "duel.canis.data.Heroes.SherlockHolmes.Cards.TheGameisAfoot",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 5,
+        "BoostValue": 2,
+        "Set": 223,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.SherlockHolmes.SherlockHolmes"
+    },
+    {
+      "id": "TheWarKing",
+      "originalType": "duel.canis.data.Heroes.Beowulf.Cards.TheWarKing",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 1,
+        "BoostValue": 3,
+        "Set": 203,
+        "EntityType": 6
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Beowulf.Beowulf"
+    },
+    {
+      "id": "VigorandCourage",
+      "originalType": "duel.canis.data.Heroes.Beowulf.Cards.VigorandCourage",
+      "attributes": {
+        "Copies": 3,
+        "BoostValue": 2,
+        "Set": 203,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Beowulf.Beowulf"
+    },
+    {
+      "id": "Ambush_Dracula",
+      "originalType": "duel.canis.data.Heroes.Dracula.Cards.Ambush_Dracula",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 2,
+        "BoostValue": 3,
+        "Set": 208,
+        "EntityType": 4
+      }
+    },
+    {
+      "id": "BaptismofBlood",
+      "originalType": "duel.canis.data.Heroes.Dracula.Cards.BaptismofBlood",
+      "attributes": {
+        "Copies": 2,
+        "BoostValue": 2,
+        "Set": 208,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Dracula.Dracula"
+    },
+    {
+      "id": "Beastform",
+      "originalType": "duel.canis.data.Heroes.Dracula.Cards.Beastform",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 6,
+        "BoostValue": 4,
+        "Set": 208,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Dracula.Dracula"
+    },
+    {
+      "id": "Dash_Dracula",
+      "originalType": "duel.canis.data.Heroes.Dracula.Cards.Dash_Dracula",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 3,
+        "BoostValue": 1,
+        "Set": 208,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "DoMyBidding",
+      "originalType": "duel.canis.data.Heroes.Dracula.Cards.DoMyBidding",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 3,
+        "BoostValue": 3,
+        "Set": 208,
+        "EntityType": 5
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Dracula.Dracula"
+    },
+    {
+      "id": "Exploit_Dracula",
+      "originalType": "duel.canis.data.Heroes.Dracula.Cards.Exploit_Dracula",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 4,
+        "BoostValue": 1,
+        "Set": 208,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "FeedingFrenzy",
+      "originalType": "duel.canis.data.Heroes.Dracula.Cards.FeedingFrenzy",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 2,
+        "BoostValue": 3,
+        "Set": 208,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Dracula.Dracula"
+    },
+    {
+      "id": "Feint_Dracula",
+      "originalType": "duel.canis.data.Heroes.Dracula.Cards.Feint_Dracula",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 2,
+        "BoostValue": 2,
+        "Set": 208,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "LookIntoMyEyes",
+      "originalType": "duel.canis.data.Heroes.Dracula.Cards.LookIntoMyEyes",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 1,
+        "BoostValue": 2,
+        "Set": 208,
+        "EntityType": 5
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Dracula.Dracula"
+    },
+    {
+      "id": "Mistform",
+      "originalType": "duel.canis.data.Heroes.Dracula.Cards.Mistform",
+      "attributes": {
+        "Copies": 2,
+        "BoostValue": 2,
+        "Set": 208,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Dracula.Dracula"
+    },
+    {
+      "id": "PreyUpon",
+      "originalType": "duel.canis.data.Heroes.Dracula.Cards.PreyUpon",
+      "attributes": {
+        "Copies": 2,
+        "BoostValue": 4,
+        "Set": 208,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Dracula.Dracula"
+    },
+    {
+      "id": "RaveningSeduction",
+      "originalType": "duel.canis.data.Heroes.Dracula.Cards.RaveningSeduction",
+      "attributes": {
+        "Copies": 3,
+        "BoostValue": 2,
+        "Set": 208,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Dracula.Sister"
+    },
+    {
+      "id": "ThirstForSustenance",
+      "originalType": "duel.canis.data.Heroes.Dracula.Cards.ThirstForSustenance",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 3,
+        "BoostValue": 3,
+        "Set": 208,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Dracula.Sister"
+    },
+    {
+      "id": "CodedNotes",
+      "originalType": "duel.canis.data.Heroes.InvisibleMan.Cards.CodedNotes",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 3,
+        "BoostValue": 2,
+        "Set": 213,
+        "EntityType": 5
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.InvisibleMan.InvisibleMan"
+    },
+    {
+      "id": "Confound",
+      "originalType": "duel.canis.data.Heroes.InvisibleMan.Cards.Confound",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 3,
+        "BoostValue": 2,
+        "Set": 213,
+        "EntityType": 6
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.InvisibleMan.InvisibleMan"
+    },
+    {
+      "id": "CovertPreparation",
+      "originalType": "duel.canis.data.Heroes.InvisibleMan.Cards.CovertPreparation",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 2,
+        "BoostValue": 1,
+        "Set": 213,
+        "EntityType": 6
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.InvisibleMan.InvisibleMan"
+    },
+    {
+      "id": "DreamingofRevenge",
+      "originalType": "duel.canis.data.Heroes.InvisibleMan.Cards.DreamingofRevenge",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 3,
+        "BoostValue": 1,
+        "Set": 213,
+        "EntityType": 6
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.InvisibleMan.InvisibleMan"
+    },
+    {
+      "id": "EmergeFromMist",
+      "originalType": "duel.canis.data.Heroes.InvisibleMan.Cards.EmergeFromMist",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 3,
+        "BoostValue": 2,
+        "Set": 213,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.InvisibleMan.InvisibleMan"
+    },
+    {
+      "id": "ImpossibleToSee",
+      "originalType": "duel.canis.data.Heroes.InvisibleMan.Cards.ImpossibleToSee",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 2,
+        "BoostValue": 2,
+        "Set": 213,
+        "EntityType": 6
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.InvisibleMan.InvisibleMan"
+    },
+    {
+      "id": "IntoThinAir",
+      "originalType": "duel.canis.data.Heroes.InvisibleMan.Cards.IntoThinAir",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 4,
+        "BoostValue": 1,
+        "Set": 213,
+        "EntityType": 5
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.InvisibleMan.InvisibleMan"
+    },
+    {
+      "id": "Lurking",
+      "originalType": "duel.canis.data.Heroes.InvisibleMan.Cards.Lurking",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 2,
+        "BoostValue": 2,
+        "Set": 213,
+        "EntityType": 5
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.InvisibleMan.InvisibleMan"
+    },
+    {
+      "id": "ReignofTerror",
+      "originalType": "duel.canis.data.Heroes.InvisibleMan.Cards.ReignofTerror",
+      "attributes": {
+        "Copies": 2,
+        "BoostValue": 1,
+        "Set": 213,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.InvisibleMan.InvisibleMan"
+    },
+    {
+      "id": "RollingFog",
+      "originalType": "duel.canis.data.Heroes.InvisibleMan.Cards.RollingFog",
+      "attributes": {
+        "Copies": 2,
+        "BoostValue": 1,
+        "Set": 213,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.InvisibleMan.InvisibleMan"
+    },
+    {
+      "id": "SlipAway",
+      "originalType": "duel.canis.data.Heroes.InvisibleMan.Cards.SlipAway",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 3,
+        "BoostValue": 2,
+        "Set": 213,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.InvisibleMan.InvisibleMan"
+    },
+    {
+      "id": "StepLightly",
+      "originalType": "duel.canis.data.Heroes.InvisibleMan.Cards.StepLightly",
+      "attributes": {
+        "Copies": 2,
+        "BoostValue": 1,
+        "Set": 213,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.InvisibleMan.InvisibleMan"
+    },
+    {
+      "id": "SurpriseAttack",
+      "originalType": "duel.canis.data.Heroes.InvisibleMan.Cards.SurpriseAttack",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 5,
+        "BoostValue": 1,
+        "Set": 213,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.InvisibleMan.InvisibleMan"
+    },
+    {
+      "id": "Vanish",
+      "originalType": "duel.canis.data.Heroes.InvisibleMan.Cards.Vanish",
+      "attributes": {
+        "Copies": 2,
+        "BoostValue": 3,
+        "Set": 213,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.InvisibleMan.InvisibleMan"
+    },
+    {
+      "id": "CalmingResearch",
+      "originalType": "duel.canis.data.Heroes.JekyllAndHyde.Cards.CalmingResearch",
+      "attributes": {
+        "Copies": 2,
+        "BoostValue": 3,
+        "Set": 207,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.JekyllAndHyde.DrJekyll"
+    },
+    {
+      "id": "DistractedTriage",
+      "originalType": "duel.canis.data.Heroes.JekyllAndHyde.Cards.DistractedTriage",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 3,
+        "BoostValue": 3,
+        "Set": 207,
+        "EntityType": 6
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.JekyllAndHyde.DrJekyll"
+    },
+    {
+      "id": "DualityofMan",
+      "originalType": "duel.canis.data.Heroes.JekyllAndHyde.Cards.DualityofMan",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 3,
+        "BoostValue": 1,
+        "Set": 207,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "Feint_JekyllAndHyde",
+      "originalType": "duel.canis.data.Heroes.JekyllAndHyde.Cards.Feint_JekyllAndHyde",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 2,
+        "BoostValue": 2,
+        "Set": 207,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "ForeverHyde",
+      "originalType": "duel.canis.data.Heroes.JekyllAndHyde.Cards.ForeverHyde",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 5,
+        "BoostValue": 2,
+        "Set": 207,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.JekyllAndHyde.MrHyde"
+    },
+    {
+      "id": "MadnessRelents",
+      "originalType": "duel.canis.data.Heroes.JekyllAndHyde.Cards.MadnessRelents",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 4,
+        "BoostValue": 2,
+        "Set": 207,
+        "EntityType": 6
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.JekyllAndHyde.MrHyde"
+    },
+    {
+      "id": "PureEvil",
+      "originalType": "duel.canis.data.Heroes.JekyllAndHyde.Cards.PureEvil",
+      "attributes": {
+        "Copies": 3,
+        "BoostValue": 3,
+        "Set": 207,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.JekyllAndHyde.MrHyde"
+    },
+    {
+      "id": "RecoilingBlow",
+      "originalType": "duel.canis.data.Heroes.JekyllAndHyde.Cards.RecoilingBlow",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 5,
+        "BoostValue": 2,
+        "Set": 207,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.JekyllAndHyde.MrHyde"
+    },
+    {
+      "id": "ScientificMethod",
+      "originalType": "duel.canis.data.Heroes.JekyllAndHyde.Cards.ScientificMethod",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 2,
+        "BoostValue": 2,
+        "Set": 207,
+        "EntityType": 5
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.JekyllAndHyde.DrJekyll"
+    },
+    {
+      "id": "Skirmish_JekyllAndHyde",
+      "originalType": "duel.canis.data.Heroes.JekyllAndHyde.Cards.Skirmish_JekyllAndHyde",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 4,
+        "BoostValue": 1,
+        "Set": 207,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "StrangeCase",
+      "originalType": "duel.canis.data.Heroes.JekyllAndHyde.Cards.StrangeCase",
+      "attributes": {
+        "Copies": 2,
+        "BoostValue": 2,
+        "Set": 207,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.JekyllAndHyde.MrHyde"
+    },
+    {
+      "id": "SuccumbtoCompulsion",
+      "originalType": "duel.canis.data.Heroes.JekyllAndHyde.Cards.SuccumbtoCompulsion",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 2,
+        "BoostValue": 2,
+        "Set": 207,
+        "EntityType": 6
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.JekyllAndHyde.DrJekyll"
+    },
+    {
+      "id": "WithHaste",
+      "originalType": "duel.canis.data.Heroes.JekyllAndHyde.Cards.WithHaste",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 4,
+        "BoostValue": 3,
+        "Set": 207,
+        "EntityType": 5
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.JekyllAndHyde.DrJekyll"
+    },
+    {
+      "id": "AidTheChosenOne",
+      "originalType": "duel.canis.data.Heroes.KingArthur.Cards.AidTheChosenOne",
+      "attributes": {
+        "Copies": 1,
+        "AttackDefenseValue": 4,
+        "BoostValue": 2,
+        "Set": 215,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.KingArthur.Merlin"
+    },
+    {
+      "id": "Bewilderment_Merlin",
+      "originalType": "duel.canis.data.Heroes.KingArthur.Cards.Bewilderment_Merlin",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 0,
+        "BoostValue": 2,
+        "Set": 215,
+        "EntityType": 5
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.KingArthur.Merlin"
+    },
+    {
+      "id": "CommandtheStorms",
+      "originalType": "duel.canis.data.Heroes.KingArthur.Cards.CommandtheStorms",
+      "attributes": {
+        "Copies": 2,
+        "BoostValue": 2,
+        "Set": 215,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.KingArthur.Merlin"
+    },
+    {
+      "id": "DivineIntervention",
+      "originalType": "duel.canis.data.Heroes.KingArthur.Cards.DivineIntervention",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 3,
+        "BoostValue": 2,
+        "Set": 215,
+        "EntityType": 6
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.KingArthur.KingArthur"
+    },
+    {
+      "id": "Excalibur",
+      "originalType": "duel.canis.data.Heroes.KingArthur.Cards.Excalibur",
+      "attributes": {
+        "Copies": 1,
+        "AttackDefenseValue": 6,
+        "BoostValue": 3,
+        "Set": 215,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.KingArthur.KingArthur"
+    },
+    {
+      "id": "Feint_KingArthur",
+      "originalType": "duel.canis.data.Heroes.KingArthur.Cards.Feint_KingArthur",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 2,
+        "BoostValue": 1,
+        "Set": 215,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "MomentousShift_KingArthur",
+      "originalType": "duel.canis.data.Heroes.KingArthur.Cards.MomentousShift_KingArthur",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 3,
+        "BoostValue": 1,
+        "Set": 215,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "NobleSacrifice",
+      "originalType": "duel.canis.data.Heroes.KingArthur.Cards.NobleSacrifice",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 2,
+        "BoostValue": 3,
+        "Set": 215,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.KingArthur.KingArthur"
+    },
+    {
+      "id": "Prophecy_KingArthur",
+      "originalType": "duel.canis.data.Heroes.KingArthur.Cards.Prophecy_KingArthur",
+      "attributes": {
+        "Copies": 1,
+        "BoostValue": 2,
+        "Set": 215,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.KingArthur.Merlin"
+    },
+    {
+      "id": "Regroup_KingArthur",
+      "originalType": "duel.canis.data.Heroes.KingArthur.Cards.Regroup_KingArthur",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 1,
+        "BoostValue": 1,
+        "Set": 215,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "RestlessSpirits",
+      "originalType": "duel.canis.data.Heroes.KingArthur.Cards.RestlessSpirits",
+      "attributes": {
+        "Copies": 1,
+        "BoostValue": 2,
+        "Set": 215,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.KingArthur.Merlin"
+    },
+    {
+      "id": "Skirmish_KingArthur",
+      "originalType": "duel.canis.data.Heroes.KingArthur.Cards.Skirmish_KingArthur",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 4,
+        "BoostValue": 1,
+        "Set": 215,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "SwiftStrike",
+      "originalType": "duel.canis.data.Heroes.KingArthur.Cards.SwiftStrike",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 3,
+        "BoostValue": 2,
+        "Set": 215,
+        "EntityType": 4
+      }
+    },
+    {
+      "id": "TheAidofMorgana",
+      "originalType": "duel.canis.data.Heroes.KingArthur.Cards.TheAidofMorgana",
+      "attributes": {
+        "Copies": 1,
+        "AttackDefenseValue": 4,
+        "BoostValue": 2,
+        "Set": 215,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.KingArthur.KingArthur"
+    },
+    {
+      "id": "TheHolyGrail",
+      "originalType": "duel.canis.data.Heroes.KingArthur.Cards.TheHolyGrail",
+      "attributes": {
+        "Copies": 1,
+        "AttackDefenseValue": 1,
+        "BoostValue": 2,
+        "Set": 215,
+        "EntityType": 5
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.KingArthur.KingArthur"
+    },
+    {
+      "id": "TheLadyoftheLake",
+      "originalType": "duel.canis.data.Heroes.KingArthur.Cards.TheLadyoftheLake",
+      "attributes": {
+        "Copies": 1,
+        "BoostValue": 2,
+        "Set": 215,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.KingArthur.KingArthur"
+    },
+    {
+      "id": "AGrimmTale",
+      "originalType": "duel.canis.data.Heroes.LittleRed.Cards.AGrimmTale",
+      "attributes": {
+        "Copies": 2,
+        "BoostValue": 3,
+        "Set": 216,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.LittleRed.TheHuntsman"
+    },
+    {
+      "id": "IntotheWoods_A",
+      "originalType": "duel.canis.data.Heroes.LittleRed.Cards.IntotheWoods_A",
+      "attributes": {
+        "Copies": 1,
+        "BoostValue": 2,
+        "Set": 216,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.LittleRed.LittleRed"
+    },
+    {
+      "id": "IntotheWoods_B",
+      "originalType": "duel.canis.data.Heroes.LittleRed.Cards.IntotheWoods_B",
+      "attributes": {
+        "Copies": 1,
+        "BoostValue": 2,
+        "Set": 216,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.LittleRed.LittleRed"
+    },
+    {
+      "id": "IntotheWoods_C",
+      "originalType": "duel.canis.data.Heroes.LittleRed.Cards.IntotheWoods_C",
+      "attributes": {
+        "Copies": 1,
+        "BoostValue": 2,
+        "Set": 216,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.LittleRed.LittleRed"
+    },
+    {
+      "id": "LongHaveISoughtYou",
+      "originalType": "duel.canis.data.Heroes.LittleRed.Cards.LongHaveISoughtYou",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 4,
+        "BoostValue": 2,
+        "Set": 216,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.LittleRed.TheHuntsman"
+    },
+    {
+      "id": "NeverLeavethePath",
+      "originalType": "duel.canis.data.Heroes.LittleRed.Cards.NeverLeavethePath",
+      "attributes": {
+        "Copies": 2,
+        "BoostValue": 1,
+        "Set": 216,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.LittleRed.LittleRed"
+    },
+    {
+      "id": "OnceUponaTime",
+      "originalType": "duel.canis.data.Heroes.LittleRed.Cards.OnceUponaTime",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 2,
+        "BoostValue": 1,
+        "Set": 216,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "StonesintheBelly",
+      "originalType": "duel.canis.data.Heroes.LittleRed.Cards.StonesintheBelly",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 2,
+        "BoostValue": 1,
+        "Set": 216,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "TheWolfsSkin",
+      "originalType": "duel.canis.data.Heroes.LittleRed.Cards.TheWolfsSkin",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 2,
+        "BoostValue": 2,
+        "Set": 216,
+        "EntityType": 5
+      }
+    },
+    {
+      "id": "WhataTerribleBigMouthYouHave",
+      "originalType": "duel.canis.data.Heroes.LittleRed.Cards.WhataTerribleBigMouthYouHave",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 2,
+        "BoostValue": 2,
+        "Set": 216,
+        "EntityType": 5
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.LittleRed.LittleRed"
+    },
+    {
+      "id": "WhatBigEarsYouHave",
+      "originalType": "duel.canis.data.Heroes.LittleRed.Cards.WhatBigEarsYouHave",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 4,
+        "BoostValue": 2,
+        "Set": 216,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.LittleRed.LittleRed"
+    },
+    {
+      "id": "WhatBigEyesYouHave",
+      "originalType": "duel.canis.data.Heroes.LittleRed.Cards.WhatBigEyesYouHave",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 3,
+        "BoostValue": 2,
+        "Set": 216,
+        "EntityType": 6
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.LittleRed.LittleRed"
+    },
+    {
+      "id": "WhatLargeHandsYouHave",
+      "originalType": "duel.canis.data.Heroes.LittleRed.Cards.WhatLargeHandsYouHave",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 2,
+        "BoostValue": 3,
+        "Set": 216,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.LittleRed.LittleRed"
+    },
+    {
+      "id": "WhatsThatInMyBasket",
+      "originalType": "duel.canis.data.Heroes.LittleRed.Cards.WhatsThatInMyBasket",
+      "attributes": {
+        "Copies": 4,
+        "AttackDefenseValue": 4,
+        "BoostValue": 3,
+        "Set": 216,
+        "EntityType": 6
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.LittleRed.LittleRed"
+    },
+    {
+      "id": "AMomentaryGlance_Medusa",
+      "originalType": "duel.canis.data.Heroes.Medusa.Cards.AMomentaryGlance_Medusa",
+      "attributes": {
+        "Copies": 2,
+        "BoostValue": 4,
+        "Set": 217,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Medusa.Medusa"
+    },
+    {
+      "id": "ClutchingClaws",
+      "originalType": "duel.canis.data.Heroes.Medusa.Cards.ClutchingClaws",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 3,
+        "BoostValue": 2,
+        "Set": 217,
+        "EntityType": 6
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Medusa.Harpy"
+    },
+    {
+      "id": "Dash_Medusa",
+      "originalType": "duel.canis.data.Heroes.Medusa.Cards.Dash_Medusa",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 3,
+        "BoostValue": 1,
+        "Set": 217,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "Feint_Medusa",
+      "originalType": "duel.canis.data.Heroes.Medusa.Cards.Feint_Medusa",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 2,
+        "BoostValue": 2,
+        "Set": 217,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "GazeofStone",
+      "originalType": "duel.canis.data.Heroes.Medusa.Cards.GazeofStone",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 2,
+        "BoostValue": 4,
+        "Set": 217,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Medusa.Medusa"
+    },
+    {
+      "id": "HissandSlither",
+      "originalType": "duel.canis.data.Heroes.Medusa.Cards.HissandSlither",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 4,
+        "BoostValue": 3,
+        "Set": 217,
+        "EntityType": 5
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Medusa.Medusa"
+    },
+    {
+      "id": "Regroup_Medusa",
+      "originalType": "duel.canis.data.Heroes.Medusa.Cards.Regroup_Medusa",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 1,
+        "BoostValue": 2,
+        "Set": 217,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "SecondShot",
+      "originalType": "duel.canis.data.Heroes.Medusa.Cards.SecondShot",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 3,
+        "BoostValue": 3,
+        "Set": 217,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Medusa.Medusa"
+    },
+    {
+      "id": "Snipe",
+      "originalType": "duel.canis.data.Heroes.Medusa.Cards.Snipe",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 3,
+        "BoostValue": 1,
+        "Set": 217,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "TheHoundsofMightyZeus",
+      "originalType": "duel.canis.data.Heroes.Medusa.Cards.TheHoundsofMightyZeus",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 4,
+        "BoostValue": 3,
+        "Set": 217,
+        "EntityType": 6
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Medusa.Harpy"
+    },
+    {
+      "id": "WingedFrenzy",
+      "originalType": "duel.canis.data.Heroes.Medusa.Cards.WingedFrenzy",
+      "attributes": {
+        "Copies": 2,
+        "BoostValue": 2,
+        "Set": 217,
+        "EntityType": 7
+      }
+    },
+    {
+      "id": "AliShuffle",
+      "originalType": "duel.canis.data.Heroes.MuhammadAli.Cards.AliShuffle",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 2,
+        "BoostValue": 2,
+        "Set": 218,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.MuhammadAli.MuhammadAli"
+    },
+    {
+      "id": "AnswertheBell",
+      "originalType": "duel.canis.data.Heroes.MuhammadAli.Cards.AnswertheBell",
+      "attributes": {
+        "Copies": 2,
+        "BoostValue": 2,
+        "Set": 218,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.MuhammadAli.MuhammadAli"
+    },
+    {
+      "id": "ChampionoftheWorld",
+      "originalType": "duel.canis.data.Heroes.MuhammadAli.Cards.ChampionoftheWorld",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 4,
+        "BoostValue": 3,
+        "Set": 218,
+        "EntityType": 6
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.MuhammadAli.MuhammadAli"
+    },
+    {
+      "id": "CloseandClinch",
+      "originalType": "duel.canis.data.Heroes.MuhammadAli.Cards.CloseandClinch",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 3,
+        "BoostValue": 1,
+        "Set": 218,
+        "EntityType": 6
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.MuhammadAli.MuhammadAli"
+    },
+    {
+      "id": "FancyFootwork",
+      "originalType": "duel.canis.data.Heroes.MuhammadAli.Cards.FancyFootwork",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 1,
+        "BoostValue": 3,
+        "Set": 218,
+        "EntityType": 6
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.MuhammadAli.MuhammadAli"
+    },
+    {
+      "id": "HardtobeHumble",
+      "originalType": "duel.canis.data.Heroes.MuhammadAli.Cards.HardtobeHumble",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 2,
+        "BoostValue": 2,
+        "Set": 218,
+        "EntityType": 5
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.MuhammadAli.MuhammadAli"
+    },
+    {
+      "id": "Jab",
+      "originalType": "duel.canis.data.Heroes.MuhammadAli.Cards.Jab",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 1,
+        "BoostValue": 3,
+        "Set": 218,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.MuhammadAli.MuhammadAli"
+    },
+    {
+      "id": "LouisvilleLip",
+      "originalType": "duel.canis.data.Heroes.MuhammadAli.Cards.LouisvilleLip",
+      "attributes": {
+        "Copies": 2,
+        "BoostValue": 2,
+        "Set": 218,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.MuhammadAli.MuhammadAli"
+    },
+    {
+      "id": "MomentousShift_MuhammadAli",
+      "originalType": "duel.canis.data.Heroes.MuhammadAli.Cards.MomentousShift_MuhammadAli",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 3,
+        "BoostValue": 1,
+        "Set": 218,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "RopeaDope",
+      "originalType": "duel.canis.data.Heroes.MuhammadAli.Cards.RopeaDope",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 2,
+        "BoostValue": 3,
+        "Set": 218,
+        "EntityType": 5
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.MuhammadAli.MuhammadAli"
+    },
+    {
+      "id": "StickandMove",
+      "originalType": "duel.canis.data.Heroes.MuhammadAli.Cards.StickandMove",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 2,
+        "BoostValue": 1,
+        "Set": 218,
+        "EntityType": 6
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.MuhammadAli.MuhammadAli"
+    },
+    {
+      "id": "StrongerThantheSkill",
+      "originalType": "duel.canis.data.Heroes.MuhammadAli.Cards.StrongerThantheSkill",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 3,
+        "BoostValue": 1,
+        "Set": 218,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.MuhammadAli.MuhammadAli"
+    },
+    {
+      "id": "TheGreatest",
+      "originalType": "duel.canis.data.Heroes.MuhammadAli.Cards.TheGreatest",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 4,
+        "BoostValue": 3,
+        "Set": 218,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.MuhammadAli.MuhammadAli"
+    },
+    {
+      "id": "AHuntersEye",
+      "originalType": "duel.canis.data.Heroes.RobinHood.Cards.AHuntersEye",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 5,
+        "BoostValue": 4,
+        "Set": 222,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.RobinHood.RobinHood"
+    },
+    {
+      "id": "Ambush_RobinHood",
+      "originalType": "duel.canis.data.Heroes.RobinHood.Cards.Ambush_RobinHood",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 2,
+        "BoostValue": 3,
+        "Set": 222,
+        "EntityType": 4
+      }
+    },
+    {
+      "id": "DefendersofSherwood",
+      "originalType": "duel.canis.data.Heroes.RobinHood.Cards.DefendersofSherwood",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 3,
+        "BoostValue": 2,
+        "Set": 222,
+        "EntityType": 5
+      }
+    },
+    {
+      "id": "DisarmingShot",
+      "originalType": "duel.canis.data.Heroes.RobinHood.Cards.DisarmingShot",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 4,
+        "BoostValue": 3,
+        "Set": 222,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.RobinHood.RobinHood"
+    },
+    {
+      "id": "Feint_RobinHood",
+      "originalType": "duel.canis.data.Heroes.RobinHood.Cards.Feint_RobinHood",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 2,
+        "BoostValue": 2,
+        "Set": 222,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "HighwayRobbery",
+      "originalType": "duel.canis.data.Heroes.RobinHood.Cards.HighwayRobbery",
+      "attributes": {
+        "Copies": 4,
+        "AttackDefenseValue": 2,
+        "BoostValue": 2,
+        "Set": 222,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.RobinHood.Outlaw"
+    },
+    {
+      "id": "PiercingShot_RobinHood",
+      "originalType": "duel.canis.data.Heroes.RobinHood.Cards.PiercingShot_RobinHood",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 2,
+        "BoostValue": 3,
+        "Set": 222,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.RobinHood.RobinHood"
+    },
+    {
+      "id": "Regroup_RobinHood",
+      "originalType": "duel.canis.data.Heroes.RobinHood.Cards.Regroup_RobinHood",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 1,
+        "BoostValue": 2,
+        "Set": 222,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "Snark",
+      "originalType": "duel.canis.data.Heroes.RobinHood.Cards.Snark",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 3,
+        "BoostValue": 1,
+        "Set": 222,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "StealfromtheRich",
+      "originalType": "duel.canis.data.Heroes.RobinHood.Cards.StealfromtheRich",
+      "attributes": {
+        "Copies": 3,
+        "BoostValue": 3,
+        "Set": 222,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.RobinHood.RobinHood"
+    },
+    {
+      "id": "WilyFighting_RobinHood",
+      "originalType": "duel.canis.data.Heroes.RobinHood.Cards.WilyFighting_RobinHood",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 3,
+        "BoostValue": 1,
+        "Set": 222,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "MomentousShift_Sinbad",
+      "originalType": "duel.canis.data.Heroes.Sinbad.Cards.MomentousShift_Sinbad",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 3,
+        "BoostValue": 1,
+        "Set": 224,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "Regroup_Sinbad",
+      "originalType": "duel.canis.data.Heroes.Sinbad.Cards.Regroup_Sinbad",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 1,
+        "BoostValue": 1,
+        "Set": 224,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "RichesBeyondCompare",
+      "originalType": "duel.canis.data.Heroes.Sinbad.Cards.RichesBeyondCompare",
+      "attributes": {
+        "Copies": 2,
+        "BoostValue": 1,
+        "Set": 224,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Sinbad.Sinbad"
+    },
+    {
+      "id": "ToilandDanger",
+      "originalType": "duel.canis.data.Heroes.Sinbad.Cards.ToilandDanger",
+      "attributes": {
+        "Copies": 4,
+        "AttackDefenseValue": 3,
+        "BoostValue": 1,
+        "Set": 224,
+        "EntityType": 6
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Sinbad.Sinbad"
+    },
+    {
+      "id": "VoyageHome",
+      "originalType": "duel.canis.data.Heroes.Sinbad.Cards.VoyageHome",
+      "attributes": {
+        "Copies": 1,
+        "AttackDefenseValue": 2,
+        "BoostValue": 1,
+        "Set": 224,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Sinbad.Sinbad"
+    },
+    {
+      "id": "VoyagetotheCannibalswiththeRootofMadness",
+      "originalType": "duel.canis.data.Heroes.Sinbad.Cards.VoyagetotheCannibalswiththeRootofMadness",
+      "attributes": {
+        "Copies": 1,
+        "AttackDefenseValue": 2,
+        "BoostValue": 0,
+        "Set": 224,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Sinbad.Sinbad"
+    },
+    {
+      "id": "VoyagetotheCityoftheKingofSerendib",
+      "originalType": "duel.canis.data.Heroes.Sinbad.Cards.VoyagetotheCityoftheKingofSerendib",
+      "attributes": {
+        "Copies": 1,
+        "AttackDefenseValue": 2,
+        "BoostValue": 0,
+        "Set": 224,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Sinbad.Sinbad"
+    },
+    {
+      "id": "VoyagetotheCityoftheManEatingApes",
+      "originalType": "duel.canis.data.Heroes.Sinbad.Cards.VoyagetotheCityoftheManEatingApes",
+      "attributes": {
+        "Copies": 1,
+        "AttackDefenseValue": 2,
+        "BoostValue": 0,
+        "Set": 224,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Sinbad.Sinbad"
+    },
+    {
+      "id": "VoyagetotheCreaturewithEyesLikeCoalsofFire",
+      "originalType": "duel.canis.data.Heroes.Sinbad.Cards.VoyagetotheCreaturewithEyesLikeCoalsofFire",
+      "attributes": {
+        "Copies": 1,
+        "AttackDefenseValue": 2,
+        "BoostValue": 0,
+        "Set": 224,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Sinbad.Sinbad"
+    },
+    {
+      "id": "VoyagetotheIslandthatWasaWhale",
+      "originalType": "duel.canis.data.Heroes.Sinbad.Cards.VoyagetotheIslandthatWasaWhale",
+      "attributes": {
+        "Copies": 1,
+        "AttackDefenseValue": 2,
+        "BoostValue": 0,
+        "Set": 224,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Sinbad.Sinbad"
+    },
+    {
+      "id": "VoyagetotheValleyoftheGiantSnakes",
+      "originalType": "duel.canis.data.Heroes.Sinbad.Cards.VoyagetotheValleyoftheGiantSnakes",
+      "attributes": {
+        "Copies": 1,
+        "AttackDefenseValue": 2,
+        "BoostValue": 0,
+        "Set": 224,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Sinbad.Sinbad"
+    },
+    {
+      "id": "ClawsThatCatch",
+      "originalType": "duel.canis.data.Heroes.Alice.Cards.ClawsThatCatch",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 3,
+        "BoostValue": 2,
+        "Set": 201,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Alice.TheJabberwock"
+    },
+    {
+      "id": "DrinkMe",
+      "originalType": "duel.canis.data.Heroes.Alice.Cards.DrinkMe",
+      "attributes": {
+        "Copies": 2,
+        "BoostValue": 2,
+        "Set": 201,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Alice.Alice"
+    },
+    {
+      "id": "EatMe",
+      "originalType": "duel.canis.data.Heroes.Alice.Cards.EatMe",
+      "attributes": {
+        "Copies": 2,
+        "BoostValue": 3,
+        "Set": 201,
+        "EntityType": 7
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Alice.Alice"
+    },
+    {
+      "id": "Feint_Alice",
+      "originalType": "duel.canis.data.Heroes.Alice.Cards.Feint_Alice",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 2,
+        "BoostValue": 2,
+        "Set": 201,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "ImLateImLate",
+      "originalType": "duel.canis.data.Heroes.Alice.Cards.ImLateImLate",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 2,
+        "BoostValue": 3,
+        "Set": 201,
+        "EntityType": 6
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Alice.Alice"
+    },
+    {
+      "id": "JawsThatBite",
+      "originalType": "duel.canis.data.Heroes.Alice.Cards.JawsThatBite",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 4,
+        "BoostValue": 2,
+        "Set": 201,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Alice.TheJabberwock"
+    },
+    {
+      "id": "LookingGlass",
+      "originalType": "duel.canis.data.Heroes.Alice.Cards.LookingGlass",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 2,
+        "BoostValue": 4,
+        "Set": 201,
+        "EntityType": 5
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Alice.Alice"
+    },
+    {
+      "id": "MadasaHatter",
+      "originalType": "duel.canis.data.Heroes.Alice.Cards.MadasaHatter",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 3,
+        "BoostValue": 1,
+        "Set": 201,
+        "EntityType": 6
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Alice.Alice"
+    },
+    {
+      "id": "ManxomeFoe",
+      "originalType": "duel.canis.data.Heroes.Alice.Cards.ManxomeFoe",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 3,
+        "BoostValue": 2,
+        "Set": 201,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "MomentousShift_Alice",
+      "originalType": "duel.canis.data.Heroes.Alice.Cards.MomentousShift_Alice",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 3,
+        "BoostValue": 1,
+        "Set": 201,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "OFrabjousDay",
+      "originalType": "duel.canis.data.Heroes.Alice.Cards.OFrabjousDay",
+      "attributes": {
+        "Copies": 1,
+        "AttackDefenseValue": 4,
+        "BoostValue": 4,
+        "Set": 201,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Alice.Alice"
+    },
+    {
+      "id": "Regroup_Alice",
+      "originalType": "duel.canis.data.Heroes.Alice.Cards.Regroup_Alice",
+      "attributes": {
+        "Copies": 3,
+        "AttackDefenseValue": 1,
+        "BoostValue": 2,
+        "Set": 201,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "Skirmish_Alice",
+      "originalType": "duel.canis.data.Heroes.Alice.Cards.Skirmish_Alice",
+      "attributes": {
+        "Copies": 2,
+        "AttackDefenseValue": 4,
+        "BoostValue": 1,
+        "Set": 201,
+        "EntityType": 6
+      }
+    },
+    {
+      "id": "SnickerSnack",
+      "originalType": "duel.canis.data.Heroes.Alice.Cards.SnickerSnack",
+      "attributes": {
+        "Copies": 1,
+        "AttackDefenseValue": 3,
+        "BoostValue": 4,
+        "Set": 201,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Alice.Alice"
+    },
+    {
+      "id": "TheOtherSideoftheMushroom",
+      "originalType": "duel.canis.data.Heroes.Alice.Cards.TheOtherSideoftheMushroom",
+      "attributes": {
+        "Copies": 1,
+        "AttackDefenseValue": 3,
+        "BoostValue": 4,
+        "Set": 201,
+        "EntityType": 4
+      },
+      "fighterArchetypeSourceType": "duel.canis.data.Heroes.Alice.Alice"
+    }
+  ],
+  "enumDefinitions": {
+    "EntityTypes": {
+      "None": 0,
+      "Battlefield": 1,
+      "Hero": 2,
+      "Sidekick": 3,
+      "Attack": 4,
+      "Defense": 5,
+      "Versatile": 6,
+      "Scheme": 7,
+      "Token": 8
+    },
+    "Sets": {
+      "None": 0,
+      "BattleOfLegends1": 1,
+      "RobinHoodVsBigfoot": 2,
+      "CobbleAndFog": 3,
+      "LittleRedVsBeowulf": 4,
+      "BattleOfLegends2": 5,
+      "SlingsAndArrows": 6,
+      "SunsOrigin": 7,
+      "HoudiniVsTheGenie": 8,
+      "TalesToAmaze": 9,
+      "LeeVsAli": 10,
+      "Sarpedon": 100,
+      "Marmoreal": 101,
+      "Heorot": 102,
+      "Yukon": 103,
+      "SherwoodForest": 104,
+      "BaskervilleManor": 105,
+      "Soho": 106,
+      "ThrillaInManila": 107,
+      "TWrecks": 108,
+      "SplashPaddock": 109,
+      "TsingShanMonastery": 110,
+      "Achilles": 200,
+      "Alice": 201,
+      "AnnieChristmas": 202,
+      "Beowulf": 203,
+      "Bigfoot": 204,
+      "BloodyMary": 205,
+      "BruceLee": 206,
+      "JekyllAndHyde": 207,
+      "Dracula": 208,
+      "TheGenie": 209,
+      "GoldenBat": 210,
+      "Hamlet": 211,
+      "Houdini": 212,
+      "InvisibleMan": 213,
+      "DrJillTrent": 214,
+      "KingArthur": 215,
+      "LittleRed": 216,
+      "Medusa": 217,
+      "MuhammadAli": 218,
+      "NikolaTesla": 219,
+      "OdaNobunaga": 220,
+      "Titania": 221,
+      "RobinHood": 222,
+      "SherlockHolmes": 223,
+      "Sinbad": 224,
+      "SunWukong": 225,
+      "TheWaywardSisters": 226,
+      "TomoeGozen": 227,
+      "WilliamShakespeare": 228,
+      "Yennenga": 229,
+      "SeasonPass1": 300
+    }
+  },
+  "enumSourceSha256": {
+    "EntityTypes.cs": "d313151857c44f7e692c7fe6d43787fedccc65e394d81c1673634f347d38e5db",
+    "Sets.cs": "50feb12855da8fdc04771687e5d445d4cf1c6e8d20e1afa58a6aa6a6e852b11c"
+  },
+  "sourceSha256": {
+    "card-native-int-candidates.json": "3a14840336e1f475f56bb83714a584a5bd376e13804efc19db6e9d4ffaa6cb49",
+    "card-int-pseudo-comparison.json": "fb9d3acc32bff9ebfa13387173b0c81dce65bfdda35ddf24121916773c502e32",
+    "static-attribute-fields.json": "d0db03177e414244a93c4c5e6fa64b373da27d46b023540cccb280720466d159",
+    "verified-deck-data-static.json": "2345c53124536cd44d43a51d4ccdfb782086c49e1773f723b30833ee9ca515ad",
+    "card-native-enum-candidates.json": "c9c36dfacc31843754a2c72d041db1667210e14795ae99441a0ca2e5a7721785",
+    "card-enum-pseudo-comparison.json": "d88c68e4f74528fb1d568dda09ae7fb2ff4f13d3b015f26231a3402fdbc6a853",
+    "card-native-fighter-candidates.json": "cf649d5e147c87f99805ba2d3ff9c9b9752adcf00769da4a9f3e3102c3918fe0",
+    "card-fighter-pseudo-comparison.json": "a20c56c30940d4f0fae81468e310d1d7f5c44427467f285a96487120075fce5a",
+    "fighter-field-verification.json": "94b2a63eff9de35ed0ae4b76ab31dcb195de015ad3f1eff1bbf0657442fa748d",
+    "model-recovery/card-boolean-evidence.json": "8e3d9a2414af323b93dbddfa0ff8bce67cdfa9ee19bf093a4d8f72d7c046d8f1"
+  }
+}

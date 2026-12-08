@@ -1,10 +1,13 @@
 .platform-navigation { display: flex; align-items: center; flex: none; white-space: nowrap; gap: 6px; }
 .platform-navigation button, .platform-menu-trigger, .platform-menu-close { border: 1px solid transparent; border-radius: 4px; font: inherit; font-weight: 600; cursor: pointer; }
-.platform-navigation button { flex: none; white-space: nowrap; min-height: 32px; padding: 6px 12px; font-size: 14px; font-weight: 500; background: transparent; color: #d4d4d8; transition: color 140ms ease, background-color 140ms ease; }
+.platform-navigation button { position: relative; isolation: isolate; flex: none; white-space: nowrap; min-height: 32px; padding: 6px 12px; font-size: 14px; font-weight: 500; background: transparent; color: #d4d4d8; transition: color 140ms ease, background-color 140ms ease; }
 .platform-navigation button:hover { color: #ffffff; background: rgba(255, 255, 255, 0.06); }
 .platform-navigation button[aria-current="page"] { background: #d5ff00; color: #111214; border-color: #d5ff00; padding: 6px 14px; font-weight: 700; }
+.platform-navigation button[aria-current="page"]:has(.platform-nav-pill) { background: transparent; border-color: transparent; }
+.platform-nav-pill { position: absolute; inset: 0; z-index: 0; border-radius: 4px; background: #d5ff00; pointer-events: none; }
+.platform-nav-label { position: relative; z-index: 1; }
 .platform-menu-trigger, .platform-menu-close { min-width: 44px; min-height: 40px; padding: 6px 14px; }
-.platform-navigation button:focus-visible, .platform-menu-trigger:focus-visible, .platform-menu-close:focus-visible { outline: 3px solid #ff008a; outline-offset: 3px; }
+.platform-navigation button:focus-visible, .platform-menu-trigger:focus-visible, .platform-menu-close:focus-visible { outline: 3px solid var(--platform-ui-focus); outline-offset: 3px; }
 .platform-desktop-utility {
     display: flex;
     align-items: center;
@@ -65,15 +68,15 @@
 .platform-menu-title { margin: 0; font-size: 24px; font-weight: 800; }
 .platform-menu-close { display: grid; place-items: center; width: 44px; height: 44px; border: 0; background:var(--platform-night-soft,#f0f0f0); padding: 8px; }
 .platform-menu-utilities { display: flex; flex-direction: column; gap: 0; }
-.platform-menu-utilities > button, .platform-menu-utilities .author-support-trigger, .platform-menu-utilities .platform-language-control > button { display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; min-height: 56px; padding: 12px 0; color:var(--platform-night-text,#111); font: 700 16px/1.4 Arial, 'Microsoft YaHei', sans-serif; border-bottom: 1px solid #ddd; }
+.platform-menu-utilities > button, .platform-menu-utilities .author-support-trigger, .platform-menu-utilities .platform-language-control > button { display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; min-height: 56px; padding: 12px 0; color:var(--platform-night-text,#111); font: 700 16px/1.4 Arial, 'Microsoft YaHei', sans-serif; border-bottom: 1px solid var(--platform-night-border,#ddd); }
 .platform-menu-utilities .platform-language-control { height: auto; min-height: 56px; }
 .platform-menu-utilities .platform-language-control > button { justify-content: flex-start; }
-.platform-menu-utilities button:hover { background: #f4f4f4; }
-.platform-secondary-entry { display: flex; align-items: center; width: 100%; min-height: 56px; padding: 12px 0; border: 0; border-bottom: 1px solid #ddd; background: transparent; color:var(--platform-night-text,#111); text-align: left; font: 700 16px/1.4 Arial, 'Microsoft YaHei', sans-serif; cursor: pointer; }
-.platform-secondary-entry:hover { background: #f4f4f4; }
+.platform-menu-utilities button:hover { background: var(--platform-night-soft,#f4f4f4); }
+.platform-secondary-entry { display: flex; align-items: center; width: 100%; min-height: 56px; padding: 12px 0; border: 0; border-bottom: 1px solid var(--platform-night-border,#ddd); background: transparent; color:var(--platform-night-text,#111); text-align: left; font: 700 16px/1.4 Arial, 'Microsoft YaHei', sans-serif; cursor: pointer; }
+.platform-secondary-entry:hover { background: var(--platform-night-soft,#f4f4f4); }
 .platform-menu-content .platform-library-drawer { gap: 12px; border-top: 0; padding-top: 0; }
 .platform-menu-content .platform-library-drawer h2 { color:var(--platform-night-muted,#666); font-size: 13px; font-weight: 700; letter-spacing: .04em; }
-.platform-menu-content .platform-library-drawer p { margin: 0; padding: 20px; background: #f4f4f4; color:var(--platform-night-muted,#666); font-size: 14px; line-height: 1.7; }
+.platform-menu-content .platform-library-drawer p { margin: 0; padding: 20px; background: var(--platform-night-soft,#f4f4f4); color:var(--platform-night-muted,#666); font-size: 14px; line-height: 1.7; }
 .platform-menu-content .platform-library-drawer button { border: 0; border-bottom: 1px solid #ddd; padding: 12px 0; font-size: 15px; }
 @media (max-width: 1023px) {
     .platform-navigation { position: fixed; bottom: 0; left: 0; right: 0; width:100%; z-index: 45; background:#0b0c0e; border-top: 1px solid #1e2024; gap: 0; padding-bottom: env(safe-area-inset-bottom); }
@@ -81,7 +84,9 @@
     .platform-navigation button[aria-current="page"] { color: #d5ff00; background:#0b0c0e; font-weight: 800; }
     .platform-navigation button::after { content: ''; position: absolute; top: 0; left: 22%; right: 22%; height: 2.5px; border-radius: 0 0 3px 3px; background: currentColor; pointer-events: none; opacity: 0; transform: scaleX(.6); }
     .platform-navigation button[aria-current="page"]::after { opacity: 1; transform: scaleX(1); }
-    .platform-nav-icon { display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
+    .platform-navigation button[aria-current="page"]:has(.platform-mobile-nav-indicator)::after { opacity: 0; }
+    .platform-mobile-nav-indicator { position: absolute; top: 0; left: 22%; right: 22%; height: 2.5px; border-radius: 0 0 3px 3px; background: #d5ff00; pointer-events: none; z-index: 2; }
+    .platform-nav-icon { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
     .platform-desktop-utility { display: none; }
 }
 
@@ -114,3 +119,5 @@
 .platform-menu-utilities .platform-language-control .platform-language-menu {
     position: static; margin: 8px 0; width: 100%; box-shadow: none;
 }
+
+html[data-home-entry-style="modern"] .platform-menu-trigger { border-color: #a1a1aa; }

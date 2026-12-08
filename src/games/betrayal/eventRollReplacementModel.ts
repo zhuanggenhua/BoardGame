@@ -150,7 +150,7 @@ export function createBookPendingEventRollReplacement(
         random,
         owner,
         replacementCore,
-        { materializeRandomResults: false },
+        { materializeRandomResults: false, drawDeckBeforeEffect: recentRoll.eventEffectSnapshot?.possessionOrderByKindBeforeEffect },
     );
     const nextPendingEventChoice = eventEffectNeedsPendingEventChoice(nextEffect)
         ? {

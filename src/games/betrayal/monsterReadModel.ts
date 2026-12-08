@@ -141,6 +141,7 @@ export function resolveBetrayalMonsterDamageOutcome(
     params: {
         damageAmount: number;
         damageTrait: BetrayalTraitKey;
+        sourceKind?: 'dynamite';
     },
 ): BetrayalMonsterDamageOutcome | null {
     const monster = core.monsters.find((item) => item.id === monsterId);
@@ -152,6 +153,15 @@ export function resolveBetrayalMonsterDamageOutcome(
     const canBeStunned = monsterCanBeStunned(monster);
     const canBeAttacked = monsterCanBeAttacked(monster);
     const isPhantomPhotographer = core.scenarioRuntime.magicCamera?.phantomPhotographerIds.includes(monsterId) ?? false;
+    if (params.sourceKind === 'dynamite' && core.scenarioRuntime.mummy?.mummyMonsterId === monsterId) {
+        return {
+            monsterId, name: monster.name, damageAmount, damageTrait: params.damageTrait,
+            previousStatus, nextStatus: previousStatus, kind: 'resisted', canBeStunned,
+            stunned: false, killed: false, removedFromHouse: false,
+            logLabel: '木乃伊不受炸药伤害',
+            ruleNote: '木乃伊不能受到速度攻击，包括炸药。',
+        };
+    }
     if (damageAmount <= 0 || previousStatus !== 'active') {
         return {
             monsterId,

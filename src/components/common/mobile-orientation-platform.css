@@ -1,0 +1,4 @@
+.platform-orientation-banner { color: var(--platform-ui-text, #0b0c0e); background: var(--platform-ui-surface, #fff); border-bottom: 2px solid var(--platform-ui-frame, #0b0c0e); box-shadow: 0 4px 0 #d5ff00; }
+html[data-system-display-theme="night"] .platform-orientation-banner { color: var(--platform-ui-text, #f1f2f4); background: var(--platform-ui-surface, #222529); }
+.platform-orientation-close { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border: 1px solid currentColor; border-radius: 0; color: inherit; background: transparent; cursor: pointer; }
+.platform-orientation-close:focus-visible { outline: 3px solid #d5ff00; outline-offset: 2px; }

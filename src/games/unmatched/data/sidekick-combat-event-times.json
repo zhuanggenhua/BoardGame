@@ -1,0 +1,42 @@
+{
+  "DrWatson": {
+    "AttackBlocked": 0.5666666626930237,
+    "DealDamage": 0.8166666626930237
+  },
+  "Harpy": {
+    "AttackBlocked": 0.0,
+    "DealDamage": 0.25
+  },
+  "Merlin": {
+    "AttackBlocked": 0.5333333611488342,
+    "DealDamage": 0.7833333611488342
+  },
+  "Outlaw": {
+    "AttackBlocked": 0.0,
+    "DealDamage": 0.25
+  },
+  "Sister": {
+    "AttackBlocked": 0.0,
+    "DealDamage": 0.25
+  },
+  "TheHuntsman": {
+    "AttackBlocked": 0.5833333134651184,
+    "DealDamage": 0.8333333134651184
+  },
+  "TheJabberwock": {
+    "AttackBlocked": 0.0,
+    "DealDamage": 0.25
+  },
+  "TheJackalope": {
+    "AttackBlocked": 0.0,
+    "DealDamage": 0.25
+  },
+  "ThePorter": {
+    "AttackBlocked": 0.0,
+    "DealDamage": 0.25
+  },
+  "Wiglaf": {
+    "AttackBlocked": 0.0,
+    "DealDamage": 0.25
+  }
+}

@@ -1,3 +1,4 @@
+import { PlatformButton, PlatformIconButton } from '../common/ui';
 import { useRef, useState, type DragEvent } from 'react';
 import { FileText, Upload, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -40,17 +41,17 @@ export function RulesDocumentField({ document, documents, file, files, disabled,
                 {'url' in item ? <a href={item.url} target="_blank" rel="noopener noreferrer" title={item.name}>{item.name}</a> : <span title={item.name}>{item.name}</span>}
                 <small>{Math.max(1, Math.ceil(item.size / 1024))} KB{!('url' in item) && ` · ${t('platform.uploadWorkspace.fileNotSaved')}`}</small>
             </div>
-            <button type="button" className="platform-rules-remove" disabled={disabled} aria-label={`${t('platform.uploadWorkspace.removeRulesFile')} ${item.name}`} onClick={() => {
+            <PlatformIconButton type="button" className="platform-rules-remove" disabled={disabled} aria-label={`${t('platform.uploadWorkspace.removeRulesFile')} ${item.name}`} onClick={() => {
                 if ('url' in item && onRemoveDocument) onRemoveDocument(item.url);
                 else if (!('url' in item) && onRemoveFile) onRemoveFile(item.name);
                 else onRemove();
-            }}><X size={18} /></button>
+            }}><X size={18} /></PlatformIconButton>
         </div>)}
-        <button type="button" className="platform-rules-picker" disabled={disabled} onClick={() => input.current?.click()}>
+        <PlatformButton type="button" className="platform-rules-picker" disabled={disabled} onClick={() => input.current?.click()}>
             <Upload size={20} aria-hidden="true" /><span>{t('platform.uploadWorkspace.addRulesFile')}</span>
-        </button>
+        </PlatformButton>
         <small className="platform-rules-help">{t('platform.uploadWorkspace.rulesFileHelp')}</small>
-        {error && <p role="alert" className="platform-rules-error"><span>{error}</span>{!selected.length && <button type="button" className="platform-rules-remove" disabled={disabled}
-            aria-label={t('platform.uploadWorkspace.removeRulesFile')} onClick={onRemove}><X size={18} /></button>}</p>}
+        {error && <p role="alert" className="platform-rules-error"><span>{error}</span>{!selected.length && <PlatformIconButton type="button" className="platform-rules-remove" disabled={disabled}
+            aria-label={t('platform.uploadWorkspace.removeRulesFile')} onClick={onRemove}><X size={18} /></PlatformIconButton>}</p>}
     </div>;
 }

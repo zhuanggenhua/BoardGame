@@ -517,6 +517,249 @@
         }
       }
     },
+    "models/anita-hernandez": {
+      "variants": {
+        "glb": {
+          "sha256": "b5f0f3fef6c2d7b8ef0d33622138ddc253959eea0d4daae42cfa8d86abfb72b2",
+          "bytes": 586924,
+          "mime": "model/gltf-binary"
+        }
+      }
+    },
+    "models/beat-box-bowen": {
+      "variants": {
+        "glb": {
+          "sha256": "09be88b792cf3aadceaf0a9f528017a7aa7a107c08e7b05ec66246319e9c43b6",
+          "bytes": 509208,
+          "mime": "model/gltf-binary"
+        }
+      }
+    },
+    "models/dan-nguyen-md": {
+      "variants": {
+        "glb": {
+          "sha256": "f572f6fd901d55effc4eaf3591ddfb11524fc30b8cf08fefc579bb1f972f2e80",
+          "bytes": 529792,
+          "mime": "model/gltf-binary"
+        }
+      }
+    },
+    "models/father-warren-leung": {
+      "variants": {
+        "glb": {
+          "sha256": "16071e5e1027a49db6ca761c4081cd268bc0c6ae9b7feee326dac92f80d8bcad",
+          "bytes": 580200,
+          "mime": "model/gltf-binary"
+        }
+      }
+    },
+    "models/girl-vintage": {
+      "variants": {
+        "glb": {
+          "sha256": "15f696a0a4d934a27adb25b054ab86b2788f5a6e81b70c8965198aef20ab8fdb",
+          "bytes": 436860,
+          "mime": "model/gltf-binary"
+        }
+      }
+    },
+    "models/isa-valencia": {
+      "variants": {
+        "glb": {
+          "sha256": "6daede79131218d62261deefe3454a6140e6e7410d4bbfd938b3eb62061b223b",
+          "bytes": 479840,
+          "mime": "model/gltf-binary"
+        }
+      }
+    },
+    "models/jaden-jones": {
+      "variants": {
+        "glb": {
+          "sha256": "5dfb5d0dd49ca29a630e95023008c0a41134b23ce32f341f408d84750e208ca4",
+          "bytes": 545228,
+          "mime": "model/gltf-binary"
+        }
+      }
+    },
+    "models/josef-hooper": {
+      "variants": {
+        "glb": {
+          "sha256": "ba061c0634fa1033e24575f4f1af27b3e003c669f7a7b28887587ca5ded19b89",
+          "bytes": 459708,
+          "mime": "model/gltf-binary"
+        }
+      }
+    },
+    "models/marker-blessing": {
+      "variants": {
+        "glb": {
+          "sha256": "5ddde6ca4601fdd833b45fe7f59ac71eb50fec6f13910dd26ecc4270282fb5b9",
+          "bytes": 31100,
+          "mime": "model/gltf-binary"
+        }
+      }
+    },
+    "models/marker-obstacle": {
+      "variants": {
+        "glb": {
+          "sha256": "f3529b31f02d9ef1b15703abf80cfb1dc437f4921ff6b6df455a2189a7fef706",
+          "bytes": 16944,
+          "mime": "model/gltf-binary"
+        }
+      }
+    },
+    "models/marker-research": {
+      "variants": {
+        "glb": {
+          "sha256": "4ba860ee6e9bc6578248dfc2cc64582bf70749465a42811cc56472b3df177617",
+          "bytes": 74020,
+          "mime": "model/gltf-binary"
+        }
+      }
+    },
+    "models/marker-sarcophagus": {
+      "variants": {
+        "glb": {
+          "sha256": "a129753e8d62a024287533209f656620ab7f397612b44537c3ce8257e2948515",
+          "bytes": 44604,
+          "mime": "model/gltf-binary"
+        }
+      }
+    },
+    "models/marker-secret-passage": {
+      "variants": {
+        "glb": {
+          "sha256": "7eb3fec3373e5444aac4b42f140fd99ef2b555686c8c31146d91a9224ed716ba",
+          "bytes": 201752,
+          "mime": "model/gltf-binary"
+        }
+      }
+    },
+    "models/michelle-monroe": {
+      "variants": {
+        "glb": {
+          "sha256": "6aabbb6294701f55040361f4969e838063e38f388cff59d9dd6b46e86aa95d83",
+          "bytes": 506200,
+          "mime": "model/gltf-binary"
+        }
+      }
+    },
+    "models/monster-blood-from-stone-stone-cherub": {
+      "variants": {
+        "glb": {
+          "sha256": "3eccec8289134aa3e0acec02a6a19e050ed7341655b48f31fd5dfccf266b3ee1",
+          "bytes": 156888,
+          "mime": "model/gltf-binary"
+        }
+      }
+    },
+    "models/monster-crimson-jack-spirit": {
+      "variants": {
+        "glb": {
+          "sha256": "996b8c09588ee81fa80b293ebc51e4afde487c4fa1dffd51dcce34611dc5a62b",
+          "bytes": 147612,
+          "mime": "model/gltf-binary"
+        }
+      }
+    },
+    "models/monster-dust-feverish-patient": {
+      "variants": {
+        "glb": {
+          "sha256": "3ebb2573091150afe913af23d4106de5e818b6594a67231c5f4ca6d3273fa23b",
+          "bytes": 108580,
+          "mime": "model/gltf-binary"
+        }
+      }
+    },
+    "models/monster-free-the-realtor-demon-realtor": {
+      "variants": {
+        "glb": {
+          "sha256": "1f582d291a985e23b03d2b94774da4d98e97c9d583e239a1ea54fd3f60476b9d",
+          "bytes": 99416,
+          "mime": "model/gltf-binary"
+        }
+      }
+    },
+    "models/monster-helping-hands-troll-hand": {
+      "variants": {
+        "glb": {
+          "sha256": "65a5717c3c98bcc1626929e8997f467a36ca7e054f12558ca22a517ae3f3cb7b",
+          "bytes": 114892,
+          "mime": "model/gltf-binary"
+        }
+      }
+    },
+    "models/monster-housekeeping-housekeeper": {
+      "variants": {
+        "glb": {
+          "sha256": "eb8c8225fbddbdfcc0187fffd5900fe2c6d99e31a9cfdfa9ed56b5f474a4d389",
+          "bytes": 129108,
+          "mime": "model/gltf-binary"
+        }
+      }
+    },
+    "models/monster-magic-camera-phantom-photographer": {
+      "variants": {
+        "glb": {
+          "sha256": "79a4285ed9bac5e763f468e66fe41c69c09c97d1ee8937a029834223617da77d",
+          "bytes": 143128,
+          "mime": "model/gltf-binary"
+        }
+      }
+    },
+    "models/monster-mummy": {
+      "variants": {
+        "glb": {
+          "sha256": "7edb98bdba98d1d89b4b13d12ee65c96ccd98a0dc7f98dcc4bdc056e2f2ec7fc",
+          "bytes": 342544,
+          "mime": "model/gltf-binary"
+        }
+      }
+    },
+    "models/monster-upon-reflection-mirror-being": {
+      "variants": {
+        "glb": {
+          "sha256": "abd6779bee968c58da3aa7f9c91f7004b70ce64b300d1c2f3571b9a5e8aaaa7a",
+          "bytes": 153584,
+          "mime": "model/gltf-binary"
+        }
+      }
+    },
+    "models/oliver-swift": {
+      "variants": {
+        "glb": {
+          "sha256": "4af7d77be7b00682565817162ed484d5b8297b47c40be7d76704ca39be3761c4",
+          "bytes": 526600,
+          "mime": "model/gltf-binary"
+        }
+      }
+    },
+    "models/persephone-puleri": {
+      "variants": {
+        "glb": {
+          "sha256": "ef5056d284a53e297927f384b410a7f08dfe67735e051a5a70fe031a16feb4bb",
+          "bytes": 501548,
+          "mime": "model/gltf-binary"
+        }
+      }
+    },
+    "models/sammy-angler": {
+      "variants": {
+        "glb": {
+          "sha256": "b467b03dc059c2231dff0bc537cc40935593016b79caeda6e6a5830fe8a4385b",
+          "bytes": 466416,
+          "mime": "model/gltf-binary"
+        }
+      }
+    },
+    "models/stephanie-richter": {
+      "variants": {
+        "glb": {
+          "sha256": "14fc648c0b312020d0de1df50535103a8392d1ccf9fea60264c8623072877ab8",
+          "bytes": 535032,
+          "mime": "model/gltf-binary"
+        }
+      }
+    },
     "monsters/compressed/clawing-thing": {
       "variants": {
         "webp": {

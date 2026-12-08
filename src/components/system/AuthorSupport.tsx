@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Heart, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { versionedPublicFileUrl } from '../../lib/publicFileUrl';
+import { PlatformDialogShell, PlatformIconButton } from '../common/ui';
 import './author-support.css';
 
 /** Shared payment artwork and copy; both entry points consume the same content. */
@@ -15,7 +16,9 @@ export function AuthorSupportContent() {
                 { path: '/logos/weixin.jpg', label: t('hud.about.wechatLabel') },
                 { path: '/logos/zhifubao.jpg', label: t('hud.about.alipayLabel') },
             ].map(code => <figure key={code.path}>
-                <img src={versionedPublicFileUrl(code.path)} alt={`${code.label}二维码`} width="128" height="128" />
+                <div className="author-support-code">
+                    <img src={versionedPublicFileUrl(code.path)} alt={`${code.label}二维码`} width="128" height="128" />
+                </div>
                 <figcaption>{code.label}</figcaption>
             </figure>)}
         </div>
@@ -45,10 +48,10 @@ export function AuthorSupportButton() {
         onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); close(); } }}>
         <button type="button" className="author-support-trigger" aria-expanded={open} aria-controls={id}
             onFocus={event => { if (event.currentTarget.matches(':focus-visible')) setOpen(true); }} onClick={() => { setOpen(true); setPinned(true); }}><Heart size={16} aria-hidden="true" />{t('hud.about.supportAuthor')}</button>
-        {open && <section id={id} className="author-support-popover" aria-label={t('hud.about.supportAuthor')}>
-            <button type="button" className="author-support-close" aria-label={t('hud.about.closeSupport')} onClick={close}><X size={18} /></button>
+        {open && <PlatformDialogShell id={id} role="region" className="author-support-popover" aria-label={t('hud.about.supportAuthor')}>
+            <PlatformIconButton className="author-support-close" aria-label={t('hud.about.closeSupport')} onClick={close}><X size={18} /></PlatformIconButton>
             <h2 className="author-support-heading">{t('hud.about.supportAuthor')}</h2>
             <AuthorSupportContent />
-        </section>}
+        </PlatformDialogShell>}
     </div>;
 }

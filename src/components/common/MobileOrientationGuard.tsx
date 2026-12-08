@@ -17,6 +17,8 @@ import {
 } from '../../lib/webFullscreen';
 import { detectNativeMobileRuntime } from '../../lib/mobile/mobileRuntime';
 import { isHomeEntryRoute } from '../../lib/homeV2Routing';
+import { PlatformIconButton } from './ui';
+import './mobile-orientation-platform.css';
 
 export type GameMobileEntry = Pick<
     GameManifestEntry,
@@ -221,7 +223,7 @@ export function MobileOrientationGuard({
             {activeBannerKind ? (
                 <div
                     data-testid="mobile-orientation-game-banner"
-                    className="fixed top-0 left-0 right-0 bg-parchment-brown/95 backdrop-blur-sm text-parchment-cream pb-3 z-[9999] shadow-lg border-b-2 border-parchment-gold/30"
+                    className="platform-orientation-banner fixed top-0 left-0 right-0 pb-3 z-[9999]"
                     style={{
                         paddingTop: 'calc(env(safe-area-inset-top) + 0.75rem)',
                         paddingLeft: 'calc(env(safe-area-inset-left) + 1rem)',
@@ -229,20 +231,20 @@ export function MobileOrientationGuard({
                     }}
                 >
                     <div className="flex items-center justify-between gap-3 max-w-4xl mx-auto">
-                        <div className="flex items-center gap-3 text-sm font-serif">
+                        <div className="flex items-center gap-3 text-sm">
                             {renderBannerVisual(activeBannerKind)}
                             <span>{t(getBannerMessageKey(activeBannerKind))}</span>
                         </div>
-                        <button
+                        <PlatformIconButton
                             onClick={() => setDismissedBannerKey(bannerKey)}
-                            className="flex-shrink-0 p-1 hover:bg-parchment-gold/20 rounded transition-colors"
+                            className="platform-orientation-close flex-shrink-0"
                             aria-label={t('mobileOrientation.closeHint')}
                         >
                             <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                                 <line x1="18" y1="6" x2="6" y2="18" />
                                 <line x1="6" y1="6" x2="18" y2="18" />
                             </svg>
-                        </button>
+                        </PlatformIconButton>
                     </div>
                 </div>
             ) : null}

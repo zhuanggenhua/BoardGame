@@ -63,24 +63,21 @@ test.describe('山屋惊魂剧本卡候选选择', () => {
         expect(candidateListMetrics.fullyVisibleCount, '候选滚动列表默认至少显示两条完整候选卡').toBeGreaterThanOrEqual(2);
         await saveScreenshot(page, CANDIDATES_SCREENSHOT);
 
-        await page.getByTestId('betrayal-scenario-option-crimson-jack-returns').click();
-        await expect(page.getByTestId('betrayal-scenario-option-crimson-jack-returns')).toContainText('当前提议');
-        await page.getByTestId('betrayal-scenario-select-current').click();
-        await expect(page.getByTestId('betrayal-scenario-select-dialog')).toBeHidden();
-        await expect(page.getByTestId('betrayal-character-scenario-button')).toContainText('赤红杰克归来');
-        await expect(page.getByTestId('betrayal-character-scenario-button')).toContainText('已确认');
-        await expect(page.getByTestId('betrayal-scenario-confirmation-count')).toHaveText(/剧本确认 1\/1/);
-        await expect(page.getByTestId('betrayal-character-confirm')).toBeDisabled();
-        await expect(page.getByTestId('betrayal-character-confirm')).toHaveText(/这个剧本现在不能开始/);
+        for (const candidate of ['crimson-jack-returns', 'friends-forever', 'free-the-realtor', 'inheritance']) {
+            await expect(page.getByTestId(`betrayal-scenario-option-${candidate}`)).toBeDisabled();
+        }
+        await expect(page.getByTestId('betrayal-scenario-option-upon-reflection')).toBeDisabled();
+        await expect(page.getByTestId('betrayal-scenario-option-upon-reflection')).toContainText('事件触发');
+        await expect(page.getByTestId('betrayal-scenario-option-upon-reflection')).toHaveAttribute('data-scenario-card-status', 'runtime-supported');
+        await expect(page.getByTestId('betrayal-scenario-option-mummy-rampage')).toContainText('当前提议');
         await saveScreenshot(page, PENDING_BLOCKED_SCREENSHOT);
 
-        await page.getByTestId('betrayal-character-scenario-button').click();
         await page.getByTestId('betrayal-scenario-option-mummy-rampage').click();
         await page.getByTestId('betrayal-scenario-select-current').click();
         await expect(page.getByTestId('betrayal-scenario-select-dialog')).toBeHidden();
         const openingStage = page.getByTestId('betrayal-start-scenario-opening-stage');
         await expect(openingStage).toBeVisible({ timeout: 30000 });
-        await expect(page.getByTestId('betrayal-start-scenario-opening-cinematic')).toContainText('英雄开场过场');
+        await expect(page.getByTestId('betrayal-start-scenario-opening-cinematic')).toBeVisible();
         await page.getByTestId('betrayal-start-scenario-opening-continue').click();
         await expect(openingStage).toHaveCount(0);
 

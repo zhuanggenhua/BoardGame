@@ -378,6 +378,33 @@ describe('CreateRoomModal AI default state', () => {
         }));
     });
 
+    it('开启 AI 后只填满角色池可支持的席位，释放后可以更换 AI 座位', () => {
+        const onConfirm = vi.fn();
+        const limitedManifest: GameManifestEntry = {
+            ...gameManifest,
+            playerOptions: [4],
+            ai: { capture: true, localAi: true, remoteAi: false, defaultLocalAiSeats: 'all-opponents', maxAiSeats: 2 },
+        };
+        render(createElement(CreateRoomModal, {
+            isOpen: true, onClose: vi.fn(), onConfirm, gameManifest: limitedManifest, initialPreferences: null,
+        }));
+
+        fireEvent.click(screen.getByRole('button', { name: /加入 AI/i }));
+        expect(screen.getByRole('button', { name: 'seat-4' })).toBeDisabled();
+        fireEvent.click(screen.getByRole('button', { name: 'seat-3' }));
+        fireEvent.click(screen.getByRole('button', { name: 'seat-4' }));
+        fireEvent.click(screen.getByRole('button', { name: '确认' }));
+
+        expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({
+            seatControllers: {
+                '0': { type: 'human' },
+                '1': expect.objectContaining({ type: 'local-ai' }),
+                '2': { type: 'human' },
+                '3': expect.objectContaining({ type: 'local-ai' }),
+            },
+        }));
+    });
+
     it('加入私密房间密码弹窗使用独立字段语义，避免浏览器误填登录密码', () => {
         render(createElement(PasswordEntryModal, {
             open: true,

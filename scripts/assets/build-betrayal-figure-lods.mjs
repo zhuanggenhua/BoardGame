@@ -6,7 +6,7 @@ import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import { BufferAttribute, BufferGeometry } from 'three';
 import { simplifyIndices } from './simplify-betrayal-geometry.mjs';
 
-const models = fileURLToPath(new URL('../../public/betrayal-models/', import.meta.url));
+const models = fileURLToPath(new URL('../../public/assets/betrayal/models/', import.meta.url));
 const { values } = parseArgs({ options: { 'output-dir': { type: 'string' } } });
 const destination = values['output-dir'] ? resolve(values['output-dir']) : models;
 await mkdir(destination, { recursive: true });

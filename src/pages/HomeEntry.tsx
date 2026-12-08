@@ -13,6 +13,8 @@ export const HomeEntry = () => {
     const homeStyle = 'modern';
 
     React.useEffect(() => {
+        // The application owns the document scope. Standalone HomeEntry mounts still need it.
+        if (document.documentElement.dataset.homeEntryStyle === homeStyle) return;
         document.documentElement.dataset.homeEntryStyle = homeStyle;
         document.body.dataset.homeEntryStyle = homeStyle;
         return () => {

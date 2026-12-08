@@ -13,6 +13,9 @@ export const resolveBetrayalLocalRuntimeControlledPlayerId: LocalRuntimeControlR
     const core = state.core as BetrayalCore;
     const attackRollPlayerId = resolvePendingAttackRollConfirmationPlayerId(core);
     if (attackRollPlayerId) return attackRollPlayerId;
+    if (core.recentRoll?.kind === 'deathPrevention' && core.activePlayerId === core.recentRoll.playerId) {
+        return core.recentRoll.playerId;
+    }
     if (core.pendingEventChoice || core.pendingEventRollStart) return fallbackPlayerId;
     const missingHuman = (required: readonly string[], acknowledged: readonly string[]) => required.find(playerId =>
         !acknowledged.includes(playerId)

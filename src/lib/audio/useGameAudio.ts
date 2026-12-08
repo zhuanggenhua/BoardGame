@@ -19,6 +19,7 @@ interface UseGameAudioOptions<G, Ctx = unknown, Meta extends Record<string, unkn
     ctx: Ctx;
     eventEntries?: unknown[];
     meta?: Meta;
+    playEffect?: (key: SoundKey) => void;
 }
 
 // 追踪哪些音效加载失败，需要使用合成音
@@ -168,6 +169,7 @@ export function useGameAudio<G, Ctx = unknown, Meta extends Record<string, unkno
     ctx,
     eventEntries,
     meta,
+    playEffect = playSound,
 }: UseGameAudioOptions<G, Ctx, Meta>): void {
     const initializedRef = useRef(false);
     const prevRuntimeRef = useRef<AudioRuntimeContext<G, Ctx, Meta> | null>(null);
@@ -464,12 +466,12 @@ export function useGameAudio<G, Ctx = unknown, Meta extends Record<string, unkno
             // 立即播放（去重）
             if (!playedKeys.has(key)) {
                 playedKeys.add(key);
-                playSound(key);
+                playEffect(key);
             }
         }
 
         optimisticRollbackPendingRef.current = false;
-    }, [registryLoaded, eventEntriesVersion, config]);
+    }, [registryLoaded, eventEntriesVersion, config, playEffect]);
 
     useEffect(() => {
         if (!registryLoaded) return;
@@ -489,12 +491,12 @@ export function useGameAudio<G, Ctx = unknown, Meta extends Record<string, unkno
             const resolvedKey = trigger.resolveSound?.(prevRuntimeRef.current, currentRuntime);
             const key = resolvedKey ?? trigger.sound;
             if (key) {
-                playSound(key);
+                playEffect(key);
             }
         }
 
         prevRuntimeRef.current = currentRuntime;
-    }, [registryLoaded, config.stateTriggers, G, ctx]);
+    }, [registryLoaded, config.stateTriggers, G, ctx, playEffect]);
 
     useEffect(() => (
         () => {

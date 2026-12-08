@@ -1,0 +1,2285 @@
+import { resolveUnmatchedImages } from './asset-urls.mjs';
+import { playbackSpeed } from './runtime-settings.mjs';
+import { createTutorialGuide, tutorialRecommendedChoice } from '../domain/engine/engine/tutorial.mjs';
+import { loadSettings, saveSettings } from './profile-store.mjs';
+import { loadGameData } from '../data/gameDataLoader';
+import boardSpaceData from '../data/board-space-art.json';
+import combatTimesData from '../data/combat-event-times.json';
+import sidekickTimesData from '../data/sidekick-combat-event-times.json';
+import defeatTimingData from '../data/defeat-timing.json';
+import stingerFramesData from '../data/stinger-frames.json';
+import {
+  advanceMatch,
+  createMatch,
+  emitEvent,
+  getMatchSnapshot,
+  submitChoice,
+} from '../domain/engine/engine/match.mjs';
+import { colorForZone, computeBoardLayout } from './board-layout.mjs';
+import { mountPlaymatScene } from './playmat-scene-3d.mjs';
+import { attachLiveFighter, hasLiveFighterModel, retainLiveFighters, playLiveFighterAction, finishLiveFighterAction } from './live-fighter.mjs';
+import {
+  boardName, cardTypeName, choiceLabel, defaultLocale, fighterName, getLocaleStrings, localizedCardValue, pendingPromptTitle,
+  supportedLocales, uiText,
+} from './locales.mjs';
+import {
+  avatarUrlForFighter,
+  basketEmblemUrl,
+  heroKeyForDeck,
+  heroStatusEmblems,
+  resolveHeroAssets,
+  typeIconUrl,
+} from './hero-theme.mjs';
+import { renderActionLogDrawer, updateActionLogScrollbar } from './action-log-view.mjs';
+import { createSelectionDialog, dialogSkin, extracted, image, prefabButton, sprite } from './ingame-prefabs.mjs';
+import { mountTutorial, queueTutorialEffectLayout, setTutorialEffects } from './tutorial-prefab-ui.mjs';
+import { createFrontEndController } from './frontend-screens.mjs';
+import markup from './playmat.html?raw';
+import baseStyles from './styles.css?raw';
+import frontendStyles from './frontend-unity.css?raw';
+import platformStyles from './platform.css?raw';
+import knockoutFont from './fonts/Knockout-JuniorMiddleWeight.otf?url';
+import notoFont from './fonts/NotoSansSC-Regular.ttf?url';
+import oswaldFont from './fonts/Oswald-Medium.ttf?url';
+
+// 平台本地热座会按座位重挂载 Board；仅保存当前页面已揭示的视角。
+const handoffMemory = { route: '', viewer: null };
+
+export function mountUnmatchedUi(root, callbacks) {
+const style = document.createElement('style');
+style.textContent = resolveUnmatchedImages(baseStyles + '\n' + frontendStyles + '\n' + platformStyles)
+  .replace('/assets/unmatched/verified-hud/fonts/Knockout-JuniorMiddleWeight.otf', knockoutFont)
+  .replace('/assets/unmatched/verified-hud/fonts/NotoSansSC-Regular.ttf', notoFont)
+  .replace('/assets/unmatched/verified-hud/fonts/Oswald-Medium.ttf', oswaldFont);
+document.head.append(style);
+root.innerHTML = resolveUnmatchedImages(markup);
+const listeners = [];
+const listen = (type, handler, options) => { window.addEventListener(type, handler, options); listeners.push(() => window.removeEventListener(type, handler, options)); };
+let disposed = false;
+let phase = null;
+let allowHandoff = false;
+const routeKey = window.location.pathname + window.location.search;
+if (handoffMemory.route !== routeKey) { handoffMemory.route = routeKey; handoffMemory.viewer = null; }
+let lastViewer = handoffMemory.viewer;
+const assetUrl = value => typeof value === 'string' ? resolveUnmatchedImages(value.replace(/^(?:\.\.\/|\.\/)?assets\//, '/assets/unmatched/')) : value;
+// 原包模型的预渲染图，供实时模型加载期间显示。
+const FIGHTER_STATIC_ART = Object.fromEntries([
+  'Alice', 'Beowulf', 'Bigfoot', 'Dracula', 'InvisibleMan', 'LittleRed',
+  'RobinHood', 'SherlockHolmes', 'Sinbad',
+].map(name => [name, resolveUnmatchedImages(`/assets/unmatched/fighters/${name}.png`)]));
+FIGHTER_STATIC_ART.Medusa = resolveUnmatchedImages('/assets/unmatched/fighters/medusa-idle.webp');
+FIGHTER_STATIC_ART.KingArthur = resolveUnmatchedImages('/assets/unmatched/fighters/king-arthur-static.png');
+FIGHTER_STATIC_ART.DrJekyll = resolveUnmatchedImages('/assets/unmatched/fighters/DrJekyll.png');
+FIGHTER_STATIC_ART.MrHyde = resolveUnmatchedImages('/assets/unmatched/fighters/DrJekyll.png');
+FIGHTER_STATIC_ART.BruceLee = resolveUnmatchedImages('/assets/unmatched/avatars/avatar_HUD_BruceLee.png');
+FIGHTER_STATIC_ART.MuhammadAli = resolveUnmatchedImages('/assets/unmatched/avatars/avatar_HUD_MuhammadAli.png');
+const SIDEKICK_STATIC_ART = Object.fromEntries([
+  'Harpy', 'TheJabberwock', 'Wiglaf', 'TheJackalope', 'Sister',
+  'TheHuntsman', 'Outlaw', 'DrWatson', 'ThePorter', 'Merlin',
+].map(name => [name, resolveUnmatchedImages(`/assets/unmatched/sidekick-tokens/${name}.png`)]));
+
+const els = {
+  openSetupBtn: root.querySelector('#' + 'open-setup-btn'),
+  statusBanner: root.querySelector('#' + 'status-banner'),
+  toggleDrawerBtn: root.querySelector('#' + 'toggle-drawer-btn'),
+  closeDrawerBtn: root.querySelector('#' + 'close-drawer-btn'),
+  sideDrawer: root.querySelector('#' + 'side-drawer'),
+  opponentHud: root.querySelector('#' + 'opponent-hud'),
+  selfHud: root.querySelector('#' + 'self-hud'),
+  boardFrame: root.querySelector('.board-frame'),
+  boardSvg: root.querySelector('#' + 'board-svg'),
+  turnStinger: root.querySelector('#' + 'turn-stinger'),
+  combatClash: root.querySelector('#' + 'combat-clash'),
+  combatResultsBanner: root.querySelector('#' + 'combat-results-banner'),
+  promptBanner: root.querySelector('#' + 'prompt-banner'),
+  actionTitle: root.querySelector('#' + 'action-title'),
+  actionSub: root.querySelector('#' + 'action-sub'),
+  actionControls: root.querySelector('#' + 'action-controls'),
+  primaryHexBtn: root.querySelector('#' + 'primary-hex-btn'),
+  maneuverDeck: root.querySelector('#' + 'maneuver-deck'),
+  maneuverCardBack: root.querySelector('#' + 'maneuver-card-back'),
+  endTurnBtn: root.querySelector('#' + 'end-turn-btn'),
+  undoBtn: root.querySelector('#' + 'cancel-attack-orb'),
+  handList: root.querySelector('#' + 'hand-list'),
+  cardZoom: root.querySelector('#' + 'card-zoom'),
+  logBox: root.querySelector('#' + 'log-box'),
+  frontendRoot: root.querySelector('#' + 'frontend-root'),
+};
+
+let frontEnd = null;
+let playmatMountPromise = null;
+
+function ensurePlaymatMounted() {
+  if (!playmatMountPromise) {
+    playmatMountPromise = mountPlaymatScene(root.querySelector('#' + 'playmat-3d-canvas')).then(scene => {
+      if (disposed) { scene?.dispose(); return null; }
+      // 先建立投影平面再公开输入对象，避免首帧前的点击进入未初始化相机。
+      updateBoardProjection(true, scene);
+      playmatScene = scene;
+      return scene;
+    }).catch(error => console.error('Playmat 3D initialization failed', error));
+  } else {
+    requestAnimationFrame(() => {
+      updatePlayerHudScale();
+      updateBoardProjection(true);
+    });
+  }
+  return playmatMountPromise;
+}
+
+let currentLocale = loadSettings(localStorage).locale;
+if (!supportedLocales.includes(currentLocale)) currentLocale = defaultLocale;
+let displayedSnapshot = null;
+let initializationError = null;
+let boardLabelUpdates = [];
+let activeCardZoom = null;
+const t = (key, params) => uiText(key, currentLocale, params);
+const localizedFighter = value => fighterName(value, currentLocale);
+const localizedType = value => cardTypeName(value, currentLocale);
+const listText = values => new Intl.ListFormat(currentLocale).format(values);
+
+let gameData = null;
+const cardTextIndex = new Map();
+let visibleCards = new Map();
+let match = null;
+let matchHasBot = true;
+let matchSettings;
+let tutorialGuide = null;
+let handedTo = null;
+const handoff = root.querySelector('#' + 'pass-to-player');
+let onlineClient = null;
+let onlineSnapshot = null;
+let onlineViewerId = null;
+const isOnlineMode = () => Boolean(onlineSnapshot && onlineViewerId && !match);
+function getRuntimeSnapshot() {
+  if (onlineSnapshot) return onlineSnapshot;
+  return match ? getMatchSnapshot(match, matchHasBot ? 'p1' : handedTo) : null;
+}
+let resultShown = false;
+let resultMatchId = crypto.randomUUID();
+let resultMultiplayer = false;
+let resultChallenge = null;
+let resultSpectator = false;
+let layout = null;
+let boardSpaceArt = {};
+let combatEventTimes = {};
+let defeatTiming = {};
+let stingerFrames = null;
+let combatVisualQueue = [];
+let beforeCombatDamage = null;
+let boardDims = { width: 1536, height: 1014, background: null };
+const sarpedonProjection = [0.8291786947, -0.3079686957, 135.1262552,
+  -0.0000512756, 0.5065476165, 195.7978679, -0.000000120794, -0.0003208950];
+let playmatScene = null;
+const boardStage = root.querySelector('.board-stage');
+const boardCorners = [...root.querySelectorAll('.projection-anchor')];
+let boardDrag = null;
+let suppressBoardClick = false;
+
+// 官方截图只提供了 Sarpedon 的 16:9 投影证据；其他棋盘继续使用原有布局。
+function updateBoardProjection(reset = false, scene = playmatScene) {
+  const width = root.clientWidth, height = root.clientHeight;
+  const useReference = boardDims.id === 'Sarpedon' && width >= 1000 && Math.abs(width / height - 16 / 9) < 0.03;
+  boardStage.classList.toggle('reference-sarpedon', useReference);
+  if (useReference) {
+    const s = Math.min(width / 1920, height / 1080);
+    const ox = (width - 1920 * s) / 2, oy = (height - 1080 * s) / 2;
+    const [a, b, c, d, e, f, g, h] = sarpedonProjection;
+    els.boardFrame.style.transform = `matrix3d(${a * s + ox * g},${d * s + oy * g},0,${g},${b * s + ox * h},${e * s + oy * h},0,${h},0,0,1,0,${c * s + ox},${f * s + oy},0,1)`;
+  } else {
+    els.boardFrame.style.transform = '';
+  }
+  boardStage.style.transform = '';
+  if (!scene) return;
+  const rootRect = root.getBoundingClientRect();
+  const corners = boardCorners.map(corner => { const r = corner.getBoundingClientRect(); return { x: r.x-rootRect.x, y: r.y-rootRect.y, left: r.left-rootRect.left, top: r.top-rootRect.top, right: r.right-rootRect.left, bottom: r.bottom-rootRect.top, width: r.width, height: r.height }; });
+  scene.update({ boardId: boardDims.id, boardAspect: boardDims.width / boardDims.height, width, height, corners, reset,
+    applyBoardTransform: transform => {
+      boardStage.style.transform = transform;
+      queueTutorialEffectLayout();
+    } });
+}
+listen('resize', () => updateBoardProjection());
+// Playmat 的画布按高度缩放，PlayerAnchor 位于 1.7275542 的 FitInParent 内。
+function updatePlayerHudScale() {
+  const scale = root.clientHeight / 1080;
+  const fitWidth = Math.min(root.clientWidth, root.clientHeight * 1.727554202079773);
+  const fitHeight = fitWidth / 1.727554202079773;
+  const insetX = (root.clientWidth - fitWidth) / 2;
+  const insetY = (root.clientHeight - fitHeight) / 2;
+  els.selfHud.style.setProperty('--source-hud-scale', scale);
+  els.selfHud.style.setProperty('--source-hud-left', `${insetX}px`);
+  els.selfHud.style.setProperty('--source-hud-bottom', `${insetY}px`);
+  const hudScale = Math.min(scale, root.clientWidth / 800);
+  const playmatRoot = root.querySelector('.playmat-root');
+  playmatRoot.style.setProperty('--source-ui-scale', hudScale);
+  playmatRoot.style.setProperty('--source-opponent-scale', hudScale * 0.7);
+  playmatRoot.style.setProperty('--source-opponent-top', `${insetY + 146 * hudScale}px`);
+  playmatRoot.style.setProperty('--source-opponent-right', `${insetX - 20 * hudScale}px`);
+  playmatRoot.style.setProperty('--source-ui-inset-x', `${insetX}px`);
+  playmatRoot.style.setProperty('--source-ui-inset-y', `${insetY}px`);
+}
+listen('resize', updatePlayerHudScale);
+updatePlayerHudScale();
+els.boardSvg.addEventListener('pointerdown', event => {
+  if (event.button !== 0 || !playmatScene) return;
+  boardDrag = { id: event.pointerId, startX: event.clientX, startY: event.clientY,
+    drag: playmatScene.beginPan(event.clientX, event.clientY), moved: false };
+});
+listen('pointermove', event => {
+  if (!boardDrag || event.pointerId !== boardDrag.id) return;
+  if (!boardDrag.moved && Math.hypot(event.clientX - boardDrag.startX, event.clientY - boardDrag.startY) < 5) return;
+  if (!boardDrag.moved) {
+    boardDrag.moved = true;
+    els.boardSvg.setPointerCapture(event.pointerId);
+    els.boardSvg.dataset.dragging = 'true';
+  }
+  boardDrag.drag(event.clientX, event.clientY);
+});
+els.boardSvg.addEventListener('wheel', event => {
+  if (!playmatScene || event.ctrlKey || !event.deltaY) return;
+  event.preventDefault();
+  const unit = [1, 16, root.clientHeight][event.deltaMode] ?? 1;
+  playmatScene.wheel(event.deltaY * unit);
+}, { passive: false });
+listen('pointerup', event => {
+  if (!boardDrag || event.pointerId !== boardDrag.id) return;
+  if (boardDrag.moved) {
+    suppressBoardClick = true;
+    setTimeout(() => { suppressBoardClick = false; }, 0);
+  }
+  boardDrag = null;
+  delete els.boardSvg.dataset.dragging;
+});
+listen('pointercancel', () => {
+  boardDrag = null;
+  delete els.boardSvg.dataset.dragging;
+});
+els.boardSvg.addEventListener('click', event => {
+  if (suppressBoardClick) { event.preventDefault(); event.stopImmediatePropagation(); }
+}, true);
+let uiState = {
+  selectedAttackOption: null,
+  selectedAttackerId: null,
+  selectedFighterForMove: null,
+  discardSelectionIds: new Set(),
+  entitySelectionIds: new Set(),
+  reorderIds: [],
+  reorderPendingId: null,
+};
+
+function resetUiSelection() {
+  uiState.selectedAttackOption = null;
+  uiState.selectedAttackerId = null;
+  uiState.selectedFighterForMove = null;
+  uiState.discardSelectionIds.clear();
+  uiState.entitySelectionIds.clear();
+  uiState.reorderIds = [];
+  uiState.reorderPendingId = null;
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function cardTitle(card) {
+  return localizedCardValue(card, 'title', currentLocale) || card.cardId || card.id || '';
+}
+
+function playerName(id) {
+  const remoteName = onlineSnapshot?.players?.find(p => p.id === id)?.name;
+  if (remoteName) return remoteName;
+  const number = /^p(\d+)$/i.exec(id)?.[1];
+  return number ? t('ui.player', { number }) : id;
+}
+
+function fighterLabel(snap, id) {
+  const space = snap.spaces.find(s => s.fighterId === id);
+  const fighter = snap.players.flatMap(p => p.fighters).find(f => f.id === id);
+  const name = localizedFighter(fighter?.archId ?? space?.fighterArchId ?? fighter?.name ?? id);
+  return space ? t('ui.pieceSpace', { fighter: name, index: space.index }) : name;
+}
+function displayCardName(id) {
+  const cardId = match?.entitiesById?.get(id)?.cardId ?? visibleCards.get(id)?.cardId ?? id;
+  const card = cardTextIndex.get(cardId);
+  return card ? cardTitle(card) : cardId;
+}
+
+function replaceSpritesToHtml(text) {
+  const spriteMap = {
+    Wolfsbane: resolveUnmatchedImages('/assets/unmatched/ui/CardEmblem_wolfsbane.png'),
+    Pelt: resolveUnmatchedImages('/assets/unmatched/ui/CardEmblem_pelt.png'),
+    Knife: resolveUnmatchedImages('/assets/unmatched/ui/CardEmblem_blade.png'),
+    WildBasket: resolveUnmatchedImages('/assets/unmatched/ui/CardEmblem_trio.png'),
+    Float: resolveUnmatchedImages('/assets/unmatched/ui/HeroEmblem_butterfly.png'),
+    Melee: resolveUnmatchedImages('/assets/unmatched/ui-sprites/Melee.png'),
+    Ranged: resolveUnmatchedImages('/assets/unmatched/ui-sprites/Ranged.png'),
+    RightStick: resolveUnmatchedImages('/assets/unmatched/extracted-ui/game_config/gamepadIcon_RightStickScroll.png'),
+  };
+  return escapeHtml(text)
+    .replace(/&lt;br\s*\/?&gt;/gi, '<br>')
+    .replace(/&lt;(\/?)i&gt;/gi, '<$1i>')
+    .replace(/&lt;(\/?)b&gt;/gi, '<$1b>')
+    .replace(/&lt;size=(\d{1,3})%&gt;/gi, (_, size) => `<span style="font-size:${Number(size)}%">`)
+    .replace(/&lt;\/size&gt;/gi, '</span>')
+    .replace(/\\n|\n/g, '<br>')
+    .replace(/&lt;sprite name=&quot;([^&]+)&quot;&gt;/g, (_, sName) => {
+      const url = spriteMap[sName];
+      return url ? `<img class="inline-sprite" src="${url}" alt="${sName}">` : `[${sName}]`;
+    });
+}
+
+function formatCardEffectHtml(card) {
+  const keys = Object.keys(card.localization ?? {});
+  const timingOrder = [
+    ['card.actiontiming.immediately', '.combatimmediate', 'immediately'],
+    ['card.actiontiming.duringcombat', '.combatduring', 'duringCombat'],
+    ['card.actiontiming.aftercombat', '.combatafter', 'afterCombat'],
+    ['card.actiontiming.scheme', '.scheme', 'scheme'],
+  ];
+  const lines = [];
+  const used = new Set();
+  for (const [timingKey, suffix, fallback] of timingOrder) {
+    const bodyKey = keys.find(key => key.endsWith(suffix));
+    if (!bodyKey) continue;
+    used.add(bodyKey);
+    const body = localizedCardValue(card, bodyKey, currentLocale);
+    if (!body) continue;
+    const headerKey = keys.find(key => key.startsWith(timingKey));
+    const header = localizedCardValue(card, headerKey, currentLocale).replace(/\{0\}/g, '').trim()
+      || t('timing.' + fallback);
+    lines.push('<strong>' + replaceSpritesToHtml(header) + '</strong> ' + replaceSpritesToHtml(body));
+  }
+  for (const key of keys) {
+    if (used.has(key) || key.endsWith('.title') || key.startsWith('card.actiontiming.')) continue;
+    const body = localizedCardValue(card, key, currentLocale);
+    if (body) lines.push(replaceSpritesToHtml(body));
+  }
+  return lines.join('<br>') || '<span class="muted">' + escapeHtml(t('ui.basicCard')) + '</span>';
+}
+
+function cardElement(card, { extraClass = '', inHand = false, clickable = false, selected = false, faceDownDeckId = null } = {}) {
+  const el = document.createElement('div');
+  const modeClass = inHand ? 'in-hand' : 'full-card';
+  el.className = `u-card ${modeClass}${extraClass ? ` ${extraClass}` : ''}${clickable ? ' clickable' : ''}${selected ? ' selected' : ''}`;
+  el.dataset.prefab = faceDownDeckId ? 'subView_CardBack' : 'subView_Card';
+  el.dataset.cardId = card.cardId ?? card.id;
+  el.dataset.instanceId = card.id;
+  if (faceDownDeckId) {
+    const backUrl = resolveHeroAssets(faceDownDeckId).cardBack;
+    el.innerHTML = `<div class="u-card-inner"><img src="${backUrl}" style="width:100%;height:100%;object-fit:cover;" alt="${escapeHtml(t('ui.cardBack'))}" /></div>`;
+    return el;
+  }
+  const resolvedCardId = card?.cardId ?? card?.id ?? '';
+  const displayType = card.playAsDefense && card.entityName !== 'Defense' ? 'Defense' : card.entityName;
+  const val = card.effectiveValue ?? card.value;
+  const bUrl = basketEmblemUrl(card.tags);
+  const fShort = localizedFighter(card.fighter ?? 'Any');
+  if (inHand) {
+    el.innerHTML = resolveUnmatchedImages(`
+      <div class="u-card-inner">
+        <img class="card-base-frame" src="/assets/unmatched/ui/cardTemplateBaseFrame2.png" alt="" />
+        <div class="u-card-art">
+          <img class="art-bg" src="/assets/unmatched/cards/${resolvedCardId}.png" alt="${escapeHtml(cardTitle(card))}" />
+          <div class="u-card-corner ${displayType}">
+            <img src="${typeIconUrl(card.entityName, card.playAsDefense)}" alt="${escapeHtml(localizedType(displayType))}" />
+            ${val !== null && val !== undefined ? `<span class="u-card-val">${val}</span>` : ''}
+          </div>
+          <div class="u-card-header-strip">
+            <div class="u-card-title">${escapeHtml(cardTitle(card))}</div>
+          </div>
+          <div class="u-card-fighter">${escapeHtml(fShort)}</div>
+          ${card.boost !== null && card.boost !== undefined ? `<div class="u-card-boost">${card.boost}</div>` : ''}
+          ${bUrl ? `<img class="u-card-basket" src="${bUrl}" alt="${escapeHtml(t('ui.basketIcon'))}" />` : ''}
+        </div>
+      </div>
+    `);
+  } else {
+    el.innerHTML = resolveUnmatchedImages(`
+      <div class="u-card-inner">
+        <img class="card-base-frame" src="/assets/unmatched/ui/cardTemplateBaseFrame2.png" alt="" />
+        <div class="u-card-art">
+          <img class="art-bg" src="/assets/unmatched/cards/${resolvedCardId}.png" alt="${escapeHtml(cardTitle(card))}" />
+          <div class="u-card-corner ${displayType}">
+            <img src="${typeIconUrl(card.entityName, card.playAsDefense)}" alt="${escapeHtml(localizedType(displayType))}" />
+            ${val !== null && val !== undefined ? `<span class="u-card-val">${val}</span>` : ''}
+          </div>
+          ${card.boost !== null && card.boost !== undefined ? `<div class="u-card-boost">${card.boost}</div>` : ''}
+          ${bUrl ? `<img class="u-card-basket" src="${bUrl}" alt="${escapeHtml(t('ui.basketIcon'))}" />` : ''}
+        </div>
+        <div class="u-card-body">
+          <div class="u-card-title">${escapeHtml(cardTitle(card))}</div>
+          <div class="u-card-fighter">${escapeHtml(fShort)}</div>
+          <div class="u-card-text">${formatCardEffectHtml(card)}</div>
+        </div>
+      </div>
+    `);
+  }
+  const showZoom = () => {
+    els.cardZoom.innerHTML = resolveUnmatchedImages(`
+      <div class="u-card-inner">
+        <img class="card-base-frame" src="/assets/unmatched/ui/cardTemplateBaseFrame2.png" alt="" />
+        <div class="u-card-art">
+          <img class="art-bg" src="/assets/unmatched/cards/${resolvedCardId}.png" alt="${escapeHtml(cardTitle(card))}" />
+          <div class="u-card-corner ${displayType}">
+            <img src="${typeIconUrl(card.entityName, card.playAsDefense)}" alt="${escapeHtml(localizedType(displayType))}" />
+            ${val !== null && val !== undefined ? `<span class="u-card-val">${val}</span>` : ''}
+          </div>
+          ${card.boost !== null && card.boost !== undefined ? `<div class="u-card-boost">${card.boost}</div>` : ''}
+          ${bUrl ? `<img class="u-card-basket" src="${bUrl}" alt="${escapeHtml(t('ui.basketIcon'))}" />` : ''}
+        </div>
+        <div class="u-card-body">
+          <div class="u-card-title">${escapeHtml(cardTitle(card))}</div>
+          <div class="u-card-fighter">${escapeHtml(localizedFighter(card.fighter ?? 'Any'))} · ${escapeHtml(localizedType(displayType))}</div>
+          <div class="u-card-text">${formatCardEffectHtml(card)}</div>
+        </div>
+      </div>
+    `);
+    els.cardZoom.classList.remove('hidden');
+  };
+  el.addEventListener('focusin', showZoom);
+  el.addEventListener('focusout', hideCardZoom);
+  el.addEventListener('mouseenter', () => {
+    activeCardZoom = showZoom;
+    showZoom();
+    if(inHand && match?.tutorial?.steps.length && match.tutorial.summaryClosed && (card.cardId??card.id)==='Regroup_Alice' && !match.tutorial.seenFTT.includes('tutorial.trigger.regroup')){
+      emitEvent(match,'CardMoz',{cardId:card.id});advanceMatch(match);render();
+    }
+  });
+  el.addEventListener('mouseleave', () => {
+    if (activeCardZoom === showZoom) hideCardZoom();
+  });
+  return el;
+}
+
+function hideCardZoom() {
+  activeCardZoom = null;
+  els.cardZoom.classList.add('hidden');
+}
+
+listen('pointermove', event => {
+  if (activeCardZoom && !event.target.closest?.('.u-card')) hideCardZoom();
+});
+
+function stepAndMaybeBot() {
+  advanceMatch(match);
+  while (
+    matchHasBot &&
+    !match.gameOver &&
+    match.pendingSelection &&
+    match.pendingSelection.playerId === 'p2'
+  ) {
+    const pending = match.pendingSelection;
+    const scriptedChoice = tutorialRecommendedChoice(match);
+    if (scriptedChoice && pending.type !== 'TutorialMessage') {
+      submitChoice(match, scriptedChoice);
+    } else if (pending.type === 'PlaceSidekick') {
+      submitChoice(match, { spaceId: pending.options[0].spaceId });
+    } else if (pending.type === 'ChooseDefense') {
+      const bestDef = [...pending.options].sort((a, b) => b.defenseValue - a.defenseValue)[0];
+      submitChoice(match, { cardId: bestDef ? bestDef.cardId : null });
+    } else if (pending.type === 'ChooseAction') {
+      const atk = pending.options.find(o => o.kind === 'attack');
+      if (atk) {
+        const t = atk.targets[0];
+        submitChoice(match, {
+          kind: 'attack',
+          cardId: atk.cardId,
+          attackerId: t.attackerIds[0],
+          defenderId: t.defenderId,
+        });
+      } else {
+        submitChoice(match, { kind: 'maneuver' });
+      }
+    } else if (pending.type === 'ManeuverStep') {
+      const mf = pending.movableFighters[0];
+      if (mf && mf.spaceIds.length > 0) {
+        submitChoice(match, { kind: 'moveFighter', fighterId: mf.fighterId, spaceId: mf.spaceIds[0] });
+      } else {
+        submitChoice(match, { kind: 'confirmManeuver' });
+      }
+    } else if (pending.type === 'FreeMoveStep') {
+      const mf = pending.movableFighters[0];
+      if (mf && mf.spaceIds.length > 0) {
+        submitChoice(match, { kind: 'moveFighter', fighterId: mf.fighterId, spaceId: mf.spaceIds[0] });
+      } else if (pending.canConfirm) {
+        submitChoice(match, { kind: 'confirmMove' });
+      } else {
+        break;
+      }
+    } else if (pending.type === 'ChoicePrompt') {
+      submitChoice(match, { optionId: pending.options[0].id });
+    } else if (pending.type === 'SelectEntities') {
+      submitChoice(match, {
+        selectedIds: pending.min > 0 ? pending.options.slice(0, pending.min).map(o => o.id) : [],
+        skip: pending.min === 0,
+      });
+    } else if (pending.type === 'ReorderCards') {
+      submitChoice(match, { cardIds: pending.cards.map(c => c.cardId) });
+    } else if (pending.type === 'DiscardExtras') {
+      submitChoice(match, { cardIds: pending.options.slice(0, pending.requiredCount).map(o => o.cardId) });
+    } else if (pending.type === 'ConfirmEndTurn') {
+      submitChoice(match, { confirm: true });
+    } else {
+      break;
+    }
+  }
+  resetUiSelection();
+  const p = match.pendingSelection;
+  if ((p?.type === 'ManeuverStep' || p?.type === 'FreeMoveStep') && p.movableFighters.length === 1) {
+    uiState.selectedFighterForMove = p.movableFighters[0].fighterId;
+  }
+  if (p?.type === 'ReorderCards') {
+    uiState.reorderPendingId = p.id;
+    uiState.reorderIds = p.cards.map(c => c.cardId);
+  }
+  if (combatVisualQueue.length) {
+    const queue = combatVisualQueue.splice(0);
+    playCombatVisuals(queue, match).catch(error => console.error(t('error.visualPlayback'), error));
+  } else render();
+}
+
+function observeCombatEvent(event, observedMatch) {
+  if (event.event === 'PreDamage' && event.isCombatDamage && observedMatch.currentCombat &&
+      event.attackerId === observedMatch.currentCombat.attackerId && event.targetId === observedMatch.currentCombat.defenderId) {
+    beforeCombatDamage = { attackerId: event.attackerId, defenderId: event.targetId, snapshot: getMatchSnapshot(observedMatch), defeats: [] };
+  } else if (event.event === 'CombatDamageResolved' && beforeCombatDamage &&
+      event.attackerId === beforeCombatDamage.attackerId && event.targetId === beforeCombatDamage.defenderId) {
+    const { defeats, ...combat } = beforeCombatDamage;
+    combatVisualQueue.push({ kind: 'combat', ...combat, after: getMatchSnapshot(observedMatch), damage: event.amount }, ...defeats);
+    beforeCombatDamage = null;
+  }
+}
+
+function observeVisualDefeat(defeat, observedMatch) {
+  const visual = { kind: 'defeat', ...defeat, snapshot: getMatchSnapshot(observedMatch) };
+  if (beforeCombatDamage) beforeCombatDamage.defeats.push(visual);
+  else combatVisualQueue.push(visual);
+}
+
+function observeVisualCombatWinner(result) {
+  const combat = combatVisualQueue.findLast(item => item.kind === 'combat' &&
+    item.attackerId === result.attackerId && item.defenderId === result.defenderId && item.damageDealt === undefined);
+  if (combat) combat.damageDealt = result.winnerId === result.attackerId;
+}
+
+const waitForVisual = milliseconds => new Promise(resolve => setTimeout(resolve, Math.max(0, milliseconds / playbackSpeed())));
+
+function observeVisualMove(move, observedMatch) {
+  // 秘密通道使用独立传送动画，未恢复前保持原有瞬时表现。
+  if (move.hasSecretPassage || move.path.length < 2) return;
+  combatVisualQueue.push({ kind: 'move', ...move, snapshot: getMatchSnapshot(observedMatch) });
+}
+
+function animateMoveSegment(group, start, end, origin, observedMatch) {
+  // K_DefaultMove 的位置混合曲线从 1/0 线性变化到 0/1，片段为 20 帧、60 FPS。
+  const duration = 1000 / 3 / playbackSpeed();
+  return new Promise(resolve => {
+    let started;
+    function frame(now) {
+      if (match !== observedMatch || !group.isConnected) return resolve();
+      started ??= now;
+      const t = Math.min(1, (now - started) / duration);
+      const x = start.x + (end.x - start.x) * t - origin.x;
+      const y = start.y + (end.y - start.y) * t - origin.y;
+      group.setAttribute('transform', `translate(${x} ${y})`);
+      if (t < 1) requestAnimationFrame(frame);
+      else resolve();
+    }
+    requestAnimationFrame(frame);
+  });
+}
+
+async function playCombatVisuals(queue, observedMatch) {
+  const inputLock = root.querySelector('#' + 'animation-input-lock');
+  inputLock.classList.remove('hidden');
+  try {
+    for (const combat of queue) {
+      if (match !== observedMatch) return;
+      render(combat.snapshot);
+      if (combat.kind === 'move') {
+        const group = [...els.boardSvg.querySelectorAll('[data-fighter-id]')]
+          .find(node => node.getAttribute('data-fighter-id') === String(combat.fighterId));
+        const points = combat.path.map(index => layout.get(index));
+        if (!group || points.some(point => !point)) continue;
+        await playLiveFighterAction(combat.fighterId, 'Move', { loop: true });
+        for (let i = 1; i < points.length; i++)
+          await animateMoveSegment(group, points[i - 1], points[i], points[0], observedMatch);
+        finishLiveFighterAction(combat.fighterId);
+        continue;
+      }
+      if (combat.kind === 'defeat') {
+        const space = combat.snapshot.spaces.find(item => item.fighterId === combat.fighterId);
+        const fighterKey = space?.fighterArchId?.split('.').pop();
+        const timing = defeatTiming[combat.isHero ? fighterKey : 'Sidekick'] ?? defeatTiming.default;
+        if (!timing) throw new Error(t('error.missingDefeatTime'));
+        await waitForVisual(timing.trigger * 1000);
+        if (match !== observedMatch) return;
+        const action = await playLiveFighterAction(combat.fighterId, 'Defeat');
+        if (!action) continue;
+        await waitForVisual((timing.duration - timing.trigger) * 1000);
+        finishLiveFighterAction(combat.fighterId);
+        continue;
+      }
+      if (combat.damageDealt === undefined) throw new Error(t('error.missingCombatWinner'));
+      const attackName = combat.damageDealt ? 'DealDamage' : 'AttackBlocked';
+      const attack = await playLiveFighterAction(combat.attackerId, attackName);
+      // 头像棋子的攻击没有模型动画，防守者仍然可以播放已有的格挡和受击片段。
+      const hitTime = attack ? combatEventTimes[attack.fighterKey]?.[attackName] : 0;
+      if (!Number.isFinite(hitTime)) throw new Error(t('error.missingHitTime', { fighter: localizedFighter(attack.fighterKey) }));
+      await waitForVisual(hitTime * 1000);
+      if (match !== observedMatch) return;
+      // 若目标已被移出棋盘，先保留结算前位置以显示受击，随后再显示最终状态。
+      const defenderStillVisible = combat.after.spaces.some(space => space.fighterId === combat.defenderId);
+      if (defenderStillVisible) render(combat.after);
+      const defense = await playLiveFighterAction(combat.defenderId, combat.damageDealt ? 'TakeDamage' : 'Block');
+      const remaining = Math.max((attack?.duration ?? 0) - hitTime, defense?.duration ?? 0);
+      await waitForVisual(remaining * 1000);
+      finishLiveFighterAction(combat.attackerId);
+      finishLiveFighterAction(combat.defenderId);
+    }
+  } finally {
+    inputLock.classList.add('hidden');
+    if (match === observedMatch) render();
+  }
+}
+
+function dispatchChoice(choice) {
+  if (handoff.open) return;
+  resetUiSelection();
+  callbacks.choice(choice);
+}
+
+function setupBoardGeometry(boardId) {
+  const bl = gameData.getBoardLayout?.(boardId) ?? null;
+  const boardObj = match?.board ?? gameData.getBoard(boardId);
+  boardDims = {
+    id: boardId,
+    width: bl?.width ?? 1536,
+    height: bl?.height ?? 1014,
+    background: assetUrl(bl?.background ?? null),
+  };
+  els.boardSvg.setAttribute('viewBox', `0 0 ${boardDims.width} ${boardDims.height}`);
+  els.boardFrame.style.aspectRatio = `${boardDims.width} / ${boardDims.height}`;
+  updateBoardProjection(true);
+  layout = computeBoardLayout(boardObj, {
+    width: boardDims.width,
+    height: boardDims.height,
+    boardLayout: bl,
+  });
+  for (const [index, art] of Object.entries(boardSpaceArt[boardId]?.spaces ?? {})) {
+    layout.set(Number(index), { x: art.u * boardDims.width, y: art.v * boardDims.height });
+  }
+}
+
+function startNewMatch(settings) {
+  onlineSnapshot = null;
+  onlineViewerId = null;
+  handedTo = null;
+  dismissedPeek = '';
+  if (handoff.open) handoff.close();
+  root.querySelector('#' + 'advanced-info')?.remove();
+  resetEventStingers();
+  const { boardId, decks, seed, bot } = settings;
+  matchSettings = settings;
+  tutorialGuide = settings.tutorial ? createTutorialGuide() : null;
+  root.querySelector('#' + 'tutorial-guide')?.remove();
+  matchHasBot = bot;
+  resultShown = false;
+  boardDrag = null;
+  combatVisualQueue = []; beforeCombatDamage = null;
+  lastStingerTurnKey = null;
+  clearTimeout(els.turnStinger._timer);
+  els.turnStinger.classList.add('hidden');
+  match = createMatch({
+    gameData,
+    challenge: settings.challenge,
+    tutorial: Boolean(settings.tutorial),
+    firstTimeHints: loadSettings(localStorage).hints,
+    boardId,
+    players: [
+      { id: 'p1', name: 'p1', deckId: decks[0] },
+      { id: 'p2', name: 'p2', deckId: decks[1] },
+    ],
+    seed,
+    autoPlaceFighters: false,
+    autoConfirmManeuver: false,
+    autoConfirmEndTurn: false,
+  });
+  match.eventObserver = observeCombatEvent;
+  match.visualMoveObserver = observeVisualMove;
+  match.visualCombatWinnerObserver = observeVisualCombatWinner;
+  match.visualDefeatObserver = observeVisualDefeat;
+  setupBoardGeometry(boardId);
+  resetUiSelection();
+  stepAndMaybeBot();
+}
+
+function wedgePath(cx, cy, r, a0Deg, a1Deg) {
+  const a0 = (a0Deg * Math.PI) / 180;
+  const a1 = (a1Deg * Math.PI) / 180;
+  const x0 = cx + r * Math.cos(a0);
+  const y0 = cy + r * Math.sin(a0);
+  const x1 = cx + r * Math.cos(a1);
+  const y1 = cy + r * Math.sin(a1);
+  const large = a1Deg - a0Deg > 180 ? 1 : 0;
+  return `M ${cx} ${cy} L ${x0.toFixed(1)} ${y0.toFixed(1)} A ${r} ${r} 0 ${large} 1 ${x1.toFixed(1)} ${y1.toFixed(1)} Z`;
+}
+
+function renderBoard(snap) {
+  const svg = els.boardSvg;
+  svg.innerHTML = '';
+  boardLabelUpdates = [];
+  const liveFighterIds = new Set();
+  const ns = 'http://www.w3.org/2000/svg';
+  const makeEl = (tag, attrs = {}) => {
+    const el = document.createElementNS(ns, tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+    return el;
+  };
+
+  const defs = makeEl('defs');
+  svg.appendChild(defs);
+
+  // 1. 原始彩绘地图底图
+  if (boardDims.background) {
+    svg.appendChild(makeEl('image', {
+      href: boardDims.background,
+      x: 0,
+      y: 0,
+      width: boardDims.width,
+      height: boardDims.height,
+      preserveAspectRatio: 'none',
+    }));
+  } else {
+    svg.appendChild(makeEl('rect', {
+      x: 0, y: 0, width: boardDims.width, height: boardDims.height, fill: '#2d2822',
+    }));
+  }
+
+  const doorEdgeStatus = new Map();
+  for (const door of snap.doors) {
+    for (const edge of door.edges) {
+      const key = edge.a <= edge.b ? `${edge.a}:${edge.b}` : `${edge.b}:${edge.a}`;
+      doorEdgeStatus.set(key, door);
+    }
+  }
+
+  // 连接线停在格位边缘，避免透过半透明格面穿过整枚圆盘。
+  const points = [...layout.values()];
+  let nearest = Infinity;
+  for (let i = 0; i < points.length; i++) {
+    for (let j = i + 1; j < points.length; j++) {
+      nearest = Math.min(nearest, Math.hypot(points[i].x - points[j].x, points[i].y - points[j].y));
+    }
+  }
+  const R = boardSpaceArt[boardDims.id]?.radius ?? Math.min(55, nearest * 0.42);
+
+  // 2. 细腻桌面连接线、门与秘密通道
+  const boardDef = match?.board ?? gameData.getBoard(snap.boardId);
+  for (const line of (boardDef?.lines ?? [])) {
+    const p1 = layout.get(line.a);
+    const p2 = layout.get(line.b);
+    if (!p1 || !p2) continue;
+    const length = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+    if (!length) continue;
+    const dx = (p2.x - p1.x) / length * R;
+    const dy = (p2.y - p1.y) / length * R;
+    const ends = { x1: p1.x + dx, y1: p1.y + dy, x2: p2.x - dx, y2: p2.y - dy };
+    const key = line.a <= line.b ? `${line.a}:${line.b}` : `${line.b}:${line.a}`;
+    const hasDoor = doorEdgeStatus.has(key);
+    const door = doorEdgeStatus.get(key);
+    const doorOpen = door?.open;
+
+    if (line.secretPassage) {
+      svg.appendChild(makeEl('line', {
+        ...ends,
+        stroke: '#581c87', 'stroke-width': 5.5, 'stroke-opacity': 0.5,
+      }));
+      svg.appendChild(makeEl('line', {
+        ...ends,
+        stroke: '#e879f9', 'stroke-width': 2.2, 'stroke-dasharray': '9 7',
+      }));
+    } else {
+      svg.appendChild(makeEl('line', {
+        ...ends,
+        stroke: '#161310', 'stroke-width': 6, 'stroke-linecap': 'round', 'stroke-opacity': 0.92,
+      }));
+    }
+
+    if (hasDoor) {
+      const mx = (p1.x + p2.x) / 2;
+      const my = (p1.y + p2.y) / 2;
+      const marker = makeEl('rect', {
+        x: mx - 11, y: my - 11, width: 22, height: 22, rx: 4,
+        fill: doorOpen ? '#d97706' : '#991b1b',
+        stroke: '#fbeddb', 'stroke-width': 2,
+      });
+      const doorChoices = (snap.pendingSelection?.doorOptions ?? []).filter(option => option.doorId === door.id);
+      const choice = doorChoices.find(option => option.fighterId === uiState.selectedFighterForMove) ?? (doorChoices.length === 1 ? doorChoices[0] : null);
+      if (choice) {
+        marker.setAttribute('role', 'button'); marker.setAttribute('tabindex', '0');
+        marker.setAttribute('aria-label', t(doorOpen ? 'button.closeDoor' : 'button.openDoor'));
+        marker.dataset.doorId = door.id; marker.style.cursor = 'pointer';
+        marker.addEventListener('click', () => dispatchChoice({ kind: 'toggleDoor', doorId: door.id, fighterId: choice.fighterId }));
+        marker.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); marker.dispatchEvent(new MouseEvent('click')); } });
+      }
+      svg.appendChild(marker);
+      const dt = makeEl('text', {
+        x: mx, y: my + 4, 'text-anchor': 'middle', fill: '#fff', 'font-size': 11, 'font-weight': 800,
+      });
+      setBoardLabel(dt, () => t(doorOpen ? 'ui.doorOpenShort' : 'ui.doorShort'));
+      dt.style.pointerEvents = 'none';
+      svg.appendChild(dt);
+    }
+  }
+
+  const pending = snap.pendingSelection;
+  const selectableSpaces = new Set();
+  let moveStepsByIndex;
+  const spaceOptionByIndex = new Map();
+  const attackableFighters = new Set();
+  const selectableActionFighters = new Set();
+
+  if (pending?.type === 'PlaceSidekick') {
+    for (const idx of pending.options.map(o => o.spaceIndex)) selectableSpaces.add(idx);
+  } else if ((pending?.type === 'ManeuverStep' || pending?.type === 'FreeMoveStep') && uiState.selectedFighterForMove) {
+    const mf = pending.movableFighters.find(f => f.fighterId === uiState.selectedFighterForMove);
+    for (const idx of mf?.spaceIndices ?? []) selectableSpaces.add(idx);
+    moveStepsByIndex = mf?.stepsBySpaceIndex;
+  } else if (pending?.type === 'SelectEntities' && pending.targetKind === 'space' && pending.min === 1 && pending.max === 1) {
+    for (const opt of pending.options) {
+      if (typeof opt.spaceIndex === 'number') {
+        selectableSpaces.add(opt.spaceIndex);
+        spaceOptionByIndex.set(opt.spaceIndex, opt);
+      }
+    }
+  } else if (pending?.type === 'ChooseAction' && uiState.selectedAttackOption) {
+    for (const t of uiState.selectedAttackOption.targets) {
+      for (const id of t.attackerIds) selectableActionFighters.add(id);
+      if (uiState.selectedAttackerId && t.attackerIds.includes(uiState.selectedAttackerId)) attackableFighters.add(t.defenderId);
+    }
+  }
+
+  // 3. 格位圆盘（接近原版印刷级柔色分区圆盘，去掉多余格号干扰）
+  for (const sp of snap.spaces) {
+    const p = layout.get(sp.index);
+    if (!p) continue;
+    const isSpaceSelectable = selectableSpaces.has(sp.index);
+    const isAttackTarget = Boolean(sp.fighterId && attackableFighters.has(sp.fighterId));
+    const isActionFighter = Boolean(sp.fighterId && selectableActionFighters.has(sp.fighterId));
+    const isMovableFighter = Boolean(sp.fighterId && (pending?.type === 'ManeuverStep' || pending?.type === 'FreeMoveStep') &&
+      pending.movableFighters.some(fighter => fighter.fighterId === sp.fighterId));
+    const g = makeEl('g', {
+      class: `space-node${isSpaceSelectable || isActionFighter ? ' selectable' : ''}${isAttackTarget ? ' attackable' : ''}${isMovableFighter ? ' movable-fighter' : ''}`,
+      'data-space-index': sp.index,
+      'data-fighter-owner': sp.fighterOwnerId ?? '',
+    });
+
+    g.appendChild(makeEl('circle', {
+      cx: p.x, cy: p.y + 2.5, r: R + 1.5, fill: 'rgba(0,0,0,0.32)',
+    }));
+    const zones = sp.zones?.length ? sp.zones : ['Grey'];
+    const originalSpaceArt = boardSpaceArt[boardDims.id]?.spaces[String(sp.index)];
+    if (originalSpaceArt) {
+      g.appendChild(makeEl('image', {
+        href: assetUrl(originalSpaceArt.image),
+        x: p.x - R, y: p.y - R, width: R * 2, height: R * 2,
+        preserveAspectRatio: 'none', 'pointer-events': 'none',
+      }));
+      g.appendChild(makeEl('circle', {
+        cx: p.x, cy: p.y, r: R, fill: 'none', stroke: '#171411', 'stroke-width': 2,
+      }));
+    } else if (zones.length === 1) {
+      g.appendChild(makeEl('circle', {
+        cx: p.x, cy: p.y, r: R,
+        fill: colorForZone(zones[0]), 'fill-opacity': 0.24,
+        stroke: '#171411', 'stroke-width': 2,
+      }));
+    } else {
+      const step = 360 / zones.length;
+      const startOffset = zones.length === 2 ? 180 : -90;
+      for (let zi = 0; zi < zones.length; zi++) {
+        g.appendChild(makeEl('path', {
+          d: wedgePath(p.x, p.y, R, startOffset + zi * step, startOffset + (zi + 1) * step),
+          fill: colorForZone(zones[zi]), 'fill-opacity': 0.26,
+          stroke: '#171411', 'stroke-width': 1.4,
+        }));
+      }
+      g.appendChild(makeEl('circle', {
+        cx: p.x, cy: p.y, r: R, fill: 'none', stroke: '#171411', 'stroke-width': 2,
+      }));
+    }
+
+    // 仅起始点位显示干净的 1/2 起始标记（不平铺全部 1..31 数字）
+    if (!sp.fighterId && sp.startPlayerNumber && snap.phase === 'Setup') {
+      const stTxt = makeEl('text', {
+        x: p.x, y: p.y + 5, 'text-anchor': 'middle',
+        fill: '#fbeddb', stroke: 'rgba(0,0,0,0.72)', 'stroke-width': 2.5, 'paint-order': 'stroke',
+        'font-size': 14, 'font-weight': 900,
+      });
+      stTxt.textContent = String(sp.startPlayerNumber);
+      g.appendChild(stTxt);
+    }
+
+    if (isSpaceSelectable || isAttackTarget || isActionFighter) {
+      g.appendChild(makeEl('circle', {
+        class: 'space-glow',
+        cx: p.x, cy: p.y, r: R + 5, fill: 'none',
+      }));
+    }
+
+    const labels = { beacon: '信标', clue: '线索', IsInCourtyard: '庭院', IsOnWalls: '城墙', IsOutsideCastle: '城外', IsOnShip: '船', IsOnLand: '陆地', IsOnBridge: '桥', IsInsideHeorot: '门内', IsOnRooftop: '屋顶' };
+    for (const marker of (snap.challengeMarkers ?? []).filter(m => m.spaceIndex === sp.index)) {
+      const token = marker.kind === 'beacon' || marker.kind === 'clue';
+      const mark = makeEl('g', { class: `challenge-marker ${token ? 'challenge-token' : 'challenge-region'}`, 'data-marker-kind': marker.kind, 'data-marker-space': sp.index, 'pointer-events': 'none', 'aria-label': labels[marker.kind] });
+      mark.appendChild(makeEl('circle', { cx: p.x, cy: p.y, r: R + 8, fill: 'none', stroke: marker.kind === 'clue' ? '#79dcff' : '#ffe095', 'stroke-width': token ? 5 : 3, 'stroke-dasharray': token ? 'none' : '6 4' }));
+      const text = makeEl('text', { x: p.x, y: p.y - R - 12, 'text-anchor': 'middle', fill: '#fff4cd', stroke: '#111', 'stroke-width': 4, 'paint-order': 'stroke', 'font-size': 18, 'font-weight': 'bold' });
+      text.textContent = labels[marker.kind]; mark.appendChild(text); g.appendChild(mark);
+    }
+    const hasFog = Boolean(sp.tokens?.some(t => t.archId?.includes('FogToken')));
+    if (hasFog) {
+      g.appendChild(makeEl('circle', {
+        cx: p.x, cy: p.y, r: R + 3.5,
+        fill: 'rgba(103, 232, 249, 0.2)',
+        stroke: '#67e8f9', 'stroke-width': 2.5, 'stroke-dasharray': '5 3',
+      }));
+    }
+
+    // 立体感圆形棋子底座 + 头像 + 原版黑底米白字血量角标
+    const spaceGroup = g;
+    if (sp.fighterId) {
+      const g = makeEl('g', { 'data-fighter-id': sp.fighterId });
+      spaceGroup.appendChild(g);
+      const Rt = R * (48 / 55);
+      const fighterKey = sp.fighterArchId?.split('.').pop();
+      const tokenArt = SIDEKICK_STATIC_ART[fighterKey];
+      const clipId = `clip_sp_${sp.index}`;
+      const cp = makeEl('clipPath', { id: clipId });
+      cp.appendChild(makeEl('circle', { cx: p.x, cy: p.y - 3, r: Rt - 2.5 }));
+      defs.appendChild(cp);
+
+      if (tokenArt) {
+        g.appendChild(makeEl('ellipse', {
+          cx: p.x, cy: p.y, rx: Rt + 3, ry: Rt * 0.5 + 3,
+          fill: 'rgba(0,0,0,0.35)',
+          stroke: sp.fighterOwnerId === 'P1' ? '#5eead4' : '#ef4444',
+          'stroke-width': 4,
+        }));
+      } else {
+        g.appendChild(makeEl('circle', {
+          cx: p.x + 2, cy: p.y + 5, r: Rt + 1,
+          fill: 'rgba(0,0,0,0.58)',
+        }));
+        g.appendChild(makeEl('circle', {
+          cx: p.x, cy: p.y - 3, r: Rt,
+          fill: '#181411',
+          stroke: sp.fighterOwnerId === 'P1' ? '#5eead4' : '#ef4444',
+          'stroke-width': 4,
+        }));
+      }
+      const fighterArt = FIGHTER_STATIC_ART[fighterKey];
+      const live = hasLiveFighterModel(fighterKey);
+      if (tokenArt || fighterArt || live) {
+        const size = tokenArt ? R * 4 : R * 3.4;
+        const modelX = p.x - size / 2;
+        const modelY = p.y - R * (tokenArt ? 2 : 3);
+        const fallback = makeEl('image', {
+          href: tokenArt ?? fighterArt ?? avatarUrlForFighter(sp.fighterArchId, sp.fighterId),
+          x: tokenArt ? p.x - R * 1.25 : modelX,
+          y: tokenArt ? p.y - R * 1.25 : modelY,
+          width: tokenArt ? R * 2.5 : size,
+          height: tokenArt ? R * 2.5 : size,
+          preserveAspectRatio: 'xMidYMid meet', 'pointer-events': 'none',
+        });
+        g.appendChild(fallback);
+        if (live) {
+          const foreign = makeEl('foreignObject', {
+            x: modelX, y: modelY, width: size, height: size, 'pointer-events': 'none',
+          });
+          const mount = document.createElementNS('http://www.w3.org/1999/xhtml', 'div');
+          mount.style.cssText = 'width:100%;height:100%;pointer-events:none';
+          foreign.appendChild(mount); g.appendChild(foreign);
+          liveFighterIds.add(sp.fighterId);
+          const isCombatant = snap.combat?.attackerId === sp.fighterId || snap.combat?.defenderId === sp.fighterId;
+          attachLiveFighter(sp.fighterId, fighterKey, mount, fallback, isCombatant);
+        }
+      } else {
+        g.appendChild(makeEl('image', {
+          href: avatarUrlForFighter(sp.fighterArchId, sp.fighterId),
+          x: p.x - (Rt - 2.5), y: p.y - 3 - (Rt - 2.5),
+          width: (Rt - 2.5) * 2, height: (Rt - 2.5) * 2,
+          preserveAspectRatio: 'xMidYMin slice',
+          'clip-path': `url(#${clipId})`,
+        }));
+      }
+
+      g.appendChild(makeEl('circle', {
+        cx: p.x + Rt - 4, cy: p.y + Rt - 8, r: 12.5,
+        fill: '#0b0a09', stroke: '#fbeddb', 'stroke-width': 2,
+      }));
+      const hpTxt = makeEl('text', {
+        x: p.x + Rt - 4, y: p.y + Rt - 4,
+        'text-anchor': 'middle', fill: '#fbeddb', 'font-size': 12, 'font-weight': 900,
+      });
+      hpTxt.textContent = String(sp.fighterHealth);
+      g.appendChild(hpTxt);
+
+      const st = sp.fighterStatus;
+      if (typeof st?.rage === 'number' && st.rage > 0) {
+        g.appendChild(makeEl('circle', {
+          cx: p.x - Rt + 4, cy: p.y + Rt - 8, r: 10.5,
+          fill: '#b45309', stroke: '#fde047', 'stroke-width': 1.8,
+        }));
+        const rt = makeEl('text', {
+          x: p.x - Rt + 4, y: p.y + Rt - 4, 'text-anchor': 'middle', fill: '#fff', 'font-size': 11, 'font-weight': 900,
+        });
+        rt.textContent = String(st.rage);
+        g.appendChild(rt);
+      }
+      setBoardLabel(g.appendChild(makeEl('title')), () =>
+        `${t('ui.pieceSpace', { fighter: localizedFighter(sp.fighterArchId ?? sp.fighterName), index: sp.index })} (${sp.fighterHealth}/${sp.fighterMaxHealth})`);
+    } else {
+      setBoardLabel(g.appendChild(makeEl('title')), () =>
+        `${t('ui.space', { index: sp.index })} (${zones.join('/')})`);
+    }
+
+    if (hasFog) {
+      g.appendChild(makeEl('image', {
+        href: resolveUnmatchedImages('/assets/unmatched/avatars/playerHUD_Emblem_Fog_InvisibleMan.png'),
+        x: p.x - R - 4, y: p.y - R - 5, width: 22, height: 22,
+      }));
+    }
+
+    const moveSteps = moveStepsByIndex?.[sp.index];
+    if (moveSteps > 0) {
+      const badge = makeEl('g', { class: 'move-step-badge', 'pointer-events': 'none' });
+      badge.appendChild(makeEl('circle', { cx: p.x, cy: p.y, r: R * 0.43 }));
+      const label = makeEl('text', {
+        x: p.x, y: p.y, 'font-size': R * 0.61,
+        'text-anchor': 'middle', 'dominant-baseline': 'central',
+      });
+      label.textContent = String(moveSteps);
+      badge.appendChild(label);
+      g.appendChild(badge);
+    }
+
+    if (isSpaceSelectable || isAttackTarget || isMovableFighter || isActionFighter) {
+      g.addEventListener('click', () => {
+        if (isMovableFighter) {
+          uiState.selectedFighterForMove = sp.fighterId;
+          render();
+        } else if (pending.type === 'PlaceSidekick') {
+          const opt = pending.options.find(o => o.spaceIndex === sp.index);
+          if (opt) {
+            dispatchChoice({ spaceId: opt.spaceId });
+          }
+        } else if ((pending.type === 'ManeuverStep' || pending.type === 'FreeMoveStep') && uiState.selectedFighterForMove) {
+          dispatchChoice({
+            kind: 'moveFighter',
+            fighterId: uiState.selectedFighterForMove,
+            spaceIndex: sp.index,
+          });
+        } else if (pending.type === 'SelectEntities' && spaceOptionByIndex.has(sp.index)) {
+          const opt = spaceOptionByIndex.get(sp.index);
+          dispatchChoice({ selectedIds: [opt.id] });
+        } else if (isActionFighter && uiState.selectedAttackOption) {
+          uiState.selectedAttackerId = sp.fighterId;
+          render();
+        } else if (isAttackTarget && uiState.selectedAttackOption) {
+          const targetGroup = uiState.selectedAttackOption.targets.find(t => t.defenderId === sp.fighterId);
+          if (targetGroup) {
+            const attackerId = uiState.selectedAttackerId;
+            if (!attackerId || !targetGroup.attackerIds.includes(attackerId)) return;
+            dispatchChoice({
+              kind: 'attack',
+              cardId: uiState.selectedAttackOption.cardId,
+              attackerId,
+              defenderId: sp.fighterId,
+            });
+          }
+        }
+      });
+    }
+    svg.appendChild(g);
+  }
+  retainLiveFighters(liveFighterIds);
+}
+
+function actionTracker(player, snap, assets) {
+  const tracker = document.createElement('div');
+  tracker.className = 'self-bottom-track prefab-tracker';
+  tracker.dataset.prefab = 'ActionTracker';
+  const current = snap.currentPlayerId === player.id;
+  const used = current ? player.actionsTaken : player.totalActions;
+  const remaining = Math.max(0, player.totalActions - used);
+  tracker.title = t('ui.actionsRemaining', { remaining, total: player.totalActions });
+  if (assets.tracker) tracker.append(image(assets.tracker, 'tracker-backer'));
+  const slots = document.createElement('div');
+  slots.className = 'tracker-slots';
+  const icons = { 'log.combat.attack': 'Combat', 'log.scheme.play': 'Scheme', 'log.move': 'Maneuver', 'log.maneuver.boost': 'Maneuver' };
+  const recorded = (snap.logs ?? []).filter(entry => entry.turn === snap.turnNumber &&
+    (entry.playerId ?? entry.attackingPlayerId) === player.id && icons[entry.key]);
+  for (let i = 0; i < player.totalActions; i++) {
+    if (i) {
+      const bridge = image(sprite('playerHUD_Tracker_SlotBridge'), 'tracker-bridge');
+      bridge.style.setProperty('--tracker-index', i - 1);
+      slots.append(bridge);
+    }
+    const slot = document.createElement('span');
+    slot.className = 'tracker-slot';
+    slot.style.setProperty('--tracker-index', i);
+    slot.append(image(sprite('playerHUD_Tracker_Slot'), 'tracker-slot-art'));
+    if (i < used) slot.append(image(sprite('playerHUD_Tracker_Icon_' + (icons[recorded[i]?.key] ?? 'Ring')), 'tracker-action'));
+    slots.append(slot);
+  }
+  tracker.append(slots);
+  return tracker;
+}
+
+function mountHudDetails(container, player, snap, assets) {
+  const details = document.createElement('button');
+  details.type = 'button';
+  details.className = 'hud-advanced-hitbox';
+  details.dataset.prefab = 'AdvancedInfoButton';
+  details.title = t('ui.advancedInfo');
+  details.setAttribute('aria-label', details.title);
+  details.onclick = () => openAdvancedInfo(player.id);
+  container.append(details);
+  const order = document.createElement('span');
+  order.className = 'hud-turn-order';
+  order.dataset.prefab = 'TurnOrder';
+  order.textContent = snap.players.findIndex(item => item.id === player.id) + 1;
+  container.append(order);
+  const timer = document.createElement('div');
+  timer.className = 'hud-timer';
+  timer.dataset.prefab = 'widget_TurnTimer';
+  timer.hidden = !assets.timerBacker || !Number.isFinite(snap.turnDeadline) || snap.currentPlayerId !== player.id;
+  if (!timer.hidden) {
+    timer.style.backgroundImage = 'url("' + assets.timerBacker + '")';
+    const time = document.createElement('time');
+    const seconds = Math.max(0, Math.ceil((snap.turnDeadline - Date.now()) / 1000));
+    time.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+    const glow = document.createElement('i');
+    glow.className = 'hud-timer-glow';
+    timer.append(time, glow);
+  }
+  container.append(timer);
+}
+
+function renderOpponentCornerHud(player, snap) {
+  const assets = resolveHeroAssets(player.deckId);
+  els.opponentHud.classList.toggle('source-opponent-hud', assets.hasNative);
+  const hero = player.fighters.find(f => f.isHero) ?? player.fighters[0];
+  const sidekicks = player.fighters.filter(f => !f.isHero && f.health > 0);
+  const isTurn = snap.currentPlayerId === player.id;
+  const fanGaps = Math.max(player.handCount - 1, 1);
+  const fanSpacing = Math.min(24, (300 - 40.15) / fanGaps);
+  const fanRotation = Math.min(3, (24 * 2) / fanGaps);
+  const sourceBack = ['BruceLee', 'Medusa'].includes(assets.key)
+    ? resolveUnmatchedImages(`/assets/unmatched/verified-hud/${assets.key}/opponent-card-back.png`)
+    : resolveUnmatchedImages(`/assets/unmatched/ui-sprites/Opponent_CardBack_${assets.key}.png`);
+  const cbItems = Array.from({ length: player.handCount }, (_, i) => {
+    const offset = (i - (player.handCount - 1) / 2) * fanSpacing;
+    const angle = (i - (player.handCount - 1) / 2) * fanRotation;
+    const arc = 90 * (1 - Math.cos(Math.atan(offset / 90)));
+    return `<img class="opp-cb-item" data-prefab="subView_CardBack_OpponentHand" style="--fan-x:${offset}px;--fan-y:${arc}px;--fan-angle:${angle}deg" src="${assets.hasNative ? sourceBack : assets.cardBack}" alt="" />`;
+  }).join('');
+  const skStr = sidekicks.length > 0 ? ` · ${t('ui.sidekickCount', { count: sidekicks.length })}` : '';
+  const botTag = player.id === 'P2' && matchHasBot ? t('ui.bot') : playerName(player.id);
+
+  els.opponentHud.innerHTML = assets.hasNative ? resolveUnmatchedImages(`
+    <div class="source-opponent-container" data-prefab="view_OpponentPlayer" title="${escapeHtml(botTag + skStr)}">
+      <div class="opp-cardbacks-fan" data-prefab="OpponentHandView">${cbItems}</div>
+      <img class="opponent-source-texture" src="/assets/unmatched/verified-hud/global/playerHUD_Backer_Texture.png" alt="" />
+      <img class="opponent-source-backer" src="${assets.hudBacker}" alt="" />
+      <img class="opponent-source-portrait opp-portrait" src="${assets.hudPortrait}" alt="" />
+      <div class="opponent-source-name">${escapeHtml(localizedFighter(hero?.archId ?? hero?.name ?? player.name))}</div>
+      <div class="opponent-source-heart" title="${escapeHtml(t('ui.heroHealth'))}"><img src="/assets/unmatched/verified-hud/global/playerHUD_Health_Black.png" alt="HP" /><span>${hero?.health ?? 0}</span></div>
+      <div class="opponent-source-stat opponent-source-move" title="${escapeHtml(t('ui.moveValue'))}"><img src="/assets/unmatched/verified-hud/global/icon_Move.png" alt="${escapeHtml(t('ui.moveValue'))}" /><span>${hero?.move ?? 0}</span></div>
+      <div class="opponent-source-stat opponent-source-hand" title="${escapeHtml(t('ui.handCount'))}"><img src="/assets/unmatched/verified-hud/global/icon_Hand.png" alt="${escapeHtml(t('ui.hand'))}" /><span>${player.handCount}</span></div>
+      <div class="opponent-source-stat opponent-source-deck" data-inspect="${player.id}" title="${escapeHtml(t('ui.deckCount', { count: player.discardCount }))}"><img src="/assets/unmatched/verified-hud/global/icon_DrawDeck.png" alt="${escapeHtml(t('ui.deck'))}" /><span>${player.deckCount}</span></div>
+    </div>
+  `) : resolveUnmatchedImages(`
+    <div class="opp-plate-wrap">
+      <div class="opp-cardbacks-fan" data-prefab="OpponentHandView">${cbItems}</div>
+      <img class="opp-emblem-diamond" src="${assets.emblemDiamond}" alt="" />
+      <div class="opp-bar${isTurn ? ' active-turn' : ''}" style="background-image:url('${assets.hudBar}')">
+        <div class="opp-info">
+          <div class="opp-name">${escapeHtml(localizedFighter(hero?.archId ?? hero?.name ?? player.name))}</div>
+          <div class="opp-sub">${botTag}${skStr}</div>
+        </div>
+        <div class="opp-metrics">
+          <div class="hud-stat-chip" title="${escapeHtml(t('ui.handCount'))}">
+            <img src="/assets/unmatched/verified-hud/global/icon_Hand.png" alt="${escapeHtml(t('ui.hand'))}" />
+            <span>${player.handCount}</span>
+          </div>
+          <div class="hud-stat-chip" data-inspect="${player.id}" title="${escapeHtml(t('ui.deckCount', { count: player.discardCount }))}">
+            <img src="/assets/unmatched/verified-hud/global/icon_DrawDeck.png" alt="${escapeHtml(t('ui.deck'))}" />
+            <span>${player.deckCount}</span>
+          </div>
+          <div class="hud-heart-badge" title="${escapeHtml(t('ui.heroHealth'))}">
+            <img src="/assets/unmatched/ui-sprites/playerHUD_Health_Black.png" alt="HP" />
+            <span>${hero?.health ?? 0}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  `);
+  const container = els.opponentHud.firstElementChild;
+  mountHudDetails(container, player, snap, assets);
+  container.append(actionTracker(player, snap, assets));
+  els.opponentHud.querySelector('[data-inspect]')?.addEventListener('click', () => openAdvancedInfo(player.id, 'deck'));
+}
+
+function renderSelfCornerHud(player, snap) {
+  const assets = resolveHeroAssets(player.deckId);
+  els.selfHud.classList.toggle('source-hud-root', assets.hasNative);
+  const hero = player.fighters.find(f => f.isHero) ?? player.fighters[0];
+  const isTurn = snap.currentPlayerId === player.id;
+  const emblems = heroStatusEmblems(hero?.status, hero?.archId, player.discard?.at?.(-1)?.tags ?? [], currentLocale);
+  const emHtml = emblems.map(e => `<img style="width:18px;height:18px;object-fit:contain" src="${e.src}" title="${escapeHtml(e.tip)}" alt="" />`).join('');
+
+  els.selfHud.innerHTML = resolveUnmatchedImages(`
+    <div data-prefab="view_LocalPlayer" class="self-hud-container${assets.hasNative ? ' source-player-hud' : ''}">
+      ${assets.hasNative ? resolveUnmatchedImages(`<img class="self-source-texture" src="/assets/unmatched/verified-hud/global/playerHUD_Backer_Texture.png" alt="" />
+      <img class="self-source-backer" src="${assets.hudBacker}" alt="" />`) : ''}
+      <img class="self-splash self-portrait" src="${assets.hudPortrait ?? assets.heroSplash}" alt="" />
+      ${assets.hasNative ? resolveUnmatchedImages(`<div class="self-source-move" title="${escapeHtml(t('ui.moveValue'))}"><img src="/assets/unmatched/verified-hud/global/icon_Move.png" alt="${escapeHtml(t('ui.moveValue'))}" /><span>${hero?.move ?? 0}</span></div>`) : ''}
+      <div class="self-name-bar${isTurn ? ' active-turn' : ''}" ${assets.hasNative ? '' : `style="background-image:url('${assets.hudBar}')"`}>
+        <div class="self-name-text">${escapeHtml(localizedFighter(hero?.archId ?? hero?.name ?? player.name))} ${emHtml}</div>
+        <div class="self-stats-row">
+          <div class="hud-stat-chip" title="${escapeHtml(t('ui.handCount'))}">
+            <img src="/assets/unmatched/verified-hud/global/icon_Hand.png" alt="${escapeHtml(t('ui.hand'))}" />
+            <span>${player.handCount}</span>
+          </div>
+          <div class="hud-stat-chip" data-inspect="${player.id}" title="${escapeHtml(t('ui.deckCount', { count: player.discardCount }))}">
+            <img src="/assets/unmatched/verified-hud/global/icon_DrawDeck.png" alt="${escapeHtml(t('ui.deck'))}" />
+            <span>${player.deckCount}</span>
+          </div>
+        </div>
+      </div>
+      <div class="self-heart" title="${escapeHtml(t('ui.health', { current: hero?.health ?? 0, max: hero?.maxHealth ?? 0 }))}${hero?.status?.rage ? ` · ${escapeHtml(t('ui.rage', { count: hero.status.rage }))}` : ''}">
+        <img src="${assets.hasNative ? resolveUnmatchedImages('/assets/unmatched/verified-hud/global/playerHUD_Health_White.png') : resolveUnmatchedImages('/assets/unmatched/ui-sprites/playerHUD_Health_Black.png')}" alt="HP" />
+        <span>${hero?.health ?? 0}</span>
+      </div>
+
+    </div>
+  `);
+  const container = els.selfHud.firstElementChild;
+  mountHudDetails(container, player, snap, assets);
+  container.append(actionTracker(player, snap, assets));
+  els.selfHud.querySelector('[data-inspect]')?.addEventListener('click', () => openAdvancedInfo(player.id, 'deck'));
+  els.undoBtn.classList.toggle('hidden', !uiState.selectedAttackOption);
+  els.undoBtn.title = t('button.cancelOrUndo');
+  els.undoBtn.onclick = () => {
+    uiState.selectedAttackOption = null;
+    uiState.selectedAttackerId = null;
+    render();
+  };
+}
+
+function renderCombatClash(snap) {
+  const c = snap.combat;
+  const banner = els.combatResultsBanner;
+  banner.classList.toggle('hidden', !c);
+  if (!c) {
+    els.combatClash.classList.add('hidden');
+    els.combatClash.innerHTML = '';
+    banner.replaceChildren();
+    return;
+  }
+  els.combatClash.classList.remove('hidden');
+  els.combatClash.innerHTML = '';
+
+  const atkVal = c.ignoreAttackCard ? 0 : (c.attackCard?.effectiveValue ?? c.attackCard?.value ?? 0);
+  const defenseRevealed = c.defenseRevealed && snap.pendingSelection?.type !== 'ChooseDefense';
+  const defVal = defenseRevealed
+    ? (c.ignoreDefenseCard ? 0 : (c.defenseCard?.effectiveValue ?? c.defenseCard?.value ?? 0))
+    : '?';
+
+  const strength = (role, fighterId, value) => {
+    const side = document.createElement('div');
+    side.className = 'combat-strength ' + role.toLowerCase();
+    const fighter = snap.players.flatMap(player => player.fighters).find(item => item.id === fighterId);
+    side.append(image(extracted('hud', 'frm_combat_' + role + '_Number'), 'combat-strength-backer'));
+    if (fighter) side.append(image(avatarUrlForFighter(fighter.archId, fighter.id), 'combat-strength-portrait', localizedFighter(fighter.archId)));
+    const number = document.createElement('span');
+    number.textContent = value;
+    side.append(number);
+    return side;
+  };
+  banner.replaceChildren(image(extracted('hud', 'frm_combat_Attacker_Number_Shadow'), 'combat-strength-shadow'),
+    image(extracted('stinger', 'frm_Stinger_Stroke03'), 'combat-result-stroke'),
+    strength('Attacker', c.attackerId, atkVal), image(extracted('game_config', 'icon_VS'), 'combat-versus', 'VS'),
+    strength('Defender', c.defenderId, defVal));
+
+  const leftWing = document.createElement('div');
+  leftWing.className = 'combat-side-wing left';
+  leftWing.dataset.prefab = 'LocalCardArea';
+  const attackSlot = document.createElement('div');
+  attackSlot.className = 'combat-card-slot';
+  leftWing.append(attackSlot);
+  if (c.attackCard) attackSlot.appendChild(cardElement(c.attackCard, { extraClass: 'combat-wing-card' }));
+  if (c.attackCard?.cancelled) leftWing.innerHTML += `<div class="combat-flag">${escapeHtml(t('ui.effectsCanceled'))}</div>`;
+  if (c.ignoreAttackCard) leftWing.innerHTML += `<div class="combat-flag">${escapeHtml(t('ui.valueIgnored'))}</div>`;
+
+  const rightWing = document.createElement('div');
+  rightWing.className = 'combat-side-wing right';
+  rightWing.dataset.prefab = 'OpponentCardArea';
+  const defenseSlot = document.createElement('div');
+  defenseSlot.className = 'combat-card-slot combat-defender-slot';
+  defenseSlot.dataset.prefab = 'frm_defenderBox';
+  rightWing.append(defenseSlot);
+  if (c.defenseCard) {
+    const defPlayer = snap.players.find(p => p.fighters.some(f => f.id === c.defenderId));
+    if (!defenseRevealed && defPlayer) {
+      defenseSlot.appendChild(cardElement(c.defenseCard, { extraClass: 'combat-wing-card', faceDownDeckId: defPlayer.deckId }));
+    } else {
+      defenseSlot.appendChild(cardElement(c.defenseCard, { extraClass: 'combat-wing-card' }));
+    }
+  } else {
+    const emptySlot = document.createElement('div');
+    emptySlot.className = 'combat-empty-shield';
+    const shield = image(typeIconUrl('Defense'), 'defender-shield');
+    shield.dataset.prefab = 'Shield';
+    emptySlot.append(shield,
+      defenseRevealed ? t('ui.noDefenseCard') : t('ui.waitingForDefense'));
+    defenseSlot.append(emptySlot);
+  }
+  if (c.defenseCard?.cancelled) rightWing.innerHTML += `<div class="combat-flag">${escapeHtml(t('ui.effectsCanceled'))}</div>`;
+  if (c.ignoreDefenseCard) rightWing.innerHTML += `<div class="combat-flag">${escapeHtml(t('ui.valueIgnored'))}</div>`;
+
+  els.combatClash.appendChild(leftWing);
+  els.combatClash.appendChild(rightWing);
+}
+
+function renderDrawer(snap) {
+  renderActionLogDrawer({
+    els, snap, match, locale: currentLocale, t, escapeHtml, cardTitle, playerName, localizedFighter, displayCardName, cardTextIndex, visibleCards,
+  });
+}
+
+let lastStingerTurnKey = null;
+let lastStingerLog = 0;
+let hasStingerSnapshot = false;
+let lastCombatStinger = '';
+const phonePlaymat = matchMedia('(max-width: 680px), (max-height: 540px)');
+
+function resetEventStingers() {
+  lastStingerLog = 0;
+  hasStingerSnapshot = false;
+  lastCombatStinger = '';
+  root.querySelector('#' + 'event-stingers').replaceChildren();
+}
+
+function renderEventStingers(snap) {
+  const host = root.querySelector('#' + 'event-stingers');
+  const combat = snap.combat;
+  const fighters = snap.players.flatMap(player => player.fighters);
+  const getFighter = id => fighters.find(fighter => fighter.id === id);
+  const avatarFor = fighter => image(avatarUrlForFighter(fighter.archId, fighter.id), 'event-stinger-avatar');
+  const append = (name, content, delay = 0) => {
+    const element = document.createElement('div');
+    element.className = 'event-stinger';
+    element.dataset.prefab = name;
+    element.append(...content);
+    const duration = 1500 / playbackSpeed();
+    element.style.animationDuration = duration + 'ms';
+    element.style.animationDelay = delay + 'ms';
+    host.append(element);
+    setTimeout(() => element.remove(), delay + duration);
+  };
+  if (combat) {
+    const key = [snap.turnNumber, combat.attackerId, combat.defenderId, combat.attackCardId].join(':');
+    if (key !== lastCombatStinger) {
+      lastCombatStinger = key;
+      const portraits = [getFighter(combat.attackerId), getFighter(combat.defenderId)].filter(Boolean);
+      const title = document.createElement('strong');
+      title.textContent = t('ui.combatStart');
+      const composition = portraits.map(fighter => {
+        const player = snap.players.find(item => item.fighters.includes(fighter));
+        const theme = resolveHeroAssets(player?.deckId);
+        const portrait = document.createElement('div');
+        portrait.className = 'combat-start-portrait';
+        if (theme.hasNative) portrait.append(image(resolveUnmatchedImages('/assets/unmatched/stinger-colors/' + theme.key + '.png'), 'combat-start-color'));
+        portrait.append(avatarFor(fighter));
+        return portrait;
+      });
+      append('Stinger_CombatStart' + (phonePlaymat.matches ? '-Phone' : ''), [...composition, title]);
+    }
+  } else lastCombatStinger = '';
+
+  const logs = snap.logs ?? [];
+  const recent = logs.filter(entry => entry.seq > lastStingerLog);
+  lastStingerLog = Math.max(lastStingerLog, logs.at(-1)?.seq ?? 0);
+  if (!hasStingerSnapshot) {
+    hasStingerSnapshot = true;
+    return;
+  }
+  const kinds = {
+    'log.combat.attack': 'PlayCard_Center', 'log.combat.defend': 'RevealCard',
+    'log.scheme.play': 'PlayCard', 'log.attack.boost': 'PlayCard_CenterBoost',
+    'log.maneuver.boost': 'PlayCard_Boost', 'log.draw': 'LocalToHand',
+    'log.return_to_hand': 'LocalToHand', 'log.discard': 'Opponent_Discard',
+    'log.peek': 'RevealCard', 'log.cancel': 'CombatText_General',
+    'log.combat.ignore': 'CombatText_General', 'log.damage': 'CombatText_Damage',
+    'log.combat.replace_attack': 'PlayCard_EffectOnly', 'log.attack.boost.stage': 'PlayCard_Boost',
+    'log.recover': 'CombatText_Heal', 'log.stance': 'StatusText',
+    'log.state.toggle': 'StatusText', 'log.become': 'StatusText',
+  };
+  let delay = 0;
+  for (const entry of recent) {
+    let kind = kinds[entry.key];
+    if (!kind) continue;
+    if (kind === 'CombatText_Damage' && entry.amount >= 4) kind = 'CombatText_Damage_big';
+    if (kind === 'Opponent_Discard' && entry.cardIds?.length > 1) kind = 'Discard_Multiple';
+    const player = snap.players.find(item => item.id === (entry.playerId ?? entry.attackingPlayerId));
+    const fighter = getFighter(entry.fighterId ?? entry.attackerId ?? entry.casterId ?? entry.defenderId) ??
+      player?.fighters.find(item => item.isHero);
+    const canSee = entry.key !== 'log.peek' && entry.key !== 'log.draw' &&
+      (entry.key !== 'log.combat.defend' || Boolean(combat?.defenseRevealed) || !combat);
+    const card = canSee && (entry.cardId ?? entry.boostCardId ?? entry.cardIds?.[0]);
+    const title = document.createElement('strong');
+    const label = t(entry.key);
+    const name = card ? displayCardName(card) : '';
+    title.textContent = [label, name || (entry.amount != null ? String(entry.amount) : '')].filter(Boolean).join(' · ');
+    const content = fighter ? [avatarFor(fighter), title] : [title];
+    const cardInfo = card && selectionCard(card, player);
+    if (cardInfo && /^(PlayCard|RevealCard|Opponent_Discard|Discard_Multiple|LocalToHand)/.test(kind)) {
+      content.push(image(resolveUnmatchedImages('/assets/unmatched/cards/' + (cardInfo.cardId ?? cardInfo.id) + '.png'), 'event-stinger-card'));
+    }
+    append('Stinger_' + kind, content, delay);
+    delay += 390 / playbackSpeed();
+  }
+}
+
+function maybeFlashTurnStinger(snap, bottomPlayer, pending) {
+  if (!pending || pending.type !== 'ChooseAction' || pending.playerId !== bottomPlayer.id || pending.actionsRemaining !== 2 || snap.gameOver) return;
+  const key = `${snap.turnNumber}:${pending.playerId}`;
+  if (lastStingerTurnKey === key) return;
+  lastStingerTurnKey = key;
+  const assets = resolveHeroAssets(bottomPlayer.deckId);
+  const avatar = assets.hasNative ? resolveUnmatchedImages(`/assets/unmatched/stinger-avatars/avatar_Large_${assets.key}.png`) : assets.heroSplash;
+  const color = assets.hasNative ? resolveUnmatchedImages(`/assets/unmatched/stinger-colors/${assets.key}.png`) : assets.hudBar;
+  els.turnStinger.innerHTML = `
+    <div class="stinger-root" data-prefab="Stinger_YourTurn${phonePlaymat.matches ? '-Phone' : ''}">
+      <div class="stinger-glow"></div>
+      <div class="stinger-shadow"></div>
+      <div class="stinger-darker"></div>
+      <div class="stinger-mask">
+        <img class="stinger-avatar" src="${avatar}" alt="" />
+        <img class="stinger-player-color" src="${color}" alt="" />
+        <div class="stinger-title">${escapeHtml(t('ui.yourTurn'))}</div>
+      </div>
+    </div>
+  `;
+  els.turnStinger.classList.remove('hidden');
+  const stingerRoot = els.turnStinger.querySelector('.stinger-root');
+  const title = els.turnStinger.querySelector('.stinger-title');
+  const { duration, fps, alpha, rootX, rootY, titleX } = stingerFrames;
+  const frames = alpha.map((opacity, i) => ({
+    offset: Math.min(i / fps / duration, 1), opacity,
+    transform: `translate(${rootX[i] - 100}px, ${-rootY[i]}px)`,
+  }));
+  stingerRoot.animate(frames, { duration: duration * 1000 / playbackSpeed(), fill: 'forwards' });
+  title.animate(titleX.map((x, i) => ({ offset: Math.min(i / fps / duration, 1), transform: `translate(${x}px, 0)` })),
+    { duration: duration * 1000 / playbackSpeed(), fill: 'forwards' });
+  clearTimeout(els.turnStinger._timer);
+  els.turnStinger._timer = setTimeout(() => els.turnStinger.classList.add('hidden'), duration * 1000 / playbackSpeed());
+}
+
+function setPrimaryHex(label, { visible = true, disabled = false, onClick = null, endTurn = false } = {}) {
+  const active = endTurn ? els.endTurnBtn : els.primaryHexBtn;
+  for (const button of [els.primaryHexBtn, els.endTurnBtn]) {
+    button.classList.toggle('hidden', !visible || button !== active);
+    button.disabled = disabled;
+    button.onclick = null;
+  }
+  if (!visible) return;
+  active.title = label;
+  active.querySelector('.advance-label').textContent = label;
+  active.onclick = onClick;
+}
+
+function promptPlayerPrefix(pending) {
+  return !matchHasBot && pending.playerId === 'P2'
+    ? t('ui.playerPrefix', { player: playerName(pending.playerId) }) + ' ' : '';
+}
+
+function setBoardLabel(node, label) {
+  const refresh = () => { node.textContent = label(); };
+  boardLabelUpdates.push(refresh);
+  refresh();
+}
+
+function requireHandoff(snap) {
+  if (!allowHandoff || !snap.pendingSelection || snap.gameOver) return false;
+  const player = snap.players.find(item => item.id === snap.pendingSelection.playerId);
+  if (!player || handedTo === player.id) return false;
+  if (handoff.dataset.player === player.id && handoff.open) return true;
+  hideCardZoom();
+  handedTo = null;
+  els.cardZoom.replaceChildren();
+  els.handList.replaceChildren();
+  els.combatClash.replaceChildren();
+  els.combatResultsBanner.replaceChildren();
+  els.logBox.replaceChildren();
+  els.actionControls.replaceChildren();
+  els.sideDrawer.classList.add('hidden');
+  root.querySelector('#' + 'advanced-info')?.remove();
+  root.querySelector('#' + 'event-stingers').replaceChildren();
+  displayedSnapshot = null;
+  handoff.dataset.prefab = 'prompt_PassToPlayerCurtain';
+  handoff.dataset.player = player.id;
+  const portrait = document.createElement('div');
+  portrait.className = 'handoff-portrait';
+  const theme = resolveHeroAssets(player.deckId);
+  portrait.append(image(theme.largeAvatar ?? theme.heroSplash, 'handoff-avatar'));
+  const title = document.createElement('h2');
+  title.textContent = t('ui.passToPlayer', { player: playerName(player.id) });
+  handoff.setAttribute('aria-label', title.textContent);
+  handoff.replaceChildren(portrait, title, prefabButton(t('button.confirm'), 'Default', () => {
+    handedTo = player.id;
+    handoff.close();
+    render();
+  }));
+  handoff.oncancel = event => event.preventDefault();
+  if (!handoff.open) handoff.showModal();
+  return true;
+}
+
+function openAdvancedInfo(playerId, tab = 'hero') {
+  if (handoff.open || (!match && !isOnlineMode())) return;
+  let panel = root.querySelector('#' + 'advanced-info');
+  if (!panel) {
+    panel = document.createElement('dialog');
+    panel.id = 'advanced-info';
+    panel.className = 'advanced-info prefab-dialog';
+    panel.dataset.prefab = 'prompt_AdvancedInfo';
+    panel.onclose = () => { if (!panel.open) panel.remove(); };
+    root.querySelector('.playmat-root').append(panel);
+  }
+  const viewer = onlineViewerId ?? (matchHasBot ? 'p1' : handedTo);
+  const snap = onlineSnapshot ?? getMatchSnapshot(match, viewer);
+  const p = snap.players.find(item => item.id === playerId);
+  if (!p) return;
+  const title = localizedFighter(heroKeyForDeck(p.deckId));
+  panel.setAttribute('aria-label', title);
+  const playerNav = document.createElement('nav');
+  playerNav.className = 'advanced-player-nav';
+  for (const player of snap.players) {
+    const button = prefabButton(localizedFighter(heroKeyForDeck(player.deckId)), 'Icon',
+      () => openAdvancedInfo(player.id, tab));
+    button.setAttribute('aria-pressed', String(player.id === p.id));
+    button.replaceChildren(image(resolveHeroAssets(player.deckId).hudPortrait ?? resolveHeroAssets(player.deckId).heroSplash, 'advanced-nav-portrait'));
+    playerNav.append(button);
+  }
+  const pages = document.createElement('nav');
+  pages.className = 'advanced-tabs';
+  const activeArt = (name, footer = false) =>
+    extracted('advanced_info', 'frm_TabActive_AdvancedInfo' + name + (footer ? '_Footer' : ''));
+  const edge = (name, footer) => image(activeArt(name, footer), 'advanced-extension');
+  pages.append(edge('XtendLeft'), image(extracted('advanced_info', 'frm_TabActive_ExtendHeaderLeft'), 'advanced-header-extension'));
+  const pageNames = { hero: 'Hero', hand: 'Hand', deck: 'Deck', discard: 'Discard' };
+  for (const [key, name] of Object.entries(pageNames)) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.setAttribute('aria-pressed', String(key === tab));
+    button.append(image(activeArt(name), 'advanced-tab-art'), document.createTextNode(t('phase.' + key)));
+    button.onclick = () => openAdvancedInfo(playerId, key);
+    pages.append(button);
+  }
+  pages.append(edge('XtendRight'));
+  const view = document.createElement('section');
+  view.className = 'advanced-content';
+  view.dataset.prefab = 'scrollview_Default';
+  view.tabIndex = 0;
+  view.setAttribute('aria-label', t('phase.' + tab));
+  const footer = document.createElement('footer');
+  footer.className = 'advanced-footer';
+  footer.append(edge('XtendLeft', true), image(activeArt(pageNames[tab], true), 'advanced-footer-art'), edge('XtendRight', true));
+  const close = prefabButton(t('button.close'), 'Close', () => panel.close());
+  close.classList.add('prefab-dialog-close');
+  if (tab === 'hero') {
+    for (const fighter of p.fighters.filter(f => f.isHero || f.inPlay || f.defeated)) {
+      const hero = document.createElement('article');
+      hero.className = 'advanced-hero-card';
+      hero.dataset.prefab = 'unitView_Hero_AdvancedInfo';
+      const heading = document.createElement('h3');
+      heading.textContent = localizedFighter(fighter.archId) + ' · ' + fighter.health + '/' + fighter.maxHealth;
+      const ability = document.createElement('p');
+      ability.innerHTML = getLocaleStrings(currentLocale).fighterAbilities[fighter.name] ?? '';
+      hero.append(image(avatarUrlForFighter(fighter.archId, fighter.id), 'advanced-fighter-portrait'), heading, ability);
+      view.append(hero);
+    }
+  } else {
+    const hidden = tab === 'hand' && p.id !== viewer;
+    if (hidden) view.append(t('phase.hiddenHand') + ' · ' + p.handCount);
+    const cards = tab === 'deck' ? gameData.getDeck(p.deckId).cards : (hidden ? p.knownHand : p[tab]);
+    for (const card of cards ?? []) {
+      const tile = document.createElement('article');
+      tile.append(cardElement(card));
+      if (tab === 'deck') tile.append('×' + card.count);
+      view.append(tile);
+    }
+    if (tab === 'discard') {
+      for (const fighter of p.fighters.filter(f => f.defeated)) {
+        const chip = document.createElement('div');
+        chip.className = 'defeated-chip';
+        chip.append(image(avatarUrlForFighter(fighter.archId, fighter.id), ''),
+          t('ui.defeatedFighter', { fighter: localizedFighter(fighter.archId) }));
+        view.append(chip);
+      }
+    }
+    if (!view.childNodes.length) {
+      const empty = document.createElement('p');
+      empty.className = 'advanced-empty';
+      empty.textContent = currentLocale.startsWith('zh') ? '暂无卡牌' : 'No cards';
+      view.append(empty);
+    }
+  }
+  panel.replaceChildren(dialogSkin(), playerNav, pages, view, footer, close);
+  if (!panel.open) panel.showModal();
+}
+
+function renderTutorialGuide() {
+  const pending = onlineSnapshot?.pendingSelection;
+  const state = onlineSnapshot?.tutorial;
+  const key = pending?.type === 'TutorialMessage' ? pending.key : state && !state.summaryClosed
+    ? [...(state.history ?? [])].reverse().find(step => step.type === 'say')?.key : null;
+  mountTutorial(root.querySelector('.playmat-root'), {
+    key, pending, state, t, formatText: replaceSpritesToHtml,
+    onContinue: () => { dispatchChoice({ tutorialNext: true }); callbacks.tutorialNext?.(Boolean(pending?.complete)); },
+  });
+}
+
+function render(snapshot = null, { preserveBoard = false } = {}) {
+  if (!preserveBoard && activeCardZoom) hideCardZoom();
+  let snap = snapshot ?? (isOnlineMode() ? onlineSnapshot : getMatchSnapshot(match));
+  if (!snap) return;
+  visibleCards = new Map();
+  for (const player of snap.players) for (const card of [...player.hand, ...player.discard, ...player.knownHand]) visibleCards.set(card.id, card);
+  for (const card of [...(snap.lastPeek?.cards ?? []), snap.combat?.attackCard, snap.combat?.defenseCard]) if (card?.id) visibleCards.set(card.id, card);
+  if (!preserveBoard && allowHandoff && lastViewer && lastViewer !== onlineViewerId && requireHandoff(snap)) return;
+  if (handoff.open) return;
+  lastViewer = onlineViewerId;
+  if (allowHandoff) handoffMemory.viewer = lastViewer;
+  const passAndPlay = false;
+  if (passAndPlay) {
+    snap = {
+      ...snap,
+      players: snap.players.map(player => player.id === handedTo ? player : { ...player, hand: [], knownHand: [] }),
+      lastPeek: snap.lastPeek?.viewerPlayerId === handedTo ? snap.lastPeek : null,
+      pendingSelection: snap.pendingSelection?.playerId === handedTo ? snap.pendingSelection : null,
+    };
+  }
+  displayedSnapshot = snap;
+  renderTutorialGuide();
+  const pending = snap.pendingSelection;
+
+  els.statusBanner.classList.add('hidden');
+  const winners = listText((snap.winnerPlayerIds ?? []).map(playerName));
+
+  const bottomPlayerId = isOnlineMode() ? onlineViewerId : (matchHasBot ? 'p1' : (handedTo ?? pending?.playerId ?? snap.currentPlayerId));
+  const bottomPlayer = snap.players.find(p => p.id === bottomPlayerId) ?? snap.players[0];
+  const topPlayer = snap.players.find(p => p.id !== bottomPlayer.id) ?? snap.players[1];
+
+  renderOpponentCornerHud(topPlayer, snap);
+  renderSelfCornerHud(bottomPlayer, snap);
+  if (preserveBoard) boardLabelUpdates.forEach(refresh => refresh());
+  else renderBoard(snap);
+  renderCombatClash(snap);
+  maybeFlashTurnStinger(snap, bottomPlayer, pending);
+
+  els.actionControls.innerHTML = '';
+  els.actionTitle.textContent = '';
+  els.actionSub.classList.add('hidden');
+  els.actionSub.textContent = '';
+  const chooseAttack = pending?.type === 'ChooseAction' && uiState.selectedAttackOption;
+  const canManeuver = pending?.type === 'ChooseAction' && !chooseAttack &&
+    pending.options.some(option => option.kind === 'maneuver');
+  const hasPeek = snap.lastPeek?.cards?.length > 0;
+  els.promptBanner.classList.toggle('hidden', !hasPeek && !isOnlineMode() &&
+    (snap.gameOver || !pending || pending.type === 'ChooseAction' && !chooseAttack));
+  if (isOnlineMode() && !hasPeek && (snap.gameOver || (pending && (pending.type !== 'ChooseAction' || chooseAttack)))) {
+    els.promptBanner.classList.remove('hidden');
+  } else if (isOnlineMode() && !hasPeek && !pending && !snap.gameOver) {
+    els.promptBanner.classList.remove('hidden');
+  }
+  els.maneuverDeck.classList.toggle('hidden', !canManeuver);
+  if (canManeuver) {
+    els.maneuverDeck.title = t('button.maneuver');
+    els.maneuverDeck.setAttribute('aria-label', els.maneuverDeck.title);
+    els.maneuverCardBack.src = resolveHeroAssets(bottomPlayer.deckId).cardBack;
+    els.maneuverDeck.onclick = () => dispatchChoice({ kind: 'maneuver' });
+  }
+  setPrimaryHex('', { visible: false });
+
+  if (snap.gameOver) {
+    els.actionTitle.textContent = t(winners ? 'ui.gameOverTitle' : 'ui.drawnMatch', { winners });
+    if (!snapshot || isOnlineMode()) {
+      if (!resultShown && !(snap.tutorial && !snap.tutorial.summaryClosed)) {
+        resultShown = true;
+        const winId = (snap.winnerPlayerIds ?? [])[0] ?? snap.players[0]?.id;
+        const winPl = snap.players.find(pl => pl.id === winId) ?? snap.players[0];
+        const losePl = snap.players.find(pl => pl.id !== winPl?.id) ?? snap.players[1];
+        const winHero = (winPl?.fighters ?? []).find(f => f.isHero) ?? winPl?.fighters?.[0];
+        frontEnd.showGameResults({
+            matchId: resultMatchId,
+            mode: resultMultiplayer ? 'online' : 'local',
+            challenge: resultChallenge,
+            spectator: resultSpectator,
+            stats: snap.stats?.[onlineViewerId ?? 'P1'] ?? {},
+            localPlayerWon: winPl?.id === (onlineViewerId ?? 'p1'),
+            boardId: snap.boardId,
+            tutorialCompleted: Boolean(snap.tutorial?.completed),
+            winnerHp: winHero?.health ?? 0,
+            winner: {
+              deckId: winPl?.deckId,
+              playerLabel: playerName(winPl?.id),
+              heroLabel: localizedFighter(heroKeyForDeck(winPl?.deckId)),
+            },
+            loser: {
+              deckId: losePl?.deckId,
+              playerLabel: playerName(losePl?.id),
+              heroLabel: localizedFighter(heroKeyForDeck(losePl?.deckId)),
+            },
+        });
+      }
+    }
+  } else if (!pending) {
+    els.actionTitle.textContent = isOnlineMode() ? t('ui.waitOpponent') : t('ui.resolving');
+  } else if (pending.type === 'PlaceSidekick') {
+    els.actionTitle.textContent = t('ui.placeSidekick', { player: playerName(pending.playerId) });
+  } else if (pending.type === 'ChooseAction') {
+    const playerPrefix = !matchHasBot
+      ? t('ui.playerPrefix', { player: playerName(pending.playerId) }) + ' ' : '';
+    els.actionTitle.textContent = t('ui.turnActions', { playerPrefix, count: pending.actionsRemaining });
+    if (uiState.selectedAttackOption) {
+      const atkCard = bottomPlayer.hand.find(c => c.id === uiState.selectedAttackOption.cardId);
+      els.actionSub.classList.remove('hidden');
+      const cardName = atkCard ? cardTitle(atkCard) : displayCardName(uiState.selectedAttackOption.cardName);
+      els.actionSub.textContent = uiState.selectedAttackerId
+        ? t('ui.selectedAttackTarget', { card: cardName })
+        : t('ui.selectedAttackFighter', { card: cardName });
+      const attackerIds = [...new Set(uiState.selectedAttackOption.targets.flatMap(t => t.attackerIds))];
+      if (attackerIds.length > 1) for (const aid of attackerIds) {
+        const btn = document.createElement('button');
+        btn.className = `ctx-btn${uiState.selectedAttackerId === aid ? ' primary' : ''}`;
+        btn.textContent = t('ui.attacker', { fighter: fighterLabel(snap, aid) });
+        btn.onclick = () => { uiState.selectedAttackerId = aid; render(); };
+        els.actionControls.appendChild(btn);
+      }
+      for (const t of uiState.selectedAttackOption.targets) {
+        if (uiState.selectedAttackerId && t.attackerIds.includes(uiState.selectedAttackerId)) {
+          const btn = document.createElement('button');
+          btn.className = 'ctx-btn primary';
+          btn.innerHTML = resolveUnmatchedImages(`<img src="/assets/unmatched/ui-sprites/playerHUD_Tracker_Icon_Combat.png" alt=""> ${escapeHtml(uiText('ui.attackTarget', currentLocale, { fighter: fighterLabel(snap, t.defenderId) }))}`);
+          btn.onclick = () => {
+            dispatchChoice({ kind: 'attack', cardId: uiState.selectedAttackOption.cardId, attackerId: uiState.selectedAttackerId, defenderId: t.defenderId });
+          };
+          els.actionControls.appendChild(btn);
+        }
+      }
+      const cBtn = document.createElement('button');
+      cBtn.className = 'ctx-btn';
+      cBtn.textContent = t('button.cancelCard');
+      cBtn.onclick = () => { uiState.selectedAttackOption = null; uiState.selectedAttackerId = null; render(); };
+      els.actionControls.appendChild(cBtn);
+    }
+  } else if (pending.type === 'ManeuverStep' || pending.type === 'FreeMoveStep') {
+    const isMan = pending.type === 'ManeuverStep';
+    els.actionTitle.textContent = isMan
+      ? t(pending.boostAmount ? 'ui.maneuverMoveBoosted' : 'ui.maneuverMove', { boost: pending.boostAmount })
+      : pendingPromptTitle(pending, currentLocale);
+    els.actionSub.classList.remove('hidden');
+    els.actionSub.textContent = isMan ? t('ui.maneuverHelp') :
+      (pending.canConfirm ? t('ui.effectMoveConfirmHelp') : t('ui.effectMoveHelp'));
+    for (const mf of pending.movableFighters) {
+      const fBtn = document.createElement('button');
+      fBtn.className = `ctx-btn${uiState.selectedFighterForMove === mf.fighterId ? ' primary' : ''}`;
+      fBtn.textContent = t('ui.moveFighter', { fighter: fighterLabel(snap, mf.fighterId), count: mf.spaceIndices.length });
+      fBtn.onclick = () => { uiState.selectedFighterForMove = mf.fighterId; render(); };
+      els.actionControls.appendChild(fBtn);
+    }
+    for (const option of pending.doorOptions ?? []) {
+      const button = document.createElement('button');
+      button.className = 'ctx-btn';
+      button.textContent = `${fighterLabel(snap, option.fighterId)} · ${t(option.open ? 'button.closeDoor' : 'button.openDoor')}`;
+      button.onclick = () => dispatchChoice({ kind: 'toggleDoor', doorId: option.doorId, fighterId: option.fighterId });
+      els.actionControls.append(button);
+    }
+    if (pending.canFinishFighter) {
+      setPrimaryHex(t('button.finishDoorFighter'), { visible: true, onClick: () => dispatchChoice({ kind: 'finishDoorFighter' }) });
+    }
+    if (pending.canConfirm !== false && (isMan || pending.canConfirm)) {
+      setPrimaryHex(isMan ? t('button.finishManeuver') : t('button.finishMove'), {
+        visible: true,
+        onClick: () => { dispatchChoice({ kind: isMan ? 'confirmManeuver' : 'confirmMove' }); },
+      });
+    }
+  } else if (pending.type === 'ChoicePrompt') {
+    els.actionTitle.textContent = promptPlayerPrefix(pending) + pendingPromptTitle(pending, currentLocale);
+    for (const opt of pending.options) {
+      const btn = prefabButton(choiceLabel(opt, currentLocale), 'SelectEntity', () => dispatchChoice({ optionId: opt.id }));
+      btn.dataset.optionId = opt.id;
+      els.actionControls.appendChild(btn);
+    }
+    if (pending.canCancel) {
+      setPrimaryHex(t('button.cancel'), { visible: true, onClick: () => { dispatchChoice({ cancelled: true }); } });
+    }
+  } else if (pending.type === 'SelectEntities') {
+    const title = pendingPromptTitle(pending, currentLocale);
+    const count = pending.min === 1 && pending.max === 1 ? '' : t('ui.selectCount', pending);
+    els.actionTitle.textContent = promptPlayerPrefix(pending) + title + count;
+    const isSingle = pending.min === 1 && pending.max === 1;
+    for (const opt of (pending.targetKind === 'space' && isSingle ? [] : pending.options)) {
+      const btn = document.createElement('button');
+      btn.className = 'prefab-button selection-option';
+      btn.type = 'button';
+      btn.dataset.family = pending.targetKind === 'fighter' ? 'FighterMode' : 'SelectEntity';
+      btn.dataset.optionId = opt.id;
+      if (!isSingle) btn.setAttribute('aria-pressed', String(uiState.entitySelectionIds.has(opt.id)));
+      const rawLabel = opt.label ?? opt.cardName ?? opt.name ?? (opt.spaceIndex !== undefined ? t('ui.space', { index: opt.spaceIndex }) : opt.id);
+      const label = pending.targetKind === 'card' ? displayCardName(opt.id ?? rawLabel)
+        : pending.targetKind === 'fighter' ? fighterLabel(snap, opt.id)
+          : pending.targetKind === 'player' ? playerName(opt.id) : choiceLabel(opt.labelKey ? opt : rawLabel, currentLocale);
+      btn.textContent = opt.value != null ? t(opt.boost != null ? 'ui.cardValueBoost' : 'ui.cardValue', { label, value: opt.value, boost: opt.boost }) : label;
+      if (pending.promptKey === 'PromptBuilders.CodedNotes' && uiState.entitySelectionIds.has(opt.id)) {
+        btn.textContent += t('ui.cardOrder', { number: [...uiState.entitySelectionIds].indexOf(opt.id) + 1 });
+      }
+      if (isSingle) {
+        btn.onclick = () => { dispatchChoice({ selectedIds: [opt.id] }); };
+      } else {
+        btn.onclick = () => {
+          if (uiState.entitySelectionIds.has(opt.id)) uiState.entitySelectionIds.delete(opt.id);
+          else if (uiState.entitySelectionIds.size < pending.max) uiState.entitySelectionIds.add(opt.id);
+          render();
+        };
+      }
+      els.actionControls.appendChild(btn);
+    }
+    if (!isSingle) {
+      setPrimaryHex(t('button.confirmCount', { selected: uiState.entitySelectionIds.size, max: pending.max }), {
+        visible: true,
+        disabled: uiState.entitySelectionIds.size < pending.min || uiState.entitySelectionIds.size > pending.max,
+        onClick: () => { dispatchChoice({ selectedIds: [...uiState.entitySelectionIds] }); },
+      });
+    }
+    if (pending.canSkip) {
+      const skip = document.createElement('button');
+      skip.className = 'ctx-btn';
+      skip.textContent = t('button.skip');
+      skip.onclick = () => { dispatchChoice({ selectedIds: [], skip: true }); };
+      els.actionControls.appendChild(skip);
+    }
+  } else if (pending.type === 'ReorderCards') {
+    if (uiState.reorderPendingId !== pending.id) {
+      uiState.reorderPendingId = pending.id;
+      uiState.reorderIds = pending.cards.map(c => c.cardId);
+    }
+    els.actionTitle.textContent = pendingPromptTitle(pending, currentLocale);
+    const cardById = new Map(pending.cards.map(c => [c.cardId, c]));
+    for (let i = 0; i < uiState.reorderIds.length; i++) {
+      const cid = uiState.reorderIds[i];
+      const info = cardById.get(cid);
+      const r = document.createElement('div');
+      r.className = 'reorder-row';
+      r.dataset.cardId = cid;
+      r.innerHTML = `<span>#${i + 1} ${escapeHtml(displayCardName(info?.cardId ?? cid))}</span>`;
+      const up = document.createElement('button');
+      up.textContent = '↑';
+      up.setAttribute('aria-label', t('button.moveUp'));
+      up.disabled = i === 0;
+      up.onclick = () => { [uiState.reorderIds[i - 1], uiState.reorderIds[i]] = [uiState.reorderIds[i], uiState.reorderIds[i - 1]]; render(); };
+      const down = document.createElement('button');
+      down.textContent = '↓';
+      down.setAttribute('aria-label', t('button.moveDown'));
+      down.disabled = i === uiState.reorderIds.length - 1;
+      down.onclick = () => { [uiState.reorderIds[i], uiState.reorderIds[i + 1]] = [uiState.reorderIds[i + 1], uiState.reorderIds[i]]; render(); };
+      r.appendChild(up);
+      r.appendChild(down);
+      els.actionControls.appendChild(r);
+    }
+    setPrimaryHex(t('button.confirmOrder'), {
+      visible: true,
+      onClick: () => { dispatchChoice({ cardIds: [...uiState.reorderIds] }); },
+    });
+  } else if (pending.type === 'ChooseDefense') {
+    els.actionTitle.textContent = t('ui.defenseHelp');
+    setPrimaryHex(t('button.noDefense'), {
+      visible: pending.canPass !== false,
+      onClick: () => { dispatchChoice({ cardId: null }); },
+    });
+  } else if (pending.type === 'DiscardExtras') {
+    els.actionTitle.textContent = t('ui.discardLimitHelp', { limit: 7, count: pending.requiredCount });
+    setPrimaryHex(t('button.confirmDiscard', { selected: uiState.discardSelectionIds.size, required: pending.requiredCount }), {
+      visible: true,
+      disabled: uiState.discardSelectionIds.size !== pending.requiredCount,
+      onClick: () => { dispatchChoice({ cardIds: [...uiState.discardSelectionIds] }); },
+    });
+  } else if (pending.type === 'ConfirmEndTurn') {
+    els.actionTitle.textContent = t('ui.endTurnHelp');
+    setPrimaryHex(t('button.endTurn'), {
+      visible: true,
+      endTurn: true,
+      onClick: () => { dispatchChoice({ confirm: true }); },
+    });
+  }
+
+  // 底部中央扇形手牌
+  const activeHandPlayer = isOnlineMode() || passAndPlay ? bottomPlayer
+    : snap.players.find(p => p.id === (pending?.playerId ?? snap.currentPlayerId)) ?? bottomPlayer;
+  els.handList.parentElement?.classList.toggle('lowered', pending?.type === 'PlaceSidekick');
+  els.handList.innerHTML = '';
+
+  const attackByCard = new Map();
+  const schemeByCard = new Map();
+  if (pending?.type === 'ChooseAction') {
+    for (const opt of pending.options) {
+      if (opt.kind === 'attack') attackByCard.set(opt.cardId, opt);
+      if (opt.kind === 'scheme') schemeByCard.set(opt.cardId, opt);
+    }
+  }
+  const boostSet = new Set(pending?.type === 'ManeuverStep' ? pending.boostCards.map(b => b.cardId) : []);
+  const defSet = new Set(pending?.type === 'ChooseDefense' ? pending.options.map(d => d.cardId) : []);
+
+  const cards = activeHandPlayer.hand;
+  els.handList.style.setProperty('--hand-gaps', Math.max(cards.length - 1, 1));
+  const mid = (cards.length - 1) / 2;
+  const gap = Math.min(90, 640 / Math.max(cards.length - 1, 1));
+  cards.forEach((card, idx) => {
+    const atkOpt = attackByCard.get(card.id);
+    const schOpt = schemeByCard.get(card.id);
+    const canBoost = boostSet.has(card.id);
+    const canDef = defSet.has(card.id);
+    const canDiscard = pending?.type === 'DiscardExtras';
+    const isClickable = Boolean(atkOpt || schOpt || canBoost || canDef || canDiscard);
+    const isSelected = uiState.selectedAttackOption?.cardId === card.id || uiState.discardSelectionIds.has(card.id);
+
+    const cardEl = cardElement(card, { inHand: true, clickable: isClickable, selected: isSelected });
+    const dist = idx - mid;
+    const deg = Math.max(-7, Math.min(7, dist * 1.45));
+    const liftY = Math.min(15, dist ** 2 * 0.9);
+    cardEl.style.setProperty('--fan-x', (dist * gap) + 'px');
+    cardEl.style.setProperty('--fan-y', liftY.toFixed(1) + 'px');
+    cardEl.style.setProperty('--fan-angle', deg.toFixed(1) + 'deg');
+    cardEl.style.zIndex = String(10 + idx);
+
+    if (isClickable) {
+      cardEl.tabIndex = 0;
+      cardEl.setAttribute('role', 'button');
+      cardEl.onkeydown = event => {
+        if (![' ', 'Enter'].includes(event.key)) return;
+        event.preventDefault();
+        cardEl.click();
+      };
+      cardEl.onclick = () => {
+        if (atkOpt) {
+          uiState.selectedAttackOption = atkOpt;
+          const attackerIds = [...new Set(atkOpt.targets.flatMap(t => t.attackerIds))];
+          uiState.selectedAttackerId = attackerIds.length === 1 ? attackerIds[0] : null;
+          render();
+        } else if (schOpt) {
+          uiState.selectedAttackOption = null;
+          uiState.selectedAttackerId = null;
+          dispatchChoice({ kind: 'scheme', cardId: schOpt.cardId, casterId: schOpt.casterIds[0] });
+        } else if (canBoost) {
+          dispatchChoice({ kind: 'boostCard', cardId: card.id });
+        } else if (canDef) {
+          dispatchChoice({ cardId: card.id });
+        } else if (canDiscard) {
+          if (uiState.discardSelectionIds.has(card.id)) uiState.discardSelectionIds.delete(card.id);
+          else if (uiState.discardSelectionIds.size < pending.requiredCount) uiState.discardSelectionIds.add(card.id);
+          render();
+        }
+      };
+    }
+    els.handList.appendChild(cardEl);
+  });
+
+  renderSelectionPrefab(snap, pending);
+  renderDrawer(snap);
+  renderEventStingers(snap);
+  renderTutorialHighlights(snap);
+}
+
+let dismissedPeek = '';
+
+function selectionCard(id, player) {
+  return player?.hand.find(card => card.id === id || card.cardId === id)
+    ?? visibleCards.get(id)
+    ?? cardTextIndex.get(id)
+    ?? cardTextIndex.get(match?.entitiesById.get(id)?.cardId);
+}
+
+function renderSelectionPrefab(snap, pending) {
+  const host = els.actionControls;
+  const player = snap.players.find(item => item.id === pending?.playerId);
+  const options = pending?.options ?? [];
+  const numericValue = opt => opt.metadata?.guess ?? opt.metadata?.value ?? opt.label;
+  const numeric = pending?.type === 'ChoicePrompt' && options.length > 0 &&
+    options.every(opt => /^-?\d+$/.test(String(numericValue(opt))));
+  const entityChoices = pending?.type === 'SelectEntities' && pending.targetKind !== 'space';
+  const cards = pending?.type === 'ReorderCards' || pending?.type === 'DiscardExtras' ||
+    (entityChoices && pending.targetKind === 'card');
+  if (pending?.type === 'ChoicePrompt' || entityChoices || cards) {
+    const name = numeric ? 'SelectInteger' : 'SelectEntity_' + (cards ? 'Card' : 'Button');
+    const group = createSelectionDialog(els.actionTitle.textContent, 'prompt_SelectionPrompt_' + name);
+    const contents = [...host.children];
+    host.replaceChildren(group.dialog);
+    if (numeric) {
+      const values = document.createElement('div');
+      values.className = 'selection-integer';
+      const output = document.createElement('output');
+      output.setAttribute('aria-live', 'polite');
+      let index = 0;
+      const decrease = prefabButton(t('ui.decreaseValue'), 'Default', () => {
+        index--;
+        refresh();
+      }, 'icon_ArrowDown');
+      const increase = prefabButton(t('ui.increaseValue'), 'Default', () => {
+        index++;
+        refresh();
+      }, 'icon_ArrowUp');
+      const refresh = () => {
+        decrease.disabled = index === 0;
+        increase.disabled = index === options.length - 1;
+        output.value = numericValue(options[index]);
+      };
+      refresh();
+      values.append(decrease, output, increase);
+      group.grid.append(values);
+      group.footer.append(prefabButton(t('button.confirm'), 'Default', () => dispatchChoice({ optionId: options[index].id })));
+    } else {
+      for (const control of contents) {
+        const id = control.dataset.optionId ?? control.dataset.cardId;
+        if (id) control.dataset.prefab = cards ? 'unitView_Card_Prompt' : 'unitView_Button';
+        if (id && cards) {
+          const card = selectionCard(id, player);
+          if (card) {
+            const face = cardElement(card);
+            face.dataset.prefab = 'unitView_Card_Prompt';
+            control.prepend(face);
+          }
+        }
+        if (pending.targetKind === 'fighter' && id) {
+          const fighter = snap.players.flatMap(item => item.fighters).find(item => item.id === id);
+          if (fighter) control.prepend(image(avatarUrlForFighter(fighter.archId, fighter.id), 'selection-fighter'));
+        }
+        (control.classList.contains('ctx-btn') && !id ? group.footer : group.grid).append(control);
+      }
+    }
+    if (pending.type === 'DiscardExtras') {
+      for (const card of player?.hand ?? []) {
+        const button = prefabButton(cardTitle(card), 'SelectEntity', () => {
+          if (uiState.discardSelectionIds.has(card.id)) uiState.discardSelectionIds.delete(card.id);
+          else if (uiState.discardSelectionIds.size < pending.requiredCount) uiState.discardSelectionIds.add(card.id);
+          render();
+        });
+        button.setAttribute('aria-pressed', String(uiState.discardSelectionIds.has(card.id)));
+        const node = cardElement(card);
+        node.dataset.prefab = 'unitView_Card_Prompt';
+        button.replaceChildren(node);
+        group.grid.append(button);
+      }
+    }
+    if (!els.primaryHexBtn.classList.contains('hidden')) {
+      const confirm = prefabButton(els.primaryHexBtn.title, 'Default', els.primaryHexBtn.onclick);
+      confirm.disabled = els.primaryHexBtn.disabled;
+      group.footer.append(confirm);
+      setPrimaryHex('', { visible: false });
+    }
+    group.dialog.showModal();
+  }
+
+  const peek = snap.lastPeek;
+  const peekSequence = snap.logs?.findLast(entry => entry.key === 'log.peek')?.seq;
+  const peekKey = peek && JSON.stringify([peekSequence ?? snap.turnNumber, peek.targetPlayerId, peek.cards]);
+  if (!peek?.cards?.length || peekKey === dismissedPeek || snap.gameOver || pending?.type === 'TutorialMessage') return;
+  const { dialog, grid, footer } = createSelectionDialog(t('ui.inspectHand', { player: playerName(peek.targetPlayerId) }), 'prompt_SelectionPrompt_SelectEntity_Card');
+  for (const revealed of peek.cards) {
+    const card = selectionCard(revealed.cardId);
+    if (card) grid.append(cardElement({ ...card, ...revealed }));
+  }
+  footer.append(prefabButton(t('button.close'), 'Default', () => {
+    dismissedPeek = peekKey;
+    dialog.close();
+    dialog.remove();
+  }));
+  host.append(dialog);
+  dialog.showModal();
+}
+
+function renderTutorialHighlights(snap) {
+  const layer = root.querySelector('#' + 'tutorial-effects');
+  const key = root.querySelector('#' + 'tutorial-guide')?.dataset.tutorialKey ?? '';
+  if (!snap.tutorial || (snap.tutorial.summaryClosed && !key.startsWith('tutorial.trigger.'))) {
+    setTutorialEffects(layer, [], {});
+    return;
+  }
+  const choice = snap.pendingSelection?.tutorialChoice;
+  let selector = '#action-controls button';
+  if (/turn1\.(8|11|12|14|15|16|17|18)$|turn5\.[89]$|turn6\.[567]$/.test(key)) selector = '#combat-clash .u-card';
+  else if (/turn3\.[3-7]$/.test(key)) selector = '#self-hud .self-portrait';
+  else if (/turn2\.[123]$/.test(key)) selector = '#opponent-hud .opp-portrait';
+  else if (/turn1\.1$/.test(key)) selector = '#self-hud .self-bottom-track';
+  if (/turn1\.(11|12)$/.test(key)) selector = '.combat-side-wing .u-card-val';
+  if (/turn1\.(15|16|17)$/.test(key)) selector = '.combat-side-wing .u-card-text';
+  if (key==='tutorial.turn1.18') selector = '.combat-side-wing.left .u-card-text';
+  if (key==='tutorial.turn2.7') selector = '.combat-side-wing.right .u-card-text';
+  if (key==='tutorial.trigger.regroup') selector = '#hand-list [data-card-id="Regroup_Alice"]';
+  if (key==='tutorial.trigger.medusa') selector = '#opponent-hud .opp-portrait';
+  if (choice?.kind==='maneuver') selector = '#maneuver-deck';
+  if (['confirmManeuver','confirmMove'].includes(choice?.kind)||choice?.confirm) selector = '#primary-hex-btn';
+  if (choice?.spaceIndex) selector = `.space-node[data-space-index="${choice.spaceIndex}"]`;
+  else if (choice?.cardId) selector = `.hand-list [data-instance-id="${choice.cardId}"],#hand-list [data-instance-id="${choice.cardId}"]`;
+  const targets = [...root.querySelectorAll(selector)];
+  const source = targets.find(node => node.dataset.cardId);
+  const card = source && cardTextIndex.get(source.dataset.cardId);
+  const labelKeys = {
+    maneuver: 'maneuver', attack: 'attack', scheme: 'scheme', boostCard: 'boostvalue', moveFighter: 'movementvalue',
+  };
+  const label = labelKeys[choice?.kind] ?? (key === 'tutorial.turn1.1' ? 'actiontracker' : null);
+  const pointing = Boolean(choice) || key.startsWith('tutorial.trigger.');
+  setTutorialEffects(layer, targets, {
+    direction: selector.includes('space-node') ? 'Right' : selector.includes('hand-list') ? 'Up' : 'Down',
+    pointing,
+    label: label ? t('tutorial.label.' + label) : '',
+    card: card && cardElement(card),
+    soloLabel: !pointing,
+  });
+}
+
+function renderLocaleControls() {
+  root.lang = currentLocale;
+  for (const node of root.querySelectorAll('[data-text-key]')) node.textContent = t(node.dataset.textKey);
+  for (const node of root.querySelectorAll('[data-title-key]')) node.title = t(node.dataset.titleKey);
+  for (const node of root.querySelectorAll('[data-alt-key]')) node.alt = t(node.dataset.altKey);
+  if (!displayedSnapshot) {
+    els.statusBanner.textContent = initializationError
+      ? t('error.init', { message: initializationError.message }) : t('ui.loading');
+    els.actionTitle.textContent = t('ui.preparingMatch');
+  }
+}
+
+function setLocale(locale) {
+  if (!supportedLocales.includes(locale) || locale === currentLocale) return;
+  currentLocale = locale;
+  saveSettings(localStorage, {...loadSettings(localStorage), locale});
+  renderLocaleControls();
+  const stinger = els.turnStinger.querySelector('.stinger-title');
+  if (stinger) stinger.textContent = t('ui.yourTurn');
+  if (displayedSnapshot) {
+    const scrollTop = els.logBox.scrollTop;
+    render(displayedSnapshot, { preserveBoard: true });
+    els.logBox.scrollTop = scrollTop;
+  }
+  frontEnd?.render();
+  activeCardZoom?.();
+}
+
+function toggleLocale() {
+  setLocale(currentLocale === defaultLocale ? 'en-US' : defaultLocale);
+}
+
+listen('keydown', event => {
+  if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.repeat || event.code !== 'KeyL') return;
+  event.preventDefault();
+  toggleLocale();
+});
+renderLocaleControls();
+
+const actionCorner = root.querySelector('.action-corner');
+const actionResizeObserver = new ResizeObserver(() => {
+  const rect = actionCorner.getBoundingClientRect();
+  els.cardZoom.style.setProperty('--action-clearance', `${Math.ceil(root.clientHeight - rect.top) + 12}px`);
+});
+actionResizeObserver.observe(actionCorner);
+
+gameData = loadGameData();
+for (const deck of gameData.decksById.values()) for (const card of deck.cards) cardTextIndex.set(card.id, card);
+boardSpaceArt = boardSpaceData;
+combatEventTimes = { ...combatTimesData, ...sidekickTimesData, MrHyde: combatTimesData.DrJekyll };
+defeatTiming = defeatTimingData;
+stingerFrames = stingerFramesData;
+els.openSetupBtn.onclick = () => frontEnd.openModal('settings');
+els.toggleDrawerBtn.onclick = () => { const opening = els.sideDrawer.classList.contains('hidden'); els.sideDrawer.classList.toggle('hidden'); els.toggleDrawerBtn.setAttribute('aria-expanded', String(opening)); if (opening) updateActionLogScrollbar(els); };
+els.closeDrawerBtn.onclick = () => { els.sideDrawer.classList.add('hidden'); els.toggleDrawerBtn.setAttribute('aria-expanded', 'false'); };
+frontEnd = createFrontEndController({ rootEl: els.frontendRoot, getGameData: () => gameData, getLocale: () => currentLocale, setLocale, t,
+  boardName: id => boardName(id, currentLocale), localizedFighter, cardElement, escapeHtml,
+  getLocaleAbilityHtml: heroKey => getLocaleStrings(currentLocale).fighterAbilities?.[heroKey] ?? '',
+  onlineClient: callbacks.onlineClient ?? null,
+  onStartMatch: callbacks.start, onConfigChange: callbacks.configure, syncLegacySelects: () => {},
+  onEnterPlaymat: () => {}, onLeaveOnlinePlaymat: callbacks.exit, onExit: callbacks.exit,
+  onResignOnlineMatch: callbacks.resign, onReset: callbacks.reset,
+  onOnlineHero: callbacks.onlineHero, onOnlineStart: callbacks.onlineStart,
+  onStartTutorial: callbacks.startTutorial ?? null,
+  onReturnMainMenu: callbacks.returnMainMenu ?? null,
+  onQuitLanding: callbacks.quitLanding ?? null,
+  onReconnectActiveMatch: callbacks.reconnectActiveMatch ?? null,
+  onEnterLanding: callbacks.enterLanding ?? null,
+  onOpenFeedback: callbacks.openFeedback ?? null,
+});
+if (callbacks.locale) setLocale(callbacks.locale.startsWith('zh') ? 'zh-CN' : 'en-US');
+if (callbacks.initialScreen) frontEnd.openScreen(callbacks.initialScreen);
+const resize = () => {
+  root.style.setProperty('--unmatched-width', `${root.clientWidth}px`);
+  root.style.setProperty('--unmatched-height', `${root.clientHeight}px`);
+  root.style.setProperty('--unmatched-vmin', `${Math.min(root.clientWidth, root.clientHeight)}px`);
+  root.style.setProperty('--unmatched-vmax', `${Math.max(root.clientWidth, root.clientHeight)}px`);
+  updatePlayerHudScale(); updateBoardProjection(); queueTutorialEffectLayout();
+};
+const rootObserver = new ResizeObserver(resize);
+rootObserver.observe(root);
+listen('resize', resize);
+resize();
+return {
+  update({ core, snapshot, viewer, isMultiplayer, matchId, locale, playerNames }) {
+    if (disposed) return;
+    root.dataset.phase = core.phase;
+    root.dataset.board = core.boardId;
+    root.dataset.activeSeat = core.activeSeatId ?? '';
+    root.dataset.turn = String(core.turn);
+    root.dataset.actions = String(core.commandHistory.length);
+    root.dataset.heroes = core.seats.map(seat => seat.hero).join(',');
+    if (locale) setLocale(locale.startsWith('zh') ? 'zh-CN' : 'en-US');
+    allowHandoff = !isMultiplayer && !core.tutorial && !core.seats[1].isBot;
+    resultMultiplayer = isMultiplayer;
+    resultSpectator = viewer === 'spectator';
+    resultChallenge = core.challengeId ? { slug: core.challengeId, difficulty: core.challengeDifficulty ?? 'normal' } : null;
+    if (isMultiplayer && matchId) resultMatchId = `${matchId}:${viewer}`;
+    matchHasBot = core.seats[1].isBot || core.tutorial;
+    if (core.phase === 'configure') {
+      if (isMultiplayer) frontEnd.syncOnline(core, viewer, playerNames);
+      if (phase !== 'configure') {
+        onlineSnapshot = null;
+        lastViewer = null;
+        handoffMemory.viewer = null;
+        handedTo = null;
+        resultShown = false;
+        if (!isMultiplayer) resultMatchId = crypto.randomUUID();
+        resetUiSelection();
+        resetEventStingers();
+        frontEnd.syncConfig({ boardId: core.boardId, decks: core.seats.map(s => s.hero), bot: core.seats[1].isBot });
+        frontEnd.openScreen(isMultiplayer ? 'waiting_room' : 'game_setup');
+      }
+      phase = core.phase; return;
+    }
+    if (!snapshot) return;
+    onlineViewerId = viewer === '1' ? 'P2' : 'P1';
+    const fresh = !onlineSnapshot || onlineSnapshot.boardId !== snapshot.boardId || !layout;
+    onlineSnapshot = snapshot;
+    if (fresh) { setupBoardGeometry(snapshot.boardId); resetUiSelection(); ensurePlaymatMounted(); }
+    if (phase === 'configure' || phase === null) frontEnd.openScreen('playmat');
+    phase = core.phase;
+    render(snapshot);
+  },
+  dispose() { disposed = true; style.remove(); rootObserver.disconnect(); actionResizeObserver.disconnect(); listeners.forEach(off => off()); frontEnd.dispose(); playmatScene?.dispose?.(); retainLiveFighters(new Set()); root.replaceChildren(); },
+};
+}

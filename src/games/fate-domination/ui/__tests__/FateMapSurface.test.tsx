@@ -236,3 +236,26 @@ it('地图相机与场地牌槽位无视前景手牌/HUD 遮挡，不因跨层�
  expect(cameraProps.mock.lastCall?.[0].viewport).toEqual(basePose);
  expect(view.container.querySelector<HTMLButtonElement>('[data-fate-field-attack]')?.dataset.fateFieldSlot).toBe('1');
 });
+
+it('战斗演出依次推进深山町、新都与回合过渡时更新地图镜头焦点并退场回落', () => {
+ const core = createReplayAdapter(FateDominationDomain, 'map-camera-focus-seq').setup(['0', '1', '2']).core;
+ const props = { core, viewerId: '0', locale: 'zh-CN', legalLocations: [] as const, onLocation: vi.fn(), onInspect: vi.fn() };
+ const view = render(<FateMapSurface {...props} battleStep={null} />);
+ expect(view.container.querySelector('[data-tutorial-id="fate-map"]')?.getAttribute('data-camera-focus')).toBe('default');
+ view.rerender(<FateMapSurface {...props} battleStep={{
+  id: 'loc-miyama', eventId: 1, kind: 'location', round: 1, locationId: 'miyama',
+  results: [], noblePlayerIds: [], snapshot: { outcome: 'win', winnerPlayerIds: ['0'], eventCardIds: [], battlefieldAttacks: [], participants: [] }, durationMs: 1350,
+ }} />);
+ expect(view.container.querySelector('[data-tutorial-id="fate-map"]')?.getAttribute('data-camera-focus')).toBe('miyama');
+ view.rerender(<FateMapSurface {...props} battleStep={{
+  id: 'loc-shinto', eventId: 2, kind: 'location', round: 1, locationId: 'shinto',
+  results: [], noblePlayerIds: [], snapshot: { outcome: 'win', winnerPlayerIds: ['1'], eventCardIds: [], battlefieldAttacks: [], participants: [] }, durationMs: 1350,
+ }} />);
+ expect(view.container.querySelector('[data-tutorial-id="fate-map"]')?.getAttribute('data-camera-focus')).toBe('shinto');
+ view.rerender(<FateMapSurface {...props} battleStep={{
+  id: 'round-1-2', eventId: 3, kind: 'round-transition', fromRound: 1, nextRound: 2, scoreChanges: {}, gameOver: false, durationMs: 1450,
+ }} />);
+ expect(view.container.querySelector('[data-tutorial-id="fate-map"]')?.getAttribute('data-camera-focus')).toBe('victory-track');
+ view.rerender(<FateMapSurface {...props} battleStep={null} />);
+ expect(view.container.querySelector('[data-tutorial-id="fate-map"]')?.getAttribute('data-camera-focus')).toBe('default');
+});

@@ -1198,6 +1198,7 @@ export function resolveRoomDiscoveryCards(
 export function createRoomDiscoveryEffectResolutionSteps(
     roomName: string,
     effect: BetrayalRoomDiscoveryEffect | undefined,
+    options: { noWeaponFound?: boolean } = {},
 ): BetrayalDiscoveryResolutionStep[] {
     const label = (() => {
         switch (effect) {
@@ -1211,13 +1212,17 @@ export function createRoomDiscoveryEffectResolutionSteps(
                 return `${TRAIT_LABEL.speed} +1`;
             case 'placeObstacleToken':
                 return '放置障碍物标记';
+            case 'drawUntilWeapon':
+                return options.noWeaponFound ? '物品牌堆中没有可用武器' : null;
             default:
                 return null;
         }
     })();
     return label
         ? [{
-            id: `room-effect-${effect}`,
+            id: options.noWeaponFound && effect === 'drawUntilWeapon'
+                ? `room-effect-${effect}-no-weapon`
+                : `room-effect-${effect}`,
             kind: 'room-effect',
             text: `房间效果：${roomName}，${label}`,
         }]
@@ -1259,6 +1264,7 @@ export function createRoomDiscoveryCardResolutionSteps(
 export function formatRoomDiscoveryRewardDetailParts(
     roomName: string,
     roomDiscoveryCards: BetrayalRoomDiscoveryCards,
+    effect?: BetrayalRoomDiscoveryEffect,
 ): string[] {
     const rewardNames = getRoomDiscoveryRewardNames(roomDiscoveryCards);
     return [
@@ -1267,7 +1273,9 @@ export function formatRoomDiscoveryRewardDetailParts(
             : null,
         rewardNames.gained.length > 0
             ? `${roomName}获得${rewardNames.gained.join('、')}`
-            : null,
+            : effect === 'drawUntilWeapon'
+                ? `${roomName}未找到武器：物品牌堆中没有可用武器`
+                : null,
     ].filter((part): part is string => Boolean(part));
 }
 

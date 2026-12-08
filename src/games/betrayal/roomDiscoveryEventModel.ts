@@ -122,6 +122,10 @@ export function resolveBetrayalRoomExploredPayload(
     const roomDiscoveryEffectResolutionSteps = createRoomDiscoveryEffectResolutionSteps(
         roomTemplate.name,
         roomTemplate.discoveryEffect,
+        {
+            noWeaponFound: roomTemplate.discoveryEffect === 'drawUntilWeapon'
+                && !(roomDiscoveryCards.roomDiscoveryCards?.length),
+        },
     );
     const orientationOptions = resolveRoomPlacementOrientationOptions(
         core,
@@ -144,7 +148,11 @@ export function resolveBetrayalRoomExploredPayload(
     const tileAdjustmentLogPrefix = roomTileAdjustment
         ? `${core.currentExplorer.displayName}先调整房间板块后继续探索；`
         : '';
-    const roomDiscoveryRewardDetailParts = formatRoomDiscoveryRewardDetailParts(roomTemplate.name, roomDiscoveryCards);
+    const roomDiscoveryRewardDetailParts = formatRoomDiscoveryRewardDetailParts(
+        roomTemplate.name,
+        roomDiscoveryCards,
+        roomTemplate.discoveryEffect,
+    );
     const roomDiscoveryCardResolutionSteps = createRoomDiscoveryCardResolutionSteps(roomTemplate.name, roomDiscoveryCards);
 
     if (deckKind === null) {

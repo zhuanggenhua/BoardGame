@@ -348,6 +348,7 @@ export const AndroidNativeUpdateManager = ({ isPlayRoute = false }: { isPlayRout
     return (
         <AndroidNativeUpdateGate
             state={state}
+            canDismiss={!state.version || state.version !== pendingManifestRef.current?.version || pendingManifestRef.current?.forceUpdate !== true}
             onDismiss={() => {
                 dismissedRef.current = true;
                 attemptRef.current += 1;

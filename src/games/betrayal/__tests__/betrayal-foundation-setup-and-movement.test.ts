@@ -125,42 +125,23 @@ it('设置阶段必须从七张剧本卡候选中提议并确认，默认首剧�
         core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.SELECT_EXPLORER, '2', { explorerId: 'father-warren-leung' });
         core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.CONFIRM_EXPLORER, '2', {});
 
-        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.PROPOSE_SCENARIO_CARD, '0', {
-            candidateId: 'friends-forever',
-        });
-        expect(core.proposedScenarioCardId).toBe('friends-forever');
+        for (const candidateId of ['friends-forever', 'free-the-realtor', 'inheritance', 'crimson-jack-returns'] as const) {
+            expect(BetrayalDomain.validate(
+                { core, sys: {} as never },
+                createBetrayalCommand(BETRAYAL_COMMANDS.PROPOSE_SCENARIO_CARD, '0', { candidateId }),
+            )).toMatchObject({ valid: false, error: '这个剧本暂不可选。' });
+        }
+        expect(BetrayalDomain.validate(
+            { core, sys: {} as never },
+            createBetrayalCommand(BETRAYAL_COMMANDS.PROPOSE_SCENARIO_CARD, '0', { candidateId: 'upon-reflection' }),
+        )).toMatchObject({ valid: false, error: '这个剧本暂不可选。' });
+        const pendingCore = { ...core, proposedScenarioCardId: 'friends-forever' as const };
+        expect(BetrayalDomain.validate(
+            { core: pendingCore, sys: {} as never },
+            createBetrayalCommand(BETRAYAL_COMMANDS.CONFIRM_SCENARIO_CARD, '0', {}),
+        )).toMatchObject({ valid: false, error: '这个剧本暂不可选。' });
+        expect(core.proposedScenarioCardId).toBe(DEFAULT_BETRAYAL_SCENARIO_CARD_ID);
         expect(core.scenarioCardConfirmations).toEqual({});
-
-        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.CONFIRM_SCENARIO_CARD, '0', {});
-        expect(core.scenarioCardConfirmations).toEqual({ '0': 'friends-forever' });
-        expect(BetrayalDomain.validate(
-            { core, sys: {} as never },
-            createBetrayalCommand(BETRAYAL_COMMANDS.START_SCENARIO, '0', {}),
-        )).toMatchObject({
-            valid: false,
-            error: '请先确认当前剧本卡。',
-        });
-
-        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.CONFIRM_SCENARIO_CARD, '1', {});
-        expect(core.scenarioCardConfirmations).toEqual({
-            '0': 'friends-forever',
-            '1': 'friends-forever',
-        });
-        expect(BetrayalDomain.validate(
-            { core, sys: {} as never },
-            createBetrayalCommand(BETRAYAL_COMMANDS.START_SCENARIO, '0', {}),
-        )).toMatchObject({
-            valid: false,
-            error: '请先确认当前剧本卡。',
-        });
-        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.CONFIRM_SCENARIO_CARD, '2', {});
-        expect(BetrayalDomain.validate(
-            { core, sys: {} as never },
-            createBetrayalCommand(BETRAYAL_COMMANDS.START_SCENARIO, '0', {}),
-        )).toMatchObject({
-            valid: false,
-            error: '这个剧本现在不能开始。',
-        });
 
         core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.PROPOSE_SCENARIO_CARD, '0', {
             candidateId: 'blood-from-a-stone',
@@ -492,6 +473,8 @@ it('作祟前伤害停在临界不死亡，作祟后伤害可推到骷髅并死�
             100,
             createBetrayalScriptedRandom(0, 0, 0, 0),
         );
+        expect(hauntCore.pendingDamageAllocation).toMatchObject({ sourceTitle: '研究驱魔', amount: 2 });
+        hauntCore = applyBetrayalCommand(hauntCore, BETRAYAL_COMMANDS.RESOLVE_DAMAGE_ALLOCATION, '0', { traits: ['knowledge', 'sanity'] });
 
         const deadExplorer = findTestExplorer(hauntCore, '0');
         expect(deadExplorer.traitTracks.knowledge.position).toBe(-1);

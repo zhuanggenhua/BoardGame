@@ -22,6 +22,7 @@ import {
 } from './possessionEffects';
 import { resolvePendingEventRollResolutionRequiredPlayerIds } from './acknowledgementReadModel';
 import { resolvePendingAttackRollConfirmationPlayerId } from './attackRules';
+import { resolveExplorableRoomSlots } from './roomDiscoveryModel';
 import { BETRAYAL_AI_MINIMUM_VISIBLE_STEP_DELAY_MS } from './visualTiming';
 
 interface BetrayalAiInventoryCard {
@@ -100,6 +101,8 @@ interface BetrayalAiMummyRuntime {
 interface BetrayalAiRecentRoll {
     kind: 'eventTraitCheck' | 'eventDiceRoll' | 'eventRolledDamage' | 'hauntRoll' | 'mysticElevator' | 'attackRoll' | 'roomEndTurnTraitCheck' | 'deathPrevention' | 'hauntActionTraitCheck' | 'monsterMoveRoll';
     playerId: string;
+    sourceTitle: string;
+    opponentRollTotal?: number;
     dice: number[];
     passiveBonus: number;
     branchThresholds?: { min: number; label: string }[];
@@ -150,6 +153,7 @@ interface BetrayalAiCore {
     otherExplorers: BetrayalAiExplorer[];
     monsters: BetrayalAiMonster[];
     rooms: BetrayalAiRoom[];
+    eventOrder: BetrayalCore['eventOrder'];
     usedCardIdsThisTurn: string[];
     turnStartInventoryCardIds: string[];
     receivedCardIdsThisTurnByPlayerId: Record<string, string[]>;
@@ -187,6 +191,7 @@ interface BetrayalAiCore {
     scenarioRuntime: {
         traitorPlayerId: string | null;
         hauntCardNumber?: number;
+        uponReflection?: BetrayalCore['scenarioRuntime']['uponReflection'];
         deadExplorerPlayerIds: string[];
         jackSpiritReleased: boolean;
         jackSpiritRoomId: string | null;
@@ -224,6 +229,8 @@ const ACTION_KINDS = {
     CONFIRM_SCENARIO_CARD: 'confirm-scenario-card',
     START_SCENARIO: 'start-scenario',
     RESOLVE_EVENT_CHOICE: 'resolve-event-choice',
+    GIVE_MIRROR_HINT: 'give-mirror-hint',
+    BREAK_MIRROR_CURSE: 'break-mirror-curse',
     MOVE_TO_ROOM: 'move-to-room',
     EXPLORE_ROOM: 'explore-room',
     HERO_ATTACK_TRAITOR: 'hero-attack-traitor',
@@ -357,11 +364,12 @@ function expandEffectPayloads(
         case 'placeExplorerInDiscoveredRoomByFloor':
         case 'placeExplorerInAdjacentRoom':
         case 'placeSecretPassageToken': {
+            if (effect.mode === 'placeSecretPassageToken' && !effect.targetRoomScope) return seeds;
             const discoveredRoomIds = core.rooms
                 .filter((room) => room.state === 'discovered')
                 .map((room) => room.id);
             return seeds.flatMap((payload) => (
-                discoveredRoomIds.map((targetRoomId) => ({ ...payload, targetRoomId }))
+                [payload, ...discoveredRoomIds.map((targetRoomId) => ({ ...payload, targetRoomId }))]
             ));
         }
         case 'compound':
@@ -1567,7 +1575,12 @@ function shouldRerollRecentResult(recentRoll: BetrayalAiRecentRoll): boolean {
         return total < recentRoll.deathPrevention.minTotal;
     }
     if (recentRoll.kind === 'hauntActionTraitCheck') {
-        return /失败|未成功|未完成/.test(recentRoll.latestLabel);
+        if (recentRoll.sourceTitle === '幻影摄影师攻击' && recentRoll.opponentRollTotal !== undefined) {
+            return total < recentRoll.opponentRollTotal;
+        }
+        if (recentRoll.sourceTitle === '寻找解药') return total < 5;
+        if (recentRoll.sourceTitle === '玩躲猫猫') return total < 4;
+        return /失败|未成功|未完成|未取得|未学会|无反馈/.test(recentRoll.latestLabel);
     }
     if (recentRoll.kind === 'mysticElevator') {
         return total < 4;
@@ -1764,9 +1777,66 @@ function buildTurnActions(
             label: '探索未知房间',
             metadata: { visibleStepDelayPolicy: 'visible' },
         }));
-    } else if (core.phase === 'haunt') {
+    }
+    if (core.phase === 'haunt') {
+        if (core.scenarioRuntime.hauntCardNumber === 7
+            && core.scenarioRuntime.uponReflection?.revealerPlayerId !== playerId && !actorIsDead) {
+            for (const room of resolveExplorableRoomSlots(core as unknown as BetrayalCore)) {
+                add(createValidatedAction({ validate, state, playerId, type: BETRAYAL_COMMANDS.EXPLORE_ROOM,
+                    payload: { roomId: room.id }, kind: ACTION_KINDS.EXPLORE_ROOM, label: `探索${room.name}`,
+                    idParts: [room.id], metadata: { roomId: room.id, visibleStepDelayPolicy: 'visible' } }));
+            }
+        }
         const isTraitor = core.scenarioRuntime.traitorPlayerId === playerId;
         const isDead = core.scenarioRuntime.deadExplorerPlayerIds.includes(playerId);
+        if (core.scenarioRuntime.hauntCardNumber === 7 && core.scenarioRuntime.uponReflection?.revealerPlayerId === playerId) {
+            for (const event of core.eventOrder) {
+                for (const hero of getAllExplorers(core)) {
+                    add(createValidatedAction({
+                        validate, state, playerId, type: BETRAYAL_COMMANDS.GIVE_MIRROR_HINT,
+                        payload: { eventName: event.name, targetPlayerId: hero.playerId },
+                        kind: ACTION_KINDS.GIVE_MIRROR_HINT, label: `提示${hero.displayName}：${event.name}`,
+                        idParts: [event.name, hero.playerId], metadata: { visibleStepDelayPolicy: 'visible' },
+                    }));
+                }
+            }
+            const movementGroups = new Set<string>();
+            for (const monster of core.monsters.filter((item) => item.definitionId === 'upon-reflection-mirror-being')) {
+                add(createValidatedAction({ validate, state, playerId, type: BETRAYAL_COMMANDS.RESOLVE_MONSTER_TURN_START,
+                    payload: { monsterId: monster.id }, kind: ACTION_KINDS.RESOLVE_MONSTER_TURN_START,
+                    label: `${monster.name}开回合`, idParts: [monster.id], metadata: { strategicScore: 1520, visibleStepDelayPolicy: 'visible' } }));
+                const groupId = `${monster.name}:${monster.speed}`;
+                if (!movementGroups.has(groupId)) {
+                    movementGroups.add(groupId);
+                    add(createValidatedAction({ validate, state, playerId, type: BETRAYAL_COMMANDS.ROLL_MONSTER_MOVEMENT_GROUP,
+                        payload: { groupId }, kind: ACTION_KINDS.ROLL_MONSTER_MOVEMENT_GROUP,
+                        label: `${monster.name}移动骰`, idParts: [groupId], metadata: { strategicScore: 1510, visibleStepDelayPolicy: 'visible' } }));
+                }
+                for (const hero of getAllExplorers(core)) {
+                    add(createValidatedAction({ validate, state, playerId, type: BETRAYAL_COMMANDS.MONSTER_ATTACK_HERO,
+                        payload: { monsterId: monster.id, targetPlayerId: hero.playerId }, kind: ACTION_KINDS.MONSTER_ATTACK_HERO,
+                        label: `${monster.name}攻击${hero.displayName}`, idParts: [monster.id, hero.playerId], metadata: { strategicScore: 1490, visibleStepDelayPolicy: 'visible' } }));
+                }
+                for (const room of core.rooms.filter((item) => item.state === 'discovered')) {
+                    add(createValidatedAction({ validate, state, playerId, type: BETRAYAL_COMMANDS.MOVE_MONSTER_TO_ROOM,
+                        payload: { monsterId: monster.id, roomId: room.id }, kind: ACTION_KINDS.MOVE_MONSTER_TO_ROOM,
+                        label: `${monster.name}移动到${room.name}`, idParts: [monster.id, room.id], metadata: { strategicScore: 1480, visibleStepDelayPolicy: 'visible' } }));
+                }
+            }
+        }
+        if (core.scenarioRuntime.hauntCardNumber === 7 && core.scenarioRuntime.uponReflection?.revealerPlayerId !== playerId && !isDead) {
+            for (const omen of core.currentExplorer.inventory.filter((card) => card.kind === 'omen')) {
+                for (const trait of BETRAYAL_AI_TRAITS) {
+                    const rejected = core.scenarioRuntime.uponReflection?.breakAttempts.some((attempt) =>
+                        attempt.roomId === core.currentExplorer.roomId && attempt.trait === trait
+                        && attempt.omenId === resolveInventoryEffectId(omen.id) && attempt.successRoll && !attempt.combinationCorrect);
+                    add(createValidatedAction({ validate, state, playerId, type: BETRAYAL_COMMANDS.BREAK_MIRROR_CURSE,
+                        payload: { trait, omenId: omen.id }, kind: ACTION_KINDS.BREAK_MIRROR_CURSE,
+                        label: `破咒：${omen.name}`, idParts: [trait, omen.id],
+                        metadata: { strategicScore: rejected ? -100 : 1250 + core.currentExplorer.traits[trait], visibleStepDelayPolicy: 'visible' } }));
+                }
+            }
+        }
         if (isMummyHaunt(core)) {
             actions.push(...buildMummyHauntActions(validate, state, playerId, isTraitor, isDead));
         } else {
@@ -2247,6 +2317,10 @@ function buildBetrayalAiLegalActions(
 
     const damageAllocationActions = buildDamageAllocationActions(validate, state, args.playerId);
     if (damageAllocationActions.length > 0) {
+        if (['幻影摄影师攻击', '玩躲猫猫', '研究驱魔'].includes((state.core as BetrayalAiCore).recentRoll?.sourceTitle ?? '')) {
+            const rerollActions = buildRabbitFootActions(validate, state, args.playerId);
+            if (rerollActions.length > 0) return rerollActions;
+        }
         return damageAllocationActions;
     }
 
@@ -2555,6 +2629,10 @@ function scoreAction(context: AiDecisionContext, action: AiLegalAction): number 
             return 1200;
         case ACTION_KINDS.RESOLVE_EVENT_CHOICE:
             return 1150 + scoreEventChoice(core, action);
+        case ACTION_KINDS.GIVE_MIRROR_HINT:
+            return 1500;
+        case ACTION_KINDS.BREAK_MIRROR_CURSE:
+            return strategicScore;
         case ACTION_KINDS.RESOLVE_DAMAGE_ALLOCATION:
             return strategicScore;
         case ACTION_KINDS.EXORCISE_JACK:
@@ -2681,6 +2759,8 @@ export function createBetrayalAiRuntime(args: {
                 ACTION_KINDS.SELECT_EXPLORER,
                 ACTION_KINDS.MOVE_TO_ROOM,
                 ACTION_KINDS.EXPLORE_ROOM,
+                ACTION_KINDS.GIVE_MIRROR_HINT,
+                ACTION_KINDS.BREAK_MIRROR_CURSE,
                 ACTION_KINDS.HERO_ATTACK_TRAITOR,
                 ACTION_KINDS.TRAITOR_ATTACK_HERO,
                 ACTION_KINDS.ATTACK_PHANTOM_PHOTOGRAPHER,

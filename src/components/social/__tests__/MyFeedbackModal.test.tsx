@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { I18nextProvider } from 'react-i18next';
 import i18n from '../../../lib/i18n';
@@ -8,6 +8,7 @@ import lobbyTranslations from '../../../../public/locales/zh-CN/lobby.json';
 import authTranslations from '../../../../public/locales/zh-CN/auth.json';
 import commonTranslations from '../../../../public/locales/zh-CN/common.json';
 import { MyFeedbackModal } from '../MyFeedbackModal';
+import { ModalStackProvider, useModalStack } from '../../../contexts/ModalStackContext';
 
 const session = vi.hoisted(() => ({ token: 'first-account', success: vi.fn(), error: vi.fn() }));
 vi.mock('../../../contexts/AuthContext', () => ({ useAuth: () => ({ token: session.token }) }));
@@ -15,8 +16,12 @@ vi.mock('../../../contexts/ToastContext', () => ({ useToast: () => ({ success: s
 vi.mock('../../../hooks/ui/useAuthModalSession', () => ({ useAuthModalSession: () => undefined }));
 const item = (n: number) => ({ _id: `id-${n}`, contentPreview: `反馈第${n}条`, gameName: 'dicethrone', type: 'bug', status: 'open', createdAt: '2026-11-03T00:00:00Z' });
 const response = (data: unknown, ok = true) => Promise.resolve({ ok, json: async () => data } as Response);
-const modal = (open = true) => <I18nextProvider i18n={i18n}><MyFeedbackModal isOpen={open} onClose={() => undefined} /></I18nextProvider>;
-beforeEach(() => { for (const [ns, resource] of Object.entries({ admin: adminTranslations, lobby: lobbyTranslations, auth: authTranslations, common: commonTranslations })) i18n.addResourceBundle('zh-CN', ns, resource, true, true); session.token = 'first-account'; vi.spyOn(window, 'confirm').mockReturnValue(true); });
+const Stack = () => {
+    const { stack, closeModal } = useModalStack();
+    return <>{stack.map(entry => <div key={entry.id}>{entry.render({ close: () => closeModal(entry.id), closeOnBackdrop: false })}</div>)}</>;
+};
+const modal = (open = true) => <I18nextProvider i18n={i18n}><ModalStackProvider><MyFeedbackModal isOpen={open} onClose={() => undefined} /><Stack /></ModalStackProvider></I18nextProvider>;
+beforeEach(() => { for (const [ns, resource] of Object.entries({ admin: adminTranslations, lobby: lobbyTranslations, auth: authTranslations, common: commonTranslations })) i18n.addResourceBundle('zh-CN', ns, resource, true, true); session.token = 'first-account'; });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 it('按服务端页码翻页，最后一页删除后回到仍有数据的页', async () => {
@@ -35,9 +40,30 @@ it('按服务端页码翻页，最后一页删除后回到仍有数据的页', a
     fireEvent.click(screen.getByRole('button', { name: '下一页' }));
     await screen.findByText('反馈第7条'); expect(screen.queryByText('反馈第1条')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '删除这条反馈' }));
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '删除' }));
     await screen.findByText('反馈第1条'); expect(screen.getByText('第 1 / 1 页')).toBeTruthy();
     expect(requests[0]).toBe(1);
     expect(requests.slice(-2)).toEqual([2, 1]);
+});
+
+it('取消删除不发送请求，确认后提交期间不能重复删除', async () => {
+    let release!: (value: Response) => void;
+    const fetchMock = vi.fn((_url: string, options?: RequestInit) => options?.method === 'DELETE'
+        ? new Promise<Response>(resolve => { release = resolve; })
+        : response({ items: [item(1)], total: 1 }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(modal());
+    await screen.findByText('反馈第1条');
+    fireEvent.click(screen.getByRole('button', { name: '删除这条反馈' }));
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '取消' }));
+    expect(fetchMock.mock.calls.filter(([, options]) => options?.method === 'DELETE')).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: '删除这条反馈' }));
+    const confirm = within(screen.getByRole('alertdialog')).getByRole('button', { name: '删除' });
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    expect(fetchMock.mock.calls.filter(([, options]) => options?.method === 'DELETE')).toHaveLength(1);
+    expect((confirm as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => { release(await response({ ok: true })); });
 });
 
 it('关闭并换账户后，旧请求晚到也不能覆盖新账户列表', async () => {

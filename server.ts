@@ -52,6 +52,8 @@ import { GameTransportServer } from './src/engine/transport/server';
 import { shouldRefreshPublicRoomSummaryAfterCommand } from './src/games/serverLobbySummary';
 import { isGameEmoteAllowed } from './src/games/emotes';
 import { getAiSeatIds } from './src/engine/ai';
+import { extractTrustedSetupSeatControllers } from './src/engine/transport/onlineAiSeatControllers';
+import { GameSetupError } from './src/engine/types';
 import type { GameEngineConfig } from './src/engine/transport/server';
 import type { ClaimSeatMetadataInput, MatchMetadata, MatchStorage } from './src/engine/transport/storage';
 import { buildMatchDetailPayload } from './src/server/lobbyMatch';
@@ -817,6 +819,12 @@ router.post('/games/:name/create', async (ctx) => {
     if (!isSupportedPlayerCount(numPlayers, minPlayers, maxPlayers, playerOptions)) {
         ctx.throw(400, 'Invalid numPlayers');
     }
+    const playerIds = Array.from({ length: numPlayers }, (_, i) => String(i));
+    const maxAiSeats = gameEntry?.manifest.ai?.maxAiSeats;
+    if (maxAiSeats !== undefined && getAiSeatIds(extractTrustedSetupSeatControllers(rawSetupData))
+        .filter(id => playerIds.includes(id)).length > maxAiSeats) {
+        ctx.throw(400, `Only ${maxAiSeats} AI seats are supported by the implemented character pool.`);
+    }
     const { ownerKey, ownerType, ownerName } = resolveOwnerFromRequest(ctx, rawSetupData, requestedOwnerName);
     // 游客房间是临时资源：按 match-ownership 规范自动覆盖旧房。
     // 登录用户仍保留旧房保护，只有显式 forceReplaceOwnerRoom 才替换。
@@ -828,7 +836,6 @@ router.post('/games/:name/create', async (ctx) => {
 
     const matchID = nanoid(11);
     const seed = nanoid(16);
-    const playerIds = Array.from({ length: numPlayers }, (_, i) => String(i));
 
     // 清理客户端不应直接控制的先手字段（只允许通过 prevMatchID 间接设置）
     delete setupData.firstPlayerId;
@@ -867,6 +874,10 @@ router.post('/games/:name/create', async (ctx) => {
         delete setupData.prevMatchID;
     }
 
+    let roomsToClean: Array<{
+        matchID: string; gameName: string; metadata?: MatchMetadata | null;
+        decision: ReturnType<typeof decideDuplicateOwnerRoomAction>;
+    }> = [];
     if (ownerKey) {
         const ownerMatches = supportsOwnerMatchLookup(storage)
             ? await storage.findMatchesByOwnerKey(ownerKey)
@@ -908,33 +919,29 @@ router.post('/games/:name/create', async (ctx) => {
                 return;
             }
 
-            const cleanableMatches = createPlan.cleanupMatches;
-            if (cleanableMatches.length > 0) {
-                logger.info(forceReplaceOwnerRoom ? 'force_cleanup_duplicate_owner_rooms' : 'cleanup_duplicate_owner_rooms', {
-                    ownerKey,
-                    ownerType: ownerType ?? 'unknown',
-                    count: cleanableMatches.length,
-                    matches: cleanableMatches.map((match) => ({
-                        matchID: match.matchID,
-                        gameName: match.gameName,
-                        reason: match.decision.reason,
-                    })),
-                });
-
-                await Promise.all(cleanableMatches.map(async (match) => {
-                    await cleanupMatchRoom(match.matchID, match.metadata, true);
-                }));
-            }
+            roomsToClean = createPlan.cleanupMatches;
         }
     }
 
     // 初始化游戏状态
-    const setupResult = await gameTransport.setupMatch(matchID, gameName, playerIds, seed, setupData);
+    const setupResult = await gameTransport.setupMatch(matchID, gameName, playerIds, seed, setupData).catch((error: unknown) => {
+        if (error instanceof GameSetupError) ctx.throw(400, error.message);
+        throw error;
+    });
     if (!setupResult) {
         ctx.throw(500, 'Failed to setup match');
         return;
     }
     const { state: initialState, randomCursor } = setupResult;
+    if (roomsToClean.length > 0) {
+        logger.info(forceReplaceOwnerRoom ? 'force_cleanup_duplicate_owner_rooms' : 'cleanup_duplicate_owner_rooms', {
+            ownerKey,
+            ownerType: ownerType ?? 'unknown',
+            count: roomsToClean.length,
+            matches: roomsToClean.map(({ matchID, gameName, decision }) => ({ matchID, gameName, reason: decision.reason })),
+        });
+        await Promise.all(roomsToClean.map(match => cleanupMatchRoom(match.matchID, match.metadata, true)));
+    }
 
     // 构建 metadata（每个座位包含 id 字段）
     const players: Record<string, { id: number; name?: string; credentials?: string; isConnected?: boolean; ownerKey?: string }> = {};

@@ -11,7 +11,7 @@ import { GameTestRunner } from '../../../engine/testing';
 import type { MatchState } from '../../../engine/types';
 import { SmashUpDomain } from '../domain';
 import { smashUpFlowHooks } from '../domain/index';
-import { createFlowSystem, createBaseSystems } from '../../../engine';
+import { createFlowSystem, createBaseSystems, executePipeline, createSeededRandom } from '../../../engine';
 import type { SmashUpCore, SmashUpCommand, SmashUpEvent } from '../domain/types';
 import { SU_COMMANDS, STARTING_HAND_SIZE } from '../domain/types';
 import { SMASHUP_FACTION_IDS } from '../domain/ids';
@@ -28,6 +28,7 @@ import {
     getFactionTitans,
 } from '../data/cards';
 import { getSmashUpPodAtlasImagePath } from '../ui/cardAtlas';
+import { getSmashUpDefaultIncludedFactionIds } from '../factionParticipationPool';
 
 const PLAYER_IDS = ['0', '1'];
 
@@ -79,6 +80,47 @@ describe('派系选择系统', () => {
             expect(selected[0]).toEqual(expect.any(String));
             expect(result.finalState.core.factionSelection?.takenFactions).toContain(selected[0]);
             expect(candidates).not.toContain(selected[0]);
+        });
+
+        it('随机选派系跳过实施中候选，候选耗尽时保持选择未提交', () => {
+            const runner = createRunner();
+            const state = runner.run({ name: '随机选派系初始态', commands: [] }).finalState;
+            const draft = state.core.factionSelection!;
+            draft.sharedCandidatePool = [SMASHUP_FACTION_IDS.DIY_KILLERS, SMASHUP_FACTION_IDS.ALIENS];
+            const command = { type: SU_COMMANDS.SELECT_RANDOM_FACTION, playerId: '0', payload: {} } as const;
+            const random = { ...createSeededRandom('implemented-faction'), range: (min: number) => min };
+            const run = () => executePipeline({ domain: SmashUpDomain, systems: [] }, state, command, random, PLAYER_IDS);
+            const selected = run();
+            expect(selected.success, selected.error).toBe(true);
+            expect(selected.state.core.factionSelection?.playerSelections['0']).toEqual([SMASHUP_FACTION_IDS.ALIENS]);
+
+            draft.sharedCandidatePool = [SMASHUP_FACTION_IDS.DIY_KILLERS];
+            const rejected = run();
+            expect(rejected.success).toBe(false);
+            expect(rejected.state.core.factionSelection?.playerSelections['0']).toEqual([]);
+        });
+
+        it('默认抽样池与 Ban 名额按实际已实施派系计算', () => {
+            const setup = {
+                factionSelectionMode: 'snakeDraft', banPolicy: 'preDraft',
+                smashupIncludedFactionIds: [SMASHUP_FACTION_IDS.ALIENS, SMASHUP_FACTION_IDS.PIRATES,
+                    SMASHUP_FACTION_IDS.NINJAS, SMASHUP_FACTION_IDS.DINOSAURS,
+                    SMASHUP_FACTION_IDS.DIY_KILLERS, SMASHUP_FACTION_IDS.DIY_CLOWNS],
+            };
+            const state = SmashUpDomain.setup(PLAYER_IDS, createSeededRandom('implemented-draft-pool'), setup);
+            expect(state.factionSelection?.sharedCandidatePool).toHaveLength(4);
+            expect(state.factionSelection?.sharedCandidatePool).not.toContain(SMASHUP_FACTION_IDS.DIY_KILLERS);
+            expect(getSmashUpDefaultIncludedFactionIds()).not.toContain(SMASHUP_FACTION_IDS.DIY_KILLERS);
+            expect(state.factionSelection?.banPolicy).toBe('none');
+            expect(() => SmashUpDomain.setup(PLAYER_IDS, createSeededRandom('insufficient-draft-pool'), {
+                ...setup, smashupIncludedFactionIds: setup.smashupIncludedFactionIds.slice(1),
+            })).toThrow('已实施派系不足');
+        });
+
+        it('独立候选池不足以让一席选够两个派系时拒绝建局', () => {
+            expect(() => SmashUpDomain.setup(PLAYER_IDS, createSeededRandom('single-faction-pool'), {
+                factionSelectionMode: 'individualPools', factionCandidatePoolSize: 1,
+            })).toThrow('每个席位至少需要两个不同的已实施派系候选');
         });
 
         it('随机派系不会抽到已选择或已 Ban 的派系，并按身份去重 POD/普通版', () => {

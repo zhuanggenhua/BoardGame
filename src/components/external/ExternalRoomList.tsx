@@ -1,3 +1,4 @@
+import './platform-external-status.css';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -55,7 +56,7 @@ export function ExternalRoomList({ gameId }: { gameId: string }) {
         gameKey: gameId,
     }));
     return <section aria-label={t('platform.externalRoom.list')}>
-        {!lockedRoomId && join.error && <p role="alert">{join.error.message}</p>}
+        {!lockedRoomId && join.error && <p className="platform-external-status" role="alert">{join.error.message}</p>}
         <RoomList showPrimaryActions={false} roomItems={items}
             isLobbyLoading={query.isPending} connectionError={query.isError} onRetryConnection={() => void query.refetch()}
             onJoinRequest={roomId => {

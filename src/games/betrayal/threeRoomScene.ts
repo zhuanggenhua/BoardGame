@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { loadAssetFromCandidates } from '../../core/AssetLoader';
 import { createRoomInteractionRim, createThreeRoomOutline, paintRoomInteraction, type SceneHighlight } from './threeRoomOutline';
 import { collectSpriteMotionPhases, resolveSpriteMotionFrame } from '../../engine/mapRenderer/spriteMotionModel';
 import type {
@@ -343,7 +344,7 @@ export function createBetrayalThreeScene(
     function loadFigure(id: string) {
         const cached = models.get(id);
         if (cached) return cached;
-        const promise = modelLoader.loadAsync(`${import.meta.env.BASE_URL}betrayal-models/${id}.glb`)
+        const promise = loadAssetFromCandidates(`betrayal/models/${id}.glb`, url => modelLoader.loadAsync(url))
             .then(result => ({ detail: result.scene, table: result.scenes.find(scene => scene.name === 'table') }));
         models.set(id, promise);
         return promise;
@@ -970,6 +971,21 @@ export function createBetrayalThreeScene(
                 point.y = THREE.MathUtils.lerp(bounds.min.y, bounds.max.y, fraction);
                 const projected = point.clone().project(camera);
                 if (pickObject(new THREE.Vector2(projected.x, projected.y), 'figure') === id) return projected;
+            }
+            return undefined;
+        },
+        getRoomHitPoint(id: string) {
+            const node = nodes.get(id);
+            if (!node?.rim) return undefined;
+            const bounds = new THREE.Box3().setFromObject(node.hitSurface);
+            const point = bounds.getCenter(new THREE.Vector3());
+            for (const x of [.5, .25, .75, .1, .9]) {
+                for (const z of [.5, .25, .75, .1, .9]) {
+                    point.x = THREE.MathUtils.lerp(bounds.min.x, bounds.max.x, x);
+                    point.z = THREE.MathUtils.lerp(bounds.min.z, bounds.max.z, z);
+                    const projected = point.clone().project(camera);
+                    if (pickObject(new THREE.Vector2(projected.x, projected.y)) === id) return projected;
+                }
             }
             return undefined;
         },

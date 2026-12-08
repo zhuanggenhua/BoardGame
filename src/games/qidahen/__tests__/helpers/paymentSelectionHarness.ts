@@ -84,7 +84,7 @@ export function stateOf(core: QidahenCore): MatchState<QidahenCore> {
 
 export function applyUnchecked(core: QidahenCore, command: QidahenCommand, randomFn: RandomFn = testRandom): QidahenCore {
     const validation = QidahenDomain.validate(stateOf(core), command);
-    expect(validation.valid).toBe(true);
+    expect(validation.valid, `${command.type}: ${validation.error ?? 'invalid'}`).toBe(true);
     return QidahenDomain.execute(stateOf(core), command, randomFn).reduce(
         (next, event) => QidahenDomain.reduce(next, event as QidahenEvent),
         core,

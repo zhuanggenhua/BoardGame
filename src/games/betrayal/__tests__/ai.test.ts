@@ -49,7 +49,10 @@ import {
     createTradeReadyCore,
 } from '../testing/firstScenarioTestUtils';
 import { createBetrayalMonsterFromDefinition } from '../domain/monsterDefinitions';
-import { createHelpingHandsExplorerAttackCore, setHighCapacityPhysicalDamageTracks } from './helpers/firstScenarioRuntimeHarness';
+import { activateTestExplorer, createHelpingHandsExplorerAttackCore, discoverTestRoom, exploreConfiguredEventByNameFromRoom, placeCurrentExplorerInDustResearchRoom, prepareMirrorCurseBreaker, seedDustFailedActionExchangeTokens, setHighCapacityPhysicalDamageTracks, setNextEventSymbolRoomForTarget, setTestExplorerRoom, setTestExplorerTraits, setTestTraitTrack, triggerUponReflectionHaunt } from './helpers/firstScenarioRuntimeHarness';
+import { resolveExplorableRoomSlots } from '../roomDiscoveryModel';
+import { exploreConfiguredEventByName } from './helpers/firstScenarioRuntimeHarness';
+import { resolveBetrayalMonsterActionPanel } from '../monsterActionReadModel';
 
 function stateOf(core: BetrayalCore, seed = 'betrayal-ai-test'): MatchState<BetrayalCore> {
     const adapter = createReplayAdapter(BetrayalDomain, seed);
@@ -75,6 +78,208 @@ function buildContext(state: MatchState<BetrayalCore>, playerId: string) {
 function buildActions(state: MatchState<BetrayalCore>, playerId: string) {
     return betrayalAiRuntime.buildLegalActions({ playerId, state });
 }
+
+test('秘密通道事件没有合法第二目标时 AI 可继续结算', () => {
+    const core = exploreConfiguredEventByNameFromRoom('一条秘密通道', 'basement-landing', 'basement-east', [1, 1, 1, 1], (draft) => {
+        draft.rooms = draft.rooms.map((room) => room.id === 'basement-landing'
+            ? { ...room, markerTokens: ['secretPassage'] } : room);
+    });
+    const action = buildActions(stateOf(core), '0').find((item) => item.commands[0]?.type === BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE);
+    expect(action).toBeDefined();
+    const after = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0', action!.commands[0]!.payload as never);
+    expect(after.pendingEventChoice).toBeNull();
+});
+
+test('地狱蝙蝠没有相邻目标时 AI 可继续结算', () => {
+    const core = exploreConfiguredEventByName('地狱蝙蝠', [3, 3, 3, 3]);
+    const room = core.rooms.find((item) => item.id === core.currentExplorer.roomId)!;
+    room.connectedRoomIds = [];
+    room.doorways = room.doorways.map((doorway) => ({ ...doorway, connectsToRoomId: undefined }));
+    const action = buildActions(stateOf(core), '0').find((item) => item.commands[0]?.type === BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE);
+    expect(action).toBeDefined();
+    const after = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0', action!.commands[0]!.payload as never);
+    expect(after.pendingEventChoice).toBeNull();
+    expect(after.currentExplorer.roomId).toBe(room.id);
+});
+
+test('镜中揭秘者 AI 先提示，再启动怪物回合', () => {
+    let core = triggerUponReflectionHaunt();
+    activateTestExplorer(core, '0');
+    core.eventOrder = [{ name: '阴影扑面', description: '提示' }];
+    core.deckCounts.event = 1;
+    const actions = buildActions(stateOf(core), '0');
+    const hint = actions.find((action) => action.commands[0]?.type === BETRAYAL_COMMANDS.GIVE_MIRROR_HINT);
+    expect(hint).toBeDefined();
+    expect(actions.some((action) => action.commands[0]?.type === BETRAYAL_COMMANDS.END_TURN)).toBe(false);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.GIVE_MIRROR_HINT, '0', hint!.commands[0]!.payload as never);
+    expect(buildActions(stateOf(core), '0').some((action) => action.commands[0]?.type === BETRAYAL_COMMANDS.RESOLVE_MONSTER_TURN_START)).toBe(true);
+});
+
+test('镜中英雄 AI 使用脱敏视图枚举破咒并可向权威状态提交', () => {
+    const core = triggerUponReflectionHaunt();
+    prepareMirrorCurseBreaker(core);
+    const view = BetrayalDomain.playerView!(core, '1');
+    expect(view.scenarioRuntime.uponReflection?.secretCombination).toBeNull();
+    const actions = buildActions(stateOf(view), '1');
+    const alternative = structuredClone(core);
+    const secret = alternative.scenarioRuntime.uponReflection!.secretCombination!;
+    secret.trait = secret.trait === 'speed' ? 'might' : 'speed';
+    const alternativeView = BetrayalDomain.playerView!(alternative, '1');
+    expect(buildActions(stateOf(alternativeView), '1').map((candidate) => candidate.actionId))
+        .toEqual(actions.map((candidate) => candidate.actionId));
+    const action = actions.find((candidate) => candidate.commands[0]?.type === BETRAYAL_COMMANDS.BREAK_MIRROR_CURSE);
+    expect(action).toBeDefined();
+    const command = { ...action!.commands[0]!, playerId: '1', timestamp: 0 };
+    expect(BetrayalDomain.validate(stateOf(core), command as BetrayalCommand).valid).toBe(true);
+    const after = applyBetrayalCommand(core, BETRAYAL_COMMANDS.BREAK_MIRROR_CURSE, '1', command.payload as never);
+    expect(after.scenarioRuntime.uponReflection?.breakAttempts).toHaveLength(1);
+});
+
+test('镜中英雄 AI 能在脱敏视图中重投无反馈的破咒骰', () => {
+    let core = triggerUponReflectionHaunt();
+    const attempt = prepareMirrorCurseBreaker(core);
+    core.currentExplorer.inventory.push({ id: 'rope', name: '兔脚', kind: 'item' });
+    core.currentExplorerInventory = [...core.currentExplorer.inventory];
+    core.turnStartInventoryCardIds = core.currentExplorer.inventory.map((card) => card.id);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.BREAK_MIRROR_CURSE, '1',
+        { trait: attempt.trait, omenId: attempt.omenId }, 100, createBetrayalScriptedRandom(3, 3, 1, 1, 1));
+    expect(core.recentRoll?.latestLabel).toBe('无反馈');
+    const view = BetrayalDomain.playerView!(core, '1');
+    expect(view.scenarioRuntime.uponReflection?.secretCombination).toBeNull();
+    const state = stateOf(view);
+    const actions = buildActions(state, '1');
+    expect(actions.some((action) => action.kind === BETRAYAL_AI_ACTION_KINDS.USE_RABBIT_FOOT)).toBe(true);
+    const decision = betrayalAiRuntime.localPolicies?.baseline.decide(buildContext(state, '1'));
+    const selected = actions.find((action) => action.actionId === decision?.actionId);
+    expect(selected?.kind).toBe(BETRAYAL_AI_ACTION_KINDS.USE_RABBIT_FOOT);
+    expect(selected?.commands[0]?.payload).toMatchObject({ cardId: 'rope', dieIndex: 2 });
+    const completed = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '1',
+        selected!.commands[0]!.payload as never, 101, createBetrayalScriptedRandom(3));
+    expect(completed.endgameResult).toMatchObject({ hauntId: 'upon-reflection', outcome: 'survivors' });
+});
+
+test('幻影摄影师造成伤害时英雄 AI 可先重投自己的防御骰', async () => {
+    let core = createMagicCameraAiCore('1');
+    activateTestExplorer(core, '1');
+    const hero = core.otherExplorers.find((explorer) => explorer.playerId === '2')!;
+    hero.inventory.push({ id: 'rope', name: '兔脚', kind: 'item' });
+    setTestTraitTrack(core, '2', 'sanity', Array(10).fill(4), 7, 7);
+    setTestTraitTrack(core, '2', 'knowledge', Array(10).fill(4), 7, 7);
+    const monsterId = core.scenarioRuntime.magicCamera!.phantomPhotographerIds[0]!;
+    core.monsters = core.monsters.map((monster) => monster.id === monsterId
+        ? { ...monster, roomId: hero.roomId, sanity: 6 } : monster);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.PHANTOM_PHOTOGRAPHER_ATTACK, '1',
+        { monsterId, targetPlayerId: '2' }, 100, createBetrayalScriptedRandom(3, 3, 1, 1, 1, 1, 1, 1, 1, 1));
+    const state = stateOf(BetrayalDomain.playerView!(core, '2'));
+    const actions = buildActions(state, '2');
+    expect(actions.some((action) => action.kind === BETRAYAL_AI_ACTION_KINDS.USE_RABBIT_FOOT)).toBe(true);
+    const decision = betrayalAiRuntime.localPolicies?.baseline.decide(buildContext(state, '2'));
+    expect(actions.find((action) => action.actionId === decision?.actionId)?.kind).toBe(BETRAYAL_AI_ACTION_KINDS.USE_RABBIT_FOOT);
+    const scheduled = await resolveNextLocalAiAction({
+        engineConfig,
+        state: stateOf(core),
+        matchId: 'phantom-defender-reroll',
+        seatControllers: { '0': { type: 'human' }, '1': { type: 'human' }, '2': { type: 'local-ai', minimumActionDelayMs: 0 } },
+    });
+    expect(scheduled?.action.kind).toBe(BETRAYAL_AI_ACTION_KINDS.USE_RABBIT_FOOT);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.USE_RABBIT_FOOT, '2',
+        scheduled!.action.commands[0]!.payload as never, 101, createBetrayalScriptedRandom(3));
+    const afterReroll = await resolveNextLocalAiAction({
+        engineConfig, state: stateOf(core), matchId: 'phantom-defender-allocation',
+        seatControllers: { '0': { type: 'human' }, '1': { type: 'human' }, '2': { type: 'local-ai', minimumActionDelayMs: 0 } },
+    });
+    expect(afterReroll?.action.kind).toBe(BETRAYAL_AI_ACTION_KINDS.RESOLVE_DAMAGE_ALLOCATION);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_DAMAGE_ALLOCATION, '2',
+        afterReroll!.action.commands[0]!.payload as never);
+    const afterAllocation = await resolveNextLocalAiAction({
+        engineConfig, state: stateOf(core), matchId: 'phantom-defender-confirm',
+        seatControllers: { '0': { type: 'human' }, '1': { type: 'human' }, '2': { type: 'local-ai', minimumActionDelayMs: 0 } },
+    });
+    expect(afterAllocation?.action.kind).toBe(BETRAYAL_AI_ACTION_KINDS.ACKNOWLEDGE_RECENT_ROLL);
+});
+
+test('镜中英雄 AI 在作祟后仍可探索未发现的房间', () => {
+    const core = triggerUponReflectionHaunt();
+    const slot = resolveExplorableRoomSlots(core)[0];
+    expect(slot).toBeDefined();
+    setNextEventSymbolRoomForTarget(core, slot!.id);
+    const view = BetrayalDomain.playerView!(core, '1');
+    expect(BetrayalDomain.validate(stateOf(core), { type: BETRAYAL_COMMANDS.EXPLORE_ROOM, playerId: '1', payload: {}, timestamp: 0 } as BetrayalCommand)).toEqual({ valid: true });
+    const actions = buildActions(stateOf(view), '1');
+    expect(actions.some((action) => action.commands[0]?.type === BETRAYAL_COMMANDS.EXPLORE_ROOM)).toBe(true);
+    const validRooms = resolveExplorableRoomSlots(core).filter((room) => BetrayalDomain.validate(stateOf(core), {
+        type: BETRAYAL_COMMANDS.EXPLORE_ROOM, playerId: '1', payload: { roomId: room.id }, timestamp: 0,
+    } as BetrayalCommand).valid).map((room) => room.id).sort();
+    const offeredRooms = actions.flatMap((action) => action.commands).filter((command) => command.type === BETRAYAL_COMMANDS.EXPLORE_ROOM)
+        .map((command) => (command.payload as { roomId: string }).roomId).sort();
+    expect(offeredRooms).toEqual(validRooms);
+});
+
+test('镜中英雄 AI 不优先重复已经得到否定反馈的组合', () => {
+    let core = triggerUponReflectionHaunt();
+    const secret = core.scenarioRuntime.uponReflection!.secretCombination!;
+    const wrongTrait = (['might', 'speed', 'sanity', 'knowledge'] as const).find((trait) => trait !== secret.trait)!;
+    const { omenId } = prepareMirrorCurseBreaker(core, '1', wrongTrait);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.BREAK_MIRROR_CURSE, '1', { trait: wrongTrait, omenId }, 100, createBetrayalScriptedRandom(3, 3, 3, 3, 3));
+    for (const playerId of core.playerIds) {
+        const command = { type: BETRAYAL_COMMANDS.ACKNOWLEDGE_RECENT_ROLL, playerId, payload: {}, timestamp: 0 } as BetrayalCommand;
+        if (BetrayalDomain.validate(stateOf(core), command).valid) core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.ACKNOWLEDGE_RECENT_ROLL, playerId, {});
+    }
+    core.usedCardIdsThisTurn = [];
+    core.turnNumber += 1;
+    const view = BetrayalDomain.playerView!(core, '1');
+    const state = stateOf(view);
+    const selected = betrayalAiRuntime.localPolicies?.baseline.decide(buildContext(state, '1'));
+    const action = buildActions(state, '1').find((candidate) => candidate.actionId === selected?.actionId);
+    expect(action?.commands[0]?.type).toBe(BETRAYAL_COMMANDS.BREAK_MIRROR_CURSE);
+    expect((action?.commands[0]?.payload as { trait: string }).trait).not.toBe(wrongTrait);
+});
+
+test('镜中怪物 AI 枚举平手路径并在移动后攻击英雄', () => {
+    let core = triggerUponReflectionHaunt();
+    activateTestExplorer(core, '0');
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.GIVE_MIRROR_HINT, '0', { eventName: core.eventOrder[0]!.name, targetPlayerId: '1' });
+    const monster = core.monsters.find((item) => item.definitionId === 'upon-reflection-mirror-being')!;
+    discoverTestRoom(core, 'ground-east', '东侧测试房间');
+    setTestExplorerRoom(core, '1', 'hallway');
+    setTestExplorerRoom(core, '2', 'ground-east');
+    core.scenarioRuntime.monsterTurn = {
+        ...core.scenarioRuntime.monsterTurn,
+        resolvedStartMonsterIds: [monster.id], skippedMonsterIdsThisTurn: [], attackedMonsterIdsThisTurn: [],
+        movementRollsByGroupId: {}, moveRemainingById: { [monster.id]: 3 },
+    };
+    const actions = buildActions(stateOf(core), '0');
+    const moves = actions.flatMap((action) => action.commands).filter((command) =>
+        command.type === BETRAYAL_COMMANDS.MOVE_MONSTER_TO_ROOM && (command.payload as { monsterId: string }).monsterId === monster.id);
+    expect(moves.map((move) => (move.payload as { roomId: string }).roomId).sort()).toEqual(['ground-east', 'hallway']);
+    expect(actions.some((action) => action.commands[0]?.type === BETRAYAL_COMMANDS.END_TURN)).toBe(false);
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_MONSTER_TO_ROOM, '0', { monsterId: monster.id, roomId: 'hallway' });
+    const attack = buildActions(stateOf(core), '0').find((action) => action.commands[0]?.type === BETRAYAL_COMMANDS.MONSTER_ATTACK_HERO
+        && (action.commands[0].payload as { monsterId: string; targetPlayerId: string }).monsterId === monster.id
+        && (action.commands[0].payload as { targetPlayerId: string }).targetPlayerId === '1');
+    expect(attack).toBeDefined();
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MONSTER_ATTACK_HERO, '0', attack!.commands[0]!.payload as never);
+    expect(core.recentRoll?.attack?.weaponAttackTrait).toBe('sanity');
+});
+
+test('两只镜中怪物都开始回合且掷完移动骰后开放移动入口', () => {
+    let core = triggerUponReflectionHaunt();
+    activateTestExplorer(core, '0');
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.GIVE_MIRROR_HINT, '0', { eventName: core.eventOrder[0]!.name, targetPlayerId: '1' });
+    discoverTestRoom(core, 'ground-east', '东侧测试房间');
+    setTestExplorerRoom(core, '1', 'hallway');
+    setTestExplorerRoom(core, '2', 'ground-east');
+    const monsters = core.monsters.filter((item) => item.definitionId === 'upon-reflection-mirror-being');
+    for (const monster of monsters) core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_MONSTER_TURN_START, '0', { monsterId: monster.id });
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.ROLL_MONSTER_MOVEMENT_GROUP, '0', { groupId: `${monsters[0]!.name}:${monsters[0]!.speed}` }, 100, createBetrayalScriptedRandom(2, 2, 2));
+    for (const playerId of core.playerIds) {
+        const command = { type: BETRAYAL_COMMANDS.ACKNOWLEDGE_RECENT_ROLL, playerId, payload: {}, timestamp: 0 } as BetrayalCommand;
+        if (BetrayalDomain.validate(stateOf(core), command).valid) core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.ACKNOWLEDGE_RECENT_ROLL, playerId, {});
+    }
+    expect(core.recentRoll).toBeNull();
+    const slot = resolveBetrayalMonsterActionPanel(core).slots.find((item) => item.kind === 'move' && item.monsterId === monsters[0]!.id);
+    expect(slot).toMatchObject({ enabled: true, targetRoomIds: expect.arrayContaining(['hallway', 'ground-east']) });
+});
 
 test('攻击骰确认和受伤分配依次交给各自的决策者', () => {
     const attacked = applyBetrayalCommand(createDustFeverishAttackReadyCore(),
@@ -243,6 +448,154 @@ function applyAiResolution(
         nextState.core.playerIds,
     ).state, state);
 }
+
+test('镜中揭秘者 AI 完成提示和怪物回合并交还行动权', async () => {
+    const core = triggerUponReflectionHaunt();
+    activateTestExplorer(core, '0');
+    core.activePlayerId = '0';
+    core.eventOrder = [{ name: '阴影扑面', description: '提示' }];
+    core.deckCounts.event = 1;
+    let state = stateOf(core, 'mirror-ai-turn');
+    const controllers = Object.fromEntries(core.playerIds.map((id) => [id, { type: 'local-ai' as const, minimumActionDelayMs: 0 }]));
+    const commands: string[] = [];
+    for (let step = 0; step < 50 && state.core.currentPlayer === '0'; step += 1) {
+        const action = await resolveNextLocalAiAction({ engineConfig, state, matchId: 'mirror-ai-turn', seatControllers: controllers });
+        expect(action, `第 ${step} 步没有合法 AI 动作`).not.toBeNull();
+        commands.push(action!.action.commands[0]!.type);
+        state = applyAiResolution(state, action!, createBetrayalScriptedRandom(1, 1, 1, 1, 1, 1, 1, 1));
+    }
+    expect(commands).toContain(BETRAYAL_COMMANDS.GIVE_MIRROR_HINT);
+    expect(commands).toContain(BETRAYAL_COMMANDS.RESOLVE_MONSTER_TURN_START);
+    expect(commands.filter((command) => command === BETRAYAL_COMMANDS.RESOLVE_MONSTER_TURN_START)).toHaveLength(2);
+    expect(commands).toContain(BETRAYAL_COMMANDS.END_TURN);
+    expect(state.core.currentPlayer).not.toBe('0');
+});
+
+test('镜中英雄 AI 从脱敏视图选择破咒并推进至英雄胜利', async () => {
+    const core = triggerUponReflectionHaunt();
+    const { trait } = prepareMirrorCurseBreaker(core);
+    for (const other of ['might', 'speed', 'knowledge', 'sanity'] as const) {
+        if (other !== trait) setTestTraitTrack(core, '1', other, [1, 2, 3, 4, 5], 1, 1);
+    }
+    expect(BetrayalDomain.playerView!(core, '1').scenarioRuntime.uponReflection?.secretCombination).toBeNull();
+    let state = stateOf(core, 'mirror-ai-hero');
+    const controllers = Object.fromEntries(core.playerIds.map((id) => [id, { type: 'local-ai' as const, minimumActionDelayMs: 0 }]));
+    const commands: string[] = [];
+    for (let step = 0; step < 30 && !state.core.endgameResult; step += 1) {
+        const action = await resolveNextLocalAiAction({ engineConfig, state, matchId: 'mirror-ai-hero', seatControllers: controllers });
+        expect(action, `第 ${step} 步没有合法 AI 动作`).not.toBeNull();
+        commands.push(action!.action.commands[0]!.type);
+        state = applyAiResolution(state, action!, createBetrayalScriptedRandom(3, 3, 3, 3, 3));
+    }
+    expect(commands).toContain(BETRAYAL_COMMANDS.BREAK_MIRROR_CURSE);
+    expect(state.core.endgameResult?.outcome).toBe('survivors');
+});
+
+test('驱魔失败时 AI 先重投，再确认成功并进入英雄终局', async () => {
+    let core = createFirstScenarioReadyToExorciseCore();
+    core.scenarioRuntime.exorcismCircleRoomIds = [];
+    setTestTraitTrack(core, '0', 'sanity', [4], 0, 0);
+    core.currentExplorer.inventory = [{ id: 'rope', name: '兔脚', kind: 'item' }];
+    core.currentExplorerInventory = [...core.currentExplorer.inventory];
+    core.turnStartInventoryCardIds = ['rope'];
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.EXORCISE_JACK, '0', {}, 100, createBetrayalScriptedRandom(3, 3, 3, 1));
+    let state = stateOf(core, 'jack-exorcise-reroll-ai');
+    const seatControllers = { '0': { type: 'local-ai' as const, minimumActionDelayMs: 0 }, '1': { type: 'human' as const }, '2': { type: 'human' as const } };
+    const reroll = await resolveNextLocalAiAction({ engineConfig, state, matchId: 'jack-exorcise-reroll-ai', seatControllers });
+    expect(reroll?.action.commands[0]?.type).toBe(BETRAYAL_COMMANDS.USE_RABBIT_FOOT);
+    state = applyAiResolution(state, reroll!, createBetrayalScriptedRandom(3));
+    const confirm = await resolveNextLocalAiAction({ engineConfig, state, matchId: 'jack-exorcise-reroll-ai', seatControllers });
+    expect(confirm?.action.commands[0]?.type).toBe(BETRAYAL_COMMANDS.ACKNOWLEDGE_RECENT_ROLL);
+    state = applyAiResolution(state, confirm!);
+    expect(state.core.endgameResult?.outcome).toBe('survivors');
+});
+
+test('研究驱魔失败待分配精神伤害时 AI 先用兔脚重投', async () => {
+    let core = createFirstScenarioReadyToStudyExorcismCore();
+    setTestTraitTrack(core, '0', 'knowledge', [3], 0, 0);
+    core.currentExplorer.inventory = [{ id: 'rope', name: '兔脚', kind: 'item' }];
+    core.currentExplorerInventory = [...core.currentExplorer.inventory];
+    core.turnStartInventoryCardIds = ['rope'];
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.STUDY_EXORCISM, '0', {}, 100, createBetrayalScriptedRandom(1, 3, 3));
+    const state = stateOf(core, 'jack-study-reroll-ai');
+    const action = await resolveNextLocalAiAction({
+        engineConfig, state, matchId: 'jack-study-reroll-ai',
+        seatControllers: { '0': { type: 'local-ai', minimumActionDelayMs: 0 }, '1': { type: 'human' }, '2': { type: 'human' } },
+    });
+    expect(action?.action.commands[0]?.type).toBe(BETRAYAL_COMMANDS.USE_RABBIT_FOOT);
+    const next = applyAiResolution(state, action!, createBetrayalScriptedRandom(3));
+    expect(next.core.pendingDamageAllocation).toBeNull();
+    expect(next.core.scenarioRuntime.exorcismCircleRoomIds).toContain(core.currentExplorer.roomId);
+});
+
+test('躲猫猫失败待分配伤害时 AI 先用兔脚重投', async () => {
+    let core = createFirstScenarioHauntCore();
+    core.scenarioRuntime.hauntCardNumber = 5;
+    core.scenarioRuntime.traitorPlayerId = null;
+    core.scenarioRuntime.deadExplorerPlayerIds = [];
+    activateTestExplorer(core, '0');
+    core.currentExplorer.roomId = 'entrance-hall';
+    core.activeRoomId = 'entrance-hall';
+    core.currentExplorerRoomId = 'entrance-hall';
+    setTestTraitTrack(core, '0', 'knowledge', [3], 0, 0);
+    core.currentExplorer.inventory = [{ id: 'rope', name: '兔脚', kind: 'item' }];
+    core.currentExplorerInventory = [...core.currentExplorer.inventory];
+    core.turnStartInventoryCardIds = ['rope'];
+    core.monsters = [
+        createBetrayalMonsterFromDefinition('blood-from-stone-stone-cherub', 'same', 'entrance-hall'),
+        createBetrayalMonsterFromDefinition('blood-from-stone-stone-cherub', 'sight', 'hallway'),
+        createBetrayalMonsterFromDefinition('blood-from-stone-stone-cherub', 'spared', 'basement-landing'),
+    ];
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.PLAY_PEEKABOO, '0',
+        { sameRoomMonsterId: 'same', lineOfSightMonsterId: 'sight' }, 100, createBetrayalScriptedRandom(1, 3, 1, 3, 3));
+    const state = stateOf(core, 'peekaboo-reroll-ai');
+    const action = await resolveNextLocalAiAction({
+        engineConfig, state, matchId: 'peekaboo-reroll-ai',
+        seatControllers: { '0': { type: 'local-ai', minimumActionDelayMs: 0 }, '1': { type: 'human' }, '2': { type: 'human' } },
+    });
+    expect(action?.action.commands[0]?.type).toBe(BETRAYAL_COMMANDS.USE_RABBIT_FOOT);
+    const next = applyAiResolution(state, action!, createBetrayalScriptedRandom(3));
+    expect(next.core.pendingDamageAllocation).toBeNull();
+    expect(next.core.monsters.map((monster) => monster.id)).toEqual(['spared']);
+});
+
+test('灰尘 AI 在脱敏视图下用兔脚修正寻找解药失败', async () => {
+    let core = placeCurrentExplorerInDustResearchRoom(createDustAiCore(['0', '1', '2', '3']), 'omen');
+    activateTestExplorer(core, '1');
+    seedDustFailedActionExchangeTokens(core);
+    setTestExplorerTraits(core, '1', { knowledge: 3 });
+    core.currentExplorer.inventory = [{ id: 'rope', name: '兔脚', kind: 'item' }];
+    core.currentExplorerInventory = [...core.currentExplorer.inventory];
+    core.turnStartInventoryCardIds = ['rope'];
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.SEARCH_FOR_CURE, '1', { trait: 'knowledge' }, 100,
+        createBetrayalScriptedRandom(1, 3, 3, 1, 1));
+    const state = stateOf(core, 'dust-reroll-ai');
+    const action = await resolveNextLocalAiAction({
+        engineConfig, state, matchId: 'dust-reroll-ai',
+        seatControllers: { '0': { type: 'human' }, '1': { type: 'local-ai', minimumActionDelayMs: 0 }, '2': { type: 'human' }, '3': { type: 'human' } },
+    });
+    expect(action?.action.commands[0]?.type).toBe(BETRAYAL_COMMANDS.USE_RABBIT_FOOT);
+    const next = applyAiResolution(state, action!, createBetrayalScriptedRandom(3));
+    expect(next.core.scenarioRuntime.dust?.researchRoomIds).toContain(core.currentExplorer.roomId);
+    expect(next.core.scenarioRuntime.dust?.permanentTraitorPlayerIds).toEqual(['3']);
+});
+
+test('AI 调查杰克失败后使用兔脚并按重投结果取得知识', async () => {
+    let core = createFirstScenarioReadyToLearnAboutJackCore();
+    core.currentExplorer.inventory = [{ id: 'rope', name: '兔脚', kind: 'item' }];
+    core.currentExplorerInventory = [...core.currentExplorer.inventory];
+    core.turnStartInventoryCardIds = ['rope'];
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.LEARN_ABOUT_JACK, '0', {}, 100,
+        createBetrayalScriptedRandom(1, 3, 3, 1));
+    const state = stateOf(core, 'jack-learn-reroll-ai');
+    const action = await resolveNextLocalAiAction({
+        engineConfig, state, matchId: 'jack-learn-reroll-ai',
+        seatControllers: { '0': { type: 'local-ai', minimumActionDelayMs: 0 }, '1': { type: 'human' }, '2': { type: 'human' } },
+    });
+    expect(action?.action.commands[0]?.type).toBe(BETRAYAL_COMMANDS.USE_RABBIT_FOOT);
+    const next = applyAiResolution(state, action!, createBetrayalScriptedRandom(3));
+    expect(next.core.scenarioRuntime.knowledgeOfJackPlayerIds).toContain('0');
+});
 
 describe('小黑屋本地 AI', () => {
     test('manifest 开启本地 AI，默认把其余座位设为 AI，远程 AI 保持关闭', () => {

@@ -31,6 +31,10 @@ export function BetrayalTableActionCueSurface({
   roomFocusLabel,
   tradeStatusCueLabel,
   dustHauntTraitSelector,
+  jackKnowledgeTargets,
+  selectedJackKnowledgeTargetPlayerId,
+  jackCircleSources,
+  selectedJackCircleSource,
   inventoryTargetRooms,
   selectedInventoryTargetRoomId,
   rollTotalReplacementOptions,
@@ -42,6 +46,8 @@ export function BetrayalTableActionCueSurface({
   activeMaskTargetTokenId,
   selectedMaskTargetRoomIdsByTokenId,
   onSelectDustHauntTrait,
+  onSelectJackKnowledgeTarget,
+  onSelectJackCircleSource,
   onSelectInventoryReplacementRollTotal,
   onSelectCorpseLootCard,
 }: {
@@ -51,6 +57,10 @@ export function BetrayalTableActionCueSurface({
   roomFocusLabel: string | null;
   tradeStatusCueLabel: string | null;
   dustHauntTraitSelector: DustHauntTraitSelectorState | null;
+  jackKnowledgeTargets: Array<{ playerId: string; displayName: string }>;
+  selectedJackKnowledgeTargetPlayerId: string | null;
+  jackCircleSources: Array<{ value: string; label: string }>;
+  selectedJackCircleSource: string | null;
   inventoryTargetRooms: BetrayalRoomNode[];
   selectedInventoryTargetRoomId: string | null;
   rollTotalReplacementOptions: number[];
@@ -65,6 +75,8 @@ export function BetrayalTableActionCueSurface({
     actionId: string,
     trait: BetrayalTraitKey,
   ) => void;
+  onSelectJackKnowledgeTarget: (playerId: string) => void;
+  onSelectJackCircleSource: (value: string) => void;
   onSelectInventoryReplacementRollTotal: (total: number) => void;
   onSelectCorpseLootCard: (cardId: string) => void;
 }) {
@@ -76,6 +88,8 @@ export function BetrayalTableActionCueSurface({
     Boolean(roomFocusLabel) ||
     Boolean(tradeStatusCueLabel) ||
     Boolean(dustHauntTraitSelector) ||
+    jackKnowledgeTargets.length > 1 ||
+    jackCircleSources.length > 1 ||
     inventoryTargetRooms.length > 0 ||
     rollTotalReplacementOptions.length > 0 ||
     Boolean(selectedCorpseLootTarget) ||
@@ -140,6 +154,28 @@ export function BetrayalTableActionCueSurface({
             );
           })}
         </div>
+      ) : null}
+      {jackKnowledgeTargets.length > 1 ? (
+        <label className="pointer-events-auto flex items-center gap-2 text-[12px] font-semibold text-[#eef4a8]">
+          {t("board.status.jackKnowledgeTarget")}
+          <select data-testid="betrayal-jack-knowledge-target"
+            className="rounded border border-[#bda66e] bg-[#171912] px-2 py-1 text-[#f3e0a6]"
+            value={selectedJackKnowledgeTargetPlayerId ?? ""}
+            onChange={(event) => onSelectJackKnowledgeTarget(event.target.value)}>
+            {jackKnowledgeTargets.map((target) => <option key={target.playerId} value={target.playerId}>{target.displayName}</option>)}
+          </select>
+        </label>
+      ) : null}
+      {jackCircleSources.length > 1 ? (
+        <label className="pointer-events-auto flex items-center gap-2 text-[12px] font-semibold text-[#eef4a8]">
+          {t("board.status.jackCircleSource")}
+          <select data-testid="betrayal-jack-circle-source"
+            className="rounded border border-[#bda66e] bg-[#171912] px-2 py-1 text-[#f3e0a6]"
+            value={selectedJackCircleSource ?? ""}
+            onChange={(event) => onSelectJackCircleSource(event.target.value)}>
+            {jackCircleSources.map((source) => <option key={source.value} value={source.value}>{source.label}</option>)}
+          </select>
+        </label>
       ) : null}
       {inventoryTargetRooms.length > 0 ? (
         <div

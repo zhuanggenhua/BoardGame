@@ -1,3 +1,4 @@
+import { PlatformButton } from '../common/ui';
 import { useRef, useState, type DragEvent } from 'react';
 import { ImagePlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -39,12 +40,12 @@ export function SubmissionCoverField({ preview, fileName, disabled, onSelect, on
         onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }} onDrop={drop}>
         <input ref={input} type="file" hidden accept="image/png,image/jpeg,image/webp,image/avif" disabled={disabled}
             aria-label={t('platform.uploadWorkspace.cover')} onChange={event => { const file = event.target.files?.[0]; if (file) choose(file); }} />
-        <button type="button" className={`platform-cover-picker${preview ? ' has-preview' : ''}`} disabled={disabled}
+        <PlatformButton type="button" className={`platform-cover-picker${preview ? ' has-preview' : ''}`} disabled={disabled}
             onClick={() => input.current?.click()} aria-label={t(preview ? 'platform.uploadWorkspace.replaceCover' : 'platform.uploadWorkspace.addCover')}>
             {preview ? <img src={preview} alt={t('platform.uploadWorkspace.coverPreviewAlt')} onError={onPreviewError} /> : <ImagePlus aria-hidden="true" size={32} />}
             <span>{t(preview ? 'platform.uploadWorkspace.replaceCover' : 'platform.uploadWorkspace.addCover')}</span>
             <small className="platform-cover-drag-hint">{t('platform.uploadWorkspace.dropCover')}</small>
-        </button>
+        </PlatformButton>
         {fileName && <p className="platform-cover-file-name" title={fileName}>{fileName}</p>}
         <p className="platform-cover-help">{t('platform.uploadWorkspace.coverFormats')}</p>
         {error && <p role="alert">{error}</p>}

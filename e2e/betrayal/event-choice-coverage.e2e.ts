@@ -22,11 +22,16 @@ import {
   MOBILE_LANDSCAPE_REFERENCE_VIEWPORT,
 } from "../../src/shared/referenceViewports";
 import {
+  acknowledgePendingCardResolutions,
   applyBetrayalCommand,
+  createHelpingHandsHauntCore,
+  createFirstScenarioHauntCore,
   createBetrayalScriptedRandom,
 } from "../../src/games/betrayal/testing/firstScenarioTestUtils";
+import { createPendingDamageAllocation } from '../../src/games/betrayal/damageResolutionModel';
 import {
   clickBetrayalSceneFigure,
+  createMagicCameraHauntRuntimeCore,
   createRuntimeCore as createBaseRuntimeCore,
   initBetrayalContext,
   injectCore as injectRawCore,
@@ -41,6 +46,11 @@ import {
   warmBetrayalFrontend,
 } from "./betrayalTestHelpers";
 import { createBetrayalDynamicEvidenceRecorder } from "./betrayalDynamicEvidence";
+import { verifyMirrorOnlinePrivacy } from "./mirrorOnlinePrivacy";
+import { verifyMirrorMonsterTieAndAttack } from "./mirrorMonsterCoverage";
+import { createMirrorCurseRepresentativeCore, prepareMirrorCurseState, verifyMirrorCurse } from "./mirrorCurseCoverage";
+import { prepareMirrorDefeatState, verifyMirrorDefeat } from "./mirrorDefeatCoverage";
+import { verifyMirrorEventRoom } from "./mirrorEventRoomCoverage";
 
 // 使用 injectCore / 固定牌序 / 骰值的用例是代表态消费链，
 // 即使先走真实角色选择，也不证明事件自然抽取或完整自然黄金链。
@@ -685,10 +695,10 @@ async function resolveVisibleDamageAllocation(
   await expect(allocationPanel).toBeVisible();
   const selectedCounts = new Map<BetrayalTraitKey, number>();
   for (const trait of traits) {
-    const traitCard = allocationPanel.getByTestId(
+    const traitCard = page.getByTestId(
       `betrayal-damage-allocation-trait-${trait}`,
     );
-    const increaseButton = allocationPanel.getByTestId(
+    const increaseButton = page.getByTestId(
       `betrayal-damage-allocation-trait-${trait}-increase`,
     );
     await expect(traitCard).toBeEnabled();
@@ -705,7 +715,7 @@ async function resolveVisibleDamageAllocation(
       String(nextCount),
     );
     await expect(
-      allocationPanel.getByTestId(`betrayal-damage-allocation-trait-${trait}-selected-count`),
+      page.getByTestId(`betrayal-damage-allocation-trait-${trait}-selected-count`),
     ).toHaveText(String(nextCount));
     const previewPositions = await traitCard.evaluate((element) => ({
       current: Number(element.getAttribute("data-trait-preview-current-position")),
@@ -714,16 +724,16 @@ async function resolveVisibleDamageAllocation(
     expect(previewPositions.target).toBeLessThan(previewPositions.current);
     await expect(traitCard).not.toContainText(/承担\s*\d+\s*点|×\d|[+-]\s*\d+\s*步|[+-]\s*\d+\s*steps/i);
   }
-  await expect(allocationPanel.getByTestId("betrayal-damage-allocation-traits")).not.toContainText(
+  await expect(page.getByTestId("betrayal-damage-allocation-traits")).not.toContainText(
     /承担\s*\d+\s*点|×\d|[+-]\s*\d+\s*步|[+-]\s*\d+\s*steps/i,
   );
   await expect(
-    allocationPanel.getByTestId("betrayal-damage-allocation-confirm"),
+    page.getByTestId("betrayal-damage-allocation-confirm"),
   ).toBeEnabled();
   if (screenshotPath) {
     await saveScreenshot(page, screenshotPath);
   }
-  await allocationPanel.getByTestId("betrayal-damage-allocation-confirm").click();
+  await page.getByTestId("betrayal-damage-allocation-confirm").click();
   await expect(page.getByTestId("betrayal-damage-allocation-panel")).toHaveCount(0);
 }
 
@@ -890,6 +900,13 @@ function createRuntimeCore(): BetrayalCore {
 }
 
 async function confirmGroundNorthRoomPlacement(page: Page) {
+  await expect(page.getByTestId("betrayal-room-ground-north")).toHaveAccessibleName(
+    /未探索.*一层.*可探索/,
+    { timeout: 15000 },
+  );
+  await expect(page.getByTestId("betrayal-room-explore-target-ground-north")).toBeVisible({
+    timeout: 15000,
+  });
   await page.getByTestId("betrayal-room-ground-north").click();
   const placementPanel = page.getByTestId("betrayal-room-placement-panel");
   await expect(placementPanel).toBeVisible({ timeout: 30000 });
@@ -3233,7 +3250,7 @@ async function runDirectRollEventFullChain(
   );
   const discoveryDetail = page.getByTestId("betrayal-discovery-visible-detail");
   const discoveryDetailText = page.getByTestId("betrayal-discovery-detail");
-  await expect(discoveryDetail).toHaveCount(0);
+  await expect(discoveryDetail).toContainText("请按事件牌要求投掷");
   await expect(discoveryDetailText).toContainText("事件牌已公开");
   const eventRollStart = page.getByTestId("betrayal-event-roll-start");
   await expect(eventRollStart).toBeVisible();
@@ -3480,6 +3497,12 @@ async function runDirectRollEventFullChain(
   await dismissDiscoveryPanel(page);
   await expect(page.getByTestId("betrayal-board")).toBeVisible();
   await expect(page.getByTestId("betrayal-discovery-panel")).toHaveCount(0);
+  if (eventCase.postRollChoice) {
+    await expect(page.getByTestId("betrayal-event-choice-panel")).toBeVisible();
+    await page.getByTestId(`betrayal-room-${eventCase.postRollChoice.targetRoomId}`).click();
+    await expect.poll(async () => (await readCurrentCore(page)).currentExplorer.roomId)
+      .toBe(eventCase.postRollChoice.targetRoomId);
+  }
   await expect(page.getByTestId("betrayal-event-choice-panel")).toHaveCount(0);
   await eventCase.assertClosed?.(page);
   await saveScreenshot(
@@ -3574,12 +3597,13 @@ const directRollFullChainCases: DirectRollEventFullChainCase[] = [
     screenshotSlug: "嘎吱的木门-完整链路",
     traits: { knowledge: 4 },
     randomQueue: [0.99, 0.99, 0.99, 0.99],
-    expectedDetailTexts: ["放置到上层起始板块"],
+    expectedDetailTexts: ["放置到任意上层或地面层板块"],
     expectedDiceCount: "4",
     expectedSubtotal: "8",
+    postRollChoice: { targetRoomId: "hallway" },
     assertClosed: async (page) => {
       await expect(
-        page.getByTestId("betrayal-room-occupant-upper-landing-0"),
+        page.getByTestId("betrayal-room-occupant-hallway-0"),
       ).toBeVisible();
     },
   },
@@ -3984,6 +4008,8 @@ async function completeBetrayalScenarioFromRealEntry(page: Page) {
   );
   const readStartState = async () => {
     if (await openingStage.isVisible().catch(() => false)) return "opening";
+    if (!(await page.getByTestId("betrayal-character-select-screen").isVisible().catch(() => false))
+        && await page.getByTestId("betrayal-board").isVisible().catch(() => false)) return "playing";
     if (!(await characterConfirm.isVisible().catch(() => false))) return "waiting";
     if (!(await characterConfirm.isEnabled().catch(() => false))) return "waiting";
     const text = (await characterConfirm.textContent()) ?? "";
@@ -4004,9 +4030,11 @@ async function completeBetrayalScenarioFromRealEntry(page: Page) {
   }
   if (startState === "start") await characterConfirm.click();
 
-  await expect(openingStage).toBeVisible({ timeout: 30000 });
-  await page.getByTestId("betrayal-start-scenario-opening-continue").click();
-  await expect(openingStage).toHaveCount(0);
+  if (startState !== "playing") {
+    await expect(openingStage).toBeVisible({ timeout: 30000 });
+    await page.getByTestId("betrayal-start-scenario-opening-continue").click();
+    await expect(openingStage).toHaveCount(0);
+  }
   await expect(page.getByTestId("betrayal-board")).toBeVisible();
   await expect(page.getByTestId("betrayal-action-explore")).toHaveCount(0);
   await expect(page.getByTestId("betrayal-room-hallway")).toHaveAttribute(
@@ -4064,12 +4092,986 @@ async function injectCore(
 }
 
 test.describe("山屋惊魂事件牌真实页面选择承接", () => {
-  test.beforeEach(async ({ page, context }) => {
+  test.beforeEach(async ({ page, context }, testInfo) => {
     test.setTimeout(180000);
     await initBetrayalContext(context);
     await page.setViewportSize({ width: 1600, height: 900 });
     await warmBetrayalFrontend(context);
-    await startBetrayalScenarioFromRealEntry(page);
+    await startBetrayalScenarioFromRealEntry(page, testInfo.title.startsWith("镜中英雄") ? "1" : "0");
+  });
+
+  test("镜中正确破咒使用天使之羽后可进入胜利终局", async ({ context }) => {
+    const page = await context.newPage();
+    page.setDefaultTimeout(15000);
+    await startBetrayalScenarioFromRealEntry(page, '1');
+    const { core, trait, omen } = prepareMirrorCurseState(createMirrorCurseRepresentativeCore(), true);
+    core.currentExplorer.inventory.push({ id: 'angel-feather', name: '天使之羽', kind: 'item' });
+    core.currentExplorerInventory = [...core.currentExplorer.inventory];
+    core.turnStartInventoryCardIds = core.currentExplorer.inventory.map((card) => card.id);
+    await injectCore(page, core, '镜中天使之羽胜利代表态');
+    await page.getByTestId('betrayal-scenario-reader-close').click();
+    const intro = page.getByTestId('betrayal-turn-intro-skip');
+    if (await intro.isVisible()) await intro.click();
+    await page.getByTestId('betrayal-inventory-angel-feather').click();
+    await page.getByTestId('betrayal-inventory-roll-total-6').click();
+    await page.getByTestId('betrayal-action-use').click();
+    await expect.poll(async () => (await readCurrentCore(page)).nextNonCombatTraitRollTotalReplacement?.selectedTotal).toBe(6);
+    const panel = page.getByTestId('betrayal-mirror-haunt');
+    await panel.getByLabel('破咒属性').selectOption(trait);
+    await panel.getByLabel('破咒预兆').selectOption(omen.id);
+    await panel.getByRole('button', { name: '破咒' }).click();
+    const roll = page.getByTestId('betrayal-recent-roll-panel');
+    await expect(roll.getByTestId('betrayal-replaced-roll-notice')).toContainText('天使之羽');
+    await expect(roll.getByTestId('betrayal-house-dice-3d-group')).toHaveCount(0);
+    await expect(roll).toContainText('破咒成功');
+    await saveScreenshot(page, 'temp/betrayal-p3-mirror-feather-win.jpg');
+    await page.getByTestId('betrayal-exorcise-roll-continue').click();
+    await expect(page.getByTestId('betrayal-endgame-screen')).toBeVisible();
+  });
+
+  test("镜中破咒使用天使之羽后不显示或重投假骰", async ({ context }) => {
+    const page = await context.newPage();
+    page.setDefaultTimeout(15000);
+    await startBetrayalScenarioFromRealEntry(page, '1');
+    const { core, trait, omen } = prepareMirrorCurseState(createMirrorCurseRepresentativeCore(), true);
+    core.currentExplorer.inventory.push(
+      { id: 'angel-feather', name: '天使之羽', kind: 'item' },
+      { id: 'rope', name: '兔脚', kind: 'item' },
+    );
+    core.currentExplorerInventory = [...core.currentExplorer.inventory];
+    core.turnStartInventoryCardIds = core.currentExplorer.inventory.map((card) => card.id);
+    await injectCore(page, core, '镜中天使之羽代表态');
+    await page.getByTestId('betrayal-scenario-reader-close').click();
+    const intro = page.getByTestId('betrayal-turn-intro-skip');
+    if (await intro.isVisible()) await intro.click();
+    await page.getByTestId('betrayal-inventory-angel-feather').click();
+    await page.getByTestId('betrayal-inventory-roll-total-4').click();
+    await page.getByTestId('betrayal-action-use').click();
+    await expect.poll(async () => (await readCurrentCore(page)).nextNonCombatTraitRollTotalReplacement?.selectedTotal).toBe(4);
+    const panel = page.getByTestId('betrayal-mirror-haunt');
+    await panel.getByLabel('破咒属性').selectOption(trait);
+    await panel.getByLabel('破咒预兆').selectOption(omen.id);
+    await panel.getByRole('button', { name: '破咒' }).click();
+    const roll = page.getByTestId('betrayal-recent-roll-panel');
+    await expect(roll.getByTestId('betrayal-replaced-roll-notice')).toContainText('天使之羽');
+    await expect(roll.getByTestId('betrayal-house-dice-3d-group')).toHaveCount(0);
+    await expect(roll).not.toContainText('骰面合计');
+    expect((await readCurrentCore(page)).recentRoll?.totalWasReplaced).toBe(true);
+    await saveScreenshot(page, 'temp/betrayal-p3-mirror-feather-no-dice.jpg');
+    await expect(page.getByTestId('betrayal-roll-continue')).toBeEnabled();
+    await page.getByTestId('betrayal-roll-continue').click();
+  });
+
+  test("叛徒兔脚重投拍照后夺取本质", async ({ context }) => {
+    const page = await context.newPage();
+    page.setDefaultTimeout(15000);
+    await startBetrayalScenarioFromRealEntry(page, '1');
+    const core = createMagicCameraHauntRuntimeCore('1');
+    const explorers = [core.currentExplorer, ...core.otherExplorers];
+    core.currentExplorer = explorers.find((explorer) => explorer.playerId === '1')!;
+    core.otherExplorers = explorers.filter((explorer) => explorer.playerId !== '1')
+      .map((explorer) => explorer.playerId === '0' ? { ...explorer, roomId: 'hallway' } : explorer);
+    core.currentPlayer = '1';
+    core.activePlayerId = null;
+    core.currentExplorer.roomId = 'hallway';
+    core.currentExplorerRoomId = 'hallway';
+    core.activeRoomId = 'hallway';
+    core.scenarioRuntime.magicCamera!.heroEssencePlayerIds = ['0'];
+    core.scenarioRuntime.magicCamera!.capturedEssencePlayerIds = ['2'];
+    core.usedCardIdsThisTurn = [];
+    core.recommendedAction = 'use';
+    core.currentExplorer.inventory.push({ id: 'rope', name: '兔脚', kind: 'item' });
+    core.currentExplorerInventory = [...core.currentExplorer.inventory];
+    core.turnStartInventoryCardIds = core.currentExplorer.inventory.map((card) => card.id);
+    setCurrentExplorerVisibleTrait(core, 'speed', 3);
+    await injectCore(page, core, '相机拍照兔脚重投代表态');
+    const reader = page.getByTestId('betrayal-scenario-reader-close');
+    if (await reader.isVisible()) await reader.click();
+    const intro = page.getByTestId('betrayal-turn-intro-skip');
+    if (await intro.isVisible()) await intro.click();
+    await setHarnessRandomQueue(page, [0.99, 0.99, 0]);
+    await page.getByTestId('betrayal-action-use').click();
+    const roll = page.getByTestId('betrayal-recent-roll-panel');
+    await expect(roll).toContainText('拍照失败');
+    await waitForPhysicalDiceSettled(roll);
+    await page.getByTestId('betrayal-inventory-rope').click();
+    await page.getByTestId('betrayal-house-dice-reroll-target-2').click();
+    await setHarnessRandomQueue(page, [0.99]);
+    await page.getByTestId('betrayal-roll-modifier-confirm').click();
+    await expect.poll(async () => (await readCurrentCore(page)).scenarioRuntime.magicCamera?.capturedEssencePlayerIds).toContain('0');
+    await expect(roll).toContainText('夺取本质');
+    await saveScreenshot(page, 'temp/betrayal-p3-camera-photo-rabbit.jpg');
+  });
+
+  test("兔脚重投砸毁魔法相机后更新相机状态", async ({ context }) => {
+    const page = await context.newPage();
+    page.setDefaultTimeout(15000);
+    await startBetrayalScenarioFromRealEntry(page, '0');
+    const core = createMagicCameraHauntRuntimeCore('1');
+    const explorers = [core.currentExplorer, ...core.otherExplorers];
+    core.currentExplorer = explorers.find((explorer) => explorer.playerId === '0')!;
+    core.otherExplorers = explorers.filter((explorer) => explorer.playerId !== '0');
+    core.currentPlayer = '0';
+    core.activePlayerId = null;
+    core.currentExplorer.roomId = 'hallway';
+    core.activeRoomId = 'hallway';
+    core.currentExplorerRoomId = 'hallway';
+    core.otherExplorers = core.otherExplorers.map((explorer) => explorer.playerId === '1' ? { ...explorer, roomId: 'hallway' } : explorer);
+    const rabbit = { id: 'rope', name: '兔脚', kind: 'item' as const };
+    core.currentExplorer.inventory.push(rabbit);
+    core.currentExplorerInventory = [...core.currentExplorer.inventory];
+    core.turnStartInventoryCardIds = core.currentExplorer.inventory.map((card) => card.id);
+    setCurrentExplorerVisibleTrait(core, 'sanity', 3);
+    await injectCore(page, core, '相机作祟兔脚重投代表态');
+    const reader = page.getByTestId('betrayal-scenario-reader-close');
+    if (await reader.isVisible()) await reader.click();
+    const intro = page.getByTestId('betrayal-turn-intro-skip');
+    if (await intro.isVisible()) await intro.click();
+    await setHarnessRandomQueue(page, [0.99, 0.99, 0]);
+    await page.getByTestId('betrayal-action-use').click();
+    const roll = page.getByTestId('betrayal-recent-roll-panel');
+    await expect(roll).toContainText('摧毁失败');
+    await waitForPhysicalDiceSettled(roll);
+    await page.getByTestId('betrayal-inventory-rope').click();
+    await page.getByTestId('betrayal-house-dice-reroll-target-2').click();
+    await setHarnessRandomQueue(page, [0.99]);
+    await page.getByTestId('betrayal-roll-modifier-confirm').click();
+    await expect.poll(async () => (await readCurrentCore(page)).scenarioRuntime.magicCamera?.cameraDestroyed).toBe(true);
+    await expect(roll).toContainText('相机摧毁');
+    await saveScreenshot(page, 'temp/betrayal-p3-camera-smash-rabbit.jpg');
+  });
+
+  test("镜中破咒幸运硬币成功后先分配精神伤害", async ({ context }) => {
+    const page = await context.newPage();
+    page.setDefaultTimeout(15000);
+    await startBetrayalScenarioFromRealEntry(page, '1');
+    const { core, trait, omen } = prepareMirrorCurseState(createMirrorCurseRepresentativeCore(), true);
+    const track = core.currentExplorer.traitTracks[trait];
+    const position = track.values.findIndex((value) => value >= 4);
+    expect(position).toBeGreaterThanOrEqual(0);
+    track.position = position;
+    core.currentExplorer.traits[trait] = track.values[position]!;
+    core.currentExplorerTraits = { ...core.currentExplorer.traits };
+    const coin = { id: 'lucky-coin', name: '幸运硬币', kind: 'item' as const };
+    core.currentExplorer.inventory.push(coin);
+    core.currentExplorerInventory.push({ ...coin });
+    core.turnStartInventoryCardIds.push(coin.id);
+    await injectCore(page, core, '镜中破咒幸运硬币代表态');
+    await page.getByTestId('betrayal-scenario-reader-close').click();
+    const intro = page.getByTestId('betrayal-turn-intro-skip');
+    if (await intro.isVisible()) await intro.click();
+    const panel = page.getByTestId('betrayal-mirror-haunt');
+    await panel.getByLabel('破咒属性').selectOption(trait);
+    await panel.getByLabel('破咒预兆').selectOption(omen.id);
+    await setHarnessRandomQueue(page, [0.99, 0.99, ...Array(12).fill(0)]);
+    await panel.getByRole('button', { name: '破咒' }).click();
+    const roll = page.getByTestId('betrayal-recent-roll-panel');
+    await waitForPhysicalDiceSettled(roll);
+    const initialDice = (await readCurrentCore(page)).recentRoll?.dice ?? [];
+    expect(initialDice.length).toBeGreaterThanOrEqual(4);
+    expect(initialDice.reduce((sum, value) => sum + value, 0)).toBe(4);
+    await page.getByTestId('betrayal-inventory-lucky-coin').click();
+    await page.getByTestId('betrayal-house-dice-reroll-target-2').click();
+    await setHarnessRandomQueue(page, [0.99, ...Array(12).fill(0)]);
+    await page.getByTestId('betrayal-roll-modifier-confirm').click();
+    const allocation = page.getByTestId('betrayal-damage-allocation-panel');
+    await expect(allocation).toBeVisible();
+    const afterRoll = await readCurrentCore(page);
+    expect(afterRoll.phase).toBe('haunt');
+    const amount = afterRoll.pendingDamageAllocation?.amount ?? 0;
+    expect(amount).toBeGreaterThan(0);
+    for (let index = 0; index < amount; index += 1) {
+      await page.getByTestId('betrayal-damage-allocation-trait-knowledge-increase').click();
+    }
+    await saveScreenshot(page, 'temp/betrayal-p3-mirror-coin-damage.jpg');
+    await page.getByTestId('betrayal-damage-allocation-confirm').click();
+    await expect.poll(async () => (await readCurrentCore(page)).endgameResult?.outcome).toBe('survivors');
+  });
+
+  test("怪异的镜子破咒失败后兔脚重投可获胜", async ({ context }) => {
+    const page = await context.newPage();
+    page.setDefaultTimeout(15000);
+    await startBetrayalScenarioFromRealEntry(page, '1');
+    const { core, trait, omen } = prepareMirrorCurseState(createMirrorCurseRepresentativeCore(), true);
+    core.rooms = core.rooms.map((room) => room.id === core.currentExplorer.roomId
+      ? { ...room, markerTokens: [...(room.markerTokens ?? []), 'blessing'] } : room);
+    const rabbit = { id: 'rope', name: '兔脚', kind: 'item' as const };
+    core.currentExplorer.inventory.push(rabbit);
+    core.currentExplorerInventory.push({ ...rabbit });
+    core.turnStartInventoryCardIds.push(rabbit.id);
+    await injectCore(page, core, "镜中破咒兔脚代表态");
+    const reader = page.getByTestId('betrayal-scenario-reader-close');
+    await expect(reader).toBeVisible({ timeout: 15000 });
+    await reader.click();
+    const intro = page.getByTestId('betrayal-turn-intro-skip');
+    if (await intro.isVisible()) await intro.click();
+    const panel = page.getByTestId('betrayal-mirror-haunt');
+    await panel.getByLabel('破咒属性').selectOption(trait);
+    await panel.getByLabel('破咒预兆').selectOption(omen.id);
+    await setHarnessRandomQueue(page, [0.99, 0.99, ...Array(12).fill(0)]);
+    await panel.getByRole('button', { name: '破咒' }).click();
+    const roll = page.getByTestId('betrayal-recent-roll-panel');
+    await expect(roll).toBeVisible();
+    await waitForPhysicalDiceSettled(roll);
+    await expect(roll).toContainText('祝福');
+    const initialDice = (await readCurrentCore(page)).recentRoll?.dice ?? [];
+    expect(initialDice.length).toBeGreaterThanOrEqual(3);
+    expect(initialDice.slice(0, 3)).toEqual([2, 2, 0]);
+    expect(initialDice.reduce((sum, value) => sum + value, 0)).toBe(4);
+    await page.getByTestId('betrayal-inventory-rope').click();
+    await page.getByTestId('betrayal-house-dice-reroll-target-2').click();
+    await setHarnessRandomQueue(page, [0.99]);
+    await page.getByTestId('betrayal-roll-modifier-confirm').click();
+    await expect.poll(async () => (await readCurrentCore(page)).endgameResult?.outcome).toBe('survivors');
+    await expect(roll).toContainText('破咒成功');
+    await saveScreenshot(page, 'temp/betrayal-p3-mirror-rabbit-win.jpg');
+  });
+
+  test("秘密通道从杂物间跨楼层移动并支付障碍费用", async ({ page }) => {
+    const core = createRuntimeCore();
+    const closet = BETRAYAL_DISCOVERY_POOLS.roomDiscoveryByFloor.basement.find((room) => room.name === "杂物间")!;
+    core.rooms = core.rooms.map((room) => room.id === "basement-east"
+      ? { ...room, name: closet.name, hint: closet.hint, tags: closet.tags, visualId: closet.visualId, doorways: closet.doorways, discoveryEffect: closet.discoveryEffect, state: "discovered", markerTokens: ["secretPassage", "obstacle"] }
+      : room.id === "entrance-hall" ? { ...room, markerTokens: ["secretPassage"] } : room);
+    core.currentExplorer = { ...core.currentExplorer, roomId: "basement-east" };
+    core.activeRoomId = "basement-east";
+    core.movesRemaining = 3;
+    await injectCore(page, core, "秘密通道双标记代表态");
+    await expect(page.getByTestId("betrayal-room-marker-basement-east-secret-passage")).toHaveAttribute("data-three-marker-ready", "");
+    await page.getByTestId("betrayal-room-floor-up").click();
+    const destination = page.getByTestId("betrayal-room-entrance-hall");
+    await expect(destination).toHaveAttribute("data-direct-target", "true");
+    await destination.click();
+    await expect.poll(async () => (await readCurrentCore(page)).currentExplorer.roomId).toBe("entrance-hall");
+    expect((await readCurrentCore(page)).movesRemaining).toBe(1);
+    await saveScreenshot(page, "temp/betrayal-p2-secret-passage-cross-floor.jpg");
+  });
+
+  test("秘密通道在同楼层不相邻房间间移动", async ({ page }) => {
+    const core = createRuntimeCore();
+    const closet = BETRAYAL_DISCOVERY_POOLS.roomDiscoveryByFloor.basement.find((room) => room.name === "杂物间")!;
+    const crawlspace = BETRAYAL_DISCOVERY_POOLS.roomDiscoveryByFloor.basement.find((room) => room.name === "爬行空间")!;
+    core.rooms = core.rooms.map((room) => room.id === "basement-east"
+      ? { ...room, name: closet.name, hint: closet.hint, tags: closet.tags, visualId: closet.visualId, doorways: closet.doorways, discoveryEffect: closet.discoveryEffect, state: "discovered", markerTokens: ["secretPassage", "obstacle"] }
+      : room.id === "basement-south"
+        ? { ...room, name: crawlspace.name, hint: crawlspace.hint, tags: crawlspace.tags, visualId: crawlspace.visualId, doorways: crawlspace.doorways, state: "discovered", markerTokens: ["secretPassage"] }
+        : room);
+    core.currentExplorer = { ...core.currentExplorer, roomId: "basement-east" };
+    core.activeRoomId = "basement-east";
+    core.movesRemaining = 3;
+    await injectCore(page, core, "同楼层秘密通道代表态");
+    const destination = page.getByTestId("betrayal-room-basement-south");
+    await expect(destination).toHaveAttribute("data-direct-target", "true");
+    await destination.click();
+    await expect.poll(async () => (await readCurrentCore(page)).currentExplorer.roomId).toBe("basement-south");
+    expect((await readCurrentCore(page)).movesRemaining).toBe(1);
+    await saveScreenshot(page, "temp/betrayal-p2-secret-passage-same-floor.jpg");
+  });
+
+  test("怪异的镜子从事件牌触发 7 号作祟", async ({ page, context, browser, baseURL }) => {
+    test.setTimeout(420000);
+    const core = createRuntimeCore();
+    core.drawOrder = ["event"];
+    core.eventOrder = [eventByName("怪异的镜子"), eventByName("断手")];
+    core.deckCounts.event = 2;
+    pinGroundNorthToEventRoom(core);
+    core.currentExplorer = { ...core.currentExplorer, inventory: BETRAYAL_DISCOVERY_POOLS.possessions.omen.slice(0, 4) };
+    core.currentExplorerInventory = [...core.currentExplorer.inventory];
+    await injectCore(page, core, "怪异的镜子触发代表态");
+    await page.getByTestId("betrayal-room-hallway").click();
+    await confirmGroundNorthRoomPlacement(page);
+    const eventChoice = page.getByTestId("betrayal-event-choice-panel");
+    await expect(eventChoice).toHaveAttribute("aria-label", "怪异的镜子");
+    await setHarnessRandomQueue(page, [0.99, 0.99, 0.99, 0.99]);
+    await page.getByTestId("betrayal-event-choice-confirm").click();
+    const rollPanel = page.getByTestId("betrayal-discovery-panel").getByTestId("betrayal-recent-roll-panel");
+    await expect(rollPanel).toBeVisible();
+    await waitForPhysicalDiceSettled(rollPanel);
+    await finalizePendingEventRollForAllPlayers(page, "怪异的镜子作祟检定确认");
+    const triggered = await readCurrentCore(page);
+    expect(triggered.scenarioRuntime.hauntCardNumber).toBe(7);
+    expect(triggered.scenarioRuntime.uponReflection?.secretCombination).toBeTruthy();
+    await saveScreenshot(page, "temp/betrayal-p3-mirror-trigger.jpg");
+
+    await page.close();
+    const hintPage = await context.newPage();
+    await startBetrayalScenarioFromRealEntry(hintPage);
+    // 代表态准备：用正式确认命令完成原快照中尚未收口的牌面队列。
+    const settled = acknowledgePendingCardResolutions(triggered);
+    const explorers = [settled.currentExplorer, ...settled.otherExplorers];
+    const revealer = explorers.find((explorer) => explorer.playerId === "0")!;
+    const hintTurn = {
+      ...settled,
+      currentPlayer: "0",
+      activePlayerId: "0",
+      currentExplorer: revealer,
+      otherExplorers: explorers.filter((explorer) => explorer.playerId !== "0"),
+      activeRoomId: revealer.roomId,
+      currentExplorerTraits: { ...revealer.traits },
+      currentExplorerInventory: [...revealer.inventory],
+      turnEndedByDiscovery: false,
+    };
+    await injectCore(hintPage, hintTurn, "作祟后揭秘者提示回合代表态");
+    const returnToBoard = hintPage.getByRole("button", { name: "返回牌桌" });
+    const mirrorPanel = hintPage.getByTestId("betrayal-mirror-haunt");
+    await expect.poll(async () => await returnToBoard.isVisible() || await mirrorPanel.isVisible(), { timeout: 15000 }).toBe(true);
+    if (await returnToBoard.isVisible()) await returnToBoard.click();
+    await expect(mirrorPanel.getByTestId("betrayal-mirror-secret")).toBeVisible();
+    await mirrorPanel.getByLabel("镜中提示事件牌").selectOption("断手");
+    await mirrorPanel.getByLabel("镜中提示目标").selectOption("1");
+    await mirrorPanel.getByRole("button", { name: "给予镜中提示" }).click();
+    await expect.poll(async () => (await readCurrentCore(hintPage)).scenarioRuntime.uponReflection?.hintedEvents.length).toBe(1);
+    expect((await readCurrentCore(hintPage)).scenarioRuntime.uponReflection?.hintedEvents[0]).toMatchObject({ eventName: "断手", targetPlayerId: "1" });
+    await expect(mirrorPanel.getByRole("status")).toContainText("本回合提示已给出");
+    await saveScreenshot(hintPage, "temp/betrayal-p3-mirror-hint.jpg");
+    await hintPage.close();
+    await verifyMirrorOnlinePrivacy(browser, baseURL, hintTurn);
+  });
+
+  test("镜中怪物平手移动与神志攻击代表态", async ({ page }) => {
+    const initial = createRuntimeCore();
+    initial.drawOrder = ["event"];
+    initial.eventOrder = [eventByName("怪异的镜子"), eventByName("断手")];
+    initial.deckCounts.event = 2;
+    pinGroundNorthToEventRoom(initial);
+    initial.currentExplorer = { ...initial.currentExplorer, inventory: BETRAYAL_DISCOVERY_POOLS.possessions.omen.slice(0, 4) };
+    initial.currentExplorerInventory = [...initial.currentExplorer.inventory];
+    let core = applyBetrayalCommand(initial, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'hallway' });
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.EXPLORE_ROOM, '0', { roomId: 'ground-north' });
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_EVENT_CHOICE, '0', { accept: true }, 100, createBetrayalScriptedRandom(3, 3, 2, 2));
+    core = acknowledgePendingCardResolutions(core);
+    const explorers = [core.currentExplorer, ...core.otherExplorers];
+    const revealer = explorers.find((explorer) => explorer.playerId === '0')!;
+    core = { ...core, currentPlayer: '0', activePlayerId: '0', currentExplorer: revealer,
+      otherExplorers: explorers.filter((explorer) => explorer.playerId !== '0'), activeRoomId: revealer.roomId,
+      currentExplorerTraits: { ...revealer.traits }, currentExplorerInventory: [...revealer.inventory], turnEndedByDiscovery: false };
+    await verifyMirrorMonsterTieAndAttack(page, core, injectCore, readCurrentCore);
+  });
+
+  for (const correct of [false, true]) {
+    test(`镜中英雄${correct ? "正确组合破咒获胜" : "错误组合只得到否定反馈"}代表态`, async ({ page }) => {
+      test.setTimeout(240000);
+      const core = createMirrorCurseRepresentativeCore();
+      await verifyMirrorCurse(page, core, correct, injectCore, readCurrentCore);
+    });
+  }
+
+  test("镜中怪物击倒最后英雄后作祟获胜代表态", async ({ page }) => {
+    test.setTimeout(180000);
+    await verifyMirrorDefeat(page, createMirrorCurseRepresentativeCore(), injectCore, readCurrentCore);
+  });
+
+  test('镜中怪物击倒英雄后头骨可用兔脚重投', async ({ context }) => {
+    test.setTimeout(180000);
+    const page = await context.newPage();
+    await startBetrayalScenarioFromRealEntry(page, '1');
+    const prepared = prepareMirrorDefeatState(createMirrorCurseRepresentativeCore());
+    let core = prepared.core;
+    const monster = prepared.monster;
+    const hero = core.otherExplorers.find((explorer) => explorer.playerId === '1')!;
+    hero.traitTracks.knowledge = { ...hero.traitTracks.knowledge, values: Array(16).fill(4), position: 14,
+      startPosition: 14, criticalPosition: 0, skullPosition: -1, maxPosition: 15 };
+    hero.traits.knowledge = 4;
+    hero.traitTracks.sanity = { ...hero.traitTracks.sanity, values: [1], position: 0,
+      startPosition: 0, criticalPosition: 0, skullPosition: -1, maxPosition: 0 };
+    hero.traits.sanity = 1;
+    hero.inventory = [
+      { id: 'skull', name: '头骨', kind: 'omen' }, { id: 'rope', name: '兔脚', kind: 'item' },
+    ];
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MONSTER_ATTACK_HERO, '0',
+      { monsterId: monster.id, targetPlayerId: '1' }, 100, createBetrayalScriptedRandom(3, 1, 1, 1, 1, 1, 1));
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.ACKNOWLEDGE_RECENT_ROLL, '0', {});
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.RESOLVE_DAMAGE_ALLOCATION, '1',
+      { traits: ['sanity', 'knowledge'] }, 101, createBetrayalScriptedRandom(3, 1, 1));
+    core.seatControllers['1'] = { type: 'human' };
+    expect(core.endgameResult).toBeNull();
+    expect(core.recentRoll?.kind).toBe('deathPrevention');
+    await injectCore(page, core, '镜中怪物攻击后头骨失败待重投代表态');
+    const reader = page.getByTestId('betrayal-scenario-reader-close');
+    if (await reader.isVisible()) await reader.click();
+    const roll = page.getByTestId('betrayal-recent-roll-panel');
+    await expect(roll).toBeVisible();
+    await waitForPhysicalDiceSettled(roll);
+    await saveScreenshot(page, 'temp/betrayal-p3-mirror-monster-skull-before.jpg');
+    await page.getByTestId('betrayal-inventory-rope').click();
+    await page.getByTestId('betrayal-house-dice-reroll-target-1').click();
+    await setHarnessRandomQueue(page, [0.99]);
+    await page.getByTestId('betrayal-roll-modifier-confirm').click();
+    await expect.poll(async () => (await readCurrentCore(page)).scenarioRuntime.deadExplorerPlayerIds.includes('1')).toBe(false);
+    await expect(page.getByTestId('betrayal-endgame-screen')).toHaveCount(0);
+    await saveScreenshot(page, 'temp/betrayal-p3-mirror-monster-skull-saved.jpg');
+    await page.getByTestId('betrayal-roll-continue').click();
+    await expect.poll(async () => (await readCurrentCore(page)).recentRoll).toBeNull();
+    expect((await readCurrentCore(page)).endgameResult).toBeNull();
+  });
+
+  test("镜中正式在线最后英雄死亡代表态", async ({ page, browser, baseURL }) => {
+    test.setTimeout(420000);
+    await page.close();
+    await verifyMirrorOnlinePrivacy(browser, baseURL, createMirrorCurseRepresentativeCore(), 'defeat');
+  });
+
+  test("镜中英雄发现事件房间不抽牌且继续回合代表态", async ({ page }) => {
+    await verifyMirrorEventRoom(page, createMirrorCurseRepresentativeCore(), injectCore, readCurrentCore);
+  });
+
+  test("赤红杰克最后英雄被一罐器官击败后进入叛徒终局", async ({ page }) => {
+    test.setTimeout(60000);
+    const core = createRuntimeCore();
+    core.phase = 'haunt';
+    core.scenarioRuntime.hauntTriggered = true;
+    core.scenarioRuntime.hauntCardNumber = 1;
+    core.scenarioRuntime.hauntScenarioCardId = 'crimson-jack-returns';
+    core.scenarioRuntime.traitorPlayerId = '2';
+    core.scenarioRuntime.deadExplorerPlayerIds = ['1'];
+    for (const trait of ['might', 'sanity'] as const) {
+      core.currentExplorer.traitTracks[trait] = { trackId: `event-death-${trait}`, values: [1], position: 0,
+        startPosition: 0, criticalPosition: 0, skullPosition: -1, maxPosition: 0 };
+      core.currentExplorer.traits[trait] = 1;
+    }
+    core.currentExplorerTraits = { ...core.currentExplorer.traits };
+    const event = eventByName("一罐器官");
+    core.eventOrder = [event];
+    core.deckCounts.event = 1;
+    core.latestDiscovery = { kind: 'event', title: event.name, summary: '等待神志检定', detail: '神志检定：等待投骰', tone: 'accent' };
+    core.latestDiscoveryOwnerPlayerId = '0';
+    core.pendingEventRollStart = { playerId: '0', roomId: core.currentExplorer.roomId, sourceTitle: event.name, eventDescription: event.description };
+    core.pendingEventRollResolution = null;
+    core.recentRoll = null;
+    await injectCore(page, core, "赤红杰克事件死亡代表态");
+    await setHarnessRandomQueue(page, [0]);
+    await page.getByTestId("betrayal-event-roll-start").click({ timeout: 10000 });
+    await waitForPhysicalDiceSettled(page.getByTestId("betrayal-recent-roll-panel"));
+    await page.getByTestId("betrayal-discovery-continue").click({ timeout: 10000 });
+    await expect.poll(async () => (await readCurrentCore(page)).endgameResult?.outcome).toBe('traitor');
+    const endgame = page.getByTestId("betrayal-endgame-screen");
+    await expect(endgame).toBeVisible();
+    await saveScreenshot(page, "temp/betrayal-p3-jack-event-defeat.jpg");
+  });
+
+  for (const eventName of ["一罐器官", "不可能的房间"] as const) {
+    test(`${eventName}成功分支遇到空物品牌堆时提示并继续`, async ({ page }) => {
+      test.setTimeout(60000);
+      const core = createRuntimeCore();
+      core.drawOrder = ["event"];
+      core.eventOrder = [eventByName(eventName)];
+      core.deckCounts.event = 1;
+      core.possessionOrderByKind.item = [];
+      core.deckCounts.item = 0;
+      pinGroundNorthToEventRoom(core);
+      let ready = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'hallway' });
+      ready = applyBetrayalCommand(ready, BETRAYAL_COMMANDS.EXPLORE_ROOM, '0', { roomId: 'ground-north' }, 100,
+        createBetrayalScriptedRandom(3, 3, 3, 3, 3, 3));
+      await injectCore(page, ready, `${eventName}物品牌堆耗尽代表态`);
+      await expect.poll(async () => (await readCurrentCore(page)).latestDiscovery?.detail).toContain("物品牌堆已空");
+      await expect(page.getByTestId("betrayal-discovery-panel")).toContainText("物品牌堆已空");
+      expect((await readCurrentCore(page)).deckCounts.item).toBe(0);
+      await saveScreenshot(page, `temp/betrayal-p3-empty-item-${eventName}.jpg`);
+      await page.getByRole("button", { name: "返回牌桌" }).click({ timeout: 10000 });
+      await expect(page.getByTestId("betrayal-discovery-panel")).toHaveCount(0);
+    });
+  }
+
+  for (const scenario of ['顽石', '援手'] as const) test(`${scenario}作祟断手伤害后头骨可用兔脚救回`, async ({ page }) => {
+    test.setTimeout(90000);
+    const initial = createRuntimeCore();
+    initial.phase = 'haunt';
+    initial.scenarioRuntime.hauntTriggered = true;
+    initial.scenarioRuntime.hauntCardNumber = scenario === '顽石' ? 5 : 12;
+    initial.scenarioRuntime.traitorPlayerId = null;
+    initial.scenarioRuntime.deadExplorerPlayerIds = scenario === '顽石' ? ['1', '2'] : ['2'];
+    if (scenario === '援手') {
+      const helping = createHelpingHandsHauntCore();
+      initial.scenarioRuntime.hauntScenarioCardId = helping.scenarioRuntime.hauntScenarioCardId;
+      initial.scenarioRuntime.helpingHands = helping.scenarioRuntime.helpingHands;
+      initial.otherExplorers.find((explorer) => explorer.playerId === '1')!.inventory = [
+        { id: 'strange-amulet', name: '奇异护符', kind: 'item' },
+      ];
+    }
+    initial.currentExplorer.traitTracks.might = { trackId: 'stone-hand-might', values: [1], position: 0,
+      startPosition: 0, criticalPosition: 0, skullPosition: -1, maxPosition: 0 };
+    initial.currentExplorer.traits.might = 1;
+    initial.currentExplorerTraits = { ...initial.currentExplorer.traits };
+    initial.currentExplorer.inventory = [
+      { id: 'armor', name: '盔甲', kind: 'omen' },
+      { id: 'skull', name: '头骨', kind: 'omen' }, { id: 'rope', name: '兔脚', kind: 'item' },
+    ];
+    initial.currentExplorerInventory = [...initial.currentExplorer.inventory];
+    initial.turnStartInventoryCardIds = initial.currentExplorer.inventory.map((card) => card.id);
+    initial.drawOrder = ['event'];
+    initial.eventOrder = [eventByName('断手')];
+    initial.deckCounts.event = 1;
+    pinGroundNorthToEventRoom(initial);
+    let core = applyBetrayalCommand(initial, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'hallway' });
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.EXPLORE_ROOM, '0', { roomId: 'ground-north' });
+    await injectCore(page, core, `${scenario}作祟断手事件代表态`);
+    await page.getByTestId('betrayal-event-choice-confirm').click();
+    await setHarnessRandomQueue(page, [0.99, 0, 0]);
+    await resolveVisibleDamageAllocation(page, ['might']);
+    const discoveryContinue = page.getByTestId('betrayal-discovery-continue');
+    if (await discoveryContinue.isVisible()) await discoveryContinue.click();
+    const roll = page.getByTestId('betrayal-recent-roll-panel');
+    await expect(roll).toBeVisible();
+    await waitForPhysicalDiceSettled(roll);
+    expect((await readCurrentCore(page)).endgameResult).toBeNull();
+    await saveScreenshot(page, `temp/betrayal-p3-${scenario === '顽石' ? 'stone' : 'helping'}-hand-skull-before.jpg`);
+    await page.getByTestId('betrayal-inventory-rope').click();
+    await page.getByTestId('betrayal-house-dice-reroll-target-1').click();
+    await setHarnessRandomQueue(page, [0.99]);
+    await page.getByTestId('betrayal-roll-modifier-confirm').click();
+    await expect.poll(async () => (await readCurrentCore(page)).scenarioRuntime.deadExplorerPlayerIds.includes('0')).toBe(false);
+    await saveScreenshot(page, `temp/betrayal-p3-${scenario === '顽石' ? 'stone' : 'helping'}-hand-skull-saved.jpg`);
+    await page.getByTestId('betrayal-roll-continue').click();
+    await expect.poll(async () => (await readCurrentCore(page)).recentRoll).toBeNull();
+    expect((await readCurrentCore(page)).endgameResult).toBeNull();
+  });
+
+  test('炸药多目标先处理头骨重投再结算下一人伤害', async ({ page }) => {
+    test.setTimeout(90000);
+    page.setDefaultTimeout(15000);
+    let core = createHelpingHandsHauntCore();
+    const explorers = [core.currentExplorer, ...core.otherExplorers];
+    core.currentPlayer = '0';
+    core.currentExplorer = explorers.find((explorer) => explorer.playerId === '0')!;
+    core.otherExplorers = explorers.filter((explorer) => explorer.playerId !== '0');
+    core.currentExplorer.roomId = 'hallway';
+    core.activeRoomId = 'hallway';
+    core.scenarioRuntime.deadExplorerPlayerIds = ['2'];
+    const other = core.otherExplorers.find((explorer) => explorer.playerId === '1')!;
+    other.roomId = 'hallway';
+    core.currentExplorer.inventory = [
+      { id: 'dynamite', name: '炸药', kind: 'item' }, { id: 'skull', name: '头骨', kind: 'omen' },
+      { id: 'rope', name: '兔脚', kind: 'item' },
+    ];
+    core.currentExplorerInventory = [...core.currentExplorer.inventory];
+    core.turnStartInventoryCardIds = core.currentExplorer.inventory.map((card) => card.id);
+    other.inventory = [{ id: 'strange-amulet', name: '奇异护符', kind: 'item' }];
+    for (const explorer of [core.currentExplorer, other]) {
+      explorer.traitTracks.speed = { ...explorer.traitTracks.speed, values: [1], position: 0,
+        startPosition: 0, criticalPosition: 0, skullPosition: -1, maxPosition: 0 };
+      explorer.traits.speed = 1;
+      const values = explorer.playerId === '0' ? [1, 2, 3, 4] : [1, 2, 3, 4, 5, 6];
+      explorer.traitTracks.might = { ...explorer.traitTracks.might, values, position: values.length - 1,
+        startPosition: values.length - 1, criticalPosition: 0, skullPosition: -1, maxPosition: values.length - 1 };
+      explorer.traits.might = values.at(-1)!;
+    }
+    core.currentExplorerTraits = { ...core.currentExplorer.traits };
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.HAUNT_ATTACK, '0',
+      { target: 'dynamite-room', weaponCardId: 'dynamite', targetRoomId: 'hallway' },
+      100, createBetrayalScriptedRandom(1, 1));
+    core.seatControllers = {
+      ...core.seatControllers,
+      '0': { type: 'human' },
+      '1': { type: 'local-ai', minimumActionDelayMs: 0 },
+    };
+    await injectCore(page, core, '炸药双目标伤害队列代表态');
+    const intro = page.getByTestId('betrayal-turn-intro-skip');
+    if (await intro.isVisible()) {
+      await intro.click();
+    }
+    await expect(intro).toBeHidden();
+    const reader = page.getByTestId('betrayal-scenario-reader-close');
+    if (await reader.isVisible()) await reader.click();
+    await setHarnessRandomQueue(page, [0.99, 0, 0]);
+    await resolveVisibleDamageAllocation(page, ['might', 'might', 'might', 'might']);
+    const roll = page.getByTestId('betrayal-recent-roll-panel');
+    await expect(roll).toBeVisible();
+    await waitForPhysicalDiceSettled(roll);
+    expect((await readCurrentCore(page)).endgameResult).toBeNull();
+    await saveScreenshot(page, 'temp/betrayal-p3-dynamite-queue-skull.jpg');
+    await page.getByTestId('betrayal-inventory-rope').click();
+    await page.getByTestId('betrayal-house-dice-reroll-target-1').click();
+    await setHarnessRandomQueue(page, [0.99]);
+    await page.getByTestId('betrayal-roll-modifier-confirm').click();
+    await expect.poll(async () => {
+      const recentRoll = (await readCurrentCore(page)).recentRoll;
+      return { die: recentRoll?.dice[1], nextPlayer: recentRoll?.deathPrevention?.queuedDamageAllocation?.playerId };
+    }).toEqual({ die: 2, nextPlayer: '1' });
+    await page.getByTestId('betrayal-roll-continue').click();
+    await expect.poll(async () => (await readCurrentCore(page)).otherExplorers
+      .find((explorer) => explorer.playerId === '1')!.traitTracks.might.position, { timeout: 30000 }).toBeLessThan(5);
+    await expect.poll(async () => (await readCurrentCore(page)).pendingDamageAllocation, { timeout: 30000 }).toBeNull();
+    const settled = await readCurrentCore(page);
+    expect(settled.scenarioRuntime.deadExplorerPlayerIds).not.toContain('0');
+    expect(settled.otherExplorers.find((explorer) => explorer.playerId === '1')!.traitTracks.might.position).toBeLessThan(5);
+    expect(settled.endgameResult).toBeNull();
+    await saveScreenshot(page, 'temp/betrayal-p3-dynamite-queue-settled.jpg');
+  });
+
+  test('木乃伊叛徒头骨失败后兔脚重投不会产生杰克之灵', async ({ context, page: initialPage }) => {
+    test.setTimeout(90000);
+    await initialPage.close();
+    const page = await context.newPage();
+    page.setDefaultTimeout(15000);
+    await startBetrayalScenarioFromRealEntry(page, '2');
+    const core = createFirstScenarioHauntCore();
+    const traitorId = core.scenarioRuntime.traitorPlayerId!;
+    expect(traitorId).toBe('2');
+    const traitor = [core.currentExplorer, ...core.otherExplorers].find((explorer) => explorer.playerId === traitorId)!;
+    traitor.inventory = [{ id: 'skull', name: '头骨', kind: 'omen' }, { id: 'rope', name: '兔脚', kind: 'item' }];
+    traitor.traitTracks.might = { ...traitor.traitTracks.might, values: [1], position: 0,
+      startPosition: 0, criticalPosition: 0, skullPosition: -1, maxPosition: 0 };
+    traitor.traits.might = 1;
+    core.pendingDamageAllocation = createPendingDamageAllocation({ id: 'mummy-traitor-skull', explorer: traitor,
+      sourceTitle: '事件伤害', damageKind: 'physical', amount: 1, allowSkull: true });
+    core.activePlayerId = traitorId;
+    core.seatControllers = { ...core.seatControllers, [traitorId]: { type: 'human' } };
+    await injectCore(page, core, '木乃伊叛徒待分配伤害代表态');
+    const intro = page.getByTestId('betrayal-turn-intro-skip');
+    if (await intro.isVisible()) await intro.click();
+    await expect(intro).toBeHidden();
+    const reader = page.getByTestId('betrayal-scenario-reader-close');
+    if (await reader.isVisible()) await reader.click();
+    await setHarnessRandomQueue(page, [0.99, 0, 0]);
+    await resolveVisibleDamageAllocation(page, ['might']);
+    const roll = page.getByTestId('betrayal-recent-roll-panel');
+    await expect(roll).toBeVisible();
+    await waitForPhysicalDiceSettled(roll);
+    await page.getByTestId('betrayal-inventory-rope').click();
+    await page.getByTestId('betrayal-house-dice-reroll-target-0').click();
+    await setHarnessRandomQueue(page, [0]);
+    await page.getByTestId('betrayal-roll-modifier-confirm').click();
+    await expect.poll(async () => (await readCurrentCore(page)).recentRoll?.dice[0]).toBe(0);
+    const result = await readCurrentCore(page);
+    expect(result.scenarioRuntime.deadExplorerPlayerIds).toContain(traitorId);
+    expect(result.scenarioRuntime.jackSpiritReleased).toBe(false);
+    expect(result.recentRoll?.kind).toBe('deathPrevention');
+    await page.waitForTimeout(2000);
+    const awaitingConfirmation = await readCurrentCore(page);
+    expect(awaitingConfirmation.activePlayerId).toBe(traitorId);
+    expect(awaitingConfirmation.recentRoll?.kind).toBe('deathPrevention');
+    expect(awaitingConfirmation.recentRoll?.acknowledgedPlayerIds ?? []).not.toContain(traitorId);
+    await saveScreenshot(page, 'temp/betrayal-p4-mummy-skull-before-confirm.jpg');
+    await page.getByTestId('betrayal-roll-continue').click();
+    await expect.poll(async () => (await readCurrentCore(page)).recentRoll).toBeNull();
+    const confirmed = await readCurrentCore(page);
+    expect(confirmed.scenarioRuntime.deadExplorerPlayerIds).toContain(traitorId);
+    expect(confirmed.scenarioRuntime.jackSpiritReleased).toBe(false);
+    await saveScreenshot(page, 'temp/betrayal-p4-mummy-skull-confirmed.jpg');
+  });
+
+  test("断手物品牌堆耗尽时提示并继续伤害结算", async ({ page }) => {
+    const core = createRuntimeCore();
+    core.drawOrder = ["event"];
+    core.eventOrder = [eventByName("断手")];
+    core.deckCounts.event = 1;
+    core.possessionOrderByKind.item = [];
+    core.deckCounts.item = 0;
+    pinGroundNorthToEventRoom(core);
+    await injectCore(page, core, "断手物品牌堆耗尽代表态");
+    await page.getByTestId("betrayal-room-hallway").click();
+    await confirmGroundNorthRoomPlacement(page);
+    await expect(page.getByTestId("betrayal-event-choice-panel")).toHaveAttribute("aria-label", "断手");
+    await page.getByTestId("betrayal-event-choice-confirm").click();
+    await expect.poll(async () => (await readCurrentCore(page)).latestDiscovery?.detail).toContain("物品牌堆已空");
+    await expect(page.getByTestId("betrayal-discovery-panel")).toContainText("物品牌堆已空");
+    expect((await readCurrentCore(page)).pendingDamageAllocation).toMatchObject({ sourceTitle: "断手", originalAmount: 2 });
+    await saveScreenshot(page, "temp/betrayal-p3-empty-item-hand.jpg");
+  });
+
+  test("游魂拒绝埋葬并检定成功时空物品牌堆可继续", async ({ page }) => {
+    test.setTimeout(60000);
+    const initial = createRuntimeCore();
+    initial.drawOrder = ["event"];
+    initial.eventOrder = [eventByName("游魂")];
+    initial.deckCounts.event = 1;
+    initial.possessionOrderByKind.item = [];
+    initial.deckCounts.item = 0;
+    initial.currentExplorer.inventory = [];
+    initial.currentExplorerInventory = [];
+    pinGroundNorthToEventRoom(initial);
+    let core = applyBetrayalCommand(initial, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'hallway' });
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.EXPLORE_ROOM, '0', { roomId: 'ground-north' });
+    await injectCore(page, core, "游魂空物品牌堆代表态");
+    await setHarnessRandomQueue(page, [0.99, 0.99, 0.99, 0.99, 0.99]);
+    await page.getByTestId("betrayal-event-choice-decline").click();
+    await waitForPhysicalDiceSettled(page.getByTestId("betrayal-recent-roll-panel"));
+    await page.getByTestId("betrayal-discovery-continue").click({ timeout: 10000 });
+    await expect.poll(async () => (await readCurrentCore(page)).latestDiscovery?.detail).toContain("物品牌堆已空");
+    const result = await readCurrentCore(page);
+    expect(result.deckCounts.item).toBe(0);
+    expect(result.currentExplorer.inventory).toHaveLength(0);
+    await saveScreenshot(page, "temp/betrayal-p3-ghost-empty-item.jpg");
+  });
+
+  for (const eventName of ["轮到约拿了", "游魂"] as const) {
+    test(`${eventName}选择物品后显示弃置或埋葬结果`, async ({ page }) => {
+      test.setTimeout(60000);
+      const initial = createRuntimeCore();
+      initial.drawOrder = ["event"];
+      initial.eventOrder = [eventByName(eventName)];
+      initial.deckCounts.event = 1;
+      initial.possessionOrderByKind.item = initial.possessionOrderByKind.item.filter((card) => card.id !== "radio");
+      initial.deckCounts.item = initial.possessionOrderByKind.item.length;
+      const beforeCount = initial.deckCounts.item;
+      initial.currentExplorer.inventory = [{ id: "radio", name: "头戴耳机", kind: "item" }];
+      initial.currentExplorerInventory = [...initial.currentExplorer.inventory];
+      pinGroundNorthToEventRoom(initial);
+      let core = applyBetrayalCommand(initial, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'hallway' });
+      core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.EXPLORE_ROOM, '0', { roomId: 'ground-north' });
+      await injectCore(page, core, `${eventName}选择物品代表态`);
+      await page.getByTestId("betrayal-event-choice-card-radio").click();
+      if (eventName === "游魂") await page.getByTestId("betrayal-event-choice-trait-might").click();
+      await page.getByTestId("betrayal-event-choice-confirm").click();
+      await expect.poll(async () => (await readCurrentCore(page)).pendingEventChoice).toBeNull();
+      const expectedVerb = eventName === "游魂" ? "埋葬" : "弃置";
+      await expect.poll(async () => (await readCurrentCore(page)).latestDiscovery?.detail).toContain(`${expectedVerb}头戴耳机`);
+      const result = await readCurrentCore(page);
+      expect(result.currentExplorer.inventory.some((card) => card.id === "radio")).toBe(false);
+      expect(result.deckCounts.item).toBe(beforeCount + (eventName === "游魂" ? 1 : 0));
+      if (eventName === "游魂") expect(result.possessionOrderByKind.item.at(-1)?.id).toBe("radio");
+      await saveScreenshot(page, `temp/betrayal-p3-${eventName}-item-feedback.jpg`);
+    });
+
+    test(`${eventName}没有合格物品时提示并可继续`, async ({ page }) => {
+      const initial = createRuntimeCore();
+      initial.drawOrder = ["event"];
+      initial.eventOrder = [eventByName(eventName)];
+      initial.deckCounts.event = 1;
+      initial.currentExplorer.inventory = eventName === "轮到约拿了" ? [{ id: "hunting-knife", name: "砍刀", kind: "item" }] : [];
+      initial.currentExplorerInventory = [...initial.currentExplorer.inventory];
+      pinGroundNorthToEventRoom(initial);
+      let core = applyBetrayalCommand(initial, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'hallway' });
+      core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.EXPLORE_ROOM, '0', { roomId: 'ground-north' });
+      await injectCore(page, core, `${eventName}无合格物品代表态`);
+      const choice = page.getByTestId("betrayal-event-choice-panel");
+      await expect(choice).toContainText("没有符合条件的物品，请选择另一项继续");
+      await expect(page.getByTestId("betrayal-event-choice-confirm")).toBeDisabled();
+      await setHarnessRandomQueue(page, [0.99, 0.99, 0.99, 0.99, 0.99]);
+      await page.getByTestId("betrayal-event-choice-decline").click();
+      await expect.poll(async () => (await readCurrentCore(page)).pendingEventChoice).toBeNull();
+      if (eventName === "轮到约拿了") {
+        await expect.poll(async () => (await readCurrentCore(page)).pendingDamageAllocation?.damageKind).toBe("mental");
+      } else {
+        await waitForPhysicalDiceSettled(page.getByTestId("betrayal-recent-roll-panel"));
+        await page.getByTestId("betrayal-discovery-continue").click({ timeout: 15000 });
+        await expect.poll(async () => (await readCurrentCore(page)).currentExplorer.inventory.length).toBe(1);
+      }
+      await saveScreenshot(page, `temp/betrayal-p3-no-item-${eventName === "游魂" ? "ghost" : "jonah"}.jpg`);
+    });
+  }
+
+  test("祝福房间事件检定显示额外骰子来源", async ({ page }) => {
+    const core = createRuntimeCore();
+    core.drawOrder = ["event"];
+    core.eventOrder = [eventByName("摇曳灯光")];
+    core.deckCounts.event = 1;
+    pinGroundNorthToEventRoom(core);
+    let eventCore = applyBetrayalCommand(core, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'hallway' });
+    eventCore = applyBetrayalCommand(eventCore, BETRAYAL_COMMANDS.EXPLORE_ROOM, '0', { roomId: 'ground-north' });
+    eventCore.rooms = eventCore.rooms.map((room) => room.id === eventCore.currentExplorer.roomId
+      ? { ...room, markerTokens: [...(room.markerTokens ?? []), "blessing"] } : room);
+    await injectCore(page, eventCore, "祝福房间事件检定代表态");
+    const choice = page.getByTestId("betrayal-event-choice-panel");
+    await expect(choice).toHaveAttribute("aria-label", "摇曳灯光");
+    await page.getByTestId("betrayal-event-choice-trait-speed").click();
+    await setHarnessRandomQueue(page, [0.99, 0.99, 0.99, 0.99, 0.99, 0.99]);
+    await page.getByTestId("betrayal-event-choice-confirm").click();
+    await expect(page.getByTestId("betrayal-recent-roll-modifier-effect")).toContainText("祝福");
+    const result = await readCurrentCore(page);
+    expect(result.recentRoll?.roomBlessingExtraDice).toBe(1);
+    await saveScreenshot(page, "temp/betrayal-p3-blessing-event-roll.jpg");
+  });
+
+  test('地狱蝙蝠无相邻目标时提示并留在原地', async ({ page }) => {
+    const initial = createRuntimeCore();
+    initial.drawOrder = ['event'];
+    initial.eventOrder = [eventByName('地狱蝙蝠')];
+    initial.deckCounts.event = 1;
+    pinGroundNorthToEventRoom(initial);
+    let core = applyBetrayalCommand(initial, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'hallway' });
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.EXPLORE_ROOM, '0', { roomId: 'ground-north' },
+      100, createBetrayalScriptedRandom(3, 3, 3, 3));
+    core.rooms = core.rooms.map((room) => room.id === core.currentExplorer.roomId
+      ? { ...room, connectedRoomIds: [], doorways: room.doorways.map((doorway) => ({ ...doorway, connectsToRoomId: undefined })) } : room);
+    await injectCore(page, core, '地狱蝙蝠无相邻目标代表态');
+    const rollConfirm = page.getByTestId('betrayal-roll-continue');
+    if (await rollConfirm.isVisible()) await rollConfirm.click();
+    await expect(page.getByTestId('betrayal-event-target-instruction')).toContainText('没有符合条件的目标板块');
+    await saveScreenshot(page, 'temp/betrayal-p3-bats-no-target.jpg');
+    await page.getByTestId('betrayal-event-choice-confirm').click();
+    await expect.poll(async () => (await readCurrentCore(page)).pendingEventChoice).toBeNull();
+    const settled = await readCurrentCore(page);
+    expect(settled.currentExplorer.roomId).toBe('ground-north');
+    expect(settled.latestDiscovery?.detail).toContain('没有可选的相邻板块');
+  });
+
+  test("地狱蝙蝠不能把跨区域秘密通道当作相邻板块", async ({ page }) => {
+    const initial = createRuntimeCore();
+    initial.drawOrder = ["event"];
+    initial.eventOrder = [eventByName("地狱蝙蝠")];
+    initial.deckCounts.event = 1;
+    pinGroundNorthToEventRoom(initial);
+    let core = applyBetrayalCommand(initial, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'hallway' });
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.EXPLORE_ROOM, '0', { roomId: 'ground-north' }, 100, createBetrayalScriptedRandom(3, 3, 3, 3));
+    core.rooms = core.rooms.map((room) => room.id === core.currentExplorer.roomId || room.id === 'basement-landing'
+      ? { ...room, markerTokens: ['secretPassage'] } : room);
+    await injectCore(page, core, "地狱蝙蝠秘密通道目标代表态");
+    const rollConfirm = page.getByTestId("betrayal-roll-continue");
+    if (await rollConfirm.isVisible()) {
+      await expect(rollConfirm).toBeEnabled();
+      await rollConfirm.click();
+    }
+    await expect(page.getByTestId("betrayal-event-target-instruction")).toContainText("秘密通道两端不视为相邻");
+    await expect(page.getByTestId("betrayal-room-entrance-hall")).toHaveAttribute("title", "该板块不符合当前事件的区域或相邻条件。");
+    await expect(page.getByTestId("betrayal-room-floor-down")).toBeDisabled({ timeout: 15000 });
+    expect((await readCurrentCore(page)).currentExplorer.roomId).toBe("ground-north");
+    await saveScreenshot(page, "temp/betrayal-p3-bats-invalid-passage.jpg");
+    await page.getByTestId("betrayal-room-hallway").click();
+    await expect.poll(async () => (await readCurrentCore(page)).currentExplorer.roomId).toBe("hallway");
+  });
+
+  for (const eventCase of [
+    { name: "秘密升降机", hint: "其他区域中已发现", target: "upper-landing", upper: true },
+    { name: "花团锦簇", hint: "已发现温室时须选择温室", target: "hallway", upper: false },
+    { name: "一声呼救", hint: "当前区域中已发现", target: "hallway", upper: false },
+  ] as const) {
+    test(`${eventCase.name}说明合法目标并从地图选择`, async ({ page }) => {
+      const initial = createRuntimeCore();
+      initial.drawOrder = ["event"];
+      initial.eventOrder = [eventByName(eventCase.name)];
+      initial.deckCounts.event = 1;
+      pinGroundNorthToEventRoom(initial);
+      let core = applyBetrayalCommand(initial, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'hallway' });
+      core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.EXPLORE_ROOM, '0', { roomId: 'ground-north' }, 100, createBetrayalScriptedRandom(3, 3, 3, 3));
+      await injectCore(page, core, `${eventCase.name}目标选择代表态`);
+      const rollConfirm = page.getByTestId("betrayal-roll-continue");
+      if (await rollConfirm.isVisible()) {
+        await expect(rollConfirm).toBeEnabled();
+        await rollConfirm.click();
+      }
+      await expect(page.getByTestId("betrayal-event-target-instruction")).toContainText(eventCase.hint);
+      if (eventCase.upper) await page.getByTestId("betrayal-room-floor-up").click();
+      await page.getByTestId(`betrayal-room-${eventCase.target}`).click();
+      if (eventCase.name === "花团锦簇") {
+        await expect(page.getByTestId("betrayal-event-choice-panel")).toBeVisible();
+        const beforeMight = (await readCurrentCore(page)).currentExplorer.traitTracks.might.position;
+        await page.getByTestId("betrayal-event-choice-damage-might-increase").click();
+        await page.getByTestId("betrayal-event-choice-confirm").click();
+        await expect.poll(async () => (await readCurrentCore(page)).currentExplorer.roomId).toBe(eventCase.target);
+        expect((await readCurrentCore(page)).currentExplorer.traitTracks.might.position).toBe(beforeMight - 1);
+      } else {
+        await expect.poll(async () => (await readCurrentCore(page)).currentExplorer.roomId).toBe(eventCase.target);
+      }
+      await saveScreenshot(page, `temp/betrayal-p3-event-target-${eventCase.name}.jpg`);
+    });
+  }
+
+  test("着火的人依次结算物理和精神伤害", async ({ page }) => {
+    const initial = createRuntimeCore();
+    initial.drawOrder = ["event"];
+    initial.eventOrder = [eventByName("着火的人")];
+    initial.deckCounts.event = 1;
+    setCurrentExplorerVisibleTrait(initial, 'sanity', 1);
+    setCurrentExplorerVisibleTrait(initial, 'might', 5);
+    setCurrentExplorerVisibleTrait(initial, 'knowledge', 5);
+    pinGroundNorthToEventRoom(initial);
+    let core = applyBetrayalCommand(initial, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'hallway' });
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.EXPLORE_ROOM, '0', { roomId: 'ground-north' }, 100, createBetrayalScriptedRandom(1, 3, 2));
+    expect(core.pendingDamageAllocation).toMatchObject({ damageKind: 'physical', amount: 2 });
+    await injectCore(page, core, "着火的人双伤害代表态");
+    const roll = page.getByTestId('betrayal-recent-roll-panel');
+    if (await roll.isVisible()) {
+      await waitForPhysicalDiceSettled(roll);
+      const confirmRoll = page.getByTestId('betrayal-roll-continue');
+      if (await confirmRoll.isVisible()) await confirmRoll.click({ timeout: 15000 });
+    }
+    await expect(page.getByTestId('betrayal-damage-allocation-panel')).toBeVisible();
+    await expect.poll(async () => (await readCurrentCore(page)).pendingDamageAllocation?.damageKind).toBe('physical');
+    await page.getByTestId('betrayal-damage-allocation-trait-might-increase').click();
+    await page.getByTestId('betrayal-damage-allocation-trait-might-increase').click();
+    await saveScreenshot(page, 'temp/betrayal-p3-burning-physical.jpg');
+    await page.getByTestId('betrayal-damage-allocation-confirm').click();
+    await expect.poll(async () => (await readCurrentCore(page)).pendingDamageAllocation?.damageKind).toBe('mental');
+    await page.getByTestId('betrayal-damage-allocation-trait-knowledge-increase').click();
+    await saveScreenshot(page, 'temp/betrayal-p3-burning-mental.jpg');
+    await page.getByTestId('betrayal-damage-allocation-confirm').click();
+    const settled = await readCurrentCore(page);
+    expect(settled.pendingDamageAllocation).toBeNull();
+    expect(settled.currentExplorer.traitTracks.might.position).toBe(core.currentExplorer.traitTracks.might.position - 2);
+    expect(settled.currentExplorer.traitTracks.knowledge.position).toBe(core.currentExplorer.traitTracks.knowledge.position - 1);
+  });
+
+  test('着火的人减伤后头骨获救并确认再分配精神伤害代表态', async ({ page }) => {
+    const initial = createRuntimeCore();
+    initial.phase = 'haunt';
+    initial.scenarioRuntime.hauntTriggered = true;
+    initial.scenarioRuntime.hauntCardNumber = 1;
+    initial.scenarioRuntime.hauntScenarioCardId = 'crimson-jack-returns';
+    initial.scenarioRuntime.traitorPlayerId = '2';
+    initial.drawOrder = ['event'];
+    initial.eventOrder = [eventByName('着火的人')];
+    initial.deckCounts.event = 1;
+    setCurrentExplorerVisibleTrait(initial, 'sanity', 1);
+    initial.currentExplorer.traitTracks.might = { ...initial.currentExplorer.traitTracks.might,
+      values: [1], position: 0, startPosition: 0, criticalPosition: 0, skullPosition: -1, maxPosition: 0 };
+    initial.currentExplorer.traits.might = 1;
+    initial.currentExplorerTraits = { ...initial.currentExplorer.traits };
+    initial.currentExplorer.inventory = [
+      { id: 'armor', name: '盔甲', kind: 'omen' },
+      { id: 'skull', name: '头骨', kind: 'omen' },
+      { id: 'rope', name: '兔脚', kind: 'item' },
+    ];
+    initial.currentExplorerInventory = initial.currentExplorer.inventory.map((card) => ({ ...card }));
+    pinGroundNorthToEventRoom(initial);
+    let core = applyBetrayalCommand(initial, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'hallway' });
+    core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.EXPLORE_ROOM, '0', { roomId: 'ground-north' }, 100, createBetrayalScriptedRandom(1, 3, 2));
+    expect(core.pendingDamageAllocation).toMatchObject({ damageKind: 'physical', amount: 1, originalAmount: 2 });
+    await injectCore(page, core, '着火的人减伤与头骨队列代表态');
+    const roll = page.getByTestId('betrayal-recent-roll-panel');
+    if (await roll.isVisible()) {
+      await waitForPhysicalDiceSettled(roll);
+      const continueRoll = page.getByTestId('betrayal-roll-continue');
+      if (await continueRoll.isVisible()) await continueRoll.click();
+    }
+    await setHarnessRandomQueue(page, [0.99, 0, 0]);
+    await resolveVisibleDamageAllocation(page, ['might']);
+    await expect(roll).toBeVisible();
+    await waitForPhysicalDiceSettled(roll);
+    expect((await readCurrentCore(page)).pendingDamageAllocation).toBeNull();
+    await page.getByTestId('betrayal-inventory-rope').click();
+    await page.getByTestId('betrayal-house-dice-reroll-target-1').click();
+    await setHarnessRandomQueue(page, [0.99]);
+    await page.getByTestId('betrayal-roll-modifier-confirm').click();
+    await expect.poll(async () => (await readCurrentCore(page)).scenarioRuntime.deadExplorerPlayerIds.includes('0')).toBe(false);
+    expect((await readCurrentCore(page)).pendingDamageAllocation).toBeNull();
+    await saveScreenshot(page, 'temp/betrayal-p4-burning-skull-before-confirm.jpg');
+    await page.getByTestId('betrayal-roll-continue').click();
+    await expect.poll(async () => (await readCurrentCore(page)).pendingDamageAllocation?.damageKind).toBe('mental');
+    await saveScreenshot(page, 'temp/betrayal-p4-burning-mental.jpg');
+    await resolveVisibleDamageAllocation(page, ['knowledge']);
+    await expect.poll(async () => (await readCurrentCore(page)).pendingDamageAllocation).toBeNull();
+  });
+
+  test("秘密通道事件无第二目标时提示并结算其他效果", async ({ page }) => {
+    const initial = createRuntimeCore();
+    initial.drawOrder = ['event'];
+    initial.eventOrder = [eventByName('一条秘密通道')];
+    initial.deckCounts.event = 1;
+    initial.currentExplorer.roomId = 'basement-landing';
+    initial.activeRoomId = 'basement-landing';
+    initial.rooms = initial.rooms.map((room) => room.id === 'basement-landing'
+      ? { ...room, markerTokens: ['secretPassage'] } : room);
+    const chasm = BETRAYAL_DISCOVERY_POOLS.roomDiscoveryByFloor.basement.find((room) => room.visualId === 'chasm')!;
+    initial.roomDiscoveryDeck = [{ floor: 'basement', room: cloneGroundRoomTemplate(chasm) }];
+    initial.roomDiscoveryOrderByFloor.basement = [cloneGroundRoomTemplate(chasm)];
+    const core = applyBetrayalCommand(initial, BETRAYAL_COMMANDS.EXPLORE_ROOM, '0', { roomId: 'basement-east' }, 100, createBetrayalScriptedRandom(1, 1, 1, 1));
+    const beforeSanity = core.currentExplorer.traitTracks.sanity.position;
+    await injectCore(page, core, '秘密通道无第二目标代表态');
+    const rollConfirm = page.getByTestId('betrayal-roll-continue');
+    if (await rollConfirm.isVisible()) {
+      await expect(rollConfirm).toBeEnabled();
+      await rollConfirm.click({ timeout: 15000 });
+    }
+    await expect(page.getByTestId('betrayal-event-target-instruction')).toContainText('没有符合条件的目标板块');
+    await saveScreenshot(page, 'temp/betrayal-p3-secret-passage-no-target.jpg');
+    await expect(page.getByTestId('betrayal-event-choice-confirm')).toBeEnabled();
+    await page.getByTestId('betrayal-event-choice-confirm').click();
+    await expect.poll(async () => (await readCurrentCore(page)).pendingEventChoice).toBeNull();
+    const settled = await readCurrentCore(page);
+    expect(settled.rooms.find((room) => room.id === 'basement-east')?.markerTokens).toContain('secretPassage');
+    expect(settled.currentExplorer.traitTracks.sanity.position).toBe(beforeSanity - 1);
+    expect(settled.latestDiscovery?.detail).toContain('没有符合条件的目标板块');
   });
 
   test("真实开局结算后允许注入代表态，且之后的目标操作由玩家完成", async ({ page }) => {

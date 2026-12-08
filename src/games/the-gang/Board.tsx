@@ -3821,6 +3821,7 @@ export default function TheGangBoard({
                 </section>
             </section>
             <EndgameOverlay
+                collapsedBarClassName="justify-center top-[max(3rem,calc(var(--safe-area-top,0px)+3rem))] px-4"
                 {...endgameProps}
                 renderContent={(props) => (
                     <TheGangEndgameContent

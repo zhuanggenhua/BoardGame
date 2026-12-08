@@ -193,26 +193,6 @@ body .platform-details-cover .betrayal-game-thumbnail img {
     min-width: 0;
 }
 
-.platform-details-live-stat {
-    display: none;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 6px;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--platform-night-muted, #5f6368);
-}
-
-.platform-details-live-stat > span {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-}
-
-.platform-details-live-sep {
-    color: #9ca3af;
-}
-
 .platform-details-desc-block {
     grid-area: desc;
     display: flex;
@@ -224,10 +204,14 @@ body .platform-details-cover .betrayal-game-thumbnail img {
 .platform-details-footer-meta {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-end;
     flex-wrap: wrap;
     gap: 8px;
     width: 100%;
+}
+
+.platform-details-footer-meta:has(> .platform-details-utility:empty) {
+    display: none;
 }
 
 .platform-details-utility {
@@ -455,13 +439,14 @@ body .platform-details-cover .betrayal-game-thumbnail img {
 }
 
 .platform-details-author button {
-    min-height: 30px;
+    min-height: 22px;
     border: 0;
     background: transparent;
     padding: 0;
     color: var(--platform-night-muted, #5f6368);
     font: inherit;
     font-weight: 700;
+    line-height: 1.3;
     text-align: left;
     cursor: pointer;
     text-decoration: underline;
@@ -501,6 +486,7 @@ body .platform-details-cover .betrayal-game-thumbnail img {
 }
 
 .platform-details-tabs button {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -514,12 +500,32 @@ body .platform-details-cover .betrayal-game-thumbnail img {
     font-weight: 700;
     color: var(--platform-night-muted, #666a73);
     cursor: pointer;
+    transition: color 140ms ease;
+}
+
+.platform-details-tabs button:hover {
+    color: var(--platform-night-text, #0b0c0e);
 }
 
 .platform-details-tabs button[aria-current="page"] {
     border-bottom-color: #d5ff00;
     color: var(--platform-night-text, #0b0c0e);
     font-weight: 800;
+}
+
+.platform-details-tabs button[aria-current="page"]:has(.platform-details-tab-bar) {
+    border-bottom-color: transparent;
+}
+
+.platform-details-tab-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -3px;
+    height: 3px;
+    background: #d5ff00;
+    border-radius: 2px;
+    pointer-events: none;
 }
 
 .platform-details-tab-count {
@@ -792,10 +798,6 @@ body .platform-details-cover .betrayal-game-thumbnail img {
         gap: 6px;
     }
 
-    html[data-home-entry-style="modern"] .platform-game-details:not(.platform-game-details--inline) .platform-details-live-stat {
-        display: inline-flex;
-    }
-
     html[data-home-entry-style="modern"] .platform-game-details:not(.platform-game-details--inline) .platform-details-players {
         grid-area: players;
         display: flex;
@@ -950,10 +952,14 @@ body .platform-details-cover .betrayal-game-thumbnail img {
         display: contents;
     }
 
-    .platform-details-title-row {
+    .platform-details-title-wrap {
         grid-column: 1 / -1;
         grid-row: 1;
         padding-right: 36px;
+        gap: 2px;
+    }
+
+    .platform-details-title-row {
         gap: 4px 6px;
     }
 
@@ -993,7 +999,7 @@ body .platform-details-cover .betrayal-game-thumbnail img {
         gap: 4px;
     }
 
-    .platform-details-favorite span {
+    .platform-details-favorite .platform-details-favorite-label {
         display: none;
     }
 
@@ -1603,3 +1609,32 @@ html[data-home-entry-style="modern"] .platform-game-details .platform-room-list-
 /* Preserve the approved detail layout while extending the close hit area. */
 html[data-home-entry-style="modern"] .platform-details-close.platform-ui-close { min-width: 0; min-height: 0; }
 .platform-details-close::after { content: ""; position: absolute; inset: -6px; }
+
+/* Batch 5 room surfaces share the Option A controls in both color modes. */
+html[data-home-entry-style="modern"] .platform-room-list-panel :is(.platform-room-list-state, .platform-room-list-empty) { border:1px solid var(--platform-ui-control-border); border-radius:3px; color:var(--platform-ui-muted); background:var(--platform-ui-surface); font-style:normal; }
+html[data-home-entry-style="modern"] .platform-room-list-panel .platform-room-list-state p { color:var(--platform-ui-muted); font-style:normal; }
+html[data-home-entry-style="modern"] .platform-room-list-panel .platform-room-list-state .animate-spin { border-color:var(--platform-ui-control-border); border-top-color:var(--platform-ui-text); }
+html[data-home-entry-style="modern"] .platform-room-list-panel [data-testid^="room-list-item-"] { border-color:var(--platform-ui-control-border); border-radius:3px; background:var(--platform-ui-surface); color:var(--platform-ui-text); }
+html[data-home-entry-style="modern"] .platform-room-list-panel [data-room-title] { color:var(--platform-ui-text); }
+html[data-home-entry-style="modern"] .platform-room-list-panel :is(.platform-room-meta-row, .platform-room-code, .platform-room-index, .platform-room-status-badge) { color:var(--platform-ui-muted); }
+html[data-home-entry-style="modern"] .platform-room-list-panel :is(.platform-room-code, [data-room-ownership]) { background:var(--platform-ui-input); color:var(--platform-ui-text); border-radius:3px; }
+html[data-home-entry-style="modern"] .platform-room-list-panel .platform-room-seats { color:var(--platform-ui-text); }
+html[data-home-entry-style="modern"] .platform-room-list-panel :is(.platform-room-search, .platform-room-refresh, .platform-room-status-filters button) { border-color:var(--platform-ui-control-border); border-radius:3px; color:var(--platform-ui-text); background:var(--platform-ui-surface); }
+html[data-home-entry-style="modern"] .platform-room-list-panel .platform-room-search input { color:var(--platform-ui-text); }
+html[data-home-entry-style="modern"] .platform-room-list-panel .platform-room-search input::placeholder { color:var(--platform-ui-muted); }
+html[data-home-entry-style="modern"] .platform-room-list-panel .platform-room-search:focus-within { outline:2px solid var(--platform-ui-focus); outline-offset:1px; }
+html[data-home-entry-style="modern"] .platform-room-list-panel .platform-room-status-filters button[aria-pressed="true"] { color:var(--platform-ui-ink); background:var(--platform-ui-lime); border-color:var(--platform-ui-frame); }
+html[data-home-entry-style="modern"] .platform-room-list-panel .platform-room-status-filters button small { color:inherit; }
+html[data-home-entry-style="modern"] .platform-room-list-panel [data-room-actions] button { border-color:var(--platform-ui-control-border); color:var(--platform-ui-text); background:var(--platform-ui-surface); border-radius:3px; }
+html[data-home-entry-style="modern"] .platform-room-list-panel [data-room-actions] [data-join-variant="open"]:not(:disabled) { color:var(--platform-ui-ink); background:var(--platform-ui-lime); border-color:var(--platform-ui-frame); }
+html[data-home-entry-style="modern"] .platform-room-list-panel [data-room-actions] button:disabled { color:var(--platform-ui-muted); background:var(--platform-ui-input); opacity:1; }
+html[data-home-entry-style="modern"][data-system-display-theme="night"] .platform-room-list-panel :is(.platform-room-status-filters button, .platform-room-refresh, [data-room-actions] button) { border-color:var(--platform-ui-text); }
+html[data-home-entry-style="modern"][data-system-display-theme="night"] .platform-game-details :is(.platform-details-primary .platform-ui-btn--lime-3d, .platform-details-sticky-create, [data-platform-review] .platform-ui-btn--lime-3d) { --control-border:var(--platform-ui-control-border); border-color:var(--platform-ui-control-border); }
+html[data-home-entry-style="modern"][data-system-display-theme="night"] .platform-room-list-panel .platform-room-list-state .platform-ui-btn { border-color:var(--platform-ui-control-border); }
+html[data-home-entry-style="modern"] .platform-game-details [data-testid="game-rules-open"] { border-color:var(--platform-ui-control-border); }
+html[data-home-entry-style="modern"] .platform-game-details :is(.platform-details-quick-launch button, .platform-details-secondary button, .platform-details-favorite) { border-color:var(--platform-ui-control-border); }
+html[data-home-entry-style="modern"][data-system-display-theme="night"] .platform-room-list-panel [data-room-actions] [data-join-variant="open"]:not(:disabled) { border-color:var(--platform-ui-control-border); }
+html[data-home-entry-style="modern"] .platform-game-details .platform-details-like { border-color:var(--platform-ui-control-border); }
+
+html[data-home-entry-style="modern"] .platform-details-loading { background: var(--platform-ui-surface); color: var(--platform-ui-text); border-color: var(--platform-ui-control-border); }
+html[data-home-entry-style="modern"] .platform-details-loading .platform-details-skeleton { background: var(--platform-ui-hover); }

@@ -24,7 +24,7 @@ import { DEFAULT_ANDROID_ASSETS_BASE_URL } from '../mobile/android-assets-base-u
 const SHARED_AUDIO_PREFIX = 'common/audio/';
 const COMPRESSED_DIR_NAME = 'compressed';
 const COMPRESSED_EXTENSIONS = new Set(['.webp', '.ogg']);
-const DIRECT_ASSET_EXTENSIONS = new Set(['.json', '.svg']);
+const DIRECT_ASSET_EXTENSIONS = new Set(['.json', '.svg', '.glb']);
 const SOURCE_ASSET_EXTENSIONS = new Set([
     '.png',
     '.jpg',

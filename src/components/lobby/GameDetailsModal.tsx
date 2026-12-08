@@ -1,4 +1,4 @@
-import { PlatformButton } from '../common/ui';
+import { PlatformButton, PlatformIconButton } from '../common/ui';
 import { useRef, useState, useEffect, useMemo, useCallback, useEffectEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -198,6 +198,7 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
     const [preferAiQuickStart, setPreferAiQuickStart] = useState(false);
     const supportsAiEntry = Boolean(gameManifest?.ai?.localAi || gameManifest?.ai?.remoteAi);
     const supportsLocalEntry = gameManifest?.allowLocalMode === true;
+    const supportsStandaloneHome = gameManifest?.standaloneHome === true;
     const categoryLabel = gameManifest?.category
         ? t(`common:category.${gameManifest.category}`, { defaultValue: GAME_CATEGORY_LABELS[gameManifest.category] ?? gameManifest.category })
         : undefined;
@@ -790,6 +791,19 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
         onRecordPlay?.('local');
         onNavigate?.();
         navigate(`/play/${gameId}/local`);
+    };
+    const handleStartStandaloneHome = () => {
+        const fromPath = typeof window !== 'undefined'
+            ? `${window.location.pathname}${window.location.search}`
+            : `/?game=${encodeURIComponent(gameId)}`;
+        void ensureGameCriticalImageResolverLoaded(gameId).catch(() => {
+            // 具体失败链路由加载器日志记录，保持独立主页入口可继续跳转。
+        });
+        void prefetchGameImplementation(gameId, { includeTutorial: false }).catch(() => {
+            // 预加载失败时仍允许进入独立主页，由路由页继续走兜底加载链路。
+        });
+        onNavigate?.();
+        navigate(`/play/${gameId}/home?from=${encodeURIComponent(fromPath)}`);
     };
     const handleTutorial = () => {
         onRecordPlay?.('tutorial');
@@ -2227,8 +2241,18 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
                             </div>
 
                             {/* 操作按钮 - 固定在底部 */}
-                            {hasTutorialEntry || hasConfigReview ? (
+                            {supportsStandaloneHome || hasTutorialEntry || hasConfigReview ? (
                                 <div className="mt-1 grid shrink-0 w-full gap-2 md:mt-0 md:grid-cols-1">
+                                    {supportsStandaloneHome ? (
+                                        <button
+                                            type="button"
+                                            data-testid="game-details-start-standalone"
+                                            onClick={handleStartStandaloneHome}
+                                            className="w-full py-1.5 md:py-2 px-3 md:px-4 bg-parchment-card-bg border border-parchment-card-border/30 text-parchment-base-text font-bold rounded-[4px] hover:bg-parchment-base-bg transition-all flex items-center justify-center gap-2 cursor-pointer text-[10px] md:text-xs"
+                                        >
+                                            {t('platform.externalGamePage.start')}
+                                        </button>
+                                    ) : null}
                                     {hasTutorialEntry ? (
                                         <button
                                             type="button"
@@ -2349,7 +2373,6 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
                     bestPlayers={gameManifest?.bestPlayers ?? []}
                     installedVersion={shouldShowInstalledPackageVersionBadge ? installedPackageVersionLabel : undefined}
                     onlineCount={rooms.reduce((sum, room) => sum + room.players.filter(player => player.isAi !== true && player.isConnected === true).length, 0)}
-                    waitingRoomCount={roomItems.filter(room => !room.isFull).length}
                     onClose={onClose}
                     tabs={detailTabs}
                     selectedTab={activeTab}
@@ -2357,6 +2380,11 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
                     primaryActions={<RoomPrimaryActions compact activeMatch={activeMatch} isActionLoading={isLoading || isPreparingCreateRoom}
                         onJoinRoom={handleJoinRoom} onAction={handleAction} onForceExitLocal={handleForceExitLocal} onOpenCreateRoom={() => void handleOpenCreateRoom(false)} />}
                     quickLaunchActions={<>
+                        {supportsStandaloneHome && (
+                            <PlatformButton variant="surface" type="button" data-testid="game-details-start-standalone" className="platform-details-quick-btn" onClick={handleStartStandaloneHome}>
+                                {t('platform.externalGamePage.start')}
+                            </PlatformButton>
+                        )}
                         {supportsAiEntry && (
                             <PlatformButton variant="surface" type="button" className="platform-details-quick-btn is-ai" onClick={() => void handleOpenCreateRoom(true)}>
                                 <span className="platform-details-ai-dot" aria-hidden="true" />
@@ -2375,14 +2403,14 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
                         {favoriteControl}
                         {likeControl}
                     </>}
-                    utilityActions={(hasConfigReview || !isMobileDetails) ? <>
+                    utilityActions={(hasConfigReview || (!isMobileDetails && normalizedGameId === 'fate-domination')) ? <>
                         <GameDetailsDesktopAssets gameId={gameId} />
-                        {hasConfigReview && <button type="button" className="platform-details-config" data-testid="game-details-config-review-button" onClick={handleConfigReview}>{t('actions.configReview')}</button>}
+                        {hasConfigReview && <button type="button" className="platform-details-config platform-ui-btn platform-ui-btn--surface" data-testid="game-details-config-review-button" onClick={handleConfigReview}>{t('actions.configReview')}</button>}
                     </> : undefined}
                     stickyFooter={isMobileDetails && presentation === 'modal' && !activeMatch ? <>
                         <button
                             type="button"
-                            className="platform-details-find-room"
+                            className="platform-details-find-room platform-ui-btn platform-ui-btn--surface"
                             onClick={() => {
                                 setActiveTab('lobby');
                                 setMobileRoomSearchOpen(true);
@@ -2394,7 +2422,7 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
                         </button>
                         <button
                             type="button"
-                            className="platform-details-sticky-create"
+                            className="platform-details-sticky-create platform-ui-btn platform-ui-btn--lime-3d"
                             disabled={isLoading || isPreparingCreateRoom}
                             onClick={() => void handleOpenCreateRoom(false)}
                         >
@@ -2407,6 +2435,7 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
                     overlayControls={<>
                     {shouldShowMobilePackageCard && (
                         <div
+                            data-platform-package-controls="true"
                             className="pointer-events-none absolute bottom-3 left-3 z-20"
                         >
                             <button
@@ -2437,7 +2466,7 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
                                 <div
                                     className="pointer-events-auto absolute bottom-0 left-0 w-[min(20rem,calc(100vw-5rem))] origin-bottom-left scale-100 opacity-100 transition-all duration-200 ease-out md:w-[18rem]"
                                 >
-                                    <button
+                                    <PlatformIconButton
                                         type="button"
                                         data-testid="game-details-mobile-package-card-collapse"
                                         onClick={() => setIsMobilePackageCardExpanded(false)}
@@ -2446,8 +2475,9 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
                                         title={t('common:close')}
                                     >
                                         <X size={16} strokeWidth={2.2} />
-                                    </button>
+                                    </PlatformIconButton>
                                     <GameDetailsMobilePackageCard
+                                        visualStyle="platform"
                                         gameName={gameDisplayName}
                                         state={mobilePackageCardDisplayState}
                                         onInstall={handleOpenMobilePackageInstall}
@@ -2549,6 +2579,7 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
 
             {pendingPackageInstall && (
                 <GamePackageInstallConfirmModal
+                    visualStyle={homeStyle === 'modern' ? 'platform' : 'default'}
                     gameName={pendingPackageInstall.gameName}
                     state={packageInstallCardState}
                     modulePackId={pendingPackageInstall.modulePackId}

@@ -1,4 +1,5 @@
 import { PlatformButton, PlatformDialogShell } from '../common/ui';
+import './platform-account.css';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
@@ -283,7 +284,7 @@ export const AccountSettingsModal = ({ isOpen, onClose, closeOnBackdrop }: Accou
                     )}
                 </div>
                 {nameError && (
-                    <div className="text-xs text-red-500 px-1 -mt-1 mb-1">{nameError}</div>
+                    <div role="alert" className="platform-account-error text-xs text-red-500 px-1 -mt-1 mb-1">{nameError}</div>
                 )}
 
                 <div className={dividerClass} />
@@ -368,7 +369,7 @@ export const AccountSettingsModal = ({ isOpen, onClose, closeOnBackdrop }: Accou
                                 toggleButtonClassName="text-parchment-light-text hover:text-parchment-base-text"
                             />
                             {passwordError && (
-                                <div className="text-xs text-red-500">{passwordError}</div>
+                                <div role="alert" className="platform-account-error text-xs text-red-500">{passwordError}</div>
                             )}
                             <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
                                 <PlatformButton

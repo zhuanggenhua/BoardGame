@@ -1,4 +1,5 @@
 import {
+    Fragment,
     useCallback,
     useEffect,
     useLayoutEffect,
@@ -92,6 +93,7 @@ import {
     getMageWarsSpellCardPreviewRef,
 } from './ui/cardAtlas';
 import { mageWarsFxRegistry } from './ui/fxSetup';
+import { InteractionCardComparison } from './ui/InteractionCardComparison';
 import { MAGE_WARS_FX_TIMING } from './ui/fxTuning';
 import {
     mageWarsObjectDamageKey,
@@ -3584,8 +3586,13 @@ function ArenaStage({
                     });
 
                 return (
+                    <Fragment key={edge.edgeId}>
+                    {wall ? (
+                        <div className="pointer-events-none absolute z-[5]" style={edge.style} data-testid={`mage-wars-wall-visual-${edge.edgeId}`}>
+                            <WallSpellCardOnEdge wall={wall} orientation={edge.orientation} label={label} />
+                        </div>
+                    ) : null}
                     <button
-                        key={edge.edgeId}
                         type="button"
                         className={cx(
                             'absolute z-30 rounded-full border transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-100',
@@ -3624,18 +3631,13 @@ function ArenaStage({
                             }
                         }}
                     >
-                        {wall ? (
-                            <WallSpellCardOnEdge
-                                wall={wall}
-                                orientation={edge.orientation}
-                                label={label}
-                            />
-                        ) : (
+                        {!wall ? (
                             <span
                                 className="pointer-events-none absolute inset-0 rounded-full shadow-[inset_0_0_0_1px_rgba(254,243,199,0.5),0_0_18px_rgba(251,191,36,0.38)]"
                             />
-                        )}
+                        ) : null}
                     </button>
+                    </Fragment>
                 );
             })}
             {shouldShowSelectedAbilityActionDock && selectedObjectId ? (
@@ -4006,7 +4008,10 @@ function MageWarsInteractionDock({
                 className="pointer-events-auto flex max-w-[38rem] items-center gap-3 rounded-[0.35rem] bg-stone-950/88 px-4 py-3 shadow-[0_16px_38px_rgba(0,0,0,0.52)]"
                 data-tutorial-id="mw-interaction-options"
             >
-                <div className="min-w-0 text-sm font-semibold text-amber-100">{title}</div>
+                <div className="min-w-0 text-sm font-semibold text-amber-100">
+                    <InteractionCardComparison core={core} titleKey={prompt.titleKey} titleParams={titleParams} options={prompt.options} />
+                    {title}
+                </div>
                 <div className="flex shrink-0 items-center gap-2">
                     {prompt.options.filter((option) => !option.disabled).map((option) => (
                         <button
@@ -6022,7 +6027,11 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
                     </div>
                 ) : null}
             </MagnifyOverlay>
-            <EndgameOverlay {...endgameProps} subtitle={tutorialOutcome} />
+            <EndgameOverlay
+                {...endgameProps}
+                subtitle={tutorialOutcome}
+                collapsedBarClassName="top-[max(0.75rem,var(--safe-area-top,0px))] justify-center px-4"
+            />
             </div>
         </UndoProvider>
     );

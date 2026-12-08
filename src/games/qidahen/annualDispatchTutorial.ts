@@ -53,7 +53,7 @@ export function validateAnnualDispatchTutorialStep(state: MatchState<QidahenCore
     switch (step.id) {
         case 'dispatch-target': {
             const phase = getQidahenTurnResolutionFrame(state)?.metadata.qidahenTurn.step;
-            return phase === 'dispatch-target' || phase === 'dispatch-troops' || (current && phase === 'dispatch-source');
+            return phase === 'dispatch-target' || (current && phase === 'dispatch-source');
         }
         case 'defender-response':
             return current || Boolean(pending?.battleStep === 'defender-declaration' && actingPlayer(state, pending) !== playerId);
@@ -96,7 +96,7 @@ export function createAnnualBattleTutorialSteps(): TutorialStepSnapshot[] {
         { id: 'player-retreat-followup', content: `${TEXT}player-retreat`, requireAction: true, hideActionHint: true,
             highlightTarget: 'qidahen-raid-intent', position: 'left', allowedCommands: [RESPONSE] },
         { id: 'occupy', content: `${TEXT}post-battle-dynamic`, requireAction: true, hideActionHint: true,
-            highlightTarget: 'qidahen-post-battle-selection', position: 'left', compactTooltipWidth: 260,
+            highlightTarget: 'qidahen-post-battle-selection', position: 'left', tooltipMaxWidth: 270, compactTooltipWidth: 260,
             allowedCommands: [RESPONSE, 'SELECT_REGION'] },
     ];
 }
@@ -126,7 +126,7 @@ export function resolveAnnualDispatchTutorialStep(state: MatchState<QidahenCore>
         }
         const regionId = candidates.find(candidate => candidate.id === 'city-region-7')?.id
             ?? candidates.find(candidate => candidate.id !== 'back')?.id;
-        return { ...step, content: `${TEXT}dispatch-target-dynamic`, allowedTargets: undefined, advanceOnEvents: undefined,
+        return { ...step, content: `${TEXT}dispatch-target-dynamic`, allowedTargets: undefined,
             highlightTarget: regionId ? `qidahen-map-region-focus-${regionId}` : undefined,
             tooltipAnchorTarget: regionId ? 'qidahen-map-region-focus-name' : undefined };
     }

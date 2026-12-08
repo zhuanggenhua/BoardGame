@@ -79,12 +79,11 @@ export function buildFateAiLegalActions({ playerId, state: raw }: { playerId: st
         if (FateDominationDomain.validate(state, { ...candidate.commands[0], playerId } as FateDominationCommand).valid) candidates.push(candidate);
     };
     // 电脑沿用开局分配的身份，等轮到自己时再完成准备。
-    add('ADVANCE_PHASE', {}, '推进阶段');
+    add('ADVANCE_PHASE', {}, '推进阶段', 'advance-phase');
     add('PASS_ACTION', {}, '结束行动');
     for (const locationId of FATE_LOCATION_ORDER) {
         for(const deploymentSlot of legalFateDeploymentSlots(core,locationId))add('DEPLOY_MASTER', { locationId, deploymentSlot }, `部署至${core.battlefield[locationId].label}`);
         add('MOVE_PLAYER', { locationId }, `移动至${core.battlefield[locationId].label}`);
-        add('RESOLVE_LOCATION', { locationId }, `结算${core.battlefield[locationId].label}`);
         add('USE_COMMAND_SPELL', { effect: 'move', targetLocationId: locationId }, '令咒移动');
     }
     for (const effect of ['mana', 'battle']) add('USE_COMMAND_SPELL', { effect }, effect === 'mana' ? '令咒恢复魔力' : '令咒强化战斗');
@@ -427,7 +426,7 @@ export function chooseFateAiAction(context: AiDecisionContext) {
             const selected=(candidate.commands[0].payload as {optionId:string}).optionId;
             return selected===FATE_INVESTIGATION_KEEP?0:choice.data.fateContext.targetPlayerId===context.playerId?-1:3;
         }
-        if (['advance_phase', 'pass_action', 'resolve_location'].includes(candidate.kind)) return 0;
+        if (['advance-phase', 'pass_action', 'resolve_location'].includes(candidate.kind)) return 0;
         const outcome = projectFateAiActionOutcome({ context, action: candidate });
         if (!outcome) return -120;
         if (attackRequired && candidate.kind === 'confirm_attack' && outcome.status === 'succeeded') {

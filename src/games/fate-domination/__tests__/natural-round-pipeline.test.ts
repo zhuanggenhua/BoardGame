@@ -4,6 +4,7 @@ import { FateDominationDomain } from '../domain';
 import { engineConfig } from '../game';
 import type { FateDominationCommand, FateDominationCore } from '../domain';
 import type { MatchState } from '../../../engine/types';
+import { fateFixtureOpening } from './fixtures/openingIdentities';
 
 it('基础正式pipeline不注入中途状态，自然洗牌循环到第十一轮与系统终局一致',()=>{
  const ids=['0','1','2'];const random=createSeededRandom('eleven-natural-rounds');
@@ -16,7 +17,7 @@ it('基础正式pipeline不注入中途状态，自然洗牌循环到第十一�
  };
  while(state.core.phase!=='complete'&&steps<500){
   const {core}=state;const playerId=core.currentPlayerId;const player=core.players[playerId];
-  if(core.phase==='preparation')apply({type:'ADVANCE_PHASE',playerId,payload:{}});
+  if(core.phase==='preparation')apply({type:'ADVANCE_PHASE',playerId,payload:core.round===1?fateFixtureOpening[playerId]:{}});
   else if(core.phase==='outpost')apply(player.locationId?{type:'ADVANCE_PHASE',playerId,payload:{}}:{type:'DEPLOY_MASTER',playerId,payload:{locationId:'miyama'}});
   else if(core.phase==='action'){
    if(!player.normalAttackPlayed){

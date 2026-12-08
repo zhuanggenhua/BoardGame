@@ -25,7 +25,7 @@ import {
     setEventRolledDamageRecentRollFromSnapshot,
 } from './eventEffectResolutionModel';
 import { buryEventCardToBottom } from './eventDeckModel';
-import { applyDustEventEffectDeathIfNeeded } from './deathStateReadModel';
+import { applyEventEffectDeathIfNeeded } from './deathStateReadModel';
 import type {
     BetrayalCore,
     BetrayalEndgameResult,
@@ -41,7 +41,7 @@ import {
     resolveHauntFirstPlayerResolutionForTrigger,
     resolveHauntTraitorResolutionForTrigger,
 } from './hauntTraitorResolutionModel';
-import { resolveDustTraitorVictoryResult } from './hauntVictoryModel';
+import { resolveEventHauntDefeat } from './hauntVictoryModel';
 import { collectMummyGirlByExplorerIfPresent } from './mummyHauntRules';
 import {
     buryPossessionCardToBottom,
@@ -296,7 +296,7 @@ export function applyBetrayalRoomExploredState(
             Boolean(event.payload.eventEffect.results?.length)
         ) {
             applyEventEffect(core, event.payload.eventEffect);
-            applyDustEventEffectDeathIfNeeded(core);
+            applyEventEffectDeathIfNeeded(core);
         }
         core.pendingEventChoice = {
             id: `${event.payload.playerId}-${event.payload.roomId}-${event.timestamp}`,
@@ -389,7 +389,7 @@ export function applyBetrayalRoomExploredState(
     };
     const scenarioCompletedResult = pendingDamageAllocationAfterEventDraw
         ? null
-        : resolveDustTraitorVictoryResult(nextCore);
+        : resolveEventHauntDefeat(nextCore);
     if (scenarioCompletedResult) {
         return { core: nextCore, scenarioCompletedResult };
     }

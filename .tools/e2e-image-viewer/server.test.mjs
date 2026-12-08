@@ -473,3 +473,50 @@ test("bind failure does not overwrite the server state", async () => {
     }
   }
 });
+
+test("canonical .e2e-image-index entries prefer Chinese transition as displayTitle over English filenames", async () => {
+  const hadState = existsSync(STATE_PATH);
+  const stateSnapshot = hadState ? await readFile(STATE_PATH, "utf8") : null;
+  const tempRoot = join(EVIDENCE_ROOT, `viewer-transition-${process.pid}-${Date.now()}`);
+  let child = null;
+
+  try {
+    await mkdir(tempRoot, { recursive: true });
+    await writeFile(join(tempRoot, "01-map-clash.gif"), "gif");
+    await writeFile(join(tempRoot, ".e2e-image-index.json"), JSON.stringify({
+      title: "命运支配 · 中文画廊标题",
+      media: [
+        {
+          path: "01-map-clash.gif",
+          transition: "双战场自动依次结算动图",
+          description: "动图连续呈现深山町与新都结算全过程。",
+        },
+      ],
+    }, null, 2));
+
+    const targetDir = await realpath(tempRoot);
+    const port = await getFreePort();
+    const logs = [];
+    child = spawn(process.execPath, [SERVER_ENTRY, "--serve", "--port", String(port)], {
+      cwd: PROJECT_ROOT,
+      stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
+    });
+    child.stdout.on("data", (chunk) => logs.push(String(chunk)));
+    child.stderr.on("data", (chunk) => logs.push(String(chunk)));
+
+    await waitForHealth(port, () => logs.join(""));
+    const listed = await requestJson(port, `/api/list?dir=${encodeURIComponent(targetDir)}`);
+    assert.equal(listed.directoryTitle, "命运支配 · 中文画廊标题");
+    assert.equal(listed.items[0].displayTitle, "双战场自动依次结算动图");
+    assert.equal(listed.items[0].description, "动图连续呈现深山町与新都结算全过程。");
+  } finally {
+    await waitForExit(child);
+    await rm(tempRoot, { recursive: true, force: true });
+    if (hadState && stateSnapshot !== null) {
+      await writeFile(STATE_PATH, stateSnapshot, "utf8");
+    } else {
+      await rm(STATE_PATH, { force: true });
+    }
+  }
+});

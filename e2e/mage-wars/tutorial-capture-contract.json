@@ -36,8 +36,8 @@
     { "chainId": "tutorial-desktop", "uiStateId": "九头蛇选择三重噬咬", "viewport": "desktop", "reason": "选择攻击方式后辨认独角兽目标" },
     { "chainId": "tutorial-desktop", "uiStateId": "昏迷的狐狸选择不行动", "viewport": "desktop", "reason": "眩晕生物及其当前行动入口" },
     { "chainId": "tutorial-desktop", "uiStateId": "花仙施放独立准备的结界", "viewport": "desktop", "reason": "魔宠来源与施法目标的操作关系" },
-    { "chainId": "tutorial-desktop", "uiStateId": "法力失效提示与付费按钮分开", "viewport": "desktop", "reason": "两个真实响应入口保持可操作" },
-    { "chainId": "tutorial-desktop", "uiStateId": "行为日志回看法力失效的反制", "viewport": "desktop", "reason": "可回看真正发生的反制及对应牌名" },
+    { "chainId": "tutorial-desktop", "uiStateId": "法力失效提示与付费按钮分开", "viewport": "desktop", "reason": "显示法力失效与昏睡双卡图及两个真实响应入口" },
+    { "chainId": "tutorial-desktop", "uiStateId": "法力失效触发反制动画拦截昏睡", "viewport": "desktop", "reason": "反制生效直接由动画表现反制波纹与被反制法术消散，不再回看行为日志" },
     { "chainId": "tutorial-desktop", "uiStateId": "法师魔杖首绑选择", "viewport": "desktop", "reason": "从装备施法弹出可读的绑定卡" },
     { "chainId": "tutorial-desktop", "uiStateId": "选择魔杖作为治疗来源", "viewport": "desktop", "reason": "初次使用魔杖时当前需要点击的装备可辨" },
     { "chainId": "tutorial-desktop", "uiStateId": "从法师魔杖施放初次绑定的单体治疗", "viewport": "desktop", "reason": "初绑实际施放，随后才改绑" },
@@ -54,6 +54,6 @@
     { "chainId": "tutorial-compact", "uiStateId": "较矮窗口从第十五回合恢复巢穴计划", "viewport": "desktop", "reason": "累积步骤和回合后仍恢复同局、巢穴落点和当前计划" },
     { "chainId": "tutorial-compact", "uiStateId": "较矮窗口展示法术牌图例", "viewport": "desktop", "reason": "较矮窗口选牌前展示通用法术牌图例与操作按钮空间" },
     { "chainId": "tutorial-compact", "uiStateId": "紧凑窗口法力失效提示与付费按钮分开", "viewport": "desktop", "reason": "原操作在较矮桌面窗口仍无新遮挡" },
-    { "chainId": "tutorial-compact", "uiStateId": "较矮窗口回看真实反制结果", "viewport": "desktop", "reason": "较矮窗口可查阅日志并返回原对局" }
+    { "chainId": "tutorial-compact", "uiStateId": "较矮窗口法力失效触发反制动画", "viewport": "desktop", "reason": "较矮窗口由法力失效反制动画展现双卡交互与反制结果，不再回看行为日志" }
   ]
 }

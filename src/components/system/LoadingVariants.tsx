@@ -42,6 +42,9 @@ export const LoadingArcaneAether = ({ className }: { className?: string }) => {
     );
 };
 
+// 平台加载样式与游戏法阵保持独立，避免改动对局内的加载效果。
+export const PlatformLoadingIndicator = () => <div className="platform-prematch-spinner" aria-hidden="true" />;
+
 // 默认导出作为全局加载动画
 export default LoadingArcaneAether;
 
