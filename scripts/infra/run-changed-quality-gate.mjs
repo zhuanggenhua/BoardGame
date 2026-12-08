@@ -85,6 +85,10 @@ const PRE_PUSH_CORE_TARGET_GROUPS = [
   },
 ];
 const PRE_PUSH_GAME_E2E_FLOW_TARGETS = {
+  unmatched: {
+    target: 'e2e/unmatched/unmatched-real-entry.e2e.ts',
+    testNamePattern: '本地传玩切换时遮住上一位玩家手牌',
+  },
   cardia: {
     target: 'e2e/cardia/cardia-basic-flow.e2e.ts',
     testNamePattern: 'should complete a full turn cycle',
