@@ -1,4 +1,5 @@
 import { resolveUnmatchedImages } from './asset-urls.mjs';
+import { generateUUID } from '../../../lib/uuid';
 import { playbackSpeed } from './runtime-settings.mjs';
 import { createTutorialGuide, tutorialRecommendedChoice } from '../domain/engine/engine/tutorial.mjs';
 import { loadSettings, saveSettings } from './profile-store.mjs';
@@ -157,7 +158,7 @@ function getRuntimeSnapshot() {
   return match ? getMatchSnapshot(match, matchHasBot ? 'p1' : handedTo) : null;
 }
 let resultShown = false;
-let resultMatchId = crypto.randomUUID();
+let resultMatchId = generateUUID();
 let resultMultiplayer = false;
 let resultChallenge = null;
 let resultSpectator = false;
@@ -2297,7 +2298,7 @@ return {
         handoffMemory.viewer = null;
         handedTo = null;
         resultShown = false;
-        if (!isMultiplayer) resultMatchId = crypto.randomUUID();
+        if (!isMultiplayer) resultMatchId = generateUUID();
         resetUiSelection();
         resetEventStingers();
         frontEnd.syncConfig({ boardId: core.boardId, decks: core.seats.map(s => s.hero), bot: core.seats[1].isBot });

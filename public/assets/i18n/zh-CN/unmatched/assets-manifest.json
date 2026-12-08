@@ -1,0 +1,17 @@
+{
+  "manifestVersion": 1,
+  "scope": "official",
+  "id": "unmatched",
+  "basePrefix": "official/i18n/zh-CN/unmatched/",
+  "files": {
+    "thumbnails/compressed/cover": {
+      "variants": {
+        "webp": {
+          "sha256": "ba70243cf13ed478af6e9203700975a9234a94294196bc215a38985b2114bf3e",
+          "bytes": 65652,
+          "mime": "image/webp"
+        }
+      }
+    }
+  }
+}
