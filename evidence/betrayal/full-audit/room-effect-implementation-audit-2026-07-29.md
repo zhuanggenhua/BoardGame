@@ -32,12 +32,12 @@
 | 图书馆 | 发现时知识 +1 | `discoveryEffect: gainKnowledge1`，与书房同消费者；已有独立知识提升领域断言 | `domain + Board + Playwright representative` | 已有真实页面确认矩阵截图；重复发现负向断言、属性上限和书房/图书馆 UI 文案归属仍未闭合。 |
 | 体育馆 | 发现时速度 +1 | `discoveryEffect: gainSpeed1`，已有速度提升领域断言，发现确认队列会列出房间效果 | `domain + Board + Playwright representative` | 已有真实页面确认矩阵截图；重复发现负向断言、属性上限和速度重复数值格展示仍未闭合。 |
 | 储物间 | 发现时力量 +1 | `discoveryEffect: gainMight1`，已有力量提升领域断言，发现确认队列会列出房间效果 | `domain + Board + Playwright representative` | 已有真实页面确认矩阵截图；重复发现负向断言、属性上限和日志/UI 文案仍未闭合。 |
-| 器械库 | 发现时抽到武器为止 | `discoveryEffect: drawUntilWeapon`，发现后抽武器并进持有区；已有真实页面发现结果和持有区代表链 | `L3 representative / partial-combo` | 物品牌堆耗尽、非武器跳过/归位、抽到多武器后的交易/使用限制组合仍未闭合。 |
-| 杂物间 | 发现时放障碍标记，离开成本 +2 | `discoveryEffect: placeObstacleToken`，已有障碍标记领域断言，发现确认队列会列出房间效果 | `domain + Board + Playwright representative` | 已有真实页面障碍标记和离开扣 2 点移动截图；token 持久化/清理、不同移动来源和怪物/作祟移动边界仍未闭合。 |
+| 器械库 | 发现时抽到武器为止 | `discoveryEffect: drawUntilWeapon`，发现后抽武器并进持有区；物品牌堆为空或全是非武器时已补充明确“物品牌堆中没有可用武器”房间效果步与详情提示 | `domain + Board + Playwright representative` | 已有武器抽取、埋葬、空堆/全非武器反馈领域与真实页面代表链；多武器交易/使用限制按物品专项核查。 |
+| 杂物间 | 发现时放障碍标记，离开成本 +2 | `discoveryEffect: placeObstacleToken`，已有障碍标记、正常门口及经由秘密通道离开均扣 2 点移动领域断言（骨制钥匙穿墙契约保持 1 点） | `domain + Board + Playwright representative` | 已有真实页面障碍标记和离开扣 2 点移动截图；怪物/作祟特殊移动边界仍以剧本测试为准。 |
 | 火炉房 | 回合结束造成 1 点物理伤害 | `endTurnEffect: physicalDamage1`，回合结束进入伤害分配链；Board 已显示结束回合提示和伤害分配页；作祟叛徒可忽略伤害性房间效果 | `domain + Board + Playwright representative` | 已有真实页面结束回合伤害与结算反馈截图；盔甲/奇异护符/胸针/头骨/死亡保护和更多作祟伤害组合仍未闭合。 |
 | 倒塌房间 | 回合结束速度检定，失败坠落地下室并受伤 | `endTurnEffect: speedCheckFallToBasement`，写入房间回合末 recentRoll 和后续坠落伤害；已有成功不坠落、失败坠落、兔脚、幸运硬币、狗/面具加值和作祟叛徒坠落免伤领域链；Board 已覆盖提示、投骰阻塞和伤害分配 | `combo-domain + Board + Playwright representative` | 已有桌面和移动横屏真实投骰、确认、伤害分配、坠落后回牌桌截图；死亡保护、天使之羽和更多重掷/加值组合仍未闭合。 |
 | 洗衣滑槽 | 回合结束移动到地下室起始点 | `endTurnEffect: moveToBasementLanding`，已有结束回合移动领域断言；Board 已覆盖结束回合提示和结算反馈；作祟叛徒仍必须结算 | `domain + Board + Playwright representative` | 已有真实页面滑落地下室起始点和回牌桌截图；重复触发和特殊回合组合仍未闭合。 |
-| 神秘电梯 | 进入后投骰并移动电梯到允许楼层未探索房间 | `enterEffect: mysticElevator`，按 2 颗骰结果选可用楼层和目的地；Board 已覆盖按钮、执行和已用禁用原因；本轮补齐“返回牌桌”后正式清理 `recentRoll` 的命令消费 | `combo-domain + Board + Playwright representative` | 已有真实页面启动、投骰、移动、回牌桌和“本回合已用”禁用状态截图；全部骰值楼层分支、无目的地分支和更多门位/朝向边界仍未闭合。 |
+| 神秘电梯 | 进入后投骰并移动电梯到允许楼层未探索房间 | `enterEffect: mysticElevator`，按 0-1/2/3/4+ 对应地下室/一层/二层/任一楼层选可用槽位，目标楼层无未探索槽位时停在原地、照常记录 `recentRoll` / 本回合已用与日志，支持兔脚往返重掷；Board 与移动端入口均已打通 | `combo-domain + Board + Playwright representative` | 已有 0..4 全部骰点、无未探索槽位原地停留、兔脚双向重掷领域测试与真实页面启动/投骰/移动/回牌桌截图。 |
 
 ## 验证证据
 
@@ -47,7 +47,7 @@
 | 实现入口搜索 | 已定位 `scenarioConfig.ts` 配置、`game.ts` 消费链、`Board.tsx` 提示/入口、领域和组件测试引用。 |
 | 领域代表链 | `firstScenarioRuntime.test.ts` 已有 11 个带效果房间的属性提升、抽武器、障碍、结束回合伤害/移动、倒塌房间坠落和神秘电梯代表链；作祟期叛徒忽略/必须结算边界也有代表链。 |
 | Board 组件代表链 | `Board.foundation.test.tsx` 已有发现确认队列、火炉房结束回合提示和伤害分配、洗衣滑槽提示和反馈、倒塌房间投骰/伤害分配、神秘电梯按钮/已用禁用原因代表链。 |
-| 本轮房间效果补检 | `firstScenarioRuntime.test.ts -t "礼拜堂\|书房\|图书馆\|体育馆\|储物间\|器械库\|杂物间\|火炉房\|倒塌房间\|洗衣滑槽\|神秘电梯\|房间效果\|障碍物"` 37 passed / 661 skipped；`Board.foundation.test.tsx -t "器械库\|礼拜堂\|倒塌房间\|神秘电梯\|火炉房\|洗衣滑槽\|房间障碍物\|结束回合房间效果\|房间效果按钮"` 8 passed / 169 skipped。Board 组件测试尾部仍有既有 `ECONNRESET` 噪声但退出码为 0。 |
+| 本轮房间效果与移动端补证（2026-12-07） | 已补齐神秘电梯 0..4 全分支与无未探索槽位原地停留（含兔脚往返重掷）、器械库无可用武器显式提示、礼拜堂/书房/图书馆/体育馆/储物间属性轨封顶与再进入不重加、杂物间经秘密通道离开 2 步消耗领域测试（`betrayal-trade-dog-mask-and-elevator.test.ts` / `betrayal-room-text-and-obstacles.test.ts` / `movementMapPresentation.test.ts` 共 64 passed）；全量 Betrayal Vitest 76 文件 1420 passed；修复移动端横屏 `StandardRecentRollOverlay` 经 `HudPortal` 1:1 渲染后，`e2e/betrayal/room-effect-representative.e2e.ts` 11 passed（其中移除已按用户要求下线的“3D 迷你牌堆”旧用例）。 |
 | 房间真实入口代表链 | `npm run test:e2e:file -- e2e/betrayal/room-effect-representative.e2e.ts` 9 passed，覆盖礼拜堂、直接房间文字效果确认矩阵、火炉房、杂物间、密道楼梯、洗衣滑槽、倒塌房间、移动端横屏倒塌房间、神秘电梯。 |
 | 神秘电梯状态清理补证 | 新增 `ACKNOWLEDGE_RECENT_ROLL` 正式确认独立房间投骰；`node scripts/infra/vitest-cli-safe.mjs run src/games/betrayal/__tests__/firstScenarioRuntime.test.ts --config vitest.config.core.ts --configLoader native --pool forks --no-file-parallelism --maxWorkers 1 --testTimeout 300000 --hookTimeout 300000 -t "神秘电梯"` 3 passed / 695 skipped；单条神秘电梯 E2E 1 passed。 |
 | 截图保存稳定性 | `saveScreenshot` 改为先取截图 buffer，再临时文件写入并替换目标路径；用于解决覆盖既有中文证据文件时的 `UNKNOWN open ...jpg`，不改变截图内容和证据路径。 |

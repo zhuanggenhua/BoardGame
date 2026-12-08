@@ -1,6 +1,61 @@
 # 小黑屋事件牌效果实现审计（2026-07-29）
 
+## 2026-12-07 P4 追加验证（部分）
+
+- 吊死鬼（`allTraitChecks`）第 4 次检定重投：补齐 `sourceEffect` 沿第 1–4 次检定传递与第 4 次失败转通过（解锁 `allPassEffect` 奖励）和通过转失败（扣减 `failAmount` 并在作祟阶段触发 `deathPrevention`）的完整回滚链；[hanged-man-reroll.test.ts](src/games/betrayal/__tests__/hanged-man-reroll.test.ts) 4/4 通过且结构守卫通过。
+- Board 组件基线收敛：[Board.foundation.test.tsx](src/games/betrayal/__tests__/Board.foundation.test.tsx) 211/211 通过；全量 Betrayal Vitest 76 个测试文件 1420/1420 通过（2026-12-07 实跑）。
+- 着火的人：`burning-man-damage-queue.test.ts` 通过，覆盖盔甲减免后物理伤害触发头骨、兔脚重投获救、确认后转入精神伤害并分配。真实页面同名代表态通过（`temp/betrayal-p4-burning-skull-e2e.log`），截图 `temp/betrayal-p4-burning-skull-before-confirm.jpg`、`temp/betrayal-p4-burning-mental.jpg`；状态在事件结算后注入，非自然抽牌，截图待人工审阅。
+- 头骨确认门禁：木乃伊叛徒在兔脚重投失败后保持待确认，页面实际点击确认后骰盘清空且没有错误释放杰克之灵（`temp/betrayal-p4-mummy-confirm.log`）；镜中怪物、顽石、援手及炸药队列四个代表态通过（`temp/betrayal-p4-queue-e2e.log`）。不据此推断其他未运行组合或自然完整对局。
+- 本段仅记录上述直接证据；其余事件、物品、房间和最终全量验收仍须逐项完成，下面历史记录保留当时的证据边界。
+
+> 2026-12-07 补证：涉及待定终局或后续伤害的头骨骰盘，页面“确认”现在提交领域确认而不是只关闭显示。`temp/betrayal-p3-queue-ui-suite.log` 包含展示层回归，`temp/betrayal-p3-queue-confirm-e2e.log` 以镜中、顽石及援手代表态实证确认命令与后续结算；不代表头骨的所有组合均已验收。
+
+> 2026-12-07 补证：地狱蝙蝠没有已发现的相邻目标时，页面提示无目标，领域命令允许不选目标并留在原地，结果不再声称已移动。`temp/betrayal-p3-bats-no-target-suite.log`、`temp/betrayal-p3-bats-no-target-ai.log` 覆盖领域与 AI，`temp/betrayal-p3-bats-no-target-e2e.log` 覆盖无门连接的代表态页面，截图 `temp/betrayal-p3-bats-no-target.jpg` 待视觉审阅；不外推其他事件的无目标分支。
+
+> 2026-12-07 补证：援手作祟中事件伤害导致只剩护符持有人时正确判独胜；头骨保护先确认或兔脚重投，再判定幸存人数。`temp/betrayal-p3-helping-stone-suite.log` 包含普通死亡、头骨失败与救回等 205 项；`temp/betrayal-p3-helping-hand-skull-e2e.log` 覆盖事件牌代表态到页面伤害分配、兔脚救回，截图 `temp/betrayal-p3-helping-hand-skull-before.jpg`、`temp/betrayal-p3-helping-hand-skull-saved.jpg` 待视觉审阅，不外推自然整局。
+
+> 2026-12-07 补证：顽石之血最后英雄遭断手物理伤害触发头骨时，先完成头骨确认或兔脚重投，再根据实际存活情况判定终局。`temp/betrayal-p3-stone-hand-skull-red.log` 记录原提前判负，`temp/betrayal-p3-stone-hand-skull-suite.log` 覆盖救回、失败及相关作祟和 AI 共 188 项；`temp/betrayal-p3-stone-hand-skull-e2e-2.log` 覆盖事件牌代表态到页面伤害分配、兔脚救回，截图 `temp/betrayal-p3-stone-hand-skull-before.jpg`、`temp/betrayal-p3-stone-hand-skull-saved.jpg` 待视觉审阅，不外推自然整局。
+
+> 2026-12-06 补证：事件直接降低属性到骷髅现在会登记作祟中死亡，赤红杰克叛徒死亡会释放杰克之灵，并按各作祟的胜利条件收口；头骨保护的确认和兔脚重投优先于终局。`temp/betrayal-p3-jack-event-death-cases.log`、`temp/betrayal-p3-stone-event-death.log`、`temp/betrayal-p3-other-haunts-event-death.log`、`temp/betrayal-p3-other-haunts-event-skull.log`、`temp/betrayal-p3-helping-event-death.log` 为领域证据；`temp/betrayal-p3-jack-event-defeat-e2e-2.log` 从预置的待投事件牌在真实页面掷骰并确认终局，截图 `temp/betrayal-p3-jack-event-defeat.jpg` 待审，未证明自然入房抽牌。
+
+> 2026-12-06 补证：怪异的镜子事件触发 7 号作祟及在线提示、隐私、怪物行动、真假破咒和双方终局已有页面测试；其中各终局为独立代表态。证据及范围见 `docs/games/betrayal/haunts/07-upon-reflection.md`；截图待用户视觉审阅。该补证不代表本审计其他事件缺口已经关闭。
+>
+> 2026-12-06 补证：断手、一罐器官、不可能的房间在物品牌堆耗尽时不再因抽牌崩溃，结果明确提示牌堆已空；断手仍进入物理伤害分配。`temp/betrayal-p3-empty-item-e2e.log` 覆盖断手的真实页面代表态及待分配伤害，截图 `temp/betrayal-p3-empty-item-hand.jpg`；完整伤害写入由领域测试验证。其他组合和剩余缺口仍按下文记录。
+
+> 2026-12-06 早期局部修正（后续页面补证见本文件首条）：7 号作祟英雄视角会隐藏秘密组合；破咒资格查询改为检查作祟运行状态，避免把隐藏信息误判为没有破咒资格。针对该视角的领域回归已通过。
+
+> 2026-12-06 补证：标本剥制真实页面中事件面板曾遮挡伤害分配属性按钮；伤害分配期间调整属性轨层级后，真实点击、分配预览、确认及结算的代表链通过（`temp/betrayal-p3-taxidermy-e2e-4.log`）。截图仍待视觉审阅；该用例不替代其他事件的逐项验证。
+
+> 2026-12-06 牌面修正：嘎吱的木门旧实现的阈值和落点与 `betrayal-event-card-ingest-2026-07-03.md` 的 index 5 牌面合同不符。现按 6+ 选择上层或地面、4–5 选择地面、0–3 固定地下室起始板块结算；3/5/6 边界与地面选择通过领域测试（`temp/betrayal-p3-creaky-boundaries.log`），6+ 选地面并完成移动的真实页面代表链通过（`temp/betrayal-p3-creaky-e2e.log`）。截图待视觉审阅。
+
+> 2026-12-06 补证：秘密房间尚在房间堆时，不再把其他已发现房间的 ID 或图像 ID 作为答案；真实事件触发后以正确属性和预兆在入口大厅破咒，5+ 返回组合不正确且不结束游戏。领域回归覆盖此代表态；后续正式页面、在线隐私和终局代表态的证据见本文件首部及 `docs/games/betrayal/haunts/07-upon-reflection.md`，不能外推未覆盖的自然整局。
+> 镜中提示目标校验排除被困镜中的揭秘者本人；其不属于普通死亡名单，但规则状态为已死亡。针对该命令的拒绝回归已通过。
+
+> 同日秘密通道代表链：`event-choice-coverage.e2e.ts` 中“从探索翻牌到检定后选房间结算关闭”的真实页面用例通过；该用例使用事件牌序预置，仅覆盖标记放置，不覆盖标记之间移动。完整 `Board.foundation.test.tsx` 本次有 7 项失败，其中 5 项涉及旧事件确认按钮断言、2 项涉及固定样式断言，尚未完成逐项复核。
+
 > 2026-07-29 接续边界：本文件只作为 43 张事件牌下游效果消费审计索引，消费 `full-deck-data-intake-contract.md` 已锁对象、当前代码和测试证据；它不替代 74 张发现牌 S0 主合同，不授权新增事件实现、Board/UI、E2E 或截图，也不能证明事件牌或整牌库完成。
+
+> 2026-12-06 补证：轮到约拿了仅有武器时可走拒绝分支并进入精神伤害分配；游魂无物品时拒绝并继续投骰已有领域覆盖。事件选择界面补充无符合条件物品时选择另一项继续的提示，组件交互已覆盖；页面代表态已验证约拿的拒绝后精神伤害（`temp/betrayal-p3-no-items-e2e.log` 首项通过）和游魂拒绝、确认投骰后抽取物品（`temp/betrayal-p3-ghost-e2e-3.log`）；二者均为本地测试入口状态注入，不等同正式在线房全链。
+
+> 2026-12-06 补证：事件属性检定记录祝福来源，页面显示额外骰子；天使之羽替代总点时不误报，后续伤害骰保留来源事件投骰信息。页面代表态 `temp/betrayal-p3-blessing-e2e.log`、`temp/betrayal-p3-blessing-event-roll.jpg`；其他检定消费者及物品组合仍需逐项验证。
+
+> 2026-12-06 延伸补证：7 号破咒和木乃伊真名／法术／驱逐检定记录祝福加骰来源，通用骰盘显示对应说明；7 号祝福房间破咒及兔脚重投页面链通过 `temp/betrayal-p3-mirror-blessing-rabbit-e2e-3.log`，天使之羽替代破咒总点时不误报有领域回归。其余作祟和房间检定消费者仍需逐项验证。
+
+> 2026-12-06 规则回查：规则书将相邻定义为直接连通的门或板块注明的特殊连接；一条秘密通道卡面只允许在标志物之间移动，并未将通道两端定义为相邻。旧 `temp/betrayal-p3-bats-e2e-2.log` 将跨区域秘密通道作为地狱蝙蝠目标的结果不符合此合同，已撤销该结论并修正领域与页面判断；普通秘密通道移动保持原行为。`temp/betrayal-p3-bats-rule-green.log` 验证领域目标排除；`temp/betrayal-p3-bats-rule-e2e-2.log` 覆盖事件目标禁选及同层秘密通道正常移动，`temp/betrayal-p3-bats-rule-e2e.log` 的首个用例覆盖跨层正常移动；截图 `temp/betrayal-p3-bats-invalid-passage.jpg` 待用户审图。
+
+> 2026-12-06 补证：地狱蝙蝠、秘密升降机、花团锦簇、一声呼救在地图目标选择时显示目标规则；本地代表态分别见 `temp/betrayal-p3-bats-guidance-e2e.log`、`temp/betrayal-p3-event-targets-e2e.log`，花团锦簇目标、伤害及位置最终写入见 `temp/betrayal-p3-flower-complete-e2e.log`。无合法目标分支和正式在线组合仍未实证。
+
+> 2026-12-06 补证：着火的人在本地页面代表态先分配 2 点物理伤害，再分配 1 点精神伤害，最终两条属性轨和待分配队列均有断言；`temp/betrayal-p3-burning-e2e.log`，截图 `temp/betrayal-p3-burning-physical.jpg`、`temp/betrayal-p3-burning-mental.jpg`。减伤及死亡保护组合仍待逐项核查。
+
+> 2026-12-06 补证与待核：一条秘密通道在现有“每板块最多一个通道标志”的模型下，地下室无第二目标时提示并继续结算损失；`temp/betrayal-p3-no-target-green.log` 与 `temp/betrayal-p3-no-target-e2e.log` 覆盖领域及本地页面，截图 `temp/betrayal-p3-secret-passage-no-target.jpg`。卡面高点分支写另一板块、低点分支写任意地下室板块；低点分支是否允许同板块叠放仍需权威来源核实，不能将此模型行为视为规则已完全确认。
+
+> 2026-12-06 补证：第三版规则书规定普通事件结算后掩埋回牌堆底部；两名玩家先后探索两张事件牌后牌堆轮转回首张、数量保持不变的领域链见 `temp/betrayal-p3-event-deck-cycle.log`。这是逐张回底而非弃牌堆耗尽后重洗；镜中提示移除的牌仍按该作祟规则另行处理。
+
+> 2026-12-06 补证：事件、炸药与地图目标界面提供可选范围及无效板块原因；地狱蝙蝠、炸药、地图及别名的本地页面代表态断言见 `temp/betrayal-p3-target-reasons-e2e.log`。这不覆盖全部作祟限制和所有无目标状态。
+
+> 2026-12-06 补证：秘密通道无合法第二目标时，AI 会枚举并执行无需目标的合法结算；红绿测试见 `temp/betrayal-p3-no-target-ai-red.log` / `temp/betrayal-p3-no-target-ai-green.log`。
+
+> 2026-12-06 补证：吊死鬼四种单项失败分别扣对应属性（`temp/betrayal-p3-hanged-unit.log`）；本地真实页面四项全成功、选择奖励并返回牌桌见 `temp/betrayal-p3-hanged-full-e2e.log`，截图位于 `evidence/山屋惊魂-吊死鬼黄金端到端-20261012-r8/`。
 
 ## 审计范围
 
@@ -49,33 +104,33 @@
 | 上古旧宅（旧 23 单卡补证） | 已有缺目标拒绝、速度成功放置任意板块、力量地面通用伤害、速度地下室精神伤害和非法楼层目标拒绝领域代表链；Board 组件代表链已承接卡面、力量选择、地面目标、目标点击后通用伤害分配和“力量检定 / 放置到门厅 / 通用伤害 1（力量）”反馈。 | `min-branch-verified / Board component representative / partial-ui` | 上层成功 UI、地下室精神伤害 UI、非法目标提示 UI、通用/精神伤害减免与死亡保护、更多楼层 / 作祟地图组合、真实入口 E2E 和截图未闭合。 |
 | 肉质苔癣（旧 23 单卡补证） | 已有不吸入无事发生、吸入后固定 2 骰 4+ 待选任意属性、选择知识 +1、0-3 精神伤害、兔脚重掷成功分支保留待选属性不提前结算的领域代表链；Board 组件代表链已承接待选面板、拒绝跳过、吸入投骰、成功后选择知识和“知识 +1”确认步骤，也已承接失败分支“一颗骰子的精神伤害”确认步骤。 | `min-branch-verified / Board component representative / partial-ui` | 精神伤害减免 / 死亡保护、属性上限、更多属性选择、兔脚 UI / 更多重掷组合、真实入口 E2E 和截图未闭合。 |
 | 脑状食品（旧 23 单卡补证） | 已有力量检定 5+ 选择力量或速度 +1、1-4 速度 +1 并神志 -1、0 通用伤害 2、缺选择拒绝、确认步骤阻止提前结束、头骨死亡保护和兔脚重掷回滚死亡 / 狂热病患化的领域代表链；Board 组件代表链已承接待选面板、5+ 奖励分支选择速度后“速度 +1”、0 分支分配力量 / 知识后的“通用伤害 2（力量、知识）”，以及 2 点通用伤害分到同一属性轨的预览。 | `min-branch-verified / Board component representative / partial-ui` | 成功力量 UI、更多属性上限、直接属性降低致死 / 死亡保护组合、通用伤害死亡保护 / 减免 / 胸针组合、兔脚 UI / 更多重掷组合、真实入口 E2E 和截图未闭合。 |
-| 吊死鬼（旧 23 单卡补证） | 已有力量、速度、知识、神志四项属性连续检定领域链：失败属性各 -1，全部通过后进入任选属性 +1；已覆盖混合成功 / 失败扣减速度与神志、全通过后选择知识 +1、灰尘中全属性失败扣到骷髅时触发头骨死亡保护。Board 组件代表链已承接待选面板、四项属性检定说明、全通过后奖励属性选择和“知识 +1”反馈。 | `min-branch-verified / Board component representative / partial-ui` | 失败属性降低 UI、更多奖励属性选择、属性上下限、直接属性降低致死 / 死亡保护组合、兔脚 UI / 更多重掷组合、真实入口 E2E 和截图未闭合。 |
+| 吊死鬼（旧 23 单卡补证） | 四项单独失败的领域结算及全通过任选奖励的真实页面链已补，见 `temp/betrayal-p3-hanged-unit.log` 和 `temp/betrayal-p3-hanged-full-e2e.log`。 | `representative-e2e / partial-combo` | 其余奖励属性、属性上下限、直接降低致死和更多重掷组合仍需验证。 |
 | 一条秘密通道（旧 23 单卡补证） | 已有知识检定三档领域链：5+ 在当前板块和任意另一已发现板块放置秘密通道标志物并知识 +1，3-4 在当前板块和任意地面板块放置标志物并结束回合，0-2 在当前板块和任意地下室板块放置标志物并神志 -1；已覆盖非法同房 / 非法楼层目标拒绝、发现确认前禁止移动、灰尘中神志 -1 扣到骷髅时触发头骨死亡保护。Board 组件代表链已承接待选面板、第二目标房间候选、点击门厅后两个秘密通道标志物反馈和“知识 +1”确认步骤。 | `min-branch-verified / Board component representative / partial-ui` | 非法原因 UI、更多目标范围、秘密通道标志物移动入口真实可用性、知识上限 / 神志下限、直接神志降低致死 / 死亡保护组合、兔脚 UI / 更多重掷组合、真实入口 E2E 和截图未闭合。 |
 
 ### 20 张新增或复杂事件
 
 | 事件 | 当前实现消费 | 证据等级 | 残余范围 |
 | --- | --- | --- | --- |
-| 不可能的房间 | 已有运行入口；成功抽物品、失败精神伤害代表链；Board 组件代表链已承接卡面、神志检定骰盘、成功分支抽物品进入持有区和失败精神伤害反馈。 | `min-branch-verified / Board component representative / partial-ui` | 抽物品牌堆耗尽、精神伤害减免/死亡保护、更多伤害消费者组合、真实入口 E2E 和截图未闭合。 |
-| 地狱蝙蝠 | 已有运行入口、相邻房间目标合法性、失败物理伤害和最小目标选择结算；Board 组件代表链已承接卡面、速度检定骰盘、相邻已发现房间候选、非相邻 / 跨楼层候选不显示、目标点击、当前位置更新，以及 0-3 分支物理伤害反馈。 | `min-branch-verified / Board component representative / partial-ui` | 非法目标提示 UI、物理伤害减免/死亡保护、作祟地图限制、更多门位/连接边界组合、真实入口 E2E 和截图未闭合。 |
-| 断手 | 已有运行入口、接受抽物品分支、拒绝分支和 Board 组件确认链；通用可选事件标签传递已补，页面可显示确认/拒绝按钮。 | `min-branch-verified / Board component representative / partial-ui` | 伤害不足/死亡边界、物理伤害减免/改写、物品牌堆耗尽、胸针/盔甲/奇异护符/头骨/兔脚组合和真实入口 E2E / 截图未闭合。 |
-| 怪异的镜子 | 已有运行入口；接受检定 0-4、5+ 进入 7 号作祟代表揭示态；秘密组合、事件符号跳过、镜中提示、破咒和镜中怪物已有领域代表链。 | `partial / min-domain-verified / representative-only` | 完整 7 号作祟、镜中怪物专属移动/目标 UI、作祟 E2E、截图链未闭合；不能用代表态声明 7 号作祟完成。 |
-| 花团锦簇 | 已有运行入口、温室/同类目标合法性和通用伤害代表链；Board 组件代表链已承接待选事件卡面、地面 / 地下室候选、上层候选不显示、温室强制覆盖、目标点击后通用伤害分配、移动落点和最终反馈。 | `min-branch-verified / Board component representative / partial-ui` | 非法原因 UI、通用伤害死亡保护、更多温室 / 楼层 / 死亡保护组合、真实入口 E2E 和截图未闭合。 |
+| 不可能的房间 | 成功抽物品与失败精神伤害已有代表链；物品牌堆耗尽领域回归和本地事件结果代表页面见 `temp/betrayal-p3-empty-and-item-feedback-e2e-2.log`，截图 `temp/betrayal-p3-empty-item-不可能的房间.jpg`。 | `representative-e2e / partial-combo` | 精神伤害减免、死亡保护及更多组合仍需验证。 |
+| 地狱蝙蝠 | 相邻目标、非法目标原因与秘密通道不视为相邻的页面代表链见 `temp/betrayal-p3-bats-rule-e2e-2.log`；无相邻目标的页面和 AI 代表链见 `temp/betrayal-p3-bats-no-target-e2e.log`、`temp/betrayal-p3-bats-no-target-ai.log`。 | `representative-e2e / partial-combo` | 物理伤害减免、死亡保护、作祟地图及更多连接边界仍需验证。 |
+| 断手 | 接受与拒绝分支已有代表链；物品牌堆耗尽时仍进入物理伤害分配的页面代表态见 `temp/betrayal-p3-empty-item-e2e.log`，完整伤害由领域回归验证。 | `representative-e2e / partial-combo` | 伤害不足、死亡保护及减伤/改写物品组合仍需验证。 |
+| 怪异的镜子 | 事件触发 7 号、秘密组合脱敏、提示、怪物行动、两种破咒结果与双方终局已有领域和页面证据；在线三席与旁观隐私、怪物、破咒和终局覆盖分别使用代表态。 | `runtime-supported / online-representative / visual-review-pending` | 截图需用户视觉审阅；不同代表态不是同一自然对局。详见 `docs/games/betrayal/haunts/07-upon-reflection.md`。 |
+| 花团锦簇 | 温室目标规则、非法目标说明、伤害分配及落点写入的页面代表链见 `temp/betrayal-p3-flower-complete-e2e.log`。 | `representative-e2e / partial-combo` | 更多温室、楼层及死亡保护组合仍需验证。 |
 | 晦暗暴风夜 | 已有运行入口、4+ 神志 +1 和 0-3 精神伤害领域代表链；Board 组件代表链已承接事件房间翻牌后的知识检定骰盘、成功分支“获得 1 点神志 / 神志 +1”和失败分支“受到 1 点精神伤害”。 | `min-branch-verified / Board component representative / partial-ui` | 神志上限、精神伤害减免/死亡保护、重掷组合、真实入口 E2E 和截图未闭合。 |
 | 技术难点 | 已有下一楼层起始点移动、地下室 fallback 到上层起始点并承受 1 点精神伤害的领域代表链；Board 组件代表链已承接从地面层事件房间翻出后放置到地下室起始点，以及从地下室事件房间翻出后回上层起始点并显示“受到 1 点精神伤害”。 | `min-verified / Board component representative / partial-ui` | 更多楼层边界、精神伤害减免/死亡保护组合、真实入口 E2E 和截图未闭合。 |
 | 佳馔满桌 | 已有运行入口、知识/神志二选一检定、速度提升和通用伤害领域代表链；Board 组件代表链已承接卡面、知识/神志选择、成功分支“速度 +1”、失败分支通用伤害属性分配和“通用伤害 1（力量）”最终反馈。 | `min-branch-verified / Board component representative / partial-ui` | 速度上限、祝福与兔脚/恐怖玩偶/幸运硬币/天使之羽重掷或替代组合、通用伤害死亡保护、真实入口 E2E 和截图未闭合。 |
 | 禁忌知识 | 已有运行入口、成功属性提升、失败精神伤害和多段属性变化领域代表链；Board 组件代表链已承接事件房间翻牌后的神志检定骰盘、总点数 2、2-3 分支属性变化详情和“知识 +1 / 神志 -1”确认步骤，也已承接总点数 0 时 0-1 分支“受到两颗骰子的精神伤害”和“受到 2 颗骰子的精神伤害”确认步骤。 | `min-branch-verified / Board component representative / partial-ui` | 属性上下限、直接属性降低致死、死亡保护、精神伤害减免、祝福与兔脚/恐怖玩偶/幸运硬币/天使之羽组合、真实入口 E2E 和截图未闭合。 |
 | 可怜的尤里克 | 已有运行入口、知识提升和精神伤害领域代表链；Board 组件代表链已承接事件房间翻牌后的神志检定骰盘，总点数 8 时展示 4+ 分支“获得 1 点知识”和“知识 +1”，总点数 0 时展示 0-3 分支“受到 1 点精神伤害”。 | `min-branch-verified / Board component representative / partial-ui` | 知识上限、精神伤害减免、死亡保护、祝福与兔脚/恐怖玩偶/幸运硬币/天使之羽组合、真实入口 E2E 和截图未闭合。 |
-| 轮到约拿了 | 已有缺 cardId 拒绝、武器拒绝、地图弃置、神志 +1 和拒绝精神伤害领域代表链；Board 组件代表链已证明待选事件面板只展示可弃置的非武器物品「地图」、排除武器「砍刀」、未选确认禁用，选择地图后派发 `RESOLVE_EVENT_CHOICE cardId=map`；拒绝“不弃置物品”后待选面板关闭并显示“受到 1 颗骰子的精神伤害”确认步骤。 | `min-verified / Board component representative / partial-ui` | 无非武器物品 UI、已用/不可交易限制、弃置终点可见性、精神伤害减免/死亡保护和真实入口 E2E / 截图未闭合。 |
-| 秘密升降机 | 已有运行入口、不同区域放置领域代表链、同区域 / 未发现非法目标拒绝和 Board 组件候选代表链；组件链证明当前区域 / 同区域候选不显示，切换楼层后只显示不同区域已发现起始点，点击地下室起始点会提交目标房间。 | `min-branch-verified / Board component representative / partial-ui` | 作祟地图限制、非法原因 UI、同区域 / 未发现 / 更多楼层组合、移动后续反馈、真实入口 E2E 和截图未闭合。 |
+| 轮到约拿了 | 已有物品选择、拒绝及奖励领域链；仅有武器时的提示和拒绝后精神伤害页面代表态见 `temp/betrayal-p3-no-items-e2e.log` 首项；选择头戴耳机后的弃置文案、持有区移除与牌堆数量见 `temp/betrayal-p3-empty-and-item-feedback-e2e-2.log`，截图 `temp/betrayal-p3-轮到约拿了-item-feedback.jpg`。 | `representative-e2e / partial-combo` | 已用/不可交易限制及精神伤害减免/死亡保护组合仍需验证。 |
+| 秘密升降机 | 不同区域目标规则及实际落点的页面代表态见 `temp/betrayal-p3-event-targets-e2e.log`。 | `representative-e2e / partial-combo` | 作祟地图限制和更多楼层边界仍需验证。 |
 | 神秘液体 | 已有运行入口、可选投骰、拒绝路径、0-6 骰值多分支代表链；Board 组件代表链已承接卡面、拒绝按钮、喝下按钮、固定 3 骰骰盘和分支结果。 | `min-branch-verified / Board component representative / downstream-open` | 属性上下限、直接属性降低致死、死亡保护、固定骰重掷组合、真实入口 E2E 和截图未闭合。 |
 | 无线电广播 | 已有运行入口、知识提升/失败精神伤害代表链；Board 组件代表链已承接事件房间翻牌后的主事件固定 2 骰骰盘，总点数 4 时展示 3-4 分支“获得 1 点知识”和“知识 +1”；总点数 0 时展示 0-2 分支“受到一颗骰子的精神伤害”，并在派生伤害结果阶段把可见骰盘切为 1 颗重新投掷的伤害骰。伤害骰面板不再把事件名“无线电广播”或“重新投掷的伤害骰”作为可见标题；事件名由事件卡 / 发现面板承接，伤害骰面板主合计显示“伤害骰合计 2”，不再把事件总点数 0、待分配精神伤害、重复的重新投骰 / 合计 / 加值 0 放到伤害骰主界面；确认伤害骰后进入分配面板，分配面板不再可见复写“无线电广播”，知识 / 神志属性刻度尺卡片本体承接选择与扣减预览，不再额外显示“承担 N 点”或内部 `×N` 计数。脚注被裁定为展示/音频提示，不改变规则结算。 | `min-branch-verified / Board component representative / partial-ui / footnote-contract-set` | 脚注/音频呈现、精神伤害减免/死亡保护、固定骰/最近投骰重掷准入、真实入口 E2E 和截图未闭合。 |
 | 摇曳灯光 | 已有运行入口、速度/力量二选一检定、成功属性提升和失败物理伤害代表链；祝福加骰组合已有一条领域链；Board 组件代表链已承接卡面、速度/力量二选一、点击速度后的属性检定骰盘、总点数 8 和速度 +1 分支结果。 | `min-branch-verified / Board component representative / partial-combo` | 速度上限、祝福与兔脚/恐怖玩偶/幸运硬币/天使之羽重掷或替代组合、物理伤害减免/死亡保护、真实入口 E2E 和截图未闭合。 |
-| 一罐器官 | 已有运行入口、力量降低和成功抽物品代表链；Board 组件代表链已承接事件房间翻牌后的神志检定骰盘，成功分支可显示“抽取一张物品卡”并把魔法相机加入持有区，失败分支可显示“失去 1 点力量”和“力量 -1”确认步骤。 | `min-branch-verified / Board component representative / partial-ui` | 物品牌堆耗尽、属性下限、直接属性降低致死、死亡保护和真实入口 E2E / 截图未闭合。 |
-| 一声呼救 | 已有运行入口、4+ 同区域放置、0-3 精神伤害、同区域 / 不同区域 / 未发现目标合法性领域代表链；Board 组件代表链已承接事件房间翻牌后的卡面、知识检定骰盘、总点数 8、4+ 分支“放置在所在区域的任意板块”、同区域已发现房间候选高亮、不同区域候选不显示，点击门厅后当前位置更新和“放置到门厅”确认步骤；总点数 0 时展示 0-3 分支“受到 1 点精神伤害”和确认步骤。 | `min-branch-verified / Board component representative / partial-ui` | 非法原因 UI、精神伤害减免/死亡保护、更多区域边界组合、真实入口 E2E 和截图未闭合。 |
-| 着火的人 | 已有运行入口；4+ 神志、2-3 移动、0-1 物理+精神双伤害代表链；Board 组件代表链已承接事件房间翻牌后的神志检定骰盘、总点数 2、2-3 分支“放置到入口大厅”和当前探险者位置更新；总点数 0 时展示 0-1 分支“双伤害”、物理伤害骰反馈和精神伤害骰反馈。 | `min-branch-verified / Board component representative / partial-ui` | 双伤害分配顺序、减伤/胸针/盔甲/头戴耳机/死亡保护组合、真实入口 E2E 和截图未闭合。 |
-| 片刻希望 | 已有最小领域补证，能放置祝福并被后续属性检定消费；Board 组件代表链已显示房间祝福标记。 | `min-verified / Board component representative / partial-combo` | 加骰可见性、兔脚/恐怖玩偶/幸运硬币/天使之羽组合、真实入口 E2E 和截图未闭合。 |
-| 游魂 | 已有最小领域补证，覆盖埋葽物品、任意属性选择、抽物品和通用伤害代表分支；Board 组件代表链已承接待选面板、候选物品「地图 / 砍刀」、四项奖励属性、物品 + 属性双选择确认门禁和 `cardId=map / trait=knowledge` 派发。 | `min-verified / Board component representative / partial-ui` | 无物品 UI、抽物品 UI / 物品牌堆耗尽、拒绝失败通用伤害 UI、通用伤害/死亡保护组合、真实入口 E2E 和截图未闭合。 |
+| 一罐器官 | 已有力量降低和成功抽物品代表链；空物品牌堆的领域回归及本地事件结果代表页面见 `temp/betrayal-p3-empty-and-item-feedback-e2e-2.log`，截图 `temp/betrayal-p3-empty-item-一罐器官.jpg`。 | `representative-e2e / partial-combo` | 属性下限、直接属性降低致死及死亡保护组合仍需验证；耗尽页使用领域结算后状态预置，不能证明自然入房抽牌。 |
+| 一声呼救 | 同区域目标规则与实际落点的页面代表态见 `temp/betrayal-p3-event-targets-e2e.log`。 | `representative-e2e / partial-combo` | 精神伤害减免、死亡保护及更多区域边界仍需验证。 |
+| 着火的人 | 物理后精神的双伤害分配页面代表链见 `temp/betrayal-p3-burning-e2e.log`；盔甲及头戴耳机分别减伤有领域回归。 | `representative-e2e / partial-combo` | 胸针、死亡保护及更多减伤组合仍需验证。 |
+| 片刻希望 | 事件检定与 7 号破咒的祝福加骰来源已有页面代表链；天使之羽替代总点不误报，兔脚重投保留来源。 | `representative-e2e / partial-combo` | 其他房间及作祟检定、恐怖玩偶和幸运硬币组合仍需逐项验证。 |
+| 游魂 | 埋葬、属性选择、抽物品及伤害有领域代表链；无物品时拒绝、确认投骰后抽取物品见 `temp/betrayal-p3-ghost-e2e-3.log`；空物品牌堆仍可继续见 `temp/betrayal-p3-ghost-empty-e2e-2.log`；选择头戴耳机后的埋葬文案、牌堆数量及牌底位置见 `temp/betrayal-p3-empty-and-item-feedback-e2e-2.log`，截图 `temp/betrayal-p3-游魂-item-feedback.jpg`、`temp/betrayal-p3-ghost-empty-item.jpg`。 | `representative-e2e / partial-combo` | 拒绝失败伤害及死亡保护组合仍需验证。 |
 
 ## 验证证据
 
@@ -147,7 +202,7 @@
 | 一条秘密通道标志物 / 第二目标板块 UI | Board 组件代表链证明待选事件面板可见第二目标房间候选，点击门厅后显示当前板块和门厅均放置秘密通道标志物并显示“知识 +1”；领域链证明 5+ / 3-4 / 0-2 三档、非法目标拒绝、发现确认前禁止移动和灰尘中神志 -1 触发头骨死亡保护。 | 不证明非法原因 UI、更多目标范围、秘密通道标志物移动入口真实可用性、属性上下限、直接神志降低致死 / 死亡保护组合、兔脚 UI / 更多重掷组合或真实入口 E2E / 截图。 |
 | 不可能的房间神志检定 / 抽物品 / 精神伤害 UI | Board 组件代表链证明事件房间翻牌后可见不可能的房间卡面、神志检定骰盘、成功分支抽物品结果和失败精神伤害反馈；领域链证明 4+ 抽物品和 0-3 骰子精神伤害。 | 不证明物品牌堆耗尽、精神伤害减免、死亡保护、更多伤害消费者组合或真实入口 E2E / 截图。 |
 | 游魂物品 / 任意属性选择 UI | Board 组件代表链证明待选事件面板可见当前探索者物品候选和四项奖励属性候选，确认按钮需要物品与属性都已选中，选择地图 + 知识后派发 `RESOLVE_EVENT_CHOICE cardId=map trait=knowledge`；领域链证明接受分支埋葽物品并属性 +1、拒绝分支 4+ 抽物品、0-3 通用伤害。 | 不证明无物品 UI、拒绝成功抽物品 UI、拒绝失败通用伤害 UI、物品牌堆耗尽、通用伤害死亡保护或真实入口 E2E / 截图。 |
-| 怪异的镜子 | 7 号作祟关键领域链有代表证据。 | 不证明完整作祟、专属 UI、镜中怪物目标选择、秘密阅读和 E2E 截图闭合。 |
+| 怪异的镜子 | 7 号领域、AI 与页面链已有实证；在线多席隐私和各终局为分别构造的代表态。 | 不外推为单局自然连续完成；截图视觉判断待用户审阅。 |
 | 最近投骰回滚 | 兔脚、恐怖玩偶等能回写部分事件检定或固定骰事件分支。 | 新增骰子消费者必须逐项确认是否允许重掷，不能默认所有事件骰都可重掷。 |
 
 ## 命中 D 维度

@@ -1,6 +1,58 @@
 # 小黑屋物品效果实现审计（2026-07-29）
 
+> 2026-12-07 补证（重掷/全量回归）：兔脚/幸运硬币/恐怖玩偶配合多阶段 `allTraitChecks`（吊死鬼第 1–4 项检定正反重投）与神秘电梯无目的地原地停留双向重掷已在领域层闭合；`hanged-man-reroll.test.ts` 4/4、房间/电梯 3 套件 64/64、[Board.foundation.test.tsx](src/games/betrayal/__tests__/Board.foundation.test.tsx) 211/211，以及全量 Betrayal Vitest 76 文件 1420/1420 实跑通过。
+
+> 2026-12-07 补证：头骨失败后兔脚重投仍失败时，只有赤红杰克的死亡叛徒会释放杰克之灵，木乃伊作祟叛徒不再错误生成；`temp/betrayal-p3-mummy-jack-skull-red.log` 记录原错误，`temp/betrayal-p3-mummy-jack-skull-green.log` 覆盖木乃伊、杰克及灰尘相关 83 项。`temp/betrayal-p4-mummy-confirm.log` 另覆盖木乃伊叛徒伤害预置后的页面重投、等待及实际确认，截图 `temp/betrayal-p4-mummy-skull-before-confirm.jpg` 和 `temp/betrayal-p4-mummy-skull-confirmed.jpg` 待人工审阅；不代表自然完整对局。
+
+> 2026-12-07 补证：灰尘作祟中炸药队列的永久叛徒死亡后，先生成狂热病患，再处理下一名受害者；`temp/betrayal-p3-dust-dynamite-queue-red.log` 记录原遗漏，`temp/betrayal-p3-dust-dynamite-queue-green.log` 覆盖该场景及灰尘死亡保护相关 122 项。该补证为领域测试，尚不外推页面或其他作祟。
+
+> 2026-12-07 补证：炸药多目标队列先完成每名受害者的伤害和头骨重投，再判断作祟终局；玩家确认头骨骰后，队列交给下一名受害者。`temp/betrayal-p3-dynamite-queue-general-suite.log` 和 `temp/betrayal-p3-dynamite-queue-skull-cases.log` 覆盖领域与头骨失败/救回，`temp/betrayal-p3-queue-confirm-e2e.log` 覆盖页面玩家使用兔脚、确认后 AI 分配下一人的伤害；该页面从伤害队列代表态开始，截图 `temp/betrayal-p3-dynamite-queue-skull.jpg`、`temp/betrayal-p3-dynamite-queue-settled.jpg` 待视觉审阅。
+
+> 2026-12-07 补证：灰尘作祟代表态中，炸药对同板块探索者和狂热病患分别进行速度检定，探索者失败进入 4 点物理伤害分配，怪物失败进入眩晕，炸药从持有区移除；`temp/betrayal-p3-dynamite-mixed-2.log`。该证据是领域测试，不外推混合目标的真实页面或其他怪物规则。
+
+> 2026-12-07 回归：事件、物品、武器、全部已支持作祟的领域套件及 AI 共 24 套件、925 项通过（`temp/betrayal-p3-domain-items-full.log`）。该数字仅覆盖各测试列明的行为，不替代下文尚未实证的组合与真实页面验证。
+
 > 2026-07-29 接续边界：本文件只作为 22 张官方物品牌下游效果消费审计索引，消费 `full-deck-data-intake-contract.md` 已锁对象、当前代码和测试证据；它不替代 74 张发现牌 S0 主合同，不授权新增物品实现、Board/UI、E2E 或截图，也不能证明物品牌或整牌库完成。
+
+> 2026-12-06 补证：赤红杰克「了解杰克」原先只记录总点，无法正确展示或重投骰子；现在记录实际骰面并按重投最终结果恢复或授予知识。`temp/betrayal-p3-jack-learn-rerolls-2.log` 覆盖兔脚失败转成功、恐怖玩偶成功转失败、幸运硬币空白精神伤害；本地页面代表态 `temp/betrayal-p3-jack-learn-three-e2e.log` 覆盖兔脚链及房间真实点击调查，截图 `temp/betrayal-p3-jack-learn-rabbit.jpg` 待审。其他作祟行动的重投和终局仍需逐项检查。
+
+> 2026-12-06 补证：灰尘寻找解药与治愈检定按最终骰结果恢复研究进度和疾病交换；回滚所需隐藏快照不进入玩家视图。`temp/betrayal-p3-dust-reroll-new.log`、`temp/betrayal-p3-dust-terminal-gate-green.log` 和 `temp/betrayal-p3-dust-search-doll.log` 分别覆盖隐私、待定终局及幸运硬币伤害、成功重投为失败；`temp/betrayal-p3-dust-coin-skull-rabbit.log` 覆盖头骨保护及兔脚救回；`temp/betrayal-p3-dust-reroll-ai.log` 覆盖脱敏 AI；真实页面代表态 `temp/betrayal-p3-dust-exchange-full-e2e-4.log`，截图 `temp/betrayal-p3-dust-search-rabbit.jpg`、`temp/betrayal-p3-dust-terminal-rabbit.jpg` 待审。其他作祟及更多死亡保护组合仍待核查。
+
+> 2026-12-06 补证：躲猫猫失败伤害分配前支持兔脚、恐怖玩偶和幸运硬币重投，按最终点数恢复或移除指定石像，并依次分配硬币精神伤害和躲猫猫一般伤害。`temp/betrayal-p3-peekaboo-rerolls.log`、`temp/betrayal-p3-peekaboo-coin-skull.log`、`temp/betrayal-p3-peekaboo-ai.log` 覆盖重投、终局/头骨与 AI；本地页面代表态 `temp/betrayal-p3-peekaboo-rabbit-e2e.log`，截图 `temp/betrayal-p3-peekaboo-rabbit.jpg` 待审。其他作祟重投仍待逐项检查。
+
+> 2026-12-06 补证：研究驱魔失败由直接扣属性改为可分配精神伤害，头戴耳机可减伤，兔脚、恐怖玩偶和幸运硬币按重投结果回滚法阵并处理伤害。`temp/betrayal-p3-jack-study-rerolls.log`、`temp/betrayal-p3-jack-study-skull-cases.log`、`temp/betrayal-p3-jack-study-ai.log` 覆盖重投、最后英雄头骨救回/失败及 AI；本地真实页面 `temp/betrayal-p3-jack-study-rabbit-e2e.log`、`temp/betrayal-p3-jack-study-original-e2e.log`，截图 `temp/betrayal-p3-jack-study-rabbit.jpg` 待审。
+
+> 2026-12-06 补证：最终驱魔失败先确认检定，再按英雄逐人处理身体伤害与盔甲；支持三种重投物品、AI，驱魔者在硬币伤害中死亡或头骨保护后仍继续结算。`temp/betrayal-p3-jack-exorcise-new.log`、`temp/betrayal-p3-jack-exorcise-actor-death-green.log`、`temp/betrayal-p3-jack-exorcise-coin-skull.log`、`temp/betrayal-p3-jack-exorcise-ai.log` 为领域和 AI 证据；页面代表态 `temp/betrayal-p3-jack-exorcise-full-e2e.log`，截图 `temp/betrayal-p3-jack-exorcise-rabbit.jpg`、`temp/betrayal-p3-jack-exorcise-win.jpg` 待审。
+
+> 2026-12-06 补证：最终驱魔反扑触发奇异护符，而胸针转为精神伤害后不触发，见 `temp/betrayal-p3-jack-amulet-brooch.log`；驱魔伤害、牙齿项链与神秘秒表额外回合依次结算，见 `temp/betrayal-p3-jack-stopwatch-tooth.log`。这些测试不外推其他作祟或全部伤害来源。
+
+> 2026-12-06 补证：断手的 2 点身体伤害先应用盔甲减伤，胸针转为精神伤害后不触发奇异护符，见 `temp/betrayal-p3-hand-armor-brooch.log`。
+
+> 2026-12-06 补证：调查杰克可选择线索接收英雄，研究驱魔可选择使用未放置的法阵或移动指定法阵，重投保留玩家选择；非法目标由领域校验拒绝。`temp/betrayal-p3-jack-target-unit.log`、`temp/betrayal-p3-jack-circle-green.log` 为领域证据，`temp/betrayal-p3-jack-target-e2e.log`、`temp/betrayal-p3-jack-circle-e2e.log` 为本地页面代表态；截图 `temp/betrayal-p3-jack-target-teammate.jpg`、`temp/betrayal-p3-jack-circle-move.jpg` 待审。
+
+> 2026-12-06 补证：炸药与十字弓的相邻目标不再把仅由秘密通道连接的房间纳入，领域测试 `temp/betrayal-p3-weapon-range-green-2.log` 覆盖两者；`temp/betrayal-p3-dynamite-e2e-3.log` 覆盖炸药页面目标排除、合法目标、消耗和伤害分配。该链为本地代表态，十字弓页面选中、合法目标、骰盘确认后的攻击动画见 `temp/betrayal-p3-crossbow-e2e-4.log`；炸药怪物伤害已有领域测试但组合及其他消费者仍按下文待核。
+
+> 2026-12-06 补证：修复炸药使木乃伊错误击晕；木乃伊依剧本免受炸药影响，同板块失败探索者仍承受物理伤害，结果提示免疫。领域红绿 `temp/betrayal-p3-mummy-dynamite-red.log` / `temp/betrayal-p3-mummy-dynamite-green.log`，本地页面代表态 `temp/betrayal-p3-mummy-dynamite-e2e.log`。
+
+> 2026-12-06 补证：事件、炸药与地图目标界面提供可选范围及无效板块原因；地狱蝙蝠、炸药、地图及别名的本地页面代表态断言见 `temp/betrayal-p3-target-reasons-e2e.log`。这不覆盖全部作祟限制和所有无目标状态。
+
+> 2026-12-06 补证：着火的人连续物理/精神伤害分别被盔甲与头戴耳机减免的领域链见 `temp/betrayal-p3-burning-reduction-unit.log`；神秘秒表额外回合前先完成牙齿项链选择并将行动权交还同一玩家见 `temp/betrayal-p3-necklace-stopwatch.log`。其余伤害来源和时序组合仍待逐项核实。
+
+> 2026-12-06 补证：重掷、灰尘事件死亡保护及作祟消费相关 5 套件 287 项通过（`temp/betrayal-p3-item-consumers.log`）；祝福房间事件检定经兔脚重掷仍保留加骰来源（`temp/betrayal-p3-blessing-rabbit.log`）。通过范围以各测试实际分支为准，不代表所有组合已覆盖。
+
+> 2026-12-06 补证：7 号破咒未达 5 点时，兔脚、恐怖玩偶和幸运硬币重投可更新结果；幸运硬币剩余空白的伤害及头骨保护、最后英雄用兔脚重投头骨的终局顺序有领域回归。兔脚代表链有真实页面证据 `temp/betrayal-p3-mirror-rabbit-e2e-2.log`；其余复杂组合未作页面证明，其他作祟特殊行动重投仍需逐项完成。
+
+> 2026-12-06 补证：木乃伊作祟的寻找真名与学习驱逐法术属性检定已接入重投回滚，分别有兔脚和恐怖玩偶领域测试；兔脚从真实页面重投真名检定并获得知识标记见 `temp/betrayal-p3-mummy-reroll-e2e.log`。驱逐木乃伊的神志对抗亦修正兔脚重投并补充页面胜利链（`temp/betrayal-p3-mummy-banish-e2e.log`）。截图 `temp/betrayal-p3-mummy-name-rabbit.jpg`、`temp/betrayal-p3-mummy-banish-rabbit.jpg` 待视觉审阅；其他作祟行动不能由此外推。
+
+> 2026-12-06 补证：砸毁魔法相机的属性检定现在支持兔脚、恐怖玩偶及幸运硬币重投，并按检定前状态还原相机及其持有人；幸运硬币附加伤害、头骨及最后英雄终局有领域回归。兔脚失败转成功的页面代表链见 `temp/betrayal-p3-camera-smash-reroll-e2e.log`，截图 `temp/betrayal-p3-camera-smash-rabbit.jpg` 待视觉审阅；其他相机作祟行动重投仍待核查。
+
+> 2026-12-06 补证：相机作祟叛徒拍照检定重投时，本质状态和所选属性奖励按检定前状态回滚再结算；兔脚正反分支、恐怖玩偶和幸运硬币成功分支有领域回归，页面失败后兔脚重投成功见 `temp/betrayal-p3-camera-photo-reroll-e2e.log`，截图 `temp/betrayal-p3-camera-photo-rabbit.jpg` 待视觉审阅。幸运硬币后续伤害组合仍需验证。
+
+> 2026-12-06 补证：幻影摄影师神志攻击改为展示英雄防御骰和对方总点，由受害英雄分配精神伤害；兔脚重投可重算伤害及摄影师眩晕，耳机减伤、胸针、头骨、最后英雄终局、单只怪物一次攻击和英雄 AI 推进有领域回归。`temp/betrayal-p3-phantom-source-e2e-3.log` 验证叛徒页面从视线选目标发动攻击；`temp/betrayal-p3-phantom-online-focus-e2e-2.log` 在正式联机英雄页面验证兔脚重投、伤害分配及确认后交还行动，联机初始攻击通过领域命令预置。截图 `temp/betrayal-p3-phantom-online-damage.jpg` 待视觉审阅。两条页面链不是同一局的连续联机链；怪物完整回合及更多装备组合仍需验证。
+
+> 2026-12-06 补证：相机作祟最后英雄因事件伤害死亡时，伤害分配后判叛徒胜利；头骨及兔脚的存活／死亡分支有领域回归。正式联机英雄页面的预置事件伤害代表态见 `temp/betrayal-p3-camera-event-defeat-e2e.log`，截图 `temp/betrayal-p3-camera-event-defeat.jpg` 待视觉审阅；此证据不代表事件自然抽取到终局的整局链。
+
+> 2026-12-06 补证：天使之羽替代属性检定总点后，兔脚等重投物品不得重投不存在的骰子，骰盘显示替代结果而不生成实体骰或播放骰子音效；事件、7 号破咒和木乃伊真名检定有领域回归。倒塌房间结束回合检定现正确消费天使之羽：高点保留位置、低点仍坠落并分配伤害；书本替代属性和祝福加骰亦有领域回归。页面链见 `temp/betrayal-p3-mirror-feather-final-e2e.log` 和 `temp/betrayal-p3-collapsed-feather-e2e.log`，截图 `temp/betrayal-p3-mirror-feather-no-dice.jpg`、`temp/betrayal-p3-mirror-feather-win.jpg`、`temp/betrayal-p3-collapsed-feather-no-dice.jpg` 待视觉审阅。其他房间和作祟组合仍按实际覆盖核查。
 
 ## 审计范围
 

@@ -2272,15 +2272,14 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #fff2df;
+  color: #14110e;
   background: url('/assets/unmatched/extracted-ui/stinger/frm_Stinger_Stroke01.png') center / 100% 100% no-repeat;
-  text-shadow: 0 2px 4px #000;
+  text-shadow: none;
   animation: unmatched-prefab-stinger cubic-bezier(.15,.7,.25,1) both;
   scale: var(--source-ui-scale, 1);
   transform-origin: top left;
 }
 .unmatched-board-root .event-stinger-avatar { width: 64px; height: 64px; object-fit: contain; mask: url('/assets/unmatched/extracted-ui/stinger/frm_Stinger_AvatarMask.png') center / 100% 100% no-repeat; }
-.unmatched-board-root .event-stinger[data-prefab^="Stinger_PlayCard_Center"] { color: #14110e; text-shadow: none; }
 .unmatched-board-root .event-stinger-card { width: 48px; height: 66px; object-fit: contain; }
 .unmatched-board-root .event-stinger[data-prefab^="Stinger_CombatStart"],
 .unmatched-board-root .event-stinger[data-prefab^="Stinger_PlayCard_Center"] { left: 50%; translate: -50% 0; max-width: calc(var(--unmatched-width) * 0.83); }
@@ -2299,12 +2298,14 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
 .unmatched-board-root .combat-start-portrait { position: relative; isolation: isolate; }
 .unmatched-board-root .combat-start-portrait .event-stinger-avatar { width: 112px; height: 112px; }
 .unmatched-board-root .combat-start-color { position: absolute; inset: 0; height: 100%; width: 100%; z-index: -1; object-fit: contain; }
-.unmatched-board-root .event-stinger[data-prefab="Stinger_StatusText"] { background-image: url('/assets/unmatched/extracted-ui/stats/frm_SubHeader.png'); }
+.unmatched-board-root .event-stinger[data-prefab="Stinger_StatusText"] { color: #fff2df; text-shadow: 0 2px 4px #000; background-image: url('/assets/unmatched/extracted-ui/stats/frm_SubHeader.png'); }
 .unmatched-board-root .event-stinger[data-prefab^="Stinger_CombatText_Damage"], .unmatched-board-root .event-stinger[data-prefab="Stinger_CombatText_Heal"] {
   top: 51%;
   left: 50%;
   translate: -50% 0;
   background: none;
+  color: #fff2df;
+  text-shadow: 0 2px 4px #000;
   font-size: 28px;
 }
 .unmatched-board-root .event-stinger[data-prefab="Stinger_CombatText_Damage_big"] { font-size: 43px; }

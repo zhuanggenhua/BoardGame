@@ -133,6 +133,7 @@ let displayedSnapshot = null;
 let initializationError = null;
 let boardLabelUpdates = [];
 let activeCardZoom = null;
+let touchCardZoom = false;
 const t = (key, params) => uiText(key, currentLocale, params);
 const localizedFighter = value => fighterName(value, currentLocale);
 const localizedType = value => cardTypeName(value, currentLocale);
@@ -442,7 +443,7 @@ function cardElement(card, { extraClass = '', inHand = false, clickable = false,
     els.cardZoom.classList.remove('hidden');
   };
   el.addEventListener('focusin', showZoom);
-  el.addEventListener('focusout', hideCardZoom);
+  el.addEventListener('focusout', () => { if (!touchCardZoom) hideCardZoom(); });
   el.addEventListener('mouseenter', () => {
     activeCardZoom = showZoom;
     showZoom();
@@ -451,18 +452,51 @@ function cardElement(card, { extraClass = '', inHand = false, clickable = false,
     }
   });
   el.addEventListener('mouseleave', () => {
-    if (activeCardZoom === showZoom) hideCardZoom();
+    if (!touchCardZoom && activeCardZoom === showZoom) hideCardZoom();
   });
+  let touchTimer = null;
+  let touchOrigin = null;
+  let suppressTouchClick = false;
+  const cancelTouchPreview = () => { clearTimeout(touchTimer); touchTimer = null; touchOrigin = null; };
+  el.addEventListener('pointerdown', event => {
+    if (event.pointerType !== 'touch') return;
+    cancelTouchPreview();
+    suppressTouchClick = false;
+    touchOrigin = { x: event.clientX, y: event.clientY };
+    touchTimer = setTimeout(() => {
+      if (!el.isConnected) return;
+      suppressTouchClick = true;
+      touchCardZoom = true;
+      activeCardZoom = showZoom;
+      showZoom();
+    }, 450);
+  });
+  el.addEventListener('pointermove', event => {
+    if (touchOrigin && Math.hypot(event.clientX - touchOrigin.x, event.clientY - touchOrigin.y) > 12) cancelTouchPreview();
+  });
+  el.addEventListener('pointerup', cancelTouchPreview);
+  el.addEventListener('pointercancel', () => { cancelTouchPreview(); suppressTouchClick = false; });
+  el.addEventListener('click', event => {
+    if (!suppressTouchClick) return;
+    suppressTouchClick = false;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+  el.addEventListener('contextmenu', event => { if (event.pointerType === 'touch') event.preventDefault(); });
   return el;
 }
 
 function hideCardZoom() {
   activeCardZoom = null;
+  touchCardZoom = false;
   els.cardZoom.classList.add('hidden');
 }
 
 listen('pointermove', event => {
-  if (activeCardZoom && !event.target.closest?.('.u-card')) hideCardZoom();
+  if (!touchCardZoom && activeCardZoom && !event.target.closest?.('.u-card')) hideCardZoom();
+});
+listen('pointerdown', event => {
+  if (event.pointerType === 'touch' && activeCardZoom && !event.target.closest?.('.u-card')) hideCardZoom();
 });
 
 function stepAndMaybeBot() {
