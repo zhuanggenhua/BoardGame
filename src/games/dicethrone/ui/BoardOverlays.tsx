@@ -25,6 +25,8 @@ import {
 import { getPendingBonusSettlementDice } from '../domain/rules';
 import { useHorizontalDragScroll } from '../../../hooks/ui/useHorizontalDragScroll';
 import { createScopedLogger } from '../../../lib/logger';
+import { ASSETS } from './assets';
+import './tip-board-preview.css';
 
 const boardOverlaysLogger = createScopedLogger('DT_BOARD_OVERLAYS');
 
@@ -88,6 +90,7 @@ export const BoardOverlays: React.FC<BoardOverlaysProps> = (props) => {
     const { t } = useTranslation('game-dicethrone');
     const { ref: multiCardScrollRef, dragProps: multiCardDragProps } = useHorizontalDragScroll();
     const isPlayerBoardPreview = Boolean(props.magnifiedImage?.includes('player-board'));
+    const isTipBoardPreview = Boolean(props.viewCharacterId && props.magnifiedImage === ASSETS.TIP_BOARD(props.viewCharacterId));
     const isMultiCardPreview = props.magnifiedCards.length > 0;
     const playerBoardAspectRatio = getPlayerBoardAspectRatio(props.viewCharacterId);
     const playerBoardPreviewWidth = `min(90vw, calc(90vh * ${playerBoardAspectRatio}))`;
@@ -162,7 +165,7 @@ export const BoardOverlays: React.FC<BoardOverlaysProps> = (props) => {
                             />
                         ) : (
                             <div
-                                className="relative"
+                                className={`relative ${isTipBoardPreview ? 'dt-tip-board-preview' : ''}`}
                                 style={isPlayerBoardPreview
                                     ? {
                                         width: playerBoardPreviewWidth,
@@ -176,7 +179,7 @@ export const BoardOverlays: React.FC<BoardOverlaysProps> = (props) => {
                                     locale={props.locale}
                                     className={isPlayerBoardPreview
                                         ? 'block w-full h-full object-contain'
-                                        : 'block max-h-[90vh] max-w-[90vw] w-auto h-auto object-contain'}
+                                        : `block max-h-[90vh] max-w-[90vw] w-auto h-auto object-contain ${isTipBoardPreview ? 'dt-tip-board-preview-image' : ''}`}
                                     alt={t('imageAlt.magnifiedView')}
                                 />
                                 {/* 玩家面板放大时复用原技能槽命中层，保证放大态仍可直接选技能 */}

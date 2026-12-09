@@ -1,3 +1,6 @@
+// 保留击败节点直到 600ms 离场动画完成，并留出一帧以上的余量。
+export const DEFEAT_PRESENTATION_MS = 650;
+
 /** 从权威快照中提取可见变化；不推测未观察到的路径和战斗时机。 */
 export function presentationDelta(previous, next) {
   if (!previous || !next || previous.boardId !== next.boardId) return [];
@@ -32,16 +35,22 @@ export function presentationDelta(previous, next) {
 /** 仅在运行状态消费队列；暂停不丢失已排队的变化。 */
 export function createPresentationQueue(play) {
   const pending = [];
-  let paused = false, running = false, disposed = false;
+  let paused = false, running = false, disposed = false, current = null;
+  const idleWaiters = [];
+  function notifyIdle() {
+    if (!running && !pending.length) idleWaiters.splice(0).forEach(resolve => resolve());
+  }
   async function drain() {
     if (running || paused || disposed) return;
     running = true;
-    try { while (!paused && !disposed && pending.length) await play(pending.shift()); }
-    finally { running = false; }
+    try { while (!paused && !disposed && pending.length) { current = pending.shift(); await play(current); current = null; } }
+    finally { current = null; running = false; notifyIdle(); }
   }
   return {
     enqueue(items) { if (!disposed) { pending.push(...items); void drain(); } },
+    hasCombatOrDefeat() { return [current, ...pending].some(item => item && (item.kind === 'combat' || item.kind === 'defeat' || item.kind === 'combatResolution')); },
+    whenIdle() { return !running && !pending.length ? Promise.resolve() : new Promise(resolve => idleWaiters.push(resolve)); },
     setPaused(value) { paused = value; if (!paused) void drain(); },
-    dispose() { disposed = true; pending.length = 0; },
+    dispose() { disposed = true; pending.length = 0; notifyIdle(); },
   };
 }

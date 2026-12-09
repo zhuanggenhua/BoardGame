@@ -1,7 +1,7 @@
 import { resolveUnmatchedImages } from './asset-urls.mjs';
 import { generateUUID } from '../../../lib/uuid';
 import { playbackSpeed } from './runtime-settings.mjs';
-import { presentationDelta, createPresentationQueue } from './presentation-queue.mjs';
+import { presentationDelta, createPresentationQueue, DEFEAT_PRESENTATION_MS } from './presentation-queue.mjs';
 import { createTutorialGuide, tutorialRecommendedChoice } from '../domain/engine/engine/tutorial.mjs';
 import { loadSettings, saveSettings } from './profile-store.mjs';
 import { loadGameData } from '../data/gameDataLoader';
@@ -116,6 +116,7 @@ els.systemUndoBtn.onclick = () => callbacks.undo?.();
 const defeatVisuals = new Set();
 const presentationQueue = createPresentationQueue(async change => {
   if (disposed) return;
+  if (change.kind === 'defeat' && onlineSnapshot?.gameOver) renderCombatClash({ ...onlineSnapshot, combat: null });
   const target = change.defeatVisual?.node ?? (change.fighterId
     ? ([...els.boardSvg.querySelectorAll('[data-fighter-id]')].find(node => node.getAttribute('data-fighter-id') === String(change.fighterId)) ?? els.boardSvg)
     : change.kind === 'combat' ? els.combatClash : els.handList);
@@ -151,20 +152,21 @@ const presentationQueue = createPresentationQueue(async change => {
   if (change.kind === 'damage' && target !== els.boardSvg) target.classList.add('fighter-impact');
   if (change.kind === 'defeat' && target !== els.boardSvg) target.classList.add('fighter-defeat');
   if (change.kind === 'damage') effect.textContent = `−${change.amount}`;
-  root.querySelector('.playmat-root').append(effect);
-  const box = target.getBoundingClientRect(), parent = root.getBoundingClientRect();
+  const playmat = root.querySelector('.playmat-root');
+  playmat.append(effect);
+  const box = target.getBoundingClientRect(), parent = playmat.getBoundingClientRect();
   const point = change.spaceIndex != null ? layout?.get(change.spaceIndex) : null;
   const matrix = point && els.boardSvg.getScreenCTM();
   const screen = matrix && new DOMPoint(point.x, point.y).matrixTransform(matrix);
-  effect.style.left = `${(screen?.x ?? box.left + box.width / 2) - parent.left}px`;
-  effect.style.top = `${(screen?.y ?? box.top + box.height / 2) - parent.top}px`;
+  effect.style.left = `${((screen?.x ?? box.left + box.width / 2) - parent.left) * playmat.clientWidth / parent.width}px`;
+  effect.style.top = `${((screen?.y ?? box.top + box.height / 2) - parent.top) * playmat.clientHeight / parent.height}px`;
   await new Promise(resolve => {
     let previous, elapsed = 0;
     const tick = now => {
       if (disposed) return resolve();
       if (previous != null && root.dataset.paused !== 'true') elapsed += now - previous;
       previous = now;
-      if (elapsed >= 333) resolve(); else requestAnimationFrame(tick);
+      if (elapsed >= (change.kind === 'defeat' ? DEFEAT_PRESENTATION_MS : 333)) resolve(); else requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
   });
@@ -230,6 +232,7 @@ function getRuntimeSnapshot() {
   return match ? getMatchSnapshot(match, matchHasBot ? 'p1' : handedTo) : null;
 }
 let resultShown = false;
+let deferGameResults = false;
 let resultMatchId = generateUUID();
 let resultMultiplayer = false;
 let resultChallenge = null;
@@ -1192,6 +1195,10 @@ function renderBoard(snap) {
     }
 
     if (isSpaceSelectable || isAttackTarget || isMovableFighter || isActionFighter) {
+      // 图片或透明描边不应决定格子的可点击范围。
+      g.appendChild(makeEl('circle', {
+        cx: p.x, cy: p.y, r: R, fill: 'transparent', 'pointer-events': 'all',
+      }));
       g.addEventListener('click', () => {
         if (isMovableFighter) {
           uiState.selectedFighterForMove = sp.fighterId;
@@ -1414,6 +1421,8 @@ function renderSelfCornerHud(player, snap) {
 function renderCombatClash(snap) {
   const c = snap.combat;
   const banner = els.combatResultsBanner;
+  const topMessages = root.querySelector('.top-messages');
+  topMessages.querySelector(':scope > .combat-timing-bar')?.remove();
   banner.classList.toggle('hidden', !c);
   if (!c) {
     els.combatClash.classList.add('hidden');
@@ -1444,7 +1453,7 @@ function renderCombatClash(snap) {
     role.textContent = c.combatRole === 'attacker' ? 'A' : 'D';
     timingBar.append(role);
   }
-  els.combatClash.append(timingBar);
+  topMessages.append(timingBar);
 
   const atkVal = c.ignoreAttackCard ? 0 : (c.attackCard?.effectiveValue ?? c.attackCard?.value ?? 0);
   const defenseRevealed = c.defenseRevealed && snap.pendingSelection?.type !== 'ChooseDefense';
@@ -1921,7 +1930,7 @@ function render(snapshot = null, { preserveBoard = false } = {}) {
   if (snap.gameOver) {
     els.actionTitle.textContent = t(winners ? 'ui.gameOverTitle' : 'ui.drawnMatch', { winners });
     if (!snapshot || isOnlineMode()) {
-      if (!resultShown && !(snap.tutorial && !snap.tutorial.summaryClosed)) {
+      if (!resultShown && !deferGameResults && !(snap.tutorial && !snap.tutorial.summaryClosed)) {
         resultShown = true;
         const winId = (snap.winnerPlayerIds ?? [])[0] ?? snap.players[0]?.id;
         const winPl = snap.players.find(pl => pl.id === winId) ?? snap.players[0];
@@ -2485,7 +2494,8 @@ return {
     }
     if (!snapshot) return;
     const nextViewerId = viewer === '1' ? 'P2' : 'P1';
-    const fresh = !onlineSnapshot || onlineSnapshot.boardId !== snapshot.boardId || !layout || onlineViewerId !== nextViewerId;
+    const fresh = !onlineSnapshot || onlineSnapshot.boardId !== snapshot.boardId || !layout;
+    const viewerChanged = onlineViewerId !== nextViewerId;
     onlineViewerId = nextViewerId;
     const visualChanges = fresh ? [] : presentationDelta(onlineSnapshot, snapshot).map(change => {
       if (change.kind !== 'defeat') return change;
@@ -2504,11 +2514,19 @@ return {
       return { ...change, defeatVisual };
     });
     onlineSnapshot = snapshot;
-    if (fresh) { setupBoardGeometry(snapshot.boardId); resetUiSelection(); ensurePlaymatMounted(); }
+    if (fresh) { setupBoardGeometry(snapshot.boardId); ensurePlaymatMounted(); }
+    if (fresh || viewerChanged) resetUiSelection();
     if (phase === 'configure' || phase === null) frontEnd.openScreen('playmat');
     phase = core.phase;
+    const deferResults = snapshot.gameOver && (deferGameResults || presentationQueue.hasCombatOrDefeat() || visualChanges.some(change => change.kind === 'combat' || change.kind === 'combatResolution' || change.kind === 'defeat'));
+    deferGameResults = Boolean(deferResults);
     render(snapshot);
     presentationQueue.enqueue(visualChanges);
+    if (deferResults) void presentationQueue.whenIdle().then(() => {
+      if (disposed || !onlineSnapshot?.gameOver) return;
+      deferGameResults = false;
+      render(onlineSnapshot);
+    });
   },
   dispose() { disposed = true; setLiveFightersPaused(false); presentationQueue.dispose(); style.remove(); rootObserver.disconnect(); actionResizeObserver.disconnect(); listeners.forEach(off => off()); frontEnd.dispose(); playmatScene?.dispose?.(); retainLiveFighters(new Set()); root.replaceChildren(); },
 };

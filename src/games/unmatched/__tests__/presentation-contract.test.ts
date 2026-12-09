@@ -5,10 +5,13 @@ import { UnmatchedDomain } from '../domain';
 import { buildUnmatchedAiLegalActions } from '../ai';
 import type { MatchState, RandomFn } from '../../../engine/types';
 import type { UnmatchedCore, UnmatchedCommand } from '../domain/core-types';
-import { createPresentationQueue, presentationDelta } from '../ui/presentation-queue.mjs';
+import { createPresentationQueue, presentationDelta, DEFEAT_PRESENTATION_MS } from '../ui/presentation-queue.mjs';
 import { resolveLocalAiAutomationBlockReason } from '../../../engine/transport/localAiRuntimeGate';
 
 describe('权威快照表现合同', () => {
+  it('击败表现保留时间覆盖完整离场动画及收尾余量', () => {
+    expect(DEFEAT_PRESENTATION_MS).toBeGreaterThanOrEqual(650);
+  });
   it('战斗快照保留时点、步骤和角色，战斗结束后清除', () => {
     const match = createMatch({ gameData: loadGameData(), boardId: 'Marmoreal', seed: 5, autoPlaceFighters: true,
       players: [{ id: 'P1', deckId: 'AliceDeck' }, { id: 'P2', deckId: 'MedusaDeck' }] });
@@ -69,6 +72,30 @@ describe('权威快照表现合同', () => {
     const after = { boardId: 'x', presentationSeq: 5, presentationEvents: [{ seq: 3, kind: 'draw' }, { seq: 4, kind: 'move', path: [1, 2, 3] }, { seq: 5, kind: 'combatResolution', amount: 2 }] };
     expect(presentationDelta(before, after)).toEqual(after.presentationEvents.slice(1));
     expect(presentationDelta(after, after)).toEqual([]);
+  });
+
+  it('致命事件跨视角按序播放，结果等击败表现完成后打开', async () => {
+    const before = { boardId: 'x', presentationSeq: 7 };
+    const after = { boardId: 'x', gameOver: true, presentationSeq: 9, presentationEvents: [
+      { seq: 8, kind: 'combat' }, { seq: 9, kind: 'defeat', fighterId: 'hero' },
+    ] };
+    let finishDefeat!: () => void;
+    const defeat = new Promise<void>(resolve => { finishDefeat = resolve; });
+    const order: string[] = [];
+    const queue = createPresentationQueue(async (event: { kind: string }) => {
+      order.push(event.kind);
+      if (event.kind === 'defeat') await defeat;
+    });
+    queue.enqueue(presentationDelta(before, after));
+    const showResults = vi.fn(() => order.push('results'));
+    const done = queue.whenIdle().then(showResults);
+    await vi.waitFor(() => expect(order).toEqual(['combat', 'defeat']));
+    expect(showResults).not.toHaveBeenCalled();
+    finishDefeat();
+    await done;
+    expect(order).toEqual(['combat', 'defeat', 'results']);
+    expect(presentationDelta(after, after)).toEqual([]);
+    queue.dispose();
   });
 
   it('暂停和恢复不改变 AI 座位归属', () => {

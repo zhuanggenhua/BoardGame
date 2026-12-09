@@ -125,7 +125,7 @@ it('骑乘由 Board 从技能入口接入内联手牌事务，并在待选时锁
  ],{sourceId:'fate:riding-choice',fateContext:{skillId:ridingSkillId},multi:{min:0,max:3},targetType:'hand'});
  const pending=queueInteraction(structuredClone(G),{...first,data:{...first.data,fateContext:{skillId:ridingSkillId}},resolutionFrameId:'riding-frame'});
  view.rerender(<FateDominationBoard {...({...props,G:pending} as never)}/>);
- expect(screen.getByTestId('fate-domination-primary-action')).toHaveAttribute('aria-label','确认攻击');
+ expect(screen.getByTestId('fate-domination-primary-action')).toHaveAttribute('aria-label','确认坐骑召唤');
  expect(screen.queryByRole('button',{name:'确认并继续行动'})).not.toBeInTheDocument();
  expect(screen.queryByRole('button',{name:'确认并结束行动'})).not.toBeInTheDocument();
  expect(screen.getByTestId('shared-map').getAttribute('data-legal-locations')).toBe('');
@@ -162,7 +162,7 @@ it('神威车轮从已打出牌进入目标选择，点击所在地点事件直�
  render(<FateDominationBoard {...({G,dispatch,playerID:'0',isMultiplayer:true,matchData:[]} as never)}/>);
  fireEvent.click(screen.getByRole('button',{name:'发动 神威车轮'}));
  expect(dispatch).not.toHaveBeenCalled();
- expect(screen.getByTestId('fate-domination-primary-action')).toBeDisabled();
+ expect(screen.queryByTestId('fate-domination-primary-action')).toBeNull();
  fireEvent.click(screen.getByRole('button',{name:`事件${target.id}`}));
  expect(dispatch).toHaveBeenCalledExactlyOnceWith('PLAY_SKILL',{skillId:skill.id,targetCardId:target.id});
 });
@@ -345,7 +345,7 @@ it('选中一张攻击时不能由阶段入口静默结束，清空选择才恢�
  const G=preparedBoardState('partial-selection', ['0','1','2']);G.core.phase='action';
  G.core.players['0'].selectedAttackIds=[G.core.players['0'].hand[0].id];
  render(<FateDominationBoard {...({G,dispatch:vi.fn(),playerID:'0',isMultiplayer:true,matchData:[]} as never)}/>);
- expect(screen.getByTestId('fate-domination-primary-action').hasAttribute('disabled')).toBe(true);
+ expect(screen.queryByTestId('fate-domination-primary-action')).toBeNull();
  expect(screen.queryByRole('button',{name:'结束行动',exact:true})).toBeNull();
 });
 
@@ -538,7 +538,7 @@ it('普通选牌与撤回只预览本地，确认一次提交完整草稿，断�
  fireEvent.click(card('draft-a'));fireEvent.click(card('draft-b'));
  expect(dispatch).not.toHaveBeenCalled();expect(G).toEqual(original);
  view.rerender(<FateDominationBoard {...({...props,isConnected:false} as never)}/>);
- expect(screen.getByTestId('fate-domination-primary-action')).toBeDisabled();
+ expect(screen.queryByTestId('fate-domination-primary-action')).toBeNull();
  expect(card('draft-a').dataset.cardZone).toBe('staged');
  view.rerender(<FateDominationBoard {...(props as never)}/>);
  fireEvent.click(screen.getByTestId('fate-domination-primary-action'));

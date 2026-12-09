@@ -70,7 +70,7 @@ export function FatePlayerRail({ core, viewerId, selectedId, nameFor, onSelect, 
             const expanded = selectedId === id && cards !== null;
             return <section key={id} data-tutorial-id={`fate-player-${id}`} ref={node => { if (node) seats.current.set(id, node); else seats.current.delete(id); }} onPointerLeave={() => hideLater(id)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) hideLater(id); }} className={`fd-runtime-seat${expanded ? ' is-selected' : ''}${core.currentPlayerId === id ? ' is-current' : ''}`}>
                 <div className="fd-runtime-seat-row">
-                    <button type="button" className={`fd-runtime-avatar${targetable?' is-investigation-target':''}`} aria-disabled={investigationTargets ? !targetable : undefined} aria-description={view.player.eliminated ? t('ui.playerRail.eliminated') : undefined} aria-label={targetable?t('ui.investigationChoice.target',{name:nameFor(id)}):t('ui.playerRail.viewPlayerDetails', { name: nameFor(id) })} onPointerEnter={() => {if(!investigationTargets)show(id);}} onPointerLeave={() => hideLater(id)} onFocus={() => {if(!investigationTargets)show(id);}} onClick={investigationTargets ? chooseTarget : () => onDetail(id)}>
+                    <button type="button" className={`fd-runtime-avatar${targetable?' is-investigation-target':''}`} aria-disabled={investigationTargets ? !targetable : undefined} aria-description={view.player.eliminated ? t('ui.playerRail.eliminated') : core.currentPlayerId === id ? t('ui.playerRail.acting') : undefined} aria-label={targetable?t('ui.investigationChoice.target',{name:nameFor(id)}):t('ui.playerRail.viewPlayerDetails', { name: nameFor(id) })} onPointerEnter={() => {if(!investigationTargets)show(id);}} onPointerLeave={() => hideLater(id)} onFocus={() => {if(!investigationTargets)show(id);}} onClick={investigationTargets ? chooseTarget : () => onDetail(id)}>
                         {view.master && <OptimizedImage className="fd-runtime-master-avatar" src={fateTokenAsset(view.master.id)} alt={view.master.name}/>}
                         <OptimizedImage className="fd-runtime-servant-avatar" src={view.servant?.assetPath ?? 'fate-domination/backs/servant'} alt={view.servant?.name ?? t('ui.playerRail.unrevealedServant')}/>
                         {view.player.eliminated && <span className="fd-avatar-elimination" aria-hidden="true"/>}
@@ -80,7 +80,6 @@ export function FatePlayerRail({ core, viewerId, selectedId, nameFor, onSelect, 
                             {!view.player.eliminated && view.defeated && <strong className="fd-seat-power is-defeated">{t('ui.map.defeated')}</strong>}
                             {!view.player.eliminated && !view.defeated && inBattlefield &&
                                 <strong className="fd-seat-power" aria-label={t('ui.playerRail.totalPower', { name: nameFor(id) })}><small>{t('ui.playerRail.power')}</small>{view.power}</strong>}
-                            {!view.player.eliminated && core.currentPlayerId === id && <i>{t('ui.playerRail.acting')}</i>}
                         </b>
                         <span>{t('ui.playerRail.playerStats', { victoryPoints: view.player.victoryPoints, mana: view.player.mana, hand: view.handCount })}</span>
                     </button>

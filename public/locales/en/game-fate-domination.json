@@ -28,7 +28,7 @@
       "continue": "Continue",
       "endAction": "End action",
       "endBattle": "Finish battle actions",
-      "endOutpost": "End my outpost phase",
+      "endOutpost": "End outpost phase",
       "finishBattleResolution": "Finish battle resolution",
       "finishPreparation": "Finish setup",
       "resolveLocation": "Resolve {{location}}",
@@ -36,8 +36,11 @@
       "selectDeploymentSpace": "Choose a deployment space",
       "selectMoveTarget": "Choose a movement target",
       "selectTwoAttacks": "Choose two attack cards",
+      "selectCopyTarget": "Choose a card to copy",
+      "waitForPlayer": "Waiting for {{name}} to act",
       "turnActions": "Turn actions",
       "waitPostBattleChoice": "Wait for the post-battle choice",
+      "placeFieldAttackHint": "Click {{location}} to place field card, or close it",
       "yourTurn": "Your turn"
     },
     "battlePresentation": {

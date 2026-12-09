@@ -10,6 +10,6 @@ const manifest: GameManifestEntry = {
     mobileProfile: 'landscape-adapted', preferredOrientation: 'landscape',
     mobileLayoutPreset: 'board-shell', shellTargets: ['pwa', 'app-webview'],
     mobileDelivery: { mode: 'package-managed', runtimeChannel: 'edge', modulePackId: 'unmatched', assetPackId: 'unmatched' },
-    pageShell: { hidePlatformHud: true },
+    pageShell: { hidePlatformHud: true, keepBoardMountedOnPlayerViewChange: true },
 };
 export default manifest;

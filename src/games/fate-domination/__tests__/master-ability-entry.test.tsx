@@ -97,7 +97,7 @@ it('淘汰标记来自权威玩家状态，本人、对手席位和详情不会�
     expect(self.querySelector('.fd-runtime-avatar > .fd-avatar-elimination')).toBeTruthy();
     expect(self.querySelector('[aria-description="已淘汰，观战中"]')).toBeTruthy();
     expect(peers.querySelector('[aria-description="已淘汰"] > .fd-avatar-elimination')).toBeTruthy();
-    expect(screen.getByTestId('fate-domination-primary-action')).toBeDisabled();
+    expect(screen.queryByTestId('fate-domination-primary-action')).toBeNull();
     fireEvent.click(screen.getByRole('button', {name: '查看玩家 2详情'}));
     expect(within(screen.getByRole('dialog')).getByText('已淘汰')).toBeTruthy();
     expect(within(screen.getByRole('dialog')).queryByText('未部署')).toBeNull();

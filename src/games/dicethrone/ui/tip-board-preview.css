@@ -1,0 +1,17 @@
+@media (max-width: 1023px) {
+    .dt-tip-board-preview {
+        width: min(78vw, 520px);
+        max-height: 80vh;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        touch-action: pan-y;
+    }
+
+    .dt-tip-board-preview .dt-tip-board-preview-image {
+        display: block;
+        width: 100%;
+        height: auto;
+        max-width: none;
+        max-height: none;
+    }
+}

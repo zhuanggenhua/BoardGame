@@ -33,6 +33,7 @@ export const ZHIZHUXIA_TOKENS: TokenDef[] = [
         sfxKey: 'combat.general.mini_games_sound_effects_and_music_pack.weapon_swoosh.sfx_weapon_melee_swoosh_sword_1',
         stackLimit: 1,
         category: 'consumable',
+        passiveTrigger: { timing: 'manual', removable: true, transferable: false },
         frameId: TOKEN_IDS.COMBO,
         atlasId: DICETHRONE_STATUS_ATLAS_IDS.ZHIZHUXIA,
     },
@@ -44,6 +45,7 @@ export const ZHIZHUXIA_TOKENS: TokenDef[] = [
         sfxKey: 'magic.general.modern_magic_sound_fx_pack_vol.dark_magic.dark_magic_fade_001',
         stackLimit: 1,
         category: 'consumable',
+        passiveTrigger: { timing: 'manual', removable: true, transferable: false },
         activeUse: {
             timing: ['beforeDamageReceived', 'duringRoll'],
             consumeAmount: 1,

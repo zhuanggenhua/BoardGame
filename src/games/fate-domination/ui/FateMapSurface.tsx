@@ -44,9 +44,10 @@ interface Props {
     fgoAnimationPlaying?: boolean;
     chariotTargetIds?: readonly string[];
     onChariotTarget?: (id:string)=>boolean;
+    fieldPlaceTarget?: { locationId: LocationId; label: string; disabled?: boolean; onPlace: () => void };
 }
 /** Shared Pixi camera owns world transforms. Accessible controls consume that displayed pose. */
-export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocation, canUseLocation=()=>true, onInspect, movablePlayerId, moving, onPawn, movementOrigin, onBattleAnchorChange, resolvingLocationId=null, battleStep=null, fgoAnimationPlaying=false, chariotTargetIds=[], onChariotTarget }: Props) {
+export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocation, canUseLocation=()=>true, onInspect, movablePlayerId, moving, onPawn, movementOrigin, onBattleAnchorChange, resolvingLocationId=null, battleStep=null, fgoAnimationPlaying=false, chariotTargetIds=[], onChariotTarget, fieldPlaceTarget }: Props) {
     const { t } = useTranslation('game-fate-domination');
     const targetInspection=useTouchLongPress<string,{asset:string;name:string}>({enabled:true,durationMs:500,moveCancelPx:10,clickBlockMs:500,onLongPress:(_id,card)=>onInspect(card.asset,card.name)});
     const canInspectHiddenShinto=canViewFateHiddenShinto(core,viewerId);
@@ -331,6 +332,20 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
                                 style={{ left: rect.w / 2, top: workshopTargetY - rect.y }}
                             >{core.battlefield[id].label}</span>}
                         </button>) }
+                    {fieldPlaceTarget?.locationId === id && (
+                        <button
+                            type="button"
+                            className="fd-runtime-location fd-field-place-target"
+                            data-testid={`fate-domination-field-place-${id}`}
+                            data-fate-destination={id}
+                            disabled={fieldPlaceTarget.disabled}
+                            aria-label={fieldPlaceTarget.label}
+                            onClick={fieldPlaceTarget.onPlace}
+                            style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
+                        >
+                            <span className="fd-field-place-target-tag">{fieldPlaceTarget.label}</span>
+                        </button>
+                    )}
                     {core.battlefield[id].playerIds.map(playerId => {
                         const { masterId, deploymentSlot, secondaryDeploymentSlot } = core.players[playerId];
                         const { x: pawnX, y: pawnY } = fatePawnPosition(core,id,playerId);

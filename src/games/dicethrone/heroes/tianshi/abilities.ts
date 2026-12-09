@@ -239,11 +239,11 @@ export const ARCHANGEL_RESOLVE_2: AbilityDef = {
 };
 
 export const ANGELIC_CLOAK_2: AbilityDef = {
-    ...replaceable('angelic-cloak', 'angelic-cloak-2', 'angelic-cloak-2', { type: 'phase', phaseId: 'defensiveRoll', diceCount: 1, rollLimit: 2, rerollDieLimit: 1 }, [custom('tianshi-angelic-cloak', abilityEffectText('angelic-cloak-2', 'resolve'), 'withDamage', { blade: 2, wing: 1, cross: 2, shield: 3 })], { type: 'defensive', tags: ['defensive'] }),
+    ...replaceable('angelic-cloak', 'angelic-cloak-2', 'angelic-cloak-2', { type: 'phase', phaseId: 'defensiveRoll', diceCount: 1 }, [custom('tianshi-angelic-cloak', abilityEffectText('angelic-cloak-2', 'resolve'), 'withDamage', { blade: 3, wingFlight: 1, cross: 2, shield: 3 })], { type: 'defensive', tags: ['defensive'] }),
 };
 
 export const ANGELIC_CLOAK_3: AbilityDef = {
-    ...replaceable('angelic-cloak', 'angelic-cloak-3', 'angelic-cloak-3', { type: 'phase', phaseId: 'defensiveRoll', diceCount: 1, rollLimit: 2, rerollDieLimit: 1 }, [custom('tianshi-angelic-cloak', abilityEffectText('angelic-cloak-3', 'resolve'), 'withDamage', { blade: 3, wing: 2, cross: 3, shield: 4 })], { type: 'defensive', tags: ['defensive'] }),
+    ...replaceable('angelic-cloak', 'angelic-cloak-3', 'angelic-cloak-3', { type: 'phase', phaseId: 'defensiveRoll', diceCount: 1, rollLimit: 2, rerollDieLimit: 1 }, [custom('tianshi-angelic-cloak', abilityEffectText('angelic-cloak-3', 'resolve'), 'withDamage', { blade: 3, wingFlight: 1, cross: 2, shield: 4 })], { type: 'defensive', tags: ['defensive'] }),
 };
 
 export const TIANSHI_ABILITIES: AbilityDef[] = [

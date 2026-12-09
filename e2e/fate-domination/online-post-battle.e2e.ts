@@ -110,14 +110,14 @@ for (const round of [10, 11]) test(`真实联网战后选择先收口再${round 
             const dialog = page.getByRole('dialog', {name: '战后恢复令咒'}); await expect(dialog).toBeVisible({timeout: 45000});
             await dialog.getByRole('button', {name: /恢复.*令咒/}).first().click();
             expect((await read()).core.players['0'].commandSpells).toBe(2); expect((await read()).sys.gameover).toBeUndefined();
-            await expect(page.getByTestId('fate-domination-primary-action')).toBeDisabled();
+            await expect(page.getByTestId('fate-domination-primary-action')).toHaveCount(0);
         });
         await capture('战后恢复令咒等待本人确认', 'open-choice');
         await record('confirm-own-choice', '主视角实际确认恢复令咒，仍等待下一席', async () => {
             await page.getByRole('dialog', {name: '战后恢复令咒'}).getByRole('button', {name: '确认选择', exact: true}).click();
             await expect.poll(async () => (await read()).sys.interaction.current?.playerId).toBe('1');
             const state = await read(); expect(state.core.players['0'].commandSpells).toBe(3); expect(state.core.players['2'].eliminated).toBe(round === 11); expect(state.sys.gameover).toBeUndefined();
-            await expect(page.getByTestId('fate-domination-primary-action')).toBeDisabled();
+            await expect(page.getByTestId('fate-domination-primary-action')).toHaveCount(0);
         });
         await capture('本人完成选择后仍等待第二席', 'confirm-own-choice');
         await record('complete-peer-choice', '第二席经正式传输确认放弃，最后选择完成才进入淘汰或终局', async () => {
@@ -165,7 +165,7 @@ for (const round of [10, 11]) test(`真实联网战后选择先收口再${round 
                 expect(serverElimination.core.players['2'].eliminated).toBe(true);
                 expect(clientElimination.players.find(player=>player.id==='2')?.eliminated).toBe(true);
                 await expect(page.getByLabel('本人席位').locator('[aria-description="已淘汰，观战中"] .fd-avatar-elimination')).toBeVisible();
-                await expect(page.getByTestId('fate-domination-primary-action')).toBeDisabled();
+                await expect(page.getByTestId('fate-domination-primary-action')).toHaveCount(0);
                 await expect(page.getByRole('button', {name: '使用令咒', exact: true})).toBeDisabled();
                 await expect(page.getByTestId('fate-pixi-map-canvas-host')).toHaveAttribute('data-map-resource-status', 'ready', {timeout: 45000});
                 await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));

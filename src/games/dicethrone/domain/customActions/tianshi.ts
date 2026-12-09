@@ -477,11 +477,16 @@ function resolveAngelicCloak(customCtx: CustomActionContext): DiceThroneEvent[] 
     if (die.face === FACE.BLADE) {
         events.push(...attackDamageEvents(customCtx, ctx.defenderId, bladeDamage, timestamp, true));
     } else if (die.face === FACE.WING) {
-        events.push({
-            type: 'DAMAGE_SHIELD_GRANTED',
-            payload: { targetId: attackerId, value: wingShield, sourceId: sourceAbilityId, preventStatus: false },
-            ...eventSource(sourceAbilityId, timestamp, 'ABILITY_EFFECT'),
-        } as DiceThroneEvent);
+        if (params.wingFlight) {
+            const flight = grantTokenEvent(state, attackerId, TOKEN_IDS.FLIGHT, Number(params.wingFlight), sourceAbilityId, timestamp);
+            if (flight) events.push(flight);
+        } else {
+            events.push({
+                type: 'DAMAGE_SHIELD_GRANTED',
+                payload: { targetId: attackerId, value: wingShield, sourceId: sourceAbilityId, preventStatus: false },
+                ...eventSource(sourceAbilityId, timestamp, 'ABILITY_EFFECT'),
+            } as DiceThroneEvent);
+        }
     } else if (die.face === FACE.CROSS) {
         events.push({
             type: 'DAMAGE_SHIELD_GRANTED',

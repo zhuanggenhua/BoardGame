@@ -20,7 +20,7 @@ import {
     buildDiceThroneTokenResponseOpportunityId,
 } from '../domain/timingOpportunities';
 import { initHeroState } from '../domain/characters';
-import { ANGELIC_CLOAK_2, DIVINE_PURIFICATION_2, DIVINE_PUNISHMENT_2, HOLY_BLADE_2, SUPREME_POWER_2, TIANSHI_ABILITIES } from '../heroes/tianshi/abilities';
+import { ANGELIC_CLOAK_3, DIVINE_PURIFICATION_2, DIVINE_PUNISHMENT_2, HOLY_BLADE_2, SUPREME_POWER_2, TIANSHI_ABILITIES } from '../heroes/tianshi/abilities';
 import { TIANSHI_CARDS } from '../heroes/tianshi/cards';
 import { TIANSHI_TOKENS } from '../heroes/tianshi/tokens';
 import {
@@ -2158,7 +2158,7 @@ describe('炽天使领域行为', () => {
     it('天使斗篷免费重投使用普通防御骰，并限制为一颗骰一次', () => {
         const random = createQueuedRandom([1, 1, 1, 1, 1, 1, 6]);
         let state = createHeroMatchup('monk', 'tianshi')(playerIds, random);
-        state.core.players['1'].abilities = [ANGELIC_CLOAK_2];
+        state.core.players['1'].abilities = [ANGELIC_CLOAK_3];
         const steps = [
             command('ADVANCE_PHASE', '0'),
             command('ROLL_DICE', '0'),

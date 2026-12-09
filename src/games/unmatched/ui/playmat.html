@@ -1,6 +1,7 @@
   <section id="frontend-root" class="frontend-root" aria-label="Main Menu"></section>
   <main class="playmat-root hidden">
     <canvas id="playmat-3d-canvas" aria-hidden="true"></canvas>
+    <div class="arena-atmosphere" aria-hidden="true"></div>
     <p id="status-banner" role="status">正在加载...</p>
     <div class="system-buttons">
       <button id="toggle-drawer-btn" class="hex-icon-btn prefab-button" data-family="Icon" aria-controls="side-drawer" aria-expanded="false" data-title-key="ui.log" title="战报日志">
@@ -27,6 +28,12 @@
     <section class="board-stage">
       <div class="board-3d-wrap">
         <div class="board-frame">
+          <svg class="board-reticle" viewBox="0 0 1000 700" preserveAspectRatio="none" aria-hidden="true">
+            <path class="reticle-halo" d="M500 8 L990 350 L500 692 L10 350 Z" />
+            <path class="reticle-outer" d="M500 8 L990 350 L500 692 L10 350 Z" />
+            <path class="reticle-inner" d="M500 20 L973 350 L500 680 L27 350 Z" />
+            <path class="reticle-ticks" d="M500 0 l-9 8 9 8 9-8z M1000 350 l-10-8-10 8 10 8z M500 700 l-9-8 9-8 9 8z M0 350 l10-8 10 8-10 8z" />
+          </svg>
           <svg id="board-svg" viewBox="0 0 1536 1014" xmlns="http://www.w3.org/2000/svg"></svg>
           <span class="projection-anchor" aria-hidden="true"></span>
           <span class="projection-anchor projection-right" aria-hidden="true"></span>

@@ -171,9 +171,11 @@ test('由正式在线房选择吉尔，实付打出场地牌和残留攻击', as
             if (sys.interaction.current) {
                 const choice = page.getByTestId('fate-field-attack-choice');
                 if (sys.interaction.current.id.startsWith('fate:field-attack:')) {
-                    await expect(choice).toBeVisible();
-                    if (!placedRound) await capture('field-choice', '打出螺湮城教本后可以在当前战场放置，或关闭此牌', state, [check('实际有两个选项', await choice.getByRole('button').count(), 2)], 'interaction-mode', waterText);
-                    await choice.getByRole('button', { name: /^放置到/ }).click();
+                    const target = board.locator('[data-testid^="fate-domination-field-place-"]');
+                    await expect(target).toBeVisible();
+                    await expect(choice.getByRole('button', { name: '关闭此牌', exact: true })).toBeVisible();
+                    if (!placedRound) await capture('field-choice', '打出螺湮城教本后可直接点击高亮战场放置，或选择关闭此牌', state, [check('战场直选目标已出现', await target.count(), 1), check('右下仅保留关闭此牌', await choice.getByRole('button').count(), 1)], 'interaction-mode', waterText);
+                    await target.click();
                     await expect.poll(async () => hasWater(await read())).toBe(true);
                     await expect(placement).toBeVisible();
                     await expect.poll(() => placement.evaluate(node => {

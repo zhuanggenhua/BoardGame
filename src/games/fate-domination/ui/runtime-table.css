@@ -12,23 +12,32 @@
 /* 留出右侧全局工具栏的点击及显示空间，避免玩家数值被按钮遮挡。 */
 .fd-runtime-player-rail { position: absolute; right: 80px; top: 88px; width: 242px; z-index: 15; height: calc(100% - 350px); pointer-events: none; }
 .fd-runtime-player-rail:has(.fd-runtime-opponent-cards) { z-index:26; }
-.fd-runtime-seat-list { display: flex; flex-direction: column; gap: 12px; max-height: 100%; overflow-y: auto; pointer-events: auto; padding: 4px; scrollbar-width: thin; }
+.fd-runtime-seat-list { display: flex; flex-direction: column; gap: 12px; max-height: 100%; overflow-y: auto; pointer-events: auto; padding: 6px 6px 6px 14px; scrollbar-width: thin; }
 .fd-runtime-seat { position: relative; }
-.fd-runtime-seat-row { display: flex; align-items: center; gap: 9px; padding: 3px; }
+.fd-runtime-seat-row { box-sizing:border-box; height:62px; display: flex; align-items: center; gap: 9px; padding: 3px; border-radius: 8px; transition: opacity .18s ease, filter .18s ease; }
+.fd-runtime-seat:not(.is-current) .fd-runtime-seat-row { opacity: .66; filter: saturate(.72); }
+.fd-runtime-seat:not(.is-current):hover .fd-runtime-seat-row,
+.fd-runtime-seat.is-selected .fd-runtime-seat-row { opacity: 1; filter: none; }
+.fd-runtime-seat.is-current .fd-runtime-seat-row { opacity: 1; filter: none; background: linear-gradient(90deg, rgba(78, 54, 12, 0.96) 0%, rgba(28, 25, 16, 0.95) 68%, rgba(18, 22, 18, 0.92) 100%); box-shadow: 0 0 0 2px #ffdf73, 0 0 24px rgba(246, 196, 68, 0.85), inset 5px 0 0 #ffe993; }
 .fd-runtime-avatar { position: relative; flex: 0 0 68px; width: 68px; height: 56px; overflow: visible; background: transparent; border: 0; padding: 0; }
 .fd-runtime-avatar .fd-runtime-master-avatar { position: absolute; left: 0; top: 0; width: 52px; height: 52px; border: 2px solid #c5aa68; border-radius: 50%; object-fit: contain; background: #111a17; }
 .fd-runtime-avatar .fd-runtime-servant-avatar { position: absolute; right: 0; bottom: 0; width: 34px; height: 34px; border: 2px solid #7cb4bb; border-radius: 50%; object-fit: cover; object-position: 50% 18%; background: #111a17; }
-.fd-runtime-seat.is-current .fd-runtime-master-avatar { box-shadow: 0 0 0 3px #e4c46e80; }
+.fd-runtime-seat.is-current .fd-runtime-master-avatar,
+.fd-self-dock.is-current .fd-runtime-master-avatar { border: 3px solid #ffe885; box-shadow: 0 0 0 2px #140f05, 0 0 0 5px #ffd043, 0 0 22px rgba(255, 208, 67, 0.95); }
+.fd-runtime-seat.is-current .fd-runtime-avatar::before,
+.fd-self-dock.is-current .fd-runtime-avatar::before { content:""; position:absolute; z-index:3; left:-11px; top:19px; width:16px; height:16px; transform:rotate(45deg); border:2px solid #161108; border-radius:2px; background:linear-gradient(135deg,#fff4b8,#e0a932); box-shadow:0 0 12px rgba(255,212,82,.95); pointer-events:none; }
 .fd-runtime-seat.is-selected .fd-runtime-master-avatar { border-color: #fff0b8; }
 .fd-runtime-avatar.is-investigation-target .fd-runtime-master-avatar,.fd-self-identity.is-investigation-target .fd-runtime-master-avatar { outline:2px solid #ffe08a; outline-offset:3px; }
-.fd-runtime-seat-summary { min-width: 0; flex: 1; display:flex; flex-direction:column; gap:3px; text-align: left; min-height: 48px; padding: 7px 6px; background: linear-gradient(90deg,#111a17ed,#111a1790 80%,transparent); text-shadow: 0 1px 3px #000; }
-.fd-runtime-seat-summary > b { display:flex; flex-wrap:wrap; align-items:center; gap:2px 6px; width:100%; font-size:13px; white-space:nowrap; }
-.fd-runtime-seat-summary .fd-seat-name { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.fd-runtime-seat-summary { box-sizing:border-box; height:56px; min-width: 0; flex: 1; display:flex; flex-direction:column; justify-content:center; gap:3px; text-align: left; padding: 4px 6px; background: linear-gradient(90deg,#111a17ed,#111a1790 80%,transparent); text-shadow: 0 1px 3px #000; }
+.fd-runtime-seat-summary > b { display:flex; flex-wrap:nowrap; align-items:center; gap:2px 4px; width:100%; font-size:13px; white-space:nowrap; }
+.fd-runtime-seat-summary .fd-seat-name { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
 .fd-runtime-seat-summary .fd-seat-power { flex-shrink:0; color:#f4d77b; font-size:19px; font-variant-numeric:tabular-nums; }
 .fd-runtime-seat-summary .fd-seat-power small { margin-right:3px; font-size:10px; font-weight:400; }
 .fd-runtime-seat-summary .fd-seat-power.is-defeated { color:#ffb6af; font-size:13px; }
 .fd-runtime-seat-summary > b > i { flex-shrink:0; }
-.fd-runtime-seat-summary > span { display:block; font-size:11px; white-space:nowrap; color:#ded4b9; }
+.fd-runtime-seat.is-current .fd-runtime-seat-summary { background:transparent; box-shadow:none; }
+.fd-runtime-seat.is-current .fd-seat-name { color:#fff2be; font-weight:800; }
+.fd-runtime-seat-summary > span { display:block; overflow:hidden; text-overflow:ellipsis; font-size:11px; white-space:nowrap; color:#ded4b9; }
 /* 对方出牌直接平铺；离开后的宽限时间由席位交互负责。 */
 .fd-runtime-opponent-cards { position:fixed; pointer-events:auto; max-height:180px; overflow:auto; scrollbar-width:thin; }
 
@@ -38,29 +47,30 @@
   height:calc(100% - 154px - var(--fd-hand-floor) - var(--fd-hand-card-width) * 214 / 148);
  }
  .fd-runtime-seat-list:has(.fd-runtime-seat:nth-child(5)) { gap:4px; }
- .fd-runtime-seat-list:has(.fd-runtime-seat:nth-child(5)) .fd-runtime-seat-row { padding:2px 3px; }
+ .fd-runtime-seat-list:has(.fd-runtime-seat:nth-child(5)) .fd-runtime-seat-row { height:48px; padding:2px 3px; }
  .fd-runtime-seat-list:has(.fd-runtime-seat:nth-child(5)) .fd-runtime-avatar { flex-basis:56px; width:56px; height:44px; }
  .fd-runtime-seat-list:has(.fd-runtime-seat:nth-child(5)) .fd-runtime-master-avatar { width:42px; height:42px; }
  .fd-runtime-seat-list:has(.fd-runtime-seat:nth-child(5)) .fd-runtime-servant-avatar { width:28px; height:28px; }
- .fd-runtime-seat-list:has(.fd-runtime-seat:nth-child(5)) .fd-runtime-seat-summary { min-height:44px; padding-block:4px; }
+ .fd-runtime-seat-list:has(.fd-runtime-seat:nth-child(5)) .fd-runtime-seat-summary { height:44px; padding-block:2px; gap:0; }
+ .fd-runtime-seat-list:has(.fd-runtime-seat:nth-child(5)) .fd-runtime-seat.is-current .fd-runtime-avatar::before { left:-9px; top:14px; width:14px; height:14px; }
  .fd-runtime-seat-list:has(.fd-runtime-seat:nth-child(5)) .fd-avatar-elimination { top:21px; width:60px; }
 }
 @media (min-width:1100px) and (max-width:1179px) and (min-height:660px) {
  .fd-runtime-player-rail { width:190px; }
- .fd-runtime-seat-row { gap:4px; }
+ .fd-runtime-seat-row { height:50px; gap:4px; }
  .fd-runtime-player-rail .fd-runtime-avatar { flex-basis:56px; width:56px; height:44px; }
  .fd-runtime-player-rail .fd-runtime-master-avatar { width:42px; height:42px; }
  .fd-runtime-player-rail .fd-runtime-servant-avatar { width:28px; height:28px; }
  .fd-runtime-player-rail .fd-avatar-elimination { top:21px; width:60px; }
- .fd-runtime-seat-summary { padding-inline:3px; }
+ .fd-runtime-seat-summary { height:44px; gap:0; padding:2px 3px; }
  .fd-runtime-seat-summary > span { font-size:10px; }
 }
 @media (min-width:1100px) and (min-height:660px) and (max-height:740px) {
  .fd-runtime-seat-list:has(.fd-runtime-seat:nth-child(5)) { gap:0; }
- .fd-runtime-seat-list:has(.fd-runtime-seat:nth-child(5)) .fd-runtime-seat-row { padding:0 3px; }
+ .fd-runtime-seat-list:has(.fd-runtime-seat:nth-child(5)) .fd-runtime-seat-row { height:40px; padding:0 3px; }
  .fd-runtime-seat-list:has(.fd-runtime-seat:nth-child(5)) .fd-runtime-avatar { height:40px; }
  .fd-runtime-seat-list:has(.fd-runtime-seat:nth-child(5)) .fd-runtime-master-avatar { width:38px; height:38px; }
- .fd-runtime-seat-list:has(.fd-runtime-seat:nth-child(5)) .fd-runtime-seat-summary { min-height:40px; padding-block:1px; }
+ .fd-runtime-seat-list:has(.fd-runtime-seat:nth-child(5)) .fd-runtime-seat-summary { height:40px; padding-block:1px; }
  .fd-runtime-seat-list:has(.fd-runtime-seat:nth-child(5)) .fd-avatar-elimination { top:19px; width:55px; }
 }
 .fd-runtime-public-cards { display:flex; flex-wrap:nowrap; width:100%; padding:4px; box-sizing:border-box; container-type:inline-size; }
@@ -97,7 +107,12 @@
 .fd-self-seals:focus-visible .fd-self-seal-card:first-child { outline:2px solid #e3ca7b; outline-offset:0; }
 .fd-self-seals:focus-visible { outline:none; }
 .fd-self-seals:disabled { cursor:default; }
-.fd-self-identity { display:flex; flex-direction:column; align-items:flex-start; gap:6px; width:100%; text-align:left; background:transparent; border-left:3px solid #c7a74e; border-radius:0; padding:4px 0 4px 8px; text-shadow:0 2px 7px #000; }
+.fd-self-identity { display:flex; flex-direction:column; align-items:flex-start; gap:6px; width:100%; text-align:left; background:transparent; border-left:3px solid #c7a74e; border-radius:0; padding:4px 0 4px 8px; text-shadow:0 2px 7px #000; transition: opacity .18s ease, filter .18s ease; }
+.fd-self-dock.is-current .fd-self-identity { border-left:4px solid #ffe680; box-shadow:0 0 18px rgba(246, 198, 70, 0.36); }
+.fd-self-dock.is-current .fd-self-copy { background:linear-gradient(90deg, rgba(72, 51, 14, 0.96), rgba(20, 26, 22, 0.9) 82%, transparent); }
+.fd-self-dock.is-current .fd-self-copy strong { color:#fff3be; }
+.fd-self-dock.is-idle .fd-self-identity { opacity:.82; filter:saturate(.8); }
+.fd-self-dock.is-idle .fd-runtime-master-avatar { border-color:#7d7053; }
 .fd-self-identity strong { display:block; font-size:14px; }
 .fd-self-copy { display:block; width:100%; min-width:0; max-width:100%; background:linear-gradient(90deg,#111a17f2,#111a17d9 78%,transparent); }
 .fd-self-character { position:relative; }
@@ -110,12 +125,12 @@
 .fd-master-ability > button:focus-visible { outline:2px solid #f0d794; outline-offset:2px; }
 .fd-self-identity small { display:block; margin-top:8px; font-size:12px; line-height:1.4; color:#d9cca7; white-space:normal; overflow-wrap:anywhere; }
 .fd-self-pile-info { position:absolute; left:calc(100% + 12px); top:0; white-space:nowrap; z-index:30; background:#111a17f5; padding:10px; font-size:12px; }
-/* 技能上方的推进槽向内避让全局离开按钮，保留两者独立的点击区域。 */
-/* Anchored to the table, not the asynchronously sized skill-card zone. */
+/* 主操作锚定牌桌右下。 */
 .fd-phase-control { position:absolute; right:calc(var(--fd-hud-inline) + 64px); bottom:calc(var(--fd-hand-floor) + var(--fd-hand-card-width,120px) * 214 / 148 + 36px); z-index:25; display:flex; flex-direction:column; align-items:flex-end; gap:10px; width:max-content; max-width:240px; pointer-events:auto; }
-.fd-phase-control .fd-runtime-primary { display:inline-grid; place-items:center; width:clamp(106px, 10vw, 158px); min-height:46px; padding:6px 10px; border-radius:3px; border:1px solid #eed38a; background:#a34e46; box-shadow:0 3px 12px #0008; color:#fff7e8; font-size:14px; font-weight:700; text-align:center; }
+.fd-phase-control .fd-runtime-primary { display:inline-grid; place-items:center; width:auto; min-width:106px; max-width:220px; min-height:46px; padding:8px 16px; border-radius:3px; border:1px solid #eed38a; background:#a34e46; box-shadow:0 3px 12px #0008; color:#fff7e8; font-size:14px; font-weight:700; text-align:center; white-space:nowrap; cursor:pointer; }
+.fd-phase-control .fd-runtime-primary:hover { background:#b65950; border-color:#ffe7a1; }
 .fd-phase-control .fd-runtime-primary:disabled { filter:grayscale(.7); opacity:.5; cursor:not-allowed; }
-.fd-phase-target-hint { padding:6px 8px; background:#121c19; color:#f1e4bb; font-size:13px; }
+.fd-phase-target-hint { position:absolute; top:68px; left:50%; transform:translateX(-50%); z-index:25; width:clamp(360px, 38vw, 680px); min-height:52px; display:flex; align-items:center; justify-content:center; text-align:center; padding:12px 48px; border-left:0; border-right:0; border-top:1px solid transparent; border-bottom:1px solid transparent; border-image:linear-gradient(90deg, transparent 0%, rgba(238,211,138,.48) 22%, rgba(246,224,152,.78) 50%, rgba(238,211,138,.48) 78%, transparent 100%) 1; background:linear-gradient(90deg, transparent 0%, rgba(14,20,17,.88) 18%, rgba(18,26,22,.94) 50%, rgba(14,20,17,.88) 82%, transparent 100%); box-shadow:0 8px 24px rgba(0,0,0,.35); color:#faecc6; font-size:clamp(19px, 1.45vw, 24px); font-weight:700; letter-spacing:.08em; line-height:1.3; text-shadow:0 2px 8px rgba(0,0,0,.95); pointer-events:none; }
 @media(max-width:1100px) {
  .fd-self-objects { flex-direction:column-reverse; align-items:flex-start; gap:4px; }
  .fd-self-piles { flex-direction:row; }
@@ -125,7 +140,7 @@
 
 .fd-self-copy strong { color:#efcf78; }
 .fd-self-stats { display:flex; gap:12px; margin-top:6px; font-size:10px; }
-.fd-self-stats > span { background:#101717ed; box-shadow:0 0 0 3px #101717ed; border-radius:2px; }
+.fd-self-stats > span { min-height:40px; background:#101717ed; box-shadow:0 0 0 3px #101717ed; border-radius:2px; }
 .fd-self-stats b { display:block; color:#e7b943; font-size:13px; }
 .fd-self-stats small { margin:0; font-size:10px; white-space:nowrap; }
 .fd-phase-copy { text-align:right; text-shadow:0 2px 7px #000; }
@@ -167,6 +182,7 @@
 .fd-copy-candidate-slot > button:not(.fd-card-inspect) { width:100%; aspect-ratio:148/214; padding:0; border:0; background:transparent; cursor:pointer; outline:2px solid #67d7f0; outline-offset:1px; }
 .fd-copy-candidate-slot > button:not(.fd-card-inspect):hover { transform:translateY(-3px); outline-color:#bdf2ff; }
 @media(max-width:1023px) and (orientation:landscape) {
+ .fd-phase-target-hint { top:52px; width:clamp(260px, 46vw, 440px); min-height:40px; padding:8px 28px; font-size:15px; }
  .fd-runtime-table { min-height:0; height:100%; }
  .fd-runtime-table { --fd-hud-bottom:0px; }
  .fd-runtime-player-rail { top:64px; height:164px; }
@@ -179,7 +195,7 @@
  .fd-self-identity small { margin-top:4px; font-size:13px; }
  .fd-phase-copy small { font-size:12px; }
  .fd-phase-control { right:calc(var(--fd-hud-inline) + 64px); bottom:calc(var(--fd-hand-floor) + var(--fd-hand-card-width) * 214 / 148 + 4px); flex-direction:row; align-items:center; width:max-content; max-width:calc(100vw - 640px); gap:8px; }
- .fd-phase-control .fd-runtime-primary { width:112px; min-height:44px; font-size:12px; }
+ .fd-phase-control .fd-runtime-primary { width:auto; min-width:112px; min-height:44px; font-size:12px; }
  .fd-phase-copy { max-width:none; text-align:right; }
  .fd-runtime-inspection.is-pinned .fd-inspection-close { top:4px; right:4px; width:48px; height:48px; }
 }

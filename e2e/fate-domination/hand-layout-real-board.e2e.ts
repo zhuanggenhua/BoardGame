@@ -107,7 +107,7 @@ test('在线手牌暂存和撤回不写入游戏服，混合暗置草稿断线�
         await capture('01-明暗混选与预计扣费');
 
         await context.setOffline(true);
-        await expect(primary).toBeDisabled({ timeout: 40_000 });
+        await expect(primary).toHaveCount(0, { timeout: 40_000 });
         await expect(card(basic, 'staged')).toBeVisible();
         await expect(page.locator(`[data-tutorial-id="fate-card-${riding}"][data-card-zone="staged-skill"]`)).toBeVisible();
         expect(await ownServerState()).toEqual(actor);

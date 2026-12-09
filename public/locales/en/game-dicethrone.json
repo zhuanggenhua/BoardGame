@@ -368,13 +368,15 @@
     "combo": {
       "name": "Combo",
       "description": [
-        "After this attack deals damage, spend 1 Combo to make one additional attack. Each effect may be activated once per turn."
+        "After this attack deals damage, spend 1 Combo to make one additional attack. Each effect may be activated once per turn.",
+        "This token cannot be transferred, but may be removed."
       ]
     },
     "invisible": {
       "name": "Invisible",
       "description": [
-        "When you would take undefendable damage, spend 1 Invisible to fully negate that damage."
+        "When you would take undefendable damage, spend 1 Invisible to fully negate that damage.",
+        "This token cannot be transferred, but may be removed."
       ]
     },
     "bleed": {
@@ -497,13 +499,15 @@
     "combo": {
       "name": "Combo",
       "description": [
-        "After this attack deals damage, spend 1 Combo to make one additional attack. Each effect may be activated once per turn."
+        "After this attack deals damage, spend 1 Combo to make one additional attack. Each effect may be activated once per turn.",
+        "This token cannot be transferred, but may be removed."
       ]
     },
     "invisible": {
       "name": "Invisible",
       "description": [
-        "When you would take undefendable damage, spend 1 Invisible to fully negate that damage."
+        "When you would take undefendable damage, spend 1 Invisible to fully negate that damage.",
+        "This token cannot be transferred, but may be removed."
       ]
     },
     "nyras_bond": {
@@ -4729,16 +4733,16 @@
     },
     "angelic-cloak-2": {
       "name": "Angelic Cloak II",
-      "description": "Defensive roll 1 die: Blade counterattacks for 2, Wing prevents 1, Cross prevents 2, Holy Pendant prevents 3; reroll once.",
+      "description": "Defensive roll 1 die: Blade deals 3 damage, Wing gains Flight, Cross prevents 2 damage, Holy Pendant prevents 3 damage.",
       "effects": {
-        "resolve": "Resolve the defensive die: Blade counterattacks for 2, Wing prevents 1, Cross prevents 2, Holy Pendant prevents 3; reroll once."
+        "resolve": "Resolve the defensive die: Blade deals 3 damage, Wing gains Flight, Cross prevents 2 damage, Holy Pendant prevents 3 damage."
       }
     },
     "angelic-cloak-3": {
       "name": "Angelic Cloak III",
-      "description": "Defensive roll 1 die: Blade counterattacks for 3, Wing prevents 2, Cross prevents 3, Holy Pendant prevents 4; reroll once.",
+      "description": "Defensive roll 1 die: Blade deals 3 damage, Wing gains Flight, Cross prevents 2 damage, Holy Pendant prevents 4 damage; you may reroll this die once.",
       "effects": {
-        "resolve": "Resolve the defensive die: Blade counterattacks for 3, Wing prevents 2, Cross prevents 3, Holy Pendant prevents 4; reroll once."
+        "resolve": "Resolve the defensive die: Blade deals 3 damage, Wing gains Flight, Cross prevents 2 damage, Holy Pendant prevents 4 damage; you may reroll this die once."
       }
     },
     "heavenly-severing": {
@@ -6717,11 +6721,11 @@
     },
     "upgrade-tianshi-angelic-cloak-3": {
       "name": "Angelic Cloak III",
-      "description": "Defensive roll 1 die; Blade counterattacks for 3, Wing prevents 2, Cross prevents 3, Holy Pendant prevents 4; reroll once."
+      "description": "Defensive roll 1 die; Blade deals 3 damage, Wing gains Flight, Cross prevents 2 damage, Holy Pendant prevents 4 damage; you may reroll this die once."
     },
     "upgrade-tianshi-angelic-cloak-2": {
       "name": "Angelic Cloak II",
-      "description": "Defensive roll 1 die; Blade counterattacks for 2, Wing prevents 1, Cross prevents 2, Holy Pendant prevents 3; reroll once."
+      "description": "Defensive roll 1 die; Blade deals 3 damage, Wing gains Flight, Cross prevents 2 damage, Holy Pendant prevents 3 damage."
     },
     "upgrade-tianshi-triumphant-return-2": {
       "name": "Triumphant Return II",

@@ -28,7 +28,7 @@
       "continue": "继续",
       "endAction": "结束行动",
       "endBattle": "完成战斗操作",
-      "endOutpost": "结束我的前哨阶段",
+      "endOutpost": "结束前哨阶段",
       "finishBattleResolution": "完成战斗结算",
       "finishPreparation": "完成准备",
       "resolveLocation": "结算{{location}}",
@@ -36,8 +36,11 @@
       "selectDeploymentSpace": "选择部署点位",
       "selectMoveTarget": "选择移动目标",
       "selectTwoAttacks": "选择两张攻击牌",
+      "selectCopyTarget": "选择要复制的牌",
+      "waitForPlayer": "等待 {{name}} 行动",
       "turnActions": "回合操作",
       "waitPostBattleChoice": "等待战后选择",
+      "placeFieldAttackHint": "点击{{location}}战场放置场地牌，或关闭此牌",
       "yourTurn": "你的回合"
     },
     "battlePresentation": {
