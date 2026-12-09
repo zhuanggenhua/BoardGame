@@ -42,6 +42,18 @@ export function projectMatch(match: Runtime, viewer: 'P1' | 'P2' | null): Snapsh
     }
     for (const card of snapshot.lastPeek?.cards ?? []) visibleCardIds.add(card.id);
     for (const card of [snapshot.combat?.attackCard, snapshot.combat?.defenseCard]) if (card?.id) visibleCardIds.add(card.id);
+    snapshot.presentationEvents = snapshot.presentationEvents.map((entry: Record<string, unknown>) => {
+        const safe = { ...entry };
+        if (safe.combat && hiddenCombat) {
+            const combat = { ...(safe.combat as Record<string, unknown>) };
+            if (viewer !== match.currentCombat.attackingPlayerId) { combat.attackCardId = null; combat.attackCard = null; }
+            if (viewer !== match.currentCombat.defendingPlayerId) { combat.defenseCardId = null; combat.defenseCard = null; }
+            safe.combat = combat;
+        }
+        if (typeof safe.cardId === 'string' && !visibleCardIds.has(safe.cardId)) delete safe.cardId;
+        if (Array.isArray(safe.cardIds)) safe.cardIds = safe.cardIds.filter(id => typeof id === 'string' && visibleCardIds.has(id));
+        return safe;
+    });
     snapshot.logs = snapshot.logs.map((entry: Record<string, unknown>) => {
         const safe = { ...entry };
         for (const key of Object.keys(safe)) if (/cardids?$/i.test(key)) {

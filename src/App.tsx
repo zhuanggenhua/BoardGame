@@ -329,7 +329,7 @@ const AppContent = () => {
                     <Route
                       path="/"
                       element={(
-                        <React.Suspense fallback={<LoadingScreen platform description="正在加载首页" />}>
+                        <React.Suspense fallback={<LoadingScreen platform className="platform-home-loading" title="易桌游" description="正在加载首页" />}>
                           <LazyHomeEntry />
                         </React.Suspense>
                       )}

@@ -121,13 +121,9 @@ test('代表态动效短片 1：双战场已实装英雄实战自动依次结算
         await primary.click();
 
         const mapHost = page.locator('[data-tutorial-id="fate-map"]');
-        const boardHost = page.getByTestId('fate-domination-board');
-        const handGrid = page.locator('.fd-runtime-hand-grid');
         const fgoBattle = page.getByTestId('fate-fgo-battle');
-        await expect(boardHost).toHaveAttribute('data-battle-presenting', 'true', { timeout: 10_000 });
         await expect(mapHost).toHaveAttribute('data-camera-focus', 'miyama', { timeout: 10_000 });
         await expect(fgoBattle).toBeVisible({ timeout: 60_000 });
-        await expect.poll(() => handGrid.evaluate((el) => Number.parseFloat(getComputedStyle(el).opacity)), { timeout: 3_000 }).toBeLessThan(0.05);
         await page.waitForTimeout(550);
         const miyamaAnchorBox = await page.getByTestId('fate-fgo-anchor-miyama').boundingBox();
         expect(miyamaAnchorBox).not.toBeNull();
@@ -143,7 +139,6 @@ test('代表态动效短片 1：双战场已实装英雄实战自动依次结算
         await page.waitForTimeout(350);
         await expect(page.getByTestId('fate-resolving-location-shinto')).toBeVisible();
         await expect(fgoBattle).toBeVisible();
-        await expect.poll(() => handGrid.evaluate((el) => Number.parseFloat(getComputedStyle(el).opacity)), { timeout: 2_000 }).toBeLessThan(0.05);
         await capture('03-新都英雄跟随对决.png');
 
         const ribbon = page.getByTestId('fate-round-transition');
@@ -213,8 +208,6 @@ test('代表态动效短片 2：未揭示真名时双战场地图棋子突进与
         await primary.click();
 
         const mapHost = page.locator('[data-tutorial-id="fate-map"]');
-        const boardHost = page.getByTestId('fate-domination-board');
-        await expect(boardHost).toHaveAttribute('data-battle-presenting', 'true', { timeout: 10_000 });
         await expect(page.getByTestId('fate-battle-clash-card')).toBeHidden();
         let miyamaAnchorBox: { x: number; y: number; width: number; height: number } | null = null;
         await expect.poll(async () => page.evaluate(() => {
@@ -222,17 +215,15 @@ test('代表态动效短片 2：未揭示真名时双战场地图棋子突进与
             const room = document.querySelector('[data-testid="fate-resolving-location-miyama"]');
             const burst = document.querySelector('[data-testid="fate-map-vp-burst-0"]');
             const defeated = document.querySelector('[data-testid="fate-map-defeated-1"]');
-            const hand = document.querySelector('.fd-runtime-hand-grid');
             const roundEl = document.querySelector('.fd-runtime-round');
             const anchor = document.querySelector('[data-testid="fate-fgo-anchor-miyama"]')?.getBoundingClientRect();
-            if (!host || host.getAttribute('data-camera-focus') !== 'miyama' || !room || !burst || !defeated || !hand || !anchor) {
+            if (!host || host.getAttribute('data-camera-focus') !== 'miyama' || !room || !burst || !defeated || !anchor) {
                 return false;
             }
-            const handOpacity = Number.parseFloat(getComputedStyle(hand).opacity || '1');
             const burstOpacity = Number.parseFloat(getComputedStyle(burst).opacity || '0');
             const defeatedOpacity = Number.parseFloat(getComputedStyle(defeated).opacity || '0');
             if (!(roundEl?.textContent || '').includes('第 1 回合')) return false;
-            if (handOpacity > 0.05 || burstOpacity < 0.85 || defeatedOpacity < 0.85) return false;
+            if (burstOpacity < 0.85 || defeatedOpacity < 0.85) return false;
             return { x: anchor.x, y: anchor.y, width: anchor.width, height: anchor.height };
         }), { timeout: 10_000, intervals: [50] }).toBeTruthy();
         miyamaAnchorBox = await page.getByTestId('fate-fgo-anchor-miyama').boundingBox();
@@ -244,18 +235,16 @@ test('代表态动效短片 2：未揭示真名时双战场地图棋子突进与
             const room = document.querySelector('[data-testid="fate-resolving-location-shinto"]');
             const burst = document.querySelector('[data-testid="fate-map-vp-burst-2"]');
             const defeated = document.querySelector('[data-testid="fate-map-defeated-3"]');
-            const hand = document.querySelector('.fd-runtime-hand-grid');
             const roundEl = document.querySelector('.fd-runtime-round');
             const anchor = document.querySelector('[data-testid="fate-fgo-anchor-shinto"]')?.getBoundingClientRect();
-            if (!host || host.getAttribute('data-camera-focus') !== 'shinto' || !room || !burst || !defeated || !hand || !anchor) {
+            if (!host || host.getAttribute('data-camera-focus') !== 'shinto' || !room || !burst || !defeated || !anchor) {
                 return false;
             }
             if (Math.abs(anchor.y - prevY) >= 140) return false;
-            const handOpacity = Number.parseFloat(getComputedStyle(hand).opacity || '1');
             const burstOpacity = Number.parseFloat(getComputedStyle(burst).opacity || '0');
             const defeatedOpacity = Number.parseFloat(getComputedStyle(defeated).opacity || '0');
             if (!(roundEl?.textContent || '').includes('第 1 回合')) return false;
-            return handOpacity <= 0.05 && burstOpacity >= 0.85 && defeatedOpacity >= 0.85;
+            return burstOpacity >= 0.85 && defeatedOpacity >= 0.85;
         }, miyamaAnchorBox!.y), { timeout: 10_000, intervals: [50] }).toBe(true);
         await capture('03-新都棋子跟随.png');
 

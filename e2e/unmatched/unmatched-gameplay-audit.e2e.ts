@@ -96,6 +96,7 @@ test('对局界面独立采样', async ({ page }) => {
     await page.locator('#toggle-drawer-btn').click();
     await undoFab.click();
     await expect(page.locator('[data-fab-panel-interactive]').last()).toBeVisible();
+    await page.locator('#toggle-drawer-btn').click();
     await page.locator('#open-setup-btn').click();
     await expect(page.locator('[data-fab-panel-interactive]').last()).toBeHidden();
     await capture('settings-mobile');
@@ -149,6 +150,7 @@ test('对局界面独立采样', async ({ page }) => {
     await page.setViewportSize({width:844,height:390});
     await capture('baskerville-passage-arrival-mobile');
     await page.setViewportSize({width:1920,height:1080});
+    await page.locator('#toggle-drawer-btn').click();
     await page.locator('#open-setup-btn').click();
     await page.locator('[data-fe-action="open-confirm-resign"]').click();
     await page.locator('[data-fe-action="confirm-resign"]').click();

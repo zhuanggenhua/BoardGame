@@ -36,7 +36,7 @@ describe('Heorot 门的空间规则', () => {
     expect(hasDestination(2, true)).toBe(true);
   });
   it('机动中可免费关门，再花一步开门并完成当前战士', () => {
-    const { match, attacker, defender, door } = setupDoor();
+    const { match, attacker, defender, first, second, door } = setupDoor();
     moveEntity(defender, match.spacesByIndex.get(3));
     match.phase = 'ManeuverStep';
     match.currentAction = { type:'Maneuver', playerId:'P1', boostCardId:null, boostAmount:0, boostModId:null, completedFighterIds:new Set() };
@@ -59,6 +59,9 @@ describe('Heorot 门的空间规则', () => {
     expect(option.spaceIndices).toContain(28);
     submitChoice(match, { kind:'moveFighter', fighterId:attacker.id, spaceIndex:28 });
     expect(match.currentAction.movementSpent[attacker.id]).toBe(2);
+    const moved = getMatchSnapshot(match, 'P1');
+    expect(moved.lastMovePath).toMatchObject({ kind: 'move', fighterId: attacker.id, path: [5, 28], spaceIds: [first.id, second.id] });
+    expect(moved.presentationSeq).toBeGreaterThanOrEqual(moved.lastMovePath.seq);
     expect(match.events.filter((event: any) => event.event === 'PostMoveFighter' && event.fighterId === attacker.id)).toHaveLength(0);
     submitChoice(match, { kind:'toggleDoor', fighterId:attacker.id, doorId:door.id });
     expect(door.attributes.Open).toBe(false);

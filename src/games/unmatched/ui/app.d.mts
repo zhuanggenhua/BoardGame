@@ -19,6 +19,8 @@ interface Callbacks {
     quitLanding?: () => void;
     reconnectActiveMatch?: (matchId: string) => void;
     openFeedback?: () => void;
+    togglePause?: () => void;
+    undo?: () => void;
 }
 export function mountUnmatchedUi(root: HTMLElement, callbacks: Callbacks): {
     update(state: {
@@ -29,6 +31,9 @@ export function mountUnmatchedUi(root: HTMLElement, callbacks: Callbacks): {
         matchId?: string;
         locale: string;
         playerNames?: string[] | null;
+        paused?: boolean;
+        canPause?: boolean;
+        canUndo?: boolean;
     }): void;
     dispose(): void;
 };

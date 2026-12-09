@@ -20,14 +20,27 @@ it('真人默认预览与 AI 初始候选都来自已实施身份池', () => {
     expect(core.players['1'].masterId).not.toBe(core.players['2'].masterId);
 });
 
-it('配置超过已实施且不可重复的御主数量时拒绝建局', () => {
-    const ids = ['0', '1', '2', '3'];
+it('电脑席位多于已实施御主时仍可建局并优先分配已实施角色', () => {
+    const ids = ['0', '1', '2', '3', '4', '5', '6'];
     const seatControllers = Object.fromEntries(ids.slice(1).map(id => [id, { type: 'local-ai' }]));
-    expect(() => FateDominationDomain.setup(ids, createSeededRandom('too-many-ai'), { seatControllers }))
-        .toThrow('已实施的御主不足');
+    const core = FateDominationDomain.setup(ids, createSeededRandom('many-ai'), { seatControllers });
+    const masters = ids.slice(1).map(id => core.players[id].masterId);
+    expect(new Set(masters).size).toBe(6);
+    expect(masters).toEqual(expect.arrayContaining(['m_waver', 'm_kirei']));
+    let state = setUndoAiSeatIds(adapter.setup(ids), ids.slice(1));
+    const random = createSeededRandom('seven-player-identity-selection');
+    for (const id of ids) {
+        const payload = id === '0' ? { identities: { masterId: 'm_waver', servantId: 'servant-saber' } } : {};
+        const result = executePipeline({ domain: FateDominationDomain, systems: [] }, state, { type: 'ADVANCE_PHASE', playerId: id, payload }, random, ids);
+        expect(result.success, result.error).toBe(true);
+        state = result.state;
+    }
+    expect(state.core.phase).toBe('outpost');
+    expect(new Set(ids.map(id => state.core.players[id].masterId)).size).toBe(7);
+    expect(new Set(ids.map(id => state.core.players[id].servantId)).size).toBe(7);
 });
 
-it('自动准备耗尽已实施御主后拒绝继续，手动选角仍可提交未被占用的角色', () => {
+it('自动准备耗尽已实施御主后继续选择未被占用的角色', () => {
     const ids = ['0', '1', '2'];
     const random = createSeededRandom('implemented-master-exhausted');
     let state = adapter.setup(ids);
@@ -39,20 +52,26 @@ it('自动准备耗尽已实施御主后拒绝继续，手动选角仍可提交�
         expect(result.success, result.error).toBe(true);
         state = result.state;
     }
-    const unavailable = advance('2', {});
-    expect(unavailable.error).toBe('implementedMasterUnavailable');
-    const manual = advance('2', { identities: { masterId: 'm_zouken', servantId: 'servant-medusa' } });
-    expect(manual.success, manual.error).toBe(true);
-    expect(manual.state.core.phase).toBe('outpost');
+    const result = advance('2', {});
+    expect(result.success, result.error).toBe(true);
+    expect(result.state.core.phase).toBe('outpost');
+    expect(['m_waver', 'm_kirei']).not.toContain(result.state.core.players['2'].masterId);
 });
 
-it('两个 AI 席尚未确认时，真人仍可明确选角，且不能占用 AI 所需的最后一名已实施御主', () => {
+it('真人选择已实施御主后，两名电脑仍能完成不重复选角', () => {
     const ids = ['0', '1', '2'];
-    const state = setUndoAiSeatIds(adapter.setup(ids), ['1', '2']);
+    let state = setUndoAiSeatIds(adapter.setup(ids), ['1', '2']);
+    const random = createSeededRandom('human-implemented-master-two-ai');
     const command = { type: 'ADVANCE_PHASE', playerId: '0', payload: { identities: { masterId: 'm_waver', servantId: 'servant-saber' } } } as const;
-    expect(FateDominationDomain.validate(state, command)).toMatchObject({ valid: false, error: 'implementedMasterReservedForAi' });
-    const manual = { ...command, payload: { identities: { masterId: 'm_shirou_emiya', servantId: 'servant-saber' } } };
-    expect(FateDominationDomain.validate(state, manual)).toMatchObject({ valid: true });
+    for (const step of [command, { type: 'ADVANCE_PHASE', playerId: '1', payload: {} }, { type: 'ADVANCE_PHASE', playerId: '2', payload: {} }] as const) {
+        const result = executePipeline({ domain: FateDominationDomain, systems: [] }, state, step, random, ids);
+        expect(result.success, result.error).toBe(true);
+        state = result.state;
+    }
+    expect(state.core.phase).toBe('outpost');
+    expect(new Set(ids.map(id => state.core.players[id].masterId)).size).toBe(3);
+    expect(new Set(ids.map(id => state.core.players[id].servantId)).size).toBe(3);
+    expect(ids.slice(1).some(id => state.core.players[id].masterId === 'm_kirei')).toBe(true);
 });
 it('首轮局势魔力在初始值之后发放，切换御主不会漏发或重复发放', () => {
     let state = adapter.setup(['0', '1', '2']);

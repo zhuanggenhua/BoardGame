@@ -992,3 +992,7 @@
 .unmatched-board-root .u-confirm-header { position: absolute; left: 24px; top: 0; width: 752px; height: 38px; font-size: 34px; text-align: center; }
 .unmatched-board-root .u-confirm-body { position: absolute; left: 30px; top: 42px; width: 740px; height: 208px; display: grid; place-items: center; text-align: center; font-size: 30px; }
 .unmatched-board-root .u-password-form { position: absolute; left: 666px; top: 994px; display: flex; align-items: center; gap: 16px; font-size: 23px; z-index: 26; }
+
+/* 原版主菜单与本地三选维持同一参考画布，视口缩放由舞台统一处理。 */
+.unmatched-board-root .u-sp-card { transform-origin:center center; }
+.unmatched-board-root .u-settings-tabs { align-items:end; }

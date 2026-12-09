@@ -49,7 +49,7 @@ it('StrictMode初始setup与随后游标同源，重复初始化不多消费一�
     const expected = createLocalProviderRandom(seed);
     const first = expected.d(1000);
     const second = expected.d(1000);
-    const { result } = renderHook(() => useLocalProviderSession({ config, numPlayers: 1, seed, setupData: undefined, setupPlayerIds: ['0'], aiSeatIds: [], persistSession: false }), { wrapper: StrictMode });
+    const { result } = renderHook(() => useLocalProviderSession({ config, numPlayers: 1, seed, setupData: undefined, setupContext: { mode: 'local' }, setupPlayerIds: ['0'], aiSeatIds: [], persistSession: false }), { wrapper: StrictMode });
     expect((result.current.state.core as Core).roll).toBe(first);
     expect(result.current.randomRef.current.getCursor()).toBe(1);
     expect(result.current.randomRef.current.d(1000)).toBe(second);
@@ -60,7 +60,7 @@ it('固定场景随机源独立于进度键，刷新接续游标，重开重新�
     const randomDomain={...domain,setup:(_ids:string[],random:import('../../types').RandomFn)=>({roll:random.d(1000),currentPlayerId:'0',playerIds:['0']})};
     const config=createGameEngine({domain:randomDomain,systems:[],minPlayers:1,maxPlayers:1,commandTypes:['ROLL']});
     const expected=createLocalProviderRandom(randomSeed),first=expected.d(1000),second=expected.d(1000),third=expected.d(1000);
-    const args={config,numPlayers:1,seed,randomSeed,setupData:undefined,setupPlayerIds:['0'],aiSeatIds:[],persistSession:true};
+    const args={config,numPlayers:1,seed,randomSeed,setupData:undefined,setupContext:{mode:'local' as const},setupPlayerIds:['0'],aiSeatIds:[],persistSession:true};
     const initial=renderHook(()=>useLocalProviderSession(args));
     expect((initial.result.current.state.core as Core).roll).toBe(first);
     act(()=>initial.result.current.setState(previous=>({...previous,core:{...(previous.core as Core),roll:initial.result.current.randomRef.current.d(1000)}})));

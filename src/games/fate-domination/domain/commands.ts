@@ -214,7 +214,7 @@ export function validate(state: MatchState<FateDominationCore>, command: FateDom
                 if (core.round === 1 && !identityAlreadyDealt && !core.phaseCompletedPlayerIds?.includes(player.id)) {
                     const aiSeatIds = state.sys.undo.aiSeatIds ?? [];
                     const identities = command.payload?.identities ?? resolveAvailableFateIdentities(core, player.id, aiSeatIds);
-                    const error = getFateIdentityCapacityError(core, player.id, identities, aiSeatIds);
+                    const error = getFateIdentityCapacityError(identities);
                     if (error) return fail(error);
                 }
                 return ok();

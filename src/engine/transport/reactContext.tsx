@@ -41,6 +41,9 @@ export interface GameClientContextValue {
     requestForceEndAiPhase?: (
         onResult?: (result: ManualForceEndAiPhaseResult) => void,
     ) => boolean;
+    /** 本地表现和 AI 自动行动的暂停控制；在线对局不提供。 */
+    localAutomationPaused?: boolean;
+    setLocalAutomationPaused?: (paused: boolean) => void;
     /** 当前玩家 ID */
     playerId: string | null;
     /** 对局玩家信息 */

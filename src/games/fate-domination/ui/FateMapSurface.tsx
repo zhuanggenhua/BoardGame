@@ -145,7 +145,7 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
                     HEIGHT,
                     battleStep.locationId === 'recon'
                         ? { maxZoomMultiplier: 1.52, widthCoverage: 0.65, heightCoverage: 0.65, horizontalBias: 0.5 }
-                        : { maxZoomMultiplier: 1.44, widthCoverage: 0.7, heightCoverage: 0.72, horizontalBias: 0.38, verticalBias: battleStep.locationId === 'shinto' ? 0.5 : 0.47 },
+                        : { maxZoomMultiplier: 1.44, widthCoverage: 0.7, heightCoverage: 0.72, horizontalBias: 0.38, ...(battleStep.locationId === 'shinto' ? { verticalBias: 0.36 } : {}) },
                 );
                 glideCameraTo(target);
                 return;
@@ -398,7 +398,7 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
                                 <span
                                     className="fd-map-outcome-badge is-defeated"
                                     data-testid={`fate-map-defeated-${playerId}`}
-                                    style={{ left: pawnX, top: pawnY + 46 }}
+                                    style={{ left: pawnX - 88, top: pawnY - 14 }}
                                     aria-hidden="true"
                                 >
                                     {t('ui.battlePresentation.defeatedBadge')}

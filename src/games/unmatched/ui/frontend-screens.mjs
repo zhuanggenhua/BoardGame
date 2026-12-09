@@ -112,6 +112,12 @@ function statHeroImagePath(key) {
     : resolveUnmatchedImages(`/assets/unmatched/extracted-ui/avatars/avatar_${key}.png`);
 }
 
+export function heroInfoBackgroundPath(key) {
+  return STAT_IMAGE_HEROES.has(key)
+    ? statHeroImagePath(key)
+    : resolveUnmatchedImages(`/assets/unmatched/playmat/${key}/hero_splash.png`);
+}
+
 function readPlayerName() {
   return localStorage.getItem('unmatched.playerName') || 'Player';
 }

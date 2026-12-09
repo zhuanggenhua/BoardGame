@@ -410,7 +410,7 @@ export async function mountPlaymatScene(canvas) {
   const controls = createPlaymatCameraControls(camera);
   let frame, viewport;
   let lastWidth = 0, lastHeight = 0, lastRatio = 0;
-  let previousBoard, lastFrameTime;
+  let previousBoard, lastFrameTime, paused = false;
   let stats = playmat.stats;
 
   function render(time) {
@@ -422,7 +422,7 @@ export async function mountPlaymatScene(canvas) {
       renderer.setDrawingBufferSize(width, height, pixelRatio);
       lastWidth = width; lastHeight = height; lastRatio = pixelRatio;
     }
-    const moving = controls.advance(lastFrameTime === undefined ? 1 / 60 : Math.min((time - lastFrameTime) / 1000, 0.05));
+    const moving = !paused && controls.advance(lastFrameTime === undefined ? 1 / 60 : Math.min((time - lastFrameTime) / 1000, 0.05));
     lastFrameTime = moving ? time : undefined;
     const corners = controls.projectBoard();
     applyBoardTransform(controls.projectionTransform(corners));
@@ -447,6 +447,7 @@ export async function mountPlaymatScene(canvas) {
 
   return {
     update,
+    setPaused(value) { paused = Boolean(value); lastFrameTime = undefined; if (!paused && viewport) schedule(); },
     dispose() {
       if (frame) cancelAnimationFrame(frame);
       for (const geometry of playmat.geometries.values()) geometry.dispose();

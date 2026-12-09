@@ -1,5 +1,4 @@
 import type { GameManifestEntry } from '../manifest.types';
-import { FATE_MAX_AI_SEATS } from './data/identityImplementation';
 
 const entry: GameManifestEntry = {
     id: 'fate-domination',
@@ -27,7 +26,6 @@ const entry: GameManifestEntry = {
         localAi: true,
         remoteAi: false,
         defaultLocalAiSeats: 'all-opponents',
-        maxAiSeats: FATE_MAX_AI_SEATS,
     },
 };
 

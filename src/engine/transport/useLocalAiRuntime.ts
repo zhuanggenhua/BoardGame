@@ -121,13 +121,17 @@ export function useLocalAiRuntime(args: {
     }, [config.gameId, seed]);
 
     useEffect(() => {
+        if (args.automationDisabled) {
+            aiActivePhaseRef.current = null;
+            return;
+        }
         syncLocalAiActivePhase({
             state,
             seatControllers,
             activePhaseRef: aiActivePhaseRef,
             ensureAiTurnTimeline,
         });
-    }, [ensureAiTurnTimeline, seatControllers, state]);
+    }, [args.automationDisabled, ensureAiTurnTimeline, seatControllers, state]);
 
     useEffect(() => {
         logLocalAiProviderRuntimeTruth({

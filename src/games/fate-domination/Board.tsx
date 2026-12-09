@@ -340,7 +340,7 @@ export const FateDominationBoard: React.FC<Props> = ({ G, dispatch, playerID, ma
    </section>
     );
     return <UndoProvider value={{ G: G as MatchState<unknown>, dispatch: send, playerID, isGameOver: core.phase === 'complete', isLocalMode: !isMultiplayer }}>
-  <div className="fd-runtime-table" {...(layerIsolation?.dataAttributes ?? {})} data-testid="fate-domination-board" data-played-count={playedCardCount} data-dragging-pawn={mapDrag.point?'true':undefined} data-battle-presenting={battlePresentation.active || fgoAnimationPlaying ? 'true' : undefined} onPointerDownCapture={mapDrag.onPointerDownCapture} onClickCapture={mapDrag.onClickCapture}>
+  <div className="fd-runtime-table" {...(layerIsolation?.dataAttributes ?? {})} data-testid="fate-domination-board" data-played-count={playedCardCount} data-dragging-pawn={mapDrag.point?'true':undefined} onPointerDownCapture={mapDrag.onPointerDownCapture} onClickCapture={mapDrag.onClickCapture}>
    {!hideModalLayer && <FateFgoEffects state={G} displayCore={displayCore} viewerId={actorId} battleAnchors={fgoBattleAnchors} onPlaybackChange={handleFgoPlaybackChange}/>}
    {selectingIdentity && actor ? (!hideModalLayer ? <FateIdentitySetup key={actor.id} masterId={actor.masterId} servantId={actor.servantId}
     available={(kind,id) => kind === 'master'

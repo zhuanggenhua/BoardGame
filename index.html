@@ -39,6 +39,11 @@
 
   <!-- 规范链接 -->
   <link rel="canonical" href="https://easyboardgame.top/" />
+  <style>
+    .platform-loading-icon{display:block;width:48px;height:48px;fill:currentColor;animation:platform-loading-breathe 1.8s ease-in-out infinite}
+    @keyframes platform-loading-breathe{0%,100%{opacity:.6}50%{opacity:1}}
+    @media (prefers-reduced-motion:reduce){.platform-loading-icon{animation:none}}
+  </style>
 </head>
 
 <body>
@@ -208,7 +213,7 @@
           }, 10000);
         } else if (isPlatform) {
           el.className = 'platform-initial-loader';
-          el.innerHTML = '<div role="status"><span aria-hidden="true"></span><strong>易桌游</strong><small>加载中…</small></div>';
+          el.innerHTML = '<div role="status"><svg class="platform-loading-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4V4zm2 2v4h4V6H6zm6 0v4h4V6h-4zm6 0v4h4V6h-4zM6 12v4h4v-4H6zm6 0v4h4v-4h-4zm6 0v4h4v-4h-4zM6 18v4h4v-4H6zm6 0v4h4v-4h-4zm6 0v4h4v-4h-4z"/></svg><strong>易桌游</strong><small>加载中…</small></div>';
         } else {
           el.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#f5f0e8;display:flex;align-items:center;justify-content:center;font-family:serif';
           el.innerHTML = '<div style="text-align:center"><svg viewBox="0 0 24 24" fill="#433422" aria-hidden="true" width="48" height="48" style="opacity:0.7;margin:0 auto 16px;display:block"><path d="M4 4h16v16H4V4zm2 2v4h4V6H6zm6 0v4h4V6h-4zm6 0v4h4V6h-4zM6 12v4h4v-4H6zm6 0v4h4v-4h-4zm6 0v4h4v-4h-4zM6 18v4h4v-4H6zm6 0v4h4v-4h-4zm6 0v4h4v-4h-4z"/></svg><div style="font-size:1.5rem;color:#2c2216;letter-spacing:0.1em;font-weight:bold">易桌游</div><div style="font-size:0.75rem;color:#8b7355;letter-spacing:0.2em;margin-top:8px">加载中…</div></div>';
@@ -219,9 +224,10 @@
       @keyframes il-breath{0%,100%{opacity:.4;transform:scale(.8)}50%{opacity:1;transform:scale(1.2)}}
       .platform-initial-loader{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:var(--platform-ui-surface,#fff);color:var(--platform-ui-text,#0b0c0e);font-family:system-ui,sans-serif}
       html[data-system-display-theme="night"] .platform-initial-loader{background:var(--platform-ui-surface,#222529);color:var(--platform-ui-text,#f1f2f4)}
-      .platform-initial-loader [role="status"]{display:grid;justify-items:center;gap:.5rem}
-      .platform-initial-loader span{width:1.5rem;height:1.5rem;border:2px solid #0b0c0e;background:#d5ff00;box-shadow:3px 3px 0 #0b0c0e}
+      .platform-initial-loader [role="status"]{display:grid;justify-items:center;gap:.5rem;line-height:1.5}
       .platform-initial-loader strong{font-size:1.5rem}
+      .platform-initial-loader small{font-size:.875rem;color:var(--platform-ui-muted,#515860)}
+      html[data-system-display-theme="night"] .platform-initial-loader small{color:var(--platform-ui-muted,#b8bdc7)}
       .platform-bootstrap-error{padding:1rem}
       .platform-bootstrap-error [role="alert"]{width:min(100%,25rem);padding:1.5rem;border:2px solid #0b0c0e;box-shadow:4px 4px 0 #0b0c0e;line-height:1.5}
       html[data-system-display-theme="night"] .platform-bootstrap-error [role="alert"]{border-color:#8a929d}

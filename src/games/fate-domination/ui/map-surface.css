@@ -119,6 +119,12 @@ button.fd-runtime-pawn:not(:disabled) { pointer-events:auto; cursor:pointer; }
  100% { opacity:0; transform:translate(-50%, -22px) scale(0.95); }
 }
 
+@keyframes fdBadgePop {
+ 0% { opacity:0; transform:translate(-50%, 10px) scale(0.85); }
+ 18% { opacity:1; transform:translate(-50%, -4px) scale(1.08); }
+ 100% { opacity:1; transform:translate(-50%, -8px) scale(1); }
+}
+
 @keyframes fdPawnLunge {
  0% { transform:translate(-50%, -50%) scale(1); }
  16% { transform:translate(-50%, -50%) scale(1.18); filter:drop-shadow(0 0 14px rgba(255, 224, 132, 0.92)); }
@@ -181,7 +187,7 @@ button.fd-runtime-pawn:not(:disabled) { pointer-events:auto; cursor:pointer; }
  white-space:nowrap;
  box-shadow:0 6px 18px rgba(0, 0, 0, 0.76);
  pointer-events:none;
- animation:fdVpRise 1.55s cubic-bezier(0.22, 1, 0.36, 1) 0.28s both;
+ animation:fdBadgePop 1.5s cubic-bezier(0.22, 1, 0.36, 1) 0.28s both;
 }
 
 .fd-map-vp-burst.is-fgo-vp-burst {
@@ -198,7 +204,7 @@ button.fd-runtime-pawn:not(:disabled) { pointer-events:auto; cursor:pointer; }
  white-space:nowrap;
  box-shadow:0 4px 12px rgba(0, 0, 0, 0.72);
  pointer-events:none;
- animation:fdVpRise 1.5s cubic-bezier(0.22, 1, 0.36, 1) 0.32s both;
+ animation:fdBadgePop 1.5s cubic-bezier(0.22, 1, 0.36, 1) 0.32s both;
 }
 
 .fd-map-outcome-badge.is-defeated {

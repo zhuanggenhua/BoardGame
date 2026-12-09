@@ -14,6 +14,8 @@ import { FeedbackModal } from '../../components/system/FeedbackModal';
 import { GameHUD } from '../../components/game/framework/widgets/GameHUD';
 import type { UnmatchedCore } from './domain/core-types';
 import { mountUnmatchedUi } from './ui/app.mjs';
+import { useOptionalGameClient } from '../../engine/transport/reactContext';
+import { getUndoSnapshotCount, UNDO_COMMANDS } from '../../engine/systems/UndoSystem';
 
 export default function Board(props: GameBoardProps<UnmatchedCore>) {
     const { G, dispatch, playerID, isMultiplayer, matchData } = props;
@@ -23,6 +25,10 @@ export default function Board(props: GameBoardProps<UnmatchedCore>) {
     const matchIdRef = useRef(matchId);
     matchIdRef.current = matchId;
     const tutorial = useTutorial();
+    const gameClient = useOptionalGameClient();
+    const paused = !isMultiplayer && !!gameClient?.localAutomationPaused;
+    const pauseRef = useRef({ paused, set: gameClient?.setLocalAutomationPaused });
+    pauseRef.current = { paused, set: gameClient?.setLocalAutomationPaused };
     useTutorialBridge(G.sys.tutorial, dispatch);
     const host = useRef<HTMLDivElement>(null);
     const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -82,6 +88,12 @@ export default function Board(props: GameBoardProps<UnmatchedCore>) {
         };
         controller.current = mountUnmatchedUi(host.current, {
             openFeedback: () => setFeedbackOpen(true),
+            togglePause: () => pauseRef.current.set?.(!pauseRef.current.paused),
+            undo: () => {
+                const { G: state, dispatch: send, isMultiplayer: online } = current.current;
+                if (!online && !state.core.tutorial && getUndoSnapshotCount(state.sys.undo) > 0 && !state.sys.undo?.pendingRequest)
+                    send(UNDO_COMMANDS.REQUEST_UNDO, { localAutoApprove: true });
+            },
             choice: choice => current.current.dispatch('UNMATCHED_SUBMIT_CHOICE', { choice }),
             configure: sendConfig,
             start: config => { sendConfig(config); current.current.dispatch('UNMATCHED_START_MATCH', {}); },
@@ -129,17 +141,17 @@ export default function Board(props: GameBoardProps<UnmatchedCore>) {
         : (core.tutorial || core.seats[1].isBot ? '0' : (core.activeSeatId ?? '0'));
     useEffect(() => {
         const playerNames = matchData?.map(player => player.name ?? '') ?? null;
-        controller.current?.update({ core, snapshot: core.views[viewer], viewer, isMultiplayer: !!isMultiplayer, matchId, locale: i18n.language, playerNames });
-    }, [core, viewer, isMultiplayer, matchId, i18n.language, matchData]);
+        controller.current?.update({ core, snapshot: core.views[viewer], viewer, isMultiplayer: !!isMultiplayer, matchId, locale: i18n.language, playerNames, paused, canPause: !isMultiplayer && !!gameClient?.setLocalAutomationPaused, canUndo: !isMultiplayer && !core.tutorial && getUndoSnapshotCount(G.sys.undo) > 0 && !G.sys.undo?.pendingRequest });
+    }, [core, viewer, isMultiplayer, matchId, i18n.language, matchData, paused, gameClient?.setLocalAutomationPaused, G.sys.undo]);
 
     useEffect(() => {
-        if (isMultiplayer || !core.tutorial || core.phase !== 'playing' || core.activeSeatId !== '1' || playerID !== '1') return;
+        if (paused || isMultiplayer || !core.tutorial || core.phase !== 'playing' || core.activeSeatId !== '1' || playerID !== '1') return;
         const action = buildUnmatchedAiLegalActions({ playerId: '1', state: G })[0];
         const command = action?.commands[0];
         if (!command || command.type !== 'UNMATCHED_SUBMIT_CHOICE') return;
         const timer = window.setTimeout(() => dispatch(command.type, command.payload), 500);
         return () => window.clearTimeout(timer);
-    }, [G, core, dispatch, isMultiplayer, playerID]);
+    }, [G, core, dispatch, isMultiplayer, playerID, paused]);
 
     return <UndoProvider value={{ G, dispatch, playerID, isGameOver: core.phase === 'gameover', isLocalMode: !isMultiplayer }}>
         <div ref={host} className="unmatched-board-root" />

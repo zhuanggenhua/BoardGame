@@ -66,7 +66,10 @@ async function nearestSpace(page: Page, selector: string, opponent: string) {
 test('双人联机真实传输与私有手牌', async ({ browser }, testInfo) => {
     test.setTimeout(240000);
     const baseURL = testInfo.project.use.baseURL;
-    const contexts = await Promise.all([browser.newContext({ baseURL }), browser.newContext({ baseURL })]);
+    const video = process.env.PW_RECORD_VIDEO === 'true'
+        ? { recordVideo: { dir: testInfo.outputPath('battle-video'), size: { width: 1280, height: 720 } } }
+        : {};
+    const contexts = await Promise.all([browser.newContext({ baseURL, ...video }), browser.newContext({ baseURL, ...video })]);
     const [p1, p2] = await Promise.all(contexts.map(context => context.newPage()));
     p1.setDefaultTimeout(6000);
     p2.setDefaultTimeout(6000);

@@ -296,15 +296,10 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
   height: 100%;
 }
 
-/* 桌面视口下按原版战局截图将棋盘移至左下，并让底部延伸到手牌后方。 */
-@media (min-width: 1000px) {
-  .unmatched-board-root .board-3d-wrap { transform: translate(-calc(var(--unmatched-width) * 0.04), calc(var(--unmatched-height) * 0.015)) scale(1.03); }
-}
-
 .unmatched-board-root .board-frame {
   pointer-events: auto;
   position: relative;
-  width: min(calc(var(--unmatched-width) * 0.97), (calc(var(--unmatched-height) * 1) - 138px) * 1.515);
+  width: min(calc(var(--unmatched-width) * 0.45), calc(var(--unmatched-height) * 1.15));
   height: auto;
   flex: none;
   aspect-ratio: 1536 / 1014;
@@ -435,7 +430,7 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
 }
 .unmatched-board-root .self-hud-container button,
 .unmatched-board-root .self-hud-container [data-inspect] { pointer-events: auto; }
-.unmatched-board-root .self-hud.source-hud-root { left: var(--source-hud-left, 0px); bottom: var(--source-hud-bottom, 0px); }
+.unmatched-board-root .self-hud.source-hud-root { left: var(--source-hud-left, 0px); bottom: calc(var(--source-hud-bottom, 0px) + 12px * var(--source-ui-scale, 1)); }
 
 /* 桌面 PlayerHUD 预制体的底部锚点和原生 Sprite；动作轨迹仍待恢复动态组件。 */
 @font-face {
@@ -735,7 +730,7 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
 }
 .unmatched-board-root .maneuver-deck {
   right: calc(var(--source-ui-inset-x, 0px) + 246px * var(--source-ui-scale, 1));
-  bottom: max(0px, var(--source-ui-inset-y, 0px));
+  bottom: calc(var(--source-ui-inset-y, 0px) + 12px * var(--source-ui-scale, 1));
   width: 162px;
   height: 225px;
   border: 0;
@@ -807,7 +802,14 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
 .unmatched-board-root .advance-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* 3D Perspective Combat Panel */
-.unmatched-board-root .combat-panel { position: absolute; inset: 0; z-index: 27; pointer-events: none; }
+.unmatched-board-root .combat-panel { position: absolute; inset: 0; z-index: 27; pointer-events: none; isolation: isolate; }
+.unmatched-board-root .combat-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgba(0, 0, 0, .56);
+}
 .unmatched-board-root .combat-results-banner {
   display: flex;
   align-items: center;
@@ -830,6 +832,17 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
 .unmatched-board-root .combat-side-wing.left .combat-wing-card { transform: rotateY(15deg) rotateZ(-2.5deg); }
 .unmatched-board-root .combat-side-wing.right .combat-wing-card { transform: rotateY(-15deg) rotateZ(2.5deg); }
 .unmatched-board-root .combat-flag { font-size: 11px; color: #fca5a5; font-weight: 800; background: rgba(127, 29, 29, 0.85); padding: 2px 8px; border-radius: 4px; }
+.unmatched-board-root .combat-role-label {
+  min-width: 120px;
+  padding: 5px 18px;
+  color: white;
+  text-align: center;
+  font-weight: 800;
+  border: 1px solid #f3e6d6;
+  clip-path: polygon(12% 0, 88% 0, 100% 50%, 88% 100%, 12% 100%, 0 50%);
+}
+.unmatched-board-root .combat-role-label.attacker { background: #8d2226; }
+.unmatched-board-root .combat-role-label.defender { background: #285d85; }
 
 /* Card Zoom Preview */
 .unmatched-board-root .card-zoom {
@@ -2074,8 +2087,8 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
 }
 .unmatched-board-root .hand-dock {
   left: calc(50% - 30px * var(--source-ui-scale, 1));
-  bottom: var(--source-ui-inset-y, 0px);
-  width: 800px;
+  bottom: calc(var(--source-ui-inset-y, 0px) + 12px * var(--source-ui-scale, 1));
+  width: var(--source-hand-width, 800px);
   height: 126px;
   transform: translateX(-50%) scale(var(--source-ui-scale, 1));
   transform-origin: center bottom;
@@ -2179,11 +2192,11 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
   left: 50%;
   top: 50%;
   margin: 0;
-  width: 1488px;
+  width: 1840px;
   max-width: none;
   max-height: none;
   padding: 16px 24px 8px;
-  transform: translate(-50%, -50%) scale(min(1, calc(100vw / 1540px), calc(100vh / 940px)));
+  transform: translate(-50%, -50%) scale(min(1, calc(var(--unmatched-width) / 1900px), calc(var(--unmatched-height) / 940px)));
 }
 .unmatched-board-root .advanced-info > :not(.prefab-dialog-skin) { position: relative; z-index: 1; }
 .unmatched-board-root .advanced-info > .prefab-dialog-close { position: absolute; z-index: 3; top: 20px; right: 160px; background-image: url('/assets/unmatched/ui-sprites/btn_Close_Up.png'); }
@@ -2203,7 +2216,7 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
 .unmatched-board-root .advanced-content {
   overflow: auto;
   margin: 0 auto;
-  width: 88%;
+  width: 95%;
   height: 670px;
   padding: 18px;
   display: flex;
@@ -2212,6 +2225,31 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
   flex-wrap: wrap;
   gap: 12px;
   background: #17151bd6;
+}
+.unmatched-board-root .advanced-content[data-tab="deck"],
+.unmatched-board-root .advanced-content[data-tab="hand"],
+.unmatched-board-root .advanced-content[data-tab="discard"] {
+  display: grid;
+  grid-template-columns: repeat(5, 180px);
+  justify-content: center;
+  align-content: start;
+  gap: 12px;
+}
+.unmatched-board-root .advanced-card-tile { position: relative; }
+.unmatched-board-root .advanced-card-tile > .u-card { width: 180px; height: 250px; }
+.unmatched-board-root .advanced-card-in-hand > .u-card { filter: brightness(.55); }
+.unmatched-board-root .advanced-hand-badge {
+  position: absolute;
+  z-index: 3;
+  left: 20%;
+  right: 20%;
+  top: 50%;
+  padding: 3px 8px;
+  color: white;
+  background: #4b8146;
+  text-align: center;
+  font-weight: bold;
+  pointer-events: none;
 }
 .unmatched-board-root .advanced-hero-card {
   position: relative;
@@ -2224,6 +2262,61 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
 .unmatched-board-root .advanced-hero-card h3 { margin: 12px 0 14px; }
 .unmatched-board-root .advanced-hero-card p { position: absolute; top: 65%; left: 20px; right: 20px; bottom: 20px; overflow: auto; margin: 0; padding-top: 8px; line-height: 1.4; }
 .unmatched-board-root .advanced-fighter-portrait { height: 144px; width: 144px; object-fit: contain; }
+.unmatched-board-root .advanced-content[data-tab="hero"] {
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+.unmatched-board-root .advanced-fighter-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 100%;
+}
+.unmatched-board-root .advanced-content[data-tab="hero"] .advanced-hero-card {
+  width: min(440px, 45%);
+  height: auto;
+  min-height: 300px;
+  padding: 18px;
+  background: rgba(0, 0, 0, .84);
+  border: 2px solid #e4d9c8;
+  text-align: center;
+}
+.unmatched-board-root .advanced-content[data-tab="hero"] .advanced-hero-card p {
+  position: static;
+  max-height: 240px;
+  overflow: auto;
+}
+.unmatched-board-root .advanced-content[data-tab="hero"] .advanced-fighter-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.unmatched-board-root .advanced-content[data-tab="hero"] .advanced-hero-card {
+  width: 100%;
+  min-height: 0;
+  padding: 20px;
+  font-size: 24px;
+}
+.unmatched-board-root .advanced-ability-emblem { width: 96px; height: 96px; object-fit: contain; }
+.unmatched-board-root .advanced-fighter-side { display: grid; gap: 12px; align-self: end; margin-bottom: 55px; }
+.unmatched-board-root .advanced-fighter-banner {
+  min-height: 100px;
+  padding: 12px 20px;
+  background-position: center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  color: white;
+  text-shadow: 0 1px 3px #111;
+}
+.unmatched-board-root .advanced-fighter-banner strong,
+.unmatched-board-root .advanced-fighter-banner span { display: block; }
+.unmatched-board-root .advanced-fighter-banner strong { font-size: 27px; }
+.unmatched-board-root .advanced-fighter-banner span { font-size: 20px; }
 
 .unmatched-board-root .combat-results-banner { position: relative; isolation: isolate; padding: 0; gap: 0; background: none; width: min(740px, calc(var(--unmatched-width) * 0.78)); }
 .unmatched-board-root .combat-result-stroke { z-index: -1; position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -2352,9 +2445,12 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
 }
 @media (max-width: 680px), (max-height: 540px) {
   .unmatched-board-root .card-zoom {
-    max-height: calc((var(--unmatched-height) - var(--action-clearance, 120px) - 40px) / 2.5);
-    transform: scale(2.5);
-    transform-origin: bottom right;
+    top: 8px;
+    right: 8px;
+    bottom: auto;
+    width: min(222px, 30vw);
+    max-height: calc(var(--unmatched-height) - 16px);
+    transform: none;
   }
   .unmatched-board-root .tutorial-effect { top: 52px; }
   .unmatched-board-root .tutorial-effect[data-variant="Persistent"] { top: 38px; }
@@ -2388,3 +2484,74 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
   .unmatched-board-root .tutorial-doinker .echo { animation: none; }
   .unmatched-board-root .event-stinger { animation-timing-function: steps(1, end); }
 }
+
+/* 战斗时序只高亮领域快照实际报告的结算窗口。 */
+.unmatched-board-root .combat-timing-bar {
+  position: absolute; z-index: 2; top: 8px; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; justify-content: center; gap: 2px;
+  width: min(650px, 68%); min-height: 24px; color: #b5b5b5;
+  background: rgba(13, 14, 17, .88); border: 1px solid #777; font-size: 12px;
+}
+.unmatched-board-root .combat-timing-item { flex: 1; text-align: center; padding: 3px 4px; }
+.unmatched-board-root .combat-timing-item.active { color: #fff; background: #6d322c; box-shadow: inset 0 -2px #f7e5aa; }
+.unmatched-board-root .combat-timing-role { min-width: 24px; text-align: center; color: white; background: #713433; border: 1px solid #ddd; border-radius: 12px; }
+.unmatched-board-root .system-buttons {
+  left: calc(var(--source-ui-inset-x, 0px) + 12px * var(--source-ui-scale, 1)); right: auto;
+  flex-direction: column; transform-origin: top left;
+}
+.unmatched-board-root .system-menu-icon { position: relative; z-index: 1; font-size: 36px; line-height: 1; }
+.unmatched-board-root .playmat-root > .hud-undo-btn {
+  position: absolute; z-index: 31; left: calc(var(--source-ui-inset-x, 0px) + 200px * var(--source-ui-scale, 1));
+  bottom: calc(var(--source-ui-inset-y, 0px) + 12px * var(--source-ui-scale, 1)); margin: 0; transform: scale(var(--source-ui-scale, 1)); transform-origin: bottom left;
+}
+.unmatched-board-root .drawer-head #open-setup-btn { width: 40px; height: 36px; flex: none; }
+.unmatched-board-root .drawer-head #open-setup-btn img { width: 20px; height: 20px; }
+.unmatched-board-root .combat-timing-item.active {
+  background-image: url('/assets/unmatched/extracted-ui/fx/compressed/vfx_GlowTimerOutline.webp');
+  background-position: center; background-size: 100% 200%; background-repeat: no-repeat;
+}
+.unmatched-board-root .combat-wing-card .u-card-inner { animation: unmatched-combat-card-reveal .333s ease-out both; }
+@keyframes unmatched-combat-card-reveal {
+  from { opacity: 0; transform: translateY(14px) scale(.94); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .unmatched-board-root .combat-wing-card .u-card-inner { animation: none; }
+}
+
+/* 权威状态变化的短时表现层，不阻断玩家操作。 */
+.unmatched-board-root .authoritative-fx { position:absolute; z-index:40; pointer-events:none; width:120px; height:120px; transform:translate(-50%,-50%); color:#fff; font:bold 36px sans-serif; text-align:center; text-shadow:0 0 8px #f22; animation:unmatched-impact .333s ease-out both; background:center/contain no-repeat url('/assets/unmatched/extracted-ui/fx/vfx_GlowEmblem1.png'); }
+.unmatched-board-root .authoritative-fx-damage,.unmatched-board-root .authoritative-fx-defeat { background-image:url('/assets/unmatched/extracted-ui/fx/vfx_Splatter.png'); }
+.unmatched-board-root .authoritative-fx-combat { background-image:url('/assets/unmatched/extracted-ui/fx/vfx_CircleLines2.png'); }
+.unmatched-board-root .authoritative-fx-draw { background-image:url('/assets/unmatched/extracted-ui/hud/icon_DrawDeck_Glow.png'); }
+.unmatched-board-root[data-paused="true"] .playmat-root * { animation-play-state:paused !important; }
+@keyframes unmatched-impact { from { opacity:1; transform:translate(-50%,-50%) scale(.5); } to { opacity:0; transform:translate(-50%,-70%) scale(1.4); } }
+.unmatched-board-root .hand-dock { width:min(var(--source-hand-width, 800px), 58%); }
+
+.unmatched-board-root #system-undo-btn { left:calc(var(--source-ui-inset-x, 0px) + 255px * var(--source-ui-scale, 1)); }
+.unmatched-board-root .board-frame::after { content:""; position:absolute; inset:2%; pointer-events:none; border:2px solid rgba(130,220,255,.5); transform:rotate(45deg) scale(.72); box-shadow:0 0 20px #61d7ff, inset 0 0 16px #62cafa; opacity:.45; }
+.unmatched-board-root .u-card-inner::after { content:""; position:absolute; inset:0; pointer-events:none; z-index:5; background:linear-gradient(120deg, transparent 35%, rgba(255,255,255,.19) 50%, transparent 65%); opacity:.5; }
+
+.unmatched-board-root .hand-laurel { position:absolute; bottom:0; width:68px; height:145px; opacity:.88; pointer-events:none; filter:drop-shadow(0 1px 3px #000); }
+.unmatched-board-root .hand-laurel-left { left:-58px; }
+.unmatched-board-root .hand-laurel-right { right:-58px; transform:scaleX(-1); }
+.unmatched-board-root .authoritative-fx-play { background-image:url('/assets/unmatched/extracted-ui/stinger/frm_Stinger_Stroke02.png'); }
+.unmatched-board-root .authoritative-fx-discard { background-image:url('/assets/unmatched/extracted-ui/fx/vfx_GlowEmblem3.png'); }
+.unmatched-board-root .authoritative-fx-combatResolution { background-image:url('/assets/unmatched/extracted-ui/fx/vfx_CircleLines2.png'); }
+.unmatched-board-root .board-stage { filter:drop-shadow(0 0 12px rgba(65,196,230,.22)); }
+.unmatched-board-root .playmat-root:has(.combat-panel:not(.hidden)) .board-stage { filter:brightness(.55); }
+.unmatched-board-root .u-settings-modal { filter:drop-shadow(0 8px 20px #000b); }
+
+.unmatched-board-root .tracker-slot.combat-active { filter:drop-shadow(0 0 8px #fff58d) drop-shadow(0 0 5px #f33); }
+.unmatched-board-root .tracker-slot.combat-active::after { content:'⌄'; position:absolute; color:#fff; left:35%; top:-22px; font:bold 22px sans-serif; }
+.unmatched-board-root .fighter-impact, .unmatched-board-root .fighter-defeat { transform-box:fill-box; transform-origin:center; }
+.unmatched-board-root .fighter-impact { animation:unmatched-hit-pulse .333s ease-out both; }
+.unmatched-board-root .fighter-defeat { animation:unmatched-defeat .6s ease-in both; }
+.unmatched-board-root .authoritative-fx-play { animation:unmatched-card-arc .45s ease-in both; }
+.unmatched-board-root .authoritative-fx-discard { animation:unmatched-discard-arc .4s ease-in both; }
+@keyframes unmatched-hit-pulse { 25% { filter:grayscale(1) contrast(2) brightness(2) drop-shadow(0 0 12px #fff); } }
+@keyframes unmatched-defeat { to { opacity:0; filter:grayscale(1) blur(5px); transform:scale(.8); } }
+@keyframes unmatched-card-arc { from {opacity:1; transform:translate(-50%,60%) rotate(-15deg) scale(.6)} to {opacity:0; transform:translate(80%,-150%) rotate(15deg) scale(1)} }
+@keyframes unmatched-discard-arc { from {opacity:1; transform:translate(-50%,-50%) scale(1)} to {opacity:0; transform:translate(140%,-10%) scale(.4)} }
+
+.unmatched-board-root .advance-chevron { position:relative; z-index:2; color:#fff; font:bold 42px sans-serif; text-shadow:0 2px 4px #163b1b; letter-spacing:-6px; }

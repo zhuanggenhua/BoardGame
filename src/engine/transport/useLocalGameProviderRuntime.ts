@@ -2,6 +2,7 @@ import {
     useEffect,
     useMemo,
     useRef,
+    useState,
 } from 'react';
 import {
     getAiSeatIds,
@@ -37,6 +38,7 @@ export function useLocalGameProviderRuntime(args: {
     shouldRestorePersistedSession?: (snapshot: LocalMatchSnapshot) => boolean;
     disableLocalAiAutomation?: boolean;
 }): GameClientContextValue {
+    const [localAutomationPaused, setLocalAutomationPaused] = useState(false);
     const playerIds = useMemo(
         () => Array.from({ length: args.numPlayers }, (_, i) => String(i)),
         [args.numPlayers],
@@ -104,8 +106,8 @@ export function useLocalGameProviderRuntime(args: {
         randomRef,
         setupPlayerIds,
         onCommandRejectedRef,
-        automationDisabled: args.disableLocalAiAutomation
-            && !(args.setupContext.mode === 'tutorial' && isTutorialFreePlay(state.sys.tutorial)),
+        automationDisabled: localAutomationPaused || (args.disableLocalAiAutomation
+            && !(args.setupContext.mode === 'tutorial' && isTutorialFreePlay(state.sys.tutorial))),
     });
 
     const value = useLocalProviderViewModel({
@@ -133,6 +135,8 @@ export function useLocalGameProviderRuntime(args: {
     const systemState = state.sys as unknown as { stateId?: unknown };
     return {
         ...value,
+        localAutomationPaused,
+        setLocalAutomationPaused,
         feedbackMetadata: {
             scopeId: `local:${args.config.gameId}:${args.seed}`,
             ...(typeof systemState.stateId === 'number' ? { stateId: systemState.stateId } : {}),

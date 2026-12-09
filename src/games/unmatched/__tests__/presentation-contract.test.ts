@@ -1,0 +1,109 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createMatch, advanceMatch, getMatchSnapshot, applyDamageToFighter } from '../domain/engine/engine/match.mjs';
+import { loadGameData } from '../data/gameDataLoader';
+import { UnmatchedDomain } from '../domain';
+import { buildUnmatchedAiLegalActions } from '../ai';
+import type { MatchState, RandomFn } from '../../../engine/types';
+import type { UnmatchedCore, UnmatchedCommand } from '../domain/core-types';
+import { createPresentationQueue, presentationDelta } from '../ui/presentation-queue.mjs';
+import { resolveLocalAiAutomationBlockReason } from '../../../engine/transport/localAiRuntimeGate';
+
+describe('权威快照表现合同', () => {
+  it('战斗快照保留时点、步骤和角色，战斗结束后清除', () => {
+    const match = createMatch({ gameData: loadGameData(), boardId: 'Marmoreal', seed: 5, autoPlaceFighters: true,
+      players: [{ id: 'P1', deckId: 'AliceDeck' }, { id: 'P2', deckId: 'MedusaDeck' }] });
+    advanceMatch(match);
+    const heroes = [...match.entitiesById.values()].filter((entity: any) => entity.entityName === 'Hero') as any[];
+    match.currentCombat = { attacker: heroes[0], defender: heroes[1], attackerId: heroes[0].id, defenderId: heroes[1].id,
+      attackingPlayerId: 'P1', defendingPlayerId: 'P2', stage: 'after', combatTiming: 'during', combatRole: 'attacker' };
+    expect(getMatchSnapshot(match, 'P1').combat).toMatchObject({ combatStage: 'after', combatTiming: 'during', combatRole: 'attacker' });
+    match.currentCombat = null;
+    expect(getMatchSnapshot(match, 'P1').combat).toBeNull();
+  });
+
+  it('仅为可见的权威状态变化生成表现，不凭空生成路径和时点', () => {
+    const before = { boardId: 'x', players: [{ id: 'P1', deckCount: 5, discardCount: 0, hand: [] }], spaces: [{ index: 1, fighterId: 'f', fighterHealth: 8 }], combat: null };
+    const after = { boardId: 'x', players: [{ id: 'P1', deckCount: 4, discardCount: 0, hand: [{ id: 'c' }] }], spaces: [{ index: 2, fighterId: 'f', fighterHealth: 6 }], combat: { combatTiming: 'clash', combatRole: null } };
+    expect(presentationDelta(before, after)).toEqual([{ kind: 'draw', playerId: 'P1', count: 1 }, { kind: 'move', fighterId: 'f', from: 1, to: 2 }, { kind: 'damage', fighterId: 'f', amount: 2 }, { kind: 'combat', timing: 'clash', role: null }]);
+    expect(presentationDelta(after, after)).toEqual([]);
+  });
+
+  it('真实伤害与击败按顺序进入快照事件流', () => {
+    const match = createMatch({ gameData: loadGameData(), boardId: 'Marmoreal', seed: 5, autoPlaceFighters: true,
+      players: [{ id: 'P1', deckId: 'AliceDeck' }, { id: 'P2', deckId: 'MedusaDeck' }] });
+    advanceMatch(match);
+    const target = [...match.entitiesById.values()].find((entity: any) => entity.entityName === 'Hero' && entity.ownerId === 'P1');
+    const before = getMatchSnapshot(match, 'P1');
+    const targetSpace = before.spaces.find((space: any) => space.fighterId === target.id)?.index;
+    expect(targetSpace).toEqual(expect.any(Number));
+    const start = before.presentationSeq;
+    expect(applyDamageToFighter(match, { target, amount: 999 })).toBeGreaterThan(0);
+    const snapshot = getMatchSnapshot(match, 'P1');
+    const events = snapshot.presentationEvents.filter((event: any) => event.seq > start);
+    expect(events.map((event: any) => event.kind)).toEqual(['damage', 'defeat']);
+    expect(events[0].seq).toBeLessThan(events[1].seq);
+    expect(events[1].fighterId).toBe(target.id);
+    expect(events[1].spaceIndex).toBe(targetSpace);
+  });
+
+  it('真实教程命令链在结算后暴露战斗结果及连续事件', () => {
+    const random: RandomFn = { random: () => .5, d: () => 1, range: min => min, shuffle: values => values };
+    let core = UnmatchedDomain.setup(['0', '1'], random, undefined, { mode: 'tutorial' });
+    let result: any = null;
+    for (let i = 0; i < 150 && !result; i++) {
+      const seat = core.activeSeatId!;
+      const state = { core, sys: {} } as MatchState<UnmatchedCore>;
+      const visible = { core: { ...core, ...UnmatchedDomain.playerView!(core, seat) }, sys: {} } as MatchState<UnmatchedCore>;
+      const action = buildUnmatchedAiLegalActions({ playerId: seat, state: visible })[0];
+      expect(action).toBeDefined();
+      const command = { ...action.commands[0], playerId: seat } as UnmatchedCommand;
+      expect(UnmatchedDomain.validate(state, command).valid).toBe(true);
+      core = UnmatchedDomain.execute(state, command, random).reduce(UnmatchedDomain.reduce, core);
+      result = (core.views[seat] as any)?.combatResolution;
+    }
+    expect(result).toMatchObject({ kind: 'combatResolution', amount: expect.any(Number), attackerId: expect.any(String), defenderId: expect.any(String) });
+  });
+
+  it('按事件序号消费，重复快照不会重复播放', () => {
+    const before = { boardId: 'x', presentationSeq: 3 };
+    const after = { boardId: 'x', presentationSeq: 5, presentationEvents: [{ seq: 3, kind: 'draw' }, { seq: 4, kind: 'move', path: [1, 2, 3] }, { seq: 5, kind: 'combatResolution', amount: 2 }] };
+    expect(presentationDelta(before, after)).toEqual(after.presentationEvents.slice(1));
+    expect(presentationDelta(after, after)).toEqual([]);
+  });
+
+  it('暂停和恢复不改变 AI 座位归属', () => {
+    const args = { seatControllers: { '0': { type: 'human' as const }, '1': { type: 'local-ai' as const } }, localPregameControlledPlayerId: null };
+    expect(resolveLocalAiAutomationBlockReason({ ...args, automationDisabled: true })).toBe('disabled');
+    expect(resolveLocalAiAutomationBlockReason({ ...args, automationDisabled: false })).toBeNull();
+    expect(args.seatControllers['1'].type).toBe('local-ai');
+  });
+
+  it('正在播放时暂停，只在恢复后消费后续事件', async () => {
+    let finishFirst!: () => void;
+    const first = new Promise<void>(resolve => { finishFirst = resolve; });
+    const play = vi.fn((event: { kind: string }) => event.kind === 'move' ? first : Promise.resolve());
+    const queue = createPresentationQueue(play);
+    queue.enqueue([{ kind: 'move' }, { kind: 'damage' }]);
+    queue.setPaused(true);
+    finishFirst();
+    await Promise.resolve();
+    expect(play).toHaveBeenCalledTimes(1);
+    queue.setPaused(false);
+    await vi.waitFor(() => expect(play).toHaveBeenCalledTimes(2));
+    queue.dispose();
+  });
+
+  it('暂停时保留待播事件，恢复后按顺序播放，销毁后不再播放', async () => {
+    const play = vi.fn(async () => {});
+    const queue = createPresentationQueue(play);
+    queue.setPaused(true);
+    queue.enqueue([{ kind: 'draw' }, { kind: 'combat' }]);
+    expect(play).not.toHaveBeenCalled();
+    queue.setPaused(false);
+    await vi.waitFor(() => expect(play).toHaveBeenCalledTimes(2));
+    expect(play.mock.calls.map(([event]) => event.kind)).toEqual(['draw', 'combat']);
+    queue.dispose();
+    queue.enqueue([{ kind: 'damage' }]);
+    expect(play).toHaveBeenCalledTimes(2);
+  });
+});

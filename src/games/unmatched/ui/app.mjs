@@ -1,6 +1,7 @@
 import { resolveUnmatchedImages } from './asset-urls.mjs';
 import { generateUUID } from '../../../lib/uuid';
 import { playbackSpeed } from './runtime-settings.mjs';
+import { presentationDelta, createPresentationQueue } from './presentation-queue.mjs';
 import { createTutorialGuide, tutorialRecommendedChoice } from '../domain/engine/engine/tutorial.mjs';
 import { loadSettings, saveSettings } from './profile-store.mjs';
 import { loadGameData } from '../data/gameDataLoader';
@@ -18,7 +19,7 @@ import {
 } from '../domain/engine/engine/match.mjs';
 import { colorForZone, computeBoardLayout } from './board-layout.mjs';
 import { mountPlaymatScene } from './playmat-scene-3d.mjs';
-import { attachLiveFighter, hasLiveFighterModel, retainLiveFighters, playLiveFighterAction, finishLiveFighterAction } from './live-fighter.mjs';
+import { attachLiveFighter, hasLiveFighterModel, retainLiveFighters, playLiveFighterAction, finishLiveFighterAction, setLiveFightersPaused } from './live-fighter.mjs';
 import {
   boardName, cardTypeName, choiceLabel, defaultLocale, fighterName, getLocaleStrings, localizedCardValue, pendingPromptTitle,
   supportedLocales, uiText,
@@ -34,7 +35,7 @@ import {
 import { renderActionLogDrawer, updateActionLogScrollbar } from './action-log-view.mjs';
 import { createSelectionDialog, dialogSkin, extracted, image, prefabButton, sprite } from './ingame-prefabs.mjs';
 import { mountTutorial, queueTutorialEffectLayout, setTutorialEffects } from './tutorial-prefab-ui.mjs';
-import { createFrontEndController } from './frontend-screens.mjs';
+import { createFrontEndController, heroInfoBackgroundPath } from './frontend-screens.mjs';
 import markup from './playmat.html?raw';
 import baseStyles from './styles.css?raw';
 import frontendStyles from './frontend-unity.css?raw';
@@ -83,6 +84,7 @@ const els = {
   openSetupBtn: root.querySelector('#' + 'open-setup-btn'),
   statusBanner: root.querySelector('#' + 'status-banner'),
   toggleDrawerBtn: root.querySelector('#' + 'toggle-drawer-btn'),
+  pausePlayBtn: root.querySelector('#' + 'pause-play-btn'),
   closeDrawerBtn: root.querySelector('#' + 'close-drawer-btn'),
   sideDrawer: root.querySelector('#' + 'side-drawer'),
   opponentHud: root.querySelector('#' + 'opponent-hud'),
@@ -101,12 +103,81 @@ const els = {
   maneuverCardBack: root.querySelector('#' + 'maneuver-card-back'),
   endTurnBtn: root.querySelector('#' + 'end-turn-btn'),
   undoBtn: root.querySelector('#' + 'cancel-attack-orb'),
+  systemUndoBtn: root.querySelector('#' + 'system-undo-btn'),
   handList: root.querySelector('#' + 'hand-list'),
   cardZoom: root.querySelector('#' + 'card-zoom'),
   logBox: root.querySelector('#' + 'log-box'),
   frontendRoot: root.querySelector('#' + 'frontend-root'),
 };
 
+els.pausePlayBtn.onclick = () => callbacks.togglePause?.();
+els.systemUndoBtn.onclick = () => callbacks.undo?.();
+// 仅保留等待播放击败表现的画面节点，不改变权威棋盘状态。
+const defeatVisuals = new Set();
+const presentationQueue = createPresentationQueue(async change => {
+  if (disposed) return;
+  const target = change.defeatVisual?.node ?? (change.fighterId
+    ? ([...els.boardSvg.querySelectorAll('[data-fighter-id]')].find(node => node.getAttribute('data-fighter-id') === String(change.fighterId)) ?? els.boardSvg)
+    : change.kind === 'combat' ? els.combatClash : els.handList);
+  if (!target) return;
+  if (change.kind === 'combat' && change.combat && onlineSnapshot) {
+    renderCombatClash({ ...onlineSnapshot, combat: { ...change.combat, combatTiming: change.timing, combatRole: change.role ?? null } });
+  }
+  if (change.kind === 'move' && !change.hasSecretPassage && change.path?.length > 1 && target !== els.boardSvg) {
+    const points = change.path.map(index => layout?.get(index));
+    if (points.every(Boolean)) {
+      const end = points.at(-1);
+      for (let i = 1; i < points.length; i++) {
+        const from = points[i - 1], to = points[i];
+        await new Promise(resolve => {
+          let previous, elapsed = 0;
+          const tick = now => {
+            if (disposed || !target.isConnected) return resolve();
+            if (previous != null && root.dataset.paused !== 'true') elapsed += now - previous;
+            previous = now;
+            const t = Math.min(1, elapsed / (1000 / 3 / playbackSpeed()));
+            target.setAttribute('transform', `translate(${from.x + (to.x - from.x) * t - end.x} ${from.y + (to.y - from.y) * t - end.y})`);
+            if (t >= 1) resolve(); else requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        });
+      }
+      target.removeAttribute('transform');
+    }
+    return;
+  }
+  const effect = document.createElement('span');
+  effect.className = `authoritative-fx authoritative-fx-${change.kind}`;
+  if (change.kind === 'damage' && target !== els.boardSvg) target.classList.add('fighter-impact');
+  if (change.kind === 'defeat' && target !== els.boardSvg) target.classList.add('fighter-defeat');
+  if (change.kind === 'damage') effect.textContent = `−${change.amount}`;
+  root.querySelector('.playmat-root').append(effect);
+  const box = target.getBoundingClientRect(), parent = root.getBoundingClientRect();
+  const point = change.spaceIndex != null ? layout?.get(change.spaceIndex) : null;
+  const matrix = point && els.boardSvg.getScreenCTM();
+  const screen = matrix && new DOMPoint(point.x, point.y).matrixTransform(matrix);
+  effect.style.left = `${(screen?.x ?? box.left + box.width / 2) - parent.left}px`;
+  effect.style.top = `${(screen?.y ?? box.top + box.height / 2) - parent.top}px`;
+  await new Promise(resolve => {
+    let previous, elapsed = 0;
+    const tick = now => {
+      if (disposed) return resolve();
+      if (previous != null && root.dataset.paused !== 'true') elapsed += now - previous;
+      previous = now;
+      if (elapsed >= 333) resolve(); else requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  effect.remove();
+  target.classList.remove('fighter-impact', 'fighter-defeat');
+  if (change.defeatVisual) {
+    change.defeatVisual.wrapper.remove();
+    defeatVisuals.delete(change.defeatVisual);
+    const visibleIds = [...els.boardSvg.querySelectorAll('[data-fighter-id]')].map(node => node.getAttribute('data-fighter-id'));
+    retainLiveFighters(new Set([...visibleIds, ...[...defeatVisuals].map(visual => visual.fighterId)]));
+  }
+  if (change.kind === 'combat' && change.timing === 'resolved' && !onlineSnapshot?.combat) renderCombatClash(onlineSnapshot);
+});
 let frontEnd = null;
 let playmatMountPromise = null;
 
@@ -117,6 +188,7 @@ function ensurePlaymatMounted() {
       // 先建立投影平面再公开输入对象，避免首帧前的点击进入未初始化相机。
       updateBoardProjection(true, scene);
       playmatScene = scene;
+      scene?.setPaused?.(root.dataset.paused === 'true');
       return scene;
     }).catch(error => console.error('Playmat 3D initialization failed', error));
   } else {
@@ -215,6 +287,8 @@ function updatePlayerHudScale() {
   const hudScale = Math.min(scale, root.clientWidth / 800);
   const playmatRoot = root.querySelector('.playmat-root');
   playmatRoot.style.setProperty('--source-ui-scale', hudScale);
+  const handWidth = Math.min(960, root.clientWidth * 0.65 / Math.max(hudScale, 0.001));
+  playmatRoot.style.setProperty('--source-hand-width', `${handWidth}px`);
   playmatRoot.style.setProperty('--source-opponent-scale', hudScale * 0.7);
   playmatRoot.style.setProperty('--source-opponent-top', `${insetY + 146 * hudScale}px`);
   playmatRoot.style.setProperty('--source-opponent-right', `${insetX - 20 * hudScale}px`);
@@ -602,7 +676,17 @@ function observeVisualCombatWinner(result) {
   if (combat) combat.damageDealt = result.winnerId === result.attackerId;
 }
 
-const waitForVisual = milliseconds => new Promise(resolve => setTimeout(resolve, Math.max(0, milliseconds / playbackSpeed())));
+const waitForVisual = milliseconds => new Promise(resolve => {
+  let previous, elapsed = 0;
+  const duration = Math.max(0, milliseconds / playbackSpeed());
+  const tick = now => {
+    if (disposed) return resolve();
+    if (previous != null && root.dataset.paused !== 'true') elapsed += now - previous;
+    previous = now;
+    if (elapsed >= duration) resolve(); else requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+});
 
 function observeVisualMove(move, observedMatch) {
   // 秘密通道使用独立传送动画，未恢复前保持原有瞬时表现。
@@ -614,11 +698,12 @@ function animateMoveSegment(group, start, end, origin, observedMatch) {
   // K_DefaultMove 的位置混合曲线从 1/0 线性变化到 0/1，片段为 20 帧、60 FPS。
   const duration = 1000 / 3 / playbackSpeed();
   return new Promise(resolve => {
-    let started;
+    let previous, elapsed = 0;
     function frame(now) {
       if (match !== observedMatch || !group.isConnected) return resolve();
-      started ??= now;
-      const t = Math.min(1, (now - started) / duration);
+      if (previous != null && root.dataset.paused !== 'true') elapsed += now - previous;
+      previous = now;
+      const t = Math.min(1, elapsed / duration);
       const x = start.x + (end.x - start.x) * t - origin.x;
       const y = start.y + (end.y - start.y) * t - origin.y;
       group.setAttribute('transform', `translate(${x} ${y})`);
@@ -779,6 +864,9 @@ function renderBoard(snap) {
 
   const defs = makeEl('defs');
   svg.appendChild(defs);
+  for (const visual of defeatVisuals) {
+    if (visual.clip) defs.appendChild(visual.clip.cloneNode(true));
+  }
 
   // 1. 原始彩绘地图底图
   if (boardDims.background) {
@@ -1142,6 +1230,10 @@ function renderBoard(snap) {
     }
     svg.appendChild(g);
   }
+  for (const visual of defeatVisuals) {
+    liveFighterIds.add(visual.fighterId);
+    svg.appendChild(visual.wrapper);
+  }
   retainLiveFighters(liveFighterIds);
 }
 
@@ -1167,6 +1259,7 @@ function actionTracker(player, snap, assets) {
     }
     const slot = document.createElement('span');
     slot.className = 'tracker-slot';
+    if (snap.combat && snap.combat.attackerPlayerId === player.id && i === Math.max(0, used - 1)) slot.classList.add('combat-active');
     slot.style.setProperty('--tracker-index', i);
     slot.append(image(sprite('playerHUD_Tracker_Slot'), 'tracker-slot-art'));
     if (i < used) slot.append(image(sprite('playerHUD_Tracker_Icon_' + (icons[recorded[i]?.key] ?? 'Ring')), 'tracker-action'));
@@ -1330,6 +1423,28 @@ function renderCombatClash(snap) {
   }
   els.combatClash.classList.remove('hidden');
   els.combatClash.innerHTML = '';
+  els.combatClash.dataset.timing = c.combatTiming ?? '';
+
+  const timingBar = document.createElement('nav');
+  timingBar.className = 'combat-timing-bar';
+  timingBar.setAttribute('aria-label', currentLocale.startsWith('zh') ? '战斗时序' : 'Combat timing');
+  const timings = currentLocale.startsWith('zh')
+    ? [['immediately', '立即'], ['during', '战斗中'], ['clash', '⚔'], ['after', '战斗后'], ['resolved', '☨']]
+    : [['immediately', 'Immediately'], ['during', 'During'], ['clash', '⚔'], ['after', 'After'], ['resolved', '☨']];
+  for (const [key, label] of timings) {
+    const item = document.createElement('span');
+    item.className = 'combat-timing-item';
+    item.textContent = label;
+    if (c.combatTiming === key) item.classList.add('active');
+    timingBar.append(item);
+  }
+  if (c.combatRole === 'attacker' || c.combatRole === 'defender') {
+    const role = document.createElement('span');
+    role.className = 'combat-timing-role';
+    role.textContent = c.combatRole === 'attacker' ? 'A' : 'D';
+    timingBar.append(role);
+  }
+  els.combatClash.append(timingBar);
 
   const atkVal = c.ignoreAttackCard ? 0 : (c.attackCard?.effectiveValue ?? c.attackCard?.value ?? 0);
   const defenseRevealed = c.defenseRevealed && snap.pendingSelection?.type !== 'ChooseDefense';
@@ -1360,6 +1475,10 @@ function renderCombatClash(snap) {
   attackSlot.className = 'combat-card-slot';
   leftWing.append(attackSlot);
   if (c.attackCard) attackSlot.appendChild(cardElement(c.attackCard, { extraClass: 'combat-wing-card' }));
+  const attackerLabel = document.createElement('div');
+  attackerLabel.className = 'combat-role-label attacker';
+  attackerLabel.textContent = currentLocale.startsWith('zh') ? '攻击者' : 'ATTACKER';
+  leftWing.append(attackerLabel);
   if (c.attackCard?.cancelled) leftWing.innerHTML += `<div class="combat-flag">${escapeHtml(t('ui.effectsCanceled'))}</div>`;
   if (c.ignoreAttackCard) leftWing.innerHTML += `<div class="combat-flag">${escapeHtml(t('ui.valueIgnored'))}</div>`;
 
@@ -1386,6 +1505,10 @@ function renderCombatClash(snap) {
       defenseRevealed ? t('ui.noDefenseCard') : t('ui.waitingForDefense'));
     defenseSlot.append(emptySlot);
   }
+  const defenderLabel = document.createElement('div');
+  defenderLabel.className = 'combat-role-label defender';
+  defenderLabel.textContent = currentLocale.startsWith('zh') ? '防御方' : 'DEFENDER';
+  rightWing.append(defenderLabel);
   if (c.defenseCard?.cancelled) rightWing.innerHTML += `<div class="combat-flag">${escapeHtml(t('ui.effectsCanceled'))}</div>`;
   if (c.ignoreDefenseCard) rightWing.innerHTML += `<div class="combat-flag">${escapeHtml(t('ui.valueIgnored'))}</div>`;
 
@@ -1620,7 +1743,7 @@ function openAdvancedInfo(playerId, tab = 'hero') {
     extracted('advanced_info', 'frm_TabActive_AdvancedInfo' + name + (footer ? '_Footer' : ''));
   const edge = (name, footer) => image(activeArt(name, footer), 'advanced-extension');
   pages.append(edge('XtendLeft'), image(extracted('advanced_info', 'frm_TabActive_ExtendHeaderLeft'), 'advanced-header-extension'));
-  const pageNames = { hero: 'Hero', hand: 'Hand', deck: 'Deck', discard: 'Discard' };
+  const pageNames = { hero: 'Hero', deck: 'Deck', hand: 'Hand', discard: 'Discard' };
   for (const [key, name] of Object.entries(pageNames)) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -1632,6 +1755,7 @@ function openAdvancedInfo(playerId, tab = 'hero') {
   pages.append(edge('XtendRight'));
   const view = document.createElement('section');
   view.className = 'advanced-content';
+  view.dataset.tab = tab;
   view.dataset.prefab = 'scrollview_Default';
   view.tabIndex = 0;
   view.setAttribute('aria-label', t('phase.' + tab));
@@ -1641,26 +1765,65 @@ function openAdvancedInfo(playerId, tab = 'hero') {
   const close = prefabButton(t('button.close'), 'Close', () => panel.close());
   close.classList.add('prefab-dialog-close');
   if (tab === 'hero') {
-    for (const fighter of p.fighters.filter(f => f.isHero || f.inPlay || f.defeated)) {
-      const hero = document.createElement('article');
-      hero.className = 'advanced-hero-card';
-      hero.dataset.prefab = 'unitView_Hero_AdvancedInfo';
-      const heading = document.createElement('h3');
-      heading.textContent = localizedFighter(fighter.archId) + ' · ' + fighter.health + '/' + fighter.maxHealth;
+    view.style.backgroundImage = `url("${heroInfoBackgroundPath(heroKeyForDeck(p.deckId))}")`;
+    const fighterList = document.createElement('div');
+    fighterList.className = 'advanced-fighter-list';
+    const fighters = p.fighters.filter(f => f.isHero || f.inPlay || f.defeated);
+    const abilityPanel = document.createElement('article');
+    abilityPanel.className = 'advanced-hero-card';
+    abilityPanel.dataset.prefab = 'unitView_Hero_AdvancedInfo';
+    const emblem = resolveHeroAssets(p.deckId).emblemDiamond;
+    if (emblem) abilityPanel.append(image(emblem, 'advanced-ability-emblem'));
+    const buildFighterBanner = fighter => {
+      const banner = document.createElement('div');
+      banner.className = 'advanced-fighter-banner';
+      const bar = resolveHeroAssets(p.deckId).hudBar;
+      if (bar) banner.style.backgroundImage = `url("${bar}")`;
+      const heading = document.createElement('strong');
+      heading.textContent = localizedFighter(fighter.archId);
+      const stats = document.createElement('span');
+      const range = fighter.attackType === 1 ? uiText('fe.melee', currentLocale) : fighter.attackType === 2 ? uiText('fe.ranged', currentLocale) : '';
+      stats.textContent = [fighter.health + '/' + fighter.maxHealth, range, t('ui.moveValue') + ' ' + fighter.move].filter(Boolean).join(' · ');
+      banner.append(heading, stats);
+      return banner;
+    };
+    const heroes = document.createElement('div');
+    heroes.className = 'advanced-fighter-side';
+    const sidekicks = document.createElement('div');
+    sidekicks.className = 'advanced-fighter-side';
+    for (const fighter of fighters) {
+      (fighter.isHero ? heroes : sidekicks).append(buildFighterBanner(fighter));
       const ability = document.createElement('p');
       ability.innerHTML = getLocaleStrings(currentLocale).fighterAbilities[fighter.name] ?? '';
-      hero.append(image(avatarUrlForFighter(fighter.archId, fighter.id), 'advanced-fighter-portrait'), heading, ability);
-      view.append(hero);
+      if (ability.textContent.trim()) abilityPanel.append(ability);
     }
+    fighterList.append(heroes, abilityPanel, sidekicks);
+    view.append(fighterList);
   } else {
     const hidden = tab === 'hand' && p.id !== viewer;
     if (hidden) view.append(t('phase.hiddenHand') + ' · ' + p.handCount);
     const cards = tab === 'deck' ? gameData.getDeck(p.deckId).cards : (hidden ? p.knownHand : p[tab]);
+    const handCounts = new Map();
+    for (const card of p.id === viewer ? p.hand : p.knownHand) {
+      const id = card.cardId ?? card.id;
+      handCounts.set(id, (handCounts.get(id) ?? 0) + 1);
+    }
     for (const card of cards ?? []) {
-      const tile = document.createElement('article');
-      tile.append(cardElement(card));
-      if (tab === 'deck') tile.append('×' + card.count);
-      view.append(tile);
+      const id = card.cardId ?? card.id;
+      const copies = tab === 'deck' ? card.count : 1;
+      for (let i = 0; i < copies; i++) {
+        const tile = document.createElement('article');
+        tile.className = 'advanced-card-tile';
+        tile.append(cardElement(card));
+        if (tab === 'deck' && i < (handCounts.get(id) ?? 0)) {
+          tile.classList.add('advanced-card-in-hand');
+          const badge = document.createElement('span');
+          badge.className = 'advanced-hand-badge';
+          badge.textContent = 'HAND';
+          tile.append(badge);
+        }
+        view.append(tile);
+      }
     }
     if (tab === 'discard') {
       for (const fighter of p.fighters.filter(f => f.defeated)) {
@@ -1987,7 +2150,8 @@ function render(snapshot = null, { preserveBoard = false } = {}) {
   const cards = activeHandPlayer.hand;
   els.handList.style.setProperty('--hand-gaps', Math.max(cards.length - 1, 1));
   const mid = (cards.length - 1) / 2;
-  const gap = Math.min(90, 640 / Math.max(cards.length - 1, 1));
+  const handWidth = parseFloat(root.querySelector('.playmat-root').style.getPropertyValue('--source-hand-width'));
+  const gap = Math.min(90, Math.max(0, handWidth - 112) / Math.max(cards.length - 1, 1));
   cards.forEach((card, idx) => {
     const atkOpt = attackByCard.get(card.id);
     const schOpt = schemeByCard.get(card.id);
@@ -2243,7 +2407,11 @@ boardSpaceArt = boardSpaceData;
 combatEventTimes = { ...combatTimesData, ...sidekickTimesData, MrHyde: combatTimesData.DrJekyll };
 defeatTiming = defeatTimingData;
 stingerFrames = stingerFramesData;
-els.openSetupBtn.onclick = () => frontEnd.openModal('settings');
+els.openSetupBtn.onclick = () => {
+  els.sideDrawer.classList.add('hidden');
+  els.toggleDrawerBtn.setAttribute('aria-expanded', 'false');
+  frontEnd.openModal('settings');
+};
 els.toggleDrawerBtn.onclick = () => { const opening = els.sideDrawer.classList.contains('hidden'); els.sideDrawer.classList.toggle('hidden'); els.toggleDrawerBtn.setAttribute('aria-expanded', String(opening)); if (opening) updateActionLogScrollbar(els); };
 els.closeDrawerBtn.onclick = () => { els.sideDrawer.classList.add('hidden'); els.toggleDrawerBtn.setAttribute('aria-expanded', 'false'); };
 frontEnd = createFrontEndController({ rootEl: els.frontendRoot, getGameData: () => gameData, getLocale: () => currentLocale, setLocale, t,
@@ -2275,8 +2443,17 @@ rootObserver.observe(root);
 listen('resize', resize);
 resize();
 return {
-  update({ core, snapshot, viewer, isMultiplayer, matchId, locale, playerNames }) {
+  update({ core, snapshot, viewer, isMultiplayer, matchId, locale, playerNames, paused, canPause, canUndo }) {
     if (disposed) return;
+    presentationQueue.setPaused(Boolean(paused));
+    setLiveFightersPaused(paused);
+    playmatScene?.setPaused?.(paused);
+    root.dataset.paused = paused ? 'true' : 'false';
+    els.systemUndoBtn.classList.toggle('hidden', !canUndo);
+    els.pausePlayBtn.hidden = !canPause;
+    els.pausePlayBtn.querySelector('span').textContent = paused ? '▶' : '⏸';
+    els.pausePlayBtn.title = paused ? '继续' : '暂停';
+    els.pausePlayBtn.setAttribute('aria-label', els.pausePlayBtn.title);
     root.dataset.phase = core.phase;
     root.dataset.board = core.boardId;
     root.dataset.activeSeat = core.activeSeatId ?? '';
@@ -2307,14 +2484,32 @@ return {
       phase = core.phase; return;
     }
     if (!snapshot) return;
-    onlineViewerId = viewer === '1' ? 'P2' : 'P1';
-    const fresh = !onlineSnapshot || onlineSnapshot.boardId !== snapshot.boardId || !layout;
+    const nextViewerId = viewer === '1' ? 'P2' : 'P1';
+    const fresh = !onlineSnapshot || onlineSnapshot.boardId !== snapshot.boardId || !layout || onlineViewerId !== nextViewerId;
+    onlineViewerId = nextViewerId;
+    const visualChanges = fresh ? [] : presentationDelta(onlineSnapshot, snapshot).map(change => {
+      if (change.kind !== 'defeat') return change;
+      const node = [...els.boardSvg.querySelectorAll('[data-fighter-id]')]
+        .find(item => item.getAttribute('data-fighter-id') === String(change.fighterId));
+      const previousSpace = onlineSnapshot.spaces?.find(space => space.fighterId === change.fighterId);
+      const from = layout?.get(previousSpace?.index), to = layout?.get(change.spaceIndex);
+      if (!node || !from || !to) return change;
+      const clip = els.boardSvg.querySelector(`[id="clip_sp_${previousSpace.index}"]`)?.cloneNode(true);
+      const wrapper = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      wrapper.setAttribute('transform', `translate(${to.x - from.x} ${to.y - from.y})`);
+      wrapper.setAttribute('pointer-events', 'none');
+      wrapper.appendChild(node);
+      const defeatVisual = { fighterId: change.fighterId, node, wrapper, clip };
+      defeatVisuals.add(defeatVisual);
+      return { ...change, defeatVisual };
+    });
     onlineSnapshot = snapshot;
     if (fresh) { setupBoardGeometry(snapshot.boardId); resetUiSelection(); ensurePlaymatMounted(); }
     if (phase === 'configure' || phase === null) frontEnd.openScreen('playmat');
     phase = core.phase;
     render(snapshot);
+    presentationQueue.enqueue(visualChanges);
   },
-  dispose() { disposed = true; style.remove(); rootObserver.disconnect(); actionResizeObserver.disconnect(); listeners.forEach(off => off()); frontEnd.dispose(); playmatScene?.dispose?.(); retainLiveFighters(new Set()); root.replaceChildren(); },
+  dispose() { disposed = true; setLiveFightersPaused(false); presentationQueue.dispose(); style.remove(); rootObserver.disconnect(); actionResizeObserver.disconnect(); listeners.forEach(off => off()); frontEnd.dispose(); playmatScene?.dispose?.(); retainLiveFighters(new Set()); root.replaceChildren(); },
 };
 }

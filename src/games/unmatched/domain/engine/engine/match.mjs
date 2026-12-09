@@ -148,6 +148,7 @@ export function createMatch({
     winnerPlayerIds: [],
     logs: [],
     events: [],
+    presentationEvents: [],
     stats: {},
     undoSnapshot: null,
     pendingSelection: null,
@@ -383,9 +384,34 @@ export function addLog(match, key, data = {}) {
   return entry;
 }
 
+function recordPresentation(match, kind, data = {}) {
+  const seq = (match.presentationEvents.at(-1)?.seq ?? 0) + 1;
+  const c = match.currentCombat;
+  const combat = kind === 'combat' && c ? {
+    attackerId: c.attackerId, defenderId: c.defenderId,
+    attackerPlayerId: c.attackingPlayerId, defenderPlayerId: c.defendingPlayerId,
+    attackerName: c.attacker?.attributes?.ShortName ?? null, defenderName: c.defender?.attributes?.ShortName ?? null,
+    attackerArchId: c.attacker?.archId ?? null, defenderArchId: c.defender?.archId ?? null,
+    attackCardId: c.attackCardId, defenseCardId: c.defenseCardId,
+    attackCard: serializeCardSummary(c.attackCard), defenseCard: serializeCardSummary(c.defenseCard), defenseRevealed: true,
+    ignoreAttackCard: Boolean(c.ignoreAttackCard), ignoreDefenseCard: Boolean(c.ignoreDefenseCard), ignoreDamage: Boolean(c.ignoreDamage || c.preventCombatDamage),
+  } : undefined;
+  match.presentationEvents.push({ seq, kind, ...data, ...(combat ? { combat } : {}) });
+}
+
 export function emitEvent(match, eventName, eventData = {}) {
   const evt = { seq: match.events.length + 1, event: eventName, ...eventData };
   match.events.push(evt);
+  if (eventName === 'PostDamage') recordPresentation(match, 'damage', { fighterId: eventData.fighterId, amount: eventData.amount, sourceId: eventData.sourceId, spaceIndex: fighterSpace(match, match.entitiesById.get(eventData.fighterId))?.attributes.Index ?? null });
+  else if (eventName === 'PostDefeat') recordPresentation(match, 'defeat', { fighterId: eventData.fighterId, spaceIndex: eventData.spaceIndex });
+  else if (eventName === 'CombatDamageResolved') recordPresentation(match, 'combatResolution', { attackerId: eventData.attackerId, defenderId: eventData.targetId, amount: eventData.amount });
+  else if (eventName === 'ImmediateCombatEffects') recordPresentation(match, 'combat', { timing: 'immediately' });
+  else if (eventName === 'DuringCombatEffects') recordPresentation(match, 'combat', { timing: 'during' });
+  else if (eventName === 'PreDamage' && eventData.isCombatDamage) recordPresentation(match, 'combat', { timing: 'clash', attackerId: eventData.attackerId, defenderId: eventData.targetId });
+  else if (eventName === 'AfterCombatEffects') recordPresentation(match, 'combat', { timing: 'after' });
+  else if (eventName === 'CombatCompleted') recordPresentation(match, 'combat', { timing: 'resolved' });
+  else if (eventName === 'PostDiscard') recordPresentation(match, 'discard', { playerId: eventData.playerId, cardIds: eventData.cardIds });
+  else if (eventName === 'PlayScheme') recordPresentation(match, 'play', { playerId: eventData.playerId, cardId: eventData.cardId });
   tutorialEvent(match, evt);
   challengeEvent(match, evt, { enqueue: steps => enqueueFront(match, steps) });
   match.eventObserver?.(evt, match);
@@ -403,7 +429,11 @@ function moveMatchEntity(match, entity, destination, position = null) {
   });
   const previousTops = discardOwners.map(topDiscardCard);
   const oldHandOwner = match.players.find(player => playerHand(player) === entity.parent);
+  const drawOwner = match.players.find(player => playerDeck(player) === entity.parent && playerHand(player) === destination);
+  const playOwner = oldHandOwner && destination === playerActivePile(oldHandOwner) ? oldHandOwner : null;
   moveEntity(entity, destination, position);
+  if (drawOwner) recordPresentation(match, 'draw', { playerId: drawOwner.id, cardId: entity.id });
+  if (playOwner) recordPresentation(match, 'play', { playerId: playOwner.id, cardId: entity.id });
   if (oldHandOwner && destination !== playerHand(oldHandOwner)) {
     for (const knownHands of match.knownHandsByViewer.values()) {
       knownHands.get(oldHandOwner.id)?.delete(entity.id);
@@ -1963,6 +1993,8 @@ function executeFighterPathMove(match, player, fighter, path, { deferPostMove = 
       if (act.kind === 'setAttribute') setAttr(act.target, act.attribute, act.value);
     }
   }
+  recordPresentation(match, 'move', { fighterId: fighter.id, playerId: player.id, path: path.map(space => space.attributes.Index), spaceIds: path.map(space => space.id),
+    hasSecretPassage: path.some((space, i) => i > 0 && Boolean(match.linesByPair.get([path[i - 1].attributes.Index, space.attributes.Index].sort((a,b)=>a-b).join(':'))?.secretPassage)) });
   match.visualMoveObserver?.({
     fighterId: fighter.id,
     path: path.map(space => space.attributes.Index),
@@ -2013,6 +2045,8 @@ function beginAttackAction(match, attackingPlayer, cardId, attackerId, defenderI
   match.currentCombat = {
     type: 'Combat',
     stage: 'PostDefense',
+    combatTiming: null,
+    combatRole: null,
     isBonusAttack,
     attackingPlayerId: attackingPlayer.id,
     defendingPlayerId: defendingPlayer.id,
@@ -2066,12 +2100,15 @@ function enqueueCombatWindow(match, timing) {
   const steps = [['defenseCard', c.defender], ['attackCard', c.attacker]].map(([slot, fighter]) => ({
     kind: 'fn',
     run: current => {
+      c.combatRole = slot === 'defenseCard' ? 'defender' : 'attacker';
+      if (c.combatTiming) recordPresentation(current, 'combat', { timing: c.combatTiming, role: c.combatRole });
       const card = c[slot];
       return !card || getAttr(card, 'Cancelled', false) === true
         ? []
         : current.scriptRegistry.getCardTimingActions(card.archId, timing, { match: current, card, fighter, combat: c });
     },
   }));
+  steps.push({ kind: 'fn', run: () => { c.combatRole = null; return []; } });
   if (match.tutorial?.steps.length && !match.tutorial.completed) steps.push({kind:'fn',run:current=>{emitEvent(current,'CombatWindowResolved',{timing});return [];}});
   enqueueFront(match, steps);
 }
@@ -2098,6 +2135,7 @@ function advanceCombatPipeline(match) {
   }
 
   if (c.stage === 'Immediate') {
+    c.combatTiming = 'immediately';
     c.stage = 'DuringCombat';
     emitEvent(match, 'ImmediateCombatEffects', { attackerId: attacker.id, defenderId: defender.id });
     enqueueCombatWindow(match, 'Immediate');
@@ -2105,6 +2143,7 @@ function advanceCombatPipeline(match) {
   }
 
   if (c.stage === 'DuringCombat') {
+    c.combatTiming = 'during';
     c.stage = 'CombatDamage';
     enqueueCombatWindow(match, 'DuringCombat');
     emitEvent(match, 'DuringCombatEffects', { attackerId: attacker.id, defenderId: defender.id });
@@ -2112,6 +2151,8 @@ function advanceCombatPipeline(match) {
   }
 
   if (c.stage === 'CombatDamage') {
+    c.combatTiming = 'clash';
+    c.combatRole = null;
     c.stage = 'AfterCombat';
     const resolveEffectiveCardVal = card => {
       if (!card) return null;
@@ -2184,6 +2225,7 @@ function advanceCombatPipeline(match) {
   }
 
   if (c.stage === 'AfterCombat') {
+    c.combatTiming = 'after';
     c.stage = 'Cleanup';
     enqueueCombatWindow(match, 'AfterCombat');
     emitEvent(match, 'AfterCombatEffects', { attackerId: attacker.id, defenderId: defender.id, winnerId: c.winnerId });
@@ -2191,6 +2233,8 @@ function advanceCombatPipeline(match) {
   }
 
   if (c.stage === 'Cleanup') {
+    c.combatTiming = 'resolved';
+    c.combatRole = null;
     const atkPileCards = [...(playerActivePile(c.attackingPlayer)?.children ?? [])];
     for (const ac of atkPileCards) {
       ac.mods = [];
@@ -2304,6 +2348,10 @@ export function getMatchSnapshot(match, viewerPlayerId = match.pendingSelection?
   const knownHands = match.knownHandsByViewer.get(viewerPlayerId);
   const pending = match.pendingSelection;
   return {
+    presentationSeq: match.presentationEvents.at(-1)?.seq ?? 0,
+    presentationEvents: match.presentationEvents.slice(-100),
+    lastMovePath: match.presentationEvents.findLast(event => event.kind === 'move') ?? null,
+    combatResolution: match.presentationEvents.findLast(event => event.kind === 'combatResolution') ?? null,
     phase: match.phase,
     turnNumber: match.turnNumber,
     currentPlayerId: match.currentPlayerId,
@@ -2323,6 +2371,11 @@ export function getMatchSnapshot(match, viewerPlayerId = match.pendingSelection?
     combat: c
       ? {
           attackerId: c.attackerId,
+          attackerPlayerId: c.attackingPlayerId,
+          defenderPlayerId: c.defendingPlayerId,
+          combatStage: c.stage,
+          combatTiming: c.combatTiming,
+          combatRole: c.combatRole,
           attackerName: c.attacker?.attributes?.ShortName ?? null,
           attackerArchId: c.attacker?.archId ?? null,
           defenderId: c.defenderId,
@@ -2387,6 +2440,7 @@ export function getMatchSnapshot(match, viewerPlayerId = match.pendingSelection?
         health: getEffectiveIntAttr(f, 'Health', 0),
         maxHealth: getEffectiveIntAttr(f, 'MaxHealth', 0),
         move: getEffectiveIntAttr(f, 'Move', 0),
+        attackType: getEffectiveIntAttr(f, 'AttackType', 0),
         status: serializeFighterStatus(f),
       })),
       hand: p.id === viewerPlayerId ? (playerHand(p)?.children ?? []).map(serializeCardSummary) : [],

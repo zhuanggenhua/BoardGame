@@ -140,6 +140,7 @@ test('大厅进入本地对局，行动并认输', async ({ page }) => {
     expect(geometry.bottom).toBeLessThanOrEqual(geometry.viewportHeight);
     console.log(JSON.stringify({ stage: 'mobile', ...geometry }));
     await page.screenshot({ path: path.join(output, '04-playmat-1024x504.png') });
+    await page.locator('#toggle-drawer-btn').click();
     await page.locator('#open-setup-btn').click();
     await page.locator('[data-fe-action="open-confirm-resign"]').click();
     await page.locator('[data-fe-action="confirm-resign"]').click();
@@ -153,6 +154,7 @@ test('大厅进入本地对局，行动并认输', async ({ page }) => {
     await page.locator('[data-fe-action="start-match-now"]').click();
     await expect(page.locator('#playmat-3d-canvas')).toBeVisible({ timeout: 60000 });
     await expect(page.locator('.platform-global-fab')).toHaveCount(0);
+    await page.locator('#toggle-drawer-btn').click();
     await page.locator('#open-setup-btn').click();
     await page.locator('[data-fe-action="open-confirm-resign"]').click();
     await page.locator('[data-fe-action="confirm-resign"]').click();
@@ -427,6 +429,7 @@ test('详情页开始游戏进入原版独立主页并打通联机与对局返�
     await expect(page).toHaveURL(/\/play\/unmatched\/local\?/, { timeout: 30000 });
     await expect(page.locator('#playmat-3d-canvas')).toBeVisible({ timeout: 60000 });
     await expect(page.locator('.platform-global-fab')).toHaveCount(0);
+    await page.locator('#toggle-drawer-btn').click();
     await page.locator('#open-setup-btn').click();
     await page.locator('[data-fe-action="return-main-from-playmat"]').click();
     await expect(page).toHaveURL(/\/play\/unmatched\/home/, { timeout: 30000 });

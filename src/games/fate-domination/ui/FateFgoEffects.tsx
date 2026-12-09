@@ -60,7 +60,8 @@ function BattleMotion({ sequence, anchor, onComplete }: { sequence: Extract<FgoS
       onComplete();
     }
   }, [sequence, onComplete, showEffect]);
-  return <div ref={layer} className="fd-fgo-battle" style={{ zIndex: UI_Z_INDEX.overlay }} data-testid="fate-fgo-battle" aria-hidden="true">
+  // 战斗演出层介于地图（auto）与手牌（20）之间：手牌与自机坞永远在最上层，不因演出被遮挡。
+  return <div ref={layer} className="fd-fgo-battle" style={{ zIndex: 12 }} data-testid="fate-fgo-battle" aria-hidden="true">
     <div ref={host} className="fd-fgo-battle-canvas" />
     {strike && <FateBattleFx key={`strike-${strike.turnId}`} effect={strike} />}
     {impact && <FateBattleFx key={`impact-${impact.turnId}`} effect={impact} />}

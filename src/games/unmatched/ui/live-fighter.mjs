@@ -1,3 +1,5 @@
+let presentationPaused = false;
+export function setLiveFightersPaused(value) { presentationPaused = Boolean(value); }
 import { playbackSpeed } from './runtime-settings.mjs';
 import { loadAssetFromCandidates } from '../../../core/AssetLoader';
 // 原包角色网格和 Unity 采样动作。随从的原网格是带角色图案的立体筹码。
@@ -122,7 +124,8 @@ async function initialize(instance) {
     renderer.setAnimationLoop(now => {
       const delta = Math.min((now - previous) / 1000, 0.1); previous = now;
       if (!renderer.domElement.isConnected || instance.contextLost) return;
-      mixer.update(delta * playbackSpeed()); instance.render();
+      if (!presentationPaused) mixer.update(delta * playbackSpeed());
+      instance.render();
     });
   }
   mount(instance);
