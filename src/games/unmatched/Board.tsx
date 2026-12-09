@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTutorial, useTutorialBridge } from '../../contexts/TutorialContext';
@@ -28,7 +28,9 @@ export default function Board(props: GameBoardProps<UnmatchedCore>) {
     const gameClient = useOptionalGameClient();
     const paused = !isMultiplayer && !!gameClient?.localAutomationPaused;
     const pauseRef = useRef({ paused, set: gameClient?.setLocalAutomationPaused });
-    pauseRef.current = { paused, set: gameClient?.setLocalAutomationPaused };
+    useLayoutEffect(() => {
+        pauseRef.current = { paused, set: gameClient?.setLocalAutomationPaused };
+    }, [paused, gameClient?.setLocalAutomationPaused]);
     useTutorialBridge(G.sys.tutorial, dispatch);
     const host = useRef<HTMLDivElement>(null);
     const [feedbackOpen, setFeedbackOpen] = useState(false);
