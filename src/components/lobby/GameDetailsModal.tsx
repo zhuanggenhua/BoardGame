@@ -39,6 +39,8 @@ import { ExternalGameAuthor, GameAuthorInfo } from '../home/GameAuthorInfo';
 import { LeaderboardTab } from './LeaderboardTab';
 import type { LeaderboardEntry } from './leaderboardTypes';
 import { GameDetailsChangelogSection } from './GameDetailsChangelogSection';
+import { hasUnreadChangelog, markChangelogRead } from './changelogReadState';
+import type { GameChangelogItem } from './gameDetailsContent';
 import { GameDetailsMobilePackageCard } from './GameDetailsMobilePackageCard';
 import { GameDetailsDesktopAssets } from './GameDetailsDesktopAssets';
 import { GamePackageInstallConfirmModal } from './GamePackageInstallConfirmModal';
@@ -195,6 +197,10 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
     const shouldShowMobilePackageCard = isPackageManagedMobileGame;
     const [reviewTotal, setReviewTotal] = useState<number | null>(null);
     const [hasChangelogUpdates, setHasChangelogUpdates] = useState(false);
+    const handleChangelogLoaded = useCallback((loadedGameId: string, items: GameChangelogItem[]) => {
+        markChangelogRead(loadedGameId, items);
+        if (loadedGameId === normalizedGameId) setHasChangelogUpdates(false);
+    }, [normalizedGameId]);
     const [preferAiQuickStart, setPreferAiQuickStart] = useState(false);
     const supportsAiEntry = Boolean(gameManifest?.ai?.localAi || gameManifest?.ai?.remoteAi);
     const supportsLocalEntry = gameManifest?.allowLocalMode === true;
@@ -249,7 +255,7 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
         void getGameChangelogs(normalizedGameId)
             .then(items => {
                 if (!cancelled) {
-                    setHasChangelogUpdates(Array.isArray(items) && items.length > 0);
+                    setHasChangelogUpdates(hasUnreadChangelog(normalizedGameId, items));
                 }
             })
             .catch(() => {
@@ -2349,7 +2355,7 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
                         )}
                         {activeTab === 'changelog' && (
                             <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar pr-2">
-                                <GameDetailsChangelogSection gameId={normalizedGameId} />
+                                <GameDetailsChangelogSection gameId={normalizedGameId} onLoaded={handleChangelogLoaded} />
                             </div>
                         )}
                         {activeTab === 'reviews' && (
@@ -2534,7 +2540,7 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
                         )}
                         {activeTab === 'changelog' && (
                             <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar pr-2">
-                                <GameDetailsChangelogSection gameId={normalizedGameId} />
+                                <GameDetailsChangelogSection gameId={normalizedGameId} onLoaded={handleChangelogLoaded} />
                             </div>
                         )}
                         {activeTab === 'reviews' && (

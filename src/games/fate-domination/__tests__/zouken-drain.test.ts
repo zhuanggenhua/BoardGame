@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import { createInitialSystemState, createSeededRandom, executePipeline } from '../../../engine';
 import { FateDominationDomain } from '../domain';
-import { isFateZoukenDrainChoice } from '../domain/postBattleChoice';
+import { FATE_ZOUKEN_DRAIN_CHOICE } from '../domain/postBattleChoice';
+import { createRespondToPromptCommand, getCurrentInteractionSummary } from '../../../engine/testing/interactionTestFacade';
 import { prepareFatePostBattleEvents } from '../domain/postBattleChoice';
 import { engineConfig } from '../game';
 import type { Command, MatchState } from '../../../engine/types';
@@ -26,13 +27,12 @@ it('脏砚战胜其他玩家后选择吸取并完成回合', () => {
     };
     apply({ type: 'ADVANCE_PHASE', playerId: '0', payload: {} });
     apply({ type: 'ADVANCE_PHASE', playerId: '1', payload: {} });
-    const choice = state.sys.interaction.current;
-    expect(isFateZoukenDrainChoice(choice)).toBe(true);
-    apply({ type: 'SYS_INTERACTION_RESPOND', playerId: '0', payload: { interactionId: choice!.id, optionId: '1:3' } });
+    expect(getCurrentInteractionSummary(state).sourceId).toBe(FATE_ZOUKEN_DRAIN_CHOICE);
+    apply(createRespondToPromptCommand(state, { playerId: '0', optionId: '1:3' }));
     expect(state.core.round).toBe(2);
     expect(state.core.players['1'].mana).toBe(2 + state.core.situation.printedMana);
     expect(state.core.players['0'].mana).toBe(8 + state.core.situation.printedMana);
-    expect(state.sys.interaction.current).toBeUndefined();
+    expect(getCurrentInteractionSummary(state).id).toBeUndefined();
 });
 
 it('无限魔力的败者不能被汲取，侦查则直接获得三点魔力', () => {
@@ -65,11 +65,10 @@ it('战后恢复令咒与汲取同时存在时依次完成，且转换魔力只�
     const apply = (command: Command) => { const result = executePipeline({ domain: FateDominationDomain, systems: engineConfig.systems }, state, command, random, ids); expect(result.success, command.type).toBe(true); state = result.state; };
     apply({ type: 'ADVANCE_PHASE', playerId: '0', payload: {} });
     apply({ type: 'ADVANCE_PHASE', playerId: '1', payload: {} });
-    let choice = state.sys.interaction.current!;
-    apply({ type: 'SYS_INTERACTION_RESPOND', playerId: '0', payload: { interactionId: choice.id, optionId: 'restore' } });
+    apply(createRespondToPromptCommand(state, { playerId: '0', optionId: 'restore' }));
     expect(state.core.players['0'].mana).toBe(9);
-    choice = state.sys.interaction.current!; expect(isFateZoukenDrainChoice(choice)).toBe(true);
-    apply({ type: 'SYS_INTERACTION_RESPOND', playerId: '0', payload: { interactionId: choice.id, optionId: '1:3' } });
+    expect(getCurrentInteractionSummary(state).sourceId).toBe(FATE_ZOUKEN_DRAIN_CHOICE);
+    apply(createRespondToPromptCommand(state, { playerId: '0', optionId: '1:3' }));
     expect(state.core.round).toBe(2);
     expect(state.core.players['0'].mana).toBe(12 + state.core.situation.printedMana);
     expect(state.core.players['0'].commandSpells).toBe(0);

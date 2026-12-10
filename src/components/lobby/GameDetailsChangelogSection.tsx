@@ -8,6 +8,7 @@ import { GameChangelogContent } from './GameChangelogContent';
 
 interface GameDetailsChangelogSectionProps {
     gameId: string;
+    onLoaded?: (gameId: string, items: GameChangelogItem[]) => void;
 }
 
 type LoadedState = {
@@ -31,7 +32,7 @@ export function changelogTitleIncludesVersion(title: string, versionLabel: strin
 
 const resolveDisplayDate = (item: GameChangelogItem) => item.publishedAt || item.updatedAt || item.createdAt;
 
-export const GameDetailsChangelogSection = ({ gameId }: GameDetailsChangelogSectionProps) => {
+export const GameDetailsChangelogSection = ({ gameId, onLoaded }: GameDetailsChangelogSectionProps) => {
     const { t, i18n } = useTranslation('lobby');
     const [loadedState, setLoadedState] = useState<LoadedState | null>(null);
     const isLoading = Boolean(gameId) && loadedState?.gameId !== gameId;
@@ -47,11 +48,13 @@ export const GameDetailsChangelogSection = ({ gameId }: GameDetailsChangelogSect
 
         getGameChangelogs(gameId, controller.signal)
             .then((items) => {
+                if (controller.signal.aborted) return;
                 setLoadedState({
                     gameId,
                     items,
                     error: false,
                 });
+                onLoaded?.(gameId, items);
             })
             .catch((error: unknown) => {
                 if (controller.signal.aborted) {
@@ -72,7 +75,7 @@ export const GameDetailsChangelogSection = ({ gameId }: GameDetailsChangelogSect
         return () => {
             controller.abort();
         };
-    }, [gameId]);
+    }, [gameId, onLoaded]);
 
     const formatDate = (dateString: string) => {
         try {
