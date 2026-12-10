@@ -20,7 +20,7 @@ export function prepareSaberDayTen(core: FateDominationCore, scenario: SaberDayT
     core.battlefield.shinto = { ...core.battlefield.shinto, playerIds: [], eventCards: [] };
 
     const seats = [
-        { id: saberId, masterId: 'm_shirou_emiya', servantId: 'servant-saber', locationId: 'miyama', deploymentSlot: 1,
+        { id: saberId, masterId: 'm_tokiomi', servantId: 'servant-saber', locationId: 'miyama', deploymentSlot: 1,
             cards: ['cardB3', 'cardB2'], score: scenario === 'counter' || scenario === 'pressure' ? 12 : 19 },
         { id: rivalId, masterId: 'm_iliya', servantId: 'servant-heracles', locationId: 'miyama', deploymentSlot: 0,
             cards: scenario === 'pressure' || scenario === 'refill' ? ['cardB6', 'cardQ5'] : scenario === 'counter' ? ['cardB6', 'cardB5'] : ['cardB1', 'cardB1'], score: 19 },

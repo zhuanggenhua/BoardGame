@@ -6,6 +6,7 @@ import {
     loadUnderConstructionGameIds,
     parsePublishOptions,
     publishChangelogDrafts,
+    preflightChangelogPublication,
     readPackageVersion,
 } from './publish-game-changelog.mjs';
 import {
@@ -59,6 +60,7 @@ const helpText = `
   --ci-ref <ref>             ci-stream 触发 workflow 的 Git ref；默认 latest 用 main，指定 v* tag 时用该 tag
   --ci-workflow <file>       ci-stream 触发的 workflow 文件，默认 docker-publish.yml
   --resume-ci-run-id <id>    不重新触发部署 workflow，继续等待已有 run
+  --preflight-only           只验证更新日志发布身份和权限，不部署、不发 OTA
   --workflow-timeout-minutes <number>
                              等待单个 workflow 完成的上限，默认 30，可用 BG_DEPLOY_WORKFLOW_TIMEOUT_MINUTES 覆盖
   --workflow-poll-seconds <number>
@@ -126,6 +128,7 @@ const otaRef = readArgValue('ota-ref', ciRef);
 const otaGitRef = readArgValue('ota-git-ref', ciRef);
 const resumeOtaRunId = readArgValue('resume-ota-run-id', '');
 const skipOta = hasFlag('skip-ota');
+const preflightOnly = hasFlag('preflight-only');
 const changelogFile = readArgValue('changelog-file', '').trim();
 const changelogApiBaseUrl = readArgValue('changelog-api-base-url', '').trim();
 const otaExtraRaw = readArgValue('ota-extra', '').trim();
@@ -566,6 +569,19 @@ const main = async () => {
     }
     if (dryRun) {
         console.log('[deploy-and-ota] dry-run 模式，不实际执行');
+        return;
+    }
+
+    if (deploymentChangelogDrafts.length > 0) {
+        const credentials = await preflightChangelogPublication({
+            drafts: deploymentChangelogDrafts,
+            options: deploymentChangelogOptions,
+        });
+        Object.assign(deploymentChangelogOptions, credentials);
+        console.log('[deploy-and-ota] 网页更新日志身份与游戏范围检查通过');
+    }
+    if (preflightOnly) {
+        if (!deploymentChangelogDrafts.length) throw new Error('没有可公开的日志，无法验证发布身份');
         return;
     }
 

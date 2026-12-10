@@ -91,9 +91,9 @@ it('首轮已完成准备的玩家收起选角弹窗，未准备的玩家仍可�
  expect(screen.getByRole('tab',{name:'从者'})).toBeTruthy();
  expect(screen.queryByRole('combobox')).toBeNull();
  expect((screen.getByTestId('fate-domination-primary-action') as HTMLButtonElement).disabled).toBe(true);
- fireEvent.click(screen.getByTestId(`fate-setup-master-${FATE_MASTERS[0].id}`));
+ fireEvent.click(screen.getByTestId(`fate-setup-master-m_waver`));
  expect(dispatch).not.toHaveBeenCalledWith('SELECT_MASTER',expect.anything());
- fireEvent.click(screen.getByRole('button',{name:'从者',exact:true}));
+ fireEvent.click(screen.getByRole('tab',{name:'从者',exact:true}));
  expect(screen.getByRole('tab',{name:'从者'}).getAttribute('aria-selected')).toBe('true');
  expect((screen.getByTestId('fate-domination-primary-action') as HTMLButtonElement).disabled).toBe(true);
  fireEvent.click(screen.getByTestId(`fate-setup-servant-${FATE_SERVANTS[1].id}`));
@@ -102,7 +102,7 @@ it('首轮已完成准备的玩家收起选角弹窗，未准备的玩家仍可�
  const ready = {...G,core:{...G.core,currentPlayerId:'1'}};
  rerender(<FateDominationBoard {...({...base,G:ready,playerID:'1'} as never)}/>);
  fireEvent.click(screen.getByTestId('fate-domination-primary-action'));
- expect(dispatch).toHaveBeenCalledWith('ADVANCE_PHASE',{identities:{masterId:FATE_MASTERS[0].id,servantId:FATE_SERVANTS[1].id}});
+ expect(dispatch).toHaveBeenCalledWith('ADVANCE_PHASE',{identities:{masterId:'m_waver',servantId:FATE_SERVANTS[1].id}});
 });
 
 it('骑乘由 Board 从技能入口接入内联手牌事务，并在待选时锁住阶段/地图动作', () => {
@@ -483,6 +483,22 @@ it('已打出攻击牌本体点击只打开检视；通过上方发动按钮直�
  fireEvent.click(screen.getByRole('button',{name:'发动 远隔操作'}));
  expect(dispatch).toHaveBeenCalledExactlyOnceWith('PLAY_SKILL',{skillId:'remote-instance-0'});
  expect(screen.queryByRole('button',{name:'取消移动'})).toBeNull();
+});
+
+it('战场有足够魔力明置却暗置选满两张牌时，顶部提示明置要求而不是继续误提示选择两张攻击牌',()=>{
+ const G=preparedBoardState('faceup-required-hint', ['0','1','2']);
+ G.core.phase='action';
+ const actor=G.core.players['0'];
+ actor.locationId='miyama';
+ actor.mana=5;
+ actor.hand=[{id:'a1',definitionId:'cardB1'},{id:'a2',definitionId:'cardB2'},{id:'a3',definitionId:'cardB3'}];
+ render(<FateDominationBoard {...({G,dispatch:vi.fn(),playerID:'0',isMultiplayer:true,matchData:[]} as never)}/>);
+ fireEvent.click(screen.getByRole('button',{name:'暗置选牌'}));
+ const handButtons=screen.getByTestId('fate-domination-hand').querySelectorAll('button[data-card-zone="hand"]');
+ fireEvent.click(handButtons[0]);
+ fireEvent.click(handButtons[1]);
+ expect(screen.getByRole('status')).toHaveTextContent('位于战场且魔力足够时至少需明置 1 张攻击牌，请点选一张暗置牌收回重选');
+ expect(screen.queryByTestId('fate-domination-primary-action')).toBeNull();
 });
 
 

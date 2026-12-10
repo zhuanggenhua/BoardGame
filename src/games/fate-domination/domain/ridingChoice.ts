@@ -10,6 +10,7 @@ import { fateAbilityUsageKey } from './abilitySource';
 import { resolveFatePlayerAbility } from './abilityRegistry';
 import { projectFateHand } from './handView';
 import { fateAttackManaCost, resolveFateAttack } from './attackSelection';
+import { canPayFateMana } from './mana';
 import { canPlayAttack } from './movement';
 import { drawFateCards } from './cardDraw';
 import type {
@@ -156,7 +157,7 @@ function validRidingSelection(
         .map(option => option.id).filter((id): id is string => typeof id === 'string'));
     if (ids.some(id => !optionIds.has(id))) return false;
     const cost = calculateFateRidingSelectionCost(core, context.playerId, ids);
-    return cost !== undefined && cost <= core.players[context.playerId].mana;
+    return cost !== undefined && canPayFateMana(core.players[context.playerId], cost);
 }
 
 function currentFrame(state: MatchState<FateDominationCore>, context: FateRidingChoiceContext) {
@@ -209,7 +210,7 @@ export function fateRidingChoiceOpportunities(
     const lifecycle = { round, playerId, skillId, generation, frameId };
     const candidates = fateRidingCandidates(core, playerId);
     // 已主动发动且只能追加零张时，直接结算，避免打开没有可选卡的阻塞交互。
-    if (!candidates.some(card => (fateAttackManaCost(player, card.id) ?? Infinity) <= player.mana)) {
+    if (!candidates.some(card => canPayFateMana(player, fateAttackManaCost(player, card.id) ?? Infinity))) {
         const events = resolveRidingCards(context, [], 0, {
             sourceCommandType: event.sourceCommandType,
             timestamp: event.timestamp,

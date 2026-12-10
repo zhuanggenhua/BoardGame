@@ -183,6 +183,19 @@ async function saveEvidenceScreenshot(
         animations: options.animations ?? 'disabled',
         timeout: 10_000,
     }));
+    if (process.env.MAGE_WARS_FREE_PLAY_AUDIT === '1' && (
+        name.startsWith('23A-') || name.startsWith('23B-') || name.startsWith('23C-')
+        || name.startsWith('守卫拦截-') || name.startsWith('飞行目标-') || name.startsWith('束缚无法移动-')
+        || name.startsWith('02-法师魔杖-') || name.startsWith('03-法师魔杖-') || name.startsWith('04-法师魔杖-')
+    )) {
+        await expect.poll(() => page.locator('img:visible').evaluateAll((images: HTMLImageElement[]) =>
+            images.filter((image) => image.naturalWidth === 0).length)).toBe(0);
+        const auditDir = process.env.MAGE_WARS_FREE_PLAY_AUDIT_DIR;
+        if (!auditDir) throw new Error('缺少独立截图暂存目录 MAGE_WARS_FREE_PLAY_AUDIT_DIR');
+        const caseDir = path.join(auditDir, sanitizeEvidencePathSegment(testInfo.title));
+        fs.mkdirSync(caseDir, { recursive: true });
+        await page.screenshot({ path: path.join(caseDir, `${name}.png`), fullPage: false, animations: 'disabled' });
+    }
     testInfo.annotations.push({
         type: 'evidence-screenshot',
         description: screenshotPath,
@@ -5877,9 +5890,9 @@ async function runMageWarsStaffBindingUiCase(
             const discard = Array.isArray(player.discardSpellCardIds) ? player.discardSpellCardIds : [];
             return discard.includes(options.cardId);
         }, {
-            message: `${staffName}施放后装备牌应进入弃牌记录`,
+            message: `${staffName}施放后应留在装备区而非进入弃牌堆`,
             timeout: 5_000,
-        }).toBe(true);
+        }).toBe(false);
         await waitForVisibleMageWarsAtlasCardsLoaded(match.hostPage, `${staffName}施放结算截图前`);
         await openMageWarsBoardUnitInspect(match.hostPage, mageTargetEntity, `${staffName}施放后检视绑定`);
         await expect(match.hostPage.locator(
@@ -5893,7 +5906,7 @@ async function runMageWarsStaffBindingUiCase(
             `03-${staffName}-施放结算-附着卡显示绑定法术`,
             { evidenceDir: evidenceRun.stagingDir },
         );
-        await match.hostPage.getByTestId('mage-wars-card-magnify-overlay-close').click();
+        await match.hostPage.mouse.click(40, 300);
         await expect(match.hostPage.getByTestId('mage-wars-card-magnify-overlay')).toHaveAttribute('aria-hidden', 'true');
 
         const staffObject = {
@@ -6030,7 +6043,7 @@ async function runMageWarsStaffBindingUiCase(
             `06-${staffName}-快速重绑结算-新绑定和法力消耗可见`,
             { evidenceDir: evidenceRun.stagingDir },
         );
-        await match.hostPage.getByTestId('mage-wars-card-magnify-overlay-close').click();
+        await match.hostPage.mouse.click(40, 300);
         await expect(match.hostPage.getByTestId('mage-wars-card-magnify-overlay')).toHaveAttribute('aria-hidden', 'true');
     } finally {
         await Promise.all([match.hostContext.close(), match.guestContext.close()]);
@@ -9169,6 +9182,124 @@ test.describe('Mage Wars formal online runtime', () => {
         rebaseMageWarsTestAnnotations(testInfo, healingRecording);
     });
 
+    test('正式联机生物攻击被守卫拦截时说明原因且不提交', async ({ browser, baseURL }, testInfo) => {
+        test.setTimeout(120_000);
+        const match = await setupOnlineMageWars(browser, baseURL);
+        const zone = ARENA_ZONE_IDS.A2;
+        const attacker = { ...createMageWarsE2eCreatureObject('guard-test-attacker', '0', 2906, '山猫', zone),
+            combatProfilesSource: undefined, attackOrTraitLine: '利爪：快速近战 2 骰；冲锋+2' };
+        const guard = { ...createMageWarsE2eCreatureObject('guard-test-guard', '1', 2906, '守卫', zone), guarding: true };
+        const target = createMageWarsE2eCreatureObject('guard-test-target', '1', 2811, '阿希拉牧师', zone);
+        try {
+            // 只构造行动前态；来源和目标均通过真实卡牌点击。
+            await injectMageWarsCurrentScopeCoverageReadyState(match, '0', {
+                phase: 'creatureAction', replaceObjects: true, objects: [attacker, guard, target],
+            });
+            const card = (id: string) => match.hostPage.locator(`[data-testid="mage-wars-zone-field-card"][data-object-id="${id}"]`).first();
+            await clickFieldObject(match.hostPage, card(attacker.id), '选择攻击生物');
+            await expect(card(target.id).getByTestId('mage-wars-field-card-target-frame')).toHaveCount(0);
+            const targetBox = await card(target.id).boundingBox();
+            if (!targetBox) throw new Error('被守卫保护的目标不在可见画面');
+            await match.hostPage.mouse.click(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2);
+            await expect(match.hostPage.getByText('敌方守卫正在拦截', { exact: false })).toBeVisible({ timeout: 5_000 });
+            const snapshot = await readServerCoreSnapshot(match.hostPage, match, '0');
+            const objects = isRecord(snapshot.objects) ? snapshot.objects : {};
+            const source = isRecord(objects[attacker.id]) ? objects[attacker.id] : {};
+            expect(source.actionReady).toBe(true);
+            await saveEvidenceScreenshot(match.hostPage, testInfo, '守卫拦截-未提交且提示原因');
+        } finally {
+            await Promise.all([match.hostContext.close(), match.guestContext.close()]);
+        }
+    });
+
+    test('正式联机近战无法攻击飞行目标时说明原因', async ({ browser, baseURL }, testInfo) => {
+        test.setTimeout(120_000);
+        const match = await setupOnlineMageWars(browser, baseURL);
+        const zone = ARENA_ZONE_IDS.A2;
+        const attacker = { ...createMageWarsE2eCreatureObject('flight-test-attacker', '0', 2906, '山猫', zone),
+            combatProfilesSource: undefined, attackOrTraitLine: '利爪：快速近战 2 骰；冲锋+2' };
+        const flying = { ...createMageWarsE2eCreatureObject('flight-test-target', '1', 2905, '花仙魔宠菲蕾拉', zone),
+            attackOrTraitLine: '以太之触：快速近战 2 骰；魔宠；飞行；小型；传奇' };
+        try {
+            await injectMageWarsCurrentScopeCoverageReadyState(match, '0', {
+                phase: 'creatureAction', replaceObjects: true, objects: [attacker, flying],
+            });
+            const card = (id: string) => match.hostPage.locator(`[data-testid="mage-wars-zone-field-card"][data-object-id="${id}"]`).first();
+            await clickFieldObject(match.hostPage, card(attacker.id), '选择近战生物');
+            await expect(card(flying.id).getByTestId('mage-wars-field-card-target-frame')).toHaveCount(0);
+            const targetBox = await card(flying.id).boundingBox();
+            if (!targetBox) throw new Error('飞行目标不在可见画面');
+            await match.hostPage.mouse.click(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2);
+            await expect(match.hostPage.getByText('这次近战攻击不能攻击该飞行目标', { exact: false })).toBeVisible({ timeout: 5_000 });
+            const snapshot = await readServerCoreSnapshot(match.hostPage, match, '0');
+            const objects = isRecord(snapshot.objects) ? snapshot.objects : {};
+            expect(isRecord(objects[attacker.id]) && objects[attacker.id].actionReady).toBe(true);
+            await saveEvidenceScreenshot(match.hostPage, testInfo, '飞行目标-未提交且提示原因');
+        } finally {
+            await Promise.all([match.hostContext.close(), match.guestContext.close()]);
+        }
+    });
+
+    test('正式联机受束缚生物移动时提示原因并保持行动', async ({ browser, baseURL }, testInfo) => {
+        test.setTimeout(120_000);
+        const match = await setupOnlineMageWars(browser, baseURL);
+        const creature = { ...createMageWarsE2eCreatureObject('restrained-test-creature', '0', 2819, '丛林灰狼', ARENA_ZONE_IDS.A2),
+            statusTokens: { cripple: 1 } };
+        try {
+            await injectMageWarsCurrentScopeCoverageReadyState(match, '0', {
+                phase: 'creatureAction', replaceObjects: true, objects: [creature],
+            });
+            const card = match.hostPage.locator(`[data-testid="mage-wars-zone-field-card"][data-object-id="${creature.id}"]`).first();
+            await clickFieldObject(match.hostPage, card, '选择受束缚生物');
+            const destination = match.hostPage.getByTestId('mage-wars-arena-zone-b2');
+            await destination.click({ position: { x: 12, y: 12 }, timeout: 5_000 });
+            await expect(match.hostPage.getByText('该生物被束缚，不能移动', { exact: false })).toBeVisible({ timeout: 5_000 });
+            const snapshot = await readServerCoreSnapshot(match.hostPage, match, '0');
+            const objects = isRecord(snapshot.objects) ? snapshot.objects : {};
+            expect(isRecord(objects[creature.id]) && objects[creature.id].zoneId).toBe(ARENA_ZONE_IDS.A2);
+            expect(isRecord(objects[creature.id]) && objects[creature.id].actionReady).toBe(true);
+            await saveEvidenceScreenshot(match.hostPage, testInfo, '束缚无法移动-原因与状态');
+        } finally {
+            await Promise.all([match.hostContext.close(), match.guestContext.close()]);
+        }
+    });
+
+    test('正式联机昏迷和沉睡生物只能选择不行动', async ({ browser, baseURL }, testInfo) => {
+        test.setTimeout(120_000);
+        for (const status of ['stun', 'sleep'] as const) {
+            const match = await setupOnlineMageWars(browser, baseURL);
+            try {
+                const creature = { ...createMageWarsE2eCreatureObject(`incapacitated-${status}`, '0', 2819, '丛林灰狼', ARENA_ZONE_IDS.A2),
+                    statusTokens: { [status]: 1 } };
+                await injectMageWarsCurrentScopeCoverageReadyState(match, '0', {
+                    phase: 'creatureAction', replaceObjects: true, objects: [creature],
+                });
+                const card = match.hostPage.locator(`[data-testid="mage-wars-zone-field-card"][data-object-id="${creature.id}"]`).first();
+                await clickFieldObject(match.hostPage, card, '选择无法行动的生物');
+                await expect(match.hostPage.getByTestId('mage-wars-selected-unit-guard')).toHaveCount(0);
+                const noAction = match.hostPage.getByTestId('mage-wars-turn-end');
+                await expect(noAction).toBeEnabled();
+                await expect(noAction).toContainText('不行动');
+                await expect.poll(() => match.hostPage.locator('img:visible').evaluateAll((images: HTMLImageElement[]) =>
+                    images.filter((image) => image.naturalWidth === 0).length)).toBe(0);
+                const auditDir = process.env.MAGE_WARS_FREE_PLAY_AUDIT_DIR;
+                if (auditDir) {
+                    const caseDir = path.join(auditDir, sanitizeEvidencePathSegment(testInfo.title));
+                    fs.mkdirSync(caseDir, { recursive: true });
+                    await match.hostPage.screenshot({ path: path.join(caseDir, `${status}.png`), fullPage: false, animations: 'disabled' });
+                }
+                await noAction.click();
+                await expect.poll(async () => {
+                    const snapshot = await readServerCoreSnapshot(match.hostPage, match, '0');
+                    const objects = isRecord(snapshot.objects) ? snapshot.objects : {};
+                    return isRecord(objects[creature.id]) && objects[creature.id].actionReady;
+                }).toBe(false);
+            } finally {
+                await Promise.all([match.hostContext.close(), match.guestContext.close()]);
+            }
+        }
+    });
+
     test('正式页面隐藏法力失效响应窗口可揭示并反制目标法术', async ({ browser, baseURL }, testInfo) => {
         test.setTimeout(180_000);
         await clearEvidenceScreenshotsForTest(testInfo);
@@ -9176,7 +9307,8 @@ test.describe('Mage Wars formal online runtime', () => {
         const hostDiagnostics = attachPageDiagnostics(match.hostPage, 'host');
         const guestDiagnostics = attachPageDiagnostics(match.guestPage, 'guest');
         const targetObjectId = 'mw-e2e-mana-failure-target';
-        const responseObjectId = 'mw-e2e-hidden-mana-failure';
+        const legacyResponseObjectId = 'mwobj-1-1901-1';
+        const responseObjectId = 'mwobj-1-hidden-legacy-1';
         const targetObject = {
             ...createMageWarsE2eCreatureObject(
                 targetObjectId,
@@ -9189,7 +9321,7 @@ test.describe('Mage Wars formal online runtime', () => {
             life: 12,
         };
         const responseObject = createMageWarsE2eHiddenResponseEnchantmentObject(
-            responseObjectId,
+            legacyResponseObjectId,
             '1',
             1901,
             '法力失效',
@@ -9227,6 +9359,14 @@ test.describe('Mage Wars formal online runtime', () => {
                 `[data-testid="mage-wars-attached-card"][data-object-id="${responseObjectId}"][data-source-card-id="1901"]`,
             ).first();
             await expect(hiddenAttachment).toBeVisible({ timeout: 3_000 });
+            const opponentAttachment = match.hostPage.locator(
+                `[data-testid="mage-wars-attached-card"][data-object-id="${responseObjectId}"]`,
+            ).first();
+            await expect(opponentAttachment).toBeVisible();
+            await expect(opponentAttachment).toHaveAttribute('data-source-card-id', '0');
+            await expect(opponentAttachment).not.toContainText('法力失效');
+            await expect.poll(() => opponentAttachment.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+            await saveEvidenceScreenshot(match.hostPage, testInfo, '23A-对手视角暗置结界牌背');
             await expectServerObject(match.guestPage, match, '1', {
                 sourceSpellCardId: 1901,
                 kind: 'enchantment',
@@ -9240,6 +9380,16 @@ test.describe('Mage Wars formal online runtime', () => {
             const targetOnHost = match.hostPage.locator(
                 `[data-testid="mage-wars-zone-field-card"][data-object-id="${targetObjectId}"]`,
             ).first();
+            await targetOnHost.click({ timeout: 5_000 });
+            const magnify = match.hostPage.getByTestId('mage-wars-card-magnify-overlay');
+            await expect(magnify).toBeVisible({ timeout: 5_000 });
+            const hiddenInMagnify = magnify.locator(`[data-testid="mage-wars-card-magnify-attachment"][data-object-id="${responseObjectId}"]`);
+            await expect(hiddenInMagnify).toHaveAttribute('data-source-card-id', '0', { timeout: 5_000 });
+            await expect(hiddenInMagnify.locator('img')).toBeVisible({ timeout: 5_000 });
+            await expect.poll(() => hiddenInMagnify.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+            await saveEvidenceScreenshot(match.hostPage, testInfo, '23A-对手放大镜暗置结界牌背');
+            await match.hostPage.mouse.click(40, 300);
+            await expect(magnify).toBeHidden({ timeout: 5_000 });
             await selectPreparedSpell(match.hostPage, selfPreparedCardByName(match.hostPage, '剧痛难当'), '剧痛难当触发法力失效前选择来源');
             await expect(targetOnHost.locator('[data-testid="mage-wars-field-card-target-frame"]')).toBeVisible({ timeout: 3_000 });
             await waitForVisibleMageWarsAtlasCardsLoaded(match.hostPage, '剧痛难当目标选择截图前');
@@ -9255,8 +9405,10 @@ test.describe('Mage Wars formal online runtime', () => {
             expect(visibleGuestText).not.toContain('mw-e2e-');
             const revealOption = responseDock.locator('[data-testid="mage-wars-interaction-option"][data-option-id="reveal"]').first();
             await expect(revealOption).toBeVisible({ timeout: 3_000 });
-            await expect(responseDock.getByTestId('mage-wars-interaction-option')).toHaveCount(1);
+            await expect(responseDock.locator('[data-testid="mage-wars-interaction-option"][data-option-id="decline-payment"]')).toBeVisible();
             await expect(match.hostPage.getByTestId('mage-wars-interaction-dock')).toHaveCount(0);
+            await expect(match.hostPage.getByTestId('mage-wars-turn-end')).toContainText('等待当前玩家行动');
+            await saveEvidenceScreenshot(match.hostPage, testInfo, '23C-等待对手响应');
             await waitForVisibleMageWarsAtlasCardsLoaded(match.guestPage, '法力失效响应窗口截图前');
             await saveEvidenceScreenshot(match.guestPage, testInfo, '23C-法力失效响应窗口-女祭司必须展示结界');
 

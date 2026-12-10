@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameModeProvider } from '../../../contexts/GameModeContext';
-import { ToastProvider } from '../../../contexts/ToastContext';
+import { ToastProvider, useToast } from '../../../contexts/ToastContext';
 import { TutorialProvider } from '../../../contexts/TutorialContext';
 import MageWarsBoard from '../Board';
 import { getMageWarsSpellCardFromConfig } from '../data/configPackage';
@@ -11,7 +11,27 @@ import { ARENA_ZONE_IDS } from '../domain/ids';
 import type { MatchState } from '../../../engine/types';
 import { makeArenaObject, planCommand, runCommand, setupState, withArenaObject } from './helpers/domainFlowHarness';
 
-afterEach(cleanup);
+beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+    });
+});
+
+afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+});
+
+function ToastProbe() {
+    const { toasts } = useToast();
+    return (
+        <div data-testid="test-toasts">
+            {toasts.map((item) => (item.message.kind === 'text' ? item.message.text : JSON.stringify(item.message))).join('|')}
+        </div>
+    );
+}
 
 describe('Mage Wars spawn point board entry', () => {
     it('plans for the lair from the spellbook and deploys from its own zone and mana', () => {
@@ -28,6 +48,7 @@ describe('Mage Wars spawn point board entry', () => {
         const dispatch = vi.fn();
         const board = (G: MatchState<MageWarsCore>) => (
             <ToastProvider>
+                <ToastProbe />
                 <GameModeProvider mode="test">
                     <TutorialProvider>
                         <MageWarsBoard G={G} playerID="0" dispatch={dispatch} isMultiplayer={false} isConnected />
@@ -42,8 +63,11 @@ describe('Mage Wars spawn point board entry', () => {
             return { type, playerId: '0', payload } as MageWarsCommand;
         };
 
+        expect(lairCard().querySelector('[data-testid="mage-wars-object-mana-badge"]')?.getAttribute('data-object-mana')).toBe('4');
+
         fireEvent.click(lairCard());
         expect(lairCard().getAttribute('data-field-card-role')).toBe('source');
+        expect(screen.getByTestId('mage-wars-object-spell-banner').getAttribute('data-banner-mode')).toBe('planning');
         fireEvent.click(screen.getByTestId('mage-wars-spellbook-category-creature'));
         const fox = () => container.querySelector('[data-testid="mage-wars-desktop-spellbook-card"][data-source-card-id="2812"]');
         for (let page = 0; !fox() && page < 10; page += 1) {
@@ -59,6 +83,16 @@ describe('Mage Wars spawn point board entry', () => {
         const planned = runCommand(state, readCommand());
         expect(planned.success).toBe(true);
         expect(planned.state.core.objects[lair.id].preparedSpellCardId).toBe(2812);
+        rerender(board(planned.state));
+        expect(lairCard().querySelector('[data-testid="mage-wars-object-prepared-spell-overlay"]')?.getAttribute('data-prepared-spell-card-id')).toBe('2812');
+
+        const inspectBtn = lairCard().parentElement?.querySelector('[data-testid="mage-wars-card-inspect-button"]');
+        if (inspectBtn) {
+            fireEvent.click(inspectBtn);
+            expect(screen.getByTestId('mage-wars-card-magnify-prepared-spell').getAttribute('data-prepared-spell-card-id')).toBe('2812');
+            fireEvent.click(screen.getByTestId('mage-wars-card-magnify-overlay'));
+        }
+
         const ours = runCommand(planned.state, planCommand([]));
         const both = runCommand(ours.state, planCommand([], '1'));
         expect(both.state.sys.phase).toBe('deployment');
@@ -66,7 +100,11 @@ describe('Mage Wars spawn point board entry', () => {
 
         dispatch.mockClear();
         rerender(board(both.state));
+        expect(lairCard().querySelector('[data-testid="mage-wars-object-prepared-spell-overlay"]')?.getAttribute('data-prepared-spell-card-id')).toBe('2812');
+        expect(screen.getByTestId('mage-wars-object-spell-banner').getAttribute('data-banner-mode')).toBe('deployment-guidance');
+
         fireEvent.click(lairCard());
+        expect(screen.getByTestId('mage-wars-object-spell-banner').getAttribute('data-banner-mode')).toBe('casting');
         const lairZone = screen.getByTestId('mage-wars-arena-zone-b2');
         expect(lairZone.getAttribute('data-legal-target-zone')).toBe('true');
         expect(screen.getByTestId('mage-wars-arena-zone-a3').getAttribute('data-legal-target-zone')).toBeNull();
@@ -82,5 +120,29 @@ describe('Mage Wars spawn point board entry', () => {
         expect(Object.values(cast.state.core.objects)).toContainEqual(expect.objectContaining({
             kind: 'creature', sourceSpellCardId: 2812, zoneId: ARENA_ZONE_IDS.B2,
         }));
+    });
+
+    it('explains why mage-planned creatures cannot cast during deployment phase instead of generic wrongPhase', () => {
+        const state = setupState('planning');
+        const planned = runCommand(state, planCommand([2812])).state;
+        const deployment = runCommand(planned, planCommand([], '1')).state;
+        expect(deployment.sys.phase).toBe('deployment');
+        const dispatch = vi.fn();
+        const { container } = render(
+            <ToastProvider>
+                <ToastProbe />
+                <GameModeProvider mode="test">
+                    <TutorialProvider>
+                        <MageWarsBoard G={deployment} playerID="0" dispatch={dispatch} isMultiplayer={false} isConnected />
+                    </TutorialProvider>
+                </GameModeProvider>
+            </ToastProvider>,
+        );
+        expect(screen.getByTestId('mage-wars-object-spell-banner').getAttribute('data-banner-mode')).toBe('deployment-guidance');
+        const preparedFox = container.querySelector('[data-testid="mage-wars-desktop-prepared-card"][data-source-card-id="2812"]')!;
+        expect(preparedFox.getAttribute('data-primary-action-state')).toBe('disabled');
+        fireEvent.click(preparedFox);
+        expect(dispatch).not.toHaveBeenCalled();
+        expect(screen.getByTestId('test-toasts').textContent).toContain('error.magePreparedInDeployment');
     });
 });

@@ -1,5 +1,6 @@
 import { FATE_ATTACK_BY_ID, FATE_SERVANTS } from '../data';
-import { canUseFateAbility, createFateCopyRecord, hasDirectDefeatProtection, normalizeFateRuleState, type FateCopyRecord } from './mechanics';
+import { canPayFateMana } from './mana';
+import { canUseFateAbility, createFateCopyRecord, hasDirectDefeatProtection, hasFateDefeat, normalizeFateRuleState, type FateCopyRecord } from './mechanics';
 import { fateAbilityUsageKey } from './abilitySource';
 import { isFateResidualSkill } from './battlefieldAttacks';
 import { fateNoblePhantasmsForbidden } from './environmentRules';
@@ -106,7 +107,7 @@ function canActivateEndlessMartialArts(core: FateDominationCore, player: PlayerS
     if (player.usedAbilityIds.includes(skillId) || player.usedAbilityIds.includes(fateAbilityUsageKey(skillId, 'battle'))) return false;
     if (!canUseFateAbility(core, player.id, 'battle').valid) return false;
     if (player.locationId !== 'miyama' && player.locationId !== 'shinto') return false;
-    if (player.defeatMarkers.length === 0 || hasDirectDefeatProtection(core, player.id)) return true;
+    if (!hasFateDefeat(core, player.id) || hasDirectDefeatProtection(core, player.id)) return true;
     const faceDown = new Set(player.faceDownAttackIds ?? []);
     return player.activeAttackIds.some(id => !faceDown.has(id)
         && player.hand.find(card => card.id === id)?.definitionId === 'cardluck');
@@ -114,8 +115,8 @@ function canActivateEndlessMartialArts(core: FateDominationCore, player: PlayerS
 
 function canActivateForSomeonesGlory(core: FateDominationCore, player: PlayerState, skillId: string): boolean {
     if (core.phase !== 'action' || core.battleResolution || core.currentPlayerId !== player.id) return false;
-    if (player.commandSpells < 1) return false;
-    if (fateNoblePhantasmsForbidden(core.situation)) return false;
+    if (player.masterId === 'm_zouken' ? !canPayFateMana(player, 4) : player.commandSpells < 1) return false;
+    if (fateNoblePhantasmsForbidden(core.situation, player.masterId)) return false;
     if (!canUseFateAbility(core, player.id, 'action').valid) return false;
     const copyUsageKey = fateAbilityUsageKey(skillId, 'glory-copy');
     if (player.usedAbilityIds.includes(skillId) || player.usedAbilityIds.includes(copyUsageKey)) return false;
@@ -191,7 +192,7 @@ export function fateCopyCandidates(
                 originalCost,
                 manaCost,
                 bonusPower: 0,
-                affordable: player.mana >= manaCost,
+                affordable: canPayFateMana(player, manaCost + (player.masterId === 'm_zouken' && skillId.split(':')[0] === 'sc_lance_3' ? 4 : 0)),
                 sourceZone,
             });
         }

@@ -2,6 +2,10 @@ import type { AttackCardDefinition } from '../domain/types';
 import { DEMO_CARDS } from './demo-data';
 
 const cardAssets: Record<string, string> = {
+    Card_Origin: 'fate-domination/master-components/m_kiritsugu/origin-bullet',
+    Card_Volumen_Slash: 'fate-domination/master-components/m_kayneth/mercury-cleave',
+    Card_Volumen_Track: 'fate-domination/master-components/m_kayneth/mercury-track',
+    Card_Volumen_Boil: 'fate-domination/master-components/m_kayneth/mercury-boil',
     cardQ5: 'fate-domination/cards/berserker-swift-seven', cardQ6: 'fate-domination/cards/berserker-swift-nine',
     cardB5: 'fate-domination/cards/berserker-strength-seven', cardB6: 'fate-domination/cards/berserker-strength-nine',
     cardQ1: 'fate-domination/cards/swift-low', cardQ2: 'fate-domination/cards/swift-mid', cardQ3: 'fate-domination/cards/swift-high', cardQ4: 'fate-domination/cards/swift-super',

@@ -591,8 +591,8 @@ describe('mage-wars config package', () => {
         });
         expect(requireMageWarsSpellCardFromConfig(1806).requiresCodeSupport).toBe(false);
         expect(requireMageWarsSpellCardFromConfig(1806).semantics).toEqual(visibleObjectEnchantmentSemantics);
-        expect(requireMageWarsSpellCardFromConfig(1809).semantics).toEqual(visibleObjectEnchantmentSemantics);
-        expect(requireMageWarsSpellCardFromConfig(1818).semantics).toEqual(visibleObjectEnchantmentSemantics);
+        expect(requireMageWarsSpellCardFromConfig(1809).semantics).toEqual({ ...visibleObjectEnchantmentSemantics, magebind: 2 });
+        expect(requireMageWarsSpellCardFromConfig(1818).semantics).toEqual({ ...visibleObjectEnchantmentSemantics, magebind: 1 });
         expect(isMageWarsImplementedVisibleEnchantmentSpell({
             ...requireMageWarsSpellCardFromConfig(1806),
             spellCardId: 999001,
@@ -652,6 +652,7 @@ describe('mage-wars config package', () => {
         });
         expect(requireMageWarsSpellCardFromConfig(1908).requiresCodeSupport).toBe(false);
         expect(requireMageWarsSpellCardFromConfig(1820).semantics).toEqual({
+            magebind: 2,
             abilityKind: 'visible-object-enchantment',
             attachment: {
                 kind: 'enchantment',
@@ -712,6 +713,7 @@ describe('mage-wars config package', () => {
         expect(requireMageWarsSpellCardFromConfig(1807).requiresCodeSupport).toBe(false);
         expect(requireMageWarsSpellCardFromConfig(1801).requiresCodeSupport).toBe(false);
         expect(requireMageWarsSpellCardFromConfig(1826).semantics).toEqual({
+            magebind: 2,
             abilityKind: 'visible-object-enchantment',
             attachment: {
                 kind: 'enchantment',
@@ -755,6 +757,7 @@ describe('mage-wars config package', () => {
         expect(requireMageWarsSpellCardFromConfig(1912).requiresCodeSupport).toBe(false);
         for (const aegisSpellCardId of [1813, 1911]) {
             expect(requireMageWarsSpellCardFromConfig(aegisSpellCardId).semantics).toEqual({
+                magebind: 2,
                 abilityKind: 'visible-object-enchantment',
                 attachment: {
                     kind: 'enchantment',
@@ -797,6 +800,7 @@ describe('mage-wars config package', () => {
             unsupportedRules: undefined,
         });
         expect(requireMageWarsSpellCardFromConfig(1916).semantics).toEqual({
+            magebind: 1,
             abilityKind: 'visible-object-enchantment',
             attachment: {
                 kind: 'enchantment',
@@ -810,6 +814,7 @@ describe('mage-wars config package', () => {
             unsupportedRules: undefined,
         });
         expect(requireMageWarsSpellCardFromConfig(1917).semantics).toEqual({
+            magebind: 1,
             abilityKind: 'visible-object-enchantment',
             attachment: {
                 kind: 'enchantment',

@@ -65,6 +65,7 @@ type SimpleChoiceInteraction = {
     id?: unknown;
     kind?: unknown;
     playerId?: unknown;
+    cancelPolicy?: unknown;
     data?: {
         sourceId?: unknown;
         ai?: {
@@ -132,7 +133,7 @@ function validateInteractionCommand(
     if (payload?.interactionId !== interaction.id) return false;
 
     if (command.type === INTERACTION_COMMANDS.CANCEL) {
-        return true;
+        return interaction.cancelPolicy !== 'forbidden';
     }
     if (command.type === INTERACTION_COMMANDS.CONFIRM) {
         return true;
@@ -237,6 +238,14 @@ function buildCurrentInteractionActions(state: MageWarsState, playerId: PlayerId
     const minSelections = typeof interaction.data?.multi?.min === 'number'
         ? Math.max(0, interaction.data.multi.min)
         : 1;
+    if (enabledOptions.length === 0 && minSelections > 0 && interaction.cancelPolicy !== 'forbidden') {
+        appendIfValid(actions, state, playerId, createAction({
+            kind: 'interaction-skip', label: '取消无可用选项的交互',
+            commandType: INTERACTION_COMMANDS.CANCEL, payload: { interactionId },
+            keyParts: [interactionId, 'cancel'], metadata: { interactionId, sourceId: interaction.data?.sourceId },
+        }));
+        return actions;
+    }
     if (minSelections === 0) {
         appendIfValid(actions, state, playerId, createAction({
             kind: 'interaction-skip',
@@ -757,7 +766,19 @@ export function buildMageWarsAiLegalActions(args: {
     if (interactionActions.length > 0) return interactionActions;
     if (state.sys.interaction?.current || state.sys.responseWindow?.current) return [];
 
+    const revealActions: AiLegalAction[] = [];
+    for (const object of Object.values(state.core.objects)) {
+        if (object.kind !== 'enchantment' || object.ownerId !== args.playerId || object.revealed === true) continue;
+        appendIfValid(revealActions, state, args.playerId, createAction({
+            kind: 'reveal-enchantment',
+            label: `揭示 ${object.name}`,
+            commandType: MAGE_WARS_COMMANDS.REVEAL_ENCHANTMENT,
+            payload: { objectId: object.id },
+            keyParts: [object.id],
+        }));
+    }
     return [
+        ...revealActions,
         ...buildPlanningActions(state, args.playerId),
         ...buildPhaseActions(state, args.playerId),
     ];

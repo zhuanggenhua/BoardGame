@@ -759,6 +759,15 @@ export function reduceEvent(core: MageWarsCore, event: MageWarsEvent): MageWarsC
         }
 
         case MAGE_WARS_EVENTS.SPELL_TELEPORT_RESOLVED: {
+            if (event.payload.targetPlayerId) {
+                const playerId = event.payload.targetPlayerId;
+                const moved = moveArenaOccupant(core, playerId, event.payload.fromZoneId, event.payload.toZoneId);
+                const movedPlayer = updatePlayer(moved, playerId, (player) => ({ ...player, mageZoneId: event.payload.toZoneId }));
+                return Object.values(movedPlayer.objects)
+                    .filter((object) => object.anchoredToPlayerId === playerId && object.zoneId !== event.payload.toZoneId)
+                    .reduce((nextCore, object) => moveArenaObject(nextCore, object.id, object.zoneId, event.payload.toZoneId), movedPlayer);
+            }
+            if (!event.payload.targetObjectId) return core;
             const target = core.objects[event.payload.targetObjectId];
             const movementLimits = target && isMageWarsLivingArenaObject(target)
                 ? [

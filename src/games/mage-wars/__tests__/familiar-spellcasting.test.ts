@@ -228,9 +228,9 @@ describe('mage-wars familiar and spawn-point spellcasting', () => {
         );
         expect(planned.success, planned.error).toBe(true);
         const command = { type: MAGE_WARS_COMMANDS.CAST_SPELL, playerId: '0', payload: {
-            casterObjectId: familiar.id, spellCardId: 1914, manaCost: 5, targetObjectId: 'enchantment-target',
+            casterObjectId: familiar.id, spellCardId: 1914, manaCost: 2, targetObjectId: 'enchantment-target',
         } } as const;
-        const insufficient = { ...planned.state.core, players: { ...planned.state.core.players, '0': { ...planned.state.core.players['0'], mana: 2 } } };
+        const insufficient = { ...planned.state.core, objects: { ...planned.state.core.objects, [familiar.id]: { ...planned.state.core.objects[familiar.id], mana: 0 } }, players: { ...planned.state.core.players, '0': { ...planned.state.core.players['0'], mana: 1 } } };
         expect(MageWarsDomain.validate(stateFor(insufficient, 'creatureAction'), command).error).toBe('insufficientMana');
         const cast = executePipeline(
             { domain: engineConfig.domain, systems: engineConfig.systems, systemsConfig: engineConfig.systemsConfig },
@@ -238,7 +238,10 @@ describe('mage-wars familiar and spawn-point spellcasting', () => {
         );
         expect(cast.success, cast.error).toBe(true);
         expect(cast.state.core.objects[familiar.id].mana).toBe(1);
-        expect(cast.state.core.players['0'].mana).toBe(0);
+        expect(cast.state.core.players['0'].mana).toBe(3);
+        const enchantment = Object.values(cast.state.core.objects).find((object) => object.sourceSpellCardId === 1914)!;
+        expect(enchantment).toMatchObject({ kind: 'enchantment', revealed: false, anchoredToObjectId: 'enchantment-target' });
+        expect(enchantment.id).not.toContain('1914');
         const defense = getMageWarsObjectDefenseProfiles(familiar)[0];
         expect(defense).toMatchObject({ minRoll: 6, usesPerRound: null });
         expect(isMageWarsObjectDefenseProfileReady({ defenseUsesThisRound: { 'defense-0': 100 } }, defense)).toBe(true);
@@ -264,6 +267,33 @@ describe('mage-wars familiar and spawn-point spellcasting', () => {
         expect(summoned.success, summoned.error).toBe(true);
         expect(Object.values(summoned.state.core.objects).find((object) => object.sourceSpellCardId === 2905))
             .toMatchObject({ life: 6, armor: 0, spellcastingSource: { channeling: 1 } });
+    });
+
+    it('allows a familiar to replace its planned spell before the player submits planning', () => {
+        let core = withMage(MageWarsDomain.setup(playerIds, fixedRandom), MAGE_IDS.WIZARD_APPRENTICE, 10);
+        const familiar = sourceObject('replanning-familiar', 2908, 'creature', ARENA_ZONE_IDS.A2, 3);
+        core = addObject(core, familiar);
+        const player = core.players['0'];
+        core = { ...core, players: { ...core.players, '0': { ...player,
+            spellbookEntries: [{ spellCardId: 3402, count: 1 }, { spellCardId: 3403, count: 1 }],
+        } } };
+        const command = (spellCardId: number) => ({
+            type: MAGE_WARS_COMMANDS.PLAN_OBJECT_SPELL, playerId: '0', payload: { objectId: familiar.id, spellCardId },
+        } as const);
+        const config = { domain: engineConfig.domain, systems: engineConfig.systems, systemsConfig: engineConfig.systemsConfig };
+        const first = executePipeline(config, stateFor(core, 'planning'), command(3402), fixedRandom, playerIds);
+        expect(first.success, first.error).toBe(true);
+        const second = executePipeline(config, first.state, command(3403), fixedRandom, playerIds);
+        expect(second.success, second.error).toBe(true);
+        expect(second.state.core.objects[familiar.id].preparedSpellCardId).toBe(3403);
+        const submitted = { ...second.state, core: { ...second.state.core, phaseReadyPlayerIds: ['0'] } };
+        expect(MageWarsDomain.validate(submitted, command(3402)).error).toBe('planningAlreadySubmitted');
+        const cancel = { type: MAGE_WARS_COMMANDS.CANCEL_OBJECT_SPELL, playerId: '0', payload: { objectId: familiar.id } } as const;
+        expect(MageWarsDomain.validate(submitted, cancel).error).toBe('planningAlreadySubmitted');
+        const cancelled = executePipeline(config, second.state, cancel, fixedRandom, playerIds);
+        expect(cancelled.success, cancelled.error).toBe(true);
+        expect(cancelled.state.core.objects[familiar.id].preparedSpellCardId).toBeUndefined();
+        expect(MageWarsDomain.validate(cancelled.state, command(3403)).valid).toBe(true);
     });
 
     it('plans and casts a familiar incantation from the familiar location with familiar-first payment', () => {

@@ -7,9 +7,19 @@ import { projectFateLogEntry } from '../actionLog';
 /** The public core is not enough: deterministic replay events also contain private pile facts. */
 export function projectFateEvent(event:GameEvent,core:FateDominationCore,viewerId:string):GameEvent {
  const payload={...(event.payload as Record<string,unknown>)};
- for(const key of ['deck','discard','eventDraw','recycledAttackDecks','recycledEventDeck'])delete payload[key];
+ for(const key of ['deck','mercuryDeck','discard','eventDraw','recycledAttackDecks','recycledEventDeck'])delete payload[key];
  const owner=payload.playerId===viewerId;
  if(event.type==='FATE_CARDS_DRAWN'&&!owner)delete payload.drawn;
+ if(event.type==='FATE_MERCURY_DRAWN'&&!owner)delete payload.drawn;
+ if(event.type==='FATE_TIME_CONTROL_PLAYED'&&!owner)delete payload.cardId;
+ if(event.type==='FATE_QUADRUPLE_SPEED'&&!owner){
+  const player=core.players[String(payload.playerId)];
+  if(player && Array.isArray(player.hand) && player.hand.some(card=>card.id===payload.closedCardId))delete payload.closedCardId;
+ }
+ if(event.type==='FATE_ABILITY_USED'&&!owner){
+  const player=core.players[String(payload.playerId)];
+  if(player && Array.isArray(player.faceDownAttackIds) && player.faceDownAttackIds.includes(String(payload.skillId))){delete payload.skillId;delete payload.usageKey;}
+ }
  if(event.type==='FATE_CHARIOT_DRAWN'&&!owner)delete payload.offered;
  if(event.type==='FATE_INVESTIGATION_VIEWED'&&!owner)delete payload.offered;
  if(event.type==='FATE_INVESTIGATION_RESOLVED'&&!owner && payload.targetPlayerId!==viewerId)delete payload.cardId;

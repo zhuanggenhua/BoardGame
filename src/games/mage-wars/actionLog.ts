@@ -54,6 +54,7 @@ import { getMageWarsSpellCardName, getMageWarsSpellCardPreviewRef } from './ui/c
 export const ACTION_ALLOWLIST = [
     MAGE_WARS_COMMANDS.PLAN_SPELLS,
     MAGE_WARS_COMMANDS.PLAN_OBJECT_SPELL,
+    MAGE_WARS_COMMANDS.CANCEL_OBJECT_SPELL,
     MAGE_WARS_COMMANDS.CAST_SPELL,
     MAGE_WARS_COMMANDS.USE_MAGE_ABILITY,
     MAGE_WARS_COMMANDS.USE_ARENA_OBJECT_ABILITY,
@@ -71,6 +72,7 @@ export const ACTION_ALLOWLIST = [
 export const UNDO_ALLOWLIST = [
     MAGE_WARS_COMMANDS.PLAN_SPELLS,
     MAGE_WARS_COMMANDS.PLAN_OBJECT_SPELL,
+    MAGE_WARS_COMMANDS.CANCEL_OBJECT_SPELL,
     MAGE_WARS_COMMANDS.CAST_SPELL,
     MAGE_WARS_COMMANDS.USE_MAGE_ABILITY,
     MAGE_WARS_COMMANDS.USE_ARENA_OBJECT_ABILITY,
@@ -233,7 +235,13 @@ export function formatMageWarsActionEntry({
             case MAGE_WARS_EVENTS.SPELL_CAST_RESOLVED: {
                 const payload = (event as MageWarsSpellCastResolvedEvent).payload;
                 const spell = getMageWarsSpellCardFromConfig(payload.spellCardId);
-                const faceDown = spell && (isMageWarsHiddenEnchantmentSpell(spell) || isMageWarsHiddenResponseEnchantmentSpell(spell));
+                const faceDown = (spell && (isMageWarsHiddenEnchantmentSpell(spell) || isMageWarsHiddenResponseEnchantmentSpell(spell)))
+                    || events.some((candidate) => {
+                        if (candidate.type !== MAGE_WARS_EVENTS.ARENA_OBJECT_SUMMONED) return false;
+                        const object = (candidate as MageWarsArenaObjectSummonedEvent).payload.object;
+                        return object.kind === 'enchantment' && object.revealed === false
+                            && object.ownerId === payload.playerId && object.sourceSpellCardId === payload.spellCardId;
+                    });
                 const segments: ActionLogSegment[] = [
                     ...(faceDown
                         ? [i18nSeg('actionLog.placeFaceDownEnchantment')]
@@ -247,7 +255,9 @@ export function formatMageWarsActionEntry({
             case MAGE_WARS_EVENTS.SPELL_COUNTERED: {
                 const payload = (event as MageWarsSpellCounteredEvent).payload;
                 pushEntry(entries, event.type, payload.spellOwnerId, entryTimestamp, [
-                    buildSpellCardSegment(payload.spellCardId),
+                    ...(getMageWarsSpellCardFromConfig(payload.spellCardId)?.spellType === '结界'
+                        ? [i18nSeg('actionLog.placeFaceDownEnchantment')]
+                        : [buildSpellCardSegment(payload.spellCardId)]),
                     i18nSeg('actionLog.spellCountered'),
                     buildSpellCardSegment(payload.responseCardId),
                 ], index);
@@ -355,7 +365,7 @@ export function formatMageWarsActionEntry({
                     i18nSeg('actionLog.spellTeleportResolved'),
                     buildSpellCardSegment(payload.spellCardId),
                     i18nSeg('actionLog.spellTeleportTarget', {
-                        targetId: payload.targetObjectId,
+                        targetId: payload.targetPlayerId ?? payload.targetObjectId ?? '',
                         from: zoneKey(payload.fromZoneId),
                         to: zoneKey(payload.toZoneId),
                         distance: payload.distance,

@@ -75,8 +75,8 @@ describe('mage-wars mage equipment', () => {
                 ringId: 3803,
                 mageId: MAGE_IDS.WARLOCK_APPRENTICE,
                 targetSpellId: 1800,
-                payloadManaCost: 5,
-                expectedManaCost: 4,
+                payloadManaCost: 3,
+                expectedManaCost: 2,
             },
         ] as const;
 
@@ -100,7 +100,7 @@ describe('mage-wars mage equipment', () => {
             const resolution = resolveMageWarsSpellCost(
                 entry.targetSpellId,
                 entry.payloadManaCost,
-                { core: state.core, playerId: '0' },
+                { core: state.core, playerId: '0', ...(entry.targetSpellId === 1800 ? { timing: 'reveal' as const } : {}) },
             );
 
             expect(resolution?.manaCost).toBe(entry.expectedManaCost);

@@ -21,6 +21,7 @@ it.each([false, true])('最后一人结束行动时才结算石化，明置特�
     core.turnOrder = playerIds;
     core.battlefield.miyama.playerIds = playerIds;
     for (const player of Object.values(core.players)) {
+        player.masterId = player.id === '0' ? 'm_waver' : player.id === '1' ? 'm_kirei' : 'm_shinji';
         player.locationId = 'miyama';
         player.mana = 12;
         player.hand = [{ id: `${player.id}-special`, definitionId: 'cardSurveil' }, { id: `${player.id}-strength`, definitionId: 'cardB1' }];

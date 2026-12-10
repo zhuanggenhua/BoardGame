@@ -18,6 +18,7 @@ import { registerCardPreviewGetter } from '../../components/game/registry/cardPr
 import { getMageWarsCardPreviewRef } from './ui/cardAtlas';
 import { ACTION_ALLOWLIST, UNDO_ALLOWLIST, formatMageWarsActionEntry } from './actionLog';
 import { createMageWarsInteractionSystem } from './domain/systems';
+import { createMageWarsEventVisibilitySystem } from './domain/visibility';
 import { createMageWarsTimingOpportunitySystemConfig } from './domain/timingOpportunities';
 import { prepareMageWarsTutorialMatch } from './tutorialStart';
 
@@ -35,6 +36,7 @@ const systems = [
     createCheatSystem<MageWarsCore>(),
     createTimingOpportunitySystem(MageWarsDomain, createMageWarsTimingOpportunitySystemConfig()),
     createMageWarsInteractionSystem(),
+    createMageWarsEventVisibilitySystem(),
 ];
 
 const standardEngineConfig = createGameEngine<MageWarsCore, MageWarsCommand, MageWarsEvent>({

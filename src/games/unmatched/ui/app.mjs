@@ -116,7 +116,59 @@ els.systemUndoBtn.onclick = () => callbacks.undo?.();
 const defeatVisuals = new Set();
 const presentationQueue = createPresentationQueue(async change => {
   if (disposed) return;
-  if (change.kind === 'defeat' && onlineSnapshot?.gameOver) renderCombatClash({ ...onlineSnapshot, combat: null });
+  if (change.kind === 'draw') {
+    // 等待权威快照完成渲染，再冻结实际牌堆和手牌位置。
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    if (disposed || !onlineSnapshot) return;
+    const self = change.playerId === onlineViewerId;
+    const player = onlineSnapshot.players.find(item => item.id === change.playerId);
+    const destination = self
+      ? [...els.handList.children].find(node => node.dataset.instanceId === change.cardId)
+      : [...els.opponentHud.querySelectorAll('.opp-cb-item')].find(node => node.style.visibility === 'hidden');
+    const playmat = root.querySelector('.playmat-root');
+    if (!player || !change.sourceBox || !destination || !playmat) return;
+    const from = change.sourceBox, to = destination.getBoundingClientRect(), area = playmat.getBoundingClientRect();
+    if (!from.width || !from.height || !to.width || !to.height || !area.width || !area.height) return;
+    const sx = playmat.clientWidth / area.width, sy = playmat.clientHeight / area.height;
+    const card = document.createElement('img');
+    card.className = 'authoritative-draw-card';
+    card.alt = '';
+    card.src = resolveHeroAssets(player.deckId).cardBack;
+    card.style.left = `${(from.left + from.width / 2 - area.left) * sx}px`;
+    card.style.top = `${(from.top + from.height / 2 - area.top) * sy}px`;
+    const targetWidth = to.width * sx, targetHeight = to.height * sy;
+    const flightScale = self ? 1 : Math.max(1, 90 / targetWidth);
+    card.style.width = `${targetWidth * flightScale}px`;
+    card.style.height = `${targetHeight * flightScale}px`;
+    playmat.append(card);
+    const dx = (to.left + to.width / 2 - from.left - from.width / 2) * sx;
+    const dy = (to.top + to.height / 2 - from.top - from.height / 2) * sy;
+    try {
+      await new Promise(resolve => {
+        let previous, elapsed = 0;
+        const tick = now => {
+          if (disposed) return resolve();
+          if (previous != null && root.dataset.paused !== 'true') elapsed += now - previous;
+          previous = now;
+          const progress = Math.min(1, elapsed / (600 / playbackSpeed()));
+          const eased = progress * progress * (3 - 2 * progress);
+          const arc = self ? 0 : Math.sin(Math.PI * eased);
+          const scale = self ? 1 : (1 + (flightScale - 1) * arc) / flightScale;
+          card.style.transform = `translate(-50%, -50%) translate(${dx * eased - arc * 120}px, ${dy * eased + arc * 80}px) scale(${scale})`;
+          if (progress >= 1) resolve(); else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      });
+    } finally { card.remove(); }
+    return;
+  }
+  if (change.kind === 'defeat') {
+    root.classList.add('defeat-presentation');
+    if (onlineSnapshot?.gameOver) renderCombatClash({ ...onlineSnapshot, combat: null });
+    // 先让战斗遮罩退场并实际绘制，再开始碎裂。
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    if (disposed) return;
+  }
   const target = change.defeatVisual?.node ?? (change.fighterId
     ? ([...els.boardSvg.querySelectorAll('[data-fighter-id]')].find(node => node.getAttribute('data-fighter-id') === String(change.fighterId)) ?? els.boardSvg)
     : change.kind === 'combat' ? els.combatClash : els.handList);
@@ -149,6 +201,18 @@ const presentationQueue = createPresentationQueue(async change => {
   }
   const effect = document.createElement('span');
   effect.className = `authoritative-fx authoritative-fx-${change.kind}`;
+  if (change.kind === 'defeat') {
+    const emblem = document.createElement('span');
+    emblem.className = 'defeat-emblem';
+    effect.append(emblem);
+    for (let i = 0; i < 8; i++) {
+      const fragment = document.createElement('span');
+      fragment.className = 'defeat-fragment';
+      fragment.style.setProperty('--fragment-angle', `${i * 45}deg`);
+      fragment.style.setProperty('--fragment-delay', `${i % 3 * 25}ms`);
+      effect.append(fragment);
+    }
+  }
   if (change.kind === 'damage' && target !== els.boardSvg) target.classList.add('fighter-impact');
   if (change.kind === 'defeat' && target !== els.boardSvg) target.classList.add('fighter-defeat');
   if (change.kind === 'damage') effect.textContent = `−${change.amount}`;
@@ -171,6 +235,7 @@ const presentationQueue = createPresentationQueue(async change => {
     requestAnimationFrame(tick);
   });
   effect.remove();
+  if (change.kind === 'defeat') root.classList.remove('defeat-presentation');
   target.classList.remove('fighter-impact', 'fighter-defeat');
   if (change.defeatVisual) {
     change.defeatVisual.wrapper.remove();
@@ -179,6 +244,8 @@ const presentationQueue = createPresentationQueue(async change => {
     retainLiveFighters(new Set([...visibleIds, ...[...defeatVisuals].map(visual => visual.fighterId)]));
   }
   if (change.kind === 'combat' && change.timing === 'resolved' && !onlineSnapshot?.combat) renderCombatClash(onlineSnapshot);
+}, change => {
+  if (change.kind === 'draw' && !disposed && onlineSnapshot) render(onlineSnapshot, { preserveBoard: true });
 });
 let frontEnd = null;
 let playmatMountPromise = null;
@@ -1322,7 +1389,8 @@ function renderOpponentCornerHud(player, snap) {
     const offset = (i - (player.handCount - 1) / 2) * fanSpacing;
     const angle = (i - (player.handCount - 1) / 2) * fanRotation;
     const arc = 90 * (1 - Math.cos(Math.atan(offset / 90)));
-    return `<img class="opp-cb-item" data-prefab="subView_CardBack_OpponentHand" style="--fan-x:${offset}px;--fan-y:${arc}px;--fan-angle:${angle}deg" src="${assets.hasNative ? sourceBack : assets.cardBack}" alt="" />`;
+    const pendingDraws = presentationQueue.drawsFor(player.id).length;
+    return `<img class="opp-cb-item" data-prefab="subView_CardBack_OpponentHand" style="--fan-x:${offset}px;--fan-y:${arc}px;--fan-angle:${angle}deg;${i >= player.handCount - pendingDraws ? 'visibility:hidden;' : ''}" src="${assets.hasNative ? sourceBack : assets.cardBack}" alt="" />`;
   }).join('');
   const skStr = sidekicks.length > 0 ? ` · ${t('ui.sidekickCount', { count: sidekicks.length })}` : '';
   const botTag = player.id === 'P2' && matchHasBot ? t('ui.bot') : playerName(player.id);
@@ -2171,6 +2239,7 @@ function render(snapshot = null, { preserveBoard = false } = {}) {
     const isSelected = uiState.selectedAttackOption?.cardId === card.id || uiState.discardSelectionIds.has(card.id);
 
     const cardEl = cardElement(card, { inHand: true, clickable: isClickable, selected: isSelected });
+    if (presentationQueue.drawsFor(activeHandPlayer.id).some(change => change.cardId === card.id)) cardEl.style.visibility = 'hidden';
     const dist = idx - mid;
     const deg = Math.max(-7, Math.min(7, dist * 1.45));
     const liftY = Math.min(15, dist ** 2 * 0.9);
@@ -2498,6 +2567,14 @@ return {
     const viewerChanged = onlineViewerId !== nextViewerId;
     onlineViewerId = nextViewerId;
     const visualChanges = fresh ? [] : presentationDelta(onlineSnapshot, snapshot).map(change => {
+      if (change.kind === 'draw') {
+        const self = change.playerId === nextViewerId;
+        const deckButton = self ? els.maneuverDeck.getBoundingClientRect() : null;
+        const source = deckButton?.width && deckButton.height
+          ? deckButton : (self ? els.selfHud : els.opponentHud).querySelector('[data-inspect]')?.getBoundingClientRect();
+        const sourceBox = source && { left: source.left, top: source.top, width: source.width, height: source.height };
+        return { ...change, sourceBox };
+      }
       if (change.kind !== 'defeat') return change;
       const node = [...els.boardSvg.querySelectorAll('[data-fighter-id]')]
         .find(item => item.getAttribute('data-fighter-id') === String(change.fighterId));
@@ -2520,8 +2597,8 @@ return {
     phase = core.phase;
     const deferResults = snapshot.gameOver && (deferGameResults || presentationQueue.hasCombatOrDefeat() || visualChanges.some(change => change.kind === 'combat' || change.kind === 'combatResolution' || change.kind === 'defeat'));
     deferGameResults = Boolean(deferResults);
-    render(snapshot);
     presentationQueue.enqueue(visualChanges);
+    render(snapshot);
     if (deferResults) void presentationQueue.whenIdle().then(() => {
       if (disposed || !onlineSnapshot?.gameOver) return;
       deferGameResults = false;

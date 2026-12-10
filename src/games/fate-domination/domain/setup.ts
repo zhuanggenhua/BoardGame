@@ -9,11 +9,18 @@ import { createInitialFateRuleState } from './mechanics';
 const implementedMasters = FATE_MASTERS.filter(master => master.implementationStatus === undefined);
 const implementedServants = FATE_SERVANTS.filter(servant => servant.implementationStatus === undefined);
 
-export const createFateAttackDeck = (playerId: PlayerId, servantId: string): CardInstance[] => {
+export const createFateAttackDeck = (playerId: PlayerId, servantId: string, masterId?: string): CardInstance[] => {
     const servant = FATE_SERVANTS.find((item) => item.id === servantId);
     const ids = servant?.deck?.length ? servant.deck : FATE_ATTACK_CARDS.filter((card) => card.basePower > 0).slice(0, 12).map((card) => card.id);
-    return ids.map((definitionId, index) => ({ id: `${playerId}:${definitionId}:${index}`, definitionId }));
+    return ids.map((printedId, index) => {
+        const definitionId = masterId === 'm_kiritsugu' && index === 0 ? 'Card_Origin' : printedId;
+        return { id: `${playerId}:${definitionId}:${index}`, definitionId };
+    });
 };
+
+export const createFateMercuryDeck = (playerId: PlayerId): CardInstance[] =>
+    ['Card_Volumen_Slash', 'Card_Volumen_Slash', 'Card_Volumen_Slash', 'Card_Volumen_Track', 'Card_Volumen_Track', 'Card_Volumen_Boil']
+        .map((definitionId, index) => ({ id: `${playerId}:mercury:${index}`, definitionId }));
 
 /** 只有完成选角的座位占用实体角色，开局预览身份不占用。 */
 export function fateIdentityTaken(core: FateDominationCore, playerId: PlayerId, kind: 'masterId' | 'servantId', identityId: string): boolean {
@@ -140,7 +147,10 @@ export function createInitialFateDominationCore(playerIds: PlayerId[], random: R
         return [playerId, createPlayer(playerId, index, aiMasters[aiIndex], aiServants[aiIndex])];
     }));
     for (const player of Object.values(players)) {
+        const initialMana = player.mana;
         player.mana = capFateMana(player.masterId, player.mana + situation.printedMana);
+        if (player.masterId === 'm_zouken') player.manaGainedThisRound = player.mana - initialMana;
+        if (player.masterId === 'm_kariya') player.nemesisPlayerId = normalizedPlayerIds[(normalizedPlayerIds.indexOf(player.id) + 1) % normalizedPlayerIds.length];
     }
     return {
         gameId: 'fate-domination',

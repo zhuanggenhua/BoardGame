@@ -16,6 +16,7 @@ import {
     resolveMageWarsMageEquipmentTraitText,
 } from './damageRules';
 import { MAGE_WARS_EVENTS } from './events';
+import { createMageWarsRevealWindowEvent } from './enchantmentRevealWindow';
 import { rollMageWarsAttackDice, summarizeMageWarsAttackDice } from './attackDice';
 import { STATUS_TOKEN_IDS, type ArenaZoneId, type StatusTokenId } from './ids';
 import type { MageWarsArenaObjectKind, MageWarsArenaObjectState, MageWarsCore, MageWarsEvent, MageWarsWallState } from './types';
@@ -28,7 +29,6 @@ import {
     isMageWarsHiddenEnchantmentArenaObject,
     isMageWarsAnimalArenaObject,
     isMageWarsBanishedArenaObject,
-    hasMageWarsSpellGrantedTrait,
     isMageWarsIntermittentJetSpell,
     isMageWarsFlyingArenaObject,
     isMageWarsLivingArenaObject,
@@ -50,6 +50,9 @@ import {
     parseMageWarsManaDrainDiceCount,
     parseMageWarsSpellAttackProfile,
     getMageWarsPlayerDefenseProfiles,
+    getMageWarsObjectDefenseProfiles,
+    isMageWarsObjectDefenseProfileReady,
+    isMageWarsDefenseDisabledByStatus,
     isMageWarsPlayerDefenseProfileReady,
     isMageWarsObjectDefenseProfileAutomatic,
     resolveMageWarsDamageTypeAdjustment,
@@ -76,12 +79,14 @@ import { getArenaObject, getArenaZone, removeArenaObject, resolveMageWarsWallEdg
 import { createMageWarsWallPassageDamageAvailableEvents } from './wallPassage';
 
 export interface MageWarsSpellAbilityContext extends AbilityContext {
+    cardOwnerId?: string;
     state: MatchState<MageWarsCore>;
     command: MageWarsCastSpellCommand;
     random: RandomFn;
     spell: MageWarsConfigSpellCard;
     manaCost: number;
     skipDefense?: boolean;
+    skipEnchantmentRevealWindow?: boolean;
 }
 
 export interface MageWarsSpellAbilityInput {
@@ -94,6 +99,7 @@ export interface MageWarsSpellAbilityInput {
     spell: MageWarsConfigSpellCard;
     manaCost: number;
     skipDefense?: boolean;
+    skipEnchantmentRevealWindow?: boolean;
 }
 
 export const mageWarsSpellAbilityExecutorRegistry = createAbilityExecutorRegistry<
@@ -342,20 +348,23 @@ function createSpellMageDefenseAvailableEvent(
     ctx: MageWarsSpellAbilityContext,
     target: MageWarsResolvedAttackTarget,
 ): MageWarsEvent | undefined {
-    if (ctx.skipDefense || !target.targetPlayerId || ctx.spell.attackOrTraitLine?.includes('无法回避')) return undefined;
-    const defender = ctx.state.core.players[target.targetPlayerId];
-    if (!defender) return undefined;
-    const profiles = getMageWarsPlayerDefenseProfiles(ctx.state.core, defender)
-        .filter((profile) => isMageWarsPlayerDefenseProfileReady(defender, profile));
+    if (ctx.skipDefense || ctx.spell.attackOrTraitLine?.includes('无法回避')) return undefined;
+    const defender = target.targetPlayerId ? ctx.state.core.players[target.targetPlayerId] : undefined;
+    const defenderObject = target.targetObjectId ? getArenaObject(ctx.state.core, target.targetObjectId) : undefined;
+    if (!defender && !defenderObject) return undefined;
+    const profiles = (defenderObject
+        ? getMageWarsObjectDefenseProfiles(defenderObject, ctx.state.core).filter((profile) => isMageWarsObjectDefenseProfileReady(defenderObject, profile))
+        : getMageWarsPlayerDefenseProfiles(ctx.state.core, defender!).filter((profile) => isMageWarsPlayerDefenseProfileReady(defender!, profile)))
+        .filter((profile) => !isMageWarsDefenseDisabledByStatus(defenderObject ?? defender!) || profile.ignoresStatus === true);
     if (profiles.length === 0) return undefined;
     const requiredDefenseProfile = profiles.find(isMageWarsObjectDefenseProfileAutomatic);
     const availableProfiles = requiredDefenseProfile ? [requiredDefenseProfile] : profiles;
     return {
         type: MAGE_WARS_EVENTS.DEFENSE_AVAILABLE,
         payload: {
-            ownerId: defender.id,
+            ownerId: defenderObject?.ownerId ?? defender!.id,
             attackerId: ctx.ownerId,
-            defenderId: defender.id,
+            ...(defenderObject ? { defenderObjectId: defenderObject.id } : { defenderId: defender!.id }),
             incomingAttackProfileId: `spell-${ctx.spell.spellCardId}`,
             defenseProfileIds: availableProfiles.map((profile) => profile.id),
             ...(requiredDefenseProfile ? { requiredDefenseProfileId: requiredDefenseProfile.id } : {}),
@@ -364,6 +373,7 @@ function createSpellMageDefenseAvailableEvent(
             allowCounterstrikeOpportunity: false,
             removeGuardAfterMelee: false,
             spellCardId: ctx.spell.spellCardId,
+            spellPayload: ctx.command.payload,
         },
         sourceCommandType: ctx.command.type,
         timestamp: ctx.timestamp,
@@ -372,6 +382,13 @@ function createSpellMageDefenseAvailableEvent(
 
 function createArenaObjectInstanceId(ctx: MageWarsSpellAbilityContext): string {
     return createArenaObjectInstanceIdForSpell(ctx, ctx.spell.spellCardId);
+}
+
+function createHiddenEnchantmentInstanceId(ctx: MageWarsSpellAbilityContext): string {
+    const prefix = `mwobj-${normalizeObjectIdPart(ctx.ownerId)}-hidden`;
+    let sequence = ctx.state.core.nextObjectSequence ?? 1;
+    while (ctx.state.core.objects[`${prefix}-${sequence}`]) sequence += 1;
+    return `${prefix}-${sequence}`;
 }
 
 function createArenaObjectInstanceIdForSpell(
@@ -605,36 +622,6 @@ function executeEquipmentSpell(ctx: MageWarsSpellAbilityContext): AbilityResult<
     };
 }
 
-function buildVisibleEnchantmentObject(
-    ctx: MageWarsSpellAbilityContext,
-    targetZoneId: MageWarsArenaObjectState['zoneId'],
-    anchor: Pick<MageWarsArenaObjectState, 'anchoredToObjectId'> | Pick<MageWarsArenaObjectState, 'anchoredToZoneId'>,
-): MageWarsArenaObjectState {
-    return {
-        id: createArenaObjectInstanceId(ctx),
-        kind: 'enchantment',
-        ownerId: ctx.ownerId,
-        sourceSpellCardId: ctx.spell.spellCardId,
-        sourceObjectId: ctx.spell.objectId,
-        ...(ctx.spell.combatProfiles ? { combatProfilesSource: 'config' as const } : {}),
-        ...(ctx.spell.combatTraits ? { combatTraitsSource: 'config' as const } : {}),
-        name: ctx.spell.name,
-        zoneId: targetZoneId,
-        life: 1,
-        damage: 0,
-        armor: 0,
-        actionReady: false,
-        guarding: false,
-        statusTokens: {},
-        typeLine: ctx.spell.typeLine,
-        schoolLine: ctx.spell.schoolLine,
-        attackOrTraitLine: ctx.spell.attackOrTraitLine,
-        rulesText: ctx.spell.rulesText,
-        revealed: true,
-        ...anchor,
-    };
-}
-
 function buildHiddenResponseEnchantmentObject(ctx: MageWarsSpellAbilityContext): MageWarsArenaObjectState | undefined {
     const targetObject = ctx.command.payload.targetObjectId
         ? getArenaObject(ctx.state.core, ctx.command.payload.targetObjectId)
@@ -647,7 +634,7 @@ function buildHiddenResponseEnchantmentObject(ctx: MageWarsSpellAbilityContext):
     if (!targetZoneId) return undefined;
 
     return {
-        id: createArenaObjectInstanceId(ctx),
+        id: createHiddenEnchantmentInstanceId(ctx),
         kind: 'enchantment',
         ownerId: ctx.ownerId,
         sourceSpellCardId: ctx.spell.spellCardId,
@@ -673,15 +660,18 @@ function buildHiddenEnchantmentObject(ctx: MageWarsSpellAbilityContext): MageWar
     const targetObject = ctx.command.payload.targetObjectId
         ? getArenaObject(ctx.state.core, ctx.command.payload.targetObjectId)
         : undefined;
-    const targetZoneId = ctx.command.payload.targetZoneId ?? targetObject?.zoneId;
+    const targetPlayer = ctx.command.payload.targetPlayerId ? ctx.state.core.players[ctx.command.payload.targetPlayerId] : undefined;
+    const targetZoneId = ctx.command.payload.targetZoneId ?? targetObject?.zoneId ?? targetPlayer?.mageZoneId;
     if (!targetZoneId) return undefined;
 
     return {
-        id: createArenaObjectInstanceId(ctx),
+        id: createHiddenEnchantmentInstanceId(ctx),
         kind: 'enchantment',
         ownerId: ctx.ownerId,
         sourceSpellCardId: ctx.spell.spellCardId,
         sourceObjectId: ctx.spell.objectId,
+        ...(ctx.spell.combatProfiles ? { combatProfilesSource: 'config' as const } : {}),
+        ...(ctx.spell.combatTraits ? { combatTraitsSource: 'config' as const } : {}),
         name: ctx.spell.name,
         zoneId: targetZoneId,
         life: 1,
@@ -695,7 +685,7 @@ function buildHiddenEnchantmentObject(ctx: MageWarsSpellAbilityContext): MageWar
         attackOrTraitLine: ctx.spell.attackOrTraitLine,
         rulesText: ctx.spell.rulesText,
         revealed: false,
-        ...(targetObject ? { anchoredToObjectId: targetObject.id } : { anchoredToZoneId: targetZoneId }),
+        ...(targetObject ? { anchoredToObjectId: targetObject.id } : targetPlayer ? { anchoredToPlayerId: targetPlayer.id } : { anchoredToZoneId: targetZoneId }),
     };
 }
 
@@ -728,54 +718,11 @@ function executeHiddenEnchantmentSpell(ctx: MageWarsSpellAbilityContext): Abilit
 }
 
 function executeVisibleAreaEnchantmentSpell(ctx: MageWarsSpellAbilityContext): AbilityResult<MageWarsEvent> {
-    const targetZoneId = ctx.command.payload.targetZoneId;
-    if (!targetZoneId) return { events: [] };
-
-    const object = buildVisibleEnchantmentObject(ctx, targetZoneId, { anchoredToZoneId: targetZoneId });
-
-    return {
-        events: [{
-            type: MAGE_WARS_EVENTS.ARENA_OBJECT_SUMMONED,
-            payload: { object },
-            sourceCommandType: ctx.command.type,
-            timestamp: ctx.timestamp,
-        }],
-    };
+    return executeHiddenEnchantmentSpell(ctx);
 }
 
 function executeVisibleObjectEnchantmentSpell(ctx: MageWarsSpellAbilityContext): AbilityResult<MageWarsEvent> {
-    const targetObjectId = ctx.command.payload.targetObjectId;
-    if (!targetObjectId) return { events: [] };
-
-    const targetObject = getArenaObject(ctx.state.core, targetObjectId);
-    if (!targetObject) return { events: [] };
-
-    const object = buildVisibleEnchantmentObject(ctx, targetObject.zoneId, { anchoredToObjectId: targetObject.id });
-    const restraintEvent: MageWarsEvent[] = hasMageWarsSpellGrantedTrait(ctx.spell, 'restrained')
-        ? [{
-            type: MAGE_WARS_EVENTS.ARENA_OBJECT_RESTRAINED,
-            payload: {
-                objectId: targetObjectId,
-                restrainedByObjectId: object.id,
-                sourceAbilityId: ctx.sourceId,
-                spellCardId: ctx.spell.spellCardId,
-            },
-            sourceCommandType: ctx.command.type,
-            timestamp: ctx.timestamp,
-        }]
-        : [];
-
-    return {
-        events: [
-            {
-                type: MAGE_WARS_EVENTS.ARENA_OBJECT_SUMMONED,
-                payload: { object },
-                sourceCommandType: ctx.command.type,
-                timestamp: ctx.timestamp,
-            },
-            ...restraintEvent,
-        ],
-    };
+    return executeHiddenEnchantmentSpell(ctx);
 }
 
 function resolveAttackTargets(ctx: MageWarsSpellAbilityContext): MageWarsResolvedAttackTarget[] {
@@ -1679,6 +1626,18 @@ function executeAttackSpell(ctx: MageWarsSpellAbilityContext): AbilityResult<Mag
 
     const events: MageWarsEvent[] = [];
     const targets = resolveAttackTargets(ctx);
+    if (!ctx.skipEnchantmentRevealWindow && !ctx.skipDefense) {
+        const casterObject = ctx.command.payload.casterObjectId ? ctx.state.core.objects[ctx.command.payload.casterObjectId] : undefined;
+        const caster = ctx.state.core.players[ctx.ownerId];
+        const window = createMageWarsRevealWindowEvent(ctx.state, {
+            continuation: { kind: 'spell-ability', command: ctx.command, ownerId: ctx.ownerId, cardOwnerId: ctx.cardOwnerId, manaCost: ctx.manaCost, timestamp: ctx.timestamp },
+            objectIds: [casterObject?.id, ...targets.map((target) => target.targetObjectId)].filter((id): id is string => Boolean(id)),
+            playerIds: [casterObject ? undefined : ctx.ownerId, ...targets.map((target) => target.targetPlayerId)].filter((id): id is string => Boolean(id)),
+            zoneIds: [casterObject?.zoneId ?? caster?.mageZoneId, ...targets.map((target) => target.zoneId)].filter((id): id is NonNullable<typeof id> => Boolean(id)),
+            passedObjectIds: [],
+        });
+        if (window) return { events: [window] };
+    }
 
     for (const target of targets) {
         const sourceAbilityId = ctx.sourceId;
@@ -1862,8 +1821,10 @@ export interface MageWarsSpellAttackAfterDefenseParams {
     timestamp: number;
     random: RandomFn;
     attackerId: string;
-    defenderId: string;
+    defenderId?: string;
+    defenderObjectId?: string;
     spellCardId: number;
+    spellPayload?: MageWarsCastSpellCommand['payload'];
 }
 
 export function resolveMageWarsSpellAttackAfterDefense(
@@ -1875,10 +1836,10 @@ export function resolveMageWarsSpellAttackAfterDefense(
         type: MAGE_WARS_COMMANDS.CAST_SPELL,
         playerId: params.attackerId,
         timestamp: params.timestamp,
-        payload: {
+        payload: params.spellPayload ?? {
             spellCardId: params.spellCardId,
             manaCost: spell.manaCost ?? 0,
-            targetPlayerId: params.defenderId,
+            ...(params.defenderObjectId ? { targetObjectId: params.defenderObjectId } : { targetPlayerId: params.defenderId }),
         },
     };
     return executeMageWarsSpellAbility({
@@ -1889,6 +1850,7 @@ export function resolveMageWarsSpellAttackAfterDefense(
         random: params.random,
         spell,
         manaCost: spell.manaCost ?? 0,
+        skipEnchantmentRevealWindow: true,
         skipDefense: true,
     });
 }

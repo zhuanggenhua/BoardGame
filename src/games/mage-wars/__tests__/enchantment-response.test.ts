@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { applyPlayerViewToState } from '../../../engine/ai/playerView';
+import { stripStateForTransport } from '../../../engine/transport/stateProjection';
 import {
     buildAiLegalActionsFromInteractionDecision,
     type AiDecisionDescriptor,
@@ -225,6 +227,121 @@ function responseCommand(
 }
 
 describe('mage-wars enchantment response windows', () => {
+    it('offers only discard when reveal and redirect difference exceed available mana', () => {
+        const base = setupState('creatureAction');
+        const familiar = makeFamiliar('redirect-poor-familiar', '0', ARENA_ZONE_IDS.A2);
+        const target = makeCreature('redirect-poor-target', '1', ARENA_ZONE_IDS.A2);
+        const response = makeHiddenResponse('redirect-poor-response', '1', target.zoneId, target.id, 1905);
+        const state = withWizardSpellbook({ ...base, core: addObject(addObject(addObject(base.core, familiar), target), response) });
+        state.core.players['1'].mana = 6;
+        const cast = runCommand(state, { type: MAGE_WARS_COMMANDS.CAST_SPELL, playerId: '0', payload: {
+            casterObjectId: familiar.id, spellCardId: 3411, manaCost: 4, targetObjectId: target.id,
+        } });
+        expect(cast.success).toBe(true);
+        const prompt = getCurrentPrompt(cast.state);
+        const aiActions = buildAiLegalActionsFromInteractionDecision(prompt!.data.ai!.decisions![0] as AiDecisionDescriptor);
+        expect(aiActions.map((action) => (action.commands[0]?.payload as { optionId?: string }).optionId)).toEqual(['decline-payment']);
+        const declined = runCommand(cast.state, responseCommand(cast.state, { optionId: 'decline-payment' }));
+        expect(declined.success).toBe(true);
+        expect(declined.state.core.players['1'].mana).toBe(6);
+        expect(declined.state.core.objects[target.id].statusTokens.sleep).toBe(1);
+        expect(declined.state.core.objects[familiar.id].statusTokens.sleep).toBeUndefined();
+    });
+    it('uses the arcane ring once for the 1905 reveal', () => {
+        const base = setupState('initiativeQuickcast');
+        const core = withPlayerInZone(base.core, '1', base.core.players['0'].mageZoneId);
+        const target = makeCreature('redirect-ring-target', '1', core.players['1'].mageZoneId);
+        const response = makeHiddenResponse('redirect-ring-response', '1', target.zoneId, target.id, 1905);
+        const ring: MageWarsArenaObjectState = { ...makeCreature('redirect-ring', '1', target.zoneId),
+            kind: 'equipment', sourceSpellCardId: 3713, sourceObjectId: 'spell-card-3713', anchoredToPlayerId: '1' };
+        const state = withPreparedSpell({ ...base, core: addObject(addObject(addObject(core, target), response), ring) }, 1825);
+        const cast = runCommand(state, { type: MAGE_WARS_COMMANDS.CAST_SPELL, playerId: '0',
+            payload: { spellCardId: 1825, manaCost: 2, targetObjectId: target.id } });
+        expect(cast.success).toBe(true);
+        const result = runCommand(cast.state, responseCommand(cast.state, { optionId: 'redirect' }));
+        expect(result.success).toBe(true);
+        expect(result.events).toEqual(expect.arrayContaining([
+            expect.objectContaining({ type: MAGE_WARS_EVENTS.MANA_SPENT,
+                payload: expect.objectContaining({ spellCardId: 1905, amount: 4 }) }),
+            expect.objectContaining({ type: MAGE_WARS_EVENTS.SPELL_COST_REDUCTION_USED,
+                payload: expect.objectContaining({ sourceObjectId: ring.id, sourceAbilityId: 'mw.equipment.3713.spell-cost-reduction' }) }),
+        ]));
+        expect(result.state.core.objects[ring.id].abilityUseRoundNumbers?.['mw.equipment.3713.spell-cost-reduction']).toBe(core.turnNumber);
+    });
+    it.each([0, 10])('1905 can decline its reveal cost with %i mana and the original spell resolves', (mana) => {
+        const base = setupState('initiativeQuickcast');
+        const core = withPlayerInZone(base.core, '1', base.core.players['0'].mageZoneId);
+        const target = makeCreature('redirect-decline-target', '1', core.players['1'].mageZoneId);
+        const response = makeHiddenResponse('redirect-decline', '1', target.zoneId, target.id, 1905);
+        const withObjects = addObject(addObject(core, target), response);
+        const state = withPreparedSpell({ ...base, core: { ...withObjects, players: {
+            ...withObjects.players, '1': { ...withObjects.players['1'], mana },
+        } } }, 1825);
+        const cast = runCommand(state, { type: MAGE_WARS_COMMANDS.CAST_SPELL, playerId: '0',
+            payload: { spellCardId: 1825, manaCost: 2, targetObjectId: target.id } });
+        expect(cast.success).toBe(true);
+        const result = runCommand(cast.state, responseCommand(cast.state, { optionId: 'decline-payment' }));
+        expect(result.success).toBe(true);
+        expect(result.state.core.players['1'].mana).toBe(mana);
+        expect(result.state.core.players['1'].discardSpellCardIds).toEqual([1905]);
+        expect(result.state.core.objects[response.id]).toBeUndefined();
+        expect(result.events.some((event) => event.type === MAGE_WARS_EVENTS.SPELL_REDIRECTED)).toBe(false);
+        expect(Object.values(result.state.core.objects)).toEqual(expect.arrayContaining([
+            expect.objectContaining({ sourceSpellCardId: 1825, anchoredToObjectId: target.id }),
+        ]));
+    });
+    it.each(['creature', 'mage'] as const)('redirects a hidden enchantment targeting a %s using its casting cost', (targetKind) => {
+        const base = setupState('initiativeQuickcast');
+        const core = withPlayerInZone(base.core, '1', base.core.players['0'].mageZoneId);
+        const target = makeCreature('redirect-hidden-target', '1', core.players['1'].mageZoneId);
+        const response = makeHiddenResponse('redirect-hidden-cast', '1', target.zoneId, targetKind === 'creature' ? target.id : undefined, 1905, '1');
+        const state = withPreparedSpell({ ...base, core: addObject(addObject(core, target), response) }, 1825);
+        const cast = runCommand(state, {
+            type: MAGE_WARS_COMMANDS.CAST_SPELL,
+            playerId: '0',
+            payload: { spellCardId: 1825, manaCost: 2, ...(targetKind === 'creature' ? { targetObjectId: target.id } : { targetPlayerId: '1' }) },
+        });
+        expect(cast.success).toBe(true);
+        expect(cast.state.sys.responseWindow.current?.windowType).toBe('spell-redirect');
+        const result = runCommand(cast.state, responseCommand(cast.state, { optionId: 'redirect' }));
+        expect(result.success).toBe(true);
+        expect(result.events).toEqual(expect.arrayContaining([
+            expect.objectContaining({
+                type: MAGE_WARS_EVENTS.SPELL_REDIRECTED,
+                payload: expect.objectContaining({ spellCardId: 1825, originalManaCost: 2, newManaCost: 2, manaDifference: 0 }),
+            }),
+        ]));
+    });
+    it('places Doom face down for its casting cost', () => {
+        const base = setupState('initiativeQuickcast');
+        const inRange = withPlayerInZone(base.core, '1', base.core.players['0'].mageZoneId);
+        const spellbookEntries = createWarlockSpellbookEntriesWith(1825);
+        const state = {
+            ...base,
+            core: {
+                ...inRange,
+                players: {
+                    ...inRange.players,
+                    '1': {
+                        ...inRange.players['1'], mageId: MAGE_IDS.WARLOCK_APPRENTICE,
+                        spellbookEntries, spellbookCount: countSpellbookEntries(spellbookEntries),
+                        mana: 5, preparedSpellCardIds: [1825], preparedSpellSlots: 1,
+                    },
+                },
+            },
+        };
+        const beforePlacement = runCommand(state, { type: FLOW_COMMANDS.ADVANCE_PHASE, playerId: '0', payload: {} });
+        expect(beforePlacement.success).toBe(true);
+        const placed = runCommand(beforePlacement.state, {
+            type: MAGE_WARS_COMMANDS.CAST_SPELL, playerId: '1',
+            payload: { spellCardId: 1825, manaCost: 2, targetPlayerId: '0' },
+        });
+        expect(placed.success).toBe(true);
+        expect(placed.state.core.players['1'].mana).toBe(3);
+        expect(Object.values(placed.state.core.objects)).toEqual(expect.arrayContaining([
+            expect.objectContaining({ sourceSpellCardId: 1825, revealed: false, anchoredToPlayerId: '0' }),
+        ]));
+    });
     it.each([
         { mana: 4, optionId: 'reveal', countered: true, remainingMana: 0 },
         { mana: 2, optionId: 'reveal', countered: false, remainingMana: 0 },
@@ -251,6 +368,8 @@ describe('mage-wars enchantment response windows', () => {
             payload: { spellCardId: 1901, manaCost: 2, targetObjectId: target.id },
         });
         expect(placed.success).toBe(true);
+        const opponentView = applyPlayerViewToState(engineConfig, placed.state, '0');
+        expect(JSON.stringify(opponentView.sys.eventStream.entries)).not.toContain('1901');
         expect(placed.state.core.players['1'].mana).toBe(mana - 2);
         const placementLog = placed.state.sys.actionLog.entries.find((entry) => entry.kind === MAGE_WARS_EVENTS.SPELL_CAST_RESOLVED);
         expect(placementLog?.segments).toContainEqual(expect.objectContaining({ key: 'actionLog.placeFaceDownEnchantment' }));
@@ -263,21 +382,29 @@ describe('mage-wars enchantment response windows', () => {
         const attacked = runCommand(beforeAttack.state, {
             type: MAGE_WARS_COMMANDS.CAST_SPELL,
             playerId: '0',
-            payload: { spellCardId: 1800, manaCost: 5, targetObjectId: target.id },
+            payload: { spellCardId: 1800, manaCost: 2, targetObjectId: target.id },
         });
         expect(attacked.success).toBe(true);
+        const attackerView = stripStateForTransport(applyPlayerViewToState(engineConfig, attacked.state, '0')) as MatchState<MageWarsCore>;
+        const leaks: string[] = [];
+        const scan = (value: unknown, path: string) => {
+            if (value && typeof value === 'object') Object.entries(value).forEach(([key, child]) => scan(child, `${path}.${key}`));
+            else if (String(value).includes('1901')) leaks.push(path);
+        };
+        scan(attackerView.sys, 'sys');
+        expect(leaks).toEqual([]);
         const resolved = runCommand(attacked.state, responseCommand(attacked.state, { optionId }));
         expect(resolved.success).toBe(true);
         expect(resolved.state.core.objects[response!.id]).toBeUndefined();
         expect(resolved.state.core.players['1'].mana).toBe(remainingMana);
         expect(resolved.state.core.players['1'].discardSpellCardIds).toEqual([1901]);
-        expect(resolved.state.core.players['0'].mana).toBe(15);
+        expect(resolved.state.core.players['0'].mana).toBe(18);
         expect(resolved.events.some((event) => event.type === MAGE_WARS_EVENTS.SPELL_COUNTERED)).toBe(countered);
         const counterLogs = resolved.state.sys.actionLog.entries.filter((entry) => entry.kind === MAGE_WARS_EVENTS.SPELL_COUNTERED);
         expect(counterLogs).toHaveLength(countered ? 1 : 0);
         if (countered) {
             expect(counterLogs[0].segments).toEqual([
-                expect.objectContaining({ type: 'card', cardId: '1800' }),
+                expect.objectContaining({ key: 'actionLog.placeFaceDownEnchantment' }),
                 expect.objectContaining({ key: 'actionLog.spellCountered' }),
                 expect.objectContaining({ type: 'card', cardId: '1901' }),
             ]);
@@ -285,7 +412,7 @@ describe('mage-wars enchantment response windows', () => {
         expect(Object.values(resolved.state.core.objects).some((object) => object.sourceSpellCardId === 1800)).toBe(!countered);
     });
 
-    it('1812 teleports its attached creature to the selected arena zone and destroys itself', () => {
+    it('1812 prevents a targeted spell from resolving after teleporting its target out of range', () => {
         let state = setupState('initiativeQuickcast');
         const target = makeCreature('interference-target-creature', '1', ARENA_ZONE_IDS.A2);
         const response = makeHiddenResponse(
@@ -303,29 +430,26 @@ describe('mage-wars enchantment response windows', () => {
         const blockedCast = runCommand(state, {
             type: MAGE_WARS_COMMANDS.CAST_SPELL,
             playerId: '0',
-            payload: { spellCardId: 1800, manaCost: 5, targetObjectId: target.id },
+            payload: { spellCardId: 1800, manaCost: 2, targetObjectId: target.id },
         });
+        const reveal = runCommand(blockedCast.state, responseCommand(blockedCast.state, { optionId: 'reveal' }));
+        expect(reveal.success, reveal.error).toBe(true);
+        expect(reveal.events.some((event) => event.type === MAGE_WARS_EVENTS.SPELL_CAST_RESOLVED)).toBe(false);
         const resolved = runCommand(
-            blockedCast.state,
-            responseCommand(blockedCast.state, { optionId: `teleport:${ARENA_ZONE_IDS.D3}` }),
+            reveal.state,
+            responseCommand(reveal.state, { optionId: `teleport:${ARENA_ZONE_IDS.D3}` }),
         );
         expect(blockedCast.success).toBe(true);
         expect(resolved.success).toBe(true);
         expect(resolved.events.map((event) => event.type)).toEqual(expect.arrayContaining([
             MAGE_WARS_EVENTS.SPELL_TELEPORT_RESOLVED,
             MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED,
-            MAGE_WARS_EVENTS.SPELL_CAST_RESOLVED,
         ]));
         expect(resolved.events.map((event) => event.type)).not.toContain(MAGE_WARS_EVENTS.SPELL_COUNTERED);
         expect(resolved.state.core.objects[target.id]?.zoneId).toBe(ARENA_ZONE_IDS.D3);
         expect(resolved.state.core.objects[response.id]).toBeUndefined();
-        expect(Object.values(resolved.state.core.objects)).toEqual(expect.arrayContaining([
-            expect.objectContaining({
-                kind: 'enchantment',
-                sourceSpellCardId: 1800,
-                anchoredToObjectId: target.id,
-            }),
-        ]));
+        expect(resolved.events.some((event) => event.type === MAGE_WARS_EVENTS.SPELL_CAST_RESOLVED)).toBe(false);
+        expect(Object.values(resolved.state.core.objects).some((object) => object.sourceSpellCardId === 1800)).toBe(false);
     });
 
     it('1901 counters an opponent enchantment target and cannot be passed', () => {
@@ -345,17 +469,31 @@ describe('mage-wars enchantment response windows', () => {
         const blockedCast = runCommand(state, {
             type: MAGE_WARS_COMMANDS.CAST_SPELL,
             playerId: '0',
-            payload: { spellCardId: 1800, manaCost: 5, targetObjectId: target.id },
+            payload: { spellCardId: 1800, manaCost: 2, targetObjectId: target.id },
         });
 
         expect(blockedCast.success).toBe(true);
         expect(blockedCast.events.map((event) => event.type)).toContain(MAGE_WARS_EVENTS.ENCHANTMENT_RESPONSE_REQUIRED);
         expect(blockedCast.events.map((event) => event.type)).not.toContain(MAGE_WARS_EVENTS.SPELL_CAST_RESOLVED);
         expect(blockedCast.state.core.players['0']).toMatchObject({
-            mana: 15,
+            mana: 18,
             preparedSpellCardIds: [],
             discardSpellCardIds: [],
         });
+        for (const viewer of ['0', null]) {
+            const projected = stripStateForTransport(applyPlayerViewToState(engineConfig, blockedCast.state, viewer)) as MatchState<MageWarsCore>;
+            const visible = JSON.stringify({ interaction: projected.sys.interaction, eventStream: projected.sys.eventStream,
+                resolution: projected.sys.resolution, actionLog: projected.sys.actionLog, responseWindow: projected.sys.responseWindow });
+            expect(visible).not.toContain('1901');
+            expect(visible).not.toContain(response.name);
+        }
+        for (const viewer of ['1', null]) {
+            const projected = stripStateForTransport(applyPlayerViewToState(engineConfig, blockedCast.state, viewer)) as MatchState<MageWarsCore>;
+            const visible = JSON.stringify({ interaction: projected.sys.interaction, eventStream: projected.sys.eventStream,
+                resolution: projected.sys.resolution, actionLog: projected.sys.actionLog, responseWindow: projected.sys.responseWindow });
+            expect(visible).not.toContain('1800');
+            expect(visible).not.toContain(getMageWarsSpellCardFromConfig(1800)!.name);
+        }
         const responseWindow = blockedCast.state.sys.responseWindow.current;
         expect(responseWindow?.requiredInteractionId).toBeDefined();
         const interaction = blockedCast.state.sys.interaction.current;
@@ -435,7 +573,7 @@ describe('mage-wars enchantment response windows', () => {
         expect(consumeAvailableIndex).toBeLessThan(sourceDefeatedIndex);
         expect(resolved.state.core.objects[response.id]).toBeUndefined();
         expect(resolved.state.core.players['0']).toMatchObject({
-            mana: 15,
+            mana: 18,
             preparedSpellCardIds: [],
             discardSpellCardIds: [1800],
         });
@@ -492,7 +630,7 @@ describe('mage-wars enchantment response windows', () => {
         const blockedCast = runCommand(state, {
             type: MAGE_WARS_COMMANDS.CAST_SPELL,
             playerId: '0',
-            payload: { spellCardId: 1800, manaCost: 5, targetObjectId: target.id },
+            payload: { spellCardId: 1800, manaCost: 2, targetObjectId: target.id },
         });
         expect(blockedCast.success).toBe(true);
 
@@ -533,7 +671,7 @@ describe('mage-wars enchantment response windows', () => {
         const blockedCast = runCommand(state, {
             type: MAGE_WARS_COMMANDS.CAST_SPELL,
             playerId: '0',
-            payload: { spellCardId: 1800, manaCost: 5, targetObjectId: target.id },
+            payload: { spellCardId: 1800, manaCost: 2, targetObjectId: target.id },
         });
         expect(blockedCast.success).toBe(true);
 
@@ -580,7 +718,7 @@ describe('mage-wars enchantment response windows', () => {
         const blockedCast = runCommand(state, {
             type: MAGE_WARS_COMMANDS.CAST_SPELL,
             playerId: '0',
-            payload: { spellCardId: 1800, manaCost: 5, targetObjectId: target.id },
+            payload: { spellCardId: 1800, manaCost: 2, targetObjectId: target.id },
         });
         expect(blockedCast.success).toBe(true);
 
@@ -617,7 +755,7 @@ describe('mage-wars enchantment response windows', () => {
         const cast = runCommand(state, {
             type: MAGE_WARS_COMMANDS.CAST_SPELL,
             playerId: '0',
-            payload: { spellCardId: 1800, manaCost: 5, targetObjectId: target.id },
+            payload: { spellCardId: 1800, manaCost: 2, targetObjectId: target.id },
         });
 
         expect(cast.success).toBe(true);
@@ -645,7 +783,7 @@ describe('mage-wars enchantment response windows', () => {
         const blockedCast = runCommand(state, {
             type: MAGE_WARS_COMMANDS.CAST_SPELL,
             playerId: '0',
-            payload: { spellCardId: 1800, manaCost: 5, targetObjectId: target.id },
+            payload: { spellCardId: 1800, manaCost: 2, targetObjectId: target.id },
         });
 
         expect(blockedCast.success).toBe(true);
@@ -655,7 +793,7 @@ describe('mage-wars enchantment response windows', () => {
         ]));
         expect(blockedCast.events.map((event) => event.type)).not.toContain(MAGE_WARS_EVENTS.SPELL_CAST_RESOLVED);
         expect(blockedCast.state.core.players['0']).toMatchObject({
-            mana: 15,
+            mana: 18,
             preparedSpellCardIds: [],
             discardSpellCardIds: [],
         });
@@ -673,7 +811,38 @@ describe('mage-wars enchantment response windows', () => {
             discardSpellCardIds: [],
         });
         expect(resolved.state.core.players['1'].discardSpellCardIds).toEqual([1825]);
+        expect(resolved.state.core.players['1'].mana).toBe(blockedCast.state.core.players['1'].mana - 1);
         expect(resolved.state.core.objects[response.id]).toBeUndefined();
+    });
+
+    it.each([
+        { mana: 0, optionId: 'reveal' },
+        { mana: 1, optionId: 'decline-payment' },
+    ])('1825 is destroyed without countering when reveal is unpaid', ({ mana, optionId }) => {
+        let state = setupState('initiativeQuickcast');
+        const target = makeCreature('target-for-unpaid-doom', '1', ARENA_ZONE_IDS.A2);
+        const response = makeHiddenResponse('unpaid-doom', '1', state.core.players['0'].mageZoneId, undefined, 1825, '0');
+        state = withPreparedSpell({
+            ...state,
+            core: {
+                ...addObject(addObject(state.core, target), response),
+                players: { ...state.core.players, '1': { ...state.core.players['1'], mana } },
+            },
+        }, 1800);
+        const blockedCast = runCommand(state, {
+            type: MAGE_WARS_COMMANDS.CAST_SPELL,
+            playerId: '0',
+            payload: { spellCardId: 1800, manaCost: 2, targetObjectId: target.id },
+        });
+        expect(blockedCast.success).toBe(true);
+        const resolved = runCommand(blockedCast.state, responseCommand(blockedCast.state, { optionId }));
+        expect(resolved.success).toBe(true);
+        expect(resolved.events.some((event) => event.type === MAGE_WARS_EVENTS.SPELL_COUNTERED)).toBe(false);
+        expect(resolved.state.core.objects[response.id]).toBeUndefined();
+        expect(resolved.state.core.players['1'].mana).toBe(mana);
+        expect(Object.values(resolved.state.core.objects)).toEqual(expect.arrayContaining([
+            expect.objectContaining({ sourceSpellCardId: 1800, anchoredToObjectId: target.id }),
+        ]));
     });
 
     it('1825 attached to a mage does not trigger for a standard spell', () => {
@@ -777,6 +946,10 @@ describe('mage-wars enchantment response windows', () => {
         expect(resolved.success).toBe(true);
         expect(resolved.events).toEqual(expect.arrayContaining([
             expect.objectContaining({
+                type: MAGE_WARS_EVENTS.MANA_SPENT,
+                payload: expect.objectContaining({ playerId: '1', spellCardId: 1905, amount: 5, sourceAbilityId: 'mw.spell.1905.reveal' }),
+            }),
+            expect.objectContaining({
                 type: MAGE_WARS_EVENTS.SPELL_REDIRECTED,
                 payload: expect.objectContaining({
                     responseCardId: 1905,
@@ -825,7 +998,7 @@ describe('mage-wars enchantment response windows', () => {
         ]));
         expect(resolved.events.map((event) => event.type)).not.toContain(MAGE_WARS_EVENTS.SPELL_COUNTERED);
         expect(resolved.state.core.players['0'].mana).toBe(19);
-        expect(resolved.state.core.players['1'].mana).toBe(18);
+        expect(resolved.state.core.players['1'].mana).toBe(13);
         expect(resolved.state.core.objects[familiar.id]?.statusTokens.sleep).toBe(1);
         expect(resolved.state.core.objects[target.id]?.statusTokens.sleep).toBeUndefined();
         expect(resolved.state.core.objects[response.id]).toBeUndefined();
@@ -914,14 +1087,14 @@ describe('mage-wars enchantment response windows', () => {
             playerId: '0',
             payload: {
                 spellCardId: 1905,
-                manaCost: 7,
+                manaCost: 2,
                 targetObjectId: target.id,
             },
         });
 
         expect(cast.success).toBe(true);
         expect(cast.events.map((event) => event.type)).toContain(MAGE_WARS_EVENTS.SPELL_CAST_RESOLVED);
-        expect(cast.state.core.players['0'].mana).toBe(13);
+        expect(cast.state.core.players['0'].mana).toBe(18);
         expect(cast.state.core.players['0'].discardSpellCardIds).toEqual([]);
         expect(Object.values(cast.state.core.objects)).toEqual(expect.arrayContaining([
             expect.objectContaining({
@@ -1000,6 +1173,44 @@ describe('mage-wars enchantment response windows', () => {
         expect(resolved.state.core.objects[response.id]).toBeUndefined();
         expect(resolved.state.core.objects[attacker.id]?.damage).toBe(2);
         expect(resolved.state.core.objects[defender.id]?.damage).toBe(0);
+    });
+
+    it('1904 pays its reveal cost before reversing an attack', () => {
+        const base = setupState('creatureAction');
+        const attacker = makeCreature('reversal-ring-attacker', '0', ARENA_ZONE_IDS.A2);
+        const defender = makeCreature('reversal-ring-defender', '1', ARENA_ZONE_IDS.A2);
+        const response = makeHiddenResponse('reversal-ring-response', '1', defender.zoneId, defender.id, 1904);
+        const ring: MageWarsArenaObjectState = { ...makeCreature('reversal-ring', '1', defender.zoneId),
+            kind: 'equipment', sourceSpellCardId: 3713, sourceObjectId: 'spell-card-3713', anchoredToPlayerId: '1' };
+        const core = [attacker, defender, response, ring].reduce(addObject, base.core);
+        const attack = runCommand({ ...base, core }, { type: MAGE_WARS_COMMANDS.DECLARE_OBJECT_ATTACK, playerId: '0',
+            payload: { attackerObjectId: attacker.id, attackProfileId: 'attack-0', targetObjectId: defender.id } });
+        expect(attack.success, attack.error).toBe(true);
+        const result = runCommand(attack.state, responseCommand(attack.state));
+        expect(result.success, result.error).toBe(true);
+        expect(result.events).toEqual(expect.arrayContaining([
+            expect.objectContaining({ type: MAGE_WARS_EVENTS.MANA_SPENT, payload: expect.objectContaining({ spellCardId: 1904, amount: 5 }) }),
+        ]));
+        expect(result.state.core.objects[ring.id].abilityUseRoundNumbers?.['mw.equipment.3713.spell-cost-reduction']).toBeUndefined();
+        expect(result.state.core.objects[attacker.id].damage).toBe(2);
+    });
+
+    it.each([0, 10])('1904 can discard without payment with %i mana and the original attack continues', (mana) => {
+        const base = setupState('creatureAction');
+        const attacker = makeCreature('reversal-decline-attacker', '0', ARENA_ZONE_IDS.A2);
+        const defender = makeCreature('reversal-decline-defender', '1', ARENA_ZONE_IDS.A2);
+        const response = makeHiddenResponse('reversal-decline', '1', defender.zoneId, defender.id, 1904);
+        let core = [attacker, defender, response].reduce(addObject, base.core);
+        core = { ...core, players: { ...core.players, '1': { ...core.players['1'], mana } } };
+        const attack = runCommand({ ...base, core }, { type: MAGE_WARS_COMMANDS.DECLARE_OBJECT_ATTACK, playerId: '0',
+            payload: { attackerObjectId: attacker.id, attackProfileId: 'attack-0', targetObjectId: defender.id } });
+        expect(attack.success, attack.error).toBe(true);
+        const result = runCommand(attack.state, responseCommand(attack.state, { optionId: mana ? 'decline-payment' : 'reveal' }));
+        expect(result.success, result.error).toBe(true);
+        expect(result.state.core.players['1'].mana).toBe(mana);
+        expect(result.state.core.objects[response.id]).toBeUndefined();
+        expect(result.state.core.objects[attacker.id].damage).toBe(0);
+        expect(result.state.core.objects[defender.id].damage).toBe(2);
     });
 
     it('1904 on an unavoidable attack is destroyed without exchanging source and target', () => {

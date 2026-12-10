@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { hasInfiniteFateMana } from '../domain/mana';
 import { fateTokenAsset } from '../data/identityArtwork';
 import { CardPreview } from '../../../components/common/media/CardPreview';
 import { fateCardPreview } from '../data/cardArtwork';
@@ -81,7 +82,7 @@ export function FatePlayerRail({ core, viewerId, selectedId, nameFor, onSelect, 
                             {!view.player.eliminated && !view.defeated && inBattlefield &&
                                 <strong className="fd-seat-power" aria-label={t('ui.playerRail.totalPower', { name: nameFor(id) })}><small>{t('ui.playerRail.power')}</small>{view.power}</strong>}
                         </b>
-                        <span>{t('ui.playerRail.playerStats', { victoryPoints: view.player.victoryPoints, mana: view.player.mana, hand: view.handCount })}</span>
+                        <span>{t('ui.playerRail.playerStats', { victoryPoints: view.player.victoryPoints, mana: hasInfiniteFateMana(view.player) ? '∞' : view.player.mana, hand: view.handCount })}</span>
                     </button>
                 </div>
             </section>;

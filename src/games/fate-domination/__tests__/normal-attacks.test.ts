@@ -47,6 +47,16 @@ it('未激活的非被动技能不能直接发动，技能区攻击要求出牌�
  state.core.players['0'].mana=7;
  expect(FateDominationDomain.validate(state,command('SELECT_ATTACK_CARD',{cardId:'sc_cu_2'})).valid).toBe(false);
 });
+it('肯尼斯低于八魔力仍可打出技能牌，但仍需支付实际费用',()=>{
+ const state=fixture();
+ const player=state.core.players['0'];
+ player.masterId='m_kayneth'; player.mana=3;
+ const confirm=command('CONFIRM_ATTACK',{cardIds:['sc_cu_2','basic'],faceDownIds:['basic'],round:state.core.round});
+ expect(FateDominationDomain.validate(state,confirm).valid).toBe(true);
+ expect(adapter.execute(state,confirm).state.core.players['0'].mana).toBe(0);
+ player.mana=2;
+ expect(FateDominationDomain.validate(state,confirm).valid).toBe(false);
+});
 it('战斗续行可离开交战，但仍禁止工房及已满的侦察',()=>{
  const initial=fixture();
  initial.core.players['1'].locationId='miyama';

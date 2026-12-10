@@ -1,6 +1,6 @@
 import type { BattleResult, FateBattleScoreAdjustedEvent, FateDominationCore, FateGameResult, FatePublicBattleLocationSnapshot, LocationId, PlayerState } from './types';
-import { calculateFatePower } from './power';
-import { normalizeFateRuleState } from './mechanics';
+import { calculateFatePower, calculateFatePowerBreakdown } from './power';
+import { hasFateDefeat, normalizeFateRuleState } from './mechanics';
 import { fateAbilityUsageKey } from './abilitySource';
 import { resolveFatePlayerAbility } from './abilityRegistry';
 import { projectFatePlayedCards, projectFateSkillCards } from './playerView';
@@ -57,7 +57,7 @@ export function fateLocationResults(core: FateDominationCore, locationId: Locati
     if (locationId === 'workshop') return [];
     const location = core.battlefield[locationId];
     const participants = location.playerIds.filter(id => !core.players[id].eliminated);
-    const eligible = participants.filter(id => locationId === 'recon' || !core.players[id].defeatMarkers.length);
+    const eligible = participants.filter(id => locationId === 'recon' || !hasFateDefeat(core,id));
     const powers = eligible.map(id => ({ id, power: powerFor(id) }));
     const highest = Math.max(...powers.map(item => item.power));
     const winnerCount = powers.filter(item => item.power === highest).length;
@@ -66,13 +66,17 @@ export function fateLocationResults(core: FateDominationCore, locationId: Locati
     const competitionVP = participants.length > 1 ? location.competitionVictoryPoints : 0;
     return powers.map(({ id, power }) => {
         const won = locationId !== 'recon' && power === highest;
+        const nemesis = core.players[id].masterId === 'm_kariya' && core.players[id].nemesisPlayerId;
+        const nemesisDefeated = nemesis && participants.includes(nemesis) && !powers.some(item => item.id === nemesis && item.power === highest);
         const personalVP = won ? normalizeFateRuleState(core.ruleState).modifiers.reduce((sum, modifier) => sum + (modifier.kind === 'battle-win-reward' && modifier.playerId === id ? modifier.victoryPoints : 0), 0) : 0;
+        const nemesisVP = won && nemesisDefeated ? 3 : 0;
         return {
             playerId: id, locationId, power,
             eventVictoryPoints: won ? eventVP : 0,
             competitionVictoryPoints: won ? competitionVP : 0,
             commandSpellVictoryPoints: personalVP,
-            totalVictoryPoints: locationId === 'recon' ? 2 : won ? Math.ceil((eventVP + competitionVP) / winnerCount) + personalVP : 0,
+            nemesisVictoryPoints: nemesisVP,
+            totalVictoryPoints: locationId === 'recon' ? 2 : won ? Math.ceil((eventVP + competitionVP) / winnerCount) + personalVP + nemesisVP : 0,
             status: locationId === 'recon' ? 'recon' : won ? 'representative-win' : 'deferred',
         };
     });
@@ -104,8 +108,9 @@ export function buildFatePublicLocationSnapshot(
                 ...(player.isRevealed ? { servantId: player.servantId } : {}),
                 deploymentSlot: player.deploymentSlot,
                 secondaryDeploymentSlot: player.secondaryDeploymentSlot,
-                defeated: player.defeatMarkers.length > 0,
+                defeated: hasFateDefeat(core,player.id),
                 power: resultsByPlayer.get(playerId)?.power ?? null,
+                ...(resultsByPlayer.has(playerId) ? { powerBreakdown: calculateFatePowerBreakdown(core, playerId, player.activeAttackIds) } : {}),
                 playedCards: projectFatePlayedCards(player, null),
                 playedSkills: projectFateSkillCards(player, null, copies).flatMap(card => card
                     && player.activeSkills.includes(card.id) && !player.faceDownAttackIds?.includes(card.id) ? [card] : []),

@@ -22,6 +22,7 @@ import {
 import type { MageWarsCore } from '../domain/types';
 import {
     castObjectSpellCommand,
+    castAndRevealObjectEnchantment,
     getPromptOptions,
     getSimpleChoicePrompt,
     makeArenaObject,
@@ -50,7 +51,7 @@ describe('mage-wars standard starting spellbook implementation batch', () => {
             sys: base.sys,
         };
 
-        const cast = runCommand(state, castObjectSpellCommand(1900, 5, target.id));
+        const cast = castAndRevealObjectEnchantment(state, 1900, target.id);
         const enchantment = Object.values(cast.state.core.objects)
             .find((object) => object.sourceSpellCardId === 1900);
 
@@ -74,7 +75,7 @@ describe('mage-wars standard starting spellbook implementation batch', () => {
             sys: base.sys,
         };
 
-        const cast = runCommand(state, castObjectSpellCommand(1902, 5, target.id));
+        const cast = castAndRevealObjectEnchantment(state, 1902, target.id);
         const limitedLifeEnchantment = Object.values(cast.state.core.objects)
             .find((object) => object.sourceSpellCardId === 1902);
 
@@ -113,7 +114,7 @@ describe('mage-wars standard starting spellbook implementation batch', () => {
             sys: base.sys,
         };
 
-        const cast = runCommand(state, castObjectSpellCommand(1915, 5, target.id));
+        const cast = castAndRevealObjectEnchantment(state, 1915, target.id);
         const enchantment = Object.values(cast.state.core.objects)
             .find((object) => object.sourceSpellCardId === 1915);
 
@@ -150,12 +151,10 @@ describe('mage-wars standard starting spellbook implementation batch', () => {
         expect(cast.state.core.players['0'].mana).toBe(18);
 
         const revealed = runCommand(cast.state, {
-            type: MAGE_WARS_COMMANDS.USE_ARENA_OBJECT_ABILITY,
+            type: MAGE_WARS_COMMANDS.REVEAL_ENCHANTMENT,
             playerId: '0',
             payload: {
                 objectId: decoy!.id,
-                abilityId: MAGE_WARS_OBJECT_ABILITY_IDS.DECOY_REVEAL,
-                manaCost: 0,
             },
         });
 
@@ -163,6 +162,12 @@ describe('mage-wars standard starting spellbook implementation batch', () => {
         expect(revealed.events.map((event) => event.type)).toContain(MAGE_WARS_EVENTS.ENCHANTMENT_REVEALED);
         expect(revealed.state.core.objects[decoy!.id]).toBeUndefined();
         expect(revealed.state.core.players['0'].mana).toBe(20);
+        const destroyedHidden = reduceEvent(cast.state.core, {
+            type: MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED,
+            payload: { objectId: decoy!.id, ownerId: '0', sourceAbilityId: 'test.destroy', spellCardId: 1811 },
+        });
+        expect(destroyedHidden.players['0'].mana).toBe(20);
+        expect(destroyedHidden.objects[decoy!.id]).toBeUndefined();
     });
 
     it('allows 1811 Decoy to anchor to an empty zone', () => {
@@ -203,7 +208,7 @@ describe('mage-wars standard starting spellbook implementation batch', () => {
             sys: setupState('creatureAction').sys,
         };
 
-        const cast = runCommand(state, castObjectSpellCommand(1819, 5, target.id));
+        const cast = castAndRevealObjectEnchantment(state, 1819, target.id);
         const enchantment = Object.values(cast.state.core.objects)
             .find((object) => object.sourceSpellCardId === 1819);
 
@@ -247,7 +252,7 @@ describe('mage-wars standard starting spellbook implementation batch', () => {
             ),
             sys: setupState('creatureAction').sys,
         };
-        const wingCast = runCommand(wingState, castObjectSpellCommand(1814, 6, wingedTarget.id));
+        const wingCast = castAndRevealObjectEnchantment(wingState, 1814, wingedTarget.id);
         const wingedCore = wingCast.state.core;
         const wingedTextIndependentCore = {
             ...wingedCore,
@@ -271,7 +276,7 @@ describe('mage-wars standard starting spellbook implementation batch', () => {
             ),
             sys: setupState('creatureAction').sys,
         };
-        const groundingCast = runCommand(groundingState, castObjectSpellCommand(1824, 5, alreadyFlying.id));
+        const groundingCast = castAndRevealObjectEnchantment(groundingState, 1824, alreadyFlying.id);
         expect(groundingCast.success).toBe(true);
         expect(isMageWarsFlyingArenaObject(alreadyFlying, groundingCast.state.core)).toBe(false);
     });
@@ -289,7 +294,7 @@ describe('mage-wars standard starting spellbook implementation batch', () => {
             sys: setupState('creatureAction').sys,
         };
 
-        const cast = runCommand(state, castObjectSpellCommand(1822, 3, archer.id));
+        const cast = castAndRevealObjectEnchantment(state, 1822, archer.id);
         const attack = runCommand({
             core: cast.state.core,
             sys: { ...cast.state.sys, phase: 'creatureAction' },

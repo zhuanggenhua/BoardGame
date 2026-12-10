@@ -59,7 +59,7 @@ export function applyStatusTokenPlacement<TTarget extends MageWarsStatusTokenCar
 ): TTarget {
     return {
         ...target,
-        guarding: statusTokenId === STATUS_TOKEN_IDS.STUN ? false : target.guarding,
+        guarding: statusTokenId === STATUS_TOKEN_IDS.STUN || statusTokenId === STATUS_TOKEN_IDS.SLEEP ? false : target.guarding,
         statusTokens: addStatusTokenAmount(target.statusTokens, statusTokenId, amount),
     };
 }

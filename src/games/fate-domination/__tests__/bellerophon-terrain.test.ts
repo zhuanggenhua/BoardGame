@@ -1,3 +1,4 @@
+import { lockFateFixtureMasters } from './fixtures/openingIdentities';
 import { expect, it } from 'vitest';
 import { createInitialSystemState, createSeededRandom, executePipeline } from '../../../engine';
 import { FATE_EVENTS, FATE_SERVANT_BY_ID, FATE_SITUATIONS } from '../data';
@@ -12,7 +13,7 @@ import { fateFieldAttackSlots } from '../ui/fateMapGeometry';
 function setupBellerophon(situationId = 'sit1') {
     const playerIds = ['0', '1', '2'];
     const random = createSeededRandom('bellerophon-terrain');
-    const core = FateDominationDomain.setup(playerIds, random);
+    const core = lockFateFixtureMasters(FateDominationDomain.setup(playerIds, random));
     const state = { core, sys: createInitialSystemState(playerIds, engineConfig.systems, 'bellerophon-terrain') };
     core.phase = 'action';
     core.currentPlayerId = '0';
@@ -89,6 +90,7 @@ it.each([
 
     const moved = execute(allowed);
     expect(moved.success, moved.error).toBe(true);
+    expect(moved.state.sys.actionLog.entries.find(entry => entry.kind === 'PLAY_SKILL')?.segments[0]).toMatchObject({key:'log.playSkillMove',params:{name:bellerophon.name,location:`log.locations.${allowed}`}});
     expect(moved.state.core.players['0']).toMatchObject({ locationId: allowed, mana: medusa.mana, deploymentSlot: null });
     expect(moved.state.core.players['0'].secondaryDeploymentSlot).toBeUndefined();
     expect(moved.state.core.battlefield[allowed].playerIds).toContain('0');

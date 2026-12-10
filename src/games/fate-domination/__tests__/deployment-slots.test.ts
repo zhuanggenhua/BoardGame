@@ -1,3 +1,4 @@
+import { lockFateFixtureMasters } from './fixtures/openingIdentities';
 import {expect,it} from 'vitest';
 import {createReplayAdapter} from '../../../engine/adapter';
 import {FateDominationDomain} from '../domain';
@@ -7,7 +8,7 @@ const freshAdapter=()=>createReplayAdapter(FateDominationDomain,'printed-deploym
 const deploy=(locationId:LocationId,playerId:string):FateDominationCommand=>({type:'DEPLOY_MASTER',playerId,payload:{locationId},timestamp:1});
 it('工房同值空位均可明确选择，不能选已占点位、跳过更高收益或提交非法序号',()=>{
  const adapter=freshAdapter();
- let state=adapter.setup(['0','1','2']);state.core.phase='outpost';
+ let state=adapter.setup(['0','1','2']);state.core=lockFateFixtureMasters(state.core);state.core.phase='outpost';
  const explicit=(playerId:string,deploymentSlot:number|null):FateDominationCommand=>({type:'DEPLOY_MASTER',playerId,payload:{locationId:'workshop',deploymentSlot},timestamp:1});
  expect(FateDominationDomain.validate(state,explicit('0',3)).valid).toBe(false);
  state=adapter.execute(state,explicit('0',0)).state;state.core.currentPlayerId='1';
@@ -22,6 +23,7 @@ it('工房同值空位均可明确选择，不能选已占点位、跳过更高�
 it('工房按四个印刷席位依次给二一一一魔力',()=>{
  const adapter=freshAdapter();
  let state=adapter.setup(['0','1','2','3']);state.core.phase='outpost';
+ for(const id of state.core.playerIds)state.core.players[id].masterId='m_waver';
  const before=state.core.playerIds.map(id=>state.core.players[id].mana);
  for(const id of state.core.playerIds){state.core.currentPlayerId=id;state=adapter.execute(state,deploy('workshop',id)).state;}
  expect(state.core.playerIds.map((id,index)=>state.core.players[id].mana-before[index])).toEqual([2,1,1,1]);
@@ -29,7 +31,7 @@ it('工房按四个印刷席位依次给二一一一魔力',()=>{
 });
 it('战场仅两个部署者占三一地利，第三人无地利且不额外获得魔力',()=>{
  const adapter=freshAdapter();
- let state=adapter.setup(['0','1','2']);state.core.phase='outpost';
+ let state=adapter.setup(['0','1','2']);state.core=lockFateFixtureMasters(state.core);state.core.phase='outpost';
  const before=state.core.playerIds.map(id=>state.core.players[id].mana);
  for(const id of state.core.playerIds){state.core.currentPlayerId=id;state=adapter.execute(state,deploy('miyama',id)).state;}
  expect(state.core.playerIds.map(id=>calculateFatePower(state.core,id,[]))).toEqual([3,1,0]);
@@ -37,7 +39,7 @@ it('战场仅两个部署者占三一地利，第三人无地利且不额外获�
 });
 it('离开地利后效果移动回来也不重新获得部署地利',()=>{
  const adapter=freshAdapter();
- let state=adapter.setup(['0','1','2']);state.core.phase='outpost';
+ let state=adapter.setup(['0','1','2']);state.core=lockFateFixtureMasters(state.core);state.core.phase='outpost';
  // Isolate deployment terrain from randomly drawn movement-lock events.
  state.core.currentEvents={miyama:[],shinto:[]};
  state=adapter.execute(state,deploy('miyama','0')).state;

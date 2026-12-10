@@ -17,6 +17,7 @@ test.afterEach(async ({ context }) => {
 const REQ_COPY = '前哨阶段按钮显示结束前哨阶段';
 const REQ_SEAT = '敌方行动席位等高不拉伸且金边与行动中徽章醒目';
 const REQ_SEPARATION = '顶部状态提示与右下动作按钮各自使用固定位置';
+const REQ_ACTION_LOG = '操作日志过滤查看卡牌噪音并完整显示出牌战力与战果计算明细';
 
 function prepare(
     state: FateState,
@@ -81,6 +82,7 @@ async function readSnapshot(page: Page, readState?: () => Promise<FateState>) {
         selfCurrent: document.querySelector('.fd-self-dock')?.classList.contains('is-current') ?? false,
         actingText: document.querySelector('.fd-runtime-seat.is-current .fd-runtime-avatar')?.getAttribute('aria-description') ?? null,
         seatHeights: Array.from(document.querySelectorAll('.fd-runtime-seat')).map(n => Math.round(n.getBoundingClientRect().height)),
+        logRowCount: document.querySelectorAll('[data-testid="hud-action-log-row"]').length,
     }));
     const state = readState ? await readState() : null;
     const authoritative = state
@@ -166,10 +168,15 @@ test('Fate UI 专项优化全证据：文案、等高行动指示、顶部提示
         };
         const isField = stepId.startsWith('field-choice-');
         const isPrimary = stepId.startsWith('outpost-deployed-') || stepId === 'action-confirm-ready';
-        const actual = isField ? `${after.visible.fieldPlaceTargetVisible ? 'direct-field' : 'no-field'}:${after.visible.fieldChoiceCount}:${after.visible.hintText}` : isPrimary ? after.visible.primaryText : after.visible.hintText;
-        const expected = isField ? 'direct-field:1:点击深山町战场放置场地牌，或关闭此牌' : expectedTexts[stepId];
+        const isLogPanel = stepId === 'action-log-panel';
+        const actual = isLogPanel
+            ? (Number(after.visible.logRowCount) > 0 ? 'has-action-log-rows' : 'empty')
+            : isField
+                ? `${after.visible.fieldPlaceTargetVisible ? 'direct-field' : 'no-field'}:${after.visible.fieldChoiceCount}:${after.visible.hintText}`
+                : isPrimary ? after.visible.primaryText : after.visible.hintText;
+        const expected = isLogPanel ? 'has-action-log-rows' : isField ? 'direct-field:1:点击深山町战场放置场地牌，或关闭此牌' : expectedTexts[stepId];
         expect(actual).toBe(expected);
-        steps.push({ id: stepId, action, before, after, assertions: [{ name: isField ? 'field-choice-count' : isPrimary ? 'primary-label' : 'status-label', actual, expected }] });
+        steps.push({ id: stepId, action, before, after, assertions: [{ name: isLogPanel ? 'action-log-rows' : isField ? 'field-choice-count' : isPrimary ? 'primary-label' : 'status-label', actual, expected }] });
     };
 
     // 1. 1920x1080 前哨已部署（本人行动高亮验证）
@@ -313,6 +320,72 @@ test('Fate UI 专项优化全证据：文案、等高行动指示、顶部提示
             await expect.poll(async () => ((await field.read()).core.battlefieldAttacks ?? []).some(item => item.locationId === 'miyama')).toBe(true);
         }
     }
+
+    // 11. 真实出牌 + 结算战斗 + 打开 HUD 操作日志面板验真（去噪 + 战力/战果计算明细）
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    const r11 = await openFateRepresentativeBoard(page, context, state => {
+        const miyamaEvents = [...state.core.battlefield.miyama.eventCards];
+        prepare(state, 'action', true);
+        state.core.turnOrder = ['1', '2', '0'];
+        state.core.currentTurnIndex = 2;
+        state.core.currentPlayerId = '0';
+        state.core.players['1'].locationId = 'miyama';
+        state.core.players['1'].normalAttackPlayed = true;
+        state.core.players['1'].hasPassedAction = true;
+        state.core.players['1'].activeAttackIds = [state.core.players['1'].hand[0].id];
+        state.core.players['2'].locationId = 'shinto';
+        state.core.players['2'].normalAttackPlayed = true;
+        state.core.players['2'].hasPassedAction = true;
+        state.core.players['2'].activeAttackIds = [state.core.players['2'].hand[0].id];
+        state.core.battlefield.miyama.playerIds = ['0', '1'];
+        state.core.battlefield.miyama.eventCards = miyamaEvents;
+        state.core.battlefield.shinto.playerIds = ['2'];
+        state.core.battlefield.workshop.playerIds = [];
+    }, 3);
+    const b11 = await readSnapshot(page, r11.read);
+    const primary11 = page.getByTestId('fate-domination-primary-action');
+    const handCards11 = (await r11.read()).core.players['0'].hand.slice(0, 2);
+    for (const card of handCards11) {
+        await page.locator(`button[data-card-zone="hand"][data-card-id="${card.id}"]`).click({ position: { x: 12, y: 60 } });
+    }
+    await expect(primary11).toHaveText('确认攻击');
+    await primary11.click();
+    await expect(primary11).toHaveText('结束行动');
+    await primary11.click();
+    await expect.poll(async () => (await r11.read()).core.phase).toBe('battle');
+    const peers = ['1', '2'].map(id => r11.connectPeer(id));
+    try {
+        for (const [index, peer] of peers.entries()) {
+            const id = String(index + 1);
+            await expect.poll(() => (peer.latestState as FateState | undefined)?.core.currentPlayerId).toBe(id);
+            expect(peer.sendCommand('ADVANCE_PHASE', {})).toBe(true);
+        }
+        await expect(primary11).toHaveText('完成战斗操作');
+        await primary11.click();
+        await expect.poll(async () => (await r11.read()).core.phase).toBe('preparation');
+    } finally {
+        for (const peer of peers) peer.disconnect();
+    }
+    const skipBattle = page.getByTestId('fate-battle-skip');
+    await skipBattle.waitFor({ state: 'visible', timeout: 1500 }).catch(() => {});
+    if (await skipBattle.isVisible()) {
+        await skipBattle.click();
+        await expect(skipBattle).toBeHidden();
+    }
+    const logButton = page.locator('button[data-fab-id="action-log"]');
+    if (!await logButton.isVisible()) await page.getByTestId('fab-menu').locator('button').first().click();
+    await logButton.click();
+    const logPanel = page.getByTestId('fab-panel-action-log');
+    await expect(logPanel).toBeVisible();
+    await expect(logPanel.getByTestId('hud-action-log-row').first()).toBeVisible();
+    const panelText = await logPanel.innerText();
+    expect(panelText).not.toContain('查看卡牌');
+    expect(panelText).not.toContain('选择御主');
+    expect(panelText).not.toContain('召唤从者');
+    expect(panelText).toContain('出牌');
+    expect(panelText).toContain('战力');
+    expect(panelText).toContain('战果');
+    await captureStep('11-操作日志-出牌战力与战果计算明细.png', 'action-log-panel', '完成出牌与战场结算后打开 HUD 操作日志检查战力、战果明细与去噪效果', '操作日志面板清晰展示出牌、战力构成、战场与回合战果计算明细，且无看牌流水噪音', 'panel', [REQ_ACTION_LOG], b11, r11.read);
 
     const identity = await captureEvidenceSourceIdentity(page, 'fate-domination');
     await writeFile(path.join(run.stagingDir, 'source-identity.json'), JSON.stringify(identity, null, 2));

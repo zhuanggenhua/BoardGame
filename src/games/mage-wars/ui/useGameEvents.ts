@@ -271,7 +271,8 @@ function getRelocationMovedAnchor(event: MageWarsEvent): Pick<FxAnchorRef, 'anch
         if (event.payload.targetPlayerId) return { anchorId: event.payload.targetPlayerId, anchorKind: 'player' };
     }
     if (event.type === MAGE_WARS_EVENTS.SPELL_TELEPORT_RESOLVED) {
-        return { anchorId: event.payload.targetObjectId, anchorKind: 'entity' };
+        if (event.payload.targetObjectId) return { anchorId: event.payload.targetObjectId, anchorKind: 'entity' };
+        if (event.payload.targetPlayerId) return { anchorId: event.payload.targetPlayerId, anchorKind: 'player' };
     }
     return null;
 }

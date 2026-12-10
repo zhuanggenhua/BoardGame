@@ -1,4 +1,8 @@
 import { fatePostBattleOpportunities } from './postBattleChoice';
+import { changeFateMana, hasInfiniteFateMana } from './mana';
+import { reduceFateRound } from './roundLifecycle';
+import { fateFinalResult } from './battleAwards';
+import { fateBlackMudOpportunities } from './blackMudChoice';
 import { fateRidingChoiceOpportunities, fateRidingDrawOpportunities } from './ridingChoice';
 import { fateArmyChoiceOpportunities } from './armyChoice';
 import { fateChariotOpportunities } from './chariotChoice';
@@ -14,6 +18,8 @@ import { resolveFateMovement } from './movement';
 import { resolveFateAbilityDefinition } from './abilityRegistry';
 import { canSufferFateDefeat, fateEliminationOutcome, normalizeFateRuleState } from './mechanics';
 import { capFateMana, FATE_SMALL_GRAIL_SOURCE } from './rules';
+import { fateHeavenDressId } from './masterState';
+import { fateArtOfDeathOpportunities } from './artOfDeathChoice';
 
 export const FateDominationDomain: DomainCore<FateDominationCore, FateDominationCommand, FateDominationEvent> = {
     gameId: 'fate-domination',
@@ -64,6 +70,44 @@ export const FateDominationDomain: DomainCore<FateDominationCore, FateDomination
     execute,
     reduce,
     commitEvent: ({ state, event }) => {
+        if (event.type === 'ATTACKS_CONFIRMED' && hasInfiniteFateMana(state.core.players[event.payload.playerId]) && event.payload.manaSpent > 0) {
+            return { ...event, payload: { ...event.payload, manaSpent: 0 } };
+        }
+        if (event.type === 'FATE_ABILITY_USED' && hasInfiniteFateMana(state.core.players[event.payload.playerId]) && (event.payload.manaSpent ?? 0) > 0) {
+            return { ...event, payload: { ...event.payload, manaSpent: 0 } };
+        }
+        if (event.type === 'FATE_RIDING_CARDS_PLAYED' && hasInfiniteFateMana(state.core.players[event.payload.playerId]) && event.payload.manaSpent > 0) {
+            return { ...event, payload: { ...event.payload, manaSpent: 0 } };
+        }
+        if (event.type === 'BATTLE_RESOLVED' && event.payload.scoreChanges) {
+            // 淘汰事件可能已触发额外战果；以这些事件落地后的状态计算最后排名与激活。
+            const preview = reduceFateRound(state.core, { ...event, payload: { ...event.payload, sakuraActivations: undefined } });
+            const scoreChanges = Object.fromEntries(state.core.playerIds.map(id => {
+                const previous = event.payload.scoreChanges![id];
+                const total = preview.players[id].victoryPoints;
+                return [id, { ...previous, total, delta: total - previous.previousTotal, adjustmentDelta: total - previous.previousTotal - previous.locationDelta }];
+            }));
+            const sakuraActivations = state.core.playerIds.flatMap(playerId => {
+                const before = state.core.players[playerId], after = preview.players[playerId];
+                const blackMud = after.blackMudActive === true && before.blackMudActive !== true;
+                const corruptedGrail = after.corruptedGrailActive === true && before.corruptedGrailActive !== true;
+                return blackMud || corruptedGrail ? [{ playerId, blackMud, corruptedGrail }] : [];
+            });
+            const results = event.payload.results?.filter(result => result.status === 'representative-win' || result.status === 'recon') ?? [];
+            const finalCore = { ...state.core, players: Object.fromEntries(state.core.playerIds.map(id => [id, { ...state.core.players[id], victoryPoints: preview.players[id].victoryPoints }])) };
+            const gameResult = event.payload.nextRound > 11 ? fateFinalResult(finalCore, results.map(result => ({ ...result, totalVictoryPoints: 0 }))) : event.payload.gameResult;
+            return { ...event, payload: { ...event.payload, scoreChanges, sakuraActivations, gameResult } };
+        }
+        if (event.type === 'FATE_MANA_GAINED' && event.payload.sourceId === 'm_zouken_s4') {
+            const player = state.core.players[event.payload.playerId];
+            const amount = changeFateMana(player, event.payload.amount).mana - player.mana;
+            return amount > 0 ? { ...event, payload: { ...event.payload, amount } } : null;
+        }
+        if (event.type === 'FATE_HEAVEN_DRESS_CHECKED') {
+            const player = state.core.players[event.payload.playerId];
+            const id = fateHeavenDressId(player);
+            return { ...event, payload: { ...event.payload, amount: !player.eliminated && player.heavenDressEliminated && id && player.activeSkills.includes(id) && state.core.phase !== 'complete' ? 2 : 0 } };
+        }
         if (event.type === 'FATE_MANA_GAINED' && event.payload.sourceId === FATE_SMALL_GRAIL_SOURCE) {
             const player = state.core.players[event.payload.playerId];
             if (player.eliminated || capFateMana(player.masterId, player.mana + event.payload.amount) === player.mana) return null;
@@ -98,6 +142,7 @@ export const FateDominationDomain: DomainCore<FateDominationCore, FateDomination
                         playerId: event.payload.playerId,
                         reason: 'first-elimination-protection',
                         penalty: 'lose-all-mana',
+                        manaLost: state.core.players[event.payload.playerId].mana,
                     },
                     sourceCommandType: event.sourceCommandType,
                     timestamp: event.timestamp,
@@ -123,17 +168,20 @@ export const FateDominationDomain: DomainCore<FateDominationCore, FateDomination
             event.payload.context,
         );
         if (!resolution.valid || !resolution.path || resolution.cost === null) return null;
-        if (resolution.cost === event.payload.manaSpent && resolution.path.join('>') === event.payload.path.join('>')) return event;
+        const manaSpent = hasInfiniteFateMana(state.core.players[event.payload.playerId]) ? 0 : resolution.cost;
+        if (manaSpent === event.payload.manaSpent && resolution.path.join('>') === event.payload.path.join('>')) return event;
         return {
             ...event,
             payload: {
                 ...event.payload,
                 path: [...resolution.path],
-                manaSpent: resolution.cost,
+                manaSpent,
             },
         };
     },
     discoverTimingOpportunities: ({ state, timing, random }) => {
+        if (timing.event?.type === 'FATE_BLACK_MUD_REQUESTED') return { opportunities: fateBlackMudOpportunities(timing.event, timing) };
+        if (timing.event?.type === 'FATE_ART_OF_DEATH_REQUESTED') return { opportunities: fateArtOfDeathOpportunities(timing.event, timing) };
         if(timing.event?.type === 'FATE_INVESTIGATION_VIEWED')return {opportunities:fateInvestigationOpportunities(timing.event,timing)};
         if(timing.event?.type === 'FATE_CHARIOT_DRAWN')return {opportunities:fateChariotOpportunities(timing.event,timing)};
         if(timing.event?.type === 'FATE_POST_BATTLE_STARTED')return {opportunities:fatePostBattleOpportunities(timing.event,timing)};

@@ -47,6 +47,7 @@ import {
     isMageWarsObjectDefenseProfileAutomatic,
     getMageWarsZoneDistance,
     hasMageWarsStunStatus,
+    hasMageWarsSleepStatus,
     isMageWarsCreatureSpell,
     isMageWarsDefenseDisabledByStatus,
     isMageWarsElusiveArenaObject,
@@ -104,7 +105,8 @@ import {
     resolveMageWarsSpellCastChoiceFamily,
     resolveMageWarsSleepSpellManaCostForTarget,
     resolveMageWarsSpellCost,
-    resolveMageWarsManaFailureCosts,
+    resolveMageWarsEnchantmentRevealManaCost,
+    isMageWarsMandatoryTriggerOnlyEnchantmentCardId,
     resolveMageWarsSpellRawCostTotal,
     resolveMageWarsSpellTargetZoneId,
     resolveMageWarsForcePushExtraManaCost,
@@ -113,7 +115,6 @@ import {
     resolveMageWarsEnchantmentRelocationManaCost,
     resolveMageWarsToxinEnchantmentsAttachedToObject,
     resolveMageWarsTeleportSpellManaCostForTargetZone,
-    resolveMageWarsVisibleEnchantmentTargetZoneId,
     resolveMageWarsVisibleEnchantmentZoneId,
     resolveMageWarsObjectEffectiveLife,
     isMageWarsStableArenaObject,
@@ -187,9 +188,10 @@ function validateActor(state: MatchState<MageWarsCore>, command: MageWarsCommand
     if (state.core.gameResult || state.sys.gameover) return { result: invalid('gameOver') };
     const simultaneousPlanningCommand = state.sys.phase === 'planning'
         && (command.type === MAGE_WARS_COMMANDS.PLAN_SPELLS
-            || command.type === MAGE_WARS_COMMANDS.PLAN_OBJECT_SPELL);
+            || command.type === MAGE_WARS_COMMANDS.PLAN_OBJECT_SPELL
+            || command.type === MAGE_WARS_COMMANDS.CANCEL_OBJECT_SPELL);
     const phaseActorId = state.core.phaseActorId ?? state.core.currentPlayerId;
-    if (!simultaneousPlanningCommand && phaseActorId !== command.playerId) {
+    if (!simultaneousPlanningCommand && command.type !== MAGE_WARS_COMMANDS.REVEAL_ENCHANTMENT && phaseActorId !== command.playerId) {
         return { result: invalid('notCurrentPlayer') };
     }
     const active = state.sys.phase === 'creatureAction' ? state.core.activeCreatureAction : undefined;
@@ -991,7 +993,7 @@ function validateMageWarsVisibleAreaEnchantmentSpellCast(ctx: MageWarsSpellCastV
     if (!isMageWarsTargetInSpellRange(state.core, rangePlayer, costResolution.spell, command.payload.targetZoneId)) {
         return invalid('targetOutOfRange');
     }
-    const enchantmentManaCost = resolveMageWarsSpellRawCostTotal(costResolution.spell);
+    const enchantmentManaCost = costResolution.manaCost;
     if (enchantmentManaCost === undefined) return invalid('missingEnchantmentManaCost');
     if (command.payload.manaCost !== enchantmentManaCost) return invalid('manaCostMismatch');
     if (!canPayMageWarsEnchantmentCost(ctx, enchantmentManaCost)) return invalid('insufficientMana');
@@ -1033,8 +1035,7 @@ function validateMageWarsVisibleObjectEnchantmentSpellCast(ctx: MageWarsSpellCas
     const { state, player, command, costResolution, rangePlayer } = ctx;
 
     if (
-        command.payload.targetPlayerId
-        || command.payload.targetZoneId
+        command.payload.targetZoneId
         || command.payload.pushToZoneId
         || command.payload.chainLightningTargets
         || command.payload.newTargetPlayerId
@@ -1043,21 +1044,21 @@ function validateMageWarsVisibleObjectEnchantmentSpellCast(ctx: MageWarsSpellCas
     ) {
         return invalid('invalidTargetMode');
     }
-    if (!command.payload.targetObjectId) return invalid('missingTarget');
+    if (!command.payload.targetObjectId && !command.payload.targetPlayerId) return invalid('missingTarget');
     if (!isMageWarsLegalVisibleEnchantmentTarget(state.core, costResolution.spell, command.payload)) {
         return invalid('invalidTargetObject');
     }
-    const targetObject = getArenaObject(state.core, command.payload.targetObjectId);
+    const targetObject = command.payload.targetObjectId ? getArenaObject(state.core, command.payload.targetObjectId) : undefined;
     if (isMageWarsImplementedForceGripSpell(costResolution.spell)
-        && (!targetObject || !isMageWarsForceGripTarget(targetObject))) {
+        && targetObject && !isMageWarsForceGripTarget(targetObject)) {
         return invalid('invalidTargetObject');
     }
-    const targetZoneId = resolveMageWarsVisibleEnchantmentTargetZoneId(state.core, command.payload);
+    const targetZoneId = resolveMageWarsSpellTargetZoneId(state.core, command.payload);
     if (!targetZoneId) return invalid('invalidSpellTarget');
     if (!isMageWarsTargetInSpellRange(state.core, rangePlayer, costResolution.spell, targetZoneId)) {
         return invalid('targetOutOfRange');
     }
-    const enchantmentManaCost = resolveMageWarsSpellRawCostTotal(costResolution.spell);
+    const enchantmentManaCost = costResolution.manaCost;
     if (enchantmentManaCost === undefined) return invalid('missingEnchantmentManaCost');
     if (command.payload.manaCost !== enchantmentManaCost) return invalid('manaCostMismatch');
     if (!canPayMageWarsEnchantmentCost(ctx, enchantmentManaCost)) return invalid('insufficientMana');
@@ -1086,9 +1087,7 @@ function validateMageWarsHiddenResponseEnchantmentSpellCast(ctx: MageWarsSpellCa
     if (!isMageWarsTargetInSpellRange(state.core, rangePlayer, costResolution.spell, targetZoneId)) {
         return invalid('targetOutOfRange');
     }
-    const enchantmentManaCost = resolveMageWarsManaFailureCosts(costResolution.spell)
-        ? costResolution.manaCost
-        : resolveMageWarsSpellRawCostTotal(costResolution.spell);
+    const enchantmentManaCost = costResolution.manaCost;
     if (enchantmentManaCost === undefined) return invalid('missingEnchantmentManaCost');
     if (command.payload.manaCost !== enchantmentManaCost) return invalid('manaCostMismatch');
     if (!canPayMageWarsEnchantmentCost(ctx, enchantmentManaCost)) return invalid('insufficientMana');
@@ -1099,8 +1098,7 @@ function validateMageWarsHiddenEnchantmentSpellCast(ctx: MageWarsSpellCastValida
     const { state, player, command, costResolution, rangePlayer } = ctx;
 
     if (
-        command.payload.targetPlayerId
-        || command.payload.pushToZoneId
+        command.payload.pushToZoneId
         || command.payload.chainLightningTargets
         || command.payload.newTargetPlayerId
         || command.payload.newTargetObjectId
@@ -1109,7 +1107,7 @@ function validateMageWarsHiddenEnchantmentSpellCast(ctx: MageWarsSpellCastValida
     ) {
         return invalid('invalidTargetMode');
     }
-    if (!command.payload.targetObjectId && !command.payload.targetZoneId) return invalid('missingTarget');
+    if (!command.payload.targetObjectId && !command.payload.targetZoneId && !command.payload.targetPlayerId) return invalid('missingTarget');
     if (!isMageWarsLegalHiddenEnchantmentTarget(state.core, costResolution.spell, command.payload)) {
         return invalid('invalidTargetObject');
     }
@@ -1118,7 +1116,7 @@ function validateMageWarsHiddenEnchantmentSpellCast(ctx: MageWarsSpellCastValida
     if (!isMageWarsTargetInSpellRange(state.core, rangePlayer, costResolution.spell, targetZoneId)) {
         return invalid('targetOutOfRange');
     }
-    const enchantmentManaCost = resolveMageWarsSpellRawCostTotal(costResolution.spell);
+    const enchantmentManaCost = costResolution.manaCost;
     if (enchantmentManaCost === undefined) return invalid('missingEnchantmentManaCost');
     if (command.payload.manaCost !== enchantmentManaCost) return invalid('manaCostMismatch');
     if (!canPayMageWarsEnchantmentCost(ctx, enchantmentManaCost)) return invalid('insufficientMana');
@@ -1404,6 +1402,18 @@ export function validateCommand(
     const player = actor.player;
 
     switch (command.type) {
+        case MAGE_WARS_COMMANDS.REVEAL_ENCHANTMENT: {
+            if (!['upkeep', 'deployment', 'initiativeQuickcast', 'creatureAction', 'finalQuickcast'].includes(phase)) return invalid('wrongPhase');
+            if (state.sys.interaction?.current) return invalid('interactionPending');
+            const object = getArenaObject(state.core, command.payload.objectId);
+            if (!object || object.kind !== 'enchantment' || object.revealed === true) return invalid('invalidTargetObject');
+            if (object.ownerId !== player.id) return invalid('notYourObject');
+            if (isMageWarsMandatoryTriggerOnlyEnchantmentCardId(object.sourceSpellCardId)) return invalid('invalidTargetObject');
+            const cost = resolveMageWarsEnchantmentRevealManaCost(state.core, object);
+            if (cost === undefined) return invalid('missingEnchantmentManaCost');
+            if (player.mana < cost) return invalid('insufficientMana');
+            return { valid: true };
+        }
         case MAGE_WARS_COMMANDS.PLAN_SPELLS: {
             const spellCardIds = command.payload.spellCardIds;
             if (phase !== 'planning') return invalid('wrongPhase');
@@ -1415,8 +1425,19 @@ export function validateCommand(
             return { valid: true };
         }
 
+        case MAGE_WARS_COMMANDS.CANCEL_OBJECT_SPELL: {
+            if (phase !== 'planning') return invalid('wrongPhase');
+            if (state.core.phaseReadyPlayerIds?.includes(player.id)) return invalid('planningAlreadySubmitted');
+            const object = getArenaObject(state.core, command.payload.objectId);
+            if (!object) return invalid('invalidSourceObject');
+            if (object.ownerId !== player.id) return invalid('notYourObject');
+            if (object.preparedSpellCardId === undefined) return invalid('objectSpellNotPrepared');
+            return { valid: true };
+        }
+
         case MAGE_WARS_COMMANDS.PLAN_OBJECT_SPELL: {
             if (phase !== 'planning') return invalid('wrongPhase');
+            if (state.core.phaseReadyPlayerIds?.includes(player.id)) return invalid('planningAlreadySubmitted');
             const object = getArenaObject(state.core, command.payload.objectId);
             if (!object) return invalid('invalidSourceObject');
             if (isMageWarsBanishedArenaObject(object)) return invalid('objectBanished');
@@ -1424,9 +1445,9 @@ export function validateCommand(
             if (!isMageWarsSpellcastingObject(object) || !isMageWarsConfiguredSpellcastingSource(object.spellcastingSource)) {
                 return invalid('objectCannotCastSpells');
             }
-            if (object.preparedSpellCardId !== undefined) return invalid('objectSpellAlreadyPlanned');
             if (!hasSpellbookCard(player, command.payload.spellCardId)) return invalid('spellNotInPresetSpellbook');
-            if (getMageWarsAvailableSpellbookCopyCount(state.core, player.id, command.payload.spellCardId) === 0) {
+            if (object.preparedSpellCardId !== command.payload.spellCardId
+                && getMageWarsAvailableSpellbookCopyCount(state.core, player.id, command.payload.spellCardId) === 0) {
                 return invalid('tooManyPreparedSpellCopies');
             }
             const spell = getMageWarsSpellCardFromConfig(command.payload.spellCardId);
@@ -1461,6 +1482,7 @@ export function validateCommand(
                 if (casterObject.preparedSpellCardId !== command.payload.spellCardId) return invalid('objectSpellNotPrepared');
                 if (getMageWarsSpellcastingSourceKind(casterObject.spellcastingSource) === 'familiar') {
                     if (!casterObject.actionReady) return invalid('objectActionSpent');
+                    if (hasMageWarsSleepStatus(casterObject)) return invalid('objectSleeping');
                     if (hasMageWarsStunStatus(casterObject)) return invalid('objectStunned');
                 }
             } else {
@@ -1658,6 +1680,7 @@ export function validateCommand(
             if (isMageWarsBanishedArenaObject(object)) return invalid('objectBanished');
             if (!object.actionReady && !hasTemporaryQuickActionAfterMove(object)) return invalid('objectActionSpent');
             if (hasTemporaryHinderedThisAction(object)) return invalid('movementActionLimitReached');
+            if (hasMageWarsSleepStatus(object)) return invalid('objectSleeping');
             if (hasMageWarsStunStatus(object)) return invalid('objectStunned');
             if (isMageWarsArenaObjectRestrained(object)) return invalid('objectCrippled');
             if (isMageWarsObjectMovementLimitReached(state.core, object)) {
@@ -1691,6 +1714,7 @@ export function validateCommand(
                 if (object.kind !== 'creature') return invalid('objectCannotAct');
                 if (isMageWarsBanishedArenaObject(object)) return invalid('objectBanished');
                 if (!object.actionReady && !hasTemporaryQuickActionAfterMove(object)) return invalid('objectActionSpent');
+                if (hasMageWarsSleepStatus(object)) return invalid('objectSleeping');
                 if (hasMageWarsStunStatus(object)) return invalid('objectStunned');
                 return { valid: true };
             }
@@ -1724,6 +1748,7 @@ export function validateCommand(
             if (attacker.ownerId !== player.id) return invalid('notYourObject');
             if (attacker.kind !== 'creature') return invalid('objectCannotAct');
             if (isMageWarsBanishedArenaObject(attacker)) return invalid('objectBanished');
+            if (hasMageWarsSleepStatus(attacker)) return invalid('objectSleeping');
             if (hasMageWarsStunStatus(attacker)) return invalid('objectStunned');
             const attackProfile = getMageWarsObjectAttackProfile(attacker, attackProfileId);
             if (!attackProfile) {

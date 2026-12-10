@@ -4,7 +4,9 @@ import type { ArenaZoneId, MageWarsMageAbilityId, MageWarsObjectAbilityId, MageW
 export const MAGE_WARS_COMMANDS = {
     PLAN_SPELLS: 'mw:plan_spells',
     PLAN_OBJECT_SPELL: 'mw:plan_object_spell',
+    CANCEL_OBJECT_SPELL: 'mw:cancel_object_spell',
     CAST_SPELL: 'mw:cast_spell',
+    REVEAL_ENCHANTMENT: 'mw:reveal_enchantment',
     USE_MAGE_ABILITY: 'mw:use_mage_ability',
     USE_ARENA_OBJECT_ABILITY: 'mw:use_arena_object_ability',
     MOVE_MAGE: 'mw:move_mage',
@@ -21,6 +23,10 @@ export interface MageWarsPlanSpellsCommand extends Command<typeof MAGE_WARS_COMM
     payload: {
         spellCardIds: number[];
     };
+}
+
+export interface MageWarsRevealEnchantmentCommand extends Command<typeof MAGE_WARS_COMMANDS.REVEAL_ENCHANTMENT> {
+    payload: { objectId: string };
 }
 
 export interface MageWarsCastSpellCommand extends Command<typeof MAGE_WARS_COMMANDS.CAST_SPELL> {
@@ -53,6 +59,10 @@ export interface MageWarsPlanObjectSpellCommand extends Command<typeof MAGE_WARS
         objectId: string;
         spellCardId: number;
     };
+}
+
+export interface MageWarsCancelObjectSpellCommand extends Command<typeof MAGE_WARS_COMMANDS.CANCEL_OBJECT_SPELL> {
+    payload: { objectId: string };
 }
 
 export interface MageWarsUseMageAbilityCommand extends Command<typeof MAGE_WARS_COMMANDS.USE_MAGE_ABILITY> {
@@ -134,6 +144,8 @@ export interface MageWarsRollArenaObjectDefenseCommand extends Command<typeof MA
 export type MageWarsCommand =
     | MageWarsPlanSpellsCommand
     | MageWarsPlanObjectSpellCommand
+    | MageWarsCancelObjectSpellCommand
+    | MageWarsRevealEnchantmentCommand
     | MageWarsCastSpellCommand
     | MageWarsUseMageAbilityCommand
     | MageWarsUseArenaObjectAbilityCommand

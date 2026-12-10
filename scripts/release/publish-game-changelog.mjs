@@ -737,6 +737,24 @@ export const publishChangelogDrafts = async ({ drafts, options }) => {
     return { createdCount, duplicateCount };
 };
 
+// 验证身份与游戏管理范围，不创建或修改线上日志。
+export const preflightChangelogPublication = async ({ drafts, options }) => {
+    const credentials = await resolveCredentials(options);
+    const token = await login({ ...options, ...credentials });
+    for (const { gameId } of drafts) {
+        const body = await requestJson(`${options.apiBaseUrl}/admin-api/game-changelogs?gameId=${encodeURIComponent(gameId)}`, {
+            method: 'GET', headers: { Authorization: `Bearer ${token}` },
+        }, '检查更新日志发布权限');
+        if (body.availableGameIds !== null && !Array.isArray(body.availableGameIds)) {
+            throw new Error('更新日志权限响应无效');
+        }
+        if (Array.isArray(body.availableGameIds) && !body.availableGameIds.includes(gameId)) {
+            throw new Error(`无权发布 ${gameId} 的更新日志`);
+        }
+    }
+    return credentials;
+};
+
 const printDraft = (draft) => {
     console.log(`\n[publish-game-changelog] ${draft.gameId}`);
     console.log(`标题: ${draft.title}`);

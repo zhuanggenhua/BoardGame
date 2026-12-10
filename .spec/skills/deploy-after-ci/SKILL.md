@@ -75,9 +75,9 @@ node scripts/release/deploy-and-ota.mjs --skip-wait --ota-channel stable
 pwsh -NoProfile -File .spec\skills\deploy-after-ci\scripts\deploy-prod.ps1 -ChangelogFile .\temp\release-notes.json
 ```
 
-部署成功后，流程使用现有后台账号发布网页日志，并将相同标题、正文传给 OTA manifest；重复运行只复用已公开的相同记录，未发布草稿不会阻止发布。若文件含可公开日志，必须通过 `-ChangelogApiBaseUrl`、`BG_CHANGELOG_API_BASE_URL` 或 `VITE_BACKEND_URL` 明确日志 API 地址；缺少配置会在服务器部署前报错，不会静默使用本机默认 API。空文件或全被过滤的日志无需配置 API。账号凭据仍由现有环境配置或隐藏交互输入提供。
+提供可公开日志时，部署前先检查发布身份并登录验证；部署成功后发布网页日志，再将相同标题、正文传给 OTA manifest。重复运行只复用已公开的相同记录，未发布草稿不会阻止发布。包装脚本优先复用本机 Windows 用户加密的发布账号，并通过 SSH 本机隧道连接服务器；无需向用户索要账号或密码。若显式配置日志 API，凭据只能发送至 HTTPS 或本机隧道。没有可用凭据时先检查现有安全配置及授权的服务器管理入口；不得输出、提交或将凭据明文发送到公网。空文件或全被过滤的日志无需认证。
 
-没有文案时网页日志跳过，完整部署的 OTA `notes` 留空；完整部署不接受 `-OtaExtra` 覆盖共享日志的 `--notes` / `--empty-notes`。独立触发 Android OTA 仍按提交生成说明。使用 `-SkipOta` 并提供日志文件时只发布网页记录，手机端要等后续 OTA 才能看到更新。日志写入失败会停止 OTA 并报告服务器已部署；OTA 后续失败时网页日志可能已可见，应分别报告两端状态。
+没有文案时网页日志跳过，完整部署的 OTA `notes` 留空；完整部署不接受 `-OtaExtra` 覆盖共享日志的 `--notes` / `--empty-notes`。独立触发 Android OTA 仍按提交生成说明。使用 `-SkipOta` 并提供日志文件时只发布网页记录，手机端要等后续 OTA 才能看到更新。日志写入失败会停止 OTA 并报告服务器已部署；恢复时在包装脚本传 `-ResumeCiRunId` 和 `-OtaGitRef`，核对已成功的部署 run 与 OTA ref 一致后继续，不重复触发服务器部署。需要只验证账号时使用 `-ChangelogFile <文件> -CheckChangelogOnly`，不会触发部署。OTA 后续失败时网页日志可能已可见，应分别报告两端状态。
 
 其中服务器步骤默认等价于手动触发：
 

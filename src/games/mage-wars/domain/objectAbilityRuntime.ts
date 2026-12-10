@@ -23,6 +23,7 @@ import { MAGE_WARS_GAME_ID, MAGE_WARS_OBJECT_ABILITY_IDS, type MageWarsObjectAbi
 import {
     getMageWarsZoneDistance,
     hasMageWarsStunStatus,
+    hasMageWarsSleepStatus,
     isMageWarsAnimalArenaObject,
     isMageWarsHiddenEnchantmentArenaObject,
     isMageWarsLivingArenaObject,
@@ -116,6 +117,7 @@ function resolveReadyCreatureSource(ctx: MageWarsObjectAbilityValidationContext)
     if (object.ownerId !== ctx.player.id) return { result: invalid('notYourObject') };
     if (object.kind !== 'creature') return { result: invalid('objectCannotAct') };
     if (!object.actionReady) return { result: invalid('objectActionSpent') };
+    if (hasMageWarsSleepStatus(object)) return { result: invalid('objectSleeping') };
     if (hasMageWarsStunStatus(object)) return { result: invalid('objectStunned') };
     return { object };
 }
@@ -325,6 +327,7 @@ function validateAsyranTemplePlaceMana(ctx: MageWarsObjectAbilityValidationConte
         return invalid('invalidTargetObject');
     }
     if (!targetObject.actionReady) return invalid('objectActionSpent');
+    if (hasMageWarsSleepStatus(targetObject)) return invalid('objectSleeping');
     if (hasMageWarsStunStatus(targetObject)) return invalid('objectStunned');
     return { valid: true };
 }

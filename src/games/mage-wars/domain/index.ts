@@ -14,6 +14,7 @@ import { resolveMageWarsCreatureActionActor } from './creatureAction';
 import { MAGE_WARS_EVENTS } from './events';
 import { reduceEvent } from './reducer';
 import { validateCommand } from './validate';
+import { migrateMageWarsLegacyHiddenIds } from './legacyHiddenIdMigration';
 import type { MageWarsCore, MageWarsCommand, MageWarsEvent, MageWarsPlayerState } from './types';
 import { discoverMageWarsTimingOpportunities } from './timingOpportunities';
 import {
@@ -80,7 +81,21 @@ function resolveStartingZoneId(seatIndex: number): ArenaZoneId {
 
 function createMageWarsPlayerView(core: MageWarsCore, playerId: PlayerId): Partial<MageWarsCore> {
         return {
+            players: Object.fromEntries(Object.entries(core.players).map(([id, player]) => [id,
+                id === playerId ? player : { ...player, preparedSpellCardIds: [] },
+            ])) as MageWarsCore['players'],
             objects: Object.fromEntries(Object.entries(core.objects).map(([objectId, object]) => {
+                if (object.ownerId !== playerId && object.kind === 'enchantment' && object.revealed === false) {
+                    return [objectId, {
+                        id: object.id, kind: object.kind, ownerId: object.ownerId,
+                        sourceSpellCardId: 0, sourceObjectId: '', name: '', zoneId: object.zoneId,
+                        life: object.life, damage: object.damage, armor: object.armor,
+                        actionReady: false, guarding: false, statusTokens: {}, revealed: false,
+                        anchoredToObjectId: object.anchoredToObjectId,
+                        anchoredToPlayerId: object.anchoredToPlayerId,
+                        anchoredToZoneId: object.anchoredToZoneId,
+                    }];
+                }
                 if (object.ownerId === playerId || object.preparedSpellCardId === undefined) {
                     return [objectId, object];
             }
@@ -93,6 +108,7 @@ function createMageWarsPlayerView(core: MageWarsCore, playerId: PlayerId): Parti
 
 export const MageWarsDomain: DomainCore<MageWarsCore, MageWarsCommand, MageWarsEvent> = {
     gameId: MAGE_WARS_GAME_ID,
+    normalizeRuntimeState: migrateMageWarsLegacyHiddenIds,
 
     setup: (playerIds: PlayerId[], _random: RandomFn, setupData?: unknown): MageWarsCore => {
         const normalizedPlayerIds = normalizePlayerIds(playerIds);
@@ -142,6 +158,7 @@ export const MageWarsDomain: DomainCore<MageWarsCore, MageWarsCommand, MageWarsE
     reduce: reduceEvent,
     discoverTimingOpportunities: discoverMageWarsTimingOpportunities,
     playerView: createMageWarsPlayerView,
+    spectatorView: (core) => createMageWarsPlayerView(core, ''),
     isGameOver: (core) => {
         if (core.gameResult) return core.gameResult;
         const defeated = core.playerOrder.filter((playerId) => {

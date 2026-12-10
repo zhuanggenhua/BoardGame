@@ -228,6 +228,7 @@ export interface MageWarsConfigSpellMovementRestriction {
 
 export interface MageWarsConfigSpellSemantics {
     abilityKind: MageWarsConfigSpellSemanticsAbilityKind;
+    magebind?: number;
     attachment?: MageWarsConfigSpellAttachmentSemantics;
     responseKind?: MageWarsConfigSpellResponseKind;
     continuousModifiers?: MageWarsConfigSpellContinuousModifier[];
@@ -1112,6 +1113,7 @@ function readOptionalSpellSemantics(
         `${context}.movementRestrictions`,
     );
     const abilityKind = readSpellSemanticsAbilityKind(data.abilityKind, `${context}.abilityKind`);
+    const magebind = data.magebind === undefined ? undefined : assertPositiveInteger(data.magebind, `${context}.magebind`);
     const responseKind = readOptionalSpellResponseKind(data.responseKind, `${context}.responseKind`);
     if (abilityKind === 'hidden-response-enchantment' && responseKind === undefined) {
         throw new Error(`missing Mage Wars hidden response kind at ${context}.responseKind`);
@@ -1121,6 +1123,7 @@ function readOptionalSpellSemantics(
     }
     return {
         abilityKind,
+        ...(magebind === undefined ? {} : { magebind }),
         attachment: readOptionalSpellAttachmentSemantics(data.attachment, `${context}.attachment`, abilityKind),
         ...(responseKind === undefined ? {} : { responseKind }),
         continuousModifiers: readOptionalSpellContinuousModifiers(

@@ -1,9 +1,10 @@
 import type { GameEvent, MatchState, RandomFn } from '../../../engine/types';
-import { INTERACTION_EVENTS } from '../../../engine/systems/InteractionSystem';
+import { createSimpleChoice, INTERACTION_EVENTS, queueInteraction } from '../../../engine/systems/InteractionSystem';
 import type { EngineSystem } from '../../../engine/systems/types';
 import {
     completeResolutionFrame,
     getActiveResolutionFrame,
+    upsertActiveResolutionFrame,
 } from '../../../engine/systems/resolutionStack';
 import {
     MAGE_WARS_EVENTS,
@@ -12,6 +13,7 @@ import {
 } from './events';
 import {
     createMageWarsDirectDamageResolutionEvents,
+    executeCommand,
     resolveMageWarsBasicAttackEvents,
     resolveMageWarsMageDefenseEvents,
     resolveMageWarsArenaObjectDefenseEvents,
@@ -26,7 +28,11 @@ import {
     createMageWarsCounterstrikeSourceConsumeAvailableEvent,
 } from './sourceConsumeEvents';
 import { resolveMageWarsSpellAttackAfterDefense } from './spellAbilityExecutors';
-import { resolveMageWarsRedirectedSpellManaCost } from './spellCastRuntime';
+import { resolveMageWarsRedirectCosts } from './redirectCost';
+import { resolveMageWarsAttackManaCost } from './attackManaCost';
+import type { MageWarsArenaObjectAttackManaCostAvailableEvent } from './events';
+import { createMageWarsRevealWindowEvent, type MageWarsRevealWindowContext } from './enchantmentRevealWindow';
+import { resolveMageWarsCreatureActionActor } from './creatureAction';
 import {
     getMageWarsPlayerDefenseProfile,
     getMageWarsObjectDefenseProfile,
@@ -39,13 +45,17 @@ import {
     isMageWarsHiddenResponseCardId,
     isMageWarsTargetSpellRedirectResponseCardId,
     isMageWarsTargetSpellCounterResponseCardId,
+    isMageWarsPayableSpellCounterResponseCardId,
     isMageWarsTargetSpellTeleportResponseCardId,
     getMageWarsZoneDistance,
-    resolveMageWarsSpellCost,
+    isMageWarsTargetInSpellRange,
+    resolveMageWarsSpellTargetZoneId,
+    resolveMageWarsEnchantmentRevealManaCost,
+    resolveMageWarsEquipmentSpellCostReductionSource,
     type MageWarsHiddenResponseCardId,
 } from './spellRules';
 import type { ArenaZoneId } from './ids';
-import type { MageWarsCore } from './types';
+import type { MageWarsArenaObjectState, MageWarsCore } from './types';
 import {
     readMageWarsResponseContext,
     type MageWarsResponseContext,
@@ -53,6 +63,7 @@ import {
 import { getArenaObject } from './utils';
 
 export const MAGE_WARS_INTERACTION_SOURCE_IDS = {
+    MENTAL_CALM_CHOICE: 'mw.mental-calm.choice',
     COUNTERSTRIKE_CHOICE: 'mw.counterstrike.choice',
     BATTLE_FURY_CHOICE: 'mw.battle-fury.choice',
     FEAR_HELMET_CHOICE: 'mw.fear-helmet.choice',
@@ -61,8 +72,30 @@ export const MAGE_WARS_INTERACTION_SOURCE_IDS = {
     UPKEEP_EQUIPMENT_DIRECT_DAMAGE_CHOICE: 'mw.upkeep-equipment-direct-damage.choice',
     UPKEEP_HEAL_TRANSFER_CHOICE: 'mw.upkeep-heal-transfer.choice',
     ENCHANTMENT_RESPONSE_REVEAL: 'mw.enchantment-response.reveal',
+    ENCHANTMENT_REVEAL_WINDOW: 'mw.enchantment-reveal-window',
+    DIVINE_INTERVENTION: 'mw.divine-intervention',
     TELEPORT_TRAP_CHOICE: 'mw.teleport-trap.choice',
 } as const;
+
+function queueDivineIntervention(state: MatchState<MageWarsCore>, object: MageWarsArenaObjectState, context?: MageWarsRevealWindowContext): MatchState<MageWarsCore> {
+    const id = `mw-divine-intervention-${object.id}`;
+    const frameState = upsertActiveResolutionFrame(state, {
+        id, kind: 'mage-wars.divine-intervention', ownerGame: 'mage-wars', ownerSystem: 'mage-wars-interactions',
+        ownerToken: id, ordering: 'explicit', status: 'running', phaseGate: 'block-advance-when-blocked',
+        metadata: { objectId: object.id, context },
+    });
+    const options = [
+        ...state.core.arena.map((zone) => ({ id: `teleport:${zone.id}`, label: 'interaction.divineIntervention.zone',
+            labelKey: 'interaction.divineIntervention.zone', labelParams: { zone: zone.id },
+            value: { action: 'teleport' as const, objectId: object.id, zoneId: zone.id } })),
+        { id: 'skip', label: 'interaction.divineIntervention.skip', labelKey: 'interaction.divineIntervention.skip',
+            value: { action: 'skip' as const, objectId: object.id, zoneId: undefined } },
+    ];
+    return queueInteraction(frameState, createSimpleChoice<{ action: 'teleport' | 'skip'; objectId: string; zoneId?: ArenaZoneId }>(id, object.ownerId, 'interaction.divineIntervention.title', options, {
+        sourceId: MAGE_WARS_INTERACTION_SOURCE_IDS.DIVINE_INTERVENTION,
+        titleKey: 'interaction.divineIntervention.title', targetType: 'button', autoResolveIfSingle: false,
+    }));
+}
 
 export type MageWarsBattleFuryChoiceValue =
     | {
@@ -101,6 +134,8 @@ export type MageWarsFearHelmetChoiceValue =
         effectDieResult: number;
     };
 
+export type MageWarsRevealWindowChoiceValue = { action: 'reveal' | 'pass'; objectId: string };
+
 export type MageWarsEnchantmentResponseChoiceValue =
     | {
         action: 'reveal' | 'decline-payment';
@@ -130,7 +165,7 @@ export type MageWarsTeleportTrapChoiceValue = {
     fromZoneId: string;
     toZoneId: string;
     distance: number;
-};
+} | { action: 'decline-payment'; sourceObjectId: string; sourceSpellCardId: 1907 };
 
 export type MageWarsUpkeepCostChoiceValue = {
     action: 'pay' | 'destroy';
@@ -201,6 +236,7 @@ export type MageWarsDefenseChoiceValue =
         isCounterstrike?: boolean;
         counterstrikeSourceObjectId?: string;
         spellCardId?: number;
+        spellPayload?: MageWarsCastSpellCommand['payload'];
     }
     | {
         action: 'pass';
@@ -214,6 +250,7 @@ export type MageWarsDefenseChoiceValue =
         isCounterstrike?: boolean;
         counterstrikeSourceObjectId?: string;
         spellCardId?: number;
+        spellPayload?: MageWarsCastSpellCommand['payload'];
     };
 
 function isInteractionResolvedEvent(event: GameEvent): event is GameEvent<typeof INTERACTION_EVENTS.RESOLVED, {
@@ -341,7 +378,9 @@ function isEnchantmentResponseChoiceValue(value: unknown): value is MageWarsEnch
         || !isMageWarsHiddenResponseCardId(candidate.responseCardId)
     ) return false;
     if (candidate.action === 'reveal') return !isMageWarsTargetSpellRedirectResponseCardId(candidate.responseCardId);
-    if (candidate.action === 'decline-payment') return isMageWarsTargetSpellCounterResponseCardId(candidate.responseCardId);
+    if (candidate.action === 'decline-payment') return isMageWarsPayableSpellCounterResponseCardId(candidate.responseCardId)
+        || isMageWarsTargetSpellRedirectResponseCardId(candidate.responseCardId)
+        || candidate.responseCardId === 1904;
     if (candidate.action === 'redirect') return isMageWarsTargetSpellRedirectResponseCardId(candidate.responseCardId);
     return candidate.action === 'teleport'
         && typeof candidate.targetZoneId === 'string';
@@ -349,7 +388,8 @@ function isEnchantmentResponseChoiceValue(value: unknown): value is MageWarsEnch
 
 function isTeleportTrapChoiceValue(value: unknown): value is MageWarsTeleportTrapChoiceValue {
     if (!value || typeof value !== 'object') return false;
-    const candidate = value as Partial<MageWarsTeleportTrapChoiceValue>;
+    const candidate = value as Partial<Extract<MageWarsTeleportTrapChoiceValue, { action: 'teleport' }>>;
+    if ((value as { action?: unknown }).action === 'decline-payment') return typeof candidate.sourceObjectId === 'string' && candidate.sourceSpellCardId === 1907;
     return candidate.action === 'teleport'
         && typeof candidate.sourceObjectId === 'string'
         && candidate.sourceSpellCardId === 1907
@@ -379,6 +419,10 @@ function resolveAttackAfterDefenseChoice(
             skipFearHelmet: true,
         });
     }
+    if (value.attackerId && value.defenderObjectId && value.spellCardId) {
+        return resolveMageWarsSpellAttackAfterDefense({ state, sourceCommandType: commandType, timestamp: timestamp ?? 0,
+            random, attackerId: value.attackerId, defenderObjectId: value.defenderObjectId, spellCardId: value.spellCardId, spellPayload: value.spellPayload });
+    }
     if (value.attackerId && value.defenderId && value.spellCardId) {
         return resolveMageWarsSpellAttackAfterDefense({
             state,
@@ -388,6 +432,7 @@ function resolveAttackAfterDefenseChoice(
             attackerId: value.attackerId,
             defenderId: value.defenderId,
             spellCardId: value.spellCardId,
+            spellPayload: value.spellPayload,
         });
     }
     if (value.attackerObjectId && value.defenderId) {
@@ -482,10 +527,8 @@ function resolveMageWarsEnchantmentResponse(
 
     if (context.kind === 'spell-counter') {
         const boundSource = context.boundSourceObjectId ? { boundSourceObjectId: context.boundSourceObjectId } : {};
-        if (isMageWarsTargetSpellCounterResponseCardId(context.responseCardId)) {
-            const revealCost = resolveMageWarsSpellCost(context.responseCardId, 0, {
-                core: state.core, playerId: responseObject.ownerId, timing: 'reveal',
-            })!.manaCost;
+        if (isMageWarsPayableSpellCounterResponseCardId(context.responseCardId)) {
+            const revealCost = resolveMageWarsEnchantmentRevealManaCost(state.core, responseObject)!;
             const mana = state.core.players[responseObject.ownerId]?.mana ?? 0;
             if (choice.action === 'decline-payment' || mana < revealCost) {
                 const originalPayload = context.originalPayload ?? {
@@ -695,42 +738,41 @@ function resolveMageWarsEnchantmentResponse(
     }
 
     if (context.kind === 'spell-redirect') {
-        if (choice.action !== 'redirect') return { state, events: [] };
-
         const spell = getMageWarsSpellCardFromConfig(context.spellCardId);
+        if (!spell) return { state, events: [] };
+        if (choice.action === 'decline-payment') {
+            if (responseSourceConsumed) events.push(responseSourceConsumed);
+            events.push({
+                type: MAGE_WARS_EVENTS.SPELL_DISCARDED,
+                payload: { playerId: responseObject.ownerId, spellCardId: responseObject.sourceSpellCardId, reason: 'enchantment-destroyed' },
+                sourceCommandType: context.sourceCommandType, timestamp,
+            });
+            const responseState = { ...state, core: events.reduce((core, event) => reduceEvent(core, event), state.core) };
+            const command: MageWarsCastSpellCommand = {
+                type: MAGE_WARS_COMMANDS.CAST_SPELL, playerId: context.originalSpellOwnerId,
+                payload: context.originalPayload, timestamp,
+            };
+            events.push({
+                type: MAGE_WARS_EVENTS.SPELL_CAST_RESOLVED,
+                payload: { ...context.originalPayload, playerId: context.originalSpellOwnerId, caster: context.originalCaster,
+                    manaCost: context.originalManaCost, castMode: context.originalCastMode, paymentAlreadyApplied: true,
+                    ...(context.boundSourceObjectId ? { boundSourceObjectId: context.boundSourceObjectId } : {}) },
+                sourceCommandType: context.sourceCommandType, timestamp,
+            }, ...executeMageWarsSpellAbility({
+                ownerId: context.originalSpellOwnerId, timestamp, state: responseState, command, random, spell, manaCost: context.originalManaCost,
+            }));
+            return { state: completeResolutionFrame(state, context.responseId), events };
+        }
+        if (choice.action !== 'redirect') return { state, events: [] };
         const redirectedCaster = { kind: 'mage' as const, playerId: responseObject.ownerId };
         const redirectedTarget = context.originalCaster.kind === 'mage'
             ? { targetPlayerId: context.originalCaster.playerId }
             : { targetObjectId: context.originalCaster.objectId };
-        const costResolution = spell
-            ? resolveMageWarsSpellCost(
-                context.spellCardId,
-                context.originalManaCost,
-                {
-                    core: state.core,
-                    playerId: responseObject.ownerId,
-                    allowEquipmentReduction: true,
-                    timing: 'reveal',
-                },
-            )
-            : undefined;
-        const redirectedTargetObject = redirectedTarget.targetObjectId
-            ? getArenaObject(state.core, redirectedTarget.targetObjectId)
-            : undefined;
-        const redirectedTargetDependentManaCost = spell
-            && costResolution
-            && !costResolution.fixedCost
-            && redirectedTargetObject
-            ? resolveMageWarsRedirectedSpellManaCost(spell, redirectedTargetObject)
-            : undefined;
-        const redirectedManaCost = redirectedTargetDependentManaCost === undefined
-            ? costResolution?.manaCost
-            : Math.max(0, redirectedTargetDependentManaCost - (costResolution?.costReductionAmount ?? 0));
-        if (!spell || redirectedManaCost === undefined) return { state, events: [] };
-
+        const costs = resolveMageWarsRedirectCosts(state.core, context);
+        if (!costs) return { state, events: [] };
+        const { revealCost, redirectedManaCost, manaDifference, revealReduction, castReduction } = costs;
         const responder = state.core.players[responseObject.ownerId];
-        const manaDifference = Math.max(0, redirectedManaCost - context.originalManaCost);
-        if (!responder || responder.mana < manaDifference) return { state, events: [] };
+        if (!responder || responder.mana < revealCost + manaDifference) return { state, events: [] };
 
         const {
             casterObjectId: _casterObjectId,
@@ -755,6 +797,13 @@ function resolveMageWarsEnchantmentResponse(
             },
         };
         const redirectEvents: MageWarsEvent[] = [
+            { type: MAGE_WARS_EVENTS.MANA_SPENT, payload: { playerId: responseObject.ownerId, amount: revealCost,
+                sourceAbilityId: 'mw.spell.1905.reveal', spellCardId: context.responseCardId }, sourceCommandType: context.sourceCommandType, timestamp },
+            ...[revealReduction, castReduction].filter((reduction) => reduction !== undefined).map((reduction) => ({
+                type: MAGE_WARS_EVENTS.SPELL_COST_REDUCTION_USED,
+                payload: { sourceObjectId: reduction.objectId, sourceAbilityId: reduction.abilityId, roundNumber: state.core.turnNumber },
+                sourceCommandType: context.sourceCommandType, timestamp,
+            } satisfies MageWarsEvent)),
             ...(manaDifference > 0 ? [{
                 type: MAGE_WARS_EVENTS.MANA_SPENT,
                 payload: {
@@ -858,6 +907,16 @@ function resolveMageWarsEnchantmentResponse(
         };
     }
 
+    const attackRevealCost = resolveMageWarsEnchantmentRevealManaCost(state.core, responseObject);
+    const paidForReversal = choice.action !== 'decline-payment' && attackRevealCost !== undefined
+        && (state.core.players[responseObject.ownerId]?.mana ?? 0) >= attackRevealCost;
+    if (paidForReversal && !context.unavoidable) {
+        events.unshift({ type: MAGE_WARS_EVENTS.MANA_SPENT, payload: { playerId: responseObject.ownerId, amount: attackRevealCost, sourceAbilityId: 'mw.spell.1904.reveal', spellCardId: 1904 }, sourceCommandType: context.sourceCommandType, timestamp });
+        const spell = getMageWarsSpellCardFromConfig(responseObject.sourceSpellCardId);
+        const reduction = spell && resolveMageWarsEquipmentSpellCostReductionSource(state.core, responseObject.ownerId, spell, 'reveal');
+        if (reduction) events.unshift({ type: MAGE_WARS_EVENTS.SPELL_COST_REDUCTION_USED, payload: { sourceObjectId: reduction.objectId, sourceAbilityId: reduction.abilityId, roundNumber: state.core.turnNumber }, sourceCommandType: context.sourceCommandType, timestamp });
+    }
+    const reversed = paidForReversal && !context.unavoidable;
     events.push({
         type: MAGE_WARS_EVENTS.ATTACK_REVERSED,
         payload: {
@@ -866,7 +925,7 @@ function resolveMageWarsEnchantmentResponse(
             defenderObjectId: context.defenderObjectId,
             attackProfileId: context.attackProfileId,
             unavoidable: context.unavoidable,
-            reversed: !context.unavoidable,
+            reversed,
         },
         sourceCommandType: context.sourceCommandType,
         timestamp,
@@ -881,7 +940,7 @@ function resolveMageWarsEnchantmentResponse(
         timestamp,
     });
 
-    const continuation = context.unavoidable
+    const continuation = !reversed
         ? resolveMageWarsObjectAttackEvents({
             state,
             sourceCommandType: context.sourceCommandType,
@@ -924,6 +983,36 @@ function resolveMageWarsEnchantmentResponse(
     };
 }
 
+function resumeRevealWindow(state: MatchState<MageWarsCore>, context: MageWarsRevealWindowContext, random: RandomFn): MageWarsEvent[] {
+    const nextWindow = createMageWarsRevealWindowEvent(state, context);
+    const continuation = context.continuation;
+    if (!nextWindow && continuation.kind === 'cast') {
+        const command = continuation.command;
+        const spell = getMageWarsSpellCardFromConfig(command.payload.spellCardId);
+        const player = state.core.players[command.playerId];
+        const object = command.payload.casterObjectId ? state.core.objects[command.payload.casterObjectId] : undefined;
+        const targetZone = resolveMageWarsSpellTargetZoneId(state.core, command.payload);
+        if ((command.payload.targetObjectId || command.payload.targetPlayerId) &&
+            (!spell || !player || !targetZone || !isMageWarsTargetInSpellRange(state.core, object ? { ...player, mageZoneId: object.zoneId } : player, spell, targetZone))) return [];
+    }
+    const events = nextWindow ? [nextWindow]
+        : continuation.kind === 'cast' ? executeCommand(state, continuation.command, random, true)
+        : continuation.kind === 'spell-ability' ? executeMageWarsSpellAbility({
+            ownerId: continuation.ownerId, cardOwnerId: continuation.cardOwnerId, state, command: continuation.command, random,
+            spell: getMageWarsSpellCardFromConfig(continuation.command.payload.spellCardId)!,
+            timestamp: continuation.timestamp, manaCost: continuation.manaCost, skipEnchantmentRevealWindow: true,
+        })
+        : continuation.kind === 'object-attack' ? resolveMageWarsObjectAttackEvents({ ...continuation.params, state, random, skipEnchantmentRevealWindow: true })
+        : resolveMageWarsBasicAttackEvents({ ...continuation.params, state, random, skipEnchantmentRevealWindow: true });
+    if (!nextWindow && continuation.kind === 'cast' && state.sys.phase === 'creatureAction' && !state.core.activeCreatureAction) {
+        const actor = resolveMageWarsCreatureActionActor(state.core, continuation.command, events);
+        if (actor) events.unshift({ type: MAGE_WARS_EVENTS.CREATURE_ACTION_STARTED,
+            payload: { ...actor, deferredStatusTokenCounts: {} }, sourceCommandType: continuation.command.type,
+            timestamp: continuation.timestamp });
+    }
+    return events;
+}
+
 export function createMageWarsInteractionSystem(): EngineSystem<MageWarsCore> {
     return {
         id: 'mage-wars-interactions',
@@ -936,12 +1025,86 @@ export function createMageWarsInteractionSystem(): EngineSystem<MageWarsCore> {
             const events: GameEvent[] = [];
 
             for (const event of ctx.events) {
+                if (event.type === MAGE_WARS_EVENTS.ENCHANTMENT_REVEALED) {
+                    const payload = event.payload as { objectId: string; sourceSpellCardId: number };
+                    const object = nextState.core.objects[payload.objectId];
+                    const activeFrame = getActiveResolutionFrame(nextState);
+                    if (payload.sourceSpellCardId === 1812 && object && activeFrame?.kind !== 'mage-wars.divine-intervention') {
+                        nextState = queueDivineIntervention(nextState, object);
+                        changed = true;
+                    }
+                    continue;
+                }
                 if (isInteractionResolvedEvent(event)) {
+                    if (event.payload.sourceId === MAGE_WARS_INTERACTION_SOURCE_IDS.MENTAL_CALM_CHOICE) {
+                        const value = event.payload.value as { action?: string; event?: MageWarsArenaObjectAttackManaCostAvailableEvent } | undefined;
+                        if (!value?.event || value.event.type !== MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_MANA_COST_AVAILABLE || (value.action !== 'pay' && value.action !== 'cancel')) continue;
+                        events.push(...resolveMageWarsAttackManaCost(nextState, value.event, ctx.random, value.action === 'pay'));
+                        continue;
+                    }
+                    if (event.payload.sourceId === MAGE_WARS_INTERACTION_SOURCE_IDS.DIVINE_INTERVENTION) {
+                        const value = event.payload.value as { action?: string; objectId?: string; zoneId?: ArenaZoneId } | undefined;
+                        const frame = getActiveResolutionFrame(nextState);
+                        const objectId = frame?.metadata?.objectId;
+                        const context = frame?.metadata?.context as MageWarsRevealWindowContext | undefined;
+                        if (!frame || frame.kind !== 'mage-wars.divine-intervention' || !value || value.objectId !== objectId) continue;
+                        const object = nextState.core.objects[objectId as string];
+                        const target = object?.anchoredToObjectId ? nextState.core.objects[object.anchoredToObjectId] : undefined;
+                        const targetPlayer = object?.anchoredToPlayerId ? nextState.core.players[object.anchoredToPlayerId] : undefined;
+                        if (!object || (!target && !targetPlayer) || (value.action !== 'skip' && (value.action !== 'teleport' || !nextState.core.arena.some((zone) => zone.id === value.zoneId)))) continue;
+                        const resolved: MageWarsEvent[] = [];
+                        const fromZoneId = target?.zoneId ?? targetPlayer!.mageZoneId;
+                        if (value.action === 'teleport' && value.zoneId) resolved.push({ type: MAGE_WARS_EVENTS.SPELL_TELEPORT_RESOLVED,
+                            payload: { playerId: object.ownerId, spellCardId: 1812, sourceAbilityId: 'mw.spell.1812.reveal',
+                                ...(target ? { targetObjectId: target.id } : { targetPlayerId: targetPlayer!.id }),
+                                fromZoneId, toZoneId: value.zoneId, distance: getMageWarsZoneDistance(nextState.core, fromZoneId, value.zoneId) ?? 0 },
+                            sourceCommandType: ctx.command.type, timestamp: event.timestamp });
+                        resolved.push({ type: MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED,
+                            payload: { objectId: object.id, ownerId: object.ownerId, sourceAbilityId: 'mw.spell.1812.reveal', spellCardId: 1812 },
+                            sourceCommandType: ctx.command.type, timestamp: event.timestamp });
+                        const completed = completeResolutionFrame(nextState, frame.id);
+                        const simulated = { ...completed, core: resolved.reduce((core, nextEvent) => reduceEvent(core, nextEvent), completed.core) };
+                        nextState = completed;
+                        changed = true;
+                        events.push(...resolved, ...(context ? resumeRevealWindow(simulated, context, ctx.random) : []));
+                        continue;
+                    }
+                    if (event.payload.sourceId === MAGE_WARS_INTERACTION_SOURCE_IDS.ENCHANTMENT_REVEAL_WINDOW) {
+                        const value = event.payload.value as Partial<MageWarsRevealWindowChoiceValue> | undefined;
+                        const frame = getActiveResolutionFrame(nextState);
+                        const window = frame?.metadata?.revealWindow as { objectId: string; ownerId: string; context: MageWarsRevealWindowContext } | undefined;
+                        if (!frame || !window || !value || value.objectId !== window.objectId
+                            || (value.action !== 'reveal' && value.action !== 'pass')) continue;
+                        const object = nextState.core.objects[window.objectId];
+                        if (!object || object.ownerId !== window.ownerId || object.revealed === true) continue;
+                        const cost = resolveMageWarsEnchantmentRevealManaCost(nextState.core, object);
+                        if (value.action === 'reveal' && (cost === undefined || nextState.core.players[object.ownerId].mana < cost)) continue;
+                        const revealEvents: MageWarsEvent[] = value.action === 'reveal' ? executeCommand(nextState, {
+                            type: MAGE_WARS_COMMANDS.REVEAL_ENCHANTMENT, playerId: object.ownerId,
+                            payload: { objectId: object.id }, timestamp: event.timestamp,
+                        }, ctx.random, true) : window.context.mandatoryPayment ? [{ type: MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED,
+                            payload: { objectId: object.id, ownerId: object.ownerId, sourceAbilityId: 'mw.spell.1806.block', spellCardId: 1806 },
+                            sourceCommandType: ctx.command.type, timestamp: event.timestamp }] : [];
+                        const completed = completeResolutionFrame(nextState, frame.id);
+                        const simulated = { ...completed, core: revealEvents.reduce((core, nextEvent) => reduceEvent(core, nextEvent), completed.core) };
+                        const context = { ...window.context, passedObjectIds: [...window.context.passedObjectIds, object.id] };
+                        const isInterference = value.action === 'reveal' && object.sourceSpellCardId === 1812;
+                        nextState = isInterference ? queueDivineIntervention(completed, object, context) : completed;
+                        changed = true;
+                        events.push(...revealEvents, ...(isInterference ? [] : resumeRevealWindow(simulated, context, ctx.random)));
+                        continue;
+                    }
                     if (event.payload.sourceId === MAGE_WARS_INTERACTION_SOURCE_IDS.TELEPORT_TRAP_CHOICE) {
                         const value = event.payload.value;
                         if (!isTeleportTrapChoiceValue(value)) continue;
 
                         const source = nextState.core.objects[value.sourceObjectId];
+                        if (value.action === 'decline-payment') {
+                            if (source?.kind === 'enchantment' && source.sourceSpellCardId === 1907 && source.revealed !== true) {
+                                events.push({ type: MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED, payload: { objectId: source.id, ownerId: source.ownerId, sourceAbilityId: 'mw.spell.1907.teleport-trap', spellCardId: 1907 }, sourceCommandType: ctx.command.type, timestamp: event.timestamp });
+                            }
+                            continue;
+                        }
                         const target = nextState.core.objects[value.targetObjectId];
                         const targetZone = nextState.core.arena.find((zone) => zone.id === value.toZoneId);
                         const sourceZone = source?.anchoredToZoneId
@@ -954,7 +1117,6 @@ export function createMageWarsInteractionSystem(): EngineSystem<MageWarsCore> {
                             !source
                             || source.kind !== 'enchantment'
                             || source.sourceSpellCardId !== 1907
-                            || source.revealed !== true
                             || !source.anchoredToZoneId
                             || !target
                             || target.kind !== 'creature'
@@ -966,6 +1128,13 @@ export function createMageWarsInteractionSystem(): EngineSystem<MageWarsCore> {
                             || actualDistance > 2
                         ) {
                             continue;
+                        }
+
+                        if (source.revealed !== true) {
+                            const cost = resolveMageWarsEnchantmentRevealManaCost(nextState.core, source);
+                            if (cost === undefined || (nextState.core.players[source.ownerId]?.mana ?? 0) < cost) continue;
+                            events.push({ type: MAGE_WARS_EVENTS.MANA_SPENT, payload: { playerId: source.ownerId, amount: cost, sourceAbilityId: 'mw.spell.1907.reveal', spellCardId: 1907 }, sourceCommandType: ctx.command.type, timestamp: event.timestamp });
+                            events.push({ type: MAGE_WARS_EVENTS.ENCHANTMENT_REVEALED, payload: { objectId: source.id, sourceSpellCardId: 1907 }, sourceCommandType: ctx.command.type, timestamp: event.timestamp });
                         }
 
                         events.push({

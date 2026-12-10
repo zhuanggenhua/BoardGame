@@ -2,6 +2,8 @@ import type { GameEvent, PlayerId } from '../../../engine/types';
 import type { ArenaZoneId, MageWarsMageAbilityId, MageWarsObjectAbilityId, MageWarsWallEdgeId, StatusTokenId } from './ids';
 import type { MageWarsArenaObjectState, MageWarsPhase, MageWarsSpellCasterRef, MageWarsWallState } from './core-types';
 import type { MageWarsResponseContext } from './responseResolution';
+import type { MageWarsCastSpellCommand } from './commands';
+import type { MageWarsRevealWindowContext } from './enchantmentRevealWindow';
 import type {
     MageWarsDamageType,
     MageWarsSpellCounterResponseCardId,
@@ -17,6 +19,7 @@ export const MAGE_WARS_EVENTS = {
     OBJECT_SPELL_RETURNED: 'MW_OBJECT_SPELL_RETURNED',
     MANA_CHANNELED: 'MW_MANA_CHANNELED',
     MANA_SPENT: 'MW_MANA_SPENT',
+    ENCHANTMENT_REVEAL_WINDOW: 'MW_ENCHANTMENT_REVEAL_WINDOW',
     UPKEEP_COST_AVAILABLE: 'MW_UPKEEP_COST_AVAILABLE',
     UPKEEP_HEAL_TRANSFER_AVAILABLE: 'MW_UPKEEP_HEAL_TRANSFER_AVAILABLE',
     UPKEEP_HEAL_TRANSFER_DAMAGE_AVAILABLE: 'MW_UPKEEP_HEAL_TRANSFER_DAMAGE_AVAILABLE',
@@ -158,7 +161,7 @@ export interface MageWarsObjectSpellReturnedEvent extends GameEvent<typeof MAGE_
         ownerId: PlayerId;
         objectId: string;
         spellCardId: number;
-        reason: 'turn-expired' | 'cast-countered';
+        reason: 'turn-expired' | 'cast-countered' | 'plan-cancelled';
     };
 }
 
@@ -707,7 +710,8 @@ export interface MageWarsSpellTeleportResolvedEvent extends GameEvent<typeof MAG
         playerId: PlayerId;
         spellCardId: number;
         sourceAbilityId: string;
-        targetObjectId: string;
+        targetObjectId?: string;
+        targetPlayerId?: PlayerId;
         fromZoneId: ArenaZoneId;
         toZoneId: ArenaZoneId;
         distance: number;
@@ -894,6 +898,7 @@ export interface MageWarsDefenseAvailableEvent extends GameEvent<typeof MAGE_WAR
         isCounterstrike?: boolean;
         counterstrikeSourceObjectId?: string;
         spellCardId?: number;
+        spellPayload?: MageWarsCastSpellCommand['payload'];
     };
 }
 
@@ -1095,6 +1100,10 @@ export interface MageWarsResponseInteractionRequestedEvent extends GameEvent<typ
     };
 }
 
+export interface MageWarsEnchantmentRevealWindowEvent extends GameEvent<typeof MAGE_WARS_EVENTS.ENCHANTMENT_REVEAL_WINDOW> {
+    payload: { objectId: string; ownerId: PlayerId; context: MageWarsRevealWindowContext };
+}
+
 export interface MageWarsEnchantmentRevealedEvent extends GameEvent<typeof MAGE_WARS_EVENTS.ENCHANTMENT_REVEALED> {
     payload: {
         objectId: string;
@@ -1288,6 +1297,7 @@ export type MageWarsEvent =
     | MageWarsMageDefenseRolledEvent
     | MageWarsEnchantmentResponseRequiredEvent
     | MageWarsResponseInteractionRequestedEvent
+    | MageWarsEnchantmentRevealWindowEvent
     | MageWarsEnchantmentRevealedEvent
     | MageWarsSpellCounteredEvent
     | MageWarsAttackReversedEvent

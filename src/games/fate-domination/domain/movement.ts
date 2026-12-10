@@ -1,4 +1,5 @@
 import { fateLateClimax, fateNoblePhantasmsForbidden, fateSituationClosesLocation } from './environmentRules';
+import { hasInfiniteFateMana } from './mana';
 import {
     canEffectMove,
     canEnterLocation as canEnterMovementLocation,
@@ -79,6 +80,10 @@ function deriveMovementContext(
         if (rule.fromLocations) next.fromLocations = rule.fromLocations;
         if (rule.toLocations) next.toLocations = rule.toLocations;
     }
+    // 刻印虫只增加常规移动的每步费用，效果移动不受影响。
+    if (mode === 'normal' && core.players[playerId]?.masterId === 'm_kariya') {
+        next.extraCostPerStep = (next.extraCostPerStep ?? 0) + 1;
+    }
     return next;
 }
 
@@ -150,6 +155,8 @@ export function canLeaveLocation(
     mode: MovementMode = 'normal',
 ): MovementCheck {
     if(fateSituationClosesLocation(core.situation,locationId))return canEnterMovementLocation({allowed:false,failure:{code:'cannotEnterLocation',source:core.situation.id}});
+    const enemy = Object.values(core.players).find(player => player.masterId === 'm_kariya' && !player.eliminated && player.nemesisPlayerId === playerId && player.locationId === locationId);
+    if (enemy && (locationId === 'miyama' || locationId === 'shinto') && core.currentPlayerId === playerId && core.phase !== 'complete') return canLeaveMovementLocation({allowed:false,failure:{code:'cannotLeaveLocation',source:'宿敌'}});
     const locks = activeLocationLocks(core, locationId, playerId).filter((modifier) => !modifier.bypassModes?.includes(mode));
     const blocker = locks.find((modifier) => modifier.denyLeave);
     if (hasIntrinsicBoundary(core, locationId) || blocker) {
@@ -182,7 +189,7 @@ export function resolveFateMovement(
         to,
         path,
         cost,
-        availableResource: player?.mana ?? 0,
+        availableResource: player && hasInfiniteFateMana(player) ? Number.MAX_SAFE_INTEGER : player?.mana ?? 0,
         enforceResource: mode === 'normal' || context?.free === false,
         engaged: player ? engaged(core, player) : false,
         ignoreEngagement: effectiveContext.ignoreEngagement ?? mode === 'effect',
@@ -224,7 +231,7 @@ export function canPlayAttack(
     card: AttackCardDefinition,
     locationId = currentLocation(core, playerId),
 ): FateAttackCheck {
-    if (fateNoblePhantasmsForbidden(core.situation) && card.type?.includes('宝具')) return {valid:false,error:'noblePhantasmForbidden'};
+    if (fateNoblePhantasmsForbidden(core.situation, core.players[playerId]?.masterId) && card.type?.includes('宝具')) return {valid:false,error:'noblePhantasmForbidden'};
     if (hasFateDefeat(core, playerId)) return { valid: false, error: 'defeatActive' };
     if (!locationId) return { valid: false, error: 'notDeployed' };
     const specialLocked = activeLocationLocks(core, locationId, playerId).some((modifier) => modifier.denySpecialAttack);

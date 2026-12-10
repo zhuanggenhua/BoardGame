@@ -896,7 +896,7 @@ export const GameHUD = ({
                 <div className="space-y-3">
                     {canForceEndAiPhase && (
                         <div className="space-y-3 rounded-md border border-amber-500/20 bg-amber-500/5 p-3">
-                            <p className="text-xs font-bold text-amber-300">
+                            <p className="text-xs font-bold text-amber-800">
                                 {t('hud.ai.forceEndPhase')}
                             </p>
                             <p className="text-xs text-[#625647]">
@@ -910,8 +910,8 @@ export const GameHUD = ({
                                 disabled={isForceEndingAiPhase}
                                 className={`w-full rounded-md border px-3 py-2 text-xs font-bold transition-colors ${
                                     isForceEndingAiPhase
-                                        ? 'cursor-wait border-amber-500/25 bg-amber-500/10 text-amber-200/70'
-                                        : 'border-amber-500/40 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
+                                        ? 'cursor-wait border-amber-700/30 bg-amber-100 text-amber-800'
+                                        : 'border-amber-700/50 bg-amber-100 text-amber-900 hover:bg-amber-200'
                                 }`}
                                 data-testid="hud-force-end-ai-phase"
                             >
@@ -924,7 +924,7 @@ export const GameHUD = ({
 
                     {canForceDismissPopup && (
                         <div className="space-y-3 rounded-md border border-rose-500/20 bg-rose-500/5 p-3">
-                            <p className="text-xs font-bold text-rose-200">
+                            <p className="text-xs font-bold text-rose-800">
                                 {t('hud.ai.forceDismissPopup')}
                             </p>
                             <p className="text-xs text-[#625647]">
@@ -938,8 +938,8 @@ export const GameHUD = ({
                                 disabled={isForceDismissingPopup}
                                 className={`w-full rounded-md border px-3 py-2 text-xs font-bold transition-colors ${
                                     isForceDismissingPopup
-                                        ? 'cursor-wait border-rose-500/25 bg-rose-500/10 text-rose-100/70'
-                                        : 'border-rose-500/40 bg-rose-500/15 text-rose-100 hover:bg-rose-500/25'
+                                        ? 'cursor-wait border-rose-700/30 bg-rose-100 text-rose-800'
+                                        : 'border-rose-700/50 bg-rose-100 text-rose-900 hover:bg-rose-200'
                                 }`}
                                 data-testid="hud-force-dismiss-popup"
                             >

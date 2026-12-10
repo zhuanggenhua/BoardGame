@@ -6,21 +6,25 @@ import { calculateFateAttackCardPower, calculateFatePower } from './power';
 import type { FateDominationCore, PlayerState } from './types';
 import { normalizeFateRuleState, type FateCopyRecord } from './mechanics';
 import { fatePlayedSpecialAttackThisRound, resolveFateAttack } from './attackSelection';
+import { fateArtOfDeathId, fateHeavenDressId } from './masterState';
 
 /** The same visibility contract serves transport and local/spectator UI. */
 export function projectFateSkillCards(player:PlayerState,viewerId:string|null|undefined,copies?:readonly FateCopyRecord[]):NonNullable<PlayerState['publicView']>['skillCards'] {
     if(player.publicView) return player.publicView.skillCards;
     const servant=FATE_SERVANT_BY_ID[player.servantId];
-    return (servant?.skillCards??[]).flatMap((definition,index)=>{
+    const cards = (servant?.skillCards??[]).flatMap((definition,index)=>{
         const skill=player.skills.find(skill=>skill.id.split(':')[0]===definition.id);
         if(!skill)return [];
-        if (!(player.id===viewerId || player.isRevealed || player.revealedSkillIds.includes(skill.id) || player.activeSkills.includes(skill.id))) {
+        if (!(player.id===viewerId || player.isRevealed || player.revealedSkillIds.includes(skill.id) || player.activeSkills.includes(skill.id) || player.collapseDraw?.id === skill.id)) {
             return [null];
         }
         const proxy = activeCopyRecordFor(copies, skill.id);
         const copied = proxy ? resolveFatePrintedCard(proxy.printedDefinitionId) : undefined;
         return [{ id: skill.id, name: copied?.name ?? skill.name, assetPath: copied?.assetPath ?? servant.skillAssetPaths[index] }];
     });
+    const projected = player.skills.find(skill => skill.id.split(':')[0] === 'kanshou-bakuya');
+    if (projected) cards.push({id:projected.id,name:projected.name,assetPath:'fate-domination/master-components/m_shirou_emiya/kanshou-bakuya'});
+    return cards;
 }
 
 
@@ -94,11 +98,14 @@ export function projectFatePlayerView(state: FateDominationCore, viewerId: strin
                 skillCards,
                 playedSkills: skillCards.flatMap(card=>card && player.activeSkills.includes(card.id) ? [card] : []),
             };
-            if(id===viewerId)return [id,{...player,deck:[],publicView}];
+            if(id===viewerId)return [id,{...player,deck:[],mercuryDeck:[],mercuryDeckCount:player.mercuryDeckCount ?? player.mercuryDeck?.length,publicView}];
             return [id, { ...player, publicView, playedSpecialAttackThisRound: fatePlayedSpecialAttackThisRound(player),
+                mercuryDeck: [], mercuryDeckCount: player.mercuryDeckCount ?? player.mercuryDeck?.length,
+                collapseDraw: player.collapseDraw && (player.faceDownAttackIds ?? []).includes(player.collapseDraw.id) ? { ...player.collapseDraw, id: 'hidden-collapse-card' } : player.collapseDraw,
                 hand: [], deck: [], discard: [], selectedAttackIds: [], selectedFaceDownIds: [], faceDownAttackIds: [], activeAttackIds: [],
                 forcedRevealedHand: (player.forcedRevealedHand ?? []).map(({ definitionId }, index) => ({ id: `revealed-hand-${index}`, definitionId })),
-                servantId: player.isRevealed ? player.servantId : '', skills: player.isRevealed ? player.skills : [], activeSkills: player.isRevealed ? player.activeSkills : [],
+                servantId: player.isRevealed ? player.servantId : '', skills: player.isRevealed ? player.skills : [],
+                activeSkills: player.isRevealed ? player.activeSkills : player.activeSkills.filter(id => id === fateArtOfDeathId(player) || id === fateHeavenDressId(player)),
                 piercingSpearPlays: player.isRevealed ? player.piercingSpearPlays : undefined,
             }];
         })),

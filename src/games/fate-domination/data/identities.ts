@@ -16,7 +16,10 @@ export const FATE_MASTERS: MasterDefinition[] = SELECTABLE_MASTER_NAMES
     // CHM 创造者 / 大空洞的亡者：结构化资源例外，供领域统一消费。
     manaLimit: master.id === 'm_zouken' ? 16 : 12,
     initialCommandSpells: master.id === 'm_zouken' ? 0 : 3,
-    skills: master.skills.map(skill => ({...skill, isMasterSkill: true})),
+    skills: [
+        ...master.skills.map(skill => ({...skill, isMasterSkill: true})),
+        ...(master.id === 'm_shirou_emiya' ? [{ id: 'kanshou-bakuya', name: '干将·莫邪', type: '力量/宝具', cost: 1, req: 8, power: 5, desc: '投影：此牌需追加打出。', isMasterSkill: true }] : []),
+    ],
     ascensionSkill: { ...master.ascensionSkill, id: `${master.id}:ascension` },
     assetPath: masterAssets[master.id] ?? `fate-domination/masters/${master.id}`,
     sourceStatus: 'verified',

@@ -5,7 +5,7 @@ import { useEventStreamCursor } from '../../../engine/hooks/useEventStreamCursor
 import { useEventStreamRollback } from '../../../engine/hooks/EventStreamRollbackContext';
 import { playSound } from '../../../lib/audio/useGameAudio';
 import { FATE_BATTLE_IMPACT } from '../audio.config';
-import { normalizeFateRuleState } from '../domain/mechanics';
+import { hasFateDefeat, normalizeFateRuleState } from '../domain/mechanics';
 import { projectFatePlayedCards, projectFateSkillCards } from '../domain/playerView';
 import type {
     BattleResolvedEvent,
@@ -91,7 +91,7 @@ const buildFallbackSnapshot = (
                     ...(player.isRevealed ? { servantId: player.servantId } : {}),
                     deploymentSlot: player.deploymentSlot,
                     secondaryDeploymentSlot: player.secondaryDeploymentSlot,
-                    defeated: player.defeatMarkers.length > 0,
+                    defeated: hasFateDefeat(core,playerId),
                     power: resultsByPlayer.get(playerId)?.power ?? null,
                     playedCards: projectFatePlayedCards(player, null),
                     playedSkills: projectFateSkillCards(player, null, copies).flatMap((card) =>

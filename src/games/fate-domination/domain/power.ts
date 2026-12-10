@@ -2,7 +2,7 @@ import { isFateFieldAttack } from './battlefieldAttacks';
 import type { AttackCardDefinition, FateDominationCore } from './types';
 import {resolveFateAttack} from './attackSelection';
 import {fateDeploymentTerrain} from './deployment';
-import { normalizeFateRuleState, resolveFatePowerValue } from './mechanics';
+import { hasFateDefeat, normalizeFateRuleState, resolveFatePowerValue } from './mechanics';
 import { fateSituationAttackBonus, fateEventBasePower, fateEventAttackBonus, fateEventTerrain, fateEnvironmentTotalBonus } from './environmentRules';
 
 /** Authoritative single-card attack power after copy bonus, situation, events, and attack modifiers. */
@@ -25,7 +25,7 @@ export const calculateFateAttackCardPower = (
     }).value;
 };
 
-export const calculateFatePower = (core: FateDominationCore, playerId: string, cardIds: string[]) => {
+export const calculateFatePowerBreakdown = (core: FateDominationCore, playerId: string, cardIds: string[]) => {
     const player = core.players[playerId];
     const copies = normalizeFateRuleState(core.ruleState).copies;
     const selected = [...new Set([...cardIds, ...player.activeSkills])]
@@ -40,7 +40,10 @@ export const calculateFatePower = (core: FateDominationCore, playerId: string, c
     const location = player.locationId ? core.battlefield[player.locationId] : undefined;
     const events = location?.eventCards ?? [];
     const basePowers = selected.map((card) => calculateFateAttackCardPower(core, playerId, card!));
-    const base = basePowers.reduce((sum, power) => sum + power, 0);
+    const collapseBonus = player.collapseDraw?.attack && [...cardIds, ...player.activeSkills].includes(player.collapseDraw.id)
+        && !(player.faceDownAttackIds ?? []).includes(player.collapseDraw.id)
+        && !(player.selectedFaceDownIds ?? []).includes(player.collapseDraw.id) ? 3 : 0;
+    const base = basePowers.reduce((sum, power) => sum + power, 0) + collapseBonus;
     const terrain = player.locationId
         ? resolveFatePowerValue(core, fateEventTerrain(events, fateDeploymentTerrain(player)), {
             selector: 'terrain',
@@ -48,8 +51,16 @@ export const calculateFatePower = (core: FateDominationCore, playerId: string, c
             locationId: player.locationId,
         }).value
         : 0;
-    const total = base + terrain + fateEnvironmentTotalBonus(core, playerId, attackTypes);
-    return player.locationId
-        ? resolveFatePowerValue(core, total, { selector: 'total', actorId: playerId, locationId: player.locationId, attackTypes }).value
-        : total;
+    const nemesis = player.masterId === 'm_kariya' && player.nemesisPlayerId && (player.locationId === 'miyama' || player.locationId === 'shinto')
+        && core.battlefield[player.locationId].playerIds.includes(player.nemesisPlayerId)
+        && !core.players[player.nemesisPlayerId]?.eliminated && !hasFateDefeat(core,player.nemesisPlayerId) ? -2 : 0;
+    const environment = fateEnvironmentTotalBonus(core, playerId, attackTypes) + nemesis;
+    const subtotal = base + terrain + environment;
+    const total = player.locationId
+        ? resolveFatePowerValue(core, subtotal, { selector: 'total', actorId: playerId, locationId: player.locationId, attackTypes }).value
+        : subtotal;
+    return { cards: base, terrain, environment, modifier: total - subtotal, total };
 };
+
+export const calculateFatePower = (core: FateDominationCore, playerId: string, cardIds: string[]) =>
+    calculateFatePowerBreakdown(core, playerId, cardIds).total;

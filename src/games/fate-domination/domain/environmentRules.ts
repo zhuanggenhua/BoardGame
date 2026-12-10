@@ -4,7 +4,7 @@ import type { FateDominationCore, LocationId, EventCardDefinition, SituationCard
 const typesOf = (text: string) => new Set((text.replaceAll('敏捷','迅捷').replaceAll('魔法','魔术').match(/力量|迅捷|魔术|特殊|宝具/g) ?? []));
 const commonType = (types: string[]) => types.length > 0 && [...typesOf(types[0])].some(type => types.every(text => typesOf(text).has(type)));
 const isBattlefield = (location: LocationId | null) => location === 'miyama' || location === 'shinto';
-export const fateNoblePhantasmsForbidden = (situation: SituationCardDefinition) => ['sit7','sit8','sit9'].includes(situation.id);
+export const fateNoblePhantasmsForbidden = (situation: SituationCardDefinition, masterId?: string) => masterId !== 'm_zouken' && ['sit7','sit8','sit9'].includes(situation.id);
 export const fateLateClimax = (situation: SituationCardDefinition) => ['sit12','sit13'].includes(situation.id);
 export const fateSituationClosesLocation = (situation: SituationCardDefinition, locationId: LocationId) =>
     fateLateClimax(situation) && (locationId === 'shinto' || locationId === 'recon');

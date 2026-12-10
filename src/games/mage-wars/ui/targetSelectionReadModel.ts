@@ -13,7 +13,6 @@ import type {
 import type { MageWarsMageAbilityActivationChoiceValue } from '../domain/mageAbilityRuntime';
 import type { MageWarsObjectAbilityActivationChoiceValue } from '../domain/objectAbilityRuntime';
 import {
-    doesMageWarsWallBlockLineOfSight,
     isArenaZoneId,
 } from '../domain/utils';
 import type { MageWarsSpellCastChoiceValue } from '../domain/spellCastRuntime';
@@ -21,8 +20,6 @@ import { getMageWarsAvailableSpellbookCopyCount } from '../domain/spellbook';
 import { getMageWarsSpellbookDisplayEntries } from './spellbookPresentation';
 import {
     getMageWarsObjectAttackProfiles,
-    isMageWarsObjectAttackTargetInRange,
-    type MageWarsObjectAttackProfile,
 } from '../domain/spellRules';
 
 type EquipmentAttackPayload = MageWarsDeclareEquipmentAttackCommand['payload'];
@@ -38,7 +35,7 @@ export function buildObjectSpellPlanningChoices(
 
     const spellbook = getMageWarsSpellbookDisplayEntries(player);
     for (const object of Object.values(state.core.objects)) {
-        if (object.ownerId !== playerId || !object.spellcastingSource || object.preparedSpellCardId !== undefined) continue;
+        if (object.ownerId !== playerId || !object.spellcastingSource) continue;
         const choices = new Map<number, string | null>();
         for (const { spellCardId } of spellbook) {
             const validation = MageWarsDomain.validate(state, {
@@ -49,7 +46,8 @@ export function buildObjectSpellPlanningChoices(
             const draftedCopies = mageDraft.filter((draftedId) => draftedId === spellCardId).length;
             const deniedReason = !validation.valid
                 ? validation.error ?? 'actionUnavailable'
-                : getMageWarsAvailableSpellbookCopyCount(state.core, playerId, spellCardId) <= draftedCopies
+                : getMageWarsAvailableSpellbookCopyCount(state.core, playerId, spellCardId)
+                    + (object.preparedSpellCardId === spellCardId ? 1 : 0) <= draftedCopies
                     ? 'tooManyPreparedSpellCopies'
                     : null;
             choices.set(spellCardId, deniedReason);
@@ -268,15 +266,4 @@ export function hasSameObjectPath(left: readonly string[], right: readonly strin
 export function buildNonEmptySet<T>(values: Iterable<T>): Set<T> | undefined {
     const set = new Set(values);
     return set.size > 0 ? set : undefined;
-}
-
-export function isMageWarsObjectAttackTargetSelectable(
-    core: MageWarsCore,
-    attackerZoneId: ArenaZoneId,
-    targetZoneId: ArenaZoneId,
-    profile: MageWarsObjectAttackProfile,
-): boolean {
-    if (!isMageWarsObjectAttackTargetInRange(core, attackerZoneId, targetZoneId, profile)) return false;
-    return profile.rangeKind !== 'ranged'
-        || !doesMageWarsWallBlockLineOfSight(core, attackerZoneId, targetZoneId);
 }

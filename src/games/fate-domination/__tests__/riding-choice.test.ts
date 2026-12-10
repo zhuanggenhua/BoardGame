@@ -98,6 +98,8 @@ it('美杜莎同批明置骑乘和基础攻击后抽牌，并用骑乘合法动�
         cardIds: [game.ridingSkillId, 'b1'], faceDownIds: [], round: 4,
     } });
     expect(confirmed.events.filter(event => event.type === 'FATE_CARDS_DRAWN')).toHaveLength(1);
+    expect(confirmed.state.sys.actionLog.entries.find(entry => entry.kind === 'FATE_CARDS_DRAWN')?.segments[0]).toMatchObject({key:'log.cardsDrawn',params:{count:'1'}});
+    expect(JSON.stringify(confirmed.state.sys.actionLog)).not.toContain('drawn');
     expect(game.state.core.players['0'].hand.some(card => card.id === 'drawn')).toBe(true);
     expect(buildFateAiLegalActions({ state: game.state, playerId: '0' }).map(action => action.commands[0]))
         .toContainEqual(expect.objectContaining({ type: 'PLAY_SKILL', payload: { skillId: game.ridingSkillId } }));
@@ -116,6 +118,7 @@ it('美杜莎同批明置骑乘和基础攻击后抽牌，并用骑乘合法动�
 it('发动骑乘只打开绑定到 ResolutionFrame 的 0–3 手牌选择，不提前消耗次数或魔力', () => {
     const game = ridingGame();
     const result = game.useRiding();
+    expect(result.state.sys.actionLog.entries.some(entry => entry.kind === 'PLAY_SKILL')).toBe(false);
     const interaction = result.state.sys.interaction.current;
     expect(interaction).toMatchObject({ playerId: '0', kind: 'simple-choice' });
     expect(interaction?.resolutionFrameId).toBeTruthy();
@@ -128,7 +131,6 @@ it('发动骑乘只打开绑定到 ResolutionFrame 的 0–3 手牌选择，不�
     expect(game.state.core.players['0'].usedAbilityIds).toEqual([]);
     expect(game.state.sys.resolution?.activeFrameId).toBe(interaction?.resolutionFrameId);
     expect(JSON.stringify(game.state.sys.resolution)).not.toContain('remote2');
-    expect(game.state.sys.actionLog.entries.at(-1)?.segments).toEqual([{ type: 'i18n', ns: 'game-fate-domination', key: 'log.riding' }]);
 });
 
 it.each([
@@ -144,6 +146,7 @@ it.each([
     const player = result.state.core.players['0'];
     expect(player.mana).toBe(5 - cost);
     expect(player.activeAttackIds).toEqual(ids);
+    expect(result.state.sys.actionLog.entries.filter(entry => entry.kind === 'FATE_RIDING_CARDS_PLAYED')).toHaveLength(ids.length ? 1 : 0);
     expect(player.normalAttackPlayed).toBe(false);
     expect(player.selectedAttackIds).toEqual([]);
     expect(player.usedAbilityIds).toContain(`${game.ridingSkillId}:action`);
@@ -432,6 +435,8 @@ it.each([
     game.apply({ type: 'SELECT_ATTACK_CARD', playerId: '0', payload: { cardId: 'basic' } });
     const confirmed = game.apply({ type: 'CONFIRM_ATTACK', playerId: '0', payload: {} });
     expect(confirmed.events.filter(event => event.type === 'FATE_CARDS_DRAWN')).toHaveLength(1);
+    expect(confirmed.state.sys.actionLog.entries.find(entry => entry.kind === 'FATE_CARDS_DRAWN')?.segments[0]).toMatchObject({key:'log.cardsDrawn',params:{count:'1'}});
+    expect(JSON.stringify(confirmed.state.sys.actionLog)).not.toContain('drawn');
     expect(confirmed.state.core.players['0'].hand.map(card => card.id)).toContain('trigger-draw');
 });
 
@@ -446,6 +451,8 @@ it('只在骑乘与同批明置基础攻击共同确认时抽 1 张；暗置、�
     game.apply({ type: 'SELECT_ATTACK_CARD', playerId: '0', payload: { cardId: 'b1' } });
     const confirmed = game.apply({ type: 'CONFIRM_ATTACK', playerId: '0', payload: {} });
     expect(confirmed.events.filter(event => event.type === 'FATE_CARDS_DRAWN')).toHaveLength(1);
+    expect(confirmed.state.sys.actionLog.entries.find(entry => entry.kind === 'FATE_CARDS_DRAWN')?.segments[0]).toMatchObject({key:'log.cardsDrawn',params:{count:'1'}});
+    expect(JSON.stringify(confirmed.state.sys.actionLog)).not.toContain('drawn');
     expect(confirmed.state.core.players['0'].hand.map(card => card.id)).toContain('trigger-draw');
     expect(confirmed.state.core.players['0'].usedAbilityIds).not.toContain(`${skillId}:action`);
     expect(confirmed.state.sys.undo.snapshots).toEqual([]);

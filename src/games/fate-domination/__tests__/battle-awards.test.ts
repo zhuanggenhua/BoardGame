@@ -1,3 +1,4 @@
+import { lockFateFixtureMasters } from './fixtures/openingIdentities';
 import { describe, expect, it } from 'vitest';
 import { createReplayAdapter } from '../../../engine/adapter';
 import { createInitialSystemState, executePipeline } from '../../../engine';
@@ -12,6 +13,7 @@ import type { BattleResolvedEvent, LocationResolvedEvent } from '../domain/types
 const random: RandomFn = { random: () => .5, d: () => 1, range: min => min, shuffle: cards => [...cards] };
 const fixture = (ids = ['0']) => {
     const state = createReplayAdapter(FateDominationDomain, 'battle-awards').setup(['0', '1', '2']);
+    state.core = lockFateFixtureMasters(state.core);
     state.core.phase = 'battle';
     state.core.currentPlayerId = '0';
     for (const id of state.core.playerIds) Object.assign(state.core.players[id], { locationId: ids.includes(id) ? 'miyama' : 'workshop', deploymentSlot: null, activeAttackIds: [], activeSkills: [], victoryPoints: 0 });

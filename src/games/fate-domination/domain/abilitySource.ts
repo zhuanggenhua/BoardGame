@@ -2,6 +2,7 @@ import { FATE_ATTACK_BY_ID } from '../data';
 import { activeCopyRecordFor, resolveFatePrintedCard } from './copyEffects';
 import type { FateCopyRecord } from './mechanics';
 import type { PlayerState, SkillDefinition } from './types';
+import { fateArtOfDeathId } from './masterState';
 /** The same source projection serves commands and card affordances. */
 export function resolveFateAbilitySource(
     player: PlayerState,
@@ -31,7 +32,7 @@ export function resolveFateAbilitySource(
         return {
             skill,
             definitionId: skill.isMasterSkill ? `${player.masterId}_${skill.id.split(':')[0]}` : skill.id.split(':')[0],
-            active: player.activeSkills.includes(id) || skill.isMasterSkill === true || skill.id.split(':')[0] === 'sc_lance_3',
+            active: player.activeSkills.includes(id) || (skill.isMasterSkill === true && id !== fateArtOfDeathId(player)) || skill.id.split(':')[0] === 'sc_lance_3',
         };
     }
     const card = player.hand.find(item => item.id === id);

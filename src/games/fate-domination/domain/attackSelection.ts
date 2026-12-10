@@ -1,5 +1,7 @@
 import { activeCopyRecordFor, copyRecordAttackDefinition } from './copyEffects';
+import { canPayFateMana, hasInfiniteFateMana } from './mana';
 import type { FateCopyRecord } from './mechanics';
+import { hasFateDefeat } from './mechanics';
 import {canPlayAttack} from './movement';
 import { fateBattlefieldSkillIds, isFateResidualSkill, isFateTerritoryCreation } from './battlefieldAttacks';
 import {FATE_ATTACK_BY_ID, FATE_SERVANT_BY_ID} from '../data';
@@ -7,6 +9,8 @@ import type {PlayerState, AttackCardDefinition, SkillDefinition, FateDominationC
 
 export interface FateAttackSelection { cardIds: readonly string[]; faceDownIds: readonly string[]; }
 export const FATE_MIN_MANA_TO_PLAY_SKILL_ATTACK = 8;
+export const isFateAdditionalAttack = (id:string) => id.split(':')[0] === 'kanshou-bakuya';
+export const fateNormalAttackCount = (player: PlayerState) => hasInfiniteFateMana(player) ? 3 : 2;
 
 /** Read-only draft projection. Neither the authoritative state nor its arrays are mutated. */
 export function projectFateAttackSelection(core:FateDominationCore, playerId:string, selection:FateAttackSelection):FateDominationCore {
@@ -21,8 +25,8 @@ export function resolveFateAttackConfirmation(core:FateDominationCore, playerId:
     if(Object.keys(payload).length===0)return core;
     const {cardIds,faceDownIds,round}=payload;
     if(Object.keys(payload).some(key=>!['cardIds','faceDownIds','round'].includes(key))
-        || round!==core.round || !Array.isArray(cardIds) || cardIds.length!==2
-        || cardIds.some(id=>typeof id!=='string') || new Set(cardIds).size!==2
+        || round!==core.round || !Array.isArray(cardIds) || cardIds.length<2
+        || cardIds.some(id=>typeof id!=='string') || new Set(cardIds).size!==cardIds.length
         || !Array.isArray(faceDownIds) || new Set(faceDownIds).size!==faceDownIds.length
         || faceDownIds.some(id=>typeof id!=='string' || !cardIds.includes(id)))return undefined;
     return projectFateAttackSelection(core,playerId,{cardIds,faceDownIds});
@@ -52,9 +56,13 @@ export function resolveFateAttack(player: PlayerState, id: string, copies?: read
     const card=player.hand.find(card=>card.id===id);
     if(card) {
         const definition=FATE_ATTACK_BY_ID[card.definitionId];
-        return definition ? {kind:'hand',definition} : undefined;
+        return definition ? {kind:'hand',definition:{...definition,bonusPower:player.attackPowerBonuses?.[id] ?? 0}} : undefined;
     }
     const skill=player.skills.find(skill=>skill.id===id);
+    if (skill && player.masterId === 'm_shirou_emiya' && isFateAdditionalAttack(id)) return {kind:'skill',skill,definition:{
+        id:skill.id,kind:'skill',name:skill.name,assetPath:'fate-domination/master-components/m_shirou_emiya/kanshou-bakuya',
+        manaCost:1,basePower:5,type:'力量/宝具',sourceStatus:'verified',
+    }};
     const servant=FATE_SERVANT_BY_ID[player.servantId];
     const index=servant?.skillCards?.findIndex(definition=>definition.id===skill?.id.split(':')[0]) ?? -1;
     if(!skill || index<0 || typeof skill.power!=='number' || skill.type==='被动') return undefined;
@@ -92,22 +100,29 @@ export const selectedFateAttackCost = (player: PlayerState, round?: number) => p
 export function canSelectFateAttack(core:import('./types').FateDominationCore,playerId:string,id:string,faceDown=false) {
  const player=core.players[playerId];const attack=resolveFateAttack(player,id);
  if(!attack || player.activeAttackIds.includes(id))return {valid:false,error:'staleCard'};
- if(player.defeatMarkers.length)return {valid:false,error:'defeatActive'};
+ if(hasFateDefeat(core,playerId))return {valid:false,error:'defeatActive'};
  if(!player.locationId)return {valid:false,error:'notDeployed'};
  if(faceDown)return attack.kind==='hand'?{valid:true}:{valid:false,error:'skillCannotBeFaceDown'};
  const hasLancelotLowManaException=player.skills.some(skill=>skill.id.split(':')[0]==='sc_lance_2');
- if(attack.kind==='skill'&&((player.mana<FATE_MIN_MANA_TO_PLAY_SKILL_ATTACK&&!hasLancelotLowManaException)||player.activeSkills.includes(id)||fateBattlefieldSkillIds(core,playerId).includes(id)))return {valid:false,error:'skillAttackUnavailable'};
+ if(attack.kind==='skill'&&((!canPayFateMana(player,FATE_MIN_MANA_TO_PLAY_SKILL_ATTACK)&&player.masterId!=='m_kayneth'&&(!hasLancelotLowManaException||isFateAdditionalAttack(id)))||player.activeSkills.includes(id)||fateBattlefieldSkillIds(core,playerId).includes(id)))return {valid:false,error:'skillAttackUnavailable'};
  return canPlayAttack(core,playerId,attack.definition);
 }
 export function hasAffordableFateFaceUpAttack(core:import('./types').FateDominationCore,playerId:string):boolean {
  const player=core.players[playerId];
- return [...player.hand.map(card=>card.id),...player.skills.map(skill=>skill.id)].some(id=>canSelectFateAttack(core,playerId,id).valid && (fateAttackManaCost(player,id,false,core.round)??Infinity)<=player.mana);
+ return [...player.hand.map(card=>card.id),...player.skills.map(skill=>skill.id)].filter(id=>!isFateAdditionalAttack(id)).some(id=>canSelectFateAttack(core,playerId,id).valid && canPayFateMana(player,fateAttackManaCost(player,id,false,core.round)??Infinity));
 }
-/** Includes legal mixed/face-down pairs; compulsory play cannot be skipped just for lack of mana. */
+/** Includes legal mixed/face-down combinations for the player's normal slots. */
 export function hasLegalFateNormalPlay(core:import('./types').FateDominationCore,playerId:string):boolean {
  const player=core.players[playerId];
- const ids=[...player.hand.map(card=>card.id),...player.skills.map(skill=>skill.id)];
+ const ids=[...player.hand.map(card=>card.id),...player.skills.map(skill=>skill.id)].filter(id=>!isFateAdditionalAttack(id));
  const choices=ids.flatMap(id=>[false,true].filter(faceDown=>canSelectFateAttack(core,playerId,id,faceDown).valid).map(faceDown=>({id,faceDown,cost:fateAttackManaCost(player,id,faceDown,core.round)??Infinity})));
  const mustFaceUp=['miyama','shinto'].includes(player.locationId??'')&&hasAffordableFateFaceUpAttack(core,playerId);
- return choices.some((a,i)=>choices.slice(i+1).some(b=>a.id!==b.id&&a.cost+b.cost<=player.mana&&(!mustFaceUp||!a.faceDown||!b.faceDown)));
+ const count=fateNormalAttackCount(player);
+ const search=(start:number, selected:typeof choices):boolean => {
+  if(selected.length===count) return canPayFateMana(player,selected.reduce((sum,item)=>sum+item.cost,0))
+   && (!mustFaceUp||selected.some(item=>!item.faceDown))
+   && (!player.collapseDraw?.attack||selected.some(item=>item.id===player.collapseDraw?.id));
+  return choices.slice(start).some((item,index)=>!selected.some(chosen=>chosen.id===item.id)&&search(start+index+1,[...selected,item]));
+ };
+ return search(0,[]);
 }

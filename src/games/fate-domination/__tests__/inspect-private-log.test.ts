@@ -19,7 +19,7 @@ it('查看本人手牌不会经对手或观战者的日志和事件泄露私有�
   expect(JSON.stringify(view.sys.eventStream)).not.toContain(cardId);
  }
  const own=applyPlayerViewToState(engineConfig,inspected.state,'0');
- expect(JSON.stringify(own.sys.actionLog)).toContain(FATE_ATTACK_BY_ID[state.core.players['0'].hand[0].definitionId].name);
+ expect(own.sys.actionLog.entries.some(entry=>entry.kind==='INSPECT_CARD')).toBe(false);
  expect(JSON.stringify(own.sys.eventStream)).toContain(cardId);
  const collision=structuredClone(inspected.state);
  collision.core.situation.name=FATE_ATTACK_BY_ID[state.core.players['0'].hand[0].definitionId].name;
@@ -29,6 +29,6 @@ it('查看本人手牌不会经对手或观战者的日志和事件泄露私有�
  const publicInspection=executePipeline({domain:FateDominationDomain,systems:engineConfig.systems},inspected.state,{type:'INSPECT_CARD',playerId:'0',payload:{cardId:publicId}},random,ids);
  expect(publicInspection.success).toBe(true);
  const publicView=applyPlayerViewToState(engineConfig,publicInspection.state,'1');
- expect(JSON.stringify(publicView.sys.actionLog)).toContain(inspected.state.core.situation.name);
+ expect(publicView.sys.actionLog.entries.some(entry=>entry.kind==='INSPECT_CARD')).toBe(false);
  expect(JSON.stringify(publicView.sys.eventStream)).toContain(publicId);
 });

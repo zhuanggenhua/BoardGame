@@ -18,6 +18,7 @@ import type { FateAbilityPhase, FateRuleModifier } from './mechanics';
 import { createFateCopyRecord } from './mechanics';
 import { resolveFateMovement } from './movement';
 import { fateBattleOpponents } from './battleAwards';
+import { hasInfiniteFateMana } from './mana';
 import { FATE_SMALL_GRAIL_SOURCE } from './rules';
 import { FATE_MASTERS, FATE_SERVANTS, FATE_ATTACK_BY_ID } from '../data';
 
@@ -25,7 +26,14 @@ export type FateAbilityTrigger = 'preparation' | 'outpost' | 'action' | 'battle'
 
 export type FateAbilityEffect =
   | { type: 'draw-cards'; count: number }
+  | { type: 'draw-mercury' }
+  | { type: 'time-control' }
+  | { type: 'origin-bullet' }
+  | { type: 'quadruple-speed' }
+  | { type: 'mercury-slash' | 'mercury-boil' }
+  | { type: 'zouken-creator' }
   | { type: 'riding' }
+  | { type: 'art-of-death' }
   | { type: 'direct-defeat-sole-opponent' }
   | { type: 'pre-battle-defeat-without-special' }
   | { type: 'post-battle-score-per-opponent' }
@@ -86,6 +94,7 @@ export interface FateAbilityContext extends AbilityContext {
   targetLocationId?: LocationId;
   targetPlayerId?: string;
   targetCardId?: string;
+  replacementCardId?: string;
 }
 
 export type FateAbilityExecutor = (
@@ -143,6 +152,13 @@ const knownDefinitions: Array<FateAbilityDefinition | undefined> = [
   buildDefinition('sc_cu_np', 'battle', 'power', [{ type: 'post-battle-score-per-opponent' }]),
   buildDefinition('sc_iskandar_2', 'action', 'draw', [{ type: 'replace-event' }]),
   buildDefinition('m_waver_s2','outpost','draw',[{type:'draw-cards',count:2}]),
+  buildDefinition('m_kayneth_s2','action','draw',[{type:'draw-mercury'}]),
+  buildDefinition('m_kiritsugu_s2','action','draw',[{type:'time-control'}]),
+  buildDefinition('m_kiritsugu_s3','battle','power',[{type:'quadruple-speed'}]),
+  buildDefinition('Card_Origin','battle','resource',[{type:'origin-bullet'}]),
+  buildDefinition('Card_Volumen_Slash','action','power',[{type:'mercury-slash'}]),
+  buildDefinition('Card_Volumen_Track','battle','power',[{type:'power-transform',selector:'terrain',target:'opponents-at-location',operation:'set',value:0}]),
+  buildDefinition('Card_Volumen_Boil','battle','protection',[{type:'mercury-boil'}]),
   buildDefinition('m_waver_s3','outpost','draw',[{type:'investigate-hand'}]),
   buildDefinition('m_kirei_s2','action','movement',[{type:'movement',mode:'effect',ignoreEngagement:true,allowAnyDestination:true,excludedLocations:['workshop','miyama','shinto']}]),
   buildDefinition('m_kirei_s3','battle','power',[{type:'power-transform',selector:'total',target:'self',operation:'add',value:2}]),
@@ -151,6 +167,9 @@ const knownDefinitions: Array<FateAbilityDefinition | undefined> = [
   buildDefinition('cardSurveil','action','movement',[{type:'movement',mode:'effect',ignoreEngagement:true,nextOnly:true}]),
   buildDefinition('cardluck','battle','protection',[{type:'direct-defeat-protection',scope:'round'}]),
   buildDefinition(FATE_SMALL_GRAIL_SOURCE, 'round-end', 'resource', [{ type: 'round-end-mana-if-all-face-down', amount: 1 }]),
+  buildDefinition('m_ryuunosuke_s2', 'action', 'resource', [{ type: 'art-of-death' }]),
+  buildDefinition('m_zouken_s3', 'action', 'power', [{ type: 'zouken-creator' }]),
+  { ...buildDefinition('m_zouken_s4', 'battle', 'movement', [{ type: 'movement', mode: 'effect', allowAnyDestination: true, ignoreEngagement: true }])!, activationCost: 7 },
   buildDefinition('sc_emiya_2:action','action','power',[{type:'power-transform',selector:'terrain',target:'self',operation:'multiply',value:3}]),
   buildDefinition('sc_emiya_2:battle','battle','power',[{type:'battle-win-reward',victoryPoints:4}]),
   buildDefinition('sc_sasaki_2', 'action', 'restriction', [{
@@ -310,7 +329,7 @@ fateAbilityExecutorRegistry.register('sc_sasaki_2', (context) => ({
   })),
 }));
 
-for (const id of ['m_kirei_s3', 'sc_saber_1', 'sc_saber_2', 'sc_saber_np', 'sc_emiya_1', 'sc_gil_2', 'cardPreparation:action', 'cardPreparation:battle', 'cardluck', 'sc_emiya_2:action', 'sc_emiya_2:battle']) {
+for (const id of ['m_kirei_s3', 'sc_saber_1', 'sc_saber_2', 'sc_saber_np', 'sc_emiya_1', 'sc_gil_2', 'cardPreparation:action', 'cardPreparation:battle', 'cardluck', 'sc_emiya_2:action', 'sc_emiya_2:battle', 'Card_Volumen_Track']) {
   fateAbilityExecutorRegistry.register(id, (context) => ({
     events: context.definition.effects.map((effect) => createModifierFromEffect(context, effect)).filter((modifier): modifier is FateRuleModifier => Boolean(modifier)).map((modifier) => ({
       type: 'FATE_RULE_MODIFIER_ATTACHED',
@@ -321,7 +340,11 @@ for (const id of ['m_kirei_s3', 'sc_saber_1', 'sc_saber_2', 'sc_saber_np', 'sc_e
   }));
 }
 
-for (const id of ['m_kirei_s2', 'sc_diarmuid_3', 'sc_cu_2', 'sc_medusa_np', 'cardSurveil']) {
+for(const [id,effect] of [['Card_Volumen_Slash','slash'],['Card_Volumen_Boil','boil']] as const) {
+  fateAbilityExecutorRegistry.register(id,context=>({events:[{type:'FATE_MERCURY_EFFECT',payload:{playerId:context.playerId,cardId:context.sourceId,effect},sourceCommandType:'PLAY_SKILL',timestamp:context.timestamp}]}));
+}
+
+for (const id of ['m_kirei_s2', 'm_zouken_s4', 'sc_diarmuid_3', 'sc_cu_2', 'sc_medusa_np', 'cardSurveil']) {
   fateAbilityExecutorRegistry.register(id, (context) => {
     const effect = context.definition.effects.find((candidate): candidate is Extract<FateAbilityEffect, { type: 'movement' }> => candidate.type === 'movement');
     if (!effect || !context.targetLocationId) return { events: [] };
@@ -357,6 +380,29 @@ for (const id of ['m_kirei_s2', 'sc_diarmuid_3', 'sc_cu_2', 'sc_medusa_np', 'car
   });
 }
 
+fateAbilityExecutorRegistry.register('m_kayneth_s2', context => {
+  const [drawn, ...deck] = context.core.players[context.playerId].mercuryDeck ?? [];
+  return drawn ? { events: [{type:'FATE_MERCURY_DRAWN',payload:{playerId:context.playerId,drawn,deck},sourceCommandType:'PLAY_SKILL',timestamp:context.timestamp}] } : { events: [] };
+});
+fateAbilityExecutorRegistry.register('m_kiritsugu_s2', context => {
+  const player=context.core.players[context.playerId];
+  if (!context.targetCardId) return {events:[]};
+  if (!context.random) throw new Error('Fate draw ability requires the authoritative random source');
+  return {events:[
+    {type:'FATE_TIME_CONTROL_PLAYED',payload:{playerId:player.id,cardId:context.targetCardId},sourceCommandType:'PLAY_SKILL',timestamp:context.timestamp},
+    {type:'FATE_CARDS_DRAWN',payload:{playerId:player.id,...drawFateCards(player.deck,player.discard,1,context.random)},sourceCommandType:'PLAY_SKILL',timestamp:context.timestamp},
+  ]};
+});
+fateAbilityExecutorRegistry.register('Card_Origin', context => {
+  if (!context.targetPlayerId) return {events:[]};
+  const target=context.core.players[context.targetPlayerId];
+  const manaLost=hasInfiniteFateMana(target) ? 0 : Math.ceil(target.mana/3);
+  return {events:[{type:'FATE_ORIGIN_BULLET_HIT',payload:{playerId:context.playerId,targetPlayerId:target.id,cardId:context.sourceId,manaLost},sourceCommandType:'PLAY_SKILL',timestamp:context.timestamp}]};
+});
+fateAbilityExecutorRegistry.register('m_kiritsugu_s3', context => {
+  if(!context.targetCardId || !context.replacementCardId)return {events:[]};
+  return {events:[{type:'FATE_QUADRUPLE_SPEED',payload:{playerId:context.playerId,closedCardId:context.targetCardId,originCardId:context.replacementCardId},sourceCommandType:'PLAY_SKILL',timestamp:context.timestamp}]};
+});
 fateAbilityExecutorRegistry.register('m_waver_s2', context => {
   const effect=context.definition.effects.find(effect=>effect.type==='draw-cards');
   if(!effect || effect.type!=='draw-cards')return {events:[]};

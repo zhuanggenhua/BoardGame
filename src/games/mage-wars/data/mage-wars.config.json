@@ -2919,6 +2919,7 @@
         "spellActionSpeed": "quick",
         "semantics": {
           "abilityKind": "visible-object-enchantment",
+          "magebind": 2,
           "attachment": {
             "kind": "enchantment",
             "visibility": "revealed",
@@ -2974,6 +2975,7 @@
         "manaCost": 6,
         "semantics": {
           "abilityKind": "visible-object-enchantment",
+          "magebind": 2,
           "attachment": {
             "kind": "enchantment",
             "visibility": "revealed",
@@ -3156,6 +3158,7 @@
         },
         "semantics": {
           "abilityKind": "visible-object-enchantment",
+          "magebind": 2,
           "attachment": {
             "kind": "enchantment",
             "visibility": "revealed",
@@ -3419,6 +3422,7 @@
         "spellActionSpeed": "quick",
         "semantics": {
           "abilityKind": "visible-object-enchantment",
+          "magebind": 1,
           "attachment": {
             "kind": "enchantment",
             "visibility": "revealed",
@@ -3477,6 +3481,7 @@
         },
         "semantics": {
           "abilityKind": "visible-object-enchantment",
+          "magebind": 1,
           "attachment": {
             "kind": "enchantment",
             "visibility": "revealed",
@@ -3535,6 +3540,7 @@
         },
         "semantics": {
           "abilityKind": "visible-object-enchantment",
+          "magebind": 2,
           "attachment": {
             "kind": "enchantment",
             "visibility": "revealed",
@@ -3599,6 +3605,7 @@
         "manaCost": 4,
         "semantics": {
           "abilityKind": "visible-object-enchantment",
+          "magebind": 2,
           "attachment": {
             "kind": "enchantment",
             "visibility": "revealed",
@@ -3891,6 +3898,7 @@
         },
         "semantics": {
           "abilityKind": "visible-object-enchantment",
+          "magebind": 2,
           "attachment": {
             "kind": "enchantment",
             "visibility": "revealed",
@@ -4500,6 +4508,7 @@
         },
         "semantics": {
           "abilityKind": "visible-object-enchantment",
+          "magebind": 2,
           "attachment": {
             "kind": "enchantment",
             "visibility": "revealed",
@@ -4816,6 +4825,7 @@
         "spellActionSpeed": "quick",
         "semantics": {
           "abilityKind": "visible-object-enchantment",
+          "magebind": 1,
           "attachment": {
             "kind": "enchantment",
             "visibility": "revealed",
@@ -4881,6 +4891,7 @@
         "spellActionSpeed": "quick",
         "semantics": {
           "abilityKind": "visible-object-enchantment",
+          "magebind": 1,
           "attachment": {
             "kind": "enchantment",
             "visibility": "revealed",

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FLOW_COMMANDS } from '../../../engine/systems/FlowSystem';
+import { INTERACTION_COMMANDS } from '../../../engine/systems/InteractionSystem';
 import type { MatchState, RandomFn } from '../../../engine/types';
 import { MAGE_WARS_COMMANDS } from '../domain';
 import {
@@ -16,6 +17,7 @@ import {
 import type { MageWarsCommand, MageWarsCore } from '../domain/types';
 import {
     fixedRandom,
+    getCurrentPrompt,
     makeArenaObject,
     makeVisibleEnchantmentObject,
     planCommand,
@@ -135,8 +137,11 @@ describe('mage-wars spell action cards', () => {
             },
         });
 
-        const damageEvent = attacked.events.find((event) => event.type === 'DAMAGE_DEALT');
         expect(attacked.success).toBe(true);
+        const prompt = getCurrentPrompt(attacked.state)!;
+        const continued = runCommand(attacked.state, { type: INTERACTION_COMMANDS.RESPOND, playerId: '0', payload: { interactionId: prompt.id, optionId: 'pass' } } as never);
+        expect(continued.success, continued.error).toBe(true);
+        const damageEvent = continued.events.find((event) => event.type === 'DAMAGE_DEALT');
         expect(damageEvent).toMatchObject({
             payload: {
                 targetId: livingCat.id,
@@ -145,7 +150,7 @@ describe('mage-wars spell action cards', () => {
             },
         });
         expect(JSON.stringify(damageEvent?.payload.breakdown)).not.toContain('mage-wars-nonliving-bonus');
-        expect(attacked.state.core.objects[livingCat.id].damage).toBe(2);
+        expect(continued.state.core.objects[livingCat.id].damage).toBe(2);
     });
 
     it('casts Jet Stream with flying bonus damage, push movement, and daze on 11+', () => {
@@ -1574,13 +1579,16 @@ describe('mage-wars spell action cards', () => {
 
         expect(getMageWarsSpellCardFromConfig(spellCardId)?.requiresCodeSupport).toBe(false);
         expect(resolved.success).toBe(true);
-        expect(resolved.events.filter((event) => event.type === MAGE_WARS_EVENTS.SPELL_OBJECT_DESTRUCTION_AVAILABLE))
+        const prompt = getCurrentPrompt(resolved.state)!;
+        const continued = runCommand(resolved.state, { type: INTERACTION_COMMANDS.RESPOND, playerId: '1', payload: { interactionId: prompt.id, optionId: 'pass' } } as never);
+        expect(continued.success, continued.error).toBe(true);
+        expect(continued.events.filter((event) => event.type === MAGE_WARS_EVENTS.SPELL_OBJECT_DESTRUCTION_AVAILABLE))
             .toHaveLength(2);
-        expect(resolved.state.core.objects[target.id]).toBeDefined();
-        expect(resolved.state.core.objects[visibleEnchantment.id]).toBeUndefined();
-        expect(resolved.state.core.objects[hiddenEnchantment.id]).toBeUndefined();
-        expect(resolved.state.core.objects[unattached.id]).toBeDefined();
-        expect(resolved.state.core.players['0'].mana).toBe(state.core.players['0'].mana - 12);
+        expect(continued.state.core.objects[target.id]).toBeDefined();
+        expect(continued.state.core.objects[visibleEnchantment.id]).toBeUndefined();
+        expect(continued.state.core.objects[hiddenEnchantment.id]).toBeUndefined();
+        expect(continued.state.core.objects[unattached.id]).toBeDefined();
+        expect(continued.state.core.players['0'].mana).toBe(state.core.players['0'].mana - 12);
     });
 
     it('keeps alternate Dispel 3419 as a non-standard alias outside the current spellbook plan gate', () => {

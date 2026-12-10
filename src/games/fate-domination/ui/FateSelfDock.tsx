@@ -7,6 +7,7 @@ import { fateCommandSealPreview, fateTokenAsset } from './identityArtwork';
 import {resolveFatePlayerAbility} from '../domain/abilityRegistry';
 import {FateMasterAbilities} from './FateMasterAbilities';
 import {useTranslation} from 'react-i18next';
+import { hasInfiniteFateMana } from '../domain/mana';
 interface Props {
     core: FateDominationCore;
     playerId: string;
@@ -27,11 +28,13 @@ export function FateSelfDock({core, playerId, name, sealEnabled, pileInfo, draft
     const { t } = useTranslation('game-fate-domination');
     const view = projectFatePlayer(core, playerId, playerId);
     const isCurrent = core.currentPlayerId === playerId && !view.player.eliminated;
+    const mercurySkill = view.player.masterId === 'm_kayneth' ? view.player.skills.find(skill => skill.isMasterSkill && skill.id.split(':')[0] === 's2') : undefined;
     return <aside data-tutorial-id="fate-self" className={`fd-self-dock${isCurrent ? ' is-current' : ' is-idle'}`} aria-label={t('ui.selfDock.playerSeat')}>
         <div className="fd-self-objects">
             <div className="fd-self-piles">
                 <button type="button" aria-label={t('ui.selfDock.drawPileCount', { count: view.deckCount })} onClick={() => onPile('deck')}><Layers className="board-shell-fixed-icon" size={22}/><b>{view.deckCount}</b></button>
                 <button type="button" data-tutorial-id="fate-self-discard" aria-label={t('ui.selfDock.discardPileCount', { count: view.discardCount })} onClick={() => onPile('discard')}><Archive className="board-shell-fixed-icon" size={22}/><b>{view.discardCount}</b></button>
+                {mercurySkill && <button type="button" aria-label={t('ui.selfDock.mercuryPileCount', { count: view.player.mercuryDeckCount ?? view.player.mercuryDeck?.length ?? 0 })} disabled={!canActivateAbility(mercurySkill.id)} onClick={() => onActivateAbility(mercurySkill.id)}><Layers className="board-shell-fixed-icon" size={22}/><b>{view.player.mercuryDeckCount ?? view.player.mercuryDeck?.length ?? 0}</b></button>}
                 {pileInfo && <div className="fd-self-pile-info" role="status">{pileInfo}</div>}
             </div>
             <button type="button" data-tutorial-id="fate-self-seals" className="fd-self-seals" aria-label={t('ui.selfDock.useCommandSeal')} disabled={!sealEnabled} onClick={onSeal}>
@@ -42,8 +45,8 @@ export function FateSelfDock({core, playerId, name, sealEnabled, pileInfo, draft
             <span data-fate-drag-source={playerId} data-tutorial-id="fate-self-avatar" className="fd-runtime-avatar"><OptimizedImage draggable={false} className="fd-runtime-master-avatar" src={fateTokenAsset(view.player.masterId)} alt={view.master?.name ?? ''}/><OptimizedImage draggable={false} className="fd-runtime-servant-avatar" src={view.servant?.assetPath ?? 'fate-domination/backs/servant'} alt={view.servant?.name ?? ''}/>{view.player.eliminated && <span className="fd-avatar-elimination" aria-hidden="true"/>}</span>
             <span className="fd-self-copy"><strong>{name}</strong><small>{view.master?.name} · {view.servant?.name ?? t('ui.selfDock.servant')}</small><span className="fd-self-stats">
                 <span data-testid="fate-self-mana" aria-live="polite">
-                    {t('ui.selfDock.mana')} <b>{Math.max(0, view.player.mana - draftManaCost)}</b>
-                    {draftManaCost > 0 && <small>{t('ui.selfDock.manaDraft', { cost: draftManaCost })}</small>}
+                    {t('ui.selfDock.mana')} <b>{hasInfiniteFateMana(view.player) ? '∞' : Math.max(0, view.player.mana - draftManaCost)}</b>
+                    {!hasInfiniteFateMana(view.player) && draftManaCost > 0 && <small>{t('ui.selfDock.manaDraft', { cost: draftManaCost })}</small>}
                 </span>
                 <span>{t('ui.selfDock.victoryPoints')} <b>{view.player.victoryPoints}</b></span>
             </span></span>

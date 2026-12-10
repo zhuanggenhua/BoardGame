@@ -28,6 +28,7 @@ import {
     isMageWarsImplementedManaSiphonSpell,
     isMageWarsLivingCreatureSpellCard,
     isMageWarsLegalHiddenResponseEnchantmentTarget,
+    isMageWarsLegalVisibleEnchantmentTarget,
     isMageWarsLegalStealEnchantmentNewTarget,
     isMageWarsLivingArenaObject,
     isMageWarsToxinEnchantmentArenaObject,
@@ -46,7 +47,6 @@ import {
     resolveMageWarsSleepSpellManaCostForTarget,
     resolveMageWarsSpellRawCostTotal,
     resolveMageWarsSpellCost,
-    resolveMageWarsManaFailureCosts,
     resolveMageWarsForcePushExtraManaCost,
     resolveMageWarsStealEnchantmentManaCost,
     resolveMageWarsStealEnchantmentNewTargetZoneId,
@@ -190,8 +190,9 @@ function resolveDirectObjectSpellManaCost(
         case 'charge-on':
         case 'tanglevine':
         case 'temporary-trait':
-        case 'visible-object-enchantment':
             return resolveMageWarsSpellRawCostTotal(spell);
+        case 'visible-object-enchantment':
+            return resolveMageWarsSpellCost(spell.spellCardId, 0, { timing: 'cast' })?.manaCost;
         default:
             return undefined;
     }
@@ -696,19 +697,20 @@ function buildMageWarsSpellCastCandidates(args: {
                         }))),
             ];
         }
-        if (args.family === 'hidden-response-enchantment') {
-            const manaCost = resolveMageWarsManaFailureCosts(args.spell)?.cast
-                ?? args.spell.manaCost ?? resolveMageWarsSpellRawCostTotal(args.spell) ?? 0;
+        if (args.family === 'hidden-response-enchantment' || args.family === 'visible-object-enchantment') {
+            const manaCost = resolveMageWarsSpellCost(args.spell.spellCardId, 0, { timing: 'cast' })?.manaCost ?? 0;
+            const isLegalTarget = args.family === 'hidden-response-enchantment'
+                ? isMageWarsLegalHiddenResponseEnchantmentTarget : isMageWarsLegalVisibleEnchantmentTarget;
             return [
                 ...targetObjects.flatMap((targetObject) => (
-                    isMageWarsLegalHiddenResponseEnchantmentTarget(args.state.core, args.spell, {
+                    isLegalTarget(args.state.core, args.spell, {
                         targetObjectId: targetObject.id,
                     })
                         ? [buildCandidate({ targetObject, manaCost })]
                         : []
                 )),
                 ...players.flatMap((targetPlayer) => (
-                    isMageWarsLegalHiddenResponseEnchantmentTarget(args.state.core, args.spell, {
+                    isLegalTarget(args.state.core, args.spell, {
                         targetPlayerId: targetPlayer.id,
                     })
                         ? [buildCandidate({
@@ -721,7 +723,7 @@ function buildMageWarsSpellCastCandidates(args: {
             ];
         }
         if (args.family === 'hidden-enchantment') {
-            const manaCost = args.spell.manaCost ?? resolveMageWarsSpellRawCostTotal(args.spell) ?? 0;
+            const manaCost = resolveMageWarsSpellCost(args.spell.spellCardId, 0, { timing: 'cast' })?.manaCost ?? 0;
             return [
                 ...targetObjects.flatMap((targetObject) => (
                     isMageWarsLegalHiddenEnchantmentTarget(args.state.core, args.spell, {
@@ -729,6 +731,10 @@ function buildMageWarsSpellCastCandidates(args: {
                     })
                         ? [buildCandidate({ targetObject, manaCost })]
                         : []
+                )),
+                ...players.flatMap((targetPlayer) => (
+                    isMageWarsLegalHiddenEnchantmentTarget(args.state.core, args.spell, { targetPlayerId: targetPlayer.id })
+                        ? [buildCandidate({ targetPlayer, manaCost, id: `target-player:${targetPlayer.id}` })] : []
                 )),
                 ...args.state.core.arena.flatMap((zone) => (
                     isMageWarsLegalHiddenEnchantmentTarget(args.state.core, args.spell, {
@@ -989,7 +995,7 @@ function buildMageWarsSpellCastCandidates(args: {
             || args.family === 'visible-area-conjuration'
             || args.family === 'visible-area-enchantment'
         ) {
-            const manaCost = args.spell.manaCost ?? resolveMageWarsSpellRawCostTotal(args.spell) ?? 0;
+            const manaCost = resolveMageWarsSpellCost(args.spell.spellCardId, 0, { timing: 'cast' })?.manaCost ?? 0;
             return args.state.core.arena.map((zone) => buildCandidate({
                 manaCost,
                 id: `target-zone:${zone.id}`,
@@ -1045,6 +1051,8 @@ export function buildMageWarsSpellCastOpportunity(args: {
         || family === 'direct-attack'
         || family === 'jet-stream'
         || family === 'resurrection'
+        || family === 'visible-object-enchantment'
+        || family === 'hidden-enchantment'
         || (
             family === 'hidden-response-enchantment'
             && spell.semantics?.attachment?.anchor === 'creature'

@@ -1,3 +1,4 @@
+import { lockFateFixtureMasters } from './fixtures/openingIdentities';
 import { expect, it } from 'vitest';
 import { createReplayAdapter } from '../../../engine/adapter';
 import { FateDominationDomain } from '../domain';
@@ -67,7 +68,7 @@ it('基础暗置事件遮罩、额外明置事件公开，普通视角拿不到�
  expect(revealed.eventDeck).toEqual([]);
 });
 it('已明置技能独立于从者真名公开，公开出牌包含激活技能且不泄露另外两张',()=>{
- const core=createReplayAdapter(FateDominationDomain,'public-active-skill').setup(['0','1','2']).core;
+ const core=lockFateFixtureMasters(createReplayAdapter(FateDominationDomain,'public-active-skill').setup(['0','1','2']).core);
  const player=core.players['1'];const skill=player.skills.find(skill=>skill.id.startsWith('sc_'))!;
  player.activeSkills=[skill.id];player.revealedSkillIds=[skill.id];player.isRevealed=false;
  const projected=projectFatePlayerView(core,'0').players['1'];

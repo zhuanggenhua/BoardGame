@@ -56,7 +56,7 @@ const playerActions: Record<string, readonly [string, Record<string, unknown>]> 
     'plan-lair-fox': [mw.PLAN_OBJECT_SPELL, { objectId: lair, spellCardId: 2812 }],
     'deploy-fox': cast(2812, 5, { casterObjectId: lair, targetZoneId: 'a2' }),
     'cast-bound-heal': cast(3402, 5, { targetObjectId: wolf }),
-    'grant-wolf-defense': cast(1809, 7, { targetObjectId: wolf }),
+    'grant-wolf-defense': cast(1809, 2, { targetObjectId: wolf }),
     'approach-priestess': move('b2'),
     'equip-arcane-staff': cast(3704, 8, { targetPlayerId: '0' }),
     'arcane-staff-attack': [mw.DECLARE_EQUIPMENT_ATTACK, {
@@ -71,7 +71,7 @@ const playerActions: Record<string, readonly [string, Record<string, unknown>]> 
     'hydra-triple-strike': [mw.DECLARE_OBJECT_ATTACK, { attackerObjectId: 'mwobj-0-2901-1', attackProfileId: 'attack-1', targetObjectId: unicorn }],
     'plan-familiar-spell': [mw.PLAN_OBJECT_SPELL, { objectId: 'mwobj-0-2905-1', spellCardId: 1914 }],
     'stunned-fox-pass': [mw.CREATURE_NO_ACTION, { objectId: 'mwobj-0-2812-1' }],
-    'cast-familiar-spell': cast(1914, 5, { casterObjectId: 'mwobj-0-2905-1', targetObjectId: wolf }),
+    'cast-familiar-spell': cast(1914, 2, { casterObjectId: 'mwobj-0-2905-1', targetObjectId: wolf }),
 };
 
 function loadMatch() {
@@ -255,7 +255,7 @@ describe('Mage Wars single-match tutorial', () => {
         const compressed = new Set<string>();
         const options: Record<string, string> = {
             'guard-response': guard, 'pay-counter': counter, 'first-upkeep': upkeep,
-            'second-upkeep': 'destroy', 'bow-defense': defense,
+            'second-upkeep': 'destroy', 'bow-reveal-defense': 'reveal', 'bow-defense': defense,
         };
         for (let i = 0; match.state.sys.tutorial.active && i < 350; i += 1) {
             const { step, pendingAnimationAdvance } = match.state.sys.tutorial;
@@ -307,7 +307,7 @@ describe('Mage Wars single-match tutorial', () => {
                 const optionId = selectedOption === 'defend'
                     ? getPromptOptions(match.state).find(({ id }) => id.startsWith('defend-'))?.id
                     : selectedOption;
-                expect(getPromptOptions(match.state).some(({ id }) => id === optionId)).toBe(true);
+                expect(getPromptOptions(match.state).some(({ id }) => id === optionId), `${step.id}: ${JSON.stringify(getPromptOptions(match.state).map(({ id }) => id))}`).toBe(true);
                 match.submit(INTERACTION_COMMANDS.RESPOND, { interactionId: getPromptInteractionId(match.state), optionId });
             } else if (playerActions[step.id]) {
                 const resultEvents = match.submit(...playerActions[step.id]);

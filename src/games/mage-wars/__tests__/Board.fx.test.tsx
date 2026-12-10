@@ -516,6 +516,16 @@ describe('MageWarsBoard FX wiring', () => {
         expect(props.dispatch).not.toHaveBeenCalledWith(FLOW_COMMANDS.ADVANCE_PHASE, {});
     });
 
+    it('shows waiting and blocks phase advance while the opponent has a private interaction', () => {
+        const props = boardProps(undefined, '0', {
+            phase: 'initiativeQuickcast', interaction: { current: undefined, queue: [], isBlocked: true },
+        });
+        renderBoardWithProviders(<MageWarsBoard {...props} />);
+        const action = screen.getByTestId('mage-wars-turn-end');
+        expect(action).toHaveTextContent('actionDock.waiting');
+        expect(action).toBeDisabled();
+    });
+
     it('uses the moved target previous anchor as relocation FX source instead of the caster', async () => {
         const baseCore = MageWarsDomain.setup(['0', '1'], fixedRandom);
         const targetBefore = creatureObject('mwobj-push-left-target', '1', 2909, '被推目标', ARENA_ZONE_IDS.C2);
@@ -862,11 +872,11 @@ describe('MageWarsBoard FX wiring', () => {
         });
     });
 
-    it('lets a stunned creature be selected to take no action', () => {
+    it.each([STATUS_TOKEN_IDS.STUN, STATUS_TOKEN_IDS.SLEEP])('lets a %s creature be selected to take no action', (status) => {
         const base = MageWarsDomain.setup(['0', '1'], fixedRandom);
         const creature: MageWarsArenaObjectState = {
             ...creatureObject('stunned-no-action', '0', 2819, '丛林灰狼', ARENA_ZONE_IDS.A3),
-            statusTokens: { [STATUS_TOKEN_IDS.STUN]: 1 },
+            statusTokens: { [status]: 1 },
         };
         const core: MageWarsCore = {
             ...base,
@@ -882,12 +892,92 @@ describe('MageWarsBoard FX wiring', () => {
         );
         expect(card?.getAttribute('data-primary-action-state')).toBe('enabled');
         fireEvent.click(card!);
+        expect(screen.queryByTestId('mage-wars-selected-unit-guard')).toBeNull();
         const action = screen.getByTestId('mage-wars-turn-end');
         expect(action).toHaveTextContent('actions.noAction');
         expect(action).toBeEnabled();
         expect(container.querySelector('[data-legal-move-zone="true"]')).toBeNull();
         fireEvent.click(action);
         expect(dispatch).toHaveBeenCalledWith(MAGE_WARS_COMMANDS.CREATURE_NO_ACTION, { objectId: creature.id });
+    });
+
+    it('explains why a selected creature cannot move to a non-adjacent zone', () => {
+        const base = MageWarsDomain.setup(['0', '1'], fixedRandom);
+        const creature = creatureObject('move-too-far', '0', 2819, '丛林灰狼', ARENA_ZONE_IDS.A2);
+        const core: MageWarsCore = {
+            ...base,
+            objects: { ...base.objects, [creature.id]: creature },
+            arena: base.arena.map((zone) => zone.id === creature.zoneId
+                ? { ...zone, objectIds: [...zone.objectIds, creature.id] }
+                : zone),
+        };
+        const dispatch = vi.fn();
+        const { container } = renderBoardWithProviders(<MageWarsBoard {...boardProps(core)} dispatch={dispatch} />);
+        fireEvent.click(container.querySelector<HTMLElement>(`[data-testid="mage-wars-zone-field-card"][data-object-id="${creature.id}"]`)!);
+        fireEvent.click(screen.getByTestId('mage-wars-arena-zone-d2'));
+        expect(dispatch).not.toHaveBeenCalled();
+        expect(screen.getByTestId('mage-wars-toast-probe')).toHaveTextContent('error.zoneNotAdjacent');
+    });
+
+    it('explains that a restrained creature cannot move', () => {
+        const base = MageWarsDomain.setup(['0', '1'], fixedRandom);
+        const creature = { ...creatureObject('restrained-mover', '0', 2819, '丛林灰狼', ARENA_ZONE_IDS.A2),
+            statusTokens: { [STATUS_TOKEN_IDS.CRIPPLE]: 1 } };
+        const core: MageWarsCore = {
+            ...base,
+            objects: { ...base.objects, [creature.id]: creature },
+            arena: base.arena.map((zone) => zone.id === creature.zoneId
+                ? { ...zone, objectIds: [...zone.objectIds, creature.id] }
+                : zone),
+        };
+        const dispatch = vi.fn();
+        const { container } = renderBoardWithProviders(<MageWarsBoard {...boardProps(core)} dispatch={dispatch} />);
+        fireEvent.click(container.querySelector<HTMLElement>(`[data-testid="mage-wars-zone-field-card"][data-object-id="${creature.id}"]`)!);
+        fireEvent.click(screen.getByTestId('mage-wars-arena-zone-b2'));
+        expect(dispatch).not.toHaveBeenCalled();
+        expect(screen.getByTestId('mage-wars-toast-probe')).toHaveTextContent('error.objectCrippled');
+    });
+
+    it('does not mark a guarded creature as an attack target and explains the interception', () => {
+        const base = MageWarsDomain.setup(['0', '1'], fixedRandom);
+        const attacker = { ...creatureObject('attack-source', '0', 2906, '山猫', ARENA_ZONE_IDS.A2), attackOrTraitLine: '利爪：快速近战 2 骰；冲锋+2' };
+        const guard = { ...creatureObject('attack-guard', '1', 2906, '守卫', ARENA_ZONE_IDS.A2), guarding: true };
+        const target = creatureObject('guarded-target', '1', 2906, '目标', ARENA_ZONE_IDS.A2);
+        const core: MageWarsCore = {
+            ...base,
+            objects: { ...base.objects, [attacker.id]: attacker, [guard.id]: guard, [target.id]: target },
+            arena: base.arena.map((zone) => zone.id === ARENA_ZONE_IDS.A2
+                ? { ...zone, objectIds: [...zone.objectIds, attacker.id, guard.id, target.id] }
+                : zone),
+        };
+        const dispatch = vi.fn();
+        const { container } = renderBoardWithProviders(<MageWarsBoard {...boardProps(core)} dispatch={dispatch} />);
+        const card = (id: string) => container.querySelector<HTMLElement>(`[data-testid="mage-wars-zone-field-card"][data-object-id="${id}"]`)!;
+        fireEvent.click(card(attacker.id));
+        expect(card(target.id)).not.toHaveAttribute('data-field-card-role', 'target');
+        expect(card(target.id).querySelector('[data-testid="mage-wars-field-card-legal-frame"]')).toBeNull();
+        fireEvent.click(card(target.id));
+        expect(dispatch).not.toHaveBeenCalled();
+        expect(screen.getByTestId('mage-wars-toast-probe')).toHaveTextContent('error.guardInterceptionRequired');
+    });
+
+    it('hides an opponent enchantment in the local board and its host inspection', () => {
+        const base = MageWarsDomain.setup(['0', '1'], fixedRandom);
+        const hidden: MageWarsArenaObjectState = {
+            ...creatureObject('opponent-secret', '1', 1901, '法力失效', ARENA_ZONE_IDS.A3),
+            kind: 'enchantment', revealed: false, anchoredToPlayerId: '0', rulesText: 'secret rules',
+        };
+        const core = {
+            ...base,
+            objects: { ...base.objects, [hidden.id]: hidden },
+            arena: base.arena.map((zone) => zone.id === hidden.zoneId
+                ? { ...zone, objectIds: [...zone.objectIds, hidden.id] }
+                : zone),
+        };
+        const { container } = renderBoardWithProviders(<MageWarsBoard {...boardProps(core)} />);
+        const attachment = container.querySelector<HTMLElement>(`[data-testid="mage-wars-attached-card"][data-object-id="${hidden.id}"]`);
+        expect(attachment).toHaveAttribute('data-source-card-id', '0');
+        expect(attachment).not.toHaveTextContent('法力失效');
     });
 
     it('uses public view switching for opponent discard instead of rendering a second discard pile', async () => {
@@ -3460,7 +3550,7 @@ describe('MageWarsBoard spell cast choices', () => {
 
         expect(dispatch).toHaveBeenCalledWith(MAGE_WARS_COMMANDS.CAST_SPELL, {
             spellCardId: 1825,
-            manaCost: 3,
+            manaCost: 2,
             targetPlayerId: '1',
         });
     });

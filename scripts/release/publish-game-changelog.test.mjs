@@ -5,6 +5,7 @@ import {
     detectGameIdsFromPaths,
     filterPublishableGameIds,
     parsePublishOptions,
+    preflightChangelogPublication,
     publishChangelogDrafts,
 } from './publish-game-changelog.mjs';
 import {
@@ -12,6 +13,26 @@ import {
     prepareDeploymentGameChangelog,
     resolveDeploymentChangelogApiBaseUrl,
 } from './deployment-game-changelog.mjs';
+
+test('部署前检查发布权限，不创建日志并拒绝未授权游戏', async () => {
+    const originalFetch = globalThis.fetch;
+    const requests = [];
+    globalThis.fetch = async (url, options = {}) => {
+        requests.push({ url: String(url), method: options.method || 'GET' });
+        if (String(url).endsWith('/auth/login')) {
+            return new Response(JSON.stringify({ success: true, data: { token: 'test-token' } }));
+        }
+        return new Response(JSON.stringify({ items: [], availableGameIds: ['dicethrone'] }));
+    };
+    const options = { apiBaseUrl: 'https://changelog.test', account: 'a@test.invalid', password: 'test', noPrompt: true };
+    try {
+        await preflightChangelogPublication({ drafts: [{ gameId: 'dicethrone' }], options });
+        await assert.rejects(preflightChangelogPublication({ drafts: [{ gameId: 'unmatched' }], options }), /无权发布 unmatched/);
+        assert.equal(requests.some(({ url, method }) => method === 'POST' && url.includes('/admin-api/')), false);
+    } finally {
+        globalThis.fetch = originalFetch;
+    }
+});
 
 test('从常见改动路径识别受影响游戏', () => {
     assert.deepEqual(detectGameIdsFromPaths([

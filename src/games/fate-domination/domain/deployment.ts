@@ -1,4 +1,18 @@
 import type {FateDominationCore,LocationId,PlayerState} from './types';
+import { fateSituationClosesLocation } from './environmentRules';
+
+/** 倨傲先找符合战果条件的单人战场，再检查该战场能否进入。 */
+export function fateKaynethDeployment(core:FateDominationCore,playerId:string) {
+ const player=core.players[playerId];
+ if(player.masterId!=='m_kayneth')return {required:[] as LocationId[],blocked:false};
+ const matching=(['miyama','shinto'] as LocationId[]).filter(id=>{
+  const ids=core.battlefield[id].playerIds;
+  return ids.length===1 && ids[0]!==playerId && !core.players[ids[0]].eliminated && core.players[ids[0]].victoryPoints<player.victoryPoints;
+ });
+ const required=matching.filter(id=>!fateSituationClosesLocation(core.situation,id)
+  && (core.battlefield[id].capacity===null || core.battlefield[id].playerIds.length<core.battlefield[id].capacity!));
+ return {required,blocked:matching.length>0 && required.length===0};
+}
 /** CHM setup C/D: workshop mana 2/1/1/1, battlefield terrain 3/1. */
 export const FATE_DEPLOYMENT_BONUSES:Record<LocationId,readonly number[]>={workshop:[2,1,1,1],miyama:[3,1],shinto:[3,1],recon:[]};
 export function fateOccupiedDeploymentSlots(player: Pick<PlayerState, 'deploymentSlot' | 'secondaryDeploymentSlot'>): number[] {

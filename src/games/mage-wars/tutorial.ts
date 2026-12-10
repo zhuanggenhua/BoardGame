@@ -460,8 +460,9 @@ const dialogue: TutorialStepSnapshot[] = [
         field(wand), field(wolf))),
     targets(activation('rebind-wand', field(wand), commands.USE_ARENA_OBJECT_ABILITY, events.ARENA_OBJECT_ABILITY_RESOLVED), field(wand), 'mw-bound-card-3402'),
     opponent('attach-essence-drain', [advance('0'), action(commands.CAST_SPELL, '1', {
-        spellCardId: 1815, manaCost: 6, targetObjectId: secondWolf,
+        spellCardId: 1815, manaCost: 2, targetObjectId: secondWolf,
     })], events.SPELL_CAST_RESOLVED, field(secondWolf), { spellCardId: 1815 }),
+    { ...opponent('reveal-essence-drain', [action(commands.REVEAL_ENCHANTMENT, '1')], events.ENCHANTMENT_REVEALED, field(secondWolf)), content: text('attach-essence-drain') },
     link('reach-unicorn-bite', 13, 'creatureAction', '1'),
     animated(opponent('unicorn-bites-wolf', [action(commands.DECLARE_OBJECT_ATTACK, '1', {
         attackerObjectId: unicorn, attackProfileId: 'attack-0', targetObjectId: wolf,
@@ -496,7 +497,8 @@ const dialogue: TutorialStepSnapshot[] = [
     link('reach-bow-attack', 16, 'creatureAction', '1'),
     opponent('bow-attacks', [action(commands.DECLARE_EQUIPMENT_ATTACK, '1', {
         equipmentObjectId: bow, attackProfileId: 'attack-0', targetObjectId: wolf,
-    })], events.DEFENSE_AVAILABLE, field(wolf)),
+    })], events.ENCHANTMENT_REVEAL_WINDOW, field(wolf)),
+    { ...respond('bow-reveal-defense', 'mw.enchantment-reveal-window'), content: text('bow-defense') },
     animated(respond('bow-defense', 'mw.defense.choice')),
     link('reach-final-approach', 16, 'creatureAction', '0'),
     targets(activation('approach-priestess', mage('0'), commands.MOVE_MAGE, events.MAGE_MOVED, { playerId: '0', toZoneId: 'b2' }), mage('0'), zone('b2')),
@@ -573,6 +575,10 @@ export const MageWarsTutorial: TutorialManifest = {
     steps: dialogue,
     resolveStep: (given, step) => {
         const state = given as MatchState<MageWarsCore>;
+        if (step.id === 'reveal-essence-drain') {
+            const enchantment = Object.values(state.core.objects).find((object) => object.sourceSpellCardId === 1815 && object.ownerId === '1' && object.revealed === false);
+            return enchantment ? { ...step, aiActions: [action(commands.REVEAL_ENCHANTMENT, '1', { objectId: enchantment.id })] } : step;
+        }
         const transition = links.get(step.id);
         if (transition) {
             const aiActions = buildMageWarsCoursePasses(state, transition.goal, transition.plans);

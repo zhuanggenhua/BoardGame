@@ -13,7 +13,9 @@ import {
     getPresetSpellbookCardIdsFromConfig,
     getPresetSpellbookCountFromConfig,
     getPresetSpellbookEntriesFromConfig,
+    getMageWarsSpellCardFromConfig,
 } from '../../data/configPackage';
+import { resolveMageWarsEnchantmentCosts } from '../../domain/spellRules';
 import {
     ARENA_ZONE_IDS,
     MAGE_IDS,
@@ -26,6 +28,7 @@ import type {
     MageWarsPhase,
 } from '../../domain/types';
 import { engineConfig } from '../../game';
+import type { MageWarsCastSpellCommand } from '../../domain/commands';
 
 export const playerIds = ['0', '1'];
 export const PLAYER_ZERO_START_ZONE = getFormalStartingZoneIdFromConfig(0);
@@ -321,6 +324,25 @@ export function runCommand(
         random,
         playerIds,
     );
+}
+
+/** 通过正式命令施放暗置结界，再由拥有者支付费用揭示。 */
+export function castAndRevealObjectEnchantment(state: MatchState<MageWarsCore>, spellCardId: number, targetObjectId: string, timestamp?: number) {
+    return castAndRevealEnchantment(state, { ...castObjectSpellCommand(spellCardId, 2, targetObjectId), timestamp } as MageWarsCastSpellCommand);
+}
+
+export function castAndRevealEnchantment(state: MatchState<MageWarsCore>, command: MageWarsCastSpellCommand) {
+    const spellCardId = command.payload.spellCardId;
+    const spell = getMageWarsSpellCardFromConfig(spellCardId);
+    const costs = spell && resolveMageWarsEnchantmentCosts(spell);
+    if (!costs) throw new Error(`Missing enchantment costs: ${spellCardId}`);
+    const cast = runCommand(state, { ...command, payload: { ...command.payload, manaCost: costs.cast } });
+    if (!cast.success) throw new Error(`Enchantment cast failed: ${cast.error}`);
+    const object = Object.values(cast.state.core.objects).find((item) => item.sourceSpellCardId === spellCardId && item.revealed === false);
+    if (!object) throw new Error(`Hidden enchantment missing: ${spellCardId}`);
+    const reveal = runCommand(cast.state, { type: MAGE_WARS_COMMANDS.REVEAL_ENCHANTMENT, playerId: object.ownerId, payload: { objectId: object.id } });
+    if (!reveal.success) throw new Error(`Enchantment reveal failed: ${reveal.error}`);
+    return { ...cast, state: reveal.state, events: [...cast.events, ...reveal.events] };
 }
 
 export function validateCommand(

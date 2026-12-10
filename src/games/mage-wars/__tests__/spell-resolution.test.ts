@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MatchState, RandomFn } from '../../../engine/types';
+import { INTERACTION_COMMANDS } from '../../../engine/systems/InteractionSystem';
 import { MageWarsDomain, MAGE_WARS_COMMANDS } from '../domain';
 import { getMageWarsSpellCardFromConfig } from '../data/configPackage';
 import { MAGE_WARS_EVENTS } from '../domain/events';
@@ -14,6 +15,7 @@ import type { MageWarsCommand, MageWarsCore } from '../domain/types';
 import {
     actionLogKinds,
     fixedRandom,
+    getPromptInteractionId,
     makeArenaObject,
     planCommand,
     PLAYER_ONE_START_ZONE,
@@ -1152,6 +1154,7 @@ describe('mage-wars spell resolution', () => {
             },
         }, statusRandom);
 
+
         expect(planned.success).toBe(true);
         expect(result.success).toBe(true);
         expect(result.events).toEqual(expect.arrayContaining([
@@ -1401,7 +1404,7 @@ describe('mage-wars spell resolution', () => {
             attackOrTraitLine: '长剑：快速近战 5 骰；防御图标 `8+ / 1x`；闪电+2',
         });
 
-        const result = runCommand({
+        const cast = runCommand({
             core: withArenaObject(planned.state.core, target),
             sys: { ...planned.state.sys, phase: 'initiativeQuickcast' },
         }, {
@@ -1414,6 +1417,9 @@ describe('mage-wars spell resolution', () => {
             },
         }, statusRandom);
 
+        expect(cast.success, cast.error).toBe(true);
+        const result = runCommand(cast.state, { type: INTERACTION_COMMANDS.RESPOND, playerId: '1',
+            payload: { interactionId: getPromptInteractionId(cast.state, 'mw.defense.choice'), optionId: 'pass' } }, statusRandom);
         expect(planned.success).toBe(true);
         expect(result.success).toBe(true);
         expect(result.events).toEqual(expect.arrayContaining([

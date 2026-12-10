@@ -20,6 +20,7 @@ import {fateAbilityUsageKey} from '../domain/abilitySource';
 import {fateDeploymentTerrain} from '../domain/deployment';
 import type {AttacksConfirmedEvent, BattleResolvedEvent, FateAbilityUsedEvent, FateBattleScoreAdjustedEvent, FateDefeatDeclaredEvent, FateDominationEvent, FateRidingCardsPlayedEvent, PlayerMovedEvent} from '../domain/types';
 import { prepareSaberDayTen, type SaberDayTenCase } from './fixtures/saberDayTen';
+import { lockFateFixtureMasters } from './fixtures/openingIdentities';
 
 type State=MatchState<FateDominationCore>;
 type NetworkFateMatch = {
@@ -36,6 +37,7 @@ async function networkAi(seed:string,controllers:Record<string,AiSeatController>
  const matchId=`fate-real-ai-${seed}`;
  const setupData={enableAi:true,seatControllers:controllers};
  const initial=await server.setupMatch(matchId,'fate-domination',ids,seed,useLobbySetup?setupData:undefined);expect(initial).toBeTruthy();
+ if (prepare && !useLobbySetup) (initial!.state as State).core = lockFateFixtureMasters((initial!.state as State).core);
  const rng=createTrackedRandom(seed,initial!.randomCursor);
  const state=prepare?prepare(initial!.state as State,rng.random):initial!.state as State;
  await storage.createMatch(matchId,{initialState:{G:state,_stateID:0,randomSeed:seed,randomCursor:rng.getCursor()},metadata:{gameName:'fate-domination',createdAt:Date.now(),updatedAt:Date.now(),
@@ -82,6 +84,7 @@ it('正式游戏服 AI 响应海魔放置选择并交还行动权', async () => 
         const { core } = state;
         const player = core.players['1'];
         const gilles = FATE_SERVANTS.find(servant => servant.id === 'servant-gilles')!;
+        player.masterId = 'm_waver';
         core.phase = 'action';
         core.round = 3;
         core.currentPlayerId = '1';
@@ -170,9 +173,10 @@ const shirouRider = ['m_shirou_emiya', 'servant-rider'] as const;
 const abilityFixtureRosters: Record<string, ReadonlyArray<readonly [string, string]>> = {
     'fate-ai-full-roster-168': [shirouSaber, ['m_tokiomi', 'servant-medusa'], ['m_ryuunosuke', 'servant-cu-chulainn']],
     'fate-ai-full-roster-160': [shirouSaber, ['m_rin', 'servant-medusa'], ['m_iliya', 'servant-cu-chulainn']],
-    'fate-ai-full-roster-536': [shirouSaber, ['m_kayneth', 'servant-cu-chulainn'], ['m_rin', 'servant-hassan']],
+    'fate-ai-full-roster-536': [shirouSaber, ['m_tokiomi', 'servant-cu-chulainn'], ['m_rin', 'servant-hassan']],
     'fate-ai-full-roster-25': [shirouRider, ['m_kariya', 'servant-archer'], ['m_sakura', 'servant-saber']],
-    'fate-ai-full-roster-355': [shirouRider, ['m_iliya', 'servant-saber'], ['m_sakura', 'servant-caster']],
+    'fate-ai-full-roster-26': [shirouRider, ['m_kariya', 'servant-archer'], ['m_tokiomi', 'servant-saber']],
+    'fate-ai-full-roster-355': [shirouRider, ['m_iliya', 'servant-saber'], ['m_tokiomi', 'servant-caster']],
 };
 
 function prepareAbilityFixtureRoster(seed: string) {
@@ -233,8 +237,10 @@ it.each([false, true])('正式在线房只为 AI 分配已实施身份，确认�
         for (const id of ids) {
             const player = prepared.players[id];
             expect(player.hand).toHaveLength(3);
+            const expectedDeck=[...FATE_SERVANTS.find(servant => servant.id === player.servantId)!.deck!];
+            if(player.masterId==='m_kiritsugu')expectedDeck[0]='Card_Origin';
             expect([...player.hand, ...player.deck].map(card => card.definitionId).sort())
-                .toEqual([...FATE_SERVANTS.find(servant => servant.id === player.servantId)!.deck!].sort());
+                .toEqual(expectedDeck.sort());
         }
         await expect.poll(() => client.lastReceivedStateID).toBe(await stateId());
         const visible = client.latestState as State;
@@ -334,17 +340,17 @@ it('库·丘林从指定身份的在线开局付费打出战斗续行，在同�
 
 it.each([
     {
-        seed: 'fate-ai-full-roster-25', saberId: '2', masterId: 'm_sakura', round: 10,
+        seed: 'fate-ai-full-roster-26', saberId: '2', masterId: 'm_tokiomi', round: 10,
         windPayments: [{ round: 10, mana: 4, other: '2' }],
-        abilities: ['sc_saber_2'], powers: [['0', 3], ['1', 7], ['2', 10]], reward: 11,
+        abilities: ['sc_saber_2'], powers: [['0', 10], ['1', 18], ['2', 19]], reward: 9, victoryCondition: 'excalibur',
     },
     {
-        seed: 'fate-ai-full-roster-355', saberId: '1', masterId: 'm_iliya', round: 11,
-        windPayments: [{ round: 1, mana: 8, other: 'sc_saber_np' }, { round: 11, mana: 10, other: 'sc_saber_np' }],
-        abilities: ['sc_saber_2', 'sc_saber_np'], powers: [['1', 27], ['0', 1]], reward: 8,
+        seed: 'fate-ai-full-roster-355', saberId: '1', masterId: 'm_iliya', round: 10,
+        windPayments: [{ round: 1, mana: 8, other: 'sc_saber_np' }, { round: 10, mana: 10, other: 'sc_saber_np' }],
+        abilities: ['sc_saber_2', 'sc_saber_np'], powers: [['0', 11], ['1', 28], ['2', 10]], reward: 7, victoryCondition: undefined,
     },
 ])('阿尔托莉雅从指定身份的在线开局实付风王结界费用，发动后按更新的威力结算（$seed）', async ({
-    seed, saberId, masterId, round, windPayments, abilities, powers, reward,
+    seed, saberId, masterId, round, windPayments, abilities, powers, reward, victoryCondition,
 }) => {
     await networkAi(seed, controllers, prepareAbilityFixtureRoster(seed), async match => {
         const { core } = await match.read();
@@ -377,7 +383,8 @@ it.each([
         expect(results?.map(item => [item.playerId, item.power])).toEqual(powers);
         expect(results).toContainEqual(expect.objectContaining({ playerId: saberId, status: 'representative-win', totalVictoryPoints: reward }));
         expect(terminal.core.round).toBe(11);
-        expect(terminal.core.gameResult).toMatchObject({ winner: saberId, victoryCondition: 'excalibur' });
+        expect(terminal.core.gameResult?.winner).toBe(saberId);
+        expect(terminal.core.gameResult?.victoryCondition).toBe(victoryCondition);
         expect((match.client.latestState as State).core.players[saberId].servantId).toBe('servant-saber');
     });
 }, 60_000);

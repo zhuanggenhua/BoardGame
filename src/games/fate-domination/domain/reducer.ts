@@ -1,10 +1,13 @@
-import { afterFateLocationResolved, fateResidualDeploymentRewards, isFateFieldAttack } from './battlefieldAttacks';
+import { afterFateLocationResolved, fateResidualDeploymentRewards, isFateFieldAttack, fateBattlefieldSkillIds } from './battlefieldAttacks';
+import { canPayFateMana, changeFateMana, hasInfiniteFateMana } from './mana';
+import { BLACK_MUD_SOURCE } from './blackMudChoice';
+import { activateFateArtOfDeath, recordHeavenDressPresence } from './masterState';
 import { prepareFatePostBattleEvents } from './postBattleChoice';
 import { resolveFateAbilitySource, fateAbilityUsageKey } from './abilitySource';
 import { reduceFateRound } from './roundLifecycle';
 import { applyFateBattleScoreAdjustment, buildFatePublicLocationSnapshot, fateExcaliburWasInvoked, fateLocationResults } from './battleAwards';
-import {nextFateDeploymentSlot,fateDeploymentManaGain,fateOccupiedDeploymentSlots} from './deployment';
-import {hasFateSpecialAttack,resolveFateAttack,resolveFateAttackConfirmation,selectedFateAttackCost} from './attackSelection';
+import {nextFateDeploymentSlot,fateDeploymentManaGain,fateOccupiedDeploymentSlots,fateDeploymentTerrain} from './deployment';
+import {fateNormalAttackCount,hasFateSpecialAttack,resolveFateAttack,resolveFateAttackConfirmation,selectedFateAttackCost} from './attackSelection';
 import { fatePreBattleDefeatEvents } from './preBattleEffects';
 import { FATE_DEFAULT_HAND_LIMIT, FATE_MANA_PER_COMMAND_SPELL, capFateMana } from './rules';
 import { calculateFatePower } from './power';
@@ -21,7 +24,7 @@ import { fateChariotFrameId } from './chariotChoice';
 import { prepareFateChariotDraw } from './chariotEvents';
 import { fateInvestigationFrameId } from './investigationChoice';
 import { projectFateHand } from './handView';
-import { createFateAttackDeck, resolveAvailableFateIdentities } from './setup';
+import { createFateAttackDeck, createFateMercuryDeck, resolveAvailableFateIdentities } from './setup';
 import {
     addFateRuleModifier,
     canSufferFateDefeat,
@@ -62,7 +65,7 @@ export function execute(state: MatchState<FateDominationCore>, command: FateDomi
     switch (command.type) {
         case 'USE_COMMAND_SPELL': {
             const player = core.players[command.playerId];
-            const events: FateDominationEvent[] = [{ type: 'COMMAND_SPELL_USED', payload: { playerId: player.id, effect: command.payload.effect }, ...meta }];
+            const events: FateDominationEvent[] = [{ type: 'COMMAND_SPELL_USED', payload: { playerId: player.id, effect: command.payload.effect, ...(command.payload.effect === 'mana' ? { manaGained: changeFateMana(player, FATE_MANA_PER_COMMAND_SPELL).mana - player.mana } : {}) }, ...meta }];
             if (command.payload.effect === 'battle') {
                 const source = { sourceId: 'command-spell', sourceKind: 'rule' as const, ownerId: player.id, controllerId: player.id };
                 const id = `command-spell:${core.round}:${player.id}:${player.commandSpells}`;
@@ -79,7 +82,16 @@ export function execute(state: MatchState<FateDominationCore>, command: FateDomi
         }
         case 'SELECT_MASTER': return [{ type: 'MASTER_SELECTED', payload: { playerId: command.playerId, masterId: command.payload.masterId }, ...meta }];
         case 'SELECT_SERVANT': { const servant = FATE_SERVANT_BY_ID[command.payload.servantId]; return [{ type: 'SERVANT_SELECTED', payload: { playerId: command.playerId, servantId: servant.id }, ...meta }]; }
-        case 'DEPLOY_MASTER': { const deploymentSlot = command.payload.deploymentSlot === undefined ? nextFateDeploymentSlot(core, command.payload.locationId) : command.payload.deploymentSlot; return [{ type: 'MASTER_DEPLOYED', payload: { playerId: command.playerId, locationId: command.payload.locationId, deploymentSlot, manaGain: fateDeploymentManaGain(command.payload.locationId, deploymentSlot) }, ...meta }]; }
+        case 'DEPLOY_MASTER': {
+            const locationId = command.payload.locationId;
+            const deploymentSlot = command.payload.deploymentSlot === undefined ? nextFateDeploymentSlot(core, locationId) : command.payload.deploymentSlot;
+            const player = core.players[command.playerId];
+            const masterId = player.masterId;
+            const printedGain = locationId !== 'workshop' ? 0 : masterId === 'm_ryuunosuke' ? 0
+                : fateDeploymentManaGain(locationId, deploymentSlot) + (masterId === 'm_kariya' ? 2 : 0);
+            const manaGain = Math.max(0, changeFateMana(player, printedGain).mana - player.mana);
+            return [{ type: 'MASTER_DEPLOYED', payload: { playerId: command.playerId, locationId, deploymentSlot, manaGain }, ...meta }];
+        }
         case 'MOVE_PLAYER': {
             const from = core.players[command.playerId].locationId!;
             const resolution = resolveFateMovement(core, command.playerId, command.payload.locationId, 'normal');
@@ -95,10 +107,16 @@ export function execute(state: MatchState<FateDominationCore>, command: FateDomi
                 ? [pass] : [...fatePreBattleDefeatEvents(core, meta), pass];
         }
         case 'PLAY_SKILL': {
+            if(command.payload.playMercury) return [{type:'FATE_MERCURY_PLAYED',payload:{playerId:command.playerId,cardId:command.payload.skillId,manaSpent:hasInfiniteFateMana(core.players[command.playerId])?0:2},...meta}];
             const skill = resolveFateAbilitySource(core.players[command.playerId],command.payload.skillId, normalizeFateRuleState(core.ruleState).copies)!.skill;
             const definition = resolveFatePlayerAbility(core,command.playerId,skill.id);
             if (!definition) {
                 return [{ type: 'FATE_ABILITY_UNIMPLEMENTED', payload: { playerId: command.playerId, skillId: skill.id }, ...meta }];
+            }
+            if (definition.effects.some(effect => effect.type === 'art-of-death')) {
+                const player = core.players[command.playerId];
+                return [{ type: 'FATE_ART_OF_DEATH_REQUESTED', payload: { playerId: player.id, skillId: skill.id, round: core.round,
+                    frameId: `fate:art-of-death:${core.round}:${player.id}:${state.sys.eventStream.nextId}`, terrain: fateDeploymentTerrain(player) }, ...meta }];
             }
             if (definition.effects.some(effect => effect.type === 'riding')) {
                 const generation = fateRidingGeneration(state.sys.eventStream.nextId, state.sys.undo.rollbackRevision ?? 0);
@@ -137,6 +155,17 @@ export function execute(state: MatchState<FateDominationCore>, command: FateDomi
                 return [{type:'FATE_ABILITY_USED',payload:{playerId:command.playerId,skillId:skill.id,usageKey:fateAbilityUsageKey(skill.id,core.phase),manaSpent:0},...meta},
                     {type:'FATE_INVESTIGATION_VIEWED',payload:{playerId:command.playerId,targetPlayerId,skillId:skill.id,round:core.round,generation,frameId:fateInvestigationFrameId(core.round,command.playerId,skill.id,generation),offered},...meta}];
             }
+            if (definition.effects.some(effect => effect.type === 'zouken-creator')) {
+                const player = core.players[command.playerId];
+                const value = command.payload.amount!;
+                const source = { sourceId: skill.id, sourceKind: 'ability' as const, ownerId: player.id, controllerId: player.id, holderId: player.id };
+                const id = `${player.id}:${skill.id}:${core.phase}`;
+                return [
+                    { type: 'FATE_ABILITY_USED', payload: { playerId: player.id, skillId: skill.id, usageKey: fateAbilityUsageKey(skill.id, core.phase), manaSpent: value * 2 }, ...meta },
+                    { type: 'FATE_RULE_MODIFIER_ATTACHED', payload: { modifier: { id: `${id}:power`, source, kind: 'power-transform', selector: 'total', target: 'self', operation: 'add', value, duration: 'round-end' } }, ...meta },
+                    { type: 'FATE_RULE_MODIFIER_ATTACHED', payload: { modifier: { id: `${id}:reward`, source, kind: 'battle-win-reward', playerId: player.id, victoryPoints: value, duration: 'round-end' } }, ...meta },
+                ];
+            }
             if (definition.effects.some(effect => effect.type === 'copy-proxy')) {
                 const baseId = skill.id.split(':')[0];
                 const candidate = fateCopyCandidates(core, command.playerId, skill.id).find(item => item.cardId === command.payload.targetCardId);
@@ -171,6 +200,7 @@ export function execute(state: MatchState<FateDominationCore>, command: FateDomi
                 targetPlayerId: command.payload.targetPlayerId,
                 targetLocationId: command.payload.targetLocationId,
                 targetCardId: command.payload.targetCardId,
+                replacementCardId: command.payload.replacementCardId,
             }).events;
             return [skillEvent, ...abilityEvents];
         }
@@ -212,6 +242,20 @@ export function execute(state: MatchState<FateDominationCore>, command: FateDomi
         }
         case 'ADVANCE_PHASE': {
             const events: FateDominationEvent[] = [];
+            const preparing = core.players[command.playerId];
+            if (core.phase === 'preparation' && preparing.masterId === 'm_sakura' && preparing.blackMudActive && !preparing.corruptedGrailActive && !preparing.usedAbilityIds.includes(BLACK_MUD_SOURCE)) {
+                return [{ type: 'FATE_BLACK_MUD_REQUESTED', payload: { playerId: preparing.id, round: core.round, frameId: `${BLACK_MUD_SOURCE}:${core.round}:${preparing.id}:${state.sys.eventStream.nextId}`, canPay: canPayFateMana(preparing, 2) }, ...meta }];
+            }
+            if (core.phase === 'preparation' && preparing.collapseActive && !(core.phaseCompletedPlayerIds ?? []).includes(command.playerId)) {
+                const hand = preparing.hand.map(card => ({ id: card.id, definition: resolveFateAttack(preparing, card.id)?.definition }));
+                const servant = FATE_SERVANT_BY_ID[preparing.servantId];
+                const skills = (servant?.skillCards ?? []).flatMap((definition, index) => {
+                    const skill = preparing.skills.find(item => item.id.split(':')[0] === definition.id);
+                    return skill && !preparing.activeSkills.includes(skill.id) && !fateBattlefieldSkillIds(core, preparing.id).includes(skill.id) ? [{ id: skill.id, definition: { name: skill.name, assetPath: servant.skillAssetPaths[index], attack: typeof skill.power === 'number' && skill.type !== '被动' } }] : [];
+                });
+                const pool = [...hand.flatMap(({id,definition}) => definition ? [{ id, name: definition.name, assetPath: definition.assetPath, attack: true }] : []), ...skills.map(({id,definition}) => ({id,...definition}))];
+                events.push({ type: 'FATE_COLLAPSE_REVEALED', payload: { playerId: preparing.id, card: random.shuffle(pool)[0] }, ...meta });
+            }
             if (core.phase === 'preparation' && core.round === 1 && !(core.phaseCompletedPlayerIds ?? []).includes(command.playerId)) {
                 const player = core.players[command.playerId];
                 const initialHandAlreadyDealt = (core.initialAttackHandDealtPlayerIds ?? []).includes(command.playerId)
@@ -225,7 +269,8 @@ export function execute(state: MatchState<FateDominationCore>, command: FateDomi
                         events.push({ type: 'SERVANT_SELECTED', payload: { playerId: command.playerId, servantId: identities.servantId }, ...meta });
                     events.push({
                         type: 'INITIAL_ATTACK_HAND_DEALT',
-                        payload: { playerId: command.playerId, deck: random.shuffle(createFateAttackDeck(command.playerId, identities.servantId)) },
+                        payload: { playerId: command.playerId, deck: random.shuffle(createFateAttackDeck(command.playerId, identities.servantId, identities.masterId)),
+                            ...(identities.masterId === 'm_kayneth' ? { mercuryDeck: random.shuffle(createFateMercuryDeck(command.playerId)) } : {}) },
                         ...meta,
                     });
                 }
@@ -310,7 +355,8 @@ export function reduce(state: FateDominationCore, event: FateDominationEvent): F
             return { ...state, players: { ...state.players, [player.id]: {
                 ...player,
                 commandSpells,
-                mana: capFateMana(player.masterId, player.mana + (event.payload.effect === 'mana' ? FATE_MANA_PER_COMMAND_SPELL : 0)),
+                ...changeFateMana(player, player.masterId === 'm_zouken' && event.payload.effect === 'copy'
+                    ? -FATE_MANA_PER_COMMAND_SPELL : event.payload.effect === 'mana' ? FATE_MANA_PER_COMMAND_SPELL : 0),
                 isRevealed: player.isRevealed || releasesLancelotName,
                 revealedSkillIds: releasesLancelotName
                     ? [...new Set([...player.revealedSkillIds, ...servantSkillIds])]
@@ -330,9 +376,15 @@ export function reduce(state: FateDominationCore, event: FateDominationEvent): F
                     [player.id]: {
                         ...player,
                         masterId: master.id,
+                        nemesisPlayerId: master.id === 'm_kariya' ? state.playerIds[(state.playerIds.indexOf(player.id) + 1) % state.playerIds.length] : undefined,
+                        collapseActive: false,
+                        collapseDraw: undefined,
                         manualIdentitySelection: event.sourceCommandType === 'SELECT_MASTER'
                             ? { ...player.manualIdentitySelection, masterId: true } : player.manualIdentitySelection,
                         mana: capFateMana(master.id, (master.initMana ?? 4) + state.situation.printedMana),
+                        manaGainedThisRound: master.id === 'm_zouken' ? capFateMana(master.id, (master.initMana ?? 4) + state.situation.printedMana) - (master.initMana ?? 4) : undefined,
+                        blackMudActive: undefined,
+                        corruptedGrailActive: undefined,
                         commandSpells: master.initialCommandSpells ?? 3,
                         skills,
                         activeSkills: [],
@@ -381,6 +433,7 @@ export function reduce(state: FateDominationCore, event: FateDominationEvent): F
                     [player.id]: {
                         ...player,
                         manualIdentitySelection: undefined,
+                        mercuryDeck: event.payload.mercuryDeck,
                         hand: event.payload.deck.slice(0, FATE_DEFAULT_HAND_LIMIT),
                         deck: event.payload.deck.slice(FATE_DEFAULT_HAND_LIMIT),
                     },
@@ -389,7 +442,8 @@ export function reduce(state: FateDominationCore, event: FateDominationEvent): F
             };
         }
         case 'MASTER_DEPLOYED': {
-            const player = state.players[event.payload.playerId];
+            const deployedPlayer = state.players[event.payload.playerId];
+            const player = event.payload.locationId === 'workshop' ? activateFateArtOfDeath(deployedPlayer) : deployedPlayer;
             const residual = event.payload.locationId === 'workshop' ? fateResidualDeploymentRewards(player) : 0;
             const battlefield = { ...state.battlefield };
             Object.keys(battlefield).forEach((id) => {
@@ -409,7 +463,7 @@ export function reduce(state: FateDominationCore, event: FateDominationEvent): F
                     locationId: event.payload.locationId,
                     deploymentSlot: event.payload.deploymentSlot,
                     secondaryDeploymentSlot: undefined,
-                    mana: capFateMana(player.masterId, player.mana + event.payload.manaGain + residual),
+                    ...changeFateMana(player, event.payload.manaGain + residual),
                     victoryPoints: player.victoryPoints + residual * 2,
                 },
             };
@@ -431,7 +485,7 @@ export function reduce(state: FateDominationCore, event: FateDominationEvent): F
             const claim = claimBattlefieldTerrain && (to === 'miyama' || to === 'shinto');
             const players = { ...state.players, [playerId]: {
                 ...player, locationId: to, deploymentSlot: claim ? 0 : null, secondaryDeploymentSlot: claim ? 1 : undefined,
-                normalMoveCompleted: player.normalMoveCompleted || mode === 'normal', mana: player.mana - manaSpent,
+                normalMoveCompleted: player.normalMoveCompleted || mode === 'normal', ...changeFateMana(player, -manaSpent),
             } };
             if (claim) {
                 for (const id of destination.playerIds) {
@@ -440,7 +494,7 @@ export function reduce(state: FateDominationCore, event: FateDominationEvent): F
                     }
                 }
             }
-            return { ...state, battlefield, players, actionCount: state.actionCount + 1, actionNotice: `已移动至${destination.label}。` };
+            return { ...state, battlefield, players: state.phase === 'battle' ? recordHeavenDressPresence(players, battlefield) : players, actionCount: state.actionCount + 1, actionNotice: `已移动至${destination.label}。` };
         }
         case 'ACTION_PASSED': {
             const player = state.players[event.payload.playerId];
@@ -448,27 +502,91 @@ export function reduce(state: FateDominationCore, event: FateDominationEvent): F
                 forcedRevealedHand: event.payload.revealHand ? handForForcedReveal(player) : player.forcedRevealedHand } };
             const { nextActionId, firstBattleId } = fateActionTurnAfterPass(state, event.payload.playerId);
             const currentPlayerId = nextActionId ?? firstBattleId;
-            return { ...state, players, phase: nextActionId ? state.phase : 'battle', currentPlayerId, phaseCompletedPlayerIds: nextActionId ? state.phaseCompletedPlayerIds : [], currentTurnIndex: state.turnOrder.indexOf(currentPlayerId), pendingChoice: nextActionId ? { kind: 'attack-cards', playerId: nextActionId, minimum: 2, maximum: 2 } : { kind: 'battle' }, actionNotice: nextActionId ? '已结束行动，轮到下一位玩家。' : '所有玩家结束行动，进入战斗阶段。' };
+            return { ...state, players: nextActionId ? players : recordHeavenDressPresence(players, state.battlefield), phase: nextActionId ? state.phase : 'battle', currentPlayerId, phaseCompletedPlayerIds: nextActionId ? state.phaseCompletedPlayerIds : [], currentTurnIndex: state.turnOrder.indexOf(currentPlayerId), pendingChoice: nextActionId ? { kind: 'attack-cards', playerId: nextActionId, minimum: fateNormalAttackCount(players[nextActionId]), maximum: fateNormalAttackCount(players[nextActionId]) } : { kind: 'battle' }, actionNotice: nextActionId ? '已结束行动，轮到下一位玩家。' : '所有玩家结束行动，进入战斗阶段。' };
         }
         case 'FATE_POST_BATTLE_STARTED':
             if(!state.battleResolution)throw new Error('Post-battle choice requires an active battle resolution');
             return {...state,battleResolution:{...state.battleResolution,step:'after-battle'}};
+        case 'FATE_ART_OF_DEATH_REQUESTED': {
+            const player = state.players[event.payload.playerId];
+            return { ...state, players: { ...state.players, [player.id]: { ...player, deploymentSlot: null, secondaryDeploymentSlot: undefined } } };
+        }
+        case 'FATE_ART_OF_DEATH_RESOLVED': {
+            const { playerId, skillId, choice, amount } = event.payload;
+            const player = state.players[playerId];
+            return { ...state, players: { ...state.players, [playerId]: { ...player,
+                activeSkills: player.activeSkills.filter(id => id !== skillId),
+                ...changeFateMana(player, choice === 'mana' ? amount : 0),
+                victoryPoints: player.victoryPoints + (choice === 'score' ? amount : 0),
+            } } };
+        }
+        case 'FATE_BLACK_MUD_REQUESTED': return state;
+        case 'FATE_BLACK_MUD_RESOLVED': {
+            const player = state.players[event.payload.playerId];
+            return { ...state, players: { ...state.players, [player.id]: { ...player,
+                ...changeFateMana(player, event.payload.use ? -2 : 0),
+                victoryPoints: player.victoryPoints + (event.payload.use ? 2 : 0),
+                usedAbilityIds: [...player.usedAbilityIds, BLACK_MUD_SOURCE],
+            } } };
+        }
         case 'FATE_POST_BATTLE_SEAL_CHOSEN': {
             const player=state.players[event.payload.playerId];
-            return {...state,players:{...state.players,[player.id]:{...player,commandSpells:player.commandSpells+(event.payload.restore?1:0)}}};
+            return {...state,players:{...state.players,[player.id]:{...player,
+                ...(player.masterId === 'm_zouken' && event.payload.restore ? changeFateMana(player, FATE_MANA_PER_COMMAND_SPELL) : {}),
+                commandSpells:player.commandSpells+(event.payload.restore && player.masterId !== 'm_zouken'?1:0)}}};
+        }
+        case 'FATE_ZOUKEN_DRAIN_RESOLVED': {
+            const { playerId, targetPlayerId, amount } = event.payload;
+            if (!targetPlayerId || amount <= 0) return state;
+            const player = state.players[playerId];
+            const target = state.players[targetPlayerId];
+            return { ...state, players: { ...state.players,
+                [playerId]: { ...player, ...changeFateMana(player, amount) },
+                [targetPlayerId]: { ...target, ...changeFateMana(target, -amount) },
+            } };
         }
         case 'FATE_MANA_GAINED': {
             const player=state.players[event.payload.playerId];
-            return {...state,players:{...state.players,[player.id]:{...player,mana:capFateMana(player.masterId,player.mana+event.payload.amount)}}};
+            return {...state,players:{...state.players,[player.id]:{...player,...changeFateMana(player,event.payload.amount)}}};
         }
         case 'FATE_BATTLE_SCORE_ADJUSTED': return applyFateBattleScoreAdjustment(state, event);
         case 'FATE_CARDS_DRAWN': {
             const player=state.players[event.payload.playerId];
             return {...state,players:{...state.players,[player.id]:{...player,hand:[...player.hand,...event.payload.drawn],deck:event.payload.deck,discard:event.payload.discard}}};
         }
+        case 'FATE_MERCURY_DRAWN': {
+            const player=state.players[event.payload.playerId];
+            return {...state,players:{...state.players,[player.id]:{...player,hand:[...player.hand,event.payload.drawn],mercuryDeck:event.payload.deck}}};
+        }
+        case 'FATE_TIME_CONTROL_PLAYED': {
+            const player=state.players[event.payload.playerId], cardId=event.payload.cardId;
+            return {...state,players:{...state.players,[player.id]:{...player,activeAttackIds:[...player.activeAttackIds,cardId],faceDownAttackIds:[...player.faceDownAttackIds,cardId]}}};
+        }
+        case 'FATE_MERCURY_PLAYED': {
+            const player=state.players[event.payload.playerId], cardId=event.payload.cardId;
+            return {...state,players:{...state.players,[player.id]:{...player,...changeFateMana(player,-event.payload.manaSpent),activeAttackIds:[...player.activeAttackIds,cardId],playedFaceUpAttackThisRound:true,playedSpecialAttackThisRound:player.playedSpecialAttackThisRound || hasFateSpecialAttack(player,[cardId])}}};
+        }
+        case 'FATE_MERCURY_EFFECT': {
+            const player=state.players[event.payload.playerId], {cardId,effect}=event.payload;
+            return {...state,players:{...state.players,[player.id]:{...player,...(effect==='boil' ? {ignoreDefeatThisRound:true} : {attackPowerBonuses:{...player.attackPowerBonuses,[cardId]:(player.attackPowerBonuses?.[cardId]??0)+2}})}}};
+        }
+        case 'FATE_ORIGIN_BULLET_HIT': {
+            const {playerId,targetPlayerId,cardId,manaLost}=event.payload;
+            const player=state.players[playerId], target=state.players[targetPlayerId];
+            return {...state,players:{...state.players,[targetPlayerId]:{...target,...changeFateMana(target,-manaLost)},[playerId]:{...player,attackPowerBonuses:{...player.attackPowerBonuses,[cardId]:(player.attackPowerBonuses?.[cardId]??0)+manaLost*2}}}};
+        }
+        case 'FATE_QUADRUPLE_SPEED': {
+            const {playerId,closedCardId,originCardId}=event.payload, player=state.players[playerId];
+            const closedSkill=player.activeSkills.includes(closedCardId);
+            return {...state,players:{...state.players,[playerId]:{...player,
+                activeSkills:closedSkill ? player.activeSkills.filter(id=>id!==closedCardId) : player.activeSkills,
+                faceDownAttackIds:[...player.faceDownAttackIds.filter(id=>id!==originCardId),...(!closedSkill?[closedCardId]:[])],
+                playedFaceUpAttackThisRound:true,
+            }}};
+        }
         case 'FATE_ABILITY_USED': {
             const player=state.players[event.payload.playerId];
-            return {...state,players:{...state.players,[player.id]:{...player,mana:player.mana-(event.payload.manaSpent??0),usedAbilityIds:[...player.usedAbilityIds,event.payload.usageKey??event.payload.skillId]}}};
+            return {...state,players:{...state.players,[player.id]:{...player,...changeFateMana(player,-(event.payload.manaSpent??0)),usedAbilityIds:[...player.usedAbilityIds,event.payload.usageKey??event.payload.skillId]}}};
         }
         case 'FATE_RIDING_CHOICE_REQUESTED': return state;
         case 'FATE_ARMY_CHOICE_REQUESTED': return state;
@@ -498,7 +616,7 @@ export function reduce(state: FateDominationCore, event: FateDominationEvent): F
                     ...state.players,
                     [player.id]: {
                         ...player,
-                        mana: player.mana - event.payload.manaSpent,
+                        ...changeFateMana(player, -event.payload.manaSpent),
                         activeAttackIds: [...player.activeAttackIds, ...event.payload.cardIds],
                         ...(hasFateSpecialAttack(player, event.payload.cardIds) && { playedSpecialAttackThisRound: true }),
                         ...(event.payload.cardIds.length > 0 && { playedFaceUpAttackThisRound: true }),
@@ -515,7 +633,7 @@ export function reduce(state: FateDominationCore, event: FateDominationEvent): F
                 ...state.players,
                 [event.payload.playerId]: {
                     ...player,
-                    mana: player.mana - event.payload.manaSpent,
+                    ...changeFateMana(player, -event.payload.manaSpent),
                     activeSkills: [...player.activeSkills, event.payload.skillId],
                     ...(hasFateSpecialAttack(player, [event.payload.skillId]) && { playedSpecialAttackThisRound: true }),
                     ...(resolveFateAttack(player, event.payload.skillId) && { playedFaceUpAttackThisRound: true }),
@@ -666,6 +784,13 @@ export function reduce(state: FateDominationCore, event: FateDominationEvent): F
             if (!player || player.eliminated) return state;
             const battlefield = removePlayerFromBattlefield(state.battlefield, event.payload.playerId);
             const nextPlayerId = state.currentPlayerId === player.id ? state.turnOrder.find(id => id !== player.id && !state.players[id].eliminated) ?? state.currentPlayerId : state.currentPlayerId;
+            const observed = state.phase === 'battle' ? recordHeavenDressPresence(state.players, state.battlefield) : state.players;
+            const players = Object.fromEntries(Object.entries(observed).map(([id, candidate]) => [id,
+                candidate.masterId === 'm_kariya' && !candidate.eliminated && candidate.nemesisPlayerId === player.id
+                    ? { ...candidate, victoryPoints: candidate.victoryPoints + 4, collapseActive: true }
+                    :
+                candidate.masterId === 'm_iliya' && candidate.heavenDressMetPlayerIds?.includes(player.id)
+                    ? { ...candidate, heavenDressEliminated: true } : candidate]));
             return {
                 ...state,
                 battlefieldAttacks: state.battlefieldAttacks?.filter(card => card.playerId !== player.id),
@@ -674,7 +799,7 @@ export function reduce(state: FateDominationCore, event: FateDominationEvent): F
                 currentTurnIndex: state.turnOrder.indexOf(nextPlayerId),
                 pendingChoice: state.pendingChoice.playerId === player.id ? { kind: null } : state.pendingChoice,
                 players: {
-                    ...state.players,
+                    ...players,
                     [event.payload.playerId]: {
                         ...player,
                         eliminated: true,
@@ -684,12 +809,21 @@ export function reduce(state: FateDominationCore, event: FateDominationEvent): F
                 },
             };
         }
+        case 'FATE_HEAVEN_DRESS_CHECKED': {
+            const player = state.players[event.payload.playerId];
+            return { ...state, players: { ...state.players, [player.id]: { ...player, victoryPoints: player.victoryPoints + event.payload.amount, heavenDressEliminated: false } } };
+        }
+        case 'FATE_COLLAPSE_REVEALED': {
+            const player = state.players[event.payload.playerId];
+            return { ...state, players: { ...state.players, [player.id]: { ...player, collapseDraw: event.payload.card } } };
+        }
         case 'ATTACK_CARD_SELECTED': {
             const player=state.players[event.payload.playerId];
             const selectedAttackIds=event.payload.selected?[...player.selectedAttackIds,event.payload.cardId]:player.selectedAttackIds.filter(id=>id!==event.payload.cardId);
             const selectedFaceDownIds=(player.selectedFaceDownIds??[]).filter(id=>id!==event.payload.cardId);
             if(event.payload.selected&&event.payload.faceDown)selectedFaceDownIds.push(event.payload.cardId);
-            return {...state,players:{...state.players,[player.id]:{...player,selectedAttackIds,selectedFaceDownIds}},pendingChoice:{kind:'attack-cards',playerId:player.id,minimum:2,maximum:2}};
+            const count = fateNormalAttackCount(player);
+            return {...state,players:{...state.players,[player.id]:{...player,selectedAttackIds,selectedFaceDownIds}},pendingChoice:{kind:'attack-cards',playerId:player.id,minimum:count,maximum:count}};
         }
         case 'ATTACKS_CONFIRMED': {
             const player = state.players[event.payload.playerId];
@@ -697,7 +831,7 @@ export function reduce(state: FateDominationCore, event: FateDominationEvent): F
             const skills=event.payload.cardIds.filter(id=>resolveFateAttack(player,id)?.kind==='skill');
             const revealsName=!hasLancelotPassiveNoExternalReveal(player) && skills.some(id=>player.skills.find(skill=>skill.id===id)?.desc?.includes('【真名解放】'));
             const playedPiercingSpear = skills.some(id => id.split(':')[0] === 'sc_cu_1');
-            const updatedPlayer = { ...player, mana: player.mana - event.payload.manaSpent, selectedAttackIds: [], selectedFaceDownIds: [],
+            const updatedPlayer = { ...player, ...changeFateMana(player, -event.payload.manaSpent), selectedAttackIds: [], selectedFaceDownIds: [],
                 ...(hasFateSpecialAttack(player, event.payload.cardIds, event.payload.faceDownIds) && { playedSpecialAttackThisRound: true }),
                 ...(event.payload.cardIds.some(id => !(event.payload.faceDownIds ?? []).includes(id))
                     ? { playedFaceUpAttackThisRound: true }
@@ -728,8 +862,13 @@ export function reduce(state: FateDominationCore, event: FateDominationEvent): F
                     step: resolvedLocations.length >= state.battleResolution.locationIds.length ? 'awards' as const : 'locations' as const,
                 }
                 : state.battleResolution;
+            const players = { ...state.players };
+            for (const result of event.payload.results) {
+                if (result.status === 'representative-win') players[result.playerId] = activateFateArtOfDeath(players[result.playerId]);
+            }
             return {
                 ...state,
+                players,
                 battlefieldAttacks: afterFateLocationResolved(state, event.payload),
                 resolvedLocations,
                 resolvedResults: [...state.resolvedResults, ...event.payload.results],
@@ -740,7 +879,7 @@ export function reduce(state: FateDominationCore, event: FateDominationEvent): F
         }
         case 'CARD_INSPECTED': return state;
         case 'FATE_PHASE_PLAYER_FINISHED': return { ...state, phaseCompletedPlayerIds: [...(state.phaseCompletedPlayerIds ?? []), event.payload.playerId], currentPlayerId: event.payload.nextPlayerId, currentTurnIndex: state.turnOrder.indexOf(event.payload.nextPlayerId), pendingChoice: { kind: state.phase === 'preparation' && state.round === 1 ? 'identity' : state.phase === 'battle' ? 'battle' : state.phase === 'outpost' ? 'location' : null, playerId: event.payload.nextPlayerId }, actionNotice: '本阶段操作已完成，轮到下一位玩家。' };
-        case 'PHASE_ADVANCED': return { ...state, phaseCompletedPlayerIds: [], phase: event.payload.phase, shintoEventFaceDown: event.payload.phase === 'action' ? false : state.shintoEventFaceDown, currentPlayerId: event.payload.currentPlayerId, currentTurnIndex: state.turnOrder.indexOf(event.payload.currentPlayerId), actionCount: 0, pendingChoice: event.payload.phase === 'outpost' ? { kind: 'location', playerId: event.payload.currentPlayerId } : { kind: 'attack-cards', playerId: event.payload.currentPlayerId, minimum: 2, maximum: 2 }, actionNotice: event.payload.phase === 'outpost' ? '部署阶段：选择一个地点。' : '行动阶段：可移动或出牌。' };
+        case 'PHASE_ADVANCED': return { ...state, phaseCompletedPlayerIds: [], phase: event.payload.phase, shintoEventFaceDown: event.payload.phase === 'action' ? false : state.shintoEventFaceDown, currentPlayerId: event.payload.currentPlayerId, currentTurnIndex: state.turnOrder.indexOf(event.payload.currentPlayerId), actionCount: 0, pendingChoice: event.payload.phase === 'outpost' ? { kind: 'location', playerId: event.payload.currentPlayerId } : { kind: 'attack-cards', playerId: event.payload.currentPlayerId, minimum: fateNormalAttackCount(state.players[event.payload.currentPlayerId]), maximum: fateNormalAttackCount(state.players[event.payload.currentPlayerId]) }, actionNotice: event.payload.phase === 'outpost' ? '部署阶段：选择一个地点。' : '行动阶段：可移动或出牌。' };
         case 'BATTLE_RESOLVED': return reduceFateRound(state, event);
         default: return state;
     }

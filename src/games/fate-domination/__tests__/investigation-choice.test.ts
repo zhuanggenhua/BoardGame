@@ -36,6 +36,10 @@ it('调查查看目标手牌，选牌置于拥有者牌库顶并限制下一回�
  expect(run(started.state,'2',response.type,response.payload).success).toBe(false);
  const done=run(started.state,'0',response.type,response.payload);
  expect(done.success,done.error).toBe(true);
+ const log=done.state.sys.actionLog.entries.find(entry=>entry.kind==='FATE_INVESTIGATION_RESOLVED');
+ expect(log?.segments[0]).toMatchObject({key:'log.investigationPlaced',params:{targetPlayerId:'1'}});
+ expect(JSON.stringify(log)).not.toContain('private-1');
+ expect(JSON.stringify(log)).not.toContain('cardB1');
  expect(done.state.core.players['1'].hand.map(card=>card.id)).toEqual(['private-2']);
  expect(done.state.core.players['1'].deck.map(card=>card.id)).toEqual(['private-1','deck-1']);
  expect(done.state.core.players['0'].investigationBlockedRound).toBe(state.core.round+1);
@@ -50,6 +54,7 @@ it('调查可以不调整手牌，不触发下回合限制',()=>{
  const response=createRespondToPromptCommand(started.state,{playerId:'0',optionId:FATE_INVESTIGATION_KEEP});
  const done=run(started.state,'0',response.type,response.payload);
  expect(done.success,done.error).toBe(true);
+ expect(done.state.sys.actionLog.entries.find(entry=>entry.kind==='FATE_INVESTIGATION_RESOLVED')?.segments[0]).toMatchObject({key:'log.investigationKept',params:{targetPlayerId:'1'}});
  expect(done.state.core.players['1'].hand).toEqual(state.core.players['1'].hand);
  expect(done.state.core.players['0'].investigationBlockedRound).toBeUndefined();
 });

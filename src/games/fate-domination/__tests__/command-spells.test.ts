@@ -1,10 +1,11 @@
+import { lockFateFixtureMasters } from './fixtures/openingIdentities';
 import {expect,it} from 'vitest';
 import {createReplayAdapter} from '../../../engine/adapter';
 import {FateDominationDomain} from '../domain';
 import {calculateFatePower} from '../domain/power';
 import {projectFateSkillCards} from '../domain/playerView';
 const adapter=createReplayAdapter(FateDominationDomain,'command-spell-contract');
-function start(){const state=adapter.setup(['0','1','2']);state.core.phase='action';state.core.players['0'].locationId='miyama';state.core.battlefield.miyama.playerIds=['0','1'];state.core.players['1'].locationId='miyama';return state;}
+function start(){const state=adapter.setup(['0','1','2']);state.core=lockFateFixtureMasters(state.core);state.core.phase='action';state.core.players['0'].locationId='miyama';state.core.battlefield.miyama.playerIds=['0','1'];state.core.players['1'].locationId='miyama';return state;}
 it('一枚令咒只消耗一次并获得四点魔力，令咒不足时拒绝',()=>{
  const state=start(),before=state.core.players['0'].mana;
  const command={type:'USE_COMMAND_SPELL',playerId:'0',payload:{effect:'mana'}} as const;

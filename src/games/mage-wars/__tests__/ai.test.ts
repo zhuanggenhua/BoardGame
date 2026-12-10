@@ -3,6 +3,7 @@ import { buildAiDecisionContext, getGameAiRuntime } from '../../../engine/ai';
 import { resolveNextLocalAiAction } from '../../../engine/ai/localRunner';
 import { createInitialSystemState, executePipeline } from '../../../engine/pipeline';
 import { FLOW_COMMANDS } from '../../../engine/systems/FlowSystem';
+import { INTERACTION_COMMANDS, queueInteraction } from '../../../engine/systems/InteractionSystem';
 import { setUndoAiSeatIds } from '../../../engine/systems/UndoSystem';
 import type { MatchState, RandomFn } from '../../../engine/types';
 import { getMageWarsSpellCardFromConfig } from '../data/configPackage';
@@ -17,6 +18,7 @@ import {
 import { engineConfig } from '../game';
 import { resolveForceAdvancePhaseAfterRecovery, resolveForceEndTurnForStalledAi } from '../../../engine/transport/onlineAiRecovery';
 import manifest from '../manifest';
+import { getCurrentPrompt, makeArenaObject } from './helpers/domainFlowHarness';
 
 const PLAYER_IDS = ['0', '1'];
 
@@ -95,6 +97,48 @@ function sourceObject(
 }
 
 describe('mage-wars local AI support', () => {
+    it('lets AI decline an affordable teleport trap and closes the interaction', () => {
+        const base = MageWarsDomain.setup(PLAYER_IDS, fixedRandom);
+        const creature = makeArenaObject('ai-trap-creature', '1', ARENA_ZONE_IDS.A1);
+        const trap = makeArenaObject('ai-trap', '0', ARENA_ZONE_IDS.A2, {
+            kind: 'enchantment', sourceSpellCardId: 1907, revealed: false, anchoredToZoneId: ARENA_ZONE_IDS.A2,
+        });
+        let core = addObject(addObject(base, creature), trap);
+        core = { ...core, phaseActorId: '1', players: { ...core.players, '0': { ...core.players['0'], mana: 10 } } };
+        const state = stateFor(core, 'creatureAction');
+        const entered = executePipeline(engineConfig, state, { type: MAGE_WARS_COMMANDS.MOVE_ARENA_OBJECT,
+            playerId: '1', payload: { objectId: creature.id, toZoneId: ARENA_ZONE_IDS.A2 }, timestamp: 1 } as never, fixedRandom, PLAYER_IDS);
+        expect(entered.success, entered.error).toBe(true);
+        const actions = buildMageWarsAiLegalActions({ state: entered.state, playerId: '0' });
+        const decline = actions.find((action) => (action.commands[0]?.payload as { optionId?: string })?.optionId === 'decline-payment');
+        expect(decline).toBeDefined();
+        const resolved = executePipeline(engineConfig, entered.state, { ...decline!.commands[0], playerId: '0', timestamp: 2 } as never, fixedRandom, PLAYER_IDS);
+        expect(resolved.success, resolved.error).toBe(true);
+        expect(getCurrentPrompt(resolved.state)).toBeUndefined();
+        expect(resolved.state.core.objects[trap.id]).toBeUndefined();
+        expect(resolved.state.core.objects[creature.id].zoneId).toBe(ARENA_ZONE_IDS.A2);
+    });
+    it('cancels its own empty optional interaction without touching the human interaction', () => {
+        const state = queueInteraction(stateFor(MageWarsDomain.setup(PLAYER_IDS, fixedRandom), 'creatureAction'), { id: 'empty-ai', kind: 'simple-choice', playerId: '0', data: { options: [] } } as never);
+        const actions = buildMageWarsAiLegalActions({ state, playerId: '0' });
+        expect(actions[0]?.commands[0]?.type).toBe(INTERACTION_COMMANDS.CANCEL);
+        expect(buildMageWarsAiLegalActions({ state, playerId: '1' })).toEqual([]);
+        const result = executePipeline(engineConfig, state, { ...actions[0].commands[0], playerId: '0', timestamp: 1 } as never, fixedRandom, PLAYER_IDS);
+        expect(result.success, result.error).toBe(true);
+        expect(getCurrentPrompt(result.state)).toBeUndefined();
+    });
+    it('offers a legal reveal for its hidden Decoy and resolves it', () => {
+        const base = MageWarsDomain.setup(PLAYER_IDS, fixedRandom);
+        const decoy = makeArenaObject('ai-hidden-decoy', '0', ARENA_ZONE_IDS.A2, { kind: 'enchantment', sourceSpellCardId: 1811, revealed: false, anchoredToZoneId: ARENA_ZONE_IDS.A2 });
+        const state = stateFor(addObject(base, decoy), 'creatureAction');
+        const action = buildMageWarsAiLegalActions({ state, playerId: '0' }).find((candidate) => candidate.kind === 'reveal-enchantment');
+        expect(action).toBeDefined();
+        const command = action!.commands[0];
+        const result = executePipeline(engineConfig, state, { ...command, playerId: '0', timestamp: 1 } as never, fixedRandom, PLAYER_IDS);
+        expect(result.success, result.error).toBe(true);
+        expect(result.state.core.objects[decoy.id]).toBeUndefined();
+        expect(result.state.core.players['0'].mana).toBe(state.core.players['0'].mana + 2);
+    });
     it('在线计划阶段 AI 完成后等待真人，未完成时只恢复合法计划动作', () => {
         const core = MageWarsDomain.setup(PLAYER_IDS, fixedRandom);
         const controllers = { '0': { type: 'human' as const }, '1': { type: 'local-ai' as const } };

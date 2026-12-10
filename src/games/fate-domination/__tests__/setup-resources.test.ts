@@ -20,13 +20,13 @@ it('真人默认预览与 AI 初始候选都来自已实施身份池', () => {
     expect(core.players['1'].masterId).not.toBe(core.players['2'].masterId);
 });
 
-it('电脑席位多于已实施御主时仍可建局并优先分配已实施角色', () => {
+it('七人局电脑优先分配不重复的已实施角色', () => {
     const ids = ['0', '1', '2', '3', '4', '5', '6'];
     const seatControllers = Object.fromEntries(ids.slice(1).map(id => [id, { type: 'local-ai' }]));
     const core = FateDominationDomain.setup(ids, createSeededRandom('many-ai'), { seatControllers });
     const masters = ids.slice(1).map(id => core.players[id].masterId);
     expect(new Set(masters).size).toBe(6);
-    expect(masters).toEqual(expect.arrayContaining(['m_waver', 'm_kirei']));
+    expect(masters.every(id => FATE_MASTER_BY_ID[id].implementationStatus === undefined)).toBe(true);
     let state = setUndoAiSeatIds(adapter.setup(ids), ids.slice(1));
     const random = createSeededRandom('seven-player-identity-selection');
     for (const id of ids) {
@@ -71,7 +71,6 @@ it('真人选择已实施御主后，两名电脑仍能完成不重复选角', (
     expect(state.core.phase).toBe('outpost');
     expect(new Set(ids.map(id => state.core.players[id].masterId)).size).toBe(3);
     expect(new Set(ids.map(id => state.core.players[id].servantId)).size).toBe(3);
-    expect(ids.slice(1).some(id => state.core.players[id].masterId === 'm_kirei')).toBe(true);
 });
 it('首轮局势魔力在初始值之后发放，切换御主不会漏发或重复发放', () => {
     let state = adapter.setup(['0', '1', '2']);

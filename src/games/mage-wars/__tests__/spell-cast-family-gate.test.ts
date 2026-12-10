@@ -36,7 +36,7 @@ describe('mage-wars spell cast family gate', () => {
             playerId: '0',
             payload: {
                 spellCardId: responseSpellId,
-                manaCost: 7,
+                manaCost: 2,
                 targetObjectId: target.id,
             },
         })).toBeUndefined();

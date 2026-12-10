@@ -367,7 +367,7 @@ describe('mage-wars ability catalog', () => {
                 payload: {
                     object: expect.objectContaining({
                         sourceSpellCardId: spellCardId,
-                        revealed: true,
+                        revealed: false,
                         anchoredToObjectId: 'blue-gremlin-1',
                     }),
                 },
@@ -2032,7 +2032,7 @@ describe('mage-wars ability catalog', () => {
             type: MAGE_WARS_COMMANDS.CAST_SPELL,
             payload: {
                 spellCardId,
-                manaCost: 3,
+                manaCost: 2,
                 targetObjectId: 'doom-target-cat',
             },
         };
@@ -2040,7 +2040,7 @@ describe('mage-wars ability catalog', () => {
             type: MAGE_WARS_COMMANDS.CAST_SPELL,
             payload: {
                 spellCardId,
-                manaCost: 3,
+                manaCost: 2,
                 targetPlayerId: '1',
             },
         };
@@ -2473,7 +2473,7 @@ describe('mage-wars ability catalog', () => {
             class: 'optional',
             condition: { satisfied: true },
             targetRequest: {
-                kind: 'select-object',
+                kind: 'choose-option',
                 min: 1,
                 max: 1,
                 metadata: {
@@ -2494,7 +2494,7 @@ describe('mage-wars ability catalog', () => {
             type: MAGE_WARS_COMMANDS.CAST_SPELL,
             payload: {
                 spellCardId,
-                manaCost: 4,
+                manaCost: 2,
                 targetObjectId: 'contract-force-grip-target',
             },
         };
@@ -2504,7 +2504,7 @@ describe('mage-wars ability catalog', () => {
                 action: 'cast-spell',
                 playerId: '0',
                 spellCardId,
-                manaCost: 4,
+                manaCost: 2,
                 targetObjectId: 'contract-force-grip-target',
             },
             commands: [expectedCommand],
@@ -2564,7 +2564,7 @@ describe('mage-wars ability catalog', () => {
             class: 'optional',
             condition: { satisfied: true },
             targetRequest: {
-                kind: 'select-object',
+                kind: 'choose-option',
                 min: 1,
                 max: 1,
                 metadata: {
@@ -2580,7 +2580,7 @@ describe('mage-wars ability catalog', () => {
             type: MAGE_WARS_COMMANDS.CAST_SPELL,
             payload: {
                 spellCardId,
-                manaCost: 5,
+                manaCost: 2,
                 targetObjectId: 'contract-agony-target',
             },
         };
@@ -2590,7 +2590,7 @@ describe('mage-wars ability catalog', () => {
                 action: 'cast-spell',
                 playerId: '0',
                 spellCardId,
-                manaCost: 5,
+                manaCost: 2,
                 targetObjectId: 'contract-agony-target',
             },
             commands: [expectedCommand],
@@ -2650,7 +2650,7 @@ describe('mage-wars ability catalog', () => {
             class: 'optional',
             condition: { satisfied: true },
             targetRequest: {
-                kind: 'select-object',
+                kind: 'choose-option',
                 min: 1,
                 max: 1,
                 metadata: {
@@ -2666,7 +2666,7 @@ describe('mage-wars ability catalog', () => {
             type: MAGE_WARS_COMMANDS.CAST_SPELL,
             payload: {
                 spellCardId,
-                manaCost: 8,
+                manaCost: 2,
                 targetObjectId: 'contract-death-link-target',
             },
         };
@@ -2676,7 +2676,7 @@ describe('mage-wars ability catalog', () => {
                 action: 'cast-spell',
                 playerId: '0',
                 spellCardId,
-                manaCost: 8,
+                manaCost: 2,
                 targetObjectId: 'contract-death-link-target',
             },
             commands: [expectedCommand],
@@ -2921,7 +2921,7 @@ describe('mage-wars ability catalog', () => {
             type: MAGE_WARS_COMMANDS.CAST_SPELL,
             payload: {
                 spellCardId,
-                manaCost: 6,
+                manaCost: 2,
                 targetZoneId,
             },
         };
@@ -2931,7 +2931,7 @@ describe('mage-wars ability catalog', () => {
                 action: 'cast-spell',
                 playerId: '0',
                 spellCardId,
-                manaCost: 6,
+                manaCost: 2,
                 targetZoneId,
             },
             commands: [expectedCommand],

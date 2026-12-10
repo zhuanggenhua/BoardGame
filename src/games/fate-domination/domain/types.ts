@@ -120,6 +120,10 @@ export interface PlayerState {
     deploymentSlot: number | null;
     secondaryDeploymentSlot?: number;
     mana: number;
+    /** 本回合实际到账的魔力，不因后续消费减少。 */
+    manaGainedThisRound?: number;
+    blackMudActive?: boolean;
+    corruptedGrailActive?: boolean;
     victoryPoints: number;
     commandSpells: number;
     hand: CardInstance[];
@@ -130,10 +134,19 @@ export interface PlayerState {
     activeAttackIds: string[];
     discard: CardInstance[];
     deck: CardInstance[];
+    mercuryDeck?: CardInstance[];
+    mercuryDeckCount?: number;
+    attackPowerBonuses?: Record<string, number>;
+    ignoreDefeatThisRound?: boolean;
     hasPassedAction: boolean;
     eliminated: boolean;
     defeatMarkers: FateDefeatMarker[];
     eliminationProtectionUsed: boolean;
+    heavenDressMetPlayerIds?: PlayerId[];
+    heavenDressEliminated?: boolean;
+    nemesisPlayerId?: PlayerId;
+    collapseActive?: boolean;
+    collapseDraw?: { id: string; name: string; assetPath: string; attack: boolean };
     isRevealed: boolean;
     activeSkills: string[];
     usedAbilityIds: string[];
@@ -177,6 +190,7 @@ export interface BattleResult {
     competitionVictoryPoints: number;
     totalVictoryPoints: number;
     commandSpellVictoryPoints?: number;
+    nemesisVictoryPoints?: number;
     status: 'representative-win' | 'recon' | 'deferred';
 }
 
@@ -194,6 +208,7 @@ export interface FatePublicBattleLocationSnapshot {
         defeated: boolean;
         /** 未参与战力比较时为 null。 */
         power: number | null;
+        powerBreakdown?: { cards: number; terrain: number; environment: number; modifier: number; total: number };
         playedCards: CardInstance[];
         playedSkills: NonNullable<PlayerState['publicView']>['playedSkills'];
     }>;
@@ -205,6 +220,7 @@ export interface FateBattleScoreChange {
     adjustmentDelta: number;
     delta: number;
     total: number;
+    roundPenalty?: number;
 }
 
 export interface PendingChoice {
@@ -284,7 +300,7 @@ export type AdvancePhaseCommand = Command<'ADVANCE_PHASE', { identities?: { mast
 export type MovePlayerCommand = Command<'MOVE_PLAYER', { locationId: LocationId }>;
 export type PassActionCommand = Command<'PASS_ACTION', Record<string, never>>;
 export type ResolveLocationCommand = Command<'RESOLVE_LOCATION', { locationId: LocationId }>;
-export type PlaySkillCommand = Command<'PLAY_SKILL', { skillId: string; targetPlayerId?: PlayerId; targetLocationId?: LocationId; targetCardId?: string }>;
+export type PlaySkillCommand = Command<'PLAY_SKILL', { skillId: string; targetPlayerId?: PlayerId; targetLocationId?: LocationId; targetCardId?: string; replacementCardId?: string; playMercury?: boolean; amount?: number }>;
 
 export type UseCommandSpellCommand = Command<'USE_COMMAND_SPELL', { effect: 'mana' | 'battle' | 'move'; targetLocationId?: LocationId }>;
 
@@ -321,7 +337,7 @@ export type FateDominationCommandMap = {
 
 export type MasterSelectedEvent = GameEvent<'MASTER_SELECTED', { playerId: PlayerId; masterId: string }>;
 export type ServantSelectedEvent = GameEvent<'SERVANT_SELECTED', { playerId: PlayerId; servantId: string; deck?: CardInstance[] }>;
-export type InitialAttackHandDealtEvent = GameEvent<'INITIAL_ATTACK_HAND_DEALT', { playerId: PlayerId; deck: CardInstance[] }>;
+export type InitialAttackHandDealtEvent = GameEvent<'INITIAL_ATTACK_HAND_DEALT', { playerId: PlayerId; deck: CardInstance[]; mercuryDeck?: CardInstance[] }>;
 export type MasterDeployedEvent = GameEvent<'MASTER_DEPLOYED', { playerId: PlayerId; locationId: LocationId; manaGain: number; deploymentSlot:number|null }>;
 export type AttackCardSelectedEvent = GameEvent<'ATTACK_CARD_SELECTED', { playerId: PlayerId; cardId: string; selected: boolean; faceDown?: boolean }>;
 export type AttacksConfirmedEvent = GameEvent<'ATTACKS_CONFIRMED', { playerId: PlayerId; cardIds: string[]; power: number; manaSpent: number; faceDownIds?: string[]; revealHand?: boolean }>;
@@ -337,6 +353,8 @@ export type BattleResolvedEvent = GameEvent<'BATTLE_RESOLVED', {
     locationIds?: LocationId[];
     results?: BattleResult[];
     scoreChanges?: Record<PlayerId, FateBattleScoreChange>;
+    rankingPlayerIds?: PlayerId[];
+    sakuraActivations?: Array<{ playerId: PlayerId; blackMud: boolean; corruptedGrail: boolean }>;
     gameResult?: FateGameResult;
     recycledAttackDecks?: Record<PlayerId, CardInstance[]>;
     recycledEventDeck?: EventCardDefinition[];
@@ -383,14 +401,26 @@ export type FateChariotDrawnEvent = GameEvent<'FATE_CHARIOT_DRAWN', {playerId:Pl
 export type FateChariotResolvedEvent = GameEvent<'FATE_CHARIOT_RESOLVED', {playerId:PlayerId;locationId:'miyama'|'shinto';selected:EventCardDefinition;deck:EventCardDefinition[];discard:EventCardDefinition[]}>;
 export type FateInvestigationViewedEvent = GameEvent<'FATE_INVESTIGATION_VIEWED', {playerId:PlayerId;targetPlayerId:PlayerId;skillId:string;round:number;generation:string;frameId:string;offered:CardInstance[]}>;
 export type FateInvestigationResolvedEvent = GameEvent<'FATE_INVESTIGATION_RESOLVED', {playerId:PlayerId;targetPlayerId:PlayerId;round:number;cardId?:string}>;
-export type FatePostBattleStartedEvent = GameEvent<'FATE_POST_BATTLE_STARTED', {round:number;frameId:string;recipients:PlayerId[]}>;
+export type FatePostBattleStartedEvent = GameEvent<'FATE_POST_BATTLE_STARTED', {round:number;frameId:string;recipients:PlayerId[];drains?:Array<{playerId:PlayerId;targets:Array<{playerId:PlayerId;max:number}>}>}>;
 export type FatePostBattleSealChosenEvent = GameEvent<'FATE_POST_BATTLE_SEAL_CHOSEN', {playerId:PlayerId;restore:boolean}>;
+export type FateZoukenDrainResolvedEvent = GameEvent<'FATE_ZOUKEN_DRAIN_RESOLVED', {playerId:PlayerId;targetPlayerId?:PlayerId;amount:number}>;
 export type FateManaGainedEvent = GameEvent<'FATE_MANA_GAINED', {playerId:PlayerId;amount:number;sourceId:string}>;
+export type FateHeavenDressCheckedEvent = GameEvent<'FATE_HEAVEN_DRESS_CHECKED', {playerId:PlayerId;amount:number}>;
+export type FateArtOfDeathRequestedEvent = GameEvent<'FATE_ART_OF_DEATH_REQUESTED', {playerId:PlayerId;skillId:string;round:number;frameId:string;terrain:number}>;
+export type FateArtOfDeathResolvedEvent = GameEvent<'FATE_ART_OF_DEATH_RESOLVED', {playerId:PlayerId;skillId:string;choice:'score'|'mana';amount:number;terrain:number}>;
+export type FateBlackMudRequestedEvent = GameEvent<'FATE_BLACK_MUD_REQUESTED', {playerId:PlayerId;round:number;frameId:string;canPay:boolean}>;
+export type FateBlackMudResolvedEvent = GameEvent<'FATE_BLACK_MUD_RESOLVED', {playerId:PlayerId;use:boolean}>;
 export type FateBattleScoreAdjustedEvent = GameEvent<'FATE_BATTLE_SCORE_ADJUSTED', {
     sourceId: string;
     changes: Array<{ playerId: PlayerId; amount: number }>;
 }>;
 export type FateCardsDrawnEvent = GameEvent<'FATE_CARDS_DRAWN', {playerId:PlayerId;drawn:CardInstance[];deck:CardInstance[];discard:CardInstance[]}>;
+export type FateMercuryDrawnEvent = GameEvent<'FATE_MERCURY_DRAWN', {playerId:PlayerId;drawn:CardInstance;deck:CardInstance[]}>;
+export type FateTimeControlPlayedEvent = GameEvent<'FATE_TIME_CONTROL_PLAYED', {playerId:PlayerId;cardId:string}>;
+export type FateOriginBulletHitEvent = GameEvent<'FATE_ORIGIN_BULLET_HIT', {playerId:PlayerId;targetPlayerId:PlayerId;cardId:string;manaLost:number}>;
+export type FateQuadrupleSpeedEvent = GameEvent<'FATE_QUADRUPLE_SPEED', {playerId:PlayerId;closedCardId:string;originCardId:string}>;
+export type FateMercuryPlayedEvent = GameEvent<'FATE_MERCURY_PLAYED', {playerId:PlayerId;cardId:string;manaSpent:number}>;
+export type FateMercuryEffectEvent = GameEvent<'FATE_MERCURY_EFFECT', {playerId:PlayerId;cardId:string;effect:'slash'|'boil'}>;
 export type FateAbilityUnimplementedEvent = GameEvent<'FATE_ABILITY_UNIMPLEMENTED', {
     playerId: PlayerId;
     skillId: string;
@@ -423,6 +453,7 @@ export type FateEliminationPreventedEvent = GameEvent<'FATE_ELIMINATION_PREVENTE
     playerId: PlayerId;
     reason: 'first-elimination-protection';
     penalty: 'lose-all-mana';
+    manaLost?: number;
 }>;
 export type FatePlayerEliminatedEvent = GameEvent<'FATE_PLAYER_ELIMINATED', {
     playerId: PlayerId;
@@ -430,9 +461,10 @@ export type FatePlayerEliminatedEvent = GameEvent<'FATE_PLAYER_ELIMINATED', {
     sourceId?: string;
 }>;
 
-export type CommandSpellUsedEvent = GameEvent<'COMMAND_SPELL_USED', { playerId: PlayerId; effect: 'mana' | 'battle' | 'move' | 'copy' }>;
+export type CommandSpellUsedEvent = GameEvent<'COMMAND_SPELL_USED', { playerId: PlayerId; effect: 'mana' | 'battle' | 'move' | 'copy'; manaGained?: number }>;
 
 export type FateDominationEvent =
+    | GameEvent<'FATE_COLLAPSE_REVEALED', { playerId: PlayerId; card?: { id: string; name: string; assetPath: string; attack: boolean } }>
     | GameEvent<'FATE_BATTLEFIELD_ATTACK_DECIDED', FateBattlefieldAttack & { placed: boolean }>
     | FateInvestigationViewedEvent
     | FateInvestigationResolvedEvent
@@ -456,9 +488,21 @@ export type FateDominationEvent =
     | SkillPlayedEvent
     | FatePostBattleStartedEvent
     | FatePostBattleSealChosenEvent
+    | FateZoukenDrainResolvedEvent
     | FateManaGainedEvent
+    | FateHeavenDressCheckedEvent
+    | FateArtOfDeathRequestedEvent
+    | FateArtOfDeathResolvedEvent
+    | FateBlackMudRequestedEvent
+    | FateBlackMudResolvedEvent
     | FateBattleScoreAdjustedEvent
     | FateCardsDrawnEvent
+    | FateMercuryDrawnEvent
+    | FateTimeControlPlayedEvent
+    | FateOriginBulletHitEvent
+    | FateQuadrupleSpeedEvent
+    | FateMercuryPlayedEvent
+    | FateMercuryEffectEvent
     | FateAbilityUsedEvent
     | FateRidingChoiceRequestedEvent
     | FateRidingCardsPlayedEvent

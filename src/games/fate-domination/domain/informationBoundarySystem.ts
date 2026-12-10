@@ -8,6 +8,7 @@ function revealsInformation(event: GameEvent, core: FateDominationCore): boolean
     if (event.type === 'INITIAL_ATTACK_HAND_DEALT') return true;
     if (event.type === 'SERVANT_SELECTED') return Array.isArray(payload.deck);
     if (event.type === 'FATE_CARDS_DRAWN') return Array.isArray(payload.drawn) && payload.drawn.length > 0;
+    if (event.type === 'FATE_MERCURY_DRAWN') return Boolean(payload.drawn);
     if (event.type === 'FATE_CHARIOT_DRAWN') return Array.isArray(payload.offered) && payload.offered.length > 0;
     if (event.type === 'FATE_INVESTIGATION_VIEWED') return payload.playerId!==payload.targetPlayerId && Array.isArray(payload.offered) && payload.offered.length > 0;
     if (event.type === 'ATTACKS_CONFIRMED' || event.type === 'ACTION_PASSED') return payload.revealHand === true;

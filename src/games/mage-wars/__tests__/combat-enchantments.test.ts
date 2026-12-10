@@ -8,6 +8,7 @@ import { ARENA_ZONE_IDS, MAGE_IDS } from '../domain/ids';
 import type { MageWarsCore } from '../domain/types';
 import {
     fixedRandom,
+    castAndRevealEnchantment,
     finishCreatureAction,
     makeArenaObject,
     makeVampiricEnchantmentObject,
@@ -460,7 +461,7 @@ describe('mage-wars combat enchantments', () => {
             core: withArenaObject(withArenaObject(casterCore, attacker), armoredTarget),
             sys: planningState.sys,
         }, planCommand([spellCardId]));
-        const cast = runCommand({
+        const cast = castAndRevealEnchantment({
             core: planned.state.core,
             sys: { ...planned.state.sys, phase: 'initiativeQuickcast' },
         }, {
@@ -552,7 +553,7 @@ describe('mage-wars combat enchantments', () => {
             core: coreWithMage,
             sys: baseState.sys,
         }, planCommand([1913]));
-        const cast = runCommand({
+        const cast = castAndRevealEnchantment({
             core: planned.state.core,
             sys: { ...planned.state.sys, phase: 'initiativeQuickcast' },
         }, {
@@ -592,7 +593,7 @@ describe('mage-wars combat enchantments', () => {
             sys: baseState.sys,
         }, planCommand([1913]));
         const friendlyTarget = makeArenaObject('area-aegis-friendly-0', '0', PLAYER_ZERO_START_ZONE, { life: 20 });
-        const cast = runCommand({
+        const cast = castAndRevealEnchantment({
             core: withArenaObject(planned.state.core, friendlyTarget),
             sys: { ...planned.state.sys, phase: 'initiativeQuickcast' },
         }, {

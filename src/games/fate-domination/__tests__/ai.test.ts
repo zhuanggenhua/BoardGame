@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { fateFixtureOpening, fateFixturePreparation } from './fixtures/openingIdentities';
+import { fateFixtureOpening, fateFixturePreparation, lockFateFixtureMasters } from './fixtures/openingIdentities';
 import { createInitialSystemState, createSeededRandom, executePipeline } from '../../../engine';
 import { applyPlayerViewToState } from '../../../engine/ai/playerView';
 import type { AiDecisionContext } from '../../../engine/ai';
@@ -22,6 +22,7 @@ const ids = ['0', '1', '2'];
 function match(seed: string) {
     const random = createSeededRandom(seed);
     let state: MatchState<FateDominationCore> = { core: FateDominationDomain.setup(ids, random), sys: createInitialSystemState(ids, engineConfig.systems, seed) };
+    state.core = lockFateFixtureMasters(state.core);
     return {
         get state() { return state; },
         send(type: string, playerId: string, payload: unknown = {}) {
@@ -149,7 +150,7 @@ it.each([
     { mana: 2, canFund: false },
 ])('末日可用魔力 $mana 时，只为实际能打出的更强攻击消耗令咒', ({ mana, canFund }) => {
     const game = match('fate-ai-final-seal');
-    for (const id of ids) game.send('ADVANCE_PHASE', id, fateFixtureOpening[id]);
+    for (const id of ids) game.send('ADVANCE_PHASE', id, id === '0' ? { identities: { masterId: 'm_waver', servantId: 'servant-saber' } } : fateFixtureOpening[id]);
     for (const id of ids) {
         game.send('DEPLOY_MASTER', id, { locationId: 'miyama' });
         game.send('ADVANCE_PHASE', id);
@@ -191,7 +192,7 @@ it.each([false, true])('在魔术工房确认攻击时，只为能带入战斗�
     if (canMove) {
         game.send('ADVANCE_PHASE', '0', { identities: { masterId: 'm_shinji', servantId: 'servant-cu-chulainn' } });
     } else {
-        game.send('ADVANCE_PHASE', '0');
+        game.send('ADVANCE_PHASE', '0', { identities: { masterId: 'm_shirou_emiya', servantId: 'servant-saber' } });
     }
     for (const id of ['1', '2']) game.send('ADVANCE_PHASE', id, fateFixturePreparation(id));
     for (const id of ids) {

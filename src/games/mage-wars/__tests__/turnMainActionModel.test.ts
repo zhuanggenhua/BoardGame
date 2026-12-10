@@ -5,6 +5,12 @@ import {
 } from '../ui/turnMainActionModel';
 
 describe('Mage Wars turn main action model', () => {
+    it('shows a disabled waiting action while the opponent is deciding', () => {
+        expect(getMageWarsTurnMainActionModel({
+            phase: 'creatureAction', canAdvance: true, canSubmitPlanningSpells: false,
+            planSpellCount: 0, waitingForOpponent: true,
+        })).toMatchObject({ labelKey: 'actionDock.waiting', disabled: true });
+    });
     it.each(['reset', 'channel', 'upkeep'] as const)(
         'hides automatic %s as a player button',
         (phase) => {

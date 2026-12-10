@@ -3,6 +3,8 @@ import { FLOW_COMMANDS } from '../../../engine/systems/FlowSystem';
 import type { MatchState, RandomFn } from '../../../engine/types';
 import { MageWarsDomain, MAGE_WARS_COMMANDS } from '../domain';
 import { MAGE_WARS_EVENTS } from '../domain/events';
+import { applyStatusTokenPlacement } from '../domain/statusTokens';
+import { isMageWarsDefenseDisabledByStatus, isMageWarsFlyingArenaObject } from '../domain/spellRules';
 import {
     ARENA_ZONE_IDS,
     MAGE_IDS,
@@ -30,6 +32,24 @@ import {
 } from './helpers/domainFlowHarness';
 
 describe('mage-wars arena action flow', () => {
+    it('keeps a sleeping creature incapacitated until sleep is removed', () => {
+        const base = setupState('creatureAction');
+        const creature = applyStatusTokenPlacement(makeArenaObject('sleeping-creature', '0', PLAYER_ZERO_START_ZONE, {
+            guarding: true, attackOrTraitLine: '飞行',
+        }), STATUS_TOKEN_IDS.SLEEP, 1);
+        const state = { ...base, core: withArenaObject(base.core, creature) };
+        expect(creature.guarding).toBe(false);
+        expect(isMageWarsDefenseDisabledByStatus(creature)).toBe(true);
+        expect(isMageWarsFlyingArenaObject(creature)).toBe(false);
+        expect(validateCommand(state, { type: MAGE_WARS_COMMANDS.MOVE_ARENA_OBJECT, playerId: '0',
+            payload: { objectId: creature.id, toZoneId: ARENA_ZONE_IDS.A2 } })).toBe('objectSleeping');
+        expect(validateCommand(state, { type: MAGE_WARS_COMMANDS.GUARD, playerId: '0',
+            payload: { objectId: creature.id } })).toBe('objectSleeping');
+        const noAction = runCommand(state, { type: MAGE_WARS_COMMANDS.CREATURE_NO_ACTION, playerId: '0',
+            payload: { objectId: creature.id } });
+        expect(noAction.success).toBe(true);
+        expect(noAction.state.core.objects[creature.id].statusTokens.sleep).toBe(1);
+    });
     it('allows a creature to use its quick action for a second move but not a third', () => {
         const base = setupState('creatureAction');
         const creature = makeArenaObject('two-step-creature', '0', PLAYER_ZERO_START_ZONE);

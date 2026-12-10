@@ -288,7 +288,7 @@ export function resolveMageWarsSpellCost(
     const spell = getMageWarsSpellCardFromConfig(spellCardId);
     if (!spell) return undefined;
 
-    const splitCost = resolveMageWarsManaFailureCosts(spell);
+    const splitCost = resolveMageWarsEnchantmentCosts(spell);
     const baseManaCost = splitCost
         ? context?.timing === 'reveal' ? splitCost.reveal : splitCost.cast
         : typeof spell.manaCost === 'number' ? spell.manaCost : payloadManaCost;
@@ -343,7 +343,6 @@ function matchesMageWarsEquipmentSpellCostReduction(
         reduction.revealOnlyForEnchantments
         && spell.spellType === '结界'
         && timing === 'cast'
-        && spell.semantics?.attachment?.visibility !== 'revealed'
     ) return false;
     return true;
 }
@@ -896,6 +895,10 @@ export function isMageWarsQuickSpellCounterResponseCardId(
     return value === MAGE_WARS_HIDDEN_RESPONSE_CARD_IDS.QUICK_SPELL_COUNTER;
 }
 
+export function isMageWarsPayableSpellCounterResponseCardId(value: unknown): boolean {
+    return isMageWarsQuickSpellCounterResponseCardId(value) || isMageWarsTargetSpellCounterResponseCardId(value);
+}
+
 export function isMageWarsHiddenEnchantmentSpell(spell: MageWarsConfigSpellCard): boolean {
     return spell.spellType === '结界'
         && spell.requiresCodeSupport === false
@@ -910,13 +913,40 @@ export function isMageWarsTargetSpellCounterResponseCardId(
     return value === MAGE_WARS_HIDDEN_RESPONSE_CARD_IDS.TARGET_SPELL_COUNTER;
 }
 
+/** 结界费用依次表示暗置施放费和揭示费。 */
+export function isMageWarsMandatoryTriggerOnlyEnchantmentCardId(cardId: number): boolean {
+    return [1806, 1823, 1825, 1901, 1904, 1905, 1907].includes(cardId);
+}
+
+export function resolveMageWarsEnchantmentCosts(
+    spell: Pick<MageWarsConfigSpellCard, 'spellType' | 'rawCost'>,
+): { cast: number; reveal: number } | undefined {
+    if (spell.spellType !== '结界') return undefined;
+    const costs = /^(\d+)\s*\+\s*(\d+)$/.exec(spell.rawCost ?? '');
+    return costs ? { cast: Number(costs[1]), reveal: Number(costs[2]) } : undefined;
+}
+
+/** 以当前附着对象计算揭示费，法师绑定只在附着法师时适用。 */
+export function resolveMageWarsEnchantmentRevealManaCost(
+    core: MageWarsCore,
+    object: MageWarsArenaObjectState,
+): number | undefined {
+    const spell = getMageWarsSpellCardFromConfig(object.sourceSpellCardId);
+    if (!spell || object.kind !== 'enchantment') return undefined;
+    const split = resolveMageWarsEnchantmentCosts(spell);
+    if (!split) return undefined;
+    const magebind = object.anchoredToPlayerId !== undefined ? spell.semantics?.magebind ?? 0 : 0;
+    const reduction = resolveMageWarsEquipmentSpellCostReductionSource(core, object.ownerId, spell, 'reveal')?.amount ?? 0;
+    return Math.max(0, split.reveal + magebind - reduction);
+}
+
 export function resolveMageWarsManaFailureCosts(
     spell: Pick<MageWarsConfigSpellCard, 'spellCardId' | 'rawCost'>,
 ): { cast: number; reveal: number } | undefined {
     if (!isMageWarsTargetSpellCounterResponseCardId(spell.spellCardId)) return undefined;
-    const costs = /^(\d+)\s*\+\s*(\d+)$/.exec(spell.rawCost ?? '');
+    const costs = resolveMageWarsEnchantmentCosts({ spellType: '结界', rawCost: spell.rawCost });
     if (!costs) throw new Error('Mage Wars Mana Failure requires a cast and reveal cost');
-    return { cast: Number(costs[1]), reveal: Number(costs[2]) };
+    return costs;
 }
 
 export function isMageWarsTargetSpellTeleportResponseCardId(
@@ -1010,10 +1040,10 @@ export function isMageWarsMagebaneCurseSpell(spell: MageWarsConfigSpellCard): bo
 }
 
 export function resolveMageWarsMagebaneCurseDamageSource(
-    source: Pick<MageWarsArenaObjectState, 'id' | 'kind' | 'ownerId' | 'sourceSpellCardId' | 'anchoredToObjectId'>,
+    source: Pick<MageWarsArenaObjectState, 'id' | 'kind' | 'ownerId' | 'sourceSpellCardId' | 'anchoredToObjectId' | 'revealed'>,
     targetObjectId: string,
 ): MageWarsMagebaneCurseDamageSource | undefined {
-    if (source.kind !== 'enchantment' || source.anchoredToObjectId !== targetObjectId) return undefined;
+    if (source.kind !== 'enchantment' || source.revealed !== true || source.anchoredToObjectId !== targetObjectId) return undefined;
     const spell = getMageWarsSpellCardFromConfig(source.sourceSpellCardId);
     if (!spell || !isMageWarsMagebaneCurseSpell(spell)) return undefined;
     return {
@@ -2377,12 +2407,18 @@ export function isMageWarsLegalVisibleEnchantmentTarget(
     spell: Pick<MageWarsConfigSpellCard, 'targetRule'>,
     payload: MageWarsSpellTargetPayload,
 ): boolean {
-    if (payload.targetPlayerId || payload.targetZoneId || !payload.targetObjectId) return false;
+    const targetRule = spell.targetRule ?? '';
+    if (payload.targetPlayerId) {
+        return !payload.targetObjectId && !payload.targetZoneId
+            && core.players[payload.targetPlayerId] !== undefined
+            && !targetRule.includes('非法师')
+            && (targetRule.includes('生物') || (targetRule.includes('对象') && core.players[payload.targetPlayerId].channeling > 0));
+    }
+    if (payload.targetZoneId || !payload.targetObjectId) return false;
 
     const targetObject = core.objects[payload.targetObjectId];
     if (!targetObject) return false;
 
-    const targetRule = spell.targetRule ?? '';
     if (targetRule.includes('区域')) return false;
     if (targetRule.includes('活体生物')) {
         return targetObject.kind === 'creature' && isMageWarsLivingArenaObject(targetObject);
@@ -2412,7 +2448,8 @@ export function isMageWarsLegalHiddenResponseEnchantmentTarget(
         return core.players[payload.targetPlayerId] !== undefined
             && payload.targetObjectId === undefined
             && payload.targetZoneId === undefined
-            && (spell.targetRule ?? '').includes('生物');
+            && (spell.targetRule ?? '').includes('生物')
+            && !(spell.targetRule ?? '').includes('非法师');
     }
     if (payload.targetPlayerId) return false;
     return isMageWarsLegalVisibleEnchantmentTarget(core, spell, payload);
@@ -2426,7 +2463,9 @@ export function isMageWarsLegalVisibleAreaEnchantmentTarget(
     if (payload.targetPlayerId || payload.targetObjectId || !payload.targetZoneId) return false;
     const zone = getArenaZone(core, payload.targetZoneId);
     if (!zone || spell.targetRule?.includes('区域') !== true) return false;
-    if (!isMageWarsTeleportTrapSpell(spell)) return true;
+    if (!isMageWarsTeleportTrapSpell(spell) && spell.spellCardId !== 1823) return true;
+
+    if (Object.values(core.players).some((player) => player.id !== core.currentPlayerId && player.mageZoneId === zone.id)) return false;
 
     return !zone.objectIds.some((objectId) => {
         const object = core.objects[objectId];
@@ -2524,7 +2563,16 @@ export function hasMageWarsStunStatus(object: MageWarsDazeStatusCarrier): boolea
     return hasStatusToken(object, STATUS_TOKEN_IDS.STUN);
 }
 
+export function hasMageWarsSleepStatus(object: MageWarsDazeStatusCarrier): boolean {
+    return hasStatusToken(object, STATUS_TOKEN_IDS.SLEEP);
+}
+
+export function isMageWarsIncapacitated(object: MageWarsDazeStatusCarrier): boolean {
+    return hasMageWarsStunStatus(object) || hasMageWarsSleepStatus(object);
+}
+
 export function isMageWarsDefenseDisabledByStatus(defender: MageWarsDazeStatusCarrier): boolean {
+    if (hasMageWarsSleepStatus(defender)) return true;
     if (!hasStatusToken(defender, STATUS_TOKEN_IDS.STUN)) return false;
 
     const stunToken = requireMageWarsStatusTokenFromConfig(STATUS_TOKEN_IDS.STUN);
@@ -2587,13 +2635,14 @@ export function isMageWarsGuardingArenaObjectCanProtect(core: MageWarsCore, obje
     return object.kind === 'creature'
         && object.guarding
         && object.damage < resolveMageWarsObjectEffectiveLife(core, object)
-        && !hasMageWarsStunStatus(object)
+        && !isMageWarsIncapacitated(object)
         && !isMageWarsArenaObjectRestrained(object)
         && !isMageWarsSmallArenaObject(object);
 }
 
 export function isMageWarsFlyingArenaObject(object: MageWarsArenaObjectState, core?: MageWarsCore): boolean {
     if (object.kind !== 'creature') return false;
+    if (isMageWarsIncapacitated(object)) return false;
     if (isMageWarsArenaObjectRestrained(object)) return false;
     const rulesText = [object.typeLine, object.attackOrTraitLine, object.rulesText].filter(Boolean).join('；');
     if (core) {
@@ -2611,7 +2660,7 @@ function canMageWarsArenaObjectHinderMovement(
     if (enemy.ownerId === mover.ownerId) return false;
     if (enemy.kind !== 'creature') return false;
     if (enemy.damage >= resolveMageWarsObjectEffectiveLife(core, enemy)) return false;
-    if (hasMageWarsStunStatus(enemy)) return false;
+    if (isMageWarsIncapacitated(enemy)) return false;
     if (isMageWarsArenaObjectRestrained(enemy)) return false;
     if (isMageWarsSmallArenaObject(enemy)) return false;
 
@@ -2690,6 +2739,7 @@ function resolveMageWarsSameZoneFriendlyRegenerationAura(
     target: MageWarsArenaObjectState,
 ): number {
     if (source.ownerId !== target.ownerId || source.zoneId !== target.zoneId) return 0;
+    if (source.kind === 'enchantment' && source.revealed !== true) return 0;
     const rulesText = source.rulesText ?? '';
     const sameZoneWording = rulesText.includes('同一格区域') || /位于.+所在区域/.test(rulesText);
     if (!sameZoneWording || !rulesText.includes('友方活体生物')) return 0;
@@ -2701,8 +2751,11 @@ export function isMageWarsLegalHiddenEnchantmentTarget(
     spell: Pick<MageWarsConfigSpellCard, 'targetRule' | 'semantics'>,
     payload: MageWarsSpellTargetPayload,
 ): boolean {
-    if (payload.targetPlayerId) return false;
     const targetRule = spell.targetRule ?? '';
+    if (payload.targetPlayerId) {
+        return !payload.targetObjectId && !payload.targetZoneId && targetRule.includes('对象')
+            && core.players[payload.targetPlayerId] !== undefined;
+    }
     if (payload.targetZoneId !== undefined) {
         return targetRule.includes('区域') && getArenaZone(core, payload.targetZoneId) !== undefined;
     }
@@ -2774,7 +2827,7 @@ export function resolveMageWarsObjectCounterstrikeEligibility(
     if (attacker.zoneId !== defender.zoneId) return undefined;
     if (defender.kind !== 'creature') return undefined;
     if (defender.damage >= resolveMageWarsObjectEffectiveLife(core, defender)) return undefined;
-    if (hasMageWarsStunStatus(defender)) return undefined;
+    if (isMageWarsIncapacitated(defender)) return undefined;
 
     const counterstrikeAttackProfile = parseMageWarsObjectQuickMeleeAttackProfile(defender);
     if (!counterstrikeAttackProfile) return undefined;
@@ -3134,7 +3187,8 @@ export function getMageWarsPlayerDefenseProfiles(
     const profiles: MageWarsObjectDefenseProfile[] = [];
     const usedIds = new Set<string>();
     for (const equipment of Object.values(core.objects).filter((object) => (
-        object.kind === 'equipment' && object.anchoredToPlayerId === player.id
+        (object.kind === 'equipment' || (object.kind === 'enchantment' && object.revealed === true))
+        && object.anchoredToPlayerId === player.id
     ))) {
         for (const profile of getMageWarsObjectDefenseProfiles(equipment, core)) {
             let id = `equipment-${equipment.id}-${profile.id}`;

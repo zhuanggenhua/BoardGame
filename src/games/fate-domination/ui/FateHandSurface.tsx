@@ -309,12 +309,12 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
     const renderAttack = (card: CardInstance, isStaged = false, committed = false) => {
         const definition = FATE_ATTACK_BY_ID[card.definitionId];
         if (!definition) return null;
-        const abilityAvailable = committed && Boolean(canPlayAbility?.(card.id));
+        const abilityAvailable = Boolean(canPlayAbility?.(card.id));
         const ridingSelected = Boolean(ridingChoice && ridingSelection.includes(card.id));
         const copyCandidate = copyChoice?.candidatesById.get(card.id);
         const isCopyCandidate = Boolean(copyCandidate?.affordable);
         const showAboveCancel = Boolean(activeTriggerId && activeTriggerId === card.id);
-        const aboveActions = resolveAboveActions(card.id, !showAboveCancel && committed && !ridingChoice && !copyChoice, abilityAvailable);
+        const aboveActions = resolveAboveActions(card.id, !showAboveCancel && (committed || abilityAvailable) && !ridingChoice && !copyChoice, abilityAvailable);
         const isTemporary = committed && tempAttackIds.has(card.id);
         const aboveNote = !showAboveCancel && aboveActions.length === 0
             ? (copyCandidate

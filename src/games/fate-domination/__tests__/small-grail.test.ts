@@ -23,7 +23,10 @@ function playRound(faceDownIds: string[], mana = 5, closedSkill = false, useSeal
         player.skills.push(...FATE_SERVANT_BY_ID[player.servantId].skillCards!.map(skill => ({ ...skill, id: `${skill.id}:0` })));
     }
     core.battlefield.workshop.playerIds = ['0'];
-    for (const id of ['1', '2']) Object.assign(core.players[id], { hasPassedAction: true, normalAttackPlayed: true, locationId: null });
+    for (const [id, masterId] of [['1', 'm_waver'], ['2', 'm_kirei']] as const) Object.assign(core.players[id], {
+        masterId, skills: FATE_MASTER_BY_ID[masterId].skills!.map((skill, index) => ({ ...skill, id: `${skill.id}:${index}` })),
+        hasPassedAction: true, normalAttackPlayed: true, locationId: null,
+    });
     const submit = (command: Command) => {
         const result = executePipeline({ domain: FateDominationDomain, systems: engineConfig.systems }, state, command, random, playerIds);
         expect(result.success, `${command.type}: ${result.error ?? ''}`).toBe(true);

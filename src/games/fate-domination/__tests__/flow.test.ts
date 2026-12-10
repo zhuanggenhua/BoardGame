@@ -10,7 +10,7 @@ import { FATE_ATTACK_BY_ID } from '../data/cards';
 import { createInitialSystemState, executePipeline } from '../../../engine';
 import { applyPlayerViewToState } from '../../../engine/ai/playerView';
 import type { RandomFn } from '../../../engine/types';
-import { fateFixturePreparation } from './fixtures/openingIdentities';
+import { fateFixturePreparation, lockFateFixtureMasters } from './fixtures/openingIdentities';
 
 const adapter = createReplayAdapter(FateDominationDomain, 'fate-domination-foundation-test');
 
@@ -24,7 +24,7 @@ const command = <T extends FateDominationCommand['type']>(
 const apply = (state: MatchState<FateDominationCore>, nextCommand: FateDominationCommand) => adapter.execute(state, nextCommand).state;
 
 const deployAllPlayers = (state: MatchState<FateDominationCore>) => {
-    let next = state;
+    let next = { ...state, core: lockFateFixtureMasters(state.core) };
     for (const id of next.core.turnOrder) next = apply(next, command('ADVANCE_PHASE', id, fateFixturePreparation(id)));
     next = apply(next, command('DEPLOY_MASTER', '0', { locationId: 'miyama' }));
     next = apply(next, command('ADVANCE_PHASE', '0', {}));

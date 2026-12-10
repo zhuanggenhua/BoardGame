@@ -1,6 +1,8 @@
 import { createFateInformationBoundarySystem } from './domain/informationBoundarySystem';
+import { createFateBlackMudSystems, createFateBlackMudInteraction } from './domain/blackMudChoice';
+import { createFateArtOfDeathSystems, createFateArtOfDeathInteraction } from './domain/artOfDeathChoice';
 import type { LocalRuntimeControlResolver } from '../../engine/transport/followCurrentTurnPlayer';
-import { createFatePostBattleChoiceSystems, createFatePostBattleInteraction, isFatePostBattleChoice } from './domain/postBattleChoice';
+import { createFatePostBattleChoiceSystems, createFatePostBattleInteraction, isFatePostBattleChoice, isFateZoukenDrainChoice } from './domain/postBattleChoice';
 import { createFateRidingChoiceSystems, createFateRidingInteraction } from './domain/ridingChoice';
 import { createFateArmyChoiceSystems, createFateArmyInteraction } from './domain/armyChoice';
 import { createFateChariotChoiceSystems, createFateChariotInteraction } from './domain/chariotChoice';
@@ -23,6 +25,8 @@ const [fateArmyChoiceGuard, fateArmyChoiceResolution] = createFateArmyChoiceSyst
 const [fateChariotGuard, fateChariotResolution] = createFateChariotChoiceSystems();
 const [fateInvestigationGuard, fateInvestigationResolution] = createFateInvestigationChoiceSystems();
 const systems = [
+    ...createFateBlackMudSystems(),
+    ...createFateArtOfDeathSystems(),
     ...createFateFieldAttackSystems(),
     fateRidingChoiceGuard,
     fateArmyChoiceGuard,
@@ -37,7 +41,7 @@ const systems = [
     fateArmyChoiceResolution,
     fateChariotResolution,
     fateInvestigationResolution,
-    createTimingOpportunitySystem(FateDominationDomain, { choiceRequestInteraction: ({opportunity}) => createFateRidingInteraction(opportunity) ?? createFateArmyInteraction(opportunity) ?? createFateChariotInteraction(opportunity) ?? createFateInvestigationInteraction(opportunity) ?? createFateFieldAttackInteraction(opportunity) ?? createFatePostBattleInteraction(opportunity) }),
+    createTimingOpportunitySystem(FateDominationDomain, { choiceRequestInteraction: ({opportunity}) => createFateBlackMudInteraction(opportunity) ?? createFateArtOfDeathInteraction(opportunity) ?? createFateRidingInteraction(opportunity) ?? createFateArmyInteraction(opportunity) ?? createFateChariotInteraction(opportunity) ?? createFateInvestigationInteraction(opportunity) ?? createFateFieldAttackInteraction(opportunity) ?? createFatePostBattleInteraction(opportunity) }),
     createFatePrivacySystem(),
     createFateInformationBoundarySystem(),
     createResolutionFrameSystem<FateDominationCore>({
@@ -46,7 +50,7 @@ const systems = [
 ];
 
 const resolveFateLocalRuntimeControlledPlayerId: LocalRuntimeControlResolver = ({state, fallbackPlayerId, seatControllers = {}, localPlayerId}) => {
-    const activeSeat = isFatePostBattleChoice(state.sys.interaction.current) ? state.sys.interaction.current.playerId : fallbackPlayerId;
+    const activeSeat = isFatePostBattleChoice(state.sys.interaction.current) || isFateZoukenDrainChoice(state.sys.interaction.current) ? state.sys.interaction.current!.playerId : fallbackPlayerId;
     if (!activeSeat || (seatControllers[activeSeat]?.type ?? 'human') === 'human') return activeSeat;
     return localPlayerId ?? (state.core as FateDominationCore).playerIds.find(id => (seatControllers[id]?.type ?? 'human') === 'human');
 };

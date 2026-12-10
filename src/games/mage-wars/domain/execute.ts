@@ -6,6 +6,7 @@ import {
 } from '../data/configPackage';
 import { MAGE_WARS_COMMANDS } from './commands';
 import { MAGE_WARS_EVENTS } from './events';
+import { createMageWarsRevealWindowEvent } from './enchantmentRevealWindow';
 import { rollMageWarsAttackDice, summarizeMageWarsAttackDice } from './attackDice';
 import type { MageWarsArenaObjectState, MageWarsCommand, MageWarsCore, MageWarsEvent, MageWarsPhase } from './types';
 import {
@@ -80,6 +81,9 @@ import {
     resolveMageWarsHiddenResponseEnchantmentsAttachedToPlayer,
     resolveMageWarsDamageBarrierSource,
     resolveMageWarsSpellCost,
+    resolveMageWarsEnchantmentRevealManaCost,
+    resolveMageWarsEquipmentSpellCostReductionSource,
+    isMageWarsUncontainableArenaObject,
     resolveMageWarsWeakAttackDiceModifier,
     isMageWarsTargetSpellCounterTriggerSpell,
     resolveMageWarsAttackReversalResponseCardId,
@@ -194,6 +198,7 @@ function resolveAttachedHiddenResponseEnchantment(
             : [];
     return candidates
         .filter((object) => {
+            if (responseKind === 'target-spell-counter' && object.sourceSpellCardId === 1812) return false;
             const spell = getMageWarsSpellCardFromConfig(object.sourceSpellCardId);
             return Boolean(
                 spell
@@ -619,6 +624,7 @@ export interface MageWarsObjectAttackResolutionParams {
     skipPreDefenseEffects?: boolean;
     /** 攻击前费用 Opportunity 结算后继续攻击时，只跳过费用，不跳过隐藏响应和防御窗口。 */
     skipPreAttackManaCosts?: boolean;
+    skipEnchantmentRevealWindow?: boolean;
     /** 反转攻击继续结算时，保留原攻击已声明的 profile。 */
     attackProfileOverride?: MageWarsObjectAttackProfile;
     /** 攻击逆转允许原攻击来源成为目标，即使它不是原攻击 profile 的合法目标。 */
@@ -662,6 +668,16 @@ export function resolveMageWarsObjectAttackEvents(
     if (targetObject && !ignoreTargetLegality && !isMageWarsObjectAttackTargetAllowed(attacker, attackProfile, targetObject, state.core)) return [];
     if (!isMageWarsObjectAttackTargetInRange(state.core, attacker.zoneId, target.zoneId, attackProfile)) {
         return [];
+    }
+    if (!params.skipEnchantmentRevealWindow && !skipPreDefenseEffects && !skipPreAttackManaCosts) {
+        const { state: _state, random: _random, ...continuation } = params;
+        const window = createMageWarsRevealWindowEvent(state, {
+            continuation: { kind: 'object-attack', params: continuation },
+            objectIds: [attacker.id, ...(targetObject ? [targetObject.id] : [])],
+            playerIds: targetPlayerId ? [targetPlayerId] : [],
+            zoneIds: [attacker.zoneId, target.zoneId], passedObjectIds: [],
+        });
+        if (window) return [window];
     }
     const counterstrikeGuardRemoval = isCounterstrike
         ? createArenaObjectAttackGuardRemovalAvailableEvent(
@@ -1046,6 +1062,28 @@ export function resolveMageWarsObjectAttackEvents(
                 )].filter((event): event is MageWarsEvent => Boolean(event))
                 : []),
         ];
+    }
+
+    const hiddenBlock = Object.values(state.core.objects).find((object) => object.kind === 'enchantment'
+        && object.sourceSpellCardId === 1806 && object.revealed !== true
+        && (targetObject ? object.anchoredToObjectId === targetObject.id : object.anchoredToPlayerId === targetPlayerId));
+    if (allowDefenseOpportunity && hiddenBlock) {
+        const cost = resolveMageWarsEnchantmentRevealManaCost(state.core, hiddenBlock);
+        const canReveal = !attackUnavoidable && cost !== undefined && (state.core.players[hiddenBlock.ownerId]?.mana ?? 0) >= cost;
+        if (canReveal) {
+            const { state: _state, random: _random, ...continuation } = params;
+            return [{ type: MAGE_WARS_EVENTS.ENCHANTMENT_REVEAL_WINDOW, payload: { objectId: hiddenBlock.id, ownerId: hiddenBlock.ownerId,
+                context: { continuation: { kind: 'object-attack', params: { ...continuation, skipPreAttackManaCosts: true, skipEnchantmentRevealWindow: true } },
+                    objectIds: [], playerIds: [], zoneIds: [], passedObjectIds: [hiddenBlock.id], mandatoryPayment: true } }, sourceCommandType, timestamp }];
+        }
+        const blockEvents: MageWarsEvent[] = canReveal ? [
+            { type: MAGE_WARS_EVENTS.MANA_SPENT, payload: { playerId: hiddenBlock.ownerId, amount: cost, sourceAbilityId: 'mw.spell.1806.reveal', spellCardId: 1806 }, sourceCommandType, timestamp },
+            { type: MAGE_WARS_EVENTS.ENCHANTMENT_REVEALED, payload: { objectId: hiddenBlock.id, sourceSpellCardId: 1806 }, sourceCommandType, timestamp },
+        ] : [{ type: MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED, payload: { objectId: hiddenBlock.id, ownerId: hiddenBlock.ownerId, sourceAbilityId: 'mw.spell.1806.block', spellCardId: 1806 }, sourceCommandType, timestamp }];
+        const objects = { ...state.core.objects };
+        if (canReveal) objects[hiddenBlock.id] = { ...hiddenBlock, revealed: true };
+        else delete objects[hiddenBlock.id];
+        return [...blockEvents, ...resolveMageWarsObjectAttackEvents({ ...params, state: { ...state, core: { ...state.core, objects } }, skipEnchantmentRevealWindow: true, skipPreAttackManaCosts: true })];
     }
 
     const defenseAvailableEvent = allowDefenseOpportunity
@@ -1476,6 +1514,7 @@ export interface MageWarsBasicAttackResolutionParams {
     attackerId: PlayerId;
     defenderId: PlayerId;
     skipFearHelmet?: boolean;
+    skipEnchantmentRevealWindow?: boolean;
 }
 
 function resolveMageWarsBasicAttackFearHelmetEvents(
@@ -1545,10 +1584,42 @@ export function resolveMageWarsBasicAttackEvents(
     const attacker = state.core.players[attackerId];
     const defender = state.core.players[defenderId];
     if (!attacker || !defender) return [];
+    if (!params.skipEnchantmentRevealWindow && !skipFearHelmet) {
+        const { state: _state, random: _random, ...continuation } = params;
+        const window = createMageWarsRevealWindowEvent(state, {
+            continuation: { kind: 'basic-attack', params: continuation },
+            objectIds: [], playerIds: [attackerId, defenderId],
+            zoneIds: [attacker.mageZoneId, defender.mageZoneId], passedObjectIds: [],
+        });
+        if (window) return [window];
+    }
 
     if (!skipFearHelmet) {
         const fearHelmetEvents = resolveMageWarsBasicAttackFearHelmetEvents(params);
         if (fearHelmetEvents.length > 0) return fearHelmetEvents;
+        const block = Object.values(state.core.objects).find((object) => object.kind === 'enchantment'
+            && object.sourceSpellCardId === 1806 && object.revealed !== true && object.anchoredToPlayerId === defenderId);
+        if (block) {
+            const cost = resolveMageWarsEnchantmentRevealManaCost(state.core, block);
+            const canReveal = cost !== undefined && (state.core.players[block.ownerId]?.mana ?? 0) >= cost;
+            if (canReveal) {
+                const { state: _state, random: _random, ...continuation } = params;
+                return [{ type: MAGE_WARS_EVENTS.ENCHANTMENT_REVEAL_WINDOW, payload: { objectId: block.id, ownerId: block.ownerId,
+                    context: { continuation: { kind: 'basic-attack', params: { ...continuation, skipEnchantmentRevealWindow: true } },
+                        objectIds: [], playerIds: [], zoneIds: [], passedObjectIds: [block.id], mandatoryPayment: true } }, sourceCommandType, timestamp }];
+            }
+            const blockEvents: MageWarsEvent[] = canReveal ? [
+                { type: MAGE_WARS_EVENTS.MANA_SPENT, payload: { playerId: block.ownerId, amount: cost, sourceAbilityId: 'mw.spell.1806.reveal', spellCardId: 1806 }, sourceCommandType, timestamp },
+                { type: MAGE_WARS_EVENTS.ENCHANTMENT_REVEALED, payload: { objectId: block.id, sourceSpellCardId: 1806 }, sourceCommandType, timestamp },
+            ] : [{ type: MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED, payload: { objectId: block.id, ownerId: block.ownerId, sourceAbilityId: 'mw.spell.1806.block', spellCardId: 1806 }, sourceCommandType, timestamp }];
+            const objects = { ...state.core.objects };
+            if (canReveal) objects[block.id] = { ...block, revealed: true };
+            else delete objects[block.id];
+            return [...blockEvents, ...resolveMageWarsBasicAttackEvents({ ...params, state: { ...state, core: { ...state.core, objects } }, skipEnchantmentRevealWindow: true })];
+        }
+        const defenseAvailable = createMageDefenseAvailableEvent(state.core, sourceCommandType, attackerId, defenderId,
+            'mage-basic-melee', 'normal', timestamp);
+        if (defenseAvailable) return [defenseAvailable];
     }
 
     if (hasMageWarsDazeStatus(attacker)) {
@@ -1647,12 +1718,35 @@ export function executeCommand(
     state: MatchState<MageWarsCore>,
     command: MageWarsCommand,
     random: RandomFn,
+    skipEnchantmentRevealWindow = false,
 ): MageWarsEvent[] {
     const player = state.core.players[command.playerId];
     const timestamp = resolveTimestamp(command);
     if (!player) return [];
 
     switch (command.type) {
+        case MAGE_WARS_COMMANDS.REVEAL_ENCHANTMENT: {
+            const object = getArenaObject(state.core, command.payload.objectId);
+            if (!object) return [];
+            const spell = getMageWarsSpellCardFromConfig(object.sourceSpellCardId);
+            const cost = resolveMageWarsEnchantmentRevealManaCost(state.core, object);
+            if (!spell || cost === undefined) return [];
+            const reduction = resolveMageWarsEquipmentSpellCostReductionSource(state.core, object.ownerId, spell, 'reveal');
+            const events: MageWarsEvent[] = [
+                { type: MAGE_WARS_EVENTS.MANA_SPENT, payload: { playerId: object.ownerId, amount: cost, sourceAbilityId: `mw.spell.${object.sourceSpellCardId}.reveal`, spellCardId: object.sourceSpellCardId }, sourceCommandType: command.type, timestamp },
+                ...(reduction ? [{ type: MAGE_WARS_EVENTS.SPELL_COST_REDUCTION_USED, payload: { sourceObjectId: reduction.objectId, sourceAbilityId: reduction.abilityId, roundNumber: state.core.turnNumber }, sourceCommandType: command.type, timestamp } satisfies MageWarsEvent] : []),
+                { type: MAGE_WARS_EVENTS.ENCHANTMENT_REVEALED, payload: { objectId: object.id, sourceSpellCardId: object.sourceSpellCardId }, sourceCommandType: command.type, timestamp },
+            ];
+            const target = object.anchoredToObjectId ? getArenaObject(state.core, object.anchoredToObjectId) : undefined;
+            if (object.sourceSpellCardId === 1908 && target && !isMageWarsUncontainableArenaObject(target)) {
+                events.push({ type: MAGE_WARS_EVENTS.ARENA_OBJECT_RESTRAINED, payload: { objectId: target.id, restrainedByObjectId: object.id, sourceAbilityId: 'mw.spell.1908.reveal', spellCardId: 1908 }, sourceCommandType: command.type, timestamp });
+            }
+            if (object.sourceSpellCardId === 1811) {
+                const consume = createMageWarsArenaObjectSourceConsumeAvailableEvent(state.core, object.id, command.type, timestamp, 'mw.enchantment.1811.reveal');
+                if (consume) events.push(consume);
+            }
+            return events;
+        }
         case MAGE_WARS_COMMANDS.PLAN_SPELLS:
             return [{
                 type: MAGE_WARS_EVENTS.SPELLS_PLANNED,
@@ -1715,15 +1809,30 @@ export function executeCommand(
             const targetObject = command.payload.targetObjectId
                 ? getArenaObject(state.core, command.payload.targetObjectId)
                 : undefined;
+            if (!skipEnchantmentRevealWindow) {
+                const targetPlayer = command.payload.targetPlayerId ? state.core.players[command.payload.targetPlayerId] : undefined;
+                const casterObject = command.payload.casterObjectId ? state.core.objects[command.payload.casterObjectId] : undefined;
+                const window = createMageWarsRevealWindowEvent(state, {
+                    continuation: { kind: 'cast', command, timestamp },
+                    objectIds: [casterObject?.id, targetObject?.id].filter((id): id is string => Boolean(id)),
+                    playerIds: [casterObject ? undefined : player.id, targetPlayer?.id].filter((id): id is string => Boolean(id)),
+                    zoneIds: [casterObject?.zoneId ?? player.mageZoneId, targetObject?.zoneId, targetPlayer?.mageZoneId, command.payload.targetZoneId].filter((id): id is NonNullable<typeof id> => Boolean(id)),
+                    passedObjectIds: [],
+                });
+                if (window) return [window];
+            }
             const targetSpellCounter = targetObject
                 && targetObject.ownerId !== command.playerId
                 && isMageWarsTargetSpellCounterTriggerSpell(costResolution.spell)
                 ? resolveAttachedHiddenResponseEnchantment(state.core, { objectId: targetObject.id }, 'target-spell-counter')
                 : undefined;
-            const targetSpellRedirect = targetObject
-                && targetObject.ownerId !== command.playerId
-                && isMageWarsTargetSpellCounterTriggerSpell(costResolution.spell)
-                ? resolveAttachedHiddenResponseEnchantment(state.core, { objectId: targetObject.id }, 'target-spell-redirect')
+            const redirectTarget = targetObject && targetObject.ownerId !== command.playerId
+                ? { objectId: targetObject.id }
+                : command.payload.targetPlayerId && command.payload.targetPlayerId !== command.playerId
+                    ? { playerId: command.payload.targetPlayerId }
+                    : undefined;
+            const targetSpellRedirect = redirectTarget && isMageWarsTargetSpellCounterTriggerSpell(costResolution.spell)
+                ? resolveAttachedHiddenResponseEnchantment(state.core, redirectTarget, 'target-spell-redirect')
                 : undefined;
             const quickSpellCounter = isMageWarsQuickSpell(costResolution.spell)
                 ? resolveAttachedHiddenResponseEnchantment(
@@ -1755,7 +1864,6 @@ export function executeCommand(
                         'mw-spell-redirect-response',
                         responseObject.id,
                         command.playerId,
-                        command.payload.spellCardId,
                         command.payload.targetObjectId ?? command.playerId,
                         timestamp,
                     ].join('-');
@@ -1815,7 +1923,6 @@ export function executeCommand(
                     'mw-spell-response',
                     responseObject.id,
                     command.playerId,
-                    command.payload.spellCardId,
                     command.payload.targetObjectId ?? command.playerId,
                     timestamp,
                 ].join('-');
@@ -1894,6 +2001,7 @@ export function executeCommand(
                 random,
                 spell: costResolution.spell,
                 manaCost: actualCastManaCost,
+                skipEnchantmentRevealWindow: true,
             });
 
             const costReductionEvent: MageWarsEvent | undefined = (
@@ -1994,6 +2102,17 @@ export function executeCommand(
             ];
         }
 
+        case MAGE_WARS_COMMANDS.CANCEL_OBJECT_SPELL: {
+            const object = getArenaObject(state.core, command.payload.objectId);
+            if (object?.preparedSpellCardId === undefined) return [];
+            return [{
+                type: MAGE_WARS_EVENTS.OBJECT_SPELL_RETURNED,
+                payload: { ownerId: command.playerId, objectId: object.id, spellCardId: object.preparedSpellCardId, reason: 'plan-cancelled' },
+                sourceCommandType: command.type,
+                timestamp,
+            }];
+        }
+
         case MAGE_WARS_COMMANDS.PLAN_OBJECT_SPELL:
             return [{
                 type: MAGE_WARS_EVENTS.OBJECT_SPELL_PLANNED,
@@ -2080,39 +2199,11 @@ export function executeCommand(
                 timestamp,
             }];
 
-        case MAGE_WARS_COMMANDS.DECLARE_ATTACK: {
-            const defender = state.core.players[command.payload.targetPlayerId];
-            if (!defender) return [];
-            const fearHelmetEvents = resolveMageWarsBasicAttackFearHelmetEvents({
-                state,
-                sourceCommandType: command.type,
-                timestamp,
-                random,
-                attackerId: command.playerId,
-                defenderId: defender.id,
+        case MAGE_WARS_COMMANDS.DECLARE_ATTACK:
+            return resolveMageWarsBasicAttackEvents({
+                state, sourceCommandType: command.type, timestamp, random,
+                attackerId: command.playerId, defenderId: command.payload.targetPlayerId,
             });
-            if (fearHelmetEvents.length > 0) return fearHelmetEvents;
-            const defenseAvailable = createMageDefenseAvailableEvent(
-                state.core,
-                command.type,
-                command.playerId,
-                defender.id,
-                'mage-basic-melee',
-                'normal',
-                timestamp,
-            );
-            return defenseAvailable
-                ? [defenseAvailable]
-                : resolveMageWarsBasicAttackEvents({
-                    state,
-                    sourceCommandType: command.type,
-                    timestamp,
-                    random,
-                    attackerId: command.playerId,
-                    defenderId: defender.id,
-                    skipFearHelmet: true,
-                });
-        }
 
         case MAGE_WARS_COMMANDS.DECLARE_OBJECT_ATTACK: {
             const attacker = getArenaObject(state.core, command.payload.attackerObjectId);

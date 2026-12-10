@@ -7,11 +7,13 @@ import { engineConfig } from '../game';
 import { FATE_EVENTS, FATE_MASTER_BY_ID } from '../data';
 import type { Command, MatchState } from '../../../engine/types';
 import type { FateDominationCore } from '../domain';
+import { lockFateFixtureMasters } from './fixtures/openingIdentities';
 
 function battleFixture(round = 1, seals = 2, withLeylines = false, smallGrail = false) {
     const ids = ['0', '1', '2'];
     const random = createSeededRandom('post-battle-choice');
     let state: MatchState<FateDominationCore> = { core: FateDominationDomain.setup(ids, random), sys: createInitialSystemState(ids, engineConfig.systems, 'post-battle-choice') };
+    state.core = lockFateFixtureMasters(state.core);
     state.core.phase = 'battle'; state.core.round = round;
     for (const player of Object.values(state.core.players)) {
         player.locationId = player.id === '2' ? 'recon' : 'miyama';

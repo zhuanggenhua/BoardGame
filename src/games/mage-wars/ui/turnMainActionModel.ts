@@ -42,6 +42,7 @@ export function getMageWarsTurnMainActionModel(args: {
     planSpellCount: number;
     planSpellTotal?: number;
     canTakeNoAction?: boolean;
+    waitingForOpponent?: boolean;
 }): MageWarsTurnMainActionModel | null {
     if (MAGE_WARS_AUTOMATIC_PHASES.has(args.phase)) return null;
 
@@ -52,13 +53,13 @@ export function getMageWarsTurnMainActionModel(args: {
             phase: args.phase,
             testId: 'mage-wars-plan-spells',
             tutorialId: 'mw-plan-spells',
-            labelKey: 'spellbook.planSelected',
+            labelKey: args.waitingForOpponent ? 'actionDock.waiting' : 'spellbook.planSelected',
             labelParams: {
                 count: args.planSpellCount,
                 total: planSpellTotal,
             },
-            disabled: !args.canSubmitPlanningSpells,
-            emphasized: args.canSubmitPlanningSpells,
+            disabled: !args.canSubmitPlanningSpells || Boolean(args.waitingForOpponent),
+            emphasized: args.canSubmitPlanningSpells && !args.waitingForOpponent,
             planProgress: `${args.planSpellCount}/${planSpellTotal}`,
         };
     }
@@ -68,10 +69,10 @@ export function getMageWarsTurnMainActionModel(args: {
         phase: args.phase,
         testId: 'mage-wars-turn-end',
         tutorialId: 'mw-turn-end',
-        labelKey: args.phase === 'creatureAction' && args.canTakeNoAction
+        labelKey: args.waitingForOpponent ? 'actionDock.waiting' : args.phase === 'creatureAction' && args.canTakeNoAction
             ? 'actions.noAction'
             : resolveMageWarsPhaseAdvanceActionLabelKey(args.phase),
-        disabled: !args.canAdvance,
+        disabled: !args.canAdvance || Boolean(args.waitingForOpponent),
         emphasized: false,
     };
 }

@@ -23,6 +23,7 @@ import {
 import type { MageWarsCore } from '../domain/types';
 import {
     castObjectSpellCommand,
+    castAndRevealObjectEnchantment,
     finishCreatureAction,
     takeNoCreatureAction,
     fixedRandom,
@@ -61,7 +62,7 @@ describe('mage-wars object enchantments', () => {
             ),
             sys: setupState('creatureAction').sys,
         };
-        const bearCast = runCommand(bearState, castObjectSpellCommand(bearStrengthId, 5, buffedCat.id));
+        const bearCast = castAndRevealObjectEnchantment(bearState, bearStrengthId, buffedCat.id);
         const bearEnchantment = Object.values(bearCast.state.core.objects)
             .find((object) => object.sourceSpellCardId === bearStrengthId);
 
@@ -110,7 +111,7 @@ describe('mage-wars object enchantments', () => {
             ),
             sys: setupState('creatureAction').sys,
         };
-        const agonyCast = runCommand(agonyState, castObjectSpellCommand(agonyId, 5, agonizedAttacker.id));
+        const agonyCast = castAndRevealObjectEnchantment(agonyState, agonyId, agonizedAttacker.id);
         const agonyEnchantment = Object.values(agonyCast.state.core.objects)
             .find((object) => object.sourceSpellCardId === agonyId);
         const agonyCoreWithEditedEnchantmentText = withArenaObjectDisplayText(
@@ -153,7 +154,7 @@ describe('mage-wars object enchantments', () => {
             ),
             sys: setupState('creatureAction').sys,
         };
-        const regrowthCast = runCommand(regrowthState, castObjectSpellCommand(regrowthId, 5, woundedCat.id));
+        const regrowthCast = castAndRevealObjectEnchantment(regrowthState, regrowthId, woundedCat.id);
         const regrowthEnchantment = Object.values(regrowthCast.state.core.objects)
             .find((object) => object.sourceSpellCardId === regrowthId);
         const regrowthCoreWithEditedEnchantmentText = withArenaObjectDisplayText(
@@ -201,7 +202,7 @@ describe('mage-wars object enchantments', () => {
             ),
             sys: setupState('creatureAction').sys,
         };
-        const rhinoCast = runCommand(rhinoState, castObjectSpellCommand(rhinoHideId, 4, armoredTarget.id));
+        const rhinoCast = castAndRevealObjectEnchantment(rhinoState, rhinoHideId, armoredTarget.id);
         const rhinoEnchantment = Object.values(rhinoCast.state.core.objects)
             .find((object) => object.sourceSpellCardId === rhinoHideId);
         const rhinoCoreWithEditedEnchantmentText = withArenaObjectDisplayText(
@@ -244,7 +245,7 @@ describe('mage-wars object enchantments', () => {
             ),
             sys: setupState('creatureAction').sys,
         };
-        const enduranceCast = runCommand(enduranceState, castObjectSpellCommand(bullEnduranceId, 5, enduranceTarget.id));
+        const enduranceCast = castAndRevealObjectEnchantment(enduranceState, bullEnduranceId, enduranceTarget.id);
         const enduranceEnchantment = Object.values(enduranceCast.state.core.objects)
             .find((object) => object.sourceSpellCardId === bullEnduranceId);
         const enduranceCoreWithEditedEnchantmentText = withArenaObjectDisplayText(
@@ -278,7 +279,7 @@ describe('mage-wars object enchantments', () => {
             ),
             sys: setupState('creatureAction').sys,
         };
-        const enfeebleCast = runCommand(enfeebleState, castObjectSpellCommand(enfeebleId, 6, swiftTarget.id));
+        const enfeebleCast = castAndRevealObjectEnchantment(enfeebleState, enfeebleId, swiftTarget.id);
         const enfeebleEnchantment = Object.values(enfeebleCast.state.core.objects)
             .find((object) => object.sourceSpellCardId === enfeebleId);
         const enfeebleCoreWithEditedEnchantmentText = withArenaObjectDisplayText(
@@ -315,7 +316,7 @@ describe('mage-wars object enchantments', () => {
             ),
             sys: setupState('creatureAction').sys,
         };
-        const normalCast = runCommand(normalState, castObjectSpellCommand(1807, 3, normalTarget.id));
+        const normalCast = castAndRevealObjectEnchantment(normalState, 1807, normalTarget.id);
         const normalMove = runCommand({
             core: normalCast.state.core,
             sys: { ...normalCast.state.sys, phase: 'creatureAction' },
@@ -357,7 +358,7 @@ describe('mage-wars object enchantments', () => {
             ),
             sys: setupState('creatureAction').sys,
         };
-        const teleportCast = runCommand(teleportState, castObjectSpellCommand(1807, 3, teleportTarget.id));
+        const teleportCast = castAndRevealObjectEnchantment(teleportState, 1807, teleportTarget.id);
         const teleportMove = runCommand({
             core: teleportCast.state.core,
             sys: { ...teleportCast.state.sys, phase: 'creatureAction' },
@@ -401,7 +402,7 @@ describe('mage-wars object enchantments', () => {
             ),
             sys: base.sys,
         };
-        const cast = runCommand(state, castObjectSpellCommand(deathMarkSpellId, 4, target.id));
+        const cast = castAndRevealObjectEnchantment(state, deathMarkSpellId, target.id);
         const enchantment = Object.values(cast.state.core.objects)
             .find((object) => object.sourceSpellCardId === deathMarkSpellId);
         const coreWithoutDisplayText = withArenaObjectDisplayText(
@@ -500,10 +501,7 @@ describe('mage-wars object enchantments', () => {
             ),
             sys: setupState('creatureAction').sys,
         };
-        const multiStrikeCast = runCommand(
-            multiStrikeState,
-            castObjectSpellCommand(deathMarkSpellId, 4, multiStrikeTarget.id),
-        );
+        const multiStrikeCast = castAndRevealObjectEnchantment(multiStrikeState, deathMarkSpellId, multiStrikeTarget.id);
         const multiStrikeEnchantment = Object.values(multiStrikeCast.state.core.objects)
             .find((object) => object.sourceSpellCardId === deathMarkSpellId);
         const multiStrikeAttack = runCommand({
@@ -575,7 +573,7 @@ describe('mage-wars object enchantments', () => {
             ),
             sys: setupState('creatureAction').sys,
         };
-        const cast = runCommand(state, castObjectSpellCommand(toxicUpkeepSpellId, 6, target.id));
+        const cast = castAndRevealObjectEnchantment(state, toxicUpkeepSpellId, target.id);
         const enchantment = Object.values(cast.state.core.objects)
             .find((object) => object.sourceSpellCardId === toxicUpkeepSpellId);
         const coreWithoutDisplayText = withArenaObjectDisplayText(
@@ -654,7 +652,7 @@ describe('mage-wars object enchantments', () => {
             ),
             sys: setupState('creatureAction').sys,
         };
-        const cast = runCommand(state, castObjectSpellCommand(essenceDrainSpellId, 6, target.id));
+        const cast = castAndRevealObjectEnchantment(state, essenceDrainSpellId, target.id);
         const enchantment = Object.values(cast.state.core.objects)
             .find((object) => object.sourceSpellCardId === essenceDrainSpellId);
         const upkeep = runCommand({
@@ -748,7 +746,7 @@ describe('mage-wars object enchantments', () => {
             ),
             sys: base.sys,
         };
-        const cast = runCommand(state, castObjectSpellCommand(essenceDrainSpellId, 6, target.id));
+        const cast = castAndRevealObjectEnchantment(state, essenceDrainSpellId, target.id);
         const enchantment = Object.values(cast.state.core.objects)
             .find((object) => object.sourceSpellCardId === essenceDrainSpellId);
         const upkeep = runCommand({
@@ -800,7 +798,7 @@ describe('mage-wars object enchantments', () => {
             ),
             sys: base.sys,
         };
-        const cast = runCommand(state, castObjectSpellCommand(essenceDrainSpellId, 6, target.id));
+        const cast = castAndRevealObjectEnchantment(state, essenceDrainSpellId, target.id);
         const enchantment = Object.values(cast.state.core.objects)
             .find((object) => object.sourceSpellCardId === essenceDrainSpellId);
         const upkeep = runCommand({
@@ -861,7 +859,7 @@ describe('mage-wars object enchantments', () => {
             core: withArenaObject(damagedMageCore, target),
             sys: base.sys,
         };
-        const cast = runCommand(state, castObjectSpellCommand(deathLinkSpellId, 8, target.id));
+        const cast = castAndRevealObjectEnchantment(state, deathLinkSpellId, target.id);
         const enchantment = Object.values(cast.state.core.objects)
             .find((object) => object.sourceSpellCardId === deathLinkSpellId);
         const upkeep = runCommand({
@@ -962,7 +960,7 @@ describe('mage-wars object enchantments', () => {
             ),
             sys: base.sys,
         };
-        const cast = runCommand(state, castObjectSpellCommand(deathLinkSpellId, 8, target.id));
+        const cast = castAndRevealObjectEnchantment(state, deathLinkSpellId, target.id);
         const upkeep = runCommand({
             core: cast.state.core,
             sys: { ...cast.state.sys, phase: 'channel' },
@@ -992,7 +990,7 @@ describe('mage-wars object enchantments', () => {
             ),
             sys: setupState('creatureAction').sys,
         };
-        const cast = runCommand(state, castObjectSpellCommand(toxicUpkeepSpellId, 6, target.id));
+        const cast = castAndRevealObjectEnchantment(state, toxicUpkeepSpellId, target.id);
         const upkeep = runCommand({
             core: cast.state.core,
             sys: { ...cast.state.sys, phase: 'channel' },
@@ -1034,7 +1032,7 @@ describe('mage-wars object enchantments', () => {
 
         expect(validateCommand(state, castObjectSpellCommand(forceGripSpellId, 4, uncontainableTarget.id)))
             .toBe('invalidTargetObject');
-        const cast = runCommand(state, castObjectSpellCommand(forceGripSpellId, 4, target.id));
+        const cast = castAndRevealObjectEnchantment(state, forceGripSpellId, target.id);
         const enchantment = Object.values(cast.state.core.objects).find((object) => (
             object.sourceSpellCardId === forceGripSpellId && object.anchoredToObjectId === target.id
         ));
@@ -1126,10 +1124,10 @@ describe('mage-wars object enchantments', () => {
             MAGE_IDS.BEASTMASTER_APPRENTICE,
             [reflectionId],
         );
-        const cast = runCommand({
+        const cast = castAndRevealObjectEnchantment({
             core: withArenaObject(preparedCore, target),
             sys: baseState.sys,
-        }, castObjectSpellCommand(reflectionId, 7, target.id));
+        }, reflectionId, target.id);
         const attachedReflection = Object.values(cast.state.core.objects)
             .find((object) => object.sourceSpellCardId === reflectionId);
         const coreWithEditedReflectionText = withArenaObjectDisplayText(
@@ -1187,7 +1185,7 @@ describe('mage-wars object enchantments', () => {
                 target,
             ),
             sys: baseState.sys,
-        }, castObjectSpellCommand(blockId, 4, target.id));
+        }, castObjectSpellCommand(blockId, 2, target.id));
         const attachedBlock = Object.values(cast.state.core.objects)
             .find((object) => object.sourceSpellCardId === blockId);
         const coreWithEditedBlockText = withArenaObjectDisplayText(
@@ -1207,14 +1205,17 @@ describe('mage-wars object enchantments', () => {
                 targetObjectId: target.id,
             },
         });
-        const defenseAvailable = attacked.events.find((event) => (
+        const paid = runCommand(attacked.state, { type: INTERACTION_COMMANDS.RESPOND, playerId: '0',
+            payload: { interactionId: getPromptInteractionId(attacked.state, 'mw.enchantment-reveal-window'), optionId: 'reveal' } } as Command);
+        expect(paid.success, paid.error).toBe(true);
+        const defenseAvailable = paid.events.find((event) => (
             event.type === MAGE_WARS_EVENTS.DEFENSE_AVAILABLE
         ));
-        const defended = runCommand(attacked.state, {
+        const defended = runCommand(paid.state, {
             type: INTERACTION_COMMANDS.RESPOND,
             playerId: '1',
             payload: {
-                interactionId: getPromptInteractionId(attacked.state, 'mw.defense.choice'),
+                interactionId: getPromptInteractionId(paid.state, 'mw.defense.choice'),
                 optionId: 'defend-defense-0',
             },
         } as Command);
@@ -1222,7 +1223,7 @@ describe('mage-wars object enchantments', () => {
         expect(cast.success).toBe(true);
         expect(attachedBlock).toMatchObject({
             kind: 'enchantment',
-            revealed: true,
+            revealed: false,
             anchoredToObjectId: target.id,
             combatProfilesSource: 'config',
         });
@@ -1234,7 +1235,7 @@ describe('mage-wars object enchantments', () => {
                 requiredDefenseProfileId: 'defense-0',
             },
         });
-        expect(getPromptOptions(attacked.state)).toEqual([
+        expect(getPromptOptions(paid.state)).toEqual([
             expect.objectContaining({ id: 'defend-defense-0' }),
         ]);
         expect(defended.success).toBe(true);
@@ -1244,6 +1245,22 @@ describe('mage-wars object enchantments', () => {
         expect(defended.events.map((event) => event.type)).not.toContain(MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_DECLARED);
         expect(defended.state.core.objects[attachedBlock!.id]).toBeUndefined();
         expect(defended.state.core.objects[target.id].damage).toBe(0);
+    });
+
+    it('destroys hidden Block without effect when its owner cannot pay', () => {
+        const base = setupState('creatureAction');
+        const target = makeArenaObject('unpaid-block-target', '1', PLAYER_ZERO_START_ZONE, { life: 20 });
+        const attacker = makeArenaObject('unpaid-block-attacker', '0', PLAYER_ZERO_START_ZONE);
+        const block = makeArenaObject('unpaid-block', '1', PLAYER_ZERO_START_ZONE, {
+            kind: 'enchantment', sourceSpellCardId: 1806, revealed: false, anchoredToObjectId: target.id,
+        });
+        const core = [target, attacker, block].reduce((next, object) => withArenaObject(next, object), base.core);
+        core.players['1'].mana = 0;
+        const result = runCommand({ ...base, core }, { type: MAGE_WARS_COMMANDS.DECLARE_OBJECT_ATTACK, playerId: '0', payload: { attackerObjectId: attacker.id, attackProfileId: 'attack-0', targetObjectId: target.id } });
+        expect(result.success, result.error).toBe(true);
+        expect(result.state.core.objects[block.id]).toBeUndefined();
+        expect(result.events.some((event) => event.type === MAGE_WARS_EVENTS.DEFENSE_AVAILABLE)).toBe(false);
+        expect(result.events.some((event) => event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_DECLARED)).toBe(true);
     });
 
     it('destroys Block against an unavoidable attack and continues the attack', () => {
@@ -1261,7 +1278,7 @@ describe('mage-wars object enchantments', () => {
                 target,
             ),
             sys: baseState.sys,
-        }, castObjectSpellCommand(blockId, 4, target.id));
+        }, castObjectSpellCommand(blockId, 2, target.id));
         const attachedBlock = Object.values(cast.state.core.objects)
             .find((object) => object.sourceSpellCardId === blockId);
         const attacked = runCommand({
@@ -1292,10 +1309,8 @@ describe('mage-wars object enchantments', () => {
 
         expect(cast.success).toBe(true);
         expect(attacked.success).toBe(true);
-        expect(rawAttackEventTypes).toContain(MAGE_WARS_EVENTS.ARENA_OBJECT_SOURCE_CONSUME_AVAILABLE);
-        expect(rawAttackEventTypes).not.toContain(MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED);
+        expect(rawAttackEventTypes).toContain(MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED);
         expect(attacked.events.map((event) => event.type)).not.toContain(MAGE_WARS_EVENTS.DEFENSE_AVAILABLE);
-        expect(attacked.events.map((event) => event.type)).toContain(MAGE_WARS_EVENTS.ARENA_OBJECT_SOURCE_CONSUME_AVAILABLE);
         expect(attacked.events.map((event) => event.type)).toContain(MAGE_WARS_EVENTS.ARENA_OBJECT_DEFEATED);
         expect(attacked.events.map((event) => event.type)).toContain(MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_DECLARED);
         expect(attacked.state.core.objects[attachedBlock!.id]).toBeUndefined();
@@ -1319,10 +1334,10 @@ describe('mage-wars object enchantments', () => {
             MAGE_IDS.WIZARD_APPRENTICE,
             [forceBladeId],
         );
-        const cast = runCommand({
+        const cast = castAndRevealObjectEnchantment({
             core: withArenaObject(preparedCore, target),
             sys: baseState.sys,
-        }, castObjectSpellCommand(forceBladeId, 5, target.id));
+        }, forceBladeId, target.id);
         const attacked = runCommand({
             core: withArenaObject(cast.state.core, attacker),
             sys: { ...cast.state.sys, phase: 'creatureAction' },
@@ -1415,10 +1430,7 @@ describe('mage-wars object enchantments', () => {
                 sys: setupState('creatureAction').sys,
             };
 
-            const cast = runCommand(state, {
-                ...castObjectSpellCommand(testCase.spellCardId, 5, target.id),
-                timestamp: testCase.timestamp,
-            });
+            const cast = castAndRevealObjectEnchantment(state, testCase.spellCardId, target.id, testCase.timestamp);
             const enchantment = Object.values(cast.state.core.objects)
                 .find((object) => object.sourceSpellCardId === testCase.spellCardId);
 
@@ -1430,6 +1442,25 @@ describe('mage-wars object enchantments', () => {
                 createdAtTimestamp: testCase.timestamp,
             });
         }
+    });
+
+    it.each([0, 10])('destroys the hidden teleport trap without moving the creature when mana is %i and payment is refused', (mana) => {
+        const base = setupState('creatureAction');
+        const creature = makeArenaObject('unpaid-trap-creature', '1', PLAYER_ZERO_START_ZONE);
+        const trap = makeArenaObject('unpaid-trap', '0', ARENA_ZONE_IDS.A2, {
+            kind: 'enchantment', sourceSpellCardId: 1907, revealed: false, anchoredToZoneId: ARENA_ZONE_IDS.A2,
+        });
+        let core = [creature, trap].reduce(withArenaObject, base.core);
+        core = { ...core, phaseActorId: '1', players: { ...core.players, '0': { ...core.players['0'], mana } } };
+        const moved = runCommand({ ...base, core }, { type: MAGE_WARS_COMMANDS.MOVE_ARENA_OBJECT,
+            playerId: '1', payload: { objectId: creature.id, toZoneId: ARENA_ZONE_IDS.A2 } });
+        expect(moved.success, moved.error).toBe(true);
+        const result = mana === 0 ? moved : runCommand(moved.state, { type: INTERACTION_COMMANDS.RESPOND,
+            playerId: '0', payload: { interactionId: getSimpleChoicePrompt(moved.state, 'mw.teleport-trap.choice').id, optionId: 'decline-payment' } });
+        expect(result.success, result.error).toBe(true);
+        expect(result.state.core.objects[creature.id].zoneId).toBe(ARENA_ZONE_IDS.A2);
+        expect(result.state.core.objects[trap.id]).toBeUndefined();
+        expect(result.state.core.players['0'].mana).toBe(mana);
     });
 
     it('triggers teleport trap when an enemy creature enters the trapped zone', () => {
@@ -1457,7 +1488,7 @@ describe('mage-wars object enchantments', () => {
             timestamp: 1,
             payload: {
                 spellCardId: 1907,
-                manaCost: 4,
+                manaCost: 2,
                 targetZoneId: ARENA_ZONE_IDS.A2,
             },
         });
@@ -1467,7 +1498,7 @@ describe('mage-wars object enchantments', () => {
             .find((object) => object.sourceSpellCardId === 1907);
         expect(trap).toMatchObject({
             kind: 'enchantment',
-            revealed: true,
+            revealed: false,
             anchoredToZoneId: ARENA_ZONE_IDS.A2,
         });
 
@@ -1512,7 +1543,7 @@ describe('mage-wars object enchantments', () => {
         ]));
     });
 
-    it('triggers Inferno Trap attack and destroys the trap when an enemy creature enters', () => {
+    it.each([true, false])('resolves hidden Inferno Trap when an enemy enters (can pay: %s)', (canPay) => {
         const target = makeArenaObject('inferno-trap-target-1', '1', PLAYER_ZERO_START_ZONE, {
             life: 20,
             attackOrTraitLine: '利爪：快速近战 2 骰',
@@ -1538,18 +1569,20 @@ describe('mage-wars object enchantments', () => {
             timestamp: 1,
             payload: {
                 spellCardId: 1823,
-                manaCost: 4,
+                manaCost: 2,
                 targetZoneId: ARENA_ZONE_IDS.A2,
             },
         });
         const trap = Object.values(trapped.state.core.objects)
             .find((object) => object.sourceSpellCardId === 1823);
+        expect(trap?.revealed).toBe(false);
 
         const entered = runCommand({
             ...trapped.state,
             core: {
                 ...trapped.state.core,
                 phaseActorId: '1',
+                players: { ...trapped.state.core.players, '0': { ...trapped.state.core.players['0'], mana: canPay ? 10 : 0 } },
             },
         }, {
             type: MAGE_WARS_COMMANDS.MOVE_ARENA_OBJECT,
@@ -1563,7 +1596,14 @@ describe('mage-wars object enchantments', () => {
 
         expect(trapped.success).toBe(true);
         expect(entered.success).toBe(true);
+        if (!canPay) {
+            expect(entered.state.core.objects[trap!.id]).toBeUndefined();
+            expect(entered.state.core.objects[target.id]?.damage).toBe(0);
+            expect(entered.events.some((event) => event.type === MAGE_WARS_EVENTS.SPELL_ATTACK_ROLLED)).toBe(false);
+            return;
+        }
         expect(entered.events).toEqual(expect.arrayContaining([
+            expect.objectContaining({ type: MAGE_WARS_EVENTS.ENCHANTMENT_REVEALED, payload: expect.objectContaining({ objectId: trap?.id }) }),
             expect.objectContaining({
                 type: MAGE_WARS_EVENTS.SPELL_ATTACK_ROLLED,
                 payload: expect.objectContaining({
@@ -1675,7 +1715,7 @@ describe('mage-wars object enchantments', () => {
             sys: setupState('creatureAction').sys,
         };
 
-        const cast = runCommand(state, castObjectSpellCommand(1810, 6, target.id));
+        const cast = castAndRevealObjectEnchantment(state, 1810, target.id);
         const ring = Object.values(cast.state.core.objects)
             .find((object) => object.sourceSpellCardId === 1810);
         const attack = runCommand(cast.state, {
@@ -1749,7 +1789,7 @@ describe('mage-wars object enchantments', () => {
             sys: setupState('creatureAction').sys,
         };
 
-        const cast = runCommand(state, castObjectSpellCommand(1821, 4, spawnPoint.id));
+        const cast = castAndRevealObjectEnchantment(state, 1821, spawnPoint.id);
         const fusion = Object.values(cast.state.core.objects)
             .find((object) => object.sourceSpellCardId === 1821);
         const channel = runCommand({

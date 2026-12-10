@@ -5,6 +5,8 @@ import {
     canMageWarsObjectCastBoundSpell,
     isMageWarsArenaObjectActionable,
     isMageWarsCastPhase,
+    isMageWarsMageCastPhase,
+    resolvePreparedSpellClickDenyReason,
 } from '../ui/actionReadModel';
 
 function arenaObject(
@@ -60,6 +62,11 @@ describe('isMageWarsArenaObjectActionable', () => {
     });
 
     it('does not treat bound-spell attachments as actionable while targeting or on the opponent turn', () => {
+        expect(canMageWarsObjectCastBoundSpell(boundStaff, {
+            canAct: true,
+            activePlayerId: '0',
+            phase: 'deployment',
+        })).toBe(false);
         expect(isMageWarsArenaObjectActionable(boundStaff, {
             canAct: true,
             activePlayerId: '0',
@@ -101,5 +108,29 @@ describe('isMageWarsArenaObjectActionable', () => {
             objectActionSourceIds: new Set(['elemental-staff-0']),
             targetingBusy: true,
         })).toBe(false);
+    });
+
+    it('does not present a different familiar as actionable while a creature is active', () => {
+        const familiar = arenaObject({ id: 'familiar', kind: 'creature', actionReady: true });
+        expect(isMageWarsArenaObjectActionable(familiar, {
+            canAct: true, activePlayerId: '0', phase: 'creatureAction',
+            activeCreatureObjectId: 'other', objectActionSourceIds: new Set([familiar.id]),
+        })).toBe(false);
+    });
+
+    it('separates mage cast phases from spawn-point deployment and explains deployment mage-card clicks', () => {
+        expect(isMageWarsCastPhase('deployment')).toBe(true);
+        expect(isMageWarsMageCastPhase('deployment')).toBe(false);
+        expect(isMageWarsMageCastPhase('creatureAction')).toBe(true);
+        expect(resolvePreparedSpellClickDenyReason({
+            canAct: true,
+            canCast: true,
+            phase: 'deployment',
+        })).toBe('magePreparedInDeployment');
+        expect(resolvePreparedSpellClickDenyReason({
+            canAct: true,
+            canCast: true,
+            phase: 'planning',
+        })).toBe('wrongPhase');
     });
 });

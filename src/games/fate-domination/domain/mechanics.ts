@@ -209,7 +209,7 @@ export function hasDirectDefeatProtection(
 }
 
 export function hasFateDefeat(core: FateDominationCore, playerId: PlayerId): boolean {
-  return (core.players[playerId]?.defeatMarkers?.length ?? 0) > 0;
+  return !core.players[playerId]?.ignoreDefeatThisRound && (core.players[playerId]?.defeatMarkers?.length ?? 0) > 0;
 }
 
 export function canSufferFateDefeat(

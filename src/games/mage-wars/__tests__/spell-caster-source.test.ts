@@ -182,6 +182,7 @@ describe('mage-wars spell caster source', () => {
             sourceAbilityId: 'mw.spell.1804',
             amount: 1,
         });
+        expect(resolveMageWarsMagebaneCurseDamageSource({ ...curse, revealed: false }, caster.id)).toBeUndefined();
     });
 
     it('does not apply 1804 before the spell reaches successful resolution', () => {

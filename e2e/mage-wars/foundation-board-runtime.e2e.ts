@@ -3420,4 +3420,219 @@ test.describe('Mage Wars foundation runtime board', () => {
 
         await assertNoFatalFrontendErrors([{ label: 'mage-wars-mobile', diagnostics }]);
     });
+
+    test('自由对战部署阶段提示与巢穴计划部署全流程可感知', async ({ context, page }) => {
+        test.setTimeout(90_000);
+        await page.setViewportSize({ width: 1920, height: 1080 });
+        const diagnostics = await openMageWarsBoard(context, page, 'mage-wars-spawn-point-and-deployment-ux');
+
+        const screenshotDir = 'test-results/evidence-screenshots/mage-wars/foundation-board-runtime/spawn-point-deployment-ux';
+        await mkdir(screenshotDir, { recursive: true });
+
+        // 1) 反馈1：自由对战进入部署阶段（无再生点时），Mage 计划牌不应误导成可点施放，点击应给出部署阶段专属原因说明。
+        await page.evaluate(() => {
+            const harness = (window as Window & { __BG_TEST_HARNESS__?: MageWarsHarness }).__BG_TEST_HARNESS__;
+            const current = harness?.state?.get?.();
+            if (!current || !harness?.state?.set) throw new Error('missing harness state');
+            const player = current.core.players['0'];
+            return harness.state.set({
+                ...current,
+                sys: { ...current.sys, phase: 'deployment' },
+                core: {
+                    ...current.core,
+                    currentPlayerId: '0',
+                    phaseActorId: '0',
+                    phaseReadyPlayerIds: [],
+                    objects: {},
+                    players: {
+                        ...current.core.players,
+                        '0': {
+                            ...player,
+                            mana: 14,
+                            preparedSpellCardIds: [2812],
+                        },
+                    },
+                    arena: current.core.arena.map((zone: MageWarsHarnessZone) => ({
+                        ...zone,
+                        occupantIds: zone.id === player.mageZoneId ? ['0'] : zone.id === current.core.players['1'].mageZoneId ? ['1'] : [],
+                        objectIds: [],
+                        conjurationIds: [],
+                    })),
+                },
+            });
+        });
+
+        const deploymentBanner = page.getByTestId('mage-wars-object-spell-banner');
+        await expect(deploymentBanner).toHaveAttribute('data-banner-mode', 'deployment-guidance', { timeout: 10_000 });
+        await expect(deploymentBanner).toContainText('结束部署');
+
+        const preparedFox = page.locator('[data-testid="mage-wars-desktop-prepared-card"][data-source-card-id="2812"]');
+        await expect(preparedFox).toHaveAttribute('data-primary-action-state', 'disabled');
+        await expect(preparedFox.getByTestId('mage-wars-prepared-action-phase-tag')).toHaveText('行动阶段施放');
+        await expect(page.getByTestId('mage-wars-prepared-source-frame')).toHaveCount(0);
+
+        const preparedFoxBox = await preparedFox.boundingBox();
+        expect(preparedFoxBox).not.toBeNull();
+        await page.mouse.click(preparedFoxBox!.x + preparedFoxBox!.width / 2, preparedFoxBox!.y + preparedFoxBox!.height / 2);
+        await expect(page.getByText(/部署阶段只能施放分配给再生点（如巢穴）的法术/)).toBeVisible({ timeout: 5_000 });
+        await page.screenshot({ path: `${screenshotDir}/01-deployment-mage-wait-toast.png`, fullPage: false });
+
+        // 2) 反馈2：计划阶段场上有巢穴时，清晰说明为何附加、附加后卡面和放大镜同步显示，部署阶段点击巢穴显示费用拆分与目标横幅。
+        await page.evaluate(() => {
+            const harness = (window as Window & { __BG_TEST_HARNESS__?: MageWarsHarness }).__BG_TEST_HARNESS__;
+            const current = harness?.state?.get?.();
+            if (!current || !harness?.state?.set) throw new Error('missing harness state');
+            const player = current.core.players['0'];
+            const lairZone = player.mageZoneId;
+            const lair = {
+                id: 'e2e-lair-0',
+                kind: 'conjuration',
+                ownerId: '0',
+                sourceSpellCardId: 2218,
+                sourceObjectId: 'spell-2218',
+                spellcastingSource: {
+                    abilityId: 'mw.source.2218.spawn-point',
+                    kind: 'spawn-point',
+                    phase: 'deployment',
+                    allowedSpellTypes: ['生物'],
+                    allowedTypeLineIncludes: ['动物'],
+                    channeling: 4,
+                },
+                mana: 4,
+                name: '巢穴',
+                zoneId: lairZone,
+                life: 13,
+                damage: 0,
+                armor: 3,
+                actionReady: false,
+                guarding: false,
+                statusTokens: {},
+            };
+            return harness.state.set({
+                ...current,
+                sys: { ...current.sys, phase: 'planning' },
+                core: {
+                    ...current.core,
+                    currentPlayerId: '0',
+                    phaseActorId: '0',
+                    phaseReadyPlayerIds: ['1'],
+                    objects: { [lair.id]: lair },
+                    players: {
+                        ...current.core.players,
+                        '0': {
+                            ...player,
+                            mana: 14,
+                            preparedSpellCardIds: [],
+                        },
+                    },
+                    arena: current.core.arena.map((zone: MageWarsHarnessZone) => ({
+                        ...zone,
+                        objectIds: zone.id === lairZone ? [lair.id] : [],
+                        conjurationIds: zone.id === lairZone ? [lair.id] : [],
+                    })),
+                },
+            });
+        });
+
+        const lairCard = page.locator('[data-testid="mage-wars-zone-field-card"][data-object-id="e2e-lair-0"]');
+        await expect(lairCard).toBeVisible({ timeout: 10_000 });
+        await expect(lairCard.getByTestId('mage-wars-object-mana-badge')).toHaveAttribute('data-object-mana', '4');
+
+        await clickVisibleMageWarsFieldCard(page, 'e2e-lair-0');
+        await expect(deploymentBanner).toHaveAttribute('data-banner-mode', 'planning');
+        await expect(deploymentBanner).toContainText('巢穴');
+        await expect(deploymentBanner).toContainText('计划阶段分配');
+
+        await page.getByTestId('mage-wars-spellbook-category-creature').click();
+        const bookFox = page.locator('[data-testid="mage-wars-desktop-spellbook-card"][data-source-card-id="2812"]');
+        for (let pageIdx = 0; (await bookFox.count()) === 0 && pageIdx < 10; pageIdx += 1) {
+            const nextPage = page.getByTestId('mage-wars-spellbook-next-page');
+            if (await nextPage.isDisabled()) break;
+            await nextPage.click();
+        }
+        await expect(bookFox).toBeVisible({ timeout: 5_000 });
+        await bookFox.click();
+
+        await expect(lairCard.getByTestId('mage-wars-object-prepared-spell-overlay')).toHaveAttribute('data-prepared-spell-card-id', '2812', { timeout: 10_000 });
+        const lairInspectButton = lairCard.locator('xpath=..').getByTestId('mage-wars-card-inspect-button');
+        await lairCard.hover({ position: { x: 12, y: 12 } });
+        await expect(lairInspectButton).toBeVisible({ timeout: 5_000 });
+        await lairInspectButton.click();
+        await expect(page.getByTestId('mage-wars-card-magnify-prepared-spell')).toHaveAttribute('data-prepared-spell-card-id', '2812', { timeout: 5_000 });
+        await page.waitForFunction(() => {
+            const overlay = document.querySelector<HTMLElement>('[data-testid="mage-wars-card-magnify-overlay"]');
+            if (!overlay || getComputedStyle(overlay).opacity !== '1') return false;
+            const imgs = Array.from(overlay.querySelectorAll('img'));
+            return imgs.length > 0 && imgs.every((img) => img.complete && img.naturalWidth > 0);
+        }, undefined, { timeout: 5_000 });
+        await page.screenshot({ path: `${screenshotDir}/02b-lair-magnify-prepared-spell.png`, fullPage: false });
+        await page.mouse.click(20, 20);
+        await expect(page.getByTestId('mage-wars-card-magnify-overlay')).toHaveAttribute('aria-hidden', 'true', { timeout: 5_000 });
+        await clickVisibleMageWarsFieldCard(page, 'e2e-lair-0');
+        await expect(deploymentBanner).toHaveAttribute('data-banner-mode', 'planned-summary');
+        await expect(deploymentBanner).toContainText('苦木林狐');
+        await page.waitForFunction(() => {
+            const banner = document.querySelector<HTMLElement>('[data-testid="mage-wars-object-spell-banner"]');
+            if (!banner) return false;
+            const imgs = Array.from(banner.querySelectorAll('img'));
+            return imgs.length >= 2 && imgs.every((img) => img.complete && img.naturalWidth > 0);
+        }, undefined, { timeout: 5_000 });
+        await page.screenshot({ path: `${screenshotDir}/02-lair-planning-bound-overlay.png`, fullPage: false });
+
+        const bookWolf = page.locator('[data-testid="mage-wars-desktop-spellbook-card"][data-source-card-id="2819"]');
+        for (let i = 0; (await bookWolf.count()) === 0 && i < 10; i += 1) {
+            const next = page.getByTestId('mage-wars-spellbook-next-page');
+            if (await next.isDisabled()) break;
+            await next.click();
+        }
+        for (let i = 0; (await bookWolf.count()) === 0 && i < 10; i += 1) {
+            const previous = page.getByTestId('mage-wars-spellbook-previous-page');
+            if (await previous.isDisabled()) break;
+            await previous.click();
+        }
+        await expect(bookWolf).toBeVisible();
+        await bookWolf.click();
+        await expect(lairCard.getByTestId('mage-wars-object-prepared-spell-overlay')).toHaveAttribute('data-prepared-spell-card-id', '2819');
+        await page.screenshot({ path: `${screenshotDir}/02c-lair-replanned-wolf.png`, fullPage: false });
+        await clickVisibleMageWarsFieldCard(page, 'e2e-lair-0');
+        await page.getByTestId('mage-wars-object-spell-unplan').click();
+        await expect(lairCard.getByTestId('mage-wars-object-prepared-spell-overlay')).toHaveCount(0);
+        await clickVisibleMageWarsFieldCard(page, 'e2e-lair-0');
+        for (let i = 0; (await bookFox.count()) === 0 && i < 10; i += 1) {
+            const previous = page.getByTestId('mage-wars-spellbook-previous-page');
+            if (await previous.isDisabled()) break;
+            await previous.click();
+        }
+        for (let i = 0; (await bookFox.count()) === 0 && i < 10; i += 1) {
+            const next = page.getByTestId('mage-wars-spellbook-next-page');
+            if (await next.isDisabled()) break;
+            await next.click();
+        }
+        await expect(bookFox).toBeVisible();
+        await bookFox.click();
+        await expect(lairCard.getByTestId('mage-wars-object-prepared-spell-overlay')).toHaveAttribute('data-prepared-spell-card-id', '2812');
+        await clickVisibleMageWarsFieldCard(page, 'e2e-lair-0');
+
+        // 切到部署阶段验证“可点击巢穴施放苦木林狐”及“点击巢穴后显示费用拆分横幅”
+        await page.getByTestId('mage-wars-object-spell-banner-cancel').click();
+        await page.getByTestId('mage-wars-plan-spells').click();
+        await expect(page.getByTestId('mage-wars-board')).toHaveAttribute('data-mage-wars-phase', 'deployment', { timeout: 10_000 });
+        await expect(deploymentBanner).toHaveAttribute('data-banner-mode', 'deployment-guidance');
+        await expect(deploymentBanner).toContainText('苦木林狐');
+
+        await clickVisibleMageWarsFieldCard(page, 'e2e-lair-0');
+        await expect(deploymentBanner).toHaveAttribute('data-banner-mode', 'casting');
+        await expect(deploymentBanner).toContainText('优先消耗巢穴自身 4 点');
+        await page.screenshot({ path: `${screenshotDir}/03-lair-deployment-casting-banner.png`, fullPage: false });
+
+        await page.getByTestId('mage-wars-arena-zone-a3').click();
+        await expect.poll(async () => page.evaluate(() => {
+            const harness = (window as Window & { __BG_TEST_HARNESS__?: MageWarsHarness }).__BG_TEST_HARNESS__;
+            const current = harness?.state?.get?.();
+            return Object.values((current?.core?.objects ?? {}) as Record<string, { sourceSpellCardId?: number }>)
+                .some((obj) => obj.sourceSpellCardId === 2812);
+        }), { timeout: 10_000 }).toBe(true);
+
+        await assertNoFatalFrontendErrors([{ label: 'mage-wars-spawn-point-deployment-ux', diagnostics }]);
+    });
 });
