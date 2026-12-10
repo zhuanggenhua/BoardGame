@@ -1,4 +1,5 @@
 import { resolveUnmatchedImages } from './asset-urls.mjs';
+import { createAssetImageElement } from '../../../core/AssetLoader';
 import { generateUUID } from '../../../lib/uuid';
 import { playbackSpeed } from './runtime-settings.mjs';
 import { presentationDelta, createPresentationQueue, DEFEAT_PRESENTATION_MS } from './presentation-queue.mjs';
@@ -130,10 +131,9 @@ const presentationQueue = createPresentationQueue(async change => {
     const from = change.sourceBox, to = destination.getBoundingClientRect(), area = playmat.getBoundingClientRect();
     if (!from.width || !from.height || !to.width || !to.height || !area.width || !area.height) return;
     const sx = playmat.clientWidth / area.width, sy = playmat.clientHeight / area.height;
-    const card = document.createElement('img');
+    const card = createAssetImageElement(resolveHeroAssets(player.deckId).cardBack);
     card.className = 'authoritative-draw-card';
     card.alt = '';
-    card.src = resolveHeroAssets(player.deckId).cardBack;
     card.style.left = `${(from.left + from.width / 2 - area.left) * sx}px`;
     card.style.top = `${(from.top + from.height / 2 - area.top) * sy}px`;
     const targetWidth = to.width * sx, targetHeight = to.height * sy;
