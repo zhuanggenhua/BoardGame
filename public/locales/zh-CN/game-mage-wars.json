@@ -230,6 +230,11 @@
     "close": "关闭"
   },
   "interaction": {
+    "mentalCalm": {
+      "title": "心灵安抚",
+      "pay": "支付 {{cost}} 法力继续攻击",
+      "cancel": "不支付，取消本次攻击"
+    },
     "mageAbilityStatusChoice": {
       "title": "选择要移除的状态",
       "manaCost": "法力 {{manaCost}}",

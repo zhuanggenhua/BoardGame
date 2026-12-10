@@ -230,6 +230,11 @@
     "close": "Close"
   },
   "interaction": {
+    "mentalCalm": {
+      "title": "Pacify",
+      "pay": "Pay {{cost}} mana and continue",
+      "cancel": "Do not pay; cancel this attack"
+    },
     "mageAbilityStatusChoice": {
       "title": "Choose statuses to remove",
       "manaCost": "Mana {{manaCost}}",
