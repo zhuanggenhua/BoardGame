@@ -45,9 +45,10 @@ interface Props {
     chariotTargetIds?: readonly string[];
     onChariotTarget?: (id:string)=>boolean;
     fieldPlaceTarget?: { locationId: LocationId; label: string; disabled?: boolean; onPlace: () => void };
+    terrainChoice?: { locationId: LocationId; slots: readonly number[]; onChoose: (slot: number) => void };
 }
 /** Shared Pixi camera owns world transforms. Accessible controls consume that displayed pose. */
-export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocation, canUseLocation=()=>true, onInspect, movablePlayerId, moving, onPawn, movementOrigin, onBattleAnchorChange, resolvingLocationId=null, battleStep=null, fgoAnimationPlaying=false, chariotTargetIds=[], onChariotTarget, fieldPlaceTarget }: Props) {
+export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocation, canUseLocation=()=>true, onInspect, movablePlayerId, moving, onPawn, movementOrigin, onBattleAnchorChange, resolvingLocationId=null, battleStep=null, fgoAnimationPlaying=false, chariotTargetIds=[], onChariotTarget, fieldPlaceTarget, terrainChoice }: Props) {
     const { t } = useTranslation('game-fate-domination');
     const targetInspection=useTouchLongPress<string,{asset:string;name:string}>({enabled:true,durationMs:500,moveCancelPx:10,clickBlockMs:500,onLongPress:(_id,card)=>onInspect(card.asset,card.name)});
     const canInspectHiddenShinto=canViewFateHiddenShinto(core,viewerId);
@@ -312,6 +313,7 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
             const fieldAttacks = core.battlefieldAttacks?.filter(card => card.locationId === id) ?? [];
             const freeFieldSlots = fieldAttacks.length ? fateFieldAttackSlots(core, id, legalLocations.includes(id) ? legalSlots : []) : [];
             return <React.Fragment key={id}>
+                    {terrainChoice?.locationId === id && DEPLOYMENT_SLOTS[id]?.map((slot,index) => terrainChoice.slots.includes(index) && <button key={`terrain-${index}`} type="button" className="fd-runtime-location fd-runtime-deployment-slot" data-testid={`fate-terrain-choice-${id}-${index}`} aria-label={t('ui.tokiomi.terrain',{slot:index+1})} style={{left:slot.pawnX-44,top:slot.pawnY-44,width:88,height:88}} onClick={()=>terrainChoice.onChoose(index)}/>)}
                     {slots && nextSlot !== null && <span aria-hidden="true" data-tutorial-id={`fate-deployment-${id}`} style={{position:'absolute',left:slots[nextSlot].x,top:slots[nextSlot].y,width:slots[nextSlot].w,height:slots[nextSlot].h}}/>}
                     {legalLocations.includes(id) && (slots && nextSlot !== null ? slots.map((slot,index) => <React.Fragment key={index}>
                         <button type="button" className={`fd-runtime-location fd-runtime-deployment-slot${canUseLocation(id,index)?'':' is-tutorial-unavailable'}`} data-tutorial-blocked={!canUseLocation(id,index)} disabled={!legalSlots.includes(index)} data-fate-destination={id} data-fate-slot={index} style={{left:slot.pawnX-44,top:slot.pawnY-44,width:88,height:88}} data-testid={index === nextSlot ? `fate-domination-location-${id}` : `fate-domination-slot-${id}-${index}`} aria-label={`部署到${core.battlefield[id].label}第${index+1}点位`} onClick={() => onLocation(id,index)}/></React.Fragment>)

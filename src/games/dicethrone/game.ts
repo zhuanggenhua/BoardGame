@@ -2042,6 +2042,7 @@ export const engineConfig: GameEngineConfig<DiceThroneCore, DiceThroneCommand, D
         humanTurnLegalActionProbePhases: ['defensiveRoll', 'targetingRoll'],
         shouldProbeHumanTurnLegalActionOnlyCandidate: shouldProbeDiceThroneHumanTurnLegalActionOnlyCandidate,
         resolveCurrentPlayerId: resolveDiceThroneOnlineAiCurrentPlayerId,
+        buildActiveTurnRecoveryFingerprint: ({ state }) => `turn-${(state.core as DiceThroneCore).turnNumber}`,
         resolveManualSetupSelectionTakeoverPlayerId: resolveDiceThroneManualSetupSelectionTakeoverPlayerId,
         shouldReleaseManualSetupAttemptFromSharedState: shouldReleaseDiceThroneManualSetupAttemptFromSharedState,
         buildInteractionRecoveryFingerprintHint: ({ state, playerId, phase, interaction }) =>

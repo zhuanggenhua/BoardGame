@@ -9,7 +9,7 @@ import type {PlayerState, AttackCardDefinition, SkillDefinition, FateDominationC
 
 export interface FateAttackSelection { cardIds: readonly string[]; faceDownIds: readonly string[]; }
 export const FATE_MIN_MANA_TO_PLAY_SKILL_ATTACK = 8;
-export const isFateAdditionalAttack = (id:string) => id.split(':')[0] === 'kanshou-bakuya';
+export const isFateAdditionalAttack = (id:string) => ['kanshou-bakuya', 'fireball'].includes(id.split(':')[0]);
 export const fateNormalAttackCount = (player: PlayerState) => hasInfiniteFateMana(player) ? 3 : 2;
 
 /** Read-only draft projection. Neither the authoritative state nor its arrays are mutated. */
@@ -24,7 +24,7 @@ export function resolveFateAttackConfirmation(core:FateDominationCore, playerId:
     if(!payload || typeof payload!=='object' || Array.isArray(payload))return undefined;
     if(Object.keys(payload).length===0)return core;
     const {cardIds,faceDownIds,round}=payload;
-    if(Object.keys(payload).some(key=>!['cardIds','faceDownIds','round'].includes(key))
+    if(Object.keys(payload).some(key=>!['cardIds','faceDownIds','round','removeBurn'].includes(key))
         || round!==core.round || !Array.isArray(cardIds) || cardIds.length<2
         || cardIds.some(id=>typeof id!=='string') || new Set(cardIds).size!==cardIds.length
         || !Array.isArray(faceDownIds) || new Set(faceDownIds).size!==faceDownIds.length
@@ -59,9 +59,9 @@ export function resolveFateAttack(player: PlayerState, id: string, copies?: read
         return definition ? {kind:'hand',definition:{...definition,bonusPower:player.attackPowerBonuses?.[id] ?? 0}} : undefined;
     }
     const skill=player.skills.find(skill=>skill.id===id);
-    if (skill && player.masterId === 'm_shirou_emiya' && isFateAdditionalAttack(id)) return {kind:'skill',skill,definition:{
-        id:skill.id,kind:'skill',name:skill.name,assetPath:'fate-domination/master-components/m_shirou_emiya/kanshou-bakuya',
-        manaCost:1,basePower:5,type:'力量/宝具',sourceStatus:'verified',
+    if (skill && ((player.masterId === 'm_shirou_emiya' && id.split(':')[0] === 'kanshou-bakuya') || (player.masterId === 'm_tokiomi' && id.split(':')[0] === 'fireball'))) return {kind:'skill',skill,definition:{
+        id:skill.id,kind:'skill',name:skill.name,assetPath:`fate-domination/master-components/${player.masterId}/${id.split(':')[0]}`,
+        manaCost:skill.cost ?? 0,basePower:skill.power ?? 0,type:skill.type,sourceStatus:'verified',
     }};
     const servant=FATE_SERVANT_BY_ID[player.servantId];
     const index=servant?.skillCards?.findIndex(definition=>definition.id===skill?.id.split(':')[0]) ?? -1;
@@ -89,7 +89,7 @@ export function fateAttackManaCost(player: PlayerState, id: string, faceDown = f
         ? (player.piercingSpearPlays ?? 0) * 2
         : 0;
     const baseCost = fateBaseAttackManaCost(attack, round);
-    return Math.max(0, baseCost + spearIncrease - smallGrailDiscount - hiddenNameDiscount);
+    return Math.max(0, baseCost + spearIncrease - smallGrailDiscount - hiddenNameDiscount - (player.tokiomiGemActive ? 1 : 0));
 }
 
 export const selectedFateAttackCost = (player: PlayerState, round?: number) => player.selectedAttackIds.reduce(

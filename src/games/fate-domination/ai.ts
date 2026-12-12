@@ -22,12 +22,14 @@ import { fateChariotTargets } from './domain/chariotEvents';
 import { buildArmyTemporaryCards, isFateArmyChoice, validFateArmyResponse } from './domain/armyChoice';
 import { fateCopyCandidates } from './domain/copyEffects';
 import { isFateInvestigationChoice, FATE_INVESTIGATION_KEEP, validFateInvestigationResponse } from './domain/investigationChoice';
-import { FATE_SERVANTS } from './data';
+import { FATE_ATTACK_BY_ID, FATE_SERVANTS } from './data';
 import type { FateDefeatDeclaredEvent, FateDominationEvent } from './domain/types';
 import { canPlanFateFinalBattle, fatePenultimateBattleUtility } from './aiEndgame';
 import { fateNormalAttackCount, isFateAdditionalAttack } from './domain/attackSelection';
 import { canPayFateMana } from './domain/mana';
 import { isFateBlackMudChoice, validFateBlackMudResponse } from './domain/blackMudChoice';
+import { FATE_TOKIOMI_ITEMS, fateTokiomiMeterSlots, fateTokiomiSwordCards } from './domain/tokiomiItems';
+import { isFateGrimoireChoice, validFateGrimoireResponse } from './domain/tokiomiGrimoireChoice';
 
 type State = MatchState<FateDominationCore>;
 const action = (type: string, payload: object, label: string, kind = type.toLowerCase()): AiLegalAction => ({
@@ -49,6 +51,11 @@ export function buildFateAiLegalActions({ playerId, state: raw }: { playerId: st
     const current = state.sys.interaction.current;
     if (current) {
         if (current.playerId !== playerId) return [];
+        if (isFateGrimoireChoice(current)) {
+            const ids=current.data.options.filter(option=>!option.disabled).map(option=>option.id);
+            const count=current.data.fateContext.stage==='discard'?2:1;
+            return subsets(ids,count).filter(selected=>selected.length===count).map(selected=>action('SYS_INTERACTION_RESPOND',selected.length===1?{interactionId:current.id,optionId:selected[0]}:{interactionId:current.id,optionIds:selected},'魔导书选牌','grimoire-choice')).filter(candidate=>validFateGrimoireResponse(state,{...candidate.commands[0],playerId} as Command));
+        }
         if (isFateBlackMudChoice(current)) return current.data.options.filter(option => !option.disabled).map(option =>
             action('SYS_INTERACTION_RESPOND', { interactionId: current.id, optionId: option.id }, option.label, 'black-mud-choice'),
         ).filter(candidate => validFateBlackMudResponse(state, { ...candidate.commands[0], playerId } as Command));
@@ -91,6 +98,18 @@ export function buildFateAiLegalActions({ playerId, state: raw }: { playerId: st
     // 电脑沿用开局分配的身份，等轮到自己时再完成准备。
     add('ADVANCE_PHASE', {}, '推进阶段', 'advance-phase');
     add('PASS_ACTION', {}, '结束行动');
+    if (player.masterId === 'm_rin') {
+        add('USE_RIN_GEM', { option:'mana' }, '宝石：魔力', 'rin-gem');
+        add('USE_RIN_GEM', { option:'gandr' }, '宝石：阴炁弹', 'rin-gem');
+        const available = player.hand.filter(card => !player.activeAttackIds.includes(card.id) && !player.selectedAttackIds.includes(card.id)).map(card => card.id);
+        for (const cardIds of subsets(available, 3).filter(ids => ids.length > 0)) add('USE_RIN_GEM', { option:'redraw', cardIds }, '宝石：换牌', 'rin-gem');
+    }
+    for (const ownerId of core.playerIds.filter(id=>core.players[id].masterId==='m_tokiomi'&&!core.players[id].eliminated)) {
+        for (const item of FATE_TOKIOMI_ITEMS) {
+            const extras = item==='mercury-sword' ? fateTokiomiSwordCards(core,playerId).map(card=>({cardId:card.id})) : item==='mana-meter' ? fateTokiomiMeterSlots(core,playerId).map(deploymentSlot=>({deploymentSlot})) : [{}];
+            for(const extra of extras) add('USE_TOKIOMI_ITEM',{ownerId,item,...extra},'使用道具','tokiomi-item');
+        }
+    }
     for (const locationId of FATE_LOCATION_ORDER) {
         for(const deploymentSlot of legalFateDeploymentSlots(core,locationId))add('DEPLOY_MASTER', { locationId, deploymentSlot }, `部署至${core.battlefield[locationId].label}`);
         add('MOVE_PLAYER', { locationId }, `移动至${core.battlefield[locationId].label}`);
@@ -110,9 +129,10 @@ export function buildFateAiLegalActions({ playerId, state: raw }: { playerId: st
             normalSelections.push(...subsets(normalIds, count).filter(cards => cards.length === count));
         }
         for (const cardIds of normalSelections) {
-            const extra = ids.find(id => id.split(':')[0] === 'kanshou-bakuya');
+            const extra = ids.find(isFateAdditionalAttack);
             for (let mask = 0; mask < 2 ** count; mask++) for (const additional of extra && !cardIds.includes(extra) ? [[], [extra]] : [[]]) add('CONFIRM_ATTACK', {
                 cardIds: [...cardIds, ...additional], faceDownIds: cardIds.filter((_, index) => Boolean(mask & (1 << index))), round: core.round,
+                ...((player.burnMarkers ?? 0) > 0 && cardIds.filter((_, index) => Boolean(mask & (1 << index))).length >= 2 ? { removeBurn: true } : {}),
             }, '原子确认攻击');
         }
     }
@@ -310,6 +330,7 @@ export function projectFateAiActionOutcome({ context, action: candidate }: { con
     const command = { ...candidate.commands[0], playerId: context.playerId } as FateDominationCommand;
     if (command.type.startsWith('SYS_')) return undefined;
     if (!FateDominationDomain.validate(state, command).valid) return { status: 'rejected' };
+    if (command.type === 'USE_RIN_GEM' && command.payload.option === 'redraw') return {status:'succeeded', utilityDelta:0.2, hasMeaningfulEffect:true, eventTypes:['FATE_RIN_GEM_USED','FATE_CARDS_DRAWN']};
     const ability = command.type === 'PLAY_SKILL' ? resolveFatePlayerAbility(state.core, context.playerId, command.payload.skillId) : undefined;
     if(command.type==='PLAY_SKILL'){
         if (ability?.effects.some(effect=>effect.type==='draw-mercury')) return {status:'succeeded',utilityDelta:1.2,hasMeaningfulEffect:true,eventTypes:['FATE_MERCURY_DRAWN']};
@@ -432,6 +453,24 @@ export function projectFateAiActionOutcome({ context, action: candidate }: { con
 export function chooseFateAiAction(context: AiDecisionContext) {
     const attackRequired = !context.legalActions.some(candidate => candidate.kind === 'pass_action');
     const score = (candidate: AiLegalAction) => {
+        const actor = (context.visibleState as State).core.players[context.playerId];
+        if (actor.masterId === 'm_rin' && (context.visibleState as State).core.round === 1 && !actor.rinFirstRoundSealUsed && candidate.commands[0]?.type === 'USE_COMMAND_SPELL') {
+            const effect = (candidate.commands[0].payload as {effect:string}).effect;
+            return 1_000_000 + (effect === 'battle' ? 2 : effect === 'mana' ? 1 : 0);
+        }
+        if (candidate.kind === 'rin-gem') {
+            const option = (candidate.commands[0].payload as {option:string}).option;
+            if (option === 'mana') return actor.mana < 12 ? 1 : -2;
+            if (option === 'gandr') return 1;
+            const ids = (candidate.commands[0].payload as {cardIds:string[]}).cardIds;
+            const drawable = actor.publicView?.deckCount ?? actor.deck.length;
+            if (actor.normalAttackPlayed || !drawable || ids.length !== 1) return -1;
+            const card = actor.hand.find(item => item.id === ids[0]);
+            const definition = card && FATE_ATTACK_BY_ID[card.definitionId];
+            return definition && definition.manaCost > actor.mana && definition.basePower < 4 ? 0.3 : -1;
+        }
+        if (candidate.kind === 'grimoire-choice') return 10;
+        if (candidate.kind === 'tokiomi-item') return 3;
         if (candidate.kind === 'riding-cancel') return -200;
         if (candidate.kind === 'army-cancel') return -200;
         if (candidate.kind === 'army-choice') {

@@ -117,15 +117,15 @@ const resolveDiceThroneCurrentDecisionPlayerId = (args: {
         kind?: unknown;
         playerId?: unknown;
     } | null | undefined;
-    if (!responseWindowCurrent && currentInteraction?.kind === 'dt:bonus-dice') {
-        return typeof currentInteraction.playerId === 'string' && currentInteraction.playerId.length > 0
-            ? currentInteraction.playerId
-            : args.fallbackPlayerId ?? undefined;
-    }
     const settlement = diceThroneState?.core?.pendingBonusDiceSettlement as PendingBonusDiceSettlement | undefined;
     if (!responseWindowCurrent && diceThroneState && settlement && isCurrentBonusRollSettlement(diceThroneState.core, settlement)) {
         return typeof settlement.attackerId === 'string' && settlement.attackerId.length > 0
             ? settlement.attackerId
+            : args.fallbackPlayerId ?? undefined;
+    }
+    if (!responseWindowCurrent && currentInteraction?.kind === 'dt:bonus-dice') {
+        return typeof currentInteraction.playerId === 'string' && currentInteraction.playerId.length > 0
+            ? currentInteraction.playerId
             : args.fallbackPlayerId ?? undefined;
     }
     if (diceThroneState?.sys?.phase !== 'defensiveRoll') return undefined;
@@ -3265,6 +3265,14 @@ export function buildDiceThroneAiLegalActions(args: {
     if (!player) return [];
 
     const phase = getDiceThronePhaseFromState(state);
+
+    const currentBonus = state.core.pendingBonusDiceSettlement as PendingBonusDiceSettlement | undefined;
+    if (!state.sys.responseWindow?.current
+        && state.sys.interaction?.current?.kind === 'dt:bonus-dice'
+        && currentBonus && isCurrentBonusRollSettlement(state.core, currentBonus)
+        && currentBonus.attackerId !== args.playerId) {
+        return [];
+    }
 
     const interactionActions = buildInteractionActions(state, args.playerId, phase);
     if (interactionActions !== null) {

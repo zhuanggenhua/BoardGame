@@ -38,10 +38,10 @@ it('阅读凛的关联攻击、宝石正反面不提交身份，不改变角色�
     expect(onSelect).not.toHaveBeenCalled();
 });
 
-it('已实施的 10 名御主与 5 名从者移除实施中标记，其余保持 in-progress', () => {
+it('已实施的 13 名御主与 5 名从者移除实施中标记，其余保持 in-progress', () => {
     const graduatedMasters = FATE_MASTERS.filter(master => !master.implementationStatus).map(master => master.id).sort();
     const graduatedServants = FATE_SERVANTS.filter(servant => !servant.implementationStatus).map(servant => servant.id).sort();
-    expect(graduatedMasters).toEqual(['m_iliya', 'm_kariya', 'm_kayneth', 'm_kirei', 'm_kiritsugu', 'm_ryuunosuke', 'm_sakura', 'm_shirou_emiya', 'm_waver', 'm_zouken']);
+    expect(graduatedMasters).toEqual(['m_iliya', 'm_kariya', 'm_kayneth', 'm_kirei', 'm_kiritsugu', 'm_rin', 'm_ryuunosuke', 'm_sakura', 'm_shinji', 'm_shirou_emiya', 'm_tokiomi', 'm_waver', 'm_zouken']);
     expect(graduatedServants).toEqual([
         'servant-berserker',
         'servant-cu-chulainn',
@@ -49,6 +49,6 @@ it('已实施的 10 名御主与 5 名从者移除实施中标记，其余保持
         'servant-rider',
         'servant-saber',
     ]);
-    expect(FATE_MASTERS.filter(master => master.implementationStatus === 'in-progress')).toHaveLength(3);
+    expect(FATE_MASTERS.filter(master => master.implementationStatus === 'in-progress')).toHaveLength(0);
     expect(FATE_SERVANTS.filter(servant => servant.implementationStatus === 'in-progress')).toHaveLength(9);
 });

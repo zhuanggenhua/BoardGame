@@ -61,7 +61,7 @@ const cases = [
 ] as const;
 
 for (const { name, skill, cost, againstTwo, protectedTarget, source, verifyTrack } of cases) {
-    const resultExpectation = verifyTrack ? '并查看棋盘战果' : protectedTarget ? '并查看幸运抵挡日志' : '并查看结果';
+    const resultExpectation = verifyTrack ? '并查看棋盘战果' : protectedTarget ? '并查看幸运抵挡结果' : '并查看结果';
     test(`在线库·丘林发动${name}${resultExpectation}`, async ({ page, context, baseURL }, testInfo) => {
         test.setTimeout(150_000);
         await initFateAudioContext(context);
@@ -137,7 +137,7 @@ for (const { name, skill, cost, againstTwo, protectedTarget, source, verifyTrack
                     expect(adjustment).toMatchObject({ sourceId: skillId, changes: [
                         { playerId: '0', amount: 2 }, { playerId: '1', amount: -2 }, { playerId: '2', amount: -2 },
                     ] });
-                    expect(sys.actionLog.entries.filter(entry => entry.kind === 'FATE_BATTLE_SCORE_ADJUSTED')).toHaveLength(3);
+                    expect(sys.actionLog.entries.filter(entry => entry.kind === 'FATE_BATTLE_SCORE_ADJUSTED')).toHaveLength(0);
                     if (verifyTrack) {
                         const scores = core.playerIds.map(id => core.players[id].victoryPoints);
                         expect(scores).toEqual([16, 10, 10]);
@@ -166,12 +166,12 @@ for (const { name, skill, cost, againstTwo, protectedTarget, source, verifyTrack
                 } else if (protectedTarget) {
                     expect(afterActivation.core.players['1'].defeatMarkers).toEqual([]);
                     const log = afterActivation.sys.actionLog.entries.filter(entry => entry.kind === 'FATE_DEFEAT_PREVENTED');
-                    expect(log).toEqual([expect.objectContaining({ actorId: '1' })]);
+                    expect(log).toEqual([]);
                     const logButton = page.locator('button[data-fab-id="action-log"]');
                     if (!await logButton.isVisible()) await page.getByTestId('fab-menu').locator('button').first().click();
                     await logButton.click();
                     const logPanel = page.getByTestId('fab-panel-action-log');
-                    await expect(logPanel.getByText('抵挡了本次败北', { exact: true })).toBeVisible();
+                    await expect(logPanel.getByText('抵挡了本次败北', { exact: true })).toHaveCount(0);
                     result = { protected: '1', log };
                 } else {
                     expect(afterActivation.core.players['1'].defeatMarkers).toEqual([expect.objectContaining({ sourceId: skillId, direct: true })]);
@@ -182,7 +182,7 @@ for (const { name, skill, cost, againstTwo, protectedTarget, source, verifyTrack
                 }
                 await page.mouse.move(12, 12);
                 if (verifyTrack) await screenshot('02-结算后圆位分开，两个对手继续同分');
-                else if (protectedTarget) await screenshot('01-幸运抵挡败北的公开日志');
+                else if (protectedTarget) await screenshot('01-幸运抵挡后的操作日志');
                 else await screenshot(againstTwo ? '03-战后战果进入终局' : '03-唯一同场对手显示败北');
                 await writeFile(join(run.stagingDir, '效果和权威结果.json'), JSON.stringify({
                     source: { text: source, reference: `中文卡图 ${skill}.png` },

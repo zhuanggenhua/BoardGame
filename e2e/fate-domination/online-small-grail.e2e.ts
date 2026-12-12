@@ -70,8 +70,7 @@ test('在线代表态：小圣杯在两张暗置后于回合结束恢复魔力',
         expect(final.core.situation.id).toBe('sit7');
         expect(final.core.players['0'].mana).toBe(6);
         await expect(mana).toHaveText('6');
-        expect(final.sys.actionLog.entries.filter(entry => entry.actorId === '0' && entry.kind === 'FATE_MANA_GAINED'))
-            .toEqual([expect.objectContaining({ segments: [expect.objectContaining({ key: 'log.smallGrailMana' })] })]);
+        expect(final.sys.actionLog.entries.filter(entry => entry.actorId === '0' && entry.kind === 'FATE_MANA_GAINED')).toEqual([]);
     } finally {
         peers.forEach(peer => peer.disconnect());
     }

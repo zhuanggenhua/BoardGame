@@ -50,9 +50,7 @@ it('小圣杯在两张牌均暗置的回合结束时获得魔力，换轮后结�
     expect(result.events).toContainEqual(expect.objectContaining({ type: 'FATE_MANA_GAINED', payload: { playerId: '0', amount: 1, sourceId: 'm_iliya_s3' } }));
     expect(result.after).toBe(result.before + 1 + result.nextSituationMana);
     expect(result.state.core.players['0'].normalAttackPlayed).toBe(false);
-    expect(result.state.sys.actionLog.entries.filter(entry => entry.kind === 'FATE_MANA_GAINED' && entry.actorId === '0')).toEqual([
-        expect.objectContaining({ segments: [expect.objectContaining({ key: 'log.smallGrailMana' })] }),
-    ]);
+    expect(result.state.sys.actionLog.entries.filter(entry => entry.kind === 'FATE_MANA_GAINED' && entry.actorId === '0')).toEqual([]);
 });
 
 it.each([{ faceDownIds: [] }, { faceDownIds: ['first'] }])('小圣杯不在出现明置攻击的回合额外获得魔力（$faceDownIds）', ({ faceDownIds }) => {

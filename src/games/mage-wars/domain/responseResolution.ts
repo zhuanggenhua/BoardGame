@@ -49,8 +49,10 @@ export type MageWarsAttackResponseContext = {
     responseCardId: MageWarsAttackReversalResponseCardId;
     responseObjectId: string;
     responseOwnerId: PlayerId;
-    attackerObjectId: string;
-    defenderObjectId: string;
+    attackerObjectId?: string;
+    attackerPlayerId?: PlayerId;
+    defenderObjectId?: string;
+    defenderPlayerId?: PlayerId;
     attackProfileId: string;
     unavoidable: boolean;
     actionCost?: 'normal' | 'none';
@@ -151,8 +153,8 @@ export function readMageWarsResponseContext(frame: ResolutionFrame | undefined):
     if (candidate.kind !== 'attack-reversal') return undefined;
     if (
         !isMageWarsAttackReversalResponseCardId(candidate.responseCardId)
-        || typeof candidate.attackerObjectId !== 'string'
-        || typeof candidate.defenderObjectId !== 'string'
+        || (typeof candidate.attackerObjectId !== 'string' && typeof candidate.attackerPlayerId !== 'string')
+        || (typeof candidate.defenderObjectId !== 'string' && typeof candidate.defenderPlayerId !== 'string')
         || typeof candidate.attackProfileId !== 'string'
         || typeof candidate.unavoidable !== 'boolean'
         || typeof candidate.allowCounterstrikeOpportunity !== 'boolean'

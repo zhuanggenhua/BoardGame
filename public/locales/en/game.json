@@ -1,8 +1,4 @@
 {
-  "assetCredit": {
-    "talisman": "Talisman — {{author}}",
-    "license": "CC BY 4.0"
-  },
   "error": {
     "not_active_player": "Not your turn",
     "player_mismatch": "Not your turn",
@@ -153,9 +149,6 @@
       "movePanel": "Move {{title}} window: drag title or use arrow keys"
     },
     "about": {
-      "assetCredits": "Asset credits",
-      "betrayalCreditPrefix": "Betrayal holy symbol:",
-      "betrayalCreditChanges": "The mount was removed and the model tinted green.",
       "title": "Board Game",
       "githubTitle": "GitHub",
       "githubSubtitle": "View the source code and contribute",

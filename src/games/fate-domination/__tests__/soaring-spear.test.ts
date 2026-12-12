@@ -94,8 +94,7 @@ it.each([
         expect(state.core.gameResult?.scores).toEqual(scores);
         if (expectedScores) expect(state.core.gameResult).toMatchObject({ winner: '0', victoryCondition: 'miyama-tiebreak' });
     }
-    expect(state.sys.actionLog.entries.filter(entry => entry.kind === 'FATE_BATTLE_SCORE_ADJUSTED').map(entry => entry.actorId))
-        .toEqual(won ? playerIds : ['0']);
+    expect(state.sys.actionLog.entries.filter(entry => entry.kind === 'FATE_BATTLE_SCORE_ADJUSTED')).toEqual([]);
 });
 
 it('突穿死翔之枪扣除对手战果时最低封底为 0，不会扣成负数', () => {
@@ -141,6 +140,5 @@ it('突穿死翔之枪扣除对手战果时最低封底为 0，不会扣成负�
     })]);
     expect(state.core.players['1'].victoryPoints).toBe(0);
     expect(state.core.players['2'].victoryPoints).toBe(0);
-    expect(state.sys.actionLog.entries.filter(entry => entry.kind === 'FATE_BATTLE_SCORE_ADJUSTED').map(entry => entry.actorId))
-        .toEqual(['0', '1']);
+    expect(state.sys.actionLog.entries.filter(entry => entry.kind === 'FATE_BATTLE_SCORE_ADJUSTED')).toEqual([]);
 });

@@ -26,5 +26,5 @@ it.each([true, false])('小圣杯在回合末淘汰结算之后判断回魔（�
     expect(result.state.core.players['0'].eliminated).toBe(eliminated);
     const gains = result.events.filter(event => event.type === 'FATE_MANA_GAINED' && event.payload.playerId === '0' && event.payload.sourceId === 'm_iliya_s3');
     expect(gains).toHaveLength(eliminated ? 0 : 1);
-    expect(result.state.sys.actionLog.entries.filter(entry => entry.actorId === '0' && entry.kind === 'FATE_MANA_GAINED')).toHaveLength(eliminated ? 0 : 1);
+    expect(result.state.sys.actionLog.entries.filter(entry => entry.actorId === '0' && entry.kind === 'FATE_MANA_GAINED')).toHaveLength(0);
 });

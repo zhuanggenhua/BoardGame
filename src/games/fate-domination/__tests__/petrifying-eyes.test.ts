@@ -91,9 +91,7 @@ it.each([false, true])('最后一人结束行动时才结算石化，明置特�
     expect(state.core.phase).toBe('battle');
     expect(state.core.players['1'].defeatMarkers).toHaveLength(0);
     expect(state.core.players['2'].defeatMarkers).toEqual([expect.objectContaining({ sourceId: eyes.id, direct: true })]);
-    expect(state.sys.actionLog.entries.filter(entry => entry.kind === 'FATE_DEFEAT_DECLARED')).toEqual([
-        expect.objectContaining({ actorId: '2', segments: [expect.objectContaining({ key: 'log.battleDefeat' })] }),
-    ]);
+    expect(state.sys.actionLog.entries.filter(entry => entry.kind === 'FATE_DEFEAT_DECLARED')).toEqual([]);
 });
 
 it('石化败北后仍可发动已打出的战斗能力，但败北者不参与胜负判定', () => {

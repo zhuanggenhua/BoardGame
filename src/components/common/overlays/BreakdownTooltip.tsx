@@ -50,6 +50,8 @@ export const BreakdownTooltip: React.FC<BreakdownTooltipProps> = ({
     zIndex,
 }) => {
     const [isHovered, setIsHovered] = useState(false);
+    const [isFocused, setIsFocused] = useState(false);
+    const isOpen = isHovered || isFocused;
     const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null);
     const [tooltipHeight, setTooltipHeight] = useState(80);
     const anchorRef = useRef<HTMLSpanElement>(null);
@@ -67,7 +69,7 @@ export const BreakdownTooltip: React.FC<BreakdownTooltipProps> = ({
     }, []);
 
     useEffect(() => {
-        if (!isHovered) return;
+        if (!isOpen) return;
         updateAnchorRect();
         window.addEventListener('resize', updateAnchorRect);
         window.addEventListener('scroll', updateAnchorRect, true);
@@ -75,15 +77,15 @@ export const BreakdownTooltip: React.FC<BreakdownTooltipProps> = ({
             window.removeEventListener('resize', updateAnchorRect);
             window.removeEventListener('scroll', updateAnchorRect, true);
         };
-    }, [isHovered, updateAnchorRect]);
+    }, [isOpen, updateAnchorRect]);
 
     useLayoutEffect(() => {
-        if (!isHovered || !tooltipRef.current) return;
+        if (!isOpen || !tooltipRef.current) return;
         const nextHeight = tooltipRef.current.getBoundingClientRect().height;
         setTooltipHeight((prevHeight) => (
             Math.abs(prevHeight - nextHeight) < 0.5 ? prevHeight : nextHeight
         ));
-    }, [anchorRect, isHovered, lines]);
+    }, [anchorRect, isOpen, lines]);
 
     // 计算 tooltip 位置（优先上方，空间不足则下方）
     const tooltipPosition = useMemo(() => {
@@ -114,7 +116,13 @@ export const BreakdownTooltip: React.FC<BreakdownTooltipProps> = ({
         <span className="relative inline">
             <span
                 ref={anchorRef}
+                role="button"
+                tabIndex={0}
+                aria-expanded={isOpen}
                 className="border-b border-dashed border-current/75 hover:border-solid hover:border-current cursor-help transition-colors"
+                onFocus={() => { setIsFocused(true); updateAnchorRect(); }}
+                onBlur={() => setIsFocused(false)}
+                onKeyDown={event => { if (event.key === 'Escape') { setIsFocused(false); anchorRef.current?.blur(); } }}
                 onMouseEnter={() => {
                     setIsHovered(true);
                     updateAnchorRect();
@@ -124,7 +132,7 @@ export const BreakdownTooltip: React.FC<BreakdownTooltipProps> = ({
                 {displayText}
             </span>
 
-            {isHovered && portalRoot && tooltipPosition && createPortal(
+            {isOpen && portalRoot && tooltipPosition && createPortal(
                 <div
                     ref={tooltipRef}
                     className="fixed pointer-events-none animate-in fade-in duration-150"

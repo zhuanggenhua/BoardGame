@@ -1,5 +1,9 @@
 {
-  "releaseUi": { "responseTriggered": "Response triggered", "counterTriggered": "{{name}} · Counter triggered", "countered": "{{name}} · Countered" },
+  "releaseUi": {
+    "responseTriggered": "Response triggered",
+    "counterTriggered": "{{name}} · Counter triggered",
+    "countered": "{{name}} · Countered"
+  },
   "title": "Mage Wars",
   "description": "A 2-player spell tactics game. This foundation locks the formal arena, mage state, spellbook zones, walls, guarding, and event-driven spell FX contract.",
   "players": "2 players",
@@ -230,21 +234,16 @@
     "close": "Close"
   },
   "interaction": {
-    "mentalCalm": {
-      "title": "Pacify",
-      "pay": "Pay {{cost}} mana and continue",
-      "cancel": "Do not pay; cancel this attack"
-    },
     "mageAbilityStatusChoice": {
       "title": "Choose statuses to remove",
       "manaCost": "Mana {{manaCost}}",
       "cancel": "Cancel"
     },
     "battleFury": {
-      "title": "{{attackerObjectId}} may make one additional quick melee attack",
+      "title": "{{attackerObjectId}} may make a Battle Fury extra attack",
       "options": {
         "attack": "Make extra attack",
-        "pass": "Pass extra attack"
+        "pass": "Pass"
       }
     },
     "fearHelmet": {
@@ -261,13 +260,6 @@
       "title": "{{defenderObjectId}} may counterstrike {{attackerObjectId}}",
       "options": {
         "counterstrike": "Counterstrike",
-        "pass": "Pass"
-      }
-    },
-    "battleFury": {
-      "title": "{{attackerObjectId}} may make a Battle Fury extra attack",
-      "options": {
-        "attack": "Make extra attack",
         "pass": "Pass"
       }
     },
@@ -299,8 +291,17 @@
         "skip": "Do not heal"
       }
     },
-    "revealWindow": { "title": "Reveal enchantment", "reveal": "Pay {{cost}} mana to reveal {{name}}", "pass": "Keep face down", "decline": "Decline payment and destroy enchantment" },
-    "divineIntervention": { "title": "Divine Intervention: choose a zone", "zone": "Teleport to {{zone}}", "skip": "Do not teleport" },
+    "revealWindow": {
+      "title": "Reveal enchantment",
+      "reveal": "Pay {{cost}} mana to reveal {{name}}",
+      "pass": "Keep face down",
+      "decline": "Decline payment and destroy enchantment"
+    },
+    "divineIntervention": {
+      "title": "Divine Intervention: choose a zone",
+      "zone": "Teleport to {{zone}}",
+      "skip": "Do not teleport"
+    },
     "enchantmentResponse": {
       "title": "Reveal response enchantment: {{responseCardName}}",
       "options": {
@@ -317,6 +318,11 @@
     },
     "objectAbilityChoice": {
       "fallbackTitle": "Object Ability"
+    },
+    "mentalCalm": {
+      "title": "Pacify",
+      "pay": "Pay {{cost}} mana and continue",
+      "cancel": "Do not pay; cancel this attack"
     }
   },
   "error": {
@@ -451,6 +457,15 @@
     "resurrectionTargetMissingStats": "The target creature is missing life or armor data."
   },
   "objectSpellBanner": {
+    "chooseSource": "Select a spawnpoint or familiar to prepare its spell",
+    "chooseSpell": "Choose a spell for {{objectName}}",
+    "plannedShort": "{{objectName}} prepared {{spellName}}",
+    "chooseSpawnPoint": "Select {{objectName}} to deploy",
+    "endDeploymentShort": "No spawnpoint ready. End deployment",
+    "chooseSummonZone": "Choose a zone to summon",
+    "chooseTarget": "Choose a spell target",
+    "paymentShort": "{{objectName}} pays {{objectPay}}, Mage pays {{magePay}}",
+    "revealShort": "Reveal cost paid later",
     "maxLevelRule": "Lv ≤ {{level}}",
     "planningTitle": "Assign extra planned spell for {{objectName}}",
     "planningSpawnPointBody": "By official rules, Spawnpoint {{objectName}} assigns 1 {{restrictions}} spell in Planning so it can summon from its zone in {{phaseName}}. Choose from the spellbook below.",
@@ -731,7 +746,8 @@
       "plan-lair": "Prepare Lair. It can prepare an Animal creature separately and summon it for you during deployment.",
       "place-lair": "Choose Lair and place it in the Beastmaster’s zone. It will gain its own mana next round.",
       "second-upkeep": "Essence Drain is still attached. Decide whether to spend another 2 mana to keep your second wolf.",
-      "plan-lair-fox": "Select the Lair, then choose Bitterwood Fox for it from the spellbook. The Beastmaster’s own slots stay free.",
+      "plan-lair-fox": "The Lair can prepare an additional animal creature spell to summon during deployment. First, select the Lair.",
+      "plan-lair-fox-selected": "Choose Bitterwood Fox from the spellbook for the Lair. It does not use the Beastmaster's own planning slots.",
       "deploy-fox": "Select the Lair and then its zone to summon Bitterwood Fox. The Lair pays 4 mana and the Beastmaster pays 1.",
       "cast-bound-heal": "A bound spell can be cast once per round under normal action, mana, range, and line-of-sight rules; casting or a counter does not discard it. Use the wand to cast Minor Heal on the wolf for 5 mana.",
       "plan-defense": "The Priestess has a bow and your first wolf is within range. Prepare Cobra Reflexes to give it a chance to dodge.",

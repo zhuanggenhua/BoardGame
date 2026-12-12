@@ -85,7 +85,7 @@ test('在线发动石化之魔眼，行动结束才显示败北，明置特殊�
         expect(core.players['1'].defeatMarkers).toHaveLength(0);
         expect(core.players['2'].defeatMarkers).toHaveLength(1);
         expect(core.players['2'].eliminated).toBe(false);
-        expect(sys.actionLog.entries.some(entry => entry.actorId === '2' && entry.kind === 'FATE_DEFEAT_DECLARED')).toBe(true);
+        expect(sys.actionLog.entries.some(entry => entry.actorId === '2' && entry.kind === 'FATE_DEFEAT_DECLARED')).toBe(false);
         await expect(pawn(3).getByText('败北', { exact: true })).toBeVisible();
         await expect(pawn(2).getByText('败北', { exact: true })).toHaveCount(0);
         const defeatedSeat = page.locator('[data-tutorial-id="fate-player-2"]');
@@ -175,7 +175,7 @@ test('石化发动后，伊斯坎达尔在线实付骑乘，战斗开始时仅�
             expect(await defeats()).toEqual([0, 1]);
             const atBattle = await read();
             expect(atBattle.core.players['2'].eliminated).toBe(false);
-            expect(atBattle.sys.actionLog.entries.filter(entry => entry.kind === 'FATE_DEFEAT_DECLARED').map(entry => entry.actorId)).toEqual(['2']);
+            expect(atBattle.sys.actionLog.entries.filter(entry => entry.kind === 'FATE_DEFEAT_DECLARED')).toEqual([]);
             await expect(pawns[0].getByText('败北', { exact: true })).toHaveCount(0);
             await expect(pawns[1].getByText('败北', { exact: true })).toBeVisible();
             await screenshot('02-战斗开始伊斯坎达尔仍参战第三席败北');

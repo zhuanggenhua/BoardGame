@@ -10,4 +10,11 @@
 .fd-post-battle-options .fd-post-battle-confirm { margin-top:8px; background:#d6bd79; color:#131a14; font-weight:700; text-align:center; }
 .fd-post-battle-options button:disabled { opacity:.4; cursor:not-allowed; }
 .fd-post-battle-options button:focus-visible { outline:3px solid #ffe7a1; outline-offset:3px; }
+.fd-master-choice { width:min(500px,calc(100vw - 32px)); padding:24px; border:1px solid #8f805f; border-radius:8px; background:linear-gradient(145deg,#1e2928,#101a1b 72%); box-shadow:0 18px 48px #000a; }
+.fd-master-choice header { margin-bottom:18px; padding-bottom:12px; border-bottom:1px solid #877956; }
+.fd-master-choice h2 { color:#f3e6c7; font-size:21px; letter-spacing:.06em; }
+.fd-master-choice .fd-post-battle-options { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.fd-master-choice .fd-post-battle-options button { min-height:56px; padding:10px 12px; border:1px solid #7c8069; border-radius:4px; background:#263330; color:#f0ead8; text-align:center; line-height:1.45; }
+.fd-master-choice .fd-post-battle-options button:not(:disabled):hover { border-color:#dfc98b; background:#36463e; }
+.fd-master-choice .fd-post-battle-options button:disabled { opacity:.45; }
 @media(max-width:600px) { .fd-post-battle-content { grid-template-columns:minmax(0,1fr); gap:16px; }.fd-post-battle-source { width:144px; justify-self:center; } }

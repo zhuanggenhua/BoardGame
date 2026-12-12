@@ -215,6 +215,16 @@ export function getMageWarsTutorialPresentation(
     if (step?.id === 'opening-plan-wolf' && plannedSpells.includes(2819)) {
         return { ...step, content: text('opening-read-wolf'), hideActionHint: true };
     }
+    if (step?.id === 'plan-lair-fox' && selectedObjectId === lair) {
+        return {
+            ...step,
+            content: text('plan-lair-fox-selected'),
+            highlightTarget: 'mw-spellbook',
+            tooltipAnchorTarget: 'mw-spellbook',
+            tooltipArrow: 'anchor',
+            hideActionHint: true,
+        };
+    }
     const [source, destination] = step?.allowedTargets ?? [];
     if (step && source && destination && !pendingAnimation) {
         const isSpellTarget = selectedSpellCardId !== null && source === prepared(selectedSpellCardId);

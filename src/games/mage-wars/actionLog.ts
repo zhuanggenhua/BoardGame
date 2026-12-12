@@ -467,7 +467,7 @@ export function formatMageWarsActionEntry({
                 const payload = (event as MageWarsArenaObjectAttackDeclaredEvent).payload;
                 pushEntry(entries, event.type, payload.ownerId, entryTimestamp, [
                     i18nSeg('actionLog.arenaObjectAttackDeclared', {
-                        attackerObjectId: payload.attackerObjectId,
+                        attackerObjectId: payload.attackerObjectId ?? payload.ownerId,
                         targetId: payload.targetPlayerId ?? payload.targetObjectId ?? '',
                         dice: payload.diceResults.join('+'),
                         damage: payload.baseDamage,

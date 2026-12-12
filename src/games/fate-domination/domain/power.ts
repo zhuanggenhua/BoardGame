@@ -54,7 +54,10 @@ export const calculateFatePowerBreakdown = (core: FateDominationCore, playerId: 
     const nemesis = player.masterId === 'm_kariya' && player.nemesisPlayerId && (player.locationId === 'miyama' || player.locationId === 'shinto')
         && core.battlefield[player.locationId].playerIds.includes(player.nemesisPlayerId)
         && !core.players[player.nemesisPlayerId]?.eliminated && !hasFateDefeat(core,player.nemesisPlayerId) ? -2 : 0;
-    const environment = fateEnvironmentTotalBonus(core, playerId, attackTypes) + nemesis;
+    const swordBorrower = core.tokiomiItems?.[playerId]?.['mercury-sword'];
+    const swordPenalty = swordBorrower && swordBorrower !== playerId && (player.locationId === 'miyama' || player.locationId === 'shinto')
+        && core.battlefield[player.locationId].playerIds.includes(swordBorrower) && !core.players[swordBorrower]?.eliminated ? -2 : 0;
+    const environment = fateEnvironmentTotalBonus(core, playerId, attackTypes) + nemesis + swordPenalty - 2 * (player.burnMarkers ?? 0);
     const subtotal = base + terrain + environment;
     const total = player.locationId
         ? resolveFatePowerValue(core, subtotal, { selector: 'total', actorId: playerId, locationId: player.locationId, attackTypes }).value

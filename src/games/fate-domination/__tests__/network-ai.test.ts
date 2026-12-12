@@ -171,16 +171,17 @@ const shirouSaber = ['m_shirou_emiya', 'servant-saber'] as const;
 const shirouRider = ['m_shirou_emiya', 'servant-rider'] as const;
 // 固定旧回归的身份与首轮随机游标，使能力覆盖独立于正式开房的候选池。
 const abilityFixtureRosters: Record<string, ReadonlyArray<readonly [string, string]>> = {
-    'fate-ai-full-roster-168': [shirouSaber, ['m_tokiomi', 'servant-medusa'], ['m_ryuunosuke', 'servant-cu-chulainn']],
+    'fate-ai-full-roster-168': [shirouSaber, ['m_rin', 'servant-medusa'], ['m_ryuunosuke', 'servant-cu-chulainn']],
     'fate-ai-full-roster-160': [shirouSaber, ['m_rin', 'servant-medusa'], ['m_iliya', 'servant-cu-chulainn']],
-    'fate-ai-full-roster-536': [shirouSaber, ['m_tokiomi', 'servant-cu-chulainn'], ['m_rin', 'servant-hassan']],
+    'fate-ai-full-roster-536': [shirouSaber, ['m_kirei', 'servant-cu-chulainn'], ['m_rin', 'servant-hassan']],
     'fate-ai-full-roster-25': [shirouRider, ['m_kariya', 'servant-archer'], ['m_sakura', 'servant-saber']],
-    'fate-ai-full-roster-26': [shirouRider, ['m_kariya', 'servant-archer'], ['m_tokiomi', 'servant-saber']],
-    'fate-ai-full-roster-355': [shirouRider, ['m_iliya', 'servant-saber'], ['m_tokiomi', 'servant-caster']],
+    // 时臣的道具改变自然对局路线；固定无道具御主以保留本用例对风王结界结算的原有断言。
+    'fate-ai-full-roster-26': [shirouRider, ['m_kariya', 'servant-archer'], ['m_rin', 'servant-saber']],
+    'fate-ai-full-roster-355': [shirouRider, ['m_iliya', 'servant-saber'], ['m_rin', 'servant-caster']],
 };
 
 function prepareAbilityFixtureRoster(seed: string) {
-    return (state: State, random: RandomFn) => prepareFixtureIdentities(state, random, abilityFixtureRosters[seed], 25);
+    return (state: State, random: RandomFn) => prepareFixtureIdentities(state, random, abilityFixtureRosters[seed], ({ 'fate-ai-full-roster-26': 0, 'fate-ai-full-roster-355': 11 } as Record<string, number>)[seed] ?? 25);
 }
 
 async function finishNetworkFateMatch({ read, stateId, send, client }: NetworkFateMatch, clientId: string, observe?: (state: State) => void) {
@@ -340,14 +341,14 @@ it('库·丘林从指定身份的在线开局付费打出战斗续行，在同�
 
 it.each([
     {
-        seed: 'fate-ai-full-roster-26', saberId: '2', masterId: 'm_tokiomi', round: 10,
+        seed: 'fate-ai-full-roster-26', saberId: '2', masterId: 'm_rin', round: 10,
         windPayments: [{ round: 10, mana: 4, other: '2' }],
-        abilities: ['sc_saber_2'], powers: [['0', 10], ['1', 18], ['2', 19]], reward: 9, victoryCondition: 'excalibur',
+        abilities: ['sc_saber_2'], powers: [['0', 6], ['1', 6], ['2', 11]], reward: 6, victoryCondition: 'excalibur',
     },
     {
-        seed: 'fate-ai-full-roster-355', saberId: '1', masterId: 'm_iliya', round: 10,
-        windPayments: [{ round: 1, mana: 8, other: 'sc_saber_np' }, { round: 10, mana: 10, other: 'sc_saber_np' }],
-        abilities: ['sc_saber_2', 'sc_saber_np'], powers: [['0', 11], ['1', 28], ['2', 10]], reward: 7, victoryCondition: undefined,
+        seed: 'fate-ai-full-roster-355', saberId: '1', masterId: 'm_iliya', round: 11,
+        windPayments: [{ round: 1, mana: 8, other: 'sc_saber_np' }, { round: 11, mana: 10, other: 'sc_saber_np' }],
+        abilities: ['sc_saber_np', 'sc_saber_2'], powers: [['1', 27], ['0', 6]], reward: 8, victoryCondition: 'excalibur',
     },
 ])('阿尔托莉雅从指定身份的在线开局实付风王结界费用，发动后按更新的威力结算（$seed）', async ({
     seed, saberId, masterId, round, windPayments, abilities, powers, reward, victoryCondition,
@@ -456,7 +457,7 @@ it.each([
 
 it.each([
     { scenario: 'safe', paid: 0, nextMana: 12, effect: undefined },
-    { scenario: 'counter', paid: 2, nextMana: 12, effect: 'sc_saber_2' },
+    { scenario: 'counter', paid: 2, nextMana: 11, effect: 'sc_saber_2' },
     { scenario: 'pressure', paid: 8, nextMana: 6, effect: 'sc_saber_np' },
     { scenario: 'refill', paid: 8, nextMana: 8, effect: 'sc_saber_np' },
 ] satisfies { scenario: SaberDayTenCase; paid: number; nextMana: number; effect?: string }[])('在线 AI 第十天在深山町决定是否留魔力并推进至收官（$scenario）', async ({ scenario, paid, nextMana, effect }) => {
@@ -486,6 +487,7 @@ it.each([
         const used = [...events.values()].flatMap(({ round, event }) => event.type === 'FATE_ABILITY_USED'
             && event.payload.playerId === saberId ? [{ round, skill: event.payload.skillId.split(':')[0] }] : []);
         const ledger = JSON.stringify({ confirmed, used, finalPreparationMana, result: terminal.core.gameResult });
+        if (scenario === 'counter') expect([...events.values()].some(({round,event})=>round===10 && event.type==='FATE_TOKIOMI_ITEM_USED' && event.payload.ownerId===saberId && event.payload.item==='gem')).toBe(true);
         expect(confirmed.find(play => play.round === 10)?.manaSpent, ledger).toBe(paid);
         if (effect) expect(used, ledger).toContainEqual({ round: 10, skill: effect });
         else expect(used.filter(use => use.round === 10), ledger).toEqual([]);
@@ -503,7 +505,7 @@ it.each([
 
 it.each([
  { servantId:'servant-rider',masterId:'m_waver',skillId:'sc_iskandar_1',blocked:false },
- { servantId:'servant-medusa',masterId:'m_shinji',skillId:'sc_medusa_1',blocked:false },
+ { servantId:'servant-medusa',masterId:'m_waver',skillId:'sc_medusa_1',blocked:false },
  { servantId:'servant-rider',masterId:'m_waver',skillId:'sc_iskandar_1',blocked:true },
 ])('真实联网 AI 以 $servantId 判断能否骑乘追加急行后从工房入场（固有结界=$blocked）',async({servantId,masterId,skillId,blocked})=>{
  await networkAi(`paid-riding-provider-${servantId}-${blocked}`,{'0':{type:'human'},'1':controllers['1'],'2':{type:'human'}},(state)=>{

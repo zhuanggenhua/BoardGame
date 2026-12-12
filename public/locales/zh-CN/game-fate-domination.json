@@ -8,21 +8,78 @@
   },
   "round": "回合",
   "ui": {
-    "zoukenDrain": {"title":"刻印虫","skip":"不吸取","option":"从 {{name}} 吸取 {{amount}} 点魔力"},
-    "blackMud": {"title":"黑泥","use":"花费 2 魔力，获得 2 战果","skip":"跳过","active":"黑泥已激活","grailActive":"被污染的圣杯已激活"},
-    "creator": {"title":"创造者：选择投入","option":"花费 {{cost}} 魔力，获得 {{amount}} 威力与胜利战果","cancel":"取消"},
-    "quadrupleSpeed": {"title":"四倍速：选择要关闭的攻击","option":"关闭 {{name}}，激活起源弹","cancel":"取消"},
-    "artOfDeath": {"title":"死之艺术","score":"获得 2 点战果","mana":"获得 {{amount}} 点魔力"},
-    "fieldAttackChoice": {"place":"放置在战场","close":"关闭此牌"},
-    "investigationChoice": {"label":"调查手牌","prompt":"点一张牌放回 {{name}} 的牌库顶","empty":"{{name}}没有手牌","card":"放回牌库顶 {{name}}","keep":"保留手牌","done":"完成","target":"调查 {{name}}","chooseTarget":"选择要调查的玩家"},
-    "chariotChoice": {"label":"选择神威车轮事件","prompt":"选择一张事件牌放入{{location}}","card":"选择事件 {{name}}"},
-    "armyChoice": {"label":"王之军势临时基础攻击","title":"王之军势 · 创造 5 张临时基础攻击","addCard":"增加 {{name}}","decrease":"减少 {{name}}","increase":"增加 {{name}}","cardCount":"{{count}} 张","cancel":"取消","confirm":"激活 {{count}} 张"},
-    "copyChoice": {"cancel":"取消","selfBonus":"+3 威力","gloryCost":"1令咒 · 费{{from}}→{{to}}","copied":"复制","copiedBonus":"复制 · 威+3","selectTarget":"选择复制 {{name}}"},
+    "zoukenDrain": {
+      "title": "刻印虫",
+      "skip": "不吸取",
+      "option": "从 {{name}} 吸取 {{amount}} 点魔力"
+    },
+    "blackMud": {
+      "title": "黑泥",
+      "use": "花费 2 魔力，获得 2 战果",
+      "skip": "跳过",
+      "active": "黑泥已激活",
+      "grailActive": "被污染的圣杯已激活"
+    },
+    "creator": {
+      "title": "创造者：选择投入",
+      "option": "花费 {{cost}} 魔力，获得 {{amount}} 威力与胜利战果",
+      "cancel": "取消"
+    },
+    "quadrupleSpeed": {
+      "title": "四倍速：选择要关闭的攻击",
+      "option": "关闭 {{name}}，激活起源弹",
+      "cancel": "取消"
+    },
+    "artOfDeath": {
+      "title": "死之艺术",
+      "score": "获得 2 点战果",
+      "mana": "获得 {{amount}} 点魔力"
+    },
+    "fieldAttackChoice": {
+      "place": "放置在战场",
+      "close": "关闭此牌"
+    },
+    "investigationChoice": {
+      "label": "调查手牌",
+      "prompt": "点一张牌放回 {{name}} 的牌库顶",
+      "empty": "{{name}}没有手牌",
+      "card": "放回牌库顶 {{name}}",
+      "keep": "保留手牌",
+      "done": "完成",
+      "target": "调查 {{name}}",
+      "chooseTarget": "选择要调查的玩家"
+    },
+    "chariotChoice": {
+      "label": "选择神威车轮事件",
+      "prompt": "选择一张事件牌放入{{location}}",
+      "card": "选择事件 {{name}}"
+    },
+    "armyChoice": {
+      "label": "王之军势临时基础攻击",
+      "title": "王之军势 · 创造 5 张临时基础攻击",
+      "addCard": "增加 {{name}}",
+      "decrease": "减少 {{name}}",
+      "increase": "增加 {{name}}",
+      "cardCount": "{{count}} 张",
+      "cancel": "取消",
+      "confirm": "激活 {{count}} 张"
+    },
+    "copyChoice": {
+      "cancel": "取消",
+      "selfBonus": "+3 威力",
+      "gloryCost": "1令咒 · 费{{from}}→{{to}}",
+      "copied": "复制",
+      "copiedBonus": "复制 · 威+3",
+      "selectTarget": "选择复制 {{name}}"
+    },
     "board": {
-      "nemesisStatus": "{{name}} 的宿敌：{{target}}", "collapseActive": "崩坏已激活", "collapseRevealed": "公开抽取：{{card}}",
+      "nemesisStatus": "{{name}} 的宿敌：{{target}}",
+      "collapseActive": "崩坏已激活",
+      "collapseRevealed": "公开抽取：{{card}}",
       "cancelDeployment": "取消部署",
       "cancelMovement": "取消移动",
       "confirmAttack": "确认攻击",
+      "removeBurn": "移除一枚燃烧标记",
       "confirmRiding": "确认坐骑召唤",
       "confirmRidingAndContinue": "确认并继续行动",
       "confirmRidingAndEnd": "确认并结束行动",
@@ -54,6 +111,7 @@
       "yourTurn": "你的回合"
     },
     "battlePresentation": {
+      "assetsNotReady": "部分演出素材尚未就绪，已跳过演出",
       "clashTitle": "{{location}} · 战斗结算",
       "reconTitle": "{{location}} · 侦查奖励",
       "roundLabel": "第 {{round}} 回合",
@@ -225,7 +283,9 @@
       "victoryPoints": "战果"
     },
     "playerRail": {
+      "firstPlayer": "先手：{{name}}",
       "acting": "行动中",
+      "burn": "燃烧 {{count}}",
       "eliminated": "已淘汰",
       "faceDownAttack": "暗置攻击牌",
       "forcedRevealSection": "无法明置而展示的手牌",
@@ -261,6 +321,38 @@
       "useCommandSeal": "使用令咒",
       "victoryPoints": "战果",
       "viewPlayerDetails": "查看{{name}}详情"
+    },
+    "tokiomi": {
+      "title": "时臣的道具",
+      "items": {
+        "mercury-sword": "水银剑",
+        "grimoire": "魔导书",
+        "gem": "宝石",
+        "mana-meter": "魔力计"
+      },
+      "used": "本轮已由 {{player}} 使用",
+      "chooseAttack": "选择一张基础攻击",
+      "chooseTerrain": "选择未占用的地利",
+      "terrain": "地利 {{slot}}",
+      "cancel": "取消",
+      "grimoireTitle": "魔导书",
+      "stage": {
+        "discard": "选择两张手牌弃置",
+        "search": "选择牌库中的一张牌加入手牌",
+        "owner-discard": "时臣选择一张手牌弃置"
+      },
+      "confirm": "确认"
+    },
+    "rin": {
+      "title": "宝石",
+      "remaining": "宝石剩余 {{count}}",
+      "sealHint": "第一回合须使用令咒，否则回合结束失去一枚。首回合用令咒获得魔力，战斗后每次失去 4 魔力。",
+      "mana": "宝石：获得 1 魔力",
+      "gandr": "宝石：打出阴炁弹",
+      "redraw": "宝石：弃牌重抽",
+      "chooseCards": "选择 1–3 张手牌弃置并重抽",
+      "confirm": "确认",
+      "cancel": "取消"
     }
   },
   "phases": {
@@ -305,13 +397,26 @@
   "actionLog": "行动记录",
   "actionLogEmpty": "尚无行动记录",
   "log": {
+    "attackPlayed": "出牌",
+    "locationSummary": "{{location}}：{{outcome}}",
+    "locationPower": "，战力 ",
+    "locationGained": "，获得 ",
+    "locationPoints": " 战果",
+    "scoreComponents": { "event": "事件战果（平分前）", "competition": "竞争战果（平分前）", "winners": "平分人数（除以，向上取整）", "bonus": "个人奖励（平分后）" },
+    "powerSeparator": "。 ",
     "nemesisWin": "战胜宿敌，额外获得 3 点战果。",
-    "collapseRevealed": "崩坏公开了 ", "collapseActivated": "宿敌淘汰，获得 4 点战果并激活崩坏。",
+    "collapseRevealed": "崩坏公开了 ",
+    "collapseActivated": "宿敌淘汰，获得 4 点战果并激活崩坏。",
     "attackHidden": "；暗置 {{count}} 张",
     "attackFaceUp": "；明置：",
     "attackCardSeparator": "、",
     "powerComponent": "；{{kind}} {{amount}}",
-    "powerComponents": { "cards": "牌及牌面修正", "terrain": "地利", "environment": "环境", "modifier": "总值修正" },
+    "powerComponents": {
+      "cards": "牌及牌面修正",
+      "terrain": "地利",
+      "environment": "环境",
+      "modifier": "总值修正"
+    },
     "cardsDrawn": "抽取 {{count}} 张牌",
     "timeControlPlayed": "暗置打出一张牌",
     "originBullet": "令 {{targetPlayerId}} 失去 {{mana}} 点魔力，起源弹威力 +{{power}}",
@@ -334,7 +439,11 @@
     "eliminationPreventedMana": "避免淘汰，失去{{amount}}点魔力",
     "scoreSource": "；来源：",
     "commandSpellEffect": "使用令咒：{{effect}}",
-    "spellEffects": { "mana": "回复魔力", "battle": "战斗奖励", "move": "移动" },
+    "spellEffects": {
+      "mana": "回复魔力",
+      "battle": "战斗奖励",
+      "move": "移动"
+    },
     "powerDetails": "战力总计 {{total}}",
     "ridingCost": "消耗 {{mana}} 魔力，追加：",
     "reconDetails": "{{location}}：侦察，战力 {{power}}，获得 {{total}} 战果",
@@ -344,13 +453,25 @@
     "locationDefeated": "{{location}}：已败北，不参与战力比较",
     "roundScore": "战果：原有 {{previous}} + 战场 {{location}} + 调整 {{adjustment}} = {{total}}",
     "gameWinner": "赢得大圣杯",
-    "outcomes": { "win": "胜利", "tie": "平局", "loss": "落败", "recon": "侦察" },
+    "outcomes": {
+      "win": "胜利",
+      "tie": "平局",
+      "loss": "落败",
+      "recon": "侦察"
+    },
     "selectMaster": "选择御主：{{name}}",
     "unknownMaster": "御主",
     "selectServant": "召唤从者",
     "deploy": "部署至{{location}}",
     "deploymentMana": "部署获得{{amount}}点魔力",
     "movementMana": "移动消耗{{amount}}点魔力",
+    "shinjiMana": "吸魔命令获得{{amount}}点魔力",
+    "fireballBurn": "火炎弹令 {{targetPlayerId}} 获得1枚燃烧标记",
+    "removeBurn": "移除1枚燃烧标记",
+    "shinjiDefeat": "小丑：战败失去1枚令咒",
+    "shinjiBecomeSakura": "伪臣之书：御主替换为间桐樱，魔力重置为4并获得2枚令咒",
+    "shinjiNewServant": "伪臣之书：从者替换为{{servant}}，令咒重置为3枚",
+    "shinjiNoServant": "伪臣之书：没有可替换的从者",
     "legacySelection": "调整出牌选择",
     "confirmAttack": "打出两张攻击牌",
     "confirmAttackWithRevealedHand": "无法明置出牌，展示手牌后暗置两张",
@@ -388,7 +509,24 @@
     "battleScoreLoss": "失去 {{amount}} 战果",
     "commandSpell": "使用一枚令咒",
     "unknownLocation": "地点",
-    "locations": { "workshop": "魔术工房", "miyama": "深山町", "shinto": "新都", "recon": "侦察" }
+    "locations": {
+      "workshop": "魔术工房",
+      "miyama": "深山町",
+      "shinto": "新都",
+      "recon": "侦察"
+    },
+    "tokiomiItem": "使用了道具",
+    "tokiomiReward": "因借出道具获得1点战果",
+    "tokiomiManaLoss": "因宝石失去1点魔力",
+    "tokiomiDiscardTwo": "弃置了两张手牌",
+    "tokiomiSearch": "从牌库选择了一张牌",
+    "tokiomiDiscardOne": "弃置了一张手牌",
+    "tokiomiTerrain": "重新部署到地利 {{slot}}",
+    "rinGemMana": "使用宝石获得 {{amount}} 魔力",
+    "rinGemGandr": "使用宝石打出阴炁弹",
+    "rinGemRedraw": "使用宝石弃牌重抽",
+    "rinManaLoss": "战斗后失去 {{amount}} 魔力",
+    "rinSealLoss": "首回合未使用令咒，失去 1 枚令咒"
   },
   "hand": "攻击手牌",
   "handStatus": "选中两张后确认",

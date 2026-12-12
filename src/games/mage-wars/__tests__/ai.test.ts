@@ -97,6 +97,29 @@ function sourceObject(
 }
 
 describe('mage-wars local AI support', () => {
+    it.each(['reveal', 'decline-payment'])('AI resolves attack reversal with %s', (optionId) => {
+        const base = MageWarsDomain.setup(PLAYER_IDS, fixedRandom);
+        const attacker = makeArenaObject('ai-reversal-attacker', '0', ARENA_ZONE_IDS.A2, { life: 20 });
+        const defender = makeArenaObject('ai-reversal-defender', '1', ARENA_ZONE_IDS.A2, { life: 20 });
+        const response = makeArenaObject('ai-reversal', '1', ARENA_ZONE_IDS.A2, {
+            kind: 'enchantment', sourceSpellCardId: 1904, revealed: false, anchoredToObjectId: defender.id,
+        });
+        const core = [attacker, defender, response].reduce(addObject, base);
+        const attack = executePipeline(engineConfig, stateFor(core, 'creatureAction'), {
+            type: MAGE_WARS_COMMANDS.DECLARE_OBJECT_ATTACK, playerId: '0', timestamp: 1,
+            payload: { attackerObjectId: attacker.id, attackProfileId: 'attack-0', targetObjectId: defender.id },
+        } as never, fixedRandom, PLAYER_IDS);
+        expect(attack.success, attack.error).toBe(true);
+        const actions = buildMageWarsAiLegalActions({ state: attack.state, playerId: '1' });
+        const action = actions.find((candidate) => (candidate.commands[0]?.payload as { optionId?: string })?.optionId === optionId);
+        expect(action).toBeDefined();
+        const result = executePipeline(engineConfig, attack.state, { ...action!.commands[0], playerId: '1', timestamp: 2 } as never, fixedRandom, PLAYER_IDS);
+        expect(result.success, result.error).toBe(true);
+        expect(getCurrentPrompt(result.state)).toBeUndefined();
+        expect(result.state.core.objects[response.id]).toBeUndefined();
+        expect(result.state.core.objects[attacker.id].damage > 0).toBe(optionId === 'reveal');
+        expect(result.state.core.objects[defender.id].damage > 0).toBe(optionId === 'decline-payment');
+    });
     it('lets AI decline an affordable teleport trap and closes the interaction', () => {
         const base = MageWarsDomain.setup(PLAYER_IDS, fixedRandom);
         const creature = makeArenaObject('ai-trap-creature', '1', ARENA_ZONE_IDS.A1);

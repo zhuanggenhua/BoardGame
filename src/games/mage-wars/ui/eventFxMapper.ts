@@ -134,12 +134,15 @@ export function mapMageWarsEventToFx(
 
     if (event.type === MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_DECLARED) {
         const payload = event.payload;
-        const source = resolveObjectCell(core, payload.attackerObjectId);
+        const source = payload.attackerObjectId
+            ? resolveObjectCell(core, payload.attackerObjectId)
+            : resolvePlayerCell(core, payload.ownerId);
         const target = resolveZoneCell(core, payload.targetZoneId)
             ?? resolvePlayerCell(core, payload.targetPlayerId)
             ?? resolveObjectCell(core, payload.targetObjectId);
         if (!target) return null;
 
+        const attackerObject = payload.attackerObjectId ? core.objects[payload.attackerObjectId] : undefined;
         return {
             sourceEventId: entry.id,
             cue: MW_FX.ATTACK_IMPACT,
@@ -149,18 +152,20 @@ export function mapMageWarsEventToFx(
             },
             params: {
                 source,
-                attackerId: payload.attackerObjectId,
-                sourceObjectId: payload.attackerObjectId,
+                attackerId: payload.attackerObjectId ?? payload.ownerId,
+                ...(payload.attackerObjectId ? { sourceObjectId: payload.attackerObjectId } : {}),
                 defenderId: payload.targetPlayerId ?? payload.targetObjectId,
                 targetPlayerId: payload.targetPlayerId,
                 targetObjectId: payload.targetObjectId,
                 attackProfileId: payload.attackProfileId,
                 strikeIndex: payload.strikeIndex,
                 strikeCount: payload.strikeCount,
-                rangeKind: getMageWarsObjectAttackProfile(
-                    core.objects[payload.attackerObjectId],
-                    payload.attackProfileId,
-                )?.rangeKind ?? 'melee',
+                rangeKind: attackerObject
+                    ? getMageWarsObjectAttackProfile(
+                        attackerObject,
+                        payload.attackProfileId,
+                    )?.rangeKind ?? 'melee'
+                    : 'melee',
                 targetZoneId: payload.targetZoneId,
                 diceResults: payload.diceResults,
                 diceCritical: payload.diceCritical,

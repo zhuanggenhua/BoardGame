@@ -174,7 +174,7 @@ import {
     isMageWarsMageCastPhase,
     resolvePreparedSpellClickDenyReason,
 } from './ui/actionReadModel';
-import { ObjectSpellFlowBanner } from './ui/ObjectSpellFlowBanner';
+import { ObjectSpellFlowActions, ObjectSpellFlowBanner } from './ui/ObjectSpellFlowBanner';
 import { MageWarsSelectedAbilityActionDock } from './ui/selectedAbilityActionDock';
 import {
     getMageWarsTurnMainActionModel,
@@ -3536,7 +3536,9 @@ function ArenaStage({
                             entityCount > 0 && 'z-10',
                             isSourceZone && 'outline-cyan-200/35',
                             isLegalMoveZone && 'bg-sky-300/8 outline-sky-200/70 shadow-[inset_0_0_0_1px_rgba(125,211,252,0.34)]',
-                            isLegalExplicitZoneTarget && 'bg-emerald-300/8 outline-emerald-200/80 shadow-[inset_0_0_0_1px_rgba(110,231,183,0.38)]',
+                            isLegalExplicitZoneTarget && (selectedSpellCasterObjectId
+                                ? 'bg-emerald-300/15 outline-2 outline-emerald-200 shadow-[inset_0_0_0_3px_rgba(110,231,183,0.8)]'
+                                : 'bg-emerald-300/8 outline-emerald-200/80 shadow-[inset_0_0_0_1px_rgba(110,231,183,0.38)]'),
                         )}
                         style={{
                             left: pct(rect.left),
@@ -3568,6 +3570,9 @@ function ArenaStage({
                             }
                         }}
                         >
+                        {isLegalExplicitZoneTarget && selectedSpellCasterObjectId ? (
+                            <div aria-hidden="true" className="pointer-events-none absolute inset-1 z-[9] rounded border-2 border-emerald-200 bg-emerald-300/15 shadow-[inset_0_0_18px_rgba(110,231,183,0.45)]" />
+                        ) : null}
                         {usesOwnershipLanes ? (
                             <div
                                 className={cx('absolute inset-[1.4%] grid gap-[3.5%]', tutorialBottomPair ? 'grid-cols-[minmax(0,1fr)_0px]' : 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)]')}
@@ -4890,7 +4895,11 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
             spellCardId: selectedBoundSpellCardId,
             name: getMageWarsSpellCardName(selectedBoundSpellCardId) ?? t('privateZones.spell'),
             onSelect: () => {
-                handlePreparedSpellSelect(selectedBoundSpellCardId);
+                handlePreparedSpellSelect(
+                    selectedBoundSpellCardId,
+                    undefined,
+                    selectedObjectId ? `mw-arena-object-${selectedObjectId}` : undefined,
+                );
             },
         }
         : undefined;
@@ -5469,12 +5478,12 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
         setPendingMageAbilityStatusTargetObjectId(null);
         setPendingMageAbility({ playerId: sourcePlayerId, abilityId });
     };
-    const handlePreparedSpellSelect = (cardId: number, casterObjectId?: string) => {
+    const handlePreparedSpellSelect = (cardId: number, casterObjectId?: string, tutorialTargetId?: string) => {
         if (!isCommandAllowed(MAGE_WARS_COMMANDS.CAST_SPELL)) {
             showDeniedActionToast('tutorialBlocked');
             return;
         }
-        if (!allowTutorialClick(casterObjectId ? `mw-arena-object-${casterObjectId}` : `mw-prepared-card-${cardId}`)) return;
+        if (!allowTutorialClick(tutorialTargetId ?? (casterObjectId ? `mw-arena-object-${casterObjectId}` : `mw-prepared-card-${cardId}`))) return;
         setPendingWallEdgeId(null);
         const willSelectPreparedSpell = selectedSpellCardId !== cardId || spellSelection?.casterObjectId !== casterObjectId;
         if (canAct && activePlayer) {
@@ -5873,12 +5882,14 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
                 <HiddenEnchantmentControls state={{ ...G, core }} playerId={playerID ?? viewingPlayerId} onReveal={(objectId) => dispatch(MAGE_WARS_COMMANDS.REVEAL_ENCHANTMENT, { objectId })} />
             ) : null}
             {G.sys.interaction?.isBlocked && isPlayerId(playerID) ? (
-                <div className="absolute inset-x-0 top-[5.25rem] z-30 text-center text-sm font-bold text-amber-100" role="status">
-                    {t('privateZones.waitingForDecision')}
+                <div className="pointer-events-none absolute inset-x-0 top-[5.25rem] z-30 flex justify-center px-4" role="status">
+                    <span className="rounded-full border border-amber-200/40 bg-stone-950/90 px-4 py-1.5 text-sm font-bold text-amber-100 shadow-lg backdrop-blur-sm">
+                        {t('privateZones.waitingForDecision')}
+                    </span>
                 </div>
             ) : null}
             <ObjectSpellFlowBanner
-                hidden={boardTutorialActive || Boolean(G.sys.interaction?.current) || isOpponentPublicView}
+                hidden={boardTutorialActive || Boolean(G.sys.interaction?.current) || Boolean(G.sys.interaction?.isBlocked) || isOpponentPublicView}
                 phase={phase}
                 canAct={canAct}
                 activePlayerId={activePlayer?.id}
@@ -5886,16 +5897,6 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
                 selectedObject={selectedObjectId ? core.objects[selectedObjectId] : undefined}
                 isSelectedObjectPlanning={Boolean(selectedObjectId && objectPlanningChoices?.has(selectedObjectId))}
                 spellSelection={spellSelection}
-                onRemovePlan={() => {
-                    if (!selectedObjectId || !canAct) return;
-                    dispatch(MAGE_WARS_COMMANDS.CANCEL_OBJECT_SPELL, { objectId: selectedObjectId });
-                    setSelectedObjectId(null);
-                }}
-                onCancelSelection={() => {
-                    setSelectedObjectId(null);
-                    setSpellSelection(null);
-                    setPendingSpellCastSelection(null);
-                }}
             />
             <MageSpellCastChoiceDock
                 targetPlayer={pendingSpellTargetPlayer}
@@ -6064,6 +6065,26 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
                         </div>
                     ) : null}
                     <div className="pointer-events-auto">
+                        <ObjectSpellFlowActions
+                            hidden={boardTutorialActive || Boolean(G.sys.interaction?.current) || Boolean(G.sys.interaction?.isBlocked) || isOpponentPublicView}
+                            phase={phase}
+                            canAct={canAct}
+                            activePlayerId={activePlayer?.id}
+                            core={core}
+                            selectedObject={selectedObjectId ? core.objects[selectedObjectId] : undefined}
+                            isSelectedObjectPlanning={Boolean(selectedObjectId && objectPlanningChoices?.has(selectedObjectId))}
+                            spellSelection={spellSelection}
+                            onRemovePlan={() => {
+                                if (!selectedObjectId || !canAct) return;
+                                dispatch(MAGE_WARS_COMMANDS.CANCEL_OBJECT_SPELL, { objectId: selectedObjectId });
+                                setSelectedObjectId(null);
+                            }}
+                            onCancelSelection={() => {
+                                setSelectedObjectId(null);
+                                setSpellSelection(null);
+                                setPendingSpellCastSelection(null);
+                            }}
+                        />
                         <TurnStatusDock
                             action={turnMainAction}
                             onAction={handleTurnMainAction}

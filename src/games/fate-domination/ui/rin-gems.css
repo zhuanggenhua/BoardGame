@@ -1,0 +1,4 @@
+.fd-tokiomi-items.fd-rin-gems { top: auto; right: 4.5rem; bottom: 8rem; width: min(22rem, calc(100vw - 5rem)); }
+.fd-rin-gems p { margin: .4rem 0; line-height: 1.4; }
+.fd-rin-gems button { display: block; width: 100%; margin-top: .3rem; padding: .35rem .5rem; border: 1px solid #806c48; border-radius: .3rem; background: #28241c; color: inherit; text-align: left; }
+.fd-rin-gems button:disabled { opacity: .5; }

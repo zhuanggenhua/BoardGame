@@ -52,6 +52,8 @@ import {
     resolveMageWarsSpellTargetZoneId,
     resolveMageWarsEnchantmentRevealManaCost,
     resolveMageWarsEquipmentSpellCostReductionSource,
+    resolveMageWarsModifiedAttackDiceCount,
+    resolveMageWarsWeakAttackDiceModifier,
     type MageWarsHiddenResponseCardId,
 } from './spellRules';
 import type { ArenaZoneId } from './ids';
@@ -417,6 +419,9 @@ function resolveAttackAfterDefenseChoice(
             attackerId: value.attackerId,
             defenderId: value.defenderId,
             skipFearHelmet: true,
+            skipPreDefenseEffects: true,
+            allowDefenseOpportunity: false,
+            actionCost: 'none',
         });
     }
     if (value.attackerId && value.defenderObjectId && value.spellCardId) {
@@ -885,12 +890,29 @@ function resolveMageWarsEnchantmentResponse(
         };
     }
 
-    const originalAttacker = getArenaObject(state.core, context.attackerObjectId);
-    const originalDefender = getArenaObject(state.core, context.defenderObjectId);
-    const originalAttackProfile = originalAttacker
-        ? getMageWarsObjectAttackProfile(originalAttacker, context.attackProfileId)
+    const originalAttackerObject = context.attackerObjectId
+        ? getArenaObject(state.core, context.attackerObjectId)
         : undefined;
-    if (!originalAttacker || !originalDefender || !originalAttackProfile) {
+    const originalAttackerPlayer = context.attackerPlayerId
+        ? state.core.players[context.attackerPlayerId]
+        : undefined;
+    const originalDefenderObject = context.defenderObjectId
+        ? getArenaObject(state.core, context.defenderObjectId)
+        : undefined;
+    const originalDefenderPlayer = context.defenderPlayerId
+        ? state.core.players[context.defenderPlayerId]
+        : undefined;
+    const originalAttackProfile = originalAttackerObject
+        ? getMageWarsObjectAttackProfile(originalAttackerObject, context.attackProfileId)
+        : undefined;
+    const isBasicMageAttack = !originalAttackerObject
+        && Boolean(originalAttackerPlayer)
+        && Boolean(originalDefenderPlayer)
+        && context.attackProfileId === 'mage-basic-melee';
+    if (
+        !isBasicMageAttack
+        && (!originalAttackerObject || (!originalDefenderObject && !originalDefenderPlayer) || !originalAttackProfile)
+    ) {
         events.push(...(responseSourceConsumed ? [responseSourceConsumed] : []), {
             type: MAGE_WARS_EVENTS.SPELL_DISCARDED,
             payload: {
@@ -921,8 +943,10 @@ function resolveMageWarsEnchantmentResponse(
         type: MAGE_WARS_EVENTS.ATTACK_REVERSED,
         payload: {
             responseObjectId: context.responseObjectId,
-            attackerObjectId: context.attackerObjectId,
-            defenderObjectId: context.defenderObjectId,
+            ...(context.attackerObjectId ? { attackerObjectId: context.attackerObjectId } : {}),
+            ...(context.attackerPlayerId ? { attackerPlayerId: context.attackerPlayerId } : {}),
+            ...(context.defenderObjectId ? { defenderObjectId: context.defenderObjectId } : {}),
+            ...(context.defenderPlayerId ? { defenderPlayerId: context.defenderPlayerId } : {}),
             attackProfileId: context.attackProfileId,
             unavoidable: context.unavoidable,
             reversed,
@@ -940,41 +964,65 @@ function resolveMageWarsEnchantmentResponse(
         timestamp,
     });
 
-    const continuation = !reversed
-        ? resolveMageWarsObjectAttackEvents({
+    const continuation = isBasicMageAttack
+        ? resolveMageWarsBasicAttackEvents({
             state,
             sourceCommandType: context.sourceCommandType,
             timestamp,
             random,
-            attackerObjectId: originalAttacker.id,
-            attackProfileId: context.attackProfileId,
-            targetObjectId: originalDefender.id,
-            actionCost: 'none',
-            allowDefenseOpportunity: false,
-            allowCounterstrikeOpportunity: context.allowCounterstrikeOpportunity,
-            removeGuardAfterMelee: context.removeGuardAfterMelee,
-            counterstrikeSourceObjectId: context.counterstrikeSourceObjectId,
-            isCounterstrike: context.isCounterstrike,
+            attackerId: reversed ? originalDefenderPlayer!.id : originalAttackerPlayer!.id,
+            defenderId: reversed ? originalAttackerPlayer!.id : originalDefenderPlayer!.id,
+            skipFearHelmet: true,
             skipPreDefenseEffects: true,
+            allowDefenseOpportunity: false,
+            actionCost: 'none',
+            ...(reversed ? {
+                attackDiceCountOverride: resolveMageWarsModifiedAttackDiceCount(
+                    originalAttackerPlayer!.baseMeleeDice + resolveMageWarsWeakAttackDiceModifier(originalAttackerPlayer!),
+                    { attackDiceModifier: 0 },
+                ),
+            } : {}),
         })
-        : resolveMageWarsObjectAttackEvents({
-            state,
-            sourceCommandType: context.sourceCommandType,
-            timestamp,
-            random,
-            attackerObjectId: originalDefender.id,
-            attackProfileId: context.attackProfileId,
-            targetObjectId: originalAttacker.id,
-            actionCost: 'none',
-            allowDefenseOpportunity: false,
-            allowCounterstrikeOpportunity: context.allowCounterstrikeOpportunity,
-            removeGuardAfterMelee: context.removeGuardAfterMelee,
-            counterstrikeSourceObjectId: context.counterstrikeSourceObjectId,
-            isCounterstrike: context.isCounterstrike,
-            skipPreDefenseEffects: true,
-            attackProfileOverride: originalAttackProfile,
-            ignoreTargetLegality: true,
-        });
+        : !reversed
+            ? resolveMageWarsObjectAttackEvents({
+                state,
+                sourceCommandType: context.sourceCommandType,
+                timestamp,
+                random,
+                attackerObjectId: originalAttackerObject!.id,
+                attackProfileId: context.attackProfileId,
+                ...(originalDefenderObject ? { targetObjectId: originalDefenderObject.id } : { targetPlayerId: originalDefenderPlayer!.id }),
+                actionCost: 'none',
+                allowDefenseOpportunity: false,
+                allowCounterstrikeOpportunity: context.allowCounterstrikeOpportunity,
+                removeGuardAfterMelee: context.removeGuardAfterMelee,
+                counterstrikeSourceObjectId: context.counterstrikeSourceObjectId,
+                isCounterstrike: context.isCounterstrike,
+                skipPreDefenseEffects: true,
+            })
+            : resolveMageWarsObjectAttackEvents({
+                state,
+                sourceCommandType: context.sourceCommandType,
+                timestamp,
+                random,
+                ...(originalDefenderObject
+                    ? { attackerObjectId: originalDefenderObject.id }
+                    : { attackerPlayerId: originalDefenderPlayer!.id }),
+                effectSourceObjectId: originalAttackerObject!.id,
+                attackProfileId: context.attackProfileId,
+                ...(originalAttackerObject!.kind === 'equipment' && originalAttackerObject!.anchoredToPlayerId
+                    ? { targetPlayerId: originalAttackerObject!.anchoredToPlayerId }
+                    : { targetObjectId: originalAttackerObject!.id }),
+                actionCost: 'none',
+                allowDefenseOpportunity: false,
+                allowCounterstrikeOpportunity: originalDefenderObject ? context.allowCounterstrikeOpportunity : false,
+                removeGuardAfterMelee: context.removeGuardAfterMelee,
+                counterstrikeSourceObjectId: context.counterstrikeSourceObjectId,
+                isCounterstrike: context.isCounterstrike,
+                skipPreDefenseEffects: true,
+                attackProfileOverride: originalAttackProfile,
+                ignoreTargetLegality: true,
+            });
 
     events.push(...continuation);
     return {

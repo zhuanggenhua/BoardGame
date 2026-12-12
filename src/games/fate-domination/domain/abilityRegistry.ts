@@ -33,6 +33,7 @@ export type FateAbilityEffect =
   | { type: 'mercury-slash' | 'mercury-boil' }
   | { type: 'zouken-creator' }
   | { type: 'riding' }
+  | { type: 'fireball' }
   | { type: 'art-of-death' }
   | { type: 'direct-defeat-sole-opponent' }
   | { type: 'pre-battle-defeat-without-special' }
@@ -144,6 +145,7 @@ function buildDefinition(
 }
 
 const knownDefinitions: Array<FateAbilityDefinition | undefined> = [
+  { ...buildDefinition('m_tokiomi_fireball', 'battle', 'restriction', [{ type: 'fireball' }])!, activationCost: 0 },
   buildDefinition('sc_iskandar_1', 'action', 'draw', [{ type: 'riding' }]),
   buildDefinition('sc_iskandar_np', 'action', 'power', [{ type: 'create-temporary-attacks', count: 5, allowedDefinitionIds: ['cardB1', 'cardQ1'] }]),
   buildDefinition('sc_medusa_1', 'action', 'draw', [{ type: 'riding' }]),
@@ -242,6 +244,10 @@ const knownDefinitions: Array<FateAbilityDefinition | undefined> = [
 ];
 
 fateAbilityRegistry.registerAll(knownDefinitions.filter((definition): definition is FateAbilityDefinition => Boolean(definition)));
+
+fateAbilityExecutorRegistry.register('m_tokiomi_fireball', context => ({
+  events: [{ type: 'FATE_FIREBALL_RESOLVED', payload: { playerId: context.playerId, targetPlayerIds: fateBattleOpponents(context.core, context.playerId) }, timestamp: context.timestamp, sourceCommandType: 'PLAY_SKILL' }],
+}));
 
 fateAbilityExecutorRegistry.register('sc_cu_1', context => {
   const opponents = fateBattleOpponents(context.core, context.playerId);

@@ -124,6 +124,8 @@ export function FateFgoEffects({ state, displayCore, viewerId, battleAnchors, on
   const { consumeNew } = useEventStreamCursor({ entries, consumeOnReconcile: true });
   const rollback = useEventStreamRollback();
   const [queue, setQueue] = useState<FgoSequence[]>([]);
+  const [missingAssets, setMissingAssets] = useState(false);
+  const { t } = useTranslation('game-fate-domination');
   useEffect(() => retainFgoAssets(), []);
   useEffect(() => {
     if (selected) void preloadFgoCharacter(selected, selectedRevealed ? 'high' : 'low').catch(reportPreloadFailure('角色素材加载失败'));
@@ -142,6 +144,17 @@ export function FateFgoEffects({ state, displayCore, viewerId, battleAnchors, on
   }, [selected, selectedRevealed]);
   useEffect(() => {
     const result = consumeNew();
+    if (result.entries.some(entry => {
+      if (entry.event.type !== 'LOCATION_RESOLVED') return false;
+      const payload = entry.event.payload as import('../domain/types').LocationResolvedEvent['payload'];
+      if ((payload.noblePlayerIds?.length ?? 0) > 0 && !loadedFgoNoble()) return true;
+      if (payload.locationId === 'recon' || payload.results.length < 2 || new Set(payload.results.map(item => item.power)).size < 2) return false;
+      return payload.results.some(item => {
+        const player = sequenceCore.players[item.playerId];
+        const servantId = player?.servantId || payload.snapshot?.participants.find(participant => participant.playerId === item.playerId)?.servantId;
+        return Boolean(servantId && FGO_SERVANTS[servantId] && (player?.isRevealed || payload.snapshot?.participants.some(participant => participant.playerId === item.playerId && participant.servantId)) && !loadedFgoCharacter(servantId));
+      });
+    })) setMissingAssets(true);
     const sequences = result.entries.flatMap(entry => fateFgoSequencesFor(entry, sequenceCore));
     if (sequences.length || result.didReset || result.didOptimisticRollback) {
       setQueue(current => {
@@ -153,6 +166,11 @@ export function FateFgoEffects({ state, displayCore, viewerId, battleAnchors, on
       });
     }
   }, [entries, consumeNew, sequenceCore, rollback.watermark]);
+  useEffect(() => {
+    if (!missingAssets) return;
+    const timer = window.setTimeout(() => setMissingAssets(false), 3500);
+    return () => window.clearTimeout(timer);
+  }, [missingAssets]);
   const finish = useCallback(() => setQueue(current => current.slice(1)), []);
   const active = queue[0];
   const battleAnchor = active?.kind === 'battle' ? battleAnchors?.[active.locationId] : undefined;
@@ -161,9 +179,10 @@ export function FateFgoEffects({ state, displayCore, viewerId, battleAnchors, on
   useEffect(() => {
     if (active?.kind === 'battle' && !battleAnchor) finish();
   }, [active, battleAnchor, finish]);
-  if (!active) return null;
-  if (active.kind === 'battle') return battleAnchor ? createPortal(
+  const notice = missingAssets ? createPortal(<div className="fd-fgo-load-notice" style={{ zIndex: UI_Z_INDEX.hint }} role="status">{t('ui.battlePresentation.assetsNotReady')}</div>, document.body) : null;
+  if (!active) return notice;
+  if (active.kind === 'battle') return <>{notice}{battleAnchor ? createPortal(
     <BattleMotion key={`${active.id}-${active.actors.map(actor => actor.playerId).join('-')}`} sequence={active} anchor={battleAnchor} onComplete={finish} />, document.body,
-  ) : null;
-  return createPortal(<NobleMotion key={active.id} onComplete={finish} />, document.body);
+  ) : null}</>;
+  return <>{notice}{createPortal(<NobleMotion key={active.id} onComplete={finish} />, document.body)}</>;
 }

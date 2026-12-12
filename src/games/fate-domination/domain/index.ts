@@ -20,6 +20,7 @@ import { canSufferFateDefeat, fateEliminationOutcome, normalizeFateRuleState } f
 import { capFateMana, FATE_SMALL_GRAIL_SOURCE } from './rules';
 import { fateHeavenDressId } from './masterState';
 import { fateArtOfDeathOpportunities } from './artOfDeathChoice';
+import { fateGrimoireOpportunities } from './tokiomiGrimoireChoice';
 
 export const FateDominationDomain: DomainCore<FateDominationCore, FateDominationCommand, FateDominationEvent> = {
     gameId: 'fate-domination',
@@ -169,17 +170,23 @@ export const FateDominationDomain: DomainCore<FateDominationCore, FateDomination
         );
         if (!resolution.valid || !resolution.path || resolution.cost === null) return null;
         const manaSpent = hasInfiniteFateMana(state.core.players[event.payload.playerId]) ? 0 : resolution.cost;
-        if (manaSpent === event.payload.manaSpent && resolution.path.join('>') === event.payload.path.join('>')) return event;
+        const player = state.core.players[event.payload.playerId];
+        const afterCost = { ...player, ...changeFateMana(player, -manaSpent) };
+        const shinjiManaGain = player.masterId === 'm_shinji' && player.locationId !== 'miyama' && event.payload.to === 'miyama'
+            ? changeFateMana(afterCost, 1).mana - afterCost.mana : 0;
+        if (manaSpent === event.payload.manaSpent && resolution.path.join('>') === event.payload.path.join('>') && !shinjiManaGain && !event.payload.shinjiManaGain) return event;
         return {
             ...event,
             payload: {
                 ...event.payload,
                 path: [...resolution.path],
                 manaSpent,
+                shinjiManaGain,
             },
         };
     },
     discoverTimingOpportunities: ({ state, timing, random }) => {
+        if (timing.event?.type === 'FATE_TOKIOMI_ITEM_USED' || timing.event?.type === 'FATE_TOKIOMI_GRIMOIRE_STEP') return { opportunities: fateGrimoireOpportunities(timing.event, timing, state.core) };
         if (timing.event?.type === 'FATE_BLACK_MUD_REQUESTED') return { opportunities: fateBlackMudOpportunities(timing.event, timing) };
         if (timing.event?.type === 'FATE_ART_OF_DEATH_REQUESTED') return { opportunities: fateArtOfDeathOpportunities(timing.event, timing) };
         if(timing.event?.type === 'FATE_INVESTIGATION_VIEWED')return {opportunities:fateInvestigationOpportunities(timing.event,timing)};

@@ -83,6 +83,7 @@ const createPlayer = (
         mana: master.initMana ?? 4,
         victoryPoints: 0,
         commandSpells: master.initialCommandSpells ?? 3,
+        ...(master.id === 'm_rin' ? { rinGems: 10 } : {}),
         hand: [],
         selectedAttackIds: [], selectedFaceDownIds: [], faceDownAttackIds: [], forcedRevealedHand: [],
         activeAttackIds: [],

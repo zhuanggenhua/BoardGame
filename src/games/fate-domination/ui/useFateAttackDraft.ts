@@ -59,12 +59,12 @@ export function useFateAttackDraft(
     };
     const canConfirm=Boolean(eligible && connected && playerId
         && validate(authoritative,{type:'CONFIRM_ATTACK',playerId,payload}).valid);
-    const confirm=()=>{
+    const confirm=(removeBurn=false)=>{
         if(!canConfirm || submitting.current)return;
         // Only protect synchronous re-entry. Without a command receipt, never
         // invent a permanent pending lock or clear an unacknowledged draft.
         submitting.current=true;
-        try {dispatch('CONFIRM_ATTACK',payload);}
+        try {dispatch('CONFIRM_ATTACK',removeBurn ? {...payload,removeBurn:true} : payload);}
         finally {queueMicrotask(()=>{submitting.current=false;});}
     };
     return {state,selection,payload,eligible,canSelect,toggle,canConfirm,confirm};

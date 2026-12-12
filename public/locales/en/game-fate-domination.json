@@ -8,21 +8,78 @@
   },
   "round": "Round",
   "ui": {
-    "zoukenDrain": {"title":"Crest Worms","skip":"Do not drain","option":"Drain {{amount}} mana from {{name}}"},
-    "blackMud": {"title":"Black Mud","use":"Spend 2 mana to gain 2 victory points","skip":"Skip","active":"Black Mud active","grailActive":"Corrupted Grail active"},
-    "creator": {"title":"Creator: choose an amount","option":"Spend {{cost}} mana for {{amount}} power and victory points on winning","cancel":"Cancel"},
-    "quadrupleSpeed": {"title":"Quadruple Accel: choose an attack to close","option":"Close {{name}} and activate Origin Bullet","cancel":"Cancel"},
-    "artOfDeath": {"title":"Art of Death","score":"Gain 2 victory points","mana":"Gain {{amount}} mana"},
-    "fieldAttackChoice": {"place":"Place on the battlefield","close":"Close this card"},
-    "investigationChoice": {"label":"Investigate hand","prompt":"Choose a card to put on top of {{name}}'s deck","empty":"{{name}} has no cards in hand","card":"Return {{name}} to the top of the deck","keep":"Leave unchanged","done":"Done","target":"Investigate {{name}}","chooseTarget":"Choose a player to investigate"},
-    "chariotChoice": {"label":"Choose Gordius Wheel event","prompt":"Choose an event for {{location}}","card":"Choose event {{name}}"},
-    "armyChoice": {"label":"Ionioi Hetairoi temporary attacks","title":"Ionioi Hetairoi · Create 5 temporary basic attacks","addCard":"Add {{name}}","decrease":"Decrease {{name}}","increase":"Increase {{name}}","cardCount":"{{count}}","cancel":"Cancel","confirm":"Activate {{count}}"},
-    "copyChoice": {"cancel":"Cancel","selfBonus":"+3 Power","gloryCost":"1 Seal · Cost {{from}}→{{to}}","copied":"Copied","copiedBonus":"Copied +3","selectTarget":"Copy {{name}}"},
+    "zoukenDrain": {
+      "title": "Crest Worms",
+      "skip": "Do not drain",
+      "option": "Drain {{amount}} mana from {{name}}"
+    },
+    "blackMud": {
+      "title": "Black Mud",
+      "use": "Spend 2 mana to gain 2 victory points",
+      "skip": "Skip",
+      "active": "Black Mud active",
+      "grailActive": "Corrupted Grail active"
+    },
+    "creator": {
+      "title": "Creator: choose an amount",
+      "option": "Spend {{cost}} mana for {{amount}} power and victory points on winning",
+      "cancel": "Cancel"
+    },
+    "quadrupleSpeed": {
+      "title": "Quadruple Accel: choose an attack to close",
+      "option": "Close {{name}} and activate Origin Bullet",
+      "cancel": "Cancel"
+    },
+    "artOfDeath": {
+      "title": "Art of Death",
+      "score": "Gain 2 victory points",
+      "mana": "Gain {{amount}} mana"
+    },
+    "fieldAttackChoice": {
+      "place": "Place on the battlefield",
+      "close": "Close this card"
+    },
+    "investigationChoice": {
+      "label": "Investigate hand",
+      "prompt": "Choose a card to put on top of {{name}}'s deck",
+      "empty": "{{name}} has no cards in hand",
+      "card": "Return {{name}} to the top of the deck",
+      "keep": "Leave unchanged",
+      "done": "Done",
+      "target": "Investigate {{name}}",
+      "chooseTarget": "Choose a player to investigate"
+    },
+    "chariotChoice": {
+      "label": "Choose Gordius Wheel event",
+      "prompt": "Choose an event for {{location}}",
+      "card": "Choose event {{name}}"
+    },
+    "armyChoice": {
+      "label": "Ionioi Hetairoi temporary attacks",
+      "title": "Ionioi Hetairoi · Create 5 temporary basic attacks",
+      "addCard": "Add {{name}}",
+      "decrease": "Decrease {{name}}",
+      "increase": "Increase {{name}}",
+      "cardCount": "{{count}}",
+      "cancel": "Cancel",
+      "confirm": "Activate {{count}}"
+    },
+    "copyChoice": {
+      "cancel": "Cancel",
+      "selfBonus": "+3 Power",
+      "gloryCost": "1 Seal · Cost {{from}}→{{to}}",
+      "copied": "Copied",
+      "copiedBonus": "Copied +3",
+      "selectTarget": "Copy {{name}}"
+    },
     "board": {
-      "nemesisStatus": "{{name}}\u0027s nemesis: {{target}}", "collapseActive": "Collapse active", "collapseRevealed": "Revealed: {{card}}",
+      "nemesisStatus": "{{name}}'s nemesis: {{target}}",
+      "collapseActive": "Collapse active",
+      "collapseRevealed": "Revealed: {{card}}",
       "cancelDeployment": "Cancel deployment",
       "cancelMovement": "Cancel movement",
       "confirmAttack": "Confirm attack",
+      "removeBurn": "Remove one burn marker",
       "confirmRiding": "Confirm mount summon",
       "confirmRidingAndContinue": "Confirm and continue",
       "confirmRidingAndEnd": "Confirm and end action",
@@ -54,6 +111,7 @@
       "yourTurn": "Your turn"
     },
     "battlePresentation": {
+      "assetsNotReady": "Some animation assets were not ready; the animation was skipped",
       "clashTitle": "{{location}} · Battle Resolution",
       "reconTitle": "{{location}} · Recon Reward",
       "roundLabel": "Round {{round}}",
@@ -225,7 +283,9 @@
       "victoryPoints": "Victory points"
     },
     "playerRail": {
+      "firstPlayer": "First: {{name}}",
       "acting": "Taking action",
+      "burn": "Burn {{count}}",
       "eliminated": "Eliminated",
       "faceDownAttack": "Face-down attack card",
       "forcedRevealSection": "Revealed hand",
@@ -261,6 +321,38 @@
       "useCommandSeal": "Use a Command Seal",
       "victoryPoints": "Victory points",
       "viewPlayerDetails": "View {{name}} details"
+    },
+    "tokiomi": {
+      "title": "Tokiomi's items",
+      "items": {
+        "mercury-sword": "Mercury Sword",
+        "grimoire": "Grimoire",
+        "gem": "Gem",
+        "mana-meter": "Mana Meter"
+      },
+      "used": "Used by {{player}} this round",
+      "chooseAttack": "Choose a basic attack",
+      "chooseTerrain": "Choose an unoccupied terrain slot",
+      "terrain": "Terrain {{slot}}",
+      "cancel": "Cancel",
+      "grimoireTitle": "Grimoire",
+      "stage": {
+        "discard": "Choose two cards to discard",
+        "search": "Choose a card from your deck",
+        "owner-discard": "Tokiomi chooses a card to discard"
+      },
+      "confirm": "Confirm"
+    },
+    "rin": {
+      "title": "Gems",
+      "remaining": "Gems remaining: {{count}}",
+      "sealHint": "Use a Command Seal in round 1 or lose one at round end. Each seal used for mana in round 1 costs 4 mana after battle.",
+      "mana": "Gem: gain 1 mana",
+      "gandr": "Gem: play Gandr Shot",
+      "redraw": "Gem: redraw",
+      "chooseCards": "Choose 1–3 cards to discard and redraw",
+      "confirm": "Confirm",
+      "cancel": "Cancel"
     }
   },
   "phases": {
@@ -305,13 +397,26 @@
   "actionLog": "Action log",
   "actionLogEmpty": "No actions yet",
   "log": {
+    "attackPlayed": "Played cards",
+    "locationSummary": "{{location}}: {{outcome}}",
+    "locationPower": ", power ",
+    "locationGained": ", gained ",
+    "locationPoints": " VP",
+    "scoreComponents": { "event": "Event VP (before sharing)", "competition": "Competition VP (before sharing)", "winners": "Divide by winners (round up)", "bonus": "Personal bonus (after sharing)" },
+    "powerSeparator": ". ",
     "nemesisWin": "Defeated the nemesis and gained 3 extra victory points.",
-    "collapseRevealed": "Collapse revealed ", "collapseActivated": "Nemesis eliminated: gained 4 victory points and activated Collapse.",
+    "collapseRevealed": "Collapse revealed ",
+    "collapseActivated": "Nemesis eliminated: gained 4 victory points and activated Collapse.",
     "attackHidden": "; {{count}} face down",
     "attackFaceUp": "; face up: ",
     "attackCardSeparator": ", ",
     "powerComponent": "; {{kind}} {{amount}}",
-    "powerComponents": { "cards": "cards and card modifiers", "terrain": "terrain", "environment": "environment", "modifier": "total modifier" },
+    "powerComponents": {
+      "cards": "cards and card modifiers",
+      "terrain": "terrain",
+      "environment": "environment",
+      "modifier": "total modifier"
+    },
     "cardsDrawn": "Drew {{count}} cards",
     "timeControlPlayed": "Played a card face down",
     "originBullet": "{{targetPlayerId}} lost {{mana}} mana; Origin Bullet gains {{power}} power",
@@ -334,7 +439,11 @@
     "eliminationPreventedMana": "avoided elimination and lost {{amount}} mana",
     "scoreSource": "; source: ",
     "commandSpellEffect": "Used a command spell: {{effect}}",
-    "spellEffects": { "mana": "restore mana", "battle": "battle reward", "move": "move" },
+    "spellEffects": {
+      "mana": "restore mana",
+      "battle": "battle reward",
+      "move": "move"
+    },
     "powerDetails": "Total power {{total}}",
     "ridingCost": "Spent {{mana}} mana; added: ",
     "reconDetails": "{{location}}: recon, power {{power}}, gained {{total}} VP",
@@ -344,13 +453,25 @@
     "locationDefeated": "{{location}}: defeated, excluded from power comparison",
     "roundScore": "VP: previous {{previous}} + locations {{location}} + adjustments {{adjustment}} = {{total}}",
     "gameWinner": "Won the Holy Grail",
-    "outcomes": { "win": "victory", "tie": "tie", "loss": "defeat", "recon": "recon" },
+    "outcomes": {
+      "win": "victory",
+      "tie": "tie",
+      "loss": "defeat",
+      "recon": "recon"
+    },
     "selectMaster": "Chose Master: {{name}}",
     "unknownMaster": "Master",
     "selectServant": "Summoned a Servant",
     "deploy": "Deployed to {{location}}",
     "deploymentMana": "Gained {{amount}} mana from deployment",
     "movementMana": "Spent {{amount}} mana on movement",
+    "shinjiMana": "Mana Drain Order gained {{amount}} mana",
+    "fireballBurn": "Fireball gave {{targetPlayerId}} one burn marker",
+    "removeBurn": "Removed one burn marker",
+    "shinjiDefeat": "Clown: lost 1 Command Spell after defeat",
+    "shinjiBecomeSakura": "Book of False Attendant: Master replaced by Sakura, mana reset to 4 and Command Spells set to 2",
+    "shinjiNewServant": "Book of False Attendant: Servant replaced by {{servant}}, Command Spells set to 3",
+    "shinjiNoServant": "Book of False Attendant: no replacement Servant available",
     "legacySelection": "Changed selected attacks",
     "confirmAttack": "Played two attack cards",
     "confirmAttackWithRevealedHand": "Revealed their hand and played two cards face down",
@@ -388,7 +509,24 @@
     "battleScoreLoss": "Lost {{amount}} VP",
     "commandSpell": "Used a Command Spell",
     "unknownLocation": "a location",
-    "locations": { "workshop": "Magic Workshop", "miyama": "Miyama", "shinto": "Shinto", "recon": "Reconnaissance" }
+    "locations": {
+      "workshop": "Magic Workshop",
+      "miyama": "Miyama",
+      "shinto": "Shinto",
+      "recon": "Reconnaissance"
+    },
+    "tokiomiItem": "used an item",
+    "tokiomiReward": "gained 1 victory point for lending an item",
+    "tokiomiManaLoss": "lost 1 mana to the Gem",
+    "tokiomiDiscardTwo": "discarded two cards",
+    "tokiomiSearch": "chose a card from the deck",
+    "tokiomiDiscardOne": "discarded one card",
+    "tokiomiTerrain": "redeployed to terrain {{slot}}",
+    "rinGemMana": "Used a gem to gain {{amount}} mana",
+    "rinGemGandr": "Used a gem to play Gandr Shot",
+    "rinGemRedraw": "Used a gem to redraw cards",
+    "rinManaLoss": "Lost {{amount}} mana after battle",
+    "rinSealLoss": "Lost a Command Seal for not using one in round 1"
   },
   "hand": "Attack hand",
   "handStatus": "Select two cards to confirm",

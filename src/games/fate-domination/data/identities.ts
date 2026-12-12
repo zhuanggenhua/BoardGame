@@ -19,6 +19,7 @@ export const FATE_MASTERS: MasterDefinition[] = SELECTABLE_MASTER_NAMES
     skills: [
         ...master.skills.map(skill => ({...skill, isMasterSkill: true})),
         ...(master.id === 'm_shirou_emiya' ? [{ id: 'kanshou-bakuya', name: '干将·莫邪', type: '力量/宝具', cost: 1, req: 8, power: 5, desc: '投影：此牌需追加打出。', isMasterSkill: true }] : []),
+        ...(master.id === 'm_tokiomi' ? [{ id: 'fireball', name: '火炎弹', type: '魔术', cost: 2, req: 8, power: 0, desc: '此牌需追加打出。战斗阶段：令所有与你交战的其他玩家获得一枚燃烧标记。', isMasterSkill: true }] : []),
     ],
     ascensionSkill: { ...master.ascensionSkill, id: `${master.id}:ascension` },
     assetPath: masterAssets[master.id] ?? `fate-domination/masters/${master.id}`,

@@ -85,6 +85,10 @@ const PRE_PUSH_CORE_TARGET_GROUPS = [
   },
 ];
 const PRE_PUSH_GAME_E2E_FLOW_TARGETS = {
+  'fate-domination': {
+    target: 'e2e/fate-domination/online-ai-real-entry.e2e.ts',
+    testNamePattern: '在线房两席 AI 独立出牌并交还真人，换轮后继续准备',
+  },
   unmatched: {
     target: 'e2e/unmatched/unmatched-real-entry.e2e.ts',
     testNamePattern: '本地传玩切换时遮住上一位玩家手牌',

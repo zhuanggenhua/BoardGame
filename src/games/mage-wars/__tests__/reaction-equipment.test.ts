@@ -12,6 +12,7 @@ import {
 } from '../domain/ids';
 import type { MageWarsCommand, MageWarsCore } from '../domain/types';
 import { getMageWarsPlayerDefenseProfiles } from '../domain/spellRules';
+import { buildMageWarsAiLegalActions } from '../ai';
 import {
     CAT_ATTACK_WITH_DEFENSE_LINE,
     fixedRandom,
@@ -35,7 +36,32 @@ import {
     withPreparedPlayerMage,
 } from './helpers/domainFlowHarness';
 
+function payMentalCalm(result: ReturnType<typeof runCommand>) {
+    const response = runCommand(result.state, { type: INTERACTION_COMMANDS.RESPOND, playerId: '0',
+        payload: { interactionId: getPromptInteractionId(result.state, 'mw.mental-calm.choice'), optionId: 'pay' } } as Command);
+    expect(response.success, response.error).toBe(true);
+    return { ...response, events: [...result.events, ...response.events] };
+}
+
 describe('mage-wars reaction equipment', () => {
+    it.each(['pay', 'cancel'] as const)('lets the attacker choose %s for Mental Calm and exposes both choices to AI', (choice) => {
+        const base = setupState('creatureAction');
+        const attacker = makeArenaObject('calm-choice-attacker', '0', PLAYER_ZERO_START_ZONE);
+        const target = makeArenaObject('calm-choice-target', '1', PLAYER_ZERO_START_ZONE, { life: 20 });
+        const calm = makeMentalCalmEnchantmentObject('calm-choice', '1', PLAYER_ZERO_START_ZONE, attacker.id);
+        const core = [attacker, target, calm].reduce(withArenaObject, { ...base.core, players: { ...base.core.players, '0': { ...base.core.players['0'], mana: 5 } } });
+        const attack = runCommand({ ...base, core }, { type: MAGE_WARS_COMMANDS.DECLARE_OBJECT_ATTACK, playerId: '0', payload: { attackerObjectId: attacker.id, attackProfileId: 'attack-0', targetObjectId: target.id } });
+        const id = getPromptInteractionId(attack.state, 'mw.mental-calm.choice');
+        const actions = buildMageWarsAiLegalActions({ state: attack.state, playerId: '0' });
+        expect(actions.map((action) => (action.commands[0]?.payload as { optionId?: string })?.optionId)).toEqual(expect.arrayContaining(['pay', 'cancel']));
+        const result = runCommand(attack.state, { type: INTERACTION_COMMANDS.RESPOND, playerId: '0', payload: { interactionId: id, optionId: choice } } as Command);
+        expect(result.success, result.error).toBe(true);
+        expect(result.state.core.players['0'].mana).toBe(choice === 'pay' ? 3 : 5);
+        if (choice === 'pay') expect(result.state.core.objects[target.id].damage).toBeGreaterThan(0);
+        else expect(result.state.core.objects[target.id].damage).toBe(0);
+        expect(result.state.core.objects[attacker.id].actionReady).toBe(false);
+        expect(result.state.sys.interaction?.current).toBeFalsy();
+    });
     it('surfaces attack mana costs as a timing opportunity before the old attack owner pays or cancels', () => {
         const baseState = setupState('creatureAction');
         const attacker = makeArenaObject('attack-cost-available-attacker-0', '0', PLAYER_ONE_START_ZONE);
@@ -108,7 +134,7 @@ describe('mage-wars reaction equipment', () => {
                 '0': { ...baseState.core.players['0'], mana: 5 },
             },
         };
-        const attacked = runCommand({
+        const attacked = payMentalCalm(runCommand({
             core: [attacker, target, enchantment].reduce(withArenaObject, core),
             sys: baseState.sys,
         }, {
@@ -119,7 +145,7 @@ describe('mage-wars reaction equipment', () => {
                 attackProfileId: 'attack-0',
                 targetObjectId: target.id,
             },
-        });
+        }));
         const eventTypes = attacked.events.map((event) => event.type);
 
         expect(attacked.success).toBe(true);
@@ -208,7 +234,7 @@ describe('mage-wars reaction equipment', () => {
                 '0': { ...baseState.core.players['0'], mana: 8 },
             },
         };
-        const first = runCommand({
+        const first = payMentalCalm(runCommand({
             core: [attacker, target, enchantment, secondEnchantment].reduce(withArenaObject, core),
             sys: baseState.sys,
         }, {
@@ -219,7 +245,7 @@ describe('mage-wars reaction equipment', () => {
                 attackProfileId: 'attack-0',
                 targetObjectId: target.id,
             },
-        });
+        }));
         const sameRound = runCommand({
             core: {
                 ...first.state.core,
@@ -245,7 +271,7 @@ describe('mage-wars reaction equipment', () => {
             sourceCommandType: 'test',
             timestamp: 1,
         });
-        const nextRound = runCommand({
+        const nextRound = payMentalCalm(runCommand({
             core: {
                 ...nextRoundCore,
                 currentPlayerId: '0',
@@ -263,7 +289,7 @@ describe('mage-wars reaction equipment', () => {
                 attackProfileId: 'attack-0',
                 targetObjectId: target.id,
             },
-        });
+        }));
 
         expect(first.events.map((event) => event.type)).toContain(MAGE_WARS_EVENTS.MANA_SPENT);
         expect(first.state.core.players['0'].mana).toBe(4);
@@ -287,7 +313,7 @@ describe('mage-wars reaction equipment', () => {
             PLAYER_ZERO_START_ZONE,
             rangedAttacker.id,
         );
-        const ranged = runCommand({
+        const ranged = payMentalCalm(runCommand({
             core: [rangedAttacker, rangedTarget, rangedEnchantment].reduce(withArenaObject, {
                 ...baseState.core,
                 players: {
@@ -304,7 +330,7 @@ describe('mage-wars reaction equipment', () => {
                 attackProfileId: 'attack-0',
                 targetObjectId: rangedTarget.id,
             },
-        });
+        }));
 
         const counterAttacker = makeArenaObject('mental-calm-counter-attacker-0', '0', PLAYER_ZERO_START_ZONE);
         const counterTarget = makeArenaObject('mental-calm-counter-target-1', '1', PLAYER_ZERO_START_ZONE, {

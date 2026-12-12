@@ -3,7 +3,7 @@ import { createInitialSystemState, createSeededRandom, executePipeline } from '.
 import { FateDominationDomain } from '../domain';
 import { engineConfig } from '../game';
 
-it.each([0, 9])('士郎零令咒且有 %i 魔力时仍可首次免淘汰，并记录代价', mana => {
+it.each([0, 9])('士郎零令咒且有 %i 魔力时仍可首次免淘汰', mana => {
     const ids = ['0', '1', '2', '3', '4'];
     const random = createSeededRandom('shirou-elimination-boundary');
     const state = { core: FateDominationDomain.setup(ids, random), sys: createInitialSystemState(ids, engineConfig.systems, 'shirou-elimination') };
@@ -22,9 +22,7 @@ it.each([0, 9])('士郎零令咒且有 %i 魔力时仍可首次免淘汰，并�
     expect(result.success, String(result.error)).toBe(true);
     expect(result.state.core.players['0']).toMatchObject({ eliminated: false, eliminationProtectionUsed: true, commandSpells: 0 });
     expect(result.state.core.players['0'].mana).toBe(result.state.core.situation.printedMana);
-    expect(result.state.sys.actionLog.entries.some(entry => entry.actorId === '0' && entry.kind === 'FATE_ELIMINATION_PREVENTED'
-        && entry.segments.some(segment => segment.type === 'i18n' && segment.key === 'log.eliminationPreventedMana'
-            && segment.params?.amount === String(mana)))).toBe(true);
+    expect(result.state.sys.actionLog.entries.some(entry => entry.actorId === '0' && entry.kind === 'FATE_ELIMINATION_PREVENTED')).toBe(false);
 });
 
 it.each([0, 5])('效果导致淘汰时士郎零令咒、%i 魔力也可首次继续游戏', mana => {

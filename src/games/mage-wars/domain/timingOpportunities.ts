@@ -3627,7 +3627,8 @@ TimingOpportunitySystemConfig<MageWarsTimingOpportunityChoiceValue, MageWarsCore
                         responseCardId: context.responseCardId,
                         ...('spellCardId' in context && getMageWarsSpellCardFromConfig(context.spellCardId)?.spellType !== '结界' ? { spellCardId: context.spellCardId } : {}),
                         ...(context.kind === 'attack-reversal' ? {
-                            attackerObjectId: context.attackerObjectId,
+                            ...(context.attackerObjectId ? { attackerObjectId: context.attackerObjectId } : {}),
+                            ...(context.attackerPlayerId ? { attackerPlayerId: context.attackerPlayerId } : {}),
                             incomingAttackProfileId: context.attackProfileId,
                         } : {}),
                     },

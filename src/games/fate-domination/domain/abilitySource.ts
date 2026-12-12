@@ -32,7 +32,7 @@ export function resolveFateAbilitySource(
         return {
             skill,
             definitionId: skill.isMasterSkill ? `${player.masterId}_${skill.id.split(':')[0]}` : skill.id.split(':')[0],
-            active: player.activeSkills.includes(id) || (skill.isMasterSkill === true && id !== fateArtOfDeathId(player)) || skill.id.split(':')[0] === 'sc_lance_3',
+            active: player.activeSkills.includes(id) || (skill.isMasterSkill === true && skill.id.split(':')[0] !== 'fireball' && id !== fateArtOfDeathId(player)) || skill.id.split(':')[0] === 'sc_lance_3',
         };
     }
     const card = player.hand.find(item => item.id === id);

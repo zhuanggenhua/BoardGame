@@ -1175,6 +1175,21 @@ describe('mage-wars enchantment response windows', () => {
         expect(resolved.state.core.objects[defender.id]?.damage).toBe(0);
     });
 
+    it('1904 redirects a weapon attack back to the mage rather than the weapon', () => {
+        const base = setupState('creatureAction');
+        const zone = base.core.players['0'].mageZoneId;
+        const weapon = { ...makeCreature('reversal-weapon', '0', zone, '奥术击打：快速近战 4 骰，以太，法力流失+1'), kind: 'equipment' as const, sourceSpellCardId: 3704, anchoredToPlayerId: '0' };
+        const defender = makeCreature('weapon-defender', '1', zone);
+        const response = makeHiddenResponse('weapon-reversal', '1', zone, defender.id, 1904);
+        const core = [weapon, defender, response].reduce(addObject, base.core);
+        const attack = runCommand({ ...base, core }, { type: MAGE_WARS_COMMANDS.DECLARE_EQUIPMENT_ATTACK, playerId: '0', payload: { equipmentObjectId: weapon.id, attackProfileId: 'attack-0', targetObjectId: defender.id } });
+        expect(attack.success, attack.error).toBe(true);
+        const resolved = runCommand(attack.state, responseCommand(attack.state));
+        expect(resolved.success, resolved.error).toBe(true);
+        expect(resolved.state.core.players['0'].damage).toBeGreaterThan(0);
+        expect(resolved.state.core.objects[weapon.id].damage).toBe(0);
+    });
+
     it('1904 pays its reveal cost before reversing an attack', () => {
         const base = setupState('creatureAction');
         const attacker = makeCreature('reversal-ring-attacker', '0', ARENA_ZONE_IDS.A2);
@@ -1251,5 +1266,153 @@ describe('mage-wars enchantment response windows', () => {
         expect(resolved.state.core.objects[response.id]).toBeUndefined();
         expect(resolved.state.core.objects[attacker.id]?.damage).toBe(0);
         expect(resolved.state.core.objects[defender.id]?.damage).toBe(2);
+    });
+
+    it('1904 reverses a creature attack against a mage back onto the attacking creature', () => {
+        let state = setupState('creatureAction');
+        const zone = state.core.players['1'].mageZoneId;
+        const attacker = makeCreature('mage-target-attacker', '0', zone);
+        const response = makeHiddenResponse(
+            'mage-defender-reversal',
+            '1',
+            zone,
+            undefined,
+            1904,
+            '1',
+        );
+        state = {
+            ...state,
+            core: {
+                ...addObject(addObject(state.core, attacker), response),
+                players: {
+                    ...state.core.players,
+                    '1': { ...state.core.players['1'], mana: 10 },
+                },
+            },
+        };
+
+        const blocked = runCommand(state, {
+            type: MAGE_WARS_COMMANDS.DECLARE_OBJECT_ATTACK,
+            playerId: '0',
+            payload: {
+                attackerObjectId: attacker.id,
+                attackProfileId: 'attack-0',
+                targetPlayerId: '1',
+            },
+        });
+        expect(blocked.success).toBe(true);
+        const resolved = runCommand(blocked.state, responseCommand(blocked.state));
+
+        expect(resolved.success).toBe(true);
+        expect(resolved.events).toEqual(expect.arrayContaining([
+            expect.objectContaining({
+                type: MAGE_WARS_EVENTS.ATTACK_REVERSED,
+                payload: expect.objectContaining({
+                    attackerObjectId: attacker.id,
+                    defenderPlayerId: '1',
+                    reversed: true,
+                }),
+            }),
+        ]));
+        expect(resolved.state.core.players['1'].mana).toBe(5);
+        expect(resolved.state.core.players['1'].damage).toBe(0);
+        expect(resolved.state.core.objects[attacker.id].damage).toBe(2);
+        expect(resolved.state.core.objects[response.id]).toBeUndefined();
+    });
+
+    it('1904 reverses a mage basic attack back onto the attacking mage and preserves defender readiness', () => {
+        let state = setupState('creatureAction');
+        const zone = state.core.players['1'].mageZoneId;
+        const response = makeHiddenResponse(
+            'mage-basic-reversal',
+            '1',
+            zone,
+            undefined,
+            1904,
+            '1',
+        );
+        state = {
+            ...state,
+            core: {
+                ...addObject(state.core, response),
+                players: {
+                    ...state.core.players,
+                    '0': { ...state.core.players['0'], mageZoneId: zone, damage: 0 },
+                    '1': { ...state.core.players['1'], mana: 10, damage: 0, actionReady: true, guarding: true },
+                },
+            },
+        };
+
+        const blocked = runCommand(state, {
+            type: MAGE_WARS_COMMANDS.DECLARE_ATTACK,
+            playerId: '0',
+            payload: { targetPlayerId: '1' },
+        });
+        expect(blocked.success).toBe(true);
+        const resolved = runCommand(blocked.state, responseCommand(blocked.state));
+
+        expect(resolved.success).toBe(true);
+        expect(resolved.events).toEqual(expect.arrayContaining([
+            expect.objectContaining({
+                type: MAGE_WARS_EVENTS.ATTACK_REVERSED,
+                payload: expect.objectContaining({
+                    attackerPlayerId: '0',
+                    defenderPlayerId: '1',
+                    attackProfileId: 'mage-basic-melee',
+                    reversed: true,
+                }),
+            }),
+        ]));
+        expect(resolved.state.core.players['0'].damage).toBeGreaterThan(0);
+        expect(resolved.state.core.players['0'].actionReady).toBe(false);
+        expect(resolved.state.core.players['1'].damage).toBe(0);
+        expect(resolved.state.core.players['1'].mana).toBe(5);
+        expect(resolved.state.core.players['1'].actionReady).toBe(true);
+        expect(resolved.state.core.players['1'].guarding).toBe(true);
+        expect(resolved.state.core.objects[response.id]).toBeUndefined();
+    });
+
+    it('1904 on a mage basic attack can decline payment and continue the original mage attack', () => {
+        let state = setupState('creatureAction');
+        const zone = state.core.players['1'].mageZoneId;
+        const response = makeHiddenResponse(
+            'mage-basic-reversal-decline',
+            '1',
+            zone,
+            undefined,
+            1904,
+            '1',
+        );
+        state = {
+            ...state,
+            core: {
+                ...addObject(state.core, response),
+                players: {
+                    ...state.core.players,
+                    '0': { ...state.core.players['0'], mageZoneId: zone, damage: 0 },
+                    '1': { ...state.core.players['1'], mana: 10, damage: 0 },
+                },
+            },
+        };
+
+        const blocked = runCommand(state, {
+            type: MAGE_WARS_COMMANDS.DECLARE_ATTACK,
+            playerId: '0',
+            payload: { targetPlayerId: '1' },
+        });
+        expect(blocked.success).toBe(true);
+        const resolved = runCommand(blocked.state, responseCommand(blocked.state, { optionId: 'decline-payment' }));
+
+        expect(resolved.success).toBe(true);
+        expect(resolved.events).toEqual(expect.arrayContaining([
+            expect.objectContaining({
+                type: MAGE_WARS_EVENTS.ATTACK_REVERSED,
+                payload: expect.objectContaining({ reversed: false }),
+            }),
+        ]));
+        expect(resolved.state.core.players['1'].mana).toBe(10);
+        expect(resolved.state.core.players['1'].damage).toBeGreaterThan(0);
+        expect(resolved.state.core.players['0'].damage).toBe(0);
+        expect(resolved.state.core.objects[response.id]).toBeUndefined();
     });
 });

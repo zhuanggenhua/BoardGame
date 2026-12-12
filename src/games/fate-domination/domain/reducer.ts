@@ -1,3 +1,4 @@
+import { executeFateRinGem, reduceFateRinGem } from './rinGem';
 import { afterFateLocationResolved, fateResidualDeploymentRewards, isFateFieldAttack, fateBattlefieldSkillIds } from './battlefieldAttacks';
 import { canPayFateMana, changeFateMana, hasInfiniteFateMana } from './mana';
 import { BLACK_MUD_SOURCE } from './blackMudChoice';
@@ -15,6 +16,7 @@ import type { RandomFn, MatchState } from '../../../engine/types';
 import { FATE_MASTER_BY_ID, FATE_SERVANT_BY_ID } from '../data';
 import { FATE_BATTLE_LOCATION_ORDER } from './types';
 import type { BattleResult, FateDominationCommand, FateDominationCore, FateDominationEvent, LocationId, PlayerState } from './types';
+import { reduceFateTokiomiItem, reduceFateGrimoireStep } from './tokiomiItems';
 import { resolveFateMovement } from './movement';
 import { executeFateAbility, resolveFatePlayerAbility } from './abilityRegistry';
 import { fateCopyCandidates, hasLancelotPassiveNoExternalReveal } from './copyEffects';
@@ -63,6 +65,12 @@ export function execute(state: MatchState<FateDominationCore>, command: FateDomi
     const core = state.core;
     const meta = eventMeta(command);
     switch (command.type) {
+        case 'USE_RIN_GEM': return executeFateRinGem(core, command, random, meta);
+        case 'USE_TOKIOMI_ITEM': {
+            const owner=core.players[command.payload.ownerId];
+            const manaLost=command.payload.item==='gem' ? owner.mana-changeFateMana(owner,-1).mana : undefined;
+            return [{type:'FATE_TOKIOMI_ITEM_USED',payload:{...command.payload,playerId:command.playerId,round:core.round,...(manaLost !== undefined ? {manaLost} : {})},...meta}];
+        }
         case 'USE_COMMAND_SPELL': {
             const player = core.players[command.playerId];
             const events: FateDominationEvent[] = [{ type: 'COMMAND_SPELL_USED', payload: { playerId: player.id, effect: command.payload.effect, ...(command.payload.effect === 'mana' ? { manaGained: changeFateMana(player, FATE_MANA_PER_COMMAND_SPELL).mana - player.mana } : {}) }, ...meta }];
@@ -87,7 +95,7 @@ export function execute(state: MatchState<FateDominationCore>, command: FateDomi
             const deploymentSlot = command.payload.deploymentSlot === undefined ? nextFateDeploymentSlot(core, locationId) : command.payload.deploymentSlot;
             const player = core.players[command.playerId];
             const masterId = player.masterId;
-            const printedGain = locationId !== 'workshop' ? 0 : masterId === 'm_ryuunosuke' ? 0
+            const printedGain = locationId === 'miyama' && masterId === 'm_shinji' ? 1 : locationId !== 'workshop' ? 0 : masterId === 'm_ryuunosuke' ? 0
                 : fateDeploymentManaGain(locationId, deploymentSlot) + (masterId === 'm_kariya' ? 2 : 0);
             const manaGain = Math.max(0, changeFateMana(player, printedGain).mana - player.mana);
             return [{ type: 'MASTER_DEPLOYED', payload: { playerId: command.playerId, locationId, deploymentSlot, manaGain }, ...meta }];
@@ -107,7 +115,7 @@ export function execute(state: MatchState<FateDominationCore>, command: FateDomi
                 ? [pass] : [...fatePreBattleDefeatEvents(core, meta), pass];
         }
         case 'PLAY_SKILL': {
-            if(command.payload.playMercury) return [{type:'FATE_MERCURY_PLAYED',payload:{playerId:command.playerId,cardId:command.payload.skillId,manaSpent:hasInfiniteFateMana(core.players[command.playerId])?0:2},...meta}];
+            if(command.payload.playMercury) return [{type:'FATE_MERCURY_PLAYED',payload:{playerId:command.playerId,cardId:command.payload.skillId,manaSpent:hasInfiniteFateMana(core.players[command.playerId])?0:core.players[command.playerId].tokiomiGemActive?1:2},...meta}];
             const skill = resolveFateAbilitySource(core.players[command.playerId],command.payload.skillId, normalizeFateRuleState(core.ruleState).copies)!.skill;
             const definition = resolveFatePlayerAbility(core,command.playerId,skill.id);
             if (!definition) {
@@ -213,7 +221,7 @@ export function execute(state: MatchState<FateDominationCore>, command: FateDomi
             const faceDownIds=[...(player.selectedFaceDownIds??[])];
             return [{type:'ATTACKS_CONFIRMED',payload:{playerId:player.id,cardIds,faceDownIds,
                 revealHand:['miyama','shinto'].includes(player.locationId??'')&&cardIds.every(id=>faceDownIds.includes(id)),
-                power:calculateFatePower(attackCore,player.id,cardIds),manaSpent:selectedFateAttackCost(player,core.round),
+                power:calculateFatePower(attackCore,player.id,cardIds),manaSpent:selectedFateAttackCost(player,core.round), ...(command.payload.removeBurn ? { removeBurn: true } : {}),
             },...meta}];
         }
         case 'INSPECT_CARD': return [{ type: 'CARD_INSPECTED', payload: { playerId: command.playerId, cardId: command.payload.cardId }, ...meta }];
@@ -228,6 +236,7 @@ export function execute(state: MatchState<FateDominationCore>, command: FateDomi
                 type: 'LOCATION_RESOLVED',
                 payload: {
                     locationId, results, noblePlayerIds, round: core.round, frameId: core.battleResolution?.frameId,
+                    shinjiSealLosses: results.filter(result => result.status === 'deferred' && core.players[result.playerId].masterId === 'm_shinji' && core.players[result.playerId].commandSpells > 0).map(result => result.playerId),
                     snapshot: buildFatePublicLocationSnapshot(core, locationId, results),
                 },
                 ...meta,
@@ -238,7 +247,7 @@ export function execute(state: MatchState<FateDominationCore>, command: FateDomi
                 : core.resolvedLocations.length + 1;
             const battleLocationCount = core.battleResolution?.locationIds.length ?? FATE_BATTLE_LOCATION_ORDER.length;
             if (resolvedCount < battleLocationCount) return events;
-            return [...events,...prepareFatePostBattleEvents(core,projectedResults,random,meta)];
+            return [...events,...prepareFatePostBattleEvents(events.reduce(reduce, core),projectedResults,random,meta)];
         }
         case 'ADVANCE_PHASE': {
             const events: FateDominationEvent[] = [];
@@ -298,6 +307,7 @@ export function execute(state: MatchState<FateDominationCore>, command: FateDomi
                                 locationId,
                                 results,
                                 noblePlayerIds,
+                                shinjiSealLosses: results.filter(result => result.status === 'deferred' && core.players[result.playerId].masterId === 'm_shinji' && core.players[result.playerId].commandSpells > 0).map(result => result.playerId),
                                 round: core.round,
                                 frameId,
                                 snapshot: buildFatePublicLocationSnapshot(core, locationId, results),
@@ -306,7 +316,7 @@ export function execute(state: MatchState<FateDominationCore>, command: FateDomi
                         });
                     }
                     const battleCore: FateDominationCore = {
-                        ...core,
+                        ...locationEvents.reduce(reduce, core),
                         battleResolution: {
                             frameId,
                             round: core.round,
@@ -342,6 +352,18 @@ export function execute(state: MatchState<FateDominationCore>, command: FateDomi
 
 export function reduce(state: FateDominationCore, event: FateDominationEvent): FateDominationCore {
     switch (event.type) {
+        case 'FATE_RIN_GEM_USED': return reduceFateRinGem(state, event);
+        case 'FATE_RIN_SEAL_SETTLED': {
+            const player = state.players[event.payload.playerId];
+            return { ...state, players: { ...state.players, [player.id]: { ...player, ...changeFateMana(player, -event.payload.manaLost), commandSpells: Math.max(0, player.commandSpells - event.payload.sealLost), rinManaSealDebt: 0 } } };
+        }
+        case 'FATE_TOKIOMI_ITEM_USED': return reduceFateTokiomiItem(state, event);
+        case 'FATE_TOKIOMI_GRIMOIRE_STEP': return reduceFateGrimoireStep(state, event);
+        case 'FATE_FIREBALL_RESOLVED': {
+            const players = { ...state.players };
+            for (const id of event.payload.targetPlayerIds) players[id] = { ...players[id], burnMarkers: (players[id].burnMarkers ?? 0) + 1 };
+            return { ...state, players };
+        }
         case 'COMMAND_SPELL_USED': {
             const player = state.players[event.payload.playerId];
             const commandSpells = Math.max(0, player.commandSpells - 1);
@@ -355,6 +377,7 @@ export function reduce(state: FateDominationCore, event: FateDominationEvent): F
             return { ...state, players: { ...state.players, [player.id]: {
                 ...player,
                 commandSpells,
+                ...(player.masterId === 'm_rin' && state.round === 1 ? { rinFirstRoundSealUsed: true, rinManaSealDebt: (player.rinManaSealDebt ?? 0) + (event.payload.effect === 'mana' && (event.payload.manaGained ?? 0) > 0 ? 4 : 0) } : {}),
                 ...changeFateMana(player, player.masterId === 'm_zouken' && event.payload.effect === 'copy'
                     ? -FATE_MANA_PER_COMMAND_SPELL : event.payload.effect === 'mana' ? FATE_MANA_PER_COMMAND_SPELL : 0),
                 isRevealed: player.isRevealed || releasesLancelotName,
@@ -383,6 +406,7 @@ export function reduce(state: FateDominationCore, event: FateDominationEvent): F
                             ? { ...player.manualIdentitySelection, masterId: true } : player.manualIdentitySelection,
                         mana: capFateMana(master.id, (master.initMana ?? 4) + state.situation.printedMana),
                         manaGainedThisRound: master.id === 'm_zouken' ? capFateMana(master.id, (master.initMana ?? 4) + state.situation.printedMana) - (master.initMana ?? 4) : undefined,
+                        rinGems: master.id === 'm_rin' ? 10 : undefined, rinGemUses: undefined, rinFirstRoundSealUsed: undefined, rinManaSealDebt: undefined,
                         blackMudActive: undefined,
                         corruptedGrailActive: undefined,
                         commandSpells: master.initialCommandSpells ?? 3,
@@ -485,7 +509,7 @@ export function reduce(state: FateDominationCore, event: FateDominationEvent): F
             const claim = claimBattlefieldTerrain && (to === 'miyama' || to === 'shinto');
             const players = { ...state.players, [playerId]: {
                 ...player, locationId: to, deploymentSlot: claim ? 0 : null, secondaryDeploymentSlot: claim ? 1 : undefined,
-                normalMoveCompleted: player.normalMoveCompleted || mode === 'normal', ...changeFateMana(player, -manaSpent),
+                normalMoveCompleted: player.normalMoveCompleted || mode === 'normal', ...changeFateMana(player, -manaSpent + (event.payload.shinjiManaGain ?? 0)),
             } };
             if (claim) {
                 for (const id of destination.playerIds) {
@@ -831,7 +855,7 @@ export function reduce(state: FateDominationCore, event: FateDominationEvent): F
             const skills=event.payload.cardIds.filter(id=>resolveFateAttack(player,id)?.kind==='skill');
             const revealsName=!hasLancelotPassiveNoExternalReveal(player) && skills.some(id=>player.skills.find(skill=>skill.id===id)?.desc?.includes('【真名解放】'));
             const playedPiercingSpear = skills.some(id => id.split(':')[0] === 'sc_cu_1');
-            const updatedPlayer = { ...player, ...changeFateMana(player, -event.payload.manaSpent), selectedAttackIds: [], selectedFaceDownIds: [],
+            const updatedPlayer = { ...player, ...changeFateMana(player, -event.payload.manaSpent), ...(event.payload.removeBurn ? { burnMarkers: Math.max(0, (player.burnMarkers ?? 0) - 1) } : {}), selectedAttackIds: [], selectedFaceDownIds: [],
                 ...(hasFateSpecialAttack(player, event.payload.cardIds, event.payload.faceDownIds) && { playedSpecialAttackThisRound: true }),
                 ...(event.payload.cardIds.some(id => !(event.payload.faceDownIds ?? []).includes(id))
                     ? { playedFaceUpAttackThisRound: true }
@@ -865,6 +889,10 @@ export function reduce(state: FateDominationCore, event: FateDominationEvent): F
             const players = { ...state.players };
             for (const result of event.payload.results) {
                 if (result.status === 'representative-win') players[result.playerId] = activateFateArtOfDeath(players[result.playerId]);
+                if (result.status === 'deferred' && players[result.playerId].masterId === 'm_shinji') {
+                    const player = players[result.playerId];
+                    players[result.playerId] = { ...player, commandSpells: Math.max(0, player.commandSpells - 1) };
+                }
             }
             return {
                 ...state,

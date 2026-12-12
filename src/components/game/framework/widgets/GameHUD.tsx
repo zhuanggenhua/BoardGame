@@ -433,12 +433,16 @@ export const GameHUD = ({
                 ) : (
                     <div className="flex flex-col gap-2">
                         {actionLogRows.map((row) => (
-                            <div key={row.id} className="rounded-lg border border-[#d3ccba] bg-[#f4f1eb] px-3 py-2.5" data-testid="hud-action-log-row">
-                                <div className="flex flex-col gap-1 text-[10px] text-[#6f6253] sm:flex-row sm:items-center sm:justify-between" data-testid="hud-action-log-meta">
-                                    <span className="font-mono leading-none">{row.timeLabel}</span>
-                                    <span className="font-semibold leading-tight text-[#625647] break-words sm:max-w-[10rem] sm:text-right">{row.playerLabel}</span>
-                                </div>
-                                <div className="mt-1.5 break-words text-xs leading-relaxed text-[#433422]">
+                            <div key={row.id} className={_gameId === 'fate-domination' ? 'border-b border-[#d3ccba] px-2 py-2 break-words text-sm leading-relaxed text-[#433422]' : 'rounded-lg border border-[#d3ccba] bg-[#f4f1eb] px-3 py-2.5'} data-testid="hud-action-log-row">
+                                {_gameId === 'fate-domination' ? (
+                                    <span className="mr-1.5 font-bold text-[#795023]" data-testid="hud-action-log-meta">{row.playerLabel}</span>
+                                ) : (
+                                    <div className="flex flex-col gap-1 text-[10px] text-[#6f6253] sm:flex-row sm:items-center sm:justify-between" data-testid="hud-action-log-meta">
+                                        <span className="font-mono leading-none">{row.timeLabel}</span>
+                                        <span className="font-semibold leading-tight text-[#625647] break-words sm:max-w-[10rem] sm:text-right">{row.playerLabel}</span>
+                                    </div>
+                                )}
+                                <span className={_gameId === 'fate-domination' ? '' : 'mt-1.5 block break-words text-xs leading-relaxed text-[#433422]'}>
                                     <ActionLogSegments
                                         segments={row.segments}
                                         locale={locale}
@@ -447,7 +451,7 @@ export const GameHUD = ({
                                         getCardPreviewRef={getCardPreviewRef}
                                         cardPreviewMaxDim={cardPreviewMaxDim}
                                     />
-                                </div>
+                                </span>
                             </div>
                         ))}
                     </div>

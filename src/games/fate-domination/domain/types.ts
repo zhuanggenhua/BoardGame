@@ -15,6 +15,8 @@ export const FATE_DOMINATION_COMMANDS = {
     RESOLVE_LOCATION: 'RESOLVE_LOCATION',
     PLAY_SKILL: 'PLAY_SKILL',
     USE_COMMAND_SPELL: 'USE_COMMAND_SPELL',
+    USE_TOKIOMI_ITEM: 'USE_TOKIOMI_ITEM',
+    USE_RIN_GEM: 'USE_RIN_GEM',
 } as const;
 
 export type FateDominationCommandType = typeof FATE_DOMINATION_COMMANDS[keyof typeof FATE_DOMINATION_COMMANDS];
@@ -126,6 +128,13 @@ export interface PlayerState {
     corruptedGrailActive?: boolean;
     victoryPoints: number;
     commandSpells: number;
+    burnMarkers?: number;
+    shinjiBookUsed?: boolean;
+    tokiomiGemActive?: boolean;
+    rinGems?: number;
+    rinGemUses?: Partial<Record<'mana' | 'gandr' | 'redraw', number>>;
+    rinFirstRoundSealUsed?: boolean;
+    rinManaSealDebt?: number;
     hand: CardInstance[];
     selectedAttackIds: string[];
     selectedFaceDownIds: string[];
@@ -245,6 +254,8 @@ export interface FateGameResult extends GameOverResult {
 }
 
 export interface FateDominationCore {
+    /** 道具使用事实按回合轮次清理；道具身份和使用者均为公开信息。 */
+    tokiomiItems?: Record<PlayerId, Partial<Record<FateTokiomiItem, PlayerId>>>;
     /** Public transport projection: hidden zones expose counts, never card identities. */
     publicView?: { shintoEventCount: number; canViewHiddenShinto?: boolean };
     gameId: 'fate-domination';
@@ -294,6 +305,7 @@ export type ConfirmAttackCommand = Command<'CONFIRM_ATTACK', {
     cardIds?: string[];
     faceDownIds?: string[];
     round?: number;
+    removeBurn?: boolean;
 }>;
 export type InspectCardCommand = Command<'INSPECT_CARD', { cardId: string }>;
 export type AdvancePhaseCommand = Command<'ADVANCE_PHASE', { identities?: { masterId: string; servantId: string } }>;
@@ -303,8 +315,13 @@ export type ResolveLocationCommand = Command<'RESOLVE_LOCATION', { locationId: L
 export type PlaySkillCommand = Command<'PLAY_SKILL', { skillId: string; targetPlayerId?: PlayerId; targetLocationId?: LocationId; targetCardId?: string; replacementCardId?: string; playMercury?: boolean; amount?: number }>;
 
 export type UseCommandSpellCommand = Command<'USE_COMMAND_SPELL', { effect: 'mana' | 'battle' | 'move'; targetLocationId?: LocationId }>;
+export type FateTokiomiItem = 'mercury-sword' | 'grimoire' | 'gem' | 'mana-meter';
+export type UseRinGemCommand = Command<'USE_RIN_GEM', { option: 'mana' | 'gandr' | 'redraw'; cardIds?: string[] }>;
+export type UseTokiomiItemCommand = Command<'USE_TOKIOMI_ITEM', { ownerId: PlayerId; item: FateTokiomiItem; cardId?: string; deploymentSlot?: number }>;
 
 export type FateDominationCommand =
+    | UseTokiomiItemCommand
+    | UseRinGemCommand
     | UseCommandSpellCommand
     | SelectMasterCommand
     | SelectServantCommand
@@ -321,6 +338,8 @@ export type FateDominationCommand =
     
 
 export type FateDominationCommandMap = {
+    USE_TOKIOMI_ITEM: UseTokiomiItemCommand['payload'];
+    USE_RIN_GEM: UseRinGemCommand['payload'];
     SELECT_MASTER: SelectMasterCommand['payload'];
     SELECT_SERVANT: SelectServantCommand['payload'];
     DEPLOY_MASTER: DeployMasterCommand['payload'];
@@ -340,7 +359,7 @@ export type ServantSelectedEvent = GameEvent<'SERVANT_SELECTED', { playerId: Pla
 export type InitialAttackHandDealtEvent = GameEvent<'INITIAL_ATTACK_HAND_DEALT', { playerId: PlayerId; deck: CardInstance[]; mercuryDeck?: CardInstance[] }>;
 export type MasterDeployedEvent = GameEvent<'MASTER_DEPLOYED', { playerId: PlayerId; locationId: LocationId; manaGain: number; deploymentSlot:number|null }>;
 export type AttackCardSelectedEvent = GameEvent<'ATTACK_CARD_SELECTED', { playerId: PlayerId; cardId: string; selected: boolean; faceDown?: boolean }>;
-export type AttacksConfirmedEvent = GameEvent<'ATTACKS_CONFIRMED', { playerId: PlayerId; cardIds: string[]; power: number; manaSpent: number; faceDownIds?: string[]; revealHand?: boolean }>;
+export type AttacksConfirmedEvent = GameEvent<'ATTACKS_CONFIRMED', { playerId: PlayerId; cardIds: string[]; power: number; manaSpent: number; faceDownIds?: string[]; revealHand?: boolean; removeBurn?: boolean }>;
 export type CardInspectedEvent = GameEvent<'CARD_INSPECTED', { playerId: PlayerId; cardId: string }>;
 export type PhasePlayerFinishedEvent = GameEvent<'FATE_PHASE_PLAYER_FINISHED', { playerId: PlayerId; nextPlayerId: PlayerId }>;
 export type PhaseAdvancedEvent = GameEvent<'PHASE_ADVANCED', { phase: FatePhase; round: number; currentPlayerId: PlayerId }>;
@@ -355,6 +374,7 @@ export type BattleResolvedEvent = GameEvent<'BATTLE_RESOLVED', {
     scoreChanges?: Record<PlayerId, FateBattleScoreChange>;
     rankingPlayerIds?: PlayerId[];
     sakuraActivations?: Array<{ playerId: PlayerId; blackMud: boolean; corruptedGrail: boolean }>;
+    shinjiReplacements?: Array<{ playerId: PlayerId; servantId?: string; deck?: CardInstance[]; sakura?: true }>;
     gameResult?: FateGameResult;
     recycledAttackDecks?: Record<PlayerId, CardInstance[]>;
     recycledEventDeck?: EventCardDefinition[];
@@ -372,6 +392,7 @@ export type PlayerMovedEvent = GameEvent<'PLAYER_MOVED', {
     path: LocationId[];
     mode: MovementMode;
     manaSpent: number;
+    shinjiManaGain?: number;
     claimBattlefieldTerrain?: true;
     abilityId?: string;
     context?: {
@@ -385,6 +406,7 @@ export type ActionPassedEvent = GameEvent<'ACTION_PASSED', { playerId: PlayerId;
 export type LocationResolvedEvent = GameEvent<'LOCATION_RESOLVED', {
     locationId: LocationId;
     results: BattleResult[];
+    shinjiSealLosses?: PlayerId[];
     noblePlayerIds?: PlayerId[];
     /** 旧回放可能缺少战区快照。 */
     round?: number;
@@ -464,6 +486,11 @@ export type FatePlayerEliminatedEvent = GameEvent<'FATE_PLAYER_ELIMINATED', {
 export type CommandSpellUsedEvent = GameEvent<'COMMAND_SPELL_USED', { playerId: PlayerId; effect: 'mana' | 'battle' | 'move' | 'copy'; manaGained?: number }>;
 
 export type FateDominationEvent =
+    | GameEvent<'FATE_RIN_GEM_USED', { playerId: PlayerId; option: 'mana' | 'gandr' | 'redraw'; cardIds?: string[]; shotId?: string; manaGained?: number }>
+    | GameEvent<'FATE_RIN_SEAL_SETTLED', { playerId: PlayerId; manaLost: number; sealLost: number }>
+    | GameEvent<'FATE_TOKIOMI_ITEM_USED', UseTokiomiItemCommand['payload'] & { playerId: PlayerId; round: number; manaLost?: number }>
+    | GameEvent<'FATE_TOKIOMI_GRIMOIRE_STEP', { playerId: PlayerId; ownerId: PlayerId; round: number; stage: 'discard' | 'search' | 'owner-discard'; cardIds: string[] }>
+    | GameEvent<'FATE_FIREBALL_RESOLVED', { playerId: PlayerId; targetPlayerIds: PlayerId[] }>
     | GameEvent<'FATE_COLLAPSE_REVEALED', { playerId: PlayerId; card?: { id: string; name: string; assetPath: string; attack: boolean } }>
     | GameEvent<'FATE_BATTLEFIELD_ATTACK_DECIDED', FateBattlefieldAttack & { placed: boolean }>
     | FateInvestigationViewedEvent

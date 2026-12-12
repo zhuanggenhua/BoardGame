@@ -89,6 +89,15 @@ it('首轮局势魔力在初始值之后发放，切换御主不会漏发或重�
     expect(state.core.players['0'].commandSpells).toBe(3);
     expect(state.core.players['0'].mana).toBe((regular.initMana ?? 4) + bonus);
 });
+it('士郎的初始魔力为二，首轮准备额外获得局势魔力', () => {
+    let state = adapter.setup(['0', '1', '2']);
+    const bonus = state.core.situation.printedMana;
+    const result = adapter.execute(state, { type: 'SELECT_MASTER', playerId: '0', payload: { masterId: 'm_shirou_emiya' } });
+    expect(result.events.some(event => event.type === 'MASTER_SELECTED')).toBe(true);
+    state = result.state;
+    expect(FATE_MASTER_BY_ID.m_shirou_emiya.initMana).toBe(2);
+    expect(state.core.players['0'].mana).toBe(2 + bonus);
+});
 it('后续准备和部署分别遵守脏砚 16 与普通御主 12 魔力上限', () => {
     let state = adapter.setup(['0', '1', '2']);
     state = adapter.execute(state, { type: 'SELECT_MASTER', playerId: '0', payload: { masterId: 'm_zouken' } }).state;

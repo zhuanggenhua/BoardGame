@@ -28,7 +28,6 @@
   - 如果线上返回 `401 缺少登录凭证`，说明问题是“没有正式写凭证”，不是接口不存在。
   - `closed` 时应同时提交 `closedReason`（关闭理由）。
   - `resolved` 时应同时提交 `resolvedMethod`（解决方式）。
-  - `closedReason/resolvedMethod` 是正式收口记录的一部分，默认应直接写到线上真实反馈记录，不要只停在本地分诊板。
 
 ## 备注
 

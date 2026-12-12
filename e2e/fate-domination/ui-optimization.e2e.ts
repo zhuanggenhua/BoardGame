@@ -17,7 +17,7 @@ test.afterEach(async ({ context }) => {
 const REQ_COPY = '前哨阶段按钮显示结束前哨阶段';
 const REQ_SEAT = '敌方行动席位等高不拉伸且金边与行动中徽章醒目';
 const REQ_SEPARATION = '顶部状态提示与右下动作按钮各自使用固定位置';
-const REQ_ACTION_LOG = '操作日志过滤查看卡牌噪音并完整显示出牌战力与战果计算明细';
+const REQ_ACTION_LOG = '操作日志记录玩家操作并过滤自动结算流水';
 
 function prepare(
     state: FateState,
@@ -383,9 +383,8 @@ test('Fate UI 专项优化全证据：文案、等高行动指示、顶部提示
     expect(panelText).not.toContain('选择御主');
     expect(panelText).not.toContain('召唤从者');
     expect(panelText).toContain('出牌');
-    expect(panelText).toContain('战力');
-    expect(panelText).toContain('战果');
-    await captureStep('11-操作日志-出牌战力与战果计算明细.png', 'action-log-panel', '完成出牌与战场结算后打开 HUD 操作日志检查战力、战果明细与去噪效果', '操作日志面板清晰展示出牌、战力构成、战场与回合战果计算明细，且无看牌流水噪音', 'panel', [REQ_ACTION_LOG], b11, r11.read);
+    expect(panelText).not.toContain('战果：原有');
+    await captureStep('11-操作日志-玩家出牌.png', 'action-log-panel', '完成出牌与战场结算后查看操作日志', '操作日志记录出牌，不显示看牌和自动战果汇总', 'panel', [REQ_ACTION_LOG], b11, r11.read);
 
     const identity = await captureEvidenceSourceIdentity(page, 'fate-domination');
     await writeFile(path.join(run.stagingDir, 'source-identity.json'), JSON.stringify(identity, null, 2));

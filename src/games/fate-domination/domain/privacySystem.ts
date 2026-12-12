@@ -8,6 +8,9 @@ import { projectFateLogEntry } from '../actionLog';
 export function projectFateEvent(event:GameEvent,core:FateDominationCore,viewerId:string):GameEvent {
  const payload={...(event.payload as Record<string,unknown>)};
  for(const key of ['deck','mercuryDeck','discard','eventDraw','recycledAttackDecks','recycledEventDeck'])delete payload[key];
+ if (Array.isArray(payload.shinjiReplacements)) payload.shinjiReplacements = payload.shinjiReplacements.map(item => {
+  const { deck: _deck, ...visible } = item as Record<string, unknown>; return visible;
+ });
  const owner=payload.playerId===viewerId;
  if(event.type==='FATE_CARDS_DRAWN'&&!owner)delete payload.drawn;
  if(event.type==='FATE_MERCURY_DRAWN'&&!owner)delete payload.drawn;
@@ -23,6 +26,9 @@ export function projectFateEvent(event:GameEvent,core:FateDominationCore,viewerI
  if(event.type==='FATE_CHARIOT_DRAWN'&&!owner)delete payload.offered;
  if(event.type==='FATE_INVESTIGATION_VIEWED'&&!owner)delete payload.offered;
  if(event.type==='FATE_INVESTIGATION_RESOLVED'&&!owner && payload.targetPlayerId!==viewerId)delete payload.cardId;
+ if(event.type==='FATE_RIN_GEM_USED'&&!owner)delete payload.cardIds;
+ if(event.type==='FATE_TOKIOMI_ITEM_USED'&&!owner)delete payload.cardId;
+ if(event.type==='FATE_TOKIOMI_GRIMOIRE_STEP' && (payload.stage==='owner-discard' ? payload.ownerId!==viewerId : !owner))delete payload.cardIds;
  if(event.type==='SERVANT_SELECTED'&&!owner&&!core.players[String(payload.playerId)]?.isRevealed)delete payload.servantId;
  if(event.type==='ATTACK_CARD_SELECTED'&&!owner)delete payload.cardId;
  if(event.type==='CARD_INSPECTED'&&!owner && payload.cardId!==core.situation.id && payload.cardId!==core.miyamaEvent.id)delete payload.cardId;
@@ -41,7 +47,7 @@ export function createFatePrivacySystem():EngineSystem<FateDominationCore>{
  return {id:'fate-private-view',name:'Fate 隐藏信息投影',priority:100,
   playerView:(state,viewerId)=>({
    eventStream:{...state.sys.eventStream,entries:state.sys.eventStream.entries.map(entry=>({...entry,event:projectFateEvent(entry.event,state.core,viewerId)}))},
-   actionLog:{...state.sys.actionLog,entries:state.sys.actionLog.entries.map(entry=>projectFateLogEntry(entry,state.core,viewerId))},
+   actionLog:{...state.sys.actionLog,entries:state.sys.actionLog.entries.flatMap(entry=>{const visible=projectFateLogEntry(entry,state.core,viewerId);return visible?[visible]:[];})},
    undo:{...state.sys.undo,snapshots:[],snapshotCursors:[],restoredRandomCursor:undefined,snapshotCount:state.sys.undo.snapshots.length},
    refereeTrace:undefined,
    ...(viewerId===SPECTATOR_PLAYER_ID?{interaction:{queue:[],isBlocked:Boolean(state.sys.interaction.current)}}:{}),

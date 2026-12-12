@@ -99,5 +99,5 @@ it('回合末实际淘汰宿敌时记录四点战果与崩坏', () => {
         { type: 'ADVANCE_PHASE', playerId: '4', payload: {} }, random, ids);
     expect(result.success, String(result.error)).toBe(true);
     expect(result.state.core.players['0']).toMatchObject({ victoryPoints: 14, collapseActive: true });
-    expect(result.state.sys.actionLog.entries.some(entry => entry.actorId === '0' && entry.segments.some(segment => segment.type === 'i18n' && segment.key === 'log.collapseActivated'))).toBe(true);
+    expect(result.state.sys.actionLog.entries.some(entry => entry.actorId === '0' && entry.segments.some(segment => segment.type === 'i18n' && segment.key === 'log.collapseActivated'))).toBe(false);
 });

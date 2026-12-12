@@ -49,6 +49,7 @@ export function FateSelfDock({core, playerId, name, sealEnabled, pileInfo, draft
                     {!hasInfiniteFateMana(view.player) && draftManaCost > 0 && <small>{t('ui.selfDock.manaDraft', { cost: draftManaCost })}</small>}
                 </span>
                 <span>{t('ui.selfDock.victoryPoints')} <b>{view.player.victoryPoints}</b></span>
+                {(view.player.burnMarkers ?? 0) > 0 && <span>{t('ui.playerRail.burn', { count: view.player.burnMarkers })}</span>}
             </span></span>
         </button><FateMasterAbilities abilities={(view.master?.skills??[]).map(ability=>{
             const source=view.player.skills.find(skill=>skill.isMasterSkill&&skill.id.split(':')[0]===ability.id);

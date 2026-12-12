@@ -136,6 +136,7 @@ import { createAbilityRuntimeContinuation, createAbilityRuntimeSimpleChoice, cre
 import { queueImmediateExtraPlayInteractions } from './extraPlay';
 import { buildBorrowedActionReturnEvents } from './borrowedActions';
 import {
+    SMASHUP_SCORE_BASES_FRAME_ID,
     appendScoringFrameDeferredPayload,
     clearScoringSession,
     createScoringBaseRef,
@@ -2589,6 +2590,10 @@ export const smashUpFlowHooks: FlowHooks<SmashUpCore> = {
             const events: SmashUpEvent[] = [];
             let currentState = ensureScoreBasesSession(state);
 
+            if (currentState.sys.resolution?.frames.some(frame => frame.parentFrameId === SMASHUP_SCORE_BASES_FRAME_ID)) {
+                return { events: [], halt: true, updatedState: currentState } as PhaseExitResult;
+            }
+
             if (currentState.sys.flowHalted) {
                 if (currentState.sys.interaction.current) {
                     return { events: [], halt: true, updatedState: currentState } as PhaseExitResult;
@@ -3064,6 +3069,9 @@ export const smashUpFlowHooks: FlowHooks<SmashUpCore> = {
         }
 
         if (phase === 'scoreBases') {
+            if (state.sys.resolution?.frames.some(frame => frame.parentFrameId === SMASHUP_SCORE_BASES_FRAME_ID)) {
+                return undefined;
+            }
             if (getSmashUpReactionSession(state)) {
                 return undefined;
             }

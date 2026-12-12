@@ -80,9 +80,7 @@ it('已结束本席操作的对手仍可在战力结算前发动幸运，挡下�
     expect(result.success).toBe(true);
     expect(result.events).toContainEqual(expect.objectContaining({ type: 'FATE_DEFEAT_PREVENTED' }));
     expect(result.state.core.players['1'].defeatMarkers).toEqual([]);
-    expect(result.state.sys.actionLog.entries.filter(entry => entry.kind === 'FATE_DEFEAT_PREVENTED')).toEqual([
-        expect.objectContaining({ actorId: '1', segments: [expect.objectContaining({ key: 'log.battleDefeatPrevented' })] }),
-    ]);
+    expect(result.state.sys.actionLog.entries.filter(entry => entry.kind === 'FATE_DEFEAT_PREVENTED')).toEqual([]);
     expect(execute(result.state, activate).success).toBe(false);
 });
 

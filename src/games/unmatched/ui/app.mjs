@@ -115,6 +115,21 @@ els.pausePlayBtn.onclick = () => callbacks.togglePause?.();
 els.systemUndoBtn.onclick = () => callbacks.undo?.();
 // 仅保留等待播放击败表现的画面节点，不改变权威棋盘状态。
 const defeatVisuals = new Set();
+// 仅保存正在播放的表现偏移，重绘棋盘时重新应用到同一权威棋子。
+let activeMovement = null;
+function applyActiveMovement() {
+  if (!activeMovement) return;
+  const node = [...els.boardSvg.querySelectorAll('[data-fighter-id]')]
+    .find(item => item.getAttribute('data-fighter-id') === String(activeMovement.fighterId));
+  if (!node) return;
+  if (node.parentNode !== els.boardSvg) {
+    activeMovement.parent = node.parentNode;
+    activeMovement.next = node.nextSibling;
+    els.boardSvg.appendChild(node);
+    node.style.pointerEvents = 'none';
+  }
+  node.setAttribute('transform', `translate(${activeMovement.x} ${activeMovement.y})`);
+}
 const presentationQueue = createPresentationQueue(async change => {
   if (disposed) return;
   if (change.kind === 'draw') {
@@ -169,33 +184,48 @@ const presentationQueue = createPresentationQueue(async change => {
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     if (disposed) return;
   }
+  // 快照渲染会重建棋子节点，移动必须在本次渲染后取得节点。
+  if (change.kind === 'move') await new Promise(resolve => requestAnimationFrame(resolve));
   const target = change.defeatVisual?.node ?? (change.fighterId
     ? ([...els.boardSvg.querySelectorAll('[data-fighter-id]')].find(node => node.getAttribute('data-fighter-id') === String(change.fighterId)) ?? els.boardSvg)
     : change.kind === 'combat' ? els.combatClash : els.handList);
   if (!target) return;
   if (change.kind === 'combat' && change.combat && onlineSnapshot) {
+    clearTimeout(els.turnStinger._timer);
+    els.turnStinger.classList.add('hidden');
     renderCombatClash({ ...onlineSnapshot, combat: { ...change.combat, combatTiming: change.timing, combatRole: change.role ?? null } });
   }
   if (change.kind === 'move' && !change.hasSecretPassage && change.path?.length > 1 && target !== els.boardSvg) {
     const points = change.path.map(index => layout?.get(index));
     if (points.every(Boolean)) {
       const end = points.at(-1);
+      activeMovement = { fighterId: change.fighterId, x: points[0].x - end.x, y: points[0].y - end.y };
+      applyActiveMovement();
       for (let i = 1; i < points.length; i++) {
         const from = points[i - 1], to = points[i];
         await new Promise(resolve => {
           let previous, elapsed = 0;
           const tick = now => {
-            if (disposed || !target.isConnected) return resolve();
+            if (disposed) return resolve();
             if (previous != null && root.dataset.paused !== 'true') elapsed += now - previous;
             previous = now;
             const t = Math.min(1, elapsed / (1000 / 3 / playbackSpeed()));
-            target.setAttribute('transform', `translate(${from.x + (to.x - from.x) * t - end.x} ${from.y + (to.y - from.y) * t - end.y})`);
+            activeMovement.x = from.x + (to.x - from.x) * t - end.x;
+            activeMovement.y = from.y + (to.y - from.y) * t - end.y;
+            applyActiveMovement();
             if (t >= 1) resolve(); else requestAnimationFrame(tick);
           };
           requestAnimationFrame(tick);
         });
       }
-      target.removeAttribute('transform');
+      const node = [...els.boardSvg.querySelectorAll('[data-fighter-id]')]
+        .find(item => item.getAttribute('data-fighter-id') === String(change.fighterId));
+      node?.removeAttribute('transform');
+      if (node && activeMovement.parent?.isConnected) {
+        node.style.pointerEvents = '';
+        activeMovement.parent.insertBefore(node, activeMovement.next?.parentNode === activeMovement.parent ? activeMovement.next : null);
+      }
+      activeMovement = null;
     }
     return;
   }
@@ -1304,6 +1334,7 @@ function renderBoard(snap) {
     }
     svg.appendChild(g);
   }
+  applyActiveMovement();
   for (const visual of defeatVisuals) {
     liveFighterIds.add(visual.fighterId);
     svg.appendChild(visual.wrapper);
@@ -1486,6 +1517,17 @@ function renderSelfCornerHud(player, snap) {
   };
 }
 
+// 同一张战斗牌反复随快照重绘时，延续首次入场的动画进度。
+const combatRevealStarted = new Map();
+function combatCardElement(card, key, options = {}) {
+  const node = cardElement(card, { ...options, extraClass: 'combat-wing-card' });
+  const now = performance.now();
+  if (!combatRevealStarted.has(key)) combatRevealStarted.set(key, now);
+  const inner = node.querySelector('.u-card-inner');
+  if (inner) inner.style.animationDelay = `${-Math.min(333, now - combatRevealStarted.get(key))}ms`;
+  return node;
+}
+
 function renderCombatClash(snap) {
   const c = snap.combat;
   const banner = els.combatResultsBanner;
@@ -1493,6 +1535,7 @@ function renderCombatClash(snap) {
   topMessages.querySelector(':scope > .combat-timing-bar')?.remove();
   banner.classList.toggle('hidden', !c);
   if (!c) {
+    if (!presentationQueue.hasCombatOrDefeat()) combatRevealStarted.clear();
     els.combatClash.classList.add('hidden');
     els.combatClash.innerHTML = '';
     banner.replaceChildren();
@@ -1551,7 +1594,7 @@ function renderCombatClash(snap) {
   const attackSlot = document.createElement('div');
   attackSlot.className = 'combat-card-slot';
   leftWing.append(attackSlot);
-  if (c.attackCard) attackSlot.appendChild(cardElement(c.attackCard, { extraClass: 'combat-wing-card' }));
+  if (c.attackCard) attackSlot.appendChild(combatCardElement(c.attackCard, `attack:${c.attackCardId ?? c.attackCard.id}`));
   const attackerLabel = document.createElement('div');
   attackerLabel.className = 'combat-role-label attacker';
   attackerLabel.textContent = currentLocale.startsWith('zh') ? '攻击者' : 'ATTACKER';
@@ -1569,9 +1612,9 @@ function renderCombatClash(snap) {
   if (c.defenseCard) {
     const defPlayer = snap.players.find(p => p.fighters.some(f => f.id === c.defenderId));
     if (!defenseRevealed && defPlayer) {
-      defenseSlot.appendChild(cardElement(c.defenseCard, { extraClass: 'combat-wing-card', faceDownDeckId: defPlayer.deckId }));
+      defenseSlot.appendChild(combatCardElement(c.defenseCard, `defense:${c.defenseCardId ?? c.defenseCard.id}:back`, { faceDownDeckId: defPlayer.deckId }));
     } else {
-      defenseSlot.appendChild(cardElement(c.defenseCard, { extraClass: 'combat-wing-card' }));
+      defenseSlot.appendChild(combatCardElement(c.defenseCard, `defense:${c.defenseCardId ?? c.defenseCard.id}:face`));
     }
   } else {
     const emptySlot = document.createElement('div');
@@ -1937,6 +1980,9 @@ function render(snapshot = null, { preserveBoard = false } = {}) {
   if (!preserveBoard && activeCardZoom) hideCardZoom();
   let snap = snapshot ?? (isOnlineMode() ? onlineSnapshot : getMatchSnapshot(match));
   if (!snap) return;
+  // 回放期间权威快照可能已经进入下一次选择；等表现完成再开放该选择。
+  const replayingCombat = isOnlineMode() && presentationQueue.hasCombatOrDefeat();
+  if (replayingCombat) snap = { ...snap, pendingSelection: null };
   visibleCards = new Map();
   for (const player of snap.players) for (const card of [...player.hand, ...player.discard, ...player.knownHand]) visibleCards.set(card.id, card);
   for (const card of [...(snap.lastPeek?.cards ?? []), snap.combat?.attackCard, snap.combat?.defenseCard]) if (card?.id) visibleCards.set(card.id, card);
@@ -1968,8 +2014,12 @@ function render(snapshot = null, { preserveBoard = false } = {}) {
   renderSelfCornerHud(bottomPlayer, snap);
   if (preserveBoard) boardLabelUpdates.forEach(refresh => refresh());
   else renderBoard(snap);
-  renderCombatClash(snap);
-  maybeFlashTurnStinger(snap, bottomPlayer, pending);
+  // 战斗翼和时机条由队列逐事件更新，不能被领先的权威快照覆盖。
+  if (!replayingCombat) renderCombatClash(snap);
+  if (snap.combat || replayingCombat) {
+    clearTimeout(els.turnStinger._timer);
+    els.turnStinger.classList.add('hidden');
+  } else maybeFlashTurnStinger(snap, bottomPlayer, pending);
 
   els.actionControls.innerHTML = '';
   els.actionTitle.textContent = '';
@@ -2281,6 +2331,11 @@ function render(snapshot = null, { preserveBoard = false } = {}) {
   });
 
   renderSelectionPrefab(snap, pending);
+  if (replayingCombat) {
+    els.promptBanner.classList.remove('hidden');
+    els.actionTitle.textContent = currentLocale.startsWith('zh') ? '战斗结算中' : 'Resolving combat';
+    els.actionSub.classList.add('hidden');
+  }
   renderDrawer(snap);
   renderEventStingers(snap);
   renderTutorialHighlights(snap);
@@ -2599,6 +2654,9 @@ return {
     deferGameResults = Boolean(deferResults);
     presentationQueue.enqueue(visualChanges);
     render(snapshot);
+    if (presentationQueue.hasCombatOrDefeat()) void presentationQueue.whenIdle().then(() => {
+      if (!disposed && onlineSnapshot) render(onlineSnapshot);
+    });
     if (deferResults) void presentationQueue.whenIdle().then(() => {
       if (disposed || !onlineSnapshot?.gameOver) return;
       deferGameResults = false;

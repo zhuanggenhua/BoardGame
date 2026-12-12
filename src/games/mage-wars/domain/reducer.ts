@@ -922,6 +922,7 @@ export function reduceEvent(core: MageWarsCore, event: MageWarsEvent): MageWarsC
             }));
 
         case MAGE_WARS_EVENTS.ATTACK_DECLARED:
+            if (event.payload.actionCost === 'none') return core;
             return updatePlayer(core, event.payload.attackerId, (player) => ({
                 ...player,
                 actionReady: false,
@@ -952,17 +953,20 @@ export function reduceEvent(core: MageWarsCore, event: MageWarsEvent): MageWarsC
                 event.payload.roundNumber,
             );
 
-        case MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_DECLARED:
+        case MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_DECLARED: {
+            const attackerObjectId = event.payload.attackerObjectId;
+            if (!attackerObjectId) return core;
             return recordDeathMarkAttackUse(
                 applyArenaObjectAttackActionCost(
                     core,
-                    event.payload.attackerObjectId,
+                    attackerObjectId,
                     event.payload.actionCost,
                 ),
                 event.payload.deathMarkSourceObjectIds,
-                event.payload.attackerObjectId,
+                attackerObjectId,
                 event.payload.deathMarkRoundNumber,
             );
+        }
 
         case 'DAMAGE_DEALT': {
             const damage = event.payload.actualDamage ?? event.payload.amount;

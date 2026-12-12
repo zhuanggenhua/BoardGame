@@ -85,7 +85,7 @@ export function FateIdentitySetup({ masterId, servantId, available, onInspect, o
             <section className="fd-identity-reader" aria-label={t('ui.identitySetup.currentCharacter')}>
                 <h2>{identity.name}</h2>
                 <button type="button" className="fd-identity-reader-art" aria-label={t('ui.identitySetup.enlargeCard', { name: current.name, side: back ? t('ui.identitySetup.cardBackSide') : '' })} onClick={() => onInspect(image,current.name)}>
-                    <OptimizedImage src={image} alt={current.name}/>
+                    <OptimizedImage key={image} src={image} alt={current.name}/>
                     <Maximize2 size={18} aria-hidden="true"/>
                 </button>
                 {current.backAssetPath && <button type="button" className="fd-identity-flip" onClick={() => setReading({scope,id:current.id,back:!back})}>{back ? t('ui.identitySetup.viewFront') : t('ui.identitySetup.viewBack')}</button>}
@@ -96,7 +96,7 @@ export function FateIdentitySetup({ masterId, servantId, available, onInspect, o
                     data-testid={`fate-identity-reference-${card.id}`} data-reference-kind={card.kind}
                     aria-label={t('ui.identitySetup.readCard', { name: card.name })} aria-pressed={current.id===card.id}
                     onClick={()=>setReading({scope,id:card.id,back:false})}>
-                    <OptimizedImage src={card.assetPath} alt=""/>
+                    <OptimizedImage key={card.assetPath} src={card.assetPath} alt=""/>
                     <b>{card.name}</b>
                     <span>{referenceLabels[card.kind]}</span>
                 </button>)}</div>

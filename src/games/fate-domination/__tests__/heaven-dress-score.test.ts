@@ -23,7 +23,7 @@ it.each([true, false])('天之衣在上回合同场淘汰为 %s 时结算战果'
     expect(result.success, String(result.error)).toBe(true);
     expect(result.state.core.players['0'].victoryPoints).toBe(same ? 12 : 10);
     expect(result.state.core.players['0'].heavenDressEliminated).toBe(false);
-    expect(result.state.sys.actionLog.entries.some(entry => entry.kind === 'FATE_HEAVEN_DRESS_CHECKED')).toBe(same);
+    expect(result.state.sys.actionLog.entries.some(entry => entry.kind === 'FATE_HEAVEN_DRESS_CHECKED')).toBe(false);
 });
 
 it('无人淘汰时不发放天之衣战果', () => {

@@ -2,6 +2,7 @@ import type { AttackCardDefinition } from '../domain/types';
 import { DEMO_CARDS } from './demo-data';
 
 const cardAssets: Record<string, string> = {
+    Card_YinQi: 'fate-domination/master-components/m_rin/gandr-shot',
     Card_Origin: 'fate-domination/master-components/m_kiritsugu/origin-bullet',
     Card_Volumen_Slash: 'fate-domination/master-components/m_kayneth/mercury-cleave',
     Card_Volumen_Track: 'fate-domination/master-components/m_kayneth/mercury-track',

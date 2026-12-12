@@ -303,7 +303,7 @@ export interface MageWarsArenaObjectAttackManaDrainAvailableEvent extends GameEv
         sourcePlayerId: PlayerId;
         requestedAmount: number;
         sourceAbilityId: string;
-        spellCardId: number;
+        spellCardId?: number;
         targetPlayerId?: PlayerId;
         targetObjectId?: string;
     };
@@ -317,7 +317,7 @@ export interface MageWarsArenaObjectAttackStatusEffectAvailableEvent extends Gam
         statusTokenId: StatusTokenId;
         amount: number;
         sourceAbilityId: string;
-        spellCardId: number;
+        spellCardId?: number;
         effectDieResult: number;
         deferActionEndRemoval?: boolean;
     };
@@ -352,9 +352,9 @@ export interface MageWarsSpellAttackPushAvailableEvent extends GameEvent<typeof 
 export interface MageWarsArenaObjectAttackDefeatAvailableEvent extends GameEvent<typeof MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_DEFEAT_AVAILABLE> {
     payload: {
         sourcePlayerId: PlayerId;
-        attackerObjectId: string;
+        attackerObjectId?: string;
         sourceAbilityId: string;
-        spellCardId: number;
+        spellCardId?: number;
         targetPlayerId?: PlayerId;
         targetObjectId?: string;
         targetObjectOwnerId?: PlayerId;
@@ -910,6 +910,7 @@ export interface MageWarsAttackDeclaredEvent extends GameEvent<typeof MAGE_WARS_
         diceCritical?: boolean[];
         effectDieResult?: number;
         baseDamage: number;
+        actionCost?: 'normal' | 'none';
     };
 }
 
@@ -986,7 +987,7 @@ export interface MageWarsDamageBarrierTriggeredEvent extends GameEvent<typeof MA
 export interface MageWarsArenaObjectAttackDeclaredEvent extends GameEvent<typeof MAGE_WARS_EVENTS.ARENA_OBJECT_ATTACK_DECLARED> {
     payload: {
         ownerId: PlayerId;
-        attackerObjectId: string;
+        attackerObjectId?: string;
         attackProfileId: string;
         attackName?: string;
         targetPlayerId?: PlayerId;
@@ -1145,8 +1146,10 @@ export interface MageWarsSpellRedirectedEvent extends GameEvent<typeof MAGE_WARS
 export interface MageWarsAttackReversedEvent extends GameEvent<typeof MAGE_WARS_EVENTS.ATTACK_REVERSED> {
     payload: {
         responseObjectId: string;
-        attackerObjectId: string;
-        defenderObjectId: string;
+        attackerObjectId?: string;
+        attackerPlayerId?: PlayerId;
+        defenderObjectId?: string;
+        defenderPlayerId?: PlayerId;
         attackProfileId: string;
         unavoidable: boolean;
         reversed: boolean;

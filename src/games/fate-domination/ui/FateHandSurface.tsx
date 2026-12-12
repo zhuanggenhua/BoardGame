@@ -60,6 +60,20 @@ interface Props {
     onInspect: (assetPath: string, name: string, pinned?: boolean) => void;
     onDismissHoverInspection?: () => void;
     shouldSuppressFocusPreview?: () => boolean;
+    handChoice?: {
+        candidateIds: readonly string[];
+        selectedIds: readonly string[];
+        maxSelections: number;
+        onToggle: (id: string) => void;
+        onConfirm?: () => void;
+        onCancel?: () => void;
+        canConfirm?: boolean;
+    };
+    activeCardChoice?: {
+        candidateIds: readonly string[];
+        onSelect: (id: string) => void;
+        onCancel: () => void;
+    };
     ridingChoice?: {
         interactionId: string;
         round: number;
@@ -73,7 +87,7 @@ interface Props {
 }
 
 /** The attack and skill hands stay separate; played cards remain direct card objects. */
-export function FateHandSurface({player, round, power, skills, canSelect, canSelectCard, onSelect, onRejectCard, onReject, onPlaySkill, canPlayAbility, getAbilityActions, getCardPower, copies, activeTriggerId, onCancelTrigger, copyChoice, onInspect, onDismissHoverInspection, shouldSuppressFocusPreview, ridingChoice, requestedCardId, rollbackRevision = 0}: Props) {
+export function FateHandSurface({player, round, power, skills, canSelect, canSelectCard, onSelect, onRejectCard, onReject, onPlaySkill, canPlayAbility, getAbilityActions, getCardPower, copies, activeTriggerId, onCancelTrigger, copyChoice, handChoice, activeCardChoice, onInspect, onDismissHoverInspection, shouldSuppressFocusPreview, ridingChoice, requestedCardId, rollbackRevision = 0}: Props) {
     const { t } = useTranslation('game-fate-domination');
     const interactionScope = JSON.stringify([player.id, canSelect, ridingChoice?.interactionId ?? null, ridingChoice?.round ?? null, rollbackRevision]);
     const [faceDownState, setFaceDownState] = useState<{scope: string; value: boolean}>({scope: '', value: false});
@@ -123,7 +137,7 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
     const tempAttackIds = new Set(player.temporaryAttackIds ?? []);
     const staged = player.selectedAttackIds.length > 0;
     const showPower = !player.eliminated && player.locationId !== null && resolveLocationKind(player.locationId) === 'battlefield';
-    const showSelectionMode = canSelect && !ridingChoice && !copyChoice;
+    const showSelectionMode = canSelect && !ridingChoice && !copyChoice && !handChoice && !activeCardChoice;
     const readySkillIds = new Set(skills.filter(item => !player.activeSkills.includes(item.skill.id) && !player.selectedAttackIds.includes(item.skill.id)).map(item=>item.skill.id));
     const canUseHoverPreview = () => typeof window !== 'undefined'
         && typeof window.matchMedia === 'function'
@@ -229,7 +243,8 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
         const isCopySource = copyChoice?.skillId === skill.id;
         const isOtherTrigger = Boolean(activeTriggerId && activeTriggerId === skill.id);
         const showAboveCancel = isRidingSource || isCopySource || isOtherTrigger;
-        const canShowActions = !showAboveCancel && !ridingChoice && !copyChoice && (active || skill.id.split(':')[0] === 'sc_lance_3');
+        const activeCandidate = Boolean(activeCardChoice?.candidateIds.includes(skill.id));
+        const canShowActions = !showAboveCancel && !ridingChoice && !copyChoice && !handChoice && !activeCardChoice && (active || skill.id.split(':')[0] === 'sc_lance_3');
         const aboveActions = resolveAboveActions(skill.id, canShowActions, abilityAvailable, abilityActions);
         const copyCandidate = copyChoice?.candidatesById.get(skill.id);
         const isCopyCandidate = Boolean(copyCandidate?.affordable);
@@ -267,9 +282,9 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
             layoutId={`fate-skill-${player.id}-${skill.id}`}
             key={skill.id}
             type="button"
-            className={`fd-runtime-card${requestedCardId===skill.id?' is-requested':''}${stagedSkill ? ' is-staged' : isCopyCandidate ? ' is-copy-candidate' : showAboveCancel || aboveActions.length > 0 ? ' is-available' : ''}`}
+            className={`fd-runtime-card${requestedCardId===skill.id?' is-requested':''}${stagedSkill ? ' is-staged' : isCopyCandidate || activeCandidate ? ' is-copy-candidate' : showAboveCancel || aboveActions.length > 0 ? ' is-available' : ''}`}
             aria-label={cardAriaLabel}
-            aria-disabled={ridingChoice ? !isRidingSource : copyChoice ? (!isCopySource && !isCopyCandidate) : (active ? false : !stagedSkill&&(!available||faceDownMode))}
+            aria-disabled={activeCardChoice ? !activeCandidate : handChoice ? true : ridingChoice ? !isRidingSource : copyChoice ? (!isCopySource && !isCopyCandidate) : (active ? false : !stagedSkill&&(!available||faceDownMode))}
             data-focus-card={focusOnAboveBtn ? undefined : `skill-${player.id}-${skill.id}`}
             data-tutorial-id={`fate-card-${skill.id}`}
             data-card-zone={stagedSkill ? 'staged-skill' : active ? 'active-skill' : 'skill'}
@@ -284,6 +299,8 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
             onContextMenu={event => {event.preventDefault(); onInspect(effectiveAsset, effectiveName, true);}}
             onClick={() => {
                 if(touchInspection.shouldBlockClick(`skill-${skill.id}`))return;
+                if (activeCardChoice) {if(activeCandidate)activeCardChoice.onSelect(skill.id);return;}
+                if (handChoice) return;
                 if (isCopyCandidate && copyChoice) { copyChoice.onSelectTarget(skill.id); return; }
                 if (copyChoice) { if (isCopySource) copyChoice.onCancel(); return; }
                 if (ridingChoice) {if(isRidingSource) ridingChoice.onCancel();else onReject?.(t('feedback.ridingOnlyAttacks'));return;}
@@ -311,10 +328,13 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
         if (!definition) return null;
         const abilityAvailable = Boolean(canPlayAbility?.(card.id));
         const ridingSelected = Boolean(ridingChoice && ridingSelection.includes(card.id));
+        const handSelected = Boolean(handChoice?.selectedIds.includes(card.id));
+        const handCandidate = Boolean(handChoice?.candidateIds.includes(card.id));
+        const activeCandidate = Boolean(activeCardChoice?.candidateIds.includes(card.id));
         const copyCandidate = copyChoice?.candidatesById.get(card.id);
         const isCopyCandidate = Boolean(copyCandidate?.affordable);
         const showAboveCancel = Boolean(activeTriggerId && activeTriggerId === card.id);
-        const aboveActions = resolveAboveActions(card.id, !showAboveCancel && (committed || abilityAvailable) && !ridingChoice && !copyChoice, abilityAvailable);
+        const aboveActions = resolveAboveActions(card.id, !showAboveCancel && (committed || abilityAvailable) && !ridingChoice && !copyChoice && !handChoice && !activeCardChoice, abilityAvailable);
         const isTemporary = committed && tempAttackIds.has(card.id);
         const aboveNote = !showAboveCancel && aboveActions.length === 0
             ? (copyCandidate
@@ -339,7 +359,7 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
         const powerBadge = powerAdjustment(card.id, isFaceDown, copyCandidate);
         const canToggleRiding = Boolean(ridingChoice && ridingCandidateIds.has(card.id) && (ridingSelected
             || (ridingSelection.length < 3 && ridingCost + ridingCardCost <= player.mana)));
-        const selectable = ridingChoice ? canToggleRiding : copyChoice ? isCopyCandidate : canSelect && (canSelectCard?.(card.id, faceDownMode) ?? true);
+        const selectable = handChoice ? handCandidate && (handSelected || handChoice.selectedIds.length < handChoice.maxSelections) : ridingChoice ? canToggleRiding : copyChoice ? isCopyCandidate : canSelect && (canSelectCard?.(card.id, faceDownMode) ?? true);
         const focusOnAboveBtn = aboveActions.length > 0;
         return (
             <div key={card.id} className="fd-runtime-card-shell group">
@@ -360,7 +380,7 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
                 layoutId={`fate-card-${card.id}`}
                 key={card.id}
                 type="button"
-                className={`fd-runtime-card${requestedCardId === card.id ? ' is-requested' : ''}${isStaged ? ' is-staged' : ridingSelected ? ' is-riding-selected' : isCopyCandidate ? ' is-copy-candidate' : !ridingChoice && !copyChoice && aboveActions.length > 0 ? ' is-available' : ''}`}
+                className={`fd-runtime-card${requestedCardId === card.id ? ' is-requested' : ''}${isStaged ? ' is-staged' : ridingSelected || handSelected ? ' is-riding-selected' : isCopyCandidate || activeCandidate || (handChoice && selectable) ? ' is-copy-candidate' : !ridingChoice && !copyChoice && !handChoice && !activeCardChoice && aboveActions.length > 0 ? ' is-available' : ''}`}
                 initial={{opacity: 0, y: 14}}
                 animate={{opacity: 1, y: 0}}
                 exit={{opacity: 0, y: -28}}
@@ -374,7 +394,7 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
                 onPointerUp={()=>touchInspection.handlePointerUp(card.id)}
                 onPointerCancel={()=>touchInspection.handlePointerUp(card.id)}
                 aria-label={isCopyCandidate ? action : t('ui.hand.attackAction', { action, name: definition.name })}
-                aria-pressed={ridingChoice ? ridingSelected : undefined}
+                aria-pressed={handChoice ? handSelected : ridingChoice ? ridingSelected : undefined}
                 onMouseEnter={() => {if ((isStaged || committed) && canUseHoverPreview()) onInspect(definition.assetPath, definition.name);}}
                 onMouseLeave={() => {if (isStaged || committed) onDismissHoverInspection?.();}}
                 onFocus={event => {if ((isStaged || committed) && canUseHoverPreview() && !shouldSuppressFocusPreview?.() && event.currentTarget.matches(':focus-visible')) onInspect(definition.assetPath, definition.name);}}
@@ -382,6 +402,8 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
                 onContextMenu={event => {event.preventDefault(); onInspect(definition.assetPath, definition.name, true);}}
                 onClick={() => {
                     if(touchInspection.shouldBlockClick(card.id))return;
+                    if (activeCardChoice) {if(activeCandidate)activeCardChoice.onSelect(card.id);return;}
+                    if (handChoice) { if (selectable) handChoice.onToggle(card.id); return; }
                     if (isCopyCandidate && copyChoice) { copyChoice.onSelectTarget(card.id); return; }
                     if (copyChoice) return;
                     if (ridingChoice) {
@@ -395,7 +417,7 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
                         onSelect(card.id, faceDownMode || undefined);
                     } else onRejectCard?.(card.id,faceDownMode);
                 }}
-                aria-disabled={ridingChoice ? !selectable : copyChoice ? !isCopyCandidate : !isStaged && !committed && !selectable}
+                aria-disabled={activeCardChoice ? !activeCandidate : handChoice ? !selectable : ridingChoice ? !selectable : copyChoice ? !isCopyCandidate : !isStaged && !committed && !selectable}
             >
                 <CardPreview previewRef={fateCardPreview(definition.assetPath)} title={definition.name} className="fd-runtime-card-art" style={{width: '100%'}}/>
                 {adjustment}
@@ -418,7 +440,7 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
         <div
             ref={surface}
             className="fd-runtime-hand-grid"
-            data-selecting-cards={canSelect || Boolean(ridingChoice)}
+            data-selecting-cards={canSelect || Boolean(ridingChoice) || Boolean(handChoice)}
             data-tutorial-id="fate-hand" data-testid="fate-hand-zones"
             data-played-count={playedIds.length}
             data-riding-choice={ridingChoice ? 'true' : undefined}

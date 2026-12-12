@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { captureEvidenceSourceIdentity, startSourceSession } from '../framework/sourceIdentity';
 import { assertNoFatalFrontendErrors, attachPageDiagnostics, initContext, waitForFrontendAssets, waitForTestHarness } from '../helpers/common';
 import { expectReadableMageWarsPreview } from './helpers/cardPreview';
@@ -38,7 +38,7 @@ const findZoneClickPoint = (locator: Locator) => locator.evaluate((element) => {
     return null;
 });
 
-async function bookCard(page: Page, cardId: number, category = 'all') {
+async function bookCard(page: Page, cardId: number, category = 'all', beforeSelect?: () => Promise<void>) {
     await click(page.getByTestId(`mage-wars-spellbook-category-${category}`));
     const card = page.locator(`[data-testid="mage-wars-desktop-spellbook-card"][data-source-card-id="${cardId}"]`);
     const next = page.getByTestId('mage-wars-spellbook-next-page');
@@ -46,6 +46,7 @@ async function bookCard(page: Page, cardId: number, category = 'all') {
         await click(next);
     }
     await expect(card.locator('[data-card-atlas-img]')).toBeVisible({ timeout: 30_000 });
+    await beforeSelect?.();
     await click(card);
 }
 
@@ -174,6 +175,7 @@ test('单局教程从守卫到同局自由对战的真实点击链', async ({ co
     };
     await markMedia('test-start');
     const chainId = compact ? 'tutorial-compact' : 'tutorial-desktop';
+    const lairEvidenceDir = `test-results/evidence-screenshots/_temporary/mage-wars/巢穴教程/${process.env.PW_E2E_SESSION_ID ?? testInfo.testId}`;
     const captureContract = await readFile('e2e/mage-wars/tutorial-capture-contract.json');
     const captureStates = new Set<string>((JSON.parse(captureContract.toString('utf8')).requiredStates as Array<{ chainId: string; uiStateId: string }>)
         .filter((entry) => entry.chainId === chainId).map((entry) => entry.uiStateId));
@@ -251,6 +253,10 @@ test('单局教程从守卫到同局自由对战的真实点击链', async ({ co
             path: testInfo.outputPath('screenshots', filename),
             timeout: 15_000,
         });
+        if (!compact) {
+            await mkdir(`${lairEvidenceDir}/screenshots`, { recursive: true });
+            await writeFile(`${lairEvidenceDir}/screenshots/${filename}`, bytes);
+        }
         const after = beforeCapture ?? await snapshot(page);
         expect(after.visible.connected, name).toBe(true);
         const id = `${after.authoritative.step ?? 'endgame'}-${imageNumber}`;
@@ -286,6 +292,10 @@ test('单局教程从守卫到同局自由对战的真实点击链', async ({ co
         };
         await writeFile(testInfo.outputPath('behavior-trace.json'), JSON.stringify(trace, null, 2));
         await writeFile(testInfo.outputPath('source-identity.json'), JSON.stringify(identity, null, 2));
+        if (!compact) {
+            await writeFile(`${lairEvidenceDir}/behavior-trace.json`, JSON.stringify(trace, null, 2));
+            await writeFile(`${lairEvidenceDir}/source-identity.json`, JSON.stringify(identity, null, 2));
+        }
         await releaseSource();
     };
     const step = async (id: string, image?: string) => {
@@ -608,9 +618,12 @@ test('单局教程从守卫到同局自由对战的真实点击链', async ({ co
     await expect(beforeReveal.panel).not.toContainText('法力失效');
     await beforeReveal.close();
     await markMedia('counter-start');
+    const counterVisible = Promise.all([
+        expect(page.getByTestId('mage-wars-fx-spell-countered')).toBeVisible({ timeout: 5_000 }),
+        expect(page.getByTestId('mage-wars-fx-spell-countered-target')).toBeVisible({ timeout: 5_000 }),
+    ]);
     await click(option(page, 'reveal'));
-    await expect(page.getByTestId('mage-wars-fx-spell-countered')).toBeVisible();
-    await expect(page.getByTestId('mage-wars-fx-spell-countered-target')).toBeVisible();
+    await counterVisible;
     await shot(compact ? '较矮窗口法力失效触发反制动画' : '法力失效触发反制动画拦截昏睡', 'animation-phase');
     await page.screenshot({ path: testInfo.outputPath('key-frames', 'counter-fx.png') });
     await expect(page.getByTestId('mage-wars-fx-spell-countered')).toHaveCount(0, { timeout: 10_000 });
@@ -713,9 +726,11 @@ test('单局教程从守卫到同局自由对战的真实点击链', async ({ co
             return;
         }
     }
+    await shot('计划阶段选择巢穴');
     await click(field(page, lair));
-    await bookCard(page, 2812);
+    await bookCard(page, 2812, 'all', () => shot('为巢穴选择法术'));
     await step('deploy-fox');
+    await shot('巢穴已准备苦木林狐');
     await click(field(page, lair));
     await shot('从巢穴部署苦木林狐');
     await click(zone(page, 'a2'));
@@ -740,6 +755,8 @@ test('单局教程从守卫到同局自由对战的真实点击链', async ({ co
     await click(page.getByTestId('mage-wars-back-to-self-view'));
     await plan('plan-defense', [1809], '准备灵蛇反射');
     await cast('grant-wolf-defense', 1809, field(page, wolf), '为灰狼施放灵蛇反射');
+    await step('bow-reveal-defense');
+    await click(page.locator('[data-testid="mage-wars-interaction-option"][data-option-id="reveal"]').first());
     await step('bow-defense');
     await checkResponseLayout();
     await expect(page.getByTestId('mage-wars-interaction-card-comparison')).toBeVisible();
@@ -883,7 +900,7 @@ test('单局教程从守卫到同局自由对战的真实点击链', async ({ co
             '[data-testid="mage-wars-zone-field-card"][data-owner-side="seat-left"][data-action-ready="true"][data-primary-action-state="enabled"]:not([data-visual-held="true"])',
         ].join(', '));
     const pass = page.getByTestId('mage-wars-interaction-dock').getByRole('button', {
-        name: /放弃|不防御|不反击|不支付|不展示|弃置/,
+        name: /放弃|不防御|不反击|不支付|不展示|弃置|保持暗置/,
     });
     const opponentCompletedAction = async () => (await readMatch(page))?.sys?.eventStream?.entries.some(({ id, event }) => (
         id >= eventCursor && event.type === 'MW_PHASE_WINDOW_COMPLETED' && event.payload?.playerId === '1'

@@ -7,7 +7,9 @@ import { drawFateCards } from './cardDraw';
 import { fateSituationEventCounts, distributeFateRoundEvents } from './environmentRules';
 import type { RandomFn } from '../../../engine/types';
 import type { BattleResolvedEvent, FateDominationCore, CardInstance } from './types';
-import { FATE_SITUATIONS } from '../data';
+import { FATE_SITUATIONS, FATE_SERVANTS, FATE_MASTER_BY_ID, FATE_SERVANT_BY_ID } from '../data';
+import { IMPLEMENTED_SERVANT_IDS } from '../data/identityImplementation';
+import { createFateAttackDeck } from './setup';
 import { FATE_DEFAULT_HAND_LIMIT } from './rules';
 import { fateRoundEndManaRewards } from './abilityRegistry';
 import { FATE_LOCATION_ORDER } from './movement';
@@ -78,6 +80,7 @@ export function reduceFateRound(state: FateDominationCore, event: BattleResolved
             activeAttackIds: [], temporaryAttackIds: [], selectedAttackIds: [], selectedFaceDownIds: [], faceDownAttackIds: [], attackPowerBonuses: {}, forcedRevealedHand: [], activeSkills: current.eliminated ? [] : [...current.activeSkills.filter(id => isFateResidualSkill(id) || id === fateArtOfDeathId(current)), ...(heavenDress ? [heavenDress] : [])], usedAbilityIds: [],
             normalAttackPlayed: false, normalMoveCompleted: false, defeatMarkers: [], ignoreDefeatThisRound: false, hasPassedAction: false,
             playedSpecialAttackThisRound: false,
+            tokiomiGemActive: false, rinGemUses: undefined, rinManaSealDebt: 0,
             playedFaceUpAttackThisRound: false,
             collapseDraw: undefined,
             ...changeFateMana({ ...current, manaGainedThisRound: 0 }, isComplete || current.eliminated ? 0 : nextSituation.printedMana ?? 0),
@@ -90,6 +93,28 @@ export function reduceFateRound(state: FateDominationCore, event: BattleResolved
         const penalty = event.payload.scoreChanges?.[id]?.roundPenalty ?? 0;
         if (penalty) players[id] = { ...players[id], victoryPoints: Math.max(0, players[id].victoryPoints - penalty) };
     }
+    for (const replacement of event.payload.shinjiReplacements ?? []) {
+        const player = players[replacement.playerId];
+        if (!player || player.masterId !== 'm_shinji') continue;
+        if (replacement.sakura) {
+            const master = FATE_MASTER_BY_ID.m_sakura;
+            const servantSkills = player.skills.filter(skill => !skill.isMasterSkill);
+            const skills = [...(master.skills ?? []).map((skill, index) => ({ ...skill, id: `${skill.id ?? skill.name}:${index}` })), ...servantSkills];
+            players[player.id] = { ...player, masterId: 'm_sakura', mana: 4, manaGainedThisRound: undefined,
+                commandSpells: 2, skills, blackMudActive: undefined, corruptedGrailActive: undefined,
+                activeSkills: player.activeSkills.filter(id => servantSkills.some(skill => skill.id === id)),
+                shinjiBookUsed: undefined };
+        } else if (replacement.servantId && replacement.deck) {
+            const masterSkills = player.skills.filter(skill => skill.isMasterSkill);
+            const servant = FATE_SERVANT_BY_ID[replacement.servantId];
+            const servantSkills = (servant.skillCards ?? []).map((skill, index) => ({ ...skill, id: `${skill.id ?? skill.name}:${masterSkills.length + index}` }));
+            players[player.id] = { ...player, servantId: replacement.servantId, skills: [...masterSkills, ...servantSkills],
+                activeSkills: player.activeSkills.filter(id => masterSkills.some(skill => skill.id === id)),
+                revealedSkillIds: player.revealedSkillIds.filter(id => masterSkills.some(skill => skill.id === id)),
+                hand: replacement.deck.slice(0, FATE_DEFAULT_HAND_LIMIT), deck: replacement.deck.slice(FATE_DEFAULT_HAND_LIMIT),
+                discard: [], isRevealed: true, commandSpells: 3, shinjiBookUsed: true };
+        } else players[player.id] = { ...player, shinjiBookUsed: true };
+    }
     const contestants = event.payload.rankingPlayerIds ?? state.playerIds.filter(id => !state.players[id].eliminated);
     for (const activation of event.payload.sakuraActivations ?? fateSakuraActivations(players, contestants, state.round)) {
         const id = activation.playerId;
@@ -97,11 +122,12 @@ export function reduceFateRound(state: FateDominationCore, event: BattleResolved
         players[id] = { ...player,
             blackMudActive: player.blackMudActive || activation.blackMud,
             corruptedGrailActive: player.corruptedGrailActive || activation.corruptedGrail,
-            ...(activation.corruptedGrail ? { mana: state.players[id].mana, manaGainedThisRound: 0 } : {}),
+            ...(activation.corruptedGrail ? { mana: state.players[id].masterId === 'm_shinji' && player.masterId === 'm_sakura' ? 4 : state.players[id].mana, manaGainedThisRound: 0 } : {}),
         };
     }
     return {
         ...state,
+        tokiomiItems: {},
         battlefieldAttacks: fateRetainedBattlefieldAttacks(state.battlefieldAttacks, nextSituation),
         round: Math.min(nextRound, 11), phase: isComplete ? 'complete' : 'preparation', turnOrder, phaseCompletedPlayerIds: [], shintoEventFaceDown: !isComplete, currentPlayerId: nextPlayerId, currentTurnIndex: turnOrder.indexOf(nextPlayerId), battlefield, situation: nextSituation, miyamaEvent: currentEvents.miyama[0] ?? state.miyamaEvent, battleResult: result, battleResolution: undefined, resolvedLocations: [], resolvedResults: [], situationDeck, situationDeckCount: situationDeck?.length ?? Math.max(0, state.situationDeckCount - 1), eventDeckCount: eventDeck.length, eventDiscardCount: eventDiscard.length, eventDeck, eventDiscard, currentEvents, pendingChoice: { kind: null }, actionNotice: isComplete ? '第 11 回合结束，对局完成。' : `第 ${nextRound} 回合准备阶段已开始。`, gameResult: event.payload.gameResult, players, ruleState: expireFateRuleModifiers(expireFateRuleModifiers(normalizeFateRuleState(state.ruleState), 'turn-end'), 'round-end'),
     };
@@ -146,6 +172,13 @@ export function finishFateRoundEvents(core:FateDominationCore,results:BattleResu
     const nextRound=core.round+1;
     const scoreEvents = fatePostBattleScoreEvents(core, results, meta);
     const withScoreEffects = scoreEvents.reduce(applyFateBattleScoreAdjustment, core);
+    const rinSettlements: FateDominationEvent[] = core.round === 1 ? core.turnOrder.flatMap(playerId => {
+        const player = core.players[playerId];
+        if (player.masterId !== 'm_rin' || player.eliminated) return [];
+        const manaLost = Math.min(player.mana, player.rinManaSealDebt ?? 0);
+        const sealLost = !player.rinFirstRoundSealUsed && player.commandSpells > 0 ? 1 : 0;
+        return manaLost || sealLost ? [{ type: 'FATE_RIN_SEAL_SETTLED' as const, payload: { playerId, manaLost, sealLost }, ...meta }] : [];
+    }) : [];
     const roundEndManaGains = core.turnOrder.flatMap(playerId => fateRoundEndManaRewards(core, playerId)
         .map(reward => ({ type: 'FATE_MANA_GAINED' as const, payload: { playerId, ...reward }, ...meta })));
     const projectedPlayers = { ...withScoreEffects.players };
@@ -167,9 +200,23 @@ export function finishFateRoundEvents(core:FateDominationCore,results:BattleResu
     const finalScoreCore = { ...withScoreEffects, players: projectedPlayers };
     const rankingPlayerIds = core.playerIds.filter(id => !core.players[id].eliminated);
     const sakuraActivations = fateSakuraActivations(projectedPlayers, rankingPlayerIds, core.round);
+    const occupied = new Set(core.playerIds.filter(id => !core.players[id].eliminated).map(id => core.players[id].servantId));
+    const sakuraPresent = core.playerIds.some(id => !core.players[id].eliminated && core.players[id].masterId === 'm_sakura');
+    const shinjiReplacements: NonNullable<BattleResolvedEvent['payload']['shinjiReplacements']> = [];
+    for (const playerId of core.turnOrder) {
+        const player = core.players[playerId];
+        if (player.eliminated || player.masterId !== 'm_shinji' || player.shinjiBookUsed || player.commandSpells !== 0) continue;
+        if (!sakuraPresent) { shinjiReplacements.push({ playerId, sakura: true }); continue; }
+        const candidates = FATE_SERVANTS.filter(servant => IMPLEMENTED_SERVANT_IDS.has(servant.id) && !occupied.has(servant.id));
+        const servant = random.shuffle(candidates)[0];
+        if (!servant) { shinjiReplacements.push({ playerId }); continue; }
+        occupied.add(servant.id);
+        shinjiReplacements.push({ playerId, servantId: servant.id, deck: random.shuffle(createFateAttackDeck(playerId, servant.id, player.masterId)) });
+    }
     return [
         ...scoreEvents,
         ...fateEliminationCandidatesForRound(finalScoreCore,[]).map(playerId=>({type:'FATE_ELIMINATION_REQUESTED' as const,payload:{playerId,reason:'round-cut' as const},...meta})),
+        ...rinSettlements,
         ...roundEndManaGains,
         {
             type: 'BATTLE_RESOLVED',
@@ -183,6 +230,7 @@ export function finishFateRoundEvents(core:FateDominationCore,results:BattleResu
                 scoreChanges,
                 rankingPlayerIds,
                 sakuraActivations,
+                shinjiReplacements,
                 ...prepareFateDeckRecycling(core, random),
                 gameResult: nextRound > 11 ? fateFinalResult(finalScoreCore, awards.map(award => ({ ...award, totalVictoryPoints: 0 }))) : undefined,
             },

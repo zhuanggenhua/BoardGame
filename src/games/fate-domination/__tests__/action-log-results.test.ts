@@ -3,8 +3,20 @@ import { createInitialSystemState, createSeededRandom, executePipeline } from '.
 import { applyPlayerViewToState } from '../../../engine/ai/playerView';
 import { FateDominationDomain } from '../domain';
 import { engineConfig } from '../game';
-import { formatFateActionLog } from '../actionLog';
+import { formatFateActionLog, projectFateLogEntry } from '../actionLog';
 import { FATE_ATTACK_BY_ID } from '../data';
+
+it('旧对局的自动流水不再出现在操作日志，既有玩家操作仍保留', () => {
+    const ids = ['0', '1'];
+    const core = FateDominationDomain.setup(ids, createSeededRandom('old-action-log'));
+    const entry = { id: 'old', timestamp: 1, actorId: '0', kind: 'BATTLE_RESOLVED', segments: [] };
+    expect(projectFateLogEntry(entry, core, '0')).toBeNull();
+    expect(projectFateLogEntry({ ...entry, kind: 'FATE_CARDS_DRAWN' }, core, '0')).toBeNull();
+    expect(projectFateLogEntry({ ...entry, kind: 'DEPLOY_MASTER' }, core, '0')?.kind).toBe('DEPLOY_MASTER');
+    const sys = createInitialSystemState(ids, engineConfig.systems, 'old-action-log');
+    sys.actionLog.entries = [entry, { ...entry, id: 'action', kind: 'DEPLOY_MASTER' }];
+    expect(applyPlayerViewToState(engineConfig, { core, sys }, '0').sys.actionLog.entries.map(item => item.kind)).toEqual(['DEPLOY_MASTER']);
+});
 
 it('正式出牌只向对手公开明牌，且附卡牌预览', () => {
     const ids = ['0', '1', '2'], random = createSeededRandom('action-log-private-attack');
@@ -26,7 +38,7 @@ it('正式出牌只向对手公开明牌，且附卡牌预览', () => {
     expect(entry?.segments.some(part => part.type === 'card' && !!part.previewRef)).toBe(true);
 });
 
-it('战场结果和回合战果读取已提交的事件，并且命令日志只生成于第零轮', () => {
+it('自动战场与战果结算不产生操作记录，命令日志只生成于第零轮', () => {
     const ids = ['0', '1', '2'], random = createSeededRandom('action-log-results');
     const state = { core: FateDominationDomain.setup(ids, random), sys: createInitialSystemState(ids, engineConfig.systems, 'battle-log') };
     const command = { type: 'ADVANCE_PHASE', playerId: '0', payload: {}, timestamp: 1 };
@@ -38,9 +50,7 @@ it('战场结果和回合战果读取已提交的事件，并且命令日志只�
     expect(formatFateActionLog({ command, state, events: [phaseEvent], afterEventsRound: 1 }).filter(entry => entry.kind === 'ADVANCE_PHASE')).toHaveLength(0);
     const entries = formatFateActionLog({ command, state, events, afterEventsRound: 1 });
     expect(entries.filter(entry => entry.kind === 'ADVANCE_PHASE')).toHaveLength(0);
-    const battle = entries.find(entry => entry.kind === 'LOCATION_RESOLVED');
-    expect(battle?.segments[0]).toMatchObject({ params: { power: '8', event: '3', competition: '2', winners: '2', bonus: '1', total: '4', outcome: 'log.outcomes.tie' } });
-    expect(entries.find(entry => entry.kind === 'BATTLE_RESOLVED')?.segments[0]).toMatchObject({ params: { previous: '2', location: '4', adjustment: '-1', total: '5' } });
+    expect(entries).toEqual([]);
 });
 import { buildFatePublicLocationSnapshot, fateLocationResults } from '../domain/battleAwards';
 import { calculateFatePower } from '../domain/power';
@@ -63,7 +73,7 @@ it('战场威力明细来自正式战力计算并与结算总值一致', () => {
     const state = { core, sys: createInitialSystemState(ids, engineConfig.systems, 'power-breakdown') };
     const entries = formatFateActionLog({ command: { type: 'RESOLVE_LOCATION', playerId: '0', payload: {} }, state,
         events: [{ type: 'LOCATION_RESOLVED', payload: { locationId: 'miyama', results, snapshot }, timestamp: 0 }], afterEventsRound: 0 });
-    expect(entries.some(entry => entry.segments.some(part => part.type === 'i18n' && part.key === 'log.powerDetails'))).toBe(true);
+    expect(entries).toEqual([]);
     expect(JSON.stringify(entries)).not.toContain('face-down');
 });
 
@@ -94,17 +104,17 @@ it('令咒结果使用真实恢复量、战斗奖励与实际目的地', () => {
     }
 });
 
-it('抓牌只公开数量，全暗置与零项战力不出现无意义片段', () => {
+it('自动抓牌不生成记录，暗置出牌仍保留玩家操作且不暴露卡牌', () => {
     const ids=['0','1','2'], random=createSeededRandom('details');
     const state={ core:FateDominationDomain.setup(ids,random), sys:createInitialSystemState(ids,engineConfig.systems,'details') };
     const command={type:'CONFIRM_ATTACK',playerId:'0',payload:{}};
     const draw={type:'FATE_CARDS_DRAWN',payload:{playerId:'0',drawn:[{id:'hidden-draw',definitionId:'cardB1'}],deck:[],discard:[]},timestamp:0};
     const attack={type:'ATTACKS_CONFIRMED',payload:{playerId:'0',cardIds:['a','b'],faceDownIds:['a','b'],manaSpent:0,power:0},timestamp:0};
     const logs=formatFateActionLog({command,state,events:[draw,attack],afterEventsRound:1});
-    expect(logs.find(entry=>entry.kind==='FATE_CARDS_DRAWN')?.segments[0]).toMatchObject({key:'log.cardsDrawn',params:{count:'1'}});
+    expect(logs.some(entry=>entry.kind==='FATE_CARDS_DRAWN')).toBe(false);
     expect(JSON.stringify(logs)).not.toContain('hidden-draw');
     const segments=logs.find(entry=>entry.kind==='ATTACKS_CONFIRMED')!.segments;
     expect(segments).toContainEqual(expect.objectContaining({key:'log.attackHidden',params:{count:'2'}}));
     expect(segments.some(part=>part.type==='i18n' && part.key==='log.attackFaceUp')).toBe(false);
-    expect(segments[0]).toMatchObject({params:{power:'0',mana:'0'}});
+    expect(segments[0]).toMatchObject({key:'log.attackPlayed'});
 });

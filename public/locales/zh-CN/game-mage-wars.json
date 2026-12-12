@@ -1,7 +1,11 @@
 {
   "title": "法师战争",
-  "releaseUi": { "responseTriggered": "触发响应", "counterTriggered": "{{name}} · 反制触发", "countered": "{{name}} · 已被反制" },
-    "description": "双人法术战棋。首轮基础流程覆盖法师状态、法术书、墙体、守卫与事件驱动特效。",
+  "releaseUi": {
+    "responseTriggered": "触发响应",
+    "counterTriggered": "{{name}} · 反制触发",
+    "countered": "{{name}} · 已被反制"
+  },
+  "description": "双人法术战棋。首轮基础流程覆盖法师状态、法术书、墙体、守卫与事件驱动特效。",
   "players": "2 人",
   "arena": {
     "actionStage": "行动环节",
@@ -230,21 +234,16 @@
     "close": "关闭"
   },
   "interaction": {
-    "mentalCalm": {
-      "title": "心灵安抚",
-      "pay": "支付 {{cost}} 法力继续攻击",
-      "cancel": "不支付，取消本次攻击"
-    },
     "mageAbilityStatusChoice": {
       "title": "选择要移除的状态",
       "manaCost": "法力 {{manaCost}}",
       "cancel": "取消"
     },
     "battleFury": {
-      "title": "{{attackerObjectId}} 可以进行一次额外的快速近战攻击",
+      "title": "{{attackerObjectId}} 可以进行战斗怒火额外攻击",
       "options": {
-        "attack": "追加攻击",
-        "pass": "放弃追加攻击"
+        "attack": "进行额外攻击",
+        "pass": "跳过"
       }
     },
     "fearHelmet": {
@@ -262,13 +261,6 @@
       "options": {
         "counterstrike": "反击",
         "pass": "放弃反击"
-      }
-    },
-    "battleFury": {
-      "title": "{{attackerObjectId}} 可以进行战斗怒火额外攻击",
-      "options": {
-        "attack": "进行额外攻击",
-        "pass": "跳过"
       }
     },
     "defense": {
@@ -299,8 +291,17 @@
         "skip": "不治疗"
       }
     },
-    "revealWindow": { "title": "揭示结界", "reveal": "支付 {{cost}} 法力揭示 {{name}}", "pass": "保持暗置", "decline": "不支付并摧毁结界" },
-    "divineIntervention": { "title": "神力干涉：选择传送区域", "zone": "传送到 {{zone}}", "skip": "不传送" },
+    "revealWindow": {
+      "title": "揭示结界",
+      "reveal": "支付 {{cost}} 法力揭示 {{name}}",
+      "pass": "保持暗置",
+      "decline": "不支付并摧毁结界"
+    },
+    "divineIntervention": {
+      "title": "神力干涉：选择传送区域",
+      "zone": "传送到 {{zone}}",
+      "skip": "不传送"
+    },
     "enchantmentResponse": {
       "title": "必须展示响应结界：{{responseCardName}}",
       "options": {
@@ -317,6 +318,11 @@
     },
     "objectAbilityChoice": {
       "fallbackTitle": "对象能力"
+    },
+    "mentalCalm": {
+      "title": "心灵安抚",
+      "pay": "支付 {{cost}} 法力继续攻击",
+      "cancel": "不支付，取消本次攻击"
     }
   },
   "error": {
@@ -451,6 +457,15 @@
     "resurrectionTargetMissingStats": "目标生物的生命或护甲资料不完整。"
   },
   "objectSpellBanner": {
+    "chooseSource": "可选择再生点或魔宠，为其准备法术",
+    "chooseSpell": "为{{objectName}}选择一张法术",
+    "plannedShort": "{{objectName}}已准备{{spellName}}",
+    "chooseSpawnPoint": "选择{{objectName}}进行部署",
+    "endDeploymentShort": "没有可部署的再生点，结束部署",
+    "chooseSummonZone": "选择召唤区域",
+    "chooseTarget": "选择法术目标",
+    "paymentShort": "{{objectName}}支付 {{objectPay}}，法师支付 {{magePay}}",
+    "revealShort": "揭示时另付费用",
     "maxLevelRule": "最高 {{level}} 级",
     "planningTitle": "为【{{objectName}}】指定本回合额外计划法术",
     "planningSpawnPointBody": "按正式规则，{{objectName}}作为再生点需在计划阶段分配 1 张{{restrictions}}法术，才能在{{phaseName}}阶段从自身区域召唤；请从下方翻阅法术书选择。",
@@ -561,8 +576,8 @@
     "mageDetailAria": "法师规则卡",
     "builderConstraints": "构筑限制",
     "trainedDirection": "受训方向",
-      "opposedDirection": "相斥方向",
-      "currentListLabel": "法术书清单",
+    "opposedDirection": "相斥方向",
+    "currentListLabel": "法术书清单",
     "none": "无",
     "close": "关闭",
     "type": {
@@ -731,7 +746,8 @@
       "plan-lair": "准备巢穴。它可以单独为动物生物准备法术，在部署时替你召唤。",
       "place-lair": "选巢穴，把它建在兽王所在的区域。下回合它就能积累自己的法力。",
       "second-upkeep": "精华汲取还在。再决定一次，要不要花 2 点保住第二只灰狼。",
-      "plan-lair-fox": "点击巢穴，再从法术书中为它选苦木林狐。兽王自己的计划位还空着。",
+      "plan-lair-fox": "巢穴可以额外准备一张动物生物法术，在部署阶段召唤。先点击巢穴。",
+      "plan-lair-fox-selected": "从法术书中选择苦木林狐，准备给巢穴。它不占兽王自己的计划位。",
       "deploy-fox": "点击巢穴和它所在的区域来召唤苦木林狐。巢穴出 4 点法力，兽王补 1 点。",
       "cast-bound-heal": "绑定法术每轮可按正常规则施放一次，仍需行动、法力、距离和视线；施放或被反制都不会弃除。点魔杖，花 5 点法力对灰狼施放次级治疗。",
       "plan-defense": "女祭司已经装备长弓，第一只灰狼在射程内。准备灵蛇反射，给它一次躲箭的机会。",

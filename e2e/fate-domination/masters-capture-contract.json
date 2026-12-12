@@ -1,0 +1,171 @@
+{
+  "version": 1,
+  "gameId": "fate-domination",
+  "evidenceCategory": "independent",
+  "reviewFile": "required-review.json",
+  "reviewerKind": "primary-agent",
+  "requiredStates": [
+    {
+      "chainId": "正式选角：十三名御主均可选择",
+      "uiStateId": "御主选角-首位.png",
+      "viewport": "desktop",
+      "reason": "御主选角-首位"
+    },
+    {
+      "chainId": "正式选角：十三名御主均可选择",
+      "uiStateId": "御主选角-末位.png",
+      "viewport": "desktop",
+      "reason": "御主选角-末位"
+    },
+    {
+      "chainId": "凛代表态：宝石重抽选择与真实结算",
+      "uiStateId": "凛-代表态宝石与首回合提示.png",
+      "viewport": "desktop",
+      "reason": "凛-代表态宝石与首回合提示"
+    },
+    {
+      "chainId": "凛代表态：宝石重抽选择与真实结算",
+      "uiStateId": "凛-代表态重抽选择.png",
+      "viewport": "desktop",
+      "reason": "凛-代表态重抽选择"
+    },
+    {
+      "chainId": "时臣代表态：共享道具与魔导书选择",
+      "uiStateId": "时臣-代表态四件共享道具.png",
+      "viewport": "desktop",
+      "reason": "时臣-代表态四件共享道具"
+    },
+    {
+      "chainId": "时臣代表态：共享道具与魔导书选择",
+      "uiStateId": "时臣-代表态魔导书选牌.png",
+      "viewport": "desktop",
+      "reason": "时臣-代表态魔导书选牌"
+    },
+    {
+      "chainId": "凛代表态：宝石追加阴炁弹",
+      "uiStateId": "凛-代表态阴炁弹追加后.png",
+      "viewport": "desktop",
+      "reason": "凛-代表态阴炁弹追加后"
+    },
+    {
+      "chainId": "脏砚代表态：创造者选择投入并结算",
+      "uiStateId": "脏砚-代表态创造者投入.png",
+      "viewport": "desktop",
+      "reason": "脏砚-代表态创造者投入"
+    },
+    {
+      "chainId": "肯尼斯代表态：从独立月灵髓液牌库抽牌",
+      "uiStateId": "肯尼斯-代表态月灵髓液牌库.png",
+      "viewport": "desktop",
+      "reason": "肯尼斯-代表态月灵髓液牌库"
+    },
+    {
+      "chainId": "肯尼斯代表态：从独立月灵髓液牌库抽牌",
+      "uiStateId": "肯尼斯-代表态月灵髓液抽牌后.png",
+      "viewport": "desktop",
+      "reason": "肯尼斯-代表态月灵髓液抽牌后"
+    },
+    {
+      "chainId": "樱代表态：准备阶段黑泥选择",
+      "uiStateId": "樱-代表态黑泥准备选择.png",
+      "viewport": "desktop",
+      "reason": "樱-代表态黑泥准备选择"
+    },
+    {
+      "chainId": "樱代表态：污染圣杯无限魔力与三张攻击选择",
+      "uiStateId": "樱-代表态圣杯三张攻击选择.png",
+      "viewport": "desktop",
+      "reason": "樱-代表态圣杯三张攻击选择"
+    },
+    {
+      "chainId": "雁夜代表态：宿敌与崩坏公开抽牌",
+      "uiStateId": "雁夜-代表态宿敌与崩坏公开抽牌.png",
+      "viewport": "desktop",
+      "reason": "雁夜-代表态宿敌与崩坏公开抽牌"
+    },
+    {
+      "chainId": "雁夜代表态：宿敌与崩坏公开抽牌",
+      "uiStateId": "雁夜-代表态公开抽牌检视.png",
+      "viewport": "desktop",
+      "reason": "雁夜-代表态公开抽牌检视"
+    },
+    {
+      "chainId": "时臣代表态：战斗阶段火炎弹施加燃烧",
+      "uiStateId": "时臣-代表态火炎弹燃烧后.png",
+      "viewport": "desktop",
+      "reason": "时臣-代表态火炎弹燃烧后"
+    },
+    {
+      "chainId": "切嗣代表态：固有时制御暗置起源弹",
+      "uiStateId": "切嗣-代表态固有时制御选牌.png",
+      "viewport": "desktop",
+      "reason": "切嗣-代表态固有时制御选牌"
+    },
+    {
+      "chainId": "切嗣代表态：固有时制御暗置起源弹",
+      "uiStateId": "切嗣-代表态起源弹暗置后.png",
+      "viewport": "desktop",
+      "reason": "切嗣-代表态起源弹暗置后"
+    },
+    {
+      "chainId": "切嗣代表态：四倍速翻开起源弹",
+      "uiStateId": "切嗣-代表态四倍速选择.png",
+      "viewport": "desktop",
+      "reason": "切嗣-代表态四倍速选择"
+    },
+    {
+      "chainId": "切嗣代表态：四倍速翻开起源弹",
+      "uiStateId": "切嗣-代表态四倍速翻起源弹.png",
+      "viewport": "desktop",
+      "reason": "切嗣-代表态四倍速翻起源弹"
+    },
+    {
+      "chainId": "士郎代表态：干将莫邪追加确认",
+      "uiStateId": "士郎-代表态干将莫邪追加确认.png",
+      "viewport": "desktop",
+      "reason": "士郎-代表态干将莫邪追加确认"
+    },
+    {
+      "chainId": "脏砚代表态：虫之身花费七魔力移动",
+      "uiStateId": "脏砚-代表态七魔力移动选择.png",
+      "viewport": "desktop",
+      "reason": "脏砚-代表态七魔力移动选择"
+    },
+    {
+      "chainId": "脏砚代表态：虫之身花费七魔力移动",
+      "uiStateId": "脏砚-代表态七魔力移动后.png",
+      "viewport": "desktop",
+      "reason": "脏砚-代表态七魔力移动后"
+    },
+    {
+      "chainId": "切嗣代表态：起源弹选中对手并消耗魔力",
+      "uiStateId": "切嗣-代表态起源弹选择对手.png",
+      "viewport": "desktop",
+      "reason": "切嗣-代表态起源弹选择对手"
+    },
+    {
+      "chainId": "切嗣代表态：起源弹选中对手并消耗魔力",
+      "uiStateId": "切嗣-代表态起源弹结算后.png",
+      "viewport": "desktop",
+      "reason": "切嗣-代表态起源弹结算后"
+    },
+    {
+      "chainId": "慎二代表态：回合结束后伪臣之书切换御主",
+      "uiStateId": "慎二-代表态伪臣之书切换后.png",
+      "viewport": "desktop",
+      "reason": "慎二-代表态伪臣之书切换后"
+    },
+    {
+      "chainId": "死之艺术从牌桌发动并选择战果",
+      "uiStateId": "龙之介-代表态死之艺术激活.png",
+      "viewport": "desktop",
+      "reason": "龙之介-代表态死之艺术激活"
+    },
+    {
+      "chainId": "死之艺术从牌桌发动并选择战果",
+      "uiStateId": "龙之介-代表态死之艺术选择.png",
+      "viewport": "desktop",
+      "reason": "龙之介-代表态死之艺术选择"
+    }
+  ]
+}

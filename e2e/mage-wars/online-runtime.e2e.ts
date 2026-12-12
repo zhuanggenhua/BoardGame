@@ -184,7 +184,7 @@ async function saveEvidenceScreenshot(
         timeout: 10_000,
     }));
     if (process.env.MAGE_WARS_FREE_PLAY_AUDIT === '1' && (
-        name.startsWith('23A-') || name.startsWith('23B-') || name.startsWith('23C-')
+        name.startsWith('23A-') || name.startsWith('23B-') || name.startsWith('23C-') || name.startsWith('24-')
         || name.startsWith('守卫拦截-') || name.startsWith('飞行目标-') || name.startsWith('束缚无法移动-')
         || name.startsWith('02-法师魔杖-') || name.startsWith('03-法师魔杖-') || name.startsWith('04-法师魔杖-')
     )) {
@@ -6771,6 +6771,7 @@ test.describe('Mage Wars formal online runtime', () => {
         expect(guestDiagnostics.errors.filter((entry) => /Maximum update depth|Too many re-renders|ChunkLoadError/i.test(entry))).toEqual([]);
     });
 
+
     test('正式联机入口从双方计划到部署并保持对手计划隐藏', async ({ browser, baseURL }, testInfo) => {
         test.setTimeout(180_000);
         await clearEvidenceScreenshotsForTest(testInfo);
@@ -6830,6 +6831,7 @@ test.describe('Mage Wars formal online runtime', () => {
         expect(hostDiagnostics.errors.filter((entry) => /Maximum update depth|Too many re-renders|ChunkLoadError/i.test(entry))).toEqual([]);
         expect(guestDiagnostics.errors.filter((entry) => /Maximum update depth|Too many re-renders|ChunkLoadError/i.test(entry))).toEqual([]);
     });
+
 
     test('正式联机入口真实施放标准强化法术并只产生法力、弃牌和卡牌结果', async ({ browser, baseURL }, testInfo) => {
         test.setTimeout(180_000);
@@ -6892,6 +6894,7 @@ test.describe('Mage Wars formal online runtime', () => {
         expect(hostDiagnostics.errors.filter((entry) => /Maximum update depth|Too many re-renders|ChunkLoadError/i.test(entry))).toEqual([]);
         expect(guestDiagnostics.errors.filter((entry) => /Maximum update depth|Too many re-renders|ChunkLoadError/i.test(entry))).toEqual([]);
     });
+
 
     test('正式联机入口真实移动、攻击并切换回合', async ({ browser, baseURL }, testInfo) => {
         test.setTimeout(300_000);
@@ -7039,6 +7042,7 @@ test.describe('Mage Wars formal online runtime', () => {
         expect(hostDiagnostics.errors.filter((entry) => /Maximum update depth|Too many re-renders|ChunkLoadError/i.test(entry))).toEqual([]);
         expect(guestDiagnostics.errors.filter((entry) => /Maximum update depth|Too many re-renders|ChunkLoadError/i.test(entry))).toEqual([]);
     });
+
 
     test('正式页面召唤和攻击必要过程帧覆盖', async ({ browser, baseURL }, testInfo) => {
         test.setTimeout(360_000);
@@ -8468,8 +8472,16 @@ test.describe('Mage Wars formal online runtime', () => {
                         kind: 'enchantment',
                         ownerId: '0',
                         anchoredToObjectId: hostBobcatObjectId,
+                        revealed: false,
+                    }, '兽王结界公牛耐力应通过正式页面暗置施放并附着到野性山猫');
+                    await match.hostPage.getByTestId('mage-wars-hidden-enchantment-controls').getByRole('button', { name: '揭示' }).first().click({ timeout: 3_000 });
+                    await expectServerObject(match.hostPage, match, '0', {
+                        sourceSpellCardId: 1808,
+                        kind: 'enchantment',
+                        ownerId: '0',
+                        anchoredToObjectId: hostBobcatObjectId,
                         revealed: true,
-                    }, '兽王结界公牛耐力应通过正式页面施放并附着到野性山猫');
+                    }, '兽王揭示公牛耐力后应生效');
                     await clickMageWarsTurnEnd(match.hostPage, '兽王公牛耐力');
                     continue;
                 }
@@ -8529,8 +8541,16 @@ test.describe('Mage Wars formal online runtime', () => {
                         kind: 'enchantment',
                         ownerId: '0',
                         anchoredToObjectId: hostBobcatObjectId,
+                        revealed: false,
+                    }, '兽王结界犀牛兽皮应通过正式页面暗置施放并附着到野性山猫');
+                    await match.hostPage.getByTestId('mage-wars-hidden-enchantment-controls').getByRole('button', { name: '揭示' }).first().click({ timeout: 3_000 });
+                    await expectServerObject(match.hostPage, match, '0', {
+                        sourceSpellCardId: 1917,
+                        kind: 'enchantment',
+                        ownerId: '0',
+                        anchoredToObjectId: hostBobcatObjectId,
                         revealed: true,
-                    }, '兽王结界犀牛兽皮应通过正式页面施放并附着到野性山猫');
+                    }, '兽王揭示犀牛兽皮后应生效');
                     await clickMageWarsTurnEnd(match.hostPage, '兽王犀牛兽皮');
                     continue;
                 }
@@ -8549,8 +8569,16 @@ test.describe('Mage Wars formal online runtime', () => {
                     kind: 'enchantment',
                     ownerId: '1',
                     anchoredToObjectId: guestClericObjectId,
+                    revealed: false,
+                }, '女祭司第二张公牛耐力应通过正式页面暗置施放并附着到阿希拉牧师');
+                await match.guestPage.getByTestId('mage-wars-hidden-enchantment-controls').getByRole('button', { name: '揭示' }).first().click({ timeout: 3_000 });
+                await expectServerObject(match.guestPage, match, '1', {
+                    sourceSpellCardId: 1808,
+                    kind: 'enchantment',
+                    ownerId: '1',
+                    anchoredToObjectId: guestClericObjectId,
                     revealed: true,
-                }, '女祭司第二张公牛耐力应通过正式页面施放并附着到阿希拉牧师');
+                }, '女祭司揭示第二张公牛耐力后应生效');
                 await clickMageWarsTurnEnd(match.guestPage, '女祭司第二张公牛耐力');
             }
             const guestMageEquipment = match.hostPage.locator('[data-testid="mage-wars-attached-card"][data-source-card-id="3708"][data-attachment-kind="equipment"]').first();
@@ -9447,6 +9475,260 @@ test.describe('Mage Wars formal online runtime', () => {
             }).toBe(true);
             await waitForVisibleMageWarsAtlasCardsLoaded(match.guestPage, '法力失效反制结算截图前');
             await saveEvidenceScreenshot(match.guestPage, testInfo, '23D-法力失效揭示后-剧痛难当被反制并入弃牌');
+        } finally {
+            await Promise.all([match.hostContext.close(), match.guestContext.close()]);
+        }
+
+        expect(hostDiagnostics.errors.filter((entry) => /Maximum update depth|Too many re-renders|ChunkLoadError/i.test(entry))).toEqual([]);
+        expect(guestDiagnostics.errors.filter((entry) => /Maximum update depth|Too many re-renders|ChunkLoadError/i.test(entry))).toEqual([]);
+    });
+
+    test('正式页面覆盖普通结界暗置施放、对手牌背、法师Magebind、攻击揭示窗口与魔宠双段揭示', async ({ browser, baseURL }, testInfo) => {
+        test.setTimeout(180_000);
+        await clearEvidenceScreenshotsForTest(testInfo);
+        const match = await setupOnlineMageWars(browser, baseURL);
+        const hostDiagnostics = attachPageDiagnostics(match.hostPage, 'host');
+        const guestDiagnostics = attachPageDiagnostics(match.guestPage, 'guest');
+
+        const hostBobcatId = 'mw-e2e-ench-host-bobcat';
+        const hostFamiliarId = 'mw-e2e-ench-host-familiar';
+        const guestAttackerId = 'mw-e2e-ench-guest-attacker';
+
+        const hostBobcat = createMageWarsE2eCreatureObject(
+            hostBobcatId,
+            '0',
+            2906,
+            '野性山猫',
+            ARENA_ZONE_IDS.A2,
+        );
+        const familiarSource = {
+            abilityId: 'mw.source.2905.familiar',
+            kind: 'familiar' as const,
+            phase: 'creatureAction' as const,
+            allowedSpellTypes: ['结界'] as Array<'结界'>,
+            channeling: 1,
+        };
+        const hostFamiliar: MageWarsArenaObjectState = {
+            ...createMageWarsE2eCreatureObject(
+                hostFamiliarId,
+                '0',
+                2905,
+                '花仙魔宠菲蕾拉',
+                ARENA_ZONE_IDS.A2,
+            ),
+            life: 6,
+            spellcastingSource: familiarSource,
+            mana: 2,
+            preparedSpellCardId: 1914,
+            typeLine: '生物 / 妖精',
+            schoolLine: '自然',
+        };
+        const guestAttacker: MageWarsArenaObjectState = {
+            ...createMageWarsE2eCreatureObject(
+                guestAttackerId,
+                '1',
+                2819,
+                '丛林灰狼',
+                ARENA_ZONE_IDS.A2,
+            ),
+            life: 9,
+            armor: 1,
+        };
+
+        try {
+            await injectMageWarsCurrentScopeCoverageReadyState(match, '0', {
+                phase: 'initiativeQuickcast',
+                replaceObjects: true,
+                objects: [hostBobcat, hostFamiliar, guestAttacker],
+                playerPatches: {
+                    '0': {
+                        mageId: MAGE_IDS.PRIESTESS_APPRENTICE,
+                        mageZoneId: ARENA_ZONE_IDS.A2,
+                        mana: 14,
+                        quickcastReady: true,
+                        actionReady: true,
+                        preparedSpellSlots: 1,
+                        preparedSpellCardIds: [1917],
+                        spellbookEntries: [
+                            ...getMageWarsE2eStandardSpellbookEntries(MAGE_IDS.PRIESTESS_APPRENTICE),
+                            { spellCardId: 1917, count: 1 },
+                            { spellCardId: 1914, count: 1 },
+                        ],
+                    },
+                    '1': {
+                        mageId: MAGE_IDS.BEASTMASTER_APPRENTICE,
+                        mageZoneId: ARENA_ZONE_IDS.D3,
+                        mana: 10,
+                        quickcastReady: true,
+                        actionReady: true,
+                        preparedSpellCardIds: [],
+                        preparedSpellSlots: 0,
+                    },
+                },
+            });
+
+            // 1) 主机法师真实施放普通结界「犀牛兽皮」(2+2, Magebind +1) 到己方法师身上：仅扣施放费 2，暗置落场且隐藏 ID
+            await castPreparedSpellOnMage(match.hostPage, '犀牛兽皮', '0');
+
+            await expect.poll(async () => {
+                const snapshot = await readServerCoreSnapshot(match.hostPage, match, '0');
+                const objects = isRecord(snapshot.objects) ? snapshot.objects : {};
+                const players = isRecord(snapshot.players) ? snapshot.players : {};
+                const hostPlayer = isRecord(players['0']) ? players['0'] : {};
+                const rhinoEntry = Object.entries(objects).find(([, obj]): obj is [string, Record<string, unknown>] => (
+                    isRecord(obj) && obj.kind === 'enchantment' && obj.sourceSpellCardId === 1917
+                ));
+                const rhinoId = rhinoEntry?.[0] ?? '';
+                const rhino = rhinoEntry?.[1];
+                return {
+                    found: Boolean(rhino),
+                    idIncludesCardId: rhinoId.includes('1917'),
+                    revealed: rhino?.revealed,
+                    anchoredToPlayerId: rhino?.anchoredToPlayerId,
+                    mana: hostPlayer.mana,
+                };
+            }, {
+                message: '犀牛兽皮施放后应生成无卡号暗置结界并只扣 2 点施放费',
+                timeout: 5_000,
+            }).toEqual({
+                found: true,
+                idIncludesCardId: false,
+                revealed: false,
+                anchoredToPlayerId: '0',
+                mana: 12,
+            });
+
+            const hostControls = match.hostPage.getByTestId('mage-wars-hidden-enchantment-controls');
+            await expect(hostControls).toBeVisible({ timeout: 5_000 });
+            const rhinoControlItem = hostControls.getByTestId('mage-wars-hidden-enchantment-item').filter({ hasText: '犀牛兽皮' }).first();
+            await expect(rhinoControlItem).toContainText('暗置中');
+            await expect(rhinoControlItem).toContainText('揭示费：3 法力');
+            await waitForVisibleMageWarsAtlasCardsLoaded(match.hostPage, '己方暗置结界控件截图前');
+            await saveEvidenceScreenshot(match.hostPage, testInfo, '24-普通结界暗置落场与法师Magebind揭示入口');
+
+            const guestMageAttachment = match.guestPage.locator('[data-testid="mage-wars-attached-card"][data-attachment-kind="enchantment"]').first();
+            await expect(guestMageAttachment).toBeVisible({ timeout: 5_000 });
+            await expect(guestMageAttachment).toHaveAttribute('data-source-card-id', '0');
+            const guestBodyText = await match.guestPage.locator('body').innerText();
+            expect(guestBodyText).not.toContain('犀牛兽皮');
+            await expect(match.guestPage.getByTestId('mage-wars-hidden-enchantment-controls')).toHaveCount(0);
+            await waitForVisibleMageWarsAtlasCardsLoaded(match.guestPage, '对手视角暗置牌背截图前');
+            await saveEvidenceScreenshot(match.guestPage, testInfo, '24-对手视角普通结界牌背与零泄密');
+
+            // 2) 结束先手快速施法进入生物行动阶段，由魔宠 2905 施放 1914 巨熊力量：仅扣魔宠 2 点施放费，法师法力不变
+            await clickMageWarsTurnEnd(match.hostPage, '结束先手快速施法');
+            await expect(match.guestPage.getByTestId('mage-wars-board')).toHaveAttribute('data-mage-wars-phase-actor-id', '1', { timeout: 5_000 });
+            await clickMageWarsTurnEnd(match.guestPage, '客机结束先手快速施法');
+            await expect(match.hostPage.getByTestId('mage-wars-board')).toHaveAttribute('data-mage-wars-phase', 'creatureAction', { timeout: 5_000 });
+
+            await clickMageWarsFieldObjectById(match.hostPage, hostFamiliarId, '点击花仙魔宠发起绑定结界施放');
+            const castingBanner = match.hostPage.getByTestId('mage-wars-object-spell-banner');
+            await expect(castingBanner).toHaveAttribute('data-banner-mode', 'casting', { timeout: 5_000 });
+            await expect(castingBanner).toContainText('花仙魔宠菲蕾拉');
+            await expect(castingBanner).toContainText('之后揭示时由控制方另付揭示费');
+            await clickMageWarsFieldObjectById(match.hostPage, hostBobcatId, '魔宠选择野性山猫作为巨熊力量目标');
+
+            await expect.poll(async () => {
+                const snapshot = await readServerCoreSnapshot(match.hostPage, match, '0');
+                const objects = isRecord(snapshot.objects) ? snapshot.objects : {};
+                const familiarObj = isRecord(objects[hostFamiliarId]) ? objects[hostFamiliarId] : {};
+                const bear = Object.values(objects).find((obj): obj is Record<string, unknown> => (
+                    isRecord(obj) && obj.kind === 'enchantment' && obj.sourceSpellCardId === 1914
+                ));
+                const players = isRecord(snapshot.players) ? snapshot.players : {};
+                const hostPlayer = isRecord(players['0']) ? players['0'] : {};
+                return {
+                    familiarMana: familiarObj.mana ?? 0,
+                    mageMana: hostPlayer.mana,
+                    bearFound: Boolean(bear),
+                    bearRevealed: bear?.revealed,
+                };
+            }, {
+                message: '魔宠施放结界应优先扣光魔宠自身 2 点施放费，法师不扣费且结界保持暗置',
+                timeout: 5_000,
+            }).toEqual({
+                familiarMana: 0,
+                mageMana: 12,
+                bearFound: true,
+                bearRevealed: false,
+            });
+            await waitForVisibleMageWarsAtlasCardsLoaded(match.hostPage, '魔宠施放暗置结界截图前');
+            await saveEvidenceScreenshot(match.hostPage, testInfo, '24-魔宠施放结界仅扣施放费并暗置落场');
+
+            // 3) 控制者直接通过面板「揭示」按钮揭示 1914 巨熊力量（扣揭示费 3）
+            const bearControlItem = hostControls.getByTestId('mage-wars-hidden-enchantment-item').filter({ hasText: '巨熊力量' }).first();
+            await expect(bearControlItem).toContainText('揭示费：3 法力');
+            await bearControlItem.getByRole('button', { name: '揭示' }).click({ timeout: 3_000 });
+
+            await expect.poll(async () => {
+                const snapshot = await readServerCoreSnapshot(match.hostPage, match, '0');
+                const objects = isRecord(snapshot.objects) ? snapshot.objects : {};
+                const bear = Object.values(objects).find((obj): obj is Record<string, unknown> => (
+                    isRecord(obj) && obj.kind === 'enchantment' && obj.sourceSpellCardId === 1914
+                ));
+                const players = isRecord(snapshot.players) ? snapshot.players : {};
+                const hostPlayer = isRecord(players['0']) ? players['0'] : {};
+                return {
+                    mageMana: hostPlayer.mana,
+                    bearRevealed: bear?.revealed,
+                };
+            }, {
+                message: '点击面板揭示巨熊力量后应扣 3 点揭示费并公开激活',
+                timeout: 5_000,
+            }).toEqual({
+                mageMana: 9,
+                bearRevealed: true,
+            });
+            await waitForVisibleMageWarsAtlasCardsLoaded(match.hostPage, '魔宠结界揭示后截图前');
+            await saveEvidenceScreenshot(match.hostPage, testInfo, '24-魔宠结界主动揭示后生效');
+
+            // 4) 切回客机行动并用丛林灰狼近战攻击主机法师：触发攻击步骤揭示窗口与等待对手提示
+            await clickMageWarsTurnEnd(match.hostPage, '主机结束当前行动');
+            await expect(match.guestPage.getByTestId('mage-wars-board')).toHaveAttribute('data-mage-wars-phase-actor-id', '1', { timeout: 5_000 });
+            await clickMageWarsFieldObjectById(match.guestPage, guestAttackerId, '客机选择丛林灰狼');
+            const targetHostMageOnGuest = match.guestPage.locator('[data-testid="mage-wars-zone-mage-entity"][data-player-id="0"]').first();
+            await dragArenaViewportUntilLocatorActionable(match.guestPage, targetHostMageOnGuest, '攻击主机法师');
+            await targetHostMageOnGuest.click({ timeout: 5_000 });
+
+            const hostRevealDock = match.hostPage.getByTestId('mage-wars-interaction-dock');
+            await expect(hostRevealDock).toBeVisible({ timeout: 5_000 });
+            await expect(hostRevealDock).toContainText('犀牛兽皮');
+            await expect(match.guestPage.getByRole('status')).toContainText('正在等待对手决策', { timeout: 5_000 });
+            await saveEvidenceScreenshot(match.guestPage, testInfo, '24-等待对手揭示决策提示');
+            await waitForVisibleMageWarsAtlasCardsLoaded(match.hostPage, '攻击步骤揭示窗口截图前');
+            await saveEvidenceScreenshot(match.hostPage, testInfo, '24-攻击步骤揭示窗口');
+
+            const revealOptionInCombat = hostRevealDock.locator('[data-testid="mage-wars-interaction-option"][data-option-id="reveal"]').first();
+            await expect(revealOptionInCombat).toBeVisible({ timeout: 3_000 });
+            await revealOptionInCombat.click({ timeout: 3_000, noWaitAfter: true });
+            await expect(hostRevealDock).toHaveCount(0, { timeout: 5_000 });
+
+            await expect.poll(async () => {
+                const snapshot = await readServerCoreSnapshot(match.hostPage, match, '0');
+                const objects = isRecord(snapshot.objects) ? snapshot.objects : {};
+                const rhinoEntry = Object.entries(objects).find(([, obj]): obj is [string, Record<string, unknown>] => (
+                    isRecord(obj) && obj.kind === 'enchantment' && obj.sourceSpellCardId === 1917
+                ));
+                const rhinoId = rhinoEntry?.[0] ?? '';
+                const rhino = rhinoEntry?.[1];
+                const players = isRecord(snapshot.players) ? snapshot.players : {};
+                const hostPlayer = isRecord(players['0']) ? players['0'] : {};
+                return {
+                    rhinoRevealed: rhino?.revealed,
+                    mageMana: hostPlayer.mana,
+                    hasRevealEvent: Boolean(rhinoId) && hasEvent(snapshot, 'MW_ENCHANTMENT_REVEALED', (payload) => payload.objectId === rhinoId),
+                };
+            }, {
+                message: '攻击步骤揭示犀牛兽皮后应扣 3 点法师绑定揭示费并立即在场生效',
+                timeout: 5_000,
+            }).toEqual({
+                rhinoRevealed: true,
+                mageMana: 6,
+                hasRevealEvent: true,
+            });
+            await expect(match.guestPage.locator('[data-testid="mage-wars-attached-card"][data-source-card-id="1917"]').first()).toBeVisible({ timeout: 5_000 });
+            await waitForVisibleMageWarsAtlasCardsLoaded(match.hostPage, '攻击揭示结算后截图前');
+            await saveEvidenceScreenshot(match.hostPage, testInfo, '24-攻击步骤揭示后护甲生效结算');
         } finally {
             await Promise.all([match.hostContext.close(), match.guestContext.close()]);
         }
@@ -10597,6 +10879,7 @@ test.describe('Mage Wars formal online runtime', () => {
         expect(guestDiagnostics.errors.filter((entry) => /Maximum update depth|Too many re-renders|ChunkLoadError/i.test(entry))).toEqual([]);
     });
 
+
     test('正式页面选择 UI 的取消分支和女祭司多状态选项覆盖真实交互', async ({ browser, baseURL }, testInfo) => {
         test.setTimeout(180_000);
         await clearEvidenceScreenshotsForTest(testInfo);
@@ -10879,6 +11162,7 @@ test.describe('Mage Wars formal online runtime', () => {
         expect(guestDiagnostics.errors.filter((entry) => /Maximum update depth|Too many re-renders|ChunkLoadError/i.test(entry))).toEqual([]);
     });
 
+
     test('正式页面操作日志与撤回 UI 覆盖真实移动、申请、同意和状态回退', async ({ browser, baseURL }, testInfo) => {
         test.setTimeout(180_000);
         await clearEvidenceScreenshotsForTest(testInfo);
@@ -11007,6 +11291,7 @@ test.describe('Mage Wars formal online runtime', () => {
         expect(hostDiagnostics.errors.filter((entry) => /Maximum update depth|Too many re-renders|ChunkLoadError/i.test(entry))).toEqual([]);
         expect(guestDiagnostics.errors.filter((entry) => /Maximum update depth|Too many re-renders|ChunkLoadError/i.test(entry))).toEqual([]);
     });
+
 
     test('正式页面墙体法术可选择边界并在穿越时触发通行伤害', async ({ browser, baseURL }, testInfo) => {
         test.setTimeout(180_000);
@@ -11187,6 +11472,7 @@ test.describe('Mage Wars formal online runtime', () => {
         expect(hostDiagnostics.errors.filter((entry) => /Maximum update depth|Too many re-renders|ChunkLoadError/i.test(entry))).toEqual([]);
         expect(guestDiagnostics.errors.filter((entry) => /Maximum update depth|Too many re-renders|ChunkLoadError/i.test(entry))).toEqual([]);
     });
+
 
     test('正式页面推斥法术过程帧覆盖实体滑移', async ({ browser, baseURL }, testInfo) => {
         test.setTimeout(240_000);

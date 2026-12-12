@@ -141,7 +141,7 @@ it.each([
         expect(projectFateAiActionOutcome({ context: attacker, action: attack })).toMatchObject({ hasMeaningfulEffect: false, utilityDelta: 0 });
         game.send('PLAY_SKILL', '1', { skillId: spear.id });
         expect(game.state.core.players['0'].defeatMarkers).toEqual([]);
-        expect(game.state.sys.actionLog.entries.some(entry => entry.kind === 'FATE_DEFEAT_PREVENTED' && entry.actorId === '0')).toBe(true);
+        expect(game.state.sys.actionLog.entries.some(entry => entry.kind === 'FATE_DEFEAT_PREVENTED' && entry.actorId === '0')).toBe(false);
     }
 });
 
@@ -190,7 +190,7 @@ it.each([
 it.each([false, true])('在魔术工房确认攻击时，只为能带入战斗的威力付费（能用战斗续行=%s）', canMove => {
     const game = match('fate-ai-workshop-attack-value');
     if (canMove) {
-        game.send('ADVANCE_PHASE', '0', { identities: { masterId: 'm_shinji', servantId: 'servant-cu-chulainn' } });
+        game.send('ADVANCE_PHASE', '0', { identities: { masterId: 'm_waver', servantId: 'servant-cu-chulainn' } });
     } else {
         game.send('ADVANCE_PHASE', '0', { identities: { masterId: 'm_shirou_emiya', servantId: 'servant-saber' } });
     }
