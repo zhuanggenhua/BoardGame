@@ -92,4 +92,96 @@ describe('MagnifyOverlay', () => {
         fireEvent.click(backdrop, { detail: 1 });
         expect(onClose).toHaveBeenCalledOnce();
     });
+
+    it('supports desktop wheel zoom, double-click zoom, reset control, and resets on reopen', () => {
+        const onClose = vi.fn();
+        const { rerender } = render(
+            <MagnifyOverlay isOpen onClose={onClose} overlayTestId="magnify">
+                <div data-testid="magnify-body">提示板</div>
+            </MagnifyOverlay>,
+        );
+
+        const overlay = screen.getByTestId('magnify');
+        const stage = screen.getByTestId('magnify-zoom-stage');
+        expect(overlay).toHaveAttribute('data-secondary-zoom-enabled', 'true');
+        expect(stage).toHaveAttribute('data-secondary-zoom-scale', '1.00');
+        expect(screen.queryByTestId('magnify-zoom-controls')).toBeNull();
+
+        // PC 鼠标滚轮向上放大
+        fireEvent.wheel(overlay, { deltaY: -150, clientX: 200, clientY: 200 });
+        const afterWheelScale = Number(stage.getAttribute('data-secondary-zoom-scale'));
+        expect(afterWheelScale).toBeGreaterThan(1.2);
+        expect(screen.getByTestId('magnify-zoom-controls')).toBeInTheDocument();
+
+        // 点击重置按钮恢复 1x
+        fireEvent.click(screen.getByTestId('magnify-zoom-reset'));
+        expect(stage).toHaveAttribute('data-secondary-zoom-scale', '1.00');
+        expect(screen.queryByTestId('magnify-zoom-controls')).toBeNull();
+
+        // 双击内容放大，关闭再重开后自动复位
+        fireEvent.doubleClick(screen.getByTestId('magnify-body'), { clientX: 200, clientY: 200 });
+        expect(Number(stage.getAttribute('data-secondary-zoom-scale'))).toBeGreaterThan(2);
+
+        rerender(
+            <MagnifyOverlay isOpen={false} onClose={onClose} overlayTestId="magnify">
+                <div data-testid="magnify-body">提示板</div>
+            </MagnifyOverlay>,
+        );
+        expect(screen.getByTestId('magnify-zoom-stage')).toHaveAttribute('data-secondary-zoom-scale', '1.00');
+        rerender(
+            <MagnifyOverlay isOpen onClose={onClose} overlayTestId="magnify">
+                <div data-testid="magnify-body">提示板</div>
+            </MagnifyOverlay>,
+        );
+        expect(screen.getByTestId('magnify-zoom-stage')).toHaveAttribute('data-secondary-zoom-scale', '1.00');
+    });
+
+    it('supports mobile two-finger pinch zoom and prevents accidental backdrop dismissal after pinch', () => {
+        const onClose = vi.fn();
+        render(
+            <MagnifyOverlay isOpen onClose={onClose} overlayTestId="magnify">
+                <div data-testid="magnify-body">提示板</div>
+            </MagnifyOverlay>,
+        );
+
+        const overlay = screen.getByTestId('magnify');
+        const stage = screen.getByTestId('magnify-zoom-stage');
+
+        fireEvent.touchStart(overlay, {
+            touches: [
+                { clientX: 100, clientY: 200 },
+                { clientX: 200, clientY: 200 },
+            ],
+        });
+        fireEvent.touchMove(overlay, {
+            touches: [
+                { clientX: 50, clientY: 200 },
+                { clientX: 250, clientY: 200 },
+            ],
+        });
+        fireEvent.touchEnd(overlay, { touches: [], changedTouches: [] });
+
+        expect(Number(stage.getAttribute('data-secondary-zoom-scale'))).toBeGreaterThan(1.8);
+
+        // 捏合手势刚结束时触发的遮罩 click 不应误关预览
+        fireEvent.pointerDown(overlay, { pointerType: 'touch' });
+        fireEvent.click(overlay, { detail: 1 });
+        expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('disables secondary zoom when interactive is false or enableSecondaryZoom is false', () => {
+        render(
+            <MagnifyOverlay isOpen onClose={() => {}} overlayTestId="magnify-disabled" enableSecondaryZoom={false}>
+                <div data-testid="magnify-body">剧本文字</div>
+            </MagnifyOverlay>,
+        );
+
+        const overlay = screen.getByTestId('magnify-disabled');
+        const stage = screen.getByTestId('magnify-disabled-zoom-stage');
+        expect(overlay).toHaveAttribute('data-secondary-zoom-enabled', 'false');
+
+        fireEvent.wheel(overlay, { deltaY: -200 });
+        fireEvent.doubleClick(screen.getByTestId('magnify-body'));
+        expect(stage).toHaveAttribute('data-secondary-zoom-scale', '1.00');
+    });
 });

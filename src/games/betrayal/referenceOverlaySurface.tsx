@@ -82,6 +82,7 @@ export function BetrayalReferenceOverlaySurface({
       closeOnBackdrop={false}
       closeButtonClassName="hidden"
       renderInPlace={!scenarioReaderOpen}
+      enableSecondaryZoom={!scenarioReaderOpen}
       overlayTestId={
         scenarioReaderOpen
           ? "betrayal-scenario-reader-dialog"

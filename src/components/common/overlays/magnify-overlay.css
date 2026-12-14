@@ -1,3 +1,16 @@
+.magnify-overlay-zoom-stage {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.magnify-overlay-zoom-stage img {
+  -webkit-user-drag: none;
+}
+
 .magnify-overlay-close[data-magnify-interactive] {
   width: clamp(44px, 3vw, 72px);
   height: clamp(44px, 3vw, 72px);
@@ -12,6 +25,16 @@
   pointer-events: auto;
 }
 
+/* 二次放大时将关闭按钮钉在视口右上角，避免被放大内容遮挡或移出可视区 */
+[data-secondary-zoomed="true"] > .magnify-overlay-close[data-magnify-interactive="true"] {
+  position: fixed;
+  right: max(1rem, env(safe-area-inset-right));
+  top: max(1rem, env(safe-area-inset-top));
+  z-index: 30;
+  opacity: 1;
+  pointer-events: auto;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .magnify-overlay-close[data-magnify-interactive] {
     opacity: 0;
@@ -19,6 +42,7 @@
   }
 
   [data-close-pointer-ready="true"]:hover > .magnify-overlay-close[data-magnify-interactive="true"],
+  [data-secondary-zoomed="true"] > .magnify-overlay-close[data-magnify-interactive="true"],
   .magnify-overlay-close[data-magnify-interactive="true"]:focus-visible {
     opacity: 1;
     pointer-events: auto;

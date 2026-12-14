@@ -4,7 +4,7 @@
         max-height: 80vh;
         overflow-y: auto;
         overscroll-behavior: contain;
-        touch-action: pan-y;
+        touch-action: pan-y pinch-zoom;
     }
 
     .dt-tip-board-preview .dt-tip-board-preview-image {
@@ -13,5 +13,11 @@
         height: auto;
         max-width: none;
         max-height: none;
+    }
+
+    [data-secondary-zoomed="true"] .dt-tip-board-preview {
+        overflow: visible;
+        max-height: none;
+        touch-action: none;
     }
 }
