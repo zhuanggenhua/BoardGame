@@ -13,17 +13,18 @@ import { useExternalPlay } from './useExternalPlay';
 import { GameHUD } from '../game/framework/widgets/GameHUD';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
+import { copyToClipboard } from '../../lib/utils';
 import { EXTERNAL_ROOM_PASSWORD_REQUIRED, externalRoomRosterKey } from '../../shared/externalRoom';
 
 function roomEnded(error: unknown) {
     return error instanceof ExternalApiError && (error.status === 403 || error.status === 404);
 }
 
-export function ExternalRoomSession({ gameId, roomId }: { gameId: string; roomId: string }) {
+export function ExternalRoomSession({ gameId, roomId, inviteToken }: { gameId: string; roomId: string; inviteToken?: string }) {
     const { t } = useTranslation(['lobby', 'common']);
     const { token, user, isLoading } = useAuth();
     const navigate = useNavigate();
-    const { error: notifyError } = useToast();
+    const { error: notifyError, success: notifySuccess } = useToast();
     const client = useQueryClient();
     const [issue, setIssue] = useState('');
     const [passwordRoomId, setPasswordRoomId] = useState('');
@@ -39,7 +40,7 @@ export function ExternalRoomSession({ gameId, roomId }: { gameId: string; roomId
         refetchInterval: state => state.state.data?.started || roomEnded(state.state.error) ? false : 700,
     });
     const join = useMutation({
-        mutationFn: (password?: string) => joinExternalRoom(identity, roomId, password),
+        mutationFn: (options?: { password?: string; inviteToken?: string }) => joinExternalRoom(identity, roomId, options),
         onSuccess: view => client.setQueryData(roomKey, view),
         onError: error => {
             if (error instanceof ExternalApiError && error.code === EXTERNAL_ROOM_PASSWORD_REQUIRED) setPasswordRoomId(roomId);
@@ -55,8 +56,12 @@ export function ExternalRoomSession({ gameId, roomId }: { gameId: string; roomId
     useEffect(() => {
         if (!autoJoin || isLoading || autoJoinAttempt.current === roomId) return;
         autoJoinAttempt.current = roomId;
-        joinNow(undefined);
-    }, [autoJoin, isLoading, joinNow, roomId]);
+        joinNow(inviteToken ? { inviteToken } : undefined);
+    }, [autoJoin, inviteToken, isLoading, joinNow, roomId]);
+    useEffect(() => {
+        if (!view || !inviteToken) return;
+        navigate(externalRoomPath(view.gameId, roomId), { replace: true });
+    }, [inviteToken, navigate, roomId, view]);
     if (view && !view.started && enteredLobby !== roomId) setEnteredLobby(roomId);
     const entered = enteredLobby === roomId;
     useExternalPlay(view?.gameId ?? '', token, Boolean(view?.started && entered));
@@ -93,28 +98,40 @@ export function ExternalRoomSession({ gameId, roomId }: { gameId: string; roomId
     }, [back, navigate, notifyError, terminalError]);
     if (terminalError) return null;
     if (!view) return needsPassword
-        ? <PasswordEntryModal open isLoading={join.isPending} error={join.variables ? join.error?.message : undefined}
-            onClose={() => navigate(back, { replace: true })} onConfirm={password => join.mutate(password)} />
+        ? <PasswordEntryModal open isLoading={join.isPending} error={join.variables?.password ? join.error?.message : undefined}
+            onClose={() => navigate(back, { replace: true })} onConfirm={password => join.mutate({ password })} />
         : <div className="external-game-message" role="status">{t('platform.externalGamePage.loading')}</div>;
     if (view.gameId !== gameId) return <Navigate replace to={externalRoomPath(view.gameId, roomId)} />;
     const { room, capacity, started } = view;
     const full = room.players.length === capacity;
     const allReady = full && room.players.every(player => player.ready);
-    const invite = new URL(externalRoomPath(gameId, roomId), window.location.origin).href;
+    const invite = new URL(externalRoomPath(gameId, roomId, false, view.inviteToken), window.location.origin).href;
     const rosterKey = externalRoomRosterKey(room.players);
-    const copy = () => {
-        const field = inviteInput.current;
-        if (navigator.clipboard) {
-            void navigator.clipboard.writeText(invite).catch(() => { field?.focus(); field?.select(); });
-        } else {
-            field?.focus();
-            field?.select();
-            document.execCommand('copy');
+    const copyInvite = async () => {
+        const ok = await copyToClipboard(invite);
+        if (ok) {
+            notifySuccess(t('matchRoom.inviteBanner.copiedToast'));
+            return { inviteUrl: invite };
         }
+        const field = inviteInput.current;
+        if (field) {
+            field.focus();
+            field.select();
+        }
+        notifyError(t('matchRoom.inviteBanner.copyFailed'));
+        throw new Error(t('matchRoom.inviteBanner.copyFailed'));
     };
     const isHost = room.seatId === room.hostSeatId;
     return <div className="external-player">
-        <ExternalRoomGameFrame key={rosterKey} view={view} send={send} onResult={results => submitExternalResult(identity, roomId, results).then(() => undefined)} onHandshakeTimeout={onHandshakeTimeout} />
+        <ExternalRoomGameFrame
+            key={rosterKey}
+            view={view}
+            inviteUrl={invite}
+            send={send}
+            onResult={results => submitExternalResult(identity, roomId, results).then(() => undefined)}
+            onCopyInvite={copyInvite}
+            onHandshakeTimeout={onHandshakeTimeout}
+        />
         <GameHUD mode="external" gameId={gameId} onLeave={() => void leave()} externalRoomAction={started ? undefined : {
             id: 'external-room',
             icon: <Users size={20} />,
@@ -128,7 +145,7 @@ export function ExternalRoomSession({ gameId, roomId }: { gameId: string; roomId
                 </DetailsPrimaryButton>}
                 <input className="w-full min-h-11 px-2 border border-current" aria-label={t('platform.externalRoom.inviteLink')}
                     ref={inviteInput} readOnly value={invite} onFocus={event => event.target.select()} />
-                <button className="min-h-11 font-semibold underline" type="button" onClick={copy}>{t('platform.externalRoom.copyInvite')}</button>
+                <button className="min-h-11 font-semibold underline" type="button" onClick={() => { void copyInvite().catch(() => {}); }}>{t('platform.externalRoom.copyInvite')}</button>
                 {(issue || start.error || query.error) && <p role="alert">{start.error?.message || query.error?.message || issue}</p>}
             </div>,
         }} />

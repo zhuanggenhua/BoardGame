@@ -705,6 +705,14 @@
     "error": {
       "matchMissing": "房间不存在或已被删除"
     },
+    "inviteBanner": {
+      "waiting": "等待玩家加入 {{occupied}}/{{total}}",
+      "copyAction": "复制邀请链接",
+      "copied": "已复制",
+      "copiedToast": "免密邀请链接已复制，发送给好友即可直接加入",
+      "copyFailed": "复制邀请链接失败，请重试",
+      "dismiss": "收起邀请提示"
+    },
     "connectionTimeout": {
       "title": "连接超时",
       "description": "无法连接到游戏服务器，请检查网络或服务状态。",

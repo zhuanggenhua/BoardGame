@@ -9,7 +9,8 @@ function layout(key, message) {
 }
 
 function avatar(key) {
-  if (key.includes('setup3')) return 'TheJabberwock';
+  if (key.includes('setup3') || key === 'tutorial.turn1.9') return 'TheJabberwock';
+  if (key === 'tutorial.turn1.10') return 'Medusa';
   return /setup4|turn[246]\.|trigger\.medusa/.test(key) ? 'Medusa' : 'Alice';
 }
 
@@ -62,7 +63,7 @@ export function mountTutorial(root, { key, pending, state, t, formatText, onCont
     const content = document.createElement('div');
     content.className = 'tutorial-effect-content';
     content.append(heading, body);
-    if (message) content.append(prefabButton(t('phase.next'), 'Icon', onContinue, 'btn_Checkbox_Check'));
+    if (message) content.append(prefabButton(t('phase.next'), 'Icon', onContinue, 'btn_Icon_Continue'));
     guide.append(skin, portrait, content);
   }
   if (previous) previous.replaceWith(guide);

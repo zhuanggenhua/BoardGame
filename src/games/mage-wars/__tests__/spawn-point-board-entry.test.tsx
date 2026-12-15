@@ -8,6 +8,7 @@ import { getMageWarsSpellCardFromConfig } from '../data/configPackage';
 import { MAGE_WARS_COMMANDS, type MageWarsCore } from '../domain';
 import type { MageWarsCommand } from '../domain/commands';
 import { ARENA_ZONE_IDS } from '../domain/ids';
+import { ObjectSpellFlowBanner } from '../ui/ObjectSpellFlowBanner';
 import type { MatchState } from '../../../engine/types';
 import { makeArenaObject, planCommand, runCommand, setupState, withArenaObject } from './helpers/domainFlowHarness';
 
@@ -34,6 +35,20 @@ function ToastProbe() {
 }
 
 describe('Mage Wars spawn point board entry', () => {
+    it('shows planning guidance when an unplanned lair remains selected', () => {
+        const initial = setupState('planning');
+        const lair = makeArenaObject('player-lair', '0', ARENA_ZONE_IDS.B2, {
+            kind: 'conjuration',
+            name: '巢穴',
+            sourceSpellCardId: 2218,
+            spellcastingSource: getMageWarsSpellCardFromConfig(2218)?.spellcastingSource,
+        });
+        const core = withArenaObject(initial.core, lair);
+        render(<ObjectSpellFlowBanner hidden={false} phase="planning" canAct activePlayerId="0" core={core} selectedObject={lair} />);
+
+        expect(screen.getByTestId('mage-wars-object-spell-banner').getAttribute('data-banner-mode')).toBe('planning-guidance');
+    });
+
     it('plans for the lair from the spellbook and deploys from its own zone and mana', () => {
         const initial = setupState('planning');
         const lair = makeArenaObject('player-lair', '0', ARENA_ZONE_IDS.B2, {
@@ -143,6 +158,7 @@ describe('Mage Wars spawn point board entry', () => {
         expect(preparedFox.getAttribute('data-primary-action-state')).toBe('disabled');
         fireEvent.click(preparedFox);
         expect(dispatch).not.toHaveBeenCalled();
-        expect(screen.getByTestId('test-toasts').textContent).toContain('error.magePreparedInDeployment');
+        expect(screen.getByTestId('mage-wars-object-spell-banner').textContent).toContain('error.magePreparedInDeployment');
+        expect(screen.getByTestId('test-toasts').textContent).not.toContain('error.magePreparedInDeployment');
     });
 });

@@ -3474,9 +3474,8 @@ test.describe('Mage Wars foundation runtime board', () => {
         const preparedFoxBox = await preparedFox.boundingBox();
         expect(preparedFoxBox).not.toBeNull();
         await page.mouse.click(preparedFoxBox!.x + preparedFoxBox!.width / 2, preparedFoxBox!.y + preparedFoxBox!.height / 2);
-        await expect(page.getByText(/部署阶段只能施放分配给再生点（如巢穴）的法术/)).toBeVisible({ timeout: 5_000 });
-        await page.screenshot({ path: `${screenshotDir}/01-deployment-mage-wait-toast.png`, fullPage: false });
-        await page.locator('.platform-toast-close').click();
+        await expect(page.getByTestId('mage-wars-object-spell-banner')).toHaveText('先结束部署，再在行动阶段施放法师法术。', { timeout: 5_000 });
+        await page.screenshot({ path: `${screenshotDir}/01-deployment-mage-wait-banner.png`, fullPage: false });
 
         // 2) 反馈2：计划阶段场上有巢穴时，清晰说明为何附加、附加后卡面和放大镜同步显示，部署阶段点击巢穴显示费用拆分与目标横幅。
         await page.evaluate(() => {

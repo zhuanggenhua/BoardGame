@@ -4,6 +4,7 @@ import { VERIFIED_DECK_ROSTER } from '../../src/games/unmatched/domain/engine/en
 
 const root = path.resolve('public/assets/unmatched');
 const { decks } = JSON.parse(await readFile('src/games/unmatched/data/decks.json', 'utf8'));
+const sidekickFresnel = JSON.parse(await readFile('src/games/unmatched/data/sidekick-fresnel.json', 'utf8'));
 const frontend = await readFile('src/games/unmatched/ui/frontend-screens.mjs', 'utf8');
 const statList = frontend.match(/const STAT_IMAGE_HEROES = new Set\(\[([\s\S]*?)\]\)/);
 if (!statList) throw new Error('STAT_IMAGE_HEROES not found');
@@ -38,6 +39,11 @@ for (const fighter of fighters) {
   const names = fighter === 'Sister' ? ['Sister1', 'Sister2', 'Sister3']
     : [({ TheJackalope: 'TheJackolope', TheHuntsman: 'Huntsman', DrJekyll: 'JekyllAndHyde', MrHyde: 'JekyllAndHyde' })[fighter] ?? fighter];
   for (const name of names) await checkImage(`avatars/avatar_HUD_${name}.png`);
+}
+for (const [fighter, source] of Object.entries(sidekickFresnel)) {
+  if (!source.mask.startsWith('unmatched/')) throw new Error(`Invalid Fresnel mask path: ${fighter}`);
+  await check(`sidekick-models/${fighter}.glb`);
+  await checkImage(source.mask.slice('unmatched/'.length));
 }
 for (const relative of ['extracted-ui/fx/vfx_GlowEmblem1.png', 'extracted-ui/fx/vfx_GlowEmblem3.png', 'extracted-ui/fx/vfx_Splatter.png', 'extracted-ui/fx/vfx_CircleLines2.png', 'extracted-ui/fx/vfx_GlowTimerOutline.png', 'extracted-ui/stinger/frm_Stinger_Stroke02.png', 'extracted-ui/hud/icon_DrawDeck_Glow.png']) await checkImage(relative);
 console.log(JSON.stringify({ decks: decks.length, cardEntries: decks.reduce((n, d) => n + d.cards.length, 0), pathsChecked: checked, missing: missing.length }));

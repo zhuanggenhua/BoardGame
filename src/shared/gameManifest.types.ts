@@ -45,6 +45,11 @@ export interface GameSetupSelectOption {
     playerOptions?: number[];
 }
 
+export interface GameSetupVisibilityCondition {
+    field: string;
+    equals: string | boolean | number;
+}
+
 export interface GameSetupSelectField {
     type: 'select';
     labelKey: string;
@@ -54,6 +59,7 @@ export interface GameSetupSelectField {
     /** 创建房间入口的默认值；用于重开弹窗时重置非持久化偏好。 */
     createRoomDefault?: string;
     presentation?: 'select' | 'segmented';
+    visibleWhen?: GameSetupVisibilityCondition;
 }
 
 export interface GameSetupMultiSelectField {
@@ -61,9 +67,33 @@ export interface GameSetupMultiSelectField {
     labelKey: string;
     options: GameSetupSelectOption[];
     default?: string[];
+    visibleWhen?: GameSetupVisibilityCondition;
 }
 
-export type GameSetupField = GameSetupSelectField | GameSetupMultiSelectField;
+export interface GameSetupBooleanField {
+    type: 'boolean';
+    labelKey: string;
+    default?: boolean;
+    createRoomDefault?: boolean;
+    visibleWhen?: GameSetupVisibilityCondition;
+}
+
+export interface GameSetupStepperField {
+    type: 'stepper';
+    labelKey: string;
+    min: number;
+    max: number;
+    step?: number;
+    default?: number;
+    createRoomDefault?: number;
+    visibleWhen?: GameSetupVisibilityCondition;
+}
+
+export type GameSetupField =
+    | GameSetupSelectField
+    | GameSetupMultiSelectField
+    | GameSetupBooleanField
+    | GameSetupStepperField;
 
 export interface GameManifestCreateRoomSetup {
     /**

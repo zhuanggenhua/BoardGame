@@ -62,6 +62,7 @@ export interface ExternalRoomView {
     capacity: number;
     started: boolean;
     native?: boolean;
+    inviteToken?: string;
     signals: ExternalRoomSignal[];
 }
 

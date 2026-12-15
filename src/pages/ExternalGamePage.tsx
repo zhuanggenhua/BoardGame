@@ -10,6 +10,7 @@ import { GameRulesDocumentLink } from '../components/external/GameRulesDocumentL
 import { useExternalPlay } from '../components/external/useExternalPlay';
 import { ExternalGameAuthor } from '../components/home/GameAuthorInfo';
 import { hasControlCharacters, isSandboxedWebGame, resolveExternalEmbed, type ExternalGame } from '../shared/externalGames';
+import { isValidRoomInviteToken, ROOM_INVITE_QUERY_PARAM } from '../shared/roomInvite';
 import { SandboxedWebGameFrame } from '../components/external/SandboxedWebGameFrame';
 import { NativeExternalRoomGame } from '../components/external/NativeExternalRoomGame';
 import { ExternalRoomSession } from '../components/external/ExternalRoomSession';
@@ -36,11 +37,13 @@ export default function ExternalGamePage() {
     const { gameId = '' } = useParams();
     const [search] = useSearchParams();
     const roomId = search.get('room');
+    const rawInviteToken = search.get(ROOM_INVITE_QUERY_PARAM);
+    const inviteToken = isValidRoomInviteToken(rawInviteToken) ? rawInviteToken : undefined;
     if (!roomId) return <ExternalGameLaunch />;
     return <main className="external-page">
         {search.get('native') === '1'
             ? <NativeExternalRoomSession key={roomId} gameId={gameId} roomId={roomId} />
-            : <ExternalRoomSession key={roomId} gameId={gameId} roomId={roomId} />}
+            : <ExternalRoomSession key={roomId} gameId={gameId} roomId={roomId} inviteToken={inviteToken} />}
     </main>;
 }
 

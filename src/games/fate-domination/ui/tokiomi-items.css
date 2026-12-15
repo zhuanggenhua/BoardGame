@@ -2,12 +2,12 @@
 .fd-tokiomi-items summary { cursor: pointer; padding: .2rem .5rem; }
 @media (min-width: 1100px) { .fd-tokiomi-items:not(.fd-rin-gems) { right: 330px; top: 8rem; } }
 .fd-tokiomi-list { display: flex; gap: .3rem; }
-.fd-tokiomi-item { position:relative; width: clamp(4rem, 10vw, 7rem); display: flex; flex-direction: column; gap: .25rem; }
+.fd-tokiomi-item { position:relative; width: clamp(5rem, 10vw, 7.5rem); display: flex; flex-direction: column; gap: .25rem; }
 .fd-tokiomi-card { padding:0; border:0; background:transparent; }
 .fd-tokiomi-card:not(:disabled):hover, .fd-tokiomi-card:focus-visible { outline:2px solid #e9d598; outline-offset:2px; }
 .fd-tokiomi-card:disabled { opacity:.65; }
 .fd-tokiomi-item > span { font-size:12px; text-align:center; }
-@media (hover:none) { .fd-tokiomi-inspect { opacity:1; pointer-events:auto; } }
+@media (hover:none), (pointer:coarse) { .fd-tokiomi-inspect { display:none; } }
 .fd-tokiomi-item button, .fd-tokiomi-options button, .fd-grimoire-choice button { cursor: pointer; }
 .fd-tokiomi-options { display: flex; flex-wrap: wrap; gap: .25rem; align-items: center; }
 .fd-grimoire-choice { z-index: 100; width: min(54rem, 92vw); max-height: 85vh; overflow: auto; padding: .75rem; background: rgba(16, 23, 23, .97); border: 1px solid #ae9563; border-radius: .45rem; text-align: center; }
@@ -18,3 +18,84 @@
 .fd-grimoire-choice > button { margin-top: .6rem; padding: .4rem 1.5rem; border: 1px solid #ae9563; border-radius: .3rem; background: #293027; color: inherit; }
 .fd-grimoire-choice > button:disabled { opacity: .55; }
 .fd-runtime-table:has(.fd-grimoire-choice) .fd-tokiomi-items:not(.fd-rin-gems) { visibility: hidden; }
+.fd-tokiomi-items { right:330px; top:90px; padding:0; border:0; background:none; }
+.fd-tokiomi-list { margin-top:6px; padding:10px; gap:8px; border:1px solid #a48a51; border-radius:4px; background:#111a17fa; box-shadow:0 8px 26px #000a; }
+.fd-item-indicators { display:flex; gap:4px; }
+.fd-item-indicators i { width:6px; height:6px; border-radius:50%; background:#d6bd79; box-shadow:0 0 4px #d6bd7966; }
+.fd-item-indicators i[data-used=true] { background:#556057; box-shadow:none; }
+.fd-tokiomi-item { border:1px solid #9e8a56; border-radius:3px; overflow:hidden; }
+.fd-tokiomi-card[aria-disabled=true] { filter:grayscale(.8); opacity:.45; }
+.fd-tokiomi-item > span { position:absolute; left:2px; right:2px; top:42%; padding:3px 2px; font-size:10px; line-height:1.2; border:1px solid #9e8a56; background:#191e19eb; color:#e2d4af; transform:rotate(-7deg); pointer-events:none; }
+.fd-grimoire-choice { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); display:flex; flex-direction:column; width:min(760px,85vw); max-height:82dvh; overflow:hidden; padding:14px; box-shadow:0 16px 60px #000c; }
+.fd-grimoire-choice header { flex:none; color:#d6bd79; }
+.fd-grimoire-choice h2 { font-size:18px; margin:0; }
+.fd-grimoire-choice header p { margin:6px; font-size:13px; }
+.fd-grimoire-cards { overflow:auto; padding:6px; display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:10px; min-height:0; }
+.fd-grimoire-card { width:100%; max-width:124px; justify-self:center; }
+.fd-grimoire-card:has([aria-pressed=true])::after { content:'✓'; position:absolute; top:4px; left:4px; border-radius:50%; padding:0 5px; color:#111a17; background:#f5cf69; pointer-events:none; }
+@media(max-width:1023px) and (orientation:landscape) {
+ .fd-tokiomi-items { top:56px; right:330px; }
+ .fd-tokiomi-items .fd-resource-trigger { font-size:11px; padding:5px 8px; }
+ .fd-tokiomi-item { width:68px; }
+ .fd-tokiomi-list { padding:6px; gap:5px; }
+ .fd-grimoire-choice { max-height:90dvh; padding:8px; width:min(670px,88vw); }
+ .fd-grimoire-cards { grid-template-columns:repeat(auto-fit,minmax(76px,1fr)); }
+ .fd-grimoire-card { max-width:88px; }
+}
+.fd-grimoire-card > button:first-child { aspect-ratio:5/7; display:grid; place-items:center; }
+.fd-grimoire-cards { overscroll-behavior:contain; }
+.fd-runtime-table .fd-tokiomi-items:not(.fd-rin-gems) { top:8px; left:calc(50% - 108px); right:auto; width:max-content; background:none; padding:0; pointer-events:auto }
+.fd-tokiomi-items .fd-resource-trigger { position:relative; z-index:102; gap:10px; padding:6px 14px; border-radius:99px; background:linear-gradient(#161210f0,#0c0e10f5); box-shadow:0 6px 20px #000b }
+.fd-tokiomi-items:has(.fd-collection) .fd-resource-trigger { top:18px }
+.fd-tokiomi-items .fd-resource-trigger > img,.fd-mini img + img,.fd-tokiomi-item > span img { width:26px; height:26px; border:1px solid #e7c470; border-radius:50% }
+.fd-mini { position:relative; width:30px; height:40px }
+.fd-mini img:first-child { width:100%; height:100%; object-fit:cover; border:1px solid #f0ce7ebf; border-radius:4px; box-shadow:0 0 6px #e7c47055 }
+.fd-mini img + img { position:absolute; right:-5px; bottom:-5px; width:18px; height:18px }
+.fd-mini:has(img + img) img:first-child,.fd-tokiomi-item:has(> span) .fd-tokiomi-card { filter:grayscale(.85) brightness(.42); opacity:1 }
+.fd-collection .fd-tokiomi-list { margin:4vh 0 0; padding:0; border:0; background:none; box-shadow:none; gap:24px }
+.fd-collection .fd-tokiomi-item { width:min(264px,21vw); overflow:visible; border:none }
+.fd-collection .fd-tokiomi-card { border-radius:10px; overflow:hidden; box-shadow:0 16px 38px #000e }
+.fd-collection .fd-tokiomi-card:disabled { filter:none; opacity:1 }
+.fd-collection .fd-tokiomi-card[aria-disabled=false]:hover,
+.fd-collection .fd-tokiomi-card[aria-pressed=true] { transform:translateY(-10px); box-shadow:0 0 32px #f6d070cc,0 20px 40px #000; outline:2px solid #f7dc84 }
+.fd-collection .fd-tokiomi-item:has([aria-pressed=true])::after { content:'✓'; position:absolute; top:-18px; right:-10px; z-index:4; width:28px; height:28px; display:grid; place-items:center; border-radius:50%; color:#111a17; font-size:16px; font-weight:900; background:linear-gradient(135deg,#fff0b8,#d49c2f); box-shadow:0 4px 12px #000b; pointer-events:none }
+.fd-collection .fd-tokiomi-item > span { left:50%; right:auto; top:46%; transform:translate(-50%,-50%); display:flex; align-items:center; gap:8px; padding:6px 14px 6px 8px; border-radius:99px; background:#0c0e12f0; color:#f2e2bc; font-size:14px; white-space:nowrap }
+.fd-collection-actions { position:absolute; bottom:32px; display:flex; align-items:center; gap:16px }
+.fd-collection-actions .fd-cut { position:static; min-width:132px }
+.fd-collection-actions .fd-cut.is-primary { background:linear-gradient(180deg,#f5d47a,#b88928); color:#14120c; font-weight:800; border-color:#ffe8a6 }
+.fd-collection-actions .fd-cut.is-primary:disabled { opacity:.38; filter:grayscale(.6); cursor:not-allowed }
+.fd-runtime-table .fd-focus.fd-grimoire-choice { flex-direction:column; justify-content:flex-start; gap:0; padding:38px 0 44px; box-sizing:border-box }
+.fd-grimoire-choice h2 { font-size:28px; font-weight:800; letter-spacing:.22em; color:#fae3a4; text-shadow:0 2px 18px #f5c85a73 }
+.fd-grimoire-choice header p { font-size:15px; color:#d8ccb0; letter-spacing:.08em }
+.fd-grimoire-choice header b { color:#ffd875 }
+.fd-grimoire-choice header::after { content:''; display:block; width:280px; height:1px; margin:12px auto 0; background:linear-gradient(90deg,transparent,#e8c670,transparent) }
+.fd-grimoire-choice .fd-grimoire-cards { width:100%; box-sizing:border-box; grid-template-columns:repeat(auto-fit,min(214px,17vw)); gap:36px 22px; padding:34px 40px; align-content:start; flex:0 1 376px; scroll-snap-type:y mandatory; grid-auto-rows:300px; row-gap:100px }
+.fd-grimoire-choice .fd-grimoire-card { max-width:none; scroll-snap-align:start; scroll-margin-top:34px }
+.fd-grimoire-card > button:first-child { border-radius:10px; overflow:hidden; filter:brightness(.88); box-shadow:0 14px 32px #000e }
+.fd-grimoire-card:has([aria-pressed=true]) { transform:translateY(-14px) scale(1.04); z-index:2 }
+.fd-grimoire-card > button[aria-pressed=true] { filter:brightness(1.06); box-shadow:0 0 36px #ffcc54b8,0 20px 38px #000e }
+.fd-grimoire-choice .fd-grimoire-card:has([aria-pressed=true])::after { left:auto; top:-10px; right:-10px; width:30px; height:30px; display:grid; place-items:center; font-size:17px; font-weight:900; background:linear-gradient(135deg,#fff0b8,#d49c2f) }
+.fd-focus.fd-grimoire-choice > button { min-width:184px; min-height:48px; margin-top:auto }
+
+@media (min-width:1100px) {
+    .fd-runtime-table .fd-tokiomi-items:not(.is-seat-dock):not(:has(.fd-collection)) { left:12px; top:46px }
+}
+.fd-runtime-player-rail:has(.fd-collection) { z-index: 100; }
+.fd-runtime-table .fd-tokiomi-items.is-seat-dock:not(:has(.fd-collection)) {
+    position: static;
+    width: max-content;
+    margin-top: 6px;
+    padding: 0;
+    background: none;
+    border: 0;
+    pointer-events: auto;
+}
+.fd-runtime-table .fd-tokiomi-items.is-seat-dock:has(.fd-collection) {
+    position: fixed;
+    top: 8px;
+    left: 0;
+    right: 0;
+    width: max-content;
+    margin-inline: auto;
+    z-index: 101;
+}

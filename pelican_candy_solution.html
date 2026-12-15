@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>鹈鹕自行车糖果题</title>
+<style>
+  :root { color-scheme: light; }
+  html, body { margin: 0; min-height: 100%; background: #10151d; }
+  body { display:flex; justify-content:center; align-items:center; font-family: "Microsoft YaHei", "Noto Sans SC", sans-serif; }
+  .frame { width:min(1400px, 100vw); }
+  svg { display:block; width:100%; height:auto; }
+</style>
+</head>
+<body>
+<div class="frame">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 900" role="img" aria-labelledby="title desc">
+  <title id="title">鹈鹕骑自行车讲解糖果题，答案为29个</title>
+  <desc id="desc">一只鹈鹕骑着自行车，旁边的气泡给出题目，底部用公式说明最少取出29个糖果。</desc>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#dff5ff"/><stop offset="1" stop-color="#f8fbff"/></linearGradient>
+    <linearGradient id="road" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#485665"/><stop offset="1" stop-color="#202832"/></linearGradient>
+    <linearGradient id="bubble" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fffef8"/><stop offset="1" stop-color="#fff3ca"/></linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="9" stdDeviation="10" flood-color="#17212b" flood-opacity=".22"/></filter>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="12"/></filter>
+    <pattern id="dots" width="34" height="34" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="2" fill="#fff" opacity=".28"/></pattern>
+  </defs>
+
+  <rect width="1400" height="900" fill="url(#sky)"/>
+  <circle cx="1230" cy="110" r="74" fill="#fff4b3" opacity=".8"/>
+  <path d="M0 300 Q220 220 430 300 T850 285 T1400 275 V0 H0Z" fill="#c7ecf7" opacity=".48"/>
+  <path d="M0 610 Q360 530 710 608 T1400 580 V900 H0Z" fill="url(#road)"/>
+  <path d="M0 684 Q350 620 700 681 T1400 650" fill="none" stroke="#f2c94c" stroke-width="8" stroke-dasharray="50 32" opacity=".92"/>
+  <rect width="1400" height="900" fill="url(#dots)" opacity=".5"/>
+
+  <!-- speech bubble -->
+  <g filter="url(#shadow)">
+    <path d="M92 95 Q92 50 137 50 H1188 Q1233 50 1233 95 V425 Q1233 470 1188 470 H610 L536 540 548 470 H137 Q92 470 92 425Z" fill="url(#bubble)" stroke="#283746" stroke-width="5"/>
+  </g>
+  <text x="138" y="112" font-size="28" font-weight="700" fill="#173047">糖果摸取问题</text>
+  <text x="138" y="153" font-size="22" fill="#283746">黑色袋中有三种口味、两种形状的糖果。保证同时拥有</text>
+  <text x="138" y="188" font-size="22" fill="#283746">不同形状的苹果味和桃子味糖果，最少要取出多少个？</text>
+  <g font-size="20" fill="#3b4752">
+    <text x="138" y="235">苹果味　圆形 7　五角星形 7　　桃子味　圆形 9　五角星形 6</text>
+    <text x="138" y="270">西瓜味　圆形 8　五角星形 4　（圆形与五角星形可凭手感分辨）</text>
+  </g>
+  <path d="M139 302 H1180" stroke="#e3cf91" stroke-width="2"/>
+  <text x="138" y="344" font-size="21" fill="#263746">失败时必须避开两种配对之一，最多可拿：</text>
+  <text x="138" y="386" font-size="27" font-weight="700" fill="#9b4d20">只拿两种口味的圆形 + 全部西瓜味 = 7 + 9 + 8 + 4 = 28</text>
+  <text x="138" y="430" font-size="22" fill="#263746">所以再多取 1 个，就一定出现苹果味与桃子味的异形配对。</text>
+
+  <!-- pelican -->
+  <g transform="translate(160,455)" filter="url(#shadow)">
+    <!-- bicycle -->
+    <circle cx="245" cy="300" r="85" fill="none" stroke="#172a38" stroke-width="11"/>
+    <circle cx="555" cy="300" r="85" fill="none" stroke="#172a38" stroke-width="11"/>
+    <g stroke="#526b7a" stroke-width="3" opacity=".8"><path d="M245 300 L245 215 M245 300 L325 300 M245 300 L190 370 M245 300 L300 370"/><path d="M555 300 L555 215 M555 300 L635 300 M555 300 L500 370 M555 300 L610 370"/></g>
+    <path d="M245 300 L350 210 L470 300 L245 300 M350 210 L405 300 M470 300 L405 300" fill="none" stroke="#e26d3e" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M470 300 L525 190" fill="none" stroke="#e26d3e" stroke-width="9"/>
+    <path d="M505 190 H565" stroke="#172a38" stroke-width="10" stroke-linecap="round"/>
+    <path d="M350 210 L320 160" stroke="#172a38" stroke-width="10" stroke-linecap="round"/>
+    <circle cx="405" cy="300" r="16" fill="#f5c542" stroke="#172a38" stroke-width="7"/>
+    <path d="M405 300 L370 350 M405 300 L440 350" stroke="#172a38" stroke-width="8" stroke-linecap="round"/>
+    <!-- pelican body -->
+    <ellipse cx="400" cy="125" rx="112" ry="128" fill="#f7fafb" stroke="#233541" stroke-width="7"/>
+    <path d="M326 125 Q276 170 300 242 Q356 280 407 238 Q433 175 398 126Z" fill="#d6e1e7" stroke="#233541" stroke-width="6"/>
+    <ellipse cx="340" cy="62" rx="78" ry="71" fill="#fff" stroke="#233541" stroke-width="7"/>
+    <path d="M292 100 Q215 120 138 88 Q214 52 302 69 Q332 76 350 93Z" fill="#f0aa57" stroke="#233541" stroke-width="7"/>
+    <path d="M142 88 Q219 112 292 100" fill="none" stroke="#d47e35" stroke-width="5"/>
+    <circle cx="356" cy="42" r="13" fill="#233541"/><circle cx="360" cy="38" r="4" fill="#fff"/>
+    <path d="M328 116 Q306 146 323 167" fill="none" stroke="#cbd8df" stroke-width="7" stroke-linecap="round"/>
+    <path d="M365 237 L350 318 M430 237 L458 318" stroke="#f0a64d" stroke-width="13" stroke-linecap="round"/>
+    <path d="M340 319 Q365 330 385 318 M444 318 Q468 330 488 316" fill="none" stroke="#e17f32" stroke-width="9" stroke-linecap="round"/>
+    <!-- wing -->
+    <path d="M418 92 Q514 120 491 208 Q452 236 411 192 Q435 152 418 92Z" fill="#c2d1d9" stroke="#233541" stroke-width="7"/>
+    <path d="M441 132 Q469 151 470 185" fill="none" stroke="#94aab6" stroke-width="6"/>
+    <!-- handle interaction -->
+    <path d="M429 202 Q476 182 524 194" fill="none" stroke="#f0a64d" stroke-width="13" stroke-linecap="round"/>
+    <path d="M524 194 L552 190" stroke="#f0a64d" stroke-width="13" stroke-linecap="round"/>
+  </g>
+
+  <!-- result badge -->
+  <g transform="translate(865,590)" filter="url(#shadow)">
+    <rect width="410" height="205" rx="34" fill="#173047" stroke="#f5c542" stroke-width="6"/>
+    <text x="205" y="62" text-anchor="middle" font-size="25" fill="#cfeefa">保证条件的最少数量</text>
+    <text x="205" y="151" text-anchor="middle" font-size="92" font-weight="900" fill="#f5c542">29</text>
+    <text x="205" y="184" text-anchor="middle" font-size="22" fill="#fff">个糖果</text>
+  </g>
+  <text x="100" y="840" font-size="22" fill="#f6f8fa">鹈鹕说：取到 28 个仍可能失败，取到第 29 个就能保证成功！</text>
+</svg>
+</div>
+</body>
+</html>

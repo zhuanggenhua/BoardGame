@@ -1,4 +1,4 @@
-export const SETTINGS_DEFAULTS = Object.freeze({ locale: 'zh-CN', volume: 75, music: 75, animationSpeed: 1, hints: true, shadows: true });
+export const SETTINGS_DEFAULTS = Object.freeze({ locale: 'zh-CN', volume: 75, music: 75, animationSpeed: 1, hints: true, shadows: true, loweredHand: true, fighterBorderHighlights: true });
 export function readStored(storage, key, fallback) {
   const raw = storage.getItem(key);
   if (!raw) return structuredClone(fallback);

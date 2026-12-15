@@ -169,6 +169,8 @@ export interface BreakdownLine {
 export interface ActionLogInteractiveParam {
     text: string;
     tooltip?: string;
+    /** 可选：数值的实际构成，使用共享明细浮层。 */
+    breakdown?: BreakdownLine[];
     /** 可选：悬停时显示对象预览（房间、事件牌或持有物） */
     previewRef?: import('../core').CardPreviewRef;
 }

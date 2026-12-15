@@ -17,9 +17,12 @@ export type {
     GameMobileProfile,
     GameOrientationPreference,
     GamePreloadAssets,
+    GameSetupBooleanField,
     GameSetupField,
     GameSetupMultiSelectField,
     GameSetupSelectField,
     GameSetupSelectOption,
+    GameSetupStepperField,
+    GameSetupVisibilityCondition,
     GameShellTarget,
 } from '../shared/gameManifest.types';

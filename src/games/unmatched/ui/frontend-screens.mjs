@@ -993,8 +993,8 @@ export function createFrontEndController({
             ? renderSettingToggle('Warnings', 'disableWarnings', nativeLabel('settings.disablewarnings'), !preferences.hints)
             : renderSettingToggle('Warnings', 'hints', tr('hints'), preferences.hints)}
           ${renderSettingToggle('CombatCamera', 'noCombatCamera', nativeLabel('settings.nocombatcamera'), preferences.noCombatCamera, true)}
-          ${renderSettingToggle('LoweredHand', 'loweredHand', nativeLabel('settings.loweredhand'), preferences.loweredHand, true)}
-          ${renderSettingToggle('FighterBorderHighlights', 'fighterBorderHighlights', nativeLabel('settings.fighterborderhighlights'), preferences.fighterBorderHighlights, true)}
+          ${renderSettingToggle('LoweredHand', 'loweredHand', nativeLabel('settings.loweredhand'), preferences.loweredHand)}
+          ${renderSettingToggle('FighterBorderHighlights', 'fighterBorderHighlights', nativeLabel('settings.fighterborderhighlights'), preferences.fighterBorderHighlights)}
           ${renderDefaultBtn(t('rules.openBtn'), 'open-rules', { prefab: 'P_ui_RulesButton', escapeHtml })}
         `;
       } else {

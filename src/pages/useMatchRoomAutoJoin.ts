@@ -7,6 +7,7 @@ const AUTO_JOIN_GRACE_MS = 5000;
 
 export function useMatchRoomAutoJoin(args: {
     shouldAutoJoin: boolean;
+    inviteToken?: string;
     gameId?: string;
     matchId?: string;
     isTutorialRoute: boolean;
@@ -19,6 +20,7 @@ export function useMatchRoomAutoJoin(args: {
 }) {
     const {
         shouldAutoJoin,
+        inviteToken,
         gameId,
         matchId,
         isTutorialRoute,
@@ -115,7 +117,10 @@ export function useMatchRoomAutoJoin(args: {
                     matchId,
                     undefined,
                     guestPlayerName,
-                    { guestId: userId ? undefined : guestId },
+                    {
+                        guestId: userId ? undefined : guestId,
+                        ...(inviteToken ? { inviteToken } : {}),
+                    },
                 );
                 if (cancelled) {
                     return;
@@ -128,6 +133,10 @@ export function useMatchRoomAutoJoin(args: {
                 }
                 if (error === 'room_full') {
                     finishWithError(roomFullText);
+                    return;
+                }
+                if (error === 'not_found' || error === 'forbidden' || error === 'unauthorized') {
+                    finishWithError(joinRoomFailedText);
                     return;
                 }
 
@@ -158,6 +167,7 @@ export function useMatchRoomAutoJoin(args: {
         gameId,
         guestId,
         guestPlayerName,
+        inviteToken,
         isTutorialRoute,
         joinRoomFailedText,
         matchId,

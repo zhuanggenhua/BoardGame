@@ -1,4 +1,16 @@
-.fd-tokiomi-items.fd-rin-gems { top: auto; right: 4.5rem; bottom: 8rem; width: min(22rem, calc(100vw - 5rem)); }
-.fd-rin-gems p { margin: .4rem 0; line-height: 1.4; }
-.fd-rin-gems button { display: block; width: 100%; margin-top: .3rem; padding: .35rem .5rem; border: 1px solid #806c48; border-radius: .3rem; background: #28241c; color: inherit; text-align: left; }
-.fd-rin-gems button:disabled { opacity: .5; }
+.fd-rin-gems { position:absolute; left:calc(100% + 10px); bottom:0; z-index:31; width:104px; color:#f1e8cc; pointer-events:auto; }
+.fd-resource-trigger { display:flex; align-items:center; gap:6px; min-height:44px; padding:8px 10px; border:1px solid #927c4c; border-radius:4px; background:linear-gradient(130deg,#25362e,#111a17); color:#e6d19a; font-size:13px; box-shadow:0 3px 12px #0008; cursor:pointer; }
+.fd-resource-trigger[aria-expanded=true] { border-color:#f0d493; }
+.fd-rin-gems > .fd-resource-trigger { width:100%; justify-content:center; padding:6px; font-size:11px; white-space:nowrap; }
+.fd-rin-gem-content { position:absolute; left:0; bottom:calc(var(--fd-hand-card-width) * 214 / 148 + 8px - var(--fd-hud-bottom)); width:320px; display:grid; grid-template-columns:92px minmax(0,1fr); gap:10px; padding:10px; border:1px solid #b39b61; border-radius:5px; background:#111a17fa; box-shadow:0 12px 30px #000a; }
+.fd-rin-gem-card { width:100%; padding:0; border:0; background:transparent; cursor:zoom-in; }
+.fd-rin-gem-options { display:grid; gap:6px; }
+.fd-rin-gem-options p { margin:0; padding:5px; color:#e6c785; border:1px solid #80663c; background:#332b1a; font-size:11px; line-height:1.3; }
+.fd-rin-gem-options button { min-height:44px; padding:6px 8px; border:1px solid #6b775c; border-radius:3px; background:#25362e; color:#f1e8cc; text-align:left; font-size:12px; }
+.fd-rin-gem-options button:disabled { opacity:.4; }
+@media(max-width:1023px) and (orientation:landscape) {
+ .fd-rin-gem-content { width:300px; padding:6px; grid-template-columns:76px minmax(0,1fr); gap:6px; }
+ .fd-rin-gem-options { gap:3px; }
+ .fd-rin-gem-options p { font-size:10px; line-height:1.2; padding:3px; }
+ .fd-rin-gem-options button { padding:4px 6px; font-size:11px; }
+}

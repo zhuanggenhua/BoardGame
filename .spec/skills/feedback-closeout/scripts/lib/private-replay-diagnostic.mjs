@@ -421,7 +421,7 @@ export function summarizeLegacyFeedbackDiagnostics(item) {
     const route = typeof item?.clientContext?.route === 'string' ? item.clientContext.route : '';
     const routeClass = /^\/play\/[^/?#]+\/match(?:\/[^/?#]+)?(?:[?#].*)?$/.test(route)
         ? 'game-match'
-        : route.startsWith('/admin') ? 'admin' : route.startsWith('/play') ? 'game' : route ? 'other' : undefined;
+        : route === '/' ? 'home' : route.startsWith('/admin') ? 'admin' : route.startsWith('/play') ? 'game' : route ? 'other' : undefined;
     return {
         errorContext: {
             present: Boolean(error && Object.keys(error).length > 0),

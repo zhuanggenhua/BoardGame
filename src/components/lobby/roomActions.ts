@@ -94,6 +94,7 @@ const getSetupFieldOptions = (field: NonNullable<GameManifestEntry['setupOptions
     if (field.type === 'multi-select') {
         return field.options;
     }
+    if (field.type !== 'select') return [];
 
     return [
         ...(field.options ?? []),

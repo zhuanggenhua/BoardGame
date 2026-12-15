@@ -11,6 +11,10 @@ import {
 
 const FEEDBACK_ID = '64f0c0ffee00000000000001';
 
+test('首页安全路由归类为 home', () => {
+    assert.equal(summarizeLegacyFeedbackDiagnostics({ clientContext: { route: '/' } }).routeClass, 'home');
+});
+
 function encodeReplay(archive) {
     return gzipSync(Buffer.from(JSON.stringify(archive), 'utf8')).toString('base64');
 }

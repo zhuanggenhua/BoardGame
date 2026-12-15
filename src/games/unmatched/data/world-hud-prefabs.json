@@ -1,0 +1,414 @@
+{
+  "source": "PlaymatModelCanvas and Root RectTransforms extracted from APK prefabs",
+  "common": {
+    "rootPosition": [
+      -0.0689999982714653,
+      -0.3199999928474426
+    ],
+    "rootSize": [
+      2.0999999046325684,
+      0.6399999856948853
+    ],
+    "canvasRotation": {
+      "x": 0.3826834261417389,
+      "y": 0.0,
+      "z": 0.0,
+      "w": 0.9238795638084412
+    }
+  },
+  "actors": {
+    "Alice": {
+      "prefab": "subView_Hero_Alice",
+      "sourceBundlePrefix": "f1da7a23",
+      "canvasPosition": [
+        0.0,
+        1.899999976158142,
+        0.800000011920929
+      ],
+      "cameraTarget": [
+        0.0,
+        1.600000023841858,
+        0.0
+      ]
+    },
+    "Beowulf": {
+      "prefab": "subview_Hero_Beowulf",
+      "sourceBundlePrefix": "87a1b6fc",
+      "canvasPosition": [
+        0.0,
+        2.200000047683716,
+        0.800000011920929
+      ],
+      "cameraTarget": [
+        0.0,
+        1.600000023841858,
+        0.0
+      ]
+    },
+    "Bigfoot": {
+      "prefab": "subview_Hero_Bigfoot",
+      "sourceBundlePrefix": "c238f85a",
+      "canvasPosition": [
+        0.0,
+        2.2799999713897705,
+        0.8999999761581421
+      ],
+      "cameraTarget": [
+        0.0,
+        1.600000023841858,
+        0.0
+      ]
+    },
+    "BruceLee": {
+      "prefab": "subview_Hero_BruceLee",
+      "sourceBundlePrefix": "71c06564",
+      "canvasPosition": [
+        0.0,
+        2.200000047683716,
+        0.800000011920929
+      ],
+      "cameraTarget": [
+        0.0,
+        1.600000023841858,
+        0.0
+      ]
+    },
+    "DrJekyll": {
+      "prefab": "subview_Hero_DrJekyll",
+      "sourceBundlePrefix": "5717fc3f",
+      "canvasPosition": [
+        0.0,
+        1.9199999570846558,
+        0.800000011920929
+      ],
+      "cameraTarget": [
+        0.0,
+        1.600000023841858,
+        0.0
+      ]
+    },
+    "DrWatson": {
+      "prefab": "subview_Sidekick_DrWatson",
+      "sourceBundlePrefix": "8897fa53",
+      "canvasPosition": [
+        0.10000000149011612,
+        1.399999976158142,
+        0.800000011920929
+      ],
+      "cameraTarget": [
+        0.0,
+        0.4950000047683716,
+        0.0
+      ]
+    },
+    "Dracula": {
+      "prefab": "subview_Hero_Dracula",
+      "sourceBundlePrefix": "666a4365",
+      "canvasPosition": [
+        0.0,
+        1.840000033378601,
+        0.800000011920929
+      ],
+      "cameraTarget": [
+        0.0,
+        1.600000023841858,
+        0.0
+      ]
+    },
+    "Harpy": {
+      "prefab": "subview_Sidekick_Harpy",
+      "sourceBundlePrefix": "3032500a",
+      "canvasPosition": [
+        0.10000000149011612,
+        1.399999976158142,
+        0.800000011920929
+      ],
+      "cameraTarget": [
+        0.0,
+        0.4950000047683716,
+        0.0
+      ]
+    },
+    "InvisibleMan": {
+      "prefab": "subview_Hero_InvisibleMan",
+      "sourceBundlePrefix": "cddaff4e",
+      "canvasPosition": [
+        0.0,
+        1.9199999570846558,
+        0.800000011920929
+      ],
+      "cameraTarget": [
+        0.0,
+        1.600000023841858,
+        0.0
+      ]
+    },
+    "KingArthur": {
+      "prefab": "subview_Hero_KingArthur",
+      "sourceBundlePrefix": "dba563e0",
+      "canvasPosition": [
+        0.0,
+        2.0399999618530273,
+        0.800000011920929
+      ],
+      "cameraTarget": [
+        0.0,
+        1.600000023841858,
+        0.0
+      ]
+    },
+    "LittleRed": {
+      "prefab": "subview_Hero_LittleRed",
+      "sourceBundlePrefix": "1673f35d",
+      "canvasPosition": [
+        0.0,
+        1.840000033378601,
+        0.800000011920929
+      ],
+      "cameraTarget": [
+        0.0,
+        1.600000023841858,
+        0.0
+      ]
+    },
+    "Medusa": {
+      "prefab": "subview_Hero_Medusa",
+      "sourceBundlePrefix": "3032500a",
+      "canvasPosition": [
+        0.0,
+        2.200000047683716,
+        0.800000011920929
+      ],
+      "cameraTarget": [
+        0.0,
+        1.600000023841858,
+        0.0
+      ]
+    },
+    "Merlin": {
+      "prefab": "subview_Sidekick_Merlin",
+      "sourceBundlePrefix": "dba563e0",
+      "canvasPosition": [
+        0.10000000149011612,
+        1.399999976158142,
+        0.800000011920929
+      ],
+      "cameraTarget": [
+        0.0,
+        0.4950000047683716,
+        0.0
+      ]
+    },
+    "MrHyde": {
+      "prefab": "subview_Hero_DrJekyll",
+      "sourceBundlePrefix": "5717fc3f",
+      "canvasPosition": [
+        0.0,
+        1.9199999570846558,
+        0.800000011920929
+      ],
+      "aliasOf": "DrJekyll",
+      "cameraTarget": [
+        0.0,
+        1.600000023841858,
+        0.0
+      ]
+    },
+    "MuhammadAli": {
+      "prefab": "subview_Hero_MuhammadAli",
+      "sourceBundlePrefix": "780d632e",
+      "canvasPosition": [
+        0.0,
+        2.200000047683716,
+        0.800000011920929
+      ],
+      "cameraTarget": [
+        0.0,
+        1.600000023841858,
+        0.0
+      ]
+    },
+    "Outlaw": {
+      "prefab": "subview_Sidekick_Outlaw",
+      "sourceBundlePrefix": "5faed7fb",
+      "canvasPosition": [
+        0.10000000149011612,
+        1.399999976158142,
+        0.800000011920929
+      ],
+      "cameraTarget": [
+        0.0,
+        0.4950000047683716,
+        0.0
+      ]
+    },
+    "RobinHood": {
+      "prefab": "subview_Hero_RobinHood",
+      "sourceBundlePrefix": "5faed7fb",
+      "canvasPosition": [
+        0.0,
+        2.200000047683716,
+        0.800000011920929
+      ],
+      "cameraTarget": [
+        0.0,
+        1.600000023841858,
+        0.0
+      ]
+    },
+    "SherlockHolmes": {
+      "prefab": "subview_Hero_SherlockHolmes",
+      "sourceBundlePrefix": "8897fa53",
+      "canvasPosition": [
+        0.0,
+        1.840000033378601,
+        0.800000011920929
+      ],
+      "cameraTarget": [
+        0.0,
+        1.600000023841858,
+        0.0
+      ]
+    },
+    "Sinbad": {
+      "prefab": "subview_Hero_Sinbad",
+      "sourceBundlePrefix": "04bf0b1b",
+      "canvasPosition": [
+        0.0,
+        2.0799999237060547,
+        0.800000011920929
+      ],
+      "cameraTarget": [
+        0.0,
+        1.600000023841858,
+        0.0
+      ]
+    },
+    "Sister": {
+      "prefab": "subview_Sidekick_Sister",
+      "sourceBundlePrefix": "666a4365",
+      "canvasPosition": [
+        0.10000000149011612,
+        1.399999976158142,
+        0.800000011920929
+      ],
+      "cameraTarget": [
+        0.0,
+        0.4950000047683716,
+        0.0
+      ]
+    },
+    "Sister_0": {
+      "prefab": "subview_Sidekick_Sister_0",
+      "sourceBundlePrefix": "666a4365",
+      "canvasPosition": [
+        0.10000000149011612,
+        1.399999976158142,
+        0.800000011920929
+      ],
+      "cameraTarget": [
+        0.0,
+        0.4950000047683716,
+        0.0
+      ]
+    },
+    "Sister_1": {
+      "prefab": "subview_Sidekick_Sister_1",
+      "sourceBundlePrefix": "666a4365",
+      "canvasPosition": [
+        0.10000000149011612,
+        1.399999976158142,
+        0.800000011920929
+      ],
+      "cameraTarget": [
+        0.0,
+        0.4950000047683716,
+        0.0
+      ]
+    },
+    "Sister_2": {
+      "prefab": "subview_Sidekick_Sister_2",
+      "sourceBundlePrefix": "666a4365",
+      "canvasPosition": [
+        0.10000000149011612,
+        1.399999976158142,
+        0.800000011920929
+      ],
+      "cameraTarget": [
+        0.0,
+        0.4950000047683716,
+        0.0
+      ]
+    },
+    "TheHuntsman": {
+      "prefab": "subview_Sidekick_Huntsman",
+      "sourceBundlePrefix": "1673f35d",
+      "canvasPosition": [
+        0.10000000149011612,
+        1.399999976158142,
+        0.800000011920929
+      ],
+      "cameraTarget": [
+        0.0,
+        0.4950000047683716,
+        0.0
+      ]
+    },
+    "TheJabberwock": {
+      "prefab": "subview_Sidekick_TheJabberwock",
+      "sourceBundlePrefix": "f1da7a23",
+      "canvasPosition": [
+        0.10000000149011612,
+        1.399999976158142,
+        0.800000011920929
+      ],
+      "cameraTarget": [
+        0.0,
+        0.4950000047683716,
+        0.0
+      ]
+    },
+    "TheJackalope": {
+      "prefab": "subview_Sidekick_TheJackalope",
+      "sourceBundlePrefix": "c238f85a",
+      "canvasPosition": [
+        0.10000000149011612,
+        1.399999976158142,
+        0.800000011920929
+      ],
+      "cameraTarget": [
+        0.0,
+        0.4950000047683716,
+        0.0
+      ]
+    },
+    "ThePorter": {
+      "prefab": "subview_Sidekick_ThePorter",
+      "sourceBundlePrefix": "04bf0b1b",
+      "canvasPosition": [
+        0.10000000149011612,
+        1.399999976158142,
+        0.800000011920929
+      ],
+      "cameraTarget": [
+        0.0,
+        0.4950000047683716,
+        0.0
+      ]
+    },
+    "Wiglaf": {
+      "prefab": "subview_Sidekick_Wiglaf",
+      "sourceBundlePrefix": "87a1b6fc",
+      "canvasPosition": [
+        0.10000000149011612,
+        1.399999976158142,
+        0.800000011920929
+      ],
+      "cameraTarget": [
+        0.0,
+        0.4950000047683716,
+        0.0
+      ]
+    }
+  }
+}

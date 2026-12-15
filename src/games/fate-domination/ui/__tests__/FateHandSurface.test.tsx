@@ -177,6 +177,18 @@ it('选牌焦点随实例从手牌移动到原位出牌区',()=>{
 });
 
 const preparePlayer = (seed: string, servantId = 'servant-saber') => preparedHandCore(seed, servantId).players['0'];
+it('直选手牌时读屏提示选择与取消选择，并派发正确牌实例',()=>{
+ const player=preparePlayer('hand-choice-accessible');
+ const card=player.hand[0], name=FATE_ATTACK_BY_ID[card.definitionId].name;
+ const onToggle=vi.fn();
+ const props={power:0,player,skills:[],canSelect:false,onSelect:vi.fn(),onPlaySkill:vi.fn(),onInspect:vi.fn()};
+ const choice={candidateIds:[card.id],selectedIds:[],maxSelections:1,onToggle};
+ const view=render(<FateHandSurface {...props} handChoice={choice}/>);
+ fireEvent.click(screen.getByRole('button',{name:`选择 ${name}`}));
+ expect(onToggle).toHaveBeenCalledWith(card.id);
+ view.rerender(<FateHandSurface {...props} handChoice={{...choice,selectedIds:[card.id]}}/>);
+ expect(screen.getByRole('button',{name:`取消选择 ${name}`})).toHaveAttribute('aria-pressed','true');
+});
 it('焦点主动移到地图后，手牌状态更新不会抢回焦点',()=>{
  const player=preparePlayer('focus-map-does-not-steal');
  const props={power:7,player,skills:[],canSelect:true,onSelect:vi.fn(),onPlaySkill:vi.fn(),onInspect:vi.fn()};

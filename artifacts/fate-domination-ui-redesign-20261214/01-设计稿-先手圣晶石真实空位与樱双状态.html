@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  width: 1280px; height: 720px; overflow: hidden;
+  font-family: 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+  background: #0d1312; color: #f6ebd1;
+}
+.stage { position: relative; width: 1280px; height: 720px; overflow: hidden; }
+.bg { position: absolute; inset: 0; width: 1280px; height: 720px; object-fit: cover; }
+
+.fate-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; padding: 8px 26px; border: 0; cursor: pointer;
+  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%);
+  font-size: 15px; font-weight: 700; letter-spacing: .08em;
+}
+.fate-btn.primary {
+  background: linear-gradient(180deg, #ebd082 0%, #b88b37 100%);
+  color: #16120a;
+  box-shadow: 0 4px 18px rgba(235, 195, 95, .45);
+}
+.fate-btn.secondary {
+  background: linear-gradient(180deg, #2b353c 0%, #171e23 100%);
+  color: #e6dcc2;
+  box-shadow: inset 0 0 0 1px rgba(214, 189, 121, .55), 0 4px 14px rgba(0,0,0,.65);
+}
+.sq-in-seat {
+  position: absolute; z-index: 40; display: grid; place-items: center;
+  filter: drop-shadow(0 0 7px rgba(130, 232, 255, .9)) drop-shadow(0 2px 5px rgba(0,0,0,.95));
+}
+.status-orb-row { display: inline-flex; align-items: center; gap: 6px; }
+.status-orb {
+  width: 24px; height: 24px; border-radius: 50%; overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0,0,0,.85);
+}
+.status-orb img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; display: block; }
+.status-orb.mud { border: 2px solid #e06392; box-shadow: 0 0 8px rgba(224, 99, 146, .75); }
+.status-orb.grail { border: 2px solid #f7d678; box-shadow: 0 0 10px rgba(247, 214, 120, .85); }
+.status-tip {
+  position: absolute; z-index: 50; padding: 6px 12px; border-radius: 6px;
+  background: rgba(13, 17, 22, 0.94); border: 1px solid rgba(235, 200, 112, 0.55);
+  box-shadow: 0 8px 24px rgba(0,0,0,.78); font-size: 12px; color: #f5e6c5; white-space: nowrap;
+}
+.status-tip b { color: #ff9ec2; margin-right: 6px; }
+.focus-scrim {
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 50% 48%, rgba(8, 10, 14, 0.72) 0%, rgba(4, 6, 9, 0.88) 72%, rgba(3, 5, 8, 0.94) 100%);
+  backdrop-filter: blur(4px);
+}
+</style></head>
+<body><div class="stage">
+            <img class="bg" src="file:///D:/gongzuo/webgame/BoardGame/test-results/evidence-screenshots/%E5%91%BD%E8%BF%90%E6%94%AF%E9%85%8D-PC%E7%AB%AF%E9%AA%8C%E6%94%B6-20261214/15-PC-%E6%A8%B1-%E5%AF%B9%E6%89%8B%E5%B8%AD%E4%BD%8D%E5%8F%8C%E7%8A%B6%E6%80%81.png" />
+            <!-- Mask old tiny inline star next to opponent 1 name -->
+            <div style="position:absolute; left:1048px; top:104px; width:20px; height:20px; background:#141a1e;"></div>
+            <!-- Opponent seat (horizontal card): avatar on left, name/stats in middle -> REAL empty space is on the FAR RIGHT of the seat card (x=1198..1260)! Zero overlap with portrait, nickname, or power! -->
+            <div class="sq-in-seat" style="left:1196px; top:112px;">
+<svg viewBox="0 0 40 40" width="32" height="32" style="display:block;">
+  <defs>
+    <radialGradient id="sqg-32" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.92"/>
+      <stop offset="55%" stop-color="#7ef2ff" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#a87bff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sq1-32" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff9db"/>
+      <stop offset="50%" stop-color="#7cf5ff"/>
+      <stop offset="100%" stop-color="#8b7dff"/>
+    </linearGradient>
+    <linearGradient id="sq2-32" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff9be4"/>
+      <stop offset="100%" stop-color="#7b68ff"/>
+    </linearGradient>
+    <linearGradient id="sq3-32" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#85ffff"/>
+      <stop offset="100%" stop-color="#ffe184"/>
+    </linearGradient>
+  </defs>
+  <circle cx="20" cy="20" r="19" fill="url(#sqg-32)"/>
+  <polygon points="20,3.5 24.8,12.8 34.8,15.4 27.6,22.8 29.4,32.8 20,28.2 10.6,32.8 12.4,22.8 5.2,15.4 15.2,12.8"
+    fill="url(#sq1-32)" stroke="#fff9de" stroke-width="1.2" stroke-linejoin="round"/>
+  <polygon points="20,3.5 20,20 12.4,22.8 5.2,15.4 15.2,12.8" fill="url(#sq2-32)" opacity="0.82"/>
+  <polygon points="20,3.5 24.8,12.8 34.8,15.4 27.6,22.8 20,20" fill="url(#sq3-32)" opacity="0.82"/>
+  <polygon points="20,20 27.6,22.8 29.4,32.8 20,28.2" fill="#c792ff" opacity="0.8"/>
+  <polygon points="20,20 20,28.2 10.6,32.8 12.4,22.8" fill="#63d7ff" opacity="0.8"/>
+  <polygon points="20,10 24.2,18 20,26 15.8,18" fill="#ffffff" opacity="0.92"/>
+</svg></div>
+            <!-- Replace old text status pill on opponent 1 with compact icon orbs -->
+            <div style="position:absolute; left:1048px; top:142px; width:140px; height:26px; background:linear-gradient(90deg, rgba(16,20,24,0.96), rgba(16,20,24,0.88) 78%, transparent); display:flex; align-items:center;">
+              <div class="status-orb-row">
+                <span class="status-orb mud"><img src="file:///D:/gongzuo/webgame/BoardGame/public/assets/i18n/zh-CN/fate-domination/master-components/m_sakura/black-mud.png"/></span>
+                <span class="status-orb grail"><img src="file:///D:/gongzuo/webgame/BoardGame/public/assets/i18n/zh-CN/fate-domination/master-components/m_sakura/corrupted-grail.png"/></span>
+              </div>
+            </div>
+            <!-- Hover tooltip cleanly to the left of opponent 1 seat -->
+            <div class="status-tip" style="left:656px; top:140px;"><b>黑泥 · 被污染的圣杯</b>魔力 ∞ · 准备阶段可转化战果</div>
+            <!-- Self seat (vertical card): avatar top-left, text below -> REAL empty space is RIGHT of self avatar inside the card! -->
+            <div class="sq-in-seat" style="left:122px; top:480px;">
+<svg viewBox="0 0 40 40" width="32" height="32" style="display:block;">
+  <defs>
+    <radialGradient id="sqg-32" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.92"/>
+      <stop offset="55%" stop-color="#7ef2ff" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#a87bff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sq1-32" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff9db"/>
+      <stop offset="50%" stop-color="#7cf5ff"/>
+      <stop offset="100%" stop-color="#8b7dff"/>
+    </linearGradient>
+    <linearGradient id="sq2-32" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff9be4"/>
+      <stop offset="100%" stop-color="#7b68ff"/>
+    </linearGradient>
+    <linearGradient id="sq3-32" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#85ffff"/>
+      <stop offset="100%" stop-color="#ffe184"/>
+    </linearGradient>
+  </defs>
+  <circle cx="20" cy="20" r="19" fill="url(#sqg-32)"/>
+  <polygon points="20,3.5 24.8,12.8 34.8,15.4 27.6,22.8 29.4,32.8 20,28.2 10.6,32.8 12.4,22.8 5.2,15.4 15.2,12.8"
+    fill="url(#sq1-32)" stroke="#fff9de" stroke-width="1.2" stroke-linejoin="round"/>
+  <polygon points="20,3.5 20,20 12.4,22.8 5.2,15.4 15.2,12.8" fill="url(#sq2-32)" opacity="0.82"/>
+  <polygon points="20,3.5 24.8,12.8 34.8,15.4 27.6,22.8 20,20" fill="url(#sq3-32)" opacity="0.82"/>
+  <polygon points="20,20 27.6,22.8 29.4,32.8 20,28.2" fill="#c792ff" opacity="0.8"/>
+  <polygon points="20,20 20,28.2 10.6,32.8 12.4,22.8" fill="#63d7ff" opacity="0.8"/>
+  <polygon points="20,10 24.2,18 20,26 15.8,18" fill="#ffffff" opacity="0.92"/>
+</svg></div>
+        </div></body></html>

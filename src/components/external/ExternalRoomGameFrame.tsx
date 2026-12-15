@@ -9,8 +9,8 @@ interface RoomConnection {
     started: boolean;
 }
 
-function deliver(connection: RoomConnection, view: ExternalRoomView) {
-    const room = { ...view.room, capacity: view.capacity };
+function deliver(connection: RoomConnection, view: ExternalRoomView, inviteUrl?: string) {
+    const room = { ...view.room, capacity: view.capacity, ...(inviteUrl ? { inviteUrl } : {}) };
     const snapshot = JSON.stringify(room);
     if (connection.lastRoom !== snapshot) {
         connection.port.postMessage({ type: 'room', room });
@@ -28,14 +28,16 @@ function deliver(connection: RoomConnection, view: ExternalRoomView) {
     }
 }
 
-export function ExternalRoomGameFrame({ view, send, onResult, onHandshakeTimeout }: {
+export function ExternalRoomGameFrame({ view, inviteUrl, send, onResult, onCopyInvite, onHandshakeTimeout }: {
     view: ExternalRoomView;
+    inviteUrl?: string;
     send: (data: Record<string, unknown>) => void;
     onResult: (results: { seatId: string; score: number }[]) => Promise<void>;
+    onCopyInvite?: () => Promise<{ inviteUrl: string }>;
     onHandshakeTimeout: () => void;
 }) {
-    const latest = useRef({ view, send, onResult });
-    latest.current = { view, send, onResult };
+    const latest = useRef({ view, inviteUrl, send, onResult, onCopyInvite });
+    latest.current = { view, inviteUrl, send, onResult, onCopyInvite };
     const connection = useRef<RoomConnection | null>(null);
     const connect = useCallback((port: MessagePort) => {
         connection.current?.port.close();
@@ -62,6 +64,17 @@ export function ExternalRoomGameFrame({ view, send, onResult, onHandshakeTimeout
                         (error: unknown) => port.postMessage({ type: 'result-response', roomId, requestId: data.requestId, ok: false, message: error instanceof Error ? error.message : '提交失败' }),
                     );
                     break;
+                case 'copy-invite':
+                    if (typeof data.requestId !== 'string' || data.requestId.length > 100) break;
+                    if (!latest.current.onCopyInvite) {
+                        port.postMessage({ type: 'copy-invite-response', roomId, requestId: data.requestId, ok: false, message: '当前房间不支持复制邀请链接' });
+                        break;
+                    }
+                    void latest.current.onCopyInvite().then(
+                        ({ inviteUrl: copiedUrl }) => port.postMessage({ type: 'copy-invite-response', roomId, requestId: data.requestId, ok: true, inviteUrl: copiedUrl }),
+                        (error: unknown) => port.postMessage({ type: 'copy-invite-response', roomId, requestId: data.requestId, ok: false, message: error instanceof Error ? error.message : '复制邀请链接失败' }),
+                    );
+                    break;
                 case 'disconnect':
                     latest.current.send({ type: 'ready', ready: false, rosterKey });
                     port.close();
@@ -69,11 +82,11 @@ export function ExternalRoomGameFrame({ view, send, onResult, onHandshakeTimeout
                     break;
             }
         };
-        deliver(current, latest.current.view);
+        deliver(current, latest.current.view, latest.current.inviteUrl);
     }, []);
     useEffect(() => {
-        if (connection.current) deliver(connection.current, view);
-    }, [view]);
+        if (connection.current) deliver(connection.current, view, inviteUrl);
+    }, [inviteUrl, view]);
     useEffect(() => {
         const timer = window.setTimeout(() => { if (!connection.current) onHandshakeTimeout(); }, 15_000);
         return () => window.clearTimeout(timer);

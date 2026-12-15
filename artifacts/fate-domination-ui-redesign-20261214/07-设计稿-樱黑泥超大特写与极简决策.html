@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  width: 1280px; height: 720px; overflow: hidden;
+  font-family: 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+  background: #0d1312; color: #f6ebd1;
+}
+.stage { position: relative; width: 1280px; height: 720px; overflow: hidden; }
+.bg { position: absolute; inset: 0; width: 1280px; height: 720px; object-fit: cover; }
+
+.fate-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; padding: 8px 26px; border: 0; cursor: pointer;
+  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%);
+  font-size: 15px; font-weight: 700; letter-spacing: .08em;
+}
+.fate-btn.primary {
+  background: linear-gradient(180deg, #ebd082 0%, #b88b37 100%);
+  color: #16120a;
+  box-shadow: 0 4px 18px rgba(235, 195, 95, .45);
+}
+.fate-btn.secondary {
+  background: linear-gradient(180deg, #2b353c 0%, #171e23 100%);
+  color: #e6dcc2;
+  box-shadow: inset 0 0 0 1px rgba(214, 189, 121, .55), 0 4px 14px rgba(0,0,0,.65);
+}
+.sq-in-seat {
+  position: absolute; z-index: 40; display: grid; place-items: center;
+  filter: drop-shadow(0 0 7px rgba(130, 232, 255, .9)) drop-shadow(0 2px 5px rgba(0,0,0,.95));
+}
+.status-orb-row { display: inline-flex; align-items: center; gap: 6px; }
+.status-orb {
+  width: 24px; height: 24px; border-radius: 50%; overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0,0,0,.85);
+}
+.status-orb img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; display: block; }
+.status-orb.mud { border: 2px solid #e06392; box-shadow: 0 0 8px rgba(224, 99, 146, .75); }
+.status-orb.grail { border: 2px solid #f7d678; box-shadow: 0 0 10px rgba(247, 214, 120, .85); }
+.status-tip {
+  position: absolute; z-index: 50; padding: 6px 12px; border-radius: 6px;
+  background: rgba(13, 17, 22, 0.94); border: 1px solid rgba(235, 200, 112, 0.55);
+  box-shadow: 0 8px 24px rgba(0,0,0,.78); font-size: 12px; color: #f5e6c5; white-space: nowrap;
+}
+.status-tip b { color: #ff9ec2; margin-right: 6px; }
+.focus-scrim {
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 50% 48%, rgba(8, 10, 14, 0.72) 0%, rgba(4, 6, 9, 0.88) 72%, rgba(3, 5, 8, 0.94) 100%);
+  backdrop-filter: blur(4px);
+}
+
+            .mud-choice {
+              width:100%; min-height:58px; padding:12px 22px; border:0; cursor:pointer;
+              clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0 50%);
+              font-size:18px; font-weight:800; letter-spacing:.14em;
+              display:flex; align-items:center; justify-content:center;
+            }
+            .mud-choice.primary {
+              background: linear-gradient(90deg, rgba(118,28,60,0.98), rgba(82,46,24,0.98));
+              color: #ffe4a0;
+              box-shadow: inset 0 0 0 2px #f2c676, 0 8px 26px rgba(212,56,112,0.42);
+            }
+            .mud-choice.skip {
+              background: linear-gradient(90deg, rgba(30,36,42,0.95), rgba(20,24,28,0.97));
+              color: #c2cad0;
+              box-shadow: inset 0 0 0 1.5px rgba(140,152,160,0.48), 0 6px 18px rgba(0,0,0,0.65);
+            }
+        </style></head>
+<body><div class="stage">
+            <img class="bg" src="file:///D:/gongzuo/webgame/BoardGame/test-results/evidence-screenshots/%E5%91%BD%E8%BF%90%E6%94%AF%E9%85%8D-PC%E7%AB%AF%E9%AA%8C%E6%94%B6-20261214/13-PC-%E6%A8%B1-%E9%BB%91%E6%B3%A5%E5%87%86%E5%A4%87%E9%80%89%E6%8B%A9.png" />
+            <div class="focus-scrim"></div>
+            <!-- LARGE 360px-wide black-mud.png (~504px tall, 70% viewport height) -> printed rule text effortlessly readable! ZERO secondary description! -->
+            <div style="position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); display:flex; align-items:center; gap:36px;">
+              <img src="file:///D:/gongzuo/webgame/BoardGame/public/assets/i18n/zh-CN/fate-domination/master-components/m_sakura/black-mud.png" style="width:360px; border-radius:12px; display:block; box-shadow:0 0 44px rgba(212,56,112,0.52), 0 24px 60px #000;"/>
+              <div style="display:flex; flex-direction:column; gap:18px; width:196px;">
+                <button class="mud-choice primary">发动</button>
+                <button class="mud-choice skip">跳过</button>
+              </div>
+            </div>
+        </div></body></html>

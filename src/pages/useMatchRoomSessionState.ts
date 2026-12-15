@@ -43,6 +43,7 @@ export function useMatchRoomSessionState(args: {
 
     const {
         urlPlayerID,
+        inviteToken,
         shouldAutoJoin,
         storedPlayerID,
         localStorageTick,
@@ -67,6 +68,7 @@ export function useMatchRoomSessionState(args: {
         autoJoinGraceActive,
     } = useMatchRoomAutoJoin({
         shouldAutoJoin,
+        inviteToken,
         gameId,
         matchId,
         isTutorialRoute,

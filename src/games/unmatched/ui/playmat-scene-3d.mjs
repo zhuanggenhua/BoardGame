@@ -2,6 +2,7 @@ import { runtimeSettings } from './runtime-settings.mjs';
 import * as THREE from 'three';
 import { reflectZGeometry, reflectZTransform } from './scene-coordinates.mjs';
 import sceneManifest from '../data/playmat-scene-web.json';
+import worldHudPrefabs from '../data/world-hud-prefabs.json';
 import { loadAssetFromCandidates } from '../../../core/AssetLoader';
 
 const manifestUrl = new URL('/assets/unmatched/', globalThis.location?.origin ?? 'http://localhost');
@@ -54,9 +55,11 @@ function createMaterial(source, textures) {
   // Unity CullMode 为 Off、Front、Back，Three.js 的 side 则指定要绘制的面。
   const sides = [THREE.DoubleSide, THREE.BackSide, THREE.FrontSide];
   const [r, g, b, opacity] = source.baseColor;
+  const isRock = source.originalShader === 'Shader Graphs/Lit_vertcolor';
+  const isDetailedRock = source.originalShader === 'Shader Graphs/Diffuse_Vertextint';
   const material = new THREE.MeshStandardMaterial({
     name: source.name,
-    color: new THREE.Color(r, g, b),
+    color: isRock || isDetailedRock ? new THREE.Color(1, 1, 1) : new THREE.Color(r, g, b),
     opacity,
     roughness: 1 - (floats.get('_Smoothness') ?? floats.get('_Glossiness') ?? 0),
     metalness: floats.get('_Metallic') ?? 0,
@@ -65,7 +68,6 @@ function createMaterial(source, textures) {
   });
   const tint = source.colors._Tint;
   if (tint) {
-    const isRock = source.originalShader === 'Shader Graphs/Lit_vertcolor';
     const linearTint = new THREE.Color(...tint.slice(0, 3));
     detail?.updateMatrix();
     material.customProgramCacheKey = () => `${source.originalShader}:${Boolean(detail)}`;
@@ -73,25 +75,22 @@ function createMaterial(source, textures) {
       shader.uniforms.playmatTint = { value: linearTint };
       shader.fragmentShader = shader.fragmentShader.replace('#include <map_pars_fragment>',
         '#include <map_pars_fragment>\nuniform vec3 playmatTint;');
-      // 已导出参数，不含 Shader Graph 节点。保留 Three.js 的线性顶点色调制与原图透明度。
-      if (isRock) {
-        shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>',
-          'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), playmatTint);\n#include <map_fragment>');
-      } else {
-        shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>',
-          '#include <color_fragment>\ndiffuseColor.rgb *= playmatTint;');
-      }
+      // 原 APK 的 Lit_vertcolor GLES 片元程序使用 diffuse × vertex color × tint。
+      if (!isDetailedRock) shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>',
+        '#include <color_fragment>\ndiffuseColor.rgb *= playmatTint;');
       if (detail) {
         shader.uniforms.playmatDetail = { value: detail };
-        shader.uniforms.playmatDetailTransform = { value: detail.matrix };
+        const detailScale = source.colors._DetailScale ?? [1, 1];
+        shader.uniforms.playmatDetailScale = { value: new THREE.Vector2(
+          Math.max(detailScale[0], 0.001), Math.max(detailScale[1], 0.001)) };
         shader.vertexShader = shader.vertexShader.replace('#include <uv_pars_vertex>',
-          '#include <uv_pars_vertex>\nuniform mat3 playmatDetailTransform;\nvarying vec2 vPlaymatDetailUv;');
+          '#include <uv_pars_vertex>\nuniform vec2 playmatDetailScale;\nvarying vec2 vPlaymatDetailUv;');
         shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>',
-          '#include <uv_vertex>\nvPlaymatDetailUv = (playmatDetailTransform * vec3(uv, 1.0)).xy;');
+          '#include <uv_vertex>\nvPlaymatDetailUv = (uv - 0.5) / playmatDetailScale + 0.5;');
         shader.fragmentShader = shader.fragmentShader.replace('#include <map_pars_fragment>',
           '#include <map_pars_fragment>\nuniform sampler2D playmatDetail;\nvarying vec2 vPlaymatDetailUv;');
         shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>',
-          '#include <map_fragment>\ndiffuseColor.rgb *= 2.0 * texture2D(playmatDetail, vPlaymatDetailUv).rgb;');
+          '#include <map_fragment>\ndiffuseColor.rgb *= texture2D(playmatDetail, vPlaymatDetailUv).rgb;');
       }
     };
   }
@@ -242,15 +241,23 @@ function boardPlane(board, boardAspect = 1536 / 1014) {
     .map(point => new THREE.Vector3(...point));
 }
 
-export function syncPlaymatCamera(camera, { board, boardAspect, width, height, corners }) {
+export function syncPlaymatCamera(camera, { board, boardAspect, width, height, corners, mobileReference }) {
   const plane = boardPlane(board, boardAspect);
+  const referenceCamera = mobileReference && board?.mobileReferenceCamera;
   const candidate = board?.cameraCandidate?.observation;
   camera.aspect = width / height;
-  if (candidate) {
+  if (referenceCamera) {
+    camera.fov = referenceCamera.fieldOfView;
+    camera.position.fromArray(referenceCamera.position);
+    camera.up.fromArray(referenceCamera.up);
+    camera.lookAt(camera.position.clone().add(new THREE.Vector3(...referenceCamera.forward)));
+  } else if (candidate) {
+    camera.up.set(0, 1, 0);
     camera.fov = candidate.virtualFieldOfView;
     camera.position.copy(observedPoint(candidate.cameraPosition));
     camera.lookAt(observedPoint(candidate.targetPosition));
   } else {
+    camera.up.set(0, 1, 0);
     camera.fov = 40;
     const footprint = new THREE.Box3().setFromPoints(plane);
     const center = footprint.getCenter(new THREE.Vector3());
@@ -277,7 +284,7 @@ export function syncPlaymatCamera(camera, { board, boardAspect, width, height, c
     camera.projectionMatrix.premultiply(adjustment);
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   }
-  return candidate ? 'candidate' : 'fitted';
+  return referenceCamera ? 'mobile-reference' : candidate ? 'candidate' : 'fitted';
 }
 
 // ManualCameraZoomInputHandler (1715), DuelManualCameraPanInputHandler (1469)
@@ -324,7 +331,8 @@ export function createPlaymatCameraControls(camera) {
     origin.copy(camera.position);
     camera.getWorldDirection(forward);
     const observation = board?.cameraCandidate?.observation;
-    const target = observation ? observedPoint(observation.targetPosition) : plane[0].clone().lerp(plane[2], 0.5);
+    const target = view.mobileReference && board?.mobileReferenceCamera ? fromUnity([0, 0, -2.5])
+      : observation ? observedPoint(observation.targetPosition) : plane[0].clone().lerp(plane[2], 0.5);
     distance = origin.distanceTo(target);
     const box = board?.alignment?.cameraColliderWorldBounds;
     panBounds = box ? new THREE.Box3().setFromPoints([fromUnity(box.min), fromUnity(box.max)])
@@ -439,14 +447,37 @@ export async function mountPlaymatScene(canvas) {
 
   function update(nextViewport) {
     viewport = nextViewport;
-    const { boardId, boardAspect, width, height, corners, reset } = viewport;
-    controls.resize({ board: playmat.boards[boardId], boardAspect, width, height, corners }, reset || boardId !== previousBoard);
+    const { boardId, boardAspect, width, height, corners, reset, mobileReference } = viewport;
+    controls.resize({ board: playmat.boards[boardId], boardAspect, width, height, corners, mobileReference }, reset || boardId !== previousBoard);
     previousBoard = boardId;
     schedule();
   }
 
   return {
     update,
+    projectFighterHud(boardId, fighterKey, u, v) {
+      if (!viewport || viewport.boardId !== boardId) return null;
+      if (!playmat.boards[boardId]?.alignment?.boardArtPlaneWorldCorners) return null;
+      const prefab = worldHudPrefabs.actors[fighterKey];
+      if (!prefab) return null;
+      const plane = boardPlane(playmat.boards[boardId], viewport.boardAspect);
+      const origin = plane[0].clone()
+        .addScaledVector(plane[1].clone().sub(plane[0]), u)
+        .addScaledVector(plane[3].clone().sub(plane[0]), v);
+      const { rootPosition, rootSize, canvasRotation: q } = worldHudPrefabs.common;
+      const rotation = new THREE.Quaternion(-q.x, -q.y, q.z, q.w);
+      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(rotation);
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(rotation);
+      const center = origin.add(fromUnity(prefab.canvasPosition))
+        .addScaledVector(right, rootPosition[0]).addScaledVector(up, rootPosition[1]);
+      const halfWidth = rootSize[0] / 2, halfHeight = rootSize[1] / 2;
+      const corners = [[-halfWidth, halfHeight], [halfWidth, halfHeight], [halfWidth, -halfHeight], [-halfWidth, -halfHeight]]
+        .map(([x, y]) => {
+          const point = center.clone().addScaledVector(right, x).addScaledVector(up, y).project(camera);
+          return { x: (point.x + 1) * viewport.width / 2, y: (1 - point.y) * viewport.height / 2 };
+        });
+      return `matrix3d(${quadProjection(corners).multiply(new THREE.Matrix4().makeScale(1 / (rootSize[0] * 100), 1 / (rootSize[1] * 100), 1)).elements.join(',')})`;
+    },
     setPaused(value) { paused = Boolean(value); lastFrameTime = undefined; if (!paused && viewport) schedule(); },
     dispose() {
       if (frame) cancelAnimationFrame(frame);

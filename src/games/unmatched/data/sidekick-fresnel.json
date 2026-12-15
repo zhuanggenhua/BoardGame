@@ -1,0 +1,92 @@
+{
+  "DrWatson": {
+    "power": 2.1600000858306885,
+    "color": [
+      1.247921109199524,
+      0.8144806027412415,
+      0.06620954722166061
+    ],
+    "mask": "unmatched/sidekick-models/DrWatson-fresnel-mask.png"
+  },
+  "Harpy": {
+    "power": 2.1600000858306885,
+    "color": [
+      0.48456239700317383,
+      0.958640456199646,
+      0.41727378964424133
+    ],
+    "mask": "unmatched/sidekick-models/Harpy-fresnel-mask.png"
+  },
+  "Merlin": {
+    "power": 2.1600000858306885,
+    "color": [
+      1.7263147830963135,
+      0.10572130978107452,
+      0.03361475095152855
+    ],
+    "mask": "unmatched/sidekick-models/Merlin-fresnel-mask.png"
+  },
+  "Outlaw": {
+    "power": 2.1600000858306885,
+    "color": [
+      0.0,
+      0.46148014068603516,
+      0.14454372227191925
+    ],
+    "mask": "unmatched/sidekick-models/Outlaw-fresnel-mask.png"
+  },
+  "Sister": {
+    "power": 2.1600000858306885,
+    "color": [
+      0.4101557433605194,
+      0.4760899245738983,
+      0.43584224581718445
+    ],
+    "mask": "unmatched/sidekick-models/Sister-fresnel-mask.png"
+  },
+  "TheHuntsman": {
+    "power": 2.1600000858306885,
+    "color": [
+      0.8683074116706848,
+      0.004249378107488155,
+      0.076408751308918
+    ],
+    "mask": "unmatched/sidekick-models/TheHuntsman-fresnel-mask.png"
+  },
+  "TheJabberwock": {
+    "power": 2.1600000858306885,
+    "color": [
+      0.29991963505744934,
+      0.9820417761802673,
+      1.6139049530029297
+    ],
+    "mask": "unmatched/sidekick-models/TheJabberwock-fresnel-mask.png"
+  },
+  "TheJackalope": {
+    "power": 2.1600000858306885,
+    "color": [
+      1.373370885848999,
+      0.4924027919769287,
+      0.1816834658384323
+    ],
+    "mask": "unmatched/sidekick-models/TheJackalope-fresnel-mask.png"
+  },
+  "ThePorter": {
+    "power": 2.1600000858306885,
+    "color": [
+      1.8773717880249023,
+      0.6279774904251099,
+      0.09634366631507874
+    ],
+    "mask": "unmatched/sidekick-models/ThePorter-fresnel-mask.png"
+  },
+  "Wiglaf": {
+    "power": 2.1600000858306885,
+    "color": [
+      0.11561086773872375,
+      0.3961386978626251,
+      0.4390524625778198
+    ],
+    "mask": "unmatched/sidekick-models/Wiglaf-fresnel-mask.png"
+  }
+}

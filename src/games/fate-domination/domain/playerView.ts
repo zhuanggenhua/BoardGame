@@ -105,6 +105,8 @@ export function projectFatePlayerView(state: FateDominationCore, viewerId: strin
                 collapseDraw: player.collapseDraw && (player.faceDownAttackIds ?? []).includes(player.collapseDraw.id) ? { ...player.collapseDraw, id: 'hidden-collapse-card' } : player.collapseDraw,
                 hand: [], deck: [], discard: [], selectedAttackIds: [], selectedFaceDownIds: [], faceDownAttackIds: [], activeAttackIds: [],
                 forcedRevealedHand: (player.forcedRevealedHand ?? []).map(({ definitionId }, index) => ({ id: `revealed-hand-${index}`, definitionId })),
+                masterDraftPool: undefined,
+                servantDraftPool: undefined,
                 servantId: player.isRevealed ? player.servantId : '', skills: player.isRevealed ? player.skills : [],
                 activeSkills: player.isRevealed ? player.activeSkills : player.activeSkills.filter(id => id === fateArtOfDeathId(player) || id === fateHeavenDressId(player)),
                 piercingSpearPlays: player.isRevealed ? player.piercingSpearPlays : undefined,

@@ -705,6 +705,14 @@
     "error": {
       "matchMissing": "Room not found or already deleted"
     },
+    "inviteBanner": {
+      "waiting": "Waiting for players {{occupied}}/{{total}}",
+      "copyAction": "Copy invite link",
+      "copied": "Copied",
+      "copiedToast": "Direct invite link copied. Friends can join without a password.",
+      "copyFailed": "Failed to copy invite link. Please try again.",
+      "dismiss": "Dismiss invite banner"
+    },
     "connectionTimeout": {
       "title": "Connection Timeout",
       "description": "Unable to connect to the game server. Please check your network or server status.",

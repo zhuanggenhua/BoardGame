@@ -8,6 +8,15 @@ import { canPayFateMana } from './mana';
 import type { FateBlackMudRequestedEvent, FateDominationCore } from './types';
 
 export const BLACK_MUD_SOURCE = 'fate:black-mud';
+export function blackMudError(core: FateDominationCore, playerId: string) {
+    const player = core.players[playerId];
+    if (core.phase !== 'preparation') return 'wrongPhase';
+    if (core.currentPlayerId !== playerId || core.phaseCompletedPlayerIds?.includes(playerId)) return 'notYourTurn';
+    if (!player || player.eliminated || player.masterId !== 'm_sakura' || player.blackMudActive !== true || player.corruptedGrailActive) return 'skillNotActive';
+    if (player.usedAbilityIds.includes(BLACK_MUD_SOURCE)) return 'abilityAlreadyUsed';
+    if (!canPayFateMana(player, 2)) return 'notEnoughMana';
+}
+
 type Context = FateBlackMudRequestedEvent['payload'];
 type ChoiceData = SimpleChoiceData & { mudContext: Context };
 const record = (value: unknown) => (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;

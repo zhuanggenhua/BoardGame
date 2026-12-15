@@ -17,7 +17,7 @@ export const isFateArtOfDeathChoice = (interaction: InteractionDescriptor | unde
 export function fateArtOfDeathOpportunities(event: FateArtOfDeathRequestedEvent, timing: TimingPoint): Opportunity[] {
     const context = event.payload;
     const sourceRef = { kind: 'event' as const, id: SOURCE, ownerId: context.playerId, controllerId: context.playerId };
-    const base = { timing, sourceRef, controllerId: context.playerId, class: 'mandatory' as const, condition: true, visibility: { scope: 'controller' as const } };
+    const base = { timing, sourceRef, controllerId: context.playerId, class: 'optional' as const, condition: true, visibility: { scope: 'controller' as const } };
     const id = `${context.frameId}:choice`;
     return [
         { ...base, id: `${id}:frame`, resolution: { type: 'child-frame', frameId: context.frameId, frameKind: SOURCE, phase: 'action', phaseGate: 'block-advance-when-blocked', metadata: { ...context } }, metadata: { priority: 100 } },
@@ -25,7 +25,14 @@ export function fateArtOfDeathOpportunities(event: FateArtOfDeathRequestedEvent,
             kind: 'choose-option', candidates: [
                 { id: 'score', label: '获得2点战果', labelKey: 'ui.artOfDeath.score', value: 'score' },
                 { id: 'mana', label: '获得魔力', labelKey: 'ui.artOfDeath.mana', value: 'mana' },
-            ], selection: { min: 1, max: 1 }, skipPolicy: 'forbidden', resolution: { type: 'interaction-response' },
+            ], selection: { min: 1, max: 1 }, skipPolicy: 'cancel-only',
+            recoveryAction: {
+                id: 'cancel-art-of-death',
+                label: '取消',
+                kind: 'choice-request-cancel',
+                commands: [{ type: 'SYS_INTERACTION_CANCEL', payload: { interactionId: id } }],
+            },
+            resolution: { type: 'interaction-response' },
             ai: { status: 'game-policy', policyId: 'baseline', reason: '选择战果或魔力。' }, metadata: { ...context } } },
     ];
 }
@@ -43,11 +50,16 @@ export function validFateArtOfDeathResponse(state: MatchState<FateDominationCore
     const context = interaction.data.artContext;
     const payload = record(command.payload);
     const frame = getResolutionFrameById(state, context.frameId);
+    if (frame === undefined || frame.id !== state.sys.resolution?.activeFrameId || frame.kind !== SOURCE) return false;
+    if (command.type === 'SYS_INTERACTION_CANCEL') {
+        return command.playerId === context.playerId && payload.interactionId === interaction.id
+            && Object.keys(payload).sort().join(',') === 'interactionId';
+    }
     return command.type === 'SYS_INTERACTION_RESPOND' && command.playerId === context.playerId
         && state.core.phase === 'action' && state.core.round === context.round && state.core.currentPlayerId === context.playerId
         && state.core.players[context.playerId]?.activeSkills.includes(context.skillId)
         && payload.interactionId === interaction.id && Object.keys(payload).sort().join(',') === 'interactionId,optionId'
-        && (payload.optionId === 'score' || payload.optionId === 'mana') && frame !== undefined && frame.id === state.sys.resolution?.activeFrameId && frame.kind === SOURCE;
+        && (payload.optionId === 'score' || payload.optionId === 'mana');
 }
 
 export function createFateArtOfDeathSystems(): EngineSystem<FateDominationCore>[] {
@@ -58,17 +70,23 @@ export function createFateArtOfDeathSystems(): EngineSystem<FateDominationCore>[
     }, { id: 'fate-art-of-death-resolution', name: '死之艺术选择结算', priority: 32,
         beforeCommand: ({ state, command }) => {
             const frame = getResolutionFrameById(state, state.sys.resolution?.activeFrameId ?? '');
-            if (frame?.kind === SOURCE && command.type === 'SYS_INTERACTION_RESPOND') return { halt: true };
+            if (frame?.kind === SOURCE && (command.type === 'SYS_INTERACTION_RESPOND' || command.type === 'SYS_INTERACTION_CANCEL')) return { halt: true };
         },
         afterEvents: ({ state, events }) => {
             const resolved = events.find(event => event.type === INTERACTION_EVENTS.RESOLVED && record(event.payload).sourceId === SOURCE);
-            if (!resolved) return;
-            const payload = record(resolved.payload);
-            const context = (payload.interactionData as ChoiceData).artContext;
-            const choice = payload.optionId as 'score' | 'mana';
-            const player = state.core.players[context.playerId];
-            const amount = choice === 'score' ? 2 : capFateMana(player.masterId, player.mana + context.terrain + 2) - player.mana;
-            return { state: completeResolutionFrame(state, context.frameId), events: [{ type: 'FATE_ART_OF_DEATH_RESOLVED', payload: { playerId: player.id, skillId: context.skillId, choice, amount, terrain: context.terrain }, timestamp: resolved.timestamp } satisfies GameEvent] };
+            if (resolved) {
+                const payload = record(resolved.payload);
+                const context = (payload.interactionData as ChoiceData).artContext;
+                const choice = payload.optionId as 'score' | 'mana';
+                const player = state.core.players[context.playerId];
+                const amount = choice === 'score' ? 2 : capFateMana(player.masterId, player.mana + context.terrain + 2) - player.mana;
+                return { state: completeResolutionFrame(state, context.frameId), events: [{ type: 'FATE_ART_OF_DEATH_RESOLVED', payload: { playerId: player.id, skillId: context.skillId, choice, amount, terrain: context.terrain }, timestamp: resolved.timestamp } satisfies GameEvent] };
+            }
+            const cancelled = events.find(event => event.type === INTERACTION_EVENTS.CANCELLED && record(event.payload).sourceId === SOURCE);
+            if (!cancelled) return;
+            const context = (record(cancelled.payload).interactionData as ChoiceData | undefined)?.artContext;
+            if (!context?.frameId) return;
+            return { state: completeResolutionFrame(state, context.frameId), events: [] };
         },
     }];
 }

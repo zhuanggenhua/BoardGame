@@ -41,6 +41,7 @@ export function resolveHeroAssets(deckId) {
     hasNative,
     hudBacker: hasNative ? resolveUnmatchedImages(`/assets/unmatched/verified-hud/${key}/backer.png`) : null,
     hudPortrait: hasNative ? resolveUnmatchedImages(`/assets/unmatched/verified-hud/${key}/portrait.png`) : null,
+    hudPhonePortrait: hasNative ? resolveUnmatchedImages(`/assets/unmatched/ui-sprites/avatar_HUD_Phone_${key === 'Bigfoot' ? 'BigFoot' : key}.png`) : null,
     tracker: hasNative ? resolveUnmatchedImages(`/assets/unmatched/ui-sprites/playerHUD_Tracker_${key}.png`) : null,
     timerBacker: hasNative ? resolveUnmatchedImages(`/assets/unmatched/ui-sprites/playerHUD_Backer_Timer_${key}.png`) : null,
     largeAvatar: hasNative ? resolveUnmatchedImages(`/assets/unmatched/stinger-avatars/avatar_Large_${key}.png`) : resolveUnmatchedImages(`/assets/unmatched/avatars/avatar_HUD_${key}.png`),

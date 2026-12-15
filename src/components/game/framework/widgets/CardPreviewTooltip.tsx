@@ -43,6 +43,7 @@ export const CardPreviewTooltip: React.FC<CardPreviewTooltipProps> = ({
     const [isHovered, setIsHovered] = useState(false);
     const [isMagnified, setIsMagnified] = useState(false);
     const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null);
+    const [logPanelRect, setLogPanelRect] = useState<DOMRect | null>(null);
     const anchorRef = useRef<HTMLSpanElement>(null);
     const resolvedZIndex = Math.max(
         UI_Z_INDEX.cardPreviewTooltip,
@@ -57,6 +58,7 @@ export const CardPreviewTooltip: React.FC<CardPreviewTooltipProps> = ({
     const updateAnchorRect = useCallback(() => {
         if (!anchorRef.current) return;
         setAnchorRect(anchorRef.current.getBoundingClientRect());
+        setLogPanelRect(anchorRef.current.closest('[data-testid="fab-panel-action-log"]')?.getBoundingClientRect() ?? null);
     }, []);
 
     useEffect(() => {
@@ -92,15 +94,16 @@ export const CardPreviewTooltip: React.FC<CardPreviewTooltipProps> = ({
         const gap = 12;
         const padding = 8;
         const { innerWidth, innerHeight } = window;
+        const canPlaceLeftOfLog = logPanelRect && logPanelRect.left - gap - previewWidth >= padding;
         const canPlaceRight = anchorRect.right + gap + previewWidth <= innerWidth - padding;
-        const placeRight = canPlaceRight || anchorRect.left < previewWidth + gap + padding;
+        const placeRight = !canPlaceLeftOfLog && (canPlaceRight || anchorRect.left < previewWidth + gap + padding);
         const left = placeRight
             ? anchorRect.right + gap
-            : anchorRect.left - gap - previewWidth;
+            : (canPlaceLeftOfLog ? logPanelRect.left : anchorRect.left) - gap - previewWidth;
         const rawTop = anchorRect.top + anchorRect.height / 2 - previewHeight / 2;
         const top = Math.min(Math.max(rawTop, padding), innerHeight - previewHeight - padding);
         return { left, top, placeRight };
-    }, [anchorRect, previewSize]);
+    }, [anchorRect, logPanelRect, previewSize]);
 
     // 放大预览尺寸（点击放大时使用）
     const magnifySize = useMemo(() => {

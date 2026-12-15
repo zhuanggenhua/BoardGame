@@ -9,6 +9,7 @@ export class ExternalRoomRecord {
     title!: string;
     roomName?: string;
     passwordHash?: string;
+    inviteToken?: string;
     entry!: string;
     capacity!: number;
     settings?: ExternalRoomSettings;
@@ -34,6 +35,7 @@ export const ExternalRoomSchema = new Schema<ExternalRoomRecord>({
     title: String,
     roomName: String,
     passwordHash: String,
+    inviteToken: String,
     entry: String,
     capacity: Number,
     settings: { type: Schema.Types.Mixed },

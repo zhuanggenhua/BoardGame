@@ -42,14 +42,22 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
   pointer-events: none;
 }
 
-.unmatched-board-root .arena-atmosphere {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(ellipse at 50% 43%, transparent 16%, rgba(13, 10, 9, .42) 100%),
-    linear-gradient(125deg, rgba(25, 20, 18, .32), rgba(180, 160, 137, .16) 46%, rgba(15, 14, 15, .3)),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.35' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.24'/%3E%3C/svg%3E");
-}
+/* PlaymatModelCanvas / Root from the original fighter prefab; units are 100 px per Unity unit. */
+.unmatched-board-root .fighter-world-huds { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.unmatched-board-root .fighter-world-hud { position: absolute; left: 0; top: 0; width: 210px; height: 64px; transform-origin: 0 0; }
+.unmatched-board-root .fighter-world-hud:not([data-positioned]) { visibility: hidden; }
+.unmatched-board-root .fighter-world-hud img { position: absolute; object-fit: fill; }
+.unmatched-board-root .fighter-world-title { position: absolute; left: 18px; top: 1.1px; width: max-content; max-width: 189px; height: 35px; padding-left: 23.8px; display: flex; align-items: center; }
+.unmatched-board-root .fighter-world-title .tile { left: 0; top: .7px; width: 100%; height: 33.6px; }
+.unmatched-board-root .fighter-world-title .end { left: calc(100% - 13.3px); top: .7px; width: 52.5px; height: 33.6px; }
+.unmatched-board-root .fighter-world-title span { position: relative; overflow: hidden; white-space: nowrap; color: #fff; font: 22.4px 'Recovered Knockout Middleweight', 'Recovered Noto Sans SC', sans-serif; text-transform: uppercase; }
+.unmatched-board-root .fighter-world-range { position: absolute; left: 0; bottom: 0; width: 79.36px; height: 28.86px; }
+.unmatched-board-root .fighter-world-range .range-back { inset: 0; width: 100%; height: 100%; }
+.unmatched-board-root .fighter-world-range .range-icon { left: 0; top: -6.57px; width: 90.419px; height: 41.997px; opacity: .298039; }
+.unmatched-board-root .fighter-world-heart-backer { left: -45px; top: -13.8px; width: 90px; height: 90px; }
+.unmatched-board-root .fighter-world-heart { left: -35px; top: -3px; width: 70px; height: 70px; }
+.unmatched-board-root .fighter-world-health { position: absolute; left: -25px; top: 2px; width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; font: 30px 'Recovered Knockout Middleweight', sans-serif; color: #fff; }
+.unmatched-board-root .fighter-world-hud.ally .fighter-world-health { color: #111; }
 
 .unmatched-board-root button {
   font-family: inherit;
@@ -281,6 +289,47 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
 .unmatched-board-root .opponent-source-deck img { left: 3px; top: 3px; width: 32px; height: 32px; }
 .unmatched-board-root .opponent-source-move img { left: 4px; top: 3px; width: 38px; height: 38px; }
 .unmatched-board-root .opponent-source-stat span { position: absolute; right: -5px; bottom: -2px; color: #fff; font: 500 20px 'Recovered Oswald Medium', sans-serif; }
+.unmatched-board-root .opponent-source-backer-phone,
+.unmatched-board-root .opponent-source-portrait-phone { display: none; }
+
+/* view_OpponentPlayer-Phone：头像和资源栏使用手机预制体。 */
+.unmatched-board-root.phone-prefab .opponent-hud.source-opponent-hud {
+  top: calc(118px * var(--source-ui-scale, 1)); right: var(--source-visible-right-inset, 0px); width: 226px; height: 294px;
+  transform: scale(calc(var(--source-ui-scale, 1) * .82));
+}
+.unmatched-board-root.phone-prefab .source-opponent-container { width: 226px; height: 294px; }
+.unmatched-board-root.phone-prefab .source-opponent-container .opp-cardbacks-fan,
+.unmatched-board-root.phone-prefab .source-opponent-container .opponent-source-backer { display: none; }
+.unmatched-board-root.phone-prefab .source-opponent-container .opponent-source-backer-phone {
+  display: block; left: 0; bottom: 0; width: 223px; height: 206px;
+}
+.unmatched-board-root.phone-prefab .source-opponent-container .opponent-source-portrait {
+  left: 0; bottom: 46px; width: 96px; height: 243px; object-fit: fill;
+}
+.unmatched-board-root.phone-prefab .source-opponent-container .opp-portrait { display: none; }
+.unmatched-board-root.phone-prefab .source-opponent-container .opponent-source-portrait-phone { display: block; }
+.unmatched-board-root.phone-prefab .opponent-source-name {
+  left: 28px; bottom: 3px; width: 158px; height: 48px; justify-content: flex-start; font-size: 28.25px;
+}
+.unmatched-board-root.phone-prefab .opponent-source-heart { left: 8px; bottom: 48px; width: 80px; height: 80px; }
+.unmatched-board-root.phone-prefab .opponent-source-move { left: 104px; bottom: 52px; }
+.unmatched-board-root.phone-prefab .opponent-source-hand { left: 104px; bottom: 106px; }
+.unmatched-board-root.phone-prefab .opponent-source-deck { left: 104px; bottom: 158px; }
+.unmatched-board-root.phone-prefab .opponent-source-stat img { left: 0; top: -5px; width: 52px; height: 52px; }
+.unmatched-board-root.phone-prefab .opponent-source-hand img { top: -11px; width: 60px; height: 60px; }
+.unmatched-board-root.phone-prefab .opponent-source-stat span {
+  left: 50px; right: auto; bottom: -9px; width: 60px; height: 60px;
+  display: flex; align-items: center; justify-content: center; font-size: 32px;
+}
+.unmatched-board-root.phone-prefab .source-opponent-container .hud-turn-order {
+  left: 182px; right: auto; bottom: 7px; width: 50px; height: 40px;
+}
+.unmatched-board-root.phone-prefab .source-opponent-container .hud-advanced-hitbox {
+  left: 0; bottom: 0; width: 220px; height: 204px; transform: none;
+}
+.unmatched-board-root.phone-prefab .source-opponent-container .prefab-tracker {
+  left: 113.8px; bottom: 198.2px; transform: scale(.78); transform-origin: center;
+}
 
 /* Central 3D Trapezoid Perspective Board Stage */
 .unmatched-board-root .board-stage {
@@ -322,10 +371,18 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
 
 
 /* 此投影仅针对原截图中实测的 Sarpedon 16:9 战局。 */
-.unmatched-board-root .board-stage.reference-sarpedon { padding: 0; }
-.unmatched-board-root .reference-sarpedon .board-3d-wrap { transform: none; perspective: none; }
-.unmatched-board-root .reference-sarpedon #board-svg { touch-action: none; }
-.unmatched-board-root .reference-sarpedon .board-frame {
+.unmatched-board-root .board-stage.reference-sarpedon,
+.unmatched-board-root .board-stage.reference-sherwood-mobile,
+.unmatched-board-root .board-stage.reference-sarpedon-mobile { padding: 0; }
+.unmatched-board-root .reference-sarpedon .board-3d-wrap,
+.unmatched-board-root .reference-sherwood-mobile .board-3d-wrap,
+.unmatched-board-root .reference-sarpedon-mobile .board-3d-wrap { transform: none; perspective: none; }
+.unmatched-board-root .reference-sarpedon #board-svg,
+.unmatched-board-root .reference-sherwood-mobile #board-svg,
+.unmatched-board-root .reference-sarpedon-mobile #board-svg { touch-action: none; }
+.unmatched-board-root .reference-sarpedon .board-frame,
+.unmatched-board-root .reference-sherwood-mobile .board-frame,
+.unmatched-board-root .reference-sarpedon-mobile .board-frame {
   position: absolute;
   left: 0;
   top: 0;
@@ -335,6 +392,7 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
   border-radius: 0;
   transform-origin: 0 0;
 }
+.unmatched-board-root .reference-sherwood-mobile .board-frame { height: 1014px; }
 
 .unmatched-board-root .space-node { cursor: default; }
 .unmatched-board-root .space-node.selectable, .unmatched-board-root .space-node.movable-fighter { cursor: pointer; }
@@ -482,6 +540,56 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
 .unmatched-board-root .source-player-hud .self-heart { left: 64px; bottom: 38.691px; width: 66.5px; height: 61.658px; filter: none; }
 .unmatched-board-root .source-player-hud .self-heart span { color: #000; font-size: 31.8px; }
 .unmatched-board-root .source-player-hud .self-bottom-track { left: 231.5px; bottom: 3px; }
+.unmatched-board-root .self-source-backer-phone,
+.unmatched-board-root .self-portrait-phone { display: none; }
+
+/* view_LocalPlayer-Phone / PlayerHUD 的 RectTransform 与原生素材。 */
+.unmatched-board-root.phone-prefab .self-hud.source-hud-root {
+  left: calc(32px * var(--source-hud-scale));
+  bottom: calc(14px * var(--source-hud-scale));
+}
+.unmatched-board-root.phone-prefab.phone-reference-safe-area .self-hud.source-hud-root {
+  left: calc(122px * var(--source-hud-scale));
+}
+.unmatched-board-root.phone-prefab .source-player-hud .self-source-backer { display: none; }
+.unmatched-board-root.phone-prefab .source-player-hud .self-source-backer-phone {
+  display: block; position: absolute; left: 0; bottom: 0; width: 223px; height: 206px;
+}
+.unmatched-board-root.phone-prefab .source-player-hud .self-splash {
+  left: 0; bottom: 46px; width: 96px; height: 243px; object-fit: fill;
+}
+.unmatched-board-root.phone-prefab .source-player-hud .self-portrait { display: none; }
+.unmatched-board-root.phone-prefab .source-player-hud .self-portrait-phone { display: block; }
+.unmatched-board-root.phone-prefab .source-player-hud .self-source-move { left: 104px; bottom: 52px; }
+.unmatched-board-root.phone-prefab .source-player-hud .self-source-move img { left: 0; bottom: -6px; width: 52px; height: 52px; }
+.unmatched-board-root.phone-prefab .source-player-hud .self-source-move span,
+.unmatched-board-root.phone-prefab .source-player-hud .hud-stat-chip span {
+  left: 50px; right: auto; bottom: -9px; width: 60px; height: 60px;
+  display: flex; align-items: center; justify-content: center; font-size: 32px;
+}
+.unmatched-board-root.phone-prefab .source-player-hud .self-heart { left: 8px; bottom: 48px; width: 80px; height: 80px; }
+.unmatched-board-root.phone-prefab .source-player-hud .self-name-bar {
+  left: 28px; bottom: 3px; width: 158px; height: 48px; overflow: visible;
+}
+.unmatched-board-root.phone-prefab .source-player-hud .self-name-text {
+  width: 158px; height: 48px; justify-content: flex-start; font-size: 28.25px;
+}
+.unmatched-board-root.phone-prefab .source-player-hud .hud-turn-order {
+  left: 182px; bottom: 7px; width: 50px; height: 40px;
+}
+.unmatched-board-root.phone-prefab .source-player-hud .hud-advanced-hitbox {
+  left: 0; bottom: 0; width: 220px; height: 204px;
+}
+.unmatched-board-root.phone-prefab .source-player-hud .self-stats-row {
+  left: 76px; bottom: 103px; width: 56px; height: 94px;
+}
+.unmatched-board-root.phone-prefab .source-player-hud .self-stats-row .hud-stat-chip { position: absolute; left: 0; bottom: 0; }
+.unmatched-board-root.phone-prefab .source-player-hud .self-stats-row .hud-stat-chip + .hud-stat-chip { bottom: 52px; }
+.unmatched-board-root.phone-prefab .source-player-hud .hud-stat-chip img { left: 0; top: -11px; width: 60px; height: 60px; }
+.unmatched-board-root.phone-prefab .source-player-hud .hud-stat-chip + .hud-stat-chip img { top: -6px; width: 52px; height: 52px; }
+.unmatched-board-root.phone-prefab .source-player-hud .self-bottom-track {
+  left: 113.8px; bottom: 198.2px; transform: scale(.78); transform-origin: center;
+}
 
 .unmatched-board-root .self-splash {
   position: absolute;
@@ -782,6 +890,7 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
   font: 500 14px 'Recovered Oswald Medium', sans-serif;
 }
 .unmatched-board-root .ctx-btn.primary, .unmatched-board-root .ctx-btn:hover, .unmatched-board-root .ctx-btn:focus-visible { filter: brightness(1.4); }
+.unmatched-board-root .move-fighter-choice { display: none; }
 .unmatched-board-root .ctx-btn.selection-option {
   background: #1b2330;
   color: #fff5e8;
@@ -819,13 +928,6 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
 
 /* 3D Perspective Combat Panel */
 .unmatched-board-root .combat-panel { position: absolute; inset: 0; z-index: 27; pointer-events: none; isolation: isolate; }
-.unmatched-board-root .combat-panel::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: rgba(0, 0, 0, .56);
-}
 .unmatched-board-root .combat-results-banner {
   display: flex;
   align-items: center;
@@ -852,17 +954,14 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
 .unmatched-board-root .combat-side-wing.left .combat-wing-card { transform: rotateY(15deg) rotateZ(-2.5deg); }
 .unmatched-board-root .combat-side-wing.right .combat-wing-card { transform: rotateY(-15deg) rotateZ(2.5deg); }
 .unmatched-board-root .combat-flag { font-size: 11px; color: #fca5a5; font-weight: 800; background: rgba(127, 29, 29, 0.85); padding: 2px 8px; border-radius: 4px; }
-.unmatched-board-root .combat-role-label {
-  min-width: 120px;
-  padding: 5px 18px;
-  color: white;
-  text-align: center;
-  font-weight: 800;
-  border: 1px solid #f3e6d6;
-  clip-path: polygon(12% 0, 88% 0, 100% 50%, 88% 100%, 12% 100%, 0 50%);
+.unmatched-board-root .combat-role-label { position: relative; width: 200px; height: 84.5px; color: white; text-align: center; }
+.unmatched-board-root .combat-role-backer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.unmatched-board-root .combat-role-fighter, .unmatched-board-root .combat-role-title {
+  position: absolute; left: 15%; width: 70%; display: grid; place-items: center;
+  font-family: 'Recovered Oswald Medium', sans-serif; font-weight: 700;
 }
-.unmatched-board-root .combat-role-label.attacker { background: #8d2226; }
-.unmatched-board-root .combat-role-label.defender { background: #285d85; }
+.unmatched-board-root .combat-role-fighter { top: 28%; height: 29.6%; font-size: 17px; }
+.unmatched-board-root .combat-role-title { top: 47.6%; height: 21.3%; font-size: 11px; }
 
 /* Card Zoom Preview */
 .unmatched-board-root .card-zoom {
@@ -2359,22 +2458,24 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
 .unmatched-board-root .combat-strength-portrait { height: 94%; width: 35%; object-fit: contain; }
 .unmatched-board-root .combat-versus { width: min(74px, calc(var(--unmatched-width) * 0.1)); height: 52px; object-fit: contain; }
 .unmatched-board-root .combat-card-slot {
+  position: relative;
   width: min(324px, calc(var(--unmatched-width) * 0.23));
   height: min(458px, calc(var(--unmatched-height) * 0.56));
   display: grid;
   place-items: center;
-  background: url('/assets/unmatched/extracted-ui/global/frm_FalloffVignette.png') center / 100% 100% no-repeat;
+}
+.unmatched-board-root .combat-card-slot::before {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 104.938%; height: 103.057%;
+  transform: translate(-50%, -50%); pointer-events: none;
+  background: url('/assets/unmatched/ui-sprites/frm_defenderBox.png') center / 100% 100% no-repeat;
 }
 .unmatched-board-root .combat-card-slot .combat-wing-card { width: 100%; height: 100%; transform: none !important; }
 @media (min-width: 1000px) and (max-height: 650px) {
   .unmatched-board-root .combat-card-slot { height: calc(var(--unmatched-height) * 0.50); }
   .unmatched-board-root .combat-wing-card { width: 160px !important; height: 226px !important; }
 }
-.unmatched-board-root .combat-defender-slot {
-  background: url('/assets/unmatched/extracted-ui/hud/frm_combat_Defender.png') center / 100% 100% no-repeat,
-    url('/assets/unmatched/extracted-ui/global/frm_FalloffVignette.png') center / 100% 100% no-repeat;
-}
-.unmatched-board-root .combat-empty-shield { display: grid; place-items: center; gap: 8px; text-align: center; }
+.unmatched-board-root .combat-empty-shield { position: relative; display: grid; place-items: center; width: 100%; height: 100%; }
+.unmatched-board-root .combat-empty-shield .defender-shield { width: 70.988%; height: 50.218%; object-fit: contain; opacity: .6862745; }
 .unmatched-board-root .defender-shield { width: min(90px, calc(var(--unmatched-width) * 0.15)); height: 80px; object-fit: contain; }
 .unmatched-board-root .combat-flag { background: url('/assets/unmatched/extracted-ui/stinger/frm_Stinger_Stroke03.png') center / 100% 100% no-repeat; }
 .unmatched-board-root .stinger-glow, .unmatched-board-root .stinger-darker { position: absolute; inset: 0; pointer-events: none; }
@@ -2527,6 +2628,24 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
   flex-direction: column; transform-origin: top left;
 }
 .unmatched-board-root .system-menu-icon { position: relative; z-index: 1; font-size: 36px; line-height: 1; }
+.unmatched-board-root .system-log-icon { display: none; }
+.unmatched-board-root.phone-prefab .system-buttons {
+  left: auto; right: calc(80px * var(--source-ui-scale, 1) + var(--source-visible-right-inset, 0px));
+  flex-direction: row; transform-origin: top right;
+}
+.unmatched-board-root.phone-prefab .system-buttons .prefab-button { transform: scale(.75); }
+.unmatched-board-root.phone-prefab .system-buttons .prefab-button::after {
+  content: ''; position: absolute; inset: 0; z-index: 0;
+  background: var(--button-up) center / 100% 100% no-repeat; pointer-events: none;
+}
+.unmatched-board-root.phone-prefab .system-buttons .prefab-button:hover::after { background-image: var(--button-over); }
+.unmatched-board-root.phone-prefab .system-buttons .system-menu-icon { display: none; }
+.unmatched-board-root.phone-prefab .system-buttons .system-log-icon,
+.unmatched-board-root.phone-prefab .system-buttons .hex-fg-icon {
+  display: block; position: relative; z-index: 1; width: 60px; height: 60px; margin: auto; object-fit: contain;
+}
+.unmatched-board-root.phone-prefab .drawer-head #pause-play-btn { width: 40px; height: 36px; min-height: 0; flex: none; }
+.unmatched-board-root.phone-prefab .drawer-head #pause-play-btn .system-menu-icon { font-size: 20px; }
 .unmatched-board-root .playmat-root > .hud-undo-btn {
   position: absolute; z-index: 31; left: calc(var(--source-ui-inset-x, 0px) + 200px * var(--source-ui-scale, 1));
   bottom: calc(var(--source-ui-inset-y, 0px) + 12px * var(--source-ui-scale, 1)); margin: 0; transform: scale(var(--source-ui-scale, 1)); transform-origin: bottom left;
@@ -2557,17 +2676,190 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
 .unmatched-board-root .hand-dock { width:min(var(--source-hand-width, 800px), 58%); }
 
 .unmatched-board-root #system-undo-btn { left:calc(var(--source-ui-inset-x, 0px) + 255px * var(--source-ui-scale, 1)); }
-.unmatched-board-root .board-reticle { position:absolute; z-index:0; inset:-24% -18%; width:136%; height:148%; overflow:visible; pointer-events:none; }
-.unmatched-board-root .board-reticle path { fill:none; vector-effect:non-scaling-stroke; }
-.unmatched-board-root .reticle-halo { stroke:rgba(135,213,231,.35); stroke-width:5; filter:blur(6px); }
-.unmatched-board-root .reticle-outer { stroke:rgba(212,237,235,.8); stroke-width:1.3; }
-.unmatched-board-root .reticle-inner { stroke:rgba(176,207,207,.48); stroke-width:.7; }
-.unmatched-board-root .reticle-ticks { fill:rgba(220,242,238,.9) !important; stroke:rgba(178,230,235,.9); stroke-width:1; }
 .unmatched-board-root .u-card-inner::after { content:""; position:absolute; inset:0; pointer-events:none; z-index:5; background:linear-gradient(120deg, transparent 35%, rgba(255,255,255,.19) 50%, transparent 65%); opacity:.5; }
 
-.unmatched-board-root .hand-laurel { position:absolute; bottom:0; width:68px; height:145px; opacity:.88; pointer-events:none; filter:drop-shadow(0 1px 3px #000); }
-.unmatched-board-root .hand-laurel-left { left:-58px; }
-.unmatched-board-root .hand-laurel-right { right:-58px; transform:scaleX(-1); }
+/* subView_Card and view_LocalPlayer-Phone RectTransforms from the APK. */
+.unmatched-board-root .source-hand-card { display: none; }
+.unmatched-board-root.phone-prefab .hand-dock {
+  left: calc(50% - 100px * var(--source-ui-scale, 1));
+  bottom: calc((30px + var(--source-hand-y, -46px)) * var(--source-ui-scale, 1));
+  width: 0; height: 0;
+}
+.unmatched-board-root.phone-prefab.phone-reference-safe-area .hand-dock {
+  left: calc(50% - 55px * var(--source-ui-scale, 1));
+}
+.unmatched-board-root.phone-prefab .hand-fan {
+  width: 0; height: 0; transform: scale(.8); transform-origin: center;
+}
+.unmatched-board-root.phone-prefab .hand-fan .u-card,
+.unmatched-board-root.phone-prefab .hand-fan .u-card:first-child {
+  width: 324px; height: 458px; padding: 0; border-radius: 0; background: transparent; box-shadow: none;
+  transform: translate(calc(-50% + var(--phone-fan-x)), calc(50% + var(--phone-fan-y))) rotate(var(--phone-fan-angle));
+}
+.unmatched-board-root.phone-prefab .hand-fan .u-card:hover,
+.unmatched-board-root.phone-prefab .hand-fan .u-card:focus-visible {
+  transform: translate(calc(-50% + var(--phone-fan-x)), calc(50% + var(--phone-fan-y) - 12px)) rotate(var(--phone-fan-angle));
+}
+.unmatched-board-root.phone-prefab .hand-fan .u-card.selected {
+  transform: translate(calc(-50% + var(--phone-fan-x)), calc(50% + var(--phone-fan-y) - 32px)) !important;
+}
+.unmatched-board-root :is(.hand-fan, .combat-card-slot) .source-hand-card { display: block; position: absolute; inset: 0; overflow: hidden; }
+.unmatched-board-root :is(.hand-fan, .combat-card-slot) .source-hand-art { position: absolute; left: 3px; top: 8.5px; width: 318px; height: 318px; overflow: hidden; }
+.unmatched-board-root :is(.hand-fan, .combat-card-slot) .source-hand-art img { width: 100%; height: 100%; object-fit: cover; }
+.unmatched-board-root :is(.hand-fan, .combat-card-slot) .source-hand-frame { position: absolute; inset: 0; width: 324px; height: 458px; }
+.unmatched-board-root :is(.hand-fan, .combat-card-slot) .source-hand-type { position: absolute; left: 8px; top: 8px; width: 56px; height: 94px; }
+.unmatched-board-root :is(.hand-fan, .combat-card-slot) .source-hand-type.Attack { background: #ce2930; }
+.unmatched-board-root :is(.hand-fan, .combat-card-slot) .source-hand-type.Defense { background: #2575af; }
+.unmatched-board-root :is(.hand-fan, .combat-card-slot) .source-hand-type.Versatile { background: #75518f; }
+.unmatched-board-root :is(.hand-fan, .combat-card-slot) .source-hand-type.Scheme { background: #fec738; }
+.unmatched-board-root :is(.hand-fan, .combat-card-slot) .source-hand-type img { position: absolute; width: 45px; height: 45px; left: 5.5px; top: 3.3px; }
+.unmatched-board-root :is(.hand-fan, .combat-card-slot) .source-hand-value { position: absolute; z-index: 2; left: 11.3px; top: 47.1px; width: 50px; height: 50px; text-align: center; color: white; font-size: 33.7px; line-height: 50px; font-weight: 700; }
+.unmatched-board-root :is(.hand-fan, .combat-card-slot) .source-hand-fighter { position: absolute; left: 66px; top: 9px; width: 282px; height: 62px; transform-origin: top left; transform: rotate(90deg); background: url('/assets/unmatched/ui/cardTemplateBaseFrameName.png') center / 100% 100% no-repeat; color: #fff; font-size: 25.25px; font-weight: 700; }
+.unmatched-board-root :is(.hand-fan, .combat-card-slot) .source-hand-fighter span { position: absolute; left: 80px; right: 0; top: 3px; bottom: 3px; display: flex; align-items: center; transform: rotate(180deg); }
+.unmatched-board-root :is(.hand-fan, .combat-card-slot) .source-hand-title { position: absolute; left: 14px; top: 295px; width: 296px; height: 37px; color: #fff; font-size: 17.3px; }
+.unmatched-board-root :is(.hand-fan, .combat-card-slot) .source-hand-description { position: absolute; left: 14px; top: 334px; width: 294.8px; height: 114px; color: #fff; font-size: 19px; }
+.unmatched-board-root .combat-card-slot .combat-wing-card { padding: 0 !important; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+.unmatched-board-root .source-card-boost {
+  position: absolute; left: 266.9625px; top: 268.5px; width: 40px; height: 40px;
+  display: grid; place-items: center; color: white; font-size: 26px; line-height: 40px;
+  background: url('/assets/unmatched/ui/cardTemplateBoostBacker.png') center / 100% 100% no-repeat;
+}
+
+/* prompt_TutorialEffect_ClickToContinue-Phone 的 Root 与布局组。 */
+.unmatched-board-root.phone-prefab .tutorial-effect:not([data-variant="Persistent"]):not([data-variant="BottomCenter"]) {
+  top: calc(var(--source-ui-inset-y, 0px) + 107.785px * var(--source-ui-scale));
+  left: 50%; width: 650px; transform: translate(-50%, -50%) scale(var(--source-ui-scale)); transform-origin: center;
+}
+.unmatched-board-root.phone-prefab.phone-reference-safe-area .tutorial-effect:not([data-variant="Persistent"]):not([data-variant="BottomCenter"]) {
+  left: calc(50% + 45px * var(--source-ui-scale));
+}
+.unmatched-board-root.phone-prefab .playmat-root:has(#combat-clash:not(.hidden)) .tutorial-effect[data-variant="Right"] {
+  top: calc(var(--source-ui-inset-y, 0px) + 107.785px * var(--source-ui-scale));
+}
+.unmatched-board-root.phone-prefab .tutorial-effect:not([data-variant="Persistent"]):not([data-variant="BottomCenter"]) .tutorial-effect-content {
+  min-height: 0; max-height: none; overflow: visible; padding: 22px 60px 22px 46px;
+}
+.unmatched-board-root.phone-prefab .tutorial-effect:not([data-variant="Persistent"]):not([data-variant="BottomCenter"]) .tutorial-effect-content h2 { display: none; }
+.unmatched-board-root.phone-prefab .tutorial-effect:not([data-variant="Persistent"]):not([data-variant="BottomCenter"]) .tutorial-effect-content p {
+  margin: 0; font-size: 36px; line-height: 1.2;
+}
+.unmatched-board-root.phone-prefab .tutorial-effect:not([data-variant="Persistent"]):not([data-variant="BottomCenter"]) .tutorial-avatar,
+.unmatched-board-root.phone-prefab .tutorial-effect[data-variant="Right"] .tutorial-avatar {
+  left: 64px; right: auto; top: calc(50% - 136.4px); transform: translateX(-100%); scale: 1;
+}
+.unmatched-board-root.phone-prefab .tutorial-effect:not([data-variant="Persistent"]):not([data-variant="BottomCenter"]) .prefab-button {
+  --button-up: url('/assets/unmatched/ui-sprites/btn_Icon_Up-Phone.png');
+  position: absolute; left: calc(100% - 35.2px); top: 50%; width: 110px; height: 110px;
+  transform: translateY(-50%); margin: 0;
+}
+
+/* CombatUI_Idle_Phone 的卡区和标题位置覆盖 CombatPanel prefab 的初始值。 */
+.unmatched-board-root.phone-prefab .combat-side-wing {
+  top: calc(50% - 50px * var(--source-ui-scale));
+  display: block;
+  width: 400px;
+  height: 400px;
+  perspective: none;
+}
+.unmatched-board-root.phone-prefab .combat-side-wing::before {
+  content: ''; position: absolute; z-index: -1; left: 0; top: 50%; width: 400px; height: 2000px;
+  transform: translateY(-50%); opacity: var(--combat-dark-alpha, .9019608); pointer-events: none;
+  background: url('/assets/unmatched/extracted-ui/global/frm_FalloffVignette.png') center / 100% 100% no-repeat;
+}
+.unmatched-board-root.phone-prefab .combat-side-wing.right::before { transform: translateY(-50%) scaleX(-1); }
+.unmatched-board-root.phone-prefab .combat-side-wing.left {
+  left: var(--source-visible-left-inset, 0px);
+  transform: translateY(-50%) scale(var(--source-ui-scale));
+  transform-origin: left center;
+}
+.unmatched-board-root.phone-prefab.phone-reference-safe-area .combat-side-wing.left { left: calc(90px * var(--source-ui-scale)); }
+.unmatched-board-root.phone-prefab .combat-side-wing.right {
+  right: var(--source-visible-right-inset, 0px);
+  transform: translateY(-50%) scale(var(--source-ui-scale));
+  transform-origin: right center;
+}
+.unmatched-board-root.phone-prefab .combat-card-slot {
+  position: absolute;
+  top: 192px;
+  width: 324px;
+  height: 458px;
+}
+.unmatched-board-root.phone-prefab .combat-side-wing.left .combat-card-slot {
+  left: calc(200px + var(--combat-card-x, 225px));
+  transform: translate(-50%, -50%) rotateY(var(--combat-card-y, -36deg)) rotateZ(calc(-1 * var(--combat-card-z, 4deg)));
+}
+.unmatched-board-root.phone-prefab .combat-side-wing.right .combat-card-slot {
+  right: calc(200px - var(--combat-card-x, -225px));
+  transform: translate(50%, -50%) rotateY(var(--combat-card-y, 36deg)) rotateZ(calc(-1 * var(--combat-card-z, -4deg)));
+}
+.unmatched-board-root.phone-prefab .combat-card-slot .combat-wing-card {
+  width: 324px !important;
+  height: 458px !important;
+}
+.unmatched-board-root.phone-prefab .combat-role-label {
+  position: absolute;
+  top: 490px;
+  width: 400px;
+  height: 169px;
+  transform: translate(-50%, -50%) rotateY(-36deg) rotateZ(-4deg) scale(1.2);
+}
+.unmatched-board-root.phone-prefab .combat-role-fighter { font-size: 34px; }
+.unmatched-board-root.phone-prefab .combat-role-title { font-size: 22px; }
+.unmatched-board-root.phone-prefab .combat-side-wing.left .combat-role-label { left: calc(282px + 1.2 * var(--combat-title-x, 150px)); }
+.unmatched-board-root.phone-prefab .combat-side-wing.right .combat-role-label { right: calc(282px - 1.2 * var(--combat-title-x, -150px)); transform: translate(50%, -50%) rotateY(36deg) rotateZ(4deg) scale(1.2); }
+
+/* 桌面 CombatUI_Idle 保留 prefab 的 ±58 卡区和 ±82 标题位置。 */
+.unmatched-board-root:not(.phone-prefab) .combat-side-wing {
+  top: 50%; display: block; width: 400px; height: 400px; perspective: none;
+}
+.unmatched-board-root:not(.phone-prefab) .combat-side-wing::before {
+  content: ''; position: absolute; z-index: -1; left: 0; top: 50%; width: 400px; height: 2000px;
+  transform: translateY(-50%); opacity: var(--combat-dark-alpha, .9019608); pointer-events: none;
+  background: url('/assets/unmatched/extracted-ui/global/frm_FalloffVignette.png') center / 100% 100% no-repeat;
+}
+.unmatched-board-root:not(.phone-prefab) .combat-side-wing.right::before { transform: translateY(-50%) scaleX(-1); }
+.unmatched-board-root:not(.phone-prefab) .combat-side-wing.left {
+  left: 0; transform: translateY(-50%) scale(var(--source-ui-scale)); transform-origin: left center;
+}
+.unmatched-board-root:not(.phone-prefab) .combat-side-wing.right {
+  right: 0; transform: translateY(-50%) scale(var(--source-ui-scale)); transform-origin: right center;
+}
+.unmatched-board-root:not(.phone-prefab) .combat-card-slot { position: absolute; top: 124px; width: 324px; height: 458px; }
+.unmatched-board-root:not(.phone-prefab) .combat-side-wing.left .combat-card-slot {
+  left: calc(200px + var(--combat-card-x, 58px)); transform: translate(-50%, -50%) rotateY(var(--combat-card-y, -36deg)) rotateZ(calc(-1 * var(--combat-card-z, 4deg))) scale(.86);
+}
+.unmatched-board-root:not(.phone-prefab) .combat-side-wing.right .combat-card-slot {
+  right: calc(200px - var(--combat-card-x, -58px)); transform: translate(50%, -50%) rotateY(var(--combat-card-y, 36deg)) rotateZ(calc(-1 * var(--combat-card-z, -4deg))) scale(.86);
+}
+.unmatched-board-root:not(.phone-prefab) .combat-card-slot .combat-wing-card { width: 324px !important; height: 458px !important; }
+.unmatched-board-root:not(.phone-prefab) .combat-role-label { position: absolute; top: 470px; width: 400px; height: 169px; }
+.unmatched-board-root:not(.phone-prefab) .combat-role-fighter { font-size: 34px; }
+.unmatched-board-root:not(.phone-prefab) .combat-role-title { font-size: 22px; }
+.unmatched-board-root:not(.phone-prefab) .combat-side-wing.left .combat-role-label {
+  left: calc(282px + var(--combat-title-x, 0px)); transform: translate(-50%, -50%) rotateY(-36deg) rotateZ(-4deg);
+}
+.unmatched-board-root:not(.phone-prefab) .combat-side-wing.right .combat-role-label {
+  right: calc(282px - var(--combat-title-x, 0px)); transform: translate(50%, -50%) rotateY(36deg) rotateZ(4deg);
+}
+.unmatched-board-root:not(.phone-prefab) .hand-dock {
+  left: calc(50% - 30px * var(--source-ui-scale, 1));
+  bottom: calc((76px + var(--source-hand-y, -5px)) * var(--source-ui-scale, 1));
+  width: 0; height: 0;
+}
+.unmatched-board-root:not(.phone-prefab) .hand-fan { width: 0; height: 0; transform: scale(.6); transform-origin: center; }
+.unmatched-board-root:not(.phone-prefab) .hand-fan .u-card,
+.unmatched-board-root:not(.phone-prefab) .hand-fan .u-card:first-child {
+  width: 324px; height: 458px; padding: 0; border-radius: 0; background: transparent; box-shadow: none;
+  transform: translate(calc(-50% + var(--desktop-fan-x)), calc(50% + var(--desktop-fan-y))) rotate(var(--desktop-fan-angle));
+}
+.unmatched-board-root:not(.phone-prefab) .hand-fan .u-card:hover,
+.unmatched-board-root:not(.phone-prefab) .hand-fan .u-card:focus-visible {
+  transform: translate(calc(-50% + var(--desktop-fan-x)), calc(50% + var(--desktop-fan-y) - 12px)) rotate(var(--desktop-fan-angle));
+}
+.unmatched-board-root:not(.phone-prefab) .hand-fan .u-card.selected {
+  transform: translate(calc(-50% + var(--desktop-fan-x)), calc(50% + var(--desktop-fan-y) - 32px)) !important;
+}
+
 .unmatched-board-root .authoritative-fx-play { background-image:url('/assets/unmatched/extracted-ui/stinger/frm_Stinger_Stroke02.png'); }
 .unmatched-board-root .authoritative-fx-discard { background-image:url('/assets/unmatched/extracted-ui/fx/vfx_GlowEmblem3.png'); }
 .unmatched-board-root .authoritative-fx-combatResolution { background-image:url('/assets/unmatched/extracted-ui/fx/vfx_CircleLines2.png'); }

@@ -142,6 +142,7 @@ export interface StoredMatchCredentials {
     matchID: string;
     playerID?: string;
     credentials?: string;
+    inviteToken?: string;
     gameName?: string;
     playerName?: string;
     updatedAt?: number;
@@ -351,7 +352,7 @@ export async function claimSeat(
             return { success: false, status, error };
         }
 
-        const data = await response.json().catch(() => null) as { playerCredentials?: string } | null;
+        const data = await response.json().catch(() => null) as { playerCredentials?: string; inviteToken?: string } | null;
         const credentials = data?.playerCredentials;
         if (!credentials) {
             return { success: false, error: 'invalid_response' };
@@ -360,6 +361,7 @@ export async function claimSeat(
         persistMatchCredentials(matchID, {
             playerID,
             credentials,
+            ...(typeof data?.inviteToken === 'string' && data.inviteToken ? { inviteToken: data.inviteToken } : {}),
             matchID,
             gameName: normalizedGameName,
             playerName: options.playerName,
@@ -852,13 +854,20 @@ export async function rejoinMatch(
     matchID: string,
     playerID: string | undefined,
     playerName: string,
-    options?: { guestId?: string }
+    options?: { guestId?: string; inviteToken?: string }
 ): Promise<RejoinMatchResult> {
     try {
-        const { playerCredentials, playerID: assignedPlayerID } = await matchApi.joinMatch(gameName, matchID, {
+        const joinData: Record<string, unknown> = {};
+        if (options?.guestId) {
+            joinData.guestId = options.guestId;
+        }
+        if (options?.inviteToken) {
+            joinData.inviteToken = options.inviteToken;
+        }
+        const { playerCredentials, playerID: assignedPlayerID, inviteToken } = await matchApi.joinMatch(gameName, matchID, {
             playerID,
             playerName,
-            data: options?.guestId ? { guestId: options.guestId } : undefined,
+            data: Object.keys(joinData).length > 0 ? joinData : undefined,
         });
         const resolvedPlayerID = assignedPlayerID ?? playerID;
         if (!playerCredentials || !resolvedPlayerID) {
@@ -885,6 +894,11 @@ export async function rejoinMatch(
             ...(existing || {}),
             playerID: resolvedPlayerID,
             credentials: playerCredentials,
+            ...(typeof inviteToken === 'string' && inviteToken
+                ? { inviteToken }
+                : options?.inviteToken
+                    ? { inviteToken: options.inviteToken }
+                    : {}),
             matchID,
             gameName,
             playerName,

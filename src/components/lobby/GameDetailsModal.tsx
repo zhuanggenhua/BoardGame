@@ -1172,6 +1172,7 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
                     persistMatchCredentials(matchID, {
                         playerID: result.ownerPlayerID || '0',
                         credentials: ownerCredentials,
+                        ...(result.inviteToken ? { inviteToken: result.inviteToken } : {}),
                         matchID,
                         gameName: gameId,
                         playerName: ownerPlayerName,
@@ -1517,7 +1518,7 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
                 joinData.guestId = getGuestId();
             }
 
-            const { playerCredentials, playerID } = await matchApi.joinMatch(roomGameName, matchID, {
+            const { playerCredentials, playerID, inviteToken } = await matchApi.joinMatch(roomGameName, matchID, {
                 playerName,
                 data: Object.keys(joinData).length > 0 ? joinData : undefined,
             });
@@ -1529,6 +1530,7 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
             persistMatchCredentials(matchID, {
                 playerID: joinedPlayerID,
                 credentials: playerCredentials,
+                ...(inviteToken ? { inviteToken } : {}),
                 matchID,
                 gameName: roomGameName,
                 playerName,

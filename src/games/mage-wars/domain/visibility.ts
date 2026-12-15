@@ -1,5 +1,6 @@
 import type { EngineSystem } from '../../../engine/systems/types';
 import { isSpectatorPlayerId } from '../../../engine/playerView';
+import { getUndoSnapshotCount } from '../../../engine/systems/UndoSystem';
 import { MAGE_WARS_INTERACTION_SOURCE_IDS } from './systems';
 import { getMageWarsSpellCardFromConfig } from '../data/configPackage';
 import { MAGE_WARS_EVENTS } from './events';
@@ -11,7 +12,7 @@ export function createMageWarsEventVisibilitySystem(): EngineSystem<MageWarsCore
         id: 'mage-wars-event-visibility',
         name: 'Mage Wars event visibility',
         playerView: (state, playerId) => ({
-            undo: { ...state.sys.undo, snapshots: [] },
+            undo: { ...state.sys.undo, snapshots: [], snapshotCount: getUndoSnapshotCount(state.sys.undo) },
             ...(isSpectatorPlayerId(playerId) && state.sys.interaction.current
                 && [MAGE_WARS_INTERACTION_SOURCE_IDS.ENCHANTMENT_REVEAL_WINDOW, MAGE_WARS_INTERACTION_SOURCE_IDS.ENCHANTMENT_RESPONSE_REVEAL]
                     .some((id) => id === (state.sys.interaction.current!.data as { sourceId?: string }).sourceId)

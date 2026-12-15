@@ -1,16 +1,15 @@
-import { ModalBase } from '../../../components/common/overlays/ModalBase';
 import { useTranslation } from 'react-i18next';
+import { FateFocusChoiceModal } from './FateFocusChoiceModal';
 
 export function FateCreatorChoice({ maximum, onChoose, onCancel }: { maximum: number; onChoose: (amount: number) => void; onCancel: () => void }) {
     const { t } = useTranslation('game-fate-domination');
-    return <ModalBase closeOnBackdrop={false} overlayClassName="!bg-black/75">
-        <section className="fd-post-battle-choice fd-master-choice" role="dialog" aria-modal="true" aria-label={t('ui.creator.title')}>
-            <header><h2>{t('ui.creator.title')}</h2></header>
-            <div className="fd-post-battle-options">
-                {Array.from({ length: maximum }, (_, index) => index + 1).map(amount =>
-                    <button key={amount} type="button" onClick={() => onChoose(amount)}>{t('ui.creator.option', { amount, cost: amount * 2 })}</button>)}
-                <button type="button" onClick={onCancel}>{t('ui.creator.cancel')}</button>
-            </div>
-        </section>
-    </ModalBase>;
+    return <FateFocusChoiceModal
+        title={t('ui.creator.title')}
+        className="fd-invest"
+        cardAsset="fate-domination/master-components/m_zouken/creator"
+        onCancel={onCancel}
+    >
+        {Array.from({ length: maximum }, (_, index) => index + 1).map(amount =>
+            <button key={amount} aria-label={t('ui.creator.option',{amount,cost:amount*2})} type="button" onClick={() => onChoose(amount)}><span className="fd-creator-cost">{t('ui.creator.cost',{amount:amount*2})}</span></button>)}
+    </FateFocusChoiceModal>;
 }

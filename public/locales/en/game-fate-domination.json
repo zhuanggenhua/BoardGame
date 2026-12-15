@@ -6,31 +6,70 @@
   "dev": {
     "title": "Fate / Domination development verification"
   },
+  "setup": {
+    "randomMasterPool": {
+      "label": "Random Master Pool"
+    },
+    "masterDraftCount": {
+      "label": "Master Count"
+    },
+    "randomServantPool": {
+      "label": "Random Servant Pool"
+    },
+    "servantDraftCount": {
+      "label": "Servant Count"
+    }
+  },
   "round": "Round",
   "ui": {
     "zoukenDrain": {
       "title": "Crest Worms",
-      "skip": "Do not drain",
-      "option": "Drain {{amount}} mana from {{name}}"
+      "chooseTarget": "Select an opponent on the right",
+      "chooseAmount": "Drain mana from {{name}}",
+      "target": "Choose {{name}} to drain mana",
+      "amount": "{{amount}} mana",
+      "skip": "Skip",
+      "option": "Drain {{amount}} mana from {{name}}",
+      "caption": "Post-battle drain"
     },
     "blackMud": {
+      "rule": "Once per preparation, spend 2 mana to gain 2 points.",
+      "infinite": "Infinite mana. Black Mud cannot be used.",
       "title": "Black Mud",
       "use": "Spend 2 mana to gain 2 victory points",
       "skip": "Skip",
       "active": "Black Mud active",
-      "grailActive": "Corrupted Grail active"
+      "grailActive": "Corrupted Grail active",
+      "resources": "Mana {{mana}} · Score {{score}}",
+      "status": "Black Mud",
+      "grailStatus": "Corrupted Grail",
+      "cost": "−2 mana",
+      "gain": "+2 score"
     },
     "creator": {
-      "title": "Creator: choose an amount",
+      "title": "Creator",
       "option": "Spend {{cost}} mana for {{amount}} power and victory points on winning",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "rule": "2 mana → +1 power · +1 victory reward",
+      "mana": "Mana: {{amount}}",
+      "manaUnit": "mana",
+      "gain": "+{{amount}} power · reward",
+      "cost": "−{{amount}} mana",
+      "powerGain": "+{{amount}} power",
+      "rewardGain": "+{{amount}} reward"
     },
     "quadrupleSpeed": {
       "title": "Quadruple Accel: choose an attack to close",
       "option": "Close {{name}} and activate Origin Bullet",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "selectOrigin": "Select a facedown Origin Bullet",
+      "back": "Back",
+      "selectClosed": "Select a played card to close",
+      "shortTitle": "Quadruple Accel"
     },
     "artOfDeath": {
+      "shortScore": "+2 Points",
+      "shortMana": "+{{amount}} Mana",
       "title": "Art of Death",
       "score": "Gain 2 victory points",
       "mana": "Gain {{amount}} mana"
@@ -97,7 +136,7 @@
       "resolveLocation": "Resolve {{location}}",
       "roundNumber": "Round {{round}}",
       "selectDeploymentSpace": "Choose a deployment space",
-      "selectTimeControlCard": "Time Alter: choose a card to play face down, then draw one",
+      "selectTimeControlCard": "Choose 1 card to play face down and draw 1",
       "selectOriginTarget": "Origin Bullet: choose an opponent in your fight",
       "skipKaynethDeployment": "Disdainful: no eligible space; skip deployment this round",
       "selectMoveTarget": "Choose a movement target",
@@ -167,6 +206,7 @@
       "enlargeCard": "Enlarge {{name}}",
       "actions": {
         "activate": "Activate",
+        "cancelSelection": "Deselect",
         "cancelRideSelection": "Remove ride selection for",
         "inspect": "Inspect",
         "retract": "Retract",
@@ -207,7 +247,11 @@
     "identitySetup": {
       "notSelected": "Not selected",
       "chooseMaster": "Choose a Master and review their abilities and associated cards.",
+      "chooseMasterDraft": "Choose 1 Master from {{count}} randomly dealt candidates",
       "chooseServant": "Choose a Servant and review their profile and skill cards.",
+      "chooseServantDraft": "Choose 1 Servant from {{count}} randomly dealt candidates",
+      "selectedBadge": "Selected",
+      "takenBadge": "Taken",
       "cardBackSide": " (back)",
       "complete": "Finish setup",
       "currentCharacter": "Current character details",
@@ -284,6 +328,7 @@
     },
     "playerRail": {
       "firstPlayer": "First: {{name}}",
+      "firstPlayerShort": "First",
       "acting": "Taking action",
       "burn": "Burn {{count}}",
       "eliminated": "Eliminated",
@@ -323,6 +368,10 @@
       "viewPlayerDetails": "View {{name}} details"
     },
     "tokiomi": {
+      "stamp": "Used",
+      "buy": "Buy",
+      "use": "Use",
+      "close": "Close",
       "title": "Tokiomi's items",
       "items": {
         "mercury-sword": "Mercury Sword",
@@ -331,28 +380,34 @@
         "mana-meter": "Mana Meter"
       },
       "used": "Used by {{player}} this round",
-      "chooseAttack": "Choose a basic attack",
-      "chooseTerrain": "Choose an unoccupied terrain slot",
+      "chooseAttack": "Choose 1 basic attack (+2 power)",
+      "chooseTerrain": "Click an empty terrain slot",
       "terrain": "Terrain {{slot}}",
       "cancel": "Cancel",
       "grimoireTitle": "Grimoire",
       "stage": {
-        "discard": "Choose two cards to discard",
+        "discard": "Choose 2 cards to discard",
         "search": "Choose a card from your deck",
-        "owner-discard": "Tokiomi chooses a card to discard"
+        "owner-discard": "Choose 1 card to discard"
       },
       "confirm": "Confirm"
     },
     "rin": {
+      "shortMana": "+1 Mana",
+      "shortGandr": "Gandr",
+      "shortRedraw": "Redraw",
       "title": "Gems",
       "remaining": "Gems remaining: {{count}}",
       "sealHint": "Use a Command Seal in round 1 or lose one at round end. Each seal used for mana in round 1 costs 4 mana after battle.",
-      "mana": "Gem: gain 1 mana",
-      "gandr": "Gem: play Gandr Shot",
-      "redraw": "Gem: redraw",
+      "mana": "Gain 1 mana",
+      "gandr": "Play Gandr",
+      "redraw": "Discard and redraw",
       "chooseCards": "Choose 1–3 cards to discard and redraw",
       "confirm": "Confirm",
       "cancel": "Cancel"
+    },
+    "timeControl": {
+      "title": "Time Alter"
     }
   },
   "phases": {
@@ -402,14 +457,33 @@
     "locationPower": ", power ",
     "locationGained": ", gained ",
     "locationPoints": " VP",
-    "scoreComponents": { "event": "Event VP (before sharing)", "competition": "Competition VP (before sharing)", "winners": "Divide by winners (round up)", "bonus": "Personal bonus (after sharing)" },
+    "scoreComponents": {
+      "event": "Event VP (before sharing)",
+      "competition": "Competition VP (before sharing)",
+      "winners": "Divide by winners (round up)",
+      "bonus": "Personal bonus (after sharing)"
+    },
     "powerSeparator": ". ",
     "nemesisWin": "Defeated the nemesis and gained 3 extra victory points.",
     "collapseRevealed": "Collapse revealed ",
     "collapseActivated": "Nemesis eliminated: gained 4 victory points and activated Collapse.",
     "attackHidden": "; {{count}} face down",
+    "numberFaceDown": "Face-down cards",
+    "numberManaGained": "Mana gained",
+    "numberManaLost": "Mana lost",
+    "numberManaSpent": "Mana spent",
+    "actionManaCost": "; spent {{amount}} mana",
+    "actionDrawCount": "; drew {{count}} cards",
+    "actionDrawCountDetail": "Cards actually drawn",
+    "numberScoreGained": "Victory points gained",
+    "numberOriginPower": "Mana lost × 2",
+    "creatorPlayed": "Activated {{name}}: spent {{cost}} mana, power +{{power}}, victory reward +{{reward}}",
+    "creatorPower": "Power modifier this round",
+    "creatorReward": "Extra victory points on victory",
     "attackFaceUp": "; face up: ",
     "attackCardSeparator": ", ",
+    "componentPrefix": " (",
+    "componentSuffix": ")",
     "powerComponent": "; {{kind}} {{amount}}",
     "powerComponents": {
       "cards": "cards and card modifiers",
@@ -426,16 +500,24 @@
     "mercuryBoil": "Ignores defeat effects this round",
     "mercuryTrack": "Opponents in the fight lose all terrain advantage",
     "commandSpellMana": "Used a command spell, restored {{amount}} mana",
-    "commandSpellBattle": "Used a command spell: +2 power and +2 VP on victory",
+    "commandSpellManaBase": "Command spell",
+    "commandSpellManaCap": "Mana limit",
+    "commandSpellBattle": "Used a command spell: +{{power}} power and +{{reward}} VP on victory",
+    "commandSpellBattlePower": "Command spell power bonus",
+    "commandSpellBattleReward": "Command spell victory bonus",
     "commandSpellMove": "Used a command spell, moved to {{location}}",
     "playSkillMove": "Used {{name}}, moved to {{location}}",
-    "investigationPlaced": "Investigated {{targetPlayerId}} and placed one card from their hand on top of their deck",
+    "investigationPlaced": "Investigated {{targetPlayerId}} and placed {{count}} card from their hand on top of their deck",
+    "investigationCardCount": "Cards returned to the deck",
     "investigationKept": "Investigated {{targetPlayerId}} without placing a card",
     "eliminated": "was eliminated",
     "eliminationPrevented": "avoided elimination and lost all mana",
     "heavenDressScore": "Dress of Heaven: gained {{amount}} victory points",
-    "artOfDeathScore": "Art of Death: gave up {{terrain}} terrain and gained {{amount}} victory points",
-    "artOfDeathMana": "Art of Death: gave up {{terrain}} terrain and gained {{amount}} mana",
+    "artOfDeathScore": "{{name}}: gave up {{terrain}} terrain and gained {{amount}} victory points",
+    "artOfDeathMana": "{{name}}: gave up {{terrain}} terrain and gained {{amount}} mana",
+    "artOfDeathName": "Art of Death",
+    "artOfDeathTerrain": "Terrain surrendered",
+    "artOfDeathBase": "Art of Death",
     "eliminationPreventedMana": "avoided elimination and lost {{amount}} mana",
     "scoreSource": "; source: ",
     "commandSpellEffect": "Used a command spell: {{effect}}",
@@ -445,7 +527,8 @@
       "move": "move"
     },
     "powerDetails": "Total power {{total}}",
-    "ridingCost": "Spent {{mana}} mana; added: ",
+    "ridingCost": ", spent {{mana}} mana; added: ",
+    "ridingManaCost": "Additional attack cost",
     "reconDetails": "{{location}}: recon, power {{power}}, gained {{total}} VP",
     "lossDetails": "{{location}}: defeated, power {{power}}, gained {{total}} VP",
     "attackDetails": "Played cards: spent {{mana}} mana, current power {{power}}",
@@ -484,14 +567,22 @@
     "passWithRevealedHand": "Revealed their hand and ended their action without a normal play",
     "resolveLocation": "Resolved {{location}}",
     "riding": "Selected cards for Riding",
-    "ridingPlayed": "Played additional attacks with Riding",
-    "chariotResolved": "Replaced an event with Gordius Wheel",
-    "armyResolved": "Activated Ionioi Hetairoi to summon 5 temporary attacks",
+    "ridingPlayed": "Played additional attacks with {{name}}",
+    "ridingName": "Riding",
+    "chariotResolved": "Replaced an event with {{name}}",
+    "chariotName": "Gordius Wheel",
+    "armyResolved": "Activated {{name}} to summon {{count}} temporary attacks",
+    "armyName": "Ionioi Hetairoi",
+    "armyCount": "Temporary attacks created",
+    "armyCardsPrefix": ": ",
+    "armyCardCount": " ×{{count}}",
+    "armyCardCountDetail": "Selected count",
     "copyResolved": "Copied card: {{name}}",
     "investigationResolved": "Finished investigating",
     "restoreSeal": "Restored a Command Spell after battle",
     "zoukenSealGain": "Creator: gained up to 4 mana instead of a Command Spell",
-    "blackMudUsed": "Black Mud: spent 2 mana and gained 2 victory points",
+    "blackMudUsed": "{{source}}: spent {{cost}} mana and gained {{score}} victory points",
+    "blackMudName": "Black Mud",
     "blackMudActivated": "Activated Black Mud",
     "corruptedGrailActivated": "Activated the Corrupted Grail and gained unlimited mana",
     "zoukenDrain": "Crest Worms: drained {{amount}} mana from {{targetPlayerId}}",
@@ -522,9 +613,11 @@
     "tokiomiSearch": "chose a card from the deck",
     "tokiomiDiscardOne": "discarded one card",
     "tokiomiTerrain": "redeployed to terrain {{slot}}",
-    "rinGemMana": "Used a gem to gain {{amount}} mana",
-    "rinGemGandr": "Used a gem to play Gandr Shot",
-    "rinGemRedraw": "Used a gem to redraw cards",
+    "rinGemMana": "Used {{source}} to gain {{amount}} mana",
+    "rinGemGandr": "Used a gem to play {{source}}",
+    "rinGemRedraw": "Used {{source}} to redraw cards",
+    "rinGemName": "a gem",
+    "rinGandrName": "Gandr Shot",
     "rinManaLoss": "Lost {{amount}} mana after battle",
     "rinSealLoss": "Lost a Command Seal for not using one in round 1"
   },
@@ -568,6 +661,8 @@
     "unknownServant": "Servant asset is not registered",
     "masterTaken": "This Master has been claimed. Choose another Master.",
     "servantTaken": "This Servant has been claimed. Choose another Servant.",
+    "masterNotInDraftPool": "This Master is not in your random draft pool.",
+    "servantNotInDraftPool": "This Servant is not in your random draft pool.",
     "implementedMasterUnavailable": "No Masters are available.",
     "implementedServantUnavailable": "No Servants are available.",
     "wrongPhase": "This action is not available in the current phase",

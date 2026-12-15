@@ -43,7 +43,15 @@ const I18nSegment: React.FC<{
             }
         }
     }
-    const translatedText = t(i18nKey, resolvedParams);
+    const translationParams = { ...resolvedParams };
+    const tokens = new Map<string, string>();
+    Object.keys(interactiveParams ?? {}).forEach((key, index) => {
+        if (resolvedParams[key] === undefined) return;
+        const token = `__ACTION_LOG_INTERACTIVE_${index}__`;
+        tokens.set(key, token);
+        translationParams[key] = token;
+    });
+    const translatedText = t(i18nKey, translationParams);
     let renderedParts: React.ReactNode[] = [translatedText];
     for (const [paramKey, interactiveParam] of Object.entries(interactiveParams ?? {})) {
         const targetText = String(resolvedParams[paramKey] ?? interactiveParam.text);
@@ -56,7 +64,7 @@ const I18nSegment: React.FC<{
                 nextParts.push(part);
                 return;
             }
-            const pieces = part.split(targetText);
+            const pieces = part.split(tokens.get(paramKey) ?? targetText);
             pieces.forEach((piece, pieceIndex) => {
                 if (piece) {
                     nextParts.push(piece);
@@ -64,7 +72,9 @@ const I18nSegment: React.FC<{
                 if (pieceIndex < pieces.length - 1) {
                     const label = interactiveParam.tooltip ?? interactiveParam.text;
                     nextParts.push(
-                        interactiveParam.previewRef ? (
+                        interactiveParam.breakdown?.length ? (
+                            <BreakdownTooltip key={`${paramKey}-${partIndex}-${pieceIndex}`} displayText={targetText} lines={interactiveParam.breakdown} />
+                        ) : interactiveParam.previewRef ? (
                             <CardPreviewTooltip
                                 key={`${paramKey}-${partIndex}-${pieceIndex}`}
                                 previewRef={interactiveParam.previewRef}

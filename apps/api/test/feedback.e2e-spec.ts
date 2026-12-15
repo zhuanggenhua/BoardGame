@@ -3530,6 +3530,23 @@ describe('Feedback Module (e2e)', () => {
         expect(listRes.body.items[1].content).toBe('newer feedback');
     });
 
+    it('首页诊断只保留路由分类，不保存搜索内容或其它路径', async () => {
+        const { adminToken } = await seedUsers();
+        for (const [route, expected] of [['/?search=private-canary#secret', '/'], ['/private-canary?search=secret', undefined]] as const) {
+            const result = await request(app.getHttpServer()).post('/feedback').send({
+                content: '首页异常', type: 'bug', severity: 'high', gameName: 'client',
+                clientContext: { route, gameId: 'client' },
+            }).expect(201);
+            const saved = await feedbackModel.findById(result.body._id).lean();
+            const detail = await request(app.getHttpServer()).get(`/admin-api/feedback/${result.body._id}`).set('Authorization', `Bearer ${adminToken}`).expect(200);
+            expect(result.body.clientContext?.route).toBe(expected);
+            expect(saved?.clientContext?.route).toBe(expected);
+            expect(detail.body.clientContext?.route).toBe(expected);
+            expect(JSON.stringify(saved?.clientContext)).not.toContain('private-canary');
+            expect(JSON.stringify(saved?.clientContext)).not.toContain('secret');
+        }
+    });
+
     it('bug 类型不附带 actionLog 或 stateSnapshot 也允许提交', async () => {
         const { userToken } = await seedUsers();
 

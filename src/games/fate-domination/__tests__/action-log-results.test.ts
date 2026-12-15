@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { createInitialSystemState, createSeededRandom, executePipeline } from '../../../engine';
 import { applyPlayerViewToState } from '../../../engine/ai/playerView';
+import { createRespondToPromptCommand, injectSimpleChoiceBlockingInteraction } from '../../../engine/testing/interactionTestFacade';
 import { FateDominationDomain } from '../domain';
 import { engineConfig } from '../game';
 import { formatFateActionLog, projectFateLogEntry } from '../actionLog';
@@ -13,6 +14,8 @@ it('旧对局的自动流水不再出现在操作日志，既有玩家操作仍�
     expect(projectFateLogEntry(entry, core, '0')).toBeNull();
     expect(projectFateLogEntry({ ...entry, kind: 'FATE_CARDS_DRAWN' }, core, '0')).toBeNull();
     expect(projectFateLogEntry({ ...entry, kind: 'DEPLOY_MASTER' }, core, '0')?.kind).toBe('DEPLOY_MASTER');
+    const oldSkill = projectFateLogEntry({ ...entry, kind: 'FATE_ART_OF_DEATH_RESOLVED', segments: [{ type: 'i18n', ns: 'game-fate-domination', key: 'log.artOfDeathScore', params: { terrain: '3', amount: '2' } }] }, core, '0');
+    expect(oldSkill?.segments[0]).toMatchObject({ params: { name: 'log.artOfDeathName' }, paramI18nKeys: ['name'] });
     const sys = createInitialSystemState(ids, engineConfig.systems, 'old-action-log');
     sys.actionLog.entries = [entry, { ...entry, id: 'action', kind: 'DEPLOY_MASTER' }];
     expect(applyPlayerViewToState(engineConfig, { core, sys }, '0').sys.actionLog.entries.map(item => item.kind)).toEqual(['DEPLOY_MASTER']);
@@ -94,12 +97,19 @@ it('令咒结果使用真实恢复量、战斗奖励与实际目的地', () => {
     expect(result.success, String(result.error)).toBe(true);
     const actual = result.state.core.players['0'].mana - player.mana;
     expect(result.state.sys.actionLog.entries.find(entry => entry.kind === 'USE_COMMAND_SPELL')?.segments[0]).toMatchObject({ key:'log.commandSpellMana', params:{ amount:String(actual) } });
+    expect(result.state.sys.actionLog.entries.find(entry => entry.kind === 'USE_COMMAND_SPELL')?.segments[0]).toMatchObject({
+        interactiveParams: { amount: { breakdown: [
+            { label: 'log.commandSpellManaBase', value: 4 },
+            { label: 'log.commandSpellManaCap', value: -3 },
+        ] } },
+    });
     for (const [effect, events, key] of [
         ['battle', [{type:'COMMAND_SPELL_USED',payload:{playerId:'0',effect:'battle'},timestamp:0}], 'log.commandSpellBattle'],
         ['move', [{type:'COMMAND_SPELL_USED',payload:{playerId:'0',effect:'move'},timestamp:0}, {type:'PLAYER_MOVED',payload:{playerId:'0',to:'shinto'},timestamp:0}], 'log.commandSpellMove'],
     ] as const) {
         const logs = formatFateActionLog({ command:{type:'USE_COMMAND_SPELL',playerId:'0',payload:{effect}}, state, events:[...events], afterEventsRound:0 });
         expect(logs[0].segments[0]).toMatchObject({ key });
+        if (effect === 'battle') expect(logs[0].segments[0]).toMatchObject({ interactiveParams: { power: { breakdown: [{ value: 2 }] }, reward: { breakdown: [{ value: 2 }] } } });
         if (effect === 'move') expect(logs[0].segments[0]).toMatchObject({params:{location:'log.locations.shinto'}});
     }
 });
@@ -117,4 +127,41 @@ it('自动抓牌不生成记录，暗置出牌仍保留玩家操作且不暴露�
     expect(segments).toContainEqual(expect.objectContaining({key:'log.attackHidden',params:{count:'2'}}));
     expect(segments.some(part=>part.type==='i18n' && part.key==='log.attackFaceUp')).toBe(false);
     expect(segments[0]).toMatchObject({key:'log.attackPlayed'});
+});
+
+it('调查选择日志不读取王之军势的牌列表', () => {
+    const ids = ['0', '1', '2'];
+    const state = { core: FateDominationDomain.setup(ids, createSeededRandom('investigation-log')), sys: createInitialSystemState(ids, engineConfig.systems, 'investigation-log') };
+    injectSimpleChoiceBlockingInteraction(state, { id: 'investigation', playerId: '0' });
+    const entries = formatFateActionLog({ command: createRespondToPromptCommand(state, { playerId: '0', optionId: 'ok' }), state,
+        events: [{ type: 'FATE_INVESTIGATION_RESOLVED', payload: { playerId: '0', targetPlayerId: '1', cardId: 'hidden' }, timestamp: 1 }], afterEventsRound: 0 });
+    expect(entries[0]?.kind).toBe('FATE_INVESTIGATION_RESOLVED');
+    expect(JSON.stringify(entries)).not.toContain('hidden');
+    expect(entries[0]?.segments[0]).toMatchObject({ params: { count: '1' }, interactiveParams: { count: { breakdown: [{ value: 1 }] } } });
+});
+
+it('主动技能的消耗与抽牌数量并入动作，且不暴露抽到的牌', () => {
+    const ids = ['0', '1', '2'];
+    const state = { core: FateDominationDomain.setup(ids, createSeededRandom('skill-details')), sys: createInitialSystemState(ids, engineConfig.systems, 'skill-details') };
+    const events = [
+        { type: 'FATE_ABILITY_USED', payload: { playerId: '0', skillId: 's2:0', manaSpent: 1 }, timestamp: 1 },
+        { type: 'FATE_CARDS_DRAWN', payload: { playerId: '0', drawn: [{ id: 'private-card-1' }, { id: 'private-card-2' }] }, timestamp: 1 },
+    ];
+    const entries = formatFateActionLog({ command: { type: 'PLAY_SKILL', playerId: '0', payload: { skillId: 's2:0' } }, state, events, afterEventsRound: 0 });
+    expect(entries).toHaveLength(1);
+    expect(entries[0].segments).toEqual(expect.arrayContaining([
+        expect.objectContaining({ key: 'log.actionManaCost', params: { amount: '1' } }),
+        expect.objectContaining({ key: 'log.actionDrawCount', params: { count: '2' } }),
+    ]));
+    expect(JSON.stringify(entries)).not.toContain('private-card');
+});
+
+it('黑泥日志按无限魔力状态显示实际消耗', () => {
+    const ids = ['0', '1', '2'];
+    const state = { core: FateDominationDomain.setup(ids, createSeededRandom('black-mud-log')), sys: createInitialSystemState(ids, engineConfig.systems, 'black-mud-log') };
+    Object.assign(state.core.players['0'], { masterId: 'm_sakura', corruptedGrailActive: true });
+    injectSimpleChoiceBlockingInteraction(state, { id: 'black-mud', playerId: '0' });
+    const entries = formatFateActionLog({ command: createRespondToPromptCommand(state, { playerId: '0', optionId: 'ok' }), state,
+        events: [{ type: 'FATE_BLACK_MUD_RESOLVED', payload: { playerId: '0', use: true }, timestamp: 1 }], afterEventsRound: 0 });
+    expect(entries[0]?.segments[0]).toMatchObject({ params: { cost: '0', score: '2' } });
 });

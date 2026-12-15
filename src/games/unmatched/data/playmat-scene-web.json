@@ -9951,6 +9951,15 @@
   },
   "boards": {
     "Sarpedon": {
+      "mobileReferenceCamera": {
+        "source": "vivo-apk-screen-36.png; Unity camera FOV 20; fitted to original board world corners",
+        "fieldOfView": 20,
+        "position": [0.805188210, 36.312651677, 27.920284591],
+        "forward": [0.012826771, -0.818894235, -0.573801103],
+        "up": [0.000534901, 0.573853849, -0.818957553],
+        "referenceViewport": [1194, 540],
+        "reprojectionRmsPx": 0.606
+      },
       "cameraCandidate": {
         "status": "candidate_only_missing_original_custom_camera_scripts",
         "board_transform_log": "unity-board-transform.log",
@@ -10563,6 +10572,15 @@
       }
     },
     "SherwoodForest": {
+      "mobileReferenceCamera": {
+        "source": "vivo-apk-screen-29.png; Unity camera FOV 20; fitted to original board world corners",
+        "fieldOfView": 20,
+        "position": [0.034154225, 36.903746286, 28.131070214],
+        "forward": [0.012911742, -0.818942654, -0.573730091],
+        "up": [0.000259162, 0.573780643, -0.819008979],
+        "referenceViewport": [1194, 540],
+        "reprojectionRmsPx": 0.680
+      },
       "alignment": {
         "spacePlaneY": 0.1100000012665987,
         "worldToUv": [

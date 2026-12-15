@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { hasInfiniteFateMana } from '../domain/mana';
 import { fateTokenAsset } from '../data/identityArtwork';
 import { CardPreview } from '../../../components/common/media/CardPreview';
@@ -12,6 +12,8 @@ import { resolveLocationKind } from '../domain/movement';
 import { projectFateOpponentCards, projectFatePlayer } from './playerPresentation';
 import { CardInspectButton } from '../../../components/common/overlays/CardInspectButton';
 import {useTranslation} from 'react-i18next';
+import { FateSakuraStatus } from './FateSakuraStatus';
+import { FateFirstPlayerIcon } from './FateFirstPlayerIcon';
 interface Props {
     core: FateDominationCore;
     viewerId: string | null;
@@ -22,11 +24,15 @@ interface Props {
     onInspect: (asset: string, name: string) => void;
     investigationTargets?: readonly string[];
     onInvestigateTarget?: (id:string)=>void;
+    drainTargets?: readonly string[];
+    onDrainTarget?: (id:string)=>void;
+    selectedDrainTarget?: string | null;
     copyCandidates?: readonly FateCopyCandidate[];
     onSelectCopyTarget?: (cardId: string) => void;
+    renderSeatAddon?: (playerId: string) => ReactNode;
 }
 /** Persistent identity anchors; public cards expand beside them without displacing other seats. */
-export function FatePlayerRail({ core, viewerId, selectedId, nameFor, onSelect, onDetail, onInspect, investigationTargets, onInvestigateTarget, copyCandidates, onSelectCopyTarget }: Props) {
+export function FatePlayerRail({ core, viewerId, selectedId, nameFor, onSelect, onDetail, onInspect, investigationTargets, onInvestigateTarget, drainTargets, onDrainTarget, selectedDrainTarget, copyCandidates, onSelectCopyTarget, renderSeatAddon }: Props) {
     const { t } = useTranslation('game-fate-domination');
     const seats = useRef(new Map<string, HTMLElement>());
     const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -64,21 +70,21 @@ export function FatePlayerRail({ core, viewerId, selectedId, nameFor, onSelect, 
     const visibleCount = Math.max(publicCount, revealedHand.length);
     const firstPlayerId = core.turnOrder.find(id => !core.players[id]?.eliminated);
     return <aside data-tutorial-id="fate-opponents" className="fd-runtime-player-rail" aria-label={t('ui.playerRail.playerSeats')}>
-        {firstPlayerId && <div className="fd-first-player">{t('ui.playerRail.firstPlayer', { name: nameFor(firstPlayerId) })}</div>}
         <div className="fd-runtime-seat-list">{core.playerIds.filter(id => id !== viewerId).map(id => {
             const view = projectFatePlayer(core, id, viewerId);
             const inBattlefield = view.player.locationId !== null && resolveLocationKind(view.player.locationId) === 'battlefield';
-            const targetable=investigationTargets?.includes(id)===true;
-            const chooseTarget = () => onInvestigateTarget?.(id);
+            const targets = drainTargets ?? investigationTargets;
+            const targetable=targets?.includes(id)===true;
+            const chooseTarget = () => { if (!targetable) return; if (drainTargets) onDrainTarget?.(id); else onInvestigateTarget?.(id); };
             const expanded = selectedId === id && cards !== null;
-            return <section key={id} data-tutorial-id={`fate-player-${id}`} ref={node => { if (node) seats.current.set(id, node); else seats.current.delete(id); }} onPointerLeave={() => hideLater(id)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) hideLater(id); }} className={`fd-runtime-seat${expanded ? ' is-selected' : ''}${core.currentPlayerId === id ? ' is-current' : ''}`}>
+            return <section key={id} data-tutorial-id={`fate-player-${id}`} ref={node => { if (node) seats.current.set(id, node); else seats.current.delete(id); }} onPointerLeave={() => hideLater(id)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) hideLater(id); }} className={`fd-runtime-seat${drainTargets&&targetable?' is-drain-target':''}${selectedDrainTarget===id?' is-drain-selected':''}${expanded ? ' is-selected' : ''}${core.currentPlayerId === id ? ' is-current' : ''}`}>
                 <div className="fd-runtime-seat-row">
-                    <button type="button" className={`fd-runtime-avatar${targetable?' is-investigation-target':''}`} aria-disabled={investigationTargets ? !targetable : undefined} aria-description={view.player.eliminated ? t('ui.playerRail.eliminated') : core.currentPlayerId === id ? t('ui.playerRail.acting') : undefined} aria-label={targetable?t('ui.investigationChoice.target',{name:nameFor(id)}):t('ui.playerRail.viewPlayerDetails', { name: nameFor(id) })} onPointerEnter={() => {if(!investigationTargets)show(id);}} onPointerLeave={() => hideLater(id)} onFocus={() => {if(!investigationTargets)show(id);}} onClick={investigationTargets ? chooseTarget : () => onDetail(id)}>
+                    <button type="button" className={`fd-runtime-avatar${targetable?' is-investigation-target':''}${selectedDrainTarget===id?' is-drain-selected':''}`} aria-pressed={drainTargets && targetable ? selectedDrainTarget===id : undefined} aria-disabled={targets ? !targetable : undefined} aria-description={view.player.eliminated ? t('ui.playerRail.eliminated') : core.currentPlayerId === id ? t('ui.playerRail.acting') : undefined} aria-label={targetable?t(drainTargets?'ui.zoukenDrain.target':'ui.investigationChoice.target',{name:nameFor(id)}):t('ui.playerRail.viewPlayerDetails', { name: nameFor(id) })} onPointerEnter={() => {if(!targets)show(id);}} onPointerLeave={() => hideLater(id)} onFocus={() => {if(!targets)show(id);}} onClick={targets ? chooseTarget : () => onDetail(id)}>
                         {view.master && <OptimizedImage className="fd-runtime-master-avatar" src={fateTokenAsset(view.master.id)} alt={view.master.name}/>}
                         <OptimizedImage className="fd-runtime-servant-avatar" src={view.servant?.assetPath ?? 'fate-domination/backs/servant'} alt={view.servant?.name ?? t('ui.playerRail.unrevealedServant')}/>
                         {view.player.eliminated && <span className="fd-avatar-elimination" aria-hidden="true"/>}
                     </button>
-                    <button type="button" className="fd-runtime-seat-summary" style={(view.player.burnMarkers ?? 0) > 0 ? { gap: 0, lineHeight: 1.1 } : undefined} aria-disabled={investigationTargets ? !targetable : undefined} aria-expanded={expanded} onClick={investigationTargets ? chooseTarget : () => show(id)}>
+                    <button type="button" className="fd-runtime-seat-summary" style={(view.player.burnMarkers ?? 0) > 0 ? { gap: 0, lineHeight: 1.1 } : undefined} aria-disabled={targets ? !targetable : undefined} aria-expanded={expanded} onClick={targets ? chooseTarget : () => show(id)}>
                         <b title={nameFor(id)}><span className="fd-seat-name">{nameFor(id)}</span>
                             {!view.player.eliminated && view.defeated && <strong className="fd-seat-power is-defeated">{t('ui.map.defeated')}</strong>}
                             {!view.player.eliminated && !view.defeated && inBattlefield &&
@@ -86,8 +92,11 @@ export function FatePlayerRail({ core, viewerId, selectedId, nameFor, onSelect, 
                         </b>
                         <span>{t('ui.playerRail.playerStats', { victoryPoints: view.player.victoryPoints, mana: hasInfiniteFateMana(view.player) ? '∞' : view.player.mana, hand: view.handCount })}</span>
                         {(view.player.burnMarkers ?? 0) > 0 && <span style={{ color: '#ffba83' }}>{t('ui.playerRail.burn', { count: view.player.burnMarkers })}</span>}
+                        {view.player.masterId === 'm_sakura' && <FateSakuraStatus blackMud={view.player.blackMudActive} grail={view.player.corruptedGrailActive}/>}
                     </button>
+                    {firstPlayerId === id && <FateFirstPlayerIcon />}
                 </div>
+                {renderSeatAddon?.(id)}
             </section>;
         })}</div>
         {cards && selectedId && <section className="fd-runtime-opponent-cards" style={{...position,width:Math.min(position.maxWidth, visibleCount * 120),maxHeight:hasForcedReveal?'calc(100dvh - 24px)':undefined}} aria-label={t(publicCount ? 'ui.playerRail.playedCards' : 'ui.playerRail.revealedHandForPlayer', { name: nameFor(selectedId) })} onPointerEnter={keepOpen} onPointerLeave={() => hideLater(selectedId)} onFocus={event => { if(event.target.matches(':focus-visible'))keepOpen(); }} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) hideLater(selectedId); }} onKeyDown={event => { if (event.key === 'Escape') onSelect(null); }}>

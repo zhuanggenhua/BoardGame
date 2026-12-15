@@ -23,6 +23,18 @@ describe('ActionLogSegments', () => {
         setAssetsBaseUrl('/assets');
     });
 
+    it('相同数值的不同插值只让指定字段显示对应明细', async () => {
+        render(<ActionLogSegments segments={[{
+            type: 'i18n', ns: 'game-fate-domination', key: '放弃{{terrain}}，获得{{amount}}',
+            params: { terrain: '2', amount: '2' },
+            interactiveParams: { amount: { text: '2', breakdown: [{ label: '技能效果', value: 2 }] } },
+        }]} />);
+        expect(screen.getAllByText('2')).toHaveLength(1);
+        fireEvent.mouseEnter(screen.getByRole('button', { name: '2' }));
+        expect(await screen.findByText('技能效果')).toBeInTheDocument();
+        expect(document.body.textContent).toContain('放弃2，获得2');
+    });
+
     it('将父浮层提供的 breakdown tooltip 层级透传给 portal 浮层', async () => {
         render(
             <OverlayLayerProvider tooltipZIndex={2403}>

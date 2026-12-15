@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>命运支配 · 冬木市</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&amp;family=Noto+Serif+SC:wght@600;700&amp;family=Noto+Sans:wght@400;500;600;700&amp;family=Noto+Serif:wght@600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-primary-fixed-variant": "#792e28",
+            "surface-variant": "#313637",
+            "outline": "#a28b89",
+            "primary-fixed": "#ffdad6",
+            "on-tertiary-fixed-variant": "#58440b",
+            "error": "#ffb4ab",
+            "surface-container-high": "#262b2c",
+            "primary-container": "#a34e46",
+            "surface-tint": "#ffb4ab",
+            "surface-container-highest": "#313637",
+            "secondary": "#dec47d",
+            "primary-fixed-dim": "#ffb4ab",
+            "on-error-container": "#ffdad6",
+            "on-secondary-container": "#ccb36d",
+            "inverse-on-surface": "#2c3132",
+            "surface-dim": "#0f1415",
+            "on-secondary-fixed": "#241a00",
+            "error-container": "#93000a",
+            "on-primary": "#5c1814",
+            "tertiary": "#e0c47f",
+            "surface-container-lowest": "#0a0f10",
+            "surface-container": "#1b2021",
+            "surface": "#0f1415",
+            "on-tertiary-fixed": "#241a00",
+            "primary": "#ffb4ab",
+            "outline-variant": "#554240",
+            "secondary-fixed-dim": "#dec47d",
+            "tertiary-fixed": "#fedf98",
+            "on-background": "#dfe3e4",
+            "surface-bright": "#353a3b",
+            "on-secondary-fixed-variant": "#564508",
+            "secondary-container": "#564508",
+            "surface-container-low": "#171c1d",
+            "inverse-surface": "#dfe3e4",
+            "inverse-primary": "#98453e",
+            "tertiary-fixed-dim": "#e0c47f",
+            "background": "#0f1415",
+            "on-tertiary": "#3e2e00",
+            "secondary-fixed": "#fce096",
+            "on-error": "#690005",
+            "on-primary-container": "#ffe0dd",
+            "tertiary-container": "#c3a866",
+            "on-surface-variant": "#dac1be",
+            "on-tertiary-container": "#4f3d04",
+            "on-primary-fixed": "#3f0304",
+            "on-secondary": "#3d2f00",
+            "on-surface": "#dfe3e4"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-xs": "0.25rem",
+            "space-sm": "0.5rem",
+            "gutter": "1rem",
+            "space-md": "1rem",
+            "margin": "1.5rem",
+            "space-lg": "1.5rem",
+            "space-xl": "2rem"
+          },
+          "fontFamily": {
+            "label-lg": ["Noto Sans", "Noto Sans SC"],
+            "body-md": ["Noto Sans", "Noto Sans SC"],
+            "headline-sm": ["Noto Serif", "Noto Serif SC"],
+            "headline-lg-mobile": ["Noto Serif", "Noto Serif SC"],
+            "body-lg": ["Noto Sans", "Noto Sans SC"],
+            "headline-lg": ["Noto Serif", "Noto Serif SC"],
+            "body-sm": ["Noto Sans", "Noto Sans SC"],
+            "label-sm": ["Noto Sans", "Noto Sans SC"],
+            "headline-md": ["Noto Serif", "Noto Serif SC"],
+            "label-md": ["Noto Sans", "Noto Sans SC"]
+          },
+          "fontSize": {
+            "label-lg": ["14px", { "lineHeight": "20px", "letterSpacing": "0.04em", "fontWeight": "600" }],
+            "body-md": ["14px", { "lineHeight": "22px", "fontWeight": "400" }],
+            "headline-sm": ["18px", { "lineHeight": "26px", "letterSpacing": "0.01em", "fontWeight": "600" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "0.02em", "fontWeight": "700" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "0.02em", "fontWeight": "700" }],
+            "body-sm": ["12px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.06em", "fontWeight": "500" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "0.01em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .board-grid-bg {
+      background-image:
+        radial-gradient(circle at 50% 45%, rgba(222, 196, 125, 0.08) 0%, rgba(15, 20, 21, 0) 65%),
+        linear-gradient(to right, rgba(222, 196, 125, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(222, 196, 125, 0.04) 1px, transparent 1px);
+      background-size: 100% 100%, 40px 40px, 40px 40px;
+    }
+    .card-lift {
+      transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .card-lift:hover {
+      transform: translateY(-10px);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.7);
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface w-screen h-screen overflow-hidden select-none relative">
+<!-- Central Fuyuki City Tactical Game Board (Unobstructed) -->
+<main class="absolute inset-0 flex items-center justify-center pointer-events-none">
+<div class="relative w-[70vw] h-[655px] -translate-x-10 -translate-y-2 rounded-xl border border-secondary/25 bg-surface-container-lowest/90 board-grid-bg shadow-2xl overflow-hidden pointer-events-auto">
+<!-- Subtle Map Topography Image -->
+<img class="absolute inset-0 w-full h-full object-cover opacity-35 mix-blend-luminosity pointer-events-none" data-alt="A dark fantasy tactical tabletop map of Fuyuki City viewed from top-down perspective, featuring deep slate obsidian terrain, subtle muted brass leyline vectors, river dividing old town and new district, atmospheric arcane fog, moody low-key lighting, crisp strategy board game aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuACDtOimmgTkm58qI_EyLDROlfIPtTxg6_urGJDLHn_zdnYv-mtX1_qZ9bIe775fiwgmyT_Lcfuf7uZPfNY5NYCEEZRicve_LhVfimPcbDx3bGSn42tZR_qaK4096ss2EdTEhlcdh3fsnbSTnWQpLh-7jXGq25Mp1m56wgCkCGfZvsWfBF0mRe7d07nSQORUsKCZ6wQksd14CckZeRyvXiDfoJdW_Ucgkk8yQM9-URtWfyZat-eNnUehR1knUflvg"/>
+<!-- Leyline Connection SVG -->
+<svg class="absolute inset-0 w-full h-full pointer-events-none" preserveaspectratio="none" viewbox="0 0 1000 600">
+<path d="M 220 180 L 460 150 L 700 220 L 480 420 L 220 180" fill="none" stroke="rgba(222,196,125,0.28)" stroke-dasharray="6 4" stroke-width="1.5"></path>
+<path d="M 460 150 L 480 420" fill="none" stroke="rgba(163,78,70,0.35)" stroke-width="1.5"></path>
+<path d="M 220 180 L 700 220" fill="none" stroke="rgba(222,196,125,0.18)" stroke-width="1"></path>
+</svg>
+<!-- Board Title Watermark -->
+<div class="absolute top-4 left-5 flex items-center gap-2 pointer-events-none">
+<span class="w-2 h-2 rounded-full bg-secondary/70"></span>
+<span class="font-headline-sm text-headline-sm text-secondary/75 tracking-widest">冬木市战棋棋盘</span>
+</div>
+<!-- Zone 1: 工房 -->
+<button class="board-hotspot group absolute left-[14%] top-[22%] w-36 h-24 rounded-xl bg-surface-container/85 backdrop-blur-md border border-secondary/40 hover:border-secondary transition-all duration-200 flex flex-col items-center justify-center gap-1 shadow-lg" type="button">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-secondary text-[18px]">auto_fix_high</span>
+<span class="font-headline-sm text-headline-sm text-on-surface group-hover:text-secondary">工房</span>
+</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant">魔力 +2 · 灵脉</span>
+</button>
+<!-- Zone 2: 深山町 -->
+<button class="board-hotspot group absolute left-[40%] top-[16%] w-40 h-24 rounded-xl bg-surface-container/85 backdrop-blur-md border border-secondary/40 hover:border-secondary transition-all duration-200 flex flex-col items-center justify-center gap-1 shadow-lg" type="button">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-secondary text-[18px]">temple_buddhist</span>
+<span class="font-headline-sm text-headline-sm text-on-surface group-hover:text-secondary">深山町</span>
+</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant">旧城区 · 驻守</span>
+</button>
+<!-- Zone 3: 新都 -->
+<button class="board-hotspot group absolute left-[60%] top-[32%] w-40 h-28 rounded-xl bg-surface-container/85 backdrop-blur-md border border-primary-container/70 hover:border-secondary transition-all duration-200 flex flex-col items-center justify-center gap-1 shadow-lg" type="button">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-primary text-[18px]">apartment</span>
+<span class="font-headline-sm text-headline-sm text-on-surface group-hover:text-secondary">新都</span>
+</div>
+<span class="font-label-sm text-label-sm text-primary">战果 +2 · 争夺中</span>
+</button>
+<!-- Zone 4: 侦察 -->
+<button class="board-hotspot group absolute left-[38%] top-[62%] w-36 h-24 rounded-xl bg-surface-container/85 backdrop-blur-md border border-secondary/40 hover:border-secondary transition-all duration-200 flex flex-col items-center justify-center gap-1 shadow-lg" type="button">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-secondary text-[18px]">visibility</span>
+<span class="font-headline-sm text-headline-sm text-on-surface group-hover:text-secondary">侦察</span>
+</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant">情报 · 抽牌 +1</span>
+</button>
+<!-- Vertical H 胜利轨 (Victory Track) on the right edge of the board -->
+<div class="absolute right-4 top-5 bottom-5 w-14 rounded-xl bg-surface-container-lowest/90 border border-secondary/30 flex flex-col items-center justify-between py-3 pointer-events-none">
+<span class="font-label-md text-label-md text-secondary">H 胜利轨</span>
+<div class="flex flex-col items-center gap-2.5">
+<div class="w-6 h-6 rounded-full border border-secondary bg-secondary/20 flex items-center justify-center font-label-sm text-label-sm text-secondary">10</div>
+<div class="w-5 h-5 rounded-full border border-secondary/40 bg-surface-container flex items-center justify-center font-label-sm text-label-sm text-on-surface-variant">8</div>
+<div class="w-5 h-5 rounded-full border border-secondary/40 bg-surface-container flex items-center justify-center font-label-sm text-label-sm text-on-surface-variant">6</div>
+<div class="w-5 h-5 rounded-full border border-primary-container bg-primary-container/40 flex items-center justify-center font-label-sm text-label-sm text-on-primary-container">5</div>
+<div class="w-5 h-5 rounded-full border border-secondary/40 bg-surface-container flex items-center justify-center font-label-sm text-label-sm text-on-surface-variant">4</div>
+<div class="w-5 h-5 rounded-full border border-secondary/40 bg-surface-container flex items-center justify-center font-label-sm text-label-sm text-on-surface-variant">2</div>
+<div class="w-5 h-5 rounded-full border border-secondary/30 bg-surface-container flex items-center justify-center font-label-sm text-label-sm text-on-surface-variant">0</div>
+</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant">终点</span>
+</div>
+</div>
+</main>
+<!-- 1. Top Command Bar (Single-row compact gold-bordered command strip) -->
+<header class="fixed top-0 left-0 right-0 z-30 flex items-center justify-between px-6 py-3.5 pointer-events-none">
+<!-- Top-left Brand -->
+<div class="pointer-events-auto flex items-center gap-3">
+<span class="font-headline-md text-headline-md text-secondary tracking-wide">命运支配 · 冬木市</span>
+</div>
+<!-- Top-center Compact Command Strip: Phase + Prompt + Primary Action -->
+<div class="pointer-events-auto bg-surface-container/90 backdrop-blur-md border border-secondary/35 rounded-full pl-5 pr-1.5 py-1.5 shadow-lg flex items-center gap-4">
+<div class="flex items-center gap-3.5">
+<span class="font-label-lg text-label-lg text-secondary whitespace-nowrap">第 3 轮</span>
+<span class="h-3.5 w-px bg-outline-variant/50"></span>
+<nav class="flex items-center gap-3 font-label-lg text-label-lg whitespace-nowrap">
+<span class="text-on-surface-variant">准备</span>
+<span class="text-outline-variant">·</span>
+<span class="text-secondary border-b-2 border-secondary pb-0.5">前哨</span>
+<span class="text-outline-variant">·</span>
+<span class="text-on-surface-variant">行动</span>
+<span class="text-outline-variant">·</span>
+<span class="text-on-surface-variant">战斗</span>
+</nav>
+</div>
+<span class="h-4 w-px bg-outline-variant/50"></span>
+<span class="font-body-sm text-body-sm text-on-surface-variant tracking-wide whitespace-nowrap">请在地图选择部署点位</span>
+<span class="h-4 w-px bg-outline-variant/50"></span>
+<button class="px-4 py-1.5 rounded-full bg-primary-container hover:bg-primary-container/90 text-on-primary-container border border-secondary/60 font-label-md text-label-md shadow-md transition-all duration-200 active:scale-95 flex items-center gap-1.5 whitespace-nowrap" type="button">
+<span>结束前哨阶段</span>
+<span class="material-symbols-outlined text-[16px] text-secondary">arrow_forward</span>
+</button>
+</div>
+<!-- Top-right Utility Icons -->
+<div class="pointer-events-auto flex items-center gap-2">
+<button aria-label="规则书" class="w-9 h-9 rounded-lg bg-surface-container/90 backdrop-blur-md border border-outline-variant/30 hover:border-secondary/60 text-on-surface-variant hover:text-secondary flex items-center justify-center transition-all duration-200 active:scale-95" data-icon="menu_book" type="button">
+<span class="material-symbols-outlined text-[20px]">menu_book</span>
+</button>
+<button aria-label="设置" class="w-9 h-9 rounded-lg bg-surface-container/90 backdrop-blur-md border border-outline-variant/30 hover:border-secondary/60 text-on-surface-variant hover:text-secondary flex items-center justify-center transition-all duration-200 active:scale-95" data-icon="settings" type="button">
+<span class="material-symbols-outlined text-[20px]">settings</span>
+</button>
+</div>
+</header>
+<!-- 2. Right Sidebar (Strictly outside the right edge of the victory track, zero overlap) -->
+<aside class="fixed right-6 top-24 z-20 w-72 flex flex-col gap-3">
+<!-- 对手 1 (Currently Acting) -->
+<div class="relative h-16 bg-surface-container/90 backdrop-blur-md border border-secondary border-l-4 border-l-primary-container rounded-xl px-3.5 flex items-center gap-3 shadow-lg">
+<div class="relative shrink-0">
+<img class="w-10 h-10 rounded-full object-cover ring-2 ring-secondary shadow-[0_0_12px_rgba(222,196,125,0.55)]" data-alt="Dark fantasy anime-inspired portrait of a noble female mage master in crimson and gold attire, intense focused gaze, obsidian background with warm golden rim lighting, crisp strategy game avatar style." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAe_ZwOTd3N_aU0QKiNmABvqU5OiBjaz61icb_TJViHZxXjJ4g1FaZPVXDZ22tbtsLMAj98M4-4IpWaoBEynOVrB10cev8pHnGrqw9i1JvzdP8_HZesfRcxWhwpgqOK2SagFlQNxg_NdKvv4mO3xX9g1Xjdq8JOZ2wumPmw88buPRmIvT1h5lC09M_qAqUTLbCKp7smFaHevsSf2vAWUsQu8ISFPi-U13CfCBpSMaEBqgVWuRzQwVECf7G1zdUb8w"/>
+</div>
+<div class="flex-1 min-w-0 flex flex-col justify-center">
+<div class="flex items-center justify-between gap-2">
+<span class="font-label-lg text-label-lg text-secondary truncate">对手 1</span>
+<span class="px-1.5 py-0.5 rounded bg-primary-container text-on-primary-container font-label-sm text-label-sm leading-none shrink-0">行动中</span>
+</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant truncate">战果 6 · 魔力 4 · 手牌 3</div>
+</div>
+</div>
+<!-- 对手 2 (Inactive) -->
+<div class="relative h-16 bg-surface-container/90 backdrop-blur-md border border-secondary/30 rounded-xl px-3.5 flex items-center gap-3 shadow-md">
+<div class="relative shrink-0">
+<img class="w-10 h-10 rounded-full object-cover border border-secondary/40" data-alt="Dark fantasy portrait of an arrogant golden-armored king servant with piercing crimson eyes, dark obsidian background with muted brass highlights, crisp tabletop strategy game character icon." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAz35Eis7Ia5cvx9rm-LVcp_b4nhl1HfqhoC2HzZ7Hv8D8X6GD86QcNxREnG8oHPqtQrJuFDr0B2qkFi3Yi8JazerVSOeE99Bg8lqMkq8Mp8nw4IXcqhUVXDwgLtpsksox1Qn_EyBiQx7RIi0qVVvMkSdjOY-Dp2KgMibYXZToH9qBC_utYOnGbuUyOH5mloKSV3HbFCXgBODN65t3jPGEGt6eC9NetSZmN3M-TuITKx8vPEwkuMVhLWW6NuHJsow"/>
+</div>
+<div class="flex-1 min-w-0 flex flex-col justify-center">
+<div class="flex items-center justify-between">
+<span class="font-label-lg text-label-lg text-on-surface truncate">对手 2</span>
+</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant truncate">战果 5 · 魔力 3 · 手牌 4</div>
+</div>
+</div>
+<!-- 对手 3 (Inactive) -->
+<div class="relative h-16 bg-surface-container/90 backdrop-blur-md border border-secondary/30 rounded-xl px-3.5 flex items-center gap-3 shadow-md">
+<div class="relative shrink-0">
+<img class="w-10 h-10 rounded-full object-cover border border-secondary/40" data-alt="Dark fantasy portrait of a swift blue-clad spearman warrior with sharp determined expression, dark slate obsidian background with subtle silver-gold lighting, crisp strategy board game avatar." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBdkHxprl-uzHe8qDJS7XwAvx-kWbkQF553nF4OTJ_m8YIA8Ht8zTpmPeiajXYA5XIfJFjw6ICeQjduYnW722z6ihwsQE73W5yYp7tWejqdVU7Tb3nEbLH0HE-9M6QGY41jUAxrEM7O2n2z4TqJ7DPbQNmb86X9Sx1KvurYVieUokNK9kxsD2iKu5OaXub_iwSkisUCsE8FPltBUyryPLH-IIeg8h5wkwKsNUeZcqqEu0iSpJhACOuAxhc3bMRz2A"/>
+</div>
+<div class="flex-1 min-w-0 flex flex-col justify-center">
+<div class="flex items-center justify-between">
+<span class="font-label-lg text-label-lg text-on-surface truncate">对手 3</span>
+</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant truncate">战果 4 · 魔力 5 · 手牌 2</div>
+</div>
+</div>
+</aside>
+<!-- 3. Bottom-Left Self Dock -->
+<section class="fixed left-6 bottom-5 z-20 flex items-end gap-3">
+<!-- Main Player Panel -->
+<div class="relative bg-surface-container/90 backdrop-blur-md border border-secondary/35 rounded-xl p-3.5 shadow-xl flex flex-col gap-3 w-72">
+<!-- Draw / Discard Corner Badges -->
+<div class="flex items-center justify-between">
+<span class="px-2 py-0.5 rounded bg-surface-container-high border border-secondary/25 font-label-sm text-label-sm text-on-surface-variant">牌库 12</span>
+<span class="px-2 py-0.5 rounded bg-surface-container-high border border-secondary/25 font-label-sm text-label-sm text-on-surface-variant">弃牌 4</span>
+</div>
+<!-- Dual Avatars (御主 + 从者) & Name -->
+<div class="flex items-center gap-3">
+<div class="flex -space-x-2.5 shrink-0">
+<img class="w-11 h-11 rounded-full object-cover border-2 border-secondary z-10" data-alt="Dark fantasy portrait of a tactical young mage master in dark obsidian coat, calm analytical expression, warm gold rim light, strategy board game avatar." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBQovK_ndlKyFZH5ay6jy89H6Nh-QQbvceEuqHhHdz93A9PnyF4PziagQvmDs6_Kn7IotXWyshsCfaF4R2tNNq6YUANpksBhO4GoytigGkVGFK_0Dw4QdXu9QITuq-fvI7PHOxZ4SyAsdkXi9XsaHa8y4n6UirD4C5O3UPDUbYvlVWK7ikTvkAJAj9W-wxkdKz8MtL1J60ivufYpwzEbUdChl7CZGnVxMltjT39_5M0MptBlwn0YnqHInTQhUYG7A"/>
+<img class="w-11 h-11 rounded-full object-cover border-2 border-secondary/60" data-alt="Dark fantasy portrait of an armored knight servant in silver and royal blue, noble resolute gaze, obsidian background with golden accents, strategy board game avatar." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBasw2s_33prWJLGqOqsYeau3917yQE-TiJFlfAanEakfCTQmDi4REouNucXtVWG_7h5thje5R3DQjY4LFeRiT-rDupdMyyyhXJ0XdC4yDhgsi0OO1MkchHbC1_zHwey65iWeuGkym8LngxRVsKpItbeELZi4DXO7GNVyTKasWCsoQ4EI69sFbZ3cdEAH-dWNQWCuu02HP06e-Xr8xuYWiKn-cq_F4klXRvo0lPNIv89xnpCZqJ6rX-HplWkXZxnQ"/>
+</div>
+<div class="flex flex-col gap-1 min-w-0">
+<span class="font-headline-sm text-headline-sm text-secondary truncate">测试员</span>
+<div class="flex items-center gap-1.5">
+<span class="px-2 py-0.5 rounded bg-surface-container-high border border-secondary/30 font-label-md text-label-md text-secondary">魔力 6</span>
+<span class="px-2 py-0.5 rounded bg-primary-container/30 border border-primary-container/60 font-label-md text-label-md text-primary">战果 5</span>
+</div>
+</div>
+</div>
+<!-- 3 Golden Command Seal (令咒) Emblems -->
+<div class="flex items-center justify-between pt-1 border-t border-outline-variant/25">
+<span class="font-label-sm text-label-sm text-on-surface-variant">令咒</span>
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 rounded-full bg-secondary/15 border border-secondary flex items-center justify-center text-secondary" title="令咒 1">
+<span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' 1;">emergency</span>
+</span>
+<span class="w-6 h-6 rounded-full bg-secondary/15 border border-secondary flex items-center justify-center text-secondary" title="令咒 2">
+<span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' 1;">emergency</span>
+</span>
+<span class="w-6 h-6 rounded-full bg-secondary/15 border border-secondary flex items-center justify-center text-secondary" title="令咒 3">
+<span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' 1;">emergency</span>
+</span>
+</div>
+</div>
+</div>
+<!-- 3 Vertical Skill Buttons -->
+<div class="flex flex-col gap-2">
+<button class="w-24 h-10 rounded-lg bg-surface-container/90 backdrop-blur-md border border-secondary/35 hover:border-secondary hover:bg-surface-container-high text-secondary font-label-md text-label-md transition-all duration-200 active:scale-95 flex items-center justify-center shadow-md" type="button">
+        鉴识眼
+      </button>
+<button class="w-24 h-10 rounded-lg bg-surface-container/90 backdrop-blur-md border border-secondary/35 hover:border-secondary hover:bg-surface-container-high text-secondary font-label-md text-label-md transition-all duration-200 active:scale-95 flex items-center justify-center shadow-md" type="button">
+        战略部署
+      </button>
+<button class="w-24 h-10 rounded-lg bg-surface-container/90 backdrop-blur-md border border-secondary/35 hover:border-secondary hover:bg-surface-container-high text-secondary font-label-md text-label-md transition-all duration-200 active:scale-95 flex items-center justify-center shadow-md" type="button">
+        调查
+      </button>
+</div>
+</section>
+<!-- 4. Bottom Hand Card Strip (Bottom-Center, Always Topmost Layer) -->
+<section class="fixed bottom-5 left-1/2 -translate-x-1/2 z-30 flex items-end gap-3">
+<!-- Attack Card 1 -->
+<div class="card-lift w-36 h-48 rounded-xl bg-surface-container/95 backdrop-blur-md border border-primary-container/80 hover:border-secondary overflow-hidden flex flex-col cursor-pointer">
+<div class="relative h-[55%] w-full">
+<img class="w-full h-full object-cover" data-alt="Dark fantasy illustration of a blazing crimson sword slash cutting through dark obsidian mist, glowing golden sparks, dramatic strategy card game artwork." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBL_iYexJw6m1tp_Vs6pcBRQj8QKOCWTgaxeSXiwylXAEkPk77KnOQdV46UDkzZNtic0AO6nlQHCXvKgi0Y0fHkp-7Kg-V3_0ZFAf-JzH3P-AukCh0vJtihAJ3w4g4mUS57BlydAl8YeNpCFHn0EMXZMme-dD5aFWBin1w6UDESWkirwduaIrAyA9GgyGbvGjR8XgvZZByCERcMB-FI15FiLEdwqUjfZ89LkoirEsZg8YWFuQNzJdnE9Ze9OxETsg"/>
+<span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-primary-container text-on-primary-container font-label-sm text-label-sm">攻击牌</span>
+<span class="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-surface-container/90 border border-secondary text-secondary font-label-sm text-label-sm flex items-center justify-center">2</span>
+</div>
+<div class="flex-1 p-2.5 flex flex-col justify-between">
+<span class="font-headline-sm text-headline-sm text-on-surface text-[14px] leading-tight">誓约胜利之剑</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-snug">对目标区域造成 3 点伤害。</p>
+</div>
+</div>
+<!-- Skill Card 1 -->
+<div class="card-lift w-36 h-48 rounded-xl bg-surface-container/95 backdrop-blur-md border border-secondary/50 hover:border-secondary overflow-hidden flex flex-col cursor-pointer">
+<div class="relative h-[55%] w-full">
+<img class="w-full h-full object-cover" data-alt="Dark fantasy illustration of glowing golden magic circuits and ancient runes hovering above a dark slate table, arcane strategy card game artwork." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAXRPLuk59L0PpoQhT3bL00rT8oH45urBChhKuXKsRlX_1hmHfYN4s0Pg0Y2zoULXx4kvnQxRdeJbZgWD5ADi7ng9uHLwjKxWkaY_TLe6lTvP0mXQe5BCMU-AuNqMiv7p_5cbVJ6I2v1yOUumLCJoyZ3OpJYct0jcL-XMTFaDNupeF8w39OG0EJy4tuOGQFjSMaBcqx3B5riXMOCfqs6fJpgGxI73XCh-YnfWuWGLfOOxAdH10gePLpBrw67OWrSw"/>
+<span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-secondary-container text-secondary font-label-sm text-label-sm">技能牌</span>
+<span class="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-surface-container/90 border border-secondary text-secondary font-label-sm text-label-sm flex items-center justify-center">1</span>
+</div>
+<div class="flex-1 p-2.5 flex flex-col justify-between">
+<span class="font-headline-sm text-headline-sm text-on-surface text-[14px] leading-tight">魔力放出</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-snug">本回合魔力 +2，抽 1 张牌。</p>
+</div>
+</div>
+<!-- Attack Card 2 -->
+<div class="card-lift w-36 h-48 rounded-xl bg-surface-container/95 backdrop-blur-md border border-primary-container/80 hover:border-secondary overflow-hidden flex flex-col cursor-pointer">
+<div class="relative h-[55%] w-full">
+<img class="w-full h-full object-cover" data-alt="Dark fantasy illustration of a piercing crimson spear thrust with dark lightning arcs against an obsidian sky, intense strategy card game artwork." src="https://lh3.googleusercontent.com/aida-public/AB6AXuClQc1L89jG6zCLF7OG9YprDp7LHssB-48AlXh5l5ZF5CB3uo8pRJHBnHUE2FJFjVYSMm8pXQhfwmOfQLnaoq8otbAmXpwhY_HUwNJZtFO_jr7CTBtHbiFz9Z11z_G8j70CNLPE-xGE39Ke_P3NR72ztuRURbg7oY-KvyxOxK3Mj27kA6io2B7Xqq7z4-uQrmtX10AOkNFuMvKvNWbkMThGYUSNFnrUA3tIJgpFfs0ZTydXkxlZ9_3nlFIU1xwsyw"/>
+<span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-primary-container text-on-primary-container font-label-sm text-label-sm">攻击牌</span>
+<span class="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-surface-container/90 border border-secondary text-secondary font-label-sm text-label-sm flex items-center justify-center">1</span>
+</div>
+<div class="flex-1 p-2.5 flex flex-col justify-between">
+<span class="font-headline-sm text-headline-sm text-on-surface text-[14px] leading-tight">穿刺死棘之枪</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-snug">无视防御造成 2 点伤害。</p>
+</div>
+</div>
+<!-- Skill Card 2 -->
+<div class="card-lift w-36 h-48 rounded-xl bg-surface-container/95 backdrop-blur-md border border-secondary/50 hover:border-secondary overflow-hidden flex flex-col cursor-pointer">
+<div class="relative h-[55%] w-full">
+<img class="w-full h-full object-cover" data-alt="Dark fantasy illustration of a golden astral compass and tactical map scroll illuminated by candlelight on dark obsidian, strategy card game artwork." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDg4BD4vT_SOrFxMyAebb8EYRODgLJsa1u7gPYgCExYRYUrNZmlC_K6G8o9Cnm8Q1uTZhmcUnUmY1hjNnc927Nfue894BLFk-Xec-3vh6Zv0eaeB_N40vxzN1pr75JRfCgmoxPmWwUj2DxMPFJn9jWERZ5-0L-TF8MFe-9RQS1Y7FIw9QWLr2dqgvThRKf06o92Cw_NMMW6dMMokHUDz4SPuD4pHmPq_ETSpPKo4nL7UwhrViN8tSjH4BmpSVo_1Q"/>
+<span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-secondary-container text-secondary font-label-sm text-label-sm">技能牌</span>
+<span class="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-surface-container/90 border border-secondary text-secondary font-label-sm text-label-sm flex items-center justify-center">0</span>
+</div>
+<div class="flex-1 p-2.5 flex flex-col justify-between">
+<span class="font-headline-sm text-headline-sm text-on-surface text-[14px] leading-tight">阵地作成</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-snug">在工房或新都额外获得 1 战果。</p>
+</div>
+</div>
+</section>
+</body></html>

@@ -69,12 +69,26 @@ export function buildLobbyMatch(matchID: string, metadata: MatchMetadata, runtim
     };
 }
 
+function sanitizePublicSetupData(setupData: unknown): unknown {
+    if (!setupData || typeof setupData !== 'object' || Array.isArray(setupData)) {
+        return setupData;
+    }
+    const record = setupData as Record<string, unknown>;
+    if (!('password' in record) && !('inviteToken' in record)) {
+        return setupData;
+    }
+    const rest = { ...record };
+    delete rest.password;
+    delete rest.inviteToken;
+    return rest;
+}
+
 export function buildMatchDetailPayload(matchID: string, metadata: MatchMetadata): MatchDetailPayload {
     return {
         matchID,
         gameName: metadata.gameName,
         players: buildMatchPlayers(metadata),
-        setupData: metadata.setupData,
+        setupData: sanitizePublicSetupData(metadata.setupData),
         createdAt: metadata.createdAt,
         updatedAt: metadata.updatedAt,
         gameover: metadata.gameover,

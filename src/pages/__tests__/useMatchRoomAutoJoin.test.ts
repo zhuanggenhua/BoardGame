@@ -131,4 +131,27 @@ describe('useMatchRoomAutoJoin', () => {
 
         expect(result.current.autoJoinGraceActive).toBe(false);
     });
+
+    it('携带 inviteToken 时透传给 rejoinMatch，且 forbidden 时立即终止不重试', async () => {
+        vi.spyOn(matchStatusModule, 'readStoredMatchCredentials').mockReturnValue(null);
+        const rejoinSpy = vi.spyOn(matchStatusModule, 'rejoinMatch').mockResolvedValue({
+            success: false,
+            error: 'forbidden',
+        });
+
+        const { result } = renderHook(() => useMatchRoomAutoJoin({
+            ...baseArgs,
+            inviteToken: 'invite-tok-99',
+        }));
+
+        await waitFor(() => {
+            expect(rejoinSpy).toHaveBeenCalledTimes(1);
+            expect(rejoinSpy).toHaveBeenCalledWith('smashup', 'match-1', undefined, 'Guest 1', {
+                guestId: 'guest-1',
+                inviteToken: 'invite-tok-99',
+            });
+            expect(result.current.isAutoJoining).toBe(false);
+            expect(result.current.autoJoinError).toBe('加入失败');
+        });
+    });
 });

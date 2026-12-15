@@ -118,6 +118,10 @@ export interface PlayerState {
     servantId: string;
     /** 独立选角命令明确选中的身份，首轮确认时与系统预览区分。 */
     manualIdentitySelection?: Partial<Record<'masterId' | 'servantId', true>>;
+    /** 房主开启随机选角时分配给该玩家的御主候选池（仅本人可见）。 */
+    masterDraftPool?: string[];
+    /** 房主开启随机选角时分配给该玩家的从者候选池（仅本人可见）。 */
+    servantDraftPool?: string[];
     locationId: LocationId | null;
     deploymentSlot: number | null;
     secondaryDeploymentSlot?: number;

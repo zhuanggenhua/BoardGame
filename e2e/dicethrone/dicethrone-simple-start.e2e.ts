@@ -768,7 +768,8 @@ async function installAiBatchRejectPatch(
             return;
         }
 
-        const transportModule = await import('/src/engine/transport/client.ts');
+        const transportUrl = '/src/engine/transport/client.ts';
+        const transportModule = await import(/* @vite-ignore */ transportUrl);
         const proto = transportModule.GameTransportClient?.prototype as {
             sendBatch?: (
                 this: unknown,
@@ -1727,7 +1728,8 @@ const installOnlineCommandRecorder = async (page: Page) => {
             return;
         }
 
-        const transportModule = await import('/src/engine/transport/client.ts');
+        const transportUrl = '/src/engine/transport/client.ts';
+        const transportModule = await import(/* @vite-ignore */ transportUrl);
         const proto = transportModule.GameTransportClient?.prototype as {
             sendCommand?: (this: { config?: { playerID?: string | null } }, type: string, payload: unknown, context?: unknown) => boolean;
             sendBatch?: (this: { config?: { playerID?: string | null } }, batchId: string, commands: Array<{ type: string; payload: unknown }>, onConfirmed?: (state: unknown) => void, onRejected?: (reason: string) => void, context?: unknown) => void;

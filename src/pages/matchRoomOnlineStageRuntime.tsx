@@ -17,6 +17,7 @@ import type { LatencyOptimizationConfig } from '../engine/transport/latency/type
 import { PlatformButton } from '../components/common/ui';
 import '../components/system/platform-prematch.css';
 import { ConnectionLoadingScreen } from '../components/system/ConnectionLoadingScreen';
+import { RoomInviteFloatingBanner } from '../components/game/framework/widgets/RoomInviteFloatingBanner';
 import { HudPortal } from '../core';
 import { useModalStack } from '../contexts/ModalStackContext';
 import { RematchProvider } from '../contexts/RematchContext';
@@ -305,12 +306,22 @@ const MatchRoomOnlineConnectionBridge = ({
 
 const MatchRoomOnlineOverlayBridges = ({
     overlays,
+    credentials,
 }: {
     overlays: MatchRoomOnlineOverlayBridgesModel;
+    credentials?: string;
 }) => {
     return (
         <>
             <MatchRoomOnlineRuntimeDebugBridge debug={overlays.debug} />
+            <RoomInviteFloatingBanner
+                gameId={overlays.debug.live.gameId}
+                matchId={overlays.debug.live.matchId}
+                playerId={overlays.debug.live.effectivePlayerID}
+                credentials={credentials}
+                isSpectatorRoute={overlays.debug.live.isSpectatorRoute}
+                players={overlays.debug.live.matchStatusPlayers}
+            />
             {overlays.hud ? <OnlineGameHudBridge {...overlays.hud} /> : null}
         </>
     );
@@ -419,7 +430,10 @@ export function MatchRoomOnlineBoardRuntime({ runtime }: { runtime: MatchRoomOnl
     return (
         <MatchRoomOnlineConnectionBridge connection={runtime.connection}>
             <>
-                <MatchRoomOnlineOverlayBridges overlays={runtime.overlays} />
+                <MatchRoomOnlineOverlayBridges
+                    overlays={runtime.overlays}
+                    credentials={runtime.connection.provider.credentials}
+                />
                 <MatchRoomOnlineSeatBridge seatBridge={runtime.seatBridge}>
                     {boardBridge}
                 </MatchRoomOnlineSeatBridge>

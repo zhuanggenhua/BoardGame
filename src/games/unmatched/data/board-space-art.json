@@ -160,7 +160,7 @@
     }
   },
   "Sarpedon": {
-    "radius": 69.096,
+    "radius": 58.935,
     "spaces": {
       "28": {
         "u": 0.615701,
@@ -1135,7 +1135,7 @@
     }
   },
   "SherwoodForest": {
-    "radius": 73.183,
+    "radius": 58.5464,
     "spaces": {
       "9": {
         "u": 0.92461,

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyPlayerViewToState } from '../../../engine/ai/playerView';
+import { getUndoSnapshotCount } from '../../../engine/systems/UndoSystem';
+import { stripStateForTransport } from '../../../engine/transport/stateProjection';
 import { MAGE_WARS_EVENTS } from '../domain/events';
 import { ARENA_ZONE_IDS } from '../domain/ids';
 import { engineConfig } from '../game';
@@ -57,6 +59,10 @@ describe('hidden information in player and spectator views', () => {
         expect(JSON.stringify(server.sys.eventStream)).not.toContain(id);
         for (const viewer of ['0', null]) {
             const reconnected = applyPlayerViewToState(engineConfig, server, viewer) as typeof state;
+            const transported = stripStateForTransport(reconnected) as typeof state;
+            expect(transported.sys.undo.snapshots).toEqual([]);
+            expect(getUndoSnapshotCount(transported.sys.undo)).toBe(1);
+            expect(JSON.stringify(transported.sys.undo)).not.toContain(String(cardId));
             const restored = applyPlayerViewToState(engineConfig, { ...server, core: snapshot.core, sys: { ...server.sys, ...snapshot.sys } }, viewer) as typeof state;
             expect(JSON.stringify({ core: reconnected.core.objects, stream: reconnected.sys.eventStream, log: reconnected.sys.actionLog })).not.toContain(String(cardId));
             expect(JSON.stringify(restored.core.objects)).not.toContain(String(cardId));

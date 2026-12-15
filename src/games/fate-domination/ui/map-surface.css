@@ -43,8 +43,10 @@
 .fd-runtime-map-card-hit.is-chariot-target { outline: 4px solid #ffe0a0; outline-offset: 2px; cursor:pointer; }
 .fd-map-target-shell { position:absolute; pointer-events:none; }
 .fd-runtime-pawn { position: absolute; width: 74px; height: 74px; display: grid; place-items: center; transform: translate(-50%,-50%); border-radius: 50%; border: 4px solid #e2c269; background: #162e37; color: #ffe8b3; font: 800 32px/1 Arial,sans-serif; box-shadow: 0 4px 12px #000; }
-.fd-runtime-camera-controls { position: absolute; left: 220px; top: 16px; display: flex; align-items: center; gap: 12px; padding: 4px 8px; background: #0c1110; color: #ddc78c; font-size: 12px; }
-.fd-runtime-camera-controls button { min-height: 36px; padding: 6px 12px; border: 1px solid #a88e51; }
+.fd-runtime-camera-controls { position: absolute; left: 12px; top: 8px; z-index: 26; display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px 0 6px; border: 1px solid #9e8750; border-radius: 99px; background: rgba(12, 17, 16, .92); color: #ddc78c; font-size: 12px; box-shadow: 0 4px 14px #0009; }
+.fd-runtime-camera-controls button { width: 22px; height: 22px; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #e8cf8a; cursor: pointer; }
+.fd-runtime-camera-controls button:hover { background: rgba(232, 207, 138, .16); }
+.fd-runtime-camera-controls > span { cursor: pointer; line-height: 1; }
 .fd-map-loading { color:#fff4cf; font-size:14px; font-weight:700; white-space:nowrap; }
 
 .fd-runtime-pawn { border: 0; background: transparent; box-shadow: none; width: 82px; height: 82px; }

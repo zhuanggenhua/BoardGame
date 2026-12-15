@@ -57,6 +57,7 @@ import { GameSetupError } from './src/engine/types';
 import type { GameEngineConfig } from './src/engine/transport/server';
 import type { ClaimSeatMetadataInput, MatchMetadata, MatchStorage } from './src/engine/transport/storage';
 import { buildMatchDetailPayload } from './src/server/lobbyMatch';
+import { isValidRoomInviteToken, matchesRoomInviteToken } from './src/shared/roomInvite';
 import { resolveSocketIoServerTransports } from './src/server/socketTransports';
 import logger, { gameLogger } from './server/logger';
 import { createTrainingDataRecorderFromEnv } from './server/trainingDataRecorder';
@@ -944,6 +945,11 @@ router.post('/games/:name/create', async (ctx) => {
     }
 
     // 构建 metadata（每个座位包含 id 字段）
+    const inviteToken = nanoid(24);
+    const metadataSetupData: Record<string, unknown> = {
+        ...setupData,
+        inviteToken,
+    };
     const players: Record<string, { id: number; name?: string; credentials?: string; isConnected?: boolean; ownerKey?: string }> = {};
     for (let i = 0; i < playerIds.length; i++) {
         players[playerIds[i]] = { id: i };
@@ -954,7 +960,7 @@ router.post('/games/:name/create', async (ctx) => {
         players,
         createdAt: Date.now(),
         updatedAt: Date.now(),
-        setupData,
+        setupData: metadataSetupData,
         status: 'waiting',
     };
     metadata.players['0'] = {
@@ -1019,6 +1025,7 @@ router.post('/games/:name/create', async (ctx) => {
         matchID,
         ownerPlayerID: ownerCredentials ? '0' : undefined,
         ownerCredentials,
+        inviteToken,
     };
 
     setTimeout(() => void lobbyCoordinator.handleMatchCreated(matchID, gameName), 100);
@@ -1051,11 +1058,14 @@ router.post('/games/:name/:matchID/join', async (ctx) => {
         return;
     }
 
-    // 密码校验
-    const setupData = result.metadata.setupData as { password?: string } | undefined;
+    // 密码或免密邀请凭证校验
+    const setupData = result.metadata.setupData as { password?: string; inviteToken?: string } | undefined;
     const roomPassword = setupData?.password;
+    const roomInviteToken = setupData?.inviteToken;
     const password = body?.data?.password;
-    if (roomPassword && roomPassword !== password) {
+    const inviteToken = body?.data?.inviteToken;
+    const inviteAuthorized = matchesRoomInviteToken(roomInviteToken, inviteToken);
+    if (roomPassword && !inviteAuthorized && roomPassword !== password) {
         ctx.throw(403, 'Incorrect password');
         return;
     }
@@ -1131,7 +1141,16 @@ router.post('/games/:name/:matchID/join', async (ctx) => {
     await storage.setMetadata(matchID, metadata);
     gameTransport.updateMatchMetadata(matchID, metadata);
 
-    ctx.body = { playerID, playerCredentials: credentials };
+    const resolvedInviteToken = isValidRoomInviteToken(
+        (metadata.setupData as { inviteToken?: unknown } | undefined)?.inviteToken,
+    )
+        ? (metadata.setupData as { inviteToken: string }).inviteToken
+        : undefined;
+    ctx.body = {
+        playerID,
+        playerCredentials: credentials,
+        ...(resolvedInviteToken ? { inviteToken: resolvedInviteToken } : {}),
+    };
 
     setTimeout(() => void lobbyCoordinator.handleMatchJoined(matchID, gameName), 100);
 });
@@ -1261,10 +1280,59 @@ router.post('/games/:name/:matchID/claim-seat', async (ctx) => {
                 metadata.updatedAt = Date.now();
                 await storage.setMetadata(matchID, metadata);
             }
+            const claimedInviteToken = (metadata.setupData as { inviteToken?: unknown } | undefined)?.inviteToken;
+            if (ctx.body && typeof ctx.body === 'object' && isValidRoomInviteToken(claimedInviteToken)) {
+                (ctx.body as Record<string, unknown>).inviteToken = claimedInviteToken;
+            }
             gameTransport.updateMatchMetadata(matchID, metadata);
         }
         setTimeout(() => void lobbyCoordinator.handleMatchJoined(matchID, gameName), 50);
     }
+});
+
+// POST /games/:name/:matchID/invite-token — 房内已入座玩家获取免密邀请凭证
+router.post('/games/:name/:matchID/invite-token', async (ctx) => {
+    const matchID = ctx.params.matchID;
+    const body = ctx.request.body as { playerID?: string; credentials?: string } | undefined;
+    const playerID = typeof body?.playerID === 'string' ? body.playerID : '';
+    const credentials = typeof body?.credentials === 'string' ? body.credentials : '';
+
+    if (!playerID || !credentials) {
+        ctx.throw(403, 'playerID and credentials are required');
+        return;
+    }
+
+    const result = await storage.fetch(matchID, { metadata: true });
+    if (!result.metadata) {
+        ctx.throw(404, `Match ${matchID} not found`);
+        return;
+    }
+
+    const seat = result.metadata.players[playerID];
+    if (!seat?.credentials || seat.credentials !== credentials) {
+        ctx.throw(403, 'Invalid seat credentials');
+        return;
+    }
+
+    const setupDataRecord = result.metadata.setupData && typeof result.metadata.setupData === 'object' && !Array.isArray(result.metadata.setupData)
+        ? result.metadata.setupData as Record<string, unknown>
+        : {};
+    let inviteToken = isValidRoomInviteToken(setupDataRecord.inviteToken)
+        ? setupDataRecord.inviteToken
+        : undefined;
+
+    if (!inviteToken) {
+        inviteToken = nanoid(24);
+        result.metadata.setupData = {
+            ...setupDataRecord,
+            inviteToken,
+        };
+        result.metadata.updatedAt = Date.now();
+        await storage.setMetadata(matchID, result.metadata);
+        gameTransport.updateMatchMetadata(matchID, result.metadata);
+    }
+
+    ctx.body = { inviteToken };
 });
 
 // GET /games/:name/leaderboard — 排行榜（必须在 :matchID 通配路由之前注册）

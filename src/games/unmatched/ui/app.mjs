@@ -2,11 +2,13 @@ import { resolveUnmatchedImages } from './asset-urls.mjs';
 import { createAssetImageElement } from '../../../core/AssetLoader';
 import { generateUUID } from '../../../lib/uuid';
 import { playbackSpeed } from './runtime-settings.mjs';
+import { createCombatIntro } from './combat-intro.mjs';
 import { presentationDelta, createPresentationQueue, DEFEAT_PRESENTATION_MS } from './presentation-queue.mjs';
 import { createTutorialGuide, tutorialRecommendedChoice } from '../domain/engine/engine/tutorial.mjs';
 import { loadSettings, saveSettings } from './profile-store.mjs';
 import { loadGameData } from '../data/gameDataLoader';
 import boardSpaceData from '../data/board-space-art.json';
+import boardArtAppearance from '../data/board-art-appearance.json';
 import combatTimesData from '../data/combat-event-times.json';
 import sidekickTimesData from '../data/sidekick-combat-event-times.json';
 import defeatTimingData from '../data/defeat-timing.json';
@@ -20,7 +22,7 @@ import {
 } from '../domain/engine/engine/match.mjs';
 import { colorForZone, computeBoardLayout } from './board-layout.mjs';
 import { mountPlaymatScene } from './playmat-scene-3d.mjs';
-import { attachLiveFighter, hasLiveFighterModel, retainLiveFighters, playLiveFighterAction, finishLiveFighterAction, setLiveFightersPaused } from './live-fighter.mjs';
+import { attachLiveFighter, hasLiveFighterModel, retainLiveFighters, playLiveFighterAction, finishLiveFighterAction, setLiveFightersPaused, refreshLiveFighterOutlines } from './live-fighter.mjs';
 import {
   boardName, cardTypeName, choiceLabel, defaultLocale, fighterName, getLocaleStrings, localizedCardValue, pendingPromptTitle,
   supportedLocales, uiText,
@@ -57,6 +59,7 @@ style.textContent = resolveUnmatchedImages(baseStyles + '\n' + frontendStyles + 
 document.head.append(style);
 root.innerHTML = resolveUnmatchedImages(markup);
 const listeners = [];
+const boardArtFilterId = `unmatched-board-art-${generateUUID()}`;
 const listen = (type, handler, options) => { window.addEventListener(type, handler, options); listeners.push(() => window.removeEventListener(type, handler, options)); };
 let disposed = false;
 let phase = null;
@@ -129,6 +132,7 @@ function applyActiveMovement() {
     node.style.pointerEvents = 'none';
   }
   node.setAttribute('transform', `translate(${activeMovement.x} ${activeMovement.y})`);
+  updateWorldFighterHuds();
 }
 const presentationQueue = createPresentationQueue(async change => {
   if (disposed) return;
@@ -346,37 +350,104 @@ const sarpedonProjection = [0.8291786947, -0.3079686957, 135.1262552,
   -0.0000512756, 0.5065476165, 195.7978679, -0.000000120794, -0.0003208950];
 let playmatScene = null;
 const boardStage = root.querySelector('.board-stage');
+const worldFighterHudLayer = root.querySelector('.fighter-world-huds');
+let worldFighterHuds = [];
+function updateWorldFighterHuds(scene = playmatScene) {
+  if (!scene?.projectFighterHud) return;
+  for (const entry of worldFighterHuds) {
+    const moving = activeMovement?.fighterId === entry.fighterId ? activeMovement : null;
+    const transform = scene.projectFighterHud(boardDims.id, entry.fighterKey,
+      entry.u + (moving?.x ?? 0) / boardDims.width,
+      entry.v + (moving?.y ?? 0) / boardDims.height);
+    if (!transform) continue;
+    entry.node.style.transform = transform;
+    entry.node.dataset.positioned = 'true';
+    entry.legacyBadge.style.display = 'none';
+  }
+}
 const boardCorners = [...root.querySelectorAll('.projection-anchor')];
 let boardDrag = null;
 let suppressBoardClick = false;
 
-// 官方截图只提供了 Sarpedon 的 16:9 投影证据；其他棋盘继续使用原有布局。
+// 原版截图已锁定的棋盘投影；其它棋盘保留现有投影并等待来源核对。
 function updateBoardProjection(reset = false, scene = playmatScene) {
   const width = root.clientWidth, height = root.clientHeight;
+  const rootRect = root.getBoundingClientRect();
   const useReference = boardDims.id === 'Sarpedon' && width >= 1000 && Math.abs(width / height - 16 / 9) < 0.03;
+  const mobileReferenceViewport = rootRect.width < 1280 &&
+    (Math.abs(width / height - 1194 / 540) < 0.03 || Math.abs(width / height - 844 / 390) < 0.03);
+  const useSherwoodMobileReference = boardDims.id === 'SherwoodForest' && mobileReferenceViewport;
+  const useSarpedonMobileReference = boardDims.id === 'Sarpedon' && mobileReferenceViewport;
   boardStage.classList.toggle('reference-sarpedon', useReference);
+  boardStage.classList.toggle('reference-sherwood-mobile', useSherwoodMobileReference);
+  boardStage.classList.toggle('reference-sarpedon-mobile', useSarpedonMobileReference);
+  root.classList.toggle('reference-sherwood-mobile', useSherwoodMobileReference);
   if (useReference) {
     const s = Math.min(width / 1920, height / 1080);
     const ox = (width - 1920 * s) / 2, oy = (height - 1080 * s) / 2;
     const [a, b, c, d, e, f, g, h] = sarpedonProjection;
+    els.boardFrame.style.transform = `matrix3d(${a * s + ox * g},${d * s + oy * g},0,${g},${b * s + ox * h},${e * s + oy * h},0,${h},0,0,1,0,${c * s + ox},${f * s + oy},0,1)`;
+  } else if (useSherwoodMobileReference || useSarpedonMobileReference) {
+    // 原版棋盘贴图与对应实机截图的特征点拟合；参考视口 1194×540。
+    const s = Math.min(width / 1194, height / 540);
+    const ox = (width - 1194 * s) / 2, oy = (height - 540 * s) / 2;
+    const [a, b, c, d, e, f, g, h] = useSherwoodMobileReference
+      ? [0.4805875173, -0.1084677286, 203.9493551, -0.0000438249, 0.3450532607, 12.0465929, -0.0000004361, -0.000181629]
+      : [0.4847339411, -0.1079607608, 196.2320183, -0.0000817766, 0.3478210278, 8.8360415, 0.000000045566, -0.0001807432];
     els.boardFrame.style.transform = `matrix3d(${a * s + ox * g},${d * s + oy * g},0,${g},${b * s + ox * h},${e * s + oy * h},0,${h},0,0,1,0,${c * s + ox},${f * s + oy},0,1)`;
   } else {
     els.boardFrame.style.transform = '';
   }
   boardStage.style.transform = '';
   if (!scene) return;
-  const rootRect = root.getBoundingClientRect();
-  const corners = boardCorners.map(corner => { const r = corner.getBoundingClientRect(); return { x: r.x-rootRect.x, y: r.y-rootRect.y, left: r.left-rootRect.left, top: r.top-rootRect.top, right: r.right-rootRect.left, bottom: r.bottom-rootRect.top, width: r.width, height: r.height }; });
+  const scaleX = rootRect.width / width, scaleY = rootRect.height / height;
+  const corners = boardCorners.map(corner => {
+    const r = corner.getBoundingClientRect();
+    return { x: (r.x - rootRect.x) / scaleX, y: (r.y - rootRect.y) / scaleY,
+      left: (r.left - rootRect.left) / scaleX, top: (r.top - rootRect.top) / scaleY,
+      right: (r.right - rootRect.left) / scaleX, bottom: (r.bottom - rootRect.top) / scaleY,
+      width: r.width / scaleX, height: r.height / scaleY };
+  });
   scene.update({ boardId: boardDims.id, boardAspect: boardDims.width / boardDims.height, width, height, corners, reset,
+    mobileReference: useSherwoodMobileReference || useSarpedonMobileReference,
     applyBoardTransform: transform => {
       boardStage.style.transform = transform;
+      updateWorldFighterHuds(scene);
       queueTutorialEffectLayout();
     } });
 }
 listen('resize', () => updateBoardProjection());
+const sourceHandPosition = { lowered: null, phone: null, combat: false, animation: null };
+function syncSourceHandPosition(animate = true) {
+  const dock = els.handList.parentElement;
+  if (!dock) return;
+  const phone = root.classList.contains('phone-prefab');
+  const lowered = Boolean(loadSettings(localStorage).loweredHand) || sourceHandPosition.combat;
+  if (sourceHandPosition.lowered === lowered && sourceHandPosition.phone === phone) return;
+  const oldBottom = getComputedStyle(dock).bottom;
+  sourceHandPosition.animation?.cancel();
+  dock.style.setProperty('--source-hand-y', `${phone ? (lowered ? -46 : 15) : (lowered ? -5 : 56)}px`);
+  if (animate && sourceHandPosition.lowered !== null && sourceHandPosition.phone === phone && sourceHandPosition.lowered !== lowered) {
+    const newBottom = getComputedStyle(dock).bottom;
+    // Unity clips use 0.5 s cubic polynomials with linear time.
+    const easing = lowered ? 'cubic-bezier(.3333333333,.7883721858,.6666666667,1)' : 'cubic-bezier(.3333333333,.7433060601,.6666666667,1)';
+    const animation = dock.animate([{ bottom: oldBottom }, { bottom: newBottom }], { duration: 500, easing });
+    sourceHandPosition.animation = animation;
+    animation.onfinish = () => { if (sourceHandPosition.animation === animation) sourceHandPosition.animation = null; };
+  }
+  sourceHandPosition.lowered = lowered;
+  sourceHandPosition.phone = phone;
+}
+listen('unmatched-settings', () => { syncSourceHandPosition(); refreshLiveFighterOutlines(); });
 // Playmat 的画布按高度缩放，PlayerAnchor 位于 1.7275542 的 FitInParent 内。
 function updatePlayerHudScale() {
   const scale = root.clientHeight / 1080;
+  const rootRect = root.getBoundingClientRect();
+  const phoneViewport = rootRect.height <= 540;
+  root.classList.toggle('phone-prefab', phoneViewport);
+  // 真机参考图左侧的黑色安全区为 1080 高度下 90 像素。
+  root.classList.toggle('phone-reference-safe-area', phoneViewport &&
+    Math.abs(root.clientWidth / root.clientHeight - 1194 / 540) < 0.03);
   const fitWidth = Math.min(root.clientWidth, root.clientHeight * 1.727554202079773);
   const fitHeight = fitWidth / 1.727554202079773;
   const insetX = (root.clientWidth - fitWidth) / 2;
@@ -387,6 +458,18 @@ function updatePlayerHudScale() {
   const hudScale = Math.min(scale, root.clientWidth / 800);
   const playmatRoot = root.querySelector('.playmat-root');
   playmatRoot.style.setProperty('--source-ui-scale', hudScale);
+  const systemButtons = root.querySelector('.system-buttons');
+  const drawerHead = root.querySelector('.drawer-head');
+  if (phoneViewport) {
+    systemButtons.append(els.openSetupBtn);
+    drawerHead.insertBefore(els.pausePlayBtn, els.closeDrawerBtn);
+  } else {
+    systemButtons.append(els.pausePlayBtn);
+    drawerHead.insertBefore(els.openSetupBtn, els.closeDrawerBtn);
+  }
+  const visibleRect = root.closest('.game-page-viewport')?.getBoundingClientRect() ?? rootRect;
+  const clippedRight = Math.max(0, rootRect.right - visibleRect.right) * root.clientWidth / rootRect.width;
+  playmatRoot.style.setProperty('--source-visible-right-inset', `${clippedRight}px`);
   const handWidth = Math.min(960, root.clientWidth * 0.65 / Math.max(hudScale, 0.001));
   playmatRoot.style.setProperty('--source-hand-width', `${handWidth}px`);
   playmatRoot.style.setProperty('--source-opponent-scale', hudScale * 0.7);
@@ -394,13 +477,19 @@ function updatePlayerHudScale() {
   playmatRoot.style.setProperty('--source-opponent-right', `${insetX - 20 * hudScale}px`);
   playmatRoot.style.setProperty('--source-ui-inset-x', `${insetX}px`);
   playmatRoot.style.setProperty('--source-ui-inset-y', `${insetY}px`);
+  syncSourceHandPosition(false);
 }
 listen('resize', updatePlayerHudScale);
 updatePlayerHudScale();
+function boardPointerPosition(event) {
+  const rect = root.getBoundingClientRect();
+  return [(event.clientX - rect.left) * root.clientWidth / rect.width,
+    (event.clientY - rect.top) * root.clientHeight / rect.height];
+}
 els.boardSvg.addEventListener('pointerdown', event => {
   if (event.button !== 0 || !playmatScene) return;
   boardDrag = { id: event.pointerId, startX: event.clientX, startY: event.clientY,
-    drag: playmatScene.beginPan(event.clientX, event.clientY), moved: false };
+    drag: playmatScene.beginPan(...boardPointerPosition(event)), moved: false };
 });
 listen('pointermove', event => {
   if (!boardDrag || event.pointerId !== boardDrag.id) return;
@@ -410,7 +499,7 @@ listen('pointermove', event => {
     els.boardSvg.setPointerCapture(event.pointerId);
     els.boardSvg.dataset.dragging = 'true';
   }
-  boardDrag.drag(event.clientX, event.clientY);
+  boardDrag.drag(...boardPointerPosition(event));
 });
 els.boardSvg.addEventListener('wheel', event => {
   if (!playmatScene || event.ctrlKey || !event.deltaY) return;
@@ -538,7 +627,7 @@ function formatCardEffectHtml(card) {
   return lines.join('<br>') || '<span class="muted">' + escapeHtml(t('ui.basicCard')) + '</span>';
 }
 
-function cardElement(card, { extraClass = '', inHand = false, clickable = false, selected = false, faceDownDeckId = null } = {}) {
+function cardElement(card, { extraClass = '', inHand = false, sourceFace = false, clickable = false, selected = false, faceDownDeckId = null } = {}) {
   const el = document.createElement('div');
   const modeClass = inHand ? 'in-hand' : 'full-card';
   el.className = `u-card ${modeClass}${extraClass ? ` ${extraClass}` : ''}${clickable ? ' clickable' : ''}${selected ? ' selected' : ''}`;
@@ -555,23 +644,18 @@ function cardElement(card, { extraClass = '', inHand = false, clickable = false,
   const val = card.effectiveValue ?? card.value;
   const bUrl = basketEmblemUrl(card.tags);
   const fShort = localizedFighter(card.fighter ?? 'Any');
-  if (inHand) {
+  if (inHand || sourceFace) {
+    el.setAttribute('aria-label', cardTitle(card));
     el.innerHTML = resolveUnmatchedImages(`
-      <div class="u-card-inner">
-        <img class="card-base-frame" src="/assets/unmatched/ui/cardTemplateBaseFrame2.png" alt="" />
-        <div class="u-card-art">
-          <img class="art-bg" src="/assets/unmatched/cards/${resolvedCardId}.png" alt="${escapeHtml(cardTitle(card))}" />
-          <div class="u-card-corner ${displayType}">
-            <img src="${typeIconUrl(card.entityName, card.playAsDefense)}" alt="${escapeHtml(localizedType(displayType))}" />
-            ${val !== null && val !== undefined ? `<span class="u-card-val">${val}</span>` : ''}
-          </div>
-          <div class="u-card-header-strip">
-            <div class="u-card-title">${escapeHtml(cardTitle(card))}</div>
-          </div>
-          <div class="u-card-fighter">${escapeHtml(fShort)}</div>
-          ${card.boost !== null && card.boost !== undefined ? `<div class="u-card-boost">${card.boost}</div>` : ''}
-          ${bUrl ? `<img class="u-card-basket" src="${bUrl}" alt="${escapeHtml(t('ui.basketIcon'))}" />` : ''}
-        </div>
+      <div class="source-hand-card" aria-hidden="true">
+        <div class="source-hand-art"><img src="/assets/unmatched/cards/${resolvedCardId}.png" alt="" /></div>
+        <img class="source-hand-frame" src="/assets/unmatched/ui/cardTemplateBaseFrame2.png" alt="" />
+        <div class="source-hand-type ${displayType}"><img src="${typeIconUrl(card.entityName, card.playAsDefense)}" alt="" /></div>
+        ${val !== null && val !== undefined ? `<span class="source-hand-value u-card-val">${val}</span>` : ''}
+        <div class="source-hand-fighter"><span>${escapeHtml(fShort)}</span></div>
+        <div class="source-hand-title u-card-title">${escapeHtml(cardTitle(card))}</div>
+        <div class="source-hand-description u-card-text">${formatCardEffectHtml(card)}</div>
+        ${card.boost !== null && card.boost !== undefined ? `<div class="source-card-boost">${card.boost}</div>` : ''}
       </div>
     `);
   } else {
@@ -596,6 +680,7 @@ function cardElement(card, { extraClass = '', inHand = false, clickable = false,
     `);
   }
   const showZoom = () => {
+    activeCardZoom = showZoom;
     els.cardZoom.innerHTML = resolveUnmatchedImages(`
       <div class="u-card-inner">
         <img class="card-base-frame" src="/assets/unmatched/ui/cardTemplateBaseFrame2.png" alt="" />
@@ -617,6 +702,7 @@ function cardElement(card, { extraClass = '', inHand = false, clickable = false,
     `);
     els.cardZoom.classList.remove('hidden');
   };
+  showZoom.owner = el;
   el.addEventListener('focusin', showZoom);
   el.addEventListener('focusout', () => { if (!touchCardZoom) hideCardZoom(); });
   el.addEventListener('mouseenter', () => {
@@ -950,9 +1036,40 @@ function wedgePath(cx, cy, r, a0Deg, a1Deg) {
   return `M ${cx} ${cy} L ${x0.toFixed(1)} ${y0.toFixed(1)} A ${r} ${r} 0 ${large} 1 ${x1.toFixed(1)} ${y1.toFixed(1)} Z`;
 }
 
-function renderBoard(snap) {
+function addWorldFighterHud(sp, snap, viewerId, position, legacyBadge) {
+  const owner = snap.players.find(player => String(player.id).toLowerCase() === String(sp.fighterOwnerId).toLowerCase());
+  if (!owner) return;
+  const assets = resolveHeroAssets(owner.deckId);
+  if (!assets.hasNative) return;
+  const fighter = owner.fighters?.find(item => item.id === sp.fighterId);
+  const rangeIcon = fighter?.attackType === 1 ? 'Melee' : fighter?.attackType === 2 ? 'Ranged' : null;
+  const ally = String(owner.id).toLowerCase() === String(viewerId).toLowerCase();
+  const node = document.createElement('div');
+  node.className = `fighter-world-hud${ally ? ' ally' : ''}`;
+  node.dataset.prefab = 'PlaymatModelCanvas';
+  node.innerHTML = resolveUnmatchedImages(`
+    <div class="fighter-world-title">
+      <img class="tile" src="/assets/unmatched/ui-sprites/frm_HeroBanner_Tile_${assets.key}.png" alt="" />
+      <img class="end" src="/assets/unmatched/ui-sprites/frm_HeroBanner_End_${assets.key}.png" alt="" />
+      <span>${escapeHtml(localizedFighter(sp.fighterArchId?.split('.').pop() ?? fighter?.name ?? ''))}</span>
+    </div>
+    <div class="fighter-world-range">
+      <img class="range-back" src="/assets/unmatched/ui-sprites/frm_HeroBanner_Range.png" alt="" />
+      ${rangeIcon ? `<img class="range-icon" src="/assets/unmatched/ui-sprites/${rangeIcon}.png" alt="" />` : ''}
+    </div>
+    <img class="fighter-world-heart-backer" src="/assets/unmatched/ui-sprites/frm_HeroBannerHeart_${assets.key}.png" alt="" />
+    <img class="fighter-world-heart" src="/assets/unmatched/ui-sprites/playerHUD_Health_${ally ? 'White' : 'Black'}.png" alt="" />
+    <span class="fighter-world-health">${escapeHtml(String(sp.fighterHealth))}</span>
+  `);
+  worldFighterHudLayer.append(node);
+  worldFighterHuds.push({ node, legacyBadge, fighterId: sp.fighterId, fighterKey: sp.fighterArchId?.split('.').pop(), u: position.x / boardDims.width, v: position.y / boardDims.height });
+}
+
+function renderBoard(snap, viewerId) {
   const svg = els.boardSvg;
   svg.innerHTML = '';
+  worldFighterHudLayer.replaceChildren();
+  worldFighterHuds = [];
   boardLabelUpdates = [];
   const liveFighterIds = new Set();
   const ns = 'http://www.w3.org/2000/svg';
@@ -964,6 +1081,12 @@ function renderBoard(snap) {
 
   const defs = makeEl('defs');
   svg.appendChild(defs);
+  const appearance = boardArtAppearance[boardDims.id];
+  if (appearance) {
+    const filter = makeEl('filter', { id: boardArtFilterId, 'color-interpolation-filters': 'sRGB' });
+    filter.appendChild(makeEl('feColorMatrix', { type: 'matrix', values: appearance.matrix.flat().join(' ') }));
+    defs.appendChild(filter);
+  }
   for (const visual of defeatVisuals) {
     if (visual.clip) defs.appendChild(visual.clip.cloneNode(true));
   }
@@ -977,6 +1100,7 @@ function renderBoard(snap) {
       width: boardDims.width,
       height: boardDims.height,
       preserveAspectRatio: 'none',
+      ...(appearance ? { filter: `url(#${boardArtFilterId})` } : {}),
     }));
   } else {
     svg.appendChild(makeEl('rect', {
@@ -1176,35 +1300,20 @@ function renderBoard(snap) {
     // 立体感圆形棋子底座 + 头像 + 原版黑底米白字血量角标
     const spaceGroup = g;
     if (sp.fighterId) {
-      const g = makeEl('g', { 'data-fighter-id': sp.fighterId });
+      const fighterKey = sp.fighterArchId?.split('.').pop();
+      const g = makeEl('g', {
+        'data-fighter-id': sp.fighterId,
+        role: 'img',
+        'aria-label': `${localizedFighter(fighterKey)} · ${currentLocale.startsWith('zh') ? '生命' : 'Health'} ${sp.fighterHealth}`,
+      });
       spaceGroup.appendChild(g);
       const Rt = R * (48 / 55);
-      const fighterKey = sp.fighterArchId?.split('.').pop();
       const tokenArt = SIDEKICK_STATIC_ART[fighterKey];
       const clipId = `clip_sp_${sp.index}`;
       const cp = makeEl('clipPath', { id: clipId });
       cp.appendChild(makeEl('circle', { cx: p.x, cy: p.y - 3, r: Rt - 2.5 }));
       defs.appendChild(cp);
 
-      if (tokenArt) {
-        g.appendChild(makeEl('ellipse', {
-          cx: p.x, cy: p.y, rx: Rt + 3, ry: Rt * 0.5 + 3,
-          fill: 'rgba(0,0,0,0.35)',
-          stroke: sp.fighterOwnerId === 'P1' ? '#5eead4' : '#ef4444',
-          'stroke-width': 4,
-        }));
-      } else {
-        g.appendChild(makeEl('circle', {
-          cx: p.x + 2, cy: p.y + 5, r: Rt + 1,
-          fill: 'rgba(0,0,0,0.58)',
-        }));
-        g.appendChild(makeEl('circle', {
-          cx: p.x, cy: p.y - 3, r: Rt,
-          fill: '#181411',
-          stroke: sp.fighterOwnerId === 'P1' ? '#5eead4' : '#ef4444',
-          'stroke-width': 4,
-        }));
-      }
       const fighterArt = FIGHTER_STATIC_ART[fighterKey];
       const live = hasLiveFighterModel(fighterKey);
       if (tokenArt || fighterArt || live) {
@@ -1229,7 +1338,8 @@ function renderBoard(snap) {
           foreign.appendChild(mount); g.appendChild(foreign);
           liveFighterIds.add(sp.fighterId);
           const isCombatant = snap.combat?.attackerId === sp.fighterId || snap.combat?.defenderId === sp.fighterId;
-          attachLiveFighter(sp.fighterId, fighterKey, mount, fallback, isCombatant);
+          const isAlly = String(sp.fighterOwnerId).toLowerCase() === String(viewerId).toLowerCase();
+          attachLiveFighter(sp.fighterId, fighterKey, mount, fallback, isCombatant, isAlly);
         }
       } else {
         g.appendChild(makeEl('image', {
@@ -1241,7 +1351,8 @@ function renderBoard(snap) {
         }));
       }
 
-      g.appendChild(makeEl('circle', {
+      const legacyBadge = makeEl('g', { class: 'legacy-fighter-health', 'pointer-events': 'none' });
+      legacyBadge.appendChild(makeEl('circle', {
         cx: p.x + Rt - 4, cy: p.y + Rt - 8, r: 12.5,
         fill: '#0b0a09', stroke: '#fbeddb', 'stroke-width': 2,
       }));
@@ -1250,7 +1361,9 @@ function renderBoard(snap) {
         'text-anchor': 'middle', fill: '#fbeddb', 'font-size': 12, 'font-weight': 900,
       });
       hpTxt.textContent = String(sp.fighterHealth);
-      g.appendChild(hpTxt);
+      legacyBadge.appendChild(hpTxt);
+      g.appendChild(legacyBadge);
+      addWorldFighterHud(sp, snap, viewerId, p, legacyBadge);
 
       const st = sp.fighterStatus;
       if (typeof st?.rage === 'number' && st.rage > 0) {
@@ -1340,6 +1453,7 @@ function renderBoard(snap) {
     svg.appendChild(visual.wrapper);
   }
   retainLiveFighters(liveFighterIds);
+  updateWorldFighterHuds();
 }
 
 function actionTracker(player, snap, assets) {
@@ -1431,7 +1545,9 @@ function renderOpponentCornerHud(player, snap) {
       <div class="opp-cardbacks-fan" data-prefab="OpponentHandView">${cbItems}</div>
       <img class="opponent-source-texture" src="/assets/unmatched/verified-hud/global/playerHUD_Backer_Texture.png" alt="" />
       <img class="opponent-source-backer" src="${assets.hudBacker}" alt="" />
+      <img class="opponent-source-backer-phone" src="/assets/unmatched/ui-sprites/playerHUD_Backer_Phone_${assets.key}.png" alt="" />
       <img class="opponent-source-portrait opp-portrait" src="${assets.hudPortrait}" alt="" />
+      <img class="opponent-source-portrait opponent-source-portrait-phone" src="${assets.hudPhonePortrait}" alt="" />
       <div class="opponent-source-name">${escapeHtml(localizedFighter(hero?.archId ?? hero?.name ?? player.name))}</div>
       <div class="opponent-source-heart" title="${escapeHtml(t('ui.heroHealth'))}"><img src="/assets/unmatched/verified-hud/global/playerHUD_Health_Black.png" alt="HP" /><span>${hero?.health ?? 0}</span></div>
       <div class="opponent-source-stat opponent-source-move" title="${escapeHtml(t('ui.moveValue'))}"><img src="/assets/unmatched/verified-hud/global/icon_Move.png" alt="${escapeHtml(t('ui.moveValue'))}" /><span>${hero?.move ?? 0}</span></div>
@@ -1481,8 +1597,10 @@ function renderSelfCornerHud(player, snap) {
   els.selfHud.innerHTML = resolveUnmatchedImages(`
     <div data-prefab="view_LocalPlayer" class="self-hud-container${assets.hasNative ? ' source-player-hud' : ''}">
       ${assets.hasNative ? resolveUnmatchedImages(`<img class="self-source-texture" src="/assets/unmatched/verified-hud/global/playerHUD_Backer_Texture.png" alt="" />
-      <img class="self-source-backer" src="${assets.hudBacker}" alt="" />`) : ''}
+      <img class="self-source-backer" src="${assets.hudBacker}" alt="" />
+      <img class="self-source-backer-phone" src="/assets/unmatched/ui-sprites/playerHUD_Backer_Phone_${assets.key}.png" alt="" />`) : ''}
       <img class="self-splash self-portrait" src="${assets.hudPortrait ?? assets.heroSplash}" alt="" />
+      ${assets.hasNative ? `<img class="self-splash self-portrait-phone" src="${assets.hudPhonePortrait}" alt="" />` : ''}
       ${assets.hasNative ? resolveUnmatchedImages(`<div class="self-source-move" title="${escapeHtml(t('ui.moveValue'))}"><img src="/assets/unmatched/verified-hud/global/icon_Move.png" alt="${escapeHtml(t('ui.moveValue'))}" /><span>${hero?.move ?? 0}</span></div>`) : ''}
       <div class="self-name-bar${isTurn ? ' active-turn' : ''}" ${assets.hasNative ? '' : `style="background-image:url('${assets.hudBar}')"`}>
         <div class="self-name-text">${escapeHtml(localizedFighter(hero?.archId ?? hero?.name ?? player.name))} ${emHtml}</div>
@@ -1519,8 +1637,9 @@ function renderSelfCornerHud(player, snap) {
 
 // 同一张战斗牌反复随快照重绘时，延续首次入场的动画进度。
 const combatRevealStarted = new Map();
+let combatIntro = null;
 function combatCardElement(card, key, options = {}) {
-  const node = cardElement(card, { ...options, extraClass: 'combat-wing-card' });
+  const node = cardElement(card, { ...options, sourceFace: !options.faceDownDeckId, extraClass: 'combat-wing-card' });
   const now = performance.now();
   if (!combatRevealStarted.has(key)) combatRevealStarted.set(key, now);
   const inner = node.querySelector('.u-card-inner');
@@ -1530,11 +1649,15 @@ function combatCardElement(card, key, options = {}) {
 
 function renderCombatClash(snap) {
   const c = snap.combat;
+  sourceHandPosition.combat = Boolean(c) && !loadSettings(localStorage).noCombatCamera;
+  syncSourceHandPosition();
   const banner = els.combatResultsBanner;
   const topMessages = root.querySelector('.top-messages');
   topMessages.querySelector(':scope > .combat-timing-bar')?.remove();
-  banner.classList.toggle('hidden', !c);
+  banner.classList.toggle('hidden', !c?.combatTiming);
   if (!c) {
+    combatIntro?.stop();
+    combatIntro = null;
     if (!presentationQueue.hasCombatOrDefeat()) combatRevealStarted.clear();
     els.combatClash.classList.add('hidden');
     els.combatClash.innerHTML = '';
@@ -1564,13 +1687,16 @@ function renderCombatClash(snap) {
     role.textContent = c.combatRole === 'attacker' ? 'A' : 'D';
     timingBar.append(role);
   }
-  topMessages.append(timingBar);
+  if (c.combatTiming) topMessages.append(timingBar);
 
   const atkVal = c.ignoreAttackCard ? 0 : (c.attackCard?.effectiveValue ?? c.attackCard?.value ?? 0);
   const defenseRevealed = c.defenseRevealed && snap.pendingSelection?.type !== 'ChooseDefense';
   const defVal = defenseRevealed
     ? (c.ignoreDefenseCard ? 0 : (c.defenseCard?.effectiveValue ?? c.defenseCard?.value ?? 0))
     : '?';
+  const viewerId = isOnlineMode() ? onlineViewerId : (matchHasBot ? 'p1' : (handedTo ?? snap.pendingSelection?.playerId ?? snap.currentPlayerId));
+  const attackerOwner = snap.players.find(player => player.fighters.some(fighter => fighter.id === c.attackerId));
+  const attackerIsLocal = String(attackerOwner?.id).toLowerCase() === String(viewerId).toLowerCase();
 
   const strength = (role, fighterId, value) => {
     const side = document.createElement('div');
@@ -1588,23 +1714,37 @@ function renderCombatClash(snap) {
     strength('Attacker', c.attackerId, atkVal), image(extracted('game_config', 'icon_VS'), 'combat-versus', 'VS'),
     strength('Defender', c.defenderId, defVal));
 
+  const roleLabel = (role, fighterId) => {
+    const fighter = snap.players.flatMap(player => player.fighters).find(item => item.id === fighterId);
+    const label = document.createElement('div');
+    label.className = `combat-role-label ${role}`;
+    const backer = createAssetImageElement(`unmatched/extracted-ui/hud/frm_combat_${role === 'attacker' ? 'Attacker' : 'Defender'}`);
+    backer.className = 'combat-role-backer';
+    backer.alt = '';
+    const name = document.createElement('span');
+    name.className = 'combat-role-fighter';
+    name.textContent = fighter ? localizedFighter(fighter.archId) : '';
+    const title = document.createElement('span');
+    title.className = 'combat-role-title';
+    title.textContent = currentLocale.startsWith('zh') ? (role === 'attacker' ? '攻击者' : '防御方') : role.toUpperCase();
+    label.append(backer, name, title);
+    return label;
+  };
+
   const leftWing = document.createElement('div');
-  leftWing.className = 'combat-side-wing left';
-  leftWing.dataset.prefab = 'LocalCardArea';
+  leftWing.className = `combat-side-wing ${attackerIsLocal ? 'left' : 'right'}`;
+  leftWing.dataset.prefab = attackerIsLocal ? 'LocalCardArea' : 'OpponentCardArea';
   const attackSlot = document.createElement('div');
   attackSlot.className = 'combat-card-slot';
   leftWing.append(attackSlot);
   if (c.attackCard) attackSlot.appendChild(combatCardElement(c.attackCard, `attack:${c.attackCardId ?? c.attackCard.id}`));
-  const attackerLabel = document.createElement('div');
-  attackerLabel.className = 'combat-role-label attacker';
-  attackerLabel.textContent = currentLocale.startsWith('zh') ? '攻击者' : 'ATTACKER';
-  leftWing.append(attackerLabel);
+  leftWing.append(roleLabel('attacker', c.attackerId));
   if (c.attackCard?.cancelled) leftWing.innerHTML += `<div class="combat-flag">${escapeHtml(t('ui.effectsCanceled'))}</div>`;
   if (c.ignoreAttackCard) leftWing.innerHTML += `<div class="combat-flag">${escapeHtml(t('ui.valueIgnored'))}</div>`;
 
   const rightWing = document.createElement('div');
-  rightWing.className = 'combat-side-wing right';
-  rightWing.dataset.prefab = 'OpponentCardArea';
+  rightWing.className = `combat-side-wing ${attackerIsLocal ? 'right' : 'left'}`;
+  rightWing.dataset.prefab = attackerIsLocal ? 'OpponentCardArea' : 'LocalCardArea';
   const defenseSlot = document.createElement('div');
   defenseSlot.className = 'combat-card-slot combat-defender-slot';
   defenseSlot.dataset.prefab = 'frm_defenderBox';
@@ -1619,21 +1759,23 @@ function renderCombatClash(snap) {
   } else {
     const emptySlot = document.createElement('div');
     emptySlot.className = 'combat-empty-shield';
-    const shield = image(typeIconUrl('Defense'), 'defender-shield');
+    emptySlot.setAttribute('aria-label', defenseRevealed ? t('ui.noDefenseCard') : t('ui.waitingForDefense'));
+    const shield = createAssetImageElement('unmatched/ui-sprites/frm_defenderBoxShield');
+    shield.className = 'defender-shield';
+    shield.alt = '';
     shield.dataset.prefab = 'Shield';
-    emptySlot.append(shield,
-      defenseRevealed ? t('ui.noDefenseCard') : t('ui.waitingForDefense'));
+    emptySlot.append(shield);
     defenseSlot.append(emptySlot);
   }
-  const defenderLabel = document.createElement('div');
-  defenderLabel.className = 'combat-role-label defender';
-  defenderLabel.textContent = currentLocale.startsWith('zh') ? '防御方' : 'DEFENDER';
-  rightWing.append(defenderLabel);
+  rightWing.append(roleLabel('defender', c.defenderId));
   if (c.defenseCard?.cancelled) rightWing.innerHTML += `<div class="combat-flag">${escapeHtml(t('ui.effectsCanceled'))}</div>`;
   if (c.ignoreDefenseCard) rightWing.innerHTML += `<div class="combat-flag">${escapeHtml(t('ui.valueIgnored'))}</div>`;
 
   els.combatClash.appendChild(leftWing);
   els.combatClash.appendChild(rightWing);
+  if (!combatIntro) combatIntro = createCombatIntro(root, els.combatClash, attackerIsLocal);
+  combatIntro.apply();
+  combatIntro.start();
 }
 
 function renderDrawer(snap) {
@@ -2013,7 +2155,7 @@ function render(snapshot = null, { preserveBoard = false } = {}) {
   renderOpponentCornerHud(topPlayer, snap);
   renderSelfCornerHud(bottomPlayer, snap);
   if (preserveBoard) boardLabelUpdates.forEach(refresh => refresh());
-  else renderBoard(snap);
+  else renderBoard(snap, bottomPlayerId);
   // 战斗翼和时机条由队列逐事件更新，不能被领先的权威快照覆盖。
   if (!replayingCombat) renderCombatClash(snap);
   if (snap.combat || replayingCombat) {
@@ -2127,7 +2269,7 @@ function render(snapshot = null, { preserveBoard = false } = {}) {
       (pending.canConfirm ? t('ui.effectMoveConfirmHelp') : t('ui.effectMoveHelp'));
     for (const mf of pending.movableFighters) {
       const fBtn = document.createElement('button');
-      fBtn.className = `ctx-btn${uiState.selectedFighterForMove === mf.fighterId ? ' primary' : ''}`;
+      fBtn.className = `ctx-btn move-fighter-choice${uiState.selectedFighterForMove === mf.fighterId ? ' primary' : ''}`;
       fBtn.textContent = t('ui.moveFighter', { fighter: fighterLabel(snap, mf.fighterId), count: mf.spaceIndices.length });
       fBtn.onclick = () => { uiState.selectedFighterForMove = mf.fighterId; render(); };
       els.actionControls.appendChild(fBtn);
@@ -2261,6 +2403,7 @@ function render(snapshot = null, { preserveBoard = false } = {}) {
   const activeHandPlayer = isOnlineMode() || passAndPlay ? bottomPlayer
     : snap.players.find(p => p.id === (pending?.playerId ?? snap.currentPlayerId)) ?? bottomPlayer;
   els.handList.parentElement?.classList.toggle('lowered', pending?.type === 'PlaceSidekick');
+  if (activeCardZoom?.owner && els.handList.contains(activeCardZoom.owner)) hideCardZoom();
   els.handList.innerHTML = '';
 
   const attackByCard = new Map();
@@ -2279,6 +2422,9 @@ function render(snapshot = null, { preserveBoard = false } = {}) {
   const mid = (cards.length - 1) / 2;
   const handWidth = parseFloat(root.querySelector('.playmat-root').style.getPropertyValue('--source-hand-width'));
   const gap = Math.min(90, Math.max(0, handWidth - 112) / Math.max(cards.length - 1, 1));
+  // DBGFanView.getFanTransform: source spacing is capped by maxArea / count.
+  const phoneGap = Math.min(240, 1200 / Math.max(cards.length, 1));
+  const desktopGap = Math.min(240, 1700 / Math.max(cards.length, 1));
   cards.forEach((card, idx) => {
     const atkOpt = attackByCard.get(card.id);
     const schOpt = schemeByCard.get(card.id);
@@ -2293,9 +2439,19 @@ function render(snapshot = null, { preserveBoard = false } = {}) {
     const dist = idx - mid;
     const deg = Math.max(-7, Math.min(7, dist * 1.45));
     const liftY = Math.min(15, dist ** 2 * 0.9);
+    const phonePositionAngle = dist * phoneGap / 9400;
+    const phoneOffset = 9400 * Math.sin(phonePositionAngle);
+    const phoneArc = 9400 * (1 - Math.cos(phonePositionAngle));
+    const desktopPositionAngle = dist * desktopGap / 9400;
     cardEl.style.setProperty('--fan-x', (dist * gap) + 'px');
     cardEl.style.setProperty('--fan-y', liftY.toFixed(1) + 'px');
     cardEl.style.setProperty('--fan-angle', deg.toFixed(1) + 'deg');
+    cardEl.style.setProperty('--phone-fan-x', `${phoneOffset}px`);
+    cardEl.style.setProperty('--phone-fan-y', `${phoneArc}px`);
+    cardEl.style.setProperty('--phone-fan-angle', `${dist / 55 * 180 / Math.PI}deg`);
+    cardEl.style.setProperty('--desktop-fan-x', `${9400 * Math.sin(desktopPositionAngle)}px`);
+    cardEl.style.setProperty('--desktop-fan-y', `${9400 * (1 - Math.cos(desktopPositionAngle))}px`);
+    cardEl.style.setProperty('--desktop-fan-angle', `${dist / 55 * 180 / Math.PI}deg`);
     cardEl.style.zIndex = String(10 + idx);
 
     if (isClickable) {
@@ -2663,6 +2819,6 @@ return {
       render(onlineSnapshot);
     });
   },
-  dispose() { disposed = true; setLiveFightersPaused(false); presentationQueue.dispose(); style.remove(); rootObserver.disconnect(); actionResizeObserver.disconnect(); listeners.forEach(off => off()); frontEnd.dispose(); playmatScene?.dispose?.(); retainLiveFighters(new Set()); root.replaceChildren(); },
+  dispose() { disposed = true; sourceHandPosition.animation?.cancel(); setLiveFightersPaused(false); presentationQueue.dispose(); style.remove(); rootObserver.disconnect(); actionResizeObserver.disconnect(); listeners.forEach(off => off()); frontEnd.dispose(); playmatScene?.dispose?.(); retainLiveFighters(new Set()); root.replaceChildren(); },
 };
 }

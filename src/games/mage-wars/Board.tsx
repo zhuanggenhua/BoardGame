@@ -4142,6 +4142,7 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
     const [showBoardLifeTotals, setShowBoardLifeTotals] = useState(false);
     const [magnifiedPreview, setMagnifiedPreview] = useState<MageWarsMagnifiedPreview | null>(null);
     const [publicViewTargetPlayerId, setPublicViewTargetPlayerId] = useState<PlayerId | null>(null);
+    const [deploymentNoticeCount, setDeploymentNoticeCount] = useState(0);
     const desktopBottomGap = MAGE_WARS_DESKTOP_BOTTOM_GAP_PX;
     const spellbookRef = useRef<HTMLElement>(null);
     const tutorialOpeningRevealGroup = useMemo(() => ({
@@ -4162,6 +4163,14 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
         bottomOverlayRef: spellbookRef,
     }), []);
     const phase: MageWarsPhase = MAGE_WARS_PHASE_ORDER.find((candidate) => candidate === G.sys.phase) ?? 'reset';
+    useEffect(() => {
+        if (!deploymentNoticeCount) return;
+        const timeout = window.setTimeout(() => setDeploymentNoticeCount(0), 5_000);
+        return () => window.clearTimeout(timeout);
+    }, [deploymentNoticeCount]);
+    useEffect(() => {
+        if (phase !== 'deployment') setDeploymentNoticeCount(0);
+    }, [phase]);
     const core = useMemo(() => {
         if (isMultiplayer || !playerID) return G.core;
         return { ...G.core, ...MageWarsDomain.playerView?.(G.core, playerID) };
@@ -4278,6 +4287,13 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
     const showInvalidSpellTargetToast = useCallback(() => {
         showDeniedActionToast('invalidSpellTarget');
     }, [showDeniedActionToast]);
+    const showPreparedSpellDenied = (reason?: string) => {
+        if (reason === 'magePreparedInDeployment' && !boardTutorialActive) {
+            setDeploymentNoticeCount((count) => count + 1);
+        } else {
+            showDeniedActionToast(reason);
+        }
+    };
     const readDeniedReasonFromTargets = useCallback((
         targets: readonly { disabled?: boolean; stale?: boolean; disabledReason?: string }[] | undefined,
         fallbackReason = 'actionUnavailable',
@@ -5506,7 +5522,7 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
                     : rawDeniedReason;
                 setSpellSelection(null);
                 setPendingSpellCastSelection(null);
-                showDeniedActionToast(deniedReason);
+                showPreparedSpellDenied(deniedReason);
                 return;
             }
             if (request?.kind === 'confirm') {
@@ -5892,7 +5908,8 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
                 hidden={boardTutorialActive || Boolean(G.sys.interaction?.current) || Boolean(G.sys.interaction?.isBlocked) || isOpponentPublicView}
                 phase={phase}
                 canAct={canAct}
-                activePlayerId={activePlayer?.id}
+                deploymentNotice={deploymentNoticeCount > 0}
+                activePlayerId={phase === 'planning' ? viewingPlayerId : activePlayer?.id}
                 core={core}
                 selectedObject={selectedObjectId ? core.objects[selectedObjectId] : undefined}
                 isSelectedObjectPlanning={Boolean(selectedObjectId && objectPlanningChoices?.has(selectedObjectId))}
@@ -6069,7 +6086,7 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
                             hidden={boardTutorialActive || Boolean(G.sys.interaction?.current) || Boolean(G.sys.interaction?.isBlocked) || isOpponentPublicView}
                             phase={phase}
                             canAct={canAct}
-                            activePlayerId={activePlayer?.id}
+                            activePlayerId={phase === 'planning' ? viewingPlayerId : activePlayer?.id}
                             core={core}
                             selectedObject={selectedObjectId ? core.objects[selectedObjectId] : undefined}
                             isSelectedObjectPlanning={Boolean(selectedObjectId && objectPlanningChoices?.has(selectedObjectId))}
@@ -6100,7 +6117,7 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
                             planningDraftCardIds={selectedPlanningSpellCardIds}
                             onSelect={handlePreparedSpellSelect}
                             onInspectCard={handleInspectSpellCard}
-                            onUnavailableAction={showDeniedActionToast}
+                            onUnavailableAction={showPreparedSpellDenied}
                             onPlanningDraftRemove={removePlanningDraftAtSlot}
                         />
                     ) : null}

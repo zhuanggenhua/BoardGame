@@ -5,6 +5,7 @@ import bcrypt from 'bcryptjs';
 import type { Model } from 'mongoose';
 import { hasControlCharacters } from '../../../../../src/shared/externalGames';
 import { EXTERNAL_ROOM_PASSWORD_REQUIRED, externalRoomPlayerLimits, externalRoomRosterKey, MAX_EXTERNAL_SIGNAL_LENGTH, type ExternalRoomListing, type ExternalRoomView, type ExternalWaitingRoomListing } from '../../../../../src/shared/externalRoom';
+import { matchesRoomInviteToken } from '../../../../../src/shared/roomInvite';
 import { User, type UserDocument } from '../auth/schemas/user.schema';
 import { ExternalGamesService } from './external-games.service';
 import { resolveExternalRoomSettings } from './external-room-setup';
@@ -53,8 +54,9 @@ export class ExternalRoomsService {
         const member = await this.newMember(userId, nativeName);
         const trimmedPassword = password?.trim();
         const passwordHash = trimmedPassword ? await bcrypt.hash(trimmedPassword, 10) : undefined;
+        const inviteToken = randomUUID().replace(/-/g, '');
         const room = await this.records.create({ roomId: randomUUID(), gameId, title: game.name, entry: game.url,
-            roomName: roomName?.trim() || undefined, passwordHash, capacity, settings, native, members: [member], expiresAt: liveRoomExpiry() });
+            roomName: roomName?.trim() || undefined, passwordHash, inviteToken, capacity, settings, native, members: [member], expiresAt: liveRoomExpiry() });
         return this.view(room, userId);
     }
 
@@ -84,13 +86,14 @@ export class ExternalRoomsService {
         return { rooms: rooms.map(room => ({ ...roomSummary(room), gameId: room.gameId, title: room.title })) };
     }
 
-    async join(roomId: string, userId: string, native: boolean, password?: unknown) {
+    async join(roomId: string, userId: string, native: boolean, password?: unknown, inviteToken?: unknown) {
         const initial = await this.read(roomId);
         if (Boolean(initial.native) !== native) throw new NotFoundException('房间入口已变更');
         if (initial.members.some(player => player.userId === userId)) return this.view(initial, userId);
         if (!await this.games.canListNativeRooms(initial.gameId)) throw new NotFoundException('游戏尚未公开');
         if (initial.started || initial.members.length >= initial.capacity) throw new ConflictException('房间已满或已开局');
-        if (initial.passwordHash && (typeof password !== 'string' || password.length > 10
+        const inviteAuthorized = matchesRoomInviteToken(initial.inviteToken, inviteToken);
+        if (initial.passwordHash && !inviteAuthorized && (typeof password !== 'string' || password.length > 10
             || !await bcrypt.compare(password.trim(), initial.passwordHash))) {
             throw new ForbiddenException({
                 code: EXTERNAL_ROOM_PASSWORD_REQUIRED,
@@ -204,11 +207,12 @@ export class ExternalRoomsService {
     }
 
     private view(record: ExternalRoomRecord, userId: string): ExternalRoomView {
-        const { roomId, gameId, capacity, settings, title, entry, started, native, members, signals } = record;
+        const { roomId, gameId, capacity, settings, title, entry, started, native, inviteToken, members, signals } = record;
         const member = members.find(player => player.userId === userId);
         if (!member) throw new ForbiddenException('请先加入房间');
         const players = members.map(({ seatId, displayName, ready }) => ({ seatId, displayName, ready }));
         return { gameId, capacity, title, entry, started, native,
+            ...(inviteToken ? { inviteToken } : {}),
             room: { roomId, seatId: member.seatId, hostSeatId: members[0].seatId, players, settings },
             signals: signals.filter(signal => signal.toSeatId === member.seatId) };
     }

@@ -2,7 +2,7 @@ import { fateSituationEventCounts, distributeFateRoundEvents } from './environme
 import { capFateMana } from './rules';
 import { getAiSeatIds } from '../../../engine/ai/seatControllers';
 import type { RandomFn, PlayerId } from '../../../engine/types';
-import { FATE_ATTACK_CARDS, FATE_EVENTS, FATE_SERVANTS, FATE_SITUATIONS, FATE_MASTERS } from '../data';
+import { FATE_ATTACK_CARDS, FATE_EVENTS, FATE_MASTER_BY_ID, FATE_MASTERS, FATE_SERVANT_BY_ID, FATE_SERVANTS, FATE_SITUATIONS } from '../data';
 import type { BattlefieldState, CardInstance, FateDominationCore, LocationId, PlayerState } from './types';
 import { createInitialFateRuleState } from './mechanics';
 
@@ -28,7 +28,96 @@ export function fateIdentityTaken(core: FateDominationCore, playerId: PlayerId, 
         && (core.initialAttackHandDealtPlayerIds?.includes(id) || core.phaseCompletedPlayerIds?.includes(id)));
 }
 
+function parseFateDraftCount(raw: unknown): number | undefined {
+    if (raw === undefined || raw === null || raw === '' || raw === 'all') return undefined;
+    const numeric = typeof raw === 'number' ? raw : typeof raw === 'string' ? Number(raw) : Number.NaN;
+    if (!Number.isFinite(numeric)) return undefined;
+    const count = Math.floor(numeric);
+    return count >= 1 ? count : undefined;
+}
+
+function parseFateToggle(raw: unknown): boolean | undefined {
+    if (typeof raw === 'boolean') return raw;
+    if (raw === 'true') return true;
+    if (raw === 'false') return false;
+    return undefined;
+}
+
+function readFateDraftConfig(setupData: unknown): { masterDraftCount?: number; servantDraftCount?: number } {
+    if (!setupData || typeof setupData !== 'object' || Array.isArray(setupData)) return {};
+    const record = setupData as Record<string, unknown>;
+    const nested = record.setupSelections && typeof record.setupSelections === 'object' && !Array.isArray(record.setupSelections)
+        ? record.setupSelections as Record<string, unknown>
+        : undefined;
+    const masterEnabled = parseFateToggle(record.randomMasterPool ?? nested?.randomMasterPool);
+    const servantEnabled = parseFateToggle(record.randomServantPool ?? nested?.randomServantPool);
+    const rawMasterCount = parseFateDraftCount(record.masterDraftCount ?? nested?.masterDraftCount);
+    const rawServantCount = parseFateDraftCount(record.servantDraftCount ?? nested?.servantDraftCount);
+    return {
+        masterDraftCount: masterEnabled === false ? undefined : masterEnabled === true ? (rawMasterCount ?? 3) : rawMasterCount,
+        servantDraftCount: servantEnabled === false ? undefined : servantEnabled === true ? (rawServantCount ?? 3) : rawServantCount,
+    };
+}
+
+/**
+ * 为每名玩家分配独立随机候选池（仅从已实现角色中抽取）：
+ * 1. 先洗牌轮流发牌，人数 * 候选数 <= 已实现总数时全员候选完全互不重复；
+ * 2. 超出总数时，首轮已保证每人至少有 1 张互不重复的保底角色（人数 <= 池大小时），再从该玩家尚未抽到的已实现角色中补足数量。
+ */
+function dealFateIdentityDraftPools(
+    playerIds: readonly PlayerId[],
+    implementedIds: readonly string[],
+    requestedCount: number | undefined,
+    random: RandomFn,
+): Record<PlayerId, string[]> | undefined {
+    if (requestedCount === undefined || implementedIds.length === 0) return undefined;
+    const targetCount = Math.min(requestedCount, implementedIds.length);
+    const pools: Record<PlayerId, string[]> = Object.fromEntries(playerIds.map(id => [id, []]));
+    const deck = random.shuffle([...implementedIds]);
+    let cursor = 0;
+    for (let round = 0; round < targetCount && cursor < deck.length; round++) {
+        for (const playerId of playerIds) {
+            if (cursor >= deck.length) break;
+            pools[playerId].push(deck[cursor++]);
+        }
+    }
+    for (const playerId of playerIds) {
+        const pool = pools[playerId];
+        if (pool.length >= targetCount) continue;
+        const remaining = random.shuffle(implementedIds.filter(id => !pool.includes(id)));
+        pool.push(...remaining.slice(0, targetCount - pool.length));
+    }
+    return pools;
+}
+
+/** 返回该玩家当前生效的随机候选池；若未开启或极端情况下池内全部被占用，返回 undefined 以回退到全量未占用列表。 */
+export function effectiveFateDraftPool(
+    core: FateDominationCore,
+    playerId: PlayerId,
+    kind: 'masterId' | 'servantId',
+): readonly string[] | undefined {
+    const player = core.players[playerId];
+    const pool = kind === 'masterId' ? player?.masterDraftPool : player?.servantDraftPool;
+    if (!pool?.length) return undefined;
+    const hasAvailableInPool = pool.some(id => !fateIdentityTaken(core, playerId, kind, id));
+    return hasAvailableInPool ? pool : undefined;
+}
+
+export function isFateIdentityInPlayerDraftPool(
+    core: FateDominationCore,
+    playerId: PlayerId,
+    kind: 'masterId' | 'servantId',
+    identityId: string,
+): boolean {
+    const pool = effectiveFateDraftPool(core, playerId, kind);
+    return !pool || pool.includes(identityId);
+}
+
 function availableFateIdentityIds(core: FateDominationCore, playerId: PlayerId, kind: 'masterId' | 'servantId') {
+    const pool = effectiveFateDraftPool(core, playerId, kind);
+    if (pool) {
+        return pool.filter(id => !fateIdentityTaken(core, playerId, kind, id));
+    }
     const catalog = kind === 'masterId' ? FATE_MASTERS : FATE_SERVANTS;
     const ordered = [...catalog.filter(identity => !identity.implementationStatus), ...catalog.filter(identity => identity.implementationStatus)];
     return ordered.map(identity => identity.id).filter(id => !fateIdentityTaken(core, playerId, kind, id));
@@ -140,12 +229,32 @@ export function createInitialFateDominationCore(playerIds: PlayerId[], random: R
     const configuredAiSeats = setupRecord?.enableAi !== false && seatControllers && typeof seatControllers === 'object' && !Array.isArray(seatControllers)
         ? getAiSeatIds(seatControllers as Record<string, { type?: unknown } | undefined>) : [];
     const aiSeats = normalizedPlayerIds.filter(id => configuredAiSeats.includes(id));
+    const draftConfig = readFateDraftConfig(setupData);
+    const masterDraftPools = dealFateIdentityDraftPools(
+        normalizedPlayerIds,
+        implementedMasters.map(item => item.id),
+        draftConfig.masterDraftCount,
+        random,
+    );
+    const servantDraftPools = dealFateIdentityDraftPools(
+        normalizedPlayerIds,
+        implementedServants.map(item => item.id),
+        draftConfig.servantDraftCount,
+        random,
+    );
     // 在游戏服用同一随机源挑选 AI 初始候选；先确认的座位仍由正式准备命令锁定。
-    const aiMasters = aiSeats.length ? [...random.shuffle([...implementedMasters]), ...random.shuffle(FATE_MASTERS.filter(item => item.implementationStatus))] : [];
-    const aiServants = aiSeats.length ? [...random.shuffle([...implementedServants]), ...random.shuffle(FATE_SERVANTS.filter(item => item.implementationStatus))] : [];
+    const aiMasters = aiSeats.length && !masterDraftPools ? [...random.shuffle([...implementedMasters]), ...random.shuffle(FATE_MASTERS.filter(item => item.implementationStatus))] : [];
+    const aiServants = aiSeats.length && !servantDraftPools ? [...random.shuffle([...implementedServants]), ...random.shuffle(FATE_SERVANTS.filter(item => item.implementationStatus))] : [];
     const players = Object.fromEntries(normalizedPlayerIds.map((playerId, index) => {
         const aiIndex = aiSeats.indexOf(playerId);
-        return [playerId, createPlayer(playerId, index, aiMasters[aiIndex], aiServants[aiIndex])];
+        const draftMaster = masterDraftPools?.[playerId]?.[0] ? FATE_MASTER_BY_ID[masterDraftPools[playerId][0]] : undefined;
+        const draftServant = servantDraftPools?.[playerId]?.[0] ? FATE_SERVANT_BY_ID[servantDraftPools[playerId][0]] : undefined;
+        const player = createPlayer(playerId, index, draftMaster ?? aiMasters[aiIndex], draftServant ?? aiServants[aiIndex]);
+        return [playerId, {
+            ...player,
+            ...(masterDraftPools?.[playerId] ? { masterDraftPool: masterDraftPools[playerId] } : {}),
+            ...(servantDraftPools?.[playerId] ? { servantDraftPool: servantDraftPools[playerId] } : {}),
+        }];
     }));
     for (const player of Object.values(players)) {
         const initialMana = player.mana;

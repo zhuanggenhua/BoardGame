@@ -167,7 +167,7 @@ const projectFeedbackClientContext = (value: unknown): Feedback['clientContext']
     const safeRoute = route
         ? /^\/play\/[^/?#]+\/match(?:\/[^/?#]+)?(?:[?#].*)?$/i.test(route)
             ? '/play/:game/match'
-            : route.startsWith('/admin') ? '/admin' : route.startsWith('/play') ? '/play' : undefined
+            : route.startsWith('/admin') ? '/admin' : route.startsWith('/play') ? '/play' : /^\/(?:[?#].*)?$/.test(route) ? '/' : undefined
         : undefined;
     const performance = asRecord(raw.performance);
     const frame = asRecord(performance.frame);

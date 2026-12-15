@@ -323,3 +323,15 @@
     .fd-runtime-card-shell { transition: none; }
 }
 .fd-card-residual { position:absolute; inset:auto 4px 5px; width:max-content; padding:2px 5px; background:#0d1614; color:#f1e4bb; font-size:10px; line-height:1.2; }
+.fd-runtime-card[data-context-candidate=false] { filter:brightness(.48) saturate(.55); }
+.fd-runtime-card[data-context-candidate=true] { outline:2px solid #d6bd79; outline-offset:2px; }
+.fd-runtime-card[data-context-candidate=true][aria-pressed=true] { outline:3px solid #ffe2a0; box-shadow:0 -8px 24px #d6bd7955; }
+
+.fd-context-selection-check { position:absolute; top:4px; left:4px; z-index:2; width:22px; height:22px; display:grid; place-items:center; border-radius:50%; color:#111a17; background:#ffe2a0; font-size:14px; pointer-events:none; }
+.fd-played-cards[data-context-selection=true] > .fd-runtime-card-shell:has([data-context-candidate=true]) { z-index:2; }
+.fd-played-cards[data-context-selection=true] > .fd-runtime-card-shell:has([data-context-candidate=false]) { z-index:0 !important; }
+.fd-played-cards[data-context-selection=true] > .fd-runtime-card-shell:has([data-context-candidate=false]) * { pointer-events:none !important; }
+.fd-runtime-card-shell:has(> .fd-runtime-card[data-context-candidate=true][aria-pressed=true]) { translate:0 -6px; }
+/* 选择已出牌时，操作条独占顶行，合计威力与已出牌始终保持固定两列原位，不再跳动。 */
+.fd-play-choice-heading { grid-column: 1 / -1; display: flex; align-items: center; }
+.fd-play-choice-heading .fd-context-action-bar { position: static; flex: none; }

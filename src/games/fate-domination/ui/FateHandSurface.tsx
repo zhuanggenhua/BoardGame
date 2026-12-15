@@ -2,7 +2,7 @@ import {CardInspectButton} from '../../../components/common/overlays/CardInspect
 import {CardPreview} from '../../../components/common/media/CardPreview';
 import {fateCardPreview} from '../data/cardArtwork';
 import './identityArtwork';
-import {useLayoutEffect, useRef, useState, type CSSProperties} from 'react';
+import {useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode} from 'react';
 import {motion} from 'framer-motion';
 import {OptimizedImage} from '../../../components/common/media/OptimizedImage';
 import {FATE_ATTACK_BY_ID} from '../data';
@@ -33,6 +33,7 @@ export type FateSkillCardView = {
 };
 
 interface Props {
+    playedActions?: ReactNode;
     round?: number;
     player: PlayerState;
     power: number;
@@ -87,7 +88,7 @@ interface Props {
 }
 
 /** The attack and skill hands stay separate; played cards remain direct card objects. */
-export function FateHandSurface({player, round, power, skills, canSelect, canSelectCard, onSelect, onRejectCard, onReject, onPlaySkill, canPlayAbility, getAbilityActions, getCardPower, copies, activeTriggerId, onCancelTrigger, copyChoice, handChoice, activeCardChoice, onInspect, onDismissHoverInspection, shouldSuppressFocusPreview, ridingChoice, requestedCardId, rollbackRevision = 0}: Props) {
+export function FateHandSurface({player, round, power, skills, canSelect, canSelectCard, onSelect, onRejectCard, onReject, onPlaySkill, canPlayAbility, getAbilityActions, getCardPower, copies, activeTriggerId, onCancelTrigger, copyChoice, handChoice, activeCardChoice, playedActions, onInspect, onDismissHoverInspection, shouldSuppressFocusPreview, ridingChoice, requestedCardId, rollbackRevision = 0}: Props) {
     const { t } = useTranslation('game-fate-domination');
     const interactionScope = JSON.stringify([player.id, canSelect, ridingChoice?.interactionId ?? null, ridingChoice?.round ?? null, rollbackRevision]);
     const [faceDownState, setFaceDownState] = useState<{scope: string; value: boolean}>({scope: '', value: false});
@@ -258,7 +259,9 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
                     : undefined)
             : undefined;
         const focusOnAboveBtn = aboveActions.length > 0 && active;
-        const cardAriaLabel = isCopyCandidate
+        const cardAriaLabel = activeCandidate
+            ? t('ui.hand.skillAction', { action: t('ui.hand.actions.select'), name: effectiveName })
+            : isCopyCandidate
             ? t('ui.copyChoice.selectTarget', { name: effectiveName })
             : showAboveCancel || aboveActions.length > 0
                 ? t('ui.hand.skillAction', { action: t('ui.hand.actions.inspect'), name: effectiveName })
@@ -287,6 +290,7 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
             aria-disabled={activeCardChoice ? !activeCandidate : handChoice ? true : ridingChoice ? !isRidingSource : copyChoice ? (!isCopySource && !isCopyCandidate) : (active ? false : !stagedSkill&&(!available||faceDownMode))}
             data-focus-card={focusOnAboveBtn ? undefined : `skill-${player.id}-${skill.id}`}
             data-tutorial-id={`fate-card-${skill.id}`}
+            data-context-candidate={activeCardChoice ? activeCandidate : handChoice ? false : undefined}
             data-card-zone={stagedSkill ? 'staged-skill' : active ? 'active-skill' : 'skill'}
             onPointerDown={event=>touchInspection.handlePointerDown(event,`skill-${skill.id}`,{assetPath:effectiveAsset,name:effectiveName})}
             onPointerMove={event=>touchInspection.handlePointerMove(event,`skill-${skill.id}`)}
@@ -345,7 +349,11 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
                     ? { label: t('ui.hand.temporaryBadge'), cls: '' }
                     : undefined)
             : undefined;
-        const action = isCopyCandidate
+        const action = activeCandidate
+            ? t('ui.hand.actions.select')
+            : handCandidate
+                ? t(handSelected ? 'ui.hand.actions.cancelSelection' : 'ui.hand.actions.select')
+                : isCopyCandidate
             ? t('ui.copyChoice.selectTarget', { name: definition.name })
             : ridingChoice
                 ? ridingSelected ? t('ui.hand.actions.cancelRideSelection') : t('ui.hand.actions.selectRide')
@@ -388,6 +396,7 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
                 data-focus-card={focusOnAboveBtn ? undefined : `attack-${player.id}-${card.id}`}
                 data-tutorial-id={`fate-card-${card.id}`}
                 data-card-id={card.id}
+                data-context-candidate={handChoice ? handCandidate : activeCardChoice ? activeCandidate : undefined}
                 data-card-zone={isStaged ? 'staged' : committed ? 'active' : 'hand'}
                 onPointerDown={event=>touchInspection.handlePointerDown(event,card.id,{assetPath:definition.assetPath,name:definition.name})}
                 onPointerMove={event=>touchInspection.handlePointerMove(event,card.id)}
@@ -420,6 +429,7 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
                 aria-disabled={activeCardChoice ? !activeCandidate : handChoice ? !selectable : ridingChoice ? !selectable : copyChoice ? !isCopyCandidate : !isStaged && !committed && !selectable}
             >
                 <CardPreview previewRef={fateCardPreview(definition.assetPath)} title={definition.name} className="fd-runtime-card-art" style={{width: '100%'}}/>
+                {handSelected && <span className="fd-context-selection-check" aria-hidden="true">✓</span>}
                 {adjustment}
                 {powerBadge}
                 {((player.faceDownAttackIds ?? []).includes(card.id) || (player.selectedFaceDownIds ?? []).includes(card.id)) && <span className="fd-face-down-label">{t('ui.hand.faceDown')}</span>}
@@ -454,6 +464,7 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
         >
             <section className="fd-runtime-hand-zone fd-attack-hand-zone" aria-label={t('ui.hand.attackHand')}>
                 <div className="fd-runtime-play-area" data-testid="fate-play-area">
+                    {playedActions && <div className="fd-play-choice-heading">{playedActions}</div>}
                     <div className="fd-play-summary" data-testid="fate-play-summary">
                         {playedIds.length>0 && !staged && <span>{t('ui.hand.played')} · {playedIds.length}</span>}
                         {(showSelectionMode || showPower) && <div className="fd-play-summary-heading">
@@ -461,7 +472,7 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
                             {showPower && <strong className="fd-play-power">{staged ? t('ui.hand.expectedTotalPower') : t('ui.hand.totalPower')} {power}</strong>}
                         </div>}
                     </div>
-                    <div className="fd-runtime-card-row fd-hand-parallel fd-played-cards" data-testid="fate-played-cards" data-dense={playedIds.length > 4 ? 'true' : undefined} style={{'--card-count': Math.max(1, playedIds.length)} as CSSProperties}>
+                    <div className="fd-runtime-card-row fd-hand-parallel fd-played-cards" data-testid="fate-played-cards" data-context-selection={Boolean(activeCardChoice)} data-dense={playedIds.length > 4 ? 'true' : undefined} style={{'--card-count': Math.max(1, playedIds.length)} as CSSProperties}>
                         {playedIds.map(renderPlayed)}
                     </div>
                 </div>

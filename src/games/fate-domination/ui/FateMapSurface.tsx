@@ -1,6 +1,7 @@
 import { canViewFateHiddenShinto, projectFateSkillCards } from '../domain/playerView';
 import { constrainFateTableCamera, fitFateTableCamera, focusFateTableRegion, interpolateFateTableCamera, resizeFateTableCamera } from './tableCameraLayout';
 import React from 'react';
+import { RotateCcw } from 'lucide-react';
 import { OptimizedImage } from '../../../components/common/media/OptimizedImage';
 import { CardInspectButton } from '../../../components/common/overlays/CardInspectButton';
 import { useTouchLongPress } from '../../../hooks/ui/useTouchLongPress';
@@ -188,6 +189,17 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
             requestCamera(constrainViewport(resizeFateTableCamera(livePose.current, before, nextFit)));
         }
     }, [size, defaultPose, constrainViewport, requestCamera]);
+    // 横屏的地利目标须离开右侧席位，仍在地图本体上选择。
+    const terrainLocation=terrainChoice?.locationId;
+    const terrainSlot=terrainChoice?.slots[0];
+    React.useEffect(()=>{
+        if(!terrainLocation||terrainSlot===undefined||!size.w||size.w>1023)return;
+        const slot=DEPLOYMENT_SLOTS[terrainLocation]?.[terrainSlot];
+        if(!slot)return;
+        cancelCameraTween();
+        const next=livePose.current;
+        requestCamera(constrainViewport({...next,panX:size.w*.48-slot.pawnX*next.zoom}));
+    },[terrainLocation,terrainSlot,size.w,cancelCameraTween,requestCamera,constrainViewport]);
     const project = React.useCallback((display: MapViewportState) => {
         if (overlay.current)
             overlay.current.style.transform = `translate(${display.panX}px, ${display.panY}px) scale(${display.zoom})`;
@@ -313,7 +325,7 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
             const fieldAttacks = core.battlefieldAttacks?.filter(card => card.locationId === id) ?? [];
             const freeFieldSlots = fieldAttacks.length ? fateFieldAttackSlots(core, id, legalLocations.includes(id) ? legalSlots : []) : [];
             return <React.Fragment key={id}>
-                    {terrainChoice?.locationId === id && DEPLOYMENT_SLOTS[id]?.map((slot,index) => terrainChoice.slots.includes(index) && <button key={`terrain-${index}`} type="button" className="fd-runtime-location fd-runtime-deployment-slot" data-testid={`fate-terrain-choice-${id}-${index}`} aria-label={t('ui.tokiomi.terrain',{slot:index+1})} style={{left:slot.pawnX-44,top:slot.pawnY-44,width:88,height:88}} onClick={()=>terrainChoice.onChoose(index)}/>)}
+                    {terrainChoice?.locationId === id && DEPLOYMENT_SLOTS[id]?.map((slot,index) => terrainChoice.slots.includes(index) && <button key={`terrain-${index}`} type="button" className="fd-runtime-location fd-runtime-deployment-slot fd-terrain-choice" data-testid={`fate-terrain-choice-${id}-${index}`} aria-label={t('ui.tokiomi.terrain',{slot:index+1})} style={{left:slot.pawnX-44,top:slot.pawnY-44,width:88,height:88}} onClick={()=>terrainChoice.onChoose(index)}><span aria-hidden="true">✦</span></button>)}
                     {slots && nextSlot !== null && <span aria-hidden="true" data-tutorial-id={`fate-deployment-${id}`} style={{position:'absolute',left:slots[nextSlot].x,top:slots[nextSlot].y,width:slots[nextSlot].w,height:slots[nextSlot].h}}/>}
                     {legalLocations.includes(id) && (slots && nextSlot !== null ? slots.map((slot,index) => <React.Fragment key={index}>
                         <button type="button" className={`fd-runtime-location fd-runtime-deployment-slot${canUseLocation(id,index)?'':' is-tutorial-unavailable'}`} data-tutorial-blocked={!canUseLocation(id,index)} disabled={!legalSlots.includes(index)} data-fate-destination={id} data-fate-slot={index} style={{left:slot.pawnX-44,top:slot.pawnY-44,width:88,height:88}} data-testid={index === nextSlot ? `fate-domination-location-${id}` : `fate-domination-slot-${id}-${index}`} aria-label={`部署到${core.battlefield[id].label}第${index+1}点位`} onClick={() => onLocation(id,index)}/></React.Fragment>)
@@ -461,6 +473,6 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
                 return <button key={card.id} type="button" className="fd-runtime-map-card-hit" data-fate-shinto-event={shintoEvent} style={{ left: card.x, top: card.y, width: card.w, height: card.h }} aria-label={`检视${card.name}`} onClick={() => onInspect(card.assetPath, card.name)}/>;
             })}
         </div>
-        <div className="fd-runtime-camera-controls"><span>{zoomPercent}%</span><button type="button" onClick={reset}>{t('ui.map.reset')}</button>{showLoading && <span className="fd-map-loading" role="status">{t('ui.map.loading')}</span>}</div>
+        <div className="fd-runtime-camera-controls"><button type="button" className="fd-camera-reset" onClick={reset} aria-label={t('ui.map.reset')} title={t('ui.map.reset')}><RotateCcw size={13} aria-hidden="true"/></button><span onClick={reset}>{zoomPercent}%</span>{showLoading && <span className="fd-map-loading" role="status">{t('ui.map.loading')}</span>}</div>
     </div>;
 }

@@ -1,10 +1,16 @@
 import { PlatformChip } from '../common/ui';
-import { useMemo } from 'react';
+import { Minus, Plus } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import type { TFunction } from 'i18next';
-import type { GameManifestEntry } from '../../shared/gameManifest.types';
+import type { GameManifestEntry, GameSetupStepperField } from '../../shared/gameManifest.types';
 import {
+    clampStepperSetupValue,
+    isBooleanField,
     isMultiSelectField,
     isSelectField,
+    isSetupFieldVisible,
+    isStepperField,
+    parseBooleanSetupValue,
     type GameSetupSelections,
 } from '../../shared/gameSetupOptions';
 
@@ -27,10 +33,12 @@ export function SetupOptionsFields({
     numPlayers,
     literalLabels = false,
 }: SetupOptionsFieldsProps) {
+    const setupFields = gameManifest.setupOptions;
     const setupEntries = useMemo(
-        () => Object.entries(gameManifest.setupOptions ?? {}),
-        [gameManifest.setupOptions],
+        () => Object.entries(setupFields ?? {}),
+        [setupFields],
     );
+    const [stepperDrafts, setStepperDrafts] = useState<Record<string, string>>({});
 
     if (setupEntries.length === 0) {
         return null;
@@ -62,6 +70,27 @@ export function SetupOptionsFields({
         });
     };
 
+    const updateBooleanField = (fieldKey: string, checked: boolean) => {
+        onSelectionsChange({
+            ...selections,
+            [fieldKey]: String(checked),
+        });
+    };
+
+    const updateStepperField = (fieldKey: string, field: GameSetupStepperField, nextValue: number) => {
+        const clamped = clampStepperSetupValue(field, nextValue);
+        setStepperDrafts((current) => {
+            if (!(fieldKey in current)) return current;
+            const next = { ...current };
+            delete next[fieldKey];
+            return next;
+        });
+        onSelectionsChange({
+            ...selections,
+            [fieldKey]: String(clamped),
+        });
+    };
+
     const toggleMultiSelectFieldValue = (fieldKey: string, optionValue: string) => {
         const currentRaw = selections[fieldKey];
         const current = Array.isArray(currentRaw) ? currentRaw : [];
@@ -76,9 +105,131 @@ export function SetupOptionsFields({
     };
 
     return (
-        <div className="space-y-4">
+        <div className="space-y-3">
             {setupEntries.map(([fieldKey, field]) => {
+                if (!isSetupFieldVisible(field, selections, setupFields)) {
+                    return null;
+                }
                 const fieldValue = selections[fieldKey];
+                const isConditionalChild = Boolean(field.visibleWhen);
+                const childWrapClass = isConditionalChild ? 'pl-3 ml-1 border-l-2 border-parchment-card-border/35' : '';
+
+                if (isBooleanField(field)) {
+                    const checked = parseBooleanSetupValue(fieldValue, field.default ?? false);
+                    const label = resolveSetupLabel(field.labelKey);
+                    return (
+                        <div key={fieldKey} className={`flex items-center justify-between gap-3 py-1 ${childWrapClass}`}>
+                            <span className="text-sm font-bold text-parchment-base-text">{label}</span>
+                            <button
+                                type="button"
+                                role="switch"
+                                aria-checked={checked}
+                                aria-label={label}
+                                data-testid={`setup-option-boolean-${fieldKey}`}
+                                onClick={() => updateBooleanField(fieldKey, !checked)}
+                                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors cursor-pointer ${
+                                    checked
+                                        ? 'border-[#0b0c0e] bg-[#d5ff00]'
+                                        : 'border-[#9ca3af] bg-[#e5e7eb]'
+                                }`}
+                            >
+                                <span
+                                    style={{ transform: checked ? 'translateX(22px)' : 'translateX(2px)' }}
+                                    className={`inline-block h-4 w-4 rounded-full transition-transform ${
+                                        checked
+                                            ? 'bg-[#0b0c0e]'
+                                            : 'bg-[#515860]'
+                                    }`}
+                                />
+                            </button>
+                        </div>
+                    );
+                }
+
+                if (isStepperField(field)) {
+                    const currentValue = clampStepperSetupValue(field, fieldValue);
+                    const step = field.step ?? 1;
+                    const label = resolveSetupLabel(field.labelKey);
+                    const draftText = stepperDrafts[fieldKey];
+                    const displayValue = draftText !== undefined ? draftText : String(currentValue);
+                    const canDecrease = currentValue > field.min;
+                    const canIncrease = currentValue < field.max;
+
+                    return (
+                        <div
+                            key={fieldKey}
+                            data-testid={`setup-option-stepper-${fieldKey}`}
+                            className={`flex items-center justify-between gap-3 ${childWrapClass}`}
+                        >
+                            <label
+                                htmlFor={`setup-option-stepper-input-${fieldKey}`}
+                                className="text-sm font-bold text-parchment-base-text"
+                            >
+                                {label}
+                            </label>
+                            <div className="inline-flex items-center gap-1.5">
+                                <PlatformChip
+                                    type="button"
+                                    disabled={!canDecrease}
+                                    aria-label={`${label} -`}
+                                    data-testid={`setup-option-stepper-${fieldKey}-decrease`}
+                                    onClick={() => updateStepperField(fieldKey, field, currentValue - step)}
+                                    className="inline-flex h-8 w-8 items-center justify-center rounded-[4px] border border-parchment-card-border/40 bg-parchment-card-bg text-parchment-base-text disabled:opacity-40"
+                                >
+                                    <Minus size={14} aria-hidden="true" />
+                                </PlatformChip>
+                                <input
+                                    id={`setup-option-stepper-input-${fieldKey}`}
+                                    type="text"
+                                    inputMode="numeric"
+                                    aria-label={label}
+                                    data-testid={`setup-option-stepper-${fieldKey}-input`}
+                                    value={displayValue}
+                                    onChange={(event) => {
+                                        const raw = event.target.value.replace(/[^\d]/g, '');
+                                        setStepperDrafts((current) => ({ ...current, [fieldKey]: raw }));
+                                        if (raw !== '') {
+                                            const parsed = Number(raw);
+                                            if (Number.isFinite(parsed) && parsed >= field.min && parsed <= field.max) {
+                                                onSelectionsChange({ ...selections, [fieldKey]: String(Math.floor(parsed)) });
+                                            }
+                                        }
+                                    }}
+                                    onBlur={() => {
+                                        const raw = stepperDrafts[fieldKey];
+                                        if (raw === undefined) return;
+                                        updateStepperField(fieldKey, field, raw === '' ? currentValue : Number(raw));
+                                    }}
+                                    onKeyDown={(event) => {
+                                        if (event.key === 'ArrowUp') {
+                                            event.preventDefault();
+                                            updateStepperField(fieldKey, field, currentValue + step);
+                                        } else if (event.key === 'ArrowDown') {
+                                            event.preventDefault();
+                                            updateStepperField(fieldKey, field, currentValue - step);
+                                        } else if (event.key === 'Enter') {
+                                            const raw = stepperDrafts[fieldKey];
+                                            if (raw !== undefined) {
+                                                updateStepperField(fieldKey, field, raw === '' ? currentValue : Number(raw));
+                                            }
+                                        }
+                                    }}
+                                    className="h-8 w-14 rounded-[4px] border border-parchment-card-border/40 bg-parchment-card-bg px-2 text-center text-sm font-bold text-parchment-base-text focus:outline-none focus:border-parchment-base-text"
+                                />
+                                <PlatformChip
+                                    type="button"
+                                    disabled={!canIncrease}
+                                    aria-label={`${label} +`}
+                                    data-testid={`setup-option-stepper-${fieldKey}-increase`}
+                                    onClick={() => updateStepperField(fieldKey, field, currentValue + step)}
+                                    className="inline-flex h-8 w-8 items-center justify-center rounded-[4px] border border-parchment-card-border/40 bg-parchment-card-bg text-parchment-base-text disabled:opacity-40"
+                                >
+                                    <Plus size={14} aria-hidden="true" />
+                                </PlatformChip>
+                            </div>
+                        </div>
+                    );
+                }
 
                 if (isSelectField(field)) {
                     const options = field.optionsByPlayerCount?.[numPlayers] ?? field.options ?? [];

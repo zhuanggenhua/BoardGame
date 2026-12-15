@@ -1,0 +1,92 @@
+{
+  "SherwoodForest": {
+    "sourceMaterial": "M_SherwoodForest_background",
+    "sourceBaseColor": [
+      0.8396226168,
+      0.8396226168,
+      0.8396226168,
+      1
+    ],
+    "reference": "vivo-apk-screen-29.png",
+    "method": "sRGB color matrix fitted to the original reference after homography, excluding spaces and image edges; pending exact URP Lit port",
+    "samples": 91349,
+    "inliers": 59377,
+    "medianRgbErrorBefore": 19.339,
+    "medianRgbErrorAfter": 3.156,
+    "matrix": [
+      [
+        0.6955712902019723,
+        0.22752041020450275,
+        -0.28377590049870366,
+        0,
+        0.02569778445095457
+      ],
+      [
+        -0.00734403823364852,
+        0.9855537881033102,
+        -0.4058622068301563,
+        0,
+        0.040143123338306025
+      ],
+      [
+        0.002882891371472575,
+        0.1841150245313317,
+        0.37176153526777506,
+        0,
+        0.04639919575990589
+      ],
+      [
+        0,
+        0,
+        0,
+        1,
+        0
+      ]
+    ]
+  },
+  "Sarpedon": {
+    "sourceMaterial": "M_Sarpedon_base",
+    "sourceBaseColor": [
+      0.8396226168,
+      0.8396226168,
+      0.8396226168,
+      1
+    ],
+    "reference": "vivo-apk-screen-36.png",
+    "method": "sRGB color matrix fitted to the original reference after homography, excluding spaces and image edges; pending exact URP Lit port",
+    "samples": 65129,
+    "inliers": 42334,
+    "medianRgbErrorBefore": 33.764,
+    "medianRgbErrorAfter": 9.393,
+    "matrix": [
+      [
+        0.7279930578200193,
+        -0.03541602563964885,
+        0.000843243663444012,
+        0,
+        0.025471961338459977
+      ],
+      [
+        -0.05165119307164902,
+        0.4197425815028704,
+        0.38450323639386735,
+        0,
+        0.0358742120863621
+      ],
+      [
+        -0.07611335730006163,
+        -0.4447374268805867,
+        1.2887725616704817,
+        0,
+        0.04770915326690351
+      ],
+      [
+        0,
+        0,
+        0,
+        1,
+        0
+      ]
+    ]
+  }
+}

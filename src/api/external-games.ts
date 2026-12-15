@@ -44,8 +44,22 @@ export const deleteReviewedGame = (token: string, gameId: string) =>
 export type ExternalRoomIdentity = { token?: string | null; guestKey?: string };
 export const createExternalRoom = (identity: ExternalRoomIdentity, data: { gameId: string; capacity?: number; expectedEntry: string; settings: ExternalRoomSettings; roomName?: string; password?: string }) =>
     request<ExternalRoomView>('/external-rooms', { ...identity, method: 'POST', data });
-export const joinExternalRoom = (identity: ExternalRoomIdentity, roomId: string, password?: string) =>
-    request<ExternalRoomView>(`/external-rooms/${id(roomId)}/join`, { ...identity, method: 'POST', ...(password ? { data: { password } } : {}) });
+export const joinExternalRoom = (
+    identity: ExternalRoomIdentity,
+    roomId: string,
+    options?: string | { password?: string; inviteToken?: string },
+) => {
+    const payload = typeof options === 'string'
+        ? { password: options }
+        : options && (options.password !== undefined || options.inviteToken !== undefined)
+            ? options
+            : undefined;
+    return request<ExternalRoomView>(`/external-rooms/${id(roomId)}/join`, {
+        ...identity,
+        method: 'POST',
+        ...(payload ? { data: payload } : {}),
+    });
+};
 export const readExternalRoom = (identity: ExternalRoomIdentity, roomId: string) =>
     request<ExternalRoomView>(`/external-rooms/${id(roomId)}`, identity);
 export const getExternalRoomEntry = (roomId: string) =>

@@ -2797,9 +2797,18 @@
     "thumbnails/compressed/cover": {
       "variants": {
         "webp": {
-          "sha256": "cdd4622798e0498832312424a4d67e8fb1361219b547bdcbcc524e9a0ddc7748",
-          "bytes": 68462,
+          "sha256": "0f4419f97555109f9389095e37038b466821f09b801c11d10e1f7a63d6a30ca9",
+          "bytes": 52888,
           "mime": "image/webp"
+        }
+      }
+    },
+    "thumbnails/cover": {
+      "variants": {
+        "jpg": {
+          "sha256": "e1cea24a9690f92728b0f2b1d29bb2029e9d5c3449275f32860f56f5f468d65b",
+          "bytes": 318139,
+          "mime": "image/jpeg"
         }
       }
     },

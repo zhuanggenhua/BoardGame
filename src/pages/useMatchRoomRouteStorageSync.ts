@@ -5,6 +5,7 @@ import {
     readStoredMatchCredentials,
     type StoredMatchCredentials,
 } from '../hooks/match/useMatchStatus';
+import { ROOM_INVITE_QUERY_PARAM, isValidRoomInviteToken } from '../shared/roomInvite';
 import { resolveMatchRoomRouteIdentity } from './matchRouteIdentity';
 
 export function useMatchRoomRouteStorageSync(args: {
@@ -29,7 +30,9 @@ export function useMatchRoomRouteStorageSync(args: {
     }, []);
 
     const urlPlayerID = searchParams.get('playerID');
-    const shouldAutoJoin = searchParams.get('join') === 'true';
+    const rawInviteToken = searchParams.get(ROOM_INVITE_QUERY_PARAM);
+    const inviteToken = isValidRoomInviteToken(rawInviteToken) ? rawInviteToken : undefined;
+    const shouldAutoJoin = searchParams.get('join') === 'true' || Boolean(inviteToken);
     const spectateParam = searchParams.get('spectate');
 
     const storedMatchCreds = useMemo<StoredMatchCredentials | null>(() => {
@@ -92,14 +95,14 @@ export function useMatchRoomRouteStorageSync(args: {
         if (spectateParam === '1' || spectateParam === 'true') return;
         if (!gameId || !matchId) return;
         if (!storedPlayerID) return;
-        if (urlPlayerID === storedPlayerID) return;
+        if (urlPlayerID === storedPlayerID && !inviteToken) return;
         navigate(`/play/${gameId}/match/${matchId}?playerID=${storedPlayerID}`, { replace: true });
-    }, [gameId, isTutorialRoute, matchId, navigate, spectateParam, storedPlayerID, urlPlayerID]);
+    }, [gameId, inviteToken, isTutorialRoute, matchId, navigate, spectateParam, storedPlayerID, urlPlayerID]);
 
     return {
         urlPlayerID,
+        inviteToken,
         shouldAutoJoin,
-        spectateParam,
         storedMatchCreds,
         storedPlayerID,
         localStorageTick,

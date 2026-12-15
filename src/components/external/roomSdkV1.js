@@ -1,12 +1,22 @@
 (function () {
 const ROOM_PROTOCOL_VERSION = 1;
-const ROOM_SDK_RELEASE = '1.1.0';
+const ROOM_SDK_RELEASE = '1.2.0';
 const ROOM_CONNECT_MESSAGE = 'boardgame:room-connect';
 const MAX_SIGNAL_LENGTH = 65_536;
+const MAX_INVITE_URL_LENGTH = 2048;
 
 const isId = value => typeof value === 'string' && value.length > 0 && value.length <= 128;
 const isSignal = (kind, value) => (kind === 'offer' || kind === 'answer')
     && typeof value === 'string' && value.length > 0 && value.length <= MAX_SIGNAL_LENGTH;
+const isInviteUrl = value => {
+    if (typeof value !== 'string' || value.length === 0 || value.length > MAX_INVITE_URL_LENGTH) return false;
+    try {
+        const parsed = new URL(value);
+        return ['http:', 'https:'].includes(parsed.protocol);
+    } catch {
+        return false;
+    }
+};
 
 function toRoom(value) {
     if (!value || !isId(value.roomId) || !isId(value.seatId) || !isId(value.hostSeatId)
@@ -23,8 +33,17 @@ function toRoom(value) {
     if (!seats.has(value.seatId) || !seats.has(value.hostSeatId)) return null;
     const capacity = Number.isInteger(value.capacity) && value.capacity >= players.length && value.capacity <= 32
         ? value.capacity : undefined;
+    const inviteUrl = isInviteUrl(value.inviteUrl) ? value.inviteUrl : undefined;
     const settings = Object.freeze({ ...value.settings });
-    return Object.freeze({ roomId: value.roomId, seatId: value.seatId, hostSeatId: value.hostSeatId, players: Object.freeze(players), capacity, settings });
+    return Object.freeze({
+        roomId: value.roomId,
+        seatId: value.seatId,
+        hostSeatId: value.hostSeatId,
+        players: Object.freeze(players),
+        capacity,
+        ...(inviteUrl ? { inviteUrl } : {}),
+        settings,
+    });
 }
 
 function createBoardGameRoomClient({ platformOrigin, timeoutMs = 5000, onRoom, onSignal, onStart, onClose } = {}) {
@@ -84,6 +103,14 @@ function createBoardGameRoomClient({ platformOrigin, timeoutMs = 5000, onRoom, o
             if (data.ok) request.resolve(); else request.reject(new Error(typeof data.message === 'string' ? data.message : '提交失败'));
             return;
         }
+        if (data.type === 'copy-invite-response' && pending.has(data.requestId)) {
+            const request = pending.get(data.requestId);
+            pending.delete(data.requestId);
+            clearTimeout(request.timer);
+            if (data.ok && isInviteUrl(data.inviteUrl)) request.resolve({ inviteUrl: data.inviteUrl });
+            else request.reject(new Error(typeof data.message === 'string' ? data.message : '复制邀请链接失败'));
+            return;
+        }
         if (data.type === 'start') onStart?.(room);
         if (data.type === 'signal' && data.fromSeatId !== room.seatId && room.players.some(player => player.seatId === data.fromSeatId)
             && isSignal(data.kind, data.value)) {
@@ -119,6 +146,18 @@ function createBoardGameRoomClient({ platformOrigin, timeoutMs = 5000, onRoom, o
                 const timer = setTimeout(() => { pending.delete(requestId); reject(new Error('提交结果超时')); }, 10000);
                 pending.set(requestId, { resolve, reject, timer });
                 try { send('result', { requestId, results }); } catch (error) { clearTimeout(timer); pending.delete(requestId); reject(error); }
+            });
+        },
+        getInviteUrl() {
+            return room?.inviteUrl ?? null;
+        },
+        copyInviteLink() {
+            if (!room || closed) return Promise.reject(new Error('房间连接尚未就绪或已关闭'));
+            const requestId = String(++nextRequest);
+            return new Promise((resolve, reject) => {
+                const timer = setTimeout(() => { pending.delete(requestId); reject(new Error('复制邀请链接超时')); }, 5000);
+                pending.set(requestId, { resolve, reject, timer });
+                try { send('copy-invite', { requestId }); } catch (error) { clearTimeout(timer); pending.delete(requestId); reject(error); }
             });
         },
         close() {

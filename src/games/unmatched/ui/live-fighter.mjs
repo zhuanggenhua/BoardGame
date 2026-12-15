@@ -1,7 +1,10 @@
 let presentationPaused = false;
 export function setLiveFightersPaused(value) { presentationPaused = Boolean(value); }
-import { playbackSpeed } from './runtime-settings.mjs';
-import { loadAssetFromCandidates } from '../../../core/AssetLoader';
+import { playbackSpeed, runtimeSettings } from './runtime-settings.mjs';
+import { createCharacterOutline, setCharacterOutlineSide } from './character-outline.mjs';
+import { applySidekickFresnel } from './sidekick-fresnel.mjs';
+import sidekickFresnel from '../data/sidekick-fresnel.json';
+import { getOptimizedImageUrls, loadAssetFromCandidates } from '../../../core/AssetLoader';
 // 原包角色网格和 Unity 采样动作。随从的原网格是带角色图案的立体筹码。
 const instances = new Map();
 const sampledHeroes = new Set([
@@ -41,7 +44,7 @@ function mount(instance) {
 
 function disposeAsset(asset) {
   asset?.scene.traverse(object => {
-    object.geometry?.dispose();
+    if (!object.userData.unmatchedOutline) object.geometry?.dispose();
     for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
       if (!material) continue;
       for (const value of Object.values(material)) if (value?.isTexture) value.dispose();
@@ -68,6 +71,19 @@ async function initialize(instance) {
   const asset = await loadAssetFromCandidates(models.get(instance.fighterKey), url => loader.loadAsync(url));
   if (instance.disposed) { disposeAsset(asset); return; }
   instance.asset = asset;
+  if (sidekicks.has(instance.fighterKey)) {
+    const source = sidekickFresnel[instance.fighterKey];
+    const textureLoader = new THREE.TextureLoader();
+    const mask = await loadAssetFromCandidates(getOptimizedImageUrls(source.mask).webp, url => textureLoader.loadAsync(url));
+    if (instance.disposed) { mask.dispose(); return; }
+    instance.fresnelMask = mask;
+    asset.scene.traverse(object => {
+      if (!object.isMesh || object.name !== 'SidekickMesh') return;
+      for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
+        applySidekickFresnel(THREE, material, mask, source);
+      }
+    });
+  }
   if (sampledHeroes.has(instance.fighterKey) && !asset.animations.length)
     throw new Error(`${instance.fighterKey} 模型缺少待机动画`);
   const renderer = new THREE.WebGLRenderer({
@@ -96,10 +112,18 @@ async function initialize(instance) {
   lamp.position.set(-2, 3, -3); scene.add(lamp); scene.add(asset.scene);
   // 原始 prefab 包含粒子与 UI 几何，只显示角色和装备的蒙皮网格。
   const extraMeshes = [];
+  const skinnedMeshes = [];
   asset.scene.traverse(object => {
     if (object.isMesh && (sidekicks.has(instance.fighterKey) ? object.name !== 'SidekickMesh' : !object.isSkinnedMesh)) extraMeshes.push(object);
+    if (object.isSkinnedMesh && sampledHeroes.has(instance.fighterKey)) skinnedMeshes.push(object);
   });
   for (const object of extraMeshes) object.removeFromParent();
+  instance.outlines = skinnedMeshes.map(mesh => {
+    const outline = createCharacterOutline(THREE, mesh, instance.isAlly);
+    mesh.parent.add(outline);
+    return outline;
+  });
+  syncFighterOutline(instance);
   const mixer = asset.animations.length ? new THREE.AnimationMixer(asset.scene) : null;
   if (mixer && !combatHeroes.has(instance.fighterKey)) { mixer.clipAction(asset.animations[0]).play(); mixer.update(0.01); }
   if (mixer && combatHeroes.has(instance.fighterKey)) {
@@ -131,21 +155,36 @@ async function initialize(instance) {
   mount(instance);
 }
 
-export function attachLiveFighter(id, fighterKey, element, fallback, combat = false) {
+function syncFighterOutline(instance) {
+  for (const outline of instance.outlines ?? []) {
+    setCharacterOutlineSide(outline, instance.isAlly);
+    outline.visible = Boolean(runtimeSettings().fighterBorderHighlights);
+  }
+}
+
+export function refreshLiveFighterOutlines() {
+  for (const instance of instances.values()) {
+    syncFighterOutline(instance);
+    instance.render?.();
+  }
+}
+
+export function attachLiveFighter(id, fighterKey, element, fallback, combat = false, isAlly = true) {
   if (!hasLiveFighterModel(fighterKey)) return;
   let instance = instances.get(id);
   if (instance && instance.fighterKey !== fighterKey) {
     releaseInstance(instance); instances.delete(id); instance = null;
   }
   if (!instance) {
-    instance = { mount: element, fallback, fighterKey, combat, disposed: false };
+    instance = { mount: element, fallback, fighterKey, combat, isAlly, disposed: false };
     instances.set(id, instance);
     instance.ready = initialize(instance).catch(error => {
       releaseInstance(instance);
       console.error(`${fighterKey} 实时模型加载失败`, error);
     });
   } else {
-    instance.mount = element; instance.fallback = fallback; instance.combat = combat;
+    instance.mount = element; instance.fallback = fallback; instance.combat = combat; instance.isAlly = isAlly;
+    syncFighterOutline(instance);
     syncCombatPose(instance); mount(instance);
   }
 }
@@ -179,6 +218,7 @@ function releaseInstance(instance) {
   instance.disposed = true;
   instance.renderer?.setAnimationLoop(null);
   instance.mixer?.stopAllAction();
+  instance.fresnelMask?.dispose();
   disposeAsset(instance.asset);
   instance.renderer?.dispose();
   instance.renderer?.forceContextLoss();

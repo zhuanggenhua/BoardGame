@@ -1,7 +1,7 @@
 import { executeFateRinGem, reduceFateRinGem } from './rinGem';
 import { afterFateLocationResolved, fateResidualDeploymentRewards, isFateFieldAttack, fateBattlefieldSkillIds } from './battlefieldAttacks';
-import { canPayFateMana, changeFateMana, hasInfiniteFateMana } from './mana';
-import { BLACK_MUD_SOURCE } from './blackMudChoice';
+import { changeFateMana, hasInfiniteFateMana } from './mana';
+import { BLACK_MUD_SOURCE, blackMudError } from './blackMudChoice';
 import { activateFateArtOfDeath, recordHeavenDressPresence } from './masterState';
 import { prepareFatePostBattleEvents } from './postBattleChoice';
 import { resolveFateAbilitySource, fateAbilityUsageKey } from './abilitySource';
@@ -115,6 +115,11 @@ export function execute(state: MatchState<FateDominationCore>, command: FateDomi
                 ? [pass] : [...fatePreBattleDefeatEvents(core, meta), pass];
         }
         case 'PLAY_SKILL': {
+            if (command.payload.skillId === BLACK_MUD_SOURCE) {
+                return blackMudError(core, command.playerId) ? [] : [
+                    { type: 'FATE_BLACK_MUD_RESOLVED', payload: { playerId: command.playerId, use: true }, ...meta },
+                ];
+            }
             if(command.payload.playMercury) return [{type:'FATE_MERCURY_PLAYED',payload:{playerId:command.playerId,cardId:command.payload.skillId,manaSpent:hasInfiniteFateMana(core.players[command.playerId])?0:core.players[command.playerId].tokiomiGemActive?1:2},...meta}];
             const skill = resolveFateAbilitySource(core.players[command.playerId],command.payload.skillId, normalizeFateRuleState(core.ruleState).copies)!.skill;
             const definition = resolveFatePlayerAbility(core,command.playerId,skill.id);
@@ -252,9 +257,6 @@ export function execute(state: MatchState<FateDominationCore>, command: FateDomi
         case 'ADVANCE_PHASE': {
             const events: FateDominationEvent[] = [];
             const preparing = core.players[command.playerId];
-            if (core.phase === 'preparation' && preparing.masterId === 'm_sakura' && preparing.blackMudActive && !preparing.corruptedGrailActive && !preparing.usedAbilityIds.includes(BLACK_MUD_SOURCE)) {
-                return [{ type: 'FATE_BLACK_MUD_REQUESTED', payload: { playerId: preparing.id, round: core.round, frameId: `${BLACK_MUD_SOURCE}:${core.round}:${preparing.id}:${state.sys.eventStream.nextId}`, canPay: canPayFateMana(preparing, 2) }, ...meta }];
-            }
             if (core.phase === 'preparation' && preparing.collapseActive && !(core.phaseCompletedPlayerIds ?? []).includes(command.playerId)) {
                 const hand = preparing.hand.map(card => ({ id: card.id, definition: resolveFateAttack(preparing, card.id)?.definition }));
                 const servant = FATE_SERVANT_BY_ID[preparing.servantId];
@@ -531,14 +533,14 @@ export function reduce(state: FateDominationCore, event: FateDominationEvent): F
         case 'FATE_POST_BATTLE_STARTED':
             if(!state.battleResolution)throw new Error('Post-battle choice requires an active battle resolution');
             return {...state,battleResolution:{...state.battleResolution,step:'after-battle'}};
-        case 'FATE_ART_OF_DEATH_REQUESTED': {
-            const player = state.players[event.payload.playerId];
-            return { ...state, players: { ...state.players, [player.id]: { ...player, deploymentSlot: null, secondaryDeploymentSlot: undefined } } };
-        }
+        case 'FATE_ART_OF_DEATH_REQUESTED':
+            return state;
         case 'FATE_ART_OF_DEATH_RESOLVED': {
             const { playerId, skillId, choice, amount } = event.payload;
             const player = state.players[playerId];
             return { ...state, players: { ...state.players, [playerId]: { ...player,
+                deploymentSlot: null,
+                secondaryDeploymentSlot: undefined,
                 activeSkills: player.activeSkills.filter(id => id !== skillId),
                 ...changeFateMana(player, choice === 'mana' ? amount : 0),
                 victoryPoints: player.victoryPoints + (choice === 'score' ? amount : 0),

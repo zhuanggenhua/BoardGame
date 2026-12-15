@@ -21,8 +21,8 @@ export class ExternalRoomsController {
 
     @Post(':id/join')
     join(@CurrentUser() user: { userId: string } | null, @Headers('x-external-room-guest') guest: string | undefined,
-        @Param('id') roomId: string, @Body() body: { native?: boolean; password?: unknown } | undefined) {
-        return this.rooms.join(roomId, roomOwner(user, guest), body?.native === true, body?.password);
+        @Param('id') roomId: string, @Body() body: { native?: boolean; password?: unknown; inviteToken?: unknown } | undefined) {
+        return this.rooms.join(roomId, roomOwner(user, guest), body?.native === true, body?.password, body?.inviteToken);
     }
 
     @Get(':id/entry')

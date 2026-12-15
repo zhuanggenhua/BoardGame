@@ -38,6 +38,7 @@ export interface CreateMatchResult {
     matchID: string;
     ownerPlayerID?: string;
     ownerCredentials?: string;
+    inviteToken?: string;
 }
 
 export interface JoinMatchOptions {
@@ -49,6 +50,7 @@ export interface JoinMatchOptions {
 export interface JoinMatchResult {
     playerCredentials: string;
     playerID?: string;
+    inviteToken?: string;
 }
 
 export interface LeaveMatchOptions {
@@ -266,7 +268,7 @@ export async function claimSeat(
     matchID: string,
     playerID: string,
     options: { token?: string; guestId?: string; playerName?: string },
-): Promise<{ playerCredentials: string }> {
+): Promise<{ playerCredentials: string; inviteToken?: string }> {
     const url = `${baseUrl()}/games/${gameName}/${matchID}/claim-seat`;
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (options.token) {
@@ -289,7 +291,22 @@ export async function claimSeat(
         const text = await response.text().catch(() => '');
         throw buildApiError(response.status, text, response.statusText);
     }
-    return response.json() as Promise<{ playerCredentials: string }>;
+    return response.json() as Promise<{ playerCredentials: string; inviteToken?: string }>;
+}
+
+/**
+ * 房内已入座玩家获取免密邀请凭证
+ */
+export async function getMatchInviteToken(
+    gameName: string,
+    matchID: string,
+    options: { playerID: string; credentials: string },
+): Promise<{ inviteToken: string }> {
+    const url = `${baseUrl()}/games/${gameName}/${matchID}/invite-token`;
+    return apiPost<{ inviteToken: string }>(url, {
+        playerID: options.playerID,
+        credentials: options.credentials,
+    });
 }
 
 
@@ -312,6 +329,7 @@ export async function playAgain(
             'ownerType',
             'guestId',
             'password',
+            'inviteToken',
             'firstPlayerId',
             'turnOrder',
         ].includes(key)),

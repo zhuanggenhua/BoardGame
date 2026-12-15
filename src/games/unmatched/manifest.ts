@@ -1,7 +1,7 @@
 import type { GameManifestEntry } from '../manifest.types';
 
 const manifest: GameManifestEntry = {
-    id: 'unmatched', type: 'game', enabled: true,
+    id: 'unmatched', type: 'game', enabled: true, statusTag: 'under_construction',
     titleKey: 'games.unmatched.title', descriptionKey: 'games.unmatched.description',
     category: 'wargame', playersKey: 'games.unmatched.players', icon: '⚔️',
     thumbnailPath: 'unmatched/thumbnails/cover', allowLocalMode: true, standaloneHome: true,

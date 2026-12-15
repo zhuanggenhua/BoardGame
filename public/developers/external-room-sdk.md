@@ -47,7 +47,9 @@
 - `createClient({ platformOrigin, onRoom, onStart, onSignal, onClose })` 创建连接。回调按游戏需要传入，`platformOrigin` 使用平台注入的值。
 - `client.ready` 在收到第一份房间数据时完成，连接失败时拒绝。后续变化通过 `onRoom(room)` 通知，`client.room` 可读取最新快照。
 - `client.setReady(true)` 报告已准备，传入 `false` 取消准备。收到 `onStart(room)` 后进入游戏对局。通过 `onClose(reason)` 接收连接关闭原因。
-- 房间快照包含 `roomId`、本机 `seatId`、`hostSeatId`、`capacity`、`settings` 和 `players`。每名玩家有 `seatId`、`displayName` 和 `ready`。
+- 房间快照包含 `roomId`、本机 `seatId`、`hostSeatId`、`capacity`、`settings`、`players`，以及（1.2.0 起）带免密邀请凭证的 `inviteUrl`。每名玩家有 `seatId`、`displayName` 和 `ready`。
+- `client.getInviteUrl()`（1.2.0 起）同步返回当前房间的免密直连邀请链接，尚未就绪或旧版平台不可用时返回 `null`。
+- `client.copyInviteLink()`（1.2.0 起）请求平台将免密邀请链接复制到系统剪贴板，成功后返回 `{ inviteUrl }`。适合在游戏等待界面里放一个「一键邀请好友」按钮，无需 iframe 单独申请剪贴板权限。
 
 游戏在房间尚未坐满时就会加载。可以直接显示游戏的等待界面，并用 `players.length` 和 `capacity` 显示人数。需要齐员才能建立连接的游戏可以等到两者相等再开始连接。成员变化时平台可能重新载入游戏，接入代码应从收到的房间快照恢复等待状态。同一份名单的就绪状态变化不会重载游戏。
 
@@ -80,7 +82,26 @@ if (client.room.seatId === client.room.hostSeatId && typeof client.reportResults
 
 结果由游戏客户端上报，平台不能独立验证第三方游戏的胜负和分数；它适合社区展示，不应作为防作弊或奖励发放的唯一依据。更新兼容版 SDK 后，已接入游戏下次进入房间自动加载新版本，无需重新分发 SDK 压缩包；游戏要使用新能力，仍需开发者在游戏的结算逻辑中调用它。
 
+## 一键分享邀请链接
+
+从托管 SDK 1.2.0 起，平台为每个房间签发独立的免密邀请凭证，并在房间快照中提供 `room.inviteUrl`。好友点击该链接后可直接加入对应房间，无需搜索房间或重复输入密码（即使房间设置了密码）；房间关闭或销毁后链接自动失效。
+
+```js
+if (typeof client.copyInviteLink === 'function') {
+  const { inviteUrl } = await client.copyInviteLink();
+  console.log('已复制邀请链接:', inviteUrl);
+} else {
+  const inviteUrl = client.getInviteUrl?.() ?? client.room?.inviteUrl;
+}
+```
+
+游戏在等待开局时可放置自定义分享按钮并调用 `client.copyInviteLink()`，由易桌游宿主负责写入系统剪贴板并给出反馈。调用前请检查方法是否存在以兼容旧版平台。
+
 ## 版本记录
+
+#### 1.2.0
+
+- 新增免密直连邀请链接：`room.inviteUrl`、`client.getInviteUrl()` 与 `client.copyInviteLink()`。
 
 #### 1.1.0
 

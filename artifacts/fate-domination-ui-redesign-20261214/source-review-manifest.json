@@ -1,0 +1,49 @@
+{
+  "purpose": "user-requested-source-review",
+  "userRequest": "命运支配按超大特写卡面与真实空位落位重做的 PC 端（1280×720）高保真设计稿",
+  "productAcceptance": "not-claimed",
+  "media": [
+    {
+      "file": "01-设计稿-先手圣晶石真实空位与樱双状态.png",
+      "source": "01-设计稿-先手圣晶石真实空位与樱双状态.png",
+      "description": "先手圣晶石真实空位与樱双状态",
+      "sha256": "b278a098ef20599260b6b817ead3de0c9ccaec07ddce522f8e0a282653639dad"
+    },
+    {
+      "file": "02-设计稿-凛宝石超大特写与极简触发.png",
+      "source": "02-设计稿-凛宝石超大特写与极简触发.png",
+      "description": "凛宝石超大特写与极简触发",
+      "sha256": "4b04d42e46dc58acdbc27c8843c9a73aaa06605359e6e92f77ea23e053ea1e20"
+    },
+    {
+      "file": "03-设计稿-时臣四件共享道具超大卡面陈列.png",
+      "source": "03-设计稿-时臣四件共享道具超大卡面陈列.png",
+      "description": "时臣四件共享道具超大卡面陈列",
+      "sha256": "e396f808c0bab0fd9c2f3ddb0d259dc0bdabda29ee342cf8eaa4f6a99a6746ac"
+    },
+    {
+      "file": "04-设计稿-魔导书全屏暗幕大卡选牌.png",
+      "source": "04-设计稿-魔导书全屏暗幕大卡选牌.png",
+      "description": "魔导书全屏暗幕大卡选牌",
+      "sha256": "8b4cb9b1087199d72c2ed04be35c537b738f0bb00b054f7a0ff94aee91e13e3e"
+    },
+    {
+      "file": "05-设计稿-切嗣四倍速轻光带操作条.png",
+      "source": "05-设计稿-切嗣四倍速轻光带操作条.png",
+      "description": "切嗣四倍速轻光带操作条",
+      "sha256": "da8902508fecf36c3889776f00f26859f94fec80641dd359fe55f5fc638a9d74"
+    },
+    {
+      "file": "06-设计稿-脏砚创造者超大特写与魔力刻度.png",
+      "source": "06-设计稿-脏砚创造者超大特写与魔力刻度.png",
+      "description": "脏砚创造者超大特写与魔力刻度",
+      "sha256": "0b80cf46ecec76978426378f22e121b25ad8d96db0930ce9b64a28b7579fb39f"
+    },
+    {
+      "file": "07-设计稿-樱黑泥超大特写与极简决策.png",
+      "source": "07-设计稿-樱黑泥超大特写与极简决策.png",
+      "description": "樱黑泥超大特写与极简决策",
+      "sha256": "113ed6ae7f847afbbdf9b9248429ff46d5ad079a15bb2ab811a429f8e4add2ae"
+    }
+  ]
+}

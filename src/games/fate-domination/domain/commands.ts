@@ -1,7 +1,8 @@
+import { BLACK_MUD_SOURCE, blackMudError } from './blackMudChoice';
 import { fateKireiForm, resolveFateAbilitySource, fateAbilityUsageKey } from './abilitySource';
 import { canPayFateMana } from './mana';
 import { legalFateDeploymentSlots, fateKaynethDeployment } from './deployment';
-import { fateIdentityTaken, getFateIdentityCapacityError, resolveAvailableFateIdentities } from './setup';
+import { fateIdentityTaken, getFateIdentityCapacityError, isFateIdentityInPlayerDraftPool, resolveAvailableFateIdentities } from './setup';
 import { fateLateClimax, fateNoblePhantasmsForbidden, fateSituationClosesLocation } from './environmentRules';
 import type { MatchState, ValidationResult } from '../../../engine/types';
 import { FATE_ATTACK_BY_ID, FATE_MASTERS, FATE_SERVANT_BY_ID } from '../data';
@@ -64,14 +65,17 @@ export function validate(state: MatchState<FateDominationCore>, command: FateDom
             if ((core.phaseCompletedPlayerIds ?? []).includes(command.playerId)
                 || (core.initialAttackHandDealtPlayerIds ?? []).includes(command.playerId)
                 || (core.players[command.playerId]?.hand?.length ?? 0) > 0) return fail('identityLocked');
-            return FATE_MASTERS.some((master) => master.id === command.payload.masterId)
-                ? ok() : fail('unknownMaster');
+            if (!FATE_MASTERS.some((master) => master.id === command.payload.masterId)) return fail('unknownMaster');
+            return isFateIdentityInPlayerDraftPool(core, command.playerId, 'masterId', command.payload.masterId)
+                ? ok() : fail('masterNotInDraftPool');
         case 'SELECT_SERVANT':
             if (core.round !== 1 || core.phase !== 'preparation') return fail('identityLocked');
             if ((core.phaseCompletedPlayerIds ?? []).includes(command.playerId)
                 || (core.initialAttackHandDealtPlayerIds ?? []).includes(command.playerId)
                 || (core.players[command.playerId]?.hand?.length ?? 0) > 0) return fail('identityLocked');
-            return FATE_SERVANT_BY_ID[command.payload.servantId] ? ok() : fail('unknownServant');
+            if (!FATE_SERVANT_BY_ID[command.payload.servantId]) return fail('unknownServant');
+            return isFateIdentityInPlayerDraftPool(core, command.playerId, 'servantId', command.payload.servantId)
+                ? ok() : fail('servantNotInDraftPool');
         case 'DEPLOY_MASTER': {
             if (fateSituationClosesLocation(core.situation, command.payload.locationId)) return fail('cannotEnterLocation');
             if (command.payload.locationId === 'recon') return fail('cannotDeployToRecon');
@@ -104,6 +108,10 @@ export function validate(state: MatchState<FateDominationCore>, command: FateDom
             return ok();
         }
         case 'PLAY_SKILL': {
+            if (command.payload.skillId === BLACK_MUD_SOURCE) {
+                const error = blackMudError(core, command.playerId);
+                return error ? fail(error) : ok();
+            }
             if (core.battleResolution) return fail('battleAlreadyResolving');
             if (core.phase !== 'outpost' && core.phase !== 'action' && core.phase !== 'battle') return fail('wrongPhase');
             // 战斗阶段能力在全员完成战斗操作、开始战力结算前都可发动。

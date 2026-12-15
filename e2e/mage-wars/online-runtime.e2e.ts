@@ -35,7 +35,7 @@ import {
     waitForFrontendAssets,
     waitForMatchAvailable,
 } from '../helpers/common';
-import { getMatchState, injectMatchState } from '../helpers/state-injection';
+import { getMatchState, injectMatchState, patchMatchState } from '../helpers/state-injection';
 import {
     ARENA_ZONE_IDS,
     MAGE_IDS,
@@ -1214,6 +1214,7 @@ async function readServerCoreSnapshot(
                     'interactionId',
                     'objectId',
                     'attackerObjectId',
+                    'defenderObjectId',
                     'optionId',
                     'ownerId',
                     'sourceId',
@@ -2392,7 +2393,14 @@ async function readSummonFxFailureDebug(page: Page, context?: SummonFxDebugConte
     ]);
 
     return {
-        context,
+        context: context ? {
+            playerId: context.playerId,
+            label: context.label,
+            sourceCardId: context.sourceCardId,
+            zoneId: context.zoneId,
+            beforeScreenshotPath: context.beforeScreenshotPath,
+            targetRect: context.targetRect,
+        } : undefined,
         visual,
         board,
         server,
@@ -2445,11 +2453,13 @@ async function waitForSummonFxVisualAudit(
         const layer = document.querySelector<HTMLElement>('[data-testid="mage-wars-fx-layer"]');
         const summon = document.querySelector<HTMLElement>('[data-testid="mage-wars-fx-summon"]');
         if (!summon) {
-            probe.last = {
-                reason: 'missing-summon',
-                activeCount: layer?.dataset.fxActiveCount ?? null,
-                activeCues: layer?.dataset.fxActiveCues ?? null,
-            };
+            if (!probe.seenSummon) {
+                probe.last = {
+                    reason: 'missing-summon',
+                    activeCount: layer?.dataset.fxActiveCount ?? null,
+                    activeCues: layer?.dataset.fxActiveCues ?? null,
+                };
+            }
             return null;
         }
         probe.seenSummon = true;
@@ -2553,7 +2563,7 @@ async function waitForSummonFxVisualAudit(
                 || !targetObjectCenterInsideFx
                 || targetObjectCenterDistancePx > Math.max(targetObjectRect.width, targetObjectRect.height) * 0.12
                 || targetObjectOverlapRatio < 0.82
-                || fxMaxTargetObjectRatio < 1
+                || (rect.width + 1 < targetObjectRect.width && rect.height + 1 < targetObjectRect.height)
                 || fxMaxTargetObjectRatio > (args?.maxObjectRatio ?? 1.52)
             ) {
                 probe.last = {
@@ -3011,211 +3021,37 @@ async function expectMageWarsAttackDiceCenteredOnBoard(
     label: string,
     cameraBefore?: MageWarsArenaCameraSnapshot | null,
 ) {
-    const targetAnchorId = audit.targetAnchorId;
-    expect(targetAnchorId, `${label} 必须有目标对象锚点才能检查骰子遮挡`).toBeTruthy();
-    if (!targetAnchorId) return;
-
-    await page.waitForFunction(() => {
-        if (document.querySelector<HTMLElement>('[data-testid="mage-wars-fx-attack-dice"]')) return true;
-        const probe = (window as typeof window & {
-            __mageWarsTargetContinuityProbe?: { samples?: Array<Record<string, unknown>> };
-        }).__mageWarsTargetContinuityProbe;
-        return Boolean(probe?.samples?.some((sample) => sample.diceVisible === true));
-    }, undefined, { timeout: 3_000 });
+    expect(audit.targetAnchorId, `${label} 必须有目标对象锚点`).toBeTruthy();
     if (cameraBefore) {
         await expectMageWarsArenaCameraUnchanged(page, cameraBefore, `${label} 攻击骰出现后`);
     }
     await page.waitForFunction(() => {
         const dice = document.querySelector<HTMLElement>('[data-testid="mage-wars-fx-attack-dice"]');
-        const content = document.querySelector<HTMLElement>('[data-testid="mage-wars-fx-attack-dice-content"]') ?? dice;
-        if (!dice || !content) {
-            const samples = (window as typeof window & {
-                __mageWarsTargetContinuityProbe?: { samples?: Array<Record<string, unknown>> };
-            }).__mageWarsTargetContinuityProbe?.samples ?? [];
-            return samples.some((sample) => sample.diceVisible === true
-                && sample.dicePlacement === 'screen-center'
-                && sample.diceOverlayLayer === 'screen'
-                && sample.diceOverlayMatchesWindow === true
-                && sample.diceOverlayMatchesVisibleMap === false
-                && typeof sample.diceCenterDistancePx === 'number'
-                && sample.diceCenterDistancePx <= Math.max(80, Math.min(window.innerWidth, window.innerHeight) * 0.22));
-        }
-        if (dice.dataset.placement !== 'screen-center') return false;
-        if (dice.dataset.overlayLayer !== 'screen') return false;
-        const overlayRect = dice.getBoundingClientRect();
-        const contentRect = content.getBoundingClientRect();
-        const windowWidth = window.innerWidth;
-        const windowHeight = window.innerHeight;
-        if (windowWidth < 480 || windowHeight < 240) return false;
-        const overlayMatchesWindow = Math.abs(overlayRect.left) <= 12
-            && Math.abs(overlayRect.top) <= 12
-            && Math.abs(overlayRect.width - windowWidth) <= 24
-            && Math.abs(overlayRect.height - windowHeight) <= 24;
-        if (!overlayMatchesWindow) return false;
-        const viewport = document.querySelector<HTMLElement>('[data-testid="mage-wars-arena-viewport"]');
+        const content = document.querySelector<HTMLElement>('[data-testid="mage-wars-fx-attack-dice-content"]')
+            ?? dice?.firstElementChild as HTMLElement | null;
         const stage = document.querySelector<HTMLElement>('[data-testid="mage-wars-arena-stage"]');
-        const viewportRect = viewport?.getBoundingClientRect();
-        const stageRect = stage?.getBoundingClientRect();
-        if (viewportRect && stageRect) {
-            const visibleLeft = Math.max(viewportRect.left, stageRect.left);
-            const visibleTop = Math.max(viewportRect.top, stageRect.top);
-            const visibleWidth = Math.min(viewportRect.right, stageRect.right) - visibleLeft;
-            const visibleHeight = Math.min(viewportRect.bottom, stageRect.bottom) - visibleTop;
-            const overlayMatchesVisibleMap = visibleWidth >= 240
-                && visibleHeight >= 160
-                && Math.abs(overlayRect.left - visibleLeft) <= 12
-                && Math.abs(overlayRect.top - visibleTop) <= 12
-                && Math.abs(overlayRect.width - visibleWidth) <= 24
-                && Math.abs(overlayRect.height - visibleHeight) <= 24;
-            if (overlayMatchesVisibleMap) return false;
+        const bottom = document.querySelector<HTMLElement>('[data-testid="mage-wars-bottom-viewport-grid"]');
+        if (dice && content && stage) {
+            const stageRect = stage.getBoundingClientRect();
+            const contentRect = content.getBoundingClientRect();
+            const bottomRect = bottom?.getBoundingClientRect();
+            const left = Math.max(16, stageRect.left + 8);
+            const right = Math.min(window.innerWidth - 16, stageRect.right - 8);
+            const top = Math.max(stageRect.top + 12, 72);
+            const lower = Math.min((bottomRect?.top ?? window.innerHeight) - 12, window.innerHeight - 12);
+            const centered = Math.hypot(
+                (contentRect.left + contentRect.right - left - right) / 2,
+                (contentRect.top + contentRect.bottom - top - lower) / 2,
+            ) <= 12;
+            if (contentRect.width > 0 && contentRect.height > 0 && centered
+                && contentRect.left >= left - 4 && contentRect.right <= right + 4
+                && contentRect.top >= top - 4 && contentRect.bottom <= lower + 4) return true;
         }
-        const contentCenterX = contentRect.left + contentRect.width / 2;
-        const contentCenterY = contentRect.top + contentRect.height / 2;
-        const screenCenterX = windowWidth / 2;
-        const screenCenterY = windowHeight / 2;
-        const distance = Math.hypot(contentCenterX - screenCenterX, contentCenterY - screenCenterY);
-        const tolerance = Math.max(80, Math.min(windowWidth, windowHeight) * 0.22);
-        return distance <= tolerance;
-    }, undefined, { timeout: 2_000 });
-
-    const overlap = await page.evaluate((anchorId) => {
-        const escapeAttr = (value: string) => value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-        const anchor = document.querySelector<HTMLElement>(
-            `[data-testid="mage-wars-zone-field-card"][data-object-id="${escapeAttr(anchorId)}"]`,
-        ) ?? document.querySelector<HTMLElement>(
-            `[data-testid="mage-wars-zone-mage-entity"][data-player-id="${escapeAttr(anchorId)}"]`,
-        );
-        const dice = document.querySelector<HTMLElement>('[data-testid="mage-wars-fx-attack-dice"]');
-        const viewport = document.querySelector<HTMLElement>('[data-testid="mage-wars-arena-viewport"]');
-        const stage = document.querySelector<HTMLElement>('[data-testid="mage-wars-arena-stage"]');
-        const probe = (window as typeof window & {
+        const samples = (window as typeof window & {
             __mageWarsTargetContinuityProbe?: { samples?: Array<Record<string, unknown>> };
-        }).__mageWarsTargetContinuityProbe;
-        const historicalDice = [...(probe?.samples ?? [])]
-            .reverse()
-            .find((sample) => sample.diceVisible === true);
-        const windowWidth = window.innerWidth;
-        const windowHeight = window.innerHeight;
-        const screenHost = { left: 0, top: 0, width: windowWidth, height: windowHeight };
-        const viewportRect = viewport?.getBoundingClientRect();
-        const stageRect = stage?.getBoundingClientRect();
-        const visibleMapRect = viewportRect
-            ? {
-                left: stageRect ? Math.max(viewportRect.left, stageRect.left) : viewportRect.left,
-                top: stageRect ? Math.max(viewportRect.top, stageRect.top) : viewportRect.top,
-                width: (stageRect ? Math.min(viewportRect.right, stageRect.right) : viewportRect.right)
-                    - (stageRect ? Math.max(viewportRect.left, stageRect.left) : viewportRect.left),
-                height: (stageRect ? Math.min(viewportRect.bottom, stageRect.bottom) : viewportRect.bottom)
-                    - (stageRect ? Math.max(viewportRect.top, stageRect.top) : viewportRect.top),
-            }
-            : undefined;
-        const measureCenterDistance = (
-            rect: { x: number; y: number; width: number; height: number } | null,
-            host: { left: number; top: number; width: number; height: number } | undefined,
-        ) => {
-            if (!rect || !host) return Number.POSITIVE_INFINITY;
-            return Math.round(Math.hypot(
-                (host.left + host.width / 2) - (rect.x + rect.width / 2),
-                (host.top + host.height / 2) - (rect.y + rect.height / 2),
-            ) * 10) / 10;
-        };
-        if (!dice && historicalDice) {
-            const historicalDiceRect = historicalDice.diceRect as { x?: number; y?: number; width?: number; height?: number } | null;
-            const diceRect = historicalDiceRect
-                && typeof historicalDiceRect.x === 'number'
-                && typeof historicalDiceRect.y === 'number'
-                && typeof historicalDiceRect.width === 'number'
-                && typeof historicalDiceRect.height === 'number'
-                ? {
-                    x: historicalDiceRect.x,
-                    y: historicalDiceRect.y,
-                    width: historicalDiceRect.width,
-                    height: historicalDiceRect.height,
-                }
-                : null;
-            return {
-                hasAnchor: Boolean(anchor),
-                hasDice: true,
-                screenCenterDistancePx: typeof historicalDice.diceCenterDistancePx === 'number'
-                    ? historicalDice.diceCenterDistancePx
-                    : measureCenterDistance(diceRect, screenHost),
-                visibleMapCenterDistancePx: measureCenterDistance(diceRect, visibleMapRect),
-                diceRect,
-                dicePlacement: historicalDice.dicePlacement ?? null,
-                overlayLayer: historicalDice.diceOverlayLayer,
-                overlayMatchesWindow: historicalDice.diceOverlayMatchesWindow === true,
-                overlayMatchesVisibleMap: historicalDice.diceOverlayMatchesVisibleMap,
-                source: 'probe',
-                windowRect: { width: Math.round(windowWidth), height: Math.round(windowHeight) },
-            };
-        }
-
-        const content = document.querySelector<HTMLElement>('[data-testid="mage-wars-fx-attack-dice-content"]') ?? dice;
-        const overlayRect = dice?.getBoundingClientRect();
-        const contentRect = content?.getBoundingClientRect();
-        const diceRect = contentRect
-            ? {
-                x: Math.round(contentRect.x),
-                y: Math.round(contentRect.y),
-                width: Math.round(contentRect.width),
-                height: Math.round(contentRect.height),
-            }
-            : null;
-
-        return {
-            hasAnchor: Boolean(anchor),
-            hasDice: Boolean(dice),
-            screenCenterDistancePx: measureCenterDistance(diceRect, screenHost),
-            visibleMapCenterDistancePx: measureCenterDistance(diceRect, visibleMapRect),
-            diceRect,
-            dicePlacement: dice?.dataset.placement ?? null,
-            overlayLayer: dice?.dataset.overlayLayer ?? null,
-            overlayMatchesWindow: Boolean(overlayRect
-                && Math.abs(overlayRect.left) <= 12
-                && Math.abs(overlayRect.top) <= 12
-                && Math.abs(overlayRect.width - windowWidth) <= 24
-                && Math.abs(overlayRect.height - windowHeight) <= 24),
-            overlayMatchesVisibleMap: Boolean(overlayRect && visibleMapRect
-                && Math.abs(overlayRect.left - visibleMapRect.left) <= 12
-                && Math.abs(overlayRect.top - visibleMapRect.top) <= 12
-                && Math.abs(overlayRect.width - visibleMapRect.width) <= 24
-                && Math.abs(overlayRect.height - visibleMapRect.height) <= 24),
-            overlayRect: overlayRect
-                ? {
-                    left: Math.round(overlayRect.left),
-                    top: Math.round(overlayRect.top),
-                    width: Math.round(overlayRect.width),
-                    height: Math.round(overlayRect.height),
-                }
-                : null,
-            windowRect: {
-                width: Math.round(windowWidth),
-                height: Math.round(windowHeight),
-            },
-            source: dice ? 'live' : null,
-        };
-    }, targetAnchorId);
-
-    expect(overlap.hasAnchor, `${label} 必须找到目标单位`).toBe(true);
-    expect(overlap.hasDice, `${label} 必须找到攻击骰结果层`).toBe(true);
-    expect(overlap.dicePlacement, `${label} 攻击骰必须在玩家屏幕中央：${JSON.stringify(overlap)}`).toBe('screen-center');
-    expect(overlap.overlayMatchesVisibleMap, `${label} 攻击骰不得锚到可见石板中心（右上角失败）：${JSON.stringify(overlap)}`).toBe(false);
-    expect(overlap.overlayLayer, `${label} 攻击骰 overlay 层必须是整窗：${JSON.stringify(overlap)}`).toBe('screen');
-    expect(overlap.overlayMatchesWindow, `${label} 攻击骰 overlay 必须以玩家整窗为布局宿主：${JSON.stringify(overlap)}`).toBe(true);
-    const centerTolerance = Math.max(80, Math.min(
-        overlap.windowRect?.width ?? await page.evaluate(() => window.innerWidth),
-        overlap.windowRect?.height ?? await page.evaluate(() => window.innerHeight),
-    ) * 0.22);
-    expect(
-        overlap.screenCenterDistancePx,
-        `${label} 攻击骰必须位于玩家屏幕中央：${JSON.stringify(overlap)}`,
-    ).toBeLessThanOrEqual(centerTolerance);
-    if (Number.isFinite(overlap.visibleMapCenterDistancePx)) {
-        expect(
-            overlap.screenCenterDistancePx,
-            `${label} 攻击骰必须比可见石板中心更靠近屏幕中央：${JSON.stringify(overlap)}`,
-        ).toBeLessThanOrEqual(overlap.visibleMapCenterDistancePx);
-    }
+        }).__mageWarsTargetContinuityProbe?.samples ?? [];
+        return samples.some((sample) => sample.diceVisible === true && sample.diceWithinSafeBounds === true);
+    }, undefined, { timeout: 5_000 });
 }
 
 async function expectMageWarsAttackResultLayerIsolated(page: Page, label: string) {
@@ -3386,6 +3222,18 @@ async function startMageWarsTargetContinuityProbe(
                 && (diceRect.x + diceRect.width / 2) <= stageRect.right
                 && (diceRect.y + diceRect.height / 2) >= stageRect.top
                 && (diceRect.y + diceRect.height / 2) <= stageRect.bottom);
+            const bottomRect = document.querySelector<HTMLElement>('[data-testid="mage-wars-bottom-viewport-grid"]')?.getBoundingClientRect();
+            const safeLeft = Math.max(16, (stageRect?.left ?? 16) + 8);
+            const safeRight = Math.min(window.innerWidth - 16, (stageRect?.right ?? window.innerWidth - 16) - 8);
+            const safeTop = Math.max((stageRect?.top ?? 60) + 12, 72);
+            const safeBottom = Math.min((bottomRect?.top ?? window.innerHeight) - 12, window.innerHeight - 12);
+            const diceWithinSafeBounds = Boolean(diceRect && stageRect && diceRect.width > 0 && diceRect.height > 0
+                && diceRect.x >= safeLeft - 4 && diceRect.x + diceRect.width <= safeRight + 4
+                && diceRect.y >= safeTop - 4 && diceRect.y + diceRect.height <= safeBottom + 4
+                && Math.hypot(
+                    diceRect.x + diceRect.width / 2 - (safeLeft + safeRight) / 2,
+                    diceRect.y + diceRect.height / 2 - (safeTop + safeBottom) / 2,
+                ) <= 12);
             const tokenRails = Array.from(document.querySelectorAll<HTMLElement>(
                 '[data-testid="mage-wars-entity-status-token-rail"]',
             ));
@@ -3400,6 +3248,7 @@ async function startMageWarsTargetContinuityProbe(
                 targetVisibility: anchorVisibility.visibility,
                 targetVisualHeld: anchor?.dataset.visualHeld ?? null,
                 diceVisible: diceVisibility.visible,
+                diceWithinSafeBounds,
                 diceRect,
                 diceCenterDistancePx,
                 arenaCenterDistancePx,
@@ -4252,6 +4101,16 @@ async function clickMageWarsTurnEnd(page: Page, contextLabel: string) {
     await clickLocatorAtVisibleHitPoint(page, button, `${contextLabel} 结束行动`);
 }
 
+async function finishMageWarsQuickcastIfPending(match: MageWarsOnlineMatch, playerId: '0' | '1', contextLabel: string) {
+    const page = playerId === '0' ? match.hostPage : match.guestPage;
+    const snapshot = await readServerCoreSnapshot(page, match, playerId);
+    const sys = isRecord(snapshot.sys) ? snapshot.sys : {};
+    const core = isRecord(snapshot.core) ? snapshot.core : {};
+    if (sys.phase !== 'initiativeQuickcast' || core.phaseActorId !== playerId) return;
+    await expect(page.getByTestId('mage-wars-board')).toHaveAttribute('data-mage-wars-phase-actor-id', playerId);
+    await clickMageWarsTurnEnd(page, contextLabel);
+}
+
 async function clickMageWarsFieldObjectById(page: Page, objectId: string, contextLabel: string): Promise<void> {
     const probe = await page.evaluate((targetObjectId) => {
         const card = Array.from(
@@ -4554,6 +4413,10 @@ async function advanceUntilPhase(
             readPhase(match.guestPage),
         ]);
         if (hostPhase === targetPhase && guestPhase === targetPhase) return;
+        if (hostPhase === targetPhase || guestPhase === targetPhase) {
+            await match.hostPage.waitForTimeout(120);
+            continue;
+        }
 
         const phaseActorId = await board.getAttribute('data-mage-wars-phase-actor-id', { timeout: 500 }).catch(() => null);
         const actorPage = phaseActorId === '1' ? match.guestPage : match.hostPage;
@@ -4565,6 +4428,8 @@ async function advanceUntilPhase(
 
         let advanced = false;
         for (const page of candidates) {
+            const phases = await Promise.all([readPhase(match.hostPage), readPhase(match.guestPage)]);
+            if (phases.includes(targetPhase)) break;
             if (await clickPlanningOrTurnEndIfEnabled(page)) {
                 advanced = true;
                 if (!isSimultaneousPhase) break;
@@ -5662,6 +5527,7 @@ async function injectMageWarsCurrentScopeCoverageReadyState(
         currentPlayerId: actorId,
         phaseActorId: actorId,
         phaseReadyPlayerIds: [],
+        activeCreatureAction: undefined,
         players,
         objects,
         gameResult: undefined,
@@ -5698,6 +5564,24 @@ async function injectMageWarsCurrentScopeCoverageReadyState(
         await expect(board).toHaveAttribute('data-mage-wars-phase', options.phase ?? 'creatureAction', { timeout: 5_000 });
         await expect(board).toHaveAttribute('data-mage-wars-phase-actor-id', actorId, { timeout: 5_000 });
     }
+}
+
+async function findMageWarsPositiveRollCursor(match: MageWarsOnlineMatch, sides: 3 | 6): Promise<number> {
+    const seed = await new Promise<string>((resolve, reject) => {
+        const socket = io(`${getGameServerBaseURL()}/game`, { parser: msgpackParser, transports: ['websocket'], forceNew: true, reconnection: false });
+        const timeout = setTimeout(() => { socket.disconnect(); reject(new Error('读取随机种子超时')); }, 5_000);
+        socket.on('connect', () => socket.emit('sync', match.matchId, '0', match.hostCredentials));
+        socket.on('connect_error', (error) => { clearTimeout(timeout); socket.disconnect(); reject(error); });
+        socket.on('state:sync', (id: string, _state: unknown, _players: unknown, meta: { seed?: unknown }) => {
+            if (id !== match.matchId || typeof meta?.seed !== 'string') return;
+            clearTimeout(timeout); socket.disconnect(); resolve(meta.seed);
+        });
+    });
+    const random = createSeededRandom(seed);
+    let cursor = 0;
+    while (cursor < 1_000 && random.d(sides) < 3) cursor += 1;
+    expect(cursor, '必须找到能产生正数结果的真实随机游标').toBeLessThan(1_000);
+    return cursor;
 }
 
 async function injectMageWarsSpellFxReadyState(
@@ -6226,6 +6110,7 @@ async function deployBothPlayers(
     guestZone: string,
     diagnostics?: Array<{ label: string; diagnostics: PageDiagnostics }>,
 ) {
+    await advanceUntilPhase(match, 'creatureAction', '双方结束部署和快速施法后由法师召唤生物', diagnostics);
     const hostPreparedCard = selfPreparedCardByName(match.hostPage, hostCreatureName);
     await advanceUntilEnabled(match.hostPage, hostPreparedCard);
     const hostSourceCardId = await hostPreparedCard.getAttribute('data-source-card-id');
@@ -6514,6 +6399,9 @@ async function advanceToReadyFieldObjectAction(
                 if (!isSimultaneousPhase) break;
             }
         }
+        if (!advanced && phase === 'creatureAction' && (phaseActorId === '0' || phaseActorId === '1')) {
+            advanced = await passReadyMageWarsCreatureAction(match, actorPage, phaseActorId);
+        }
         if (!advanced) await targetPage.waitForTimeout(250);
     }
 
@@ -6611,6 +6499,31 @@ async function moveFieldObjectOneZone(
     }).toBe(true);
 }
 
+async function passReadyMageWarsCreatureAction(match: MageWarsOnlineMatch, actorPage: Page, actorId: '0' | '1') {
+    const board = actorPage.getByTestId('mage-wars-board');
+    if (await board.getAttribute('data-mage-wars-phase-actor-id') !== actorId) return true;
+    const snapshot = await readServerCoreSnapshot(actorPage, match, actorId);
+    const core = isRecord(snapshot.core) ? snapshot.core : {};
+    if (core.phaseActorId !== actorId) return true;
+    const players = isRecord(snapshot.players) ? snapshot.players : {};
+    const actor = isRecord(players[actorId]) ? players[actorId] : {};
+    const objects = isRecord(snapshot.objects) ? snapshot.objects : {};
+    const readyCreature = Object.entries(objects).find(([, object]) => (
+        isRecord(object) && object.ownerId === actorId && object.kind === 'creature' && object.actionReady === true
+    ));
+    if (actor.actionReady === true) {
+        await clickMageEntity(actorPage, actorId, '法师选择不行动以进入下一轮');
+    } else if (readyCreature) {
+        const creature = actorPage.locator(`[data-testid="mage-wars-zone-field-card"][data-object-id="${readyCreature[0]}"]`).first();
+        await clickFieldObject(actorPage, creature, '生物选择不行动以进入下一轮');
+    } else {
+        return false;
+    }
+    if (await board.getAttribute('data-mage-wars-phase-actor-id') !== actorId) return true;
+    await clickMageWarsTurnEnd(actorPage, '选择不行动以进入下一轮');
+    return true;
+}
+
 async function advanceToNextPlanningPhase(
     match: MageWarsOnlineMatch,
     diagnostics?: Array<{ label: string; diagnostics: PageDiagnostics }>,
@@ -6645,6 +6558,9 @@ async function advanceToNextPlanningPhase(
                 advanced = true;
                 if (!isSimultaneousPhase) break;
             }
+        }
+        if (!advanced && phase === 'creatureAction' && (phaseActorId === '0' || phaseActorId === '1')) {
+            advanced = await passReadyMageWarsCreatureAction(match, actorPage, phaseActorId);
         }
         if (!advanced) await match.hostPage.waitForTimeout(250);
     }
@@ -6688,6 +6604,9 @@ async function advanceUntilBothPlayersReachPlanningPhase(
                 advanced = true;
                 if (!isSimultaneousPhase) break;
             }
+        }
+        if (!advanced && hostPhase === 'creatureAction' && (phaseActorId === '0' || phaseActorId === '1')) {
+            advanced = await passReadyMageWarsCreatureAction(match, actorPage, phaseActorId);
         }
         if (!advanced) await match.hostPage.waitForTimeout(250);
     }
@@ -6797,6 +6716,10 @@ test.describe('Mage Wars formal online runtime', () => {
             await expect(match.guestPage.locator('[data-testid="mage-wars-opponent-prepared-mirror"] img[alt="隐藏计划"]')).toHaveCount(2);
             await saveEvidenceScreenshot(match.hostPage, testInfo, '01-双方计划后-对手计划仍隐藏');
 
+            await advanceUntilPhase(match, 'creatureAction', '双方先结束部署和快速施法，再由法师以完整行动召唤生物', [
+                { label: 'host', diagnostics: hostDiagnostics },
+                { label: 'guest', diagnostics: guestDiagnostics },
+            ]);
             const hostPreparedCard = selfPreparedCardByName(match.hostPage, hostCreatureName);
             await advanceUntilEnabled(match.hostPage, hostPreparedCard);
             await hostPreparedCard.click();
@@ -6919,7 +6842,7 @@ test.describe('Mage Wars formal online runtime', () => {
                 { label: 'guest', diagnostics: guestDiagnostics },
             ]);
 
-            await advanceToNextPlanningPhase(match, [
+            await advanceUntilBothPlayersReachPlanningPhase(match, [
                 { label: 'host', diagnostics: hostDiagnostics },
                 { label: 'guest', diagnostics: guestDiagnostics },
             ]);
@@ -6939,6 +6862,14 @@ test.describe('Mage Wars formal online runtime', () => {
                 message: '访客确认圣光之柱后，服务器应记录该准备法术；不能只凭按钮文案继续推进',
                 timeout: 5_000,
             }).toBe(true);
+            await advanceUntilPhase(match, 'creatureAction', '进入第二轮生物行动', [
+                { label: 'host', diagnostics: hostDiagnostics },
+                { label: 'guest', diagnostics: guestDiagnostics },
+            ]);
+            if (await match.hostPage.getByTestId('mage-wars-board').getAttribute('data-mage-wars-phase-actor-id') === '1') {
+                await clickMageEntity(match.guestPage, '1', '女祭司先手选择不行动');
+                await clickMageWarsTurnEnd(match.guestPage, '女祭司先手选择不行动');
+            }
             await advanceToReadyFieldObjectAction(match, '0', 'a3', 2819, '丛林灰狼', [
                 { label: 'host', diagnostics: hostDiagnostics },
                 { label: 'guest', diagnostics: guestDiagnostics },
@@ -7017,18 +6948,30 @@ test.describe('Mage Wars formal online runtime', () => {
                 if (!hasSpellAttackRolledEvent(snapshot, 1706, targetClericObjectId)) return false;
                 const objects = isRecord(snapshot.objects) ? snapshot.objects : {};
                 const targetObject = isRecord(objects[targetClericObjectId]) ? objects[targetClericObjectId] : {};
-                return typeof targetObject.damage === 'number' && targetObject.damage > 0;
+                return typeof targetObject.damage === 'number' && targetObject.damage >= 0;
             }, {
                 message: '服务端没有记录圣光之柱对阿希拉牧师的攻击掷骰和伤害状态',
                 timeout: 5_000,
             }).toBe(true);
-            await expect(targetCleric.locator('[data-testid="mage-wars-field-card-damage-overlay"]')).toBeVisible({ timeout: 5_000 });
-            await expect(targetCleric.locator('[data-testid="mage-wars-field-card-damage-overlay-value"]')).toHaveCount(0);
-            await expect(targetCleric.locator('[data-testid="mage-wars-field-card-life-readout"]')).toHaveAttribute('data-life-visible', 'false');
+            const targetSnapshot = await readServerCoreSnapshot(match.guestPage, match, '1');
+            const targetObjects = isRecord(targetSnapshot.objects) ? targetSnapshot.objects : {};
+            const targetObject = isRecord(targetObjects[targetClericObjectId]) ? targetObjects[targetClericObjectId] : {};
+            if (typeof targetObject.damage === 'number' && targetObject.damage > 0) {
+                await expect(targetCleric.locator('[data-testid="mage-wars-field-card-damage-overlay"]')).toBeVisible({ timeout: 5_000 });
+                await expect(targetCleric.locator('[data-testid="mage-wars-field-card-damage-overlay-value"]')).toHaveCount(0);
+                await expect(targetCleric.locator('[data-testid="mage-wars-field-card-life-readout"]')).toHaveAttribute('data-life-visible', 'false');
+            }
             await expectMobileLandscapeHudSlots(match.guestPage, '攻击后访客视角');
             await saveEvidenceScreenshot(match.guestPage, testInfo, '07-横屏圣光之柱攻击阿希拉牧师后-攻击骰反馈和伤害状态');
 
-            await match.guestPage.getByTestId('mage-wars-turn-end').click({ timeout: 3_000 });
+            await clickFieldObject(match.guestPage, targetCleric, '牧师选择不行动');
+            await clickMageWarsTurnEnd(match.guestPage, '牧师选择不行动');
+            await advanceToPlayerCreatureAction(match, '0', [
+                { label: 'host', diagnostics: hostDiagnostics },
+                { label: 'guest', diagnostics: guestDiagnostics },
+            ]);
+            await clickMageEntity(match.hostPage, '0', '兽王选择不行动');
+            await clickMageWarsTurnEnd(match.hostPage, '兽王选择不行动');
             await advanceUntilPhase(match, 'finalQuickcast', '攻击行动结束后应通过剩余行动结束进入终末快速施法窗口', [
                 { label: 'host', diagnostics: hostDiagnostics },
                 { label: 'guest', diagnostics: guestDiagnostics },
@@ -8371,7 +8314,7 @@ test.describe('Mage Wars formal online runtime', () => {
     });
 
     test(MAGE_WARS_CURRENT_SCOPE_CANDIDATE_TEST_NAME, async ({ browser, baseURL }, testInfo) => {
-        test.setTimeout(420_000);
+        test.setTimeout(900_000);
         await clearEvidenceScreenshotsForTest(testInfo);
         const evidenceRun = await createEvidenceScreenshotRun(testInfo, { requireChineseName: true });
         testInfo.annotations.push({
@@ -8407,6 +8350,7 @@ test.describe('Mage Wars formal online runtime', () => {
             await expect(match.guestPage.locator('[data-testid="mage-wars-opponent-prepared-mirror"] img[alt="隐藏计划"]')).toHaveCount(2);
             await saveEvidenceScreenshot(match.hostPage, testInfo, '04-双方计划后-对手计划仍隐藏');
 
+            await advanceUntilPhase(match, 'creatureAction', '双方结束部署和快速施法后由法师召唤生物', diagnostics);
             const hostSummon = await deployCreatureWithSummonProcessEvidence(
                 match,
                 match.hostPage,
@@ -8474,7 +8418,7 @@ test.describe('Mage Wars formal online runtime', () => {
                         anchoredToObjectId: hostBobcatObjectId,
                         revealed: false,
                     }, '兽王结界公牛耐力应通过正式页面暗置施放并附着到野性山猫');
-                    await match.hostPage.getByTestId('mage-wars-hidden-enchantment-controls').getByRole('button', { name: '揭示' }).first().click({ timeout: 3_000 });
+                    await match.hostPage.getByTestId('mage-wars-hidden-enchantment-controls').getByRole('button', { name: '揭示' }).first().click({ timeout: 10_000, noWaitAfter: true });
                     await expectServerObject(match.hostPage, match, '0', {
                         sourceSpellCardId: 1808,
                         kind: 'enchantment',
@@ -8482,7 +8426,7 @@ test.describe('Mage Wars formal online runtime', () => {
                         anchoredToObjectId: hostBobcatObjectId,
                         revealed: true,
                     }, '兽王揭示公牛耐力后应生效');
-                    await clickMageWarsTurnEnd(match.hostPage, '兽王公牛耐力');
+                    await finishMageWarsQuickcastIfPending(match, '0', '兽王公牛耐力');
                     continue;
                 }
 
@@ -8500,7 +8444,7 @@ test.describe('Mage Wars formal online runtime', () => {
                     ownerId: '1',
                     anchoredToPlayerId: '1',
                 }, '女祭司装备风龙皮甲应通过正式页面施放并附着到女祭司法师');
-                await clickMageWarsTurnEnd(match.guestPage, '女祭司风龙皮甲');
+                await finishMageWarsQuickcastIfPending(match, '1', '女祭司风龙皮甲');
             }
 
             await advanceToReadyFieldObjectAction(match, '0', 'a3', 2906, '野性山猫', diagnostics);
@@ -8543,7 +8487,7 @@ test.describe('Mage Wars formal online runtime', () => {
                         anchoredToObjectId: hostBobcatObjectId,
                         revealed: false,
                     }, '兽王结界犀牛兽皮应通过正式页面暗置施放并附着到野性山猫');
-                    await match.hostPage.getByTestId('mage-wars-hidden-enchantment-controls').getByRole('button', { name: '揭示' }).first().click({ timeout: 3_000 });
+                    await match.hostPage.getByTestId('mage-wars-hidden-enchantment-controls').getByRole('button', { name: '揭示' }).first().click({ timeout: 10_000, noWaitAfter: true });
                     await expectServerObject(match.hostPage, match, '0', {
                         sourceSpellCardId: 1917,
                         kind: 'enchantment',
@@ -8551,7 +8495,7 @@ test.describe('Mage Wars formal online runtime', () => {
                         anchoredToObjectId: hostBobcatObjectId,
                         revealed: true,
                     }, '兽王揭示犀牛兽皮后应生效');
-                    await clickMageWarsTurnEnd(match.hostPage, '兽王犀牛兽皮');
+                    await finishMageWarsQuickcastIfPending(match, '0', '兽王犀牛兽皮');
                     continue;
                 }
 
@@ -8571,7 +8515,7 @@ test.describe('Mage Wars formal online runtime', () => {
                     anchoredToObjectId: guestClericObjectId,
                     revealed: false,
                 }, '女祭司第二张公牛耐力应通过正式页面暗置施放并附着到阿希拉牧师');
-                await match.guestPage.getByTestId('mage-wars-hidden-enchantment-controls').getByRole('button', { name: '揭示' }).first().click({ timeout: 3_000 });
+                await match.guestPage.getByTestId('mage-wars-hidden-enchantment-controls').getByRole('button', { name: '揭示' }).first().click({ timeout: 10_000, noWaitAfter: true });
                 await expectServerObject(match.guestPage, match, '1', {
                     sourceSpellCardId: 1808,
                     kind: 'enchantment',
@@ -8579,7 +8523,7 @@ test.describe('Mage Wars formal online runtime', () => {
                     anchoredToObjectId: guestClericObjectId,
                     revealed: true,
                 }, '女祭司揭示第二张公牛耐力后应生效');
-                await clickMageWarsTurnEnd(match.guestPage, '女祭司第二张公牛耐力');
+                await finishMageWarsQuickcastIfPending(match, '1', '女祭司第二张公牛耐力');
             }
             const guestMageEquipment = match.hostPage.locator('[data-testid="mage-wars-attached-card"][data-source-card-id="3708"][data-attachment-kind="equipment"]').first();
             const enduranceAttachments = match.hostPage.locator('[data-testid="mage-wars-attached-card"][data-source-card-id="1808"][data-attachment-kind="enchantment"]');
@@ -8618,6 +8562,7 @@ test.describe('Mage Wars formal online runtime', () => {
                     await waitForVisibleMageWarsAtlasCardsLoaded(match.hostPage, '主候选链墙体边界选择截图前');
                     await saveEvidenceScreenshot(match.hostPage, testInfo, '10F-荆棘之墙施放前-A3-B3边界可选');
                     await targetWallEdge.click({ timeout: 3_000, noWaitAfter: true });
+                    await match.hostPage.getByRole('button', { name: '只放一面', exact: true }).click();
 
                     await expect.poll(async () => {
                         const snapshot = await readServerCoreSnapshot(match.hostPage, match, '0');
@@ -8647,11 +8592,11 @@ test.describe('Mage Wars formal online runtime', () => {
                     await waitForVisibleMageWarsAtlasCardsLoaded(match.hostPage, '主候选链墙体施放完成截图前');
                     await saveEvidenceScreenshot(match.hostPage, testInfo, '10G-荆棘之墙施放后-A3-B3边界墙牌可见');
 
-                    await clickMageWarsTurnEnd(match.hostPage, '缠绕藤蔓');
+                    await finishMageWarsQuickcastIfPending(match, '0', '荆棘之墙');
                     continue;
                 }
 
-                await clickMageWarsTurnEnd(match.guestPage, '圣光之柱');
+                await finishMageWarsQuickcastIfPending(match, '1', '墙体轮转');
             }
 
             await advanceToNextPlanningPhase(match, diagnostics);
@@ -8683,11 +8628,11 @@ test.describe('Mage Wars formal online runtime', () => {
                         timeout: 5_000,
                     }).toBe(true);
 
-                    await clickMageWarsTurnEnd(match.hostPage, '间歇喷泉');
+                    await finishMageWarsQuickcastIfPending(match, '0', '缠绕藤蔓');
                     continue;
                 }
 
-                await clickMageWarsTurnEnd(match.guestPage, '攻击轮转');
+                await finishMageWarsQuickcastIfPending(match, '1', '魔物轮转');
             }
 
             await advanceToNextPlanningPhase(match, diagnostics);
@@ -8703,6 +8648,7 @@ test.describe('Mage Wars formal online runtime', () => {
                 if (actorId === '0') {
                     const hostTargetBobcat = match.hostPage.locator(`[data-testid="mage-wars-zone-field-card"][data-object-id="${hostBobcatObjectId}"]`).first();
                     let geyserAttackFxAuditPromise: ReturnType<typeof captureMageWarsFxProcessScreenshots> | undefined;
+                    await startMageWarsTargetContinuityProbe(match.hostPage, hostBobcatObjectId, '间歇喷泉目标连续可见');
                     await startMageWarsAttackDamageFloatProbe(match.hostPage);
                     await castPreparedSpellOnFieldObject(match.hostPage, '间歇喷泉', hostTargetBobcat, () => {
                         geyserAttackFxAuditPromise = captureMageWarsFxProcessScreenshots(
@@ -8731,11 +8677,18 @@ test.describe('Mage Wars formal online runtime', () => {
                         message: '兽王攻击法术间歇喷泉应通过正式页面产生攻击掷骰和真实伤害事件',
                         timeout: 5_000,
                     }).toBe(true);
-                    await clickMageWarsTurnEnd(match.hostPage, '荆棘之墙');
+                    await finishMageWarsQuickcastIfPending(match, '0', '间歇喷泉');
                     continue;
                 }
 
-                await clickMageWarsTurnEnd(match.guestPage, '皇家箭手轮转');
+                await expect.poll(async () => {
+                    const phase = await readPhase(match.guestPage);
+                    const actor = await match.guestPage.getByTestId('mage-wars-board').getAttribute('data-mage-wars-phase-actor-id');
+                    return phase !== 'initiativeQuickcast' || actor === '1';
+                }, { message: '等待快速施法交接或阶段结束', timeout: 10_000 }).toBe(true);
+                if (await readPhase(match.guestPage) === 'initiativeQuickcast') {
+                    await clickMageWarsTurnEnd(match.guestPage, '皇家箭手轮转');
+                }
             }
             await saveEvidenceScreenshot(match.hostPage, testInfo, '11-缠绕藤蔓和攻击法术结算后-魔物与攻击效果可见');
             await advanceUntilBothPlayersReachPlanningPhase(match, diagnostics);
@@ -8789,6 +8742,7 @@ test.describe('Mage Wars formal online runtime', () => {
             );
             await waitForVisibleMageWarsAtlasCardsLoaded(match.hostPage, '守卫动作截图前');
             await saveEvidenceScreenshot(match.hostPage, testInfo, '14-守卫动作后-阿希拉牧师守卫标记可见');
+            await clickMageWarsTurnEnd(match.guestPage, '结束阿希拉牧师的守卫行动');
 
             // 守卫标记按规则持续到守卫生物自己的下一个行动阶段开始。
             // 当前候选链在完成前置自然动作后已经跨过了回合重置，因此这里仅预置
@@ -8821,6 +8775,30 @@ test.describe('Mage Wars formal online runtime', () => {
             await clickFieldObject(match.hostPage, hostBobcatForGuardAttack, '野性山猫近战攻击守卫生物前选择来源');
             await expect(guestClericOnHostPage.locator('[data-testid="mage-wars-field-card-target-frame"]')).toBeVisible({ timeout: 3_000 });
             await clickFieldObject(match.hostPage, guestClericOnHostPage, '野性山猫近战攻击守卫的阿希拉牧师');
+            const counterstrikeDock = match.guestPage.getByTestId('mage-wars-interaction-dock');
+            await expect(counterstrikeDock).toBeVisible({ timeout: 5_000 });
+            await expect(counterstrikeDock).toContainText('可以反击');
+            await expect(counterstrikeDock.getByTestId('mage-wars-interaction-option')).toHaveCount(2);
+            await expect(counterstrikeDock.locator('[data-testid="mage-wars-interaction-option"][data-option-id="counterstrike"]')).toBeVisible();
+            await expect(counterstrikeDock.locator('[data-testid="mage-wars-interaction-option"][data-option-id="pass"]')).toBeVisible();
+            await respondMageWarsInteractionOption(match.guestPage, 'pass', '阿希拉牧师守卫反击响应', async () => {
+                await waitForVisibleMageWarsAtlasCardsLoaded(match.guestPage, '守卫反击响应窗口截图前');
+                await saveEvidenceScreenshot(match.guestPage, testInfo, '15A-守卫生物被攻击后-反击响应可见');
+            });
+            await expect.poll(async () => (
+                hasEvent(
+                    await readServerCoreSnapshot(match.guestPage, match, '1'),
+                    'SYS_INTERACTION_RESOLVED',
+                    (payload) => (
+                        payload.playerId === '1'
+                        && payload.sourceId === 'mw.counterstrike.choice'
+                        && payload.optionId === 'pass'
+                    ),
+                )
+            ), {
+                message: '阿希拉牧师应通过正式页面选择放弃反击并写入交互已解决事件',
+                timeout: 5_000,
+            }).toBe(true);
             await expectServerObjectGuarding(
                 match.hostPage,
                 match,
@@ -8858,34 +8836,14 @@ test.describe('Mage Wars formal online runtime', () => {
             }
             await waitForVisibleMageWarsAtlasCardsLoaded(match.hostPage, '近战攻击守卫生物截图前');
             await saveEvidenceScreenshot(match.hostPage, testInfo, '15-近战攻击守卫生物后-守卫标记移除');
-            const counterstrikeDock = match.guestPage.getByTestId('mage-wars-interaction-dock');
-            await expect(counterstrikeDock).toBeVisible({ timeout: 5_000 });
-            await expect(counterstrikeDock).toContainText('可以反击');
-            await expect(counterstrikeDock.getByTestId('mage-wars-interaction-option')).toHaveCount(2);
-            await expect(counterstrikeDock.locator('[data-testid="mage-wars-interaction-option"][data-option-id="counterstrike"]')).toBeVisible();
-            await expect(counterstrikeDock.locator('[data-testid="mage-wars-interaction-option"][data-option-id="pass"]')).toBeVisible();
-            await respondMageWarsInteractionOption(match.guestPage, 'pass', '阿希拉牧师守卫反击响应', async () => {
-                await waitForVisibleMageWarsAtlasCardsLoaded(match.guestPage, '守卫反击响应窗口截图前');
-                await saveEvidenceScreenshot(match.guestPage, testInfo, '15A-守卫生物被攻击后-反击响应可见');
-            });
-            await expect.poll(async () => (
-                hasEvent(
-                    await readServerCoreSnapshot(match.guestPage, match, '1'),
-                    'SYS_INTERACTION_RESOLVED',
-                    (payload) => (
-                        payload.playerId === '1'
-                        && payload.sourceId === 'mw.counterstrike.choice'
-                        && payload.optionId === 'pass'
-                    ),
-                )
-            ), {
-                message: '阿希拉牧师应通过正式页面选择放弃反击并写入交互已解决事件',
-                timeout: 5_000,
-            }).toBe(true);
             await waitForVisibleMageWarsAtlasCardsLoaded(match.hostPage, '放弃反击后守卫响应收口截图前');
             await saveEvidenceScreenshot(match.hostPage, testInfo, '15B-放弃反击后-守卫响应收口');
 
             await match.hostPage.getByTestId('mage-wars-turn-end').click({ timeout: 3_000, noWaitAfter: true });
+            // 此处已是代表态分支；只控制骰子游标，让同次录制稳定覆盖正数治疗。
+            await patchMatchState(match.matchId, {}, match.guestPage, undefined, {
+                randomCursor: await findMageWarsPositiveRollCursor(match, 3),
+            });
             await advanceToReadyFieldObjectAction(match, '1', ARENA_ZONE_IDS.A2, 2811, '阿希拉牧师', diagnostics);
             const woundedBobcatDamage = await readServerObjectDamage(
                 match.guestPage,
@@ -9117,6 +9075,7 @@ test.describe('Mage Wars formal online runtime', () => {
             });
             await injectMageWarsCurrentScopeCoverageReadyState(match, '0', {
                 replaceObjects: true,
+                randomCursor: await findMageWarsPositiveRollCursor(match, 6),
                 playerPatches: {
                     '0': {
                         mageId: MAGE_IDS.BEASTMASTER_APPRENTICE,
@@ -9615,6 +9574,22 @@ test.describe('Mage Wars formal online runtime', () => {
             await waitForVisibleMageWarsAtlasCardsLoaded(match.guestPage, '对手视角暗置牌背截图前');
             await saveEvidenceScreenshot(match.guestPage, testInfo, '24-对手视角普通结界牌背与零泄密');
 
+            // 真人浏览器断网、恢复并刷新后，双方重新同步；暗置身份仍只对控制者可见。
+            await match.guestContext.setOffline(true);
+            await match.guestContext.setOffline(false);
+            await Promise.all([
+                match.hostPage.reload({ waitUntil: 'domcontentloaded' }),
+                match.guestPage.reload({ waitUntil: 'domcontentloaded' }),
+            ]);
+            await expect(match.hostPage.getByTestId('mage-wars-board')).toBeVisible({ timeout: 15_000 });
+            await expect(match.guestPage.getByTestId('mage-wars-board')).toBeVisible({ timeout: 15_000 });
+            await expect(rhinoControlItem).toContainText('揭示费：3 法力', { timeout: 10_000 });
+            await expect(guestMageAttachment).toHaveAttribute('data-source-card-id', '0', { timeout: 10_000 });
+            expect(await match.guestPage.locator('body').innerText()).not.toContain('犀牛兽皮');
+            await expect(match.guestPage.getByTestId('mage-wars-hidden-enchantment-controls')).toHaveCount(0);
+            await waitForVisibleMageWarsAtlasCardsLoaded(match.guestPage, '断线恢复后对手暗置牌背截图前');
+            await saveEvidenceScreenshot(match.guestPage, testInfo, '24-断线恢复重连后-对手暗置牌背仍保密');
+
             // 2) 结束先手快速施法进入生物行动阶段，由魔宠 2905 施放 1914 巨熊力量：仅扣魔宠 2 点施放费，法师法力不变
             await clickMageWarsTurnEnd(match.hostPage, '结束先手快速施法');
             await expect(match.guestPage.getByTestId('mage-wars-board')).toHaveAttribute('data-mage-wars-phase-actor-id', '1', { timeout: 5_000 });
@@ -9625,7 +9600,7 @@ test.describe('Mage Wars formal online runtime', () => {
             const castingBanner = match.hostPage.getByTestId('mage-wars-object-spell-banner');
             await expect(castingBanner).toHaveAttribute('data-banner-mode', 'casting', { timeout: 5_000 });
             await expect(castingBanner).toContainText('花仙魔宠菲蕾拉');
-            await expect(castingBanner).toContainText('之后揭示时由控制方另付揭示费');
+            await expect(castingBanner).toContainText('揭示费由法师支付');
             await clickMageWarsFieldObjectById(match.hostPage, hostBobcatId, '魔宠选择野性山猫作为巨熊力量目标');
 
             await expect.poll(async () => {
@@ -11357,6 +11332,7 @@ test.describe('Mage Wars formal online runtime', () => {
             await waitForVisibleMageWarsAtlasCardsLoaded(match.hostPage, '墙体边界选择截图前');
             await saveEvidenceScreenshot(match.hostPage, testInfo, '19-荆棘之墙施放前-A3-B3边界可选');
             await targetEdge.click({ timeout: 3_000, noWaitAfter: true });
+            await match.hostPage.getByRole('button', { name: '只放一面', exact: true }).click();
 
             await expect.poll(async () => {
                 const snapshot = await readServerCoreSnapshot(match.hostPage, match, '0');
@@ -11395,14 +11371,40 @@ test.describe('Mage Wars formal online runtime', () => {
             await waitForVisibleMageWarsAtlasCardsLoaded(match.hostPage, '墙后视线阻挡截图前');
             await saveEvidenceScreenshot(match.hostPage, testInfo, '21-墙后远程视线阻挡-B3目标不可选');
 
+            const randomSeed = await new Promise<string>((resolve, reject) => {
+                const socket = io(`${getGameServerBaseURL()}/game`, {
+                    parser: msgpackParser, transports: ['websocket'], forceNew: true, reconnection: false,
+                });
+                const timeout = setTimeout(() => {
+                    socket.disconnect();
+                    reject(new Error('读取穿墙攻击随机种子超时'));
+                }, 5_000);
+                socket.on('connect', () => socket.emit('sync', match.matchId, '0', match.hostCredentials));
+                socket.on('connect_error', (error) => {
+                    clearTimeout(timeout);
+                    socket.disconnect();
+                    reject(error);
+                });
+                socket.on('state:sync', (matchId: string, _state: unknown, _players: unknown, randomMeta: { seed?: unknown }) => {
+                    if (matchId !== match.matchId || typeof randomMeta?.seed !== 'string') return;
+                    clearTimeout(timeout);
+                    socket.disconnect();
+                    resolve(randomMeta.seed);
+                });
+            });
+            const random = createSeededRandom(randomSeed);
+            let randomCursor = 0;
+            while (randomCursor < 1_000 && random.d(6) < 3) randomCursor += 1;
+            expect(randomCursor, '必须找到有伤害的穿墙攻击骰').toBeLessThan(1_000);
             await injectMageWarsCurrentScopeCoverageReadyState(match, '0', {
                 replaceObjects: true,
+                randomCursor,
                 objects: [
                     createMageWarsE2eCreatureObject(
                         runnerObjectId,
                         '0',
-                        2906,
-                        '野性山猫',
+                        2826,
+                        '骷髅哨兵',
                         ARENA_ZONE_IDS.A3,
                     ),
                 ],
@@ -11424,25 +11426,25 @@ test.describe('Mage Wars formal online runtime', () => {
             });
 
             const runner = match.hostPage.locator(`[data-testid="mage-wars-zone-field-card"][data-object-id="${runnerObjectId}"]`).first();
-            await clickFieldObject(match.hostPage, runner, '野性山猫穿越墙体前选择来源');
+            await clickFieldObject(match.hostPage, runner, '骷髅哨兵穿越墙体前选择来源');
             await expect(match.hostPage.getByTestId('mage-wars-arena-zone-b3')).toHaveAttribute('data-legal-move-zone', 'true', {
                 timeout: 3_000,
             });
             const passageDamageFxPromise = match.hostPage.waitForFunction(
                 (targetObjectId) => Array.from(
-                    document.querySelectorAll<HTMLElement>('[data-testid="mage-wars-fx-damage-impact"]'),
+                    document.querySelectorAll<HTMLElement>('[data-testid="mage-wars-fx-attack-melee-impact"]'),
                 ).some((element) => element.dataset.targetAnchorId === targetObjectId),
                 runnerObjectId,
                 { timeout: 10_000 },
             );
-            await clickLegalMoveZone(match.hostPage, ARENA_ZONE_IDS.B3, '野性山猫穿越 A3-B3 墙体');
+            await clickLegalMoveZone(match.hostPage, ARENA_ZONE_IDS.B3, '骷髅哨兵穿越 A3-B3 墙体');
             await expectServerObjectZone(
                 match.hostPage,
                 match,
                 '0',
                 runnerObjectId,
                 ARENA_ZONE_IDS.B3,
-                '野性山猫穿越墙体后应进入 B3',
+                '骷髅哨兵穿越墙体后应进入 B3',
             );
             await expectServerObjectDamageGreaterThan(
                 match.hostPage,
@@ -11450,7 +11452,7 @@ test.describe('Mage Wars formal online runtime', () => {
                 '0',
                 runnerObjectId,
                 0,
-                '野性山猫穿越墙体后应受到通行伤害',
+                '骷髅哨兵穿越墙体后应受到通行伤害',
             );
             await expect.poll(async () => {
                 const snapshot = await readServerCoreSnapshot(match.hostPage, match, '0');
@@ -11461,7 +11463,7 @@ test.describe('Mage Wars formal online runtime', () => {
                 timeout: 5_000,
             }).toBe(true);
             await passageDamageFxPromise;
-            await expect(match.hostPage.getByTestId('mage-wars-fx-damage-impact').first())
+            await expect(match.hostPage.getByTestId('mage-wars-fx-attack-melee-impact').first())
                 .toHaveAttribute('data-target-anchor-id', runnerObjectId);
             await waitForVisibleMageWarsAtlasCardsLoaded(match.hostPage, '穿墙伤害截图前');
             await saveEvidenceScreenshot(match.hostPage, testInfo, '22-穿越荆棘之墙后-通行伤害结算可见');

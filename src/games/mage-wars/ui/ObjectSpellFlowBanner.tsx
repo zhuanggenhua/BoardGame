@@ -10,6 +10,7 @@ type FlowProps = {
     hidden: boolean;
     phase: MageWarsPhase;
     canAct: boolean;
+    deploymentNotice?: boolean;
     activePlayerId?: PlayerId;
     core: MageWarsCore;
     selectedObject?: MageWarsArenaObjectState;
@@ -22,7 +23,7 @@ function getFlowMode({ hidden, phase, canAct, activePlayerId, selectedObject, is
     if (spellSelection?.casterObjectId && core.objects[spellSelection.casterObjectId]) return 'casting';
     if (phase === 'planning' && selectedObject?.preparedSpellCardId !== undefined) return 'planned-summary';
     if (phase === 'planning' && isSelectedObjectPlanning && selectedObject) return 'planning';
-    if (phase === 'planning' && canAct && !selectedObject && activePlayerId && Object.values(core.objects).some(object => object.ownerId === activePlayerId && object.spellcastingSource && object.preparedSpellCardId === undefined)) return 'planning-guidance';
+    if (phase === 'planning' && canAct && activePlayerId && Object.values(core.objects).some(object => object.ownerId === activePlayerId && object.spellcastingSource && object.preparedSpellCardId === undefined)) return 'planning-guidance';
     if (phase === 'deployment' && canAct && !spellSelection) return 'deployment-guidance';
     return null;
 }
@@ -52,7 +53,9 @@ export function ObjectSpellFlowBanner(props: FlowProps) {
         message = t('objectSpellBanner.chooseSource');
     } else if (mode === 'deployment-guidance' && phase === 'deployment') {
         const ready = activePlayerId && Object.values(core.objects).find(object => object.ownerId === activePlayerId && object.spellcastingSource?.phase === 'deployment' && object.preparedSpellCardId !== undefined);
-        message = ready ? t('objectSpellBanner.chooseSpawnPoint', { objectName: ready.name }) : t('objectSpellBanner.endDeploymentShort');
+        message = props.deploymentNotice
+            ? t('error.magePreparedInDeployment')
+            : ready ? t('objectSpellBanner.chooseSpawnPoint', { objectName: ready.name }) : t('objectSpellBanner.endDeploymentShort');
     }
 
     return (
