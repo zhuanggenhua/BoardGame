@@ -1,3 +1,4 @@
+// @asset-pipeline-allow 离屏 WebGL2 材质处理器需将已解析贴图 URL 加载为 HTMLImageElement 传入 texImage2D
 // 离屏处理静态 UI 贴图，没有世界相机。sRGB 纹理由 GPU 解码，输出时只编码一次。
 const vertex = `#version 300 es
 out vec2 uv;
