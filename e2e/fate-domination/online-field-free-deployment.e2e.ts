@@ -74,3 +74,45 @@ for (const viewport of [{ width: 1600, height: 900 }, { width: 1280, height: 720
         }
     });
 }
+
+test('极端情况：多张残留牌空槽重叠与满事件槽叠于末卡下方 1280×720', async ({ page, context, baseURL }, testInfo) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await initContext(context, { skipImageGate: false });
+    const release = await startSourceSession(context, baseURL!);
+    try {
+        const run = await createEvidenceScreenshotRun(testInfo, { requireChineseName: true });
+        await openFateRepresentativeBoard(page, context, state => {
+            prepareFullTerrain(state);
+            const { core } = state;
+            core.currentEvents = { ...core.currentEvents, miyama: [core.miyamaEvent] };
+            const tome = core.players['1'].skills.find(skill => skill.id.startsWith('sc_gilles_np:'))!;
+            const s1 = core.players['0'].skills.find(skill => !skill.isMasterSkill)!;
+            const s2 = core.players['2'].skills.find(skill => !skill.isMasterSkill)!;
+            core.battlefieldAttacks = [
+                { playerId: '1', skillId: tome.id, locationId: 'miyama' },
+                { playerId: '0', skillId: s1.id, locationId: 'miyama' },
+                { playerId: '2', skillId: s2.id, locationId: 'miyama' },
+            ];
+        });
+        await expect(page.locator('[data-fate-field-attack]')).toHaveCount(3);
+        await page.screenshot({ path: getEvidenceScreenshotPathInDirectory(run.stagingDir, '01-多张残留牌空槽扇形重叠', { requireChineseName: true }) });
+
+        await openFateRepresentativeBoard(page, context, state => {
+            prepareFullTerrain(state);
+            const { core } = state;
+            core.currentEvents = { ...core.currentEvents, miyama: [core.miyamaEvent, core.miyamaEvent, core.miyamaEvent] };
+            const tome = core.players['1'].skills.find(skill => skill.id.startsWith('sc_gilles_np:'))!;
+            const s2 = core.players['2'].skills.find(skill => !skill.isMasterSkill)!;
+            core.battlefieldAttacks = [
+                { playerId: '1', skillId: tome.id, locationId: 'miyama' },
+                { playerId: '2', skillId: s2.id, locationId: 'miyama' },
+            ];
+        });
+        await expect(page.locator('[data-fate-field-attack]')).toHaveCount(2);
+        await page.screenshot({ path: getEvidenceScreenshotPathInDirectory(run.stagingDir, '02-满事件槽叠于末卡下方', { requireChineseName: true }) });
+        console.log('[Fate field extreme]', run.stagingDir);
+    } finally {
+        await release();
+    }
+});

@@ -202,7 +202,7 @@ export const LocalMatchRoom = () => {
     }, [toast, i18n, gameId]);
 
     if (!gameConfig) {
-        return <div data-platform-prematch-surface="true" className="platform-prematch-page game-page-viewport flex items-center justify-center"><div className="platform-prematch-card p-6">{t('matchRoom.noGame')}</div></div>;
+        return <div className="text-white">{t('matchRoom.noGame')}</div>;
     }
 
     if (gameNamespaceError) {
@@ -228,11 +228,11 @@ export const LocalMatchRoom = () => {
     }
 
     if (!isGameNamespaceReady) {
-        return <LoadingScreen platform description={t('matchRoom.preparingMatch')} progressText={t('matchRoom.loadingProgress.loadingGameModule')} />;
+        return <LoadingScreen description={t('matchRoom.preparingMatch')} progressText={t('matchRoom.loadingProgress.loadingGameModule')} />;
     }
 
     if (!isGameImplementationReady) {
-        return <LoadingScreen platform description={t('matchRoom.preparingMatch')} progressText={t('matchRoom.loadingProgress.loadingGameModule')} />;
+        return <LoadingScreen description={t('matchRoom.preparingMatch')} progressText={t('matchRoom.loadingProgress.loadingGameModule')} />;
     }
 
     return (

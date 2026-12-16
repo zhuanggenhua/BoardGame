@@ -18,6 +18,7 @@ import { GlobalErrorBoundary } from './components/system/GlobalErrorBoundary';
 import { BrowserCompatibilityGate } from './components/system/BrowserCompatibilityGate';
 import { GamePageRescueGate } from './components/system/GamePageRescueGate';
 import { LoadingScreen } from './components/system/LoadingScreen';
+import { HomeBootLoadingScreen } from './components/system/HomeBootLoadingScreen';
 import { TextEntryAutoScrollAgent } from './components/system/TextEntryAutoScrollAgent';
 import { MobileTextEntryProxyLayer } from './components/system/MobileTextEntryProxyLayer';
 import { InteractionGuardProvider } from './components/game/framework/InteractionGuard';
@@ -329,14 +330,14 @@ const AppContent = () => {
                     <Route
                       path="/"
                       element={(
-                        <React.Suspense fallback={<LoadingScreen platform className="platform-home-loading" title="易桌游" description="正在加载首页" />}>
+                        <React.Suspense fallback={<HomeBootLoadingScreen />}>
                           <LazyHomeEntry />
                         </React.Suspense>
                       )}
                     />
-                    <Route path="/external/:gameId" element={<React.Suspense fallback={<LoadingScreen platform />}><ExternalGamePage /></React.Suspense>} />
-                    <Route path={EXTERNAL_ROOM_SDK_GUIDE_PATH} element={<React.Suspense fallback={<LoadingScreen platform />}><ExternalRoomSdkGuidePage /></React.Suspense>} />
-                    <Route path="/docs/external-room-sdk" element={<React.Suspense fallback={<LoadingScreen platform />}><ExternalRoomSdkGuidePage /></React.Suspense>} />
+                    <Route path="/external/:gameId" element={<React.Suspense fallback={<LoadingScreen />}><ExternalGamePage /></React.Suspense>} />
+                    <Route path={EXTERNAL_ROOM_SDK_GUIDE_PATH} element={<React.Suspense fallback={<LoadingScreen />}><ExternalRoomSdkGuidePage /></React.Suspense>} />
+                    <Route path="/docs/external-room-sdk" element={<React.Suspense fallback={<LoadingScreen />}><ExternalRoomSdkGuidePage /></React.Suspense>} />
                     <Route path="/external/rooms/:roomId" element={<React.Suspense fallback={null}><LegacyExternalRoomRedirect /></React.Suspense>} />
                     <Route path="/external/native-room/:roomId" element={<React.Suspense fallback={null}><LegacyExternalRoomRedirect /></React.Suspense>} />
                     <Route

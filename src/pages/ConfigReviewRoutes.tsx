@@ -44,7 +44,7 @@ export const CONFIG_REVIEW_PAGE_ROUTES = CONFIG_REVIEW_GAME_IDS.map((gameId) => 
   Component: CONFIG_REVIEW_PAGE_BY_GAME_ID[gameId],
 }));
 
-const ConfigReviewRouteLoading = () => <LoadingScreen platform />;
+const ConfigReviewRouteLoading = () => <LoadingScreen />;
 
 export function ConfigReviewRoutePage({ Component }: { Component: ConfigReviewPageComponent }) {
   return (

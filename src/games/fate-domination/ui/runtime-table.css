@@ -273,11 +273,18 @@
 .fd-sakura-status { display:flex; gap:6px; margin-top:3px }
 .fd-sakura-status .fd-orb { display:block; box-sizing:border-box; width:24px; height:24px; border-radius:50%; border:2px solid #e06392; box-shadow:0 0 8px #e06392bf }
 .fd-orb.corrupted-grail { border-color:#f7d678; box-shadow:0 0 10px #f7d678d9 }
+.fd-orb.is-burn { position:relative; display:inline-grid; place-items:center; border-color:#ff8648; background:radial-gradient(circle at 50% 35%,#5a2112,#1c0c08); color:#ffb36b; box-shadow:0 0 9px #ff7430c0 }
+.fd-orb-count { position:absolute; right:-5px; bottom:-5px; min-width:14px; height:14px; padding:0 3px; border-radius:99px; background:#140c0a; border:1px solid #ff9c5c; color:#ffe6c2; font:700 10px/12px Arial,sans-serif; font-style:normal; text-align:center }
+.fd-burn-toggle { display:inline-flex; align-items:center; gap:6px; min-height:34px; padding:5px 14px; border:1px solid #a67844; border-radius:99px; background:linear-gradient(#261914f2,#140f0ef5); color:#f2d2a8; font-size:13px; font-weight:700; letter-spacing:.04em; cursor:pointer; pointer-events:auto; box-shadow:0 4px 14px #000a }
+.fd-burn-toggle[aria-checked="true"] { border-color:#ffb060; background:linear-gradient(#6e2f16f5,#3a190df5); color:#fff1d6; box-shadow:0 0 14px #ff7b3099 }
 .fd-orb img { width:100%; height:100%; object-fit:cover; object-position:50% 30%; border-radius:50% }
 .fd-orb-tip { display:none; position:fixed; right:330px; top:140px; padding:6px 12px; color:#f5e6c5; font-size:12px; background:#0d1116f5; border:1px solid #ebc8708c; border-radius:6px; white-space:nowrap; z-index:90; pointer-events:none }
 .fd-self-identity .fd-orb-tip { left:180px; right:auto; top:auto; bottom:84px }
-.fd-orb:is(:hover,:focus) .fd-orb-tip { display:block }
+.fd-orb:is(:hover,:focus,.is-tip-open) .fd-orb-tip { display:block }
 .fd-orb-tip b { color:#ff9ec2 }
+.fd-kariya-collapse-draw { flex:none; width:28px; height:40px; padding:0; border:1px solid #d6bd79; border-radius:4px; overflow:hidden; background:#0d1116; box-shadow:0 2px 8px #000a; cursor:zoom-in; pointer-events:auto }
+.fd-kariya-collapse-draw img { width:100%; height:100%; object-fit:cover; display:block }
+.fd-self-character > .fd-kariya-collapse-draw { position:absolute; left:calc(100% + 10px); top:8px; z-index:32 }
 .fd-runtime-table .fd-context-action-bar { gap:14px; padding:6px 24px 6px 20px; border:solid #f2d07694; border-width:1px 0; border-radius:0; background:linear-gradient(90deg,#0a0e122e,#0a0f14eb 14% 86%,#0a0e122e); box-shadow:0 8px 24px #000a; color:#fae8be; white-space:nowrap }
 .fd-context-action-bar::before { content:''; flex:none; width:7px; height:7px; transform:rotate(45deg); background:#f6d880; box-shadow:0 0 8px #f6d880 }
 .fd-runtime-table .fd-context-action-bar [role=status] { font-size:14px; font-weight:700; letter-spacing:.05em }

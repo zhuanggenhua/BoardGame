@@ -32,13 +32,11 @@
 .fd-runtime-map-card-hit:focus-visible { outline: 4px solid #e2c269; }
 /* 点击选点时卡牌保留自己的命中区；拖放棋子时地点仍承接整块区域。 */
 .fd-runtime-table:not([data-dragging-pawn="true"]) .fd-runtime-map-overlay[data-moving="true"] .fd-runtime-map-card-hit:not(.fd-field-attack) { z-index:2; }
-.fd-field-attack { display:grid; justify-items:stretch; padding:0; z-index:2; background:#121c19; color:#fff0be; box-shadow:0 0 0 2px #c3a466; }
-.fd-field-attack img { width:100%; display:block; }
-.fd-field-attack span { padding:3px; font-size:16px; text-align:center; }
-.fd-field-attack[data-fate-field-slot] { grid-template-rows: 70px 20px; }
-.fd-field-attack[data-fate-field-slot] img { height:100%; object-fit:contain; }
-.fd-field-attack[data-fate-field-slot] span { padding:0; font-size:14px; line-height:20px; }
-.fd-field-attack:hover { outline:2px solid #fff0b5; }
+.fd-field-attack { position:absolute; padding:0; border:0; border-radius:8px; overflow:visible; background:#121c19; box-shadow:0 0 0 3px #e6c670, 0 10px 26px #000c; cursor:zoom-in; }
+.fd-field-attack-art { width:100%; height:100%; object-fit:cover; border-radius:8px; display:block; }
+.fd-field-attack-owner { position:absolute; top:-14px; right:-14px; width:48px; height:48px; border-radius:50%; border:3px solid #f0d07a; background:#101614; box-shadow:0 4px 12px #000d; overflow:hidden; pointer-events:none; }
+.fd-field-attack-owner img { width:100%; height:100%; object-fit:cover; display:block; }
+.fd-field-attack:hover { outline:3px solid #fff0b5; outline-offset:2px; }
 .fd-runtime-map-overlay[data-moving="true"] .fd-field-attack { pointer-events:none; }
 .fd-runtime-map-card-hit.is-chariot-target { outline: 4px solid #ffe0a0; outline-offset: 2px; cursor:pointer; }
 .fd-map-target-shell { position:absolute; pointer-events:none; }

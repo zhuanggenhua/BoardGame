@@ -34,12 +34,20 @@ function loadDependencies() {
 }
 
 function mount(instance) {
-  if (!instance.renderer || !instance.mount || instance.disposed || instance.contextLost) return;
-  if (instance.renderer.domElement.parentNode !== instance.mount) {
-    instance.mount.appendChild(instance.renderer.domElement);
-    instance.render();
+  if (instance.actor && !instance.disposed) instance.fallback.setAttribute('visibility', 'hidden');
+}
+
+export function syncLiveFighters(scene, positionFor, delta) {
+  for (const [id, instance] of instances) {
+    const { actor, mixer } = instance;
+    if (!actor) continue;
+    if (actor.parent !== scene) scene.add(actor);
+    const point = positionFor(id);
+    actor.visible = Boolean(point && instance.fallback.isConnected);
+    if (!actor.visible) continue;
+    actor.position.copy(point);
+    if (!presentationPaused) mixer?.update(delta * playbackSpeed());
   }
-  instance.fallback.setAttribute('visibility', 'hidden');
 }
 
 function disposeAsset(asset) {
@@ -86,30 +94,6 @@ async function initialize(instance) {
   }
   if (sampledHeroes.has(instance.fighterKey) && !asset.animations.length)
     throw new Error(`${instance.fighterKey} 模型缺少待机动画`);
-  const renderer = new THREE.WebGLRenderer({
-    antialias: true, alpha: true, preserveDrawingBuffer: !asset.animations.length,
-  });
-  instance.renderer = renderer;
-  renderer.domElement.addEventListener('webglcontextlost', event => {
-    if (instance.disposed) return;
-    event.preventDefault();
-    instance.contextLost = true;
-    instance.fallback.removeAttribute('visibility');
-    console.error(`${instance.fighterKey} 实时模型的 WebGL 上下文已丢失`);
-  });
-  renderer.domElement.addEventListener('webglcontextrestored', () => {
-    if (instance.disposed) return;
-    instance.contextLost = false;
-    instance.render();
-    mount(instance);
-  });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-  renderer.setSize(256, 256);
-  renderer.domElement.style.cssText = 'display:block;width:100%;height:100%;pointer-events:none';
-  const scene = new THREE.Scene();
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 2));
-  const lamp = new THREE.DirectionalLight(0xffffff, 2);
-  lamp.position.set(-2, 3, -3); scene.add(lamp); scene.add(asset.scene);
   // 原始 prefab 包含粒子与 UI 几何，只显示角色和装备的蒙皮网格。
   const extraMeshes = [];
   const skinnedMeshes = [];
@@ -135,23 +119,24 @@ async function initialize(instance) {
   const center = box.getCenter(new THREE.Vector3());
   const size = box.getSize(new THREE.Vector3());
   const isSidekick = sidekicks.has(instance.fighterKey);
-  const span = Math.max(size.x, size.y, size.z) * (isSidekick ? 2 : 1.4);
-  const camera = new THREE.OrthographicCamera(-span / 2, span / 2, span / 2, -span / 2, span / 1000, span * 30);
-  const view = isSidekick ? new THREE.Vector3(0, 3.464101615, -2) : new THREE.Vector3(-2.1, 1.4, -2.8);
-  if (isSidekick) camera.up.set(0, 0, 1);
-  camera.position.copy(center).add(view.multiplyScalar(span));
-  camera.lookAt(center); camera.updateProjectionMatrix();
-  instance.mixer = mixer; instance.THREE = THREE;
-  instance.render = () => renderer.render(scene, camera);
-  if (mixer) {
-    let previous = performance.now();
-    renderer.setAnimationLoop(now => {
-      const delta = Math.min((now - previous) / 1000, 0.1); previous = now;
-      if (!renderer.domElement.isConnected || instance.contextLost) return;
-      if (!presentationPaused) mixer.update(delta * playbackSpeed());
-      instance.render();
-    });
+  // 外层只承载世界位姿，动画轨道仍在 GLB 自身空间采样。
+  const actor = new THREE.Group();
+  const pivot = new THREE.Group();
+  pivot.add(asset.scene);
+  // 武器和飘带会偏移包围盒中心。人形以双脚中点为锚，其他角色保留预制体原点。
+  if (!isSidekick) {
+    const feet = ['Foot_L', 'Foot_R'].map(name => asset.scene.getObjectByName(name));
+    if (feet.every(Boolean)) {
+      feet[0].getWorldPosition(center);
+      center.lerp(feet[1].getWorldPosition(new THREE.Vector3()), 0.5);
+    } else center.set(0, 0, 0);
   }
+  pivot.position.set(-center.x, -box.min.y, -center.z);
+  actor.add(pivot);
+  actor.rotation.y = Math.PI;
+  actor.scale.setScalar(isSidekick ? 1.55 / Math.max(size.x, size.z) : 2.65 / size.y);
+  instance.actor = actor;
+  instance.mixer = mixer; instance.THREE = THREE;
   mount(instance);
 }
 
@@ -165,25 +150,24 @@ function syncFighterOutline(instance) {
 export function refreshLiveFighterOutlines() {
   for (const instance of instances.values()) {
     syncFighterOutline(instance);
-    instance.render?.();
   }
 }
 
-export function attachLiveFighter(id, fighterKey, element, fallback, combat = false, isAlly = true) {
+export function attachLiveFighter(id, fighterKey, fallback, combat = false, isAlly = true) {
   if (!hasLiveFighterModel(fighterKey)) return;
   let instance = instances.get(id);
   if (instance && instance.fighterKey !== fighterKey) {
     releaseInstance(instance); instances.delete(id); instance = null;
   }
   if (!instance) {
-    instance = { mount: element, fallback, fighterKey, combat, isAlly, disposed: false };
+    instance = { fallback, fighterKey, combat, isAlly, disposed: false };
     instances.set(id, instance);
     instance.ready = initialize(instance).catch(error => {
       releaseInstance(instance);
       console.error(`${fighterKey} 实时模型加载失败`, error);
     });
   } else {
-    instance.mount = element; instance.fallback = fallback; instance.combat = combat; instance.isAlly = isAlly;
+    instance.fallback = fallback; instance.combat = combat; instance.isAlly = isAlly;
     syncFighterOutline(instance);
     syncCombatPose(instance); mount(instance);
   }
@@ -216,13 +200,10 @@ export function finishLiveFighterAction(id) {
 function releaseInstance(instance) {
   if (instance.disposed) return;
   instance.disposed = true;
-  instance.renderer?.setAnimationLoop(null);
+  instance.actor?.removeFromParent();
   instance.mixer?.stopAllAction();
   instance.fresnelMask?.dispose();
   disposeAsset(instance.asset);
-  instance.renderer?.dispose();
-  instance.renderer?.forceContextLoss();
-  instance.renderer?.domElement.remove();
 }
 
 export function retainLiveFighters(ids) {

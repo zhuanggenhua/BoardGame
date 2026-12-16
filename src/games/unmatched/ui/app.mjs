@@ -1,3 +1,5 @@
+import { createHudMaterials } from './hud-materials.mjs';
+import worldBoards from '../data/board-world-spaces.json';
 import { resolveUnmatchedImages } from './asset-urls.mjs';
 import { createAssetImageElement } from '../../../core/AssetLoader';
 import { generateUUID } from '../../../lib/uuid';
@@ -68,6 +70,8 @@ const routeKey = window.location.pathname + window.location.search;
 if (handoffMemory.route !== routeKey) { handoffMemory.route = routeKey; handoffMemory.viewer = null; }
 let lastViewer = handoffMemory.viewer;
 const assetUrl = value => typeof value === 'string' ? resolveUnmatchedImages(value.replace(/^(?:\.\.\/|\.\/)?assets\//, '/assets/unmatched/')) : value;
+const hudMaterials = createHudMaterials(root, boardArtFilterId + '-defense',
+  assetUrl('/assets/unmatched/extracted-ui/global/frm_CardGlow.png'));
 // 原包模型的预渲染图，供实时模型加载期间显示。
 const FIGHTER_STATIC_ART = Object.fromEntries([
   'Alice', 'Beowulf', 'Bigfoot', 'Dracula', 'InvisibleMan', 'LittleRed',
@@ -120,6 +124,11 @@ els.systemUndoBtn.onclick = () => callbacks.undo?.();
 const defeatVisuals = new Set();
 // 仅保存正在播放的表现偏移，重绘棋盘时重新应用到同一权威棋子。
 let activeMovement = null;
+// 移动先采样，再在同一帧投影 HUD 和渲染模型。
+function nextMoveFrame(callback) {
+  if (playmatScene) playmatScene.nextMoveFrame(callback);
+  else requestAnimationFrame(callback);
+}
 function applyActiveMovement() {
   if (!activeMovement) return;
   const node = [...els.boardSvg.querySelectorAll('[data-fighter-id]')]
@@ -217,9 +226,9 @@ const presentationQueue = createPresentationQueue(async change => {
             activeMovement.x = from.x + (to.x - from.x) * t - end.x;
             activeMovement.y = from.y + (to.y - from.y) * t - end.y;
             applyActiveMovement();
-            if (t >= 1) resolve(); else requestAnimationFrame(tick);
+            if (t >= 1) resolve(); else nextMoveFrame(tick);
           };
-          requestAnimationFrame(tick);
+          nextMoveFrame(tick);
         });
       }
       const node = [...els.boardSvg.querySelectorAll('[data-fighter-id]')]
@@ -253,17 +262,23 @@ const presentationQueue = createPresentationQueue(async change => {
   const playmat = root.querySelector('.playmat-root');
   playmat.append(effect);
   const box = target.getBoundingClientRect(), parent = playmat.getBoundingClientRect();
-  const point = change.spaceIndex != null ? layout?.get(change.spaceIndex) : null;
-  const matrix = point && els.boardSvg.getScreenCTM();
-  const screen = matrix && new DOMPoint(point.x, point.y).matrixTransform(matrix);
-  effect.style.left = `${((screen?.x ?? box.left + box.width / 2) - parent.left) * playmat.clientWidth / parent.width}px`;
-  effect.style.top = `${((screen?.y ?? box.top + box.height / 2) - parent.top) * playmat.clientHeight / parent.height}px`;
+  const defender = change.combat?.defenderId ?? change.defenderId;
+  const index = change.spaceIndex ?? (defender && onlineSnapshot?.spaces.find(sp => sp.fighterId === defender)?.index);
+  function positionEffect() {
+    const screen = index != null && playmatScene?.projectSpace(index);
+    const x = screen ? screen.x : (box.left + box.width / 2 - parent.left) * playmat.clientWidth / parent.width;
+    const y = screen ? screen.y : (box.top + box.height / 2 - parent.top) * playmat.clientHeight / parent.height;
+    effect.style.left = x + 'px';
+    effect.style.top = y + 'px';
+  }
+  positionEffect();
   await new Promise(resolve => {
     let previous, elapsed = 0;
     const tick = now => {
       if (disposed) return resolve();
       if (previous != null && root.dataset.paused !== 'true') elapsed += now - previous;
       previous = now;
+      if (index != null) positionEffect();
       if (elapsed >= (change.kind === 'defeat' ? DEFEAT_PRESENTATION_MS : 333)) resolve(); else requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -346,10 +361,9 @@ let stingerFrames = null;
 let combatVisualQueue = [];
 let beforeCombatDamage = null;
 let boardDims = { width: 1536, height: 1014, background: null };
-const sarpedonProjection = [0.8291786947, -0.3079686957, 135.1262552,
-  -0.0000512756, 0.5065476165, 195.7978679, -0.000000120794, -0.0003208950];
 let playmatScene = null;
-const boardStage = root.querySelector('.board-stage');
+const fighterPoints = new Map();
+let combatPair = null;
 const worldFighterHudLayer = root.querySelector('.fighter-world-huds');
 let worldFighterHuds = [];
 function updateWorldFighterHuds(scene = playmatScene) {
@@ -365,53 +379,27 @@ function updateWorldFighterHuds(scene = playmatScene) {
     entry.legacyBadge.style.display = 'none';
   }
 }
-const boardCorners = [...root.querySelectorAll('.projection-anchor')];
 let boardDrag = null;
 let suppressBoardClick = false;
 
-// 原版截图已锁定的棋盘投影；其它棋盘保留现有投影并等待来源核对。
 function updateBoardProjection(reset = false, scene = playmatScene) {
   const width = root.clientWidth, height = root.clientHeight;
-  const rootRect = root.getBoundingClientRect();
-  const useReference = boardDims.id === 'Sarpedon' && width >= 1000 && Math.abs(width / height - 16 / 9) < 0.03;
-  const mobileReferenceViewport = rootRect.width < 1280 &&
-    (Math.abs(width / height - 1194 / 540) < 0.03 || Math.abs(width / height - 844 / 390) < 0.03);
-  const useSherwoodMobileReference = boardDims.id === 'SherwoodForest' && mobileReferenceViewport;
-  const useSarpedonMobileReference = boardDims.id === 'Sarpedon' && mobileReferenceViewport;
-  boardStage.classList.toggle('reference-sarpedon', useReference);
-  boardStage.classList.toggle('reference-sherwood-mobile', useSherwoodMobileReference);
-  boardStage.classList.toggle('reference-sarpedon-mobile', useSarpedonMobileReference);
-  root.classList.toggle('reference-sherwood-mobile', useSherwoodMobileReference);
-  if (useReference) {
-    const s = Math.min(width / 1920, height / 1080);
-    const ox = (width - 1920 * s) / 2, oy = (height - 1080 * s) / 2;
-    const [a, b, c, d, e, f, g, h] = sarpedonProjection;
-    els.boardFrame.style.transform = `matrix3d(${a * s + ox * g},${d * s + oy * g},0,${g},${b * s + ox * h},${e * s + oy * h},0,${h},0,0,1,0,${c * s + ox},${f * s + oy},0,1)`;
-  } else if (useSherwoodMobileReference || useSarpedonMobileReference) {
-    // 原版棋盘贴图与对应实机截图的特征点拟合；参考视口 1194×540。
-    const s = Math.min(width / 1194, height / 540);
-    const ox = (width - 1194 * s) / 2, oy = (height - 540 * s) / 2;
-    const [a, b, c, d, e, f, g, h] = useSherwoodMobileReference
-      ? [0.4805875173, -0.1084677286, 203.9493551, -0.0000438249, 0.3450532607, 12.0465929, -0.0000004361, -0.000181629]
-      : [0.4847339411, -0.1079607608, 196.2320183, -0.0000817766, 0.3478210278, 8.8360415, 0.000000045566, -0.0001807432];
-    els.boardFrame.style.transform = `matrix3d(${a * s + ox * g},${d * s + oy * g},0,${g},${b * s + ox * h},${e * s + oy * h},0,${h},0,0,1,0,${c * s + ox},${f * s + oy},0,1)`;
-  } else {
-    els.boardFrame.style.transform = '';
-  }
-  boardStage.style.transform = '';
-  if (!scene) return;
-  const scaleX = rootRect.width / width, scaleY = rootRect.height / height;
-  const corners = boardCorners.map(corner => {
-    const r = corner.getBoundingClientRect();
-    return { x: (r.x - rootRect.x) / scaleX, y: (r.y - rootRect.y) / scaleY,
-      left: (r.left - rootRect.left) / scaleX, top: (r.top - rootRect.top) / scaleY,
-      right: (r.right - rootRect.left) / scaleX, bottom: (r.bottom - rootRect.top) / scaleY,
-      width: r.width / scaleX, height: r.height / scaleY };
-  });
-  scene.update({ boardId: boardDims.id, boardAspect: boardDims.width / boardDims.height, width, height, corners, reset,
-    mobileReference: useSherwoodMobileReference || useSarpedonMobileReference,
-    applyBoardTransform: transform => {
-      boardStage.style.transform = transform;
+  if (!scene || !width || !height || !worldBoards[boardDims.id]) return;
+  root.classList.toggle('reference-sherwood-mobile', boardDims.id === 'SherwoodForest' && width / height > 2);
+  els.boardFrame.style.width = boardDims.width + 'px';
+  els.boardFrame.style.height = boardDims.height + 'px';
+  scene.update({ boardId: boardDims.id, width, height, reset,
+    artWidth: boardDims.width, artHeight: boardDims.height,
+    fighterPoint(id) {
+      const p = fighterPoints.get(id);
+      if (!p) return null;
+      const move = activeMovement?.fighterId === id ? activeMovement : null;
+      return [(p.x + (move?.x ?? 0)) / boardDims.width, (p.y + (move?.y ?? 0)) / boardDims.height];
+    },
+    combatPair: () => combatPair,
+    applyBoardTransform(transform, artTransform) {
+      els.boardFrame.style.transform = transform;
+      els.boardSvg.style.setProperty('--art-plane', artTransform);
       updateWorldFighterHuds(scene);
       queueTutorialEffectLayout();
     } });
@@ -892,11 +880,13 @@ function animateMoveSegment(group, start, end, origin, observedMatch) {
       const t = Math.min(1, elapsed / duration);
       const x = start.x + (end.x - start.x) * t - origin.x;
       const y = start.y + (end.y - start.y) * t - origin.y;
+      activeMovement = { fighterId: group.dataset.fighterId, x, y };
+      updateWorldFighterHuds();
       group.setAttribute('transform', `translate(${x} ${y})`);
-      if (t < 1) requestAnimationFrame(frame);
+      if (t < 1) nextMoveFrame(frame);
       else resolve();
     }
-    requestAnimationFrame(frame);
+    nextMoveFrame(frame);
   });
 }
 
@@ -915,6 +905,7 @@ async function playCombatVisuals(queue, observedMatch) {
         await playLiveFighterAction(combat.fighterId, 'Move', { loop: true });
         for (let i = 1; i < points.length; i++)
           await animateMoveSegment(group, points[i - 1], points[i], points[0], observedMatch);
+        activeMovement = null;
         finishLiveFighterAction(combat.fighterId);
         continue;
       }
@@ -977,8 +968,15 @@ function setupBoardGeometry(boardId) {
     height: boardDims.height,
     boardLayout: bl,
   });
-  for (const [index, art] of Object.entries(boardSpaceArt[boardId]?.spaces ?? {})) {
-    layout.set(Number(index), { x: art.u * boardDims.width, y: art.v * boardDims.height });
+  const { corners: [a, b, , d], spaces } = worldBoards[boardId];
+  // SVG 仅作平面局部坐标，格心来自世界点在网格两条边上的逆变换。
+  const dx = b[0] - a[0], dz = b[2] - a[2], ex = d[0] - a[0], ez = d[2] - a[2];
+  const determinant = dx * ez - dz * ex;
+  for (const [index, [x, , z]] of Object.entries(spaces)) {
+    layout.set(Number(index), {
+      x: ((x - a[0]) * ez - (z - a[2]) * ex) / determinant * boardDims.width,
+      y: ((z - a[2]) * dx - (x - a[0]) * dz) / determinant * boardDims.height,
+    });
   }
 }
 
@@ -1072,6 +1070,9 @@ function renderBoard(snap, viewerId) {
   worldFighterHuds = [];
   boardLabelUpdates = [];
   const liveFighterIds = new Set();
+  const priorPoints = new Map(fighterPoints);
+  fighterPoints.clear();
+  combatPair = snap.combat ? [snap.combat.attackerId, snap.combat.defenderId] : null;
   const ns = 'http://www.w3.org/2000/svg';
   const makeEl = (tag, attrs = {}) => {
     const el = document.createElementNS(ns, tag);
@@ -1215,6 +1216,7 @@ function renderBoard(snap, viewerId) {
   // 3. 格位圆盘（接近原版印刷级柔色分区圆盘，去掉多余格号干扰）
   for (const sp of snap.spaces) {
     const p = layout.get(sp.index);
+    if (sp.fighterId) fighterPoints.set(sp.fighterId, p);
     if (!p) continue;
     const isSpaceSelectable = selectableSpaces.has(sp.index);
     const isAttackTarget = Boolean(sp.fighterId && attackableFighters.has(sp.fighterId));
@@ -1330,16 +1332,10 @@ function renderBoard(snap, viewerId) {
         });
         g.appendChild(fallback);
         if (live) {
-          const foreign = makeEl('foreignObject', {
-            x: modelX, y: modelY, width: size, height: size, 'pointer-events': 'none',
-          });
-          const mount = document.createElementNS('http://www.w3.org/1999/xhtml', 'div');
-          mount.style.cssText = 'width:100%;height:100%;pointer-events:none';
-          foreign.appendChild(mount); g.appendChild(foreign);
           liveFighterIds.add(sp.fighterId);
           const isCombatant = snap.combat?.attackerId === sp.fighterId || snap.combat?.defenderId === sp.fighterId;
           const isAlly = String(sp.fighterOwnerId).toLowerCase() === String(viewerId).toLowerCase();
-          attachLiveFighter(sp.fighterId, fighterKey, mount, fallback, isCombatant, isAlly);
+          attachLiveFighter(sp.fighterId, fighterKey, fallback, isCombatant, isAlly);
         }
       } else {
         g.appendChild(makeEl('image', {
@@ -1450,6 +1446,7 @@ function renderBoard(snap, viewerId) {
   applyActiveMovement();
   for (const visual of defeatVisuals) {
     liveFighterIds.add(visual.fighterId);
+    fighterPoints.set(visual.fighterId, priorPoints.get(visual.fighterId));
     svg.appendChild(visual.wrapper);
   }
   retainLiveFighters(liveFighterIds);
@@ -1583,6 +1580,7 @@ function renderOpponentCornerHud(player, snap) {
   const container = els.opponentHud.firstElementChild;
   mountHudDetails(container, player, snap, assets);
   container.append(actionTracker(player, snap, assets));
+  hudMaterials.update(container, player, hero);
   els.opponentHud.querySelector('[data-inspect]')?.addEventListener('click', () => openAdvancedInfo(player.id, 'deck'));
 }
 
@@ -1625,6 +1623,7 @@ function renderSelfCornerHud(player, snap) {
   const container = els.selfHud.firstElementChild;
   mountHudDetails(container, player, snap, assets);
   container.append(actionTracker(player, snap, assets));
+  hudMaterials.update(container, player, hero);
   els.selfHud.querySelector('[data-inspect]')?.addEventListener('click', () => openAdvancedInfo(player.id, 'deck'));
   els.undoBtn.classList.toggle('hidden', !uiState.selectedAttackOption);
   els.undoBtn.title = t('button.cancelOrUndo');
@@ -2454,6 +2453,7 @@ function render(snapshot = null, { preserveBoard = false } = {}) {
     cardEl.style.setProperty('--desktop-fan-angle', `${dist / 55 * 180 / Math.PI}deg`);
     cardEl.style.zIndex = String(10 + idx);
 
+    if (canDef) hudMaterials.bindDefense(cardEl, () => dispatchChoice({ cardId: card.id }));
     if (isClickable) {
       cardEl.tabIndex = 0;
       cardEl.setAttribute('role', 'button');
@@ -2819,6 +2819,6 @@ return {
       render(onlineSnapshot);
     });
   },
-  dispose() { disposed = true; sourceHandPosition.animation?.cancel(); setLiveFightersPaused(false); presentationQueue.dispose(); style.remove(); rootObserver.disconnect(); actionResizeObserver.disconnect(); listeners.forEach(off => off()); frontEnd.dispose(); playmatScene?.dispose?.(); retainLiveFighters(new Set()); root.replaceChildren(); },
+  dispose() { disposed = true; hudMaterials.dispose(); sourceHandPosition.animation?.cancel(); setLiveFightersPaused(false); presentationQueue.dispose(); style.remove(); rootObserver.disconnect(); actionResizeObserver.disconnect(); listeners.forEach(off => off()); frontEnd.dispose(); playmatScene?.dispose?.(); retainLiveFighters(new Set()); root.replaceChildren(); },
 };
 }

@@ -170,28 +170,6 @@ jobs:
           provenance: false
           sbom: false
 
-      - name: Push loaded web tags
-        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.stream_to_server || inputs.stream_to_preview) }}
-        env:
-          IMAGE_TAGS: ${{ steps.meta-web.outputs.tags }}
-        run: |
-          set -euo pipefail
-          printf '%s\n' "${IMAGE_TAGS}" | while IFS= read -r tag; do
-            [[ -n "${tag}" ]] || continue
-            docker push "${tag}"
-          done
-
-      - name: Push loaded game-server tags
-        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.stream_to_server || inputs.stream_to_preview) }}
-        env:
-          IMAGE_TAGS: ${{ steps.meta-game.outputs.tags }}
-        run: |
-          set -euo pipefail
-          printf '%s\n' "${IMAGE_TAGS}" | while IFS= read -r tag; do
-            [[ -n "${tag}" ]] || continue
-            docker push "${tag}"
-          done
-
       - name: Prepare production SSH
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.stream_to_server }}
         env:
@@ -228,6 +206,28 @@ jobs:
             args+=(--deploy)
           fi
           node "${args[@]}"
+
+      - name: Push loaded web tags
+        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.stream_to_server || inputs.stream_to_preview) }}
+        env:
+          IMAGE_TAGS: ${{ steps.meta-web.outputs.tags }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "${IMAGE_TAGS}" | while IFS= read -r tag; do
+            [[ -n "${tag}" ]] || continue
+            docker push "${tag}"
+          done
+
+      - name: Push loaded game-server tags
+        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.stream_to_server || inputs.stream_to_preview) }}
+        env:
+          IMAGE_TAGS: ${{ steps.meta-game.outputs.tags }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "${IMAGE_TAGS}" | while IFS= read -r tag; do
+            [[ -n "${tag}" ]] || continue
+            docker push "${tag}"
+          done
 
       - name: Prepare Acer preview SSH
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.stream_to_preview }}

@@ -1,3 +1,5 @@
+import worldBoards from '../data/board-world-spaces.json';
+import { syncLiveFighters } from './live-fighter.mjs';
 import { runtimeSettings } from './runtime-settings.mjs';
 import * as THREE from 'three';
 import { reflectZGeometry, reflectZTransform } from './scene-coordinates.mjs';
@@ -110,15 +112,16 @@ function materialTexture(source, name, textures) {
 }
 
 function addLighting(scene, source, ambient, bounds) {
+  // Unity 的漫反射光照已按反照率归一化，抵消 MeshStandardMaterial 的 Lambert 1/π。
   scene.add(new THREE.HemisphereLight(new THREE.Color(...ambient.sky),
-    new THREE.Color(...ambient.ground), ambient.intensity));
+    new THREE.Color(...ambient.ground), ambient.intensity * Math.PI));
   if (!source?.enabled) return;
-  const light = new THREE.DirectionalLight(new THREE.Color(...source.color.slice(0, 3)), source.intensity);
+  const light = new THREE.DirectionalLight(new THREE.Color(...source.color.slice(0, 3)), source.intensity * Math.PI);
   const position = fromUnity(source.worldPosition);
   const direction = fromUnity(source.worldDirection).normalize();
   light.position.copy(position);
   light.target.position.copy(position).add(direction);
-  light.castShadow = source.shadows.type !== 0;
+  light.castShadow = Boolean(bounds) && source.shadows.type !== 0;
   if (light.castShadow) {
     const { strength, bias, normalBias, nearPlane } = source.shadows;
     const shadow = light.shadow;
@@ -399,6 +402,22 @@ export function createPlaymatCameraControls(camera) {
   return { resize, beginPan, wheel, advance, projectBoard, projectionTransform, stats };
 }
 
+// 两个透明度层夹住原 SVG 点击层，共用同一个视锥和帧时钟。
+function combatCamera(camera, a, b) {
+  const angle = THREE.MathUtils.degToRad(42);
+  const forward = new THREE.Vector3(0, -Math.sin(angle), -Math.cos(angle));
+  const up = new THREE.Vector3(0, Math.cos(angle), -Math.sin(angle));
+  const delta = b.clone().sub(a);
+  const extent = (Math.max(Math.abs(delta.x), Math.abs(delta.dot(up))) + 4) / 0.55;
+  const depth = Math.abs(delta.dot(forward)) / 2 + 2;
+  const distance = THREE.MathUtils.clamp(depth + extent / (2 * Math.tan(THREE.MathUtils.degToRad(12.5))), 24, 36.5);
+  const center = a.clone().lerp(b, 0.5).addScaledVector(up, -0.05 * extent);
+  camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(extent / (2 * (distance - depth))));
+  camera.position.copy(center).addScaledVector(forward, -distance);
+  camera.up.copy(up);
+  camera.lookAt(center);
+}
+
 export async function mountPlaymatScene(canvas) {
   const context = canvas.getContext('webgl2', { alpha: true, antialias: true });
   if (!context) return null;
@@ -416,7 +435,30 @@ export async function mountPlaymatScene(canvas) {
   const { near, far } = playmat.cameraSettings;
   const camera = new THREE.PerspectiveCamera(40, 1, near, far);
   const controls = createPlaymatCameraControls(camera);
-  let frame, viewport;
+  const actors = new THREE.Scene();
+  addLighting(actors, sceneManifest.directionalLight, sceneManifest.renderSettings.ambient);
+  actors.fog = playmat.scene.fog;
+  actors.environment = playmat.scene.background;
+  actors.environmentIntensity = sceneManifest.renderSettings.skybox.exposure;
+  const foreground = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+  for (const layer of [renderer, foreground]) {
+    layer.outputColorSpace = THREE.SRGBColorSpace;
+    layer.toneMapping = THREE.NoToneMapping;
+  }
+  foreground.domElement.className = 'world-actors';
+  canvas.parentElement.querySelector('.board-stage').after(foreground.domElement);
+  let plane, baseFov, combatBlend = 0, targets;
+  const baseRotation = new THREE.Quaternion(), baseUp = new THREE.Vector3();
+  function onPlane(u, v) {
+    return plane[0].clone().addScaledVector(plane[1].clone().sub(plane[0]), u)
+      .addScaledVector(plane[3].clone().sub(plane[0]), v);
+  }
+  function positionFor(id) {
+    const uv = viewport.fighterPoint(id);
+    return uv && onPlane(...uv);
+  }
+  const moveFrames = new Set();
+  let frame, viewport, lastProjection, lastShadows;
   let lastWidth = 0, lastHeight = 0, lastRatio = 0;
   let previousBoard, lastFrameTime, paused = false;
   let stats = playmat.stats;
@@ -427,18 +469,59 @@ export async function mountPlaymatScene(canvas) {
     const { boardId, width, height, applyBoardTransform } = viewport;
     const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
     if (width !== lastWidth || height !== lastHeight || pixelRatio !== lastRatio) {
+      foreground.setDrawingBufferSize(width, height, pixelRatio);
       renderer.setDrawingBufferSize(width, height, pixelRatio);
       lastWidth = width; lastHeight = height; lastRatio = pixelRatio;
     }
-    const moving = !paused && controls.advance(lastFrameTime === undefined ? 1 / 60 : Math.min((time - lastFrameTime) / 1000, 0.05));
-    lastFrameTime = moving ? time : undefined;
-    const corners = controls.projectBoard();
-    applyBoardTransform(controls.projectionTransform(corners));
-    renderer.render(playmat.scene, camera);
-    stats = { ...playmat.stats, ...controls.stats(), boardId, corners, calls: renderer.info.render.calls,
-      triangles: renderer.info.render.triangles, width: canvas.width, height: canvas.height };
-    canvas.dataset.playmatStats = JSON.stringify(stats);
-    if (moving) schedule();
+    const delta = paused ? 0 : Math.min((time - (lastFrameTime ?? time)) / 1000, 0.1);
+    lastFrameTime = time;
+    for (const sample of [...moveFrames]) {
+      moveFrames.delete(sample);
+      sample(time);
+    }
+    camera.quaternion.copy(baseRotation);
+    camera.up.copy(baseUp);
+    camera.fov = baseFov;
+    controls.advance(delta);
+    const pair = viewport.combatPair()?.map(positionFor);
+    const focused = pair?.every(Boolean);
+    if (focused) {
+      targets = pair;
+      targets[0].y += 1.6;
+      targets[1].y += 0.495;
+    }
+    combatBlend = THREE.MathUtils.clamp(combatBlend + (focused ? 1 : -1) * delta / 0.45, 0, 1);
+    if (combatBlend && targets) {
+      const start = camera.position.clone();
+      combatCamera(camera, ...targets);
+      const t = THREE.MathUtils.smoothstep(combatBlend, 0, 1);
+      camera.position.lerp(start, 1 - t);
+      camera.quaternion.slerp(baseRotation, 1 - t);
+      camera.fov = THREE.MathUtils.lerp(baseFov, camera.fov, t);
+    }
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    const projection = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    if (!lastProjection?.equals(projection) || lastShadows !== renderer.shadowMap.enabled) {
+      lastProjection = projection;
+      lastShadows = renderer.shadowMap.enabled;
+      const corners = controls.projectBoard();
+      const boardMatrix = quadProjection(corners).multiply(new THREE.Matrix4().makeScale(1 / viewport.artWidth, 1 / viewport.artHeight, 1));
+      const art = worldBoards[boardId].corners.map(vertex => {
+        const p = fromUnity(vertex).project(camera);
+        return { x: (1 + p.x) * width / 2, y: (1 - p.y) * height / 2 };
+      });
+      const localArt = boardMatrix.clone().invert().multiply(quadProjection(art))
+        .multiply(new THREE.Matrix4().makeScale(1 / viewport.artWidth, 1 / viewport.artHeight, 1));
+      applyBoardTransform(`matrix3d(${boardMatrix.elements.join(',')})`, `matrix3d(${localArt.elements.join(',')})`);
+      renderer.render(playmat.scene, camera);
+      stats = { ...playmat.stats, ...controls.stats(), boardId, corners, calls: renderer.info.render.calls,
+        triangles: renderer.info.render.triangles, width: canvas.width, height: canvas.height };
+      canvas.dataset.playmatStats = JSON.stringify(stats);
+    }
+    syncLiveFighters(actors, positionFor, delta);
+    foreground.render(actors, camera);
+    if (!paused) schedule();
   }
 
   function schedule() {
@@ -447,23 +530,40 @@ export async function mountPlaymatScene(canvas) {
 
   function update(nextViewport) {
     viewport = nextViewport;
-    const { boardId, boardAspect, width, height, corners, reset, mobileReference } = viewport;
-    controls.resize({ board: playmat.boards[boardId], boardAspect, width, height, corners, mobileReference }, reset || boardId !== previousBoard);
+    lastProjection = null;
+    const { boardId, width, height, reset } = viewport;
+    const source = worldBoards[boardId];
+    const y = Object.values(source.spaces)[0][1];
+    const corners = source.corners.map(([x, , z]) => [x, y, z]);
+    plane = corners.map(fromUnity);
+    const board = playmat.boards[boardId];
+    const reference = board.mobileReferenceCamera ?? playmat.boards.Sarpedon.mobileReferenceCamera;
+    const scale = Math.max(1, (1194 / 540) / (width / height));
+    const fieldOfView = THREE.MathUtils.radToDeg(2 * Math.atan(scale * Math.tan(THREE.MathUtils.degToRad(reference.fieldOfView / 2))));
+    controls.resize({ board: { ...board, alignment: { ...board.alignment, boardArtPlaneWorldCorners: corners },
+      mobileReferenceCamera: { ...reference, fieldOfView } }, width, height, mobileReference: true }, reset || boardId !== previousBoard);
+    baseRotation.copy(camera.quaternion);
+    baseUp.copy(camera.up);
+    baseFov = camera.fov;
+    if (reset) combatBlend = 0;
     previousBoard = boardId;
     schedule();
   }
 
   return {
     update,
+    nextMoveFrame(callback) { moveFrames.add(callback); schedule(); },
+    projectSpace(index) {
+      const vertex = worldBoards[viewport?.boardId]?.spaces[index];
+      if (!vertex) return null;
+      const p = fromUnity(vertex).project(camera);
+      return { x: (1 + p.x) * viewport.width / 2, y: (1 - p.y) * viewport.height / 2 };
+    },
     projectFighterHud(boardId, fighterKey, u, v) {
       if (!viewport || viewport.boardId !== boardId) return null;
-      if (!playmat.boards[boardId]?.alignment?.boardArtPlaneWorldCorners) return null;
       const prefab = worldHudPrefabs.actors[fighterKey];
       if (!prefab) return null;
-      const plane = boardPlane(playmat.boards[boardId], viewport.boardAspect);
-      const origin = plane[0].clone()
-        .addScaledVector(plane[1].clone().sub(plane[0]), u)
-        .addScaledVector(plane[3].clone().sub(plane[0]), v);
+      const origin = onPlane(u, v);
       const { rootPosition, rootSize, canvasRotation: q } = worldHudPrefabs.common;
       const rotation = new THREE.Quaternion(-q.x, -q.y, q.z, q.w);
       const right = new THREE.Vector3(1, 0, 0).applyQuaternion(rotation);
@@ -481,11 +581,15 @@ export async function mountPlaymatScene(canvas) {
     setPaused(value) { paused = Boolean(value); lastFrameTime = undefined; if (!paused && viewport) schedule(); },
     dispose() {
       if (frame) cancelAnimationFrame(frame);
+      for (const sample of moveFrames) requestAnimationFrame(sample);
+      moveFrames.clear();
       for (const geometry of playmat.geometries.values()) geometry.dispose();
       for (const material of playmat.materials.values()) material.dispose();
       for (const texture of playmat.textures.values()) texture.dispose();
       playmat.scene.background?.dispose?.();
       renderer.dispose();
+      foreground.dispose();
+      foreground.domElement.remove();
       renderer.forceContextLoss();
     },
     beginPan(x, y) {

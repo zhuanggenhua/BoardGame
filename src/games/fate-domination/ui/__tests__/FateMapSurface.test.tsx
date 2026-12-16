@@ -144,7 +144,7 @@ it('观察他席部署时仍能锚定地图上的下一合法点位，但不开�
  expect(screen.queryByRole('button',{name:/部署到新都/})).toBeNull();
 });
 
-it('场地牌使用空点位，给本席可部署点和已部署棋子让位', () => {
+it('场地牌按事件槽位同规格入槽，满槽时重叠在最后一张事件卡下方，不占部署点', () => {
  const core = createReplayAdapter(FateDominationDomain, 'field-attack-slots').setup(['0', '1', '2']).core;
  const servant = FATE_SERVANT_BY_ID['servant-gilles'];
  const skill = servant.skillCards!.find(card => card.id === 'sc_gilles_np')!;
@@ -154,19 +154,13 @@ it('场地牌使用空点位，给本席可部署点和已部署棋子让位', (
  const props = { core, viewerId: '0', locale: 'zh-CN', legalLocations: [] as const, onInspect, onLocation };
  const view = render(<FateMapSurface {...props}/>);
  const fieldCard = () => view.container.querySelector<HTMLButtonElement>('[data-fate-field-attack]')!;
- expect(fieldCard().dataset.fateFieldSlot).toBe('0');
+ expect([fieldCard().style.left, fieldCard().style.top, fieldCard().style.width, fieldCard().style.height]).toEqual(['653px', '430px', '226px', '316px']);
 
  core.phase = 'outpost';
- view.rerender(<FateMapSurface {...props} legalLocations={['miyama']}/>);
- expect(fieldCard().dataset.fateFieldSlot).toBe('1');
- fireEvent.click(screen.getByTestId('fate-domination-location-miyama'));
- expect(onLocation).toHaveBeenCalledExactlyOnceWith('miyama', 0);
-
  core.battlefield.miyama.playerIds = ['1', '2'];
  core.players['1'] = { ...core.players['1'], locationId: 'miyama', deploymentSlot: 0 };
  core.players['2'] = { ...core.players['2'], locationId: 'miyama', deploymentSlot: 1 };
  view.rerender(<FateMapSurface {...props} legalLocations={['miyama']}/>);
- expect(fieldCard().hasAttribute('data-fate-field-slot')).toBe(false);
  const freeDeployment = screen.getByTestId('fate-domination-location-miyama');
  expect(freeDeployment.dataset.fateSlot).toBe('none');
  expect(parseFloat(fieldCard().style.left) + parseFloat(fieldCard().style.width)).toBeLessThan(parseFloat(freeDeployment.style.left));
@@ -174,6 +168,11 @@ it('场地牌使用空点位，给本席可部署点和已部署棋子让位', (
  expect(onLocation).toHaveBeenLastCalledWith('miyama', null);
  fireEvent.click(fieldCard());
  expect(onInspect).toHaveBeenCalledExactlyOnceWith(servant.skillAssetPaths[servant.skillCards!.indexOf(skill)], skill.name);
+
+ // 三个事件槽全满时，重叠到第三张事件卡下方
+ core.currentEvents = { ...core.currentEvents, miyama: [core.miyamaEvent, core.miyamaEvent, core.miyamaEvent] };
+ view.rerender(<FateMapSurface {...props}/>);
+ expect([fieldCard().style.left, fieldCard().style.top]).toEqual(['873px', '476px']);
 });
 
 it('地图上的可访问对象与画布共用一个输入面，拖动阈值由共享相机处理', () => {
@@ -234,7 +233,7 @@ it('地图相机与场地牌槽位无视前景手牌/HUD 遮挡，不因跨层�
  const basePose = cameraProps.mock.lastCall?.[0].viewport;
  view.rerender(<div className="fd-runtime-table"><div className="fd-runtime-hand-grid"><div className="fd-runtime-card-shell"><button className="fd-runtime-card" /></div></div><FateMapSurface {...props} moving chariotTargetIds={shintoEvent ? [shintoEvent.id] : []}/></div>);
  expect(cameraProps.mock.lastCall?.[0].viewport).toEqual(basePose);
- expect(view.container.querySelector<HTMLButtonElement>('[data-fate-field-attack]')?.dataset.fateFieldSlot).toBe('1');
+ expect(view.container.querySelector<HTMLButtonElement>('[data-fate-field-attack]')?.style.width).toBe('226px');
 });
 
 it('战斗演出依次推进深山町、新都与回合过渡时更新地图镜头焦点并退场回落', () => {

@@ -2889,3 +2889,14 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
 @keyframes unmatched-discard-arc { from {opacity:1; transform:translate(-50%,-50%) scale(1)} to {opacity:0; transform:translate(140%,-10%) scale(.4)} }
 
 .unmatched-board-root .advance-chevron { position:relative; z-index:2; color:#fff; font:bold 42px sans-serif; text-shadow:0 2px 4px #163b1b; letter-spacing:-6px; }
+
+.unmatched-board-root .world-actors { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:3; }
+.unmatched-board-root .board-stage { padding:0; }
+.unmatched-board-root .board-stage .board-frame { position:absolute; left:0; top:0; transform-origin:0 0; background:transparent; }
+.unmatched-board-root #board-svg { overflow:visible; }
+.unmatched-board-root #board-svg > image { transform-origin:0 0; transform:var(--art-plane); }
+
+/* DefenderDragTarget 的拉伸锚点与 (+0, +5) Unity 偏移。 */
+.unmatched-board-root .defender-drag-target {
+  position: absolute; inset: 48px 34px 58px; pointer-events: none;
+}

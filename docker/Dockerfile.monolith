@@ -29,6 +29,22 @@ ENV VITE_ASSETS_BASE_URL=$VITE_ASSETS_BASE_URL
 RUN npm run build
 RUN npm run build:api:bundle
 
+# 将 dist 拆分为低频静态大文件层（rulebooks/images/fonts/atlas-configs/ttf 等）与高频前端代码层，
+# 使日常业务改动走增量镜像传输时跳过 ~64 MB 不变静态大层。
+RUN mkdir -p /app/dist-static /app/dist-app && \
+    cp -a /app/dist/. /app/dist-app/ && \
+    for d in rulebooks images fonts logos avatars developers fate-domination-dev; do \
+      if [ -d "/app/dist-app/$d" ]; then \
+        mv "/app/dist-app/$d" "/app/dist-static/$d"; \
+      fi; \
+    done && \
+    if [ -d /app/dist-app/assets/atlas-configs ]; then \
+      mkdir -p /app/dist-static/assets && \
+      mv /app/dist-app/assets/atlas-configs /app/dist-static/assets/atlas-configs; \
+    fi && \
+    mkdir -p /app/dist-static/assets && \
+    find /app/dist-app/assets -maxdepth 1 -type f \( -name '*.ttf' -o -name '*.woff' -o -name '*.woff2' -o -name '*.otf' \) -exec mv {} /app/dist-static/assets/ \;
+
 # ---- 阶段 2：仅安装生产依赖 ----
 FROM node:${NODE_VERSION}-slim AS deps
 
@@ -55,8 +71,9 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY package.json ./
 COPY --from=compose-metadata /app/deploy/docker-compose.prod.yml ./deploy/docker-compose.prod.yml
 
-# 复制前端构建产物
-COPY --from=builder /app/dist ./dist
+# 先复制低频变更的静态大文件层，再复制高频变更的前端构建产物（合并到同一 ./dist 目录）
+COPY --from=builder /app/dist-static ./dist
+COPY --from=builder /app/dist-app ./dist
 
 # 复制静态资源（仅保留不参与服务器素材主源图片链的本地文案与少量白名单文件）
 COPY public/locales ./public/locales

@@ -12,7 +12,8 @@ import { resolveLocationKind } from '../domain/movement';
 import { projectFateOpponentCards, projectFatePlayer } from './playerPresentation';
 import { CardInspectButton } from '../../../components/common/overlays/CardInspectButton';
 import {useTranslation} from 'react-i18next';
-import { FateSakuraStatus } from './FateSakuraStatus';
+import { FateSeatStatusBadges } from './FateSeatStatusBadges';
+import { FateKariyaCollapseDraw } from './FateKariyaStatus';
 import { FateFirstPlayerIcon } from './FateFirstPlayerIcon';
 interface Props {
     core: FateDominationCore;
@@ -84,16 +85,16 @@ export function FatePlayerRail({ core, viewerId, selectedId, nameFor, onSelect, 
                         <OptimizedImage className="fd-runtime-servant-avatar" src={view.servant?.assetPath ?? 'fate-domination/backs/servant'} alt={view.servant?.name ?? t('ui.playerRail.unrevealedServant')}/>
                         {view.player.eliminated && <span className="fd-avatar-elimination" aria-hidden="true"/>}
                     </button>
-                    <button type="button" className="fd-runtime-seat-summary" style={(view.player.burnMarkers ?? 0) > 0 ? { gap: 0, lineHeight: 1.1 } : undefined} aria-disabled={targets ? !targetable : undefined} aria-expanded={expanded} onClick={targets ? chooseTarget : () => show(id)}>
+                    <button type="button" className="fd-runtime-seat-summary" aria-disabled={targets ? !targetable : undefined} aria-expanded={expanded} onClick={targets ? chooseTarget : () => show(id)}>
                         <b title={nameFor(id)}><span className="fd-seat-name">{nameFor(id)}</span>
                             {!view.player.eliminated && view.defeated && <strong className="fd-seat-power is-defeated">{t('ui.map.defeated')}</strong>}
                             {!view.player.eliminated && !view.defeated && inBattlefield &&
                                 <strong className="fd-seat-power" aria-label={t('ui.playerRail.totalPower', { name: nameFor(id) })}><small>{t('ui.playerRail.power')}</small>{view.power}</strong>}
                         </b>
                         <span>{t('ui.playerRail.playerStats', { victoryPoints: view.player.victoryPoints, mana: hasInfiniteFateMana(view.player) ? '∞' : view.player.mana, hand: view.handCount })}</span>
-                        {(view.player.burnMarkers ?? 0) > 0 && <span style={{ color: '#ffba83' }}>{t('ui.playerRail.burn', { count: view.player.burnMarkers })}</span>}
-                        {view.player.masterId === 'm_sakura' && <FateSakuraStatus blackMud={view.player.blackMudActive} grail={view.player.corruptedGrailActive}/>}
+                        <FateSeatStatusBadges core={core} seatId={id} nameFor={nameFor}/>
                     </button>
+                    <FateKariyaCollapseDraw core={core} seatId={id} onInspect={onInspect}/>
                     {firstPlayerId === id && <FateFirstPlayerIcon />}
                 </div>
                 {renderSeatAddon?.(id)}

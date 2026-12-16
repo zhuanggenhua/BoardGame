@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 
 import { spawn } from 'node:child_process';
-import { rm } from 'node:fs/promises';
-import os from 'node:os';
+import net from 'node:net';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -30,7 +29,9 @@ const helpText = `
 
 说明:
   1. 本脚本在网络更好的机器或 CI 上执行。
-  2. 它会先在本地导出镜像 tar，再通过 scp 上传到生产机，最后在生产机本地执行 docker image load。
+  2. 它会在生产机按需启动仅监听 127.0.0.1:5000 的临时 registry:2（部署完即停，保留层缓存卷），
+     通过 SSH 隧道原生 docker push 实现按层增量压缩传输（未变基础层与 node_modules 零传输），
+     再由生产机从 127.0.0.1:5000 秒拉并打回目标镜像 tag。
   3. 若加 --deploy，会先同步并校验宿主机 CPU 采集脚本，再在远端执行:
      bash scripts/deploy/deploy-image.sh update-local <tag>
 `.trim();
@@ -80,13 +81,17 @@ if (!remoteDir) {
 
 const gameRef = `ghcr.io/zhuanggenhua/boardgame-game:${tag}`;
 const webRef = `ghcr.io/zhuanggenhua/boardgame-web:${tag}`;
-const imageRefs = [gameRef, webRef];
+const imageMappings = [
+  { repoName: 'boardgame-game', targetRef: gameRef },
+  { repoName: 'boardgame-web', targetRef: webRef },
+];
+const remoteRegistryContainer = 'boardgame-deploy-registry';
+const remoteRegistryVolume = 'boardgame-deploy-registry-data';
+const remoteRegistryPort = 5000;
 const remoteDeployScriptTempPath = `/tmp/boardgame-deploy-image-${process.pid}.sh`;
 const remoteDeployScriptStagedPath = path.posix.join(remoteDir, 'scripts', 'deploy', `.deploy-image-${process.pid}.sh`);
 const remoteDeployCommand = deployCommandOverride
   || `cd ${shellQuote(remoteDir)} && BG_WEB_ASSETS_ALREADY_RETAINED=1 bash ${shellQuote(remoteDeployScriptStagedPath)} update-local ${shellQuote(tag)}`;
-const localArchivePath = path.join(os.tmpdir(), `boardgame-images-${tag}-${process.pid}.tar`);
-const remoteArchivePath = `/tmp/boardgame-images-${tag}-${process.pid}.tar`;
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const localWatchdogScriptPath = path.join(scriptDir, 'watch-game-server-cpu.sh');
 const localCpuProfileHelperPath = path.join(scriptDir, 'capture-node-cpu-profile.mjs');
@@ -160,20 +165,129 @@ const runCommand = (command, args, label) => new Promise((resolve, reject) => {
   });
 });
 
-const exportLocalArchive = async () => {
-  await runCommand('docker', ['image', 'save', '-o', localArchivePath, ...imageRefs], '导出本地镜像 tar');
+const findFreeLocalPort = () => new Promise((resolve, reject) => {
+  const server = net.createServer();
+  server.unref();
+  server.on('error', reject);
+  server.listen(0, '127.0.0.1', () => {
+    const address = server.address();
+    const port = typeof address === 'object' && address ? address.port : 0;
+    server.close((err) => {
+      if (err) reject(err);
+      else resolve(port);
+    });
+  });
+});
+
+const waitForLocalPortReady = async (port, tunnelProc, timeoutMs = 15_000) => {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (tunnelProc.exitCode !== null) {
+      throw new Error(`SSH 增量传输隧道提前退出，退出码: ${tunnelProc.exitCode}`);
+    }
+    const connected = await new Promise((resolve) => {
+      const socket = net.connect({ host: '127.0.0.1', port });
+      socket.once('connect', () => {
+        socket.end();
+        resolve(true);
+      });
+      socket.once('error', () => {
+        socket.destroy();
+        resolve(false);
+      });
+    });
+    if (connected) {
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error(`等待 SSH 增量传输隧道 127.0.0.1:${port} 就绪超时`);
 };
 
-const uploadArchiveToRemote = async () => {
-  await runCommand('scp', [...sshClientArgs, localArchivePath, `${host}:${remoteArchivePath}`], '上传镜像 tar 到服务器');
-};
+const remoteStartRegistryCommand = [
+  'set -eu',
+  `name=${shellQuote(remoteRegistryContainer)}`,
+  `vol=${shellQuote(remoteRegistryVolume)}`,
+  `port=${remoteRegistryPort}`,
+  'if docker container inspect "$name" >/dev/null 2>&1; then',
+  '  docker start "$name" >/dev/null',
+  'else',
+  '  docker run -d --name "$name" -p "127.0.0.1:${port}:5000" -e REGISTRY_STORAGE_DELETE_ENABLED=true -v "${vol}:/var/lib/registry" registry:2 >/dev/null',
+  'fi',
+  'for i in $(seq 1 40); do',
+  '  if curl -fsS "http://127.0.0.1:${port}/v2/" >/dev/null 2>&1; then exit 0; fi',
+  '  sleep 0.25',
+  'done',
+  'echo "本地增量 registry 启动超时" >&2',
+  'exit 1',
+].join('\n');
 
-const loadArchiveOnRemote = async () => {
-  await runCommand(
-    'ssh',
-    [...sshClientArgs, host, `docker image load -i ${shellQuote(remoteArchivePath)}`],
-    '服务器本地导入镜像 tar',
-  );
+const remoteStopRegistryCommand = [
+  `name=${shellQuote(remoteRegistryContainer)}`,
+  'docker exec "$name" bin/registry garbage-collect --delete-untagged /etc/docker/registry/config.yml >/dev/null 2>&1 || true',
+  'docker stop "$name" >/dev/null 2>&1 || true',
+].join('\n');
+
+const pushIncrementalImagesViaRegistryTunnel = async () => {
+  await runCommand('ssh', [...sshClientArgs, host, remoteStartRegistryCommand], '按需启动生产机本地增量 registry (127.0.0.1:5000)');
+
+  let tunnelProc = null;
+  const localTagsToCleanup = [];
+  try {
+    const localPort = await findFreeLocalPort();
+    const tunnelArgs = [
+      '-N',
+      '-o', 'ExitOnForwardFailure=yes',
+      ...sshClientArgs,
+      '-L', `127.0.0.1:${localPort}:127.0.0.1:${remoteRegistryPort}`,
+      host,
+    ];
+    console.log(`[stream-images] 建立 SSH 增量传输隧道: 127.0.0.1:${localPort} -> ${host} 127.0.0.1:${remoteRegistryPort}`);
+    tunnelProc = spawn('ssh', tunnelArgs, {
+      stdio: ['ignore', 'ignore', 'inherit'],
+      env: process.env,
+      windowsHide: true,
+      shell: false,
+    });
+    await waitForLocalPortReady(localPort, tunnelProc);
+
+    for (const { repoName, targetRef } of imageMappings) {
+      const localTunnelRef = `127.0.0.1:${localPort}/${repoName}:${tag}`;
+      localTagsToCleanup.push(localTunnelRef);
+      await runCommand('docker', ['tag', targetRef, localTunnelRef], `标记增量推送镜像 ${repoName}`);
+      await runCommand('docker', ['push', localTunnelRef], `按层增量推送 ${repoName} 到生产机`);
+    }
+
+    const remotePullCommands = imageMappings.flatMap(({ repoName, targetRef }) => {
+      const remoteLoopbackRef = `127.0.0.1:${remoteRegistryPort}/${repoName}:${tag}`;
+      return [
+        `docker pull ${shellQuote(remoteLoopbackRef)}`,
+        `docker tag ${shellQuote(remoteLoopbackRef)} ${shellQuote(targetRef)}`,
+        `docker rmi ${shellQuote(remoteLoopbackRef)} >/dev/null 2>&1 || true`,
+      ];
+    });
+    await runCommand(
+      'ssh',
+      [...sshClientArgs, host, ['set -eu', ...remotePullCommands].join('\n')],
+      '生产机从本地增量 registry 秒拉并标记目标镜像',
+    );
+  } finally {
+    for (const localTunnelRef of localTagsToCleanup) {
+      try {
+        await runCommand('docker', ['rmi', localTunnelRef], `清理本地临时推送标签 ${localTunnelRef}`);
+      } catch {
+        // 忽略临时 tag 清理失败
+      }
+    }
+    if (tunnelProc && tunnelProc.exitCode === null) {
+      tunnelProc.kill();
+    }
+    try {
+      await runCommand('ssh', [...sshClientArgs, host, remoteStopRegistryCommand], '回收旧层并停止生产机本地增量 registry');
+    } catch (error) {
+      console.warn(`[stream-images] 停止生产机本地增量 registry 失败: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
 };
 
 const uploadWatchdogToRemote = async () => {
@@ -206,18 +320,6 @@ const installCpuProfileHelperOnRemote = async () => {
     [...sshClientArgs, host, remoteCpuProfileHelperInstallCommand],
     '校验并原子安装 Node CPU 采样工具',
   );
-};
-
-const cleanupLocalArchive = async () => {
-  await rm(localArchivePath, { force: true });
-};
-
-const cleanupRemoteArchive = async () => {
-  try {
-    await runCommand('ssh', [...sshClientArgs, host, `rm -f ${shellQuote(remoteArchivePath)}`], '清理服务器镜像 tar');
-  } catch (error) {
-    console.warn(`[stream-images] 清理服务器镜像 tar 失败: ${error instanceof Error ? error.message : String(error)}`);
-  }
 };
 
 const cleanupRemoteWatchdog = async () => {
@@ -272,8 +374,7 @@ const main = async () => {
   console.log(`  - web: ${webRef}`);
   console.log(`[stream-images] 目标服务器: ${host}`);
   console.log(`[stream-images] 远端目录: ${remoteDir}`);
-  console.log(`[stream-images] 本地临时 tar: ${localArchivePath}`);
-  console.log(`[stream-images] 远端临时 tar: ${remoteArchivePath}`);
+  console.log(`[stream-images] 传输方式: SSH 隧道按层增量推送 (127.0.0.1 -> ${host} 127.0.0.1:${remoteRegistryPort} ${remoteRegistryContainer})`);
   if (shouldDeploy) {
     if (!deployCommandOverride) console.log(`[stream-images] 发布前准备当前版本部署脚本: ssh ${host} "${remoteDeployScriptInstallCommand}"`);
     console.log(`[stream-images] 发布前上传静态资源保留工具: scp ${localWebAssetHelperPath} ${host}:${remoteWebAssetHelperTempPath}`);
@@ -292,9 +393,7 @@ const main = async () => {
 
   await ensureLocalImagesReady();
   try {
-    await exportLocalArchive();
-    await uploadArchiveToRemote();
-    await loadArchiveOnRemote();
+    await pushIncrementalImagesViaRegistryTunnel();
 
     if (shouldDeploy) {
       if (!deployCommandOverride) {
@@ -325,8 +424,6 @@ const main = async () => {
       await cleanupRemoteWatchdog();
       await cleanupRemoteCpuProfileHelper();
     }
-    await cleanupRemoteArchive();
-    await cleanupLocalArchive();
   }
 };
 

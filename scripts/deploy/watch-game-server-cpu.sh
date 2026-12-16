@@ -9,6 +9,8 @@ COOLDOWN_SECONDS="${BG_GAME_SERVER_CPU_RESTART_COOLDOWN_SECONDS:-600}"
 FEEDBACK_COOLDOWN_SECONDS="${BG_GAME_SERVER_CPU_FEEDBACK_COOLDOWN_SECONDS:-600}"
 LOG_SINCE="${BG_GAME_SERVER_CPU_LOG_SINCE:-10m}"
 EVIDENCE_DIR="${BG_GAME_SERVER_CPU_EVIDENCE_DIR:-./logs/game-server-cpu-watch}"
+EVIDENCE_RETENTION_DAYS="${BG_GAME_SERVER_CPU_EVIDENCE_RETENTION_DAYS:-7}"
+EVIDENCE_CLEANUP_STAMP="${BG_GAME_SERVER_CPU_EVIDENCE_CLEANUP_STAMP:-/tmp/boardgame-game-server-cpu-watch.last-cleanup}"
 HISTORY_LOG="${BG_GAME_SERVER_CPU_HISTORY_LOG:-$EVIDENCE_DIR/restart-history.log}"
 STATE_FILE="${BG_GAME_SERVER_CPU_STATE_FILE:-/tmp/boardgame-game-server-cpu-watch.last-restart}"
 FEEDBACK_STATE_FILE="${BG_GAME_SERVER_CPU_FEEDBACK_STATE_FILE:-/tmp/boardgame-game-server-cpu-watch.last-feedback}"
@@ -61,6 +63,22 @@ fi
 
 timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
 mkdir -p "$EVIDENCE_DIR"
+prune_old_evidence() {
+  if ! [[ "$EVIDENCE_RETENTION_DAYS" =~ ^[0-9]+$ ]] || (( EVIDENCE_RETENTION_DAYS <= 0 )); then
+    return 0
+  fi
+  local now_ts last_ts=0
+  now_ts="$(date +%s)"
+  if [[ -f "$EVIDENCE_CLEANUP_STAMP" ]]; then
+    last_ts="$(cat "$EVIDENCE_CLEANUP_STAMP" 2>/dev/null || echo 0)"
+  fi
+  if [[ "$last_ts" =~ ^[0-9]+$ ]] && (( now_ts - last_ts < 21600 )); then
+    return 0
+  fi
+  printf '%s\n' "$now_ts" >"$EVIDENCE_CLEANUP_STAMP" 2>/dev/null || true
+  find "$EVIDENCE_DIR" -maxdepth 1 -type f -name '*-*.txt' -mtime +"$EVIDENCE_RETENTION_DAYS" -delete 2>/dev/null || true
+}
+prune_old_evidence
 evidence_file="$EVIDENCE_DIR/$timestamp-$CONTAINER_NAME.txt"
 last_decision="unknown"
 last_reason="unknown"

@@ -52,6 +52,35 @@ export function fateFieldAttackFallbackBounds(locationId: LocationId, index: num
     return { left: room.x + 700 - index * 95, top: room.y + offset, width: 88 };
 }
 
+/** 战场残留牌按事件槽位同规格（226×316）落位：空槽直接入槽，多张重叠排布，满槽则重叠在最后一张事件卡下方。 */
+export function fateFieldAttackEventSlotBounds(core: FateDominationCore, locationId: LocationId, index: number, total: number) {
+    const slotW = 226;
+    const slotH = 316;
+    const baseX = 417;
+    const stepX = 236;
+    const baseY = locationId === 'miyama' ? 430 : 806;
+    const events = locationId === 'miyama' || locationId === 'shinto'
+        ? (core.currentEvents?.[locationId] ?? (locationId === 'miyama' ? [core.miyamaEvent] : []))
+        : [];
+    const eventCount = events.length;
+    const maxSlots = 3;
+    if (eventCount < maxSlots) {
+        const emptyCount = maxSlots - eventCount;
+        const startX = Math.min(873, baseX + eventCount * stepX);
+        const endX = 873;
+        if (total <= emptyCount) {
+            return { left: Math.min(endX, startX + index * stepX), top: baseY, width: slotW, height: slotH, zIndex: 2 + index };
+        }
+        if (emptyCount === 1) {
+            return { left: endX, top: baseY + index * 36, width: slotW, height: slotH, zIndex: 2 + index };
+        }
+        const fanStep = (endX - startX) / Math.max(1, total - 1);
+        return { left: Math.round(startX + index * fanStep), top: baseY, width: slotW, height: slotH, zIndex: 2 + index };
+    }
+    const lastEventX = 873;
+    return { left: lastEventX, top: baseY + 46 + index * 38, width: slotW, height: slotH, zIndex: 3 + index };
+}
+
 /** 地图棋子和战斗演出共用同一份地点、部署槽及自由站位坐标。 */
 export function fatePawnPosition(core: FateDominationCore, locationId: LocationId, playerId: string) {
   const room = FATE_MAP_ROOMS[locationId];

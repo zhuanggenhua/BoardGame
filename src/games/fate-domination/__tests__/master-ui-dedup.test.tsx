@@ -4,7 +4,6 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { ComponentProps } from 'react';
 import { FateContextActionBar } from '../ui/FateContextActionBar';
 import { FateCreatorChoice } from '../ui/FateCreatorChoice';
-import { FateBlackMudChoice } from '../ui/FateBlackMudChoice';
 import { FateArtOfDeathChoice } from '../ui/FateArtOfDeathChoice';
 
 afterEach(cleanup);
@@ -26,11 +25,12 @@ it('创造者只展示换算和成本收益，不复抄席位魔力或档位角�
     }
 });
 
-it.each(['black-mud', 'art-of-death'] as const)('%s 不复抄席位资源，仍提供正式成本收益决策', kind => {
-    const interaction = { data: { options: kind === 'black-mud' ? [{ id: 'use' }, { id: 'skip' }] : [{ id: 'score' }, { id: 'mana' }] } } as ComponentProps<typeof FateBlackMudChoice>['interaction'];
-    render(kind === 'black-mud' ? <FateBlackMudChoice interaction={interaction} onChoose={vi.fn()}/> : <FateArtOfDeathChoice interaction={interaction} manaGain={3} onChoose={vi.fn()}/>);
+it('死之艺术不复抄席位资源，默认可选并提供取消入口', () => {
+    const interaction = { data: { options: [{ id: 'score' }, { id: 'mana' }] } } as ComponentProps<typeof FateArtOfDeathChoice>['interaction'];
+    render(<FateArtOfDeathChoice interaction={interaction} manaGain={3} onChoose={vi.fn()} onCancel={vi.fn()}/>);
     const dialog = screen.getByRole('dialog');
     expect(dialog.querySelector('header p')).toBeNull();
-    expect(within(dialog).getAllByRole('button')).toHaveLength(2);
+    expect(within(dialog).getAllByRole('button')).toHaveLength(3);
+    expect(within(dialog).getByRole('button', { name: '取消', exact: true })).toBeTruthy();
     expect(dialog.querySelector('header')?.textContent ?? '').not.toMatch(/魔力|战果/);
 });

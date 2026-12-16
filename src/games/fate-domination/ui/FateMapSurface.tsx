@@ -17,7 +17,7 @@ import { FateVictoryTrack } from './FateVictoryTrack';
 import { FateMapClashFx } from './FateMapClashFx';
 import type { FateBattlePresentationStep } from './useFateBattlePresentation';
 import type { BattleWeapon } from '../fgo-runtime/fgoBattleWeapon';
-import { FATE_BOARD_SIZE, FATE_VICTORY_TRACK_LEFT, FATE_DEPLOYMENT_SLOTS as DEPLOYMENT_SLOTS, FATE_MAP_ROOMS as ROOMS, fateFieldAttackFallbackBounds, fateFieldAttackSlots, fatePawnPosition } from './fateMapGeometry';
+import { FATE_BOARD_SIZE, FATE_VICTORY_TRACK_LEFT, FATE_DEPLOYMENT_SLOTS as DEPLOYMENT_SLOTS, FATE_MAP_ROOMS as ROOMS, fateFieldAttackEventSlotBounds, fatePawnPosition } from './fateMapGeometry';
 const { width: WIDTH, height: HEIGHT } = FATE_BOARD_SIZE;
 // Printed E movement-cost/arrow rectangles, measured on the original Fuyuki board.
 const MOVEMENT_EXITS: Partial<Record<LocationId, {x:number;y:number;w:number;h:number}>> = {
@@ -323,7 +323,6 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
             const reconDestination = id === 'recon' && moving;
             const workshopDestination = id === 'workshop' && moving;
             const fieldAttacks = core.battlefieldAttacks?.filter(card => card.locationId === id) ?? [];
-            const freeFieldSlots = fieldAttacks.length ? fateFieldAttackSlots(core, id, legalLocations.includes(id) ? legalSlots : []) : [];
             return <React.Fragment key={id}>
                     {terrainChoice?.locationId === id && DEPLOYMENT_SLOTS[id]?.map((slot,index) => terrainChoice.slots.includes(index) && <button key={`terrain-${index}`} type="button" className="fd-runtime-location fd-runtime-deployment-slot fd-terrain-choice" data-testid={`fate-terrain-choice-${id}-${index}`} aria-label={t('ui.tokiomi.terrain',{slot:index+1})} style={{left:slot.pawnX-44,top:slot.pawnY-44,width:88,height:88}} onClick={()=>terrainChoice.onChoose(index)}><span aria-hidden="true">✦</span></button>)}
                     {slots && nextSlot !== null && <span aria-hidden="true" data-tutorial-id={`fate-deployment-${id}`} style={{position:'absolute',left:slots[nextSlot].x,top:slots[nextSlot].y,width:slots[nextSlot].w,height:slots[nextSlot].h}}/>}
@@ -445,14 +444,14 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
                         if (!original) return null;
                         const seat = core.playerIds.indexOf(card.playerId);
                         const label = t('ui.map.fieldAttack', { location: core.battlefield[id].label, name: original.name, seat: seat + 1 });
-                        const slot = freeFieldSlots[index];
+                        const bounds = fateFieldAttackEventSlotBounds(core, id, index, fieldAttacks.length);
                         return <button key={`${card.playerId}:${card.skillId}`} type="button" className="fd-runtime-map-card-hit fd-field-attack" data-fate-field-attack={card.skillId}
-                            data-fate-field-slot={slot?.index}
                             aria-label={label} onClick={() => onInspect(original.assetPath, original.name)}
-                            style={slot ? { left: slot.x, top: slot.y, width: slot.w, height: slot.h }
-                                : fateFieldAttackFallbackBounds(id, index - freeFieldSlots.length)}>
-                            <OptimizedImage src={original.assetPath} alt="" />
-                            <span>{t('ui.map.fieldAttackOwner', { seat: seat + 1 })}</span>
+                            style={bounds}>
+                            <OptimizedImage className="fd-field-attack-art" src={original.assetPath} alt="" />
+                            <span className="fd-field-attack-owner" title={t('ui.map.fieldAttackOwner', { seat: seat + 1 })}>
+                                <OptimizedImage src={fateTokenAsset(owner.masterId)} alt="" />
+                            </span>
                         </button>;
                     })}
                 </React.Fragment>;

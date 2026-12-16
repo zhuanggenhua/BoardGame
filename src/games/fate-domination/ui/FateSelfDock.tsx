@@ -9,7 +9,8 @@ import {resolveFatePlayerAbility} from '../domain/abilityRegistry';
 import {FateMasterAbilities} from './FateMasterAbilities';
 import {useTranslation} from 'react-i18next';
 import { hasInfiniteFateMana } from '../domain/mana';
-import { FateSakuraStatus } from './FateSakuraStatus';
+import { FateSeatStatusBadges } from './FateSeatStatusBadges';
+import { FateKariyaCollapseDraw } from './FateKariyaStatus';
 import { FateFirstPlayerIcon } from './FateFirstPlayerIcon';
 import { BLACK_MUD_SOURCE } from '../domain/blackMudChoice';
 interface Props {
@@ -17,6 +18,8 @@ interface Props {
     core: FateDominationCore;
     playerId: string;
     name: string;
+    nameFor?: (id: string) => string;
+    onInspect?: (asset: string, name: string) => void;
     sealEnabled: boolean;
     pileInfo?: string;
     draftManaCost?: number;
@@ -30,7 +33,7 @@ interface Props {
     investigationTarget?: boolean;
 }
 /** Identity and physical objects remain the action owners in the lower-left play area. */
-export function FateSelfDock({resourceAbility,core, playerId, name, sealEnabled, pileInfo, draftManaCost = 0, onDetail, onSeal, onPile,canActivateAbility,activeAbilityId,onActivateAbility,onAbilityTipChange,investigationTarget=false}: Props) {
+export function FateSelfDock({resourceAbility,core, playerId, name, nameFor = id => id, onInspect, sealEnabled, pileInfo, draftManaCost = 0, onDetail, onSeal, onPile,canActivateAbility,activeAbilityId,onActivateAbility,onAbilityTipChange,investigationTarget=false}: Props) {
     const { t } = useTranslation('game-fate-domination');
     const view = projectFatePlayer(core, playerId, playerId);
     const isCurrent = core.currentPlayerId === playerId && !view.player.eliminated;
@@ -56,9 +59,8 @@ export function FateSelfDock({resourceAbility,core, playerId, name, sealEnabled,
                     {!hasInfiniteFateMana(view.player) && draftManaCost > 0 && <small>{t('ui.selfDock.manaDraft', { cost: draftManaCost })}</small>}
                 </span>
                 <span>{t('ui.selfDock.victoryPoints')} <b>{view.player.victoryPoints}</b></span>
-                {(view.player.burnMarkers ?? 0) > 0 && <span>{t('ui.playerRail.burn', { count: view.player.burnMarkers })}</span>}
-            </span>{view.player.masterId === 'm_sakura' && <FateSakuraStatus blackMud={view.player.blackMudActive} grail={view.player.corruptedGrailActive}/>}</span>
-        </button>{resourceAbility}<FateMasterAbilities abilities={[
+            </span><FateSeatStatusBadges core={core} seatId={playerId} nameFor={nameFor}/></span>
+        </button>{onInspect && <FateKariyaCollapseDraw core={core} seatId={playerId} onInspect={onInspect}/>}{resourceAbility}<FateMasterAbilities abilities={[
             ...(view.player.masterId === 'm_sakura' && view.player.blackMudActive && !view.player.corruptedGrailActive ? [{
                 id: BLACK_MUD_SOURCE, name: t('ui.blackMud.title'), description: t('ui.blackMud.rule'),
                 actionable: true, enabled: canActivateAbility(BLACK_MUD_SOURCE),

@@ -92,7 +92,6 @@ export default function StandaloneGameHomePage() {
     if (!isGameNamespaceReady || !isGameImplementationReady) {
         return (
             <LoadingScreen
-                platform
                 description={t('matchRoom.preparingMatch')}
                 progressText={t('matchRoom.loadingProgress.loadingGameModule')}
             />

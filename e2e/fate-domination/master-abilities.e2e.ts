@@ -220,7 +220,7 @@ test('时臣代表态：战斗阶段火炎弹施加燃烧', async ({ page, conte
     const evidence = await beginMasterEvidence(page, match.read, run, testInfo);
     await page.getByRole('button', { name: '发动火炎弹' }).click({ timeout: 15_000 });
     await expect.poll(async () => (await match.read()).core.players['1'].burnMarkers).toBe(1);
-    await expect(page.getByText('燃烧 1', { exact: true })).toBeVisible();
+    await expect(page.getByRole('img', { name: '燃烧 1', exact: true })).toBeVisible();
     await expect(page.getByTestId('fate-pixi-map-canvas-host')).toHaveAttribute('data-map-resource-status', 'ready', { timeout: 45_000 });
     await assertMasterUiDedup(page); await page.screenshot({ path: path.join(run.stagingDir, '时臣-代表态火炎弹燃烧后.png') });
     await finishMasterEvidence(evidence, {name:'对手燃烧数量',actual:(await match.read()).core.players['1'].burnMarkers,expected:1});
