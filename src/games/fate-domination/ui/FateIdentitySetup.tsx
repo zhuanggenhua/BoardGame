@@ -119,7 +119,6 @@ export function FateIdentitySetup({ masterId, servantId, masterCandidateIds, ser
                         onClick={() => onInspect(card.assetPath, card.name)}>
                         <OptimizedImage key={card.assetPath} src={card.assetPath} alt=""/>
                         <div className="fd-identity-draft-ref-meta">
-                            <b>{card.name}</b>
                             <span>{referenceLabels[card.kind]}</span>
                         </div>
                     </button>)}</div>
@@ -165,7 +164,6 @@ export function FateIdentitySetup({ masterId, servantId, masterCandidateIds, ser
                         aria-label={t('ui.identitySetup.readCard', { name: card.name })} aria-pressed={current.id===card.id}
                         onClick={()=>setReading({scope,id:card.id,back:false})}>
                         <OptimizedImage key={card.assetPath} src={card.assetPath} alt=""/>
-                        <b>{card.name}</b>
                         <span>{referenceLabels[card.kind]}</span>
                     </button>)}</div>
                 </section>

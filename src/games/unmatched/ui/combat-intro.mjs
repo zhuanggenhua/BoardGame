@@ -12,7 +12,7 @@ export function sampleCombatCurve(curve, time) {
   return ((key[1] * dt + key[2]) * dt + key[3]) * dt + key[4];
 }
 
-export function createCombatIntro(root, panel, attackerIsLocal) {
+export function createCombatIntro(root, panel, attackerIsLocal, onLayout) {
   const platform = root.classList.contains('phone-prefab') ? 'mobile' : 'pc';
   const clip = source.clips[`${platform}${attackerIsLocal ? 'Left' : 'Right'}`];
   let elapsed = 0, previous, frame, stopped = false;
@@ -31,6 +31,7 @@ export function createCombatIntro(root, panel, attackerIsLocal) {
       set('--combat-title-x', title, 'px');
       set('--combat-dark-alpha', alpha);
     }
+    onLayout?.();
   }
 
   function tick(now) {

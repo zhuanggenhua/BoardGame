@@ -1,3 +1,4 @@
+import { FateCardCost } from './FateCardCost';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { hasInfiniteFateMana } from '../domain/mana';
 import { fateTokenAsset } from '../data/identityArtwork';
@@ -24,16 +25,19 @@ interface Props {
     onDetail: (id: string) => void;
     onInspect: (asset: string, name: string) => void;
     investigationTargets?: readonly string[];
+    seatTargetChoice?: { ids: readonly string[]; label: (id: string) => string; onChoose: (id: string) => void };
     onInvestigateTarget?: (id:string)=>void;
     drainTargets?: readonly string[];
     onDrainTarget?: (id:string)=>void;
     selectedDrainTarget?: string | null;
+    strikeTargets?: readonly {id:string;name:string;asset:string;ownerId:string}[];
+    onStrikeTarget?: (id:string)=>void;
     copyCandidates?: readonly FateCopyCandidate[];
     onSelectCopyTarget?: (cardId: string) => void;
     renderSeatAddon?: (playerId: string) => ReactNode;
 }
 /** Persistent identity anchors; public cards expand beside them without displacing other seats. */
-export function FatePlayerRail({ core, viewerId, selectedId, nameFor, onSelect, onDetail, onInspect, investigationTargets, onInvestigateTarget, drainTargets, onDrainTarget, selectedDrainTarget, copyCandidates, onSelectCopyTarget, renderSeatAddon }: Props) {
+export function FatePlayerRail({ core, viewerId, selectedId, nameFor, onSelect, onDetail, onInspect, investigationTargets, onInvestigateTarget, seatTargetChoice, drainTargets, onDrainTarget, selectedDrainTarget, strikeTargets,onStrikeTarget,copyCandidates, onSelectCopyTarget, renderSeatAddon }: Props) {
     const { t } = useTranslation('game-fate-domination');
     const seats = useRef(new Map<string, HTMLElement>());
     const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -74,13 +78,18 @@ export function FatePlayerRail({ core, viewerId, selectedId, nameFor, onSelect, 
         <div className="fd-runtime-seat-list">{core.playerIds.filter(id => id !== viewerId).map(id => {
             const view = projectFatePlayer(core, id, viewerId);
             const inBattlefield = view.player.locationId !== null && resolveLocationKind(view.player.locationId) === 'battlefield';
-            const targets = drainTargets ?? investigationTargets;
+            const targets = seatTargetChoice?.ids ?? drainTargets ?? investigationTargets;
             const targetable=targets?.includes(id)===true;
-            const chooseTarget = () => { if (!targetable) return; if (drainTargets) onDrainTarget?.(id); else onInvestigateTarget?.(id); };
+            const chooseTarget = () => {
+                if (!targetable) return;
+                if (seatTargetChoice) seatTargetChoice.onChoose(id);
+                else if (drainTargets) onDrainTarget?.(id);
+                else onInvestigateTarget?.(id);
+            };
             const expanded = selectedId === id && cards !== null;
             return <section key={id} data-tutorial-id={`fate-player-${id}`} ref={node => { if (node) seats.current.set(id, node); else seats.current.delete(id); }} onPointerLeave={() => hideLater(id)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) hideLater(id); }} className={`fd-runtime-seat${drainTargets&&targetable?' is-drain-target':''}${selectedDrainTarget===id?' is-drain-selected':''}${expanded ? ' is-selected' : ''}${core.currentPlayerId === id ? ' is-current' : ''}`}>
                 <div className="fd-runtime-seat-row">
-                    <button type="button" className={`fd-runtime-avatar${targetable?' is-investigation-target':''}${selectedDrainTarget===id?' is-drain-selected':''}`} aria-pressed={drainTargets && targetable ? selectedDrainTarget===id : undefined} aria-disabled={targets ? !targetable : undefined} aria-description={view.player.eliminated ? t('ui.playerRail.eliminated') : core.currentPlayerId === id ? t('ui.playerRail.acting') : undefined} aria-label={targetable?t(drainTargets?'ui.zoukenDrain.target':'ui.investigationChoice.target',{name:nameFor(id)}):t('ui.playerRail.viewPlayerDetails', { name: nameFor(id) })} onPointerEnter={() => {if(!targets)show(id);}} onPointerLeave={() => hideLater(id)} onFocus={() => {if(!targets)show(id);}} onClick={targets ? chooseTarget : () => onDetail(id)}>
+                    <button type="button" className={`fd-runtime-avatar${targetable?' is-investigation-target':''}${selectedDrainTarget===id?' is-drain-selected':''}`} aria-pressed={drainTargets && targetable ? selectedDrainTarget===id : undefined} aria-disabled={targets ? !targetable : undefined} aria-description={view.player.eliminated ? t('ui.playerRail.eliminated') : core.currentPlayerId === id ? t('ui.playerRail.acting') : undefined} aria-label={targetable?(seatTargetChoice?.label(id) ?? t(drainTargets?'ui.zoukenDrain.target':'ui.investigationChoice.target',{name:nameFor(id)})):t('ui.playerRail.viewPlayerDetails', { name: nameFor(id) })} onPointerEnter={() => {if(!targets)show(id);}} onPointerLeave={() => hideLater(id)} onFocus={() => {if(!targets)show(id);}} onClick={targets ? chooseTarget : () => onDetail(id)}>
                         {view.master && <OptimizedImage className="fd-runtime-master-avatar" src={fateTokenAsset(view.master.id)} alt={view.master.name}/>}
                         <OptimizedImage className="fd-runtime-servant-avatar" src={view.servant?.assetPath ?? 'fate-domination/backs/servant'} alt={view.servant?.name ?? t('ui.playerRail.unrevealedServant')}/>
                         {view.player.eliminated && <span className="fd-avatar-elimination" aria-hidden="true"/>}
@@ -108,13 +117,19 @@ export function FatePlayerRail({ core, viewerId, selectedId, nameFor, onSelect, 
             })}{playedSkills.map(card=><button key={card.id} type="button" aria-label={t('ui.playerRail.inspectCard', { name: card.name })} onClick={()=>onInspect(card.assetPath,card.name)}><OptimizedImage src={card.assetPath} alt={card.name}/></button>)}</div>}
             {hasForcedReveal && <section aria-label={t('ui.playerRail.forcedRevealSection')}><p className="fd-forced-reveal-label">{t('ui.playerRail.forcedRevealText')}</p><div className="fd-runtime-public-cards" style={{'--fd-public-count':revealedHand.length} as CSSProperties}>{revealedHand.map(card=>{const definition=FATE_ATTACK_BY_ID[card.definitionId];return definition && <button key={card.id} type="button" aria-label={t('ui.playerRail.inspectCard', { name: definition.name })} onClick={()=>onInspect(definition.assetPath,definition.name)}><CardPreview previewRef={fateCardPreview(definition.assetPath)} title={definition.name}/></button>;})}</div></section>}
         </section>}
+        {!!strikeTargets?.length && <section className="fd-copy-candidates" data-testid="fate-strike-targets" aria-label={t('ui.board.strikeTarget')}>
+            {strikeTargets.map(card=><div key={card.id} className="fd-copy-candidate-slot group">
+                <button type="button" aria-label={t('ui.board.strikeClose',{player:nameFor(card.ownerId),name:card.name})}
+                    data-strike-id={card.id} onClick={()=>onStrikeTarget?.(card.id)}>
+                    <CardPreview previewRef={fateCardPreview(card.asset)} title={card.name} style={{width:'100%'}} />
+                </button>
+                <CardInspectButton ariaLabel={t('ui.hand.enlargeCard',{name:card.name})} sourceCardId={card.id}
+                    buttonSize="28px" onInspect={()=>onInspect(card.asset,card.name)} />
+            </div>)}
+        </section>}
         {opponentCopyCandidates.length > 0 && <section className="fd-copy-candidates" data-testid="fate-copy-candidates" aria-label={t('ui.copyChoice.copied')}>
             {opponentCopyCandidates.map(candidate => {
-                const note = candidate.manaCost > 0 || candidate.originalCost > 0
-                    ? t('ui.copyChoice.gloryCost', { from: candidate.originalCost, to: candidate.manaCost })
-                    : undefined;
                 return <div key={candidate.cardId} className="fd-copy-candidate-slot group">
-                    {note && <span className="fd-card-above-note is-cyan">{note}</span>}
                     <button
                         type="button"
                         aria-label={t('ui.copyChoice.selectTarget', { name: candidate.printed.name })}
@@ -124,6 +139,7 @@ export function FatePlayerRail({ core, viewerId, selectedId, nameFor, onSelect, 
                         {candidate.printed.kind === 'hand'
                             ? <CardPreview previewRef={fateCardPreview(candidate.printed.assetPath)} title={candidate.printed.name} style={{ width: '100%' }} />
                             : <OptimizedImage src={candidate.printed.assetPath} alt={candidate.printed.name} />}
+                        <FateCardCost base={candidate.originalCost} current={candidate.manaCost} />
                     </button>
                     <CardInspectButton
                         ariaLabel={t('ui.hand.enlargeCard', { name: candidate.printed.name })}

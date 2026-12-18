@@ -22,6 +22,13 @@
   },
   "round": "回合",
   "ui": {
+    "angra": {
+      "chooseWinner": "选择击败你的对手，偷取 2 点战果",
+      "discard": "选择 {{count}} 张手牌弃置",
+      "steal": "从击败你的对手处偷取 2 点战果（剩余 {{count}} 次）",
+      "target": "从 {{name}} 处偷取 2 点战果",
+      "skip": "跳过本次"
+    },
     "zoukenDrain": {
       "title": "刻印虫",
       "chooseTarget": "点击右侧一名交战对手",
@@ -83,7 +90,7 @@
       "prompt": "点一张牌放回 {{name}} 的牌库顶",
       "empty": "{{name}}没有手牌",
       "card": "放回牌库顶 {{name}}",
-      "keep": "保留手牌",
+      "keep": "保留原样",
       "done": "完成",
       "target": "调查 {{name}}",
       "chooseTarget": "选择要调查的玩家"
@@ -103,10 +110,12 @@
       "cancel": "取消",
       "confirm": "激活 {{count}} 张"
     },
+    "caster": {"seals": "令咒 {{count}}", "empty": "没有可追加的魔术攻击", "cost": "{{count}} / 3 · 魔力 {{cost}}"},
+    "gate": {"title": "巴比伦之门", "strength": "力量", "agility": "敏捷", "magic": "魔术"},
     "copyChoice": {
       "cancel": "取消",
       "selfBonus": "+3 威力",
-      "gloryCost": "1令咒 · 费{{from}}→{{to}}",
+      "gloryCost": "魔力{{from}}→{{to}}",
       "copied": "复制",
       "copiedBonus": "复制 · 威+3",
       "selectTarget": "选择复制 {{name}}"
@@ -119,6 +128,7 @@
       "cancelMovement": "取消移动",
       "confirmAttack": "确认攻击",
       "removeBurn": "移除一枚燃烧标记",
+      "selectRidingCards": "选择要追加的牌",
       "confirmRiding": "确认坐骑召唤",
       "confirmRidingAndContinue": "确认并继续行动",
       "confirmRidingAndEnd": "确认并结束行动",
@@ -136,10 +146,16 @@
       "resolveLocation": "结算{{location}}",
       "roundNumber": "第 {{round}} 回合",
       "selectDeploymentSpace": "选择部署点位",
+      "strikePower": "选择 1 张力量基础攻击",
+      "strikeTarget": "点选对手攻击将其关闭，或直接确认不关闭",
+      "strikeOnly": "确认追加力量基础攻击",
+      "strikeClose": "关闭 {{player}} 的{{name}}",
       "selectTimeControlCard": "选择 1 张手牌暗置打出并抽 1 张",
       "selectOriginTarget": "起源弹：选择一名交战对手",
       "skipKaynethDeployment": "倨傲：无法部署，本回合跳过部署",
       "selectMoveTarget": "选择移动目标",
+      "selectUpToFourAttacks": "可选择 0～4 张攻击牌",
+      "confirmZeroAttacks": "打出 0 张",
       "selectTwoAttacks": "选择两张攻击牌",
       "selectThreeAttacks": "选择三张攻击牌",
       "selectCopyTarget": "选择要复制的牌",
@@ -173,6 +189,9 @@
       "roundBannerGameOver": "胜负已分 · 终局结算"
     },
     "commandSpellChoice": {
+      "manaShort": "+4 魔力",
+      "battleShort": "+2 威力",
+      "moveShort": "移动",
       "battleDescription": "本回合总威力 +2；每赢得一场战斗，额外获得 2 点战果。",
       "battleTitle": "强化战斗",
       "close": "关闭令咒选择",
@@ -206,6 +225,8 @@
       "enlargeCard": "放大{{name}}",
       "actions": {
         "activate": "发动",
+        "suppress": "压制",
+        "exchangeRose": "换枪",
         "cancelSelection": "取消选择",
         "cancelRideSelection": "取消骑乘选择",
         "inspect": "检视",
@@ -453,6 +474,7 @@
   "actionLogEmpty": "尚无行动记录",
   "log": {
     "attackPlayed": "出牌",
+    "attackZero": "打出 0 张攻击牌",
     "locationSummary": "{{location}}：{{outcome}}",
     "locationPower": "，战力 ",
     "locationGained": "，获得 ",
@@ -674,7 +696,7 @@
     "staleCard": "卡牌已不在当前手牌",
     "invalidAttackSelection": "出牌选择已失效，请重新选择",
     "cardAlreadySelected": "这张牌已选中",
-    "tooManyAttackCards": "最多选择两张攻击牌",
+      "tooManyAttackCards": "已达到本次出牌上限，请先撤回一张牌",
     "notEnoughMana": "魔力不足",
     "invalidAmount": "请选择有效的投入数值",
     "needExactlyTwoCards": "需要恰好两张攻击牌",

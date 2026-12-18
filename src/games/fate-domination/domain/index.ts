@@ -1,9 +1,10 @@
-import { fatePostBattleOpportunities } from './postBattleChoice';
+import { fateAngraStealOpportunities, fatePostBattleOpportunities } from './postBattleChoice';
 import { changeFateMana, hasInfiniteFateMana } from './mana';
 import { reduceFateRound } from './roundLifecycle';
 import { fateFinalResult } from './battleAwards';
 import { fateBlackMudOpportunities } from './blackMudChoice';
 import { fateRidingChoiceOpportunities, fateRidingDrawOpportunities } from './ridingChoice';
+import { fateGillesWaterDrawOpportunities } from './gillesWater';
 import { fateArmyChoiceOpportunities } from './armyChoice';
 import { fateChariotOpportunities } from './chariotChoice';
 import { fateInvestigationOpportunities } from './investigationChoice';
@@ -192,6 +193,7 @@ export const FateDominationDomain: DomainCore<FateDominationCore, FateDomination
         if(timing.event?.type === 'FATE_INVESTIGATION_VIEWED')return {opportunities:fateInvestigationOpportunities(timing.event,timing)};
         if(timing.event?.type === 'FATE_CHARIOT_DRAWN')return {opportunities:fateChariotOpportunities(timing.event,timing)};
         if(timing.event?.type === 'FATE_POST_BATTLE_STARTED')return {opportunities:fatePostBattleOpportunities(timing.event,timing)};
+        if (timing.event?.type === 'FATE_ANGRA_CURSE_DISCARDED') return { opportunities: fateAngraStealOpportunities(timing.event, timing) };
         if (timing.event?.type === 'FATE_RIDING_CHOICE_REQUESTED') {
             return { opportunities: fateRidingChoiceOpportunities(timing.event, timing, state.core) };
         }
@@ -199,7 +201,7 @@ export const FateDominationDomain: DomainCore<FateDominationCore, FateDomination
             return { opportunities: fateArmyChoiceOpportunities(timing.event, timing, state.core) };
         }
         if (timing.event?.type === 'ATTACKS_CONFIRMED') {
-            return { opportunities: [...fateRidingDrawOpportunities(timing.event, timing, state.core, random), ...fateFieldAttackOpportunities(timing.event, timing, state.core)] };
+            return { opportunities: [...fateRidingDrawOpportunities(timing.event, timing, state.core, random), ...fateGillesWaterDrawOpportunities(timing.event, timing, state.core, random), ...fateFieldAttackOpportunities(timing.event, timing, state.core)] };
         }
         if (timing.event?.type === 'FATE_BATTLE_RESOLUTION_STARTED') {
             const event = timing.event;

@@ -123,18 +123,42 @@ export function createHudMaterials(root, id, glowUrl) {
     grayscale(container, player.id + '-player', '.self-splash, .opponent-source-portrait, .self-source-texture, .opponent-source-texture, .self-source-backer, .self-source-backer-phone, .opponent-source-backer, .opponent-source-backer-phone, .tracker-backer', player.eliminated, 100);
   }
 
+  // Chromium 对 rotateY 后的 backdrop-filter 按屏幕轴裁剪。先把发光图变换到
+  // 战斗面板坐标，再在未旋转的图层上与真实背景做 linearRGB One/One 加法。
+  function alignGlow(slot, glow, image) {
+    const panel = slot.closest('.combat-side-wing').parentElement;
+    const area = panel.getBoundingClientRect(), box = slot.getBoundingClientRect();
+    const scale = slot.parentElement.getBoundingClientRect().width / slot.parentElement.offsetWidth;
+    const m = new DOMMatrixReadOnly(getComputedStyle(slot).transform);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil(box.width);
+    canvas.height = Math.ceil(box.height);
+    const ctx = canvas.getContext('2d');
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.scale(scale, scale);
+    ctx.transform(m.a, m.b, m.c, m.d, 0, 0);
+    ctx.drawImage(image, -image.width / 2, -image.height / 2 - 5);
+    filters.innerHTML = `<filter id="${id}" x="0" y="0" width="100%" height="100%" color-interpolation-filters="linearRGB">
+      <feImage href="${canvas.toDataURL()}" preserveAspectRatio="none" result="glow"/>
+      <feComposite in="SourceGraphic" in2="glow" operator="arithmetic" k2="1" k3="1"/>
+    </filter>`;
+    Object.assign(glow.style, { left: `${box.left - area.left}px`, top: `${box.top - area.top}px`,
+      width: `${box.width}px`, height: `${box.height}px`, backdropFilter: `url(#${id})` });
+    panel.append(glow);
+  }
+
+  let glowImage;
   function bindDefense(card, choose) {
     card.style.touchAction = 'none';
     card.ondragstart = () => false;
-    // SVG 滤镜读取实际 DOM 背景，在 linearRGB 中做 One/One 加法。
-    if (!filters.firstChild) process(glowUrl, true).then(url => {
-      if (disposed || filters.firstChild) return;
-      filters.innerHTML = `<filter id="${id}" x="0" y="0" width="100%" height="100%" color-interpolation-filters="linearRGB">
-        <feImage href="${url}" preserveAspectRatio="none" result="glow"/>
-        <feComposite in="SourceGraphic" in2="glow" operator="arithmetic" k2="1" k3="1"/>
-      </filter>`;
-    }).catch(error => console.error('UI/Additive', error));
-    let origin, glow, dragged = false;
+    glowImage ??= process(glowUrl, true).then(async url => {
+      if (disposed) return;
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      return image;
+    });
+    let origin, glow, target, dragged = false;
     card.addEventListener('pointerdown', event => {
       if (event.button !== 0 || !event.isPrimary) return;
       origin = event;
@@ -147,15 +171,19 @@ export function createHudMaterials(root, id, glowUrl) {
       const slot = root.querySelector('.combat-defender-slot:has(.combat-empty-shield)');
       if (!slot) return;
       dragged = true;
+      target = slot;
       glow = document.createElement('div');
       glow.className = 'defender-drag-target';
-      glow.style.backdropFilter = `url(#${id})`;
-      slot.append(glow);
+      const current = glow;
+      glowImage.then(image => {
+        if (image && glow === current && slot.isConnected) alignGlow(slot, current, image);
+      }).catch(error => console.error('UI/Additive', error));
     });
     function finish(event) {
       if (origin?.pointerId !== event.pointerId) return;
       origin = null;
-      const bounds = glow?.getBoundingClientRect();
+      const bounds = target?.isConnected && target.getBoundingClientRect();
+      target = null;
       glow?.remove();
       glow = null;
       if (event.type === 'pointerup' && bounds && event.clientX >= bounds.left && event.clientX <= bounds.right &&

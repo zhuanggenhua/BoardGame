@@ -1,3 +1,4 @@
+import { waitForFateServantReferences } from './identitySelection';
 import { expect, test } from '@playwright/test';
 import { FATE_MASTER_BY_ID, FATE_SERVANT_BY_ID, FATE_SITUATIONS } from '../../src/games/fate-domination/data';
 import { createFateAttackDeck } from '../../src/games/fate-domination/domain/setup';
@@ -103,7 +104,7 @@ function prepareLancelotCopy({ core }: FateState) {
     }
 }
 
-test('选角界面仅未实装角色显示实施中，第一批 7 名角色已放行且卡图洁净', async ({ page, context, baseURL }, testInfo) => {
+test('选角界面全部14名从者可选并显示各自三张技能资料', async ({ page, context, baseURL }, testInfo) => {
     test.setTimeout(120_000);
     await initContext(context, { skipImageGate: false });
     await startSourceSession(context, baseURL!);
@@ -117,15 +118,35 @@ test('选角界面仅未实装角色显示实施中，第一批 7 名角色已�
 
         await expect(page.getByRole('button', { name: '选择御主韦伯·维尔维特' })).not.toHaveAttribute('aria-description', /实施中/);
         await expect(page.getByRole('button', { name: '选择御主言峰绮礼' })).not.toHaveAttribute('aria-description', /实施中/);
-        await expect(page.getByRole('button', { name: '选择御主卫宫士郎' })).toHaveAttribute('aria-description', /实施中/);
+        await expect(page.getByRole('button', { name: '选择御主卫宫士郎' })).not.toHaveAttribute('aria-description', /实施中/);
         await capture('选角界面御主第一批已放行');
 
         await page.getByRole('tab', { name: '从者' }).click();
-        for (const name of ['阿尔托莉雅·潘德拉贡', '库·丘林', '美杜莎', '伊斯坎达尔', '兰斯洛特']) {
-            await expect(page.getByRole('button', { name: `选择从者${name}` })).not.toHaveAttribute('aria-description', /实施中/);
+        const candidates = page.locator('[data-testid^="fate-setup-servant-"]');
+        await expect(candidates).toHaveCount(14);
+        const skillIds = new Set<string>();
+        const unfinished: string[] = [];
+        for (const candidate of await candidates.all()) {
+            await expect(candidate).toBeEnabled();
+            await candidate.click();
+            await expect(candidate).toHaveAttribute('aria-pressed', 'true');
+            const name = await candidate.getAttribute('aria-label');
+            if ((await candidate.getAttribute('aria-description'))?.includes('实施中')
+                || (await candidate.innerText()).includes('实施中')) unfinished.push(name ?? '');
+            const servantId = (await candidate.getAttribute('data-testid'))!.slice('fate-setup-servant-'.length);
+            const expected = FATE_SERVANT_BY_ID[servantId].skillCards!;
+            expect(expected).toHaveLength(3);
+            const shelf = page.getByTestId('fate-identity-references');
+            await expect(shelf.locator('[data-reference-kind="servant-skill"]')).toHaveCount(3);
+            for (const skill of expected) {
+                await expect(shelf.getByTestId(`fate-identity-reference-${skill.id}`)).toBeVisible();
+                skillIds.add(skill.id!);
+            }
+            await waitForFateServantReferences(page);
         }
-        await expect(page.getByRole('button', { name: '选择从者赫拉克勒斯' })).toHaveAttribute('aria-description', /实施中/);
-        await capture('选角界面从者第一批已放行');
+        await capture('选角界面全部从者状态');
+        expect(skillIds.size).toBe(42);
+        expect(unfinished).toEqual([]);
 
         assertNoFatalFrontendErrors([{ label: 'batch1-identity-status', diagnostics }]);
     } finally {

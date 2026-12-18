@@ -57,10 +57,11 @@
       <div id="hand-list" class="hand-fan"></div>
     </section>
 
-    <button id="maneuver-deck" class="maneuver-deck hidden" data-prefab="DeckPile" type="button">
+    <div class="maneuver-deck hidden" data-prefab="DeckPile">
       <img id="maneuver-card-back" class="maneuver-card-back" alt="" />
       <img class="maneuver-icon" src="/assets/unmatched/ui-sprites/playerHUD_Tracker_Icon_Maneuver.png" alt="" />
-    </button>
+      <button id="maneuver-deck" class="hidden" type="button"></button>
+    </div>
     <section class="action-corner" data-prefab="SelectionButtons">
       <img class="advance-bg" src="/assets/unmatched/extracted-ui/hud/playerHUD_SelectionButton_Backer.png" alt="" />
       <button id="primary-hex-btn" class="advance-hex-btn prefab-button hidden" data-family="Advance" type="button" title="确认 / 结束">

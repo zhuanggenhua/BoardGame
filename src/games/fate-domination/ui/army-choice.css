@@ -1,131 +1,19 @@
-.fd-army-choice {
-  position: absolute;
-  left: 50%;
-  top: 46%;
-  transform: translate(-50%, -50%);
-  z-index: 26;
-  display: grid;
-  gap: 12px;
-  padding: 14px 18px;
-  background: rgba(13, 18, 20, 0.94);
-  border: 1px solid rgba(238, 211, 138, 0.72);
-  border-radius: 4px;
-  box-shadow: 0 14px 36px #000d;
-  color: #f7e8bd;
-}
+.fd-focus.fd-army-choice { flex-direction:column; gap:26px; color:#fae8be; }
+.fd-army-choice-cards { display:flex; justify-content:center; gap:52px; }
+.fd-army-choice-col { display:flex; flex-direction:column; align-items:center; gap:18px; }
+.fd-army-card-shell { position:relative; width:264px; }
+.fd-army-card-btn { display:block; width:100%; padding:0; border:0; border-radius:10px; overflow:hidden; background:transparent; cursor:pointer; box-shadow:0 0 0 1px #e5cc8680,0 18px 40px #000d; transition:transform .14s ease; }
+.fd-army-card-btn:hover,.fd-army-card-btn:focus-visible { transform:translateY(-5px); outline:2px solid #ffe7a1; outline-offset:3px; }
+.fd-army-stepper { display:flex; align-items:center; gap:18px; }
+.fd-army-step-btn { width:44px; height:44px; border:1px solid #d6bd798c; background:linear-gradient(#2b353c,#171e23); color:#fae8be; font-size:22px; cursor:pointer; clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%); }
+.fd-army-step-btn:disabled { opacity:.3; cursor:not-allowed; }
+.fd-army-step-count { min-width:48px; color:#f2d076; font-size:18px; font-weight:700; text-align:center; font-variant-numeric:tabular-nums; }
+.fd-army-choice-actions { display:flex; align-items:center; gap:18px; }
+.fd-army-total { margin-right:12px; color:#eed38a; font-size:16px; font-variant-numeric:tabular-nums; }
 
-.fd-army-choice-head strong {
-  display: block;
-  font-size: 15px;
-  color: #f0cf7b;
-}
-
-.fd-army-choice-cards {
-  display: flex;
-  justify-content: center;
-  gap: 20px;
-}
-
-.fd-army-choice-col {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-
-.fd-army-card-shell {
-  position: relative;
-  width: clamp(118px, 11vw, 152px);
-}
-
-.fd-army-card-btn {
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  outline: 2px solid #e5cc86;
-  outline-offset: 1px;
-  transition: transform 0.14s ease, outline-color 0.14s ease;
-}
-
-.fd-army-card-btn:hover,
-.fd-army-card-btn:focus-visible {
-  transform: translateY(-3px);
-  outline-color: #fff0b5;
-  outline-offset: 2px;
-}
-
-.fd-army-stepper {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.fd-army-step-btn {
-  width: 28px;
-  height: 28px;
-  border-radius: 2px;
-  border: 1px solid rgba(238, 211, 138, 0.55);
-  background: rgba(20, 26, 28, 0.92);
-  color: #f4ebd8;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.fd-army-step-btn:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-
-.fd-army-step-count {
-  min-width: 38px;
-  text-align: center;
-  font-weight: 700;
-  color: #f0cf7b;
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-}
-
-.fd-army-choice-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-}
-
-.fd-army-cancel {
-  min-width: 68px;
-  min-height: 40px;
-  padding: 6px 12px;
-  border-radius: 3px;
-  border: 1px solid rgba(238, 211, 138, 0.48);
-  background: rgba(15, 21, 22, 0.92);
-  color: #dfd4be;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.fd-army-cancel:hover {
-  border-color: #eed38a;
-  color: #f4ebd8;
-}
-
-.fd-army-confirm {
-  min-width: 112px;
-  min-height: 40px;
-  padding: 6px 14px;
-  border-radius: 3px;
-  border: 1px solid #eed38a;
-  background: #a34e46;
-  color: #fff7e8;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.fd-army-confirm:disabled {
-  filter: grayscale(0.75);
-  opacity: 0.45;
-  cursor: not-allowed;
+@media (max-width: 1023px) and (orientation: landscape) {
+    .fd-focus.fd-army-choice { gap: 14px; }
+    .fd-army-choice-col { gap: 10px; }
+    .fd-army-card-shell { width: min(210px, calc((100dvh - 148px) * 148 / 214)); }
+    .fd-army-choice .fd-army-choice-actions { position: static; }
 }

@@ -50,7 +50,7 @@ describe('王之军势与兰斯洛特直接选卡交互 UI', () => {
         expect(onCancel).toHaveBeenCalledOnce();
     });
 
-    it('兰斯洛特不为己之荣光可在待激活技能上方直接点发动，并在手牌区直接高亮目标并标出省费角标', () => {
+    it('兰斯洛特不为己之荣光可在待激活技能上方直接点发动，并在手牌区直接高亮目标并在原费用格显示复制费用', () => {
         const adapter = createReplayAdapter(FateDominationDomain, 'lancelot-copy-ui');
         const state = adapter.setup(['0', '1', '2']);
         // 固定允许发动宝具的境遇，让用例聚焦兰斯洛特的复制交互。
@@ -113,6 +113,7 @@ describe('王之军势与兰斯洛特直接选卡交互 UI', () => {
         expect(screen.getByRole('button', { name: '取消' })).toBeInTheDocument();
         const targetCardBtn = screen.getByRole('button', { name: '选择复制 会心的一击' });
         expect(targetCardBtn).toHaveClass('is-copy-candidate');
+        expect(targetCardBtn.querySelector('[data-cost-change="decrease"]')).toHaveTextContent('↓0');
         fireEvent.click(targetCardBtn);
         expect(onSelectTarget).toHaveBeenCalledExactlyOnceWith('my-b4');
     });

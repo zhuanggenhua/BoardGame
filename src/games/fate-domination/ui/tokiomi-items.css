@@ -99,3 +99,8 @@
     margin-inline: auto;
     z-index: 101;
 }
+
+@media (max-width: 1023px) and (orientation: landscape) {
+    .fd-collection .fd-tokiomi-item { width: min(19vw, 39dvh); }
+    .fd-collection .fd-collection-actions { bottom: 12px; }
+}

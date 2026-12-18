@@ -1,9 +1,10 @@
-import {render, screen, fireEvent, waitFor} from '@testing-library/react';
+import {render, screen, fireEvent, waitFor, within} from '@testing-library/react';
 import {useState} from 'react';
 import {expect, it, vi} from 'vitest';
 import {createReplayAdapter} from '../../../../engine/adapter';
 import {FateDominationDomain} from '../../domain';
-import {FATE_ATTACK_BY_ID} from '../../data';
+import {FATE_ATTACK_BY_ID, FATE_SERVANTS} from '../../data';
+import { servantSkillsFor } from '../playerPresentation';
 import {FateHandSurface} from '../FateHandSurface';
 import { fateFixtureOpening } from '../../__tests__/fixtures/openingIdentities';
 
@@ -11,7 +12,7 @@ vi.mock('react-i18next', async () => {
  const {createInstance}=await import('i18next');
  const {default:zh}=await import('../../../../../public/locales/zh-CN/game-fate-domination.json');
  const i18n=createInstance();
- await i18n.init({lng:'zh-CN',resources:{'zh-CN':{'game-fate-domination':zh}}});
+ await i18n.init({lng:'zh-CN',interpolation:{escapeValue:false},resources:{'zh-CN':{'game-fate-domination':zh}}});
  return {useTranslation:()=>({t:i18n.getFixedT('zh-CN','game-fate-domination'),i18n})};
 });
 
@@ -371,4 +372,26 @@ it('卡面威力格按增减与复制加成直接贴卡面渲染，暗置牌不�
  expect(bonus).toHaveAttribute('data-power-change','bonus');
  expect(bonus.textContent).toBe('+3');
  expect(screen.queryByText('+3 威力')).toBeNull();
+});
+
+it.each(FATE_SERVANTS)('$name 的三张技能牌可分别检视原图且不误发动', servant => {
+ const adapter = createReplayAdapter(FateDominationDomain, 'servant-inspection-' + servant.id);
+ const opening = adapter.setup(['0', '1', '2']);
+ const state = adapter.execute(opening, {type: 'SELECT_SERVANT', playerId: '0', payload: { servantId: servant.id }}).state;
+ const player = state.core.players['0'];
+ expect(player.servantId).toBe(servant.id);
+ const skills = servantSkillsFor(player).map(({skill, index}) => ({
+   skill, assetPath: servant.skillAssetPaths[index], available: false,
+ }));
+ expect(skills).toHaveLength(3);
+ const onInspect = vi.fn(), onPlaySkill = vi.fn(), onSelect = vi.fn();
+ const {container} = render(<FateHandSurface player={player} power={0} skills={skills} canSelect={false}
+   onSelect={onSelect} onPlaySkill={onPlaySkill} onInspect={onInspect}/>);
+ for (const {skill} of skills) {
+   const slot = container.querySelector<HTMLElement>(`[data-skill-slot="${skill.id}"]`)!;
+   fireEvent.click(within(slot).getByRole('button', {name: '放大' + skill.name}));
+   expect(onInspect).toHaveBeenLastCalledWith('fate-domination/skills/' + skill.id.split(':')[0], skill.name, true);
+ }
+ expect(onPlaySkill).not.toHaveBeenCalled();
+ expect(onSelect).not.toHaveBeenCalled();
 });

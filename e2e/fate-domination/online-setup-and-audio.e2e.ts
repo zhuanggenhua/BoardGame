@@ -4,7 +4,7 @@ import { createEvidenceScreenshotRun } from '../framework/evidenceScreenshots';
 import { disableTutorial, enableTestMode, injectDirectApiServerUrl, injectDirectGameServerUrl, setChineseLocale } from '../helpers/common';
 import { chooseFateIdentity } from './identitySelection';
 
-test('正式在线房标记未完角色，并播放背景音乐和实际部署音效', async ({ page, context }, testInfo) => {
+test('正式在线房选择已实装御主和从者，并播放背景音乐和实际部署音效', async ({ page, context }, testInfo) => {
     test.setTimeout(150000);
     const evidence = await createEvidenceScreenshotRun(testInfo, { requireChineseName: true });
     await enableTestMode(context);
@@ -39,20 +39,22 @@ test('正式在线房标记未完角色，并播放背景音乐和实际部署�
     await create.getByRole('button', { name: /^加入 AI/ }).click();
     await create.getByTestId('create-room-confirm-button').click();
     await page.waitForURL(/\/play\/fate-domination\/match\/[^/?]+\?playerID=0/);
-    const incompleteMaster = page.getByTestId('fate-setup-master-m_rin');
-    await expect(incompleteMaster.getByTestId('fate-identity-status-m_rin-label')).toHaveText('实施中');
-    await expect(incompleteMaster).toBeEnabled();
-    await expect(page.getByTestId('fate-identity-status-m_waver-label')).toHaveText('实施中');
-    await expect(page.getByTestId('fate-identity-status-m_kirei-label')).toHaveText('实施中');
-    await incompleteMaster.click();
+    const rin = page.getByTestId('fate-setup-master-m_rin');
+    await expect(rin).toBeEnabled();
+    await expect(rin.getByTestId('fate-identity-status-m_rin-label')).toHaveCount(0);
+    await expect(page.getByTestId('fate-identity-status-m_waver-label')).toHaveCount(0);
+    await expect(page.getByTestId('fate-identity-status-m_kirei-label')).toHaveCount(0);
+    await rin.click();
+    await expect(rin).toHaveAttribute('aria-pressed', 'true');
     await page.screenshot({ path: path.join(evidence.stagingDir, '01-御主实施状态.png') });
     const moonveil = /Fantasy(?:%20| )Vol8(?:%20| )Moonveil(?:%20| )Main\.ogg/i;
     await expect.poll(async () => (await readAudio()).bgm.some(url => moonveil.test(url)), { timeout: 30000 }).toBe(true);
     await chooseFateIdentity(page, 'master', 'm_waver');
     await chooseFateIdentity(page, 'servant', 'servant-berserker');
-    const incompleteServant = page.getByTestId('fate-setup-servant-servant-berserker');
-    await expect(incompleteServant.getByTestId('fate-identity-status-servant-berserker-label')).toHaveText('实施中');
-    await expect(incompleteServant).toBeEnabled();
+    const selectedServant = page.getByTestId('fate-setup-servant-servant-berserker');
+    await expect(selectedServant).toHaveAttribute('aria-pressed', 'true');
+    await expect(selectedServant.getByTestId('fate-identity-status-servant-berserker-label')).toHaveCount(0);
+    await expect(selectedServant).toBeEnabled();
     await page.screenshot({ path: path.join(evidence.stagingDir, '02-从者实施状态.png') });
     await page.getByTestId('fate-domination-primary-action').click();
 

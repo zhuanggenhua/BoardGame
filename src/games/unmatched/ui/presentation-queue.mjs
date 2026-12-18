@@ -1,6 +1,16 @@
 // 保留击败节点直到碎裂与消散动画结束，并留出一帧以上的余量。
 export const DEFEAT_PRESENTATION_MS = 1550;
 
+// 本地教程切换操作方会重建棋盘。只续播连续命令间的命中，首次进入和回退不重放历史。
+export function resumedImpacts(cursor, core, viewer, next) {
+  if (!cursor || cursor.viewer !== viewer || cursor.seed !== core.seed ||
+      cursor.boardId !== next.boardId || cursor.length >= core.commandHistory.length ||
+      cursor.history !== JSON.stringify(core.commandHistory.slice(0, cursor.length))) return [];
+  return presentationDelta(cursor, next).filter(event =>
+    event.kind === 'damage' || event.kind === 'defeat' || event.kind === 'combatResolution' ||
+    (event.kind === 'combat' && event.timing === 'clash'));
+}
+
 /** 从权威快照中提取可见变化；不推测未观察到的路径和战斗时机。 */
 export function presentationDelta(previous, next) {
   if (!previous || !next || previous.boardId !== next.boardId) return [];

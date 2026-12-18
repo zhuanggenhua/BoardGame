@@ -46,6 +46,7 @@ export function syncLiveFighters(scene, positionFor, delta) {
     actor.visible = Boolean(point && instance.fallback.isConnected);
     if (!actor.visible) continue;
     actor.position.copy(point);
+    instance.contact.visible = runtimeSettings().shadows;
     if (!presentationPaused) mixer?.update(delta * playbackSpeed());
   }
 }
@@ -135,6 +136,27 @@ async function initialize(instance) {
   actor.add(pivot);
   actor.rotation.y = Math.PI;
   actor.scale.setScalar(isSidekick ? 1.55 / Math.max(size.x, size.z) : 2.65 / size.y);
+  // 棋盘画面在前景画布下方，接触阴影跟随模型脚点并共用场景相机。
+  const diameter = (isSidekick ? 2.15 : 2.6) / actor.scale.x;
+  const contact = new THREE.Mesh(new THREE.PlaneGeometry(diameter, diameter), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    vertexShader: `varying vec2 offset;
+      void main() {
+        offset = uv * 2.0 - 1.0;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `varying vec2 offset;
+      void main() {
+        float d = length(offset);
+        float core = 1.0 - smoothstep(0.38, 0.72, d);
+        float penumbra = 1.0 - smoothstep(0.44, 1.0, length(offset - vec2(0.09, 0.0)));
+        gl_FragColor = vec4(0.0, 0.0, 0.0, 0.45 * core + 0.32 * penumbra);
+      }`,
+  }));
+  contact.rotation.x = -Math.PI / 2;
+  contact.renderOrder = -1;
+  actor.add(contact);
+  instance.contact = contact;
   instance.actor = actor;
   instance.mixer = mixer; instance.THREE = THREE;
   mount(instance);
@@ -201,6 +223,8 @@ function releaseInstance(instance) {
   if (instance.disposed) return;
   instance.disposed = true;
   instance.actor?.removeFromParent();
+  instance.contact?.geometry.dispose();
+  instance.contact?.material.dispose();
   instance.mixer?.stopAllAction();
   instance.fresnelMask?.dispose();
   disposeAsset(instance.asset);

@@ -264,7 +264,7 @@ export function formatFateActionLog(args: Parameters<typeof formatFateCommandLog
         if (event.type === 'ATTACKS_CONFIRMED') {
             const { playerId, cardIds, faceDownIds = [], manaSpent } = event.payload as import('./domain/types').AttacksConfirmedEvent['payload'];
             const player = (args.state.core as FateDominationCore).players[playerId];
-            const segments: ActionLogSegment[] = [segment('attackPlayed')];
+            const segments: ActionLogSegment[] = [segment(cardIds.length === 0 ? 'attackZero' : 'attackPlayed')];
             if (faceDownIds.length) segments.push(withNumberDetail(segment('attackHidden', { count: String(faceDownIds.length) }), 'count', faceDownIds.length, 'numberFaceDown'));
             let visibleCount = 0;
             for (const id of cardIds.filter(id => !faceDownIds.includes(id))) {

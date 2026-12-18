@@ -11,12 +11,13 @@ import type { FateDominationCommand, FateDominationCore, LocationId } from './ty
 import { canPlayAttack, movementFailureToError, resolveFateMovement } from './movement';
 import { canUseFateAbility } from './mechanics';
 import { resolveFatePlayerAbility } from './abilityRegistry';
-import {resolveFateAttack,resolveFateAttackConfirmation,fateAttackManaCost,selectedFateAttackCost,hasLegalFateNormalPlay,canSelectFateAttack,hasAffordableFateFaceUpAttack,isFateAdditionalAttack,fateNormalAttackCount} from './attackSelection';
+import {resolveFateAttack,resolveFateAttackConfirmation,fateAttackManaCost,selectedFateAttackCost,hasLegalFateNormalPlay,canSelectFateAttack,hasAffordableFateFaceUpAttack,fateNormalAttackCount,fateNormalAttackRange,fateNormalSelectionIds} from './attackSelection';
 import { fateChariotTargets } from './chariotEvents';
 import { fateBattleOpponents } from './battleAwards';
 import { fateCopyCandidates } from './copyEffects';
 import { validateFateRinGem } from './rinGem';
 import { validateFateTokiomiItem } from './tokiomiItems';
+import { isFateBasicAttackDefinition } from './ridingChoice';
 
 const ok = (): ValidationResult => ({ valid: true });
 const fail = (error: string): ValidationResult => ({ valid: false, error });
@@ -131,9 +132,42 @@ export function validate(state: MatchState<FateDominationCore>, command: FateDom
             const definition = resolveFatePlayerAbility(core, player.id, skill.id);
             if (!definition) return fail('abilityNotImplemented');
             if (!source.active) return fail('skillNotActive');
+            if (command.payload.abilityMode !== undefined) {
+                if (command.payload.abilityMode !== 'yellow-rose' || skill.id.split(':')[0] !== 'sc_diarmuid_2') return fail('unknownAbility');
+                if (core.phase !== 'battle') return fail('wrongPhase');
+                const yellow = player.skills.find(item => item.id.split(':')[0] === 'sc_diarmuid_1' && !player.activeSkills.includes(item.id));
+                if (!yellow) return fail('cardTargetRequired');
+                if (!canPayFateMana(player, 6)) return fail('notEnoughMana');
+                if (player.usedAbilityIds.includes(fateAbilityUsageKey(skill.id, 'yellow-rose'))) return fail('abilityAlreadyUsed');
+                if (!canUseFateAbility(core, player.id, 'battle').valid) return fail('abilitySuppressed');
+                return ok();
+            }
             if (definition.effects.some(effect => effect.type === 'draw-mercury') && !(player.mercuryDeckCount ?? player.mercuryDeck?.length ?? 0)) return fail('deckEmpty');
             if (definition.effects.some(effect => effect.type === 'time-control') && !player.hand.some(card=>card.id===command.payload.targetCardId && !player.activeAttackIds.includes(card.id))) return fail('cardTargetRequired');
             if (definition.effects.some(effect => effect.type === 'origin-bullet') && (!command.payload.targetPlayerId || !fateBattleOpponents(core,player.id).includes(command.payload.targetPlayerId))) return fail('battleTargetRequired');
+            if (definition.effects.some(effect => effect.type === 'gilles-water') && fateWaterSelectionCost(core, player.id, command.payload.waterCards) === undefined) return fail('cardTargetRequired');
+            if (definition.effects.some(effect => effect.type === 'rule-breaker')) {
+                if (player.ruleBreakerUsed) return fail('abilityAlreadyUsed');
+                const location = player.locationId;
+                const target = command.payload.targetPlayerId && core.players[command.payload.targetPlayerId];
+                if ((location !== 'miyama' && location !== 'shinto') || !target || target.eliminated || !core.battlefield[location].playerIds.includes(target.id)) return fail('battleTargetRequired');
+            }
+            if (definition.effects.some(effect => effect.type === 'sasaki-first-strike')) {
+                const powerCard = player.hand.find(card => card.id === command.payload.powerCardId);
+                const powerAttack = powerCard && resolveFateAttack(player, powerCard.id);
+                if (!powerAttack || powerAttack.kind !== 'hand' || !isFateBasicAttackDefinition(powerAttack.definition)
+                    || !powerAttack.definition.type?.split('/').includes('力量')
+                    || !canPlayAttack(core, player.id, powerAttack.definition).valid) return fail('powerBasicAttackRequired');
+                if (command.payload.targetCardId === undefined) return ok();
+                const targetPlayerId = fateBattleOpponents(core, player.id).find(id => {
+                    const target = core.players[id];
+                    const targetAttack = resolveFateAttack(target, command.payload.targetCardId!);
+                    return target.activeAttackIds.includes(command.payload.targetCardId!)
+                        && !target.faceDownAttackIds.includes(command.payload.targetCardId!)
+                        && targetAttack?.kind === 'hand' && isFateBasicAttackDefinition(targetAttack.definition);
+                });
+                return targetPlayerId ? ok() : fail('battleTargetRequired');
+            }
             if (definition.effects.some(effect => effect.type === 'quadruple-speed')) {
                 const {targetCardId,replacementCardId}=command.payload;
                 const active=targetCardId && [...player.activeAttackIds,...player.activeSkills].includes(targetCardId) && !player.faceDownAttackIds.includes(targetCardId) && resolveFateAttack(player,targetCardId);
@@ -216,7 +250,7 @@ export function validate(state: MatchState<FateDominationCore>, command: FateDom
             const attack = resolveFateAttack(player, command.payload.cardId);
             if (!attack) return fail('staleCard');
             if (player.selectedAttackIds.includes(command.payload.cardId)) return ok();
-            if (!isFateAdditionalAttack(command.payload.cardId) && player.selectedAttackIds.filter(id => !isFateAdditionalAttack(id)).length >= fateNormalAttackCount(player)) return fail('tooManyAttackCards');
+            if (fateNormalSelectionIds(player, [...player.selectedAttackIds, command.payload.cardId], [...player.selectedFaceDownIds, ...(command.payload.faceDown ? [command.payload.cardId] : [])]).length > fateNormalAttackCount(player)) return fail('tooManyAttackCards');
             const selection = canSelectFateAttack(core, command.playerId, command.payload.cardId, command.payload.faceDown);
             if (!selection.valid) return fail(selection.error ?? 'attackNotAllowed');
             if (!canPayFateMana(player, selectedFateAttackCost(player, core.round) + (fateAttackManaCost(player, command.payload.cardId, command.payload.faceDown, core.round) ?? Infinity))) return fail('notEnoughMana');
@@ -230,15 +264,18 @@ export function validate(state: MatchState<FateDominationCore>, command: FateDom
             const player = attackCore.players[command.playerId];
             if (command.payload.removeBurn !== undefined && typeof command.payload.removeBurn !== 'boolean') return fail('invalidAttackSelection');
             if (command.payload.removeBurn && (!(player.burnMarkers ?? 0) || (player.selectedFaceDownIds ?? []).length < 2)) return fail('invalidAttackSelection');
-            if (player.selectedAttackIds.filter(id => !isFateAdditionalAttack(id)).length !== fateNormalAttackCount(player)) return fail(fateNormalAttackCount(player) === 3 ? 'needExactlyThreeCards' : 'needExactlyTwoCards');
-            if (player.collapseDraw?.attack && !player.selectedAttackIds.filter(id => !isFateAdditionalAttack(id)).includes(player.collapseDraw.id)) return fail('collapseAttackRequired');
+            const normalCount = fateNormalSelectionIds(player, player.selectedAttackIds, player.selectedFaceDownIds).length;
+            const range = fateNormalAttackRange(player);
+            if (normalCount < range.minimum) return fail(range.minimum === 3 ? 'needExactlyThreeCards' : 'needExactlyTwoCards');
+            if (normalCount > range.maximum) return fail('tooManyAttackCards');
+            if (player.collapseDraw?.attack && !fateNormalSelectionIds(player, player.selectedAttackIds, player.selectedFaceDownIds).includes(player.collapseDraw.id)) return fail('collapseAttackRequired');
             if (player.normalAttackPlayed) return fail('normalAttackAlreadyPlayed');
             if (!canPayFateMana(player, selectedFateAttackCost(player, core.round))) return fail('notEnoughMana');
             for (const cardId of player.selectedAttackIds) {
                 const check = canSelectFateAttack(attackCore, command.playerId, cardId, (player.selectedFaceDownIds ?? []).includes(cardId));
                 if (!check.valid) return fail(check.error ?? 'attackNotAllowed');
             }
-            if (['miyama', 'shinto'].includes(player.locationId ?? '') && player.selectedAttackIds.filter(id => !isFateAdditionalAttack(id)).every(id => (player.selectedFaceDownIds ?? []).includes(id)) && hasAffordableFateFaceUpAttack(attackCore, player.id)) return fail('faceUpAttackRequired');
+            if (normalCount > 0 && ['miyama', 'shinto'].includes(player.locationId ?? '') && fateNormalSelectionIds(player, player.selectedAttackIds, player.selectedFaceDownIds).every(id => (player.selectedFaceDownIds ?? []).includes(id)) && hasAffordableFateFaceUpAttack(attackCore, player.id)) return fail('faceUpAttackRequired');
             return ok();
         }
         case 'INSPECT_CARD': {
@@ -282,3 +319,4 @@ export function validate(state: MatchState<FateDominationCore>, command: FateDom
             return fail('unknownCommand');
     }
 }
+import { fateWaterSelectionCost } from './gillesWater';

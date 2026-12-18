@@ -13,8 +13,8 @@ import { canSufferFateDefeat, hasFateDefeat } from './domain/mechanics';
 import { capFateMana } from './domain/rules';
 import { fatePreBattleDefeatEvents } from './domain/preBattleEffects';
 import { visibleFatePower } from './domain/playerView';
-import { calculateFateRidingSelectionCost, fateRidingCandidates, isFateRidingChoice, validateFateRidingChoiceCommand } from './domain/ridingChoice';
-import { isFatePostBattleChoice, isFateZoukenDrainChoice, isValidFatePostBattleResponse } from './domain/postBattleChoice';
+import { calculateFateRidingSelectionCost, fateRidingCandidates, isFateBasicAttackDefinition, isFateRidingChoice, validateFateRidingChoiceCommand } from './domain/ridingChoice';
+import { isFateAngraDiscardChoice, isFateAngraStealChoice, isFatePostBattleChoice, isFateZoukenDrainChoice, isValidFatePostBattleResponse } from './domain/postBattleChoice';
 import { isFateArtOfDeathChoice, validFateArtOfDeathResponse } from './domain/artOfDeathChoice';
 import { isFateChariotChoice, validFateChariotResponse } from './domain/chariotChoice';
 import { isFateFieldAttackChoice, validFateFieldAttackResponse } from './domain/battlefieldAttacks';
@@ -25,7 +25,7 @@ import { isFateInvestigationChoice, FATE_INVESTIGATION_KEEP, validFateInvestigat
 import { FATE_ATTACK_BY_ID, FATE_SERVANTS } from './data';
 import type { FateDefeatDeclaredEvent, FateDominationEvent } from './domain/types';
 import { canPlanFateFinalBattle, fatePenultimateBattleUtility } from './aiEndgame';
-import { fateNormalAttackCount, isFateAdditionalAttack } from './domain/attackSelection';
+import { GATE_TRAITS, isBabylonGate, fateNormalAttackRange, isFateAdditionalAttack, resolveFateAttack } from './domain/attackSelection';
 import { canPayFateMana } from './domain/mana';
 import { isFateBlackMudChoice, validFateBlackMudResponse } from './domain/blackMudChoice';
 import { FATE_TOKIOMI_ITEMS, fateTokiomiMeterSlots, fateTokiomiSwordCards } from './domain/tokiomiItems';
@@ -84,7 +84,14 @@ export function buildFateAiLegalActions({ playerId, state: raw }: { playerId: st
         if (isFateArtOfDeathChoice(current)) return current.data.options.filter(option => !option.disabled).map(option =>
             action('SYS_INTERACTION_RESPOND', { interactionId: current.id, optionId: option.id }, option.label, 'art-of-death-choice'),
         ).filter(candidate => validFateArtOfDeathResponse(state, { ...candidate.commands[0], playerId } as Command));
-        if (isFatePostBattleChoice(current) || isFateZoukenDrainChoice(current)) return current.data.options.filter(option => !option.disabled).map(option =>
+        if (isFateAngraDiscardChoice(current)) {
+            const ids = current.data.options.filter(option => !option.disabled).map(option => option.id);
+            const count = current.data.multi?.min ?? 1;
+            return subsets(ids, count).filter(optionIds => optionIds.length === count).map(optionIds =>
+                action('SYS_INTERACTION_RESPOND', { interactionId: current.id, optionIds }, `伪写记载之万象：弃置 ${optionIds.length} 张`, 'angra-curse-discard'),
+            ).filter(candidate => isValidFatePostBattleResponse(state, { ...candidate.commands[0], playerId } as Command));
+        }
+        if (isFatePostBattleChoice(current) || isFateZoukenDrainChoice(current) || isFateAngraStealChoice(current)) return current.data.options.filter(option => !option.disabled).map(option =>
             action('SYS_INTERACTION_RESPOND', { interactionId: current.id, optionId: option.id }, option.label, isFateZoukenDrainChoice(current) ? 'zouken-drain-choice' : 'post-battle-choice'),
         ).filter(candidate => isValidFatePostBattleResponse(state, { ...candidate.commands[0], playerId } as Command));
         return [];
@@ -119,18 +126,22 @@ export function buildFateAiLegalActions({ playerId, state: raw }: { playerId: st
     const ids = [...player.hand.map(card => card.id), ...player.skills.map(skill => skill.id)];
     for (const card of player.hand) add('PLAY_SKILL',{skillId:card.id,playMercury:true},'打出月灵髓液');
     if (core.phase === 'action' && core.currentPlayerId === playerId && !player.normalAttackPlayed) {
-        const count = fateNormalAttackCount(player);
+        const range = fateNormalAttackRange(player);
         const normalIds = ids.filter(id => !isFateAdditionalAttack(id));
         const normalSelections: string[][] = [];
-        if (count === 2) {
+        if (range.minimum === 2 && range.maximum === 2) {
             // 保持既有候选顺序，固定种子 AI 对相同评分的选择依赖该顺序。
             for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) normalSelections.push([ids[i], ids[j]]);
         } else {
-            normalSelections.push(...subsets(normalIds, count).filter(cards => cards.length === count));
+            for (let count = range.minimum; count <= range.maximum; count++) {
+                normalSelections.push(...subsets(normalIds, count).filter(cards => cards.length === count));
+            }
         }
         for (const cardIds of normalSelections) {
-            const extra = ids.find(isFateAdditionalAttack);
-            for (let mask = 0; mask < 2 ** count; mask++) for (const additional of extra && !cardIds.includes(extra) ? [[], [extra]] : [[]]) add('CONFIRM_ATTACK', {
+            const extras = ids.filter(id => isFateAdditionalAttack(id) || id.split(':')[0] === 'sc_sasaki_3');
+            const choices = cardIds.some(isBabylonGate) ? subsets([...GATE_TRAITS], GATE_TRAITS.length) : [[]];
+            for (const gateTraits of choices) for (let mask = 0; mask < 2 ** cardIds.length; mask++) for (const additional of [[], ...extras.filter(id => !cardIds.includes(id)).map(id => [id])]) add('CONFIRM_ATTACK', {
+                ...(gateTraits.length ? {gateTraits} : {}),
                 cardIds: [...cardIds, ...additional], faceDownIds: cardIds.filter((_, index) => Boolean(mask & (1 << index))), round: core.round,
                 ...((player.burnMarkers ?? 0) > 0 && cardIds.filter((_, index) => Boolean(mask & (1 << index))).length >= 2 ? { removeBurn: true } : {}),
             }, '原子确认攻击');
@@ -139,6 +150,38 @@ export function buildFateAiLegalActions({ playerId, state: raw }: { playerId: st
     const sources = [...player.skills.map(skill => skill.id), ...player.activeAttackIds];
     for (const skillId of new Set(sources)) {
         add('PLAY_SKILL', { skillId }, '发动能力');
+        if (skillId.split(':')[0] === 'sc_diarmuid_2') {
+            add('PLAY_SKILL', { skillId, abilityMode: 'yellow-rose' }, '红蔷薇换黄蔷薇', 'yellow-rose-exchange');
+        }
+        if (resolveFatePlayerAbility(core, playerId, skillId)?.effects.some(effect => effect.type === 'gilles-water')) {
+            const magic = player.hand.filter(card => !player.activeAttackIds.includes(card.id) && ['魔法', '魔术'].includes(FATE_ATTACK_BY_ID[card.definitionId]?.type ?? '')).map(card => card.id);
+            for (const chosen of subsets(magic, 3)) for (let mask = 0; mask < 2 ** chosen.length; mask++) {
+                const waterCards = chosen.map((cardId, index) => ({ cardId, type: mask & (1 << index) ? '迅捷' : '力量' }));
+                add('PLAY_SKILL', { skillId, waterCards }, '水魔追加攻击');
+            }
+        }
+        if (resolveFatePlayerAbility(core, playerId, skillId)?.effects.some(effect => effect.type === 'rule-breaker'))
+            for (const targetPlayerId of core.playerIds) add('PLAY_SKILL', { skillId, targetPlayerId }, '万符必应破戒');
+        if (resolveFatePlayerAbility(core, playerId, skillId)?.effects.some(effect => effect.type === 'sasaki-first-strike')) {
+            const powerCards = player.hand.filter(card => {
+                const attack = resolveFateAttack(player, card.id);
+                return attack?.kind === 'hand' && isFateBasicAttackDefinition(attack.definition)
+                    && attack.definition.type?.split('/').includes('力量');
+            });
+            const targetCardIds = fateBattleOpponents(core, playerId).flatMap(opponentId => {
+                const opponent = core.players[opponentId];
+                return opponent.activeAttackIds.filter(cardId => {
+                    const attack = resolveFateAttack(opponent, cardId);
+                    return !opponent.faceDownAttackIds.includes(cardId) && attack?.kind === 'hand'
+                        && isFateBasicAttackDefinition(attack.definition);
+                });
+            });
+            for (const powerCard of powerCards) {
+                add('PLAY_SKILL', { skillId, powerCardId: powerCard.id }, '一之太刀追加力量基础攻击');
+                for (const targetCardId of targetCardIds)
+                    add('PLAY_SKILL', { skillId, powerCardId: powerCard.id, targetCardId }, '一之太刀关闭对手基础攻击');
+            }
+        }
         if (resolveFatePlayerAbility(core, playerId, skillId)?.effects.some(effect => effect.type === 'zouken-creator'))
             for (let amount = 1; amount <= Math.floor(player.mana / 2); amount++) add('PLAY_SKILL', { skillId, amount }, `创造者投入 ${amount}`);
         if (resolveFatePlayerAbility(core, playerId, skillId)?.effects.some(effect => effect.type === 'movement'))
@@ -333,6 +376,18 @@ export function projectFateAiActionOutcome({ context, action: candidate }: { con
     if (command.type === 'USE_RIN_GEM' && command.payload.option === 'redraw') return {status:'succeeded', utilityDelta:0.2, hasMeaningfulEffect:true, eventTypes:['FATE_RIN_GEM_USED','FATE_CARDS_DRAWN']};
     const ability = command.type === 'PLAY_SKILL' ? resolveFatePlayerAbility(state.core, context.playerId, command.payload.skillId) : undefined;
     if(command.type==='PLAY_SKILL'){
+        if (ability?.effects.some(effect => effect.type === 'angra-bite')) {
+            const player = state.core.players[context.playerId];
+            const onBattlefield = player.locationId === 'miyama' || player.locationId === 'shinto';
+            if (!onBattlefield) return { status: 'succeeded', utilityDelta: 0, hasMeaningfulEffect: false, eventTypes: [] };
+            if (fateBattleOpponents(state.core, context.playerId).length) {
+                const drawable = (player.publicView?.deckCount ?? player.deck.length) + player.discard.length;
+                const count = Math.min(2, drawable);
+                return { status: 'succeeded', utilityDelta: count * 1.2, hasMeaningfulEffect: count > 0, eventTypes: ['FATE_CARDS_DRAWN'] };
+            }
+            const gain = capFateMana(player.masterId, player.mana + 4) - player.mana;
+            return { status: 'succeeded', utilityDelta: gain * 0.8, hasMeaningfulEffect: gain > 0, eventTypes: ['FATE_MANA_GAINED'] };
+        }
         if (ability?.effects.some(effect=>effect.type==='draw-mercury')) return {status:'succeeded',utilityDelta:1.2,hasMeaningfulEffect:true,eventTypes:['FATE_MERCURY_DRAWN']};
         if (ability?.effects.some(effect=>effect.type==='time-control')) return {status:'succeeded',utilityDelta:0.7,hasMeaningfulEffect:true,eventTypes:['FATE_TIME_CONTROL_PLAYED','FATE_CARDS_DRAWN']};
         if (ability?.effects.some(effect=>effect.type==='mercury-boil')) return {status:'succeeded',utilityDelta:hasFateDefeat(state.core,context.playerId)?4:0.3,hasMeaningfulEffect:true,eventTypes:['FATE_MERCURY_EFFECT']};
@@ -492,6 +547,7 @@ export function chooseFateAiAction(context: AiDecisionContext) {
             const option = (candidate.commands[0].payload as { optionId: string }).optionId;
             return option === 'skip' ? 0 : Number(option.split(':')[1]);
         }
+        if (candidate.kind === 'angra-curse-choice') return (candidate.commands[0].payload as { optionId: string }).optionId === 'decline' ? 0 : 2;
         if (candidate.kind === 'black-mud-choice') {
             const player = (context.visibleState as State).core.players[context.playerId];
             return (candidate.commands[0].payload as { optionId: string }).optionId === 'use' ? (player.mana >= 6 ? 3 : 1) : 0;

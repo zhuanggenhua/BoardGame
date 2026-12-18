@@ -11,7 +11,7 @@ export function fateBattleOpponents(core: FateDominationCore, playerId: string):
     return core.battlefield[location].playerIds.filter(id => id !== playerId && !core.players[id].eliminated);
 }
 
-export function fatePostBattleScoreEvents(core: FateDominationCore, results: readonly Pick<BattleResult, 'playerId' | 'status'>[], meta: {
+export function fatePostBattleScoreEvents(core: FateDominationCore, results: readonly Pick<BattleResult, 'playerId' | 'status' | 'totalVictoryPoints'>[], meta: {
     timestamp: number;
     sourceCommandType?: string;
 }): FateBattleScoreAdjustedEvent[] {
@@ -19,9 +19,25 @@ export function fatePostBattleScoreEvents(core: FateDominationCore, results: rea
         const player = core.players[playerId];
         if (player.eliminated) return [];
         const opponents = fateBattleOpponents(core, playerId);
-        if (!opponents.length) return [];
+        const lost = results.some(result => result.playerId === playerId && result.status === 'deferred')
+            || (opponents.length > 0 && hasFateDefeat(core, playerId));
+        const penalties = lost ? player.activeSkills.flatMap(sourceId => sourceId.split(':')[0] === 'sc_gil_1'
+            && player.usedAbilityIds.includes(fateAbilityUsageKey(sourceId, 'action'))
+            ? [{ type: 'FATE_BATTLE_SCORE_ADJUSTED' as const, payload: { sourceId, changes: [{ playerId, amount: -5 }] }, ...meta }] : []) : [];
+        if (!opponents.length) return penalties;
         const won = results.some(result => result.playerId === playerId && result.status === 'representative-win');
-        return player.activeSkills.flatMap(sourceId => {
+        const phantomHeartBonuses = won && !player.isRevealed
+            ? player.activeSkills.flatMap(sourceId => {
+                if (sourceId.split(':')[0] !== 'sc_hassan_np' || player.faceDownAttackIds.includes(sourceId)) return [];
+                const gained = results.filter(result => result.playerId === playerId && result.status === 'representative-win')
+                    .reduce((sum, result) => sum + (result.totalVictoryPoints ?? 0), 0);
+                return gained > 0 ? [{
+                    type: 'FATE_BATTLE_SCORE_ADJUSTED' as const,
+                    payload: { sourceId, changes: [{ playerId, amount: gained }] },
+                    ...meta,
+                }] : [];
+            }) : [];
+        return [...penalties, ...player.activeSkills.flatMap(sourceId => {
             const used = player.usedAbilityIds.includes(fateAbilityUsageKey(sourceId, 'battle'));
             if (!used || !resolveFatePlayerAbility(core, playerId, sourceId)?.effects.some(effect => effect.type === 'post-battle-score-per-opponent')) return [];
             const opponentDeductions = won
@@ -38,7 +54,7 @@ export function fatePostBattleScoreEvents(core: FateDominationCore, results: rea
                 },
                 ...meta,
             }];
-        });
+        }), ...phantomHeartBonuses];
     });
 }
 

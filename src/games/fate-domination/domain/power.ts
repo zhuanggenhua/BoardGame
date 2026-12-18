@@ -1,6 +1,6 @@
 import { isFateFieldAttack } from './battlefieldAttacks';
 import type { AttackCardDefinition, FateDominationCore } from './types';
-import {resolveFateAttack} from './attackSelection';
+import {resolveFateAttack, fateSasakiTsubameAvailable} from './attackSelection';
 import {fateDeploymentTerrain} from './deployment';
 import { hasFateDefeat, normalizeFateRuleState, resolveFatePowerValue } from './mechanics';
 import { fateSituationAttackBonus, fateEventBasePower, fateEventAttackBonus, fateEventTerrain, fateEnvironmentTotalBonus } from './environmentRules';
@@ -14,15 +14,17 @@ export const calculateFateAttackCardPower = (
     const player = core.players[playerId];
     const location = player.locationId ? core.battlefield[player.locationId] : undefined;
     const events = location?.eventCards ?? [];
-    const base = fateEventBasePower(events, definition.basePower);
     const type = definition.type ?? '';
-    const value = base + (definition.bonusPower ?? 0) + fateSituationAttackBonus(core.situation, type, player.locationId) + fateEventAttackBonus(events, type, base);
-    return resolveFatePowerValue(core, value, {
+    // FAQ 313-318: events that alter basic power resolve before 心眼（真）;
+    // situation and ordinary event bonuses follow the nullification.
+    const eventAdjustedBase = fateEventBasePower(events, definition.basePower);
+    const base = resolveFatePowerValue(core, eventAdjustedBase, {
         selector: 'attack',
         actorId: playerId,
         locationId: player.locationId ?? 'workshop',
         attackTypes: [definition.type ?? definition.name],
     }).value;
+    return base + (definition.bonusPower ?? 0) + fateSituationAttackBonus(core.situation, type, player.locationId) + fateEventAttackBonus(events, type, base);
 };
 
 export const calculateFatePowerBreakdown = (core: FateDominationCore, playerId: string, cardIds: string[]) => {
@@ -57,7 +59,8 @@ export const calculateFatePowerBreakdown = (core: FateDominationCore, playerId: 
     const swordBorrower = core.tokiomiItems?.[playerId]?.['mercury-sword'];
     const swordPenalty = swordBorrower && swordBorrower !== playerId && (player.locationId === 'miyama' || player.locationId === 'shinto')
         && core.battlefield[player.locationId].playerIds.includes(swordBorrower) && !core.players[swordBorrower]?.eliminated ? -2 : 0;
-    const environment = fateEnvironmentTotalBonus(core, playerId, attackTypes) + nemesis + swordPenalty - 2 * (player.burnMarkers ?? 0);
+    const tsubame = player.activeSkills.some(id => id.split(':')[0] === 'sc_sasaki_3') && fateSasakiTsubameAvailable(core, playerId) ? 3 : 0;
+    const environment = fateEnvironmentTotalBonus(core, playerId, attackTypes) + nemesis + swordPenalty + tsubame - 2 * (player.burnMarkers ?? 0);
     const subtotal = base + terrain + environment;
     const total = player.locationId
         ? resolveFatePowerValue(core, subtotal, { selector: 'total', actorId: playerId, locationId: player.locationId, attackTypes }).value

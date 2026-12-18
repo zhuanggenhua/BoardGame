@@ -5,7 +5,7 @@ import { createAssetImageElement } from '../../../core/AssetLoader';
 import { generateUUID } from '../../../lib/uuid';
 import { playbackSpeed } from './runtime-settings.mjs';
 import { createCombatIntro } from './combat-intro.mjs';
-import { presentationDelta, createPresentationQueue, DEFEAT_PRESENTATION_MS } from './presentation-queue.mjs';
+import { presentationDelta, resumedImpacts, createPresentationQueue, DEFEAT_PRESENTATION_MS } from './presentation-queue.mjs';
 import { createTutorialGuide, tutorialRecommendedChoice } from '../domain/engine/engine/tutorial.mjs';
 import { loadSettings, saveSettings } from './profile-store.mjs';
 import { loadGameData } from '../data/gameDataLoader';
@@ -39,7 +39,7 @@ import {
 } from './hero-theme.mjs';
 import { renderActionLogDrawer, updateActionLogScrollbar } from './action-log-view.mjs';
 import { createSelectionDialog, dialogSkin, extracted, image, prefabButton, sprite } from './ingame-prefabs.mjs';
-import { mountTutorial, queueTutorialEffectLayout, setTutorialEffects } from './tutorial-prefab-ui.mjs';
+import { mountTutorial, queueTutorialEffectLayout, setTutorialEffects, showOpeningHints } from './tutorial-prefab-ui.mjs';
 import { createFrontEndController, heroInfoBackgroundPath } from './frontend-screens.mjs';
 import markup from './playmat.html?raw';
 import baseStyles from './styles.css?raw';
@@ -52,6 +52,7 @@ import oswaldFont from './fonts/Oswald-Medium.ttf?url';
 // 平台本地热座会按座位重挂载 Board；仅保存当前页面已揭示的视角。
 const handoffMemory = { route: '', viewer: null };
 
+let tutorialCursor;
 export function mountUnmatchedUi(root, callbacks) {
 const style = document.createElement('style');
 style.textContent = resolveUnmatchedImages(baseStyles + '\n' + frontendStyles + '\n' + platformStyles)
@@ -145,6 +146,10 @@ function applyActiveMovement() {
 }
 const presentationQueue = createPresentationQueue(async change => {
   if (disposed) return;
+  if (change.resumed) {
+    await playmatMountPromise;
+    if (disposed) return;
+  }
   if (change.kind === 'draw') {
     // 等待权威快照完成渲染，再冻结实际牌堆和手牌位置。
     await new Promise(resolve => requestAnimationFrame(resolve));
@@ -263,7 +268,14 @@ const presentationQueue = createPresentationQueue(async change => {
   playmat.append(effect);
   const box = target.getBoundingClientRect(), parent = playmat.getBoundingClientRect();
   const defender = change.combat?.defenderId ?? change.defenderId;
-  const index = change.spaceIndex ?? (defender && onlineSnapshot?.spaces.find(sp => sp.fighterId === defender)?.index);
+  const fighter = defender ?? change.fighterId;
+  const index = change.spaceIndex ?? (change.kind === 'defeat' ? change.from : undefined)
+    ?? (fighter != null ? onlineSnapshot?.spaces.find(sp => sp.fighterId === fighter)?.index : undefined);
+  const impact = change.kind === 'combat' && change.timing === 'clash';
+  const blocked = change.kind === 'combatResolution' && change.amount === 0;
+  if (index != null && (impact || blocked || change.kind === 'damage' || change.kind === 'defeat')) {
+    if (playmatScene?.attachParticle(index, change.kind)) effect.style.backgroundImage = 'none';
+  }
   function positionEffect() {
     const screen = index != null && playmatScene?.projectSpace(index);
     const x = screen ? screen.x : (box.left + box.width / 2 - parent.left) * playmat.clientWidth / parent.width;
@@ -397,6 +409,7 @@ function updateBoardProjection(reset = false, scene = playmatScene) {
       return [(p.x + (move?.x ?? 0)) / boardDims.width, (p.y + (move?.y ?? 0)) / boardDims.height];
     },
     combatPair: () => combatPair,
+    openingTutorial: () => !!root.querySelector('.tutorial-effect[data-opening]'),
     applyBoardTransform(transform, artTransform) {
       els.boardFrame.style.transform = transform;
       els.boardSvg.style.setProperty('--art-plane', artTransform);
@@ -429,12 +442,14 @@ function syncSourceHandPosition(animate = true) {
 listen('unmatched-settings', () => { syncSourceHandPosition(); refreshLiveFighterOutlines(); });
 // Playmat 的画布按高度缩放，PlayerAnchor 位于 1.7275542 的 FitInParent 内。
 function updatePlayerHudScale() {
-  const scale = root.clientHeight / 1080;
   const rootRect = root.getBoundingClientRect();
-  const phoneViewport = rootRect.height <= 540;
+  const phoneViewport = rootRect.width >= rootRect.height;
+  // 教程沿用参考横屏的完整画布比例，窄屏也要给牌槽与发言头像留足间距。
+  const tutorialPhone = phoneViewport && Boolean(root.querySelector('#tutorial-guide[data-opening]'));
+  const scale = tutorialPhone ? Math.min(root.clientHeight / 1080, root.clientWidth / 2388) : root.clientHeight / 1080;
   root.classList.toggle('phone-prefab', phoneViewport);
   // 真机参考图左侧的黑色安全区为 1080 高度下 90 像素。
-  root.classList.toggle('phone-reference-safe-area', phoneViewport &&
+  root.classList.toggle('phone-reference-safe-area', tutorialPhone || phoneViewport &&
     Math.abs(root.clientWidth / root.clientHeight - 1194 / 540) < 0.03);
   const fitWidth = Math.min(root.clientWidth, root.clientHeight * 1.727554202079773);
   const fitHeight = fitWidth / 1.727554202079773;
@@ -917,6 +932,7 @@ async function playCombatVisuals(queue, observedMatch) {
         await waitForVisual(timing.trigger * 1000);
         if (match !== observedMatch) return;
         const action = await playLiveFighterAction(combat.fighterId, 'Defeat');
+        if (space) playmatScene?.attachParticle(space.index, 'defeat');
         if (!action) continue;
         await waitForVisual((timing.duration - timing.trigger) * 1000);
         finishLiveFighterAction(combat.fighterId);
@@ -932,6 +948,8 @@ async function playCombatVisuals(queue, observedMatch) {
       if (match !== observedMatch) return;
       // 若目标已被移出棋盘，先保留结算前位置以显示受击，随后再显示最终状态。
       const defenderStillVisible = combat.after.spaces.some(space => space.fighterId === combat.defenderId);
+      const hitSpace = combat.snapshot.spaces.find(space => space.fighterId === combat.defenderId);
+      if (hitSpace) playmatScene?.attachParticle(hitSpace.index, combat.damage > 0 ? 'damage' : 'combatResolution');
       if (defenderStillVisible) render(combat.after);
       const defense = await playLiveFighterAction(combat.defenderId, combat.damageDealt ? 'TakeDamage' : 'Block');
       const remaining = Math.max((attack?.duration ?? 0) - hitTime, defense?.duration ?? 0);
@@ -1045,6 +1063,7 @@ function addWorldFighterHud(sp, snap, viewerId, position, legacyBadge) {
   const node = document.createElement('div');
   node.className = `fighter-world-hud${ally ? ' ally' : ''}`;
   node.dataset.prefab = 'PlaymatModelCanvas';
+  if (snap.combat) node.classList.add(combatPair?.includes(sp.fighterId) ? 'in-combat' : 'bystander');
   node.innerHTML = resolveUnmatchedImages(`
     <div class="fighter-world-title">
       <img class="tile" src="/assets/unmatched/ui-sprites/frm_HeroBanner_Tile_${assets.key}.png" alt="" />
@@ -1275,6 +1294,21 @@ function renderBoard(snap, viewerId) {
       g.appendChild(stTxt);
     }
 
+    if (sp.fighterId && combatPair?.includes(sp.fighterId)) {
+      const attacking = combatPair[0] === sp.fighterId;
+      const color = attacking ? '#ff1510' : '#63edff';
+      g.appendChild(makeEl('circle', {
+        cx: p.x, cy: p.y, r: R + 2, fill: 'none', stroke: color, 'stroke-width': 5,
+        style: 'filter:drop-shadow(0 0 5px ' + color + ')', 'pointer-events': 'none',
+      }));
+      if (attacking) for (let angle = 0; angle < 360; angle += 60) {
+        g.appendChild(makeEl('path', {
+          d: 'M-11 ' + (-R - 18) + 'L0 ' + (-R - 3) + 'L11 ' + (-R - 18) + 'Z',
+          transform: 'translate(' + p.x + ' ' + p.y + ') rotate(' + angle + ')',
+          fill: color, 'pointer-events': 'none',
+        }));
+      }
+    }
     if (isSpaceSelectable || isAttackTarget || isActionFighter) {
       g.appendChild(makeEl('circle', {
         class: 'space-glow',
@@ -1388,7 +1422,7 @@ function renderBoard(snap, viewerId) {
     }
 
     const moveSteps = moveStepsByIndex?.[sp.index];
-    if (moveSteps > 0) {
+    if (moveSteps > 0 && !pending.tutorialChoice) {
       const badge = makeEl('g', { class: 'move-step-badge', 'pointer-events': 'none' });
       badge.appendChild(makeEl('circle', { cx: p.x, cy: p.y, r: R * 0.43 }));
       const label = makeEl('text', {
@@ -1465,6 +1499,9 @@ function actionTracker(player, snap, assets) {
   const slots = document.createElement('div');
   slots.className = 'tracker-slots';
   const icons = { 'log.combat.attack': 'Combat', 'log.scheme.play': 'Scheme', 'log.move': 'Maneuver', 'log.maneuver.boost': 'Maneuver' };
+  // 教程在第一名战士移动前就显示已使用的机动，移动日志此时还不存在。
+  const inputs = current ? snap.tutorial?.history?.filter(step => step.type === 'input' &&
+    step.turn === snap.turnNumber && ['maneuver', 'attack', 'scheme'].includes(step.kind)) : null;
   const recorded = (snap.logs ?? []).filter(entry => entry.turn === snap.turnNumber &&
     (entry.playerId ?? entry.attackingPlayerId) === player.id && icons[entry.key]);
   for (let i = 0; i < player.totalActions; i++) {
@@ -1478,7 +1515,11 @@ function actionTracker(player, snap, assets) {
     if (snap.combat && snap.combat.attackerPlayerId === player.id && i === Math.max(0, used - 1)) slot.classList.add('combat-active');
     slot.style.setProperty('--tracker-index', i);
     slot.append(image(sprite('playerHUD_Tracker_Slot'), 'tracker-slot-art'));
-    if (i < used) slot.append(image(sprite('playerHUD_Tracker_Icon_' + (icons[recorded[i]?.key] ?? 'Ring')), 'tracker-action'));
+    const inCombat = snap.combat?.attackerPlayerId === player.id && i === used - 1;
+    const maneuver = current && snap.pendingSelection?.type === 'ManeuverStep' && i === used - 1;
+    const played = { maneuver: 'Maneuver', attack: 'Combat', scheme: 'Scheme' }[inputs?.[i]?.kind];
+    const action = played ?? (inCombat ? 'Combat' : maneuver ? 'Maneuver' : icons[recorded[i]?.key]);
+    if (i < used) slot.append(image(sprite('playerHUD_Tracker_Icon_' + (action ?? 'Ring')), 'tracker-action'));
     slots.append(slot);
   }
   tracker.append(slots);
@@ -1772,7 +1813,7 @@ function renderCombatClash(snap) {
 
   els.combatClash.appendChild(leftWing);
   els.combatClash.appendChild(rightWing);
-  if (!combatIntro) combatIntro = createCombatIntro(root, els.combatClash, attackerIsLocal);
+  if (!combatIntro) combatIntro = createCombatIntro(root, els.combatClash, attackerIsLocal, queueTutorialEffectLayout);
   combatIntro.apply();
   combatIntro.start();
 }
@@ -2178,10 +2219,15 @@ function render(snapshot = null, { preserveBoard = false } = {}) {
     els.promptBanner.classList.remove('hidden');
   }
   els.maneuverDeck.classList.toggle('hidden', !canManeuver);
+  els.maneuverDeck.disabled = !canManeuver;
+  const showPile = canManeuver || (snap.tutorial && !snap.tutorial.summaryClosed);
+  els.maneuverDeck.parentElement.classList.toggle('hidden', !showPile);
+  if (showPile) {
+    els.maneuverCardBack.src = resolveHeroAssets(bottomPlayer.deckId).cardBack;
+  }
   if (canManeuver) {
     els.maneuverDeck.title = t('button.maneuver');
     els.maneuverDeck.setAttribute('aria-label', els.maneuverDeck.title);
-    els.maneuverCardBack.src = resolveHeroAssets(bottomPlayer.deckId).cardBack;
     els.maneuverDeck.onclick = () => dispatchChoice({ kind: 'maneuver' });
   }
   setPrimaryHex('', { visible: false });
@@ -2422,7 +2468,7 @@ function render(snapshot = null, { preserveBoard = false } = {}) {
   const handWidth = parseFloat(root.querySelector('.playmat-root').style.getPropertyValue('--source-hand-width'));
   const gap = Math.min(90, Math.max(0, handWidth - 112) / Math.max(cards.length - 1, 1));
   // DBGFanView.getFanTransform: source spacing is capped by maxArea / count.
-  const phoneGap = Math.min(240, 1200 / Math.max(cards.length, 1));
+  const phoneGap = Math.min(250, 1280 / Math.max(cards.length, 1));
   const desktopGap = Math.min(240, 1700 / Math.max(cards.length, 1));
   cards.forEach((card, idx) => {
     const atkOpt = attackByCard.get(card.id);
@@ -2611,13 +2657,16 @@ function renderTutorialHighlights(snap) {
     setTutorialEffects(layer, [], {});
     return;
   }
+  if (root.querySelector('#tutorial-guide[data-opening]')) {
+    updatePlayerHudScale();
+    showOpeningHints(root, layer, key, t);
+    return;
+  }
   const choice = snap.pendingSelection?.tutorialChoice;
   let selector = '#action-controls button';
-  if (/turn1\.(8|11|12|14|15|16|17|18)$|turn5\.[89]$|turn6\.[567]$/.test(key)) selector = '#combat-clash .u-card';
+  if (/turn1\.(14|15|16|17|18)$|turn5\.[89]$|turn6\.[567]$/.test(key)) selector = '#combat-clash .u-card';
   else if (/turn3\.[3-7]$/.test(key)) selector = '#self-hud .self-portrait';
   else if (/turn2\.[123]$/.test(key)) selector = '#opponent-hud .opp-portrait';
-  else if (/turn1\.1$/.test(key)) selector = '#self-hud .self-bottom-track';
-  if (/turn1\.(11|12)$/.test(key)) selector = '.combat-side-wing .u-card-val';
   if (/turn1\.(15|16|17)$/.test(key)) selector = '.combat-side-wing .u-card-text';
   if (key==='tutorial.turn1.18') selector = '.combat-side-wing.left .u-card-text';
   if (key==='tutorial.turn2.7') selector = '.combat-side-wing.right .u-card-text';
@@ -2633,7 +2682,7 @@ function renderTutorialHighlights(snap) {
   const labelKeys = {
     maneuver: 'maneuver', attack: 'attack', scheme: 'scheme', boostCard: 'boostvalue', moveFighter: 'movementvalue',
   };
-  const label = labelKeys[choice?.kind] ?? (key === 'tutorial.turn1.1' ? 'actiontracker' : null);
+  const label = labelKeys[choice?.kind];
   const pointing = Boolean(choice) || key.startsWith('tutorial.trigger.');
   setTutorialEffects(layer, targets, {
     direction: selector.includes('space-node') ? 'Right' : selector.includes('hand-list') ? 'Up' : 'Down',
@@ -2777,10 +2826,27 @@ return {
     const fresh = !onlineSnapshot || onlineSnapshot.boardId !== snapshot.boardId || !layout;
     const viewerChanged = onlineViewerId !== nextViewerId;
     onlineViewerId = nextViewerId;
-    const visualChanges = fresh ? [] : presentationDelta(onlineSnapshot, snapshot).map(change => {
+    const localTutorial = core.tutorial && !isMultiplayer;
+    const events = !fresh ? presentationDelta(onlineSnapshot, snapshot)
+      : localTutorial ? resumedImpacts(tutorialCursor, core, viewer, snapshot).map(event => ({ ...event, resumed: true })) : [];
+    // StrictMode 会立即销毁探测挂载，只有存活实例可以推进游标。
+    queueMicrotask(() => {
+      if (!disposed) tutorialCursor = localTutorial ? {
+        viewer, seed: core.seed, boardId: snapshot.boardId, presentationSeq: snapshot.presentationSeq,
+        length: core.commandHistory.length, history: JSON.stringify(core.commandHistory),
+      } : undefined;
+    });
+    const visualChanges = events.map(change => {
+      const defender = change.combat?.defenderId ?? change.defenderId;
+      if (defender && change.spaceIndex == null) {
+        const spaceIndex = snapshot.spaces.find(sp => sp.fighterId === defender)?.index
+          ?? events.find(event => event.kind === 'defeat' && event.fighterId === defender)?.spaceIndex
+          ?? onlineSnapshot?.spaces.find(sp => sp.fighterId === defender)?.index;
+        return { ...change, spaceIndex };
+      }
       if (change.kind === 'draw') {
         const self = change.playerId === nextViewerId;
-        const deckButton = self ? els.maneuverDeck.getBoundingClientRect() : null;
+        const deckButton = self ? els.maneuverDeck.parentElement.getBoundingClientRect() : null;
         const source = deckButton?.width && deckButton.height
           ? deckButton : (self ? els.selfHud : els.opponentHud).querySelector('[data-inspect]')?.getBoundingClientRect();
         const sourceBox = source && { left: source.left, top: source.top, width: source.width, height: source.height };
@@ -2789,7 +2855,7 @@ return {
       if (change.kind !== 'defeat') return change;
       const node = [...els.boardSvg.querySelectorAll('[data-fighter-id]')]
         .find(item => item.getAttribute('data-fighter-id') === String(change.fighterId));
-      const previousSpace = onlineSnapshot.spaces?.find(space => space.fighterId === change.fighterId);
+      const previousSpace = onlineSnapshot?.spaces?.find(space => space.fighterId === change.fighterId);
       const from = layout?.get(previousSpace?.index), to = layout?.get(change.spaceIndex);
       if (!node || !from || !to) return change;
       const clip = els.boardSvg.querySelector(`[id="clip_sp_${previousSpace.index}"]`)?.cloneNode(true);

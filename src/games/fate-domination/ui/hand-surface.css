@@ -80,6 +80,8 @@
 .fd-skill-slot > .fd-runtime-card-shell:has(:focus-visible) { z-index: 30; }
 :is(.fd-attack-cards, .fd-played-cards) > .fd-runtime-card-shell:has(> .fd-runtime-card:focus-visible, > .fd-card-inspect:focus-visible, > .fd-card-above-actions :focus-visible) { z-index: 30; }
 @media (hover: hover) and (pointer: fine) {
+    /* 最右侧技能牌避开悬浮聊天按钮。 */
+    .fd-skill-slot:last-child .fd-card-inspect { top: 25%; }
     .fd-skill-slot:has(> .fd-runtime-card-shell:hover) { z-index: 31; }
     :is(.fd-attack-cards, .fd-played-cards) > .fd-runtime-card-shell:has(> .fd-runtime-card:hover, > .fd-card-above-actions:hover) { z-index: 31; }
     .fd-attack-cards .fd-runtime-card:hover:not(.is-riding-selected) { outline: 1px solid #dcc68c; outline-offset: -1px; }
@@ -124,6 +126,7 @@
 .fd-runtime-card[aria-disabled="true"] { cursor: default; }
 
 .fd-runtime-play-area {
+    position: relative;
     display: grid;
     flex: 0 1 auto;
     grid-template-columns: max-content minmax(0, 1fr);
@@ -250,7 +253,7 @@
 .fd-hand-mode[aria-pressed="true"] { background: #d2dccb; color: #14221b; }
 .fd-face-down-label { position: absolute; top: 4px; right: 4px; padding: 2px 5px; background: #152029ed; color: #fff; font-size: 12px; }
 .fd-runtime-card.is-riding-selected { outline: 2px solid #ffe08a; outline-offset: 1px; }
-.fd-runtime-card.is-copy-candidate { outline: 2px solid #67d7f0; outline-offset: 1px; cursor: pointer; }
+.fd-runtime-card.is-copy-candidate { outline: 2px solid #e8c670; outline-offset: 1px; cursor: pointer; }
 .fd-card-above-actions {
     position: absolute;
     bottom: calc(100% + 5px);
@@ -299,7 +302,7 @@
     box-shadow: 0 2px 6px #000a;
     pointer-events: none;
 }
-.fd-card-above-note.is-cyan { color: #dbf8ff; border-color: rgba(103, 215, 240, 0.68); background: rgba(12, 34, 40, 0.94); }
+.fd-card-above-note.is-cyan { color:#fae8be; border-color:#d6bd798c; background:linear-gradient(#2b353c,#171e23); }
 .fd-card-above-note.is-proxy { color: #fff2f4; border-color: rgba(239, 139, 152, 0.72); background: rgba(74, 24, 34, 0.94); }
 
 @media (max-width: 1023px) {
@@ -313,6 +316,17 @@
     .fd-runtime-play-area { gap: 8px; }
     .fd-play-summary { min-width: 144px; padding-inline: 6px; font-size: 13px; }
     .fd-play-power { font-size: 16px; }
+    .fd-runtime-play-area:has(.fd-played-cards[data-dense="true"]) .fd-play-summary {
+        min-width: 0;
+        flex: 0 0 auto;
+        padding-inline: 4px;
+    }
+    .fd-runtime-play-area:has(.fd-played-cards[data-dense="true"]) .fd-play-summary-heading {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+    }
+    .fd-runtime-play-area:has(.fd-played-cards[data-dense="true"]) .fd-play-power { font-size: 14px; }
 }
 
 @media (max-width: 1023px) and (orientation: landscape) {
@@ -322,12 +336,14 @@
 @media (prefers-reduced-motion: reduce) {
     .fd-runtime-card-shell { transition: none; }
 }
-.fd-card-residual { position:absolute; inset:auto 4px 5px; width:max-content; padding:2px 5px; background:#0d1614; color:#f1e4bb; font-size:10px; line-height:1.2; }
+.fd-card-above-note.is-residual { color:#fae8be; border-color:#d6bd798c; background:linear-gradient(#2b353c,#171e23); }
 .fd-runtime-card[data-context-candidate=false] { filter:brightness(.48) saturate(.55); }
 .fd-runtime-card[data-context-candidate=true] { outline:2px solid #d6bd79; outline-offset:2px; }
 .fd-runtime-card[data-context-candidate=true][aria-pressed=true] { outline:3px solid #ffe2a0; box-shadow:0 -8px 24px #d6bd7955; }
 
 .fd-context-selection-check { position:absolute; top:4px; left:4px; z-index:2; width:22px; height:22px; display:grid; place-items:center; border-radius:50%; color:#111a17; background:#ffe2a0; font-size:14px; pointer-events:none; }
+.fd-runtime-hand-grid[data-riding-choice=true] .fd-context-selection-check { top:-7px; left:auto; right:-7px; }
+.fd-runtime-hand-grid[data-riding-choice=true] .fd-runtime-card-shell:has(> .fd-runtime-card[aria-pressed=true]) { z-index:2; }
 .fd-played-cards[data-context-selection=true] > .fd-runtime-card-shell:has([data-context-candidate=true]) { z-index:2; }
 .fd-played-cards[data-context-selection=true] > .fd-runtime-card-shell:has([data-context-candidate=false]) { z-index:0 !important; }
 .fd-played-cards[data-context-selection=true] > .fd-runtime-card-shell:has([data-context-candidate=false]) * { pointer-events:none !important; }
@@ -335,3 +351,4 @@
 /* 选择已出牌时，操作条独占顶行，合计威力与已出牌始终保持固定两列原位，不再跳动。 */
 .fd-play-choice-heading { grid-column: 1 / -1; display: flex; align-items: center; }
 .fd-play-choice-heading .fd-context-action-bar { position: static; flex: none; }
+.fd-play-choice-heading[data-detached=true] { position:absolute; left:0; bottom:calc(100% + 8px); z-index:32; width:max-content; max-width:100%; }

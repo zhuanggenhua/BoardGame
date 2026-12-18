@@ -12,7 +12,7 @@ const TERRITORY_CREATION = new Set(['sc_gilles_2', 'sc_medea_2']);
 const definitionId = (instanceId: string) => instanceId.split(':')[0];
 export const isFateFieldAttack = (id: string) => PLACE_ON_PLAY.has(definitionId(id));
 export const isFateTerritoryCreation = (id: string) => TERRITORY_CREATION.has(definitionId(id));
-export const isFateResidualSkill = isFateTerritoryCreation;
+export const isFateResidualSkill = (id: string) => isFateTerritoryCreation(id) || ['sc_hassan_2', 'sc_emiya_np'].includes(definitionId(id));
 export const fateResidualDeploymentRewards = (player: PlayerState) => player.activeSkills.filter(isFateTerritoryCreation).length;
 export const fateBattlefieldSkillIds = (core: FateDominationCore, playerId: string) =>
     (core.battlefieldAttacks ?? []).filter(card => card.playerId === playerId).map(card => card.skillId);
@@ -94,10 +94,10 @@ export function createFateFieldAttackSystems(): EngineSystem<FateDominationCore>
             if (!resolved) return;
             const { optionId, interactionData } = record(resolved.payload);
             const { field } = interactionData as FieldChoice;
-            const { playerId, skillId, locationId } = field;
+            const { playerId, skillId, locationId, round } = field;
             return {
                 state: completeResolutionFrame(state, field.frameId),
-                events: [{ type: 'FATE_BATTLEFIELD_ATTACK_DECIDED', payload: { playerId, skillId, locationId, placed: optionId === place }, timestamp: resolved.timestamp }],
+                events: [{ type: 'FATE_BATTLEFIELD_ATTACK_DECIDED', payload: { playerId, skillId, locationId, placedRound: round, placed: optionId === place }, timestamp: resolved.timestamp }],
             };
         } }];
 }

@@ -35,7 +35,7 @@ export function executeFateRinGem(core: FateDominationCore, command: UseRinGemCo
     if (option !== 'redraw') return [event];
     const discarded = player.hand.filter(card => cardIds!.includes(card.id));
     const draw = drawFateCards(player.deck, [...player.discard, ...discarded], discarded.length, random);
-    return [event, { type: 'FATE_CARDS_DRAWN', payload: { playerId: player.id, ...draw }, ...meta }];
+    return [event, { type: 'FATE_CARDS_DRAWN', payload: { playerId: player.id, ...draw, allowDuringUnlimitedBladeWorks: true }, ...meta }];
 }
 
 export function reduceFateRinGem(core: FateDominationCore, event: Extract<FateDominationEvent, { type: 'FATE_RIN_GEM_USED' }>): FateDominationCore {

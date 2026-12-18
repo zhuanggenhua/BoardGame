@@ -22,6 +22,13 @@
   },
   "round": "Round",
   "ui": {
+    "angra": {
+      "chooseWinner": "Choose an opponent who defeated you to take 2 victory points",
+      "discard": "Choose {{count}} cards to discard",
+      "steal": "Take 2 victory points from an opponent who defeated you ({{count}} remaining)",
+      "target": "Take 2 victory points from {{name}}",
+      "skip": "Skip this time"
+    },
     "zoukenDrain": {
       "title": "Crest Worms",
       "chooseTarget": "Select an opponent on the right",
@@ -103,10 +110,12 @@
       "cancel": "Cancel",
       "confirm": "Activate {{count}}"
     },
+    "caster": {"seals": "Seals {{count}}", "empty": "No magic attacks available", "cost": "{{count}} / 3 · Mana {{cost}}"},
+    "gate": {"title": "Gate of Babylon", "strength": "Strength", "agility": "Agility", "magic": "Magic"},
     "copyChoice": {
       "cancel": "Cancel",
       "selfBonus": "+3 Power",
-      "gloryCost": "1 Seal · Cost {{from}}→{{to}}",
+      "gloryCost": "Mana {{from}}→{{to}}",
       "copied": "Copied",
       "copiedBonus": "Copied +3",
       "selectTarget": "Copy {{name}}"
@@ -119,6 +128,7 @@
       "cancelMovement": "Cancel movement",
       "confirmAttack": "Confirm attack",
       "removeBurn": "Remove one burn marker",
+      "selectRidingCards": "Choose attacks to add",
       "confirmRiding": "Confirm mount summon",
       "confirmRidingAndContinue": "Confirm and continue",
       "confirmRidingAndEnd": "Confirm and end action",
@@ -136,10 +146,16 @@
       "resolveLocation": "Resolve {{location}}",
       "roundNumber": "Round {{round}}",
       "selectDeploymentSpace": "Choose a deployment space",
+      "strikePower": "Choose a Power basic attack",
+      "strikeTarget": "Select an opposing attack to close it, or confirm to skip",
+      "strikeOnly": "Confirm the additional Power attack",
+      "strikeClose": "Close {{player}}’s {{name}}",
       "selectTimeControlCard": "Choose 1 card to play face down and draw 1",
       "selectOriginTarget": "Origin Bullet: choose an opponent in your fight",
       "skipKaynethDeployment": "Disdainful: no eligible space; skip deployment this round",
       "selectMoveTarget": "Choose a movement target",
+      "selectUpToFourAttacks": "Choose 0–4 attack cards",
+      "confirmZeroAttacks": "Play 0 cards",
       "selectTwoAttacks": "Choose two attack cards",
       "selectThreeAttacks": "Choose three attack cards",
       "selectCopyTarget": "Choose a card to copy",
@@ -173,6 +189,9 @@
       "roundBannerGameOver": "Final Tally"
     },
     "commandSpellChoice": {
+      "manaShort": "+4 Mana",
+      "battleShort": "+2 Power",
+      "moveShort": "Move",
       "battleDescription": "Gain +2 total power this turn. Each battle you win also awards 2 extra victory points.",
       "battleTitle": "Strengthen a battle",
       "close": "Close Command Seal choices",
@@ -206,6 +225,8 @@
       "enlargeCard": "Enlarge {{name}}",
       "actions": {
         "activate": "Activate",
+        "suppress": "Suppress",
+        "exchangeRose": "Swap",
         "cancelSelection": "Deselect",
         "cancelRideSelection": "Remove ride selection for",
         "inspect": "Inspect",
@@ -453,6 +474,7 @@
   "actionLogEmpty": "No actions yet",
   "log": {
     "attackPlayed": "Played cards",
+    "attackZero": "Played 0 attack cards",
     "locationSummary": "{{location}}: {{outcome}}",
     "locationPower": ", power ",
     "locationGained": ", gained ",
@@ -674,7 +696,7 @@
     "staleCard": "The card is no longer in your hand",
     "invalidAttackSelection": "The attack selection is invalid or out of date. Please select again.",
     "cardAlreadySelected": "This card is already selected",
-    "tooManyAttackCards": "Select no more than two attack cards",
+      "tooManyAttackCards": "Card limit reached. Deselect a card first.",
     "notEnoughMana": "Not enough mana",
     "invalidAmount": "Choose a valid amount",
     "needExactlyTwoCards": "Select exactly two attack cards",

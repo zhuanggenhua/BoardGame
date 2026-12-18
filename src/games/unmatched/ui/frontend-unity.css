@@ -885,7 +885,10 @@
 .unmatched-board-root .u-result-heart img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .unmatched-board-root .u-result-heart span, .unmatched-board-root .u-result-title, .unmatched-board-root .u-result-hero { position: relative; }
 .unmatched-board-root .u-result-title { font-size: 38px; }
-.unmatched-board-root .u-result-hero { font-size: 28px; }
+.unmatched-board-root .u-result-hero { font-size: 28px; line-height: 1.15; }
+.unmatched-board-root .u-result-plate :is(.u-result-hero, .u-result-title) {
+  box-sizing: border-box; max-width: 376px; margin-inline: auto; overflow-wrap: anywhere;
+}
 .unmatched-board-root .u-result-winner .u-result-title, .unmatched-board-root .u-result-winner .u-result-hero { color: #14110e; font-weight: 800; }
 
 /* prompt_Settings and prompt_Settings_Playmat */

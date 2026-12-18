@@ -40,7 +40,7 @@ const captureStates = {
     'field-closed': '海魔离开战场后不再显示',
     'residual-active': '阵地建造在攻击区标记残留',
     'residual-workshop': '阵地建造跨回合保留并触发部署收益',
-    'battle-resolution': '战斗阶段等待结算当前战场',
+    'battle-resolution': '战斗阶段显示当前战场结算',
     'terminal': '圣杯战争正式终局',
 };
 type Assertion = { name: string; actual: unknown; expected: unknown };
@@ -67,7 +67,7 @@ test('由正式在线房选择吉尔，实付打出场地牌和残留攻击', as
         return { authoritative: { matchId, phase: core.phase, round: core.round, gameOver: Boolean(sys.gameover), activeSkills: actor.activeSkills, mana: actor.mana, seals: actor.commandSpells,
             battlefieldAttacks: core.battlefieldAttacks ?? [], locationId: actor.locationId, victoryPoints: actor.victoryPoints },
             visible: { url: page.url(), gameOver: await victory.isVisible(), fieldCards: await board.locator('[data-fate-field-attack]').count(),
-                inspection: await page.getByTestId('fate-runtime-inspection').isVisible(), residual: await board.locator('.fd-card-residual').count() } };
+                inspection: await page.getByTestId('fate-runtime-inspection').isVisible(), residual: await board.getByTestId('fate-played-cards').getByText('残留', { exact: true }).count() } };
     };
     let previous: Awaited<ReturnType<typeof snapshot>> | undefined;
     const mark = async (id: string, action: string, state: State, assertions: Assertion[]) => {
@@ -76,13 +76,14 @@ test('由正式在线房选择吉尔，实付打出场地牌和残留攻击', as
         steps.push({ id, action, before: previous ?? after, after, assertions });
         previous = after;
     };
-    async function capture(id: keyof typeof captureStates, action: string, state: State, assertions: Assertion[], uiChange: NonNullable<EvidenceScreenshotIndexEntry['uiChange']>, effectReference?: string) {
+    async function capture(id: keyof typeof captureStates, action: string, state: State, assertions: Assertion[], uiChange: NonNullable<EvidenceScreenshotIndexEntry['uiChange']>, effectReference?: string, frame?: Buffer) {
         const name = captureStates[id];
         await mark(id, action, state, assertions);
         await page.mouse.move(12, 12);
         const file = `${String(media.length + 1).padStart(2, '0')}-${name}.png`;
         const destination = path.join(run.stagingDir, file);
-        await page.screenshot({ path: destination, animations: 'disabled' });
+        if (frame) await writeFile(destination, frame);
+        else await page.screenshot({ path: destination, animations: 'disabled' });
         const sha256 = createHash('sha256').update(await readFile(destination)).digest('hex');
         uiStates.push({ id, stepId: id, change: uiChange, viewport: 'desktop', viewportSize: '1600x900', sha256 });
         media.push({ path: path.relative(process.cwd(), path.join(run.stableDir, file)).replace(/\\/g, '/'), chainId, chainStep: media.length + 1,
@@ -133,23 +134,75 @@ test('由正式在线房选择吉尔，实付打出场地牌和残留攻击', as
         let fieldPlacementEventId = 0;
         let fieldRemovalEvidence: { reason: 'battle-loss' | 'unverified'; event?: LocationResolvedEvent } | undefined;
         const placement = board.locator('[data-fate-field-attack]');
-        const residual = board.locator('[data-card-zone="active-skill"] .fd-card-residual');
+        const territoryCard = board.getByTestId('fate-played-cards').locator('.fd-runtime-card-shell').filter({
+            has: page.locator('[data-card-zone="active-skill"][data-tutorial-id^="fate-card-sc_gilles_2:"]'),
+        });
+        const residual = territoryCard.locator('.fd-card-above-note.is-residual').filter({ hasText: /^残留$/ });
         const hasWater = (state: State) => state.core.battlefieldAttacks?.some(card => card.playerId === '0' && card.skillId.startsWith(water)) ?? false;
+        const observeBattle = async (state: State) => {
+            const { core, sys } = state;
+            // 自动结算时服务器可能已进入下一阶段，按画面中的地点核对本局结算事件。
+            if (!battleSeen) {
+                const resolved = [...sys.eventStream.entries].reverse()
+                    .filter(entry => entry.event.type === 'LOCATION_RESOLVED')
+                    .map(entry => entry.event as LocationResolvedEvent);
+                for (const locationId of new Set(resolved.map(item => item.payload.locationId))) {
+                    const label = core.battlefield[locationId].label;
+                    const title = board.getByTestId(`fate-resolving-location-${locationId}`).getByTestId('fate-map-battle-banner')
+                        .filter({ hasText: `${label} · 战斗结算` });
+                    const visibleBefore = await title.isVisible();
+                    if (!visibleBefore) continue;
+                    const phaseActionVisible = await primary.isVisible();
+                    const frame = await page.screenshot();
+                    const visibleAfter = await title.isVisible();
+                    if (!visibleAfter) continue;
+                    await capture('battle-resolution', `地图显示${label}战斗结算，核对同一房间的地点结算事件`, state,
+                        [check('结算地点与地图一致', resolved.some(item => item.payload.locationId === locationId)),
+                            check('战斗结算期间隐藏下一阶段操作', phaseActionVisible, false),
+                            check('截图前后同一战场结算标题可见', visibleBefore && visibleAfter)], 'interaction-mode', undefined, frame);
+                    battleSeen = true;
+                    break;
+                }
+            }
+        };
         for (let turn = 0; turn < 175; turn++) {
             await expect.poll(async () => {
-                const { core, sys } = await read();
+                const observed = await read();
+                if (!battleSeen) await observeBattle(observed);
+                const { core, sys } = observed;
                 return Boolean(sys.gameover || (sys.interaction.current?.playerId ?? core.currentPlayerId) === '0');
-            }, { timeout: 45000 }).toBe(true);
+            }, { timeout: 45000, intervals: [100, 200, 350] }).toBe(true);
             const state = await read();
             const { core, sys } = state;
             const actor = core.players['0'];
+            if (!battleSeen) await observeBattle(state);
             if (sys.gameover) break;
             if (core.round > placedRound && placedRound && hasWater(state) && !fieldSurvived) {
+                await expect(page.getByTestId('fate-fgo-noble').or(page.getByTestId('fate-fgo-battle'))).toHaveCount(0, { timeout: 60000 });
+                const phaseNames = {"preparation":"准备","outpost":"前哨","action":"行动","battle":"战斗","complete":"结束"} as Record<string, string>;
+                const roundHeader = board.locator('.fd-runtime-round:not(.is-round-transitioning)');
+                await expect(roundHeader).toHaveText(`第 ${core.round} 回合 ${phaseNames[core.phase]}`, { timeout: 60000 });
+                const retained = core.battlefieldAttacks!.find(card => card.playerId === '0' && card.skillId.startsWith(water))!;
+                expect(retained.locationId).toBe(fieldLocation);
+                await expect(placement).toHaveAccessibleName(`${core.battlefield[retained.locationId].label}的螺湮城教本(海魔)，玩家1所有`);
+                await expect(placement).toHaveAttribute('data-fate-field-attack', retained.skillId);
                 await expect(placement).toBeVisible();
-                const fieldLocation = core.battlefieldAttacks!.find(card => card.playerId === '0' && card.skillId.startsWith(water))!.locationId;
-                const empty = core.battlefield[fieldLocation].playerIds.length === 0;
-                const slot = await placement.getAttribute('data-fate-field-slot');
-                await capture('field-retained', '换日后角色归位，海魔在原战场优先使用空点位', state, [check('已经换日', core.round > placedRound), check('同一场地仍有海魔', hasWater(state)), check('没有棋子时使用空点位', !empty || slot !== null)], 'layout');
+                await expect(placement).not.toHaveAttribute('data-fate-field-slot', /.+/);
+                await expect.poll(() => placement.evaluate(node => {
+                    const rect = node.getBoundingClientRect();
+                    const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+                    return rect.width > 0 && rect.height > 0 && node.contains(hit);
+                })).toBe(true);
+                await placement.click();
+                await expect(page.getByTestId('fate-inspection-card-face')).toBeVisible();
+                await page.keyboard.press('Escape');
+                await expect(page.getByTestId('fate-runtime-inspection')).toBeHidden();
+                await capture('field-retained', '换日后海魔保留在原战场，可独立点开检视', state, [
+                    check('已经换日', core.round > placedRound),
+                    check('海魔仍在原战场', retained.locationId, fieldLocation),
+                    check('地图显示对应的海魔', await placement.getAttribute('data-fate-field-attack'), retained.skillId),
+                    check('海魔不占棋子点位', await placement.getAttribute('data-fate-field-slot'), null),
+                ], 'layout');
                 fieldSurvived = true;
             }
             if (placedRound && !hasWater(state) && !fieldRemoved) {
@@ -272,7 +325,8 @@ test('由正式在线房选择吉尔，实付打出场地牌和残留攻击', as
                 const sea = available.find(pair => pair.cardIds.some(id => id.startsWith(water)));
                 const structure = available.find(pair => pair.cardIds.some(id => id.startsWith(territory)));
                 const wanted = !fieldSurvived && !hasWater(state) && sea ? sea : !residualRound && structure ? structure : undefined;
-                if (!wanted && !hasWater(state) && actor.commandSpells && actor.mana < 8 && (actor.locationId === 'shinto' || actor.locationId === 'miyama')) {
+                // 为海魔放置后移动到侦察留一枚令咒。
+                if (!wanted && !hasWater(state) && actor.commandSpells > 1 && actor.mana < 8 && (actor.locationId === 'shinto' || actor.locationId === 'miyama')) {
                     await page.getByRole('button', { name: '使用令咒', exact: true }).click();
                     await page.getByRole('button', { name: /恢复魔力/ }).click();
                     await page.getByRole('button', { name: /确认使用/ }).click();
@@ -302,6 +356,7 @@ test('由正式在线房选择吉尔，实付打出场地牌和残留攻击', as
                         await expect(residual).toBeVisible();
                         residualRound = core.round;
                         const confirmed = await read();
+                        expect(confirmed.core.players['0'].activeSkills).toContain(pair.cardIds.find(id => id.startsWith(territory)));
                         await capture('residual-active', '阵地建造打出后停在攻击区，并标记为残留', confirmed, [check('权威实付符合动态费用', confirmed.core.players['0'].mana, actor.mana - cost), check('残留标记可见', await residual.isVisible())], 'layout');
                     }
                     continue;
@@ -322,11 +377,6 @@ test('由正式在线房选择吉尔，实付打出场地牌和残留攻击', as
                 sealMovedToRecon = true;
                 continue;
             }
-            if (core.phase === 'battle' && core.battleResolution?.step === 'locations' && !battleSeen) {
-                await capture('battle-resolution', '进入战斗结算，等待结算当前战场', state,
-                    [check('战斗阶段地点结算', core.battleResolution.step, 'locations')], 'interaction-mode');
-                battleSeen = true;
-            }
             await primary.click();
         }
         expect(inspectedField).toBe(true);
@@ -337,7 +387,8 @@ test('由正式在线房选择吉尔，实付打出场地牌和残留攻击', as
         expect(investigated, '需要自然完成御主调查').toBe(true);
         expect(drafted, '需要自然选择攻击牌').toBe(true);
         expect(battleSeen, '需要自然经过战斗地点结算').toBe(true);
-        await expect(victory).toBeVisible();
+        expect(Boolean((await read()).sys.gameover), '本局已由服务器判定终局').toBe(true);
+        await expect(victory).toBeVisible({ timeout: 60000 });
         // 结果已挂载时演出可能仍在播放；终局图必须等待演出自然结束。
         await expect(page.getByTestId('fate-fgo-noble').or(page.getByTestId('fate-fgo-battle'))).toHaveCount(0, { timeout: 60000 });
         const last = await read();

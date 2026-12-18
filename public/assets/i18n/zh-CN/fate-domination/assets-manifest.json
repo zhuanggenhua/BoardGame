@@ -121,6 +121,42 @@
         }
       }
     },
+    "cards/compressed/attack-magic-high": {
+      "variants": {
+        "webp": {
+          "sha256": "f8e15949cc04ea85cbbcf4c9a44f51e729123076061daa79c4a81db2ef2d2e79",
+          "bytes": 82978,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "cards/compressed/attack-magic-low": {
+      "variants": {
+        "webp": {
+          "sha256": "c0ad8f58898efd6725bff20f3e7a4a47730171ece9001b33eb49f9cceb4b49e2",
+          "bytes": 52700,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "cards/compressed/attack-magic-mid": {
+      "variants": {
+        "webp": {
+          "sha256": "da708dd9f698a4296eea8d7f5e67dbab552aa03e9b3c243bb69df48fa01bcc1b",
+          "bytes": 77704,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "cards/compressed/attack-magic-super": {
+      "variants": {
+        "webp": {
+          "sha256": "82b0d4bf0247352345222f2ffb9aaf945840503d22bae5a4a7b0a0c9dbd553e2",
+          "bytes": 79720,
+          "mime": "image/webp"
+        }
+      }
+    },
     "cards/compressed/attack-strength-high": {
       "variants": {
         "webp": {
@@ -144,6 +180,15 @@
         "webp": {
           "sha256": "c36da14f16a2dee9b03e103b4d9630024cd98c17de22bd0a691ee5681676e0a1",
           "bytes": 26870,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "cards/compressed/attack-strength-super": {
+      "variants": {
+        "webp": {
+          "sha256": "2045e8a8f06464333ce681b07b1cf3715c01ef4baf4a8a90911b24d71efe2324",
+          "bytes": 32350,
           "mime": "image/webp"
         }
       }
@@ -198,6 +243,69 @@
         "webp": {
           "sha256": "f71926d401b7d21412deef6ee358af19a92611a2a8af981b2a975a9531bdcb85",
           "bytes": 155846,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "cards/compressed/skill-fumble": {
+      "variants": {
+        "webp": {
+          "sha256": "0e41a0c57ad1a5d2d57c000749d327eb814cbadafe457487cc7a110977effd87",
+          "bytes": 18454,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "cards/compressed/skill-instant-move": {
+      "variants": {
+        "webp": {
+          "sha256": "a792a3b644cffe8ac31ced5a4073fbacb0c188d1484fad2b79b59652bce48262",
+          "bytes": 20132,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "cards/compressed/skill-luck": {
+      "variants": {
+        "webp": {
+          "sha256": "ec1cc65eba1636d8597cbed92b93d28c796c1817810a7a33abf683b3c14ce33b",
+          "bytes": 60470,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "cards/compressed/skill-moment": {
+      "variants": {
+        "webp": {
+          "sha256": "aa28623d96bd36055aecc29ddbd0791b9d564f5230a7127023a061470b166788",
+          "bytes": 23314,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "cards/compressed/skill-preparation": {
+      "variants": {
+        "webp": {
+          "sha256": "3a01888393eca1b0f3943b678ece99aa5afbda9ce1efc5655247909aef882e9c",
+          "bytes": 93414,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "cards/compressed/skill-surveil": {
+      "variants": {
+        "webp": {
+          "sha256": "42ed35955c320c5339ff7359737fa6bddd49c41acdc10bc29dc3eeac5da90b2a",
+          "bytes": 49870,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "cards/compressed/skill-unknown": {
+      "variants": {
+        "webp": {
+          "sha256": "a82513a71384b78111bf54fba149ede01b36520700eb8c33c23871865e8f1362",
+          "bytes": 21772,
           "mime": "image/webp"
         }
       }
@@ -1417,6 +1525,15 @@
         }
       }
     },
+    "masters/compressed/master-slot-b": {
+      "variants": {
+        "webp": {
+          "sha256": "0675d9717ab2c6bc4eda8e7ffc9eca6f6ad5250a9ac9016d0e90de6c5aabb6ca",
+          "bytes": 109762,
+          "mime": "image/webp"
+        }
+      }
+    },
     "masters/m_iliya": {
       "variants": {
         "png": {
@@ -1660,6 +1777,42 @@
         }
       }
     },
+    "servants/compressed/saber": {
+      "variants": {
+        "webp": {
+          "sha256": "d3482030d69d988f332f3379636de3822a981ad3f079b7e88ec2f9e6388101f7",
+          "bytes": 473940,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "servants/compressed/saber-skill-1": {
+      "variants": {
+        "webp": {
+          "sha256": "6d876d2d56f460098f2c92489c397ed2dc6c6d51e040a3b21a8047b9aeeead7f",
+          "bytes": 420090,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "servants/compressed/saber-skill-2": {
+      "variants": {
+        "webp": {
+          "sha256": "b335deb8866d2bfe959fe1a80da1cca74ddab14ee63ed08b70791a9e8edb42d3",
+          "bytes": 545458,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "servants/compressed/saber-skill-3": {
+      "variants": {
+        "webp": {
+          "sha256": "e91c5c0d2d1baa086658571fbddea18f83abaa6491580c8a576c75911cba0330",
+          "bytes": 336542,
+          "mime": "image/webp"
+        }
+      }
+    },
     "servants/compressed/servant-archer": {
       "variants": {
         "webp": {
@@ -1782,6 +1935,15 @@
         "webp": {
           "sha256": "8b864999aff795710d0973547bdaf1982b756c56590ac89e33c4eee0039b3574",
           "bytes": 103150,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "servants/compressed/unlocked-pending": {
+      "variants": {
+        "webp": {
+          "sha256": "97636a6fa2f06ada1df63f471d1569d31e26d93ecbc8f661566eadb44130d428",
+          "bytes": 171492,
           "mime": "image/webp"
         }
       }
@@ -2122,8 +2284,8 @@
     "skills/compressed/sc_emiya_1": {
       "variants": {
         "webp": {
-          "sha256": "b9f44f51d24a19f86b18124164432cb4573aadc98fbeb27647021b938955f437",
-          "bytes": 94912,
+          "sha256": "1f67b13a98cb8eb000221d18b89e67cd94b37e2c6953c2c9b98d508929471be0",
+          "bytes": 92134,
           "mime": "image/webp"
         }
       }
@@ -2500,8 +2662,8 @@
     "skills/sc_emiya_1": {
       "variants": {
         "png": {
-          "sha256": "d7de6155a2df92f86fb05ae9ba674a0a6bd90c133cbe2f58a99687e16c47f47f",
-          "bytes": 543718,
+          "sha256": "2b3d570672ed42a0c2df9af063f235007c58e232850680e076ddc9950acf65d8",
+          "bytes": 421990,
           "mime": "image/png"
         }
       }

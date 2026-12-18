@@ -16500,8 +16500,8 @@
     "zh-CN/fate-domination/skills/sc_emiya_1": {
       "variants": {
         "png": {
-          "sha256": "d7de6155a2df92f86fb05ae9ba674a0a6bd90c133cbe2f58a99687e16c47f47f",
-          "bytes": 543718,
+          "sha256": "2b3d570672ed42a0c2df9af063f235007c58e232850680e076ddc9950acf65d8",
+          "bytes": 421990,
           "mime": "image/png"
         }
       }

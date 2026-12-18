@@ -17,7 +17,7 @@ test('真实规则指令重放的击杀统计显示', async ({ page }) => {
   replay.result = result;
   replay.stored = JSON.parse(storage.value);
   const errors: string[] = []; const pageErrors: string[] = [];
-  page.on('console', m => {if(m.type()==='error') errors.push(m.text())});
+  page.on('console', m => {if(m.type()==='error') errors.push([m.text(), m.location().url].filter(Boolean).join(' '))});
   page.on('pageerror', e => pageErrors.push(e.message));
   await page.setViewportSize({width:1920,height:1080});
   await page.goto('/');

@@ -497,7 +497,7 @@ it('战场有足够魔力明置却暗置选满两张牌时，顶部提示明置�
  const handButtons=screen.getByTestId('fate-domination-hand').querySelectorAll('button[data-card-zone="hand"]');
  fireEvent.click(handButtons[0]);
  fireEvent.click(handButtons[1]);
- expect(screen.getByRole('status')).toHaveTextContent('位于战场且魔力足够时至少需明置 1 张攻击牌，请点选一张暗置牌收回重选');
+ expect(screen.getByTestId('fate-phase-target-hint')).toHaveTextContent('位于战场且魔力足够时至少需明置 1 张攻击牌，请点选一张暗置牌收回重选');
  expect(screen.queryByTestId('fate-domination-primary-action')).toBeNull();
 });
 

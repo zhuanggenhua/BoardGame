@@ -1,5 +1,7 @@
 import worldBoards from '../data/board-world-spaces.json';
 import { syncLiveFighters } from './live-fighter.mjs';
+import { createCombatParticles } from './combat-particles.mjs';
+import { createSceneAmbientParticles } from './scene-ambient-particles.mjs';
 import { runtimeSettings } from './runtime-settings.mjs';
 import * as THREE from 'three';
 import { reflectZGeometry, reflectZTransform } from './scene-coordinates.mjs';
@@ -61,7 +63,8 @@ function createMaterial(source, textures) {
   const isDetailedRock = source.originalShader === 'Shader Graphs/Diffuse_Vertextint';
   const material = new THREE.MeshStandardMaterial({
     name: source.name,
-    color: isRock || isDetailedRock ? new THREE.Color(1, 1, 1) : new THREE.Color(r, g, b),
+    // 环境材质中的色板是显示色。贴图已经在采样时解码，色板也要在线性空间参与光照。
+    color: isRock || isDetailedRock ? new THREE.Color(1, 1, 1) : new THREE.Color(r, g, b).convertSRGBToLinear(),
     opacity,
     roughness: 1 - (floats.get('_Smoothness') ?? floats.get('_Glossiness') ?? 0),
     metalness: floats.get('_Metallic') ?? 0,
@@ -70,7 +73,7 @@ function createMaterial(source, textures) {
   });
   const tint = source.colors._Tint;
   if (tint) {
-    const linearTint = new THREE.Color(...tint.slice(0, 3));
+    const linearTint = new THREE.Color(...tint.slice(0, 3)).convertSRGBToLinear();
     detail?.updateMatrix();
     material.customProgramCacheKey = () => `${source.originalShader}:${Boolean(detail)}`;
     material.onBeforeCompile = shader => {
@@ -179,8 +182,8 @@ export async function loadPlaymatScene({ url = manifestUrl, readJson = fetchJson
   panorama.colorSpace = THREE.SRGBColorSpace;
   panorama.mapping = THREE.EquirectangularReflectionMapping;
   scene.background = panorama;
-  scene.backgroundIntensity = skybox.exposure;
-  scene.fog = new THREE.Fog(new THREE.Color(...fog.color), fog.near, fog.far);
+  scene.backgroundIntensity = skybox.exposure * 0.32;
+  scene.fog = new THREE.Fog(new THREE.Color(...fog.color).convertSRGBToLinear(), fog.near, fog.far);
   const meshes = new THREE.Group();
   meshes.name = 'Playmat environment';
   for (const instance of manifest.instances) {
@@ -408,10 +411,10 @@ function combatCamera(camera, a, b) {
   const forward = new THREE.Vector3(0, -Math.sin(angle), -Math.cos(angle));
   const up = new THREE.Vector3(0, Math.cos(angle), -Math.sin(angle));
   const delta = b.clone().sub(a);
-  const extent = (Math.max(Math.abs(delta.x), Math.abs(delta.dot(up))) + 4) / 0.55;
+  const extent = (Math.max(Math.abs(delta.x), Math.abs(delta.dot(up))) + 4) / 0.84;
   const depth = Math.abs(delta.dot(forward)) / 2 + 2;
   const distance = THREE.MathUtils.clamp(depth + extent / (2 * Math.tan(THREE.MathUtils.degToRad(12.5))), 24, 36.5);
-  const center = a.clone().lerp(b, 0.5).addScaledVector(up, -0.05 * extent);
+  const center = a.clone().lerp(b, 0.5).addScaledVector(up, -0.115 * extent);
   camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(extent / (2 * (distance - depth))));
   camera.position.copy(center).addScaledVector(forward, -distance);
   camera.up.copy(up);
@@ -462,6 +465,14 @@ export async function mountPlaymatScene(canvas) {
   let lastWidth = 0, lastHeight = 0, lastRatio = 0;
   let previousBoard, lastFrameTime, paused = false;
   let stats = playmat.stats;
+  const particles = createCombatParticles(actors);
+  const ambientParticles = await createSceneAmbientParticles(playmat.scene);
+  function attachParticle(index, kind) {
+    const point = worldBoards[viewport?.boardId]?.spaces[index];
+    if (!point) return false;
+    particles.emit(kind, fromUnity(point));
+    return true;
+  }
 
   function render(time) {
     renderer.shadowMap.enabled = runtimeSettings().shadows;
@@ -500,6 +511,17 @@ export async function mountPlaymatScene(canvas) {
       camera.fov = THREE.MathUtils.lerp(baseFov, camera.fov, t);
     }
     camera.updateProjectionMatrix();
+    if (viewport.openingTutorial?.()) {
+      // 原版横屏教程在底部手牌后继续显示棋盘，战斗时为上方提示和血量留空。
+      // 统一调整投影，模型、棋盘点击区域和世界标签使用相同坐标。
+      const framing = camera.projectionMatrix.elements;
+      const scale = 1 + .08 * (1 - combatBlend);
+      framing[0] *= scale;
+      framing[5] *= scale;
+      framing[8] -= .136 * (1 - combatBlend) * height / width;
+      framing[9] += .18 - .076 * combatBlend;
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    }
     camera.updateMatrixWorld();
     const projection = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     if (!lastProjection?.equals(projection) || lastShadows !== renderer.shadowMap.enabled) {
@@ -520,7 +542,11 @@ export async function mountPlaymatScene(canvas) {
       canvas.dataset.playmatStats = JSON.stringify(stats);
     }
     syncLiveFighters(actors, positionFor, delta);
+    ambientParticles.update(delta);
+    const drawn = particles.update(delta);
     foreground.render(actors, camera);
+    const activeEffect = [...drawn].join(' ');
+    if (canvas.dataset.particleEffect !== activeEffect) canvas.dataset.particleEffect = activeEffect;
     if (!paused) schedule();
   }
 
@@ -553,6 +579,7 @@ export async function mountPlaymatScene(canvas) {
   return {
     update,
     nextMoveFrame(callback) { moveFrames.add(callback); schedule(); },
+    attachParticle,
     projectSpace(index) {
       const vertex = worldBoards[viewport?.boardId]?.spaces[index];
       if (!vertex) return null;
@@ -587,6 +614,8 @@ export async function mountPlaymatScene(canvas) {
       for (const material of playmat.materials.values()) material.dispose();
       for (const texture of playmat.textures.values()) texture.dispose();
       playmat.scene.background?.dispose?.();
+      particles.dispose();
+      ambientParticles.dispose();
       renderer.dispose();
       foreground.dispose();
       foreground.domElement.remove();

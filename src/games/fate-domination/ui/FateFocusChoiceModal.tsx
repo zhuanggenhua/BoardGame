@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, type ReactNode, type KeyboardEventHandler } from 'react';
 import { useTranslation } from 'react-i18next';
 import { OptimizedImage } from '../../../components/common/media/OptimizedImage';
 import { ModalBase } from '../../../components/common/overlays/ModalBase';
@@ -14,6 +14,9 @@ type FateFocusChoiceModalProps = {
     mandatory?: boolean;
     onCancel?: () => void;
     cancelLabel?: string;
+    testId?: string;
+    tutorialId?: string;
+    onKeyDown?: KeyboardEventHandler<HTMLElement>;
     children: ReactNode;
 };
 
@@ -27,6 +30,9 @@ export function FateFocusChoiceModal({
     mandatory = false,
     onCancel,
     cancelLabel,
+    testId,
+    tutorialId,
+    onKeyDown,
     children,
 }: FateFocusChoiceModalProps) {
     const { t } = useTranslation('game-fate-domination');
@@ -47,6 +53,9 @@ export function FateFocusChoiceModal({
             role="dialog"
             aria-modal={useModalBase ? 'true' : undefined}
             aria-label={title}
+            data-testid={testId}
+            data-tutorial-id={tutorialId}
+            onKeyDown={onKeyDown}
             onClick={event => {
                 if (canCancel && event.target === event.currentTarget) onCancel?.();
             }}
@@ -65,7 +74,7 @@ export function FateFocusChoiceModal({
 
     if (useModalBase) {
         return (
-            <ModalBase closeOnBackdrop={canCancel} onClose={canCancel ? onCancel : undefined} overlayClassName="fd-master-choice-scrim">
+            <ModalBase closeOnBackdrop={canCancel} onClose={canCancel ? onCancel : undefined} overlayClassName="fd-focus-choice-scrim">
                 {content}
             </ModalBase>
         );

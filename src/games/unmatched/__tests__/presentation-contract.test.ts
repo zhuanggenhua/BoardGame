@@ -5,10 +5,25 @@ import { UnmatchedDomain } from '../domain';
 import { buildUnmatchedAiLegalActions } from '../ai';
 import type { MatchState, RandomFn } from '../../../engine/types';
 import type { UnmatchedCore, UnmatchedCommand } from '../domain/core-types';
-import { createPresentationQueue, presentationDelta, DEFEAT_PRESENTATION_MS } from '../ui/presentation-queue.mjs';
+import { createPresentationQueue, presentationDelta, resumedImpacts, DEFEAT_PRESENTATION_MS } from '../ui/presentation-queue.mjs';
 import { resolveLocalAiAutomationBlockReason } from '../../../engine/transport/localAiRuntimeGate';
 
 describe('权威快照表现合同', () => {
+  it('教程重挂载只续播同局新增命中，保留已离场随从的最后格位', () => {
+    const cursor = { viewer: '0', seed: 7, boardId: 'Marmoreal', length: 1, history: '["attack"]', presentationSeq: 58 };
+    const core = { seed: 7, commandHistory: ['attack', 'resolve'] };
+    const next = { boardId: cursor.boardId, presentationEvents: [
+      { seq: 58, kind: 'damage', spaceIndex: 11 },
+      { seq: 59, kind: 'combat', timing: 'during' },
+      { seq: 66, kind: 'damage', spaceIndex: 26 },
+      { seq: 67, kind: 'defeat', spaceIndex: 26 },
+    ] };
+    expect(resumedImpacts(cursor, core, '0', next)).toEqual(next.presentationEvents.slice(2));
+    expect(resumedImpacts({ ...cursor, length: 2 }, core, '0', next)).toEqual([]);
+    expect(resumedImpacts(cursor, { ...core, seed: 8 }, '0', next)).toEqual([]);
+    expect(resumedImpacts(cursor, core, '1', next)).toEqual([]);
+    expect(resumedImpacts(cursor, { ...core, commandHistory: ['move', 'resolve'] }, '0', next)).toEqual([]);
+  });
   it('击败表现保留时间覆盖完整离场动画及收尾余量', () => {
     expect(DEFEAT_PRESENTATION_MS).toBeGreaterThanOrEqual(650);
   });

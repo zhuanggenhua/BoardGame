@@ -119,8 +119,8 @@ test('双人联机真实传输与私有手牌', async ({ browser }, testInfo) =>
         }
         await mkdir(path.resolve('temp/unmatched-e2e'), { recursive: true });
         await Promise.all([
-            p1.screenshot({ path: path.resolve('temp/unmatched-e2e/06-online-p1.png') }),
-            p2.screenshot({ path: path.resolve('temp/unmatched-e2e/07-online-p2.png') }),
+            p1.screenshot({ timeout: 30000, path: path.resolve('temp/unmatched-e2e/06-online-p1.png') }),
+            p2.screenshot({ timeout: 30000, path: path.resolve('temp/unmatched-e2e/07-online-p2.png') }),
         ]);
         await p1.locator('#board-svg .space-node.selectable').first().click();
         await expect(p1.locator('#action-controls [data-option-id]').first()).toBeVisible({ timeout: 30000 });
@@ -149,7 +149,7 @@ test('双人联机真实传输与私有手牌', async ({ browser }, testInfo) =>
             const maneuver = actor.locator('#maneuver-deck');
             if (step % 20 === 0) console.log(JSON.stringify({ step, active, prompt: (await actor.locator('#action-title').innerText()).slice(0, 80), movable: await actor.locator('#board-svg .space-node.movable-fighter').count(), selectable: await actor.locator('#board-svg .space-node.selectable').count(), dialogs: await actor.locator('.selection-prefab[open]').count() }));
             if (active === '0' && await maneuver.isVisible()) {
-                const attack = p1.locator('#hand-list .u-card.clickable').filter({ has: p1.locator('.u-card-corner.Attack, .u-card-corner.Versatile') }).first();
+                const attack = p1.locator('#hand-list .u-card.clickable').filter({ has: p1.locator('.source-hand-type.Attack, .source-hand-type.Versatile') }).first();
                 if (await attack.isVisible()) {
                     const attackId = await attack.getAttribute('data-card-id');
                     const attackName = (await attack.locator('.u-card-title').first().innerText()).trim();
@@ -176,7 +176,7 @@ test('双人联机真实传输与私有手牌', async ({ browser }, testInfo) =>
                             const root = document.querySelector('.unmatched-board-root')!.getBoundingClientRect();
                             return {brokenImages: broken, overflow: {left:root.left,top:root.top,right:root.right,bottom:root.bottom,width:innerWidth,height:innerHeight}, stingers: document.querySelectorAll('#event-stingers .event-stinger').length, clashVisible: !!document.querySelector('#combat-clash:not(.hidden)'), resultVisible: !!document.querySelector('#combat-results-banner:not(.hidden)')};
                         });
-                        await page.screenshot({path:path.join(battleOut, name+'.png')});
+                        await page.screenshot({timeout:30000,path:path.join(battleOut, name+'.png')});
                         battleImages.push({path:name+'.png', ...metrics, combinedErrors:[...errors]});
                         await writeFile(path.join(battleOut,'metrics.json'),JSON.stringify({status:'partial',images:battleImages},null,2));
                     }
@@ -227,6 +227,10 @@ test('双人联机真实传输与私有手牌', async ({ browser }, testInfo) =>
                 await actor.locator('#primary-hex-btn').click();
             } else if (await actor.locator('#end-turn-btn').isVisible()) {
                 await actor.locator('#end-turn-btn').click();
+                // 等两个客户端都收到换手，避免向上一席重复提交结束回合。
+                const nextSeat = active === '0' ? '1' : '0';
+                await Promise.all([p1, p2].map(client =>
+                    expect(client.locator('.unmatched-board-root')).toHaveAttribute('data-active-seat', nextSeat, { timeout: 30000 })));
             } else if (await actor.locator('#action-controls [data-option-id]').first().isVisible()) {
                 await actor.locator('#action-controls [data-option-id]').first().click();
             }

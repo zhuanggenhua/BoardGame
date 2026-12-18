@@ -18,6 +18,7 @@ import type { FateAbilityPhase, FateRuleModifier } from './mechanics';
 import { createFateCopyRecord } from './mechanics';
 import { resolveFateMovement } from './movement';
 import { fateBattleOpponents } from './battleAwards';
+import { resolveFateAttack } from './attackSelection';
 import { hasInfiniteFateMana } from './mana';
 import { FATE_SMALL_GRAIL_SOURCE } from './rules';
 import { FATE_MASTERS, FATE_SERVANTS, FATE_ATTACK_BY_ID } from '../data';
@@ -33,11 +34,19 @@ export type FateAbilityEffect =
   | { type: 'mercury-slash' | 'mercury-boil' }
   | { type: 'zouken-creator' }
   | { type: 'riding' }
+  | { type: 'gilles-water' }
+  | { type: 'rule-breaker' }
+  | { type: 'sasaki-first-strike' }
+  | { type: 'angra-bite' }
+  | { type: 'recover-avengers' }
+  | { type: 'independent-action' }
+  | { type: 'defeat-special-noble-phantasms' }
   | { type: 'fireball' }
   | { type: 'art-of-death' }
   | { type: 'direct-defeat-sole-opponent' }
   | { type: 'pre-battle-defeat-without-special' }
   | { type: 'post-battle-score-per-opponent' }
+  | { type: 'angra-curse' }
   | { type: 'round-end-mana-if-all-face-down'; amount: number }
   | { type: 'replace-event' }
   | { type: 'investigate-hand' }
@@ -147,8 +156,15 @@ function buildDefinition(
 const knownDefinitions: Array<FateAbilityDefinition | undefined> = [
   { ...buildDefinition('m_tokiomi_fireball', 'battle', 'restriction', [{ type: 'fireball' }])!, activationCost: 0 },
   buildDefinition('sc_iskandar_1', 'action', 'draw', [{ type: 'riding' }]),
+  buildDefinition('sc_angra_3', 'action', 'draw', [{ type: 'angra-bite' }]),
+  buildDefinition('sc_angra_2', 'action', 'draw', [{ type: 'recover-avengers' }]),
+  buildDefinition('sc_angra_1', 'action', 'restriction', [{ type: 'angra-curse' }]),
+  buildDefinition('sc_gil_1', 'action', 'resource', [{ type: 'independent-action' }]),
+  buildDefinition('sc_gil_np', 'battle', 'restriction', [{ type: 'defeat-special-noble-phantasms' }]),
   buildDefinition('sc_iskandar_np', 'action', 'power', [{ type: 'create-temporary-attacks', count: 5, allowedDefinitionIds: ['cardB1', 'cardQ1'] }]),
   buildDefinition('sc_medusa_1', 'action', 'draw', [{ type: 'riding' }]),
+  buildDefinition('sc_gilles_1', 'action', 'power', [{ type: 'gilles-water' }]),
+  buildDefinition('sc_medea_np', 'action', 'restriction', [{ type: 'rule-breaker' }]),
   buildDefinition('sc_medusa_2', 'action', 'restriction', [{ type: 'pre-battle-defeat-without-special' }]),
   buildDefinition('sc_cu_1', 'battle', 'restriction', [{ type: 'direct-defeat-sole-opponent' }]),
   buildDefinition('sc_cu_np', 'battle', 'power', [{ type: 'post-battle-score-per-opponent' }]),
@@ -174,6 +190,7 @@ const knownDefinitions: Array<FateAbilityDefinition | undefined> = [
   { ...buildDefinition('m_zouken_s4', 'battle', 'movement', [{ type: 'movement', mode: 'effect', allowAnyDestination: true, ignoreEngagement: true }])!, activationCost: 7 },
   buildDefinition('sc_emiya_2:action','action','power',[{type:'power-transform',selector:'terrain',target:'self',operation:'multiply',value:3}]),
   buildDefinition('sc_emiya_2:battle','battle','power',[{type:'battle-win-reward',victoryPoints:4}]),
+  buildDefinition('sc_sasaki_1', 'battle', 'power', [{ type: 'sasaki-first-strike' }]),
   buildDefinition('sc_sasaki_2', 'action', 'restriction', [{
     type: 'ability-suppression',
     phases: ['action', 'battle'],
@@ -205,6 +222,10 @@ const knownDefinitions: Array<FateAbilityDefinition | undefined> = [
     attackTypes: ['迅捷'],
     operation: 'set',
     value: 0,
+  }]),
+  buildDefinition('sc_diarmuid_2', 'battle', 'power', [{
+    type: 'power-transform', selector: 'attack', target: 'opponents-at-location',
+    attackTypes: ['宝具'], operation: 'set', value: 0,
   }]),
   buildDefinition('sc_gil_2', 'action', 'power', [{
     type: 'power-transform',
@@ -335,7 +356,7 @@ fateAbilityExecutorRegistry.register('sc_sasaki_2', (context) => ({
   })),
 }));
 
-for (const id of ['m_kirei_s3', 'sc_saber_1', 'sc_saber_2', 'sc_saber_np', 'sc_emiya_1', 'sc_gil_2', 'cardPreparation:action', 'cardPreparation:battle', 'cardluck', 'sc_emiya_2:action', 'sc_emiya_2:battle', 'Card_Volumen_Track']) {
+for (const id of ['m_kirei_s3', 'sc_saber_1', 'sc_saber_2', 'sc_saber_np', 'sc_emiya_1', 'sc_diarmuid_2', 'sc_gil_2', 'cardPreparation:action', 'cardPreparation:battle', 'cardluck', 'sc_emiya_2:action', 'sc_emiya_2:battle', 'Card_Volumen_Track']) {
   fateAbilityExecutorRegistry.register(id, (context) => ({
     events: context.definition.effects.map((effect) => createModifierFromEffect(context, effect)).filter((modifier): modifier is FateRuleModifier => Boolean(modifier)).map((modifier) => ({
       type: 'FATE_RULE_MODIFIER_ATTACHED',
@@ -409,6 +430,42 @@ fateAbilityExecutorRegistry.register('m_kiritsugu_s3', context => {
   if(!context.targetCardId || !context.replacementCardId)return {events:[]};
   return {events:[{type:'FATE_QUADRUPLE_SPEED',payload:{playerId:context.playerId,closedCardId:context.targetCardId,originCardId:context.replacementCardId},sourceCommandType:'PLAY_SKILL',timestamp:context.timestamp}]};
 });
+fateAbilityExecutorRegistry.register('sc_gil_np', context => ({ events: fateBattleOpponents(context.core, context.playerId).flatMap(playerId => {
+  const player = context.core.players[playerId];
+  const eligible = [...player.activeAttackIds, ...player.activeSkills].some(id => {
+    if (player.faceDownAttackIds.includes(id)) return false;
+    const types = resolveFateAttack(player, id, normalizeFateRuleState(context.core.ruleState).copies)?.definition.type?.split('/') ?? [];
+    return types.includes('特殊') && types.includes('宝具');
+  });
+  return eligible ? [{ type: 'FATE_DEFEAT_DECLARED' as const,
+    payload: { playerId, sourceId: context.sourceId, direct: true, markerId: `${context.core.round}:${context.sourceId}:${playerId}` },
+    sourceCommandType: 'PLAY_SKILL', timestamp: context.timestamp }] : [];
+}) }));
+
+fateAbilityExecutorRegistry.register('sc_gil_1', context => ({ events: [{
+  type: 'FATE_BATTLE_SCORE_ADJUSTED', payload: { sourceId: context.sourceId, changes: [{ playerId: context.playerId, amount: 3 }] },
+  sourceCommandType: 'PLAY_SKILL', timestamp: context.timestamp,
+}] }));
+
+fateAbilityExecutorRegistry.register('sc_angra_2', context => ({ events: [{
+  type: 'FATE_AVENGERS_RECOVERED', payload: { playerId: context.playerId,
+    cardIds: context.core.players[context.playerId].discard.filter(card => card.definitionId === 'Card_Avenger').map(card => card.id),
+    asAttack: context.core.players[context.playerId].lostPreviousBattle === true },
+  sourceCommandType: 'PLAY_SKILL', timestamp: context.timestamp,
+}] }));
+
+fateAbilityExecutorRegistry.register('sc_angra_3', context => {
+  const player = context.core.players[context.playerId];
+  if (player.locationId !== 'miyama' && player.locationId !== 'shinto') return { events: [] };
+  if (fateBattleOpponents(context.core, player.id).length === 0) return { events: [{
+    type: 'FATE_MANA_GAINED', payload: { playerId: player.id, amount: 4, sourceId: context.sourceId },
+    sourceCommandType: 'PLAY_SKILL', timestamp: context.timestamp,
+  }] };
+  if (!context.random) throw new Error('Fate draw ability requires the authoritative random source');
+  return { events: [{ type: 'FATE_CARDS_DRAWN', payload: { playerId: player.id, ...drawFateCards(player.deck, player.discard, 2, context.random) },
+    sourceCommandType: 'PLAY_SKILL', timestamp: context.timestamp }] };
+});
+
 fateAbilityExecutorRegistry.register('m_waver_s2', context => {
   const effect=context.definition.effects.find(effect=>effect.type==='draw-cards');
   if(!effect || effect.type!=='draw-cards')return {events:[]};

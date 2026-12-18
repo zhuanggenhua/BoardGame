@@ -117,6 +117,7 @@ export async function openFateRepresentativeBoard(page: Page, context: BrowserCo
     const matchId = created.matchID as string;
     const credentials = created.ownerCredentials ?? await joinMatchViaAPI(page, gameId, matchId, '0', '测试员', guestId);
     const peers = new Map<string, string>();
+    peers.set('0', credentials);
     for (let seat = 1; seat < numPlayers; seat++) {
         const playerID = String(seat);
         peers.set(playerID, await joinMatchViaAPI(page, gameId, matchId, playerID, `对手 ${playerID}`, `${guestId}-${playerID}`));

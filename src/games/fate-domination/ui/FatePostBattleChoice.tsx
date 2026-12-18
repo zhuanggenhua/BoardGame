@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ModalBase } from '../../../components/common/overlays/ModalBase';
+import { FateFocusChoiceModal } from './FateFocusChoiceModal';
 import { CardPreview } from '../../../components/common/media/CardPreview';
 import type { InteractionDescriptor, SimpleChoiceData } from '../../../engine/systems/InteractionSystem';
 import { FATE_EVENTS } from '../data';
@@ -26,8 +26,10 @@ export function FatePostBattleChoice({ interaction, viewerId, onConfirm, rollbac
         return () => previous?.focus();
     }, [interaction.id, viewerId]);
     if (viewerId !== interaction.playerId) return null;
-    return <ModalBase closeOnBackdrop={false} overlayClassName="!bg-black/75">
-        <section data-tutorial-id="fate-post-battle" className="fd-post-battle-choice" role="dialog" aria-modal="true" aria-label={t('ui.postBattleChoice.dialogLabel')} onKeyDown={event => {
+    return <FateFocusChoiceModal title={t('ui.postBattleChoice.dialogLabel')} tutorialId="fate-post-battle" className="fd-post-battle-choice"
+        useModalBase mandatory optionsClassName="fd-decisions fd-post-battle-options"
+        cardNode={<div className="fd-focus-card"><CardPreview previewRef={fateCardPreview(source.assetPath)} title={source.name} style={{ width: '100%' }} /></div>}
+        onKeyDown={event => {
             if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); }
             if (event.key === 'Tab') {
                 const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not([disabled])');
@@ -36,16 +38,9 @@ export function FatePostBattleChoice({ interaction, viewerId, onConfirm, rollbac
                 else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
             }
         }}>
-            <header><h2>{t('ui.postBattleChoice.title')}</h2><span>{t('ui.postBattleChoice.player', { number: Number(interaction.playerId) + 1 })}</span></header>
-            <div className="fd-post-battle-content">
-                <div className="fd-post-battle-source"><CardPreview previewRef={fateCardPreview(source.assetPath)} title={source.name} style={{ width: '100%' }} /></div>
-                <div className="fd-post-battle-options">
-                    {interaction.data.options.map((option, index) => <button ref={index === 0 ? firstButton : undefined} key={option.id} type="button" disabled={option.disabled}
+                    {interaction.data.options.map((option, index) => <button ref={index === 0 ? firstButton : undefined} key={option.id} className="fd-cut" type="button" disabled={option.disabled}
                         aria-pressed={selected === option.id} onClick={() => setSelection({ interactionId: interaction.id, optionId: option.id })}>{option.labelKey === 'ui.postBattleChoice.restore' ? t('ui.postBattleChoice.restore') : option.labelKey === 'ui.postBattleChoice.decline' ? t('ui.postBattleChoice.decline') : option.label}</button>)}
-                    <button type="button" className="fd-post-battle-confirm" disabled={!selected || !interaction.data.options.some(option => option.id === selected && !option.disabled)}
+                    <button type="button" className="fd-cut is-primary fd-post-battle-confirm" disabled={!selected || !interaction.data.options.some(option => option.id === selected && !option.disabled)}
                         onClick={() => { if (selected) onConfirm(interaction.id, selected); }}>{t('ui.postBattleChoice.confirm')}</button>
-                </div>
-            </div>
-        </section>
-    </ModalBase>;
+    </FateFocusChoiceModal>;
 }

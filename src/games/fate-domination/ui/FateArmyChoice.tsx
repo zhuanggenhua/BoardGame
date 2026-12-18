@@ -7,6 +7,7 @@ import { useTouchLongPress } from '../../../hooks/ui/useTouchLongPress';
 import { FATE_ATTACK_BY_ID } from '../data';
 import { fateCardPreview } from '../data/cardArtwork';
 import { FATE_ARMY_COUNT, type FateArmyChoiceData } from '../domain/armyChoice';
+import { FateFocusChoiceModal } from './FateFocusChoiceModal';
 import './army-choice.css';
 
 interface Props {
@@ -55,15 +56,14 @@ export function FateArmyChoice({ interaction, onConfirm, onCancel, onInspect }: 
     const optionDisabled = Boolean(interaction.data.options.find(option => option.id === String(strengthCount))?.disabled);
 
     return (
-        <section
+        <FateFocusChoiceModal
             className="fd-army-choice"
-            role="dialog"
-            aria-label={t('ui.armyChoice.label')}
-            data-testid="fate-army-choice"
-        >
-            <header className="fd-army-choice-head">
-                <strong>{t('ui.armyChoice.title')}</strong>
-            </header>
+            title={t('ui.armyChoice.label')}
+            testId="fate-army-choice"
+            onCancel={onCancel}
+            useModalBase
+            optionsClassName="fd-collection-actions fd-army-choice-actions"
+            cardNode={
             <div className="fd-army-choice-cards">
                 {cards.map(({ key, card, count, canAdd, canRemove, add, remove }) => (
                     <div key={card.id} className="fd-army-choice-col">
@@ -113,21 +113,18 @@ export function FateArmyChoice({ interaction, onConfirm, onCancel, onInspect }: 
                         </div>
                     </div>
                 ))}
-            </div>
-            <footer className="fd-army-choice-actions">
-                <button type="button" className="fd-army-cancel" onClick={onCancel}>
-                    {t('ui.armyChoice.cancel')}
-                </button>
+            </div>}
+        >
+                <span className="fd-army-total" role="status">{strengthCount + agilityCount} / {FATE_ARMY_COUNT}</span>
                 <button
                     type="button"
-                    className="fd-army-confirm"
+                    className="fd-cut is-primary"
                     disabled={optionDisabled}
                     data-testid="fate-army-confirm"
                     onClick={() => onConfirm(String(strengthCount))}
                 >
-                    {t('ui.armyChoice.confirm', { count: FATE_ARMY_COUNT })}
+                    {t('ui.rin.confirm')}
                 </button>
-            </footer>
-        </section>
+        </FateFocusChoiceModal>
     );
 }

@@ -24,6 +24,10 @@ async function checkImage(relative) {
   await check(relative);
   await check(optimized(relative));
 }
+const emitters = JSON.parse(await readFile('src/games/unmatched/data/combat-particles.json', 'utf8'));
+for (const texture of new Set(Object.values(emitters).flat().map(source => source.texture))) {
+  await checkImage(`combat-particles/${texture}.png`);
+}
 for (const deck of decks) {
   const key = deck.id.replace(/Deck$/, '');
   if (!VERIFIED_DECK_ROSTER[deck.id]) throw new Error(`Missing roster: ${deck.id}`);

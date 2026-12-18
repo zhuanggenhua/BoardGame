@@ -46,7 +46,7 @@ it('海魔使用真实交互付款，拒绝他席和重放，放置后随地点�
     expect(resolved.success, resolved.error).toBe(true);
     expect(run(resolved.state, '0', respond.type, respond.payload).success).toBe(false);
     const { core } = resolved.state;
-    const expected = [{ playerId: '0', skillId, locationId: 'miyama' }];
+    const expected = [{ playerId: '0', skillId, locationId: 'miyama', placedRound: 3 }];
     expect(core.battlefieldAttacks).toEqual(expected);
     expect(core.players['0'].activeSkills).not.toContain(skillId);
     const power = calculateFatePower(core, '0', []);
@@ -90,7 +90,7 @@ it('风王结界压制同战场作为攻击加入的海魔，不影响异地留�
     const suppressedWithoutField = structuredClone(suppressed.state.core);
     suppressedWithoutField.battlefieldAttacks = [];
     expect(calculateFatePower(suppressed.state.core, '0', []) - calculateFatePower(suppressedWithoutField, '0', [])).toBe(0);
-    expect(suppressed.state.core.battlefieldAttacks).toEqual([{ playerId: '0', skillId: 'sc_gilles_np:0', locationId: 'miyama' }]);
+    expect(suppressed.state.core.battlefieldAttacks).toEqual([{ playerId: '0', skillId: 'sc_gilles_np:0', locationId: 'miyama', placedRound: 3 }]);
     const elsewhere = structuredClone(suppressed.state.core);
     elsewhere.players['1'].locationId = 'shinto';
     elsewhere.battlefield.miyama.playerIds = ['0'];
@@ -188,7 +188,7 @@ it.each([
     const place = createRespondToPromptCommand(started.state, { playerId: '0', optionId: 'place' });
     const placed = run(started.state, '0', place.type, place.payload);
     expect(placed.success, placed.error).toBe(true);
-    const attack = { playerId: '0', skillId, locationId };
+    const attack = { playerId: '0', skillId, locationId, placedRound: 8 };
     expect(placed.state.core.battlefieldAttacks).toEqual([attack]);
     const result = emptyFateBattleResult('0');
     const ninth = FateDominationDomain.reduce(placed.state.core, {
@@ -205,4 +205,18 @@ it.each([
 
     const legacy = { ...placed.state, core: { ...tenth, battlefieldAttacks: [attack] } };
     expect(FateDominationDomain.normalizeRuntimeState!(legacy).core.battlefieldAttacks).toEqual(remains ? [attack] : []);
+});
+
+it('阵地建造保留来源回合，下一回合的手牌计数可排除残留技能', () => {
+    const { confirm } = fixture();
+    const skillId = 'sc_gilles_2:0';
+    const activated = confirm(skillId);
+    expect(activated.success, activated.error).toBe(true);
+    expect(activated.state.core.players['0'].activeSkillRounds?.[skillId]).toBe(3);
+    const next = FateDominationDomain.reduce(activated.state.core, {
+        type: 'BATTLE_RESOLVED', payload: { result: emptyFateBattleResult('0'), nextRound: 4 }, timestamp: 1,
+    });
+    expect(next.players['0'].activeSkills).toContain(skillId);
+    expect(next.players['0'].activeSkillRounds?.[skillId]).toBe(3);
+    expect(next.players['0'].activeSkillRounds?.[skillId] === 4).toBe(false);
 });

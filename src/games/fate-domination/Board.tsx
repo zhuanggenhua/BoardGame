@@ -23,12 +23,18 @@ import { capFateMana } from './domain/rules';
 import { canPayFateMana } from './domain/mana';
 import { fateKaynethDeployment } from './domain/deployment';
 import { resolveFateAttack } from './domain/attackSelection';
+import { fateBattleOpponents } from './domain/battleAwards';
+import { isFateBasicAttackDefinition } from './domain/ridingChoice';
+import { projectFatePlayedCards } from './domain/playerView';
 import { FateEndgame } from './ui/FateEndgame';
 import { useEndgame } from '../../hooks/game/useEndgame';
-import { isFatePostBattleChoice, isFateZoukenDrainChoice } from './domain/postBattleChoice';
+import { isFateAngraDiscardChoice, isFateAngraStealChoice, isFatePostBattleChoice, isFateZoukenDrainChoice } from './domain/postBattleChoice';
 import { FateZoukenDrainChoice } from './ui/FateZoukenDrainChoice';
 import { isFateRidingChoice } from './domain/ridingChoice';
 import { isFateArmyChoice } from './domain/armyChoice';
+import { isBabylonGate } from './domain/attackSelection';
+import { FateCasterChoice, type CasterIntent } from './ui/FateCasterChoice';
+import { FateGateChoice } from './ui/FateGateChoice';
 import { FateArmyChoice } from './ui/FateArmyChoice';
 import { canTriggerFateCopySkill, fateCopyCandidates } from './domain/copyEffects';
 import { isFateChariotChoice } from './domain/chariotChoice';
@@ -60,7 +66,7 @@ import { validate } from './domain/commands';
 import { fateLateClimax } from './domain/environmentRules';
 import {resolveFateAbilityDefinition,resolveFatePlayerAbility} from './domain/abilityRegistry';
 import {projectFateSkillCards} from './domain/playerView';
-import {fateAttackManaCost, fateNormalAttackCount, hasLegalFateNormalPlay, selectedFateAttackCost} from './domain/attackSelection';
+import {fateAttackManaCost, fateNormalAttackRange, hasLegalFateNormalPlay, selectedFateAttackCost} from './domain/attackSelection';
 import {useFateMovementInteraction} from './ui/useFateMovementInteraction';
 import { FateMapSurface } from './ui/FateMapSurface';
 import { FateHandSurface, type FateSkillCardView } from './ui/FateHandSurface';
@@ -109,10 +115,7 @@ export const FateDominationBoard: React.FC<Props> = ({ G, dispatch, playerID, ma
     const investigationChoice = isFateInvestigationChoice(G.sys.interaction.current) ? G.sys.interaction.current : undefined;
     const grimoireChoice = isFateGrimoireChoice(G.sys.interaction.current) ? G.sys.interaction.current : undefined;
     const ownGrimoireHandChoice = grimoireChoice?.playerId === actorId && grimoireChoice.data.fateContext.stage !== 'search' ? grimoireChoice : undefined;
-    const [grimoireDraft,setGrimoireDraft] = useState<{scope:string;ids:string[]}>({scope:'',ids:[]});
-    const grimoireScope = `${ownGrimoireHandChoice?.id ?? ''}:${G.sys.undo.rollbackRevision ?? 0}`;
-    const grimoireIds = grimoireDraft.scope === grimoireScope ? grimoireDraft.ids : [];
-    const grimoireCount = ownGrimoireHandChoice?.data.fateContext.stage === 'discard' ? 2 : 1;
+    const [handRequestDraft,setHandRequestDraft] = useState<{scope:string;ids:string[]}>({scope:'',ids:[]});
     const fieldChoice = isFateFieldAttackChoice(G.sys.interaction.current) ? G.sys.interaction.current : undefined;
     const [rinDraft, setRinDraft] = useState<{scope:string;ids:string[]} | null>(null);
     const [swordDraft, setSwordDraft] = useState<{scope:string;ownerId:string} | null>(null);
@@ -122,7 +125,9 @@ export const FateDominationBoard: React.FC<Props> = ({ G, dispatch, playerID, ma
     const rinChoosing = Boolean(rinDraft && rinDraft.scope === rinScope && !ruleInteractionBlocked);
     const swordChoosing = Boolean(swordDraft && swordDraft.scope === rinScope && !ruleInteractionBlocked);
     const meterChoosing = Boolean(meterDraft && meterDraft.scope === rinScope && !ruleInteractionBlocked);
-    const interactionBlocked=ruleInteractionBlocked || rinChoosing || swordChoosing || meterChoosing;
+    const [strikeDraft,setStrikeDraft] = useState<{scope:string;skillId:string;powerCardId?:string} | null>(null);
+    const strike = strikeDraft?.scope === rinScope && !ruleInteractionBlocked ? strikeDraft : null;
+    const interactionBlocked=ruleInteractionBlocked || Boolean(strike) || rinChoosing || swordChoosing || meterChoosing;
     const actor = actorId ? core.players[actorId] : undefined;
     const rinCandidates = actor ? actor.hand.filter(card => !actor.activeAttackIds.includes(card.id) && !actor.selectedAttackIds.includes(card.id)).map(card => card.id) : [];
     const rinIds = rinChoosing ? rinDraft!.ids : [];
@@ -154,6 +159,20 @@ export const FateDominationBoard: React.FC<Props> = ({ G, dispatch, playerID, ma
         enabled: !G.sys.tutorial.active && !resolveFateLayerIsolation()?.hideModal,
     });
     const displayCore = battlePresentation.displayCore;
+    const currentChoice = G.sys.interaction.current;
+    const angraDiscard = !battlePresentation.active && isFateAngraDiscardChoice(currentChoice) ? currentChoice : undefined;
+    const angraSteal = !battlePresentation.active && isFateAngraStealChoice(currentChoice) ? currentChoice : undefined;
+    const angraChoice = angraDiscard ?? angraSteal;
+    const ownAngra = angraChoice?.playerId === actorId ? angraChoice : undefined;
+    const ownAngraDiscard = angraDiscard?.playerId === actorId ? angraDiscard : undefined;
+    const ownAngraSteal = angraSteal?.playerId === actorId ? angraSteal : undefined;
+    const handRequest = ownAngraDiscard ?? ownGrimoireHandChoice;
+    const handRequestScope = `${handRequest?.id ?? ''}:${G.sys.undo.rollbackRevision ?? 0}`;
+    const handRequestIds = handRequestDraft.scope === handRequestScope ? handRequestDraft.ids : [];
+    const handRequestCount = ownAngraDiscard?.data.multi?.max ?? (ownGrimoireHandChoice?.data.fateContext.stage === 'discard' ? 2 : 1);
+    const angraTargetIds = ownAngraSteal?.data.options
+        .filter(option => !option.disabled && option.id.startsWith('winner:'))
+        .map(option => option.id.slice('winner:'.length));
     const movement = useFateMovementInteraction(attackDraft.state, actorId);
     const deployment = useFateDeploymentInteraction(attackDraft.state, actorId);
     const [usingSeal, setUsingSeal] = useState(false);
@@ -254,10 +273,39 @@ export const FateDominationBoard: React.FC<Props> = ({ G, dispatch, playerID, ma
         }
         if (send('PLAY_SKILL', payload)) setCopyIntent(null);
     };
+    const [casterIntent,setCasterIntent] = useState<CasterIntent | null>(null);
+    const casterOpen = casterIntent && actor && actorId === core.currentPlayerId && !interactionBlocked
+        && core.phase === 'action' && actor.activeSkills.includes(casterIntent.skillId);
+    if (casterIntent && !casterOpen) setCasterIntent(null);
+    const strikeCards = (playerId:string, skillId:string) => core.players[playerId].hand.filter(card =>
+        validate(attackDraft.state,{type:'PLAY_SKILL',playerId,payload:{skillId,powerCardId:card.id}}).valid).map(card=>card.id);
+    const strikeIds = strike && actorId ? strikeCards(actorId,strike.skillId) : [];
+    const powerCardId = strike?.powerCardId;
+    const strikeValid = Boolean(strike && strikeIds.length && (!powerCardId || strikeIds.includes(powerCardId)));
+    React.useEffect(()=>{if (strikeDraft && !strikeValid) setStrikeDraft(null);},[strikeDraft,strikeValid]);
+    const strikeTargets = strike && actorId && powerCardId && strikeValid ? fateBattleOpponents(core,actorId).flatMap(ownerId=>{
+        const owner = core.players[ownerId];
+        const visible = owner.publicView?.playedCards ?? projectFatePlayedCards(owner,actorId);
+        return visible.flatMap(instance=>{
+            if (instance.definitionId === 'hidden') return [];
+            const card = resolveFateAttack({...owner,hand:visible},instance.id);
+            if (card?.kind !== 'hand' || !isFateBasicAttackDefinition(card.definition)) return [];
+            return [{id:instance.id,name:card.definition.name,asset:card.definition.assetPath,ownerId}];
+        });
+    }) : [];
+    const finishStrike = (targetCardId?:string) => {
+        if (!strike || !strikeValid || !actorId || !powerCardId) return;
+        if (targetCardId && !strikeTargets.some(card=>card.id===targetCardId)) return;
+        const payload = {skillId:strike.skillId,powerCardId,...(targetCardId ? {targetCardId} : {})};
+        if (send('PLAY_SKILL',payload)) setStrikeDraft(null);
+    };
     const abilityAvailable = (id: string, sourceId: string) => {
         if (interactionBlocked || quadrupleIntent || id !== actorId) return false;
         if (validate(attackDraft.state,{type:'PLAY_SKILL',playerId:id,payload:{skillId:sourceId,playMercury:true}}).valid) return true;
         const effects = resolveFatePlayerAbility(core, id, sourceId)?.effects;
+        if (effects?.some(effect => effect.type === 'sasaki-first-strike')) return strikeCards(id,sourceId).length > 0;
+        if (effects?.some(effect => effect.type === 'gilles-water')) return validate(attackDraft.state, {type:'PLAY_SKILL',playerId:id,payload:{skillId:sourceId,waterCards:[]}}).valid;
+        if (effects?.some(effect => effect.type === 'rule-breaker')) return investigationTargets(id, sourceId).length > 0;
         if (effects?.some(effect => effect.type === 'time-control')) return core.players[id].hand.some(card=>validate(attackDraft.state,{type:'PLAY_SKILL',playerId:id,payload:{skillId:sourceId,targetCardId:card.id}}).valid);
         if (effects?.some(effect => effect.type === 'quadruple-speed')) return quadrupleChoices(id,sourceId).length>0;
         if (effects?.some(effect => effect.type === 'zouken-creator')) return validate(attackDraft.state, { type: 'PLAY_SKILL', playerId: id, payload: { skillId: sourceId, amount: 1 } }).valid;
@@ -266,6 +314,23 @@ export const FateDominationBoard: React.FC<Props> = ({ G, dispatch, playerID, ma
         if (effects?.some(effect => effect.type === 'investigate-hand' || effect.type === 'origin-bullet')) return investigationTargets(id, sourceId).length > 0;
         if (effects?.some(effect => effect.type === 'movement')) return movement.legalTargets({ kind: 'skill', skillId: sourceId }).length > 0;
         return validate(attackDraft.state, { type: 'PLAY_SKILL', playerId: id, payload: { skillId: sourceId } }).valid;
+    };
+    const roseActions = (id: string, skillId: string) => {
+        if (skillId.split(':')[0] !== 'sc_diarmuid_2') return undefined;
+        if (id !== actorId || interactionBlocked || quadrupleIntent) return [];
+        const exchange = { skillId, abilityMode: 'yellow-rose' as const };
+        const actions = [];
+        if (validate(attackDraft.state, {type:'PLAY_SKILL', playerId:id, payload:{skillId}}).valid) {
+            actions.push({id:skillId, label:t('ui.hand.actions.suppress')});
+        }
+        if (validate(attackDraft.state, {type:'PLAY_SKILL', playerId:id, payload:exchange}).valid) {
+            actions.push({id:exchange.abilityMode, label:t('ui.hand.actions.exchangeRose'), onActivate:() => {
+                setInspection(null);
+                setDetail(null);
+                send('PLAY_SKILL', exchange);
+            }});
+        }
+        return actions;
     };
     const activateAbility = (skillId: string) => {
         if (!actorId) return;
@@ -278,7 +343,16 @@ export const FateDominationBoard: React.FC<Props> = ({ G, dispatch, playerID, ma
         setInspection(null);
         setDetail(null);
         const ability = resolveFatePlayerAbility(core, actorId, skillId);
-        if (ability?.effects.some(effect => effect.type === 'quadruple-speed')) {
+        if (ability?.effects.some(effect=>effect.type==='sasaki-first-strike')) {
+            movement.cancel(); setCopyIntent(null); setChariotIntent(null); setInvestigationIntent(null);
+            setTimeControlIntent(null); setStrikeDraft({scope:rinScope,skillId});
+            return;
+        }
+        const caster = ability?.effects.find(effect => effect.type === 'gilles-water' || effect.type === 'rule-breaker');
+        if (caster) {
+            movement.cancel();setCopyIntent(null);setChariotIntent(null);setInvestigationIntent(null);
+            setCasterIntent({skillId,kind:caster.type});
+        } else if (ability?.effects.some(effect => effect.type === 'quadruple-speed')) {
             movement.cancel();setCopyIntent(null);setChariotIntent(null);setInvestigationIntent(null);setTimeControlIntent(null);setQuadrupleClosed(null);setQuadrupleIntent(skillId);
         } else if (ability?.effects.some(effect => effect.type === 'time-control')) {
             movement.cancel();setCopyIntent(null);setChariotIntent(null);setInvestigationIntent(null);setTimeControlIntent(previous=>previous===skillId?null:skillId);
@@ -317,7 +391,7 @@ export const FateDominationBoard: React.FC<Props> = ({ G, dispatch, playerID, ma
         const placed = fateBattlefieldSkillIds(core, id);
         const normal = servantSkillsFor(player).filter(({ skill }) => !placed.includes(skill.id)).map(({ skill, index }) => ({ skill, assetPath: servant.skillAssetPaths[index],
             available: id===actorId && attackDraft.canSelect(skill.id),
-            abilityAvailable: abilityAvailable(id,skill.id) }));
+            abilityActions: roseActions(id, skill.id), abilityAvailable: abilityAvailable(id,skill.id) }));
         const projected = player.skills.find(skill => ['kanshou-bakuya', 'fireball'].includes(skill.id.split(':')[0]));
         return projected ? [...normal, { skill: projected, assetPath: `fate-domination/master-components/${player.masterId}/${projected.id.split(':')[0]}`, available: attackDraft.canSelect(projected.id), abilityAvailable: abilityAvailable(id, projected.id) }] : normal;
     };
@@ -362,8 +436,11 @@ export const FateDominationBoard: React.FC<Props> = ({ G, dispatch, playerID, ma
         if(!actor?.selectedAttackIds.includes(cardId)&&G.sys.tutorial.active&&(expectedTutorialCommand?.type!=='CONFIRM_ATTACK'||(!(expectedTutorialCommand.payload.cardIds as string[]).includes(cardId)||(expectedTutorialCommand.payload.faceDownIds as string[]).includes(cardId)!==Boolean(faceDown)))){rejectTutorial();return;}
         setChariotIntent(null);setInvestigationIntent(null);setCopyIntent(null);movement.cancel();attackDraft.toggle(cardId,faceDown);
     };
+    const attackRange = actor ? fateNormalAttackRange(actor) : undefined;
+    const selectionHint = attackRange?.maximum === 4 ? t('ui.board.selectUpToFourAttacks')
+        : attackRange?.maximum === 3 ? t('ui.board.selectThreeAttacks') : t('ui.board.selectTwoAttacks');
     const phasePrimary: FateDominationCommand = core.phase === 'action'
-        ? actor?.selectedAttackIds.length
+        ? actor?.selectedAttackIds.length || attackDraft.canConfirm
             ? { type: 'CONFIRM_ATTACK', playerId: actorId ?? '', payload: attackDraft.payload }
             : { type: 'PASS_ACTION', playerId: actorId ?? '', payload: {} }
         : { type: 'ADVANCE_PHASE', playerId: actorId ?? '', payload: {} };
@@ -387,7 +464,9 @@ export const FateDominationBoard: React.FC<Props> = ({ G, dispatch, playerID, ma
     const primaryLabel = ownRidingChoice ? t('ui.board.confirmRiding') : chariotIntent ? t('ui.board.chooseChariotTarget') : movement.intent
         ? t('ui.board.selectMoveTarget')
         : core.phase === 'action'
-            ? actor?.selectedAttackIds.length ? t('ui.board.confirmAttack') : actor && !actor.normalAttackPlayed && hasLegalFateNormalPlay(core, actor.id) ? t(fateNormalAttackCount(actor) === 3 ? 'ui.board.selectThreeAttacks' : 'ui.board.selectTwoAttacks') : t('ui.board.endAction')
+            ? primary.type === 'CONFIRM_ATTACK'
+                ? attackDraft.selection.cardIds.length ? t('ui.board.confirmAttack') : t('ui.board.confirmZeroAttacks')
+                : actor && !actor.normalAttackPlayed && hasLegalFateNormalPlay(core, actor.id) ? selectionHint : t('ui.board.endAction')
             : core.phase === 'preparation' ? t('ui.board.finishPreparation')
                 : core.phase === 'outpost'
                     ? !actor?.locationId && actorId && fateKaynethDeployment(core,actorId).blocked ? t('ui.board.skipKaynethDeployment') : !actor?.locationId ? t('ui.board.selectDeploymentSpace') : t('ui.board.endOutpost')
@@ -397,7 +476,11 @@ export const FateDominationBoard: React.FC<Props> = ({ G, dispatch, playerID, ma
     const selectingIdentity = !G.sys.tutorial.active && core.phase === 'preparation' && core.round === 1 && Boolean(actor) && !(actorId && (core.phaseCompletedPlayerIds ?? []).includes(actorId));
     const primaryEnabled = Boolean((!isMultiplayer || isConnected!==false) && actorId && current && core.phase !== 'complete' && (ownRidingChoice ? ridingIds.length <= 3 && ridingIds.every(id=>ridingChoice!.data.options.some(option=>option.id===id)) && actor && canPayFateMana(actor, ridingCost) : !interactionBlocked && !movement.intent && !chariotIntent && !investigationIntent && !copyIntent && !timeControlIntent && !quadrupleIntent && (selectingIdentity || (primary.type==='CONFIRM_ATTACK' ? attackDraft.canConfirm : validate(attackDraft.state, primary).valid))));
     const confirmCheck = primary.type === 'CONFIRM_ATTACK' && !attackDraft.canConfirm ? validate(attackDraft.state, primary) : null;
-    const phaseHint = rinChoosing ? t('ui.rin.chooseCards') : swordChoosing ? t('ui.tokiomi.chooseAttack') : meterChoosing ? t('ui.tokiomi.chooseTerrain') : quadrupleIntent ? t('ui.quadrupleSpeed.selectClosed') : ownGrimoireHandChoice ? t(`ui.tokiomi.stage.${ownGrimoireHandChoice.data.fateContext.stage}`) : zoukenDrainChoice ? (zoukenDrainChoice.playerId === actorId ? null : t('ui.board.waitForPlayer', { name: nameFor(zoukenDrainChoice.playerId) })) : postBattleChoice ? (postBattleChoice.playerId === actorId ? null : t('ui.board.waitForPlayer', { name: nameFor(postBattleChoice.playerId) }))
+    const phaseHint = angraChoice ? (ownAngraDiscard ? t('ui.angra.discard', { count: handRequestCount })
+        : ownAngraSteal ? (typeof ownAngraSteal.data.metadata?.remainingSteals === 'number'
+            ? t('ui.angra.steal', { count: ownAngraSteal.data.metadata.remainingSteals })
+            : t('ui.angra.chooseWinner'))
+        : t('ui.board.waitForPlayer', { name: nameFor(angraChoice.playerId) })) : rinChoosing ? t('ui.rin.chooseCards') : swordChoosing ? t('ui.tokiomi.chooseAttack') : meterChoosing ? t('ui.tokiomi.chooseTerrain') : quadrupleIntent ? t('ui.quadrupleSpeed.selectClosed') : ownGrimoireHandChoice ? t(`ui.tokiomi.stage.${ownGrimoireHandChoice.data.fateContext.stage}`) : zoukenDrainChoice ? (zoukenDrainChoice.playerId === actorId ? null : t('ui.board.waitForPlayer', { name: nameFor(zoukenDrainChoice.playerId) })) : postBattleChoice ? (postBattleChoice.playerId === actorId ? null : t('ui.board.waitForPlayer', { name: nameFor(postBattleChoice.playerId) }))
         : !current ? t('ui.board.waitForPlayer', { name: nameFor(core.currentPlayerId) })
         : fieldChoice?.playerId === actorId ? t('ui.board.placeFieldAttackHint', { location: core.battlefield[fieldChoice.data.field.locationId].label })
         : timeControlIntent ? t('ui.board.selectTimeControlCard')
@@ -409,8 +492,8 @@ export const FateDominationBoard: React.FC<Props> = ({ G, dispatch, playerID, ma
         : core.phase === 'outpost' && !actor?.locationId ? actorId && fateKaynethDeployment(core,actorId).blocked ? t('ui.board.skipKaynethDeployment') : t('ui.board.selectDeploymentSpace')
         : core.phase === 'action' && !interactionBlocked && (primary.type === 'CONFIRM_ATTACK' ? !attackDraft.canConfirm : Boolean(actor && !actor.normalAttackPlayed && hasLegalFateNormalPlay(core, actor.id)))
             ? (actor?.selectedAttackIds.length && confirmCheck && !confirmCheck.valid && confirmCheck.error
-                ? t(`error.${confirmCheck.error}`, { defaultValue: t('ui.board.selectTwoAttacks') })
-                : t('ui.board.selectTwoAttacks'))
+                ? t(`error.${confirmCheck.error}`, { defaultValue: selectionHint })
+                : selectionHint)
         : null;
     const confirmIdentities = (identities: { masterId: string; servantId: string }) => {
         if (!actorId) return;
@@ -425,10 +508,18 @@ export const FateDominationBoard: React.FC<Props> = ({ G, dispatch, playerID, ma
     const layerIsolation = resolveFateLayerIsolation();
     const hideModalLayer = Boolean(layerIsolation?.hideModal);
     const ownDrainChoice = !hideModalLayer && zoukenDrainChoice?.playerId === actorId ? zoukenDrainChoice : undefined;
+    const gateId = attackDraft.selection.cardIds.find(isBabylonGate);
+    const [choosingGate, setChoosingGate] = useState(false);
+    if (choosingGate && !gateId) setChoosingGate(false);
+    const confirmCards = (traits?: string[]) => {
+        attackDraft.confirm(removeBurn && (actor?.burnMarkers ?? 0) > 0 && attackDraft.selection.faceDownIds.length >= 2, traits);
+        setChoosingGate(false);
+        setRemoveBurn(false);
+    };
     const phaseControl = (!phaseHint && primaryEnabled) ? (
 <section className="fd-phase-control" aria-label={t('ui.board.turnActions')} data-tutorial-id="fate-phase">
     {primary.type === 'CONFIRM_ATTACK' && (actor?.burnMarkers ?? 0) > 0 && attackDraft.selection.faceDownIds.length >= 2 && <button type="button" role="switch" aria-checked={removeBurn} className="fd-burn-toggle" onClick={() => setRemoveBurn(value => !value)}><Flame size={14} aria-hidden="true"/><span>{t('ui.board.removeBurn')}</span></button>}
-    <button type="button" aria-label={primaryLabel} className="fd-runtime-primary" data-testid="fate-domination-primary-action" onClick={() => {if(ownRidingChoice && ridingChoice)send('SYS_INTERACTION_RESPOND',{interactionId:ridingChoice.id,optionIds:ridingIds});else if(primary.type==='CONFIRM_ATTACK'){attackDraft.confirm(removeBurn && (actor?.burnMarkers ?? 0) > 0 && attackDraft.selection.faceDownIds.length >= 2);setRemoveBurn(false);}else send(primary.type, primary.payload);}}>
+    <button type="button" aria-label={primaryLabel} className="fd-runtime-primary" data-testid="fate-domination-primary-action" onClick={() => {if(ownRidingChoice && ridingChoice)send('SYS_INTERACTION_RESPOND',{interactionId:ridingChoice.id,optionIds:ridingIds});else if(primary.type==='CONFIRM_ATTACK'){if(gateId)setChoosingGate(true);else confirmCards();}else send(primary.type, primary.payload);}}>
      {primaryLabel}
     </button>
    </section>
@@ -441,7 +532,7 @@ export const FateDominationBoard: React.FC<Props> = ({ G, dispatch, playerID, ma
     </button>)}
    </section>
     ) : null;
-    const showPhaseControl = !selectingIdentity && chariotChoice?.playerId !== actorId && investigationChoice?.playerId !== actorId && grimoireChoice?.playerId !== actorId && fieldChoice?.playerId !== actorId && armyChoice?.playerId !== actorId;
+    const showPhaseControl = !battlePresentation.active && !selectingIdentity && !ownAngra && chariotChoice?.playerId !== actorId && investigationChoice?.playerId !== actorId && grimoireChoice?.playerId !== actorId && fieldChoice?.playerId !== actorId && armyChoice?.playerId !== actorId;
     const handChoice: React.ComponentProps<typeof FateHandSurface>['handChoice'] = rinChoosing && actorId ? {
        candidateIds:rinCandidates, selectedIds:rinIds, maxSelections:3,
        onToggle:id=>setRinDraft(previous=>previous && previous.scope===rinScope ? {...previous,ids:previous.ids.includes(id) ? previous.ids.filter(item=>item!==id) : previous.ids.length<3 ? [...previous.ids,id] : previous.ids} : previous),
@@ -452,11 +543,25 @@ export const FateDominationBoard: React.FC<Props> = ({ G, dispatch, playerID, ma
        candidateIds:fateTokiomiSwordCards(core,actorId).filter(card=>!validateFateTokiomiItem(core,{type:'USE_TOKIOMI_ITEM',playerId:actorId,payload:{ownerId:swordDraft.ownerId,item:'mercury-sword',cardId:card.id}})).map(card=>card.id), selectedIds:[], maxSelections:1,
        onToggle:id=>{const payload={ownerId:swordDraft.ownerId,item:'mercury-sword' as const,cardId:id};if(!validateFateTokiomiItem(core,{type:'USE_TOKIOMI_ITEM',playerId:actorId,payload}) && send('USE_TOKIOMI_ITEM',payload))setSwordDraft(null);},
        onCancel:()=>setSwordDraft(null),
-    } : ownGrimoireHandChoice ? {
-       candidateIds:ownGrimoireHandChoice.data.options.filter(option=>!option.disabled).map(option=>option.id), selectedIds:grimoireIds, maxSelections:grimoireCount,
-       onToggle:id=>setGrimoireDraft(previous=>{const ids=previous.scope===grimoireScope ? previous.ids : [];return {scope:grimoireScope,ids:ids.includes(id) ? ids.filter(item=>item!==id) : ids.length<grimoireCount ? [...ids,id] : ids};}),
-       canConfirm:grimoireIds.length===grimoireCount,
-       onConfirm:()=>{if(grimoireIds.length===grimoireCount)send('SYS_INTERACTION_RESPOND', grimoireCount===1 ? {interactionId:ownGrimoireHandChoice.id,optionId:grimoireIds[0]} : {interactionId:ownGrimoireHandChoice.id,optionIds:grimoireIds});},
+    } : handRequest ? {
+       candidateIds: handRequest.data.options.filter(option => !option.disabled).map(option => option.id),
+       selectedIds: handRequestIds, maxSelections: handRequestCount,
+       onToggle: id => setHandRequestDraft(previous => {
+           const ids = previous.scope === handRequestScope ? previous.ids : [];
+           return {scope: handRequestScope, ids: ids.includes(id) ? ids.filter(item => item !== id)
+               : ids.length < handRequestCount ? [...ids, id] : ids};
+       }),
+       canConfirm: handRequestIds.length === handRequestCount,
+       onConfirm: () => {
+           if (handRequestIds.length !== handRequestCount) return;
+           send('SYS_INTERACTION_RESPOND', !ownAngraDiscard && handRequestCount === 1
+               ? {interactionId: handRequest.id, optionId: handRequestIds[0]}
+               : {interactionId: handRequest.id, optionIds: handRequestIds});
+       },
+    } : strike && strikeValid ? {
+       candidateIds:strikeIds,selectedIds:powerCardId?[powerCardId]:[],maxSelections:1,
+       onToggle:id=>setStrikeDraft({...strike,powerCardId:id===powerCardId?undefined:id}),
+       onCancel:()=>setStrikeDraft(null),canConfirm:Boolean(powerCardId),onConfirm:()=>finishStrike(),
     } : timeControlIntent && actor && actorId ? {
        candidateIds:actor.hand.filter(card=>validate(attackDraft.state,{type:'PLAY_SKILL',playerId:actorId,payload:{skillId:timeControlIntent,targetCardId:card.id}}).valid).map(card=>card.id),
        selectedIds:[],maxSelections:1,onToggle:id=>selectCard(id),onCancel:()=>setTimeControlIntent(null),
@@ -470,16 +575,21 @@ export const FateDominationBoard: React.FC<Props> = ({ G, dispatch, playerID, ma
        },
        onCancel:()=>{setQuadrupleIntent(null);setQuadrupleClosed(null);},
     } : undefined;
-    const contextChoice=Boolean(handChoice||activeCardChoice||timeControlIntent||meterChoosing);
+    const contextChoice=Boolean(ownAngraSteal||handChoice||activeCardChoice||timeControlIntent||meterChoosing||ownRidingChoice||copyIntent||movement.intent);
     const contextActions = contextChoice ? <FateContextActionBar
-       hint={quadrupleClosed?t('ui.quadrupleSpeed.selectOrigin'):phaseHint}
-       kind={meterChoosing?'terrain':activeCardChoice?'played':undefined}
-       selection={handChoice?.onConfirm?{count:handChoice.selectedIds.length,maximum:handChoice.maxSelections}:undefined}
-       onConfirm={handChoice?.onConfirm} canConfirm={handChoice?.canConfirm}
+       hint={strike ? t(!powerCardId ? 'ui.board.strikePower' : strikeTargets.length ? 'ui.board.strikeTarget' : 'ui.board.strikeOnly') : ownRidingChoice?t('ui.board.selectRidingCards'):quadrupleClosed?t('ui.quadrupleSpeed.selectOrigin'):phaseHint}
+       actions={ownAngraSteal && <button type="button" onClick={() => send('SYS_INTERACTION_RESPOND', { interactionId: ownAngraSteal.id, optionId: 'decline' })}>{t('ui.angra.skip')}</button>}
+       kind={ownAngraSteal?'player-target':meterChoosing?'terrain':activeCardChoice?'played':undefined}
+       selection={ownRidingChoice?{count:ridingIds.length,maximum:3}:handChoice?.onConfirm?{count:handChoice.selectedIds.length,maximum:handChoice.maxSelections}:undefined}
+       onConfirm={ownRidingChoice&&ridingChoice?()=>send('SYS_INTERACTION_RESPOND',{interactionId:ridingChoice.id,optionIds:ridingIds}):handChoice?.onConfirm}
+       canConfirm={ownRidingChoice?primaryEnabled:handChoice?.canConfirm}
+       confirmTestId={strike?'fate-strike-confirm':ownRidingChoice?'fate-domination-primary-action':undefined}
+       confirmAriaLabel={ownRidingChoice?primaryLabel:undefined}
        onBack={quadrupleClosed?()=>setQuadrupleClosed(null):undefined}
-       onCancel={handChoice?.onCancel ?? activeCardChoice?.onCancel ?? (timeControlIntent||meterChoosing?()=>{setTimeControlIntent(null);setMeterDraft(null);}:undefined)}
+       onCancel={ownRidingChoice&&ridingChoice?()=>send('SYS_INTERACTION_CANCEL',{interactionId:ridingChoice.id}):copyIntent?()=>setCopyIntent(null):movement.intent?movement.cancel:handChoice?.onCancel ?? activeCardChoice?.onCancel ?? (timeControlIntent||meterChoosing?()=>{setTimeControlIntent(null);setMeterDraft(null);}:undefined)}
+       cancelAriaLabel={ownRidingChoice?t('ui.hand.cancelRide'):movement.intent?t('ui.board.cancelMovement'):undefined}
    /> : null;
-    const renderHandSurface = (playedActions?: React.ReactNode) => actor && <FateHandSurface round={core.round} requestedCardId={fateTutorialAbilitySource(G.sys.tutorial)} rollbackRevision={G.sys.undo.rollbackRevision} player={actor} power={visibleFatePower(core, actor.id, actorId, [...new Set([...actor.activeAttackIds, ...actor.selectedAttackIds])])} skills={skillCards(actorId!)} canSelect={Boolean(timeControlIntent)||attackDraft.eligible} canSelectCard={timeControlIntent ? (id => Boolean(actorId && validate(attackDraft.state,{type:'PLAY_SKILL',playerId:actorId,payload:{skillId:timeControlIntent,targetCardId:id}}).valid)) : attackDraft.canSelect} onSelect={selectCard} onRejectCard={rejectCard} onReject={reject} canPlayAbility={sourceId=>abilityAvailable(actor.id,sourceId)} getCardPower={(cardId, faceDown) => visibleFateCardPower(core, actor.id, actorId, cardId, faceDown)} onPlaySkill={activateAbility} copies={core.ruleState?.copies} activeTriggerId={armyChoice?.playerId === actorId ? armyChoice.data.fateContext.skillId : chariotIntent} onCancelTrigger={() => { if (armyChoice && armyChoice.playerId === actorId) send('SYS_INTERACTION_CANCEL', { interactionId: armyChoice.id }); else setChariotIntent(null); }} copyChoice={copyIntent ? { skillId: copyIntent, candidatesById: copyCandidateMap, onSelectTarget: selectCopyTarget, onCancel: () => setCopyIntent(null) } : undefined} handChoice={handChoice} activeCardChoice={activeCardChoice} playedActions={playedActions} onInspect={(asset, name, pinned = false) => inspect(asset, name, pinned)} onDismissHoverInspection={dismissHoverInspection} shouldSuppressFocusPreview={() => suppressRestoredFocusPreview.current} ridingChoice={ownRidingChoice && ridingChoice ? {
+    const renderHandSurface = (playedActions?: React.ReactNode) => actor && <FateHandSurface round={core.round} requestedCardId={fateTutorialAbilitySource(G.sys.tutorial)} rollbackRevision={G.sys.undo.rollbackRevision} player={actor} power={visibleFatePower(core, actor.id, actorId, [...new Set([...actor.activeAttackIds, ...actor.selectedAttackIds])])} skills={skillCards(actorId!)} canSelect={Boolean(timeControlIntent)||attackDraft.eligible} canSelectCard={timeControlIntent ? (id => Boolean(actorId && validate(attackDraft.state,{type:'PLAY_SKILL',playerId:actorId,payload:{skillId:timeControlIntent,targetCardId:id}}).valid)) : attackDraft.canSelect} onSelect={selectCard} onRejectCard={rejectCard} onReject={reject} canPlayAbility={sourceId=>abilityAvailable(actor.id,sourceId)} getCardPower={(cardId, faceDown) => visibleFateCardPower(core, actor.id, actorId, cardId, faceDown)} onPlaySkill={activateAbility} copies={core.ruleState?.copies} activeTriggerId={armyChoice?.playerId === actorId ? armyChoice.data.fateContext.skillId : chariotIntent} onCancelTrigger={() => { if (armyChoice && armyChoice.playerId === actorId) send('SYS_INTERACTION_CANCEL', { interactionId: armyChoice.id }); else setChariotIntent(null); }} copyChoice={copyIntent ? { skillId: copyIntent, candidatesById: copyCandidateMap, onSelectTarget: selectCopyTarget, onCancel: () => setCopyIntent(null) } : undefined} handChoice={handChoice} activeCardChoice={activeCardChoice} playedActions={playedActions} detachPlayedActions={Boolean(ownRidingChoice||copyIntent||movement.intent||strike)} onInspect={(asset, name, pinned = false) => inspect(asset, name, pinned)} onDismissHoverInspection={dismissHoverInspection} shouldSuppressFocusPreview={() => suppressRestoredFocusPreview.current} ridingChoice={ownRidingChoice && ridingChoice ? {
        interactionId: ridingChoice.id,
        round: core.round,
        candidateIds: ridingChoice.data.options.map(option => option.id),
@@ -491,6 +601,12 @@ export const FateDominationBoard: React.FC<Props> = ({ G, dispatch, playerID, ma
    } : undefined}/>;
     return <UndoProvider value={{ G: G as MatchState<unknown>, dispatch: send, playerID, isGameOver: core.phase === 'complete', isLocalMode: !isMultiplayer }}>
   <div className="fd-runtime-table" {...(layerIsolation?.dataAttributes ?? {})} data-testid="fate-domination-board" data-played-count={playedCardCount} data-dragging-pawn={mapDrag.point?'true':undefined} onPointerDownCapture={mapDrag.onPointerDownCapture} onClickCapture={mapDrag.onClickCapture}>
+   {casterOpen && casterIntent && actorId && <FateCasterChoice core={core} playerId={actorId} intent={casterIntent}
+       nameFor={nameFor} cancel={() => setCasterIntent(null)} inspect={(asset,name) => inspect(asset,name,true)}
+       legal={payload => validate(attackDraft.state,{type:'PLAY_SKILL',playerId:actorId,payload}).valid}
+       submit={payload => {if(send('PLAY_SKILL',payload))setCasterIntent(null);}}/>}
+   {choosingGate && gateId && actor && <FateGateChoice player={actor} skillId={gateId} round={core.round}
+       onCancel={() => setChoosingGate(false)} onConfirm={confirmCards}/>}
    {!hideModalLayer && <FateFgoEffects state={G} displayCore={displayCore} viewerId={actorId} battleAnchors={fgoBattleAnchors} onPlaybackChange={handleFgoPlaybackChange}/>}
    {selectingIdentity && actor ? (!hideModalLayer ? <FateIdentitySetup key={actor.id} masterId={actor.masterId} servantId={actor.servantId}
     masterCandidateIds={effectiveFateDraftPool(core, actor.id, 'masterId')}
@@ -509,8 +625,12 @@ export const FateDominationBoard: React.FC<Props> = ({ G, dispatch, playerID, ma
    {playedCardCount === 0 && contextActions}
 
 
-   {!creatorSkill && !ownDrainChoice && showPhaseControl && phaseControl}
-   {ownDrainChoice ? <FateZoukenDrainChoice key={`${ownDrainChoice.id}:${G.sys.undo.rollbackRevision ?? 0}`} interaction={ownDrainChoice} nameFor={nameFor} onChoose={optionId=>send('SYS_INTERACTION_RESPOND',{interactionId:ownDrainChoice.id,optionId})}>{(targets,selectTarget,selectedTarget,controls)=><><FatePlayerRail core={displayCore} viewerId={actorId} selectedId={null} nameFor={nameFor} onSelect={setSelectedSeat} onDetail={id=>setDetail(id)} onInspect={(asset,name)=>inspect(asset,name,true,'opponent')} drainTargets={targets} onDrainTarget={selectTarget} selectedDrainTarget={selectedTarget}/>{renderHandSurface(controls)}</>}</FateZoukenDrainChoice> : <FatePlayerRail core={displayCore} viewerId={actorId} selectedId={selectedSeat} nameFor={nameFor} onSelect={setSelectedSeat} onDetail={id => { setInspection(null); setDetail(id); setSelectedSeat(id); }} onInspect={(asset,name) => inspect(asset,name,true,'opponent')} investigationTargets={investigationTargetIds} onInvestigateTarget={selectInvestigationTarget} copyCandidates={copyCandidates} onSelectCopyTarget={selectCopyTarget} renderSeatAddon={seatId => G.core.players[seatId]?.masterId === 'm_tokiomi' ? <FateTokiomiItems core={G.core} actorId={actorId} blocked={interactionBlocked} nameFor={nameFor} ownerFilter={id=>id===seatId} seatDock onUse={payload=>send('USE_TOKIOMI_ITEM',payload)} onInspect={(asset,name)=>inspect(asset,name,true,'detail')} onChooseSword={ownerId=>{movement.cancel();setChariotIntent(null);setInvestigationIntent(null);setCopyIntent(null);setTimeControlIntent(null);setInspection(null);setSwordDraft({scope:rinScope,ownerId});}} onChooseMeter={ownerId=>{movement.cancel();setChariotIntent(null);setInvestigationIntent(null);setCopyIntent(null);setTimeControlIntent(null);setInspection(null);setMeterDraft({scope:rinScope,ownerId});}}/> : null}/>}
+   {!creatorSkill && !ownDrainChoice && !contextChoice && showPhaseControl && phaseControl}
+   {ownDrainChoice ? <FateZoukenDrainChoice key={`${ownDrainChoice.id}:${G.sys.undo.rollbackRevision ?? 0}`} interaction={ownDrainChoice} nameFor={nameFor} onChoose={optionId=>send('SYS_INTERACTION_RESPOND',{interactionId:ownDrainChoice.id,optionId})}>{(targets,selectTarget,selectedTarget,controls)=><><FatePlayerRail core={displayCore} viewerId={actorId} selectedId={null} nameFor={nameFor} onSelect={setSelectedSeat} onDetail={id=>setDetail(id)} onInspect={(asset,name)=>inspect(asset,name,true,'opponent')} drainTargets={targets} onDrainTarget={selectTarget} selectedDrainTarget={selectedTarget}/>{renderHandSurface(controls)}</>}</FateZoukenDrainChoice> : <FatePlayerRail core={displayCore} viewerId={actorId} selectedId={selectedSeat} nameFor={nameFor} onSelect={setSelectedSeat} onDetail={id => { setInspection(null); setDetail(id); setSelectedSeat(id); }} onInspect={(asset,name) => inspect(asset,name,true,'opponent')} seatTargetChoice={ownAngraSteal && angraTargetIds ? {
+       ids: angraTargetIds,
+       label: id => t('ui.angra.target', { name: nameFor(id) }),
+       onChoose: id => send('SYS_INTERACTION_RESPOND', { interactionId: ownAngraSteal.id, optionId: `winner:${id}` }),
+   } : undefined} investigationTargets={investigationTargetIds} onInvestigateTarget={selectInvestigationTarget} strikeTargets={strikeTargets} onStrikeTarget={finishStrike} copyCandidates={copyCandidates} onSelectCopyTarget={selectCopyTarget} renderSeatAddon={seatId => G.core.players[seatId]?.masterId === 'm_tokiomi' ? <FateTokiomiItems core={G.core} actorId={actorId} blocked={interactionBlocked} nameFor={nameFor} ownerFilter={id=>id===seatId} seatDock onUse={payload=>send('USE_TOKIOMI_ITEM',payload)} onInspect={(asset,name)=>inspect(asset,name,true,'detail')} onChooseSword={ownerId=>{movement.cancel();setChariotIntent(null);setInvestigationIntent(null);setCopyIntent(null);setTimeControlIntent(null);setInspection(null);setSwordDraft({scope:rinScope,ownerId});}} onChooseMeter={ownerId=>{movement.cancel();setChariotIntent(null);setInvestigationIntent(null);setCopyIntent(null);setTimeControlIntent(null);setInspection(null);setMeterDraft({scope:rinScope,ownerId});}}/> : null}/>}
    {actor && actorId && <FateSelfDock resourceAbility={!rinChoosing && <FateRinGems core={attackDraft.state.core} actorId={actorId} blocked={interactionBlocked} onUse={payload=>send('USE_RIN_GEM',payload)} onInspect={(asset,name)=>inspect(asset,name,true,'detail')} onChooseRedraw={()=>{movement.cancel();setChariotIntent(null);setInvestigationIntent(null);setCopyIntent(null);setTimeControlIntent(null);setInspection(null);setRinDraft({scope:rinScope,ids:[]});}}/>} activeAbilityId={creatorSkill??timeControlIntent??quadrupleIntent} core={core} playerId={actorId} name={nameFor(actorId)} nameFor={nameFor} onInspect={(asset,name)=>inspect(asset,name,true,'detail')} draftManaCost={ownRidingChoice ? ridingCost : selectedFateAttackCost(actor,core.round)} canActivateAbility={id=>abilityAvailable(actorId,id)} onActivateAbility={activateAbility} onAbilityTipChange={setMasterAbilityTip} pileInfo={pile && (pile === 'deck' || !actor.discard.length) ? `${pile === 'deck' ? '抽牌堆' : '弃牌堆'}剩余 ${pile === 'deck' ? (actor.publicView?.deckCount ?? actor.deck.length) : actor.discard.length} 张` : undefined} sealEnabled={!interactionBlocked && current && core.phase === 'action' && actor.commandSpells > 0} investigationTarget={investigationTargetIds?.includes(actorId)} onDetail={() => {if(investigationIntent){selectInvestigationTarget(actorId);return;}if(investigationChoice)return;setInspection(null);setDetail(actorId);}} onSeal={() => {if(interactionBlocked)return;setInspection(null);setChariotIntent(null);setInvestigationIntent(null);setCopyIntent(null);movement.cancel();setUsingSeal(true);}} onPile={value => {setInspection(null);setPile(previous => previous === value ? null : value);}}/>}
    {!hideModalLayer && pile === 'discard' && actor && actor.discard.length > 0 && <FateDiscardInspection cards={actor.discard} onClose={()=>setPile(null)} onInspect={(asset,name) => inspect(asset,name,true,'discard')}/>}
    {!ownDrainChoice && renderHandSurface(playedCardCount > 0 ? contextActions : undefined)}

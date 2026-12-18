@@ -35,6 +35,8 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
 }
 
 .unmatched-board-root #playmat-3d-canvas {
+  filter: contrast(1.065) brightness(.94);
+  background: #121214;
   position: absolute;
   inset: 0;
   width: 100%;
@@ -328,7 +330,7 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
   left: 0; bottom: 0; width: 220px; height: 204px; transform: none;
 }
 .unmatched-board-root.phone-prefab .source-opponent-container .prefab-tracker {
-  left: 113.8px; bottom: 198.2px; transform: scale(.78); transform-origin: center;
+  left: 113.8px; bottom: 210px; transform: scale(.88); transform-origin: center;
 }
 
 /* Central 3D Trapezoid Perspective Board Stage */
@@ -560,7 +562,7 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
 }
 .unmatched-board-root.phone-prefab .source-player-hud .self-portrait { display: none; }
 .unmatched-board-root.phone-prefab .source-player-hud .self-portrait-phone { display: block; }
-.unmatched-board-root.phone-prefab .source-player-hud .self-source-move { left: 104px; bottom: 52px; }
+.unmatched-board-root.phone-prefab .source-player-hud .self-source-move { left: 104px; bottom: 52px; width: 110px; }
 .unmatched-board-root.phone-prefab .source-player-hud .self-source-move img { left: 0; bottom: -6px; width: 52px; height: 52px; }
 .unmatched-board-root.phone-prefab .source-player-hud .self-source-move span,
 .unmatched-board-root.phone-prefab .source-player-hud .hud-stat-chip span {
@@ -1996,9 +1998,6 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
   isolation: isolate;
   pointer-events: none;
 }
-.unmatched-board-root .playmat-root:has(#combat-clash:not(.hidden)) .tutorial-effect[data-variant="Right"] {
-  top: calc(var(--source-ui-inset-y, 0px) + 168px * var(--source-ui-scale, 1));
-}
 .unmatched-board-root .tutorial-effect[data-variant="Persistent"] { top: calc(var(--source-ui-inset-y, 0px) + 68px * var(--source-ui-scale, 1)); }
 .unmatched-board-root .tutorial-effect[data-variant="Persistent"] .tutorial-effect-content { pointer-events: none; }
 .unmatched-board-root .playmat-root:has(.tutorial-effect[data-variant="Persistent"]) .top-messages:has(#action-controls:not(:empty)) { z-index: 81; }
@@ -2037,41 +2036,8 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
 .unmatched-board-root .tutorial-complete p { padding: 24px 56px; line-height: 1.6; }
 .unmatched-board-root .tutorial-complete footer, .unmatched-board-root .selection-prefab footer { display: flex; justify-content: center; gap: 12px; }
 .unmatched-board-root .tutorial-complete footer button { min-width: 180px; }
-.unmatched-board-root .tutorial-goals {
-  position: fixed;
-  z-index: 77;
-  right: calc(30.5px * var(--source-ui-scale, 1) + var(--source-ui-inset-x, 0px));
-  top: calc(var(--source-ui-inset-y, 0px) + 260px * var(--source-ui-scale, 1));
-  color: var(--cream, #fff2dc);
-  width: 256.272px;
-  transform: scale(var(--source-ui-scale, 1));
-  transform-origin: top right;
-}
-.unmatched-board-root .tutorial-goals summary {
-  min-height: 40px;
-  padding: 10px 60px 10px 12px;
-  cursor: pointer;
-  background: url('/assets/unmatched/extracted-ui/global/frm_DialogEdgeHeader.png') center / 100% 100% no-repeat;
-  position: relative;
-}
-.unmatched-board-root .tutorial-goals summary::after {
-  content: '';
-  position: absolute;
-  right: 0;
-  top: -14px;
-  width: 66px;
-  height: 66px;
-  background: url('/assets/unmatched/ui-sprites/icon_Settings.png') center / 37% no-repeat,
-    url('/assets/unmatched/ui-sprites/btn_Icon_Up.png') center / contain no-repeat;
-}
-.unmatched-board-root .tutorial-goals summary:hover::after {
-  background-image: url('/assets/unmatched/ui-sprites/icon_Settings.png'), url('/assets/unmatched/ui-sprites/btn_Icon_Over.png');
-}
-.unmatched-board-root .tutorial-goals ul { min-height: 60px; display: flex; flex-wrap: wrap; gap: 4px 20px; padding: 8px 10px 8px 30px; margin: 0; background: #1c1615dc; }
-.unmatched-board-root .tutorial-goals .complete { text-decoration: line-through; }
-
-.unmatched-board-root #tutorial-effects { position: fixed; inset: 0; z-index: 76; pointer-events: none; }
-.unmatched-board-root .tutorial-target { position: fixed; }
+.unmatched-board-root #tutorial-effects { position: absolute; inset: 0; z-index: 76; pointer-events: none; }
+.unmatched-board-root .tutorial-target { position: absolute; }
 .unmatched-board-root .tutorial-hint-box { position: absolute; inset: -5px; border: 12px solid transparent; border-image: url('/assets/unmatched/extracted-ui/tutorial/tutorial_Hint.png') 32 / 12px stretch; pointer-events: none; }
 .unmatched-board-root .tutorial-doinker { position: absolute; width: 111px; height: 120px; left: 50%; bottom: 100%; transform: translateX(-50%); }
 .unmatched-board-root .tutorial-doinker img { position: absolute; width: 100%; height: 100%; inset: 0; }
@@ -2199,6 +2165,7 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
 }
 .unmatched-board-root .maneuver-deck:hover::before, .unmatched-board-root .maneuver-deck:focus-visible::before { opacity: 1; }
 .unmatched-board-root .maneuver-deck:active::after {
+  pointer-events: none;
   content: '';
   position: absolute;
   inset: 4px;
@@ -2440,6 +2407,10 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
 .unmatched-board-root .advanced-fighter-banner strong { font-size: 27px; }
 .unmatched-board-root .advanced-fighter-banner span { font-size: 20px; }
 
+/* 战斗结果比手机提示栏宽，允许内容居中溢出，避免隐式网格列把右侧头像盖住。 */
+.unmatched-board-root .top-messages:has(.combat-results-banner:not(.hidden)) {
+  grid-template-columns: minmax(0, 1fr);
+}
 .unmatched-board-root .combat-results-banner { position: relative; isolation: isolate; padding: 0; gap: 0; background: none; width: min(740px, calc(var(--unmatched-width) * 0.78)); }
 .unmatched-board-root .combat-result-stroke { z-index: -1; position: absolute; inset: 0; width: 100%; height: 100%; }
 .unmatched-board-root .combat-strength-shadow { z-index: -2; position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -2598,15 +2569,7 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
   .unmatched-board-root .tutorial-effect[data-variant="Right"] .tutorial-avatar { right: 32px; }
   .unmatched-board-root .tutorial-effect-content { padding-left: 150px; }
   .unmatched-board-root .tutorial-effect[data-variant="Right"] .tutorial-effect-content { padding-right: 150px; }
-  .unmatched-board-root .tutorial-effect .prefab-dialog-frame, .unmatched-board-root .tutorial-effect .prefab-dialog-shadow { visibility: hidden; }
-  .unmatched-board-root .tutorial-effect .prefab-dialog-skin::before, .unmatched-board-root .tutorial-effect .prefab-dialog-skin::after {
-    content: ''; position: absolute; inset: 0; border: 20px solid transparent; pointer-events: none;
-    border-image: url('/assets/unmatched/ui-sprites/frm_DialogEdge.png') 24 32 / 20px stretch;
-  }
-  .unmatched-board-root .tutorial-effect .prefab-dialog-skin::before { inset: -12px; border-image-source: url('/assets/unmatched/ui-sprites/frm_DialogEdge_Shadow.png'); }
-}
-.unmatched-board-root .playmat-root:has(#combat-clash:not(.hidden)) .tutorial-effect[data-variant="Right"] {
-  top: calc(var(--source-ui-inset-y, 0px) + 210px * var(--source-ui-scale, 1));
+
 }
 @media (prefers-reduced-motion: reduce) {
   .unmatched-board-root .tutorial-doinker .echo { animation: none; }
@@ -2617,7 +2580,7 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
 .unmatched-board-root .combat-timing-bar {
   position: relative; z-index: 2;
   display: flex; align-items: center; justify-content: center; gap: 2px;
-  width: min(650px, 68%); min-height: 24px; color: #b5b5b5;
+  width: min(650px, calc(var(--unmatched-width) * .53)); min-height: 24px; color: #b5b5b5;
   background: rgba(13, 14, 17, .88); border: 1px solid #777; font-size: 12px;
 }
 .unmatched-board-root .combat-timing-item { flex: 1; text-align: center; padding: 3px 4px; }
@@ -2682,7 +2645,7 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
 .unmatched-board-root .source-hand-card { display: none; }
 .unmatched-board-root.phone-prefab .hand-dock {
   left: calc(50% - 100px * var(--source-ui-scale, 1));
-  bottom: calc((30px + var(--source-hand-y, -46px)) * var(--source-ui-scale, 1));
+  bottom: calc((24px + var(--source-hand-y, -46px)) * var(--source-ui-scale, 1));
   width: 0; height: 0;
 }
 .unmatched-board-root.phone-prefab.phone-reference-safe-area .hand-dock {
@@ -2725,37 +2688,82 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
   background: url('/assets/unmatched/ui/cardTemplateBoostBacker.png') center / 100% 100% no-repeat;
 }
 
-/* prompt_TutorialEffect_ClickToContinue-Phone 的 Root 与布局组。 */
-.unmatched-board-root.phone-prefab .tutorial-effect:not([data-variant="Persistent"]):not([data-variant="BottomCenter"]) {
-  top: calc(var(--source-ui-inset-y, 0px) + 107.785px * var(--source-ui-scale));
-  left: 50%; width: 650px; transform: translate(-50%, -50%) scale(var(--source-ui-scale)); transform-origin: center;
+/* 对话底板按参考行数保留高度，译文较长时由正文继续撑开。 */
+.unmatched-board-root .tutorial-effect:is([data-tutorial-key="tutorial.setup5"],[data-tutorial-key="tutorial.turn1.2"],[data-tutorial-key="tutorial.turn1.5"]) { --prompt-lines: 2; }
+.unmatched-board-root .tutorial-effect:is([data-tutorial-key="tutorial.turn1.4"],[data-tutorial-key="tutorial.turn1.7"],[data-tutorial-key="tutorial.turn1.8"],[data-tutorial-key="tutorial.turn1.9"],[data-tutorial-key="tutorial.turn1.11"],[data-tutorial-key="tutorial.turn1.12"]) { --prompt-lines: 3; }
+.unmatched-board-root .tutorial-effect[data-tutorial-key="tutorial.turn1.3"] { --prompt-lines: 4; }
+.unmatched-board-root .playmat-root:has(.tutorial-effect[data-opening]) .combat-active::after { display: none; }
+.unmatched-board-root .playmat-root:has(.tutorial-effect[data-opening]) .fighter-world-hud.bystander { visibility: hidden; }
+.unmatched-board-root .playmat-root:has(.tutorial-effect[data-opening]) .fighter-world-hud.in-combat :is(.fighter-world-title,.fighter-world-range) { visibility: hidden; }
+.unmatched-board-root .playmat-root:has(.tutorial-effect[data-opening]) .maneuver-deck:has(#maneuver-deck:not(.hidden))::before { opacity: 1; filter: drop-shadow(0 0 5px #00d9ff); }
+/* Phone 教程气泡以顶边为锚点。持续提示保留头像，收起继续按钮。 */
+.unmatched-board-root.phone-prefab .playmat-root .tutorial-effect:not([data-variant="BottomCenter"]) {
+  top: calc(54px * var(--source-ui-scale)); left: 50%; width: 650px;
+  transform: translateX(-50%) scale(var(--source-ui-scale)); transform-origin: top center;
 }
-.unmatched-board-root.phone-prefab.phone-reference-safe-area .tutorial-effect:not([data-variant="Persistent"]):not([data-variant="BottomCenter"]) {
+.unmatched-board-root.phone-prefab.phone-reference-safe-area .playmat-root .tutorial-effect:not([data-variant="BottomCenter"]) {
   left: calc(50% + 45px * var(--source-ui-scale));
 }
-.unmatched-board-root.phone-prefab .playmat-root:has(#combat-clash:not(.hidden)) .tutorial-effect[data-variant="Right"] {
-  top: calc(var(--source-ui-inset-y, 0px) + 107.785px * var(--source-ui-scale));
+.unmatched-board-root.phone-prefab .playmat-root .tutorial-effect[data-variant="Persistent"] { top: calc(70px * var(--source-ui-scale)); }
+.unmatched-board-root.phone-prefab .tutorial-effect:not([data-variant="BottomCenter"]) .tutorial-effect-content {
+  box-sizing: border-box; min-height: calc(48px + var(--prompt-lines, 1) * 46px); max-height: none; overflow: visible;
+  display: flex; align-items: center; justify-content: center; padding: 24px 50px 24px 56px;
 }
-.unmatched-board-root.phone-prefab .tutorial-effect:not([data-variant="Persistent"]):not([data-variant="BottomCenter"]) .tutorial-effect-content {
-  min-height: 0; max-height: none; overflow: visible; padding: 22px 60px 22px 46px;
+.unmatched-board-root.phone-prefab .tutorial-effect:not([data-variant="BottomCenter"]) h2 { display: none; }
+.unmatched-board-root.phone-prefab .tutorial-effect:not([data-variant="BottomCenter"]) p {
+  margin: 0; text-wrap: balance; font: 36px/46px 'Recovered Knockout Middleweight','Recovered Noto Sans SC',sans-serif; text-align: center;
 }
-.unmatched-board-root.phone-prefab .tutorial-effect:not([data-variant="Persistent"]):not([data-variant="BottomCenter"]) .tutorial-effect-content h2 { display: none; }
-.unmatched-board-root.phone-prefab .tutorial-effect:not([data-variant="Persistent"]):not([data-variant="BottomCenter"]) .tutorial-effect-content p {
-  margin: 0; font-size: 36px; line-height: 1.2;
-}
-.unmatched-board-root.phone-prefab .tutorial-effect:not([data-variant="Persistent"]):not([data-variant="BottomCenter"]) .tutorial-avatar,
-.unmatched-board-root.phone-prefab .tutorial-effect[data-variant="Right"] .tutorial-avatar {
+.unmatched-board-root.phone-prefab .tutorial-effect:not([data-variant="BottomCenter"]) .tutorial-avatar {
   left: 64px; right: auto; top: calc(50% - 136.4px); transform: translateX(-100%); scale: 1;
 }
-.unmatched-board-root.phone-prefab .tutorial-effect:not([data-variant="Persistent"]):not([data-variant="BottomCenter"]) .prefab-button {
+.unmatched-board-root.phone-prefab .tutorial-effect:not([data-variant="BottomCenter"]) .prefab-button {
   --button-up: url('/assets/unmatched/ui-sprites/btn_Icon_Up-Phone.png');
   position: absolute; left: calc(100% - 35.2px); top: 50%; width: 110px; height: 110px;
-  transform: translateY(-50%); margin: 0;
+  transform: translateY(-50%); margin: 0; isolation: isolate;
 }
-
+.unmatched-board-root.phone-prefab .tutorial-effect .prefab-button::before { z-index: -1; }
+.unmatched-board-root.phone-prefab .tutorial-effect .prefab-button::after {
+  content: ''; position: absolute; inset: 0; background: var(--button-up) center / contain no-repeat; z-index: -1;
+}
+.unmatched-board-root.phone-prefab .playmat-root:has(.tutorial-effect) .maneuver-deck {
+  right: calc(290px * var(--source-ui-scale)); bottom: calc(-78px * var(--source-ui-scale)); width: 176px; height: 244px;
+}
+.unmatched-board-root #maneuver-deck {
+  position: absolute; inset: 0; width: 100%; height: 100%; border: 0; padding: 0; background: transparent; z-index: 1;
+}
+.unmatched-board-root .maneuver-deck:has(#maneuver-deck.hidden) { pointer-events: none; }
+.unmatched-board-root .maneuver-deck:has(#maneuver-deck.hidden)::before { display: none; }
+.unmatched-board-root.phone-prefab .playmat-root:has(.tutorial-effect) :is(.self-hud,.opponent-hud) { z-index: 29; }
+.unmatched-board-root.phone-prefab .playmat-root:has(.tutorial-effect[data-opening]) .opponent-hud .prefab-tracker { display: none; }
+.unmatched-board-root.phone-prefab .playmat-root:has(.tutorial-effect) .advance-hex-btn::after {
+  content: ''; position: absolute; inset: 0; z-index: -1; background: var(--button-up) center / 100% 100% no-repeat;
+}
+.unmatched-board-root.phone-prefab .tutorial-effect .prefab-dialog-shadow { display: none; }
+.unmatched-board-root.phone-prefab .tutorial-effect .prefab-dialog-skin { filter: drop-shadow(2px 5px 3px #0009); }
+.unmatched-board-root.phone-prefab .playmat-root:has(.tutorial-effect) .action-corner { right: 0; bottom: 0; }
+.unmatched-board-root.phone-prefab .playmat-root:has(.tutorial-effect) .advance-bg { visibility: visible; }
+.unmatched-board-root.phone-prefab .playmat-root:has(.tutorial-effect) .advance-hex-btn { bottom: 14px; right: 16px; width: 140px; height: 110px; }
+.unmatched-board-root .playmat-root:has(.tutorial-effect[data-opening]) .stinger-root[data-prefab^="Stinger_YourTurn"],
+.unmatched-board-root .playmat-root:has(.tutorial-effect[data-opening]) .top-messages,
+.unmatched-board-root .playmat-root:has(.tutorial-effect[data-tutorial-key^="tutorial.setup"]) .self-bottom-track { display: none; }
+.unmatched-board-root .playmat-root:has(.tutorial-effect) .space-node.selectable .space-glow { stroke: #00e8ff; stroke-width: 4; animation: none; }
+.unmatched-board-root .tutorial-target[data-hint] .tutorial-arrow-label {
+  top: 50%; left: 100%; bottom: auto; width: max-content; height: 76px; padding: 0 34px;
+  transform: translateY(-50%) scale(var(--source-ui-scale)); transform-origin: left center;
+  font: 46px/1 'Recovered Knockout Middleweight','Recovered Noto Sans SC',sans-serif; white-space: nowrap;
+}
+.unmatched-board-root .tutorial-target[data-hint] .tutorial-arrow-label > span { font-weight: 400; }
+.unmatched-board-root .tutorial-target[data-hint] .tutorial-hint-box { inset: calc(-15px * var(--source-ui-scale)); border-image-width: calc(20px * var(--source-ui-scale)); }
+.unmatched-board-root .tutorial-target:is([data-hint="actiontracker"],[data-hint="maneuver"]) .tutorial-hint-box { display: none; }
+.unmatched-board-root .tutorial-target[data-hint="actiontracker"] .tutorial-doinker { transform: translateX(-50%) scale(var(--source-ui-scale)); transform-origin: bottom center; }
+.unmatched-board-root .tutorial-target[data-hint="maneuver"] .tutorial-arrow-label { top: 0; left: 70%; min-width: 200px; }
+.unmatched-board-root .tutorial-target[data-hint="movementvalue"] .tutorial-arrow-label { left: calc(100% + 24px * var(--source-ui-scale)); }
+.unmatched-board-root .tutorial-target[data-hint="movementvalue"] .tutorial-hint-box { inset-inline: calc(-18px * var(--source-ui-scale)); }
+.unmatched-board-root .tutorial-target[data-hint="character"] .tutorial-arrow-label { top: 28%; }
+.unmatched-board-root .tutorial-target:is([data-hint="attack"],[data-hint="character"],[data-hint="value"]) .tutorial-arrow-label { left: calc(100% + 20px * var(--source-ui-scale)); }
 /* CombatUI_Idle_Phone 的卡区和标题位置覆盖 CombatPanel prefab 的初始值。 */
 .unmatched-board-root.phone-prefab .combat-side-wing {
-  top: calc(50% - 50px * var(--source-ui-scale));
+  top: calc(50% - 59px * var(--source-ui-scale));
   display: block;
   width: 400px;
   height: 400px;
@@ -2783,14 +2791,15 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
   top: 192px;
   width: 324px;
   height: 458px;
+  transform-style: preserve-3d;
 }
 .unmatched-board-root.phone-prefab .combat-side-wing.left .combat-card-slot {
-  left: calc(200px + var(--combat-card-x, 225px));
-  transform: translate(-50%, -50%) rotateY(var(--combat-card-y, -36deg)) rotateZ(calc(-1 * var(--combat-card-z, 4deg)));
+  left: calc(205px + var(--combat-card-x, 225px));
+  transform: translate(-50%, -50%) scaleX(1.18) rotateY(var(--combat-card-y, -36deg)) rotateZ(calc(-1 * var(--combat-card-z, 4deg)));
 }
 .unmatched-board-root.phone-prefab .combat-side-wing.right .combat-card-slot {
-  right: calc(200px - var(--combat-card-x, -225px));
-  transform: translate(50%, -50%) rotateY(var(--combat-card-y, 36deg)) rotateZ(calc(-1 * var(--combat-card-z, -4deg)));
+  right: calc(205px - var(--combat-card-x, -225px));
+  transform: translate(50%, -50%) scaleX(1.18) rotateY(var(--combat-card-y, 36deg)) rotateZ(calc(-1 * var(--combat-card-z, -4deg)));
 }
 .unmatched-board-root.phone-prefab .combat-card-slot .combat-wing-card {
   width: 324px !important;
@@ -2798,15 +2807,16 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
 }
 .unmatched-board-root.phone-prefab .combat-role-label {
   position: absolute;
-  top: 490px;
+  top: 472px;
   width: 400px;
   height: 169px;
   transform: translate(-50%, -50%) rotateY(-36deg) rotateZ(-4deg) scale(1.2);
 }
-.unmatched-board-root.phone-prefab .combat-role-fighter { font-size: 34px; }
-.unmatched-board-root.phone-prefab .combat-role-title { font-size: 22px; }
-.unmatched-board-root.phone-prefab .combat-side-wing.left .combat-role-label { left: calc(282px + 1.2 * var(--combat-title-x, 150px)); }
-.unmatched-board-root.phone-prefab .combat-side-wing.right .combat-role-label { right: calc(282px - 1.2 * var(--combat-title-x, -150px)); transform: translate(50%, -50%) rotateY(36deg) rotateZ(4deg) scale(1.2); }
+.unmatched-board-root.phone-prefab .combat-role-fighter { font-size: 34px; max-width: 100%; line-height: 1.1; overflow-wrap: anywhere; }
+.unmatched-board-root.phone-prefab .combat-role-title { top: 53%; height: 17%; font-size: 22px; line-height: 1; }
+.unmatched-board-root.phone-prefab .combat-role-fighter { top: 29%; height: 23%; font-size: 31px; }
+.unmatched-board-root.phone-prefab .combat-side-wing.left .combat-role-label { left: calc(315px + var(--combat-title-x, 150px)); }
+.unmatched-board-root.phone-prefab .combat-side-wing.right .combat-role-label { right: calc(315px - var(--combat-title-x, -150px)); transform: translate(50%, -50%) rotateY(36deg) rotateZ(4deg) scale(1.2); }
 
 /* 桌面 CombatUI_Idle 保留 prefab 的 ±58 卡区和 ±82 标题位置。 */
 .unmatched-board-root:not(.phone-prefab) .combat-side-wing {
@@ -2864,7 +2874,6 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
 .unmatched-board-root .authoritative-fx-discard { background-image:url('/assets/unmatched/extracted-ui/fx/vfx_GlowEmblem3.png'); }
 .unmatched-board-root .authoritative-fx-combatResolution { background-image:url('/assets/unmatched/extracted-ui/fx/vfx_CircleLines2.png'); }
 .unmatched-board-root .board-stage { filter:drop-shadow(0 0 12px rgba(65,196,230,.22)); }
-.unmatched-board-root .playmat-root:has(.combat-panel:not(.hidden)) .board-stage { filter:brightness(.55); }
 .unmatched-board-root .u-settings-modal { filter:drop-shadow(0 8px 20px #000b); }
 
 .unmatched-board-root .tracker-slot.combat-active { filter:drop-shadow(0 0 8px #fff58d) drop-shadow(0 0 5px #f33); }
@@ -2898,5 +2907,5 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
 
 /* DefenderDragTarget 的拉伸锚点与 (+0, +5) Unity 偏移。 */
 .unmatched-board-root .defender-drag-target {
-  position: absolute; inset: 48px 34px 58px; pointer-events: none;
+  position: absolute; pointer-events: none;
 }

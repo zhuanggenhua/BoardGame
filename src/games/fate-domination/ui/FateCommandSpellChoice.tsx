@@ -1,6 +1,7 @@
 import {useState} from 'react';
-import {X} from 'lucide-react';
-import {ModalBase} from '../../../components/common/overlays/ModalBase';
+import {CardPreview} from '../../../components/common/media/CardPreview';
+import {fateCommandSealPreview} from '../data/identityArtwork';
+import {FateFocusChoiceModal} from './FateFocusChoiceModal';
 import type {UseCommandSpellCommand, FateDominationCore} from '../domain';
 import {FATE_LOCATION_ORDER} from '../domain';
 import {useTranslation} from 'react-i18next';
@@ -18,19 +19,24 @@ export function FateCommandSpellChoice({core,playerId,isLegal,onConfirm,onClose,
  const [effect,setEffect]=useState<UseCommandSpellCommand['payload']['effect']|null>(null);
  const targets=FATE_LOCATION_ORDER.filter(targetLocationId=>isLegal({effect:'move',targetLocationId}));
  const payload=effect ? {effect} : null;
+ const sealPreview=fateCommandSealPreview(core.players[playerId].masterId);
  const optionCopy = {
-  mana: { title: t('ui.commandSpellChoice.manaTitle'), description: t('ui.commandSpellChoice.manaDescription') },
-  battle: { title: t('ui.commandSpellChoice.battleTitle'), description: t('ui.commandSpellChoice.battleDescription') },
-  move: { title: t('ui.commandSpellChoice.moveTitle'), description: t('ui.commandSpellChoice.moveDescription') },
+  mana: `${t('ui.commandSpellChoice.manaTitle')} ${t('ui.commandSpellChoice.manaDescription')}`,
+  battle: `${t('ui.commandSpellChoice.battleTitle')} ${t('ui.commandSpellChoice.battleDescription')}`,
+  move: `${t('ui.commandSpellChoice.moveTitle')} ${t('ui.commandSpellChoice.moveDescription')}`,
  };
- return <ModalBase onClose={onClose} overlayClassName="!bg-black/75">
-  <section data-tutorial-id="fate-seal-choice" className="fd-runtime-seal-choice" role="dialog" aria-modal="true" aria-label={t('ui.commandSpellChoice.dialogLabel')}>
-   <header><div><h2>{t('ui.commandSpellChoice.title')}</h2><p>{t('ui.commandSpellChoice.remaining', { count: core.players[playerId].commandSpells })}</p></div><button type="button" aria-label={t('ui.commandSpellChoice.close')} onClick={onClose}><X size={22}/></button></header>
-   <div className="fd-runtime-seal-options">{OPTIONS.map(effectId=><button key={effectId} type="button" aria-pressed={effect===effectId}
+ const shortLabels = {
+  mana: t('ui.commandSpellChoice.manaShort'),
+  battle: t('ui.commandSpellChoice.battleShort'),
+  move: t('ui.commandSpellChoice.moveShort'),
+ };
+ return <FateFocusChoiceModal title={t('ui.commandSpellChoice.dialogLabel')} tutorialId="fate-seal-choice"
+  className="fd-runtime-seal-choice" optionsClassName="fd-decisions" useModalBase onCancel={onClose}
+  cardNode={sealPreview && <div className="fd-focus-card"><CardPreview previewRef={sealPreview} title={t('ui.commandSpellChoice.title')} style={{width:'100%'}}/></div>}>
+   <>{OPTIONS.map(effectId=><button className="fd-cut" key={effectId} type="button" aria-label={optionCopy[effectId]} aria-pressed={effect===effectId}
     disabled={effectId==='move'?targets.length===0:!isLegal({effect:effectId})} onClick={()=>{if(effectId==='move')onChooseMove();else setEffect(effectId);}}>
-    <strong>{optionCopy[effectId].title}</strong><span>{optionCopy[effectId].description}</span>
-   </button>)}</div>
-   <footer><button type="button" disabled={!payload || !isLegal(payload)} onClick={()=>{if(payload && isLegal(payload))onConfirm(payload);}}>{t('ui.commandSpellChoice.confirm')}</button></footer>
-  </section>
- </ModalBase>;
+    {shortLabels[effectId]}
+   </button>)}</>
+   <button type="button" className="fd-cut is-primary" disabled={!payload || !isLegal(payload)} onClick={()=>{if(payload && isLegal(payload))onConfirm(payload);}}>{t('ui.commandSpellChoice.confirm')}</button>
+ </FateFocusChoiceModal>;
 }
