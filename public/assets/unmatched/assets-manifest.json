@@ -33514,8 +33514,8 @@
     "ui-sprites/compressed/avatar_HUD_Phone_Alice": {
       "variants": {
         "webp": {
-          "sha256": "6d4f9e8f13519eb045710fe5eb7ed5b08d5861f2e6dcd6c0ae97af1ec077222d",
-          "bytes": 14530,
+          "sha256": "cb3cc135b0f6b436d87be9b445f765c2626fcf75f8e15f0e2de025c0b02a45e0",
+          "bytes": 14782,
           "mime": "image/webp"
         }
       }
@@ -33523,8 +33523,8 @@
     "ui-sprites/compressed/avatar_HUD_Phone_Beowulf": {
       "variants": {
         "webp": {
-          "sha256": "5590eb9a3f4c0bb4f924ea279d3ade6686ef5316f466ca1e2599047fe123f3e5",
-          "bytes": 14528,
+          "sha256": "f68d23a545d802881e615b237141bd24f35e005bf5de5435ff99013a2d1c7a65",
+          "bytes": 14780,
           "mime": "image/webp"
         }
       }
@@ -33532,8 +33532,8 @@
     "ui-sprites/compressed/avatar_HUD_Phone_BigFoot": {
       "variants": {
         "webp": {
-          "sha256": "b7f1bd0fdd743042745c450b26b5e34d7fc64326945e3125b802b47d24420ae9",
-          "bytes": 15496,
+          "sha256": "b6ece4f1a7b17e17859d10cf6dcdb6229650f9bb439afcbfb48ee6148feb7a1c",
+          "bytes": 15748,
           "mime": "image/webp"
         }
       }
@@ -33541,8 +33541,8 @@
     "ui-sprites/compressed/avatar_HUD_Phone_BruceLee": {
       "variants": {
         "webp": {
-          "sha256": "29828e0c067f081be84ce7d416cba0287c9d32e585c8425acfa6885eae1473a1",
-          "bytes": 15954,
+          "sha256": "2c253734b7ec4147137caab329e67f2bb08fee6dc6adf48fe35bcafcc4051e92",
+          "bytes": 16206,
           "mime": "image/webp"
         }
       }
@@ -33550,8 +33550,8 @@
     "ui-sprites/compressed/avatar_HUD_Phone_Dracula": {
       "variants": {
         "webp": {
-          "sha256": "4657964482e74ee0abbf486e4220f29d3228a9797c81be3e3f11ea55eb404dc4",
-          "bytes": 15492,
+          "sha256": "c87d5b0d04a479a732d141515a0b3864fafc4e387e98ea2691ba67a16d82f990",
+          "bytes": 15744,
           "mime": "image/webp"
         }
       }
@@ -33559,8 +33559,8 @@
     "ui-sprites/compressed/avatar_HUD_Phone_InvisibleMan": {
       "variants": {
         "webp": {
-          "sha256": "5ce1d1e6d041fb114b20bce5c46ba70b0e0e703061f25ec96c2ffac0f7531415",
-          "bytes": 17380,
+          "sha256": "528e87f318cbe603b4881fa72bbca9ccbc8e328fcac3cd7e1b8d7a5854fd2842",
+          "bytes": 17632,
           "mime": "image/webp"
         }
       }
@@ -33568,8 +33568,8 @@
     "ui-sprites/compressed/avatar_HUD_Phone_JekyllAndHyde": {
       "variants": {
         "webp": {
-          "sha256": "869eab99162a42cedf3529751d078e25153f2395ddc0ddd2c3b9aad93c450b81",
-          "bytes": 18252,
+          "sha256": "3f4fae2f8789800d6f97be49773fa4b38457b4b7082ef02d18b58855ac1df618",
+          "bytes": 18504,
           "mime": "image/webp"
         }
       }
@@ -33577,8 +33577,8 @@
     "ui-sprites/compressed/avatar_HUD_Phone_KingArthur": {
       "variants": {
         "webp": {
-          "sha256": "ecc33e9d28451335c2d983b2501d9a7f48e8b6505b57444fc4add710444ace5a",
-          "bytes": 16610,
+          "sha256": "aadb4b177af0184a921c2c9f14d73b03ef6db28299b17166808f7e2fb75c086c",
+          "bytes": 16862,
           "mime": "image/webp"
         }
       }
@@ -33586,8 +33586,8 @@
     "ui-sprites/compressed/avatar_HUD_Phone_LittleRed": {
       "variants": {
         "webp": {
-          "sha256": "4f37005b9de4bde71d35f231fcd728f0b5c36253e77c8262c6e29db71f49ea3e",
-          "bytes": 13508,
+          "sha256": "12d5b5a0aa486a83abd856e7c110b1c96311c25c084d132849b071252e29d8a5",
+          "bytes": 13760,
           "mime": "image/webp"
         }
       }
@@ -33595,8 +33595,8 @@
     "ui-sprites/compressed/avatar_HUD_Phone_Medusa": {
       "variants": {
         "webp": {
-          "sha256": "2469f19294ccf3982f3dc9fb9a40b533e168695df1c074f9b52bff8e29d5cafd",
-          "bytes": 15876,
+          "sha256": "ebdd53e0f04a811e11ec64d148fd45ff40a6b82da299365193c5453e47003bbd",
+          "bytes": 16128,
           "mime": "image/webp"
         }
       }
@@ -33604,8 +33604,8 @@
     "ui-sprites/compressed/avatar_HUD_Phone_MuhammadAli": {
       "variants": {
         "webp": {
-          "sha256": "2eb58ec00ccf87a8134f0b368ffe1697361af0728b24b51210c510b13666cbbe",
-          "bytes": 12820,
+          "sha256": "b722b9d5b9cfc1b597b1616e6c90f9bea4565dc261750d81a1e0c18aec3ed19f",
+          "bytes": 13072,
           "mime": "image/webp"
         }
       }
@@ -33613,8 +33613,8 @@
     "ui-sprites/compressed/avatar_HUD_Phone_RobinHood": {
       "variants": {
         "webp": {
-          "sha256": "cb2a6b1d99a9e39f659f3c6b444c4ffa0a346550559fc5d2c14e5e2a1bb995e1",
-          "bytes": 15972,
+          "sha256": "7fa2eebb0d9f7c14e863f9018ef014e75e07cc9c7e0b5fecd5f143a6dda7d463",
+          "bytes": 16224,
           "mime": "image/webp"
         }
       }
@@ -33622,8 +33622,8 @@
     "ui-sprites/compressed/avatar_HUD_Phone_SherlockHolmes": {
       "variants": {
         "webp": {
-          "sha256": "ccf266fce9c56367a9b2acc4b006692a105663fc57399f01d0654362dc625b6e",
-          "bytes": 16794,
+          "sha256": "da2868dc83d35d87946972f2ed619431365639eaa27b983626f85b72dd4f79a2",
+          "bytes": 17046,
           "mime": "image/webp"
         }
       }
@@ -33631,8 +33631,8 @@
     "ui-sprites/compressed/avatar_HUD_Phone_Sinbad": {
       "variants": {
         "webp": {
-          "sha256": "2c9ff7baf077a22da533b1c603332ed2463e443f5817320d15138bd8f2e06bf0",
-          "bytes": 17112,
+          "sha256": "a012a201a1df2bc2bc53b2e3b5f9196b53076ba0e82cc0f703e3e6cc36db6cbb",
+          "bytes": 17364,
           "mime": "image/webp"
         }
       }
@@ -34837,8 +34837,8 @@
     "ui-sprites/compressed/frm_defenderBox": {
       "variants": {
         "webp": {
-          "sha256": "e631d59f71a5fa3035fefa73e9310dbb211b9451ee13bd97d1ad63024dd91770",
-          "bytes": 164826,
+          "sha256": "24e1fe9c8494fe29ba4d183c70d6bcd6c9fd242784b0e5e2bf144cf033917d05",
+          "bytes": 165096,
           "mime": "image/webp"
         }
       }
@@ -34981,8 +34981,8 @@
     "ui-sprites/compressed/frm_HeroBanner_End_Alice": {
       "variants": {
         "webp": {
-          "sha256": "b2b51f3663844078ad2a02d20fcb0ff5a40a283d7483fca25ce7b70bea4c11b4",
-          "bytes": 4100,
+          "sha256": "44064669022bd646dbd006a5f02839d57b6d47b92a1e9e590bea7010a69cd72a",
+          "bytes": 4370,
           "mime": "image/webp"
         }
       }
@@ -34990,8 +34990,8 @@
     "ui-sprites/compressed/frm_HeroBanner_End_Beowulf": {
       "variants": {
         "webp": {
-          "sha256": "f5835aa4d3de8d92524c9d4fd114bde8a97f3d440eaaf91fbb69365e6e7f4734",
-          "bytes": 3950,
+          "sha256": "89ceb0669adc171b25766351d490abe6d1208f0484f3dfd970d17a4ed8de1ce5",
+          "bytes": 4220,
           "mime": "image/webp"
         }
       }
@@ -34999,8 +34999,8 @@
     "ui-sprites/compressed/frm_HeroBanner_End_Bigfoot": {
       "variants": {
         "webp": {
-          "sha256": "4e5118f6492a41d6f80b9705f3386c4d35ea68362238fc4a57b39f2cad9ed2bf",
-          "bytes": 3910,
+          "sha256": "388d14cfa5a94d55669908b5fdb94a752ed66b8eb6ba5c9ecfb4b84803d1728f",
+          "bytes": 4180,
           "mime": "image/webp"
         }
       }
@@ -35008,8 +35008,8 @@
     "ui-sprites/compressed/frm_HeroBanner_End_BruceLee": {
       "variants": {
         "webp": {
-          "sha256": "5dcc40052a23b19200b581ee18e0aa4c3eca92e9e4a4f1022295e7e560f1ebf0",
-          "bytes": 4280,
+          "sha256": "0f6b6928bbfa93e3dd1c9a01afe34aee637c6755cb58699797daaf48e229f037",
+          "bytes": 4550,
           "mime": "image/webp"
         }
       }
@@ -35017,8 +35017,8 @@
     "ui-sprites/compressed/frm_HeroBanner_End_Dracula": {
       "variants": {
         "webp": {
-          "sha256": "fc73cd4de64f38b36b7268bf9ff71c8d28e018fa8c5d41e6fe9198fe614aeff3",
-          "bytes": 3970,
+          "sha256": "34bcf0766ff12efd51756f675b44bd03fb16636e1b09268211f683565f5d2adf",
+          "bytes": 4240,
           "mime": "image/webp"
         }
       }
@@ -35026,8 +35026,8 @@
     "ui-sprites/compressed/frm_HeroBanner_End_InvisibleMan": {
       "variants": {
         "webp": {
-          "sha256": "8e0d368b96b037dc48f8ccae62f004927c941b9e623e6894c9665d440ccb959f",
-          "bytes": 3794,
+          "sha256": "684c431cea2b9ca7644302f06d3bec37a2a9fb7fc4617a45fd73d23ad405d296",
+          "bytes": 4064,
           "mime": "image/webp"
         }
       }
@@ -35035,8 +35035,8 @@
     "ui-sprites/compressed/frm_HeroBanner_End_JekyllAndHyde": {
       "variants": {
         "webp": {
-          "sha256": "375ecef3243bb90589f437b40c7530a5ee80ef53f45afdbd9291862749c976bb",
-          "bytes": 3552,
+          "sha256": "b95efd03619db883731ed4e5c7c991b21f0fc581e4a6aabb733347168389222d",
+          "bytes": 3822,
           "mime": "image/webp"
         }
       }
@@ -35044,8 +35044,8 @@
     "ui-sprites/compressed/frm_HeroBanner_End_KingArthur": {
       "variants": {
         "webp": {
-          "sha256": "0b09de6caad811312d339f2afa952d7a359b8dcf48e175ca98dcc264e2958b20",
-          "bytes": 3926,
+          "sha256": "4b60ec8e99ccdb9d554e4d545e602a8c71e04815d86ad0d19e940507fb7d4694",
+          "bytes": 4196,
           "mime": "image/webp"
         }
       }
@@ -35053,8 +35053,8 @@
     "ui-sprites/compressed/frm_HeroBanner_End_LittleRed": {
       "variants": {
         "webp": {
-          "sha256": "adfa5a56186e10f72043fc57edb18e6e119b8ec1203a514a2284c6499bbcf7e8",
-          "bytes": 4236,
+          "sha256": "7c759660d9d987ee5b28545fc9aa69add37318f2ed5528b786730e8cf0d68301",
+          "bytes": 4506,
           "mime": "image/webp"
         }
       }
@@ -35062,8 +35062,8 @@
     "ui-sprites/compressed/frm_HeroBanner_End_Medusa": {
       "variants": {
         "webp": {
-          "sha256": "d7871843660cb22120f0df7d5d96b879aa8f1291a0882cbd54d575f32f76ef28",
-          "bytes": 4020,
+          "sha256": "ab28f36a8e517a8d61c00e077595dbc159166bc59075be8f327b448c557b3f1a",
+          "bytes": 4290,
           "mime": "image/webp"
         }
       }
@@ -35071,8 +35071,8 @@
     "ui-sprites/compressed/frm_HeroBanner_End_MuhammadAli": {
       "variants": {
         "webp": {
-          "sha256": "9350ebdbe8c268a5589ca12d8c70fce1b171b633e158d6b2e07d4301210b203d",
-          "bytes": 4002,
+          "sha256": "34fbdab7a3db94121d3280f8b0a7a62baec534d7aa0bd85f7daa887c320cab0e",
+          "bytes": 4272,
           "mime": "image/webp"
         }
       }
@@ -35080,8 +35080,8 @@
     "ui-sprites/compressed/frm_HeroBanner_End_RobinHood": {
       "variants": {
         "webp": {
-          "sha256": "67c63ba03f1c10e26eeb7d3a3acae1b485e8f8e5ddf17d5a7fada7b2940c8bcc",
-          "bytes": 4038,
+          "sha256": "3caee3902c35d7069b357f4f76942e1ac10d07b045a0c8f1ad6647a713002215",
+          "bytes": 4308,
           "mime": "image/webp"
         }
       }
@@ -35089,8 +35089,8 @@
     "ui-sprites/compressed/frm_HeroBanner_End_SherlockHolmes": {
       "variants": {
         "webp": {
-          "sha256": "dd4bd58267bfda5600efe8201dfb3668253d5ed91ef5f69ccda67aa9a88993b9",
-          "bytes": 4282,
+          "sha256": "25779cee412157d5aa2ec83eec87e7d3c6b93aeb1fc3c98d173ae8fc83084775",
+          "bytes": 4552,
           "mime": "image/webp"
         }
       }
@@ -35098,8 +35098,8 @@
     "ui-sprites/compressed/frm_HeroBanner_End_Sinbad": {
       "variants": {
         "webp": {
-          "sha256": "f90f6dceac2e8678d5a57ad4ea1b7cf71f5b489a88f81f17ad08fca8ca10ff37",
-          "bytes": 4346,
+          "sha256": "d49ad48d5c65226ebedaa3b5c10513a9bc897bfe06c8e116ee4e7cedcceb2cb1",
+          "bytes": 4616,
           "mime": "image/webp"
         }
       }
@@ -35188,8 +35188,8 @@
     "ui-sprites/compressed/frm_HeroBanner_Range": {
       "variants": {
         "webp": {
-          "sha256": "7956690774c88d49f105aa4ef2213c7b8199d2ab43733e936e1fdae3a283e5d4",
-          "bytes": 1046,
+          "sha256": "c3c7c6650115396e2698f4f09525f6ec2ce7effd42f76e18b17700451ddc3384",
+          "bytes": 1316,
           "mime": "image/webp"
         }
       }
@@ -35269,8 +35269,8 @@
     "ui-sprites/compressed/frm_HeroBanner_Tile_Alice": {
       "variants": {
         "webp": {
-          "sha256": "280e4571d3c2603d42e221a799901702fefb9096cb546e02df3aeb752de09574",
-          "bytes": 5816,
+          "sha256": "2f08835d4fb16da33edea5aee2169f56583f8c0500869174da6d77bd9bf5567a",
+          "bytes": 6086,
           "mime": "image/webp"
         }
       }
@@ -35278,8 +35278,8 @@
     "ui-sprites/compressed/frm_HeroBanner_Tile_Beowulf": {
       "variants": {
         "webp": {
-          "sha256": "0c7de25380939e4223e745721a4433f733f0dbb2bc23f776c100d59460c39358",
-          "bytes": 6012,
+          "sha256": "6c49e8e65365c165448f70b9e2a9dd13c2e5c335b6a0b08f48f4c0bc8bd51c45",
+          "bytes": 6282,
           "mime": "image/webp"
         }
       }
@@ -35287,8 +35287,8 @@
     "ui-sprites/compressed/frm_HeroBanner_Tile_Bigfoot": {
       "variants": {
         "webp": {
-          "sha256": "d2c847c077688a38b9be9cb9b21307a1e883226f71369ce511521ca19b759868",
-          "bytes": 4552,
+          "sha256": "dc0c203c377435566f13b5bdfea080021fdf8f4a8b4cbb00bac3bc4cc7d6c794",
+          "bytes": 4822,
           "mime": "image/webp"
         }
       }
@@ -35296,8 +35296,8 @@
     "ui-sprites/compressed/frm_HeroBanner_Tile_BruceLee": {
       "variants": {
         "webp": {
-          "sha256": "d73b15ddce237a27be49acb7993bca8bb84055f0268f4395e66e8abeacddb743",
-          "bytes": 6854,
+          "sha256": "3ae5b0f9ad48cf2b8ab1b1537477a333d15cc145bf3e338de691a3582f27724b",
+          "bytes": 7124,
           "mime": "image/webp"
         }
       }
@@ -35305,8 +35305,8 @@
     "ui-sprites/compressed/frm_HeroBanner_Tile_Dracula": {
       "variants": {
         "webp": {
-          "sha256": "57df6f82850a78880666a7d857d84a8b798638732fdc2ee8c052e72cd134786c",
-          "bytes": 4594,
+          "sha256": "bd5b25d0c4d425d767895876c434494b9c1a706fa77b04500bab2ab10107d754",
+          "bytes": 4864,
           "mime": "image/webp"
         }
       }
@@ -35314,8 +35314,8 @@
     "ui-sprites/compressed/frm_HeroBanner_Tile_InvisibleMan": {
       "variants": {
         "webp": {
-          "sha256": "c465e09b35fbec1b143b76cdd4afd4e619dbfa69c9ae161d4ad2aeb301783136",
-          "bytes": 5140,
+          "sha256": "5cc1a4ee25e687af44dd0c9504d31c47482c5a87d8f84e6fe75b5f4d53603211",
+          "bytes": 5410,
           "mime": "image/webp"
         }
       }
@@ -35323,8 +35323,8 @@
     "ui-sprites/compressed/frm_HeroBanner_Tile_JekyllAndHyde": {
       "variants": {
         "webp": {
-          "sha256": "9ae03528f8a6c4d561fb2c2146a43a22cf023435785edb4fee9df7e0415d61fc",
-          "bytes": 4488,
+          "sha256": "f902d4459204bc98c03159963bdd278445eaeb3b4c4b9f4f3157807b2a62e63b",
+          "bytes": 4758,
           "mime": "image/webp"
         }
       }
@@ -35332,8 +35332,8 @@
     "ui-sprites/compressed/frm_HeroBanner_Tile_KingArthur": {
       "variants": {
         "webp": {
-          "sha256": "60ed51e07d2e32ae6a6ac9e81e8e9cd87cf9bcc0bfea5b012c944e3e3d03f6ce",
-          "bytes": 5424,
+          "sha256": "0bb7527a82b185e2dbe5dd2e6099c82ae2aa445c5880a3a79dd83ca6719c6276",
+          "bytes": 5694,
           "mime": "image/webp"
         }
       }
@@ -35341,8 +35341,8 @@
     "ui-sprites/compressed/frm_HeroBanner_Tile_LittleRed": {
       "variants": {
         "webp": {
-          "sha256": "d663f5bfe38beb83c21adb724f9401a34f66b3ae6196706ed4967449e06b63a6",
-          "bytes": 5082,
+          "sha256": "f1b58e3a8f0985d8b93b142fa20de8ed0c66838437361ae60504e3390db54855",
+          "bytes": 5352,
           "mime": "image/webp"
         }
       }
@@ -35350,8 +35350,8 @@
     "ui-sprites/compressed/frm_HeroBanner_Tile_Medusa": {
       "variants": {
         "webp": {
-          "sha256": "17c44dc9b455d41efbac6feb8ec4d6455cec802240ebd2670628a33bc9f1e6bf",
-          "bytes": 5242,
+          "sha256": "90fec235fd47b78fd2d1b99437fc320fbe7906c0e51b8fba00cd8e61d87d660f",
+          "bytes": 5512,
           "mime": "image/webp"
         }
       }
@@ -35359,8 +35359,8 @@
     "ui-sprites/compressed/frm_HeroBanner_Tile_MuhammadAli": {
       "variants": {
         "webp": {
-          "sha256": "f5f6f3d224ec2807173d9da20d2aa2e56e94462ed7420943b0f74e1a57e98959",
-          "bytes": 5272,
+          "sha256": "5c7431767e08664eb0fef2e6beaadac0adea3a008266890261ea51661360b52f",
+          "bytes": 5542,
           "mime": "image/webp"
         }
       }
@@ -35368,8 +35368,8 @@
     "ui-sprites/compressed/frm_HeroBanner_Tile_RobinHood": {
       "variants": {
         "webp": {
-          "sha256": "cdb889ae2a035772f94109b27c17c38e3f1d0e968a453e6a21052d5bc3f50d7d",
-          "bytes": 4822,
+          "sha256": "773a05ab5f41f21f5fc6f34ad939901e1ee1ed02c61a72ee711d2a8c3333ba41",
+          "bytes": 5092,
           "mime": "image/webp"
         }
       }
@@ -35377,8 +35377,8 @@
     "ui-sprites/compressed/frm_HeroBanner_Tile_SherlockHolmes": {
       "variants": {
         "webp": {
-          "sha256": "e8b8f9ee8df71d9811824dfccff7f7e904846f401bc60f958d4817e6acd07c40",
-          "bytes": 6168,
+          "sha256": "f978c53b291d8c8cbb932d8e061c4ea03021d04416f94e587ebae99573ca252f",
+          "bytes": 6438,
           "mime": "image/webp"
         }
       }
@@ -35386,8 +35386,8 @@
     "ui-sprites/compressed/frm_HeroBanner_Tile_Sinbad": {
       "variants": {
         "webp": {
-          "sha256": "8768288d6db01bfb7f0d5bab3ccdd92323c608665fd95aca5dc008bbe1d8ce13",
-          "bytes": 6186,
+          "sha256": "9e0c4b79eee43837e0f43b7b000521788ea5dc140b38a510346f097384636340",
+          "bytes": 6456,
           "mime": "image/webp"
         }
       }
@@ -35404,8 +35404,8 @@
     "ui-sprites/compressed/frm_HeroBannerHeart_Alice": {
       "variants": {
         "webp": {
-          "sha256": "37c6a0e6a094bc9db368249e96f8128b129faa59fa2eaf149c6190f64dcec435",
-          "bytes": 6282,
+          "sha256": "d260edeb883d3e0169dabeab2e6d568d2ee34eda4cef009d8221210df8c105ac",
+          "bytes": 6552,
           "mime": "image/webp"
         }
       }
@@ -35413,8 +35413,8 @@
     "ui-sprites/compressed/frm_HeroBannerHeart_Beowulf": {
       "variants": {
         "webp": {
-          "sha256": "a235e1afcf5c1ce53a54b20626afec04a5ab0173fc29d31d29c2e25101a16232",
-          "bytes": 6030,
+          "sha256": "96ea2e22b26d88f06db6043bc7fe386a77694f543a326d5d912b374ab849eb48",
+          "bytes": 6300,
           "mime": "image/webp"
         }
       }
@@ -35422,8 +35422,8 @@
     "ui-sprites/compressed/frm_HeroBannerHeart_Bigfoot": {
       "variants": {
         "webp": {
-          "sha256": "c873c9e2a7da7f2f344ae4a10cae145def1f989d0000b8377a37c6534ed1b0f4",
-          "bytes": 6046,
+          "sha256": "d21e23b273eb97aa74876091e78b59c58db96e419da791bcea59dd7788f7ccf6",
+          "bytes": 6316,
           "mime": "image/webp"
         }
       }
@@ -35431,8 +35431,8 @@
     "ui-sprites/compressed/frm_HeroBannerHeart_BruceLee": {
       "variants": {
         "webp": {
-          "sha256": "3fbff01ca6a5b51b2790e8fe9e56a7e085bd0f76c21326504b2889d4952360a5",
-          "bytes": 6152,
+          "sha256": "18d5b0b86c57d5fea902a54e15e3dd3c644ae65c8a73df5ff6e352089f47698f",
+          "bytes": 6422,
           "mime": "image/webp"
         }
       }
@@ -35440,8 +35440,8 @@
     "ui-sprites/compressed/frm_HeroBannerHeart_Dracula": {
       "variants": {
         "webp": {
-          "sha256": "8c543ab1faa7cbf8ea8e4f3ab022e59ddbad0cf98413ce5d9c3bd4b38972dd3e",
-          "bytes": 5352,
+          "sha256": "0ba18ed2f06a218bfffddf8f9860c1c2037dd55fe71be41c1126cdaf41dd9514",
+          "bytes": 5622,
           "mime": "image/webp"
         }
       }
@@ -35449,8 +35449,8 @@
     "ui-sprites/compressed/frm_HeroBannerHeart_InvisibleMan": {
       "variants": {
         "webp": {
-          "sha256": "bbeb780b5f9cabeaeb334fd9ca0ecf8faf4109855938801f7988798671e3e1ef",
-          "bytes": 5972,
+          "sha256": "40efa52e9912d5cb57041bff79a161e1746e50636c7a48cbd597165570c2886d",
+          "bytes": 6242,
           "mime": "image/webp"
         }
       }
@@ -35458,8 +35458,8 @@
     "ui-sprites/compressed/frm_HeroBannerHeart_JekyllAndHyde": {
       "variants": {
         "webp": {
-          "sha256": "bda896f40459e2e34129e43902f2c2f6f185f542c1c268ca8b70461ddc7685d7",
-          "bytes": 6846,
+          "sha256": "21c1f696e7d86bd6fe11fc3c101e49508b109a828e538c33f651d08a213bdb3f",
+          "bytes": 7116,
           "mime": "image/webp"
         }
       }
@@ -35467,8 +35467,8 @@
     "ui-sprites/compressed/frm_HeroBannerHeart_KingArthur": {
       "variants": {
         "webp": {
-          "sha256": "d43eebded8f48198fe3fd7970155179cab88f333bdbdaff004cc21f940064991",
-          "bytes": 6130,
+          "sha256": "1e91288414791a076a50cabcf4c6afa09515d0f811025bc516169683394970e3",
+          "bytes": 6400,
           "mime": "image/webp"
         }
       }
@@ -35476,8 +35476,8 @@
     "ui-sprites/compressed/frm_HeroBannerHeart_LittleRed": {
       "variants": {
         "webp": {
-          "sha256": "806071110fe87d98efc25082aa10b4764e05b30bbfb381ce7b2358b826ecba0b",
-          "bytes": 6360,
+          "sha256": "caaa6314753548aba32c7d96c545ca5aaba524edef5444c568886098d3f3d414",
+          "bytes": 6630,
           "mime": "image/webp"
         }
       }
@@ -35485,8 +35485,8 @@
     "ui-sprites/compressed/frm_HeroBannerHeart_Medusa": {
       "variants": {
         "webp": {
-          "sha256": "f87b09efe11702b4f0d3383c9970535712d09644064ad74c804619fb3ad13edb",
-          "bytes": 6258,
+          "sha256": "a2ed199009be1f6300d96a988cddd80898d11fae3804e5e26001fc04fd55bf8e",
+          "bytes": 6528,
           "mime": "image/webp"
         }
       }
@@ -35494,8 +35494,8 @@
     "ui-sprites/compressed/frm_HeroBannerHeart_MuhammadAli": {
       "variants": {
         "webp": {
-          "sha256": "daae75fcd1a8b6a441a54ceacbc14b9f59ad19ac68fc6be61667fc4c697c5455",
-          "bytes": 5896,
+          "sha256": "dbca457d3180f5e0b0cc11ef86d101b4bfd3372ff2b21a9972a4dc4fe3a721e3",
+          "bytes": 6166,
           "mime": "image/webp"
         }
       }
@@ -35503,8 +35503,8 @@
     "ui-sprites/compressed/frm_HeroBannerHeart_RobinHood": {
       "variants": {
         "webp": {
-          "sha256": "892965b869a250accac0f051eaa8f536143942382bcc0cc062d238e66a882713",
-          "bytes": 6116,
+          "sha256": "306d0b0e40d9cd91d681b9bfd9e8ea6f1b1045d2e027c57ce0956954e2325aa1",
+          "bytes": 6386,
           "mime": "image/webp"
         }
       }
@@ -35512,8 +35512,8 @@
     "ui-sprites/compressed/frm_HeroBannerHeart_SherlockHolmes": {
       "variants": {
         "webp": {
-          "sha256": "75f3bd21f273abc7b08aeccdc2e5ac46a55dc5d85d3679d020b68baabdfb4c79",
-          "bytes": 6140,
+          "sha256": "fb44e579e594e72316f1d83815e4d6e4732c2083f676304b7818bcf0554e0523",
+          "bytes": 6410,
           "mime": "image/webp"
         }
       }
@@ -35521,8 +35521,8 @@
     "ui-sprites/compressed/frm_HeroBannerHeart_Sinbad": {
       "variants": {
         "webp": {
-          "sha256": "b4d1fef357dd0563b6044a8a9a9da1e902695944c40770ed10fddaec1ce2dfb6",
-          "bytes": 6282,
+          "sha256": "dd103ffd51d50f9adb9da69904563473ba1c893301ff26f4edf4f2c76e367aae",
+          "bytes": 6552,
           "mime": "image/webp"
         }
       }
@@ -36358,8 +36358,8 @@
     "ui-sprites/compressed/Melee": {
       "variants": {
         "webp": {
-          "sha256": "9d1bcc381744a49311507ac939b68427f67e7e0c4665a6d450bbb12307a6dc3f",
-          "bytes": 1308,
+          "sha256": "515f0247aeefb2b53e8be37e979b4a5530cfcc0dabd203970586904906526387",
+          "bytes": 1578,
           "mime": "image/webp"
         }
       }
@@ -36619,8 +36619,8 @@
     "ui-sprites/compressed/playerHUD_Backer_Phone_BruceLee": {
       "variants": {
         "webp": {
-          "sha256": "dc45accf0529e6c82eb821ea3ef59679187121d7c867acc48d157936599ebc81",
-          "bytes": 5760,
+          "sha256": "1aae5ba0b80736eb6674b038218600239fda51452ed364a232c7c49922e7d707",
+          "bytes": 6012,
           "mime": "image/webp"
         }
       }
@@ -36673,8 +36673,8 @@
     "ui-sprites/compressed/playerHUD_Backer_Phone_Medusa": {
       "variants": {
         "webp": {
-          "sha256": "afdd8c4a22f67f22e69020760d97edc86db906271161a4d5a49aa3ed185e6c24",
-          "bytes": 3890,
+          "sha256": "64bb620589c9b9fb85d7621204893b22981e66164cdd525ca94945ba48c0ad7d",
+          "bytes": 4142,
           "mime": "image/webp"
         }
       }
@@ -37024,8 +37024,8 @@
     "ui-sprites/compressed/playerHUD_Health_Black": {
       "variants": {
         "webp": {
-          "sha256": "f74b8ab9f5e60bc6bc5b6e1659db124aedf737b707eb67bc01115e04c59e2416",
-          "bytes": 2840,
+          "sha256": "7a6281fc7656780ff6c6449e1d819d88235ff9452b6f22650edfc50b5a1063bb",
+          "bytes": 3110,
           "mime": "image/webp"
         }
       }
@@ -37033,8 +37033,8 @@
     "ui-sprites/compressed/playerHUD_Health_White": {
       "variants": {
         "webp": {
-          "sha256": "2fcd85aa15cafd3db91a1a92fa30650ea1af8b222955961fca054c8b4e61bdaf",
-          "bytes": 3304,
+          "sha256": "9c55feee13d8a05eda46d310b9db595e16029d2267f71613a647e38f585b20f1",
+          "bytes": 3574,
           "mime": "image/webp"
         }
       }
@@ -37501,8 +37501,8 @@
     "ui-sprites/compressed/Ranged": {
       "variants": {
         "webp": {
-          "sha256": "52c295c6c98fd513f99645835c235e3bc3a4b08d3e14d787e0f1cedae80f1691",
-          "bytes": 1346,
+          "sha256": "25bc27c98c2de69d890d51ee413151558dc729318242ab007e1102b49d544a70",
+          "bytes": 1616,
           "mime": "image/webp"
         }
       }
@@ -40795,8 +40795,8 @@
     "ui/compressed/cardTemplateBaseFrame2": {
       "variants": {
         "webp": {
-          "sha256": "b07b2093653740cd76baef0c7e65f1fd60116573ee8abaa4cc720c41c3268c36",
-          "bytes": 1216,
+          "sha256": "7d3564cb75cf5ffcfbc67524d0cdd36d1d3f31b2ad8e5e26226bef8d59d8081e",
+          "bytes": 1486,
           "mime": "image/webp"
         }
       }
@@ -40822,8 +40822,8 @@
     "ui/compressed/cardTemplateBaseFrameName": {
       "variants": {
         "webp": {
-          "sha256": "fe815581222a9f03e7fa1b53ddd8650272bf46b79f3aa8cadae5f3af535168a9",
-          "bytes": 1608,
+          "sha256": "b17058119aa268f9b677e5d20337afcac1dcf222d5990764f51906d5dd0952ee",
+          "bytes": 1878,
           "mime": "image/webp"
         }
       }
@@ -40840,8 +40840,8 @@
     "ui/compressed/cardTemplateBoostBacker": {
       "variants": {
         "webp": {
-          "sha256": "ef51bb553d97c5b49ec9bab52e9836c64ea7be11bb36fa0461fdb573fba5fc4a",
-          "bytes": 1420,
+          "sha256": "a0e0b95473769723f704ba6f0ca36a08ff57f308f815f163386b0e0a5fba8016",
+          "bytes": 1690,
           "mime": "image/webp"
         }
       }
