@@ -1,4 +1,6 @@
 import { createTeamPlayerHud } from './team-player-hud.mjs';
+import { createPlaymatLoading } from './playmat-loading.mjs';
+import { waitForLiveFighters } from './live-fighter.mjs';
 import teamHudStyles from './team-player-hud.css?raw';
 import { createHudMaterials } from './hud-materials.mjs';
 import worldBoards from '../data/board-world-spaces.json';
@@ -65,6 +67,7 @@ style.textContent = resolveUnmatchedImages(baseStyles + '\n' + frontendStyles + 
   .replace('/assets/unmatched/verified-hud/fonts/Oswald-Medium.ttf', oswaldFont);
 document.head.append(style);
 root.innerHTML = resolveUnmatchedImages(markup);
+const entryLoading = createPlaymatLoading(root);
 const listeners = [];
 const boardArtFilterId = `unmatched-board-art-${generateUUID()}`;
 const listen = (type, handler, options) => { window.addEventListener(type, handler, options); listeners.push(() => window.removeEventListener(type, handler, options)); };
@@ -320,14 +323,16 @@ function ensurePlaymatMounted() {
   if (!playmatMountPromise) {
     playmatMountPromise = mountPlaymatScene(root.querySelector('#' + 'playmat-3d-canvas')).then(scene => {
       if (disposed) { scene?.dispose(); return null; }
+      if (!scene) throw new Error('WebGL2 unavailable');
       // 先建立投影平面再公开输入对象，避免首帧前的点击进入未初始化相机。
       updateBoardProjection(true, scene);
       playmatScene = scene;
       scene?.setPaused?.(root.dataset.paused === 'true');
       return scene;
-    }).catch(error => console.error('Playmat 3D initialization failed', error));
+    });
   } else {
     requestAnimationFrame(() => {
+      if (disposed) return;
       updatePlayerHudScale();
       updateBoardProjection(true);
     });
@@ -2789,6 +2794,10 @@ frontEnd = createFrontEndController({ rootEl: els.frontendRoot, getGameData: () 
   onReconnectActiveMatch: callbacks.reconnectActiveMatch ?? null,
   onEnterLanding: callbacks.enterLanding ?? null,
   onOpenFeedback: callbacks.openFeedback ?? null,
+  onScreenRender: () => {
+    const token = entryLoading.begin('frontend');
+    void entryLoading.finish(token, Promise.resolve(), '.frontend-root');
+  },
 });
 if (callbacks.locale) setLocale(callbacks.locale.startsWith('zh') ? 'zh-CN' : 'en-US');
 if (callbacks.initialScreen) frontEnd.openScreen(callbacks.initialScreen);
@@ -2895,7 +2904,8 @@ return {
       return { ...change, defeatVisual };
     });
     onlineSnapshot = snapshot;
-    if (fresh) { setupBoardGeometry(snapshot.boardId); ensurePlaymatMounted(); }
+    const entryToken = fresh ? entryLoading.begin() : null;
+    if (fresh) setupBoardGeometry(snapshot.boardId);
     if (fresh || viewerChanged) resetUiSelection();
     if (phase === 'configure' || phase === null) frontEnd.openScreen('playmat');
     phase = core.phase;
@@ -2903,6 +2913,10 @@ return {
     deferGameResults = Boolean(deferResults);
     presentationQueue.enqueue(visualChanges);
     render(snapshot);
+    if (fresh) void entryLoading.finish(entryToken, Promise.all([
+      ensurePlaymatMounted().then(() => { if (!disposed) { updatePlayerHudScale(); updateBoardProjection(true); } }),
+      waitForLiveFighters(),
+    ]));
     if (presentationQueue.hasCombatOrDefeat()) void presentationQueue.whenIdle().then(() => {
       if (!disposed && onlineSnapshot) render(onlineSnapshot);
     });
@@ -2912,6 +2926,6 @@ return {
       render(onlineSnapshot);
     });
   },
-  dispose() { disposed = true; hudMaterials.dispose(); sourceHandPosition.animation?.cancel(); setLiveFightersPaused(false); presentationQueue.dispose(); style.remove(); rootObserver.disconnect(); actionResizeObserver.disconnect(); listeners.forEach(off => off()); frontEnd.dispose(); playmatScene?.dispose?.(); retainLiveFighters(new Set()); root.replaceChildren(); },
+  dispose() { disposed = true; entryLoading.dispose(); hudMaterials.dispose(); sourceHandPosition.animation?.cancel(); setLiveFightersPaused(false); presentationQueue.dispose(); style.remove(); rootObserver.disconnect(); actionResizeObserver.disconnect(); listeners.forEach(off => off()); frontEnd.dispose(); playmatScene?.dispose?.(); retainLiveFighters(new Set()); root.replaceChildren(); },
 };
 }

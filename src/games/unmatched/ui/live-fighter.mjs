@@ -185,6 +185,7 @@ export function attachLiveFighter(id, fighterKey, fallback, combat = false, isAl
     instance = { fallback, fighterKey, combat, isAlly, disposed: false };
     instances.set(id, instance);
     instance.ready = initialize(instance).catch(error => {
+      instance.error = error;
       releaseInstance(instance);
       console.error(`${fighterKey} 实时模型加载失败`, error);
     });
@@ -196,6 +197,13 @@ export function attachLiveFighter(id, fighterKey, fallback, combat = false, isAl
 }
 
 // 返回原片段时长；没有原始模型的棋子不伪造角色动作。
+export async function waitForLiveFighters() {
+  const pending = [...instances.values()];
+  await Promise.all(pending.map(instance => instance.ready));
+  const failed = pending.find(instance => instance.error);
+  if (failed) throw failed.error;
+}
+
 export async function playLiveFighterAction(id, actionName, { loop = false } = {}) {
   const instance = instances.get(id);
   if (!instance || !combatHeroes.has(instance.fighterKey)) return null;

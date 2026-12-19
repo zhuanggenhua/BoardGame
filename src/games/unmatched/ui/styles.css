@@ -26,6 +26,15 @@ body:has(.unmatched-board-root) { overflow: hidden; }
 }
 
 .unmatched-board-root .hidden { display: none !important; }
+.unmatched-board-root[data-playmat-loading="true"] .playmat-root { visibility: hidden; pointer-events: none; }
+.unmatched-board-root[data-loading-surface="frontend"] .frontend-root { visibility: hidden; pointer-events: none; }
+.unmatched-board-root .playmat-loading { position: absolute; inset: 0; z-index: 10000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; background: #0b0d10; color: #fbeddb; }
+.unmatched-board-root .playmat-loading > :not(.u-backdrop-default) { position: relative; }
+.unmatched-board-root .playmat-loading p { font-size: calc(16px * var(--loading-ui-scale, 1)); }
+.unmatched-board-root .playmat-loading-spinner { width: calc(15.6px * var(--loading-ui-scale, 1)); height: calc(66.5px * var(--loading-ui-scale, 1)); object-fit: contain; animation: unmatched-loading-spin 1s linear infinite; }
+.unmatched-board-root .playmat-loading[data-failed="true"] .playmat-loading-spinner { display: none; }
+.unmatched-board-root .playmat-loading button { width: calc(240px * var(--loading-ui-scale, 1)); height: calc(64px * var(--loading-ui-scale, 1)); font-size: calc(16px * var(--loading-ui-scale, 1)); }
+@keyframes unmatched-loading-spin { to { transform: rotate(360deg); } }
 body:has(.unmatched-board-root .fe-playmat-modal) .game-undo-only-hud,
 body:has(.unmatched-board-root #side-drawer:not(.hidden)) .game-undo-only-hud,
 body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visibility: hidden; pointer-events: none; }

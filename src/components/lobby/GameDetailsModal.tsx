@@ -2038,6 +2038,11 @@ export const GameDetailsModal = ({ presentation = 'modal', homeStyle = 'modern',
             }
         }
 
+        if (supportsStandaloneHome) {
+            onNavigate?.();
+            navigate(`/play/${gameId}/home?entry=${preferAi ? 'single' : 'create-online'}`);
+            return;
+        }
         await openCreateRoomModal(preferAi);
     };
 

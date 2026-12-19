@@ -1,6 +1,5 @@
 import { resolveUnmatchedImages } from './asset-urls.mjs';
 import { UNMATCHED_DEFAULT_BOARD, UNMATCHED_DEFAULT_DECKS } from '../data/setupDefaults';
-import { loadAssetImage } from '../../../core/AssetLoader';
 import { challenges, challengeConfig, challengeUnlocked, completeChallenge } from '../domain/engine/engine/challenges.mjs';
 import { tutorialConfig } from '../domain/engine/engine/tutorial.mjs';
 import { localeEntries } from './locale-entries.mjs';
@@ -145,16 +144,10 @@ export function createFrontEndController({
   onReconnectActiveMatch = null,
   onEnterLanding = null,
   onOpenFeedback = null,
+  onScreenRender = () => {},
 }) {
   const LANDING_ROTATIONS = createLandingRotations();
   const preferences = loadSettings(localStorage);
-  const loadOnlineFrames = () => Promise.all([
-    resolveUnmatchedImages('/assets/unmatched/extracted-ui/global/frm_DialogTexture_Grey.png'),
-    resolveUnmatchedImages('/assets/unmatched/extracted-ui/global/frm_DialogEdgeHeader.png'),
-    resolveUnmatchedImages('/assets/unmatched/extracted-ui/global/frm_DialogEdge_Shadow.png'),
-    resolveUnmatchedImages('/assets/unmatched/extracted-ui/global/btn_Checkbox_Up.png'),
-    resolveUnmatchedImages('/assets/unmatched/extracted-ui/global/btn_Checkbox_Shadow.png'),
-  ].map(src => loadAssetImage(src)));
   const nativeLabel = (key, fallback) => Object.hasOwn(localeEntries.ui, key)
     ? escapeHtml(t(key))
     : fallback ? escapeHtml(t(fallback)) : '';
@@ -1264,25 +1257,6 @@ export function createFrontEndController({
           state.screen = 'local_play';
           render();
         } else if (act === 'go-online-play') {
-          const originScreen = state.screen;
-          const originModal = state.subModal;
-          const setLabel = (target, text) => {
-            target.querySelectorAll('[data-prefab^="Text_"]').forEach(label => { label.textContent = text; });
-            target.setAttribute('aria-label', text);
-          };
-          btn.disabled = true;
-          setLabel(btn, getLocale() === 'zh-CN' ? '正在加载…' : 'Loading…');
-          try {
-            await loadOnlineFrames();
-          } catch {
-            const current = rootEl.querySelector('[data-fe-action="go-online-play"]');
-            if (current && state.screen === originScreen && state.subModal === originModal) {
-              current.disabled = false;
-              setLabel(current, getLocale() === 'zh-CN' ? '加载失败，点击重试' : 'Loading failed; retry');
-            }
-            return;
-          }
-          if (disposed || state.screen !== originScreen || state.subModal !== originModal) return;
           state.subModal = null;
           state.screen = 'online_play';
           render();
@@ -1676,6 +1650,7 @@ export function createFrontEndController({
     }
   }
 
+  let lastRenderedScreen = null;
   function render() {
     if (disposed || !rootEl.isConnected) return;
     const boardRoot = rootEl.closest('.unmatched-board-root');
@@ -1692,6 +1667,7 @@ export function createFrontEndController({
     boardRoot.querySelector('.playmat-root')?.classList.toggle('hidden', !onPlaymat && !boardResults);
 
     if (onPlaymat) {
+      lastRenderedScreen = state.screen;
       rootEl.innerHTML = `<div class="u-stage">${renderSubModal()}</div>`;
       wireDomHandlers();
       return;
@@ -1712,6 +1688,10 @@ export function createFrontEndController({
 
     rootEl.innerHTML = `<div class="u-stage">${html}${renderSubModal()}</div>`;
     wireDomHandlers();
+    if (lastRenderedScreen !== state.screen) {
+      lastRenderedScreen = state.screen;
+      onScreenRender();
+    }
     const stage = rootEl.querySelector('[data-hero-stage]');
     if (stage) disposeStage = mountHeroStage(stage, stage.dataset.heroStage);
   }

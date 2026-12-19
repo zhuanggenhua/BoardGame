@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import type { GameStandaloneHomeProps } from '../gameRuntimeAdapter';
 import { readStoredMatchCredentials } from '../../hooks/match/useMatchStatus';
@@ -20,6 +20,8 @@ export default function UnmatchedStandaloneHome({ onExitToLobby }: GameStandalon
     const { t, i18n } = useTranslation(['game-unmatched', 'lobby']);
     const { token, user } = useAuth();
     const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
+    const entry = searchParams.get('entry');
     const host = useRef<HTMLDivElement>(null);
     const [feedbackOpen, setFeedbackOpen] = useState(false);
     const controller = useRef<ReturnType<typeof mountUnmatchedUi> | null>(null);
@@ -38,7 +40,7 @@ export default function UnmatchedStandaloneHome({ onExitToLobby }: GameStandalon
             },
         });
         controller.current = mountUnmatchedUi(host.current, {
-            initialScreen: 'landing',
+            initialScreen: entry === 'create-online' ? 'create_online' : entry === 'single' ? 'game_setup' : 'landing',
             openFeedback: () => setFeedbackOpen(true),
             locale: i18n.language,
             onlineClient,
@@ -95,7 +97,7 @@ export default function UnmatchedStandaloneHome({ onExitToLobby }: GameStandalon
             controller.current = null;
             onlineClient.dispose();
         };
-    }, [i18n.language, navigate, onExitToLobby]);
+    }, [entry, i18n.language, navigate, onExitToLobby]);
 
     return <><div ref={host} className="unmatched-board-root" />{feedbackOpen && <FeedbackModal onClose={() => setFeedbackOpen(false)} />}</>;
 }
