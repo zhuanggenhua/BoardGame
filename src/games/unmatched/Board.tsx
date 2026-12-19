@@ -172,7 +172,7 @@ export default function Board(props: GameBoardProps<UnmatchedCore>) {
 
     return <UndoProvider value={{ G, dispatch, playerID, isGameOver: core.phase === 'gameover', isLocalMode: !isMultiplayer }}>
         <div ref={host} className="unmatched-board-root" />
-        {core.phase === 'playing' && !core.tutorial && <GameHUD undoOnly mode={isMultiplayer ? 'online' : 'local'} gameId="unmatched" myPlayerId={playerID} matchId={matchId} />}
+        {core.phase === 'playing' && !core.tutorial && isMultiplayer && <GameHUD undoOnly mode="online" gameId="unmatched" myPlayerId={playerID} matchId={matchId} />}
         {feedbackOpen && <FeedbackModal onClose={() => setFeedbackOpen(false)} />}
     </UndoProvider>;
 }

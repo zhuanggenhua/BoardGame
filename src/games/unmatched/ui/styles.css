@@ -713,10 +713,7 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
   transition: transform 0.16s ease, box-shadow 0.16s ease;
   user-select: none;
 }
-.unmatched-board-root .hand-fan .u-card { margin-left: min(-10px, calc((100% - 112px) / var(--hand-gaps, 1) - 112px)); }
-.unmatched-board-root .hand-fan .u-card:first-child { margin-left: 0; }
 .unmatched-board-root .u-card:hover {
-  transform: translateY(-34px) rotate(0deg) scale(1.1) !important;
   z-index: 42 !important;
   box-shadow: 0 16px 34px rgba(0, 0, 0, 0.88), 0 0 0 2px var(--gold-bright);
 }
@@ -725,7 +722,6 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.72), 0 0 14px rgba(56, 189, 248, 0.75), inset 0 0 0 2px #38bdf8;
 }
 .unmatched-board-root .u-card.selected {
-  transform: translateY(-32px) rotate(0deg) scale(1.06) !important;
   z-index: 38 !important;
   box-shadow: 0 0 20px rgba(253, 224, 71, 0.9), inset 0 0 0 2px var(--gold-bright);
 }
@@ -922,13 +918,6 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
   background: transparent;
   display: grid;
   place-items: center;
-}
-.unmatched-board-root .advance-hex-btn::before {
-  content: '';
-  position: absolute;
-  inset: 4px -4px -4px 4px;
-  background: var(--button-shadow) center / 100% 100%;
-  pointer-events: none;
 }
 .unmatched-board-root .advance-check { position: relative; width: 65px; height: 51px; object-fit: contain; }
 .unmatched-board-root .advance-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -1903,17 +1892,9 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
   border-radius: 0;
   color: var(--cream, #fff2dc);
   background: var(--button-up) center / 100% 100% no-repeat;
+  filter: drop-shadow(3px 5px 0 #000);
   min-height: 44px;
   padding: 8px 18px;
-}
-.unmatched-board-root .prefab-button::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--button-shadow) center / 100% 100% no-repeat;
-  transform: translateY(3px);
-  pointer-events: none;
 }
 .unmatched-board-root .prefab-button:hover:not(:disabled), .unmatched-board-root .prefab-button:focus-visible:not(:disabled) { background-image: var(--button-over); }
 .unmatched-board-root .prefab-button:active:not(:disabled) { background-image: var(--button-up); filter: brightness(.86); }
@@ -2191,14 +2172,9 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
   margin: 0;
   left: 50%;
   bottom: 0;
-  transform: translate(calc(-50% + var(--fan-x)), var(--fan-y)) rotate(var(--fan-angle));
 }
 .unmatched-board-root .hand-fan .u-card:hover, .unmatched-board-root .hand-fan .u-card:focus-visible {
   z-index: 24 !important;
-  transform: translate(calc(-50% + var(--fan-x)), calc(var(--fan-y) - 12px));
-}
-.unmatched-board-root .hand-fan .u-card.selected {
-  transform: translate(calc(-50% + var(--fan-x)), calc(var(--fan-y) - 32px)) rotate(0deg) scale(1.06) !important;
 }
 .unmatched-board-root .u-card-inner { position: relative; isolation: isolate; }
 .unmatched-board-root .card-base-frame { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
@@ -2279,138 +2255,6 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
   place-items: center;
   padding: 0;
 }
-
-.unmatched-board-root .advanced-info {
-  position: fixed;
-  inset: auto;
-  left: 50%;
-  top: 50%;
-  margin: 0;
-  width: 1840px;
-  max-width: none;
-  max-height: none;
-  padding: 16px 24px 8px;
-  transform: translate(-50%, -50%) scale(min(1, calc(100vw / 1900px), calc(100vh / 940px)));
-}
-.unmatched-board-root .advanced-info > :not(.prefab-dialog-skin) { position: relative; z-index: 1; }
-.unmatched-board-root .advanced-info > .prefab-dialog-close { position: absolute; z-index: 3; top: 20px; right: 160px; background-image: url('/assets/unmatched/ui-sprites/btn_Close_Up.png'); }
-.unmatched-board-root .advanced-player-nav { padding-inline: 75px; }
-.unmatched-board-root .advanced-empty { color: #fff2dc; }
-.unmatched-board-root .advanced-player-nav { display: flex; justify-content: center; gap: 8px; margin-bottom: 5px; }
-.unmatched-board-root .advanced-nav-portrait { width: 58px; height: 58px; object-fit: contain; }
-.unmatched-board-root .advanced-tabs, .unmatched-board-root .advanced-footer { display: flex; justify-content: center; align-items: stretch; }
-.unmatched-board-root .advanced-tabs { height: min(87px, calc(var(--unmatched-height) * 0.1)); position: relative; }
-.unmatched-board-root .advanced-tabs button { position: relative; flex: 1 1 0; min-width: 0; isolation: isolate; color: inherit; background: none; border: 0; }
-.unmatched-board-root .advanced-tab-art { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
-.unmatched-board-root .advanced-tabs button:not([aria-pressed="true"]) .advanced-tab-art { filter: brightness(.55); }
-.unmatched-board-root .advanced-extension { width: 6%; height: 100%; }
-.unmatched-board-root .advanced-header-extension { position: absolute; top: 0; left: 0; width: 8%; height: 54%; pointer-events: none; }
-.unmatched-board-root .advanced-footer { height: 36px; }
-.unmatched-board-root .advanced-footer-art { width: 88%; height: 100%; }
-.unmatched-board-root .advanced-content {
-  overflow: auto;
-  margin: 0 auto;
-  width: 95%;
-  height: 670px;
-  padding: 18px;
-  display: flex;
-  justify-content: center;
-  align-content: flex-start;
-  flex-wrap: wrap;
-  gap: 12px;
-  background: #17151bd6;
-}
-.unmatched-board-root .advanced-content[data-tab="deck"],
-.unmatched-board-root .advanced-content[data-tab="hand"],
-.unmatched-board-root .advanced-content[data-tab="discard"] {
-  display: grid;
-  grid-template-columns: repeat(5, 180px);
-  justify-content: center;
-  align-content: start;
-  gap: 12px;
-}
-.unmatched-board-root .advanced-card-tile { position: relative; }
-.unmatched-board-root .advanced-card-tile > .u-card { width: 180px; height: 250px; }
-.unmatched-board-root .advanced-card-in-hand > .u-card { filter: brightness(.55); }
-.unmatched-board-root .advanced-hand-badge {
-  position: absolute;
-  z-index: 3;
-  left: 20%;
-  right: 20%;
-  top: 50%;
-  padding: 3px 8px;
-  color: white;
-  background: #4b8146;
-  text-align: center;
-  font-weight: bold;
-  pointer-events: none;
-}
-.unmatched-board-root .advanced-hero-card {
-  position: relative;
-  width: 300px;
-  height: 550px;
-  color: inherit;
-  background: url('/assets/unmatched/ui/cardTemplateBaseFrame2.png') center / 100% 100% no-repeat;
-  padding: 20px 20px 26px;
-}
-.unmatched-board-root .advanced-hero-card h3 { margin: 12px 0 14px; }
-.unmatched-board-root .advanced-hero-card p { position: absolute; top: 65%; left: 20px; right: 20px; bottom: 20px; overflow: auto; margin: 0; padding-top: 8px; line-height: 1.4; }
-.unmatched-board-root .advanced-fighter-portrait { height: 144px; width: 144px; object-fit: contain; }
-.unmatched-board-root .advanced-content[data-tab="hero"] {
-  background-position: center;
-  background-size: cover;
-  background-repeat: no-repeat;
-}
-.unmatched-board-root .advanced-fighter-list {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-content: center;
-  gap: 16px;
-  width: 100%;
-  min-height: 100%;
-}
-.unmatched-board-root .advanced-content[data-tab="hero"] .advanced-hero-card {
-  width: min(440px, 45%);
-  height: auto;
-  min-height: 300px;
-  padding: 18px;
-  background: rgba(0, 0, 0, .84);
-  border: 2px solid #e4d9c8;
-  text-align: center;
-}
-.unmatched-board-root .advanced-content[data-tab="hero"] .advanced-hero-card p {
-  position: static;
-  max-height: 240px;
-  overflow: auto;
-}
-.unmatched-board-root .advanced-content[data-tab="hero"] .advanced-fighter-list {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
-}
-.unmatched-board-root .advanced-content[data-tab="hero"] .advanced-hero-card {
-  width: 100%;
-  min-height: 0;
-  padding: 20px;
-  font-size: 24px;
-}
-.unmatched-board-root .advanced-ability-emblem { width: 96px; height: 96px; object-fit: contain; }
-.unmatched-board-root .advanced-fighter-side { display: grid; gap: 12px; align-self: end; margin-bottom: 55px; }
-.unmatched-board-root .advanced-fighter-banner {
-  min-height: 100px;
-  padding: 12px 20px;
-  background-position: center;
-  background-size: 100% 100%;
-  background-repeat: no-repeat;
-  color: white;
-  text-shadow: 0 1px 3px #111;
-}
-.unmatched-board-root .advanced-fighter-banner strong,
-.unmatched-board-root .advanced-fighter-banner span { display: block; }
-.unmatched-board-root .advanced-fighter-banner strong { font-size: 27px; }
-.unmatched-board-root .advanced-fighter-banner span { font-size: 20px; }
 
 /* 战斗结果比手机提示栏宽，允许内容居中溢出，避免隐式网格列把右侧头像盖住。 */
 .unmatched-board-root .top-messages:has(.combat-results-banner:not(.hidden)) {
@@ -2561,11 +2405,6 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
   .unmatched-board-root .tutorial-avatar, .unmatched-board-root .tutorial-effect[data-variant="Right"] .tutorial-avatar { scale: .51; }
   .unmatched-board-root .tutorial-effect-content { padding-left: 110px; }
   .unmatched-board-root .tutorial-effect[data-variant="Right"] .tutorial-effect-content { padding-right: 110px; }
-  .unmatched-board-root .advanced-tabs button { font-size: 26px; }
-  .unmatched-board-root .advanced-hero-card { width: 440px; height: 600px; }
-  .unmatched-board-root .advanced-hero-card h3 { font-size: 26px; }
-  .unmatched-board-root .advanced-hero-card p { font-size: 24px; line-height: 1.2; }
-  .unmatched-board-root .advanced-info > .prefab-dialog-close::after { content: ''; position: absolute; inset: -28px; }
   .unmatched-board-root .combat-card-slot { height: min(calc(var(--unmatched-height) * 0.49), calc(var(--unmatched-width) * 0.33)); }
   .unmatched-board-root .al-scroll-content { margin-right: 20px; }
 }
@@ -2602,11 +2441,6 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
   flex-direction: row; transform-origin: top right;
 }
 .unmatched-board-root.phone-prefab .system-buttons .prefab-button { transform: scale(.75); }
-.unmatched-board-root.phone-prefab .system-buttons .prefab-button::after {
-  content: ''; position: absolute; inset: 0; z-index: 0;
-  background: var(--button-up) center / 100% 100% no-repeat; pointer-events: none;
-}
-.unmatched-board-root.phone-prefab .system-buttons .prefab-button:hover::after { background-image: var(--button-over); }
 .unmatched-board-root.phone-prefab .system-buttons .system-menu-icon { display: none; }
 .unmatched-board-root.phone-prefab .system-buttons .system-log-icon,
 .unmatched-board-root.phone-prefab .system-buttons .hex-fg-icon {
@@ -2664,10 +2498,11 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
   width: 324px; height: 458px; padding: 0; border-radius: 0; background: transparent; box-shadow: none;
   transform: translate(calc(-50% + var(--phone-fan-x)), calc(50% + var(--phone-fan-y))) rotate(var(--phone-fan-angle));
 }
-.unmatched-board-root.phone-prefab .hand-fan .u-card:hover,
-.unmatched-board-root.phone-prefab .hand-fan .u-card:focus-visible {
-  transform: translate(calc(-50% + var(--phone-fan-x)), calc(50% + var(--phone-fan-y) - 12px)) rotate(var(--phone-fan-angle));
+.unmatched-board-root .hand-fan .source-hand-card { transition: transform .16s ease; }
+@media (hover: hover) {
+  .unmatched-board-root .hand-fan .u-card:hover .source-hand-card { transform: translateY(-12px); }
 }
+.unmatched-board-root .hand-fan .u-card:focus-visible .source-hand-card { transform: translateY(-12px); }
 .unmatched-board-root.phone-prefab .hand-fan .u-card.selected {
   transform: translate(calc(-50% + var(--phone-fan-x)), calc(50% + var(--phone-fan-y) - 32px)) !important;
 }
@@ -2725,10 +2560,6 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
   --button-up: url('/assets/unmatched/ui-sprites/btn_Icon_Up-Phone.png');
   position: absolute; left: calc(100% - 35.2px); top: 50%; width: 110px; height: 110px;
   transform: translateY(-50%); margin: 0; isolation: isolate;
-}
-.unmatched-board-root.phone-prefab .tutorial-effect .prefab-button::before { z-index: -1; }
-.unmatched-board-root.phone-prefab .tutorial-effect .prefab-button::after {
-  content: ''; position: absolute; inset: 0; background: var(--button-up) center / contain no-repeat; z-index: -1;
 }
 .unmatched-board-root.phone-prefab .playmat-root:has(.tutorial-effect) .maneuver-deck {
   right: calc(290px * var(--source-ui-scale)); bottom: calc(-78px * var(--source-ui-scale)); width: 176px; height: 244px;
@@ -2866,10 +2697,6 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
 .unmatched-board-root:not(.phone-prefab) .hand-fan .u-card:first-child {
   width: 324px; height: 458px; padding: 0; border-radius: 0; background: transparent; box-shadow: none;
   transform: translate(calc(-50% + var(--desktop-fan-x)), calc(50% + var(--desktop-fan-y))) rotate(var(--desktop-fan-angle));
-}
-.unmatched-board-root:not(.phone-prefab) .hand-fan .u-card:hover,
-.unmatched-board-root:not(.phone-prefab) .hand-fan .u-card:focus-visible {
-  transform: translate(calc(-50% + var(--desktop-fan-x)), calc(50% + var(--desktop-fan-y) - 12px)) rotate(var(--desktop-fan-angle));
 }
 .unmatched-board-root:not(.phone-prefab) .hand-fan .u-card.selected {
   transform: translate(calc(-50% + var(--desktop-fan-x)), calc(50% + var(--desktop-fan-y) - 32px)) !important;

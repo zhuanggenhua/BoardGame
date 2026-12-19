@@ -1,4 +1,5 @@
 import { resolveUnmatchedImages } from './asset-urls.mjs';
+import { UNMATCHED_DEFAULT_BOARD, UNMATCHED_DEFAULT_DECKS } from '../data/setupDefaults';
 import { loadAssetImage } from '../../../core/AssetLoader';
 import { challenges, challengeConfig, challengeUnlocked, completeChallenge } from '../domain/engine/engine/challenges.mjs';
 import { tutorialConfig } from '../domain/engine/engine/tutorial.mjs';
@@ -112,12 +113,6 @@ function statHeroImagePath(key) {
     : resolveUnmatchedImages(`/assets/unmatched/extracted-ui/avatars/avatar_${key}.png`);
 }
 
-export function heroInfoBackgroundPath(key) {
-  return STAT_IMAGE_HEROES.has(key)
-    ? statHeroImagePath(key)
-    : resolveUnmatchedImages(`/assets/unmatched/playmat/${key}/hero_splash.png`);
-}
-
 function readPlayerName() {
   return localStorage.getItem('unmatched.playerName') || 'Player';
 }
@@ -195,11 +190,11 @@ export function createFrontEndController({
     subModal: null,    // null | settings | stats | rules | friends | shop | direbytes | confirm_exit | confirm_reconnect | confirm_resign | password_prompt
     configureReturnScreen: 'game_setup',
     setupMode: 'single',
-    boardId: 'Marmoreal',
-    p1Deck: 'MedusaDeck',
-    p2Deck: 'KingArthurDeck',
-    p3Deck: 'AliceDeck',
-    p4Deck: 'SinbadDeck',
+    boardId: UNMATCHED_DEFAULT_BOARD,
+    p1Deck: UNMATCHED_DEFAULT_DECKS[0],
+    p2Deck: UNMATCHED_DEFAULT_DECKS[1],
+    p3Deck: UNMATCHED_DEFAULT_DECKS[2],
+    p4Deck: UNMATCHED_DEFAULT_DECKS[3],
     playerCount: 2,
     p2Bot: true,
     seed: 42,
@@ -694,6 +689,7 @@ export function createFrontEndController({
       `);
     };
     const bothSeated = slots.length > 0 && slots.every(Boolean);
+    const allReady = bothSeated && slots.every(slot => slot.ready);
     const isHost = seat === 0;
     const board = room?.boardId ?? state.boardId;
     return resolveUnmatchedImages(`
@@ -723,8 +719,8 @@ export function createFrontEndController({
       ${renderBackBtn('leave-online-room', t('fe.back'), { escapeHtml })}
       <div class="u-wfp-footer" data-prefab="BottomRightButtons">
         ${renderDefaultBtn(t('online.leaveRoom'), 'leave-online-room', { prefab: 'btn_Leave', escapeHtml })}
-        ${renderDefaultBtn(t('fe.confirm'), 'confirm-online-ready', { prefab: 'btn_Ready', escapeHtml })}
-        ${isHost ? renderDefaultBtn(t('online.startMatch'), 'start-online-match', { disabled: !bothSeated, prefab: 'btn_StartEarly', escapeHtml }) : ''}
+        ${seat >= 0 ? renderDefaultBtn(t(slots[seat]?.ready ? 'online.slotReady' : 'fe.confirm'), 'confirm-online-ready', { disabled: !slots[seat] || slots[seat].ready, prefab: 'btn_Ready', escapeHtml }) : ''}
+        ${isHost ? renderDefaultBtn(t('online.startMatch'), 'start-online-match', { disabled: !allReady, prefab: 'btn_StartEarly', escapeHtml }) : ''}
       </div>
     `);
   }
@@ -1476,7 +1472,7 @@ export function createFrontEndController({
           else if (state.editingSlot === 2) state.p2Deck = deckId;
           else if (state.editingSlot === 3) state.p3Deck = deckId;
           else if (state.editingSlot === 4) state.p4Deck = deckId;
-          onConfigChange(getConfig());
+          if (state.editingSlot !== 'online') onConfigChange(getConfig());
           render();
         } else if (act === 'confirm-hero-pick') {
           if (state.configureReturnScreen === 'waiting_room') {
@@ -1725,10 +1721,12 @@ export function createFrontEndController({
     openModal(name) { state.subModal = name; render(); },
     openScreen(screenName) { state.screen = screenName; render(); },
     syncOnline(core, seat, playerNames = null) {
-      state.onlineSeat = Number.isInteger(Number(seat)) ? Number(seat) : 0;
+      state.onlineSeat = Number.isInteger(Number(seat)) ? Number(seat) : -1;
       state.onlineRoom = { name: t('online.title'), boardId: core.boardId,
         totalSeats: core.seats.length,
-        slots: core.seats.map((s, idx) => ({ deckId: s.hero, ready: s.ready, playerName: playerNames?.[idx] || s.playerId })) };
+        slots: core.seats.map((s, idx) => playerNames?.[idx] || s.isBot
+          ? { deckId: s.hero, ready: s.ready || s.isBot, playerName: playerNames?.[idx] || t('fe.aiPlayer') }
+          : null) };
       if (state.screen === 'waiting_room') render();
     },
     showGameResults(resultInfo) {

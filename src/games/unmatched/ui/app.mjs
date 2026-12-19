@@ -42,7 +42,9 @@ import {
 import { renderActionLogDrawer, updateActionLogScrollbar } from './action-log-view.mjs';
 import { createSelectionDialog, dialogSkin, extracted, image, prefabButton, sprite } from './ingame-prefabs.mjs';
 import { mountTutorial, queueTutorialEffectLayout, setTutorialEffects, showOpeningHints } from './tutorial-prefab-ui.mjs';
-import { createFrontEndController, heroInfoBackgroundPath } from './frontend-screens.mjs';
+import { createFrontEndController } from './frontend-screens.mjs';
+import { renderAdvancedInfo } from './advanced-info.mjs';
+import advancedInfoStyles from './advanced-info.css?raw';
 import markup from './playmat.html?raw';
 import baseStyles from './styles.css?raw';
 import frontendStyles from './frontend-unity.css?raw';
@@ -57,7 +59,7 @@ const handoffMemory = { route: '', viewer: null };
 let tutorialCursor;
 export function mountUnmatchedUi(root, callbacks) {
 const style = document.createElement('style');
-style.textContent = resolveUnmatchedImages(baseStyles + '\n' + frontendStyles + '\n' + platformStyles + '\n' + teamHudStyles)
+style.textContent = resolveUnmatchedImages(baseStyles + '\n' + frontendStyles + '\n' + platformStyles + '\n' + teamHudStyles + '\n' + advancedInfoStyles)
   .replace('/assets/unmatched/verified-hud/fonts/Knockout-JuniorMiddleWeight.otf', knockoutFont)
   .replace('/assets/unmatched/verified-hud/fonts/NotoSansSC-Regular.ttf', notoFont)
   .replace('/assets/unmatched/verified-hud/fonts/Oswald-Medium.ttf', oswaldFont);
@@ -462,7 +464,7 @@ listen('unmatched-settings', () => { syncSourceHandPosition(); refreshLiveFighte
 // Playmat 的画布按高度缩放，PlayerAnchor 位于 1.7275542 的 FitInParent 内。
 function updatePlayerHudScale() {
   const rootRect = root.getBoundingClientRect();
-  const phoneViewport = rootRect.width >= rootRect.height;
+  const phoneViewport = window.matchMedia('(pointer: coarse)').matches;
   // 教程沿用参考横屏的完整画布比例，窄屏也要给牌槽与发言头像留足间距。
   const tutorialPhone = phoneViewport && Boolean(root.querySelector('#tutorial-guide[data-opening]'));
   const scale = tutorialPhone ? Math.min(root.clientHeight / 1080, root.clientWidth / 2388) : root.clientHeight / 1080;
@@ -797,16 +799,18 @@ function cardElement(card, { extraClass = '', inHand = false, sourceFace = false
     els.cardZoom.classList.remove('hidden');
   };
   showZoom.owner = el;
-  el.addEventListener('focusin', showZoom);
+  el.addEventListener('focusin', () => { if (!touchOrigin) showZoom(); });
   el.addEventListener('focusout', () => { if (!touchCardZoom) hideCardZoom(); });
-  el.addEventListener('mouseenter', () => {
+  el.addEventListener('pointerenter', event => {
+    if (event.pointerType === 'touch') return;
     activeCardZoom = showZoom;
     showZoom();
     if(inHand && match?.tutorial?.steps.length && match.tutorial.summaryClosed && (card.cardId??card.id)==='Regroup_Alice' && !match.tutorial.seenFTT.includes('tutorial.trigger.regroup')){
       emitEvent(match,'CardMoz',{cardId:card.id});advanceMatch(match);render();
     }
   });
-  el.addEventListener('mouseleave', () => {
+  el.addEventListener('pointerleave', event => {
+    if (event.pointerType === 'touch') return;
     if (!touchCardZoom && activeCardZoom === showZoom) hideCardZoom();
   });
   let touchTimer = null;
@@ -827,7 +831,10 @@ function cardElement(card, { extraClass = '', inHand = false, sourceFace = false
     }, 450);
   });
   el.addEventListener('pointermove', event => {
-    if (touchOrigin && Math.hypot(event.clientX - touchOrigin.x, event.clientY - touchOrigin.y) > 12) cancelTouchPreview();
+    if (touchOrigin && Math.hypot(event.clientX - touchOrigin.x, event.clientY - touchOrigin.y) > 12) {
+      suppressTouchClick = true;
+      cancelTouchPreview();
+    }
   });
   el.addEventListener('pointerup', cancelTouchPreview);
   el.addEventListener('pointercancel', () => { cancelTouchPreview(); suppressTouchClick = false; });
@@ -2143,136 +2150,9 @@ function requireHandoff(snap) {
 
 function openAdvancedInfo(playerId, tab = 'hero') {
   if (handoff.open || (!match && !isOnlineMode())) return;
-  let panel = root.querySelector('#' + 'advanced-info');
-  if (!panel) {
-    panel = document.createElement('dialog');
-    panel.id = 'advanced-info';
-    panel.className = 'advanced-info prefab-dialog';
-    panel.dataset.prefab = 'prompt_AdvancedInfo';
-    panel.onclose = () => { if (!panel.open) panel.remove(); };
-    root.querySelector('.playmat-root').append(panel);
-  }
   const viewer = onlineViewerId ?? (matchHasBot ? 'p1' : handedTo);
-  const snap = onlineSnapshot ?? getMatchSnapshot(match, viewer);
-  const p = snap.players.find(item => item.id === playerId);
-  if (!p) return;
-  const title = localizedFighter(heroKeyForDeck(p.deckId));
-  panel.setAttribute('aria-label', title);
-  const playerNav = document.createElement('nav');
-  playerNav.className = 'advanced-player-nav';
-  for (const player of snap.players) {
-    const button = prefabButton(localizedFighter(heroKeyForDeck(player.deckId)), 'Icon',
-      () => openAdvancedInfo(player.id, tab));
-    button.setAttribute('aria-pressed', String(player.id === p.id));
-    button.replaceChildren(image(resolveHeroAssets(player.deckId).hudPortrait ?? resolveHeroAssets(player.deckId).heroSplash, 'advanced-nav-portrait'));
-    playerNav.append(button);
-  }
-  const pages = document.createElement('nav');
-  pages.className = 'advanced-tabs';
-  const activeArt = (name, footer = false) =>
-    extracted('advanced_info', 'frm_TabActive_AdvancedInfo' + name + (footer ? '_Footer' : ''));
-  const edge = (name, footer) => image(activeArt(name, footer), 'advanced-extension');
-  pages.append(edge('XtendLeft'), image(extracted('advanced_info', 'frm_TabActive_ExtendHeaderLeft'), 'advanced-header-extension'));
-  const pageNames = { hero: 'Hero', deck: 'Deck', hand: 'Hand', discard: 'Discard' };
-  for (const [key, name] of Object.entries(pageNames)) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.setAttribute('aria-pressed', String(key === tab));
-    button.append(image(activeArt(name), 'advanced-tab-art'), document.createTextNode(t('phase.' + key)));
-    button.onclick = () => openAdvancedInfo(playerId, key);
-    pages.append(button);
-  }
-  pages.append(edge('XtendRight'));
-  const view = document.createElement('section');
-  view.className = 'advanced-content';
-  view.dataset.tab = tab;
-  view.dataset.prefab = 'scrollview_Default';
-  view.tabIndex = 0;
-  view.setAttribute('aria-label', t('phase.' + tab));
-  const footer = document.createElement('footer');
-  footer.className = 'advanced-footer';
-  footer.append(edge('XtendLeft', true), image(activeArt(pageNames[tab], true), 'advanced-footer-art'), edge('XtendRight', true));
-  const close = prefabButton(t('button.close'), 'Close', () => panel.close());
-  close.classList.add('prefab-dialog-close');
-  if (tab === 'hero') {
-    view.style.backgroundImage = `url("${heroInfoBackgroundPath(heroKeyForDeck(p.deckId))}")`;
-    const fighterList = document.createElement('div');
-    fighterList.className = 'advanced-fighter-list';
-    const fighters = p.fighters.filter(f => f.isHero || f.inPlay || f.defeated);
-    const abilityPanel = document.createElement('article');
-    abilityPanel.className = 'advanced-hero-card';
-    abilityPanel.dataset.prefab = 'unitView_Hero_AdvancedInfo';
-    const emblem = resolveHeroAssets(p.deckId).emblemDiamond;
-    if (emblem) abilityPanel.append(image(emblem, 'advanced-ability-emblem'));
-    const buildFighterBanner = fighter => {
-      const banner = document.createElement('div');
-      banner.className = 'advanced-fighter-banner';
-      const bar = resolveHeroAssets(p.deckId).hudBar;
-      if (bar) banner.style.backgroundImage = `url("${bar}")`;
-      const heading = document.createElement('strong');
-      heading.textContent = localizedFighter(fighter.archId);
-      const stats = document.createElement('span');
-      const range = fighter.attackType === 1 ? uiText('fe.melee', currentLocale) : fighter.attackType === 2 ? uiText('fe.ranged', currentLocale) : '';
-      stats.textContent = [fighter.health + '/' + fighter.maxHealth, range, t('ui.moveValue') + ' ' + fighter.move].filter(Boolean).join(' · ');
-      banner.append(heading, stats);
-      return banner;
-    };
-    const heroes = document.createElement('div');
-    heroes.className = 'advanced-fighter-side';
-    const sidekicks = document.createElement('div');
-    sidekicks.className = 'advanced-fighter-side';
-    for (const fighter of fighters) {
-      (fighter.isHero ? heroes : sidekicks).append(buildFighterBanner(fighter));
-      const ability = document.createElement('p');
-      ability.innerHTML = getLocaleStrings(currentLocale).fighterAbilities[fighter.name] ?? '';
-      if (ability.textContent.trim()) abilityPanel.append(ability);
-    }
-    fighterList.append(heroes, abilityPanel, sidekicks);
-    view.append(fighterList);
-  } else {
-    const hidden = tab === 'hand' && p.id !== viewer;
-    if (hidden) view.append(t('phase.hiddenHand') + ' · ' + p.handCount);
-    const cards = tab === 'deck' ? gameData.getDeck(p.deckId).cards : (hidden ? p.knownHand : p[tab]);
-    const handCounts = new Map();
-    for (const card of p.id === viewer ? p.hand : p.knownHand) {
-      const id = card.cardId ?? card.id;
-      handCounts.set(id, (handCounts.get(id) ?? 0) + 1);
-    }
-    for (const card of cards ?? []) {
-      const id = card.cardId ?? card.id;
-      const copies = tab === 'deck' ? card.count : 1;
-      for (let i = 0; i < copies; i++) {
-        const tile = document.createElement('article');
-        tile.className = 'advanced-card-tile';
-        tile.append(cardElement(card));
-        if (tab === 'deck' && i < (handCounts.get(id) ?? 0)) {
-          tile.classList.add('advanced-card-in-hand');
-          const badge = document.createElement('span');
-          badge.className = 'advanced-hand-badge';
-          badge.textContent = 'HAND';
-          tile.append(badge);
-        }
-        view.append(tile);
-      }
-    }
-    if (tab === 'discard') {
-      for (const fighter of p.fighters.filter(f => f.defeated)) {
-        const chip = document.createElement('div');
-        chip.className = 'defeated-chip';
-        chip.append(image(avatarUrlForFighter(fighter.archId, fighter.id), ''),
-          t('ui.defeatedFighter', { fighter: localizedFighter(fighter.archId) }));
-        view.append(chip);
-      }
-    }
-    if (!view.childNodes.length) {
-      const empty = document.createElement('p');
-      empty.className = 'advanced-empty';
-      empty.textContent = currentLocale.startsWith('zh') ? '暂无卡牌' : 'No cards';
-      view.append(empty);
-    }
-  }
-  panel.replaceChildren(dialogSkin(), playerNav, pages, view, footer, close);
-  if (!panel.open) panel.showModal();
+  renderAdvancedInfo({ root, snap: onlineSnapshot ?? getMatchSnapshot(match, viewer), viewer, playerId, tab,
+    locale: currentLocale, t, localizedFighter, cardElement, gameData, onOpen: openAdvancedInfo, escapeHtml });
 }
 
 function renderTutorialGuide() {
@@ -2614,10 +2494,7 @@ function render(snapshot = null, { preserveBoard = false } = {}) {
   const defSet = new Set(pending?.type === 'ChooseDefense' ? pending.options.map(d => d.cardId) : []);
 
   const cards = activeHandPlayer.hand;
-  els.handList.style.setProperty('--hand-gaps', Math.max(cards.length - 1, 1));
   const mid = (cards.length - 1) / 2;
-  const handWidth = parseFloat(root.querySelector('.playmat-root').style.getPropertyValue('--source-hand-width'));
-  const gap = Math.min(90, Math.max(0, handWidth - 112) / Math.max(cards.length - 1, 1));
   // DBGFanView.getFanTransform: source spacing is capped by maxArea / count.
   const phoneGap = Math.min(250, 1280 / Math.max(cards.length, 1));
   const desktopGap = Math.min(240, 1700 / Math.max(cards.length, 1));
@@ -2633,15 +2510,10 @@ function render(snapshot = null, { preserveBoard = false } = {}) {
     const cardEl = cardElement(card, { inHand: true, clickable: isClickable, selected: isSelected });
     if (presentationQueue.drawsFor(activeHandPlayer.id).some(change => change.cardId === card.id)) cardEl.style.visibility = 'hidden';
     const dist = idx - mid;
-    const deg = Math.max(-7, Math.min(7, dist * 1.45));
-    const liftY = Math.min(15, dist ** 2 * 0.9);
     const phonePositionAngle = dist * phoneGap / 9400;
     const phoneOffset = 9400 * Math.sin(phonePositionAngle);
     const phoneArc = 9400 * (1 - Math.cos(phonePositionAngle));
     const desktopPositionAngle = dist * desktopGap / 9400;
-    cardEl.style.setProperty('--fan-x', (dist * gap) + 'px');
-    cardEl.style.setProperty('--fan-y', liftY.toFixed(1) + 'px');
-    cardEl.style.setProperty('--fan-angle', deg.toFixed(1) + 'deg');
     cardEl.style.setProperty('--phone-fan-x', `${phoneOffset}px`);
     cardEl.style.setProperty('--phone-fan-y', `${phoneArc}px`);
     cardEl.style.setProperty('--phone-fan-angle', `${dist / 55 * 180 / Math.PI}deg`);

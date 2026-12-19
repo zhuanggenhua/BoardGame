@@ -1,5 +1,6 @@
 import type { DomainCore, GameEvent, MatchState } from '../../../engine/types';
 import { loadGameData } from '../data/gameDataLoader';
+import { UNMATCHED_DEFAULT_BOARD, UNMATCHED_DEFAULT_DECKS } from '../data/setupDefaults';
 import { replay } from './replay';
 import { challengeConfig, verifiedRuleScenarios } from './engine/engine/challenges.mjs';
 import type { JsonValue, UnmatchedCommand, UnmatchedCore, UnmatchedSeatId } from './core-types';
@@ -107,13 +108,13 @@ export const UnmatchedDomain: DomainCore<UnmatchedCore, UnmatchedCommand, Unmatc
         const validDeck = (deckId: unknown): deckId is string => (
             typeof deckId === 'string' && Boolean(gameData.getDeck(deckId)?.roster)
         );
-        let p1Hero = validDeck(rawDecks[0]) ? rawDecks[0] : (validDeck(data.hero) ? data.hero : 'AliceDeck');
+        let p1Hero = validDeck(rawDecks[0]) ? rawDecks[0] : (validDeck(data.hero) ? data.hero : UNMATCHED_DEFAULT_DECKS[0]);
         let p2Hero = validDeck(rawDecks[1]) && rawDecks[1] !== p1Hero
             ? rawDecks[1]
-            : (p1Hero === 'MedusaDeck' ? 'AliceDeck' : 'MedusaDeck');
+            : (p1Hero === UNMATCHED_DEFAULT_DECKS[1] ? UNMATCHED_DEFAULT_DECKS[0] : UNMATCHED_DEFAULT_DECKS[1]);
         let boardId = typeof data.boardId === 'string' && gameData.getBoard(data.boardId)
             ? data.boardId
-            : (tutorial ? 'Sarpedon' : 'Marmoreal');
+            : (tutorial ? 'Sarpedon' : UNMATCHED_DEFAULT_BOARD);
         const verifiedChallengeId = players.length === 2 && typeof data.challengeId === 'string' && verifiedRuleScenarios.has(data.challengeId)
             ? data.challengeId
             : null;
@@ -129,7 +130,7 @@ export const UnmatchedDomain: DomainCore<UnmatchedCore, UnmatchedCommand, Unmatc
         const usedHeroes = new Set<string>();
         const requestedHeroes = [p1Hero, p2Hero, ...rawDecks.slice(2)];
         const seats = players.map((_, index) => {
-            const requested = requestedHeroes[index];
+            const requested = requestedHeroes[index] ?? UNMATCHED_DEFAULT_DECKS[index];
             const hero = validDeck(requested) && !usedHeroes.has(requested)
                 ? requested
                 : gameData.listDeckIds().find((candidate: string) => !usedHeroes.has(candidate)) ?? 'AliceDeck';

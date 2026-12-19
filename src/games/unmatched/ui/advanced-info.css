@@ -1,0 +1,116 @@
+/* APK fa8e28ad: full Canvas page, 280×87 tabs and separate hero / sidekick art. */
+.unmatched-board-root .advanced-info {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: #f2e6db;
+  background: #17151b;
+  overflow: hidden;
+}
+.unmatched-board-root .advanced-info::backdrop { background: #000b; }
+.unmatched-board-root .advanced-info[open] { display: flex; align-items: center; justify-content: center; }
+.unmatched-board-root .advanced-tabs {
+  position: absolute;
+  top: 10px;
+  left: 0;
+  right: 0;
+  height: 90px;
+  display: flex;
+  justify-content: center;
+  isolation: isolate;
+  z-index: 2;
+}
+.unmatched-board-root .advanced-tab-art {
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 128px;
+  pointer-events: none;
+}
+.unmatched-board-root .advanced-tabs button {
+  width: 280px;
+  flex: 0 0 280px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 34px;
+  cursor: pointer;
+}
+.unmatched-board-root .advanced-tabs button[aria-pressed="true"] { color: #fff; text-shadow: 0 2px 5px #000; }
+.unmatched-board-root .advanced-tabs button:focus-visible { outline: 3px solid #e5c16c; outline-offset: -8px; }
+.unmatched-board-root .advanced-content {
+  position: absolute;
+  top: 105px;
+  bottom: 60px;
+  left: 0;
+  right: 0;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(7, 220px);
+  align-content: start;
+  justify-content: center;
+  gap: 24px;
+  padding: 30px 100px;
+  overscroll-behavior: contain;
+}
+.unmatched-board-root .advanced-content[data-tab="hero"] { display: block; padding: 0; }
+.unmatched-board-root .advanced-hero-art,
+.unmatched-board-root .advanced-sidekick-art { position: absolute; top: 0; height: 100%; object-fit: contain; pointer-events: none; }
+.unmatched-board-root .advanced-hero-art { left: 0; width: 55%; }
+.unmatched-board-root .advanced-sidekick-art { right: 0; width: 54%; }
+.unmatched-board-root .advanced-fighter-list {
+  position: absolute;
+  left: calc(50% - 420.9px);
+  top: calc(50% - 104px);
+  width: 816px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  row-gap: 60px;
+}
+.unmatched-board-root .advanced-hero-card {
+  position: relative;
+  grid-column: 1 / -1;
+  grid-row: 1;
+  justify-self: center;
+  width: 762.7px;
+  min-height: 260px;
+  padding: 80px 90px 28px;
+  background: url('/assets/unmatched/extracted-ui/game_config/frm_PlayerAbilityInfo.png') center / 100% 100% no-repeat;
+  text-align: center;
+}
+.unmatched-board-root .advanced-hero-card p { position: relative; margin: 0; font-size: 32px; line-height: 1.25; }
+.unmatched-board-root .advanced-hero-card p + p { margin-top: 14px; }
+.unmatched-board-root .advanced-ability-emblem { position: absolute; width: 138.24px; height: 138.24px; left: calc(50% - 69.12px); top: -70px; object-fit: contain; }
+.unmatched-board-root .advanced-ability-frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.unmatched-board-root .advanced-ability-portrait { position: absolute; inset: 17px; width: calc(100% - 34px); height: calc(100% - 34px); object-fit: contain; }
+.unmatched-board-root .advanced-fighter-side { position: relative; grid-row: 2; width: 500px; display: grid; gap: 12px; padding-bottom: 24px; }
+.unmatched-board-root .advanced-heroes { grid-column: 1; transform: translateX(-293.94px); }
+.unmatched-board-root .advanced-sidekicks { grid-column: 2; transform: translateX(358px); }
+.unmatched-board-root .advanced-fighter-banner { min-height: 100px; padding: 12px 25px; background: center / 100% 100% no-repeat; color: white; text-align: center; text-shadow: 0 1px 3px #111; }
+.unmatched-board-root .advanced-fighter-banner strong,
+.unmatched-board-root .advanced-fighter-banner span { display: block; }
+.unmatched-board-root .advanced-fighter-banner strong { font-size: 30px; }
+.unmatched-board-root .advanced-fighter-banner span { font-size: 24px; }
+.unmatched-board-root .advanced-footer { position: absolute; bottom: 0; left: 0; right: 0; height: 37px; display: flex; pointer-events: none; }
+.unmatched-board-root .advanced-footer-art { width: 100%; height: 100%; }
+.unmatched-board-root .advanced-extension { display: none; }
+.unmatched-board-root .advanced-card-tile { position: relative; }
+.unmatched-board-root .advanced-card-tile > .u-card { width: 220px; height: 310px; }
+.unmatched-board-root .advanced-card-in-hand > .u-card { filter: brightness(.55); }
+.unmatched-board-root .advanced-hand-badge { position: absolute; z-index: 3; left: 20%; right: 20%; top: 50%; padding: 3px 8px; background: #4b8146; text-align: center; font-weight: bold; pointer-events: none; }
+.unmatched-board-root .advanced-empty { grid-column: 1 / -1; text-align: center; font-size: 30px; }
+.unmatched-board-root.phone-prefab .advanced-fighter-list { top: calc(50% - 220px); }
+.unmatched-board-root.phone-prefab .advanced-hero-card p { font-size: max(32px, calc(14px / var(--fe-scale, 1))); }
+.unmatched-board-root.phone-prefab .advanced-fighter-banner strong,
+.unmatched-board-root.phone-prefab .advanced-fighter-banner span { font-size: max(30px, calc(13px / var(--fe-scale, 1))); }
+.unmatched-board-root.phone-prefab .advanced-info .u-back-btn { width: 154px; height: 130px; top: 935px !important; left: 87px !important; }
+.unmatched-board-root.phone-prefab .advanced-tabs button { position: relative; }
+.unmatched-board-root.phone-prefab .advanced-tabs button::after { content: ''; position: absolute; inset: -18px 0; }
