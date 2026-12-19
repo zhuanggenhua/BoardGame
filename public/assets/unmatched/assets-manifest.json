@@ -8356,6 +8356,204 @@
         }
       }
     },
+    "combat-particles/compressed/M_vfx_glowDot_Emission": {
+      "variants": {
+        "webp": {
+          "sha256": "4c3729675d3af7b3a99ada504fee1a62673635e990e357c4aed3c130d50df013",
+          "bytes": 1724,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "combat-particles/compressed/M_vfx_glowDot01": {
+      "variants": {
+        "webp": {
+          "sha256": "8f93ec09d48004e9f2922393ca08daa99b02810be09fe4cf2f674162cf14c0da",
+          "bytes": 5566,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "combat-particles/compressed/M_vfx_hardEdgeDoughnut01": {
+      "variants": {
+        "webp": {
+          "sha256": "b99726e108938b6ba6374fa37a6f355b85cc2c0dc1aa2a97dc246c9ef4f93eaa",
+          "bytes": 30228,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "combat-particles/compressed/M_vfx_smokePuff_Flipbook_4": {
+      "variants": {
+        "webp": {
+          "sha256": "e6c29097bf534a0ca1e619c0e9303f2c7a14453ea575b84f6ff35ca058fe430b",
+          "bytes": 88788,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "combat-particles/compressed/M_vfx_softDoughnut02": {
+      "variants": {
+        "webp": {
+          "sha256": "55bb95469d731edff50df330478543f33c7a0789c544b928098e6e3be4055802",
+          "bytes": 8428,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "combat-particles/compressed/M_vfx_softDoughnut03": {
+      "variants": {
+        "webp": {
+          "sha256": "6fd4886180d086b4a3da068cb273e938050891dad5e5c5062f0ab1ca9503868d",
+          "bytes": 27032,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "combat-particles/compressed/M_vfx_sparkLarge01": {
+      "variants": {
+        "webp": {
+          "sha256": "e5080878b82c2eaaa316ee85df48b79f5dad81e15d8052d265dc17a22aee1deb",
+          "bytes": 33462,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "combat-particles/compressed/M_vfx_sparkLarge02": {
+      "variants": {
+        "webp": {
+          "sha256": "9248c2ef165e18e0b09a2b600a3802be67f16dc5e3b6fa1e9a9c4d2bdeadfce6",
+          "bytes": 21628,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "combat-particles/compressed/M_vfx_sparks03": {
+      "variants": {
+        "webp": {
+          "sha256": "274c4ab1bf77c14d087b2a84d22c5db04aaf0033b07f4daf0bd3f0df0f81ed93",
+          "bytes": 1938,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "combat-particles/compressed/M_vfx_sparkSmall01": {
+      "variants": {
+        "webp": {
+          "sha256": "19d57147ace3c0785c2f1b127d6026c6f6e0d7ac856d24d27e874aed56bd1b71",
+          "bytes": 4536,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "combat-particles/compressed/ParticlesUnlit": {
+      "variants": {
+        "webp": {
+          "sha256": "6895269bf406d8f618ae5d3f8df53012684990b9d0e945cbee3a3a3c8a71531e",
+          "bytes": 2942,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "combat-particles/M_vfx_glowDot_Emission": {
+      "variants": {
+        "png": {
+          "sha256": "40d70d8715e67ff645e300ed624ceff12341633bb109c657c8a4c59ed88f8c5c",
+          "bytes": 3071,
+          "mime": "image/png"
+        }
+      }
+    },
+    "combat-particles/M_vfx_glowDot01": {
+      "variants": {
+        "png": {
+          "sha256": "41690955fa4039cd355338d86472af3fc8aa68b8c1757ff8c685b916cd40b1f1",
+          "bytes": 8006,
+          "mime": "image/png"
+        }
+      }
+    },
+    "combat-particles/M_vfx_hardEdgeDoughnut01": {
+      "variants": {
+        "png": {
+          "sha256": "e301b48970c39c205940603c07dd17914c6b0e86a200cabfcd5b7edf550ffe5d",
+          "bytes": 50723,
+          "mime": "image/png"
+        }
+      }
+    },
+    "combat-particles/M_vfx_smokePuff_Flipbook_4": {
+      "variants": {
+        "png": {
+          "sha256": "cfaac33c017619be204877402a3dce9dc3f64b26a4fb51397ebbfde657275bdd",
+          "bytes": 195778,
+          "mime": "image/png"
+        }
+      }
+    },
+    "combat-particles/M_vfx_softDoughnut02": {
+      "variants": {
+        "png": {
+          "sha256": "479f2608053c75c2c48d47a48719d75b5e6b3aa0be9948e97f60dc015c6abf3e",
+          "bytes": 16734,
+          "mime": "image/png"
+        }
+      }
+    },
+    "combat-particles/M_vfx_softDoughnut03": {
+      "variants": {
+        "png": {
+          "sha256": "dc551672d64238a328bb35e4b2be653e0ae45ae281d2650c59662999a5ebe9db",
+          "bytes": 48992,
+          "mime": "image/png"
+        }
+      }
+    },
+    "combat-particles/M_vfx_sparkLarge01": {
+      "variants": {
+        "png": {
+          "sha256": "313f1c0c212976e903d5dd845de6ebf61fe9f7b463675a956031fee568f38435",
+          "bytes": 52116,
+          "mime": "image/png"
+        }
+      }
+    },
+    "combat-particles/M_vfx_sparkLarge02": {
+      "variants": {
+        "png": {
+          "sha256": "ae776c506eb33581ae00c063a7f6572fca1a001c94a8325bc565b67838b54ce1",
+          "bytes": 37445,
+          "mime": "image/png"
+        }
+      }
+    },
+    "combat-particles/M_vfx_sparks03": {
+      "variants": {
+        "png": {
+          "sha256": "d69e44dd07573d1f0a891576d7f7be056ab49d918577a70750dc3412582163c5",
+          "bytes": 7801,
+          "mime": "image/png"
+        }
+      }
+    },
+    "combat-particles/M_vfx_sparkSmall01": {
+      "variants": {
+        "png": {
+          "sha256": "52209eba2697476ed0c9e12a1cad3728958740e51f9cd19d8a823d1bdec447e6",
+          "bytes": 5646,
+          "mime": "image/png"
+        }
+      }
+    },
+    "combat-particles/ParticlesUnlit": {
+      "variants": {
+        "png": {
+          "sha256": "a546818a5f3a73031f8ffb6d9c4a2a797ab0c707f00cfe8788246a1156998242",
+          "bytes": 4214,
+          "mime": "image/png"
+        }
+      }
+    },
     "extracted-ui/advanced_info/compressed/frm_TabActive_AdvancedInfoDeck": {
       "variants": {
         "webp": {
@@ -30897,6 +31095,24 @@
         "png": {
           "sha256": "36758336c230f599b772ef91a0836cda53723c6c49f1375b6971de9b477b53a5",
           "bytes": 149449,
+          "mime": "image/png"
+        }
+      }
+    },
+    "scene-particles/compressed/M_vfx_smokePuff_Flipbook_2": {
+      "variants": {
+        "webp": {
+          "sha256": "a7bd10f55a72acc4620d5bc789490d2c79973159ec9c04b6a1f7e70320460882",
+          "bytes": 59388,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "scene-particles/M_vfx_smokePuff_Flipbook_2": {
+      "variants": {
+        "png": {
+          "sha256": "57f34aa7e4fa612940cc0ca6ab883406367060052120f6b8a0e259429c5636e2",
+          "bytes": 218495,
           "mime": "image/png"
         }
       }

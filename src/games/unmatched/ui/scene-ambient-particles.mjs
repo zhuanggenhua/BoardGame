@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getOptimizedImageUrls, loadAssetFromCandidates } from '../../../core/AssetLoader';
 import source from '../data/scene-ambient-particles.json';
 
 const randomBetween = ([min, max]) => THREE.MathUtils.lerp(min, max, Math.random());
@@ -86,7 +87,11 @@ function advanceEmitter(emitter, time) {
 }
 
 export async function createSceneAmbientParticles(scene) {
-  const texture = await new THREE.TextureLoader().loadAsync(`/assets/unmatched/scene-particles/${source.texture}`);
+  const loader = new THREE.TextureLoader();
+  const texture = await loadAssetFromCandidates(
+    getOptimizedImageUrls(`unmatched/scene-particles/${source.texture}`).webp,
+    url => loader.loadAsync(url),
+  );
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
   const emitters = source.emitters.map(emitter => {

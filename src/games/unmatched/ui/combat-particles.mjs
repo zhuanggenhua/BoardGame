@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getOptimizedImageUrls, loadAssetFromCandidates } from '../../../core/AssetLoader';
 import systems from '../data/combat-particles.json';
 
 // 对应 03e037d0 中四个预制体，保留每个子发射器自己的延时与爆发周期。
@@ -101,17 +102,19 @@ function spawn(scene, map, origin, source, time, onDraw) {
   };
 }
 
-export function createCombatParticles(scene) {
+export async function createCombatParticles(scene) {
   const loader = new THREE.TextureLoader();
   const maps = new Map();
   const active = new Set();
   const drawn = new Set();
-  for (const { texture } of Object.values(systems).flat()) {
-    if (maps.has(texture)) continue;
-    const map = loader.load('/assets/unmatched/combat-particles/compressed/' + texture + '.webp');
+  await Promise.all([...new Set(Object.values(systems).flat().map(source => source.texture))].map(async texture => {
+    const map = await loadAssetFromCandidates(
+      getOptimizedImageUrls(`unmatched/combat-particles/${texture}.png`).webp,
+      url => loader.loadAsync(url),
+    );
     map.colorSpace = THREE.SRGBColorSpace;
     maps.set(texture, map);
-  }
+  }));
   return {
     emit(kind, origin) {
       for (const source of events[kind]) {

@@ -555,7 +555,7 @@ export async function mountPlaymatScene(canvas) {
   let lastWidth = 0, lastHeight = 0, lastRatio = 0;
   let previousBoard, lastFrameTime, paused = false;
   let stats = playmat.stats;
-  const particles = createCombatParticles(actors);
+  const particles = await createCombatParticles(actors);
   const ambientParticles = await createSceneAmbientParticles(playmat.scene);
   function attachParticle(index, kind) {
     const point = worldBoards[viewport?.boardId]?.spaces[index];
