@@ -21,9 +21,7 @@ const HALL_COVERS: Record<string, string> = {
     apocalypse: 'apocalypse-cover.e89259532316.webp', catan: 'catan-cover.dfb2c68d7613.webp',
     terrorscape: 'terrorscape-cover.18867f81c89a.webp', 'little-dark-room': 'little-dark-room-cover.e8f07bc7efea.webp', 'magical-athlete': 'magical-athlete-cover.2fc3d1ff784a.webp',
     scout: 'scout-cover.eaeab540a0e9.webp', 'love-letter': 'love-letter-cover.ef58d92139a9.webp',
-    mindbug: 'mindbug-cover.d480a5199ba5.webp', manila: 'manila-cover.a6ddfc7b490c.webp',
-    'lifeboat-big-box': 'lifeboat-big-box-cover.56911d2d8bd3.webp', 'dig-your-way-out': 'dig-your-way-out-cover.5712028a369b.webp',
-    'fantasy-exploration': 'fantasy-exploration-cover.72a617a2a21e.webp', 'pet-hunter': 'pet-hunter-cover.55f6bb87ded9.webp',
+    mindbug: 'mindbug-cover.d480a5199ba5.webp',
 };
 const BOARDOL_COVERS: Record<string, string> = {
     'kingdom-come': 'g-kcd-800.173d65aa66.webp', drillers: 'g-drillers-800.81f8805983.webp',

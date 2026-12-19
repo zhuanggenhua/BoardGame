@@ -11,6 +11,28 @@ import type { UnmatchedCommand, UnmatchedCore } from '../domain/core-types';
 import type { MatchState, RandomFn } from '../../../engine/types';
 
 describe('Unmatched 权威在线传输', () => {
+    it('支持四席 2v2 房间并为每个座位裁剪独立视图', async () => {
+        const io = new MockIO();
+        const storage = new InMemoryStorage();
+        const server = new GameTransportServer({ io: io as never, storage, games: [engineConfig],
+            authenticate: async (_matchId, playerId, credentials, metadata) => metadata.players[playerId]?.credentials === credentials });
+        const initial = await server.setupMatch('unmatched-2v2', 'unmatched', ['0', '1', '2', '3'], '2v2-seed', {
+            decks: ['AliceDeck', 'MedusaDeck', 'KingArthurDeck', 'SinbadDeck'], quickStart: true,
+        });
+        expect(initial).toBeTruthy();
+        await storage.createMatch('unmatched-2v2', {
+            initialState: { G: initial!.state, _stateID: 0, randomSeed: '2v2-seed', randomCursor: initial!.randomCursor },
+            metadata: { gameName: 'unmatched', createdAt: 1, updatedAt: 1, setupData: { quickStart: true }, players: Object.fromEntries(['0', '1', '2', '3'].map(seat => [seat, { name: seat, credentials: `cred-${seat}`, isConnected: false }])) },
+        });
+        server.start();
+        const sockets = ['0', '1', '2', '3'].map(id => new MockSocket(`2v2-${id}`));
+        for (const socket of sockets) io.gameNamespace.connectSocket(socket);
+        for (let i = 0; i < sockets.length; i++) await sockets[i].clientEmit('sync', 'unmatched-2v2', String(i), `cred-${i}`);
+        const views = sockets.map(socket => (socket.sent.find(e => e.event === 'state:sync')?.args[1] as any).core);
+        expect(views.map(core => Object.keys(core.views))).toEqual([['0'], ['1'], ['2'], ['3']]);
+        expect(views[0].views?.['0']?.players).toHaveLength(4);
+    });
+
     it('建房、同步两个座位与观众，拒绝越权并裁剪事件和私有状态', async () => {
         const io = new MockIO();
         const storage = new InMemoryStorage();

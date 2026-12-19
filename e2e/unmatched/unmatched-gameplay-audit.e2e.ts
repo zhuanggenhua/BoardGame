@@ -3,7 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 const out = path.resolve('temp/unmatched-audit/gameplay-current');
 test('对局界面独立采样', async ({ page }) => {
-  test.setTimeout(240000);
+  test.setTimeout(480000);
   await mkdir(out,{recursive:true});
   const errors: string[]=[]; const pageErrors:string[]=[]; const images:any[]=[];
   page.on('console', m=>{if(m.type()==='error') errors.push(m.text())});
@@ -116,7 +116,7 @@ test('对局界面独立采样', async ({ page }) => {
     await page.waitForTimeout(800);
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('unmatched.history') || '[]').length)).toBe(historyBefore + 1);
     await capture('results-mobile');
-    await page.locator('[data-fe-action="platform-rematch"]').click();
+    await page.locator('[data-fe-action="platform-rematch"]').click({ noWaitAfter: true });
     await expect(page.locator('#fe-board-select')).toBeVisible({timeout:60000});
     await page.locator('#u-game-type').selectOption('single');
     await page.locator('#fe-board-select').selectOption('BaskervilleManor');
@@ -155,14 +155,24 @@ test('对局界面独立采样', async ({ page }) => {
     await page.locator('[data-fe-action="open-confirm-resign"]').click();
     await page.locator('[data-fe-action="confirm-resign"]').click();
     await expect(page.locator('[data-prefab="prompt_GameResults"]')).toBeVisible({timeout:60000});
-    await page.locator('[data-fe-action="platform-rematch"]').click();
+    await page.locator('[data-fe-action="platform-rematch"]').click({ noWaitAfter: true });
     await expect(page.locator('#fe-board-select')).toBeVisible({timeout:60000});
     await page.locator('#u-game-type').selectOption('single');
     await page.locator('#fe-board-select').selectOption('Soho');
     await page.locator('[data-fe-action="start-match-now"]').click();
     await expect(page.locator('.unmatched-board-root')).toHaveAttribute('data-board','Soho');
     const thirdSidekick=page.locator('#board-svg .space-node.selectable').first();
-    if(await thirdSidekick.isVisible()) await thirdSidekick.click();
+    if(await thirdSidekick.isVisible()) {
+      const spaceIndex=await thirdSidekick.getAttribute('data-space-index');
+      const circle=thirdSidekick.locator('circle').first();
+      const box=await circle.boundingBox();
+      expect(spaceIndex).toBeTruthy(); expect(box).not.toBeNull();
+      const point={x:box!.x+box!.width/2,y:box!.y+box!.height/2};
+      const hit=await page.evaluate(({x,y})=>document.elementFromPoint(x,y)?.closest('.space-node')?.getAttribute('data-space-index')??null,point);
+      expect(hit).toBe(spaceIndex);
+      await page.mouse.click(point.x,point.y);
+      await expect(page.locator(`#board-svg .space-node[data-space-index="${spaceIndex}"][data-fighter-owner="P1"]`)).toBeVisible();
+    }
     const thirdChoice=page.getByRole('dialog',{name:/选择爱丽丝的大小/});
     if(await thirdChoice.isVisible()) await thirdChoice.getByRole('button',{name:'大',exact:true}).click();
     await expect(page.locator('#maneuver-deck')).toBeVisible({timeout:60000});

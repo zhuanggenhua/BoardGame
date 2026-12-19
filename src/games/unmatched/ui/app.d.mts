@@ -1,5 +1,5 @@
 import type { Snapshot, UnmatchedCore } from '../domain/core-types';
-interface Config { boardId: string; decks: string[]; bot: boolean; challenge?: { slug: string; difficulty?: string } }
+interface Config { boardId: string; decks: string[]; bot: boolean; playerCount?: 2 | 4; challenge?: { slug: string; difficulty?: string } }
 interface Callbacks {
     choice: (choice: Record<string, unknown>) => void;
     configure: (config: Config) => void;
@@ -26,7 +26,7 @@ export function mountUnmatchedUi(root: HTMLElement, callbacks: Callbacks): {
     update(state: {
         core: UnmatchedCore;
         snapshot: Snapshot | null;
-        viewer: '0' | '1' | 'spectator';
+        viewer: string;
         isMultiplayer: boolean;
         matchId?: string;
         locale: string;

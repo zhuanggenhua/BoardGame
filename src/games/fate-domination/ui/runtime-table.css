@@ -359,7 +359,8 @@
 .fd-gate-card > img { display:block; width:100%; }
 .fd-gate-traits { position:absolute; top:15%; left:0; padding:2px 4px; font-size:clamp(9px,1vw,12px); background:#181008ee; color:#f8dc87; }
 
-.fd-breaker-options { display:grid; gap:10px; max-height:90dvh; overflow:auto; }
+.fd-breaker-options { display:grid; gap:8px; width:min(300px,42vw); max-height:90dvh; overflow:auto; }
+.fd-breaker-prompt { margin:0; color:#f5e6ba; font-weight:700; text-align:center; }
 .fd-focus.fd-water-choice { flex-direction:column; gap:16px; color:#fae8be; }
 .fd-water-actions,.fd-water-cards { display:flex; align-items:center; gap:16px; }
 .fd-water-cards { max-width:92vw; overflow-x:auto; padding:8px; }

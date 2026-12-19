@@ -781,7 +781,7 @@ test(`${device}从者补全：万符必应破戒只列同场玩家`, async ({pag
     await page.getByRole('button',{name:'发动 万符必应破戒'})[press]();
     const dialog = page.getByTestId('fate-breaker');
     await expect(dialog.getByRole('button')).toHaveCount(3);
-    await capture(page,'17-万符必应破戒-同场目标','仅同场的自己和对手可选，显示各自令咒');
-    await dialog.getByRole('button',{name:/对手.*令咒/})[press]();
+    await capture(page,'17-万符必应破戒-同场目标','仅同场的自己和对手可选');
+    await dialog.getByRole('button',{name:/^对手/})[press]();
     await expect.poll(async () => (await read()).core.players['1'].commandSpells).toBe(1);
 });

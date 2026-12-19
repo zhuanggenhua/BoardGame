@@ -29,9 +29,10 @@ export function FateCasterChoice({core, playerId, intent, nameFor, legal, submit
     if (kind === 'rule-breaker') {
         return <FateFocusChoiceModal title={skill.name} testId="fate-breaker" useModalBase
             cardAsset="fate-domination/skills/sc_medea_np" optionsClassName="fd-breaker-options" onCancel={cancel}>
+            <p className="fd-breaker-prompt">{t('ui.caster.chooseTarget')}</p>
             {core.playerIds.filter(targetPlayerId => legal({skillId, targetPlayerId})).map(targetPlayerId =>
                 <button key={targetPlayerId} type="button" className="fd-cut" onClick={() => submit({skillId, targetPlayerId})}>
-                    {nameFor(targetPlayerId)} · {t('ui.caster.seals', {count:core.players[targetPlayerId].commandSpells})}
+                    {targetPlayerId === playerId ? t('ui.caster.selfTarget') : nameFor(targetPlayerId)}
                 </button>)}
         </FateFocusChoiceModal>;
     }

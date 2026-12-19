@@ -12,6 +12,7 @@ type UnmatchedStartConfig = {
     boardId: string;
     decks: string[];
     bot: boolean;
+    playerCount?: 2 | 4;
     challenge?: { slug: string; difficulty?: string };
 };
 
@@ -48,6 +49,9 @@ export default function UnmatchedStandaloneHome({ onExitToLobby }: GameStandalon
                 if (config.boardId) params.set('boardId', config.boardId);
                 if (config.decks?.[0]) params.set('p1', config.decks[0]);
                 if (config.decks?.[1]) params.set('p2', config.decks[1]);
+                if (config.decks?.[2]) params.set('p3', config.decks[2]);
+                if (config.decks?.[3]) params.set('p4', config.decks[3]);
+                if (config.playerCount) params.set('players', String(config.playerCount));
                 params.set('bot', config.bot ? '1' : '0');
                 params.set('seat1', config.bot ? 'local-ai' : 'human');
                 params.set('quickStart', '1');

@@ -1,0 +1,39 @@
+.unmatched-board-root #team-hud:not(.hidden) { display: contents; }
+.unmatched-board-root #team-hud .source-team-hud {
+  position: absolute; display: block; width: 226px; height: 294px; min-height: 0;
+  padding: 0; border: 0; background: none; box-shadow: none; pointer-events: none;
+  color: white; z-index: 28; transform-origin: bottom left; text-shadow: 0 1px 2px #000;
+}
+/* AllyAnchor: bottom-left (232.4,348), scale .75; PlayerHUD pivot (.5,.5). */
+.unmatched-board-root #team-hud .source-team-hud.ally {
+  left: calc(var(--source-ui-inset-x, 0px) + 147.65px * var(--source-ui-scale, 1));
+  bottom: calc(var(--source-ui-inset-y, 0px) + 237.75px * var(--source-ui-scale, 1));
+  transform: scale(calc(.75 * var(--source-ui-scale, 1)));
+}
+/* The second opponent remains in OpponentAnchor's vertical layout, with its
+   source 100-unit spacing; it does not share AllyAnchor's left-side position. */
+.unmatched-board-root #team-hud .source-team-hud.enemy {
+  right: var(--source-visible-right-inset, 0px);
+  top: calc((118px + 294px * .82 + 100px * .7) * var(--source-ui-scale, 1));
+  transform: scale(calc(.82 * var(--source-ui-scale, 1))); transform-origin: top right;
+}
+.unmatched-board-root .source-team-hud > img { position: absolute; object-fit: fill; }
+.unmatched-board-root .team-source-texture { left: -47.7px; bottom: 6.5px; width: 371px; height: 246px; }
+.unmatched-board-root .team-source-backer { left: 0; bottom: 0; width: 223px; height: 206px; }
+.unmatched-board-root .team-source-portrait { left: 0; bottom: 46px; width: 96px; height: 243px; }
+.unmatched-board-root .team-source-name { position: absolute; left: 28px; bottom: 3px; width: 158px; height: 48px; display: flex; align-items: center; font: 500 28.25px 'Recovered Oswald Medium','Recovered Noto Sans SC',sans-serif; }
+.unmatched-board-root .team-source-heart { position: absolute; left: 8px; bottom: 48px; width: 80px; height: 80px; display: grid; place-items: center; }
+.unmatched-board-root .team-source-heart img { position: absolute; width: 100%; height: 100%; }
+.unmatched-board-root .team-source-heart span { position: relative; color: white; font-size: 38px; font-weight: 800; }
+.unmatched-board-root .source-team-hud.ally .team-source-heart span { color: #111; text-shadow: none; }
+.unmatched-board-root .team-source-stat { position: absolute; left: 104px; width: 56px; height: 42px; }
+.unmatched-board-root .team-source-deck { bottom: 158px; }
+.unmatched-board-root .team-source-hand { bottom: 106px; }
+.unmatched-board-root .team-source-move { bottom: 52px; }
+.unmatched-board-root .team-source-stat img { position: absolute; left: 0; top: -5px; width: 52px; height: 52px; object-fit: contain; }
+.unmatched-board-root .team-source-hand img { top: -11px; width: 60px; height: 60px; }
+.unmatched-board-root .team-source-stat span { position: absolute; left: 50px; bottom: -9px; width: 60px; height: 60px; display: grid; place-items: center; font: 500 32px 'Recovered Oswald Medium',sans-serif; }
+.unmatched-board-root .source-team-hud .hud-advanced-hitbox { left: 0; bottom: 0; width: 220px; height: 204px; transform: none; }
+.unmatched-board-root .source-team-hud .hud-turn-order { left: 182px; bottom: 7px; width: 50px; height: 40px; }
+.unmatched-board-root .source-team-hud .prefab-tracker { position: absolute; left: 113.8px; bottom: 198.2px; transform: scale(.78); transform-origin: center; }
+.unmatched-board-root .source-team-hud.active-turn .team-source-portrait { filter: drop-shadow(0 0 9px #ffeaaa); }

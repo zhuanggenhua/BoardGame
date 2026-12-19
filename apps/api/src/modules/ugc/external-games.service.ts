@@ -89,8 +89,12 @@ export class ExternalGamesService implements OnModuleInit {
             'external-link-wonderland-war': '',
             'external-link-apocalypse': '', 'external-link-catan': '', 'external-link-terrorscape': '',
             'external-link-magical-athlete': '', 'external-link-scout': '', 'external-link-love-letter': '',
-            'external-link-mindbug': '', 'external-link-manila': '', 'external-link-lifeboat-big-box': '',
-            'external-link-dig-your-way-out': '', 'external-link-fantasy-exploration': '', 'external-link-pet-hunter': '',
+            'external-link-mindbug': '',
+            'external-link-manila': 'https://bghall.cn/assets/home/manila-cover.a6ddfc7b490c.webp',
+            'external-link-lifeboat-big-box': 'https://bghall.cn/assets/home/lifeboat-big-box-cover.56911d2d8bd3.webp',
+            'external-link-dig-your-way-out': 'https://bghall.cn/assets/home/dig-your-way-out-cover.5712028a369b.webp',
+            'external-link-fantasy-exploration': 'https://bghall.cn/assets/home/fantasy-exploration-cover.72a617a2a21e.webp',
+            'external-link-pet-hunter': 'https://bghall.cn/assets/home/pet-hunter-cover.55f6bb87ded9.webp',
             'external-link-ark-nova': '', 'external-link-burgundy': '',
             'external-link-dune-imperium': '', 'external-link-stellar-echo': '',
             'external-link-sky-team': '', 'external-link-forest-shuffle': '',
@@ -107,7 +111,7 @@ export class ExternalGamesService implements OnModuleInit {
             'external-link-endeavor-deep-sea': 'https://boardol.com/a/logo-eds.eada368745.webp',
         };
         for (const seed of EXTERNAL_GAME_SEEDS) {
-            if (!(seed.gameId in oldSeedCovers) || !seed.coverUrl) continue;
+            if (!Object.hasOwn(oldSeedCovers, seed.gameId)) continue;
             const previous = oldSeedCovers[seed.gameId];
             await this.games.updateOne({ gameId: seed.gameId, url: seed.url, coverUrl: { $in: Array.isArray(previous) ? previous : [previous] } }, { $set: { coverUrl: seed.coverUrl } });
         }

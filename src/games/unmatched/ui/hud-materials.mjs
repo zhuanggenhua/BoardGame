@@ -106,11 +106,14 @@ export function createHudMaterials(root, id, glowUrl) {
     const remaining = deadlines.get(key) - performance.now();
     for (const image of container.querySelectorAll(selector)) {
       const url = image.src;
+      if (image.dataset.material === 'Grayscale' && image.dataset.materialOutput === url) continue;
       process(url).then(result => {
         const apply = () => {
           if (disposed || !image.isConnected || image.src !== url) return;
           image.src = result;
           image.dataset.material = 'Grayscale';
+          image.dataset.materialInput = url;
+          image.dataset.materialOutput = result;
         };
         if (remaining <= 0) apply();
         else setTimeout(apply, Math.max(0, deadlines.get(key) - performance.now()));
@@ -119,8 +122,8 @@ export function createHudMaterials(root, id, glowUrl) {
   }
 
   function update(container, player, hero) {
-    grayscale(container, player.id + '-health', '.self-heart img, .opponent-source-heart img', hero?.defeated, 450);
-    grayscale(container, player.id + '-player', '.self-splash, .opponent-source-portrait, .self-source-texture, .opponent-source-texture, .self-source-backer, .self-source-backer-phone, .opponent-source-backer, .opponent-source-backer-phone, .tracker-backer', player.eliminated, 100);
+    grayscale(container, player.id + '-health', '.self-heart img, .opponent-source-heart img, .team-source-heart img', hero?.defeated, 450);
+    grayscale(container, player.id + '-player', '.self-splash, .opponent-source-portrait, .self-source-texture, .opponent-source-texture, .self-source-backer, .self-source-backer-phone, .opponent-source-backer, .opponent-source-backer-phone, .team-source-portrait, .team-source-texture, .team-source-backer, .tracker-backer', player.eliminated, 100);
   }
 
   // Chromium 对 rotateY 后的 backdrop-filter 按屏幕轴裁剪。先把发光图变换到

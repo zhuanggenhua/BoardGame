@@ -1,3 +1,5 @@
+import { createTeamPlayerHud } from './team-player-hud.mjs';
+import teamHudStyles from './team-player-hud.css?raw';
 import { createHudMaterials } from './hud-materials.mjs';
 import worldBoards from '../data/board-world-spaces.json';
 import { resolveUnmatchedImages } from './asset-urls.mjs';
@@ -55,7 +57,7 @@ const handoffMemory = { route: '', viewer: null };
 let tutorialCursor;
 export function mountUnmatchedUi(root, callbacks) {
 const style = document.createElement('style');
-style.textContent = resolveUnmatchedImages(baseStyles + '\n' + frontendStyles + '\n' + platformStyles)
+style.textContent = resolveUnmatchedImages(baseStyles + '\n' + frontendStyles + '\n' + platformStyles + '\n' + teamHudStyles)
   .replace('/assets/unmatched/verified-hud/fonts/Knockout-JuniorMiddleWeight.otf', knockoutFont)
   .replace('/assets/unmatched/verified-hud/fonts/NotoSansSC-Regular.ttf', notoFont)
   .replace('/assets/unmatched/verified-hud/fonts/Oswald-Medium.ttf', oswaldFont);
@@ -97,6 +99,7 @@ const els = {
   closeDrawerBtn: root.querySelector('#' + 'close-drawer-btn'),
   sideDrawer: root.querySelector('#' + 'side-drawer'),
   opponentHud: root.querySelector('#' + 'opponent-hud'),
+  teamHud: root.querySelector('#' + 'team-hud'),
   selfHud: root.querySelector('#' + 'self-hud'),
   boardFrame: root.querySelector('.board-frame'),
   boardSvg: root.querySelector('#' + 'board-svg'),
@@ -393,6 +396,11 @@ function updateWorldFighterHuds(scene = playmatScene) {
 }
 let boardDrag = null;
 let suppressBoardClick = false;
+const touchPointers = new Map();
+const pinchSlopFactor = 0.10000000149011612;
+let pinchGesture = null;
+let pinchSamplePending = false;
+let pinchHadMultiplePointers = false;
 
 function updateBoardProjection(reset = false, scene = playmatScene) {
   const width = root.clientWidth, height = root.clientHeight;
@@ -409,6 +417,17 @@ function updateBoardProjection(reset = false, scene = playmatScene) {
       return [(p.x + (move?.x ?? 0)) / boardDims.width, (p.y + (move?.y ?? 0)) / boardDims.height];
     },
     combatPair: () => combatPair,
+    openingFocus() {
+      const snap = displayedSnapshot;
+      const pending = snap?.pendingSelection;
+      if (!snap?.tutorial || snap.tutorial.summaryClosed || pending?.type !== 'TutorialMessage') return null;
+      const key = pending.key;
+      if (!['tutorial.setup2', 'tutorial.setup3', 'tutorial.setup4'].includes(key)) return null;
+      const player = key === 'tutorial.setup4'
+        ? snap.players.find(player => player.id !== pending.playerId)
+        : snap.players.find(player => player.id === pending.playerId);
+      return player?.fighters.find(fighter => fighter.isHero)?.id ?? null;
+    },
     openingTutorial: () => !!root.querySelector('.tutorial-effect[data-opening]'),
     applyBoardTransform(transform, artTransform) {
       els.boardFrame.style.transform = transform;
@@ -482,19 +501,74 @@ function updatePlayerHudScale() {
   playmatRoot.style.setProperty('--source-ui-inset-y', `${insetY}px`);
   syncSourceHandPosition(false);
 }
-listen('resize', updatePlayerHudScale);
 updatePlayerHudScale();
 function boardPointerPosition(event) {
   const rect = root.getBoundingClientRect();
   return [(event.clientX - rect.left) * root.clientWidth / rect.width,
     (event.clientY - rect.top) * root.clientHeight / rect.height];
 }
+function currentPinchPair() {
+  const pair = [...touchPointers.entries()].slice(0, 2);
+  if (pair.length < 2) return null;
+  const [[firstId, first], [secondId, second]] = pair;
+  return {
+    ids: [firstId, secondId],
+    first: { ...first }, second: { ...second },
+    distance: Math.hypot(first.x - second.x, first.y - second.y),
+    center: { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 },
+  };
+}
+function schedulePinchSample() {
+  if (pinchSamplePending) return;
+  pinchSamplePending = true;
+  requestAnimationFrame(() => {
+    pinchSamplePending = false;
+    const next = currentPinchPair();
+    if (!pinchGesture || !next || pinchGesture.ids[0] !== next.ids[0] || pinchGesture.ids[1] !== next.ids[1]) {
+      pinchGesture = next;
+      return;
+    }
+    const moveA = Math.hypot(next.first.x - pinchGesture.first.x, next.first.y - pinchGesture.first.y);
+    const moveB = Math.hypot(next.second.x - pinchGesture.second.x, next.second.y - pinchGesture.second.y);
+    const centerMove = Math.hypot(next.center.x - pinchGesture.center.x, next.center.y - pinchGesture.center.y);
+    const meanFingerMove = (moveA + moveB) / 2;
+    const distanceDelta = next.distance - pinchGesture.distance;
+    // Match ManualCameraPinchInputReader's serialized 10% slop: reject two-finger
+    // translation unless most movement changes the spacing between fingers.
+    if (meanFingerMove > 0.5 && centerMove <= meanFingerMove * pinchSlopFactor && Math.abs(distanceDelta) > 0.5)
+      playmatScene?.pinch(distanceDelta);
+    pinchGesture = next;
+  });
+}
 els.boardSvg.addEventListener('pointerdown', event => {
-  if (event.button !== 0 || !playmatScene) return;
+  if (!playmatScene) return;
+  if (event.pointerType === 'touch') {
+    touchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (touchPointers.size >= 2) {
+      boardDrag = null;
+      delete els.boardSvg.dataset.dragging;
+      pinchHadMultiplePointers = true;
+      pinchGesture = currentPinchPair();
+      for (const pointerId of pinchGesture?.ids ?? []) {
+        try { els.boardSvg.setPointerCapture(pointerId); } catch { /* browser may already own touch capture */ }
+      }
+      event.preventDefault();
+      return;
+    }
+  }
+  if (event.button !== 0) return;
   boardDrag = { id: event.pointerId, startX: event.clientX, startY: event.clientY,
     drag: playmatScene.beginPan(...boardPointerPosition(event)), moved: false };
 });
 listen('pointermove', event => {
+  if (event.pointerType === 'touch' && touchPointers.has(event.pointerId)) {
+    touchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (touchPointers.size >= 2) {
+      schedulePinchSample();
+      event.preventDefault();
+      return;
+    }
+  }
   if (!boardDrag || event.pointerId !== boardDrag.id) return;
   if (!boardDrag.moved && Math.hypot(event.clientX - boardDrag.startX, event.clientY - boardDrag.startY) < 5) return;
   if (!boardDrag.moved) {
@@ -511,6 +585,16 @@ els.boardSvg.addEventListener('wheel', event => {
   playmatScene.wheel(event.deltaY * unit);
 }, { passive: false });
 listen('pointerup', event => {
+  if (event.pointerType === 'touch') {
+    touchPointers.delete(event.pointerId);
+    if (touchPointers.size < 2) pinchGesture = null;
+    if (pinchHadMultiplePointers && touchPointers.size === 0) {
+      suppressBoardClick = true;
+      setTimeout(() => { suppressBoardClick = false; }, 0);
+      pinchHadMultiplePointers = false;
+    }
+    if (!boardDrag || event.pointerId !== boardDrag.id) return;
+  }
   if (!boardDrag || event.pointerId !== boardDrag.id) return;
   if (boardDrag.moved) {
     suppressBoardClick = true;
@@ -519,9 +603,16 @@ listen('pointerup', event => {
   boardDrag = null;
   delete els.boardSvg.dataset.dragging;
 });
-listen('pointercancel', () => {
-  boardDrag = null;
-  delete els.boardSvg.dataset.dragging;
+listen('pointercancel', event => {
+  if (event.pointerType === 'touch') {
+    touchPointers.delete(event.pointerId);
+    if (touchPointers.size < 2) pinchGesture = null;
+    if (touchPointers.size === 0) pinchHadMultiplePointers = false;
+  }
+  if (!boardDrag || boardDrag.id === event.pointerId) {
+    boardDrag = null;
+    delete els.boardSvg.dataset.dragging;
+  }
 });
 els.boardSvg.addEventListener('click', event => {
   if (suppressBoardClick) { event.preventDefault(); event.stopImmediatePropagation(); }
@@ -1059,7 +1150,10 @@ function addWorldFighterHud(sp, snap, viewerId, position, legacyBadge) {
   if (!assets.hasNative) return;
   const fighter = owner.fighters?.find(item => item.id === sp.fighterId);
   const rangeIcon = fighter?.attackType === 1 ? 'Melee' : fighter?.attackType === 2 ? 'Ranged' : null;
-  const ally = String(owner.id).toLowerCase() === String(viewerId).toLowerCase();
+  const viewerTeam = snap.players.find(player => player.id === viewerId)?.team;
+  const ally = viewerTeam != null && owner.team != null
+    ? owner.team === viewerTeam
+    : String(owner.id).toLowerCase() === String(viewerId).toLowerCase();
   const node = document.createElement('div');
   node.className = `fighter-world-hud${ally ? ' ally' : ''}`;
   node.dataset.prefab = 'PlaymatModelCanvas';
@@ -1082,13 +1176,20 @@ function addWorldFighterHud(sp, snap, viewerId, position, legacyBadge) {
   worldFighterHuds.push({ node, legacyBadge, fighterId: sp.fighterId, fighterKey: sp.fighterArchId?.split('.').pop(), u: position.x / boardDims.width, v: position.y / boardDims.height });
 }
 
-function renderBoard(snap, viewerId) {
+function renderBoard(snap, viewerId, openingKey) {
   const svg = els.boardSvg;
   svg.innerHTML = '';
   worldFighterHudLayer.replaceChildren();
   worldFighterHuds = [];
   boardLabelUpdates = [];
   const liveFighterIds = new Set();
+  const viewerTeam = snap.players.find(player => player.id === viewerId)?.team;
+  const isAlly = ownerId => {
+    const owner = snap.players.find(player => player.id === ownerId);
+    return viewerTeam != null && owner?.team != null
+      ? owner.team === viewerTeam
+      : String(ownerId).toLowerCase() === String(viewerId).toLowerCase();
+  };
   const priorPoints = new Map(fighterPoints);
   fighterPoints.clear();
   combatPair = snap.combat ? [snap.combat.attackerId, snap.combat.defenderId] : null;
@@ -1233,7 +1334,13 @@ function renderBoard(snap, viewerId) {
   }
 
   // 3. 格位圆盘（接近原版印刷级柔色分区圆盘，去掉多余格号干扰）
-  for (const sp of snap.spaces) {
+  const stagingEntrance = openingKey === 'tutorial.setup2' || openingKey === 'tutorial.setup3';
+  for (const space of snap.spaces) {
+    const hideFighter = stagingEntrance && space.fighterId && (
+      space.fighterOwnerId !== viewerId ||
+      (openingKey === 'tutorial.setup2' && space.fighterArchId?.split('.').pop() === 'TheJabberwock')
+    );
+    const sp = hideFighter ? { ...space, fighterId: null, fighterOwnerId: null } : space;
     const p = layout.get(sp.index);
     if (sp.fighterId) fighterPoints.set(sp.fighterId, p);
     if (!p) continue;
@@ -1368,8 +1475,7 @@ function renderBoard(snap, viewerId) {
         if (live) {
           liveFighterIds.add(sp.fighterId);
           const isCombatant = snap.combat?.attackerId === sp.fighterId || snap.combat?.defenderId === sp.fighterId;
-          const isAlly = String(sp.fighterOwnerId).toLowerCase() === String(viewerId).toLowerCase();
-          attachLiveFighter(sp.fighterId, fighterKey, fallback, isCombatant, isAlly);
+          attachLiveFighter(sp.fighterId, fighterKey, fallback, isCombatant, isAlly(sp.fighterOwnerId));
         }
       } else {
         g.appendChild(makeEl('image', {
@@ -1673,6 +1779,28 @@ function renderSelfCornerHud(player, snap) {
     uiState.selectedAttackerId = null;
     render();
   };
+}
+
+function renderTeamHud(snap, bottomPlayer, primaryOpponent) {
+  const others = (snap.players ?? []).filter(player => player && player.id !== bottomPlayer?.id && player.id !== primaryOpponent?.id);
+  els.teamHud.classList.toggle('hidden', others.length === 0);
+  if (!others.length) {
+    els.teamHud.replaceChildren();
+    return;
+  }
+  const ownTeam = bottomPlayer?.team == null ? null : String(bottomPlayer.team);
+  els.teamHud.replaceChildren(...others.map(player => {
+    const assets = resolveHeroAssets(player.deckId);
+    const hero = player.fighters.find(fighter => fighter.isHero) ?? player.fighters[0];
+    const ally = ownTeam != null && player.team != null && String(player.team) === ownTeam;
+    return createTeamPlayerHud(player, snap, {
+      assets, ally,
+      name: localizedFighter(hero?.archId ?? hero?.name ?? player.name),
+      relationship: currentLocale === 'zh-CN' ? (ally ? '队友' : '对手') : (ally ? 'Ally' : 'Opponent'),
+      escapeHtml, mountDetails: mountHudDetails, tracker: actionTracker,
+      applyMaterials: hudMaterials.update,
+    });
+  }));
 }
 
 // 同一张战斗牌反复随快照重绘时，延续首次入场的动画进度。
@@ -2190,12 +2318,18 @@ function render(snapshot = null, { preserveBoard = false } = {}) {
 
   const bottomPlayerId = isOnlineMode() ? onlineViewerId : (matchHasBot ? 'p1' : (handedTo ?? pending?.playerId ?? snap.currentPlayerId));
   const bottomPlayer = snap.players.find(p => p.id === bottomPlayerId) ?? snap.players[0];
-  const topPlayer = snap.players.find(p => p.id !== bottomPlayer.id) ?? snap.players[1];
+  const ownTeam = bottomPlayer?.team == null ? null : String(bottomPlayer.team);
+  const topPlayer = snap.players.find(p => p.id !== bottomPlayer?.id && (ownTeam == null || p.team == null || String(p.team) !== ownTeam))
+    ?? snap.players.find(p => p.id !== bottomPlayer?.id) ?? snap.players[1];
 
+  // TutorialSetupStates places Alice, then Jabberwock, then reveals the opposing team.
+  const openingKey = snap.tutorial && !snap.tutorial.summaryClosed && pending?.type === 'TutorialMessage' ? pending.key : null;
+  els.opponentHud.classList.toggle('hidden', openingKey === 'tutorial.setup2' || openingKey === 'tutorial.setup3');
   renderOpponentCornerHud(topPlayer, snap);
+  renderTeamHud(snap, bottomPlayer, topPlayer);
   renderSelfCornerHud(bottomPlayer, snap);
   if (preserveBoard) boardLabelUpdates.forEach(refresh => refresh());
-  else renderBoard(snap, bottomPlayerId);
+  else renderBoard(snap, bottomPlayer.id, openingKey);
   // 战斗翼和时机条由队列逐事件更新，不能被领先的权威快照覆盖。
   if (!replayingCombat) renderCombatClash(snap);
   if (snap.combat || replayingCombat) {
@@ -2239,18 +2373,35 @@ function render(snapshot = null, { preserveBoard = false } = {}) {
         resultShown = true;
         const winId = (snap.winnerPlayerIds ?? [])[0] ?? snap.players[0]?.id;
         const winPl = snap.players.find(pl => pl.id === winId) ?? snap.players[0];
-        const losePl = snap.players.find(pl => pl.id !== winPl?.id) ?? snap.players[1];
+        const winnerIds = new Set(snap.winnerPlayerIds ?? []);
+        const winnerTeam = winPl?.team == null ? null : String(winPl.team);
+        const losingPlayers = snap.players.filter(pl => !winnerIds.has(pl.id) && (winnerTeam == null || pl.team == null || String(pl.team) !== winnerTeam));
+        const losePl = losingPlayers[0] ?? snap.players.find(pl => pl.id !== winPl?.id) ?? snap.players[1];
         const winHero = (winPl?.fighters ?? []).find(f => f.isHero) ?? winPl?.fighters?.[0];
+        const winningEntries = (snap.winnerPlayerIds ?? []).map(id => snap.players.find(pl => pl.id === id)).filter(Boolean).map(pl => ({
+          deckId: pl.deckId,
+          playerLabel: playerName(pl.id),
+          heroLabel: localizedFighter(heroKeyForDeck(pl.deckId)),
+          hp: (pl.fighters ?? []).find(f => f.isHero)?.health ?? pl.fighters?.[0]?.health ?? 0,
+        }));
+        const losingEntries = snap.players.filter(pl => !winnerIds.has(pl.id)).map(pl => ({
+          deckId: pl.deckId,
+          playerLabel: playerName(pl.id),
+          heroLabel: localizedFighter(heroKeyForDeck(pl.deckId)),
+          hp: (pl.fighters ?? []).find(f => f.isHero)?.health ?? pl.fighters?.[0]?.health ?? 0,
+        }));
         frontEnd.showGameResults({
             matchId: resultMatchId,
             mode: resultMultiplayer ? 'online' : 'local',
             challenge: resultChallenge,
             spectator: resultSpectator,
             stats: snap.stats?.[onlineViewerId ?? 'P1'] ?? {},
-            localPlayerWon: winPl?.id === (onlineViewerId ?? 'p1'),
+            localPlayerWon: winnerIds.has(onlineViewerId ?? 'p1'),
             boardId: snap.boardId,
             tutorialCompleted: Boolean(snap.tutorial?.completed),
             winnerHp: winHero?.health ?? 0,
+            winnerEntries: winningEntries.length > 1 ? winningEntries : undefined,
+            loserEntries: losingEntries.length > 1 ? losingEntries : undefined,
             winner: {
               deckId: winPl?.deckId,
               playerLabel: playerName(winPl?.id),
@@ -2778,7 +2929,11 @@ const resize = () => {
 };
 const rootObserver = new ResizeObserver(resize);
 rootObserver.observe(root);
-listen('resize', resize);
+// BoardShell can resize/transform its fixed design canvas without changing the
+// root's layout box. Measure clipping after the viewport's new layout is applied.
+const pageViewport = root.closest('.game-page-viewport');
+if (pageViewport && pageViewport !== root) rootObserver.observe(pageViewport);
+listen('resize', () => requestAnimationFrame(() => { if (!disposed) resize(); }));
 resize();
 return {
   update({ core, snapshot, viewer, isMultiplayer, matchId, locale, playerNames, paused, canPause, canUndo }) {
@@ -2799,12 +2954,12 @@ return {
     root.dataset.actions = String(core.commandHistory.length);
     root.dataset.heroes = core.seats.map(seat => seat.hero).join(',');
     if (locale) setLocale(locale.startsWith('zh') ? 'zh-CN' : 'en-US');
-    allowHandoff = !isMultiplayer && !core.tutorial && !core.seats[1].isBot;
+    allowHandoff = !isMultiplayer && !core.tutorial && !core.seats.some(seat => seat.isBot);
     resultMultiplayer = isMultiplayer;
     resultSpectator = viewer === 'spectator';
     resultChallenge = core.challengeId ? { slug: core.challengeId, difficulty: core.challengeDifficulty ?? 'normal' } : null;
     if (isMultiplayer && matchId) resultMatchId = `${matchId}:${viewer}`;
-    matchHasBot = core.seats[1].isBot || core.tutorial;
+    matchHasBot = core.seats.some(seat => seat.isBot) || core.tutorial;
     if (core.phase === 'configure') {
       if (isMultiplayer) frontEnd.syncOnline(core, viewer, playerNames);
       if (phase !== 'configure') {
@@ -2822,7 +2977,7 @@ return {
       phase = core.phase; return;
     }
     if (!snapshot) return;
-    const nextViewerId = viewer === '1' ? 'P2' : 'P1';
+    const nextViewerId = viewer === 'spectator' ? null : `P${Number(viewer) + 1}`;
     const fresh = !onlineSnapshot || onlineSnapshot.boardId !== snapshot.boardId || !layout;
     const viewerChanged = onlineViewerId !== nextViewerId;
     onlineViewerId = nextViewerId;

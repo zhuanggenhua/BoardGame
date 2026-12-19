@@ -406,19 +406,101 @@ export function createPlaymatCameraControls(camera) {
 }
 
 // 两个透明度层夹住原 SVG 点击层，共用同一个视锥和帧时钟。
-function combatCamera(camera, a, b) {
+// Unity CameraRig 默认切镜使用 1.5 秒 Custom blend；这些未加权 Hermite
+// 曲线键直接来自 unity-combat-camera.json 的 DefaultBlend。
+const combatBlendSeconds = 1.5;
+const combatBlendKeys = [
+  [0, 0, 0, 0],
+  [0.4656168222427368, 0.7055563926696777, 1.5135880708694458, 1.5135880708694458],
+  [1, 1, 0, 0],
+];
+// DuelCombatCameraZoomInputHandler source fields from unity-combat-camera.json.
+const combatFramingDefault = 0.550000011920929;
+const combatFramingBreakpoint = 0.44999998807907104;
+const combatZoomSpeedMultiplier = 2;
+const combatZoomReturnSensitivity = 0.009999999776482582;
+
+function sampleCombatBlend(t) {
+  const next = combatBlendKeys.findIndex(([time]) => time >= t);
+  if (next <= 0) return (next < 0 ? combatBlendKeys.at(-1) : combatBlendKeys[0])[1];
+  const [fromTime, fromValue, , outSlope] = combatBlendKeys[next - 1];
+  const [toTime, toValue, inSlope] = combatBlendKeys[next];
+  const duration = toTime - fromTime;
+  const u = (t - fromTime) / duration;
+  const u2 = u * u, u3 = u2 * u;
+  return (2 * u3 - 3 * u2 + 1) * fromValue
+    + (u3 - 2 * u2 + u) * duration * outSlope
+    + (-2 * u3 + 3 * u2) * toValue
+    + (u3 - u2) * duration * inSlope;
+}
+
+// CinemachineGroupFraming.PerspectiveFraming source solve for the serialized
+// 42-degree camera, 34m PositionComposer, 2m target radius, 0.55 framing,
+// DollyThenZoom range [-2.5, 10], and internal virtual-camera aspect 1.
+function combatCamera(camera, a, b, framingSize = combatFramingDefault) {
+  const pose = computeCombatCameraPose(a, b, framingSize);
+  camera.fov = pose.fov;
+  camera.position.copy(pose.position);
+  camera.up.copy(pose.up);
+  camera.lookAt(pose.position.clone().add(pose.forward));
+}
+
+// Port of the APK-derived CinemachineGroupFraming solve in
+// temp/unmatched-original-scene-source/solve-combat-camera.py.
+export function computeCombatCameraPose(a, b, framingSize = combatFramingDefault) {
   const angle = THREE.MathUtils.degToRad(42);
-  const forward = new THREE.Vector3(0, -Math.sin(angle), -Math.cos(angle));
+  const right = new THREE.Vector3(1, 0, 0);
   const up = new THREE.Vector3(0, Math.cos(angle), -Math.sin(angle));
-  const delta = b.clone().sub(a);
-  const extent = (Math.max(Math.abs(delta.x), Math.abs(delta.dot(up))) + 4) / 0.84;
-  const depth = Math.abs(delta.dot(forward)) / 2 + 2;
-  const distance = THREE.MathUtils.clamp(depth + extent / (2 * Math.tan(THREE.MathUtils.degToRad(12.5))), 24, 36.5);
-  const center = a.clone().lerp(b, 0.5).addScaledVector(up, -0.115 * extent);
-  camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(extent / (2 * (distance - depth))));
-  camera.position.copy(center).addScaledVector(forward, -distance);
-  camera.up.copy(up);
-  camera.lookAt(center);
+  const forward = new THREE.Vector3(0, -Math.sin(angle), -Math.cos(angle));
+  const radius = 2, aspect = 1, sourceFov = 25;
+  const targets = [a, b];
+  const position = a.clone().lerp(b, 0.5).addScaledVector(forward, -34);
+  const local = () => targets.map(target => {
+    const offset = target.clone().sub(position);
+    return [offset.dot(right), offset.dot(up), offset.dot(forward)];
+  });
+  const cameraBounds = () => {
+    let points = local();
+    const centerX = (Math.max(...points.map(point => point[0])) + Math.min(...points.map(point => point[0]))) / 2;
+    const centerY = (Math.max(...points.map(point => point[1])) + Math.min(...points.map(point => point[1]))) / 2;
+    position.addScaledVector(right, centerX).addScaledVector(up, centerY);
+    points = local();
+    const minX = Math.min(...points.map(point => (point[0] - radius) / point[2]));
+    const maxX = Math.max(...points.map(point => (point[0] + radius) / point[2]));
+    const minY = Math.min(...points.map(point => (point[1] - radius) / point[2]));
+    const maxY = Math.max(...points.map(point => (point[1] + radius) / point[2]));
+    const midX = (Math.atan(minX) + Math.atan(maxX)) / 2;
+    const midY = (Math.atan(minY) + Math.atan(maxY)) / 2;
+    let near = Math.min(...points.map(point => point[2]));
+    position.addScaledVector(right, near * Math.tan(midX))
+      .addScaledVector(up, near * Math.tan(midY) / Math.cos(midX));
+    points = local();
+    const left = Math.min(...points.map(point => (point[0] - radius) / point[2]));
+    const rightEdge = Math.max(...points.map(point => (point[0] + radius) / point[2]));
+    const bottom = Math.min(...points.map(point => (point[1] - radius) / point[2]));
+    const top = Math.max(...points.map(point => (point[1] + radius) / point[2]));
+    const halfX = Math.max(Math.abs(Math.atan(left)), Math.abs(Math.atan(rightEdge)));
+    const halfY = Math.max(Math.abs(Math.atan(bottom)), Math.abs(Math.atan(top)));
+    near = Math.min(...points.map(point => point[2]));
+    return { size: [2 * near * Math.tan(halfX), 2 * near * Math.tan(halfY)], near };
+  };
+
+  const initial = local();
+  const depth = initial.map(point => point[2]);
+  const depthExtent = (Math.max(...depth) - Math.min(...depth)) / 2 + radius;
+  const dolly = THREE.MathUtils.clamp(Math.min(0, depth.reduce((sum, value) => sum + value, 0) / depth.length)
+    - depthExtent - 5, -2.5, 10);
+  position.addScaledVector(forward, dolly);
+  let bounds = cameraBounds();
+  const targetHeight = Math.max(bounds.size[0] / aspect, bounds.size[1]) / Math.max(0.01, framingSize);
+  const desiredDistance = targetHeight / (2 * Math.tan(THREE.MathUtils.degToRad(sourceFov / 2)));
+  const adjustment = THREE.MathUtils.clamp(bounds.near - desiredDistance + dolly, -2.5, 10) - dolly;
+  position.addScaledVector(forward, adjustment);
+  bounds = cameraBounds();
+  const finalHeight = Math.max(bounds.size[0] / aspect, bounds.size[1]) / Math.max(0.01, framingSize);
+  const fov = THREE.MathUtils.radToDeg(2 * Math.atan(finalHeight / (2 * bounds.near)));
+  position.addScaledVector(up, -0.1 * Math.tan(THREE.MathUtils.degToRad(fov / 2)) * bounds.near);
+  return { position, up, forward, fov };
 }
 
 export async function mountPlaymatScene(canvas) {
@@ -428,6 +510,11 @@ export async function mountPlaymatScene(canvas) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = runtimeSettings().shadows;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  // The playmat geometry and its lights are static. Rebuild the shadow map
+  // only when the scene is mounted or the shadow setting changes; updating it
+  // on every animation frame stalls the real-time interaction loop.
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = renderer.shadowMap.enabled;
   let playmat;
   try {
     playmat = await loadPlaymatScene();
@@ -451,7 +538,10 @@ export async function mountPlaymatScene(canvas) {
   foreground.domElement.className = 'world-actors';
   canvas.parentElement.querySelector('.board-stage').after(foreground.domElement);
   let plane, baseFov, combatBlend = 0, targets;
+  let combatPairActive = false, combatNormalView = false;
+  let combatFramingSize = combatFramingDefault, pendingCombatZoom = 0, pendingCombatPinch = 0, resetCombatZoomAt = 0;
   const baseRotation = new THREE.Quaternion(), baseUp = new THREE.Vector3();
+  const openingOffset = new THREE.Vector3(), desiredOpeningOffset = new THREE.Vector3();
   function onPlane(u, v) {
     return plane[0].clone().addScaledVector(plane[1].clone().sub(plane[0]), u)
       .addScaledVector(plane[3].clone().sub(plane[0]), v);
@@ -476,6 +566,7 @@ export async function mountPlaymatScene(canvas) {
 
   function render(time) {
     renderer.shadowMap.enabled = runtimeSettings().shadows;
+    if (renderer.shadowMap.enabled !== lastShadows) renderer.shadowMap.needsUpdate = renderer.shadowMap.enabled;
     frame = undefined;
     const { boardId, width, height, applyBoardTransform } = viewport;
     const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
@@ -494,18 +585,52 @@ export async function mountPlaymatScene(canvas) {
     camera.up.copy(baseUp);
     camera.fov = baseFov;
     controls.advance(delta);
+    const focusId = viewport.openingFocus?.();
+    const focus = focusId ? positionFor(focusId) : null;
+    desiredOpeningOffset.set(0, 0, 0);
+    if (focus) {
+      const forward = camera.getWorldDirection(new THREE.Vector3());
+      const boardCenter = camera.position.clone().addScaledVector(forward, (focus.y - camera.position.y) / forward.y);
+      // Keep some of the board in frame around the starting fighter.
+      desiredOpeningOffset.copy(focus).sub(boardCenter).multiplyScalar(0.65);
+    }
+    openingOffset.lerp(desiredOpeningOffset, Math.min(1, delta * 7));
+    if (openingOffset.distanceToSquared(desiredOpeningOffset) < 1e-6) openingOffset.copy(desiredOpeningOffset);
+    camera.position.add(openingOffset);
     const pair = viewport.combatPair()?.map(positionFor);
-    const focused = pair?.every(Boolean);
-    if (focused) {
+    combatPairActive = Boolean(pair?.every(Boolean));
+    if (!combatPairActive) {
+      combatNormalView = false;
+      combatFramingSize = combatFramingDefault;
+      resetCombatZoomAt = 0;
+    }
+    if (combatPairActive && (pendingCombatZoom || pendingCombatPinch)) {
+      combatFramingSize = Math.min(combatFramingDefault, combatFramingSize
+        + (pendingCombatZoom * delta + pendingCombatPinch / Math.max(1, height)) * combatZoomSpeedMultiplier);
+      pendingCombatZoom = 0;
+      pendingCombatPinch = 0;
+      if (combatFramingSize < combatFramingBreakpoint) {
+        // The source switches to its normal camera below breakpointFramingSize,
+        // then restores the combat framing value after a 0.5 s transition.
+        combatNormalView = true;
+        resetCombatZoomAt = time + 500;
+      }
+    }
+    if (combatNormalView && resetCombatZoomAt && time >= resetCombatZoomAt) {
+      combatFramingSize = combatFramingDefault;
+      resetCombatZoomAt = 0;
+    }
+    const focused = combatPairActive && !combatNormalView;
+    if (combatPairActive) {
       targets = pair;
       targets[0].y += 1.6;
       targets[1].y += 0.495;
     }
-    combatBlend = THREE.MathUtils.clamp(combatBlend + (focused ? 1 : -1) * delta / 0.45, 0, 1);
+    combatBlend = THREE.MathUtils.clamp(combatBlend + (focused ? 1 : -1) * delta / combatBlendSeconds, 0, 1);
     if (combatBlend && targets) {
       const start = camera.position.clone();
-      combatCamera(camera, ...targets);
-      const t = THREE.MathUtils.smoothstep(combatBlend, 0, 1);
+      combatCamera(camera, ...targets, combatFramingSize);
+      const t = sampleCombatBlend(combatBlend);
       camera.position.lerp(start, 1 - t);
       camera.quaternion.slerp(baseRotation, 1 - t);
       camera.fov = THREE.MathUtils.lerp(baseFov, camera.fov, t);
@@ -524,9 +649,12 @@ export async function mountPlaymatScene(canvas) {
     }
     camera.updateMatrixWorld();
     const projection = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    if (!lastProjection?.equals(projection) || lastShadows !== renderer.shadowMap.enabled) {
+    const viewChanged = !lastProjection?.equals(projection) || lastShadows !== renderer.shadowMap.enabled;
+    ambientParticles.update(delta);
+    if (viewChanged) {
       lastProjection = projection;
       lastShadows = renderer.shadowMap.enabled;
+      renderer.shadowMap.needsUpdate = renderer.shadowMap.enabled;
       const corners = controls.projectBoard();
       const boardMatrix = quadProjection(corners).multiply(new THREE.Matrix4().makeScale(1 / viewport.artWidth, 1 / viewport.artHeight, 1));
       const art = worldBoards[boardId].corners.map(vertex => {
@@ -537,12 +665,16 @@ export async function mountPlaymatScene(canvas) {
         .multiply(new THREE.Matrix4().makeScale(1 / viewport.artWidth, 1 / viewport.artHeight, 1));
       applyBoardTransform(`matrix3d(${boardMatrix.elements.join(',')})`, `matrix3d(${localArt.elements.join(',')})`);
       renderer.render(playmat.scene, camera);
-      stats = { ...playmat.stats, ...controls.stats(), boardId, corners, calls: renderer.info.render.calls,
+      stats = { ...playmat.stats, ...controls.stats(), boardId, corners,
+        combatFramingSize, combatViewMode: combatPairActive ? (combatNormalView ? 'normal' : 'combat') : 'board',
+        calls: renderer.info.render.calls,
         triangles: renderer.info.render.triangles, width: canvas.width, height: canvas.height };
       canvas.dataset.playmatStats = JSON.stringify(stats);
+    } else if (delta > 0) {
+      // Ambient particles still move when the board projection is unchanged.
+      renderer.render(playmat.scene, camera);
     }
     syncLiveFighters(actors, positionFor, delta);
-    ambientParticles.update(delta);
     const drawn = particles.update(delta);
     foreground.render(actors, camera);
     const activeEffect = [...drawn].join(' ');
@@ -625,7 +757,36 @@ export async function mountPlaymatScene(canvas) {
       const drag = controls.beginPan(x, y);
       return (nextX, nextY) => { drag(nextX, nextY); schedule(); };
     },
-    wheel(pixels) { controls.wheel(pixels); schedule(); },
+    wheel(pixels) {
+      if (combatPairActive && !combatNormalView) {
+        // Unity's zoom action multiplies its signed input by deltaTime and the
+        // serialized 2x speed before writing CinemachineGroupFraming.FramingSize.
+        pendingCombatZoom -= pixels / 120;
+      } else {
+        controls.wheel(pixels);
+        if (combatPairActive && combatNormalView && pixels < 0 &&
+            Math.abs(pixels / 120 * zoomSpeed / 60) > combatZoomReturnSensitivity) {
+          combatNormalView = false;
+          combatFramingSize = combatFramingDefault;
+          resetCombatZoomAt = 0;
+        }
+      }
+      schedule();
+    },
+    pinch(distanceDelta) {
+      if (combatPairActive && !combatNormalView) {
+        pendingCombatPinch += distanceDelta;
+      } else {
+        controls.wheel(-distanceDelta);
+        if (combatPairActive && combatNormalView && distanceDelta > 0 &&
+            Math.abs(-distanceDelta / 120 * zoomSpeed / 60) > combatZoomReturnSensitivity) {
+          combatNormalView = false;
+          combatFramingSize = combatFramingDefault;
+          resetCombatZoomAt = 0;
+        }
+      }
+      schedule();
+    },
     getStats: () => ({ ...stats }),
   };
 }

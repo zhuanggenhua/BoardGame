@@ -11,6 +11,9 @@ export const unmatchedGameRuntimeAdapter: GameRuntimeAdapter = {
         const boardId = searchParams.get('boardId');
         const p1 = searchParams.get('p1');
         const p2 = searchParams.get('p2');
+        const p3 = searchParams.get('p3');
+        const p4 = searchParams.get('p4');
+        const playerCount = Number(searchParams.get('players') ?? (p3 || p4 ? 4 : 2));
         const bot = searchParams.get('bot');
         const challenge = searchParams.get('challenge');
         const difficulty = searchParams.get('difficulty');
@@ -19,10 +22,10 @@ export const unmatchedGameRuntimeAdapter: GameRuntimeAdapter = {
             return null;
         }
         return {
-            numPlayers: 2,
+            numPlayers: playerCount === 4 ? 4 : 2,
             setupData: {
                 ...(boardId ? { boardId } : {}),
-                ...(p1 && p2 ? { decks: [p1, p2] } : p1 ? { hero: p1 } : {}),
+                ...(p1 ? { decks: [p1, p2, p3, p4].filter(Boolean) } : {}),
                 ...(bot !== null ? { p2Bot: bot === '1' } : {}),
                 ...(challenge ? {
                     challengeId: challenge,

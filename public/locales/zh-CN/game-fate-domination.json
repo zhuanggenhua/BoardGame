@@ -110,7 +110,7 @@
       "cancel": "取消",
       "confirm": "激活 {{count}} 张"
     },
-    "caster": {"seals": "令咒 {{count}}", "empty": "没有可追加的魔术攻击", "cost": "{{count}} / 3 · 魔力 {{cost}}"},
+    "caster": {"seals": "令咒 {{count}}", "chooseTarget": "选择目标", "selfTarget": "自己", "empty": "没有可追加的魔术攻击", "cost": "{{count}} / 3 · 魔力 {{cost}}"},
     "gate": {"title": "巴比伦之门", "strength": "力量", "agility": "敏捷", "magic": "魔术"},
     "copyChoice": {
       "cancel": "取消",

@@ -2423,6 +2423,7 @@ export function getMatchSnapshot(match, viewerPlayerId = match.pendingSelection?
       id: p.id,
       name: p.attributes.Name,
       deckId: p.attributes.DeckID,
+      team: getAttr(p, 'Team', null),
       eliminated: getAttr(p, 'Eliminated', false),
       actionsTaken: getEffectiveIntAttr(p, 'ActionsTaken', 0),
       totalActions: getEffectiveIntAttr(p, 'TotalActions', 2),

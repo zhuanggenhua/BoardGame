@@ -110,7 +110,7 @@
       "cancel": "Cancel",
       "confirm": "Activate {{count}}"
     },
-    "caster": {"seals": "Seals {{count}}", "empty": "No magic attacks available", "cost": "{{count}} / 3 · Mana {{cost}}"},
+    "caster": {"seals": "Seals {{count}}", "chooseTarget": "Choose a target", "selfTarget": "Yourself", "empty": "No magic attacks available", "cost": "{{count}} / 3 · Mana {{cost}}"},
     "gate": {"title": "Gate of Babylon", "strength": "Strength", "agility": "Agility", "magic": "Magic"},
     "copyChoice": {
       "cancel": "Cancel",

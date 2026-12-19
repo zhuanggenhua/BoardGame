@@ -198,6 +198,9 @@ export function createFrontEndController({
     boardId: 'Marmoreal',
     p1Deck: 'MedusaDeck',
     p2Deck: 'KingArthurDeck',
+    p3Deck: 'AliceDeck',
+    p4Deck: 'SinbadDeck',
+    playerCount: 2,
     p2Bot: true,
     seed: 42,
     editingSlot: 1,
@@ -268,7 +271,8 @@ export function createFrontEndController({
     return {
       ...(state.challengeSlug ? challengeConfig(state.challengeSlug, state.difficulty, state.p1Deck) : {}),
       boardId: state.boardId,
-      decks: [state.p1Deck, state.p2Deck],
+      decks: [state.p1Deck, state.p2Deck, state.p3Deck, state.p4Deck].slice(0, state.playerCount),
+      playerCount: state.playerCount,
       seed: Number(state.seed) || 42,
       bot: state.setupMode === 'single' ? Boolean(state.p2Bot) : false,
     };
@@ -303,6 +307,9 @@ export function createFrontEndController({
   }
 
   if (onlineClient) {
+    onlineClient.addEventListener('lobby_games_updated', () => {
+      if (state.screen === 'online_play') void refreshLobbyGames();
+    });
     onlineClient.addEventListener('user_registered', ev => {
       state.onlineConnected = true;
       if (ev.detail?.roomId && state.screen === 'landing' && !onlineClient.match?.snapshot?.gameOver) {
@@ -536,7 +543,7 @@ export function createFrontEndController({
               <span>${g.hasPassword ? `<img src="${FE_SPRITES.lockedIcon}" alt="${escapeHtml(t('online.password'))}" />` : ''}</span>
               <span>${escapeHtml(g.name)}</span><span>${escapeHtml(t('fe.online'))}</span><span></span>
               <span><img class="u-timer-ico" src="${g.timerMode === 'live' ? FE_SPRITES.timerLive : FE_SPRITES.timerCasual}" alt="${escapeHtml(t(g.timerMode === 'live' ? 'online.timerLive' : 'online.timerCasual'))}" /></span>
-              <span>${escapeHtml(boardName(g.boardId))}</span><span>${g.playerCount}/2</span>
+              <span>${escapeHtml(boardName(g.boardId))}</span><span>${g.playerCount}/${g.totalSeats ?? 2}</span>
             </button>`).join('')}
         </div>
         ${pages > 1 ? `<div data-prefab="Pagination" class="u-online-pagination">
@@ -563,8 +570,7 @@ export function createFrontEndController({
    */
   function renderGameSetup({ isOnline = false } = {}) {
     const boards = listPlayableBoards();
-    const p1 = getHeroMeta(getGameData(), state.p1Deck);
-    const p2 = getHeroMeta(getGameData(), state.p2Deck);
+    const deckForSlot = slot => [state.p1Deck, state.p2Deck, state.p3Deck, state.p4Deck][slot - 1];
     const title = isOnline
       ? t('online.createMatch')
       : (state.setupMode === 'single' ? t('fe.singlePlayer') : t('fe.passAndPlay'));
@@ -611,6 +617,13 @@ export function createFrontEndController({
                 `<option value="${mode}" ${state.setupMode === mode ? 'selected' : ''}>${escapeHtml(t(key))}</option>`).join('')}
             </select>
           </label>
+          <label class="u-config-row" data-prefab="dropdown_PlayerCount">
+            <span>${escapeHtml(t('online.colPlayers'))}</span>
+            <select id="u-player-count" class="u-cfg-select u-native-select">
+              <option value="2" ${state.playerCount === 2 ? 'selected' : ''}>2 players</option>
+              <option value="4" ${state.playerCount === 4 ? 'selected' : ''}>2v2</option>
+            </select>
+          </label>
           ${!isOnline && state.p2Bot ? `<div class="u-config-row" data-prefab="dropdown_AIDifficulty">
             <span>${escapeHtml(t('fe.aiPlayer'))}</span>
             <select class="u-cfg-select u-native-select" aria-label="${escapeHtml(t('fe.aiPlayer'))}" disabled><option>${escapeHtml(t('fe.aiPlayer'))}</option></select>
@@ -643,8 +656,7 @@ export function createFrontEndController({
       <div class="u-setup-right" data-prefab="RightSide">
         <div class="u-player-entry-layout" data-prefab="PlayerEntryLayout">
           ${isOnline ? '' : resolveUnmatchedImages('<img class="u-cfg-vs-center" data-prefab="VS_Center" src="/assets/unmatched/extracted-ui/game_config/icon_VS_CreateGame.png" alt="" />')}
-          ${renderSlot(1, p1, false)}
-          ${renderSlot(2, isOnline ? null : p2, !isOnline && state.setupMode === 'single' && state.p2Bot)}
+          ${[1, 2, 3, 4].slice(0, state.playerCount).map(slot => renderSlot(slot, getHeroMeta(getGameData(), deckForSlot(slot)), !isOnline && slot === 2 && state.setupMode === 'single' && state.p2Bot)).join('')}
         </div>
       </div>
 
@@ -661,7 +673,7 @@ export function createFrontEndController({
   function renderWaitingRoom() {
     const room = state.onlineRoom;
     const seat = state.onlineSeat ?? 0;
-    const slots = room?.slots ?? [null, null];
+    const slots = room?.slots ?? Array.from({ length: room?.totalSeats ?? 2 }, () => null);
     const renderCol = (idx) => {
       const slot = slots[idx];
       const key = slot ? heroKeyForDeck(slot.deckId) : 'None';
@@ -681,7 +693,7 @@ export function createFrontEndController({
         </div>
       `);
     };
-    const bothSeated = Boolean(slots[0] && slots[1]);
+    const bothSeated = slots.length > 0 && slots.every(Boolean);
     const isHost = seat === 0;
     const board = room?.boardId ?? state.boardId;
     return resolveUnmatchedImages(`
@@ -690,9 +702,7 @@ export function createFrontEndController({
       ${renderFooterBar()}
       <div class="u-wfp-content" data-prefab="Content_Players">
         <div class="u-wfp-players" data-prefab="Players">
-          ${renderCol(0)}
-          <img class="u-wfp-vs" src="${FE_SPRITES.vsShield}" alt="" data-prefab="VS" />
-          ${renderCol(1)}
+          ${slots.map((_, idx) => `${idx ? `<img class="u-wfp-vs" src="${FE_SPRITES.vsShield}" alt="" data-prefab="VS" />` : ''}${renderCol(idx)}`).join('')}
         </div>
         <div class="u-wfp-config" data-prefab="GameConfiguration">
           ${!bothSeated ? `<div class="u-wfp-reminder" data-prefab="JoinGameReminder">${escapeHtml(t('online.waitingOpponent'))}</div>` : ''}
@@ -884,7 +894,10 @@ export function createFrontEndController({
     }
 
     const res = state.lastResult;
-    const title = t('ui.gameOverTitle', { winners: res?.winner?.heroLabel ?? res?.winner?.playerLabel ?? t('ui.selfPlayer') });
+    const winnerEntries = res?.winnerEntries?.length ? res.winnerEntries : (res?.winner ? [res.winner] : []);
+    const loserEntries = res?.loserEntries?.length ? res.loserEntries : (res?.loser ? [res.loser] : []);
+    const winnerNames = winnerEntries.map(entry => entry?.playerLabel ?? entry?.heroLabel).filter(Boolean).join('、');
+    const title = t('ui.gameOverTitle', { winners: winnerNames || t('ui.selfPlayer') });
     const renderEntry = (entry, deck, winner) => {
       const key = heroKeyForDeck(entry?.deckId ?? deck);
       return resolveUnmatchedImages(`
@@ -899,7 +912,7 @@ export function createFrontEndController({
           <div class="u-result-plate" data-prefab="Banner">
             <img class="u-result-name-banner" src="/assets/unmatched/extracted-ui/game_config/configPlayerHeader_${key}.png" alt="" />
             ${winner ? `<img class="u-result-slash" src="${FE_SPRITES.resultSlash}" alt="" />
-              <div class="u-result-heart"><img src="${FE_SPRITES.whiteHeart}" alt="" /><span>${res?.winnerHp ?? 0}</span></div>` : ''}
+              <div class="u-result-heart"><img src="${FE_SPRITES.whiteHeart}" alt="" /><span>${entry?.hp ?? res?.winnerHp ?? 0}</span></div>` : ''}
             <div>
               <div class="u-result-title">${escapeHtml(entry?.playerLabel ?? '')}</div>
               <div class="u-result-hero">${escapeHtml(entry?.heroLabel ?? localizedFighter(key))}</div>
@@ -912,9 +925,9 @@ export function createFrontEndController({
       ${renderBackdropLayers()}
       ${renderHeader(title, { escapeHtml })}
       ${renderFooterBar()}
-      <div class="u-results-1v1" data-prefab="prompt_GameResults">
-        ${renderEntry(res?.winner, state.p1Deck, true)}
-        ${renderEntry(res?.loser, state.p2Deck, false)}
+      <div class="u-results-1v1${winnerEntries.length > 1 || loserEntries.length > 1 ? ' u-results-team' : ''}" data-prefab="prompt_GameResults">
+        ${winnerEntries.map((entry, index) => renderEntry(entry, entry?.deckId ?? state[`p${index + 1}Deck`], true)).join('')}
+        ${loserEntries.map((entry, index) => renderEntry(entry, entry?.deckId ?? state[`p${index + winnerEntries.length + 1}Deck`], false)).join('')}
       </div>
       ${renderDefaultBtn(t('fe.showBoard'), 'toggle-results-board', { x: 1400, y: 896, prefab: 'btn_ShowBoard', escapeHtml })}
       ${renderDefaultBtn(t('fe.playAgain'), 'platform-rematch', { x: 1010, y: 996, prefab: 'btn_PlayAgain', escapeHtml })}
@@ -1355,6 +1368,7 @@ export function createFrontEndController({
               password: state.onlineCreatePassword,
               timerMode: state.onlineCreateTimer,
               deckId: state.p1Deck,
+              numPlayers: state.playerCount,
             });
             state.screen = 'waiting_room';
             render();
@@ -1447,6 +1461,11 @@ export function createFrontEndController({
           state.configureReturnScreen = 'game_setup';
           state.screen = 'configure_hero';
           render();
+        } else if (/^edit-hero-[34]$/.test(act)) {
+          state.editingSlot = Number(act.slice(-1));
+          state.configureReturnScreen = 'game_setup';
+          state.screen = 'configure_hero';
+          render();
         } else if (act.startsWith('choose-hero-')) {
           const deckId = act.slice('choose-hero-'.length);
           if (state.editingSlot === 'online') {
@@ -1454,7 +1473,9 @@ export function createFrontEndController({
             onOnlineHero(deckId);
           } else if (state.editingSlot === 0) state.heroBrowserDeck = deckId;
           else if (state.editingSlot === 1) state.p1Deck = deckId;
-          else state.p2Deck = deckId;
+          else if (state.editingSlot === 2) state.p2Deck = deckId;
+          else if (state.editingSlot === 3) state.p3Deck = deckId;
+          else if (state.editingSlot === 4) state.p4Deck = deckId;
           onConfigChange(getConfig());
           render();
         } else if (act === 'confirm-hero-pick') {
@@ -1473,10 +1494,12 @@ export function createFrontEndController({
           const delta = act.startsWith('next-') ? 1 : -1;
           const decks = getGameData()?.listDeckIds?.() ?? [];
           if (decks.length) {
-            const cur = slot === 1 ? state.p1Deck : state.p2Deck;
+            const cur = [state.p1Deck, state.p2Deck, state.p3Deck, state.p4Deck][slot - 1];
             const next = decks[(decks.indexOf(cur) + delta + decks.length) % decks.length];
             if (slot === 1) state.p1Deck = next;
-            else state.p2Deck = next;
+            else if (slot === 2) state.p2Deck = next;
+            else if (slot === 3) state.p3Deck = next;
+            else state.p4Deck = next;
             onConfigChange(getConfig());
             render();
           }
@@ -1561,6 +1584,8 @@ export function createFrontEndController({
 
     const bSel = rootEl.querySelector('#fe-board-select');
     if (bSel) bSel.onchange = () => { state.boardId = bSel.value; onConfigChange(getConfig()); render(); };
+    const playerCount = rootEl.querySelector('#u-player-count');
+    if (playerCount) playerCount.onchange = () => { state.playerCount = Number(playerCount.value) === 4 ? 4 : 2; onConfigChange(getConfig()); render(); };
     const gameType = rootEl.querySelector('#u-game-type');
     if (gameType && !gameType.disabled) gameType.onchange = () => {
       state.setupMode = gameType.value;
@@ -1700,8 +1725,9 @@ export function createFrontEndController({
     openModal(name) { state.subModal = name; render(); },
     openScreen(screenName) { state.screen = screenName; render(); },
     syncOnline(core, seat, playerNames = null) {
-      state.onlineSeat = seat === '1' ? 1 : 0;
+      state.onlineSeat = Number.isInteger(Number(seat)) ? Number(seat) : 0;
       state.onlineRoom = { name: t('online.title'), boardId: core.boardId,
+        totalSeats: core.seats.length,
         slots: core.seats.map((s, idx) => ({ deckId: s.hero, ready: s.ready, playerName: playerNames?.[idx] || s.playerId })) };
       if (state.screen === 'waiting_room') render();
     },
@@ -1732,6 +1758,9 @@ export function createFrontEndController({
       if (cfg.boardId) state.boardId = cfg.boardId;
       if (cfg.decks?.[0]) state.p1Deck = cfg.decks[0];
       if (cfg.decks?.[1]) state.p2Deck = cfg.decks[1];
+      if (cfg.decks?.[2]) state.p3Deck = cfg.decks[2];
+      if (cfg.decks?.[3]) state.p4Deck = cfg.decks[3];
+      if (cfg.decks?.length === 4) state.playerCount = 4;
       if (cfg.seed) state.seed = cfg.seed;
       if (cfg.bot !== undefined) { state.p2Bot = Boolean(cfg.bot); state.setupMode = cfg.bot ? 'single' : 'pass'; }
     },

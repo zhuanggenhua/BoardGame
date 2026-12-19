@@ -29,6 +29,6 @@ const resolveLocalRuntimeControlledPlayerId: LocalRuntimeControlResolver = ({ st
 
 registerCriticalImageResolver('unmatched', unmatchedCriticalImageResolver);
 registerGameAiRuntime(unmatchedAiRuntime);
-export const engineConfig = { ...createGameEngine({ domain: UnmatchedDomain, systems, minPlayers: 2, maxPlayers: 2, commandTypes: [...UNMATCHED_COMMANDS] }), randomSeedVisibility: 'server-only' as const, resolveLocalPregameControlledPlayerId, resolveLocalRuntimeControlledPlayerId };
+export const engineConfig = { ...createGameEngine({ domain: UnmatchedDomain, systems, minPlayers: 2, maxPlayers: 4, commandTypes: [...UNMATCHED_COMMANDS] }), randomSeedVisibility: 'server-only' as const, resolveLocalPregameControlledPlayerId, resolveLocalRuntimeControlledPlayerId };
 export { UNMATCHED_AUDIO_CONFIG as audioConfig } from './audio.config';
 export default engineConfig;

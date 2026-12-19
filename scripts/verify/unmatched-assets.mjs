@@ -28,6 +28,8 @@ const emitters = JSON.parse(await readFile('src/games/unmatched/data/combat-part
 for (const texture of new Set(Object.values(emitters).flat().map(source => source.texture))) {
   await checkImage(`combat-particles/${texture}.png`);
 }
+const ambient = JSON.parse(await readFile('src/games/unmatched/data/scene-ambient-particles.json', 'utf8'));
+await check(`scene-particles/${ambient.texture}`);
 for (const deck of decks) {
   const key = deck.id.replace(/Deck$/, '');
   if (!VERIFIED_DECK_ROSTER[deck.id]) throw new Error(`Missing roster: ${deck.id}`);

@@ -60,7 +60,7 @@ export function getCardContext({ match, card, fighter, combat }) {
   const owner = getOwnerPlayer(match, card ?? fighter);
   const opposingPlayer = combat
     ? (owner === combat.attackingPlayer ? combat.defendingPlayer : combat.attackingPlayer)
-    : (match.players.find(p => p !== owner) ?? null);
+    : (match.players.find(p => p !== owner && (getAttr(owner, 'Team', null) === null || getAttr(p, 'Team', null) !== getAttr(owner, 'Team', null))) ?? null);
   const resolvedCombat = combat ?? match.currentCombat ?? null;
   const opposingCard = resolvedCombat
     ? (owner === resolvedCombat.attackingPlayer ? resolvedCombat.defenseCard : resolvedCombat.attackCard)
@@ -189,7 +189,9 @@ export function activeEnemiesInZoneOfFighter(match, owner, fighter) {
 }
 
 export function opponentPlayers(match, player) {
-  return match.players.filter(p => p !== player && getAttr(p, 'Eliminated', false) !== true);
+  const team = getAttr(player, 'Team', null);
+  return match.players.filter(p => p !== player && getAttr(p, 'Eliminated', false) !== true
+    && (team === null || getAttr(p, 'Team', null) !== team));
 }
 
 export {

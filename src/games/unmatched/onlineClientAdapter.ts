@@ -36,6 +36,7 @@ function mapLobbyMatch(match: LobbyMatch) {
         roomId: match.matchID,
         name: match.roomName || match.players[0]?.name || match.matchID.slice(0, 6),
         boardId: 'Marmoreal',
+        totalSeats,
         hasPassword: Boolean(match.isLocked),
         timerMode: 'live',
         playerCount: occupiedCount,
@@ -70,6 +71,9 @@ export function createUnmatchedOnlineClient(options: UnmatchedOnlineClientOption
             latestMatches = matches;
             hasSnapshot = true;
             flushWaiters();
+            queueMicrotask(() => {
+                if (!disposed) target.dispatchEvent(new Event('lobby_games_updated'));
+            });
         });
     };
 
@@ -141,7 +145,7 @@ export function createUnmatchedOnlineClient(options: UnmatchedOnlineClientOption
             const created = await matchApi.createMatch(
                 GAME_ID,
                 {
-                    numPlayers: 2,
+                    numPlayers: Number(payload.numPlayers) === 4 ? 4 : 2,
                     setupData,
                     playerName: identity.playerName,
                     forceReplaceOwnerRoom: true,

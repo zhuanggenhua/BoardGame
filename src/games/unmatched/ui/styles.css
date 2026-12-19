@@ -8,6 +8,10 @@
   --muted: #b7ad9f;
 }
 
+/* Unity 手机画布占满真实视口；全局稳定滚动槽会在右侧留下 6px 的浅色条。 */
+html:has(.unmatched-board-root) { scrollbar-gutter: auto; }
+body:has(.unmatched-board-root) { overflow: hidden; }
+
 .unmatched-board-root * { box-sizing: border-box; }
 .unmatched-board-root, .unmatched-board-root {
   margin: 0;
@@ -161,6 +165,7 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
   align-items: center;
 }
 @media (min-width: 1000px) { .unmatched-board-root .opponent-hud { top: 54px; } }
+
 .unmatched-board-root .opp-plate-wrap {
   position: relative;
   display: flex;

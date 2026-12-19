@@ -10,11 +10,13 @@ export interface Projection {
     views: UnmatchedCore['views'];
     activeSeatId: UnmatchedSeatId | null;
     winnerSeatId: UnmatchedSeatId | null;
+    winnerSeatIds: UnmatchedSeatId[];
+    winnerTeamId: string | number | null;
     turn: number;
     gameOver: boolean;
 }
 
-export function projectMatch(match: Runtime, viewer: 'P1' | 'P2' | null): Snapshot {
+export function projectMatch(match: Runtime, viewer: UnmatchedCore['seats'][number]['playerId'] | null): Snapshot {
     const snapshot = JSON.parse(JSON.stringify(getMatchSnapshot(match, viewer)));
     if (snapshot.tutorial) {
         delete snapshot.tutorial.nextHumanCard;
@@ -71,8 +73,18 @@ export function replay(core: UnmatchedCore, extra?: { seatId: UnmatchedSeatId; t
     const cached = cache.get(key);
     if (cached) { cache.delete(key); cache.set(key, cached); return structuredClone(cached); }
     const challenge = core.challengeId ? challengeConfig(core.challengeId, core.challengeDifficulty ?? 'normal', core.seats[0].hero).challenge : null;
+    const startIndex = Math.max(0, core.seats.findIndex(seat => seat.playerId === core.startingPlayer));
+    const orderedSeats = [...core.seats.slice(startIndex), ...core.seats.slice(0, startIndex)];
+    const teamForSeat = (seat: UnmatchedCore['seats'][number]) => core.seats.length === 4
+        ? (core.seats.indexOf(seat) % 2 === 0 ? 1 : 2)
+        : core.seats.indexOf(seat) + 1;
+    const startingTeam = teamForSeat(core.seats[startIndex]);
     const match = createMatch({ gameData: loadGameData(), boardId: core.boardId, tutorial: core.tutorial, firstTimeHints: core.firstTimeHints,
-        challenge, seed: core.seed, players: core.seats.map(seat => ({ id: seat.playerId, deckId: seat.hero, startPlayerNumber: seat.playerId === core.startingPlayer ? 1 : 2 })) });
+        challenge, seed: core.seed, players: orderedSeats.map(seat => {
+            const team = teamForSeat(seat);
+            return { id: seat.playerId, deckId: seat.hero, team,
+                startPlayerNumber: core.seats.length === 4 ? (team === startingTeam ? 1 : 2) : (seat.playerId === core.startingPlayer ? 1 : 2) };
+        }) });
     advanceMatch(match);
     for (const item of [...core.commandHistory, ...(extra ? [extra] : [])]) {
         const playerId = core.seats[Number(item.seatId)].playerId;
@@ -82,9 +94,15 @@ export function replay(core: UnmatchedCore, extra?: { seatId: UnmatchedSeatId; t
             submitChoice(match, { ...choice, playerId });
         } else if (item.type === 'UNMATCHED_RESIGN') resignMatch(match, playerId);
     }
-    const result: Projection = { views: { '0': projectMatch(match, 'P1'), '1': projectMatch(match, 'P2'), spectator: projectMatch(match, null) },
-        activeSeatId: match.pendingSelection?.playerId === 'P1' ? '0' : match.pendingSelection?.playerId === 'P2' ? '1' : null,
-        winnerSeatId: match.winnerPlayerIds?.[0] === 'P1' ? '0' : match.winnerPlayerIds?.[0] === 'P2' ? '1' : null,
+    const seatForPlayer = new Map<string, UnmatchedSeatId>(core.seats.map(seat => [seat.playerId, seat.seatId]));
+    const winnerSeatIds = (match.winnerPlayerIds ?? []).map((playerId: string) => seatForPlayer.get(playerId)).filter((seatId: UnmatchedSeatId | undefined): seatId is UnmatchedSeatId => seatId !== undefined);
+    const views = Object.fromEntries([
+        ...core.seats.map(seat => [seat.seatId, projectMatch(match, seat.playerId)]),
+        ['spectator', projectMatch(match, null)],
+    ]) as UnmatchedCore['views'];
+    const activeSeatId = match.pendingSelection?.playerId ? seatForPlayer.get(match.pendingSelection.playerId) ?? null : null;
+    const result: Projection = { views, activeSeatId,
+        winnerSeatId: winnerSeatIds[0] ?? null, winnerSeatIds, winnerTeamId: match.winnerTeam ?? null,
         turn: match.turnNumber, gameOver: !!match.gameOver };
     cache.set(key, structuredClone(result));
     if (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value!);

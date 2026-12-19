@@ -1,9 +1,10 @@
 import type { Command } from '../../../engine/types';
 
 export type UnmatchedPhase = 'configure' | 'playing' | 'gameover';
-export type UnmatchedSeatId = '0' | '1';
+export type UnmatchedSeatId = '0' | '1' | '2' | '3';
+export type UnmatchedPlayerId = 'P1' | 'P2' | 'P3' | 'P4';
 export interface UnmatchedSeatConfig {
-    playerId: 'P1' | 'P2';
+    playerId: UnmatchedPlayerId;
     seatId: UnmatchedSeatId;
     hero: string;
     isBot: boolean;
@@ -32,16 +33,18 @@ export interface UnmatchedCore {
     boardId: string;
     tutorial: boolean;
     localMode: boolean;
-    seatControllers: { '0': { type: 'human' }; '1': { type: 'human' | 'local-ai' } };
+    seatControllers: Partial<Record<UnmatchedSeatId, { type: 'human' | 'local-ai' }>>;
     firstTimeHints: boolean;
     challengeId: string | null;
     challengeDifficulty?: 'normal' | 'heroic';
     startingPlayer: 'P1' | 'P2';
-    seats: [UnmatchedSeatConfig, UnmatchedSeatConfig];
+    seats: UnmatchedSeatConfig[];
     commandHistory: { seatId: UnmatchedSeatId; type: UnmatchedCommand['type']; payload: JsonValue }[];
-    views: { '0': Snapshot | null; '1': Snapshot | null; spectator: Snapshot | null };
+    views: Partial<Record<UnmatchedSeatId, Snapshot | null>> & { spectator: Snapshot | null };
     activeSeatId: UnmatchedSeatId | null;
     winnerSeatId: UnmatchedSeatId | null;
+    winnerSeatIds?: UnmatchedSeatId[];
+    winnerTeamId?: string | number | null;
     winReason: string | null;
     turn: number;
 }

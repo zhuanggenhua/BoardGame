@@ -16122,8 +16122,8 @@
     "zh-CN/fate-domination/skills/compressed/sc_emiya_1": {
       "variants": {
         "webp": {
-          "sha256": "b9f44f51d24a19f86b18124164432cb4573aadc98fbeb27647021b938955f437",
-          "bytes": 94912,
+          "sha256": "1f67b13a98cb8eb000221d18b89e67cd94b37e2c6953c2c9b98d508929471be0",
+          "bytes": 92134,
           "mime": "image/webp"
         }
       }

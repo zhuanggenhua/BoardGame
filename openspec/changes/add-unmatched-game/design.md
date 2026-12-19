@@ -50,3 +50,11 @@
 2. `playerView(core, playerId)`:
    - 仅返回 `{ ...core, commandHistory: [], views: { [playerId]: core.views[playerId] } }`（`spectatorView` 返回 `views: { spectator: core.views.spectator }`）。
    - 保证在线 Socket.IO 通道与前端 React 状态绝不携带对手未公开手牌或暗置战斗卡。
+
+## 2v2 来源证据与图面边界
+- 原包 IL2CPP 字符串提供 `2v2`、`AllyPlayerView`、团队胜利与结果文案语义；布局事实另从 Unity 组件读取，不由字符串推测。
+- 已核对 `view_AllyPlayer-Phone`：根节点为 400×150，内部 `PlayerHUD` 为 226×294，包含头像、底板、生命、手牌数、牌库数、移动力、行动槽、顺序徽章及详情命中区。精确节点和源包哈希保留在 `temp/unmatched-original-scene-source/ally-phone-hud-source-audit.json`。
+- 原场景 `AllyAnchor` 以左下角为基准，位置约 (232.4,348)，缩放 0.75；`OpponentAnchor` 具有间距 100 的 `VerticalLayoutGroup`。布局类名已从 34230 字节的既有 `monoscripts.bundle` 单次读取核实。
+- 额外席位的正式 UI owner 为 `ui/team-player-hud.mjs` 与配套 CSS。队友采用原包白心生命板，额外对手采用黑心生命板；公开数值直接读取当前玩家视角快照，复用既有详情、行动槽和灰度材质处理，不维护第二套对局状态。旧简化文字信息卡已移除。
+- 三视口由同一原包面板缩放；视口尺寸变化后重新测量裁切偏移，避免固定设计画布仅发生父级变换时使用旧的右边距。此处描述已接入的原包节点和网页适配，不声称全英雄、地图与终局逐像素相同。
+- 旧版简化信息卡历史截图保留在 `evidence/unmatched/2v2-online/1797658060211-WOhk7afc3Kb/`；它只作为改造前对照，不是当前 UI 验收证据。当前验证与最终图组由本轮 `evidence/unmatched/visual-restoration-20261219.md` 汇总。

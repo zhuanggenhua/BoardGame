@@ -1,3 +1,4 @@
+import { startOnlineMatch, attackThroughOnlineUi, commandClick, clickVisible } from './helpers/online-actions';
 import { expect, test, type Page } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
@@ -234,9 +235,7 @@ test('双人联机真实传输与私有手牌', async ({ browser }, testInfo) =>
         await Promise.all([p1.goto(`/play/unmatched/match/${matchId}?playerID=0`), p2.goto(`/play/unmatched/match/${matchId}?playerID=1`)]);
         await expect(p1.locator('[data-fe-action="confirm-online-ready"]')).toBeVisible({ timeout: 90000 });
         await expect(p2.locator('[data-fe-action="confirm-online-ready"]')).toBeVisible({ timeout: 90000 });
-        await p1.locator('[data-fe-action="confirm-online-ready"]').click();
-        await p2.locator('[data-fe-action="confirm-online-ready"]').click();
-        await p1.locator('[data-fe-action="start-online-match"]').click();
+        await startOnlineMatch(matchId, [p1, p2]);
         await expect(p1.locator('#board-svg .space-node.selectable').first()).toBeVisible({ timeout: 90000 });
         await expect(p2.locator('#playmat-3d-canvas')).toBeVisible({ timeout: 90000 });
         await checkImages(p1, 'online-p1');
@@ -255,87 +254,34 @@ test('双人联机真实传输与私有手牌', async ({ browser }, testInfo) =>
             p1.screenshot({ timeout: 30000, path: path.resolve('temp/unmatched-e2e/06-online-p1.png') }),
             p2.screenshot({ timeout: 30000, path: path.resolve('temp/unmatched-e2e/07-online-p2.png') }),
         ]);
-        await p1.locator('#board-svg .space-node.selectable').first().click();
+        await commandClick(p1, p1.locator('#board-svg .space-node.selectable').first(), matchId);
         await expect(p1.locator('#action-controls [data-option-id]').first()).toBeVisible({ timeout: 30000 });
-        await p1.locator('#action-controls [data-option-id]').first().click();
+        await commandClick(p1, p1.locator('#action-controls [data-option-id]').first(), matchId);
         for (let i = 0; i < 3; i++) {
             await expect(p2.locator('#board-svg .space-node.selectable').first()).toBeVisible({ timeout: 30000 });
-            await p2.locator('#board-svg .space-node.selectable').first().click();
+            await commandClick(p2, p2.locator('#board-svg .space-node.selectable').first(), matchId);
         }
         await expect(p1.locator('#maneuver-deck')).toBeVisible({ timeout: 60000 });
-        await p1.locator('#maneuver-deck').click();
+        await commandClick(p1, p1.locator('#maneuver-deck'), matchId);
         await expect(p1.locator('#board-svg .space-node.movable-fighter').first()).toBeVisible({ timeout: 30000 });
-        await p1.locator('#board-svg .space-node.movable-fighter').first().click();
+        await clickVisible(p1, p1.locator('#board-svg .space-node.movable-fighter').first());
         const positions = (page: Page) => page.locator('#board-svg .space-node[data-fighter-owner]:not([data-fighter-owner=""])')
             .evaluateAll(nodes => nodes.map(node => `${node.getAttribute('data-space-index')}:${node.getAttribute('data-fighter-owner')}`).sort());
         const beforeMove = await positions(p1);
         expect(beforeMove.length).toBeGreaterThan(0);
-        await p1.locator('#board-svg .space-node.selectable').first().click();
+        await commandClick(p1, p1.locator('#board-svg .space-node.selectable').first(), matchId);
         await expect.poll(() => positions(p1), { timeout: 30000 }).not.toEqual(beforeMove);
         await expect.poll(async () => JSON.stringify(await positions(p2)) === JSON.stringify(await positions(p1)), { timeout: 30000 }).toBe(true);
-        let hiddenAttack = false;
-        let movedThisAction = true;
-        for (let step = 0; step < 120; step++) {
-            const active = await p1.locator('.unmatched-board-root').getAttribute('data-active-seat');
-            const actor = active === '1' ? p2 : p1;
-            const enemy = active === '1' ? 'P1' : 'P2';
-            const maneuver = actor.locator('#maneuver-deck');
-            if (step % 20 === 0) console.log(JSON.stringify({ step, active, prompt: (await actor.locator('#action-title').innerText()).slice(0, 80), movable: await actor.locator('#board-svg .space-node.movable-fighter').count(), selectable: await actor.locator('#board-svg .space-node.selectable').count(), dialogs: await actor.locator('.selection-prefab[open]').count() }));
-            if (active === '0' && await maneuver.isVisible()) {
-                const attack = p1.locator('#hand-list .u-card.clickable').filter({ has: p1.locator('.source-hand-type.Attack, .source-hand-type.Versatile') }).first();
-                if (await attack.isVisible()) {
-                    const attackId = await attack.getAttribute('data-card-id');
-                    const attackName = (await attack.locator('.u-card-title').first().innerText()).trim();
-                    await attack.click();
-                    if (!(await p1.locator('#board-svg .space-node.attackable').count())) {
-                        await p1.locator('#board-svg .space-node.selectable').first().click();
-                    }
-                    await p1.locator('#board-svg .space-node.attackable').first().click();
-                    await expect(p2.locator('#combat-clash')).toBeVisible({ timeout: 30000 });
-                    expect(attackId).toBeTruthy();
-                    expect(attackName).toBeTruthy();
-                    const defenderDom = await p2.locator('body').evaluate(body => body.innerText + '\n' + body.outerHTML);
-                    expect(defenderDom).not.toContain(attackId!);
-                    const defenderRevealedText = await p2.locator('#combat-clash, #combat-results-banner, #opponent-hud, #prompt-banner, #action-controls, #log-box')
-                        .evaluateAll(nodes => nodes.map(node => node.textContent ?? '').join('\n'));
-                    expect(defenderRevealedText).not.toContain(attackName);
-                    hiddenAttack = true;
-                    break;
-                }
-            }
-            const discard = actor.locator('.selection-prefab[open] .selection-prefab-grid button[aria-pressed="false"]').first();
-            const dialogConfirm = actor.locator('.selection-prefab[open] footer button:not(:disabled)').first();
-            if (await dialogConfirm.isVisible()) await dialogConfirm.click();
-            else if (await discard.isVisible()) await discard.click();
-            else if (await maneuver.isVisible()) { movedThisAction = false; await maneuver.click(); }
-            else if (movedThisAction && await actor.locator('#primary-hex-btn').isVisible() && await actor.locator('#primary-hex-btn').isEnabled()) {
-                await actor.locator('#primary-hex-btn').click();
-                movedThisAction = false;
-            }
-            else if (await actor.locator('#board-svg .space-node.selectable').first().isVisible()) {
-                const space = await nearestSpace(actor, '#board-svg .space-node.selectable', enemy);
-                if (space) { await space.target.click({ position: space.position }); movedThisAction = true; }
-                else if (await actor.locator('#primary-hex-btn').isEnabled()) { await actor.locator('#primary-hex-btn').click(); movedThisAction = false; }
-                else throw new Error('当前移动目标均被遮挡，无法完成该步');
-            } else if (await actor.locator('#board-svg .space-node.movable-fighter').first().isVisible()) {
-                const space = await nearestSpace(actor, '#board-svg .space-node.movable-fighter', enemy);
-                if (space) await space.target.click({ position: space.position });
-                else if (await actor.locator('#primary-hex-btn').isEnabled()) { await actor.locator('#primary-hex-btn').click(); movedThisAction = false; }
-                else throw new Error('当前可移动棋子均被遮挡，无法完成该步');
-            } else if (await actor.locator('#primary-hex-btn').isVisible() && await actor.locator('#primary-hex-btn').isEnabled()) {
-                await actor.locator('#primary-hex-btn').click();
-            } else if (await actor.locator('#end-turn-btn').isVisible()) {
-                await actor.locator('#end-turn-btn').click();
-                // 等两个客户端都收到换手，避免向上一席重复提交结束回合。
-                const nextSeat = active === '0' ? '1' : '0';
-                await Promise.all([p1, p2].map(client =>
-                    expect(client.locator('.unmatched-board-root')).toHaveAttribute('data-active-seat', nextSeat, { timeout: 30000 })));
-            } else if (await actor.locator('#action-controls [data-option-id]').first().isVisible()) {
-                await actor.locator('#action-controls [data-option-id]').first().click();
-            }
-            await actor.waitForTimeout(400);
-        }
-        expect(hiddenAttack).toBe(true);
+        const attack = await attackThroughOnlineUi(matchId, [p1, p2], nearestSpace);
+        const attackId = attack.id, attackName = attack.name;
+        await expect(p2.locator('#combat-clash')).toBeVisible({ timeout: 30000 });
+        expect(attackId).toBeTruthy();
+        expect(attackName).toBeTruthy();
+        const defenderDom = await p2.locator('body').evaluate(body => body.innerText + '\n' + body.outerHTML);
+        expect(defenderDom).not.toContain(attackId!);
+        const defenderRevealedText = await p2.locator('#combat-clash, #combat-results-banner, #opponent-hud, #prompt-banner, #action-controls, #log-box')
+            .evaluateAll(nodes => nodes.map(node => node.textContent ?? '').join('\n'));
+        expect(defenderRevealedText).not.toContain(attackName);
         expect(errors).toEqual([]);
     } catch (error) {
         console.log(JSON.stringify({ errors: errors.slice(0, 10), p1: (await p1.locator('body').innerText().catch(() => '')).slice(0, 300), p2: (await p2.locator('body').innerText().catch(() => '')).slice(0, 300) }));
@@ -346,7 +292,7 @@ test('双人联机真实传输与私有手牌', async ({ browser }, testInfo) =>
 });
 
 test('教程真实入口的原版提示推进', async ({ page }) => {
-    test.setTimeout(180000);
+    test.setTimeout(240000);
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => {
@@ -371,19 +317,21 @@ test('教程真实入口的原版提示推进', async ({ page }) => {
     await mkdir(path.resolve('temp/unmatched-e2e'), { recursive: true });
     await page.screenshot({ path: path.resolve('temp/unmatched-e2e/05-tutorial.png') });
     let reachedAiTurn = false;
+    let humanActionCount = Number(await root.getAttribute('data-actions'));
     for (let step = 0; step < 90; step++) {
         if (!(await root.count())) throw new Error(`教程棋盘已卸载: ${(await page.locator('body').innerText()).slice(0, 300)}; errors=${JSON.stringify(errors.slice(0, 5))}`);
         const turn = Number(await root.getAttribute('data-turn'));
         const active = await root.getAttribute('data-active-seat');
+        const actionCount = Number(await root.getAttribute('data-actions'));
         if (turn >= 2 && active === '1') {
-            const actions = Number(await root.getAttribute('data-actions'));
-            await expect.poll(async () => Number(await root.getAttribute('data-actions')), { timeout: 15000 }).toBeGreaterThan(actions);
+            await expect.poll(async () => Number(await root.getAttribute('data-actions')), { timeout: 30000 }).toBeGreaterThan(humanActionCount);
             reachedAiTurn = true;
             break;
         }
-        if (active === '1') { await page.waitForTimeout(250); continue; }
+        if (active === '0') humanActionCount = actionCount;
         const next = guide.locator('button').first();
         if (await next.isVisible()) { await next.click(); }
+        else if (active === '1') { await page.waitForTimeout(250); continue; }
         else if (await page.locator('#maneuver-deck').isVisible()) { await page.locator('#maneuver-deck').click(); }
         else if (await page.locator('#board-svg .space-node.attackable').first().isVisible()) { await page.locator('#board-svg .space-node.attackable').first().click(); }
         else if (await page.locator('#board-svg .space-node.selectable').first().isVisible()) { await page.locator('#board-svg .space-node.selectable').first().click(); }

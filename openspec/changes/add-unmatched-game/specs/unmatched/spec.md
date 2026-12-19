@@ -13,6 +13,19 @@ The system SHALL register `unmatched` as a live (`enabled: true`, without `under
 - **THEN** `GameTransportServer` SHALL validate and execute `UnmatchedDomain` commands authoritatively on the server
 - **AND** each seat SHALL receive only its own `playerView` snapshot without opponent hidden hand or face-down combat card data
 
+### Requirement: Online 2v2 team matches
+The system SHALL allow four separate online seats to create and join a 2v2 match through the Unmatched standalone lobby, assign seats 1 and 3 to one team and seats 2 and 4 to the opposing team, and resolve victory only after every player on one team has been eliminated.
+
+#### Scenario: Four human seats start a 2v2 match
+- **WHEN** the host chooses the 2v2 option in the standalone room-creation flow and three other clients join the room
+- **THEN** the room SHALL contain four distinct human seats and enter play only after all seats are ready
+- **AND** each seat SHALL see all four public fighters, exactly its own private hand, and the correct teammate relationship in its player view
+
+#### Scenario: Team victory waits for the full opposing team
+- **WHEN** one player on a team is eliminated while their teammate remains active
+- **THEN** the match SHALL remain in play
+- **AND** the opposing team SHALL win only after both players on that team have been eliminated
+
 ### Requirement: Pure JSON deterministic domain core and privacy boundaries
 The `UnmatchedDomain` core state (`UnmatchedCore`) SHALL be pure JSON-serializable without `Map`, `Set`, circular references, or functions, and SHALL project per-viewer fog-of-war state cleanly across `playerView`, `spectatorView`, and `isGameOver`.
 

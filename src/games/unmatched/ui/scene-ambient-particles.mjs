@@ -22,50 +22,67 @@ function sampleStops(stops, t) {
     : THREE.MathUtils.lerp(from, to, amount);
 }
 
-function setFrame(texture, normalizedAge) {
+function setFrame(particle, normalizedAge) {
   const [columns, rows] = source.tiles;
   const frame = Math.min(columns * rows - 1, Math.floor(normalizedAge * columns * rows));
-  texture.offset.set((frame % columns) / columns, 1 - (Math.floor(frame / columns) + 1) / rows);
+  if (frame === particle.frame) return;
+  particle.frame = frame;
+  const u = (frame % columns) / columns;
+  const v = 1 - (Math.floor(frame / columns) + 1) / rows;
+  particle.uv.setXY(0, u, v + 1 / rows);
+  particle.uv.setXY(1, u + 1 / columns, v + 1 / rows);
+  particle.uv.setXY(2, u, v);
+  particle.uv.setXY(3, u + 1 / columns, v);
+  particle.uv.needsUpdate = true;
 }
 
-function resetParticle(particle, age = 0) {
-  particle.age = age;
+function spawnParticle(particle, time) {
+  particle.birthTime = time;
   particle.origin.set(
     (Math.random() - 0.5) * particle.shapeScale[0],
     0,
     (Math.random() - 0.5) * particle.shapeScale[1],
   );
-  particle.velocity.set(randomBetween(source.velocity.x), 0, randomBetween(source.velocity.z));
+  particle.velocity.set(randomBetween(source.velocity.x), 0, -randomBetween(source.velocity.z));
   particle.size = randomBetween(source.size);
-  particle.rotation = randomBetween(source.rotation);
-  particle.frameOffset = Math.random();
+  particle.angularVelocity = randomBetween(source.angularVelocity);
+  particle.frameOffset = randomBetween(source.startFrame);
 }
 
 function createParticle(texture, parent, shapeScale) {
-  const map = texture.clone();
-  map.repeat.set(1 / source.tiles[0], 1 / source.tiles[1]);
-  const material = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, fog: false });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
+  const geometry = new THREE.PlaneGeometry(1, 1);
+  const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, fog: false });
+  const mesh = new THREE.Mesh(geometry, material);
   mesh.rotation.x = -Math.PI / 2;
+  mesh.visible = false;
   mesh.renderOrder = 1;
   parent.add(mesh);
-  const particle = { mesh, map, age: 0, shapeScale, origin: new THREE.Vector3(), velocity: new THREE.Vector3() };
-  resetParticle(particle, Math.random() * source.lifetime);
-  return particle;
+  return { mesh, uv: geometry.getAttribute('uv'), birthTime: -Infinity, shapeScale, origin: new THREE.Vector3(), velocity: new THREE.Vector3() };
 }
 
-function updateParticle(particle, delta) {
-  particle.age += delta;
-  while (particle.age >= source.lifetime) resetParticle(particle, particle.age - source.lifetime);
-  const t = particle.age / source.lifetime;
+function updateParticle(particle, time) {
+  const age = time - particle.birthTime;
+  particle.mesh.visible = age < source.lifetime;
+  if (!particle.mesh.visible) return;
+  const t = age / source.lifetime;
   const [r, g, b] = sampleStops(source.colorOverLifetime.colors, t);
   const alpha = sampleStops(source.colorOverLifetime.alpha, t) * source.colorOverLifetime.startAlpha;
-  particle.mesh.position.copy(particle.origin).addScaledVector(particle.velocity, particle.age);
+  particle.mesh.position.copy(particle.origin).addScaledVector(particle.velocity, age);
   particle.mesh.scale.setScalar(particle.size);
-  particle.mesh.rotation.y = particle.rotation;
+  particle.mesh.rotation.y = particle.angularVelocity * age;
   particle.mesh.material.color.setRGB(r, g, b);
   particle.mesh.material.opacity = alpha;
-  setFrame(particle.map, (particle.frameOffset + t) % 1);
+  setFrame(particle, (particle.frameOffset + source.frameOverLifetime) % 1);
+}
+
+function advanceEmitter(emitter, time) {
+  while (emitter.nextEmission / source.emissionRate <= time) {
+    const birthTime = emitter.nextEmission / source.emissionRate;
+    const particle = emitter.particles.find(item => birthTime - item.birthTime >= source.lifetime);
+    if (particle) spawnParticle(particle, birthTime);
+    emitter.nextEmission += 1;
+  }
+  for (const particle of emitter.particles) updateParticle(particle, time);
 }
 
 export async function createSceneAmbientParticles(scene) {
@@ -79,17 +96,22 @@ export async function createSceneAmbientParticles(scene) {
     parent.quaternion.copy(sourceToThreeQuaternion(emitter.rotation));
     scene.add(parent);
     const particles = Array.from({ length: source.maxParticles }, () => createParticle(texture, parent, emitter.shapeScale));
-    return { parent, particles };
+    const runtime = { parent, particles, nextEmission: 1 };
+    advanceEmitter(runtime, source.prewarmSeconds);
+    return runtime;
   });
+  let time = source.prewarmSeconds;
   return {
-    update(delta) { for (const { particles } of emitters) for (const particle of particles) updateParticle(particle, delta); },
+    update(delta) {
+      time += delta;
+      for (const emitter of emitters) advanceEmitter(emitter, time);
+    },
     dispose() {
       for (const { parent, particles } of emitters) {
         parent.removeFromParent();
-        for (const { mesh, map } of particles) {
+        for (const { mesh } of particles) {
           mesh.geometry.dispose();
           mesh.material.dispose();
-          map.dispose();
         }
       }
       texture.dispose();

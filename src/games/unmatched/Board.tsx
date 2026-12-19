@@ -46,17 +46,18 @@ export default function Board(props: GameBoardProps<UnmatchedCore>) {
             const { G: state, dispatch: send, playerID: player, isMultiplayer: online } = current.current;
             const core = state.core;
             if (core.phase !== 'configure') return;
-            const own = online ? (player === '1' ? '1' : '0') : '0';
+            const own = online && typeof player === 'string' && /^\d+$/.test(player) ? player : '0';
             if (!online || own === '0') {
                 const challengeId = config.challenge?.slug ?? null;
                 if (config.boardId !== core.boardId || config.bot !== core.seats[1].isBot || challengeId !== core.challengeId || (config.challenge?.difficulty && config.challenge.difficulty !== core.challengeDifficulty)) {
                     send('UNMATCHED_UPDATE_CONFIG', { boardId: config.boardId, p2Bot: config.bot, challengeId, challengeDifficulty: config.challenge?.difficulty === 'heroic' ? 'heroic' : 'normal' });
                 }
             }
-            for (const seat of ['0', '1'] as const) {
+            for (const configuredSeat of core.seats) {
+                const seat = configuredSeat.seatId;
                 if ((online && seat !== own) || (config.challenge && seat === '1')) continue;
                 const hero = config.decks[Number(seat)];
-                if (hero && hero !== core.seats[Number(seat)].hero) send('UNMATCHED_SELECT_HERO', { hero, seatId: seat });
+                if (hero && hero !== configuredSeat.hero) send('UNMATCHED_SELECT_HERO', { hero, seatId: seat });
             }
         };
         let pendingRelease: { matchId: string; playerId: string; credentials: string } | null = null;
@@ -98,7 +99,21 @@ export default function Board(props: GameBoardProps<UnmatchedCore>) {
             },
             choice: choice => current.current.dispatch('UNMATCHED_SUBMIT_CHOICE', { choice }),
             configure: sendConfig,
-            start: config => { sendConfig(config); current.current.dispatch('UNMATCHED_START_MATCH', {}); },
+            start: async config => {
+                sendConfig(config);
+                const deadline = performance.now() + 2000;
+                const matchesConfig = () => {
+                    const core = current.current.G.core;
+                    return core.phase === 'configure'
+                        && core.boardId === config.boardId
+                        && core.seats.every((seat, index) => seat.hero === config.decks[index] && (!config.bot || index !== 1 || seat.isBot));
+                };
+                while (!matchesConfig() && performance.now() < deadline) {
+                    await new Promise<void>(resolve => window.requestAnimationFrame(() => resolve()));
+                }
+                if (!matchesConfig()) throw new Error('开局配置尚未同步，拒绝用旧配置开始对局');
+                current.current.dispatch('UNMATCHED_START_MATCH', {});
+            },
             resign: () => current.current.dispatch('UNMATCHED_RESIGN', {}),
             exit: exitToGameHome,
             returnMainMenu: () => { controller.current?.dispose(); controller.current = null; navigate('/play/unmatched/home'); },
@@ -139,11 +154,11 @@ export default function Board(props: GameBoardProps<UnmatchedCore>) {
     useGameAudio({ config: UNMATCHED_AUDIO_CONFIG, gameId: 'unmatched', G: core,
         ctx: { currentPlayer: core.activeSeatId, phase: core.phase }, eventEntries: G.sys.eventStream.entries, playEffect: playUnmatchedEffect });
     const viewer = isMultiplayer
-        ? (playerID === '0' || playerID === '1' ? playerID : 'spectator')
+        ? core.seats.find(seat => seat.seatId === playerID)?.seatId ?? 'spectator'
         : (core.tutorial || core.seats[1].isBot ? '0' : (core.activeSeatId ?? '0'));
     useEffect(() => {
         const playerNames = matchData?.map(player => player.name ?? '') ?? null;
-        controller.current?.update({ core, snapshot: core.views[viewer], viewer, isMultiplayer: !!isMultiplayer, matchId, locale: i18n.language, playerNames, paused, canPause: !isMultiplayer && !!gameClient?.setLocalAutomationPaused, canUndo: !isMultiplayer && !core.tutorial && getUndoSnapshotCount(G.sys.undo) > 0 && !G.sys.undo?.pendingRequest });
+        controller.current?.update({ core, snapshot: core.views[viewer] ?? null, viewer, isMultiplayer: !!isMultiplayer, matchId, locale: i18n.language, playerNames, paused, canPause: !isMultiplayer && !!gameClient?.setLocalAutomationPaused, canUndo: !isMultiplayer && !core.tutorial && getUndoSnapshotCount(G.sys.undo) > 0 && !G.sys.undo?.pendingRequest });
     }, [core, viewer, isMultiplayer, matchId, i18n.language, matchData, paused, gameClient?.setLocalAutomationPaused, G.sys.undo]);
 
     useEffect(() => {

@@ -5,7 +5,7 @@ const manifest: GameManifestEntry = {
     titleKey: 'games.unmatched.title', descriptionKey: 'games.unmatched.description',
     category: 'wargame', playersKey: 'games.unmatched.players', icon: '⚔️',
     thumbnailPath: 'unmatched/thumbnails/cover', allowLocalMode: true, standaloneHome: true,
-    playerOptions: [2], bestPlayers: [2], tags: ['card_driven', 'tactical', 'mode-competitive'],
+    playerOptions: [2, 4], bestPlayers: [2, 4], tags: ['card_driven', 'tactical', 'mode-competitive', 'mode-team'],
     ai: { capture: true, localAi: true, remoteAi: false },
     mobileProfile: 'landscape-adapted', preferredOrientation: 'landscape',
     mobileLayoutPreset: 'board-shell', shellTargets: ['pwa', 'app-webview'],

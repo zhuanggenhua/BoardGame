@@ -61,6 +61,10 @@
     min-height: calc(var(--fd-hand-card-width) * 214 / 148);
 }
 
+/* Move both selectable hand rows down while leaving the played row and power anchor fixed. */
+.fd-attack-cards,
+.fd-skill-cards { translate: 0 18%; }
+
 /* 只有卡牌本体命中，排内留白不拦截地图。 */
 .fd-runtime-card-row:not(:has(.fd-runtime-card)) {
     pointer-events: none;

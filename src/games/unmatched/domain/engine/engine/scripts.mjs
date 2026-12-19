@@ -42,7 +42,9 @@ export function createScriptRegistry({ gameData } = {}) {
   // 注册已核验的简单效果描述子（来自 effects.mjs::describeKnownEffectScript，作为兜底）
   function runDescriptor(descriptor, ctx) {
     const owner = getOwnerPlayer(ctx.match, ctx.card ?? ctx.fighter);
-    const opposingPlayer = ctx.match.players.find(p => p !== owner) ?? null;
+    const ownerTeam = getAttr(owner, 'Team', null);
+    const opposingPlayer = ctx.match.players.find(p => p !== owner
+      && (ownerTeam === null || getAttr(p, 'Team', null) !== ownerTeam)) ?? null;
     const combat = ctx.match.currentCombat;
     const opposingCard = combat
       ? (owner === combat.attackingPlayer ? combat.defenseCard : combat.attackCard)
