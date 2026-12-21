@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       stream_to_server:
-        description: '构建后直接把镜像 tar 输送到生产机'
+        description: '构建后按层增量输送镜像到生产机'
         required: false
         type: boolean
         default: false
@@ -59,11 +59,15 @@ on:
 env:
   REGISTRY: ghcr.io
   IMAGE_PREFIX: ${{ github.repository_owner }}/boardgame
+  # 固定文件时间上限，避免无内容变化的大层因构建时间不同而重复上传。
+  # 保留早于 2026-01-01 的基础镜像元数据；不能改成每次提交时间。
+  SOURCE_DATE_EPOCH: '1767225600'
 
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    # 首次规范化需要重新传输大层；保留跨境慢链路的完整上传时间。
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && (inputs.stream_to_server || inputs.stream_to_preview) && 360 || 120 }}
     permissions:
       contents: read
       packages: write
@@ -99,11 +103,13 @@ jobs:
         with:
           context: .
           file: docker/Dockerfile.game
-          push: true
+          outputs: type=image,push=true,rewrite-timestamp=true
           tags: ${{ steps.meta-game.outputs.tags }}
           labels: ${{ steps.meta-game.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=boardgame-game
+          cache-to: type=gha,mode=max,scope=boardgame-game
+          build-args: |
+            SOURCE_DATE_EPOCH=${{ env.SOURCE_DATE_EPOCH }}
           # 启用 BuildKit 缓存挂载（加速 npm ci）
           provenance: false
           sbom: false
@@ -125,12 +131,13 @@ jobs:
         with:
           context: .
           file: docker/Dockerfile.monolith
-          push: true
+          outputs: type=image,push=true,rewrite-timestamp=true
           tags: ${{ steps.meta-web.outputs.tags }}
           labels: ${{ steps.meta-web.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=boardgame-web
+          cache-to: type=gha,mode=max,scope=boardgame-web
           build-args: |
+            SOURCE_DATE_EPOCH=${{ env.SOURCE_DATE_EPOCH }}
             VITE_SENTRY_DSN=${{ secrets.VITE_SENTRY_DSN }}
             VITE_ASSETS_BASE_URL=${{ vars.VITE_ASSETS_BASE_URL }}
           # 启用 BuildKit 缓存挂载（加速 npm ci）
@@ -143,11 +150,13 @@ jobs:
         with:
           context: .
           file: docker/Dockerfile.game
-          load: true
+          outputs: type=docker,rewrite-timestamp=true
           tags: ${{ steps.meta-game.outputs.tags }}
           labels: ${{ steps.meta-game.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=boardgame-game
+          cache-to: type=gha,mode=max,scope=boardgame-game
+          build-args: |
+            SOURCE_DATE_EPOCH=${{ env.SOURCE_DATE_EPOCH }}
           # 启用 BuildKit 缓存挂载（加速 npm ci）
           provenance: false
           sbom: false
@@ -158,12 +167,13 @@ jobs:
         with:
           context: .
           file: docker/Dockerfile.monolith
-          load: true
+          outputs: type=docker,rewrite-timestamp=true
           tags: ${{ steps.meta-web.outputs.tags }}
           labels: ${{ steps.meta-web.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=boardgame-web
+          cache-to: type=gha,mode=max,scope=boardgame-web
           build-args: |
+            SOURCE_DATE_EPOCH=${{ env.SOURCE_DATE_EPOCH }}
             VITE_SENTRY_DSN=${{ secrets.VITE_SENTRY_DSN }}
             VITE_ASSETS_BASE_URL=${{ vars.VITE_ASSETS_BASE_URL }}
           # 启用 BuildKit 缓存挂载（加速 npm ci）
