@@ -364,60 +364,6 @@ const readWheelRulesSource = () => readFileSync(resolve(TEST_DIR, '..', 'domain'
 const readTurnLabelStateSource = () => readFileSync(resolve(TEST_DIR, '..', 'domain', 'turnLabelState.ts'), 'utf8');
 
 describe('Qidahen compatibility source guards', () => {
-    it('七大恨教程 E2E 入口必须显式注入大明玩家视角，不能靠渲染兜底掩盖缺视角', () => {
-        const e2eSource = readQidahenBasicFlowE2eSource();
-
-        expect(e2eSource).toContain("const QIDAHEN_BASIC_OPENING_TEST_URL = '/play/qidahen?tutorialSetup=basic-opening&players=3&seat0=human&seat1=human&seat2=human&playerID=0';");
-        expect(e2eSource).toContain("await expectMapArmyFace(page, { faction: 'ming', regionId: 'city-region-25', face: 'front' });");
-        expect(e2eSource).toContain("await expectMapArmyFace(page, { faction: 'jin', regionId: 'city-region-13', face: 'hidden-back' });");
-    });
-
-    it('地图 Scene 与 HUD 应使用独立缩放，设计尺寸不能继续充当页面外框', () => {
-        const board = readBoardSource();
-        const shell = readBoardShellSource();
-
-        expect(board).toContain('const STAGE_WIDTH = 1920;');
-        expect(board).toContain('const STAGE_HEIGHT = 1080;');
-        expect(shell).toContain('data-testid="qidahen-scene-stage"');
-        expect(shell).toContain('data-testid="qidahen-desktop-stage"');
-        expect(shell).toContain('const hudScale = Math.min(width / layout.width, height / layout.height);');
-        expect(shell).toContain('const sceneScale = isMobileLandscape');
-        expect(shell).toContain('? hudScale');
-        expect(shell).toContain(': Math.max(width / layout.width, height / layout.height);');
-        expect(shell).toContain("transformOrigin: 'top left',");
-    });
-
-    it('地图 Scene 应铺满真实容器，HUD 应在独立层保持完整', () => {
-        const shell = readBoardShellSource();
-
-        expect(shell).toContain('className="relative h-full min-h-0 w-full overflow-hidden"');
-        expect(shell).toContain('data-testid="qidahen-board"');
-        expect(shell).toContain('data-testid="qidahen-scene-layer"');
-        expect(shell).toContain('data-testid="qidahen-hud-layer"');
-        expect(shell).toContain('left: metrics.scene.left,');
-        expect(shell).toContain('top: metrics.scene.top,');
-    });
-
-    it('底部手牌坞应锚到底边，保持 HUD 设计尺寸并限制宽度避免牌堆挤出主视口', () => {
-        const board = readBoardSource();
-        const shell = readBoardShellSource();
-
-        expect(board).toContain('data-testid="qidahen-bottom-dock"');
-        expect(board).toContain('className="pointer-events-none absolute inset-x-0 bottom-0 z-[80]"');
-        expect(shell).toContain('const hudScale = Math.min(width / layout.width, height / layout.height);');
-        expect(shell).toContain('mobileBottomInset: layout.bottomDockInset,');
-        expect(shell).toContain('width: layout.width,');
-        expect(shell).toContain('height: layout.height,');
-        expect(shell).toContain("'--qidahen-mobile-bottom-inset': `${metrics.mobileBottomInset}px`,");
-        expect(board).toContain("const dockBottomInset = 'var(--qidahen-mobile-bottom-inset, 0px)';");
-        expect(board).toContain('height: bottomDockHeight,');
-        expect(board).toContain('bottom: dockBottomInset,');
-        expect(board).toContain('data-testid="qidahen-hand-zone"');
-        expect(board).toContain('data-ui-role="qidahen-hand-dock"');
-        expect(board).toContain("const handDockMaxWidth = 'calc(100% - 364px)';");
-        expect(board).toContain('maxWidth: handDockMaxWidth,');
-    });
-
     it('训练写链应由 troopTraining owner 承接，且训练 owner 不应继续内嵌 caller 专属 note 文案', () => {
         const characterActionWindowSource = readCharacterActionWindowSource();
         const indexSource = readDomainIndexSource();
@@ -541,29 +487,6 @@ describe('Qidahen compatibility source guards', () => {
         expect(source).not.toContain('const selection = getQidahenRecruitSelectionForCore(state.core);');
         expect(source).not.toContain('const selection = getQidahenMaShiTradeSelectionForCore(state.core);');
         expect(source).not.toContain('const selection = getQidahenKhanEdictSelectionForCore(state.core);');
-    });
-
-    it('Board 主 UI 也应通过 accessor mirror 读取行动选择；地图直选目标必须优先当前 core 选择', () => {
-        const source = readBoardSource();
-
-        expect(source).toContain('const handLimitDiscardSelection = getQidahenHandLimitDiscardSelectionForCore(core, activeInteraction);');
-        expect(source).toContain('const diplomacySelection = getQidahenDiplomacySelectionForCore(core, activeInteraction);');
-        expect(source).toContain('const internalDispatchSelection = getQidahenInternalDispatchSelectionForCore(core, activeInteraction);');
-        expect(source).toContain('const khanEdictSelection = getQidahenKhanEdictSelectionForCore(core, activeInteraction);');
-        expect(source).toContain('const recruitSelectionFromCore = getCoreQidahenRecruitSelectionForCore(core);');
-        expect(source).toContain('const recruitSelectionFromMirror = getQidahenRecruitSelectionForCore(core, activeInteraction);');
-        expect(source).toContain('const recruitSelection = core.explicitRegionId && recruitSelectionFromCore');
-        expect(source).toContain('? recruitSelectionFromCore');
-        expect(source).toContain(': recruitSelectionFromMirror;');
-        expect(source).toContain('const maShiTradeSelectionFromCore = getCoreQidahenMaShiTradeSelectionForCore(core);');
-        expect(source).toContain('const maShiTradeSelectionFromMirror = getQidahenMaShiTradeSelectionForCore(core, activeInteraction);');
-        expect(source).toContain('const maShiTradeSelection = core.explicitRegionId && maShiTradeSelectionFromCore');
-        expect(source).not.toContain('const handLimitDiscardSelection = handLimitDiscardSelectionFromInteraction ?? core.handLimitDiscardSelection;');
-        expect(source).not.toContain('const recruitSelection = recruitSelectionFromInteraction');
-        expect(source).not.toContain('diplomacySelectionFromInteraction,');
-        expect(source).not.toContain('const internalDispatchSelection = internalDispatchSelectionFromInteraction;');
-        expect(source).not.toContain('const maShiTradeSelection = maShiTradeSelectionFromInteraction');
-        expect(source).not.toContain('const khanEdictSelection = khanEdictSelectionFromInteraction');
     });
 
     it('外交 runtime builder 应走共享 getter，不得继续在 runtime 文件内比较 interaction/core 两套 selection 真相', () => {

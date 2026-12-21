@@ -11,7 +11,6 @@ import { buildUnmatchedAiLegalActions } from './ai';
 import { UNMATCHED_AUDIO_CONFIG } from './audio.config';
 import { playUnmatchedEffect } from './audio-runtime';
 import { FeedbackModal } from '../../components/system/FeedbackModal';
-import { GameHUD } from '../../components/game/framework/widgets/GameHUD';
 import type { UnmatchedCore } from './domain/core-types';
 import { mountUnmatchedUi } from './ui/app.mjs';
 import { useOptionalGameClient } from '../../engine/transport/reactContext';
@@ -40,6 +39,36 @@ export default function Board(props: GameBoardProps<UnmatchedCore>) {
     const tutorialRef = useRef(tutorial);
     tutorialRef.current = tutorial;
 
+    const pendingRelease = useRef<{ matchId: string; playerId: string; credentials: string } | null>(null);
+    const exitToGameHome = () => {
+        const activeMatchId = matchIdRef.current;
+        const { isMultiplayer: online, G: state } = current.current;
+        const shouldReleaseOnlineSeat = Boolean(
+            online
+            && activeMatchId
+            && (state.core.phase === 'configure' || state.core.phase === 'gameover'),
+        );
+        const stored = shouldReleaseOnlineSeat && activeMatchId
+            ? readStoredMatchCredentials(activeMatchId)
+            : null;
+        if (shouldReleaseOnlineSeat && activeMatchId) {
+            clearMatchCredentials(activeMatchId);
+            clearOwnerActiveMatch(activeMatchId);
+            suppressOwnerActiveMatch(activeMatchId);
+            if (stored?.credentials && stored.playerID) {
+                pendingRelease.current = {
+                    matchId: activeMatchId,
+                    playerId: stored.playerID,
+                    credentials: stored.credentials,
+                };
+            }
+        }
+        controller.current?.dispose();
+        controller.current = null;
+        // 先卸载 MatchRoom 再延迟释放线上座位，避免房间消失触发 MatchRoom 的“房间已销毁回大厅”重跳覆盖游戏主页。
+        navigate('/play/unmatched/home', { replace: true });
+    };
+
     useEffect(() => {
         if (!host.current) return;
         const sendConfig = (config: { boardId: string; decks: string[]; bot: boolean; challenge?: { slug: string; difficulty?: string } }) => {
@@ -60,42 +89,13 @@ export default function Board(props: GameBoardProps<UnmatchedCore>) {
                 if (hero && hero !== configuredSeat.hero) send('UNMATCHED_SELECT_HERO', { hero, seatId: seat });
             }
         };
-        let pendingRelease: { matchId: string; playerId: string; credentials: string } | null = null;
-        const exitToGameHome = () => {
-            const activeMatchId = matchIdRef.current;
-            const { isMultiplayer: online, G: state } = current.current;
-            const shouldReleaseOnlineSeat = Boolean(
-                online
-                && activeMatchId
-                && (state.core.phase === 'configure' || state.core.phase === 'gameover'),
-            );
-            const stored = shouldReleaseOnlineSeat && activeMatchId
-                ? readStoredMatchCredentials(activeMatchId)
-                : null;
-            if (shouldReleaseOnlineSeat && activeMatchId) {
-                clearMatchCredentials(activeMatchId);
-                clearOwnerActiveMatch(activeMatchId);
-                suppressOwnerActiveMatch(activeMatchId);
-                if (stored?.credentials && stored.playerID) {
-                    pendingRelease = {
-                        matchId: activeMatchId,
-                        playerId: stored.playerID,
-                        credentials: stored.credentials,
-                    };
-                }
-            }
-            controller.current?.dispose();
-            controller.current = null;
-            // 先卸载 MatchRoom 再延迟释放线上座位，避免房间消失触发 MatchRoom 的“房间已销毁回大厅”重跳覆盖游戏主页。
-            navigate('/play/unmatched/home', { replace: true });
-        };
         controller.current = mountUnmatchedUi(host.current, {
             openFeedback: () => setFeedbackOpen(true),
             togglePause: () => pauseRef.current.set?.(!pauseRef.current.paused),
-            undo: () => {
+            undo: action => {
                 const { G: state, dispatch: send, isMultiplayer: online } = current.current;
-                if (!online && !state.core.tutorial && getUndoSnapshotCount(state.sys.undo) > 0 && !state.sys.undo?.pendingRequest)
-                    send(UNDO_COMMANDS.REQUEST_UNDO, { localAutoApprove: true });
+                if (state.core.tutorial) return;
+                send(UNDO_COMMANDS[action], action === 'REQUEST_UNDO' && !online ? { localAutoApprove: true } : undefined);
             },
             choice: choice => current.current.dispatch('UNMATCHED_SUBMIT_CHOICE', { choice }),
             configure: sendConfig,
@@ -116,7 +116,7 @@ export default function Board(props: GameBoardProps<UnmatchedCore>) {
             },
             resign: () => current.current.dispatch('UNMATCHED_RESIGN', {}),
             exit: exitToGameHome,
-            returnMainMenu: () => { controller.current?.dispose(); controller.current = null; navigate('/play/unmatched/home'); },
+            returnMainMenu: exitToGameHome,
             enterLanding: () => { controller.current?.dispose(); controller.current = null; navigate('/play/unmatched/home'); },
             startTutorial: () => {
                 controller.current?.dispose();
@@ -136,9 +136,9 @@ export default function Board(props: GameBoardProps<UnmatchedCore>) {
         return () => {
             controller.current?.dispose();
             controller.current = null;
-            if (pendingRelease) {
-                const release = pendingRelease;
-                pendingRelease = null;
+            if (pendingRelease.current) {
+                const release = pendingRelease.current;
+                pendingRelease.current = null;
                 window.setTimeout(() => {
                     void exitMatch('unmatched', release.matchId, release.playerId, release.credentials, release.playerId === '0')
                         .catch(() => {})
@@ -158,8 +158,13 @@ export default function Board(props: GameBoardProps<UnmatchedCore>) {
         : (core.tutorial || core.seats[1].isBot ? '0' : (core.activeSeatId ?? '0'));
     useEffect(() => {
         const playerNames = matchData?.map(player => player.name ?? '') ?? null;
-        controller.current?.update({ core, snapshot: core.views[viewer] ?? null, viewer, isMultiplayer: !!isMultiplayer, matchId, locale: i18n.language, playerNames, paused, canPause: !isMultiplayer && !!gameClient?.setLocalAutomationPaused, canUndo: !isMultiplayer && !core.tutorial && getUndoSnapshotCount(G.sys.undo) > 0 && !G.sys.undo?.pendingRequest });
-    }, [core, viewer, isMultiplayer, matchId, i18n.language, matchData, paused, gameClient?.setLocalAutomationPaused, G.sys.undo]);
+        const pending = G.sys.undo?.pendingRequest;
+        const canUseUndo = !core.tutorial && (!isMultiplayer || viewer !== 'spectator') && core.phase === 'playing';
+        const undoStatus = !canUseUndo ? null : pending
+            ? (String(pending.requesterId) === playerID ? 'isRequester' : 'canReview')
+            : getUndoSnapshotCount(G.sys.undo) > 0 ? 'canRequest' : null;
+        controller.current?.update({ core, snapshot: core.views[viewer] ?? null, viewer, isMultiplayer: !!isMultiplayer, matchId, locale: i18n.language, playerNames, paused, canPause: !isMultiplayer && !!gameClient?.setLocalAutomationPaused, undoStatus });
+    }, [core, viewer, isMultiplayer, matchId, i18n.language, matchData, paused, gameClient?.setLocalAutomationPaused, G.sys.undo, playerID]);
 
     useEffect(() => {
         if (paused || isMultiplayer || !core.tutorial || core.phase !== 'playing' || core.activeSeatId !== '1' || playerID !== '1') return;
@@ -172,7 +177,6 @@ export default function Board(props: GameBoardProps<UnmatchedCore>) {
 
     return <UndoProvider value={{ G, dispatch, playerID, isGameOver: core.phase === 'gameover', isLocalMode: !isMultiplayer }}>
         <div ref={host} className="unmatched-board-root" />
-        {core.phase === 'playing' && !core.tutorial && isMultiplayer && <GameHUD undoOnly mode="online" gameId="unmatched" myPlayerId={playerID} matchId={matchId} />}
         {feedbackOpen && <FeedbackModal onClose={() => setFeedbackOpen(false)} />}
     </UndoProvider>;
 }

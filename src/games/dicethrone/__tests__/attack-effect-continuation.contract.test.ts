@@ -88,6 +88,28 @@ function createState() {
 }
 
 describe('攻击效果续接帧完成信号合同', () => {
+    it('只有同一攻击的权威重选事件能终止续接；无事件的攻击错配继续报错', () => {
+        let state = beginEffectSequenceContinuation(createState(), tagged(cases[0].request), cases[0].blockerId).state;
+        state = setActiveResolutionBlock(state, { type: 'interaction', id: 'reroll-card' });
+        const other = resumeCompletedEffectSequence(state, [{
+            type: 'ABILITY_RESELECTION_REQUIRED',
+            payload: { playerId: '1', previousAbilityId: 'deep-sea-dive', reason: 'dieRerolled' }, timestamp: 11,
+        }], fixedRandom, 11);
+        expect(other?.state.sys.resolution?.frames).toHaveLength(1);
+        const cancelled = resumeCompletedEffectSequence(other!.state, [{
+            type: 'ABILITY_RESELECTION_REQUIRED',
+            payload: { playerId: '0', previousAbilityId: 'deep-sea-dive', reason: 'dieRerolled' }, timestamp: 12,
+        }], fixedRandom, 12);
+        expect(cancelled?.state.sys.resolution?.frames ?? []).toHaveLength(0);
+        expect(cancelled?.events).toEqual([]);
+
+        const mismatched = createState();
+        let invalid = beginEffectSequenceContinuation(mismatched, tagged(cases[0].request), cases[0].blockerId).state;
+        invalid = { ...invalid, core: { ...invalid.core, pendingAttack: null } };
+        expect(() => resumeCompletedEffectSequence(invalid, [cases[0].completion], fixedRandom, 13))
+            .toThrow('pendingAttack 已变化');
+    });
+
     it('统一暂停判定覆盖每类交互；待确认的展示骰阻塞，空奖励骰不阻塞', () => {
         for (const { request } of cases.filter(item => item.name !== '奖励骰')) {
             expect(isEffectSequenceSuspensionEvent(request as DiceThroneEvent)).toBe(true);

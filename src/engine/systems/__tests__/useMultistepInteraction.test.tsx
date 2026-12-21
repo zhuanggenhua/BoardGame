@@ -111,6 +111,8 @@ describe('useMultistepInteraction', () => {
 
         fireEvent.click(screen.getByText('confirm'));
 
+        expect(screen.getByTestId('selected')).toHaveTextContent('');
+        fireEvent.click(screen.getByText('confirm'));
         expect(dispatchLog).toEqual([
             {
                 type: TRANSPORT_BATCH_COMMAND,
@@ -160,6 +162,8 @@ describe('useMultistepInteraction', () => {
         fireEvent.click(screen.getByText('die-1'));
         fireEvent.click(screen.getByText('confirm'));
 
+        expect(screen.getByTestId('selected')).toHaveTextContent('');
+        fireEvent.click(screen.getByText('confirm'));
         expect(dispatchLog).toEqual([
             {
                 type: TRANSPORT_BATCH_COMMAND,

@@ -20,7 +20,7 @@ interface Callbacks {
     reconnectActiveMatch?: (matchId: string) => void;
     openFeedback?: () => void;
     togglePause?: () => void;
-    undo?: () => void;
+    undo?: (action: 'REQUEST_UNDO' | 'CANCEL_UNDO' | 'APPROVE_UNDO' | 'REJECT_UNDO') => void;
 }
 export function mountUnmatchedUi(root: HTMLElement, callbacks: Callbacks): {
     update(state: {
@@ -33,7 +33,7 @@ export function mountUnmatchedUi(root: HTMLElement, callbacks: Callbacks): {
         playerNames?: string[] | null;
         paused?: boolean;
         canPause?: boolean;
-        canUndo?: boolean;
+        undoStatus?: 'canRequest' | 'isRequester' | 'canReview' | null;
     }): void;
     dispose(): void;
 };

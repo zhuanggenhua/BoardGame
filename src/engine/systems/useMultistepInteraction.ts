@@ -124,6 +124,11 @@ export function useMultistepInteraction<TStep = unknown, TResult = unknown>(
                     const confirmId = interactionId;
                     // 用 queueMicrotask 确保在当前 React 渲染批次完成后再 dispatch
                     queueMicrotask(() => {
+                        const nextResult = data.initialResult ?? null;
+                        resultRef.current = nextResult;
+                        stepCountRef.current = 0;
+                        setResult(nextResult);
+                        setStepCount(0);
                         dispatchCommands([
                             ...commands,
                             {
@@ -153,6 +158,13 @@ export function useMultistepInteraction<TStep = unknown, TResult = unknown>(
         // 捕获当前 interactionId，防止闭包中引用变化
         const confirmId = interactionId;
         if (shouldResolve) {
+            // 选择已交给命令批次；权威进度可能先于关闭交互的状态到达。
+            // 清空已提交预览，避免同一选择同时被当作已完成和待提交消费。
+            const nextResult = data.initialResult ?? null;
+            resultRef.current = nextResult;
+            stepCountRef.current = 0;
+            setResult(nextResult);
+            setStepCount(0);
             // 所有业务命令 dispatch 完后，发送确认信号 resolve 交互（携带 interactionId 防止误 resolve 下一个交互）
             dispatchCommands([
                 ...commands,

@@ -1,3 +1,4 @@
+import { createUndoControl } from './undo-control.mjs';
 import { createTeamPlayerHud } from './team-player-hud.mjs';
 import { createPlaymatLoading } from './playmat-loading.mjs';
 import { waitForLiveFighters } from './live-fighter.mjs';
@@ -120,7 +121,6 @@ const els = {
   maneuverCardBack: root.querySelector('#' + 'maneuver-card-back'),
   endTurnBtn: root.querySelector('#' + 'end-turn-btn'),
   undoBtn: root.querySelector('#' + 'cancel-attack-orb'),
-  systemUndoBtn: root.querySelector('#' + 'system-undo-btn'),
   handList: root.querySelector('#' + 'hand-list'),
   cardZoom: root.querySelector('#' + 'card-zoom'),
   logBox: root.querySelector('#' + 'log-box'),
@@ -128,7 +128,9 @@ const els = {
 };
 
 els.pausePlayBtn.onclick = () => callbacks.togglePause?.();
-els.systemUndoBtn.onclick = () => callbacks.undo?.();
+const undoControl = createUndoControl({ root, button: els.undoBtn, send: callbacks.undo,
+  cancelSelection: () => { uiState.selectedAttackOption = null; uiState.selectedAttackerId = null; render(); }, t: (key, params) => t(key, params),
+});
 // 仅保留等待播放击败表现的画面节点，不改变权威棋盘状态。
 const defeatVisuals = new Set();
 // 仅保存正在播放的表现偏移，重绘棋盘时重新应用到同一权威棋子。
@@ -487,14 +489,14 @@ function updatePlayerHudScale() {
   const hudScale = Math.min(scale, root.clientWidth / 800);
   const playmatRoot = root.querySelector('.playmat-root');
   playmatRoot.style.setProperty('--source-ui-scale', hudScale);
+  els.undoBtn.style.setProperty('--undo-hit-size', `${44 / (hudScale * rootRect.width / root.clientWidth)}px`);
   const systemButtons = root.querySelector('.system-buttons');
   const drawerHead = root.querySelector('.drawer-head');
+  systemButtons.append(els.openSetupBtn);
   if (phoneViewport) {
-    systemButtons.append(els.openSetupBtn);
     drawerHead.insertBefore(els.pausePlayBtn, els.closeDrawerBtn);
   } else {
     systemButtons.append(els.pausePlayBtn);
-    drawerHead.insertBefore(els.openSetupBtn, els.closeDrawerBtn);
   }
   const visibleRect = root.closest('.game-page-viewport')?.getBoundingClientRect() ?? rootRect;
   const clippedRight = Math.max(0, rootRect.right - visibleRect.right) * root.clientWidth / rootRect.width;
@@ -1784,13 +1786,7 @@ function renderSelfCornerHud(player, snap) {
   container.append(actionTracker(player, snap, assets));
   hudMaterials.update(container, player, hero);
   els.selfHud.querySelector('[data-inspect]')?.addEventListener('click', () => openAdvancedInfo(player.id, 'deck'));
-  els.undoBtn.classList.toggle('hidden', !uiState.selectedAttackOption);
-  els.undoBtn.title = t('button.cancelOrUndo');
-  els.undoBtn.onclick = () => {
-    uiState.selectedAttackOption = null;
-    uiState.selectedAttackerId = null;
-    render();
-  };
+  undoControl.selectionChanged(Boolean(uiState.selectedAttackOption));
 }
 
 function renderTeamHud(snap, bottomPlayer, primaryOpponent) {
@@ -2817,13 +2813,12 @@ if (pageViewport && pageViewport !== root) rootObserver.observe(pageViewport);
 listen('resize', () => requestAnimationFrame(() => { if (!disposed) resize(); }));
 resize();
 return {
-  update({ core, snapshot, viewer, isMultiplayer, matchId, locale, playerNames, paused, canPause, canUndo }) {
+  update({ core, snapshot, viewer, isMultiplayer, matchId, locale, playerNames, paused, canPause, undoStatus }) {
     if (disposed) return;
     presentationQueue.setPaused(Boolean(paused));
     setLiveFightersPaused(paused);
     playmatScene?.setPaused?.(paused);
     root.dataset.paused = paused ? 'true' : 'false';
-    els.systemUndoBtn.classList.toggle('hidden', !canUndo);
     els.pausePlayBtn.hidden = !canPause;
     els.pausePlayBtn.querySelector('span').textContent = paused ? '▶' : '⏸';
     els.pausePlayBtn.title = paused ? '继续' : '暂停';
@@ -2913,6 +2908,7 @@ return {
     deferGameResults = Boolean(deferResults);
     presentationQueue.enqueue(visualChanges);
     render(snapshot);
+    undoControl.update(undoStatus);
     if (fresh) void entryLoading.finish(entryToken, Promise.all([
       ensurePlaymatMounted().then(() => { if (!disposed) { updatePlayerHudScale(); updateBoardProjection(true); } }),
       waitForLiveFighters(),
@@ -2926,6 +2922,6 @@ return {
       render(onlineSnapshot);
     });
   },
-  dispose() { disposed = true; entryLoading.dispose(); hudMaterials.dispose(); sourceHandPosition.animation?.cancel(); setLiveFightersPaused(false); presentationQueue.dispose(); style.remove(); rootObserver.disconnect(); actionResizeObserver.disconnect(); listeners.forEach(off => off()); frontEnd.dispose(); playmatScene?.dispose?.(); retainLiveFighters(new Set()); root.replaceChildren(); },
+  dispose() { disposed = true; undoControl.dispose(); entryLoading.dispose(); hudMaterials.dispose(); sourceHandPosition.animation?.cancel(); setLiveFightersPaused(false); presentationQueue.dispose(); style.remove(); rootObserver.disconnect(); actionResizeObserver.disconnect(); listeners.forEach(off => off()); frontEnd.dispose(); playmatScene?.dispose?.(); retainLiveFighters(new Set()); root.replaceChildren(); },
 };
 }

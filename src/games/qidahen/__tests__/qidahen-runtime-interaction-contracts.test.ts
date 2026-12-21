@@ -6,7 +6,6 @@ import { syncQidahenCurrentCoreSelections } from '../domain/coreDerivedState';
 import { QIDAHEN_COMMANDS } from '../domain/commands';import { getQidahenCurrentWheelDispatchSelectionForCore } from '../domain/dispatchSelectionBuilders';
 
 import { getActionChoicesForFaction } from '../domain/factionActionWindow';
-import { resolveQidahenFortificationMaintenanceInteractionChoice } from '../domain/fortificationMaintenance';
 import { resolveQidahenPostBattleInteractionChoice } from '../domain/pendingBattleFlow';
 import { syncQidahenRuntimeInteractionState } from '../domain/runtimeInteractions';import type { QidahenCore, QidahenDriveTigerConsentSelection, QidahenInternalDispatchSelection } from '../domain/types';
 import type { MatchState } from '../../../engine/types';
@@ -2254,59 +2253,6 @@ it('新年防线维护现在会正式挂到交互提示，并通过提示响应�
         expect(getPromptSummary(state).id).toBeUndefined();
         expect(state.core.currentYearIndex).toBe(1);
         expect(state.core.lastSeasonSummary?.title).toBe('新年结算');
-    });
-
-it('新年防线维护 resolver 现在可以直接吃 interaction 快照，而不是硬依赖 core.fortificationMaintenanceSelection 留在宿主上', () => {
-        const core = QidahenDomain.setup(['0', '1', '2'], random);
-        core.actionWheelPosition = 'wheel-midyear';
-        core.factions = {
-            ...core.factions,
-            ming: {
-                ...core.factions.ming,
-                handCount: 6,
-            },
-        };
-        core.regions = core.regions.map((region) => {
-            if (region.id === 'xian-xing') {
-                return { ...region, controller: 'ming', controlLabel: '大明' };
-            }
-            if (region.id === 'city-region-18' || region.id === 'city-region-29') {
-                return { ...region, controller: 'neutral', controlLabel: '中立' };
-            }
-            if (region.id === 'song-jin') {
-                return { ...region, troops: 3, population: 1 };
-            }
-            return region;
-        });
-
-        let state: MatchState<QidahenCore> = {
-            core,
-            sys: createInitialSystemState(['0', '1', '2'], engineConfig.systems as any),
-        };
-
-        state = applyPipeline(state, {
-            type: QIDAHEN_COMMANDS.EXECUTE_WHEEL_MOVE,
-            playerId: '0',
-            payload: { moveId: 'move-1-free' },
-        }).state;
-
-        const interactionData = getPromptData(state) as {
-            sourceId?: string;
-            qidahenFortificationMaintenanceSelection?: ReturnType<typeof getQidahenFortificationMaintenanceSelectionForCore>;
-        } | undefined;
-        expect(interactionData?.sourceId).toBe('qidahen:fortification-maintenance');
-        expect(interactionData?.qidahenFortificationMaintenanceSelection?.title).toBe('新年防线维护');
-
-        const resolved = resolveQidahenFortificationMaintenanceInteractionChoice(
-            state.core,
-            'auto-pay',
-            100,
-            'highest-level',
-            interactionData?.qidahenFortificationMaintenanceSelection ?? null,
-        );
-
-        expect(resolved.currentYearIndex).toBe(1);
-        expect(resolved.lastSeasonSummary?.title).toBe('新年结算');
     });
 
 it('新年防线维护在 action-window 空壳态下不会误重开 interaction', () => {

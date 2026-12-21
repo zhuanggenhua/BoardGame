@@ -35,9 +35,6 @@ body:has(.unmatched-board-root) { overflow: hidden; }
 .unmatched-board-root .playmat-loading[data-failed="true"] .playmat-loading-spinner { display: none; }
 .unmatched-board-root .playmat-loading button { width: calc(240px * var(--loading-ui-scale, 1)); height: calc(64px * var(--loading-ui-scale, 1)); font-size: calc(16px * var(--loading-ui-scale, 1)); }
 @keyframes unmatched-loading-spin { to { transform: rotate(360deg); } }
-body:has(.unmatched-board-root .fe-playmat-modal) .game-undo-only-hud,
-body:has(.unmatched-board-root #side-drawer:not(.hidden)) .game-undo-only-hud,
-body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visibility: hidden; pointer-events: none; }
 .unmatched-board-root .animation-input-lock { position: fixed; inset: 0; z-index: 9999; cursor: wait; }
 
 .unmatched-board-root .playmat-root {
@@ -1950,8 +1947,9 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
   --button-over: url('/assets/unmatched/ui-sprites/btn_Undo_Over.png');
   --button-disabled: url('/assets/unmatched/ui-sprites/btn_Undo_Disabled.png');
   position: absolute;
-  right: 132.8px;
-  bottom: 12px;
+  right: 144.8px;
+  bottom: 24px;
+  margin: 0;
 }
 
 .unmatched-board-root .prefab-dialog {
@@ -2135,9 +2133,20 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
 .unmatched-board-root .tracker-bridge { position: absolute; top: 20.8px; left: calc(57.23px + var(--tracker-index, 0) * 43.4px); width: 7px; height: 7px; opacity: .4; object-fit: contain; }
 
 .unmatched-board-root .action-corner { width: 214px; height: 112px; pointer-events: none; }
-.unmatched-board-root .action-corner:has(button:not(.hidden)) .advance-bg { visibility: visible; }
+.unmatched-board-root .action-corner:has(.advance-hex-btn:not(.hidden)) .advance-bg { visibility: visible; }
 .unmatched-board-root .action-corner .advance-bg { position: absolute; inset: 0; width: 214px; height: 112px; visibility: hidden; pointer-events: none; }
 .unmatched-board-root .action-corner button { pointer-events: auto; }
+.unmatched-board-root .action-corner .hud-undo-btn { z-index: 1; }
+/* 保留原包按钮面比例，触控命中区独立外扩。 */
+@media (pointer: coarse) {
+  .unmatched-board-root .action-corner .hud-undo-btn::before {
+    content: ''; position: absolute; left: 50%; top: 50%;
+    width: max(100%, var(--undo-hit-size, 44px));
+    height: max(100%, var(--undo-hit-size, 44px));
+    transform: translate(-50%, -50%);
+  }
+}
+
 .unmatched-board-root .action-corner .advance-hex-btn { position: absolute; right: 0; bottom: 0; padding: 0; }
 .unmatched-board-root .prefab-button[data-family="Advance"],
 .unmatched-board-root .prefab-button[data-family="AdvanceEnd"] { --button-shadow: url('/assets/unmatched/ui-sprites/btn_Advance_Shadow.png'); }
@@ -2457,12 +2466,7 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
 }
 .unmatched-board-root.phone-prefab .drawer-head #pause-play-btn { width: 40px; height: 36px; min-height: 0; flex: none; }
 .unmatched-board-root.phone-prefab .drawer-head #pause-play-btn .system-menu-icon { font-size: 20px; }
-.unmatched-board-root .playmat-root > .hud-undo-btn {
-  position: absolute; z-index: 31; left: calc(var(--source-ui-inset-x, 0px) + 200px * var(--source-ui-scale, 1));
-  bottom: calc(var(--source-ui-inset-y, 0px) + 12px * var(--source-ui-scale, 1)); margin: 0; transform: scale(var(--source-ui-scale, 1)); transform-origin: bottom left;
-}
-.unmatched-board-root .drawer-head #open-setup-btn { width: 40px; height: 36px; flex: none; }
-.unmatched-board-root .drawer-head #open-setup-btn img { width: 20px; height: 20px; }
+
 .unmatched-board-root .combat-timing-item.active {
   background-image: url('/assets/unmatched/extracted-ui/fx/compressed/vfx_GlowTimerOutline.webp');
   background-position: center; background-size: 100% 200%; background-repeat: no-repeat;
@@ -2486,7 +2490,6 @@ body:has(.unmatched-board-root #advanced-info[open]) .game-undo-only-hud { visib
 @keyframes unmatched-impact { from { opacity:1; transform:translate(-50%,-50%) scale(.5); } to { opacity:0; transform:translate(-50%,-70%) scale(1.4); } }
 .unmatched-board-root .hand-dock { width:min(var(--source-hand-width, 800px), 58%); }
 
-.unmatched-board-root #system-undo-btn { left:calc(var(--source-ui-inset-x, 0px) + 255px * var(--source-ui-scale, 1)); }
 .unmatched-board-root .u-card-inner::after { content:""; position:absolute; inset:0; pointer-events:none; z-index:5; background:linear-gradient(120deg, transparent 35%, rgba(255,255,255,.19) 50%, transparent 65%); opacity:.5; }
 
 /* subView_Card and view_LocalPlayer-Phone RectTransforms from the APK. */

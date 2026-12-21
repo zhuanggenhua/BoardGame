@@ -223,8 +223,28 @@ export function resumeCompletedEffectSequence(
     random: RandomFn,
     timestamp: number,
 ): { state: MatchState<DiceThroneCore>; events: DiceThroneEvent[] } | undefined {
+    const originalState = state;
+    // 改骰/重掷已通过权威事件撤销原攻击；其游标也随原攻击结束，不能在
+    // 选骰交互确认后再次恢复。只消费匹配的重选事件，仍严格拒绝无事件的错配。
+    for (const candidate of getResolutionFrames(state)) {
+        if (candidate.kind !== FRAME_KIND) continue;
+        const action = getAction(candidate);
+        if (action?.kind !== 'attack-effect-sequence') continue;
+        const cursor = action.cursor;
+        const reselected = events.some(event => {
+            if (event.type !== 'ABILITY_RESELECTION_REQUIRED') return false;
+            const payload = event.payload as { playerId?: string; previousAbilityId?: string };
+            return payload.playerId === cursor.attackerId
+                && payload.previousAbilityId === cursor.attackSourceAbilityId;
+        });
+        if (reselected) {
+            const cancelled = completeResolutionFrame(state, candidate.id);
+            // 本次阶段退出已被重选撤销；随后关闭改骰交互不能继续旧的退出请求。
+            state = { ...cancelled, sys: { ...cancelled.sys, flowHalted: false } };
+        }
+    }
     let frame = getActiveResolutionFrame(state);
-    if (frame?.kind !== FRAME_KIND) return undefined;
+    if (frame?.kind !== FRAME_KIND) return state !== originalState ? { state, events: [] } : undefined;
     // 对掷完成可能同时打开结果选择；帧仍被选择阻塞时也要先保存完成信号。
     state = applyFrameCompletionSignals(state, frame, events);
     frame = getResolutionFrameById(state, frame.id);

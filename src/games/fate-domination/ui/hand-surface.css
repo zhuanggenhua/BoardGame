@@ -84,6 +84,10 @@
 .fd-skill-slot > .fd-runtime-card-shell:has(:focus-visible) { z-index: 30; }
 :is(.fd-attack-cards, .fd-played-cards) > .fd-runtime-card-shell:has(> .fd-runtime-card:focus-visible, > .fd-card-inspect:focus-visible, > .fd-card-above-actions :focus-visible) { z-index: 30; }
 @media (hover: hover) and (pointer: fine) {
+    /* 单牌抬起抵消整排下移；不改变占位，技能排的上内边距留出少量余量。 */
+    :is(.fd-attack-cards, .fd-skill-cards) .fd-runtime-card-shell:is(:hover, :has(:focus-visible)) {
+        translate: 0 calc(-18% - 6px);
+    }
     /* 最右侧技能牌避开悬浮聊天按钮。 */
     .fd-skill-slot:last-child .fd-card-inspect { top: 25%; }
     .fd-skill-slot:has(> .fd-runtime-card-shell:hover) { z-index: 31; }
