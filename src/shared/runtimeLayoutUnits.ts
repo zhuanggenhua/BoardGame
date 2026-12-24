@@ -43,6 +43,18 @@ const readRootComputedStyle = () => {
     return window.getComputedStyle(document.documentElement);
 };
 
+// useRuntimeViewport 与 SmashUp 都直接写入根元素的数值。读取这些值不需要
+// 让浏览器在牌桌更新途中结算样式；初始化前和 CSS 表达式仍走原来的级联解析。
+const readBoardShellNumber = (name: string) => {
+    const inline = typeof document === 'undefined' ? undefined : document.documentElement.style;
+    const value = inline?.getPropertyValue(name);
+    if (value && /^-?\d+(?:\.\d+)?(?:px)?$/.test(value)) return parseCssNumber(value);
+    // 壳层只为部分适配模式设置画布和设计高度。未设置时保留下游的尺寸选择顺序。
+    if (!value && inline?.getPropertyValue('--mobile-board-shell-scale')
+        && inline.getPropertyValue('--mobile-board-shell-design-width')) return undefined;
+    return parseCssNumber(readRootComputedStyle()?.getPropertyValue(name));
+};
+
 /** 桌面壳层用 vw/vh，等比壳层用 px；读取时保留长度单位的含义。 */
 const readCssLengthInPixels = (value: string | null | undefined) => {
     const match = value?.trim().match(/^(\d+(?:\.\d+)?)(px|vw|vh)$/);
@@ -54,27 +66,25 @@ const readCssLengthInPixels = (value: string | null | undefined) => {
 };
 
 export const readBoardShellScaleValue = (fallback = 1) => {
-    const parsed = parseCssNumber(readRootComputedStyle()?.getPropertyValue('--mobile-board-shell-scale'));
+    const parsed = readBoardShellNumber('--mobile-board-shell-scale');
     return parsed && parsed > 0 ? parsed : fallback;
 };
 
 /** 壳层在屏幕上的原点；固定工具仍以屏幕坐标存储，绘制进壳时扣除一次。 */
 export const readBoardShellOffsetPixelValue = () => {
-    const style = readRootComputedStyle();
     return {
-        x: parseCssNumber(style?.getPropertyValue('--mobile-board-shell-offset-x')) ?? 0,
-        y: parseCssNumber(style?.getPropertyValue('--mobile-board-shell-offset-y')) ?? 0,
+        x: readBoardShellNumber('--mobile-board-shell-offset-x') ?? 0,
+        y: readBoardShellNumber('--mobile-board-shell-offset-y') ?? 0,
     };
 };
 
 /** 当前被缩放的壳层画布逻辑尺寸；可用于把壳内固定控件限制在实际可见画布内。 */
 export const readBoardShellCanvasSizeValue = () => {
-    const style = readRootComputedStyle();
-    const width = parseCssNumber(style?.getPropertyValue('--mobile-board-shell-canvas-width'))
-        ?? parseCssNumber(style?.getPropertyValue('--mobile-board-shell-design-width'));
-    const height = parseCssNumber(style?.getPropertyValue('--mobile-board-shell-canvas-height'))
-        ?? parseCssNumber(style?.getPropertyValue('--mobile-board-shell-design-height'))
-        ?? parseCssNumber(style?.getPropertyValue('--mobile-board-shell-logical-height'));
+    const width = readBoardShellNumber('--mobile-board-shell-canvas-width')
+        ?? readBoardShellNumber('--mobile-board-shell-design-width');
+    const height = readBoardShellNumber('--mobile-board-shell-canvas-height')
+        ?? readBoardShellNumber('--mobile-board-shell-design-height')
+        ?? readBoardShellNumber('--mobile-board-shell-logical-height');
     return {
         width: width && width > 0 ? width : undefined,
         height: height && height > 0 ? height : undefined,

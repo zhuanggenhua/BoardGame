@@ -279,9 +279,11 @@ export const GameHUD = ({
             : undefined;
     }, [undoState?.G]);
 
-    const actionLogRows = useMemo(() => {
+    // 日志面板和反馈导出共用当前记录。两者都关闭时不排序、格式化或创建整份日志的 JSX。
+    const getActionLogRows = useMemo(() => {
         const entries = undoState?.G?.sys?.actionLog?.entries ?? [];
-        return buildActionLogRows(entries, { getPlayerLabel: getActionLogPlayerLabel });
+        let rows: ReturnType<typeof buildActionLogRows> | undefined;
+        return () => rows ??= buildActionLogRows(entries, { getPlayerLabel: getActionLogPlayerLabel });
     }, [getActionLogPlayerLabel, undoState?.G?.sys?.actionLog?.entries]);
 
     const chat = useMatchChat({ isOnline, matchId, playerId: myPlayerId, credentials, displayName: myDisplayName });
@@ -432,40 +434,43 @@ export const GameHUD = ({
         icon: <ListOrdered size={20} />,
         label: t('hud.actions.actionLog'),
         mobilePopoverVerticalAnchor: 'column',
-        content: (
-            <div className="flex flex-col gap-2 pr-0.5 sm:pr-1">
-                {actionLogRows.length === 0 ? (
-                    <div className="text-xs text-[#817363] text-center py-6">
-                        {t('hud.actionLog.empty')}
-                    </div>
-                ) : (
-                    <div className="flex flex-col gap-2">
-                        {actionLogRows.map((row) => (
-                            <div key={row.id} className={_gameId === 'fate-domination' ? 'border-b border-[#d3ccba] px-2 py-2 break-words text-sm leading-relaxed text-[#433422]' : 'rounded-lg border border-[#d3ccba] bg-[#f4f1eb] px-3 py-2.5'} data-testid="hud-action-log-row">
-                                {_gameId === 'fate-domination' ? (
-                                    <span className="mr-1.5 font-bold text-[#795023]" data-testid="hud-action-log-meta">{row.playerLabel}</span>
-                                ) : (
-                                    <div className="flex flex-col gap-1 text-[10px] text-[#6f6253] sm:flex-row sm:items-center sm:justify-between" data-testid="hud-action-log-meta">
-                                        <span className="font-mono leading-none">{row.timeLabel}</span>
-                                        <span className="font-semibold leading-tight text-[#625647] break-words sm:max-w-[10rem] sm:text-right">{row.playerLabel}</span>
-                                    </div>
-                                )}
-                                <span className={_gameId === 'fate-domination' ? '' : 'mt-1.5 block break-words text-xs leading-relaxed text-[#433422]'}>
-                                    <ActionLogSegments
-                                        segments={row.segments}
-                                        locale={locale}
-                                        playerId={row.actorId}
-                                        characterId={getActionLogCharacterId(row.actorId)}
-                                        getCardPreviewRef={getCardPreviewRef}
-                                        cardPreviewMaxDim={cardPreviewMaxDim}
-                                    />
-                                </span>
-                            </div>
-                        ))}
-                    </div>
-                )}
-            </div>
-        ),
+        content: () => {
+            const actionLogRows = getActionLogRows();
+            return (
+                <div className="flex flex-col gap-2 pr-0.5 sm:pr-1">
+                    {actionLogRows.length === 0 ? (
+                        <div className="text-xs text-[#817363] text-center py-6">
+                            {t('hud.actionLog.empty')}
+                        </div>
+                    ) : (
+                        <div className="flex flex-col gap-2">
+                            {actionLogRows.map((row) => (
+                                <div key={row.id} className={_gameId === 'fate-domination' ? 'border-b border-[#d3ccba] px-2 py-2 break-words text-sm leading-relaxed text-[#433422]' : 'rounded-lg border border-[#d3ccba] bg-[#f4f1eb] px-3 py-2.5'} data-testid="hud-action-log-row">
+                                    {_gameId === 'fate-domination' ? (
+                                        <span className="mr-1.5 font-bold text-[#795023]" data-testid="hud-action-log-meta">{row.playerLabel}</span>
+                                    ) : (
+                                        <div className="flex flex-col gap-1 text-[10px] text-[#6f6253] sm:flex-row sm:items-center sm:justify-between" data-testid="hud-action-log-meta">
+                                            <span className="font-mono leading-none">{row.timeLabel}</span>
+                                            <span className="font-semibold leading-tight text-[#625647] break-words sm:max-w-[10rem] sm:text-right">{row.playerLabel}</span>
+                                        </div>
+                                    )}
+                                    <span className={_gameId === 'fate-domination' ? '' : 'mt-1.5 block break-words text-xs leading-relaxed text-[#433422]'}>
+                                        <ActionLogSegments
+                                            segments={row.segments}
+                                            locale={locale}
+                                            playerId={row.actorId}
+                                            characterId={getActionLogCharacterId(row.actorId)}
+                                            getCardPreviewRef={getCardPreviewRef}
+                                            cardPreviewMaxDim={cardPreviewMaxDim}
+                                        />
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            );
+        },
     };
 
     // 在线和教程使用相同的卫星按钮顺序；所有模式的主按钮均为聊天。
@@ -1054,7 +1059,7 @@ export const GameHUD = ({
                     actionLogText={(() => {
                         const G = undoState?.G;
                         if (!G) return undefined;
-                        return buildGameHudFeedbackActionLog(G, actionLogRows);
+                        return buildGameHudFeedbackActionLog(G, getActionLogRows());
                     })()}
                     stateSnapshot={(() => {
                         const G = undoState?.G;

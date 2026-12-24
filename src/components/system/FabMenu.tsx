@@ -65,6 +65,9 @@ const FabGroupDragContext = createContext<{
     move: (dx: number, dy: number) => void;
 } | null>(null);
 
+// 内容随局面更新，拖拽宿主只随自己的几何和交互参数更新。
+const FabMenuContentContext = createContext<ReactNode>(null);
+
 type FabAlignment = { v: 'top' | 'bottom'; h: 'left' | 'right' };
 type SafeAreaInsets = { top: number; right: number; bottom: number; left: number };
 type FabPosition = { left: number; top: number };
@@ -332,7 +335,7 @@ export const FabMenu = ({
         return () => window.cancelAnimationFrame(frameId);
     }, [clampPosition, dockedButtonSize, getAlignmentForPosition, getInitialPosition, layoutViewportHeight, layoutViewportWidth, legacyOffsetStorageKey, normalizePosition, storageKey]);
 
-    const moveGroup = (dx: number, dy: number) => {
+    const moveGroup = useCallback((dx: number, dy: number) => {
         if (!fabPosition || layoutViewportWidth <= 0 || layoutViewportHeight <= 0) return;
         setIsDragging(false);
         const next = normalizePosition({
@@ -351,30 +354,29 @@ export const FabMenu = ({
             storageKey,
             JSON.stringify(serializeFabPositionPercent(next, layoutViewportWidth, layoutViewportHeight)),
         );
-    };
+    }, [dockedButtonSize, dragX, dragY, fabPosition, getAlignmentForPosition, layoutScale,
+        layoutViewportHeight, layoutViewportWidth, normalizePosition, storageKey]);
 
-    const handleDragEnd = (_: any, info: any) => moveGroup(info.offset.x, info.offset.y);
-
-    const handleDragStart = () => {
+    const handleDragStart = useCallback(() => {
         didDragRef.current = true;
         setIsDragging(true);
         setLiveDragOffset({ x: 0, y: 0 });
-    };
+    }, []);
 
-    const handleDrag = (_: any, info: any) => {
+    const handleDrag = useCallback((_: any, info: any) => {
         if (movePanelsWithMenu) return;
         setLiveDragOffset({
             x: info.offset.x / layoutScale,
             y: info.offset.y / layoutScale,
         });
-    };
+    }, [layoutScale, movePanelsWithMenu]);
 
-    const handlePointerDownCapture = (event: React.PointerEvent) => {
+    const handlePointerDownCapture = useCallback((event: React.PointerEvent) => {
         if (!shouldAllowFabDragFromTarget(event.target)) {
             return;
         }
         didDragRef.current = false;
-    };
+    }, []);
 
     const handleMainClick = () => {
         if (didDragRef.current) {
@@ -558,6 +560,42 @@ export const FabMenu = ({
         return getExpandedLayout(fabPosition);
     }, [alignment, fabPosition, getExpandedLayout, isOpen]);
 
+    // Motion 的 drag 在每次组件更新时都会测量布局。让日志、聊天和通知直接
+    // 更新下方的内容，避免在牌桌每次提交后为静止的悬浮球强制布局。
+    const layerZIndex = resolveFabLayerZIndex(zIndex);
+    const dragRoot = useMemo(() => renderLayout && (
+        <motion.div
+            ref={containerRef}
+            className={`fixed font-sans ${className}`}
+            initial={false}
+            drag
+            dragControls={groupDragControls}
+            dragMomentum={false}
+            onDragStart={handleDragStart}
+            onDrag={handleDrag}
+            onDragEnd={(_, info) => moveGroup(info.offset.x, info.offset.y)}
+            onPointerDownCapture={handlePointerDownCapture}
+            style={{
+                left: renderLayout.position.left - layoutOrigin.x / layoutScale,
+                top: renderLayout.position.top - layoutOrigin.y / layoutScale,
+                x: dragX,
+                y: dragY,
+                zIndex: layerZIndex.root,
+                touchAction: 'none',
+                pointerEvents: 'auto',
+            }}
+            data-testid="fab-menu"
+            data-feedback-exclude="true"
+            data-fab-position={initialPosition}
+            data-fab-storage-key={storageKey}
+            data-hud-placement={hudPlacement}
+        >
+            <FabMenuContentContext.Consumer>{content => content}</FabMenuContentContext.Consumer>
+        </motion.div>
+    ), [className, dragX, dragY, groupDragControls, handleDrag, handleDragStart, handlePointerDownCapture,
+        hudPlacement, initialPosition, layerZIndex.root, layoutOrigin.x, layoutOrigin.y, layoutScale,
+        moveGroup, renderLayout, storageKey]);
+
     if (!renderLayout) return null;
 
     const renderPosition = renderLayout.position;
@@ -579,7 +617,6 @@ export const FabMenu = ({
         width: (menuRight - menuLeft) * layoutScale, height: (menuBottom - menuTop) * layoutScale,
     };
     const satellitesToRender = resolveFabSatellitesToRender(items.slice(1));
-    const layerZIndex = resolveFabLayerZIndex(zIndex);
 
     const isPlatform = variant === 'platform';
     const hasAnyNotification = items.some((item) => item.active);
@@ -591,34 +628,8 @@ export const FabMenu = ({
             ? 'rgba(0, 243, 255, 0.55)'
             : 'rgba(140, 123, 100, 0.85)';
 
-    const fabMenu = (
-        <FabGroupDragContext.Provider value={movePanelsWithMenu ? { controls: groupDragControls, x: dragX, y: dragY, move: moveGroup } : null}>
-        <motion.div
-            ref={containerRef}
-            className={`fixed font-sans ${className}`}
-            initial={false}
-            drag
-            dragControls={groupDragControls}
-            dragMomentum={false}
-            onDragStart={handleDragStart}
-            onDrag={handleDrag}
-            onDragEnd={handleDragEnd}
-            onPointerDownCapture={handlePointerDownCapture}
-            style={{
-                left: renderPosition.left - layoutOrigin.x / layoutScale,
-                top: renderPosition.top - layoutOrigin.y / layoutScale,
-                x: dragX,
-                y: dragY,
-                zIndex: layerZIndex.root,
-                touchAction: 'none',
-                pointerEvents: 'auto',
-            }}
-            data-testid="fab-menu"
-            data-feedback-exclude="true"
-            data-fab-position={initialPosition}
-            data-fab-storage-key={storageKey}
-            data-hud-placement={hudPlacement}
-        >
+    const menuContent = (
+        <>
             {/* 主球：锚点，位置固定 */}
             <FabButtonSlot
                 item={items[0]}
@@ -678,7 +689,13 @@ export const FabMenu = ({
                 iconScale={iconScale}
                 layerZIndex={layerZIndex}
             />
-        </motion.div>
+        </>
+    );
+    const fabMenu = (
+        <FabGroupDragContext.Provider value={movePanelsWithMenu ? { controls: groupDragControls, x: dragX, y: dragY, move: moveGroup } : null}>
+            <FabMenuContentContext.Provider value={menuContent}>
+                {dragRoot}
+            </FabMenuContentContext.Provider>
         </FabGroupDragContext.Provider>
     );
 
@@ -942,6 +959,9 @@ const Panel = ({
         const frame = requestAnimationFrame(() => movePanel());
         return () => cancelAnimationFrame(frame);
     }, [groupDrag, isActive, anchorPosition.left, anchorPosition.top, movePanel, panelX, panelY]);
+    if (!isActive || !item.content || !tooltipPortalRoot) {
+        return null;
+    }
     const panelGap = isMobileViewport ? FAB_PANEL_GAP_MOBILE : FAB_PANEL_GAP_DESKTOP;
     const logicalAnchor = {
         left: anchorPosition.left,
@@ -1061,10 +1081,6 @@ const Panel = ({
             (viewportWidth - resolvedSheetWidth) / 2,
         );
 
-        if (!isActive || !item.content || !tooltipPortalRoot) {
-            return null;
-        }
-
         return createPortal(
             <>
                 <div
@@ -1119,10 +1135,6 @@ const Panel = ({
             </>,
             tooltipPortalRoot,
         );
-    }
-
-    if (!isActive || !item.content || !tooltipPortalRoot) {
-        return null;
     }
 
     return createPortal(

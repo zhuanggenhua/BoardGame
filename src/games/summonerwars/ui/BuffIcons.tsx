@@ -6,6 +6,7 @@
  */
 
 import React from 'react';
+import type { ReactOptions } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import type { BoardUnit, EventCard, PlayerId, SummonerWarsCore } from '../domain/types';
 import { summonerWarsBuffRegistry } from './buffSystem';
@@ -71,19 +72,22 @@ interface BuffDetailsPanelProps {
   core?: SummonerWarsCore;
 }
 
+const translationOptions: ReactOptions = { bindI18nStore: 'added removed' };
+
 export const BuffDetailsPanel: React.FC<BuffDetailsPanelProps> = ({
   unit,
   activeEvents,
   getAbilityName,
   core,
 }) => {
-  const { t } = useTranslation('game-summonerwars');
+  const { t } = useTranslation('game-summonerwars', translationOptions);
+  const title = React.useMemo(() => t('buffs.panelTitle'), [t]);
   return (
     <GenericBuffDetailsPanel
       entity={unit}
       gameState={{ activeEvents, core }}
       registry={summonerWarsBuffRegistry}
-      title={t('buffs.panelTitle')}
+      title={title}
       renderBuffDetail={(buff, visualConfig) => {
         const Icon = visualConfig.icon;
         const baseLabel = visualConfig.labelKey ? t(visualConfig.labelKey, visualConfig.label) : visualConfig.label;

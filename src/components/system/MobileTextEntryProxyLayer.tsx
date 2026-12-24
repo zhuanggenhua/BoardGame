@@ -524,16 +524,27 @@ export const MobileTextEntryProxyLayer = () => {
             activateProxy(active);
         };
 
+        // 输入会话切换时仍同步键盘高度缓存。普通按钮之间切换焦点时没有
+        // 键盘状态需要维护，避免在 React 正在更新 DOM 时同步结算全页样式。
+        const syncFocusKeyboardInset = (target: Element | null) => {
+            if (proxiedTargetRef.current || lastKeyboardInsetRef.current > 0
+                || isTextEntrySessionElement(target) || isProxyUiElement(target)) {
+                return readKeyboardInset();
+            }
+            return 0;
+        };
+
         const handleFocusIn = (event: FocusEvent) => {
             const target = event.target;
             const targetElement = target instanceof HTMLElement ? target : null;
-            debugProxyEvent('focusin', {
+            const keyboardInset = syncFocusKeyboardInset(targetElement);
+            if (MOBILE_TEXT_ENTRY_DEBUG) debugProxyEvent('focusin', {
                 eventTargetTag: targetElement ? targetElement.tagName : typeof target,
                 eventTargetTestId: targetElement ? targetElement.getAttribute('data-testid') : null,
                 activeTag: document.activeElement instanceof HTMLElement ? document.activeElement.tagName : null,
                 activeTestId: document.activeElement instanceof HTMLElement ? document.activeElement.getAttribute('data-testid') : null,
                 cssInset: readCssKeyboardInset(),
-                keyboardInset: readKeyboardInset(),
+                keyboardInset,
             });
             if (isProxyUiElement(targetElement) || targetElement === inputRef.current) {
                 return;
@@ -563,12 +574,13 @@ export const MobileTextEntryProxyLayer = () => {
             }, 40);
         };
 
-        const handleFocusOut = () => {
-            debugProxyEvent('focusout', {
+        const handleFocusOut = (event: FocusEvent) => {
+            const keyboardInset = syncFocusKeyboardInset(event.target instanceof Element ? event.target : null);
+            if (MOBILE_TEXT_ENTRY_DEBUG) debugProxyEvent('focusout', {
                 activeTag: document.activeElement instanceof HTMLElement ? document.activeElement.tagName : null,
                 activeTestId: document.activeElement instanceof HTMLElement ? document.activeElement.getAttribute('data-testid') : null,
                 cssInset: readCssKeyboardInset(),
-                keyboardInset: readKeyboardInset(),
+                keyboardInset,
             });
             window.setTimeout(() => {
                 const active = document.activeElement;
@@ -602,11 +614,12 @@ export const MobileTextEntryProxyLayer = () => {
                     setProxyState((current) => current ?? (proxiedTargetRef.current ? buildProxyState(proxiedTargetRef.current) : null));
                     return;
                 }
-                debugProxyEvent('focusout-clear-proxy', {
+                const nextKeyboardInset = syncFocusKeyboardInset(active);
+                if (MOBILE_TEXT_ENTRY_DEBUG) debugProxyEvent('focusout-clear-proxy', {
                     activeTag: active instanceof HTMLElement ? active.tagName : null,
                     activeTestId: active instanceof HTMLElement ? active.getAttribute('data-testid') : null,
                     cssInset: readCssKeyboardInset(),
-                    keyboardInset: readKeyboardInset(),
+                    keyboardInset: nextKeyboardInset,
                 });
                 setProxyState(null);
             }, 80);

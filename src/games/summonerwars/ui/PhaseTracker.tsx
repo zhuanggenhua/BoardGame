@@ -5,6 +5,7 @@
  */
 
 import React, { useState } from 'react';
+import type { ReactOptions } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import type { GamePhase } from '../domain/types';
 import { InfoTooltip } from '../../../components/common/overlays/InfoTooltip';
@@ -21,6 +22,9 @@ interface PhaseConfig {
 }
 
 const PHASE_ORDER: Exclude<GamePhase, 'factionSelect'>[] = ['summon', 'move', 'build', 'attack', 'magic', 'draw'];
+
+// 同一语言的文案补载也会替换 t，避免静态说明停留在加载前的 key。
+const translationOptions: ReactOptions = { bindI18nStore: 'added removed' };
 
 const PHASE_DESC_KEYS: Record<Exclude<GamePhase, 'factionSelect'>, string[]> = {
   summon: ['phaseDesc.summon.0', 'phaseDesc.summon.1'],
@@ -52,7 +56,7 @@ export const PhaseTracker: React.FC<PhaseTrackerProps> = ({
   compact = false,
   className = '',
 }) => {
-  const { t, i18n } = useTranslation('game-summonerwars');
+  const { t, i18n } = useTranslation('game-summonerwars', translationOptions);
   const isCoarsePointer = useCoarsePointer();
   const [hoveredPhaseId, setHoveredPhaseId] = useState<string | null>(null);
   const [selectedPhaseState, setSelectedPhaseState] = useState<{
@@ -65,13 +69,13 @@ export const PhaseTracker: React.FC<PhaseTrackerProps> = ({
   const selectionScope = `${currentPhase}:${isCoarsePointer ? 'coarse' : 'fine'}`;
   const selectedPhaseId = selectedPhaseState?.scope === selectionScope ? selectedPhaseState.id : null;
 
-  const phasesBase: Omit<PhaseConfig, 'count' | 'maxCount'>[] = PHASE_ORDER.map((phaseId) => ({
+  const phasesBase = React.useMemo(() => PHASE_ORDER.map((phaseId) => ({
     id: phaseId,
     label: t(`phase.${phaseId}`),
     desc: PHASE_DESC_KEYS[phaseId].map((key) => (
       i18n.exists(key, { ns: 'game-summonerwars' }) ? t(key) : key
     )),
-  }));
+  })), [t, i18n]);
 
   // 构建带数字的阶段配置
   const phasesWithCount: PhaseConfig[] = phasesBase.map(phase => {
