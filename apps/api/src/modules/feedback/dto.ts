@@ -131,6 +131,16 @@ export class FeedbackPageFlagsDto {
 }
 
 export class FeedbackPerformanceFrameDto {
+    @IsInt()
+    @Min(0)
+    @IsOptional()
+    sampleCount?: number;
+
+    @IsNumber()
+    @Min(0)
+    @IsOptional()
+    p95FrameTimeMs?: number;
+
     @IsNumber()
     @IsOptional()
     averageFps?: number;
@@ -152,6 +162,16 @@ export class FeedbackPerformanceFrameDto {
     bucketCount?: number;
 }
 
+export class FeedbackLongTaskSampleDto {
+    @IsNumber()
+    @Min(0)
+    startTimeMs!: number;
+
+    @IsNumber()
+    @Min(0)
+    durationMs!: number;
+}
+
 export class FeedbackPerformanceLongTasksDto {
     @IsNumber()
     count!: number;
@@ -162,6 +182,13 @@ export class FeedbackPerformanceLongTasksDto {
     @IsNumber()
     @IsOptional()
     maxDurationMs?: number;
+
+    @IsArray()
+    @ArrayMaxSize(8)
+    @ValidateNested({ each: true })
+    @Type(() => FeedbackLongTaskSampleDto)
+    @IsOptional()
+    recent?: FeedbackLongTaskSampleDto[];
 }
 
 export class FeedbackPerformanceRequestDto {
@@ -229,6 +256,15 @@ export class FeedbackPerformanceNetworkDto {
 }
 
 export class FeedbackPerformanceContextDto {
+    @Allow()
+    @IsOptional()
+    longAnimationFrames?: unknown;
+
+    @IsNumber()
+    @Min(0)
+    @IsOptional()
+    timeOriginMs?: number;
+
     @IsString()
     @MaxLength(40)
     capturedAt!: string;
@@ -253,6 +289,11 @@ export class FeedbackPerformanceContextDto {
 }
 
 export class FeedbackClientContextDto {
+    // 值由Service共享白名单投影，不让ValidationPipe在到达投影前丢弃采集结果。
+    @Allow()
+    @IsOptional()
+    failedAsset?: unknown;
+
     @IsString()
     @IsOptional()
     @MaxLength(300)

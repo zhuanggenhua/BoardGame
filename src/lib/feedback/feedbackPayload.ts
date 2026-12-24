@@ -35,17 +35,22 @@ export interface FeedbackPageFlags {
 export interface FeedbackPerformanceContext {
     capturedAt: string;
     windowMs: number;
+    timeOriginMs?: number;
+    longAnimationFrames?: import('./diagnosticPacketProjectionPolicy.mjs').FeedbackLongAnimationFrameDiagnostics;
     frame?: {
         averageFps?: number;
         minFps?: number;
         averageFrameTimeMs?: number;
         maxFrameTimeMs?: number;
         bucketCount?: number;
+        sampleCount?: number;
+        p95FrameTimeMs?: number;
     };
     longTasks?: {
         count: number;
         totalDurationMs: number;
         maxDurationMs?: number;
+        recent?: Array<{ startTimeMs: number; durationMs: number }>;
     };
     network?: {
         connectionRttMs?: number;
@@ -67,7 +72,7 @@ export interface FeedbackPerformanceContext {
 }
 
 export interface FeedbackClientContext {
-    /** 对失败的同源构建资源的浏览器性能记录；缺字段代表浏览器未提供。 */
+    /** 正式构建/官方卡图失败的浏览器记录；缺字段代表浏览器未提供。 */
     failedAsset?: { path: string; observedAt: string; responseStatus?: number; durationMs?: number; transferSize?: number; encodedBodySize?: number; decodedBodySize?: number; timingResponseStartPresent?: boolean; online?: boolean; probeResult?: 'response' | 'timeout' | 'network_error'; probeStatus?: number; probeRedirected?: boolean };
     boardPlayers?: { count: number; playerIdPresent: boolean; playerExists?: boolean };
     route?: string;
@@ -96,6 +101,7 @@ export interface FeedbackClientContext {
 }
 
 export interface FeedbackErrorContext {
+    frames?: Array<{ bundle: string; line: number; column: number }>;
     location?: { bundle: string; line: number; column: number };
     causeName?: string;
     causeSource?: string;

@@ -132,4 +132,62 @@ describe('performanceDiagnostics', () => {
         expect(network?.recentRequests?.[0].ttfbMs).toBe(20);
         expect(network?.recentRequests?.[1].ttfbMs).toBeUndefined();
     });
+
+    it('保留前台超过10秒的冻结帧，并保留可关联时间的长任务样本', async () => {
+        const { getPerformanceDiagnostics, installPerformanceDiagnostics } = await import('../feedback/performanceDiagnostics');
+        installPerformanceDiagnostics();
+        rafCallbacks.shift()?.(1_000, 0);
+        currentNow = 16_000;
+        rafCallbacks.shift()?.(16_000, 0);
+        observerCallback?.({ getEntries: () => [{ startTime: 1_010, duration: 14_980 } as PerformanceEntry] } as PerformanceObserverEntryList);
+        expect(getPerformanceDiagnostics()).toMatchObject({
+            frame: { sampleCount: 1, maxFrameTimeMs: 15_000, p95FrameTimeMs: 15_000 },
+            longTasks: { recent: [{ startTimeMs: 1_010, durationMs: 14_980 }] },
+        });
+    });
+
+    it('后台暂停不伪装成前台冻结，回到前台后重新采样', async () => {
+        const { getPerformanceDiagnostics, installPerformanceDiagnostics } = await import('../feedback/performanceDiagnostics');
+        installPerformanceDiagnostics();
+        rafCallbacks.shift()?.(1_000, 0);
+        Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+        document.dispatchEvent(new Event('visibilitychange'));
+        currentNow = 20_000;
+        rafCallbacks.shift()?.(20_000, 0);
+        Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+        document.dispatchEvent(new Event('visibilitychange'));
+        rafCallbacks.shift()?.(20_010, 0);
+        rafCallbacks.shift()?.(20_026, 0);
+        currentNow = 20_026;
+        expect(getPerformanceDiagnostics()?.frame).toMatchObject({ sampleCount: 1, maxFrameTimeMs: 16 });
+    });
+
+    it('超过30秒窗口的长任务恢复后仍保留完整冻结时长和发生时间', async () => {
+        const { getPerformanceDiagnostics, installPerformanceDiagnostics } = await import('../feedback/performanceDiagnostics');
+        installPerformanceDiagnostics();
+        rafCallbacks.shift()?.(1_000, 0);
+        currentNow = 61_000;
+        rafCallbacks.shift()?.(61_000, 0);
+        observerCallback?.({ getEntries: () => [{ startTime: 1_010, duration: 59_980 } as PerformanceEntry] } as PerformanceObserverEntryList);
+        expect(getPerformanceDiagnostics()).toMatchObject({
+            frame: { maxFrameTimeMs: 60_000 },
+            longTasks: { count: 1, maxDurationMs: 59_980, recent: [{ startTimeMs: 1_010, durationMs: 59_980 }] },
+        });
+    });
+
+    it('浏览器支持长帧时保留参与脚本的公开指纹和字符位置，不保存URL和函数名', async () => {
+        Object.defineProperty(PerformanceObserver, 'supportedEntryTypes', { configurable: true, value: ['longtask', 'long-animation-frame'] });
+        const { getPerformanceDiagnostics, installPerformanceDiagnostics } = await import('../feedback/performanceDiagnostics');
+        installPerformanceDiagnostics();
+        currentNow = 61_000;
+        observerCallback?.({ getEntries: () => [{ entryType: 'long-animation-frame', startTime: 1_010, duration: 59_980, blockingDuration: 59_000,
+            scripts: [{ duration: 59_000, executionStart: 1_020, sourceURL: 'https://easyboardgame.top/assets/Board-AbCd1234.js', sourceCharPosition: 1_234, sourceFunctionName: 'private-function-canary' },
+                { duration: 50, sourceURL: 'https://other.example/private-canary.js?token=secret', sourceCharPosition: 17 }],
+        } as unknown as PerformanceEntry] } as PerformanceObserverEntryList);
+        const diagnostics = getPerformanceDiagnostics();
+        expect(diagnostics?.longAnimationFrames).toMatchObject({ supported: true, recent: [{ startTimeMs: 1_010, durationMs: 59_980,
+            scripts: [{ durationMs: 59_000, bundle: 'AbCd1234', position: 1_234 }, { durationMs: 50 }],
+        }] });
+        expect(JSON.stringify(diagnostics)).not.toMatch(/private-canary|private-function|https:|token=/);
+    });
 });

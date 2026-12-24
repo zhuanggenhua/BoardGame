@@ -9,6 +9,7 @@ import {
     projectFeedbackSnapshotText,
 } from '../../lib/feedback/diagnosticPacket';
 import { cn } from '../../lib/utils';
+import { buildFeedbackCaptureEvidence } from '../../lib/feedback/feedbackCaptureEvidence';
 
 export interface FeedbackUser {
     _id: string;
@@ -478,6 +479,7 @@ export function buildFeedbackAiDiagnosticPacket(item: FeedbackItem, t: TFunction
         '',
         '## 5. 错误上下文',
         ...buildErrorContextLines(item.errorContext),
+        ...buildFeedbackCaptureEvidence(item.clientContext, item.errorContext),
         ...((jsStack || (!jsStack && errorStack))
             ? [
                 '',

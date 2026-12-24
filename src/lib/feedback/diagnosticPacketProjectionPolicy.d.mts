@@ -6,6 +6,18 @@ export type FeedbackDiagnosticMetadataProjection = {
 };
 
 export function projectFeedbackDiagnosticMetadata(value: unknown): FeedbackDiagnosticMetadataProjection;
+export type FeedbackLongAnimationFrameDiagnostics = {
+    supported: boolean;
+    recent: Array<{
+        startTimeMs: number;
+        durationMs: number;
+        blockingDurationMs?: number;
+        renderStartMs?: number;
+        styleAndLayoutStartMs?: number;
+        scripts: Array<{ durationMs: number; executionStartMs?: number; bundle?: string; position?: number }>;
+    }>;
+};
+export function projectFeedbackLongAnimationFrames(value: unknown): FeedbackLongAnimationFrameDiagnostics | undefined;
 export function projectStoredFeedbackErrorLocation(value: unknown): { bundle: string; line: number; column: number } | undefined;
 export function projectFailedFeedbackAsset(value: unknown): {
     path: string;

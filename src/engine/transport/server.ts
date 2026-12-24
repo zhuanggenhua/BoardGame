@@ -1166,11 +1166,29 @@ export class GameTransportServer {
                 validateAdminDebugToken: (token) => this.authenticateAdminDebugToken?.(token) ?? Promise.resolve(null),
                 captureFeedbackReplay: async (match, playerId, request) => {
                     if (request.phase === 'prepare') {
+                        const observation = {
+                            stateId: match.stateID,
+                            state: match.state,
+                            randomSeed: match.randomSeed,
+                            randomCursor: match.getRandomCursor(),
+                            runtime: {
+                                seatControllers: Object.fromEntries(Object.entries(this.buildOnlineAiSeatControllers(match))
+                                    .map(([id, controller]) => [id, { type: controller.type }])),
+                                connectedPlayers: Object.fromEntries(Array.from(match.connections, ([id, sockets]) => [id, sockets.size])),
+                                lastBroadcastedStateIds: Object.fromEntries(match.lastBroadcastedStateIDs),
+                                executing: match.executing,
+                                queueLength: match.commandQueue.length,
+                                lastCommandPlayerId: match.lastCommandPlayerId,
+                                lastCommandFailureReason: match.lastCommandFailureReason,
+                                recoveryInFlight: this.onlineAiRecoveryLedger.isInFlight(match.matchID),
+                                recoveryTracker: this.onlineAiRecoveryLedger.getTracker(match.matchID),
+                            },
+                        };
                         const trigger = request.trigger;
                         const command = trigger && this.feedbackReplayCommandHistory.find(match.matchID, playerId, trigger);
                         if (!command) {
                             // 原命令已不可回放时，单独保留提交时的权威现场；不得标记为原命令回放。
-                            const capture = capturePrivateFeedbackReplay(match);
+                            const capture = capturePrivateFeedbackReplay(match, undefined, observation);
                             if (!capture.data || capture.error) throw new Error(capture.error ?? 'feedback_capture_missing');
                             return {
                                 accepted: true,
@@ -1200,7 +1218,7 @@ export class GameTransportServer {
                             randomCursorBefore: command.randomCursorBefore,
                             randomCursorAfter: command.randomCursorAfter,
                             stateAfter: command.stateAfter,
-                        });
+                        }, observation);
                         if (!capture.data || capture.error) throw new Error(capture.error ?? 'feedback_capture_missing');
                         return {
                             accepted: true,

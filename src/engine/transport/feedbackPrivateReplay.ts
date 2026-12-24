@@ -28,10 +28,36 @@ export type PrivateFeedbackReplayTrigger = {
     progressMarker?: string;
 };
 
+/** 报告时的现场与原命令边界不同；均仅保存于管理员附件。 */
+export type PrivateFeedbackReplayObservation = {
+    stateId: number;
+    state: MatchState<unknown>;
+    randomSeed?: string;
+    randomCursor?: number;
+    runtime: {
+        seatControllers: Record<string, { type: 'human' | 'local-ai' | 'remote-ai' }>;
+        connectedPlayers: Record<string, number>;
+        lastBroadcastedStateIds: Record<string, number>;
+        executing: boolean;
+        queueLength: number;
+        lastCommandPlayerId: string | null;
+        lastCommandFailureReason: string | null;
+        recoveryInFlight: boolean;
+        recoveryTracker?: {
+            key: string;
+            firstSeenAt: number;
+            autoSubmittedAt: number | null;
+            lastReportedFailureReason: string | null;
+            failureCount: number;
+        };
+    };
+};
+
 /** 仅供服务端诊断；压缩后的内容必须保存在管理员权限字段中。 */
 export function capturePrivateFeedbackReplay(
     match: PrivateReplayMatch,
     trigger?: PrivateFeedbackReplayTrigger,
+    observation?: PrivateFeedbackReplayObservation,
 ): { data?: string; error?: string; stateSnapshotPartial?: boolean } {
     try {
         const memory = process.memoryUsage();
@@ -56,6 +82,7 @@ export function capturePrivateFeedbackReplay(
             },
             state: match.state,
             ...(trigger ? { trigger } : {}),
+            ...(observation ? { observation: { capturedAt: new Date().toISOString(), ...observation } } : {}),
         }, (_key, value) => {
             if (typeof value === 'function' || typeof value === 'symbol' || value instanceof Map || value instanceof Set) {
                 stateSnapshotPartial = true;

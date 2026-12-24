@@ -277,6 +277,8 @@ export const FeedbackModal = ({
     const contentTextareaRef = useRef<HTMLTextAreaElement>(null);
     const pastedImageRef = useRef<string | null>(null);
     const draftPersistenceDisabledRef = useRef(false);
+    // 玩家填写正文可能超过采样窗口；保留打开时的故障线索，不被表单操作覆盖。
+    const [incidentClientContext] = useState(() => buildFeedbackClientContext());
     const portalRoot = useMemo(() => {
         if (typeof document === 'undefined') return null;
         return document.getElementById('modal-root') ?? document.body;
@@ -546,6 +548,10 @@ export const FeedbackModal = ({
                 playerId: runtimeContext?.playerId ?? currentGameFeedbackContext?.playerId ?? undefined,
                 gameId: (runtimeContext?.gameId ?? gameName) || undefined,
             });
+            clientContext.performance = incidentClientContext.performance ?? clientContext.performance;
+            clientContext.lastUserAction = incidentClientContext.lastUserAction ?? clientContext.lastUserAction;
+            clientContext.recentUserActions = incidentClientContext.recentUserActions ?? clientContext.recentUserActions;
+            clientContext.failedAsset = incidentClientContext.failedAsset ?? clientContext.failedAsset;
 
             // 冻结首次触发现场，再等待在线权威快照；异步期间对局可能已经推进。
             const diagnosticContext = attachState

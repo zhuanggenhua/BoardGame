@@ -60,7 +60,8 @@ export function projectStoredFeedbackErrorLocation(value) {
 export function projectFailedFeedbackAsset(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
     const { path, observedAt, responseStatus, timingResponseStartPresent, online, probeResult, probeStatus, probeRedirected } = value;
-    if (typeof path !== 'string' || path.length > 256 || !/^\/assets\/[A-Za-z0-9_.-]+\.css$/.test(path)
+    const publicAssetPath = /^\/assets\/(?:[A-Za-z0-9_.-]+\.(?:css|js)|i18n\/(?:[A-Za-z0-9_-]+\/)+[A-Za-z0-9_.-]+\.(?:webp|png|jpe?g|avif|gif|svg))$/;
+    if (typeof path !== 'string' || path.length > 256 || !publicAssetPath.test(path)
         || typeof observedAt !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(observedAt)
         || !Number.isFinite(Date.parse(observedAt))) return undefined;
     const timings = Object.fromEntries(
@@ -77,4 +78,25 @@ export function projectFailedFeedbackAsset(value) {
         ...(Number.isInteger(probeStatus) && probeStatus >= 100 && probeStatus <= 599 ? { probeStatus } : {}),
         ...(typeof probeRedirected === 'boolean' ? { probeRedirected } : {}),
     };
+}
+
+/** 长帧只允许对时数值和公开构建指纹，拒绝原始脚本URL/函数名。 */
+export function projectFeedbackLongAnimationFrames(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value) || typeof value.supported !== 'boolean') return undefined;
+    const numbers = (source, keys) => Object.fromEntries(keys
+        .filter(key => Number.isFinite(source[key]) && source[key] >= 0)
+        .map(key => [key, source[key]]));
+    const recent = Array.isArray(value.recent) ? value.recent.slice(-8).flatMap(frame => {
+        if (!frame || typeof frame !== 'object' || !Number.isFinite(frame.startTimeMs) || frame.startTimeMs < 0
+            || !Number.isFinite(frame.durationMs) || frame.durationMs < 0) return [];
+        const scripts = Array.isArray(frame.scripts) ? frame.scripts.slice(0, 3).flatMap(script => {
+            if (!script || typeof script !== 'object') return [];
+            const bundle = projectStoredFeedbackErrorLocation({ bundle: script.bundle, line: 0, column: 0 })?.bundle;
+            const timing = numbers(script, ['durationMs', 'executionStartMs']);
+            if (timing.durationMs === undefined) return [];
+            return [{ ...timing, ...(bundle ? { bundle, ...numbers(script, ['position']) } : {}) }];
+        }) : [];
+        return [{ ...numbers(frame, ['startTimeMs', 'durationMs', 'blockingDurationMs', 'renderStartMs', 'styleAndLayoutStartMs']), scripts }];
+    }) : [];
+    return { supported: value.supported, recent };
 }

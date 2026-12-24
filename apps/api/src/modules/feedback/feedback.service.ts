@@ -12,7 +12,7 @@ import {
     projectFeedbackReasonCode,
     projectFeedbackSnapshotText,
 } from '../../../../../src/lib/feedback/diagnosticPacket';
-import { projectFailedFeedbackAsset, projectFeedbackDiagnosticMetadata } from '../../../../../src/lib/feedback/diagnosticPacketProjectionPolicy.mjs';
+import { projectFailedFeedbackAsset, projectFeedbackDiagnosticMetadata, projectFeedbackLongAnimationFrames } from '../../../../../src/lib/feedback/diagnosticPacketProjectionPolicy.mjs';
 import { normalizeFeedbackOrigin, PUBLIC_AUTO_FEEDBACK_SOURCES } from '../../../../../src/lib/feedback/feedbackOrigin.mjs';
 import {
     Feedback,
@@ -22,7 +22,7 @@ import {
     FeedbackStatus,
 } from './feedback.schema';
 import { AttachPrivateReplayDto, CreateFeedbackDto, CreateSystemFeedbackDto, FeedbackFilterDto, QueryFeedbackDto, UpdateFeedbackStatusDto } from './dto';
-import { projectSafeErrorLocation, projectSafeStackLocation } from './errorLocation';
+import { projectSafeErrorLocation, projectSafeStackFrames, projectSafeStackLocation } from './errorLocation';
 import { ExternalGameRecord, type ExternalGameDocument } from '../ugc/schemas/external-game.schema';
 
 type FeedbackManagerScope = {
@@ -147,6 +147,7 @@ const projectFeedbackErrorContext = (value: unknown): Feedback['errorContext'] |
         ?? projectSafeStackLocation(raw.jsStack)
         ?? projectSafeStackLocation(raw.stack);
     const causeLocation = projectSafeErrorLocation(raw.causeSource, raw.causeLocation);
+    const frames = projectSafeStackFrames(raw);
     const result = {
         ...(source ? { source } : {}),
         ...(name ? { name } : {}),
@@ -154,6 +155,7 @@ const projectFeedbackErrorContext = (value: unknown): Feedback['errorContext'] |
         ...(causeLocation ? { causeLocation } : {}),
         ...(message ? { message } : {}),
         ...(location ? { location } : {}),
+        ...(frames.length > 0 ? { frames } : {}),
     };
     return Object.keys(result).length > 0 ? result : undefined;
 };
@@ -172,15 +174,24 @@ const projectFeedbackClientContext = (value: unknown): Feedback['clientContext']
     const performance = asRecord(raw.performance);
     const frame = asRecord(performance.frame);
     const longTasks = asRecord(performance.longTasks);
+    const longAnimationFrames = projectFeedbackLongAnimationFrames(performance.longAnimationFrames);
     const network = asRecord(performance.network);
     const projectedFrame = Object.fromEntries(
-        ['averageFps', 'minFps', 'averageFrameTimeMs', 'maxFrameTimeMs', 'bucketCount']
+        ['averageFps', 'minFps', 'averageFrameTimeMs', 'maxFrameTimeMs', 'bucketCount', 'sampleCount', 'p95FrameTimeMs']
             .flatMap((key) => safeContextNumber(frame[key]) !== undefined ? [[key, safeContextNumber(frame[key])]] : []),
     );
     const projectedLongTasks = Object.fromEntries(
         ['count', 'totalDurationMs', 'maxDurationMs']
             .flatMap((key) => safeContextNumber(longTasks[key]) !== undefined ? [[key, safeContextNumber(longTasks[key])]] : []),
     );
+    const longTaskSamples = Array.isArray(longTasks.recent)
+        ? longTasks.recent.slice(-8).flatMap(value => {
+            const sample = asRecord(value);
+            const startTimeMs = safeContextNumber(sample.startTimeMs);
+            const durationMs = safeContextNumber(sample.durationMs);
+            return startTimeMs !== undefined && durationMs !== undefined ? [{ startTimeMs, durationMs }] : [];
+        }) : [];
+    if (longTaskSamples.length > 0) projectedLongTasks.recent = longTaskSamples;
     const projectedNetwork = Object.fromEntries(
         ['connectionRttMs', 'effectiveType', 'downlinkMbps', 'requestCount', 'averageDurationMs', 'maxDurationMs', 'averageTtfbMs', 'invalidTtfbSampleCount']
             .flatMap((key) => {
@@ -193,8 +204,10 @@ const projectFeedbackClientContext = (value: unknown): Feedback['clientContext']
     const projectedPerformance = {
         ...(safeContextString(performance.capturedAt, 40) ? { capturedAt: safeContextString(performance.capturedAt, 40) } : {}),
         ...(safeContextNumber(performance.windowMs) !== undefined ? { windowMs: safeContextNumber(performance.windowMs) } : {}),
+        ...(safeContextNumber(performance.timeOriginMs) !== undefined ? { timeOriginMs: safeContextNumber(performance.timeOriginMs) } : {}),
         ...(Object.keys(projectedFrame).length > 0 ? { frame: projectedFrame } : {}),
         ...(Object.keys(projectedLongTasks).length > 0 ? { longTasks: projectedLongTasks } : {}),
+        ...(longAnimationFrames ? { longAnimationFrames } : {}),
         ...(Object.keys(projectedNetwork).length > 0 ? { network: projectedNetwork } : {}),
     };
     const viewport = asRecord(raw.viewport);
@@ -1683,17 +1696,22 @@ export class FeedbackService {
                 performance: {
                     capturedAt: '$clientContext.performance.capturedAt',
                     windowMs: '$clientContext.performance.windowMs',
+                    timeOriginMs: '$clientContext.performance.timeOriginMs',
+                    longAnimationFrames: '$clientContext.performance.longAnimationFrames',
                     frame: {
                         averageFps: '$clientContext.performance.frame.averageFps',
                         minFps: '$clientContext.performance.frame.minFps',
                         averageFrameTimeMs: '$clientContext.performance.frame.averageFrameTimeMs',
                         maxFrameTimeMs: '$clientContext.performance.frame.maxFrameTimeMs',
                         bucketCount: '$clientContext.performance.frame.bucketCount',
+                        sampleCount: '$clientContext.performance.frame.sampleCount',
+                        p95FrameTimeMs: '$clientContext.performance.frame.p95FrameTimeMs',
                     },
                     longTasks: {
                         count: '$clientContext.performance.longTasks.count',
                         totalDurationMs: '$clientContext.performance.longTasks.totalDurationMs',
                         maxDurationMs: '$clientContext.performance.longTasks.maxDurationMs',
+                        recent: '$clientContext.performance.longTasks.recent',
                     },
                     network: {
                         connectionRttMs: '$clientContext.performance.network.connectionRttMs',
@@ -1714,6 +1732,7 @@ export class FeedbackService {
                 causeLocation: '$errorContext.causeLocation',
                 message: '$errorContext.message',
                 location: '$errorContext.location',
+                frames: '$errorContext.frames',
             },
         };
     }

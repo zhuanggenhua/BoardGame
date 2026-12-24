@@ -2,10 +2,12 @@ import { expect, test } from '@playwright/test';
 import mongoose from 'mongoose';
 import { gunzipSync } from 'node:zlib';
 import { setChineseLocale } from '../helpers/common';
-import { cleanupDTMatch, readDiceThroneHarnessState, readyAndStartGame, selectCharacter, setupOnlineMatch, waitForGameBoard } from '../helpers/dicethrone';
+import { cleanupDTMatch, dispatchDiceThroneCommand, readDiceThroneHarnessState, readyAndStartGame, selectCharacter, setupOnlineMatch, waitForGameBoard } from '../helpers/dicethrone';
 import { injectMatchState } from '../helpers/state-injection';
 
-test('在线双人手动与首次自动反馈都保存触发瞬间权威现场', async ({ browser, baseURL }) => {
+test.use({ trace: 'off', video: 'off' });
+
+test('在线双人手动与首次自动反馈分别保存原命令边界及报告时权威现场', async ({ browser, baseURL }) => {
     test.setTimeout(240_000);
     const uri = process.env.FEEDBACK_CAPTURE_E2E_MONGO_URI;
     if (!uri || uri !== process.env.MONGO_URI || !uri.includes('/feedback_capture_e2e')) throw new Error('必须使用本轮隔离测试数据库');
@@ -19,6 +21,12 @@ test('在线双人手动与首次自动反馈都保存触发瞬间权威现场',
         await readyAndStartGame(match.hostPage, match.guestPage);
         await Promise.all([waitForGameBoard(match.hostPage), waitForGameBoard(match.guestPage)]);
         const page = match.hostPage;
+        // 独立采集验收：注入一次有界主线程阻塞，由真实浏览器observer产生长帧数据。
+        await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => {
+            const end = performance.now() + 150;
+            while (performance.now() < end) { /* 测试故障注入，不进入游戏实现。 */ }
+            requestAnimationFrame(() => resolve());
+        })));
         await page.getByTestId('fab-menu').locator('button').first().click();
         await page.locator('[data-fab-id="feedback"]').click();
         const modal = page.getByTestId('feedback-modal');
@@ -75,6 +83,14 @@ test('在线双人手动与首次自动反馈都保存触发瞬间权威现场',
         expect(archive.state.core.players['1'].hand).toBeDefined();
         expect(archive.randomSeed).toBeTruthy();
         expect(typeof archive.randomCursor).toBe('number');
+        const longFramesSupported = await page.evaluate(() => PerformanceObserver.supportedEntryTypes.includes('long-animation-frame'));
+        expect(stored.clientContext.performance.longAnimationFrames.supported).toBe(longFramesSupported);
+        if (longFramesSupported) {
+            expect(stored.clientContext.performance.longAnimationFrames.recent.some((entry: { durationMs: number }) => entry.durationMs >= 50)).toBe(true);
+        }
+        expect(archive.observation.state.sys.phase).toBe(before.sys.phase);
+        expect(archive.observation.runtime.seatControllers).toMatchObject({ '0': { type: 'human' }, '1': { type: 'human' } });
+        expect(archive.observation.runtime.connectedPlayers['0']).toBeGreaterThan(0);
         const publicDetail = await page.request.get(`/admin-api/feedback/${_id}`);
         expect(publicDetail.status()).toBe(404);
         expect(await publicDetail.text()).not.toContain(stored.privateReplay);
@@ -122,9 +138,11 @@ test('在线双人手动与首次自动反馈都保存触发瞬间权威现场',
         });
         const autoResponsePromise = page.waitForResponse(r => new URL(r.url()).pathname === '/feedback' && r.request().method() === 'POST');
         await page.evaluate(() => {
+            const error = new Error('feedback-first-trigger-e2e');
+            error.stack = 'Error: feedback-first-trigger-e2e\n at attack (https://easyboardgame.top/assets/Board-AbCd1234.js:12:345)\n at render (https://easyboardgame.top/assets/index-EfGh5678.js:4:56)';
             window.dispatchEvent(new ErrorEvent('error', {
                 message: 'feedback-first-trigger-e2e',
-                error: new Error('feedback-first-trigger-e2e'),
+                error,
             }));
         });
         try {
@@ -169,10 +187,15 @@ test('在线双人手动与首次自动反馈都保存触发瞬间权威现场',
             return typeof autoStored?.privateReplay === 'string';
         }, { timeout: 30_000 }).toBe(true);
         expect(autoStored.reporterType).toBe('system');
-        expect(autoStored.errorContext?.message).toBe('feedback-first-trigger-e2e');
+        expect(autoStored.errorContext).toMatchObject({ name: 'Error', frames: [
+            { bundle: 'AbCd1234', line: 12, column: 345 }, { bundle: 'EfGh5678', line: 4, column: 56 },
+        ] });
+        expect(autoStored.errorContext?.message).toBeUndefined();
         const autoArchive = JSON.parse(gunzipSync(Buffer.from(autoStored.privateReplay, 'base64')).toString());
         expect(autoArchive.matchId).toBe(match.matchId);
-        expect(autoArchive.state.sys.phase).toBe(autoBefore.sys.phase);
+        expect(autoArchive.observation.state.sys.phase).toBe(autoBefore.sys.phase);
+        expect(autoArchive.observation.stateId).toBe(autoDiagnostic.correlation?.stateId);
+        expect(autoArchive.trigger).toMatchObject({ commandType: 'ADVANCE_PHASE', stateAfter: expect.any(Object) });
         expect(autoArchive.state.core.players['0'].hand).toBeDefined();
         expect(autoArchive.randomSeed).toBeTruthy();
         expect(typeof autoArchive.randomCursor).toBe('number');

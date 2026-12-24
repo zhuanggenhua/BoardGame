@@ -303,6 +303,10 @@ function isKnownDiceBoxThirdPartyRenderNoise(payload: ClientAutoReportPayload): 
         && normalizedStack.includes('dice-box-threejs');
 }
 
+const getFailedCssAssetPath = (message: string): string | undefined => (
+    /Unable to preload CSS for (\/assets\/[A-Za-z0-9_.-]+\.css)\b/.exec(message)?.[1]
+);
+
 function shouldSkipClientAutoReport(payload: ClientAutoReportPayload): boolean {
     const normalizedMessage = payload.errorMessage.trim();
     const normalizedName = payload.errorName.trim();
@@ -315,7 +319,8 @@ function shouldSkipClientAutoReport(payload: ClientAutoReportPayload): boolean {
     if (isResizeObserverLoopNoise(payload)) {
         return true;
     }
-    if (isStaleChunkError(new Error(normalizedMessage || normalizedName))) {
+    // CSS恢复也需要保留原有资源失败诊断；不能被新增的stale分类提前吞掉。
+    if (isStaleChunkError(new Error(normalizedMessage || normalizedName)) && !getFailedCssAssetPath(normalizedMessage)) {
         return true;
     }
     if (isCapacitorPluginNotImplementedNoise(payload)) {
@@ -387,7 +392,7 @@ export async function reportClientAutoFeedbackOnce(signature: string, payload: C
     const playerId = payload.playerId ?? gameFeedbackContext?.playerId ?? undefined;
     const clientContext = buildFeedbackClientContext({ mode, matchId, playerId, gameId });
     if (payload.boardPlayers) clientContext.boardPlayers = payload.boardPlayers;
-    const assetPath = /Unable to preload CSS for (\/assets\/[A-Za-z0-9_.-]+\.css)\b/.exec(payload.errorMessage)?.[1];
+    const assetPath = getFailedCssAssetPath(payload.errorMessage);
     if (assetPath) {
         let entry: PerformanceResourceTiming | undefined;
         try {

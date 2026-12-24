@@ -7,6 +7,12 @@ export function findPublicErrorSource(stack: string | undefined): string | undef
     return stack?.match(STACK_SOURCE)?.[1];
 }
 
+/** 有限公开调用链；不返回函数名、原始消息或URL查询参数。 */
+export function findPublicErrorSources(stack: string): string[] {
+    const sources = [...stack.slice(0, 16_000).matchAll(new RegExp(STACK_SOURCE.source, 'gm'))];
+    return [...new Set(sources.map(match => match[1]))].slice(0, 8);
+}
+
 export function parsePublicErrorSource(source: string): { bundle: string; line: number; column: number } | undefined {
     const match = EXACT_SOURCE.exec(source);
     return match ? { bundle: match[1], line: Number(match[2]), column: Number(match[3]) } : undefined;

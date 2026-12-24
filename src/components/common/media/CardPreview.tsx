@@ -11,6 +11,7 @@ import {
 } from '../../../core';
 import { getOptimizedImageUrls, getLocalizedAssetPath } from '../../../core/AssetLoader';
 import { OptimizedImage } from './OptimizedImage';
+import { recordFeedbackResourceFailure } from '../../../lib/feedback/resourceFailureDiagnostics';
 import { type SpriteAtlasConfig, type SpriteAtlasFrameConfig, computeSpriteAspectRatio, computeSpriteImgStyle, computeSpriteStyle } from '../../../engine/primitives/spriteAtlas';
 import {
     registerCardAtlasSource,
@@ -241,6 +242,7 @@ function loadAtlasCandidateUrls({
 
         img.onerror = () => {
             if (shouldIgnore()) return;
+            recordFeedbackResourceFailure(url);
             if (timerIds.has(timeoutId)) {
                 window.clearTimeout(timeoutId);
                 timerIds.delete(timeoutId);

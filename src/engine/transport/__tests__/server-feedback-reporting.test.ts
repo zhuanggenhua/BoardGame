@@ -112,6 +112,8 @@ describe('GameTransportServer（command feedback reporting）', () => {
             'cred-0',
             { expectedStateID: 0 },
         );
+        // 报告的阻塞可能发生在之后的自动推进/另一命令，不能只保存旧命令0→1。
+        await socket.clientEmit('command', 'match-first-trigger-replay', 'PLAYER_ACTION', {}, 'cred-0', { expectedStateID: 1 });
 
         const ack = vi.fn();
         await socket.clientEmit('feedback:capture', 'match-first-trigger-replay', {
@@ -151,6 +153,19 @@ describe('GameTransportServer（command feedback reporting）', () => {
             },
         });
         expect(replay.state).toEqual(expect.objectContaining({ core: { currentPlayer: '0' } }));
+        expect(replay.observation).toMatchObject({
+            stateId: 2,
+            state: { sys: { revision: 2 } },
+            runtime: {
+                seatControllers: { '0': { type: 'human' } },
+                connectedPlayers: { '0': 1 },
+                executing: false,
+                queueLength: 0,
+                recoveryInFlight: false,
+            },
+        });
+        expect(JSON.stringify(replay.observation.runtime)).not.toContain('cred-0');
+        expect(JSON.stringify(replay.observation.runtime)).not.toContain('socket-first-trigger-replay');
     });
 
     it('线上形状：同一 AI 座位的旧卡牌命令与 watchdog 失败共用预算，达到预算后不再进入领域管线', async () => {

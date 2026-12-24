@@ -1,4 +1,6 @@
 import type { FeedbackPerformanceContext } from './feedbackPayload';
+import { parsePublicErrorSource } from '../../shared/publicErrorLocation';
+import { projectFeedbackLongAnimationFrames, type FeedbackLongAnimationFrameDiagnostics } from './diagnosticPacketProjectionPolicy.mjs';
 
 const PERFORMANCE_WINDOW_MS = 30_000;
 const MAX_RECENT_REQUESTS = 8;
@@ -19,6 +21,14 @@ type PerformanceState = {
     frameSamples: FrameSample[];
     longTaskSamples: LongTaskSample[];
     longTaskObserver?: PerformanceObserver;
+    longAnimationFrames: FeedbackLongAnimationFrameDiagnostics;
+};
+
+type LongAnimationFrameEntry = PerformanceEntry & {
+    blockingDuration?: number;
+    renderStart?: number;
+    styleAndLayoutStart?: number;
+    scripts?: Array<{ duration: number; executionStart?: number; sourceURL?: string; sourceCharPosition?: number }>;
 };
 
 type PerformanceWindow = Window & {
@@ -55,7 +65,8 @@ function trimSamples(state: PerformanceState, now: number) {
     state.frameSamples = state.frameSamples
         .filter((sample) => sample.at >= cutoff)
         .slice(-MAX_FRAME_SAMPLES);
-    state.longTaskSamples = state.longTaskSamples.filter((sample) => sample.at >= cutoff);
+    state.longTaskSamples = state.longTaskSamples.filter((sample) => sample.at + sample.durationMs >= cutoff);
+    state.longAnimationFrames.recent = state.longAnimationFrames.recent.filter(frame => frame.startTimeMs + frame.durationMs >= cutoff);
 }
 
 function scheduleFrame(state: PerformanceState) {
@@ -64,13 +75,14 @@ function scheduleFrame(state: PerformanceState) {
 
     host.requestAnimationFrame((timestamp) => {
         const frameAt = Number.isFinite(timestamp) ? timestamp : getNow();
-        if (state.lastFrameAt !== undefined) {
+        const isVisible = typeof document === 'undefined' || document.visibilityState !== 'hidden';
+        if (isVisible && state.lastFrameAt !== undefined) {
             const frameTimeMs = frameAt - state.lastFrameAt;
-            if (frameTimeMs > 0 && frameTimeMs < 10_000) {
+            if (frameTimeMs > 0 && Number.isFinite(frameTimeMs)) {
                 state.frameSamples.push({ at: frameAt, frameTimeMs });
             }
         }
-        state.lastFrameAt = frameAt;
+        state.lastFrameAt = isVisible ? frameAt : undefined;
         trimSamples(state, frameAt);
         scheduleFrame(state);
     });
@@ -83,6 +95,24 @@ function installLongTaskObserver(state: PerformanceState) {
         const observer = new PerformanceObserver((list) => {
             const now = getNow();
             for (const entry of list.getEntries()) {
+                if (entry.entryType === 'long-animation-frame') {
+                    const frame = entry as LongAnimationFrameEntry;
+                    const projected = projectFeedbackLongAnimationFrames({ supported: true, recent: [{
+                        startTimeMs: frame.startTime,
+                        durationMs: frame.duration,
+                        blockingDurationMs: frame.blockingDuration,
+                        renderStartMs: frame.renderStart,
+                        styleAndLayoutStartMs: frame.styleAndLayoutStart,
+                        scripts: [...(frame.scripts ?? [])].sort((a, b) => b.duration - a.duration).slice(0, 3).map(script => ({
+                            durationMs: script.duration,
+                            executionStartMs: script.executionStart,
+                            bundle: typeof script.sourceURL === 'string' ? parsePublicErrorSource(`${script.sourceURL}:0:0`)?.bundle : undefined,
+                            position: script.sourceCharPosition,
+                        })),
+                    }] });
+                    if (projected) state.longAnimationFrames.recent = [...state.longAnimationFrames.recent, ...projected.recent].slice(-8);
+                    continue;
+                }
                 const durationMs = positive(entry.duration);
                 if (durationMs === undefined) continue;
                 state.longTaskSamples.push({
@@ -94,6 +124,10 @@ function installLongTaskObserver(state: PerformanceState) {
         });
         observer.observe({ type: 'longtask', buffered: true });
         state.longTaskObserver = observer;
+        if (PerformanceObserver.supportedEntryTypes?.includes('long-animation-frame')) {
+            observer.observe({ type: 'long-animation-frame', buffered: true });
+            state.longAnimationFrames.supported = true;
+        }
     } catch {
         // longtask is optional and unsupported in some browsers.
     }
@@ -108,9 +142,12 @@ export function installPerformanceDiagnostics() {
     const state: PerformanceState = {
         frameSamples: [],
         longTaskSamples: [],
+        longAnimationFrames: { supported: false, recent: [] },
     };
     host.__BG_PERFORMANCE_DIAGNOSTICS_INSTALLED__ = true;
     host.__BG_PERFORMANCE_DIAGNOSTICS_STATE__ = state;
+    // 后台暂停不代表前台阻塞；只重置帧边界，保留故障前的有限样本。
+    document.addEventListener('visibilitychange', () => { state.lastFrameAt = undefined; });
     installLongTaskObserver(state);
     scheduleFrame(state);
 }
@@ -125,6 +162,7 @@ function getFrameDiagnostics(state: PerformanceState): FeedbackPerformanceContex
     }
     const frameTimes = state.frameSamples.map((sample) => sample.frameTimeMs);
     const averageFrameTimeMs = frameTimes.reduce((sum, value) => sum + value, 0) / frameTimes.length;
+    const sortedFrameTimes = [...frameTimes].sort((a, b) => a - b);
 
     return {
         averageFps: round(1_000 / averageFrameTimeMs),
@@ -132,6 +170,8 @@ function getFrameDiagnostics(state: PerformanceState): FeedbackPerformanceContex
         averageFrameTimeMs: round(averageFrameTimeMs),
         maxFrameTimeMs: round(Math.max(...frameTimes)),
         bucketCount: buckets.size,
+        sampleCount: frameTimes.length,
+        p95FrameTimeMs: round(sortedFrameTimes[Math.ceil(sortedFrameTimes.length * 0.95) - 1]),
     };
 }
 
@@ -142,6 +182,10 @@ function getLongTaskDiagnostics(state: PerformanceState): FeedbackPerformanceCon
         count: durations.length,
         totalDurationMs: round(durations.reduce((sum, value) => sum + value, 0)) ?? 0,
         maxDurationMs: round(Math.max(...durations)),
+        recent: state.longTaskSamples.slice(-8).map(sample => ({
+            startTimeMs: round(sample.at)!,
+            durationMs: round(sample.durationMs)!,
+        })),
     };
 }
 
@@ -217,8 +261,10 @@ export function getPerformanceDiagnostics(): FeedbackPerformanceContext | undefi
     return {
         capturedAt: new Date().toISOString(),
         windowMs: PERFORMANCE_WINDOW_MS,
+        timeOriginMs: Number.isFinite(performance.timeOrigin) ? performance.timeOrigin : undefined,
         frame: getFrameDiagnostics(state),
         longTasks: getLongTaskDiagnostics(state),
+        longAnimationFrames: structuredClone(state.longAnimationFrames),
         network: getNetworkDiagnostics(now),
     };
 }

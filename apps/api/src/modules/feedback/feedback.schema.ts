@@ -59,17 +59,22 @@ export interface FeedbackClientContext {
 export interface FeedbackPerformanceContext {
     capturedAt: string;
     windowMs: number;
+    timeOriginMs?: number;
+    longAnimationFrames?: import('../../../../../src/lib/feedback/diagnosticPacketProjectionPolicy.mjs').FeedbackLongAnimationFrameDiagnostics;
     frame?: {
         averageFps?: number;
         minFps?: number;
         averageFrameTimeMs?: number;
         maxFrameTimeMs?: number;
         bucketCount?: number;
+        sampleCount?: number;
+        p95FrameTimeMs?: number;
     };
     longTasks?: {
         count: number;
         totalDurationMs: number;
         maxDurationMs?: number;
+        recent?: Array<{ startTimeMs: number; durationMs: number }>;
     };
     network?: {
         connectionRttMs?: number;
@@ -91,6 +96,7 @@ export interface FeedbackPerformanceContext {
 }
 
 export interface FeedbackErrorContext {
+    frames?: Array<{ bundle: string; line: number; column: number }>;
     causeName?: string;
     causeLocation?: { bundle: string; line: number; column: number };
     location?: { bundle: string; line: number; column: number };

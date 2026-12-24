@@ -10,6 +10,7 @@
 
 import type { GameAssets, SpriteAtlasDefinition, CriticalImageResolverResult } from './types';
 import { resolveCriticalImages } from './CriticalImageResolverRegistry';
+import { recordFeedbackResourceFailure } from '../lib/feedback/resourceFailureDiagnostics';
 
 // ============================================================================
 // 资源路径常量
@@ -1140,6 +1141,7 @@ async function preloadImage(src: string): Promise<void> {
             resolve();
         };
         img.onerror = () => {
+            recordFeedbackResourceFailure(src);
             console.warn(`[AssetLoader] 图片加载失败: ${src}`);
             resolve(); // 不阻塞其他资源加载
         };
@@ -1230,6 +1232,7 @@ async function preloadImageWithResult(src: string, timeoutMs?: number): Promise<
         };
         img.onerror = () => {
             if (timer) clearTimeout(timer);
+            recordFeedbackResourceFailure(src);
             console.debug(`[AssetLoader] 图片加载失败（将尝试备选格式）: ${src}`);
             finish('failed');
         };

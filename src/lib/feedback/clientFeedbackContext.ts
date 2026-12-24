@@ -7,6 +7,7 @@ import type {
 } from './feedbackPayload';
 import { resolveRuntimeBuildInfo } from './runtimeBuildInfo';
 import { getPerformanceDiagnostics, installPerformanceDiagnostics } from './performanceDiagnostics';
+import { getResourceFailureDiagnostics, installResourceFailureDiagnostics } from './resourceFailureDiagnostics';
 
 type FeedbackWindow = Window & {
     __BG_CLIENT_DIAGNOSTIC_CAPTURE_INSTALLED__?: boolean;
@@ -183,6 +184,7 @@ export function installClientDiagnosticCapture() {
     const host = getHost();
     if (!host) return;
     installPerformanceDiagnostics();
+    installResourceFailureDiagnostics();
     if (host.__BG_CLIENT_DIAGNOSTIC_CAPTURE_INSTALLED__) return;
     host.__BG_CLIENT_DIAGNOSTIC_CAPTURE_INSTALLED__ = true;
 
@@ -208,7 +210,7 @@ export function installClientDiagnosticCapture() {
 
 export function getClientDiagnosticContext(): Pick<
     FeedbackClientContext,
-    'activeElement' | 'lastUserAction' | 'recentUserActions' | 'lastRouteChange' | 'recentRouteChanges' | 'pageFlags' | 'performance'
+    'activeElement' | 'lastUserAction' | 'recentUserActions' | 'lastRouteChange' | 'recentRouteChanges' | 'pageFlags' | 'performance' | 'failedAsset'
 > {
     const host = getHost();
     if (!host || typeof document === 'undefined') {
@@ -223,6 +225,7 @@ export function getClientDiagnosticContext(): Pick<
         recentRouteChanges: host.__BG_RECENT_ROUTE_CHANGES__,
         pageFlags: buildPageFlags(),
         performance: getPerformanceDiagnostics(),
+        failedAsset: getResourceFailureDiagnostics(),
     };
 }
 
