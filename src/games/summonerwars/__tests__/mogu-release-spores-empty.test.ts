@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createInitialSystemState, executePipeline } from '../../../engine/pipeline';
 import { createInteractionSystem } from '../../../engine/systems/InteractionSystem';
 import { createSimpleChoiceSystem } from '../../../engine/systems/SimpleChoiceSystem';
+import { getCurrentInteractionSummary } from '../../../engine/testing/interactionTestFacade';
 import type { RandomFn } from '../../../engine/types';
 import { SummonerWarsDomain } from '../domain';
 import { buildSummonerWarsAiLegalActions } from '../ai';
@@ -51,7 +52,7 @@ describe('释放菌袍允许零张结算', () => {
       type: SW_COMMANDS.REQUEST_EVENT_INTERACTION, playerId: '0', payload: { cardId: card.id }, timestamp: 1000,
     }, random, ['0', '1']);
     expect(result.success, JSON.stringify(result.error)).toBe(true);
-    expect(result.state.sys.interaction.current).toBeUndefined();
+    expect(getCurrentInteractionSummary(result.state).id).toBeUndefined();
     expect(result.state.core.players['0'].hand).toHaveLength(0);
     expect(result.state.core.players['0'].discard.map(card => card.id)).toEqual([...discardBefore, card.id]);
     expect(result.state.core.players['0'].magic).toBe(magicBefore);

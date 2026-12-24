@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialSystemState, executePipeline } from '../../../engine/pipeline';
-import { createInteractionSystem, INTERACTION_COMMANDS } from '../../../engine/systems/InteractionSystem';
+import { createInteractionSystem } from '../../../engine/systems/InteractionSystem';
 import { createSimpleChoiceSystem } from '../../../engine/systems/SimpleChoiceSystem';
+import { cancelPrompt, getCurrentInteractionSummary } from '../../../engine/testing/interactionTestFacade';
 import type { MatchState, RandomFn } from '../../../engine/types';
 import { SummonerWarsDomain } from '../domain';
 import { createSummonerWarsInteractionSystem } from '../domain/systems';
@@ -65,7 +66,7 @@ describe('命令即时结算', () => {
     expect(end.success).toBe(false);
     const finished = respond(state, 'skip');
     expect(finished.core.board[source.row][source.col].unit).toBeUndefined();
-    expect(finished.sys.interaction.current).toBeUndefined();
+    expect(getCurrentInteractionSummary(finished).id).toBeUndefined();
     expect(finished.core.board[4][2].unit?.boosts).toBe(1);
     expect(finished.core.players['0'].discard.some(card => card.id === initial.core.board[source.row][source.col].unit!.card.id)).toBe(true);
   });
@@ -73,7 +74,7 @@ describe('命令即时结算', () => {
   it('没有合法攻击目标时立即消灭，不留下空选择', () => {
     const state = play(fixture('isolated'));
     expect(state.core.board[source.row][source.col].unit).toBeUndefined();
-    expect(state.sys.interaction.current).toBeUndefined();
+    expect(getCurrentInteractionSummary(state).id).toBeUndefined();
   });
 
   it('完成普通攻击后消灭目标', () => {
@@ -99,9 +100,11 @@ describe('命令即时结算', () => {
     state = respond(state, getPromptOptionIdForTargetPosition(state, 'mogu_command_attack', target)!);
     expect(getPromptSwType(state)).toBe('shouren_encourage');
     expect(state.core.board[source.row][source.col].unit).toBeDefined();
-    const cancelled = executePipeline({ domain: SummonerWarsDomain, systems }, state, { type: INTERACTION_COMMANDS.CANCEL, playerId: '0', payload: { interactionId: state.sys.interaction.current!.id } }, random, ['0', '1']);
+    const cancelled = executePipeline(
+      { domain: SummonerWarsDomain, systems }, state, cancelPrompt(state, { playerId: '0' }), random, ['0', '1'],
+    );
     expect(cancelled.success).toBe(false);
-    expect(cancelled.state.sys.interaction.current).toBeDefined();
+    expect(getPromptSwType(cancelled.state)).toBe('shouren_encourage');
     state = respond(state, 'keep');
     expect(state.core.pendingAttackRoll).toBeUndefined();
     expect(state.core.board[source.row][source.col].unit).toBeUndefined();

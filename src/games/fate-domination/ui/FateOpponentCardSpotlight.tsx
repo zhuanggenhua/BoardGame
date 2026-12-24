@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useCardSpotlightQueue } from '../../../components/game/framework';
 import { getEventStreamEntries } from '../../../engine/systems/EventStreamSystem';
 import type { EventStreamEntry, MatchState } from '../../../engine/types';
@@ -22,6 +23,7 @@ export function FateOpponentCardSpotlight({
     core: FateDominationCore;
     viewerId: string | null;
 }) {
+    const { t } = useTranslation('game-fate-domination');
     const entries = getEventStreamEntries(state);
     const extractCard = useCallback((event: EventStreamEntry['event']) => {
         const payload = event.payload as { playerId?: string; cardIds?: string[]; publicCards?: FatePublicCardSnapshot[]; skillId?: string };
@@ -86,7 +88,7 @@ export function FateOpponentCardSpotlight({
                 {current.cardData.cards.map(card => <div key={card.id} className="w-[16vw] drop-shadow-2xl">
                     <CardPreview previewRef={fateCardPreview(card.assetPath)} title={card.name} style={{ width: '100%' }} />
                 </div>)}
-                <button type="button" aria-label="关闭卡牌特写" title="关闭卡牌特写"
+                <button type="button" aria-label={t('ui.board.closeOpponentCardSpotlight')} title={t('ui.board.closeOpponentCardSpotlight')}
                     className="absolute -right-3 -top-3 z-10 flex h-11 w-11 items-center justify-center rounded-full border border-white/65 bg-slate-950/90 text-xl font-bold text-white shadow-lg"
                     onClick={acknowledge}>×</button>
             </motion.div>

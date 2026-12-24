@@ -169,6 +169,7 @@
       "confirmZeroAttacks": "Play 0 cards",
       "selectTwoAttacks": "Choose two attack cards",
       "selectTwoOrThreeAttacks": "Choose two attack cards, with one optional extra",
+      "closeOpponentCardSpotlight": "Close card spotlight",
       "selectCopyTarget": "Choose a card to copy",
       "waitForPlayer": "Waiting for {{name}} to act",
       "turnActions": "Turn actions",
