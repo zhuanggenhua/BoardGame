@@ -301,10 +301,14 @@ describe('TransportFeedbackReporter', () => {
             aiDecisionPreview: { commandType: 'SELECT_REGION', candidateCount: 2 },
             gameStateSummary: {
                 turnPhase: 'march',
-                factionSelection: { pendingPlayerIds: ['0', '1'] },
                 pendingScenarioCharacterChoiceCount: 1,
                 pendingScenarioCharacterOptionCount: 3,
             },
+        });
+        expect(packet.snapshots.at.gameStateSummary.factionSelection).toEqual({
+            active: true,
+            pendingCount: 2,
+            selectedCount: 1,
         });
         expect(JSON.stringify(packet)).not.toContain(secret);
         expect(JSON.stringify(packet)).not.toContain('phase:select-region|choice:2');
