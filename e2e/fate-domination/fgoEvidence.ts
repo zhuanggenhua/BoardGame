@@ -10,8 +10,9 @@ const contractPath = path.resolve('e2e/fate-domination/fgo-capture-contract.json
 const sha256 = (data: Buffer) => createHash('sha256').update(data).digest('hex');
 
 export async function fgoEvidenceSnapshot(page: Page, read: () => Promise<{ core: FateDominationCore }>) {
+  const action = page.getByTestId('fate-domination-primary-action');
   const visible = {
-    actionEnabled: await page.getByTestId('fate-domination-primary-action').isEnabled(),
+    actionEnabled: await action.count() > 0 && await action.isEnabled(),
     battleVisible: await page.getByTestId('fate-fgo-battle').isVisible(),
     nobleVisible: await page.getByTestId('fate-fgo-noble').isVisible(),
   };
@@ -25,7 +26,7 @@ export async function writeFgoEvidence(page: Page, info: TestInfo, data: {
   before: Awaited<ReturnType<typeof fgoEvidenceSnapshot>>;
   after: Awaited<ReturnType<typeof fgoEvidenceSnapshot>>;
   assertions: Array<{ name: string; actual: unknown; expected: unknown }>;
-  screenshots: Array<{ file: string; id: string; change: 'animation-phase' | 'interaction-mode' }>;
+  screenshots: Array<{ file: string; id: string; change: 'animation-phase' | 'interaction-mode' | 'error' }>;
 }) {
   for (const assertion of data.assertions) {
     if (!isDeepStrictEqual(assertion.actual, assertion.expected)) throw new Error(`证据断言失败：${assertion.name}`);

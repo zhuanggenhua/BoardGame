@@ -45,6 +45,7 @@ import { useTouchInspectGesture } from '../../hooks/ui/useTouchInspectGesture';
 import { useEndgame } from '../../hooks/game/useEndgame';
 import { useGameMode } from '../../contexts/GameModeContext';
 import { HiddenEnchantmentControls } from './ui/HiddenEnchantmentControls';
+import { mageWarsKeywordExplanations } from './ui/keywordExplanations';
 import { useToast } from '../../contexts/ToastContext';
 import { UndoProvider } from '../../contexts/UndoContext';
 import { useTutorial, useTutorialBridge } from '../../contexts/TutorialContext';
@@ -5755,7 +5756,7 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
             >
                 <ZoomPanViewport
                     initialScale={0.6}
-                    minScale={0.6}
+                    minScale={0.35}
                     maxScale={2.6}
                     baseScaleMode="cover"
                     panBoundsMode="free"
@@ -6145,19 +6146,26 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
                 revealCloseAfterPointerMove
             >
                 {magnifiedPreview ? (
+                    (() => {
+                    const spell = typeof magnifiedPreview.sourceCardId === 'number' && magnifiedPreview.sourceCardId > 0
+                        ? getMageWarsSpellCardFromConfig(magnifiedPreview.sourceCardId)
+                        : undefined;
+                    const keywordExplanations = mageWarsKeywordExplanations(spell);
+                    const hasKeywords = keywordExplanations.length > 0;
+                    return (
                     <div
-                        className="flex max-h-[calc(100vh-3rem)] max-w-[calc(100vw-7rem)] items-start overflow-visible"
+                        className="flex max-h-[calc(100vh-3rem)] max-w-[calc(100vw-3rem)] items-center gap-4 overflow-visible"
                         data-testid="mage-wars-card-magnify-content"
                         data-source-card-id={magnifiedPreview.sourceCardId}
                         data-mage-id={magnifiedPreview.mageId}
                         data-mage-preview-kind={magnifiedPreview.previewKind}
                     >
                         <div
-                            className="relative max-h-[calc(100vh-3rem)] max-w-[calc(100vw-3rem)] overflow-visible"
+                            className="relative max-h-[calc(100vh-3rem)] max-w-[calc(100vw-3rem)] shrink-0 overflow-visible"
                             style={{
                                 aspectRatio: magnifiedPreview.aspectRatio,
                                 width: magnifiedPreview.aspectRatio >= 1
-                                    ? 'min(78vw, 72rem)'
+                                    ? (hasKeywords ? 'min(56vw, 60rem)' : 'min(78vw, 72rem)')
                                     : 'auto',
                                 height: magnifiedPreview.aspectRatio >= 1
                                     ? 'auto'
@@ -6172,14 +6180,24 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
                                 title={magnifiedPreview.title}
                                 alt={magnifiedPreview.title}
                             />
+                        </div>
+                        {(hasKeywords || magnifiedPreview.preparedSpell || (magnifiedPreview.attachments && magnifiedPreview.attachments.length > 0)) ? (
+                            <div className="flex max-h-[calc(100vh-3rem)] w-[min(27vw,22rem)] min-w-0 shrink-0 flex-col gap-3 overflow-y-auto pr-1">
+                            {hasKeywords && (
+                                <aside
+                                    className="max-h-[calc(100vh-6rem)] overflow-y-auto rounded-xl border border-amber-200/55 bg-stone-950 px-4 py-3 text-left text-sm leading-6 text-stone-100 shadow-2xl"
+                                    data-testid="mage-wars-card-magnify-keywords"
+                                    aria-label={t('ui.cardKeywordsTitle')}
+                                >
+                                    <div className="mb-2 font-black text-amber-200">{t('ui.cardKeywordsTitle')}</div>
+                                    {keywordExplanations.map((keyword) => (
+                                        <p key={keyword.id}><strong className="text-amber-100">{keyword.printedTerm ?? t(`ui.cardKeywords.${keyword.key}.term`)}</strong>：{t(`ui.cardKeywords.${keyword.key}.description`)}</p>
+                                    ))}
+                                </aside>
+                            )}
                             {(magnifiedPreview.preparedSpell || (magnifiedPreview.attachments && magnifiedPreview.attachments.length > 0)) ? (
                                 <div
-                                    className="absolute left-full top-0 ml-3 flex max-h-[calc(100vh-3rem)] flex-col gap-3 overflow-y-auto pr-1"
-                                    style={{
-                                        width: magnifiedPreview.aspectRatio >= 1
-                                            ? 'calc(min(78vw, 72rem) / 3)'
-                                            : `calc(min(88vh, calc(100vh - 3rem)) * ${magnifiedPreview.aspectRatio} / 3)`,
-                                    }}
+                                    className="flex w-full flex-col gap-3"
                                     data-testid="mage-wars-card-magnify-attachments"
                                     data-attachment-width-ratio="0.333"
                                 >
@@ -6260,8 +6278,11 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
                                     ))}
                                 </div>
                             ) : null}
-                        </div>
+                            </div>
+                        ) : null}
                     </div>
+                    );
+                    })()
                 ) : null}
             </MagnifyOverlay>
             <EndgameOverlay

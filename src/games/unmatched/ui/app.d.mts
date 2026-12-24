@@ -19,8 +19,7 @@ interface Callbacks {
     quitLanding?: () => void;
     reconnectActiveMatch?: (matchId: string) => void;
     openFeedback?: () => void;
-    togglePause?: () => void;
-    undo?: (action: 'REQUEST_UNDO' | 'CANCEL_UNDO' | 'APPROVE_UNDO' | 'REJECT_UNDO') => void;
+    openFriends?: () => void;
 }
 export function mountUnmatchedUi(root: HTMLElement, callbacks: Callbacks): {
     update(state: {
@@ -32,8 +31,6 @@ export function mountUnmatchedUi(root: HTMLElement, callbacks: Callbacks): {
         locale: string;
         playerNames?: string[] | null;
         paused?: boolean;
-        canPause?: boolean;
-        undoStatus?: 'canRequest' | 'isRequester' | 'canReview' | null;
     }): void;
     dispose(): void;
 };

@@ -68,12 +68,13 @@ export function createFgoBattleRuntime(
   const camera = new THREE.PerspectiveCamera(35, 1, 0.01, 2000);
   // 与参考工程保持同一相机坐标变换；朝向只在角色根节点调整。
   camera.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
-  const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+  const canvas = host.querySelector('canvas') as HTMLCanvasElement | null;
+  const renderer = new THREE.WebGLRenderer({ canvas: canvas ?? undefined, alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   renderer.setClearColor(0x000000, 0);
   renderer.setTransparentSort((a, b) => sourceTransparentSort(a, b, camera.position));
   renderer.domElement.style.cssText = 'display:block;width:100%;height:100%;opacity:0';
-  host.replaceChildren(renderer.domElement);
+  if (!canvas) host.appendChild(renderer.domElement);
 
   const actors: Actor[] = [];
   let frame = 0;
@@ -114,7 +115,8 @@ export function createFgoBattleRuntime(
       item.textures.forEach(texture => texture.dispose());
     }
     renderer.dispose();
-    renderer.domElement.remove();
+    // renderer.domElement 由 BattleMotion 的 React host 管理；不要手动 remove，
+    // 否则 React 卸载 portal 时会再次 removeChild 并让整局进入“游戏加载失败”。
   };
 
   const pose = (item: Actor, time: number, animation = item.animation, loop = false) => {

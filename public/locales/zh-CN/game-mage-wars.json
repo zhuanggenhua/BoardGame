@@ -131,7 +131,86 @@
     "opponentPublicView": "对手公开视角",
     "backToSelfView": "返回自己视角",
     "phaseProgressTitle": "回合流程",
-    "cardOriginalText": "卡牌原文"
+    "cardOriginalText": "卡牌原文",
+    "cardKeywordsTitle": "卡牌词条",
+    "cardKeywords": {
+      "swift": {
+        "term": "迅捷",
+        "description": "快速行动前最多可执行两次移动行动。与迟缓相互抵消。"
+      },
+      "flying": {
+        "term": "飞行",
+        "description": "移动时忽略墙体和非飞行生物的阻碍。没有远触的非飞行生物不能近战攻击它；它近战攻击地面目标时暂时失去飞行，仍受反击和反伤屏障影响。"
+      },
+      "elusive": {
+        "term": "遁逸",
+        "description": "移动时忽略敌方生物的阻碍；进行近战攻击时也可忽略敌方守卫。"
+      },
+      "zone-exclusive": {
+        "term": "区域独占",
+        "description": "每个区域同时只能有一个区域独占魔物。"
+      },
+      "regeneration": {
+        "term": "重生",
+        "description": "维持阶段移除相应点数的伤害。多个重生只取最高值，不叠加；有限生命对象不能被治疗。"
+      },
+      "slow": {
+        "term": "迟缓",
+        "description": "执行移动行动后立即结束行动阶段，不能再执行快速行动。与迅捷相互抵消。"
+      },
+      "charge": {
+        "term": "冲锋",
+        "description": "移动至少一个区域后立即进行的下一次近战攻击，按数值增加攻击骰。"
+      },
+      "pierce": {
+        "term": "穿刺",
+        "description": "本次攻击忽略目标等量护甲，护甲最低减至零。"
+      },
+      "unavoidable": {
+        "term": "无法回避",
+        "description": "此攻击不能使用防御进行回避。"
+      },
+      "frost-removal": {
+        "term": "除霜",
+        "description": "一种火焰攻击特性；具体效果见涉及该特性的卡牌或扩展规则。"
+      },
+      "incorporeal": {
+        "term": "虚体",
+        "description": "具有不羁、非活体和无法燃烧，且不能获得护甲。非以太攻击中，骰面只有1点伤害有效，2点伤害忽略，也不能对它施加效果或状态。"
+      },
+      "legendary": {
+        "term": "传奇",
+        "description": "同名的传奇对象不能同时存在；场上已有时不能再施放或从弃牌堆返回。"
+      },
+      "unbound": {
+        "term": "不羁",
+        "description": "某些限制性的法术、状态和效果无法影响它，且不能被束缚。"
+      },
+      "spellbinding": {
+        "term": "法术绑定",
+        "description": "绑定符合物品限制的法术，每回合可施放一次，仍须支付费用并遵守行动、范围和视线要求。施放后仍绑定；物品摧毁时绑定法术一同摧毁。更换方式以卡面为准。"
+      },
+      "quick-action": {
+        "term": "快速行动",
+        "description": "行动阶段中，生物可以先移动一次，再进行一次快速行动；也可以不移动直接进行快速行动。"
+      },
+      "full-action": {
+        "term": "完整行动",
+        "description": "生物不移动时可以进行一次完整行动；移动后不能再进行完整行动。"
+      },
+      "melee": {
+        "term": "近战",
+        "description": "近战攻击以同区域内的对象为目标；区域内有敌方守卫时须遵守守卫的目标限制。"
+      },
+      "ranged": {
+        "term": "远程",
+        "description": "远程攻击按攻击栏标注的射程和视线选择目标。"
+      },
+      "damage-type-modifier": {
+        "term": "伤害类型修正",
+        "description": "受到对应类型的攻击时，按此数值修正攻击骰数量及效果骰结果；同类修正可累加。例如霜冻−3使霜冻攻击少掷3颗攻击骰，效果骰结果也减3。攻击骰最低仍为1颗，免疫另行处理。"
+      }
+    }
   },
   "zonesPanel": {
     "title": "私有与附着区",
@@ -461,7 +540,7 @@
     "chooseSpell": "为{{objectName}}选择一张法术",
     "plannedShort": "{{objectName}}已准备{{spellName}}",
     "chooseSpawnPoint": "选择{{objectName}}进行部署",
-    "endDeploymentShort": "没有可部署的再生点，结束部署",
+    "endDeploymentShort": "当前没有已准备法术需要召唤；可以结束部署",
     "chooseSummonZone": "选择召唤区域",
     "chooseTarget": "选择法术目标",
     "paymentShort": "{{objectName}}支付 {{objectPay}}，法师支付 {{magePay}}",

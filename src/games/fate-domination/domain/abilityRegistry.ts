@@ -89,6 +89,8 @@ export type FateAbilityEffect =
     };
 
 export interface FateAbilityDefinition extends AbilityDef<FateAbilityEffect, FateAbilityTrigger> {
+  /** 已审定为零费、无目标的可选防护，数字版默认代为发动。 */
+  defaultAutoUse?: true;
   activationCost?: number;
   climaxOnly?: boolean;
   masterForm?: 'supervisor' | 'executor';
@@ -183,7 +185,7 @@ const knownDefinitions: Array<FateAbilityDefinition | undefined> = [
   buildDefinition('cardPreparation:action','action','power',[{type:'power-transform',selector:'terrain',target:'self',operation:'multiply',value:2}]),
   buildDefinition('cardPreparation:battle','battle','power',[{type:'battle-win-reward',victoryPoints:2}]),
   buildDefinition('cardSurveil','action','movement',[{type:'movement',mode:'effect',ignoreEngagement:true,nextOnly:true}]),
-  buildDefinition('cardluck','battle','protection',[{type:'direct-defeat-protection',scope:'round'}]),
+  { ...buildDefinition('cardluck','battle','protection',[{type:'direct-defeat-protection',scope:'round'}])!, defaultAutoUse: true },
   buildDefinition(FATE_SMALL_GRAIL_SOURCE, 'round-end', 'resource', [{ type: 'round-end-mana-if-all-face-down', amount: 1 }]),
   buildDefinition('m_ryuunosuke_s2', 'action', 'resource', [{ type: 'art-of-death' }]),
   buildDefinition('m_zouken_s3', 'action', 'power', [{ type: 'zouken-creator' }]),

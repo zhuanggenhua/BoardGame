@@ -10,7 +10,7 @@ import { FATE_BATTLE_LOCATION_ORDER } from './types';
 import type { FateDominationCommand, FateDominationCore, LocationId } from './types';
 import { canPlayAttack, movementFailureToError, resolveFateMovement } from './movement';
 import { canUseFateAbility } from './mechanics';
-import { resolveFatePlayerAbility } from './abilityRegistry';
+import { resolveFatePlayerAbility, resolveFateAbilityDefinition } from './abilityRegistry';
 import {resolveFateAttack,resolveFateAttackConfirmation,fateAttackManaCost,selectedFateAttackCost,hasLegalFateNormalPlay,canSelectFateAttack,hasAffordableFateFaceUpAttack,fateNormalAttackCount,fateNormalAttackRange,fateNormalSelectionIds} from './attackSelection';
 import { fateChariotTargets } from './chariotEvents';
 import { fateBattleOpponents } from './battleAwards';
@@ -38,6 +38,13 @@ export function validate(state: MatchState<FateDominationCore>, command: FateDom
     if (core.players[command.playerId].eliminated) return fail('playerEliminated');
 
     switch (command.type) {
+        case 'SET_AUTO_ABILITY': {
+            const payload=command.payload;
+            if (!payload || typeof payload.abilityId!=='string' || typeof payload.enabled!=='boolean'
+                || Object.keys(payload).some(key=>key!=='abilityId'&&key!=='enabled')) return fail('unknownAbility');
+            const definition=resolveFateAbilityDefinition(payload.abilityId);
+            return definition?.defaultAutoUse && definition.id===payload.abilityId ? ok() : fail('unknownAbility');
+        }
         case 'USE_RIN_GEM': {
             const error = validateFateRinGem(core, command);
             return error ? fail(error) : ok();

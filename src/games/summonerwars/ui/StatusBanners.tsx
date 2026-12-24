@@ -323,6 +323,7 @@ export const StatusBanners: React.FC<StatusBannersProps> = ({
         <span className="text-amber-200 text-sm font-bold">
           {abilityMode.abilityId === 'revive_undead' && abilityMode.step === 'selectCard' && t('statusBanners.ability.reviveUndead.selectCard')}
           {abilityMode.abilityId === 'revive_undead' && abilityMode.step === 'selectPosition' && t('statusBanners.ability.reviveUndead.selectPosition')}
+          {abilityMode.abilityId === 'mogu_command' && t('interaction.sw.moguCommandAttack')}
           {abilityMode.abilityId === 'life_drain' && t('statusBanners.ability.lifeDrain')}
           {abilityMode.abilityId === 'holy_arrow' && abilityMode.step === 'selectCards' && t('statusBanners.ability.holyArrow.selectCards')}
           {abilityMode.abilityId === 'healing' && abilityMode.step === 'selectCards' && t('statusBanners.ability.healing.selectCards')}
@@ -335,7 +336,10 @@ export const StatusBanners: React.FC<StatusBannersProps> = ({
           )}
           {abilityMode.abilityId === 'ancestral_bond' && t('statusBanners.ability.ancestralBond')}
           {abilityMode.abilityId === 'structure_shift' && t('statusBanners.ability.structureShift')}
-          {abilityMode.abilityId === 'ice_ram' && abilityMode.step === 'selectUnit' && t('statusBanners.ability.iceRamSelectTarget')}
+          {abilityMode.abilityId === 'mogu_command' && (
+          <GameButton onClick={onCancelAbility} variant="secondary" size="sm">{t('actions.moguCommandDecline')}</GameButton>
+        )}
+        {abilityMode.abilityId === 'ice_ram' && abilityMode.step === 'selectUnit' && t('statusBanners.ability.iceRamSelectTarget')}
           {abilityMode.abilityId === 'ice_ram' && abilityMode.step === 'selectPushDirection' && t('statusBanners.ability.iceRamSelectPush')}
           {abilityMode.abilityId === 'frost_axe' && (
             sourceUnitBoosts < 1
@@ -471,6 +475,7 @@ export const StatusBanners: React.FC<StatusBannersProps> = ({
         )}
         {![
           'blood_rune',
+          'mogu_command',
           'spirit_bond',
           'ancestral_bond',
           'structure_shift',

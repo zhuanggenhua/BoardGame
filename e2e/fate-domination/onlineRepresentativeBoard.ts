@@ -125,7 +125,14 @@ export async function openFateRepresentativeBoard(page: Page, context: BrowserCo
     const access = { playerId: '0', credentials };
     const read = async () => await getMatchState(matchId, undefined, access) as FateState;
     const initial = await read();
+    const locationCapacities = Object.values(initial.core.battlefield).map(location => [location.id, location.capacity] as const);
     prepare(initial);
+    for (const [id, capacity] of locationCapacities) {
+        const location = initial.core.battlefield[id];
+        if (capacity !== null && location.playerIds.length > capacity) {
+            throw new Error(`代表态超出${location.label}容量：${location.playerIds.length} > ${capacity}`);
+        }
+    }
     // 通用注入校验要求顺位字段，Fate 的正式顺位由 core 持有。
     Object.assign(initial.sys, { turnOrder: [...initial.core.turnOrder], currentPlayerIndex: initial.core.currentTurnIndex });
     await injectMatchState(matchId, initial, undefined, access);

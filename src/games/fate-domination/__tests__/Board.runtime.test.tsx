@@ -42,7 +42,8 @@ it('部署点位点击立即执行一次，不再提供待确认与取消控件'
     expect(screen.queryByRole('button',{name:'确认部署至魔术工房'})).toBeNull();
 });
 vi.mock('../../../contexts/RematchContext', () => ({ useRematch: () => ({ state: { votes: {}, ready: false, revision: 0 }, vote: vi.fn(), registerReset: vi.fn() }) }));
-vi.mock('../../../contexts/ToastContext', () => ({useToast: () => ({warning:vi.fn()})}));
+const toastSpies = vi.hoisted(() => ({ warning: vi.fn() }));
+vi.mock('../../../contexts/ToastContext', () => ({useToast: () => ({warning:toastSpies.warning})}));
 vi.mock('../../../lib/audio/useGameAudio', () => ({ useGameAudio: vi.fn(), playDeniedSound: vi.fn(), playSound: vi.fn() }));
 vi.mock('../../../contexts/UndoContext', () => ({ UndoProvider: ({ children }: {
         children: React.ReactNode;
@@ -441,6 +442,33 @@ it('进入令咒选择前关闭持久预览，不能覆盖新弹层', () => {
  expect(screen.getByRole('button',{name:/恢复魔力/})).toBeTruthy();
 });
 
+it('固定卡牌检视跨过对手行动与阶段切换，直到本人关闭', () => {
+ const G=preparedBoardState('pinned-preview-opponent-action', ['0','1','2']);G.core.phase='action';G.core.currentPlayerId='0';
+ const props={G,dispatch:vi.fn(),playerID:'0',isMultiplayer:true,matchData:[]};
+ const view=render(<FateDominationBoard {...(props as never)}/>);
+ fireEvent.contextMenu(screen.getByTestId('fate-domination-hand').querySelector('button')!);
+ expect(document.querySelector('.fd-runtime-inspection.is-pinned')).toBeTruthy();
+ const opponentAction=structuredClone(G);opponentAction.core.currentPlayerId='1';opponentAction.core.players['1'].hasPassedAction=true;
+ view.rerender(<FateDominationBoard {...({...props,G:opponentAction} as never)}/>);
+ expect(document.querySelector('.fd-runtime-inspection.is-pinned')).toBeTruthy();
+ const nextPhase=structuredClone(opponentAction);nextPhase.core.phase='battle';
+ view.rerender(<FateDominationBoard {...({...props,G:nextPhase} as never)}/>);
+ expect(document.querySelector('.fd-runtime-inspection.is-pinned')).toBeTruthy();
+ fireEvent.click(screen.getByTestId('fate-inspection-close'));
+ expect(document.querySelector('.fd-runtime-inspection.is-pinned')).toBeNull();
+});
+
+it('本人从未淘汰转为淘汰时显示本人观战提示', () => {
+ const G=preparedBoardState('self-elimination-notice',['0','1','2']);
+ G.core.phase='action';G.core.currentPlayerId='0';
+ toastSpies.warning.mockClear();
+ const props={G,dispatch:vi.fn(),playerID:'0',isMultiplayer:true,matchData:[]};
+ const view=render(<FateDominationBoard {...(props as never)}/>);
+ const eliminated=structuredClone(G);eliminated.core.players['0'].eliminated=true;
+ view.rerender(<FateDominationBoard {...({...props,G:eliminated} as never)}/>);
+ expect(toastSpies.warning).toHaveBeenCalledOnce();
+});
+
 it('令咒移动选择来源不消耗，点击目的地直接提交',()=>{
  const G=preparedBoardState('seal-map-choice', ['0','1','2']);G.core.phase='action';G.core.players['0'].locationId='miyama';
  G.core.players['0'].mana=12;
@@ -513,7 +541,7 @@ it('保留场景实例时，换阶段仍关闭已打开的详情',()=>{
 });
 
 
-it.each(['inspection','seal','pile'] as const)('保留场景时换阶段关闭%s临时界面',kind=>{
+it.each(['inspection','seal','pile'] as const)('保留场景时阶段改变按玩家任务收口%s状态',kind=>{
  const G=preparedBoardState('transient-phase-reset', ['0','1','2']);G.core.phase='action';
  const props={G,dispatch:vi.fn(),playerID:'0',isMultiplayer:true,matchData:[]};
  const view=render(<FateDominationBoard {...(props as never)}/>);
@@ -523,7 +551,8 @@ it.each(['inspection','seal','pile'] as const)('保留场景时换阶段关闭%s
  const selector=kind==='inspection'?'.fd-inspection-backdrop':kind==='seal'?'.fd-runtime-seal-choice':'.fd-self-pile-info';
  expect(document.querySelector(selector)).toBeTruthy();
  const next=structuredClone(G);next.core.phase='battle';view.rerender(<FateDominationBoard {...({...props,G:next} as never)}/>);
- expect(document.querySelector(selector)).toBeNull();
+ if(kind==='inspection')expect(document.querySelector(selector)).toBeTruthy();
+ else expect(document.querySelector(selector)).toBeNull();
 });
 it('同玩家同阶段出现战后选择时关闭旧详情，避免遮住必要决策', async()=>{
  const {createSimpleChoice}=await import('../../../engine/systems/InteractionSystem');

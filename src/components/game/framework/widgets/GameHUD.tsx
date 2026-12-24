@@ -70,6 +70,11 @@ import {
 interface GameHUDProps {
     /** 复用同一撤回交互，但不暴露其余平台操作。 */
     undoOnly?: boolean;
+    /** 原作已有入口的操作由原界面承载，平台只显示补充能力。 */
+    hiddenActions?: readonly string[];
+    runtimeActions?: readonly FabAction[];
+    /** 点击游戏原有界面时收起平台面板。 */
+    closeOnOutsideClick?: boolean;
     mode: 'local' | 'online' | 'tutorial' | 'test' | 'external';
     matchId?: string;
     gameId?: string;
@@ -121,6 +126,9 @@ const EMPTY_EMOTES: readonly EmoteDefinition[] = [];
 
 export const GameHUD = ({
     undoOnly = false,
+    hiddenActions = [],
+    runtimeActions = [],
+    closeOnOutsideClick = false,
     mode,
     matchId,
     gameId: _gameId,
@@ -991,6 +999,9 @@ export const GameHUD = ({
         items.push(settingsAction);
     }
 
+    const visibleItems = items.filter(item => !hiddenActions.includes(item.id));
+    visibleItems.push(...runtimeActions);
+
     const hudContent = (
         <>
             {/* 对手状态提示（仅联机模式，加载完成后） */}
@@ -1007,13 +1018,13 @@ export const GameHUD = ({
             )}
             <SeatEmoteOverlay events={seatEmoteEvents} resolveEmote={resolveHudEmote} />
 
-            {(!undoOnly || items.some(item => item.id.startsWith('undo-'))) && <FabMenu
+            {(!undoOnly || visibleItems.some(item => item.id.startsWith('undo-'))) && <FabMenu
                 className={undoOnly ? 'game-undo-only-hud' : isExternal ? 'platform-global-fab external-game-fab' : 'platform-global-fab'}
-                closeOnOutsideClick={undoOnly}
+                closeOnOutsideClick={undoOnly || closeOnOutsideClick}
                 isDark={false}
-                items={undoOnly ? items.filter(item => item.id.startsWith('undo-')) : isExternal
-                    ? [...(externalRoomAction ? [externalRoomAction] : []), ...items.filter(item => item.id === 'exit' || item.id === 'social' || item.id === 'feedback')]
-                    : items}
+                items={undoOnly ? visibleItems.filter(item => item.id.startsWith('undo-')) : isExternal
+                    ? [...(externalRoomAction ? [externalRoomAction] : []), ...visibleItems.filter(item => item.id === 'exit' || item.id === 'social' || item.id === 'feedback')]
+                    : visibleItems}
                 position={fabMenuPosition}
                 initialOffset={gameHudFabLayout?.resolveInitialOffset?.(viewportHeight)
                     ?? (isQidahenTutorialLandscape

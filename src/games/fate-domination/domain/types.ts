@@ -14,6 +14,7 @@ export const FATE_DOMINATION_COMMANDS = {
     PASS_ACTION: 'PASS_ACTION',
     RESOLVE_LOCATION: 'RESOLVE_LOCATION',
     PLAY_SKILL: 'PLAY_SKILL',
+    SET_AUTO_ABILITY: 'SET_AUTO_ABILITY',
     USE_COMMAND_SPELL: 'USE_COMMAND_SPELL',
     USE_TOKIOMI_ITEM: 'USE_TOKIOMI_ITEM',
     USE_RIN_GEM: 'USE_RIN_GEM',
@@ -118,6 +119,8 @@ export interface PlayerState {
     servantId: string;
     /** 独立选角命令明确选中的身份，首轮确认时与系统预览区分。 */
     manualIdentitySelection?: Partial<Record<'masterId' | 'servantId', true>>;
+    /** 本人数字辅助偏好；关闭只影响后续自动提交，不撤销已生效的能力。 */
+    autoAbilityPreferences?: Record<string, boolean>;
     /** 房主开启随机选角时分配给该玩家的御主候选池（仅本人可见）。 */
     masterDraftPool?: string[];
     /** 房主开启随机选角时分配给该玩家的从者候选池（仅本人可见）。 */
@@ -333,6 +336,7 @@ export type MovePlayerCommand = Command<'MOVE_PLAYER', { locationId: LocationId 
 export type PassActionCommand = Command<'PASS_ACTION', Record<string, never>>;
 export type ResolveLocationCommand = Command<'RESOLVE_LOCATION', { locationId: LocationId }>;
 export type PlaySkillCommand = Command<'PLAY_SKILL', { skillId: string; targetPlayerId?: PlayerId; targetLocationId?: LocationId; targetCardId?: string; powerCardId?: string; replacementCardId?: string; playMercury?: boolean; amount?: number; waterCards?: Array<{cardId:string;type:'力量'|'迅捷'}>; abilityMode?: 'yellow-rose' }>;
+export type SetAutoAbilityCommand = Command<'SET_AUTO_ABILITY', { abilityId: string; enabled: boolean }>;
 
 export type UseCommandSpellCommand = Command<'USE_COMMAND_SPELL', { effect: 'mana' | 'battle' | 'move'; targetLocationId?: LocationId }>;
 export type FateTokiomiItem = 'mercury-sword' | 'grimoire' | 'gem' | 'mana-meter';
@@ -340,6 +344,7 @@ export type UseRinGemCommand = Command<'USE_RIN_GEM', { option: 'mana' | 'gandr'
 export type UseTokiomiItemCommand = Command<'USE_TOKIOMI_ITEM', { ownerId: PlayerId; item: FateTokiomiItem; cardId?: string; deploymentSlot?: number }>;
 
 export type FateDominationCommand =
+    | SetAutoAbilityCommand
     | UseTokiomiItemCommand
     | UseRinGemCommand
     | UseCommandSpellCommand
@@ -358,6 +363,7 @@ export type FateDominationCommand =
     
 
 export type FateDominationCommandMap = {
+    SET_AUTO_ABILITY: SetAutoAbilityCommand['payload'];
     USE_TOKIOMI_ITEM: UseTokiomiItemCommand['payload'];
     USE_RIN_GEM: UseRinGemCommand['payload'];
     SELECT_MASTER: SelectMasterCommand['payload'];
@@ -379,7 +385,8 @@ export type ServantSelectedEvent = GameEvent<'SERVANT_SELECTED', { playerId: Pla
 export type InitialAttackHandDealtEvent = GameEvent<'INITIAL_ATTACK_HAND_DEALT', { playerId: PlayerId; deck: CardInstance[]; mercuryDeck?: CardInstance[] }>;
 export type MasterDeployedEvent = GameEvent<'MASTER_DEPLOYED', { playerId: PlayerId; locationId: LocationId; manaGain: number; deploymentSlot:number|null }>;
 export type AttackCardSelectedEvent = GameEvent<'ATTACK_CARD_SELECTED', { playerId: PlayerId; cardId: string; selected: boolean; faceDown?: boolean }>;
-export type AttacksConfirmedEvent = GameEvent<'ATTACKS_CONFIRMED', { playerId: PlayerId; cardIds: string[]; power: number; manaSpent: number; faceDownIds?: string[]; revealHand?: boolean; gateTraits?: string[]; removeBurn?: boolean }>;
+export type FatePublicCardSnapshot = { id: string; name: string; assetPath: string };
+export type AttacksConfirmedEvent = GameEvent<'ATTACKS_CONFIRMED', { playerId: PlayerId; cardIds: string[]; publicCards?: FatePublicCardSnapshot[]; power: number; manaSpent: number; faceDownIds?: string[]; revealHand?: boolean; gateTraits?: string[]; removeBurn?: boolean }>;
 export type CardInspectedEvent = GameEvent<'CARD_INSPECTED', { playerId: PlayerId; cardId: string }>;
 export type PhasePlayerFinishedEvent = GameEvent<'FATE_PHASE_PLAYER_FINISHED', { playerId: PlayerId; nextPlayerId: PlayerId }>;
 export type PhaseAdvancedEvent = GameEvent<'PHASE_ADVANCED', { phase: FatePhase; round: number; currentPlayerId: PlayerId }>;
@@ -521,6 +528,7 @@ export type FatePlayerEliminatedEvent = GameEvent<'FATE_PLAYER_ELIMINATED', {
 export type CommandSpellUsedEvent = GameEvent<'COMMAND_SPELL_USED', { playerId: PlayerId; effect: 'mana' | 'battle' | 'move' | 'copy'; manaGained?: number }>;
 
 export type FateDominationEvent =
+    | GameEvent<'FATE_AUTO_ABILITY_PREFERENCE_SET', { playerId: PlayerId; abilityId: string; enabled: boolean }>
     | GameEvent<'FATE_HERACLES_TRIAL', { playerId: PlayerId; sourceId: string; winnerPlayerIds: PlayerId[] }>
     | GameEvent<'FATE_RIN_GEM_USED', { playerId: PlayerId; option: 'mana' | 'gandr' | 'redraw'; cardIds?: string[]; shotId?: string; manaGained?: number }>
     | GameEvent<'FATE_RIN_SEAL_SETTLED', { playerId: PlayerId; manaLost: number; sealLost: number }>

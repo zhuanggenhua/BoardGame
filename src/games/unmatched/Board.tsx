@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Pause, Play } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTutorial, useTutorialBridge } from '../../contexts/TutorialContext';
@@ -14,7 +15,7 @@ import { FeedbackModal } from '../../components/system/FeedbackModal';
 import type { UnmatchedCore } from './domain/core-types';
 import { mountUnmatchedUi } from './ui/app.mjs';
 import { useOptionalGameClient } from '../../engine/transport/reactContext';
-import { getUndoSnapshotCount, UNDO_COMMANDS } from '../../engine/systems/UndoSystem';
+import { GameHUD } from '../../components/game/framework/widgets/GameHUD';
 
 export default function Board(props: GameBoardProps<UnmatchedCore>) {
     const { G, dispatch, playerID, isMultiplayer, matchData } = props;
@@ -26,10 +27,6 @@ export default function Board(props: GameBoardProps<UnmatchedCore>) {
     const tutorial = useTutorial();
     const gameClient = useOptionalGameClient();
     const paused = !isMultiplayer && !!gameClient?.localAutomationPaused;
-    const pauseRef = useRef({ paused, set: gameClient?.setLocalAutomationPaused });
-    useLayoutEffect(() => {
-        pauseRef.current = { paused, set: gameClient?.setLocalAutomationPaused };
-    }, [paused, gameClient?.setLocalAutomationPaused]);
     useTutorialBridge(G.sys.tutorial, dispatch);
     const host = useRef<HTMLDivElement>(null);
     const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -91,12 +88,6 @@ export default function Board(props: GameBoardProps<UnmatchedCore>) {
         };
         controller.current = mountUnmatchedUi(host.current, {
             openFeedback: () => setFeedbackOpen(true),
-            togglePause: () => pauseRef.current.set?.(!pauseRef.current.paused),
-            undo: action => {
-                const { G: state, dispatch: send, isMultiplayer: online } = current.current;
-                if (state.core.tutorial) return;
-                send(UNDO_COMMANDS[action], action === 'REQUEST_UNDO' && !online ? { localAutoApprove: true } : undefined);
-            },
             choice: choice => current.current.dispatch('UNMATCHED_SUBMIT_CHOICE', { choice }),
             configure: sendConfig,
             start: async config => {
@@ -158,13 +149,8 @@ export default function Board(props: GameBoardProps<UnmatchedCore>) {
         : (core.tutorial || core.seats[1].isBot ? '0' : (core.activeSeatId ?? '0'));
     useEffect(() => {
         const playerNames = matchData?.map(player => player.name ?? '') ?? null;
-        const pending = G.sys.undo?.pendingRequest;
-        const canUseUndo = !core.tutorial && (!isMultiplayer || viewer !== 'spectator') && core.phase === 'playing';
-        const undoStatus = !canUseUndo ? null : pending
-            ? (String(pending.requesterId) === playerID ? 'isRequester' : 'canReview')
-            : getUndoSnapshotCount(G.sys.undo) > 0 ? 'canRequest' : null;
-        controller.current?.update({ core, snapshot: core.views[viewer] ?? null, viewer, isMultiplayer: !!isMultiplayer, matchId, locale: i18n.language, playerNames, paused, canPause: !isMultiplayer && !!gameClient?.setLocalAutomationPaused, undoStatus });
-    }, [core, viewer, isMultiplayer, matchId, i18n.language, matchData, paused, gameClient?.setLocalAutomationPaused, G.sys.undo, playerID]);
+        controller.current?.update({ core, snapshot: core.views[viewer] ?? null, viewer, isMultiplayer: !!isMultiplayer, matchId, locale: i18n.language, playerNames, paused });
+    }, [core, viewer, isMultiplayer, matchId, i18n.language, matchData, paused, gameClient?.setLocalAutomationPaused]);
 
     useEffect(() => {
         if (paused || isMultiplayer || !core.tutorial || core.phase !== 'playing' || core.activeSeatId !== '1' || playerID !== '1') return;
@@ -177,6 +163,20 @@ export default function Board(props: GameBoardProps<UnmatchedCore>) {
 
     return <UndoProvider value={{ G, dispatch, playerID, isGameOver: core.phase === 'gameover', isLocalMode: !isMultiplayer }}>
         <div ref={host} className="unmatched-board-root" />
+        {core.phase === 'playing' && !core.tutorial && <GameHUD
+            closeOnOutsideClick
+            hiddenActions={['action-log', 'settings', 'exit', 'feedback']}
+            runtimeActions={!isMultiplayer && gameClient?.setLocalAutomationPaused ? [{
+                id: 'pause',
+                icon: paused ? <Play size={20} /> : <Pause size={20} />,
+                label: i18n.language.startsWith('zh') ? (paused ? '继续' : '暂停') : (paused ? 'Resume' : 'Pause'),
+                onClick: () => gameClient.setLocalAutomationPaused?.(!paused),
+            }] : []}
+            mode={isMultiplayer ? 'online' : 'local'}
+            gameId="unmatched"
+            myPlayerId={playerID}
+            matchId={matchId}
+        />}
         {feedbackOpen && <FeedbackModal onClose={() => setFeedbackOpen(false)} />}
     </UndoProvider>;
 }

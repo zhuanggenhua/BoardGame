@@ -47,9 +47,12 @@ interface Props {
     onChariotTarget?: (id:string)=>boolean;
     fieldPlaceTarget?: { locationId: LocationId; label: string; disabled?: boolean; onPlace: () => void };
     terrainChoice?: { locationId: LocationId; slots: readonly number[]; onChoose: (slot: number) => void };
+    scoreChanges?: Record<string, import('../domain/types').FateBattleScoreChange> | null;
+    scorePulseKey?: string | number | null;
+    scorePulseSource?: string | null;
 }
 /** Shared Pixi camera owns world transforms. Accessible controls consume that displayed pose. */
-export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocation, canUseLocation=()=>true, onInspect, movablePlayerId, moving, onPawn, movementOrigin, onBattleAnchorChange, resolvingLocationId=null, battleStep=null, fgoAnimationPlaying=false, chariotTargetIds=[], onChariotTarget, fieldPlaceTarget, terrainChoice }: Props) {
+export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocation, canUseLocation=()=>true, onInspect, movablePlayerId, moving, onPawn, movementOrigin, onBattleAnchorChange, resolvingLocationId=null, battleStep=null, fgoAnimationPlaying=false, chariotTargetIds=[], onChariotTarget, fieldPlaceTarget, terrainChoice, scoreChanges=null, scorePulseKey=null, scorePulseSource=null }: Props) {
     const { t } = useTranslation('game-fate-domination');
     const targetInspection=useTouchLongPress<string,{asset:string;name:string}>({enabled:true,durationMs:500,moveCancelPx:10,clickBlockMs:500,onLongPress:(_id,card)=>onInspect(card.asset,card.name)});
     const canInspectHiddenShinto=canViewFateHiddenShinto(core,viewerId);
@@ -311,7 +314,9 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
             <FateVictoryTrack
                 playerIds={core.playerIds}
                 players={core.players}
-                scoreChanges={battleStep?.kind === 'round-transition' ? battleStep.scoreChanges : null}
+                {...(battleStep?.kind === 'round-transition'
+                    ? { scoreChanges: battleStep.scoreChanges, scorePulseKey: null, scorePulseSource: null }
+                    : { scoreChanges, scorePulseKey, scorePulseSource })}
             />
             {movementOrigin && !moving && MOVEMENT_EXITS[movementOrigin] && <button type="button" className="fd-runtime-movement-exit" aria-label={`从${core.battlefield[movementOrigin].label}开始常规移动`} onClick={onPawn} style={{left:MOVEMENT_EXITS[movementOrigin]!.x,top:MOVEMENT_EXITS[movementOrigin]!.y,width:MOVEMENT_EXITS[movementOrigin]!.w,height:MOVEMENT_EXITS[movementOrigin]!.h}}/>}
             {Object.entries(ROOMS).map(([key, rect]) => {
@@ -361,7 +366,7 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
                     )}
                     {core.battlefield[id].playerIds.map(playerId => {
                         const { masterId, deploymentSlot, secondaryDeploymentSlot } = core.players[playerId];
-                        const { x: pawnX, y: pawnY } = fatePawnPosition(core,id,playerId);
+                        const { x: pawnX, y: pawnY, size: pawnSize } = fatePawnPosition(core,id,playerId);
                         const { power, defeated } = projectFatePlayer(core, playerId, viewerId ?? null);
                         const inBattlefield = id === 'miyama' || id === 'shinto';
                         const onTerrain = inBattlefield && deploymentSlot !== null;
@@ -375,7 +380,7 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
                         const isBattleWinner = Boolean(participant && !participant.defeated && (locWinners.has(playerId) || locResult?.status === 'recon'));
                         const gainedVp = locResult?.totalVictoryPoints ?? 0;
                         let battleRoleClass = '';
-                        const battleStyle: React.CSSProperties = { left: pawnX, top: pawnY };
+                        const battleStyle: React.CSSProperties = { left: pawnX, top: pawnY, width: pawnSize, height: pawnSize };
                         if (locStep && !fgoAnimationPlaying && participant) {
                             if (locParticipants.length >= 2) {
                                 if (locStep.snapshot.outcome === 'tie') {
@@ -408,7 +413,7 @@ export function FateMapSurface({ core, locale, viewerId, legalLocations, onLocat
                         return <React.Fragment key={playerId}>
                             <button type="button" data-fate-drag-source={playerId===movablePlayerId?playerId:undefined} data-tutorial-id={`fate-pawn-${playerId}`} className={`fd-runtime-pawn${battleRoleClass}`} disabled={playerId !== movablePlayerId} aria-pressed={playerId === movablePlayerId && moving} onClick={onPawn} style={battleStyle} aria-label={`玩家${Number(playerId) + 1}位于${core.battlefield[id].label}`} aria-description={defeated ? t('ui.map.defeated') : undefined}>
                                 <OptimizedImage draggable={false} src={token} alt={`玩家${Number(playerId)+1}棋子`} />
-                                {(inBattlefield || defeated) && <span className={`fd-pawn-power ${onTerrain ? 'is-right' : 'is-left'}${defeated ? ' is-defeated' : ''}`} aria-label={defeated ? undefined : `威力 ${power}`}>
+                                {(inBattlefield || defeated) && <span className={`fd-pawn-power ${onTerrain ? 'is-right' : 'is-left'}${defeated ? ' is-defeated' : ''}`} style={defeated ? undefined : {fontSize:Math.min(25,Math.max(14,pawnSize*.46))}} aria-label={defeated ? undefined : `威力 ${power}`}>
                                     {defeated ? t('ui.map.defeated') : power}
                                 </span>}
                             </button>

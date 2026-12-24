@@ -21,11 +21,13 @@ import type {
 } from '../../../engine/systems/InteractionSystem';
 import type { SummonerWarsCore, CellCoord, EventCard, UnitCard, StructureCard, BoardUnit, PlayerId } from './types';
 import { SW_COMMANDS, SW_EVENTS } from './types';
-import { executeCommand } from './execute';
+import { executeCommand, finalizeCommandEvents } from './execute';
+import { emitDestroyWithTriggers } from './execute/helpers';
 import { validateCommand } from './validate';
 import {
   getAdjacentCells,
   getUnitAt,
+  canAttackEnhanced,
   isCellEmpty,
   getPlayerUnits,
   getSummoner,
@@ -94,6 +96,7 @@ function buildBloodRuneOptions(core: SummonerWarsCore, owner: PlayerId): PromptO
 }
 
 type SwInteractionMeta =
+  | { type: 'mogu_command_attack'; sourceUnitId: string }
   | {
       type: 'infection';
       sourceUnitId: string;
@@ -581,6 +584,7 @@ type SwInteractionMeta =
     };
 
 type SwInteractionValue =
+  | { action: 'mogu_command_attack'; targetPosition: CellCoord }
   | { action: 'infection'; cardId: string; sourceUnitId: string; targetPosition: CellCoord }
   | { action: 'shouren_encourage'; choice: 'reroll' | 'keep' }
   | { action: 'event_target'; targetPosition: CellCoord }
@@ -1175,6 +1179,155 @@ function hasQueuedInteraction(state: MatchState<SummonerWarsCore>, interactionId
   return interaction.current?.id === interactionId || interaction.queue.some((queued) => queued.id === interactionId);
 }
 
+function prepareBeforeAttackInteraction(
+  state: MatchState<SummonerWarsCore>,
+  command: { payload: unknown; playerId?: string },
+): HookResult<SummonerWarsCore> | void {
+  const payload = command.payload as Record<string, unknown>;
+  const playerId = (command.playerId ?? state.core.currentPlayer) as PlayerId;
+  if (payload.beforeAttack || payload.skipBeforeAttack) return;
+  const attacker = payload.attacker as CellCoord | undefined;
+  const target = payload.target as CellCoord | undefined;
+  if (!attacker || !target) return;
+  const attackerUnit = getUnitAt(state.core, attacker);
+  if (!attackerUnit || attackerUnit.owner !== playerId) return;
+
+  const abilityIds = getUnitAbilities(attackerUnit, state.core);
+  const beforeAttackAbility = ['life_drain', 'holy_arrow', 'healing']
+    .find((id) => abilityIds.includes(id));
+  if (!beforeAttackAbility) return;
+
+  if (beforeAttackAbility === 'life_drain') {
+    const candidates = getPlayerUnits(state.core, playerId)
+      .filter((unit) => unit.instanceId !== attackerUnit.instanceId
+        && manhattanDistance(attacker, unit.position) <= 2);
+    if (candidates.length === 0) return;
+    const options: PromptOption<SwInteractionValue>[] = [
+      ...candidates.map((unit) => ({
+        id: `unit:${unit.instanceId}`,
+        label: unit.card.name,
+        value: {
+          action: 'before_attack_life_drain' as const,
+          targetUnitId: unit.instanceId,
+          targetPosition: unit.position,
+        },
+      })),
+      {
+        id: 'skip',
+        label: '跳过',
+        labelKey: 'actions.skip',
+        value: { action: 'before_attack_skip' as const, skip: true },
+      },
+    ];
+    const interaction = createSimpleChoice(
+      `sw-before-attack-life-drain-${state.core.turnNumber}-${attackerUnit.instanceId}`,
+      playerId,
+      'interaction.sw.beforeAttack.lifeDrain',
+      options,
+      { sourceId: 'before_attack', targetType: 'minion', autoResolveIfSingle: false },
+    );
+    const interactionData = (interaction.data ?? {}) as Record<string, unknown>;
+    interaction.data = {
+      ...interactionData,
+      sw: {
+        type: 'before_attack_life_drain',
+        sourceUnitId: attackerUnit.instanceId,
+        attackerPosition: attacker,
+        targetPosition: target,
+      } satisfies SwInteractionMeta,
+    };
+    return { halt: true, state: queueInteraction(state, interaction) };
+  }
+
+  if (beforeAttackAbility === 'holy_arrow') {
+    const player = state.core.players[playerId];
+    const options: PromptOption<SwInteractionValue>[] = [];
+    const usedNames = new Set<string>();
+    for (const card of player.hand) {
+      if (card.cardType !== 'unit') continue;
+      if (card.name === attackerUnit.card.name) continue;
+      if (usedNames.has(card.name)) continue;
+      usedNames.add(card.name);
+      options.push({
+        id: card.id,
+        label: card.name,
+        value: { action: 'before_attack_holy_arrow', cardId: card.id },
+        displayMode: 'card',
+      });
+    }
+    if (options.length === 0) return;
+    options.push({
+      id: 'skip',
+      label: '跳过',
+      labelKey: 'actions.skip',
+      value: { action: 'before_attack_skip', skip: true },
+    });
+    const interaction = createSimpleChoice(
+      `sw-before-attack-holy-arrow-${state.core.turnNumber}-${attackerUnit.instanceId}`,
+      playerId,
+      'interaction.sw.beforeAttack.holyArrow',
+      options,
+      {
+        sourceId: 'before_attack',
+        targetType: 'hand',
+        autoResolveIfSingle: false,
+        multi: { min: 0 },
+      },
+    );
+    const interactionData = (interaction.data ?? {}) as Record<string, unknown>;
+    interaction.data = {
+      ...interactionData,
+      sw: {
+        type: 'before_attack_holy_arrow',
+        sourceUnitId: attackerUnit.instanceId,
+        attackerPosition: attacker,
+        targetPosition: target,
+      } satisfies SwInteractionMeta,
+    };
+    return { halt: true, state: queueInteraction(state, interaction) };
+  }
+
+  if (beforeAttackAbility === 'healing') {
+    const healTargetUnit = getUnitAt(state.core, target);
+    if (!healTargetUnit || healTargetUnit.owner !== playerId) return;
+    if (healTargetUnit.card.unitClass !== 'common' && healTargetUnit.card.unitClass !== 'champion') return;
+
+    const player = state.core.players[playerId];
+    const options: PromptOption<SwInteractionValue>[] = player.hand.map((card) => ({
+      id: card.id,
+      label: card.name,
+      value: { action: 'before_attack_healing', cardId: card.id },
+      displayMode: 'card',
+    }));
+    if (options.length === 0) return;
+    options.push({
+      id: 'skip',
+      label: '跳过',
+      labelKey: 'actions.skip',
+      value: { action: 'before_attack_skip', skip: true },
+    });
+    const interaction = createSimpleChoice(
+      `sw-before-attack-healing-${state.core.turnNumber}-${attackerUnit.instanceId}`,
+      playerId,
+      'interaction.sw.beforeAttack.healing',
+      options,
+      { sourceId: 'before_attack', targetType: 'hand', autoResolveIfSingle: false },
+    );
+    const interactionData = (interaction.data ?? {}) as Record<string, unknown>;
+    interaction.data = {
+      ...interactionData,
+      sw: {
+        type: 'before_attack_healing',
+        sourceUnitId: attackerUnit.instanceId,
+        attackerPosition: attacker,
+        targetPosition: target,
+      } satisfies SwInteractionMeta,
+    };
+    return { halt: true, state: queueInteraction(state, interaction) };
+  }
+
+}
+
 export function createSummonerWarsInteractionSystem(): EngineSystem<SummonerWarsCore> {
   return {
     id: 'summonerwars-interactions',
@@ -1186,146 +1339,7 @@ export function createSummonerWarsInteractionSystem(): EngineSystem<SummonerWars
       const playerId = (command.playerId ?? state.core.currentPlayer) as PlayerId;
 
       if (command.type === SW_COMMANDS.DECLARE_ATTACK) {
-        if (payload.beforeAttack || payload.skipBeforeAttack) return;
-        const attacker = payload.attacker as CellCoord | undefined;
-        const target = payload.target as CellCoord | undefined;
-        if (!attacker || !target) return;
-        const attackerUnit = getUnitAt(state.core, attacker);
-        if (!attackerUnit || attackerUnit.owner !== playerId) return;
-
-        const abilityIds = getUnitAbilities(attackerUnit, state.core);
-        const beforeAttackAbility = ['life_drain', 'holy_arrow', 'healing']
-          .find((id) => abilityIds.includes(id));
-        if (!beforeAttackAbility) return;
-
-        if (beforeAttackAbility === 'life_drain') {
-          const candidates = getPlayerUnits(state.core, playerId)
-            .filter((unit) => unit.instanceId !== attackerUnit.instanceId
-              && manhattanDistance(attacker, unit.position) <= 2);
-          if (candidates.length === 0) return;
-          const options: PromptOption<SwInteractionValue>[] = [
-            ...candidates.map((unit) => ({
-              id: `unit:${unit.instanceId}`,
-              label: unit.card.name,
-              value: {
-                action: 'before_attack_life_drain' as const,
-                targetUnitId: unit.instanceId,
-                targetPosition: unit.position,
-              },
-            })),
-            {
-              id: 'skip',
-              label: '跳过',
-              labelKey: 'actions.skip',
-              value: { action: 'before_attack_skip' as const, skip: true },
-            },
-          ];
-          const interaction = createSimpleChoice(
-            `sw-before-attack-life-drain-${state.core.turnNumber}-${attackerUnit.instanceId}`,
-            playerId,
-            'interaction.sw.beforeAttack.lifeDrain',
-            options,
-            { sourceId: 'before_attack', targetType: 'minion', autoResolveIfSingle: false },
-          );
-          const interactionData = (interaction.data ?? {}) as Record<string, unknown>;
-          interaction.data = {
-            ...interactionData,
-            sw: {
-              type: 'before_attack_life_drain',
-              sourceUnitId: attackerUnit.instanceId,
-              attackerPosition: attacker,
-              targetPosition: target,
-            } satisfies SwInteractionMeta,
-          };
-          return { halt: true, state: queueInteraction(state, interaction) };
-        }
-
-        if (beforeAttackAbility === 'holy_arrow') {
-          const player = state.core.players[playerId];
-          const options: PromptOption<SwInteractionValue>[] = [];
-          const usedNames = new Set<string>();
-          for (const card of player.hand) {
-            if (card.cardType !== 'unit') continue;
-            if (card.name === attackerUnit.card.name) continue;
-            if (usedNames.has(card.name)) continue;
-            usedNames.add(card.name);
-            options.push({
-              id: card.id,
-              label: card.name,
-              value: { action: 'before_attack_holy_arrow', cardId: card.id },
-              displayMode: 'card',
-            });
-          }
-          if (options.length === 0) return;
-          options.push({
-            id: 'skip',
-            label: '跳过',
-            labelKey: 'actions.skip',
-            value: { action: 'before_attack_skip', skip: true },
-          });
-          const interaction = createSimpleChoice(
-            `sw-before-attack-holy-arrow-${state.core.turnNumber}-${attackerUnit.instanceId}`,
-            playerId,
-            'interaction.sw.beforeAttack.holyArrow',
-            options,
-            {
-              sourceId: 'before_attack',
-              targetType: 'hand',
-              autoResolveIfSingle: false,
-              multi: { min: 0 },
-            },
-          );
-          const interactionData = (interaction.data ?? {}) as Record<string, unknown>;
-          interaction.data = {
-            ...interactionData,
-            sw: {
-              type: 'before_attack_holy_arrow',
-              sourceUnitId: attackerUnit.instanceId,
-              attackerPosition: attacker,
-              targetPosition: target,
-            } satisfies SwInteractionMeta,
-          };
-          return { halt: true, state: queueInteraction(state, interaction) };
-        }
-
-        if (beforeAttackAbility === 'healing') {
-          const healTargetUnit = getUnitAt(state.core, target);
-          if (!healTargetUnit || healTargetUnit.owner !== playerId) return;
-          if (healTargetUnit.card.unitClass !== 'common' && healTargetUnit.card.unitClass !== 'champion') return;
-
-          const player = state.core.players[playerId];
-          const options: PromptOption<SwInteractionValue>[] = player.hand.map((card) => ({
-            id: card.id,
-            label: card.name,
-            value: { action: 'before_attack_healing', cardId: card.id },
-            displayMode: 'card',
-          }));
-          if (options.length === 0) return;
-          options.push({
-            id: 'skip',
-            label: '跳过',
-            labelKey: 'actions.skip',
-            value: { action: 'before_attack_skip', skip: true },
-          });
-          const interaction = createSimpleChoice(
-            `sw-before-attack-healing-${state.core.turnNumber}-${attackerUnit.instanceId}`,
-            playerId,
-            'interaction.sw.beforeAttack.healing',
-            options,
-            { sourceId: 'before_attack', targetType: 'hand', autoResolveIfSingle: false },
-          );
-          const interactionData = (interaction.data ?? {}) as Record<string, unknown>;
-          interaction.data = {
-            ...interactionData,
-            sw: {
-              type: 'before_attack_healing',
-              sourceUnitId: attackerUnit.instanceId,
-              attackerPosition: attacker,
-              targetPosition: target,
-            } satisfies SwInteractionMeta,
-          };
-          return { halt: true, state: queueInteraction(state, interaction) };
-        }
+        return prepareBeforeAttackInteraction(state, command);
       }
 
       if (command.type === SW_COMMANDS.ACTIVATE_ABILITY) {
@@ -1611,6 +1625,38 @@ export function createSummonerWarsInteractionSystem(): EngineSystem<SummonerWars
       const nextEvents: GameEvent[] = [];
 
       for (const event of events) {
+        if (event.type === SW_EVENTS.EXTRA_ATTACK_GRANTED) {
+          const grant = event.payload as { sourceAbilityId?: string; targetUnitId: string };
+          if (grant.sourceAbilityId === 'mogu_command') {
+            const position = findUnitPositionByInstanceId(newState.core, grant.targetUnitId);
+            const unit = position ? getUnitAt(newState.core, position) : undefined;
+            if (!position || !unit) continue;
+            const targets: CellCoord[] = [];
+            for (let row = 0; row < BOARD_ROWS; row++) for (let col = 0; col < BOARD_COLS; col++) {
+              const target = { row, col };
+              if (canAttackEnhanced(newState.core, position, target)) targets.push(target);
+            }
+            if (targets.length === 0) {
+              nextEvents.push(...finalizeCommandEvents(emitDestroyWithTriggers(newState.core, unit, position, {
+                playerId: unit.owner, timestamp: event.timestamp, reason: 'mogu_command', triggerOnDeath: true,
+              }), newState.core, event.timestamp));
+              continue;
+            }
+            const interaction = createSimpleChoice<SwInteractionValue>(
+              `sw-mogu-command-${event.timestamp}-${unit.instanceId}`,
+              unit.owner,
+              'interaction.sw.moguCommandAttack',
+              [
+                ...buildPositionOptions(targets, targetPosition => ({ action: 'mogu_command_attack' as const, targetPosition })),
+                { id: 'skip', label: '放弃攻击并消灭目标', labelKey: 'actions.moguCommandDecline', value: { skip: true } },
+              ],
+              { sourceId: 'mogu_command', targetType: 'minion', autoResolveIfSingle: false },
+            );
+            interaction.data = { ...interaction.data, sw: { type: 'mogu_command_attack', sourceUnitId: unit.instanceId } satisfies SwInteractionMeta };
+            newState = queueInteraction(newState, interaction);
+          }
+        }
+
         // 阶段变化时清理 phaseEnd 解析缓存
         if (event.type === FLOW_EVENTS.PHASE_CHANGED) {
           newState = clearPhaseEndResolution(newState);
@@ -1715,6 +1761,7 @@ export function createSummonerWarsInteractionSystem(): EngineSystem<SummonerWars
             options,
             { sourceId: 'shouren_encourage', targetType: 'button', autoResolveIfSingle: false },
           );
+          interaction.cancelPolicy = 'forbidden';
           const interactionData = (interaction.data ?? {}) as Record<string, unknown>;
           interaction.data = {
             ...interactionData,
@@ -2073,9 +2120,16 @@ export function createSummonerWarsInteractionSystem(): EngineSystem<SummonerWars
             case CARD_IDS.MOGU_RELEASE_SPORES: {
               if (!summoner) break;
               const hasDiscardBody = player.discard.some((card) => card.cardType === 'unit' && isMoguSporePlagueBodyCard(card));
-              if (!hasDiscardBody) break;
               const targets = getAdjacentCells(summoner.position)
                 .filter((pos) => isValidCoord(pos) && isCellEmpty(newState.core, pos));
+              if (!hasDiscardBody || targets.length === 0) {
+                // 唯一合法数量为零时直接完成正常施放，不创建空选择。
+                nextEvents.push(...executeSwCommand(newState, random, {
+                  type: SW_COMMANDS.PLAY_EVENT, playerId: payload.playerId,
+                  payload: { cardId: payload.cardId, cardIds: [], targets: [] },
+                }));
+                break;
+              }
               const options: PromptOption<SwInteractionValue>[] = [
                 ...buildPositionOptions(targets, (pos) => ({
                   action: 'mogu_release_spores_position',
@@ -4000,6 +4054,29 @@ export function createSummonerWarsInteractionSystem(): EngineSystem<SummonerWars
                 playerId: payload.playerId,
               }));
             }
+          }
+
+          if (sw.type === 'mogu_command_attack') {
+            const position = findUnitPositionByInstanceId(newState.core, sw.sourceUnitId);
+            const unit = position ? getUnitAt(newState.core, position) : undefined;
+            if (!position || !unit) continue;
+            const picked = values.find(item => item.action === 'mogu_command_attack') as
+              { action: 'mogu_command_attack'; targetPosition: CellCoord } | undefined;
+            if (!picked || isSkipValue(value)) {
+              nextEvents.push(...finalizeCommandEvents(emitDestroyWithTriggers(newState.core, unit, position, {
+                playerId: unit.owner, timestamp: event.timestamp, reason: 'mogu_command', triggerOnDeath: true,
+              }), newState.core, event.timestamp));
+            } else {
+              const attack = {
+                type: SW_COMMANDS.DECLARE_ATTACK,
+                playerId: unit.owner,
+                payload: { attacker: position, target: picked.targetPosition, _noSnapshot: true },
+              };
+              const beforeAttack = prepareBeforeAttackInteraction(newState, attack);
+              if (beforeAttack?.state) newState = beforeAttack.state;
+              if (!beforeAttack?.halt) nextEvents.push(...executeSwCommand(newState, random, attack));
+            }
+            continue;
           }
 
           if (sw.type === 'event_target') {

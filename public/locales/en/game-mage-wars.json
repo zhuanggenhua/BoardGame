@@ -131,7 +131,86 @@
     "opponentPublicView": "Opponent public view",
     "backToSelfView": "Back to your view",
     "phaseProgressTitle": "Turn Flow",
-    "cardOriginalText": "Card text"
+    "cardOriginalText": "Card text",
+    "cardKeywordsTitle": "Card keywords",
+    "cardKeywords": {
+      "swift": {
+        "term": "Swift",
+        "description": "May take up to two move actions before a quick action. Swift and Slow cancel each other."
+      },
+      "flying": {
+        "term": "Flying",
+        "description": "Ignores walls and hindrance from non-flying creatures while moving. Non-flying creatures without Reach cannot melee attack it. It temporarily loses Flying when melee attacking a ground target and can suffer counterstrikes and damage barriers."
+      },
+      "elusive": {
+        "term": "Elusive",
+        "description": "Ignores movement hindrance from enemy creatures and may ignore enemy guards when making a melee attack."
+      },
+      "zone-exclusive": {
+        "term": "Zone Exclusive",
+        "description": "Only one Zone Exclusive conjuration can occupy a zone at a time."
+      },
+      "regeneration": {
+        "term": "Regeneration",
+        "description": "During upkeep, remove damage equal to this value. Use only the highest Regeneration value; they do not stack. Finite Life prevents healing."
+      },
+      "slow": {
+        "term": "Slow",
+        "description": "Its action phase ends immediately after a move action, so it cannot then take a quick action. Slow and Swift cancel each other."
+      },
+      "charge": {
+        "term": "Charge",
+        "description": "After moving at least one zone, the next melee attack made immediately afterward gains attack dice equal to this value."
+      },
+      "pierce": {
+        "term": "Pierce",
+        "description": "This attack ignores armor equal to its Pierce value, to a minimum armor of zero."
+      },
+      "unavoidable": {
+        "term": "Unavoidable",
+        "description": "This attack cannot be avoided by a defense."
+      },
+      "frost-removal": {
+        "term": "Frost Removal",
+        "description": "A Flame attack trait. Refer to the cards or expansion rules using this trait for its specific effect."
+      },
+      "incorporeal": {
+        "term": "Incorporeal",
+        "description": "Has Unbound, Nonliving, and Cannot Burn, and cannot gain armor. Against non-Ethereal attacks, only die faces showing 1 damage count; faces showing 2 are ignored, and effects or conditions cannot be inflicted."
+      },
+      "legendary": {
+        "term": "Legendary",
+        "description": "Two Legendary objects with the same name cannot coexist; a second cannot be cast or returned from the discard pile."
+      },
+      "unbound": {
+        "term": "Unbound",
+        "description": "Unaffected by certain restrictive spells, conditions, and effects, and cannot be Restrained."
+      },
+      "spellbinding": {
+        "term": "Spellbinding",
+        "description": "Bind an eligible spell to this item and cast it once per round, following normal costs, action, range, and line-of-sight requirements. It remains bound after casting and is destroyed with the item. Follow the card's text for replacement."
+      },
+      "quick-action": {
+        "term": "Quick action",
+        "description": "A creature may move once and then take a quick action, or take a quick action without moving."
+      },
+      "full-action": {
+        "term": "Full action",
+        "description": "A creature may take a full action without moving. It cannot take a full action after moving."
+      },
+      "melee": {
+        "term": "Melee",
+        "description": "Targets an object in the same zone. Enemy guards impose their normal targeting restrictions."
+      },
+      "ranged": {
+        "term": "Ranged",
+        "description": "Choose a target using the attack’s printed range and line of sight."
+      },
+      "damage-type-modifier": {
+        "term": "Damage type modifier",
+        "description": "Modify both the number of attack dice and the effect die result by this amount when attacked with this damage type. Modifiers stack. Frost −3 removes three attack dice and subtracts three from the effect die result. Roll at least one attack die unless immunity applies."
+      }
+    }
   },
   "zonesPanel": {
     "title": "Private And Attached Zones",
@@ -461,7 +540,7 @@
     "chooseSpell": "Choose a spell for {{objectName}}",
     "plannedShort": "{{objectName}} prepared {{spellName}}",
     "chooseSpawnPoint": "Select {{objectName}} to deploy",
-    "endDeploymentShort": "No spawnpoint ready. End deployment",
+    "endDeploymentShort": "No prepared spell is waiting to be summoned; you may end deployment",
     "chooseSummonZone": "Choose a zone to summon",
     "chooseTarget": "Choose a spell target",
     "paymentShort": "{{objectName}} pays {{objectPay}}, Mage pays {{magePay}}",

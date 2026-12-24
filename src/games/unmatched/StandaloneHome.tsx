@@ -6,6 +6,7 @@ import type { GameStandaloneHomeProps } from '../gameRuntimeAdapter';
 import { readStoredMatchCredentials } from '../../hooks/match/useMatchStatus';
 import { createUnmatchedOnlineClient } from './onlineClientAdapter';
 import { mountUnmatchedUi } from './ui/app.mjs';
+import { FriendsChatModal } from '../../components/social/FriendsChatModal';
 import { FeedbackModal } from '../../components/system/FeedbackModal';
 
 type UnmatchedStartConfig = {
@@ -23,6 +24,7 @@ export default function UnmatchedStandaloneHome({ onExitToLobby }: GameStandalon
     const [searchParams] = useSearchParams();
     const entry = searchParams.get('entry');
     const host = useRef<HTMLDivElement>(null);
+    const [friendsOpen, setFriendsOpen] = useState(false);
     const [feedbackOpen, setFeedbackOpen] = useState(false);
     const controller = useRef<ReturnType<typeof mountUnmatchedUi> | null>(null);
     const authRef = useRef({ userId: user?.id ?? null, token, username: user?.username ?? null, t });
@@ -41,6 +43,7 @@ export default function UnmatchedStandaloneHome({ onExitToLobby }: GameStandalon
         });
         controller.current = mountUnmatchedUi(host.current, {
             initialScreen: entry === 'create-online' ? 'create_online' : entry === 'single' ? 'game_setup' : 'landing',
+            openFriends: () => setFriendsOpen(true),
             openFeedback: () => setFeedbackOpen(true),
             locale: i18n.language,
             onlineClient,
@@ -99,5 +102,5 @@ export default function UnmatchedStandaloneHome({ onExitToLobby }: GameStandalon
         };
     }, [entry, i18n.language, navigate, onExitToLobby]);
 
-    return <><div ref={host} className="unmatched-board-root" />{feedbackOpen && <FeedbackModal onClose={() => setFeedbackOpen(false)} />}</>;
+    return <><div ref={host} className="unmatched-board-root" />{friendsOpen && <FriendsChatModal isOpen onClose={() => setFriendsOpen(false)} />}{feedbackOpen && <FeedbackModal onClose={() => setFeedbackOpen(false)} />}</>;
 }

@@ -21,6 +21,7 @@ import { getMatchState, injectMatchState } from '../helpers/state-injection';
 import { clearEvidenceScreenshotsForTest, getEvidenceScreenshotPath } from '../framework/evidenceScreenshots';
 import { DESKTOP_REFERENCE_VIEWPORT, MOBILE_LANDSCAPE_REFERENCE_VIEWPORT } from '../../src/shared/referenceViewports';
 import { validateCommand } from '../../src/games/summonerwars/domain/validate';
+import { SW_EVENTS } from '../../src/games/summonerwars/domain/types';
 
 type __ThreeAxeGameMarker = {
   openTestGame: (gameId: string) => Promise<void>;
@@ -217,13 +218,10 @@ const resetMatchStorage = async (context: BrowserContext | Page) => {
 const buildSummonerWarsOnlineAiWatchdogState = (
   liveState: Awaited<ReturnType<typeof getMatchState>>,
 ) => {
-  const state = withSummonerWarsMobileEvidenceActionLog(
-    createSummonerWarsMobileEvidenceState({
-      faction0: 'necromancer',
-      faction1: 'trickster',
-    }),
-    Date.now(),
-  );
+  const state = createSummonerWarsMobileEvidenceState({
+    faction0: 'necromancer',
+    faction1: 'trickster',
+  });
   const liveTurnOrder = Array.isArray((liveState.sys as { turnOrder?: unknown } | undefined)?.turnOrder)
     ? ((liveState.sys as { turnOrder?: unknown[] }).turnOrder ?? []).filter((playerId): playerId is string => typeof playerId === 'string')
     : ['0', '1'];
@@ -3551,153 +3549,57 @@ test.describe('SummonerWars', () => {
     await guestContext.close();
   });
 
-  test('在线 AI 回合起始若 seatState 落后上一拍 draw，不得在 8 秒兜底中直接跳过 summon，且后续应由 watchdog 真正召唤单位', async ({ browser }, testInfo) => {
+  test('预置代表态：在线 AI 观察副本落后 draw 时服务端仍真实召唤并同步新单位', async ({ browser }, testInfo) => {
     test.setTimeout(180000);
     await clearEvidenceScreenshotsForTest(testInfo);
-
     const baseURL = testInfo.project.use.baseURL as string | undefined;
     const hostContext = await browser.newContext({ baseURL });
+    await enableTestMode(hostContext);
     await blockAudioRequests(hostContext);
     await setChineseLocale(hostContext);
     await resetMatchStorage(hostContext);
     await disableAudio(hostContext);
     await disableTutorial(hostContext);
     const hostPage = await hostContext.newPage();
-
     try {
-      if (!await ensureGameServerAvailable(hostPage)) {
-        test.skip(true, 'Game server unavailable for online AI stale-seat E2E.');
-      }
-
+      expect(await ensureGameServerAvailable(hostPage)).toBe(true);
       await hostPage.goto('/', { waitUntil: 'domcontentloaded' });
-      await hostPage.waitForSelector('[data-game-id]', { timeout: 15000 }).catch(() => {});
-
-      const matchId = await createSWRoomViaAPI(hostPage, {
-        setupData: {
-          enableAi: true,
-          seatControllers: {
-            '1': {
-              type: 'local-ai',
-              minimumActionDelayMs: 0,
-            },
-          },
-        },
-      });
-      if (!matchId) {
-        test.skip(true, 'AI room creation failed or backend unavailable.');
-      }
-
-      await ensurePlayerIdInUrl(hostPage, '0');
-      await hostPage.goto(`/play/summonerwars/match/${matchId!}?playerID=0`, { waitUntil: 'domcontentloaded' });
-
-      await waitForState(hostPage, async () => {
-        return await hostPage.getByTestId('debug-toggle').isVisible().catch(() => false);
-      }, { timeout: 30000, message: '等待 Summoner Wars 在线房间调试面板就绪' });
-      await waitForOnlineAiDebugApi(hostPage, 15000);
-
+      const matchId = await createSWRoomViaAPI(hostPage, { setupData: {
+        enableAi: true,
+        seatControllers: { '1': { type: 'local-ai', minimumActionDelayMs: 3000 } },
+      } });
+      expect(matchId).toBeTruthy();
+      await hostPage.goto(`/play/summonerwars/match/${matchId}?playerID=0`, { waitUntil: 'domcontentloaded' });
+      await waitForOnlineAiDebugApi(hostPage);
+      const live = await getMatchState(matchId!, hostPage);
+      const authoritative = buildSummonerWarsOnlineAiSummonRaceState(live);
+      // 现代线上AI由服务端权威状态驱动；浏览器的调试观察副本不再执行AI命令。
+      const stale = buildSummonerWarsStaleAiDrawSeatState(authoritative);
+      await setOnlineAiSeatStateOverride(hostPage, '1', stale);
+      expect(await hostPage.evaluate(() => (window as any).__BG_ONLINE_AI_DEBUG__.getSeatLatestState('1').core.phase)).toBe('draw');
+      const oldIds = new Set((authoritative.core as any).board.flat().flatMap((cell: any) => cell.unit ? [cell.unit.instanceId] : []));
+      const beforeCount = countUnitsForPlayer(authoritative.core as any, '1');
+      const access = await hostPage.evaluate(id => {
+        const stored = JSON.parse(localStorage.getItem(`match_creds_${id}`)!);
+        return { playerId: stored.playerID, credentials: stored.credentials };
+      }, matchId!);
+      await injectMatchState(matchId!, authoritative as never, undefined, access);
       await expect.poll(async () => {
-        return hostPage.evaluate(() => {
-          const api = (window as Window & { __BG_ONLINE_AI_DEBUG__?: OnlineAiDebugApi }).__BG_ONLINE_AI_DEBUG__;
-          return Boolean(api?.getSeatLatestState?.('1'));
-        });
-      }, {
-        timeout: 15000,
-        message: '等待 AI seat latestState 首次同步完成',
-      }).toBe(true);
-
-      const liveState = await getMatchState(matchId!, hostPage);
-      const authoritativeSummonState = buildSummonerWarsOnlineAiSummonRaceState(liveState);
-      const staleDrawSeatState = buildSummonerWarsStaleAiDrawSeatState(authoritativeSummonState);
-      await setOnlineAiSeatStateOverride(hostPage, '1', staleDrawSeatState);
-      await injectMatchState(matchId!, authoritativeSummonState as never, hostPage);
-      await waitForSummonerWarsUI(hostPage, 30000);
-
-      const beforeCore = await readCoreState(hostPage);
-      const beforeAiUnitCount = countUnitsForPlayer(beforeCore as Record<string, any>, '1');
-      expect(beforeAiUnitCount).toBeGreaterThan(0);
-
+        const state = await readCoreState(hostPage);
+        return { phase: state.phase, current: state.currentPlayer, units: countUnitsForPlayer(state, '1') };
+      }).toEqual({ phase: 'summon', current: '1', units: beforeCount });
+      await hostPage.screenshot({ path: getEvidenceScreenshotPath(testInfo, 'server-authority-stale-seat-before', { filename: 'server-authority-stale-seat-before.png' }) });
       await expect.poll(async () => {
-        const core = await readCoreState(hostPage);
-        return {
-          currentPlayer: core?.currentPlayer ?? null,
-          phase: core?.phase ?? null,
-        };
-      }, {
-        timeout: 8000,
-        message: '等待注入后的 AI summon 状态在前端稳定',
-      }).toEqual({
-        currentPlayer: '1',
-        phase: 'summon',
-      });
-
-      const beforeGuardPath = getEvidenceScreenshotPath(testInfo, 'online-ai-stale-seat-before-guard', {
-        filename: 'online-ai-stale-seat-before-guard.png',
-      });
-      await hostPage.screenshot({ path: beforeGuardPath, fullPage: false });
-
-      await hostPage.waitForTimeout(2500);
-
-      const guardedCore = await readCoreState(hostPage);
-      expect(guardedCore.currentPlayer).toBe('1');
-      expect(guardedCore.phase).toBe('summon');
-      expect(countUnitsForPlayer(guardedCore as Record<string, any>, '1')).toBe(beforeAiUnitCount);
-
-      const guardedPath = getEvidenceScreenshotPath(testInfo, 'online-ai-stale-seat-after-guard', {
-        filename: 'online-ai-stale-seat-after-guard.png',
-      });
-      await hostPage.screenshot({ path: guardedPath, fullPage: false });
-
-      await expect.poll(async () => {
-        const latestState = await getMatchState(matchId!, hostPage);
-        const core = latestState.core as Record<string, any>;
-        return {
-          currentPlayer: core?.currentPlayer ?? null,
-          phase: core?.phase ?? null,
-          aiUnitCount: countUnitsForPlayer(core, '1'),
-        };
-      }, {
-        timeout: 20000,
-        message: '等待服务端 watchdog 使用 legal action 为 AI 真正召唤单位',
-      }).toEqual({
-        currentPlayer: '1',
-        phase: 'summon',
-        aiUnitCount: beforeAiUnitCount + 1,
-      });
-
-      await expect.poll(async () => {
-        const latestState = await getMatchState(matchId!, hostPage);
-        const core = latestState.core as Record<string, any>;
-        return {
-          currentPlayer: core?.currentPlayer ?? null,
-          phase: core?.phase ?? null,
-          aiUnitCount: countUnitsForPlayer(core as Record<string, any>, '1'),
-        };
-      }, {
-        timeout: 10000,
-        message: '等待前端 UI 同步到 watchdog 已成功召唤的状态',
-      }).toEqual({
-        currentPlayer: '1',
-        phase: 'summon',
-        aiUnitCount: beforeAiUnitCount + 1,
-      });
-
-      const recoveredServerState = await getMatchState(matchId!, hostPage);
-      const recoveredServerCore = recoveredServerState.core as Record<string, any>;
-      const newUnitPosition = findNewUnitPositionForPlayer(
-        authoritativeSummonState.core as Record<string, any>,
-        recoveredServerCore,
-        '1',
-      );
-      expect(newUnitPosition).not.toBeNull();
-
-      await expect(hostPage.getByTestId(`sw-unit-${newUnitPosition!.row}-${newUnitPosition!.col}`)).toBeVisible({
-        timeout: 10000,
-      });
-
-      const recoveredPath = getEvidenceScreenshotPath(testInfo, 'online-ai-stale-seat-watchdog-summoned', {
-        filename: 'online-ai-stale-seat-watchdog-summoned.png',
-      });
-      await hostPage.screenshot({ path: recoveredPath, fullPage: false });
+        const state = await getMatchState(matchId!, hostPage) as any;
+        return state.sys.eventStream.entries.some((entry: any) => entry.event.type === SW_EVENTS.UNIT_SUMMONED && entry.event.payload.playerId === '1');
+      }, { timeout: 30000 }).toBe(true);
+      const after = await getMatchState(matchId!, hostPage) as any;
+      const summoned = after.core.board.flat().map((cell: any) => cell.unit).find((unit: any) => unit?.owner === '1' && !oldIds.has(unit.instanceId));
+      expect(summoned).toBeDefined();
+      expect(countUnitsForPlayer(after.core, '1')).toBeGreaterThan(beforeCount);
+      await expect(hostPage.locator(`[data-unit-id="${summoned.instanceId}"]`)).toBeVisible();
+      expect(await hostPage.evaluate(() => (window as any).__BG_ONLINE_AI_DEBUG__.getSeatLatestState('1').core.phase)).toBe('draw');
+      await hostPage.screenshot({ path: getEvidenceScreenshotPath(testInfo, 'server-authority-stale-seat-summoned', { filename: 'server-authority-stale-seat-summoned.png' }) });
     } finally {
       await clearOnlineAiSeatStateOverride(hostPage, '1');
       await hostContext.close();

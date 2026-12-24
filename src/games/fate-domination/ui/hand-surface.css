@@ -82,6 +82,9 @@
 .fd-skill-cards { justify-content: flex-start; }
 .fd-skill-slot > .fd-runtime-card-shell { width: 100%; }
 .fd-skill-slot > .fd-runtime-card-shell:has(:focus-visible) { z-index: 30; }
+.fd-skill-slot:has(.fd-card-above-actions) { z-index: 20; }
+.fd-skill-slot:has(.fd-card-above-actions :focus-visible),
+.fd-skill-slot:has(.fd-card-above-actions:hover) { z-index: 40; }
 :is(.fd-attack-cards, .fd-played-cards) > .fd-runtime-card-shell:has(> .fd-runtime-card:focus-visible, > .fd-card-inspect:focus-visible, > .fd-card-above-actions :focus-visible) { z-index: 30; }
 @media (hover: hover) and (pointer: fine) {
     /* 单牌抬起抵消整排下移；不改变占位，技能排的上内边距留出少量余量。 */

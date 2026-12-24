@@ -17,6 +17,8 @@ import {isFateResidualSkill, isFateTerritoryCreation} from '../domain/battlefiel
 import './hand-surface.css';
 import {useTouchLongPress} from '../../../hooks/ui/useTouchLongPress';
 import {useTranslation} from 'react-i18next';
+import {resolveFateAbilityDefinition} from '../domain/abilityRegistry';
+import {resolveFateAbilitySource} from '../domain/abilitySource';
 
 const inspectSize = 'clamp(18px, calc(var(--fd-hand-card-width) - var(--fd-card-overlap, 0px) - 8px), 32px)';
 
@@ -49,6 +51,7 @@ interface Props {
     onRejectCard?: (id:string,faceDown?:boolean,ability?:boolean)=>void;
     onReject?: (reason:string)=>void;
     onPlaySkill: (id: string) => void;
+    onAutoAbilityChange?: (abilityId:string,enabled:boolean)=>void;
     canPlayAbility?: (id: string) => boolean;
     getAbilityActions?: (cardId: string) => readonly FateCardAbilityAction[];
     getCardPower?: (cardId: string, faceDown?: boolean) => { base: number; current: number } | undefined;
@@ -91,7 +94,7 @@ interface Props {
 }
 
 /** The attack and skill hands stay separate; played cards remain direct card objects. */
-export function FateHandSurface({player, round, power, skills, canSelect, canSelectCard, onSelect, onRejectCard, onReject, onPlaySkill, canPlayAbility, getAbilityActions, getCardPower, copies, activeTriggerId, onCancelTrigger, copyChoice, handChoice, activeCardChoice, playedActions, detachPlayedActions, onInspect, onDismissHoverInspection, shouldSuppressFocusPreview, ridingChoice, requestedCardId, rollbackRevision = 0}: Props) {
+export function FateHandSurface({player, round, power, skills, canSelect, canSelectCard, onSelect, onRejectCard, onReject, onPlaySkill, onAutoAbilityChange, canPlayAbility, getAbilityActions, getCardPower, copies, activeTriggerId, onCancelTrigger, copyChoice, handChoice, activeCardChoice, playedActions, detachPlayedActions, onInspect, onDismissHoverInspection, shouldSuppressFocusPreview, ridingChoice, requestedCardId, rollbackRevision = 0}: Props) {
     const { t } = useTranslation('game-fate-domination');
     const interactionScope = JSON.stringify([player.id, canSelect, ridingChoice?.interactionId ?? null, ridingChoice?.round ?? null, rollbackRevision]);
     const [faceDownState, setFaceDownState] = useState<{scope: string; value: boolean}>({scope: '', value: false});
@@ -203,6 +206,7 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
         cancel,
         actions,
         note,
+        accessory,
         cardName,
         actionKey,
         focusKey,
@@ -211,6 +215,7 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
         cancel?: { ariaLabel: string; onClick: () => void };
         actions: readonly FateCardAbilityAction[];
         note?: { label: string; cls: string };
+        accessory?: ReactNode;
         cardName: string;
         actionKey: 'ui.hand.skillAction' | 'ui.hand.attackAction';
         focusKey: string;
@@ -223,7 +228,7 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
                 </button>
             </div>;
         }
-        if (actions.length > 0) {
+        if (actions.length > 0 || accessory) {
             return <div className="fd-card-above-actions">
                 {actions.map((action, index) => <button
                     key={action.id}
@@ -233,9 +238,20 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
                     aria-label={actionKey === 'ui.hand.skillAction' ? t('ui.hand.skillAction', { action: action.label, name: cardName }) : t('ui.hand.attackAction', { action: action.label, name: cardName })}
                     onClick={action.onActivate ?? (() => onPlaySkill(action.id))}
                 >{action.label}</button>)}
+                {accessory}
             </div>;
         }
         return note ? <span className={`fd-card-above-note ${note.cls}`}>{note.label}</span> : null;
+    };
+
+    const renderAutoControl = (definitionId:string, name:string) => {
+        const ability=resolveFateAbilityDefinition(definitionId);
+        if(!ability?.defaultAutoUse||!onAutoAbilityChange||ridingChoice||copyChoice||handChoice||activeCardChoice)return undefined;
+        const enabled=player.autoAbilityPreferences?.[ability.id]!==false;
+        return <button type="button" className="fd-card-above-btn is-auto" aria-pressed={enabled}
+            aria-label={t('ui.hand.autoAbility',{name,state:t(enabled?'ui.hand.autoOn':'ui.hand.autoOff')})}
+            title={t('ui.hand.autoAbilityHint')} data-auto-ability={ability.id}
+            onClick={()=>onAutoAbilityChange(ability.id,!enabled)}>{t(enabled?'ui.hand.autoOn':'ui.hand.autoOff')}</button>;
     };
 
     const renderSkill = ({skill, assetPath, available, abilityAvailable, abilityActions}: FateSkillCardView, active = false, stagedSkill = false) => {
@@ -277,6 +293,7 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
             actions: aboveActions,
             note: aboveNote,
             cardName: effectiveName,
+            accessory: renderAutoControl(resolveFateAbilitySource(player,skill.id,copies)?.definitionId??'',effectiveName),
             actionKey: 'ui.hand.skillAction',
             focusKey: `skill-${player.id}-${skill.id}`,
             focusOnFirstAction: focusOnAboveBtn,
@@ -338,6 +355,7 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
     const renderAttack = (card: CardInstance, isStaged = false, committed = false) => {
         const definition = FATE_ATTACK_BY_ID[card.definitionId];
         if (!definition) return null;
+        const autoControl=renderAutoControl(card.definitionId,definition.name);
         const abilityAvailable = Boolean(canPlayAbility?.(card.id));
         const ridingSelected = Boolean(ridingChoice && ridingSelection.includes(card.id));
         const handSelected = Boolean(handChoice?.selectedIds.includes(card.id));
@@ -383,6 +401,7 @@ export function FateHandSurface({player, round, power, skills, canSelect, canSel
                 actions: aboveActions,
                 note: aboveNote,
                 cardName: definition.name,
+                accessory: autoControl,
                 actionKey: 'ui.hand.attackAction',
                 focusKey: `attack-${player.id}-${card.id}`,
                 focusOnFirstAction: focusOnAboveBtn,

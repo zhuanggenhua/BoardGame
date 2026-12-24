@@ -250,6 +250,7 @@
     }
   },
   "actions": {
+    "moguCommandDecline": "放弃攻击并消灭目标",
     "closePreview": "关闭预览",
     "close": "关闭",
     "cancel": "取消",
@@ -686,6 +687,7 @@
   },
   "interaction": {
     "sw": {
+      "moguCommandAttack": "命令：选择额外攻击的目标，然后消灭受命单位",
       "eventTarget": "选择事件卡目标",
       "magicEventChoice": "魔力阶段：选择打出或弃牌换魔力",
       "funeralPyre": "殉葬火堆：选择治疗目标",

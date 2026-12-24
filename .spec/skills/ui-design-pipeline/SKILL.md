@@ -1,16 +1,17 @@
 ---
 name: ui-design-pipeline
-description: "复杂 UI 设计生成链路。用于新页面、新游戏 UI、复杂 dashboard、重做布局、设计稿前规划、UI 评审回流；强制按「找参考→出 PC 设计稿并审美自审→拍板后落地 PC→PC 通过后等比缩放做移动」推进。"
+description: "玩家可见新 UI 或明确要求改版时的设计生成链路；不用于既有 UI 缺陷修复与恢复。"
 ---
 
 # UI Design Pipeline
 
-本 skill 负责把 UI 需求收口为**先看参考、先出可审设计稿、先自审过关、再拍板落地**的硬流程。所有长期质量红线与门禁正文统一以 [`ui-change-gates`](../../knowledge/standards/ui-change-gates.md) 和 [`ui-ux`](../../knowledge/standards/ui-ux.md) 为唯一主源，本 skill 只编排执行顺序与交付检查，不复制正文。
+本 skill 是新增玩家可见 UI 与明确界面改版的设计工作流；先看参考、出可审设计稿并通过自审后再落地。长期质量红线与门禁正文以 [`ui-change-gates`](../../knowledge/standards/ui-change-gates.md) 和 [`ui-ux`](../../knowledge/standards/ui-ux.md) 为准。既有 UI 缺陷修复与恢复不进入设计提案流程，按原有界面合同修复，并使用 [`ui-audit-loop`](../ui-audit-loop/SKILL.md) 验收受影响结果。
 
 ## 使用场景
 
-- 凡新增、重构或返工玩家可见 UI（含面板、浮层、提示条、徽章、选牌、决策弹窗与主界面），**必须先走本流程**。
-- 仅纯文字 typo、单像素对齐或用户明确免除设计稿的极小热修可跳过。
+- 新增玩家可见 UI，或用户明确要求改版、重做既有界面时，走本流程。
+- 既有 UI 的缺陷修复与恢复不属于新设计：修复动画、预览、提示、素材 / 事件接线、尺寸或布局错误，且目标是让现有界面按原有用途正常工作时，直接在既有 owner 修复并按 [`ui-audit-loop`](../ui-audit-loop/SKILL.md) 验收；不因称为“返工 / 返修”而要求外部参考、设计稿或重新拍板。
+- 修复只有在证据表明必须新增 UI 能力、改变已确认的布局 / 交互合同，或用户明确把目标改为界面改版时，才对新增或改版部分进入本流程；范围外原界面继续按缺陷修复处理。
 
 ## 固定三段式执行顺序（不可跳过）
 

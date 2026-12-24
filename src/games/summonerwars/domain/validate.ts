@@ -40,7 +40,7 @@ import {
 } from './helpers';
 import { getPhaseDisplayName } from './execute';
 import { validateAbilityActivation } from './abilityValidation';
-import { VALID_FACTION_IDS, getBaseCardId, CARD_IDS, isMoguFungalBeastCard, isMoguSporePlagueBodyCard } from './ids';
+import { VALID_FACTION_IDS, getBaseCardId, CARD_IDS, isMoguFungalBeastCard } from './ids';
 import { isSummonerWarsAiSeat } from './utils';
 
 const INTERACTIVE_EVENT_BASE_IDS = new Set<string>([
@@ -144,10 +144,8 @@ const hasValidEventInteractionTargets = (
       return friendlyUnits.some((unit) => unit.card.unitClass !== 'summoner');
     }
     case CARD_IDS.MOGU_RELEASE_SPORES: {
-      if (!summoner) return false;
-      const hasDiscardBody = core.players[playerId].discard
-        .some((card) => card.cardType === 'unit' && isMoguSporePlagueBodyCard(card));
-      return hasDiscardBody && hasAdjacentEmptyCell(core, summoner.position);
+      // ‘至多两张’包含零张，不附加非零弃牌/空位门槛。
+      return !!summoner;
     }
     case CARD_IDS.FROST_GLACIAL_SHIFT: {
       if (!summoner) return false;

@@ -20,6 +20,7 @@ export interface LoadedNoble {
 const characters = new Map<string, LoadedCharacter>();
 const pending = new Map<string, { priority: 'high' | 'low'; controller: AbortController; load: Promise<void> }>();
 let noble: LoadedNoble | undefined;
+let nobleLoadError: unknown;
 let noblePending: { priority: 'high' | 'low'; controller: AbortController; load: Promise<void> } | undefined;
 let owners = 0;
 let generation = 0;
@@ -41,6 +42,7 @@ export function retainFgoAssets(): () => void {
     characters.clear();
     noble?.textures.forEach(texture => texture.dispose());
     noble = undefined;
+    nobleLoadError = undefined;
     pending.clear();
     noblePending = undefined;
   };
@@ -98,6 +100,7 @@ export function preloadFgoNoble(priority: 'high' | 'low' = 'low'): Promise<void>
   if (noble) return Promise.resolve();
   if (noblePending && (priority !== 'high' || noblePending.priority === 'high')) return noblePending.load;
   noblePending?.controller.abort();
+  nobleLoadError = undefined;
   const root = 'fgo-cutscene/np100100/';
   const currentGeneration = generation;
   const parentSignal = controller.signal;
@@ -134,13 +137,18 @@ export function preloadFgoNoble(priority: 'high' | 'low' = 'low'): Promise<void>
       textures.forEach(item => item.dispose());
       throw error;
     }
-  })().finally(() => {
+  })().catch(error => {
+    if (currentGeneration === generation && !signal.aborted) nobleLoadError = error;
+    throw error;
+  }).finally(() => {
     parentSignal.removeEventListener('abort', abort);
     if (noblePending?.load === load) noblePending = undefined;
   });
   noblePending = { priority, controller: request, load };
   return load;
 }
+
+export function fgoNobleLoadError(): unknown { return nobleLoadError; }
 
 export function loadedFgoNoble(): LoadedNoble | undefined { return noble; }
 

@@ -9,6 +9,7 @@
 .fd-victory-marker.is-scoring { z-index:5; filter:drop-shadow(0 0 12px rgba(255, 224, 128, 0.95)); }
 .fd-victory-marker.is-scoring .fd-victory-portrait::before { content:''; position:absolute; inset:-6px; border-radius:50%; border:2px solid #ffe490; box-shadow:0 0 16px rgba(255, 224, 128, 0.78); animation:fdVictoryHalo 0.9s ease-out infinite; }
 .fd-victory-delta { position:absolute; left:50%; bottom:calc(100% + 6px); transform:translateX(-50%); padding:2px 8px; border-radius:999px; border:1px solid #ffe699; background:rgba(16, 23, 23, 0.94); color:#ffe99d; font:800 18px/1.1 Arial,sans-serif; white-space:nowrap; box-shadow:0 4px 12px rgba(0, 0, 0, 0.72); animation:fdVpRise 1.25s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.fd-victory-delta.is-black-mud { border-color:#b995ff; background:rgba(35, 15, 54, 0.96); color:#f1dcff; text-shadow:0 0 8px rgba(204, 151, 255, 0.9); }
 .fd-victory-portrait { position:relative; display:block; width:auto; height:100%; aspect-ratio:1; }
 .fd-victory-portrait > img { display:block; width:100%; height:100%; object-fit:contain; filter:drop-shadow(0 1px 3px #000a); }
 .fd-victory-marker[data-eliminated="true"] .fd-victory-portrait::after { content:''; position:absolute; inset:calc(50% - 2px) 0 auto; height:4px; background:#ed4d59; transform:rotate(-39deg); }

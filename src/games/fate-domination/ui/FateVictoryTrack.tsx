@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { OptimizedImage } from '../../../components/common/media/OptimizedImage';
 import type { PlayerId } from '../../../engine/types';
@@ -8,22 +9,37 @@ import { fateTokenAsset } from './identityArtwork';
 type ScoreSeat = { playerId: string; seat: number; masterId: string; points: number; eliminated: boolean };
 
 function printedMarkerPlacement(index: number, count: number) {
-    if (count === 1) return { dx: 0, dy: 0, size: 56 };
+    if (count === 1) return { dx: 0, dy: 0, size: 82 };
     const crowded = count > 3;
-    if (crowded && index === 0) return { dx: 0, dy: 0, size: 26 };
+    if (crowded && index === 0) return { dx: 0, dy: 0, size: 32 };
     const angle = crowded ? (index - 1) * 2 * Math.PI / (count - 1) : index * 2 * Math.PI / count;
-    const radius = crowded ? 28 : 23;
-    return { dx: Math.cos(angle) * radius, dy: Math.sin(angle) * radius, size: crowded ? 26 : 36 };
+    const radius = crowded ? 24 : 23;
+    return { dx: Math.cos(angle) * radius, dy: Math.sin(angle) * radius, size: crowded ? 32 : count === 2 ? 46 : 40 };
 }
 
 export function FateVictoryTrack({
     players,
     playerIds,
     scoreChanges,
+    scorePulseKey,
+    scorePulseSource,
 }: Pick<FateDominationCore, 'players' | 'playerIds'> & {
     scoreChanges?: Record<PlayerId, FateBattleScoreChange> | null;
+    scorePulseKey?: string | number | null;
+    scorePulseSource?: string | null;
 }) {
     const { t } = useTranslation('game-fate-domination');
+    const [activeScorePulseKey, setActiveScorePulseKey] = useState<string | number | null>(null);
+    useEffect(() => {
+        if (scorePulseKey == null) {
+            setActiveScorePulseKey(null);
+            return;
+        }
+        setActiveScorePulseKey(scorePulseKey);
+        const timer = window.setTimeout(() => setActiveScorePulseKey(null), 1_350);
+        return () => window.clearTimeout(timer);
+    }, [scorePulseKey]);
+    const visibleScoreChanges = scorePulseKey == null || activeScorePulseKey === scorePulseKey ? scoreChanges : null;
     const groups = new Map<number, ScoreSeat[]>();
     const below: ScoreSeat[] = [];
     const above: ScoreSeat[] = [];
@@ -40,7 +56,7 @@ export function FateVictoryTrack({
     });
 
     const marker = (seat: ScoreSeat, x: number, y: number, size: number, outside = false) => {
-        const delta = scoreChanges?.[seat.playerId]?.delta ?? 0;
+        const delta = visibleScoreChanges?.[seat.playerId]?.delta ?? 0;
         const scoring = delta > 0;
         return (
             <span
@@ -59,7 +75,7 @@ export function FateVictoryTrack({
                 </span>
                 {outside && <span aria-hidden="true">{seat.points}</span>}
                 {scoring && (
-                    <span className="fd-victory-delta" data-testid={`fate-victory-delta-${seat.playerId}`} aria-hidden="true">
+                    <span key={`${seat.playerId}:${scorePulseKey ?? 'score'}`} className={`fd-victory-delta${scorePulseSource === 'fate:black-mud' ? ' is-black-mud' : ''}`} data-testid={`fate-victory-delta-${seat.playerId}`} aria-hidden="true">
                         +{delta}
                     </span>
                 )}

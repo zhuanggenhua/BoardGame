@@ -144,6 +144,7 @@ export function createFrontEndController({
   onReconnectActiveMatch = null,
   onEnterLanding = null,
   onOpenFeedback = null,
+  onOpenFriends = null,
   onScreenRender = () => {},
 }) {
   const LANDING_ROTATIONS = createLandingRotations();
@@ -151,7 +152,7 @@ export function createFrontEndController({
   const nativeLabel = (key, fallback) => Object.hasOwn(localeEntries.ui, key)
     ? escapeHtml(t(key))
     : fallback ? escapeHtml(t(fallback)) : '';
-  // Target URLs of the four P_ui_Rules_* button components in frontend-lobby-prefabs.json.
+  // Original PC f672e7f9 / Phone 6fe6f55d: P_ui_Rules_* -> URLObjectBehaviour.Event_OpenURL.
   const rulebooks = {
     bol1: 'https://restorationgames.com/wp-content/uploads/2019/07/UM-Battle_of_Legends_vol1_Rules-two-page.pdf',
     lrvb: 'https://restorationgames.com/wp-content/uploads/2020/11/UM-Little_Red_Riding_HoodvBeowulf-Rules-two-page.pdf',
@@ -407,13 +408,6 @@ export function createFrontEndController({
           <img class="u-tut-done" data-prefab="Locked" src="${FE_SPRITES.lockedIcon}" alt="" hidden />
           <img class="u-tut-done" data-prefab="SaveIcon" src="${FE_SPRITES.saveIcon}" alt="" hidden />
         </button>
-        <div class="u-tut-separator" data-prefab="P_ui_Separator">
-          <img class="u-tut-sep-bg" src="${FE_SPRITES.separatorBacker}" alt="" />
-          <span>${escapeHtml(t('tutorial.advanced.separator'))}</span>
-        </div>
-        <div class="u-tut-advanced">
-          ${['ftt.doors.1', 'ftt.doors.2', 'ftt.doors.3', 'ftt.doors.4', 'ftt.secretpassage', 'ftt.exhaust', 'ftt.hand.limit', 'ftt.lastsidekick'].map(key => `<p>${escapeHtml(t(key).replace(/<[^>]*>/g, ''))}</p>`).join('')}
-        </div>
       </div>
       <input class="u-native-scrollbar" type="range" min="0" max="100" value="0" data-scroll-target=".u-tut-scrollview" data-prefab="scrollbar_Default" aria-label="${escapeHtml(t('fe.tutorial'))}" />
       <img src="${FE_SPRITES.sword}" data-prefab="Anim_Spinner" alt="" hidden />
@@ -957,7 +951,7 @@ export function createFrontEndController({
             </select>
           </label>
           <div class="u-set-actions-row">
-            ${renderDefaultBtn(t('settings.feedback'), 'open-feedback', { prefab: 'Button_Feedback', escapeHtml })}
+            ${renderDefaultBtn(t('settings.feedback'), 'open-feedback', { prefab: 'Button_Feedback', w: 280, h: 56, fontSize: 24, escapeHtml })}
             ${onPlaymat ? renderDefaultBtn(t('fe.mainMenu'), 'return-main-from-playmat', { w: 280, h: 56, fontSize: 24, escapeHtml }) : ''}
             ${onPlaymat ? renderDefaultBtn(t('online.resign'), 'open-confirm-resign', { w: 240, h: 56, fontSize: 24, escapeHtml }) : ''}
           </div>
@@ -1000,17 +994,8 @@ export function createFrontEndController({
           ${renderDefaultBtn(t('rules.openBtn'), 'open-rules', { prefab: 'P_ui_RulesButton', escapeHtml })}
         `;
       } else {
-        const resolution = `${window.screen.width} × ${window.screen.height}`;
         pageContent = `
-          ${[
-            ['dropdown_Quality', 'settings.video.quality', getLocale() === 'zh-CN' ? '网页端自动适配' : 'Automatic (web)'],
-            ['dropdown_Resolution', 'settings.video.resolution', resolution],
-            ['dropdown_UIScale', 'settings.android.uiscale', '100%'],
-          ].map(([prefab, key, value]) => `<label class="u-set-row" data-prefab="${prefab}">
-            ${nativeLabel(key)}<select class="u-cfg-select u-native-select" disabled><option>${value}</option></select>
-          </label>`).join('')}
           ${renderSettingToggle('Windowed', 'windowed', nativeLabel('settings.pc.windowed'), !document.fullscreenElement)}
-          <p>${getLocale() === 'zh-CN' ? '垂直同步由浏览器自动管理。' : 'Vertical sync is managed by the browser.'}</p>
         `;
       }
 
@@ -1134,22 +1119,6 @@ export function createFrontEndController({
             ${boxIds.map(id => renderDefaultBtn(t('rules.box.' + id), 'rules-' + id, { prefab: rulebookPrefabs[id], w: 400, h: 64, fontSize: 26, escapeHtml })).join('')}
           </div>
           ${renderCloseBtn('close-submodal', t('button.close'), { x: 549, y: -31, escapeHtml })}
-        `)}
-      `;
-    }
-
-    if (state.subModal === 'friends') {
-      return `
-        <div class="u-click-shield"></div>
-        <div class="u-friends-chat-anchor" data-prefab="ChatAnchor" hidden></div>
-        ${renderDialogBox(1280, 120, 600, 840, 'red', `
-          <div class="u-dlg-head">${escapeHtml(t('fe.friends'))}</div>
-          <div class="u-friends-body" data-prefab="ScrollView"><p class="u-friends-help">${getLocale() === 'zh-CN' ? '输入好友提供的房间码，即可加入对局。' : 'Enter a room code shared by a friend to join a match.'}</p></div>
-          <form class="u-friends-foot" data-prefab="SocialBottomButtons" id="u-code-join-form">
-            <input id="u-friend-code-input" data-prefab="inputfield_Default" type="text" class="u-cfg-input u-native-input" value="${escapeHtml(state.joinCodeInput)}" placeholder="${escapeHtml(t('online.joinByCodePlaceholder'))}" maxlength="36" />
-            ${renderDefaultBtn(t('online.joinBtn'), 'join-by-code-friend', { w: 156, h: 64, escapeHtml })}
-          </form>
-          ${renderCloseBtn('close-submodal', t('button.close'), { x: 548, y: -40, w: 88, h: 88, escapeHtml })}
         `)}
       `;
     }
@@ -1306,29 +1275,6 @@ export function createFrontEndController({
             state.screen = 'waiting_room';
             render();
           } catch (e) { state.onlineError = e.message; state.subModal = null; render(); }
-        } else if (act === 'join-by-code' || act === 'join-by-code-friend') {
-          const code = state.joinCodeInput.trim();
-          if (!code) return;
-          try {
-            await ensureOnlineConnected();
-            await onlineClient.request('join_lobby_game', { roomIdOrCode: code, deckId: state.p1Deck });
-            state.subModal = null;
-            state.screen = 'waiting_room';
-            render();
-          } catch (e) {
-            if (e.message === 'wrong_password') {
-              state.joinRoomTarget = { roomId: code, name: code };
-              state.joinPasswordInput = '';
-              state.screen = 'online_play';
-              state.subModal = 'password_prompt';
-              render();
-            } else {
-              state.onlineError = e.message;
-              state.subModal = null;
-              state.screen = 'online_play';
-              render();
-            }
-          }
         } else if (act === 'confirm-create-online') {
           try {
             await ensureOnlineConnected();
@@ -1515,8 +1461,7 @@ export function createFrontEndController({
           state.subModal = 'rules';
           render();
         } else if (act === 'open-friends') {
-          state.subModal = 'friends';
-          render();
+          onOpenFriends?.();
         } else if (act === 'open-shop') {
           state.subModal = 'shop';
           render();
@@ -1567,9 +1512,7 @@ export function createFrontEndController({
     if (rPw) rPw.oninput = () => { state.onlineCreatePassword = rPw.value; };
     const rTimer = rootEl.querySelector('#u-online-timer');
     if (rTimer) rTimer.onchange = () => { state.onlineCreateTimer = rTimer.value; };
-    const fjCode = rootEl.querySelector('#u-friend-code-input');
-    if (fjCode) fjCode.oninput = () => { state.joinCodeInput = fjCode.value; };
-    for (const [id, action] of [['u-code-join-form', 'join-by-code-friend'], ['u-password-form', 'confirm-join-password']]) {
+    for (const [id, action] of [['u-password-form', 'confirm-join-password']]) {
       const form = rootEl.querySelector('#' + id);
       if (form) form.onsubmit = ev => {
         ev.preventDefault();

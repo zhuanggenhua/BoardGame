@@ -19,7 +19,7 @@ export const FATE_MAP_ROOMS: Record<LocationId, { x: number; y: number; w: numbe
   workshop: { x: 397, y: 30, w: 1036, h: 359, pawnX: 900, pawnY: 178 },
   miyama: { x: 397, y: 410, w: 1036, h: 357, pawnX: 1358, pawnY: 548 },
   shinto: { x: 397, y: 790, w: 1036, h: 357, pawnX: 1358, pawnY: 923 },
-  recon: { x: 34, y: 788, w: 344, h: 358, pawnX: 272, pawnY: 1116 },
+  recon: { x: 34, y: 788, w: 344, h: 358, pawnX: 206, pawnY: 967 },
 };
 
 export const FATE_DEPLOYMENT_SLOTS: Partial<Record<LocationId, readonly { x: number; y: number; w: number; h: number; pawnX: number; pawnY: number }[]>> = {
@@ -86,15 +86,19 @@ export function fatePawnPosition(core: FateDominationCore, locationId: LocationI
   const room = FATE_MAP_ROOMS[locationId];
   const slot = core.players[playerId].deploymentSlot;
   const anchor = slot !== null ? FATE_DEPLOYMENT_SLOTS[locationId]?.[slot] : undefined;
-  if (anchor) return { x: anchor.pawnX, y: anchor.pawnY };
-  if (locationId === 'recon') return { x: room.pawnX, y: room.pawnY };
+    if (anchor) return { x: anchor.pawnX, y: anchor.pawnY, size: 82 };
+  if (locationId === 'recon') {
+      return { x: room.pawnX, y: room.pawnY, size: 82 };
+  }
   const unbonused = core.battlefield[locationId].playerIds.filter(id => core.players[id].deploymentSlot === null);
   const index = Math.max(0, unbonused.indexOf(playerId));
   // 工房的自由站位避开印刷魔力点，保留部署与效果移动的视觉差别。
   const rowOffset = locationId === 'shinto' ? SHINTO_FIRST_FREE_ROW : 90;
   const origin = locationId === 'workshop' ? { x: room.pawnX, y: room.pawnY } : { x: 1150, y: room.y + rowOffset };
+  const spacing=unbonused.length>1 ? Math.min(96,(room.y+room.h-48-origin.y)/(unbonused.length-1)) : 0;
   return {
-    x: origin.x - (index % 2) * 90,
-    y: origin.y + Math.floor(index / 2) * 90,
+    x: origin.x,
+    y: origin.y + index * spacing,
+      size: unbonused.length>1 ? Math.min(82,spacing-4) : 82,
   };
 }

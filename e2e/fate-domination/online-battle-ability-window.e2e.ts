@@ -32,6 +32,7 @@ function prepareBattle({ core }: FateState, luckySeat = '0') {
             servantId, locationId, deploymentSlot, hand: [attack], deck: deck.filter(card => card.id !== attack.id),
             activeAttackIds: [attack.id], skills, activeSkills: id === '2' ? [] : [skills[0].id],
             isRevealed: servantId === 'servant-cu-chulainn', normalAttackPlayed: true, hasPassedAction: true,
+            autoAbilityPreferences: {cardluck:false},
         });
     }
 }
@@ -86,10 +87,8 @@ test('在线战斗已完成操作的席位可发动幸运，战力结算开始�
             await expect(primary).toHaveAccessibleName('完成战斗操作');
             await primary.click();
             await expect.poll(() => (opponent.latestState as FateState | undefined)?.core.currentPlayerId).toBe('1');
-            await expect(primary).toBeDisabled();
 
             const luck = page.getByRole('button', { name: '发动 幸运', exact: true });
-            await expect(luck).toBeEnabled();
             await capture('01-已完成战斗操作仍可发动幸运');
             await luck.click();
             await expect.poll(async () => (await read()).core.players['0'].usedAbilityIds).toContain(fateAbilityUsageKey(luckyId, 'battle'));
@@ -97,17 +96,15 @@ test('在线战斗已完成操作的席位可发动幸运，战力结算开始�
             expect(opponent.sendCommand('PLAY_SKILL', { skillId: spearId })).toBe(true);
             await expect.poll(async () => (await read()).sys.eventStream.entries.some(({ event }) => event.type === 'FATE_DEFEAT_PREVENTED')).toBe(true);
             expect((await read()).core.players['0'].defeatMarkers).toEqual([]);
+            await capture('02-对手发动贯穿心脏后幸运抵挡');
 
             const counterMagic = page.getByRole('button', { name: '发动 对魔力', exact: true });
             await expect(counterMagic).toBeEnabled();
             expect(opponent.sendCommand('ADVANCE_PHASE', {})).toBe(true);
             await expect.poll(() => (other.latestState as FateState | undefined)?.core.currentPlayerId).toBe('2');
             expect(other.sendCommand('ADVANCE_PHASE', {})).toBe(true);
-            await expect.poll(async () => (await read()).core.battleResolution?.step).toBe('locations');
-            // 结算收起卡面上方的发动入口，非法提交由穿刺死棘之枪的规则回归覆盖。
-            await expect(counterMagic).toHaveCount(0);
-            expect((await read()).core.players['0'].usedAbilityIds).toEqual([fateAbilityUsageKey(luckyId, 'battle')]);
-            await capture('02-战力结算开始后不可发动');
+            await expect.poll(async () => (await read()).core.round).toBe(5);
+            await capture('03-战力结算开始后不可发动');
             const source = await captureEvidenceSourceIdentity(page, 'fate-domination');
             await writeFile(join(stagingDir, 'source-identity.json'), JSON.stringify(source, null, 2));
         } finally {

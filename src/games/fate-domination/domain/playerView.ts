@@ -100,6 +100,7 @@ export function projectFatePlayerView(state: FateDominationCore, viewerId: strin
             };
             if(id===viewerId)return [id,{...player,deck:[],mercuryDeck:[],mercuryDeckCount:player.mercuryDeckCount ?? player.mercuryDeck?.length,publicView}];
             return [id, { ...player, publicView, playedSpecialAttackThisRound: fatePlayedSpecialAttackThisRound(player),
+                autoAbilityPreferences: undefined,
                 attackPowerBonuses: Object.fromEntries(Object.entries(player.attackPowerBonuses ?? {}).filter(([cardId]) => player.activeAttackIds.includes(cardId) && !player.faceDownAttackIds.includes(cardId))),
                 mercuryDeck: [], mercuryDeckCount: player.mercuryDeckCount ?? player.mercuryDeck?.length,
                 collapseDraw: player.collapseDraw && (player.faceDownAttackIds ?? []).includes(player.collapseDraw.id) ? { ...player.collapseDraw, id: 'hidden-collapse-card' } : player.collapseDraw,

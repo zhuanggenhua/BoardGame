@@ -16,8 +16,9 @@ export const isFateUnlimitedBladeWorksActive = (player: PlayerState) => player.a
 
 export function fateNormalAttackRange(player: PlayerState): { minimum: number; maximum: number } {
     if (isFateUnlimitedBladeWorksActive(player)) return { minimum: 0, maximum: 4 };
-    const count = hasInfiniteFateMana(player) ? 3 : 2;
-    return { minimum: count, maximum: count };
+    return hasInfiniteFateMana(player)
+        ? { minimum: 2, maximum: 3 }
+        : { minimum: 2, maximum: 2 };
 }
 
 /** 保留旧调用点的上限语义。需要展示或校验下限时使用 fateNormalAttackRange。 */

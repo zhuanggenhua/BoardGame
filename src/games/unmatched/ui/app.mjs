@@ -1,4 +1,3 @@
-import { createUndoControl } from './undo-control.mjs';
 import { createTeamPlayerHud } from './team-player-hud.mjs';
 import { createPlaymatLoading } from './playmat-loading.mjs';
 import { waitForLiveFighters } from './live-fighter.mjs';
@@ -101,7 +100,6 @@ const els = {
   openSetupBtn: root.querySelector('#' + 'open-setup-btn'),
   statusBanner: root.querySelector('#' + 'status-banner'),
   toggleDrawerBtn: root.querySelector('#' + 'toggle-drawer-btn'),
-  pausePlayBtn: root.querySelector('#' + 'pause-play-btn'),
   closeDrawerBtn: root.querySelector('#' + 'close-drawer-btn'),
   sideDrawer: root.querySelector('#' + 'side-drawer'),
   opponentHud: root.querySelector('#' + 'opponent-hud'),
@@ -127,10 +125,6 @@ const els = {
   frontendRoot: root.querySelector('#' + 'frontend-root'),
 };
 
-els.pausePlayBtn.onclick = () => callbacks.togglePause?.();
-const undoControl = createUndoControl({ root, button: els.undoBtn, send: callbacks.undo,
-  cancelSelection: () => { uiState.selectedAttackOption = null; uiState.selectedAttackerId = null; render(); }, t: (key, params) => t(key, params),
-});
 // 仅保留等待播放击败表现的画面节点，不改变权威棋盘状态。
 const defeatVisuals = new Set();
 // 仅保存正在播放的表现偏移，重绘棋盘时重新应用到同一权威棋子。
@@ -471,6 +465,9 @@ listen('unmatched-settings', () => { syncSourceHandPosition(); refreshLiveFighte
 // Playmat 的画布按高度缩放，PlayerAnchor 位于 1.7275542 的 FitInParent 内。
 function updatePlayerHudScale() {
   const rootRect = root.getBoundingClientRect();
+  root.style.setProperty('--unmatched-display-scale', `${rootRect.width / root.clientWidth}`);
+  root.style.setProperty('--unmatched-visible-width', `${rootRect.width}px`);
+  root.style.setProperty('--unmatched-visible-height', `${rootRect.height}px`);
   const phoneViewport = window.matchMedia('(pointer: coarse)').matches;
   // 教程沿用参考横屏的完整画布比例，窄屏也要给牌槽与发言头像留足间距。
   const tutorialPhone = phoneViewport && Boolean(root.querySelector('#tutorial-guide[data-opening]'));
@@ -491,13 +488,7 @@ function updatePlayerHudScale() {
   playmatRoot.style.setProperty('--source-ui-scale', hudScale);
   els.undoBtn.style.setProperty('--undo-hit-size', `${44 / (hudScale * rootRect.width / root.clientWidth)}px`);
   const systemButtons = root.querySelector('.system-buttons');
-  const drawerHead = root.querySelector('.drawer-head');
   systemButtons.append(els.openSetupBtn);
-  if (phoneViewport) {
-    drawerHead.insertBefore(els.pausePlayBtn, els.closeDrawerBtn);
-  } else {
-    systemButtons.append(els.pausePlayBtn);
-  }
   const visibleRect = root.closest('.game-page-viewport')?.getBoundingClientRect() ?? rootRect;
   const clippedRight = Math.max(0, rootRect.right - visibleRect.right) * root.clientWidth / rootRect.width;
   playmatRoot.style.setProperty('--source-visible-right-inset', `${clippedRight}px`);
@@ -634,6 +625,8 @@ let uiState = {
   entitySelectionIds: new Set(),
   reorderIds: [],
   reorderPendingId: null,
+  promptId: null,
+  promptOptionId: null,
 };
 
 function resetUiSelection() {
@@ -644,6 +637,8 @@ function resetUiSelection() {
   uiState.entitySelectionIds.clear();
   uiState.reorderIds = [];
   uiState.reorderPendingId = null;
+  uiState.promptId = null;
+  uiState.promptOptionId = null;
 }
 
 function escapeHtml(str) {
@@ -1786,7 +1781,10 @@ function renderSelfCornerHud(player, snap) {
   container.append(actionTracker(player, snap, assets));
   hudMaterials.update(container, player, hero);
   els.selfHud.querySelector('[data-inspect]')?.addEventListener('click', () => openAdvancedInfo(player.id, 'deck'));
-  undoControl.selectionChanged(Boolean(uiState.selectedAttackOption));
+  els.undoBtn.classList.toggle('hidden', !uiState.selectedAttackOption);
+  els.undoBtn.title = t('button.cancelCard');
+  els.undoBtn.setAttribute('aria-label', els.undoBtn.title);
+  els.undoBtn.onclick = () => { uiState.selectedAttackOption = null; uiState.selectedAttackerId = null; render(); };
 }
 
 function renderTeamHud(snap, bottomPlayer, primaryOpponent) {
@@ -2330,11 +2328,6 @@ function render(snapshot = null, { preserveBoard = false } = {}) {
           els.actionControls.appendChild(btn);
         }
       }
-      const cBtn = document.createElement('button');
-      cBtn.className = 'ctx-btn';
-      cBtn.textContent = t('button.cancelCard');
-      cBtn.onclick = () => { uiState.selectedAttackOption = null; uiState.selectedAttackerId = null; render(); };
-      els.actionControls.appendChild(cBtn);
     }
   } else if (pending.type === 'ManeuverStep' || pending.type === 'FreeMoveStep') {
     const isMan = pending.type === 'ManeuverStep';
@@ -2567,8 +2560,6 @@ function render(snapshot = null, { preserveBoard = false } = {}) {
   renderTutorialHighlights(snap);
 }
 
-let dismissedPeek = '';
-
 function selectionCard(id, player) {
   return player?.hand.find(card => card.id === id || card.cardId === id)
     ?? visibleCards.get(id)
@@ -2578,6 +2569,10 @@ function selectionCard(id, player) {
 
 function renderSelectionPrefab(snap, pending) {
   const host = els.actionControls;
+  if (uiState.promptId !== pending?.id) {
+    uiState.promptId = pending?.id ?? null;
+    uiState.promptOptionId = null;
+  }
   const player = snap.players.find(item => item.id === pending?.playerId);
   const options = pending?.options ?? [];
   const numericValue = opt => opt.metadata?.guess ?? opt.metadata?.value ?? opt.label;
@@ -2586,9 +2581,25 @@ function renderSelectionPrefab(snap, pending) {
   const entityChoices = pending?.type === 'SelectEntities' && pending.targetKind !== 'space';
   const cards = pending?.type === 'ReorderCards' || pending?.type === 'DiscardExtras' ||
     (entityChoices && pending.targetKind === 'card');
-  if (pending?.type === 'ChoicePrompt' || entityChoices || cards) {
+  const revealConfirmation = snap.lastPeek?.cards?.length && pending?.type === 'ChoicePrompt' && pending.promptKey === 'PromptBuilders.RevealHand';
+  if (revealConfirmation) {
+    // Peek.RevealHand -> FromReveal -> IDetailedRevealChoice -> DBGSelectEntityPrompt.
+    // Reveal has maxToSelect=0: display the cards, then acknowledge without selecting.
+    const group = createSelectionDialog(els.actionTitle.textContent, 'prompt_SelectionPrompt_SelectEntity_Card');
+    for (const card of snap.lastPeek.cards) {
+      const face = cardElement(card);
+      face.dataset.prefab = 'unitView_Card_Prompt';
+      group.grid.append(face);
+    }
+    group.footer.append(prefabButton(t('button.confirm'), 'Default', () => dispatchChoice({ optionId: pending.options[0].id })));
+    host.replaceChildren(group.dialog);
+    els.promptBanner.classList.add('hidden');
+    setPrimaryHex('', { visible: false });
+    group.dialog.show();
+  } else if (pending?.type === 'ChoicePrompt' || entityChoices || cards) {
     const name = numeric ? 'SelectInteger' : 'SelectEntity_' + (cards ? 'Card' : 'Button');
     const group = createSelectionDialog(els.actionTitle.textContent, 'prompt_SelectionPrompt_' + name);
+    els.promptBanner.classList.add('hidden');
     const contents = [...host.children];
     host.replaceChildren(group.dialog);
     if (numeric) {
@@ -2596,7 +2607,7 @@ function renderSelectionPrefab(snap, pending) {
       values.className = 'selection-integer';
       const output = document.createElement('output');
       output.setAttribute('aria-live', 'polite');
-      let index = 0;
+      let index = Math.max(0, options.findIndex(option => option.id === uiState.promptOptionId));
       const decrease = prefabButton(t('ui.decreaseValue'), 'Default', () => {
         index--;
         refresh();
@@ -2606,6 +2617,7 @@ function renderSelectionPrefab(snap, pending) {
         refresh();
       }, 'icon_ArrowUp');
       const refresh = () => {
+        uiState.promptOptionId = options[index].id;
         decrease.disabled = index === 0;
         increase.disabled = index === options.length - 1;
         output.value = numericValue(options[index]);
@@ -2615,9 +2627,28 @@ function renderSelectionPrefab(snap, pending) {
       group.grid.append(values);
       group.footer.append(prefabButton(t('button.confirm'), 'Default', () => dispatchChoice({ optionId: options[index].id })));
     } else {
+      const single = pending.type === 'ChoicePrompt' || (pending.type === 'SelectEntities' && pending.min === 1 && pending.max === 1);
+      let selected = null;
+      const submit = single ? prefabButton(t('button.confirm'), 'Default', () => selected?.()) : null;
+      if (submit) { submit.disabled = true; submit.dataset.prefab = 'btn_Default'; group.footer.append(submit); }
       for (const control of contents) {
         const id = control.dataset.optionId ?? control.dataset.cardId;
         if (id) control.dataset.prefab = cards ? 'unitView_Card_Prompt' : 'unitView_Button';
+        if (id && submit) {
+          const commit = control.onclick;
+          control.setAttribute('aria-pressed', 'false');
+          control.onclick = () => {
+            uiState.promptOptionId = id;
+            for (const candidate of group.grid.querySelectorAll('[data-option-id]')) candidate.setAttribute('aria-pressed', String(candidate === control));
+            selected = () => commit?.call(control);
+            submit.disabled = false;
+          };
+          if (uiState.promptOptionId === id) {
+            control.setAttribute('aria-pressed', 'true');
+            selected = () => commit?.call(control);
+            submit.disabled = false;
+          }
+        }
         if (id && cards) {
           const card = selectionCard(id, player);
           if (card) {
@@ -2647,31 +2678,22 @@ function renderSelectionPrefab(snap, pending) {
         group.grid.append(button);
       }
     }
-    if (!els.primaryHexBtn.classList.contains('hidden')) {
+    const canCancel = pending.type === 'ChoicePrompt' && pending.canCancel;
+    if (canCancel) {
+      const cancel = prefabButton(t('button.cancel'), 'Undo', () => dispatchChoice({ cancelled: true }), 'icon_Undo');
+      cancel.dataset.prefab = 'btn_Undo';
+      group.footer.prepend(cancel);
+    }
+    if (!canCancel && !els.primaryHexBtn.classList.contains('hidden')) {
       const confirm = prefabButton(els.primaryHexBtn.title, 'Default', els.primaryHexBtn.onclick);
+      confirm.dataset.prefab = 'btn_Default';
       confirm.disabled = els.primaryHexBtn.disabled;
       group.footer.append(confirm);
-      setPrimaryHex('', { visible: false });
     }
-    group.dialog.showModal();
+    setPrimaryHex('', { visible: false });
+    group.dialog.show();
   }
 
-  const peek = snap.lastPeek;
-  const peekSequence = snap.logs?.findLast(entry => entry.key === 'log.peek')?.seq;
-  const peekKey = peek && JSON.stringify([peekSequence ?? snap.turnNumber, peek.targetPlayerId, peek.cards]);
-  if (!peek?.cards?.length || peekKey === dismissedPeek || snap.gameOver || pending?.type === 'TutorialMessage') return;
-  const { dialog, grid, footer } = createSelectionDialog(t('ui.inspectHand', { player: playerName(peek.targetPlayerId) }), 'prompt_SelectionPrompt_SelectEntity_Card');
-  for (const revealed of peek.cards) {
-    const card = selectionCard(revealed.cardId);
-    if (card) grid.append(cardElement({ ...card, ...revealed }));
-  }
-  footer.append(prefabButton(t('button.close'), 'Default', () => {
-    dismissedPeek = peekKey;
-    dialog.close();
-    dialog.remove();
-  }));
-  host.append(dialog);
-  dialog.showModal();
 }
 
 function renderTutorialHighlights(snap) {
@@ -2790,6 +2812,7 @@ frontEnd = createFrontEndController({ rootEl: els.frontendRoot, getGameData: () 
   onReconnectActiveMatch: callbacks.reconnectActiveMatch ?? null,
   onEnterLanding: callbacks.enterLanding ?? null,
   onOpenFeedback: callbacks.openFeedback ?? null,
+  onOpenFriends: callbacks.openFriends ?? null,
   onScreenRender: () => {
     const token = entryLoading.begin('frontend');
     void entryLoading.finish(token, Promise.resolve(), '.frontend-root');
@@ -2813,16 +2836,12 @@ if (pageViewport && pageViewport !== root) rootObserver.observe(pageViewport);
 listen('resize', () => requestAnimationFrame(() => { if (!disposed) resize(); }));
 resize();
 return {
-  update({ core, snapshot, viewer, isMultiplayer, matchId, locale, playerNames, paused, canPause, undoStatus }) {
+  update({ core, snapshot, viewer, isMultiplayer, matchId, locale, playerNames, paused }) {
     if (disposed) return;
     presentationQueue.setPaused(Boolean(paused));
     setLiveFightersPaused(paused);
     playmatScene?.setPaused?.(paused);
     root.dataset.paused = paused ? 'true' : 'false';
-    els.pausePlayBtn.hidden = !canPause;
-    els.pausePlayBtn.querySelector('span').textContent = paused ? '▶' : '⏸';
-    els.pausePlayBtn.title = paused ? '继续' : '暂停';
-    els.pausePlayBtn.setAttribute('aria-label', els.pausePlayBtn.title);
     root.dataset.phase = core.phase;
     root.dataset.board = core.boardId;
     root.dataset.activeSeat = core.activeSeatId ?? '';
@@ -2908,7 +2927,6 @@ return {
     deferGameResults = Boolean(deferResults);
     presentationQueue.enqueue(visualChanges);
     render(snapshot);
-    undoControl.update(undoStatus);
     if (fresh) void entryLoading.finish(entryToken, Promise.all([
       ensurePlaymatMounted().then(() => { if (!disposed) { updatePlayerHudScale(); updateBoardProjection(true); } }),
       waitForLiveFighters(),
@@ -2922,6 +2940,6 @@ return {
       render(onlineSnapshot);
     });
   },
-  dispose() { disposed = true; undoControl.dispose(); entryLoading.dispose(); hudMaterials.dispose(); sourceHandPosition.animation?.cancel(); setLiveFightersPaused(false); presentationQueue.dispose(); style.remove(); rootObserver.disconnect(); actionResizeObserver.disconnect(); listeners.forEach(off => off()); frontEnd.dispose(); playmatScene?.dispose?.(); retainLiveFighters(new Set()); root.replaceChildren(); },
+  dispose() { disposed = true; entryLoading.dispose(); hudMaterials.dispose(); sourceHandPosition.animation?.cancel(); setLiveFightersPaused(false); presentationQueue.dispose(); style.remove(); rootObserver.disconnect(); actionResizeObserver.disconnect(); listeners.forEach(off => off()); frontEnd.dispose(); playmatScene?.dispose?.(); retainLiveFighters(new Set()); root.replaceChildren(); },
 };
 }

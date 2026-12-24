@@ -15,7 +15,10 @@ export function renderAdvancedInfo({ root, snap, viewer, playerId, tab, locale, 
     panel.className = 'advanced-info';
     panel.dataset.prefab = 'prompt_AdvancedInfo';
     const resize = new ResizeObserver(() => syncStageScale(panel));
-    panel.onclose = () => { resize.disconnect(); panel.remove(); };
+    panel.onclose = () => {
+      resize.disconnect();
+      panel.remove();
+    };
     root.querySelector('.playmat-root').append(panel);
     resize.observe(panel);
   }

@@ -531,6 +531,13 @@ export function listSystemAbilityPositionTargets(
 ): CellCoord[] {
   if (!swInteraction || !abilityMode) return [];
 
+  if (swInteraction.type === 'mogu_command_attack' && abilityMode.abilityId === 'mogu_command') {
+    return swInteraction.options.flatMap(option => {
+      const value = option.value as { action?: string; targetPosition?: CellCoord } | undefined;
+      return value?.action === 'mogu_command_attack' && isCellCoord(value.targetPosition) ? [value.targetPosition] : [];
+    });
+  }
+
   const shadowPositionValues = swInteraction.options
     .map((option) => option.value as {
       action?: string;
@@ -735,6 +742,10 @@ export function findSystemAbilityPositionOption(
       && candidate?.row === position.row
       && candidate.col === position.col;
   }) ?? null;
+
+  if (abilityMode.abilityId === 'mogu_command' && swInteraction.type === 'mogu_command_attack') {
+    return matchesShadowPosition('mogu_command_attack', 'targetPosition');
+  }
 
   if (abilityMode.abilityId === 'shadow_tear_the_veil' && swInteraction.type === 'shadow_tear_the_veil_select_gate') {
     return matchesShadowPosition('shadow_tear_the_veil_target_gate', 'gatePosition');
@@ -1138,7 +1149,8 @@ export function getSystemAbilityUiRoute(
   }
 
   if (
-    (abilityMode.abilityId === 'structure_shift' && abilityMode.step === 'selectUnit')
+    (abilityMode.abilityId === 'mogu_command' && abilityMode.step === 'selectPosition')
+    || (abilityMode.abilityId === 'structure_shift' && abilityMode.step === 'selectUnit')
     || (abilityMode.abilityId === 'structure_shift' && abilityMode.step === 'selectNewPosition')
     || (abilityMode.abilityId === 'revive_undead' && abilityMode.step === 'selectPosition')
     || (abilityMode.abilityId === 'mogu_fanatical_fungus' && abilityMode.step === 'selectPosition')
@@ -1453,6 +1465,10 @@ export function deriveSystemAbilityMode(
         labelKey: typeof option.labelKey === 'string' ? option.labelKey : undefined,
       })),
     };
+  }
+
+  if (swInteraction.type === 'mogu_command_attack') {
+    return { abilityId: 'mogu_command', step: 'selectPosition', sourceUnitId: meta.sourceUnitId };
   }
 
   if (swInteraction.type === 'after_move_huijin_quick_shot') {

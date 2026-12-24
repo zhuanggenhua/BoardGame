@@ -12,6 +12,7 @@ export function projectFateEvent(event:GameEvent,core:FateDominationCore,viewerI
   const { deck: _deck, ...visible } = item as Record<string, unknown>; return visible;
  });
  const owner=payload.playerId===viewerId;
+ if(event.type==='FATE_AUTO_ABILITY_PREFERENCE_SET'&&!owner){delete payload.abilityId;delete payload.enabled;}
  if(event.type==='FATE_CARDS_DRAWN'&&!owner)delete payload.drawn;
  if(event.type==='FATE_MERCURY_DRAWN'&&!owner)delete payload.drawn;
  if(event.type==='FATE_TIME_CONTROL_PLAYED'&&!owner)delete payload.cardId;

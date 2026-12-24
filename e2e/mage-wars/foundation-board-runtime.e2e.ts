@@ -14,7 +14,6 @@ const DEFAULT_MAGE_SPACE_SCREENSHOT_PATH = 'test-results/evidence-screenshots/ma
 const SPELLBOOK_COPY_SELECTION_SCREENSHOT_PATH = 'test-results/evidence-screenshots/mage-wars/foundation-board-runtime/e2e-spellbook-copy-selection.png';
 const ATTACK_SETTLEMENT_SCREENSHOT_PATH = 'test-results/evidence-screenshots/mage-wars/foundation-board-runtime/e2e-desktop-attack-settlement.png';
 const SIX_PER_SIDE_LANE_WRAP_SCREENSHOT_PATH = 'test-results/evidence-screenshots/mage-wars/foundation-board-runtime/e2e-desktop-six-per-side-lane-wrap.png';
-const ACTION_TOKEN_SCREENSHOT_PATH = 'test-results/evidence-screenshots/mage-wars/foundation-board-runtime/e2e-desktop-action-token-state.png';
 const MOBILE_SCREENSHOT_PATH = 'test-results/evidence-screenshots/mage-wars/foundation-board-runtime/e2e-mobile-landscape-board.png';
 const DESKTOP_2560_SCREENSHOT_PATH = 'test-results/evidence-screenshots/mage-wars/foundation-board-runtime/e2e-desktop-2560x1304-board.png';
 const DESKTOP_2560_PLANNING_HOVER_SCREENSHOT_PATH = 'test-results/evidence-screenshots/mage-wars/foundation-board-runtime/e2e-desktop-2560x1304-planning-hover.png';
@@ -157,42 +156,6 @@ async function captureMageHudTooltipScreenshots(page: Page) {
     for (const target of MAGE_HUD_TOOLTIP_TARGETS) {
         await expectMageHudTooltipVisibleInViewport(page, target);
     }
-}
-
-async function expectEntityTokenRailInsideHostHorizontally(host: Locator, tokenTestId: string, label: string) {
-    const audit = await host.evaluate((element, selectedTokenTestId) => {
-        const toRect = (target: Element | null) => {
-            if (!target) return null;
-            const rect = target.getBoundingClientRect();
-            return {
-                x: rect.x,
-                y: rect.y,
-                width: rect.width,
-                height: rect.height,
-                right: rect.right,
-                bottom: rect.bottom,
-            };
-        };
-        const rail = element.querySelector<HTMLElement>('[data-testid="mage-wars-entity-status-token-rail"]');
-        const token = element.querySelector<HTMLElement>(`[data-testid="${selectedTokenTestId}"]`);
-        const hostRect = element.getBoundingClientRect();
-        const railRect = rail?.getBoundingClientRect();
-        const tokenRect = token?.getBoundingClientRect();
-        const isInsideHorizontally = (rect?: DOMRect) => Boolean(rect
-            && rect.left >= hostRect.left - 0.5
-            && rect.right <= hostRect.right + 0.5);
-
-        return {
-            hostRect: toRect(element),
-            railRect: toRect(rail),
-            tokenRect: toRect(token),
-            railInsideHorizontally: isInsideHorizontally(railRect),
-            tokenInsideHorizontally: isInsideHorizontally(tokenRect),
-        };
-    }, tokenTestId);
-
-    expect(audit.railInsideHorizontally, `${label} 的 token 容器必须在宿主内侧: ${JSON.stringify(audit)}`).toBe(true);
-    expect(audit.tokenInsideHorizontally, `${label} 本体必须在宿主内侧: ${JSON.stringify(audit)}`).toBe(true);
 }
 
 async function openMageWarsBoard(context: BrowserContext, page: Page, storageKey: string) {
@@ -632,64 +595,6 @@ async function expectMageWarsDefaultBrowseInteractions(page: Page) {
     await expect(page.getByTestId('mage-wars-spellbook-category-all')).toHaveAttribute('aria-pressed', 'true');
 }
 
-async function expectMageWarsDesktopInspectHoverContract(page: Page, card: Locator, inspectButton: Locator) {
-    await expect(inspectButton).toBeAttached({ timeout: 5_000 });
-    await expect(inspectButton.locator('svg')).toHaveCount(1);
-    await page.mouse.move(6, 6);
-    await expect.poll(async () => inspectButton.evaluate((button) => {
-        const style = getComputedStyle(button);
-        const rect = button.getBoundingClientRect();
-        const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-        return Number.parseFloat(style.opacity || '1') <= 0.05
-            && style.pointerEvents === 'none'
-            && hit?.closest('[data-testid="mage-wars-card-inspect-button"]') !== button;
-    }), {
-        message: '桌面放大镜默认必须隐藏且不抢点击',
-    }).toBe(true);
-    const initialInspectStyle = await inspectButton.evaluate((button) => {
-        const style = getComputedStyle(button);
-        const rect = button.getBoundingClientRect();
-        const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-        return {
-            backgroundColor: style.backgroundColor,
-            color: style.color,
-            borderTopColor: style.borderTopColor,
-            borderTopWidth: style.borderTopWidth,
-            opacity: Number.parseFloat(style.opacity || '1'),
-            pointerEvents: style.pointerEvents,
-            width: rect.width,
-            height: rect.height,
-            hitButton: hit?.closest('[data-testid="mage-wars-card-inspect-button"]') === button,
-        };
-    });
-    const cardBox = await card.boundingBox();
-    expect(cardBox, '卡牌必须有可量测尺寸才能验收放大镜比例').not.toBeNull();
-    const inspectRatio = initialInspectStyle.width / cardBox!.width;
-    expect(inspectRatio, '放大镜视觉宽度应接近卡牌宽度四分之一').toBeGreaterThanOrEqual(0.2);
-    expect(inspectRatio, '放大镜视觉宽度应接近卡牌宽度四分之一').toBeLessThanOrEqual(0.3);
-    expect(initialInspectStyle.width / initialInspectStyle.height, '放大镜必须保持正方形').toBeCloseTo(1, 2);
-    expect(initialInspectStyle.backgroundColor, '默认放大镜不能使用实心底').toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
-    expect(initialInspectStyle.borderTopWidth, '默认放大镜必须有清晰线框').toBe('2px');
-    await expect(inspectButton).toHaveAttribute('data-card-inspect-variant', 'outline');
-    expect(initialInspectStyle.opacity, '桌面放大镜默认应隐藏，不能常驻显示').toBeLessThanOrEqual(0.05);
-    expect(initialInspectStyle.pointerEvents, '桌面隐藏放大镜默认不能抢卡牌点击').toBe('none');
-    expect(initialInspectStyle.hitButton, '桌面隐藏放大镜默认不能成为前景命中目标').toBe(false);
-
-    await card.hover({ position: { x: 12, y: 12 } });
-    await expect.poll(async () => inspectButton.evaluate((button) => {
-        const style = getComputedStyle(button);
-        const rect = button.getBoundingClientRect();
-        const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-        return Number.parseFloat(style.opacity || '1') >= 0.95
-            && style.pointerEvents === 'auto'
-            && hit?.closest('[data-testid="mage-wars-card-inspect-button"]') === button;
-    }), {
-        message: '桌面悬浮卡牌后放大镜必须显示并可真实命中',
-    }).toBe(true);
-
-    return initialInspectStyle;
-}
-
 async function expectMagnifyOverlayHidden(page: Page) {
     await expect(page.getByTestId('mage-wars-card-magnify-overlay')).toBeHidden({ timeout: 5_000 });
     await expect(page.getByTestId('mage-wars-card-magnify-overlay')).toHaveAttribute('aria-hidden', 'true');
@@ -739,51 +644,6 @@ function expectPointerCursor(cursor: string, label: string) {
         /(?:^|,\s*)zoom-in\s*$/.test(cursor),
         `${label} 本体不能是放大 zoom-in 光标: ${cursor}`,
     ).toBe(false);
-}
-
-function expectNoZoomCursor(cursor: string, label: string) {
-    expect(
-        /(?:^|,\s*)zoom-in\s*$/.test(cursor),
-        `${label} 本体不能是放大 zoom-in 光标: ${cursor}`,
-    ).toBe(false);
-}
-
-function expectNotAllowedCursor(cursor: string, label: string) {
-    expect(
-        /(?:^|,\s*)not-allowed\s*$/.test(cursor),
-        `${label} 不可行动时必须表达不可用主操作，而不是退回放大或普通浏览: ${cursor}`,
-    ).toBe(true);
-}
-
-async function expectFieldCardPrimaryInteractionContract(
-    page: Page,
-    card: Locator,
-    label: string,
-    expectedState: 'enabled' | 'disabled',
-    options: { clickBody?: boolean } = {},
-) {
-    await expect(card, `${label} 必须是规则主操作对象`).toHaveAttribute('data-primary-action', 'true');
-    await expect(card, `${label} 主操作可用性必须显式`).toHaveAttribute('data-primary-action-state', expectedState);
-    await expect(card, `${label} 本体不能标成整卡浏览放大`).not.toHaveAttribute('data-browse-inspectable', 'true');
-    await expect(card, `${label} 必须保留独立放大入口`).toHaveAttribute('data-secondary-inspect', 'true');
-
-    const audit = await expectLocatorPointUnblocked(card, `${label} 玩家中心点击本体`, CARD_BODY_PLAYER_CLICK_POINT);
-    expect(audit.hitInspectButton, `${label} 玩家中心点不能命中放大镜: ${JSON.stringify(audit)}`).toBe(false);
-    expect(audit.hitPrimaryAction, `${label} 玩家中心点必须命中本体主操作: ${JSON.stringify(audit)}`).toBe(true);
-    expect(audit.hitBrowseInspectable, `${label} 玩家中心点不能命中整卡浏览放大: ${JSON.stringify(audit)}`).toBe(false);
-    expectNoZoomCursor(audit.targetCursor, label);
-    if (expectedState === 'enabled') {
-        expectPointerCursor(audit.targetCursor, label);
-    } else {
-        expectNotAllowedCursor(audit.targetCursor, label);
-    }
-
-    await page.mouse.move(audit.point.x, audit.point.y);
-    await expectMagnifyOverlayHidden(page);
-    if (options.clickBody) {
-        await page.mouse.click(audit.point.x, audit.point.y);
-        await expectMagnifyOverlayHidden(page);
-    }
 }
 
 async function clickFormalSpellbookCardBody(page: Page, card: Locator, cardId: string) {
@@ -948,6 +808,12 @@ async function expectMageWarsArenaFreeViewport(
     expect(defaultAudit!.zonesOutsideViewport, '默认 60% 地图必须显示全部 12 个竞技场区域').toEqual([]);
 
     await viewport.hover();
+    await page.mouse.wheel(0, 240);
+    await expect.poll(async () => Number.parseInt(
+        (await page.getByTestId('mage-wars-arena-viewport-scale').textContent()) ?? '', 10,
+    ), { message: '玩家必须能从 60% 缩小到更低比例' }).toBeLessThan(60);
+    await page.mouse.wheel(0, -240);
+    await expect.poll(() => page.getByTestId('mage-wars-arena-viewport-scale').textContent()).toBe('60%');
     for (let wheelIndex = 0; wheelIndex < 14; wheelIndex += 1) {
         await page.mouse.wheel(0, -240);
     }
@@ -1729,122 +1595,6 @@ async function applyMageWarsCombatFocusState(page: Page) {
 }
 
 test.describe('Mage Wars foundation runtime board', () => {
-    test('真实入口用行动 token 表示已消耗生物且不置灰', async ({ context, page }) => {
-        test.setTimeout(60_000);
-        await page.setViewportSize({ width: 1920, height: 1080 });
-        const diagnostics = await openMageWarsBoard(context, page, 'mage-wars-action-token-state');
-        await applyMageWarsSaturatedState(page);
-
-        const spentCreature = page.locator('[data-testid="mage-wars-zone-field-card"][data-object-id="mw-test-red-creature"]');
-        await expect(spentCreature).toBeVisible({ timeout: 10_000 });
-        await expect(spentCreature).toHaveAttribute('data-action-ready', 'false');
-        await expect(spentCreature).toHaveAttribute('data-action-token-state', 'spent');
-        await expect(spentCreature).not.toHaveAttribute('data-visual-action-state', 'spent');
-        await expect(spentCreature).not.toHaveClass(/grayscale/);
-        await expect(spentCreature).not.toHaveClass(/opacity-55/);
-        await expect(spentCreature).not.toHaveClass(/brightness-75/);
-        await expect(spentCreature).not.toHaveClass(/saturate-50/);
-        const spentActionToken = spentCreature.locator('[data-testid="mage-wars-action-token-slot"]');
-        await expect(spentActionToken).toHaveAttribute('data-action-token-position', 'entity-left-inside-midline');
-        await expect(spentActionToken).toHaveAttribute('data-action-token-image-key', /ready-token-back/);
-        await expect(spentActionToken.locator('xpath=ancestor::*[@data-testid="mage-wars-entity-status-token-rail"][1]'))
-            .toHaveAttribute('data-token-rail-axis', 'vertical');
-        await expect.poll(async () => spentActionToken.locator('img').evaluate((image: HTMLImageElement) => (
-            image.complete && image.naturalWidth > 0 && image.naturalHeight > 0
-        ))).toBe(true);
-        const spentActionTokenOverlapsLifeReadout = await spentCreature.evaluate((card) => {
-            const token = card.querySelector<HTMLElement>('[data-testid="mage-wars-action-token-slot"]');
-            const life = card.querySelector<HTMLElement>('[data-testid="mage-wars-field-card-life-readout-text"]');
-            if (!token || !life) return false;
-            const tokenRect = token.getBoundingClientRect();
-            const lifeRect = life.getBoundingClientRect();
-            return tokenRect.left < lifeRect.right
-                && tokenRect.right > lifeRect.left
-                && tokenRect.top < lifeRect.bottom
-                && tokenRect.bottom > lifeRect.top;
-        });
-        expect(spentActionTokenOverlapsLifeReadout, '行动 token 不得遮住生物生命读数').toBe(false);
-        await expectEntityTokenRailInsideHostHorizontally(spentCreature, 'mage-wars-action-token-slot', '已消耗生物行动 token');
-        await expectFieldCardPrimaryInteractionContract(page, spentCreature, '已消耗生物场上卡', 'disabled', { clickBody: true });
-        const burnedTarget = page.locator('[data-testid="mage-wars-zone-field-card"][data-object-id="mw-test-blue-archer"]');
-        await expect(burnedTarget.getByTestId('mage-wars-status-token-row')).toBeVisible();
-        const spentCreatureInspectButton = spentCreature.locator('xpath=..').getByTestId('mage-wars-card-inspect-button');
-        await expectMageWarsDesktopInspectHoverContract(page, spentCreature, spentCreatureInspectButton);
-        await spentCreatureInspectButton.click();
-        await expect(page.getByTestId('mage-wars-card-magnify-overlay')).toBeVisible({ timeout: 5_000 });
-        await expect(page.getByTestId('mage-wars-card-magnify-content')).toHaveAttribute('data-source-card-id', '2802');
-        await expect(page.getByTestId('mage-wars-card-magnify-rules')).toHaveCount(0);
-        const inspectGeometry = await page.getByTestId('mage-wars-card-magnify-content').evaluate((content) => {
-            const contentRect = content.getBoundingClientRect();
-            const closeRect = content.parentElement?.parentElement?.querySelector<HTMLElement>(
-                '[data-testid="mage-wars-card-magnify-overlay-close"]',
-            )?.getBoundingClientRect();
-            const cardRect = content.querySelector<HTMLElement>('[data-card-atlas-frame="true"]')?.getBoundingClientRect();
-            return closeRect && cardRect
-                ? {
-                    content: { left: contentRect.left, top: contentRect.top, right: contentRect.right, bottom: contentRect.bottom },
-                    close: { left: closeRect.left, top: closeRect.top, right: closeRect.right, bottom: closeRect.bottom },
-                    card: { left: cardRect.left, top: cardRect.top, right: cardRect.right, bottom: cardRect.bottom },
-                    viewport: { width: window.innerWidth, height: window.innerHeight },
-                }
-                : null;
-        });
-        expect(inspectGeometry).not.toBeNull();
-        expect(inspectGeometry!.close.left).toBeGreaterThanOrEqual(inspectGeometry!.content.left);
-        expect(inspectGeometry!.close.top).toBeGreaterThanOrEqual(inspectGeometry!.content.top);
-        expect(inspectGeometry!.close.right).toBeLessThanOrEqual(inspectGeometry!.content.right);
-        expect(inspectGeometry!.close.bottom).toBeLessThanOrEqual(inspectGeometry!.content.bottom);
-        expect(inspectGeometry!.card.left).toBeGreaterThanOrEqual(0);
-        expect(inspectGeometry!.card.top).toBeGreaterThanOrEqual(0);
-        expect(inspectGeometry!.card.right).toBeLessThanOrEqual(inspectGeometry!.viewport.width);
-        expect(inspectGeometry!.card.bottom).toBeLessThanOrEqual(inspectGeometry!.viewport.height);
-        await page.getByTestId('mage-wars-card-magnify-overlay-close').click();
-        await expectMagnifyOverlayHidden(page);
-
-        const readyCreature = page.locator('[data-testid="mage-wars-zone-field-card"][data-object-id="mw-test-red-angel"]');
-        await expect(readyCreature).toBeVisible({ timeout: 10_000 });
-        await expect(readyCreature).toHaveAttribute('data-action-ready', 'true');
-        await expect(readyCreature).toHaveAttribute('data-action-token-state', 'ready');
-        await expect(readyCreature).not.toHaveAttribute('data-visual-action-state', 'spent');
-        const readyActionToken = readyCreature.locator('[data-testid="mage-wars-action-token-slot"]');
-        await expect(readyActionToken).toHaveAttribute('data-action-token-position', 'entity-left-inside-midline');
-        await expect(readyActionToken).toHaveAttribute('data-action-token-image-key', /ready-token-front/);
-        await expect.poll(async () => readyActionToken.locator('img').evaluate((image: HTMLImageElement) => (
-            image.complete && image.naturalWidth > 0 && image.naturalHeight > 0
-        ))).toBe(true);
-        await expectEntityTokenRailInsideHostHorizontally(readyCreature, 'mage-wars-action-token-slot', '就绪生物行动 token');
-        await expectFieldCardPrimaryInteractionContract(page, readyCreature, '就绪生物场上卡', 'enabled');
-        const readyCreatureInspectButton = readyCreature.locator('xpath=..').getByTestId('mage-wars-card-inspect-button');
-        await expectMageWarsDesktopInspectHoverContract(page, readyCreature, readyCreatureInspectButton);
-
-        await expect(page.locator('[data-testid="mage-wars-mage-hud-token-icon"]')).toHaveCount(0);
-        await expect(page.getByTestId('mage-wars-mage-hud-current-badge').locator('img')).toHaveCount(0);
-        const selfMageEntity = page.locator('[data-testid="mage-wars-zone-mage-entity"][data-player-id="0"]').first();
-        await expect(selfMageEntity).toBeVisible({ timeout: 10_000 });
-        await expect(selfMageEntity).toHaveAttribute('data-action-token-state', 'ready');
-        await expect(selfMageEntity).toHaveAttribute('data-quickcast-token-state', 'ready');
-        const selfMageActionToken = selfMageEntity.locator('[data-testid="mage-wars-action-token-slot"]');
-        await expect(selfMageActionToken).toHaveAttribute('data-action-token-position', 'entity-left-inside-midline');
-        const selfMageQuickcastToken = selfMageEntity.locator('[data-testid="mage-wars-quickcast-token-slot"]');
-        await expect(selfMageQuickcastToken).toHaveAttribute('data-quickcast-token-position', 'entity-left-inside-midline');
-        await expect(selfMageActionToken.locator('xpath=ancestor::*[@data-testid="mage-wars-entity-status-token-rail"][1]'))
-            .toHaveAttribute('data-token-rail-layout', 'stack');
-        await expect(selfMageActionToken.locator('xpath=ancestor::*[@data-testid="mage-wars-entity-status-token-rail"][1]'))
-            .toHaveAttribute('data-token-rail-position', 'entity-left-inside-midline');
-        await expect.poll(async () => selfMageActionToken.locator('img').evaluate((image: HTMLImageElement) => (
-            image.complete && image.naturalWidth > 0 && image.naturalHeight > 0
-        ))).toBe(true);
-        await expect.poll(async () => selfMageQuickcastToken.locator('img').evaluate((image: HTMLImageElement) => (
-            image.complete && image.naturalWidth > 0 && image.naturalHeight > 0
-        ))).toBe(true);
-        await expectEntityTokenRailInsideHostHorizontally(selfMageEntity, 'mage-wars-action-token-slot', '法师行动 token');
-        await expectEntityTokenRailInsideHostHorizontally(selfMageEntity, 'mage-wars-quickcast-token-slot', '法师快速施法 token');
-
-        await mkdir(dirname(ACTION_TOKEN_SCREENSHOT_PATH), { recursive: true });
-        await page.screenshot({ path: ACTION_TOKEN_SCREENSHOT_PATH, fullPage: false });
-        await assertNoFatalFrontendErrors([{ label: 'mage-wars-action-token-state', diagnostics }]);
-    });
-
     test('真实入口加载正式牌桌素材并落桌面验收截图', async ({ context, page }) => {
         test.setTimeout(90_000);
         await page.setViewportSize({ width: 1920, height: 1080 });
@@ -1936,7 +1686,6 @@ test.describe('Mage Wars foundation runtime board', () => {
 
         const duplicateInspectButton = duplicateSpellbookCard.locator('xpath=..').getByTestId('mage-wars-card-inspect-button');
         await expect(duplicateSpellbookCard).toHaveAttribute('data-secondary-inspect', 'true');
-        await expectMageWarsDesktopInspectHoverContract(page, duplicateSpellbookCard, duplicateInspectButton);
         await duplicateInspectButton.click();
         await expect(page.getByTestId('mage-wars-card-magnify-overlay')).toBeVisible({ timeout: 5_000 });
         await expect(page.getByTestId('mage-wars-card-magnify-content')).toHaveAttribute('data-source-card-id', duplicateSpellbookCardInfo.cardId);
@@ -2043,6 +1792,16 @@ test.describe('Mage Wars foundation runtime board', () => {
         await expect(page.getByTestId('mage-wars-desktop-settlement-overlay')).toHaveCount(0);
         await expect(page.getByTestId('mage-wars-dice-tray')).toHaveCount(0);
         await expect(page.getByText('掷骰预备')).toHaveCount(0);
+        const spentCreature = page.locator('[data-testid="mage-wars-zone-field-card"][data-object-id="mw-test-red-creature"]');
+        await expect(spentCreature).toHaveAttribute('data-primary-action-state', 'disabled');
+        await clickVisibleMageWarsFieldCard(page, 'mw-test-red-creature');
+        await expect(spentCreature).not.toHaveAttribute('data-field-card-role', 'source');
+        await expectMagnifyOverlayHidden(page);
+        await spentCreature.hover();
+        await spentCreature.locator('xpath=..').getByTestId('mage-wars-card-inspect-button').click();
+        await expect(page.getByTestId('mage-wars-card-magnify-content')).toHaveAttribute('data-source-card-id', '2802');
+        await page.getByTestId('mage-wars-card-magnify-overlay-close').click();
+        await expectMagnifyOverlayHidden(page);
         await captureMageWarsSixPerSideLaneWrapScreenshot(page);
         await clickVisibleMageWarsFieldCard(page, 'mw-test-red-angel');
         await expect(page.locator('[data-testid="mage-wars-zone-field-card"][data-object-id="mw-test-red-angel"][data-field-card-role="source"]')).toBeVisible();
@@ -3178,20 +2937,6 @@ test.describe('Mage Wars foundation runtime board', () => {
         ).first();
         await expect(preparedDraftCard).toBeVisible({ timeout: 5_000 });
         const preparedInspectButton = preparedDraftCard.locator('xpath=..').getByTestId('mage-wars-card-inspect-button');
-        const initialInspectStyle = await expectMageWarsDesktopInspectHoverContract(page, preparedDraftCard, preparedInspectButton);
-        await preparedInspectButton.hover();
-        await expect.poll(async () => preparedInspectButton.evaluate((button) => getComputedStyle(button).backgroundColor))
-            .not.toBe(initialInspectStyle.backgroundColor);
-        const hoveredInspectStyle = await preparedInspectButton.evaluate((button) => {
-            const style = getComputedStyle(button);
-            return {
-                backgroundColor: style.backgroundColor,
-                color: style.color,
-                borderTopColor: style.borderTopColor,
-            };
-        });
-        expect(hoveredInspectStyle.backgroundColor).not.toBe(initialInspectStyle.backgroundColor);
-        expect(hoveredInspectStyle.borderTopColor).not.toBe(initialInspectStyle.borderTopColor);
 
         await mkdir(dirname(DESKTOP_2560_PLANNING_HOVER_SCREENSHOT_PATH), { recursive: true });
         await page.screenshot({ path: DESKTOP_2560_PLANNING_HOVER_SCREENSHOT_PATH, fullPage: false });

@@ -250,6 +250,7 @@
     }
   },
   "actions": {
+    "moguCommandDecline": "Forgo attack and destroy target",
     "closePreview": "Close Preview",
     "close": "Close",
     "cancel": "Cancel",
@@ -867,6 +868,7 @@
   },
   "interaction": {
     "sw": {
+      "moguCommandAttack": "Command: choose an extra attack target, then destroy the commanded unit",
       "eventTarget": "Choose an event target",
       "magicEventChoice": "Magic phase: choose to play or discard",
       "funeralPyre": "Funeral Pyre: choose a unit to heal",

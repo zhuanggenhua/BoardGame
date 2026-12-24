@@ -22,6 +22,7 @@ import { capFateMana, FATE_SMALL_GRAIL_SOURCE } from './rules';
 import { fateHeavenDressId } from './masterState';
 import { fateArtOfDeathOpportunities } from './artOfDeathChoice';
 import { fateGrimoireOpportunities } from './tokiomiGrimoireChoice';
+import { automaticFateAbilityEvents } from './automaticAbilities';
 
 export const FateDominationDomain: DomainCore<FateDominationCore, FateDominationCommand, FateDominationEvent> = {
     gameId: 'fate-domination',
@@ -71,6 +72,7 @@ export const FateDominationDomain: DomainCore<FateDominationCore, FateDomination
     validate,
     execute,
     reduce,
+    afterEventReduced: automaticFateAbilityEvents,
     commitEvent: ({ state, event }) => {
         if (event.type === 'ATTACKS_CONFIRMED' && hasInfiniteFateMana(state.core.players[event.payload.playerId]) && event.payload.manaSpent > 0) {
             return { ...event, payload: { ...event.payload, manaSpent: 0 } };

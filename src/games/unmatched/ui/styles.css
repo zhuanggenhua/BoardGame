@@ -1970,7 +1970,7 @@ body:has(.unmatched-board-root) { overflow: hidden; }
   object-fit: fill;
 }
 .unmatched-board-root .prefab-dialog-skin .prefab-dialog-shadow { inset: -16px; width: calc(100% + 32px); height: calc(100% + 32px); }
-.unmatched-board-root .prefab-dialog-backer { mask: url('/assets/unmatched/extracted-ui/global/frm_DialogEdgeMask.png') center / 100% 100% no-repeat; }
+.unmatched-board-root .prefab-dialog-backer { -webkit-mask-box-image: url('/assets/unmatched/extracted-ui/global/frm_DialogEdgeMask.png') 42 24 36 24 fill / 42px 24px 36px / 0 stretch; }
 .unmatched-board-root .prefab-dialog h2 {
   margin: 0;
   min-height: 40px;
@@ -2205,32 +2205,60 @@ body:has(.unmatched-board-root) { overflow: hidden; }
   max-height: none;
   overflow: visible;
   position: absolute;
-  top: 68px;
+  inset: 0;
   pointer-events: none;
 }
+.unmatched-board-root .top-messages:has(.selection-prefab) { position: fixed; inset: 0; transform: none; width: 100%; display: block; z-index: 80; }
 .unmatched-board-root .selection-prefab {
+  --selection-width: 980px;
   position: fixed;
-  inset: 0;
-  margin: auto;
-  width: min(1010px, calc(100vw - 48px));
+  inset: 64px 0 auto;
+  margin: 0 auto;
+  width: min(var(--selection-width), calc(var(--unmatched-width) - 32px));
+  max-width: none;
+  max-height: calc(var(--unmatched-height) - 80px);
   height: fit-content;
-  max-height: calc(100vh - 48px);
-  padding: 0 20px 16px;
+  padding: 0;
   pointer-events: auto;
+  overflow: visible;
 }
-.unmatched-board-root .selection-prefab h2 { padding: 6px 24px; font-size: clamp(15px, calc(var(--unmatched-width) * 0.02), 24px); }
+.unmatched-board-root .selection-click-shield { position: fixed; inset: 0; z-index: -2; background: rgba(9, 6, 5, .68); pointer-events: auto; }
+.unmatched-board-root .selection-prefab[data-selection="SelectInteger"] { --selection-width: 644px; }
+.unmatched-board-root .selection-prefab[data-selection="CustomChoice"] { --selection-width: 934px; }
+.unmatched-board-root .selection-prefab[data-selection="SelectEntity_Card"] { width: max-content; min-width: min(650px, calc(var(--unmatched-width) - 32px)); max-width: calc(var(--unmatched-width) - 32px); }
+.unmatched-board-root .selection-contents { position: relative; isolation: isolate; padding: 0 24px 24px; }
+.unmatched-board-root .selection-backer { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.unmatched-board-root .selection-texture, .unmatched-board-root .selection-edge, .unmatched-board-root .selection-shadow { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
+.unmatched-board-root .selection-texture { background: url('/assets/unmatched/extracted-ui/global/frm_DialogTexture_Red.png') center / auto repeat; -webkit-mask-box-image: url('/assets/unmatched/extracted-ui/global/frm_DialogEdgeMask.png') 42 24 36 24 fill / 42px 24px 36px / 0 stretch; }
+.unmatched-board-root .selection-edge, .unmatched-board-root .selection-shadow {
+  box-sizing: border-box;
+  border: 0 solid transparent;
+  border-width: 42px 24px 36px;
+  border-image-slice: 42 24 36 24 fill;
+  border-image-width: 42px 24px 36px;
+  border-image-source: url('/assets/unmatched/extracted-ui/global/frm_DialogEdgeHeader.png');
+}
+.unmatched-board-root .selection-shadow { transform: translate(3px, 5px); border-image-source: url('/assets/unmatched/ui-sprites/frm_DialogEdge_Shadow.png'); }
+.unmatched-board-root .selection-prefab h2 { background: none; min-height: 44px; padding: 2px 16px; font-size: clamp(15px, calc(var(--unmatched-width) * 0.02), 24px); }
+.unmatched-board-root .selection-subheader { height: 43px; margin: 0 -24px; background: url('/assets/unmatched/extracted-ui/selection/frm_SelectionPrompt_Subheader.png') center / 100% 100% no-repeat; }
 .unmatched-board-root .selection-prefab-grid {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: 8px;
-  padding: 14px;
+  gap: 4px;
+  min-height: 132px;
+  padding: 12px 0;
   overflow: auto;
-  max-height: min(530px, calc(100vh - 180px));
-  background: url('/assets/unmatched/extracted-ui/selection/frm_SelectionPrompt_Subheader.png') center top / 100% 49px no-repeat;
+  max-height: calc(var(--unmatched-height) - 260px);
 }
-.unmatched-board-root .selection-prefab-grid > button { position: relative; min-width: 144px; min-height: 62px; }
+.unmatched-board-root .selection-prefab[data-selection="SelectInteger"] .selection-prefab-grid { min-height: 105px; gap: 42px; }
+.unmatched-board-root .selection-prefab[data-selection="SelectEntity_Card"] .selection-prefab-grid { min-height: min(382px, calc(var(--unmatched-height) - 280px)); flex-wrap: nowrap; justify-content: flex-start; }
+.unmatched-board-root .selection-prefab[data-selection="SelectEntity_Card"] .selection-prefab-grid > * { flex-shrink: 0; }
+.unmatched-board-root .selection-prefab[data-selection="SelectEntity_Card"] .selection-prefab-grid > * + * { margin-left: -20px; }
+.unmatched-board-root .selection-prefab footer .prefab-button { width: 280px; min-height: 64px; font-size: 24px; }
+.unmatched-board-root .selection-prefab footer .prefab-button[data-family="Undo"] { width: 74px; min-height: 64px; }
+.unmatched-board-root .selection-prefab-grid > button { position: relative; min-width: 144px; min-height: 62px; font-size: 24px; }
 .unmatched-board-root .selection-prefab-grid > .reorder-row { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .unmatched-board-root .selection-prefab-grid .u-card { width: clamp(100px, calc(var(--unmatched-width) * 0.15), 188px); height: clamp(144px, calc(var(--unmatched-width) * 0.21), 260px); }
 .unmatched-board-root .selection-prefab-grid button:has(.u-card) { padding: 8px; }
@@ -2272,6 +2300,40 @@ body:has(.unmatched-board-root) { overflow: hidden; }
   display: grid;
   place-items: center;
   padding: 0;
+}
+
+/* 原画布嵌入窄视口时，只补偿选择层的壳缩放；卡牌保持尺寸并横滚。 */
+@media (max-height: 600px) {
+  .unmatched-board-root .selection-prefab {
+    --selection-width: 650px;
+    inset: 0;
+    width: 100%;
+    max-height: none;
+    height: 100%;
+    margin: 0;
+    pointer-events: none;
+  }
+  .unmatched-board-root .selection-prefab[data-selection="SelectEntity_Card"] { width: 100%; max-width: none; min-width: 0; }
+  .unmatched-board-root .selection-contents {
+    position: absolute;
+    top: calc(20px / var(--unmatched-display-scale));
+    left: 50%;
+    width: min(var(--selection-width), calc(var(--unmatched-visible-width) - 32px));
+    transform: translateX(-50%) scale(calc(1 / var(--unmatched-display-scale)));
+    transform-origin: top center;
+    padding: 0 20px 12px;
+    pointer-events: auto;
+  }
+  .unmatched-board-root .selection-prefab h2 { font-size: 18px; min-height: 36px; }
+  .unmatched-board-root .selection-subheader { height: 24px; margin-inline: -20px; }
+  .unmatched-board-root .selection-prefab-grid { min-height: 96px; padding-block: 8px; max-height: calc(var(--unmatched-visible-height) - 144px); }
+  .unmatched-board-root .selection-prefab[data-selection="SelectEntity_Card"] .selection-prefab-grid { min-height: 0; align-items: flex-start; }
+  .unmatched-board-root .selection-prefab-grid .u-card { width: 158px; height: 220px; }
+  .unmatched-board-root .selection-prefab-grid .u-card-title { font-size: 12px; }
+  .unmatched-board-root .selection-prefab-grid .u-card-fighter { font-size: 10px; }
+  .unmatched-board-root .selection-prefab-grid .u-card-text { font-size: 11.5px; }
+  .unmatched-board-root .selection-prefab-grid > button { font-size: 18px; }
+  .unmatched-board-root .selection-prefab footer .prefab-button { min-height: 48px; font-size: 18px; }
 }
 
 /* 战斗结果比手机提示栏宽，允许内容居中溢出，避免隐式网格列把右侧头像盖住。 */

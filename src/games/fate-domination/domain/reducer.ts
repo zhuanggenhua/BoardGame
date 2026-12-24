@@ -74,6 +74,7 @@ export function execute(state: MatchState<FateDominationCore>, command: FateDomi
     const core = state.core;
     const meta = eventMeta(command);
     switch (command.type) {
+        case 'SET_AUTO_ABILITY': return [{type:'FATE_AUTO_ABILITY_PREFERENCE_SET',payload:{playerId:command.playerId,...command.payload},...meta}];
         case 'USE_RIN_GEM': return executeFateRinGem(core, command, random, meta);
         case 'USE_TOKIOMI_ITEM': {
             const owner=core.players[command.payload.ownerId];
@@ -294,7 +295,12 @@ export function execute(state: MatchState<FateDominationCore>, command: FateDomi
             const player=attackCore.players[command.playerId];
             const cardIds=[...player.selectedAttackIds];
             const faceDownIds=[...(player.selectedFaceDownIds??[])];
+            const publicCards=cardIds.filter(id=>!faceDownIds.includes(id)).flatMap(id=>{
+                const attack=resolveFateAttack(player,id,normalizeFateRuleState(core.ruleState).copies);
+                return attack ? [{id,name:attack.definition.name,assetPath:attack.definition.assetPath}] : [];
+            });
             return [{type:'ATTACKS_CONFIRMED',payload:{playerId:player.id,cardIds,faceDownIds,
+                publicCards,
                 revealHand:['miyama','shinto'].includes(player.locationId??'')&&cardIds.every(id=>faceDownIds.includes(id)),
                 ...(command.payload.gateTraits && {gateTraits:command.payload.gateTraits}),
                 power:calculateFatePower(attackCore,player.id,cardIds),manaSpent:selectedFateAttackCost(player,core.round), ...(command.payload.removeBurn ? { removeBurn: true } : {}),
@@ -434,6 +440,11 @@ export function execute(state: MatchState<FateDominationCore>, command: FateDomi
 
 export function reduce(state: FateDominationCore, event: FateDominationEvent): FateDominationCore {
     switch (event.type) {
+        case 'FATE_AUTO_ABILITY_PREFERENCE_SET': {
+            const {playerId,abilityId,enabled}=event.payload;
+            const player=state.players[playerId];
+            return {...state,players:{...state.players,[playerId]:{...player,autoAbilityPreferences:{...player.autoAbilityPreferences,[abilityId]:enabled}}}};
+        }
         case 'FATE_HERACLES_TRIAL': return applyFateHeraclesTrial(state, event);
         case 'FATE_RIN_GEM_USED': return reduceFateRinGem(state, event);
         case 'FATE_RIN_SEAL_SETTLED': {

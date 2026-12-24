@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../framework';
 import { GameTestContext } from '../framework/GameTestContext';
+import {COMMON_UNITS_MOGU,EVENT_CARDS_MOGU} from '../../src/games/summonerwars/config/factions/mogu';
+import {CHAMPION_UNITS as NECROMANCER_CHAMPIONS} from '../../src/games/summonerwars/config/factions/necromancer';
 import {
   applyCoreState,
   clickBoardElement,
@@ -28,6 +30,23 @@ import {
 import { getMatchState } from '../helpers/state-injection';
 import { DESKTOP_REFERENCE_VIEWPORT } from '../../src/shared/referenceViewports';
 import type { BoardUnit, CellCoord, EventCard, PlayerId, SummonerWarsCore, UnitCard } from '../../src/games/summonerwars/domain/types';
+
+/** 本轮反馈验收使用浏览器真实点击，并先校验命中对象。 */
+async function clickMoguBoardTarget(page: Page, selector: string) {
+  const target = page.locator(selector).first();
+  await expect(target).toBeVisible();
+  const point = await target.evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    for (const y of [.25, .5, .75]) for (const x of [.5, .25, .75]) {
+      const clientX = rect.left + rect.width * x, clientY = rect.top + rect.height * y;
+      const hit = document.elementFromPoint(clientX, clientY);
+      if (hit && (hit === element || element.contains(hit))) return { x: clientX, y: clientY };
+    }
+    return null;
+  });
+  expect(point, '棋盘目标必须有实际可点击的点').not.toBeNull();
+  await page.mouse.click(point!.x, point!.y);
+}
 
 async function joinGuestToMoguMatch(page: Page, matchId: string) {
   const credentials = await joinMatchViaAPI(page, GAME_NAME, matchId, '1', 'Guest-SW-Mogu');
@@ -83,6 +102,14 @@ function placeUnit(
   owner: PlayerId = '0',
   overrides: Partial<BoardUnit> = {},
 ): BoardUnit {
+  // 代表态移动召唤师时保留正式卡牌；每席始终只有一名召唤师。
+  if(card.unitClass==='summoner'){
+    for(const row of core.board)for(const cell of row){
+      if(cell.unit?.owner===owner&&cell.unit.card.unitClass==='summoner'){
+        card={...cell.unit.card};cell.unit=undefined;
+      }
+    }
+  }
   const unit: BoardUnit = {
     instanceId: overrides.instanceId ?? `${card.id}-e2e-${pos.row}-${pos.col}`,
     cardId: overrides.cardId ?? card.id,
@@ -108,7 +135,8 @@ function placeUnit(
 function clearMoguBoard(core: SummonerWarsCore) {
   for (const row of core.board) {
     for (const cell of row) {
-      cell.unit = undefined;
+      // 清空测试目标不能同时删除对方召唤师，否则首次正式命令即合法触发终局。
+      if(cell.unit?.card.unitClass!=='summoner')cell.unit = undefined;
       cell.structure = undefined;
     }
   }
@@ -175,13 +203,11 @@ function prepareMoguReleaseSporesUiState(core: SummonerWarsCore) {
     cost: 0,
   }));
   core.players['0'].hand = [
-    moguEventCard('mogu-release-spores-1', '释放菌袍', 'magic', {
-      eventType: 'legendary',
-    }),
+    {...EVENT_CARDS_MOGU.find(card=>card.id==='mogu-release-spores')!,id:'mogu-release-spores-1'},
   ];
   core.players['0'].discard = [
-    moguUnitCard('mogu-spore-plague-body-e2e-a', '菌袍疫病体'),
-    moguUnitCard('mogu-spore-plague-body-e2e-b', '菌袍疫病体'),
+    {...COMMON_UNITS_MOGU.find(card=>card.id==='mogu-spore-plague-body')!,id:'mogu-spore-plague-body-e2e-a'},
+    {...COMMON_UNITS_MOGU.find(card=>card.id==='mogu-spore-plague-body')!,id:'mogu-spore-plague-body-e2e-b'},
   ];
   return { core, summonerPosition, firstTargetPosition, secondTargetPosition };
 }
@@ -306,25 +332,10 @@ function prepareMoguCommandHorizontalAttackUiState(core: SummonerWarsCore) {
     life: 7,
     cost: 0,
   }));
-  const target = placeUnit(core, targetPosition, moguUnitCard('mogu-command-target-e2e', '友方士兵', [], {
-    unitClass: 'common',
-    strength: 2,
-    life: 3,
-    cost: 1,
-    attackType: 'melee',
-    attackRange: 1,
-  }));
-  const enemy = placeUnit(core, enemyPosition, moguUnitCard('mogu-command-enemy-e2e', '横向相邻敌方单位', [], {
-    faction: 'necromancer',
-    unitClass: 'common',
-    strength: 1,
-    life: 5,
-    cost: 1,
-  }), '1');
+  const target = placeUnit(core, targetPosition, {...COMMON_UNITS_MOGU.find(card=>card.id==='mogu-spore-plague-body')!,id:'mogu-spore-plague-body-command-target'});
+  const enemy = placeUnit(core, enemyPosition, {...NECROMANCER_CHAMPIONS.find(card=>card.id==='necro-elut-bar')!,id:'necro-elut-bar-command-enemy'}, '1');
   core.players['0'].hand = [
-    moguEventCard('mogu-command-1', '命令', 'attack', {
-      eventType: 'legendary',
-    }),
+    {...EVENT_CARDS_MOGU.find(card=>card.id==='mogu-command')!,id:'mogu-command-1'},
   ];
   return { core, target, enemy, targetPosition, enemyPosition };
 }
@@ -802,7 +813,7 @@ test.describe('SummonerWars Mogu faction entry', () => {
     }
   });
 
-  test('plays Mogu Command and resolves a horizontal extra attack before destroying the target', async ({ browser }, testInfo) => {
+  for (const outcome of ['attack', 'decline'] as const) test(`预置代表态：Mogu Command ${outcome} immediately destroys the commanded unit`, async ({ browser }, testInfo) => {
     test.setTimeout(180000);
     const baseURL = testInfo.project.use.baseURL as string | undefined;
     const match = await setupSWOnlineMatch(browser, baseURL, 'mogu', 'necromancer');
@@ -821,6 +832,7 @@ test.describe('SummonerWars Mogu faction entry', () => {
       await closeDebugPanelIfOpen(hostPage);
       await waitForPhase(hostPage, 'attack');
 
+      await hostGame.screenshot(`mogu-command-${outcome}-before`, testInfo);
       const cardSelector = '[data-card-id="mogu-command-1"]';
       await expect(hostPage.locator(cardSelector).first()).toBeVisible({ timeout: 8000 });
       await expect(hostPage.locator(cardSelector).first()).toHaveAttribute('data-can-play', 'true', { timeout: 8000 });
@@ -832,8 +844,7 @@ test.describe('SummonerWars Mogu faction entry', () => {
         };
         return state.sys?.interaction?.current?.data?.sw?.type ?? null;
       }, { timeout: 8000 }).toBe('event_target');
-      await expect(hostPage.getByTestId('sw-ability-prompt')).toContainText(/选择事件卡目标|event target/i);
-      await clickBoardElement(hostPage, `[data-testid="sw-unit-${prepared.targetPosition.row}-${prepared.targetPosition.col}"][data-owner="0"]`);
+      await clickMoguBoardTarget(hostPage, `[data-testid="sw-unit-${prepared.targetPosition.row}-${prepared.targetPosition.col}"][data-owner="0"]`);
 
       await expect.poll(async () => {
         const state = await readCoreState(hostPage) as SummonerWarsCore;
@@ -849,14 +860,17 @@ test.describe('SummonerWars Mogu faction entry', () => {
         cardStillInHand: false,
       });
 
-      await hostGame.screenshot('mogu-command-extra-attack-granted', testInfo);
-      await setHarnessDiceValues(hostPage, [1, 1]);
-      await clickBoardElement(hostPage, `[data-testid="sw-unit-${prepared.targetPosition.row}-${prepared.targetPosition.col}"][data-owner="0"]`);
       await expect.poll(async () => {
-        const state = await readCoreState(hostPage) as SummonerWarsCore;
-        return state.selectedUnit ?? null;
-      }, { timeout: 8000 }).toEqual(prepared.targetPosition);
-      await clickBoardElement(hostPage, `[data-testid="sw-unit-${prepared.enemyPosition.row}-${prepared.enemyPosition.col}"][data-owner="1"]`);
+        const state = await getMatchState(matchId, hostPage) as any;
+        return state.sys?.interaction?.current?.data?.sw?.type;
+      }).toBe('mogu_command_attack');
+      await hostGame.screenshot(`mogu-command-${outcome}-choice`, testInfo);
+      if (outcome === 'attack') {
+        await setHarnessDiceValues(hostPage, [1, 1]);
+        await clickMoguBoardTarget(hostPage, `[data-testid="sw-unit-${prepared.enemyPosition.row}-${prepared.enemyPosition.col}"][data-owner="1"]`);
+      } else {
+        await hostPage.getByTestId('sw-ability-prompt').getByRole('button').click();
+      }
 
       await expect.poll(async () => {
         const state = await readCoreState(hostPage) as SummonerWarsCore;
@@ -864,13 +878,11 @@ test.describe('SummonerWars Mogu faction entry', () => {
         const enemy = state.board[prepared.enemyPosition.row]?.[prepared.enemyPosition.col]?.unit;
         return {
           targetRemoved: target == null,
-          enemyName: enemy?.card.name ?? null,
           enemyDamaged: (enemy?.damage ?? 0) > 0,
         };
       }, { timeout: 10000 }).toEqual({
         targetRemoved: true,
-        enemyName: '横向相邻敌方单位',
-        enemyDamaged: true,
+        enemyDamaged: outcome === 'attack',
       });
 
       await expect.poll(async () => {
@@ -881,7 +893,8 @@ test.describe('SummonerWars Mogu faction entry', () => {
       }, { timeout: 8000 }).toBeNull();
 
       await hostPage.waitForTimeout(1500);
-      await hostGame.screenshot('mogu-command-horizontal-attack-resolved', testInfo);
+      await expect(hostPage.getByTestId(`sw-unit-${prepared.targetPosition.row}-${prepared.targetPosition.col}`)).toBeHidden();
+      await hostGame.screenshot(`mogu-command-${outcome}-resolved`, testInfo);
     } finally {
       await hostContext.close().catch(() => {});
       await guestContext.close().catch(() => {});
@@ -1301,9 +1314,9 @@ test.describe('SummonerWars Mogu faction entry', () => {
       }, { timeout: 8000 }).toBe('mogu_release_spores_select_positions');
 
       await expect(hostPage.getByTestId('sw-ability-prompt')).toContainText(/释放菌袍|Release/i);
-      await clickBoardElement(hostPage, `[data-testid="sw-cell-${prepared.summonerPosition.row}-${prepared.summonerPosition.col}"]`);
-      await clickBoardElement(hostPage, `[data-testid="sw-cell-${prepared.firstTargetPosition.row}-${prepared.firstTargetPosition.col}"]`);
-      await clickBoardElement(hostPage, `[data-testid="sw-cell-${prepared.secondTargetPosition.row}-${prepared.secondTargetPosition.col}"]`);
+      await clickMoguBoardTarget(hostPage, `[data-testid="sw-unit-${prepared.summonerPosition.row}-${prepared.summonerPosition.col}"]`);
+      await clickMoguBoardTarget(hostPage, `[data-testid="sw-cell-${prepared.firstTargetPosition.row}-${prepared.firstTargetPosition.col}"]`);
+      await clickMoguBoardTarget(hostPage, `[data-testid="sw-cell-${prepared.secondTargetPosition.row}-${prepared.secondTargetPosition.col}"]`);
       await expect(hostPage.getByRole('button', { name: /确认选择|Confirm Selection/i })).toBeVisible({ timeout: 8000 });
       await hostGame.screenshot('mogu-release-spores-selected-after-summoner-misclick', testInfo);
       await hostPage.getByRole('button', { name: /确认选择|Confirm Selection/i }).click();

@@ -78,6 +78,38 @@ export type MageWarsConfigCombatAction = 'quick' | 'full';
 export type MageWarsConfigCombatRangeKind = 'melee' | 'ranged';
 export type MageWarsConfigDamageType = '火焰' | '水流' | '圣光' | '闪电' | '毒素' | '精神' | '风力' | '霜冻' | 'aether';
 
+export interface MageWarsCardGlossaryEntry {
+    id: string;
+    kind: 'term' | 'damage-modifier';
+    printedTerms: string[];
+    profileActions: MageWarsConfigCombatAction[];
+    rangeKinds: MageWarsConfigCombatRangeKind[];
+    spellActions: MageWarsSpellActionSpeed[];
+}
+
+/** 匹配声明随正式配置加载，解释正文由本地化词典持有。 */
+export function getMageWarsCardGlossary(): MageWarsCardGlossaryEntry[] {
+    const entries = MAGE_WARS_CONFIG_PACKAGE.data?.cardGlossary;
+    if (!Array.isArray(entries)) throw new Error('missing Mage Wars data.cardGlossary');
+    const ids = new Set<string>();
+    return entries.map((value, index) => {
+        const context = `data.cardGlossary[${index}]`;
+        const entry = assertRecord(value, context);
+        const id = readRequiredString(entry.id, `${context}.id`);
+        if (ids.has(id)) throw new Error(`duplicate Mage Wars glossary id: ${id}`);
+        ids.add(id);
+        if (entry.kind !== 'term' && entry.kind !== 'damage-modifier') throw new Error(`invalid glossary kind at ${context}`);
+        const printedTerms = readRequiredStringArray(entry.printedTerms, `${context}.printedTerms`);
+        const profileActions = readOptionalStringArray(entry.profileActions, context) ?? [];
+        const rangeKinds = readOptionalStringArray(entry.rangeKinds, context) ?? [];
+        const spellActions = readOptionalStringArray(entry.spellActions, context) ?? [];
+        if (profileActions.some(action => action !== 'quick' && action !== 'full') || rangeKinds.some(kind => kind !== 'melee' && kind !== 'ranged') || spellActions.some(action => action !== 'quick' && action !== 'standard')) {
+            throw new Error(`invalid glossary profile matcher at ${context}`);
+        }
+        return {id, kind: entry.kind, printedTerms, profileActions: profileActions as MageWarsConfigCombatAction[], rangeKinds: rangeKinds as MageWarsConfigCombatRangeKind[], spellActions: spellActions as MageWarsSpellActionSpeed[]};
+    });
+}
+
 export interface MageWarsConfigCombatRange {
     min: number;
     max: number;

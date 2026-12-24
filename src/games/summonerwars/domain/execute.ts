@@ -679,6 +679,11 @@ export function executeCommand(
               timestamp,
             });
           }
+          if (shouldDestroyAfterMoguCommandAttack) {
+            events.push(...emitDestroyWithTriggers(workingCore, attackerUnit, attacker, {
+              playerId, timestamp, reason: 'mogu_command', triggerOnDeath: true,
+            }));
+          }
           break;
         }
       }
@@ -1644,6 +1649,11 @@ export function executeCommand(
       console.warn('[SummonerWars] 未处理的命令:', command.type);
   }
 
+  return finalizeCommandEvents(events, core, timestamp);
+}
+
+/** 领域命令和规则交互产生的事件共用完整后处理，保留死亡连锁。 */
+export function finalizeCommandEvents(events: GameEvent[], core: SummonerWarsCore, timestamp: number): GameEvent[] {
   // 后处理0：缠斗/反弹 — 推拉导致敌方远离时造成1点伤害
   // 规则："每当一个相邻敌方单位因为移动或被推拉而远离本单位时"
   // MOVE_UNIT 已在命令处理中检查，此处补充 UNIT_PUSHED/UNIT_PULLED 路径

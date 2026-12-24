@@ -82,11 +82,14 @@ describe('Fate 角色演出事件', () => {
       .toEqual([['0', 'attack'], ['1', 'damage'], ['2', 'damage']]);
   });
 
-  it('行动确认不播放宝具，地点结算时播放事件记录的宝具', () => {
+  it('行动确认不播放宝具，地点结算沿用素材已就绪才播放的判断', () => {
     const confirmed = event('ATTACKS_CONFIRMED', { playerId: '0', cardIds: ['sc_saber_np:2', 'other'] });
     expect(fateFgoSequenceFor(confirmed, core)).toBeUndefined();
     ready.noble = true;
     expect(fateFgoSequencesFor(confirmed, core)).toEqual([]);
+    ready.noble = false;
+    expect(fateFgoSequencesFor(event('LOCATION_RESOLVED', { locationId: 'miyama', results: [], noblePlayerIds: ['0'] }), core)).toEqual([]);
+    ready.noble = true;
     expect(fateFgoSequencesFor(event('LOCATION_RESOLVED', { locationId: 'miyama', results: [], noblePlayerIds: ['0'] }), core)).toEqual([{ id: 42, kind: 'noble' }]);
     expect(fateFgoSequenceFor(event('ATTACKS_CONFIRMED', { playerId: '0', cardIds: ['sc_saber_2:1'] }), core)).toBeUndefined();
   });

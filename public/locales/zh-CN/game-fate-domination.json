@@ -110,8 +110,19 @@
       "cancel": "取消",
       "confirm": "激活 {{count}} 张"
     },
-    "caster": {"seals": "令咒 {{count}}", "chooseTarget": "选择目标", "selfTarget": "自己", "empty": "没有可追加的魔术攻击", "cost": "{{count}} / 3 · 魔力 {{cost}}"},
-    "gate": {"title": "巴比伦之门", "strength": "力量", "agility": "敏捷", "magic": "魔术"},
+    "caster": {
+      "seals": "令咒 {{count}}",
+      "chooseTarget": "选择目标",
+      "selfTarget": "自己",
+      "empty": "没有可追加的魔术攻击",
+      "cost": "{{count}} / 3 · 魔力 {{cost}}"
+    },
+    "gate": {
+      "title": "巴比伦之门",
+      "strength": "力量",
+      "agility": "敏捷",
+      "magic": "魔术"
+    },
     "copyChoice": {
       "cancel": "取消",
       "selfBonus": "+3 威力",
@@ -157,7 +168,7 @@
       "selectUpToFourAttacks": "可选择 0～4 张攻击牌",
       "confirmZeroAttacks": "打出 0 张",
       "selectTwoAttacks": "选择两张攻击牌",
-      "selectThreeAttacks": "选择三张攻击牌",
+      "selectTwoOrThreeAttacks": "选择两张攻击牌，可追加一张",
       "selectCopyTarget": "选择要复制的牌",
       "waitForPlayer": "等待 {{name}} 行动",
       "turnActions": "回合操作",
@@ -166,6 +177,11 @@
       "yourTurn": "你的回合"
     },
     "battlePresentation": {
+      "nobleNotPlayed": "宝具演出未播放：{{reason}}",
+      "nobleAssetsNotReady": "演出素材尚未加载完成",
+      "nobleAssetsFailed": "演出素材加载失败，请检查网络后重试",
+      "webglUnavailable": "浏览器无法创建 WebGL 渲染环境",
+      "nobleStartFailed": "演出启动失败，请查看反馈日志",
       "assetsNotReady": "部分演出素材尚未就绪，已跳过演出",
       "clashTitle": "{{location}} · 战斗结算",
       "reconTitle": "{{location}} · 侦查奖励",
@@ -263,7 +279,11 @@
       "aboveCancel": "取消",
       "skillAction": "{{action}} {{name}}",
       "skillCards": "技能牌",
-      "totalPower": "合计威力"
+      "totalPower": "合计威力",
+      "autoOn": "自动：开",
+      "autoOff": "自动：关",
+      "autoAbility": "{{name}}：{{state}}",
+      "autoAbilityHint": "在合法时机自动发动；关闭只影响后续自动使用。"
     },
     "identitySetup": {
       "notSelected": "未选择",
@@ -696,7 +716,7 @@
     "staleCard": "卡牌已不在当前手牌",
     "invalidAttackSelection": "出牌选择已失效，请重新选择",
     "cardAlreadySelected": "这张牌已选中",
-      "tooManyAttackCards": "已达到本次出牌上限，请先撤回一张牌",
+    "tooManyAttackCards": "已达到本次出牌上限，请先撤回一张牌",
     "notEnoughMana": "魔力不足",
     "invalidAmount": "请选择有效的投入数值",
     "needExactlyTwoCards": "需要恰好两张攻击牌",

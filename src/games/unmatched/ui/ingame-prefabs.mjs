@@ -40,14 +40,40 @@ export function createSelectionDialog(title, name) {
   const dialog = document.createElement('dialog');
   dialog.className = 'selection-prefab prefab-dialog';
   dialog.dataset.prefab = name;
+  dialog.dataset.selection = name.replace('prompt_SelectionPrompt_', '');
   dialog.setAttribute('role', 'dialog');
   dialog.setAttribute('aria-label', title);
   dialog.addEventListener('cancel', event => event.preventDefault());
+  const shield = document.createElement('div');
+  shield.className = 'selection-click-shield';
+  shield.dataset.prefab = 'prompt_ClickShield';
+  shield.setAttribute('aria-hidden', 'true');
+  // Original Root/Modal/Contents hierarchy and the selection prompt backer.
+  // This is separate from the red ConfirmOrDeny modal.
+  const contents = document.createElement('div');
+  contents.className = 'selection-contents';
+  contents.dataset.prefab = 'Contents';
+  const backer = document.createElement('div');
+  backer.className = 'selection-backer';
+  backer.dataset.prefab = 'frm_Backer';
+  backer.setAttribute('aria-hidden', 'true');
+  for (const className of ['selection-shadow', 'selection-texture', 'selection-edge']) {
+    const layer = document.createElement('div');
+    layer.className = className;
+    backer.append(layer);
+  }
   const heading = document.createElement('h2');
+  heading.dataset.prefab = 'Header';
   heading.textContent = title;
+  const subheader = document.createElement('div');
+  subheader.className = 'selection-subheader';
+  subheader.dataset.prefab = 'Subheader';
   const grid = document.createElement('div');
   grid.className = 'selection-prefab-grid';
+  grid.dataset.prefab = 'Options';
   const footer = document.createElement('footer');
-  dialog.append(dialogSkin(), heading, grid, footer);
+  footer.dataset.prefab = 'BottomButtons';
+  contents.append(backer, heading, subheader, grid, footer);
+  dialog.append(shield, contents);
   return { dialog, grid, footer };
 }

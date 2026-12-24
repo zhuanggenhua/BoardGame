@@ -5,7 +5,8 @@ export const unmatchedGameRuntimeAdapter: GameRuntimeAdapter = {
     StandaloneHome: UnmatchedStandaloneHome,
     hudFabLayout: {
         position: 'top-left',
-        storageKey: 'game_hud_fab_position:unmatched:v1',
+        storageKey: 'game_hud_fab_position:unmatched:v2',
+        resolveInitialOffset: () => ({ left: 136, top: -64 }),
     },
     resolveLocalSetup: ({ searchParams }) => {
         const boardId = searchParams.get('boardId');

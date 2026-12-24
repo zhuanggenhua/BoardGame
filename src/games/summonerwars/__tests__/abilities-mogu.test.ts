@@ -298,11 +298,12 @@ describe('莫古 - 主动技能与事件牌', () => {
       cost: card.cost,
       isActive: card.isActive,
     }))).toEqual([
-      { id: 'mogu-command', eventType: 'legendary', playPhase: 'attack', cost: 0, isActive: false },
+      { id: 'mogu-command', eventType: 'common', playPhase: 'attack', cost: 0, isActive: false },
       { id: 'mogu-symbiotic-self-healing', eventType: 'common', playPhase: 'move', cost: 0, isActive: false },
       { id: 'mogu-fanatical-fungus', eventType: 'common', playPhase: 'summon', cost: 0, isActive: true },
       { id: 'mogu-release-spores', eventType: 'legendary', playPhase: 'magic', cost: 0, isActive: false },
     ]);
+    expect(EVENT_CARDS_MOGU.find(card=>card.id==='mogu-command')?.deckSymbols).toEqual(['spore']);
   });
 
   it('畸形巨怪召唤时消灭5+充能菌化野兽，并在其位置替换登场', () => {

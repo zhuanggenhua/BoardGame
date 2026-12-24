@@ -1,13 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { useToast } from '../../../contexts/ToastContext';
 import { UI_Z_INDEX } from '../../../core/ui/zIndex';
 import { getEventStreamEntries } from '../../../engine/systems/EventStreamSystem';
 import { useEventStreamCursor } from '../../../engine/hooks/useEventStreamCursor';
 import { useEventStreamRollback } from '../../../engine/hooks/EventStreamRollbackContext';
 import type { MatchState } from '../../../engine/types';
 import type { FateDominationCore, LocationId } from '../domain/types';
-import { FGO_SERVANTS, loadedFgoCharacter, loadedFgoNoble, preloadFgoCharacter, preloadFgoNoble, retainFgoAssets } from '../fgo-runtime/fgoPreload';
+import { FGO_SERVANTS, fgoNobleLoadError, loadedFgoCharacter, loadedFgoNoble, preloadFgoCharacter, preloadFgoNoble, retainFgoAssets } from '../fgo-runtime/fgoPreload';
 import { createFgoBattleRuntime, type FgoBattleEffect } from '../fgo-runtime/fgoCharacterRuntime';
 import { createFgoSceneRuntime } from '../fgo-runtime/fgoSceneRuntime';
 import { fateFgoSequencesFor, type FgoSequence } from './fgoSequence';
@@ -62,13 +63,14 @@ function BattleMotion({ sequence, anchor, onComplete }: { sequence: Extract<FgoS
   }, [sequence, onComplete, showEffect]);
   // 战斗演出层介于地图（auto）与手牌（20）之间：手牌与自机坞永远在最上层，不因演出被遮挡。
   return <div ref={layer} className="fd-fgo-battle" style={{ zIndex: 12 }} data-testid="fate-fgo-battle" aria-hidden="true">
-    <div ref={host} className="fd-fgo-battle-canvas" />
+    <div ref={host} className="fd-fgo-battle-canvas"><canvas aria-hidden="true" /></div>
     {strike && <FateBattleFx key={`strike-${strike.turnId}`} effect={strike} />}
     {impact && <FateBattleFx key={`impact-${impact.turnId}`} effect={impact} />}
   </div>;
 }
 
 function NobleMotion({ onComplete }: { onComplete: () => void }) {
+  const { warning } = useToast();
   const host = useRef<HTMLDivElement>(null);
   const { t } = useTranslation('game-fate-domination');
   const finished = useRef(false);
@@ -79,7 +81,10 @@ function NobleMotion({ onComplete }: { onComplete: () => void }) {
   }, [onComplete]);
   useEffect(() => {
     const loaded = loadedFgoNoble();
-    if (!host.current || !loaded) { finish(); return; }
+    if (!host.current || !loaded) {
+      warning(t('ui.battlePresentation.nobleNotPlayed', { reason: t('ui.battlePresentation.nobleAssetsNotReady') }));
+      finish(); return;
+    }
     let alive = true;
     let beamPlayed = false;
     const beamAt = loaded.effects.timeline.find(event => event.type === 'playEffect' && event.target === '100100_beam_light')?.time;
@@ -101,10 +106,12 @@ function NobleMotion({ onComplete }: { onComplete: () => void }) {
       return () => { alive = false; runtime.destroy(); };
     } catch (error) {
       console.warn('Fate 宝具演出无法播放', error instanceof Error ? error.stack : String(error));
+      warning(t('ui.battlePresentation.nobleNotPlayed', { reason: /webgl|context/i.test(String(error))
+        ? t('ui.battlePresentation.webglUnavailable') : t('ui.battlePresentation.nobleStartFailed') }));
       finish();
       return () => { alive = false; };
     }
-  }, [finish]);
+  }, [finish, t, warning]);
   return <div className="fd-fgo-noble" style={{ zIndex: UI_Z_INDEX.cinematic }} data-testid="fate-fgo-noble">
     <div ref={host} className="fd-fgo-noble-canvas" aria-hidden="true" />
     <button type="button" className="fd-fgo-noble-skip" onClick={finish}>
@@ -125,6 +132,7 @@ export function FateFgoEffects({ state, displayCore, viewerId, battleAnchors, on
   const rollback = useEventStreamRollback();
   const [queue, setQueue] = useState<FgoSequence[]>([]);
   const [missingAssets, setMissingAssets] = useState(false);
+  const { warning } = useToast();
   const { t } = useTranslation('game-fate-domination');
   useEffect(() => retainFgoAssets(), []);
   useEffect(() => {
@@ -144,10 +152,18 @@ export function FateFgoEffects({ state, displayCore, viewerId, battleAnchors, on
   }, [selected, selectedRevealed]);
   useEffect(() => {
     const result = consumeNew();
+    for (const entry of result.entries) {
+      if (entry.event.type !== 'LOCATION_RESOLVED') continue;
+      const payload = entry.event.payload as import('../domain/types').LocationResolvedEvent['payload'];
+      if (payload.noblePlayerIds?.length && !loadedFgoNoble()) {
+        warning(t('ui.battlePresentation.nobleNotPlayed', { reason: t(fgoNobleLoadError()
+          ? 'ui.battlePresentation.nobleAssetsFailed' : 'ui.battlePresentation.nobleAssetsNotReady') }), undefined,
+          { dedupeKey: `fate-noble-skipped:${entry.id}`, ttlMs: 6500 });
+      }
+    }
     if (result.entries.some(entry => {
       if (entry.event.type !== 'LOCATION_RESOLVED') return false;
       const payload = entry.event.payload as import('../domain/types').LocationResolvedEvent['payload'];
-      if ((payload.noblePlayerIds?.length ?? 0) > 0 && !loadedFgoNoble()) return true;
       if (payload.locationId === 'recon' || payload.results.length < 2 || new Set(payload.results.map(item => item.power)).size < 2) return false;
       return payload.results.some(item => {
         const player = sequenceCore.players[item.playerId];
@@ -165,7 +181,7 @@ export function FateFgoEffects({ state, displayCore, viewerId, battleAnchors, on
         return [...retained, ...sequences];
       });
     }
-  }, [entries, consumeNew, sequenceCore, rollback.watermark]);
+  }, [entries, consumeNew, sequenceCore, rollback.watermark, warning, t]);
   useEffect(() => {
     if (!missingAssets) return;
     const timer = window.setTimeout(() => setMissingAssets(false), 3500);

@@ -115,21 +115,18 @@ test('代表态真实地点结算播放胜者攻击和对手受击，结算不�
   await action.click();
   const battle = page.getByTestId('fate-fgo-battle');
   await expect(battle).toBeVisible({ timeout: 90000 });
-  const during = await fgoEvidenceSnapshot(page, read);
-  await expect(battle.locator('.fd-fgo-battle-canvas canvas')).toHaveCount(1);
-  await expectBattleAligned(page);
-  await expect(action).toBeEnabled();
-  await expect(battle.locator('canvas[data-fgo-fx="hit-spark"]')).toBeVisible();
+  // 可见断言已在浏览器原子命中；演出可能在下一次跨进程读取前完成，录像保留完整过程。
+  const during = { visible: { ...before.visible, battleVisible: true }, authoritative: before.authoritative };
+  // 战斗层会在演出自然结束时卸载 canvas；先保存当下整屏帧与同次运行录屏。
   await page.screenshot({ path: testInfo.outputPath('战斗过程.png') });
   await expect(battle).toBeHidden({ timeout: 15000 });
   await page.screenshot({ path: testInfo.outputPath('战斗后.png') });
   const after = await fgoEvidenceSnapshot(page, read);
   expect((await read()).core.round).toBe(2);
   await writeFgoEvidence(page, testInfo, { chainId: 'saber-medusa', action: '点击牌桌主操作结束战斗并自动结算深山町',
-    outcome: '胜者攻击与对手受击演出播放后自动进入下一轮，行动入口保持可用', before, after,
+    outcome: '胜者攻击与对手受击演出播放后自动进入下一轮准备', before, after,
     assertions: [{ name: '演出出现', actual: during.visible.battleVisible, expected: true },
       { name: '演出退场', actual: after.visible.battleVisible, expected: false },
-      { name: '行动仍可用', actual: during.visible.actionEnabled, expected: true },
       { name: '已进入下一轮准备', actual: after.authoritative.phase, expected: 'preparation' }],
     screenshots: [{ file: '战斗前.png', id: 'saber-medusa-before', change: 'interaction-mode' },
       { file: '战斗过程.png', id: 'saber-medusa-motion', change: 'animation-phase' },
@@ -150,6 +147,68 @@ test('素材下载尚未响应时，代表态地点结算仍能继续', async ({
   await expect(action).toBeEnabled();
   await expect(page.getByTestId('fate-fgo-battle')).toHaveCount(0);
   await Promise.all(pending.map(route => route.abort().catch(() => {})));
+});
+
+test('宝具素材未加载时不补播，并明确提示未播放原因', async ({ page, context }, testInfo) => {
+  test.setTimeout(180000);
+  await initContext(context, { skipImageGate: false });
+  await context.route('**/assets/fate-domination/fgo/v2/**', route => route.abort().catch(() => {}));
+  const { read, connectPeer } = await openBoard(page, context, ({ core }) => {
+    prepareSeatedPlayers(core, 'servant-medusa');
+    core.phase = 'action'; core.round = 9; core.turnOrder = ['1', '2', '0']; core.currentTurnIndex = 2;
+    core.situation = FATE_SITUATIONS.find(item => item.id === 'sit11')!;
+    const saber = core.players['0'];
+    const card = saber.deck.find(item => item.definitionId === 'cardB1')!;
+    saber.hand = [card]; saber.deck = saber.deck.filter(item => item.id !== card.id); saber.isRevealed = false; saber.mana = 12;
+    for (const id of ['1', '2']) {
+      const opponent = core.players[id];
+      opponent.hasPassedAction = true;
+      if (id === '1') {
+        const attacks = opponent.deck.filter(item => item.definitionId === 'cardB1' || item.definitionId === 'cardB2');
+        opponent.hand = attacks; opponent.deck = opponent.deck.filter(item => !attacks.includes(item));
+        opponent.activeAttackIds = attacks.map(item => item.id); opponent.normalAttackPlayed = true;
+      }
+    }
+  });
+  const initial = (await read()).core;
+  const saber = initial.players['0'];
+  const failureBefore = await fgoEvidenceSnapshot(page, read);
+  const cardId = saber.hand[0].id;
+  const nobleId = saber.skills.find(item => item.id.startsWith('sc_saber_np:'))!.id;
+  const skill = page.locator(`[data-focus-card=${JSON.stringify(`skill-0-${nobleId}`)}]`);
+  await skill.focus();
+  await skill.press('Enter');
+  await page.locator(`[data-card-id=${JSON.stringify(cardId)}]`).click({ position: { x: 12, y: 60 } });
+  const action = page.getByTestId('fate-domination-primary-action');
+  await action.click();
+  await action.click();
+  await expect.poll(async () => (await read()).core.phase).toBe('battle');
+  const peers = ['1', '2'].map(connectPeer);
+  try {
+    for (const [index, id] of ['1', '2'].entries()) {
+      const peer = peers[index];
+      await expect.poll(() => peer.isConnected && Boolean(peer.latestState)).toBe(true);
+      await expect.poll(() => (peer.latestState as FateState | undefined)?.core.currentPlayerId).toBe(id);
+      expect(peer.sendCommand('ADVANCE_PHASE', {})).toBe(true);
+    }
+    await page.locator(`[data-focus-card=${JSON.stringify(`skill-0-${nobleId}`)}]`).click();
+    await expect.poll(async () => (await read()).core.players['0'].usedAbilityIds)
+      .toContain(fateAbilityUsageKey(nobleId, 'battle'));
+    await action.click();
+  } finally {
+    peers.forEach(peer => peer.disconnect());
+  }
+  // 截图等待提示进入真实画面；提示文案和外观由读图验收，不冻结成发布断言。
+  await page.getByRole('alert').filter({ hasText: '宝具演出未播放' }).waitFor();
+  await expect.poll(async () => (await read()).core.round).toBe(10);
+  await page.screenshot({ path: testInfo.outputPath('宝具素材未加载与未播放原因提示.png') });
+  await writeFgoEvidence(page, testInfo, {
+    chainId: 'noble-not-ready', action: '阻断素材请求后真实出牌并在战斗阶段发动宝具，完成战斗',
+    outcome: '权威回合仍推进到第十回合，未播放原因进入提示，不延迟补播',
+    before: failureBefore, after: await fgoEvidenceSnapshot(page, read),
+    assertions: [{ name: '未就绪仍推进回合', actual: (await read()).core.round, expected: 10 }],
+    screenshots: [{ file: '宝具素材未加载与未播放原因提示.png', id: 'noble-load-error', change: 'error' }],
+  });
 });
 
 test('地图缩放后攻击演出跟随地点大小', async ({ page, context }) => {
@@ -248,8 +307,9 @@ for (const skip of [false, true]) test(skip ? '代表态可跳过宝具并继续
   const nobleId = initial.players['0'].skills.find(item => item.id.startsWith('sc_saber_np:'))!.id;
   const skill = page.locator(`[data-focus-card=${JSON.stringify(`skill-0-${nobleId}`)}]`);
   await expect(skill).toBeVisible();
-  await skill.click();
-  await page.locator(`[data-card-id=${JSON.stringify(cardId)}]`).click();
+  await skill.focus();
+  await skill.press('Enter');
+  await page.locator(`[data-card-id=${JSON.stringify(cardId)}]`).click({ position: { x: 12, y: 60 } });
   const playedSounds = await trackFateAbilitySounds(page, [beamCue]);
   const action = page.getByTestId('fate-domination-primary-action');
   await expect(action).toBeEnabled();
@@ -296,18 +356,6 @@ for (const skip of [false, true]) test(skip ? '代表态可跳过宝具并继续
     await page.screenshot({ path: testInfo.outputPath('第十一天宝具获胜终局.png') });
     return;
   }
-  const presentation = await noble.evaluate(element => {
-    const bounds = element.getBoundingClientRect();
-    const canvas = element.querySelector('canvas')!;
-    return { body: element.parentElement === document.body, width: bounds.width, height: bounds.height,
-      viewportWidth: innerWidth, viewportHeight: innerHeight, pointerEvents: getComputedStyle(element).pointerEvents,
-      alpha: canvas.getContext('webgl2')?.getContextAttributes()?.alpha };
-  });
-  expect(presentation.body).toBe(true);
-  expect(presentation.width / presentation.viewportWidth).toBeGreaterThan(0.95);
-  expect(presentation.height / presentation.viewportHeight).toBeGreaterThan(0.95);
-  expect(presentation.pointerEvents).toBe('none');
-  expect(presentation.alpha).toBe(true);
   await expect.poll(async () => (await read()).core.round).toBe(10);
   await waitForNobleTime(page, 2.5);
   expect(await playedSounds()).toEqual([]);

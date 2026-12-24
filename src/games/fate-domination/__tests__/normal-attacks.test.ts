@@ -3,7 +3,8 @@ import {createReplayAdapter} from '../../../engine/adapter';
 import {FateDominationDomain} from '../domain';
 import {FATE_EVENTS,FATE_SERVANTS,FATE_SITUATIONS} from '../data';
 import {calculateFatePower} from '../domain/power';
-import {fateAttackManaCost} from '../domain/attackSelection';
+import {fateAttackManaCost,fateNormalAttackRange} from '../domain/attackSelection';
+import {projectFateEvent} from '../domain/privacySystem';
 import type {FateDominationCommand} from '../domain';
 const adapter=createReplayAdapter(FateDominationDomain,'normal-attack-contract');
 const fixture=()=>{
@@ -21,6 +22,34 @@ const fixture=()=>{
  return state;
 };
 const command=(type:string,payload:unknown):FateDominationCommand=>({type,playerId:'0',payload,timestamp:1} as FateDominationCommand);
+it('公开出牌事件保留普通牌和技能牌的原始卡面，暗置牌不进入公开快照',()=>{
+ const state=fixture();
+ const confirmed=adapter.execute(state,command('CONFIRM_ATTACK',{cardIds:['basic','sc_cu_2'],faceDownIds:[],round:state.core.round}));
+ const event=confirmed.events.find(item=>item.type==='ATTACKS_CONFIRMED')!;
+ const payload=event.payload as {publicCards:{id:string;name:string;assetPath:string}[]};
+ expect(payload.publicCards.map(card=>card.id)).toEqual(['basic','sc_cu_2']);
+ expect(payload.publicCards.every(card=>card.name.length>0&&card.assetPath.length>0)).toBe(true);
+ // 离场后仍从事件读取同一公开卡面，不依赖当前手牌或技能列表。
+ const after=structuredClone(confirmed.state.core);after.players['0'].hand=[];after.players['0'].activeSkills=[];
+ expect(projectFateEvent(event,after,'1').payload).toMatchObject({publicCards:payload.publicCards});
+ const hidden=adapter.execute(fixture(),command('CONFIRM_ATTACK',{cardIds:['basic','other'],faceDownIds:['other'],round:state.core.round}));
+ const hiddenEvent=hidden.events.find(item=>item.type==='ATTACKS_CONFIRMED')!;
+ const publicPayload=projectFateEvent(hiddenEvent,hidden.state.core,'1').payload;
+ expect(publicPayload).toMatchObject({publicCards:[{id:'basic'}]});
+ expect(JSON.stringify(publicPayload)).not.toContain('other');
+});
+it('被污染的圣杯允许两张常规攻击，并可选追加第三张',()=>{
+ const state=fixture();
+ const player=state.core.players['0'];
+ player.masterId='m_sakura';player.corruptedGrailActive=true;
+ player.hand=[{id:'basic',definitionId:'cardB1'},{id:'other',definitionId:'cardB2'},{id:'third',definitionId:'cardB3'}];
+ expect(fateNormalAttackRange(player)).toEqual({minimum:2,maximum:3});
+ const two=command('CONFIRM_ATTACK',{cardIds:['basic','other'],faceDownIds:[],round:state.core.round});
+ expect(FateDominationDomain.validate(state,two).valid).toBe(true);
+ const three=command('CONFIRM_ATTACK',{cardIds:['basic','other','third'],faceDownIds:[],round:state.core.round});
+ expect(FateDominationDomain.validate(state,three).valid).toBe(true);
+ expect(adapter.execute(state,three).state.core.players['0'].activeAttackIds).toEqual(['basic','other','third']);
+});
 it('普通攻击与技能攻击共同占常规两张，激活不自动发动阶段能力或结束行动',()=>{
  let state=fixture();
  state=adapter.execute(state,command('SELECT_ATTACK_CARD',{cardId:'basic'})).state;

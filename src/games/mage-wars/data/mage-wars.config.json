@@ -13953,6 +13953,167 @@
       "docs/games/mage-wars/rule/familiar-spellcasting-card-contract.md",
       "docs/games/mage-wars/intake/game-config-package-recheck-20260731.md"
     ],
-    "migrationNote": "Runtime TS data remains as comparison source until package-backed queries are individually migrated."
+    "migrationNote": "Runtime TS data remains as comparison source until package-backed queries are individually migrated.",
+    "cardGlossary": [
+      {
+        "id": "swift",
+        "kind": "term",
+        "printedTerms": [
+          "迅捷"
+        ]
+      },
+      {
+        "id": "flying",
+        "kind": "term",
+        "printedTerms": [
+          "飞行"
+        ]
+      },
+      {
+        "id": "elusive",
+        "kind": "term",
+        "printedTerms": [
+          "遁逸"
+        ]
+      },
+      {
+        "id": "zone-exclusive",
+        "kind": "term",
+        "printedTerms": [
+          "区域独占"
+        ]
+      },
+      {
+        "id": "regeneration",
+        "kind": "term",
+        "printedTerms": [
+          "重生"
+        ]
+      },
+      {
+        "id": "slow",
+        "kind": "term",
+        "printedTerms": [
+          "迟缓"
+        ]
+      },
+      {
+        "id": "charge",
+        "kind": "term",
+        "printedTerms": [
+          "冲锋"
+        ]
+      },
+      {
+        "id": "pierce",
+        "kind": "term",
+        "printedTerms": [
+          "穿刺"
+        ]
+      },
+      {
+        "id": "unavoidable",
+        "kind": "term",
+        "printedTerms": [
+          "无法回避"
+        ]
+      },
+      {
+        "id": "frost-removal",
+        "kind": "term",
+        "printedTerms": [
+          "除霜"
+        ]
+      },
+      {
+        "id": "incorporeal",
+        "kind": "term",
+        "printedTerms": [
+          "虚体"
+        ]
+      },
+      {
+        "id": "legendary",
+        "kind": "term",
+        "printedTerms": [
+          "传奇"
+        ]
+      },
+      {
+        "id": "unbound",
+        "kind": "term",
+        "printedTerms": [
+          "不羁"
+        ]
+      },
+      {
+        "id": "spellbinding",
+        "kind": "term",
+        "printedTerms": [
+          "法术绑定"
+        ]
+      },
+      {
+        "id": "quick-action",
+        "kind": "term",
+        "printedTerms": [
+          "快速"
+        ],
+        "profileActions": [
+          "quick"
+        ],
+        "spellActions": [
+          "quick"
+        ]
+      },
+      {
+        "id": "full-action",
+        "kind": "term",
+        "printedTerms": [
+          "完整行动",
+          "标准行动"
+        ],
+        "profileActions": [
+          "full"
+        ],
+        "spellActions": [
+          "standard"
+        ]
+      },
+      {
+        "id": "melee",
+        "kind": "term",
+        "printedTerms": [
+          "近战"
+        ],
+        "rangeKinds": [
+          "melee"
+        ]
+      },
+      {
+        "id": "ranged",
+        "kind": "term",
+        "printedTerms": [
+          "远程"
+        ],
+        "rangeKinds": [
+          "ranged"
+        ]
+      },
+      {
+        "id": "damage-type-modifier",
+        "kind": "damage-modifier",
+        "printedTerms": [
+          "火焰",
+          "水流",
+          "圣光",
+          "闪电",
+          "毒素",
+          "精神",
+          "风力",
+          "霜冻"
+        ]
+      }
+    ]
   }
 }

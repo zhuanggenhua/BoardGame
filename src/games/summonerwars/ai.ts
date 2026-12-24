@@ -30,7 +30,7 @@ import { SummonerWarsDomain } from './domain';
 import { abilityRegistry } from './domain/abilities';
 import { PHASE_END_ABILITIES } from './domain/flowHooks';
 import { getActivatableAbilities, canActivateAbility } from './domain/abilityHelpers';
-import { CARD_IDS, getBaseCardId, isMoguFungalBeastCard, isUndeadCard } from './domain/ids';
+import { CARD_IDS, getBaseCardId, isMoguFungalBeastCard, isMoguSporePlagueBodyCard, isUndeadCard } from './domain/ids';
 import {
     BOARD_COLS,
     BOARD_ROWS,
@@ -2319,6 +2319,12 @@ const buildEventCardActions = (
     for (const card of player.hand) {
         if (card.cardType !== 'event') continue;
         const baseId = getBaseCardId(card.id);
+        if (baseId === CARD_IDS.MOGU_RELEASE_SPORES) {
+            // 人类可以合法选择零张；AI策略不主动浪费只能零张结算的事件。
+            const summoner = getSummoner(state.core, playerId);
+            const hasBody = player.discard.some(card => card.cardType === 'unit' && isMoguSporePlagueBodyCard(card));
+            if (!summoner || !hasBody || !getAdjacentCells(summoner.position).some(position => isCellEmpty(state.core, position))) continue;
+        }
         const commandType = INTERACTIVE_EVENT_BASE_IDS.has(baseId)
             ? SW_COMMANDS.REQUEST_EVENT_INTERACTION
             : SW_COMMANDS.PLAY_EVENT;

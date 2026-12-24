@@ -510,7 +510,7 @@ describe('PLAY_EVENT 验证', () => {
     expect(r.valid).toBe(true);
   });
 
-  it('释放菌袍在弃牌堆没有菌袍疫病体时拒绝打出和进入交互', () => {
+  it('释放菌袍至多包含零张，没有弃牌目标也允许施放', () => {
     const core = createInitializedCore(['0', '1'], createTestRandom());
     core.phase = 'magic';
     clearArea(core, [3, 4, 5], [2, 3, 4]);
@@ -531,10 +531,8 @@ describe('PLAY_EVENT 验证', () => {
     });
     const request = validate(core, SW_COMMANDS.REQUEST_EVENT_INTERACTION, { cardId: CARD_IDS.MOGU_RELEASE_SPORES });
 
-    expect(play.valid).toBe(false);
-    expect(request.valid).toBe(false);
-    expect(play.error).toContain('没有可用目标');
-    expect(request.error).toContain('没有可用目标');
+    expect(play.valid).toBe(true);
+    expect(request.valid).toBe(true);
   });
 
   it('释放菌袍在弃牌堆有菌袍疫病体且召唤师旁有空格时允许进入交互', () => {
