@@ -519,11 +519,23 @@ describe('online AI watchdog resolved state', () => {
 
         expect(resolved).toBe(false);
     });
-    it('online AI watchdog 的 active-turn-legal-only resolved 判定在同一 AI 仍处于同一 legal-only surface 时，不应提前判定为 resolved', async () => {
+    it.each([
+        {
+            name: '同一 AI 仍处于同一 legal-only surface 时，不应提前判定为 resolved',
+            nextPhase: 'defensiveRoll',
+            expectedResolved: false,
+        },
+        {
+            name: '同一 AI 已切到新的 legal-only phase 时，应视为旧 incident 已 resolved',
+            nextPhase: 'targetingRoll',
+            expectedResolved: true,
+        },
+    ])('online AI watchdog 的 active-turn-legal-only resolved 判定：$name', async ({ nextPhase, expectedResolved }) => {
         const io = new MockIO();
         const storage = new InMemoryStorage();
 
-        await storage.createMatch('match-watchdog-active-turn-legal-only-resolve-same-surface', {
+        const matchId = 'match-watchdog-active-turn-legal-only-resolved-state';
+        await storage.createMatch(matchId, {
             initialState: createOnlineAiRecoveryState({
                 activePlayerId: '1',
                 phase: 'defensiveRoll',
@@ -549,109 +561,47 @@ describe('online AI watchdog resolved state', () => {
 
         const serverInternal = server as unknown as {
             loadMatch: (matchID: string) => Promise<any>;
+            resolveOnlineAiRecoveryCandidate: (
+                match: any,
+                seatControllers: Record<string, aiModule.AiSeatController>,
+            ) => Promise<any>;
             hasOnlineAiRecoveryResolved: (
                 match: any,
                 candidate: any,
-                seatControllers: Record<string, { type: 'human' | 'local-ai' | 'remote-ai' }>,
+                seatControllers: Record<string, aiModule.AiSeatController>,
             ) => Promise<boolean>;
         };
 
-        const match = await serverInternal.loadMatch('match-watchdog-active-turn-legal-only-resolve-same-surface');
-        const candidate = {
-            playerId: '1',
-            reason: 'active-turn-legal-only',
-            legalActionOnly: true,
-            fingerprintHint: 'active-turn-legal-only:1:defensiveRoll',
-            resolution: {
-                playerId: '1',
-                attemptKey: 'force-end-turn:1:active-turn-legal-only:1:defensiveRoll',
-                source: 'local-ai',
-                action: {
-                    actionId: 'force-end-turn:active-turn-legal-only:1:defensiveRoll',
-                    kind: 'force-end-turn',
-                    label: '服务端代 AI 执行合法动作',
-                    commands: [],
-                },
-            },
-        };
-
-        const resolved = await serverInternal.hasOnlineAiRecoveryResolved(match, candidate, {
+        const match = await serverInternal.loadMatch(matchId);
+        match.state.core = { ...match.state.core, turnNumber: 4 };
+        const seatControllers = {
             '0': { type: 'human' },
             '1': { type: 'local-ai' },
-        });
-
-        expect(resolved).toBe(false);
-    });
-    it('online AI watchdog 的 active-turn-legal-only resolved 判定在同一 AI 已切到新的 legal-only phase 时，应视为旧 incident 已 resolved', async () => {
-        const io = new MockIO();
-        const storage = new InMemoryStorage();
-
-        await storage.createMatch('match-watchdog-active-turn-legal-only-resolve-new-phase', {
-            initialState: createOnlineAiRecoveryState({
-                activePlayerId: '1',
-                phase: 'defensiveRoll',
-                interaction: {
-                    current: undefined,
-                    queue: [],
-                    isBlocked: false,
-                },
-                responseWindow: {
-                    current: undefined,
-                },
-            }),
-            metadata: createOnlineAiRecoveryMetadata({ gameName: 'dicethrone' }),
-        });
-
-        const server = new GameTransportServer({
-            io: io as unknown as any,
-            storage,
-            games: [createEngineConfigWithId('dicethrone')],
-            onlineAiRecoveryTickMs: 0,
-            onlineAiRecoveryTimeoutMs: 0,
-        });
-
-        const serverInternal = server as unknown as {
-            loadMatch: (matchID: string) => Promise<any>;
-            hasOnlineAiRecoveryResolved: (
-                match: any,
-                candidate: any,
-                seatControllers: Record<string, { type: 'human' | 'local-ai' | 'remote-ai' }>,
-            ) => Promise<boolean>;
-        };
-
-        const match = await serverInternal.loadMatch('match-watchdog-active-turn-legal-only-resolve-new-phase');
-        const candidate = {
+        } as const;
+        // 回合等游戏特有的指纹成分由真实候选生成器持有。
+        const candidate = await serverInternal.resolveOnlineAiRecoveryCandidate(match, seatControllers);
+        expect(candidate).toMatchObject({
             playerId: '1',
             reason: 'active-turn-legal-only',
             legalActionOnly: true,
-            fingerprintHint: 'active-turn-legal-only:1:defensiveRoll',
-            resolution: {
-                playerId: '1',
-                attemptKey: 'force-end-turn:1:active-turn-legal-only:1:defensiveRoll',
-                source: 'local-ai',
-                action: {
-                    actionId: 'force-end-turn:active-turn-legal-only:1:defensiveRoll',
-                    kind: 'force-end-turn',
-                    label: '服务端代 AI 执行合法动作',
-                    commands: [],
-                },
-            },
-        };
+        });
 
         match.state = {
             ...match.state,
             sys: {
                 ...match.state.sys,
-                phase: 'targetingRoll',
+                phase: nextPhase,
             },
         };
 
-        const resolved = await serverInternal.hasOnlineAiRecoveryResolved(match, candidate, {
-            '0': { type: 'human' },
-            '1': { type: 'local-ai' },
+        const nextCandidate = await serverInternal.resolveOnlineAiRecoveryCandidate(match, seatControllers);
+        expect(nextCandidate).toMatchObject({
+            playerId: '1',
+            reason: 'active-turn-legal-only',
+            legalActionOnly: true,
         });
-
-        expect(resolved).toBe(true);
+        const resolved = await serverInternal.hasOnlineAiRecoveryResolved(match, candidate, seatControllers);
+        expect(resolved).toBe(expectedResolved);
     });
     it('online AI watchdog 的 legalActionOnly resolved 判定在 live candidate 仍是同一 AI 的 active-turn 时，不应仅因缺少 legalActionOnly 标记就提前判定为 resolved', async () => {
         const io = new MockIO();
