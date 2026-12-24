@@ -8,12 +8,16 @@ async function submit(input: Record<string, unknown>) {
     const dto = await new ValidationPipe({ whitelist: true, transform: true }).transform(input, {
         type: 'body', metatype: CreateFeedbackDto,
     });
-    const create = vi.fn(async (value: Record<string, unknown>) => ({
-        ...value, _id: '0123456789abcdef01234567', toObject: () => value,
-    }));
-    const service = new FeedbackService({ create } as never, {} as never, {} as never);
+    let saved: Record<string, unknown>;
+    const create = vi.fn(async (value: Record<string, unknown>) => {
+        saved = { ...value, _id: '0123456789abcdef01234567' };
+        return { ...saved, toObject: () => saved };
+    });
+    const model = { create, findOne: () => ({ populate: () => ({ exec: async () => saved }) }) };
+    const users = { findById: () => ({ select: () => ({ lean: async () => ({ role: 'admin' }) }) }) };
+    const service = new FeedbackService(model as never, users as never, {} as never);
     const response = await service.create(null, dto);
-    return { stored: create.mock.calls[0][0], response };
+    return { stored: create.mock.calls[0][0], response, service };
 }
 
 describe('反馈定位数据的DTO、存储与回读合同', () => {
@@ -70,5 +74,17 @@ describe('反馈定位数据的DTO、存储与回读合同', () => {
         expect(response.clientContext).toMatchObject({ performance: { longAnimationFrames: { supported: true, recent: [frame] } } });
         expect(JSON.stringify(stored)).not.toContain('private-canary');
         expect(JSON.stringify(response)).not.toContain('private-function-canary');
+    });
+
+    it('匿名系统摘要不泄露本次加载的私有对象路径，管理员和存储保留定位原值', async () => {
+        const failedAsset = { path: '/assets/i18n/zh-CN/dicethrone/hero/private-character/compressed/cards.webp', observedAt: '2026-12-24T04:00:00.000Z' };
+        const { stored, response, service } = await submit({ content: '[auto] resource error', type: 'bug', source: 'client-window-error', clientContext: { gameId: 'dicethrone', failedAsset } });
+        expect(stored.clientContext).toMatchObject({ failedAsset });
+        expect(JSON.stringify(response)).not.toContain('private-character');
+        const anonymous = await service.findOne(null, '0123456789abcdef01234567');
+        expect(JSON.stringify(anonymous)).not.toContain('private-character');
+        const admin = await service.findOne('fedcba987654321001234567', '0123456789abcdef01234567');
+        expect(admin?.clientContext).toMatchObject({ failedAsset });
+        expect(stored.clientContext).toMatchObject({ failedAsset });
     });
 });

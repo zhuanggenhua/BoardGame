@@ -160,10 +160,12 @@ const projectFeedbackErrorContext = (value: unknown): Feedback['errorContext'] |
     return Object.keys(result).length > 0 ? result : undefined;
 };
 
-const projectFeedbackClientContext = (value: unknown): Feedback['clientContext'] | undefined => {
+const projectFeedbackClientContext = (value: unknown, anonymousSystem = false): Feedback['clientContext'] | undefined => {
     const raw = asRecord(value);
     if (Object.keys(raw).length === 0) return undefined;
-    const failedAsset = projectFailedFeedbackAsset(raw.failedAsset);
+    const projectedAsset = projectFailedFeedbackAsset(raw.failedAsset);
+    // 静态资源公开不代表“本次加载了哪个隐藏对象”也公开；授权详情仍保留原路径。
+    const failedAsset = anonymousSystem && projectedAsset?.path.startsWith('/assets/i18n/') ? undefined : projectedAsset;
     const boardPlayers = asRecord(raw.boardPlayers);
     const route = safeContextString(raw.route, 512);
     const safeRoute = route
@@ -1863,7 +1865,7 @@ export class FeedbackService {
                 ? removeAnonymousDiagnosticTextIdentifiers(projectFeedbackSnapshotText(raw.stateSnapshot))
                 : projectFeedbackSnapshotText(raw.stateSnapshot),
             clientContext: anonymousSystem
-                ? removeAnonymousDiagnosticIdentifiers(projectFeedbackClientContext(raw.clientContext)) as Feedback['clientContext']
+                ? removeAnonymousDiagnosticIdentifiers(projectFeedbackClientContext(raw.clientContext, true)) as Feedback['clientContext']
                 : projectFeedbackClientContext(raw.clientContext),
             errorContext: projectFeedbackErrorContext(raw.errorContext),
             ...(raw.diagnosticPacket

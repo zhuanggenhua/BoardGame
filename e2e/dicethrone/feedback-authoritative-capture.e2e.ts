@@ -137,7 +137,10 @@ test('在线双人手动与首次自动反馈分别保存原命令边界及报�
             await route.continue();
         });
         const autoResponsePromise = page.waitForResponse(r => new URL(r.url()).pathname === '/feedback' && r.request().method() === 'POST');
-        await page.evaluate(() => {
+        await page.evaluate(async () => {
+            const diagnosticsPath = '/src/lib/feedback/resourceFailureDiagnostics.ts';
+            const { recordFeedbackResourceFailure } = await import(/* @vite-ignore */ diagnosticsPath);
+            recordFeedbackResourceFailure('/assets/i18n/zh-CN/dicethrone/hero/private-capture-canary/compressed/cards.webp');
             const error = new Error('feedback-first-trigger-e2e');
             error.stack = 'Error: feedback-first-trigger-e2e\n at attack (https://easyboardgame.top/assets/Board-AbCd1234.js:12:345)\n at render (https://easyboardgame.top/assets/index-EfGh5678.js:4:56)';
             window.dispatchEvent(new ErrorEvent('error', {
@@ -191,6 +194,7 @@ test('在线双人手动与首次自动反馈分别保存原命令边界及报�
             { bundle: 'AbCd1234', line: 12, column: 345 }, { bundle: 'EfGh5678', line: 4, column: 56 },
         ] });
         expect(autoStored.errorContext?.message).toBeUndefined();
+        expect(autoStored.clientContext.failedAsset.path).toContain('private-capture-canary');
         const autoArchive = JSON.parse(gunzipSync(Buffer.from(autoStored.privateReplay, 'base64')).toString());
         expect(autoArchive.matchId).toBe(match.matchId);
         expect(autoArchive.observation.state.sys.phase).toBe(autoBefore.sys.phase);
@@ -201,7 +205,9 @@ test('在线双人手动与首次自动反馈分别保存原命令边界及报�
         expect(typeof autoArchive.randomCursor).toBe('number');
         const autoPublicDetail = await page.request.get(`/admin-api/feedback/${autoFeedbackId}`);
         expect(autoPublicDetail.ok()).toBe(true);
-        expect(await autoPublicDetail.text()).not.toContain(autoStored.privateReplay);
+        const autoPublicText = await autoPublicDetail.text();
+        expect(autoPublicText).not.toContain(autoStored.privateReplay);
+        expect(autoPublicText).not.toContain('private-capture-canary');
 
         await page.evaluate(() => {
             window.dispatchEvent(new ErrorEvent('error', {
