@@ -1,3 +1,4 @@
+import { startRetention } from './pw-retention.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -669,6 +670,7 @@ export async function runE2ECommand({ mode, extraArgs = [], envOverrides = {}, e
     const commandSource = [runtimeNode, playwrightCli, 'test', ...extraArgs].join(' ');
     modeEnv.PW_E2E_STANDARD_ENTRY = 'true';
     modeEnv.PW_E2E_CLIENT_PID = String(process.pid);
+    const ownsOutput = !modeEnv.PW_E2E_SESSION_ID && !process.env.PW_E2E_SESSION_ID;
     modeEnv.PW_E2E_SESSION_ID = modeEnv.PW_E2E_SESSION_ID
         || process.env.PW_E2E_SESSION_ID
         || createE2ESessionId();
@@ -855,7 +857,9 @@ export async function runE2ECommand({ mode, extraArgs = [], envOverrides = {}, e
         playwrightArgs.push(...extraArgs);
 
         if (globalBudgetHandle) await globalBudgetHandle.waitForResources();
+        const finishRetention = startRetention(modeEnv, ownsOutput);
         const exitCode = await run(runtimeNode, [playwrightCli, ...playwrightArgs], modeEnv);
+        finishRetention?.(exitCode);
         if (exitCode !== 0) {
             process.exitCode = exitCode;
         }
