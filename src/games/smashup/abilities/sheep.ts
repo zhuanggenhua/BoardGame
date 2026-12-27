@@ -2,7 +2,7 @@ import type { MatchState, PlayerId } from '../../../engine/types';
 import { createSimpleChoice, queueInteraction } from '../../../engine/systems/InteractionSystem';
 import { getBaseDef, getCardDef, getMinionLikePower } from '../data/cards';
 import { buildActionPlayedEvent } from '../domain/actionPlayEvent';
-import { registerInteractionHandler } from '../domain/abilityInteractionHandlers';
+import { registerAbilityRuntimePrompt } from '../domain/abilityRuntime';
 import { registerSimpleAbility } from '../domain/abilityRegistry';
 import type { AbilityContext, AbilityResult } from '../domain/abilityRegistry';
 import {
@@ -33,7 +33,7 @@ import { collectLegalActionPlayTargets, validateActionPlaySemantics, validateImm
 import type { ActionCardDef, CardInstance, MinionOnBase, MinionPlayedEvent, SmashUpCore, SmashUpEvent } from '../domain/types';
 import { SU_EVENTS } from '../domain/types';
 
-type MinionChoice = { minionUid?: string; defId?: string; baseIndex?: number; toBaseIndex?: number; skip?: boolean };
+type MinionChoice = { minionDefId?: string; minionUid?: string; defId?: string; baseIndex?: number; toBaseIndex?: number; skip?: boolean };
 type BaseChoice = { baseIndex?: number; baseDefId?: string; skip?: boolean };
 type PlayerChoice = { playerId?: PlayerId; skip?: boolean };
 type ActionPlayChoice = { mode?: 'play' | 'return'; targetBaseIndex?: number; targetMinionUid?: string; skip?: boolean };
@@ -398,7 +398,7 @@ function buildMoveOwnMinionToOtherBaseOptions(
             id: `${candidate.uid}-${destination.value.baseIndex}`,
             label: `${candidate.label} -> ${destination.label}`,
             value: {
-                minionUid: candidate.uid,
+                minionDefId: candidate.defId, minionUid: candidate.uid,
                 defId: candidate.defId,
                 baseIndex: candidate.baseIndex,
                 toBaseIndex: destination.value.baseIndex,
@@ -588,7 +588,7 @@ function moveToDestinationEvents(
 }
 
 function registerMoveInteractionHandlers(): void {
-    registerInteractionHandler('sheep_little_bo_peep', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('sheep_little_bo_peep', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as MinionChoice | undefined;
         if (selected?.skip || !selected?.minionUid || !selected.defId || selected.baseIndex === undefined) {
             return { state, events: [] };
@@ -603,9 +603,9 @@ function registerMoveInteractionHandlers(): void {
             state,
             events: moveToDestinationEvents(state.core, playerId, selected.minionUid, selected.defId, selected.baseIndex, destination, 'sheep_little_bo_peep', timestamp),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('sheep_ewe_shall_pass', (state, playerId, value, _data, random, timestamp) => {
+    registerAbilityRuntimePrompt('sheep_ewe_shall_pass', (state, playerId, value, _data, random, timestamp) => {
         const selected = value as MinionChoice | undefined;
         if (selected?.skip || !selected?.minionUid || !selected.defId || selected.baseIndex === undefined || selected.toBaseIndex === undefined) {
             return { state, events: [] };
@@ -620,9 +620,9 @@ function registerMoveInteractionHandlers(): void {
                 grantContextualExtraAction({ playerId, now: timestamp, matchState: state }, 'sheep_ewe_shall_pass'),
             ],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('sheep_on_the_lamb', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('sheep_on_the_lamb', (state, playerId, value, _data, _random, timestamp) => {
         const selected = value as MinionChoice | undefined;
         if (selected?.skip || !selected?.minionUid || !selected.defId || selected.baseIndex === undefined || selected.toBaseIndex === undefined) {
             return { state, events: [] };
@@ -651,9 +651,9 @@ function registerMoveInteractionHandlers(): void {
                 batchId,
             })),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('sheep_black_sheep', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('sheep_black_sheep', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as BaseChoice | undefined;
         const context = data as { minionUid?: string; fromBaseIndex?: number; sourceControllerId?: PlayerId } | undefined;
         const minionUid = context?.minionUid;
@@ -680,9 +680,9 @@ function registerMoveInteractionHandlers(): void {
                 sourceKind: 'nonAction',
             }),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('sheep_ram', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('sheep_ram', (state, playerId, value, data, _random, timestamp) => {
         const target = value as BaseChoice | undefined;
         const ctx = (data as { continuationContext?: MinionChoice & { fromBaseIndex?: number } } | undefined)?.continuationContext;
         if (!ctx?.minionUid || !ctx.defId || ctx.fromBaseIndex === undefined || target?.baseIndex === undefined) {
@@ -709,9 +709,9 @@ function registerMoveInteractionHandlers(): void {
                 }) : []),
             ],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('sheep_to_follow_or_not', (state, playerId, value, _data, random, timestamp) => {
+    registerAbilityRuntimePrompt('sheep_to_follow_or_not', (state, playerId, value, _data, random, timestamp) => {
         const selected = value as PlayerChoice | undefined;
         const targetId = selected?.playerId;
         const player = targetId ? state.core.players[targetId] : undefined;
@@ -752,9 +752,9 @@ function registerMoveInteractionHandlers(): void {
             ownerId: action.owner,
         };
         return { state: queueInteraction(state, interaction), events: [] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('sheep_to_follow_or_not_resolve', (state, playerId, value, data, random, timestamp) => {
+    registerAbilityRuntimePrompt('sheep_to_follow_or_not_resolve', (state, playerId, value, data, random, timestamp) => {
         const selected = value as ActionPlayChoice | undefined;
         const context = (data as {
             continuationContext?: { targetPlayerId?: PlayerId; cardUid?: string; defId?: string; ownerId?: PlayerId };
@@ -782,9 +782,9 @@ function registerMoveInteractionHandlers(): void {
         });
         if (resolved.events.length === 0) return { state, events: drawFromCurrentState() };
         return { state: resolved.state, events: resolved.events };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('sheep_wood_for_sheep', (state, playerId, value, _data, random, timestamp) => {
+    registerAbilityRuntimePrompt('sheep_wood_for_sheep', (state, playerId, value, _data, random, timestamp) => {
         const selected = value as PlayerChoice | undefined;
         const targetId = selected?.playerId;
         const targetHand = targetId ? state.core.players[targetId]?.hand ?? [] : [];
@@ -843,9 +843,9 @@ function registerMoveInteractionHandlers(): void {
             ownerId: revealed.owner,
         };
         return { state: queueInteraction(state, interaction), events: [revealEvent] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('sheep_wood_for_sheep_resolve', (state, playerId, value, data, random, timestamp) => {
+    registerAbilityRuntimePrompt('sheep_wood_for_sheep_resolve', (state, playerId, value, data, random, timestamp) => {
         const selected = value as WoodForSheepChoice | undefined;
         const context = (data as {
             continuationContext?: { targetPlayerId?: PlayerId; cardUid?: string; defId?: string; ownerId?: PlayerId };
@@ -889,7 +889,7 @@ function registerMoveInteractionHandlers(): void {
             effectiveHandSize: player.hand.length,
         });
         return { state: resolved.state, events: resolved.events };
-    });
+    }, 'faction');
 }
 
 function registerSheepTriggers(): void {

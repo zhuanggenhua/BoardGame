@@ -5,6 +5,10 @@ import { safeMatchMedia, subscribeMediaQueryChange } from '../../lib/mediaQuery'
 const TOUCH_FIRST_INTERACTION_QUERY = '(pointer: coarse), (hover: none)';
 const FORCE_COARSE_POINTER_QUERY_KEY = 'bgForceCoarsePointer';
 
+// 同一页面的手牌和棋盘格共享解析结果。路由变化时只保留当前查询串的结果。
+let lastSearch = '';
+let forcedByQuery = false;
+
 const getForcedCoarsePointer = () => {
     if (typeof window === 'undefined') {
         return null;
@@ -15,12 +19,12 @@ const getForcedCoarsePointer = () => {
         return true;
     }
 
-    const params = new URLSearchParams(window.location.search);
-    if (params.get(FORCE_COARSE_POINTER_QUERY_KEY) === '1') {
-        return true;
+    const search = window.location.search;
+    if (search !== lastSearch) {
+        lastSearch = search;
+        forcedByQuery = new URLSearchParams(search).get(FORCE_COARSE_POINTER_QUERY_KEY) === '1';
     }
-
-    return null;
+    return forcedByQuery ? true : null;
 };
 
 const getIsCoarsePointer = () => {

@@ -8,6 +8,7 @@ import {
 } from '../../../engine/ai/decisionSemantics';
 import { MAGE_WARS_COMMANDS } from '../domain';
 import { MAGE_WARS_EVENTS } from '../domain/events';
+import { getMageWarsSpellCardFromConfig } from '../data/configPackage';
 import { resolveMageWarsObjectAttackEvents } from '../domain/execute';
 import {
     isMageWarsElusiveArenaObject,
@@ -1767,13 +1768,7 @@ describe('mage-wars object enchantments', () => {
             sourceObjectId: 'spell-card-2218',
             name: '召唤点',
             typeLine: '魔物 / 生成点',
-            spellcastingSource: {
-                abilityId: 'mw.source.2218.spawn-point',
-                kind: 'spawn-point',
-                phase: 'deployment',
-                allowedSpellTypes: ['生物'],
-                channeling: 4,
-            },
+            spellcastingSource: getMageWarsSpellCardFromConfig(2218)?.spellcastingSource,
             mana: 0,
         });
         const state: MatchState<MageWarsCore> = {
@@ -1812,10 +1807,10 @@ describe('mage-wars object enchantments', () => {
                 type: MAGE_WARS_EVENTS.OBJECT_MANA_CHANNELED,
                 payload: expect.objectContaining({
                     objectId: spawnPoint.id,
-                    amount: 5,
+                    amount: 3,
                 }),
             }),
         ]));
-        expect(channel.state.core.objects[spawnPoint.id]?.mana).toBe(5);
+        expect(channel.state.core.objects[spawnPoint.id]?.mana).toBe(3);
     });
 });

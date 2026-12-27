@@ -1,4 +1,3 @@
-import React from "react";
 import { useState } from "react";
 import { Eye, Maximize2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -55,6 +54,7 @@ type BetrayalObservedExplorerPanelSurfaceProps = {
   matchData?: MatchPlayerInfo[];
   isObservingOtherExplorer: boolean;
   isMobileViewport: boolean;
+  tutorialTracks?: boolean;
   mode?: "heal" | "damage" | null;
   healPreviewTraits?: readonly BetrayalTraitKey[];
   healPreviewOnlyCriticalTraits?: boolean;
@@ -227,6 +227,7 @@ export function BetrayalObservedExplorerPanelSurface({
   matchData,
   isObservingOtherExplorer,
   isMobileViewport,
+  tutorialTracks = false,
   mode = null,
   healPreviewTraits,
   healPreviewOnlyCriticalTraits = false,
@@ -242,8 +243,11 @@ export function BetrayalObservedExplorerPanelSurface({
     explorer.displayName,
     matchData,
   );
+  const [expanded, setExpanded] = useState(false);
   const isHealMode = mode === "heal";
   const isDamageMode = mode === "damage" || Boolean(damageAllocation?.active);
+  const forcedOpen = isDamageMode || isHealMode || tutorialTracks;
+  const showTracks = forcedOpen || expanded;
   const modeTagLabel = isDamageMode
     ? t("board.status.observedDamageModeTag")
     : isHealMode
@@ -334,12 +338,29 @@ export function BetrayalObservedExplorerPanelSurface({
               ) : null}
             </div>
             <div className="mt-0.5 truncate text-[11px] leading-[1.3] text-[#b7aa92]">
-              {explorer.displayName} · {roomName}
+              {playerName !== explorer.displayName && `${explorer.displayName} · `}{roomName}
             </div>
           </div>
         </div>
 
-        <div>
+        {!forcedOpen && (
+          <button
+            type="button"
+            className="manor-vitals"
+            aria-expanded={expanded}
+            data-testid="betrayal-vitals"
+            onClick={() => setExpanded(open => !open)}
+          >
+            {BETRAYAL_TRAIT_KEYS.map(key => (
+              <span key={key}>
+                {locale.startsWith("zh") ? TRAIT_LABEL_LOCAL[key] : key}
+                <strong>{explorer.traits[key]}</strong>
+              </span>
+            ))}
+            <span aria-hidden="true">{expanded ? "⌃" : "⌄"}</span>
+          </button>
+        )}
+        <div hidden={!showTracks}>
           <div
             className="relative flex flex-col gap-1.5"
             data-testid="betrayal-current-traits"

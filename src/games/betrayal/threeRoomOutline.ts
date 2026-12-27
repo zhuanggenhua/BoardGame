@@ -126,7 +126,9 @@ export function createThreeRoomOutline(renderer: THREE.WebGLRenderer) {
             output.uniforms.texel.value.set(1 / width, 1 / height);
             output.uniforms.pixelRatio.value = renderer.getPixelRatio() * resolutionScale;
             const seen: Array<{ mesh: THREE.Mesh; material: THREE.Mesh['material']; visible: boolean }> = [];
+            const glows: THREE.Sprite[] = [];
             scene.traverseVisible(object => {
+                if (object instanceof THREE.Sprite) { glows.push(object); object.visible = false; }
                 if (!(object instanceof THREE.Mesh)) return;
                 seen.push({ mesh: object, material: object.material, visible: object.visible });
                 const state = highlights.get(object);
@@ -149,6 +151,7 @@ export function createThreeRoomOutline(renderer: THREE.WebGLRenderer) {
                     mesh.material = material;
                     mesh.visible = visible;
                 }
+                for (const glow of glows) glow.visible = true;
                 renderer.setRenderTarget(previousTarget);
                 renderer.setClearColor(clear, previousAlpha);
             }

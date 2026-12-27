@@ -1,4 +1,4 @@
-import { registerAbility, resolveTalent, validateTalentUse } from '../domain/abilityRegistry';
+import { registerSimpleAbility, resolveTalent, validateTalentUse } from '../domain/abilityRegistry';
 import type { AbilityContext, AbilityResult } from '../domain/abilityRegistry';
 import {
     addPowerCounter,
@@ -35,7 +35,7 @@ import { getBaseDef, getCardDef, getMinionLikePower } from '../data/cards';
 import { isCardActionLike, isCardMinionLike } from '../domain/utils';
 import { buildActionPlayedEvent } from '../domain/actionPlayEvent';
 import { createSimpleChoice, queueInteraction } from '../../../engine/systems/InteractionSystem';
-import { registerInteractionHandler } from '../domain/abilityInteractionHandlers';
+import { registerAbilityRuntimePrompt } from '../domain/abilityRuntime';
 import { revealTopAndDrawMatches } from './disney_shared';
 import { registerMunchkinMagesAbilities, registerMunchkinMagesBaseAbilities, registerMunchkinMagesInteractionHandlers } from './munchkin_mages';
 import { registerMunchkinElvesAbilities, registerMunchkinElvesBaseAbilities, registerMunchkinElvesInteractionHandlers } from './munchkin_elves';
@@ -172,6 +172,7 @@ type NoMyPreciousInteractionData = {
     sourceCardUid?: unknown;
 };
 type GoldDiggerTreasureChoice = {
+    defId?: string;
     treasureDefId?: string;
     discardIndex?: number;
 };
@@ -285,6 +286,7 @@ type SmugglingInteractionData = {
     sourcePlayerId?: unknown;
 };
 type MineTreasureHostChoice = {
+    defId?: string;
     treasureDefId?: string;
     deckIndex?: number;
     targetBaseIndex?: number;
@@ -296,6 +298,7 @@ type MineInteractionData = {
     sourcePlayerId?: unknown;
 };
 type SalvageTreasureHostChoice = {
+    defId?: string;
     treasureDefId?: string;
     discardIndex?: number;
     targetBaseIndex?: number;
@@ -340,6 +343,7 @@ type DuplicationTalentInteractionData = {
     sourceBaseIndex?: unknown;
 };
 type StraightLineRunningAwayTreasureChoice = {
+    defId?: string;
     treasureUid?: string;
     treasureDefId?: string;
 };
@@ -1847,7 +1851,7 @@ function buildMineTreasureHostOptions(state: SmashUpCore, playerId: string) {
                 id: `treasure-deck-${deckIndex}-${defId}-to-${minion.uid}`,
                 label: `给 ${minionName}（${baseName}）`,
                 value: {
-                    treasureDefId: defId,
+                    defId, treasureDefId: defId,
                     deckIndex,
                     targetBaseIndex: baseIndex,
                     targetMinionUid: minion.uid,
@@ -1888,7 +1892,7 @@ function buildSalvageTreasureHostOptions(
                 id: `treasure-discard-${discardIndex}-${defId}-to-${minion.uid}`,
                 label: `给 ${minionName}（${targetBaseName}）`,
                 value: {
-                    treasureDefId: defId,
+                    defId, treasureDefId: defId,
                     discardIndex,
                     targetBaseIndex,
                     targetMinionUid: minion.uid,
@@ -1909,7 +1913,7 @@ function buildGoldDiggerTreasureOptions(state: SmashUpCore) {
             id: `treasure-discard-${discardIndex}-${defId}`,
             label: getCardDef(defId)?.name ?? defId,
             value: {
-                treasureDefId: defId,
+                defId, treasureDefId: defId,
                 discardIndex,
             } satisfies GoldDiggerTreasureChoice,
             _source: 'field' as const,
@@ -2804,7 +2808,7 @@ function buildStraightLineRunningAwayTreasureOptions(state: SmashUpCore) {
         label: getCardDef(card.defId)?.name ?? card.defId,
         value: {
             treasureUid: card.uid,
-            treasureDefId: card.defId,
+            defId: card.defId, treasureDefId: card.defId,
         } satisfies StraightLineRunningAwayTreasureChoice,
         _source: 'field' as const,
         displayMode: 'card' as const,
@@ -3305,77 +3309,77 @@ export function registerMunchkinAbilities(): void {
     registerMunchkinClericsAbilities();
     registerMunchkinOrcsAbilities();
     registerMunchkinWarriorsAbilities();
-    registerAbility('munchkin_treasure_halfling_hireling', 'onPlay', halflingHirelingOnPlay);
-    registerAbility(TIGER_STEED, 'onPlay', tigerSteedOnPlay);
-    registerAbility(HALFLINGS_SHIRE_MARSHAL, 'talent', {
+    registerSimpleAbility('munchkin_treasure_halfling_hireling', 'onPlay', halflingHirelingOnPlay);
+    registerSimpleAbility(TIGER_STEED, 'onPlay', tigerSteedOnPlay);
+    registerSimpleAbility(HALFLINGS_SHIRE_MARSHAL, 'talent', {
         execute: shireMarshalTalent,
         validateUse: shireMarshalValidateUse,
     });
-    registerAbility(HALFLINGS_PESTLING, 'onPlay', pestlingExtraMinion);
-    registerAbility(HALFLINGS_BARDLING, 'onPlay', bardlingExtraMinion);
-    registerAbility(HALFLINGS_QUARTERLING, 'onPlay', quarterlingOnPlay);
-    registerAbility(HALFLINGS_LAST_CALL, 'special', {
+    registerSimpleAbility(HALFLINGS_PESTLING, 'onPlay', pestlingExtraMinion);
+    registerSimpleAbility(HALFLINGS_BARDLING, 'onPlay', bardlingExtraMinion);
+    registerSimpleAbility(HALFLINGS_QUARTERLING, 'onPlay', quarterlingOnPlay);
+    registerSimpleAbility(HALFLINGS_LAST_CALL, 'special', {
         execute: lastCallSpecial,
         validateUse: lastCallValidateUse,
     });
-    registerAbility(HALFLINGS_OUT_OF_NOWHERE, 'onPlay', outOfNowhereOnPlay);
-    registerAbility(HALFLINGS_RUDE_AWAKENING, 'onPlay', rudeAwakeningOnPlay);
-    registerAbility(HALFLINGS_SPOILED_BRATS, 'onPlay', spoiledBratsOnPlay);
-    registerAbility(HALFLINGS_UNEXPECTED_PARTY, 'onPlay', unexpectedPartyOnPlay);
-    registerAbility(CROSSBOW, 'onPlay', crossbowOnPlay);
-    registerAbility(DUNGEON_RULEBOOK, 'onPlay', dungeonRulebookOnPlay);
-    registerAbility(DUNGEON_RULEBOOK, 'special', dungeonRulebookOnPlay);
-    registerAbility('munchkin_treasure_potion_of_idiotic_bravery', 'onPlay', potionOfIdioticBraveryOnPlay);
-    registerAbility(POTION_OF_HALITOSIS, 'onPlay', potionOfHalitosisOnPlay);
-    registerAbility(POTION_OF_HALITOSIS, 'special', potionOfHalitosisOnPlay);
-    registerAbility(POTION_OF_DUPLICATION, 'talent', {
+    registerSimpleAbility(HALFLINGS_OUT_OF_NOWHERE, 'onPlay', outOfNowhereOnPlay);
+    registerSimpleAbility(HALFLINGS_RUDE_AWAKENING, 'onPlay', rudeAwakeningOnPlay);
+    registerSimpleAbility(HALFLINGS_SPOILED_BRATS, 'onPlay', spoiledBratsOnPlay);
+    registerSimpleAbility(HALFLINGS_UNEXPECTED_PARTY, 'onPlay', unexpectedPartyOnPlay);
+    registerSimpleAbility(CROSSBOW, 'onPlay', crossbowOnPlay);
+    registerSimpleAbility(DUNGEON_RULEBOOK, 'onPlay', dungeonRulebookOnPlay);
+    registerSimpleAbility(DUNGEON_RULEBOOK, 'special', dungeonRulebookOnPlay);
+    registerSimpleAbility('munchkin_treasure_potion_of_idiotic_bravery', 'onPlay', potionOfIdioticBraveryOnPlay);
+    registerSimpleAbility(POTION_OF_HALITOSIS, 'onPlay', potionOfHalitosisOnPlay);
+    registerSimpleAbility(POTION_OF_HALITOSIS, 'special', potionOfHalitosisOnPlay);
+    registerSimpleAbility(POTION_OF_DUPLICATION, 'talent', {
         execute: potionOfDuplicationTalent,
         validateUse: potionOfDuplicationValidateUse,
     });
-    registerAbility(POTION_OF_PARALYSIS, 'special', {
+    registerSimpleAbility(POTION_OF_PARALYSIS, 'special', {
         execute: potionOfParalysisSpecial,
         validateUse: potionOfParalysisValidateUse,
     });
-    registerAbility(POTION_OF_STRAIGHT_LINE_RUNNING_AWAY, 'special', {
+    registerSimpleAbility(POTION_OF_STRAIGHT_LINE_RUNNING_AWAY, 'special', {
         execute: potionOfStraightLineRunningAwaySpecial,
         validateUse: potionOfStraightLineRunningAwayValidateUse,
     });
-    registerAbility(TREASURE_FINDER, 'onPlay', treasureFinderOnPlay);
-    registerAbility(WISHING_RING, 'onPlay', wishingRingOnPlay);
-    registerAbility(THIEVES_SECRET_STASH, 'onPlay', secretStashOnPlay);
-    registerAbility(THIEVES_SECRET_STASH, 'talent', {
+    registerSimpleAbility(TREASURE_FINDER, 'onPlay', treasureFinderOnPlay);
+    registerSimpleAbility(WISHING_RING, 'onPlay', wishingRingOnPlay);
+    registerSimpleAbility(THIEVES_SECRET_STASH, 'onPlay', secretStashOnPlay);
+    registerSimpleAbility(THIEVES_SECRET_STASH, 'talent', {
         execute: secretStashTalent,
         validateUse: secretStashValidateTalentUse,
     });
-    registerAbility(DWARVES_ANYTHING_FOR_MONEY, 'onPlay', anythingForMoneyOnPlay);
-    registerAbility(DWARVES_GOLD_DIGGER, 'talent', {
+    registerSimpleAbility(DWARVES_ANYTHING_FOR_MONEY, 'onPlay', anythingForMoneyOnPlay);
+    registerSimpleAbility(DWARVES_GOLD_DIGGER, 'talent', {
         execute: goldDiggerTalent,
         validateUse: goldDiggerValidateUse,
     });
-    registerAbility(THIEVES_MASTER_THIEF, 'talent', masterThiefTalent);
-    registerAbility(THIEVES_FENCE, 'talent', {
+    registerSimpleAbility(THIEVES_MASTER_THIEF, 'talent', masterThiefTalent);
+    registerSimpleAbility(THIEVES_FENCE, 'talent', {
         execute: fenceTalent,
         validateUse: fenceValidateUse,
     });
-    registerAbility(THIEVES_BACKSTAB, 'onPlay', backstabOnPlay);
-    registerAbility(THIEVES_CAT_BURGLAR, 'onPlay', catBurglarOnPlay);
-    registerAbility(THIEVES_CLEVER_DISTRACTION, 'special', {
+    registerSimpleAbility(THIEVES_BACKSTAB, 'onPlay', backstabOnPlay);
+    registerSimpleAbility(THIEVES_CAT_BURGLAR, 'onPlay', catBurglarOnPlay);
+    registerSimpleAbility(THIEVES_CLEVER_DISTRACTION, 'special', {
         execute: cleverDistractionSpecial,
         validateUse: cleverDistractionValidateUse,
     });
-    registerAbility(THIEVES_MUGGING, 'onPlay', muggingOnPlay);
-    registerAbility(THIEVES_PICKPOCKET, 'onPlay', pickpocketOnPlay);
-    registerAbility(THIEVES_POTION_BANDOLIER, 'onPlay', potionBandolierOnPlay);
-    registerAbility(THIEVES_SMUGGLING, 'onPlay', smugglingOnPlay);
-    registerAbility(THIEVES_STRIP_BARE, 'onPlay', stripBareOnPlay);
-    registerAbility(THIEVES_SWIPE, 'onPlay', swipeOnPlay);
-    registerAbility(DWARVES_CASH_OUT, 'onPlay', cashOutOnPlay);
-    registerAbility(DWARVES_CUNNING_PLAN, 'special', cunningPlanSpecial);
-    registerAbility(DWARVES_GREED_IS_GOOD, 'onPlay', greedIsGoodOnPlay);
-    registerAbility(DWARVES_HIDDEN_ASSETS, 'onPlay', hiddenAssetsOnPlay);
-    registerAbility(DWARVES_MINE, 'onPlay', mineOnPlay);
-    registerAbility(DWARVES_NO_MY_PRECIOUS, 'onPlay', noMyPreciousOnPlay);
-    registerAbility(DWARVES_SALVAGE, 'special', {
+    registerSimpleAbility(THIEVES_MUGGING, 'onPlay', muggingOnPlay);
+    registerSimpleAbility(THIEVES_PICKPOCKET, 'onPlay', pickpocketOnPlay);
+    registerSimpleAbility(THIEVES_POTION_BANDOLIER, 'onPlay', potionBandolierOnPlay);
+    registerSimpleAbility(THIEVES_SMUGGLING, 'onPlay', smugglingOnPlay);
+    registerSimpleAbility(THIEVES_STRIP_BARE, 'onPlay', stripBareOnPlay);
+    registerSimpleAbility(THIEVES_SWIPE, 'onPlay', swipeOnPlay);
+    registerSimpleAbility(DWARVES_CASH_OUT, 'onPlay', cashOutOnPlay);
+    registerSimpleAbility(DWARVES_CUNNING_PLAN, 'special', cunningPlanSpecial);
+    registerSimpleAbility(DWARVES_GREED_IS_GOOD, 'onPlay', greedIsGoodOnPlay);
+    registerSimpleAbility(DWARVES_HIDDEN_ASSETS, 'onPlay', hiddenAssetsOnPlay);
+    registerSimpleAbility(DWARVES_MINE, 'onPlay', mineOnPlay);
+    registerSimpleAbility(DWARVES_NO_MY_PRECIOUS, 'onPlay', noMyPreciousOnPlay);
+    registerSimpleAbility(DWARVES_SALVAGE, 'special', {
         execute: salvageSpecial,
         validateUse: salvageValidateUse,
     });
@@ -3391,11 +3395,11 @@ export function registerMunchkinAbilities(): void {
     registerBaseAbility(BASE_THIEVES_GUILD, 'onActionPlayed', thievesGuildOnActionPlayed, {
         canTrigger: thievesGuildCanTrigger,
     });
-    registerAbility(MAGIC_MISSILE, 'talent', {
+    registerSimpleAbility(MAGIC_MISSILE, 'talent', {
         execute: magicMissileTalent,
         validateUse: magicMissileValidateUse,
     });
-    registerAbility(ROCKET_BOOTS, 'talent', {
+    registerSimpleAbility(ROCKET_BOOTS, 'talent', {
         execute: rocketBootsTalent,
         validateUse: rocketBootsValidateUse,
     });
@@ -3458,7 +3462,7 @@ export function registerMunchkinInteractionHandlers(): void {
     registerMunchkinClericsInteractionHandlers();
     registerMunchkinOrcsInteractionHandlers();
     registerMunchkinWarriorsInteractionHandlers();
-    registerInteractionHandler(HALFLINGS_SHIRE_MARSHAL_CHOOSE_BASE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(HALFLINGS_SHIRE_MARSHAL_CHOOSE_BASE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const choice = value as ShireMarshalBaseChoice | undefined;
         const data = interactionData as ShireMarshalInteractionData | undefined;
         const targetBaseIndex = typeof choice?.baseIndex === 'number' ? choice.baseIndex : undefined;
@@ -3481,9 +3485,9 @@ export function registerMunchkinInteractionHandlers(): void {
             state,
             events: [grantExtraMinion(playerId, HALFLINGS_SHIRE_MARSHAL, timestamp, targetBaseIndex)],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(HALFLINGS_LAST_CALL_CHOOSE_MINION_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(HALFLINGS_LAST_CALL_CHOOSE_MINION_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const choice = value as HalflingHandMinionChoice | undefined;
         const data = interactionData as LastCallInteractionData | undefined;
         const sourceCardUid = typeof data?.sourceCardUid === 'string' ? data.sourceCardUid : undefined;
@@ -3529,9 +3533,9 @@ export function registerMunchkinInteractionHandlers(): void {
                 ...(suppression ? [suppression] : []),
             ],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(HALFLINGS_SPOILED_BRATS_CHOOSE_MINIONS_SOURCE_ID, (state, playerId, value, interactionData, random, timestamp) => {
+    registerAbilityRuntimePrompt(HALFLINGS_SPOILED_BRATS_CHOOSE_MINIONS_SOURCE_ID, (state, playerId, value, interactionData, random, timestamp) => {
         const data = interactionData as SpoiledBratsInteractionData | undefined;
         const sourceCardUid = typeof data?.sourceCardUid === 'string' ? data.sourceCardUid : undefined;
         const sourcePlayerId = typeof data?.sourcePlayerId === 'string' ? data.sourcePlayerId : undefined;
@@ -3566,9 +3570,9 @@ export function registerMunchkinInteractionHandlers(): void {
                 timestamp,
             }],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(HALFLINGS_UNEXPECTED_PARTY_CHOOSE_BASE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(HALFLINGS_UNEXPECTED_PARTY_CHOOSE_BASE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const choice = value as UnexpectedPartyBaseChoice | undefined;
         const data = interactionData as UnexpectedPartyInteractionData | undefined;
         const sourceCardUid = typeof data?.sourceCardUid === 'string' ? data.sourceCardUid : undefined;
@@ -3594,9 +3598,9 @@ export function registerMunchkinInteractionHandlers(): void {
             state,
             events: [grantExtraMinion(sourcePlayerId, HALFLINGS_UNEXPECTED_PARTY, timestamp, targetBaseIndex, { playTiming: 'immediate' })],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(DWARVES_ANYTHING_FOR_MONEY_DISCARD_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(DWARVES_ANYTHING_FOR_MONEY_DISCARD_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as AnythingForMoneyInteractionData | undefined;
         const sourceCardUid = typeof data?.sourceCardUid === 'string' ? data.sourceCardUid : undefined;
         const sourcePlayerId = typeof data?.sourcePlayerId === 'string' ? data.sourcePlayerId : undefined;
@@ -3646,9 +3650,9 @@ export function registerMunchkinInteractionHandlers(): void {
                 },
             ],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(CROSSBOW_CHOOSE_FACTION_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(CROSSBOW_CHOOSE_FACTION_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const choice = value as CrossbowFactionChoice | undefined;
         const data = interactionData as CrossbowInteractionData | undefined;
         const targetBaseIndex = typeof data?.targetBaseIndex === 'number' ? data.targetBaseIndex : undefined;
@@ -3671,9 +3675,9 @@ export function registerMunchkinInteractionHandlers(): void {
                 now: timestamp,
             }),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(DUNGEON_RULEBOOK_DESTROY_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(DUNGEON_RULEBOOK_DESTROY_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const choice = value as DungeonRulebookOngoingChoice | undefined;
         const data = interactionData as DungeonRulebookInteractionData | undefined;
         const sourceCardUid = typeof data?.sourceCardUid === 'string' ? data.sourceCardUid : undefined;
@@ -3708,9 +3712,9 @@ export function registerMunchkinInteractionHandlers(): void {
                 sourceControllerId: playerId,
             }),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(DWARVES_NO_MY_PRECIOUS_DESTROY_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(DWARVES_NO_MY_PRECIOUS_DESTROY_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const choice = value as DungeonRulebookOngoingChoice | undefined;
         const data = interactionData as NoMyPreciousInteractionData | undefined;
         const sourceCardUid = typeof data?.sourceCardUid === 'string' ? data.sourceCardUid : undefined;
@@ -3748,9 +3752,9 @@ export function registerMunchkinInteractionHandlers(): void {
         }
 
         return { state, events };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(POTION_OF_HALITOSIS_CHOOSE_PLAYER_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(POTION_OF_HALITOSIS_CHOOSE_PLAYER_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const choice = value as HalitosisPlayerChoice | undefined;
         const data = interactionData as HalitosisChoosePlayerInteractionData | undefined;
         const sourceCardUid = typeof data?.sourceCardUid === 'string' ? data.sourceCardUid : undefined;
@@ -3789,9 +3793,9 @@ export function registerMunchkinInteractionHandlers(): void {
             state: queueInteraction(state, movePrompt),
             events: [],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(POTION_OF_HALITOSIS_MOVE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(POTION_OF_HALITOSIS_MOVE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const choice = value as HalitosisMoveChoice | undefined;
         const data = interactionData as HalitosisMoveInteractionData | undefined;
         const sourceCardUid = typeof data?.sourceCardUid === 'string' ? data.sourceCardUid : undefined;
@@ -3846,9 +3850,9 @@ export function registerMunchkinInteractionHandlers(): void {
                 sourceKind: 'action',
             }),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(POTION_OF_DUPLICATION_CHOOSE_TALENT_SOURCE_ID, (state, playerId, value, interactionData, random, timestamp) => {
+    registerAbilityRuntimePrompt(POTION_OF_DUPLICATION_CHOOSE_TALENT_SOURCE_ID, (state, playerId, value, interactionData, random, timestamp) => {
         const choice = value as DuplicationTalentChoice | undefined;
         const data = interactionData as DuplicationTalentInteractionData | undefined;
         const sourceCardUid = typeof data?.sourceCardUid === 'string' ? data.sourceCardUid : undefined;
@@ -3911,9 +3915,9 @@ export function registerMunchkinInteractionHandlers(): void {
             state: result.matchState ?? state,
             events: result.events,
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(POTION_OF_STRAIGHT_LINE_RUNNING_AWAY_CHOOSE_TREASURE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(POTION_OF_STRAIGHT_LINE_RUNNING_AWAY_CHOOSE_TREASURE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const choice = value as StraightLineRunningAwayTreasureChoice | undefined;
         const data = interactionData as StraightLineRunningAwayInteractionData | undefined;
         const sourceCardUid = typeof data?.sourceCardUid === 'string' ? data.sourceCardUid : undefined;
@@ -3954,9 +3958,9 @@ export function registerMunchkinInteractionHandlers(): void {
                 timestamp,
             }],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(DWARVES_GOLD_DIGGER_CHOOSE_TREASURE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(DWARVES_GOLD_DIGGER_CHOOSE_TREASURE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const choice = value as GoldDiggerTreasureChoice | undefined;
         const data = interactionData as GoldDiggerInteractionData | undefined;
         const sourceMinionUid = typeof data?.sourceMinionUid === 'string' ? data.sourceMinionUid : undefined;
@@ -4003,9 +4007,9 @@ export function registerMunchkinInteractionHandlers(): void {
                 timestamp,
             }],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(DWARVES_CASH_OUT_CHOOSE_TREASURES_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(DWARVES_CASH_OUT_CHOOSE_TREASURES_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as CashOutInteractionData | undefined;
         const sourceCardUid = typeof data?.sourceCardUid === 'string' ? data.sourceCardUid : undefined;
         const sourcePlayerId = typeof data?.sourcePlayerId === 'string' ? data.sourcePlayerId : undefined;
@@ -4042,9 +4046,9 @@ export function registerMunchkinInteractionHandlers(): void {
         }
 
         return { state, events };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(THIEVES_FENCE_CHOOSE_TREASURES_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(THIEVES_FENCE_CHOOSE_TREASURES_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as FenceInteractionData | undefined;
         const sourceMinionUid = typeof data?.sourceMinionUid === 'string' ? data.sourceMinionUid : undefined;
         const sourceBaseIndex = typeof data?.sourceBaseIndex === 'number' ? data.sourceBaseIndex : undefined;
@@ -4069,9 +4073,9 @@ export function registerMunchkinInteractionHandlers(): void {
                 buildVpAwardedEvent(playerId, 1, THIEVES_FENCE, timestamp),
             ],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(THIEVES_BACKSTAB_CHOOSE_TREASURE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(THIEVES_BACKSTAB_CHOOSE_TREASURE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as BackstabTreasureInteractionData | undefined;
         const sourceCardUid = typeof data?.sourceCardUid === 'string' ? data.sourceCardUid : undefined;
         const sourcePlayerId = typeof data?.sourcePlayerId === 'string' ? data.sourcePlayerId : undefined;
@@ -4120,9 +4124,9 @@ export function registerMunchkinInteractionHandlers(): void {
             }),
             events: [],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(THIEVES_BACKSTAB_CHOOSE_MINION_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(THIEVES_BACKSTAB_CHOOSE_MINION_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const choice = value as BackstabMinionChoice | undefined;
         const data = interactionData as BackstabMinionInteractionData | undefined;
         const sourceCardUid = typeof data?.sourceCardUid === 'string' ? data.sourceCardUid : undefined;
@@ -4164,9 +4168,9 @@ export function registerMunchkinInteractionHandlers(): void {
                 }),
             ],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(THIEVES_POTION_BANDOLIER_CHOOSE_TREASURE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(THIEVES_POTION_BANDOLIER_CHOOSE_TREASURE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as PotionBandolierTreasureInteractionData | undefined;
         const sourceCardUid = typeof data?.sourceCardUid === 'string' ? data.sourceCardUid : undefined;
         const sourcePlayerId = typeof data?.sourcePlayerId === 'string' ? data.sourcePlayerId : undefined;
@@ -4197,9 +4201,9 @@ export function registerMunchkinInteractionHandlers(): void {
                 }),
             ],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(THIEVES_SMUGGLING_CHOOSE_TREASURES_SOURCE_ID, (state, playerId, value, interactionData, random, timestamp) => {
+    registerAbilityRuntimePrompt(THIEVES_SMUGGLING_CHOOSE_TREASURES_SOURCE_ID, (state, playerId, value, interactionData, random, timestamp) => {
         const data = interactionData as SmugglingInteractionData | undefined;
         const sourceCardUid = typeof data?.sourceCardUid === 'string' ? data.sourceCardUid : undefined;
         const sourcePlayerId = typeof data?.sourcePlayerId === 'string' ? data.sourcePlayerId : undefined;
@@ -4259,9 +4263,9 @@ export function registerMunchkinInteractionHandlers(): void {
                 } as SmashUpEvent]),
             ],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(THIEVES_CAT_BURGLAR_CHOOSE_TREASURES_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(THIEVES_CAT_BURGLAR_CHOOSE_TREASURES_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as CatBurglarInteractionData | undefined;
         const sourceMinionUid = typeof data?.sourceMinionUid === 'string' ? data.sourceMinionUid : undefined;
         const sourceBaseIndex = typeof data?.sourceBaseIndex === 'number' ? data.sourceBaseIndex : undefined;
@@ -4309,9 +4313,9 @@ export function registerMunchkinInteractionHandlers(): void {
         }
 
         return { state, events };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(THIEVES_MUGGING_CHOOSE_ACTION_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(THIEVES_MUGGING_CHOOSE_ACTION_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const choice = value as MuggingActionChoice | undefined;
         const data = interactionData as MuggingActionInteractionData | undefined;
         const sourceCardUid = typeof data?.sourceCardUid === 'string' ? data.sourceCardUid : undefined;
@@ -4384,9 +4388,9 @@ export function registerMunchkinInteractionHandlers(): void {
             }),
             events: [],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(THIEVES_MUGGING_CHOOSE_MINION_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(THIEVES_MUGGING_CHOOSE_MINION_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const choice = value as MuggingMinionChoice | undefined;
         const data = interactionData as MuggingMinionInteractionData | undefined;
         const sourceCardUid = typeof data?.sourceCardUid === 'string' ? data.sourceCardUid : undefined;
@@ -4426,9 +4430,9 @@ export function registerMunchkinInteractionHandlers(): void {
                 now: timestamp,
             }),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(THIEVES_STRIP_BARE_CHOOSE_TREASURE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(THIEVES_STRIP_BARE_CHOOSE_TREASURE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const choice = value as StripBareTreasureChoice | undefined;
         const data = interactionData as StripBareInteractionData | undefined;
         const sourceCardUid = typeof data?.sourceCardUid === 'string' ? data.sourceCardUid : undefined;
@@ -4460,9 +4464,9 @@ export function registerMunchkinInteractionHandlers(): void {
                 timestamp,
             } as SmashUpEvent],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(DWARVES_GREED_IS_GOOD_CHOOSE_TREASURE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(DWARVES_GREED_IS_GOOD_CHOOSE_TREASURE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const choice = value as GreedIsGoodTreasureChoice | undefined;
         const data = interactionData as GreedIsGoodInteractionData | undefined;
         const sourceCardUid = typeof data?.sourceCardUid === 'string' ? data.sourceCardUid : undefined;
@@ -4528,9 +4532,9 @@ export function registerMunchkinInteractionHandlers(): void {
                 grantExtraAction(playerId, DWARVES_GREED_IS_GOOD, timestamp),
             ],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(DWARVES_MINE_CHOOSE_TREASURE_SOURCE_ID, (state, playerId, value, interactionData, random, timestamp) => {
+    registerAbilityRuntimePrompt(DWARVES_MINE_CHOOSE_TREASURE_SOURCE_ID, (state, playerId, value, interactionData, random, timestamp) => {
         const choice = value as MineTreasureHostChoice | undefined;
         const data = interactionData as MineInteractionData | undefined;
         const sourceCardUid = typeof data?.sourceCardUid === 'string' ? data.sourceCardUid : undefined;
@@ -4603,9 +4607,9 @@ export function registerMunchkinInteractionHandlers(): void {
                 }),
             ],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(DWARVES_SALVAGE_CHOOSE_TREASURE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(DWARVES_SALVAGE_CHOOSE_TREASURE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const choice = value as SalvageTreasureHostChoice | undefined;
         const data = interactionData as SalvageInteractionData | undefined;
         const sourceCardUid = typeof data?.sourceCardUid === 'string' ? data.sourceCardUid : undefined;
@@ -4675,9 +4679,9 @@ export function registerMunchkinInteractionHandlers(): void {
                 }),
             ],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('munchkin_treasure_magic_missile_destroy', (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt('munchkin_treasure_magic_missile_destroy', (state, playerId, value, interactionData, _random, timestamp) => {
         const choice = value as MagicMissileMinionChoice | undefined;
         const data = interactionData as MagicMissileInteractionData | undefined;
         const sourceCardUid = typeof data?.sourceCardUid === 'string' ? data.sourceCardUid : undefined;
@@ -4721,9 +4725,9 @@ export function registerMunchkinInteractionHandlers(): void {
                 }),
             ],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(TIGER_STEED_DESTROY_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(TIGER_STEED_DESTROY_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const choice = value as TigerSteedMinionChoice | undefined;
         const data = interactionData as TigerSteedInteractionData | undefined;
         const sourceCardUid = typeof data?.sourceCardUid === 'string' ? data.sourceCardUid : undefined;
@@ -4758,9 +4762,9 @@ export function registerMunchkinInteractionHandlers(): void {
                 sourceKind: 'nonAction',
             }),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('munchkin_treasure_rocket_boots_move', (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt('munchkin_treasure_rocket_boots_move', (state, playerId, value, interactionData, _random, timestamp) => {
         const choice = value as RocketBootsBaseChoice | undefined;
         const data = interactionData as RocketBootsInteractionData | undefined;
         const minionUid = typeof data?.minionUid === 'string' ? data.minionUid : undefined;
@@ -4798,5 +4802,5 @@ export function registerMunchkinInteractionHandlers(): void {
                 sourceKind: 'action',
             }),
         };
-    });
+    }, 'faction');
 }

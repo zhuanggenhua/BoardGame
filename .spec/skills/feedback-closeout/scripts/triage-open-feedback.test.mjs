@@ -42,7 +42,7 @@ test('独立系统告警不会因相同错误签名被当作重复记录批量�
     }));
     const server = http.createServer((request, response) => {
         response.writeHead(200, { 'content-type': 'application/json' });
-        if (request.url.endsWith('/scope-capabilities')) return response.end(JSON.stringify({ platformOnly: 1 }));
+        if (request.url.endsWith('/scope-capabilities')) return response.end(JSON.stringify({ platformOnly: 1, publicPlayerFeedback: 1 }));
         response.end(JSON.stringify({ gameScope: 'platform', items: request.url.includes('status=open') ? records : [], total: request.url.includes('status=open') ? records.length : 0 }));
     });
     server.listen(0, '127.0.0.1');
@@ -53,7 +53,7 @@ test('独立系统告警不会因相同错误签名被当作重复记录批量�
         await new Promise((resolve) => server.close(resolve));
         await fs.rm(outDir, { recursive: true, force: true });
     });
-    const child = spawn(process.execPath, [scriptPath, '--base-url', `http://127.0.0.1:${address.port}`, '--out-dir', outDir]);
+    const child = spawn(process.execPath, [scriptPath, '--token', 'test-admin', '--base-url', `http://127.0.0.1:${address.port}`, '--out-dir', outDir]);
     let stdout = '';
     let stderr = '';
     child.stdout.setEncoding('utf8').on('data', (chunk) => { stdout += chunk; });
@@ -91,7 +91,7 @@ test('旧摘要与状态板分组冲突时，在远端回写前拒绝批量收�
 test('接口只返回摘要而没有原文时，拒绝生成分诊清单', async (t) => {
     const server = http.createServer((request, response) => {
         response.writeHead(200, { 'content-type': 'application/json' });
-        if (request.url.endsWith('/scope-capabilities')) return response.end(JSON.stringify({ platformOnly: 1 }));
+        if (request.url.endsWith('/scope-capabilities')) return response.end(JSON.stringify({ platformOnly: 1, publicPlayerFeedback: 1 }));
         response.end(JSON.stringify({ gameScope: 'platform', items: request.url.includes('status=open')
             ? [{ _id: lowerId, status: 'open', reporterType: 'system' }] : [],
         total: request.url.includes('status=open') ? 1 : 0 }));
@@ -104,7 +104,7 @@ test('接口只返回摘要而没有原文时，拒绝生成分诊清单', async
         await new Promise((resolve) => server.close(resolve));
         await fs.rm(outDir, { recursive: true, force: true });
     });
-    const child = spawn(process.execPath, [scriptPath, '--base-url', `http://127.0.0.1:${address.port}`, '--out-dir', outDir]);
+    const child = spawn(process.execPath, [scriptPath, '--token', 'test-admin', '--base-url', `http://127.0.0.1:${address.port}`, '--out-dir', outDir]);
     let stderr = '';
     child.stderr.setEncoding('utf8').on('data', (chunk) => { stderr += chunk; });
     const timer = setTimeout(() => child.kill(), 10000);
@@ -156,13 +156,13 @@ test('targeted ObjectIds are normalized and deduplicated before detail reads', a
     const server = http.createServer((request, response) => {
         requests.push(request.url);
         response.writeHead(200, { 'content-type': 'application/json' });
-        if (request.url.endsWith('/scope-capabilities')) return response.end(JSON.stringify({ platformOnly: 1 }));
+        if (request.url.endsWith('/scope-capabilities')) return response.end(JSON.stringify({ platformOnly: 1, publicPlayerFeedback: 1 }));
         response.end(JSON.stringify({
             gameScope: 'platform',
             _id: lowerId,
             status: 'open',
             source: 'player-feedback',
-            reporterType: 'human',
+            reporterType: 'user',
             gameId: 'qidahen',
             type: 'bug',
             severity: 'medium',
@@ -197,8 +197,8 @@ test('targeted ObjectIds are normalized and deduplicated before detail reads', a
     assert.deepEqual(requests, ['/admin-api/feedback/scope-capabilities', `/admin-api/feedback/${lowerId}?externalPublic=false`]);
     const summary = JSON.parse(stdout);
     assert.equal(summary.totalFetched, 1);
-    assert.deepEqual(summary.privateReplayStatusCounts, { 'not-read-non-production': 1 });
-    assert.deepEqual(summary.groups[0].privateReplayMembers, [{ feedbackId: lowerId, diagnostic: { status: 'not-read-non-production' } }]);
+    assert.deepEqual(summary.privateReplayStatusCounts, { 'not-read-public': 1 });
+    assert.deepEqual(summary.groups[0].privateReplayMembers, [{ feedbackId: lowerId, diagnostic: { status: 'not-read-public' } }]);
 });
 
 test('历史反馈诊断包不输出原始日志、快照、异常文本、堆栈或路由', async (t) => {
@@ -218,7 +218,7 @@ test('历史反馈诊断包不输出原始日志、快照、异常文本、堆�
         _id: id,
         status: 'open',
         source: 'player-feedback',
-        reporterType: 'human',
+        reporterType: 'user',
         gameId: 'qidahen',
         type: 'bug',
         severity: 'high',
@@ -265,7 +265,7 @@ test('历史反馈诊断包不输出原始日志、快照、异常文本、堆�
     const server = http.createServer((request, response) => {
         requests.push(request.url);
         response.writeHead(200, { 'content-type': 'application/json' });
-        if (request.url.endsWith('/scope-capabilities')) return response.end(JSON.stringify({ platformOnly: 1 }));
+        if (request.url.endsWith('/scope-capabilities')) return response.end(JSON.stringify({ platformOnly: 1, publicPlayerFeedback: 1 }));
         response.end(JSON.stringify({ ...legacyRecord, gameScope: 'platform' }));
     });
     server.listen(0, '127.0.0.1');

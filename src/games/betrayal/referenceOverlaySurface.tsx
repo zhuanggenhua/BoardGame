@@ -1,5 +1,5 @@
 import React from "react";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ChevronRight, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { OptimizedImage } from "../../components/common/media/OptimizedImage";
@@ -8,14 +8,13 @@ import { UI_Z_INDEX } from "../../core";
 import { BETRAYAL_POSSESSION_CARD_SHELL_ASPECT_RATIO } from "./possessionAtlas";
 import type { ReferencePage } from "./referencePresentation";
 import {
-  isScenarioReaderCinematicSection,
   type ScenarioBookTurnSnapshot,
   type ScenarioReaderPage,
   type ScenarioReaderScope,
   type ScenarioReaderSection,
 } from "./scenarioReader";
-import { CinematicNarrationPanel } from "./cinematicNarrationSurface";
-import { ScenarioBookTurnSheet } from "./scenarioBookTurnSurface";
+import { StoryProjection } from "./scenarioStartOpeningStageSurface";
+import { ScenarioFolio, useBookKeys } from "./scenarioBookTurnSurface";
 
 const REFERENCE_CARD_FRAME_WIDTH = "492px";
 const SCENARIO_REFERENCE_BOOK_FRAME_WIDTH = "1120px";
@@ -38,6 +37,7 @@ type BetrayalReferenceOverlaySurfaceProps = {
   referenceScenarioOpeningSection: ScenarioReaderSection | null;
   referenceScenarioTurnDirection: "back" | "forward" | null;
   referenceScenarioTurnSnapshot: ScenarioBookTurnSnapshot | null;
+  pages: ScenarioReaderPage[];
   referenceScenarioLeftPage: ScenarioReaderPage | null;
   referenceScenarioRightPage: ScenarioReaderPage | null;
   canTurnReferenceScenarioBack: boolean;
@@ -64,6 +64,7 @@ export function BetrayalReferenceOverlaySurface({
   referenceScenarioOpeningSection,
   referenceScenarioTurnDirection,
   referenceScenarioTurnSnapshot,
+  pages,
   referenceScenarioLeftPage,
   referenceScenarioRightPage,
   canTurnReferenceScenarioBack,
@@ -74,6 +75,8 @@ export function BetrayalReferenceOverlaySurface({
   onScenarioTurnComplete,
 }: BetrayalReferenceOverlaySurfaceProps) {
   const { t } = useTranslation("game-betrayal");
+
+  useBookKeys(scenarioReaderOpen && isReferenceScenarioOpeningStage && !referenceScenarioTurnDirection, canTurnReferenceScenarioBack, canTurnReferenceScenarioForward, onReferenceScenarioTurn);
 
   return (
     <MagnifyOverlay
@@ -91,9 +94,11 @@ export function BetrayalReferenceOverlaySurface({
       overlayClassName={
         scenarioReaderOpen && isReferenceScenarioOpeningStage
           ? "bg-[rgba(0,0,0,0.58)] !p-0 backdrop-blur-[1px]"
-          : "bg-[rgba(3,6,5,0.82)] p-6"
+          : scenarioReaderOpen
+            ? "bg-[rgba(3,6,5,0.82)] !p-0"
+            : "bg-[rgba(3,6,5,0.82)] p-6"
       }
-      containerClassName="rounded-none overflow-visible bg-transparent"
+      containerClassName={`rounded-none overflow-visible bg-transparent${scenarioReaderOpen ? " flex" : ""}`}
       zIndex={
         scenarioReaderOpen ? SCENARIO_READER_MODAL_Z_INDEX : UI_Z_INDEX.magnify
       }
@@ -192,14 +197,11 @@ export function BetrayalReferenceOverlaySurface({
                   >
                     {referenceScenarioReaderProgressLabel}
                   </span>
-                  <CinematicNarrationPanel
+                  <StoryProjection
                     testId="betrayal-scenario-opening-cinematic"
                     label={t(referenceScenarioOpeningSection.labelKey)}
                     text={t(referenceScenarioOpeningSection.bodyKey)}
-                    variant="opening"
-                    presentation="stage"
-                    coordinateSpace="portal"
-                    compact={false}
+                    egypt={referenceScenarioOpeningSection.bodyKey.includes(".mummyRampage.")}
                     actionSlot={
                       <>
                         <span
@@ -220,7 +222,6 @@ export function BetrayalReferenceOverlaySurface({
                         </button>
                       </>
                     }
-                    className="h-full min-h-full"
                   />
                 </>
               ) : (
@@ -255,143 +256,17 @@ export function BetrayalReferenceOverlaySurface({
                     {referenceScenarioReaderProgressLabel}
                   </span>
                   </div>
-                  <div
-                    className="absolute inset-2 grid grid-cols-2 gap-3"
-                  >
-                    <ScenarioBookTurnSheet
-                      direction={referenceScenarioTurnDirection}
-                      fromPages={
-                        referenceScenarioTurnSnapshot?.fromPages ?? [null, null]
-                      }
-                      toPages={
-                        referenceScenarioTurnSnapshot?.toPages ?? [null, null]
-                      }
-                      title={activeHauntTitle}
-                      onTurnComplete={onScenarioTurnComplete}
-                    />
-                    {[
-                      referenceScenarioLeftPage,
-                      referenceScenarioRightPage,
-                    ].map((page, sideIndex) => (
-                      <section
-                        key={page?.id ?? `blank-${sideIndex}`}
-                        data-testid={
-                          page
-                            ? `betrayal-scenario-book-page-${page.id}`
-                            : `betrayal-scenario-book-page-blank-${sideIndex}`
-                        }
-                        className="relative min-h-0 overflow-hidden border border-[#c7a06b] bg-[radial-gradient(circle_at_48%_18%,rgba(255,243,204,0.94),rgba(229,200,151,0.98)_58%,rgba(205,164,102,0.98)_100%)] p-6 text-[#3b2211] shadow-[inset_0_0_0_1px_rgba(255,246,215,0.36),inset_0_0_42px_rgba(95,54,19,0.18)]"
-                      >
-                          <div className="pointer-events-none absolute inset-0 opacity-[0.12] [background-image:repeating-linear-gradient(0deg,rgba(92,55,24,0.08)_0_1px,transparent_1px_8px),radial-gradient(circle_at_18%_22%,rgba(88,49,18,0.12),transparent_18%),radial-gradient(circle_at_80%_70%,rgba(96,55,21,0.10),transparent_22%)]" />
-                        {page ? (
-                          <div className="relative flex h-full flex-col">
-                            <div
-                              data-testid={
-                                sideIndex === 0
-                                  ? "betrayal-scenario-reader-page-label-desktop-left"
-                                  : "betrayal-scenario-reader-page-label-desktop-right"
-                              }
-                              className="absolute left-0 top-0 text-[12px] font-bold tracking-[0.14em] text-[#86643f]"
-                            >
-                              {String(page.pageNumber).padStart(2, "0")}
-                            </div>
-                            <div
-                              data-testid="betrayal-scenario-reader-body-scroll"
-                              className="custom-scrollbar min-h-0 flex-1 overflow-y-auto pr-1"
-                            >
-                              <div
-                                className={`grid min-h-full content-center ${
-                                  sideIndex === 0
-                                    ? "gap-6 pl-12 pr-8 py-10 pb-16"
-                                    : "gap-6 pl-8 pr-12 py-10 pb-16"
-                                }`}
-                              >
-                                {(page.sections ?? []).map((section) => {
-                                  const isCinematicSection =
-                                    isScenarioReaderCinematicSection(
-                                      section.id,
-                                    );
-
-                                  return (
-                                    <section
-                                      key={section.id}
-                                      data-testid={`betrayal-scenario-book-section-${section.id}`}
-                                      data-cinematic-narration={
-                                        isCinematicSection
-                                          ? "opening"
-                                          : undefined
-                                      }
-                                      className={
-                                        isCinematicSection
-                                          ? "min-h-[250px]"
-                                          : `border-l-4 pl-4 ${section.accentClass}`
-                                      }
-                                    >
-                                      {isCinematicSection ? (
-                                        <CinematicNarrationPanel
-                                          label={t(section.labelKey)}
-                                          text={t(section.bodyKey)}
-                                          variant="opening"
-                                          compact={false}
-                                          className={
-                                            "min-h-[390px]"
-                                          }
-                                        />
-                                      ) : (
-                                        <>
-                                          <h2
-                                            data-testid={`betrayal-scenario-book-section-title-${section.id}`}
-                                            className="text-[22px] font-black tracking-[0.03em] text-[#3b2211]"
-                                          >
-                                            {t(section.labelKey)}
-                                          </h2>
-                                          <p
-                                            className="mt-3 text-[16px] leading-[1.6] whitespace-pre-line font-medium text-[#4e321c]"
-                                          >
-                                            {t(section.bodyKey)}
-                                          </p>
-                                        </>
-                                      )}
-                                    </section>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          </div>
-                        ) : null}
-                        {sideIndex === 0 ? (
-                          <button
-                            type="button"
-                            data-testid="betrayal-scenario-reader-prev-zone"
-                            onClick={() => onReferenceScenarioTurn("back")}
-                            disabled={!canTurnReferenceScenarioBack}
-                            aria-label={t("board.scenario.readerPrev")}
-                            title={t("board.scenario.readerPrev")}
-                            className={`pointer-events-auto absolute bottom-4 top-auto z-50 inline-flex min-h-11 min-w-11 translate-y-0 items-center justify-center rounded-[5px] border border-[rgba(211,179,109,0.42)] bg-[rgba(9,13,12,0.62)] text-[#f3e0b4] shadow-[0_4px_12px_rgba(0,0,0,0.22)] transition hover:bg-[rgba(22,31,27,0.78)] disabled:opacity-35 disabled:hover:bg-[rgba(9,13,12,0.62)] ${
-                              "left-2"
-                            }`}
-                          >
-                            <ChevronLeft size={16} aria-hidden="true" />
-                          </button>
-                        ) : null}
-                        {sideIndex === 1 ? (
-                          <button
-                            type="button"
-                            data-testid="betrayal-scenario-reader-next-zone"
-                            onClick={() => onReferenceScenarioTurn("forward")}
-                            disabled={!canTurnReferenceScenarioForward}
-                            aria-label={t("board.scenario.readerNext")}
-                            title={t("board.scenario.readerNext")}
-                            className={`pointer-events-auto absolute bottom-4 top-auto z-50 inline-flex min-h-11 min-w-11 translate-y-0 items-center justify-center rounded-[5px] border border-[rgba(211,179,109,0.42)] bg-[rgba(9,13,12,0.62)] text-[#f3e0b4] shadow-[0_4px_12px_rgba(0,0,0,0.22)] transition hover:bg-[rgba(22,31,27,0.78)] disabled:opacity-35 disabled:hover:bg-[rgba(9,13,12,0.62)] ${
-                              "right-2"
-                            }`}
-                          >
-                            <ChevronRight size={16} aria-hidden="true" />
-                          </button>
-                        ) : null}
-                      </section>
-                    ))}
-                  </div>
+                  <ScenarioFolio
+                    pages={pages}
+                    current={[referenceScenarioLeftPage, referenceScenarioRightPage]}
+                    caption={scenarioReaderScopeLabel}
+                    direction={referenceScenarioTurnDirection}
+                    snapshot={referenceScenarioTurnSnapshot}
+                    canGoBack={canTurnReferenceScenarioBack}
+                    canAdvance={canTurnReferenceScenarioForward}
+                    turn={onReferenceScenarioTurn}
+                    complete={onScenarioTurnComplete}
+                  />
                   <div
                     data-testid="betrayal-scenario-reader-footer-progress-anchor"
                     className="pointer-events-none absolute inset-x-2 bottom-2 z-40 flex justify-center"

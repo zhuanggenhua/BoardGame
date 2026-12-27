@@ -39,3 +39,16 @@ describe('room entity scene layout', () => {
         }
     });
 });
+
+it('places attackers and click targets along the timber crossing after tile rotation', () => {
+    for (const orientationTurns of [0, 1, 2, 3]) {
+        for (const visualId of ['chasm', 'collapsedRoom']) {
+            const slots = resolveRoomEntitySlots(['player:2', 'player:0'], false, { visualId, orientationTurns });
+            const across = (visualId === 'chasm') === (orientationTurns % 2 === 0) ? 'x' : 'y';
+            const along = across === 'x' ? 'y' : 'x';
+            const [a, b] = [...slots.values()];
+            expect(a[across]).toBe(b[across]);
+            expect(b[along] - a[along]).toBeGreaterThan(a.size);
+        }
+    }
+});

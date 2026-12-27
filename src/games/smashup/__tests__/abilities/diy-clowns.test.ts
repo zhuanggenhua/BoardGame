@@ -859,6 +859,37 @@ describe('DIY 小丑 abilities', () => {
         expect(girl.finalState.core.players['0'].discard.some(card => card.uid === 'only-deck-action')).toBe(false);
     });
 
+    it.each(['discard', 'keep', 'minion'] as const)('马戏篷展示顶牌后按牌型和玩家选择结算 %s', choice => {
+        const top = choice === 'minion' ? makeCard('top', 'diy_clowns_mrs_clown', 'minion', '0')
+            : makeCard('top', 'diy_clowns_colorful_scarf', 'action', '0');
+        const state = makeMatchState(makeState({
+            players: {
+                '0': makePlayer('0', {
+                    hand: [makeCard('played', 'robot_microbot_alpha', 'minion', '0')],
+                    deck: [top, makeCard('next', 'diy_clowns_mrs_clown', 'minion', '0')],
+                }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_diy_clowns_circus_tent')],
+        }));
+        const played = runCommand(state, {
+            type: SU_COMMANDS.PLAY_MINION, playerId: '0', payload: { cardUid: 'played', baseIndex: 0 },
+        });
+        expect(played.success, played.error).toBe(true);
+        expect(played.events.some(event => event.type === SU_EVENTS.REVEAL_DECK_TOP)).toBe(true);
+        let end = played.finalState;
+        if (choice !== 'minion') {
+            getSimpleChoicePrompt(end, 'base_diy_clowns_circus_tent');
+            const resolved = respondToPromptOption(end, option => option.value?.cardUid === 'top'
+                && option.value.discard === (choice === 'discard'), choice, '0', defaultTestRandom);
+            expect(resolved.success, resolved.error).toBe(true);
+            end = resolved.finalState;
+        }
+        expect(getFirstPrompt(end)).toBeFalsy();
+        expect(end.core.players['0'].deck.map(card => card.uid)).toEqual(choice === 'discard' ? ['next'] : ['top', 'next']);
+        expect(end.core.players['0'].discard.map(card => card.uid)).toEqual(choice === 'discard' ? ['top'] : []);
+    });
+
     it('小丑学院第一次打入随从时可选回收标准行动，第二次打入不重复触发', () => {
         const state = makeMatchState(makeState({
             players: {

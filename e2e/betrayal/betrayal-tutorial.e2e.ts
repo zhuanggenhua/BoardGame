@@ -2344,11 +2344,7 @@ const readPendingRecentRollAcknowledgement = async (
     }
     const requiredPlayerIds = recentRoll.requiredPlayerIds?.length
       ? [...recentRoll.requiredPlayerIds]
-      : core?.playerIds?.length
-        ? [...core.playerIds]
-        : recentRoll.playerId
-          ? [recentRoll.playerId]
-          : [];
+      : recentRoll.playerId ? [recentRoll.playerId] : [];
     return {
       requiredPlayerIds,
       acknowledgedPlayerIds: [...(recentRoll.acknowledgedPlayerIds ?? [])],
@@ -3653,7 +3649,9 @@ test.describe("山屋惊魂教程最小真实链路", () => {
     await expect(page.getByTestId("tutorial-overlay-card")).not.toContainText(
       "同一画面",
     );
-    await expect(discoveryContinue).toHaveText(/^确认\s+2\/3$/);
+    await expect(discoveryContinue).toHaveText("确认获得");
+    await expect(discoveryContinue).toHaveAttribute("data-card-resolution-required-count", "1");
+    await expect(discoveryContinue).toHaveAttribute("data-card-resolution-confirmed-count", "0");
     await expect(discoveryContinue).toHaveAttribute(
       "data-pending-card-resolution-step",
       "1/1",

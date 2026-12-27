@@ -1,13 +1,14 @@
-import { getRuntimeImageCandidateUrls } from "../../core/AssetLoader";
 import React from "react";
 import { AnimatePresence } from "framer-motion";
 import { BetrayalFloorScene } from "./floorSceneSurface";
 import { useReducedMotionPreference } from "../../hooks/ui/useReducedMotionPreference";
 import type { EventStreamEntry } from "../../engine/types";
+import { FallSection } from "./manor/FallSection";
 import { useSceneMovement } from "./useSceneMovement";
 import { Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { lowerStoreys } from "./manor/layout";
 import { BetrayalRoomViewport } from "./threeRoomViewportSurface";
 import { resolveCarriedGirlMarker, type GirlMarkerTransfer, type SceneCombatMotion, type SceneFigureAsset, type SceneMarker, type ScenePath } from "./threeRoomScene";
 import { BETRAYAL_VISUAL_TRANSITION_DURATION_MS } from "./visualTiming";
@@ -39,7 +40,6 @@ import type { BetrayalTraitDelta } from "./activityPresentation";
 import { getAllExplorers } from "./explorerReadModel";
 import { inferMonsterDefinitionId } from "./monsterReadModel";
 import type { BetrayalHauntTokenInstanceSummary } from "./hauntTokenModel";
-import type { BetrayalRoomTileVisual } from "./roomAtlas";
 import {
   FLOOR_TONE,
   resolveOppositeRoomEdge,
@@ -94,6 +94,8 @@ type RoomPlacementOrientationOption =
   BetrayalRoomPlacementPreview["orientationOptions"][number];
 
 export interface BetrayalRoomMapSurfaceProps {
+  discoveryShot?: boolean;
+  rollShot?: boolean;
   sceneTutorialCommands?: readonly string[];
   sceneTutorialTargets?: readonly string[];
   selectedSceneMonsterMoveId?: string | null;
@@ -235,6 +237,7 @@ export interface BetrayalRoomMapSurfaceProps {
   onMoveToRoom: (roomId: string) => void;
   onOpenRoomPreview: (roomId: string) => void;
   onSelectExplorerTarget: (explorer: BetrayalExplorerSummary) => void;
+  attackPreview?: { playerId: string; select: () => void };
   onOpenExplorerDetails: (playerId: string) => void;
   movableExplorerPlayerId?: string | null;
   onToggleExplorerMove?: () => void;
@@ -260,6 +263,7 @@ export interface BetrayalRoomMapSurfaceProps {
 }
 
 export function BetrayalRoomMapSurface({
+  discoveryShot, rollShot,
   sceneTutorialCommands,
   sceneTutorialTargets,
   selectedSceneMonsterMoveId,
@@ -390,6 +394,7 @@ export function BetrayalRoomMapSurface({
   onMoveToRoom,
   onOpenRoomPreview,
   onSelectExplorerTarget,
+  attackPreview,
   onOpenExplorerDetails,
   movableExplorerPlayerId,
   onToggleExplorerMove,
@@ -427,8 +432,9 @@ export function BetrayalRoomMapSurface({
     ? visibleRooms.map(room => room.id === pendingRoomPlacementPreview.slotId ? {
         ...room, ...pendingRoomPlacementPreview.room, state: "discovered" as const,
         orientationTurns: selectedRoomOrientationTurns,
+        doorways: selectedRoomOrientationOption?.doorways ?? pendingRoomPlacementPreview.room.doorways,
       } : room)
-    : visibleRooms, [visibleRooms, pendingRoomPlacementPreview, selectedRoomOrientationTurns]);
+    : visibleRooms, [visibleRooms, pendingRoomPlacementPreview, selectedRoomOrientationTurns, selectedRoomOrientationOption]);
   const sceneSprites = React.useMemo(
     () => [...resolveBetrayalRoomSceneSprites(sceneRooms, roomCanvasLayout, locale),
       ...resolveBetrayalEntitySceneSprites(visibleRooms, roomOccupants, roomMonsters, roomCanvasLayout, locale, core.currentExplorer.playerId, movingExplorerPlayerId, movingMonsterId, girlRoomId)],
@@ -441,6 +447,24 @@ export function BetrayalRoomMapSurface({
     const discovered = new Set(sceneRooms.filter(room => room.state === 'discovered').map(room => room.id));
     return sceneSprites.filter(sprite => discovered.has(sprite.id));
   }, [sceneSprites, sceneRooms]);
+  const reducedSceneMotion = useReducedMotionPreference();
+  const manor = React.useMemo(() => {
+    const rooms = [...core.rooms.filter(room => room.floor !== selectedFloor), ...sceneRooms];
+    const lift = rooms.find(room => room.visualId === "mysticElevator" && room.floor === selectedFloor);
+    const passengers = lift ? [
+      ...(roomOccupants[lift.id] ?? []).map(explorer => `player:${explorer.playerId}`),
+      ...(roomMonsters[lift.id] ?? []).map(monster => `monster:${monster.id}`),
+    ] : [];
+    const neighbours = new Map<string, { sprite: (typeof sceneSprites)[number]; elevation: number }>();
+    for (const lower of lowerStoreys(rooms, selectedFloor)) {
+      for (const sprite of resolveBetrayalEntitySceneSprites(lower.rooms, roomOccupants, roomMonsters, roomCanvasLayout, locale,
+        core.currentExplorer.playerId, movingExplorerPlayerId, movingMonsterId, girlRoomId)) {
+        neighbours.set(sprite.id, { sprite, elevation: lower.elevation });
+      }
+    }
+    return { originId: core.currentExplorer.roomId, rooms, floor: selectedFloor, layout: roomCanvasLayout, passengers, neighbours, trip: sceneMovement.trip,
+      drops: sceneMovement.drops, stairs: sceneMovement.stairs, reduced: reducedSceneMotion };
+  }, [core.currentExplorer.roomId, core.rooms, selectedFloor, sceneRooms, roomCanvasLayout, roomOccupants, roomMonsters, sceneMovement.trip, sceneMovement.stairs, sceneMovement.drops, reducedSceneMotion, locale, core.currentExplorer.playerId, movingExplorerPlayerId, movingMonsterId, girlRoomId]);
   const sceneFigures = React.useMemo(() => {
     const figures = new Map<string, SceneFigureAsset>(
       getAllExplorers(core).map(explorer => [`player:${explorer.playerId}`, { id: explorer.explorerId }]),
@@ -475,14 +499,13 @@ export function BetrayalRoomMapSurface({
     }
     return figures;
   }, [core, visibleRooms, visibleHauntTokensByRoomId]);
-  // Zoom is remembered only for a floor remount. Keeping it in React state
+  // Remember zoom for renderer recovery. Keeping it in React state
   // rebuilt every room/marker subtree during each wheel frame.
   const cameraZoomRef = React.useRef<number | undefined>(undefined);
   const readCameraZoom = React.useCallback(() => cameraZoomRef.current, []);
   const rememberCameraZoom = React.useCallback((zoom: number) => {
     cameraZoomRef.current = zoom;
   }, []);
-  const reducedSceneMotion = useReducedMotionPreference();
   // Migration adapter for the existing Board focus contract; coordinates come only from roomMapModel.
   const focusRoom = visibleRooms.find(room =>
     roomFocusPanTarget === `betrayal-room-${room.id}`
@@ -624,7 +647,7 @@ export function BetrayalRoomMapSurface({
     const slot = resolveRoomEntitySlots([
       ...(roomOccupants[room.id] ?? []).map(explorer => `player:${explorer.playerId}`),
       ...(roomMonsters[room.id] ?? []).map(monster => `monster:${monster.id}`),
-    ], true).get(GIRL_ROOM_SLOT);
+    ], true, room).get(GIRL_ROOM_SLOT);
     const attachment = ownerFigureId ? resolveCarriedGirlMarker(ownerFigureId) : null;
     const size = attachment?.size ?? 56;
     const selectable = !girlTransfer && girl.status === "placed" && canPickUpMummyGirlRoomId === room.id &&
@@ -648,10 +671,23 @@ export function BetrayalRoomMapSurface({
 
   return (
     <div className="relative min-h-0 flex-1" data-room-reveal-active={sceneMovement.roomRevealActive}>
+      {sceneMovement.fall && <FallSection {...sceneMovement.fall} finish={sceneMovement.finishFall} />}
       <AnimatePresence initial={false} mode="wait">
-      <BetrayalFloorScene key={selectedFloor} reducedMotion={reducedSceneMotion}>
+      <BetrayalFloorScene key="manor" reducedMotion={reducedSceneMotion}>
       <BetrayalRoomViewport
         ref={roomGridRef}
+        manor={manor}
+        previewSlot={pendingRoomPlacementPreview?.slotId}
+        rollDuel={rollShot && core.recentRoll?.attack?.defenderPlayerId ? {
+          id: core.recentRoll.id,
+          sourceId: core.recentRoll.attack.attackerMonsterId
+            ? `monster:${core.recentRoll.attack.attackerMonsterId}`
+            : `player:${core.recentRoll.playerId}`,
+          targetId: `player:${core.recentRoll.attack.defenderPlayerId}`,
+        } : undefined}
+        checkRoom={rollShot ? core.recentRoll?.roomEndTurn?.originalRoomId : undefined}
+        discoveryShot={discoveryShot}
+        rollShot={rollShot}
         sprites={sceneMovement.sprites}
         figures={sceneFigures}
         paths={scenePaths}
@@ -956,6 +992,10 @@ export function BetrayalRoomMapSurface({
                 tabIndex={0}
                 data-testid={`betrayal-room-${room.id}`}
                 data-scene-room-id={room.id}
+                data-scene-hint={sceneRoomAllowed && (canMoveToRoom || canExploreRoom)
+                  ? canExploreRoom ? t("board.actions.explore") : room.name + (moveCost ? "  −" + moveCost : "")
+                  : undefined}
+                data-scene-door={sceneRoomAllowed && (canMoveToRoom || canExploreRoom) ? "true" : undefined}
                 data-scene-action-blocked={!sceneRoomAllowed && canSelectRoom ? "" : undefined}
                 data-scene-highlight={
                   !sceneRoomAllowed ? undefined : isPendingRoomPlacementSlot || isSelectedInventoryTargetRoom || isSelectedEventChoiceTargetRoom ||
@@ -1218,6 +1258,7 @@ export function BetrayalRoomMapSurface({
                 sceneTutorialCommands={sceneTutorialCommands}
                 tutorialHighlightTarget={tutorialHighlightTarget}
                 selectedSceneMonsterMoveId={selectedSceneMonsterMoveId}
+                slotRoom={room}
                 hasGirlRoomSlot={room.id === girlRoomId}
                 canSelectRoom={canSelectRoom}
                 canPickUpMummyGirl={canPickUpMummyGirl}
@@ -1288,6 +1329,7 @@ export function BetrayalRoomMapSurface({
                 attackImpactPresentationKey={attackImpactPresentationKey}
                 attackImpactByPlayerId={attackImpactByPlayerId}
                 onSelectExplorerTarget={onSelectExplorerTarget}
+                attackPreview={attackPreview}
                 onOpenExplorerDetails={onOpenExplorerDetails}
                 movableExplorerPlayerId={movableExplorerPlayerId}
                 explorerMoveSelected={interactionMode === "move"}

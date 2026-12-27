@@ -48,6 +48,7 @@ export interface DiceBoxStyleProfile {
     projectedLayoutMargin?: number;
     projectedLayoutMinGap?: number;
     optimizeSettledFaceReadability?: boolean;
+    rigidTray?: boolean;
     /** 可选的入场横向距离，单位为骰子尺寸；未设置时保持原有表现。 */
     throwTravelDiceSizes?: number;
     /** 可选的衰减弹跳高度，单位为骰子尺寸；不影响权威骰值。 */
@@ -723,6 +724,8 @@ export class DiceBoxThreeEngine {
     private transparentSurfaceHiddenObjects: string[] = [];
     private diceHighlights: DicePhysicsHighlightState[] = [];
     private diceHighlightShells = new Map<number, DiceBoxHighlightShell>();
+    private trayGeneration = 0;
+    private rigidLanded = false;
     private debugAnimationStage = 'idle';
     private debugAnimationStageAt = 0;
 
@@ -898,6 +901,7 @@ export class DiceBoxThreeEngine {
     }
 
     private finalizeSettledFrame(): void {
+        if (this.rigidLanded) { this.renderFrame(); return; }
         this.stabilizeProjectedDiceLayout();
     }
 
@@ -1463,12 +1467,15 @@ export class DiceBoxThreeEngine {
     }
 
     clear(): void {
+        this.trayGeneration++;
+        this.rigidLanded = false;
         this.clearDiceHighlightShells();
         this.box.clearDice();
         this.updateCanvasHighlightDiagnostics();
     }
 
     destroy(): void {
+        this.trayGeneration++;
         unregisterDiceCanvas(this.box.renderer.domElement);
         if (typeof window !== 'undefined' && this.debugCanvasTestId && this.debugSnapshotReader) {
             const debugWindow = window as unknown as {
@@ -1602,6 +1609,7 @@ export class DiceBoxThreeEngine {
     async rerollToValues(indices: number[], values: number[], lockedIndices: number[] = []): Promise<void> {
         if (indices.length === 0) return;
         this.setDebugAnimationStage('reroll-start');
+        if (this.styleProfile.rigidTray && await this.playRigidTray(values,indices)) return;
         const lockedSnapshots = this.captureDieTransforms(lockedIndices);
         this.freezeDice(lockedSnapshots);
         let shouldFinalize = false;
@@ -2421,6 +2429,196 @@ export class DiceBoxThreeEngine {
         await this.box.roll(createNotation(values, this.getDieType()));
     }
 
+    // Use the same Cannon bodies and world as dice-box. Solve first so the rule
+    // result can be assigned to the upper face before any frame becomes visible.
+    private async playRigidTray(values: number[], indices: number[]): Promise<boolean> {
+        const runtime = this.box as unknown as {
+            world?: { step: (dt: number) => void; contacts?: { bi: unknown; bj: unknown }[] };
+            animstate: string;
+            rolling: boolean;
+            running: boolean;
+            onRollComplete?: (result: unknown) => void;
+        };
+        const world = runtime.world;
+        if (!world?.step || !indices.length) return false;
+        const dice = this.box.diceList as DiceBoxDieWithBody[];
+        const rolling = indices.map(i => dice[i]);
+        if (!rolling.every(die => die?.body?.position && die.body.quaternion)) return false;
+        const canvas = this.box.renderer.domElement;
+        const locked = this.captureDieTransforms(dice.map((_, i) => i).filter(i => !indices.includes(i)));
+        const starts = this.captureDieTransforms(indices);
+        const size = this.styleProfile.baseScale ?? 90;
+        const dt = 1 / 120;
+        const width = this.worldBounds.width || this.container.clientWidth;
+        const height = this.worldBounds.height || this.container.clientHeight;
+        const reroll = locked.size > 0 || this.debugAnimationStage === 'reroll-start';
+        const count = indices.length;
+        // Larger pools launch in two staggered rows to avoid piling up along a single rail.
+        const widePool = count > 4;
+        const cols = Math.min(widePool ? Math.ceil(count / 2) : count, Math.max(1, Math.floor(width * 1.62 / (size * 1.7))));
+        const rows = Math.ceil(count / cols);
+        const strength = (this.styleProfile.strength ?? .24) / .24;
+        const oldState = runtime.animstate;
+        const token = ++this.trayGeneration;
+        this.freezeDice(locked);
+        runtime.animstate = 'simulate';
+        type Pose = { position: {x:number; y:number; z:number}; quaternion: Quaternion };
+        let frames: Pose[][] = [];
+        let collisions = 0;
+        let best = -Infinity;
+        try {
+            for (let attempt = 0; attempt < 6; attempt++) {
+                // Positive Y is the far edge of the tabletop.
+                const sign = -1;
+                const bodies = rolling.map(die => die.body!);
+                bodies.forEach((body, i) => {
+                    const initial = starts.get(indices[i])!;
+                    const lane = i % cols - (Math.min(cols, count - Math.floor(i / cols) * cols) - 1) / 2;
+                    const row = Math.floor(i / cols) - (rows - 1) / 2;
+                    const spread = Math.min(size * (widePool ? 2.42 : 1.96), width * 1.55 / cols);
+                    const x = reroll ? initial.position.x : lane * spread;
+                    const y = reroll ? initial.position.y : row * Math.min(size * 1.88, height * 1.55 / rows);
+                    const radius = size * .97;
+                    const bounded = (p:number, h:number) => clampNumber(p, -Math.max(0,h*.85-radius),Math.max(0,h*.85-radius));
+                    const z = reroll ? initial.position.z : size * (1.12 + Math.random() * .67 + Math.floor(i / cols) * .4);
+                    body.wakeUp?.();
+                    this.setVector(body.position, { x:reroll ? x : bounded(x,width), y:reroll ? y : bounded(widePool ? y : y - sign*height*.22,height), z });
+                    const speed = Math.sqrt(3920 * size) * (widePool ? .45 : 1);
+                    this.setVector(body.velocity, {
+                        x: speed * strength * ((Math.random()-.5)*1.25 - lane*.19),
+                        y: speed * strength * (reroll ? (Math.random()-.5)*.8 : sign*(.92 + Math.random()*.7)),
+                        z: speed * (reroll ? 1.6 : .46 + Math.random()*.48),
+                    });
+                    this.setVector(body.angularVelocity, {
+                        x: sign * (10 + Math.random()*10), y:(Math.random()-.5)*31, z:(Math.random()-.5)*19,
+                    });
+                    const q = reroll ? initial.quaternion : new Quaternion().random();
+                    this.setQuaternion(body.quaternion, q);
+                    body.aabbNeedsUpdate = true;
+                });
+                const samples: Pose[][] = [];
+                const pairs = new Set<string>();
+                let quiet = 0;
+                for (let tick=0; tick<360; tick++) {
+                    samples.push(bodies.map(body => {
+                        const p = body.position!, q = body.quaternion!;
+                        return {position:{x:p.x,y:p.y,z:p.z}, quaternion:new Quaternion(q.x,q.y,q.z,q.w).normalize()};
+                    }));
+                    if (quiet >= 12) break;
+                    world.step(dt);
+                    for (const c of world.contacts ?? []) {
+                        const a = dice.findIndex(die => die.body === c.bi);
+                        const b = dice.findIndex(die => die.body === c.bj);
+                        if (a >= 0 && b >= 0) pairs.add(Math.min(a,b)+'-'+Math.max(a,b));
+                    }
+                    quiet = bodies.every(b => {
+                        const v=b.velocity!, w=b.angularVelocity!;
+                        return Math.hypot(v.x,v.y,v.z)<4 && Math.hypot(w.x,w.y,w.z)<.07;
+                    }) ? quiet+1 : 0;
+                }
+                const last = samples[samples.length-1];
+                let quality = quiet >= 12 ? 0 : -100;
+                last.forEach(({position:p,quaternion:q},i) => {
+                    const up = new Vector3(0,0,1).applyQuaternion(q.clone().invert());
+                    if (Math.max(Math.abs(up.x), Math.abs(up.y), Math.abs(up.z)) < .997 || p.z > size*.86) quality -= 50;
+                    if (Math.abs(p.x)+size*.77>width*.94 || Math.abs(p.y)+size*.77>height*.94) quality -= 2;
+                    for (const {position:o} of last.slice(0,i)) {
+                        if (Math.hypot(p.x-o.x,p.y-o.y)<size*1.40) quality -= 3;
+                    }
+                });
+                if (quality > best) {
+                    frames = samples;
+                    collisions = pairs.size;
+                    best = quality;
+                }
+                if (best >= 0) break;
+            }
+            if (!frames.length) return false;
+            const last = frames[frames.length-1];
+            const apply = (frame:Pose[]) => frame.forEach((pose,i) => {
+                this.applyDieTransform(rolling[i],pose);
+                rolling[i].body!.aabbNeedsUpdate = true;
+            });
+            apply(last);
+            // Rotate the entire path by one symmetry of the cube in local space.
+            // This changes the labels only. Every corner follows the same path.
+            last.forEach(({quaternion:q}, i) => {
+                const face = this.getFaceNormalForValue(rolling[i],values[indices[i]]);
+                if (!face) return;
+                const local = new Vector3(0,0,1).applyQuaternion(q.clone().invert());
+                const top = new Vector3(Math.round(local.x),Math.round(local.y),Math.round(local.z)).normalize();
+                const adjust = new Quaternion().setFromUnitVectors(face.normalize(),top);
+                for(const sample of frames) sample[i].quaternion.multiply(adjust).normalize();
+            });
+            apply(last);
+            for (const die of rolling) die.storeRolledValue('physics');
+            this.rigidLanded = true;
+            const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+            apply(reduced ? last : frames[0]);
+            this.applyCurrentSkins();
+            this.syncDiceHighlightShells();
+            canvas.dataset.throwMotion = 'cannon-fixed-step';
+            canvas.dataset.throwSteps = String(frames.length - 1);
+            canvas.dataset.throwPairs = String(collisions);
+            canvas.dataset.throwQuality = String(best);
+            this.setDebugAnimationStage('rigid-throw-replay');
+            const draw = (sample:Pose[]) => {
+                apply(sample);
+                this.syncDiceHighlightShells();
+                this.box.renderer.render(this.box.scene,this.box.camera);
+            };
+            if (!reduced) {
+                draw(frames[0]);
+                let previous = performance.now(), elapsed = 0, displayed = 0, rendered = 1;
+                await new Promise<void>((resolve,reject) => {
+                    let raf = 0, timer = 0;
+                    const next = () => {
+                        window.clearTimeout(timer);
+                        window.cancelAnimationFrame(raf);
+                        if (token !== this.trayGeneration) return resolve();
+                        try {
+                            // Advance by at most four physical samples per presented frame. A shader
+                            // compilation stall must not consume the entire flight and first bounce.
+                            const now = performance.now();
+                            elapsed += document.hidden ? now - previous : Math.min(1000 * dt * 4, now - previous);
+                            previous = now;
+                            const n = Math.floor(elapsed / (1000 * dt));
+                            if (n >= frames.length-1) {
+                                canvas.dataset.throwDisplayedFrames = String(rendered + 1);
+                                return resolve();
+                            }
+                            if (n > displayed) {
+                                draw(frames[n]);
+                                displayed = n;
+                                rendered++;
+                            }
+                            raf = window.requestAnimationFrame(next);
+                            timer = window.setTimeout(next, 260);
+                        } catch (e) { reject(e); }
+                    };
+                    next();
+                });
+            }
+            if (token !== this.trayGeneration) return true;
+            draw(last);
+            this.applyValues(values,indices,true);
+            this.setDebugAnimationStage('rigid-throw-complete');
+            if (!reroll) {
+                const result = createControlledRollCompleteResult(values,this.getDieType());
+                runtime.onRollComplete?.(result);
+                document.dispatchEvent(new CustomEvent('rollComplete',{detail:result}));
+            }
+            return true;
+        } finally {
+            if (token === this.trayGeneration) {
+                this.restoreDieTransforms(locked,false);
+                runtime.animstate=oldState;
+                runtime.rolling=false;
+                runtime.running=false;
+            }
+        }
+    }
+
     private async rollWithContainedThrow(values: number[]): Promise<boolean> {
         const runtime = this.box as DiceBoxInternalRuntime;
         if (!runtime.startClickThrow || !runtime.spawnDice) {
@@ -2449,6 +2647,7 @@ export class DiceBoxThreeEngine {
         for (const vector of vectors) {
             runtime.spawnDice(vector);
         }
+        if (this.styleProfile.rigidTray && await this.playRigidTray(values, vectors.map((_, i) => i))) return true;
         // Seed the third-party bodies before the deterministic visible tween.
         // The library's synchronous loop can otherwise spin forever when a die
         // never reports sleep in WebGL/headless timing, so cap this preparation

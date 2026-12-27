@@ -9,6 +9,8 @@ import {
 } from "./possessionAtlas";
 import type { BetrayalRoomTileVisual } from "./roomAtlas";
 import { RoomTileSprite } from "./roomTileSurface";
+import { DiscoveryCard } from "./discoveryCard";
+import { resolvePossessionAtlasVisual } from "./possessionAtlas";
 import { BetrayalInventoryCardSurface } from "./inventoryCardSurface";
 import type {
   BetrayalTraitAssetMap,
@@ -80,6 +82,7 @@ export function BetrayalPreviewOverlaySurface({
 }: BetrayalPreviewOverlaySurfaceProps) {
   const { t } = useTranslation("game-betrayal");
   const inventoryPreviewFrameWidth = useInventoryPreviewFrameWidth();
+  const face = previewInventoryCard && resolvePossessionAtlasVisual(previewInventoryCard);
   const hasRoomPreview = Boolean(previewRoom && previewRoomVisual);
 
   return (
@@ -139,14 +142,15 @@ export function BetrayalPreviewOverlaySurface({
                 aspectRatio: `${BETRAYAL_POSSESSION_CARD_SHELL_ASPECT_RATIO} / 1`,
               }}
             >
-              <BetrayalInventoryCardSurface
+              {face ? <DiscoveryCard visual={face} locale={locale} alt={previewInventoryCard.name}
+                testId="betrayal-inventory-preview-card" className="w-full" /> : <BetrayalInventoryCardSurface
                 item={previewInventoryCard}
                 layout="preview"
                 testId="betrayal-inventory-preview-card"
                 deckAssets={deckAssets}
                 traitAssets={traitAssets}
                 locale={locale}
-              />
+              />}
             </div>
           </div>
         ) : null}

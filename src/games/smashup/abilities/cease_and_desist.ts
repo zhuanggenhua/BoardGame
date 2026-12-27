@@ -4,6 +4,7 @@ import { registerSimpleAbility } from '../domain/abilityRegistry';
 import type { AbilityContext, AbilityResult } from '../domain/abilityRegistry';
 import {
     addPowerCounter,
+    changeMinionController,
     addPermanentPower,
     addTempPower,
     applySemanticMinionEffectBatch,
@@ -205,23 +206,11 @@ function controlChangeEvent(params: {
     reason: string;
     now: number;
 }): MinionControlChangedEvent {
-    return {
-        type: SU_EVENTS.MINION_CONTROL_CHANGED,
-        payload: {
-            minionUid: params.minion.uid,
-            minionDefId: params.minion.defId,
-            baseIndex: params.baseIndex,
-            ownerId: params.minion.owner,
-            fromControllerId: params.minion.controller,
-            toControllerId: params.toControllerId,
-            sourcePlayerId: params.sourcePlayerId,
-            sourceControllerId: params.sourcePlayerId,
-            sourceBaseIndex: params.baseIndex,
-            sourceDefId: params.sourceDefId,
-            reason: params.reason,
-        },
-        timestamp: params.now,
-    };
+    return changeMinionController(
+        params.minion.uid, params.minion.defId, params.baseIndex, params.minion.owner,
+        params.minion.controller, params.toControllerId, params.sourcePlayerId, params.reason, params.now,
+        { sourceControllerId: params.sourcePlayerId, sourceBaseIndex: params.baseIndex, sourceDefId: params.sourceDefId },
+    );
 }
 
 function buildTakeControlOwnedEvents(
@@ -917,6 +906,7 @@ const prepareForBattlePrompt: AbilityProgram<
             .map(card => ({
                 id: card.cardUid,
                 label: getCardDef(card.defId)?.name ?? card.defId,
+                displayMode: 'card' as const,
                 value: card,
                 _source: 'hand' as const,
             })),
@@ -1061,7 +1051,8 @@ const spaceKnightChooseNextForDeckPrompt: AbilityProgram<SpaceKnightDeckOrderCon
         context.remainingCards.map(card => ({
             id: card.cardUid,
             label: getCardDef(card.defId)?.name ?? card.defId,
-            value: { cardUid: card.cardUid },
+            displayMode: 'card' as const,
+            value: { defId: card.defId, cardUid: card.cardUid },
             _source: 'deck' as const,
         })),
         {
@@ -1137,7 +1128,8 @@ const spaceKnightPickActionPrompt = createPromptProgram<PromptContext<{ topCards
             ...context.actionCards.map(card => ({
                 id: card.cardUid,
                 label: getCardDef(card.defId)?.name ?? card.defId,
-                value: { cardUid: card.cardUid },
+                displayMode: 'card' as const,
+                value: { defId: card.defId, cardUid: card.cardUid },
                 _source: 'deck' as const,
             })),
         ],
@@ -1163,8 +1155,8 @@ function spaceKnight(ctx: AbilityContext): AbilityResult {
     const top = (ctx.state.players[ctx.playerId]?.deck ?? []).slice(0, 3);
     const topCards = top.map(card => ({ cardUid: card.uid, defId: card.defId }));
     const actions = top.filter(isCardActionLike).map(card => ({ cardUid: card.uid, defId: card.defId }));
+    if (!ctx.matchState) return { events: [] };
     const inspect = inspectDeck(ctx.playerId, ctx.playerId, top.length, 'astroknights_space_knight', ctx.now);
-    if (!ctx.matchState) return { events: [inspect] };
     const prompt = actions.length === 0
         ? startSpaceKnightDeckOrdering(ctx.matchState, ctx.playerId, ctx.now, topCards)
         : executeAbilityProgram(spaceKnightPickActionPrompt, {
@@ -1285,13 +1277,15 @@ const pupoksChooseExtraCardPrompt = createPromptProgram<PromptContext<{ revealed
                     ...(isCardMinionLike(card) ? [{
                         id: `${card.uid}:minion`,
                         label: `${label}（作为随从）`,
-                        value: { cardUid: card.uid, playKind: 'minion' },
+                        displayMode: 'button' as const,
+                        value: { defId: card.defId, cardUid: card.uid, playKind: 'minion' },
                         _source: 'hand' as const,
                     }] : []),
                     ...(isCardActionLike(card) ? [{
                         id: `${card.uid}:action`,
                         label: `${label}（作为行动）`,
-                        value: { cardUid: card.uid, playKind: 'action' },
+                        displayMode: 'button' as const,
+                        value: { defId: card.defId, cardUid: card.uid, playKind: 'action' },
                         _source: 'hand' as const,
                     }] : []),
                 ];
@@ -1530,6 +1524,7 @@ const astroRobotPrompt = createPromptProgram<PromptContext<{ baseIndex: number; 
             ...context.actions.map(action => ({
                 id: action.cardUid,
                 label: getCardDef(action.defId)?.name ?? action.defId,
+                displayMode: 'card' as const,
                 value: action,
                 _source: action.hostMinionUid ? 'field' as const : 'base' as const,
             })),
@@ -1684,13 +1679,14 @@ const directPowerActionPrompt = createPromptProgram<DirectPowerActionPromptConte
             ...context.actions.map(action => ({
                 id: action.cardUid,
                 label: getCardDef(action.defId)?.name ?? action.defId,
-                value: { cardUid: action.cardUid },
+                displayMode: 'card' as const,
+                value: { defId: action.defId, cardUid: action.cardUid },
                 _source: 'hand' as const,
             })),
         ],
         {
             sourceId: context.sourceId,
-            targetType: 'generic',
+            targetType: 'hand',
             autoResolveIfSingle: false,
             responseValidationMode: 'live',
         },
@@ -1803,7 +1799,8 @@ const alienGuruChooseMinionPrompt = createPromptProgram<AlienGuruContext>({
             ...context.candidates.map(minion => ({
                 id: minion.uid,
                 label: minion.label,
-                value: { minionUid: minion.uid },
+                displayMode: 'card' as const,
+                value: { minionDefId: minion.defId, minionUid: minion.uid },
                 _source: 'field' as const,
             })),
         ],
@@ -2813,6 +2810,7 @@ const baseMoveMinionPrompt = createPromptProgram<BaseAbilityPromptContext<{ mini
                     return [{
                         id: `${minion.minionUid}-to-${fixedDestination}`,
                         label: `${name} → ${getCardDef(baseDefId ?? '')?.name ?? baseDefId ?? `基地 ${fixedDestination + 1}`}`,
+                        displayMode: 'card' as const,
                         value: { ...minion, toBaseIndex: fixedDestination },
                         _source: 'field' as const,
                     }];
@@ -2823,6 +2821,7 @@ const baseMoveMinionPrompt = createPromptProgram<BaseAbilityPromptContext<{ mini
                     .map(candidate => ({
                         id: `${minion.minionUid}-to-${candidate.baseIndex}`,
                         label: `${name} → ${getCardDef(candidate.base.defId)?.name ?? candidate.base.defId}`,
+                        displayMode: 'card' as const,
                         value: { ...minion, toBaseIndex: candidate.baseIndex },
                         _source: 'field' as const,
                     }));
@@ -2877,6 +2876,7 @@ const baseDestroyForDrawPrompt = createPromptProgram<BaseAbilityPromptContext<{ 
             ...context.minions.map(minion => ({
                 id: minion.minionUid,
                 label: getCardDef(minion.minionDefId ?? minion.defId ?? '')?.name ?? minion.minionUid,
+                displayMode: 'card' as const,
                 value: minion,
                 _source: 'field' as const,
             })),

@@ -147,6 +147,17 @@
     "tutorial_step_locked": "当前步骤不能跳过"
   },
   "ui": {
+    "diy_konoha_copy_title": "旗木卡卡西：选择要复制能力的随从",
+    "diy_konoha_duel_first_title": "终末谷之战：选择第一个决斗随从",
+    "diy_konoha_duel_second_title": "选择同一基地的另一个决斗随从",
+    "diy_konoha_fireball_title": "豪火球术：选择要消灭的随从",
+    "diy_konoha_sakura_resolve_title": "小樱的决心：选择同名随从",
+    "diy_konoha_nine_tails_title": "九尾之力：选择随从",
+    "diy_konoha_ninken_title": "八忍犬：选择弃牌堆行动牌",
+    "diy_konoha_swap_first_title": "选择要交换位置的第一个随从",
+    "diy_konoha_swap_second_title": "选择要交换位置的另一个随从",
+    "diy_konoha_kunai_title": "苦无：选择另一个随从",
+    "diy_konoha_valley_title": "终末谷：你可以将一个此处的随从返回其拥有者手牌",
     "astroknights_space_knight_title": "太空武士：选择牌",
     "backtimers_lifelong_bully_skip_option": "不放置停滞指示物",
     "astroknights_trap_hand": "放入手牌",
@@ -776,6 +787,7 @@
     "huluwawa_liu_wa_before_scoring_title": "六娃：你可以取消自己的天赋效果",
     "huluwawa_liu_wa_cancel_option": "取消效果",
     "huluwawa_liu_wa_keep_option": "保留效果",
+    "huluwawa_little_king_kong_clash_title": "葫芦小金刚：选择要移到的另一个基地",
     "huluwawa_little_king_kong_copy_talent_title": "葫芦小金刚：你可以令你的另一个随从发动相同的主动能力",
     "huluwawa_little_king_kong_skip_copy_option": "不复制",
     "huluwawa_si_wa_title": "四娃：你可以摧毁这里一个力量 3 或更小的随从，为四娃放置 1 个 +1 力量指示物",
@@ -2271,6 +2283,10 @@
     "fairies": {
       "name": "仙灵",
       "description": "通过持续行动转移、临时力量修正和战术封锁灵活掌控基地节奏。"
+    },
+    "diy_konoha": {
+      "name": "木叶忍者",
+      "description": "同名随从联动、位置交换与附着控制。"
     },
     "huluwawa": {
       "name": "葫芦娃",
@@ -6695,6 +6711,71 @@
     "mythic_greeks_favor_of_zeus": {
       "name": "宙斯的恩惠",
       "effectText": "将一个基地的爆分线减少 5，直到回合结束。"
+    },
+    "diy_konoha_kakashi": {
+      "name": "旗木卡卡西",
+      "abilityText": "天赋：选择一个随从，复制其效果直到回合结束（打出即发效果会于复制时触发）。"
+    },
+    "diy_konoha_naruto": {
+      "name": "漩涡鸣人",
+      "abilityText": "从你的牌库中搜寻一张与此随从同名的牌在此基地额外打出（其的打出即发效果不会触发），然后洗切你的牌库。"
+    },
+    "diy_konoha_sasuke": {
+      "name": "宇智波佐助",
+      "abilityText": "天赋：选择你的一个随从，与此随从交换。"
+    },
+    "diy_konoha_sakura": {
+      "name": "春野樱",
+      "abilityText": "持续：当此随从力量变化时，抽一张牌。"
+    },
+    "diy_konoha_ninken": {
+      "name": "八忍犬",
+      "abilityText": "随从：将你弃牌堆中的一张行动牌洗切入你的牌库。行动：附着在随从上。持续：此随从力量-3且能力无效。",
+      "effectText": "随从：将你弃牌堆中的一张行动牌洗切入你的牌库。行动：附着在随从上。持续：此随从力量-3且能力无效。"
+    },
+    "diy_konoha_substitution": {
+      "name": "替身术",
+      "effectText": "交换你的两个随从。特殊：在一个基地计分前，你可以打出此牌。"
+    },
+    "diy_konoha_final_valley_battle": {
+      "name": "终末谷之战",
+      "effectText": "选择你的一个基地的两个随从决斗。落败的随从返回你的手牌。"
+    },
+    "diy_konoha_fireball": {
+      "name": "豪火球术",
+      "effectText": "消灭一个力量不大于你场上随从数的随从。"
+    },
+    "diy_konoha_sakura_resolve": {
+      "name": "小樱的决心",
+      "effectText": "选择一个随从，与其同名的所有随从力量+2直到你的回合结束。"
+    },
+    "diy_konoha_graffiti": {
+      "name": "鸣人的涂鸦",
+      "effectText": "附着在基地上。持续：此基地的能力无效且爆点-3。"
+    },
+    "diy_konoha_nine_tails": {
+      "name": "九尾之力",
+      "effectText": "在一个随从上放置2个+1力量指示物。"
+    },
+    "diy_konoha_ninja_way": {
+      "name": "这就是我的忍道",
+      "effectText": "特殊：当你的手牌于出牌阶段内达到上限时，你可以打出此牌，本回合你可以打出一个额外行动与随从。"
+    },
+    "diy_konoha_kunai": {
+      "name": "苦无",
+      "effectText": "附着在随从上。持续：此随从力量-2。天赋：将此牌移动至另一个随从上。"
+    },
+    "diy_konoha_explosive_tag": {
+      "name": "起爆符",
+      "effectText": "附着在随从上。持续：此随从力量-2。回合结束时，若此随从力量为0，消灭此随从。"
+    },
+    "base_diy_konoha_final_valley": {
+      "name": "终末谷",
+      "abilityText": "在此基地计分后，除第一名外的所有玩家可以将此处的一个随从返回其拥有者的手牌，而非置入弃牌堆。"
+    },
+    "base_diy_konoha_village": {
+      "name": "木叶村",
+      "abilityText": "每回合你首次将牌附着于此基地的一个随从后，你可以打出一张额外随从。"
     },
     "huluwawa_da_wa": {
       "name": "大娃",

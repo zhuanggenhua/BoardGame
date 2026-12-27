@@ -9,6 +9,9 @@
  */
 
 import { describe, it, expect, beforeAll } from 'vitest';
+import { getPromptOptions, getPromptPlayerId, getSimpleChoicePrompt, makeMatchState, makePlayer, makeState as makeCore, respondToPromptOption, makeCard } from './helpers';
+import { defaultTestRandom } from './testRunner';
+import { SU_EVENTS } from '../domain/types';
 import { getAllCardDefs } from '../data/cards';
 import { initAllAbilities, resetAbilityInit } from '../abilities';
 import { clearRegistry } from '../domain/abilityRegistry';
@@ -66,7 +69,8 @@ function makeState(bases: BaseInPlay[]): SmashUpCore {
             } as any,
         },
         bases,
-        currentPlayer: '0',
+        turnOrder: ['0', '1'],
+        currentPlayerIndex: 0,
         turnNumber: 2,
         baseDeck: [],
     } as SmashUpCore;
@@ -158,6 +162,41 @@ describe('审计：ongoingTarget=minion 的牌的 trigger 必须从 attachedActi
                 const base = makeBase({ minions: [minion] });
                 state.bases = [base];
 
+                if (cardDef.id === 'rulers_cosmos_mystic_transference' && timing === 'onTurnStart') {
+                    // 神秘转移在另一玩家回合开始时由附着牌控制者选择，不会直接返回效果事件。
+                    const core = makeCore({
+                        bases: [base, makeBase({ defId: 'other', minions: [makeMinion({
+                            uid: 'ally', attachedActions: [{ uid: 'weapon', defId: 'rulers_cosmos_magic_weapon', ownerId: '0' }],
+                        })] })],
+                        players: {
+                            '0': makePlayer('0', { deck: [makeCard('top', 'test_minion', 'minion', '0')] }),
+                            '1': makePlayer('1'),
+                        },
+                        currentPlayerIndex: 1,
+                    });
+                    const response = fireTriggers(core, timing, {
+                        state: core, matchState: makeMatchState(core), playerId: '1', random: defaultTestRandom, now: 1,
+                    });
+                    const prompt = getSimpleChoicePrompt(response.matchState!, 'rulers_cosmos_mystic_transference_copy_talent');
+                    expect(getPromptPlayerId(prompt)).toBe('0');
+                    expect(getPromptOptions(prompt).map(option => option.value.cardUid)).toContain('weapon');
+                    const select = respondToPromptOption(response.matchState!, opt => opt.value?.cardUid === 'weapon',
+                        '选择魔法武器', '0', defaultTestRandom);
+                    expect(select.success, select.error).toBe(true);
+                    const draw = respondToPromptOption(select.finalState, opt => opt.value?.choice === 'draw',
+                        '发动复制的抽牌天赋', '0', defaultTestRandom);
+                    expect(draw.success, draw.error).toBe(true);
+                    expect(draw.finalState.core.players['0'].hand.map(card => card.uid)).toEqual(['top']);
+                    return;
+                }
+
+                if (cardDef.id === 'diy_konoha_explosive_tag' && timing === 'onTurnEnd') {
+                    // 默认宿主力量 3，减 2 后仍有 1。先验证不误杀，再让同一宿主恰好降至 0。
+                    const positive = fireTriggers(state, timing, { state, playerId: '0', random: defaultTestRandom, now: 1 });
+                    expect(positive.events).toHaveLength(0);
+                    minion.basePower = 2;
+                }
+
                 // 调用 fireTriggers
                 const result = fireTriggers(state, timing, {
                     state,
@@ -166,6 +205,12 @@ describe('审计：ongoingTarget=minion 的牌的 trigger 必须从 attachedActi
                     now: Date.now(),
                 });
 
+                if (cardDef.id === 'diy_konoha_explosive_tag' && timing === 'onTurnEnd') {
+                    expect(result.events).toContainEqual(expect.objectContaining({
+                        type: SU_EVENTS.MINION_DESTROYED,
+                        payload: expect.objectContaining({ minionUid: minion.uid, reason: cardDef.id }),
+                    }));
+                }
                 // 必须产生至少一个事件（说明 trigger 找到了牌）
                 expect(
                     result.events.length,

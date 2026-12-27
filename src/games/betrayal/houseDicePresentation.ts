@@ -8,26 +8,46 @@ export const BETRAYAL_HOUSE_DICE_STYLE_PROFILE = {
   texture: "",
   material: "plastic",
   soundMaterial: "plastic",
-  colorSpotlight: 0xf4df9a,
+  colorSpotlight: 0xffedda,
   shadows: true,
   gravityMultiplier: 400,
-  lightIntensity: 1.08,
-  baseScale: 64,
-  cameraZoom: 0.9,
-  strength: 0.1,
+  lightIntensity: .89,
+  baseScale: 108,
+  rigidTray: true,
+  // 给贴墙弹起的骰角留出透视余量，避免投影越过木框。
+  cameraZoom: 0.86,
+  strength: 0.12,
   iterationLimit: 900,
-  projectedLayoutMargin: 18,
+  projectedLayoutMargin: 25,
   projectedLayoutMinGap: 12,
   optimizeSettledFaceReadability: true,
   customColorset: {
-    name: "betrayal-house-aged-bone",
+    name: "betrayal-garnet",
     foreground: "#2b2418",
-    ["background"]: ["#fff0bd", "#ead18a", "#d2a95a", "#fff6d4"],
+    ["background"]: ["#721b24", "#691520", "#8d2125", "#551221"],
     outline: "#fff1c2",
     texture: "none",
     material: "plastic",
   },
 } satisfies DiceBoxStyleProfile;
+
+/** Single-die rerolls must stay close to their selectable slot. */
+export function getHouseThrowProfile(
+  count: number,
+  reroll: boolean,
+  style: DiceBoxStyleProfile = BETRAYAL_HOUSE_DICE_STYLE_PROFILE,
+): DiceBoxStyleProfile {
+  const base = !reroll && style === BETRAYAL_HOUSE_DICE_STYLE_PROFILE
+    ? { ...style, strength: 0.24 }
+    : style;
+  if (count <= 4) return base;
+  return {
+    ...base,
+    baseScale: Math.min(base.baseScale ?? 100, count <= 6 ? 90 : 74),
+    projectedLayoutMargin: 17,
+    projectedLayoutMinGap: 7,
+  };
+}
 
 export const BETRAYAL_HOUSE_DICE_FACE_SYSTEM =
   "betrayal-house-0-0-1-1-2-2-face-skin";
@@ -103,120 +123,58 @@ function roundedRectPath(
   ctx.closePath();
 }
 
+// The inlaid border and pip recesses stay legible at small projected sizes.
 function paintBetrayalHouseDieFaceBase(
-  ctx: CanvasRenderingContext2D,
-  options: { edgeOnly?: boolean } = {},
-): void {
-  const size = BETRAYAL_HOUSE_DICE_FACE_CANVAS_SIZE;
-  const radius = size * 0.14;
-  ctx.clearRect(0, 0, size, size);
-  ctx.save();
-  roundedRectPath(ctx, 0, 0, size, size, radius);
-  ctx.clip();
-
-  const gradient = ctx.createRadialGradient(
-    size * 0.38,
-    size * 0.27,
-    size * 0.06,
-    size * 0.5,
-    size * 0.52,
-    size * 0.66,
-  );
-  gradient.addColorStop(0, "#fff8d6");
-  gradient.addColorStop(0.48, "#edcf82");
-  gradient.addColorStop(1, "#d49a4f");
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, size, size);
-
-  const grain = ctx.createRadialGradient(
-    size * 0.5,
-    size * 0.5,
-    size * 0.18,
-    size * 0.5,
-    size * 0.5,
-    size * 0.72,
-  );
-  grain.addColorStop(0, "rgba(255,255,255,0.18)");
-  grain.addColorStop(0.58, "rgba(100,62,27,0.04)");
-  grain.addColorStop(1, "rgba(64,36,13,0.18)");
-  ctx.fillStyle = grain;
-  ctx.fillRect(0, 0, size, size);
-  ctx.restore();
-
-  const outerStroke = ctx.createLinearGradient(0, 0, size, size);
-  outerStroke.addColorStop(0, "rgba(255,244,203,0.86)");
-  outerStroke.addColorStop(0.42, "rgba(132,82,35,0.38)");
-  outerStroke.addColorStop(1, "rgba(66,36,14,0.72)");
-  ctx.strokeStyle = outerStroke;
-  ctx.lineWidth = size * (options.edgeOnly ? 0.052 : 0.038);
-  roundedRectPath(
-    ctx,
-    size * 0.035,
-    size * 0.035,
-    size * 0.93,
-    size * 0.93,
-    radius * 0.88,
-  );
-  ctx.stroke();
-
-  ctx.strokeStyle = "rgba(255,255,255,0.3)";
-  ctx.lineWidth = size * 0.012;
-  roundedRectPath(
-    ctx,
-    size * 0.09,
-    size * 0.09,
-    size * 0.82,
-    size * 0.82,
-    radius * 0.68,
-  );
-  ctx.stroke();
+  ctx: CanvasRenderingContext2D, options: { edgeOnly?: boolean } = {},
+) {
+  const base = ctx.createRadialGradient(318, 198, 10, 500, 500, 714);
+  base.addColorStop(0, '#9c3637');
+  base.addColorStop(.52, '#671723');
+  base.addColorStop(1, '#210f19');
+  ctx.fillStyle = base;
+  ctx.fillRect(0,0,1024,1024);
+  let seed = 55873;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i=0;i<4400;i++) {
+    const x=random()*1024,y=random()*1024;
+    ctx.fillStyle = i%4 ? 'rgba(5,0,4,.09)' : 'rgba(255,178,135,.11)';
+    ctx.fillRect(x,y,2+random()*7,1+random()*5);
+  }
+  const metal = ctx.createLinearGradient(0,0,846,1024);
+  metal.addColorStop(0,'#825129'); metal.addColorStop(.27,'#fff0bd');
+  metal.addColorStop(.58,'#ac7842'); metal.addColorStop(.79,'#f5da8e'); metal.addColorStop(1,'#6a361d');
+  ctx.strokeStyle=metal;
+  if(options.edgeOnly) { ctx.fillStyle=metal;ctx.fillRect(0,0,1024,1024);return; }
+  for(const inset of [58,110]) {
+    ctx.lineWidth=inset===58?40:12;
+    roundedRectPath(ctx,inset,inset,1024-2*inset,1024-2*inset,98);
+    ctx.stroke();
+  }
+  for (const x of [179,845]) for(const y of [179,845]) {
+    ctx.save();ctx.translate(x,y);ctx.rotate(Math.PI/4);
+    ctx.fillStyle=metal;ctx.fillRect(-31,-31,62,62);ctx.restore();
+  }
 }
 
 function createBetrayalHouseDieFaceCanvas(value: 0 | 1 | 2): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
-  canvas.width = BETRAYAL_HOUSE_DICE_FACE_CANVAS_SIZE;
-  canvas.height = BETRAYAL_HOUSE_DICE_FACE_CANVAS_SIZE;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) {
-    return canvas;
-  }
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = "high";
+  canvas.width=canvas.height=BETRAYAL_HOUSE_DICE_FACE_CANVAS_SIZE;
+  const ctx=canvas.getContext('2d');
+  if(!ctx) return canvas;
+  ctx.fillStyle = '#571322'; ctx.fillRect(0, 0, 1024, 1024);
+  // D6 face UVs expose the central square of the texture.
+  ctx.translate(151, 151); ctx.scale(.705, .705);
   paintBetrayalHouseDieFaceBase(ctx);
-
-  if (value === 0) {
-    ctx.font = '900 520px Georgia, "Times New Roman", serif';
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.lineWidth = 34;
-    ctx.strokeStyle = "rgba(255,248,219,0.9)";
-    ctx.strokeText("0", 512, 536);
-    ctx.fillStyle = "#4d2a10";
-    ctx.fillText("0", 512, 536);
-  } else {
-    const pipPositions: Record<1 | 2, Array<[number, number]>> = {
-      1: [[512, 512]],
-      2: [
-        [356, 356],
-        [668, 668],
-      ],
-    };
-
-    for (const [x, y] of pipPositions[value]) {
-      ctx.beginPath();
-      ctx.arc(x, y, 132, 0, Math.PI * 2);
-      ctx.fillStyle = "#4d2a10";
-      ctx.fill();
-      ctx.lineWidth = 18;
-      ctx.strokeStyle = "rgba(255,248,219,0.78)";
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(x - 36, y - 42, 32, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(255,248,219,0.36)";
-      ctx.fill();
-    }
+  const disk=(x:number,y:number,r:number,color:string|CanvasGradient)=>{
+    ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fillStyle=color;ctx.fill();
+  };
+  for (const c of value===2?[342,682]:[512]) {
+    const r=value===2?132:187;
+    const pearl=ctx.createLinearGradient(c-r,c-r,c+r,c+r);
+    pearl.addColorStop(0,'#c59756');pearl.addColorStop(.28,'#fff8df');pearl.addColorStop(1,'#e6c388');
+    disk(c,c+14,r+46,'#c58750');disk(c,c-5,r+43,'#2a0b11');disk(c,c,r,pearl);
+    if(!value)disk(c,c,142,'#45121b');
   }
-
   return canvas;
 }
 

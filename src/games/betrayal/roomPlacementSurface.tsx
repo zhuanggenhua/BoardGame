@@ -79,6 +79,20 @@ export function BetrayalRoomPlacementSurface({
   const requiresRoomTileAdjustment = preview.requiresTileAdjustment;
   const canRotate = preview.orientationOptions.length >= 2;
 
+  React.useEffect(() => {
+    if (!canRotate) return;
+    function rotate(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.repeat || event.ctrlKey || event.altKey || event.metaKey ||
+          !(event.target instanceof HTMLElement) || event.target.closest('input, textarea, select, [contenteditable], [role="dialog"]') ||
+          document.querySelector('[aria-modal="true"]')) return;
+      if (event.code !== "KeyQ" && event.code !== "KeyE") return;
+      event.preventDefault();
+      onRotate(event.code === "KeyQ" ? -1 : 1);
+    }
+    document.addEventListener("keydown", rotate);
+    return () => document.removeEventListener("keydown", rotate);
+  }, [canRotate, onRotate]);
+
   return (
     <div
       data-testid="betrayal-room-placement-panel"
@@ -202,7 +216,7 @@ export function BetrayalRoomPlacementSurface({
           disabled={!canRotate}
           className="grid h-[46px] w-[46px] place-items-center rounded-[7px] border border-[rgba(238,204,126,0.38)] bg-[rgba(12,14,11,0.82)] text-[#f5d98d] shadow-[0_8px_18px_rgba(0,0,0,0.34)] transition hover:bg-[rgba(238,204,126,0.18)] disabled:opacity-45"
           aria-label={t("board.rooms.rotateLeft")}
-          title={t("board.rooms.rotateLeft")}
+          aria-keyshortcuts="Q" title={t("board.rooms.rotateLeft") + " (Q)"}
         >
           <RotateCcw size={18} aria-hidden="true" />
         </button>
@@ -237,7 +251,7 @@ export function BetrayalRoomPlacementSurface({
           disabled={!canRotate}
           className="grid h-[46px] w-[46px] place-items-center rounded-[7px] border border-[rgba(238,204,126,0.38)] bg-[rgba(12,14,11,0.82)] text-[#f5d98d] shadow-[0_8px_18px_rgba(0,0,0,0.34)] transition hover:bg-[rgba(238,204,126,0.18)] disabled:opacity-45"
           aria-label={t("board.rooms.rotateRight")}
-          title={t("board.rooms.rotateRight")}
+          aria-keyshortcuts="E" title={t("board.rooms.rotateRight") + " (E)"}
         >
           <RotateCw size={18} aria-hidden="true" />
         </button>

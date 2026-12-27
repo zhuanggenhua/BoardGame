@@ -1,0 +1,76 @@
+.crypt-stage{position:fixed;inset:0;z-index:240;isolation:isolate;pointer-events:auto}
+.crypt-stage[data-leaving=true]{transition:opacity .52s ease;opacity:0}
+.crypt-stage[data-leaving=true] .crypt-film{transform:scale(1.12);transition:transform .52s ease-in}
+.crypt-film{
+  --gold:#e0bd80;
+  --haze:#174040;
+  --tint:#296266;
+  position:relative;height:100%;width:100%;isolation:isolate;overflow:hidden;
+  background:radial-gradient(ellipse at 75% 30%,var(--haze),#081619 48%,#050a0b 82%);
+  font-family:"Songti SC","STSong","SimSun",Georgia,serif;color:#ffedcc;
+  container-type:size;
+}
+.crypt-film[data-relic=clock]{--haze:#541c23;--tint:#882e32}
+.crypt-film canvas,.crypt-light,.crypt-light:before,.crypt-light:after{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}
+.crypt-light{
+  background:linear-gradient(90deg,#030808d9 1%,#060e0f97 30%,transparent 60%),
+   linear-gradient(0deg,#020605ec 0%,transparent 27%,transparent 78%,#0405046b),
+   radial-gradient(ellipse at 65% 45%,transparent 26%,#0506076b 83%,#020303);
+}
+.crypt-light:before{
+  content:"";background:linear-gradient(122deg,transparent 38%,#ebbe7815 43%,transparent 43.4%,#ffcea013 46%,transparent 52%,#ffe3ae14 57%,transparent 72%);
+  mask-image:linear-gradient(to top,transparent,#000);mix-blend-mode:screen;
+}
+.crypt-light:after{
+  content:"";background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 144 144' width='144' height='144' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.79' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath filter='url(%23n)' opacity='.092' d='M0 0h144v144H0z'/%3E%3C/svg%3E");
+}
+.crypt-film:after {content:"";position:absolute;top:0;bottom:0;left:0;right:0;pointer-events:none;border-block:4.2cqh solid #030606}
+.crypt-letter {position:absolute;left:8.4%;width:36%;top:27%;height:50%;display:flex;flex-direction:column}
+.crypt-rule {display:flex;align-items:center;gap:1.15em;color:var(--gold);letter-spacing:.2em;font-size:clamp(21px,2.6cqw,48px);text-shadow:0 2px 12px #160e07}
+.crypt-rule b{font-weight:600}
+.crypt-rule:after {content:"";width:20%;height:1px;background:linear-gradient(90deg,#dca54cbf,transparent)}
+.crypt-rule i {position:absolute;top:-4.8cqh;width:12%;height:1px;background:#caa672}
+.crypt-rule i:after{position:absolute;content:"";right:-13px;top:-3px;width:7px;height:7px;transform:rotate(45deg);border:1px solid currentColor}
+.crypt-lines {margin-top:3.8cqh;overflow:auto;overscroll-behavior:contain;scrollbar-color:#ccab71 transparent;scrollbar-width:thin}
+.crypt-film .crypt-lines p.betrayal-cinematic-narration__line {
+  font-family:inherit;font-size:clamp(18px,min(1.76cqw,4.1cqh),33px);letter-spacing:.095em;
+  text-align:left;font-weight:500;text-shadow:0 2px 7px #000;line-height:1.92;
+  color:#fff1db;white-space:pre-line;margin:0;opacity:1;text-wrap:pretty;
+  animation:film-ink .54s ease-out both
+}
+.crypt-film .crypt-lines p[hidden]{display:none}
+@keyframes film-ink{from{opacity:.15;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.crypt-control,.crypt-enter {position:absolute;display:flex;align-items:center;bottom:9%;min-height:56px;gap:12px}
+.crypt-control{left:calc(8.4% - 12px);width:33%}
+.crypt-enter{right:7.5%}
+.crypt-control button,.crypt-enter button{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;background:transparent;color:var(--gold);border:1px solid transparent}
+.crypt-control button{width:44px;height:44px;flex:none}
+.crypt-control svg{height:20px}
+.crypt-control input{
+  flex:1;min-width:44px;cursor:pointer;height:44px;appearance:none;
+  background:linear-gradient(#ffd699,#d7a059) no-repeat center left,
+   linear-gradient(#a1866266,#a1866266) no-repeat center left;background-size:0% 2px,100% 2px
+}
+.crypt-control input::-webkit-slider-thumb {appearance:none;width:9px;height:9px;transform:rotate(45deg);background:#ead2a1;box-shadow:0 0 8px #fc3a}
+.crypt-enter button{gap:16px;font-size:17px;min-width:180px;height:58px;padding-inline:24px;border:1px solid #c5975e88;letter-spacing:.18em;background:#0b1010b8;border-radius:1px}
+.crypt-film button:hover,.crypt-film button:focus-visible{background:#88603040;color:#fff6d6;border-color:#d0a46f}
+.crypt-film[data-reading=true] .crypt-letter{top:16%;height:60%;width:45%}
+.crypt-film[data-reading=true] .crypt-lines p.betrayal-cinematic-narration__line{font-size:clamp(16px,1.46cqw,23px);line-height:1.75}
+.crypt-film[data-reading=true] .crypt-light{background:linear-gradient(90deg,#080e10fa,#070e11e8 48%,#02060738)}
+@container(max-height:500px){
+ .crypt-letter,.crypt-film[data-reading=true] .crypt-letter{top:17%;height:58%;width:43%;left:6%}
+ .crypt-film .crypt-lines p.betrayal-cinematic-narration__line{font-size:17px;line-height:1.65}
+ .crypt-control,.crypt-enter{bottom:6%}
+ .crypt-control{left:calc(6% - 12px);width:42%}
+ .crypt-enter{right:5%}
+}
+@container(max-aspect-ratio:114/100){
+ .crypt-letter,.crypt-film[data-reading=true] .crypt-letter{top:49%;height:31%;width:88%;left:6%}
+ .crypt-film[data-reading=true] .crypt-letter{top:24%;height:56%}
+ .crypt-light{background:linear-gradient(0deg,#030606 0%,#030606dc 45%,transparent 72%)}
+ .crypt-control,.crypt-enter{bottom:6%;gap:0}
+ .crypt-control{left:2%;width:40%}
+ .crypt-enter{right:3%}
+ .crypt-enter button{min-width:140px}
+}
+@media(prefers-reduced-motion:reduce){.crypt-film .crypt-lines p.betrayal-cinematic-narration__line{animation:none}}

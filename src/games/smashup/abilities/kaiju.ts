@@ -210,6 +210,7 @@ function kaijuPickUpABus(ctx: AbilityContext): AbilityResult {
         choices.map((choice, index) => ({
             id: `card-${index}`,
             label: choice.label,
+            displayMode: 'card' as const,
             value: choice,
             displayCard: { defId: choice.defId, cardUid: choice.cardUid },
         })),
@@ -341,6 +342,7 @@ function kaijuJohnny(ctx: AbilityContext): AbilityResult {
             ...choices.map((choice, index) => ({
                 id: `action-${index}`,
                 label: (choice as JohnnyActionChoice & { label: string }).label,
+                displayMode: 'card' as const,
                 value: choice,
                 displayCard: choice.defId ? { defId: choice.defId, cardUid: choice.cardUid } : undefined,
             })),
@@ -393,7 +395,8 @@ function theySayHesGotToGo(ctx: AbilityContext): AbilityResult {
         titans.map((entry, index) => ({
             id: `titan-${index}`,
             label: entry.label,
-            value: { titanUid: entry.titan.uid, defId: entry.titan.defId, fromBaseIndex: entry.baseIndex },
+            displayMode: 'card' as const,
+            value: { titanUid: entry.titan.uid, defId: entry.titan.defId, baseDefId: ctx.state.bases[entry.baseIndex]?.defId, fromBaseIndex: entry.baseIndex },
         })),
         {
             sourceId: 'kaiju_they_say_hes_got_to_go_choose_titan',

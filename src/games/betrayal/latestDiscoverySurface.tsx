@@ -1,7 +1,8 @@
 import React from "react";
+import "./manor/encounter.css";
 import { useTranslation } from "react-i18next";
 
-import { DiscoveryAtlasFrame } from "./atlasFrameSurface";
+import { DiscoveryCard } from "./discoveryCard";
 import {
   BetrayalConfirmButton,
   BETRAYAL_CONFIRM_BUTTON_CLASS,
@@ -38,8 +39,10 @@ type BetrayalLatestDiscoverySurfaceProps = {
   displaySummary: string;
   panelVisual: BetrayalDiscoveryAtlasVisual | BetrayalPossessionAtlasVisual | null;
   resolutionSteps: readonly BetrayalDiscoveryResolutionStep[];
+  isSearchOwner?: boolean;
   visibleProcessCard: BetrayalPendingCardResolutionProcessCard | null;
   searchStepNumber: number;
+  onSeekSearch?: (index: number) => void;
   searchSequenceLength: number;
   searchFinalEffectText: string;
   shouldShowCardFace: boolean;
@@ -119,8 +122,10 @@ export function BetrayalLatestDiscoverySurface({
   displaySummary,
   panelVisual,
   resolutionSteps,
+  isSearchOwner,
   visibleProcessCard,
   searchStepNumber,
+  onSeekSearch,
   searchSequenceLength,
   searchFinalEffectText,
   shouldShowCardFace,
@@ -203,6 +208,12 @@ export function BetrayalLatestDiscoverySurface({
       panelVisual &&
       (discovery.kind === "item" || discovery.kind === "omen"),
   );
+  const soloCard = Boolean(shouldRenderCardFace && panelVisual && !(shouldShowRoll && recentRoll));
+  const browsing = Boolean(visibleProcessCard && isSearchOwner && searchStepNumber < searchSequenceLength);
+  const buried = visibleProcessCard?.outcome === "buried";
+  const noWeaponFound = buried && searchStepNumber === searchSequenceLength &&
+    resolutionSteps.some((step) => step.id === "room-effect-drawUntilWeapon-no-weapon");
+  const cardDeck = visibleProcessCard?.deckKind ?? discovery.kind;
   const shouldShowVisibleDiscoveryDetail = Boolean(
     displayedDiscoveryDetail &&
       !isPossessionCardReveal &&
@@ -220,6 +231,9 @@ export function BetrayalLatestDiscoverySurface({
       data-allows-inventory-roll-modifiers={canModifyRoll ? "true" : "false"}
       data-backdrop-dismiss={canDismissByBackdrop ? "enabled" : "disabled"}
       onClick={canDismissByBackdrop ? onDismiss : undefined}
+      data-reveal-placement={soloCard ? "card" : "center"}
+      data-card-deck={cardDeck}
+      data-outcome={visibleProcessCard?.outcome}
       className="pointer-events-auto absolute inset-0 z-[120] flex cursor-default items-center justify-center bg-[rgba(3,7,6,0.76)] px-4 py-16"
     >
       {panelVisual ? null : (
@@ -265,6 +279,13 @@ export function BetrayalLatestDiscoverySurface({
           {displayedKindLabel} {displayedTitle} {displaySummary}{" "}
           {displayedDiscoveryDetail}
         </span>
+        {soloCard && (
+          <div className="discovery-caption" aria-live="polite">
+            {noWeaponFound ? t("study.noWeapon") : visibleProcessCard
+              ? <>{t("study.searching")} · {searchStepNumber}<span className="ms-[1em]">{buried ? t("study.toBottom") : displayedKindLabel}</span></>
+              : displayedKindLabel}
+          </div>
+        )}
         {shouldShowVisibleDiscoveryDetail ? (
           <div
             data-testid="betrayal-discovery-visible-detail"
@@ -325,12 +346,17 @@ export function BetrayalLatestDiscoverySurface({
           >
             {shouldRenderCardFace ? (
               <div
-                className={`relative shrink-0 transition-opacity duration-100 ${
+                data-testid="betrayal-discovery-card-bounds"
+                className={`pointer-events-auto relative shrink-0 transition-opacity duration-100 ${
                   isPossessionGainTransitionActive ? "opacity-0" : "opacity-100"
                 } w-[300px]`}
               >
                 {panelVisual ? (
-                  <DiscoveryAtlasFrame
+                  <DiscoveryCard
+                    presentationId={presentationId}
+                    step={searchStepNumber}
+                    onBuried={browsing && buried && onSeekSearch
+                      ? () => onSeekSearch(searchStepNumber) : undefined}
                     visual={panelVisual}
                     locale={effectiveLocale}
                     alt={displayedTitle}
@@ -388,7 +414,12 @@ export function BetrayalLatestDiscoverySurface({
             testId="betrayal-discovery-card-external-action-dock"
             className="pointer-events-none relative mt-3 border-t-0 bg-transparent"
           >
-            {hasPendingEventRollStart ? (
+            {browsing ? (
+              <button className="pointer-events-auto" type="button" data-testid="betrayal-search-skip"
+                disabled={!onSeekSearch} onClick={() => onSeekSearch?.(searchSequenceLength - 1)}>
+                {t("study.skipSearch")}
+              </button>
+            ) : hasPendingEventRollStart ? (
               <button
                 type="button"
                 data-testid="betrayal-event-roll-start"

@@ -892,6 +892,7 @@ test.describe("山屋惊魂日志与撤回截图验收", () => {
     expect(afterAllocationCore.currentExplorer.traits.sanity).toBe(3);
 
     await closeDiscoveryPanel(page);
+    await page.getByTestId("betrayal-vitals").click();
     await expect(page.getByTestId("betrayal-current-traits")).toBeVisible();
     await expect(page.getByTestId("betrayal-current-trait-track-knowledge")).toHaveAttribute(
       "data-trait-track-value",

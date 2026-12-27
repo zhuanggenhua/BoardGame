@@ -1,6 +1,5 @@
 import React from "react";
 import {
-  DamageFlash,
   HitStopContainer,
   ShakeContainer,
   useImpactFeedback,
@@ -8,13 +7,7 @@ import {
 import type { BetrayalTraitKey } from "./game";
 import { BetrayalScreenFeedback } from "./screenFeedback";
 import {
-  BETRAYAL_ATTACK_IMPACT_COMPLETE_MS,
   BETRAYAL_ATTACK_IMPACT_FLASH_RESET_MS,
-  BETRAYAL_ATTACK_IMPACT_PULSE_COLOR,
-  BETRAYAL_ATTACK_IMPACT_PULSE_DURATION_MS,
-  BETRAYAL_ATTACK_IMPACT_SLASH_ACTIVE_MS,
-  BETRAYAL_ATTACK_IMPACT_SLASH_COLOR,
-  BETRAYAL_ATTACK_IMPACT_SLASH_DURATION_MS,
   type BetrayalAttackImpactState,
 } from "./attackImpactPresentation";
 
@@ -46,7 +39,7 @@ export function BetrayalAttackImpactSurface({
   const impactFeedback = useImpactFeedback(undefined, {
     flashResetDelay: BETRAYAL_ATTACK_IMPACT_FLASH_RESET_MS,
   });
-  const { trigger, shake, hitStop, flash } = impactFeedback;
+  const { trigger, shake, hitStop } = impactFeedback;
   const primaryTrait =
     impact.losses[0]?.trait ??
     (impact.damageKind === "mental" ? "sanity" : "might");
@@ -94,31 +87,6 @@ export function BetrayalAttackImpactSurface({
           {children}
         </HitStopContainer>
       </ShakeContainer>
-      <span
-        data-testid={`betrayal-attack-impact-flash-${surface}-${impact.playerId}`}
-        data-attack-impact-flash="true"
-        className="betrayal-attack-impact-flash"
-      >
-        <span
-          data-testid={`betrayal-attack-impact-slash-${surface}-${impact.playerId}`}
-          data-attack-impact-slash="true"
-          className="betrayal-attack-impact-slash"
-        >
-          <DamageFlash
-            active={flash.isActive}
-            damage={damageAmount}
-            intensity={damageAmount >= 3 ? "strong" : "normal"}
-            showNumber={false}
-            slashColor={BETRAYAL_ATTACK_IMPACT_SLASH_COLOR}
-            pulseColor={BETRAYAL_ATTACK_IMPACT_PULSE_COLOR}
-            slashDurationMs={BETRAYAL_ATTACK_IMPACT_SLASH_DURATION_MS}
-            slashActiveMs={BETRAYAL_ATTACK_IMPACT_SLASH_ACTIVE_MS}
-            pulseDurationMs={BETRAYAL_ATTACK_IMPACT_PULSE_DURATION_MS}
-            pulseActiveMs={BETRAYAL_ATTACK_IMPACT_PULSE_DURATION_MS}
-            completeMs={BETRAYAL_ATTACK_IMPACT_COMPLETE_MS}
-          />
-        </span>
-      </span>
       <FloatingRoot>
       <span
         data-testid={`betrayal-attack-impact-floating-${surface}-${impact.playerId}`}

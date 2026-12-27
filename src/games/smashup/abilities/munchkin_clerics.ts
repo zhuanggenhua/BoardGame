@@ -1,4 +1,4 @@
-import { registerAbility, type AbilityContext, type AbilityResult } from '../domain/abilityRegistry';
+import { registerSimpleAbility, type AbilityContext, type AbilityResult } from '../domain/abilityRegistry';
 import {
     addTempPower,
     buildBaseTargetOptions,
@@ -16,7 +16,7 @@ import { getBaseDef, getCardDef } from '../data/cards';
 import { isMunchkinUndeadMonster } from '../data/factions/munchkin';
 import { SU_EVENTS, type CardInstance, type SmashUpCore, type SmashUpEvent } from '../domain/types';
 import { createSimpleChoice, queueInteraction } from '../../../engine/systems/InteractionSystem';
-import { registerInteractionHandler } from '../domain/abilityInteractionHandlers';
+import { registerAbilityRuntimePrompt } from '../domain/abilityRuntime';
 import type { MatchState } from '../../../engine/types';
 
 const CARDINAL = 'munchkin_clerics_cardinal';
@@ -651,15 +651,15 @@ function hotelOfHolinessAfterScoring(ctx: BaseAbilityContext): BaseAbilityResult
 }
 
 export function registerMunchkinClericsAbilities(): void {
-    registerAbility(CARDINAL, 'talent', { execute: cardinalTalent, validateUse: cardinalValidateUse });
-    registerAbility(DEEP_FRIAR, 'special', { execute: deepFriarSpecial, validateUse: deepFriarValidateUse });
-    registerAbility(TURNER, 'onPlay', turnerOnPlay);
-    registerAbility(HOLY_ROLLER, 'onPlay', holyRollerOnPlay);
-    registerAbility(COLLECTION_PLATE, 'onPlay', collectionPlateOnPlay);
-    registerAbility(GOOD_HABITS, 'onPlay', goodHabitsOnPlay);
-    registerAbility(JOIN_THE_CLUB, 'onPlay', joinTheClubOnPlay);
-    registerAbility(REMOVE_CURSE, 'onPlay', removeCurseOnPlay);
-    registerAbility(WORD_OF_RECALL, 'onPlay', wordOfRecallOnPlay);
+    registerSimpleAbility(CARDINAL, 'talent', { execute: cardinalTalent, validateUse: cardinalValidateUse });
+    registerSimpleAbility(DEEP_FRIAR, 'special', { execute: deepFriarSpecial, validateUse: deepFriarValidateUse });
+    registerSimpleAbility(TURNER, 'onPlay', turnerOnPlay);
+    registerSimpleAbility(HOLY_ROLLER, 'onPlay', holyRollerOnPlay);
+    registerSimpleAbility(COLLECTION_PLATE, 'onPlay', collectionPlateOnPlay);
+    registerSimpleAbility(GOOD_HABITS, 'onPlay', goodHabitsOnPlay);
+    registerSimpleAbility(JOIN_THE_CLUB, 'onPlay', joinTheClubOnPlay);
+    registerSimpleAbility(REMOVE_CURSE, 'onPlay', removeCurseOnPlay);
+    registerSimpleAbility(WORD_OF_RECALL, 'onPlay', wordOfRecallOnPlay);
 
     registerBaseAbility(BASE_HOTEL_OF_HOLINESS, 'afterScoring', hotelOfHolinessAfterScoring, {
         mandatory: true,
@@ -682,7 +682,7 @@ export function registerMunchkinClericsAbilities(): void {
 }
 
 export function registerMunchkinClericsInteractionHandlers(): void {
-    registerInteractionHandler(DEEP_FRIAR_MINION_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(DEEP_FRIAR_MINION_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as DeepFriarInteractionData | undefined;
         if (!data?.sourceMinionUid || data.sourceBaseIndex === undefined || (value as { skip?: boolean } | undefined)?.skip) {
             return { state, events: [] };
@@ -732,9 +732,9 @@ export function registerMunchkinClericsInteractionHandlers(): void {
             }),
             events: [],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(DEEP_FRIAR_BASE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(DEEP_FRIAR_BASE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as DeepFriarInteractionData & {
             targetMinionUid?: string;
             targetMinionDefId?: string;
@@ -768,9 +768,9 @@ export function registerMunchkinClericsInteractionHandlers(): void {
                 sourceBaseIndex: data.sourceBaseIndex,
             }),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(TURNER_MODE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(TURNER_MODE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as TurnerInteractionData | undefined;
         const mode = (value as TurnerModeChoice | undefined)?.mode;
         if (!data?.sourceMinionUid || data.sourceBaseIndex === undefined || !mode) return { state, events: [] };
@@ -815,9 +815,9 @@ export function registerMunchkinClericsInteractionHandlers(): void {
             }),
             events: [],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(TURNER_MONSTER_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(TURNER_MONSTER_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as TurnerInteractionData | undefined;
         const choice = value as { monsterUid?: string; baseIndex?: number } | undefined;
         if (!data?.sourceMinionUid || data.sourceBaseIndex === undefined || !choice?.monsterUid || choice.baseIndex === undefined) {
@@ -846,9 +846,9 @@ export function registerMunchkinClericsInteractionHandlers(): void {
                 timestamp,
             } as SmashUpEvent],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(HOLY_ROLLER_MODE_SOURCE_ID, (state, playerId, value, _interactionData, random, timestamp) => {
+    registerAbilityRuntimePrompt(HOLY_ROLLER_MODE_SOURCE_ID, (state, playerId, value, _interactionData, random, timestamp) => {
         const choice = value as HolyRollerModeChoice | undefined;
         if (!choice?.shuffle) return { state, events: [] };
         const discard = state.core.players[playerId]?.discard ?? [];
@@ -858,9 +858,9 @@ export function registerMunchkinClericsInteractionHandlers(): void {
             state,
             events: [shuffleDiscardCardIntoDeck(state.core, playerId, selected, random, HOLY_ROLLER, timestamp)],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(REMOVE_CURSE_ACTION_SOURCE_ID, (state, playerId, value, _interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(REMOVE_CURSE_ACTION_SOURCE_ID, (state, playerId, value, _interactionData, _random, timestamp) => {
         const choice = value as AttachedActionChoice | undefined;
         if (!choice?.cardUid || !choice.defId || choice.baseIndex === undefined) return { state, events: [] };
         const location = findLiveOngoingCardLocation(state.core, choice.cardUid);
@@ -882,9 +882,9 @@ export function registerMunchkinClericsInteractionHandlers(): void {
                 sourceBaseIndex: choice.baseIndex,
             }),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(WORD_OF_RECALL_ACTION_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(WORD_OF_RECALL_ACTION_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const choice = value as WordOfRecallCardChoice | undefined;
         if (!choice || choice.skip || !choice.cardUid || !choice.defId || !choice.ownerId) return { state, events: [] };
         const sourcePlayer = state.core.players[choice.ownerId];
@@ -911,9 +911,9 @@ export function registerMunchkinClericsInteractionHandlers(): void {
                 }),
             ],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(BIN_AND_GONE_MINION_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(BIN_AND_GONE_MINION_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const choice = value as {
             minionUid?: string;
             targetMinionUid?: string;
@@ -961,9 +961,9 @@ export function registerMunchkinClericsInteractionHandlers(): void {
                 sourceBaseIndex: data.sourceBaseIndex,
             }),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(HOTEL_OF_HOLINESS_MINION_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(HOTEL_OF_HOLINESS_MINION_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const choice = value as { minionUid?: string; minionDefId?: string } | undefined;
         const data = interactionData as HotelInteractionData | undefined;
         if (
@@ -1000,5 +1000,5 @@ export function registerMunchkinClericsInteractionHandlers(): void {
                 timestamp,
             } as SmashUpEvent],
         };
-    });
+    }, 'faction');
 }

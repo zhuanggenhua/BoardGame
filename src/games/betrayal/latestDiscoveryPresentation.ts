@@ -1171,18 +1171,24 @@ export function resolveBetrayalLatestDiscoveryPanelPresentation(options: {
       if (core.pendingEventRollResolution.requiresAcknowledgement === false) {
         return t("board.roll.backToBoard");
       }
-      return eventRollConfirmation.viewerHasAcknowledged
-        ? t("board.discovery.confirmedWithProgress", {
-            confirmed: eventRollConfirmation.confirmedCount,
-            total: eventRollConfirmation.totalCount,
-          })
-        : t("board.discovery.confirmWithProgress", {
-            confirmed: eventRollConfirmation.confirmedCount,
-            total: eventRollConfirmation.totalCount,
-          });
+      if (eventRollConfirmation.totalCount <= 1) {
+        return eventRollConfirmation.canViewerAcknowledge ? eventRollAdvanceLabel : t("study.watching");
+      }
+      return t(eventRollConfirmation.viewerHasAcknowledged
+        ? "board.discovery.confirmedWithProgress" : "board.discovery.confirmWithProgress", {
+          confirmed: eventRollConfirmation.confirmedCount, total: eventRollConfirmation.totalCount,
+      });
     }
-    if (isStandaloneItemGain || !pendingCardResolution) {
+    if (!pendingCardResolution) {
       return t("board.roll.backToBoard");
+    }
+    if (cardResolutionTotalCount === 1 && !canAdvanceSearch) {
+      if (!canCurrentViewerAcknowledgeCardResolution) return t("study.watching");
+      if (visibleProcessCard) return visibleProcessCard.outcome === "gained"
+        ? t("study.collect", { name: visibleProcessCard.cardName })
+        : t("board.roll.backToBoard");
+      if (isStandaloneItemGain && pendingPossessionCard) return t("study.collect", { name: pendingPossessionCard.name });
+      return t(pendingPossessionCard ? "study.accept" : "board.roll.backToBoard");
     }
     if (
       !viewerHasAcknowledgedCardResolution &&
@@ -1274,15 +1280,16 @@ export function resolveBetrayalLatestDiscoveryPanelPresentation(options: {
     continueButton: {
       label: continueLabel,
       disabled: Boolean(
-        (core.pendingEventRollResolution &&
-          ((eventRollRequiresAcknowledgement &&
-            !eventRollConfirmation.canViewerAcknowledge) ||
-            !isRecentRollReadable)) ||
+        (shouldShowRoll && !isRecentRollReadable) ||
+          (core.pendingEventRollResolution &&
+            ((eventRollRequiresAcknowledgement &&
+              !eventRollConfirmation.canViewerAcknowledge) ||
+              !isRecentRollReadable)) ||
           (pendingCardResolution &&
             !canAdvanceSearch &&
             !canCurrentViewerAcknowledgeCardResolution),
       ),
-      eventRollReadable: hasEventResultContext ? isRecentRollReadable : undefined,
+      eventRollReadable: hasEventResultContext || shouldShowRoll ? isRecentRollReadable : undefined,
       pendingCardResolutionId: pendingCardResolution?.id ?? undefined,
       pendingCardResolutionStep:
         pendingCardResolution && !isSearchFinalAcknowledgement

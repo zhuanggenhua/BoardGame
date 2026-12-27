@@ -11,10 +11,21 @@ export interface RoomEntitySlot {
  */
 export const GIRL_ROOM_SLOT = 'token:mummy-girl';
 
-export function resolveRoomEntitySlots(entityIds: readonly string[], hasGirlToken = false): ReadonlyMap<string, RoomEntitySlot> {
+export function resolveRoomEntitySlots(entityIds: readonly string[], hasGirlToken = false,
+    room?: {visualId?: string; orientationTurns: number}): ReadonlyMap<string, RoomEntitySlot> {
     const ids = [...new Set(entityIds)].sort((left, right) => left.localeCompare(right, undefined, { numeric: true }));
     if (hasGirlToken && ids.length >= 3) ids.push(GIRL_ROOM_SLOT);
     if (!ids.length) return new Map();
+    // Line up along the walkable planks. Rotate hit targets together with the figures.
+    if (room && (room.visualId === 'chasm' || room.visualId === 'collapsedRoom') && ids.length <= 4) {
+        const horizontal = (room.orientationTurns % 2 === 0) === (room.visualId === 'collapsedRoom');
+        const size = Math.min(66, Math.floor(ROOM_TILE_SIZE / ids.length) - 3);
+        const center = (ROOM_TILE_SIZE - size) / 2;
+        return new Map(ids.map((id, index) => {
+            const along = center + (index - (ids.length - 1) / 2) * (size + 3);
+            return [id, {x: horizontal ? along : center, y: horizontal ? center : along, size}];
+        }));
+    }
     const columns = Math.min(3, Math.ceil(Math.sqrt(ids.length)));
     const rows = Math.ceil(ids.length / columns);
     const gap = 5;

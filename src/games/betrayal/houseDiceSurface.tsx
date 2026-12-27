@@ -1,4 +1,6 @@
 import React from "react";
+import { ThrowingTray } from "./manor/ThrowingTray";
+import "./manor/encounter.css";
 
 import type { DiceBoxStyleProfile } from "../../lib/dice-box-threejs/engine";
 import { playSound } from "../../lib/audio/useGameAudio";
@@ -32,6 +34,7 @@ import {
   BETRAYAL_REROLL_TARGET_SELECTED_STROKE_WIDTH,
   BETRAYAL_REROLL_VISUAL_CONTRACT,
   createBetrayalHouseDiceSkin,
+  getHouseThrowProfile,
   getBetrayalRerollTargetHitSize,
   getBetrayalRerollTargetOutlineGeometry,
   getBetrayalRerollTargetOutlineSize,
@@ -76,6 +79,11 @@ export function BetrayalHouseDice3DGroup({
   onDiceSettledChange,
 }: BetrayalHouseDice3DGroupProps) {
   const rollDice = roll.dice;
+  const reroll = roll.lastRabbitFootRerollDieIndex != null;
+  const trayProfile = React.useMemo(
+    () => getHouseThrowProfile(rollDice.length, reroll, styleProfile),
+    [rollDice.length, reroll, styleProfile],
+  );
   const diceSignature = rollDice.join(",");
   const diceInputs = React.useMemo(
     () =>
@@ -146,6 +154,7 @@ export function BetrayalHouseDice3DGroup({
       rollMotionId,
     ],
   );
+
   const [hasPhysicsState, setHasPhysicsState] = React.useState(false);
   const [physicsStates, setPhysicsStates] = React.useState<DicePhysicsState[]>(
     [],
@@ -271,6 +280,7 @@ export function BetrayalHouseDice3DGroup({
 
   return (
     <div
+      data-dice-view="overhead"
       data-testid="betrayal-house-dice-3d-group"
       data-render-mode="betrayal-house-dice-box-visible"
       data-dice-tray-style="transparent-virtual"
@@ -326,10 +336,11 @@ export function BetrayalHouseDice3DGroup({
           boxShadow: "none",
         }}
       />
+      <ThrowingTray />
       <DiceBoxPhysicsSource
         dice={diceInputs}
         motion={diceMotion}
-        styleProfile={styleProfile}
+        styleProfile={trayProfile}
         dieSkins={dieSkins}
         requireDieSkins
         highlightedDice={highlightedRerollDice}

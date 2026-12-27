@@ -67,6 +67,7 @@ vi.mock('react-i18next', () => ({
     useTranslation: () => ({ t: (key: string) => key }),
 }));
 
+import { resolveRoomCanvasLayout } from '../roomMapModel';
 import { BetrayalRoomViewport } from '../threeRoomViewportSurface';
 import { useSceneCombatMotion } from '../useSceneCombatMotion';
 
@@ -76,6 +77,7 @@ function CombatViewportHarness({ entries }: { entries: EventStreamEntry[] }) {
     return (
         <div data-testid="combat-harness-state" data-active-motion={combatMotion ? `${combatMotion.id}:${combatMotion.kind}` : 'none'}>
             <BetrayalRoomViewport
+                manor={{ rooms: [], floor: 'ground', layout: resolveRoomCanvasLayout([]), neighbours: new Map(), passengers: [], stairs: new Map(), reduced: false }}
                 sprites={[]}
                 figures={new Map()}
                 paths={[]}
@@ -88,7 +90,7 @@ function CombatViewportHarness({ entries }: { entries: EventStreamEntry[] }) {
                 focusPoint={null}
                 onPresentationReadyChange={setViewportReady}
                 ariaLabel="map"
-            />
+            >{null}</BetrayalRoomViewport>
         </div>
     );
 }

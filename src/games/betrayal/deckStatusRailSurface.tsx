@@ -1,4 +1,3 @@
-import React from "react";
 import { useTranslation } from "react-i18next";
 
 import { OptimizedImage } from "../../components/common/media/OptimizedImage";
@@ -232,43 +231,42 @@ export function BetrayalDeckStatusRailSurface({
         </div>
       </div>
 
-      <div className="mt-5 flex items-center gap-2">
-        <div className="h-px flex-1 bg-[linear-gradient(90deg,transparent,rgba(196,162,101,0.24))]" />
-        <div className="text-[11px] uppercase tracking-[0.24em] text-[#c4a265]">
+      <details className="manor-discard" data-testid="betrayal-discard">
+        <summary>
           {t("board.sections.discard")}
-        </div>
-        <div className="h-px flex-1 bg-[linear-gradient(90deg,rgba(196,162,101,0.24),transparent)]" />
-      </div>
-      <ResourceTraySkeleton
-        items={discardItems}
-        canInteract={false}
-        layout="column"
-        className="mt-3 grid grid-cols-3 gap-2.5"
-        renderItem={(item) => (
-          <div className="relative pt-1 text-center">
-            <span className="pointer-events-none absolute left-1/2 top-[8px] h-[94px] w-[70%] -translate-x-1/2 translate-x-[2px] bg-[rgba(16,13,11,0.12)]" />
-            <div
-              className="relative overflow-hidden bg-[rgba(31,23,18,0.28)] shadow-[0_4px_12px_rgba(0,0,0,0.08)]"
-              title={
-                item.count > 0
-                  ? t("board.decks.faceUp")
-                  : t("board.decks.emptySlot")
-              }
-            >
-              <OptimizedImage
-                src={item.asset}
-                locale={locale}
-                alt={item.label}
-                className={`h-[96px] w-full object-cover ${item.count === 0 ? "grayscale opacity-22" : "opacity-38"}`}
-                draggable={false}
-              />
+          <span>{discardItems.reduce((sum, pile) => sum + pile.count, 0)}</span>
+        </summary>
+        <ResourceTraySkeleton
+          items={discardItems}
+          canInteract={false}
+          layout="column"
+          className="mt-3 grid grid-cols-3 gap-2.5"
+          renderItem={(item) => (
+            <div className="relative pt-1 text-center">
+              <span className="pointer-events-none absolute left-1/2 top-[8px] h-[94px] w-[70%] -translate-x-1/2 translate-x-[2px] bg-[rgba(16,13,11,0.12)]" />
+              <div
+                className="relative overflow-hidden bg-[rgba(31,23,18,0.28)] shadow-[0_4px_12px_rgba(0,0,0,0.08)]"
+                title={
+                  item.count > 0
+                    ? t("board.decks.faceUp")
+                    : t("board.decks.emptySlot")
+                }
+              >
+                <OptimizedImage
+                  src={item.asset}
+                  locale={locale}
+                  alt={item.label}
+                  className={`h-[96px] w-full object-cover ${item.count === 0 ? "grayscale opacity-22" : "opacity-38"}`}
+                  draggable={false}
+                />
+              </div>
+              <div className="mt-1 text-[10px] text-[#c5b693]">
+                {item.count}
+              </div>
             </div>
-            <div className="mt-1 text-[10px] text-[#c5b693]">
-              {item.count}
-            </div>
-          </div>
-        )}
-      />
+          )}
+        />
+      </details>
     </article>
   );
 }

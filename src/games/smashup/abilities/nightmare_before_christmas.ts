@@ -10,6 +10,8 @@ import {
     revealDeckTop,
     buildStandardDrawEvents,
     buildValidatedCardToDeckBottomEvents,
+    addPowerCounter,
+    buildValidatedMoveEvents,
     buildValidatedReturnEvents,
     grantContextualExtraAction,
     grantContextualExtraMinion,
@@ -17,11 +19,11 @@ import {
     revealHand,
 } from '../domain/abilityHelpers';
 import { createEffectProgram } from '../domain/abilityRuntime';
-import { registerInteractionHandler } from '../domain/abilityInteractionHandlers';
+import { registerAbilityRuntimePrompt } from '../domain/abilityRuntime';
 import { registerBaseAbility } from '../domain/baseAbilities';
 import type { BaseAbilityContext } from '../domain/baseAbilities';
 import { getCardDef } from '../data/cards';
-import { buildValidatedOngoingDetachEvents } from '../domain/ongoingDetach';
+import { buildOngoingDetachedEvent, buildValidatedOngoingDetachEvents } from '../domain/ongoingDetach';
 import { getEffectivePower } from '../domain/ongoingModifiers';
 import {
     registerBaseVpModifier,
@@ -32,7 +34,7 @@ import {
     isPlayerHandAdditionRestricted,
 } from '../domain/ongoingEffects';
 import type { RestrictionCheckContext, TriggerContext, TriggerResult } from '../domain/ongoingEffects';
-import type { CardInstance, CardToDeckBottomEvent, CardsDrawnEvent, DeckReorderedEvent, OngoingDetachedEvent, OngoingAttachedEvent, SmashUpCore, SmashUpEvent } from '../domain/types';
+import type { CardInstance, CardToDeckBottomEvent, CardsDrawnEvent, DeckReorderedEvent, OngoingAttachedEvent, SmashUpCore, SmashUpEvent } from '../domain/types';
 import { SU_EVENTS } from '../domain/types';
 import {
     collectCharacterModifiers,
@@ -94,6 +96,7 @@ type NightmareCardChoice = {
 type NightmareDeckCardChoice = { cardUid?: string; defId?: string };
 
 type NightmareModifierChoice = {
+    minionDefId?: string;
     cardUid?: string;
     defId?: string;
     ownerId?: PlayerId;
@@ -310,7 +313,9 @@ function queueHalloweenTownFolksOrderPrompt(params: {
     if (params.cardUids.length <= 1) return undefined;
     const options = buildNightmareDeckCardOptions(params.state.core, params.playerId, params.cardUids);
     if (options.length <= 1) return undefined;
-    const sourceId = `${HALLOWEEN_TOWN_FOLKS}_order_${params.side}`;
+    const sourceId = params.side === 'top'
+        ? 'nightmare_before_christmas_halloween_town_folks_order_top'
+        : 'nightmare_before_christmas_halloween_town_folks_order_bottom';
     const interaction = createSimpleChoice(
         `${sourceId}_${params.playerId}_${params.now}`,
         params.playerId,
@@ -531,7 +536,7 @@ function jackOnCharacterModifierPlayed(ctx: TriggerContext): SmashUpEvent[] | Tr
             base.minions.map(minion => ({
                 id: `counter-${baseIndex}-${minion.uid}`,
                 label: `${cardLabel(minion.defId)} @ ${cardLabel(base.defId)}`,
-                value: { mode: 'counter' as const, baseIndex, targetMinionUid: minion.uid, targetMinionDefId: minion.defId },
+                value: { mode: 'counter' as const, baseIndex, minionDefId: minion.defId, targetMinionUid: minion.uid, targetMinionDefId: minion.defId },
                 displayMode: 'card' as const,
             })));
         return queueNightmarePrompt(
@@ -552,21 +557,13 @@ function jackOnCharacterModifierPlayed(ctx: TriggerContext): SmashUpEvent[] | Tr
     if (!target) {
         return buildStandardDrawEvents(ctx.state, ctx.sourceControllerId, 1, ctx.random, ctx.now);
     }
-    return [{
-        type: SU_EVENTS.POWER_COUNTER_ADDED,
-        payload: {
-            minionUid: target.uid,
-            baseIndex: ctx.sourceBaseIndex,
-            amount: 1,
-            reason: JACK,
-            sourcePlayerId: ctx.sourceControllerId,
-            sourceCardUid: ctx.sourceCardUid,
-            sourceDefId: JACK,
-            sourceControllerId: ctx.sourceControllerId,
-            sourceBaseIndex: ctx.sourceBaseIndex,
-        },
-        timestamp: ctx.now,
-    } as SmashUpEvent];
+    return [addPowerCounter(target.uid, ctx.sourceBaseIndex, 1, JACK, ctx.now, {
+        sourcePlayerId: ctx.sourceControllerId,
+        sourceCardUid: ctx.sourceCardUid,
+        sourceDefId: JACK,
+        sourceControllerId: ctx.sourceControllerId,
+        sourceBaseIndex: ctx.sourceBaseIndex,
+    })];
 }
 
 function drFinkelsteinTalent(ctx: AbilityContext): AbilityResult {
@@ -721,7 +718,6 @@ function christmasWillBeOurs(ctx: AbilityContext): AbilityResult {
     if (!ctx.matchState) return { events: [] };
     const otherPlayerIds = Object.keys(ctx.state.players).filter(playerId => playerId !== ctx.playerId);
     if (otherPlayerIds.length === 0) return { events: [] };
-    if (otherPlayerIds.length === 1) return { events: revealChristmasHand(ctx.state, ctx.playerId, otherPlayerIds[0], ctx.now) };
     return queueNightmarePrompt(
         ctx,
         `${CHRISTMAS_WILL_BE_OURS}_choose_player`,
@@ -750,21 +746,18 @@ function ghostlyPresents(ctx: AbilityContext): AbilityResult {
     if (!target || target.controller !== ctx.playerId) return { events: [] };
     return {
         events: [
-            {
-                type: SU_EVENTS.ONGOING_DETACHED,
-                payload: {
-                    cardUid: ctx.cardUid,
-                    defId: ctx.defId,
-                    ownerId: ctx.playerId,
-                    reason: GHOSTLY_PRESENTS,
-                    sourcePlayerId: ctx.playerId,
-                    sourceCardUid: ctx.cardUid,
-                    sourceDefId: ctx.defId,
-                    sourceControllerId: ctx.playerId,
-                    sourceBaseIndex: ctx.baseIndex,
-                },
-                timestamp: ctx.now,
-            } as OngoingDetachedEvent,
+            buildOngoingDetachedEvent({
+                cardUid: ctx.cardUid,
+                defId: ctx.defId,
+                ownerId: ctx.playerId,
+                reason: GHOSTLY_PRESENTS,
+                sourcePlayerId: ctx.playerId,
+                sourceCardUid: ctx.cardUid,
+                sourceDefId: ctx.defId,
+                sourceControllerId: ctx.playerId,
+                sourceBaseIndex: ctx.baseIndex,
+                now: ctx.now,
+            }),
             grantContextualExtraMinion(ctx, GHOSTLY_PRESENTS, undefined, { powerMax: 3 }),
         ],
     };
@@ -978,11 +971,11 @@ export function registerNightmareBeforeChristmasAbilities(): void {
     registerRestriction(JACK_O_LANTERN, 'hand_add', jackOTheBoxHandRestriction, { global: true });
     registerDrawPhaseBonus(JACK_O_LANTERN, jackOTheBoxDrawBonus);
 
-    registerInteractionHandler(`${CHRISTMAS_WILL_BE_OURS}_choose_player`, (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(`${CHRISTMAS_WILL_BE_OURS}_choose_player`, (state, playerId, value, _data, _random, timestamp) => {
         const targetPlayerId = (value as { targetPlayerId?: PlayerId } | undefined)?.targetPlayerId;
         return { state, events: targetPlayerId === undefined ? [] : revealChristmasHand(state.core, playerId, targetPlayerId, timestamp) };
-    });
-    registerInteractionHandler(`${HALLOWEEN_TOWN_FOLKS}_draw`, (state, playerId, value, data, _random, timestamp) => {
+    }, 'faction');
+    registerAbilityRuntimePrompt(`${HALLOWEEN_TOWN_FOLKS}_draw`, (state, playerId, value, data, _random, timestamp) => {
         const selected = value as NightmareDeckCardChoice;
         const continuation = data?.continuationContext as { revealedCardUids?: string[] } | undefined;
         const revealedCardUids = continuation?.revealedCardUids ?? [];
@@ -1007,8 +1000,8 @@ export function registerNightmareBeforeChristmasAbilities(): void {
                 timestamp,
             } as CardsDrawnEvent] : [],
         };
-    });
-    registerInteractionHandler(`${HALLOWEEN_TOWN_FOLKS}_place`, (state, playerId, value, data, _random, timestamp) => {
+    }, 'faction');
+    registerAbilityRuntimePrompt(`${HALLOWEEN_TOWN_FOLKS}_place`, (state, playerId, value, data, _random, timestamp) => {
         const continuation = data?.continuationContext as { revealedCardUids?: string[]; drawnCardUid?: string } | undefined;
         const revealedCardUids = continuation?.revealedCardUids ?? [];
         const remainingCardUids = revealedCardUids.filter(cardUid => cardUid !== continuation?.drawnCardUid);
@@ -1047,8 +1040,8 @@ export function registerNightmareBeforeChristmasAbilities(): void {
             state,
             events: buildHalloweenTownFolksDeckReorderEvent(state.core, playerId, topCardUids, bottomCardUids, continuation?.drawnCardUid, timestamp),
         };
-    });
-    registerInteractionHandler(`${HALLOWEEN_TOWN_FOLKS}_order_top`, (state, playerId, value, data, _random, timestamp) => {
+    }, 'faction');
+    registerAbilityRuntimePrompt(`${HALLOWEEN_TOWN_FOLKS}_order_top`, (state, playerId, value, data, _random, timestamp) => {
         const continuation = data?.continuationContext as { drawnCardUid?: string; topCardUids?: string[]; bottomCardUids?: string[] } | undefined;
         const topCardUids = continuation?.topCardUids ?? [];
         const bottomCardUids = continuation?.bottomCardUids ?? [];
@@ -1068,8 +1061,8 @@ export function registerNightmareBeforeChristmasAbilities(): void {
             state,
             events: buildHalloweenTownFolksDeckReorderEvent(state.core, playerId, orderedTopCardUids, bottomCardUids, continuation?.drawnCardUid, timestamp),
         };
-    });
-    registerInteractionHandler(`${HALLOWEEN_TOWN_FOLKS}_order_bottom`, (state, playerId, value, data, _random, timestamp) => {
+    }, 'faction');
+    registerAbilityRuntimePrompt(`${HALLOWEEN_TOWN_FOLKS}_order_bottom`, (state, playerId, value, data, _random, timestamp) => {
         const continuation = data?.continuationContext as { drawnCardUid?: string; topCardUids?: string[]; bottomCardUids?: string[] } | undefined;
         const topCardUids = continuation?.topCardUids ?? [];
         const bottomCardUids = continuation?.bottomCardUids ?? [];
@@ -1078,8 +1071,8 @@ export function registerNightmareBeforeChristmasAbilities(): void {
             state,
             events: buildHalloweenTownFolksDeckReorderEvent(state.core, playerId, topCardUids, orderedBottomCardUids, continuation?.drawnCardUid, timestamp),
         };
-    });
-    registerInteractionHandler(`${JACK}_recover`, (state, playerId, value, _data, _random, timestamp) => {
+    }, 'faction');
+    registerAbilityRuntimePrompt(`${JACK}_recover`, (state, playerId, value, _data, _random, timestamp) => {
         const selected = value as NightmareCardChoice;
         const card = selected.cardUid && selected.defId
             ? state.core.players[playerId]?.discard.find(candidate =>
@@ -1093,9 +1086,9 @@ export function registerNightmareBeforeChristmasAbilities(): void {
                 ? [recoverCardsFromDiscard(playerId, [card.uid], JACK, timestamp)]
                 : [],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(`${JACK}_trigger`, (state, playerId, value, data, random, timestamp) => {
+    registerAbilityRuntimePrompt(`${JACK}_trigger`, (state, playerId, value, data, random, timestamp) => {
         const selected = value as NightmareModifierChoice;
         const continuation = data?.continuationContext as { sourceCardUid?: string; sourceBaseIndex?: number } | undefined;
         if (selected.mode === 'draw') {
@@ -1110,26 +1103,18 @@ export function registerNightmareBeforeChristmasAbilities(): void {
         return {
             state,
             events: target && selected.baseIndex !== undefined
-                ? [{
-                    type: SU_EVENTS.POWER_COUNTER_ADDED,
-                    payload: {
-                        minionUid: target.uid,
-                        baseIndex: selected.baseIndex,
-                        amount: 1,
-                        reason: JACK,
-                        sourcePlayerId: playerId,
-                        sourceCardUid: continuation?.sourceCardUid,
-                        sourceDefId: JACK,
-                        sourceControllerId: playerId,
-                        sourceBaseIndex: continuation?.sourceBaseIndex,
-                    },
-                    timestamp,
-                } as SmashUpEvent]
+                ? [addPowerCounter(target.uid, selected.baseIndex, 1, JACK, timestamp, {
+                    sourcePlayerId: playerId,
+                    sourceCardUid: continuation?.sourceCardUid,
+                    sourceDefId: JACK,
+                    sourceControllerId: playerId,
+                    sourceBaseIndex: continuation?.sourceBaseIndex,
+                })]
                 : [],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(`${DR_FINKELSTEIN}_move_modifier`, (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(`${DR_FINKELSTEIN}_move_modifier`, (state, playerId, value, _data, _random, timestamp) => {
         const selected = value as NightmareModifierChoice;
         const modifier = findAttachedModifier(state.core, selected);
         const destination = selected.targetBaseIndex !== undefined && selected.targetMinionUid
@@ -1185,9 +1170,9 @@ export function registerNightmareBeforeChristmasAbilities(): void {
                 } as OngoingAttachedEvent]
                 : [],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(`${SALLY}_play_modifier`, (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(`${SALLY}_play_modifier`, (state, playerId, value, _data, _random, timestamp) => {
         const selected = value as NightmareCardChoice;
         const card = selected.cardUid && selected.defId
             ? state.core.players[playerId]?.hand.find(candidate =>
@@ -1201,9 +1186,9 @@ export function registerNightmareBeforeChristmasAbilities(): void {
                 ? [grantContextualExtraAction({ playerId, now: timestamp, matchState: state }, SALLY, { restrictToCardUid: card.uid })]
                 : [],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(`${LOCK_SHOCK_BARREL}_play_modifier`, (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(`${LOCK_SHOCK_BARREL}_play_modifier`, (state, playerId, value, data, _random, timestamp) => {
         const selected = value as NightmareCardChoice;
         const continuation = data?.continuationContext as { baseIndex?: number } | undefined;
         const card = selected.cardUid && selected.defId
@@ -1222,9 +1207,9 @@ export function registerNightmareBeforeChristmasAbilities(): void {
                 })]
                 : [],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(`${OOGIE_BOOGIE}_move_character`, (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(`${OOGIE_BOOGIE}_move_character`, (state, playerId, value, data, _random, timestamp) => {
         const selected = value as NightmareModifierChoice;
         if (selected.skip) return { state, events: [] };
         const continuation = data?.continuationContext as { sourceCardUid?: string; sourceDefId?: string } | undefined;
@@ -1235,27 +1220,25 @@ export function registerNightmareBeforeChristmasAbilities(): void {
         return {
             state,
             events: target && destination && selected.baseIndex !== undefined && selected.targetBaseIndex !== undefined && selected.targetBaseIndex !== selected.baseIndex
-                ? [{
-                    type: SU_EVENTS.MINION_MOVED,
-                    payload: {
-                        minionUid: target.uid,
-                        minionDefId: target.defId,
-                        fromBaseIndex: selected.baseIndex,
-                        toBaseIndex: selected.targetBaseIndex,
-                        sourcePlayerId: playerId,
-                        sourceCardUid: continuation?.sourceCardUid,
-                        sourceDefId: continuation?.sourceDefId ?? OOGIE_BOOGIE,
-                        sourceControllerId: playerId,
-                        sourceBaseIndex: selected.baseIndex,
-                        reason: OOGIE_BOOGIE,
-                    },
-                    timestamp,
-                } as SmashUpEvent]
+                ? buildValidatedMoveEvents(state, {
+                    minionUid: target.uid,
+                    minionDefId: target.defId,
+                    fromBaseIndex: selected.baseIndex,
+                    toBaseIndex: selected.targetBaseIndex,
+                    sourcePlayerId: playerId,
+                    sourceCardUid: continuation?.sourceCardUid,
+                    sourceDefId: continuation?.sourceDefId ?? OOGIE_BOOGIE,
+                    sourceControllerId: playerId,
+                    sourceBaseIndex: selected.baseIndex,
+                    reason: OOGIE_BOOGIE,
+                    sourceKind: 'action',
+                    now: timestamp,
+                })
                 : [],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(`${WINTER_SURPRISE}_play_modifier`, (state, playerId, value, data, random, timestamp) => {
+    registerAbilityRuntimePrompt(`${WINTER_SURPRISE}_play_modifier`, (state, playerId, value, data, random, timestamp) => {
         const selected = value as NightmareCardChoice;
         const continuation = data?.continuationContext as { sourceCardUid?: string; sourceDefId?: string; sourceBaseIndex?: number } | undefined;
         const card = selected.cardUid && selected.defId
@@ -1281,9 +1264,9 @@ export function registerNightmareBeforeChristmasAbilities(): void {
             ));
         }
         return { state, events };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(`${BASE_HALLOWEEN_TOWN}_modifiers`, (state, playerId, value, data, random, timestamp) => {
+    registerAbilityRuntimePrompt(`${BASE_HALLOWEEN_TOWN}_modifiers`, (state, playerId, value, data, random, timestamp) => {
         const choices = (Array.isArray(value) ? value : value ? [value] : []) as NightmareModifierChoice[];
         const continuation = data?.continuationContext as { baseIndex?: number; playerIds?: PlayerId[]; nextPlayerIndex?: number } | undefined;
         const selected = [...new Set(choices.map(choice => choice.cardUid).filter((cardUid): cardUid is string => Boolean(cardUid)))]
@@ -1332,9 +1315,9 @@ export function registerNightmareBeforeChristmasAbilities(): void {
             ? queueNextHalloweenTownPlayerPrompt(state, continuation.baseIndex, continuation.playerIds, continuation.nextPlayerIndex ?? 0, timestamp)
             : undefined;
         return { state: nextState ?? state, events };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(`${BASE_SPIRAL_HILL}_modifier`, (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(`${BASE_SPIRAL_HILL}_modifier`, (state, playerId, value, data, _random, timestamp) => {
         const selected = value as NightmareCardChoice & NightmareModifierChoice;
         const continuation = data?.continuationContext as { baseIndex?: number; playerIds?: PlayerId[]; nextPlayerIndex?: number } | undefined;
         if (selected.skip) {
@@ -1372,7 +1355,7 @@ export function registerNightmareBeforeChristmasAbilities(): void {
             ? queueNextSpiralHillPlayerPrompt(state, continuation.baseIndex, continuation.playerIds, continuation.nextPlayerIndex ?? 0, timestamp)
             : undefined;
         return { state: nextState ?? state, events };
-    });
+    }, 'faction');
 
     registerAbilityProgram(JACK, 'onPlay', { program: createEffectProgram(jackOnPlay) });
     registerAbilityProgram(DR_FINKELSTEIN, 'talent', { program: createEffectProgram(drFinkelsteinTalent) });

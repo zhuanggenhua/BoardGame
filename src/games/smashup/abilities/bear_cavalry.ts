@@ -430,7 +430,7 @@ const bearCavalryBearNecessitiesPromptProgram = createPromptProgram<BearCavalryP
             id: `target-${index}`,
             label: target.label,
             value: ('owner' in target
-                ? { type: 'minion' as const, uid: target.uid, minionUid: target.uid, defId: target.defId, baseIndex: target.baseIndex, owner: target.owner }
+                ? { type: 'minion' as const, uid: target.uid, minionDefId: target.defId, minionUid: target.uid, defId: target.defId, baseIndex: target.baseIndex, owner: target.owner }
                 : { type: 'action' as const, uid: target.uid, cardUid: target.uid, defId: target.defId, ownerId: target.ownerId, baseIndex: target.baseIndex }) as BearNecessitiesValue,
             displayMode: 'card' as const,
         }));

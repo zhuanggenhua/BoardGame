@@ -1,0 +1,75 @@
+[data-testid="betrayal-scenario-book"] {
+  background: linear-gradient(100deg,#462c1e,#180e0a 47%,#422417 50%,#150c08 53%,#42291d);
+  box-shadow: 0 23px 70px #000b, inset 0 0 0 2px #9a6938, inset 0 0 0 6px #25170e;
+  border-radius: 11px;
+  container-type:size;
+}
+.folio-desk,.folio-motion {
+  position:absolute;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-template-rows:minmax(0,1fr);
+}
+.folio-desk {
+  inset: 13px 14px;
+  font-family:"STSong","Songti SC","SimSun",Georgia,serif;
+  border-radius:6px;
+  box-shadow:0 2px #745036,0 3px #dec392,0 4px #856440,0 6px #c7ab76,0 7px #66412b,0 8px #c5ac80;
+}
+.folio-motion {inset:0;z-index:10;pointer-events:none}
+.folio-mesh {position:absolute;inset:0;perspective-origin:50% 53%;transform-style:preserve-3d}
+.folio-shadow {position:absolute;left:50%;height:100%;transform-origin:left;
+  background:linear-gradient(90deg,#27130588,#1e0c02ba 57%, #26110200);filter:blur(10px)}
+.folio-strip {position:absolute;left:50%;height:100%;transform-origin:left center;transform-style:preserve-3d;will-change:transform}
+.folio-slice {position:absolute;inset:0;overflow:hidden;backface-visibility:hidden;contain:paint;background:#e9d5ad}
+.folio-slice[data-reverse=true] {transform:rotateY(180deg)}
+.folio-slice>div {height:100%}
+.folio-slice::after{content:"";position:absolute;inset:0;background:linear-gradient(#fff5ca44,transparent 29%,#371f060d),rgba(51,22,7,var(--dim));box-shadow:inset 0 0 0 900px rgba(255,255,228,var(--gleam))}
+.folio-paper,.folio-cover{
+  height:100%;box-sizing:border-box;position:relative;
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;
+  padding:clamp(13px,3.4cqh,30px) clamp(19px,3.75cqw,46px) clamp(10px,2.8cqh,24px);
+  color:#412c22;background-color:#e9d5ad;
+  background-image:radial-gradient(ellipse at 48% 40%, #fff4d9b0 10%,transparent 72%),
+    radial-gradient(ellipse at 11% 98%,#80451836,transparent 24%),
+    radial-gradient(ellipse at 83% 11%,#b8883c26,transparent 31%),
+    repeating-linear-gradient(12deg,#78360006 0px,transparent 1px,transparent 4px);
+  box-shadow:inset 0 0 18px #67361050;
+}
+.folio-paper[data-side="0"]{border-radius:6px 0 0 6px;--across:270deg}
+.folio-paper[data-side="1"]{border-radius:0 6px 6px 0;--across:90deg}
+.folio-paper:before,.folio-paper:after{content:"";position:absolute;inset:0;pointer-events:none}
+.folio-paper:before{background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 140 140' width='140' height='140' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='b'%3E%3CfeTurbulence baseFrequency='.57' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath filter='url(%23b)' opacity='.33' d='M0 0h140v140H0z'/%3E%3C/svg%3E");mix-blend-mode:multiply}
+.folio-paper:after{background:linear-gradient(var(--across),#1e100bc4,#52270557 1.8%,#753c101c 5%,#fff4ce48 11%,transparent 24%,transparent 97%,#78502126)}
+.folio-head,.folio-tail{display:flex;align-items:center;color:#855427;gap:12px;font-weight:bold}
+.folio-head{font-size:clamp(12px,1.36cqw,16px);letter-spacing:.11em}
+.folio-head b{font:italic 19px Georgia,serif;letter-spacing:.05em}
+.folio-head span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:80%}
+.folio-head:after,.folio-tail:after,.folio-tail:before{content:"";height:1px;background:#865b3266;flex:1}
+.folio-paper[data-side="1"] .folio-head{flex-direction:row-reverse}
+.folio-tail{font-size:10px;gap:9px;padding:12px 14% 0}
+.folio-scroll{position:relative;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#80572985 transparent;min-height:0;margin:2.3cqh 0 0;padding:0 5px}
+.folio-scroll h2{color:#713426;font-size:clamp(20px,2.25cqw,27px);letter-spacing:.055em;font-weight:900;line-height:1.35;margin:3cqh 0 2.4cqh;text-wrap:balance}
+.folio-scroll h2:after{content:"";display:block;width:2em;border-bottom:2px solid #9b6846;margin-top:1.7cqh}
+.folio-scroll p {line-height:1.86;font-size:clamp(16px,1.67cqw,20px);white-space:pre-line;padding-bottom:14px;overflow-wrap:anywhere}
+.folio-end,.folio-cover {display:grid;place-content:center;text-align:center;height:100%;color:#a58253;font-size:48px}
+.folio-cover {font-size:24px;letter-spacing:.16em;background:radial-gradient(ellipse at top,#38413b,#101b1b);color:#e0c394;box-shadow:inset 0 0 0 12px #212a24,inset 0 0 0 13px #916d3c}
+.folio-cover span{font-size:74px}
+.folio-turn{position:absolute;z-index:14;bottom:0;width:clamp(62px,8cqw,100px);height:clamp(48px,8cqh,66px);
+  touch-action:none;display:grid;place-items:center;cursor:grab;color:#583219}
+.folio-turn.forward{right:0}
+.folio-turn.back{left:0}
+.folio-turn:active{cursor:grabbing}
+.folio-turn:disabled{opacity:.14;cursor:default}
+.folio-turn:before{position:absolute;content:"";bottom:0;right:0;width:34%;aspect-ratio:1;background:linear-gradient(135deg,#71471d08 0%,#8265427a 41%,#f8e4b9 49%,#94662c 51%,#352112 52%);transition:width .22s}
+.folio-turn.back:before{left:0;transform:scaleX(-1)}
+.folio-turn:hover:enabled:before{width:51%}
+.folio-turn svg {position:relative;filter:drop-shadow(0 1px 1px #fff5d4)}
+.folio-motion~.folio-turn {opacity:0}
+[data-testid="betrayal-scenario-book"] [data-testid="betrayal-scenario-reader-close"]{right:2px;top:3px;border-radius:2px;background:#5a2a20;border:1px solid #e9cb95;color:#ffeabc;box-shadow:0 4px 9px #32180755}
+.folio-paper[data-side="1"] .folio-head{padding-right:9px}
+@container (max-height:490px) {
+  .folio-scroll{margin-top:4px}
+  .folio-scroll h2{margin:4px 0 10px}
+  .folio-scroll p{line-height:1.58}
+  .folio-head{padding-right:12px}
+  .folio-tail{padding-top:5px}
+}

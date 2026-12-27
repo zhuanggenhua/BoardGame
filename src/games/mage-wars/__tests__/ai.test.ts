@@ -364,6 +364,47 @@ describe('mage-wars local AI support', () => {
         expect(selectedAction?.kind).not.toBe('object-attack');
     });
 
+    it.each([
+        { damage: 0, spellCardId: 3402, expected: 'advance-phase' },
+        { damage: 0, spellCardId: 3408, expected: 'advance-phase' },
+        { damage: 12, spellCardId: 3402, expected: 'cast-spell' },
+    ])('女祭司快速施法时按实际可恢复伤害决策 $spellCardId / $damage', ({ damage, spellCardId, expected }) => {
+        const core = withMage(MageWarsDomain.setup(PLAYER_IDS, fixedRandom), MAGE_IDS.PRIESTESS_APPRENTICE, 20);
+        core.currentPlayerId = '0';
+        core.phaseActorId = '0';
+        core.players['0'] = {
+            ...core.players['0'], damage, preparedSpellSlots: 1, preparedSpellCardIds: [spellCardId],
+            actionReady: true, quickcastReady: true,
+        };
+        const context = buildAiDecisionContext({
+            gameId: 'mage-wars', matchId: 'local:mage-wars-healing', playerId: '0',
+            visibleState: stateFor(core, 'initiativeQuickcast'), rulesVersion: null,
+            decisionBudgetMs: 250, source: 'local', seatController: { type: 'local-ai', minimumActionDelayMs: 0 },
+        });
+        expect(context.legalActions.some(action => action.kind === 'cast-spell'
+            && (action.metadata?.targetPlayerId === '0' || action.metadata?.targetZoneId === core.players['0'].mageZoneId))).toBe(true);
+        const decision = mageWarsAiRuntime.localPolicies?.baseline.decide(context);
+        const chosen = context.legalActions.find(action => action.actionId === decision?.actionId);
+        expect(chosen?.kind).toBe(expected);
+        if (damage > 0) expect(chosen?.metadata?.targetPlayerId).toBe('0');
+    });
+
+    it('完整行动可选群体治疗时，友方都满血则保留法力', () => {
+        const core = withMage(MageWarsDomain.setup(PLAYER_IDS, fixedRandom), MAGE_IDS.PRIESTESS_APPRENTICE, 20);
+        core.players['0'] = {
+            ...core.players['0'], preparedSpellSlots: 1, preparedSpellCardIds: [3405], actionReady: true,
+        };
+        const context = buildAiDecisionContext({
+            gameId: 'mage-wars', matchId: 'local:mage-wars-group-healing', playerId: '0',
+            visibleState: stateFor(core, 'creatureAction'), rulesVersion: null,
+            decisionBudgetMs: 250, source: 'local', seatController: { type: 'local-ai', minimumActionDelayMs: 0 },
+        });
+        expect(context.legalActions.some(action => action.kind === 'cast-spell'
+            && action.metadata?.targetZoneId === core.players['0'].mageZoneId)).toBe(true);
+        const decision = mageWarsAiRuntime.localPolicies?.baseline.decide(context);
+        expect(context.legalActions.find(action => action.actionId === decision?.actionId)?.kind).not.toBe('cast-spell');
+    });
+
     it('法师生命过低时优先守卫，而不是无意义地推进阶段', () => {
         let core = MageWarsDomain.setup(PLAYER_IDS, fixedRandom);
         core = withMage(core, MAGE_IDS.PRIESTESS_APPRENTICE);

@@ -564,6 +564,10 @@ function executeCommand(
             });
             const destinationOverride = fromDiscard && discardActionPlay?.sourceId.startsWith('diy_clowns_')
                 ? 'deckBottom' as const : undefined;
+            const reactionWindow = getSmashUpReactionWindowContext(workingState);
+            const responseTiming = getActionLikeResponseWindowTiming(getCardDef(card.defId) as ActionCardDef | FusionCardDef);
+            const isScoringResponse = (reactionWindow?.windowType === 'meFirst' && responseTiming === 'beforeScoring')
+                || (reactionWindow?.windowType === 'afterScoring' && responseTiming === 'afterScoring');
 
             const event = buildActionPlayedEvent({
                 playerId: command.playerId,
@@ -586,6 +590,7 @@ function executeCommand(
                 discardPlaySourceId: discardActionPlay?.sourceId ?? command.payload.discardPlaySourceId,
                 consumesNormalLimit: useStasisAction
                     ? true
+                    : isScoringResponse ? false
                     : discardActionPlay?.consumesNormalLimit ?? command.payload.consumesNormalLimit,
                 sourceCommandType: command.type,
                 timestamp: now,
@@ -1654,7 +1659,8 @@ export function processDestroyTriggers(
                 }
             }
             // 1. 触发随从自身的 onDestroy 能力
-            const executor = resolveOnDestroy(minionDefId);
+            const destroyDefId = de.payload.grantedDestroyDefId ?? minionDefId;
+            const executor = resolveOnDestroy(destroyDefId);
             if (executor && !de.payload.destroyBatch) {
                 const onDestroyPlayerId = triggerPlayerId;
                 const ctx: AbilityContext = {
@@ -1662,7 +1668,7 @@ export function processDestroyTriggers(
                     matchState: phase2State,
                     playerId: onDestroyPlayerId,
                     cardUid: minionUid,
-                    defId: minionDefId,
+                    defId: destroyDefId,
                     baseIndex: fromBaseIndex,
                     destroyBodyParentFrameId: readActionResolutionOrigin(de)?.instanceId,
                     random,

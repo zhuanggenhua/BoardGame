@@ -635,7 +635,7 @@ function extractChoiceConfigArgForAudit(node: ts.CallExpression): ts.Expression 
     return node.arguments[4] as ts.Expression | undefined;
 }
 
-function extractChoiceSourceIdForAudit(sourceFile: ts.SourceFile, node: ts.CallExpression): string | undefined {
+function extractChoiceSourceIdForAudit(sourceFile: ts.SourceFile, node: ts.CallExpression): string[] | undefined {
     const rawConfigArg = unwrapAuditExpression(extractChoiceConfigArgForAudit(node));
     const rawConfigCallName = rawConfigArg && ts.isCallExpression(rawConfigArg)
         ? getCallName(rawConfigArg)
@@ -651,7 +651,11 @@ function extractChoiceSourceIdForAudit(sourceFile: ts.SourceFile, node: ts.CallE
     ) as ts.PropertyAssignment | undefined;
     if (!sourceIdProp) return undefined;
 
-    return resolveLocalStringLiteral(sourceFile, node, sourceIdProp.initializer);
+    const expression = unwrapAuditExpression(sourceIdProp.initializer);
+    if (!expression) return undefined;
+    const branches = ts.isConditionalExpression(expression) ? [expression.whenTrue, expression.whenFalse] : [expression];
+    const ids = branches.map(branch => resolveLocalStringLiteral(sourceFile, node, branch));
+    return ids.every((id): id is string => !!id) ? ids : undefined;
 }
 
 function getEnclosingPromptProgramInteractionSourceIds(node: ts.Node): string[] {
@@ -931,7 +935,7 @@ function analyzeFile(filePath: string): { issues: TargetTypeIssue[]; calls: Simp
         if (isCreateSimpleChoiceCall(node)) {
             const config = extractSimpleChoiceConfig(node);
             const resolvedSourceId = extractChoiceSourceIdForAudit(sourceFile, node);
-            if (resolvedSourceId) config.sourceId = resolvedSourceId;
+            if (resolvedSourceId) config.sourceId = resolvedSourceId[0];
             const optionsArg = getChoiceOptionsArg(node);
             const line = ts.getLineAndCharacterOfPosition(sourceFile, node.getStart()).line + 1;
             const usesFieldSourceTargetOptions = expressionContainsCall(
@@ -986,7 +990,7 @@ function analyzeFile(filePath: string): { issues: TargetTypeIssue[]; calls: Simp
                 contextValueProps,
             });
             const shouldMirrorEnclosingInteractionSourceIds = config.sourceId === 'unknown' || config.sourceId === '[unknown]';
-            for (const interactionSourceId of shouldMirrorEnclosingInteractionSourceIds ? getEnclosingPromptProgramInteractionSourceIds(node) : []) {
+            for (const interactionSourceId of resolvedSourceId?.slice(1) ?? (shouldMirrorEnclosingInteractionSourceIds ? getEnclosingPromptProgramInteractionSourceIds(node) : [])) {
                 calls.push({
                     file: filePath,
                     line,
@@ -1545,7 +1549,7 @@ describe('SmashUp Interaction targetType 审计', () => {
 
         const requiredButtonModePatterns = [
             /id: `trigger:\$\{trigger\.id\}`[\s\S]*?value: \{ kind: 'trigger'[\s\S]*?displayMode: 'button'/,
-            /id: 'pass'[\s\S]*?value: \{ kind: 'pass' \}[\s\S]*?displayMode: 'button'/,
+            /id: 'pass'[\s\S]*?value: \{ kind: 'pass'(?: as const)? \}[\s\S]*?displayMode: 'button'/,
         ];
         for (const pattern of requiredButtonModePatterns) {
             if (!pattern.test(reactionSessionSource)) {
@@ -1553,6 +1557,8 @@ describe('SmashUp Interaction targetType 审计', () => {
             }
         }
 
+        expect(reactionSessionSource).toContain("from './reactionTimingOpportunity'");
+        const timingSource = readFileSync(resolve(__dirname, '../domain/reactionTimingOpportunity.ts'), 'utf-8');
         const requiredFieldSourceActionSnippets = [
             'FIELD_SOURCE_ACTION_PROMPT_TARGET_TYPE',
             'targetType: FIELD_SOURCE_ACTION_PROMPT_TARGET_TYPE',
@@ -1561,7 +1567,7 @@ describe('SmashUp Interaction targetType 审计', () => {
             "displayMode: 'card'",
         ];
         for (const snippet of requiredFieldSourceActionSnippets) {
-            if (!reactionSessionSource.includes(snippet)) {
+            if (!(snippet.includes('FIELD_SOURCE_ACTION_PROMPT_TARGET_TYPE') ? timingSource : reactionSessionSource).includes(snippet)) {
                 violations.push(`缺少场上 special 来源本体交互片段：${snippet}`);
             }
         }

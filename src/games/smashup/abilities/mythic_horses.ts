@@ -1,10 +1,10 @@
 import type { MatchState, PlayerId, RandomFn } from '../../../engine/types';
 import { createSimpleChoice, queueInteraction } from '../../../engine/systems/InteractionSystem';
 import type { PromptOption } from '../../../engine/systems/InteractionSystem';
-import { registerAbility } from '../domain/abilityRegistry';
+import { registerSimpleAbility } from '../domain/abilityRegistry';
 import type { AbilityContext, AbilityResult } from '../domain/abilityRegistry';
 import { readActionEffectOrigin } from '../domain/actionEffectProvenance';
-import { registerInteractionHandler } from '../domain/abilityInteractionHandlers';
+import { registerAbilityRuntimePrompt } from '../domain/abilityRuntime';
 import {
     addTempPower,
     buildAbilityFeedback,
@@ -44,6 +44,7 @@ type ActionChoice = {
 };
 
 type TeachingOrderChoice = {
+    baseDefId?: string;
     cardUid?: string;
     defId?: string;
     selectedCardUid?: string;
@@ -79,7 +80,7 @@ function buildMinionOptions(
     return targets.map(({ minion, baseIndex }, index) => ({
         id: `minion-${index}`,
         label: minionLabel(minion, baseIndex, state),
-        value: { minionUid: minion.uid, baseIndex, defId: minion.defId },
+        value: { minionDefId: minion.defId, minionUid: minion.uid, baseIndex, defId: minion.defId },
         displayMode: 'card',
     }));
 }
@@ -95,7 +96,8 @@ function buildBaseOptions(
         .map(({ base, baseIndex }) => ({
             id: `base-${baseIndex}`,
             label: getBaseDef(base.defId)?.name ?? `基地 ${baseIndex + 1}`,
-            value: valueFor(baseIndex),
+            displayMode: 'card' as const,
+            value: { ...valueFor(baseIndex), baseDefId: base.defId },
         }));
 }
 
@@ -192,7 +194,7 @@ function buildTeachingOrderPrompt(
                 selectedCardUid: selected.selectedCardUid,
                 selectedDefId: selected.selectedDefId,
                 selectedPower: selected.selectedPower,
-                baseIndex: selected.baseIndex,
+                baseDefId: selected.baseIndex === undefined ? undefined : _state.core.bases[selected.baseIndex]?.defId, baseIndex: selected.baseIndex,
                 revealedCards: selected.revealedCards,
             },
             displayMode: 'card' as const,
@@ -494,42 +496,6 @@ function mythicHorsesSharingPowerPodOnTurnEnd(ctx: TriggerContext): TriggerResul
     return buildStandardDrawEvents(ctx.state, ownerId, 1, ctx.random, ctx.now);
 }
 
-function handleArmorPower(
-    state: MatchState<SmashUpCore>,
-    playerId: PlayerId,
-    value: unknown,
-    _data: Record<string, unknown> | undefined,
-    _random: RandomFn,
-    timestamp: number,
-) {
-    const selected = value as MinionChoice;
-    if (!selected.minionUid || selected.baseIndex === undefined) return { state, events: [] };
-    return {
-        state,
-        events: [
-            addTempPower(
-                selected.minionUid,
-                selected.baseIndex,
-                2,
-                'mythic_horses_super_future_space_armor_power',
-                timestamp,
-            ),
-            buildMetadataUpdatedEvent(
-                selected.minionUid,
-                selected.baseIndex,
-                {
-                    tempProtectSourcePlayerId: playerId,
-                    tempProtectDestroyUntilTurnNumber: state.core.turnNumber,
-                    tempProtectMoveUntilTurnNumber: state.core.turnNumber,
-                    tempProtectAffectUntilTurnNumber: state.core.turnNumber,
-                },
-                'mythic_horses_super_future_space_armor_power',
-                timestamp,
-            ),
-        ],
-    };
-}
-
 function handleTeachingPower(
     state: MatchState<SmashUpCore>,
     playerId: PlayerId,
@@ -821,16 +787,16 @@ function handleFriendshipPowerTop(
 }
 
 export function registerMythicHorsesAbilities(): void {
-    registerAbility('mythic_horses_seastar', 'talent', mythicHorsesSeastar);
-    registerAbility('mythic_horses_seastar_pod', 'onPlay', mythicHorsesSeastarPod);
-    registerAbility('mythic_horses_rainbow', 'talent', mythicHorsesRainbow);
-    registerAbility('mythic_horses_teaching_power', 'special', mythicHorsesTeachingPower);
-    registerAbility('mythic_horses_super_future_space_armor_power', 'onPlay', mythicHorsesSuperFutureSpaceArmorPower);
-    registerAbility('mythic_horses_super_future_space_armor_power_pod', 'onPlay', mythicHorsesSuperFutureSpaceArmorPowerPod);
-    registerAbility('mythic_horses_togetherness_power', 'onPlay', mythicHorsesTogethernessPower);
-    registerAbility('mythic_horses_adventure_power', 'onPlay', mythicHorsesAdventurePower);
-    registerAbility('mythic_horses_freedom_power', 'onPlay', mythicHorsesFreedomPower);
-    registerAbility('mythic_horses_friendship_power', 'onPlay', mythicHorsesFriendshipPower);
+    registerSimpleAbility('mythic_horses_seastar', 'talent', mythicHorsesSeastar);
+    registerSimpleAbility('mythic_horses_seastar_pod', 'onPlay', mythicHorsesSeastarPod);
+    registerSimpleAbility('mythic_horses_rainbow', 'talent', mythicHorsesRainbow);
+    registerSimpleAbility('mythic_horses_teaching_power', 'special', mythicHorsesTeachingPower);
+    registerSimpleAbility('mythic_horses_super_future_space_armor_power', 'onPlay', mythicHorsesSuperFutureSpaceArmorPower);
+    registerSimpleAbility('mythic_horses_super_future_space_armor_power_pod', 'onPlay', mythicHorsesSuperFutureSpaceArmorPowerPod);
+    registerSimpleAbility('mythic_horses_togetherness_power', 'onPlay', mythicHorsesTogethernessPower);
+    registerSimpleAbility('mythic_horses_adventure_power', 'onPlay', mythicHorsesAdventurePower);
+    registerSimpleAbility('mythic_horses_freedom_power', 'onPlay', mythicHorsesFreedomPower);
+    registerSimpleAbility('mythic_horses_friendship_power', 'onPlay', mythicHorsesFriendshipPower);
     registerTrigger('mythic_horses_sharing_power', 'onTurnStart', mythicHorsesSharingPowerOnTurnStart, {
         playerContext: 'sourceController',
         perInstance: true,
@@ -843,14 +809,13 @@ export function registerMythicHorsesAbilities(): void {
         playerContext: 'sourceController',
         perInstance: true,
     });
-    registerInteractionHandler('mythic_horses_teaching_power', handleTeachingPower);
-    registerInteractionHandler('mythic_horses_teaching_power_order', handleTeachingPowerOrder);
-    registerInteractionHandler('mythic_horses_super_future_space_armor_power', handleArmorPower);
-    registerInteractionHandler('mythic_horses_freedom_power', handleFreedomPower);
-    registerInteractionHandler('mythic_horses_togetherness_power', handleTogethernessPower);
-    registerInteractionHandler('mythic_horses_adventure_power_minions', handleAdventurePowerMinions);
-    registerInteractionHandler('mythic_horses_adventure_power_base', handleAdventurePowerBase);
-    registerInteractionHandler('mythic_horses_friendship_power_minion', handleFriendshipPowerMinion);
-    registerInteractionHandler('mythic_horses_friendship_power_base', handleFriendshipPowerBase);
-    registerInteractionHandler('mythic_horses_friendship_power_top', handleFriendshipPowerTop);
+    registerAbilityRuntimePrompt('mythic_horses_teaching_power', handleTeachingPower, 'faction');
+    registerAbilityRuntimePrompt('mythic_horses_teaching_power_order', handleTeachingPowerOrder, 'faction');
+    registerAbilityRuntimePrompt('mythic_horses_freedom_power', handleFreedomPower, 'faction');
+    registerAbilityRuntimePrompt('mythic_horses_togetherness_power', handleTogethernessPower, 'faction');
+    registerAbilityRuntimePrompt('mythic_horses_adventure_power_minions', handleAdventurePowerMinions, 'faction');
+    registerAbilityRuntimePrompt('mythic_horses_adventure_power_base', handleAdventurePowerBase, 'faction');
+    registerAbilityRuntimePrompt('mythic_horses_friendship_power_minion', handleFriendshipPowerMinion, 'faction');
+    registerAbilityRuntimePrompt('mythic_horses_friendship_power_base', handleFriendshipPowerBase, 'faction');
+    registerAbilityRuntimePrompt('mythic_horses_friendship_power_top', handleFriendshipPowerTop, 'faction');
 }

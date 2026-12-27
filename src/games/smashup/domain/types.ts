@@ -908,6 +908,7 @@ export interface SmashUpReactionSession {
 
 export type DuelOutcomeKind =
     | 'destroy_loser'
+    | 'return_loser_to_source'
     | 'vp_to_winner'
     | 'draw2_to_winner'
     | 'high_noon'
@@ -1030,6 +1031,7 @@ export interface SmashUpCore {
         amount: number;
         expiresOnTurnNumber: number;
         expiresOnPlayerId?: PlayerId;
+        expiresAtTurnEnd?: boolean;
         reason: string;
     }>;
     /**
@@ -2287,6 +2289,8 @@ export interface StartingHandMulliganUsedEvent extends GameEvent<typeof SU_EVENT
 
 export interface MinionDestroyedEvent extends GameEvent<typeof SU_EVENTS.MINION_DESTROYED> {
     payload: {
+        /** Last known granted ability, separate from the identity sent to discard. */
+        grantedDestroyDefId?: string;
         minionUid: string;
         minionDefId: string;
         fromBaseIndex: number;
@@ -2325,6 +2329,8 @@ export interface MinionMovedEvent extends GameEvent<typeof SU_EVENTS.MINION_MOVE
         sourceBaseIndex?: number;
         /** 同批移动标记；同一批内的随从不应互相见证彼此的移动。 */
         batchId?: string;
+        /** 原子移动批次在尾部 continuation 比较力量，忽略批次中途的临时场面。 */
+        deferPowerObservation?: boolean;
         reason: string;
         /** 少尉重定向时阻止同一替换效果再次处理该事件。 */
         skipEnsignRedirect?: boolean;
@@ -2369,6 +2375,8 @@ export interface MinionControlChangedEvent extends GameEvent<typeof SU_EVENTS.MI
 /** 随从元数据更新事件（用于 POD 等复杂状态追踪） */
 export interface MinionMetadataUpdatedEvent extends GameEvent<typeof SU_EVENTS.MINION_METADATA_UPDATED> {
     payload: {
+        /** A newly granted talent has its own first use. */
+        readyGrantedTalent?: boolean;
         minionUid: string;
         /** 方便定位的基地索引（可选，reducer 会回退全场扫描） */
         baseIndex?: number;
@@ -2948,6 +2956,7 @@ export interface PermanentPowerAddedEvent extends GameEvent<typeof SU_EVENTS.PER
         reason: string;
         expiresOnTurnNumber?: number;
         expiresOnPlayerId?: PlayerId;
+        expiresAtTurnEnd?: boolean;
         sourcePlayerId?: PlayerId;
         sourceCardUid?: string;
         sourceDefId?: string;

@@ -107,7 +107,7 @@ function withMage(core: MageWarsCore, mageId: typeof MAGE_IDS[keyof typeof MAGE_
 
 describe('mage-wars familiar and spawn-point spellcasting', () => {
     it.each([
-        { cardId: 2218, mageId: MAGE_IDS.BEASTMASTER_APPRENTICE, manaCost: 15, channeling: 4 },
+        { cardId: 2218, mageId: MAGE_IDS.BEASTMASTER_APPRENTICE, manaCost: 15, channeling: 2 },
         { cardId: 2212, mageId: MAGE_IDS.WARLOCK_APPRENTICE, manaCost: 8, channeling: 0 },
     ])('casts spawn-point card $cardId onto the arena before it can plan spells', ({ cardId, mageId, manaCost, channeling }) => {
         const core = withMage(MageWarsDomain.setup(playerIds, fixedRandom), mageId, 20);
@@ -150,7 +150,7 @@ describe('mage-wars familiar and spawn-point spellcasting', () => {
             phase: 'deployment',
             allowedSpellTypes: ['生物'],
             allowedTypeLineIncludes: ['动物'],
-            channeling: 4,
+            channeling: 2,
         });
         expect(getMageWarsSpellCardFromConfig(2212)?.spellcastingSource).toEqual({
             abilityId: 'mw.source.2212.spawn-point',
@@ -376,6 +376,22 @@ describe('mage-wars familiar and spawn-point spellcasting', () => {
         });
         expect(cast.state.core.players['0'].mana).toBe(0);
         expect(cast.state.core.players['0'].discardSpellCardIds).toContain(spellCardId);
+    });
+
+    it.each([
+        { spellCardId: 2222, reason: 'spellTypeNotAllowed' },
+        { spellCardId: 2905, reason: 'spellTypeLineNotAllowed' },
+    ])('巢穴不能准备非动物的法力灵花或花仙魔宠 $spellCardId', ({ spellCardId, reason }) => {
+        const lair = sourceObject('lair', 2218, 'conjuration', ARENA_ZONE_IDS.A1, 2);
+        const core = addObject(withMage(MageWarsDomain.setup(playerIds, fixedRandom), MAGE_IDS.BEASTMASTER_APPRENTICE, 20), lair);
+        core.players['0'].spellbookEntries = [{ spellCardId, count: 1 }];
+        core.players['0'].spellbookCount = 1;
+        const result = MageWarsDomain.validate(stateFor(core, 'planning'), {
+            type: MAGE_WARS_COMMANDS.PLAN_OBJECT_SPELL,
+            playerId: '0',
+            payload: { objectId: lair.id, spellCardId },
+        });
+        expect(result).toMatchObject({ valid: false, error: reason });
     });
 
     it('plans and casts a spawn-point animal in deployment using the spawn-point location', () => {

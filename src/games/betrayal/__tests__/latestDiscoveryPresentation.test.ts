@@ -248,7 +248,7 @@ describe('latest discovery presentation', () => {
       dismissedLatestDiscoveryKey: null,
       dismissedLatestDiscoveryKeys: new Set(),
     });
-    const panel = resolveBetrayalLatestDiscoveryPanelPresentation({
+    const present = (isRecentRollReadable: boolean) => resolveBetrayalLatestDiscoveryPanelPresentation({
       core,
       selection,
       dismissedLatestDiscoveryKey: null,
@@ -271,15 +271,16 @@ describe('latest discovery presentation', () => {
         viewerHasAcknowledged: false,
         canViewerAcknowledge: false,
       },
-      isRecentRollReadable: true,
-      t: (key, params) => {
-        if (key === 'board.discovery.waitingForCardConfirmation') {
-          return `等待确认 ${params?.confirmed}/${params?.total}`;
-        }
-        return key;
-      },
+      isRecentRollReadable,
+      t: (key) => key,
     });
 
+    const rolling = present(false);
+    expect(rolling.shouldShowRoll).toBe(true);
+    expect(rolling.continueButton.eventRollReadable).toBe(false);
+    expect(rolling.continueButton.disabled).toBe(true);
+    const panel = present(true);
+    expect(panel.continueButton.eventRollReadable).toBe(true);
     expect(currentEntry?.discovery.title).toBe('狗');
     expect(currentEntry?.sourceKey).toBe('2::omen::狗');
     expect(selection.entry?.discovery.title).toBe('狗');
@@ -290,7 +291,7 @@ describe('latest discovery presentation', () => {
     expect(panel.continueButton.pendingCardResolutionId).toBe('dog-resolution');
     expect(panel.continueButton.cardResolutionRequiredCount).toBe(1);
     expect(panel.continueButton.disabled).toBe(true);
-    expect(panel.continueButton.label).toBe('等待确认 0/1');
+    expect(panel.continueButton.label).toBe('study.watching');
   });
 
   it('让预兆牌发起者也看到与事件投骰一致的确认进度', () => {

@@ -1,7 +1,7 @@
 import { createSimpleChoice, queueInteraction } from '../../../engine/systems/InteractionSystem';
 import type { PlayerId } from '../../../engine/types';
 import { getBaseDef, getCardDef } from '../data/cards';
-import { registerAbility, type AbilityContext, type AbilityResult } from '../domain/abilityRegistry';
+import { registerSimpleAbility, type AbilityContext, type AbilityResult } from '../domain/abilityRegistry';
 import { registerActiveBaseAbility } from '../domain/baseAbilities';
 import {
     registerInterceptor,
@@ -25,18 +25,19 @@ import {
     revealDeckTop,
     grantExtraMinion,
 } from '../domain/abilityHelpers';
-import { registerInteractionHandler } from '../domain/abilityInteractionHandlers';
+import { registerAbilityRuntimePrompt } from '../domain/abilityRuntime';
 import type { BaseInPlay, CardInstance, CardsDrawnEvent, MinionOnBase, SmashUpCore, SmashUpEvent } from '../domain/types';
 import { SU_EVENTS } from '../domain/types';
 
 type LocatedMinion = { minion: MinionOnBase; baseIndex: number };
 type BaseOngoing = BaseInPlay['ongoingActions'][number] & { baseIndex: number };
 type CardChoice = { cardUid?: string; defId?: string; source?: 'discard' | 'deck' };
-type GuinevereMoveChoice = { minionUid?: string; fromBaseIndex?: number; toBaseIndex?: number };
+type GuinevereMoveChoice = { minionDefId?: string; minionUid?: string; fromBaseIndex?: number; toBaseIndex?: number };
 type BaseChoice = { baseIndex?: number; skip?: boolean };
-type CamelotMoveChoice = { minionUid?: string; fromBaseIndex?: number; toBaseIndex?: number };
+type CamelotMoveChoice = { minionDefId?: string; minionUid?: string; fromBaseIndex?: number; toBaseIndex?: number };
 type ActionTransferChoice = { actionUid?: string; fromBaseIndex?: number; toBaseIndex?: number; skip?: boolean };
 type MerlinsLibraryChoice = {
+    minionDefId?: string;
     mode?: 'extraMinion' | 'moveMinion' | 'transferSelf';
     minionUid?: string;
     fromBaseIndex?: number;
@@ -112,7 +113,7 @@ function ownsActionOnBase(base: BaseInPlay, playerId: PlayerId): boolean {
     return base.ongoingActions.some(action => action.ownerId === playerId);
 }
 
-function moveMinion(
+function buildKnightMoveEvents(
     state: SmashUpCore,
     minion: MinionOnBase,
     fromBaseIndex: number,
@@ -259,7 +260,7 @@ function kingArthurTalent(ctx: AbilityContext): AbilityResult {
     if (!target && !ctx.matchState) return { events: [] };
     const resolvedTarget = target;
     if (!resolvedTarget) return { events: [] };
-    const moveEvents = moveMinion(ctx.state, resolvedTarget.minion, resolvedTarget.baseIndex, source.baseIndex, ctx.playerId, 'round_table_knights_king_arthur', ctx.now);
+    const moveEvents = buildKnightMoveEvents(ctx.state, resolvedTarget.minion, resolvedTarget.baseIndex, source.baseIndex, ctx.playerId, 'round_table_knights_king_arthur', ctx.now);
     const events = [...moveEvents];
     if (ownsActionOnBase(ctx.state.bases[source.baseIndex], ctx.playerId)) {
         events.push(addPowerCounter(resolvedTarget.minion.uid, source.baseIndex, 1, 'round_table_knights_king_arthur_action_bonus', ctx.now));
@@ -322,7 +323,7 @@ function buildGuinevereMoveOptions(state: SmashUpCore, source: LocatedMinion, pl
     return candidates.flatMap((minion) => destinations.map((toBaseIndex) => ({
         id: `${minion.uid}-${toBaseIndex}`,
         label: `${getCardDef(minion.defId)?.name ?? minion.defId} -> ${getBaseDef(state.bases[toBaseIndex]?.defId)?.name ?? `基地 ${toBaseIndex + 1}`}`,
-        value: { minionUid: minion.uid, fromBaseIndex: source.baseIndex, toBaseIndex } satisfies GuinevereMoveChoice,
+        value: { minionDefId: minion.defId, minionUid: minion.uid, fromBaseIndex: source.baseIndex, toBaseIndex } satisfies GuinevereMoveChoice,
         displayMode: 'button' as const,
     })));
 }
@@ -447,7 +448,7 @@ function guinevereTalent(ctx: AbilityContext): AbilityResult {
     const resolvedTarget = target;
     const resolvedToBaseIndex = toBaseIndex;
     if (!resolvedTarget || resolvedToBaseIndex === undefined) return { events: [] };
-    return { events: moveMinion(ctx.state, resolvedTarget, source.baseIndex, resolvedToBaseIndex, ctx.playerId, 'round_table_knights_guinevere', ctx.now) };
+    return { events: buildKnightMoveEvents(ctx.state, resolvedTarget, source.baseIndex, resolvedToBaseIndex, ctx.playerId, 'round_table_knights_guinevere', ctx.now) };
 }
 
 function lancelotMoved(ctx: TriggerContext): SmashUpEvent[] {
@@ -495,7 +496,7 @@ function percivalTalent(ctx: AbilityContext): AbilityResult {
         ? ctx.targetBaseIndex
         : candidateBaseIndices[0];
     if (toBaseIndex === undefined) return { events: [] };
-    return { events: moveMinion(ctx.state, source.minion, source.baseIndex, toBaseIndex, ctx.playerId, 'round_table_knights_percival', ctx.now) };
+    return { events: buildKnightMoveEvents(ctx.state, source.minion, source.baseIndex, toBaseIndex, ctx.playerId, 'round_table_knights_percival', ctx.now) };
 }
 
 function aQuestingOnPlay(ctx: AbilityContext): AbilityResult {
@@ -519,7 +520,7 @@ function aQuestingOnPlay(ctx: AbilityContext): AbilityResult {
         );
     }
     if (directToBaseIndex === undefined) return { events: [] };
-    return { events: moveMinion(ctx.state, target.minion, target.baseIndex, directToBaseIndex, ctx.playerId, 'round_table_knights_a_questing', ctx.now) };
+    return { events: buildKnightMoveEvents(ctx.state, target.minion, target.baseIndex, directToBaseIndex, ctx.playerId, 'round_table_knights_a_questing', ctx.now) };
 }
 
 function goodDeedOnPlay(ctx: AbilityContext): AbilityResult {
@@ -590,7 +591,7 @@ function buildMerlinsLibraryOptions(ctx: AbilityContext) {
     ).map(({ minion, baseIndex }) => ({
         id: `move-${minion.uid}`,
         label: `移动 ${minionChoiceLabel(ctx.state, minion, baseIndex)} 到这里`,
-        value: { mode: 'moveMinion' as const, minionUid: minion.uid, fromBaseIndex: baseIndex, toBaseIndex: ctx.baseIndex } satisfies MerlinsLibraryChoice,
+        value: { mode: 'moveMinion' as const, minionDefId: minion.defId, minionUid: minion.uid, fromBaseIndex: baseIndex, toBaseIndex: ctx.baseIndex } satisfies MerlinsLibraryChoice,
         displayMode: 'button' as const,
     }));
     const transferOptions = otherBaseIndices(ctx.state, ctx.baseIndex).map(toBaseIndex => ({
@@ -646,7 +647,7 @@ function merlinsLibraryTalent(ctx: AbilityContext): AbilityResult {
             && minion.uid === ctx.targetMinionUid,
         )[0];
         if (movable) {
-            return { events: moveMinion(ctx.state, movable.minion, movable.baseIndex, ctx.baseIndex, ctx.playerId, 'round_table_knights_merlins_library_move', ctx.now) };
+            return { events: buildKnightMoveEvents(ctx.state, movable.minion, movable.baseIndex, ctx.baseIndex, ctx.playerId, 'round_table_knights_merlins_library_move', ctx.now) };
         }
     }
     if (ctx.targetBaseIndex !== undefined) {
@@ -675,7 +676,7 @@ function nobleSteedTalent(ctx: AbilityContext): AbilityResult {
         );
     }
     if (!host || directToBaseIndex === undefined || host.minion.controller !== ctx.playerId) return { events: [] };
-    return { events: moveMinion(ctx.state, host.minion, host.baseIndex, directToBaseIndex, ctx.playerId, 'round_table_knights_noble_steed', ctx.now) };
+    return { events: buildKnightMoveEvents(ctx.state, host.minion, host.baseIndex, directToBaseIndex, ctx.playerId, 'round_table_knights_noble_steed', ctx.now) };
 }
 
 function countDrawnCardsForPlayer(events: SmashUpEvent[], playerId: PlayerId): number {
@@ -972,7 +973,7 @@ function buildCamelotMoveOptions(ctx: Parameters<Parameters<typeof registerActiv
     return ownMinions.flatMap(minion => destinations.map(toBaseIndex => ({
         id: `${minion.uid}-${toBaseIndex}`,
         label: `${getCardDef(minion.defId)?.name ?? minion.defId} -> ${getBaseDef(ctx.state.bases[toBaseIndex]?.defId)?.name ?? `基地 ${toBaseIndex + 1}`}`,
-        value: { minionUid: minion.uid, fromBaseIndex: ctx.baseIndex, toBaseIndex } satisfies CamelotMoveChoice,
+        value: { minionDefId: minion.defId, minionUid: minion.uid, fromBaseIndex: ctx.baseIndex, toBaseIndex } satisfies CamelotMoveChoice,
         displayMode: 'button' as const,
     })));
 }
@@ -1012,7 +1013,7 @@ function camelotActive(ctx: Parameters<Parameters<typeof registerActiveBaseAbili
     const minion = camelotSelectedMinion(ctx);
     const toBaseIndex = camelotDestinationBaseIndex(ctx);
     if (!minion || toBaseIndex === undefined) return { events: [] };
-    return { events: moveMinion(ctx.state, minion, ctx.baseIndex, toBaseIndex, ctx.playerId, 'base_camelot', ctx.now) };
+    return { events: buildKnightMoveEvents(ctx.state, minion, ctx.baseIndex, toBaseIndex, ctx.playerId, 'base_camelot', ctx.now) };
 }
 
 function aQuestingReplacement(state: SmashUpCore, event: SmashUpEvent): SmashUpEvent | SmashUpEvent[] | null | undefined {
@@ -1061,10 +1062,10 @@ function camelotProtection(ctx: ProtectionCheckContext): boolean {
 
 function registerRoundTableKnightInteractionHandlers(): void {
     const resolveMinionDestination = (
-        state: Parameters<Parameters<typeof registerInteractionHandler>[1]>[0],
+        state: Parameters<Parameters<typeof registerAbilityRuntimePrompt>[1]>[0],
         playerId: PlayerId,
         value: unknown,
-        data: Parameters<Parameters<typeof registerInteractionHandler>[1]>[3],
+        data: Parameters<Parameters<typeof registerAbilityRuntimePrompt>[1]>[3],
         timestamp: number,
         reason: string,
     ) => {
@@ -1083,17 +1084,17 @@ function registerRoundTableKnightInteractionHandlers(): void {
         if (!minion) return { state, events: [] };
         return {
             state,
-            events: moveMinion(state.core, minion, source.sourceBaseIndex, selected.baseIndex, playerId, reason, timestamp),
+            events: buildKnightMoveEvents(state.core, minion, source.sourceBaseIndex, selected.baseIndex, playerId, reason, timestamp),
         };
     };
 
-    registerInteractionHandler(A_QUESTING_MOVE, (state, playerId, value, data, _random, timestamp) =>
-        resolveMinionDestination(state, playerId, value, data, timestamp, A_QUESTING));
+    registerAbilityRuntimePrompt(A_QUESTING_MOVE, (state, playerId, value, data, _random, timestamp) =>
+        resolveMinionDestination(state, playerId, value, data, timestamp, A_QUESTING), 'faction');
 
-    registerInteractionHandler(NOBLE_STEED_MOVE, (state, playerId, value, data, _random, timestamp) =>
-        resolveMinionDestination(state, playerId, value, data, timestamp, NOBLE_STEED));
+    registerAbilityRuntimePrompt(NOBLE_STEED_MOVE, (state, playerId, value, data, _random, timestamp) =>
+        resolveMinionDestination(state, playerId, value, data, timestamp, NOBLE_STEED), 'faction');
 
-    registerInteractionHandler(GOOD_DEED_TRANSFER, (state, playerId, value, data, random, timestamp) => {
+    registerAbilityRuntimePrompt(GOOD_DEED_TRANSFER, (state, playerId, value, data, random, timestamp) => {
         const selected = value as BaseChoice | undefined;
         const source = (data?.continuationContext as { actionUid?: string; sourceBaseIndex?: number; metadataUpdate?: Record<string, unknown> } | undefined);
         if (selected?.skip) return { state, events: [] };
@@ -1111,9 +1112,9 @@ function registerRoundTableKnightInteractionHandlers(): void {
                 ...transferBaseAction(state.core, action, selected.baseIndex, playerId, GOOD_DEED, timestamp, source.metadataUpdate),
             ],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(GALAHAD_SPECIAL_TRANSFER, (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(GALAHAD_SPECIAL_TRANSFER, (state, playerId, value, _data, _random, timestamp) => {
         const selected = value as ActionTransferChoice | undefined;
         if (selected?.skip) return { state, events: [] };
         if (!selected?.actionUid || selected.fromBaseIndex === undefined || selected.toBaseIndex === undefined) {
@@ -1127,9 +1128,9 @@ function registerRoundTableKnightInteractionHandlers(): void {
             state,
             events: transferBaseAction(state.core, action, selected.toBaseIndex, playerId, GALAHAD, timestamp),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(MERLINS_LIBRARY, (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(MERLINS_LIBRARY, (state, playerId, value, data, _random, timestamp) => {
         const selected = value as MerlinsLibraryChoice | undefined;
         const source = (data?.continuationContext as { sourceCardUid?: string; sourceBaseIndex?: number } | undefined);
         if (!selected?.mode || source?.sourceBaseIndex === undefined) return { state, events: [] };
@@ -1147,7 +1148,7 @@ function registerRoundTableKnightInteractionHandlers(): void {
             if (!minion || selected.fromBaseIndex === source.sourceBaseIndex) return { state, events: [] };
             return {
                 state,
-                events: moveMinion(state.core, minion, selected.fromBaseIndex, source.sourceBaseIndex, playerId, 'round_table_knights_merlins_library_move', timestamp),
+                events: buildKnightMoveEvents(state.core, minion, selected.fromBaseIndex, source.sourceBaseIndex, playerId, 'round_table_knights_merlins_library_move', timestamp),
             };
         }
         if (selected.mode === 'transferSelf') {
@@ -1162,9 +1163,9 @@ function registerRoundTableKnightInteractionHandlers(): void {
             };
         }
         return { state, events: [] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(QUESTING_BEAST_TRANSFER, (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(QUESTING_BEAST_TRANSFER, (state, playerId, value, data, _random, timestamp) => {
         const selected = value as BaseChoice | undefined;
         const source = (data?.continuationContext as { actionUid?: string; sourceBaseIndex?: number; triggerMinionUid?: string } | undefined);
         if (typeof selected?.baseIndex !== 'number' || !source?.actionUid || source.sourceBaseIndex === undefined || !source.triggerMinionUid) {
@@ -1184,9 +1185,9 @@ function registerRoundTableKnightInteractionHandlers(): void {
                 ...transferBaseAction(state.core, action, selected.baseIndex, playerId, THE_QUESTING_BEAST, timestamp),
             ],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(GALAHAD, (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(GALAHAD, (state, playerId, value, _data, _random, timestamp) => {
         const selected = value as CardChoice | undefined;
         if (!selected?.cardUid || !selected.defId) return { state, events: [] };
         const deck = state.core.players[playerId]?.deck ?? [];
@@ -1200,9 +1201,9 @@ function registerRoundTableKnightInteractionHandlers(): void {
             state,
             events: [topDeckReorderedEvent(playerId, card, deck, GALAHAD, timestamp)],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(THE_LADY_OF_THE_LAKE, (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(THE_LADY_OF_THE_LAKE, (state, playerId, value, _data, _random, timestamp) => {
         const selected = value as CardChoice | undefined;
         if (!selected?.cardUid || !selected.defId) return { state, events: [] };
         const player = state.core.players[playerId];
@@ -1248,9 +1249,9 @@ function registerRoundTableKnightInteractionHandlers(): void {
                 }),
             ],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(THE_MISTS_OF_AVALON, (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(THE_MISTS_OF_AVALON, (state, playerId, value, _data, _random, timestamp) => {
         const choices = (Array.isArray(value) ? value : [value]) as CardChoice[];
         const selectedUids = new Set(choices
             .map(choice => choice?.cardUid)
@@ -1262,9 +1263,9 @@ function registerRoundTableKnightInteractionHandlers(): void {
             state,
             events: cards.map(card => cardToDeckTop(card, playerId, THE_MISTS_OF_AVALON, timestamp)),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(PERCIVAL, (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(PERCIVAL, (state, playerId, value, data, _random, timestamp) => {
         const selected = value as BaseChoice | undefined;
         const source = (data?.continuationContext as { sourceMinionUid?: string; sourceBaseIndex?: number } | undefined);
         if (typeof selected?.baseIndex !== 'number' || !source?.sourceMinionUid || source.sourceBaseIndex === undefined) {
@@ -1282,11 +1283,11 @@ function registerRoundTableKnightInteractionHandlers(): void {
         if (!minion) return { state, events: [] };
         return {
             state,
-            events: moveMinion(state.core, minion, source.sourceBaseIndex, selected.baseIndex, playerId, PERCIVAL, timestamp),
+            events: buildKnightMoveEvents(state.core, minion, source.sourceBaseIndex, selected.baseIndex, playerId, PERCIVAL, timestamp),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('base_camelot', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('base_camelot', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as CamelotMoveChoice | undefined;
         const sourceBaseIndex = (data?.continuationContext as { sourceBaseIndex?: number } | undefined)?.sourceBaseIndex;
         const fromBaseIndex = selected?.fromBaseIndex ?? sourceBaseIndex;
@@ -1302,11 +1303,11 @@ function registerRoundTableKnightInteractionHandlers(): void {
         if (!minion) return { state, events: [] };
         return {
             state,
-            events: moveMinion(state.core, minion, fromBaseIndex, selected.toBaseIndex, playerId, 'base_camelot', timestamp),
+            events: buildKnightMoveEvents(state.core, minion, fromBaseIndex, selected.toBaseIndex, playerId, 'base_camelot', timestamp),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(KING_ARTHUR, (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(KING_ARTHUR, (state, playerId, value, data, _random, timestamp) => {
         const selected = value as { minionUid?: string; baseIndex?: number } | undefined;
         const sourceBaseIndex = (data?.continuationContext as { sourceBaseIndex?: number } | undefined)?.sourceBaseIndex;
         if (!selected?.minionUid || selected.baseIndex === undefined || sourceBaseIndex === undefined) {
@@ -1319,15 +1320,15 @@ function registerRoundTableKnightInteractionHandlers(): void {
             return { state, events: [] };
         }
         const events = [
-            ...moveMinion(state.core, target, selected.baseIndex, sourceBaseIndex, playerId, KING_ARTHUR, timestamp),
+            ...buildKnightMoveEvents(state.core, target, selected.baseIndex, sourceBaseIndex, playerId, KING_ARTHUR, timestamp),
         ];
         if (ownsActionOnBase(state.core.bases[sourceBaseIndex], playerId)) {
             events.push(addPowerCounter(target.uid, sourceBaseIndex, 1, 'round_table_knights_king_arthur_action_bonus', timestamp));
         }
         return { state, events };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(GUINEVERE, (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(GUINEVERE, (state, playerId, value, _data, _random, timestamp) => {
         const selected = value as GuinevereMoveChoice | undefined;
         if (!selected?.minionUid || selected.fromBaseIndex === undefined || selected.toBaseIndex === undefined) {
             return { state, events: [] };
@@ -1341,28 +1342,28 @@ function registerRoundTableKnightInteractionHandlers(): void {
         if (!target) return { state, events: [] };
         return {
             state,
-            events: moveMinion(state.core, target, selected.fromBaseIndex, selected.toBaseIndex, playerId, GUINEVERE, timestamp),
+            events: buildKnightMoveEvents(state.core, target, selected.fromBaseIndex, selected.toBaseIndex, playerId, GUINEVERE, timestamp),
         };
-    });
+    }, 'faction');
 }
 
 export function registerRoundTableKnightAbilities(): void {
     registerRoundTableKnightInteractionHandlers();
-    registerAbility(KING_ARTHUR, 'talent', kingArthurTalent);
-    registerAbility(GALAHAD, 'onPlay', galahadOnPlay);
-    registerAbility(GALAHAD, 'special', galahadSpecial);
-    registerAbility(GUINEVERE, 'talent', guinevereTalent);
-    registerAbility(MERLIN, 'talent', merlinTalent);
-    registerAbility(PERCIVAL, 'talent', percivalTalent);
-    registerAbility(A_QUESTING, 'onPlay', aQuestingOnPlay);
-    registerAbility(GOOD_DEED, 'onPlay', goodDeedOnPlay);
-    registerAbility(MERLINS_LIBRARY, 'talent', merlinsLibraryTalent);
-    registerAbility(NOBLE_STEED, 'talent', nobleSteedTalent);
-    registerAbility(THE_LADY_OF_THE_LAKE, 'onPlay', ladyOfTheLake);
-    registerAbility(THE_MISTS_OF_AVALON, 'onPlay', mistsOfAvalon);
+    registerSimpleAbility(KING_ARTHUR, 'talent', kingArthurTalent);
+    registerSimpleAbility(GALAHAD, 'onPlay', galahadOnPlay);
+    registerSimpleAbility(GALAHAD, 'special', galahadSpecial);
+    registerSimpleAbility(GUINEVERE, 'talent', guinevereTalent);
+    registerSimpleAbility(MERLIN, 'talent', merlinTalent);
+    registerSimpleAbility(PERCIVAL, 'talent', percivalTalent);
+    registerSimpleAbility(A_QUESTING, 'onPlay', aQuestingOnPlay);
+    registerSimpleAbility(GOOD_DEED, 'onPlay', goodDeedOnPlay);
+    registerSimpleAbility(MERLINS_LIBRARY, 'talent', merlinsLibraryTalent);
+    registerSimpleAbility(NOBLE_STEED, 'talent', nobleSteedTalent);
+    registerSimpleAbility(THE_LADY_OF_THE_LAKE, 'onPlay', ladyOfTheLake);
+    registerSimpleAbility(THE_MISTS_OF_AVALON, 'onPlay', mistsOfAvalon);
 
     for (const ongoingId of [GAWAIN, GUINEVERE, LANCELOT, A_QUESTING, EXCALIBUR, GOOD_DEED, MERLINS_LIBRARY, NOBLE_STEED, THE_FISHER_KING, THE_GRAIL, THE_GREEN_KNIGHT, THE_QUESTING_BEAST]) {
-        registerAbility(ongoingId, 'ongoing', () => ({ events: [] }));
+        registerSimpleAbility(ongoingId, 'ongoing', () => ({ events: [] }));
     }
 
     registerTrigger(LANCELOT, 'onMinionMoved', lancelotMoved, { perInstance: true, playerContext: 'sourceController', baseScoped: false });

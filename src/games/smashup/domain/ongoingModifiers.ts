@@ -14,6 +14,7 @@ import type { PlayerId } from '../../../engine/types';
 import type { SmashUpCore, MinionOnBase, BaseInPlay, TitanState } from './types';
 import { getMunchkinSpecialCardDescriptor } from '../data/factions/munchkin';
 import { getBaseDef, getCardDef } from '../data/cards';
+import { modifierAbilityView, physicalMinion } from './grantedAbility';
 import { getSuppressionFilteredStateForSource, isBaseAbilitySuppressed, isBaseScoringSuppressed, isCardSuppressed } from './ongoingEffects';
 import { shouldGenerateSmashUpPodAlias } from './variantBindingRuntime';
 import { getEffectiveBaseAbilitySourceIds } from './effectiveBaseAbilities';
@@ -361,7 +362,7 @@ function getFilteredPowerModifierContext(
     includePodAlias = false,
     excludedProtectionSourceDefId?: string,
 ): PowerModifierContext {
-    let filteredState = getSuppressionFilteredStateForSource(state, sourceDefId);
+    let filteredState = modifierAbilityView(getSuppressionFilteredStateForSource(state, sourceDefId), sourceDefId);
     if (includePodAlias && !sourceDefId.endsWith('_pod')) {
         filteredState = getSuppressionFilteredStateForSource(filteredState, `${sourceDefId}_pod`);
     }
@@ -383,7 +384,7 @@ function getFilteredBreakpointModifierContext(
     sourceDefId: string,
     originalBreakpoint: number,
 ): BreakpointModifierContext {
-    const filteredState = getSuppressionFilteredStateForSource(state, sourceDefId);
+    const filteredState = modifierAbilityView(getSuppressionFilteredStateForSource(state, sourceDefId), sourceDefId);
     const filteredBase = filteredState.bases[baseIndex] ?? state.bases[baseIndex];
     const contextualBase = getBaseDef(sourceDefId)
         && getEffectiveBaseAbilitySourceIds(filteredState, baseIndex).includes(sourceDefId)
@@ -1022,7 +1023,7 @@ const powerModifierRuntimeHelpers: PowerModifierRuntimeHelpers = {
     countMinionsOnBaseMatchingRuntimeDefId: (ctx, baseDefId, options) => (
         countSemanticMatchedMinionCandidates(
             ctx.state,
-            ctx.base.minions.map((minion) => ({ minion, baseIndex: ctx.baseIndex })),
+            ctx.base.minions.map((minion) => ({ minion: physicalMinion(minion), baseIndex: ctx.baseIndex })),
             baseDefId,
             {
                 controllerId: options?.controllerId,
@@ -1042,7 +1043,7 @@ const powerModifierRuntimeHelpers: PowerModifierRuntimeHelpers = {
     countMinionsInPlayMatchingRuntimeDefId: (ctx, baseDefId, options) => (
         countSemanticMatchedMinionCandidates(
             ctx.state,
-            ctx.state.bases.flatMap((base, baseIndex) => base.minions.map((minion) => ({ minion, baseIndex }))),
+            ctx.state.bases.flatMap((base, baseIndex) => base.minions.map((minion) => ({ minion: physicalMinion(minion), baseIndex }))),
             baseDefId,
             {
                 controllerId: options?.controllerId,
@@ -1235,10 +1236,14 @@ function hasActiveOogieZeroPower(state: SmashUpCore, minion: MinionOnBase): bool
         && !isCardSuppressed(state, action.uid));
 }
 
+export const powerContributionCancellationIds: ReadonlySet<string> = new Set([
+    'luchadors_pin',
+    'munchkin_clerics_curse_of_uselessness',
+]);
+
 function isMinionPowerContributionCancelled(state: SmashUpCore, minion: MinionOnBase): boolean {
     return minion.attachedActions.some(action => (
-        (normalizeDefId(action.defId) === 'luchadors_pin'
-            || normalizeDefId(action.defId) === 'munchkin_clerics_curse_of_uselessness')
+        powerContributionCancellationIds.has(normalizeDefId(action.defId))
         && !isCardSuppressed(state, action.uid)
     ));
 }

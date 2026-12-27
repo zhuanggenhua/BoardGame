@@ -1,49 +1,154 @@
-import { ChevronRight } from "lucide-react";
-
+import React from "react";
+import { useTranslation } from "react-i18next";
+import { BookOpen, ChevronRight, Pause, Play, RotateCcw, X } from "lucide-react";
 import { HudPortal } from "../../core";
-import { CinematicNarrationPanel } from "./cinematicNarrationSurface";
+import { createPrologue } from "./manor/prologueShot";
+import "./manor/prologue.css";
 
-type BetrayalScenarioStartOpeningStageSurfaceProps = {
+type Props = {
   label: string;
   text: string;
+  egypt: boolean;
   continueLabel: string;
-  compact: boolean;
   onContinue: () => void;
 };
 
+export function narrationCues(text: string) {
+  const chinese = /[\u3400-\u9fff]/u.test(text);
+  const fragments = text.match(/[^。！？.!?\n]+[。！？.!?]*[”’"]*|[。！？.!?]+/gu) ?? [text];
+  const cues: string[] = [];
+  for (const sentence of fragments) {
+    const n = cues.length - 1;
+    if (n >= 0 && cues[n].length + sentence.length <= (chinese ? 36 : 105)) {
+      cues[n] += sentence;
+    } else cues.push(sentence);
+  }
+  return cues.filter(line => line.trim().length);
+}
+
+export function StoryProjection({label,text,egypt,actionSlot,testId}: {
+  label:string; text:string; egypt:boolean; actionSlot:React.ReactNode; testId:string;
+}) {
+  const {t}=useTranslation("game-betrayal");
+  const cues=React.useMemo(()=>narrationCues(text),[text]);
+  const duration=Math.max(11600,cues.length*4300);
+  const canvas=React.useRef<HTMLCanvasElement>(null);
+  const playhead=React.useRef(0);
+  const [time, setTime]=React.useState(0);
+  const [reading,setReading]=React.useState(false);
+  const [paused,setPaused]=React.useState(false);
+  const [unavailable,setUnavailable]=React.useState(false);
+  const [reduced,setReduced]=React.useState(()=>window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false);
+  const run=React.useRef(false);
+  const full=reading || reduced || unavailable;
+  const ended=time>=1;
+  const line=Math.min(cues.length-1,Math.floor(time*cues.length));
+  React.useLayoutEffect(()=>{run.current=!paused && !full && !ended;},[paused,full,ended]);
+  React.useEffect(()=>{
+    const node=canvas.current;
+    if(!node || typeof WebGL2RenderingContext==="undefined"){setUnavailable(true);return;}
+    let scene: ReturnType<typeof createPrologue> | undefined;
+    let frame=0, last=0, previous=-1;
+    function failed() { setUnavailable(true);cancelAnimationFrame(frame); }
+    function resize() { previous=-1; }
+    function resetClock() { last=0; }
+    function render(now:number) {
+      if(!scene) return;
+      if (run.current && !document.hidden && last) {
+        playhead.current=Math.min(1,playhead.current+(now-last)/duration);
+      }
+      // Initial shader compilation may block the first paint. Give the first
+      // subtitle its full interval once the opening frame is on screen.
+      last=document.hidden || previous<0 ? 0 : now;
+      const progress=reduced ? .64:playhead.current;
+      if(progress!==previous){
+        try{ scene.draw(progress); } catch { failed();return; }
+        previous=progress;
+        setTime(playhead.current);
+      }
+      frame=requestAnimationFrame(render);
+    }
+    try {
+      scene=createPrologue(node,egypt);
+      frame=requestAnimationFrame(render);
+    } catch { failed(); }
+    node.addEventListener("webglcontextlost",failed);
+    document.addEventListener("visibilitychange",resetClock);
+    window.addEventListener("resize",resize);
+    return ()=>{
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize",resize);
+      document.removeEventListener("visibilitychange",resetClock);
+      node.removeEventListener("webglcontextlost",failed);
+      scene?.dispose();
+    };
+  },[duration,egypt,reduced]);
+  const seek=(n:number)=>{
+    playhead.current=n;
+    setTime(n);
+  };
+  const toggle=()=>{
+    if(ended || reduced){
+      seek(0);setReduced(false);setPaused(false);setReading(false);
+    } else setPaused(value=>!value);
+  };
+  return (
+    <div className="crypt-film" data-testid={testId} data-cinematic-narration="opening"
+      data-cinematic-stage="standalone" data-cinematic-coordinate="portal"
+      data-relic={egypt?"scarab":"clock"} data-reading={full}>
+      <canvas ref={canvas} aria-hidden="true" />
+      <div className="crypt-light" aria-hidden="true" />
+      <div className="crypt-letter">
+        <div className="crypt-rule"><i/><b>{label}</b></div>
+        <div className="crypt-lines" key={full?"transcript":line}>
+          {full ? <p className="betrayal-cinematic-narration__line">{text}</p> :
+            cues.map((cue,index)=>
+              <p className="betrayal-cinematic-narration__line" hidden={index!==line}
+                key={index} aria-hidden={index!==line}>{cue}</p>)}
+        </div>
+      </div>
+      <div className="crypt-control">
+        {!unavailable && <>
+          {(!reading || reduced) && <button type="button" onClick={toggle} data-testid="betrayal-prologue-play"
+            aria-label={t(ended||reduced?"study.replay":paused?"study.resume":"study.pause")}>
+            {ended||reduced?<RotateCcw/>:paused?<Play/>:<Pause/>}
+          </button>}
+          {!full && <input data-testid="betrayal-prologue-position" aria-label={t("study.seek")}
+            type="range" min="0" max="1000" step="1" value={Math.round(time*1000)}
+            style={{backgroundSize:(time*100)+"% 2px,100% 2px"}} onChange={e=>seek(Number(e.currentTarget.value)/1000)} />}
+          {!reduced && <button type="button" data-testid="betrayal-prologue-transcript"
+            aria-label={t(reading?"study.resume":"study.transcript")} aria-pressed={reading}
+            onClick={()=>setReading(v=>!v)}>{reading?<X/>:<BookOpen/>}</button>}
+        </>}
+      </div>
+      <div className="crypt-enter">{actionSlot}</div>
+    </div>
+  );
+}
+
 export function BetrayalScenarioStartOpeningStageSurface({
-  label,
-  text,
-  continueLabel,
-  compact,
-  onContinue,
-}: BetrayalScenarioStartOpeningStageSurfaceProps) {
+  label,text,continueLabel,egypt,onContinue,
+}:Props) {
+  const [leaving,setLeaving]=React.useState(false);
+  const ready=React.useRef(onContinue);
+  React.useLayoutEffect(()=>{ready.current=onContinue;});
+  React.useEffect(()=>{
+    if(!leaving) return;
+    const timer=window.setTimeout(()=>ready.current(),520);
+    return ()=>window.clearTimeout(timer);
+  },[leaving]);
+  function enter(){
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ||
+        typeof WebGL2RenderingContext==="undefined") onContinue();
+    else setLeaving(true);
+  }
   return (
     <HudPortal>
-      <div
-        data-testid="betrayal-start-scenario-opening-stage"
-        className="fixed inset-0 z-[240] bg-[rgba(0,0,0,0.58)] text-[#f5e6c7]"
-      >
-        <CinematicNarrationPanel
-          testId="betrayal-start-scenario-opening-cinematic"
-          label={label}
-          text={text}
-          variant="opening"
-          presentation="stage"
-          coordinateSpace="portal"
-          compact={compact}
-          actionSlot={
-            <button
-              type="button"
-              data-testid="betrayal-start-scenario-opening-continue"
-              onClick={onContinue}
-              className="inline-flex min-h-[56px] min-w-[176px] cursor-pointer items-center justify-center gap-2 border border-[rgba(242,207,130,0.42)] bg-[rgba(8,10,9,0.82)] px-6 py-3 text-[16px] font-black uppercase tracking-[0.08em] text-[#f5e6c7] shadow-[0_16px_38px_rgba(0,0,0,0.58)] transition hover:border-[#f2cf82] hover:bg-[rgba(18,20,16,0.92)]"
-            >
-              {continueLabel}
-              <ChevronRight size={16} aria-hidden="true" />
-            </button>
-          }
-          className="h-full min-h-full"
+      <div className="crypt-stage" data-testid="betrayal-start-scenario-opening-stage" data-leaving={leaving}
+        role="dialog" aria-modal="true" aria-label={label}>
+        <StoryProjection testId="betrayal-start-scenario-opening-cinematic" {...{label,text,egypt}}
+          actionSlot={<button type="button" data-testid="betrayal-start-scenario-opening-continue"
+            disabled={leaving} onClick={enter}>{continueLabel}<ChevronRight size={16} aria-hidden="true"/></button>}
         />
       </div>
     </HudPortal>

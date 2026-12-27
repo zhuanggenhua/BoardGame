@@ -70,6 +70,7 @@ type MoveChoice = {
 };
 
 type QPointCardChoice = {
+    minionDefId?: string;
     kind: 'minion' | 'ongoing' | 'attached_action';
     uid: string;
     defId: string;
@@ -287,6 +288,7 @@ function lunarHealingLoveSpell(ctx: AbilityContext): AbilityResult {
         choices.map((choice, index) => ({
             id: `card-${index}`,
             label: choice.label,
+            displayMode: 'card' as const,
             value: choice,
             displayCard: { defId: choice.defId, cardUid: choice.cardUid },
         })),
@@ -316,6 +318,7 @@ function kissTheSkySpell(ctx: AbilityContext): AbilityResult {
         minions.map((card, index) => ({
             id: `card-${index}`,
             label: cardLabel(card.defId),
+            displayMode: 'card' as const,
             value: { cardUid: card.uid, defId: card.defId, ownerId: ctx.playerId },
             displayCard: { defId: card.defId, cardUid: card.uid },
         })),
@@ -334,7 +337,8 @@ function purgeTheDemon(ctx: AbilityContext): AbilityResult {
     const options: Array<{
         id: string;
         label: string;
-        value: { mode: 'detach_action' | 'remove_counters'; cardUid?: string; defId?: string; ownerId?: PlayerId; minionUid?: string; baseIndex: number };
+        value: { mode: 'detach_action' | 'remove_counters'; cardUid?: string; defId?: string; ownerId?: PlayerId; minionUid?: string; minionDefId?: string; baseIndex: number };
+        displayMode: 'card';
         displayCard?: { defId: string; cardUid: string };
     }> = [];
 
@@ -343,6 +347,7 @@ function purgeTheDemon(ctx: AbilityContext): AbilityResult {
             options.push({
                 id: `ongoing-${options.length}`,
                 label: `摧毁 ${cardLabel(action.defId)} @ ${baseLabel(ctx.state, baseIndex)}`,
+                displayMode: 'card' as const,
                 value: { mode: 'detach_action', cardUid: action.uid, defId: action.defId, ownerId: action.ownerId, baseIndex },
                 displayCard: { defId: action.defId, cardUid: action.uid },
             });
@@ -352,7 +357,8 @@ function purgeTheDemon(ctx: AbilityContext): AbilityResult {
                 options.push({
                     id: `attached-${options.length}`,
                     label: `摧毁 ${cardLabel(action.defId)}（附着于 ${cardLabel(minion.defId)}）`,
-                    value: { mode: 'detach_action', cardUid: action.uid, defId: action.defId, ownerId: action.ownerId, minionUid: minion.uid, baseIndex },
+                    displayMode: 'card' as const,
+                    value: { mode: 'detach_action', cardUid: action.uid, defId: action.defId, ownerId: action.ownerId, minionDefId: minion.defId, minionUid: minion.uid, baseIndex },
                     displayCard: { defId: action.defId, cardUid: action.uid },
                 });
             });
@@ -360,7 +366,8 @@ function purgeTheDemon(ctx: AbilityContext): AbilityResult {
                 options.push({
                     id: `counters-${options.length}`,
                     label: `移除 ${cardLabel(minion.defId)} 上全部 ${minion.powerCounters} 个力量指示物`,
-                    value: { mode: 'remove_counters', minionUid: minion.uid, defId: minion.defId, baseIndex },
+                    displayMode: 'card' as const,
+                    value: { mode: 'remove_counters', minionDefId: minion.defId, minionUid: minion.uid, defId: minion.defId, baseIndex },
                     displayCard: { defId: minion.defId, cardUid: minion.uid },
                 });
             }
@@ -478,6 +485,7 @@ function lunarCaptain(ctx: AbilityContext): AbilityResult {
             return {
                 id: `card-${index}`,
                 label: `${cardLabel(card.defId)}（力量 ${power}）`,
+                displayMode: 'card' as const,
                 value: { cardUid: card.uid, defId: card.defId, ownerId: ctx.playerId },
                 displayCard: { defId: card.defId, cardUid: card.uid },
             };
@@ -573,6 +581,7 @@ function searchNamedMinion(ctx: AbilityContext, sourceBaseDefId: string, targetB
     const options = choices.map((choice, index) => ({
         id: `card-${index}`,
         label: choice.label,
+        displayMode: 'card' as const,
         value: choice,
         displayCard: { defId: choice.defId, cardUid: choice.cardUid },
     }));
@@ -633,6 +642,7 @@ function collectQPointChoicesForPlayer(state: SmashUpCore, baseIndex: number, pl
                 baseIndex,
                 label: `${cardLabel(minion.defId)}（随从）`,
                 minionUid: minion.uid,
+                minionDefId: minion.defId,
             });
         }
         minion.attachedActions.forEach((action) => {
@@ -676,6 +686,7 @@ function queueQPointPrompt(matchState: MatchState<SmashUpCore>, context: QPointC
         choices.map((choice, index) => ({
             id: `card-${index}`,
             label: choice.label,
+            displayMode: 'card' as const,
             value: choice,
             displayCard: { defId: choice.defId, cardUid: choice.uid },
         })),

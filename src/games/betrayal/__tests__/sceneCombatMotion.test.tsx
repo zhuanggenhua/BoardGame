@@ -62,4 +62,8 @@ it('近战攻击驱动攻击者前冲腾跃与受击者后仰击退', () => {
     expect(strike?.elevation).toBeGreaterThan(0);
     expect(recoil?.offsetX).toBeGreaterThan(0);
     expect(recoil?.hitFlash).toBe(true);
+    const counter = { ...combat, contact: 'source' as const };
+    expect(resolveAttackSpritePose(target.id, counter, .45, source, target)).toBeNull();
+    expect(resolveAttackSpritePose(source.id, counter, .45, source, target)?.hitFlash).toBe(true);
+    expect(resolveAttackSpritePose(target.id, { ...combat, contact: 'none' }, .45, source, target)).toBeNull();
 });

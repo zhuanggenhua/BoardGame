@@ -1,7 +1,7 @@
 import type { PlayerId } from '../../../engine/types';
 import { createSimpleChoice, queueInteraction } from '../../../engine/systems/InteractionSystem';
 import type { AbilityContext, AbilityResult } from '../domain/abilityRegistry';
-import { registerAbility } from '../domain/abilityRegistry';
+import { registerSimpleAbility } from '../domain/abilityRegistry';
 import {
     buildBaseTargetOptions,
     buildMinionTargetOptions,
@@ -12,7 +12,7 @@ import {
     buildValidatedMoveEvents,
     createSkipOption,
 } from '../domain/abilityHelpers';
-import { registerInteractionHandler } from '../domain/abilityInteractionHandlers';
+import { registerAbilityRuntimePrompt } from '../domain/abilityRuntime';
 import {
     registerBaseVpModifier,
     registerCardAbilitySuppression,
@@ -453,15 +453,15 @@ function garrisonVpModifier(state: SmashUpCore, baseIndex: number, playerId: Pla
 }
 
 export function registerMunchkinOrcsAbilities(): void {
-    registerAbility(TOPPER_CHOPPER, 'talent', topperChopperTalent);
-    registerAbility(HAMMER_SLAMMER, 'onPlay', hammerSlammerOnPlay);
-    registerAbility(AND_STAY_DOWN, 'special', { execute: andStayDownSpecial, validateUse: andStayDownValidateUse });
-    registerAbility(ANGRY_PILLAGERS, 'special', { execute: angryPillagersSpecial, validateUse: angryPillagersValidateUse });
-    registerAbility(CRUSH, 'onPlay', crushOnPlay);
-    registerAbility(DEATH_BREATH, 'onPlay', deathBreathOnPlay);
-    registerAbility(DOGPILE, 'onPlay', dogpileOnPlay);
-    registerAbility(DOGPILE, 'special', dogpileOnPlay);
-    registerAbility(GIMME, 'onPlay', gimmeOnPlay);
+    registerSimpleAbility(TOPPER_CHOPPER, 'talent', topperChopperTalent);
+    registerSimpleAbility(HAMMER_SLAMMER, 'onPlay', hammerSlammerOnPlay);
+    registerSimpleAbility(AND_STAY_DOWN, 'special', { execute: andStayDownSpecial, validateUse: andStayDownValidateUse });
+    registerSimpleAbility(ANGRY_PILLAGERS, 'special', { execute: angryPillagersSpecial, validateUse: angryPillagersValidateUse });
+    registerSimpleAbility(CRUSH, 'onPlay', crushOnPlay);
+    registerSimpleAbility(DEATH_BREATH, 'onPlay', deathBreathOnPlay);
+    registerSimpleAbility(DOGPILE, 'onPlay', dogpileOnPlay);
+    registerSimpleAbility(DOGPILE, 'special', dogpileOnPlay);
+    registerSimpleAbility(GIMME, 'onPlay', gimmeOnPlay);
 
     registerProtection(DORK_ORC, 'action', ctx => ctx.targetMinion.defId === DORK_ORC && ctx.targetMinion.controller !== ctx.sourcePlayerId);
     registerProtection(BASE_THE_PITS, 'action', ctx => ctx.state.bases[ctx.targetBaseIndex]?.defId === BASE_THE_PITS
@@ -480,7 +480,7 @@ export function registerMunchkinOrcsAbilities(): void {
 }
 
 export function registerMunchkinOrcsInteractionHandlers(): void {
-    registerInteractionHandler(HAMMER_SLAMMER_TARGET_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(HAMMER_SLAMMER_TARGET_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as HammerSlammerInteractionData | undefined;
         const choice = value as MinionChoice | undefined;
         const chosenDefId = choice?.minionDefId ?? choice?.defId;
@@ -489,9 +489,9 @@ export function registerMunchkinOrcsInteractionHandlers(): void {
         const target = state.core.bases[choice.baseIndex]?.minions.find(minion => minion.uid === choice.minionUid && minion.defId === chosenDefId && getEffectivePower(state.core, minion, choice.baseIndex!) <= 2);
         if (!target) return { state, events: [] };
         return { state, events: buildValidatedDestroyEvents(state.core, { minionUid: target.uid, minionDefId: target.defId, fromBaseIndex: choice.baseIndex, destroyerId: playerId, reason: HAMMER_SLAMMER, now: timestamp, sourcePlayerId: playerId, sourceCardUid: data.sourceMinionUid, sourceDefId: HAMMER_SLAMMER, sourceControllerId: playerId, sourceBaseIndex: data.sourceBaseIndex, sourceKind: 'nonAction' }) };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(CRUSH_BASE_SOURCE_ID, (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(CRUSH_BASE_SOURCE_ID, (state, playerId, value, data, _random, timestamp) => {
         const selected = value as BaseChoice | undefined;
         const source = data as CrushInteractionData | undefined;
         if (!source?.sourceCardUid || selected?.baseIndex === undefined) return { state, events: [] };
@@ -514,9 +514,9 @@ export function registerMunchkinOrcsInteractionHandlers(): void {
         });
         const nextState = queueInteraction(triggered.matchState ?? state, interaction);
         return { state: nextState, events: triggered.events };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(CRUSH_PLAYER_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(CRUSH_PLAYER_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const source = interactionData as CrushInteractionData | undefined;
         const selected = value as PlayerChoice | undefined;
         if (!source?.sourceCardUid || source.baseIndex === undefined || !selected?.targetPlayerId) return { state, events: [] };
@@ -526,9 +526,9 @@ export function registerMunchkinOrcsInteractionHandlers(): void {
         interaction.data = { ...interaction.data, sourceCardUid: source.sourceCardUid, baseIndex: source.baseIndex, targetPlayerId: selected.targetPlayerId } satisfies CrushInteractionData & Record<string, unknown>;
         interaction.data.optionsGenerator = latestState => buildCrushMinionOptions(latestState.core as SmashUpCore, playerId, source.baseIndex!, selected.targetPlayerId!);
         return { state: queueInteraction(state, interaction), events: [] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(CRUSH_MINION_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(CRUSH_MINION_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const source = interactionData as CrushInteractionData | undefined;
         const selected = value as MinionChoice | undefined;
         const defId = selected?.minionDefId ?? selected?.defId;
@@ -536,18 +536,18 @@ export function registerMunchkinOrcsInteractionHandlers(): void {
         const target = state.core.bases[selected.baseIndex]?.minions.find(minion => minion.uid === selected.minionUid && minion.defId === defId && minion.controller === source.targetPlayerId);
         if (!target) return { state, events: [] };
         return { state, events: buildValidatedDestroyEvents(state.core, { minionUid: target.uid, minionDefId: target.defId, fromBaseIndex: selected.baseIndex, destroyerId: playerId, reason: CRUSH, now: timestamp, sourcePlayerId: playerId, sourceCardUid: source.sourceCardUid, sourceDefId: CRUSH, sourceControllerId: playerId, sourceBaseIndex: source.baseIndex, sourceKind: 'action' }) };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(DEATH_BREATH_TARGET_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(DEATH_BREATH_TARGET_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const source = interactionData as { sourceCardUid?: string } | undefined;
         const selected = value as MinionChoice | undefined;
         if (!source?.sourceCardUid || !selected?.minionUid || selected.baseIndex === undefined) return { state, events: [] };
         const target = state.core.bases[selected.baseIndex]?.minions.find(minion => minion.uid === selected.minionUid);
         if (!target || getEffectivePower(state.core, target, selected.baseIndex) > 4) return { state, events: [] };
         return { state, events: buildValidatedCardToDeckBottomEvents(state.core, { cardUid: target.uid, defId: target.defId, ownerId: target.owner, sourcePlayerId: playerId, sourceCardUid: source.sourceCardUid, sourceDefId: DEATH_BREATH, sourceControllerId: playerId, sourceBaseIndex: selected.baseIndex, locationPlayerId: target.owner, reason: DEATH_BREATH, now: timestamp, expectedLocation: 'bases' }) };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(DOGPILE_MINION_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(DOGPILE_MINION_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const source = interactionData as DogpileInteractionData | undefined;
         const selected = value as MinionChoice | undefined;
         if (!source?.sourceCardUid || !selected?.minionUid || selected.baseIndex === undefined) return { state, events: [] };
@@ -559,9 +559,9 @@ export function registerMunchkinOrcsInteractionHandlers(): void {
         interaction.data = { ...interaction.data, sourceCardUid: source.sourceCardUid, sourceMinionUid: target.uid, sourceBaseIndex: selected.baseIndex } satisfies DogpileInteractionData & Record<string, unknown>;
         interaction.data.optionsGenerator = latestState => buildDogpileBaseOptions(latestState.core as SmashUpCore, playerId, selected.baseIndex!);
         return { state: queueInteraction(state, interaction), events: [] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(DOGPILE_BASE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(DOGPILE_BASE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const source = interactionData as DogpileInteractionData | undefined;
         const selected = value as BaseChoice | undefined;
         if (!source?.sourceCardUid || !source.sourceMinionUid || source.sourceBaseIndex === undefined || selected?.baseIndex === undefined) return { state, events: [] };
@@ -569,9 +569,9 @@ export function registerMunchkinOrcsInteractionHandlers(): void {
         if (!target || selected.baseIndex === source.sourceBaseIndex) return { state, events: [] };
         if ((state.core.bases[selected.baseIndex]?.minions.filter(minion => minion.controller === playerId).length ?? 0) < 2) return { state, events: [] };
         return { state, events: buildValidatedMoveEvents(state.core, { minionUid: target.uid, minionDefId: target.defId, fromBaseIndex: source.sourceBaseIndex, toBaseIndex: selected.baseIndex, reason: DOGPILE, now: timestamp, sourcePlayerId: playerId, sourceCardUid: source.sourceCardUid, sourceDefId: DOGPILE, sourceControllerId: playerId, sourceBaseIndex: source.sourceBaseIndex, sourceKind: 'action' }) };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(GIMME_ACTION_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(GIMME_ACTION_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const source = interactionData as GimmeInteractionData | undefined;
         const selected = value as AttachedActionChoice | undefined;
         if (!source?.sourceCardUid || !selected?.cardUid || !selected.defId || selected.baseIndex === undefined) return { state, events: [] };
@@ -585,9 +585,9 @@ export function registerMunchkinOrcsInteractionHandlers(): void {
         interaction.data = { ...interaction.data, sourceCardUid: source.sourceCardUid, actionUid: selected.cardUid, actionDefId: selected.defId, actionOwnerId: selected.ownerId, hostUid: host.uid, hostBaseIndex: selected.baseIndex } satisfies GimmeInteractionData & Record<string, unknown>;
         interaction.data.optionsGenerator = latestState => buildOwnNewHostOptions(latestState.core as SmashUpCore, playerId, host.uid);
         return { state: queueInteraction(state, interaction), events: destroyEvents };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(GIMME_MINION_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(GIMME_MINION_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const source = interactionData as GimmeInteractionData | undefined;
         const selected = value as MinionChoice | undefined;
         if (!source?.sourceCardUid || !source.actionUid || !source.actionDefId || !source.actionOwnerId || !selected?.minionUid || selected.baseIndex === undefined) return { state, events: [] };
@@ -597,9 +597,9 @@ export function registerMunchkinOrcsInteractionHandlers(): void {
             state,
             events: buildSemanticOngoingAttachEvents(state.core, { cardUid: source.actionUid, defId: source.actionDefId, ownerId: source.actionOwnerId, sourcePlayerId: playerId, sourceKind: 'action', targetBaseIndex: selected.baseIndex, targetMinionUid: target.uid, onBlockedSourceDestination: 'discard', now: timestamp }),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(STALLING_MINION_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(STALLING_MINION_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const source = interactionData as StallingInteractionData | undefined;
         const selected = value as (MinionChoice & { skip?: boolean }) | undefined;
         if (selected?.skip) return { state, events: [] };
@@ -614,5 +614,5 @@ export function registerMunchkinOrcsInteractionHandlers(): void {
                 timestamp,
             } as SmashUpEvent],
         };
-    });
+    }, 'faction');
 }

@@ -93,6 +93,123 @@
           "mime": "image/png"
         }
       }
+    },
+    "cards/compressed/skeletons_pod": {
+      "variants": {
+        "webp": {
+          "sha256": "3d674fe88348336b0b3a6f5bdec2cf693d85d74db5a71714c59122285f56301b",
+          "bytes": 1034372,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "cards/compressed/explorers_pod": {
+      "variants": {
+        "webp": {
+          "sha256": "b3fab24752d42c0c3892bedd7c0ee7398738b8cb4323fed6480df8944f9da033",
+          "bytes": 1734512,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "cards/compressed/shapeshifters_pod": {
+      "variants": {
+        "webp": {
+          "sha256": "d84062c1e67a4cc10ae73e9eb2a4baae680b28b81f15ab34753e831512952221",
+          "bytes": 978600,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "cards/compressed/magical_girls_pod": {
+      "variants": {
+        "webp": {
+          "sha256": "e5e0f01b554373e27cd20d81693f4c7a7b4fcf1a60a52b6277927f951cbbed62",
+          "bytes": 712978,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "cards/compressed/mega_troopers_pod": {
+      "variants": {
+        "webp": {
+          "sha256": "9beb67cfe600bff8e272a180bb123e6e6efb052f062417e82c57f557f5ad22c6",
+          "bytes": 714442,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "cards/compressed/star_roamers_pod": {
+      "variants": {
+        "webp": {
+          "sha256": "991dcb7f93c04f5c9306be0e362339373dbd62397027921d6ac077f8b6bbeee7",
+          "bytes": 1310110,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "cards/compressed/luchadors_pod": {
+      "variants": {
+        "webp": {
+          "sha256": "34b381ec25a80a0903483711c728d5fa1ddd82abaec3885b0bf7e8112ef60561",
+          "bytes": 1606662,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "cards/compressed/action_heroes_pod": {
+      "variants": {
+        "webp": {
+          "sha256": "ac94ce38b8e1522f01a2544dceeb91284199be50b446d866c5ef88030dc0c721",
+          "bytes": 1877054,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "cards/compressed/dragons_pod": {
+      "variants": {
+        "webp": {
+          "sha256": "8ef901a621ed68b6e2cf09f743fa35252b9ceaa4b507f26f285acdab3435bfa3",
+          "bytes": 867782,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "cards/compressed/superheroes_pod": {
+      "variants": {
+        "webp": {
+          "sha256": "2e7eeb4137ebe476931c2ee671e9be138e5a1b945ec232f29077b8cd629cf755",
+          "bytes": 1007544,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "cards/compressed/vigilantes_pod": {
+      "variants": {
+        "webp": {
+          "sha256": "8595ba2d8acf58a85665ccc5044b45323ee45c74aa80f509b169a6c6ced8065a",
+          "bytes": 1883692,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "cards/compressed/tts_atlas_8789f47742": {
+      "variants": {
+        "webp": {
+          "sha256": "e21bf2e15a921afe5a7a6cd38b263a6c0388454b585d70b4d45d5eac72755034",
+          "bytes": 2677026,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "cards/compressed/tts_atlas_0b888d02fd": {
+      "variants": {
+        "webp": {
+          "sha256": "725f883969d209e10864557a02aa9cab74d691e11f734364b6490d06bce317cc",
+          "bytes": 260100,
+          "mime": "image/webp"
+        }
+      }
     }
   }
 }

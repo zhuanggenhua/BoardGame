@@ -22,7 +22,7 @@ import {
     createPromptProgram,
     executeAbilityProgram,
 } from '../domain/abilityRuntime';
-import { registerInteractionHandler } from '../domain/abilityInteractionHandlers';
+import { registerAbilityRuntimePrompt } from '../domain/abilityRuntime';
 import { registerActiveBaseAbility } from '../domain/baseAbilities';
 import type { BaseAbilityContext } from '../domain/baseAbilities';
 import { buildValidatedOngoingDetachEvents } from '../domain/ongoingDetach';
@@ -946,7 +946,7 @@ export function registerBeautyAndTheBeastAbilities(): void {
         });
     }
 
-    registerInteractionHandler(BASE_ENCHANTED_CASTLE, (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(BASE_ENCHANTED_CASTLE, (state, playerId, value, data, _random, timestamp) => {
         const choice = value as EnchantedCastleChoice | undefined;
         if (!choice || choice.skip || !choice.minionUid) return { state, events: [] };
 
@@ -980,7 +980,7 @@ export function registerBeautyAndTheBeastAbilities(): void {
                 buildEnchantedCastleUsedEvent(baseIndex, turnNumber, timestamp),
             ],
         };
-    });
+    }, 'faction');
 
     registerTrigger(ENCHANTED_OBJECTS, 'onCardsDiscarded', playDiscardedEnchantedObject, {
         global: true,

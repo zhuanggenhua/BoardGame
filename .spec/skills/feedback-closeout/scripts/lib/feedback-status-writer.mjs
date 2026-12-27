@@ -32,7 +32,7 @@ export function isProductionFeedbackBaseUrl(baseUrl) {
     }
 }
 
-export function selectFeedbackStatusWriter({ baseUrl = DEFAULT_FEEDBACK_BASE_URL, token = '' } = {}) {
+export function selectFeedbackStatusWriter({ baseUrl = DEFAULT_FEEDBACK_BASE_URL, token = '', mongo = false } = {}) {
     const normalizedBaseUrl = normalizeBaseUrl(baseUrl);
     if (String(token || '').trim()) {
         return {
@@ -42,17 +42,10 @@ export function selectFeedbackStatusWriter({ baseUrl = DEFAULT_FEEDBACK_BASE_URL
         };
     }
 
-    if (isProductionFeedbackBaseUrl(normalizedBaseUrl)) {
-        return {
-            writer: 'mongo-ssh',
-            reason: 'missing-token-production-mongo',
-            baseUrl: normalizedBaseUrl,
-        };
+    if (mongo && isProductionFeedbackBaseUrl(normalizedBaseUrl)) {
+        return { writer: 'mongo-ssh', reason: 'explicit-production-mongo', baseUrl: normalizedBaseUrl };
     }
-
-    throw new Error(
-        `当前反馈写入目标不是已确认的线上反馈接口（baseUrl=${normalizedBaseUrl}），且没有 Bearer 凭证；脚本不会把非线上目标自动改写到生产 Mongo。`,
-    );
+    return { writer: 'http', reason: 'public-player-feedback', baseUrl: normalizedBaseUrl };
 }
 
 export function shouldFallbackToMongoAfterHttpFailure({ baseUrl = DEFAULT_FEEDBACK_BASE_URL, status } = {}) {
@@ -87,13 +80,15 @@ function buildStatusPayload({ status, closedReason, resolvedMethod }) {
 }
 
 async function updateViaHttp({ baseUrl, token, id, status, closedReason, resolvedMethod, fetchImpl }) {
-    const capability = await fetchImpl(`${baseUrl}/admin-api/feedback/scope-capabilities`, { headers: { Authorization: `Bearer ${token}` } });
-    if (!capability.ok || (await capability.json()).platformOnly !== 1) throw new Error('反馈接口不支持源端排除外部游戏，停止回写');
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+    const capability = await fetchImpl(`${baseUrl}/admin-api/feedback/scope-capabilities`, { headers });
+    const features = capability.ok ? await capability.json() : {};
+    if (features.platformOnly !== 1 || (!token && features.publicPlayerFeedback !== 1)) throw new Error('反馈接口不支持所需的平台反馈权限，停止回写');
     const response = await fetchImpl(`${baseUrl}/admin-api/feedback/${id}/status?externalPublic=false`, {
         method: 'PATCH',
         headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
+            ...headers,
         },
         body: JSON.stringify(buildStatusPayload({ status, closedReason, resolvedMethod })),
     });
@@ -113,7 +108,7 @@ async function updateViaHttp({ baseUrl, token, id, status, closedReason, resolve
     const feedback = await response.json();
     return {
         writer: 'http',
-        reason: 'token-provided',
+        reason: token ? 'token-provided' : 'public-player-feedback',
         id,
         status: feedback?.status || status,
         feedback,
@@ -154,7 +149,7 @@ const feedbacks = db.collection('feedbacks');
 const externalNames = await db.collection('externalgamerecords').distinct('name');
 async function applyFeedbackStatusUpdate(input) {
 input.set.updatedAt = new Date(input.set.updatedAt);
-const filter = { _id: new ObjectId(input.id), $nor: [{gameId:/^external-/i},{'clientContext.gameId':/^external-/i},{gameName:/^external-/i},{gameName:{$in:externalNames},gameId:{$in:[null,'']},'clientContext.gameId':{$in:[null,'']}}] };
+const filter = { _id: new ObjectId(input.id), $nor: buildExternalFeedbackScope(externalNames) };
 const current = await feedbacks.findOne(filter, { projection: {
   _id: 1,
   source: 1,
@@ -319,6 +314,7 @@ function normalizeStatusRequest(options = {}) {
     return {
         baseUrl: normalizeBaseUrl(options.baseUrl || DEFAULT_FEEDBACK_BASE_URL),
         token: options.token || '',
+        mongo: options.mongo ?? (process.env.BOARDGAME_FEEDBACK_MONGO === '1'),
         id: options.id || '',
         status: options.status || '',
         closedReason: options.closedReason || '',
@@ -331,7 +327,7 @@ function normalizeStatusRequest(options = {}) {
 function assertRequestsCanBatch(requests) {
     const [first] = requests;
     for (const request of requests) {
-        if (request.baseUrl !== first.baseUrl || request.token !== first.token) {
+        if (request.mongo !== first.mongo || request.baseUrl !== first.baseUrl || request.token !== first.token) {
             throw new Error('批量反馈回写要求 baseUrl 和 token 一致');
         }
         if ((request.mongoSshTarget || '') !== (first.mongoSshTarget || '')) {
@@ -396,7 +392,7 @@ export async function updateFeedbackStatusesViaBestAvailableWriter(optionsList, 
     } catch (error) {
         if (
             error instanceof FeedbackStatusHttpError
-            && shouldFallbackToMongoAfterHttpFailure({ baseUrl: requests[0].baseUrl, status: error.status })
+            && requests[0].token && shouldFallbackToMongoAfterHttpFailure({ baseUrl: requests[0].baseUrl, status: error.status })
         ) {
             const reason = `http-auth-failed-${error.status}-production-mongo`;
             const results = updateManyViaMongoSsh({
@@ -444,7 +440,7 @@ export async function updateFeedbackStatusViaBestAvailableWriter(options, deps =
     } catch (error) {
         if (
             error instanceof FeedbackStatusHttpError
-            && shouldFallbackToMongoAfterHttpFailure({ baseUrl: request.baseUrl, status: error.status })
+            && request.token && shouldFallbackToMongoAfterHttpFailure({ baseUrl: request.baseUrl, status: error.status })
         ) {
             return updateViaMongoSsh({
                 ...request,

@@ -28,3 +28,11 @@
     background-color: transparent !important;
     box-shadow: none !important;
 }
+
+[data-map-renderer="three"] [data-scene-room-id] > .ring-1,
+[data-map-renderer="three"] [data-scene-room-id] > .-z-10 {
+    display: none;
+}
+[data-map-renderer="three"] {
+    background: radial-gradient(ellipse at 52% 48%, #26313a 0, #10191e 52%, #070c10 94%);
+}

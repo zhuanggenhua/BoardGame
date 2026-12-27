@@ -2,12 +2,14 @@ import { MathUtils, OrthographicCamera, Vector2, Vector3 } from 'three';
 import type { ZoomPanViewportFitInsets } from '../../components/game/framework/ZoomPanViewport';
 import type { MapScenePoint } from '../../engine/mapRenderer/types';
 
+import { createShotTrack, type ManorShot } from './manor/shotTrack';
+
 const MIN_ZOOM = .55;
 const MAX_ZOOM = 2.4;
 const DRAG_THRESHOLD = 6;
 const INSPECT_HOLD_MS = 480;
-const INITIAL_BEARING = 0;
-const INITIAL_TILT = MathUtils.degToRad(32);
+const INITIAL_BEARING = .24;
+const INITIAL_TILT = MathUtils.degToRad(34);
 const DISTANCE = 1800;
 
 export function createBetrayalRoomCamera(
@@ -79,6 +81,21 @@ export function createBetrayalRoomCamera(
         options.onChange(viewport.width, viewport.height);
     }
 
+    const shots = createShotTrack(
+        () => ({ x: center.x, z: center.z, zoom: camera.zoom, bearing, tilt }),
+        pose => {
+            center.set(pose.x, 0, pose.z);
+            camera.zoom = pose.zoom;
+            bearing = pose.bearing;
+            tilt = pose.tilt;
+            show();
+        },
+    );
+    function present(shot?: ManorShot) {
+        if (shot) interrupt();
+        shots.play(shot, viewport.width, viewport.height);
+    }
+
     function useBounds(mapWidth: number, mapHeight: number, fitInsets?: ZoomPanViewportFitInsets) {
         const width = host.clientWidth;
         const height = host.clientHeight;
@@ -94,21 +111,49 @@ export function createBetrayalRoomCamera(
         camera.right = width / 2;
         camera.top = height / 2;
         camera.bottom = -height / 2;
+        shots.resize(width, height);
         if (firstSize) {
             const availableWidth = Math.max(1, width - insets.left - insets.right);
             const availableHeight = Math.max(1, height - insets.top - insets.bottom);
-            const fit = Math.min(1, availableWidth / mapWidth, availableHeight / (mapHeight * .85));
+            const fit = Math.min(1.82, availableWidth / (mapWidth * .72), availableHeight / (mapHeight * .65));
             camera.zoom = MathUtils.clamp(options.initialZoom() ?? fit, MIN_ZOOM, MAX_ZOOM);
             center.set(mapWidth / 2, 0, mapHeight / 2);
             syncCamera();
             pan(new Vector2(width / 2, height / 2),
-                new Vector2(insets.left + availableWidth / 2, insets.top + availableHeight / 2));
+                new Vector2(insets.left + availableWidth / 2, insets.top + availableHeight * .56));
         }
         show();
     }
 
+    let glide = 0;
+    function interrupt() {
+        cancelAnimationFrame(glide);
+        glide = 0;
+    }
+
+    function follow(point: MapScenePoint, reduced: boolean) {
+        if (shots.active()) return;
+        interrupt();
+        if (!viewport.width) return;
+        const goal = new Vector2((viewport.width + insets.left - insets.right) / 2,
+            (viewport.height + insets.top - insets.bottom) / 2 + Math.min(45, viewport.height * .07));
+        const start = center.clone();
+        const end = start.clone().add(toGround(toScreen(point.x,point.y)).sub(toGround(goal)));
+        const began = performance.now();
+        function tick(now: number) {
+            const t = reduced ? 1 : MathUtils.clamp((now - began) / 460, 0, 1);
+            center.lerpVectors(start, end, t*t*(3-2*t));
+            show();
+            glide = t < 1 ? requestAnimationFrame(tick) : 0;
+        }
+        tick(began);
+    }
+
     function focus(point: MapScenePoint, explicit: boolean) {
         if (!viewport.width) return;
+        interrupt();
+        if (shots.active() && !explicit) return;
+        shots.cancel(true);
         const current = toScreen(point.x, point.y);
         const left = insets.left + 48;
         const top = insets.top + 48;
@@ -138,7 +183,7 @@ export function createBetrayalRoomCamera(
 
     function zoomAt(from: Vector2, to: Vector2, ratio: number, turn = 0) {
         const anchor = toGround(from);
-        camera.zoom = MathUtils.clamp(camera.zoom * ratio, MIN_ZOOM, MAX_ZOOM);
+        camera.zoom = MathUtils.clamp(camera.zoom * ratio, MIN_ZOOM, Math.max(MAX_ZOOM, camera.zoom));
         bearing += turn;
         syncCamera();
         center.add(anchor.sub(toGround(to)));
@@ -146,6 +191,7 @@ export function createBetrayalRoomCamera(
     }
 
     function pointerDown(event: PointerEvent) {
+        interrupt();
         if (!viewport.width || (event.button !== 0 && event.button !== 1 && event.button !== 2)) return;
         const point = localPoint(event);
         const screen = new Vector2(event.clientX, event.clientY);
@@ -180,6 +226,7 @@ export function createBetrayalRoomCamera(
         const previous = pointer.point;
         const screenDelta = screen.clone().sub(pointer.screen);
         if (!dragging && (screen.distanceTo(pointer.start) >= DRAG_THRESHOLD || pointers.size > 1)) {
+            shots.cancel();
             dragging = true;
             suppressClick = true;
             cancelInspect();
@@ -223,8 +270,10 @@ export function createBetrayalRoomCamera(
     }
 
     function wheel(event: WheelEvent) {
+        interrupt();
         if (!viewport.width || event.deltaY === 0) return;
         event.preventDefault();
+        shots.cancel();
         options.onManualInteraction();
         const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewport.height : 1);
         const point = localPoint(event);
@@ -264,8 +313,10 @@ export function createBetrayalRoomCamera(
     host.addEventListener('click', click, true);
 
     return {
-        camera, useBounds, focus,
+        camera, useBounds, focus, follow, present,
         dispose() {
+            shots.cancel();
+            interrupt();
             cancelInspect();
             host.ownerDocument.removeEventListener('pointerdown', clearInspectClick, true);
             host.ownerDocument.removeEventListener('click', blockReleaseClick, true);

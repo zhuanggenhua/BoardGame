@@ -1,6 +1,7 @@
 import {
     buildFactionSelectionIdentitySet,
     isSmashUpDiyFaction,
+    isSmashUpFactionHidden,
     isSmashUpFactionSelectionIdentityImplementationInProgress,
     normalizeFactionSelectionId,
     SMASHUP_FACTION_IDS,
@@ -232,6 +233,7 @@ export const SMASHUP_FACTION_PARTICIPATION_GROUPS: SmashUpFactionParticipationGr
         labelKey: 'setup.factionParticipation.groups.custom',
         factionIds: [
             SMASHUP_FACTION_IDS.HULUWAWA,
+            SMASHUP_FACTION_IDS.DIY_KONOHA,
         ],
     },
     {
@@ -251,6 +253,7 @@ export function isSmashUpFactionAvailableForParticipation(
     enabledExpansions: readonly string[] = DEFAULT_ENABLED_EXPANSIONS,
 ): boolean {
     return factionId !== SMASHUP_FACTION_IDS.MADNESS
+        && !isSmashUpFactionHidden(factionId)
         && (!isSmashUpDiyFaction(factionId) || enabledExpansions.includes('diy'))
         && getFactionCards(factionId).length > 0;
 }

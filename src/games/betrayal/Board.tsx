@@ -1,3 +1,6 @@
+import "./manor/hud.css";
+import "./manor/decisions.css";
+import { DecisionSlip, MapFocusStrip } from "./decisionSlip";
 import { useSceneCombatMotion } from "./useSceneCombatMotion";
 import { BetrayalMirrorHauntSurface } from "./mirrorHauntSurface";
 import { useReducedMotionPreference } from "../../hooks/ui/useReducedMotionPreference";
@@ -216,9 +219,7 @@ import {
   resolveBetrayalDamageAllocationTraitAdjustment,
 } from "./damageAllocationReadModel";
 import {
-  BETRAYAL_ROOM_TILE_VISUALS,
   resolveBetrayalRoomNodeTileVisual,
-  resolveBetrayalRoomTileVisual,
 } from "./roomAtlas";
 import { BetrayalTopPromptStackSurface } from "./topPromptStackSurface";
 import {
@@ -284,11 +285,9 @@ import {
   centerBetrayalRect,
   findBetrayalTestElement,
   readBetrayalViewportRect,
-  type BetrayalViewportRect,
   type BetrayalVisualTransition,
 } from "./visualTransitionSurface";
 import {
-  BETRAYAL_DISCOVERY_ITEM_AUTO_ADVANCE_DELAY_MS,
 } from "./visualTiming";
 import { logMobileRuntimeCritical } from "../../lib/mobile/mobileRuntimeDebug";
 import { BetrayalReferenceOverlaySurface } from "./referenceOverlaySurface";
@@ -669,6 +668,12 @@ export default function BetrayalBoard({
   );
   const [referenceOpen, setReferenceOpen] = React.useState(false);
   const [scenarioReaderOpen, setScenarioReaderOpen] = React.useState(false);
+  React.useEffect(() => {
+    if (isGameOver) {
+      setScenarioReaderOpen(false);
+      setReferenceOpen(false);
+    }
+  }, [isGameOver]);
   const [referenceSide, setReferenceSide] =
     React.useState<ReferencePageId>("front");
   const [
@@ -977,9 +982,6 @@ export default function BetrayalBoard({
           (explorer) => explorer.playerId === observedExplorerPlayerId,
         )
       : null) ?? viewerExplorer;
-  const observedExplorerRoomName =
-    core.rooms.find((room) => room.id === observedExplorer.roomId)?.name ??
-    t("board.rooms.unknown");
   const isObservingOtherExplorer =
     observedExplorer.playerId !== core.currentExplorer.playerId;
   const inspectedExplorer =
@@ -1207,7 +1209,6 @@ export default function BetrayalBoard({
     if (
       !(
         shouldShowScenarioStartOpening ||
-        turnIntroKey ||
         (scenarioReaderOpen && isReferenceScenarioOpeningStage)
       )
     ) {
@@ -1223,7 +1224,6 @@ export default function BetrayalBoard({
     isReferenceScenarioOpeningStage,
     scenarioReaderOpen,
     shouldShowScenarioStartOpening,
-    turnIntroKey,
   ]);
 
   React.useEffect(() => {
@@ -1425,10 +1425,10 @@ export default function BetrayalBoard({
   }, []);
 
   React.useEffect(() => {
-    setSelectedExplorerId(
-      baseCore.selectedExplorerByPlayerId[viewerPlayerId] ??
-        EXPLORER_CATALOG[0]!.explorerId,
-    );
+    const occupied = new Set(Object.values(baseCore.selectedExplorerByPlayerId));
+    setSelectedExplorerId(baseCore.selectedExplorerByPlayerId[viewerPlayerId] ??
+      EXPLORER_CATALOG.find(({ explorerId }) => !occupied.has(explorerId))?.explorerId ??
+      EXPLORER_CATALOG[0]!.explorerId);
   }, [baseCore, playerID, viewerPlayerId]);
 
   const dispatchCommand = React.useCallback(
@@ -1610,7 +1610,17 @@ export default function BetrayalBoard({
     }
     setScenarioStartOpeningCinematicKey(null);
   }, [scenarioStartOpeningKey]);
-  const roomOccupants = React.useMemo(() => buildRoomOccupants(core), [core]);
+  // Hold the pawn at the check until rerolls are final. Rules and roll controls use the live core.
+  const mapCore = React.useMemo(() => {
+    const roll = core.recentRoll;
+    const effect = roll?.roomEndTurn;
+    if (effect?.kind !== "speedCheckFallToBasement" || !effect.nextPlayerId ||
+        !effect.previousDestinationRoomId || core.currentExplorer.playerId !== roll?.playerId ||
+        core.currentExplorer.roomId !== effect.previousDestinationRoomId) return core;
+    return { ...core, activeRoomId: effect.originalRoomId,
+      currentExplorer: { ...core.currentExplorer, roomId: effect.originalRoomId } };
+  }, [core]);
+  const roomOccupants = React.useMemo(() => buildRoomOccupants(mapCore), [mapCore]);
   const roomMonsters = React.useMemo(() => buildRoomMonsters(core), [core]);
   const movingExplorerPlayerId =
     visualTransition?.kind === "explorer-move"
@@ -1645,8 +1655,8 @@ export default function BetrayalBoard({
     [inspectedMonster, monsterStatuses],
   );
   const currentExplorerFloor = React.useMemo(
-    () => resolveExplorerFloor(core),
-    [core],
+    () => resolveExplorerFloor(mapCore),
+    [mapCore],
   );
   const viewerExplorerFloor = React.useMemo(
     () => resolveExplorerFloorByPlayer(core, viewerPlayerId),
@@ -1677,8 +1687,8 @@ export default function BetrayalBoard({
     [currentRoom, t],
   );
   const occupiedRoomMapFloors = React.useMemo(
-    () => resolveOccupiedRoomMapFloors(core),
-    [core],
+    () => resolveOccupiedRoomMapFloors(mapCore),
+    [mapCore],
   );
   React.useEffect(() => {
     const previousPlayer = previousTurnCameraPlayerRef.current;
@@ -1823,14 +1833,12 @@ export default function BetrayalBoard({
     ],
   );
   const {
-    recentRollInterventionOwner,
     inventoryActionPlayerId,
     actionInventoryCards,
     inventoryDisplayExplorer,
     isInventoryDisplayReadOnly,
     visibleInventoryCards,
     selectedInventoryCard,
-    selectedInventoryUseEffect,
     selectedInventoryUseEffectMode,
     selectedInventoryHealTarget,
     selectedInventoryRollTotalReplacementEffect,
@@ -2247,7 +2255,6 @@ export default function BetrayalBoard({
     ],
   );
   const {
-    tradeTargets,
     canUseDogTrade,
     dogTradeTargets,
     activeTradeTargets,
@@ -2255,7 +2262,6 @@ export default function BetrayalBoard({
     selectedTradeTarget,
     selectedTradeReturnCardIds,
     selectedTradeGiveCardIds,
-    selectedTradeGiveCards,
     selectedDogTradeCardIds,
     selectedDogTradeCardNames,
     selectedTradeGiveText,
@@ -2280,7 +2286,6 @@ export default function BetrayalBoard({
     [attackWeaponCardStatuses, core, previewState.selectedAttackWeaponCardId],
   );
   const {
-    attackWeaponCards,
     dynamiteAttackWeaponCard,
     selectedAttackWeaponCardId,
     selectedAttackWeaponEffectId,
@@ -2793,7 +2798,6 @@ export default function BetrayalBoard({
     selectedHelpingHandsTrollHandMoveMonsterId,
     isHelpingHandsTrollHandMoveMode,
     helpingHandsMovableTrollHandIds,
-    monsterActionPanel,
     isDeadTraitorJackSpiritControlTurn,
     controlledMoveMonsterId,
     monsterTurnStartActionSlot,
@@ -3493,13 +3497,11 @@ export default function BetrayalBoard({
       settledRecentRollId === coreRecentRollDisplayKey);
   const combatMotion = useSceneCombatMotion(
     getEventStreamEntries(G), reducedCombatMotion, rollbackRevision,
-    isRoomViewportReady && (core.recentRoll?.kind !== "attackRoll" || isRecentRollDismissed),
+    isRoomViewportReady && (core.recentRoll?.kind !== "attackRoll" || isAttackImpactReady),
   );
   const attackImpactPresentationKey =
     core.recentRoll?.kind === "attackRoll" && isAttackImpactReady
-      ? `${coreRecentRollDisplayKey ?? core.recentRoll.id}:${
-          isRecentRollDismissed ? "board" : "review"
-        }`
+      ? `${coreRecentRollDisplayKey ?? core.recentRoll.id}:impact`
       : null;
   const queuedHauntOpeningDiscoveryEntry =
     !currentHauntOpeningDiscovery &&
@@ -3875,7 +3877,6 @@ export default function BetrayalBoard({
     totalCount: recentRollTotalCount,
     fullyAcknowledged: recentRollFullyAcknowledged,
     hasAcknowledgeableRecentRoll,
-    viewerHasAcknowledged: hasCurrentViewerAcknowledgedRecentRoll,
     canViewerAcknowledge: canCurrentViewerAcknowledgeRecentRoll,
   } = recentRollAcknowledgement;
   const canDismissLatestDiscoveryByBackdrop =
@@ -4180,43 +4181,6 @@ export default function BetrayalBoard({
   ]);
   React.useEffect(() => {
     const pendingResolution = latestDiscoveryPendingCardResolution;
-    if (
-      !pendingResolution ||
-      !latestDiscoveryIsStandaloneItemGain ||
-      pendingDamageAllocation ||
-      !latestDiscoverySurfaceCanBeAcknowledged ||
-      pendingResolution.acknowledgedPlayerIds?.includes(viewerPlayerId)
-    ) {
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      const currentResolution = latestDiscoveryPendingCardResolution;
-      if (
-        currentResolution?.id !== pendingResolution?.id ||
-        !canCurrentViewerAcknowledgeCardResolution ||
-        pendingDamageAllocation ||
-        !latestDiscoverySurfaceCanBeAcknowledged ||
-        isVisualBusy
-      ) {
-        return;
-      }
-      dispatch(BETRAYAL_COMMANDS.ACKNOWLEDGE_CARD_RESOLUTION, {
-        resolutionId: currentResolution.id,
-      });
-    }, BETRAYAL_DISCOVERY_ITEM_AUTO_ADVANCE_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [
-    canCurrentViewerAcknowledgeCardResolution,
-    dispatch,
-    isVisualBusy,
-    latestDiscoveryPendingCardResolution,
-    latestDiscoveryIsStandaloneItemGain,
-    latestDiscoverySurfaceCanBeAcknowledged,
-    pendingDamageAllocation,
-    viewerPlayerId,
-  ]);
-  React.useEffect(() => {
-    const pendingResolution = latestDiscoveryPendingCardResolution;
     if (pendingResolution && latestDiscoveryEntry?.sourceKey) {
       latestDiscoveryPendingResolutionSeenRef.current = {
         sourceKey: latestDiscoveryEntry.sourceKey,
@@ -4335,25 +4299,38 @@ export default function BetrayalBoard({
   const handleConfirmExorciseRollReview = React.useCallback(() => {
     setConfirmedExorciseRollId(core.recentRoll?.id ?? null);
   }, [core.recentRoll?.id]);
-  const recentRollAcknowledgeLabel = !hasAcknowledgeableRecentRoll
-    ? t("board.roll.backToBoard")
-    : canCurrentViewerAcknowledgeRecentRoll
-      ? t("board.discovery.confirmWithProgress", {
-          confirmed: recentRollConfirmedCount,
-          total: recentRollTotalCount,
-        })
-      : t("board.discovery.confirmedWithProgress", {
-          confirmed: recentRollConfirmedCount,
-          total: recentRollTotalCount,
-        });
-  const recentRollAcknowledgeActionSlot = hasAcknowledgeableRecentRoll ? (
+  // Let resolved attacks and collapsing floors lead into their physical outcome.
+  const collapseCheck = core.recentRoll?.roomEndTurn?.kind === "speedCheckFallToBasement";
+  const fallsThroughFloor = collapseCheck && !!core.recentRoll?.roomEndTurn?.previousDestinationRoomId;
+  // Turn-end checks use ACKNOWLEDGE_TURN_END_ROLL, outside the shared roll queue.
+  const canAdvanceRoll = collapseCheck
+    ? core.recentRoll?.playerId === viewerPlayerId && !!core.recentRoll.roomEndTurn?.nextPlayerId
+    : canCurrentViewerAcknowledgeRecentRoll;
+  const advanceResolvedRoll = Boolean(
+    (core.recentRoll?.attack || collapseCheck) && shouldShowRecentRollReview && isCoreRecentRollReadable &&
+    canAdvanceRoll && !hasRecentRollModifier && !recentRollRerollSelection &&
+    !isTutorialActive && !isRecentRollDismissed && !isVisualBusy &&
+    (collapseCheck || (!latestDiscoveryEntry && !combatMotion)),
+  );
+  const finishResolvedRoll = React.useRef(handleDismissRecentRoll);
+  React.useLayoutEffect(() => { finishResolvedRoll.current = handleDismissRecentRoll; }, [handleDismissRecentRoll]);
+  React.useEffect(() => {
+    if (!advanceResolvedRoll) return;
+    const timer = window.setTimeout(() => finishResolvedRoll.current(), 2400);
+    return () => window.clearTimeout(timer);
+  }, [advanceResolvedRoll, coreRecentRollDisplayKey, rollbackRevision]);
+  const recentRollAcknowledgeLabel = !canAdvanceRoll
+    ? t("study.watching")
+    : hasRecentRollModifier ? t("study.keepRoll") : fallsThroughFloor && isCoreRecentRollReadable ? t("study.collapse") : t("board.roll.backToBoard");
+  const recentRollAcknowledgeActionSlot = hasAcknowledgeableRecentRoll || collapseCheck ? (
     <BetrayalConfirmButton
       type="button"
       data-testid="betrayal-roll-continue"
+      data-auto-return={advanceResolvedRoll || undefined}
       data-recent-roll-confirmed-count={String(recentRollConfirmedCount)}
       data-recent-roll-required-count={String(recentRollTotalCount)}
       className={`pointer-events-auto min-w-[168px] shrink-0 px-5 shadow-[0_10px_22px_rgba(0,0,0,0.34)] ${betrayalConfirmButtonClass}`}
-      disabled={!canCurrentViewerAcknowledgeRecentRoll}
+      disabled={!canAdvanceRoll}
       onClick={handleDismissRecentRoll}
     >
       {recentRollAcknowledgeLabel}
@@ -4440,7 +4417,7 @@ export default function BetrayalBoard({
     });
   }, [referencePages]);
   const handleReferenceScenarioTurn = (direction: "back" | "forward") => {
-    if (direction === "forward" && !canEnterReferenceScenarioBook) return;
+    if (referenceScenarioTurnDirection || (direction === "forward" && !canEnterReferenceScenarioBook)) return;
     const shouldAdvanceScenarioTurnTutorial =
       isTutorialActive &&
       direction === "forward" &&
@@ -4521,11 +4498,12 @@ export default function BetrayalBoard({
 
     pendingDiscoveryGainVisualRef.current =
       currentResolution &&
+      (!latestDiscoveryVisibleProcessCard || latestDiscoveryVisibleProcessCard.outcome === "gained") &&
       latestDiscoveryPendingPossessionCard &&
       latestDiscoveryPendingPossessionVisual
         ? (() => {
             const sourceRect = readBetrayalViewportRect(
-              findBetrayalTestElement("betrayal-discovery-card-front-atlas"),
+              findBetrayalTestElement("betrayal-discovery-card-bounds"),
             );
             return sourceRect
               ? {
@@ -4543,6 +4521,7 @@ export default function BetrayalBoard({
     latestDiscoveryPendingCardResolution,
     latestDiscoveryPendingPossessionCard,
     latestDiscoveryPendingPossessionVisual,
+    latestDiscoveryVisibleProcessCard,
     startPendingDiscoveryGainVisual,
   ]);
   const latestDiscoveryPanelVisual =
@@ -5292,6 +5271,7 @@ export default function BetrayalBoard({
   }
 
   function handleResolveDamageAllocation() {
+    if (isVisualBusy || !isPendingDamageAllocationForViewer) return;
     const payload = resolveBetrayalDamageAllocationCommandPayload(
       pendingDamageAllocationReadModel,
     );
@@ -6036,6 +6016,19 @@ export default function BetrayalBoard({
     selectedBloodFromStoneStoneCherubRoomIds,
   ]);
 
+  const clearCardChoice = React.useCallback(() => {
+    setInventoryPreviewCardId(null);
+    selectedAttackWeaponCardIdRef.current = null;
+    setPreviewState(previous => ({
+      ...previous, selectedInventoryCardId: null, selectedAttackWeaponCardId: null,
+      selectedInventoryTargetPlayerId: null, selectedInventoryTargetRoomId: null,
+      selectedInventoryReplacementRollTotal: null, selectedMaskTargetRoomIdsByTokenId: {},
+      activeMaskTargetTokenId: null, selectedTradeTargetPlayerId: null, selectedTradeGiveCardIds: [],
+      selectedTradeReturnCardIds: [], selectedDogTradeCardIds: [], tradeSelectionTouched: false,
+      selectedCorpseLootTargetPlayerId: null, interactionMode: "default",
+    }));
+  }, []);
+
   const handleCancelHauntTargeting = React.useCallback(() => {
     selectedAttackWeaponCardIdRef.current = null;
     setInventoryPreviewCardId(null);
@@ -6560,7 +6553,8 @@ export default function BetrayalBoard({
     interactionMode: previewState.interactionMode,
     isViewerTurn: core.currentPlayer === viewerPlayerId,
     visualBusy: isVisualBusy,
-    hasPendingDecision: hasPendingMapDecision,
+    hasPendingDecision: hasPendingMapDecision || shouldShowInlineTradeConfirm ||
+      Boolean(previewState.hauntTargetingActionKind?.startsWith("attack-")),
     isExclusiveMonsterTurn: isExclusiveMonsterTurnForCurrentPlayer,
     isDeadControlledMonster: Boolean(controlledMoveMonsterId),
     hasLegalMoveTargets: moveTargetRooms.length > 0,
@@ -6635,6 +6629,8 @@ export default function BetrayalBoard({
           textClassName="text-lg font-semibold"
         >
           <CharacterSelectScreen
+            quickStart={!isMultiplayer && !isTutorialMode && !gameMode?.isSpectator && baseCore.playerIds.every((id) =>
+              id === viewerPlayerId || (seatControllers?.[id] ?? baseCore.seatControllers?.[id])?.type === "local-ai")}
             core={baseCore}
             matchData={matchData}
             effectiveLocale={effectiveLocale}
@@ -6855,7 +6851,7 @@ export default function BetrayalBoard({
             label={t(scenarioStartOpeningSection.labelKey)}
             text={t(scenarioStartOpeningSection.bodyKey)}
             continueLabel={t("board.scenario.readerContinue")}
-            compact={false}
+            egypt={activeHauntDossier.id === "mummyRampage"}
             onContinue={dismissScenarioStartOpening}
           />
         ) : null}
@@ -6935,6 +6931,7 @@ export default function BetrayalBoard({
                   className="grid h-[54px] min-w-[58px] place-items-center rounded-[8px] border border-[#756244] bg-[radial-gradient(circle_at_35%_30%,rgba(190,233,97,0.22),rgba(20,28,18,0.94)_72%)] px-1 text-center shadow-[0_0_18px_rgba(130,177,76,0.18)]"
                   data-tutorial-id="betrayal-moves-remaining"
                   data-testid="betrayal-movement-snapshot"
+                  style={{ "--stride": `${Math.min(100, Math.max(0, core.movesRemaining * 100 / Math.max(1, turnStartSpeedForHud)))}%` } as React.CSSProperties}
                   data-moves-remaining={core.movesRemaining}
                   data-turn-start-speed={turnStartSpeedForHud}
                 >
@@ -6992,8 +6989,9 @@ export default function BetrayalBoard({
                 }`}
               >
               <BetrayalObservedExplorerPanelSurface
+                tutorialTracks={isTutorialActive && tutorialStep?.highlightTarget === "betrayal-current-traits"}
                 explorer={leftRailExplorer}
-                roomName={leftRailRoomName}
+                roomName={mapCore !== core && leftRailExplorer.playerId === core.currentExplorer.playerId ? mapCore.rooms.find(r => r.id === mapCore.currentExplorer.roomId)?.name ?? leftRailRoomName : leftRailRoomName}
                 abilityName={leftRailAbilityName}
                 abilityText={leftRailAbilityText}
                 locale={effectiveLocale}
@@ -7265,8 +7263,11 @@ export default function BetrayalBoard({
                   displaySummary={latestDiscoveryDisplaySummary}
                   panelVisual={latestDiscoveryPanelVisual}
                   resolutionSteps={latestDiscoveryResolutionSteps}
+                  isSearchOwner={latestDiscoveryPendingCardResolution?.playerId === viewerPlayerId}
                   visibleProcessCard={latestDiscoveryVisibleProcessCard}
                   searchStepNumber={latestDiscoverySearchStepNumber}
+                  onSeekSearch={canAdvanceLatestDiscoverySearch && !pendingDamageAllocation && !isVisualBusy
+                    ? setLatestDiscoverySearchRevealIndex : undefined}
                   searchSequenceLength={latestDiscoverySearchSequence.length}
                   searchFinalEffectText={latestDiscoverySearchFinalEffectText}
                   shouldShowCardFace={shouldShowLatestDiscoveryCardFace}
@@ -7339,6 +7340,15 @@ export default function BetrayalBoard({
                     allocation={pendingDamageAllocation}
                     explorerName={pendingDamageExplorerName}
                     selectedTraitsCount={selectedDamageAllocationTraits.length}
+                    adjustment={{
+                      explorer: pendingDamageExplorer ?? null, phase: pendingDamageAllocationPhase,
+                      allowed: pendingDamageAllocationAllowedTraits, chosen: selectedDamageAllocationTraits,
+                      adjust: handleAdjustDamageAllocationTrait, canAdd: canIncrementDamageAllocationTrait,
+                    }}
+                    onUndo={() => {
+                      const last = selectedDamageAllocationTraits[selectedDamageAllocationTraits.length - 1];
+                      if (last) handleAdjustDamageAllocationTrait(last, -1);
+                    }}
                     resolvedDamageKind={
                       pendingDamageUsesBrooch
                         ? "general"
@@ -7351,7 +7361,7 @@ export default function BetrayalBoard({
                     }
                     canUseBrooch={canUseBroochForPendingDamageAllocation}
                     usesBrooch={pendingDamageUsesBrooch}
-                    canAct={isPendingDamageAllocationForViewer}
+                    canAct={isPendingDamageAllocationForViewer && !isVisualBusy}
                     ready={pendingDamageAllocationReady}
                     onToggleBrooch={handleToggleDamageAllocationBrooch}
                     onResolve={handleResolveDamageAllocation}
@@ -7490,6 +7500,8 @@ export default function BetrayalBoard({
                 />
 
                 <BetrayalRoomMapSurface
+                  discoveryShot={shouldShowLatestDiscoverySurface && !renderedEventChoice && shouldShowLatestDiscoveryCardFace}
+                  rollShot={shouldShowRecentRollReview && !continuousTraitRoll}
                   sceneTutorialCommands={isTutorialActive
                     ? tutorialStep?.allowedCommands ?? (tutorialStep?.infoStep ? [] : undefined)
                     : undefined}
@@ -7717,6 +7729,13 @@ export default function BetrayalBoard({
                   onSelectExplorerTarget={handleSelectExplorerTarget}
                   onOpenExplorerDetails={openExplorerDetails}
                   movableExplorerPlayerId={mapObjectInteraction.canSelectExplorer ? core.currentExplorer.playerId : null}
+                  attackPreview={!isTutorialMode && !isGameOver && !shouldHideTableChromeForBlockingOverlay &&
+                    !hasPendingMapDecision && !isVisualBusy && !hasTradeDraftSelection &&
+                    previewState.interactionMode === "default" && !previewState.hauntTargetingActionKind &&
+                    !selectedInventoryCard && attackDeclarationTargetPlayerIds.traitorPlayerId &&
+                    mapObjectInteraction.dockActions.some(item => item.id === "attackTraitor" && !item.disabled)
+                    ? { playerId: attackDeclarationTargetPlayerIds.traitorPlayerId, select: actionHandlerMap.attackTraitor }
+                    : undefined}
                   onToggleExplorerMove={handleMoveAction}
                   canDirectMove={mapObjectInteraction.canMoveToRoom}
                   canShowPassiveMoveTargets={mapObjectInteraction.canSelectExplorer}
@@ -7794,6 +7813,7 @@ export default function BetrayalBoard({
                 (visibleActionItems.length > 0 || Boolean(viewerPlayerId && core.scenarioRuntime.uponReflection?.hintedEvents.some((hint) => hint.targetPlayerId === viewerPlayerId))) &&
                 !isEndgameExorciseRollReview &&
                 !renderedEventChoice &&
+                !pendingRoomPlacementPreview &&
                 !isInlineDamageAllocationActive &&
                 !shouldHideTableChromeForBlockingOverlay ? (
                   <BetrayalHudRegion
@@ -7871,6 +7891,39 @@ export default function BetrayalBoard({
                         onDecline={() => handleResolveSicknessExchange(false)}
                       />
                     ) : null}
+                    {core.currentPlayer === viewerPlayerId && !isVisualBusy && !hasPendingMapDecision &&
+                      !shouldPauseHauntBoardActions && !isDynamiteRoomTargetingMode && !isTutorialMode && (
+                      isMonsterMoveMode && selectedMonsterMoveEntry ? (
+                        <MapFocusStrip targets={selectedMonsterMoveEntry.targetRooms} onFocus={focusRoomOnMap} />
+                      ) : isMonsterAttackMode || isHeroAttackTargetingMode ? (
+                        <MapFocusStrip
+                          targets={allExplorers
+                            .filter(({ playerId }) => (isMonsterAttackMode
+                              ? selectedMonsterAttackTargetPlayerIds
+                              : heroAttackTargetPlayerIds).has(playerId))
+                            .map(({ playerId, displayName }) => ({ id: playerId, name: displayName }))}
+                          onFocus={focusExplorerRoom}
+                        />
+                      ) : null
+                    )}
+                    {!isDustSicknessExchangeMode && !isHauntTargetingMode &&
+                      !isMummyRewardChooserVisible && !isHelpingHandsRewardChooserVisible && (
+                      <DecisionSlip
+                        exchange={pendingTradeAgreement && (isPendingTradeFromViewer || isPendingTradeForViewer) ? {
+                          partner: (isPendingTradeForViewer ? pendingTradeRequester : pendingTradeTarget)?.displayName,
+                          give: isPendingTradeForViewer ? pendingTradeReturnText : pendingTradeGiveText,
+                          receive: isPendingTradeForViewer ? pendingTradeGiveText : pendingTradeReturnText,
+                          committed: true,
+                        } : isTradeDraftActive && (selectedTradeTarget || hasTradeDraftSelection) ? {
+                          partner: selectedTradeTargetName ?? undefined,
+                          give: selectedTradeGiveText, receive: selectedTradeReturnText, committed: false,
+                        } : null}
+                        item={isTradeDraftActive
+                          ? actionInventoryCards.find(card => selectedTradeGiveCardIds.length === 1 && card.id === selectedTradeGiveCardIds[0])
+                          : selectedInventoryCard ?? actionInventoryCards.find(card => card.id === selectedAttackWeaponCardId)}
+                        onInspect={setInventoryPreviewCardId} onCancel={clearCardChoice}
+                      />
+                    )}
                     {shouldShowTradeActionPanel ? (
                       <BetrayalTradeActionPanelSurface
                         instructionText={tradeInstructionText}
@@ -7913,7 +7966,9 @@ export default function BetrayalBoard({
                     !isHelpingHandsRewardChooserVisible ? (
                       <div className="pointer-events-auto relative flex min-h-[48px] w-full items-end justify-center gap-3">
                         <BetrayalActionDockSurface
-                          actions={mapObjectInteraction.dockActions}
+                          actions={shouldShowInlineTradeConfirm
+                            ? mapObjectInteraction.dockActions.filter(action => action.id !== "endTurn")
+                            : mapObjectInteraction.dockActions}
                           phase={core.phase}
                           recommendedAction={core.recommendedAction}
                           interactionMode={previewState.interactionMode}
@@ -8076,6 +8131,7 @@ export default function BetrayalBoard({
             referenceScenarioOpeningSection={referenceScenarioOpeningSection}
             referenceScenarioTurnDirection={referenceScenarioTurnDirection}
             referenceScenarioTurnSnapshot={referenceScenarioTurnSnapshot}
+            pages={referenceScenarioPages}
             referenceScenarioLeftPage={referenceScenarioLeftPage}
             referenceScenarioRightPage={referenceScenarioRightPage}
             canTurnReferenceScenarioBack={canTurnReferenceScenarioBack}

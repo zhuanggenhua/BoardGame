@@ -176,6 +176,7 @@ describe('Feedback Module (e2e)', () => {
         const id = String(record?._id);
         const read = await request(app.getHttpServer()).get(`/admin-api/feedback/${id}`).auth(developerToken, { type: 'bearer' }).expect(200);
         expect(read.body.content).toBe('第三方游戏反馈');
+        await request(app.getHttpServer()).patch('/admin-api/feedback/' + id + '/status').send({ status: 'in_progress' }).expect(404);
         expect(read.body.contactInfo).toBeUndefined();
         expect(read.body.canManage).toBe(false);
         const list = await request(app.getHttpServer()).get('/admin-api/feedback?summaryOnly=true&reporterType=user').auth(developerToken, { type: 'bearer' }).expect(200);
@@ -186,6 +187,20 @@ describe('Feedback Module (e2e)', () => {
         expect(platformOnly.body.items).not.toEqual(expect.arrayContaining([expect.objectContaining({ contentPreview: '第三方游戏反馈' })]));
         const legacy = await feedbackModel.create({ content: '外部游戏旧反馈', gameName: '公开测试游戏', type: 'bug', reporterType: 'user' });
         await request(app.getHttpServer()).get(`/admin-api/feedback/${legacy._id}?externalPublic=false`).auth(developerToken, { type: 'bearer' }).expect(404);
+        const http = request(app.getHttpServer());
+        for (const clientContext of [undefined, { gameId: '公开测试游戏' }]) {
+            const submitted = await http.post('/feedback')
+                .send({ gameName: '公开测试游戏', clientContext, content: '未选择公开的外部反馈' }).expect(201);
+            const url = '/admin-api/feedback/' + submitted.body._id;
+            await http.get(url).expect(404);
+            await http.patch(url + '/status').send({ status: 'in_progress' }).expect(404);
+        }
+        const platform = await http.post('/feedback').send({
+            gameName: '公开测试游戏', clientContext: { gameId: 'smashup' }, content: '有平台 ID 的同名游戏',
+        }).expect(201);
+        const platformList = await http.get('/admin-api/feedback?externalPublic=false&reporterType=user').expect(200);
+        expect(platformList.body.total).toBe(1);
+        expect(platformList.body.items[0]._id).toBe(platform.body._id);
         const guestRead = await request(app.getHttpServer()).get(`/admin-api/feedback/${id}`).expect(200);
         expect(guestRead.body.content).toBe('第三方游戏反馈');
         expect(guestRead.body.contactInfo).toBeUndefined();
@@ -476,7 +491,7 @@ describe('Feedback Module (e2e)', () => {
             missingFields: ['randomCursor'],
         });
         expect(reconciled.body.diagnosticPacket.collectionErrors ?? []).toEqual([]);
-        expect(JSON.stringify((await request(app.getHttpServer()).get(`/admin-api/feedback/${id}`).expect(404)).body)).not.toContain('private-data');
+        expect(JSON.stringify((await request(app.getHttpServer()).get(`/admin-api/feedback/${id}`).expect(200)).body)).not.toContain('private-data');
     });
 
     it('保留已捕获触发命令并独立标记不完整的状态快照', async () => {
@@ -662,12 +677,12 @@ describe('Feedback Module (e2e)', () => {
         expect(res.body.source).toBe('feedback-modal');
     });
 
-    it('匿名反馈列表只返回投影后的系统诊断，不返回任何用户反馈', async () => {
+    it('匿名反馈列表展示真人原文和脱敏系统摘要', async () => {
         const { adminToken, developerToken } = await seedUsers();
         await request(app.getHttpServer())
             .post('/feedback')
             .send({
-                content: '不得公开的匿名用户反馈正文',
+                content: '匿名用户反馈正文',
                 type: 'bug',
                 severity: 'low',
                 gameName: 'tictactoe',
@@ -700,13 +715,13 @@ describe('Feedback Module (e2e)', () => {
             .get('/admin-api/feedback?limit=20')
             .expect(200);
 
-        expect(listRes.body.items).toHaveLength(1);
+        expect(listRes.body.items).toHaveLength(2);
         expect(listRes.body.items[0].reporterType).toBe('system');
         expect(listRes.body.items[0].stateSnapshot).toContain('offensiveRoll');
         expect(listRes.body.items[0].content).toBeUndefined();
         expect(listRes.body.items[0].diagnosticReplayability).toBeUndefined();
         expect(listRes.body.items[0].diagnosticPacket?.replayability).toBeUndefined();
-        expect(JSON.stringify(listRes.body)).not.toContain('不得公开的匿名用户反馈正文');
+        expect(listRes.body.items).toContainEqual(expect.objectContaining({ content: '匿名用户反馈正文', canManage: false, canUpdateStatus: true }));
         expect(JSON.stringify(listRes.body)).not.toContain('anonymous-system-option-canary');
         expect(JSON.stringify(listRes.body)).not.toContain('anonymous-replayability-capture-canary');
         expect(listRes.body.items[0].canManage).toBe(false);
@@ -714,7 +729,7 @@ describe('Feedback Module (e2e)', () => {
         const summaryRes = await request(app.getHttpServer())
             .get('/admin-api/feedback?summaryOnly=true&limit=20')
             .expect(200);
-        expect(summaryRes.body.items).toHaveLength(1);
+        expect(summaryRes.body.items).toHaveLength(2);
         expect(summaryRes.body.items[0].contentPreview).toBe('系统自动诊断');
         expect(summaryRes.body.items[0].diagnosticReplayability).toBeUndefined();
 
@@ -743,6 +758,71 @@ describe('Feedback Module (e2e)', () => {
         );
         expect(developerItem?.diagnosticReplayability).toBe('partial');
         expect(developerItem?.diagnosticPacket?.replayability).toBe('partial');
+    });
+
+    it('历史真人反馈在列表、摘要与详情均可读取并处理，旧版自动报告仅公开摘要', async () => {
+        const http = request(app.getHttpServer());
+        const legacy = await feedbackModel.collection.insertOne({
+            content: '早期反馈', status: 'open', contactInfo: 'legacy-contact', createdAt: new Date(),
+        });
+        const auto = await feedbackModel.collection.insertOne({
+            content: '自动报告', status: 'open', source: 'client-window-error', createdAt: new Date(),
+        });
+        for (const summaryOnly of [true, false]) {
+            const list = await http.get('/admin-api/feedback').query({ reporterType: 'user', summaryOnly }).expect(200);
+            expect(list.body.total).toBe(1);
+            expect(list.body.items[0]).toMatchObject({
+                _id: String(legacy.insertedId), reporterType: 'user', canUpdateStatus: true,
+                [summaryOnly ? 'contentPreview' : 'content']: '早期反馈',
+            });
+            expect(list.body.items[0].contactInfo).toBeUndefined();
+        }
+        const url = '/admin-api/feedback/' + legacy.insertedId;
+        await http.patch(url + '/status').send({ status: 'in_progress' }).expect(200);
+        expect((await http.get(url).expect(200)).body).toMatchObject({ status: 'in_progress', content: '早期反馈' });
+        const autoUrl = '/admin-api/feedback/' + auto.insertedId;
+        expect((await http.get(autoUrl).expect(200)).body.content).toBeUndefined();
+        await http.patch(autoUrl + '/status').send({ status: 'in_progress' }).expect(404);
+    });
+
+    it('历史自动反馈与跨游戏同名记录不会获得本人的删除权限或开发者权限', async () => {
+        const { userToken, userId, developerToken } = await seedUsers();
+        const http = request(app.getHttpServer());
+        const auto = await feedbackModel.collection.insertOne({
+            userId: new Types.ObjectId(userId), reporterType: 'user', source: 'online-ai-watchdog',
+            gameId: 'qidahen', gameName: 'smashup', content: '仅来源标记的历史诊断', status: 'open',
+        });
+        const url = '/admin-api/feedback/' + auto.insertedId;
+        const item = (await http.get(url).expect(200)).body;
+        expect(item.reporterType).toBe('system');
+        expect(item.content).toBeUndefined();
+        for (const token of [userToken, developerToken]) {
+            await http.patch(url + '/status').auth(token, { type: 'bearer' }).send({ status: 'in_progress' }).expect(404);
+            await http.delete(url).auth(token, { type: 'bearer' }).expect(200);
+            expect(await feedbackModel.exists({ _id: auto.insertedId })).toBeTruthy();
+        }
+    });
+
+    it('游客可处理平台反馈，只有提交本人能编辑原文', async () => {
+        const { userToken, adminToken } = await seedUsers();
+        const http = request(app.getHttpServer());
+        const created = await http.post('/feedback').auth(userToken, { type: 'bearer' })
+            .send({ content: '原始问题', contactInfo: 'secret-contact' }).expect(201);
+        const url = '/admin-api/feedback/' + created.body._id;
+        await http.patch(url + '/status').send({ status: 'closed' }).expect(400);
+        const updated = await http.patch(url + '/status?externalPublic=false')
+            .send({ status: 'resolved', resolvedMethod: '已修正' }).expect(200);
+        expect(updated.body.contactInfo).toBeUndefined();
+        expect((await http.get(url).expect(200)).body).toMatchObject({
+            status: 'resolved', resolvedMethod: '已修正', content: '原始问题', canManage: false, canUpdateStatus: true,
+        });
+        await http.delete(url).expect(401);
+        await http.patch(url + '/content').send({ content: '冒用' }).expect(401);
+        await http.patch(url + '/content').auth(adminToken, { type: 'bearer' }).send({ content: '冒用' }).expect(404);
+        await http.patch(url + '/content').auth(userToken, { type: 'bearer' }).send({ content: '补充问题' }).expect(200);
+        expect((await http.get(url).expect(200)).body).toMatchObject({ content: '补充问题', status: 'resolved' });
+        await http.patch(url + '/status').send({ status: 'open' }).expect(200);
+        expect((await http.get(url).expect(200)).body).toMatchObject({ status: 'open', resolvedMethod: null });
     });
 
     it('登录用户提交反馈会记录奖励积分并同步到用户资料', async () => {
@@ -1212,22 +1292,21 @@ describe('Feedback Module (e2e)', () => {
             request(app.getHttpServer()).get('/admin-api/feedback?summaryOnly=true&status=open&limit=20').expect(200),
             request(app.getHttpServer()).get('/admin-api/feedback/' + systemFeedbackId.toString()).expect(200),
         ]);
-        expect(anonymousList.body.items).toHaveLength(1);
-        expect(anonymousList.body.items[0]._id).toBe(systemFeedbackId.toString());
-        expect(anonymousList.body.items[0].content).toBeUndefined();
-        expect(anonymousSummary.body.items).toHaveLength(1);
-        expect(anonymousSummary.body.items[0].contentPreview).toBe('系统自动诊断');
-        expect(anonymousSummary.body.items[0].reporterType).toBe('system');
+        expect(anonymousList.body.items).toHaveLength(2);
+        expect(anonymousList.body.items.find((row: Feedback) => row.reporterType === 'system').content).toBeUndefined();
+        expect(anonymousSummary.body.items).toHaveLength(2);
+        expect(anonymousSummary.body.items).toContainEqual(expect.objectContaining({contentPreview: '系统自动诊断', reporterType: 'system'}));
         expect(anonymousSystemDetail.body.reporterType).toBe('system');
         expect(anonymousSystemDetail.body.content).toBeUndefined();
         expect(anonymousSystemDetail.body.diagnosticPacket).not.toHaveProperty('source');
         expect(anonymousSystemDetail.body.diagnosticPacket).not.toHaveProperty('collectionStatus');
         expect(anonymousSystemDetail.body.diagnosticPacket).not.toHaveProperty('replayability');
         expect(anonymousSystemDetail.body.diagnosticPacket.missingFields).toEqual(['snapshots.before']);
-        await request(app.getHttpServer()).get('/admin-api/feedback/' + userFeedbackId.toString()).expect(404);
+        const publicUser = await request(app.getHttpServer()).get('/admin-api/feedback/' + userFeedbackId).expect(200);
+        expect(publicUser.body).toMatchObject({content: userCanaries[0], canManage: false, canUpdateStatus: true});
         const anonymousJson = JSON.stringify([anonymousList.body, anonymousSummary.body, anonymousSystemDetail.body]);
         for (const canary of [
-            ...userCanaries,
+            ...userCanaries.slice(1),
             ...systemCanaries,
             'historical-system-action-canary',
             'historical-system-incident-key-canary',
@@ -1296,11 +1375,11 @@ describe('Feedback Module (e2e)', () => {
             .get('/admin-api/feedback?limit=20')
             .set('Authorization', 'Bearer ' + otherUserToken)
             .expect(200);
-        expect(otherList.body.items).toHaveLength(0);
+        expect(otherList.body.items).toHaveLength(1);
         await request(app.getHttpServer())
             .get('/admin-api/feedback/' + userFeedbackId.toString())
             .set('Authorization', 'Bearer ' + otherUserToken)
-            .expect(404);
+            .expect(200);
 
         const developerList = await request(app.getHttpServer())
             .get('/admin-api/feedback?limit=20')
@@ -3102,7 +3181,7 @@ describe('Feedback Module (e2e)', () => {
         expect(updateRes.body.status).toBe('resolved');
     });
 
-    it('普通用户列表和详情仅能访问自己的反馈，并可切换我的优先排序', async () => {
+    it('普通用户列表和详情公开真人反馈，并可切换我的优先排序', async () => {
         const { userToken } = await seedUsers();
         const { token: otherUserToken } = await registerUser({
             username: 'player-feedback-2',
@@ -3142,8 +3221,8 @@ describe('Feedback Module (e2e)', () => {
             .set('Authorization', `Bearer ${userToken}`)
             .expect(200);
 
-        expect(listRes.body.items).toHaveLength(1);
-        expect(listRes.body.items[0]._id).toBe(ownFeedbackRes.body._id);
+        expect(listRes.body.items).toHaveLength(2);
+        expect(listRes.body.items[0]._id).toBe(otherFeedbackRes.body._id);
         const ownRow = listRes.body.items.find((item: { _id: string }) => item._id === ownFeedbackRes.body._id);
         expect(ownRow?.canManage).toBe(true);
         await request(app.getHttpServer())
@@ -3153,14 +3232,14 @@ describe('Feedback Module (e2e)', () => {
         await request(app.getHttpServer())
             .get(`/admin-api/feedback/${otherFeedbackRes.body._id as string}`)
             .set('Authorization', `Bearer ${userToken}`)
-            .expect(404);
+            .expect(200);
 
         const preferMineListRes = await request(app.getHttpServer())
             .get('/admin-api/feedback?limit=20&preferMine=true')
             .set('Authorization', `Bearer ${userToken}`)
             .expect(200);
 
-        expect(preferMineListRes.body.items).toHaveLength(1);
+        expect(preferMineListRes.body.items).toHaveLength(2);
         expect(preferMineListRes.body.items[0]._id).toBe(ownFeedbackRes.body._id);
 
         await request(app.getHttpServer())
@@ -3172,11 +3251,11 @@ describe('Feedback Module (e2e)', () => {
         await request(app.getHttpServer())
             .patch(`/admin-api/feedback/${otherFeedbackRes.body._id as string}/status`)
             .set('Authorization', `Bearer ${userToken}`)
-            .send({ status: 'resolved', resolvedMethod: '越权尝试不应成功' })
-            .expect(404);
+            .send({ status: 'resolved', resolvedMethod: '公开处理说明' })
+            .expect(200);
     });
 
-    it('developer 只能读取和更新自己或负责游戏的反馈', async () => {
+    it('developer 可读取和更新其他平台游戏的真人反馈', async () => {
         const { adminToken, developerToken, userToken } = await seedUsers();
 
         const ownFeedbackRes = await request(app.getHttpServer())
@@ -3217,7 +3296,7 @@ describe('Feedback Module (e2e)', () => {
             .set('Authorization', `Bearer ${developerToken}`)
             .expect(200);
 
-        expect(listRes.body.items).toHaveLength(1);
+        expect(listRes.body.items).toHaveLength(2);
         const visibleIds = listRes.body.items.map((item: { _id: string }) => item._id);
         expect(visibleIds).toContain(ownFeedbackId);
         const ownRow = listRes.body.items.find((item: { _id: string }) => item._id === ownFeedbackId);
@@ -3229,7 +3308,7 @@ describe('Feedback Module (e2e)', () => {
         await request(app.getHttpServer())
             .get(`/admin-api/feedback/${otherFeedbackId}`)
             .set('Authorization', `Bearer ${developerToken}`)
-            .expect(404);
+            .expect(200);
 
         const updateRes = await request(app.getHttpServer())
             .patch(`/admin-api/feedback/${ownFeedbackId}/status`)
@@ -3242,8 +3321,8 @@ describe('Feedback Module (e2e)', () => {
         await request(app.getHttpServer())
             .patch(`/admin-api/feedback/${otherFeedbackId}/status`)
             .set('Authorization', `Bearer ${developerToken}`)
-            .send({ status: 'resolved', resolvedMethod: '越权尝试不应成功' })
-            .expect(404);
+            .send({ status: 'resolved', resolvedMethod: '公开处理说明' })
+            .expect(200);
 
         const adminListRes = await request(app.getHttpServer())
             .get('/admin-api/feedback?limit=20')
@@ -3253,7 +3332,7 @@ describe('Feedback Module (e2e)', () => {
         const ownFeedback = adminListRes.body.items.find((item: { _id: string }) => item._id === ownFeedbackId);
         const otherFeedback = adminListRes.body.items.find((item: { _id: string }) => item._id === otherFeedbackId);
         expect(ownFeedback?.status).toBe('resolved');
-        expect(otherFeedback?.status).toBe('open');
+        expect(otherFeedback?.status).toBe('resolved');
     });
 
     it('developer 的 own scope 只包含 USER 反馈，历史 SYSTEM 同 userId 不可读取或修改', async () => {
@@ -3427,7 +3506,9 @@ describe('Feedback Module (e2e)', () => {
         const anonymousLegacy = anonymousLegacyList.body.items.find(
             (item: { _id: string }) => item._id === String(legacy.insertedId),
         );
-        expect(anonymousLegacy?.diagnosticReplayability).toBeUndefined();
+        expect(anonymousLegacy).toMatchObject({ reporterType: 'system', canUpdateStatus: false });
+        expect(anonymousLegacy.content).toBeUndefined();
+        expect(anonymousLegacy.diagnosticReplayability).toBeUndefined();
         expect(JSON.stringify(anonymousLegacyList.body)).not.toContain('legacy-replayability-capture-canary');
 
         const anonymousLegacySummary = await request(app.getHttpServer())
@@ -3436,7 +3517,8 @@ describe('Feedback Module (e2e)', () => {
         const anonymousLegacySummaryItem = anonymousLegacySummary.body.items.find(
             (item: { _id: string }) => item._id === String(legacy.insertedId),
         );
-        expect(anonymousLegacySummaryItem?.diagnosticReplayability).toBeUndefined();
+        expect(anonymousLegacySummaryItem).toMatchObject({ reporterType: 'system', canUpdateStatus: false });
+        expect(anonymousLegacySummaryItem.diagnosticReplayability).toBeUndefined();
 
         const anonymousLegacyDetail = await request(app.getHttpServer())
             .get(`/admin-api/feedback/${String(legacy.insertedId)}`)

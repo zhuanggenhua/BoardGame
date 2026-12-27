@@ -1,7 +1,12 @@
+import { loadManorModel } from './manor/loadModel';
+import { createThresholds } from './manor/thresholds';
+import { createImpact } from './manor/impact';
+import { createManorRenderer } from './manor/studio';
+import { lightMiniature } from './manor/triptych';
+import { createSign } from './manor/signs';
+import { storey, type ManorView } from './manor/layout';
+import { createManor } from './manor/scene';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { loadAssetFromCandidates } from '../../core/AssetLoader';
 import { createRoomInteractionRim, createThreeRoomOutline, paintRoomInteraction, type SceneHighlight } from './threeRoomOutline';
 import { collectSpriteMotionPhases, resolveSpriteMotionFrame } from '../../engine/mapRenderer/spriteMotionModel';
 import type {
@@ -33,6 +38,7 @@ export interface SceneCombatMotion {
     kind: 'attack' | 'steal';
     itemId?: string;
     projectile?: 'bullet' | 'bolt';
+    contact?: 'source' | 'target' | 'none';
     sourceId: string;
     targetId: string;
     durationMs: number;
@@ -53,6 +59,7 @@ export function resolveCarriedGirlMarker(figureId: string) {
 }
 
 interface ScenePresentation {
+    manor: ManorView;
     sprites: readonly MapSceneSprite[];
     discoveredRoomIds: ReadonlySet<string>;
     figures: ReadonlyMap<string, SceneFigureAsset>;
@@ -71,10 +78,10 @@ interface SceneNode {
     key: string;
     root: THREE.Group;
     figure?: FigureLevels;
+    sign?: ReturnType<typeof createSign>;
     rim?: ReturnType<typeof createRoomInteractionRim>;
     hitSurface: Mesh;
     modelBase?: Mesh;
-    face: THREE.MeshBasicMaterial;
     materials: MaterialState[];
     artwork: Promise<unknown>;
     artworkReady: boolean;
@@ -97,7 +104,7 @@ type FigureLevels = { detail: FigureLevel; table?: FigureLevel };
 const TILE_DEPTH = 7;
 const DISK_HEIGHT = 5;
 const ESSENCE_ELEVATION = 34;
-const DAYLIGHT = 0xffeed2;
+
 const DETAIL_ENTER_ZOOM = 1.65;
 const DETAIL_EXIT_ZOOM = 1.45;
 
@@ -223,11 +230,11 @@ export function resolveAttackSpritePose(
             elevation,
             tiltX: uz * tilt,
             tiltZ: -ux * tilt,
-            hitFlash: false,
+            hitFlash: combat.contact === 'source' && combatProgress >= hitStart && combatProgress < .64,
         };
     }
 
-    if (spriteId === combat.targetId && combatProgress >= hitStart) {
+    if (spriteId === combat.targetId && combat.contact !== 'none' && combat.contact !== 'source' && combatProgress >= hitStart) {
         const hitT = Math.min(1, (combatProgress - hitStart) / (1 - hitStart));
         const recoil = Math.sin(Math.PI * Math.pow(hitT, 0.55)) * (1 - hitT * 0.35);
         return {
@@ -251,6 +258,9 @@ export function createBetrayalThreeScene(
     onFigureError?: (id: string) => void,
 ) {
     const scene = new THREE.Scene();
+    const thresholds = createThresholds(scene);
+    const impact = createImpact(scene);
+    let exits = new Set<string>();
     const nodes = new Map<string, SceneNode>();
     const outlines = createThreeRoomOutline(renderer);
     const pathGroup = new THREE.Group();
@@ -270,12 +280,6 @@ export function createBetrayalThreeScene(
     );
     progressRing.visible = false;
     scene.add(progressRing);
-    const combatImpactRing = new THREE.Mesh(
-        new THREE.RingGeometry(0.62, 1, 40).rotateX(-Math.PI / 2),
-        new THREE.MeshBasicMaterial({ color: 0xff6b52, transparent: true, side: THREE.DoubleSide, depthWrite: false }),
-    );
-    combatImpactRing.visible = false;
-    scene.add(combatImpactRing);
     const projectile = new THREE.Mesh(
         new THREE.SphereGeometry(4, 12, 8),
         new THREE.MeshBasicMaterial({ color: 0xffdf83 }),
@@ -300,16 +304,10 @@ export function createBetrayalThreeScene(
     scene.add(bolt);
     const revealGlow = createRevealGlow();
     scene.add(revealGlow);
-    scene.add(new THREE.HemisphereLight(DAYLIGHT, 0x647666, 2.3));
-    const key = new THREE.DirectionalLight(DAYLIGHT, 2.0);
-    key.position.set(-400, 560, 310);
-    scene.add(key);
-    const fill = new THREE.DirectionalLight(0xc8dcff, 0.65);
-    fill.position.set(320, 200, -420);
-    scene.add(fill);
+    const manor = createManor(scene, renderer);
+    const lighting = createManorRenderer(scene, camera, renderer);
 
     const textureLoader = new THREE.TextureLoader();
-    const modelLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     let presentation: ScenePresentation | undefined;
     let disposed = false;
     let ready = false;
@@ -344,11 +342,23 @@ export function createBetrayalThreeScene(
     function loadFigure(id: string) {
         const cached = models.get(id);
         if (cached) return cached;
-        const promise = loadAssetFromCandidates(`betrayal/models/${id}.glb`, url => modelLoader.loadAsync(url))
-            .then(result => ({ detail: result.scene, table: result.scenes.find(scene => scene.name === 'table') }));
+        const promise = loadManorModel(id, () => disposed).then(result => ({ detail: result.scene, table: result.scenes.find(scene => scene.name === 'table') }));
         models.set(id, promise);
+        // A transient failure must not poison future visits to the same floor.
+        void promise.catch(() => {
+            if (models.get(id) === promise) models.delete(id);
+        });
         return promise;
     }
+
+    // Keep the local lighting even when the optional fixture is unavailable.
+    void loadFigure('manor-lamp').then(({ detail }) => {
+        if (disposed) return;
+        manor.installLamp(detail);
+        renderSoon();
+    }).catch(error => {
+        if (import.meta.env.DEV && !disposed) console.warn('[Betrayal] Hall lantern unavailable', error);
+    });
 
     function addNode(sprite: MapSceneSprite, asset: SceneFigureAsset | undefined, key: string) {
         const root = new THREE.Group();
@@ -393,6 +403,7 @@ export function createBetrayalThreeScene(
             const board = addMesh(new THREE.BoxGeometry(width, TILE_DEPTH, height),
                 new THREE.MeshStandardMaterial({ color: 0x40372d, roughness: 1 }));
             board.position.y = -TILE_DEPTH / 2;
+            board.visible = false;
             roomBody = board;
         }
         const faceMaterial = new THREE.MeshBasicMaterial({
@@ -401,20 +412,24 @@ export function createBetrayalThreeScene(
         });
         const faceGeometry = entity ? createTokenFace(sprite, size) : new THREE.PlaneGeometry(width, height);
         const face = addMesh(faceGeometry.rotateX(-Math.PI / 2), faceMaterial);
-        if (sprite.id.startsWith('player:') || monster) face.visible = false;
+        if (!marker) face.visible = false;
         const modelPlaceholder = (sprite.id.startsWith('player:') || monster)
             ? addMesh(new THREE.ConeGeometry(size * .2, size * .72, 6),
                 new THREE.MeshStandardMaterial({ color: 0xb95a39, roughness: .8 }))
             : undefined;
         if (modelPlaceholder) modelPlaceholder.position.y = size * .36 + DISK_HEIGHT;
         face.position.y = entity ? DISK_HEIGHT + 1.05 : 0.1;
-        const rim = entity ? undefined : createRoomInteractionRim(width, height);
+        const unknown = !entity && !presentation?.discoveredRoomIds.has(sprite.id);
+        const rim = entity ? undefined : createRoomInteractionRim(unknown ? 65 : width, unknown ? 65 : height);
+        if (rim) rim.position.y = 2;
+        const sign = entity ? undefined : createSign(unknown ? undefined : presentation?.manor.rooms.find(room => room.id === sprite.id)?.name);
+        if (sign) root.add(sign.sign);
         if (rim) root.add(rim);
         let alive = true;
         const node: SceneNode = {
-            key, root, rim, hitSurface: roomBody ?? modelPlaceholder ?? tokenBase ?? modelBase ?? face, modelBase, face: faceMaterial, artworkReady: false,
+            key, root, rim, sign, hitSurface: roomBody ?? modelPlaceholder ?? tokenBase ?? modelBase ?? face, modelBase, artworkReady: !entity,
             materials: ownedMeshes.map(mesh => materialState(mesh.material)),
-            artwork: loadTexture(sprite.textureUrls).then(texture => {
+            artwork: !entity ? Promise.resolve() : loadTexture(sprite.textureUrls).then(texture => {
                 if (!alive) return;
                 if (marker && asset) return;
                 node.artworkReady = true;
@@ -430,7 +445,6 @@ export function createBetrayalThreeScene(
                 faceMaterial.needsUpdate = true;
                 renderSoon();
             }).catch(error => {
-                if (!entity) throw error;
                 if (marker) {
                     root.visible = false;
                     return;
@@ -440,6 +454,7 @@ export function createBetrayalThreeScene(
             dispose: () => {
                 alive = false;
                 if (frame) faceMaterial.map?.dispose();
+                sign?.dispose();
                 rim?.geometry.dispose();
                 rim?.material.dispose();
                 for (const mesh of ownedMeshes) {
@@ -493,6 +508,7 @@ export function createBetrayalThreeScene(
                     let material = modelMaterials.get(mesh.material);
                     if (!material) {
                         material = mesh.material.clone();
+                        if (sprite.id.startsWith('player:') || monster) lightMiniature(material);
                         if (isEssence && material instanceof THREE.MeshStandardMaterial) {
                             material.map = null;
                             material.color.set(0xdff9ff);
@@ -510,6 +526,7 @@ export function createBetrayalThreeScene(
                         modelMaterials.set(mesh.material, material);
                         node.materials.push(materialState(material));
                     }
+                    mesh.castShadow = false;
                     mesh.material = material;
                     triangles += (mesh.geometry.index?.count ?? mesh.geometry.getAttribute('position').count) / 3;
                 });
@@ -618,9 +635,10 @@ export function createBetrayalThreeScene(
         animation = 0;
         if (disposed || !presentation) return;
         const { sprites, discoveredRoomIds, girlTransfer, hauntFocusRoomId, interactionBlocked, onMotionComplete, onMotionPhase } = presentation;
-        let moving = false;
+        let moving = manor.prepare(camera, now, interactionBlocked || !ready);
         const incomingCombat = presentation.combatMotion;
         if (incomingCombat && incomingCombat.id !== lastCombatId) {
+            delete renderer.domElement.dataset.lastImpactTarget;
             lastCombatId = incomingCombat.id;
             if (incomingCombat.kind === 'attack') combatQueue.push(incomingCombat);
         }
@@ -665,22 +683,24 @@ export function createBetrayalThreeScene(
         const afterDraw: (() => void)[] = [];
         const figureHighlights = new Map<THREE.Object3D, SceneHighlight>();
         progressRing.visible = false;
-        combatImpactRing.visible = false;
         revealGlow.visible = false;
+        impact.hide();
+        let impactTarget: string | undefined;
+        thresholds.draw(camera, highlights, hovered, interactionBlocked || !!combat || sprites.some(s => !!s.motion));
         let combatHitTargetFlash = false;
         if (combat?.kind === 'attack' && combatProgress < 1 && combatSource && combatTarget) {
             const hitStart = combat.projectile ? 0.66 : 0.36;
             if (combatProgress >= hitStart) {
                 const hitT = Math.min(1, (combatProgress - hitStart) / (1 - hitStart));
-                const radius = combatTarget.width * (0.48 + hitT * 0.92);
-                combatImpactRing.scale.set(radius, 1, radius);
-                combatImpactRing.position.set(
-                    combatTarget.x + combatTarget.width / 2,
-                    2.2,
-                    combatTarget.y + combatTarget.height / 2,
-                );
-                combatImpactRing.material.opacity = 0.92 * (1 - hitT);
-                combatImpactRing.visible = true;
+                const contact = combat.contact === 'source' ? combatSource : combatTarget;
+                if (!presentation.manor.reduced && combat.contact !== 'none') {
+                    const angle = Math.atan2(combatSource.y - combatTarget.y, combatTarget.x - combatSource.x);
+                    impactTarget = contact.id;
+                    const pose = resolveAttackSpritePose(contact.id, combat, hitStart, combatSource, combatTarget);
+                    impact.show(contact.x + contact.width / 2 + (pose?.offsetX ?? 0),
+                        contact.y + contact.height / 2 + (pose?.offsetY ?? 0),
+                        angle + (contact === combatSource ? Math.PI : 0), contact.width, hitT);
+                }
             }
         }
         for (const sprite of sprites) {
@@ -690,7 +710,6 @@ export function createBetrayalThreeScene(
             let { x, y } = sprite;
             let elevation = 0;
             let scale = 1;
-            let reveal = 1;
             let opacity = 1;
             let tiltX = 0;
             let tiltZ = 0;
@@ -699,20 +718,37 @@ export function createBetrayalThreeScene(
                 node.motion = { id: motion.id, startedAt: now, landingEmitted: false, settledEmitted: false };
             }
             if (motion && node.motion?.id === motion.id && !node.motion.settledEmitted) {
-                const frame = resolveSpriteMotionFrame(now - node.motion.startedAt, motion);
+                const route = presentation.manor.stairs.get(sprite.id);
+                const frame = resolveSpriteMotionFrame(now - node.motion.startedAt,
+                    route && motion.durationMs > 0 ? { ...motion, durationMs: 1800 } : motion);
                 const t = frame.progress;
                 const eased = t * t * (3 - 2 * t);
-                if (motion.kind === 'fade') {
+                if (route) {
+                    const target = new THREE.Vector3(x + sprite.width / 2, 0, y + sprite.height / 2);
+                    manor.climb(route, t, target);
+                    x = target.x - sprite.width / 2;
+                    y = target.z - sprite.height / 2;
+                    elevation = target.y;
+                } else if (motion.kind === 'fade' && presentation.manor.drops?.has(sprite.id)) {
+                    elevation = storey * (1 - t * t);
+                    opacity = Math.min(1, t * 5);
+                    tiltZ = Math.sin(t * Math.PI) * .32;
+                } else if (motion.kind === 'fade') {
                     if (t < .5) ({ x, y } = motion.from);
                     opacity = Math.abs(Math.cos(Math.PI * t));
                 } else if (motion.kind === 'hop') {
                     x = THREE.MathUtils.lerp(motion.from.x, x, eased);
                     y = THREE.MathUtils.lerp(motion.from.y, y, eased);
-                    elevation = Math.sin(Math.PI * t) * (motion.arcHeight ?? 16) * 1.5;
+                    // Keep explorers close to the threshold as they cross the door sill.
+                    if (sprite.id.startsWith('player:')) {
+                        const stride = Math.sin(Math.PI * t * 3);
+                        elevation = Math.abs(stride) * (motion.arcHeight ?? 16) * .18;
+                        tiltZ = stride * .07;
+                        tiltX = -.09 * Math.sin(Math.PI * t);
+                    } else elevation = Math.sin(Math.PI * t) * (motion.arcHeight ?? 16) * 1.5;
                 } else {
                     elevation = (1 - eased) * 30;
                     scale = THREE.MathUtils.lerp(motion.startScale ?? .96, 1, eased);
-                    reveal = .45 + .55 * eased;
                     if (!frame.complete) {
                         revealGlow.position.set(x + sprite.width / 2, elevation + .18, y + sprite.height / 2);
                         revealGlow.scale.set(sprite.width * (1.6 + t * .8), 1, sprite.height * (1.6 + t * .8));
@@ -748,26 +784,37 @@ export function createBetrayalThreeScene(
             }
             node.root.position.set(x + sprite.width / 2, elevation, y + sprite.height / 2);
             node.root.rotation.set(tiltX, -(sprite.rotation ?? 0), tiltZ);
-            node.root.scale.setScalar(scale);
+            manor.pose(sprite.id, node.root.position, Boolean(motion && presentation.manor.stairs.has(sprite.id)));
+            // A tabletop close-up crops the miniature at the ankles. Cut it with the foreground wall.
+            node.root.scale.setScalar(node.rim ? scale : scale * .72);
             for (const original of node.materials) {
                 original.material.opacity = original.opacity * opacity;
                 original.material.transparent = original.transparent || opacity < 1;
                 original.material.depthWrite = original.depthWrite && opacity === 1;
             }
-            const isRoom = !sprite.id.startsWith('player:') && !sprite.id.startsWith('monster:');
             const state = combatHitTargetFlash ? 'hostile' : highlights.get(sprite.id);
             const interaction = interactionBlocked ? undefined : sprite.id === hovered && state !== 'hostile'
                 ? state === 'candidate' || state === 'selected' ? 'selected' : 'candidate'
                 : state;
-            if (node.rim) paintRoomInteraction(node.rim, interaction);
+            if (node.rim) {
+                const discovered = discoveredRoomIds.has(sprite.id);
+                const focused = sprite.id === hauntFocusRoomId;
+                paintRoomInteraction(node.rim, discovered ? (focused ? 'selected' : interaction) : undefined);
+                node.sign?.show(!interactionBlocked && (focused || sprite.id === hovered),
+                    !discovered && thresholds.has(sprite.id) ? undefined : interaction, camera.zoom);
+            }
             if (node.figure && interaction && opacity > .5) {
                 for (const mesh of activeFigureLevel(node.figure).meshes) figureHighlights.set(mesh, interaction);
             }
-            if (isRoom) {
-                const light = discoveredRoomIds.has(sprite.id) ? 1 : .63;
-                const focusAttenuation = hauntFocusRoomId && hauntFocusRoomId !== sprite.id ? .62 : 1;
-                if (node.face.map) node.face.color.setScalar(light * reveal * focusAttenuation);
-            }
+        }
+        for (const [id, nearby] of presentation.manor.neighbours) {
+            const node = nodes.get(id);
+            if (!node) continue;
+            const { sprite, elevation } = nearby;
+            node.root.position.set(sprite.x + sprite.width / 2, elevation, sprite.y + sprite.height / 2);
+            manor.pose(id, node.root.position);
+            node.root.scale.setScalar(.72);
+            node.root.rotation.set(0, 0, 0);
         }
         if (!girlTransfer) girlMotion = undefined;
         let drewGirlTransfer = false;
@@ -815,8 +862,12 @@ export function createBetrayalThreeScene(
                 }
             }
         }
-        renderer.render(scene, camera);
+        manor.syncShadows();
+        lighting.render();
         outlines.render(scene, camera, figureHighlights);
+        if (impactTarget && renderer.domElement.dataset.lastImpactTarget !== impactTarget) {
+            renderer.domElement.dataset.lastImpactTarget = impactTarget;
+        }
         if (drewGirlTransfer) onGirlTransferFrame?.();
         if (girlTransfer && !drewGirlTransfer && ready) afterDraw.push(() => finishGirlTransfer(girlTransfer));
         if (ready && detailChanged) reportReady();
@@ -838,16 +889,19 @@ export function createBetrayalThreeScene(
         if (combatRevision !== undefined && combatRevision !== next.combatRevision) {
             combatQueue.length = 0;
             combatAnimation = undefined;
+            delete renderer.domElement.dataset.lastImpactTarget;
             lastCombatId = next.combatMotion?.id;
         }
         combatRevision = next.combatRevision;
         presentation = next;
+        manor.update(next.manor);
+        thresholds.update(next.manor, exits);
         if (paths !== next.paths) {
             paths = next.paths;
             replacePaths(paths);
         }
         const currentGeneration = ++generation;
-        const sprites = [...next.sprites, ...next.markers.map(marker => marker.sprite)];
+        const sprites = [...next.sprites, ...Array.from(next.manor.neighbours.values(), item => item.sprite), ...next.markers.map(marker => marker.sprite)];
         const ids = new Set(sprites.map(sprite => sprite.id));
         for (const [id, node] of nodes) {
             if (ids.has(id)) continue;
@@ -856,7 +910,7 @@ export function createBetrayalThreeScene(
         }
         for (const sprite of sprites) {
             const model = next.figures.get(sprite.id);
-            const key = JSON.stringify([sprite.textureUrls, sprite.frame, sprite.width, sprite.height, sprite.border, model]);
+            const key = JSON.stringify([next.manor.rooms.find(room => room.id === sprite.id)?.name, next.discoveredRoomIds.has(sprite.id), sprite.textureUrls, sprite.frame, sprite.width, sprite.height, sprite.border, model]);
             const existing = nodes.get(sprite.id);
             if (existing?.key === key) continue;
             const previousGirlPosition = sprite.id === 'marker:mummy-girl' && existing
@@ -918,6 +972,7 @@ export function createBetrayalThreeScene(
         let nearest = Infinity;
         let picked: string | undefined;
         for (const [id, node] of nodes) {
+            if (!node.root.visible || node.root.scale.lengthSq() < .001) continue;
             if (scope === 'all' && id.startsWith('marker:') && node.artworkReady &&
                 presentation?.markers.some(marker => marker.sprite.id === id && marker.selectable)) {
                 const hit = raycaster.intersectObject(node.hitSurface, false)[0];
@@ -927,6 +982,7 @@ export function createBetrayalThreeScene(
                 }
                 continue;
             }
+            if (presentation?.manor.neighbours.has(id)) continue;
             const isFigure = id.startsWith('player:') || id.startsWith('monster:');
             if (isFigure ? scope === 'room' : scope === 'figure' || !node.rim) continue;
             const targets = node.figure ? [activeFigureLevel(node.figure).object, node.hitSurface] : [node.hitSurface];
@@ -935,6 +991,7 @@ export function createBetrayalThreeScene(
             nearest = hit.distance;
             picked = id;
         }
+        if (scope === 'all' && (!picked || nodes.get(picked)?.rim)) return thresholds.pick(raycaster) ?? picked;
         return picked;
     }
 
@@ -943,7 +1000,9 @@ export function createBetrayalThreeScene(
         completePendingGirlTransfer() {
             if (presentation?.girlTransfer) finishGirlTransfer(presentation.girlTransfer);
         },
-        setHighlights(next: Map<string, SceneHighlight>) {
+        setHighlights(next: Map<string, SceneHighlight>, destinations = new Set<string>()) {
+            exits = destinations;
+            if (presentation) thresholds.update(presentation.manor, exits);
             highlights = next;
             renderSoon();
         },
@@ -975,6 +1034,8 @@ export function createBetrayalThreeScene(
             return undefined;
         },
         getRoomHitPoint(id: string) {
+            const door = thresholds.project(id, camera);
+            if (door && pickObject(new THREE.Vector2(door.x, door.y)) === id) return door;
             const node = nodes.get(id);
             if (!node?.rim) return undefined;
             const bounds = new THREE.Box3().setFromObject(node.hitSurface);
@@ -991,14 +1052,16 @@ export function createBetrayalThreeScene(
         },
         dispose() {
             disposed = true;
+            thresholds.dispose();
+            impact.dispose();
+            lighting.dispose();
+            manor.dispose();
             cancelAnimationFrame(animation);
             nodes.forEach(node => node.dispose());
             textures.forEach(promise => void promise.then(texture => texture.dispose()).catch(() => {}));
             models.forEach(promise => void promise.then(disposeFigures).catch(() => {}));
             progressRing.geometry.dispose();
             progressRing.material.dispose();
-            combatImpactRing.geometry.dispose();
-            combatImpactRing.material.dispose();
             projectile.geometry.dispose();
             projectile.material.dispose();
             projectileTrail.geometry.dispose();

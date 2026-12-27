@@ -882,18 +882,6 @@ test.describe('山屋惊魂房间效果代表链', () => {
             recentRollLabel: '坠落到地下室起始点',
             recentRollDiceCount: 3,
         });
-        const speedRollPanel = page.getByTestId('betrayal-recent-roll-panel');
-        await expect(speedRollPanel).toBeVisible({ timeout: 30000 });
-        await expect(speedRollPanel).toContainText('倒塌房间');
-        await expect(speedRollPanel).toContainText('投骰');
-        await expect(speedRollPanel).toContainText('坠落到地下室起始点');
-        await expect(page.getByTestId('betrayal-house-dice-3d-group')).toHaveAttribute('data-dice-count', '3');
-        await expectVisiblePhysicalDiceBox(speedRollPanel);
-        await waitForPhysicalDiceSettled(speedRollPanel);
-        await expectPhysicalDiceSeparated(speedRollPanel, { minDiceCount: 3 });
-        await expectRollPanelUsesAdaptiveOpenDock(page, speedRollPanel, '倒塌房间速度检定');
-        await saveScreenshot(page, COLLAPSED_ROOM_DICE_SCREENSHOT);
-
         const afterFallCore = await readCurrentCore(page);
         const fallenExplorer = [afterFallCore.currentExplorer, ...afterFallCore.otherExplorers]
             .find((explorer) => explorer.playerId === beforeFallExplorer.playerId);
@@ -907,9 +895,25 @@ test.describe('山屋惊魂房间效果代表链', () => {
         expect(afterFallCore.recentRoll?.roomEndTurn?.nextPlayerId).toBe('1');
         expect(afterFallCore.recentRoll?.dice).toHaveLength(3);
         expect(afterFallCore.recentRoll?.latestLabel).toContain('坠落到地下室起始点');
-        await page.getByTestId('betrayal-roll-continue').first().click();
+        const speedRollPanel = page.getByTestId('betrayal-recent-roll-panel');
+        await expect(speedRollPanel).toBeVisible({ timeout: 30000 });
+        await expect(speedRollPanel).toContainText('倒塌房间');
+        await expect(speedRollPanel).toContainText('投骰');
+        await expect(speedRollPanel).toContainText('坠落到地下室起始点');
+        await expect(page.getByTestId('betrayal-house-dice-3d-group')).toHaveAttribute('data-dice-count', '3');
+        await expectVisiblePhysicalDiceBox(speedRollPanel);
+        await waitForPhysicalDiceSettled(speedRollPanel);
+        await expectPhysicalDiceSeparated(speedRollPanel, { minDiceCount: 3 });
+        await expectRollPanelUsesAdaptiveOpenDock(page, speedRollPanel, '倒塌房间速度检定');
+        await saveScreenshot(page, COLLAPSED_ROOM_DICE_SCREENSHOT);
 
-        await expect(page.getByTestId('betrayal-recent-roll-panel')).toHaveCount(0);
+        // The roll advances on its own. The damage decision must follow the landing.
+        await expect(speedRollPanel).toHaveCount(0, { timeout: 15000 });
+        const section = page.getByTestId('betrayal-fall-section');
+        await expect(section).toBeVisible({ timeout: 35000 });
+        await expect(section).toHaveAttribute('data-phase', 'land', { timeout: 45000 });
+        await expect(section).toHaveCount(0, { timeout: 15000 });
+
         await expect(page.getByTestId('betrayal-damage-allocation-panel')).toBeVisible({ timeout: 30000 });
         await expect(page.getByTestId('betrayal-damage-allocation-panel')).toHaveAttribute('data-player-id', '0');
         await expect(page.getByTestId('betrayal-damage-allocation-source')).toContainText('倒塌房间');

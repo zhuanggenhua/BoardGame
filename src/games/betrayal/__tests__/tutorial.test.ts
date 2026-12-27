@@ -146,7 +146,7 @@ describe('Betrayal 教程配置', () => {
 
     it('默认教程沿真实基础回合主线推进，只有叛徒视角另列目录章节', () => {
         const manifest = tutorialCatalog.tutorials['basic-setup-and-turn']?.manifest;
-        expect(manifest?.revision).toBe(7);
+        expect(manifest?.revision).toBe(8);
         expect(manifest?.steps.map((step) => step.id)).toEqual([
             'setup-runtime',
             'objective-and-turn',
@@ -263,8 +263,6 @@ describe('Betrayal 教程配置', () => {
             { commandType: 'MOVE_TO_ROOM', playerId: '1', payload: { roomId: 'entrance-hall' } },
             { commandType: 'EXPLORE_ROOM', playerId: '1', payload: { roomId: 'ground-east' } },
             { commandType: 'ACKNOWLEDGE_CARD_RESOLUTION', playerId: '1', payload: undefined },
-            { commandType: 'ACKNOWLEDGE_CARD_RESOLUTION', playerId: '0', payload: undefined },
-            { commandType: 'ACKNOWLEDGE_CARD_RESOLUTION', playerId: '2', payload: undefined },
             { commandType: 'END_TURN', playerId: '1', payload: undefined },
         ]);
         expect(manifest?.steps.find((step) => step.id === 'teammate-one-omen-results')).toBeUndefined();
@@ -288,8 +286,6 @@ describe('Betrayal 教程配置', () => {
             { commandType: 'MOVE_TO_ROOM', playerId: '2', payload: { roomId: 'ground-east' } },
             { commandType: 'EXPLORE_ROOM', playerId: '2', payload: { roomId: 'frontier-ground-east-east' } },
             { commandType: 'ACKNOWLEDGE_CARD_RESOLUTION', playerId: '2', payload: undefined },
-            { commandType: 'ACKNOWLEDGE_CARD_RESOLUTION', playerId: '0', payload: undefined },
-            { commandType: 'ACKNOWLEDGE_CARD_RESOLUTION', playerId: '1', payload: undefined },
             { commandType: 'END_TURN', playerId: '2', payload: undefined },
         ]);
         expect(manifest?.steps.find((step) => step.id === 'teammate-two-omen-results')).toBeUndefined();
@@ -345,8 +341,6 @@ describe('Betrayal 教程配置', () => {
         }))).toEqual([
             { commandType: 'EXPLORE_ROOM', playerId: '1', payload: { roomId: 'frontier-ground-east-south' } },
             { commandType: 'ACKNOWLEDGE_CARD_RESOLUTION', playerId: '1', payload: undefined },
-            { commandType: 'ACKNOWLEDGE_CARD_RESOLUTION', playerId: '0', payload: undefined },
-            { commandType: 'ACKNOWLEDGE_CARD_RESOLUTION', playerId: '2', payload: undefined },
         ]);
         expect(manifest?.steps.find((step) => step.id === 'teammate-confirm-haunt-trigger')).toBeUndefined();
         expect(manifest?.steps.filter((step) => (
@@ -697,8 +691,9 @@ describe('Betrayal 教程配置', () => {
         expect(manifest?.steps.find((step) => step.id === 'trade-review')?.highlightTarget).toBe('betrayal-room-latest-feedback');
     });
 
-    it('预兆教程使用规则原文解释作祟检定，并等待所有玩家确认', () => {
+    it('预兆教程使用规则原文解释作祟检定，并只等待发现者确认', () => {
         const manifest = tutorialCatalog.tutorials['omen-confirmation-and-haunt-risk']?.manifest;
+        expect(manifest?.revision).toBe(1);
         expect(manifest?.steps.map((step) => step.id)).toEqual([
             'setup-omen-confirmation',
             'confirm-omen-card',
@@ -713,7 +708,7 @@ describe('Betrayal 教程配置', () => {
         const omenCore = createSafeOmenPendingResolutionTutorialCore();
         expect(omenCore.pendingCardResolutionQueue[0]).toMatchObject({
             playerId: '0',
-            requiredPlayerIds: ['0', '1', '2'],
+            requiredPlayerIds: ['0'],
             acknowledgedPlayerIds: [],
         });
 
@@ -728,16 +723,9 @@ describe('Betrayal 教程配置', () => {
         expect(actionSteps.map((step) => step.allowedCommands)).toEqual([
             ['ACKNOWLEDGE_CARD_RESOLUTION'],
         ]);
-        expect(actionSteps[0]?.aiActions).toEqual([
-            {
-                commandType: 'ACKNOWLEDGE_CARD_RESOLUTION',
-                playerId: '1',
-            },
-            {
-                commandType: 'ACKNOWLEDGE_CARD_RESOLUTION',
-                playerId: '2',
-            },
-        ]);
+        expect(actionSteps[0]?.aiActions).toBeUndefined();
+        const confirmed = acknowledgePendingCardResolution(omenCore, '0');
+        expect(confirmed.pendingCardResolutionQueue).toHaveLength(0);
         expect(actionSteps[0]?.autoAdvanceAfterAi).toBeUndefined();
         expect(actionSteps[0]?.advanceOnEvents).toEqual([
             { type: 'CARD_RESOLUTION_ACKNOWLEDGED', match: { playerId: '0', remainingCount: 0 } },
@@ -746,6 +734,7 @@ describe('Betrayal 教程配置', () => {
 
     it('作祟自然触发流程优先展示多数英雄视角，叛徒视角只留独立章节', () => {
         const manifest = tutorialCatalog.tutorials['haunt-natural-trigger-flow']?.manifest;
+        expect(manifest?.revision).toBe(1);
         expect(manifest?.steps.map((step) => step.id)).toEqual([
             'setup-natural-haunt-flow',
             'hand-off-to-teammate-one',
@@ -799,8 +788,6 @@ describe('Betrayal 教程配置', () => {
         }))).toEqual([
             { commandType: 'EXPLORE_ROOM', playerId: '1', payload: { roomId: 'ground-east' } },
             { commandType: 'ACKNOWLEDGE_CARD_RESOLUTION', playerId: '1', payload: undefined },
-            { commandType: 'ACKNOWLEDGE_CARD_RESOLUTION', playerId: '0', payload: undefined },
-            { commandType: 'ACKNOWLEDGE_CARD_RESOLUTION', playerId: '2', payload: undefined },
             { commandType: 'END_TURN', playerId: '1', payload: undefined },
         ]);
         expect(teammateAutomationStep?.autoAdvanceAfterAi).toBeUndefined();
@@ -825,8 +812,6 @@ describe('Betrayal 教程配置', () => {
             { commandType: 'MOVE_TO_ROOM', playerId: '2', payload: { roomId: 'ground-east' } },
             { commandType: 'EXPLORE_ROOM', playerId: '2', payload: { roomId: 'frontier-ground-east-east' } },
             { commandType: 'ACKNOWLEDGE_CARD_RESOLUTION', playerId: '2', payload: undefined },
-            { commandType: 'ACKNOWLEDGE_CARD_RESOLUTION', playerId: '0', payload: undefined },
-            { commandType: 'ACKNOWLEDGE_CARD_RESOLUTION', playerId: '1', payload: undefined },
             { commandType: 'END_TURN', playerId: '2', payload: undefined },
         ]);
         expect(manifest?.steps.find((step) => step.id === 'teammate-two-omen-results')).toBeUndefined();
@@ -852,8 +837,6 @@ describe('Betrayal 教程配置', () => {
         }))).toEqual([
             { commandType: 'EXPLORE_ROOM', playerId: '1', payload: { roomId: 'frontier-ground-east-south' } },
             { commandType: 'ACKNOWLEDGE_CARD_RESOLUTION', playerId: '1', payload: undefined },
-            { commandType: 'ACKNOWLEDGE_CARD_RESOLUTION', playerId: '0', payload: undefined },
-            { commandType: 'ACKNOWLEDGE_CARD_RESOLUTION', playerId: '2', payload: undefined },
         ]);
         expect(manifest?.steps.find((step) => step.id === 'teammate-confirm-haunt-trigger')).toBeUndefined();
         expect(manifest?.steps.filter((step) => (
@@ -1005,14 +988,11 @@ describe('Betrayal 教程配置', () => {
         });
         expect(triggeredCore.pendingCardResolutionQueue[0]).toMatchObject({
             playerId: '1',
-            requiredPlayerIds: ['0', '1', '2'],
+            requiredPlayerIds: ['1'],
             acknowledgedPlayerIds: [],
         });
-        const traitorReaderCore = acknowledgePendingCardResolution(triggeredCore, '1');
-        expect(traitorReaderCore.pendingCardResolutionQueue).toHaveLength(1);
-        const heroReaderPendingCore = acknowledgePendingCardResolution(traitorReaderCore, '0');
-        expect(heroReaderPendingCore.pendingCardResolutionQueue).toHaveLength(1);
-        const heroReaderClosedCore = acknowledgePendingCardResolution(heroReaderPendingCore, '2');
+        const heroReaderClosedCore = acknowledgePendingCardResolution(triggeredCore, '1');
+        expect(heroReaderClosedCore.pendingCardResolutionQueue).toHaveLength(0);
         const heroTurnCore = applyBetrayalCommand(
             heroReaderClosedCore,
             BETRAYAL_COMMANDS.END_TURN,
@@ -1548,7 +1528,7 @@ describe('Betrayal 教程配置', () => {
         expect(zhCNLocale.tutorial.omenConfirmation.description).toContain('5+');
         expect(zhCNLocale.tutorial.omenConfirmation.steps.confirmOmenCard).toContain('预兆符号');
         expect(zhCNLocale.tutorial.omenConfirmation.steps.confirmOmenCard).toContain('翻出的预兆牌');
-        expect(zhCNLocale.tutorial.omenConfirmation.steps.confirmOmenCard).toContain('点“确认”');
+        expect(zhCNLocale.tutorial.omenConfirmation.steps.confirmOmenCard).toContain(`发现者点“${zhCNLocale.study.accept}”`);
         expect(zhCNLocale.tutorial.omenConfirmation.steps.confirmOmenCard).toContain('所有玩家持有的预兆总数');
         expect(zhCNLocale.tutorial.omenConfirmation.steps.confirmOmenCard).toContain('5+');
         expect(zhCNLocale.tutorial.omenConfirmation.steps.confirmOmenCard).toContain('完成这次检定');

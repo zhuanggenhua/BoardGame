@@ -5,7 +5,7 @@ import {
     type PromptOption,
     type SimpleChoiceConfig,
 } from '../../../engine/systems/InteractionSystem';
-import { registerInteractionHandler } from '../domain/abilityInteractionHandlers';
+import { registerAbilityRuntimePrompt } from '../domain/abilityRuntime';
 import { registerSimpleAbility, type AbilityContext, type AbilityResult } from '../domain/abilityRegistry';
 import { buildActionPlayedEvent } from '../domain/actionPlayEvent';
 import { createPendingActionResolution, maybeQueueActionCounterWindow, resolvePendingActionExecution } from '../domain/actionCounter';
@@ -321,6 +321,7 @@ function queueKickboxbroStoredActionPrompt(
             ...storedActions.map((card, index) => ({
                 id: `stored-action-${index}`,
                 label: cardName(card.defId),
+                displayMode: 'card' as const,
                 value: { cardUid: card.uid, defId: card.defId },
             })),
         ],
@@ -367,7 +368,8 @@ function actionHeroesFriendsThroughEternity(ctx: AbilityContext): AbilityResult 
     const options = ctx.state.players[ctx.playerId]?.hand.map((card, index) => ({
         id: `discard-${index}`,
         label: cardName(card.defId),
-        value: { cardUid: card.uid },
+        displayMode: 'card' as const,
+        value: { defId: card.defId, cardUid: card.uid },
     })) ?? [];
     if (options.length === 0) return { events: [] };
     return {
@@ -405,7 +407,8 @@ function actionHeroesHostageRescue(ctx: AbilityContext): AbilityResult {
     const options = minions.map((card, index) => ({
         id: `minion-${index}`,
         label: cardName(card.defId),
-        value: { cardUid: card.uid },
+        displayMode: 'card' as const,
+        value: { defId: card.defId, cardUid: card.uid },
     }));
     return {
         events: [inspectDeck(ctx.playerId, ctx.playerId, player.deck.length, ctx.defId, ctx.now)],
@@ -534,6 +537,7 @@ function actionHeroesKickboxbroTurnEnd(ctx: TriggerContext): TriggerResult {
         ...player.hand.map((card, index) => ({
             id: `store-${index}`,
             label: cardName(card.defId),
+            displayMode: 'card' as const,
             value: { cardUid: card.uid, defId: card.defId, ownerId: card.owner },
         })),
     ];
@@ -678,15 +682,7 @@ function registerActionHeroesModifiers(): void {
             sourceDefId: 'wraithrustlers_wraith_breakpoint',
             runtimeIdentity: 'synthetic',
             compute: (ctx) => {
-                const wraithCount = ctx.base.ongoingActions.filter(action => {
-                    if (action.defId === 'wraithrustlers_ancient_sumerian_god'
-                        || action.defId === 'wraithrustlers_demon_dogs'
-                        || action.defId === 'wraithrustlers_librarian_haunt'
-                        || action.defId === 'wraithrustlers_slimy') {
-                        return true;
-                    }
-                    return false;
-                }).length;
+                const wraithCount = ctx.base.ongoingActions.filter(action => isWraith(action.defId)).length;
                 return wraithCount * 3;
             },
         },
@@ -727,10 +723,10 @@ function handleDiscardForExtraActions(
 }
 
 function registerActionHeroesInteractionHandlers(): void {
-    registerInteractionHandler('action_heroes_friends_through_eternity', (state, playerId, value, _data, _random, timestamp) =>
-        handleDiscardForExtraActions(state, playerId, value, timestamp));
+    registerAbilityRuntimePrompt('action_heroes_friends_through_eternity', (state, playerId, value, _data, _random, timestamp) =>
+        handleDiscardForExtraActions(state, playerId, value, timestamp), 'faction');
 
-    registerInteractionHandler('action_heroes_get_to_the_choppa', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('action_heroes_get_to_the_choppa', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as { baseIndex?: number; baseDefId?: string };
         const ctx = data?.continuationContext as {
             minionUid?: string;
@@ -759,15 +755,15 @@ function registerActionHeroesInteractionHandlers(): void {
             events.push(grantExtraAction(playerId, 'action_heroes_get_to_the_choppa', timestamp));
         }
         return { state, events };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('action_heroes_hostage_rescue', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('action_heroes_hostage_rescue', (state, playerId, value, _data, _random, timestamp) => {
         const selected = value as { cardUid?: string };
         if (!selected.cardUid) return { state, events: [] };
         return { state, events: reorderDeckWithCardOnTop(state.core, playerId, selected.cardUid, 'action_heroes_hostage_rescue', timestamp) };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('action_heroes_final_stand', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('action_heroes_final_stand', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as ActionHeroesFinalStandChoice;
         const continuation = data?.continuationContext as {
             baseIndex?: number;
@@ -804,9 +800,9 @@ function registerActionHeroesInteractionHandlers(): void {
                 : state,
             events,
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('action_heroes_pushing_the_limit', (state, playerId, value, data, random, timestamp) => {
+    registerAbilityRuntimePrompt('action_heroes_pushing_the_limit', (state, playerId, value, data, random, timestamp) => {
         const selected = value as {
             mode?: 'counters' | 'draw';
             baseIndex?: number;
@@ -848,21 +844,16 @@ function registerActionHeroesInteractionHandlers(): void {
                 : state,
             events,
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('action_heroes_slo_mo_attack', (state, _playerId, value, _data, _random, timestamp) => {
-        const selected = value as { baseIndex?: number };
-        if (selected.baseIndex === undefined) return { state, events: [] };
-        return { state, events: [modifyBreakpoint(selected.baseIndex, -3, 'action_heroes_slo_mo_attack', timestamp)] };
-    });
 
-    registerInteractionHandler('action_heroes_the_right_person', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('action_heroes_the_right_person', (state, playerId, value, _data, _random, timestamp) => {
         const selected = value as { baseIndex?: number };
         if (selected.baseIndex === undefined) return { state, events: [] };
         return { state, events: [grantContextualExtraMinion({ playerId, now: timestamp, matchState: state }, 'action_heroes_the_right_person', selected.baseIndex)] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('action_heroes_walk_away_slowly', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('action_heroes_walk_away_slowly', (state, playerId, value, _data, _random, timestamp) => {
         const selected = value as { minionUid?: string; minionDefId?: string; baseIndex?: number };
         if (!selected.minionUid || !selected.minionDefId || selected.baseIndex === undefined) return { state, events: [] };
         return {
@@ -880,15 +871,15 @@ function registerActionHeroesInteractionHandlers(): void {
                 sourceKind: 'action',
             }),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('action_heroes_warbro', (state, _playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('action_heroes_warbro', (state, _playerId, value, _data, _random, timestamp) => {
         const selected = value as { baseIndex?: number };
         if (selected.baseIndex === undefined) return { state, events: [] };
         return { state, events: [modifyBreakpoint(selected.baseIndex, -3, 'action_heroes_warbro', timestamp)] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('action_heroes_kickboxbro_store', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('action_heroes_kickboxbro_store', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as { cardUid?: string; skip?: boolean };
         const continuation = data?.continuationContext as {
             kickboxbroUid?: string;
@@ -925,9 +916,9 @@ function registerActionHeroesInteractionHandlers(): void {
                 timestamp,
             } as SmashUpEvent],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('action_heroes_kickboxbro_play_stored', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('action_heroes_kickboxbro_play_stored', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as { cardUid?: string; defId?: string; skip?: boolean };
         const continuation = data?.continuationContext as { kickboxbroUid?: string } | undefined;
         if (selected.skip || !selected.cardUid || !continuation?.kickboxbroUid) return { state, events: [] };
@@ -943,7 +934,7 @@ function registerActionHeroesInteractionHandlers(): void {
                 timestamp,
             )],
         };
-    });
+    }, 'faction');
 }
 
 const BACKTIMERS_STASIS_REASON = 'backtimers_stasis';
@@ -1586,7 +1577,8 @@ function backtimersStoreHandCard(
         .map((card, index) => ({
             id: `card-${index}`,
             label: cardName(card.defId),
-            value: { cardUid: card.uid, stasisCounters },
+            displayMode: 'card' as const,
+            value: { defId: card.defId, cardUid: card.uid, stasisCounters },
         })) ?? [];
     const promptOptions = [
         ...(options.may ? [createSkipOption('跳过（不置入停滞）', 'ui.backtimers_store_skip_option')] : []),
@@ -1634,12 +1626,14 @@ function backtimersZanyProfTurnStart(ctx: TriggerContext): TriggerResult {
             .map((card, index) => ({
                 id: `remove-${index}`,
                 label: `移除：${cardName(card.defId)} (${card.counters ?? 0})`,
-                value: { mode: 'remove', cardUid: card.uid },
+                displayMode: 'button' as const,
+                value: { mode: 'remove', defId: card.defId, cardUid: card.uid },
             })),
         ...stasisCards.map((card, index) => ({
             id: `add-${index}`,
             label: `增加：${cardName(card.defId)} (${card.counters ?? 0})`,
-            value: { mode: 'add', cardUid: card.uid },
+            displayMode: 'button' as const,
+            value: { mode: 'add', defId: card.defId, cardUid: card.uid },
         })),
     ];
     return {
@@ -1781,7 +1775,7 @@ function canTriggerBacktimersZanyProfTurnStart(ctx: TriggerContext): boolean {
 }
 
 function registerBacktimersInteractionHandlers(): void {
-    registerInteractionHandler('backtimers_sidelined_girlfriend_store', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('backtimers_sidelined_girlfriend_store', (state, playerId, value, data, _random, timestamp) => {
         if (!(value as { store?: boolean } | undefined)?.store) return { state, events: [] };
         const context = data?.continuationContext as { cardUid?: string; baseIndex?: number } | undefined;
         const baseIndex = context?.baseIndex;
@@ -1801,9 +1795,9 @@ function registerBacktimersInteractionHandlers(): void {
                 counters: 1, storedUnderDefId: minion.defId, reason: BACKTIMERS_STASIS_REASON },
             timestamp,
         } as SmashUpEvent] };
-    });
+    }, 'faction');
     const registerStoreHandler = (sourceId: string) => {
-        registerInteractionHandler(sourceId, (state, playerId, value, _data, _random, timestamp) => {
+        registerAbilityRuntimePrompt(sourceId, (state, playerId, value, _data, _random, timestamp) => {
             const selected = value as { cardUid?: string; stasisCounters?: number; skip?: boolean };
             if (selected.skip || !selected.cardUid) return { state, events: [] };
             const card = state.core.players[playerId]?.hand.find(candidate => candidate.uid === selected.cardUid);
@@ -1820,13 +1814,13 @@ function registerBacktimersInteractionHandlers(): void {
                     timestamp,
                 )],
             };
-        });
+        }, 'faction');
     };
 
     registerStoreHandler('backtimers_99_mph');
     registerStoreHandler('backtimers_alex_p_mcglide');
 
-    registerInteractionHandler('backtimers_will_have_to_do_mode', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('backtimers_will_have_to_do_mode', (state, playerId, value, _data, _random, timestamp) => {
         const selected = value as { mode?: 'counters' | 'stasis'; skip?: boolean };
         if (selected.skip || !selected.mode) return { state, events: [] };
         if (selected.mode === 'counters') {
@@ -1867,9 +1861,9 @@ function registerBacktimersInteractionHandlers(): void {
             ),
             events: [],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('backtimers_will_have_to_do_counters', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('backtimers_will_have_to_do_counters', (state, playerId, value, _data, _random, timestamp) => {
         const choices = (Array.isArray(value) ? value : value ? [value] : []) as Array<{
             minionUid?: string;
             minionDefId?: string;
@@ -1892,9 +1886,9 @@ function registerBacktimersInteractionHandlers(): void {
                 : [];
         });
         return { state, events };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('backtimers_will_have_to_do_stasis', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('backtimers_will_have_to_do_stasis', (state, playerId, value, _data, _random, timestamp) => {
         const choices = (Array.isArray(value) ? value : value ? [value] : []) as Array<{ cardUid?: string }>;
         const usedByCardUid = new Map<string, number>();
         const events: SmashUpEvent[] = [];
@@ -1907,9 +1901,9 @@ function registerBacktimersInteractionHandlers(): void {
             events.push(stasisCounterChanged(playerId, card.uid, -1, 'backtimers_will_have_to_do', timestamp));
         }
         return { state, events };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('backtimers_help_from_the_past_discard', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('backtimers_help_from_the_past_discard', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as { cardUid?: string; skip?: boolean };
         const continuation = data?.continuationContext as { storedUnderUid?: string } | undefined;
         if (selected.skip || !selected.cardUid || !continuation?.storedUnderUid) return { state, events: [] };
@@ -1922,7 +1916,7 @@ function registerBacktimersInteractionHandlers(): void {
                 storedUnderDefId: 'backtimers_help_from_the_past',
             })],
         };
-    });
+    }, 'faction');
 
     const resolveBacktimersLifelongBullyChoice = (state: MatchState<SmashUpCore>, playerId: PlayerId, value: unknown, data: any, random: any, timestamp: number) => {
         const selected = value as ExcellentMoviesCardChoice & { mode?: 'stasis' | 'deck' };
@@ -2004,11 +1998,11 @@ function registerBacktimersInteractionHandlers(): void {
             : { state, events: [] as SmashUpEvent[] };
     };
     for (const sourceId of ['backtimers_lifelong_bully', 'backtimers_lifelong_bully_stasis', 'backtimers_lifelong_bully_deck']) {
-        registerInteractionHandler(sourceId, (state, playerId, value, data, random, timestamp) =>
-            resolveBacktimersLifelongBullyChoice(state, playerId, value, data, random, timestamp));
+        registerAbilityRuntimePrompt(sourceId, (state, playerId, value, data, random, timestamp) =>
+            resolveBacktimersLifelongBullyChoice(state, playerId, value, data, random, timestamp), 'faction');
     }
 
-    registerInteractionHandler('backtimers_back_from_the_future', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('backtimers_back_from_the_future', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as ExcellentMoviesCardChoice;
         const player = state.core.players[playerId];
         const revealedUids = (data?.continuationContext as { cardUids?: string[] } | undefined)?.cardUids ?? [];
@@ -2038,9 +2032,9 @@ function registerBacktimersInteractionHandlers(): void {
             ),
             events,
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('backtimers_reorder_revealed_cards', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('backtimers_reorder_revealed_cards', (state, playerId, value, data, _random, timestamp) => {
         const choices = (Array.isArray(value) ? value : []) as ExcellentMoviesCardChoice[];
         const continuation = data?.continuationContext as { cardUids?: string[]; reason?: string } | undefined;
         const expectedUids = continuation?.cardUids ?? [];
@@ -2063,9 +2057,9 @@ function registerBacktimersInteractionHandlers(): void {
                 timestamp,
             )],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('backtimers_letter_from_another_time_deck', (state, playerId, value, data, random, timestamp) => {
+    registerAbilityRuntimePrompt('backtimers_letter_from_another_time_deck', (state, playerId, value, data, random, timestamp) => {
         const selected = value as ExcellentMoviesCardChoice;
         const continuation = data?.continuationContext as { storedUnderUid?: string } | undefined;
         if (selected.skip || !selected.cardUid || !continuation?.storedUnderUid) return { state, events: [] };
@@ -2092,9 +2086,9 @@ function registerBacktimersInteractionHandlers(): void {
                 ],
             }
             : { state, events: [] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('backtimers_sidelined_girlfriend_counter', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('backtimers_sidelined_girlfriend_counter', (state, playerId, value, _data, _random, timestamp) => {
         const selected = value as { minionUid?: string; minionDefId?: string; baseIndex?: number; skip?: boolean };
         if (selected.skip || !selected.minionUid || !selected.minionDefId || selected.baseIndex === undefined) {
             return { state, events: [] };
@@ -2112,9 +2106,9 @@ function registerBacktimersInteractionHandlers(): void {
                 sourceBaseIndex: selected.baseIndex,
             })],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('backtimers_disrupt_the_space_time_continuum', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('backtimers_disrupt_the_space_time_continuum', (state, playerId, value, _data, _random, timestamp) => {
         const choices = (Array.isArray(value) ? value : value ? [value] : []) as Array<{ cardUid?: string }>;
         const selectedCards = choices
             .map(choice => state.core.players[playerId]?.hand.find(card => card.uid === choice.cardUid))
@@ -2133,9 +2127,9 @@ function registerBacktimersInteractionHandlers(): void {
                 timestamp,
             )),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('backtimers_zany_prof_stasis', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('backtimers_zany_prof_stasis', (state, playerId, value, _data, _random, timestamp) => {
         const selected = value as { mode?: 'add' | 'remove'; cardUid?: string; skip?: boolean };
         if (selected.skip || !selected.cardUid || !selected.mode) return { state, events: [] };
         const stasisCard = getBacktimersStasisCards(state.core, playerId).find(card => card.uid === selected.cardUid);
@@ -2151,9 +2145,9 @@ function registerBacktimersInteractionHandlers(): void {
                 timestamp,
             )],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('backtimers_alex_p_mcglide_counter', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('backtimers_alex_p_mcglide_counter', (state, playerId, value, _data, _random, timestamp) => {
         const selected = value as { minionUid?: string; minionDefId?: string; baseIndex?: number; skip?: boolean };
         if (selected.skip || !selected.minionUid || !selected.minionDefId || selected.baseIndex === undefined) {
             return { state, events: [] };
@@ -2171,7 +2165,7 @@ function registerBacktimersInteractionHandlers(): void {
                 sourceBaseIndex: selected.baseIndex,
             })],
         };
-    });
+    }, 'faction');
 }
 
 function registerBacktimers(): void {
@@ -2528,7 +2522,7 @@ function extramorphsAncientCrashedShipTrigger(ctx: TriggerContext): SmashUpEvent
 }
 
 function registerExtramorphsInteractionHandlers(): void {
-    registerInteractionHandler('extramorphs_chestbreaker_power', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('extramorphs_chestbreaker_power', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as ExcellentMoviesPowerChoice;
         const continuation = data?.continuationContext as { sourceCardUid?: string; sourceBaseIndex?: number } | undefined;
         if (selected.skip || selected.power === undefined || !continuation?.sourceCardUid || continuation.sourceBaseIndex === undefined) {
@@ -2567,9 +2561,9 @@ function registerExtramorphsInteractionHandlers(): void {
                 }),
             ],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('extramorphs_game_over_dude_base', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('extramorphs_game_over_dude_base', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as ExcellentMoviesPowerChoice;
         const continuation = data?.continuationContext as { sourceCardUid?: string } | undefined;
         if (selected.skip || selected.baseIndex === undefined) return { state, events: [] };
@@ -2583,9 +2577,9 @@ function registerExtramorphsInteractionHandlers(): void {
             ) ?? state,
             events: [],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('extramorphs_game_over_dude_power', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('extramorphs_game_over_dude_power', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as ExcellentMoviesPowerChoice;
         const continuation = data?.continuationContext as { sourceBaseIndex?: number } | undefined;
         if (selected.skip || selected.power === undefined || continuation?.sourceBaseIndex === undefined) return { state, events: [] };
@@ -2602,9 +2596,9 @@ function registerExtramorphsInteractionHandlers(): void {
                 state,
             ),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('extramorphs_extradrone_target', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('extramorphs_extradrone_target', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as ExcellentMoviesMinionChoice;
         const continuation = data?.continuationContext as { sourceCardUid?: string; sourceBaseIndex?: number } | undefined;
         if (selected.skip || !selected.minionUid || selected.baseIndex === undefined) return { state, events: [] };
@@ -2632,9 +2626,9 @@ function registerExtramorphsInteractionHandlers(): void {
             ),
             events: [],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('extramorphs_extradrone_base', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('extramorphs_extradrone_base', (state, playerId, value, data, _random, timestamp) => {
         const selectedBase = value as { baseIndex?: number; baseDefId?: string };
         const continuation = data?.continuationContext as {
             targetMinionUid?: string;
@@ -2697,9 +2691,9 @@ function registerExtramorphsInteractionHandlers(): void {
             ),
             events,
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('extramorphs_extradrone_self', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('extramorphs_extradrone_self', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as { targetBaseIndex?: number; targetBaseDefId?: string; skip?: boolean };
         const continuation = data?.continuationContext as { sourceCardUid?: string; sourceBaseIndex?: number } | undefined;
         if (selected.skip || !continuation?.sourceCardUid || continuation.sourceBaseIndex === undefined || selected.targetBaseIndex === undefined) {
@@ -2723,9 +2717,9 @@ function registerExtramorphsInteractionHandlers(): void {
                 sourceKind: 'nonAction',
             }),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('extramorphs_alien_life_form_destroy', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('extramorphs_alien_life_form_destroy', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as ExcellentMoviesMinionChoice;
         const continuation = data?.continuationContext as { sourceCardUid?: string; sourceBaseIndex?: number } | undefined;
         if (selected.skip) return { state, events: [] };
@@ -2742,9 +2736,9 @@ function registerExtramorphsInteractionHandlers(): void {
                 'nonAction',
             ),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('extramorphs_alien_life_form_talent_base', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('extramorphs_alien_life_form_talent_base', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as { baseIndex?: number; baseDefId?: string; skip?: boolean };
         const continuation = data?.continuationContext as { sourceCardUid?: string; sourceBaseIndex?: number } | undefined;
         if (selected.skip || !continuation?.sourceCardUid || continuation.sourceBaseIndex === undefined || selected.baseIndex === undefined) {
@@ -2777,9 +2771,9 @@ function registerExtramorphsInteractionHandlers(): void {
                 }),
             ],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('extramorphs_distress_call_minion', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('extramorphs_distress_call_minion', (state, playerId, value, _data, _random, timestamp) => {
         const selected = value as ExcellentMoviesMinionChoice;
         if (selected.skip || !selected.minionUid || selected.baseIndex === undefined) return { state, events: [] };
         const baseOptions = buildOtherBaseChoiceOptions(state.core, selected.baseIndex);
@@ -2804,9 +2798,9 @@ function registerExtramorphsInteractionHandlers(): void {
             ),
             events: [],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('extramorphs_distress_call_base', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('extramorphs_distress_call_base', (state, playerId, value, data, _random, timestamp) => {
         const selectedBase = value as { baseIndex?: number; baseDefId?: string };
         const continuation = data?.continuationContext as { minionUid?: string; minionDefId?: string; fromBaseIndex?: number } | undefined;
         if (selectedBase.baseIndex === undefined || !continuation?.minionUid || !continuation.minionDefId || continuation.fromBaseIndex === undefined) {
@@ -2828,9 +2822,9 @@ function registerExtramorphsInteractionHandlers(): void {
                 sourceKind: 'action',
             }),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('extramorphs_egg_field_head_grabber', (state, playerId, value, data, random, timestamp) => {
+    registerAbilityRuntimePrompt('extramorphs_egg_field_head_grabber', (state, playerId, value, data, random, timestamp) => {
         const selected = value as ExcellentMoviesCardChoice;
         const continuation = data?.continuationContext as { sourceBaseIndex?: number } | undefined;
         // 候选窗口已检索整个非空牌库；即使最终跳过或选择其他牌区，也须洗回该牌库。
@@ -2870,9 +2864,9 @@ function registerExtramorphsInteractionHandlers(): void {
             ),
             events: searchEvents,
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('extramorphs_egg_field_target', (state, playerId, value, data, random, timestamp) => {
+    registerAbilityRuntimePrompt('extramorphs_egg_field_target', (state, playerId, value, data, random, timestamp) => {
         const selected = value as ExcellentMoviesMinionChoice;
         const continuation = data?.continuationContext as {
             cardUid?: string;
@@ -2908,9 +2902,9 @@ function registerExtramorphsInteractionHandlers(): void {
         if (counterState) return { state: counterState, events: [played] };
         const resolved = resolvePendingActionExecution(actionState, pending, random, timestamp);
         return { state: resolved.state, events: [played, ...resolved.events] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('extramorphs_time_to_go', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('extramorphs_time_to_go', (state, playerId, value, _data, _random, timestamp) => {
         const selectedCards = ((Array.isArray(value) ? value : value ? [value] : []) as ExcellentMoviesCardChoice[])
             .filter(choice => !choice.skip && choice.cardUid)
             .slice(0, 3)
@@ -2924,9 +2918,9 @@ function registerExtramorphsInteractionHandlers(): void {
                 sourceControllerId: playerId,
             })),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('extramorphs_close_encounters_hand', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('extramorphs_close_encounters_hand', (state, playerId, value, _data, _random, timestamp) => {
         const selected = value as ExcellentMoviesCardChoice;
         if (selected.skip || !selected.cardUid) return { state, events: [] };
         const card = state.core.players[playerId]?.hand.find(candidate => candidate.uid === selected.cardUid);
@@ -2939,9 +2933,9 @@ function registerExtramorphsInteractionHandlers(): void {
                 sourceControllerId: playerId,
             })],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('extramorphs_five_by_five_order', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('extramorphs_five_by_five_order', (state, playerId, value, data, _random, timestamp) => {
         const choices = (Array.isArray(value) ? value : value ? [value] : []) as ExcellentMoviesCardChoice[];
         const continuation = data?.continuationContext as { sourceCardUid?: string; sourceBaseIndex?: number } | undefined;
         const player = state.core.players[playerId];
@@ -2965,7 +2959,7 @@ function registerExtramorphsInteractionHandlers(): void {
                 sourceBaseIndex: continuation?.sourceBaseIndex,
             })),
         };
-    });
+    }, 'faction');
 }
 
 function registerExtramorphs(): void {
@@ -3144,7 +3138,7 @@ function registerExtramorphs(): void {
             ),
         };
     });
-    registerInteractionHandler('extramorphs_hive_queen', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('extramorphs_hive_queen', (state, playerId, value, _data, _random, timestamp) => {
         const selected = value as ExcellentMoviesCardChoice;
         if (selected.skip || !selected.cardUid || !selected.defId || !selected.zone) return { state, events: [] };
         const player = state.core.players[playerId];
@@ -3164,7 +3158,7 @@ function registerExtramorphs(): void {
             };
         }
         return { state, events: [] };
-    });
+    }, 'faction');
     registerSimpleAbility('extramorphs_hive_queen', 'onPlay', ctx => {
         const player = ctx.state.players[ctx.playerId];
         if (!player) return { events: [] };
@@ -3566,6 +3560,7 @@ function buildBrunchBunchEffectOptions(
             ...option,
             id: `power-${option.id}`,
             label: `令 ${option.label} +2 战力`,
+            displayMode: 'card' as const,
             value: { ...(option.value ?? {}), effect: 'power' },
         });
     }
@@ -3574,6 +3569,7 @@ function buildBrunchBunchEffectOptions(
             ...option,
             id: `discard-bottom-${option.id}`,
             label: `将 ${option.label} 置于牌库底`,
+            displayMode: 'card' as const,
             value: { ...(option.value ?? {}), effect: 'discard' },
         });
     }
@@ -3733,7 +3729,7 @@ function registerTeensModifiers(): void {
 }
 
 function registerTeensInteractionHandlers(): void {
-    registerInteractionHandler('teens_prep_power3_trigger', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('teens_prep_power3_trigger', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as { minionUid?: string; minionDefId?: string; defId?: string; baseIndex?: number; skip?: boolean };
         const continuation = data?.continuationContext as { sourceCardUid?: string; sourceBaseIndex?: number } | undefined;
         const minionDefId = selected.minionDefId ?? selected.defId;
@@ -3754,9 +3750,9 @@ function registerTeensInteractionHandlers(): void {
                 sourceBaseIndex: continuation?.sourceBaseIndex,
             })],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('teens_rebel_power3_minion', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('teens_rebel_power3_minion', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as { minionUid?: string; minionDefId?: string; defId?: string; baseIndex?: number; skip?: boolean };
         const continuation = data?.continuationContext as { sourceCardUid?: string; sourceBaseIndex?: number } | undefined;
         const minionDefId = selected.minionDefId ?? selected.defId;
@@ -3796,9 +3792,9 @@ function registerTeensInteractionHandlers(): void {
             ),
             events: [],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('teens_rebel_power3_base', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('teens_rebel_power3_base', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as { baseIndex?: number; baseDefId?: string };
         const continuation = data?.continuationContext as {
             minionUid?: string;
@@ -3838,9 +3834,9 @@ function registerTeensInteractionHandlers(): void {
                 sourceKind: 'nonAction',
             }),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('teens_slacker_power3_trigger', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('teens_slacker_power3_trigger', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as { cardUid?: string; skip?: boolean };
         const continuation = data?.continuationContext as { sourceCardUid?: string; sourceBaseIndex?: number } | undefined;
         if (selected.skip || !selected.cardUid) return { state, events: [] };
@@ -3856,9 +3852,9 @@ function registerTeensInteractionHandlers(): void {
                 sourceBaseIndex: continuation?.sourceBaseIndex,
             })],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('teens_slacker_on_play', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('teens_slacker_on_play', (state, playerId, value, data, _random, timestamp) => {
         const choices = (Array.isArray(value) ? value : value ? [value] : []) as ExcellentMoviesMinionChoice[];
         const continuation = data?.continuationContext as { sourceCardUid?: string; sourceBaseIndex?: number } | undefined;
         const seen = new Set<string>();
@@ -3880,9 +3876,9 @@ function registerTeensInteractionHandlers(): void {
             if (seen.size >= 2) break;
         }
         return { state, events };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('teens_brunch_bunch_base', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('teens_brunch_bunch_base', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as { baseIndex?: number; skip?: boolean };
         const continuation = data?.continuationContext as { sourceCardUid?: string } | undefined;
         if (selected.skip || selected.baseIndex === undefined) return { state, events: [] };
@@ -3896,9 +3892,9 @@ function registerTeensInteractionHandlers(): void {
             ) ?? state,
             events: [],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('teens_brunch_bunch_effects', (state, playerId, value, data, random, timestamp) => {
+    registerAbilityRuntimePrompt('teens_brunch_bunch_effects', (state, playerId, value, data, random, timestamp) => {
         const choices = (Array.isArray(value) ? value : value ? [value] : []) as TeensBrunchBunchChoice[];
         const continuation = data?.continuationContext as { sourceCardUid?: string; sourceBaseIndex?: number } | undefined;
         if (continuation?.sourceBaseIndex === undefined) return { state, events: [] };
@@ -3949,9 +3945,9 @@ function registerTeensInteractionHandlers(): void {
             }
         }
         return { state, events };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('teens_new_kid_deck', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('teens_new_kid_deck', (state, playerId, value, _data, _random, timestamp) => {
         const selected = value as ExcellentMoviesCardChoice;
         if (selected.skip || !selected.cardUid) return { state, events: [] };
         const card = state.core.players[playerId]?.deck.find(candidate =>
@@ -3965,9 +3961,9 @@ function registerTeensInteractionHandlers(): void {
                 ],
             }
             : { state, events: [] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('teens_prep_deck', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('teens_prep_deck', (state, playerId, value, _data, _random, timestamp) => {
         const selected = value as ExcellentMoviesCardChoice;
         if (selected.skip || !selected.cardUid) return { state, events: [] };
         const card = state.core.players[playerId]?.deck.find(candidate =>
@@ -3978,9 +3974,9 @@ function registerTeensInteractionHandlers(): void {
                 events: drawSpecificDeckCard(playerId, card, state.core.players[playerId]?.deck ?? [], 'teens_prep', timestamp),
             }
             : { state, events: [] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('teens_principals_office_return', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('teens_principals_office_return', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as ExcellentMoviesMinionChoice;
         const continuation = data?.continuationContext as { sourceCardUid?: string; sourceBaseIndex?: number } | undefined;
         if (selected.skip) return { state, events: [] };
@@ -4017,9 +4013,9 @@ function registerTeensInteractionHandlers(): void {
                     : []),
             ],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('teens_strange_science_discard', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('teens_strange_science_discard', (state, playerId, value, _data, _random, timestamp) => {
         const selected = value as ExcellentMoviesCardChoice;
         if (selected.skip || !selected.cardUid) return { state, events: [] };
         const card = state.core.players[playerId]?.discard.find(candidate =>
@@ -4033,9 +4029,9 @@ function registerTeensInteractionHandlers(): void {
                 ],
             }
             : { state, events: [] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('teens_explosion_at_school_discard', (state, playerId, value, _data, random, timestamp) => {
+    registerAbilityRuntimePrompt('teens_explosion_at_school_discard', (state, playerId, value, _data, random, timestamp) => {
         const choices = (Array.isArray(value) ? value : value ? [value] : []) as ExcellentMoviesCardChoice[];
         const player = state.core.players[playerId];
         if (!player) return { state, events: [] };
@@ -4060,7 +4056,7 @@ function registerTeensInteractionHandlers(): void {
                 ...buildStandardDrawEvents(state.core, playerId, 1, random, timestamp),
             ],
         };
-    });
+    }, 'faction');
 }
 
 function registerTeens(): void {
@@ -4351,7 +4347,7 @@ function registerTeens(): void {
     registerTeensInteractionHandlers();
 }
 
-function isWraith(defId: string): boolean {
+export function isWraith(defId: string): boolean {
     return defId === 'wraithrustlers_ancient_sumerian_god'
         || defId === 'wraithrustlers_demon_dogs'
         || defId === 'wraithrustlers_librarian_haunt'
@@ -4388,6 +4384,7 @@ type WraithStoredCardChoice = {
 };
 
 type WraithActionChoice = {
+    defId?: string;
     cardUid?: string;
     ongoingUid?: string;
     sourceUid?: string;
@@ -4811,7 +4808,7 @@ function resolveWraithDestroyChoice(
 }
 
 function registerWraithrustlersInteractionHandlers(): void {
-    registerInteractionHandler('wraithrustlers_roy', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('wraithrustlers_roy', (state, playerId, value, data, _random, timestamp) => {
         const continuation = data?.continuationContext as Record<string, unknown> | undefined;
         const events = resolveWraithTransferChoice(
             state,
@@ -4823,9 +4820,9 @@ function registerWraithrustlersInteractionHandlers(): void {
             timestamp,
         );
         return { state, events };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('wraithrustlers_funkman', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('wraithrustlers_funkman', (state, playerId, value, data, _random, timestamp) => {
         const continuation = data?.continuationContext as Record<string, unknown> | undefined;
         const events = resolveWraithTransferChoice(
             state,
@@ -4837,9 +4834,9 @@ function registerWraithrustlersInteractionHandlers(): void {
             timestamp,
         );
         return { state, events };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('wraithrustlers_ellen_destroy_action', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('wraithrustlers_ellen_destroy_action', (state, playerId, value, data, _random, timestamp) => {
         const continuation = data?.continuationContext as Record<string, unknown> | undefined;
         const events = resolveWraithDestroyChoice(
             state,
@@ -4860,9 +4857,9 @@ function registerWraithrustlersInteractionHandlers(): void {
                 ? events
                 : [...events, modifyBreakpoint(sourceBaseIndex, -3, 'wraithrustlers_ellen', timestamp)],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('wraithrustlers_unlicensed_nuclear_accelerator_destroy_action', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('wraithrustlers_unlicensed_nuclear_accelerator_destroy_action', (state, playerId, value, data, _random, timestamp) => {
         const continuation = data?.continuationContext as Record<string, unknown> | undefined;
         const events = resolveWraithDestroyChoice(
             state,
@@ -4885,9 +4882,9 @@ function registerWraithrustlersInteractionHandlers(): void {
                 ? [...events, addPowerCounter(host.uid, sourceBaseIndex!, 1, 'wraithrustlers_unlicensed_nuclear_accelerator', timestamp, wraithSourceInfo(playerId, 'wraithrustlers_unlicensed_nuclear_accelerator', sourceCardUid, sourceBaseIndex))]
                 : events,
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('wraithrustlers_demon_dogs_store_minion', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('wraithrustlers_demon_dogs_store_minion', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as WraithStoredCardChoice;
         const continuation = data?.continuationContext as Record<string, unknown> | undefined;
         if (selected.skip || !selected.cardUid || !selected.zone) return { state, events: [] };
@@ -4902,9 +4899,9 @@ function registerWraithrustlersInteractionHandlers(): void {
                 storedUnderDefId: 'wraithrustlers_demon_dogs',
             })],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('wraithrustlers_ancient_sumerian_god_store_action', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('wraithrustlers_ancient_sumerian_god_store_action', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as WraithStoredCardChoice;
         const continuation = data?.continuationContext as Record<string, unknown> | undefined;
         if (selected.skip || !selected.cardUid) return { state, events: [] };
@@ -4917,9 +4914,9 @@ function registerWraithrustlersInteractionHandlers(): void {
                 storedUnderDefId: 'wraithrustlers_ancient_sumerian_god',
             })],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('wraithrustlers_resurgence_choose_action', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('wraithrustlers_resurgence_choose_action', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as WraithActionChoice;
         const actionUid = selectedActionUid(selected);
         const sourceBaseIndex = selectedSourceBaseIndex(selected);
@@ -4931,8 +4928,8 @@ function registerWraithrustlersInteractionHandlers(): void {
             .map((_base, baseIndex) => ({ baseIndex, label: baseName(state.core, baseIndex) }))
             .filter(candidate => candidate.baseIndex !== location.baseIndex);
         const options: PromptOption<WraithActionChoice>[] = [
-            { id: 'destroy', label: '摧毁此行动', labelKey: 'ui.wraithrustlers_resurgence_destroy_option', value: { mode: 'destroy' as const, cardUid: actionUid, sourceBaseIndex: location.baseIndex }, displayMode: 'button' },
-            ...(otherBases.length > 0 ? [{ id: 'transfer', label: '转移到另一个基地', labelKey: 'ui.wraithrustlers_resurgence_transfer_option', value: { mode: 'transfer' as const, cardUid: actionUid, sourceBaseIndex: location.baseIndex }, displayMode: 'button' as const }] : []),
+            { id: 'destroy', label: '摧毁此行动', labelKey: 'ui.wraithrustlers_resurgence_destroy_option', value: { mode: 'destroy' as const, defId: location.action.defId, cardUid: actionUid, sourceBaseIndex: location.baseIndex }, displayMode: 'button' },
+            ...(otherBases.length > 0 ? [{ id: 'transfer', label: '转移到另一个基地', labelKey: 'ui.wraithrustlers_resurgence_transfer_option', value: { mode: 'transfer' as const, defId: location.action.defId, cardUid: actionUid, sourceBaseIndex: location.baseIndex }, displayMode: 'button' as const }] : []),
         ];
         return {
             state: queuePrompt(
@@ -4954,9 +4951,9 @@ function registerWraithrustlersInteractionHandlers(): void {
             ),
             events: [],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('wraithrustlers_resurgence_choose_mode', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('wraithrustlers_resurgence_choose_mode', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as WraithActionChoice;
         const continuation = data?.continuationContext as Record<string, unknown> | undefined;
         const actionUid = typeof continuation?.selectedActionUid === 'string' ? continuation.selectedActionUid : selected.cardUid;
@@ -4998,9 +4995,9 @@ function registerWraithrustlersInteractionHandlers(): void {
             ),
             events: [],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('wraithrustlers_resurgence_choose_destination', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('wraithrustlers_resurgence_choose_destination', (state, playerId, value, data, _random, timestamp) => {
         const continuation = data?.continuationContext as Record<string, unknown> | undefined;
         const events = resolveWraithTransferChoice(
             state,
@@ -5012,9 +5009,9 @@ function registerWraithrustlersInteractionHandlers(): void {
             timestamp,
         );
         return { state, events };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('wraithrustlers_watson_choose_mode', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('wraithrustlers_watson_choose_mode', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as WraithActionChoice;
         if (selected.skip || !selected.mode) return { state, events: [] };
         const continuation = data?.continuationContext as Record<string, unknown> | undefined;
@@ -5042,9 +5039,9 @@ function registerWraithrustlersInteractionHandlers(): void {
             ),
             events: [],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('wraithrustlers_watson_destroy_action', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('wraithrustlers_watson_destroy_action', (state, playerId, value, data, _random, timestamp) => {
         const continuation = data?.continuationContext as Record<string, unknown> | undefined;
         return {
             state,
@@ -5058,9 +5055,9 @@ function registerWraithrustlersInteractionHandlers(): void {
                 timestamp,
             ),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('wraithrustlers_ectoplasm_one_choose_base', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('wraithrustlers_ectoplasm_one_choose_base', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as WraithActionChoice;
         const continuation = data?.continuationContext as Record<string, unknown> | undefined;
         const actionUid = selectedActionUid(selected);
@@ -5117,9 +5114,9 @@ function registerWraithrustlersInteractionHandlers(): void {
             ),
             events: [],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('wraithrustlers_ectoplasm_one_choose_minion', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('wraithrustlers_ectoplasm_one_choose_minion', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as WraithActionChoice & { targetMinionUid?: string; targetMinionDefId?: string };
         const continuation = data?.continuationContext as Record<string, unknown> | undefined;
         const actionUid = typeof continuation?.sourceCardUid === 'string' ? continuation.sourceCardUid : selectedActionUid(selected);
@@ -5192,9 +5189,9 @@ function registerWraithrustlersInteractionHandlers(): void {
             ),
             events,
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('wraithrustlers_ectoplasm_one_destroy_action', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('wraithrustlers_ectoplasm_one_destroy_action', (state, playerId, value, data, _random, timestamp) => {
         const continuation = data?.continuationContext as Record<string, unknown> | undefined;
         return {
             state,
@@ -5208,9 +5205,9 @@ function registerWraithrustlersInteractionHandlers(): void {
                 timestamp,
             ),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('wraithrustlers_the_tools_and_the_talent_deck', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('wraithrustlers_the_tools_and_the_talent_deck', (state, playerId, value, _data, _random, timestamp) => {
         const selected = value as ExcellentMoviesCardChoice;
         if (selected.skip || !selected.cardUid) return { state, events: [] };
         const player = state.core.players[playerId];
@@ -5228,7 +5225,7 @@ function registerWraithrustlersInteractionHandlers(): void {
                 ],
             }
             : { state, events: [] };
-    });
+    }, 'faction');
 }
 
 function registerWraithrustlers(): void {

@@ -686,7 +686,7 @@ const thorSourcePromptProgram = createPromptProgram<AvengersPromptContext & { so
         context.sources.map((source, index) => ({
             id: `mjolnir-${index}`,
             label: `雷神锤 @ ${getBaseDef(context.matchState.core.bases[source.sourceBaseIndex].defId)?.name ?? source.sourceBaseIndex}`,
-            value: source,
+            value: { ...source, defId: source.actionDefId },
             displayMode: 'card' as const,
         })),
         {
@@ -1169,7 +1169,7 @@ const modularSourcePromptProgram = createPromptProgram<AvengersPromptContext & {
             labelKey: source.actionDefId ? undefined : source.kind === 'base'
                 ? 'ui.avengers_modular_tech_source_base_action_option'
                 : 'ui.avengers_modular_tech_source_minion_action_option',
-            value: source,
+            value: { ...source, defId: source.actionDefId },
             displayMode: 'card' as const,
         })),
         {

@@ -122,6 +122,10 @@ test.describe('山屋惊魂属性轨 UI', () => {
             await expect(track.locator('[data-trait-track-start="true"]')).toHaveAttribute('data-trait-track-start-indicator', 'in-slot-green-band');
         }
 
+        const tracks = page.getByTestId('betrayal-toggle-tracks');
+        await expect(tracks).toHaveAttribute('aria-expanded', 'false');
+        await tracks.click();
+        await expect(tracks).toHaveAttribute('aria-expanded', 'true');
         const speedTrack = page.getByTestId('betrayal-current-trait-track-speed');
         await expect(speedTrack).toBeVisible();
         await expect(speedTrack).toHaveAttribute('data-trait-track-position', '2');

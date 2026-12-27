@@ -651,6 +651,56 @@ describe('zhongguo 三个后续派系首批能力实现', () => {
         expect(resolved.finalState.core.players['1'].deck.some(card => card.uid === 'target')).toBe(true);
     });
 
+    it('咬紧牙关 POD 在其他玩家回合开始由行动控制者选择，+3 持续到该控制者回合结束', () => {
+        const id = 'vigilantes_tough_it_out_pod';
+        const core = makeState({
+            turnNumber: 2, currentPlayerIndex: 1,
+            players: { '0': makePlayer('0'), '1': makePlayer('1') },
+            bases: [makeBase({ defId: 'base_the_mean_streets', minions: [
+                makeMinion('host', 'truckers_good_buddy', '1', 5, {
+                    attachedActions: [{ uid: 'tough', defId: id, ownerId: '0' }],
+                }),
+            ] })],
+        });
+        const power = (state: SmashUpCore) => getEffectivePower(state, state.bases[0].minions[0], 0);
+        expect(power(core)).toBe(2);
+        expect(isMinionProtected(core, core.bases[0].minions[0], 0, '0', 'destroy')).toBe(true);
+        const queued = collectTriggers(core, 'onTurnStart', {
+            state: core, matchState: makeMatchState(core, 'startTurn', '1'),
+            playerId: '1', random: defaultTestRandom, now: 100,
+        });
+        expect(queued?.type).toBe(SU_EVENTS.TRIGGER_QUEUED);
+        const start = makeMatchState(reduce(core, queued!), 'startTurn', '1');
+        const resolved = maybeResolveReactionQueue(start, defaultTestRandom, 101, { materializeDomainEvents: false });
+        expect(resolved).toBeDefined();
+        const prompt = getSimpleChoicePrompt(resolved!.state, 'smashup_reaction_choose');
+        const pass = getPromptOption(prompt, o => o.value?.kind === 'pass');
+        const play = getPromptOption(prompt, o => o.value?.kind === 'trigger');
+        const declined = respondToPrompt(resolved!.state, pass.id, '0');
+        expect(declined.success).toBe(true);
+        expect(power(declined.finalState.core)).toBe(2);
+        const accepted = respondToPrompt(resolved!.state, play.id, '0');
+        expect(accepted.success).toBe(true);
+        let next = accepted.finalState.core;
+        expect(next.players['0'].discard.some(c => c.uid === 'tough')).toBe(true);
+        expect(power(next)).toBe(8);
+        expect(isMinionProtected(next, next.bases[0].minions[0], 0, '0', 'destroy')).toBe(false);
+        // 离场即失去这次入场获得的加力，不能在重新打出同一张牌后再扣一次。
+        const returned = reduce(next, {
+            type: SU_EVENTS.MINION_RETURNED, timestamp: 110,
+            payload: { minionUid: 'host', minionDefId: 'truckers_good_buddy', fromBaseIndex: 0, toPlayerId: '1', reason: 'test' },
+        });
+        expect(returned.players['1'].hand.some(c => c.uid === 'host')).toBe(true);
+        expect(returned.timedPowerModifiers).toBeUndefined();
+        next = reduce(next, { type: SU_EVENTS.TURN_ENDED, payload: { playerId: '1', nextPlayerIndex: 0 }, timestamp: 120 });
+        expect(power(next)).toBe(8);
+        next = reduce(next, { type: SU_EVENTS.TURN_STARTED, payload: { playerId: '0', turnNumber: 3 }, timestamp: 130 });
+        expect(power(next)).toBe(8);
+        next = reduce(next, { type: SU_EVENTS.TURN_ENDED, payload: { playerId: '0', nextPlayerIndex: 1 }, timestamp: 140 });
+        expect(power(next)).toBe(5);
+        expect(next.timedPowerModifiers).toBeUndefined();
+    });
+
     it('做个了断吧会在控制者回合开始时把有双方随从的基地临界点降为 0', () => {
         const core = makeState({
             players: {

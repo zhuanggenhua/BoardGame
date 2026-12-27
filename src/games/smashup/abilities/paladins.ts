@@ -1,7 +1,9 @@
+import { buildOngoingDetachedEvent } from '../domain/ongoingDetach';
 import type { MatchState, PlayerId } from '../../../engine/types';
 import { createSimpleChoice, queueInteraction } from '../../../engine/systems/InteractionSystem';
-import { registerAbility, registerAbilityProgram, resolveTalent, type AbilityContext, type AbilityResult } from '../domain/abilityRegistry';
-import { registerInteractionHandler, type InteractionHandler } from '../domain/abilityInteractionHandlers';
+import { registerSimpleAbility, registerAbilityProgram, resolveTalent, type AbilityContext, type AbilityResult } from '../domain/abilityRegistry';
+import { registerAbilityRuntimePrompt } from '../domain/abilityRuntime';
+import type { InteractionHandler } from '../domain/abilityInteractionHandlers';
 import { startDuelWithEvents } from '../domain/duel';
 import { registerInterceptor, registerTrigger, type TriggerContext } from '../domain/ongoingEffects';
 import {
@@ -137,18 +139,15 @@ function makeOngoingDetachedEvent(
     reason: string,
     now: number,
 ): OngoingDetachedEvent {
-    return {
-        type: SU_EVENTS.ONGOING_DETACHED,
-        payload: {
-            cardUid,
-            defId,
-            ownerId,
-            reason,
-            sourcePlayerId,
-            sourceDefId: defId,
-        },
-        timestamp: now,
-    } as OngoingDetachedEvent;
+    return buildOngoingDetachedEvent({
+        cardUid,
+        defId,
+        ownerId,
+        reason,
+        sourcePlayerId,
+        sourceDefId: defId,
+        now: now,
+    });
 }
 
 function makeCardReturnedToHandEvent(cardUid: string, ownerId: PlayerId, now: number): SmashUpEvent {
@@ -344,7 +343,7 @@ function paladinsExpel(ctx: AbilityContext): AbilityResult {
         targets.map(target => ({
             id: `ongoing-${target.uid}`,
             label: target.label,
-            value: { cardUid: target.uid },
+            value: { defId: target.defId, cardUid: target.uid },
             displayMode: 'button' as const,
         })),
         { sourceId: 'paladins_expel', targetType: 'button', autoResolveIfSingle: false },
@@ -647,18 +646,15 @@ function handleExpel(state: MatchState<SmashUpCore>, playerId: PlayerId, value: 
     if (!target) return { state, events: [] };
     return {
         state,
-        events: [{
-            type: SU_EVENTS.ONGOING_DETACHED,
-            payload: {
-                cardUid: target.uid,
-                defId: target.defId,
-                ownerId: target.ownerId,
-                reason: 'paladins_expel',
-                sourcePlayerId: playerId,
-                sourceDefId: 'paladins_expel',
-            },
-            timestamp,
-        } as OngoingDetachedEvent],
+        events: [buildOngoingDetachedEvent({
+            cardUid: target.uid,
+            defId: target.defId,
+            ownerId: target.ownerId,
+            reason: 'paladins_expel',
+            sourcePlayerId: playerId,
+            sourceDefId: 'paladins_expel',
+            now: timestamp,
+        })],
     };
 }
 
@@ -715,17 +711,17 @@ function handleHeavenlyTalent(state: MatchState<SmashUpCore>, playerId: PlayerId
 }
 
 export function registerPaladinAbilities(): void {
-    registerAbility('paladins_roland', 'talent', paladinsRoland);
+    registerSimpleAbility('paladins_roland', 'talent', paladinsRoland);
     registerAbilityProgram('paladins_devout_pastor', 'talent', { program: paladinsDevoutPastorProgram });
-    registerAbility('paladins_senior_mentor', 'talent', paladinsSeniorMentor);
-    registerAbility('paladins_durandal', 'talent', paladinsDurandal);
-    registerAbility('paladins_knights_duel', 'onPlay', paladinsKnightsDuel);
-    registerAbility('paladins_battle_cry', 'onPlay', paladinsBattleCry);
-    registerAbility('paladins_holy_light_blessing', 'talent', paladinsHolyLightBlessing);
-    registerAbility('paladins_expel', 'onPlay', paladinsExpel);
-    registerAbility('paladins_spread_the_oracle', 'talent', paladinsSpreadTheOracle);
-    registerAbility('paladins_climb_the_holy_stairs', 'talent', paladinsClimbTheHolyStairs);
-    registerAbility('paladins_heavenly_soldiers_descend', 'special', paladinsHeavenlySoldiersDescend);
+    registerSimpleAbility('paladins_senior_mentor', 'talent', paladinsSeniorMentor);
+    registerSimpleAbility('paladins_durandal', 'talent', paladinsDurandal);
+    registerSimpleAbility('paladins_knights_duel', 'onPlay', paladinsKnightsDuel);
+    registerSimpleAbility('paladins_battle_cry', 'onPlay', paladinsBattleCry);
+    registerSimpleAbility('paladins_holy_light_blessing', 'talent', paladinsHolyLightBlessing);
+    registerSimpleAbility('paladins_expel', 'onPlay', paladinsExpel);
+    registerSimpleAbility('paladins_spread_the_oracle', 'talent', paladinsSpreadTheOracle);
+    registerSimpleAbility('paladins_climb_the_holy_stairs', 'talent', paladinsClimbTheHolyStairs);
+    registerSimpleAbility('paladins_heavenly_soldiers_descend', 'special', paladinsHeavenlySoldiersDescend);
 
     registerTrigger('paladins_novice_knight', 'onTalentUsed', paladinsNoviceKnightOnTalentUsed, {
         perInstance: true,
@@ -750,9 +746,9 @@ export function registerPaladinAbilities(): void {
     registerInterceptor('base_paladins_monastery', paladinsTitanBaseInterceptor);
     registerInterceptor('base_paladins_roncesvalles_gorge', paladinsTitanBaseInterceptor);
 
-    registerInteractionHandler('paladins_senior_mentor', handleSeniorMentor as InteractionHandler);
-    registerInteractionHandler('paladins_knights_duel', handleKnightsDuel as InteractionHandler);
-    registerInteractionHandler('paladins_expel', handleExpel as InteractionHandler);
-    registerInteractionHandler('paladins_seraphim', handleSeraphimDestroy as InteractionHandler);
-    registerInteractionHandler('paladins_heavenly_soldiers_descend_talent', handleHeavenlyTalent as InteractionHandler);
+    registerAbilityRuntimePrompt('paladins_senior_mentor', handleSeniorMentor as InteractionHandler, 'faction');
+    registerAbilityRuntimePrompt('paladins_knights_duel', handleKnightsDuel as InteractionHandler, 'faction');
+    registerAbilityRuntimePrompt('paladins_expel', handleExpel as InteractionHandler, 'faction');
+    registerAbilityRuntimePrompt('paladins_seraphim', handleSeraphimDestroy as InteractionHandler, 'faction');
+    registerAbilityRuntimePrompt('paladins_heavenly_soldiers_descend_talent', handleHeavenlyTalent as InteractionHandler, 'faction');
 }

@@ -118,7 +118,7 @@ async function fetchList(baseUrl, token, status, limit) {
     let total = 0;
 
     while (true) {
-        const url = `${baseUrl}/admin-api/feedback?externalPublic=false&status=${encodeURIComponent(status)}&page=${page}&limit=${limit}`;
+        const url = `${baseUrl}/admin-api/feedback?externalPublic=false${token ? '' : '&reporterType=user'}&status=${encodeURIComponent(status)}&page=${page}&limit=${limit}`;
         const response = await fetch(url, {
             headers: buildHeaders(token),
         });
@@ -490,10 +490,13 @@ async function main() {
 
     const fetchedByStatus = {};
     let merged = [];
-    const readFromProductionMongo = isProductionFeedbackBaseUrl(baseUrl) && !options.token.trim();
+    const readFromProductionMongo = isProductionFeedbackBaseUrl(baseUrl) && !options.token.trim() && process.env.BOARDGAME_FEEDBACK_MONGO === '1';
+    const publicOnly = !options.token.trim() && !readFromProductionMongo;
     if (!readFromProductionMongo) {
         const capability = await fetch(`${baseUrl}/admin-api/feedback/scope-capabilities`, { headers: buildHeaders(options.token) });
-        if (!capability.ok || (await capability.json()).platformOnly !== 1) throw new Error('反馈接口不支持源端排除外部游戏，停止读取');
+        const features = capability.ok ? await capability.json() : {};
+        if (publicOnly && features.publicPlayerFeedback !== 1) throw new Error('反馈接口暂未开放真人反馈，停止读取');
+        if (features.platformOnly !== 1) throw new Error('反馈接口不支持源端排除外部游戏，停止读取');
     }
     if (readFromProductionMongo) {
         merged = readProductionFeedback(options.statuses, options.ids);
@@ -526,13 +529,16 @@ async function main() {
         }
     }
 
+    if (publicOnly && merged.some(item => item.reporterType !== 'user')) {
+        throw new Error('公开分诊仅接受平台真人反馈，不能用系统摘要代替原文');
+    }
     if (merged.some((item) => typeof item.content !== 'string')) {
         throw new Error('反馈读取缺少原文，不能进行分诊或回写；请使用有完整读取权限的入口');
     }
 
     for (let index = 0; index < merged.length; index += 1) {
         const item = merged[index];
-        if (readFromProductionMongo || item.type !== 'suggestion' || item.configProposal || item.configProposals?.length) {
+        if (publicOnly || readFromProductionMongo || item.type !== 'suggestion' || item.configProposal || item.configProposals?.length) {
             continue;
         }
         const detail = await fetchDetail(baseUrl, options.token, item._id);
@@ -564,9 +570,9 @@ async function main() {
     const groups = sortGroups([...dedupeMap.values()]);
     const privateReplayCandidates = groups.flatMap((group) => group.members);
     if (privateReplayCandidates.length > 0) {
-        if (!isProductionFeedbackBaseUrl(baseUrl)) {
+        if (publicOnly || !isProductionFeedbackBaseUrl(baseUrl)) {
             for (const item of privateReplayCandidates) {
-                item.privateReplayDiagnostic = { status: 'not-read-non-production' };
+                item.privateReplayDiagnostic = { status: publicOnly ? 'not-read-public' : 'not-read-non-production' };
             }
         } else {
             for (let offset = 0; offset < privateReplayCandidates.length; offset += MAX_TARGETED_FEEDBACK_IDS) {
@@ -626,6 +632,7 @@ async function main() {
     const summary = {
         baseUrl,
         readSource: readFromProductionMongo ? 'mongo-ssh' : 'http',
+        publicOnly,
         fetchedByStatus,
         totalFetched: merged.length,
         uniqueGroups: groups.length,

@@ -193,7 +193,7 @@ function getMaterialStatus(previewRef: CardPreviewRef | undefined): SmashUpConfi
 }
 
 function getFactionImplementationStatus(factionId: string | undefined): SmashUpConfigReviewImplementationStatus {
-  return getSmashUpFactionImplementationStatus(factionId) === 'in_progress'
+  return getSmashUpFactionImplementationStatus(factionId) !== undefined
     ? 'in_progress'
     : 'configured';
 }

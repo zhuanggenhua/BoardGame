@@ -14,6 +14,7 @@ import { registerAbilityProgram, type AbilityContext, type AbilityResult } from 
 import { registerBaseAbility, type BaseAbilityContext } from '../domain/baseAbilities';
 import {
     addTempPower,
+    addPermanentPower,
     addPowerCounter,
     addOngoingCardCounter,
     buildAbilityFeedback,
@@ -162,6 +163,7 @@ type VigilantesStreetJusticePodModeChoice = {
 };
 
 type VigilantesStreetJusticePodMoveChoice = {
+    minionDefId?: string;
     minionUid?: string;
     fromBaseIndex?: number;
     toBaseIndex?: number;
@@ -522,22 +524,13 @@ function buildDiscoMirrorEventsUnmarked(
         }
         case SU_EVENTS.PERMANENT_POWER_ADDED: {
             const payload = (event as PermanentPowerAddedEvent).payload;
-            return [{
-                type: SU_EVENTS.PERMANENT_POWER_ADDED,
-                payload: {
-                    minionUid: target.uid,
-                    baseIndex: target.baseIndex,
-                    amount: payload.amount,
-                    reason: `${sourceDefId}_copy_permanent_power`,
-                    ...(payload.expiresOnTurnNumber !== undefined ? { expiresOnTurnNumber: payload.expiresOnTurnNumber } : {}),
-                    sourcePlayerId: target.controllerId,
-                    sourceCardUid: target.uid,
-                    sourceDefId,
-                    sourceControllerId: target.controllerId,
-                    sourceBaseIndex: target.baseIndex,
-                },
-                timestamp: event.timestamp ?? now,
-            } as PermanentPowerAddedEvent];
+            return [addPermanentPower(target.uid, target.baseIndex, payload.amount, sourceDefId + '_copy_permanent_power', event.timestamp ?? now, {
+                expiresOnTurnNumber: payload.expiresOnTurnNumber,
+                expiresOnPlayerId: payload.expiresOnPlayerId,
+                expiresAtTurnEnd: payload.expiresAtTurnEnd,
+                sourcePlayerId: target.controllerId, sourceCardUid: target.uid, sourceDefId,
+                sourceControllerId: target.controllerId, sourceBaseIndex: target.baseIndex,
+            })];
         }
         case SU_EVENTS.MINION_DESTROYED:
             return buildValidatedDestroyEvents(state, {
@@ -749,6 +742,7 @@ function buildBaseOngoingActionOptions(
     return candidates.map((candidate, index) => ({
         id: `ongoing-${index}`,
         label: candidate.label,
+        displayMode: 'card' as const,
         value: {
             actionUid: candidate.uid,
             baseIndex: candidate.baseIndex,
@@ -777,7 +771,7 @@ function buildCardChoiceOptions(candidates: Array<{
         value: candidate.kind === 'minion'
             ? {
                 kind: 'minion',
-                minionUid: candidate.uid,
+                minionDefId: candidate.defId, minionUid: candidate.uid,
                 baseIndex: candidate.baseIndex,
                 defId: candidate.defId,
             }
@@ -1201,7 +1195,7 @@ const vigilantesStreetJusticePodMovePromptProgram = createPromptProgram<Vigilant
                 id: `move-${index}`,
                 label: `${getCardDef(move.minionDefId)?.name ?? move.minionDefId}：${getBaseDef(context.matchState.core.bases[move.fromBaseIndex]?.defId ?? '')?.name ?? context.matchState.core.bases[move.fromBaseIndex]?.defId} → ${getBaseDef(context.matchState.core.bases[move.toBaseIndex]?.defId ?? '')?.name ?? context.matchState.core.bases[move.toBaseIndex]?.defId}`,
                 value: {
-                    minionUid: move.minionUid,
+                    minionDefId: move.minionDefId, minionUid: move.minionUid,
                     fromBaseIndex: move.fromBaseIndex,
                     toBaseIndex: move.toBaseIndex,
                 } satisfies VigilantesStreetJusticePodMoveChoice,
@@ -1878,6 +1872,7 @@ const truckersFixItPromptProgram = createPromptProgram<TruckersFixItContext>({
         context.candidates.map((card, index) => ({
             id: `discard-action-${index}`,
             label: getCardDef(card.defId)?.name ?? card.defId,
+            displayMode: 'card' as const,
             value: card,
             _source: 'discard' as const,
             displayCard: { defId: card.defId, cardUid: card.cardUid },
@@ -5450,6 +5445,30 @@ function canTriggerVigilantesBrojakTrigger(ctx: TriggerContext): boolean {
     return !!self && self.controller === ctx.sourceControllerId;
 }
 
+function toughItOutPodAtTurnStart(ctx: TriggerContext): SmashUpEvent[] {
+    if (!ctx.sourceCardUid || !ctx.sourceControllerId) return [];
+    const host = findAttachedActionHost(ctx.state, ctx.sourceCardUid);
+    if (!host) return [];
+    const action = host.minion.attachedActions.find(a => a.uid === ctx.sourceCardUid);
+    if (!action || action.defId !== 'vigilantes_tough_it_out_pod'
+        || (action.metadata?.sourceControllerId ?? action.ownerId) !== ctx.sourceControllerId) return [];
+    const source = {
+        sourceDefId: action.defId, sourceCardUid: action.uid, sourceBaseIndex: host.baseIndex,
+        sourcePlayerId: ctx.sourceControllerId, sourceControllerId: ctx.sourceControllerId,
+    };
+    return [
+        buildOngoingDetachedEvent({
+            ...source, cardUid: action.uid, defId: action.defId, ownerId: action.ownerId,
+            targetBaseIndex: host.baseIndex, targetKind: 'attached_action', reason: action.defId,
+            isDestruction: true, now: ctx.now,
+        }),
+        addPermanentPower(host.minion.uid, host.baseIndex, 3, action.defId, ctx.now, {
+            ...source, expiresOnPlayerId: ctx.sourceControllerId,
+            expiresOnTurnNumber: ctx.state.turnNumber, expiresAtTurnEnd: true,
+        }),
+    ];
+}
+
 function letsFinishThisTrigger(ctx: TriggerContext): SmashUpEvent[] {
     const triggerBaseIndex = ctx.sourceBaseIndex ?? ctx.baseIndex;
     if (triggerBaseIndex === undefined || !ctx.sourceControllerId) return [];
@@ -6047,7 +6066,14 @@ export function registerZhongguoAbilities(): void {
         return powers.filter((entry) => entry.power <= 0).length;
     });
 
-    registerTrigger('vigilantes_lets_finish_this', 'onTurnStart', letsFinishThisTrigger, {
+    registerTrigger('vigilantes_tough_it_out_pod', 'onTurnStart', toughItOutPodAtTurnStart, {
+        perInstance: true,
+        optional: true,
+        playerContext: 'sourceController',
+        turnBoundaryScope: 'anyPlayerTurn',
+        canTrigger: ctx => !!ctx.sourceCardUid && !!findAttachedActionHost(ctx.state, ctx.sourceCardUid),
+    });
+        registerTrigger('vigilantes_lets_finish_this', 'onTurnStart', letsFinishThisTrigger, {
         perInstance: true,
         playerContext: 'sourceController',
         sourceScope: 'triggerBase',

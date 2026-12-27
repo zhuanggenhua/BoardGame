@@ -5366,7 +5366,7 @@
         "schoolLine": "自然",
         "range": "0-1",
         "targetRule": "区域",
-        "attackOrTraitLine": "非活体；精神免疫；无法移动；聚魔4",
+        "attackOrTraitLine": "非活体；精神免疫；无法移动；聚魔2",
         "sourceContract": "docs/games/mage-wars/rule/familiar-spellcasting-card-contract.md",
         "contractStatus": "locked",
         "requiresCodeSupport": false,
@@ -5390,7 +5390,7 @@
           "allowedTypeLineIncludes": [
             "动物"
           ],
-          "channeling": 4
+          "channeling": 2
         },
         "semantics": {
           "abilityKind": "visible-area-conjuration",

@@ -2,9 +2,10 @@ import type { MatchState, PlayerId } from '../../../engine/types';
 import { createSimpleChoice, queueInteraction } from '../../../engine/systems/InteractionSystem';
 import type { PromptOption } from '../../../engine/systems/InteractionSystem';
 import type { AbilityContext, AbilityResult } from '../domain/abilityRegistry';
-import { registerAbility } from '../domain/abilityRegistry';
+import { registerSimpleAbility } from '../domain/abilityRegistry';
 import {
     addPowerCounter,
+    buildMinionReturnedEvent,
     addTempPower,
     buildBaseTargetOptions,
     buildMinionTargetOptions,
@@ -12,7 +13,7 @@ import {
     createSkipOption,
 } from '../domain/abilityHelpers';
 import { registerExtended, type BaseAbilityContext, type BaseAbilityResult } from '../domain/baseAbilities';
-import { registerInteractionHandler } from '../domain/abilityInteractionHandlers';
+import { registerAbilityRuntimePrompt } from '../domain/abilityRuntime';
 import {
     registerTrigger,
     type TriggerContext,
@@ -50,7 +51,8 @@ const WAR_CRY_MONSTER_SOURCE_ID = 'munchkin_warriors_war_cry_monster';
 const WAR_CRY_MINION_SOURCE_ID = 'munchkin_warriors_war_cry_minion';
 
 type ModeChoice = { mode?: 'destroyMonster' | 'playMonster' | 'destroyMinion' | 'destroyAll' | 'playTwo'; skip?: boolean };
-type MonsterChoice = { monsterUid?: string; monsterDefId?: string; baseIndex?: number };
+type MonsterChoice = {
+    defId?: string; monsterUid?: string; monsterDefId?: string; baseIndex?: number };
 type MinionChoice = { minionUid?: string; minionDefId?: string; defId?: string; baseIndex?: number };
 type BaseChoice = { baseIndex?: number; baseDefId?: string };
 
@@ -84,7 +86,7 @@ function buildMonsterOptions(state: SmashUpCore, baseIndex?: number) {
             .map(monster => ({
                 id: `munchkin-warriors-monster-${index}-${monster.uid}`,
                 label: `${cardName(monster.defId)}（${baseName(base.defId)}）`,
-                value: { monsterUid: monster.uid, monsterDefId: monster.defId, baseIndex: index } satisfies MonsterChoice,
+                value: { defId: monster.defId, monsterUid: monster.uid, monsterDefId: monster.defId, baseIndex: index } satisfies MonsterChoice,
                 _source: 'field' as const,
                 displayMode: 'card' as const,
             }));
@@ -129,7 +131,7 @@ function buildWarCryMonsterOptions(state: SmashUpCore, sourcePlayerId: PlayerId)
             .map(monster => ({
                 id: `munchkin-warriors-war-cry-monster-${index}-${monster.uid}`,
                 label: `${cardName(monster.defId)}（${baseName(base.defId)}）`,
-                value: { monsterUid: monster.uid, monsterDefId: monster.defId, baseIndex: index } satisfies MonsterChoice,
+                value: { defId: monster.defId, monsterUid: monster.uid, monsterDefId: monster.defId, baseIndex: index } satisfies MonsterChoice,
                 _source: 'field' as const,
                 displayMode: 'card' as const,
             }));
@@ -486,23 +488,20 @@ function eternalHeroCanTrigger(ctx: TriggerContext): boolean {
 
 function eternalHeroReplacement(ctx: TriggerContext): SmashUpEvent[] {
     if (!ctx.sourceCardUid || !ctx.triggerMinion || ctx.baseIndex === undefined) return [];
-    return [{
-        type: SU_EVENTS.MINION_RETURNED,
-        payload: {
-            minionUid: ctx.triggerMinion.uid,
-            minionDefId: ctx.triggerMinion.defId,
-            fromBaseIndex: ctx.baseIndex,
-            toPlayerId: ctx.triggerMinion.owner,
-            reason: ETERNAL_HERO,
-            sourcePlayerId: ctx.sourceControllerId,
-            sourceCardUid: ctx.sourceCardUid,
-            sourceDefId: ETERNAL_HERO,
-            sourceControllerId: ctx.sourceControllerId,
-            sourceBaseIndex: ctx.baseIndex,
-            returnAttachedActionUids: [ctx.sourceCardUid],
-        },
-        timestamp: ctx.now,
-    } as SmashUpEvent];
+    // 离场替代使用触发时的宿主和附着牌快照，不重新要求宿主仍在场。
+    return [buildMinionReturnedEvent({
+        minionUid: ctx.triggerMinion.uid,
+        minionDefId: ctx.triggerMinion.defId,
+        fromBaseIndex: ctx.baseIndex,
+        toPlayerId: ctx.triggerMinion.owner,
+        reason: ETERNAL_HERO,
+        sourcePlayerId: ctx.sourceControllerId,
+        sourceCardUid: ctx.sourceCardUid,
+        sourceDefId: ETERNAL_HERO,
+        sourceControllerId: ctx.sourceControllerId,
+        sourceBaseIndex: ctx.baseIndex,
+        returnAttachedActionUids: [ctx.sourceCardUid],
+    }, ctx.now)];
 }
 
 function bastionAfterMonsterDestroyed(ctx: BaseAbilityContext): BaseAbilityResult {
@@ -532,14 +531,14 @@ function gauntletAfterMonsterDestroyed(ctx: BaseAbilityContext): BaseAbilityResu
 }
 
 export function registerMunchkinWarriorsAbilities(): void {
-    registerAbility(BIG_HERO, 'talent', bigHeroTalent);
-    registerAbility(BERSERKER, 'onPlay', berserkerOnPlay);
-    registerAbility(TAUNTER, 'onPlay', taunterOnPlay);
-    registerAbility(CAMPAIGN, 'onPlay', campaignOnPlay);
-    registerAbility(CLEAVE, 'onPlay', cleaveOnPlay);
-    registerAbility(DUNGEON_BAIT, 'onPlay', dungeonBaitOnPlay);
-    registerAbility(RUCKUS, 'onPlay', ruckusOnPlay);
-    registerAbility(WAR_CRY, 'onPlay', warCryOnPlay);
+    registerSimpleAbility(BIG_HERO, 'talent', bigHeroTalent);
+    registerSimpleAbility(BERSERKER, 'onPlay', berserkerOnPlay);
+    registerSimpleAbility(TAUNTER, 'onPlay', taunterOnPlay);
+    registerSimpleAbility(CAMPAIGN, 'onPlay', campaignOnPlay);
+    registerSimpleAbility(CLEAVE, 'onPlay', cleaveOnPlay);
+    registerSimpleAbility(DUNGEON_BAIT, 'onPlay', dungeonBaitOnPlay);
+    registerSimpleAbility(RUCKUS, 'onPlay', ruckusOnPlay);
+    registerSimpleAbility(WAR_CRY, 'onPlay', warCryOnPlay);
 
     registerTrigger(STAR_PLAYER, 'onMonsterDestroyed', monsterDefeatedTrigger, {
         perInstance: true,
@@ -569,7 +568,7 @@ export function registerMunchkinWarriorsAbilities(): void {
 }
 
 export function registerMunchkinWarriorsInteractionHandlers(): void {
-    registerInteractionHandler(BIG_HERO_MODE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(BIG_HERO_MODE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as BigHeroModeData | undefined;
         const choice = value as ModeChoice | undefined;
         if (!data?.sourceCardUid || data.sourceBaseIndex === undefined || !choice?.mode || !isSourceMinionValid(state.core, playerId, data.sourceBaseIndex, data.sourceCardUid, BIG_HERO)) {
@@ -591,9 +590,9 @@ export function registerMunchkinWarriorsInteractionHandlers(): void {
         interaction.data = { ...interaction.data, sourceCardUid: data.sourceCardUid, sourceBaseIndex: data.sourceBaseIndex } satisfies SourceData & Record<string, unknown>;
         interaction.data.optionsGenerator = latestState => buildMonsterOptions(latestState.core as SmashUpCore, data.sourceBaseIndex);
         return { state: queueInteraction(state, interaction), events: [] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(BIG_HERO_MONSTER_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(BIG_HERO_MONSTER_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as SourceData | undefined;
         const choice = value as MonsterChoice | undefined;
         if (!data?.sourceCardUid || data.sourceBaseIndex === undefined || !choice?.monsterUid || choice.baseIndex === undefined) return { state, events: [] };
@@ -601,9 +600,9 @@ export function registerMunchkinWarriorsInteractionHandlers(): void {
         const monster = state.core.bases[choice.baseIndex]?.monsters?.find(candidate => candidate.uid === choice.monsterUid && isMonsterUncontrolled(candidate));
         if (!monster) return { state, events: [] };
         return { state, events: [buildMonsterDefeatEventAtBase(state.core, playerId, choice.baseIndex, monster, BIG_HERO, timestamp)] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(BERSERKER_MONSTER_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(BERSERKER_MONSTER_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as SourceData | undefined;
         const choice = value as MonsterChoice | undefined;
         if (!data?.sourceCardUid || data.sourceBaseIndex === undefined || !choice?.monsterUid || choice.baseIndex !== data.sourceBaseIndex) return { state, events: [] };
@@ -619,17 +618,17 @@ export function registerMunchkinWarriorsInteractionHandlers(): void {
                 addPowerCounter(source.uid, data.sourceBaseIndex, 1, BERSERKER, timestamp),
             ],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(TAUNTER_MODE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(TAUNTER_MODE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as SourceData | undefined;
         const choice = value as ModeChoice | undefined;
         if (!choice || choice.skip || !data?.sourceCardUid || data.sourceBaseIndex === undefined) return { state, events: [] };
         if (choice.mode !== 'playMonster' || !isSourceMinionValid(state.core, playerId, data.sourceBaseIndex, data.sourceCardUid, TAUNTER) || !state.core.monsterDeck?.length) return { state, events: [] };
         return { state, events: buildMonsterPlayEvents(state.core, playerId, [data.sourceBaseIndex], TAUNTER, timestamp) };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(DUNGEON_BAIT_MODE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(DUNGEON_BAIT_MODE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as DungeonBaitModeData | undefined;
         const choice = value as ModeChoice | undefined;
         if (!data?.sourceCardUid || !choice?.mode) return { state, events: [] };
@@ -657,16 +656,16 @@ export function registerMunchkinWarriorsInteractionHandlers(): void {
         interaction.data = { ...interaction.data, sourceCardUid: data.sourceCardUid } satisfies SourceData & Record<string, unknown>;
         interaction.data.optionsGenerator = latestState => buildMinionOptions(latestState.core as SmashUpCore, 2, undefined, playerId);
         return { state: queueInteraction(state, interaction), events: [] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(DUNGEON_BAIT_BASE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(DUNGEON_BAIT_BASE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as SourceData | undefined;
         const choice = value as BaseChoice | undefined;
         if (!data?.sourceCardUid || choice?.baseIndex === undefined || !state.core.monsterDeck?.length) return { state, events: [] };
         return { state, events: buildMonsterPlayEvents(state.core, playerId, [choice.baseIndex], DUNGEON_BAIT, timestamp) };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(DUNGEON_BAIT_MINION_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(DUNGEON_BAIT_MINION_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as SourceData | undefined;
         const choice = value as MinionChoice | undefined;
         if (!data?.sourceCardUid || !choice?.minionUid || choice.baseIndex === undefined) return { state, events: [] };
@@ -689,18 +688,18 @@ export function registerMunchkinWarriorsInteractionHandlers(): void {
                 sourceKind: 'action',
             }),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(CLEAVE_MONSTER_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(CLEAVE_MONSTER_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as SourceData | undefined;
         const choice = value as MonsterChoice | undefined;
         if (!data?.sourceCardUid || !choice?.monsterUid || choice.baseIndex === undefined) return { state, events: [] };
         const monster = state.core.bases[choice.baseIndex]?.monsters?.find(candidate => candidate.uid === choice.monsterUid && isMonsterUncontrolled(candidate));
         if (!monster) return { state, events: [] };
         return { state, events: [buildMonsterDefeatEventAtBase(state.core, playerId, choice.baseIndex, monster, CLEAVE, timestamp, { grantTreasureExtraPlay: true })] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(RUCKUS_BASE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(RUCKUS_BASE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as SourceData | undefined;
         const choice = value as BaseChoice | undefined;
         if (!data?.sourceCardUid || choice?.baseIndex === undefined) return { state, events: [] };
@@ -724,9 +723,9 @@ export function registerMunchkinWarriorsInteractionHandlers(): void {
             ),
             events: [],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(RUCKUS_MODE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(RUCKUS_MODE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as RuckusModeData | undefined;
         const choice = value as ModeChoice | undefined;
         if (!data?.sourceCardUid || data.baseIndex === undefined || !choice?.mode) return { state, events: [] };
@@ -749,9 +748,9 @@ export function registerMunchkinWarriorsInteractionHandlers(): void {
                 { suppressTreasureReward: true },
             )),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(WAR_CRY_MONSTER_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(WAR_CRY_MONSTER_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as SourceData | undefined;
         const choice = value as MonsterChoice | undefined;
         if (!data?.sourceCardUid || !choice?.monsterUid || choice.baseIndex === undefined) return { state, events: [] };
@@ -784,9 +783,9 @@ export function registerMunchkinWarriorsInteractionHandlers(): void {
             { state: latestState.core as SmashUpCore, sourcePlayerId: playerId, sourceDefId: WAR_CRY, sourceKind: 'action', effectType: 'power_change' },
         );
         return { state: queueInteraction(state, interaction), events: [] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(WAR_CRY_MINION_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(WAR_CRY_MINION_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as WarCryData | undefined;
         const choice = value as MinionChoice | undefined;
         if (!data?.sourceCardUid || data.baseIndex === undefined || !data.monsterUid || !choice?.minionUid || choice.baseIndex !== data.baseIndex) return { state, events: [] };
@@ -806,5 +805,5 @@ export function registerMunchkinWarriorsInteractionHandlers(): void {
                 }),
             ],
         };
-    });
+    }, 'faction');
 }

@@ -31,10 +31,11 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { SmashUpDomain, smashUpFlowHooks } from '../game';
+import { SmashUpDomain } from '../game';
 import type { SmashUpCommand, SmashUpEvent, SmashUpCore } from '../domain/types';
 import { SU_COMMANDS } from '../domain/types';
-import { createFlowSystem, createBaseSystems } from '../../../engine/systems';
+import { smashUpTestSystems } from './testRunner';
+import { makeState } from './helpers';
 import { createInitialSystemState } from '../../../engine/pipeline';
 import { GameTestRunner } from '../../../engine/testing/GameTestRunner';
 import { initAllAbilities } from '../abilities';
@@ -48,10 +49,7 @@ beforeAll(() => {
 });
 
 function createRunner() {
-    const systems = [
-        createFlowSystem<SmashUpCore>({ hooks: smashUpFlowHooks }),
-        ...createBaseSystems<SmashUpCore>(),
-    ];
+    const systems = smashUpTestSystems;
     return new GameTestRunner<SmashUpCore, SmashUpCommand, SmashUpEvent>({
         domain: SmashUpDomain,
         systems,
@@ -60,14 +58,11 @@ function createRunner() {
 }
 
 // 辅助函数：将 core 状态包装为 MatchState
-function wrapState(core: SmashUpCore) {
-    const systems = [
-        createFlowSystem<SmashUpCore>({ hooks: smashUpFlowHooks }),
-        ...createBaseSystems<SmashUpCore>(),
-    ];
+function wrapState(core: Partial<SmashUpCore>) {
+    const systems = smashUpTestSystems;
     const sys = createInitialSystemState(['0', '1'], systems, undefined);
     sys.phase = 'playCards';
-    return { core, sys };
+    return { core: makeState(core), sys };
 }
 
 describe('Audit D1+D33: dino_survival_of_the_fittest（适者生存）', () => {
@@ -101,7 +96,7 @@ describe('Audit D1+D33: dino_survival_of_the_fittest（适者生存）', () => {
             currentPlayerIndex: 0,
         }));
 
-        runner.executeCommand(SU_COMMANDS.PLAY_ACTION, { playerId: '0', cardUid: 'a1', targetBaseIndex: 0 });
+        expect(runner.executeCommand(SU_COMMANDS.PLAY_ACTION, { playerId: '0', cardUid: 'a1', targetBaseIndex: 0 }).success).toBe(true);
 
         const state = runner.getState();
         // 验证 m2 被消灭（最低力量随从）
@@ -133,7 +128,7 @@ describe('Audit D1+D33: dino_survival_of_the_fittest（适者生存）', () => {
             currentPlayerIndex: 0,
         }));
 
-        runner.executeCommand(SU_COMMANDS.PLAY_ACTION, { playerId: '0', cardUid: 'a1', targetBaseIndex: 0 });
+        expect(runner.executeCommand(SU_COMMANDS.PLAY_ACTION, { playerId: '0', cardUid: 'a1', targetBaseIndex: 0 }).success).toBe(true);
 
         const state = runner.getState();
         // 验证创建了交互（平局选择）
@@ -176,7 +171,7 @@ describe('Audit D1+D33: dino_survival_of_the_fittest（适者生存）', () => {
             currentPlayerIndex: 0,
         }));
 
-        runner.executeCommand(SU_COMMANDS.PLAY_ACTION, { playerId: '0', cardUid: 'a1', targetBaseIndex: 0 });
+        expect(runner.executeCommand(SU_COMMANDS.PLAY_ACTION, { playerId: '0', cardUid: 'a1', targetBaseIndex: 0 }).success).toBe(true);
 
         const state = runner.getState();
         // 验证两个基地的最低力量随从都被消灭
@@ -217,7 +212,7 @@ describe('Audit D1+D33: dino_survival_of_the_fittest（适者生存）', () => {
             currentPlayerIndex: 0,
         }));
 
-        runner.executeCommand(SU_COMMANDS.PLAY_ACTION, { playerId: '0', cardUid: 'a1' });
+        expect(runner.executeCommand(SU_COMMANDS.PLAY_ACTION, { playerId: '0', cardUid: 'a1' }).success).toBe(true);
 
         const state = runner.getState();
         expect(state.core.bases[0].minions.map(m => m.uid)).toEqual(['own-strong-1']);
@@ -246,7 +241,7 @@ describe('Audit D1+D33: dino_survival_of_the_fittest（适者生存）', () => {
             currentPlayerIndex: 0,
         }));
 
-        runner.executeCommand(SU_COMMANDS.PLAY_ACTION, { playerId: '0', cardUid: 'a1', targetBaseIndex: 0 });
+        expect(runner.executeCommand(SU_COMMANDS.PLAY_ACTION, { playerId: '0', cardUid: 'a1', targetBaseIndex: 0 }).success).toBe(true);
 
         const state = runner.getState();
         // 验证没有随从被消灭（无力量差异）
@@ -284,7 +279,7 @@ describe('Audit D1+D33: dino_survival_of_the_fittest（适者生存）', () => {
             currentPlayerIndex: 0,
         }));
 
-        runner.executeCommand(SU_COMMANDS.PLAY_ACTION, { playerId: '0', cardUid: 'a1', targetBaseIndex: 0 });
+        expect(runner.executeCommand(SU_COMMANDS.PLAY_ACTION, { playerId: '0', cardUid: 'a1', targetBaseIndex: 0 }).success).toBe(true);
 
         const state = runner.getState();
         // 验证使用 getMinionPower 计算力量（包含 powerCounters）
@@ -324,7 +319,7 @@ describe('Audit D1+D33: dino_survival_of_the_fittest（适者生存）', () => {
             currentPlayerIndex: 0,
         }));
 
-        runner.executeCommand(SU_COMMANDS.PLAY_ACTION, { playerId: '0', cardUid: 'a1', targetBaseIndex: 0 });
+        expect(runner.executeCommand(SU_COMMANDS.PLAY_ACTION, { playerId: '0', cardUid: 'a1', targetBaseIndex: 0 }).success).toBe(true);
 
         const state = runner.getState();
         expect(state.core.bases[0].minions.find(m => m.uid === 'm2')).toBeUndefined();

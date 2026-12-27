@@ -35,7 +35,9 @@ export function useSceneCombatMotion(entries: EventStreamEntry[], reducedMotion:
                 && (event.payload.defenderPlayerId || event.payload.defenderMonsterId)) {
                 nextMotions.push({
                     id: `${rollbackRevision}:${entry.id}`, kind: 'attack',
-                    projectile: /^(gun)(?:-\d+)?$/.test(event.payload.weaponCardId ?? '') ? 'bullet'
+                    contact: (event.payload.damageToAttacker ?? 0) > 0 ? 'source'
+                        : event.payload.outcome === 'no-damage' ? 'none' : 'target',
+                    projectile: /^gun(?:-|$)/.test(event.payload.weaponCardId ?? '') ? 'bullet'
                         : /^(crossbow)(?:-\d+)?$/.test(event.payload.weaponCardId ?? '') ? 'bolt' : undefined,
                     sourceId: `player:${event.payload.attackerPlayerId}`,
                     targetId: event.payload.defenderMonsterId

@@ -314,6 +314,7 @@ const BETRAYAL_BASIC_SETUP_AND_TURN: TutorialManifest = {
 
 const BETRAYAL_OMEN_CONFIRMATION_AND_HAUNT_RISK: TutorialManifest = {
     id: 'omen-confirmation-and-haunt-risk',
+    revision: 1,
     numPlayers: 3,
     allowManualSkip: true,
     steps: [
@@ -340,16 +341,6 @@ const BETRAYAL_OMEN_CONFIRMATION_AND_HAUNT_RISK: TutorialManifest = {
             position: 'top',
             requireAction: true,
             allowedCommands: [BETRAYAL_COMMANDS.ACKNOWLEDGE_CARD_RESOLUTION],
-            aiActions: [
-                {
-                    commandType: BETRAYAL_COMMANDS.ACKNOWLEDGE_CARD_RESOLUTION,
-                    playerId: '1',
-                },
-                {
-                    commandType: BETRAYAL_COMMANDS.ACKNOWLEDGE_CARD_RESOLUTION,
-                    playerId: '2',
-                },
-            ],
             advanceOnEvents: [{ type: 'CARD_RESOLUTION_ACKNOWLEDGED', match: { playerId: '0', remainingCount: 0 } }],
             viewAs: '0',
         },
@@ -487,6 +478,7 @@ const createBetrayalHeroReaderAndFirstObjectiveSteps = (
 
 const BETRAYAL_HAUNT_NATURAL_TRIGGER_FLOW: TutorialManifest = {
     id: 'haunt-natural-trigger-flow',
+    revision: 1,
     numPlayers: 3,
     allowManualSkip: true,
     randomPolicy: { mode: 'sequence', values: [1, 3, 3, 3, 3, 3], cursor: 0 },
@@ -531,14 +523,6 @@ const BETRAYAL_HAUNT_NATURAL_TRIGGER_FLOW: TutorialManifest = {
                     playerId: '1',
                 },
                 {
-                    commandType: BETRAYAL_COMMANDS.ACKNOWLEDGE_CARD_RESOLUTION,
-                    playerId: '0',
-                },
-                {
-                    commandType: BETRAYAL_COMMANDS.ACKNOWLEDGE_CARD_RESOLUTION,
-                    playerId: '2',
-                },
-                {
                     commandType: BETRAYAL_COMMANDS.END_TURN,
                     playerId: '1',
                 },
@@ -567,14 +551,6 @@ const BETRAYAL_HAUNT_NATURAL_TRIGGER_FLOW: TutorialManifest = {
                 {
                     commandType: BETRAYAL_COMMANDS.ACKNOWLEDGE_CARD_RESOLUTION,
                     playerId: '2',
-                },
-                {
-                    commandType: BETRAYAL_COMMANDS.ACKNOWLEDGE_CARD_RESOLUTION,
-                    playerId: '0',
-                },
-                {
-                    commandType: BETRAYAL_COMMANDS.ACKNOWLEDGE_CARD_RESOLUTION,
-                    playerId: '1',
                 },
                 {
                     commandType: BETRAYAL_COMMANDS.END_TURN,
@@ -610,14 +586,6 @@ const BETRAYAL_HAUNT_NATURAL_TRIGGER_FLOW: TutorialManifest = {
                 {
                     commandType: BETRAYAL_COMMANDS.ACKNOWLEDGE_CARD_RESOLUTION,
                     playerId: '1',
-                },
-                {
-                    commandType: BETRAYAL_COMMANDS.ACKNOWLEDGE_CARD_RESOLUTION,
-                    playerId: '0',
-                },
-                {
-                    commandType: BETRAYAL_COMMANDS.ACKNOWLEDGE_CARD_RESOLUTION,
-                    playerId: '2',
                 },
             ],
             hiddenAutomation: compressedRepeat(
@@ -786,7 +754,7 @@ const BETRAYAL_HAUNT_ACTIONS_AND_FINISH: TutorialManifest = {
 
 const BETRAYAL_MAIN_PLAYER_PATH: TutorialManifest = {
     id: 'basic-setup-and-turn',
-    revision: 7,
+    revision: 8,
     numPlayers: 3,
     allowManualSkip: true,
     stepValidator: validateBetrayalBasicSetupStep,
@@ -812,14 +780,6 @@ const BETRAYAL_MAIN_PLAYER_PATH: TutorialManifest = {
                 {
                     commandType: BETRAYAL_COMMANDS.ACKNOWLEDGE_CARD_RESOLUTION,
                     playerId: '1',
-                },
-                {
-                    commandType: BETRAYAL_COMMANDS.ACKNOWLEDGE_CARD_RESOLUTION,
-                    playerId: '0',
-                },
-                {
-                    commandType: BETRAYAL_COMMANDS.ACKNOWLEDGE_CARD_RESOLUTION,
-                    playerId: '2',
                 },
                 {
                     commandType: BETRAYAL_COMMANDS.END_TURN,
@@ -851,14 +811,6 @@ const BETRAYAL_MAIN_PLAYER_PATH: TutorialManifest = {
                 {
                     commandType: BETRAYAL_COMMANDS.ACKNOWLEDGE_CARD_RESOLUTION,
                     playerId: '2',
-                },
-                {
-                    commandType: BETRAYAL_COMMANDS.ACKNOWLEDGE_CARD_RESOLUTION,
-                    playerId: '0',
-                },
-                {
-                    commandType: BETRAYAL_COMMANDS.ACKNOWLEDGE_CARD_RESOLUTION,
-                    playerId: '1',
                 },
                 {
                     commandType: BETRAYAL_COMMANDS.END_TURN,
@@ -928,14 +880,6 @@ const BETRAYAL_MAIN_PLAYER_PATH: TutorialManifest = {
                 {
                     commandType: BETRAYAL_COMMANDS.ACKNOWLEDGE_CARD_RESOLUTION,
                     playerId: '1',
-                },
-                {
-                    commandType: BETRAYAL_COMMANDS.ACKNOWLEDGE_CARD_RESOLUTION,
-                    playerId: '0',
-                },
-                {
-                    commandType: BETRAYAL_COMMANDS.ACKNOWLEDGE_CARD_RESOLUTION,
-                    playerId: '2',
                 },
             ],
             hiddenAutomation: compressedRepeat(

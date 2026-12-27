@@ -1,7 +1,7 @@
 import type { MatchState, PlayerId, RandomFn } from '../../../engine/types';
 import { createSimpleChoice, queueInteraction } from '../../../engine/systems/InteractionSystem';
 import { getBaseDef, getCardDef, getMinionLikePower } from '../data/cards';
-import { registerInteractionHandler } from '../domain/abilityInteractionHandlers';
+import { registerAbilityRuntimePrompt } from '../domain/abilityRuntime';
 import { registerSimpleAbility } from '../domain/abilityRegistry';
 import type { AbilityContext, AbilityResult } from '../domain/abilityRegistry';
 import {
@@ -956,18 +956,18 @@ export function registerGrimmsFairyTalesInteractionHandlers(): void {
     ]);
 
     for (const sourceId of topDeckSources) {
-        registerInteractionHandler(sourceId, (state, playerId, value, _data, _random, timestamp) => {
+        registerAbilityRuntimePrompt(sourceId, (state, playerId, value, _data, _random, timestamp) => {
             const selected = value as CardChoice | undefined;
             if (!selected?.cardUid || !selected.defId) return { state, events: [] };
             const card = state.core.players[playerId]?.deck.find(candidate =>
                 candidate.uid === selected.cardUid && candidate.defId === selected.defId);
             if (!card) return { state, events: [] };
             return { state, events: [cardToDeckTop(card, card.owner, sourceId, timestamp, playerId)] };
-        });
+        }, 'faction');
     }
 
 
-    registerInteractionHandler('grimms_fairy_tales_the_woodsmans_axe', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('grimms_fairy_tales_the_woodsmans_axe', (state, playerId, value, _data, _random, timestamp) => {
         const selected = value as WoodsmanChoice | undefined;
         if (!selected?.mode || selected.baseIndex === undefined || !selected.defId) return { state, events: [] };
         if (selected.mode === 'destroyAction') {
@@ -1042,9 +1042,9 @@ export function registerGrimmsFairyTalesInteractionHandlers(): void {
                 inspectDeck(playerId, playerId, player.deck.length, 'grimms_fairy_tales_the_woodsmans_axe', timestamp),
             ],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('grimms_fairy_tales_the_woodsmans_axe_deck', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('grimms_fairy_tales_the_woodsmans_axe_deck', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as CardChoice | undefined;
         const context = (data as { continuationContext?: PlayDeckMinionContext } | undefined)?.continuationContext;
         if (!context) return { state, events: [] };
@@ -1056,9 +1056,9 @@ export function registerGrimmsFairyTalesInteractionHandlers(): void {
             state,
             events: [playMinionFromZoneEvent(state.core, playerId, card, context.baseIndex, context.sourceDefId, timestamp, 'deck')],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('grimms_fairy_tales_teamwork', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('grimms_fairy_tales_teamwork', (state, playerId, value, _data, _random, timestamp) => {
         const selected = findMinionChoice(state.core, value as MinionChoice | undefined);
         if (!selected) return { state, events: [] };
         if (Object.hasOwn(NAMED_MINION_REFERENCES, selected.minion.defId)
@@ -1079,9 +1079,9 @@ export function registerGrimmsFairyTalesInteractionHandlers(): void {
             { sourceId: 'grimms_fairy_tales_teamwork_zones', autoResolveIfSingle: false, titleKey: 'ui.teamwork_zones_title' },
         );
         return { state: queueInteraction(state, interaction), events: [] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('grimms_fairy_tales_teamwork_zones', (state, playerId, value, _data, random, timestamp) => {
+    registerAbilityRuntimePrompt('grimms_fairy_tales_teamwork_zones', (state, playerId, value, _data, random, timestamp) => {
         const choice = value as TeamworkZonesChoice | undefined;
         if (!choice || !Array.isArray(choice.zones)) return { state, events: [] };
         const cards = collectTeamworkSearchCards(state.core, playerId, choice.selectedDefId, choice.zones);
@@ -1100,7 +1100,7 @@ export function registerGrimmsFairyTalesInteractionHandlers(): void {
             `grimms_fairy_tales_teamwork_card_${timestamp}`,
             playerId,
             `团队合作：选择与${cardLabel(choice.selectedDefId)}能力文字匹配的随从`,
-            [...options, { id: 'skip', label: '不选择随从', labelKey: 'ui.teamwork_choose_none', value: { skip: true, shuffleDeck } }],
+            [...options, { id: 'skip', label: '不选择随从', labelKey: 'ui.teamwork_choose_none', displayMode: 'button' as const, value: { skip: true, shuffleDeck } }],
             {
                 sourceId: 'grimms_fairy_tales_teamwork_card',
                 targetType: 'card',
@@ -1109,9 +1109,9 @@ export function registerGrimmsFairyTalesInteractionHandlers(): void {
             },
         );
         return { state: queueInteraction(state, interaction), events: inspection };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('grimms_fairy_tales_teamwork_card', (state, playerId, value, _data, random, timestamp) => {
+    registerAbilityRuntimePrompt('grimms_fairy_tales_teamwork_card', (state, playerId, value, _data, random, timestamp) => {
         const selected = value as CardChoice | undefined;
         const shuffle = (excludedUid?: string): SmashUpEvent[] => selected?.shuffleDeck ? [{
             type: SU_EVENTS.DECK_REORDERED,
@@ -1133,8 +1133,8 @@ export function registerGrimmsFairyTalesInteractionHandlers(): void {
             state,
             events: [playMinionFromZoneEvent(state.core, playerId, card, selected.baseIndex, 'grimms_fairy_tales_teamwork', timestamp, selected.zone), ...shuffle(selected.zone === 'deck' ? card.uid : undefined)],
         };
-    });
-    registerInteractionHandler('grimms_fairy_tales_another_story', (state, playerId, value, _data, random, timestamp) => {
+    }, 'faction');
+    registerAbilityRuntimePrompt('grimms_fairy_tales_another_story', (state, playerId, value, _data, random, timestamp) => {
         const choices = (Array.isArray(value) ? value : [value]) as CardChoice[];
         if (choices.some(choice => choice?.skip)) return { state, events: [] };
         const player = state.core.players[playerId];
@@ -1150,9 +1150,9 @@ export function registerGrimmsFairyTalesInteractionHandlers(): void {
                 timestamp,
             } as DeckReorderedEvent],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('grimms_fairy_tales_breadcrumbs', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('grimms_fairy_tales_breadcrumbs', (state, playerId, value, _data, _random, timestamp) => {
         const choices = (Array.isArray(value) ? value : [value]) as MinionChoice[];
         if (choices.some(choice => choice?.skip)) return { state, events: [] };
         const selected = findSelectedMinions(state.core, choices)
@@ -1182,9 +1182,9 @@ export function registerGrimmsFairyTalesInteractionHandlers(): void {
             fromBaseIndex,
         };
         return { state: queueInteraction(state, interaction), events: [] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('grimms_fairy_tales_breadcrumbs_destination', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('grimms_fairy_tales_breadcrumbs_destination', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as BaseChoice | undefined;
         const context = (data as { continuationContext?: BreadcrumbsContext } | undefined)?.continuationContext;
         if (selected?.baseIndex === undefined || !context) return { state, events: [] };
@@ -1204,9 +1204,9 @@ export function registerGrimmsFairyTalesInteractionHandlers(): void {
             }),
         );
         return { state, events };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('grimms_fairy_tales_mouse_bird_and_sausage', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('grimms_fairy_tales_mouse_bird_and_sausage', (state, playerId, value, _data, _random, timestamp) => {
         const choices = (Array.isArray(value) ? value : [value]) as MinionChoice[];
         if (choices.some(choice => choice?.skip)) return { state, events: [] };
         const selected = findSelectedMinions(state.core, choices).slice(0, 2);
@@ -1227,9 +1227,9 @@ export function registerGrimmsFairyTalesInteractionHandlers(): void {
                 },
             )),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('base_gingerbread_house', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('base_gingerbread_house', (state, playerId, value, _data, _random, timestamp) => {
         const choices = (Array.isArray(value) ? value : [value]) as MinionChoice[];
         if (choices.some(choice => choice?.skip)) return { state, events: [] };
         const selected = findSelectedMinions(state.core, choices);
@@ -1256,9 +1256,9 @@ export function registerGrimmsFairyTalesInteractionHandlers(): void {
                 },
             )),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('base_woodland_cottage', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('base_woodland_cottage', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as CardChoice | undefined;
         if (selected?.skip || !selected?.cardUid || !selected.defId) return { state, events: [] };
         const context = (data as { continuationContext?: BaseCardContext } | undefined)?.continuationContext;
@@ -1281,9 +1281,9 @@ export function registerGrimmsFairyTalesInteractionHandlers(): void {
                 ),
             ],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('grimms_fairy_tales_big_bad_wolf', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('grimms_fairy_tales_big_bad_wolf', (state, playerId, value, _data, _random, timestamp) => {
         const selected = value as MinionChoice | undefined;
         if (selected?.skip || !selected?.minionUid || !selected.defId || selected.baseIndex === undefined) {
             return { state, events: [] };
@@ -1306,7 +1306,7 @@ export function registerGrimmsFairyTalesInteractionHandlers(): void {
                 sourceKind: 'nonAction',
             }),
         };
-    });
+    }, 'faction');
 
     const playDiscardMinionHandler = (
         state: MatchState<SmashUpCore>,
@@ -1361,6 +1361,6 @@ export function registerGrimmsFairyTalesInteractionHandlers(): void {
         return { state, events };
     };
 
-    registerInteractionHandler('grimms_fairy_tales_big_bad_wolf_destroyed', playDiscardMinionHandler);
-    registerInteractionHandler('grimms_fairy_tales_the_frog_prince', playDiscardMinionHandler);
+    registerAbilityRuntimePrompt('grimms_fairy_tales_big_bad_wolf_destroyed', playDiscardMinionHandler, 'faction');
+    registerAbilityRuntimePrompt('grimms_fairy_tales_the_frog_prince', playDiscardMinionHandler, 'faction');
 }

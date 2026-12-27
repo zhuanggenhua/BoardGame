@@ -115,6 +115,7 @@ test.describe("山屋惊魂能力查看与剧本书 PC / Vivo 视口回归", () 
     const pc = await createContextPage(browser, PC_VIEWPORT, false);
     try {
       await enterStartedBoard(pc.page);
+      await pc.page.getByTestId("betrayal-vitals").click();
       const pcAbility = pc.page.getByTestId("betrayal-current-ability");
       await expect(pcAbility).toBeVisible();
       await expect(pcAbility).toHaveAttribute("data-ability-display", "expanded");
@@ -143,6 +144,7 @@ test.describe("山屋惊魂能力查看与剧本书 PC / Vivo 视口回归", () 
       }));
       expect(phoneViewport).toEqual({ width: 796, height: 360, devicePixelRatio: 3 });
 
+      await phone.page.getByTestId("betrayal-vitals").click();
       const compactAbility = phone.page.getByTestId("betrayal-current-ability");
       const inventoryCard = phone.page.getByTestId("betrayal-inventory-medical-kit");
       await expect(compactAbility).toBeVisible();

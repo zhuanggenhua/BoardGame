@@ -18,7 +18,7 @@ import { createInteractionCompletenessAuditSuite } from '../../../engine/testing
 import { initAllAbilities, resetAbilityInit } from '../abilities';
 import { clearRegistry } from '../domain/abilityRegistry';
 import { clearBaseAbilityRegistry } from '../domain/baseAbilities';
-import { getRegisteredInteractionHandlerIds, clearInteractionHandlers } from '../domain/abilityInteractionHandlers';
+import { getGeneratedPodInteractionAliases, getRegisteredInteractionHandlerIds, clearInteractionHandlers } from '../domain/abilityInteractionHandlers';
 import { collectSmashupInteractionAuditAuto } from './helpers/interactionAuditAuto';
 import { INTERACTION_ORPHAN_BASELINE } from './helpers/interactionOrphanBaseline';
 
@@ -122,10 +122,21 @@ describe('交互自动提取健康检查', () => {
 
 ensureInit();
 
+// A generated alias is reachable exactly when its original source is reachable.
+// An explicitly registered POD handler still needs its own choice site.
+const registered = getHandlerIds();
+const generated = getGeneratedPodInteractionAliases();
+for (const source of INTERACTION_SOURCES) {
+  const alias = source.id + '_pod';
+  if (registered.has(alias) && generated.has(alias)) {
+    source.interactionSourceIds = [...new Set([...source.interactionSourceIds, alias])];
+  }
+}
+
 createInteractionCompletenessAuditSuite({
   suiteName: 'SmashUp 交互完整性',
   sources: INTERACTION_SOURCES,
-  registeredHandlerIds: getHandlerIds(),
+  registeredHandlerIds: registered,
   chains: HANDLER_CHAINS,
   // resolveOrPrompt 内联回调处理：单候选自动执行，多候选时由后续 handler 链处理
   // TODO: 考虑让 resolveOrPrompt 自动注册 handler

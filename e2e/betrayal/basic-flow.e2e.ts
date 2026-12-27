@@ -243,7 +243,7 @@ test.describe("山屋惊魂基本流程", () => {
     );
     await expect(turningSheet).toHaveAttribute(
       "data-flip-implementation",
-      "turnjs-real-page-flip",
+      "bound-leaf",
     );
     const flipStage = turningSheet.getByTestId(
       "betrayal-scenario-book-real-flip-stage",
@@ -251,7 +251,7 @@ test.describe("山屋惊魂基本流程", () => {
     await expect(flipStage).toBeVisible();
     await expect(flipStage).toHaveAttribute("data-turn-ready", "true");
     await expect(flipStage).toHaveAttribute("data-turn-animating", "true");
-    await expect(flipStage).toHaveAttribute("data-turn-plugin-animating", "true");
+    await expect(flipStage.locator(".folio-strip")).toHaveCount(26);
     await saveScreenshot(page, SCENARIO_SELECT_DETAIL_TURNING_SCREENSHOT);
     await page.evaluate(() => {
       delete (
@@ -338,7 +338,7 @@ test.describe("山屋惊魂基本流程", () => {
     ).toContainText("尘土飞扬");
     const openingNarrationLine = page
       .getByTestId("betrayal-start-scenario-opening-cinematic")
-      .locator(".betrayal-cinematic-narration__line")
+      .locator(".betrayal-cinematic-narration__line:visible")
       .first();
     await expect(openingNarrationLine).toBeVisible();
     expect(
@@ -367,6 +367,7 @@ test.describe("山屋惊魂基本流程", () => {
     await expect(page.getByTestId("betrayal-room-grid")).toBeVisible();
     await expect(page.getByTestId("betrayal-action-explore")).toHaveCount(0);
     await expect(page.getByTestId("betrayal-open-scenario")).toBeVisible();
+    await page.getByTestId("betrayal-vitals").click();
     await expect(page.getByTestId("betrayal-current-ability")).toBeVisible();
     await expect(page.getByTestId("betrayal-current-ability")).toContainText(
       "特性",
@@ -692,6 +693,7 @@ test.describe("山屋惊魂基本流程", () => {
       ["确认此剧本卡", page.getByTestId("betrayal-scenario-select-current")],
       ["关闭剧本选择", page.getByTestId("betrayal-scenario-dialog-close")],
     ] as const) {
+      await expect(target).toBeInViewport({ratio: 0.98});
       const box = await target.boundingBox();
       expect(box, `${label}必须有真实触控热区`).not.toBeNull();
       expect(
@@ -782,7 +784,7 @@ test.describe("山屋惊魂基本流程", () => {
     const expectMobileBookContentReachable = async (label: string) => {
       const scrollers = mobileScenarioReaderDialog
         .getByTestId("betrayal-scenario-book")
-        .locator(".overflow-y-auto");
+        .getByTestId("betrayal-scenario-reader-body-scroll");
       await expect(scrollers, `${label}必须显示左右两页正文`).toHaveCount(2);
       const pageSizes = await scrollers.evaluateAll((elements) =>
         elements.map((element) => ({
@@ -934,6 +936,7 @@ test.describe("山屋惊魂基本流程", () => {
 
     await expect(page.getByTestId("betrayal-board")).toBeVisible({ timeout: 30000 });
     await expect(page.getByTestId("betrayal-room-grid")).toBeVisible();
+    await page.getByTestId("betrayal-vitals").click();
     const mobileAbilitySummary = page.getByTestId("betrayal-current-ability");
     await expect(mobileAbilitySummary).toBeVisible();
     await expect(mobileAbilitySummary).toHaveAttribute(

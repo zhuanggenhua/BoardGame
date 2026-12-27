@@ -35,7 +35,7 @@ import { buildHauntRollThresholds } from './hauntProgress';
 import {
     createUponReflectionRuntimeState,
 } from './hauntRuntimeSetupModel';
-import { resolveHumanAcknowledgementPlayerIds } from './acknowledgementReadModel';
+import { resolveActorAcknowledgementPlayerIds } from './acknowledgementReadModel';
 import { resolveHauntRevealResolutionForTrigger } from './hauntSetupModel';
 import {
     resolveHauntFirstPlayerResolutionForTrigger,
@@ -328,7 +328,7 @@ export function applyBetrayalRoomExploredState(
             rollId: core.recentRoll.id,
             playerId: event.payload.playerId,
             sourceTitle: event.payload.discovery.title,
-            requiredPlayerIds: resolveHumanAcknowledgementPlayerIds(core, event.payload.playerId),
+            requiredPlayerIds: resolveActorAcknowledgementPlayerIds(core, event.payload.playerId),
             acknowledgedPlayerIds: [],
             effect: cloneUseEffect(event.payload.eventEffect),
             requiresPlayerAdvance: isIntermediateAllTraitCheckEventRollResolution({

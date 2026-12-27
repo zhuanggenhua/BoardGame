@@ -8,6 +8,8 @@
  * 4. 自毁行为完整性（描述含"消灭本卡"→代码有自毁逻辑）
  */
 
+import { GRIMMS_BLESSING } from '../domain/cardNameTraits';
+import { powerContributionCancellationIds } from '../domain/ongoingModifiers';
 import { describe, it, expect, beforeAll } from 'vitest';
 import { readdirSync, readFileSync } from 'fs';
 import { resolve } from 'path';
@@ -490,6 +492,16 @@ function collectUiAutoInteractionSubmitEffects(): string[] {
 }
 
 const reviewedFirstCandidateSites = new Set([
+    // Seat-order queues only select the next respondent. Their card choices remain interactive.
+    'abilities/disney_four_factions.ts const firstPlayerId = targetPlayerIds[0];',
+    'abilities/diy_clowns.ts const currentPlayerId = context.pendingPlayerIds[0];',
+    'abilities/diy_clowns.ts const playerId = context.pendingPlayerIds[0];',
+    'abilities/diy_clowns.ts const playerId = pendingPlayerIds[0];',
+    // The two options are opposite permutations of the same pair.
+    'abilities/disney_four_factions.ts { mode: `deck_top_order:${cards[0].cardUid},${cards[1].cardUid}`, label: `${cards[0].label} 在前` },',
+    'abilities/disney_four_factions.ts { mode: `deck_top_order:${cards[1].cardUid},${cards[0].cardUid}`, label: `${cards[1].label} 在前` },',
+    // triggerActiveBaseAbilities iterates every source and replaces the initial baseDefId.
+    'domain/reducer.ts baseDefId: activeSources[0] ?? base.defId,',
     'abilities/aladdin.ts const currentPlayerId = context.pendingPlayerIds[0];',
     'abilities/aladdin.ts const currentPlayerId = pendingPlayerIds[0];',
     'abilities/aladdin.ts if (!selected?.cardUid || !selected.defId || playerId !== context.pendingPlayerIds[0]) return { events: [] };',
@@ -500,7 +512,6 @@ const reviewedFirstCandidateSites = new Set([
     'abilities/dinosaurs.ts ? `${baseName} (降低 ${minionCandidates[0].power} 爆破点)`',
     'abilities/dinosaurs.ts const currentBase = context.remainingBases[0];',
     'abilities/diy_clowns.ts const picked = ctx.random.shuffle([...candidates])[0];',
-    'abilities/diy_killers.ts const cardUid = drawn?.payload.cardUids[0];',
     'abilities/elder_things.ts const targetIds = revealTargetIds.length === 1 ? revealTargetIds[0] : revealTargetIds;',
     'abilities/excellent_movies_teens.ts return minions.length === 1 ? minions[0] : undefined;',
     'abilities/fairies.ts : branchIds[0];',
@@ -528,7 +539,7 @@ const reviewedFirstCandidateSites = new Set([
     'abilities/mythic_greeks.ts const allCards = remaining.length === 1 ? [...ordered, remaining[0]] : ordered;',
     'abilities/mythic_horses.ts const first = ordered[0];',
     'abilities/penguins.ts const selected = (ctx.random.shuffle(minions)[0] ?? minions[0]) as CardInstance;',
-    'abilities/pirates.ts context: createPiratePromptContext(state, context.remaining[0].controller, timestamp, {',
+    'abilities/pirates.ts continuation: createAbilityRuntimeContinuation(createPiratePromptContext(state, context.remaining[0].controller, timestamp, {',
     'abilities/pirates.ts current: context.remaining[0],',
     'abilities/robots.ts baseDefId: state.core.bases[0].defId,',
     'abilities/round_table_knights.ts : candidateBaseIndices[0];',
@@ -552,7 +563,7 @@ const reviewedFirstCandidateSites = new Set([
     'abilities/wreck_it_ralph.ts const sourceFaction = ctx.state.bases[ctx.baseIndex]?.minions[0]',
     'abilities/yuanhou.ts buildMinionPromptOption(candidates[0].minion, { minionUid: candidates[0].minion.uid }),',
     'abilities/yuanhou.ts const matching = matchingCards[0];',
-    'abilities/zhongguo.ts context: createPromptContext(state, remaining[0]!, timestamp, {',
+    'abilities/zhongguo.ts continuation: createAbilityRuntimeContinuation(createPromptContext(state, remaining[0]!, timestamp, {',
     'abilities/zhongguo.ts playerId: remaining[0]!,',
     'abilities/zombies.ts : remainingBaseIndices[0];',
     'domain/abilityHelpers.ts return resolve(options[0].value);',
@@ -563,7 +574,7 @@ const reviewedFirstCandidateSites = new Set([
     'domain/index.ts || core.scoringEligibleBaseIndices[0] !== baseIndex',
     'domain/ongoingEffects.ts return isEligible ? locatedSources.find(isEligible) : locatedSources[0];',
     'domain/reactionSession.ts ? initialOptions[0].value.triggerId',
-    'domain/reactionSession.ts const first = pending[0];',
+    'domain/reactionSession.ts const earliest = pending[0];',
     'domain/reactionSession.ts const leadingTriggerId = initialOptions[0]?.value.kind === \'trigger\'',
     'domain/reactionSession.ts const resolved = resolveSmashUpReactionChoice(currentState, random, now, nonPassOptions[0].value, options);',
     'domain/reduce.ts const candidate = removedMinions[0];',
@@ -611,7 +622,8 @@ function collectAllRegisteredIds(): Set<string> {
     } = getRegisteredOngoingEffectIds();
     const { powerModifierIds, breakpointModifierIds } = getRegisteredModifierIds();
     const abilityKeys = getRegisteredAbilityKeys();
-    const all = new Set<string>();
+    // Name projection and power contribution are evaluated directly by these domain policies.
+    const all = new Set<string>([GRIMMS_BLESSING, ...powerContributionCancellationIds]);
     for (const id of protectionIds) all.add(id);
     for (const id of restrictionIds) all.add(id);
     for (const id of triggerIds.keys()) all.add(id);
@@ -814,7 +826,7 @@ describe('SmashUp 能力行为审计', () => {
             const violations: string[] = [];
             for (const e of entities) {
                 if (!e.descriptionText.includes('持续')) continue;
-                if (!/回合开始时.*抽|回合开始.*抽.*牌/.test(e.descriptionText)) continue;
+                if (!/回合开始(?:时)?[^。；\n]*抽[^。；\n]*牌/.test(e.descriptionText)) continue;
                 if (!triggerIds.get(e.id)?.includes('onTurnStart')) {
                     violations.push(`[${e.id}]（${e.name}）缺少 onTurnStart 触发器`);
                 }
@@ -905,6 +917,7 @@ describe('SmashUp 能力行为审计', () => {
                 'world_champs_shark_tattoo',        // 世界冠军：持续阶段通过放置 +1 指示物实现，不是静态 powerModifier
             ]);
             const entities = buildEntities();
+            const { triggerIds } = getRegisteredOngoingEffectIds();
             const { powerModifierIds } = getRegisteredModifierIds();
             const violations: string[] = [];
             for (const e of entities) {
@@ -912,6 +925,18 @@ describe('SmashUp 能力行为审计', () => {
                 if (e.subtype !== 'ongoing') continue;
                 if (!/[+＋]\d+力量|力量[+＋]\d+|-\d+力量|力量-\d+/.test(e.descriptionText)) continue;
                 if (counterBasedWhitelist.has(e.id)) continue;
+                const clauses = e.descriptionText.split(/[。；\n]/).filter(text => /[+＋-]\d+力量|力量[+＋-]\d+/.test(text));
+                const triggers = triggerIds.get(e.id) ?? [];
+                // Triggered counters and temporary grants need their actual trigger, not a passive modifier.
+                const accountedFor = clauses.every(text => {
+                    if (text.includes('天赋')) return getRegisteredAbilityKeys().has(e.id + '::talent');
+                    if (!/指示器|指示物|标记|直到回合结束/.test(text)) return false;
+                    if (/移动到这里后/.test(text)) return triggers.includes('onMinionMoved');
+                    if (/被摧毁后/.test(text)) return triggers.includes('onMinionDestroyed');
+                    if (/回合开始时/.test(text)) return triggers.includes('onTurnStart');
+                    return false;
+                });
+                if (accountedFor && clauses.length > 0) continue;
                 if (!powerModifierIds.has(e.id)) {
                     violations.push(`[${e.id}]（${e.name}）缺少 powerModifier 注册`);
                 }

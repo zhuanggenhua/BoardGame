@@ -51,14 +51,14 @@ test('Mongo 回写允许独立处理旧 CPU 告警且不占用新窗口聚合入
     assert.equal(rows[1].aggregationActiveKey, 'cpu-key');
 });
 
-test('线上无 token 时选择生产 Mongo 写入口', () => {
+test('线上无 token 时选择公开 HTTP 写入口', () => {
     const selected = selectFeedbackStatusWriter({
         baseUrl: 'https://api.easyboardgame.top',
         token: '',
     });
 
-    assert.equal(selected.writer, 'mongo-ssh');
-    assert.equal(selected.reason, 'missing-token-production-mongo');
+    assert.equal(selected.writer, 'http');
+    assert.equal(selected.reason, 'public-player-feedback');
 });
 
 test('有 token 时优先选择 HTTP 管理接口', () => {
@@ -71,14 +71,17 @@ test('有 token 时优先选择 HTTP 管理接口', () => {
     assert.equal(selected.reason, 'token-provided');
 });
 
-test('非线上目标且无 token 时不自动写生产 Mongo', () => {
-    assert.throws(
-        () => selectFeedbackStatusWriter({
-            baseUrl: 'http://127.0.0.1:3000',
-            token: '',
-        }),
-        /不会把非线上目标自动改写到生产 Mongo/,
-    );
+test('游客通过 HTTP 更新平台反馈时不发送空 Bearer', async () => {
+    const calls = [];
+    const result = await updateFeedbackStatusViaBestAvailableWriter({ baseUrl: 'http://127.0.0.1:3000', id: FEEDBACK_ID, status: 'open' }, {
+        fetch: async (url, options) => {
+            calls.push(url);
+            assert.equal(options.headers.Authorization, undefined);
+            return { ok: true, json: async () => url.endsWith('scope-capabilities') ? { platformOnly: 1, publicPlayerFeedback: 1 } : { status: 'open' } };
+        },
+    });
+    assert.equal(result.writer, 'http');
+    assert.equal(calls.length, 2);
 });
 
 test('线上 HTTP 认证失败才允许切到生产 Mongo', () => {
@@ -96,11 +99,11 @@ test('线上 HTTP 认证失败才允许切到生产 Mongo', () => {
     }), false);
 });
 
-test('线上无 token 时直接通过 SSH/Mongo 回写状态', async () => {
+test('显式指定 Mongo 时通过 SSH/Mongo 回写状态', async () => {
     const spawnCalls = [];
     const result = await updateFeedbackStatusViaBestAvailableWriter({
         baseUrl: 'https://api.easyboardgame.top',
-        token: '',
+        token: '', mongo: true,
         id: FEEDBACK_ID,
         status: 'resolved',
         resolvedMethod: '已修复真实阻塞链路，后续版本会继续推进。',
@@ -137,22 +140,22 @@ test('线上无 token 时直接通过 SSH/Mongo 回写状态', async () => {
 
 test('反馈 Mongo 操作占用时回写清楚报忙，不启动并发连接', async () => {
     await assert.rejects(updateFeedbackStatusViaBestAvailableWriter({
-        baseUrl: 'https://api.easyboardgame.top', token: '', id: FEEDBACK_ID, status: 'in_progress',
+        baseUrl: 'https://api.easyboardgame.top', token: '', mongo: true, id: FEEDBACK_ID, status: 'in_progress',
     }, { spawnSync: () => ({ status: 75 }) }), /未启动并发查询/);
 });
 
-test('线上无 token 时批量状态回写只启动一次 SSH/Mongo', async () => {
+test('显式指定 Mongo 时批量状态回写只启动一次 SSH/Mongo', async () => {
     const spawnCalls = [];
     const result = await updateFeedbackStatusesViaBestAvailableWriter([
         {
             baseUrl: 'https://api.easyboardgame.top',
-            token: '',
+            token: '', mongo: true,
             id: FEEDBACK_ID,
             status: 'in_progress',
         },
         {
             baseUrl: 'https://api.easyboardgame.top',
-            token: '',
+            token: '', mongo: true,
             id: FEEDBACK_ID_2,
             status: 'in_progress',
         },
@@ -210,7 +213,7 @@ test('线上无 token 时批量状态回写只启动一次 SSH/Mongo', async () 
 test('生产 Mongo 输出带 mongosh 提示符时仍能解析最终回写 JSON', async () => {
     const result = await updateFeedbackStatusViaBestAvailableWriter({
         baseUrl: 'https://api.easyboardgame.top',
-        token: '',
+        token: '', mongo: true,
         id: FEEDBACK_ID,
         status: 'resolved',
         resolvedMethod: '奖励骰确认链路已修复。',

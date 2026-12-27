@@ -59,6 +59,7 @@ type RoomEntityLayerSurfaceProps = {
   tutorialHighlightTarget?: string | null;
   selectedSceneMonsterMoveId?: string | null;
   hasGirlRoomSlot: boolean;
+  slotRoom?: {visualId?: string; orientationTurns: number};
   canSelectRoom: boolean;
   canPickUpMummyGirl: boolean;
   currentExplorerPlayerId: string;
@@ -116,6 +117,7 @@ type RoomEntityLayerSurfaceProps = {
   attackImpactPresentationKey: string | null;
   attackImpactByPlayerId: ReadonlyMap<string, BetrayalAttackImpactState>;
   onSelectExplorerTarget: (explorer: BetrayalExplorerSummary) => void;
+  attackPreview?: { playerId: string; select: () => void };
   onOpenExplorerDetails: (playerId: string) => void;
   movableExplorerPlayerId?: string | null;
   explorerMoveSelected?: boolean;
@@ -158,6 +160,7 @@ export function BetrayalRoomEntityLayerSurface({
   tutorialHighlightTarget,
   selectedSceneMonsterMoveId,
   hasGirlRoomSlot,
+  slotRoom,
   canSelectRoom,
   canPickUpMummyGirl,
   currentExplorerPlayerId,
@@ -209,6 +212,7 @@ export function BetrayalRoomEntityLayerSurface({
   attackImpactPresentationKey,
   attackImpactByPlayerId,
   onSelectExplorerTarget,
+  attackPreview,
   onOpenExplorerDetails,
   movableExplorerPlayerId,
   explorerMoveSelected = false,
@@ -224,7 +228,7 @@ export function BetrayalRoomEntityLayerSurface({
   const slots = resolveRoomEntitySlots([
     ...occupants.map(explorer => `player:${explorer.playerId}`),
     ...monsters.map(monster => `monster:${monster.id}`),
-  ], hasGirlRoomSlot);
+  ], hasGirlRoomSlot, slotRoom);
   const slotStyle = (id: string, width: number, height: number): React.CSSProperties | undefined => {
     if (!sceneArtwork) return undefined;
     const slot = slots.get(id)!;
@@ -337,6 +341,8 @@ export function BetrayalRoomEntityLayerSurface({
               (isDustSicknessExchangeMode &&
                 occupant.playerId === selectedDustTargetPlayerId) ||
               activeHauntTargetGuide?.playerId === occupant.playerId;
+            const previewAttack = !isTradeOrLootTargetSelectionActive && attackPreview?.playerId === occupant.playerId
+              ? attackPreview.select : undefined;
             const isMovementSource = !isTradeOrLootTargetSelectionActive && occupant.playerId === movableExplorerPlayerId;
             const sceneCommand = canSelectMonsterAttackTarget ? BETRAYAL_COMMANDS.MONSTER_ATTACK_HERO
               : isMovementSource ? BETRAYAL_COMMANDS.MOVE_TO_ROOM
@@ -561,11 +567,11 @@ export function BetrayalRoomEntityLayerSurface({
                 data-visual-transition-anchor-hidden={
                   isMovingExplorerAnchor ? "true" : undefined
                 }
-                tabIndex={canSelectRoom && !isMovementSource ? -1 : undefined}
+                tabIndex={canSelectRoom && !isMovementSource && !previewAttack ? -1 : undefined}
                 title={isMovementSource ? t("board.players.moveTokenAria", { player: tokenLabel }) : t("board.players.detailsAria", {
                   player: tokenLabel,
                 })}
-                aria-label={isMovementSource ? t("board.players.moveTokenAria", { player: tokenLabel }) : t("board.players.detailsAria", {
+                aria-label={previewAttack ? t("board.status.focusAttackTraitor") + " · " + tokenLabel : isMovementSource ? t("board.players.moveTokenAria", { player: tokenLabel }) : t("board.players.detailsAria", {
                   player: tokenLabel,
                 })}
                 {...inspectGesture.getTouchInspectProps(occupant.playerId, occupant.playerId)}
@@ -573,6 +579,7 @@ export function BetrayalRoomEntityLayerSurface({
                   event.preventDefault();
                   onOpenExplorerDetails(occupant.playerId);
                 }}
+                data-scene-hint={previewAttack ? t("board.status.focusAttackTraitor") : undefined}
                 data-move-source={isMovementSource ? "true" : undefined}
                 data-scene-inspect=""
                 aria-pressed={isMovementSource ? explorerMoveSelected : undefined}
@@ -580,6 +587,7 @@ export function BetrayalRoomEntityLayerSurface({
                   event.stopPropagation();
                   if (inspectGesture.shouldBlockInspectClick(occupant.playerId)) return;
                   if (isMovementSource) onToggleExplorerMove?.();
+                  else if (previewAttack) previewAttack();
                   else onOpenExplorerDetails(occupant.playerId);
                 }}
               >

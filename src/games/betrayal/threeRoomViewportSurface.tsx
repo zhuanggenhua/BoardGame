@@ -1,3 +1,5 @@
+import { resolveRoomCenterPoint, ROOM_TILE_SIZE } from './roomMapModel';
+import { landings, type ManorView } from './manor/layout';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { SRGBColorSpace, Vector2, WebGLRenderer } from 'three';
@@ -10,6 +12,12 @@ import type { SceneHighlight } from './threeRoomOutline';
 import './threeRoomInteraction.css';
 
 type Props = React.ComponentPropsWithoutRef<typeof BetrayalPixiRoomViewport> & {
+    manor: ManorView;
+    previewSlot?: string;
+    rollDuel?: { id: string; sourceId: string; targetId: string };
+    checkRoom?: string;
+    discoveryShot?: boolean;
+    rollShot?: boolean;
     figures: ReadonlyMap<string, SceneFigureAsset>;
     paths: readonly ScenePath[];
     markers: readonly SceneMarker[];
@@ -22,7 +30,7 @@ type Props = React.ComponentPropsWithoutRef<typeof BetrayalPixiRoomViewport> & {
 };
 
 export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((props, forwardedRef) => {
-    const { figures, paths, markers, girlTransfer, combatMotion, combatRevision, hauntFocusRoomId, interactionBlocked, onPresentationReadyChange, ...shared } = props;
+    const { manor, rollDuel, checkRoom, previewSlot, discoveryShot, rollShot, figures, paths, markers, girlTransfer, combatMotion, combatRevision, hauntFocusRoomId, interactionBlocked, onPresentationReadyChange, ...shared } = props;
     const { t } = useTranslation('game-betrayal');
     const {
         sprites, lightingRooms, width, height, initialZoom, fitInsets, focusPoint, focusKey,
@@ -53,6 +61,7 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
     }, [fallback, girlTransfer]);
     const hostRef = React.useRef<HTMLDivElement>(null);
     const canvasRef = React.useRef<HTMLCanvasElement>(null);
+    const hintRef = React.useRef<HTMLSpanElement>(null);
     const overlayRef = React.useRef<HTMLDivElement>(null);
     const rendererOwner = React.useRef<{
         scene: ReturnType<typeof createBetrayalThreeScene>;
@@ -60,7 +69,9 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
     } | null>(null);
     const callbacks = React.useRef({ onZoomChange, onManualCameraInteraction });
     const interactionBlockedRef = React.useRef(interactionBlocked);
-    React.useLayoutEffect(() => { interactionBlockedRef.current = interactionBlocked; }, [interactionBlocked]);
+    // Keep the renderer ticking while the pawn, door or combat target is in transit.
+    const inputLocked = interactionBlocked || !!combatMotion || sprites.some(sprite => !!sprite.motion);
+    React.useLayoutEffect(() => { interactionBlockedRef.current = inputLocked; }, [inputLocked]);
     React.useLayoutEffect(() => {
         callbacks.current = { onZoomChange, onManualCameraInteraction };
     }, [onZoomChange, onManualCameraInteraction]);
@@ -141,8 +152,10 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
             });
         };
         const refreshTargets = () => {
+            if (hintRef.current) hintRef.current.hidden = true;
             controls.clear();
             sceneHighlights.clear();
+            const exits = new Set<string>();
             const renderedFigures: Record<string, SceneHighlight> = {};
             const renderedRooms: Record<string, SceneHighlight> = {};
             for (const button of host.querySelectorAll<HTMLButtonElement>('button[data-scene-figure-id], button[data-scene-room-id], button[data-scene-marker-id]')) {
@@ -156,10 +169,11 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
                     : button.querySelector<HTMLElement>('[data-scene-highlight]')?.dataset.sceneHighlight) as SceneHighlight | undefined;
                 if (!state) continue;
                 sceneHighlights.set(id, state);
+                if (button.dataset.sceneDoor) exits.add(id);
                 if (sceneRoomId) renderedRooms[id] = state;
                 else if (scene.hasFigure(id)) renderedFigures[id] = state;
             }
-            scene.setHighlights(new Map(sceneHighlights));
+            scene.setHighlights(new Map(sceneHighlights), exits);
             host.dataset.mapFigureHighlights = JSON.stringify(renderedFigures);
             host.dataset.mapRoomHighlights = JSON.stringify(renderedRooms);
             publishHitPoints();
@@ -196,6 +210,7 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
             onZoomChange: zoom => callbacks.current.onZoomChange?.(zoom),
             onManualInteraction: () => callbacks.current.onManualCameraInteraction?.(),
             onChange: (width, height) => {
+                if (hintRef.current) hintRef.current.hidden = true;
                 const ratio = Math.min(1.6, (window.devicePixelRatio || 1) * host.getBoundingClientRect().width / width);
                 if (width !== displayWidth || height !== displayHeight || ratio !== displayRatio) {
                     displayWidth = width;
@@ -208,6 +223,8 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
                 publishHitPoints();
             },
             onTapObject: (point, target) => {
+                if (hintRef.current) hintRef.current.hidden = true;
+                if (interactionBlockedRef.current) return true;
                 const preview = target instanceof Element && target.closest<HTMLButtonElement>('[data-scene-room-inspect]');
                 if (preview) {
                     const room = canPickFrom(target) && scene.pickObject(point, 'room');
@@ -226,6 +243,16 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
             },
             onHoverObject: (point, target) => {
                 const hit = point && canPickFrom(target) ? pickControl(point) : undefined;
+                const hint = hintRef.current;
+                if (hint) {
+                    const label = interactionBlockedRef.current ? undefined : hit?.button.dataset.sceneHint;
+                    hint.hidden = !label;
+                    if (point && label) {
+                        hint.textContent = label;
+                        hint.style.left = Math.min(90, Math.max(10, (1 + point.x) * 50)) + '%';
+                        hint.style.top = Math.max(9, (1 - point.y) * 50) + '%';
+                    }
+                }
                 scene.setHovered(hit?.id);
                 host.style.cursor = hit ? 'pointer' : '';
             },
@@ -262,7 +289,7 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
         }, import.meta.env.VITE_E2E_LOCAL_ASSETS_ONLY === 'true' ? publishHitPoints : undefined, () => { setFigureError(true); refreshTargets(); });
         const observer = new MutationObserver(refreshTargets);
         observer.observe(overlay, { subtree: true, childList: true, attributes: true,
-            attributeFilter: ['data-scene-highlight', 'data-scene-figure-id', 'data-scene-room-id', 'data-visual-transition-anchor-hidden', 'tabindex', 'disabled'] });
+            attributeFilter: ['data-scene-door', 'data-scene-highlight', 'data-scene-figure-id', 'data-scene-room-id', 'data-visual-transition-anchor-hidden', 'tabindex', 'disabled'] });
         const highlightFocusedControl = (event: FocusEvent) => {
             if (!(event.target instanceof HTMLButtonElement)) return;
             scene.setHovered(event.target.dataset.sceneFigureId ?? event.target.dataset.sceneRoomId);
@@ -303,11 +330,89 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
 
     React.useLayoutEffect(() => {
         rendererOwner.current?.scene.update({
-            sprites, figures, paths, markers, girlTransfer, combatMotion, combatRevision, hauntFocusRoomId, interactionBlocked,
+            manor, sprites, figures, paths, markers, girlTransfer, combatMotion, combatRevision, hauntFocusRoomId, interactionBlocked,
             discoveredRoomIds: new Set(lightingRooms?.map(room => room.id)),
             onMotionComplete, onMotionPhase,
         });
-    }, [sprites, figures, paths, markers, girlTransfer, combatMotion, combatRevision, hauntFocusRoomId, interactionBlocked, lightingRooms, onMotionComplete, onMotionPhase, fallback, figureRetry]);
+    }, [manor, sprites, figures, paths, markers, girlTransfer, combatMotion, combatRevision, hauntFocusRoomId, interactionBlocked, lightingRooms, onMotionComplete, onMotionPhase, fallback, figureRetry]);
+
+    const lastRide = React.useRef<string | undefined>(undefined);
+    const previousFloor = React.useRef<string | undefined>(undefined);
+    React.useLayoutEffect(() => {
+        const camera = rendererOwner.current?.camera;
+        if (!camera) return;
+        const trip = manor.trip;
+        if (!trip) lastRide.current = undefined;
+        if (trip && lastRide.current !== trip.id && !interactionBlocked) {
+            const destination = manor.rooms.find(room => room.floor === manor.floor && room.id === trip.roomId);
+            if (destination) {
+                lastRide.current = trip.id;
+                previousFloor.current = manor.floor;
+                camera.focus(resolveRoomCenterPoint(destination, manor.layout), true);
+                return;
+            }
+        }
+        if (previousFloor.current === manor.floor) return;
+        const origin = manor.rooms.find(room => room.id === landings[manor.floor]);
+        if (!origin) return;
+        const point = resolveRoomCenterPoint(origin, manor.layout);
+        if (manor.floor !== 'basement') point.x += ROOM_TILE_SIZE;
+        if (previousFloor.current || manor.floor !== 'ground') camera.focus(point, true);
+        previousFloor.current = manor.floor;
+    }, [manor, fallback, figureRetry, interactionBlocked]);
+
+    const followed = React.useRef<string | undefined>(undefined);
+    React.useLayoutEffect(() => {
+        const camera = rendererOwner.current?.camera;
+        if (!ready || !camera || interactionBlocked || !manor.originId || manor.trip || manor.stairs.size) return;
+        const room = manor.rooms.find(r => r.id === manor.originId && r.floor === manor.floor);
+        const key = manor.floor + '/' + manor.originId;
+        if (!room || followed.current === key) return;
+        followed.current = key;
+        camera.follow?.(resolveRoomCenterPoint(room, manor.layout), manor.reduced);
+    }, [ready, manor, interactionBlocked]);
+
+    const lastDuel = React.useRef<import('./manor/shotTrack').ManorShot | undefined>(undefined);
+    React.useLayoutEffect(() => {
+        const camera = rendererOwner.current?.camera;
+        if (!ready || !camera?.present) return;
+        const roomCenter = (id?: string) => {
+            const room = manor.rooms.find(r => r.id === id && r.floor === manor.floor);
+            return room && resolveRoomCenterPoint(room, manor.layout);
+        };
+        const figureCenter = (id: string) => {
+            const s = sprites.find(sprite => sprite.id === id);
+            return s && { x: s.x + s.width / 2, y: s.y + s.height / 2 };
+        };
+        const scope = manor.floor + '/' + combatRevision + '/';
+        const clear = manor.reduced || !!manor.trip || manor.stairs.size > 0;
+        if (clear || !rollShot || !lastDuel.current?.key.startsWith(scope)) lastDuel.current = undefined;
+        if (clear) return camera.present();
+        const duel = combatMotion?.kind === 'attack' ? combatMotion : rollDuel;
+        if (duel) {
+            const subject = figureCenter(duel.sourceId);
+            const other = figureCenter(duel.targetId);
+            if (subject && other) {
+                lastDuel.current = { kind: 'duel', key: scope + 'attack/' + duel.sourceId + '/' + duel.targetId, subject, other };
+            }
+        }
+        if (lastDuel.current) return camera.present(lastDuel.current);
+        const entrance = roomCenter(manor.originId);
+        const preview = roomCenter(previewSlot);
+        if (preview && entrance) return camera.present({
+            kind: 'threshold', key: scope + 'preview/' + previewSlot, subject: entrance, other: preview,
+        });
+        const loot = manor.originId;
+        const subject = roomCenter(loot);
+        if (discoveryShot && subject) return camera.present({
+            kind: 'discovery', key: scope + 'loot/' + loot, subject,
+        });
+        const check = roomCenter(checkRoom) ?? entrance;
+        if (rollShot && check) return camera.present({
+            kind: 'check', key: scope + 'roll/' + (checkRoom ?? manor.originId), subject: check,
+        });
+        camera.present();
+    }, [ready, manor, sprites, rollDuel, checkRoom, previewSlot, discoveryShot, rollShot, combatMotion, combatRevision, fallback, figureRetry]);
 
     const flightRef = React.useRef<HTMLDivElement>(null);
     const cardVisual = React.useMemo(() => combatMotion?.kind === 'steal' && combatMotion.itemId !== 'mummy-girl-token'
@@ -356,7 +461,7 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
     }, [ready, focusKey, focusPoint, focusMode, manualCameraOwned]);
 
     if (fallback) return <div className="relative h-full min-h-0 w-full">
-        <BetrayalPixiRoomViewport ref={forwardedRef} {...shared} />
+        <BetrayalPixiRoomViewport key={manor.floor} ref={forwardedRef} {...shared} />
         {cardError && <div role="alert" data-testid="betrayal-combat-model-error" className="absolute inset-x-0 top-[24%] z-50 mx-auto flex w-fit max-w-[calc(100%-32px)] items-center gap-3 rounded border border-amber-500 bg-black/90 px-4 py-2 text-sm text-amber-100">
             {t('combatModelError.message')}
             <button type="button" className="rounded border border-amber-400 px-2 py-1" onClick={() => setCardError(false)}>{t('combatModelError.close')}</button>
@@ -376,6 +481,9 @@ export const BetrayalRoomViewport = React.forwardRef<HTMLDivElement, Props>((pro
         <canvas ref={canvasRef} data-testid="betrayal-three-map-canvas" role="img" aria-label={ariaLabel}
             className="pointer-events-none absolute inset-0 h-full w-full"
             style={{ visibility: ready ? 'visible' : 'hidden' }} />
+        <span hidden ref={hintRef} aria-hidden="true" data-testid="betrayal-scene-hint"
+            style={{transform:'translate(-50%,-150%)'}}
+            className="pointer-events-none absolute z-40 whitespace-nowrap rounded bg-[#090e0bef] px-3 py-1 text-[16px] font-semibold text-[#ffe6ae] shadow-lg" />
         <div ref={overlayRef} data-testid="betrayal-room-canvas" inert={!ready} aria-hidden={!ready}
             className="pointer-events-none absolute left-0 top-0"
             style={{ width, height, transformOrigin: '0 0', visibility: ready ? 'visible' : 'hidden' }}

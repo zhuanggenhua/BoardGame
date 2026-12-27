@@ -6,7 +6,7 @@ import { ToastProvider, useToast } from '../../../contexts/ToastContext';
 import { TutorialProvider } from '../../../contexts/TutorialContext';
 import { EventStreamRollbackContext, type EventStreamRollbackValue } from '../../../engine/hooks/EventStreamRollbackContext';
 import { resetFxFrameClockForTests, useFxBus, type FxAnchorSnapshot, type FxBus, type FxEvent } from '../../../engine/fx';
-import { createInitialSystemState } from '../../../engine/pipeline';
+import { createInitialSystemState, executePipeline } from '../../../engine/pipeline';
 import { FLOW_COMMANDS } from '../../../engine/systems/FlowSystem';
 import type { GameBoardProps } from '../../../engine/transport/protocol';
 import type { RandomFn, SystemState } from '../../../engine/types';
@@ -836,6 +836,44 @@ describe('MageWarsBoard FX wiring', () => {
         expect(readyActionTokenSlot?.getAttribute('data-action-token-position')).toBe('entity-left-inside-midline');
         expect(screen.queryAllByTestId('mage-wars-mage-hud-token-icon')).toHaveLength(0);
         expect(screen.queryAllByTestId('mage-wars-mage-hud-current-badge').some((badge) => badge.querySelector('img'))).toBe(false);
+    });
+
+    it('灰熊移动后直接点同区敌方法师，自动使用剩余的快速利爪攻击', async () => {
+        const base = MageWarsDomain.setup(['0', '1'], fixedRandom);
+        const bear = {
+            ...creatureObject('moving-bear', '0', 2802, '钢爪灰熊', ARENA_ZONE_IDS.A2),
+            combatProfilesSource: 'config' as const,
+        };
+        const props = boardProps({
+            ...base,
+            players: { ...base.players, '1': { ...base.players['1'], mageZoneId: ARENA_ZONE_IDS.B2 } },
+            objects: { [bear.id]: bear },
+            arena: base.arena.map(zone => ({
+                ...zone,
+                objectIds: zone.id === bear.zoneId ? [bear.id] : [],
+                occupantIds: zone.id === ARENA_ZONE_IDS.B2 ? ['1'] : zone.occupantIds.filter(id => id !== '1'),
+            })),
+        });
+        const dispatch = vi.fn();
+        const view = renderBoardWithProviders(<MageWarsBoard {...props} dispatch={dispatch} />);
+        fireEvent.click(view.container.querySelector('[data-testid="mage-wars-zone-field-card"][data-object-id="moving-bear"]')!);
+        fireEvent.click(screen.getByTestId('mage-wars-arena-zone-b2'));
+        expect(dispatch).toHaveBeenCalledWith(MAGE_WARS_COMMANDS.MOVE_ARENA_OBJECT, {
+            objectId: bear.id, toZoneId: ARENA_ZONE_IDS.B2,
+        });
+        const runLastCommand = (state: typeof props.G) => {
+            const [type, payload] = dispatch.mock.calls.at(-1)!;
+            const result = executePipeline(engineConfig, state, { type, payload, playerId: '0' }, fixedRandom, ['0', '1']);
+            expect(result.success, result.error).toBe(true);
+            return result.state;
+        };
+        const moved = runLastCommand(props.G);
+        view.rerender(withBoardProviders(<MageWarsBoard {...props} G={moved} dispatch={dispatch} />));
+        const enemy = view.container.querySelector('[data-testid="mage-wars-zone-mage-entity"][data-player-id="1"]')!;
+        fireEvent.click(enemy);
+        expect(dispatch).toHaveBeenLastCalledWith(MAGE_WARS_COMMANDS.DECLARE_OBJECT_ATTACK,
+            expect.objectContaining({ attackerObjectId: bear.id, targetPlayerId: '1', attackProfileId: 'attack-0' }));
+        runLastCommand(moved);
     });
 
     it('lets a creature with a remaining quick action select a second adjacent movement', async () => {

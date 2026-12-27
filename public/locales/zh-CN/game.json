@@ -176,6 +176,7 @@
       "gameAll": "-- 通用反馈 --",
       "typeLabel": "类型",
       "severityLabel": "优先级",
+      "publicNotice": "正文和截图将公开，任何人都能修改处理状态和说明。请勿在正文和截图中包含个人信息。",
       "contentLabel": "描述",
       "contentPlaceholder": "请描述问题或建议…",
       "pasteHint": "可粘贴图片，或手动截取当前游戏画面",

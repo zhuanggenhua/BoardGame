@@ -227,7 +227,7 @@ test('法师战争在线 AI 从巢穴部署已计划生物并交还行动权', a
         const state = await getMatchState(matchID, page);
         const core = state.core as MageWarsCore;
         const source = { abilityId: 'mw.source.2218.spawn-point', kind: 'spawn-point' as const,
-            phase: 'deployment' as const, allowedSpellTypes: ['生物'], allowedTypeLineIncludes: ['动物'], channeling: 4 };
+            phase: 'deployment' as const, allowedSpellTypes: ['生物'], allowedTypeLineIncludes: ['动物'], channeling: 2 };
         const spawnId = 'e2e-ai-deployment-den';
         const zoneId = ARENA_ZONE_IDS.A1;
         await injectMatchState(matchID, {

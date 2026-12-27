@@ -1,0 +1,157 @@
+/* The room remains visible through the shadow around the printed card. */
+[data-reveal-placement="card"] {
+  container-type: size;
+  padding: 0;
+  background: radial-gradient(ellipse at 50% 48%, #100e0bb8, #090b0de0 72%, #030508ee);
+  --paper-accent: #f6cf84;
+}
+[data-reveal-placement="card"][data-card-deck="event"] { --paper-accent: #f0b299 }
+[data-reveal-placement="card"][data-card-deck="omen"] { --paper-accent: #badcc6 }
+[data-reveal-placement="card"] [data-testid="betrayal-discovery-panel-content"] {
+  background: none;
+  max-height: 98cqh;
+  gap: 2cqh;
+  width: min(88cqw, 74cqh);
+  color: #f9e8c1;
+  font-family: "Songti SC", "STSong", SimSun, serif;
+}
+.discovery-caption {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  color: var(--paper-accent);
+  font: 600 clamp(15px, 2.45cqh, 26px)/1.25 "Songti SC", "STSong", SimSun, serif;
+  letter-spacing: .16em;
+  white-space: nowrap;
+  text-shadow: 0 2px 6px black;
+}
+.discovery-caption::before, .discovery-caption::after {
+  content: "";
+  width: min(7cqw, 9cqh);
+  height: 1px;
+  background: linear-gradient(90deg,transparent,currentColor);
+}
+.discovery-caption::after { transform: rotate(180deg) }
+.discovery-paper {
+  width: 100%;
+  filter: drop-shadow(0 1.4cqh 1.6cqh #000b);
+  transform-origin: center;
+}
+[data-reveal-placement="card"] [data-testid="betrayal-discovery-panel-main"] > div {
+  width: min(37cqh, 80cqw);
+}
+[data-reveal-placement="card"]:has([data-ui-role="visible-effect-description"]) [data-testid="betrayal-discovery-panel-main"] > div {
+  width: min(32cqh, 80cqw);
+}
+[data-reveal-placement="card"] [data-ui-role="visible-effect-description"] {
+  order: 1;
+  max-height: 9cqh;
+  overflow: auto;
+  pointer-events: auto;
+  border: 0;
+  background: none;
+  font-size: clamp(14px, 2.05cqh, 22px);
+  text-align: center;
+}
+[data-reveal-placement="card"] [data-testid="betrayal-discovery-search-step"] { display: none }
+[data-reveal-placement="card"] [data-ui-role="shared-decision-action-dock"] {
+  order: 2;
+  background: none;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+}
+[data-reveal-placement="card"] [data-ui-role="shared-decision-action-dock"] button {
+  min-width: min(68cqw, 28cqh);
+  min-height: clamp(42px, 6.8cqh, 72px);
+  padding: .36em 1.6em;
+  letter-spacing: .1em;
+  background: linear-gradient(110deg,#ffedbe,#f6cd82);
+  color: #35220b;
+  border-radius: 2px;
+  border: 1px solid #f5d498;
+  outline: 1px solid #725227;
+  outline-offset: -5px;
+  font: 700 clamp(16px, 2.35cqh, 27px)/1.35 "Songti SC","STSong",SimSun,serif;
+  box-shadow: 0 4px 16px #0007;
+}
+[data-reveal-placement="card"] [data-ui-role="shared-decision-action-dock"] button:is(:disabled,[data-testid="betrayal-search-skip"]) {
+  color: #ead4aa;
+  background: #130f0cb3;
+  border-color: #b495637a;
+  outline: none;
+}
+[data-reveal-placement="card"] button:enabled:hover { filter: brightness(1.12) }
+[data-reveal-placement="card"] button:focus-visible { outline: 2px solid white; outline-offset: 4px }
+[data-outcome="gained"] .discovery-paper { filter: drop-shadow(0 0 2.1cqh #ffcb6947) }
+@keyframes discovery-turn {
+  from { transform: perspective(1000px) translateY(6%) rotateY(-82deg); opacity: .14 }
+  to { transform: none; opacity: 1 }
+}
+@keyframes discovery-bury {
+  from { transform: none; opacity: 1 }
+  to { transform: translate(-57%, 30%) rotate(-12deg) scale(.58); opacity: 0 }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .discovery-paper[data-loaded=true] { animation: discovery-turn .34s ease-out }
+  .discovery-paper[data-loaded=true][data-bury=true] {
+    animation: discovery-turn .34s ease-out, discovery-bury .32s 1.2s ease-in forwards;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .discovery-paper[data-loaded=true][data-bury=true] {
+    animation: discovery-bury 1ms 1.2s steps(1,end);
+  }
+}
+
+/* Choices sit next to the original card. Map-target events keep the map interactive. */
+[data-paper-choice=true] {
+  container-type: size;
+  background: radial-gradient(ellipse, #100e0bb8, #090b0de0 72%, #030508ee);
+}
+[data-paper-choice=true] [data-testid="betrayal-event-choice-panel"] {
+  inset: 4% 7% !important;
+}
+[data-paper-choice=true] [data-testid="betrayal-event-choice-content"] {
+  grid-template-columns: min(38cqh, 35cqw) minmax(0, min(40cqw, 560px));
+  justify-content: center;
+  gap: 4cqw;
+}
+[data-paper-choice=true] [data-testid="betrayal-event-choice-content"] > :first-child {
+  max-width: none;
+}
+[data-paper-choice=true] [data-ui-role="shared-decision-action-dock"] {
+  flex-direction: column;
+  width: 100%;
+  gap: 2.6cqh !important;
+}
+[data-paper-choice=true] [data-ui-role="shared-decision-action-dock"] > div {
+  width: 100%;
+  flex: none;
+}
+[data-paper-choice=true] [data-testid="betrayal-event-choice-traits"] {
+  text-align: center;
+}
+[data-paper-choice=true] [data-testid="betrayal-event-choice-traits"] button {
+  width: 100%;
+  min-height: 48px;
+  white-space: nowrap;
+  padding-inline: 4px;
+}
+[data-paper-choice=true] :is([data-testid="betrayal-event-choice-confirm"], [data-testid="betrayal-event-choice-decline"]) {
+  flex: 1;
+  min-width: 0;
+  padding: .45em;
+  min-height: clamp(46px, 7cqh, 68px);
+  border-radius: 2px;
+  font-family: "Songti SC", "STSong", SimSun, serif;
+}
+@container (aspect-ratio < 1/1) {
+  [data-paper-choice=true] [data-testid="betrayal-event-choice-content"] {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+  [data-paper-choice=true] [data-testid="betrayal-event-choice-content"] > :first-child {
+    max-width: 27cqh;
+  }
+}

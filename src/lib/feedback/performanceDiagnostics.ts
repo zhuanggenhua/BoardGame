@@ -60,11 +60,16 @@ const round = (value: number | undefined, digits = 1): number | undefined => {
 
 const positive = (value: number): number | undefined => value >= 0 && Number.isFinite(value) ? value : undefined;
 
-function trimSamples(state: PerformanceState, now: number) {
+function trimFrames(samples: FrameSample[], now: number) {
+    // rAF 时间戳按帧递增。只移除过期或超限的前缀，避免每帧复制整个 30 秒窗口。
     const cutoff = now - PERFORMANCE_WINDOW_MS;
-    state.frameSamples = state.frameSamples
-        .filter((sample) => sample.at >= cutoff)
-        .slice(-MAX_FRAME_SAMPLES);
+    let drop = Math.max(0, samples.length - MAX_FRAME_SAMPLES);
+    while (drop < samples.length && samples[drop].at < cutoff) drop++;
+    if (drop > 0) samples.splice(0, drop);
+}
+
+function trimObservedEntries(state: PerformanceState, now: number) {
+    const cutoff = now - PERFORMANCE_WINDOW_MS;
     state.longTaskSamples = state.longTaskSamples.filter((sample) => sample.at + sample.durationMs >= cutoff);
     state.longAnimationFrames.recent = state.longAnimationFrames.recent.filter(frame => frame.startTimeMs + frame.durationMs >= cutoff);
 }
@@ -83,7 +88,7 @@ function scheduleFrame(state: PerformanceState) {
             }
         }
         state.lastFrameAt = isVisible ? frameAt : undefined;
-        trimSamples(state, frameAt);
+        trimFrames(state.frameSamples, frameAt);
         scheduleFrame(state);
     });
 }
@@ -120,7 +125,7 @@ function installLongTaskObserver(state: PerformanceState) {
                     durationMs,
                 });
             }
-            trimSamples(state, now);
+            trimObservedEntries(state, now);
         });
         observer.observe({ type: 'longtask', buffered: true });
         state.longTaskObserver = observer;
@@ -257,7 +262,8 @@ export function getPerformanceDiagnostics(): FeedbackPerformanceContext | undefi
     if (!host || !state || typeof performance === 'undefined') return undefined;
 
     const now = getNow();
-    trimSamples(state, now);
+    trimFrames(state.frameSamples, now);
+    trimObservedEntries(state, now);
     return {
         capturedAt: new Date().toISOString(),
         windowMs: PERFORMANCE_WINDOW_MS,

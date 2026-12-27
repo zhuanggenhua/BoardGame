@@ -105,7 +105,8 @@ import type {
 } from './types';
 import { SU_EVENT_TYPES as SU_EVENTS } from './events';
 import { getEffectivePower } from './ongoingModifiers';
-import { collectTriggers } from './ongoingEffects';
+import { collectTriggers, isCardSuppressed } from './ongoingEffects';
+import { grantedAbility } from './grantedAbility';
 import { getCardDef, getMinionDef, getTitanDef } from '../data/cards';
 import { drawCards } from './utils';
 import { normalizeFactionSelectionId, SMASHUP_FACTION_IDS } from './ids';
@@ -351,6 +352,7 @@ export function destroyMinion(
         sourceDefId?: string;
         sourceControllerId?: PlayerId;
         sourceBaseIndex?: number;
+        grantedDestroyDefId?: string;
         declinedReplacementSources?: string[];
         destroyBatch?: MinionDestroyedEvent['payload']['destroyBatch'];
     },
@@ -370,6 +372,7 @@ export function destroyMinion(
             ...(source?.sourceControllerId !== undefined ? { sourceControllerId: source.sourceControllerId } : {}),
             ...(source?.sourceBaseIndex !== undefined ? { sourceBaseIndex: source.sourceBaseIndex } : {}),
             ...(source?.declinedReplacementSources?.length ? { declinedReplacementSources: source.declinedReplacementSources } : {}),
+            ...(source?.grantedDestroyDefId ? { grantedDestroyDefId: source.grantedDestroyDefId } : {}),
             ...(source?.destroyBatch ? { destroyBatch: source.destroyBatch } : {}),
             ...(sourceKind !== undefined ? { sourceKind } : {}),
             reason,
@@ -757,6 +760,12 @@ function buildFallbackMinionOnBase(
     };
 }
 
+function activeDestroyGrant(state: SmashUpCore | MatchState<SmashUpCore>, minion: MinionOnBase) {
+    const core = 'core' in state ? state.core : state;
+    const grant = grantedAbility(core, minion);
+    return grant && !isCardSuppressed(core, minion.uid) ? grant : undefined;
+}
+
 export function buildValidatedDestroyEvents(
     state: SmashUpCore | MatchState<SmashUpCore>,
     params: {
@@ -818,12 +827,19 @@ export function buildValidatedDestroyEvents(
                     sourceDefId: params.sourceDefId,
                     sourceControllerId: params.sourceControllerId,
                     sourceBaseIndex: params.sourceBaseIndex,
+                    grantedDestroyDefId: activeDestroyGrant(state, minion),
                     declinedReplacementSources: params.declinedReplacementSources,
                     destroyBatch: params.destroyBatch,
                 },
             ),
         ],
     );
+}
+
+export function buildMinionReturnedEvent(
+    payload: Extract<SmashUpEvent, { type: typeof SU_EVENTS.MINION_RETURNED }>['payload'], now: number,
+): Extract<SmashUpEvent, { type: typeof SU_EVENTS.MINION_RETURNED }> {
+    return { type: SU_EVENTS.MINION_RETURNED, payload, timestamp: now };
 }
 
 export function buildValidatedReturnEvents(
@@ -868,22 +884,18 @@ export function buildValidatedReturnEvents(
             now: params.now,
             allBlockedMessageKey: 'feedback.target_protected',
         },
-        () => [{
-            type: SU_EVENTS.MINION_RETURNED,
-            payload: {
-                minionUid: params.minionUid,
-                minionDefId: minion.defId ?? params.minionDefId,
-                fromBaseIndex: params.fromBaseIndex,
-                toPlayerId: params.toPlayerId ?? minion.owner,
-                reason: params.reason,
-                sourcePlayerId: params.sourcePlayerId,
-                ...(params.sourceCardUid !== undefined ? { sourceCardUid: params.sourceCardUid } : {}),
-                ...(params.sourceDefId !== undefined ? { sourceDefId: params.sourceDefId } : {}),
-                ...(params.sourceControllerId !== undefined ? { sourceControllerId: params.sourceControllerId } : {}),
-                ...(params.sourceBaseIndex !== undefined ? { sourceBaseIndex: params.sourceBaseIndex } : {}),
-            },
-            timestamp: params.now,
-        }],
+        () => [buildMinionReturnedEvent({
+            minionUid: params.minionUid,
+            minionDefId: minion.defId ?? params.minionDefId,
+            fromBaseIndex: params.fromBaseIndex,
+            toPlayerId: params.toPlayerId ?? minion.owner,
+            reason: params.reason,
+            sourcePlayerId: params.sourcePlayerId,
+            ...(params.sourceCardUid !== undefined ? { sourceCardUid: params.sourceCardUid } : {}),
+            ...(params.sourceDefId !== undefined ? { sourceDefId: params.sourceDefId } : {}),
+            ...(params.sourceControllerId !== undefined ? { sourceControllerId: params.sourceControllerId } : {}),
+            ...(params.sourceBaseIndex !== undefined ? { sourceBaseIndex: params.sourceBaseIndex } : {}),
+        }, params.now)],
     );
 }
 
@@ -1203,6 +1215,7 @@ export function addPermanentPower(
     options?: {
         expiresOnTurnNumber?: number;
         expiresOnPlayerId?: PlayerId;
+        expiresAtTurnEnd?: boolean;
         sourcePlayerId?: PlayerId;
         sourceCardUid?: string;
         sourceDefId?: string;
@@ -1219,6 +1232,7 @@ export function addPermanentPower(
             reason,
             ...(options?.expiresOnTurnNumber !== undefined ? { expiresOnTurnNumber: options.expiresOnTurnNumber } : {}),
             ...(options?.expiresOnPlayerId !== undefined ? { expiresOnPlayerId: options.expiresOnPlayerId } : {}),
+            ...(options?.expiresAtTurnEnd ? { expiresAtTurnEnd: true } : {}),
             ...(options?.sourcePlayerId !== undefined ? { sourcePlayerId: options.sourcePlayerId } : {}),
             ...(options?.sourceCardUid !== undefined ? { sourceCardUid: options.sourceCardUid } : {}),
             ...(options?.sourceDefId !== undefined ? { sourceDefId: options.sourceDefId } : {}),
@@ -2955,6 +2969,18 @@ export function applySemanticMinionEffectBatch<TMinion extends MinionOnBase>(
             options.now,
             { allBlockedMessageKey: options.allBlockedMessageKey },
         ));
+    }
+
+    // A batch drops blocked candidates before buildEvents. Consume their shields
+    // here, once per physical card, after computing feedback for the actual effects.
+    if (options.mode !== 'preview' && options.now !== undefined) {
+        const consumed = new Set<string>();
+        for (const { blockInfo, baseIndex } of partitioned.blocked) {
+            const source = blockInfo.consumableSource;
+            if (!source || consumed.has(source.uid)) continue;
+            consumed.add(source.uid);
+            events.push(buildProtectionSelfDestructEvent(source, baseIndex, options.now));
+        }
     }
 
     return {

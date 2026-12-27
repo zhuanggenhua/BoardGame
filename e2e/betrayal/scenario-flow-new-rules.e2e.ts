@@ -92,28 +92,24 @@ async function captureScenarioReaderTurn(
     await expect(turningSheet).toBeVisible();
     await expect(turningSheet).toHaveAttribute(
       "data-flip-implementation",
-      "turnjs-real-page-flip",
+      "bound-leaf",
     );
     await expect(flipStage).toHaveAttribute("data-turn-ready", "true");
     await expect(flipStage).toHaveAttribute("data-turn-animating", "true");
-    // 只有 turn.js 插件真实处于动画中间态时才保存翻页证据，不能把初始页或最终页冒充动画。
-    let observedPluginAnimation = false;
-    for (let sample = 0; sample < 80; sample += 1) {
-      const snapshot = await flipStage.evaluate((stage) => ({
-        rawProgress: Number.parseFloat(stage.getAttribute("data-flip-progress-raw") ?? "NaN"),
-        pluginAnimating: stage.getAttribute("data-turn-plugin-animating"),
-        pluginPage: stage.getAttribute("data-turn-plugin-page"),
-        pluginView: stage.getAttribute("data-turn-plugin-view"),
-        pageWrappers: stage.querySelectorAll(".page-wrapper").length,
-      }));
-      if (snapshot.pluginAnimating === "true" && snapshot.pageWrappers > 0 && snapshot.rawProgress >= 0.5) {
-        observedPluginAnimation = true;
-        console.log(`[betrayal-turnjs-flip-capture] ${JSON.stringify(snapshot)}`);
-        break;
-      }
-      await page.waitForTimeout(25);
-    }
-    expect(observedPluginAnimation).toBe(true);
+    const state = await flipStage.evaluate(stage => {
+      const strips = Array.from(stage.querySelectorAll<HTMLElement>(".folio-strip"));
+      const transforms = strips.map(strip => new DOMMatrix(getComputedStyle(strip).transform));
+      return {
+        progress: Number(stage.getAttribute("data-flip-progress-raw")),
+        depth: Math.max(...transforms.map(m => m.m43)),
+        bends: new Set(transforms.map(m => m.m11.toFixed(2))).size,
+        faces: stage.querySelectorAll(".folio-slice").length,
+      };
+    });
+    expect(state.progress).toBeCloseTo(0.5);
+    expect(state.faces).toBe(52);
+    expect(state.depth).toBeGreaterThan(50);
+    expect(state.bends).toBeGreaterThan(8);
     await saveScreenshot(page, screenshotPath);
   } finally {
     await page.evaluate(() => {
@@ -415,7 +411,23 @@ test.describe("山屋惊魂剧本流程新规覆盖", () => {
     await expect(heroReader.getByTestId("betrayal-scenario-book")).toHaveCount(
       0,
     );
-    await assertCinematicActionSlotLayout(openingNarration);
+    await expect(openingNarration).toHaveAttribute("data-relic", "scarab");
+    const readBook = openingNarration.getByTestId("betrayal-scenario-reader-next-zone");
+    await expect(readBook).toBeInViewport({ ratio: 0.98 });
+    const titleArea = await openingNarration.locator(".crypt-lines").boundingBox();
+    const controlArea = await openingNarration.locator(".crypt-control").boundingBox();
+    const enterArea = await readBook.boundingBox();
+    if (!titleArea || !controlArea || !enterArea) throw new Error("序章区域未渲染");
+    expect(titleArea.y + titleArea.height).toBeLessThanOrEqual(controlArea.y);
+    expect(controlArea.x + controlArea.width).toBeLessThanOrEqual(enterArea.x);
+    const transcript = openingNarration.getByTestId("betrayal-prologue-transcript");
+    if (await transcript.isVisible()) {
+      await transcript.click();
+      await expect(openingNarration).toHaveAttribute("data-reading", "true");
+      await expect(openingNarration.getByTestId("betrayal-prologue-position")).toHaveCount(0);
+      await transcript.click();
+      await expect(openingNarration).toHaveAttribute("data-reading", "false");
+    }
     await saveScreenshot(page, OPENING_NARRATION_SCREENSHOT);
 
     await holdNextScenarioReaderTurnAtMidpoint(page);

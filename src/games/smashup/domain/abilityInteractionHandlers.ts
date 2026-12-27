@@ -12,7 +12,7 @@
 import type { PlayerId, RandomFn, MatchState } from '../../../engine/types';
 import { getBaseDef, getCardDef, getTitanDef } from '../data/cards';
 import type { SmashUpCore, SmashUpEvent } from './types';
-import { getAbilityRuntimePromptHandler, getRegisteredAbilityRuntimePromptIds } from './abilityRuntime';
+import { clearFactionPrompts, getFactionPrompts, getAbilityRuntimePromptHandler, getRegisteredAbilityRuntimePromptIds } from './abilityRuntime';
 import { shouldGenerateSmashUpPodAlias } from './variantBindingRuntime';
 
 // ============================================================================
@@ -74,12 +74,13 @@ export function getInteractionHandler(
 /** 清空注册表（测试用） */
 export function clearInteractionHandlers(): void {
     interactionHandlers.clear();
+    clearFactionPrompts();
     generatedPodInteractionAliasIds.clear();
 }
 
 /** 获取注册表大小（调试用） */
 export function getInteractionHandlersSize(): number {
-    return interactionHandlers.size;
+    return interactionHandlers.size + getFactionPrompts().size;
 }
 
 /** 获取所有已注册的 handler sourceId（用于交互完整性审计） */
@@ -103,7 +104,7 @@ export function getRegisteredInteractionHandlerIds(): Set<string> {
  * 必须在所有 InteractionHandler 注册完毕后调用。
  */
 export function registerPodInteractionAliases(): void {
-    const allEntries = Array.from(interactionHandlers.entries());
+    const allEntries = new Map([...getFactionPrompts(), ...interactionHandlers]);
 
     for (const [sourceId, handler] of allEntries) {
         if (sourceId.endsWith('_pod') || sourceId.includes('_pod_')) continue;
@@ -112,11 +113,15 @@ export function registerPodInteractionAliases(): void {
 
         const podSourceId = `${sourceId}_pod`;
         // 如果已存在则不覆盖
-        if (interactionHandlers.has(podSourceId)) continue;
+        if (interactionHandlers.has(podSourceId) || getFactionPrompts().has(podSourceId)) continue;
 
         interactionHandlers.set(podSourceId, handler);
         generatedPodInteractionAliasIds.add(podSourceId);
     }
+}
+
+export function getGeneratedPodInteractionAliases(): ReadonlySet<string> {
+    return new Set(generatedPodInteractionAliasIds);
 }
 
 function shouldHideGeneratedPodInteractionAlias(sourceId: string): boolean {

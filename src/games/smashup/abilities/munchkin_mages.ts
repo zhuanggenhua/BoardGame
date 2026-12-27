@@ -1,4 +1,4 @@
-import { registerAbility, type AbilityContext, type AbilityResult } from '../domain/abilityRegistry';
+import { registerSimpleAbility, type AbilityContext, type AbilityResult } from '../domain/abilityRegistry';
 import {
     addTempPower,
     buildAbilityFeedback,
@@ -14,7 +14,7 @@ import { getEffectivePower } from '../domain/ongoingModifiers';
 import { getCardDef } from '../data/cards';
 import { SU_EVENTS, type CardInstance, type SmashUpCore, type SmashUpEvent } from '../domain/types';
 import { createSimpleChoice, queueInteraction } from '../../../engine/systems/InteractionSystem';
-import { registerInteractionHandler } from '../domain/abilityInteractionHandlers';
+import { registerAbilityRuntimePrompt } from '../domain/abilityRuntime';
 
 const BLASTER_MASTER = 'munchkin_mages_blaster_master';
 const BLASTER_MASTER_DISCARD_SOURCE_ID = 'munchkin_mages_blaster_master_discard';
@@ -480,19 +480,19 @@ function resolveDiscardCost(
 }
 
 export function registerMunchkinMagesAbilities(): void {
-    registerAbility(BLASTER_MASTER, 'talent', blasterMasterTalent);
-    registerAbility(HAPPY_ZAPPER, 'talent', happyZapperTalent);
-    registerAbility(HAPPY_ZAPPER, 'special', happyZapperTalent);
-    registerAbility(WAND_WHIZ, 'onPlay', wandWhizOnPlay);
-    registerAbility(SCROLL_SHUFFLER, 'onPlay', scrollShufflerOnPlay);
-    registerAbility(CHARM, 'onPlay', charmOnPlay);
-    registerAbility(EMBIGGEN, 'onPlay', embiggenOnPlay);
-    registerAbility(MASS_SUMMONING, 'onPlay', massSummoningOnPlay);
-    registerAbility(PORTAL_TO_BEYOND, 'talent', portalToBeyondTalent);
-    registerAbility(RECOVER_ARCANE_WISDOM, 'onPlay', recoverArcaneWisdomOnPlay);
-    registerAbility(SOME_ENCHANTED_EVENING, 'onPlay', someEnchantedEveningOnPlay);
-    registerAbility(SPEED_READING, 'onPlay', speedReadingOnPlay);
-    registerAbility(ZZZZZAP, 'onPlay', zzzzzapOnPlay);
+    registerSimpleAbility(BLASTER_MASTER, 'talent', blasterMasterTalent);
+    registerSimpleAbility(HAPPY_ZAPPER, 'talent', happyZapperTalent);
+    registerSimpleAbility(HAPPY_ZAPPER, 'special', happyZapperTalent);
+    registerSimpleAbility(WAND_WHIZ, 'onPlay', wandWhizOnPlay);
+    registerSimpleAbility(SCROLL_SHUFFLER, 'onPlay', scrollShufflerOnPlay);
+    registerSimpleAbility(CHARM, 'onPlay', charmOnPlay);
+    registerSimpleAbility(EMBIGGEN, 'onPlay', embiggenOnPlay);
+    registerSimpleAbility(MASS_SUMMONING, 'onPlay', massSummoningOnPlay);
+    registerSimpleAbility(PORTAL_TO_BEYOND, 'talent', portalToBeyondTalent);
+    registerSimpleAbility(RECOVER_ARCANE_WISDOM, 'onPlay', recoverArcaneWisdomOnPlay);
+    registerSimpleAbility(SOME_ENCHANTED_EVENING, 'onPlay', someEnchantedEveningOnPlay);
+    registerSimpleAbility(SPEED_READING, 'onPlay', speedReadingOnPlay);
+    registerSimpleAbility(ZZZZZAP, 'onPlay', zzzzzapOnPlay);
 }
 
 function dimensionDoorsOnMinionPlayed(ctx: BaseAbilityContext): BaseAbilityResult {
@@ -573,7 +573,7 @@ export function registerMunchkinMagesBaseAbilities(): void {
 }
 
 export function registerMunchkinMagesInteractionHandlers(): void {
-    registerInteractionHandler(BLASTER_MASTER_DISCARD_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(BLASTER_MASTER_DISCARD_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as CostInteractionData | undefined;
         const cost = getSelectedHandCard(state.core, playerId, value);
         if (!data || !isSourceCardValid(state.core, data, playerId) || !cost) return { state, events: [] };
@@ -610,9 +610,9 @@ export function registerMunchkinMagesInteractionHandlers(): void {
             }),
             events: [],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(BLASTER_MASTER_TARGET_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(BLASTER_MASTER_TARGET_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as CostInteractionData & { costCardUid?: string };
         if (!data.costCardUid || !isSourceCardValid(state.core, data, playerId)) return { state, events: [] };
         const cost = state.core.players[playerId]?.hand.find(card => card.uid === data.costCardUid);
@@ -641,9 +641,9 @@ export function registerMunchkinMagesInteractionHandlers(): void {
                 }),
             ],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(HAPPY_ZAPPER_DISCARD_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(HAPPY_ZAPPER_DISCARD_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as CostInteractionData | undefined;
         const cost = getSelectedHandCard(state.core, playerId, value);
         if (!data || !isSourceCardValid(state.core, data, playerId) || !cost) return { state, events: [] };
@@ -665,10 +665,10 @@ export function registerMunchkinMagesInteractionHandlers(): void {
                 }),
             ],
         };
-    });
+    }, 'faction');
 
     const registerDrawCostHandler = (sourceId: string, sourceDefId: string, drawCount: number) => {
-        registerInteractionHandler(sourceId, (state, playerId, value, interactionData, random, timestamp) => ({
+        registerAbilityRuntimePrompt(sourceId, (state, playerId, value, interactionData, random, timestamp) => ({
             state,
             events: resolveDiscardCost(
                 state.core,
@@ -680,12 +680,12 @@ export function registerMunchkinMagesInteractionHandlers(): void {
                 timestamp,
                 random,
             ),
-        }));
+        }), 'faction');
     };
     registerDrawCostHandler(SCROLL_SHUFFLER_DISCARD_SOURCE_ID, SCROLL_SHUFFLER, 1);
     registerDrawCostHandler(SPEED_READING_DISCARD_SOURCE_ID, SPEED_READING, 3);
 
-    registerInteractionHandler(ZZZZZAP_DISCARD_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(ZZZZZAP_DISCARD_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as CostInteractionData | undefined;
         const cost = getSelectedHandCard(state.core, playerId, value);
         if (!data || !isSourceCardValid(state.core, data, playerId) || !cost) return { state, events: [] };
@@ -721,9 +721,9 @@ export function registerMunchkinMagesInteractionHandlers(): void {
             }),
             events: [],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(ZZZZZAP_TARGET_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(ZZZZZAP_TARGET_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as CostInteractionData & { costCardUid?: string };
         if (!data.costCardUid || !isSourceCardValid(state.core, data, playerId)) return { state, events: [] };
         const cost = state.core.players[playerId]?.hand.find(card => card.uid === data.costCardUid);
@@ -752,9 +752,9 @@ export function registerMunchkinMagesInteractionHandlers(): void {
                 }),
             ],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(WAND_WHIZ_DISCARD_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(WAND_WHIZ_DISCARD_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as CostInteractionData | undefined;
         const choice = value as HandCardChoice & { skip?: boolean } | undefined;
         if (choice?.skip) return { state, events: [] };
@@ -789,9 +789,9 @@ export function registerMunchkinMagesInteractionHandlers(): void {
             }),
             events: [],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(WAND_WHIZ_MODE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(WAND_WHIZ_MODE_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as CostInteractionData & { costCardUid?: string };
         const mode = (value as ExtraPlayModeChoice | undefined)?.mode;
         const cost = data.costCardUid
@@ -807,9 +807,9 @@ export function registerMunchkinMagesInteractionHandlers(): void {
                     : grantExtraAction(playerId, WAND_WHIZ, timestamp, { playTiming: 'banked' }),
             ],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(CHARM_TARGET_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(CHARM_TARGET_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as CostInteractionData | undefined;
         const choice = value as MonsterChoice | undefined;
         if (!data || !isSourceCardValid(state.core, data, playerId) || choice?.baseIndex === undefined || !choice.monsterUid) {
@@ -832,9 +832,9 @@ export function registerMunchkinMagesInteractionHandlers(): void {
                 timestamp,
             }],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(EMBIGGEN_TARGET_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(EMBIGGEN_TARGET_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as CostInteractionData | undefined;
         const choice = value as MinionChoice | undefined;
         if (!data || !isSourceCardValid(state.core, data, playerId) || choice?.baseIndex === undefined || !choice.minionUid) {
@@ -874,9 +874,9 @@ export function registerMunchkinMagesInteractionHandlers(): void {
             }),
             events: [],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(EMBIGGEN_DISCARD_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(EMBIGGEN_DISCARD_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as CostInteractionData & {
             costTargetMinionUid?: string;
             costTargetBaseIndex?: number;
@@ -901,9 +901,9 @@ export function registerMunchkinMagesInteractionHandlers(): void {
             }));
         }
         return { state, events };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(SOME_ENCHANTED_EVENING_DISCARD_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(SOME_ENCHANTED_EVENING_DISCARD_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as CostInteractionData | undefined;
         if (!data || !isSourceCardValid(state.core, data, playerId)) return { state, events: [] };
         const selected = getSelectedHandCards(state.core, playerId, value);
@@ -918,9 +918,9 @@ export function registerMunchkinMagesInteractionHandlers(): void {
             }));
         }
         return { state, events };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(PORTAL_TO_BEYOND_DISCARD_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(PORTAL_TO_BEYOND_DISCARD_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as CostInteractionData | undefined;
         const cost = getSelectedHandCard(state.core, playerId, value);
         if (!data || !isSourceCardValid(state.core, data, playerId) || !cost || data.sourceBaseIndex === undefined) {
@@ -933,9 +933,9 @@ export function registerMunchkinMagesInteractionHandlers(): void {
                 ...buildMonsterPlayEvents(state.core, playerId, [data.sourceBaseIndex], PORTAL_TO_BEYOND, timestamp),
             ],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(BASE_DIMENSION_DOORS_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
+    registerAbilityRuntimePrompt(BASE_DIMENSION_DOORS_SOURCE_ID, (state, playerId, value, interactionData, _random, timestamp) => {
         const data = interactionData as { sourceBaseIndex?: number; sourcePlayerId?: string } | undefined;
         if (!data || data.sourcePlayerId !== playerId || data.sourceBaseIndex === undefined) return { state, events: [] };
         if (state.core.bases[data.sourceBaseIndex]?.defId !== BASE_DIMENSION_DOORS) return { state, events: [] };
@@ -950,9 +950,9 @@ export function registerMunchkinMagesInteractionHandlers(): void {
                 grantExtraMinion(playerId, BASE_DIMENSION_DOORS, timestamp, data.sourceBaseIndex, { playTiming: 'banked' }),
             ],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(BASE_MAGES_TOWER_SOURCE_ID, (state, playerId, value, interactionData, random, timestamp) => {
+    registerAbilityRuntimePrompt(BASE_MAGES_TOWER_SOURCE_ID, (state, playerId, value, interactionData, random, timestamp) => {
         const data = interactionData as { sourceBaseIndex?: number; sourcePlayerId?: string } | undefined;
         const choice = value as { draw?: boolean } | undefined;
         if (!data || data.sourcePlayerId !== playerId || data.sourceBaseIndex === undefined || !choice?.draw) {
@@ -960,5 +960,5 @@ export function registerMunchkinMagesInteractionHandlers(): void {
         }
         if (state.core.bases[data.sourceBaseIndex]?.defId !== BASE_MAGES_TOWER) return { state, events: [] };
         return { state, events: buildStandardDrawEvents(state.core, playerId, 1, random, timestamp) };
-    });
+    }, 'faction');
 }

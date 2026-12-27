@@ -1,9 +1,9 @@
 import type { MatchState, PlayerId, RandomFn } from '../../../engine/types';
 import { createSimpleChoice, queueInteraction } from '../../../engine/systems/InteractionSystem';
 import type { PromptOption } from '../../../engine/systems/InteractionSystem';
-import { registerAbility } from '../domain/abilityRegistry';
+import { registerSimpleAbility } from '../domain/abilityRegistry';
 import type { AbilityContext, AbilityResult } from '../domain/abilityRegistry';
-import { registerInteractionHandler } from '../domain/abilityInteractionHandlers';
+import { registerAbilityRuntimePrompt } from '../domain/abilityRuntime';
 import { registerTrigger } from '../domain/ongoingEffects';
 import type { TriggerContext, TriggerResult } from '../domain/ongoingEffects';
 import {
@@ -76,7 +76,7 @@ function buildMinionOptions(
     return targets.map(({ minion, baseIndex }, index) => ({
         id: `minion-${index}`,
         label: minionLabel(minion, baseIndex, state),
-        value: { minionUid: minion.uid, baseIndex, defId: minion.defId },
+        value: { minionDefId: minion.defId, minionUid: minion.uid, baseIndex, defId: minion.defId },
         displayMode: 'card',
     }));
 }
@@ -92,7 +92,8 @@ function buildBaseOptions(
         .map(({ base, baseIndex }) => ({
             id: `base-${baseIndex}`,
             label: getBaseDef(base.defId)?.name ?? `基地 ${baseIndex + 1}`,
-            value: valueFor(baseIndex),
+            displayMode: 'card' as const,
+            value: { ...valueFor(baseIndex), baseDefId: base.defId },
         }));
 }
 
@@ -150,6 +151,7 @@ function buildTemporaryControlEvents(
             sourcePlayerId: playerId,
             sourceKind,
             effectType: 'control',
+            now: timestamp,
             respectActionProtection: sourceKind === 'action',
             mode: 'apply',
             buildEvents: ({ minion, baseIndex }) => [
@@ -747,39 +749,39 @@ function handleHangInThere(
 }
 
 export function registerKittyCatsAbilities(): void {
-    registerAbility('kitty_cats_mr_grumpers', 'onPlay', kittyCatsMrGrumpers);
-    registerAbility('kitty_cats_muffin', 'onPlay', kittyCatsMuffin);
-    registerAbility('kitty_cats_muffin_pod', 'onPlay', kittyCatsMuffinPod);
-    registerAbility('kitty_cats_whiskers', 'talent', kittyCatsWhiskers);
-    registerAbility('kitty_cats_whiskers_pod', 'talent', kittyCatsWhiskersPod);
-    registerAbility('kitty_cats_queen_fluffy', 'talent', kittyCatsQueenFluffy);
-    registerAbility('kitty_cats_cat_fight', 'onPlay', kittyCatsCatFight);
-    registerAbility('kitty_cats_cats_paw', 'onPlay', kittyCatsCatsPaw);
-    registerAbility('kitty_cats_invisible_bicycle', 'onPlay', kittyCatsInvisibleBicycle);
-    registerAbility('kitty_cats_nine_lives', 'onPlay', kittyCatsNineLives);
-    registerAbility('kitty_cats_nine_lives_pod', 'onPlay', kittyCatsNineLivesPod);
-    registerAbility('kitty_cats_can_has_cheeseburger', 'special', kittyCatsCanHasCheeseburger);
-    registerAbility('kitty_cats_can_has_cheeseburger_pod', 'special', kittyCatsCanHasCheeseburgerPod);
+    registerSimpleAbility('kitty_cats_mr_grumpers', 'onPlay', kittyCatsMrGrumpers);
+    registerSimpleAbility('kitty_cats_muffin', 'onPlay', kittyCatsMuffin);
+    registerSimpleAbility('kitty_cats_muffin_pod', 'onPlay', kittyCatsMuffinPod);
+    registerSimpleAbility('kitty_cats_whiskers', 'talent', kittyCatsWhiskers);
+    registerSimpleAbility('kitty_cats_whiskers_pod', 'talent', kittyCatsWhiskersPod);
+    registerSimpleAbility('kitty_cats_queen_fluffy', 'talent', kittyCatsQueenFluffy);
+    registerSimpleAbility('kitty_cats_cat_fight', 'onPlay', kittyCatsCatFight);
+    registerSimpleAbility('kitty_cats_cats_paw', 'onPlay', kittyCatsCatsPaw);
+    registerSimpleAbility('kitty_cats_invisible_bicycle', 'onPlay', kittyCatsInvisibleBicycle);
+    registerSimpleAbility('kitty_cats_nine_lives', 'onPlay', kittyCatsNineLives);
+    registerSimpleAbility('kitty_cats_nine_lives_pod', 'onPlay', kittyCatsNineLivesPod);
+    registerSimpleAbility('kitty_cats_can_has_cheeseburger', 'special', kittyCatsCanHasCheeseburger);
+    registerSimpleAbility('kitty_cats_can_has_cheeseburger_pod', 'special', kittyCatsCanHasCheeseburgerPod);
     registerTrigger('kitty_cats_hang_in_there', 'onMinionDestroyed', kittyCatsHangInThereOnDestroyed, {
         phase: 'replacement',
         perInstance: true,
         canTrigger: canTriggerKittyCatsHangInThereOnDestroyed,
     });
 
-    registerInteractionHandler('kitty_cats_mr_grumpers', (state, playerId, value, data, random, timestamp) =>
-        handleTempPower(state, playerId, value, data, random, timestamp, -2, 'kitty_cats_mr_grumpers'));
-    registerInteractionHandler('kitty_cats_whiskers', handleWhiskersDestroy);
-    registerInteractionHandler('kitty_cats_whiskers_pod', handleWhiskersPodDestroy);
-    registerInteractionHandler('kitty_cats_muffin', handleTemporaryControl('kitty_cats_muffin'));
-    registerInteractionHandler('kitty_cats_muffin_pod', handleTemporaryControl('kitty_cats_muffin_pod'));
-    registerInteractionHandler('kitty_cats_queen_fluffy', handleTemporaryControl('kitty_cats_queen_fluffy'));
-    registerInteractionHandler('kitty_cats_cats_paw', handleTemporaryControl('kitty_cats_cats_paw'));
-    registerInteractionHandler('kitty_cats_can_has_cheeseburger', handleTemporaryControl('kitty_cats_can_has_cheeseburger'));
-    registerInteractionHandler('kitty_cats_can_has_cheeseburger_pod', handleTemporaryControl('kitty_cats_can_has_cheeseburger_pod'));
-    registerInteractionHandler('kitty_cats_cat_fight', handleCatFight);
-    registerInteractionHandler('kitty_cats_nine_lives', handleNineLivesDestroy);
-    registerInteractionHandler('kitty_cats_nine_lives_pod', handleNineLivesPodDestroy);
-    registerInteractionHandler('kitty_cats_invisible_bicycle_minions', handleInvisibleBicycleMinions);
-    registerInteractionHandler('kitty_cats_invisible_bicycle_base', handleInvisibleBicycleBase);
-    registerInteractionHandler('kitty_cats_hang_in_there', handleHangInThere);
+    registerAbilityRuntimePrompt('kitty_cats_mr_grumpers', (state, playerId, value, data, random, timestamp) =>
+        handleTempPower(state, playerId, value, data, random, timestamp, -2, 'kitty_cats_mr_grumpers'), 'faction');
+    registerAbilityRuntimePrompt('kitty_cats_whiskers', handleWhiskersDestroy, 'faction');
+    registerAbilityRuntimePrompt('kitty_cats_whiskers_pod', handleWhiskersPodDestroy, 'faction');
+    registerAbilityRuntimePrompt('kitty_cats_muffin', handleTemporaryControl('kitty_cats_muffin'), 'faction');
+    registerAbilityRuntimePrompt('kitty_cats_muffin_pod', handleTemporaryControl('kitty_cats_muffin_pod'), 'faction');
+    registerAbilityRuntimePrompt('kitty_cats_queen_fluffy', handleTemporaryControl('kitty_cats_queen_fluffy'), 'faction');
+    registerAbilityRuntimePrompt('kitty_cats_cats_paw', handleTemporaryControl('kitty_cats_cats_paw'), 'faction');
+    registerAbilityRuntimePrompt('kitty_cats_can_has_cheeseburger', handleTemporaryControl('kitty_cats_can_has_cheeseburger'), 'faction');
+    registerAbilityRuntimePrompt('kitty_cats_can_has_cheeseburger_pod', handleTemporaryControl('kitty_cats_can_has_cheeseburger_pod'), 'faction');
+    registerAbilityRuntimePrompt('kitty_cats_cat_fight', handleCatFight, 'faction');
+    registerAbilityRuntimePrompt('kitty_cats_nine_lives', handleNineLivesDestroy, 'faction');
+    registerAbilityRuntimePrompt('kitty_cats_nine_lives_pod', handleNineLivesPodDestroy, 'faction');
+    registerAbilityRuntimePrompt('kitty_cats_invisible_bicycle_minions', handleInvisibleBicycleMinions, 'faction');
+    registerAbilityRuntimePrompt('kitty_cats_invisible_bicycle_base', handleInvisibleBicycleBase, 'faction');
+    registerAbilityRuntimePrompt('kitty_cats_hang_in_there', handleHangInThere, 'faction');
 }

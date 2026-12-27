@@ -8,10 +8,11 @@ import React, { useEffect, useRef } from 'react';
 import { motion, useAnimate } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import type { GridConfig } from '../../../core/ui/board-layout.types';
-import type { SummonerWarsCore, CellCoord, PlayerId } from '../domain/types';
+import type { BoardUnit, BoardStructure, SummonerWarsCore, CellCoord, PlayerId } from '../domain/types';
 import { BOARD_ROWS, BOARD_COLS } from '../config/board';
 import { CardSprite } from './CardSprite';
-import { getUnitSpriteConfig, getStructureSpriteConfig } from './spriteHelpers';
+import { getSpriteAtlasSource } from './cardAtlas';
+import { getUnitSpriteConfig, getStructureSpriteConfig, type SpriteConfig } from './spriteHelpers';
 import type { DyingEntity } from './useGameEvents';
 import type { AnnihilateModeState } from './StatusBanners';
 import { AbilityReadyIndicator } from './AbilityReadyIndicator';
@@ -149,17 +150,12 @@ interface BoardGridProps {
 // ============================================================================
 
 function useViewCoords(shouldFlipView: boolean) {
-  const toViewCoord = (coord: CellCoord): CellCoord => (
+  const toViewCoord = React.useCallback((coord: CellCoord): CellCoord => (
     shouldFlipView
       ? { row: BOARD_ROWS - 1 - coord.row, col: BOARD_COLS - 1 - coord.col }
       : coord
-  );
-  const fromViewCoord = (coord: CellCoord): CellCoord => (
-    shouldFlipView
-      ? { row: BOARD_ROWS - 1 - coord.row, col: BOARD_COLS - 1 - coord.col }
-      : coord
-  );
-  return { toViewCoord, fromViewCoord };
+  ), [shouldFlipView]);
+  return { toViewCoord, fromViewCoord: toViewCoord };
 }
 
 // ============================================================================
@@ -402,7 +398,6 @@ const CardLayer: React.FC<{
         if (isDestroying) return null;
 
         const viewCoord = toViewCoord({ row, col });
-        const pos = getCellPosition(viewCoord.row, viewCoord.col, currentGrid);
         const cellKey = `card-${row}-${col}`;
 
         const dyingEntity = props.dyingEntities?.find(entity => entity.position.row === row && entity.position.col === col);
@@ -413,12 +408,8 @@ const CardLayer: React.FC<{
               key={`unit-${cell.unit.instanceId}`}
               row={row} col={col}
               unit={cell.unit}
-              pos={pos}
               viewCoord={viewCoord}
-              core={core}
-              myPlayerId={myPlayerId}
               toViewCoord={toViewCoord}
-              currentGrid={currentGrid}
               props={props}
               onCellClick={onCellClick}
             />
@@ -431,9 +422,7 @@ const CardLayer: React.FC<{
               key={`structure-${row}-${col}`}
               row={row} col={col}
               structure={cell.structure}
-              pos={pos}
               viewCoord={viewCoord}
-              myPlayerId={myPlayerId}
               props={props}
               onCellClick={onCellClick}
             />
@@ -445,7 +434,7 @@ const CardLayer: React.FC<{
             <DyingEntityCell
               key={cellKey}
               entity={dyingEntity}
-              pos={pos}
+              pos={getCellPosition(viewCoord.row, viewCoord.col, currentGrid)}
               isMine={dyingEntity.owner === myPlayerId}
             />
           );
@@ -486,67 +475,96 @@ const DyingEntityCell: React.FC<{
 // 单位格子
 // ============================================================================
 
-const UnitCell: React.FC<{
-  row: number; col: number;
-  unit: import('../domain/types').BoardUnit;
-  pos: { left: number; top: number; width: number; height: number };
+interface CardCellProps {
+  row: number;
+  col: number;
   viewCoord: CellCoord;
-  core: SummonerWarsCore;
-  myPlayerId: string;
-  toViewCoord: (c: CellCoord) => CellCoord;
-  currentGrid: GridConfig;
   props: BoardGridProps;
-  onCellClick: (row: number, col: number) => void;
-}> = ({
-  row,
-  col,
-  unit,
-  pos,
-  viewCoord,
-  core,
-  myPlayerId,
-  toViewCoord,
-  currentGrid,
-  props,
-  onCellClick,
-}) => {
-  const shouldAnimateEntry = props.enableEntryAnimations ?? false;
+  onCellClick: BoardGridProps['onCellClick'];
+}
+
+// 格子外层每次都读取可变伤害缓冲和当前手势，显示层只接收本格的变化。
+function useCardView<T extends BoardUnit | BoardStructure>(
+  { row, col, viewCoord, props, onCellClick }: CardCellProps,
+  entity: T,
+  inspectKey: string,
+  onMagnify: (entity: T) => void,
+  { atlasId, frameIndex }: SpriteConfig,
+) {
+  const { currentGrid, myPlayerId, showLifeTotals, enableEntryAnimations } = props;
+  const { row: viewRow, col: viewCol } = viewCoord;
+  const pos = React.useMemo(() => getCellPosition(viewRow, viewCol, currentGrid), [viewRow, viewCol, currentGrid]);
+  const onInspect = React.useCallback((_key: string, payload: T) => onMagnify(payload), [onMagnify]);
+  const { showDesktopInspectButton, getTouchInspectProps, shouldBlockInspectClick } =
+    useTouchInspectGesture<string, T>({ enabled: true, onInspect });
+  const handlers = React.useMemo(() => ({
+    ...getTouchInspectProps(inspectKey, entity),
+    onClick: () => {
+      if (!shouldBlockInspectClick(inspectKey)) onCellClick(viewRow, viewCol);
+    },
+  }), [getTouchInspectProps, inspectKey, entity, shouldBlockInspectClick, onCellClick, viewRow, viewCol]);
+
+  return {
+    row, col, pos, myPlayerId, handlers, showLifeTotals,
+    shouldAnimateEntry: enableEntryAnimations ?? false,
+    showDesktopMagnifyButton: showDesktopInspectButton,
+    damage: props.damageBuffer?.get(getCellKey(row, col), entity.damage) ?? entity.damage,
+    cardHighlight: getCardTargetHighlight(row, col, props),
+    atlasId, frameIndex,
+    // Board 在 effect 中注册或切换图集，ID 不变时也要刷新先挂载的卡图。
+    atlasSource: getSpriteAtlasSource(atlasId),
+  };
+}
+
+type CardViewProps = ReturnType<typeof useCardView>;
+type UnitCellProps = CardCellProps & {
+  unit: BoardUnit;
+  toViewCoord: (c: CellCoord) => CellCoord;
+};
+
+function UnitCell(cell: UnitCellProps) {
+  const { unit, row, col, toViewCoord, props } = cell;
+  const view = useCardView(cell, unit, `unit-${unit.instanceId}`, props.onMagnifyUnit, getUnitSpriteConfig(unit));
+  const { attackAnimState, reducedCombatEffects, onAttackHit, onAttackReturn } = props;
+  const isAttacker = attackAnimState?.attacker.row === row && attackAnimState.attacker.col === col;
+  return (
+    <UnitView
+      {...view}
+      unit={unit}
+      core={props.core}
+      currentGrid={props.currentGrid}
+      toViewCoord={toViewCoord}
+      actionable={props.actionableUnitPositions.some(p => p.row === row && p.col === col)}
+      abilityReady={props.abilityReadyPositions.some(p => p.row === row && p.col === col)}
+      attack={isAttacker ? { target: attackAnimState.target, reducedCombatEffects, onAttackHit, onAttackReturn } : null}
+      onMagnifyUnit={props.onMagnifyUnit}
+      onMagnifySpriteConfig={props.onMagnifySpriteConfig}
+    />
+  );
+}
+
+type UnitViewProps = CardViewProps & Pick<UnitCellProps, 'unit' | 'toViewCoord'>
+  & Pick<BoardGridProps, 'core' | 'currentGrid' | 'onMagnifyUnit' | 'onMagnifySpriteConfig'> & {
+    actionable: boolean;
+    abilityReady: boolean;
+    attack: (Pick<BoardGridProps, 'reducedCombatEffects' | 'onAttackHit' | 'onAttackReturn'> & { target: CellCoord }) | null;
+  };
+
+const UnitView = React.memo(function UnitView({
+  row, col, unit, pos, core, myPlayerId, toViewCoord, currentGrid,
+  shouldAnimateEntry, damage, cardHighlight, actionable, abilityReady, attack,
+  showLifeTotals, showDesktopMagnifyButton, handlers, atlasId, frameIndex, onMagnifyUnit, onMagnifySpriteConfig,
+}: UnitViewProps) {
   const { t, i18n } = useTranslation('game-summonerwars');
-  const spriteConfig = getUnitSpriteConfig(unit);
   const isMyUnit = unit.owner === myPlayerId;
-  const unitInspectKey = `unit-${unit.instanceId}`;
-  // 视觉伤害：攻击动画期間优先读缓冲值，避免血条在动画 impact 前就变化
-  const damage = props.damageBuffer
-    ? props.damageBuffer.get(`${row}-${col}`, unit.damage)
-    : unit.damage;
   const life = getEffectiveLife(unit, core);
   const isUnitSelected = core.selectedUnit?.row === row && core.selectedUnit?.col === col;
   const damageRatio = damage / life;
-  // 卡牌目标高亮（除灭/心灵操控/攻击等模式下让卡牌本体发光）
-  const cardHighlight = getCardTargetHighlight(row, col, props);
-
-  // Buff 图标点击：展示附加的牌
-  // Buff 图标点击：统一通过 spriteConfig 展示来源卡牌大图
   const handleBuffClick = React.useCallback((buff: BuffInstance) => {
-    if (buff.spriteConfig) {
-      props.onMagnifySpriteConfig?.(buff.spriteConfig);
-    }
-  }, [props]);
-  const {
-    showDesktopInspectButton: showDesktopMagnifyButton,
-    getTouchInspectProps: getTouchInspectProps,
-    shouldBlockInspectClick,
-  } = useTouchInspectGesture<string, import('../domain/types').BoardUnit>({
-    enabled: true,
-    onInspect: (_key, payload) => {
-      props.onMagnifyUnit(payload);
-    },
-  });
-  const touchInspectProps = getTouchInspectProps(unitInspectKey, unit);
+    if (buff.spriteConfig) onMagnifySpriteConfig?.(buff.spriteConfig);
+  }, [onMagnifySpriteConfig]);
 
-  const isAttacker = props.attackAnimState
-    && props.attackAnimState.attacker.row === row
-    && props.attackAnimState.attacker.col === col;
+  const isAttacker = attack !== null;
 
   // 命令式 lunge 动画（useAnimate）
   const [scope, animate] = useAnimate<HTMLDivElement>();
@@ -554,8 +572,8 @@ const UnitCell: React.FC<{
 
   let lungeXPct = 0;
   let lungeYPct = 0;
-  if (isAttacker && props.attackAnimState) {
-    const tgtView = toViewCoord(props.attackAnimState.target);
+  if (attack) {
+    const tgtView = toViewCoord(attack.target);
     const tgtPos = getCellPosition(tgtView.row, tgtView.col, currentGrid);
     const dx = (tgtPos.left + tgtPos.width / 2) - (pos.left + pos.width / 2);
     const dy = (tgtPos.top + tgtPos.height / 2) - (pos.top + pos.height / 2);
@@ -564,13 +582,13 @@ const UnitCell: React.FC<{
   }
 
   useEffect(() => {
-    if (!isAttacker || animatingRef.current) return;
+    if (!attack || animatingRef.current) return;
     animatingRef.current = true;
 
     const run = async () => {
       try {
-        if (props.reducedCombatEffects) {
-          props.onAttackHit();
+        if (attack.reducedCombatEffects) {
+          attack.onAttackHit();
           await new Promise(r => window.setTimeout(r, 120));
           return;
         }
@@ -581,7 +599,7 @@ const UnitCell: React.FC<{
         }, { duration: 0.16, ease: [0.2, 0, 0.3, 1] });
 
         // 命中：触发伤害特效
-        props.onAttackHit();
+        attack.onAttackHit();
 
         // 短暂停留让命中感更强
         await new Promise(r => setTimeout(r, 80));
@@ -592,7 +610,7 @@ const UnitCell: React.FC<{
         }, { duration: 0.16, ease: [0, 0, 0.2, 1] });
       } finally {
         animatingRef.current = false;
-        props.onAttackReturn();
+        attack.onAttackReturn();
       }
     };
     run();
@@ -616,20 +634,13 @@ const UnitCell: React.FC<{
       data-unit-name={unit.card.name}
       data-unit-life={life}
       data-unit-damage={unit.damage}
-      {...touchInspectProps}
-      onPointerDown={(event) => {
-        touchInspectProps.onPointerDown(event);
-      }}
+      {...handlers}
       style={{
         left: `${pos.left}%`,
         top: `${pos.top}%`,
         width: `${pos.width}%`,
         height: `${pos.height}%`,
         zIndex: isAttacker ? BOARD_GRID_Z.attacker : undefined,
-      }}
-      onClick={() => {
-        if (shouldBlockInspectClick(unitInspectKey)) return;
-        onCellClick(viewCoord.row, viewCoord.col);
       }}
       initial={shouldAnimateEntry ? { opacity: 0, scale: 1.1 } : false}
       animate={{ opacity: 1, scale: 1 }}
@@ -649,20 +660,20 @@ const UnitCell: React.FC<{
             ? 'ring-2 ring-amber-400 shadow-[0_15px_30px_rgba(0,0,0,0.6),0_0_12px_rgba(251,191,36,0.6)]'
             : cardHighlight
               ? cardHighlight
-              : isMyUnit && props.actionableUnitPositions.some(p => p.row === row && p.col === col)
+              : isMyUnit && actionable
                 ? 'ring-2 ring-green-400 shadow-[0_10px_20px_rgba(0,0,0,0.4),0_0_10px_rgba(74,222,128,0.5)]'
                 : 'hover:ring-1 hover:ring-white/40 shadow-[0_4px_12px_rgba(0,0,0,0.5),0_12px_24px_rgba(0,0,0,0.4)] hover:shadow-[0_8px_24px_rgba(0,0,0,0.6),0_20px_40px_rgba(0,0,0,0.5)]'
           } ${getBuffGlowStyle(unit, core.players[unit.owner]?.activeEvents ?? [], core)}`}
           style={LIFE_BADGE_CONTAINER_STYLE}
         >
           {/* 技能准备就绪指示器（青色波纹） */}
-          {isMyUnit && props.abilityReadyPositions.some(p => p.row === row && p.col === col) && !isUnitSelected && (
+          {isMyUnit && abilityReady && !isUnitSelected && (
             <AbilityReadyIndicator />
           )}
 
           <CardSprite
-            atlasId={spriteConfig.atlasId}
-            frameIndex={spriteConfig.frameIndex}
+            atlasId={atlasId}
+            frameIndex={frameIndex}
             className="rounded"
           />
           {/* 伤害红色遮罩 - 统一从底部向上长（对手卡旋转后自动变为从顶部向下） */}
@@ -679,9 +690,9 @@ const UnitCell: React.FC<{
           {/* 悬停显示生命值 - 保持正向可读 */}
           <div
             data-testid={`sw-unit-life-${row}-${col}`}
-            data-life-visible={props.showLifeTotals ? 'true' : 'false'}
+            data-life-visible={showLifeTotals ? 'true' : 'false'}
             className={`absolute inset-0 flex items-center justify-center transition-opacity pointer-events-none ${
-              props.showLifeTotals ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+              showLifeTotals ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
             } ${!isMyUnit ? 'rotate-180' : ''}`}
             style={{ zIndex: BOARD_GRID_Z.overlay }}
           >
@@ -725,7 +736,7 @@ const UnitCell: React.FC<{
         {/* 放大镜按钮 - 保持正向可读 */}
         {showDesktopMagnifyButton && (
           <button
-            onClick={(e) => { e.stopPropagation(); props.onMagnifyUnit(unit); }}
+            onClick={(e) => { e.stopPropagation(); onMagnifyUnit(unit); }}
             className={`absolute flex items-center justify-center bg-black/60 hover:bg-amber-500/80 text-white rounded-full opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-[opacity,background-color] duration-200 shadow-lg border border-white/20 ${!isMyUnit ? 'rotate-180' : ''}`}
             style={{ ...MAGNIFY_BUTTON_STYLE, zIndex: BOARD_GRID_Z.magnifyButton }}
           >
@@ -765,52 +776,36 @@ const UnitCell: React.FC<{
       </div>
     </motion.div>
   );
-};
+});
 
 // ============================================================================
 // 建筑格子
 // ============================================================================
 
-const StructureCell: React.FC<{
-  row: number; col: number;
-  structure: import('../domain/types').BoardStructure;
-  pos: { left: number; top: number; width: number; height: number };
-  viewCoord: CellCoord;
-  myPlayerId: string;
-  props: BoardGridProps;
-  onCellClick: (row: number, col: number) => void;
-}> = ({
-  row,
-  col,
-  structure,
-  pos,
-  viewCoord,
-  myPlayerId,
-  props,
-  onCellClick,
-}) => {
-  const spriteConfig = getStructureSpriteConfig(structure);
+function StructureCell(cell: CardCellProps & { structure: BoardStructure }) {
+  const { structure, row, col, props } = cell;
+  const view = useCardView(cell, structure, `structure-${row}-${col}-${structure.cardId}`,
+    props.onMagnifyStructure, getStructureSpriteConfig(structure));
+  return (
+    <StructureView
+      {...view}
+      structure={structure}
+      life={getEffectiveStructureLife(props.core, structure)}
+      onMagnifyStructure={props.onMagnifyStructure}
+    />
+  );
+}
+
+type StructureViewProps = CardViewProps & Pick<BoardGridProps, 'onMagnifyStructure'> & {
+  structure: BoardStructure;
+  life: number;
+};
+
+const StructureView = React.memo(function StructureView({
+  row, col, structure, pos, myPlayerId, life, damage, cardHighlight,
+  shouldAnimateEntry, showLifeTotals, showDesktopMagnifyButton, handlers, atlasId, frameIndex, onMagnifyStructure,
+}: StructureViewProps) {
   const isMyStructure = structure.owner === myPlayerId;
-  const shouldAnimateEntry = props.enableEntryAnimations ?? false;
-  const structureInspectKey = `structure-${row}-${col}-${structure.cardId}`;
-  // 视觉伤害：攻击动画期间优先读缓冲值
-  const damage = props.damageBuffer
-    ? props.damageBuffer.get(`${row}-${col}`, structure.damage)
-    : structure.damage;
-  const life = getEffectiveStructureLife(props.core, structure);
-  // 卡牌目标高亮（冰川位移/攻击等模式下让建筑本体发光）
-  const cardHighlight = getCardTargetHighlight(row, col, props);
-  const {
-    showDesktopInspectButton: showDesktopMagnifyButton,
-    getTouchInspectProps: getTouchInspectProps,
-    shouldBlockInspectClick,
-  } = useTouchInspectGesture<string, import('../domain/types').BoardStructure>({
-    enabled: true,
-    onInspect: (_key, payload) => {
-      props.onMagnifyStructure(payload);
-    },
-  });
-  const touchInspectProps = getTouchInspectProps(structureInspectKey, structure);
 
   return (
     <motion.div
@@ -824,8 +819,7 @@ const StructureCell: React.FC<{
       data-structure-life={life}
       data-structure-damage={structure.damage}
       data-structure-gate={structure.card.isGate ? 'true' : 'false'}
-      {...touchInspectProps}
-      onPointerDown={touchInspectProps.onPointerDown}
+      {...handlers}
       style={{
         left: `${pos.left}%`,
         top: `${pos.top}%`,
@@ -835,10 +829,6 @@ const StructureCell: React.FC<{
       initial={shouldAnimateEntry ? { opacity: 0 } : false}
       animate={{ opacity: 1 }}
       transition={{ opacity: { duration: shouldAnimateEntry ? 0.15 : 0 } }}
-      onClick={() => {
-        if (shouldBlockInspectClick(structureInspectKey)) return;
-        onCellClick(viewCoord.row, viewCoord.col);
-      }}
     >
       <motion.div
         className={`relative w-[85%] group ${!isMyStructure ? 'rotate-180' : ''}`}
@@ -854,8 +844,8 @@ const StructureCell: React.FC<{
           style={LIFE_BADGE_CONTAINER_STYLE}
         >
           <CardSprite
-            atlasId={spriteConfig.atlasId}
-            frameIndex={spriteConfig.frameIndex}
+            atlasId={atlasId}
+            frameIndex={frameIndex}
             className="rounded"
           />
           {/* 伤害红色遮罩 - 统一从底部向上长（对手建筑旋转后自动变为从顶部向下） */}
@@ -875,9 +865,9 @@ const StructureCell: React.FC<{
           {/* 悬停显示生命值 - 保持正向可读 */}
           <div
             data-testid={`sw-structure-life-${row}-${col}`}
-            data-life-visible={props.showLifeTotals ? 'true' : 'false'}
+            data-life-visible={showLifeTotals ? 'true' : 'false'}
             className={`absolute inset-0 flex items-center justify-center transition-opacity pointer-events-none ${
-              props.showLifeTotals ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+              showLifeTotals ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
             } ${!isMyStructure ? 'rotate-180' : ''}`}
             style={{ zIndex: BOARD_GRID_Z.overlay }}
           >
@@ -892,7 +882,7 @@ const StructureCell: React.FC<{
         {/* 放大镜按钮 - 保持正向可读 */}
         {showDesktopMagnifyButton && (
           <button
-            onClick={(e) => { e.stopPropagation(); props.onMagnifyStructure(structure); }}
+            onClick={(e) => { e.stopPropagation(); onMagnifyStructure(structure); }}
             className={`absolute flex items-center justify-center bg-black/60 hover:bg-amber-500/80 text-white rounded-full opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-[opacity,background-color] duration-200 shadow-lg border border-white/20 ${!isMyStructure ? 'rotate-180' : ''}`}
             style={{ ...MAGNIFY_BUTTON_STYLE, zIndex: BOARD_GRID_Z.magnifyButton }}
           >
@@ -904,7 +894,7 @@ const StructureCell: React.FC<{
       </motion.div>
     </motion.div>
   );
-};
+});
 
 // ============================================================================
 // 主组件
@@ -920,13 +910,14 @@ export const BoardGrid: React.FC<BoardGridProps> = (props) => {
   } = props;
   const { toViewCoord, fromViewCoord } = useViewCoords(shouldFlipView);
 
-  const handleGridCellClick = React.useCallback((row: number, col: number) => {
-    onCellClick(row, col);
+  // 点击使用最新已提交的选择模式；攻击命中和回弹仍由启动动画时的闭包处理。
+  const clickRef = useRef(onCellClick);
+  React.useLayoutEffect(() => {
+    clickRef.current = onCellClick;
   }, [onCellClick]);
-
   const handleCardCellClick = React.useCallback((row: number, col: number) => {
-    onCellClick(row, col);
-  }, [onCellClick]);
+    clickRef.current(row, col);
+  }, []);
 
   const [enableEntryAnimations, setEnableEntryAnimations] = React.useState(false);
   React.useEffect(() => {
@@ -940,7 +931,7 @@ export const BoardGrid: React.FC<BoardGridProps> = (props) => {
         core={core}
         fromViewCoord={fromViewCoord}
         props={props}
-        onCellClick={handleGridCellClick}
+        onCellClick={onCellClick}
       />
       <CardLayer
         core={core}

@@ -1,7 +1,10 @@
+import { buildExternalFeedbackScope } from '../../../../../src/lib/feedback/feedbackOrigin.mjs';
+
 /** 在已有 Web 容器内连接 Mongo，避免查询进程与 mongod 共用数据库容器的内存上限。 */
 export function buildMongoNodeProgram(body) {
     return `
 const { MongoClient, ObjectId } = require('mongoose').mongo;
+${buildExternalFeedbackScope.toString()}
 async function writeChunk(chunk) {
   if (!process.stdout.write(chunk)) await new Promise(resolve => process.stdout.once('drain', resolve));
 }

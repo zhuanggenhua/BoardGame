@@ -20493,6 +20493,15 @@
         }
       }
     },
+    "zh-CN/smashup/base/compressed/diy_konoha_bases": {
+      "variants": {
+        "webp": {
+          "sha256": "9c6d84ab3a222c8a9679c3dd10194374ff0294148164787482177e263c4bf05f",
+          "bytes": 385992,
+          "mime": "image/webp"
+        }
+      }
+    },
     "zh-CN/smashup/base/compressed/excellent_movies_teens_bases": {
       "variants": {
         "webp": {
@@ -20718,6 +20727,42 @@
         }
       }
     },
+    "zh-CN/smashup/base/diy_clowns_bases": {
+      "variants": {
+        "png": {
+          "sha256": "fce66e379485e0a3dd6d21468c40218677a13bdd697d7c37e356506e80b732b8",
+          "bytes": 2871712,
+          "mime": "image/png"
+        }
+      }
+    },
+    "zh-CN/smashup/base/diy_killers_bases": {
+      "variants": {
+        "png": {
+          "sha256": "d7425df575c029fa85c4bdf2727c5c709dc672435a8cba8a19fac82d429a176e",
+          "bytes": 2862123,
+          "mime": "image/png"
+        }
+      }
+    },
+    "zh-CN/smashup/base/half_the_battle_bases": {
+      "variants": {
+        "png": {
+          "sha256": "b2ebf074e8c1a0855ebe80a36a4f52462f0563879c39d1a8b02f4461d91c14fb",
+          "bytes": 10812801,
+          "mime": "image/png"
+        }
+      }
+    },
+    "zh-CN/smashup/base/international_incident_bases": {
+      "variants": {
+        "png": {
+          "sha256": "8d695587adfc6fbcc64eb845d3f70d4a2cc3135b0b53f1f9a7b9e5ee4ad9b24e",
+          "bytes": 30275972,
+          "mime": "image/png"
+        }
+      }
+    },
     "zh-CN/smashup/base/munchkin_clerics_bases": {
       "variants": {
         "png": {
@@ -20786,6 +20831,15 @@
         "png": {
           "sha256": "a9ebde6cbb2249c46e8a24b39f7eb3e6d41e1a9139a185d23dfe33f363fbbf18",
           "bytes": 5304036,
+          "mime": "image/png"
+        }
+      }
+    },
+    "zh-CN/smashup/base/polynesian_voyagers/atlas": {
+      "variants": {
+        "png": {
+          "sha256": "253dda49b347392e8657fdb2cda21a7b6ea4cfa667421e44b821d38756c6e0be",
+          "bytes": 4793419,
           "mime": "image/png"
         }
       }
@@ -21002,6 +21056,15 @@
         "webp": {
           "sha256": "21d750563dc60f8db69f4c50da5b387df0c4ad723d7c4259a1abf0dc5b641c73",
           "bytes": 4870398,
+          "mime": "image/webp"
+        }
+      }
+    },
+    "zh-CN/smashup/cards/compressed/diy_konoha_cards": {
+      "variants": {
+        "webp": {
+          "sha256": "cc876eeeec411cbedeba00597cf61b51cf52b0b2e433ecd401a3f02bca41f6bf",
+          "bytes": 2614462,
           "mime": "image/webp"
         }
       }
@@ -21456,12 +21519,39 @@
         }
       }
     },
+    "zh-CN/smashup/cards/culture_shock/atlas": {
+      "variants": {
+        "png": {
+          "sha256": "5ca8838ed9c57f1a53c2c864837e56d2279ece101e1fe39e74be74828b61f08e",
+          "bytes": 42094823,
+          "mime": "image/png"
+        }
+      }
+    },
     "zh-CN/smashup/cards/culture_shock/compressed/atlas": {
       "variants": {
         "webp": {
           "sha256": "d01093a8789e0f49a97071afe6ea8992308bc54ce679993191066612c6d97c7a",
           "bytes": 1110284,
           "mime": "image/webp"
+        }
+      }
+    },
+    "zh-CN/smashup/cards/diy_clowns": {
+      "variants": {
+        "png": {
+          "sha256": "1a5a08ea1b67781e17c6e14c21db6dd2c946cf297faacd77778a5fd6a9e947b3",
+          "bytes": 23916659,
+          "mime": "image/png"
+        }
+      }
+    },
+    "zh-CN/smashup/cards/diy_killers": {
+      "variants": {
+        "png": {
+          "sha256": "8dc9089f8230d725ed7f44a25074ba3c8ee65e3d5df5891af64dcd26283e3186",
+          "bytes": 26436318,
+          "mime": "image/png"
         }
       }
     },
@@ -21534,6 +21624,51 @@
           "sha256": "48a9f818b78f0792722be0c6357fc4639d6bcc67b9df49809f67a31afb0ee89f",
           "bytes": 26364,
           "mime": "image/webp"
+        }
+      }
+    },
+    "zh-CN/smashup/cards/half_the_battle_cosmos": {
+      "variants": {
+        "png": {
+          "sha256": "585e59539514f2ba180c0e05e5c277e453ec0d5cc713835301bb756852248ec8",
+          "bytes": 24294207,
+          "mime": "image/png"
+        }
+      }
+    },
+    "zh-CN/smashup/cards/half_the_battle_geckos": {
+      "variants": {
+        "png": {
+          "sha256": "59e0eb702c9e4ef3501280c3b013ab16a81c84529a565e0e04b6b14653834f36",
+          "bytes": 22800669,
+          "mime": "image/png"
+        }
+      }
+    },
+    "zh-CN/smashup/cards/half_the_battle_gerald": {
+      "variants": {
+        "png": {
+          "sha256": "5674b78fa3b27177ec97d93a6d1450a260618966d56fd4e9c25b5bbf31d53ec9",
+          "bytes": 22101189,
+          "mime": "image/png"
+        }
+      }
+    },
+    "zh-CN/smashup/cards/half_the_battle_pearl_images": {
+      "variants": {
+        "png": {
+          "sha256": "8a25cc8893363c33797c08f12d352c490aa336438ba5ca4bfefc77a6d0e96fde",
+          "bytes": 17679181,
+          "mime": "image/png"
+        }
+      }
+    },
+    "zh-CN/smashup/cards/international_incident": {
+      "variants": {
+        "png": {
+          "sha256": "a04e696d6d3ab50a4fa5bdbc31c58c7385657e73ccbc36a3a7fde6ba44d3ca55",
+          "bytes": 37758563,
+          "mime": "image/png"
         }
       }
     },

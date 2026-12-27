@@ -1,6 +1,7 @@
 import type { CardDef, BaseCardDef, MinionCardDef, ActionCardDef, FusionCardDef, TitanCardDef } from '../domain/types';
 import {
     isSmashUpDiyFaction,
+    isSmashUpFactionHidden,
     isSmashUpFactionImplementationInProgress,
     SMASHUP_ATLAS_IDS,
     SMASHUP_FACTION_IDS,
@@ -112,6 +113,7 @@ import { EXCELLENT_MOVIES_TEENS_BASES, EXCELLENT_MOVIES_TEENS_CARDS } from './fa
 import { ACTION_HEROES_POD_CARDS } from './factions/action_heroes_pod';
 import { DIY_KILLERS_BASES, DIY_KILLERS_CARDS } from './factions/diy_killers';
 import { DIY_CLOWNS_BASES, DIY_CLOWNS_CARDS } from './factions/diy_clowns';
+import { DIY_KONOHA_BASES, DIY_KONOHA_CARDS } from './factions/diy_konoha';
 import { HALF_THE_BATTLE_BASES, HALF_THE_BATTLE_CARDS } from './factions/half_the_battle';
 import { DRAGONS_CARDS } from './factions/dragons';
 import { DRAGONS_POD_CARDS } from './factions/dragons_pod';
@@ -323,6 +325,7 @@ registerCards(EXCELLENT_MOVIES_TEENS_CARDS);
 registerCards(ACTION_HEROES_POD_CARDS);
 registerCards(DIY_KILLERS_CARDS);
 registerCards(DIY_CLOWNS_CARDS);
+registerCards(DIY_KONOHA_CARDS);
 registerCards(HALF_THE_BATTLE_CARDS);
 registerCards(DRAGONS_CARDS);
 registerCards(DRAGONS_POD_CARDS);
@@ -1450,6 +1453,7 @@ registerBases(WHAT_WERE_WE_THINKING_BASES);
 registerBases(EXCELLENT_MOVIES_TEENS_BASES);
 registerBases(DIY_KILLERS_BASES);
 registerBases(DIY_CLOWNS_BASES);
+registerBases(DIY_KONOHA_BASES);
 registerBases(HALF_THE_BATTLE_BASES);
 registerBases(ANANSI_TALES_BASES);
 registerBases(GRIMMS_FAIRY_TALES_BASES);
@@ -1965,6 +1969,7 @@ export function isBasePodVariantSelected(
     selectedFactions: Iterable<string>,
 ): boolean {
     if (!base) return false;
+    if (isSmashUpFactionHidden(base.faction)) return false;
     const selectedSet = selectedFactions instanceof Set ? selectedFactions : new Set(selectedFactions);
     return getBasePodFactionIds(base).some(factionId => selectedSet.has(factionId));
 }
@@ -1995,6 +2000,7 @@ function isBaseAvailableForBasePool(
     options: BasePoolAvailabilityOptions = {},
 ): boolean {
     if (!base) return false;
+    if (isSmashUpFactionHidden(base.faction)) return false;
     const includeInProgress = options.includeInProgress ?? true;
     if (isSmashUpDiyFaction(base.faction) && !enabledExpansions.includes('diy')) {
         return false;
@@ -2087,6 +2093,7 @@ const BASE_EXPANSION_GROUPS: readonly (readonly BaseCardDef[])[] = [
     EXCELLENT_MOVIES_TEENS_BASES,
     DIY_KILLERS_BASES,
     DIY_CLOWNS_BASES,
+    DIY_KONOHA_BASES,
     HALF_THE_BATTLE_BASES,
     ANANSI_TALES_BASES,
     GRIMMS_FAIRY_TALES_BASES,

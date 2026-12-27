@@ -38,6 +38,21 @@ function renderScreen(options?: {
 }
 
 describe('山屋惊魂终局操作', () => {
+    it('切换结算人物后显示对应档案，且没有提交重开', () => {
+        const onClick = vi.fn();
+        renderScreen({ rematch: { label: '再来一局', onClick } });
+        fireEvent.click(screen.getByTestId('betrayal-endgame-ending-continue'));
+        const roster = screen.getByRole('navigation', { name: '探索者' });
+        const original = screen.getByTestId('betrayal-final-explorer');
+        const next = roster.querySelector<HTMLButtonElement>('button[aria-pressed="false"]');
+        expect(next).toBeTruthy();
+        fireEvent.click(next!);
+        expect(next!.getAttribute('aria-pressed')).toBe('true');
+        expect(screen.getByTestId('betrayal-final-explorer')).not.toBe(original);
+        expect(roster.querySelectorAll('[aria-pressed="true"]')).toHaveLength(1);
+        expect(onClick).not.toHaveBeenCalled();
+    });
+
     it('同一结局的胜负标题以当前座位为准，旁观者看到胜方', () => {
         const core = playMummyScenarioToTraitorVictory();
         const winner = core.endgameResult!.winners[0];

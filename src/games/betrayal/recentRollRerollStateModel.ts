@@ -36,7 +36,7 @@ import {
     cloneUponReflectionRuntimeState,
     removeMagicCameraFromExplorer,
 } from './hauntRuntimeSetupModel';
-import { resolveHumanAcknowledgementPlayerIds } from './acknowledgementReadModel';
+import { resolveActorAcknowledgementPlayerIds } from './acknowledgementReadModel';
 import { cloneMonsterTurnRuntimeState } from './monsterActionReadModel';
 import { removeBloodFromStoneStoneCherubs } from './monsterReadModel';
 import { isCrimsonJackHaunt, isDustHaunt, isHelpingHandsHaunt } from './hauntScenarioReadModel';
@@ -318,7 +318,7 @@ function applyEventRecentRollRerollState(
                     : undefined;
                 core.pendingEventRollResolution = {
                     ...pendingEventRoll,
-                    requiredPlayerIds: resolveHumanAcknowledgementPlayerIds(core, pendingEventRoll.playerId),
+                    requiredPlayerIds: resolveActorAcknowledgementPlayerIds(core, pendingEventRoll.playerId),
                     acknowledgedPlayerIds: [],
                     effect: nextPendingEventChoice ? cloneUseEffect(nextPendingEventChoice.effect) : finalEffect,
                     nextPendingEventChoice,
@@ -363,7 +363,7 @@ function applyEventRecentRollRerollState(
         core.recentRoll = nextRoll;
         core.pendingEventRollResolution = {
             ...pendingEventRoll,
-            requiredPlayerIds: resolveHumanAcknowledgementPlayerIds(core, pendingEventRoll.playerId),
+            requiredPlayerIds: resolveActorAcknowledgementPlayerIds(core, pendingEventRoll.playerId),
             acknowledgedPlayerIds: [],
             effect: cloneUseEffect(nextEffect),
             nextPendingEventChoice,

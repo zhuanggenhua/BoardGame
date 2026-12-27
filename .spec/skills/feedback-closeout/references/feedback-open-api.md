@@ -15,16 +15,19 @@
 
 ## 接口
 
+- 能力：`GET /admin-api/feedback/scope-capabilities`，公开分诊要求 `platformOnly=1` 和 `publicPlayerFeedback=1`。
+- 平台真人：`GET /admin-api/feedback?externalPublic=false&reporterType=user&status=open`，详情使用 `GET /admin-api/feedback/:id?externalPublic=false`。
+- 本人编辑：`PATCH /admin-api/feedback/:id/content`，登录提交者传入 `{"content":"补充后的正文"}`。
 - 列表：`GET /admin-api/feedback?status=<status>&page=<n>&limit=<n>`
 - 改状态：`PATCH /admin-api/feedback/:id/status`
 
 ### 认证要求
 
 - `GET /admin-api/feedback`
-  - 当前源码允许匿名查询，但匿名只能读取 SYSTEM 安全摘要；不能据此认为能读取全部玩家反馈或拥有回写权限。线上行为必须以目标环境实际响应核实。
+  - 平台真人反馈正文、内嵌截图和处理结果公开。匿名只能查看系统反馈安全摘要。
 - `PATCH /admin-api/feedback/:id/status`
-  - 必须携带 `Authorization: Bearer <token>`。
-  - 当前项目脚本统一使用 `BOARDGAME_FEEDBACK_TOKEN` 或 `--token` 传入。
+  - 平台真人反馈免登录，可传 status、closedReason、resolvedMethod。系统反馈仍需原管理权限。
+  - 需要凭证时使用 `BOARDGAME_FEEDBACK_TOKEN` 或 `--token` 传入。
   - 如果线上返回 `401 缺少登录凭证`，说明问题是“没有正式写凭证”，不是接口不存在。
   - `closed` 时应同时提交 `closedReason`（关闭理由）。
   - `resolved` 时应同时提交 `resolvedMethod`（解决方式）。

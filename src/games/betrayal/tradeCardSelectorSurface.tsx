@@ -67,15 +67,16 @@ export function BetrayalTradeCardSelectorSurface({
       <div className="mb-1 flex h-[18px] items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#d9c68f]">
         <Handshake size={11} strokeWidth={2.2} aria-hidden="true" />
         <span>{label}</span>
+        <span aria-live="polite">{selectedCardIds.length} / {cards.length}</span>
       </div>
-      <div className="flex flex-wrap items-end gap-2 pb-2 pt-1">
+      <div className="house-trade-cards flex items-end gap-2 pb-2 pt-1">
         {cards.map((card, index) => (
           <BetrayalInventoryCardSurface
             key={`${cardTestIdPrefix}-${card.id}-${index}`}
             item={card}
             layout="compact"
             testId={`${cardTestIdPrefix}-${card.id}`}
-            compactDenseNoFront={card.kind === "omen"}
+            compactDenseNoFront={false}
             selected={selectedCardIds.includes(card.id)}
             showTurnStatus={false}
             tradeStatus={resolveTradeStatus(card)}

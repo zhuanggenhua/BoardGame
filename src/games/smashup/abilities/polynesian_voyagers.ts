@@ -1,8 +1,8 @@
 import type { MatchState, PlayerId } from '../../../engine/types';
 import { createSimpleChoice, queueInteraction, type PromptOption } from '../../../engine/systems/InteractionSystem';
-import { registerAbility } from '../domain/abilityRegistry';
+import { registerSimpleAbility } from '../domain/abilityRegistry';
 import type { AbilityContext, AbilityResult } from '../domain/abilityRegistry';
-import { registerInteractionHandler } from '../domain/abilityInteractionHandlers';
+import { registerAbilityRuntimePrompt } from '../domain/abilityRuntime';
 import {
     createAbilityRuntimeSimpleChoice,
     createPromptProgram,
@@ -664,19 +664,19 @@ function islandPeakTurnStart(ctx: BaseAbilityContext): BaseAbilityResult {
 }
 
 export function registerPolynesianVoyagersAbilities(): void {
-    registerAbility('polynesian_voyagers_growth_of_the_tribes', 'onPlay', growthOfTheTribes);
-    registerAbility('polynesian_voyagers_knowledge_of_the_tribes', 'onPlay', knowledgeOfTheTribes);
-    registerAbility('polynesian_voyagers_wayfinder', 'talent', ctx => moveSelfToEmptyBaseAndCounter(ctx, 'polynesian_voyagers_wayfinder'));
-    registerAbility('polynesian_voyagers_maui', 'onPlay', mauiOnPlay);
-    registerAbility('polynesian_voyagers_maui', 'talent', mauiTalent);
-    registerAbility('polynesian_voyagers_ocean_tattoo', 'onPlay', oceanTattooOnPlay);
-    registerAbility('polynesian_voyagers_ocean_tattoo', 'talent', oceanTattooTalent);
-    registerAbility('polynesian_voyagers_tattoo_artist', 'onPlay', tattooArtist);
-    registerAbility('polynesian_voyagers_unity_of_the_tribes', 'onPlay', unityOfTheTribes);
-    registerAbility('polynesian_voyagers_volcanic_uprising', 'onPlay', volcanicUprising);
-    registerAbility('polynesian_voyagers_shark_tattoo', 'onPlay', sharkTattooOnPlay);
-    registerAbility('polynesian_voyagers_sun_tattoo', 'onPlay', sunTattooOnPlay);
-    registerAbility('polynesian_voyagers_sun_tattoo', 'special', sunTattooOnPlay);
+    registerSimpleAbility('polynesian_voyagers_growth_of_the_tribes', 'onPlay', growthOfTheTribes);
+    registerSimpleAbility('polynesian_voyagers_knowledge_of_the_tribes', 'onPlay', knowledgeOfTheTribes);
+    registerSimpleAbility('polynesian_voyagers_wayfinder', 'talent', ctx => moveSelfToEmptyBaseAndCounter(ctx, 'polynesian_voyagers_wayfinder'));
+    registerSimpleAbility('polynesian_voyagers_maui', 'onPlay', mauiOnPlay);
+    registerSimpleAbility('polynesian_voyagers_maui', 'talent', mauiTalent);
+    registerSimpleAbility('polynesian_voyagers_ocean_tattoo', 'onPlay', oceanTattooOnPlay);
+    registerSimpleAbility('polynesian_voyagers_ocean_tattoo', 'talent', oceanTattooTalent);
+    registerSimpleAbility('polynesian_voyagers_tattoo_artist', 'onPlay', tattooArtist);
+    registerSimpleAbility('polynesian_voyagers_unity_of_the_tribes', 'onPlay', unityOfTheTribes);
+    registerSimpleAbility('polynesian_voyagers_volcanic_uprising', 'onPlay', volcanicUprising);
+    registerSimpleAbility('polynesian_voyagers_shark_tattoo', 'onPlay', sharkTattooOnPlay);
+    registerSimpleAbility('polynesian_voyagers_sun_tattoo', 'onPlay', sunTattooOnPlay);
+    registerSimpleAbility('polynesian_voyagers_sun_tattoo', 'special', sunTattooOnPlay);
 
     registerTrigger('polynesian_voyagers_shark_tattoo', 'onTurnStart', sharkTattooTurnStart, {
         perInstance: true,
@@ -686,11 +686,11 @@ export function registerPolynesianVoyagersAbilities(): void {
     registerBaseAbility('base_island_chain', 'afterScoring', islandChainAfterScoring);
     registerBaseAbility('base_island_peak', 'onTurnStart', islandPeakTurnStart);
 
-    registerInteractionHandler('polynesian_voyagers_growth_of_the_tribes', growthHandler);
-    registerInteractionHandler('polynesian_voyagers_wayfinder', wayfinderHandler);
-    registerInteractionHandler('polynesian_voyagers_maui', mauiHandler);
-    registerInteractionHandler('polynesian_voyagers_ocean_tattoo', oceanTattooHandler);
-    registerInteractionHandler('polynesian_voyagers_tattoo_artist', tattooArtistHandler);
-    registerInteractionHandler('polynesian_voyagers_volcanic_uprising', volcanicUprisingHandler);
-    registerInteractionHandler('polynesian_voyagers_sun_tattoo', sunTattooHandler);
+    registerAbilityRuntimePrompt('polynesian_voyagers_growth_of_the_tribes', growthHandler, 'faction');
+    registerAbilityRuntimePrompt('polynesian_voyagers_wayfinder', wayfinderHandler, 'faction');
+    registerAbilityRuntimePrompt('polynesian_voyagers_maui', mauiHandler, 'faction');
+    registerAbilityRuntimePrompt('polynesian_voyagers_ocean_tattoo', oceanTattooHandler, 'faction');
+    registerAbilityRuntimePrompt('polynesian_voyagers_tattoo_artist', tattooArtistHandler, 'faction');
+    registerAbilityRuntimePrompt('polynesian_voyagers_volcanic_uprising', volcanicUprisingHandler, 'faction');
+    registerAbilityRuntimePrompt('polynesian_voyagers_sun_tattoo', sunTattooHandler, 'faction');
 }

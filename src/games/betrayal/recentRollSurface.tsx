@@ -441,6 +441,14 @@ export function RecentRollPanel({
           : "rounded-[12px] border border-[rgba(211,179,109,0.24)] bg-[rgba(9,10,8,0.72)] shadow-[0_8px_22px_rgba(0,0,0,0.28)]"
       }`}
     >
+      {roll.attack && !showEventDamageDiceStage && !denseResult && !mobileSideBySide ? (
+        <div className="manor-score" aria-live="polite">
+          <div data-winner={visibleRollTotal>roll.attack.defenderRoll}><span>{t("study.attack")}</span><b>{isRollStillRolling ? "–" : visibleRollTotal}</b></div>
+          <em>{!isRollStillRolling && visibleRollTotal === roll.attack.defenderRoll ? t("study.tie") :
+            <>{t("study.gap")} <strong>{isRollStillRolling ? "–" : Math.abs(visibleRollTotal-roll.attack.defenderRoll)}</strong></>}</em>
+          <div data-winner={visibleRollTotal<roll.attack.defenderRoll}><span>{t("study.defense")}</span><b>{isRollStillRolling ? "–" : roll.attack.defenderRoll}</b></div>
+        </div>
+      ) : null}
       {showResultCopy ? (
         <div className="min-w-0">
         {actorLabel ? (
@@ -550,7 +558,7 @@ export function RecentRollPanel({
         ) : null}
         {showBreakdown && attackComparisonText ? (
           <div
-            data-testid="betrayal-recent-roll-attack-comparison"
+            data-extra-defense={(roll.attack?.defenderDefenseExtraDice ?? 0) > 0 || undefined} data-testid="betrayal-recent-roll-attack-comparison"
             className="mt-1 truncate text-[11px] font-semibold text-[#cdb783]"
           >
             {attackComparisonText}
@@ -649,6 +657,7 @@ export function RecentRollPanel({
     <div
       data-testid="betrayal-recent-roll-panel"
       data-tutorial-id="betrayal-recent-roll-panel"
+      data-vignette={roll.attack ? "attack" : roll.roomEndTurn ? "check" : undefined}
       data-roll-panel-style={openTable ? "open-table-transparent" : "boxed"}
       data-visible-dice-source={
         showEventDamageDiceStage ? "event-rolled-damage" : "recent-roll"
@@ -779,7 +788,9 @@ export function StandardRecentRollOverlay({
           data-testid={backdropTestId}
           data-backdrop-dismiss={canDismissByBackdrop ? "enabled" : "disabled"}
           data-render-layer="viewport-portal"
-          className="pointer-events-auto fixed inset-0 flex items-center justify-center bg-[rgba(3,7,6,0.74)] px-3 py-2"
+          className={"pointer-events-auto fixed inset-0 flex items-center px-3 py-2 " + (roll.attack || roll.roomEndTurn
+            ? "justify-start bg-[linear-gradient(90deg,rgba(3,7,6,.94),rgba(3,7,6,.05))]"
+            : "justify-center bg-[rgba(3,7,6,0.74)]")}
           style={{ zIndex: UI_Z_INDEX.overlayRaised + 160 }}
           onClick={canDismissByBackdrop ? onDismiss : undefined}
         >
@@ -818,9 +829,12 @@ export function StandardRecentRollOverlay({
   const overlay = (
     <div
       data-testid={backdropTestId}
+      data-manor-roll={roll.attack ? "attack" : roll.roomEndTurn ? "check" : undefined}
       data-backdrop-dismiss={canDismissByBackdrop ? "enabled" : "disabled"}
       data-render-layer="board-stage"
-      className={`pointer-events-auto absolute inset-0 ${zIndexClass} flex items-center justify-center bg-[rgba(3,7,6,0.74)] px-4 py-12`}
+      className={`pointer-events-auto absolute inset-0 ${zIndexClass} flex items-center px-4 py-12 ${roll.attack || roll.roomEndTurn
+        ? "justify-start pl-[3%] bg-[linear-gradient(90deg,rgba(3,7,6,.94)_0%,rgba(3,7,6,.87)_30%,rgba(3,7,6,.08)_52%)]"
+        : "justify-center bg-[rgba(3,7,6,0.74)]"}`}
       onClick={canDismissByBackdrop ? onDismiss : undefined}
     >
       <div
@@ -829,6 +843,10 @@ export function StandardRecentRollOverlay({
         className="pointer-events-auto flex w-[min(680px,calc(100%-32px))] flex-col items-center gap-3"
         onClick={(event) => event.stopPropagation()}
       >
+        {(roll.attack || roll.roomEndTurn) && <header className="manor-roll-heading">
+          <span>{actorLabel || roll.sourceTitle}</span>
+          <h2>{roll.attack ? t(resultReadable ? 'study.duel' : 'study.rollHint') : roll.roomEndTurn?.kind === 'speedCheckFallToBasement' ? t('study.speedGate') : roll.rollLabel ?? roll.sourceTitle}</h2>
+        </header>}
         <RecentRollPanel
           roll={roll}
           className="h-[380px] min-h-[332px] w-[min(640px,100%)] shrink-0"

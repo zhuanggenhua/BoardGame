@@ -603,7 +603,7 @@ function attachedActionToCard(attached: MinionOnBase['attachedActions'][number])
     return {
         uid: attached.uid,
         defId: attached.defId,
-        type: 'action',
+        type: getCardDef(attached.defId)?.type ?? 'action',
         owner: attached.ownerId,
         ...(attached.provenance ? { provenance: attached.provenance } : {}),
     };
@@ -678,6 +678,14 @@ function placeAttachedActionLeavingPlay(
     };
 }
 
+// 限时力量属于本次在场的随从。回手后重打会复用卡牌 UID，但不能再扣上一次的加力。
+function afterMinionExit(bases: SmashUpCore['bases'], modifiers: SmashUpCore['timedPowerModifiers']) {
+    if (!modifiers) return { bases };
+    const remaining = modifiers.filter(({ minionUid }) =>
+        bases.some(base => base.minions.some(minion => minion.uid === minionUid)));
+    return { bases, timedPowerModifiers: remaining.length ? remaining : undefined };
+}
+
 export function reduceBaseClearedEvent(state: SmashUpCore, event: BaseClearedEvent): SmashUpCore {
     const { baseIndex } = event.payload;
     const scoredBase = state.bases[baseIndex];
@@ -695,7 +703,7 @@ export function reduceBaseClearedEvent(state: SmashUpCore, event: BaseClearedEve
             const returned: CardInstance = {
                 uid: bc.uid,
                 defId: bc.defId,
-                type: (getCardDef(bc.defId)?.type === 'minion' ? 'minion' : 'action') as any,
+                type: getCardDef(bc.defId)?.type ?? 'action',
                 owner: bc.trueOwnerId,
             };
             newPlayers = {
@@ -712,7 +720,7 @@ export function reduceBaseClearedEvent(state: SmashUpCore, event: BaseClearedEve
             const returnedCard: CardInstance = {
                 uid: ongoing.uid,
                 defId: ongoing.defId,
-                type: 'action',
+                type: getCardDef(ongoing.defId)?.type ?? 'action',
                 owner: ongoing.ownerId,
                 ...(ongoing.provenance ? { provenance: ongoing.provenance } : {}),
             };
@@ -739,7 +747,7 @@ export function reduceBaseClearedEvent(state: SmashUpCore, event: BaseClearedEve
         const returnedCard: CardInstance = {
             uid: m.uid,
             defId: m.defId,
-            type: 'minion',
+            type: getCardDef(m.defId)?.type ?? 'minion',
             owner: m.owner,
         };
         newPlayers = {
@@ -796,7 +804,7 @@ export function reduceBaseClearedEvent(state: SmashUpCore, event: BaseClearedEve
     return {
         ...state,
         players: newPlayers,
-        bases: newBases,
+        ...afterMinionExit(newBases, state.timedPowerModifiers),
         titans: newTitans,
         baseDiscard: newBaseDiscard,
         monsterDiscard: clearedMonsterDefIds.length > 0
@@ -1189,7 +1197,7 @@ export function reduceTurnStartedEvent(
 ): SmashUpCore {
     const { playerId, turnNumber } = event.payload as { playerId: PlayerId; turnNumber: number };
     const expiredTimedPowerModifiers = (state.timedPowerModifiers ?? []).filter(
-        modifier => turnNumber >= modifier.expiresOnTurnNumber
+        modifier => !modifier.expiresAtTurnEnd && turnNumber >= modifier.expiresOnTurnNumber
             && (modifier.expiresOnPlayerId === undefined || modifier.expiresOnPlayerId === playerId),
     );
     const timedPowerReverts = new Map<string, number>();
@@ -1355,7 +1363,7 @@ export function reduceTurnStartedEvent(
         })(),
         timedPowerModifiers: (() => {
             const remaining = (state.timedPowerModifiers ?? []).filter(
-                modifier => turnNumber < modifier.expiresOnTurnNumber
+                modifier => modifier.expiresAtTurnEnd || turnNumber < modifier.expiresOnTurnNumber
                     || (modifier.expiresOnPlayerId !== undefined && modifier.expiresOnPlayerId !== playerId),
             );
             return remaining.length ? remaining : undefined;
@@ -1431,6 +1439,13 @@ export function reduceTurnEndedEvent(
         completedExtraTurn,
     } = event.payload;
     const remainingSleepMarked = state.sleepMarkedPlayers?.filter(pid => pid !== playerId);
+    const endReverts = new Map<string, number>();
+    const remainingTimedPower = state.timedPowerModifiers?.filter(modifier => {
+        if (!modifier.expiresAtTurnEnd || modifier.expiresOnTurnNumber > state.turnNumber
+            || (modifier.expiresOnPlayerId !== undefined && modifier.expiresOnPlayerId !== playerId)) return true;
+        endReverts.set(modifier.minionUid, (endReverts.get(modifier.minionUid) ?? 0) + modifier.amount);
+        return false;
+    });
     const remainingBorrowedActions = state.borrowedActions?.filter(loan => loan.borrowerId !== playerId || loan.turnNumber !== state.turnNumber);
     let pendingExtraTurns = state.pendingExtraTurns;
     let activeExtraTurn = completedExtraTurn ? undefined : state.activeExtraTurn;
@@ -1457,7 +1472,8 @@ export function reduceTurnEndedEvent(
         ...base,
         minions: base.minions.flatMap((minion) => {
             const metadata = minion.metadata as Record<string, unknown> | undefined;
-            let current = minion;
+            const revert = endReverts.get(minion.uid);
+            let current = revert ? { ...minion, powerModifier: minion.powerModifier - revert } : minion;
             const temporaryControlPlayerId = metadata?.temporaryControlPlayerId ?? metadata?.mermaidsTemporaryControlPlayerId;
             const temporaryControlTurn = metadata?.temporaryControlTurn ?? metadata?.mermaidsTemporaryControlTurn;
             const originalController = metadata?.temporaryControlOriginalController ?? metadata?.mermaidsTemporaryControlOriginalController;
@@ -1481,6 +1497,10 @@ export function reduceTurnEndedEvent(
                         mermaidsTemporaryControlOriginalController: undefined,
                     },
                 };
+            }
+            if (current.metadata?.grantedAbilityTurn !== undefined && current.metadata.grantedAbilityTurn === state.turnNumber) {
+                const { grantedAbility: _ability, grantedAbilityTurn: _turn, ...remaining } = current.metadata;
+                current = { ...current, metadata: Object.keys(remaining).length ? remaining : undefined };
             }
             const currentMetadata = current.metadata as Record<string, unknown> | undefined;
             const expiringGalWomanActions = current.attachedActions.filter(action =>
@@ -1507,7 +1527,7 @@ export function reduceTurnEndedEvent(
             const returnedCard: CardInstance = {
                 uid: current.uid,
                 defId: current.defId,
-                type: 'minion',
+                type: getCardDef(current.defId)?.type ?? 'minion',
                 owner: playerId,
             };
             updatedPlayers = {
@@ -1566,7 +1586,7 @@ export function reduceTurnEndedEvent(
         pendingExtraTurns: pendingExtraTurns?.length ? pendingExtraTurns : undefined,
         activeExtraTurn,
         players: updatedPlayers,
-        bases: restoredBases,
+        ...afterMinionExit(restoredBases, remainingTimedPower),
         sleepMarkedPlayers: remainingSleepMarked?.length ? remainingSleepMarked : undefined,
         titanOngoingSuppressedUntilTurnEnd: undefined,
         activeDuel: undefined,
@@ -1652,7 +1672,8 @@ export function reduceMinionMetadataUpdatedEvent(
         ...base,
         minions: base.minions.map(minion => {
             if (minion.uid !== minionUid) return minion;
-            return { ...minion, metadata: { ...(minion.metadata ?? {}), ...metadataUpdate } };
+            return { ...minion, ...(event.payload.readyGrantedTalent ? { talentUsed: false } : {}),
+                metadata: { ...(minion.metadata ?? {}), ...metadataUpdate } };
         }),
     });
 
@@ -1758,7 +1779,7 @@ export function reducePermanentPowerAddedEvent(
     state: SmashUpCore,
     event: PermanentPowerAddedEvent,
 ): SmashUpCore {
-    const { minionUid, amount, reason, expiresOnTurnNumber, expiresOnPlayerId } = event.payload;
+    const { minionUid, amount, reason, expiresOnTurnNumber, expiresOnPlayerId, expiresAtTurnEnd } = event.payload;
     let decreased: { baseIndex: number; playerId: PlayerId } | undefined;
     const newBases = state.bases.map((base, baseIndex) => ({
         ...base,
@@ -1785,6 +1806,7 @@ export function reducePermanentPowerAddedEvent(
                 amount,
                 expiresOnTurnNumber,
                 ...(expiresOnPlayerId !== undefined ? { expiresOnPlayerId } : {}),
+                ...(expiresAtTurnEnd ? { expiresAtTurnEnd: true } : {}),
                 reason,
             },
         ]
@@ -2248,7 +2270,7 @@ export function reduceActionPlayedEvent(
     const movedCard: CardInstance | undefined = card ?? (buriedLookup ? {
         uid: buriedLookup.buried.uid,
         defId: buriedLookup.buried.defId,
-        type: (getCardDef(buriedLookup.buried.defId)?.type === 'minion' ? 'minion' : 'action') as any,
+        type: getCardDef(buriedLookup.buried.defId)?.type ?? 'action',
         owner: buriedLookup.buried.trueOwnerId,
     } : undefined);
     const resolvedOwnerId = ownerId ?? movedCard?.owner ?? playerId;
@@ -2730,7 +2752,7 @@ export function reduceMinionDestroyedEvent(
     const destroyedCard: CardInstance = {
         uid: minionUid,
         defId: minionDefId,
-        type: 'minion',
+        type: getCardDef(minionDefId)?.type ?? 'minion',
         owner: ownerId,
     };
     newPlayers = shouldRedirectToDeckBottom
@@ -2768,7 +2790,7 @@ export function reduceMinionDestroyedEvent(
     };
     return {
         ...state,
-        bases: newBases,
+        ...afterMinionExit(newBases, state.timedPowerModifiers),
         players: newPlayers,
         turnDestroyedMinions: updatedDestroyList,
         destroyedMinionByPlayersThisTurn,
@@ -2854,8 +2876,8 @@ export function reduceMinionReturnedEvent(
     const returnedCard: CardInstance = {
         uid: minionUid,
         defId: minionDefId,
-        type: 'minion',
-        owner: toPlayerId,
+        type: getCardDef(minionDefId)?.type ?? 'minion',
+        owner: minion.owner,
     };
     newPlayers = {
         ...newPlayers,
@@ -2880,7 +2902,7 @@ export function reduceMinionReturnedEvent(
 
     return {
         ...state,
-        bases: newBases,
+        ...afterMinionExit(newBases, state.timedPowerModifiers),
         players: newPlayers,
     };
 }
@@ -2902,7 +2924,7 @@ export function reduceBuriedCardReturnedToHandEvent(
     const returned: CardInstance = {
         uid: buried.uid,
         defId: buried.defId,
-        type: (getCardDef(buried.defId)?.type === 'minion' ? 'minion' : 'action') as CardType,
+        type: getCardDef(buried.defId)?.type ?? 'action',
         owner: buried.trueOwnerId,
     };
 
@@ -3007,7 +3029,7 @@ export function reduceCardBuriedEvent(
     return {
         ...state,
         players: updatedPlayers,
-        bases: newBases,
+        ...afterMinionExit(newBases, state.timedPowerModifiers),
     };
 }
 
@@ -3076,14 +3098,14 @@ export function reduceCardTransferredEvent(
             found = {
                 uid: detached.removedMinion.uid,
                 defId: detached.removedMinion.defId,
-                type: 'minion',
+                type: getCardDef(detached.removedMinion.defId)?.type ?? 'minion',
                 owner: detached.removedMinion.owner,
             };
         } else if (detached.removedOngoing) {
             found = {
                 uid: detached.removedOngoing.uid,
                 defId: detached.removedOngoing.defId,
-                type: 'action',
+                type: getCardDef(detached.removedOngoing.defId)?.type ?? 'action',
                 owner: detached.removedOngoing.ownerId,
                 ...(detached.removedOngoing.provenance ? { provenance: detached.removedOngoing.provenance } : {}),
             };
@@ -3091,7 +3113,7 @@ export function reduceCardTransferredEvent(
             found = {
                 uid: detached.removedAttachedAction.uid,
                 defId: detached.removedAttachedAction.defId,
-                type: 'action',
+                type: getCardDef(detached.removedAttachedAction.defId)?.type ?? 'action',
                 owner: detached.removedAttachedAction.ownerId,
                 ...(detached.removedAttachedAction.provenance ? { provenance: detached.removedAttachedAction.provenance } : {}),
             };
@@ -3163,7 +3185,7 @@ export function reduceCardTransferredEvent(
 
     return {
         ...state,
-        bases: newBases,
+        ...afterMinionExit(newBases, state.timedPowerModifiers),
         players: updatedPlayers,
         ...(resolving ? { resolvingActions: state.resolvingActions?.filter(entry => entry !== resolving) } : {}),
     };
@@ -3227,7 +3249,7 @@ export function reduceOngoingDetachedEvent(
     const detachedOwner = playersAfterStoredCleanup[ownerId];
     if (!detachedOwner) return { ...state, bases: newBases };
     const provenance = detachedAttachedAction?.provenance ?? detachedOngoing?.provenance;
-    const detachedCard: CardInstance = { uid: cardUid, defId, type: 'action', owner: ownerId, ...(provenance ? { provenance } : {}) };
+    const detachedCard: CardInstance = { uid: cardUid, defId, type: getCardDef(defId)?.type ?? 'action', owner: ownerId, ...(provenance ? { provenance } : {}) };
     if (detachedAttachedAction && isHalfTheBattleGalWomanTemporaryAction(detachedAttachedAction)) {
         return {
             ...state,
@@ -3833,7 +3855,7 @@ export function reduceActionCounteredEvent(
                     {
                         uid: cardUid,
                         defId,
-                        type: 'action',
+                        type: getCardDef(defId)?.type ?? 'action',
                         owner: ownerId,
                     } as CardInstance,
                 ],
@@ -4354,14 +4376,14 @@ export function reduceCardToDeckTopEvent(
             found = {
                 uid: detached.removedMinion.uid,
                 defId: detached.removedMinion.defId,
-                type: 'minion',
+                type: getCardDef(detached.removedMinion.defId)?.type ?? 'minion',
                 owner: detached.removedMinion.owner,
             };
         } else if (detached.removedOngoing) {
             found = {
                 uid: detached.removedOngoing.uid,
                 defId: detached.removedOngoing.defId,
-                type: 'action',
+                type: getCardDef(detached.removedOngoing.defId)?.type ?? 'action',
                 owner: detached.removedOngoing.ownerId,
                 ...(detached.removedOngoing.provenance ? { provenance: detached.removedOngoing.provenance } : {}),
             };
@@ -4369,7 +4391,7 @@ export function reduceCardToDeckTopEvent(
             found = {
                 uid: detached.removedAttachedAction.uid,
                 defId: detached.removedAttachedAction.defId,
-                type: 'action',
+                type: getCardDef(detached.removedAttachedAction.defId)?.type ?? 'action',
                 owner: detached.removedAttachedAction.ownerId,
                 ...(detached.removedAttachedAction.provenance ? { provenance: detached.removedAttachedAction.provenance } : {}),
             };
@@ -4421,7 +4443,7 @@ export function reduceCardToDeckTopEvent(
 
     return {
         ...state,
-        bases: detached.bases,
+        ...afterMinionExit(detached.bases, state.timedPowerModifiers),
         players: updatedPlayers,
         ...(resolving ? { resolvingActions: state.resolvingActions?.filter(entry => entry !== resolving) } : {}),
     };
@@ -4462,14 +4484,14 @@ export function reduceCardToDeckBottomEvent(
             found = {
                 uid: detached.removedMinion.uid,
                 defId: detached.removedMinion.defId,
-                type: 'minion',
+                type: getCardDef(detached.removedMinion.defId)?.type ?? 'minion',
                 owner: detached.removedMinion.owner,
             };
         } else if (detached.removedOngoing) {
             found = {
                 uid: detached.removedOngoing.uid,
                 defId: detached.removedOngoing.defId,
-                type: 'action',
+                type: getCardDef(detached.removedOngoing.defId)?.type ?? 'action',
                 owner: detached.removedOngoing.ownerId,
                 ...(detached.removedOngoing.provenance ? { provenance: detached.removedOngoing.provenance } : {}),
             };
@@ -4477,7 +4499,7 @@ export function reduceCardToDeckBottomEvent(
             found = {
                 uid: detached.removedAttachedAction.uid,
                 defId: detached.removedAttachedAction.defId,
-                type: 'action',
+                type: getCardDef(detached.removedAttachedAction.defId)?.type ?? 'action',
                 owner: detached.removedAttachedAction.ownerId,
                 ...(detached.removedAttachedAction.provenance ? { provenance: detached.removedAttachedAction.provenance } : {}),
             };
@@ -4527,7 +4549,7 @@ export function reduceCardToDeckBottomEvent(
 
     return {
         ...state,
-        bases: detached.bases,
+        ...afterMinionExit(detached.bases, state.timedPowerModifiers),
         players: updatedPlayers,
         ...(resolving ? { resolvingActions: state.resolvingActions?.filter(entry => entry !== resolving) } : {}),
         afterScoringRitualSiteDeckedMinionUids: sourceDefId === 'base_ritual_site'
@@ -4882,7 +4904,7 @@ export function reduce(state: SmashUpCore, event: SmashUpEvent): SmashUpCore {
             const returned: CardInstance = {
                 uid: buried.uid,
                 defId: buried.defId,
-                type: (getCardDef(buried.defId)?.type === 'minion' ? 'minion' : 'action') as any,
+                type: getCardDef(buried.defId)?.type ?? 'action',
                 owner: buried.trueOwnerId,
             };
             return {
@@ -4915,7 +4937,7 @@ export function reduce(state: SmashUpCore, event: SmashUpEvent): SmashUpCore {
                 const returned: CardInstance = {
                     uid: bc.uid,
                     defId: bc.defId,
-                    type: (getCardDef(bc.defId)?.type === 'minion' ? 'minion' : 'action') as any,
+                    type: getCardDef(bc.defId)?.type ?? 'action',
                     owner: bc.trueOwnerId,
                 };
                 newPlayers = {
@@ -5156,10 +5178,10 @@ export function reduce(state: SmashUpCore, event: SmashUpEvent): SmashUpCore {
 
             return {
                 ...state,
-                bases: detached.bases.map((base, index) => {
+                ...afterMinionExit(detached.bases.map((base, index) => {
                     if (index !== sourceBaseIndex) return base;
                     return { ...base, minions: [...base.minions, candidateMinion] };
-                }),
+                }), state.timedPowerModifiers),
                 players: updatedPlayers,
             };
         }
@@ -5401,7 +5423,7 @@ export function reduce(state: SmashUpCore, event: SmashUpEvent): SmashUpCore {
                 const storedPlayer = cleanedPlayers[playerId];
                 return {
                     ...state,
-                    bases,
+                    ...afterMinionExit(bases, state.timedPowerModifiers),
                     players: {
                         ...cleanedPlayers,
                         [playerId]: {

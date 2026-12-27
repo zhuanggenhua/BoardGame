@@ -176,6 +176,7 @@
       "gameAll": "-- General feedback --",
       "typeLabel": "Type",
       "severityLabel": "Priority",
+      "publicNotice": "Your description and screenshots will be public. Anyone can update the status and response. Do not include personal details.",
       "contentLabel": "Description",
       "contentPlaceholder": "Describe the issue or suggestion...",
       "pasteHint": "Paste an image or capture the current game screen",

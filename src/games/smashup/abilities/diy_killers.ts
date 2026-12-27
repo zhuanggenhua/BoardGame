@@ -3,8 +3,9 @@ import { createSimpleChoice, queueInteraction } from '../../../engine/systems/In
 import { createSimpleChoiceFromChoiceRequest } from '../../../engine/systems/ChoiceRequestSimpleChoiceAdapter';
 import type { ChoiceRequest } from '../../../engine/ChoiceRequest';
 import { getCardDef } from '../data/cards';
-import { registerAbility, type AbilityContext, type AbilityResult } from '../domain/abilityRegistry';
-import { registerInteractionHandler, type InteractionHandler } from '../domain/abilityInteractionHandlers';
+import { registerSimpleAbility, type AbilityContext, type AbilityResult } from '../domain/abilityRegistry';
+import { registerAbilityRuntimePrompt } from '../domain/abilityRuntime';
+import type { InteractionHandler } from '../domain/abilityInteractionHandlers';
 import { buildActionPlayedEvent } from '../domain/actionPlayEvent';
 import {
     addPermanentPower,
@@ -728,7 +729,7 @@ function queueLaundryRoomDestroyPrompt(
                 label: `摧毁${getCardName(context.hostMinionDefId)}`,
                 value: {
                     mode: 'destroy',
-                    minionUid: context.hostMinionUid,
+                    minionDefId: context.hostMinionDefId, minionUid: context.hostMinionUid,
                     defId: context.hostMinionDefId,
                     baseIndex: context.sourceBaseIndex,
                 },
@@ -994,6 +995,7 @@ function diyKillersMacheteTalent(ctx: AbilityContext): AbilityResult {
                 minionUid: host.minion.uid,
                 minionDefId: host.minion.defId,
                 fromBaseIndex: host.baseIndex,
+                    baseDefId: base.defId,
                 baseIndex,
                 toBaseDefId: base.defId,
             },
@@ -1181,7 +1183,7 @@ function diyKillersPinheadTalent(ctx: AbilityContext): AbilityResult {
             .map(minion => ({
                 id: `destroy-${minion.uid}`,
                 label: `摧毁${getCardName(minion.defId)}`,
-                value: { mode: 'destroy', minionUid: minion.uid, defId: minion.defId, baseIndex },
+                value: { mode: 'destroy', minionDefId: minion.defId, minionUid: minion.uid, defId: minion.defId, baseIndex },
                 displayMode: 'card' as const,
             })),
     );
@@ -1777,47 +1779,47 @@ function nightmareWorldBeforeScoring(ctx: { state: SmashUpCore; baseIndex: numbe
 }
 
 export function registerDiyKillersAbilities(): void {
-    registerAbility('diy_killers_leatherface', 'onPlay', diyKillersSignatureSearch);
-    registerAbility('diy_killers_freddy_krueger', 'onPlay', diyKillersSignatureSearch);
-    registerAbility('diy_killers_jason', 'onPlay', diyKillersSignatureSearch);
-    registerAbility('diy_killers_michael_myers', 'onPlay', diyKillersSignatureSearch);
-    registerAbility('diy_killers_pinhead', 'onPlay', diyKillersSignatureSearch);
-    registerAbility('diy_killers_freddy_krueger', 'talent', diyKillersFreddyTalent);
-    registerAbility('diy_killers_pinhead', 'talent', diyKillersPinheadTalent);
+    registerSimpleAbility('diy_killers_leatherface', 'onPlay', diyKillersSignatureSearch);
+    registerSimpleAbility('diy_killers_freddy_krueger', 'onPlay', diyKillersSignatureSearch);
+    registerSimpleAbility('diy_killers_jason', 'onPlay', diyKillersSignatureSearch);
+    registerSimpleAbility('diy_killers_michael_myers', 'onPlay', diyKillersSignatureSearch);
+    registerSimpleAbility('diy_killers_pinhead', 'onPlay', diyKillersSignatureSearch);
+    registerSimpleAbility('diy_killers_freddy_krueger', 'talent', diyKillersFreddyTalent);
+    registerSimpleAbility('diy_killers_pinhead', 'talent', diyKillersPinheadTalent);
 
-    registerAbility('diy_killers_savage_attack', 'onPlay', diyKillersSavageAttack);
-    registerAbility('diy_killers_cha_cha_cha_ha_ha_ha', 'onPlay', diyKillersChacha);
-    registerAbility('diy_killers_good_boy', 'onPlay', diyKillersGoodBoy);
-    registerAbility('diy_killers_laundry_room', 'onPlay', diyKillersLaundryRoom);
-    registerAbility('diy_killers_improvised_weapon', 'onPlay', diyKillersImprovisedWeapon);
-    registerAbility('diy_killers_oh_no', 'onPlay', diyKillersOhNo);
-    registerAbility('diy_killers_origin_story', 'onPlay', diyKillersOriginStory);
-    registerAbility('diy_killers_is_it_over', 'onPlay', diyKillersIsItOver);
-    registerAbility('diy_killers_clawed_glove', 'talent', diyKillersClawedGloveTalent);
-    registerAbility('diy_killers_machete', 'talent', diyKillersMacheteTalent);
+    registerSimpleAbility('diy_killers_savage_attack', 'onPlay', diyKillersSavageAttack);
+    registerSimpleAbility('diy_killers_cha_cha_cha_ha_ha_ha', 'onPlay', diyKillersChacha);
+    registerSimpleAbility('diy_killers_good_boy', 'onPlay', diyKillersGoodBoy);
+    registerSimpleAbility('diy_killers_laundry_room', 'onPlay', diyKillersLaundryRoom);
+    registerSimpleAbility('diy_killers_improvised_weapon', 'onPlay', diyKillersImprovisedWeapon);
+    registerSimpleAbility('diy_killers_oh_no', 'onPlay', diyKillersOhNo);
+    registerSimpleAbility('diy_killers_origin_story', 'onPlay', diyKillersOriginStory);
+    registerSimpleAbility('diy_killers_is_it_over', 'onPlay', diyKillersIsItOver);
+    registerSimpleAbility('diy_killers_clawed_glove', 'talent', diyKillersClawedGloveTalent);
+    registerSimpleAbility('diy_killers_machete', 'talent', diyKillersMacheteTalent);
 
-    registerInteractionHandler('diy_killers_signature_search', signatureSearchHandler);
-    registerInteractionHandler('diy_killers_savage_attack', savageAttackHandler);
-    registerInteractionHandler('diy_killers_savage_attack_boost', savageAttackBoostHandler);
-    registerInteractionHandler('diy_killers_cha_cha_cha_ha_ha_ha', chachaChooseMinion);
-    registerInteractionHandler('diy_killers_cha_cha_cha_ha_ha_ha_base', chachaChooseBase);
-    registerInteractionHandler('diy_killers_cha_cha_cha_ha_ha_ha_followup', chachaFollowup);
-    registerInteractionHandler('diy_killers_good_boy', goodBoyHandler);
-    registerInteractionHandler('diy_killers_is_it_over', isItOverHandler);
-    registerInteractionHandler('diy_killers_oh_no', ohNoHandler);
-    registerInteractionHandler('diy_killers_laundry_room_escape', laundryRoomEscapeHandler);
-    registerInteractionHandler('diy_killers_laundry_room_escape_base', laundryRoomEscapeBaseHandler);
-    registerInteractionHandler('diy_killers_laundry_room_destroy', laundryRoomDestroyHandler);
-    registerInteractionHandler('diy_killers_freddy_krueger_destroy', freddyDestroyHandler);
-    registerInteractionHandler('diy_killers_clawed_glove', clawedGloveHandler);
-    registerInteractionHandler('diy_killers_pinhead', pinheadHandler);
-    registerInteractionHandler('diy_killers_leatherface_destroy', leatherfaceDestroyHandler);
-    registerInteractionHandler('diy_killers_jason_destroy', jasonDestroyHandler);
-    registerInteractionHandler('diy_killers_chainsaw_move', chainsawMoveHandler);
-    registerInteractionHandler('diy_killers_machete', macheteHandler);
-    registerInteractionHandler('diy_killers_michael_myers', michaelMyersHandler);
-    registerInteractionHandler('base_diy_killers_camp_crystal_lake_power', campCrystalLakePowerHandler);
-    registerInteractionHandler('base_diy_killers_camp_crystal_lake_destroy', campCrystalLakeDestroyHandler);
+    registerAbilityRuntimePrompt('diy_killers_signature_search', signatureSearchHandler, 'faction');
+    registerAbilityRuntimePrompt('diy_killers_savage_attack', savageAttackHandler, 'faction');
+    registerAbilityRuntimePrompt('diy_killers_savage_attack_boost', savageAttackBoostHandler, 'faction');
+    registerAbilityRuntimePrompt('diy_killers_cha_cha_cha_ha_ha_ha', chachaChooseMinion, 'faction');
+    registerAbilityRuntimePrompt('diy_killers_cha_cha_cha_ha_ha_ha_base', chachaChooseBase, 'faction');
+    registerAbilityRuntimePrompt('diy_killers_cha_cha_cha_ha_ha_ha_followup', chachaFollowup, 'faction');
+    registerAbilityRuntimePrompt('diy_killers_good_boy', goodBoyHandler, 'faction');
+    registerAbilityRuntimePrompt('diy_killers_is_it_over', isItOverHandler, 'faction');
+    registerAbilityRuntimePrompt('diy_killers_oh_no', ohNoHandler, 'faction');
+    registerAbilityRuntimePrompt('diy_killers_laundry_room_escape', laundryRoomEscapeHandler, 'faction');
+    registerAbilityRuntimePrompt('diy_killers_laundry_room_escape_base', laundryRoomEscapeBaseHandler, 'faction');
+    registerAbilityRuntimePrompt('diy_killers_laundry_room_destroy', laundryRoomDestroyHandler, 'faction');
+    registerAbilityRuntimePrompt('diy_killers_freddy_krueger_destroy', freddyDestroyHandler, 'faction');
+    registerAbilityRuntimePrompt('diy_killers_clawed_glove', clawedGloveHandler, 'faction');
+    registerAbilityRuntimePrompt('diy_killers_pinhead', pinheadHandler, 'faction');
+    registerAbilityRuntimePrompt('diy_killers_leatherface_destroy', leatherfaceDestroyHandler, 'faction');
+    registerAbilityRuntimePrompt('diy_killers_jason_destroy', jasonDestroyHandler, 'faction');
+    registerAbilityRuntimePrompt('diy_killers_chainsaw_move', chainsawMoveHandler, 'faction');
+    registerAbilityRuntimePrompt('diy_killers_machete', macheteHandler, 'faction');
+    registerAbilityRuntimePrompt('diy_killers_michael_myers', michaelMyersHandler, 'faction');
+    registerAbilityRuntimePrompt('base_diy_killers_camp_crystal_lake_power', campCrystalLakePowerHandler, 'faction');
+    registerAbilityRuntimePrompt('base_diy_killers_camp_crystal_lake_destroy', campCrystalLakeDestroyHandler, 'faction');
 
     registerTrigger('diy_killers_leatherface', 'onMinionAffected', leatherfaceCounterTrigger, {
         optional: true,

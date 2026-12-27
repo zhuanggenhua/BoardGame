@@ -79,6 +79,12 @@ function collapseRoomDiscoverySearchResolutionSteps(
     const collapsed: Array<BetrayalDiscoveryResolutionStep & { processCards?: BetrayalPendingCardResolutionProcessCard[] }> = [];
     for (let index = 0; index < steps.length; index += 1) {
         const step = steps[index]!;
+        // 无武器时让最后一张埋葬牌给出结果，保留日志，避免在翻牌前先要求确认。
+        // 空牌堆没有牌可翻，仍单独显示房间效果。
+        if (step.id === 'room-effect-drawUntilWeapon-no-weapon'
+            && steps[index + 1]?.kind === 'buried-room-discovery-card') {
+            continue;
+        }
         if (!isRoomDiscoverySearchResolutionStep(step)) {
             collapsed.push(step);
             continue;

@@ -6,7 +6,7 @@ import type { FeedbackReplayability } from './feedback.schema';
 export const FEEDBACK_SORT_OPTIONS = ['newest', 'oldest'] as const;
 export type FeedbackSortOption = typeof FEEDBACK_SORT_OPTIONS[number];
 
-const parseBoolean = (value: unknown): boolean | undefined => {
+export const parseBoolean = (value: unknown): boolean | undefined => {
     if (value === true || value === 'true') return true;
     if (value === false || value === 'false') return false;
     return undefined;
@@ -729,6 +729,12 @@ export class AttachPrivateReplayDto {
     @IsIn(['private_replay_attachment_failed'])
     @IsOptional()
     captureError?: 'private_replay_attachment_failed';
+}
+
+export class UpdateFeedbackContentDto {
+    @IsString()
+    @IsNotEmpty()
+    content!: string;
 }
 
 export class UpdateFeedbackStatusDto {

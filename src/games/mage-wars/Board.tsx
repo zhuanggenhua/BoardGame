@@ -4132,7 +4132,7 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
     const [spellSelection, setSpellSelection] = useState<{ cardId: number; casterObjectId?: string } | null>(null);
     const selectedSpellCardId = spellSelection?.cardId ?? null;
     const [pendingSpellCastSelection, setPendingSpellCastSelection] = useState<PendingSpellCastSelection | null>(null);
-    const [selectedObjectId, setSelectedObjectId] = useState<string | null>(null);
+    const [explicitObjectId, setSelectedObjectId] = useState<string | null>(null);
     const [pendingWallEdgeId, setPendingWallEdgeId] = useState<MageWarsWallEdgeId | null>(null);
     const [attackProfileSelection, setAttackProfileSelection] = useState<{ objectId: string; profileId: string } | null>(null);
     const [selectedMageId, setSelectedMageId] = useState<PlayerId | null>(null);
@@ -4204,6 +4204,21 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
         isMultiplayer,
     });
     const readyPlayerIds = core.phaseReadyPlayerIds ?? [];
+    const canAct = isPlayerId(playerID)
+        && !readyPlayerIds.includes(playerID)
+        && !G.sys.interaction?.isBlocked
+        && (phase === 'planning' || playerID === phaseActorId);
+    // 移动后的快速行动仍属于同一生物。由当前行动推导选中项，交接后自然失效。
+    const movingCreature = core.activeCreatureAction?.objectId
+        ? core.objects[core.activeCreatureAction.objectId] : undefined;
+    const continuingCreatureId = canAct && phase === 'creatureAction' && !isTutorialMode && !isTutorialActive
+        && !spellSelection && !selectedMageId && !pendingMageAbility && !pendingObjectAbility
+        && !G.sys.responseWindow?.current && !G.sys.interaction?.current
+        && movingCreature && core.activeCreatureAction?.playerId === playerID
+        && hasTemporaryQuickActionAfterMove(movingCreature)
+        && canMageWarsObjectStartAction(movingCreature, playerID)
+        ? movingCreature.id : null;
+    const selectedObjectId = explicitObjectId ?? continuingCreatureId;
     const tutorialRuntimeSyncKey = buildMageWarsTutorialRuntimeSyncKey({
         core,
         phase,
@@ -4340,10 +4355,6 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
         && (SIMULTANEOUS_PREPARATION_PHASES.has(phase) || playerID === phaseActorId)
         && (canTakeNoAction || (isCommandAllowed(FLOW_COMMANDS.ADVANCE_PHASE)
             && (phase !== 'creatureAction' || canMageWarsAdvanceCreatureAction(core, playerID))));
-    const canAct = isPlayerId(playerID)
-        && !readyPlayerIds.includes(playerID)
-        && !G.sys.interaction?.isBlocked
-            && (phase === 'planning' || playerID === phaseActorId);
     const canPlanSpells = isCommandAllowed(MAGE_WARS_COMMANDS.PLAN_SPELLS);
     const canEditPlanningDrafts = phase === 'planning'
         && viewingPlayerId === playerID
@@ -5393,7 +5404,7 @@ export default function MageWarsBoard({ G, playerID, dispatch, reset, matchData,
         setPendingObjectAbilityTargetObjectId(null);
         setPendingMageAbility(null);
         setPendingMageAbilityStatusTargetObjectId(null);
-        setSelectedObjectId((current) => current === objectId ? null : objectId);
+        setSelectedObjectId(willSelectObject && objectId !== continuingCreatureId ? objectId : null);
         if (willSelectObject && object && objectPlanningChoices?.has(objectId) && boardTutorialActive) {
             toast.info(t('actions.planForObject', { name: object.name }), undefined, { dedupeKey: 'mage-wars.planForObject' });
         }

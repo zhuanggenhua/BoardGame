@@ -306,6 +306,7 @@ const shieldSuperiorFirepowerPromptProgram = createPromptProgram<MarvelPromptCon
             effectType: 'destroy',
         }).map(option => ({
             ...option,
+            displayMode: 'card' as const,
             value: { ...option.value, kind: 'minion' as const },
         }));
         const ongoingOptions = context.matchState.core.bases.flatMap((base, baseIndex) => (

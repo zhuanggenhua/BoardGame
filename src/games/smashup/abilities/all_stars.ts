@@ -4,8 +4,8 @@ import { createSimpleChoice, queueInteraction } from '../../../engine/systems/In
 import { getBaseDef, getCardDef, getMinionLikePower } from '../data/cards';
 import { buildActionPlayedEvent } from '../domain/actionPlayEvent';
 import { createPendingActionResolution, maybeQueueActionCounterWindow } from '../domain/actionCounter';
-import { registerInteractionHandler } from '../domain/abilityInteractionHandlers';
-import { registerAbility, registerSimpleAbility, requireAbility } from '../domain/abilityRegistry';
+import { registerAbilityRuntimePrompt } from '../domain/abilityRuntime';
+import { registerSimpleAbility, requireAbility } from '../domain/abilityRegistry';
 import type { AbilityContext, AbilityResult } from '../domain/abilityRegistry';
 import {
     addPowerCounter,
@@ -48,7 +48,6 @@ import type {
     SmashUpEvent,
 } from '../domain/types';
 import { SU_EVENTS } from '../domain/types';
-import { resolveItsAstoundingAction } from './yuanhou';
 
 type MinionChoice = { minionUid?: string; defId?: string; baseIndex?: number; skip?: boolean };
 type ActionChoice = { cardUid?: string; defId?: string; ownerId?: PlayerId; targetBaseIndex?: number; targetMinionUid?: string; skip?: boolean };
@@ -80,7 +79,7 @@ function registerAbilityAlias(
     tag: Parameters<typeof requireAbility>[1],
     sourceDefId: string,
 ): void {
-    registerAbility(targetDefId, tag, requireAbility(sourceDefId, tag, `All-Stars POD reprint ${targetDefId}`));
+    registerSimpleAbility(targetDefId, tag, requireAbility(sourceDefId, tag, `All-Stars POD reprint ${targetDefId}`));
 }
 
 function runtimeToAbilityResult(result: RuntimeResult): AbilityResult {
@@ -1063,12 +1062,12 @@ export function registerAllStarsAbilities(): void {
     for (const [targetDefId, tag, sourceDefId] of ALL_STARS_POD_ABILITY_ALIASES) {
         registerAbilityAlias(targetDefId, tag, sourceDefId);
     }
-    registerAbility('all_stars_its_astounding_pod', 'onPlay', allStarsPodItsAstounding);
-    registerAbility('all_stars_friendship_power_pod', 'onPlay', allStarsPodFriendshipPower);
-    registerAbility('all_stars_square_deal_pod', 'onPlay', allStarsPodSquareDeal);
-    registerAbility('all_stars_prepare_for_battle_pod', 'onPlay', allStarsPodPrepareForBattle);
-    registerAbility('all_stars_gelf_pod', 'talent', allStarsPodGelf);
-    registerAbility('all_stars_granny_pod', 'talent', allStarsPodGranny);
+    registerSimpleAbility('all_stars_its_astounding_pod', 'onPlay', allStarsPodItsAstounding);
+    registerSimpleAbility('all_stars_friendship_power_pod', 'onPlay', allStarsPodFriendshipPower);
+    registerSimpleAbility('all_stars_square_deal_pod', 'onPlay', allStarsPodSquareDeal);
+    registerSimpleAbility('all_stars_prepare_for_battle_pod', 'onPlay', allStarsPodPrepareForBattle);
+    registerSimpleAbility('all_stars_gelf_pod', 'talent', allStarsPodGelf);
+    registerSimpleAbility('all_stars_granny_pod', 'talent', allStarsPodGranny);
     registerPowerModifier('all_stars_full_moon_pod', allStarsPodFullMoonModifier, { podStrategy: 'override' });
 
     registerOngoingPowerModifier('all_stars_full_moon', 'base', 'ownerMinions', 1);
@@ -1084,7 +1083,7 @@ export function registerAllStarsAbilities(): void {
 }
 
 export function registerAllStarsInteractionHandlers(): void {
-    registerInteractionHandler('all_stars_favor_of_dionysus', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('all_stars_favor_of_dionysus', (state, playerId, value, _data, _random, timestamp) => {
         const selected = value as MinionChoice | undefined;
         if (selected?.skip || !selected?.minionUid || selected.baseIndex === undefined) return { state, events: [] };
         return {
@@ -1096,9 +1095,9 @@ export function registerAllStarsInteractionHandlers(): void {
                 sourceBaseIndex: selected.baseIndex,
             })],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('all_stars_granny', (state, playerId, value, data) => {
+    registerAbilityRuntimePrompt('all_stars_granny', (state, playerId, value, data) => {
         const selected = value as { mode?: 'top' | 'bottom' } | undefined;
         const cardUid = (data as { continuationContext?: { cardUid?: string } } | undefined)?.continuationContext?.cardUid;
         const player = state.core.players[playerId];
@@ -1112,9 +1111,9 @@ export function registerAllStarsInteractionHandlers(): void {
                 timestamp: Date.now(),
             } as DeckReorderedEvent],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('all_stars_gelf', (state, playerId, value, data, random, timestamp) => {
+    registerAbilityRuntimePrompt('all_stars_gelf', (state, playerId, value, data, random, timestamp) => {
         const selected = value as CardChoice | undefined;
         const context = (data as {
             continuationContext?: { minionUid?: string; defId?: string; ownerId?: PlayerId; baseIndex?: number };
@@ -1177,9 +1176,9 @@ export function registerAllStarsInteractionHandlers(): void {
                 } as MinionPlayedEvent,
             ],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('all_stars_sprout_search', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('all_stars_sprout_search', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as CardChoice | undefined;
         const context = (data as { continuationContext?: { sourceBaseIndex?: number } } | undefined)?.continuationContext;
         if (selected?.skip || !selected?.cardUid || !selected.defId || context?.sourceBaseIndex === undefined) {
@@ -1193,9 +1192,9 @@ export function registerAllStarsInteractionHandlers(): void {
             state,
             events: playDeckMinionEvents(state.core, playerId, card, context.sourceBaseIndex, 'all_stars_sprout', timestamp),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('all_stars_seeing_stars', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('all_stars_seeing_stars', (state, playerId, value, _data, _random, timestamp) => {
         const selected = value as MinionChoice | undefined;
         if (!selected?.minionUid || !selected.defId || selected.baseIndex === undefined) return { state, events: [] };
         return {
@@ -1214,9 +1213,9 @@ export function registerAllStarsInteractionHandlers(): void {
                 sourceKind: 'action',
             }),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('all_stars_begin_the_summoning', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('all_stars_begin_the_summoning', (state, playerId, value, _data, _random, timestamp) => {
         const selected = value as CardChoice | undefined;
         if (!selected?.cardUid || !selected.defId) return { state, events: [] };
         const card = state.core.players[playerId]?.discard.find(candidate =>
@@ -1228,9 +1227,9 @@ export function registerAllStarsInteractionHandlers(): void {
             state,
             events: [cardToDeckTop(card, card.owner, 'all_stars_begin_the_summoning', timestamp, playerId)],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('all_stars_friendship_power', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('all_stars_friendship_power', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as MinionChoice | undefined;
         if (selected?.skip || !selected?.minionUid || !selected.defId || selected.baseIndex === undefined) {
             return { state, events: [] };
@@ -1261,9 +1260,9 @@ export function registerAllStarsInteractionHandlers(): void {
                     : []),
             ],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('all_stars_non_infinite_loop', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('all_stars_non_infinite_loop', (state, playerId, value, _data, _random, timestamp) => {
         const selected = value as ActionChoice | undefined;
         if (selected?.skip || !selected?.cardUid || !selected.defId) return { state, events: [] };
         const player = state.core.players[playerId];
@@ -1279,20 +1278,10 @@ export function registerAllStarsInteractionHandlers(): void {
             selected.targetMinionUid,
         );
         return { state: resolved.state, events: resolved.events };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('all_stars_its_astounding', (state, playerId, value, _data, random, timestamp) => {
-        const selected = value as CardChoice | undefined;
-        if (!selected?.cardUid || !selected.defId) return { state, events: [] };
-        const action = state.core.players[playerId]?.discard.find(card =>
-            card.uid === selected.cardUid
-            && card.defId === selected.defId
-            && getCardDef(card.defId)?.type === 'action');
-        if (!action) return { state, events: [] };
-        return resolveItsAstoundingAction(state, playerId, action.uid, random, timestamp);
-    });
 
-    registerInteractionHandler('all_stars_servitor_of_cthulhu', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('all_stars_servitor_of_cthulhu', (state, playerId, value, _data, _random, timestamp) => {
         const selected = value as CardChoice | undefined;
         if (!selected?.cardUid || !selected.defId) return { state, events: [] };
         const action = state.core.players[playerId]?.discard.find(card =>
@@ -1304,9 +1293,9 @@ export function registerAllStarsInteractionHandlers(): void {
             state,
             events: [cardToDeckTop(action, action.owner, 'all_stars_servitor_of_cthulhu', timestamp, playerId)],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('all_stars_puck', (state, playerId, value, _data, random, timestamp) => {
+    registerAbilityRuntimePrompt('all_stars_puck', (state, playerId, value, _data, random, timestamp) => {
         const selected = value as ModeChoice | undefined;
         return {
             state,
@@ -1314,9 +1303,9 @@ export function registerAllStarsInteractionHandlers(): void {
                 ? [grantContextualExtraAction({ playerId, now: timestamp, matchState: state }, 'all_stars_puck')]
                 : buildStandardDrawEvents(state.core, playerId, 1, random, timestamp),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('all_stars_lab_assistant', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('all_stars_lab_assistant', (state, playerId, value, _data, _random, timestamp) => {
         const selected = value as MinionChoice | undefined;
         if (!selected?.minionUid || selected.baseIndex === undefined) return { state, events: [] };
         return {
@@ -1328,9 +1317,9 @@ export function registerAllStarsInteractionHandlers(): void {
                 sourceBaseIndex: selected.baseIndex,
             })],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('all_stars_prepare_for_battle', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('all_stars_prepare_for_battle', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as CardChoice | undefined;
         const player = state.core.players[playerId];
         if (!player || !selected?.cardUid) return { state, events: [] };
@@ -1359,5 +1348,5 @@ export function registerAllStarsInteractionHandlers(): void {
                 } as DeckReorderedEvent] : []),
             ],
         };
-    });
+    }, 'faction');
 }

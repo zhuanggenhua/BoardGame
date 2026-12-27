@@ -1,7 +1,7 @@
 import type { MatchState, PlayerId, RandomFn } from '../../../engine/types';
 import { createSimpleChoice, queueInteraction } from '../../../engine/systems/InteractionSystem';
 import { getBaseDef, getCardDef } from '../data/cards';
-import { registerInteractionHandler } from '../domain/abilityInteractionHandlers';
+import { registerAbilityRuntimePrompt } from '../domain/abilityRuntime';
 import { registerSimpleAbility } from '../domain/abilityRegistry';
 import { createPendingActionResolution, maybeQueueActionCounterWindow, resolvePendingActionExecution } from '../domain/actionCounter';
 import { beginActionResolutionFrame } from '../domain/actionResolutionFrame';
@@ -835,7 +835,7 @@ export function registerAncientIncasAbilities(): void {
 }
 
 export function registerAncientIncasInteractionHandlers(): void {
-    registerInteractionHandler('ancient_incas_quipu_strings', (state, playerId, value, _data, random, timestamp) => {
+    registerAbilityRuntimePrompt('ancient_incas_quipu_strings', (state, playerId, value, _data, random, timestamp) => {
         const selected = value as CardChoice | undefined;
         if (selected?.skip || selected?.baseIndex === undefined) return { state, events: [] };
         const card = findPlayerZoneCard(state.core, playerId, { ...selected, zone: 'discard' });
@@ -851,9 +851,9 @@ export function registerAncientIncasInteractionHandlers(): void {
             now: timestamp,
         });
         return { state: result.matchState ?? state, events: result.events };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('ancient_incas_llama', (state, playerId, value, _data, random, timestamp) => {
+    registerAbilityRuntimePrompt('ancient_incas_llama', (state, playerId, value, _data, random, timestamp) => {
         const selected = value as CardChoice | undefined;
         if (selected?.skip || selected?.sourceBaseIndex === undefined || selected.baseIndex === undefined || !selected.cardUid || !selected.defId) {
             return { state, events: [] };
@@ -870,17 +870,17 @@ export function registerAncientIncasInteractionHandlers(): void {
                 createAbilityRuntimeContinuation({ matchState: state, random, playerId, cardUid: card.uid,
                     baseIndex: selected.baseIndex, now: timestamp }, playLlamaTransferredAction).createEvent(timestamp)],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('ancient_incas_sapa_inca', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('ancient_incas_sapa_inca', (state, playerId, value, _data, _random, timestamp) => {
         const selected = value as CardChoice | undefined;
         if (selected?.skip || !selected?.zone) return { state, events: [] };
         const card = findPlayerZoneCard(state.core, playerId, selected);
         if (!card || !isActionPlayableOnBase(card)) return { state, events: [] };
         return { state, events: [cardTransferredToSelf(card, playerId, 'ancient_incas_sapa_inca', timestamp)] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('ancient_incas_golden_condor', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('ancient_incas_golden_condor', (state, playerId, value, _data, _random, timestamp) => {
         const choices = (Array.isArray(value) ? value : [value]) as CardChoice[];
         const selected = choices.filter(choice => !choice?.skip && choice?.cardUid && choice.sourceBaseIndex !== undefined);
         const seen = new Set<string>();
@@ -915,9 +915,9 @@ export function registerAncientIncasInteractionHandlers(): void {
             ));
         }
         return { state, events };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('ancient_incas_ashlar_masonry', (state, playerId, value, _data, random, timestamp) => {
+    registerAbilityRuntimePrompt('ancient_incas_ashlar_masonry', (state, playerId, value, _data, random, timestamp) => {
         const selected = value as CardChoice | undefined;
         if (!selected?.cardUid || !selected.defId || selected.sourceBaseIndex === undefined) return { state, events: [] };
         const base = state.core.bases[selected.sourceBaseIndex];
@@ -966,7 +966,7 @@ export function registerAncientIncasInteractionHandlers(): void {
             ));
         }
         return { state, events };
-    });
+    }, 'faction');
 
     const counterHandler = (state: MatchState<SmashUpCore>, playerId: PlayerId, value: unknown, _data: Record<string, unknown> | undefined, _random: RandomFn, timestamp: number) => {
         const selected = value as MinionChoice | undefined;
@@ -984,9 +984,9 @@ export function registerAncientIncasInteractionHandlers(): void {
             })],
         };
     };
-    registerInteractionHandler('ancient_incas_fortress_walls', counterHandler);
-    registerInteractionHandler('ancient_incas_fortress_walls_counter', counterHandler);
-    registerInteractionHandler('ancient_incas_sapa_inca_counter', counterHandler);
+    registerAbilityRuntimePrompt('ancient_incas_fortress_walls', counterHandler, 'faction');
+    registerAbilityRuntimePrompt('ancient_incas_fortress_walls_counter', counterHandler, 'faction');
+    registerAbilityRuntimePrompt('ancient_incas_sapa_inca_counter', counterHandler, 'faction');
 
     const royalHighwayHandler = (state: MatchState<SmashUpCore>, playerId: PlayerId, value: unknown, _data: Record<string, unknown> | undefined, _random: RandomFn, timestamp: number) => {
         const selected = value as MoveChoice | undefined;
@@ -1015,9 +1015,9 @@ export function registerAncientIncasInteractionHandlers(): void {
             }),
         };
     };
-    registerInteractionHandler('ancient_incas_royal_highway', royalHighwayHandler);
-    registerInteractionHandler('ancient_incas_royal_highway_move', royalHighwayHandler);
-    registerInteractionHandler('ancient_incas_signs_in_the_stars_turn_start', (state, _playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('ancient_incas_royal_highway', royalHighwayHandler, 'faction');
+    registerAbilityRuntimePrompt('ancient_incas_royal_highway_move', royalHighwayHandler, 'faction');
+    registerAbilityRuntimePrompt('ancient_incas_signs_in_the_stars_turn_start', (state, _playerId, value, data, _random, timestamp) => {
         const selected = value as { faceDown?: boolean } | undefined;
         if (!selected?.faceDown) return { state, events: [] };
         const context = (data as { continuationContext?: { baseIndex?: number; sourceCardUid?: string } } | undefined)?.continuationContext;
@@ -1039,5 +1039,5 @@ export function registerAncientIncasInteractionHandlers(): void {
                 timestamp,
             )],
         };
-    });
+    }, 'faction');
 }

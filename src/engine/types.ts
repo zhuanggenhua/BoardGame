@@ -828,7 +828,7 @@ export interface DomainCore<
     reduceMatchState?(state: MatchState<TState>, event: TEvent): MatchState<TState>;
 
     /** 单个事件完成拦截和归约后、同批下一事件之前发现后续事实。返回事件也经过正常提交和归约。 */
-    afterEventReduced?(state: MatchState<TState>, event: TEvent, random: RandomFn): TEvent[];
+    afterEventReduced?(state: MatchState<TState>, event: TEvent, random: RandomFn, previousState: MatchState<TState>): TEvent[];
 
     /** 所有系统本轮均未产生事件或状态变化时，领域可提交已明确完成的后续事实。 */
     afterEventsIdle?(state: MatchState<TState>, command: TCommand, random: RandomFn): TEvent[];

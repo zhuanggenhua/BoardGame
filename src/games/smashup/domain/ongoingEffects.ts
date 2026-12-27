@@ -4,6 +4,7 @@
  */
 
 import type { PlayerId, RandomFn, MatchState } from '../../../engine/types';
+import { providesAbility } from './grantedAbility';
 import type {
     ActiveDuel,
     DuelOutcomeKind,
@@ -96,6 +97,9 @@ export type EventInterceptor = (
 export type TriggerTiming =
     | 'onDuelStarted'
     | 'onDuelResolved'
+    | 'onHandLimitReached'
+    | 'onMinionPowerChanged'
+    | 'onOngoingAttached'
     | 'onMinionPlayed'
     | 'onActionPlayed'
     | 'onMonsterDestroyed'
@@ -355,7 +359,7 @@ interface TriggerEntry {
     perInstance?: boolean;
     destroyBatchCardinality?: 'oncePerBatch';
     /** Allows a source controller to receive a turn-start reaction during another player's turn. */
-    turnBoundaryScope?: 'sourceControllerTurn' | 'otherPlayersTurn';
+    turnBoundaryScope?: 'sourceControllerTurn' | 'otherPlayersTurn' | 'anyPlayerTurn';
 
     sourceScope?: 'any' | 'triggerBase';
     effectContract?: import('./types').SmashUpReactionResourceFootprint;
@@ -532,7 +536,7 @@ export function registerTrigger(
         baseScoped?: boolean;
         perInstance?: boolean;
         destroyBatchCardinality?: 'oncePerBatch';
-        turnBoundaryScope?: 'sourceControllerTurn' | 'otherPlayersTurn';
+        turnBoundaryScope?: 'sourceControllerTurn' | 'otherPlayersTurn' | 'anyPlayerTurn';
         sourceScope?: 'any' | 'triggerBase';
         effectContract?: import('./types').SmashUpReactionResourceFootprint;
         fallbackFootprint?: import('./types').SmashUpReactionResourceFootprint & { fallbackReason: string };
@@ -587,7 +591,7 @@ function locateSources(state: SmashUpCore, sourceDefId: string): TriggerSourceLo
                 ownerId: ongoing.ownerId,
             });
         }
-        for (const minion of base.minions.filter(m => m.defId === sourceDefId)) {
+        for (const minion of base.minions.filter(m => providesAbility(state, m, sourceDefId))) {
             locations.push({
                 uid: minion.uid,
                 baseIndex: i,
@@ -666,6 +670,7 @@ function isTurnBoundarySourceControllerEligible(
     located: TriggerSourceLocation,
     playerId: PlayerId,
 ): boolean {
+    if (entry.turnBoundaryScope === 'anyPlayerTurn') return timing === 'onTurnStart';
     if (entry.turnBoundaryScope === 'otherPlayersTurn') {
         if (timing !== 'onTurnStart') return false;
         const sourcePlayerId = getTriggerSourcePlayerId(entry, located) ?? located.controllerId;
@@ -1911,7 +1916,7 @@ function getStateFilteredBySuppressedUids(
         });
 
         const minions = base.minions.flatMap(minion => {
-            if (minion.defId === sourceDefId && suppressedUids.has(minion.uid)) {
+            if (providesAbility(state, minion, sourceDefId) && suppressedUids.has(minion.uid)) {
                 baseChanged = true;
                 return [];
             }
@@ -2780,7 +2785,7 @@ function isSourceActive(state: SmashUpCore, sourceDefId: string): boolean {
             return true;
         }
 
-        if (base.minions.some(m => m.defId === sourceDefId)) {
+        if (base.minions.some(m => providesAbility(state, m, sourceDefId))) {
             return true;
         }
 
@@ -2810,7 +2815,7 @@ export function isSourceActiveOnBase(state: SmashUpCore, sourceDefId: string, ba
 
     if (base.ongoingActions.some(o => o.defId === sourceDefId)) return true;
 
-    if (base.minions.some(m => m.defId === sourceDefId)) return true;
+    if (base.minions.some(m => providesAbility(state, m, sourceDefId))) return true;
     for (const minion of base.minions) {
         if (minion.attachedActions?.some(action => action.defId === sourceDefId)) {
             return true;

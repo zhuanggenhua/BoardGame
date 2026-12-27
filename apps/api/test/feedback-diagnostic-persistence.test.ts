@@ -15,7 +15,11 @@ async function submit(input: Record<string, unknown>) {
     });
     const model = { create, findOne: () => ({ populate: () => ({ exec: async () => saved }) }) };
     const users = { findById: () => ({ select: () => ({ lean: async () => ({ role: 'admin' }) }) }) };
-    const service = new FeedbackService(model as never, users as never, {} as never);
+    const externalGames = { distinct: async (field: string) => {
+        expect(field).toBe('name');
+        return [];
+    } };
+    const service = new FeedbackService(model as never, users as never, externalGames as never);
     const response = await service.create(null, dto);
     return { stored: create.mock.calls[0][0], response, service };
 }

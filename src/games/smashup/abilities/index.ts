@@ -73,6 +73,7 @@ import { registerPenguinAbilities, registerPenguinInteractionHandlers } from './
 import { registerExcellentMoviesTeensAbilities } from './excellent_movies_teens';
 import { registerDiyKillersAbilities } from './diy_killers';
 import { registerDiyClownsAbilities } from './diy_clowns';
+import { registerDiyKonohaAbilities } from './diy_konoha';
 import { registerDisneyFourFactionsAbilities } from './disney_four_factions';
 import { registerAladdinAbilities } from './aladdin';
 import { registerBeautyAndTheBeastAbilities } from './beauty_and_the_beast';
@@ -230,6 +231,7 @@ export function initAllAbilities(): void {
     registerExcellentMoviesTeensAbilities();
     registerDiyKillersAbilities();
     registerDiyClownsAbilities();
+    registerDiyKonohaAbilities();
     registerDisneyFourFactionsAbilities();
     registerAladdinAbilities();
     registerBeautyAndTheBeastAbilities();

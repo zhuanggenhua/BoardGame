@@ -150,6 +150,8 @@ export type AbilityRuntimePromptHandler = (
 ) => AbilityRuntimePromptResult;
 
 const promptRegistry = new Map<string, AbilityRuntimePromptHandler>();
+// Prompt programs live for the module lifetime. Faction handlers are rebuilt on each ability init.
+const factionPrompts = new Map<string, AbilityRuntimePromptHandler>();
 let promptContinuationCounter = 0;
 
 const abilityProgramRegistry = new Map<string, AbilityProgram<any, any, any>>();
@@ -768,18 +770,28 @@ export function collectAbilityProgramFootprints<TContext, TState, TEvent>(
 export function registerAbilityRuntimePrompt(
     sourceId: string,
     handler: AbilityRuntimePromptHandler,
+    lifetime: 'module' | 'faction' = 'module',
 ): void {
-    promptRegistry.set(sourceId, handler);
+    const registry = lifetime === 'faction' ? factionPrompts : promptRegistry;
+    registry.set(sourceId, handler);
 }
 
 export function getAbilityRuntimePromptHandler(
     sourceId: string,
 ): AbilityRuntimePromptHandler | undefined {
-    return promptRegistry.get(sourceId);
+    return factionPrompts.get(sourceId) ?? promptRegistry.get(sourceId);
 }
 
 export function getRegisteredAbilityRuntimePromptIds(): Set<string> {
-    return new Set(promptRegistry.keys());
+    return new Set([...promptRegistry.keys(), ...factionPrompts.keys()]);
+}
+
+export function clearFactionPrompts(): void {
+    factionPrompts.clear();
+}
+
+export function getFactionPrompts(): ReadonlyMap<string, AbilityRuntimePromptHandler> {
+    return factionPrompts;
 }
 
 export function isAbilityRuntimeOwnedInteractionData(

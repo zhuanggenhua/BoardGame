@@ -171,6 +171,7 @@ export type ActiveBaseAbilityRegistrationOptions = {
 type PirateCoveSysState = MatchState<SmashUpCore>['sys'] & { _pirateCoveTriggered?: Set<number> };
 type HandCardChoiceValue = { cardUid: string; defId: string };
 type ExcellentMoviesTeensStoreValue = {
+    minionDefId?: string;
     skip?: boolean;
     cardUid?: string;
     minionUid?: string;
@@ -1955,6 +1956,7 @@ export function registerBaseAbilities(): void {
                 .map(minion => ({
                     cardUid: minion.uid,
                     minionUid: minion.uid,
+                    minionDefId: minion.defId,
                     defId: minion.defId,
                     ownerId: minion.owner,
                     sourceBaseIndex: ctx.baseIndex,

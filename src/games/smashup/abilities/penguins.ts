@@ -5,8 +5,8 @@ import {
     queueInteraction,
     type PromptOption,
 } from '../../../engine/systems/InteractionSystem';
-import { registerAbility, registerSimpleAbility, type AbilityContext, type AbilityResult } from '../domain/abilityRegistry';
-import { registerInteractionHandler } from '../domain/abilityInteractionHandlers';
+import { registerSimpleAbility, type AbilityContext, type AbilityResult } from '../domain/abilityRegistry';
+import { registerAbilityRuntimePrompt } from '../domain/abilityRuntime';
 import { registerActiveBaseAbility, registerBaseAbility, type BaseAbilityContext, type BaseAbilityResult } from '../domain/baseAbilities';
 import {
     addTempPower,
@@ -711,7 +711,7 @@ function theColony(ctx: BaseAbilityContext): BaseAbilityResult {
 }
 
 function registerNoopSpecial(defId: string, error: string): void {
-    registerAbility(defId, 'special', {
+    registerSimpleAbility(defId, 'special', {
         execute: () => ({ events: [] }),
         validateUse: () => error,
     });
@@ -765,7 +765,7 @@ export function registerPenguinAbilities(): void {
 }
 
 export function registerPenguinInteractionHandlers(): void {
-    registerInteractionHandler('penguins_surfing_penguin', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('penguins_surfing_penguin', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as MinionChoice | undefined;
         if (selected?.skip || !selected?.minionUid || selected.baseIndex === undefined) return { state, events: [] };
         const continuation = data?.continuationContext as { sourceCardUid?: string; sourceBaseIndex?: number } | undefined;
@@ -792,9 +792,9 @@ export function registerPenguinInteractionHandlers(): void {
             sourceBaseIndex: continuation?.sourceBaseIndex,
         };
         return { state: queueInteraction(state, nextWithContext, { urgent: true }), events: [] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('penguins_surfing_penguin_choose_base', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('penguins_surfing_penguin_choose_base', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as BaseChoice | undefined;
         const context = data?.continuationContext as {
             minionUid?: string;
@@ -824,9 +824,9 @@ export function registerPenguinInteractionHandlers(): void {
                 sourceKind: 'nonAction',
             }),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('penguins_secret_mission', (state, playerId, value, _data, random, timestamp) => {
+    registerAbilityRuntimePrompt('penguins_secret_mission', (state, playerId, value, _data, random, timestamp) => {
         const selections = (Array.isArray(value) ? value : []) as CardChoice[];
         const player = state.core.players[playerId];
         if (!player || selections.length === 0) return { state, events: [] };
@@ -866,9 +866,9 @@ export function registerPenguinInteractionHandlers(): void {
                 } as DeckReorderedEvent,
             ],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('penguins_regurgitating_penguin', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('penguins_regurgitating_penguin', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as CardChoice | undefined;
         const tracked = (data?.continuationContext as { topCards?: CardInstance[] } | undefined)?.topCards ?? [];
         const player = state.core.players[playerId];
@@ -907,9 +907,9 @@ export function registerPenguinInteractionHandlers(): void {
         const nextWithContext = next as typeof next & PromptContinuation<RegurgitatingPenguinOrderContinuation>;
         nextWithContext.data.continuationContext = { remainingCards: remaining.map(card => ({ uid: card.uid, defId: card.defId })) };
         return { state: queueInteraction(state, nextWithContext, { urgent: true }), events };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('penguins_regurgitating_penguin_order', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('penguins_regurgitating_penguin_order', (state, playerId, value, data, _random, timestamp) => {
         const ordered = (Array.isArray(value) ? value : []) as OrderChoice[];
         const context = data?.continuationContext as RegurgitatingPenguinOrderContinuation | undefined;
         const tracked = context?.remainingCards ?? [];
@@ -931,9 +931,9 @@ export function registerPenguinInteractionHandlers(): void {
                 timestamp,
             } as DeckReorderedEvent],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('penguins_baby_penguin', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('penguins_baby_penguin', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as CardChoice | undefined;
         const baseIndex = (data?.continuationContext as { baseIndex?: number } | undefined)?.baseIndex;
         if (selected?.skip || !selected?.cardUid || !selected.defId || baseIndex === undefined) return { state, events: [] };
@@ -941,9 +941,9 @@ export function registerPenguinInteractionHandlers(): void {
         if (!card || !isMinionCard(card) || (getMinionLikePower(card.defId) ?? 0) > 3) return { state, events: [] };
         const played = playMinionEventFromCard(state.core, playerId, card, baseIndex, timestamp, { reason: 'penguins_baby_penguin' });
         return { state, events: played ? [played] : [] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('penguins_a_wish_for_wings_that_work', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('penguins_a_wish_for_wings_that_work', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as { mode?: 'titan' | 'power' } | undefined;
         const context = data?.continuationContext as { baseIndex?: number; sourceCardUid?: string } | undefined;
         if (!selected?.mode || context?.baseIndex === undefined) return { state, events: [] };
@@ -959,9 +959,9 @@ export function registerPenguinInteractionHandlers(): void {
             state,
             events: [playTitan(titan, playerId, context.baseIndex, 'penguins_a_wish_for_wings_that_work', timestamp, state.core.bases[context.baseIndex]?.defId)],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('penguins_i_cant_tell_them_apart', (state, playerId, value, data, random, timestamp) => {
+    registerAbilityRuntimePrompt('penguins_i_cant_tell_them_apart', (state, playerId, value, data, random, timestamp) => {
         const selected = (Array.isArray(value) ? value : []) as MinionChoice[];
         const context = data?.continuationContext as { baseIndex?: number; sourceCardUid?: string } | undefined;
         if (context?.baseIndex === undefined || selected.length === 0) return { state, events: [] };
@@ -1012,9 +1012,9 @@ export function registerPenguinInteractionHandlers(): void {
             'penguins_i_cant_tell_them_apart',
         ));
         return { state, events };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('base_ice_floe', (state, playerId, value, data, random, timestamp) => {
+    registerAbilityRuntimePrompt('base_ice_floe', (state, playerId, value, data, random, timestamp) => {
         const selected = value as MinionChoice | undefined;
         const baseIndex = (data?.continuationContext as { baseIndex?: number } | undefined)?.baseIndex;
         if (selected?.skip || !selected?.minionUid || baseIndex === undefined) return { state, events: [] };
@@ -1039,5 +1039,5 @@ export function registerPenguinInteractionHandlers(): void {
                 ...buildPlayTopDeckMinionEvents(state.core, playerId, baseIndex, random, timestamp, 'base_ice_floe'),
             ],
         };
-    });
+    }, 'faction');
 }

@@ -56,7 +56,6 @@ export function BetrayalTurnIntroSurface({ title, skipLabel, onComplete, portrai
     React.useEffect(() => {
         if (skipping) return;
         let cancelled = false;
-        let secondBell: ReturnType<typeof setTimeout> | undefined;
         const playIfReady = () => {
             if (!cancelled && AudioManager.getSfxLoadState(BETRAYAL_TURN_BELL_KEY) === 'loaded') AudioManager.play(BETRAYAL_TURN_BELL_KEY);
         };
@@ -66,13 +65,11 @@ export function BetrayalTurnIntroSurface({ title, skipLabel, onComplete, portrai
             await AudioManager.preloadBlockingKeys([BETRAYAL_TURN_BELL_KEY]);
             if (cancelled) return;
             playIfReady();
-            if (!reduceMotion) secondBell = setTimeout(playIfReady, 1500);
         }).catch(() => {
             // Audio failure never retains the announcement.
         });
         return () => {
             cancelled = true;
-            clearTimeout(secondBell);
             AudioManager.stopSfx(BETRAYAL_TURN_BELL_KEY);
         };
     }, [reduceMotion, skipping]);
@@ -81,7 +78,7 @@ export function BetrayalTurnIntroSurface({ title, skipLabel, onComplete, portrai
         setSkipping(true);
     };
     const stage = skipping ? 'skip' : 'play';
-    const duration = reduceMotion ? 0.55 : 2.7;
+    const duration = reduceMotion ? 0.55 : 1.45;
 
     return <HudPortal>
         <motion.button
@@ -89,7 +86,7 @@ export function BetrayalTurnIntroSurface({ title, skipLabel, onComplete, portrai
             data-testid="betrayal-turn-intro-skip"
             data-presentation-stage={stage}
             aria-label={skipLabel}
-            className="fixed inset-0 isolate flex cursor-pointer items-center justify-center overflow-hidden border-0 bg-transparent p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#c5a56c]"
+            className="house-turn fixed isolate flex cursor-pointer items-center justify-center overflow-hidden border-0 bg-transparent p-0"
             style={{ zIndex: UI_Z_INDEX.modalFullscreenGate }}
             onClick={skip}
             initial="hidden"
@@ -124,7 +121,7 @@ export function BetrayalTurnIntroSurface({ title, skipLabel, onComplete, portrai
                     style={{ fontSize: 'clamp(32px, 3vw, 48px)', textShadow: '0 0 20px rgba(230,207,156,.25)' }}
                     variants={{
                         hidden: { opacity: 0, letterSpacing: reduceMotion ? '.24em' : '.6em', filter: reduceMotion ? 'none' : 'blur(6px)' },
-                        play: { opacity: 1, letterSpacing: '.24em', filter: 'blur(0px)', transition: { duration: reduceMotion ? 0.1 : 0.8, ease: 'easeOut' } },
+                        play: { opacity: 1, letterSpacing: '.24em', filter: 'blur(0px)', transition: { duration: reduceMotion ? 0.1 : 0.33, ease: 'easeOut' } },
                         skip: { opacity: 0, letterSpacing: '.24em', filter: 'blur(0px)', transition: { duration: 0.12 } },
                     }}
                 >{title}</motion.span>

@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EventStreamEntry } from '../../../engine/types';
+import type { BetrayalEvent } from '../events';
 import { useSceneMovement } from '../useSceneMovement';
 import { createStartedFirstScenarioCore } from './helpers/firstScenarioRuntimeHarness';
 import { BetrayalDomain, type BetrayalCore } from '../game';
@@ -19,7 +20,7 @@ function input(core: BetrayalCore, entries: EventStreamEntry[] = [], rollbackRev
     sprites: [...resolveBetrayalRoomSceneSprites(rooms, layout, 'zh-CN'),
         ...resolveBetrayalEntitySceneSprites(rooms, occupants, {}, layout, 'zh-CN', core.currentExplorer.playerId)] };
 }
-const after = (core: BetrayalCore, event: EventStreamEntry) => BetrayalDomain.reduce(structuredClone(core), event.event);
+const after = (core: BetrayalCore, event: EventStreamEntry) => BetrayalDomain.reduce(structuredClone(core), event.event as BetrayalEvent);
 
 type ChangeListener = (event: MediaQueryListEvent) => void;
 
@@ -61,6 +62,40 @@ afterEach(() => {
 });
 
 describe('confirmed movement presentation lifecycle', () => {
+    it('walks back down the grand staircase only for confirmed moves and clears the route on rollback', () => {
+        const before = createStartedFirstScenarioCore();
+        before.currentExplorer.roomId = 'upper-landing';
+        const next = structuredClone(before);
+        next.currentExplorer.roomId = 'grand-staircase';
+        const callbacks = { onStart: vi.fn(), onEnd: vi.fn(), onPresented: vi.fn() };
+        const { result, rerender } = renderHook(props => useSceneMovement({ ...props, ...callbacks }), { initialProps: input(before) });
+        expect(result.current.stairs.size).toBe(0);
+        rerender(input(next, [move(1, 'grand-staircase')]));
+        expect(result.current.stairs.get('player:0')).toEqual({ up: true, reverse: true });
+        rerender(input(before, [], 1));
+        expect(result.current.stairs.size).toBe(0);
+    });
+
+    it('uses the original lift floor for the trip and skips a stationary roll', () => {
+        const before = createStartedFirstScenarioCore();
+        const lift = before.rooms.find(room => room.id === 'upper-north')!;
+        lift.visualId = 'mysticElevator';
+        lift.state = 'discovered';
+        const next = structuredClone(before);
+        next.rooms.find(room => room.id === lift.id)!.floor = 'ground';
+        const event = (id: number, stayedPut: boolean): EventStreamEntry => ({
+            id, event: { type: 'ROOM_EFFECT_USED', timestamp: id, payload: {
+                effect: { roomId: lift.id, kind: 'mysticElevator', stayedPut, destinationRoomId: stayedPut ? null : 'ground-east' },
+            } },
+        });
+        const callbacks = { onStart: vi.fn(), onEnd: vi.fn(), onPresented: vi.fn() };
+        const { result, rerender } = renderHook(props => useSceneMovement({ ...props, ...callbacks }), { initialProps: input(before) });
+        rerender(input(next, [event(1, false)]));
+        expect(result.current.trip).toEqual({ id: '1', roomId: lift.id, from: 'upper' });
+        rerender(input(next, [event(1, false), event(2, true)]));
+        expect(result.current.trip).toBeUndefined();
+    });
+
     it('reveals a newly discovered room on its own nonblocking Pixi track and completes once', () => {
         const beforeCore = createStartedFirstScenarioCore();
         const room = beforeCore.rooms.find(candidate => candidate.floor === 'ground' && candidate.state !== 'discovered');
@@ -68,7 +103,6 @@ describe('confirmed movement presentation lifecycle', () => {
         const roomId = room!.id;
         beforeCore.currentExplorer = { ...beforeCore.currentExplorer, roomId };
         beforeCore.activeRoomId = roomId;
-        beforeCore.currentExplorerRoomId = roomId;
         const afterCore = structuredClone(beforeCore);
         const revealedRoom = afterCore.rooms.find(candidate => candidate.id === roomId)!;
         revealedRoom.state = 'discovered';
@@ -193,7 +227,6 @@ describe('confirmed movement presentation lifecycle', () => {
             const roomId = room!.id;
             beforeCore.currentExplorer = { ...beforeCore.currentExplorer, roomId };
             beforeCore.activeRoomId = roomId;
-            beforeCore.currentExplorerRoomId = roomId;
             const afterCore = structuredClone(beforeCore);
             const revealedRoom = afterCore.rooms.find(candidate => candidate.id === roomId)!;
             revealedRoom.state = 'discovered';
@@ -468,5 +501,39 @@ describe('confirmed movement presentation lifecycle', () => {
         expect(onEnd).toHaveBeenCalledTimes(1);
         if (reason !== 'unmount') { expect(result.current.active).toBe(false); unmount(); }
         expect(onEnd).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('collapsed room presentation', () => {
+    it.each([true, false])('uses the last roll at acknowledgement even off floor (saved by reroll: %s)', saved => {
+        const before = createStartedFirstScenarioCore();
+        before.currentExplorer.roomId = 'upper-north';
+        const room = before.rooms.find(r => r.id === 'upper-north')!;
+        room.visualId = 'collapsedRoom';
+        room.state = 'discovered';
+        const check = structuredClone(before);
+        check.currentExplorer.roomId = 'basement-landing';
+        const effect = {kind: 'speedCheckFallToBasement', originalRoomId: room.id,
+            previousDestinationRoomId: 'basement-landing', nextPlayerId: '1'};
+        check.recentRoll = { id: 'check', playerId: '0', roomEndTurn: effect } as BetrayalCore['recentRoll'];
+        const events: EventStreamEntry[] = [{id: 1, event: { type: 'TURN_ENDED', timestamp: 1,
+            payload: { roomEndTurnEffect: {...effect, roomId: room.id, playerId: '0', destinationRoomId: 'basement-landing'} } }}];
+        const callbacks = { onStart: vi.fn(), onEnd: vi.fn() };
+        const {result, rerender} = renderHook(props => useSceneMovement({...props, ...callbacks}), {initialProps: input(before)});
+        rerender(input(check, [...events]));
+        expect(result.current.fall?.play).toBe(false);
+        if (saved) {
+            const rerolled = structuredClone(check);
+            rerolled.currentExplorer.roomId = room.id;
+            rerolled.recentRoll!.roomEndTurn!.previousDestinationRoomId = undefined;
+            events.push({id: 2, event: { type: 'RECENT_ROLL_REROLLED', timestamp: 2, payload: {} }});
+            rerender(input(rerolled, [...events]));
+            expect(result.current.fall).toBeUndefined();
+        }
+        events.push({id: events.length+1, event: {type: 'TURN_END_ROLL_ACKNOWLEDGED', timestamp: 3, payload: {}}});
+        rerender(input({...check, recentRoll:null}, events));
+        expect(!!result.current.fall?.play).toBe(!saved);
+        rerender(input(before, [], 1));
+        expect(result.current.fall).toBeUndefined();
     });
 });

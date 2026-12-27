@@ -85,7 +85,7 @@ test.describe('反馈真实提交链路 E2E', () => {
         expect(submittedPayload.reporterType).toBe('user');
         expect(submittedPayload.source).toBe('feedback-modal');
         expect(submittedPayload.status).toBe('open');
-        expect(submittedPayload.contactInfo).toBe(probeContact.toLowerCase());
+        expect(submittedPayload.contactInfo).toBeUndefined();
 
         await expect(feedbackModal).toHaveCount(0, { timeout: 10_000 });
 
@@ -118,13 +118,29 @@ test.describe('反馈真实提交链路 E2E', () => {
             fullPage: true,
         });
 
+        const detailPath = '/admin-api/feedback/' + submittedPayload._id;
+        const detailRequest = page.waitForResponse(response =>
+            new URL(response.url()).pathname === detailPath && response.request().method() === 'GET');
         await row.click();
-        await expect(page.getByText(probeContent).last()).toBeVisible();
-        await expect(page.getByText(probeContact.toLowerCase()).last()).toBeVisible();
+        const detail = await (await detailRequest).json();
+        expect(detail.content).toBe(probeContent);
+        expect(detail.contactInfo).toBeUndefined();
+        expect(detail.canManage).toBe(false);
+        expect(detail.canUpdateStatus).toBe(true);
 
         await page.screenshot({
             path: `${SCREENSHOT_DIR}/03-admin-feedback-detail-after-submit.png`,
             fullPage: true,
         });
+
+        const explanation = '已在测试环境复核 ' + probeId;
+        page.once('dialog', dialog => dialog.accept(explanation));
+        const statusRequest = page.waitForResponse(response =>
+            new URL(response.url()).pathname === detailPath + '/status' && response.request().method() === 'PATCH');
+        await row.getByTitle('标记已解决').click();
+        expect((await statusRequest).status()).toBe(200);
+        const result = await (await page.request.get(detailPath)).json();
+        expect(result).toMatchObject({ status: 'resolved', resolvedMethod: explanation, content: probeContent });
+        expect(result.contactInfo).toBeUndefined();
     });
 });

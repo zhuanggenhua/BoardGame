@@ -1,6 +1,6 @@
 import type { MatchState, PlayerId, RandomFn } from '../../../engine/types';
 import { createSimpleChoice, queueInteraction, type PromptOption } from '../../../engine/systems/InteractionSystem';
-import { registerAbility, registerAbilityProgram } from '../domain/abilityRegistry';
+import { registerSimpleAbility, registerAbilityProgram } from '../domain/abilityRegistry';
 import type { AbilityContext, AbilityResult } from '../domain/abilityRegistry';
 import {
     createAbilityRuntimeContinuation,
@@ -30,7 +30,7 @@ import {
 } from '../domain/abilityHelpers';
 import { registerBaseAbility } from '../domain/baseAbilities';
 import type { BaseAbilityContext, BaseAbilityResult } from '../domain/baseAbilities';
-import { registerInteractionHandler } from '../domain/abilityInteractionHandlers';
+import { registerAbilityRuntimePrompt } from '../domain/abilityRuntime';
 import { registerCardAbilitySuppression, registerProtection, registerRestriction, registerTrigger } from '../domain/ongoingEffects';
 import type { ProtectionCheckContext, RestrictionCheckContext, TriggerContext, TriggerResult } from '../domain/ongoingEffects';
 import { buildValidatedOngoingDetachEvents } from '../domain/ongoingDetach';
@@ -2718,45 +2718,45 @@ export function registerWhatWereWeThinkingAbilities(): void {
     registerAbilityProgram('rock_stars_rock_of_luuv', 'onPlay', { program: createEffectProgram<AbilityContext, SmashUpCore, SmashUpEvent>(rockStarsRockOfLuuv) });
     registerAbilityProgram('rock_stars_guest_star', 'onPlay', { program: createEffectProgram<AbilityContext, SmashUpCore, SmashUpEvent>(rockStarsGuestStar) });
     registerAbilityProgram('rock_stars_tour_bus', 'onPlay', { program: createEffectProgram<AbilityContext, SmashUpCore, SmashUpEvent>(rockStarsTourBus) });
-    registerAbility('rock_stars_power_ballad', 'onPlay', rockStarsPowerBallad);
-    registerAbility('rock_stars_power_ballad', 'special', rockStarsPowerBallad);
-    registerAbility('rock_stars_total_sellout', 'special', rockStarsTotalSellout);
+    registerSimpleAbility('rock_stars_power_ballad', 'onPlay', rockStarsPowerBallad);
+    registerSimpleAbility('rock_stars_power_ballad', 'special', rockStarsPowerBallad);
+    registerSimpleAbility('rock_stars_total_sellout', 'special', rockStarsTotalSellout);
     registerAbilityProgram('rock_stars_the_monarch', 'talent', { program: createEffectProgram<AbilityContext, SmashUpCore, SmashUpEvent>(rockStarsTheMonarch) });
     registerAbilityProgram('rock_stars_classic_rocker', 'talent', {
         program: createEffectProgram<AbilityContext, SmashUpCore, SmashUpEvent>(rockStarsClassicRocker),
         validateUse: validateClassicRockerUse,
     });
     registerAbilityProgram('rock_stars_rick_roll', 'onPlay', { program: createEffectProgram<AbilityContext, SmashUpCore, SmashUpEvent>(rockStarsRickRoll) });
-    registerAbility('rock_stars_groupie', 'onPlay', rockStarsGroupie);
+    registerSimpleAbility('rock_stars_groupie', 'onPlay', rockStarsGroupie);
 
-    registerAbility('teddy_bears_square_deal', 'onPlay', teddyBearsSquareDeal);
-    registerAbility('teddy_bears_love_overload', 'special', teddyBearsLoveOverload);
+    registerSimpleAbility('teddy_bears_square_deal', 'onPlay', teddyBearsSquareDeal);
+    registerSimpleAbility('teddy_bears_love_overload', 'special', teddyBearsLoveOverload);
     registerAbilityProgram('teddy_bears_group_hug', 'onPlay', { program: createEffectProgram<AbilityContext, SmashUpCore, SmashUpEvent>(teddyBearsGroupHug) });
-    registerAbility('teddy_bears_care_package', 'onPlay', teddyBearsCarePackage);
+    registerSimpleAbility('teddy_bears_care_package', 'onPlay', teddyBearsCarePackage);
     registerAbilityProgram('teddy_bears_sir_squeezes', 'onPlay', { program: createEffectProgram<AbilityContext, SmashUpCore, SmashUpEvent>(teddyBearsSirSqueezes) });
-    registerAbility('teddy_bears_tea_party', 'talent', teddyBearsTeaParty);
+    registerSimpleAbility('teddy_bears_tea_party', 'talent', teddyBearsTeaParty);
 
-    registerAbility('grannies_chicken_soup', 'onPlay', granniesChickenSoup);
-    registerAbility('grannies_grannys_purse', 'onPlay', granniesGrannysPurse);
-    registerAbility('grannies_always_room_at_grannys', 'special', granniesAlwaysRoomAtGrannys);
-    registerAbility('grannies_attic_treasures', 'onPlay', granniesAtticTreasures);
-    registerAbility('grannies_hush_my_stories_are_on', 'onPlay', granniesHushMyStoriesAreOn);
-    registerAbility('grannies_knitting_circle', 'onPlay', granniesKnittingCircle);
-    registerAbility('grannies_matriarch', 'talent', granniesMatriarch);
-    registerAbility('grannies_granny', 'talent', granniesGranny);
-    registerAbility('grannies_nana', 'onPlay', granniesNana);
-    registerAbility('grannies_grandma', 'onPlay', granniesGrandma);
+    registerSimpleAbility('grannies_chicken_soup', 'onPlay', granniesChickenSoup);
+    registerSimpleAbility('grannies_grannys_purse', 'onPlay', granniesGrannysPurse);
+    registerSimpleAbility('grannies_always_room_at_grannys', 'special', granniesAlwaysRoomAtGrannys);
+    registerSimpleAbility('grannies_attic_treasures', 'onPlay', granniesAtticTreasures);
+    registerSimpleAbility('grannies_hush_my_stories_are_on', 'onPlay', granniesHushMyStoriesAreOn);
+    registerSimpleAbility('grannies_knitting_circle', 'onPlay', granniesKnittingCircle);
+    registerSimpleAbility('grannies_matriarch', 'talent', granniesMatriarch);
+    registerSimpleAbility('grannies_granny', 'talent', granniesGranny);
+    registerSimpleAbility('grannies_nana', 'onPlay', granniesNana);
+    registerSimpleAbility('grannies_grandma', 'onPlay', granniesGrandma);
 
-    registerAbility('explorers_idaho_smith', 'onPlay', explorersIdahoSmith);
-    registerAbility('explorers_lost_city', 'special', explorersLostCity);
-    registerAbility('explorers_you_call_this_archaeology', 'onPlay', explorersMoveOneOwnMinion);
-    registerAbility('explorers_you_call_this_archaeology', 'special', explorersMoveOneOwnMinion);
-    registerAbility('explorers_fortune_and_glory', 'onPlay', explorersFortuneAndGlory);
-    registerAbility('explorers_glory_hound', 'onPlay', explorersGloryHound);
-    registerAbility('explorers_it_belongs_in_a_museum', 'onPlay', explorersItBelongsInAMuseum);
-    registerAbility('explorers_x_never_marks_the_spot', 'onPlay', explorersXNeverMarksTheSpot);
-    registerAbility('explorers_i_said_no_camels', 'onPlay', explorersISaidNoCamels);
-    registerAbility('explorers_dr_livingstone_i_presume', 'onPlay', explorersDrLivingstone);
+    registerSimpleAbility('explorers_idaho_smith', 'onPlay', explorersIdahoSmith);
+    registerSimpleAbility('explorers_lost_city', 'special', explorersLostCity);
+    registerSimpleAbility('explorers_you_call_this_archaeology', 'onPlay', explorersMoveOneOwnMinion);
+    registerSimpleAbility('explorers_you_call_this_archaeology', 'special', explorersMoveOneOwnMinion);
+    registerSimpleAbility('explorers_fortune_and_glory', 'onPlay', explorersFortuneAndGlory);
+    registerSimpleAbility('explorers_glory_hound', 'onPlay', explorersGloryHound);
+    registerSimpleAbility('explorers_it_belongs_in_a_museum', 'onPlay', explorersItBelongsInAMuseum);
+    registerSimpleAbility('explorers_x_never_marks_the_spot', 'onPlay', explorersXNeverMarksTheSpot);
+    registerSimpleAbility('explorers_i_said_no_camels', 'onPlay', explorersISaidNoCamels);
+    registerSimpleAbility('explorers_dr_livingstone_i_presume', 'onPlay', explorersDrLivingstone);
 
     registerTrigger('rock_stars_hot_venue', 'onTurnEnd', rockStarsHotVenueTurnEnd, {
         optional: true,
@@ -2850,54 +2850,54 @@ export function registerWhatWereWeThinkingAbilities(): void {
 }
 
 export function registerWhatWereWeThinkingInteractionHandlers(): void {
-    registerInteractionHandler('base_palooza', (state, playerId, value, interactionData, _random, timestamp) =>
-        handlePaloozaPrompt(state, playerId, value, interactionData, timestamp));
-    registerInteractionHandler('grannies_granny', (state, playerId, value, interactionData, _random, timestamp) =>
-        handleDeckTopBottomPrompt(state, playerId, value, interactionData, timestamp, 'grannies_granny'));
-    registerInteractionHandler('grannies_grandma', (state, playerId, value, interactionData, _random, timestamp) =>
-        handleDeckTopBottomPrompt(state, playerId, value, interactionData, timestamp, 'grannies_grandma'));
-    registerInteractionHandler('base_grandmas_house', (state, playerId, value, interactionData, _random, timestamp) =>
-        handleDeckTopBottomPrompt(state, playerId, value, interactionData, timestamp, 'base_grandmas_house'));
-    registerInteractionHandler('grannies_grannys_purse', (state, playerId, value, interactionData, _random, timestamp) =>
-        handleGrannysPursePrompt(state, playerId, value, interactionData, timestamp));
-    registerInteractionHandler('grannies_nana', (state, playerId, value, interactionData, _random, timestamp) =>
-        handleGranniesNanaPrompt(state, playerId, value, interactionData, timestamp));
-    registerInteractionHandler('grannies_chicken_soup', (state, playerId, value, _interactionData, _random, timestamp) =>
-        handleGranniesPlacementPrompt(state, playerId, value, timestamp, 'grannies_chicken_soup', 2));
-    registerInteractionHandler('grannies_always_room_at_grannys', (state, playerId, value, _interactionData, _random, timestamp) =>
-        handleGranniesPlacementPrompt(state, playerId, value, timestamp, 'grannies_always_room_at_grannys', 3));
-    registerInteractionHandler('grannies_attic_treasures', (state, playerId, value, _interactionData, random, timestamp) =>
-        handleGranniesAtticTreasuresPrompt(state, playerId, value, random, timestamp));
-    registerInteractionHandler('grannies_knitting_circle', (state, playerId, value, _interactionData, random, timestamp) =>
-        handleGranniesKnittingCirclePrompt(state, playerId, value, random, timestamp));
-    registerInteractionHandler('base_retirement_community', (state, playerId, value, interactionData, _random, timestamp) =>
-        handleRetirementCommunityPrompt(state, playerId, value, interactionData, timestamp));
-    registerInteractionHandler('explorers_idaho_smith', (state, playerId, value, interactionData, _random, timestamp) =>
-        handleExplorersIdahoSmithPrompt(state, playerId, value, interactionData, timestamp));
-    registerInteractionHandler('explorers_idaho_smith_confirm', (state, playerId, value, interactionData, _random, timestamp) =>
-        handleExplorersIdahoSmithPrompt(state, playerId, value, interactionData, timestamp));
-    registerInteractionHandler('explorers_lost_city', (state, playerId, value, interactionData, _random, timestamp) =>
-        handleExplorersLostCityPrompt(state, playerId, value, interactionData, timestamp));
-    registerInteractionHandler('explorers_you_call_this_archaeology', (state, playerId, value, interactionData, _random, timestamp) =>
-        handleExplorersMoveOneMinionPrompt(state, playerId, value, interactionData, timestamp));
-    registerInteractionHandler('explorers_you_call_this_archaeology_choose_base', (state, playerId, value, interactionData, _random, timestamp) =>
-        handleExplorersMoveOneBasePrompt(state, playerId, value, interactionData, timestamp));
-    registerInteractionHandler('explorers_fortune_and_glory', (state, playerId, value, interactionData, _random, timestamp) =>
-        handleExplorersFortuneSourcePrompt(state, playerId, value, interactionData, timestamp));
-    registerInteractionHandler('explorers_fortune_and_glory_destination', (state, playerId, value, interactionData, _random, timestamp) =>
-        handleExplorersFortuneDestinationPrompt(state, playerId, value, interactionData, timestamp));
-    registerInteractionHandler('explorers_fortune_and_glory_minions', (state, playerId, value, interactionData, _random, timestamp) =>
-        handleExplorersFortuneMinionsPrompt(state, playerId, value, interactionData, timestamp));
-    registerInteractionHandler('explorers_glory_hound', (state, playerId, value, interactionData, _random, timestamp) =>
-        handleExplorersGloryHoundPrompt(state, playerId, value, interactionData, timestamp));
-    registerInteractionHandler('explorers_it_belongs_in_a_museum', (state, playerId, value, interactionData, _random, timestamp) =>
-        handleExplorersMuseumPrompt(state, playerId, value, interactionData, timestamp));
-    registerInteractionHandler('explorers_x_never_marks_the_spot', (state, playerId, value, interactionData, _random, timestamp) =>
-        handleExplorersXPrompt(state, playerId, value, interactionData, timestamp));
-    registerInteractionHandler('explorers_i_said_no_camels', (state, playerId, value, interactionData, random, timestamp) =>
-        handleExplorersCamelsPrompt(state, playerId, value, interactionData, random, timestamp));
-    registerInteractionHandler('explorers_dr_livingstone_i_presume', (state, playerId, value, interactionData, random, timestamp) =>
-        handleExplorersDrLivingstonePrompt(state, playerId, value, interactionData, random, timestamp));
-    registerInteractionHandler('explorers_forgotten_horrors', (state, playerId, value, interactionData, _random, timestamp) =>
-        handleExplorersForgottenHorrorsPrompt(state, playerId, value, interactionData, timestamp));
+    registerAbilityRuntimePrompt('base_palooza', (state, playerId, value, interactionData, _random, timestamp) =>
+        handlePaloozaPrompt(state, playerId, value, interactionData, timestamp), 'faction');
+    registerAbilityRuntimePrompt('grannies_granny', (state, playerId, value, interactionData, _random, timestamp) =>
+        handleDeckTopBottomPrompt(state, playerId, value, interactionData, timestamp, 'grannies_granny'), 'faction');
+    registerAbilityRuntimePrompt('grannies_grandma', (state, playerId, value, interactionData, _random, timestamp) =>
+        handleDeckTopBottomPrompt(state, playerId, value, interactionData, timestamp, 'grannies_grandma'), 'faction');
+    registerAbilityRuntimePrompt('base_grandmas_house', (state, playerId, value, interactionData, _random, timestamp) =>
+        handleDeckTopBottomPrompt(state, playerId, value, interactionData, timestamp, 'base_grandmas_house'), 'faction');
+    registerAbilityRuntimePrompt('grannies_grannys_purse', (state, playerId, value, interactionData, _random, timestamp) =>
+        handleGrannysPursePrompt(state, playerId, value, interactionData, timestamp), 'faction');
+    registerAbilityRuntimePrompt('grannies_nana', (state, playerId, value, interactionData, _random, timestamp) =>
+        handleGranniesNanaPrompt(state, playerId, value, interactionData, timestamp), 'faction');
+    registerAbilityRuntimePrompt('grannies_chicken_soup', (state, playerId, value, _interactionData, _random, timestamp) =>
+        handleGranniesPlacementPrompt(state, playerId, value, timestamp, 'grannies_chicken_soup', 2), 'faction');
+    registerAbilityRuntimePrompt('grannies_always_room_at_grannys', (state, playerId, value, _interactionData, _random, timestamp) =>
+        handleGranniesPlacementPrompt(state, playerId, value, timestamp, 'grannies_always_room_at_grannys', 3), 'faction');
+    registerAbilityRuntimePrompt('grannies_attic_treasures', (state, playerId, value, _interactionData, random, timestamp) =>
+        handleGranniesAtticTreasuresPrompt(state, playerId, value, random, timestamp), 'faction');
+    registerAbilityRuntimePrompt('grannies_knitting_circle', (state, playerId, value, _interactionData, random, timestamp) =>
+        handleGranniesKnittingCirclePrompt(state, playerId, value, random, timestamp), 'faction');
+    registerAbilityRuntimePrompt('base_retirement_community', (state, playerId, value, interactionData, _random, timestamp) =>
+        handleRetirementCommunityPrompt(state, playerId, value, interactionData, timestamp), 'faction');
+    registerAbilityRuntimePrompt('explorers_idaho_smith', (state, playerId, value, interactionData, _random, timestamp) =>
+        handleExplorersIdahoSmithPrompt(state, playerId, value, interactionData, timestamp), 'faction');
+    registerAbilityRuntimePrompt('explorers_idaho_smith_confirm', (state, playerId, value, interactionData, _random, timestamp) =>
+        handleExplorersIdahoSmithPrompt(state, playerId, value, interactionData, timestamp), 'faction');
+    registerAbilityRuntimePrompt('explorers_lost_city', (state, playerId, value, interactionData, _random, timestamp) =>
+        handleExplorersLostCityPrompt(state, playerId, value, interactionData, timestamp), 'faction');
+    registerAbilityRuntimePrompt('explorers_you_call_this_archaeology', (state, playerId, value, interactionData, _random, timestamp) =>
+        handleExplorersMoveOneMinionPrompt(state, playerId, value, interactionData, timestamp), 'faction');
+    registerAbilityRuntimePrompt('explorers_you_call_this_archaeology_choose_base', (state, playerId, value, interactionData, _random, timestamp) =>
+        handleExplorersMoveOneBasePrompt(state, playerId, value, interactionData, timestamp), 'faction');
+    registerAbilityRuntimePrompt('explorers_fortune_and_glory', (state, playerId, value, interactionData, _random, timestamp) =>
+        handleExplorersFortuneSourcePrompt(state, playerId, value, interactionData, timestamp), 'faction');
+    registerAbilityRuntimePrompt('explorers_fortune_and_glory_destination', (state, playerId, value, interactionData, _random, timestamp) =>
+        handleExplorersFortuneDestinationPrompt(state, playerId, value, interactionData, timestamp), 'faction');
+    registerAbilityRuntimePrompt('explorers_fortune_and_glory_minions', (state, playerId, value, interactionData, _random, timestamp) =>
+        handleExplorersFortuneMinionsPrompt(state, playerId, value, interactionData, timestamp), 'faction');
+    registerAbilityRuntimePrompt('explorers_glory_hound', (state, playerId, value, interactionData, _random, timestamp) =>
+        handleExplorersGloryHoundPrompt(state, playerId, value, interactionData, timestamp), 'faction');
+    registerAbilityRuntimePrompt('explorers_it_belongs_in_a_museum', (state, playerId, value, interactionData, _random, timestamp) =>
+        handleExplorersMuseumPrompt(state, playerId, value, interactionData, timestamp), 'faction');
+    registerAbilityRuntimePrompt('explorers_x_never_marks_the_spot', (state, playerId, value, interactionData, _random, timestamp) =>
+        handleExplorersXPrompt(state, playerId, value, interactionData, timestamp), 'faction');
+    registerAbilityRuntimePrompt('explorers_i_said_no_camels', (state, playerId, value, interactionData, random, timestamp) =>
+        handleExplorersCamelsPrompt(state, playerId, value, interactionData, random, timestamp), 'faction');
+    registerAbilityRuntimePrompt('explorers_dr_livingstone_i_presume', (state, playerId, value, interactionData, random, timestamp) =>
+        handleExplorersDrLivingstonePrompt(state, playerId, value, interactionData, random, timestamp), 'faction');
+    registerAbilityRuntimePrompt('explorers_forgotten_horrors', (state, playerId, value, interactionData, _random, timestamp) =>
+        handleExplorersForgottenHorrorsPrompt(state, playerId, value, interactionData, timestamp), 'faction');
 }

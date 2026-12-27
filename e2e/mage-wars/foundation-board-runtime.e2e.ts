@@ -3166,6 +3166,56 @@ test.describe('Mage Wars foundation runtime board', () => {
         await assertNoFatalFrontendErrors([{ label: 'mage-wars-mobile', diagnostics }]);
     });
 
+    test('灰熊移动后无需重新选中即可点击女祭司发动利爪', async ({ context, page }, testInfo) => {
+        test.setTimeout(120_000);
+        await page.setViewportSize({ width: 1920, height: 1080 });
+        const diagnostics = await openMageWarsBoard(context, page, 'mage-wars-bear-quick-attack');
+        await page.evaluate(() => {
+            const harness = (window as Window & { __BG_TEST_HARNESS__?: MageWarsHarness }).__BG_TEST_HARNESS__;
+            const current = harness?.state?.get();
+            if (!current || !harness?.state) throw new Error('missing harness state');
+            const bear = {
+                id: 'moving-bear', kind: 'creature', ownerId: '0', sourceSpellCardId: 2802,
+                sourceObjectId: 'spell-2802', combatProfilesSource: 'config', name: '钢爪灰熊',
+                zoneId: 'a2', life: 15, damage: 0, armor: 3, actionReady: true, guarding: false, statusTokens: {},
+            };
+            return harness.state.set({
+                ...current,
+                sys: { ...current.sys, phase: 'creatureAction' },
+                core: {
+                    ...current.core, currentPlayerId: '0', phaseActorId: '0', phaseReadyPlayerIds: [],
+                    objects: { [bear.id]: bear },
+                    players: {
+                        ...current.core.players,
+                        '1': { ...current.core.players['1'], mageZoneId: 'b2' },
+                    },
+                    arena: current.core.arena.map(zone => ({
+                        ...zone,
+                        occupantIds: zone.id === 'b2' ? ['1'] : zone.occupantIds.filter(id => id !== '1'),
+                        objectIds: zone.id === bear.zoneId ? [bear.id] : [],
+                    })),
+                },
+            });
+        });
+        await clickVisibleMageWarsFieldCard(page, 'moving-bear');
+        const zone = page.getByTestId('mage-wars-arena-zone-b2');
+        await expect(zone).toHaveAttribute('data-legal-move-zone', 'true');
+        await zone.click({ position: { x: 18, y: 20 } });
+        await expect(zone.locator('[data-object-id="moving-bear"][data-field-card-role="source"]')).toBeVisible();
+        const opponent = zone.locator('[data-testid="mage-wars-zone-mage-entity"][data-player-id="1"]');
+        const evidenceDir = `test-results/evidence-screenshots/_temporary/mage-wars/bear-attack/${process.env.PW_E2E_SESSION_ID ?? testInfo.testId}`;
+        await mkdir(evidenceDir, { recursive: true });
+        await page.screenshot({ path: `${evidenceDir}/bear-after-move.png` });
+        await opponent.click();
+        await expect.poll(() => page.evaluate(() => {
+            const harness = (window as Window & { __BG_TEST_HARNESS__?: MageWarsHarness }).__BG_TEST_HARNESS__;
+            const stream = harness?.state?.get()?.sys.eventStream as { entries: { event: { type: string, payload: unknown } }[] };
+            return stream.entries.find(entry => entry.event.type === 'MW_ARENA_OBJECT_ATTACK_DECLARED')?.event.payload;
+        })).toMatchObject({ attackerObjectId: 'moving-bear', targetPlayerId: '1', attackProfileId: 'attack-0' });
+        await page.screenshot({ path: `${evidenceDir}/bear-quick-attack.png` });
+        await assertNoFatalFrontendErrors([{ label: 'mage-wars-bear-attack', diagnostics }]);
+    });
+
     test('自由对战部署阶段提示与巢穴计划部署全流程可感知', async ({ context, page }, testInfo) => {
         test.setTimeout(90_000);
         await page.setViewportSize({ width: 1920, height: 1080 });
@@ -3241,7 +3291,7 @@ test.describe('Mage Wars foundation runtime board', () => {
                     phase: 'deployment',
                     allowedSpellTypes: ['生物'],
                     allowedTypeLineIncludes: ['动物'],
-                    channeling: 4,
+                    channeling: 2,
                 },
                 mana: 4,
                 name: '巢穴',

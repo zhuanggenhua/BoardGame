@@ -82,6 +82,7 @@ interface FeedbackItem {
     errorContext?: FeedbackErrorContext;
     createdAt: string;
     canManage?: boolean;
+    canUpdateStatus?: boolean;
 }
 
 function summarizeFeedbackElement(element?: FeedbackElementSummary): string {
@@ -374,6 +375,12 @@ function MetaBadge({ children, tone = 'bg-zinc-100 text-zinc-600' }: { children:
 
 export default function AdminFeedbackPage() {
     const { token, user } = useAuth();
+    // 切换身份即销毁详情、预览和未完成请求所属的页面，避免跨账号复用私有数据。
+    const identity = user && token ? [user.id, user.role, ...(user.developerGameIds ?? [])].join(':') : 'guest';
+    return <FeedbackSession key={identity} token={token} user={user} />;
+}
+
+function FeedbackSession({ token, user }: Pick<ReturnType<typeof useAuth>, 'token' | 'user'>) {
     const { success, error } = useToast();
     const { t } = useTranslation('admin');
 
@@ -606,7 +613,7 @@ export default function AdminFeedbackPage() {
 
     const handleStatusUpdate = useCallback(async (id: string, newStatus: string) => {
         const target = feedbacks.find((feedback) => feedback._id === id);
-        if (!target?.canManage) {
+        if (!target || !(target.canUpdateStatus ?? target.canManage)) {
             error('你没有权限修改该反馈');
             return;
         }
@@ -640,7 +647,7 @@ export default function AdminFeedbackPage() {
                 method: 'PATCH',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
+                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
                 },
                 body: JSON.stringify({
                     status: newStatus,
@@ -1230,7 +1237,7 @@ function FeedbackRow({
                     value={item.status}
                     onChange={(value) => onStatusUpdate(item._id, value)}
                     options={statusOptions}
-                    disabled={!item.canManage}
+                    disabled={!(item.canUpdateStatus ?? item.canManage)}
                 />
             </td>
 
@@ -1253,10 +1260,10 @@ function FeedbackRow({
                     <button
                         type="button"
                         onClick={() => onStatusUpdate(item._id, item.status === 'resolved' ? 'open' : 'resolved')}
-                        disabled={!item.canManage}
+                        disabled={!(item.canUpdateStatus ?? item.canManage)}
                         className={cn(
                             'rounded p-1 transition-colors',
-                            item.canManage ? 'hover:bg-zinc-100' : 'cursor-not-allowed opacity-40',
+                            (item.canUpdateStatus ?? item.canManage) ? 'hover:bg-zinc-100' : 'cursor-not-allowed opacity-40',
                         )}
                         title={item.status === 'resolved' ? t('feedback.actions.reopen') : t('feedback.actions.resolve')}
                     >
@@ -1369,15 +1376,15 @@ function FeedbackDetailPanel({
                             value={item.status}
                             onChange={(value) => onStatusUpdate(item._id, value)}
                             options={statusOptions}
-                            disabled={!item.canManage}
+                            disabled={!(item.canUpdateStatus ?? item.canManage)}
                         />
                         <button
                             type="button"
                             onClick={() => onStatusUpdate(item._id, item.status === 'resolved' ? 'open' : 'resolved')}
-                            disabled={!item.canManage}
+                            disabled={!(item.canUpdateStatus ?? item.canManage)}
                             className={cn(
                                 'inline-flex h-5 items-center gap-1 rounded-md border border-zinc-200 px-2 text-[10px] font-medium text-zinc-600 transition-colors',
-                                item.canManage ? 'hover:bg-zinc-50' : 'cursor-not-allowed opacity-40',
+                                (item.canUpdateStatus ?? item.canManage) ? 'hover:bg-zinc-50' : 'cursor-not-allowed opacity-40',
                             )}
                         >
                             {item.status === 'resolved'

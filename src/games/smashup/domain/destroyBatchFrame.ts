@@ -41,10 +41,11 @@ const executeDestroyBody = createEffectProgram<DestroyBodyContext, SmashUpCore, 
     const member = (frame?.metadata?.members as Member[] | undefined)?.find(item => item.event.payload.minionUid === context.minionUid);
     if (!member || member.body !== 'running' || member.outcome !== 'destroy') throw new Error(`消灭正文事务不匹配: ${context.id}:${context.minionUid}`);
     const source = member.event.payload;
-    const executor = resolveOnDestroy(source.minionDefId);
+    const defId = source.grantedDestroyDefId ?? source.minionDefId;
+    const executor = resolveOnDestroy(defId);
     if (!executor) return { events: [] };
     return executor({ state: context.matchState.core, matchState: context.matchState,
-        playerId: source.controllerId ?? source.ownerId, cardUid: source.minionUid, defId: source.minionDefId,
+        playerId: source.controllerId ?? source.ownerId, cardUid: source.minionUid, defId,
         baseIndex: source.fromBaseIndex, random: context.random, now: context.now,
         destroyBatchBodyOrigin: { batchId: context.id, minionUid: source.minionUid } });
 }, { stableId: 'smashup:destroy-batch-body:v1' });

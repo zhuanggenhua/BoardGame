@@ -58,7 +58,7 @@ export function resolveBetrayalEntitySceneSprites(
         const slots = resolveRoomEntitySlots([
             ...occupants.map(explorer => `player:${explorer.playerId}`),
             ...monsters.map(monster => `monster:${monster.id}`),
-        ], room.id === girlRoomId);
+        ], room.id === girlRoomId, room);
         const rect = resolveRoomTileStyle(room, layout);
         return [
             ...occupants.flatMap(explorer => {

@@ -29,14 +29,11 @@ import {
 
 const ITEM_DISCOVERY_CONFIRMATION_EVIDENCE_DIR = resolve(process.cwd(), 'evidence/betrayal-item-discovery-confirmation');
 const ARMORY_PLACEMENT_SCREENSHOT = `${ITEM_DISCOVERY_CONFIRMATION_EVIDENCE_DIR}/01-器械库-确认房间朝向.jpg`;
-const ARMORY_DISCOVERY_BURIED_CARD_SCREENSHOT = `${ITEM_DISCOVERY_CONFIRMATION_EVIDENCE_DIR}/02-器械库-展示急救包.jpg`;
-const ARMORY_DISCOVERY_WEAPON_READY_SCREENSHOT = `${ITEM_DISCOVERY_CONFIRMATION_EVIDENCE_DIR}/03-器械库-展示砍刀并确认.jpg`;
-const ARMORY_DISCOVERY_SELF_CONFIRMED_SCREENSHOT = `${ITEM_DISCOVERY_CONFIRMATION_EVIDENCE_DIR}/03a-器械库-本人确认后显示已确认进度.jpg`;
-const ARMORY_PLAYER_ONE_CONFIRM_SCREENSHOT = `${ITEM_DISCOVERY_CONFIRMATION_EVIDENCE_DIR}/03b-器械库-玩家一确认砍刀.jpg`;
-const ARMORY_DISCOVERY_TWO_CONFIRMED_SCREENSHOT = `${ITEM_DISCOVERY_CONFIRMATION_EVIDENCE_DIR}/03c-器械库-两人确认后显示已确认进度.jpg`;
-const ARMORY_PLAYER_TWO_CONFIRM_SCREENSHOT = `${ITEM_DISCOVERY_CONFIRMATION_EVIDENCE_DIR}/03d-器械库-玩家二确认砍刀.jpg`;
-const ARMORY_DISCOVERY_GAIN_ANIMATION_SCREENSHOT = `${ITEM_DISCOVERY_CONFIRMATION_EVIDENCE_DIR}/03e-器械库-最终确认飞入持有区动画.jpg`;
-const ARMORY_INVENTORY_SCREENSHOT = `${ITEM_DISCOVERY_CONFIRMATION_EVIDENCE_DIR}/04-器械库-全员确认完毕回牌桌持有区.jpg`;
+const ARMORY_DISPLAY_SCREENSHOT = `${ITEM_DISCOVERY_CONFIRMATION_EVIDENCE_DIR}/02-器械库-查看陈列品.jpg`;
+const ARMORY_DISCOVERY_WEAPON_READY_SCREENSHOT = `${ITEM_DISCOVERY_CONFIRMATION_EVIDENCE_DIR}/03-器械库-等待直接拾取砍刀.jpg`;
+const ARMORY_PLAYER_ONE_CONFIRM_SCREENSHOT = `${ITEM_DISCOVERY_CONFIRMATION_EVIDENCE_DIR}/03b-器械库-玩家一旁观砍刀.jpg`;
+const ARMORY_PLAYER_TWO_CONFIRM_SCREENSHOT = `${ITEM_DISCOVERY_CONFIRMATION_EVIDENCE_DIR}/03d-器械库-玩家二旁观砍刀.jpg`;
+const ARMORY_INVENTORY_SCREENSHOT = `${ITEM_DISCOVERY_CONFIRMATION_EVIDENCE_DIR}/04-器械库-当事人拾取后回牌桌持有区.jpg`;
 const ORDINARY_ITEM_DISCOVERY_EVIDENCE_DIR = resolve(process.cwd(), 'evidence/betrayal-ordinary-item-discovery-confirmation');
 const ORDINARY_ITEM_PLACEMENT_SCREENSHOT = `${ORDINARY_ITEM_DISCOVERY_EVIDENCE_DIR}/01-金库-确认房间朝向.jpg`;
 const ORDINARY_ITEM_DISCOVERY_SCREENSHOT = `${ORDINARY_ITEM_DISCOVERY_EVIDENCE_DIR}/02-金库-物品发现确认.jpg`;
@@ -761,34 +758,14 @@ test.describe('山屋惊魂高风险持有物代表链', () => {
 
         const discoveryPanel = page.getByTestId('betrayal-discovery-panel');
         await expect(discoveryPanel).toBeVisible({ timeout: 30000 });
-        await expect(discoveryPanel).toHaveAttribute('aria-label', /物品牌 急救包/);
-        await expect(discoveryPanel.getByTestId('betrayal-discovery-card-front-atlas')).toBeVisible();
-        await expect(page.getByTestId('betrayal-discovery-detail')).toContainText('物品牌 急救包');
-        await expect(page.getByTestId('betrayal-discovery-detail')).not.toContainText('器械库获得砍刀');
-        await expect(page.getByTestId('betrayal-discovery-detail')).not.toContainText('展示后埋葬急救包');
-        await expect(discoveryPanel).not.toContainText('无发现牌');
-        await expect(discoveryPanel).not.toContainText('没有事件、物品或预兆发现牌');
-        await expect(discoveryPanel).not.toContainText('军械库');
+        const face = discoveryPanel.getByTestId('betrayal-discovery-card-front-atlas');
+        await expect(face).toHaveAccessibleName('砍刀', { timeout: 30000 });
+        await expect(face).toBeVisible();
+        await expect(discoveryPanel.getByTestId('betrayal-find-inspection')).toHaveCount(0);
         await expect(discoveryPanel.getByTestId('betrayal-discovery-resolution-step')).toHaveCount(2);
         await expect(page.getByTestId('betrayal-room-latest-feedback')).toContainText('探索到器械库');
-        await expect(page.locator('[data-testid="betrayal-inventory-hunting-knife-armory-0-1"]')).toHaveCount(0);
-        await expect(page.locator('[data-testid="betrayal-inventory-medical-kit-0"]')).toHaveCount(0);
-        const firstSearchStep = discoveryPanel.getByTestId('betrayal-discovery-search-step');
-        await expect(firstSearchStep).toHaveCount(1);
-        await expect(firstSearchStep).toContainText('展示后埋葬急救包');
-        await expect(firstSearchStep).toHaveAttribute('data-room-discovery-search-index', '1');
-        await expect(firstSearchStep).toHaveAttribute('data-room-discovery-search-total', '2');
-        await expect(firstSearchStep).toHaveAttribute('data-room-discovery-search-outcome', 'buried');
-        await expect(discoveryPanel.getByTestId('betrayal-discovery-final-effect')).toHaveCount(0);
-        await expect(discoveryPanel.getByTestId('betrayal-discovery-continue')).toContainText('下一张');
-        await expect(discoveryPanel.getByTestId('betrayal-discovery-continue')).toHaveAttribute('data-pending-card-resolution-step', '1/1');
-        await expect(discoveryPanel).not.toContainText('确认本步');
-        await saveScreenshot(page, ARMORY_DISCOVERY_BURIED_CARD_SCREENSHOT);
-
-        await discoveryPanel.getByTestId('betrayal-discovery-continue').click();
-        await expect(discoveryPanel).toBeVisible();
-        await expect(discoveryPanel).toHaveAttribute('aria-label', /物品牌 砍刀/);
-        await expect(discoveryPanel.getByTestId('betrayal-discovery-card-front-atlas')).toBeVisible();
+        await expect(page.getByTestId('betrayal-inventory-medical-kit-0')).toHaveCount(0);
+        await saveScreenshot(page, ARMORY_DISPLAY_SCREENSHOT);
         await expect(discoveryPanel).not.toContainText('无发现牌');
         await expect(discoveryPanel).not.toContainText('没有事件、物品或预兆发现牌');
         await expect(discoveryPanel).not.toContainText('军械库');
@@ -803,7 +780,7 @@ test.describe('山屋惊魂高风险持有物代表链', () => {
         await expect(hiddenFinalEffect).toHaveClass(/sr-only/);
         await expect(hiddenFinalEffect).toContainText('展示后埋葬急救包；器械库获得砍刀');
         await expect(page.locator('[data-testid="betrayal-inventory-hunting-knife-armory-0-1"]')).toHaveCount(0);
-        await expect(discoveryPanel.getByTestId('betrayal-discovery-continue')).toContainText('确认');
+        await expect(discoveryPanel.getByTestId('betrayal-discovery-continue')).toHaveAccessibleName('收下砍刀');
         await expect(discoveryPanel.getByTestId('betrayal-discovery-continue')).not.toHaveAttribute('data-pending-card-resolution-step');
         await expect(discoveryPanel).not.toContainText('确认本步');
         await saveScreenshot(page, ARMORY_DISCOVERY_WEAPON_READY_SCREENSHOT);
@@ -813,7 +790,7 @@ test.describe('山屋惊魂高风险持有物代表链', () => {
             throw new Error('器械库缺少待确认结算');
         }
         await expect((await readCurrentCore(page)).pendingCardResolutionQueue).toHaveLength(1);
-        await expectPendingResolutionConfirmationCount(page, armoryResolutionId, 0, 3);
+        await expectPendingResolutionConfirmationCount(page, armoryResolutionId, 0, 1);
 
         const playerOnePage = await context.newPage();
         const playerTwoPage = await context.newPage();
@@ -823,45 +800,21 @@ test.describe('山屋惊魂高风险持有物代表链', () => {
         await openBetrayalAsPlayer(playerTwoPage, '2');
         await syncCoreFromPage(page, playerOnePage, playerTwoPage);
 
+        for (const [viewer, screenshot] of [
+            [playerOnePage, ARMORY_PLAYER_ONE_CONFIRM_SCREENSHOT],
+            [playerTwoPage, ARMORY_PLAYER_TWO_CONFIRM_SCREENSHOT],
+        ] as const) {
+            await expect(viewer.getByTestId('betrayal-discovery-continue')).toBeDisabled();
+            await expect(viewer.getByTestId('betrayal-discovery-card-front-atlas')).toHaveAccessibleName('砍刀');
+            await saveScreenshot(viewer, screenshot);
+        }
+
         await discoveryPanel.getByTestId('betrayal-discovery-continue').click();
-        await expectPendingResolutionConfirmationCount(page, armoryResolutionId, 1, 3);
-        expect((await readCurrentCore(page)).pendingCardResolutionQueue?.[0]?.acknowledgedPlayerIds).toEqual(['0']);
-        await expect(discoveryPanel.getByTestId('betrayal-discovery-continue')).toBeDisabled();
-        await saveScreenshot(page, ARMORY_DISCOVERY_SELF_CONFIRMED_SCREENSHOT);
-
+        await expect.poll(async () => (await readCurrentCore(page)).pendingCardResolutionQueue?.length ?? 0).toBe(0);
         await syncCoreFromPage(page, playerOnePage, playerTwoPage);
-        const playerOneDiscoveryPanel = playerOnePage.getByTestId('betrayal-discovery-panel');
-        await expect(playerOneDiscoveryPanel).toBeVisible();
-        await expect(playerOneDiscoveryPanel).toHaveAttribute('aria-label', /物品牌 砍刀/);
-        await expect(playerOneDiscoveryPanel.getByTestId('betrayal-discovery-continue')).toContainText('确认');
-        await expect(playerOneDiscoveryPanel.getByTestId('betrayal-discovery-continue')).not.toBeDisabled();
-        await saveScreenshot(playerOnePage, ARMORY_PLAYER_ONE_CONFIRM_SCREENSHOT);
-        await playerOneDiscoveryPanel.getByTestId('betrayal-discovery-continue').click();
-
-        await syncCoreFromPage(playerOnePage, page, playerTwoPage);
-        await expectPendingResolutionConfirmationCount(page, armoryResolutionId, 2, 3);
-        expect((await readCurrentCore(page)).pendingCardResolutionQueue?.[0]?.acknowledgedPlayerIds).toEqual(['0', '1']);
-        await saveScreenshot(page, ARMORY_DISCOVERY_TWO_CONFIRMED_SCREENSHOT);
-
-        const playerTwoDiscoveryPanel = playerTwoPage.getByTestId('betrayal-discovery-panel');
-        await expect(playerTwoDiscoveryPanel).toBeVisible();
-        await expect(playerTwoDiscoveryPanel).toHaveAttribute('aria-label', /物品牌 砍刀/);
-        await expect(playerTwoDiscoveryPanel.getByTestId('betrayal-discovery-continue')).toContainText('确认');
-        await expect(playerTwoDiscoveryPanel.getByTestId('betrayal-discovery-continue')).not.toBeDisabled();
-        await saveScreenshot(playerTwoPage, ARMORY_PLAYER_TWO_CONFIRM_SCREENSHOT);
-        await playerTwoDiscoveryPanel.getByTestId('betrayal-discovery-continue').click();
-        const gainTransitionBlocker = playerTwoPage.getByTestId('betrayal-visual-transition-blocker');
-        await expect(gainTransitionBlocker).toBeVisible();
-        await expect(gainTransitionBlocker).toHaveAttribute(
-            'data-transition-target-testid',
-            'betrayal-explorer-figure-token-0',
-        );
-        await expect(playerTwoPage.getByTestId('betrayal-board')).toHaveAttribute('data-betrayal-visual-busy', 'true');
-        await expect(playerTwoPage.locator('[data-testid="betrayal-inventory-hunting-knife-armory-0-1"]')).toHaveCount(0);
-        await saveScreenshot(playerTwoPage, ARMORY_DISCOVERY_GAIN_ANIMATION_SCREENSHOT);
-        await expect(gainTransitionBlocker).toHaveCount(0);
-
-        await syncCoreFromPage(playerTwoPage, page, playerOnePage);
+        for (const viewer of [playerOnePage, playerTwoPage]) {
+            await expect(viewer.getByTestId('betrayal-discovery-panel')).toHaveCount(0);
+        }
         await expect(discoveryPanel).toHaveCount(0);
         await expect(page.locator('[data-testid="betrayal-inventory-hunting-knife-armory-0-1"]')).toBeVisible();
         await expect(page.locator('[data-testid="betrayal-inventory-medical-kit-0"]')).toHaveCount(0);

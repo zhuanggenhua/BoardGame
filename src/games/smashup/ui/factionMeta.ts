@@ -76,7 +76,7 @@ import {
     Zap,
 } from 'lucide-react';
 import type { ComponentType, CSSProperties } from 'react';
-import { isSmashUpFactionImplementationInProgress, SMASHUP_FACTION_IDS } from '../domain/ids';
+import { isSmashUpFactionHidden, isSmashUpFactionImplementationInProgress, SMASHUP_FACTION_IDS } from '../domain/ids';
 import {
     AntIcon,
     CowboyHatIcon,
@@ -165,7 +165,7 @@ function isFactionVisibleInLocale(faction: FactionMeta, locale: string): boolean
 }
 
 function isFactionEnabledInExpansions(faction: FactionMeta, enabledExpansions: readonly string[]): boolean {
-    return !faction.expansion || enabledExpansions.includes(faction.expansion);
+    return !isSmashUpFactionHidden(faction.id) && (!faction.expansion || enabledExpansions.includes(faction.expansion));
 }
 
 function preferBaseVariant(variants: FactionMeta[], locale: string): FactionMeta {
@@ -251,6 +251,7 @@ export const FACTION_METADATA: FactionMeta[] = [
     { id: SMASHUP_FACTION_IDS.FAIRIES, nameKey: 'factions.fairies.name', icon: Flower2, color: '#ec4899', descriptionKey: 'factions.fairies.description' },
     { id: SMASHUP_FACTION_IDS.FAIRIES_POD, nameKey: 'factions.fairies_pod.name', icon: Flower2, color: '#ec4899', descriptionKey: 'factions.fairies_pod.description' },
     { id: SMASHUP_FACTION_IDS.HULUWAWA, nameKey: 'factions.huluwawa.name', icon: Grape, color: '#15803d', descriptionKey: 'factions.huluwawa.description', locales: ['zh-CN'], expansion: 'diy' },
+    { id: SMASHUP_FACTION_IDS.DIY_KONOHA, nameKey: 'factions.diy_konoha.name', icon: Leaf, color: '#b45309', descriptionKey: 'factions.diy_konoha.description', locales: ['zh-CN'], expansion: 'diy' },
     {
         id: SMASHUP_FACTION_IDS.ROUND_TABLE_KNIGHTS,
         nameKey: 'factions.round_table_knights.name',

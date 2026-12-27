@@ -1,0 +1,63 @@
+/* Shared by the scaled landscape HUD and its desktop portals. */
+[data-testid="betrayal-left-status-rail"] { left: 22px; top: 18px; }
+[data-testid="betrayal-observed-explorer-panel"][data-observed-mode="default"],
+[data-testid="betrayal-status-chip"],#betrayal-decks-section {
+ background:linear-gradient(112deg,rgba(11,25,29,.97),rgba(13,21,23,.82));
+ box-shadow:0 8px 26px #0005,inset 0 1px #ffe8ba29;
+ border:1px solid #b59a6359;border-radius:3px;
+}
+[data-testid="betrayal-observed-explorer-panel"][data-observed-mode="default"]{
+ border-left:3px solid #d2b67e;padding:11px 14px;
+}
+[data-testid="betrayal-hud-identity-name"]{font:600 19px Georgia,"SimSun",serif;letter-spacing:.08em;color:#f4dfb7}
+.manor-vitals{pointer-events:auto;display:grid;grid-template-columns:repeat(4,1fr) 26px;
+ align-items:center;gap:1px;color:#d3c5ad;font-size:13px;padding:9px 6px;
+ background:linear-gradient(90deg,#101f23f7,#101a1edb);border-bottom:1px solid #dfbf824d;}
+.manor-vitals span{border-right:1px solid #dbc29538;display:grid;gap:1px}
+.manor-vitals span:last-child{border:0;font:22px Georgia;color:#e7c88e}
+.manor-vitals strong{font: bold 23px Georgia;color:#f5e5c7}
+.manor-vitals:hover,.manor-vitals:focus-visible{outline:1px solid #d3b379;background:#1b3436}
+[data-testid="betrayal-phase-chip"]{
+ min-width:220px;display:flex;flex-direction:row;gap:16px;align-items:center;
+ background:linear-gradient(90deg,transparent,#0c171bf5 20%,#0c171bf5 80%,transparent);
+ border:0;border-radius:0;padding:10px 36px;box-shadow:none;backdrop-filter:none;
+}
+[data-testid="betrayal-phase-chip"]::before,[data-testid="betrayal-phase-chip"]::after{content:"";width:7px;height:7px;border:1px solid #d3b47b;transform:rotate(45deg)}
+[data-testid="betrayal-phase-chip"] span:last-child{font:600 21px Georgia,SimSun,serif;letter-spacing:.16em}
+[data-testid="betrayal-movement-snapshot"]{border-radius:50%;width:66px;height:66px;box-sizing:border-box;border:0;padding:3px;background:conic-gradient(#bfe6bc var(--stride),#47544e 0);box-shadow:0 0 19px #8cb39c22}
+[data-testid="betrayal-movement-snapshot"]>div{display:grid;place-content:center;border-radius:50%;background:#102222;width:100%;height:100%}
+[data-testid="betrayal-movement-snapshot"]>div>div:first-child{font-size:10px;color:#c4dccf}
+[data-testid="betrayal-movement-snapshot"]>div>div:nth-child(2){color:#e6f8de;font: bold 21px Georgia}
+[data-testid="betrayal-movement-snapshot"]>div>div:nth-child(3){position:absolute;clip-path:inset(50%)}
+#betrayal-decks-section{padding:10px 12px 14px}
+[data-testid="betrayal-action-rail"]{gap:9px}
+[data-testid="betrayal-action-rail"] button[data-tutorial-id^="betrayal-action-"]{
+ background:linear-gradient(#253638,#101e21)!important;color:#efdcb3!important;
+ border:1px solid #c4a16c!important;border-radius:3px!important;min-height:48px;
+ letter-spacing:.08em;font-weight:600;box-shadow:inset 0 0 0 3px #111b1db8,0 4px 12px #0007;
+}
+[data-testid="betrayal-action-rail"] button[data-tutorial-id="betrayal-action-endTurn"]{
+ background:linear-gradient(130deg,#efd5a0,#c5a06b)!important;color:#2b2118!important;min-width:130px;box-shadow:inset 0 0 0 2px #e0c490,inset 0 0 0 3px #62472e,0 5px 15px #0009}
+[data-testid="betrayal-action-rail"] button[data-tutorial-id*="attack" i]{background:linear-gradient(#803b31,#431f20)!important}
+[data-testid="betrayal-action-rail"] button[data-tutorial-id]:enabled:hover{filter:brightness(1.3);transform:translateY(-2px)}
+[data-testid="betrayal-action-rail"] button[data-tutorial-id]:disabled{opacity:.48}
+[data-testid="betrayal-room-end-turn-effect-hint"]{background:#231a17ed;border-color:#cd9166a8;border-radius:2px;padding:7px 16px}
+
+.manor-vitals {width:100%;border-top:1px solid #bf9d6538;text-transform:capitalize}
+.manor-vitals span{place-items:center}
+.manor-vitals span:first-child strong{color:#ffa58b}
+.manor-vitals span:nth-child(2) strong{color:#bbdfa6}
+.manor-vitals span:nth-child(3) strong{color:#a2d5ed}
+.manor-vitals span:nth-child(4) strong{color:#e4bef2}
+[data-testid="betrayal-current-traits"]{pointer-events:auto}
+[data-testid="betrayal-movement-snapshot"]>div{min-width:60px;min-height:60px}
+[data-testid="betrayal-action-rail"] button[data-tutorial-id="betrayal-action-endTurn"]::after{content:"  ›";font-size:1.25em}
+@media(prefers-reduced-motion:no-preference){
+ [data-testid="betrayal-current-traits"]{animation:manor-traits-in .18s ease-out}
+ @keyframes manor-traits-in{from{opacity:0;transform:translateY(-6px)}}
+}
+
+.manor-discard{margin-top:11px;border-top:1px solid #b59a6359}
+.manor-discard summary{cursor:pointer;padding:10px 5px 3px;font-size:13px;color:#dfc390;letter-spacing:.1em}
+.manor-discard summary span{float:right;font:bold 17px Georgia;color:#f3dfb5}
+.manor-discard summary:hover,.manor-discard summary:focus-visible{color:#fff4d4;background:#ffffff09}

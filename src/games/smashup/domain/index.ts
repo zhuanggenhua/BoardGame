@@ -129,6 +129,7 @@ import {
     isSmashUpTwoVsTwoMode,
 } from './teamMode';
 import { collectBaseAbilityTriggers, collectExtendedBaseAbilityTriggers } from './baseAbilityQueue';
+import { collectDerivedBoardFacts } from './derivedBoardFacts';
 import { actionInteractionIds, markActionResolutionResult, markActionTriggerQueue, readActionEffectOrigin, readActionResolutionOrigin } from './actionEffectProvenance';
 import { buildBaseTargetOptions } from './abilityHelpers';
 import type { PhaseExitResult } from '../../../engine/systems/FlowSystem';
@@ -1712,7 +1713,7 @@ function applyStartTurnFactMinionDestroyed(core: SmashUpCore, event: MinionDestr
     const destroyedCard: CardInstance = {
         uid: minionUid,
         defId: minion?.defId ?? minionDefId,
-        type: 'minion',
+        type: getCardDef(minion?.defId ?? minionDefId)?.type ?? 'minion',
         owner: ownerId,
     };
     return {
@@ -1746,7 +1747,7 @@ function applyStartTurnFactMinionReturned(core: SmashUpCore, event: SmashUpEvent
     const returnedCard: CardInstance = {
         uid: payload.minionUid,
         defId: minion?.defId ?? payload.minionDefId,
-        type: 'minion',
+        type: getCardDef(minion?.defId ?? payload.minionDefId)?.type ?? 'minion',
         owner: minion?.owner ?? payload.toPlayerId,
     };
     return {
@@ -1781,7 +1782,7 @@ function applyStartTurnFactBuriedReturnedToHand(core: SmashUpCore, event: SmashU
     const returnedCard: CardInstance = {
         uid: payload.cardUid,
         defId: buried?.defId ?? payload.defId,
-        type: def?.type === 'minion' ? 'minion' : 'action',
+        type: def?.type ?? 'action',
         owner: buried?.trueOwnerId ?? payload.playerId,
     };
     return {
@@ -1840,7 +1841,7 @@ function applyStartTurnFactCardToDeck(core: SmashUpCore, event: SmashUpEvent, pl
         const existingCard = findCardInPlayerZones(player, payload.cardUid) ?? {
             uid: payload.cardUid,
             defId: payload.defId,
-            type: getCardDef(payload.defId)?.type === 'minion' ? 'minion' : 'action',
+            type: getCardDef(payload.defId)?.type ?? 'action',
             owner: payload.ownerId,
         } satisfies CardInstance;
         const withoutCard = {
@@ -3319,6 +3320,35 @@ function resolveTitanClashEventsOnBase(
     const defenderPower = getPlayerEffectivePowerOnBase(state, base, baseIndex, defender.controllerId);
     const loser = challengerPower > defenderPower ? defender : challenger;
 
+    if (loser.defId === 'huluwawa_little_king_kong' && loser.location.zone === 'base' && matchState) {
+        const fromBaseIndex = loser.location.baseIndex;
+        const destinations = state.bases.flatMap((candidate, index) => index === fromBaseIndex ? [] : [{
+            baseIndex: index, label: getBaseDef(candidate.defId)?.name ?? candidate.defId,
+        }]);
+        if (destinations.length > 0) {
+            const interaction = createSimpleChoice(
+                'huluwawa_little_king_kong_clash_' + loser.uid + '_' + now,
+                loser.controllerId,
+                '葫芦小金刚：选择要移到的另一个基地',
+                buildBaseTargetOptions(destinations, state),
+                {
+                    sourceId: 'huluwawa_little_king_kong_clash',
+                    targetType: 'base',
+                    autoResolveIfSingle: false,
+                    responseValidationMode: 'live',
+                    titleKey: 'ui.huluwawa_little_king_kong_clash_title',
+                },
+            );
+            return {
+                events: [],
+                matchState: queueInteraction(matchState, {
+                    ...interaction,
+                    data: { ...interaction.data, continuationContext: { titanUid: loser.uid, fromBaseIndex } },
+                }),
+            };
+        }
+    }
+
     if (
         loser.defId === 'fairies_spirit_of_the_forest'
         && loser.location.zone === 'base'
@@ -4583,7 +4613,8 @@ export const SmashUpDomain: DomainCore<SmashUpCore, SmashUpCommand, SmashUpEvent
             ?? nextActionResolutionCompletionEvent(state, command.timestamp ?? 0, random);
         return event ? [event] : [];
     },
-    afterEventReduced: (state, event, random) => {
+    afterEventReduced: (state, event, random, previousState) => {
+        const existingEvents = ((): SmashUpEvent[] => {
         if (event.type === SU_EVENTS.ONGOING_ATTACHED && event.payload.targetType === 'base') {
             const origin = readActionEffectOrigin(event);
             const frame = origin && state.sys.resolution?.frames.find(item => item.id === origin.instanceId);
@@ -4647,6 +4678,10 @@ export const SmashUpDomain: DomainCore<SmashUpCore, SmashUpCommand, SmashUpEvent
             sourceEventId, random, now: event.timestamp,
         });
         return queued ? [markActionTriggerQueue(queued, readActionResolutionOrigin(event))] : [];
+        })();
+        const origin = readActionResolutionOrigin(event);
+        const facts = collectDerivedBoardFacts(previousState, state, event, random);
+        return [...existingEvents, ...facts.map(fact => fact.type === SU_EVENTS.TRIGGER_QUEUED ? markActionTriggerQueue(fact, origin) : fact)];
     },
     interceptEvent: domainInterceptEvent,
     discoverTimingOpportunities: discoverSmashUpTimingOpportunities,

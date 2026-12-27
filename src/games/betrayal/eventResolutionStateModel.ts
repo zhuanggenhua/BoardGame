@@ -40,9 +40,8 @@ import {
 } from './possessionEffects';
 import {
     isIntermediateAllTraitCheckEventRollResolution,
-    resolveActorEventCardResolutionRequiredPlayerIds,
     resolveEventRollResolutionRequiresAcknowledgement,
-    resolveHumanAcknowledgementPlayerIds,
+    resolveActorAcknowledgementPlayerIds,
 } from './acknowledgementReadModel';
 import { resolveRecommendedAction } from './recommendedActionReadModel';
 import { BETRAYAL_SCENARIO_CONFIGS } from './scenarioConfig';
@@ -191,7 +190,7 @@ function createPendingEventRollResolution(core: BetrayalCore, input: {
     const nextPendingEventChoice = input.nextPendingEventChoice
         ? clonePendingEventChoice(input.nextPendingEventChoice)
         : undefined;
-    const requiredPlayerIds = resolveHumanAcknowledgementPlayerIds(core, input.playerId);
+    const requiredPlayerIds = resolveActorAcknowledgementPlayerIds(core, input.playerId);
     return {
         rollId: input.rollId,
         playerId: input.playerId,
@@ -428,7 +427,7 @@ export function applyBetrayalEventChoiceResolvedState(
             ? []
             : createPendingCardResolutionQueue({
                 playerId: event.payload.playerId,
-                requiredPlayerIds: resolveActorEventCardResolutionRequiredPlayerIds(core, event.payload.playerId),
+                requiredPlayerIds: resolveActorAcknowledgementPlayerIds(core, event.payload.playerId),
                 roomId: core.currentExplorer.roomId,
                 timestamp: event.timestamp,
                 deckKind: 'event',
@@ -457,7 +456,7 @@ export function applyBetrayalEventChoiceResolvedState(
         ? []
         : createPendingCardResolutionQueue({
             playerId: event.payload.playerId,
-            requiredPlayerIds: resolveActorEventCardResolutionRequiredPlayerIds(core, event.payload.playerId),
+            requiredPlayerIds: resolveActorAcknowledgementPlayerIds(core, event.payload.playerId),
             roomId: core.currentExplorer.roomId,
             timestamp: event.timestamp,
             deckKind: 'event',
@@ -525,7 +524,7 @@ export function applyBetrayalEventRolledState(
         && (eventDiscovery.resolutionSteps?.length ?? 0) > 1
         ? createPendingCardResolutionQueue({
             playerId: event.payload.playerId,
-            requiredPlayerIds: resolveHumanAcknowledgementPlayerIds(core, event.payload.playerId),
+            requiredPlayerIds: resolveActorAcknowledgementPlayerIds(core, event.payload.playerId),
             roomId: core.currentExplorer.roomId,
             timestamp: event.timestamp,
             deckKind: 'event',
@@ -649,7 +648,7 @@ export function applyBetrayalEventRollFinalizedState(
         && ((core.latestDiscovery.resolutionSteps?.length ?? 0) > 0 || triggerPlayerIsAi)
             ? createPendingCardResolutionQueue({
                 playerId: eventTriggerPlayerId,
-                requiredPlayerIds: resolveActorEventCardResolutionRequiredPlayerIds(core, eventTriggerPlayerId),
+                requiredPlayerIds: resolveActorAcknowledgementPlayerIds(core, eventTriggerPlayerId),
                 roomId: core.currentExplorer.roomId,
                 timestamp: event.timestamp,
                 deckKind: 'event',

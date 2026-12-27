@@ -23,7 +23,7 @@ import {
     createPromptProgram,
     executeAbilityProgram,
 } from '../domain/abilityRuntime';
-import { registerInteractionHandler } from '../domain/abilityInteractionHandlers';
+import { registerAbilityRuntimePrompt } from '../domain/abilityRuntime';
 import { registerActiveBaseAbility, registerBaseAbility } from '../domain/baseAbilities';
 import type { BaseAbilityContext } from '../domain/baseAbilities';
 import {
@@ -32,7 +32,7 @@ import {
     registerTrigger,
 } from '../domain/ongoingEffects';
 import type { TriggerContext, TriggerResult } from '../domain/ongoingEffects';
-import { buildValidatedOngoingDetachEvents } from '../domain/ongoingDetach';
+import { buildOngoingDetachedEvent, buildValidatedOngoingDetachEvents } from '../domain/ongoingDetach';
 import type {
     BaseClearedEvent,
     BaseDeckShuffledEvent,
@@ -1242,7 +1242,11 @@ const researchLabBeaconPromptProgram = createPromptProgram<WreckPromptContext>({
                     minionDefId: entry.minion.defId,
                     fromBaseIndex: entry.baseIndex,
                     toBaseIndex: context.sourceBaseIndex,
-                    ...promptSource(context),
+                    sourcePlayerId: context.playerId,
+                    sourceControllerId: context.playerId,
+                    sourceDefId: context.sourceDefId,
+                    sourceCardUid: context.sourceCardUid,
+                    sourceBaseIndex: context.sourceBaseIndex,
                     sourceKind: 'action',
                     reason: RESEARCH_LAB_BEACON,
                     now: timestamp,
@@ -1741,21 +1745,18 @@ const theDumpAfterScoringPromptProgram: AbilityProgram<TheDumpAfterScoringContex
                 && getActionControllerId(entry.action) === currentPlayerId)
             : undefined;
         const events: SmashUpEvent[] = target && playerId === currentPlayerId
-            ? [{
-                type: SU_EVENTS.ONGOING_DETACHED,
-                payload: {
-                    cardUid: target.action.uid,
-                    defId: target.action.defId,
-                    ownerId: target.action.ownerId,
-                    destination: 'hand',
-                    reason: BASE_THE_DUMP,
-                    sourcePlayerId: playerId,
-                    sourceDefId: BASE_THE_DUMP,
-                    sourceControllerId: playerId,
-                    sourceBaseIndex: context.baseIndex,
-                },
-                timestamp,
-            } as OngoingDetachedEvent]
+            ? [buildOngoingDetachedEvent({
+                cardUid: target.action.uid,
+                defId: target.action.defId,
+                ownerId: target.action.ownerId,
+                destination: 'hand',
+                reason: BASE_THE_DUMP,
+                sourcePlayerId: playerId,
+                sourceDefId: BASE_THE_DUMP,
+                sourceControllerId: playerId,
+                sourceBaseIndex: context.baseIndex,
+                now: timestamp,
+            })]
             : [];
         const nextCursor = advanceTheDumpPlayerCursor(
             state.core,
@@ -1976,7 +1977,7 @@ function powerStripActive(ctx: BaseAbilityContext): AbilityResult {
 }
 
 export function registerWreckItRalphAbilities(): void {
-    registerInteractionHandler(SUGAR_RUSH_RACER_MOVE, (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(SUGAR_RUSH_RACER_MOVE, (state, playerId, value, data, _random, timestamp) => {
         const selected = value as SugarRushRacerMoveChoice | undefined;
         if ((selected as SkipChoice | undefined)?.skip) return { state, events: [] };
         const source = data?.continuationContext as { sourceCardUid?: string; sourceBaseIndex?: number } | undefined;
@@ -1999,7 +2000,7 @@ export function registerWreckItRalphAbilities(): void {
                 timestamp,
             ),
         };
-    });
+    }, 'faction');
 
     registerAbilityProgram(RALPH, 'talent', { program: createEffectProgram(ralphTalent) });
     registerAbilityProgram(FELIX, 'onPlay', { program: createEffectProgram(felixOnPlay) });

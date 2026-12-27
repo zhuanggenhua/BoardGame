@@ -1,8 +1,9 @@
 import type { MatchState, PlayerId } from '../../../engine/types';
 import { createSimpleChoice, queueInteraction } from '../../../engine/systems/InteractionSystem';
 import { getCardDef } from '../data/cards';
-import { registerAbility, type AbilityContext, type AbilityResult } from '../domain/abilityRegistry';
-import { registerInteractionHandler, type InteractionHandler } from '../domain/abilityInteractionHandlers';
+import { registerSimpleAbility, type AbilityContext, type AbilityResult } from '../domain/abilityRegistry';
+import { registerAbilityRuntimePrompt } from '../domain/abilityRuntime';
+import type { InteractionHandler } from '../domain/abilityInteractionHandlers';
 import {
     addTempPower,
     buildMinionTargetOptions,
@@ -238,7 +239,7 @@ function diyClownsBananaPeel(ctx: AbilityContext): AbilityResult {
         sourceBases.map(({ base, baseIndex, ownMinions }) => ({
             id: `base-${baseIndex}`,
             label: `${base.defId} (${ownMinions.length})`,
-            value: { fromBaseIndex: baseIndex },
+            value: { baseDefId: base.defId, fromBaseIndex: baseIndex },
             displayMode: 'button' as const,
         })),
         { sourceId: 'diy_clowns_banana_peel', targetType: 'base', autoResolveIfSingle: false, titleKey: 'ui.diy_clowns_banana_peel_title' },
@@ -942,14 +943,14 @@ function baseCircusTent(ctx: {
                 id: 'discard',
                 label: '弃掉行动牌',
                 labelKey: 'ui.base_diy_clowns_circus_tent_discard_option',
-                value: { discard: true, cardUid: top.uid },
+                value: { discard: true, defId: top.defId, cardUid: top.uid },
                 displayMode: 'button' as const,
             },
             {
                 id: 'keep',
                 label: '放回牌库顶',
                 labelKey: 'ui.base_diy_clowns_circus_tent_keep_option',
-                value: { discard: false, cardUid: top.uid },
+                value: { discard: false, defId: top.defId, cardUid: top.uid },
                 displayMode: 'button' as const,
             },
         ],
@@ -965,7 +966,7 @@ const circusTentHandler: InteractionHandler = (state, playerId, value, _data, _r
 };
 
 export function registerDiyClownsAbilities(): void {
-    registerAbility('diy_clowns_silent_clown', 'onPlay', diyClownsSilentClown);
+    registerSimpleAbility('diy_clowns_silent_clown', 'onPlay', diyClownsSilentClown);
     registerDiscardActionPlayProvider({
         id: 'diy_clowns_slapstick_clown',
         getPlayableCards(core, playerId) {
@@ -981,17 +982,17 @@ export function registerDiyClownsAbilities(): void {
         },
     });
 
-    registerAbility('diy_clowns_banana_peel', 'onPlay', diyClownsBananaPeel);
-    registerAbility('diy_clowns_clown_car', 'onPlay', diyClownsClownCar);
-    registerAbility('diy_clowns_jack_in_the_box', 'onPlay', diyClownsJackInTheBox);
-    registerAbility('diy_clowns_clown_pyramid', 'onPlay', diyClownsClownPyramid);
-    registerAbility('diy_clowns_colorful_scarf', 'onPlay', diyClownsColorfulScarf);
-    registerAbility('diy_clowns_confetti_bucket', 'onPlay', diyClownsConfettiBucket);
-    registerAbility('diy_clowns_juggling', 'onPlay', diyClownsJuggling);
-    registerAbility('diy_clowns_pie_in_the_face', 'onPlay', diyClownsPieInTheFace);
-    registerAbility('diy_clowns_clown_girl', 'onPlay', diyClownsClownGirl);
-    registerAbility('diy_clowns_mcdonald_clown', 'onPlay', diyClownsMcDonaldClown);
-    registerAbility('diy_clowns_dancing_clown', 'talent', {
+    registerSimpleAbility('diy_clowns_banana_peel', 'onPlay', diyClownsBananaPeel);
+    registerSimpleAbility('diy_clowns_clown_car', 'onPlay', diyClownsClownCar);
+    registerSimpleAbility('diy_clowns_jack_in_the_box', 'onPlay', diyClownsJackInTheBox);
+    registerSimpleAbility('diy_clowns_clown_pyramid', 'onPlay', diyClownsClownPyramid);
+    registerSimpleAbility('diy_clowns_colorful_scarf', 'onPlay', diyClownsColorfulScarf);
+    registerSimpleAbility('diy_clowns_confetti_bucket', 'onPlay', diyClownsConfettiBucket);
+    registerSimpleAbility('diy_clowns_juggling', 'onPlay', diyClownsJuggling);
+    registerSimpleAbility('diy_clowns_pie_in_the_face', 'onPlay', diyClownsPieInTheFace);
+    registerSimpleAbility('diy_clowns_clown_girl', 'onPlay', diyClownsClownGirl);
+    registerSimpleAbility('diy_clowns_mcdonald_clown', 'onPlay', diyClownsMcDonaldClown);
+    registerSimpleAbility('diy_clowns_dancing_clown', 'talent', {
         execute: diyClownsDancingClownTalent,
         validateUse: ctx => (ctx.state.players[ctx.playerId]?.discard.filter(isStandardAction).length ?? 0) >= 2
             ? null
@@ -1005,19 +1006,19 @@ export function registerDiyClownsAbilities(): void {
         canTrigger: canDiyClownsMrsClownTrigger,
     });
 
-    registerInteractionHandler('diy_clowns_banana_peel', bananaPeelChooseSourceBase);
-    registerInteractionHandler('diy_clowns_banana_peel_minions', bananaPeelChooseMinions);
-    registerInteractionHandler('diy_clowns_banana_peel_base', bananaPeelChooseBase);
-    registerInteractionHandler('diy_clowns_clown_car', clownCarHandler);
-    registerInteractionHandler('diy_clowns_clown_pyramid', clownPyramidHandler);
-    registerInteractionHandler('diy_clowns_colorful_scarf', colorfulScarfHandler);
-    registerInteractionHandler('diy_clowns_confetti_bucket', confettiBucketHandler);
-    registerInteractionHandler('diy_clowns_pie_in_the_face', pieHandler);
-    registerInteractionHandler('diy_clowns_clown_girl', clownGirlHandler);
-    registerInteractionHandler('diy_clowns_mcdonald_clown', mcDonaldHandler);
-    registerInteractionHandler('diy_clowns_dancing_clown', dancingClownHandler);
-    registerInteractionHandler('diy_clowns_silent_clown', silentClownHandler);
-    registerInteractionHandler('base_diy_clowns_circus_tent', circusTentHandler);
+    registerAbilityRuntimePrompt('diy_clowns_banana_peel', bananaPeelChooseSourceBase, 'faction');
+    registerAbilityRuntimePrompt('diy_clowns_banana_peel_minions', bananaPeelChooseMinions, 'faction');
+    registerAbilityRuntimePrompt('diy_clowns_banana_peel_base', bananaPeelChooseBase, 'faction');
+    registerAbilityRuntimePrompt('diy_clowns_clown_car', clownCarHandler, 'faction');
+    registerAbilityRuntimePrompt('diy_clowns_clown_pyramid', clownPyramidHandler, 'faction');
+    registerAbilityRuntimePrompt('diy_clowns_colorful_scarf', colorfulScarfHandler, 'faction');
+    registerAbilityRuntimePrompt('diy_clowns_confetti_bucket', confettiBucketHandler, 'faction');
+    registerAbilityRuntimePrompt('diy_clowns_pie_in_the_face', pieHandler, 'faction');
+    registerAbilityRuntimePrompt('diy_clowns_clown_girl', clownGirlHandler, 'faction');
+    registerAbilityRuntimePrompt('diy_clowns_mcdonald_clown', mcDonaldHandler, 'faction');
+    registerAbilityRuntimePrompt('diy_clowns_dancing_clown', dancingClownHandler, 'faction');
+    registerAbilityRuntimePrompt('diy_clowns_silent_clown', silentClownHandler, 'faction');
+    registerAbilityRuntimePrompt('base_diy_clowns_circus_tent', circusTentHandler, 'faction');
 
     registerBaseAbility('base_diy_clowns_clown_academy', 'onMinionPlayed', ctx => baseClownAcademy(ctx), {
         mandatory: false,

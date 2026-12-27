@@ -15,7 +15,7 @@ import type {
   BetrayalTraitKey,
   UseEffectProfile,
 } from "./game";
-import { DiscoveryAtlasFrame } from "./atlasFrameSurface";
+import { DiscoveryCard } from "./discoveryCard";
 import {
   BetrayalConfirmButton,
   BetrayalSecondaryButton,
@@ -140,6 +140,7 @@ export function BetrayalEventChoiceSurface({
   return (
     <div
       data-testid="betrayal-event-choice-backdrop"
+      data-paper-choice={eventChoiceCardVisual && !hasMapTargetRooms ? "true" : undefined}
       data-scene-visibility={hasMapTargetRooms ? "interactive-map" : "receded"}
       className={`absolute inset-0 ${hasMapTargetRooms ? "pointer-events-none" : "pointer-events-auto bg-[rgba(3,7,6,0.88)]"}`}
       style={{ zIndex: UI_Z_INDEX.overlayRaised + 160 }}
@@ -154,12 +155,13 @@ export function BetrayalEventChoiceSurface({
       >
         <div
           data-testid="betrayal-event-choice-content"
-          className={`custom-scrollbar grid min-h-0 flex-1 items-stretch gap-6 overflow-y-auto ${isEventSymbolSkip || isMobileViewport ? "grid-cols-1" : "grid-cols-[minmax(180px,280px)_minmax(0,1fr)] max-[1300px]:grid-cols-1"}`}
+          className={`custom-scrollbar grid min-h-0 flex-1 items-center gap-6 overflow-y-auto ${isEventSymbolSkip || isMobileViewport ? "grid-cols-1" : "grid-cols-[minmax(180px,280px)_minmax(0,1fr)] max-[1300px]:grid-cols-1"}`}
         >
           {isEventSymbolSkip ? null : (
             <div className="pointer-events-none w-full min-w-0 max-w-[280px] justify-self-center drop-shadow-[0_26px_54px_rgba(0,0,0,0.58)]">
               {eventChoiceCardVisual ? (
-                <DiscoveryAtlasFrame
+                <DiscoveryCard
+                  presentationId={choice.sourceTitle}
                   visual={eventChoiceCardVisual}
                   locale={locale}
                   alt={choice.sourceTitle}
@@ -178,7 +180,7 @@ export function BetrayalEventChoiceSurface({
           )}
           <div
             data-testid="betrayal-event-choice-action-group"
-            className={`flex min-h-0 min-w-0 w-full flex-col gap-3 ${isMobileViewport ? "" : "max-w-[680px] justify-self-start justify-center"}`}
+            className={`flex min-h-0 min-w-0 w-full flex-col gap-3 ${isMobileViewport ? "" : "max-w-[680px] justify-self-start justify-center [&_button]:self-start"}`}
           >
             {targetInstructionKey && (awaitsMapTargetClick || !hasMapTargetRooms) ? (
               <p data-testid="betrayal-event-target-instruction" className="rounded border border-[#b8a47d] bg-[#101915] px-3 py-2 text-sm font-semibold text-[#fff4d8]">

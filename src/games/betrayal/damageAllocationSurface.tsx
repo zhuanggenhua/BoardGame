@@ -3,9 +3,13 @@ import { useTranslation } from "react-i18next";
 
 import { UI_Z_INDEX } from "../../core";
 import type {
-  BetrayalPendingDamageAllocationState,
+  BetrayalPendingDamageAllocationState, BetrayalExplorerSummary, BetrayalTraitKey, BetrayalCore,
 } from "./game";
 import { BetrayalConfirmButton } from "./confirmButtonSurface";
+
+import {
+  clampTraitTrackPosition, resolveExplorerTraitTrack, resolveTraitDamageFloorPosition, resolveTraitTrackValueAtPosition,
+} from "./traitPresentation";
 
 type BetrayalDamageKind = BetrayalPendingDamageAllocationState["damageKind"];
 
@@ -22,6 +26,15 @@ export interface BetrayalDamageAllocationSurfaceProps {
   canAct: boolean;
   ready: boolean;
   onToggleBrooch: () => void;
+  adjustment?: {
+    explorer: BetrayalExplorerSummary | null;
+    phase: BetrayalCore["phase"];
+    allowed: readonly BetrayalTraitKey[];
+    chosen: readonly BetrayalTraitKey[];
+    adjust: (trait: BetrayalTraitKey, delta: -1 | 1) => void;
+    canAdd: (trait: BetrayalTraitKey) => boolean;
+  };
+  onUndo?: () => void;
   onResolve: () => void;
 }
 
@@ -51,6 +64,8 @@ export function BetrayalDamageAllocationSurface({
   canAct,
   ready,
   onToggleBrooch,
+  onUndo,
+  adjustment,
   onResolve,
 }: BetrayalDamageAllocationSurfaceProps) {
   const { t } = useTranslation("game-betrayal");
@@ -94,13 +109,19 @@ export function BetrayalDamageAllocationSurface({
             data-testid="betrayal-damage-allocation-amount"
             className="text-[#ffd8d1]"
           >
-            {t("board.status.damageAllocationRailGuide", {
+            {t(adjustment?.explorer ? "study.assign" : "board.status.damageAllocationRailGuide", {
               amount: allocation.amount,
               kind: damageKindLabel,
             })}
           </span>
           <span className="text-[#8f6c66]" aria-hidden="true">·</span>
+          <span aria-hidden="true" className="manor-wounds">
+            {Array.from({length: allocation.amount}, (_, i) => (
+              <i key={i} data-assigned={i < selectedTraitsCount} />
+            ))}
+          </span>
           <span
+            role="status"
             data-testid="betrayal-damage-allocation-progress"
             className="rounded-[4px] border border-[rgba(229,115,104,0.42)] bg-[rgba(120,34,30,0.42)] px-2 py-0.5 text-[12px] font-bold tabular-nums text-[#fff1ed]"
           >
@@ -111,7 +132,7 @@ export function BetrayalDamageAllocationSurface({
           </span>
           <span
             data-testid="betrayal-damage-allocation-player"
-            className="sr-only"
+            className="order-first text-[#f0c891]"
           >
             {explorerName}
           </span>
@@ -167,25 +188,48 @@ export function BetrayalDamageAllocationSurface({
             </span>
           </div>
         ) : null}
-      </div>
-
-      <div
-        data-ui-role="shared-action-dock"
-        className="pointer-events-auto flex justify-center"
-      >
-        <BetrayalConfirmButton
-          type="button"
-          data-testid="betrayal-damage-allocation-confirm"
-          disabled={!ready || !canAct}
-          className="min-w-[144px] px-5 text-[14px] shadow-[0_10px_22px_rgba(0,0,0,0.44)]"
-          onClick={onResolve}
-        >
-          {t(
-            canAct
-              ? "board.status.damageAllocationConfirm"
-              : "board.status.damageAllocationWaiting",
+        {canAct && adjustment?.explorer && (
+          <div className="house-wounds">
+            {adjustment.allowed.map((trait) => {
+              const explorer = adjustment.explorer!;
+              const track = resolveExplorerTraitTrack(explorer, trait);
+              const taken = adjustment.chosen.filter(value => value === trait).length;
+              const after = Math.max(resolveTraitDamageFloorPosition(track, adjustment.phase), clampTraitTrackPosition(track) - taken);
+              const value = resolveTraitTrackValueAtPosition(track, after);
+              const name = t(`board.traits.${trait}`);
+              return <div key={trait} data-lethal={after === track.skullPosition}>
+                <button type="button" disabled={!taken} aria-label={t("study.restore",{name})}
+                  onClick={() => adjustment.adjust(trait, -1)}>−</button>
+                <button type="button" disabled={!adjustment.canAdd(trait)} data-testid={"betrayal-assign-" + trait}
+                  onClick={() => adjustment.adjust(trait, 1)}>
+                  <span>{name}<span className="ms-[1em]">{taken ? "−" + taken : "+"}</span></span>
+                  <strong aria-live="polite">{explorer.traits[trait]} → {after === track.skullPosition ? t("study.dead") : value}</strong>
+                </button>
+              </div>;
+            })}
+          </div>
+        )}
+        <div data-ui-role="shared-action-dock" className="flex items-center gap-4">
+          {canAct && onUndo && (
+            <button type="button" className="manor-rewind"
+              aria-label={t("board.status.undoDamage")}
+              title={t("board.status.undoDamage")}
+              disabled={!selectedTraitsCount} onClick={onUndo}>↶</button>
           )}
-        </BetrayalConfirmButton>
+          <BetrayalConfirmButton
+            type="button"
+            data-testid="betrayal-damage-allocation-confirm"
+            disabled={!ready || !canAct}
+            className="min-w-[144px] px-5 text-[14px] shadow-[0_10px_22px_rgba(0,0,0,0.44)]"
+            onClick={onResolve}
+          >
+            {t(
+              canAct
+                ? "board.status.damageAllocationConfirm"
+                : "board.status.damageAllocationWaiting",
+            )}
+          </BetrayalConfirmButton>
+        </div>
       </div>
     </div>
   );

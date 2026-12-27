@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { half, H, landingX, lowerStoreys, stepPoint, storey } from '../manor/layout';
 import { resolveSceneMovementFacts } from '../sceneMovementModel';
 import { createStartedFirstScenarioCore } from './helpers/firstScenarioRuntimeHarness';
 import type { EventStreamEntry } from '../../../engine/types';
@@ -20,15 +21,17 @@ describe('confirmed scene movement facts', () => {
         const result = resolveSceneMovementFacts([move(12, 'upper-landing')], new Map([['player:0', 'grand-staircase']]), rooms);
         expect(result[0].kind).toBe('fade');
     });
-    it('feeds the laundry chute transfer into the movement queue when the turn ends', () => {
+    it.each(['moveToBasementLanding', 'speedCheckFallToBasement'])('only queues a confirmed %s transfer', (kind) => {
         const entry: EventStreamEntry = {
             id: 20,
             event: {
                 type: 'TURN_ENDED',
-                payload: { roomEndTurnEffect: { kind: 'moveToBasementLanding', playerId: '0', roomId: 'basement-east', destinationRoomId: 'basement-landing' } },
+                payload: { roomEndTurnEffect: { kind, playerId: '0', roomId: 'basement-east', destinationRoomId: 'basement-landing' } },
                 timestamp: 1,
             },
         };
+        const noTransfer = { ...entry, event: { ...entry.event, payload: {roomEndTurnEffect:{kind, playerId:'0', roomId:'basement-east'}} } };
+        expect(resolveSceneMovementFacts([noTransfer], new Map(), rooms)).toEqual([]);
         expect(resolveSceneMovementFacts([entry], new Map(), rooms)).toEqual([{
             id: '20', eventType: 'TURN_ENDED', entityId: 'player:0', fromRoomId: 'basement-east', toRoomId: 'basement-landing', kind: 'fade',
         }]);
@@ -87,5 +90,39 @@ describe('confirmed scene movement facts', () => {
         const entry: EventStreamEntry = { id: 14, event: { type: 'ROOM_EXPLORED', payload: { playerId: '0', roomId: 'ground-east' }, timestamp: 1 } };
         const result = resolveSceneMovementFacts([entry], new Map([['player:0', 'entrance-hall']]), rooms);
         expect(result).toMatchObject([{ entityId: 'player:0', fromRoomId: 'entrance-hall', toRoomId: 'ground-east', kind: 'hop' }]);
+    });
+});
+
+describe('manor storey alignment', () => {
+    it('keeps both standing positions off the open stairwell and leaves door centres unchanged', () => {
+        expect(landingX(0, 0, false)).toBeGreaterThan(stepPoint(true, 0)[0]);
+        expect(landingX(0, 0, true)).toBeLessThan(stepPoint(true, 1)[0]);
+        for (const upper of [true, false]) {
+            for (const side of [-half, half]) {
+                expect(landingX(side, 0, upper)).toBe(side);
+                expect(landingX(0, side, upper)).toBe(0);
+            }
+        }
+    });
+    it('aligns the central flight and the cellar access with their own levels', () => {
+        expect(stepPoint(true, 0)[2]).toBe(0);
+        expect(stepPoint(true, 1)[1]).toBe(H);
+        expect(stepPoint(false, 0)[0]).toBeGreaterThan(0);
+        expect(stepPoint(false, 1)[1]).toBe(-H);
+    });
+    it('keeps explored rooms and occupants aligned under the upper landing without exposing empty slots', () => {
+        const expanded = structuredClone(rooms);
+        const room = expanded.find(r => r.id === 'ground-north')!;
+        room.state = 'discovered';
+        const [ground, cellar] = lowerStoreys(expanded, 'upper');
+        const upper = expanded.find(r => r.id === 'upper-landing')!;
+        expect(ground.elevation).toBe(-storey);
+        expect(cellar.elevation).toBe(-2 * storey);
+        expect(ground.rooms.find(r => r.id === 'grand-staircase')).toMatchObject({ x: upper.x, y: upper.y });
+        expect(cellar.rooms.find(r => r.id === 'basement-landing')).toMatchObject({ x: upper.x, y: upper.y });
+        expect(ground.rooms.find(r => r.id === room.id)).toMatchObject({ x: upper.x + 1, y: upper.y - 1 });
+        expect(ground.rooms.some(r => r.id === 'ground-south')).toBe(false);
+        expect(lowerStoreys(expanded, 'ground').map(level => level.elevation)).toEqual([-storey]);
+        expect(lowerStoreys(expanded, 'basement')).toEqual([]);
     });
 });

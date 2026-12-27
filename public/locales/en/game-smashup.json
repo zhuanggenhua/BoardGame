@@ -190,6 +190,17 @@
     "tutorial_step_locked": "The current step cannot be skipped"
   },
   "ui": {
+    "diy_konoha_copy_title": "Kakashi: choose a minion whose abilities to copy",
+    "diy_konoha_duel_first_title": "Battle at the Final Valley: choose the first duelist",
+    "diy_konoha_duel_second_title": "Choose the other duelist at the same base",
+    "diy_konoha_fireball_title": "Great Fireball: choose a minion to destroy",
+    "diy_konoha_sakura_resolve_title": "Sakura’s Resolve: choose a minion name",
+    "diy_konoha_nine_tails_title": "Power of the Nine-Tails: choose a minion",
+    "diy_konoha_ninken_title": "Eight Ninja Hounds: choose an action from your discard",
+    "diy_konoha_swap_first_title": "Choose the first minion to swap",
+    "diy_konoha_swap_second_title": "Choose the other minion to swap",
+    "diy_konoha_kunai_title": "Kunai: choose another minion",
+    "diy_konoha_valley_title": "Final Valley: you may return a minion here to its owner’s hand",
     "astroknights_space_knight_title": "Space Knight: choose a card",
     "backtimers_lifelong_bully_skip_option": "Do not place a stasis counter",
     "astroknights_trap_hand": "Put into your hand",
@@ -826,6 +837,7 @@
     "huluwawa_liu_wa_before_scoring_title": "Sixth Brother: you may cancel your own talent effect",
     "huluwawa_liu_wa_cancel_option": "Cancel the effect",
     "huluwawa_liu_wa_keep_option": "Keep the effect",
+    "huluwawa_little_king_kong_clash_title": "Little King Kong: Choose another base to move to",
     "huluwawa_little_king_kong_copy_talent_title": "Little King Kong: you may have another of your minions use the same talent",
     "huluwawa_little_king_kong_skip_copy_option": "Do not copy",
     "huluwawa_si_wa_title": "Fourth Brother: you may destroy a minion here with power 3 or less to place a +1 power counter on Fourth Brother",
@@ -2306,6 +2318,10 @@
     "skeletons": {
       "name": "Skeletons",
       "description": "Bury and recycle low-power minions from the discard pile."
+    },
+    "diy_konoha": {
+      "name": "Hidden Leaf Ninjas",
+      "description": "Same-name minion synergy, position exchanges, and attachment control."
     },
     "huluwawa": {
       "name": "Huluwawa",
@@ -6738,6 +6754,71 @@
     "mythic_greeks_favor_of_zeus": {
       "name": "Favor of Zeus",
       "effectText": "Reduce the breakpoint of a base by 5 until the end of the turn."
+    },
+    "diy_konoha_kakashi": {
+      "name": "Kakashi Hatake",
+      "abilityText": "Talent: Choose a minion. Copy its abilities until the end of the turn (its on-play ability triggers when copied)."
+    },
+    "diy_konoha_naruto": {
+      "name": "Naruto Uzumaki",
+      "abilityText": "Search your deck for a card with the same name as this minion. Play it here as an extra minion without triggering its on-play ability, then shuffle your deck."
+    },
+    "diy_konoha_sasuke": {
+      "name": "Sasuke Uchiha",
+      "abilityText": "Talent: Choose one of your minions and exchange it with this minion."
+    },
+    "diy_konoha_sakura": {
+      "name": "Sakura Haruno",
+      "abilityText": "Ongoing: When this minion’s power changes, draw a card."
+    },
+    "diy_konoha_ninken": {
+      "name": "Eight Ninja Hounds",
+      "abilityText": "Minion: Shuffle an action from your discard pile into your deck. Action: Play on a minion. Ongoing: That minion has -3 power and its abilities are cancelled.",
+      "effectText": "Minion: Shuffle an action from your discard pile into your deck. Action: Play on a minion. Ongoing: That minion has -3 power and its abilities are cancelled."
+    },
+    "diy_konoha_substitution": {
+      "name": "Substitution Technique",
+      "effectText": "Exchange two of your minions. Special: You may play this card before a base scores."
+    },
+    "diy_konoha_final_valley_battle": {
+      "name": "Battle at the Final Valley",
+      "effectText": "Choose two minions at one of your bases to duel. Return the losing minion to your hand."
+    },
+    "diy_konoha_fireball": {
+      "name": "Great Fireball Technique",
+      "effectText": "Destroy a minion whose power is no greater than the number of minions you have in play."
+    },
+    "diy_konoha_sakura_resolve": {
+      "name": "Sakura's Resolve",
+      "effectText": "Choose a minion. All minions with the same name gain +2 power until the end of your turn."
+    },
+    "diy_konoha_graffiti": {
+      "name": "Naruto's Graffiti",
+      "effectText": "Play on a base. Ongoing: This base’s abilities are cancelled and its breakpoint is reduced by 3."
+    },
+    "diy_konoha_nine_tails": {
+      "name": "Power of the Nine-Tails",
+      "effectText": "Place two +1 power counters on a minion."
+    },
+    "diy_konoha_ninja_way": {
+      "name": "This Is My Ninja Way",
+      "effectText": "Special: When your hand reaches its limit during the play cards phase, you may play this card. You may play one extra action and one extra minion this turn."
+    },
+    "diy_konoha_kunai": {
+      "name": "Kunai",
+      "effectText": "Play on a minion. Ongoing: That minion has -2 power. Talent: Move this card to another minion."
+    },
+    "diy_konoha_explosive_tag": {
+      "name": "Explosive Tag",
+      "effectText": "Play on a minion. Ongoing: That minion has -2 power. At the end of the turn, if that minion has 0 power, destroy it."
+    },
+    "base_diy_konoha_final_valley": {
+      "name": "Final Valley",
+      "abilityText": "After this base scores, each player other than first place may return a minion here to its owner’s hand instead of discarding it."
+    },
+    "base_diy_konoha_village": {
+      "name": "Hidden Leaf Village",
+      "abilityText": "Once each turn, after you first attach a card to a minion here, you may play an extra minion."
     },
     "huluwawa_da_wa": {
       "name": "Da Wa",

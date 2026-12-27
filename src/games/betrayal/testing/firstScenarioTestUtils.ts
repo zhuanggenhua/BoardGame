@@ -3,6 +3,7 @@ import type {
   MatchState,
   RandomFn,
 } from "../../../engine/types";
+import { resolvePendingEventRollResolutionRequiredPlayerIds } from "../acknowledgementReadModel";
 import {
   BetrayalDomain,
   EXPLORER_CATALOG,
@@ -203,13 +204,7 @@ export function acknowledgePendingEventRollResolution(
       throw new Error("山屋测试夹具确认事件骰超过安全上限");
     }
     const pendingResolution = nextCore.pendingEventRollResolution;
-    const requiredPlayerIds = pendingResolution.requiresAcknowledgement === false
-      ? [pendingResolution.playerId]
-      : pendingResolution.requiredPlayerIds?.length
-        ? pendingResolution.requiredPlayerIds
-        : nextCore.playerIds.length > 0
-          ? nextCore.playerIds
-          : [pendingResolution.playerId];
+    const requiredPlayerIds = resolvePendingEventRollResolutionRequiredPlayerIds(nextCore, pendingResolution);
     const acknowledgedPlayerIds = new Set(pendingResolution.acknowledgedPlayerIds ?? []);
     const nextPlayerId = requiredPlayerIds.find((playerId) => !acknowledgedPlayerIds.has(playerId));
     if (!nextPlayerId) {
@@ -645,12 +640,10 @@ export function createSafeOmenPendingResolutionTutorialCore(): BetrayalCore {
   const requiredPlayerIds = pendingResolution.requiredPlayerIds;
   if (
     !requiredPlayerIds
-    || requiredPlayerIds.length !== core.playerIds.length
-    || requiredPlayerIds.some(
-      (playerId, index) => playerId !== core.playerIds[index],
-    )
+    || requiredPlayerIds.length !== 1
+    || requiredPlayerIds[0] !== pendingResolution.playerId
   ) {
-    throw new Error("山屋教程预兆确认夹具必须等待所有玩家确认");
+    throw new Error("山屋教程预兆确认夹具必须只等待发现者确认");
   }
   if ((pendingResolution.acknowledgedPlayerIds ?? []).length !== 0) {
     throw new Error("山屋教程预兆确认夹具不能提前确认");
@@ -834,12 +827,10 @@ export function createNaturalHauntTriggerPendingResolutionTutorialCore(): Betray
   const requiredPlayerIds = pendingResolution.requiredPlayerIds;
   if (
     !requiredPlayerIds
-    || requiredPlayerIds.length !== core.playerIds.length
-    || requiredPlayerIds.some(
-      (playerId, index) => playerId !== core.playerIds[index],
-    )
+    || requiredPlayerIds.length !== 1
+    || requiredPlayerIds[0] !== pendingResolution.playerId
   ) {
-    throw new Error("山屋教程自然作祟流程必须等待所有玩家确认");
+    throw new Error("山屋教程自然作祟流程必须只等待发现者确认");
   }
   if ((pendingResolution.acknowledgedPlayerIds ?? []).length !== 0) {
     throw new Error("山屋教程自然作祟流程不能提前确认");

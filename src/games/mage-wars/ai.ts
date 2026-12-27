@@ -28,13 +28,14 @@ import {
     isMageWarsAttackSpell,
     isMageWarsConjurationSpell,
     isMageWarsCreatureSpell,
-    isMageWarsHealingSpell,
+    resolveMageWarsSpellCastChoiceFamily,
     getMageWarsZoneDistance,
     resolveMageWarsObjectEffectiveArmor,
     resolveMageWarsSpellRawCostTotal,
     resolveMageWarsManaFailureCosts,
 } from './domain/spellRules';
 import { buildMageWarsSpellCastOpportunity } from './domain/spellCastRuntime';
+import { resolveMageWarsHealingTargets } from './domain/spellAbilityExecutors';
 import {
     areAdjacentZones,
     getOpponentId,
@@ -428,6 +429,18 @@ function appendCastActions(
 ): void {
     const spell = getMageWarsSpellCardFromConfig(spellCardId);
     if (!spell) return;
+    const family = resolveMageWarsSpellCastChoiceFamily(spell);
+    const healingMetadata = (payload: Record<string, unknown>) => {
+        // 仅纯治疗按可恢复伤害计分。解除状态等附带效果仍交给动作预演。
+        if (family !== 'single-healing' && family !== 'zone-healing') return {};
+        const targets = resolveMageWarsHealingTargets({ state, spell, ownerId: playerId }, payload)
+            .filter(target => target.damage > 0 && (target.targetPlayerId === playerId
+                || (target.targetObjectId && state.core.objects[target.targetObjectId]?.ownerId === playerId)));
+        return {
+            hasHealingBenefit: targets.length > 0,
+            healsMage: targets.some(target => target.targetPlayerId === playerId),
+        };
+    };
     const spellMetadata = {
         spellCardId,
         spellName: spell.name,
@@ -436,7 +449,6 @@ function appendCastActions(
         isAttackSpell: isMageWarsAttackSpell(spell),
         isCreatureSpell: isMageWarsCreatureSpell(spell),
         isConjurationSpell: isMageWarsConjurationSpell(spell),
-        isHealingSpell: isMageWarsHealingSpell(spell),
         isSummonSpell: isMageWarsCreatureSpell(spell) || isMageWarsConjurationSpell(spell),
         ...(casterObject ? { casterObjectId: casterObject.id } : {}),
     };
@@ -471,6 +483,7 @@ function appendCastActions(
                     ...spellMetadata,
                     ...(typeof payload.manaCost === 'number' ? { spellManaCost: payload.manaCost } : {}),
                     ...(candidate.metadata ?? {}),
+                    ...healingMetadata(payload),
                     ...(targetObjectId ? {
                         targetObjectId,
                         targetValue: getMageWarsTargetValue(state.core, targetObjectId),
@@ -501,6 +514,7 @@ function appendCastActions(
             keyParts: [casterObject?.id, spellCardId, key],
             metadata: {
                 ...spellMetadata,
+                ...healingMetadata(payload),
                 ...(targetObjectId ? {
                     targetObjectId,
                     targetValue: getMageWarsTargetValue(state.core, targetObjectId),
@@ -878,17 +892,17 @@ const mageWarsSpellIntentScorer: LocalAiActionScorer = {
             score += 44;
             reasons.push('召唤能增加场面实体');
         }
-        if (action.metadata?.isHealingSpell === true) {
+        if (action.metadata?.hasHealingBenefit === false) {
+            return { score: -200, reason: '治疗范围内没有受伤的友方，保留法力和施法机会' };
+        }
+        if (action.metadata?.hasHealingBenefit === true) {
             const damageRatio = player.life > 0 ? player.damage / player.life : 0;
-            score += damageRatio > 0.3 ? 72 : 18;
-            reasons.push(damageRatio > 0.3 ? '法师已受伤，治疗能降低失败风险' : '保留治疗作为可兑现的生命资源');
+            score += action.metadata.healsMage ? (damageRatio > 0.3 ? 100 : 46) : 18;
+            reasons.push('目标有可恢复的伤害');
         }
         if (action.metadata?.isConjurationSpell === true) {
             score += 26;
             reasons.push('持续区域或场面效果有长期价值');
-        }
-        if (action.metadata?.targetPlayerId === context.playerId && action.metadata?.isHealingSpell === true) {
-            score += 28;
         }
         if (action.metadata?.targetOwnerId && action.metadata.targetOwnerId !== context.playerId) {
             score += 18;
@@ -915,7 +929,7 @@ const mageWarsSafetyScorer: LocalAiActionScorer = {
         }
         if (
             (action.kind === 'cast-spell' || action.kind === 'cast-object-spell')
-            && action.metadata?.isHealingSpell === true
+            && action.metadata?.healsMage === true
         ) {
             return {
                 score: 110,
@@ -1004,6 +1018,7 @@ const mageWarsPhaseTempoScorer: LocalAiActionScorer = {
         if (action.kind !== 'advance-phase') return null;
         const hasOtherPlayableAction = context.legalActions.some((candidate) => (
             candidate.actionId !== action.actionId
+            && candidate.metadata?.hasHealingBenefit !== false
             && !candidate.kind.startsWith('interaction-')
             && candidate.kind !== 'advance-phase'
         ));

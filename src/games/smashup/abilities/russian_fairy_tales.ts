@@ -2,7 +2,7 @@ import type { MatchState, PlayerId, RandomFn } from '../../../engine/types';
 import { createSimpleChoice, queueInteraction } from '../../../engine/systems/InteractionSystem';
 import { createSimpleChoiceFromChoiceRequest } from '../../../engine/systems/ChoiceRequestSimpleChoiceAdapter';
 import { getBaseDef, getCardDef, getMinionLikePower } from '../data/cards';
-import { registerInteractionHandler } from '../domain/abilityInteractionHandlers';
+import { registerAbilityRuntimePrompt } from '../domain/abilityRuntime';
 import { registerSimpleAbility } from '../domain/abilityRegistry';
 import type { AbilityContext, AbilityResult } from '../domain/abilityRegistry';
 import {
@@ -969,7 +969,7 @@ function grayWolf(ctx: AbilityContext): AbilityResult {
         minions.map((card, index) => ({
             id: `hand-minion-${index}`,
             label: cardLabel(card.defId),
-            value: { cardUid: card.uid, defId: card.defId, zone: 'hand', mode: 'play', baseIndex: ctx.baseIndex },
+            value: { cardUid: card.uid, defId: card.defId, zone: 'hand', mode: 'play', baseDefId: ctx.state.bases[ctx.baseIndex]?.defId, baseIndex: ctx.baseIndex },
             _source: 'hand' as const,
             displayMode: 'card' as const,
         })),
@@ -1408,14 +1408,14 @@ export function registerRussianFairyTalesInteractionHandlers(): void {
             ),
         };
     };
-    registerInteractionHandler('russian_fairy_tales_transformation', transformHandler);
-    registerInteractionHandler('russian_fairy_tales_baba_yaga', (state, playerId, value, data, random, timestamp) => {
+    registerAbilityRuntimePrompt('russian_fairy_tales_transformation', transformHandler, 'faction');
+    registerAbilityRuntimePrompt('russian_fairy_tales_baba_yaga', (state, playerId, value, data, random, timestamp) => {
         const sourceDefId = (data as { continuationContext?: { sourceDefId?: string } } | undefined)?.continuationContext?.sourceDefId
             ?? 'russian_fairy_tales_baba_yaga';
         return transformHandler(state, playerId, value, { ...(data ?? {}), continuationContext: { sourceDefId } }, random, timestamp);
-    });
+    }, 'faction');
 
-    registerInteractionHandler('russian_fairy_tales_the_water_of_life', (state, playerId, value, _data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('russian_fairy_tales_the_water_of_life', (state, playerId, value, _data, _random, timestamp) => {
         const selected = value as CardChoice | undefined;
         const card = findPlayerZoneCard(state.core, playerId, selected ? { ...selected, zone: 'discard' } : undefined);
         if (!card || !isMinionCard(card)) return { state, events: [grantContextualExtraAction({ playerId, now: timestamp, matchState: state }, 'russian_fairy_tales_the_water_of_life')] };
@@ -1426,9 +1426,9 @@ export function registerRussianFairyTalesInteractionHandlers(): void {
                 grantContextualExtraAction({ playerId, now: timestamp, matchState: state }, 'russian_fairy_tales_the_water_of_life'),
             ],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('russian_fairy_tales_fetch_i_know_not_what', (state, playerId, value, data, random, timestamp) => {
+    registerAbilityRuntimePrompt('russian_fairy_tales_fetch_i_know_not_what', (state, playerId, value, data, random, timestamp) => {
         const choices = (Array.isArray(value) ? value : [value]) as CardChoice[];
         const context = (data as { continuationContext?: FetchContext } | undefined)?.continuationContext;
         const allowedActionUids = new Set(context?.actionUids ?? []);
@@ -1444,18 +1444,18 @@ export function registerRussianFairyTalesInteractionHandlers(): void {
         const remaining = player.deck.filter(card => !selectedUids.has(card.uid));
         events.push(deckReordered(playerId, remaining, random, 'russian_fairy_tales_fetch_i_know_not_what', timestamp));
         return { state, events };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('russian_fairy_tales_go_i_know_not_whither', (state, playerId, value, _data, random, timestamp) => {
+    registerAbilityRuntimePrompt('russian_fairy_tales_go_i_know_not_whither', (state, playerId, value, _data, random, timestamp) => {
         const selected = value as BaseChoice | undefined;
         if (selected?.baseIndex === undefined) return { state, events: [] };
         return {
             state,
             events: buildRandomOtherPlayerShuffleEvents(state, playerId, selected.baseIndex, random, timestamp),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('russian_fairy_tales_tsar_eagle', (state, playerId, value, _data, random, timestamp) => {
+    registerAbilityRuntimePrompt('russian_fairy_tales_tsar_eagle', (state, playerId, value, _data, random, timestamp) => {
         const selected = value as CardChoice | undefined;
         if (selected?.mode === 'draw' || !selected?.mode) {
             return { state, events: buildStandardDrawEvents(state.core, playerId, 1, random, timestamp) };
@@ -1468,9 +1468,9 @@ export function registerRussianFairyTalesInteractionHandlers(): void {
             state,
             events: [cardToDeckTop(card, targetPlayerId, 'russian_fairy_tales_tsar_eagle', timestamp, playerId)],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('russian_fairy_tales_the_gray_wolf', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('russian_fairy_tales_the_gray_wolf', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as CardChoice | undefined;
         const context = (data as { continuationContext?: { sourceCardUid: string; sourceBaseIndex: number } } | undefined)?.continuationContext;
         if (!context || selected?.baseIndex === undefined) return { state, events: [] };
@@ -1498,9 +1498,9 @@ export function registerRussianFairyTalesInteractionHandlers(): void {
                 }),
             ],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('russian_fairy_tales_toad', (state, playerId, value, data, random, timestamp) => {
+    registerAbilityRuntimePrompt('russian_fairy_tales_toad', (state, playerId, value, data, random, timestamp) => {
         const selected = value as MinionChoice | undefined;
         if (selected?.skip || !selected?.targetPlayerId || selected.baseIndex === undefined) return { state, events: [] };
         const context = (data as { continuationContext?: { sourceCardUid: string; sourceBaseIndex: number } } | undefined)?.continuationContext;
@@ -1537,9 +1537,9 @@ export function registerRussianFairyTalesInteractionHandlers(): void {
                 ),
             ],
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('russian_fairy_tales_search_card', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('russian_fairy_tales_search_card', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as CardChoice | undefined;
         const context = (data as { continuationContext?: SearchContext } | undefined)?.continuationContext;
         if (!context || selected?.skip || !selected?.mode) return { state, events: [] };
@@ -1557,9 +1557,9 @@ export function registerRussianFairyTalesInteractionHandlers(): void {
             };
         }
         return { state, events: [] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('russian_fairy_tales_bewitched_transfer', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('russian_fairy_tales_bewitched_transfer', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as MinionChoice | undefined;
         const context = (data as { continuationContext?: { sourceCardUid: string; sourceDefId: string; ownerId: PlayerId; triggerMinionUid: string } } | undefined)?.continuationContext;
         if (!context || !selected?.minionUid || selected.baseIndex === undefined || selected.minionUid === context.triggerMinionUid) {
@@ -1578,9 +1578,9 @@ export function registerRussianFairyTalesInteractionHandlers(): void {
                 now: timestamp,
             }),
         };
-    });
+    }, 'faction');
 
-    registerInteractionHandler('russian_fairy_tales_finist_the_falcon', (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt('russian_fairy_tales_finist_the_falcon', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as BaseChoice | undefined;
         const context = (data as { continuationContext?: FinistContext } | undefined)?.continuationContext;
         if (!context || selected?.baseIndex === undefined || selected.baseIndex === context.sourceBaseIndex) {
@@ -1618,5 +1618,5 @@ export function registerRussianFairyTalesInteractionHandlers(): void {
                 ),
             ],
         };
-    });
+    }, 'faction');
 }

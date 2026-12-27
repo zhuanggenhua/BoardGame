@@ -134,7 +134,7 @@ export function registerActionCounter(defId: string, config: { cardType: ActionC
     registeredActionCounters.set(defId, { defId, cardType: config.cardType });
 }
 
-function getRegisteredActionCounter(defId: string): RegisteredActionCounter | undefined {
+export function getRegisteredActionCounter(defId: string): RegisteredActionCounter | undefined {
     return registeredActionCounters.get(defId);
 }
 

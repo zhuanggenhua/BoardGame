@@ -33,6 +33,7 @@ interface MyFeedbackItem {
     content?: string;
     contentPreview?: string;
     hasEmbeddedImage?: boolean;
+    canEditContent?: boolean;
     type: 'bug' | 'suggestion' | 'other';
     status: 'open' | 'in_progress' | 'resolved' | 'closed';
     gameName?: string;
@@ -108,6 +109,9 @@ export const MyFeedbackModal = ({ isOpen, onClose }: MyFeedbackModalProps) => {
     const [deletingIds, setDeletingIds] = useState<Set<string>>(() => new Set());
     const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
     const [detailLoadingIds, setDetailLoadingIds] = useState<Set<string>>(() => new Set());
+    const [draft, setDraft] = useState<{ id: string; text: string } | null>(null);
+    const [saving, setSaving] = useState(false);
+    useEffect(() => { setDraft(null); }, [token, isOpen, page]);
 
     const statusLabels = useMemo(() => ({
         open: t('admin:feedback.status.open'),
@@ -234,6 +238,31 @@ export const MyFeedbackModal = ({ isOpen, onClose }: MyFeedbackModalProps) => {
             }
         }
     }, [detailLoadingIds, error, items, t, token]);
+
+    const saveContent = async (item: MyFeedbackItem) => {
+        if (!token || !draft || draft.id !== item._id || saving) return;
+        const images = item.content?.match(/!\[[^\]]*\]\(data:image\/[^)]+\)/g) ?? [];
+        const content = [draft.text.trim(), ...images].filter(Boolean).join('\n\n');
+        if (!content) return;
+        setSaving(true);
+        try {
+            const response = await fetch(`${ADMIN_API_URL}/feedback/${item._id}/content`, {
+                method: 'PATCH',
+                headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ content }),
+            });
+            if (!response.ok) throw new Error();
+            const updated = await response.json() as MyFeedbackItem;
+            if (tokenRef.current !== token || !isOpenRef.current) return;
+            setDraft(null);
+            setItems(previous => previous.map(row => row._id === updated._id
+                ? { ...row, ...updated, contentPreview: undefined } : row));
+        } catch {
+            error(t('auth:menu.feedbackEditFailed'));
+        } finally {
+            setSaving(false);
+        }
+    };
 
     const deleteItem = useCallback(async (id: string) => {
         if (!token) {
@@ -370,6 +399,17 @@ export const MyFeedbackModal = ({ isOpen, onClose }: MyFeedbackModalProps) => {
                                     {detailLoadingIds.has(item._id) && <p data-testid="my-feedback-detail-loading" role="status">{t('admin:feedback.detail.loading')}</p>}
                                     <div id={`feedback-detail-${item._id}`} className="my-feedback-result" data-expanded={expanded || undefined}>
                                         {result && <p className={clsx(!expanded && 'my-feedback-clamp')}><strong>{resultLabel}</strong> {result}</p>}
+                                        {expanded && item.canEditContent && item.content && (draft?.id === item._id
+                                            ? <div className="flex flex-col gap-2">
+                                                <textarea className="w-full rounded border p-2" rows={4} aria-label={t('auth:menu.feedbackEdit')}
+                                                    value={draft.text} disabled={saving} onChange={event => setDraft({ id: item._id, text: event.target.value })} />
+                                                <div className="flex gap-3">
+                                                    <button type="button" disabled={saving || !draft.text.trim()} onClick={() => void saveContent(item)}>{t('auth:menu.feedbackSave')}</button>
+                                                    <button type="button" disabled={saving} onClick={() => setDraft(null)}>{t('auth:menu.feedbackCancel')}</button>
+                                                </div>
+                                            </div>
+                                            : <button type="button" className="underline" disabled={saving}
+                                                onClick={() => setDraft({ id: item._id, text: stripEmbeddedImages(item.content) })}>{t('auth:menu.feedbackEdit')}</button>)}
                                     </div>
                                 </div>
                                 <button type="button" className="my-feedback-delete" data-testid="my-feedback-delete" aria-label={t('auth:menu.feedbackDeleteLabel')}

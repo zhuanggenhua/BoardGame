@@ -13,7 +13,7 @@ import {
     projectFeedbackSnapshotText,
 } from '../../../../../src/lib/feedback/diagnosticPacket';
 import { projectFailedFeedbackAsset, projectFeedbackDiagnosticMetadata, projectFeedbackLongAnimationFrames } from '../../../../../src/lib/feedback/diagnosticPacketProjectionPolicy.mjs';
-import { normalizeFeedbackOrigin, PUBLIC_AUTO_FEEDBACK_SOURCES } from '../../../../../src/lib/feedback/feedbackOrigin.mjs';
+import { buildExternalFeedbackScope, normalizeFeedbackOrigin, PUBLIC_AUTO_FEEDBACK_SOURCES } from '../../../../../src/lib/feedback/feedbackOrigin.mjs';
 import {
     Feedback,
     FeedbackDiagnosticPacket,
@@ -21,7 +21,7 @@ import {
     FeedbackReporterType,
     FeedbackStatus,
 } from './feedback.schema';
-import { AttachPrivateReplayDto, CreateFeedbackDto, CreateSystemFeedbackDto, FeedbackFilterDto, QueryFeedbackDto, UpdateFeedbackStatusDto } from './dto';
+import { AttachPrivateReplayDto, CreateFeedbackDto, CreateSystemFeedbackDto, FeedbackFilterDto, parseBoolean, QueryFeedbackDto, UpdateFeedbackStatusDto } from './dto';
 import { projectSafeErrorLocation, projectSafeStackFrames, projectSafeStackLocation } from './errorLocation';
 import { ExternalGameRecord, type ExternalGameDocument } from '../ugc/schemas/external-game.schema';
 
@@ -526,10 +526,11 @@ export class FeedbackService {
             reporterType,
             source,
             replayability,
-            preferMine,
-            mineOnly,
-            summaryOnly,
         } = query;
+        const preferMine = parseBoolean(query.preferMine);
+        const mineOnly = parseBoolean(query.mineOnly);
+        const summaryOnly = parseBoolean(query.summaryOnly) === true;
+        const externalPublic = parseBoolean(query.externalPublic);
         if (mineOnly && !manager) {
             return {
                 items: [],
@@ -539,25 +540,19 @@ export class FeedbackService {
             };
         }
         const filter: Record<string, unknown> = {};
-        if (manager) {
-            const accessScope = this.buildMutationScopeFilter(manager);
-            if (Object.keys(accessScope).length > 0) {
-                const accessConditions = Array.isArray(filter.$and) ? filter.$and as Record<string, unknown>[] : [];
-                filter.$and = [...accessConditions, { $or: [accessScope, { externalPublic: true }] }];
-            }
-        } else {
-            filter.$or = [{ reporterType: FeedbackReporterType.SYSTEM }, { externalPublic: true }];
-        }
+        const { conditions: externalGameScope, names } = await this.externalGameScope();
+        const readScope = this.readScope(manager, externalGameScope);
+        if (readScope) filter.$and = [readScope];
         if (status) filter.status = status;
-        const externalNames = query.externalPublic === undefined ? [] : await this.externalGames.distinct('name');
-        const externalGameScope = [{ gameId: /^external-/i }, { 'clientContext.gameId': /^external-/i }, { gameName: /^external-/i }, { gameName: { $in: externalNames }, gameId: { $in: [null, ''] }, 'clientContext.gameId': { $in: [null, ''] } }];
-        if (query.externalPublic === true || (query.externalPublic as unknown) === 'true') filter.$and = [...((filter.$and as Record<string, unknown>[] | undefined) ?? []), { $or: externalGameScope }];
-        if (query.externalPublic === false || (query.externalPublic as unknown) === 'false') filter.$and = [...((filter.$and as Record<string, unknown>[] | undefined) ?? []), { $nor: externalGameScope }];
+        if (externalPublic !== undefined) filter.$and = [
+            ...((filter.$and as Record<string, unknown>[] | undefined) ?? []),
+            externalPublic ? { $or: externalGameScope } : { $nor: externalGameScope },
+        ];
         if (type) filter.type = type;
         if (severity) filter.severity = severity;
         if (replayability) filter['diagnosticPacket.replayability'] = replayability;
         if (mineOnly && manager) {
-            Object.assign(filter, this.buildOwnFeedbackFilter(manager));
+            filter.$and = [...((filter.$and as Record<string, unknown>[] | undefined) ?? []), this.buildOwnFeedbackFilter(manager)];
         }
         const originFilter = this.buildOriginFilter(reporterType, source);
         if (originFilter) {
@@ -616,48 +611,58 @@ export class FeedbackService {
         }
 
         return {
-            items: items.map((item) => this.formatListItem(item, manager, Boolean(summaryOnly))),
+            items: items.map((item) => this.formatListItem(item, manager, summaryOnly, names)),
             total,
             page,
             limit,
-            ...(query.externalPublic === false || (query.externalPublic as unknown) === 'false' ? { gameScope: 'platform' } : {}),
+            ...(externalPublic === false ? { gameScope: 'platform' } : {}),
         };
     }
 
-    async findOne(actorUserId: string | null, id: string, platformOnly = false): Promise<(Feedback & { canManage: boolean }) | null> {
+    private async externalGameScope() {
+        const names = await this.externalGames.distinct('name');
+        return { names, conditions: buildExternalFeedbackScope(names) };
+    }
+
+    private publicPlayerScope(external: Record<string, unknown>[]) {
+        return { $and: [this.playerOrigin(), { $nor: external }] };
+    }
+
+    private playerOrigin() {
+        // 早期玩家记录没有来源字段。自动上报的标识优先于默认玩家身份。
+        return {
+            $or: [
+                { reporterType: FeedbackReporterType.USER },
+                { reporterType: null, source: { $in: [null, DEFAULT_USER_SOURCE] } },
+            ],
+            source: { $nin: [...PUBLIC_AUTO_FEEDBACK_SOURCE_LIST, LEGACY_WATCHDOG_SOURCE] },
+            $nor: this.watchdogMarkers(),
+        };
+    }
+
+    private readScope(manager: FeedbackManagerScope | null, external: Record<string, unknown>[]) {
+        const existing = manager
+            ? this.buildMutationScopeFilter(manager)
+            : this.buildOriginFilter(FeedbackReporterType.SYSTEM);
+        if (!existing || !Object.keys(existing).length) return null;
+        return { $or: [existing, { externalPublic: true }, this.publicPlayerScope(external)] };
+    }
+
+    async findOne(actorUserId: string | null, id: string, platformOnly = false) {
         if (!Types.ObjectId.isValid(id)) {
             return null;
         }
         const manager = actorUserId ? await this.assertActorCanManage(actorUserId) : null;
-        const externalNames = platformOnly ? await this.externalGames.distinct('name') : [];
+        const { conditions: external, names } = await this.externalGameScope();
+        const scope = this.readScope(manager, external);
         const item = await this.feedbackModel
-            .findOne({ _id: id, ...(platformOnly ? { $nor: [{ gameId: /^external-/i }, { 'clientContext.gameId': /^external-/i }, { gameName: /^external-/i }, { gameName: { $in: externalNames }, gameId: { $in: [null, ''] }, 'clientContext.gameId': { $in: [null, ''] } }] } : {}) })
+            .findOne({ _id: id, ...scope, ...(platformOnly ? { $nor: external } : {}) })
             .populate('userId', 'username avatar email')
             .exec();
         if (!item) {
             return null;
         }
-        const decorated = this.decorateLegacyOrigin(item);
-        if (!manager) {
-            if (decorated.reporterType !== FeedbackReporterType.SYSTEM && !decorated.externalPublic) return null;
-            return {
-                ...this.projectPublicFeedbackRecord(decorated, false, false, true, Boolean(decorated.externalPublic)),
-                canManage: false,
-            };
-        }
-        const canManage = this.canActorManageFeedbackItem(manager, decorated);
-        if (!canManage && !decorated.externalPublic) return null;
-        const projected = this.projectPublicFeedbackRecord(
-            decorated,
-            canManage,
-            manager.role === 'admin' && canManage,
-            !canManage && Boolean(decorated.externalPublic),
-            true,
-        );
-        return {
-            ...projected,
-            canManage,
-        };
+        return this.presentFeedback(item, manager, names);
     }
 
     async findPrivateReplay(actorUserId: string, id: string): Promise<{ privateReplay: string } | null> {
@@ -703,11 +708,28 @@ export class FeedbackService {
         return false;
     }
 
-    async updateStatus(actorUserId: string, id: string, dto: UpdateFeedbackStatusDto, platformOnly = false): Promise<Feedback | null> {
+    async editContent(actorUserId: string, id: string, content: string) {
+        if (!Types.ObjectId.isValid(id)) return null;
+        if (!content.trim() || /^\[system\]\[online-ai-watchdog\]\s+/.test(content)) {
+            throw new BadRequestException('反馈正文无效');
+        }
         const manager = await this.assertActorCanManage(actorUserId);
-        const accessFilter = this.buildMutationScopeFilter(manager);
-        const externalNames = platformOnly ? await this.externalGames.distinct('name') : [];
-        const scopeFilter = platformOnly ? { $and: [accessFilter, { $nor: [{ gameId: /^external-/i }, { 'clientContext.gameId': /^external-/i }, { gameName: /^external-/i }, { gameName: { $in: externalNames }, gameId: { $in: [null, ''] }, 'clientContext.gameId': { $in: [null, ''] } }] }] } : accessFilter;
+        const { conditions, names } = await this.externalGameScope();
+        const updated = await this.feedbackModel.findOneAndUpdate({
+            _id: id,
+            $and: [this.buildOwnFeedbackFilter(manager), this.publicPlayerScope(conditions)],
+        }, { $set: { content } }, { new: true, runValidators: true });
+        return updated ? this.presentFeedback(updated, manager, names) : null;
+    }
+
+    async updateStatus(actorUserId: string | null, id: string, dto: UpdateFeedbackStatusDto, platformOnly = false): Promise<Feedback | null> {
+        if (!Types.ObjectId.isValid(id)) return null;
+        const manager = actorUserId ? await this.assertActorCanManage(actorUserId) : null;
+        const managed = manager ? this.buildMutationScopeFilter(manager) : null;
+        const { conditions: external, names } = await this.externalGameScope();
+        const playerScope = this.publicPlayerScope(external);
+        const accessFilter = !managed ? playerScope : Object.keys(managed).length ? { $or: [managed, playerScope] } : {};
+        const scopeFilter = platformOnly ? { $and: [accessFilter, { $nor: external }] } : accessFilter;
         const status = dto.status;
         if (status === FeedbackStatus.CLOSED) {
             const current = await this.feedbackModel.findOne({ _id: id, ...scopeFilter }).select({
@@ -748,7 +770,7 @@ export class FeedbackService {
                 { new: true },
             );
             return updated
-                ? this.projectPublicFeedbackRecord(updated, true, manager.role === 'admin', false, true)
+                ? this.presentFeedback(updated, manager, names)
                 : null;
         }
         const current = await this.feedbackModel.findOne({ _id: id, ...scopeFilter }).select({
@@ -817,7 +839,7 @@ export class FeedbackService {
                 { new: true },
             );
             return updated
-                ? this.projectPublicFeedbackRecord(updated, true, manager.role === 'admin', false, true)
+                ? this.presentFeedback(updated, manager, names)
                 : null;
         } catch (error) {
             if (shouldRestoreAggregationActiveKey && this.isDuplicateKeyError(error)) {
@@ -1580,15 +1602,8 @@ export class FeedbackService {
         if (normalizedSource) base.source = normalizedSource;
 
         if (reporterType === FeedbackReporterType.USER) {
-            if (normalizedSource && this.isPublicAutoFeedbackSource(normalizedSource)) {
-                return { _id: { $exists: false } };
-            }
-            return normalizedSource
-                ? base
-                : {
-                    ...base,
-                    source: { $nin: PUBLIC_AUTO_FEEDBACK_SOURCE_LIST },
-                };
+            const player = this.playerOrigin();
+            return normalizedSource ? { $and: [player, { source: normalizedSource }] } : player;
         }
 
         const legacyFilters: Record<string, unknown>[] = [];
@@ -1620,20 +1635,22 @@ export class FeedbackService {
             return null;
         }
         return {
-            reporterType: FeedbackReporterType.USER,
+            reporterType: { $in: [null, FeedbackReporterType.USER] },
             source: source ?? { $in: PUBLIC_AUTO_FEEDBACK_SOURCE_LIST },
         };
     }
 
+    private watchdogMarkers() {
+        return [
+            { source: LEGACY_WATCHDOG_SOURCE },
+            { contactInfo: 'system:online-ai-watchdog' },
+            { 'errorContext.source': LEGACY_WATCHDOG_SOURCE },
+            { content: /^\[system\]\[online-ai-watchdog\]\s+/ },
+        ];
+    }
+
     private buildLegacyWatchdogFilter(): Record<string, unknown> {
-        return {
-            reporterType: null,
-            $or: [
-                { contactInfo: 'system:online-ai-watchdog' },
-                { 'errorContext.source': LEGACY_WATCHDOG_SOURCE },
-                { content: /^\[system\]\[online-ai-watchdog\]\s+/ },
-            ],
-        };
+        return { reporterType: { $in: [null, FeedbackReporterType.USER] }, $or: this.watchdogMarkers() };
     }
 
     private buildSummaryProjection(): Record<string, unknown> {
@@ -1739,26 +1756,32 @@ export class FeedbackService {
         };
     }
 
+    private presentFeedback(item: FeedbackDocument | Feedback, manager: FeedbackManagerScope | null, names: string[], summary = false) {
+        const decorated = this.decorateLegacyOrigin(item);
+        const canManage = manager ? this.canActorManageFeedbackItem(manager, decorated) : false;
+        const player = decorated.reporterType === FeedbackReporterType.USER;
+        // Non-managers can only see external records explicitly shared as read-only.
+        const canUpdateStatus = canManage || (player && !decorated.externalPublic);
+        const projected = this.projectPublicFeedbackRecord(
+            decorated, canManage && !summary, manager?.role === 'admin' && !summary,
+            !canManage, !summary && (canManage || player || Boolean(decorated.externalPublic)),
+        );
+        const gameIds = [decorated.gameId, decorated.clientContext?.gameId];
+        const legacyExternal = decorated.gameName && names.includes(decorated.gameName)
+            && gameIds.every(value => !value?.trim() || value.trim().toLowerCase() === decorated.gameName?.toLowerCase());
+        const canEditContent = player && !decorated.externalPublic && !legacyExternal && !!manager
+            && this.extractFeedbackUserId(decorated.userId) === manager.actorUserId
+            && ![...gameIds, decorated.gameName].some(value => /^external-/i.test(value ?? ''));
+        return { ...projected, canManage, canUpdateStatus, canEditContent };
+    }
+
     private formatListItem(
         item: FeedbackDocument | FeedbackListRecord,
         manager: FeedbackManagerScope | null,
         summaryOnly: boolean,
+        names: string[],
     ): Record<string, unknown> {
-        if (!summaryOnly) {
-            const decorated = this.decorateLegacyOrigin(item as FeedbackDocument | Feedback);
-            const canManage = manager ? this.canActorManageFeedbackItem(manager, decorated) : false;
-            const projected = this.projectPublicFeedbackRecord(
-                decorated,
-                canManage,
-                manager?.role === 'admin' && canManage,
-                (!manager && decorated.reporterType === FeedbackReporterType.SYSTEM) || (Boolean(decorated.externalPublic) && !canManage),
-                Boolean(manager) || Boolean(decorated.externalPublic),
-            );
-            return {
-                ...projected,
-                canManage,
-            };
-        }
+        if (!summaryOnly) return this.presentFeedback(item, manager, names);
 
         const raw = this.toFeedbackObject(item as FeedbackDocument | Feedback) as FeedbackListRecord;
         const originInput = {
@@ -1766,23 +1789,14 @@ export class FeedbackService {
             content: raw.content ?? raw.contentPreviewSource ?? '',
         } as Feedback;
         const decorated = this.decorateLegacyOrigin(originInput);
-        const canManage = manager ? this.canActorManageFeedbackItem(manager, decorated) : false;
-        const projected = this.projectPublicFeedbackRecord(
-            decorated,
-            false,
-            false,
-            (!manager && decorated.reporterType === FeedbackReporterType.SYSTEM) || (Boolean(decorated.externalPublic) && !canManage),
-            false,
-        ) as FeedbackListRecord;
-        const summary: Record<string, unknown> = { ...projected };
+        const summary: Record<string, unknown> = { ...this.presentFeedback(originInput, manager, names, true) };
         const previewSource = typeof originInput.content === 'string'
             ? originInput.content
             : typeof raw.contentPreviewSource === 'string' ? raw.contentPreviewSource : '';
 
-        summary.contentPreview = !manager && decorated.reporterType === FeedbackReporterType.SYSTEM
+        summary.contentPreview = !summary.canManage && decorated.reporterType === FeedbackReporterType.SYSTEM
             ? '系统自动诊断'
             : this.buildContentPreview(previewSource);
-        summary.canManage = canManage;
         delete summary.contentPreviewSource;
         delete summary.content;
         delete summary.actionLog;
@@ -1988,10 +2002,7 @@ export class FeedbackService {
         if (ownScope.length === 0) {
             return { _id: { $exists: false } };
         }
-        return {
-            reporterType: FeedbackReporterType.USER,
-            ...(ownScope.length === 1 ? ownScope[0] : { $or: ownScope }),
-        };
+        return { $and: [this.playerOrigin(), { $or: ownScope }] };
     }
 
     private buildMutationScopeFilter(manager: FeedbackManagerScope): Record<string, unknown> {
@@ -1999,38 +2010,16 @@ export class FeedbackService {
             return {};
         }
 
-        const ownScope = manager.actorUserObjectId
-            ? [{ userId: manager.actorUserObjectId }, { userId: manager.actorUserId }]
-            : [{ userId: manager.actorUserId }];
-
-        if (manager.role === 'user') {
-            if (ownScope.length === 0) {
-                return { _id: { $exists: false } };
-            }
-            return {
-                reporterType: FeedbackReporterType.USER,
-                ...(ownScope.length === 1 ? ownScope[0] : { $or: ownScope }),
-            };
-        }
-
-        const gameScopes = manager.developerGameIds.length > 0
-            ? [
-                { gameId: { $in: manager.developerGameIds } },
-                { 'clientContext.gameId': { $in: manager.developerGameIds } },
-                { gameName: { $in: manager.developerGameIds } },
-            ]
-            : [];
-
-        const ownUserFeedbackScopes = ownScope.map((scope) => ({
-            reporterType: FeedbackReporterType.USER,
-            ...scope,
+        const own = { ...this.buildOwnFeedbackFilter(manager), reporterType: FeedbackReporterType.USER };
+        if (manager.role !== 'developer' || !manager.developerGameIds.length) return own;
+        // 与 normalizeFeedbackGameIdCandidates 一致，只有上一级 ID 缺失才回退到名称。
+        const candidates = ['$gameId', '$clientContext.gameId', '$gameName'].map(field => ({
+            $toLower: { $trim: { input: { $ifNull: [field, ''] } } },
         }));
-        const combinedScopes = [...ownUserFeedbackScopes, ...gameScopes];
-        if (combinedScopes.length === 0) {
-            return { _id: { $exists: false } };
-        }
-
-        return { $or: combinedScopes };
+        const gameId = { $arrayElemAt: [{ $filter: {
+            input: candidates, as: 'candidate', cond: { $ne: ['$$candidate', ''] },
+        } }, 0] };
+        return { $or: [own, { $expr: { $in: [gameId, manager.developerGameIds] } }] };
     }
 
     private async assertActorCanManage(actorUserId: string): Promise<FeedbackManagerScope> {

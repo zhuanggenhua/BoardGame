@@ -1897,7 +1897,7 @@ export function registerHuluwawaAbilities(): void {
         },
     });
 
-    registerInteractionHandler('huluwawa_little_king_kong_clash', (state, _playerId, value, data, _random, timestamp) => {
+    registerInteractionHandler('huluwawa_little_king_kong_clash', (state, playerId, value, data, _random, timestamp) => {
         const selected = value as { skip?: boolean; baseIndex?: number; baseDefId?: string } | undefined;
         const continuation = (data as {
             continuationContext?: { titanUid?: string; fromBaseIndex?: number };
@@ -1909,6 +1909,10 @@ export function registerHuluwawaAbilities(): void {
 
         if (
             selected?.baseIndex !== undefined
+            && titan.controllerId === playerId
+            && titan.location.baseIndex === continuation?.fromBaseIndex
+            && state.core.bases[selected.baseIndex]
+            && (!selected.baseDefId || state.core.bases[selected.baseIndex].defId === selected.baseDefId)
             && continuation?.fromBaseIndex !== undefined
             && selected.baseIndex !== continuation.fromBaseIndex
         ) {
@@ -1928,10 +1932,7 @@ export function registerHuluwawaAbilities(): void {
             };
         }
 
-        return {
-            state,
-            events: [buildTitanMetadataUpdatedEvent(titan.uid, { huluwawaPendingClashLoss: false }, 'huluwawa_little_king_kong_clash', timestamp)],
-        };
+        return { state, events: [] };
     });
 
     registerInteractionHandler('huluwawa_little_king_kong_copy_talent', (state, playerId, value, _data, random, timestamp) => {

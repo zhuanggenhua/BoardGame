@@ -65,6 +65,8 @@ export const SMASHUP_ATLAS_IDS = {
     DIY_KILLERS_BASES: 'smashup:diy-killers-bases',
     DIY_CLOWNS_CARDS: 'smashup:diy-clowns-cards',
     DIY_CLOWNS_BASES: 'smashup:diy-clowns-bases',
+    DIY_KONOHA_CARDS: 'smashup:diy-konoha-cards',
+    DIY_KONOHA_BASES: 'smashup:diy-konoha-bases',
     HALF_THE_BATTLE_GECKOS_CARDS: 'smashup:half-the-battle-geckos-cards',
     HALF_THE_BATTLE_GERALD_CARDS: 'smashup:half-the-battle-gerald-cards',
     HALF_THE_BATTLE_COSMOS_CARDS: 'smashup:half-the-battle-cosmos-cards',
@@ -181,6 +183,7 @@ export const SMASHUP_FACTION_IDS = {
     TRUCKERS: 'truckers',
     DISCO_DANCERS: 'disco_dancers',
     HULUWAWA: 'huluwawa',
+    DIY_KONOHA: 'diy_konoha',
     DIY_KILLERS: 'diy_killers',
     DIY_CLOWNS: 'diy_clowns',
     KITTY_CATS: 'kitty_cats',
@@ -293,7 +296,7 @@ export const SMASHUP_FACTION_IDS = {
 } as const;
 
 export type SmashUpFactionId = typeof SMASHUP_FACTION_IDS[keyof typeof SMASHUP_FACTION_IDS];
-export type SmashUpFactionImplementationStatus = 'in_progress';
+export type SmashUpFactionImplementationStatus = 'hidden' | 'in_progress';
 
 const POD_SUFFIX = '_pod';
 
@@ -316,6 +319,7 @@ export function buildFactionSelectionIdentitySet(factionIds: Iterable<string>): 
 }
 
 export const SMASHUP_FACTION_IMPLEMENTATION_STATUS = {
+    [SMASHUP_FACTION_IDS.DIY_KONOHA]: 'in_progress',
     [SMASHUP_FACTION_IDS.DIY_KILLERS]: 'in_progress',
     [SMASHUP_FACTION_IDS.DIY_CLOWNS]: 'in_progress',
     [SMASHUP_FACTION_IDS.SUMO_WRESTLERS]: 'in_progress',
@@ -340,7 +344,12 @@ export const SMASHUP_IN_PROGRESS_FACTION_IDS = new Set<string>(
 
 export const SMASHUP_DIY_FACTION_IDS = new Set<string>([
     SMASHUP_FACTION_IDS.HULUWAWA,
+    SMASHUP_FACTION_IDS.DIY_KONOHA,
 ]);
+
+export function isSmashUpFactionHidden(factionId: string | null | undefined): boolean {
+    return getSmashUpFactionImplementationStatus(normalizeFactionSelectionId(factionId)) === 'hidden';
+}
 
 export function isSmashUpDiyFaction(factionId: string | null | undefined): boolean {
     const normalizedId = normalizeFactionSelectionId(factionId);
@@ -415,6 +424,7 @@ export const FACTION_DISPLAY_NAMES: Record<string, string> = {
     [SMASHUP_FACTION_IDS.TRUCKERS]: '卡车车神',
     [SMASHUP_FACTION_IDS.DISCO_DANCERS]: '迪厅舞王',
     [SMASHUP_FACTION_IDS.HULUWAWA]: '葫芦娃',
+    [SMASHUP_FACTION_IDS.DIY_KONOHA]: '木叶忍者',
     [SMASHUP_FACTION_IDS.DIY_KILLERS]: '杀人狂',
     [SMASHUP_FACTION_IDS.DIY_CLOWNS]: '小丑',
     [SMASHUP_FACTION_IDS.KITTY_CATS]: '猫咪',

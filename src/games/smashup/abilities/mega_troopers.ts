@@ -75,6 +75,7 @@ type MinionTarget = {
 };
 
 type ActionAttachmentChoice = {
+    minionDefId?: string;
     cardUid: string;
     defId: string;
     ownerId: PlayerId;
@@ -321,6 +322,7 @@ function collectActionAttachments(state: SmashUpCore): ActionAttachmentChoice[] 
                     ownerId: action.ownerId,
                     baseIndex,
                     minionUid: minion.uid,
+                    minionDefId: minion.defId,
                     label: `${cardLabel(action.defId)}（附着于 ${cardLabel(minion.defId)} @ ${baseLabel(state, baseIndex)}）`,
                 });
             });
@@ -342,6 +344,7 @@ function lightningCrystal(ctx: AbilityContext): AbilityResult {
         choices.map((choice, index) => ({
             id: `action-${index}`,
             label: choice.label,
+            displayMode: 'card' as const,
             value: choice,
             displayCard: { defId: choice.defId, cardUid: choice.cardUid },
         })),
@@ -372,6 +375,7 @@ function lightningCrystalPod(ctx: AbilityContext): AbilityResult {
         choices.map((choice, index) => ({
             id: `${choice.kind}-${index}`,
             label: choice.label,
+            displayMode: 'card' as const,
             value: choice,
             displayCard: choice.kind === 'action'
                 ? { defId: choice.defId, cardUid: choice.cardUid }
@@ -565,12 +569,14 @@ function planForMore(ctx: AbilityContext): AbilityResult {
                 {
                     id: `take-${index}`,
                     label: `加入手牌：${cardLabel(card.defId)}`,
+                    displayMode: 'button' as const,
                     value: { mode: 'take', cardUid: card.uid, defId: card.defId } satisfies PlanForMoreChoice,
                     displayCard: { defId: card.defId, cardUid: card.uid },
                 },
                 ...ctx.state.bases.map((base, baseIndex) => ({
                     id: `play-${index}-${baseIndex}`,
                     label: `额外打出 ${cardLabel(card.defId)} 到 ${baseLabel(ctx.state, baseIndex)}`,
+                    displayMode: 'button' as const,
                     value: {
                         mode: 'take_and_play',
                         cardUid: card.uid,
@@ -781,6 +787,7 @@ function planForMorePod(ctx: AbilityContext): AbilityResult {
             const drawOption = {
                 id: `draw-${index}`,
                 label: `抓取 ${cardLabel(card.defId)}`,
+                displayMode: 'button' as const,
                 value: {
                     mode: 'draw',
                     cardUid: card.uid,
@@ -794,6 +801,7 @@ function planForMorePod(ctx: AbilityContext): AbilityResult {
                 ...ctx.state.bases.map((base, baseIndex) => ({
                     id: `play-${index}-${baseIndex}`,
                     label: `额外打出 ${cardLabel(card.defId)} 到 ${baseLabel(ctx.state, baseIndex)}`,
+                    displayMode: 'button' as const,
                     value: {
                         mode: 'play',
                         cardUid: card.uid,
@@ -1132,7 +1140,8 @@ function lightningRescue(ctx: AbilityContext): AbilityResult {
         [createSkipOption(), ...actions.map((card, index) => ({
             id: `action-${index}`,
             label: cardLabel(card.defId),
-            value: { cardUid: card.uid, defId: card.defId, baseIndex: ctx.baseIndex },
+            displayMode: 'card' as const,
+            value: { cardUid: card.uid, defId: card.defId, baseDefId: ctx.state.bases[ctx.baseIndex]?.defId, baseIndex: ctx.baseIndex },
             displayCard: { defId: card.defId, cardUid: card.uid },
             _source: 'hand' as const,
         }))],
@@ -1200,7 +1209,8 @@ function lightningRescuePod(ctx: AbilityContext): AbilityResult {
             ...actions.map((card, index) => ({
                 id: `action-${index}`,
                 label: cardLabel(card.defId),
-                value: { cardUid: card.uid, defId: card.defId, baseIndex: ctx.baseIndex },
+                displayMode: 'card' as const,
+                value: { cardUid: card.uid, defId: card.defId, baseDefId: ctx.state.bases[ctx.baseIndex]?.defId, baseIndex: ctx.baseIndex },
                 displayCard: { defId: card.defId, cardUid: card.uid },
                 _source: 'hand' as const,
             })),
@@ -1380,6 +1390,7 @@ function powerPosePodAfterScoring(ctx: TriggerContext): AbilityResult {
             ...minions.map((card, index) => ({
                 id: `minion-${index}`,
                 label: cardLabel(card.defId),
+                displayMode: 'card' as const,
                 value: { cardUid: card.uid, defId: card.defId },
                 displayCard: { defId: card.defId, cardUid: card.uid },
                 _source: 'hand' as const,

@@ -1,8 +1,9 @@
+import "./manor/flow.css";
 import React from "react";
 import { ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { HudPortal, UI_Z_INDEX } from "../../core";
-import { OptimizedImage } from "../../components/common/media/OptimizedImage";
+import { ManorImage } from "./atlasFrameSurface";
 import type { MatchPlayerInfo } from "../../engine/transport/protocol";
 import { playSound } from "../../lib/audio/useGameAudio";
 import {
@@ -13,7 +14,6 @@ import {
 import { BETRAYAL_SCENARIO_PAGE_TURN_KEY } from "./audio.config";
 import { BETRAYAL_TITLE_BANNER_ASSET } from "./uiAssets";
 import {
-  SCENARIO_BOOK_TURN_DURATION_MS,
   buildScenarioReaderPages,
   formatScenarioCardSummary,
   formatScenarioCardTitle,
@@ -83,6 +83,7 @@ function ExplorerPentagonCard({
       disabled={taken && !selected}
       data-testid={`betrayal-character-card-${explorer.explorerId}`}
       aria-label={`${explorer.displayName}，${stateLabel}`}
+      aria-pressed={selected}
       title={stateLabel}
       className={`group relative ${widthClass} text-left transition duration-200 ${
         selected
@@ -116,14 +117,13 @@ function ExplorerPentagonCard({
             style={{ clipPath: pentagonClipPath }}
           />
         ) : null}
-        <OptimizedImage
+        <ManorImage
           src={explorer.portraitAsset}
           locale={effectiveLocale}
           alt={explorer.displayName}
           className={`relative z-10 h-full w-full object-contain ${
             taken ? "opacity-55 grayscale" : ""
           }`}
-          draggable={false}
         />
       </div>
       {playerLabel ? (
@@ -150,7 +150,9 @@ export function CharacterSelectScreen({
   onProposeScenarioCard,
   onConfirmScenarioCard,
   onStartScenario,
+  quickStart = false,
 }: {
+  quickStart?: boolean;
   core: BetrayalCore;
   matchData?: MatchPlayerInfo[];
   effectiveLocale: string;
@@ -173,12 +175,12 @@ export function CharacterSelectScreen({
       ([playerId, explorerId]) => [explorerId, playerId],
     ),
   );
-  const availableExplorer =
-    EXPLORER_CATALOG.find((explorer) => {
-      const selectedByPlayer =
-        selectedByExplorerId.get(explorer.explorerId) ?? null;
-      return !selectedByPlayer || selectedByPlayer === viewerPlayerId;
-    }) ?? EXPLORER_CATALOG[0]!;
+  const ownerId = selectedByExplorerId.get(selectedExplorerId);
+  const selectionTaken = ownerId !== undefined && ownerId !== viewerPlayerId;
+  const alternatives = EXPLORER_CATALOG.filter(({ explorerId }) => {
+    const owner = selectedByExplorerId.get(explorerId);
+    return explorerId !== selectedExplorerId && (!owner || owner === viewerPlayerId);
+  });
   const scenarioCardCandidates = React.useMemo(
     () =>
       core.scenarioCandidateIds.map((candidateId) =>
@@ -241,6 +243,7 @@ export function CharacterSelectScreen({
   const scenarioCardConfirmationSettlingTimerRef = React.useRef<number | null>(
     null,
   );
+  const [entry, setEntry] = React.useState<{ explorer: string; scenario: BetrayalScenarioCardId } | null>(null);
   const primaryActionDisabled =
     isReady &&
     (!proposedScenarioIsPlayable ||
@@ -255,6 +258,7 @@ export function CharacterSelectScreen({
         : proposedScenarioIsPlayable
           ? t("board.characterSelect.startScenario")
           : t("board.characterSelect.cannotStartPendingScenario");
+  const [availableOnly, setAvailableOnly] = React.useState(quickStart);
   const [scenarioSelectionOpen, setScenarioSelectionOpen] =
     React.useState(false);
   const [scenarioDetailsOpen, setScenarioDetailsOpen] = React.useState(false);
@@ -272,6 +276,7 @@ export function CharacterSelectScreen({
       setScenarioSelectionOpen(false);
       setScenarioDetailsOpen(false);
       setScenarioReaderBookSpreadIndex(0);
+      setScenarioReaderTurnDirection(null);
       setScenarioReaderTurnSnapshot(null);
     }
   }, [isReady]);
@@ -283,6 +288,38 @@ export function CharacterSelectScreen({
     },
     [],
   );
+
+  // Only expedite the local human seat. Each next command requires the previous
+  // authoritative snapshot and the exact choice the player agreed to.
+  const submitted = React.useRef<"explorer" | "scenario" | "start" | null>(null);
+  const enter = () => {
+    if (!quickStart || selectionTaken || !proposedScenarioIsPlayable || entry) return;
+    submitted.current = null;
+    setEntry({ explorer: selectedExplorerId, scenario: core.proposedScenarioCardId });
+  };
+  React.useEffect(() => {
+    if (!entry) return;
+    if (!quickStart || selectionTaken || !proposedScenarioIsPlayable || entry.explorer !== selectedExplorerId ||
+        entry.scenario !== core.proposedScenarioCardId) {
+      setEntry(null);
+      return;
+    }
+    if (!isReady) {
+      if (submitted.current !== "explorer") {
+        submitted.current = "explorer";
+        onConfirmExplorer();
+      }
+    } else if (!scenarioCardConfirmed) {
+      if (submitted.current !== "scenario") {
+        submitted.current = "scenario";
+        onConfirmScenarioCard();
+      }
+    } else if (scenarioReadyForStart && submitted.current !== "start") {
+      submitted.current = "start";
+      onStartScenario();
+    }
+  }, [entry, quickStart, selectionTaken, proposedScenarioIsPlayable, selectedExplorerId, core.proposedScenarioCardId,
+    isReady, scenarioCardConfirmed, scenarioReadyForStart, onConfirmExplorer, onConfirmScenarioCard, onStartScenario]);
 
   const handlePrimaryAction = React.useCallback(() => {
     if (!isReady) {
@@ -323,6 +360,7 @@ export function CharacterSelectScreen({
       onProposeScenarioCard(candidateId);
       setScenarioDetailsOpen(false);
       setScenarioReaderBookSpreadIndex(0);
+      setScenarioReaderTurnDirection(null);
       setScenarioReaderTurnSnapshot(null);
     },
     [onProposeScenarioCard],
@@ -335,6 +373,7 @@ export function CharacterSelectScreen({
         setScenarioSelectionOpen(false);
         setScenarioDetailsOpen(false);
         setScenarioReaderBookSpreadIndex(0);
+      setScenarioReaderTurnDirection(null);
         setScenarioReaderTurnSnapshot(null);
       }, 0);
     },
@@ -349,10 +388,23 @@ export function CharacterSelectScreen({
       event?.stopPropagation();
       setScenarioDetailsOpen(false);
       setScenarioReaderBookSpreadIndex(0);
+      setScenarioReaderTurnDirection(null);
       setScenarioReaderTurnSnapshot(null);
     },
     [],
   );
+  React.useEffect(() => {
+    if (!scenarioSelectionOpen) return;
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.key !== "Escape" || event.repeat) return;
+      event.preventDefault();
+      if (scenarioDetailsOpen) handleScenarioReaderClose();
+      else handleScenarioDialogClose();
+    };
+    document.addEventListener("keydown", dismiss);
+    return () => document.removeEventListener("keydown", dismiss);
+  }, [scenarioSelectionOpen, scenarioDetailsOpen, handleScenarioReaderClose, handleScenarioDialogClose]);
+
   const handleScenarioDetailsOpen = React.useCallback(
     (event: React.SyntheticEvent) => {
       event.stopPropagation();
@@ -382,6 +434,7 @@ export function CharacterSelectScreen({
   const canTurnScenarioReaderForward =
     scenarioReaderBookSpreadIndex < scenarioReaderBookSpreadCount - 1;
   const handleScenarioReaderTurn = (direction: "back" | "forward") => {
+    if (scenarioReaderTurnDirection) return;
     const nextBookSpreadIndex =
       direction === "back"
         ? Math.max(0, scenarioReaderBookSpreadIndex - 1)
@@ -405,15 +458,16 @@ export function CharacterSelectScreen({
     playSound(BETRAYAL_SCENARIO_PAGE_TURN_KEY);
     setScenarioReaderTurnDirection(direction);
     setScenarioReaderBookSpreadIndex(nextBookSpreadIndex);
-    window.setTimeout(() => {
-      setScenarioReaderTurnDirection(null);
-      setScenarioReaderTurnSnapshot(null);
-    }, SCENARIO_BOOK_TURN_DURATION_MS + 80);
   };
+  const completeReaderTurn = React.useCallback(() => {
+    setScenarioReaderTurnDirection(null);
+    setScenarioReaderTurnSnapshot(null);
+  }, []);
 
   return (
     <div
       data-testid="betrayal-character-select-screen"
+      data-local-entry={quickStart || undefined}
       data-tutorial-id="betrayal-character-select-screen"
       className="relative flex h-full min-h-full flex-col overflow-hidden bg-[#09110f] text-[#f1e8d4]"
       style={{
@@ -440,12 +494,11 @@ export function CharacterSelectScreen({
               <div className="pointer-events-none absolute inset-x-4 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(214,191,129,0.26),transparent)]" />
               <div className="pointer-events-none absolute inset-x-4 bottom-0 h-px bg-[linear-gradient(90deg,transparent,rgba(214,191,129,0.14),transparent)]" />
               <div className="relative flex h-[72px] w-full items-center overflow-hidden bg-[linear-gradient(180deg,rgba(8,12,11,0.74),rgba(5,8,7,0.92))] px-3">
-                <OptimizedImage
+                <ManorImage
                   src={BETRAYAL_TITLE_BANNER_ASSET}
                   locale={effectiveLocale}
                   alt={t("title")}
                   className="relative h-[56px] w-full object-contain object-left"
-                  draggable={false}
                 />
               </div>
             </div>
@@ -459,7 +512,7 @@ export function CharacterSelectScreen({
                 <span className="h-px w-16 bg-[linear-gradient(90deg,#9f854d,transparent)]" />
               </div>
               <div className="text-[24px] font-semibold uppercase tracking-[0.28em] text-[#e7c783]">
-                {t("board.characterSelect.title")}
+                {scenarioCardConfirmed && isReady ? proposedScenarioCardTitle : t("board.characterSelect.title")}
               </div>
             </div>
             <div>
@@ -510,18 +563,7 @@ export function CharacterSelectScreen({
                     <h2 className="truncate text-[24px] font-semibold uppercase tracking-[0.14em] text-[#f3dfae]">
                       {selectedExplorer.displayName}
                     </h2>
-                    <div className="flex flex-wrap items-center gap-1 text-[10px] uppercase tracking-[0.12em] text-[#b9aa84]">
-                      <span className="inline-flex items-center gap-1 rounded-[4px] bg-[rgba(15,16,13,0.42)] px-2 py-1">
-                        <span className="h-1.5 w-1.5 rounded-[2px] bg-[#d8bf81]" />
-                        {t("board.characterSelect.currentSelection")}
-                      </span>
-                      <span className="inline-flex items-center gap-1 rounded-[4px] bg-[rgba(23,33,19,0.36)] px-2 py-1 text-[#b5ef42]">
-                        <span className="h-1.5 w-1.5 rounded-[2px] bg-[#b5ef42]" />
-                        {isReady
-                          ? t("board.characterSelect.ready")
-                          : t("board.characterSelect.pending")}
-                      </span>
-                    </div>
+
                   </div>
                   <div className="relative mt-2 px-0.5 py-0.5">
                     <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(214,191,129,0.18),transparent)]" />
@@ -546,12 +588,11 @@ export function CharacterSelectScreen({
                           <span
                             className={`inline-flex items-center gap-1 font-semibold ${TRAIT_TONE_CLASS[trait].text}`}
                           >
-                            <OptimizedImage
+                            <ManorImage
                               src={BETRAYAL_TRAIT_MARKER_ASSETS[trait]}
                               locale={effectiveLocale}
                               alt=""
                               className="h-4 w-4 object-contain opacity-86"
-                              draggable={false}
                             />
                             {TRAIT_LABEL_LOCAL[trait]}
                           </span>
@@ -604,7 +645,20 @@ export function CharacterSelectScreen({
 
             <section className="relative flex min-h-0 items-stretch justify-center px-5">
               <div
-                className="no-scrollbar grid h-full min-h-0 w-full max-w-[1200px] grid-cols-3 content-start justify-items-center gap-x-6 gap-y-8 overflow-x-hidden overflow-y-auto overscroll-contain py-4"
+                onKeyDown={(event) => {
+                    const step = ({ ArrowRight: 1, ArrowLeft: -1, ArrowUp: -3, ArrowDown: 3 } as Record<string, number>)[event.key];
+                    if (!step || event.altKey || event.ctrlKey || event.metaKey) return;
+                    const cards = Array.from(event.currentTarget.querySelectorAll("button"));
+                    const from = cards.indexOf(event.target as HTMLButtonElement);
+                    if (from < 0) return;
+                    event.preventDefault();
+                    for (let i = from + step; cards[i]; i += step) {
+                      if (cards[i].disabled) continue;
+                      cards[i].focus();
+                      break;
+                    }
+                  }}
+                  className="no-scrollbar grid h-full min-h-0 w-full max-w-[1200px] grid-cols-3 content-start justify-items-center gap-x-6 gap-y-8 overflow-x-hidden overflow-y-auto overscroll-contain py-4"
                 data-testid="betrayal-character-selection-grid"
                 data-tutorial-id="betrayal-character-selection-grid"
               >
@@ -702,12 +756,11 @@ export function CharacterSelectScreen({
                       }`}
                     >
                       {seatExplorer ? (
-                        <OptimizedImage
+                        <ManorImage
                           src={seatExplorer.portraitAsset}
                           locale={effectiveLocale}
                           alt={seatExplorer.displayName}
                           className="h-full w-full object-contain drop-shadow-[0_8px_18px_rgba(0,0,0,0.34)]"
-                          draggable={false}
                         />
                       ) : (
                         <span className="text-[24px] text-[#3f473f]">—</span>
@@ -747,7 +800,11 @@ export function CharacterSelectScreen({
             >
               <button
                 type="button"
-                onClick={() => onSelectExplorer(availableExplorer.explorerId)}
+                disabled={!alternatives.length}
+                onClick={() => {
+                  const pick = alternatives[Math.floor(Math.random() * alternatives.length)];
+                  if (pick) onSelectExplorer(pick.explorerId);
+                }}
                 className="relative inline-flex min-h-[126px] items-center justify-center gap-3 px-1 text-[16px] font-semibold uppercase tracking-[0.18em] text-[#d8bf81] transition hover:bg-[rgba(214,191,129,0.06)]"
               >
                 {t("board.characterSelect.random")}
@@ -780,8 +837,8 @@ export function CharacterSelectScreen({
               </button>
               <button
                 type="button"
-                onClick={handlePrimaryAction}
-                disabled={primaryActionDisabled}
+                onClick={entry ? () => setEntry(null) : quickStart ? enter : handlePrimaryAction}
+                disabled={quickStart ? selectionTaken || !proposedScenarioIsPlayable : primaryActionDisabled}
                 data-testid="betrayal-character-confirm"
                 data-tutorial-id="betrayal-character-confirm"
                 className={`relative inline-flex min-h-[126px] items-center justify-center gap-2 px-2 text-[26px] font-semibold uppercase tracking-[0.18em] transition ${
@@ -790,7 +847,7 @@ export function CharacterSelectScreen({
                     : "bg-[linear-gradient(180deg,rgba(95,135,44,0.24),rgba(54,81,22,0.76))] text-[#dfff8f] hover:bg-[linear-gradient(180deg,rgba(108,149,51,0.3),rgba(61,91,25,0.82))]"
                 }`}
               >
-                {primaryActionLabel}
+                {entry ? t("study.stopEntry") : quickStart ? t("study.enter") : primaryActionLabel}
               </button>
             </div>
           </footer>
@@ -837,11 +894,15 @@ export function CharacterSelectScreen({
                     {scenarioConfirmationStatusLabel}
                   </div>
                 </div>
+                <button type="button" className="house-filter" aria-pressed={availableOnly}
+                  onClick={() => setAvailableOnly(value => !value)}>
+                  {availableOnly ? t("study.showAll") : t("study.playable")}
+                </button>
                 <div
                   data-testid="betrayal-scenario-candidate-list"
                   className="mt-3 min-h-0 flex-none max-h-[min(420px,calc(100vh-212px))] overflow-y-auto pr-1 grid grid-cols-2 content-start gap-2"
                 >
-                  {scenarioCardCandidates.map((candidate) => {
+                  {scenarioCardCandidates.filter((candidate) => !availableOnly || candidate.implementedScenarioId).map((candidate) => {
                     const isProposed =
                       candidate.id === core.proposedScenarioCardId;
                     const isConfirmed =
@@ -949,10 +1010,11 @@ export function CharacterSelectScreen({
                   <button
                     type="button"
                     data-testid="betrayal-scenario-select-current"
-                    disabled={!isReady || !proposedScenarioIsPlayable}
+                    disabled={(quickStart && selectionTaken) || (!quickStart && !isReady) || !proposedScenarioIsPlayable || Boolean(entry)}
                     onClick={(event) => {
                       event.stopPropagation();
-                      onConfirmScenarioCard();
+                      if (quickStart) enter();
+                      else onConfirmScenarioCard();
                       handleScenarioDialogClose(event);
                     }}
                     className={`inline-flex min-h-[44px] w-full items-center justify-center whitespace-nowrap border px-3 py-2 text-[16px] font-semibold leading-tight tracking-[0.04em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b5ef42] ${
@@ -961,7 +1023,7 @@ export function CharacterSelectScreen({
                         : "cursor-not-allowed border-[rgba(114,101,78,0.28)] bg-[rgba(18,18,16,0.58)] text-[#8f8065]"
                     }`}
                   >
-                    {scenarioCardConfirmed
+                    {quickStart ? t("study.enter") : scenarioCardConfirmed
                       ? t("board.characterSelect.scenarioConfirmed")
                       : t("board.characterSelect.confirmScenarioCard")}
                   </button>
@@ -977,361 +1039,6 @@ export function CharacterSelectScreen({
                 </div>
               </div>
             </div>
-            {scenarioDetailsOpen ? (
-              <>
-                {/*
-              <div
-                role="dialog"
-                aria-modal="true"
-                data-testid="betrayal-scenario-reader-dialog"
-                className={`pointer-events-auto fixed inset-0 grid ${
-                  isScenarioReaderOpeningStage
-                    ? "place-items-stretch bg-black p-0"
-                    : "place-items-center bg-[radial-gradient(circle_at_50%_12%,rgba(96,67,29,0.34),rgba(2,6,5,0.9)_52%,rgba(0,0,0,0.96))] px-3 py-3"
-                }`}
-                style={{ zIndex: SCENARIO_READER_MODAL_Z_INDEX }}
-                onClick={handleScenarioReaderClose}
-              >
-                <article
-                  data-testid="betrayal-scenario-detail-panel"
-                  className={`relative flex w-full flex-col overflow-hidden ${
-                    isScenarioReaderOpeningStage
-                      ? "h-screen max-h-none max-w-none border-0 bg-transparent text-[#f5e6c7] shadow-none"
-                      : "max-h-[1062px] max-w-[1120px] border border-[#9a7b46] bg-[linear-gradient(135deg,rgba(52,34,20,0.98),rgba(18,14,10,0.99)_48%,rgba(5,7,6,0.99))] text-[#3a2414] shadow-[0_34px_90px_rgba(0,0,0,0.72)]"
-                  }`}
-                  onClick={(event) => event.stopPropagation()}
-                >
-                  <div className="pointer-events-none absolute inset-2 border border-[rgba(214,191,129,0.14)]" />
-                  <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_5%,rgba(216,171,88,0.16),transparent_34%)]" />
-                  <div
-                    className={`relative min-h-0 ${
-                      isScenarioReaderOpeningStage
-                        ? "h-full p-0"
-                        : "h-full p-0"
-                    }`}
-                  >
-                    <div
-                      data-testid={
-                        isScenarioReaderOpeningStage
-                          ? "betrayal-scenario-opening-stage"
-                          : "betrayal-scenario-book"
-                      }
-                      className={`relative mx-auto w-full overflow-hidden ${
-                        isScenarioReaderOpeningStage
-                          ? "h-full max-w-none bg-transparent"
-                          : "relative flex h-full min-h-0 flex-col border border-[#5a371a] bg-[#2a170d] shadow-[0_26px_62px_rgba(0,0,0,0.58),inset_0_0_0_1px_rgba(236,196,117,0.18)]"
-                      } ${
-                        isScenarioReaderOpeningStage
-                          ? "min-h-full p-0"
-                          : "h-[760px] min-h-[360px] p-[7px]"
-                      }`}
-                    >
-                      {!isScenarioReaderOpeningStage ? (
-                        <div
-                          className="pointer-events-none absolute inset-x-0 top-0 z-40 flex items-start justify-between gap-3 p-3"
-                        >
-                          <div className="min-w-0">
-                            <div className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#c9a35e] drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)]">
-                              {proposedScenarioCardTitle}
-                            </div>
-                            <div
-                              aria-hidden="true"
-                              className="mt-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#9f8d6e] drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)]"
-                            >
-                              {t("board.scenario.readerScopePublic")}
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            data-testid="betrayal-scenario-reader-close"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              handleScenarioReaderClose();
-                            }}
-                            aria-label={t(
-                              "board.characterSelect.hideScenarioDetails",
-                            )}
-                            title={t(
-                              "board.characterSelect.hideScenarioDetails",
-                            )}
-                            className="pointer-events-auto inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center border border-[rgba(214,191,129,0.42)] bg-[rgba(18,23,18,0.88)] text-[#e2c57e] shadow-[0_8px_24px_rgba(0,0,0,0.38)] transition hover:border-[#e2c57e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e2c57e]"
-                          >
-                            <X size={18} aria-hidden="true" />
-                          </button>
-                        </div>
-                      ) : null}
-                      {isScenarioReaderOpeningStage &&
-                      scenarioReaderOpeningSection ? (
-                        <CinematicNarrationPanel
-                          testId="betrayal-scenario-opening-cinematic"
-                          label={t(scenarioReaderOpeningSection.labelKey)}
-                          text={t(scenarioReaderOpeningSection.bodyKey)}
-                          variant="opening"
-                          presentation="stage"
-                          compact={false}
-                          actionSlot={
-                            <button
-                              type="button"
-                              data-testid="betrayal-scenario-reader-next-zone"
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                handleScenarioReaderTurn("forward");
-                              }}
-                              disabled={!canTurnScenarioReaderForward}
-                              aria-label={t("board.scenario.readerEnterBook")}
-                              className="inline-flex min-h-[56px] min-w-[176px] cursor-pointer items-center justify-center gap-2 border border-[rgba(242,207,130,0.42)] bg-[rgba(8,10,9,0.82)] px-6 py-3 text-[16px] font-black uppercase tracking-[0.08em] text-[#f5e6c7] shadow-[0_16px_38px_rgba(0,0,0,0.58)] transition hover:border-[#f2cf82] hover:bg-[rgba(18,20,16,0.92)] disabled:opacity-35"
-                            >
-                              {t("board.scenario.readerEnterBook")}
-                              <ChevronRight size={16} aria-hidden="true" />
-                            </button>
-                          }
-                          className="h-full min-h-full"
-                        />
-                      ) : (
-                        <>
-                          <div className="absolute inset-2 grid grid-cols-2 p-2">
-                            <div className="pointer-events-none absolute inset-[7px] bg-[linear-gradient(90deg,rgba(53,30,14,0)_0%,rgba(52,30,15,0)_47%,rgba(52,30,15,0.74)_50%,rgba(255,236,187,0.10)_51%,rgba(52,30,15,0)_54%,rgba(52,30,15,0)_100%)]" />
-                            <ScenarioBookTurnSheet
-                              direction={scenarioReaderTurnDirection}
-                              fromPages={
-                                scenarioReaderTurnSnapshot?.fromPages ?? [
-                                  null,
-                                  null,
-                                ]
-                              }
-                              toPages={
-                                scenarioReaderTurnSnapshot?.toPages ?? [
-                                  null,
-                                  null,
-                                ]
-                              }
-                              title={scenarioReaderTitle}
-                            />
-                            {[
-                              scenarioReaderLeftPage,
-                              scenarioReaderRightPage,
-                            ].map((page, sideIndex) => {
-                              if (!page) {
-                                return (
-                                  <div
-                                    key={`blank-${sideIndex}`}
-                                    className="relative block overflow-hidden border border-[#c7a06b] bg-[linear-gradient(135deg,#ead3a8,#d9b77b)] shadow-[inset_0_0_38px_rgba(96,55,22,0.24)]"
-                                  />
-                                );
-                              }
-
-                              const pageSideClassName =
-                                sideIndex === 0
-                                  ? "mr-[8px] border-r-0"
-                                  : "ml-[8px] border-l-0";
-
-                              return (
-                                <section
-                                  key={page.id}
-                                  data-testid={
-                                    page.type === "cover"
-                                      ? "betrayal-scenario-book-cover-page"
-                                      : `betrayal-scenario-book-page-${page.id}`
-                                  }
-                                  className={`relative min-h-0 overflow-hidden border border-[#c7a06b] bg-[radial-gradient(circle_at_48%_18%,rgba(255,243,204,0.92),rgba(229,200,151,0.98)_58%,rgba(205,164,102,0.98)_100%)] p-6 shadow-[inset_0_0_0_1px_rgba(255,246,215,0.36),inset_0_0_42px_rgba(95,54,19,0.18)] ${pageSideClassName}`}
-                                >
-                                  <div className="pointer-events-none absolute inset-0 opacity-[0.12] [background-image:repeating-linear-gradient(0deg,rgba(92,55,24,0.08)_0_1px,transparent_1px_8px),radial-gradient(circle_at_18%_22%,rgba(88,49,18,0.12),transparent_18%),radial-gradient(circle_at_80%_70%,rgba(96,55,21,0.10),transparent_22%)]" />
-                                  <div className="pointer-events-none absolute inset-[10px] border border-[#b98343]/40" />
-                                  <div
-                                    data-testid={
-                                      sideIndex === 0
-                                        ? "betrayal-scenario-reader-page-label-desktop-left"
-                                        : "betrayal-scenario-reader-page-label-desktop-right"
-                                    }
-                                    aria-hidden={sideIndex !== 0}
-                                    className="sr-only"
-                                  >
-                                    {String(page.pageNumber).padStart(2, "0")}
-                                  </div>
-                                  {page.type === "cover" ? (
-                                    <div className="relative flex h-full flex-col justify-between">
-                                      <div>
-                                        <h2 className="mt-3 text-[46px] font-black leading-none tracking-[0.08em] text-[#402411]">
-                                          {scenarioReaderTitle}
-                                        </h2>
-                                        <div className="mt-3 h-px w-28 bg-[#8f5a22]" />
-                                        <p className="mt-4 text-[17px] font-semibold leading-8 text-[#57361f]">
-                                          {t("board.scenario.readerLead")}
-                                        </p>
-                                      </div>
-                                      <div className="grid grid-cols-2 gap-2 text-[12px] uppercase tracking-[0.1em] text-[#6b4727]">
-                                        <div className="border border-[#b98343]/46 bg-[rgba(255,239,199,0.24)] p-2">
-                                          <div>
-                                            {t(
-                                              "board.scenario.readerCaseLabel",
-                                            )}
-                                          </div>
-                                          <div className="mt-1 font-bold text-[#402411]">
-                                            {t(
-                                              "board.characterSelect.scenarioCaseNo",
-                                            )}
-                                          </div>
-                                        </div>
-                                        <div className="border border-[#607f3a]/42 bg-[rgba(236,245,193,0.20)] p-2">
-                                          <div>
-                                            {t(
-                                              "board.scenario.readerStatusLabel",
-                                            )}
-                                          </div>
-                                          <div className="mt-1 font-bold text-[#425421]">
-                                            {t(
-                                              "board.characterSelect.scenarioOnly",
-                                            )}
-                                          </div>
-                                        </div>
-                                      </div>
-                                      <div className="text-right text-[12px] font-semibold uppercase tracking-[0.14em] text-[#86643f]">
-                                        {String(page.pageNumber).padStart(
-                                          2,
-                                          "0",
-                                        )}
-                                      </div>
-                                    </div>
-                                  ) : (
-                                    <div className="relative flex h-full flex-col">
-                                      <div
-                                        data-testid="betrayal-scenario-reader-body-scroll"
-                                        className="scrollbar-thin min-h-0 flex-1 overflow-y-auto pr-1"
-                                      >
-                                        <div
-                                          className="grid gap-5"
-                                        >
-                                          {(page.sections ?? []).map(
-                                            (section) => {
-                                              const isCinematicSection =
-                                                isScenarioReaderCinematicSection(
-                                                  section.id,
-                                                );
-
-                                              return (
-                                                <section
-                                                  key={section.id}
-                                                  data-testid={`betrayal-scenario-book-section-${section.id}`}
-                                                  data-cinematic-narration={
-                                                    isCinematicSection
-                                                      ? "opening"
-                                                      : undefined
-                                                  }
-                                                  className={
-                                                    isCinematicSection
-                                                      ? "min-h-[260px]"
-                                                      : `border-l-4 pl-3 ${section.accentClass}`
-                                                  }
-                                                >
-                                                  {isCinematicSection ? (
-                                                    <CinematicNarrationPanel
-                                                      label={t(
-                                                        section.labelKey,
-                                                      )}
-                                                      text={t(section.bodyKey)}
-                                                      variant="opening"
-                                                      compact={false}
-                                                      className={
-                                                        "min-h-[410px]"
-                                                      }
-                                                    />
-                                                  ) : (
-                                                    <>
-                                                      <div
-                                                        className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#7d5129]"
-                                                        aria-hidden="true"
-                                                      >
-                                                        {String(
-                                                          page.pageNumber,
-                                                        ).padStart(2, "0")}
-                                                      </div>
-                                                      <h3
-                                                        className="mt-1 text-[25px] font-black tracking-[0.05em] text-[#3b2211]"
-                                                      >
-                                                        {t(section.labelKey)}
-                                                      </h3>
-                                                      <p
-                                                        className="mt-2 text-[15px] leading-[1.65] whitespace-pre-line font-medium text-[#4e321c]"
-                                                      >
-                                                        {t(section.bodyKey)}
-                                                      </p>
-                                                    </>
-                                                  )}
-                                                </section>
-                                              );
-                                            },
-                                          )}
-                                        </div>
-                                      </div>
-                                      <div
-                                        className="mt-3 flex items-center justify-between border-t border-[#b98343]/36 pt-2 text-[12px] font-semibold uppercase tracking-[0.14em] text-[#86643f]"
-                                      >
-                                        <span>{scenarioReaderTitle}</span>
-                                        <span>
-                                          {String(page.pageNumber).padStart(
-                                            2,
-                                            "0",
-                                          )}
-                                        </span>
-                                      </div>
-                                    </div>
-                                  )}
-                                </section>
-                              );
-                            })}
-                          </div>
-                          <div
-                            className="pointer-events-none absolute inset-x-2 bottom-4 z-40 flex items-center justify-between px-1"
-                          >
-                            <button
-                              type="button"
-                              data-testid="betrayal-scenario-reader-prev-zone"
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                handleScenarioReaderTurn("back");
-                              }}
-                              disabled={!canTurnScenarioReaderBack}
-                              aria-label={t("board.scenario.readerPrev")}
-                              title={t("board.scenario.readerPrev")}
-                              className="pointer-events-auto inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center border border-[rgba(214,191,129,0.42)] bg-[rgba(18,23,18,0.82)] text-[#e2c57e] shadow-[0_8px_18px_rgba(0,0,0,0.32)] transition hover:border-[#e2c57e] disabled:pointer-events-none disabled:opacity-35"
-                            >
-                              <ChevronRight
-                                size={16}
-                                aria-hidden="true"
-                                className="rotate-180"
-                              />
-                            </button>
-                            <button
-                              type="button"
-                              data-testid="betrayal-scenario-reader-next-zone"
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                handleScenarioReaderTurn("forward");
-                              }}
-                              disabled={!canTurnScenarioReaderForward}
-                              aria-label={t("board.scenario.readerNext")}
-                              title={t("board.scenario.readerNext")}
-                              className="pointer-events-auto inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center border border-[rgba(214,191,129,0.42)] bg-[rgba(18,23,18,0.82)] text-[#e2c57e] shadow-[0_8px_18px_rgba(0,0,0,0.32)] transition hover:border-[#e2c57e] disabled:pointer-events-none disabled:opacity-35"
-                            >
-                              <ChevronRight size={16} aria-hidden="true" />
-                            </button>
-                          </div>
-                          <span
-                            aria-hidden="true"
-                            className="pointer-events-none absolute inset-x-0 bottom-2 z-40 mx-auto w-fit rounded-full border border-[rgba(214,191,129,0.34)] bg-[rgba(18,23,18,0.84)] px-3 py-1 text-[12px] font-semibold uppercase tracking-[0.14em] text-[#86643f] shadow-[0_8px_18px_rgba(0,0,0,0.32)]"
-                          >
-                            {scenarioReaderBookSpreadIndex + 1}/
-                            {scenarioReaderBookSpreadCount}
-                          </span>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </article>
-              </div>
-                */}
-              </>
-            ) : null}
             {scenarioDetailsOpen ? (
               <BetrayalReferenceOverlaySurface
                 referenceOpen={false}
@@ -1351,6 +1058,8 @@ export function CharacterSelectScreen({
                 referenceScenarioOpeningSection={scenarioReaderOpeningSection}
                 referenceScenarioTurnDirection={scenarioReaderTurnDirection}
                 referenceScenarioTurnSnapshot={scenarioReaderTurnSnapshot}
+                pages={scenarioReaderPages}
+                onScenarioTurnComplete={completeReaderTurn}
                 referenceScenarioLeftPage={scenarioReaderLeftPage}
                 referenceScenarioRightPage={scenarioReaderRightPage}
                 canTurnReferenceScenarioBack={canTurnScenarioReaderBack}

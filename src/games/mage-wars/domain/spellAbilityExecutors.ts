@@ -780,9 +780,10 @@ function resolveAttackTargets(ctx: MageWarsSpellAbilityContext): MageWarsResolve
     return [...playerTargets, ...objectTargets];
 }
 
-function resolveHealingTargets(ctx: MageWarsSpellAbilityContext): MageWarsResolvedHealingTarget[] {
-    const { state, command, spell, ownerId } = ctx;
-    const { targetObjectId, targetPlayerId, targetZoneId } = command.payload;
+export function resolveMageWarsHealingTargets(
+    { state, spell, ownerId }: Pick<MageWarsSpellAbilityContext, 'state' | 'spell' | 'ownerId'>,
+    { targetObjectId, targetPlayerId, targetZoneId }: Pick<MageWarsCastSpellCommand['payload'], 'targetObjectId' | 'targetPlayerId' | 'targetZoneId'>,
+): MageWarsResolvedHealingTarget[] {
 
     if (isMageWarsAreaTargetSpell(spell)) {
         const zone = targetZoneId ? getArenaZone(state.core, targetZoneId) : undefined;
@@ -869,7 +870,7 @@ function executeHealingSpell(ctx: MageWarsSpellAbilityContext): AbilityResult<Ma
     if (!diceCount) return { events: [] };
 
     const events: MageWarsEvent[] = [];
-    const targets = resolveHealingTargets(ctx);
+    const targets = resolveMageWarsHealingTargets(ctx, ctx.command.payload);
 
     for (const target of targets) {
         const diceResults = rollAttackDice(ctx.random, diceCount);

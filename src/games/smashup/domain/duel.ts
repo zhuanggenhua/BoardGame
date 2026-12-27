@@ -10,6 +10,7 @@ import {
     buildStandardDrawEvents,
     buildValidatedDestroyEvents,
     buildValidatedMoveEvents,
+    buildValidatedReturnEvents,
     createSkipOption,
     findMinionOnBases,
     getMinionPower,
@@ -329,7 +330,7 @@ function isPinkertonDefId(defId: string): boolean {
     return defId === 'cowboys_pinkerton' || defId === 'cowboys_pinkerton_pod';
 }
 
-function isDeputyDefId(defId: string): boolean {
+export function isDeputyDefId(defId: string): boolean {
     return defId === 'cowboys_deputy' || defId === 'cowboys_deputy_pod';
 }
 
@@ -343,12 +344,6 @@ function countPinkertons(core: SmashUpCore, playerId: PlayerId): number {
         }
     }
     return count;
-}
-
-function getDuelMinionUid(duel: ActiveDuel, playerId: PlayerId): string | undefined {
-    if (duel.challengerPlayerId === playerId) return duel.challengerMinionUid;
-    if (duel.challengedPlayerId === playerId) return duel.challengedMinionUid;
-    return undefined;
 }
 
 function getStagePlayerId(duel: ActiveDuel, stage: DuelStage): PlayerId | undefined {
@@ -822,7 +817,18 @@ function resolveDuelResult(
     const destroySourceId = duel.destroyReason ?? duel.sourceId;
     const destroySourceKind = getCardDef(destroySourceId)?.type === 'action' ? 'action' : 'nonAction';
 
-    if (duel.outcome === 'destroy_loser') {
+    if (duel.outcome === 'return_loser_to_source') {
+        // As with destroy_loser, tied duelists both suffer the losing consequence.
+        const defeated = isTie ? [challengerFound.minion, challengedFound.minion] : loser ? [loser] : [];
+        for (const target of defeated) {
+            events.push(...buildValidatedReturnEvents(state, {
+                minionUid: target.uid, minionDefId: target.defId, fromBaseIndex: baseIndex,
+                toPlayerId: duel.sourcePlayerId, reason: duel.sourceId, now,
+                sourcePlayerId: duel.sourcePlayerId, sourceControllerId: duel.sourcePlayerId,
+                sourceDefId: duel.sourceId, sourceKind: destroySourceKind, sourceBaseIndex: baseIndex,
+            }));
+        }
+    } else if (duel.outcome === 'destroy_loser') {
         const destroySource = buildDuelEffectSource(duel, {
             sourceDefId: destroySourceId,
             sourceKind: destroySourceKind,
@@ -1127,8 +1133,8 @@ export function registerDuelInteractionHandlers(): void {
         const selected = value as { amount?: number } | undefined;
         const ctx = data?.continuationContext as PinkertonContinuation | undefined;
         if (!ctx) return { state, events: [] };
-        const targetPlayerId = getStagePlayerId(ctx.duel, ctx.stage);
-        const targetMinionUid = targetPlayerId ? getDuelMinionUid(ctx.duel, targetPlayerId) : undefined;
+        const targetMinionUid = ctx.stage === 'pinkerton_challenger'
+            ? ctx.duel.challengerMinionUid : ctx.duel.challengedMinionUid;
         const targetFound = targetMinionUid ? findMinionOnBases(state.core, targetMinionUid) : undefined;
         const amount = Math.max(0, selected?.amount ?? 0);
         const events = targetFound

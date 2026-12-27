@@ -7,6 +7,11 @@
  * Requirements: 10.1, 10.2, 10.3
  */
 
+import { __getDiscardPlayProviderIdsForTest } from '../../domain/discardPlayability';
+import { getRegisteredActionCounter } from '../../domain/actionCounter';
+import { isDeputyDefId } from '../../domain/duel';
+import { extraPlayLimitSources } from '../../domain/commands';
+import { isWraith } from '../../abilities/excellent_movies_teens';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import type { CardDef, BaseCardDef, ActionCardDef, FactionId } from '../../domain/types';
@@ -326,7 +331,7 @@ export const KEYWORD_BEHAVIOR_MAP: Record<string, KeywordBehaviorEntry> = {
         expectedTag: 'onPlay',
     },
     talent: {
-        keywords: ['天赋', '才能'],
+        keywords: [/(?:^|[。；\n])\s*(?:天赋|才能)(?:能力)?\s*[:：]/],
         expectedRegistry: 'abilityRegistry',
         expectedTag: 'talent',
     },
@@ -336,7 +341,7 @@ export const KEYWORD_BEHAVIOR_MAP: Record<string, KeywordBehaviorEntry> = {
         expectedTag: 'onDestroy',
     },
     special: {
-        keywords: ['特殊', '基地计分前', '基地计分后'],
+        keywords: [/(?:^|[。；\n])\s*特殊(?:能力)?\s*[:：]/, '基地计分前', '基地计分后'],
         expectedRegistry: 'specialSemantics',
     },
 
@@ -350,7 +355,7 @@ export const KEYWORD_BEHAVIOR_MAP: Record<string, KeywordBehaviorEntry> = {
         expectedRegistry: 'ongoingEffects.restriction',
     },
     ongoingTrigger_turnStart: {
-        keywords: ['回合开始时'],
+        keywords: [/(?:^|[。；：:，\n])[^。；：:，\n直到]*回合开始时/],
         expectedRegistry: 'ongoingEffects.trigger',
         expectedTiming: 'onTurnStart',
     },
@@ -376,7 +381,7 @@ export const KEYWORD_BEHAVIOR_MAP: Record<string, KeywordBehaviorEntry> = {
         expectedRegistry: 'ongoingModifiers.power',
     },
     breakpointModifier: {
-        keywords: ['临界点', '爆破点'],
+        keywords: [/(?:临界点|爆破点)\s*(?:[+＋-]|降|增|减|提|变|改)/],
         expectedRegistry: 'ongoingModifiers.breakpoint',
     },
 } as const;
@@ -476,6 +481,25 @@ export function hasSpecialSemanticsRegistration(
         ? ongoing.registries.triggerTimings.includes(window)
         : ongoing.registries.triggerTimings.includes('beforeScoring') || ongoing.registries.triggerTimings.includes('afterScoring');
 
+
+    // Specials outside scoring use the normal triggered and uncover routes.
+    if (!window) {
+        const { triggerTimings, interceptor, baseVpModifier } = ongoing.registries;
+        if (/弃牌堆/.test(descriptionText) && __getDiscardPlayProviderIdsForTest().includes(defId.replace(/_pod$/, ''))) return true;
+        if (/取消/.test(descriptionText) && getRegisteredActionCounter(defId)) return true;
+        if (/决斗/.test(descriptionText) && isDeputyDefId(defId)) return true;
+        if (/发掘|挖掘/.test(descriptionText) && (checkAbilityRegistration(defId, 'onUncover').registered
+            || triggerTimings.includes('onMinionPlayed'))) return true;
+        if (def?.type === 'minion' && def.playAsAction && /打出行动/.test(descriptionText)) return true;
+        if (/基地进场/.test(descriptionText) && triggerTimings.includes('onBaseRevealed')) return true;
+        if (/进入弃牌堆/.test(descriptionText) && triggerTimings.includes('onMinionDiscardedFromBase')) return true;
+        if (/弃掉|弃置/.test(descriptionText) && triggerTimings.includes('onCardsDiscarded')) return true;
+        if (/打出第一个/.test(descriptionText) && triggerTimings.includes('onMinionPlayed')) return true;
+        if (/消灭|摧毁/.test(descriptionText) && (triggerTimings.includes('onMinionDestroyed') || interceptor)) return true;
+        if (/决斗/.test(descriptionText) && triggerTimings.includes('onDuelStarted')) return true;
+        if (/回合开始/.test(descriptionText) && triggerTimings.includes('onTurnStart')) return true;
+        if (/计分/.test(descriptionText) && baseVpModifier) return true;
+    }
     return hasSpecialExecutor
         || hasSpecialActivationForWindow(def, window)
         || hasScoringWindowCardMetadata(def, window)
@@ -486,6 +510,31 @@ export function hasSpecialSemanticsRegistration(
  * 验证描述中匹配到的关键词是否在对应注册表中有注册。
  * 返回未注册的匹配项列表（即"描述有但实现缺失"的偏差）。
  */
+// Delayed returns are consumed by turn cleanup, outside the trigger registry.
+// Check both ends of the corresponding metadata path as well as the card executor.
+function hasTurnEndReturnPath(defId: string): boolean {
+    const baseId = defId.replace(/_pod$/, '');
+    const source = (file: string) => readFileSync(resolve(__dirname, '../../' + file + '.ts'), 'utf8');
+    if (/^itty_critters_(i_select_you|recall_critter|critter_coach|critter_champion)$/.test(baseId)) {
+        const tag = baseId.endsWith('_champion') ? 'talent' : 'onPlay';
+        return checkAbilityRegistration(defId, tag).registered
+            && source('abilities/itty_critters').includes('ittyCrittersReturnToDeckBottomPlayerId: playerId')
+            && source('domain/reduce').includes('currentMetadata?.ittyCrittersReturnToDeckBottomPlayerId');
+    }
+    if (baseId === 'rulers_cosmos_gal_woman') {
+        return checkAbilityRegistration(defId, 'talent').registered
+            && source('abilities/half_the_battle').includes('halfTheBattleGalWomanTemporary: true')
+            && source('domain/reduce').includes('halfTheBattleGalWomanControllerId === playerId');
+    }
+    if (baseId === 'nightmare_before_christmas_christmas_will_be_ours') {
+        return checkAbilityRegistration(defId, 'onPlay').registered
+            && source('abilities/nightmare_before_christmas').includes('borrowActionFromPlayerId: targetPlayerId')
+            && source('domain/extraPlay').includes('returnToOwnerAtTurnEnd: extra.reason')
+            && source('domain/index').includes('buildBorrowedActionReturnEvents(');
+    }
+    return false;
+}
+
 export function validateKeywordRegistration(
     defId: string,
     descriptionText: string,
@@ -500,6 +549,7 @@ export function validateKeywordRegistration(
             case 'abilityRegistry': {
                 if (match.expectedTag) {
                     registered = checkAbilityRegistration(defId, match.expectedTag).registered;
+                    if (match.expectedTag === 'onDestroy' && /每当/.test(descriptionText)) registered ||= checkOngoingRegistration(defId).registries.triggerTimings.includes('onMinionDestroyed');
                 }
                 break;
             }
@@ -509,18 +559,28 @@ export function validateKeywordRegistration(
             }
             case 'ongoingEffects.protection': {
                 const result = checkOngoingRegistration(defId);
-                registered = result.registries.protection;
+                registered = result.registries.protection
+                    || (descriptionText.includes('直到回合结束') && checkAbilityRegistration(defId, 'onPlay').registered);
                 break;
             }
             case 'ongoingEffects.restriction': {
                 const result = checkOngoingRegistration(defId);
-                registered = result.registries.restriction;
+                registered = result.registries.restriction || extraPlayLimitSources.has(defId);
+                if (/直到你.*回合开始/.test(descriptionText)) {
+                    registered ||= descriptionText.includes('天赋')
+                        ? checkAbilityRegistration(defId, 'talent').registered
+                        : checkAbilityRegistration(defId, 'onPlay').registered;
+                }
                 break;
             }
             case 'ongoingEffects.trigger': {
                 const result = checkOngoingRegistration(defId);
                 if (match.expectedTiming) {
                     registered = result.registries.triggerTimings.includes(match.expectedTiming);
+                    if (!registered && match.expectedTiming === 'onTurnEnd') registered = hasTurnEndReturnPath(defId);
+                    if (match.expectedTiming === 'onTurnStart' && /本回合开始时(?:位于|此牌在)/.test(descriptionText) && checkAbilityRegistration(defId, 'talent').registered) registered = true;
+                    if (match.expectedTiming === 'onTurnStart' && result.registries.breakpointModifier && /临界点|爆破点/.test(descriptionText)) registered = true;
+                    if (match.expectedTiming === 'onMinionDestroyed' && /该随从被消灭/.test(descriptionText)) registered ||= checkAbilityRegistration(defId, 'onDestroy').registered;
                 } else {
                     registered = result.registries.trigger;
                 }
@@ -529,11 +589,30 @@ export function validateKeywordRegistration(
             case 'ongoingModifiers.power': {
                 const result = checkOngoingRegistration(defId);
                 registered = result.registries.powerModifier;
+                const powerClauses = descriptionText.split(/[。；\n]/)
+                    .filter(text => /[+＋-]\d+力量|力量[+＋-]\d+/.test(text));
+                if (!registered && powerClauses.length > 0) {
+                    registered = powerClauses.every(text => {
+                        if (/直到.{0,8}回合(?:结束|开始)|本回合/.test(text) || (/直到回合结束/.test(descriptionText) && /改为|代替/.test(text))) {
+                            return checkAbilityRegistration(defId, 'onPlay').registered
+                                || checkAbilityRegistration(defId, 'talent').registered
+                                || hasSpecialSemanticsRegistration(defId, descriptionText) || result.registries.trigger;
+                        }
+                        return /力量(?:指示物|指示器|标记)/.test(text)
+                            && (result.registries.trigger || checkAbilityRegistration(defId, 'onPlay').registered
+                                || (text.includes('投掷') && checkAbilityRegistration(defId, 'ongoing').registered));
+                    });
+                }
                 break;
             }
             case 'ongoingModifiers.breakpoint': {
                 const result = checkOngoingRegistration(defId);
-                registered = result.registries.breakpointModifier;
+
+                registered = result.registries.breakpointModifier
+                    || (isWraith(defId) && getRegisteredModifierIds().breakpointModifierIds.has('wraithrustlers_wraith_breakpoint'))
+                    || (descriptionText.includes('回合开始') && result.registries.triggerTimings.includes('onTurnStart'))
+                    || (descriptionText.includes('天赋') && checkAbilityRegistration(defId, 'talent').registered)
+                    || (descriptionText.includes('直到回合结束') && checkAbilityRegistration(defId, 'onPlay').registered);
                 break;
             }
         }

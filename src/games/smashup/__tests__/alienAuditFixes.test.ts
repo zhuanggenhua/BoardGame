@@ -90,6 +90,16 @@ const dummyRandom: RandomFn = {
   shuffle: (arr: any[]) => [...arr],
 };
 
+// 结算工作项与完成通知属于行动生命周期。只剔除这些通知，保留全部规则效果作精确计数。
+function settledEffects(events: readonly { type: string }[]) {
+  const notifications = new Set<string>([
+    SU_EVENTS.ACTION_INTERACTION_RESOLVED, SU_EVENTS.ACTION_RESOLUTION_WORK_UPDATED,
+    SU_EVENTS.ACTION_RESOLUTION_READY, SU_EVENTS.ACTION_RESOLUTION_FINALIZED,
+  ]);
+  expect(events.filter(e => e.type === SU_EVENTS.ACTION_RESOLUTION_FINALIZED)).toHaveLength(1);
+  return events.filter(e => !e.type.startsWith('SYS_') && !notifications.has(e.type));
+}
+
 function execPlayAction(
   state: SmashUpCore,
   playerId: string,
@@ -168,7 +178,9 @@ describe('Aliens 审计修复回归（新 ID）', () => {
       bases: [makeBase('base_old', [makeMinion('m1', 'minion_a', '0', 2, { powerModifier: 0 })])],
     });
     const result = execPlayAction(core, '0', 'a1', 0, 'm1');
-    expect(result.events).toHaveLength(2);
+    expect(settledEffects(result.events)).toHaveLength(2);
+    expect(result.matchState.core.players['0'].deck.at(-1)?.uid).toBe('m1');
+    expect(result.matchState.core.bases[0].minions).toHaveLength(0);
     const resolved = result.events.find(event => event.type === SU_EVENTS.CARD_TO_DECK_BOTTOM);
     expect(resolved).toBeDefined();
     expect((resolved as any).payload).toMatchObject({
@@ -447,8 +459,10 @@ describe('Aliens 审计修复回归（新 ID）', () => {
     const skipOption = getPromptOption(step2Current, (entry: any) => entry.value?.skip === true, 'skip option');
 
     const step3 = respondInteraction(step2.finalState, '0', skipOption.id);
-    const domainEvents = step3.events.filter(event => !String(event.type).startsWith('SYS_'));
-    expect(domainEvents).toEqual([]);
+    expect(settledEffects(step3.events)).toEqual([]);
+    expect(step3.finalState.core.players['0'].hand.map(card => card.uid)).toEqual(['h1']);
+    expect(step3.finalState.core.bases[0].defId).toBe('base_new');
+    expect(getFirstPrompt(step3.finalState)).toBeFalsy();
   });
 
   it('alien_abduction: 返回随从 + 额外随从额度', () => {
@@ -460,7 +474,10 @@ describe('Aliens 审计修复回归（新 ID）', () => {
       bases: [makeBase('base_old', [makeMinion('m1', 'minion_a', '1', 3, { powerModifier: 0 })])],
     });
     const result = execPlayAction(core, '0', 'a1', 0, 'm1');
-    expect(result.events).toHaveLength(3);
+    expect(settledEffects(result.events)).toHaveLength(3);
+    expect(result.matchState.core.players['1'].hand.map(card => card.uid)).toEqual(['m1']);
+    expect(result.matchState.core.players['0'].minionLimit).toBe(2);
+    expect(result.matchState.core.bases[0].minions).toHaveLength(0);
     expect(result.events.find(event => event.type === SU_EVENTS.MINION_RETURNED)).toBeDefined();
     expect(result.events.find(event => event.type === SU_EVENTS.LIMIT_MODIFIED)).toBeDefined();
   });
@@ -553,8 +570,9 @@ describe('Aliens 审计修复回归（新 ID）', () => {
     const staleState = withCurrentPrompt({ core: staleCore, sys: played.matchState.sys } as MatchState<SmashUpCore>, step1Current);
     const baseOption = getPromptOption(step1Current, (entry: any) => entry.value?.baseIndex === 1, 'base 1 option');
     const step2 = respondInteraction(staleState, '0', baseOption.id);
-    const domainEvents = step2.events.filter(event => !String(event.type).startsWith('SYS_'));
-    expect(domainEvents).toHaveLength(0);
+    expect(settledEffects(step2.events)).toHaveLength(0);
+    expect(step2.finalState.core.bases).toEqual(staleCore.bases);
+    expect(getFirstPrompt(step2.finalState)).toBeFalsy();
   });
 
   it('alien_invasion: 第二步若目标基地已不存在则不再移动', () => {
@@ -582,7 +600,8 @@ describe('Aliens 审计修复回归（新 ID）', () => {
     const baseOption = getPromptOption(step1Current, (entry: any) => entry.value?.baseIndex === 1, 'base 1 option');
     const step2 = respondInteraction(staleState, '0', baseOption.id);
 
-    const domainEvents = step2.events.filter(event => !String(event.type).startsWith('SYS_'));
-    expect(domainEvents).toHaveLength(0);
+    expect(settledEffects(step2.events)).toHaveLength(0);
+    expect(step2.finalState.core.bases).toEqual(staleCore.bases);
+    expect(getFirstPrompt(step2.finalState)).toBeFalsy();
   });
 });

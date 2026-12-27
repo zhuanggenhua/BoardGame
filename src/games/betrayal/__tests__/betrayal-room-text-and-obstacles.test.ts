@@ -798,19 +798,15 @@ it('器械库无发现符号时不会再按旧运行时顺序抽下一张物品�
             valid: false,
             error: '请先确认当前翻牌结算。',
         });
-        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.ACKNOWLEDGE_CARD_RESOLUTION, '0', {
-            resolutionId: core.pendingCardResolutionQueue[0]!.id,
-        });
-        expect(core.pendingCardResolutionQueue[0]?.acknowledgedPlayerIds).toEqual(['0']);
-        expect(core.pendingCardResolutionQueue.map((resolution) => resolution.index)).toEqual([1]);
-        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.ACKNOWLEDGE_CARD_RESOLUTION, '1', {
-            resolutionId: core.pendingCardResolutionQueue[0]!.id,
-        });
-        expect(core.pendingCardResolutionQueue[0]?.acknowledgedPlayerIds).toEqual(['0', '1']);
-        expect(core.pendingCardResolutionQueue.map((resolution) => resolution.index)).toEqual([1]);
-        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.ACKNOWLEDGE_CARD_RESOLUTION, '2', {
-            resolutionId: core.pendingCardResolutionQueue[0]!.id,
-        });
+        const resolutionId = core.pendingCardResolutionQueue[0]!.id;
+        expect(core.pendingCardResolutionQueue[0]?.requiredPlayerIds).toEqual(['0']);
+        for (const spectator of ['1', '2']) {
+            expect(BetrayalDomain.validate(
+                { core, sys: {} as never },
+                createBetrayalCommand(BETRAYAL_COMMANDS.ACKNOWLEDGE_CARD_RESOLUTION, spectator, { resolutionId }),
+            ).valid).toBe(false);
+        }
+        core = applyBetrayalCommand(core, BETRAYAL_COMMANDS.ACKNOWLEDGE_CARD_RESOLUTION, '0', { resolutionId });
         expect(core.pendingCardResolutionQueue).toEqual([]);
         expect(BetrayalDomain.validate(
             { core, sys: {} as never },
@@ -1300,6 +1296,7 @@ it('狗和面具会让倒塌房间速度检定结果 +1', () => {
         emptyCore = applyBetrayalCommand(emptyCore, BETRAYAL_COMMANDS.MOVE_TO_ROOM, '0', { roomId: 'hallway' });
         emptyCore = applyBetrayalCommand(emptyCore, BETRAYAL_COMMANDS.EXPLORE_ROOM, '0', { roomId: 'ground-north' });
 
+        expect(emptyCore.pendingCardResolutionQueue.map((step) => step.stepKind)).toEqual(['room-effect']);
         expect(emptyCore.latestDiscovery?.title).toBe('器械库');
         expect(emptyCore.latestDiscovery?.summary).toBe('房间文字已结算');
         expect(emptyCore.latestDiscovery?.detail).toContain('器械库未找到武器：物品牌堆中没有可用武器');
@@ -1322,6 +1319,9 @@ it('狗和面具会让倒塌房间速度检定结果 +1', () => {
 
         expect(nonWeaponCore.deckCounts.item).toBe(2);
         expect(nonWeaponCore.latestDiscovery?.detail).toContain('展示后埋葬急救包、手电筒');
+        expect(nonWeaponCore.pendingCardResolutionQueue).toHaveLength(1);
+        expect(nonWeaponCore.pendingCardResolutionQueue[0]?.processCards?.map((card) => card.outcome))
+            .toEqual(['buried', 'buried']);
         expect(nonWeaponCore.latestDiscovery?.detail).toContain('器械库未找到武器：物品牌堆中没有可用武器');
         expect(nonWeaponCore.latestDiscovery?.resolutionSteps?.map((step) => step.text)).toEqual([
             '房间效果：器械库，物品牌堆中没有可用武器',

@@ -428,11 +428,12 @@ function reduceEventsToCore<TCore, TCommand extends Command, TEvent extends Game
             }
             const batch = Array.isArray(result) ? result : [result];
             for (const ev of batch) {
+                const previousState = currentState;
                 currentState = reduceDomainMatchEvent(domain, currentState, ev);
                 appliedEvents.push(ev as unknown as GameEvent);
                 if (domain.afterEventReduced) {
                     if (!random) throw new Error('事件归约后发现后续事实需要随机源');
-                    for (const derived of domain.afterEventReduced(currentState, ev, random)) {
+                    for (const derived of domain.afterEventReduced(currentState, ev, random, previousState)) {
                         applyEvent(derived, depth + 1);
                     }
                 }

@@ -757,6 +757,74 @@ describe('smashup', () => {
         ]));
     });
 
+    it('葫芦小金刚输掉泰坦对决时必须改为移动，不能跳过', () => {
+        const core = makeState({
+            bases: [
+                makeBase({
+                    defId: 'base_a',
+                    minions: [
+                        makeMinion('ally-0', 'robot_microbot_alpha', '0', 2),
+                        makeMinion('enemy-0', 'robot_microbot_alpha', '1', 4),
+                    ],
+                }),
+                makeBase({ defId: 'base_b', minions: [] }),
+            ],
+            titans: [
+                {
+                    uid: 'kingKong-1',
+                    defId: 'huluwawa_little_king_kong',
+                    faction: 'huluwawa',
+                    ownerId: '0',
+                    controllerId: '0',
+                    powerCounters: 0,
+                    talentUsed: false,
+                    location: { zone: 'base', baseIndex: 0, enteredAt: 1 },
+                } as TitanState,
+                {
+                    uid: 'dagon-1',
+                    defId: 'innsmouth_dagon',
+                    faction: 'innsmouth',
+                    ownerId: '1',
+                    controllerId: '1',
+                    powerCounters: 0,
+                    talentUsed: false,
+                    location: { zone: 'base', baseIndex: 0, enteredAt: 2 },
+                } as TitanState,
+            ],
+        });
+
+        const post = postProcessSystemEvents(core, [{
+            type: SU_EVENTS.TITAN_PLAYED,
+            payload: {
+                titanUid: 'dagon-1',
+                defId: 'innsmouth_dagon',
+                ownerId: '1',
+                controllerId: '1',
+                baseIndex: 0,
+                baseDefId: 'base_a',
+                reason: 'test_kingKong_clash',
+            },
+            timestamp: 30,
+        } as SmashUpEvent], FIXED_RANDOM, makeMatchState(core));
+
+        expect(post.events.map(event => event.type)).not.toContain(SU_EVENTS.TITAN_REMOVED_FROM_PLAY);
+        const prompt = getSimpleChoicePrompt(post.matchState!, 'huluwawa_little_king_kong_clash');
+
+        const moveOption = getPromptOption(prompt, entry => entry.value?.baseIndex === 1);
+
+        expect(getPromptOptions(prompt).some(option => option.id === 'skip')).toBe(false);
+        const moved = runCommand(
+            post.matchState!,
+            respondCommand(moveOption.id, '0'),
+            FIXED_RANDOM,
+        );
+
+        const kingKong = moved.finalState.core.titans?.find(titan => titan.uid === 'kingKong-1');
+        const dagon = moved.finalState.core.titans?.find(titan => titan.uid === 'dagon-1');
+        expect(kingKong?.location).toMatchObject({ zone: 'base', baseIndex: 1 });
+        expect(dagon?.location).toMatchObject({ zone: 'base', baseIndex: 0 });
+    });
+
     it('丛林之灵输掉 titan clash 时可以改为移动到另一个基地', () => {
         const core = makeState({
             bases: [

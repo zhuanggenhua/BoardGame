@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Inject, Param, Patch, Post, Query, UseGuards, Request, NotFoundException } from '@nestjs/common';
 import { FeedbackService } from './feedback.service';
-import { AttachPrivateReplayDto, BulkFeedbackIdsDto, CreateFeedbackDto, CreateSystemFeedbackDto, FeedbackFilterDto, UpdateFeedbackStatusDto, QueryFeedbackDto } from './dto';
+import { AttachPrivateReplayDto, BulkFeedbackIdsDto, CreateFeedbackDto, CreateSystemFeedbackDto, FeedbackFilterDto, UpdateFeedbackContentDto, UpdateFeedbackStatusDto, QueryFeedbackDto } from './dto';
 import { JwtAuthGuard } from '../../shared/guards/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '../../shared/guards/optional-jwt-auth.guard';
 import { Roles } from '../admin/guards/roles.decorator';
@@ -65,7 +65,7 @@ export class FeedbackAdminController {
     }
 
     @Get('scope-capabilities')
-    scopeCapabilities() { return { platformOnly: 1 }; }
+    scopeCapabilities() { return { platformOnly: 1, publicPlayerFeedback: 1 }; }
 
     @UseGuards(OptionalJwtAuthGuard)
     @Get(':id')
@@ -86,11 +86,18 @@ export class FeedbackAdminController {
         return replay;
     }
 
-    @UseGuards(JwtAuthGuard, AdminGuard)
-    @Roles('admin', 'developer', 'user')
+    @UseGuards(JwtAuthGuard)
+    @Patch(':id/content')
+    async editContent(@Request() req: FeedbackAdminRequest, @Param('id') id: string, @Body() dto: UpdateFeedbackContentDto) {
+        const updated = await this.feedbackService.editContent(req.user!.userId, id, dto.content);
+        if (!updated) throw new NotFoundException('feedback not found');
+        return updated;
+    }
+
+    @UseGuards(OptionalJwtAuthGuard)
     @Patch(':id/status')
     async updateStatus(@Request() req: FeedbackAdminRequest, @Param('id') id: string, @Body() dto: UpdateFeedbackStatusDto, @Query('externalPublic') scope?: string) {
-        const updated = await this.feedbackService.updateStatus(req.user!.userId, id, dto, scope === 'false');
+        const updated = await this.feedbackService.updateStatus(req.user?.userId ?? null, id, dto, scope === 'false');
         if (!updated) {
             throw new NotFoundException('feedback not found');
         }

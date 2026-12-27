@@ -439,10 +439,12 @@ function hasActiveBearNecessitiesPodRestriction(core: SmashUpCore, playerId: str
     return false;
 }
 
+export const extraPlayLimitSources: ReadonlySet<string> = new Set(['princesses_eliza', 'princesses_eliza_pod']);
+
 function hasActivePrincessesElizaRestriction(core: SmashUpCore, playerId: string): boolean {
     for (const base of core.bases) {
         const hasOpponentEliza = base.minions.some(minion =>
-            (minion.defId === 'princesses_eliza' || minion.defId === 'princesses_eliza_pod')
+            extraPlayLimitSources.has(minion.defId)
             && minion.controller !== playerId,
         );
         if (hasOpponentEliza) return true;

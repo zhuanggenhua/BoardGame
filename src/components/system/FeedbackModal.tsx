@@ -754,6 +754,7 @@ export const FeedbackModal = ({
                         isCompactLandscape ? 'p-3 space-y-2.5' : 'p-6 space-y-4',
                     )}>
                     {externalGame && <p className="text-sm">{t('hud.feedback.externalNotice', { defaultValue: '外部游戏反馈将公开展示，供游戏作者查看和处理。' })}</p>}
+                    {!externalGame && <p className="text-sm">{t('hud.feedback.publicNotice')}</p>}
                     {/* Game Selection */}
                     {shouldShowGameSelector && (
                         <div className={fieldGroupClassName}>

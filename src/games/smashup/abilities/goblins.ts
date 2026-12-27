@@ -1,6 +1,6 @@
 import type {
  MatchState, PlayerId, RandomFn } from '../../../engine/types';
-import { registerAbility, type AbilityContext, type AbilityResult } from '../domain/abilityRegistry';
+import { registerSimpleAbility, type AbilityContext, type AbilityResult } from '../domain/abilityRegistry';
 import { registerBaseAbility, type BaseAbilityContext } from '../domain/baseAbilities';
 import { buildActionPlayedEvent } from '../domain/actionPlayEvent';
 import { createPendingActionResolution, maybeQueueActionCounterWindow, resolvePendingActionExecution } from '../domain/actionCounter';
@@ -465,6 +465,9 @@ const goblinChoicePromptProgram: AbilityProgram<GoblinChoicePromptContext, Smash
         'goblins_make_your_own_luck',
         'goblins_diviner',
         'goblins_chaos_lord',
+        'goblins_chaos_lord_discard',
+        'goblins_blaster_destination',
+        'goblins_demolition_destroy',
         'goblins_recruiters',
         'goblins_blaster',
         'goblins_bushwhacking',
@@ -481,7 +484,7 @@ const goblinChoicePromptProgram: AbilityProgram<GoblinChoicePromptContext, Smash
                     '自己制造好运：是否打出此牌改变硬币结果？',
                     [...(state.players[context.playerId]?.hand ?? []).filter(card => card.defId === MAKE_YOUR_OWN_LUCK)
                         .map(card => ({ id: `play:${card.uid}`, label: 'ui.goblins_make_your_own_luck_play', labelKey: 'ui.goblins_make_your_own_luck_play',
-                            value: { play: true, cardUid: card.uid, defId: card.defId }, displayCard: { defId: card.defId, cardUid: card.uid }, displayMode: 'card' as const })), createSkipOption()],
+                            _source: 'hand' as const, value: { play: true, cardUid: card.uid, defId: card.defId }, displayCard: { defId: card.defId, cardUid: card.uid }, displayMode: 'card' as const })), createSkipOption()],
                     { sourceId: 'goblins_make_your_own_luck', titleKey: 'ui.goblins_make_your_own_luck_title', targetType: 'hand',
                         responseValidationMode: 'live', autoResolveIfSingle: false },
                 );
@@ -521,7 +524,7 @@ const goblinChoicePromptProgram: AbilityProgram<GoblinChoicePromptContext, Smash
                     count > 1 ? `选择弃掉 ${count} 张牌` : '选择弃掉一张牌',
                     handCardOptions(state, context.playerId),
                     {
-                        sourceId: context.purpose.kind === 'goblin_caves' ? 'base_goblin_caves' : 'goblins_chaos_lord',
+                        sourceId: context.purpose.kind === 'goblin_caves' ? 'base_goblin_caves' : 'goblins_chaos_lord_discard',
                         targetType: 'generic',
                         genericIntent: 'card-pool',
                         multi: { min: count, max: count },
@@ -577,7 +580,7 @@ const goblinChoicePromptProgram: AbilityProgram<GoblinChoicePromptContext, Smash
                     [createSkipOption(), ...buildBaseTargetOptions(candidates, state)],
                     {
                         titleKey: 'ui.goblins_blaster_tails_title',
-                        sourceId: 'goblins_blaster',
+                        sourceId: 'goblins_blaster_destination',
                         targetType: 'generic',
                         genericIntent: 'mixed-card-and-control',
                         responseValidationMode: 'live',
@@ -629,7 +632,7 @@ const goblinChoicePromptProgram: AbilityProgram<GoblinChoicePromptContext, Smash
                     [createSkipOption(), ...ongoingActionOptions(state)],
                     {
                         titleKey: 'ui.goblins_demolition_action_title',
-                        sourceId: 'goblins_demolition',
+                        sourceId: 'goblins_demolition_destroy',
                         targetType: 'generic',
                         genericIntent: 'mixed-card-and-control',
                         responseValidationMode: 'live',
@@ -1367,17 +1370,17 @@ function goblinCavesAfterScoring(ctx: BaseAbilityContext) {
 }
 
 export function registerGoblinAbilities(): void {
-    registerAbility(CHAOS_LORD, 'ongoing', () => ({ events: [] }));
-    registerAbility(DIVINER, 'ongoing', () => ({ events: [] }));
-    registerAbility(BLASTER, 'special', blasterBeforeScoring);
-    registerAbility(GOBBO, 'onPlay', gobboOnPlay);
-    registerAbility('goblins_a_little_help', 'onPlay', aLittleHelp);
-    registerAbility('goblins_bushwhacking', 'onPlay', bushwhacking);
-    registerAbility('goblins_demolition', 'onPlay', demolition);
-    registerAbility(RECRUITERS, 'ongoing', () => ({ events: [] }));
-    registerAbility('goblins_he_who_smelt_it', 'onPlay', heWhoSmeltIt);
-    registerAbility('goblins_make_your_own_luck', 'special', makeYourOwnLuck);
-    registerAbility('goblins_revving_up', 'onPlay', revvingUp);
+    registerSimpleAbility(CHAOS_LORD, 'ongoing', () => ({ events: [] }));
+    registerSimpleAbility(DIVINER, 'ongoing', () => ({ events: [] }));
+    registerSimpleAbility(BLASTER, 'special', blasterBeforeScoring);
+    registerSimpleAbility(GOBBO, 'onPlay', gobboOnPlay);
+    registerSimpleAbility('goblins_a_little_help', 'onPlay', aLittleHelp);
+    registerSimpleAbility('goblins_bushwhacking', 'onPlay', bushwhacking);
+    registerSimpleAbility('goblins_demolition', 'onPlay', demolition);
+    registerSimpleAbility(RECRUITERS, 'ongoing', () => ({ events: [] }));
+    registerSimpleAbility('goblins_he_who_smelt_it', 'onPlay', heWhoSmeltIt);
+    registerSimpleAbility('goblins_make_your_own_luck', 'special', makeYourOwnLuck);
+    registerSimpleAbility('goblins_revving_up', 'onPlay', revvingUp);
 
     registerTrigger(MAGIC_HELMET, 'beforeScoring', magicHelmetBeforeScoring, {
         perInstance: true,

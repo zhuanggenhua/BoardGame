@@ -1,6 +1,6 @@
 import type { PlayerId, MatchState, RandomFn } from '../../../engine/types';
 import { createSimpleChoice, queueInteraction, type InteractionDescriptor, type PromptOption, type SimpleChoiceData } from '../../../engine/systems/InteractionSystem';
-import { registerAbility, type AbilityContext, type AbilityResult } from '../domain/abilityRegistry';
+import { registerSimpleAbility, type AbilityContext, type AbilityResult } from '../domain/abilityRegistry';
 import {
     addPowerCounter,
     addTempPower,
@@ -12,7 +12,7 @@ import {
     buildValidatedMoveEvents,
     grantExtraAction,
 } from '../domain/abilityHelpers';
-import { registerInteractionHandler } from '../domain/abilityInteractionHandlers';
+import { registerAbilityRuntimePrompt } from '../domain/abilityRuntime';
 import { registerBaseAbility, type BaseAbilityContext } from '../domain/baseAbilities';
 import { registerTrigger, type TriggerContext } from '../domain/ongoingEffects';
 import { getBaseDef, getCardDef } from '../data/cards';
@@ -442,17 +442,17 @@ function queueTargetChoice(
 }
 
 export function registerMunchkinElvesAbilities(): void {
-    registerAbility(LORD_OF_THE_PRANCE, 'talent', lordTalent);
-    registerAbility(FLOWER_CHILD, 'onPlay', flowerChildOnPlay);
-    registerAbility(ELF_HELP_GURU, 'talent', elfHelpGuruTalent);
-    registerAbility(AFTER_YOU, 'onPlay', afterYouOnPlay);
-    registerAbility(DANCING_ROOT, 'onPlay', dancingRootOnPlay);
-    registerAbility(HELPING_HANDS, 'special', helpingHandsSpecial);
-    registerAbility(PUMPING_IRON, 'onPlay', pumpingIronOnPlay);
-    registerAbility(RUN_AWAY, 'special', runAwayOnPlay);
-    registerAbility(RUN_AWAY_MORE, 'special', runAwayMoreOnPlay);
-    registerAbility(TRADE, 'onPlay', tradeOnPlay);
-    registerAbility(TRAVELING_ELF, 'talent', travelingElfTalent);
+    registerSimpleAbility(LORD_OF_THE_PRANCE, 'talent', lordTalent);
+    registerSimpleAbility(FLOWER_CHILD, 'onPlay', flowerChildOnPlay);
+    registerSimpleAbility(ELF_HELP_GURU, 'talent', elfHelpGuruTalent);
+    registerSimpleAbility(AFTER_YOU, 'onPlay', afterYouOnPlay);
+    registerSimpleAbility(DANCING_ROOT, 'onPlay', dancingRootOnPlay);
+    registerSimpleAbility(HELPING_HANDS, 'special', helpingHandsSpecial);
+    registerSimpleAbility(PUMPING_IRON, 'onPlay', pumpingIronOnPlay);
+    registerSimpleAbility(RUN_AWAY, 'special', runAwayOnPlay);
+    registerSimpleAbility(RUN_AWAY_MORE, 'special', runAwayMoreOnPlay);
+    registerSimpleAbility(TRADE, 'onPlay', tradeOnPlay);
+    registerSimpleAbility(TRAVELING_ELF, 'talent', travelingElfTalent);
 
     registerTrigger(FAE_FIGHTER, 'onMinionPlayed', faeFighterTrigger, { optional: true, perInstance: true, playerContext: 'sourceController', sourceScope: 'triggerBase', canTrigger: canTriggerFaeFighter });
     registerTrigger(FLOWER_CHILD, 'onMinionDestroyed', flowerChildLeaveTrigger, { perInstance: true, playerContext: 'sourceController' });
@@ -498,22 +498,22 @@ function helpingHandsAfterScoring(ctx: TriggerContext): SmashUpEvent[] | { event
 }
 
 export function registerMunchkinElvesInteractionHandlers(): void {
-    registerInteractionHandler(FAE_CHOOSE_TARGET, (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(FAE_CHOOSE_TARGET, (state, playerId, value, data, _random, timestamp) => {
         const choice = value as MinionChoice;
         if (choice.skip || !choice.minionUid || typeof data?.baseIndex !== 'number' || typeof data?.playedMinionUid !== 'string') return { state, events: [] };
         const own = findMinion(state.core, choice.baseIndex, choice.minionUid)?.minion;
         const played = findMinion(state.core, data.baseIndex as number, data.playedMinionUid)?.minion;
         if (!own || !played || own.controller !== playerId || played.controller === playerId) return { state, events: [] };
         return { state, events: [addPowerCounter(played.uid, data.baseIndex as number, 1, FAE_FIGHTER, timestamp), addPowerCounter(own.uid, choice.baseIndex!, 1, FAE_FIGHTER, timestamp)] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(LORD_CHOOSE_PLAYER, (state, playerId, value, _data, random, timestamp) => {
+    registerAbilityRuntimePrompt(LORD_CHOOSE_PLAYER, (state, playerId, value, _data, random, timestamp) => {
         const targetPlayerId = (value as PlayerChoice)?.targetPlayerId;
         if (!targetPlayerId || targetPlayerId === playerId || !state.core.players[targetPlayerId]) return { state, events: [] };
         return { state, events: drawSequentially(state.core, [targetPlayerId, playerId], () => 1, random, timestamp) };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(FLOWER_CHOOSE_PLAYER, (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(FLOWER_CHOOSE_PLAYER, (state, playerId, value, data, _random, timestamp) => {
         const choice = value as PlayerChoice;
         const sourceBaseIndex = typeof data?.sourceBaseIndex === 'number' ? data.sourceBaseIndex : undefined;
         const sourceCardUid = typeof data?.sourceCardUid === 'string' ? data.sourceCardUid : undefined;
@@ -522,9 +522,9 @@ export function registerMunchkinElvesInteractionHandlers(): void {
             .filter(option => getEffectivePower(state.core, state.core.bases[sourceBaseIndex].minions.find(minion => minion.uid === option.value.minionUid)!, sourceBaseIndex) <= 3);
         if (options.length === 0) return { state, events: [] };
         return { state: queueTargetChoice(state, playerId, `${FLOWER_CHOOSE_MINION}_${sourceCardUid}_${timestamp}`, '花之子：选择对方力量 3 或更少的随从', 'ui.munchkin_elves_flower_child_minion_title', FLOWER_CHOOSE_MINION, options, { sourcePlayerId: playerId, targetPlayerId: choice.targetPlayerId, sourceCardUid, sourceBaseIndex }, { defId: FLOWER_CHILD, cardUid: sourceCardUid }), events: [] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(FLOWER_CHOOSE_MINION, (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(FLOWER_CHOOSE_MINION, (state, playerId, value, data, _random, timestamp) => {
         const choice = value as MinionChoice;
         const sourceBaseIndex = typeof data?.sourceBaseIndex === 'number' ? data.sourceBaseIndex : undefined;
         const sourceCardUid = typeof data?.sourceCardUid === 'string' ? data.sourceCardUid : undefined;
@@ -534,18 +534,18 @@ export function registerMunchkinElvesInteractionHandlers(): void {
         const target = findMinion(state.core, sourceBaseIndex, choice.minionUid)?.minion;
         if (!source || !target || source.controller !== playerId || target.controller !== targetPlayerId || getEffectivePower(state.core, target, sourceBaseIndex) > 3) return { state, events: [] };
         return { state, events: buildFlowerSwapEvents(state.core, playerId, source, target, sourceBaseIndex, sourceCardUid, timestamp) };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(PUMPING_CHOOSE_PLAYER, (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(PUMPING_CHOOSE_PLAYER, (state, playerId, value, data, _random, timestamp) => {
         const targetPlayerId = (value as PlayerChoice)?.targetPlayerId;
         const sourcePlayerId = typeof data?.sourcePlayerId === 'string' ? data.sourcePlayerId : undefined;
         if (!targetPlayerId || !sourcePlayerId) return { state, events: [] };
         const options = minionOptions(state.core, Object.values(state.core.bases).flatMap(base => base.minions).filter(minion => minion.controller === targetPlayerId), targetPlayerId, PUMPING_IRON);
         if (options.length === 0) return { state, events: [] };
         return { state: queueTargetChoice(state, targetPlayerId, `${PUMPING_CHOOSE_OTHER_MINION}_${timestamp}`, '力量训练：选择一个己方随从获得 +2', 'ui.munchkin_elves_pumping_iron_other_minion_title', PUMPING_CHOOSE_OTHER_MINION, options, { sourcePlayerId, targetPlayerId, sourceCardUid: data?.sourceCardUid }, { defId: PUMPING_IRON, cardUid: data?.sourceCardUid as string | undefined }), events: [] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(PUMPING_CHOOSE_OTHER_MINION, (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(PUMPING_CHOOSE_OTHER_MINION, (state, playerId, value, data, _random, timestamp) => {
         const choice = value as MinionChoice;
         const sourcePlayerId = typeof data?.sourcePlayerId === 'string' ? data.sourcePlayerId : undefined;
         if (!choice.minionUid || !sourcePlayerId || choice.baseIndex === undefined) return { state, events: [] };
@@ -554,9 +554,9 @@ export function registerMunchkinElvesInteractionHandlers(): void {
         const options = minionOptions(state.core, Object.values(state.core.bases).flatMap(base => base.minions).filter(minion => minion.controller === sourcePlayerId), sourcePlayerId, PUMPING_IRON);
         if (!own || own.controller !== playerId || options.length === 0) return { state, events: [] };
         return { state: queueTargetChoice(state, sourcePlayerId, `${PUMPING_CHOOSE_SELF_MINION}_${timestamp}`, '力量训练：选择一个己方随从获得 +3', 'ui.munchkin_elves_pumping_iron_self_minion_title', PUMPING_CHOOSE_SELF_MINION, options, { sourcePlayerId, otherMinionUid: own.uid, otherBaseIndex: choice.baseIndex, sourceCardUid }, { defId: PUMPING_IRON, cardUid: sourceCardUid }), events: [] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(PUMPING_CHOOSE_SELF_MINION, (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(PUMPING_CHOOSE_SELF_MINION, (state, playerId, value, data, _random, timestamp) => {
         const choice = value as MinionChoice;
         const otherMinionUid = typeof data?.otherMinionUid === 'string' ? data.otherMinionUid : undefined;
         const otherBaseIndex = typeof data?.otherBaseIndex === 'number' ? data.otherBaseIndex : undefined;
@@ -565,9 +565,9 @@ export function registerMunchkinElvesInteractionHandlers(): void {
         const other = findMinion(state.core, otherBaseIndex, otherMinionUid)?.minion;
         if (!own || !other || own.controller !== playerId) return { state, events: [] };
         return { state, events: [addTempPower(other.uid, otherBaseIndex, 2, PUMPING_IRON, timestamp), addTempPower(own.uid, choice.baseIndex, 3, PUMPING_IRON, timestamp)] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(RUN_CHOOSE_OWN_MINION, (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(RUN_CHOOSE_OWN_MINION, (state, playerId, value, data, _random, timestamp) => {
         const choice = value as MinionChoice;
         const sourceBaseIndex = typeof data?.sourceBaseIndex === 'number' ? data.sourceBaseIndex : undefined;
         if (!choice.minionUid || sourceBaseIndex === undefined) return { state, events: [] };
@@ -577,9 +577,9 @@ export function registerMunchkinElvesInteractionHandlers(): void {
         const sourceCardUid = data?.sourceCardUid as string | undefined;
         if (options.length === 0 || !sourceCardUid) return { state, events: [] };
         return { state: queueTargetChoice(state, playerId, `${RUN_CHOOSE_OTHER_MINION}_${timestamp}`, '逃跑吧：选择另一位玩家的随从', 'ui.munchkin_elves_run_away_other_minion_title', RUN_CHOOSE_OTHER_MINION, options.filter(option => state.core.bases[sourceBaseIndex].minions.find(minion => minion.uid === option.value.minionUid)?.controller !== playerId), { sourceBaseIndex, sourceCardUid, ownMinionUid: choice.minionUid }, { defId: RUN_AWAY, cardUid: sourceCardUid }), events: [] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(RUN_CHOOSE_OTHER_MINION, (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(RUN_CHOOSE_OTHER_MINION, (state, playerId, value, data, _random, timestamp) => {
         const choice = value as MinionChoice;
         const sourceBaseIndex = typeof data?.sourceBaseIndex === 'number' ? data.sourceBaseIndex : undefined;
         const ownMinionUid = typeof data?.ownMinionUid === 'string' ? data.ownMinionUid : undefined;
@@ -588,9 +588,9 @@ export function registerMunchkinElvesInteractionHandlers(): void {
         const destinations = state.core.bases.map((base, index) => ({ baseIndex: index, label: nameOfBase(base.defId, index) })).filter(candidate => candidate.baseIndex !== sourceBaseIndex);
         const interaction = createSimpleChoice<BaseChoice>(`${RUN_CHOOSE_DESTINATION}_${timestamp}`, playerId, '逃跑吧：选择目标基地', buildBaseTargetOptions(destinations, state.core), { sourceId: RUN_CHOOSE_DESTINATION, targetType: 'base', titleKey: 'ui.munchkin_elves_run_away_destination_title', autoResolveIfSingle: false, displayCard: { defId: RUN_AWAY, cardUid: sourceCardUid } });
         return { state: queueSimpleChoice(state, { ...interaction, data: { ...interaction.data, sourceBaseIndex, sourceCardUid, ownMinionUid, otherMinionUid: choice.minionUid, otherMinionDefId: choice.minionDefId } }), events: [] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(RUN_CHOOSE_DESTINATION, (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(RUN_CHOOSE_DESTINATION, (state, playerId, value, data, _random, timestamp) => {
         const choice = value as BaseChoice;
         const sourceBaseIndex = typeof data?.sourceBaseIndex === 'number' ? data.sourceBaseIndex : undefined;
         const ownMinionUid = data?.ownMinionUid as string | undefined;
@@ -603,9 +603,9 @@ export function registerMunchkinElvesInteractionHandlers(): void {
             ...buildValidatedMoveEvents(state.core, { minionUid: own.uid, minionDefId: own.defId, fromBaseIndex: sourceBaseIndex, toBaseIndex: choice.baseIndex, reason: RUN_AWAY, now: timestamp, sourcePlayerId: playerId, sourceDefId: RUN_AWAY, sourceControllerId: playerId, sourceBaseIndex }),
             ...buildValidatedMoveEvents(state.core, { minionUid: other.uid, minionDefId: other.defId, fromBaseIndex: sourceBaseIndex, toBaseIndex: choice.baseIndex, reason: RUN_AWAY, now: timestamp, sourcePlayerId: playerId, sourceDefId: RUN_AWAY, sourceControllerId: playerId, sourceBaseIndex }),
         ] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(RUN_MORE_CHOOSE_DESTINATION, (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(RUN_MORE_CHOOSE_DESTINATION, (state, playerId, value, data, _random, timestamp) => {
         const choice = value as BaseChoice;
         const sourceBaseIndex = typeof data?.sourceBaseIndex === 'number' ? data.sourceBaseIndex : undefined;
         const sourceCardUid = data?.sourceCardUid as string | undefined;
@@ -614,9 +614,9 @@ export function registerMunchkinElvesInteractionHandlers(): void {
         if (options.length === 0) return { state, events: [] };
         const interaction = createSimpleChoice<MinionChoice>(`${RUN_MORE_CHOOSE_MINIONS}_${timestamp}`, playerId, '赶紧逃跑吧：选择任意数量己方随从', options, { sourceId: RUN_MORE_CHOOSE_MINIONS, targetType: 'minion', titleKey: 'ui.munchkin_elves_run_away_more_minions_title', autoResolveIfSingle: false, multi: { min: 0, max: options.length }, responseValidationMode: 'live', autoRefresh: 'field', displayCard: { defId: RUN_AWAY_MORE, cardUid: sourceCardUid } });
         return { state: queueSimpleChoice(state, { ...interaction, data: { ...interaction.data, sourceBaseIndex, targetBaseIndex: choice.baseIndex, sourceCardUid } }), events: [] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(RUN_MORE_CHOOSE_MINIONS, (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(RUN_MORE_CHOOSE_MINIONS, (state, playerId, value, data, _random, timestamp) => {
         const sourceBaseIndex = typeof data?.sourceBaseIndex === 'number' ? data.sourceBaseIndex : undefined;
         const targetBaseIndex = typeof data?.targetBaseIndex === 'number' ? data.targetBaseIndex : undefined;
         if (sourceBaseIndex === undefined || targetBaseIndex === undefined) return { state, events: [] };
@@ -629,9 +629,9 @@ export function registerMunchkinElvesInteractionHandlers(): void {
             events.push(...buildValidatedMoveEvents(state.core, { minionUid: target.uid, minionDefId: target.defId, fromBaseIndex: sourceBaseIndex, toBaseIndex: targetBaseIndex, reason: RUN_AWAY_MORE, now: timestamp, sourcePlayerId: playerId, sourceDefId: RUN_AWAY_MORE, sourceControllerId: playerId, sourceBaseIndex }));
         }
         return { state, events };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(TRADE_CHOOSE_PLAYER, (state, playerId, value, data, random, timestamp) => {
+    registerAbilityRuntimePrompt(TRADE_CHOOSE_PLAYER, (state, playerId, value, data, random, timestamp) => {
         const targetPlayerId = (value as PlayerChoice)?.targetPlayerId;
         const source = state.core.players[playerId];
         const target = targetPlayerId ? state.core.players[targetPlayerId] : undefined;
@@ -648,9 +648,9 @@ export function registerMunchkinElvesInteractionHandlers(): void {
             { type: SU_EVENTS.CARD_TRANSFERRED, payload: { cardUid: sourceCard.uid, defId: sourceCard.defId, fromPlayerId: playerId, toPlayerId: targetPlayerId, ownerId: sourceCard.owner, reason: TRADE }, timestamp },
             grantExtraAction(playerId, TRADE, timestamp),
         ] as SmashUpEvent[] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(TRAVELING_ELF_CHOOSE_DESTINATION, (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(TRAVELING_ELF_CHOOSE_DESTINATION, (state, playerId, value, data, _random, timestamp) => {
         const choice = value as BaseChoice;
         const sourceBaseIndex = typeof data?.sourceBaseIndex === 'number' ? data.sourceBaseIndex : undefined;
         const hostUid = data?.hostUid as string | undefined;
@@ -659,9 +659,9 @@ export function registerMunchkinElvesInteractionHandlers(): void {
         const host = findMinion(state.core, sourceBaseIndex, hostUid)?.minion;
         if (!host || host.controller !== playerId) return { state, events: [] };
         return { state, events: buildValidatedMoveEvents(state.core, { minionUid: host.uid, minionDefId: hostDefId, fromBaseIndex: sourceBaseIndex, toBaseIndex: choice.baseIndex, reason: TRAVELING_ELF, now: timestamp, sourcePlayerId: playerId, sourceDefId: TRAVELING_ELF, sourceControllerId: playerId, sourceBaseIndex }) };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(HELPING_CHOOSE_PLAYER, (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(HELPING_CHOOSE_PLAYER, (state, playerId, value, data, _random, timestamp) => {
         const targetPlayerId = (value as PlayerChoice)?.targetPlayerId;
         const sourceBaseIndex = typeof data?.sourceBaseIndex === 'number' ? data.sourceBaseIndex : undefined;
         const sourceCardUid = data?.sourceCardUid as string | undefined;
@@ -669,9 +669,9 @@ export function registerMunchkinElvesInteractionHandlers(): void {
         const options = minionOptionsAtBase(state.core, sourceBaseIndex, playerId, playerId, HELPING_HANDS);
         if (options.length === 0) return { state, events: [] };
         return { state: queueTargetChoice(state, playerId, `${HELPING_CHOOSE_MINION}_${timestamp}`, '援手：选择一个己方随从获得 -2（最低为 0）', 'ui.munchkin_elves_helping_hands_minion_title', HELPING_CHOOSE_MINION, options, { targetPlayerId, sourceBaseIndex, sourceCardUid }, { defId: HELPING_HANDS, cardUid: sourceCardUid }), events: [] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(HELPING_CHOOSE_MINION, (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(HELPING_CHOOSE_MINION, (state, playerId, value, data, _random, timestamp) => {
         const choice = value as MinionChoice;
         const sourceBaseIndex = typeof data?.sourceBaseIndex === 'number' ? data.sourceBaseIndex : undefined;
         const targetPlayerId = data?.targetPlayerId as PlayerId | undefined;
@@ -684,9 +684,9 @@ export function registerMunchkinElvesInteractionHandlers(): void {
             addTempPower(own.uid, choice.baseIndex, -2, HELPING_HANDS, timestamp),
             { type: SU_EVENTS.SPECIAL_AFTER_SCORING_ARMED, payload: { sourceDefId: HELPING_HANDS, playerId, baseIndex: sourceBaseIndex, cardUid: sourceCardUid, metadata: { targetPlayerId } }, timestamp },
         ] as SmashUpEvent[] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(HELPING_CHOOSE_VP, (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(HELPING_CHOOSE_VP, (state, playerId, value, data, _random, timestamp) => {
         if (!(value as { take?: boolean })?.take) return { state, events: [] };
         const targetPlayerId = data?.targetPlayerId as PlayerId | undefined;
         if (!targetPlayerId || (state.core.players[targetPlayerId]?.vp ?? 0) <= 0) return { state, events: [] };
@@ -694,18 +694,18 @@ export function registerMunchkinElvesInteractionHandlers(): void {
             { type: SU_EVENTS.VP_AWARDED, payload: { playerId: targetPlayerId, amount: -1, reason: HELPING_HANDS }, timestamp },
             { type: SU_EVENTS.VP_AWARDED, payload: { playerId, amount: 1, reason: HELPING_HANDS }, timestamp },
         ] as SmashUpEvent[] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(TREEHOUSE_CHOOSE_PLAYER, (state, playerId, value, data, _random, timestamp) => {
+    registerAbilityRuntimePrompt(TREEHOUSE_CHOOSE_PLAYER, (state, playerId, value, data, _random, timestamp) => {
         const targetPlayerId = (value as PlayerChoice)?.targetPlayerId;
         if (!targetPlayerId || targetPlayerId === playerId) return { state, events: [] };
         const interaction = createSimpleChoice<{ draw?: boolean }>(`${TREEHOUSE_CHOOSE_DRAW}_${timestamp}`, targetPlayerId, '树屋：是否抽一张牌？', [{ id: 'draw', label: '抽一张牌', labelKey: 'ui.base_treehouse_draw_option', value: { draw: true }, displayMode: 'button' }, { ...skipOption('跳过'), value: { draw: false } }], { sourceId: TREEHOUSE_CHOOSE_DRAW, targetType: 'button', titleKey: 'ui.base_treehouse_draw_title', autoResolveIfSingle: false });
         return { state: queueSimpleChoice(state, { ...interaction, data: { ...interaction.data, sourcePlayerId: playerId } }), events: [] };
-    });
+    }, 'faction');
 
-    registerInteractionHandler(TREEHOUSE_CHOOSE_DRAW, (state, playerId, value, _data, random, timestamp) => (
+    registerAbilityRuntimePrompt(TREEHOUSE_CHOOSE_DRAW, (state, playerId, value, _data, random, timestamp) => (
         (value as { draw?: boolean })?.draw ? { state, events: buildStandardDrawEvents(state.core, playerId, 1, random, timestamp) } : { state, events: [] }
-    ));
+    ), 'faction');
 }
 
 export function registerMunchkinElvesBaseAbilities(): void {

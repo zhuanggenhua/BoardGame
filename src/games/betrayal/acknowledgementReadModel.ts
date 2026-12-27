@@ -53,26 +53,9 @@ export function isPendingCardResolutionFullyAcknowledged(
     return requiredPlayerIds.every((playerId) => acknowledgedPlayerIds.includes(playerId));
 }
 
-export function resolveHumanAcknowledgementPlayerIds(core: PlayerRoster, fallbackPlayerId?: string): string[] {
-    const humanPlayerIds = core.playerIds.filter((playerId) => {
-        const controller = core.seatControllers?.[playerId];
-        return !controller || controller.type === 'human';
-    });
-    return humanPlayerIds.length > 0
-        ? humanPlayerIds
-        : fallbackPlayerId
-            ? [fallbackPlayerId]
-            : [...core.playerIds];
-}
-
-export function resolveActorEventCardResolutionRequiredPlayerIds(
-    core: PlayerRoster,
-    actorPlayerId: string,
-): string[] {
-    const controllerType = core.seatControllers?.[actorPlayerId]?.type;
-    if (controllerType === 'local-ai' || controllerType === 'remote-ai') {
-        return resolveHumanAcknowledgementPlayerIds(core, actorPlayerId);
-    }
+// Passively watching a reveal is never a decision. AI actors also finish their own reveals.
+// Existing explicit prompts are still read from saves until their current step completes.
+export function resolveActorAcknowledgementPlayerIds(_core: PlayerRoster, actorPlayerId: string): string[] {
     return [actorPlayerId];
 }
 
@@ -90,7 +73,7 @@ export function resolvePendingEventRollResolutionRequiredPlayerIds(
     if (configuredPlayerIds.length > 0) {
         return Array.from(new Set(configuredPlayerIds));
     }
-    return resolveHumanAcknowledgementPlayerIds(core, resolution.playerId);
+    return resolveActorAcknowledgementPlayerIds(core, resolution.playerId);
 }
 
 export function resolvePendingEventRollResolutionAcknowledgedPlayerIds(
@@ -210,19 +193,7 @@ export function resolveRecentRollRequiredPlayerIds(
     if (configuredPlayerIds.length > 0) {
         return Array.from(new Set(configuredPlayerIds));
     }
-    const publicJudgementKinds: BetrayalRecentRollState['kind'][] = [
-        'eventTraitCheck',
-        'eventDiceRoll',
-        'eventRolledDamage',
-        'hauntRoll',
-    ];
-    if (publicJudgementKinds.includes(recentRoll.kind)) {
-        return resolveHumanAcknowledgementPlayerIds(core, recentRoll.playerId);
-    }
-    if (configuredPlayerIds.length > 0) {
-        return Array.from(new Set(configuredPlayerIds));
-    }
-    return [recentRoll.playerId];
+    return resolveActorAcknowledgementPlayerIds(core, recentRoll.playerId);
 }
 
 export function resolveRecentRollAcknowledgedPlayerIds(
@@ -309,12 +280,5 @@ export function resolveRoomExploredCardResolutionRequiredPlayerIds(
     core: PlayerRoster,
     event: RoomExploredCardResolutionEvent,
 ): string[] {
-    const hasRoomDiscoveryProcessCards = Boolean(
-        event.payload.roomDiscoveryCards?.length
-        || event.payload.buriedRoomDiscoveryCards?.length,
-    );
-    if (!hasRoomDiscoveryProcessCards && event.payload.deckKind === 'item') {
-        return [event.payload.playerId];
-    }
-    return core.playerIds.length > 0 ? [...core.playerIds] : [event.payload.playerId];
+    return resolveActorAcknowledgementPlayerIds(core, event.payload.playerId);
 }

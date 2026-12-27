@@ -499,7 +499,7 @@ export function buildPrivateReplayMongoReadScript(ids) {
 const feedbackIds = ${JSON.stringify(normalizedIds)};
 const externalNames = await db.collection('externalgamerecords').distinct('name');
 const cursor = db.collection('feedbacks').find(
-  { _id: { $in: feedbackIds.map((id) => new ObjectId(id)) }, $nor: [{gameId:/^external-/i},{'clientContext.gameId':/^external-/i},{gameName:/^external-/i},{gameName:{$in:externalNames},gameId:{$in:[null,'']},'clientContext.gameId':{$in:[null,'']}}] },
+  { _id: { $in: feedbackIds.map((id) => new ObjectId(id)) }, $nor: buildExternalFeedbackScope(externalNames) },
   { projection: { _id: 1, privateReplay: 1, privateReplayError: 1 } }
 );
 await writeChunk('{"items":[');

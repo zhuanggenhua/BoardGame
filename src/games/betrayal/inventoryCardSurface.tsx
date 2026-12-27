@@ -215,6 +215,18 @@ export function BetrayalInventoryCardSurface({
               : `${item.name} · ${rulesSummary} · 点击选择`
         }
         disabled={isCardDisabled}
+        onContextMenu={isPreview || !onPreview ? undefined : (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          onPreview(item.id);
+        }}
+        onKeyDown={isPreview || !onPreview ? undefined : (event) => {
+          if (event.key !== " " || event.repeat) return;
+          event.preventDefault();
+          event.stopPropagation();
+          onPreview(item.id);
+        }}
+        aria-keyshortcuts={!isPreview && onPreview ? "Space" : undefined}
         onPointerDown={touchInspectProps.onPointerDown}
         onPointerMove={touchInspectProps.onPointerMove}
         onPointerUp={touchInspectProps.onPointerUp}

@@ -38,7 +38,7 @@ export type ScenarioReaderOpenPlan = {
   isPublicHauntRevealReader: boolean;
 };
 
-export const SCENARIO_BOOK_TURN_DURATION_MS = 380;
+export const SCENARIO_BOOK_TURN_DURATION_MS = 840;
 
 const isChineseLocale = (locale: string) =>
   locale.toLowerCase().startsWith("zh");

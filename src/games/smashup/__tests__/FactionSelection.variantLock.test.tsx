@@ -324,6 +324,16 @@ describe('FactionSelection POD/旧版派系统一占用', () => {
         expect(screen.queryByTestId('faction-diy-badge-diy_clowns')).not.toBeInTheDocument();
     });
 
+    it('DIY 木叶可以搜索、进入详情并明确确认，保留实施中状态', () => {
+        const dispatch = renderSelection();
+        searchFaction('diy_konoha');
+        fireEvent.click(screen.getByTestId('faction-option-diy_konoha'));
+        expect(screen.getByTestId('faction-detail-panel')).toBeInTheDocument();
+        expect(isFactionImplementationInProgress('diy_konoha')).toBe(true);
+        fireEvent.click(screen.getByTestId('faction-confirm-button'));
+        expect(dispatch).toHaveBeenCalledWith('su:select_faction', { factionId: 'diy_konoha' });
+    });
+
     it('默认列表应保留上下文，并将实施中派系统一排到末尾', () => {
         renderSelection();
 

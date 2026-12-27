@@ -1,0 +1,5 @@
+.manor-wounds {display:inline-flex;gap:7px;margin:0 6px}
+.manor-wounds i {width:10px;height:10px;rotate:45deg;border:1px solid #f2a08a}
+.manor-wounds i[data-assigned=true] {background:#f28871;box-shadow:0 0 8px #fb8663}
+.manor-rewind {width:48px;height:48px;color:#ffd9af;font-size:25px;border:1px solid #d59574a0}
+.manor-rewind:disabled {opacity:.35}

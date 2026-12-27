@@ -36,7 +36,8 @@ export function resolveSceneMovementFacts(
             fromRoomId = event.payload.fromRoomId;
             toRoomId = event.payload.toRoomId;
             teleport = event.type === 'MONSTER_MOVED' && event.payload.teleportMove;
-        } else if (event.type === 'TURN_ENDED' && event.payload.roomEndTurnEffect?.kind === 'moveToBasementLanding') {
+        } else if (event.type === 'TURN_ENDED' && (event.payload.roomEndTurnEffect?.kind === 'moveToBasementLanding'
+            || event.payload.roomEndTurnEffect?.kind === 'speedCheckFallToBasement')) {
             const effect = event.payload.roomEndTurnEffect;
             if (!effect.destinationRoomId) continue;
             entityId = `player:${effect.playerId}`;

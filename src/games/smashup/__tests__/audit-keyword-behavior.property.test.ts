@@ -11,6 +11,7 @@
  */
 
 import { describe, it, expect, beforeAll } from 'vitest';
+import { checkOngoingRegistration, checkAbilityRegistration } from './helpers/auditUtils';
 import * as fc from 'fast-check';
 import {
     getAllCardDefs,
@@ -217,6 +218,11 @@ describe('Property 3: 描述关键词→注册表行为一致性', () => {
 
         // 确保有足够的测试数据
         expect(cards.length).toBeGreaterThan(0);
+
+        const unresolved = cards.flatMap(({ defId, descriptionText }) =>
+            filterWhitelistedMissing(defId, descriptionText, validateKeywordRegistration(defId, descriptionText))
+                .map(match => defId + ' / ' + match.behaviorKey + ' ' + checkOngoingRegistration(defId).registries.triggerTimings.join(',') + ' ' + ['onPlay','onDestroy','special','talent','onUncover','ongoing'].filter(tag => checkAbilityRegistration(defId, tag).registered).join(',')));
+        expect(unresolved).toEqual([]);
 
         fc.assert(
             fc.property(

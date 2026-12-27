@@ -4,7 +4,7 @@ import type { BaseInPlay, OngoingActionOnBase, SmashUpCore } from './types';
 import { isSameNameDefId } from './utils';
 import { isCardSuppressed } from './ongoingEffects';
 
-const GRIMMS_BLESSING = 'grimms_fairy_tales_grimms_blessing';
+export const GRIMMS_BLESSING = 'grimms_fairy_tales_grimms_blessing';
 const PROJECTED_NAMES = 'publicEffectiveMinionNames';
 
 function actionController(action: OngoingActionOnBase): PlayerId {

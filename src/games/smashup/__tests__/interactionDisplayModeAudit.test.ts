@@ -84,6 +84,8 @@ function extractPropsFromExpression(expr: ts.Expression | undefined, valueProps:
                 valueProps.add(prop.name.text);
             } else if (ts.isShorthandPropertyAssignment(prop)) {
                 valueProps.add(prop.name.text);
+            } else if (ts.isSpreadAssignment(prop)) {
+                extractPropsFromExpression(prop.expression, valueProps);
             }
         }
         return;

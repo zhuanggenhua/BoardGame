@@ -1,3 +1,5 @@
+import type { FallShot } from './manor/FallSection';
+import { stairDirection, type ManorView } from './manor/layout';
 import React from 'react';
 import { useVisualEventStream } from '../../components/game/framework/hooks/useVisualEventStream';
 import type { EventStreamEntry } from '../../engine/types';
@@ -13,7 +15,7 @@ import { resolveBetrayalEntitySceneSprites } from './roomSceneModel';
 import { resolveRoomCenterPoint, type RoomCanvasLayout } from './roomMapModel';
 import { resolveSceneMovementFacts, type SceneMovementFact } from './sceneMovementModel';
 
-type MovementJob = { sprite: MapSceneSprite; roomId: string; visualId: string; eventType: SceneMovementFact['eventType'] };
+type MovementJob = { stairs?: ReturnType<typeof stairDirection>; sprite: MapSceneSprite; roomId: string; visualId: string; eventType: SceneMovementFact['eventType'] };
 type RoomRevealJob = { sprite: MapSceneSprite };
 const ROOM_REVEAL_DROP_HEIGHT = 16;
 // A brief readable landing beat, separate from the 300ms travel hop.
@@ -42,6 +44,8 @@ export function useSceneMovement({ core, entries, rollbackRevision, rooms, layou
     const approachCallback = React.useRef(onApproach);
     React.useLayoutEffect(() => { approachCallback.current = onApproach; }, [onApproach]);
     const previous = React.useRef({ core, rollbackRevision });
+    const [trip, setTrip] = React.useState<ManorView['trip']>();
+    const [fall, setFall] = React.useState<{shot: FallShot; play: boolean}>();
     const [queues, renderQueues] = React.useState<ReadonlyMap<string, readonly MovementJob[]>>(new Map());
     const [roomReveals, renderRoomReveals] = React.useState<ReadonlyMap<string, RoomRevealJob>>(new Map());
     const mounted = React.useRef(false);
@@ -87,6 +91,7 @@ export function useSceneMovement({ core, entries, rollbackRevision, rooms, layou
         if (delta.didReset || delta.didOptimisticRollback || before.rollbackRevision !== rollbackRevision) {
             emittedPhases.current.clear();
             nextFootstepVariantByEntity.current.clear();
+            setTrip(undefined); setFall(undefined);
             setQueues(new Map());
             setRoomReveals(new Map());
             return;
@@ -98,10 +103,31 @@ export function useSceneMovement({ core, entries, rollbackRevision, rooms, layou
             ...explorers.map(explorer => [`player:${explorer.playerId}`, explorer.roomId] as const),
             ...monsters.map(monster => [`monster:${monster.id}`, monster.roomId] as const),
         ]);
-        const facts = resolveSceneMovementFacts(delta.entries, positions, core.rooms);
+        // A roll can be replaced. Preload during the dice reveal and wait for its acknowledgement.
+        const acknowledged = delta.entries.some(entry => entry.event.type === 'TURN_END_ROLL_ACKNOWLEDGED');
+        const state = acknowledged ? before.core : core;
+        const roll = state.recentRoll;
+        const effect = roll?.roomEndTurn;
+        if (roll && effect?.kind === 'speedCheckFallToBasement' && !reducedMotion) {
+            const source = state.rooms.find(r => r.id === effect.originalRoomId);
+            const landing = state.rooms.find(r => r.id === effect.previousDestinationRoomId);
+            const actor = getAllExplorers(state).find(e => e.playerId === roll.playerId);
+            if (source && landing && actor && actor.roomId === landing.id) {
+                const shot = {source, landing, model: actor.explorerId, id: roll.id};
+                setFall(prev => ({shot: prev?.shot.id === shot.id ? prev.shot : shot, play: acknowledged || !!(prev?.play && prev.shot.id === shot.id)}));
+            } else setFall(undefined);
+        } else setFall(prev => prev?.play ? prev : undefined);
+        const facts = resolveSceneMovementFacts(delta.entries, positions, core.rooms).filter(fact =>
+            fact.eventType !== 'TURN_ENDED' || !core.rooms.some(r => r.id === fact.fromRoomId && r.visualId === 'collapsedRoom'));
         const roomRevealAdditions = new Map<string, RoomRevealJob>();
         for (const entry of delta.entries) {
             const event = entry.event as BetrayalEvent;
+            if (event.type === 'ROOM_EFFECT_USED') {
+                const { roomId, stayedPut, destinationRoomId } = event.payload.effect;
+                const origin = before.core.rooms.find(room => room.id === roomId);
+                setTrip(origin?.visualId === 'mysticElevator' && !stayedPut && destinationRoomId && !reducedMotion
+                    ? { id: String(entry.id), roomId, from: origin.floor } : undefined);
+            }
             if (event.type !== 'ROOM_EXPLORED') continue;
             const roomId = event.payload.roomId;
             const previousRoom = before.core.rooms.find(room => room.id === roomId);
@@ -146,6 +172,7 @@ export function useSceneMovement({ core, entries, rollbackRevision, rooms, layou
                 previousSprites.delete(fact.entityId);
                 return;
             }
+            const stairs = stairDirection(fact.fromRoomId, fact.toRoomId);
             const prior = previousSprites.get(fact.entityId);
             const laterSameEntity = index < finalIndexByEntity.get(fact.entityId)!;
             const center = resolveRoomCenterPoint(targetRoom, layout);
@@ -154,12 +181,12 @@ export function useSceneMovement({ core, entries, rollbackRevision, rooms, layou
                 ...targetSprite, x: target.x, y: target.y,
                 motion: { id: `${rollbackRevision}:${fact.id}`, from: prior ? { x: prior.x, y: prior.y } : { x: target.x, y: target.y },
                     kind: !prior ? 'fade' : fact.kind,
-                    durationMs: reducedMotion ? 0 : 300,
+                    durationMs: reducedMotion ? 0 : stairs ? 1450 : fact.eventType === 'TURN_ENDED' ? 700 : 300,
                     landingDurationMs: reducedMotion ? 0 : LANDING_FEEDBACK_MS,
                     arcHeight: reducedMotion ? 0 : 16 },
             };
             (additions.get(fact.entityId) ?? (additions.set(fact.entityId, []), additions.get(fact.entityId)!)).push({
-                sprite,
+                sprite, stairs,
                 roomId: fact.toRoomId,
                 visualId: targetRoom.visualId,
                 eventType: fact.eventType,
@@ -186,6 +213,7 @@ export function useSceneMovement({ core, entries, rollbackRevision, rooms, layou
 
     React.useLayoutEffect(() => {
         if (!reducedMotion) return;
+        setFall(undefined);
         setQueues(current => {
             let changed = false;
             const next = new Map<string, readonly MovementJob[]>();
@@ -311,9 +339,12 @@ export function useSceneMovement({ core, entries, rollbackRevision, rooms, layou
     const cancel = React.useCallback(() => {
         emittedPhases.current.clear();
         nextFootstepVariantByEntity.current.clear();
+        setTrip(undefined);
         setQueues(new Map());
         setRoomReveals(new Map());
     }, [setQueues, setRoomReveals]);
     const projected = React.useMemo(() => sprites.map(sprite => queues.get(sprite.id)?.[0]?.sprite ?? roomReveals.get(sprite.id)?.sprite ?? sprite), [queues, roomReveals, sprites]);
-    return { sprites: projected, complete, onMotionPhase, cancel, active, roomRevealActive };
+    const stairs = React.useMemo(() => new Map([...queues].flatMap(([id, queue]) => queue[0]?.stairs ? [[id, queue[0].stairs] as const] : [])), [queues]);
+    const drops = React.useMemo(() => new Set([...queues].filter(([, queue]) => queue[0]?.eventType === 'TURN_ENDED').map(([id]) => id)), [queues]);
+    return { fall, finishFall: () => setFall(undefined), trip, stairs, drops, sprites: projected, complete, onMotionPhase, cancel, active, roomRevealActive };
 }

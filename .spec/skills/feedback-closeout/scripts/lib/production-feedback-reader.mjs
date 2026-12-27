@@ -25,7 +25,7 @@ export function readProductionFeedback(statuses, ids, { spawnSync = defaultSpawn
     if (ids.some((id) => !/^[a-f0-9]{24}$/.test(id))) throw new Error('非法反馈 ID');
     const query = buildMongoNodeProgram(`const statuses=${JSON.stringify(statuses)}; const ids=${JSON.stringify(ids)};
 const externalNames=await db.collection('externalgamerecords').distinct('name');
-const filter={status:{$in:statuses},$nor:[{gameId:/^external-/i},{'clientContext.gameId':/^external-/i},{gameName:/^external-/i},{gameName:{$in:externalNames},gameId:{$in:[null,'']},'clientContext.gameId':{$in:[null,'']}}]}; if(ids.length) filter._id={$in:ids.map(id=>new ObjectId(id))};
+const filter={status:{$in:statuses},$nor:buildExternalFeedbackScope(externalNames)}; if(ids.length) filter._id={$in:ids.map(id=>new ObjectId(id))};
 const cursor=db.collection('feedbacks').find(filter,{projection:{privateReplay:0,diagnosticCaptureIds:0}}).sort({createdAt:1});
 await writeChunk('FEEDBACK_READ:[');
 let first=true;

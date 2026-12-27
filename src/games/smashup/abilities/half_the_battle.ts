@@ -1021,7 +1021,6 @@ const movePromptProgram = createPromptProgram<MovePromptContext>({
         'geckos_now_you_know_bullying',
         'gi_gerald_ski_lift_minion',
         'gi_gerald_ski_lift_action',
-        'base_uss_undertaking',
         'rulers_cosmos_fearless_friend',
     ],
     buildInteraction: (context) => createAbilityRuntimeSimpleChoice(
@@ -1939,6 +1938,7 @@ const mysticTransferenceCopyTalentPromptProgram = createPromptProgram<MysticTran
         context.candidates.map(candidate => ({
             id: candidate.cardUid,
             label: candidate.label,
+            displayMode: 'card' as const,
             value: { cardUid: candidate.cardUid, defId: candidate.defId },
         })),
         {

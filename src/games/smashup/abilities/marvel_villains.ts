@@ -1,3 +1,4 @@
+import { buildOngoingDetachedEvent } from '../domain/ongoingDetach';
 import type {
  MatchState, PlayerId, RandomFn } from '../../../engine/types';
 import { registerSimpleAbility } from '../domain/abilityRegistry';
@@ -54,7 +55,6 @@ import type {
     DeckReorderedEvent,
     MinionOnBase,
     OngoingAttachedEvent,
-    OngoingDetachedEvent,
     SmashUpCore,
     SmashUpEvent,
     VpAwardedEvent,
@@ -409,21 +409,18 @@ function moveBaseModifierEvents(
     const ongoing = state.bases[params.fromBaseIndex]?.ongoingActions.find(action => action.uid === params.cardUid);
     if (!ongoing) return [];
     return [
-        {
-            type: SU_EVENTS.ONGOING_DETACHED,
-            payload: {
-                cardUid: params.cardUid,
-                defId: params.defId,
-                ownerId: params.ownerId,
-                reason: params.sourceDefId,
-                destination: 'discard',
-                sourcePlayerId: params.sourcePlayerId,
-                sourceDefId: params.sourceDefId,
-                sourceControllerId: params.sourcePlayerId,
-                sourceBaseIndex: params.fromBaseIndex,
-            },
-            timestamp: params.now,
-        } as OngoingDetachedEvent,
+        buildOngoingDetachedEvent({
+            cardUid: params.cardUid,
+            defId: params.defId,
+            ownerId: params.ownerId,
+            reason: params.sourceDefId,
+            destination: 'discard',
+            sourcePlayerId: params.sourcePlayerId,
+            sourceDefId: params.sourceDefId,
+            sourceControllerId: params.sourcePlayerId,
+            sourceBaseIndex: params.fromBaseIndex,
+            now: params.now,
+        }),
         {
             type: SU_EVENTS.ONGOING_ATTACHED,
             payload: {
@@ -609,6 +606,22 @@ function runDestroyFollowup(
 
 const villainPromptProgram: AbilityProgram<VillainPromptContext, SmashUpCore, SmashUpEvent> = createPromptProgram<VillainPromptContext>({
     sourceId: 'marvel_villains_runtime_prompt',
+    interactionSourceIds: [
+        'marvel_villains_destroy_own_prompt',
+        'marvel_villains_destroy_any_prompt',
+        'marvel_villains_buff_prompt',
+        'marvel_villains_move_own_prompt',
+        'marvel_villains_base_destination_prompt',
+        'marvel_villains_move_modifier_prompt',
+        'marvel_villains_mysterio_choice_prompt',
+        'hydra_hour_of_destiny_search',
+        'kree_prepare_to_engage',
+        'kree_proven_methods',
+        'sinister_six_vulture',
+        'marvel_villains_deck_own_minions_prompt',
+        'hydra_reactivate_agents',
+        'hydra_secret_reserves',
+    ],
     buildInteraction: (context) => {
         const state = context.matchState.core;
         if (context.mode === 'destroyOwnMinion') {

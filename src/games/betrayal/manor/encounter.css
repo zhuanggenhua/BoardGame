@@ -1,0 +1,110 @@
+[data-manor-roll] {
+  background: linear-gradient(90deg, #070e10 0%, #091315f7 21%, #071114d9 31%, #060d1070 43%, transparent 57%),
+              radial-gradient(ellipse at 60% 49%,transparent 30%,#050b0d70 91%,#020508ba) !important;
+  padding: 0 0 0 3.6% !important;
+  justify-content: flex-start !important;
+  container-type: size;
+}
+[data-manor-roll] > [data-testid] {
+  pointer-events:auto; background:none; gap:0;
+  width:36% !important; max-height:96%; font-family:"Songti SC","STSong","SimSun",serif;
+  color:#f4e3c8; isolation:isolate;
+}
+.manor-roll-heading span {
+  display:flex;align-items:center;justify-content:center;gap:16px;
+  letter-spacing:.28em;font-size:clamp(13px,1cqw,18px);color:#cfb483;
+}
+
+.manor-roll-heading span::before,.manor-roll-heading span::after {
+  content:"";width:5.6cqw;height:1px;background:linear-gradient(90deg,transparent,#aa8654);
+}
+.manor-roll-heading span::after {transform:rotate(180deg)}
+.manor-roll-heading h2 {
+  font-size:clamp(24px,2.48cqw,48px);text-align:center;letter-spacing:.17em;
+  color:#f8ebcd;text-shadow:0 2px 18px #e6bb5c42;
+  font-weight:600; margin:1.2cqh 0;line-height:1.26;
+}
+[data-manor-roll] [data-ui-role="shared-decision-action-dock"] {
+  margin:1.9cqh auto 0;padding:0;min-height:0;border:none;background:none;
+}
+[data-manor-roll] [data-testid="betrayal-roll-continue"] {
+  min-width:15cqw;min-height:clamp(42px,6.6cqh,62px);border:1px solid #c8a770;
+  padding:8px 26px; font-size:clamp(16px,1.18cqw,21px);letter-spacing:.13em;font-weight:600;
+  color:#ffedc7;background:linear-gradient(110deg,#51423020,#cba46629,#5842251f);
+  outline:1px solid #bf9d6270;outline-offset:-5px;box-shadow:none;
+}
+[data-manor-roll] [data-testid="betrayal-roll-continue"]:not(:disabled):hover {background:#c9ac71;color:#120e0b}
+[data-manor-roll] button:disabled {opacity:.62}
+[data-manor-roll] [data-testid="betrayal-recent-roll-panel"] {
+  width:100%;height:clamp(340px,54cqh,580px);min-height:0;
+}
+[data-manor-roll] [data-testid="betrayal-house-dice-3d-group"] {min-height:0;isolation:isolate}
+[data-manor-roll] [data-testid="betrayal-recent-roll-panel"] > div:first-child {grid-template-rows:minmax(0,1fr) auto;gap:10px;min-height:0}
+[data-manor-roll] [data-testid="betrayal-recent-roll-result-stage"] {padding:4px;gap:6px}
+[data-manor-roll] [data-testid="betrayal-recent-roll-rolling-label"] {visibility:hidden}
+[data-manor-roll] [data-testid="betrayal-recent-roll-actor"],
+[data-manor-roll] [data-testid="betrayal-recent-roll-source-title"],
+[data-manor-roll] [data-testid="betrayal-recent-roll-label"] {display:none}
+[data-manor-roll] [data-testid="betrayal-recent-roll-result-stage"] [data-result-role="outcome-primary"] {font-size:16px}
+[data-manor-roll=attack] [data-testid="betrayal-recent-roll-attack-comparison"] {font-size:14px}
+.manor-roll-heading {text-align:center}
+.manor-roll-heading h2 {font-size:clamp(23px,2cqw,38px)}
+.manor-score {display:flex;grid-column:1/-1;justify-content:space-around;align-items:center;text-align:center;gap:9px;
+  padding:4px 0;border-bottom:1px solid #cbb78b3d;}
+.manor-score div {display:flex;align-items:center;gap:12px;color:#b9b7ab}
+.manor-score div[data-winner=true] {color:#f4d397}
+.manor-score b {font:600 40px/1.13 Georgia,serif}
+.manor-score span {letter-spacing:.19em;font-size:18px}
+.manor-score em {color:#d1b991;font-style:normal;font-size:15px;letter-spacing:.1em}
+.manor-score em strong{font:22px Georgia,serif}
+[data-manor-roll=attack] [data-testid="betrayal-recent-roll-total"] {font-size:16px}
+.manor-tray {
+  position:absolute;inset:0;pointer-events:none;filter:drop-shadow(0 15px 22px #000a);
+  --edge:polygon(0 25px,25px 0,calc(100% - 25px) 0,100% 25px,100% calc(100% - 25px),calc(100% - 25px) 100%,25px 100%,0 calc(100% - 25px));
+}
+.manor-tray:before,.manor-tray:after,.manor-felt {
+  content:"";position:absolute;inset:0;clip-path:var(--edge);
+  background:linear-gradient(145deg,#714f2e,#edca87 18%,#63462c 46%,#45291c 62%,#a4875c 80%,#513621);
+}
+.manor-tray:after {
+  inset:2px;background:repeating-linear-gradient(3deg,#0002 0 1px,transparent 2px 5px),
+    linear-gradient(#714332,#331f18 7%,#412b24 83%,#7a513a);
+}
+.manor-felt {inset:11px;z-index:1;display:grid;place-items:center;
+  background:radial-gradient(ellipse at 44% 45%,#2d534c,#173d36 62%,#0a211f);
+  box-shadow:inset 0 9px 23px 5px #020705df,inset 0 -2px 0 #cdab7070;}
+.manor-felt:after {content:"";position:absolute;inset:0;opacity:.31;mix-blend-mode:soft-light;
+  background:url("data:image/svg+xml,%3Csvg width='144' height='144' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.71' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath filter='url(%23n)' opacity='.95' d='M0 0h144v144H0z'/%3E%3C/svg%3E")}
+.manor-felt svg {position:absolute;max-width:95%;height:91%;color:#d9bb7880;opacity:.43}
+.manor-tray i {position:absolute;z-index:2;width:8px;height:8px;border-radius:50%;
+  background:radial-gradient(circle at 30% 23%,#fff2d3,#a07842 43%,#261708 73%);box-shadow:1px 1px 2px #0008}
+.manor-tray i:nth-of-type(odd){top:14px}.manor-tray i:nth-of-type(even){bottom:14px}
+.manor-tray i:nth-of-type(-n+2){left:14px}.manor-tray i:nth-of-type(n+3){right:14px}
+@keyframes manor-read {from{opacity:0;transform:translateY(13px)}to{opacity:1;transform:none}}
+body:has([data-manor-roll]) :is([data-testid="betrayal-left-status-rail"],[data-testid="betrayal-inventory-section"]) { visibility:hidden; pointer-events:none; }
+[data-manor-roll=attack] [data-testid="betrayal-recent-roll-total"],
+[data-manor-roll=attack] [data-testid="betrayal-recent-roll-attack-comparison"]:not([data-extra-defense]) { display:none }
+[data-manor-roll=attack] [data-result-role="outcome-primary"] {text-align:center; margin:5px auto 0; font-size:19px}
+
+[data-board-throw=true] [data-testid="betrayal-house-dice-physics-source"]{opacity:0}
+[data-manor-roll=attack]:has([data-dice-view=overhead]){
+    background:linear-gradient(0deg,#040507cb,transparent 32%,transparent 75%,#0606089c),
+        radial-gradient(ellipse,transparent 48%,#03050685)!important;
+    padding-left:7%!important;
+}
+[data-manor-roll=attack]:has([data-dice-view=overhead]) > [data-testid]{width:40%!important;text-shadow:0 2px 7px #000}
+[data-manor-roll=attack]:has([data-dice-view=overhead]) [data-testid="betrayal-recent-roll-panel"]{height:61cqh}
+[data-manor-roll=attack]:has([data-dice-view=overhead]) .manor-score{background:linear-gradient(90deg,transparent,#06060699 15%,#06060699 85%,transparent)}
+[data-manor-roll] [data-testid=betrayal-roll-continue][data-auto-return=true]{
+    position:relative;min-height:36px;background:none;border:0;outline:none;font-size:16px;color:#ecd09b}
+[data-auto-return=true]::after{content:"";position:absolute;bottom:0;left:0;width:100%;height:2px;
+    background:#e4bc75;transform-origin:left;animation:manor-return 2.4s linear forwards}
+@keyframes manor-return{to{transform:scaleX(0)}}
+@media(prefers-reduced-motion:no-preference){
+    [data-manor-roll=attack] [data-dice-physics-motion=settled] ~ * .manor-score{animation:manor-read .24s ease-out}
+}
+
+.manor-drop .manor-skip-fall{position:absolute;right:5%;bottom:5%;z-index:1;background:#061015ac;border:1px solid #dcbc8466;color:#f6deae;padding:10px 18px;font-size:15px}
+.manor-skip-fall:is(:hover,:focus-visible){background:#342717;outline:1px solid #ebcc93}
+.manor-drop:has([data-phase=land]) .manor-skip-fall{visibility:hidden}
+.manor-drop:has([data-phase=land]) canvas+div{color:#ffdfa3!important}

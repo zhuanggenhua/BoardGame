@@ -11,7 +11,7 @@ import {
 import {
     isIntermediateAllTraitCheckEventRollResolution,
     resolveEventRollResolutionRequiresAcknowledgement,
-    resolveHumanAcknowledgementPlayerIds,
+    resolveActorAcknowledgementPlayerIds,
 } from './acknowledgementReadModel';
 import {
     cloneHauntTraitorResolution,
@@ -236,7 +236,7 @@ export function applyBetrayalEventRollReplacementState(
         : undefined;
     core.pendingEventRollResolution = {
         ...pending,
-        requiredPlayerIds: resolveHumanAcknowledgementPlayerIds(core, pending.playerId),
+        requiredPlayerIds: resolveActorAcknowledgementPlayerIds(core, pending.playerId),
         acknowledgedPlayerIds: [],
         hauntRoll: replacement.hauntRoll ? { ...replacement.hauntRoll } : undefined,
         effect: cloneUseEffect(replacement.effect),

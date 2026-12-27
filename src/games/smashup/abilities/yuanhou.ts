@@ -760,7 +760,7 @@ function cyborgApesMonkeyOnYourBack(ctx: AbilityContext): AbilityResult {
             targets.map(({ minion, baseIndex }) => ({
                 id: minion.uid,
                 label: `${getCardDef(minion.defId)?.name ?? minion.defId} @ ${getBaseDef(ctx.state.bases[baseIndex]?.defId)?.name ?? `基地 ${baseIndex + 1}`}`,
-                value: { minionUid: minion.uid },
+                value: { minionDefId: minion.defId, minionUid: minion.uid },
                 displayMode: 'card' as const,
             })),
             {
@@ -1555,8 +1555,8 @@ function timeTravelersIntoTheTimeSlip(ctx: AbilityContext): AbilityResult {
             id: card.cardUid,
             label: card.label,
             value: card.type === 'minion'
-                ? { cardUid: card.cardUid, minionUid: card.cardUid }
-                : { cardUid: card.cardUid },
+                ? { defId: card.defId, cardUid: card.cardUid, minionDefId: card.defId, minionUid: card.cardUid }
+                : { defId: card.defId, cardUid: card.cardUid },
             displayMode: 'card' as const,
         })),
         {
@@ -1701,6 +1701,7 @@ function timeTravelersTimeIsFleeting(ctx: AbilityContext): AbilityResult {
         return {
             id: defId,
             label: def?.name ?? defId,
+            displayMode: 'card' as const,
             value: { baseDefId: defId },
         };
     });
@@ -1972,7 +1973,7 @@ function basePrimatePark(ctx: BaseAbilityContext): AbilityResult {
         attachedActions.map(card => ({
             id: card.cardUid,
             label: card.label,
-            value: { cardUid: card.cardUid },
+            value: { defId: card.defId, cardUid: card.cardUid },
             displayMode: 'card' as const,
         })),
         {
@@ -2017,11 +2018,13 @@ type DeckMinionSearchChoice = {
 };
 
 type DiscardActionPlayChoice = {
+    defId?: string;
     cardUid: string;
     targetBaseIndex?: number;
     targetMinionUid?: string;
 };
 type DiscardMinionSearchChoice = {
+    defId?: string;
     cardUid: string;
     baseIndex?: number;
     reason: string;
@@ -2459,7 +2462,7 @@ function buildDiscardMinionBaseOptions(
     return state.bases.map((base, baseIndex) => ({
         id: `base-${baseIndex}`,
         label: getBaseDef(base.defId)?.name ?? base.defId,
-        value: { ...selected, baseIndex },
+        value: { ...selected, baseDefId: base.defId, baseIndex },
         displayMode: 'card' as const,
     }));
 }
@@ -2498,7 +2501,7 @@ function buildDiscardActionTargetOptions(
                 id: 'play',
                 label: '直接打出',
                 labelKey: 'ui.discard_action_play_direct_option',
-                value: { cardUid: card.uid },
+                value: { defId: card.defId, cardUid: card.uid },
                 displayMode: 'button' as const,
             }]
             : [];
@@ -2514,7 +2517,7 @@ function buildDiscardActionTargetOptions(
             .map(({ base, targetBaseIndex }) => ({
                 id: `base-${targetBaseIndex}`,
                 label: getBaseDef(base.defId)?.name ?? base.defId,
-                value: { cardUid: card.uid, targetBaseIndex },
+                value: { defId: card.defId, cardUid: card.uid, targetBaseIndex },
                 displayMode: 'card' as const,
             }));
     }
@@ -2530,7 +2533,7 @@ function buildDiscardActionTargetOptions(
             return {
                 id: `minion-${minion.uid}`,
                 label: `${getCardDef(minion.defId)?.name ?? minion.defId} @ ${baseName}`,
-                value: { cardUid: card.uid, targetBaseIndex: baseIndex, targetMinionUid: minion.uid },
+                value: { defId: card.defId, cardUid: card.uid, targetBaseIndex: baseIndex, targetMinionUid: minion.uid },
                 displayMode: 'card' as const,
             };
         });
@@ -2622,7 +2625,9 @@ function queueDiscardMinionBaseChoice(
     selected: DiscardMinionSearchChoice,
     timestamp: number,
 ): { state: MatchState<SmashUpCore>; events: SmashUpEvent[] } {
-    const options = buildDiscardMinionBaseOptions(state.core, selected);
+    const card = state.core.players[playerId]?.discard.find(entry => entry.uid === selected.cardUid);
+    if (!card) return { state, events: [] };
+    const options = buildDiscardMinionBaseOptions(state.core, { ...selected, defId: card.defId });
     if (options.length === 0) return { state, events: [] };
     const interaction = createSimpleChoice(
         `shapeshifters_really_base_${timestamp}`,

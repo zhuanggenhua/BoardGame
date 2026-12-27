@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { initAllAbilities, resetAbilityInit } from '../../abilities';
 import { SU_COMMANDS, SU_EVENTS } from '../../domain/types';
+import { getSmashUpReactionSession } from '../../domain/reactionSession';
 import { getFirstPrompt, getPromptHandlerData, getPromptOption, getPromptOptions, getSimpleChoicePrompt, makeBase, makeCard, makeMatchState, makeMinion, makePlayer, makeState, respondToPrompt, respondToPromptOption, respondToPromptOptions } from '../helpers';
 import { defaultTestRandom, runCommand } from '../testRunner';
 import { processAffectTriggers } from '../../domain/reducer';
@@ -14,6 +15,61 @@ describe('火枪手行动结算时序', () => {
     beforeEach(() => {
         resetAbilityInit();
         initAllAbilities();
+    });
+
+    it('逆转在计分前夺控后须先完成摧毁选择，再结算年轻火枪手等响应和基地计分', () => {
+        const state = makeMatchState(makeState({
+            players: {
+                '0': makePlayer('0', {
+                    hand: [makeCard('rev', 'luchadors_reversal', 'action', '0')],
+                    deck: ['a', 'b', 'c', 'd'].map(uid => makeCard(uid, 'luchadors_yellow_demon', 'minion', '0')),
+                }),
+                '1': makePlayer('1'),
+            },
+            bases: [makeBase('base_ringside', [
+                makeMinion('ally', 'luchadors_yellow_demon', '0', 9),
+                makeMinion('target', 'musketeers_young_musketeer', '1', 12, { attachedActions: [
+                    { uid: 'quick', defId: 'luchadors_quick_set_up', ownerId: '0' },
+                    { uid: 'smart', defId: 'luchadors_smart_set_up', ownerId: '0' },
+                    { uid: 'enemy', defId: 'musketeers_all_for_one', ownerId: '1' },
+                ] }),
+            ])],
+            baseDeck: ['base_the_homeworld'],
+        }));
+        const advance = runCommand(state, { type: 'ADVANCE_PHASE', playerId: '0', payload: {} }, defaultTestRandom);
+        expect(advance.success, advance.error).toBe(true);
+        expect(getSmashUpReactionSession(advance.finalState)?.responseWindowType).toBe('meFirst');
+        const played = respondToPromptOption(advance.finalState,
+            option => option.value?.kind === 'play_action' && option.value?.cardUid === 'rev',
+            '计分前从手牌响应逆转', '0', defaultTestRandom);
+        expect(played.success, played.error).toBe(true);
+        getSimpleChoicePrompt(played.finalState, 'luchadors_reversal_target');
+        const selected = respondToPromptOption(played.finalState, option => option.value?.minionUid === 'target',
+            '逆转选择年轻火枪手', '0', defaultTestRandom);
+        expect(selected.success, selected.error).toBe(true);
+        const choices = getPromptOptions(getSimpleChoicePrompt(selected.finalState, 'luchadors_reversal_destroy_actions'));
+        const target = selected.finalState.core.bases[0].minions.find(m => m.uid === 'target')!;
+        expect(target.controller).toBe('0');
+        expect(target.tempPowerModifier ?? 0).toBe(0);
+        const ids = choices.filter(o => ['quick', 'smart'].includes(o.value?.cardUid)).map(o => o.id);
+        expect(ids).toHaveLength(2);
+        expect(choices.some(o => o.value?.cardUid === 'enemy')).toBe(false);
+        const result = respondToPromptOptions(selected.finalState, ids, '0', defaultTestRandom);
+        expect(result.success, result.error).toBe(true);
+        const boosts = result.events.filter(e => e.type === SU_EVENTS.TEMP_POWER_ADDED
+            && e.payload.minionUid === 'target');
+        expect(boosts).toMatchObject([{ payload: { reason: 'musketeers_young_musketeer', amount: 1 } }]);
+        const scored = result.events.findIndex(e => e.type === SU_EVENTS.BASE_SCORED);
+        expect(scored).toBeGreaterThan(result.events.indexOf(boosts[0]));
+        const end = result.finalState;
+        const idsToDiscard = ['quick', 'smart'];
+        expect(end.core.players['0'].vp).toBe(4);
+        expect(end.core.players['1'].vp).toBe(0);
+        expect(end.core.players['0'].discard.map(c => c.uid).filter(uid => idsToDiscard.includes(uid))).toEqual(idsToDiscard);
+        expect(end.core.bases.flatMap(base => base.minions.flatMap(m => m.attachedActions)).some(a => idsToDiscard.includes(a.uid))).toBe(false);
+        expect(getSmashUpReactionSession(end)).toBeFalsy();
+        expect(end.core.triggerQueue ?? []).toHaveLength(0);
+        expect(getFirstPrompt(end)).toBeFalsy();
     });
 
     it('特殊时机不会让本不留场的行动失去标准行动身份', () => {
